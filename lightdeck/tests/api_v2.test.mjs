@@ -547,6 +547,29 @@ await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern,
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Effekte (EFX): anlegen mit Moving Heads, Form/Größe ändern, Pan/Tilt bewegt sich, Rückgängig', async () => {
+  const lib = (await a.call('library.search', { q: 'pin scan' })).result.items.find((i) => i.model === 'Pin Scan');
+  const mh = (await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: 'Standard', name: 'Mover', universe: 1, address: 100, quantity: 2 })).result.fixtures.map((f) => f.id);
+  const e = (await a.call('efx.create', { name: 'Kreis', fixtures: mh, algorithm: 'Circle', width: 100, height: 100 })).result;
+  assert.deepStrictEqual([e.algorithm, e.width, e.fixtures.length], ['Circle', 100, 2]);
+  assert.ok(e.algorithms.includes('Eight') && e.algorithms.includes('Lissajous'));
+  const e2 = (await a.call('efx.update', { id: e.id, rev: e.rev, algorithm: 'Eight', propagation: 'serial', xFrequency: 3, fixtures: [mh[0]] })).result;
+  assert.deepStrictEqual([e2.algorithm, e2.propagation, e2.xFrequency, e2.fixtures.length], ['Eight', 'serial', 3, 1]);
+  assert.strictEqual((await a.call('efx.update', { id: e.id, width: 500 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('efx.update', { id: e.id, algorithm: 'Spirale' })).error.code, 'invalid');
+  // läuft: Pan/Tilt von Mover 1 (Kanäle 101/102) ändern sich
+  await a.call('function.start', { id: e.id }); await sleep(300);
+  const p1 = (await a.call('universe.values', { universe: 1 })).result.values.slice(100, 102);
+  await sleep(700);
+  const p2 = (await a.call('universe.values', { universe: 1 })).result.values.slice(100, 102);
+  assert.notDeepStrictEqual(p1, p2, 'Pan/Tilt bewegt sich: ' + p1 + ' / ' + p2);
+  await a.call('function.stopAll');
+  await a.call('project.undo'); await sleep(300);
+  const back = (await a.call('efx.get', { id: e.id })).result;
+  assert.deepStrictEqual([back.algorithm, back.fixtures.length], ['Circle', 2], 'Rückgängig');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

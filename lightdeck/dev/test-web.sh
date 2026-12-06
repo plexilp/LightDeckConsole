@@ -7,6 +7,7 @@ sh lightdeck/dev/stop.sh >/dev/null
 H="$HOME/ldctest-web-$(date +%s)"
 mkdir -p "$H/.qlcplus/fixtures"
 cp resources/fixtures/Eurolite/EuroLite-LED-Super-Strobe-ABL.qxf "$H/.qlcplus/fixtures/"
+cp resources/fixtures/Clay_Paky/Clay-Paky-Pin-Scan.qxf "$H/.qlcplus/fixtures/"   # Moving Head für EFX-Tests
 mkdir -p "$H/.qlcplus/rgbscripts" && cp resources/rgbscripts/*.js "$H/.qlcplus/rgbscripts/"   # lokal fehlen die System-Skripte
 LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
 for i in $(seq 1 60); do

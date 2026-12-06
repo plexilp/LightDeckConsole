@@ -28,6 +28,9 @@
 #include "rgbscriptv4.h"
 #include "rgbscriptproperty.h"
 #include "fixturegroup.h"
+#include "efx.h"
+#include "efxfixture.h"
+#include "fixture.h"
 #include "tardis.h"
 
 /*********************************************************************
@@ -206,4 +209,158 @@ QJsonValue LdcApi::dispatchMatrix(const QString &method, const QJsonObject &para
         m->setDimmerControl(params.value("dimmerControl").toBool());
     m_doc->setModified();
     return matrixJson(m);
+}
+
+/*********************************************************************
+ * Effekte (EFX): Bewegungen für Moving Heads, auch Dimmer/RGB
+ *********************************************************************/
+
+static const char *kPropagation[] = { "parallel", "serial", "asymmetric" };
+static const char *kEfxMode[] = { "pantilt", "dimmer", "rgb" };
+
+QJsonObject LdcApi::efxJson(EFX *e) const
+{
+    QJsonArray fixtures;
+    for (const EFXFixture *ef : e->fixtures())
+        fixtures.append(QJsonObject{ { "fixture", qint64(ef->head().fxi) }, { "head", ef->head().head },
+                                     { "reverse", ef->direction() == Function::Backward },
+                                     { "mode", kEfxMode[int(ef->mode())] }, { "startOffset", ef->startOffset() } });
+    return QJsonObject{ { "id", qint64(e->id()) }, { "name", e->name() }, { "rev", qint64(m_rev.value(e->id())) },
+                        { "algorithm", EFX::algorithmToString(e->algorithm()) },
+                        { "algorithms", QJsonArray::fromStringList(EFX::algorithmList()) },
+                        { "width", e->width() }, { "height", e->height() }, { "rotation", e->rotation() },
+                        { "xOffset", e->xOffset() }, { "yOffset", e->yOffset() },
+                        { "xFrequency", e->xFrequency() }, { "yFrequency", e->yFrequency() },
+                        { "xPhase", e->xPhase() }, { "yPhase", e->yPhase() }, { "startOffset", e->startOffset() },
+                        { "relative", e->isRelative() }, { "propagation", kPropagation[int(e->propagationMode())] },
+                        { "dimmerControl", e->dimmerControlEnabled() }, { "fixtures", fixtures },
+                        { "duration", qint64(e->duration()) } };
+}
+
+QJsonValue LdcApi::dispatchEfx(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    Tardis *tardis = Tardis::instance();
+    EFX *e = nullptr;
+    TardisGroup undoStep;
+
+    if (method == "efx.create")
+    {
+        const QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        if (m_doc->functionByName(name) != nullptr)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        QVariantMap res;
+        emit requestAppAction("function.create", QVariantMap{ { "type", int(Function::EFXType) } }, res);
+        e = qobject_cast<EFX *>(m_doc->function(res.value("id").toUInt()));
+        if (e == nullptr)
+            return fail("failed", "Effekt konnte nicht angelegt werden");
+        QVariantMap r2;
+        emit requestAppAction("function.rename", QVariantMap{ { "id", e->id() }, { "name", name } }, r2);
+    }
+    else
+    {
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        e = qobject_cast<EFX *>(m_doc->function(id));
+        if (e == nullptr)
+            return fail("notfound", "Effekt nicht gefunden");
+        if (method == "efx.get")
+            return efxJson(e);
+        if (method != "efx.update")
+            return fail("unknown", "Unbekannte Methode: " + method);
+        if (!checkRev(params, id, errCode, errMsg))
+            return QJsonValue();
+    }
+
+    if (params.contains("algorithm"))
+    {
+        const QString a = params.value("algorithm").toString();
+        if (!EFX::algorithmList().contains(a))
+            return fail("invalid", "Form gibt es nicht: " + a);
+        if (tardis) tardis->enqueueAction(Tardis::EFXSetAlgorithmIndex, e->id(), int(e->algorithm()), int(EFX::stringToAlgorithm(a)));
+        e->setAlgorithm(EFX::stringToAlgorithm(a));
+    }
+    // Zahlenwerte mit Bereich und Tardis-Code
+    struct Num { const char *key; int min, max; int code; int (EFX::*get)() const; void (EFX::*set)(int); };
+    static const Num nums[] = {
+        { "width", 0, 127, Tardis::EFXSetWidth, &EFX::width, &EFX::setWidth },
+        { "height", 0, 127, Tardis::EFXSetHeight, &EFX::height, &EFX::setHeight },
+        { "rotation", 0, 359, Tardis::EFXSetRotation, &EFX::rotation, &EFX::setRotation },
+        { "xOffset", 0, 255, Tardis::EFXSetXOffset, &EFX::xOffset, &EFX::setXOffset },
+        { "yOffset", 0, 255, Tardis::EFXSetYOffset, &EFX::yOffset, &EFX::setYOffset },
+        { "xFrequency", 0, 32, Tardis::EFXSetXFrequency, &EFX::xFrequency, &EFX::setXFrequency },
+        { "yFrequency", 0, 32, Tardis::EFXSetYFrequency, &EFX::yFrequency, &EFX::setYFrequency },
+        { "xPhase", 0, 359, Tardis::EFXSetXPhase, &EFX::xPhase, &EFX::setXPhase },
+        { "yPhase", 0, 359, Tardis::EFXSetYPhase, &EFX::yPhase, &EFX::setYPhase },
+        { "startOffset", 0, 359, Tardis::EFXSetStartOffset, &EFX::startOffset, &EFX::setStartOffset },
+    };
+    for (const Num &n : nums)
+    {
+        if (!params.contains(n.key))
+            continue;
+        const int v = params.value(n.key).toInt(-1);
+        if (v < n.min || v > n.max)
+            return fail("invalid", QString("\"%1\" %2–%3").arg(n.key).arg(n.min).arg(n.max));
+        if (tardis) tardis->enqueueAction(n.code, e->id(), (e->*n.get)(), v);
+        (e->*n.set)(v);
+    }
+    if (params.contains("relative"))
+    {
+        if (tardis) tardis->enqueueAction(Tardis::EFXSetRelative, e->id(), e->isRelative(), params.value("relative").toBool());
+        e->setIsRelative(params.value("relative").toBool());
+    }
+    if (params.contains("dimmerControl"))
+    {
+        if (tardis) tardis->enqueueAction(Tardis::EFXSetDimmerControl, e->id(), e->dimmerControlEnabled(), params.value("dimmerControl").toBool());
+        e->setDimmerControlEnabled(params.value("dimmerControl").toBool());
+    }
+    if (params.contains("propagation"))
+    {
+        const QString p = params.value("propagation").toString();
+        int mode = -1;
+        for (int i = 0; i < 3; i++)
+            if (p == kPropagation[i])
+                mode = i;
+        if (mode < 0)
+            return fail("invalid", "\"propagation\": parallel, serial oder asymmetric");
+        if (tardis) tardis->enqueueAction(Tardis::EFXFixturePropagation, e->id(), int(e->propagationMode()), mode);
+        e->setPropagationMode(EFX::PropagationMode(mode));
+    }
+    if (params.contains("fixtures"))
+    {
+        // Geräte ersetzen: alle Köpfe der genannten Geräte (Pan/Tilt), Reihenfolge wie angegeben
+        QList<quint32> ids;
+        for (const QJsonValue &v : params.value("fixtures").toArray())
+        {
+            if (m_doc->fixture(quint32(v.toInteger(-1))) == nullptr)
+                return fail("invalid", QString("Gerät %1 gibt es nicht").arg(v.toInteger(-1)));
+            ids.append(quint32(v.toInteger()));
+        }
+        for (EFXFixture *ef : e->fixtures())
+        {
+            if (tardis) tardis->enqueueAction(Tardis::EFXRemoveFixture, e->id(),
+                                              tardis->actionToByteArray(Tardis::EFXAddFixture, e->id(), QVariant::fromValue((void *)ef)), QVariant());
+            e->removeFixture(ef);
+            delete ef;
+        }
+        for (quint32 fid : ids)
+        {
+            const Fixture *fx = m_doc->fixture(fid);
+            for (int h = 0; h < qMax(1, fx->heads()); h++)
+            {
+                EFXFixture *ef = new EFXFixture(e);
+                ef->setHead(GroupHead(fid, h));
+                if (!e->addFixture(ef))
+                {
+                    delete ef;
+                    continue;
+                }
+                if (tardis) tardis->enqueueAction(Tardis::EFXAddFixture, e->id(), QVariant(),
+                                                  tardis->actionToByteArray(Tardis::EFXAddFixture, e->id(), QVariant::fromValue((void *)ef)));
+            }
+        }
+    }
+    m_doc->setModified();
+    return efxJson(e);
 }

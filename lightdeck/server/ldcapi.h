@@ -36,6 +36,7 @@ class Chaser;
 class Fixture;
 class LdcLevels;
 class RGBMatrix;
+class EFX;
 class VirtualConsole;
 class SimpleDesk;
 class QHttpConnection;
@@ -141,6 +142,8 @@ private:
     bool checkRev(const QJsonObject &params, quint32 id, QString &errCode, QString &errMsg) const;
     QJsonValue dispatchMatrix(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject matrixJson(RGBMatrix *m) const;
+    QJsonValue dispatchEfx(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonObject efxJson(EFX *e) const;
     QJsonValue dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchProject(Client &client, const QString &method, const QJsonObject &params,
                                QString &errCode, QString &errMsg);
