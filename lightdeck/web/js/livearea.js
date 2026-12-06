@@ -22,7 +22,7 @@ export function addressConflicts(fixtures) {
 }
 
 /** Hinweise zum Zustand der Ausgabe: [{ kind: 'ok'|'warn'|'bad', text }] */
-export function diagnose({ fixtures, running, blackout, gm, store, io = null }) {
+export function diagnose({ fixtures, running, blackout, gm, store, io = null, overrides = 0 }) {
   const out = [];
   if (blackout) out.push({ kind: 'bad', text: 'Blackout ist an – alle Ausgänge sind dunkel.' });
   if (gm === 0) out.push({ kind: 'bad', text: 'Der Master steht auf 0 % – alles bleibt dunkel.' });
@@ -39,6 +39,7 @@ export function diagnose({ fixtures, running, blackout, gm, store, io = null }) 
   const lit = fixtures.some((f) => store.get(f.universe).subarray(f.address - 1, f.address - 1 + f.channels.length).some((v) => v > 0));
   if (active && !lit && !blackout && gm > 0) out.push({ kind: 'bad', text: 'Es läuft etwas, aber alle Lampen-Kanäle stehen auf 0 – Szene ohne Werte für diese Lampen?' });
   for (const [a, b] of addressConflicts(fixtures).slice(0, 5)) out.push({ kind: 'warn', text: `Adresskonflikt in Universe ${a.universe}: „${a.name}“ (${a.address}) und „${b.name}“ (${b.address}) überschneiden sich.` });
+  if (overrides) out.push({ kind: 'warn', text: `${overrides === 1 ? 'Eine Übersteuerung ist' : overrides + ' Übersteuerungen sind'} aktiv – betroffene Lampen folgen nicht den Szenen (unten „Freigeben“).` });
   if (!fixtures.length) out.push({ kind: 'warn', text: 'Im Projekt sind noch keine Lampen.' });
   if (!out.length) out.push({ kind: 'ok', text: active ? 'Alles in Ordnung – die Ausgabe läuft.' : 'Alles in Ordnung. Gerade läuft nichts.' });
   return out;
@@ -50,7 +51,7 @@ export function diagnose({ fixtures, running, blackout, gm, store, io = null }) 
 export function mountLive(ctx) {
   const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
   let timer = null;
-  let lastRun = '', lastDiag = '';
+  let lastRun = '', lastDiag = '', lastOv = '';
   let io = null;
   const loadIo = () => (api.can('technician') ? api.call('io.get').then((r) => { io = r; }).catch(() => { io = null; }) : Promise.resolve());
   api.on('io.changed', loadIo);
@@ -64,9 +65,20 @@ export function mountLive(ctx) {
 
   function render() {
     const running = (st.fnList || []).filter((f) => st.running[f.id]);
-    const diagHtml = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store, io })
+    const diagHtml = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store, io, overrides: st.overrides?.size || 0 })
       .map((d) => `<li class="${d.kind}">${esc(d.text)}</li>`).join('');
     if (diagHtml !== lastDiag) { $('#diag').innerHTML = diagHtml; lastDiag = diagHtml; }
+    // Übersteuerungen mit Namen und „Freigeben“
+    const ovKeys = [...(st.overrides || [])].sort();
+    const ovName = (k) => {
+      if (k === 'dmxtest') return 'Kanaltest';
+      if (k === 'palette-preview') return 'Paletten-Vorschau';
+      if (k.startsWith('identify-')) return 'Lampe blinkt: ' + (st.show.fixtures.find((f) => String(f.qlcId) === k.slice(9))?.name || k.slice(9));
+      if (k.startsWith('quick-')) { const gid = k.slice(6); return 'Schnellzugriff: ' + (gid === 'all' ? 'Alle Lampen' : ((st.show.groups || []).find((g) => g.id === gid)?.name || gid)); }
+      return k;
+    };
+    const ovHtml = ovKeys.map((k) => `<li><span>${esc(ovName(k))}</span><button data-release="${esc(k)}">Freigeben</button></li>`).join('');
+    if (ovHtml !== lastOv) { $('#ovList').innerHTML = ovHtml; $('#ovSection').hidden = !ovKeys.length; lastOv = ovHtml; }
     const runHtml = running.length
       ? running.map((f) => `<li><span>${esc(f.name)} <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></span><button data-stop="${f.id}">Stopp</button></li>`).join('')
       : '<li class="muted"><span>nichts</span></li>';
@@ -91,6 +103,12 @@ export function mountLive(ctx) {
     if (id === undefined) return;
     if (!canOperate()) { askLogin(); return; }
     try { await api.call('function.stop', { id: Number(id) }); } catch (err) { banner(err.message, 'bad'); }
+  });
+  $('#ovList').addEventListener('click', async (e) => {
+    const key = e.target.closest('button[data-release]')?.dataset.release;
+    if (key === undefined) return;
+    if (!canOperate()) { askLogin(); return; }
+    try { await api.call('engine.override.clear', { key }); } catch (err) { banner(err.message, 'bad'); }
   });
   $('#lampGroup').addEventListener('change', render);
 

@@ -237,6 +237,12 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
   // ohne Ausgang (Test-Pult): Hinweis „keinen Ausgang“
   assert.ok(await page.$eval('#diag', (e) => e.textContent.includes('keinen Ausgang')), 'Hinweis fehlender Ausgang');
   await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: false }));
+  // Übersteuerung erscheint mit Namen und lässt sich freigeben
+  await page.evaluate(() => window.ldc.api.call('engine.override.set', { key: 'dmxtest', values: [{ universe: 1, address: 510, value: 50 }] }));
+  await page.waitForFunction(() => !document.querySelector('#ovSection').hidden && /Kanaltest/.test(document.querySelector('#ovList').textContent), { timeout: T(3000) });
+  assert.ok(await page.$eval('#diag', (e) => /Übersteuerung/.test(e.textContent)), 'Hinweis Übersteuerung');
+  await page.click('#ovList button[data-release="dmxtest"]');
+  await page.waitForFunction(() => document.querySelector('#ovSection').hidden, { timeout: T(3000) });
   await page.click('#areas button[data-area="play"]');
 });
 

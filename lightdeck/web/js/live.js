@@ -99,9 +99,12 @@ async function refreshState() {
   for (const f of list) { st.running[f.id] = f.running; st.intensity[f.id] = f.intensity ?? 1; }
   st.blackout = !!eng.blackout; st.gm = eng.grandMaster ?? 255; st.levels = eng.levels || {};
   quick.setActive(eng.overrides);
+  st.overrides = new Set(eng.overrides || []);
   api.call('project.info').then((i) => { $('#unsaved').hidden = !(i.modified && api.can('technician')); }).catch(() => {});
   if (!fader.dragging) setMaster(st.gm, false);
 }
+// Übersteuerungen (Schnellzugriff, Kanaltest, Paletten-Vorschau, Blinken) für den Bereich „Live“ mitführen
+api.on('engine.override', (d) => { st.overrides ||= new Set(); if (d.active) st.overrides.add(d.key); else st.overrides.delete(d.key); });
 let reloadTimer = null;
 const scheduleReload = () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(reloadShow, 250); };
 
