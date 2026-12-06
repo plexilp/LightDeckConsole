@@ -45,6 +45,8 @@
       <button data-m="redo" data-role="technician">↷ Wiederholen</button>
       <button data-m="save" data-role="technician">💾 Projekt speichern</button>
       <button data-m="projects" data-role="technician">Projekte …</button>
+      <button data-m="access" data-role="admin">Zugang &amp; PINs …</button>
+      <button data-m="password" data-role="operator">Eigenes Passwort ändern …</button>
       <a href="/" data-role="operator">Klassische QLC+-Oberfläche ↗</a>
       <span class="muted small" id="aboutLine"></span>
     </div>
@@ -321,6 +323,27 @@
       <p class="muted small" id="pjHint">Gespeichert wird auf dem Gerät (<span id="pjDir"></span>). Beim Speichern bleibt die vorige Fassung als Version erhalten.
         Das <b>Start-Projekt</b> wird geladen, wenn LightDeck Console startet.</p>
       <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues leeres Projekt</button><span class="grow"></span><button value="cancel">Schließen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgAccess">
+    <form method="dialog">
+      <h2>Zugang &amp; PINs</h2>
+      <label class="check"><input type="checkbox" id="acGuest"> Gäste dürfen ohne Anmeldung zusehen</label>
+      <p class="muted small">Eine PIN je Rolle, z. B. für das Tablet am Altar (4–12 Zeichen). Leer lassen und „Löschen“ = keine PIN.</p>
+      <div class="row"><label class="grow">Bediener-PIN <input id="acPinOp" inputmode="numeric" maxlength="12" placeholder="nicht gesetzt"></label><button type="button" data-pin="operator">Setzen</button><button type="button" data-pindel="operator">Löschen</button></div>
+      <div class="row"><label class="grow">Techniker-PIN <input id="acPinTech" inputmode="numeric" maxlength="12" placeholder="nicht gesetzt"></label><button type="button" data-pin="technician">Setzen</button><button type="button" data-pindel="technician">Löschen</button></div>
+      <p class="muted small" id="acUsers"></p>
+      <div class="row end"><button value="cancel">Schließen</button></div>
+    </form>
+  </dialog>
+  <dialog id="dlgPassword">
+    <form method="dialog">
+      <h2>Eigenes Passwort ändern</h2>
+      <label>Bisheriges Passwort <input id="pwOld" type="password" autocomplete="current-password"></label>
+      <label>Neues Passwort (mind. 8 Zeichen) <input id="pwNew" type="password" autocomplete="new-password"></label>
+      <p class="bad small" id="pwError"></p>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary" id="pwOk">Ändern</button></div>
     </form>
   </dialog>
 

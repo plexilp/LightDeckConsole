@@ -1,0 +1,79 @@
+# LightDeck Console – Anleitung
+
+LightDeck Console ist eine Lichtsteuerung für den Browser. Sie läuft auf einem kleinen Rechner (z. B. Raspberry Pi) ohne Bildschirm.
+Bedient wird sie vom Handy, Tablet oder PC im selben WLAN. LightDeck Console ist ein **Fork von QLC+** (Q Light Controller Plus).
+Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche.
+
+> Stand: Entwicklungsversion. Was noch fehlt, steht in `lightdeck/KONZEPT.md`, Abschnitt 10.1.
+
+## 1. Installieren (Raspberry Pi mit 64-Bit-System)
+
+1. Paket holen: GitHub → `plexilp/LightDeckConsole` → *Actions* → neuester grüner Lauf „LightDeck – Pakete und Tests“ →
+   *Artifacts* → **lightdeck-console-deb-arm64** (für einen normalen PC: `…-amd64`).
+2. Auf den Pi kopieren, entpacken und installieren:
+   ```sh
+   unzip lightdeck-console-deb-arm64.zip -d ldc
+   sudo apt install ./ldc/lightdeck-console-data_*.deb ./ldc/lightdeck-console_*.deb
+   ```
+   Ein vorhandenes QLC+ 5 wird dabei ersetzt. QLC+ 4 bleibt unberührt.
+3. Als Dienst einschalten, der beim Hochfahren startet (statt `pi` den eigenen Benutzernamen):
+   ```sh
+   sudo systemctl enable --now lightdeck-console@pi
+   ```
+4. Erstes Passwort ansehen:
+   ```sh
+   cat ~/.qlcplus/lightdeck-first-login.txt
+   ```
+
+## 2. Im Browser öffnen
+
+- `http://<IP-des-Pi>:9999/app/` – die LightDeck-Oberfläche. Die IP zeigt z. B. der Router oder am Pi `hostname -I`.
+- Ohne Anmeldung kann man **nur zusehen**. Zum Bedienen oben rechts auf **Anmelden** tippen.
+- Erste Anmeldung: Benutzer `admin` und das Passwort aus der Datei oben.
+
+## 3. Die Bereiche
+
+| Bereich | Wofür | Wer |
+|---|---|---|
+| **Bedienen** | Kacheln für Szenen und Lauflichter, Master, Blackout, Alles aus, Fader, Sprach-/Textbefehle („Gottesdienst an“, „Master 50 Prozent“). Eigene **Layouts** mit Seiten (✎ Bearbeiten). | ab Bediener |
+| **Ablauf** | Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ groß, Notizen je Schritt, **Weiter**. Funktioniert auch mit einer Präsentations-Fernbedienung (Bild ↓ = weiter). | ab Bediener |
+| **Live** | Hinweise (Blackout an? Master unten?), was gerade läuft, jede Lampe mit Farbe und Helligkeit. | alle |
+| **Einrichten** | Geräte (Lampen hinzufügen, Adressen), Szenen bauen, Gruppen, **Ein-/Ausgänge** (wohin das Licht geht). | ab Techniker |
+| **Raum** | Raum, Möbel und Lampenpositionen für das Raumbild. | ab Techniker |
+
+Blackout, Alles aus und der Master sind in allen Bereichen rechts zu sehen.
+
+## 4. Eine Show aus dem DMX Simulator übernehmen
+
+Im DMX Simulator „Show speichern“ (Datei `dmx-show.json`). In LightDeck Console als Admin: ☰ → **Show aus dem DMX Simulator importieren …**.
+Lampen, Szenen, Lauflichter, Raum und Layouts werden übernommen. Eigene Lampentypen aus dem Simulator werden als Gerätedefinitionen angelegt.
+
+## 5. Ausgang zu den Lampen einstellen
+
+Einrichten → **Ein-/Ausgänge**: je Universe einen Ausgang wählen, z. B. den USB-DMX-Adapter oder Art-Net. Das dürfen nur Admins.
+
+## 6. Speichern und Start-Projekt
+
+☰ → **Projekte …** → Namen eingeben → **Speichern unter**. Danach genügt ☰ → **Projekt speichern**. Die vorige Fassung bleibt jeweils als
+Version erhalten (bis zu 20). Mit **als Start-Projekt** wird das Projekt beim Hochfahren automatisch geladen.
+
+## 7. Rollen, PINs und Gastzugang
+
+- **Gast** (ohne Anmeldung): nur ansehen. Lässt sich abschalten.
+- **Bediener**: bedienen (Kacheln, Ablauf, Master, Blackout).
+- **Techniker**: zusätzlich einrichten, speichern.
+- **Admin**: zusätzlich Ein-/Ausgänge, Projekte öffnen/ersetzen, Benutzer und PINs.
+
+Für den Alltag gibt es eine **PIN je Rolle** (z. B. für das Tablet am Altar). Gesetzt wird sie bisher über die Schnittstelle (`auth.pin.set`).
+Eine Oberfläche dafür folgt.
+
+## 8. Die bekannte QLC+-Oberfläche
+
+Sie bleibt erreichbar unter `http://<IP-des-Pi>:9999/` (☰ → Klassische QLC+-Oberfläche). Der Browser fragt dort nach Benutzer und Passwort.
+
+## 9. Wenn etwas nicht geht
+
+- Protokoll: `journalctl -u lightdeck-console@pi -f`
+- Neustart: `sudo systemctl restart lightdeck-console@pi`
+- Port belegt? Läuft noch ein anderes QLC+ (`pgrep -a qlcplus`)?
+- Anmeldung gesperrt nach mehreren Fehlversuchen: kurz warten (die Sperre wächst bis 15 Minuten).

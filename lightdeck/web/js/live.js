@@ -18,6 +18,7 @@ import { mountLive } from './livearea.js';
 import { mountSetup } from './setup.js';
 import { mountProjects } from './projects.js';
 import { mountRoom } from './room.js';
+import { mountAccess } from './access.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -635,6 +636,7 @@ const liveArea = mountLive(ctx);
 const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
 const roomArea = mountRoom(ctx, () => stage);
+const access = mountAccess(ctx);
 function showArea(area) {
   if (!['play', 'cue', 'live', 'setup', 'room'].includes(area)) area = 'play';
   if ((area === 'setup' || area === 'room') && !canSetup()) area = 'play';
@@ -701,6 +703,8 @@ $('#menu').addEventListener('click', async (e) => {
   }
   if (m === 'save') projects.save();
   if (m === 'projects') projects.open();
+  if (m === 'access') access.openAccess();
+  if (m === 'password') access.openPassword();
 });
 $('#importFile').addEventListener('change', async (e) => {
   const file = e.target.files[0]; e.target.value = '';

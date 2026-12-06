@@ -347,6 +347,29 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   await page.waitForFunction((n) => window.ldc.st.show.fixtures.length === n, { timeout: 8000 }, nFx);
 });
 
+await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang abschalten', async () => {
+  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
+  await page.waitForSelector('#dlgAccess[open]');
+  await setVal('#acPinOp', '2468');
+  await page.click('#dlgAccess button[data-pin="operator"]');
+  await page.waitForFunction(() => document.querySelector('#acPinOp').placeholder.startsWith('gesetzt'), { timeout: 5000 });
+  assert.strictEqual((await page.evaluate(() => window.ldc.api.call('auth.settings.get'))).pins.operator, true);
+  // zweiter Browser-Tab: mit PIN anmelden → Bediener
+  const p2 = await browser.newPage();
+  await p2.goto(BASE + '/app/');
+  await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: 15000 });
+  assert.strictEqual(await p2.evaluate(() => window.ldc.api.login({ pin: '2468' }).then((r) => r.role)), 'operator');
+  await p2.close();
+  // Gastzugang aus und wieder an
+  await page.click('#acGuest');
+  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.guest === false), { timeout: 5000, polling: 300 });
+  await page.click('#acGuest');
+  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.guest === true), { timeout: 5000, polling: 300 });
+  await page.click('#dlgAccess button[data-pindel="operator"]');
+  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.pins.operator === false), { timeout: 5000, polling: 300 });
+  await page.click('#dlgAccess button[value="cancel"]');
+});
+
 await step('Import mit Bibliotheksgerät (andere Schreibweise) und fehlender Definition', async () => {
   const r = await page.evaluate(async () => {
     const { importSimulatorShow } = await import('./js/simimport.js');

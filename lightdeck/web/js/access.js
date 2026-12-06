@@ -1,0 +1,51 @@
+// LightDeck Console – Zugang: Gastzugang, PIN je Rolle (Admin), eigenes Passwort ändern.
+// Neue Datei für LightDeck Console (Apache-2.0). API: auth.settings.get, auth.guest.set, auth.pin.set, auth.password.set.
+const ROLE = { operator: 'Bediener', technician: 'Techniker', admin: 'Admin' };
+
+/** @param {{api, $, esc, banner}} ctx */
+export function mountAccess(ctx) {
+  const { api, $, esc, banner } = ctx;
+
+  async function render() {
+    try {
+      const s = await api.call('auth.settings.get');
+      $('#acGuest').checked = !!s.guest;
+      $('#acPinOp').value = ''; $('#acPinTech').value = '';
+      $('#acPinOp').placeholder = s.pins.operator ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
+      $('#acPinTech').placeholder = s.pins.technician ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
+      $('#acUsers').innerHTML = 'Konten: ' + s.users.map((u) => `${esc(u.user)} (${ROLE[u.role] || u.role})`).join(', ');
+    } catch (e) { banner(e.message, 'bad'); }
+  }
+  $('#acGuest').addEventListener('change', async (e) => {
+    try { await api.call('auth.guest.set', { enabled: e.target.checked }); } catch (err) { banner(err.message, 'bad'); }
+    render();
+  });
+  $('#dlgAccess').addEventListener('click', async (e) => {
+    const set = e.target.dataset.pin, del = e.target.dataset.pindel;
+    if (!set && !del) return;
+    const role = set || del;
+    const input = role === 'operator' ? $('#acPinOp') : $('#acPinTech');
+    if (set && input.value.trim().length < 4) { banner('Die PIN braucht 4–12 Zeichen.', 'bad'); return; }
+    try {
+      await api.call('auth.pin.set', { role, pin: set ? input.value.trim() : null });
+      banner(set ? `${ROLE[role]}-PIN gesetzt.` : `${ROLE[role]}-PIN gelöscht.`); setTimeout(() => banner(''), 2500);
+    } catch (err) { banner(err.message, 'bad'); }
+    render();
+  });
+
+  $('#dlgPassword').addEventListener('close', async () => {
+    if ($('#dlgPassword').returnValue !== 'ok') return;
+    try {
+      await api.call('auth.password.set', { old: $('#pwOld').value, new: $('#pwNew').value });
+      banner('Passwort geändert. Andere Geräte mit diesem Konto müssen sich neu anmelden.'); setTimeout(() => banner(''), 4000);
+    } catch (e) {
+      $('#pwError').textContent = e.code === 'forbidden' ? 'Mit einer PIN angemeldet – Passwörter gibt es nur für Konten.' : e.message;
+      $('#dlgPassword').showModal();
+    }
+  });
+
+  return {
+    openAccess() { $('#dlgAccess').showModal(); render(); },
+    openPassword() { $('#pwOld').value = ''; $('#pwNew').value = ''; $('#pwError').textContent = ''; $('#dlgPassword').showModal(); },
+  };
+}

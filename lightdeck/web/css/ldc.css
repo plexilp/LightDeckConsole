@@ -207,3 +207,6 @@ body.area-room .stagebox { height: 52vh; }
 .target { display: grid; grid-template-columns: 1fr 1fr 1fr auto; gap: 6px; align-items: end; color: var(--muted); font-size: 12px; }
 .target > span { grid-column: 1 / -1; }
 .target[hidden] { display: none; }
+dialog label.check { flex-direction: row; align-items: center; gap: 8px; font-size: 14px; color: var(--text); }
+dialog label.grow { flex: 1; margin-bottom: 0; }
+dialog .row button { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 7px 12px; color: var(--text); min-height: 38px; align-self: flex-end; }
