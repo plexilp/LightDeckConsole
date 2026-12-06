@@ -422,6 +422,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
         { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin },
+        { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
         { "io.get", Technician }, { "io.output.set", Admin }, { "io.input.set", Admin },
@@ -445,7 +446,7 @@ QStringList LdcApi::methodNames() const
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
-                        "efx.get", "efx.create", "efx.update", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
+                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "io.output.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set" };
@@ -632,6 +633,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
 
     // --- Einrichten (Techniker): Szenen, Funktionen umbenennen/löschen, Rückgängig
+    if (method.startsWith("collection."))
+        return dispatchCollection(method, params, errCode, errMsg);
     if (method.startsWith("efx."))
         return dispatchEfx(method, params, errCode, errMsg);
     if (method.startsWith("matrix."))

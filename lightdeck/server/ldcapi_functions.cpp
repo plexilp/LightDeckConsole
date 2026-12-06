@@ -29,6 +29,7 @@
 #include "rgbscriptproperty.h"
 #include "fixturegroup.h"
 #include "efx.h"
+#include "collection.h"
 #include "efxfixture.h"
 #include "fixture.h"
 #include "tardis.h"
@@ -363,4 +364,78 @@ QJsonValue LdcApi::dispatchEfx(const QString &method, const QJsonObject &params,
     }
     m_doc->setModified();
     return efxJson(e);
+}
+
+/*********************************************************************
+ * Kollektionen: mehrere Funktionen gemeinsam starten
+ *********************************************************************/
+
+QJsonValue LdcApi::dispatchCollection(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    Tardis *tardis = Tardis::instance();
+    auto json = [&](Collection *c) {
+        QJsonArray fns;
+        for (quint32 id : c->functions())
+            fns.append(qint64(id));
+        return QJsonObject{ { "id", qint64(c->id()) }, { "name", c->name() }, { "rev", qint64(m_rev.value(c->id())) }, { "functions", fns } };
+    };
+    Collection *c = nullptr;
+    TardisGroup undoStep;
+    if (method == "collection.create")
+    {
+        const QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        if (m_doc->functionByName(name) != nullptr)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        QVariantMap res;
+        emit requestAppAction("function.create", QVariantMap{ { "type", int(Function::CollectionType) } }, res);
+        c = qobject_cast<Collection *>(m_doc->function(res.value("id").toUInt()));
+        if (c == nullptr)
+            return fail("failed", "Kollektion konnte nicht angelegt werden");
+        QVariantMap r2;
+        emit requestAppAction("function.rename", QVariantMap{ { "id", c->id() }, { "name", name } }, r2);
+    }
+    else
+    {
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        c = qobject_cast<Collection *>(m_doc->function(id));
+        if (c == nullptr)
+            return fail("notfound", "Kollektion nicht gefunden");
+        if (method == "collection.get")
+            return json(c);
+        if (method != "collection.update")
+            return fail("unknown", "Unbekannte Methode: " + method);
+        if (!checkRev(params, id, errCode, errMsg))
+            return QJsonValue();
+    }
+    if (params.contains("functions"))
+    {
+        QList<quint32> want;
+        for (const QJsonValue &v : params.value("functions").toArray())
+        {
+            const quint32 fid = quint32(v.toInteger(-1));
+            if (m_doc->function(fid) == nullptr || fid == c->id())
+                return fail("invalid", QString("Funktion %1 gibt es nicht (oder ist die Kollektion selbst)").arg(qint64(fid)));
+            if (!want.contains(fid))
+                want.append(fid);
+        }
+        // alle entfernen (von hinten, damit Rückgängig die Reihenfolge wiederherstellt), dann in neuer Reihenfolge hinzufügen
+        const QList<quint32> have = c->functions();
+        for (int i = have.size() - 1; i >= 0; i--)
+        {
+            if (tardis) tardis->enqueueAction(Tardis::CollectionRemoveFunction, c->id(),
+                                              QVariant::fromValue(UIntPair(have.at(i), i)), QVariant::fromValue(UIntPair(have.at(i), i)));
+            c->removeFunction(have.at(i));
+        }
+        for (int i = 0; i < want.size(); i++)
+        {
+            c->addFunction(want.at(i));
+            if (tardis) tardis->enqueueAction(Tardis::CollectionAddFunction, c->id(),
+                                              QVariant::fromValue(UIntPair(want.at(i), i)), QVariant::fromValue(UIntPair(want.at(i), i)));
+        }
+    }
+    m_doc->setModified();
+    return json(c);
 }

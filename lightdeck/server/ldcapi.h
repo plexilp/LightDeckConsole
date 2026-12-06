@@ -144,6 +144,7 @@ private:
     QJsonObject matrixJson(RGBMatrix *m) const;
     QJsonValue dispatchEfx(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject efxJson(EFX *e) const;
+    QJsonValue dispatchCollection(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchProject(Client &client, const QString &method, const QJsonObject &params,
                                QString &errCode, QString &errMsg);

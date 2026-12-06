@@ -570,6 +570,20 @@ await step('Effekte (EFX): anlegen mit Moving Heads, Form/Größe ändern, Pan/T
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Kollektion: anlegen, Funktionen setzen, startet alle, Rückgängig', async () => {
+  const c = (await a.call('collection.create', { name: 'Beide', functions: [0, 1] })).result;
+  assert.deepStrictEqual(c.functions, [0, 1]);
+  await a.call('function.start', { id: c.id }); await sleep(400);
+  const run = (await a.call('function.list')).result.filter((f) => f.running).map((f) => f.id).sort();
+  assert.deepStrictEqual(run, [0, 1, c.id].sort((x, y) => x - y));
+  await a.call('function.stopAll');
+  assert.deepStrictEqual((await a.call('collection.update', { id: c.id, functions: [1] })).result.functions, [1]);
+  assert.strictEqual((await a.call('collection.update', { id: c.id, functions: [c.id] })).error.code, 'invalid');
+  await a.call('project.undo'); await sleep(300);
+  assert.deepStrictEqual((await a.call('collection.get', { id: c.id })).result.functions, [0, 1], 'Rückgängig');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');
