@@ -5,7 +5,7 @@ name: LightDeck – Windows
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, master]
   workflow_dispatch:
 
 concurrency:
@@ -18,7 +18,7 @@ jobs:
     runs-on: windows-latest
     timeout-minutes: 120
     permissions:
-      contents: write   # nur für den letzten Schritt: Installer im Release „Entwicklungsstand“ veröffentlichen
+      contents: write   # nur für den letzten Schritt: Installer im Release „Entwicklungsstand“ bzw. „Stabil“ veröffentlichen
     env:
       QT_VERSION: "6.10.2"
     steps:
@@ -155,8 +155,8 @@ jobs:
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
           taskkill //im qlcplus5.exe //f || true
 
-      - name: Veröffentlichen (Release „Entwicklungsstand“)
-        if: github.ref == 'refs/heads/develop'
+      - name: Veröffentlichen (Release „Entwicklungsstand“ bzw. „Stabil“)
+        if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master'
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}

@@ -20,6 +20,7 @@ Alles zum Fork liegt in diesem Ordner, damit Änderungen am QLC+-Code klein und 
 - `web/sim/`: Module aus dem DMX Simulator (MIT), unverändert.
 - `web/lib/qrcode.js`: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 von Kazuhiko Arase (MIT), nur um einen ES-Modul-Export ergänzt.
 **Branches:**
-- `master` folgt dem Original (mcallegari/qlcplus).
-- Unsere Arbeit liegt auf `develop`.
+- `master`: stabile, freigegebene Fassung → Release „Stabil“.
+- `develop`: laufende Arbeit → Release „Entwicklungsstand“ (nach grünen Tests automatisch).
+- `qlcplus-original`: unveränderte Kopie des Originals (mcallegari/qlcplus), um dessen Neuerungen zu übernehmen.
 - Pull Requests an QLC+ kommen von eigenen, kleinen Feature-Branches.

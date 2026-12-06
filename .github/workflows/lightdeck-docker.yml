@@ -5,7 +5,7 @@ name: LightDeck – Docker-Image
 on:
   workflow_dispatch:
   push:
-    branches: [develop]
+    branches: [develop, master]
     paths: ['lightdeck/docker/**', '.dockerignore']
 
 concurrency:

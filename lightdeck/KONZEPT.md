@@ -398,8 +398,8 @@ Der DMX Simulator bleibt als Repo erhalten (Archiv bzw. Planungswerkzeug ohne QL
   die Datei zu ändern, damit keine Merge-Konflikte entstehen. Unit-Tests (Linux, v5) laufen stattdessen in einem eigenen Workflow.
 - **Paket-Build:** Das Debian-Rezept von QLC+ nennt `cmake` nicht als Build-Abhängigkeit, und `debian/changelog-v5` ist für `dpkg` fehlerhaft
   (im ersten CI-Lauf gefunden). Der eigene Workflow installiert `cmake` und erzeugt einen gültigen Changelog mit eigener Version (`…-ldc.N`).
-- **Upstream-Pflege:** `master` folgt mcallegari/qlcplus. Unsere Arbeit liegt auf `develop`. Neue QLC+-Versionen werden nach `develop`
-  gemergt. Die C++-Änderungen bleiben klein und sind gebündelt (eigene Dateien statt verstreuter Änderungen).
+- **Upstream-Pflege:** `qlcplus-original` folgt mcallegari/qlcplus (bis 2026-12-06 hieß dieser Spiegel `master`). Unsere Arbeit liegt auf
+  `develop`, freigegebene Stände auf `master` (Standard-Branch). Neue QLC+-Versionen werden von `qlcplus-original` nach `develop` gemergt. Die C++-Änderungen bleiben klein und sind gebündelt (eigene Dateien statt verstreuter Änderungen).
 - **Entwicklung hier:** Qt 6 und Abhängigkeiten als Debian-Pakete ohne root, Übersetzen mit begrenztem Speicher (2 GB:
   `-j2`, nur benötigte Ziele). Komplette Builds und Pakete macht die CI.
 

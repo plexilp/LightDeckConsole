@@ -3,8 +3,11 @@
 - **Herkunft:** Fork von mcallegari/qlcplus (Apache-2.0). Lizenz- und Copyright-Hinweise nie entfernen. Geänderte Dateien bekommen einen Vermerk.
   Der Name „QLC+“ ist nicht der Produktname, wir verwenden „LightDeck Console“.
 - **Branches:**
-  - `master` = Spiegel von `upstream/master`, dort nichts Eigenes committen.
-  - Arbeit auf `develop`.
+  - `develop` = Arbeit. Jeder grüne Stand landet automatisch im Release „Entwicklungsstand“.
+  - `master` = **stabile Version** (Standard-Branch auf GitHub). Ein Merge `develop` → `master` erfolgt **nur auf ausdrückliche Ansage des Users**.
+    Ein grüner Stand dort wird als Release „Stabil“ veröffentlicht.
+  - `qlcplus-original` = unveränderter Spiegel von `upstream/master` (mcallegari/qlcplus), dort nichts Eigenes committen.
+    Neue QLC+-Versionen von dort nach `develop` mergen.
   - Upstream-PRs aus eigenen Feature-Branches mit minimalem Umfang auf Basis von `upstream/master`.
 - **Umfang:** nur freigegebene Phasen aus `lightdeck/KONZEPT.md` umsetzen. Nächste Schritte vorher fragen. Oft laufen parallel andere Sessions.
 - **C++ klein halten:** neue Dateien statt verstreuter Änderungen, Stil von QLC+ (Qt-Konventionen, 4 Leerzeichen, Übersetzungen über tr()).

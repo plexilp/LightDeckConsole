@@ -4,7 +4,7 @@ name: LightDeck – Pakete und Tests
 
 on:
   push:
-    branches: [develop]
+    branches: [develop, master]
   workflow_dispatch:
 
 # ein laufender Durchlauf wird zu Ende geführt; von mehreren wartenden Pushes läuft danach nur der neueste
@@ -124,11 +124,11 @@ jobs:
           cmake --build build --parallel "$(nproc)"
           cmake --build build --target check
 
-  # nach grünen Tests (beide Architekturen und Unit-Tests): Pakete im Release „Entwicklungsstand“ mit festen Namen veröffentlichen
+  # nach grünen Tests (beide Architekturen und Unit-Tests): Pakete im Release „Entwicklungsstand“ bzw. „Stabil“ mit festen Namen veröffentlichen
   release:
-    name: Veröffentlichen (Release „Entwicklungsstand“)
+    name: Veröffentlichen (Release „Entwicklungsstand“ bzw. „Stabil“)
     needs: [deb, unittests]
-    if: github.ref == 'refs/heads/develop'
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     permissions:
       contents: write
