@@ -417,7 +417,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
-        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
+        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
@@ -440,7 +440,7 @@ QStringList LdcApi::methodNames() const
                         "group.list", "group.create", "group.update", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.delete",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
-                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.blackout.set", "engine.grandMaster.set",
+                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "io.get", "io.output.set", "io.input.set", "io.universe.add", "io.universe.rename",
@@ -461,7 +461,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
-                            { "events", QJsonArray{ "engine.level", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
+                            { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
@@ -558,6 +558,34 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         m_levels->setLevel(key, fixtures, uchar(v.toInt()));
         broadcast("engine", "engine.level", QJsonObject{ { "key", key }, { "value", v.toInt() } });
         return QJsonObject{ { "key", key }, { "value", v.toInt() } };
+    }
+
+    // --- Übersteuern (Schnellzugriff „Gruppe in Farbe“): Werte haben Vorrang vor laufenden Szenen, bis freigegeben
+    if (method == "engine.override.set" || method == "engine.override.clear")
+    {
+        static const QRegularExpression keyRx("^[A-Za-z0-9_.:-]{1,64}$");
+        const QString key = params.value("key").toString();
+        if (!keyRx.match(key).hasMatch())
+            return invalid("\"key\" fehlt oder ist ungültig");
+        QList<SceneValue> values;
+        if (method == "engine.override.set")
+        {
+            for (const QJsonValue &v : params.value("values").toArray())
+            {
+                const QJsonObject o = v.toObject();
+                Fixture *fx = m_doc->fixture(quint32(o.value("fixture").toInteger(-1)));
+                const qint64 ch = o.value("channel").toInteger(-1);
+                const int val = o.value("value").toInt(-1);
+                if (fx == nullptr || ch < 0 || ch >= qint64(fx->channels()) || val < 0 || val > 255)
+                    return invalid("Ungültiger Wert (fixture, channel, value 0–255)");
+                values.append(SceneValue(fx->id(), quint32(ch), uchar(val)));
+            }
+            if (values.isEmpty())
+                return invalid("\"values\" fehlt");
+        }
+        m_levels->setOverride(key, values);
+        broadcast("engine", "engine.override", QJsonObject{ { "key", key }, { "active", !values.isEmpty() } });
+        return QJsonObject{ { "key", key }, { "active", !values.isEmpty() } };
     }
 
     // --- Engine: Blackout, Grand Master
@@ -824,7 +852,9 @@ QJsonObject LdcApi::engineState() const
     const QHash<QString, int> l = m_levels ? m_levels->levels() : QHash<QString, int>();
     for (auto it = l.constBegin(); it != l.constEnd(); ++it)
         levels.insert(it.key(), it.value());
-    return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) }, { "levels", levels } };
+    const QStringList ov = m_levels ? m_levels->overrideKeys() : QStringList();
+    return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) }, { "levels", levels },
+                        { "overrides", QJsonArray::fromStringList(ov) } };
 }
 
 QJsonObject LdcApi::functionJson(const Function *f) const

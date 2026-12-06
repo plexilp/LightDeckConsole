@@ -22,7 +22,9 @@ COPY --from=build /debs /tmp/debs
 RUN apt-get update \
  && apt-get install -y --no-install-recommends /tmp/debs/*.deb \
  && rm -rf /var/lib/apt/lists/* /tmp/debs \
- && useradd --create-home --uid 1000 --groups dialout,plugdev,audio lightdeck
+ && useradd --create-home --uid 1000 --groups dialout,plugdev,audio lightdeck \
+ && mkdir -p /home/lightdeck/.qlcplus && chown -R lightdeck:lightdeck /home/lightdeck/.qlcplus
+# (Ordner vor VOLUME anlegen, sonst legt Docker ihn root-eigen an und LightDeck kann nichts speichern)
 USER lightdeck
 ENV HOME=/home/lightdeck
 WORKDIR /home/lightdeck

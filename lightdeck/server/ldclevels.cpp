@@ -85,6 +85,22 @@ void LdcLevels::clearFunctionIntensities()
     m_fnOverride.clear();
 }
 
+void LdcLevels::setOverride(const QString &key, const QList<SceneValue> &values)
+{
+    QMutexLocker locker(&m_mutex);
+    if (values.isEmpty())
+        m_overrides.remove(key);
+    else
+        m_overrides.insert(key, values);
+    m_ovDirty = true;
+}
+
+QStringList LdcLevels::overrideKeys() const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_overrides.keys();
+}
+
 QHash<QString, int> LdcLevels::levels() const
 {
     QMutexLocker locker(&m_mutex);
@@ -101,6 +117,12 @@ void LdcLevels::dropFadersLocked()
             fader->requestDelete();
     m_faders.clear();
     m_written.clear();
+    for (QSharedPointer<GenericFader> &fader : m_ovFaders)
+        if (!fader.isNull())
+            fader->requestDelete();
+    m_ovFaders.clear();
+    m_ovWritten.clear();
+    m_ovDirty = true;
     m_dirty = true;         // verbleibende Werte beim nächsten Durchlauf mit neuen Fadern schreiben
 }
 
@@ -108,6 +130,7 @@ void LdcLevels::clear()
 {
     QMutexLocker locker(&m_mutex);
     m_entries.clear();
+    m_overrides.clear();
     dropFadersLocked();
 }
 
@@ -122,10 +145,75 @@ void LdcLevels::releaseFixture(quint32 id)
                 e.channels.removeAt(i);
                 used = true;
             }
+    for (QList<SceneValue> &vals : m_overrides)
+        for (int i = vals.size() - 1; i >= 0; i--)
+            if (vals.at(i).fxi == id)
+            {
+                vals.removeAt(i);
+                used = true;
+            }
+    for (const auto &k : std::as_const(m_ovWritten))
+        used = used || k.first == id;
     for (const auto &k : std::as_const(m_written))
         used = used || k.first == id;
     if (used)
         dropFadersLocked();
+}
+
+void LdcLevels::writeOverridesLocked(const QList<Universe *> &universes)
+{
+    if (!m_ovDirty)
+        return;
+    m_ovDirty = false;
+    // Zielwerte: zuletzt gesetzter Schlüssel gewinnt nicht eindeutig – bei Überschneidung zählt der höhere Wert
+    QHash<QPair<quint32, quint32>, uchar> target;
+    for (const QList<SceneValue> &vals : std::as_const(m_overrides))
+        for (const SceneValue &scv : vals)
+        {
+            const QPair<quint32, quint32> k(scv.fxi, scv.channel);
+            target[k] = qMax(target.value(k), scv.value);
+        }
+    QSet<QPair<quint32, quint32>> written;
+    auto faderFor = [&](quint32 uni) {
+        QSharedPointer<GenericFader> fader = m_ovFaders.value(uni);
+        if (fader.isNull())
+        {
+            fader = universes[int(uni)]->requestFader(Universe::Override);
+            m_ovFaders.insert(uni, fader);
+        }
+        return fader;
+    };
+    // nicht mehr übersteuerte Kanäle freigeben (dann gelten wieder Szenen und Fader)
+    for (const auto &k : std::as_const(m_ovWritten))
+    {
+        if (target.contains(k))
+            continue;
+        const Fixture *fx = m_doc->fixture(k.first);
+        if (fx == nullptr || fx->universe() >= quint32(universes.size()) || !m_ovFaders.contains(fx->universe()))
+            continue;
+        QSharedPointer<GenericFader> fader = m_ovFaders.value(fx->universe());
+        fader->remove(fader->getChannelFader(m_doc, universes[int(fx->universe())], k.first, k.second));
+    }
+    for (auto it = target.constBegin(); it != target.constEnd(); ++it)
+    {
+        const Fixture *fx = m_doc->fixture(it.key().first);
+        if (fx == nullptr || fx->universe() >= quint32(universes.size()))
+            continue;
+        QSharedPointer<GenericFader> fader = faderFor(fx->universe());
+        FadeChannel *fc = fader->getChannelFader(m_doc, universes[int(fx->universe())], it.key().first, it.key().second);
+        if (fc->universe() == Universe::invalid())
+        {
+            fader->remove(fc);
+            continue;
+        }
+        fc->addFlag(FadeChannel::Override);
+        fc->setStart(fc->current());
+        fc->setTarget(it.value());
+        fc->setReady(false);
+        fc->setElapsed(0);
+        written.insert(it.key());
+    }
+    m_ovWritten = written;
 }
 
 void LdcLevels::writeDMX(MasterTimer *timer, QList<Universe *> universes)
@@ -154,6 +242,8 @@ void LdcLevels::writeDMX(MasterTimer *timer, QList<Universe *> universes)
             m_fnOverride.remove(it.key()); // nach dem Stoppen ungültig
         ++it;
     }
+
+    writeOverridesLocked(universes);
 
     if (!m_dirty)
         return;

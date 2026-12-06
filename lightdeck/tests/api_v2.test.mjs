@@ -496,6 +496,24 @@ await step('Ein-/Ausgänge: Universes, Plugins, Ausgang setzen und entfernen, Un
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Übersteuern (Schnellzugriff Farbe): hat Vorrang vor der laufenden Szene, freigeben stellt sie wieder her', async () => {
+  const uv = async () => (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);
+  await a.call('function.start', { id: 0 }); await sleep(300);           // Rot: 255,0,0
+  assert.deepStrictEqual(await uv(), [255, 0, 0]);
+  a.events.length = 0;
+  const r = (await a.call('engine.override.set', { key: 'gruppe-altar', values: [{ fixture: 0, channel: 0, value: 0 }, { fixture: 0, channel: 2, value: 180 }] })).result;
+  assert.deepStrictEqual(r, { key: 'gruppe-altar', active: true });
+  assert.ok(await a.until((e) => e.event === 'engine.override' && e.data.key === 'gruppe-altar' && e.data.active));
+  await sleep(300);
+  assert.deepStrictEqual(await uv(), [0, 0, 180], 'Übersteuern schlägt die Szene (auch nach unten)');
+  assert.deepStrictEqual((await a.call('engine.get')).result.overrides, ['gruppe-altar']);
+  await a.call('engine.override.clear', { key: 'gruppe-altar' }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [255, 0, 0], 'nach Freigeben wieder die Szene');
+  await a.call('function.stopAll');
+  assert.strictEqual((await a.call('engine.override.set', { key: 'x', values: [{ fixture: 0, channel: 9, value: 1 }] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('engine.override.set', { key: 'x', values: [] })).error.code, 'invalid');
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

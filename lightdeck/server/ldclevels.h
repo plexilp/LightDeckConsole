@@ -60,6 +60,11 @@ public:
     /** alle Intensitäten verwerfen (Projekt geleert) */
     void clearFunctionIntensities();
 
+    /** Werte, die laufende Szenen übersteuern (Schnellzugriff „Gruppe blau“), je Schlüssel; leere Liste = freigeben.
+     *  Wie ein VC-Fader im Übersteuern-Modus: eigener Fader mit Vorrang Override, Kanäle mit Flag Override. */
+    void setOverride(const QString &key, const QList<SceneValue> &values);
+    QStringList overrideKeys() const;
+
     /** Kanäle, die die Helligkeit einer Lampe bestimmen */
     static QList<SceneValue> intensityChannels(Doc *doc, quint32 fixture);
 
@@ -67,6 +72,7 @@ private:
     /** Fader zum Löschen vormerken (die Universes entfernen sie im eigenen Thread). Nötig, weil FadeChannel einen Zeiger
      *  auf die Kanaldefinition hält – bei Generic-Geräten gehört sie dem Gerät und wird mit ihm gelöscht. Mutex gehalten. */
     void dropFadersLocked();
+    void writeOverridesLocked(const QList<Universe *> &universes);
     struct Entry { QList<SceneValue> channels; uchar value = 0; };
     Doc *m_doc;
     mutable QMutex m_mutex;
@@ -75,6 +81,10 @@ private:
     QHash<quint32, QSharedPointer<GenericFader>> m_faders;    ///< je Universe
     QHash<quint32, qreal> m_fnIntensity;                      ///< Funktion → gewünschte Intensität
     QHash<quint32, int> m_fnOverride;                         ///< Funktion → Override-ID (nur im MasterTimer-Thread)
+    QHash<QString, QList<SceneValue>> m_overrides;            ///< Schlüssel → übersteuerte Kanäle
+    QSet<QPair<quint32, quint32>> m_ovWritten;                ///< zuletzt übersteuerte Kanäle
+    QHash<quint32, QSharedPointer<GenericFader>> m_ovFaders;  ///< je Universe, Vorrang Override
+    bool m_ovDirty = false;
     bool m_dirty = false;
 };
 
