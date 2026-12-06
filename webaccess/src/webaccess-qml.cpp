@@ -429,8 +429,14 @@ WebAccessQml::WebAccessQml(Doc *doc, VirtualConsole *vcInstance, SimpleDesk *sdI
     connect(m_vc, SIGNAL(selectedPageChanged(int)),
             this, SLOT(slotSelectedPageChanged(int)));
 
-    // LightDeck Console: API v2 und Weboberfläche /app/
+    // LightDeck Console: API v2 und Weboberfläche /app/; ohne -wa eigene Anmeldung mit Rollen
     m_ldcApi = new LdcApi(m_doc, m_vc, m_sd, this);
+    if (m_auth == nullptr)
+    {
+        m_ldcAuth = new LdcAuth(this);
+        m_ldcAuthActive = true;
+        m_ldcApi->setAuth(m_ldcAuth);
+    }
 }
 
 WebAccessQml::~WebAccessQml()
@@ -440,14 +446,44 @@ WebAccessQml::~WebAccessQml()
 void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
 {
     WebAccessUser user;
-
-    if (!authenticateRequest(req, resp, user))
-        return;
-
     QString reqUrl = req->url().path();
     QString content;
 
     qDebug() << Q_FUNC_INFO << req->methodString() << req->url();
+
+    // LightDeck Console: Anmeldung. Mit -wa wie bisher, sonst über LdcAuth (Rollen, Gast, Sitzungen)
+    LdcAuth::Identity ldcIdentity;
+    const bool ldcPath = reqUrl == "/api/v2" || reqUrl.startsWith("/api/v2/") || reqUrl == "/app" || reqUrl.startsWith("/app/");
+    if (m_ldcAuth)
+    {
+        if (m_ldcAuth->handleHttp(req, resp)) // /api/v2/login, /api/v2/logout
+            return;
+        ldcIdentity = m_ldcAuth->identify(req);
+        user = WebAccessUser(WebAccessUserLevel(LdcAuth::levelForRole(ldcIdentity.role)));
+        user.username = ldcIdentity.user;
+        // alte Oberfläche und API v1 nur angemeldet (mindestens Bediener), /app/ und /api/v2 auch für Gäste
+        if (!ldcPath && user.level < LOGGED_IN_LEVEL)
+        {
+            sendUnauthorized(resp);
+            return;
+        }
+    }
+    else
+    {
+        if (!authenticateRequest(req, resp, user))
+            return;
+        ldcIdentity.role = LdcApi::roleForLevel(user.level);
+        ldcIdentity.user = user.username;
+    }
+
+    // WebSockets nur von derselben Herkunft (Schutz vor Cross-Site-WebSocket-Hijacking)
+    if ((reqUrl == "/api/v2" || (m_ldcAuth && reqUrl == "/qlcplusWS")) && !LdcAuth::originAllowed(req))
+    {
+        resp->setHeader("Content-Length", "0");
+        resp->writeHead(403);
+        resp->end();
+        return;
+    }
 
     // LightDeck Console: API v2 (WebSocket) und Weboberfläche /app/
     if (reqUrl == "/api/v2")
@@ -456,7 +492,7 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
         if (conn != nullptr)
         {
             conn->userData = new WebAccessUser(user);
-            m_ldcApi->addConnection(conn, LdcApi::roleForLevel(user.level, m_auth != nullptr));
+            m_ldcApi->addConnection(conn, ldcIdentity, req->remoteAddress());
         }
         return;
     }
@@ -536,7 +572,7 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
     }
     else if (cmdList[0] == "VC_PAGE")
     {
-        if (m_auth && user && user->level < VC_ONLY_LEVEL)
+        if (authActive() && user && user->level < VC_ONLY_LEVEL)
             return;
         if (cmdList.count() > 1)
             m_vc->setSelectedPage(cmdList[1].toInt());
@@ -546,7 +582,7 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
         return;
     else if (cmdList[0] == "QLC+API")
     {
-        if (m_auth && user && user->level < VC_ONLY_LEVEL)
+        if (authActive() && user && user->level < VC_ONLY_LEVEL)
             return;
 
         if (cmdList.count() < 2)
@@ -741,7 +777,7 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
         }
         else if (apiCmd == "getChannelsValues")
         {
-            if (m_auth && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
+            if (authActive() && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
                 return;
 
             if (cmdList.count() < 4)
@@ -757,7 +793,7 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
         }
         else if (apiCmd == "sdResetChannel")
         {
-            if (m_auth && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
+            if (authActive() && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
                 return;
 
             if (cmdList.count() < 3)
@@ -773,7 +809,7 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
         }
         else if (apiCmd == "sdResetUniverse")
         {
-            if (m_auth && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
+            if (authActive() && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
                 return;
 
             if (cmdList.count() < 3)
@@ -792,7 +828,7 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
     }
     else if (cmdList[0] == "CH")
     {
-        if (m_auth && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
+        if (authActive() && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
             return;
 
         if (cmdList.count() < 3)
@@ -809,7 +845,7 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
     if (!data.contains("|"))
         return;
 
-    if (m_auth && user && user->level < VC_ONLY_LEVEL)
+    if (authActive() && user && user->level < VC_ONLY_LEVEL)
         return;
 
     quint32 widgetID = cmdList[0].toUInt();

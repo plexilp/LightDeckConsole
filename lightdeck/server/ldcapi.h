@@ -27,6 +27,8 @@
 #include <QJsonValue>
 #include <QByteArray>
 
+#include "ldcauth.h"
+
 class Doc;
 class Function;
 class VirtualConsole;
@@ -51,18 +53,26 @@ class LdcApi : public QObject
     Q_OBJECT
 
 public:
-    /** Rollen (Konzept 4.3) */
-    enum Role { Guest = 0, Operator = 1, Technician = 2, Admin = 3 };
+    /** Rollen (Konzept 4.3), siehe LdcAuth */
+    using Role = LdcAuth::Role;
+    static constexpr Role Nobody = LdcAuth::Nobody;
+    static constexpr Role Guest = LdcAuth::Guest;
+    static constexpr Role Operator = LdcAuth::Operator;
+    static constexpr Role Technician = LdcAuth::Technician;
+    static constexpr Role Admin = LdcAuth::Admin;
 
     LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent = nullptr);
     ~LdcApi();
 
     static QString apiVersion();
 
-    /** Rolle aus der Benutzerstufe der QLC+-Web-Anmeldung (ohne Anmeldung: Admin, wie bisher bei QLC+) */
-    static Role roleForLevel(int level, bool authEnabled);
+    /** Rolle aus der Benutzerstufe der alten QLC+-Web-Anmeldung (-wa) */
+    static Role roleForLevel(int level);
 
-    void addConnection(QHttpConnection *conn, Role role);
+    /** Anmeldung von LightDeck Console (nullptr, wenn die alte QLC+-Anmeldung mit -wa aktiv ist) */
+    void setAuth(LdcAuth *auth);
+
+    void addConnection(QHttpConnection *conn, const LdcAuth::Identity &identity, const QString &remoteAddr);
     bool hasConnection(QHttpConnection *conn) const;
     void removeConnection(QHttpConnection *conn);
     void handleMessage(QHttpConnection *conn, const QString &data);
@@ -92,6 +102,9 @@ private:
     struct Client
     {
         Role role = Guest;
+        QString user;                          ///< angemeldetes Konto bzw. "pin:<rolle>"
+        QString token;                         ///< Sitzung (für auth.logout)
+        QString remoteAddr;                    ///< für die Begrenzung von Fehlversuchen
         QSet<QString> topics;                  ///< abonnierte Themen
         QHash<quint32, QByteArray> sent;       ///< zuletzt gesendete Universe-Werte (für Unterschiede)
     };
@@ -110,12 +123,15 @@ private:
     QJsonObject projectInfo() const;
     QByteArray currentUniverse(quint32 index) const;
 
-    static QString roleName(Role role);
+    static QString roleName(Role role) { return LdcAuth::roleName(role); }
+    QJsonValue dispatchAuth(Client &client, const QString &method, const QJsonObject &params,
+                            QString &errCode, QString &errMsg);
 
 private:
     Doc *m_doc;
     VirtualConsole *m_vc;
     SimpleDesk *m_sd;
+    LdcAuth *m_auth = nullptr;
     QHash<QHttpConnection *, Client> m_clients;
     QHash<quint32, QByteArray> m_universeLatest;
     QSet<quint32> m_universeDirty;

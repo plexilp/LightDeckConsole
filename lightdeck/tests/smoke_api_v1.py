@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 # Rauchtest der vorhandenen QLC+-Web-API (v1) gegen ein laufendes, headless gestartetes QLC+:
 # WebSocket verbinden, Projekt-Status und Kanalwerte abfragen. Die API v1 muss im Fork unverändert funktionieren.
+import base64
+import os
 import sys
 import websocket
 
@@ -17,7 +19,12 @@ def ask(ws, cmd):
     raise RuntimeError("keine Antwort auf " + cmd)
 
 
-ws = websocket.create_connection(URL, timeout=10)
+# LightDeck Console verlangt für API v1 eine Anmeldung (mindestens Bediener). Basic mit dem Admin-Konto:
+headers = []
+if os.environ.get("LDC_ADMIN_PASSWORD"):
+    cred = base64.b64encode(("admin:" + os.environ["LDC_ADMIN_PASSWORD"]).encode()).decode()
+    headers.append("Authorization: Basic " + cred)
+ws = websocket.create_connection(URL, timeout=10, header=headers)
 loaded = ask(ws, "QLC+API|isProjectLoaded")
 values = ask(ws, "QLC+API|getChannelsValues|1|1|4")
 ws.close()

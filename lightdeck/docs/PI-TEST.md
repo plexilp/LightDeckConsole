@@ -53,7 +53,16 @@ qlcplus5 --web --no3d &
 sleep 20
 ```
 
-Dann im Browser am Handy oder PC: `http://<IP-des-Pi>:9999/`. Die bekannte QLC+-Weboberfläche sollte erscheinen.
+Beim ersten Start legt LightDeck Console ein Konto **admin** mit einem zufälligen Passwort an. Es steht in der Ausgabe und in einer Datei:
+
+```sh
+cat ~/.qlcplus/lightdeck-first-login.txt
+```
+
+Dann im Browser am Handy oder PC:
+
+- `http://<IP-des-Pi>:9999/app/` – neue Oberfläche (noch ein Platzhalter), ohne Anmeldung als Gast.
+- `http://<IP-des-Pi>:9999/` – die bekannte QLC+-Weboberfläche. Der Browser fragt nach Benutzer und Passwort: `admin` und das Passwort aus der Datei.
 
 ## 6. Messen (nach 1 Minute Leerlauf)
 

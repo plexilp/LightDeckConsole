@@ -80,10 +80,8 @@ QString LdcApi::apiVersion()
     return QStringLiteral(LDC_API_VERSION);
 }
 
-LdcApi::Role LdcApi::roleForLevel(int level, bool authEnabled)
+LdcApi::Role LdcApi::roleForLevel(int level)
 {
-    if (!authEnabled)
-        return Admin;            // wie bisher bei QLC+ ohne -wa: keine Einschränkung
     if (level >= 100)
         return Admin;            // SUPER_ADMIN_LEVEL
     if (level >= 50)
@@ -93,15 +91,98 @@ LdcApi::Role LdcApi::roleForLevel(int level, bool authEnabled)
     return Guest;
 }
 
-QString LdcApi::roleName(Role role)
+void LdcApi::setAuth(LdcAuth *auth)
 {
-    switch (role)
+    m_auth = auth;
+    if (m_auth == nullptr)
+        return;
+    // Gastzugang abgeschaltet: verbundene Gäste verlieren das Ansehen
+    connect(m_auth, &LdcAuth::settingsChanged, this, [this]()
     {
-        case Admin: return QStringLiteral("admin");
-        case Technician: return QStringLiteral("technician");
-        case Operator: return QStringLiteral("operator");
-        default: return QStringLiteral("guest");
+        if (m_auth->guestEnabled())
+            return;
+        for (auto it = m_clients.begin(); it != m_clients.end(); ++it)
+            if (it.value().role == Guest)
+            {
+                it.value().role = Nobody;
+                it.value().topics.clear();
+            }
+    });
+}
+
+/*********************************************************************
+ * Anmeldung über den WebSocket
+ *********************************************************************/
+
+QJsonValue LdcApi::dispatchAuth(Client &client, const QString &method, const QJsonObject &params,
+                                QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+
+    if (method == "auth.whoami")
+        return QJsonObject{ { "role", roleName(client.role) }, { "user", client.user }, { "login", m_auth != nullptr } };
+    if (m_auth == nullptr)
+        return fail("unavailable", "Anmeldung läuft über die QLC+-Anmeldung (-wa)");
+
+    if (method == "auth.login")
+    {
+        LdcAuth::Identity id;
+        int retry = 0;
+        switch (m_auth->login(client.remoteAddr, params.value("user").toString(), params.value("password").toString(),
+                              params.value("pin").toString(), id, retry))
+        {
+            case LdcAuth::LoginResult::Ok:
+                client.role = id.role;
+                client.user = id.user;
+                client.token = id.token;
+                return QJsonObject{ { "role", roleName(id.role) }, { "user", id.user }, { "token", id.token } };
+            case LdcAuth::LoginResult::Locked:
+                return fail("locked", QString("Zu viele Fehlversuche, erneut in %1 s").arg(retry));
+            default:
+                return fail("failed", "Anmeldung fehlgeschlagen");
+        }
     }
+    if (method == "auth.logout")
+    {
+        m_auth->logout(client.token);
+        client.token.clear();
+        client.user.clear();
+        client.role = m_auth->guestEnabled() ? Guest : Nobody;
+        if (client.role == Nobody)
+            client.topics.clear();
+        return QJsonObject{ { "role", roleName(client.role) } };
+    }
+    if (method == "auth.password.set")
+    {
+        if (client.user.isEmpty() || client.user.startsWith("pin:"))
+            return fail("forbidden", "Nur mit einem Konto (nicht per PIN) möglich");
+        if (!m_auth->changePassword(client.user, params.value("old").toString(), params.value("new").toString()))
+            return fail("failed", "Altes Passwort falsch oder neues kürzer als 8 Zeichen");
+        return QJsonObject{ { "changed", true } };
+    }
+    if (method == "auth.settings.get")
+        return m_auth->settings();
+    if (method == "auth.guest.set")
+    {
+        if (!params.value("enabled").isBool())
+            return fail("invalid", "\"enabled\" (true/false) fehlt");
+        m_auth->setGuestEnabled(params.value("enabled").toBool());
+        return m_auth->settings();
+    }
+    if (method == "auth.pin.set")
+    {
+        const LdcAuth::Role r = LdcAuth::roleFromName(params.value("role").toString());
+        const QJsonValue pin = params.value("pin");
+        if (r != Operator && r != Technician)
+            return fail("invalid", "\"role\" muss operator oder technician sein");
+        if (!pin.isNull() && !(pin.isString() && pin.toString().size() >= 4 && pin.toString().size() <= 12))
+            return fail("invalid", "\"pin\": 4–12 Zeichen oder null zum Löschen");
+        m_auth->setPin(r, pin.toString());
+        return m_auth->settings();
+    }
+    errCode = "unknown";
+    errMsg = "Unbekannte Methode: " + method;
+    return QJsonValue();
 }
 
 /*********************************************************************
@@ -151,19 +232,24 @@ bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl) const
  * Verbindungen
  *********************************************************************/
 
-void LdcApi::addConnection(QHttpConnection *conn, Role role)
+void LdcApi::addConnection(QHttpConnection *conn, const LdcAuth::Identity &identity, const QString &remoteAddr)
 {
     Client client;
-    client.role = role;
+    client.role = identity.role;
+    client.user = identity.user;
+    client.token = identity.token;
+    client.remoteAddr = remoteAddr;
     m_clients.insert(conn, client);
     // Begrüßung erst nach abgeschlossenem Handshake, vorher geht sie verloren
     connect(conn, &QHttpConnection::webSocketConnected, this, [this](QHttpConnection *c)
     {
         if (!m_clients.contains(c))
             return;
-        Role r = m_clients.value(c).role;
+        const Client &cl = m_clients[c];
         send(c, QJsonObject{ { "event", "hello" },
-                             { "data", QJsonObject{ { "api", apiVersion() }, { "role", roleName(r) } } } });
+                             { "data", QJsonObject{ { "api", apiVersion() }, { "role", roleName(cl.role) },
+                                                    { "user", cl.user },
+                                                    { "login", m_auth != nullptr } } } });
     });
 }
 
@@ -252,7 +338,9 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
 LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
-        { "system.info", Guest }, { "system.capabilities", Guest }, { "auth.whoami", Guest },
+        { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
+        { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
+        { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
         { "function.list", Guest }, { "function.get", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
@@ -267,7 +355,8 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 
 QStringList LdcApi::methodNames() const
 {
-    return QStringList{ "system.info", "system.capabilities", "auth.whoami", "subscribe", "unsubscribe",
+    return QStringList{ "system.info", "system.capabilities", "auth.whoami", "auth.login", "auth.logout",
+                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save",
@@ -290,8 +379,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "events", QJsonArray{ "function.state", "function.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "engine", "universe.<n>", "project" } } };
-    if (method == "auth.whoami")
-        return QJsonObject{ { "role", roleName(client.role) } };
+    if (method.startsWith("auth."))
+        return dispatchAuth(client, method, params, errCode, errMsg);
 
     // --- Abos: functions, engine, project, universe.<n> (n ab 1)
     if (method == "subscribe" || method == "unsubscribe")

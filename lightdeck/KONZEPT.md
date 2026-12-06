@@ -8,7 +8,7 @@
 > werden so gebaut, dass sie sich **später** als Pull Requests an QLC+ anbieten lassen. Ein PR ist vorerst nicht geplant (Abschnitt 9).
 >
 > Stand: 2026-12-06 (2) · Basis: QLC+ 5 (`master` von mcallegari/qlcplus, zuletzt 5.3.1) · Zielplattform: **Raspberry Pi 64-Bit ohne Bildschirm** und Linux-Rechner ·
-> Status: **Entscheidungen getroffen (Abschnitt 13), Konzept geprüft und korrigiert (Abschnitt 14), Phase 0 wartet auf Start**
+> Status: **Phase 0 umgesetzt (Pi-Test steht aus), Phase 1 umgesetzt** – Stand der Umsetzung siehe Abschnitt 10.1
 
 ---
 
@@ -228,6 +228,20 @@ Aufbauend auf der vorhandenen Web-Anmeldung von QLC+ (`-wa`, Stufen) bekommt die
 - **HTTPS** optional: Zertifikat einspielen oder ein Reverse-Proxy (Caddy) davor. Die Sprachsteuerung im Browser braucht
   HTTPS oder `localhost`. Dafür wird eine Anleitung mitgeliefert, Option in Phase 7.
 
+**Umsetzung (Phase 1, `lightdeck/server/ldcauth.*`):**
+- Gestartet **ohne `-wa`** gilt die neue Anmeldung, mit `-wa` bleibt die alte QLC+-Anmeldung (API v2 übernimmt dann deren Stufen).
+- Datei `~/.qlcplus/lightdeck-auth.json` (Rechte 0600): Konten (PBKDF2-SHA256), PIN-Hashes je Rolle, Gast an/aus, Sitzungen (nur Hash des Tokens).
+- Erster Start: Konto `admin` mit Zufallspasswort, steht im Protokoll und in `~/.qlcplus/lightdeck-first-login.txt`. Die Datei wird beim Ändern des
+  Admin-Passworts gelöscht. Für Tests: `LDC_ADMIN_PASSWORD`, anderer Ort: `LDC_AUTH_FILE`.
+- Anmelden: `POST /api/v2/login` (`{user,password}` oder `{pin}`) setzt das Cookie `ldc_session` (HttpOnly, SameSite=Strict, 30 Tage ohne Nutzung).
+  Alternativ `auth.login` über den WebSocket (Token für Skripte) bzw. `Authorization: Bearer`. Für die alte Oberfläche fragt der Browser per
+  Basic nach Konto/Passwort (oder Benutzer `pin` + PIN). `POST /api/v2/logout` bzw. `auth.logout`.
+- Alte Oberfläche und API v1 nur angemeldet: Bediener = Stufe 10, Techniker = 50, Admin = 100. `/loadProject` bleibt Admin.
+- `/app/` und `/api/v2` auch als Gast; ist der Gast abgeschaltet, darf eine Verbindung nur `system.info`, `system.capabilities`, `auth.*`.
+- Origin-Prüfung für `/api/v2`, `/qlcplusWS` und die Anmelde-POSTs. Fehlversuche je IP: 5 frei, dann Sperre ab 30 s, verdoppelt bis 15 min.
+- Admin-Methoden schon jetzt: `auth.settings.get`, `auth.guest.set`, `auth.pin.set`; jeder mit Konto: `auth.password.set`. Konten anlegen/löschen
+  und die Oberfläche dazu kommen in Phase 6.
+
 ---
 
 ## 5. Die Weboberfläche (Schwerpunkt)
@@ -430,6 +444,13 @@ reine Umsetzung, ohne Wartezeiten auf Tests am echten Pi.
 | **8 Pakete & Betrieb** | `.deb` für Pi/Debian, systemd-Dienst, Paketquelle, Docker-Image, Anleitung für eure Kirche | Installation per `apt` |
 | **später, optional: Upstream** | erst nach ausdrücklicher Entscheidung: Anfrage beim Maintainer, dann PRs gemäß Abschnitt 9 | |
 
+### 10.1 Stand der Umsetzung
+
+| Phase | Stand |
+|---|---|
+| 0 | Fork, `develop`, Upstream-CI aus, Workflow „LightDeck – Pakete und Tests“ (arm64 + amd64 Debian 12, Unit-Tests, headless Test) grün, lokaler Build (`lightdeck/dev/`). **Offen: Test auf eurem Pi.** |
+| 1 | `/api/v2` mit Anfrage/Antwort, Ereignissen, Abos; `system.*`, `function.list/get/start/stop/toggle/stopAll`, `engine.*`, `universe.*` (gedrosselt, nur Änderungen), `project.info/export/save`, `project.extra.*` mit `<LightDeck>`-Abschnitt; neue Anmeldung (4.3). Test `lightdeck/tests/api_v2.test.mjs` (17 Prüfungen) läuft auch in der CI gegen das Paket. **Noch nicht:** Revisionen/Konflikte (kommen mit den ersten Schreib-Methoden in 3a), Puffergrenze für langsame Browser. |
+
 ---
 
 ## 11. Tests
@@ -494,7 +515,7 @@ Ein unabhängiger Prüfer (Sub-Agent) hat das Konzept gegen den QLC+-Quellcode g
 | Start-Projekt doppelt (`--openlast` vs. `autostart.qxw`) | `autostart.qxw` festgelegt (4.1) |
 
 Noch unbestätigt, also in Phase 0/1 zu messen:
-- Speicherbedarf und CPU auf dem Pi,
-- ob `QT_QUICK_BACKEND=software` trotz erzwungenem OpenGL-RHI greift,
-- ob Browser die Anmeldedaten beim WebSocket-Upgrade mitschicken,
-- ob der Build mit Qt 6.4 klappt.
+- Speicherbedarf und CPU auf dem Pi (offen, Anleitung `lightdeck/docs/PI-TEST.md`),
+- ob `QT_QUICK_BACKEND=software` trotz erzwungenem OpenGL-RHI greift (**geklärt:** headless in der CI auf arm64 und amd64 mit Debian 12 läuft),
+- ob Browser die Anmeldedaten beim WebSocket-Upgrade mitschicken (**umgangen:** Anmeldung per Cookie, das Browser beim WebSocket mitsenden),
+- ob der Build mit Qt 6.4 klappt (**geklärt:** baut mit Debian 12 / Qt 6.4, Pakete und Unit-Tests grün).

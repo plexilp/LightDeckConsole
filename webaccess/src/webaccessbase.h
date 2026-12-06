@@ -71,6 +71,10 @@ protected:
     void sendNotFound(QHttpResponse *resp) const;
     void sendHtmlResponse(QHttpResponse *resp, const QString &content) const;
     bool requireAuthLevel(QHttpResponse *resp, const WebAccessUser &user, WebAccessUserLevel level) const;
+    /** LightDeck Console: Stufenprüfung aktiv (alte Anmeldung -wa oder LightDeck-Anmeldung) */
+    bool authActive() const { return m_auth != nullptr || m_ldcAuthActive; }
+    /** LightDeck Console: 401 senden (mit Anmeldeaufforderung des Browsers) */
+    void sendUnauthorized(QHttpResponse *resp) const;
     bool handleCommonWebSocketCommand(QHttpConnection *conn, const WebAccessUser *user,
                                       const QStringList &cmdList, const QString &logTag,
                                       bool logWarning);
@@ -99,6 +103,7 @@ protected:
     QHttpServer *m_httpServer;
     QList<QHttpConnection *> m_webSocketsList;
     bool m_pendingProjectLoaded;
+    bool m_ldcAuthActive = false; ///< LightDeck Console: Anmeldung über LdcAuth statt -wa
 };
 
 #endif // WEBACCESSBASE_H

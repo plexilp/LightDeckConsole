@@ -354,12 +354,30 @@ void WebAccessBase::sendHtmlResponse(QHttpResponse *resp, const QString &content
 
 bool WebAccessBase::requireAuthLevel(QHttpResponse *resp, const WebAccessUser &user, WebAccessUserLevel level) const
 {
-    if (m_auth && user.level < level)
+    if (authActive() && user.level < level)
     {
-        m_auth->sendUnauthorizedResponse(resp);
+        sendUnauthorized(resp);
         return false;
     }
     return true;
+}
+
+void WebAccessBase::sendUnauthorized(QHttpResponse *resp) const
+{
+    if (m_auth)
+    {
+        m_auth->sendUnauthorizedResponse(resp);
+        return;
+    }
+    // LightDeck Console: Browser fragt nach Konto/Passwort (oder Benutzer "pin" + PIN)
+    const QByteArray text = QString("<html><head><meta charset=\"utf-8\"><title>401</title></head><body>"
+                                    "<p>%1</p><p><a href=\"/app/\">LightDeck Console</a></p></body></html>")
+                                .arg(QObject::tr("Please log in.")).toUtf8();
+    resp->setHeader("WWW-Authenticate", "Basic realm=\"LightDeck Console\", charset=\"UTF-8\"");
+    resp->setHeader("Content-Type", "text/html; charset=utf-8");
+    resp->setHeader("Content-Length", QString::number(text.size()));
+    resp->writeHead(401);
+    resp->end(text);
 }
 
 WebAccessBase::CommonRequestResult WebAccessBase::handleCommonHTTPRequest(const QHttpRequest *req, QHttpResponse *resp,
@@ -552,7 +570,7 @@ bool WebAccessBase::handleCommonWebSocketCommand(QHttpConnection *conn, const We
             return quint32(line);
         };
 
-        if (m_auth && user && user->level < SUPER_ADMIN_LEVEL)
+        if (authActive() && user && user->level < SUPER_ADMIN_LEVEL)
             return true;
 
         if (cmdList.count() < 3)
@@ -633,7 +651,7 @@ bool WebAccessBase::handleCommonWebSocketCommand(QHttpConnection *conn, const We
     }
     else if (cmdList[0] == "GM_VALUE")
     {
-        if (m_auth && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
+        if (authActive() && user && user->level < SIMPLE_DESK_AND_VC_LEVEL)
             return true;
 
         if (cmdList.count() < 2)
@@ -730,7 +748,7 @@ bool WebAccessBase::handleCommonWebSocketCommand(QHttpConnection *conn, const We
 #if defined(Q_WS_X11) || defined(Q_OS_LINUX)
     else if (cmdList[0] == "QLC+SYS")
     {
-        if (m_auth && user && user->level < SUPER_ADMIN_LEVEL)
+        if (authActive() && user && user->level < SUPER_ADMIN_LEVEL)
             return true;
 
         if (cmdList.count() < 2)

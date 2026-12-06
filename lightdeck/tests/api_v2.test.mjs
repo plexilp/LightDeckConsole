@@ -8,10 +8,18 @@ import assert from 'node:assert';
 
 const BASE = process.env.LDC || 'ws://127.0.0.1:9999';
 const HTTP = BASE.replace(/^ws/, 'http');
+const ADMIN_PW = process.env.LDC_ADMIN_PASSWORD || 'ldc-test-admin';
 const sleep = (t) => new Promise((r) => setTimeout(r, t));
 
-function client() {
-  const ws = new WebSocket(BASE + '/api/v2');
+// Anmeldung über HTTP: liefert Cookie und Token
+async function login(body, headers = {}) {
+  const r = await fetch(HTTP + '/api/v2/login', { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+  const json = await r.json();
+  return { status: r.status, json, cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
+}
+
+function client(headers = {}) {
+  const ws = new WebSocket(BASE + '/api/v2', { headers });
   const events = [];
   const pending = new Map();
   let n = 0;
@@ -21,7 +29,8 @@ function client() {
   });
   const call = (method, params = {}) => new Promise((ok) => { const id = ++n; pending.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
   const until = async (pred, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const e = events.find(pred); if (e) return e; await sleep(30); } return null; };
-  return { ws, events, call, until, open: new Promise((r) => ws.on('open', r)) };
+  const open = new Promise((r, j) => { ws.on('open', r); ws.on('unexpected-response', (q, res) => j(new Error('HTTP ' + res.statusCode))); ws.on('error', j); });
+  return { ws, events, call, until, open };
 }
 
 // kleine Show: 1 Generic-RGB-Gerät (3 Kanäle ab DMX 1), 2 Szenen
@@ -38,25 +47,49 @@ const qxw = `<?xml version="1.0" encoding="UTF-8"?>
  <VirtualConsole><Frame Caption=""/></VirtualConsole>
 </Workspace>
 `;
+let adminCookie = '';
 async function loadProject(xml) {
   const b = '----ldc' + Date.now();
   const body = `--${b}\r\nContent-Disposition: form-data; name="qlcprj"; filename="test.qxw"\r\nContent-Type: application/octet-stream\r\n\r\n${xml}\r\n--${b}--\r\n`;
-  const r = await fetch(HTTP + '/loadProject', { method: 'POST', headers: { 'Content-Type': `multipart/form-data; boundary=${b}` }, body });
+  const r = await fetch(HTTP + '/loadProject', { method: 'POST', headers: { 'Content-Type': `multipart/form-data; boundary=${b}`, Cookie: adminCookie }, body });
   assert.ok(r.ok, 'loadProject ' + r.status);
 }
 
 const results = [];
 const step = async (name, fn) => { try { await fn(); results.push(['✔', name]); console.log('✔', name); } catch (e) { results.push(['✘', name]); console.log('✘', name, '\n   ', e.message); } };
 
-const a = client(); await a.open;
-await step('Begrüßung, system.info, capabilities, whoami', async () => {
-  const hello = await a.until((e) => e.event === 'hello');
-  assert.ok(hello && hello.data.api === '2.0', JSON.stringify(hello));
-  const info = (await a.call('system.info')).result;
+await step('Gast: Begrüßung, system.info, capabilities, darf nur ansehen', async () => {
+  const g = client(); await g.open;
+  const hello = await g.until((e) => e.event === 'hello');
+  assert.ok(hello && hello.data.api === '2.0' && hello.data.role === 'guest' && hello.data.login === true, JSON.stringify(hello));
+  const info = (await g.call('system.info')).result;
   assert.strictEqual(info.name, 'LightDeck Console'); assert.strictEqual(info.fork, true); assert.match(info.qlcVersion, /^5\./);
-  const cap = (await a.call('system.capabilities')).result;
-  for (const m of ['function.list', 'function.start', 'engine.blackout.set', 'universe.values', 'project.export']) assert.ok(cap.methods.includes(m), m);
-  assert.strictEqual((await a.call('auth.whoami')).result.role, 'admin', 'ohne -wa: Admin wie bisher');
+  const cap = (await g.call('system.capabilities')).result;
+  for (const m of ['function.list', 'function.start', 'engine.blackout.set', 'universe.values', 'project.export', 'auth.login']) assert.ok(cap.methods.includes(m), m);
+  assert.strictEqual((await g.call('auth.whoami')).result.role, 'guest');
+  assert.ok(Array.isArray((await g.call('function.list')).result), 'Gast darf ansehen');
+  assert.strictEqual((await g.call('function.start', { id: 0 })).error.code, 'forbidden');
+  assert.strictEqual((await g.call('engine.blackout.set', { on: true })).error.code, 'forbidden');
+  g.ws.close();
+});
+
+await step('Anmeldung als Admin (HTTP → Cookie), falsches Passwort, alte Oberfläche geschützt', async () => {
+  assert.strictEqual((await login({ user: 'admin', password: 'falsch' })).status, 401);
+  const r = await login({ user: 'admin', password: ADMIN_PW });
+  assert.strictEqual(r.status, 200, JSON.stringify(r.json));
+  assert.strictEqual(r.json.role, 'admin'); assert.ok(r.cookie.startsWith('ldc_session='), r.cookie);
+  adminCookie = r.cookie;
+  assert.strictEqual((await fetch(HTTP + '/')).status, 401, 'alte Oberfläche ohne Anmeldung');
+  assert.strictEqual((await fetch(HTTP + '/', { headers: { Cookie: adminCookie } })).status, 200, 'mit Cookie');
+  const basic = 'Basic ' + Buffer.from('admin:' + ADMIN_PW).toString('base64');
+  assert.strictEqual((await fetch(HTTP + '/', { headers: { Authorization: basic } })).status, 200, 'mit Basic');
+  assert.strictEqual((await fetch(HTTP + '/', { headers: { Authorization: 'Bearer ' + r.json.token } })).status, 200, 'mit Bearer');
+});
+
+const a = client({ Cookie: adminCookie }); await a.open;
+await step('Admin-Verbindung per Cookie', async () => {
+  assert.strictEqual((await a.until((e) => e.event === 'hello')).data.role, 'admin');
+  assert.deepStrictEqual((await a.call('auth.whoami')).result, { role: 'admin', user: 'admin', login: true });
 });
 
 await step('Projekt laden (alte Schnittstelle) und Funktionen lesen', async () => {
@@ -143,7 +176,9 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
 });
 
 await step('Alte API v1 antwortet weiter (und bekommt keine v2-Nachrichten)', async () => {
-  const v1 = new WebSocket(BASE + '/qlcplusWS'); await new Promise((r) => v1.on('open', r));
+  const anon = new WebSocket(BASE + '/qlcplusWS');
+  assert.match(await new Promise((r) => { anon.on('unexpected-response', (q, res) => r('HTTP ' + res.statusCode)); anon.on('open', () => r('offen')); }), /401/, 'v1 ohne Anmeldung');
+  const v1 = new WebSocket(BASE + '/qlcplusWS', { headers: { Cookie: adminCookie } }); await new Promise((r) => v1.on('open', r));
   const msgs = []; v1.on('message', (m) => msgs.push(String(m)));
   v1.send('QLC+API|getFunctionsList');
   await sleep(500);
@@ -157,6 +192,63 @@ await step('Weboberfläche /app/ wird ausgeliefert, kein Zugriff außerhalb', as
   assert.strictEqual(r.status, 200); assert.match(await r.text(), /LightDeck Console/);
   const bad = await fetch(HTTP + '/app/../../../../etc/passwd');
   assert.notStrictEqual(bad.status, 200);
+});
+
+await step('PIN je Rolle: Bediener darf bedienen, nicht einrichten; Abmelden', async () => {
+  assert.strictEqual((await a.call('auth.pin.set', { role: 'operator', pin: '4711' })).result.pins.operator, true);
+  assert.strictEqual((await a.call('auth.pin.set', { role: 'admin', pin: '1234' })).error.code, 'invalid');
+  const o = client(); await o.open;
+  const r = (await o.call('auth.login', { pin: '4711' })).result;
+  assert.strictEqual(r.role, 'operator'); assert.strictEqual(r.user, 'pin:operator');
+  assert.deepStrictEqual((await o.call('function.start', { id: 0 })).result, { id: 0, running: true });
+  await o.call('function.stopAll');
+  assert.strictEqual((await o.call('project.export')).error.code, 'forbidden');
+  assert.strictEqual((await o.call('auth.settings.get')).error.code, 'forbidden');
+  // Token aus der WebSocket-Anmeldung gilt auch für HTTP (Bearer) bis zum Abmelden
+  assert.strictEqual((await fetch(HTTP + '/', { headers: { Authorization: 'Bearer ' + r.token } })).status, 200);
+  assert.strictEqual((await o.call('auth.logout')).result.role, 'guest');
+  assert.strictEqual((await fetch(HTTP + '/', { headers: { Authorization: 'Bearer ' + r.token } })).status, 401, 'Token nach Abmelden ungültig');
+  assert.strictEqual((await o.call('function.start', { id: 0 })).error.code, 'forbidden');
+  o.ws.close();
+  await a.call('auth.pin.set', { role: 'operator', pin: null });
+});
+
+await step('Gastzugang abschaltbar', async () => {
+  assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
+  const n = client(); await n.open;
+  assert.strictEqual((await n.until((e) => e.event === 'hello')).data.role, 'none');
+  assert.strictEqual((await n.call('system.info')).result.name, 'LightDeck Console');
+  assert.strictEqual((await n.call('function.list')).error.code, 'forbidden');
+  n.ws.close();
+  await a.call('auth.guest.set', { enabled: true });
+});
+
+await step('Fremde Herkunft (Origin) wird abgewiesen, gleiche erlaubt', async () => {
+  const host = new URL(HTTP).host;
+  await assert.rejects(client({ Origin: 'http://evil.example' }).open, /403/);
+  const same = client({ Origin: 'http://' + host }); await same.open; same.ws.close();
+  assert.strictEqual((await login({ user: 'admin', password: ADMIN_PW }, { Origin: 'http://evil.example' })).status, 403);
+});
+
+await step('Passwort ändern (mind. 8 Zeichen) und zurück', async () => {
+  assert.strictEqual((await a.call('auth.password.set', { old: ADMIN_PW, new: 'kurz' })).error.code, 'failed');
+  assert.strictEqual((await a.call('auth.password.set', { old: ADMIN_PW, new: 'neues-passwort-1' })).result.changed, true);
+  assert.strictEqual((await login({ user: 'admin', password: ADMIN_PW })).status, 401);
+  const r = await login({ user: 'admin', password: 'neues-passwort-1' });
+  assert.strictEqual(r.status, 200);
+  const b = client({ Cookie: r.cookie }); await b.open;
+  assert.strictEqual((await b.call('auth.password.set', { old: 'neues-passwort-1', new: ADMIN_PW })).result.changed, true);
+  b.ws.close();
+});
+
+// zuletzt, weil es 127.0.0.1 kurz sperrt
+await step('Fehlversuche werden begrenzt (Sperre nach 5)', async () => {
+  for (let i = 0; i < 4; i++) assert.strictEqual((await login({ pin: '0000' })).status, 401);
+  const r5 = await login({ pin: '0000' });
+  assert.strictEqual(r5.status, 401);
+  const r6 = await login({ user: 'admin', password: ADMIN_PW });
+  assert.strictEqual(r6.status, 429, 'gesperrt, auch mit richtigem Passwort');
+  assert.strictEqual(r6.json.error.code, 'locked');
 });
 
 a.ws.close();
