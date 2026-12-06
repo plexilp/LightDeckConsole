@@ -8,7 +8,7 @@
 > werden so gebaut, dass sie sich **später** als Pull Requests an QLC+ anbieten lassen. Ein PR ist vorerst nicht geplant (Abschnitt 9).
 >
 > Stand: 2026-12-06 (2) · Basis: QLC+ 5 (`master` von mcallegari/qlcplus, zuletzt 5.3.1) · Zielplattform: **Raspberry Pi 64-Bit ohne Bildschirm** und Linux-Rechner ·
-> Status: **Entscheidungen getroffen (Abschnitt 13), Phase 0 läuft**
+> Status: **Entscheidungen getroffen (Abschnitt 13), Konzept geprüft und korrigiert (Abschnitt 14), Phase 0 wartet auf Start**
 
 ---
 
@@ -36,8 +36,13 @@ Quellen: `webaccess/src/*`, `webaccess/res/webaccess-v5.*`, `simpledesk-v5.*`.
 - **Kein Export:** Das laufende Projekt lässt sich nicht auslesen. Speichern geht nur in der QLC+-Oberfläche.
 - **Einrichten nur über die QLC+-Oberfläche:** Geräte, Szenen, Chaser, Effekte, Gruppen, Paletten, Virtual Console lassen sich über die Schnittstelle nicht
   anlegen oder ändern. Einziger Weg ist, ein ganzes Projekt zu laden, und dabei stoppen laufende Szenen.
-- **Zustände fehlen:** Blackout und Grand Master sind nicht abfragbar. Der Blackout-Button der VC zeigt in QLC+ 5 den gesendeten Wert, nicht den echten Zustand.
-- **Kanalwerte nur per Abfrage:** keine Meldung bei Änderung.
+- **Zustände nicht abfragbar:** Blackout und Grand Master lassen sich über die Web-API nicht abfragen. Die Engine kennt beide aber
+  (`InputOutputMap::blackout()` + Signal `blackoutChanged`, Grand Master wird von QLC+ 5 schon als `GM_VALUE` an Browser gemeldet). Es fehlt
+  also nur die Schnittstelle, keine Engine-Änderung. Der Blackout-Button der VC zeigt in QLC+ 5 den gesendeten Wert, nicht den echten Zustand.
+- **Kanalwerte nur per Abfrage:** keine Meldung bei Änderung über die Web-API. Die Engine meldet Änderungen intern schon (Signal
+  `universeWritten`, nur bei Änderung, ca. 50 Hz aus dem MasterTimer-Thread), es fehlt die Weitergabe an Browser.
+- **Rechte:** Ohne `-wa` gibt es keine Prüfung, jeder im WLAN darf alles. Mit `-wa` gibt es nur HTTP-Basic-Anmeldung und Stufen 1/10/20/100.
+  Ohne angelegten Admin bekommt jeder Admin-Rechte. Einen Gast ohne Anmeldung oder Token-Sitzungen gibt es nicht.
 - **Uneinheitliches Textprotokoll:** Antworten nennen teils nicht, worauf sie sich beziehen. QLC+ 5 schickt Meldungen ungefragt.
   Toggle-Buttons in QLC+ 5 schalten bei jedem Befehl um (auch beim „Loslassen“).
 - **Oberfläche:** bildet die QLC+-Virtual-Console nach. Ohne vorher in QLC+ gebaute VC gibt es wenig zu bedienen. Eine Live-Ansicht der
@@ -89,6 +94,10 @@ QLC+-Desktopoberfläche, Cloud-Zugriff von außerhalb des WLANs.
 - **Sichtbar:**
   - In der Weboberfläche steht „LightDeck Console – basiert auf QLC+ <Version>“ mit Link zum Original.
   - Das Programm meldet sich mit eigener Versionskennung, z. B. `5.3.1-ldc.1`.
+- **Eigene Pakete und Logo:** Pakete heißen `lightdeck-console` (mit `Conflicts`/`Replaces: qlcplus5`, damit sie das Original ersetzen, statt
+  unter dessen Namen aufzutreten). Programmname, Fenstertitel und Logo werden durch eigene ersetzt, denn das QLC+-Logo gehört zur Marke.
+- **Code aus dem DMX Simulator:** steht bisher unter MIT (package.json). Er wird beim Übernehmen vom Urheber (dir) zusätzlich unter Apache-2.0
+  gestellt (MIT-Hinweis bleibt), damit der Fork einheitlich lizenziert ist.
 - **Gerätebibliothek, Übersetzungen, Icons:** aus QLC+ (Apache-2.0). Eigene Geräte wie die lightmaXX kommen hinzu und werden auch
   Upstream angeboten.
 
@@ -124,12 +133,34 @@ QLC+-Desktopoberfläche, Cloud-Zugriff von außerhalb des WLANs.
   versioniert und hat ein einheitliches Format.
 - **Die Engine ist die Wahrheit:**
   - Änderungen gehen über API v2 direkt in das laufende Projekt (`Doc`), ohne Neuladen.
-  - Alle verbundenen Browser bekommen ein Ereignis und sind sofort auf demselben Stand.
-- **Speichern wie in QLC+:** `project.save` schreibt die `.qxw`. Autosave und Versionen kommen hinzu (5.6).
+  - Sie laufen über **dieselben Wege wie die QLC+-Oberfläche**: FunctionManager, FixtureManager und ContextManager in `qmlui`, bzw. deren Logik in die
+    Engine verlagert. Nicht direkt über `Doc`, denn `Doc::deleteFunction` stoppt laufende Funktionen nicht, und beim Löschen entfernen Chaser, Kollektionen und
+    Cue-Listen ihre Verweise.
+  - **Ändern statt Neuanlegen:** ein temporäres Objekt aus JSON/XML erzeugen und `existing->copyFrom(tmp)` aufrufen. `Scene::loadXML` würde Werte nur
+    dazumischen, und Löschen + Neuanlegen mit gleicher ID zerstört Verweise.
+  - **Rückgängig/Wiederholen über Tardis:** QLC+ 5 hat mit `Tardis` schon eine Aktionsliste für Undo/Redo, mit Codes für Fixture, Function, Scene, Chaser, EFX,
+    VC, Positionen und Generic Items. Sie verteilt Änderungen auch im Netz. API v2 schreibt Tardis-Einträge. Damit gibt es „Rückgängig“ ohne
+    eigenes Undo, und die QML-Oberfläche bleibt synchron.
+  - **Threads:** Schreibzugriffe nur im Hauptthread. Universe-Ereignisse kommen aus dem MasterTimer-Thread und werden per QueuedConnection übernommen,
+    je Browser gedrosselt (Unterschiede, max. ~30/s). Ein langsamer Browser darf die Hauptschleife nicht bremsen (Puffergrenze, ältere Frames verwerfen).
+  - **Mehrere Browser gleichzeitig:** Jedes Objekt hat eine Revisionsnummer. Eine Änderung mit veralteter Revision gibt den Fehler „Konflikt“ statt
+    still zu überschreiben. Alle Browser bekommen Änderungsereignisse. „Ungespeichert“ gilt projektweit, wer speichert, speichert alles.
+- **Speichern wie in QLC+:** `project.save` löst das Speichern über ein Signal aus (Muster wie `storeAutostartProject` → `App::slotSaveAutostart`).
+  Das braucht nur Doc, VC und den aktuellen Kontext und funktioniert ohne Bildschirm. **Autosave gibt es schon** (`Doc::needAutosave` → `App::slotDocAutosave`).
+  Neu sind nur Versionen (Kopien beim Speichern) und die Einstellung über die Weboberfläche.
+- **Start-Projekt:** eine feste Datei `autostart.qxw` (vorhandener QLC+-Mechanismus), nicht `--openlast` (Liste zuletzt geöffneter Dateien). „Als Start-Projekt
+  setzen“ kopiert bzw. speichert dorthin.
 - **Raum und Positionen im Projekt:** Lampenpositionen, Drehung und Raum/Objekte werden in den **MonitorProperties** von QLC+ 5
   abgelegt (3D-Position, Rotation, Generic Items/Meshes, Bühnentyp). Was dort nicht hineinpasst (z. B. Satteldach-Parameter,
-  Layouts der Bedienoberfläche), steht in einem eigenen, versionierten Abschnitt im Projekt (`<LightDeck>` unter `<Workspace>`).
-  QLC+ ohne Fork überspringt diesen Abschnitt beim Laden. Ob er beim Speichern erhalten bleibt, wird in Phase 1 geprüft.
+  Layouts der Bedienoberfläche, Objektarten, Zielpunkte), steht in einem eigenen, versionierten Abschnitt im Projekt (`<LightDeck>` unter `<Workspace>`).
+  - **Geprüft:** Das Original-QLC+ überspringt unbekannte Abschnitte beim Laden und **schreibt sie beim Speichern nicht zurück** (`App::loadXML`/`saveXML`).
+    Der Fork bekommt deshalb in `app.cpp` eine kleine Erweiterung zum Lesen und Schreiben, als Hook bzw. registrierbare Zusatz-Sektion.
+  - **Folge für Nutzer:** Wer das Projekt mit dem Original-QLC+ speichert, verliert Layouts und Raum-Zusätze. Lampenpositionen in den MonitorProperties
+    bleiben erhalten. Das steht in der Doku. Der Export „Show-Sicherung (JSON)“ enthält alles.
+  - **Abbildung Raum → MonitorProperties** (Simulator rechnet in Metern ab Mitte/Stirnwand, QLC+ in mm ab Rasterecke): Lampen → Position/Rotation
+    (Zielpunkt fester Lampen wird in eine Rotation umgerechnet und zusätzlich im `<LightDeck>`-Abschnitt gemerkt). Quader-Objekte → Generic Item
+    `cube.obj` mit Skalierung und Farbe. Raumhülle, Satteldach, Nische, Empore und Objektarten (Bank, Podest, „steht auf“) gibt es nur im `<LightDeck>`-Abschnitt.
+    In QLC+ erscheinen sie näherungsweise als Würfel und Ebenen. Bühnentyp nur Simple/Box/Rock/Theatre.
 - **Rechnen im Browser, Wahrheit im Server:** Die Lichtberechnung für die Vorschau (Farbe, Kegel, Pan/Tilt) läuft im Browser
   (vorhandener Code). Echte Ausgangswerte kommen als Ereignisstrom vom Server.
 
@@ -181,6 +212,16 @@ Aufbauend auf der vorhandenen Web-Anmeldung von QLC+ (`-wa`, Stufen) bekommt die
 | **Techniker** | zusätzlich Einrichten: Geräte, Szenen, Chaser, Effekte, Gruppen, Raum, Layouts; Projekt speichern |
 | **Admin** | zusätzlich Ein-/Ausgänge, Benutzer, System, Projekte öffnen/ersetzen, Neustart |
 
+- **Umbau der Anmeldung (geprüft: so wie heute geht es nicht):**
+  - Die Prüfung wird pfadabhängig. `/app/` und `/api/v2` nutzen Token-Sitzungen (Cookie) und erlauben den Gast. Die alte Oberfläche und API v1 nutzen die alten Stufen.
+  - **API v1 und `/loadProject`, `CH|` bekommen im LightDeck-Betrieb dieselbe Rollenprüfung** (v1-Bedienung = Bediener, Laden/Konfiguration =
+    Admin) oder lassen sich abschalten. Sonst umgeht v1 die Rollen.
+  - „Techniker“ wird eine Zwischenstufe (z. B. 50) zwischen VC + Simple Desk (20) und Admin (100). Das bleibt mit den `<`-Vergleichen von v1 verträglich.
+  - Ohne angelegten Admin dürfen nicht alle Admin sein. Der erste Start verlangt ein Admin-Passwort bzw. erzeugt eines und zeigt es im Protokoll.
+  - WebSocket: den `Origin`-Header prüfen (Schutz vor Cross-Site-WebSocket-Hijacking). PIN-Fehlversuche begrenzen.
+  - Über reines HTTP gehen PINs und Passwörter im Klartext durchs WLAN. Das steht in der Doku, empfohlen ist HTTPS über Caddy.
+  - Port 9998 (`-s`, natives QLC+-Netzwerk) bleibt aus.
+  - Der Gast darf nur ansehen, sonst nichts.
 - Anmeldung mit Benutzername/Passwort oder **PIN je Rolle**. Ein QR-Code an der Wand („Bedienen“) führt direkt zur Bedienseite mit
   Bediener-PIN.
 - Sitzungen per Token (Cookie), abmeldbar.
@@ -291,13 +332,15 @@ Aufbauend auf der vorhandenen Web-Anmeldung von QLC+ (`-wa`, Stufen) bekommt die
 
 1. **`webaccess`:** neuer Endpunkt `/api/v2` (eigene Klasse `WebAccessApiV2`, damit der vorhandene Code kaum berührt wird), Auslieferung
    von `/app/`, Rollen-Mapping auf die vorhandenen Benutzerstufen.
-2. **Engine:**
-   - Signale bzw. Ereignisse, wo sie fehlen (Blackout/Grand-Master-Zustand, Universe-Änderungen gebündelt).
-   - Hilfsfunktionen zum Serialisieren einzelner Objekte als XML/JSON. Die vorhandenen `saveXML/loadXML` der Klassen werden wiederverwendet: Eine
-     Szene wird als XML-Schnipsel geändert und neu geladen. Das ist kein neues Datenmodell.
-3. **Projekt speichern über die Schnittstelle:** `Doc` + vorhandene Speicherroutine der Oberfläche (`App::saveWorkspace`).
-4. **Kommandozeile:** `--web-app-dir <Ordner>` zum Entwickeln, Fork-Kennung in `--version`.
-5. **Tests:** QLC+ hat Unit-Tests (`unittest.sh`). Für API v2 kommen Tests mit einem echten Headless-QLC+ hinzu (wie bisher im Simulator).
+2. **Engine:** kaum Änderungen nötig. Blackout (`blackoutChanged`), Grand Master und Universe-Änderungen (`universeWritten`) gibt es schon. Gebraucht
+   werden ggf. JSON-Serialisierung einzelner Objekte und das Verlagern von Manager-Logik (Löschen mit Stopp und Verweis-Bereinigung) aus `qmlui` in
+   wiederverwendbare Funktionen.
+3. **Bearbeiten:** über FunctionManager/FixtureManager-Wege mit `copyFrom` und Tardis-Einträgen (siehe 4.1), im Hauptthread.
+4. **Projekt speichern:** Signal `requestProjectSave(path)` nach dem Muster `storeAutostartProject` → `App`.
+5. **`<LightDeck>`-Abschnitt:** Lesen/Schreiben in `App::loadXML`/`saveXML` per Hook.
+6. **Anmeldung:** pfadabhängige Prüfung in `webaccessbase`/`webaccessauth`, Token-Sitzungen, Stufe Techniker, kein Admin-für-alle ohne Admin (siehe 4.3).
+7. **Kommandozeile:** `--web-app-dir <Ordner>` zum Entwickeln, Fork-Kennung in `--version`.
+8. **Tests:** QLC+ hat Unit-Tests (`unittest.sh`). Für API v2 kommen Tests mit einem echten Headless-QLC+ hinzu (wie bisher im Simulator).
 
 Alles Weitere (Oberfläche, Simulation, Raum-Editor, Assistenten) ist **JavaScript** unter `lightdeck/web/` bzw. `webaccess/res/lightdeck/`.
 
@@ -327,9 +370,20 @@ Der DMX Simulator bleibt als Repo erhalten (Archiv bzw. Planungswerkzeug ohne QL
 - **Pakete:** `.deb` für Raspberry Pi OS (Bookworm, arm64) und Debian/Ubuntu (amd64), AppImage. Später eine eigene Paketquelle, damit
   `apt upgrade` Updates bringt.
 - **Betrieb auf dem Pi (64-Bit, ohne Bildschirm – so läuft es bei euch):**
-  - systemd-Dienst `lightdeck-console`: QLC+ headless mit `-w --openlast --no3d` und Qt `offscreen`. Das ist in dieser Umgebung schon so erprobt.
+  - systemd-Dienst `lightdeck-console`: QLC+ mit `-w --no3d` und dem Start-Projekt `autostart.qxw`, Umgebung `QT_QPA_PLATFORM=offscreen`,
+    `QT_QUICK_BACKEND=software`, `LIBGL_ALWAYS_SOFTWARE=1`, eigener Dienstbenutzer.
+  - **Wichtig:** QLC+ 5 hat keinen echten Server-Modus (`-s` ist das native Netzwerk, nicht „ohne Oberfläche“). Die QML-Oberfläche läuft immer mit, nur
+    unsichtbar, und `main.cpp` erzwingt OpenGL-RHI. In dieser Umgebung lief das auf x86_64. **Auf echter Pi-Hardware ist es noch nicht
+    getestet.** Phase 0 ist erst abgeschlossen, wenn es auf eurem Pi läuft, mit gemessenem RAM und CPU im Leerlauf. Mindestmodell vorläufig Pi 4 mit 2 GB, Zero 2 wird
+    nicht unterstützt. Ein echter Start ohne Oberfläche ist eine spätere Option und wegen der Manager-Logik in `qmlui` aufwendig.
+  - Neustart und Netzwerk-Einstellungen nutzen `sudo` (`shutdown`, `nmcli`). Das Paket bringt dafür eine gezielte sudoers-Regel für den Dienstbenutzer mit.
+    `nmcli` blockiert heute die Hauptschleife und muss asynchron werden.
   - mDNS-Name `lightdeck.local`.
   - Bedienung im Browser unter `http://lightdeck.local:9999/app/`.
+- **Upstream-CI:** `build.yml` von QLC+ läuft bei jedem Push (Linux, Windows, macOS, Coverage). Sie wird im Fork per `gh workflow disable` abgeschaltet, ohne
+  die Datei zu ändern, damit keine Merge-Konflikte entstehen. Unit-Tests (Linux, v5) laufen stattdessen in einem eigenen Workflow.
+- **Paket-Build:** Das Debian-Rezept von QLC+ nennt `cmake` nicht als Build-Abhängigkeit, und `debian/changelog-v5` ist für `dpkg` fehlerhaft
+  (im ersten CI-Lauf gefunden). Der eigene Workflow installiert `cmake` und erzeugt einen gültigen Changelog mit eigener Version (`…-ldc.N`).
 - **Upstream-Pflege:** `master` folgt mcallegari/qlcplus. Unsere Arbeit liegt auf `develop`. Neue QLC+-Versionen werden nach `develop`
   gemergt. Die C++-Änderungen bleiben klein und sind gebündelt (eigene Dateien statt verstreuter Änderungen).
 - **Entwicklung hier:** Qt 6 und Abhängigkeiten als Debian-Pakete ohne root, Übersetzen mit begrenztem Speicher (2 GB:
@@ -359,18 +413,20 @@ Punkte gelten, wenn es so weit ist. Bis dahin bauen wir so, dass ein PR jederzei
 
 ## 10. Phasen
 
-Jede Phase endet mit einem installierbaren Build aus der CI und Tests. Freigabe je Phase.
+Jede Phase endet mit einem installierbaren Build aus der CI und Tests. Freigabe je Phase. Die Zeitangaben sind grobe Größenordnungen für die
+reine Umsetzung, ohne Wartezeiten auf Tests am echten Pi.
 
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
-| **0 Fork einrichten** | Fork, `develop`, README-Hinweis, CI für Linux x86_64 + **arm64-Debian-Paket für Raspberry Pi OS (Bookworm, ohne Bildschirm)** grün, lokaler Build der benötigten Teile, Headless-Test (Qt `offscreen`, `--no3d`) | eigener Build läuft auf dem Pi |
-| **1 API v2 Grundlagen** | `/api/v2` (JSON, Anfrage/Antwort, Ereignisse, Abo), `system.info/capabilities`, Rollen auf Basis `-wa`, `function.list/start/stop`, `engine.blackout/grandmaster`, `universe`-Ereignisse, Projekt `export/save`; Prüfung des `<LightDeck>`-Abschnitts | erste Fähigkeiten, die die alte API nicht hat |
-| **2 Weboberfläche „Bedienen & Live“** | DMX-Simulator-Oberfläche nach `/app/` übernehmen und auf API v2 umstellen: Layouts, Master, Blackout, Sprachbefehle, Raumbild live, Lampenliste, Diagnose | Bedienen im Browser ohne Node-Server |
-| **3 Einrichten I** | API: `fixture.*`, `library.*`, `group.*`, `scene.*`, `function.add/update` (Szene, Chaser, EFX, Kollektion); Oberfläche: Patch, Szenen, Chaser, Effekte, Gruppen, Generator – alles ohne Projekt-Neuladen | Show im Browser bauen, live wirksam |
-| **4 Raum & Bühne** | Raum-Editor und Lampenpositionen über `monitor.*` in den QLC+-MonitorProperties, Abgleich mit dem 3D-Viewer von QLC+ 5 | Raum im Projekt, auch in QLC+ sichtbar |
+| **0 Fork einrichten** (ca. 1–2 Tage) | Fork, `develop`, README-Hinweis; Upstream-CI abschalten, eigener Unit-Test-Workflow; Paket-Workflow reparieren (cmake, Changelog, Paketname `lightdeck-console`); arm64- und amd64-Paket grün; lokaler Build; Headless-Test in der CI; **Test auf eurem Pi** (RAM/CPU messen) | eigener Build läuft auf dem Pi |
+| **1 API v2 Grundlagen** | `/api/v2` (JSON, Anfrage/Antwort, Ereignisse, Abo), `system.info/capabilities`, Anmeldung neu (Token, Gast, Techniker, v1 mit Rollenprüfung), `function.list/start/stop`, `engine.blackout/grandmaster`, `universe`-Ereignisse (Thread-sicher, gedrosselt), Projekt `export/save` (Signal), `<LightDeck>`-Hook | erste Fähigkeiten, die die alte API nicht hat (ca. 1–2 Wochen) |
+| **2 Weboberfläche „Bedienen & Live“** | DMX-Simulator-Oberfläche nach `/app/` übernehmen und auf API v2 umstellen: Layouts, Master, Blackout, Sprachbefehle, **Ablauf/Cue-Liste**, Raumbild live, Lampenliste, Diagnose; **Import bestehender Simulator-Shows** (JSON, „Unsere Kirche“ als Abnahmetest) | Bedienen im Browser ohne Node-Server (ca. 2 Wochen) |
+| **3a Einrichten: Geräte & Szenen** | API: `fixture.*`, `library.*`, `group.*`, `scene.*` mit Manager-Wegen, `copyFrom`, Tardis, Revisionen; Oberfläche: Patch, Szenen, Gruppen; Rückgängig | Show-Grundlage im Browser, live wirksam (ca. 2 Wochen) |
+| **3b Einrichten: Chaser, Effekte, Kollektionen** | API: `function.add/update` für Chaser, EFX, Kollektion; Oberfläche: Chaser, Effekte, Generator | (ca. 1–2 Wochen) |
+| **4 Raum & Bühne** | Raum-Editor und Lampenpositionen über `monitor.*` in den QLC+-MonitorProperties, Abgleich mit dem 3D-Viewer von QLC+ 5 | Raum im Projekt, in QLC+ näherungsweise sichtbar (ca. 1 Woche) |
 | **5 Projekt & Export** | Öffnen/Speichern/Versionen/Autosave, Import (qxw, Simulator-JSON), Export (qxw, CSV, PDF, Bild) | Daten sicher rein und raus |
 | **6 Ein-/Ausgänge & System** | `io.*`, Benutzer/Rollen/PIN/QR, Netzwerk, Start-Projekt, Protokoll, mDNS | Pi komplett im Browser verwalten |
-| **7 Komfort** | Ablauf/Cue-Liste, Kiosk-Modus, Paletten, RGB-Matrix-Editor, eigene Gerätedefinitionen im Browser, HTTPS-Anleitung, Zeitpläne | |
+| **7 Komfort** | Kiosk-Modus, Paletten, RGB-Matrix-Editor, eigene Gerätedefinitionen im Browser, HTTPS-Anleitung, Zeitpläne | |
 | **8 Pakete & Betrieb** | `.deb` für Pi/Debian, systemd-Dienst, Paketquelle, Docker-Image, Anleitung für eure Kirche | Installation per `apt` |
 | **später, optional: Upstream** | erst nach ausdrücklicher Entscheidung: Anfrage beim Maintainer, dann PRs gemäß Abschnitt 9 | |
 
@@ -394,8 +450,10 @@ Jede Phase endet mit einem installierbaren Build aus der CI und Tests. Freigabe 
   - Universe-Ereignisse nur bei Änderung und gedrosselt.
   - 3D rechnet der Browser, nicht der Pi.
   - Mehrere gleichzeitige Clients in Phase 2 messen.
-- **Eigener `<LightDeck>`-Abschnitt in der `.qxw`:** Prüfen, ob QLC+ ihn beim Speichern verwirft. Falls ja, Layouts in einer Nebendatei neben dem
-  Projekt ablegen oder den Abschnitt Upstream vorschlagen.
+- **Eigener `<LightDeck>`-Abschnitt in der `.qxw`:** Geprüft: Das Original verwirft ihn beim Speichern, der Fork schreibt ihn per Hook (4.1). Das Risiko bleibt,
+  dass jemand mit Original-QLC+ speichert (Doku, JSON-Sicherung).
+- **Qt 6.4 (Bookworm):** Der Code hat nur Weichen für Qt 6.9. Dass QLC+ 5 mit 6.4 baut, ist noch nicht bestätigt. Der Paket-Lauf in Phase 0 klärt das.
+  Notfalls auf Raspberry Pi OS Trixie (neueres Qt) ausweichen.
 - **Upstream-Annahme:** offen. Der Fork funktioniert auch ohne Übernahme.
 
 ---
@@ -410,3 +468,33 @@ Jede Phase endet mit einem installierbaren Build aus der CI und Tests. Freigabe 
 | 2026-12-06 | Pull Request an QLC+ | **vorerst nicht**, erst später vielleicht. Bis dahin PR-fähig bauen |
 | 2026-12-06 | Gastzugang (nur ansehen) | **standardmäßig an** (abschaltbar) |
 | 2026-12-06 | Reihenfolge nach Phase 2 | **erst Einrichten (3), dann Raum & Bühne (4)**: Ohne Geräte und Szenen gibt es im Raum nichts zu platzieren, das Raumbild läuft in Phase 2 schon mit vorhandenen Positionen, und Einrichten ist der größere Gewinn gegenüber der heutigen QLC+-Weboberfläche |
+
+---
+
+## 14. Prüfung des Konzepts (2026-12-06)
+
+Ein unabhängiger Prüfer (Sub-Agent) hat das Konzept gegen den QLC+-Quellcode gelesen. Die Ergebnisse sind oben eingearbeitet. Kurzfassung:
+
+| Befund | Folge im Konzept |
+|---|---|
+| `<LightDeck>`-Abschnitt wird von QLC+ beim Speichern verworfen (app.cpp `loadXML/saveXML`) | Hook im Fork, Doku zum Verlust bei Original-QLC+ (4.1) |
+| Szene „als XML-Schnipsel neu laden“ mischt nur, Löschen + Neuanlegen zerstört Verweise, `Doc::deleteFunction` stoppt nicht | Bearbeiten über Manager-Wege mit `copyFrom` (4.1, 6) |
+| Undo/Redo gibt es schon (Tardis, inkl. Positionen) | API v2 nutzt Tardis (4.1) |
+| Blackout-Zustand, `universeWritten`, `GM_VALUE`, Autosave existieren bereits | 1.2/4.1/6 korrigiert: kaum Engine-Änderungen |
+| Rollen nicht machbar ohne Umbau der Anmeldung, v1 umgeht Rollen, ohne Admin ist jeder Admin | Anmeldung neu, v1 mit Rollenprüfung, Origin-Prüfung, PIN-Limit (4.3) |
+| Kein echter Server-Modus, OpenGL-RHI erzwungen, auf Pi ungetestet | Umgebung festgelegt, Abnahme auf eurem Pi, Mindestmodell (8) |
+| Speichern über ein Signal nach dem Muster `storeAutostartProject` | 4.1, 6 |
+| MonitorProperties bilden den Raum nur teilweise ab | Abbildungstabelle, „näherungsweise in QLC+ sichtbar“ (4.1, Phase 4) |
+| Threads (MasterTimer), langsame Clients, `nmcli` blockiert | Hauptthread, gedrosselte Ereignisse, asynchrones nmcli, sudoers (4.1, 8) |
+| Mehrere Browser ohne Konfliktschutz | Revisionen je Objekt, Fehler „Konflikt“ (4.1) |
+| Migration bestehender Simulator-Shows fehlte | Import + Abnahmetest „Unsere Kirche“ in Phase 2 |
+| Phase 3 zu groß, Cue-Liste falsch einsortiert, keine Aufwände | 3a/3b, Cue-Liste in Phase 2, grobe Aufwände (10) |
+| Upstream-CI läuft bei jedem Push, Paketnamen `qlcplus5`, Logo, MIT-Code aus dem Simulator | CI abschalten, `lightdeck-console`-Paket, eigenes Logo, Lizenzhinweis (3, 8) |
+| Paket-Workflow scheitert (cmake fehlt, Changelog fehlerhaft) | in Phase 0 reparieren (8) |
+| Start-Projekt doppelt (`--openlast` vs. `autostart.qxw`) | `autostart.qxw` festgelegt (4.1) |
+
+Noch unbestätigt, also in Phase 0/1 zu messen:
+- Speicherbedarf und CPU auf dem Pi,
+- ob `QT_QUICK_BACKEND=software` trotz erzwungenem OpenGL-RHI greift,
+- ob Browser die Anmeldedaten beim WebSocket-Upgrade mitschicken,
+- ob der Build mit Qt 6.4 klappt.
