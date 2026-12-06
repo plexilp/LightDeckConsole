@@ -46,6 +46,8 @@ page.on('dialog', (d) => {
 });
 await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
 const sleep = (t) => new Promise((r) => setTimeout(r, t));
+/** Wartezeiten skalieren (langsamere Rechner, z. B. CI: LDC_SLOW=3) */
+const T = (ms) => ms * (Number(process.env.LDC_SLOW) || 1);
 /** Feldwert setzen wie eine Eingabe (input + change), ersetzt den bisherigen Inhalt */
 const setVal = (sel, v) => page.$eval(sel, (e, val) => { e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
 const errors = [];
@@ -54,7 +56,7 @@ page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
 await step('Gast: Seite lädt, verbunden, nur ansehen', async () => {
   await page.goto(BASE + '/app/');
-  await page.waitForFunction(() => window.ldc?.api.connected, { timeout: 15000 });
+  await page.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000) });
   assert.strictEqual(await page.evaluate(() => window.ldc.api.role), 'guest');
   assert.ok(await page.evaluate(() => document.body.classList.contains('readonly')), 'readonly');
   assert.strictEqual(await page.$eval('#roleName', (e) => e.textContent), 'Anmelden');
@@ -66,7 +68,7 @@ await step('Admin meldet sich an und importiert „Unsere Kirche“ aus dem DMX 
   await page.click('#lgAccount summary');
   await page.type('#lgUser', 'admin'); await page.type('#lgPass', ADMIN_PW);
   await page.click('#lgOk');
-  await page.waitForFunction(() => window.ldc.api.role === 'admin', { timeout: 10000 });
+  await page.waitForFunction(() => window.ldc.api.role === 'admin', { timeout: T(10000) });
   const r = await page.evaluate(async () => {
     const { ourChurchShow } = await import('./sim/demos.js');
     const { createLayout } = await import('./sim/layouts.js');
@@ -79,7 +81,7 @@ await step('Admin meldet sich an und importiert „Unsere Kirche“ aus dem DMX 
 });
 
 await step('Pads und Bühne zeigen die importierte Show', async () => {
-  await page.waitForFunction(() => document.querySelectorAll('.pad[data-id]').length === 10, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll('.pad[data-id]').length === 10, { timeout: T(15000) });
   const st = await page.evaluate(() => ({ fx: window.ldc.st.show.fixtures.length, layouts: window.ldc.st.layouts.map((l) => l.name), venue: window.ldc.st.show.venue.width }));
   assert.strictEqual(st.fx, 15); assert.deepStrictEqual(st.layouts, ['Gottesdienst']);
   assert.ok(st.venue > 5, 'Raum aus dem Import');
@@ -88,8 +90,8 @@ await step('Pads und Bühne zeigen die importierte Show', async () => {
 await step('Pad antippen startet die Szene in der Engine, Lampen leuchten', async () => {
   const name = await page.$eval('.pad.scene b', (e) => e.textContent);
   await page.click('.pad.scene');
-  await page.waitForFunction(() => document.querySelector('.pad.scene.on'), { timeout: 5000 });
-  await page.waitForFunction(() => [...window.ldc.st.store.universes.values()].some((b) => b.some((v) => v > 0)), { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('.pad.scene.on'), { timeout: T(5000) });
+  await page.waitForFunction(() => [...window.ldc.st.store.universes.values()].some((b) => b.some((v) => v > 0)), { timeout: T(5000) });
   const running = await page.evaluate(() => (window.ldc.api.call('function.list')).then((l) => l.filter((f) => f.running).map((f) => f.name)));
   assert.ok(running.includes(name.trim()), `läuft: ${running} / ${name}`);
 });
@@ -112,7 +114,7 @@ await step('Master und Blackout wirken in der Engine', async () => {
 await step('Layout „Gottesdienst“ wählen, Sprachbefehl als Text', async () => {
   const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
   await page.select('#layoutSel', id);
-  await page.waitForFunction(() => document.querySelectorAll('.pad[data-id]').length === 10, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('.pad[data-id]').length === 10, { timeout: T(5000) });
   const r = await page.evaluate(() => window.ldcCommand('alles aus'));
   assert.ok(r.actions.some((a) => a.kind === 'stopAll'), JSON.stringify(r));
   await sleep(500);
@@ -126,23 +128,23 @@ await step('„Stimmung speichern“ legt eine Szene an und ins Layout, Rückgä
   dialogAnswer = { prompt: 'Test-Stimmung', confirm: false };
   const before = await page.evaluate(() => window.ldc.st.layouts[0].pages[0].items.length);
   await page.click('#tSnap');
-  await page.waitForFunction(() => window.ldc.st.show.functions.some((f) => f.name === 'Test-Stimmung'), { timeout: 8000 });
+  await page.waitForFunction(() => window.ldc.st.show.functions.some((f) => f.name === 'Test-Stimmung'), { timeout: T(8000) });
   dialogAnswer = {};
-  await page.waitForFunction((n) => window.ldc.st.layouts[0].pages[0].items.length === n + 1, { timeout: 3000 }, before);
-  await page.waitForFunction(() => [...document.querySelectorAll('.pad b')].some((b) => b.textContent === 'Test-Stimmung'), { timeout: 3000 });
+  await page.waitForFunction((n) => window.ldc.st.layouts[0].pages[0].items.length === n + 1, { timeout: T(3000) }, before);
+  await page.waitForFunction(() => [...document.querySelectorAll('.pad b')].some((b) => b.textContent === 'Test-Stimmung'), { timeout: T(3000) });
   const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Test-Stimmung')));
   const vals = (await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), sc.id)).values;
   assert.ok(vals.some((v) => v.value > 0), 'aufgenommene Werte');
   await page.click('#tMenu'); await page.click('#menu button[data-m="undo"]');
-  await page.waitForFunction(() => !window.ldc.st.show.functions.some((f) => f.name === 'Test-Stimmung'), { timeout: 8000 });
+  await page.waitForFunction(() => !window.ldc.st.show.functions.some((f) => f.name === 'Test-Stimmung'), { timeout: T(8000) });
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
 
 await step('Schnellzugriff Gruppen: alle Lampen blau, Helligkeit, freigeben', async () => {
   await page.click('#tQuick');
-  await page.waitForFunction(() => !document.querySelector('#quick').hidden && document.querySelectorAll('#qColors button').length >= 10, { timeout: 3000 });
+  await page.waitForFunction(() => !document.querySelector('#quick').hidden && document.querySelectorAll('#qColors button').length >= 10, { timeout: T(3000) });
   await page.click('#qColors button[data-c="#0040ff"]');
-  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('quick-all')), { timeout: 5000, polling: 300 });
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('quick-all')), { timeout: T(5000), polling: 300 });
   await sleep(400);
   // L1 (Vega Arc): Kanal 1 Dimmer, 2 Rot, 3 Grün, 4 Blau
   const v = await page.evaluate(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values.slice(0, 4)));
@@ -153,11 +155,11 @@ await step('Schnellzugriff Gruppen: alle Lampen blau, Helligkeit, freigeben', as
   if (g) {
     const r = await page.evaluate(() => window.ldcCommand('Links rot 50 Prozent'));
     assert.strictEqual(r.actions[0].kind, 'group', JSON.stringify(r));
-    await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('quick-' + window.ldc.st.show.groups.find((x) => x.name === 'Links').id)), { timeout: 5000, polling: 300 });
+    await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('quick-' + window.ldc.st.show.groups.find((x) => x.name === 'Links').id)), { timeout: T(5000), polling: 300 });
     await page.evaluate(() => window.ldcCommand('Links freigeben'));
   }
   await page.click('#qReleaseAll');
-  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.length === 0), { timeout: 5000, polling: 300 });
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.length === 0), { timeout: T(5000), polling: 300 });
   await page.click('#tQuick');
 });
 
@@ -168,10 +170,10 @@ await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', a
     const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
     await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), l] });
   });
-  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyTest'), { timeout: 10000 })
+  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyTest'), { timeout: T(10000) })
     .catch(async (e) => { console.log('    DEBUG', JSON.stringify(await page.evaluate(() => window.ldc.dbg()))); throw e; });
   await page.select('#layoutSel', 'lyTest');
-  await page.waitForSelector('.pad.lfader[data-item="faAltar"]:not(.missing)', { timeout: 10000 })
+  await page.waitForSelector('.pad.lfader[data-item="faAltar"]:not(.missing)', { timeout: T(10000) })
     .catch(async (e) => { console.log('    DEBUG', JSON.stringify(await page.evaluate(() => ({ ...window.ldc.dbg(), layoutId: window.ldc.st.layoutId, pads: document.querySelectorAll('.pad').length, fx: window.ldc.st.show.fixtures.length })))); throw e; });
   const box = await (await page.$('.pad.lfader[data-item="faAltar"] .track')).boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.5);
@@ -193,12 +195,12 @@ await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', a
 
 await step('Bereich „Ablauf“: Chaser wählen, Start und Weiter schalten in der Engine', async () => {
   await page.click('#areas button[data-area="cue"]');
-  await page.waitForFunction(() => !document.querySelector('#areaCue').hidden && document.querySelectorAll('#cueList li[data-step]').length > 0, { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('#areaCue').hidden && document.querySelectorAll('#cueList li[data-step]').length > 0, { timeout: T(5000) });
   const name = await page.$eval('#cueSel', (s) => s.options[s.selectedIndex].textContent);
   assert.strictEqual(name, 'Lobpreis Farbwechsel');
   assert.strictEqual(await page.$eval('#cueGo', (b) => b.textContent), 'Start ▶');
   await page.click('#cueGo');
-  await page.waitForFunction(() => document.querySelector('#cueList li.cur'), { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#cueList li.cur'), { timeout: T(5000) });
   const id = await page.evaluate(() => Number(document.querySelector('#cueSel').value));
   assert.strictEqual((await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), id)).running, true);
   await page.keyboard.press('PageDown');
@@ -210,17 +212,17 @@ await step('Bereich „Ablauf“: Chaser wählen, Start und Weiter schalten in d
 
 await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', async () => {
   await page.click('#areas button[data-area="live"]');
-  await page.waitForFunction(() => document.querySelectorAll('#lampList .lamp').length === 15, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('#lampList .lamp').length === 15, { timeout: T(5000) });
   assert.ok(await page.$eval('#diag', (e) => e.children.length > 0));
-  await page.waitForFunction(() => document.querySelector('#runningList button[data-stop]'), { timeout: 3000 });
+  await page.waitForFunction(() => document.querySelector('#runningList button[data-stop]'), { timeout: T(3000) });
   assert.ok(await page.$eval('#lampList', (e) => [...e.querySelectorAll('small')].some((s) => / %$/.test(s.textContent))), 'leuchtende Lampe in der Liste');
   // den Chaser stoppen (seine gerade laufende Schritt-Szene steht ebenfalls in der Liste)
   const chId = await page.evaluate(() => window.ldc.st.fnList.find((f) => f.type === 'Chaser').id);
-  await page.waitForSelector(`#runningList button[data-stop="${chId}"]`, { timeout: 3000 });
+  await page.waitForSelector(`#runningList button[data-stop="${chId}"]`, { timeout: T(3000) });
   await page.click(`#runningList button[data-stop="${chId}"]`);
-  await page.waitForFunction((i) => !document.querySelector(`#runningList button[data-stop="${i}"]`), { timeout: 3000 }, chId);
+  await page.waitForFunction((i) => !document.querySelector(`#runningList button[data-stop="${i}"]`), { timeout: T(3000) }, chId);
   await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: true }));
-  await page.waitForFunction(() => [...document.querySelectorAll('#diag li.bad')].some((li) => li.textContent.includes('Blackout')), { timeout: 3000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('#diag li.bad')].some((li) => li.textContent.includes('Blackout')), { timeout: T(3000) });
   // ohne Ausgang (Test-Pult): Hinweis „keinen Ausgang“
   assert.ok(await page.$eval('#diag', (e) => e.textContent.includes('keinen Ausgang')), 'Hinweis fehlender Ausgang');
   await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: false }));
@@ -231,7 +233,7 @@ await step('Ablauf im Browser anlegen und bearbeiten (Schritte, Notizen), dann a
   await page.click('#areas button[data-area="cue"]');
   dialogAnswer = { prompt: 'Test-Ablauf' };
   await page.click('#cueNew');
-  await page.waitForFunction(() => !document.querySelector('#cueEditor').hidden && document.querySelectorAll('#ceRows tr[data-i]').length === 1, { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('#cueEditor').hidden && document.querySelectorAll('#ceRows tr[data-i]').length === 1, { timeout: T(5000) });
   dialogAnswer = {};
   await page.click('#ceAdd');
   const scenes = await page.evaluate(() => window.ldc.st.fnList.filter((f) => f.type === 'Scene').slice(0, 2).map((f) => String(f.id)));
@@ -241,22 +243,22 @@ await step('Ablauf im Browser anlegen und bearbeiten (Schritte, Notizen), dann a
   await setVal('#ceRows tr[data-i="1"] input.note', 'Predigt');
   await setVal('#ceRows tr[data-i="1"] input.fi', '2');
   await page.click('#ceSave');
-  await page.waitForFunction(() => document.querySelector('#cueEditor').hidden, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#cueEditor').hidden, { timeout: T(5000) });
   const id = await page.evaluate(() => Number(document.querySelector('#cueSel').value));
   const c = await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), id);
   assert.strictEqual(c.name, 'Test-Ablauf');
   assert.deepStrictEqual(c.steps.map((s) => [String(s.function), s.note, s.fadeIn, s.hold]), [[scenes[0], 'Einzug', 0, 4294967294], [scenes[1], 'Predigt', 2000, 4294967294]]);
   await page.click('#cueGo');
-  await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Einzug', { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Einzug', { timeout: T(5000) });
   await page.click('#cueGo');
-  await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Predigt', { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Predigt', { timeout: T(5000) });
   await page.click('#cueStop');
   await page.click('#areas button[data-area="play"]');
 });
 
 await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse ändern, löschen', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 15, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 15, { timeout: T(5000) });
   // Patchliste als CSV: Download abfangen und prüfen
   const csv = await page.evaluate(async () => {
     let blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { blob = b; return orig.call(URL, b); };
@@ -272,40 +274,40 @@ await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse 
   await page.click('#fxAdd');
   await page.waitForSelector('#dlgFxAdd[open]');
   await page.type('#faSearch', 'generic dimmer');
-  await page.waitForSelector('#faHits button[data-generic]', { timeout: 3000 });
+  await page.waitForSelector('#faHits button[data-generic]', { timeout: T(3000) });
   await page.click('#faHits button[data-generic]');
   await setVal('#faName', 'Saallicht');
   await setVal('#faQty', '2');
   const addr = Number(await page.$eval('#faAddr', (e) => e.value));
   assert.ok(addr > 1, 'freie Adresse vorgeschlagen: ' + addr);
   await page.click('#faOk');
-  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 17, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 17, { timeout: T(5000) });
   const added = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => f.name.startsWith('Saallicht')).map((f) => f.address)));
   assert.strictEqual(added.length, 2); assert.strictEqual(added[0], addr);
   // Adresse in der Tabelle ändern
   const id = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.name.startsWith('Saallicht')).id));
   await page.$eval(`#fxRows tr[data-id="${id}"] input.addr`, (e) => { e.value = '500'; e.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address === 500), { timeout: 5000, polling: 300 }, id);
-  await page.waitForFunction((i) => document.querySelector(`#fxRows tr[data-id="${i}"] input.addr`)?.value === '500', { timeout: 5000 }, id);
+  await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address === 500), { timeout: T(5000), polling: 300 }, id);
+  await page.waitForFunction((i) => document.querySelector(`#fxRows tr[data-id="${i}"] input.addr`)?.value === '500', { timeout: T(5000) }, id);
   await sleep(300); // Tabelle nach dem Ereignis fixture.changed neu gezeichnet
   // löschen (Rückfrage bestätigen)
   dialogAnswer = {};
   await page.click(`#fxRows button[data-del="${id}"]`);
-  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
   dialogAnswer = {};
   assert.ok(await page.$eval('#patchPlan', (e) => e.querySelectorAll('.seg').length === 16));
 });
 
 await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert die Szene in der Engine', async () => {
   await page.click('#setupNav button[data-sub="scenes"]');
-  await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: T(5000) });
   dialogAnswer = { prompt: 'Testszene' };
   await page.click('#scNew');
-  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Testszene', { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Testszene', { timeout: T(5000) });
   dialogAnswer = {};
   const fxId = await page.$eval('#scAddFx', (s) => s.options[1].value);
   await page.select('#scAddFx', fxId);
-  await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range]`, { timeout: 5000 });
+  await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range]`, { timeout: T(5000) });
   await page.$eval(`.scfx[data-fx="${fxId}"] input[type=range]`, (r) => { r.value = '200'; r.dispatchEvent(new Event('input', { bubbles: true })); });
   await sleep(600);
   const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testszene')));
@@ -328,15 +330,15 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   const two = await page.$$eval('#genFixtures input', (l) => l.slice(0, 2).map((i) => i.value));
   for (const v of two) await page.click(`#genFixtures input[value="${v}"]`);
   await page.click('#genOk');
-  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name === 'Testwechsel' && f.type === 'Chaser')), { timeout: 10000, polling: 500 });
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name === 'Testwechsel' && f.type === 'Chaser')), { timeout: T(10000), polling: 500 });
   const gen = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testwechsel')));
   const steps = (await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), gen.id)).steps;
   assert.deepStrictEqual(steps.map((x) => x.name), ['Testwechsel 1', 'Testwechsel 2', 'Testwechsel 3'], 'drei Farben → drei Szenen');
   // umbenennen und anspielen
   await page.$eval('#scName', (e) => { e.value = 'Testszene 2'; e.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.waitForFunction(() => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith('Testszene 2')), { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith('Testszene 2')), { timeout: T(5000) });
   await page.click('#scPlay');
-  await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: 5000 }, sc.id);
+  await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: T(5000) }, sc.id);
   await page.click('#scPlay');
   await page.click('#areas button[data-area="play"]');
 });
@@ -346,14 +348,14 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await page.click('#setupNav button[data-sub="groups"]');
   dialogAnswer = { prompt: 'Altar' };
   await page.click('#grNew');
-  await page.waitForFunction(() => document.querySelector('#grName')?.value === 'Altar', { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#grName')?.value === 'Altar', { timeout: T(5000) });
   dialogAnswer = {};
   const ids = await page.$$eval('#grEdit .grfx input', (l) => l.slice(0, 3).map((i) => i.value));
   for (const id of ids.slice(1)) await page.click(`#grEdit .grfx input[value="${id}"]`), await sleep(300);
-  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altar')?.fixtures.length === 3), { timeout: 5000, polling: 300 });
+  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altar')?.fixtures.length === 3), { timeout: T(5000), polling: 300 });
   await setVal('#grName', 'Altarraum');
-  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.some((x) => x.name === 'Altarraum')), { timeout: 5000, polling: 300 });
-  await page.waitForFunction(() => window.ldc.st.show.groups.some((g) => g.name === 'Altarraum' && g.fixtures.length === 3), { timeout: 5000 });
+  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.some((x) => x.name === 'Altarraum')), { timeout: T(5000), polling: 300 });
+  await page.waitForFunction(() => window.ldc.st.show.groups.some((g) => g.name === 'Altarraum' && g.fixtures.length === 3), { timeout: T(5000) });
   await page.click('#areas button[data-area="play"]');
 });
 
@@ -361,22 +363,22 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   await page.click('#areas button[data-area="setup"]');
   await page.click('#setupNav button[data-sub="matrix"]');
   dialogAnswer = { prompt: 'Testmuster' };
-  await page.waitForFunction(() => document.querySelector('#mxList li'), { timeout: 10000 });
+  await page.waitForFunction(() => document.querySelector('#mxList li'), { timeout: T(10000) });
   await page.click('#mxNew');
-  await page.waitForFunction(() => document.querySelector('#mxName')?.value === 'Testmuster', { timeout: 10000 })
+  await page.waitForFunction(() => document.querySelector('#mxName')?.value === 'Testmuster', { timeout: T(10000) })
     .catch(async (e) => { console.log('    DEBUG', await page.$eval('#banner', (b) => b.textContent)); throw e; });
   dialogAnswer = {};
   const opts = await page.$$eval('#mxAlgo option', (l) => l.map((o) => o.value));
   const algo = opts.includes('Even/Odd') ? 'Even/Odd' : opts[1];
   await page.select('#mxAlgo', algo);
-  await page.waitForFunction((x) => document.querySelector('#mxAlgo')?.value === x, { timeout: 5000 }, algo);
+  await page.waitForFunction((x) => document.querySelector('#mxAlgo')?.value === x, { timeout: T(5000) }, algo);
   await page.$eval('#mxEdit input[data-color="0"]', (e) => { e.value = '#00ff00'; e.dispatchEvent(new Event('change', { bubbles: true })); });
-  await page.waitForFunction(() => document.querySelector('#mxEdit input[data-color="0"]')?.value === '#00ff00', { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#mxEdit input[data-color="0"]')?.value === '#00ff00', { timeout: T(5000) });
   const id = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testmuster').id));
   const m = await page.evaluate((i) => window.ldc.api.call('matrix.get', { id: i }), id);
   assert.deepStrictEqual([m.algorithm, m.colors[0]], [algo, '#00ff00']);
   await page.click('#mxPlay');
-  await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: 5000 }, id);
+  await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: T(5000) }, id);
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   await page.click('#areas button[data-area="play"]');
 });
@@ -384,12 +386,12 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.click('#setupNav button[data-sub="io"]');
-  await page.waitForFunction(() => document.querySelectorAll('#ioRows tr[data-u]').length >= 1, { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelectorAll('#ioRows tr[data-u]').length >= 1, { timeout: T(5000) });
   const n = await page.$$eval('#ioRows tr[data-u]', (l) => l.length);
   await page.click('#ioAdd');
-  await page.waitForFunction((k) => document.querySelectorAll('#ioRows tr[data-u]').length === k + 1, { timeout: 5000 }, n);
+  await page.waitForFunction((k) => document.querySelectorAll('#ioRows tr[data-u]').length === k + 1, { timeout: T(5000) }, n);
   await setVal(`#ioRows tr[data-u="${n + 1}"] input.uname`, 'Empore');
-  await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].name === 'Empore'), { timeout: 5000, polling: 300 }, n);
+  await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].name === 'Empore'), { timeout: T(5000), polling: 300 }, n);
   await page.click('#areas button[data-area="play"]');
 });
 
@@ -398,7 +400,7 @@ await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', asy
   const p2 = await browser.newPage();
   await p2.setViewport({ width: 1024, height: 700 });
   await p2.goto(BASE + '/app/?kiosk=' + encodeURIComponent(id));
-  await p2.waitForFunction(() => window.ldc?.st.show.functions.length > 0 && document.querySelectorAll('.pad[data-id]').length > 0, { timeout: 15000 });
+  await p2.waitForFunction(() => window.ldc?.st.show.functions.length > 0 && document.querySelectorAll('.pad[data-id]').length > 0, { timeout: T(15000) });
   assert.strictEqual(await p2.evaluate(() => window.ldc.st.layoutId), id);
   assert.ok(await p2.evaluate(() => getComputedStyle(document.querySelector('#areas')).display === 'none' && getComputedStyle(document.querySelector('#tMenu')).display === 'none'));
   assert.ok(await p2.evaluate(() => getComputedStyle(document.querySelector('#bBlackout')).display !== 'none'), 'Blackout bleibt');
@@ -407,22 +409,22 @@ await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', asy
 
 await step('Raum: Lampe wählen und verschieben, Raum ändern – bleibt nach dem Neuladen erhalten', async () => {
   await page.click('#areas button[data-area="room"]');
-  await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: 3000 });
+  await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: T(3000) });
   await page.evaluate(() => window.ldc.room.select('fx0'));
-  await page.waitForFunction(() => !document.querySelector('#fxForm').hidden, { timeout: 3000 });
+  await page.waitForFunction(() => !document.querySelector('#fxForm').hidden, { timeout: T(3000) });
   await setVal('#fxForm input[name="x"]', '-3.25');
   await setVal('#fxForm input[name="y"]', '5.5');
   await page.click('#roomWhat button[data-w="room"]');
-  await page.waitForFunction(() => !document.querySelector('#roomRoom').hidden && window.ldc.stage.mode === 'plan', { timeout: 3000 });
+  await page.waitForFunction(() => !document.querySelector('#roomRoom').hidden && window.ldc.stage.mode === 'plan', { timeout: T(3000) });
   const w0 = await page.evaluate(() => window.ldc.st.show.venue.width);
   await page.evaluate(() => { document.querySelector('#roomSize').open = true; });
   await setVal('#venue_width', String(w0 + 1));
-  await page.waitForFunction(() => document.querySelector('#roomSaved').textContent === 'gespeichert', { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#roomSaved').textContent === 'gespeichert', { timeout: T(5000) });
   const extra = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((r) => r.value));
   assert.strictEqual(extra.fixtures['0'].x, -3.25); assert.strictEqual(extra.fixtures['0'].y, 5.5);
   assert.strictEqual(extra.venue.width, w0 + 1);
   await page.reload();
-  await page.waitForFunction(() => window.ldc?.st.show.fixtures.length > 0, { timeout: 15000 });
+  await page.waitForFunction(() => window.ldc?.st.show.fixtures.length > 0, { timeout: T(15000) });
   const f = await page.evaluate(() => window.ldc.st.show.fixtures.find((x) => x.id === 'fx0'));
   assert.deepStrictEqual([f.x, f.y], [-3.25, 5.5]);
   assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.width), w0 + 1);
@@ -435,16 +437,16 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   await page.waitForSelector('#dlgProjects[open]');
   await setVal('#pjName', 'Unsere Kirche');
   await page.click('#pjSaveAs');
-  await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Unsere Kirche'), { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Unsere Kirche'), { timeout: T(5000) });
   assert.ok(await page.$eval('#unsaved', (e) => e.hidden), 'nach dem Speichern kein Hinweis „ungespeichert“');
   await page.click('#pjList button[data-start="Unsere Kirche"]');
-  await page.waitForFunction(() => document.querySelector('#pjList .ok')?.textContent === 'Start-Projekt', { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#pjList .ok')?.textContent === 'Start-Projekt', { timeout: T(5000) });
   dialogAnswer = {};
   await page.click('#pjList button[data-open="Unsere Kirche"]');
-  await page.waitForFunction(() => !document.querySelector('#dlgProjects').open, { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('#dlgProjects').open, { timeout: T(5000) });
   dialogAnswer = {};
   assert.strictEqual((await page.evaluate(() => window.ldc.api.call('project.info'))).name, 'Unsere Kirche');
-  await page.waitForFunction((n) => window.ldc.st.show.fixtures.length === n, { timeout: 8000 }, nFx);
+  await page.waitForFunction((n) => window.ldc.st.show.fixtures.length === n, { timeout: T(8000) }, nFx);
 });
 
 await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang abschalten', async () => {
@@ -452,27 +454,27 @@ await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang absch
   await page.waitForSelector('#dlgAccess[open]');
   await setVal('#acPinOp', '2468');
   await page.click('#dlgAccess button[data-pin="operator"]');
-  await page.waitForFunction(() => document.querySelector('#acPinOp').placeholder.startsWith('gesetzt'), { timeout: 5000 });
+  await page.waitForFunction(() => document.querySelector('#acPinOp').placeholder.startsWith('gesetzt'), { timeout: T(5000) });
   assert.strictEqual((await page.evaluate(() => window.ldc.api.call('auth.settings.get'))).pins.operator, true);
   // zweiter Browser-Tab: mit PIN anmelden → Bediener
   const p2 = await browser.newPage();
   await p2.goto(BASE + '/app/');
-  await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: 15000 });
+  await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000) });
   assert.strictEqual(await p2.evaluate(() => window.ldc.api.login({ pin: '2468' }).then((r) => r.role)), 'operator');
   await p2.close();
   // Gastzugang aus und wieder an
   await page.click('#acGuest');
-  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.guest === false), { timeout: 5000, polling: 300 });
+  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.guest === false), { timeout: T(5000), polling: 300 });
   await page.click('#acGuest');
-  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.guest === true), { timeout: 5000, polling: 300 });
+  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.guest === true), { timeout: T(5000), polling: 300 });
   // Konto anlegen und wieder löschen
   await setVal('#acNewUser', 'Küster'); await setVal('#acNewPw', 'kerzenlicht'); await page.select('#acNewRole', 'operator');
   await page.click('#acAddUser');
-  await page.waitForSelector('#acUsers button[data-rmuser="Küster"]', { timeout: 5000 });
+  await page.waitForSelector('#acUsers button[data-rmuser="Küster"]', { timeout: T(5000) });
   await page.click('#acUsers button[data-rmuser="Küster"]');
-  await page.waitForFunction(() => !document.querySelector('#acUsers button[data-rmuser="Küster"]'), { timeout: 5000 });
+  await page.waitForFunction(() => !document.querySelector('#acUsers button[data-rmuser="Küster"]'), { timeout: T(5000) });
   await page.click('#dlgAccess button[data-pindel="operator"]');
-  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.pins.operator === false), { timeout: 5000, polling: 300 });
+  await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.pins.operator === false), { timeout: T(5000), polling: 300 });
   await page.click('#dlgAccess button[value="cancel"]');
 });
 
@@ -486,11 +488,11 @@ await step('Kollektion aus einem QLC+-Projekt erscheint als Kachel und startet i
   <Function ID="2" Type="Collection" Name="Rot und Blau"><Step Number="0">0</Step><Step Number="1">1</Step></Function>
  </Engine><VirtualConsole><Frame Caption=""/></VirtualConsole></Workspace>`;
   await page.evaluate((x) => window.ldc.api.call('project.import', { xml: x }), xml);
-  await page.waitForFunction(() => document.querySelectorAll('.pad[data-id]').length === 3, { timeout: 15000 });
+  await page.waitForFunction(() => document.querySelectorAll('.pad[data-id]').length === 3, { timeout: T(15000) });
   if (await page.evaluate(() => window.ldc.st.layoutId !== 'auto')) await page.select('#layoutSel', 'auto');
-  await page.waitForFunction(() => [...document.querySelectorAll('.pad .kind')].some((k) => k.textContent === 'Kollektion'), { timeout: 5000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('.pad .kind')].some((k) => k.textContent === 'Kollektion'), { timeout: T(5000) });
   await page.click('.pad.collection');
-  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === 2)?.running && l.find((f) => f.id === 0)?.running), { timeout: 5000, polling: 300 });
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === 2)?.running && l.find((f) => f.id === 0)?.running), { timeout: T(5000), polling: 300 });
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
 

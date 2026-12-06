@@ -49,7 +49,7 @@ jobs:
           mkdir -p dist && mv ../*.deb dist/ && ls -l dist
 
       - name: Test ohne Bildschirm (wie auf dem Pi)
-        timeout-minutes: 20
+        timeout-minutes: 40
         run: |
           apt-get install -y --no-install-recommends ./dist/lightdeck-console-data_*.deb ./dist/lightdeck-console_*.deb
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 HOME=/tmp/qlc XDG_RUNTIME_DIR=/tmp/qlc/run
@@ -74,13 +74,22 @@ jobs:
           if [ "${{ matrix.arch }}" = amd64 ]; then
             apt-get install -y --no-install-recommends chromium fonts-dejavu-core > /dev/null
             sleep 35   # der API-Test endet mit „Fehlversuche“ und sperrt 127.0.0.1 für 30 s
-            if ! (cd lightdeck/tests && LDC_CHROME=/usr/bin/chromium timeout 900 node web_live.test.mjs); then
+            if ! (cd lightdeck/tests && LDC_CHROME=/usr/bin/chromium LDC_SLOW=3 timeout 1500 node web_live.test.mjs); then
               echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
               exit 1
             fi
           fi
           ps -o rss=,vsz=,cmd= -C qlcplus5 | awk '{ printf "Speicher QLC+ (RSS): %.0f MB\n", $1/1024 }'
           echo "LightDeck Console läuft headless, Weboberfläche, API v1 und API v2 antworten"
+
+      - name: Bilder fehlgeschlagener Browser-Tests
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: browser-test-bilder-${{ matrix.arch }}
+          path: /tmp/ldc-fail-*.png
+          if-no-files-found: ignore
+          retention-days: 7
 
       - uses: actions/upload-artifact@v4
         with:

@@ -50,6 +50,7 @@ export function diagnose({ fixtures, running, blackout, gm, store, io = null }) 
 export function mountLive(ctx) {
   const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
   let timer = null;
+  let lastRun = '', lastDiag = '';
   let io = null;
   const loadIo = () => (api.can('technician') ? api.call('io.get').then((r) => { io = r; }).catch(() => { io = null; }) : Promise.resolve());
   api.on('io.changed', loadIo);
@@ -63,11 +64,14 @@ export function mountLive(ctx) {
 
   function render() {
     const running = (st.fnList || []).filter((f) => st.running[f.id]);
-    $('#diag').innerHTML = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store, io })
+    const diagHtml = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store, io })
       .map((d) => `<li class="${d.kind}">${esc(d.text)}</li>`).join('');
-    $('#runningList').innerHTML = running.length
+    if (diagHtml !== lastDiag) { $('#diag').innerHTML = diagHtml; lastDiag = diagHtml; }
+    const runHtml = running.length
       ? running.map((f) => `<li><span>${esc(f.name)} <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></span><button data-stop="${f.id}">Stopp</button></li>`).join('')
       : '<li class="muted"><span>nichts</span></li>';
+    // nur bei Änderung neu zeichnen, sonst werden die Stopp-Knöpfe ständig ersetzt und Antippen geht ins Leere
+    if (runHtml !== lastRun) { $('#runningList').innerHTML = runHtml; lastRun = runHtml; }
     const g = (st.show.groups || []).find((x) => x.id === $('#lampGroup').value);
     const fixtures = g ? st.show.fixtures.filter((f) => g.fixtures.includes(f.id)) : st.show.fixtures;
     const t = performance.now() / 1000;
