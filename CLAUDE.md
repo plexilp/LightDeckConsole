@@ -9,6 +9,8 @@
   - `qlcplus-original` = unveränderter Spiegel von `upstream/master` (mcallegari/qlcplus), dort nichts Eigenes committen.
     Neue QLC+-Versionen von dort nach `develop` mergen.
   - Upstream-PRs aus eigenen Feature-Branches mit minimalem Umfang auf Basis von `upstream/master`.
+- **Licht immer über QLC+:** Das Pult sendet nie direkt an die Simulation. Steuern nur über API v2 an QLC+, die Live-Ansicht liest nur
+  die Ausgabe von QLC+ (`universe.values`). Siehe `lightdeck/KONZEPT.md` 4.1.
 - **Umfang:** nur freigegebene Phasen aus `lightdeck/KONZEPT.md` umsetzen. Nächste Schritte vorher fragen. Oft laufen parallel andere Sessions.
 - **C++ klein halten:** neue Dateien statt verstreuter Änderungen, Stil von QLC+ (Qt-Konventionen, 4 Leerzeichen, Übersetzungen über tr()).
   Eigene Web-Dateien liegen unter `lightdeck/`.

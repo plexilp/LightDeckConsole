@@ -131,6 +131,13 @@ QLC+-Desktopoberfläche, Cloud-Zugriff von außerhalb des WLANs.
 
 - **API v2 neben v1:** Die alte Textschnittstelle bleibt unverändert, damit bestehende Werkzeuge weiter funktionieren. v2 ist neu,
   versioniert und hat ein einheitliches Format.
+- **Licht immer über QLC+ (fester Grundsatz):** Das Pult sendet **nie** direkt an die Simulation oder an Lampen.
+  - **Steuern:** Jede Bedienung geht per API v2 an den QLC+-Kern. Das gilt für Kacheln, Fader, Master, Blackout, Schnellzugriff, Szenen, Kanaltest und Zeitpläne.
+  - **Anzeigen:** Die Live-Ansicht (Bühne, Raumbild, Lampenliste) liest **nur** die Ausgabe von QLC+ (`InputOutputMap::universeWritten` → Ereignis
+    `universe.values`). Im Browser setzt allein dieses Ereignis die Werte der Bühne (`st.store`, `lightdeck/web/js/live.js`).
+  - **Ausnahme:** Vorschauen aus gespeicherten Daten (z. B. die Farbe einer Szenen-Kachel) sind keine Live-Ansicht. Sie rechnen nur
+    mit den Werten der Szene und verändern die Bühne nicht.
+  - Ein externer DMX Simulator bekommt sein Signal ebenfalls nur aus QLC+ (Art-Net/sACN-Ausgang).
 - **Die Engine ist die Wahrheit:**
   - Änderungen gehen über API v2 direkt in das laufende Projekt (`Doc`), ohne Neuladen.
   - Sie laufen über **dieselben Wege wie die QLC+-Oberfläche**: FunctionManager, FixtureManager und ContextManager in `qmlui`, bzw. deren Logik in die
