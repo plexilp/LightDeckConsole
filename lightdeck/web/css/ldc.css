@@ -360,3 +360,28 @@ b.bad { color: var(--bad, #e05050); }
 }
 #fxRows .ico { display: none; }
 @media (max-width: 640px) { #fxRows .lbl { display: none; } #fxRows .ico { display: inline; } #setupPatch .fxtable input.addr { width: 64px; } }
+
+/* ---------------------------------------------------------------- Handy: kompakt (eine Werkzeugzeile, schmale Master-Leiste, Inhalt scrollt) */
+.tools .lbl { white-space: nowrap; }
+@media (max-width: 640px) {
+  header { gap: 6px; padding: 6px 10px; }
+  .tools { flex-wrap: nowrap; overflow-x: auto; flex: 1 1 100%; width: auto; scrollbar-width: none; }
+  .tools > button, .tools > a { min-height: 40px; min-width: 40px; padding: 0 10px; white-space: nowrap; flex-shrink: 0; }
+  .tools .lbl, #areaCue button .lbl { display: none; }
+  #tFull { display: none; }   /* am Handy: Vollbild über „Zum Startbildschirm“ bzw. Kiosk */
+  .tools { gap: 4px; }
+  #tUser { margin-left: auto; }
+  main { padding: 0 10px 6px; gap: 8px; }
+  /* Inhalt scrollt im Bereich – Master, Blackout und „Alles aus“ bleiben immer sichtbar und verdecken nichts */
+  .area { overflow-y: auto; overscroll-behavior: contain; }
+  .master { display: grid; grid-template-columns: 1fr auto auto; gap: 6px; align-items: stretch; flex-shrink: 0; }
+  .master .faderwrap { grid-column: auto; height: 50px; padding: 4px 10px; gap: 8px; }
+  .master .fader { height: 34px; }
+  .master .flabel b { font-size: 14px; } .master .flabel span { font-size: 9px; }
+  .master .big { min-height: 50px; padding: 0 10px; font-size: 13px; }
+  .areas { padding: 3px 4px calc(3px + env(safe-area-inset-bottom)); gap: 2px; }
+  .areas button { font-size: 13px; padding: 0 2px; min-width: 0; min-height: 46px; }
+  body { padding-bottom: calc(54px + env(safe-area-inset-bottom)); }
+  .stagebox { height: 26vh; }
+  #areaCue .row, .cuebar { gap: 6px; }
+}

@@ -650,11 +650,12 @@ $('#tFull').onclick = () => (document.fullscreenElement ? document.exitFullscree
 let wakeLock = null;
 async function wake() { try { if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (_) { /* nicht unterstützt */ } }
 
-// Am Handy braucht „Einrichten“ den Platz für die Editoren: dort ist die Bühne eigens ein- und ausschaltbar (Standard aus)
-const phoneSetup = () => st.area === 'setup' && matchMedia('(max-width: 640px)').matches;
-const stageOn = () => (phoneSetup() ? st.prefs.stageSetup === true : st.prefs.stage);
+// Am Handy ist der Platz knapp: Bühne standardmäßig aus (eigene Einstellung), nur im Bereich „Raum“ immer an
+const phone = () => matchMedia('(max-width: 640px)').matches;
+const stageOn = () => (st.area === 'room' ? true : phone() ? st.prefs.stagePhone === true : st.prefs.stage);
 function toggleStage() {
-  if (phoneSetup()) st.prefs.stageSetup = !stageOn(); else st.prefs.stage = !st.prefs.stage;
+  if (st.area === 'room') return;
+  if (phone()) st.prefs.stagePhone = !stageOn(); else st.prefs.stage = !st.prefs.stage;
   localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage();
 }
 function applyStage() { $('#stageBox').hidden = !stageOn(); $('#tStage').classList.toggle('on', stageOn()); }

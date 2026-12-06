@@ -90,6 +90,8 @@ der Gastzugang abschalten. Das eigene Passwort ändert man unter ☰ → **Eigen
 
 **Protokoll und Neustart (Admin):** ☰ › „Protokoll & Neustart“ zeigt, wer wann was geändert hat, dazu Anmeldungen und Fehlversuche. Läuft LightDeck Console als Dienst oder im Docker-Container, lässt es sich dort auch neu starten; die Browser verbinden sich danach von selbst wieder.
 
+**Ohne Passwort:** ☰ › „Zugang & PINs“ › „Ohne Anmeldung darf man …“: nur zusehen (Standard), bedienen, bedienen und einrichten, oder alles. Bei „alles“ braucht niemand ein Passwort – dann kann aber jeder im WLAN alles ändern; nur in einem geschützten Netz verwenden.
+
 ## 8. Die bekannte QLC+-Oberfläche
 
 Sie bleibt erreichbar unter `http://<IP-des-Pi>:9999/` (☰ → Klassische QLC+-Oberfläche). Der Browser fragt dort nach Benutzer und Passwort.

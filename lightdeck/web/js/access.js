@@ -10,6 +10,8 @@ export function mountAccess(ctx) {
     try {
       const s = await api.call('auth.settings.get');
       $('#acGuest').checked = !!s.guest;
+      $('#acGuestRole').value = s.guestRole || 'guest'; $('#acGuestRole').disabled = !s.guest;
+      showGuestWarn();
       // Eingaben nicht leeren: die Antwort kann kommen, während schon getippt wird (leeren beim Öffnen/nach dem Setzen)
       $('#acPinOp').placeholder = s.pins.operator ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
       $('#acPinTech').placeholder = s.pins.technician ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
@@ -18,6 +20,20 @@ export function mountAccess(ctx) {
         <span class="grow"></span>${u.user === me ? '' : `<button type="button" data-rmuser="${esc(u.user)}">Löschen</button>`}</div></li>`).join('');
     } catch (e) { banner(e.message, 'bad'); }
   }
+  function showGuestWarn() {
+    const r = $('#acGuestRole').value, w = $('#acGuestWarn');
+    w.hidden = r === 'guest' || !$('#acGuest').checked;
+    w.className = 'small ' + (r === 'admin' ? 'bad' : 'muted');
+    w.textContent = r === 'admin'
+      ? 'Jeder im WLAN kann alles ändern, auch Zugänge, Projekte und Ausgänge. Nur in einem geschützten Netz (z. B. eigenes Pult-WLAN) verwenden.'
+      : r === 'technician' ? 'Jeder im WLAN kann Szenen, Lampen und Abläufe ändern. Zugänge und Ausgänge bleiben beim Admin.'
+        : 'Jeder im WLAN kann Licht schalten, aber nichts einrichten.';
+  }
+  $('#acGuestRole').addEventListener('change', async (e) => {
+    showGuestWarn();
+    try { await api.call('auth.guest.set', { role: e.target.value }); } catch (err) { banner(err.message, 'bad'); }
+    render();
+  });
   $('#acGuest').addEventListener('change', async (e) => {
     try { await api.call('auth.guest.set', { enabled: e.target.checked }); } catch (err) { banner(err.message, 'bad'); }
     render();

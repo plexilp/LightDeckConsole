@@ -31,11 +31,11 @@
       <button data-f="efx">Effekte</button>
     </nav>
     <div class="tools">
-      <button id="tVoice" title="Sprachbefehl, z. B. „Gottesdienst an“, „Master 50 Prozent“ (V) – oder tippen">🎤 Sprechen</button>
-      <button id="tQuick" data-role="operator" title="Gruppe antippen, Farbe und Helligkeit direkt setzen">◐ Gruppen</button>
-      <button id="tSnap" title="Aktuelle Lichtstimmung als neue Szene speichern">＋ Stimmung speichern</button>
-      <button id="tEdit" title="Layout bearbeiten: Buttons, Seiten, Überschriften">✎ Bearbeiten</button>
-      <button id="tStage" title="Bühne ein-/ausblenden (S)">Bühne</button>
+      <button id="tVoice" title="Sprachbefehl, z. B. „Gottesdienst an“, „Master 50 Prozent“ (V) – oder tippen">🎤<span class="lbl"> Sprechen</span></button>
+      <button id="tQuick" data-role="operator" title="Gruppe antippen, Farbe und Helligkeit direkt setzen">◐<span class="lbl"> Gruppen</span></button>
+      <button id="tSnap" title="Aktuelle Lichtstimmung als neue Szene speichern">＋<span class="lbl"> Stimmung speichern</span></button>
+      <button id="tEdit" title="Layout bearbeiten: Buttons, Seiten, Überschriften">✎<span class="lbl"> Bearbeiten</span></button>
+      <button id="tStage" title="Bühne ein-/ausblenden (S)">▭<span class="lbl"> Bühne</span></button>
       <button id="tFull" title="Vollbild" aria-label="Vollbild"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg></button>
       <button id="tUser" class="user" title="Anmelden / Abmelden"><span id="roleName">…</span></button>
       <button id="tMenu" title="Weitere Funktionen" aria-label="Menü">☰</button>
@@ -103,9 +103,9 @@
           <select id="cueSel" aria-label="Ablauf wählen"></select>
           <span id="cueInfo" class="muted small"></span>
           <span class="grow"></span>
-          <button id="cueNew" data-role="technician">＋ Neuer Ablauf</button>
-          <button id="cueEdit" data-role="technician">✎ Bearbeiten</button>
-          <button id="cueDup" data-role="technician" title="Kopie dieses Ablaufs, z. B. für den nächsten Gottesdienst">⧉ Duplizieren</button>
+          <button id="cueNew" data-role="technician" title="Neuer Ablauf">＋<span class="lbl"> Neuer Ablauf</span></button>
+          <button id="cueEdit" data-role="technician" title="Ablauf bearbeiten">✎<span class="lbl"> Bearbeiten</span></button>
+          <button id="cueDup" data-role="technician" title="Kopie dieses Ablaufs, z. B. für den nächsten Gottesdienst">⧉<span class="lbl"> Duplizieren</span></button>
         </div>
         <div class="cuebig">
           <div class="cuecard cur"><span class="lbl">Jetzt</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span></div>
@@ -436,7 +436,13 @@
   <dialog id="dlgAccess">
     <form method="dialog">
       <h2>Zugang &amp; PINs</h2>
-      <label class="check"><input type="checkbox" id="acGuest"> Gäste dürfen ohne Anmeldung zusehen</label>
+      <label class="check"><input type="checkbox" id="acGuest"> Ohne Anmeldung erreichbar</label>
+      <label>Ohne Anmeldung darf man <select id="acGuestRole">
+        <option value="guest">nur zusehen</option>
+        <option value="operator">bedienen (Szenen, Fader, Ablauf)</option>
+        <option value="technician">bedienen und einrichten</option>
+        <option value="admin">alles – kein Passwort nötig</option></select></label>
+      <p class="small" id="acGuestWarn" hidden></p>
       <p class="muted small">Eine PIN je Rolle, z. B. für das Tablet am Altar (4–12 Zeichen). Leer lassen und „Löschen“ = keine PIN.</p>
       <div class="row"><label class="grow">Bediener-PIN <input id="acPinOp" inputmode="numeric" maxlength="12" placeholder="nicht gesetzt"></label><button type="button" data-pin="operator">Setzen</button><button type="button" data-pindel="operator">Löschen</button></div>
       <div class="row"><label class="grow">Techniker-PIN <input id="acPinTech" inputmode="numeric" maxlength="12" placeholder="nicht gesetzt"></label><button type="button" data-pin="technician">Setzen</button><button type="button" data-pindel="technician">Löschen</button></div>

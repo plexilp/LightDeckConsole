@@ -865,6 +865,28 @@ await step('Gastzugang abschaltbar', async () => {
   await a.call('auth.guest.set', { enabled: true });
 });
 
+await step('Ohne Anmeldung bedienen (Rolle für Gäste einstellbar), verbundene Gäste bekommen sie sofort', async () => {
+  const g = client(); await g.open;
+  assert.strictEqual((await g.until((e) => e.event === 'hello')).data.role, 'guest');
+  assert.strictEqual((await g.call('function.start', { id: 0 })).error.code, 'forbidden');
+  assert.strictEqual((await a.call('auth.guest.set', { role: 'quatsch' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('auth.guest.set', { role: 'operator' })).result.guestRole, 'operator');
+  assert.ok(await g.until((e) => e.event === 'hello' && e.data.role === 'operator'), 'verbundener Gast wird Bediener');
+  assert.ok((await g.call('function.start', { id: 0 })).result, 'darf jetzt bedienen');
+  assert.strictEqual((await g.call('scene.create', { name: 'x' })).error.code, 'forbidden', 'aber nicht einrichten');
+  const n = client(); await n.open;
+  assert.strictEqual((await n.until((e) => e.event === 'hello')).data.role, 'operator', 'neue Verbindung ohne Anmeldung');
+  // alte Oberfläche ohne Anmeldung erreichbar, wenn Gäste bedienen dürfen
+  assert.strictEqual((await fetch(HTTP + '/')).status, 200);
+  await a.call('auth.guest.set', { role: 'admin' });
+  assert.ok(await g.until((e) => e.event === 'hello' && e.data.role === 'admin'));
+  assert.strictEqual((await a.call('auth.guest.set', { role: 'guest' })).result.guestRole, 'guest');
+  assert.ok(await g.until((e) => e.event === 'hello' && e.data.role === 'guest'));
+  assert.strictEqual((await fetch(HTTP + '/')).status, 401, 'zurück: alte Oberfläche wieder nur mit Anmeldung');
+  await a.call('function.stopAll');
+  g.ws.close(); n.ws.close();
+});
+
 await step('Fremde Herkunft (Origin) wird abgewiesen, gleiche erlaubt', async () => {
   const host = new URL(HTTP).host;
   await assert.rejects(client({ Origin: 'http://evil.example' }).open, /403/);

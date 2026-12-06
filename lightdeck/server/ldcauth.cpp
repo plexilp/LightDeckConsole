@@ -109,6 +109,9 @@ void LdcAuth::load()
     }
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     m_guestEnabled = o.value("guest").toBool(true);
+    m_guestRole = roleFromName(o.value("guestRole").toString("guest"));
+    if (m_guestRole < Guest)
+        m_guestRole = Guest;
     const QJsonObject users = o.value("users").toObject();
     for (auto it = users.begin(); it != users.end(); ++it)
     {
@@ -157,7 +160,7 @@ bool LdcAuth::save() const
     for (auto it = m_sessions.constBegin(); it != m_sessions.constEnd(); ++it)
         sessions.insert(it.key(), QJsonObject{ { "user", it.value().user }, { "role", roleName(it.value().role) },
                                                { "lastSeen", it.value().lastSeen.toString(Qt::ISODate) } });
-    const QJsonObject o{ { "version", LDC_AUTH_VERSION }, { "guest", m_guestEnabled }, { "users", users },
+    const QJsonObject o{ { "version", LDC_AUTH_VERSION }, { "guest", m_guestEnabled }, { "guestRole", roleName(m_guestRole) }, { "users", users },
                          { "pins", pins }, { "sessions", sessions } };
 
     QDir().mkpath(QFileInfo(m_file).absolutePath());
@@ -448,7 +451,7 @@ LdcAuth::Identity LdcAuth::identify(const QHttpRequest *req)
             id = sessionIdentity(cookieValue(req->header("Cookie"), LDC_COOKIE));
     }
     if (id.role == Nobody && m_guestEnabled)
-        id.role = Guest;
+        id.role = m_guestRole;
     return id;
 }
 
@@ -592,6 +595,16 @@ void LdcAuth::setGuestEnabled(bool on)
     emit settingsChanged();
 }
 
+void LdcAuth::setGuestRole(Role role)
+{
+    m_basicCache.clear();
+    if (role < Guest || role > Admin || m_guestRole == role)
+        return;
+    m_guestRole = role;
+    save();
+    emit settingsChanged();
+}
+
 bool LdcAuth::setPin(Role role, const QString &pin)
 {
     m_basicCache.clear();
@@ -681,7 +694,7 @@ QJsonObject LdcAuth::settings() const
     QJsonArray users;
     for (auto it = m_accounts.constBegin(); it != m_accounts.constEnd(); ++it)
         users.append(QJsonObject{ { "user", it.key() }, { "role", roleName(it.value().role) } });
-    return QJsonObject{ { "guest", m_guestEnabled }, { "users", users },
+    return QJsonObject{ { "guest", m_guestEnabled }, { "guestRole", roleName(m_guestRole) }, { "users", users },
                         { "pins", QJsonObject{ { "operator", m_pins.contains(Operator) },
                                                { "technician", m_pins.contains(Technician) } } } };
 }

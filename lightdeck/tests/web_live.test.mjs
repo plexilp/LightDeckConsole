@@ -702,7 +702,17 @@ await step('Handy: Einrichten mit Auswahlfeld statt Knopfleiste, Bühne dort aus
     await page.select('#setupNavSel', 'scenes');
     await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden, { timeout: T(5000) });
     await page.click('#areas button[data-area="play"]');
+    // am Handy bleibt die Bühne aus, bis man sie einschaltet; Master, Blackout und „Alles aus“ verdecken nichts
+    await sleep(300);
+    assert.ok(await page.$eval('#stageBox', (e) => e.hidden), 'Bühne am Handy standardmäßig aus');
+    await page.click('#tStage');
     await page.waitForFunction(() => !document.querySelector('#stageBox').hidden, { timeout: T(3000) });
+    await page.click('#tStage');
+    const overlap = await page.evaluate(() => {
+      const m = document.querySelector('.master').getBoundingClientRect(), a = document.querySelector('#areaPlay').getBoundingClientRect();
+      return a.bottom - m.top;
+    });
+    assert.ok(overlap <= 1, 'Inhalt endet über der Master-Leiste: ' + overlap);
   } finally {
     await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
   }

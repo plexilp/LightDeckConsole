@@ -157,14 +157,19 @@ void LdcApi::setAuth(LdcAuth *auth)
     // Gastzugang abgeschaltet: verbundene Gäste verlieren das Ansehen
     connect(m_auth, &LdcAuth::settingsChanged, this, [this]()
     {
-        if (m_auth->guestEnabled())
-            return;
+        // nicht angemeldete Verbindungen bekommen sofort die neue Rolle ohne Anmeldung (oder verlieren den Zugang)
+        const Role open = m_auth->guestEnabled() ? Role(m_auth->guestRole()) : Nobody;
         for (auto it = m_clients.begin(); it != m_clients.end(); ++it)
-            if (it.value().role == Guest)
-            {
-                it.value().role = Nobody;
+        {
+            if (!it.value().user.isEmpty() || it.value().role == open)
+                continue;
+            it.value().role = open;
+            if (open == Nobody)
                 it.value().topics.clear();
-            }
+            send(it.key(), QJsonObject{ { "event", "hello" },
+                                        { "data", QJsonObject{ { "api", apiVersion() }, { "role", roleName(open) },
+                                                               { "user", QString() }, { "login", true } } } });
+        }
     });
 }
 
@@ -205,7 +210,7 @@ QJsonValue LdcApi::dispatchAuth(Client &client, const QString &method, const QJs
         m_auth->logout(client.token);
         client.token.clear();
         client.user.clear();
-        client.role = m_auth->guestEnabled() ? Guest : Nobody;
+        client.role = m_auth->guestEnabled() ? Role(m_auth->guestRole()) : Nobody;
         if (client.role == Nobody)
             client.topics.clear();
         return QJsonObject{ { "role", roleName(client.role) } };
@@ -240,9 +245,22 @@ QJsonValue LdcApi::dispatchAuth(Client &client, const QString &method, const QJs
     }
     if (method == "auth.guest.set")
     {
-        if (!params.value("enabled").isBool())
-            return fail("invalid", "\"enabled\" (true/false) fehlt");
-        m_auth->setGuestEnabled(params.value("enabled").toBool());
+        // enabled: ohne Anmeldung überhaupt zugelassen; role: was man ohne Anmeldung darf (guest/operator/technician/admin)
+        if (!params.contains("enabled") && !params.contains("role"))
+            return fail("invalid", "\"enabled\" (true/false) oder \"role\" fehlt");
+        if (params.contains("enabled"))
+        {
+            if (!params.value("enabled").isBool())
+                return fail("invalid", "\"enabled\" muss true/false sein");
+            m_auth->setGuestEnabled(params.value("enabled").toBool());
+        }
+        if (params.contains("role"))
+        {
+            const LdcAuth::Role r = LdcAuth::roleFromName(params.value("role").toString());
+            if (r < LdcAuth::Guest)
+                return fail("invalid", "\"role\" muss guest, operator, technician oder admin sein");
+            m_auth->setGuestRole(r);
+        }
         return m_auth->settings();
     }
     if (method == "auth.pin.set")
