@@ -59,11 +59,11 @@ jobs:
           R=$(cygpath -m /); sed -i -e "s#\$ENV{SystemDrive}/msys64#${R%/}#g" platforms/windows/CMakeLists.txt
 
       # derselbe Weg wie lokal (lightdeck/docs/SELBST-BAUEN.md): Qt über aqtinstall, D2XX, bauen, Laufzeit, Installer
-      - name: Bauen und Installer (build-windows.sh)
+      - name: Bauen und Installer (windows-bauen.sh)
         shell: msys2 {0}
         env:
           LDC_RUN: ${{ github.run_number }}
-        run: bash lightdeck/packaging/windows/build-windows.sh --installer
+        run: bash lightdeck/packaging/windows/windows-bauen.sh --installer
 
       - uses: actions/upload-artifact@v4
         with:

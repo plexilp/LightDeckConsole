@@ -86,7 +86,7 @@ es ist also bei jedem Push getestet.
 3. Bauen:
    ```sh
    git switch develop
-   bash lightdeck/packaging/windows/build-windows.sh
+   bash lightdeck/packaging/windows/windows-bauen.sh
    ```
    Beim ersten Mal lädt es Werkzeuge und Qt (etwa 2 GB) und baut alles: je nach Rechner 15–45 Minuten.
    Danach liegt das fertige Programm in **`C:\qlcplus`**.
