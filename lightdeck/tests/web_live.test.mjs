@@ -190,6 +190,33 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Ablauf im Browser anlegen und bearbeiten (Schritte, Notizen), dann abspielen', async () => {
+  await page.click('#areas button[data-area="cue"]');
+  const ok = (d) => (d.type() === 'prompt' ? d.accept('Test-Ablauf') : d.accept()).catch(() => {}); page.on('dialog', ok);
+  await page.click('#cueNew');
+  await page.waitForFunction(() => !document.querySelector('#cueEditor').hidden && document.querySelectorAll('#ceRows tr[data-i]').length === 1, { timeout: 5000 });
+  page.off('dialog', ok);
+  await page.click('#ceAdd');
+  const scenes = await page.evaluate(() => window.ldc.st.fnList.filter((f) => f.type === 'Scene').slice(0, 2).map((f) => String(f.id)));
+  await page.select('#ceRows tr[data-i="0"] select.fn', scenes[0]);
+  await page.select('#ceRows tr[data-i="1"] select.fn', scenes[1]);
+  await setVal('#ceRows tr[data-i="0"] input.note', 'Einzug');
+  await setVal('#ceRows tr[data-i="1"] input.note', 'Predigt');
+  await setVal('#ceRows tr[data-i="1"] input.fi', '2');
+  await page.click('#ceSave');
+  await page.waitForFunction(() => document.querySelector('#cueEditor').hidden, { timeout: 5000 });
+  const id = await page.evaluate(() => Number(document.querySelector('#cueSel').value));
+  const c = await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), id);
+  assert.strictEqual(c.name, 'Test-Ablauf');
+  assert.deepStrictEqual(c.steps.map((s) => [String(s.function), s.note, s.fadeIn, s.hold]), [[scenes[0], 'Einzug', 0, 4294967294], [scenes[1], 'Predigt', 2000, 4294967294]]);
+  await page.click('#cueGo');
+  await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Einzug', { timeout: 5000 });
+  await page.click('#cueGo');
+  await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Predigt', { timeout: 5000 });
+  await page.click('#cueStop');
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse ändern, löschen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 15, { timeout: 5000 });

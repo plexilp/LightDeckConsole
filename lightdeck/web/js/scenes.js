@@ -55,6 +55,8 @@ export function mountScenes(ctx) {
       <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="Name der Szene" maxlength="60">
         <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button>
         <button id="scDel" class="danger">Löschen</button></div>
+      <div class="row times"><label>Einblenden <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
+        <label>Ausblenden <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
       <div class="row"><select id="scAddFx" aria-label="Lampe hinzufügen"><option value="">＋ Lampe in die Szene …</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
       ${[...byFx.entries()].map(([fxId, vals]) => {
         const fx = fixtures.find((f) => f.id === fxId);
@@ -95,6 +97,13 @@ export function mountScenes(ctx) {
   box.addEventListener('change', async (e) => {
     if (e.target.id === 'scName' && current) {
       try { await api.call('function.rename', { id: current.id, name: e.target.value.trim() }); await loadList(); } catch (err) { banner(err.message, 'bad'); e.target.value = current.name; }
+    }
+    if ((e.target.id === 'scFadeIn' || e.target.id === 'scFadeOut') && current) {
+      const ms = Math.max(0, Math.round(Number(e.target.value || 0) * 1000));
+      try {
+        await api.call('function.speed.set', { id: current.id, [e.target.id === 'scFadeIn' ? 'fadeIn' : 'fadeOut']: ms });
+        current = await api.call('scene.get', { id: current.id });
+      } catch (err) { banner(err.message, 'bad'); }
     }
     if (e.target.id === 'scAddFx' && current && e.target.value) {
       const fx = fixtures.find((f) => f.id === Number(e.target.value));

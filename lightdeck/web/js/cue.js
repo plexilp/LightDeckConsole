@@ -70,6 +70,69 @@ export function mountCue(ctx) {
     if (li) act('cue.goto', { step: Number(li.dataset.step) });
   });
 
+  // ---------------------------------------------------------------- Bearbeiten (ab Techniker)
+  let draft = null;   // [{ function, note, fadeIn, hold }] in ms, hold null = bis „Weiter“
+  const fnOptions = (sel) => (st.fnList || []).filter((f) => f.type !== 'Chaser' || f.id !== cue?.id)
+    .map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+  const sec = (ms) => (ms === null || ms === undefined || ms >= 4294967294 ? '' : String(Math.round(ms / 100) / 10));
+  function renderEditor() {
+    $('#ceRows').innerHTML = draft.map((s, i) => `<tr data-i="${i}">
+      <td>${i + 1}</td>
+      <td><select class="fn" aria-label="Stimmung">${fnOptions(s.function)}</select></td>
+      <td><input class="note" value="${esc(s.note || '')}" placeholder="z. B. Evangelium" maxlength="200"></td>
+      <td><input class="fi num" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
+      <td><input class="hold num" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="bis Weiter"></td>
+      <td class="mv"><button data-mv="-1" title="nach oben">▲</button><button data-mv="1" title="nach unten">▼</button><button data-rm title="Schritt entfernen">✕</button></td></tr>`).join('')
+      || '<tr><td colspan="6" class="muted">Noch keine Schritte – „＋ Schritt“.</td></tr>';
+  }
+  function readEditor() {
+    for (const tr of document.querySelectorAll('#ceRows tr[data-i]')) {
+      const s = draft[Number(tr.dataset.i)];
+      s.function = Number(tr.querySelector('.fn').value);
+      s.note = tr.querySelector('.note').value.trim();
+      const fi = tr.querySelector('.fi').value, h = tr.querySelector('.hold').value;
+      s.fadeIn = fi === '' ? 0 : Math.round(Number(fi) * 1000);
+      s.hold = h === '' ? null : Math.round(Number(h) * 1000);
+    }
+  }
+  function startEdit() {
+    if (!cue) return;
+    draft = cue.steps.map((s) => ({ function: s.function, note: s.note, fadeIn: s.fadeIn, hold: s.hold >= 4294967294 ? null : s.hold }));
+    document.body.classList.add('cue-editing'); $('#cueEditor').hidden = false;
+    renderEditor();
+  }
+  function endEdit() { draft = null; document.body.classList.remove('cue-editing'); $('#cueEditor').hidden = true; }
+  $('#cueEdit').onclick = () => (draft ? endEdit() : startEdit());
+  $('#ceCancel').onclick = endEdit;
+  $('#ceAdd').onclick = () => { readEditor(); const first = (st.fnList || []).find((f) => f.type === 'Scene'); draft.push({ function: first?.id ?? 0, note: '', fadeIn: 0, hold: null }); renderEditor(); };
+  $('#ceRows').addEventListener('click', (e) => {
+    const tr = e.target.closest('tr[data-i]'); if (!tr) return;
+    const i = Number(tr.dataset.i);
+    readEditor();
+    if (e.target.dataset.mv) { const j = i + Number(e.target.dataset.mv); if (j >= 0 && j < draft.length) [draft[i], draft[j]] = [draft[j], draft[i]]; renderEditor(); }
+    if (e.target.hasAttribute('data-rm')) { draft.splice(i, 1); renderEditor(); }
+  });
+  $('#ceSave').onclick = async () => {
+    readEditor();
+    try {
+      const rev = (await api.call('function.get', { id: cue.id })).rev;
+      await api.call('chaser.steps.set', { id: cue.id, rev, steps: draft });
+      endEdit(); await load(String(cue.id));
+      banner('Ablauf gespeichert.'); setTimeout(() => banner(''), 2500);
+    } catch (e) { banner('Speichern: ' + e.message, 'bad'); }
+  };
+  $('#cueNew').onclick = async () => {
+    const name = prompt('Name des neuen Ablaufs:', 'Gottesdienst ' + new Date().toLocaleDateString('de-DE'));
+    if (!name) return;
+    try {
+      const c = await api.call('chaser.create', { name, steps: [] });
+      wanted = String(c.id); localStorage.setItem(PREF, wanted);
+      st.fnList = await api.call('function.list');
+      renderSelect(); await load(wanted);
+      startEdit(); $('#ceAdd').click();
+    } catch (e) { banner(e.message, 'bad'); }
+  };
+
   api.on('cue.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; cue.step = d.step; render(); } });
   api.on('function.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; if (!d.running) cue.step = -1; render(); } });
 

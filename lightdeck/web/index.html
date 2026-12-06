@@ -85,6 +85,9 @@
         <div class="cuehead">
           <select id="cueSel" aria-label="Ablauf wählen"></select>
           <span id="cueInfo" class="muted small"></span>
+          <span class="grow"></span>
+          <button id="cueNew" data-role="technician">＋ Neuer Ablauf</button>
+          <button id="cueEdit" data-role="technician">✎ Bearbeiten</button>
         </div>
         <div class="cuebig">
           <div class="cuecard cur"><span class="lbl">Jetzt</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span></div>
@@ -96,6 +99,11 @@
           <button id="cueStop" title="Ablauf stoppen">■ Stopp</button>
         </div>
         <ol id="cueList" class="cuelist"></ol>
+        <div id="cueEditor" class="cueeditor" hidden>
+          <table class="fxtable"><thead><tr><th>#</th><th>Stimmung</th><th>Notiz</th><th>Einblenden (s)</th><th>Halten (s)</th><th></th></tr></thead><tbody id="ceRows"></tbody></table>
+          <div class="row"><button id="ceAdd">＋ Schritt</button><span class="grow"></span><span class="muted small">Halten leer = bis „Weiter“ gedrückt wird</span>
+            <button id="ceCancel">Abbrechen</button><button id="ceSave" class="primary">✓ Speichern</button></div>
+        </div>
       </div>
       <div id="areaSetup" class="area setup" hidden>
         <nav class="subnav" id="setupNav">
