@@ -99,6 +99,8 @@ const a = client({ Cookie: adminCookie }); await a.open;
 await step('Admin-Verbindung per Cookie', async () => {
   assert.strictEqual((await a.until((e) => e.event === 'hello')).data.role, 'admin');
   assert.deepStrictEqual((await a.call('auth.whoami')).result, { role: 'admin', user: 'admin', login: true });
+  // Autospeichern während der Tests aus (eigener Schritt unten; Takt im Test per LDC_AUTOSAVE_TICK_MS verkürzt)
+  assert.strictEqual((await a.call('project.autosave.set', { minutes: 0 })).result.autosaveMinutes, 0);
 });
 
 await step('Projekt laden (alte Schnittstelle) und Funktionen lesen', async () => {
@@ -657,6 +659,21 @@ await step('Protokoll für Admins: Änderungen mit Namen, fehlgeschlagene Anmeld
   assert.strictEqual((await g.call('system.log')).error.code, 'forbidden');
   assert.strictEqual((await g.call('system.restart')).error.code, 'forbidden');
   g.ws.close();
+});
+
+await step('Autospeichern: benanntes Projekt wird nach der eingestellten Zeit gespeichert, Protokoll', async () => {
+  assert.strictEqual((await a.call('project.autosave.set', { minutes: 500 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('project.save', { name: 'Autosavetest' })).result.saved, true);
+  await a.call('scene.create', { name: 'ungespeichert' });
+  assert.strictEqual((await a.call('project.info')).result.modified, true);
+  await a.call('project.autosave.set', { minutes: 1 });
+  let info = null;
+  for (let i = 0; i < 40 && (!info || info.modified); i++) { await sleep(250); info = (await a.call('project.info')).result; }
+  assert.strictEqual(info.modified, false, 'automatisch gespeichert (Takt per LDC_AUTOSAVE_TICK_MS)');
+  assert.ok(info.lastAutosave && info.autosaveMinutes === 1, JSON.stringify(info));
+  assert.ok((await a.call('system.log')).result.entries.some((e) => e.action === 'project.autosave'));
+  await a.call('project.autosave.set', { minutes: 0 });
+  await a.call('project.import', { xml: qxw }); await sleep(2000); // Testprojekt für die folgenden Schritte
 });
 
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {

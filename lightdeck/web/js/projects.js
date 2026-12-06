@@ -16,6 +16,12 @@ export function mountProjects(ctx) {
       $('#pjCurrent').textContent = info.name ? `· geöffnet: ${info.name}${info.modified ? ' (geändert)' : ''}` : '· noch nicht gespeichert';
       if (!$('#pjName').value) $('#pjName').value = info.name || '';
       const admin = api.can('admin');
+      // Autospeichern: nur benannte Projekte; einstellen dürfen Admins
+      const sel = $('#pjAutosave');
+      if (![...sel.options].some((o) => Number(o.value) === info.autosaveMinutes)) sel.add(new Option(`alle ${info.autosaveMinutes} Minuten`, info.autosaveMinutes));
+      sel.value = String(info.autosaveMinutes ?? 0); sel.disabled = !admin;
+      $('#pjAutosaveInfo').textContent = !info.autosaveMinutes ? '' : (!info.name ? 'greift, sobald das Projekt einen Namen hat'
+        : info.lastAutosave ? `zuletzt ${new Date(info.lastAutosave).toLocaleTimeString('de-DE')}` : 'bei Änderungen');
       const items = await Promise.all(list.files.map(async (f) => {
         const versions = openVersions === f.name ? await api.call('project.versions.list', { name: f.name }).catch(() => []) : null;
         return `<li class="${f.current ? 'cur' : ''}"><div class="pjrow"><b>${esc(f.name)}</b>
@@ -31,6 +37,10 @@ export function mountProjects(ctx) {
       for (const el of dlg.querySelectorAll('[data-role]')) el.hidden = !api.can(el.dataset.role);
     } catch (e) { banner('Projekte: ' + e.message, 'bad'); }
   }
+
+  $('#pjAutosave').addEventListener('change', async (e) => {
+    try { await api.call('project.autosave.set', { minutes: Number(e.target.value) }); render(); } catch (err) { banner(err.message, 'bad'); }
+  });
 
   async function save(name) {
     try {

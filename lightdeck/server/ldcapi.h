@@ -23,6 +23,7 @@
 #include <QHash>
 #include <QSet>
 #include <QTimer>
+#include <QDateTime>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QJsonArray>
@@ -185,6 +186,12 @@ private:
     QSet<quint32> m_fxChangedPending;          ///< fixture.changed schon vorgemerkt
     QSet<quint32> m_universeDirty;
     QTimer m_flushTimer;
+    // Autospeichern (Phase 5): Minuten (0 = aus), seit wann ungespeichert, letztes Autospeichern
+    QTimer m_autosaveTimer;
+    int m_autosaveMinutes = 5;
+    int m_dirtyTicks = 0;                  ///< Takte (je 1 Minute) mit ungespeicherten Änderungen
+    QDateTime m_lastAutosave;
+    void autosaveTick();
 };
 
 #endif // LDCAPI_H

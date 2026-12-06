@@ -17,6 +17,7 @@
 */
 
 #include <QJsonDocument>
+#include <QSettings>
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QFile>
@@ -109,6 +110,12 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
 
     // beim Programmstart ist das Start-Projekt meist schon geladen, bevor die API entsteht
     QTimer::singleShot(0, this, &LdcApi::continueAutostartProject);
+
+    // Autospeichern: Einstellung des Geräts (QSettings), Prüfung jede Minute (LDC_AUTOSAVE_TICK_MS für Tests)
+    m_autosaveMinutes = QSettings().value("LightDeckConsole/autosaveMinutes", 5).toInt();
+    m_autosaveTimer.setInterval(qEnvironmentVariableIsSet("LDC_AUTOSAVE_TICK_MS") ? qEnvironmentVariableIntValue("LDC_AUTOSAVE_TICK_MS") : 60000);
+    connect(&m_autosaveTimer, &QTimer::timeout, this, &LdcApi::autosaveTick);
+    m_autosaveTimer.start();
 
     m_flushTimer.setInterval(LDC_FLUSH_MS);
     m_flushTimer.setSingleShot(true);
@@ -444,7 +451,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "io.get", Technician }, { "io.output.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
-        { "project.extra.get", Guest }, { "project.extra.set", Technician },
+        { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
 }
@@ -466,7 +473,7 @@ QStringList LdcApi::methodNames() const
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "io.output.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
-                        "project.extra.get", "project.extra.set" };
+                        "project.extra.get", "project.extra.set", "project.autosave.set" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -694,7 +701,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method.startsWith("io."))
         return dispatchIo(method, params, errCode, errMsg);
     static const QSet<QString> projectMethods = { "project.files.list", "project.save", "project.versions.list", "project.open",
-                                                  "project.new", "project.autostart.set" };
+                                                  "project.new", "project.autostart.set", "project.autosave.set" };
     if (projectMethods.contains(method))
         return dispatchProject(client, method, params, errCode, errMsg);
     static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
@@ -1065,8 +1072,16 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
                 return fail("invalid", "Ungültiger Name (Buchstaben, Zahlen, Leerzeichen, . _ ( ) -; höchstens 60 Zeichen)");
             path = pathFor(name);
         }
-        // vorherigen Stand als Version aufheben (höchstens LDC_MAX_VERSIONS je Projekt)
-        if (QFile::exists(path) && QFileInfo(path).absolutePath() == dir.absolutePath())
+        // vorherigen Stand als Version aufheben (höchstens LDC_MAX_VERSIONS je Projekt);
+        // beim Autospeichern nur, wenn die letzte Version älter als eine Stunde ist
+        bool keepVersion = true;
+        if (params.value("autosave").toBool())
+        {
+            const QFileInfoList last = QDir(dir.absoluteFilePath(".versions/" + name))
+                    .entryInfoList(QStringList{ "*.qxw" }, QDir::Files, QDir::Time);
+            keepVersion = last.isEmpty() || last.first().lastModified().secsTo(QDateTime::currentDateTime()) > 3600;
+        }
+        if (keepVersion && QFile::exists(path) && QFileInfo(path).absolutePath() == dir.absolutePath())
         {
             QDir vdir(dir.absoluteFilePath(".versions/" + name));
             vdir.mkpath(".");
@@ -1125,6 +1140,16 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
         QVariantMap res;
         emit requestAppAction("project.new", QVariantMap(), res);
         return QJsonObject{ { "created", true } };
+    }
+    if (method == "project.autosave.set")
+    {
+        const qint64 minutes = params.value("minutes").toInteger(-1);
+        if (minutes < 0 || minutes > 120)
+            return fail("invalid", "\"minutes\" 0 (aus) bis 120");
+        m_autosaveMinutes = int(minutes);
+        QSettings().setValue("LightDeckConsole/autosaveMinutes", m_autosaveMinutes);
+        broadcast("project", "project.state", projectInfo());
+        return QJsonObject{ { "autosaveMinutes", m_autosaveMinutes } };
     }
     if (method == "project.autostart.set")
     {
@@ -2012,7 +2037,9 @@ QJsonObject LdcApi::projectInfo() const
     return QJsonObject{ { "loaded", true }, { "modified", m_doc->isModified() },
                         { "workspacePath", m_doc->workspacePath() },
                         { "functions", m_doc->functions().count() }, { "fixtures", m_doc->fixtures().count() },
-                        { "universes", qint64(m_doc->inputOutputMap()->universesCount()) } };
+                        { "universes", qint64(m_doc->inputOutputMap()->universesCount()) },
+                        { "autosaveMinutes", m_autosaveMinutes },
+                        { "lastAutosave", m_lastAutosave.isValid() ? QJsonValue(m_lastAutosave.toUTC().toString(Qt::ISODate)) : QJsonValue() } };
 }
 
 QByteArray LdcApi::currentUniverse(quint32 index) const
@@ -2209,4 +2236,33 @@ QString LdcApi::logDetail(const QString &method, const QJsonObject &params) cons
     if (out == "{}")
         out.clear();
     return out.left(200);
+}
+
+/*********************************************************************
+ * Autospeichern (LightDeck Console, Phase 5)
+ *********************************************************************/
+
+void LdcApi::autosaveTick()
+{
+    if (!m_doc->isModified())
+    {
+        m_dirtyTicks = 0;
+        return;
+    }
+    // ein Takt = eine Minute (LDC_AUTOSAVE_TICK_MS verkürzt ihn für Tests)
+    if (m_autosaveMinutes <= 0 || ++m_dirtyTicks < m_autosaveMinutes)
+        return;
+    // nur benannte Projekte im Projektordner (ohne Namen weiß niemand, wohin)
+    Client internal;
+    internal.role = Admin;
+    internal.user = QStringLiteral("Autospeichern");
+    QString errCode, errMsg;
+    dispatchProject(internal, "project.save", QJsonObject{ { "autosave", true } }, errCode, errMsg);
+    if (errCode.isEmpty())
+    {
+        m_lastAutosave = QDateTime::currentDateTime();
+        m_dirtyTicks = 0;
+        m_log.add(internal.user, QString(), QString(), QStringLiteral("project.autosave"), QString());
+        broadcast("project", "project.state", projectInfo());
+    }
 }

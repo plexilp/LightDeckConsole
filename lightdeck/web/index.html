@@ -389,6 +389,10 @@
       <ul id="pjList" class="pjlist"></ul>
       <p class="muted small" id="pjHint">Gespeichert wird auf dem Gerät (<span id="pjDir"></span>). Beim Speichern bleibt die vorige Fassung als Version erhalten.
         Das <b>Start-Projekt</b> wird geladen, wenn LightDeck Console startet.</p>
+      <div class="row"><label>Automatisch speichern <select id="pjAutosave">
+        <option value="0">aus</option><option value="2">alle 2 Minuten</option><option value="5">alle 5 Minuten</option>
+        <option value="10">alle 10 Minuten</option><option value="30">alle 30 Minuten</option></select></label>
+        <small class="muted" id="pjAutosaveInfo"></small></div>
       <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button>
         <input type="file" id="pjFile" accept=".qxw,application/xml,text/xml" hidden></div>
       <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues leeres Projekt</button><span class="grow"></span><button value="cancel">Schließen</button></div>

@@ -572,6 +572,12 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   await page.click('#pjSaveAs');
   await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Unsere Kirche'), { timeout: T(5000) });
   assert.ok(await page.$eval('#unsaved', (e) => e.hidden), 'nach dem Speichern kein Hinweis „ungespeichert“');
+  // Autospeichern einstellen (Standard 5 Minuten; in der CI hat der API-Test es vorher abgeschaltet)
+  const before = await page.$eval('#pjAutosave', (e) => e.value);
+  await page.select('#pjAutosave', '10');
+  await page.waitForFunction(() => window.ldc.api.call('project.info').then((i) => i.autosaveMinutes === 10), { timeout: T(5000), polling: 300 });
+  await page.select('#pjAutosave', before);
+  await page.waitForFunction((b) => window.ldc.api.call('project.info').then((i) => String(i.autosaveMinutes) === b), { timeout: T(5000), polling: 300 }, before);
   await page.click('#pjList button[data-start="Unsere Kirche"]');
   await page.waitForFunction(() => document.querySelector('#pjList .ok')?.textContent === 'Start-Projekt', { timeout: T(5000) });
   dialogAnswer = {};

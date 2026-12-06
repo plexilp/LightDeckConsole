@@ -59,6 +59,8 @@ Einrichten → **Ein-/Ausgänge**: je Universe einen Ausgang wählen, z. B. den 
 ☰ → **Projekte …** → Namen eingeben → **Speichern unter**. Danach genügt ☰ → **Projekt speichern**. Die vorige Fassung bleibt jeweils als
 Version erhalten (bis zu 20). Mit **als Start-Projekt** wird das Projekt beim Hochfahren automatisch geladen.
 
+**Automatisch speichern:** Ein Projekt mit Namen wird bei Änderungen alle 5 Minuten gespeichert (einstellbar unter ☰ › Projekte, auch „aus“). Ist es das Start-Projekt, startet der Pi nach einem Stromausfall mit diesem Stand.
+
 ## 7. Rollen, PINs und Gastzugang
 
 - **Gast** (ohne Anmeldung): nur ansehen. Lässt sich abschalten.

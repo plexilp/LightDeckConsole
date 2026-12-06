@@ -54,6 +54,7 @@ jobs:
           apt-get install -y --no-install-recommends ./dist/lightdeck-console-data_*.deb ./dist/lightdeck-console_*.deb
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 HOME=/tmp/qlc XDG_RUNTIME_DIR=/tmp/qlc/run
           export LDC_ADMIN_PASSWORD=ci-test-admin-pw
+          export LDC_AUTOSAVE_TICK_MS=500   # Autospeichern-Test: ein Takt = 0,5 s statt 1 Minute
           mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
           lightdeck-console-headless > /tmp/qlc.log 2>&1 &   # Startskript aus dem Paket (setzt offscreen usw.)
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:9999/app/ > /tmp/app.html && break; sleep 1; done
