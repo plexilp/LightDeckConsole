@@ -7,10 +7,10 @@ on:
     branches: [develop]
   workflow_dispatch:
 
-# ein neuer Push ersetzt einen noch laufenden Durchlauf desselben Branches (spart Laufzeit)
+# ein laufender Durchlauf wird zu Ende geführt; von mehreren wartenden Pushes läuft danach nur der neueste
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 jobs:
   deb:
