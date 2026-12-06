@@ -173,6 +173,13 @@ await step('Geräte, Gerätedefinition aus der Bibliothek, Intensität einer Fun
   else console.log('    (Gerätebibliothek lokal nicht vorhanden – übersprungen)');
   assert.strictEqual((await a.call('library.definition.get', { manufacturer: 'Gibt', model: 'Esnicht' })).error.code, 'notfound');
   assert.strictEqual((await a.call('library.definition.get', {})).error.code, 'invalid');
+  // eigene Gerätedefinition speichern (Admin), Dateiname wird geprüft
+  const qxf = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE FixtureDefinition>\n<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">\n <Creator><Name>LightDeck Test</Name></Creator>\n <Manufacturer>LightDeck Test</Manufacturer>\n <Model>Testlampe</Model>\n <Type>Dimmer</Type>\n <Channel Name="Dimmer" Preset="IntensityDimmer"/>\n <Mode Name="1 Kanal">\n  <Channel Number="0">Dimmer</Channel>\n </Mode>\n</FixtureDefinition>\n';
+  assert.strictEqual((await a.call('library.definition.store', { filename: '../boese.qxf', xml: qxf })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.definition.store', { filename: 'x.txt', xml: qxf })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.definition.store', { filename: 'ldc-test.qxf', xml: 'kein xml' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.definition.store', { filename: 'ldc-test.qxf', xml: qxf })).result.stored, true);
+  assert.match((await a.call('library.definition.get', { manufacturer: 'LightDeck Test', model: 'Testlampe' })).result.xml, /Testlampe/);
   // Intensität: Rot mit 50 % → Kanal 1 = 127/128
   a.events.length = 0;
   assert.strictEqual((await a.call('function.intensity.set', { id: 0, value: 0.5 })).result.intensity, 0.5);
