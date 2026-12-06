@@ -613,6 +613,29 @@ await step('Paletten: Farbe und Helligkeit anlegen, für Lampen umrechnen, ände
   for (const id of fx) await a.call('fixture.remove', { id });
 });
 
+await step('Gerät umstellen: Modus (weniger Kanäle, Szenenwerte bereinigt) und Universe, mit Prüfung', async () => {
+  const lib = (await a.call('library.search', { q: 'super strobe' })).result.items.find((i) => i.model === 'LED Super Strobe ABL');
+  const f = (await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '22 Channel', name: 'Umsteller', universe: 1, address: 400, force: true })).result.fixtures[0];
+  assert.strictEqual(f.channels, 22);
+  const sc = (await a.call('scene.create', { name: 'Umstelltest' })).result;
+  await a.call('scene.values.set', { id: sc.id, values: [{ fixture: f.id, channel: 2, value: 100 }, { fixture: f.id, channel: 20, value: 200 }] });
+  assert.strictEqual((await a.call('fixture.update', { id: f.id, mode: 'Gibtsnicht' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('fixture.update', { id: f.id, mode: '148 Channel' })).error.code, 'invalid', 'passt nicht mehr ins Universe');
+  const m = (await a.call('fixture.update', { id: f.id, mode: '7 Channel' })).result;
+  assert.deepStrictEqual([m.channels, m.mode], [7, '7 Channel']);
+  const vals = (await a.call('scene.get', { id: sc.id })).result.values.filter((v) => v.fixture === f.id).map((v) => v.channel);
+  assert.deepStrictEqual(vals, [2], 'Wert auf Kanal 21 entfernt');
+  assert.strictEqual((await a.call('fixture.update', { id: f.id, universe: 99 })).error.code, 'invalid');
+  const info = (await a.call('project.info')).result;
+  if ((info.universes || 1) < 2) await a.call('io.universe.add', {});
+  const u = (await a.call('fixture.update', { id: f.id, universe: 2, address: 1 })).result;
+  assert.deepStrictEqual([u.universe, u.address], [2, 1]);
+  const other = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'U2', universe: 2, address: 20, channels: 1 })).result.fixtures[0];
+  assert.strictEqual((await a.call('fixture.update', { id: f.id, mode: '22 Channel' })).error.code, 'conflict', 'Konflikt mit U2 auf Adresse 20');
+  for (const id of [f.id, other.id]) await a.call('fixture.remove', { id });
+  await a.call('function.delete', { id: sc.id });
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

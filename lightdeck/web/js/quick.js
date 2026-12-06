@@ -13,7 +13,12 @@ export function mountQuick(ctx) {
   let color = '#ffffff';
   const active = new Set();       // übersteuerte Schlüssel
   let palColors = null;           // Farbpaletten aus dem Projekt (palette.list), werden beim Öffnen geladen
-  const loadPalettes = () => api.call('palette.list').then((l) => { palColors = l.filter((p) => p.type === 'Color' && p.color); render(); }).catch(() => {});
+  const loadPalettes = () => api.call('palette.list').then((l) => {
+    const next = l.filter((p) => p.type === 'Color' && p.color);
+    const changed = JSON.stringify(next) !== JSON.stringify(palColors || []);
+    palColors = next;
+    if (changed) render(); // nur bei Änderung neu zeichnen (sonst ginge ein Tipp ins Leere)
+  }).catch(() => {});
   const keyOf = (gid) => 'quick-' + gid;
   const fixturesOf = (gid) => (gid === 'all' ? st.show.fixtures : st.show.fixtures.filter((f) => (st.show.groups || []).find((g) => g.id === gid)?.fixtures.includes(f.id)));
 

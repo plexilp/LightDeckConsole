@@ -49,7 +49,26 @@ export function mountSetup(ctx) {
       const [list, info] = await Promise.all([api.call('fixture.list'), api.call('project.info')]);
       fixtures = list; universes = Math.max(1, info.universes || 1);
       render();
+      const before = modeCache.size;
+      await loadModes();
+      if (modeCache.size !== before) render();
     } catch (e) { if (e.code !== 'closed' && e.code !== 'forbidden') banner('Geräte: ' + e.message, 'bad'); }
+  }
+
+  // Modi je Gerätetyp (library.modes), für die Auswahl in der Tabelle
+  const modeCache = new Map();
+  const modeKey = (f) => f.manufacturer + '|' + f.model;
+  async function loadModes() {
+    const missing = [...new Set(fixtures.map(modeKey))].filter((k) => !modeCache.has(k));
+    await Promise.all(missing.map(async (k) => {
+      const [manufacturer, model] = k.split('|');
+      modeCache.set(k, await api.call('library.modes', { manufacturer, model }).then((m) => m.modes).catch(() => []));
+    }));
+  }
+  function modeCell(f) {
+    const modes = modeCache.get(modeKey(f)) || [];
+    if (modes.length < 2) return f.mode ? ' · ' + esc(f.mode) : '';
+    return ` <select class="mode" aria-label="Modus">${modes.map((m) => `<option value="${esc(m.name)}" ${m.name === f.mode ? 'selected' : ''}>${esc(m.name)} (${m.channels})</option>`).join('')}</select>`;
   }
 
   function render() {
@@ -61,8 +80,8 @@ export function mountSetup(ctx) {
         style="left:${((f.address - 1) / 512) * 100}%;width:${(Math.max(1, f.channels) / 512) * 100}%">${esc(f.name)}</span>`).join('')}</div></div>`).join('');
     $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => `<tr data-id="${f.id}" class="${conflicts.has(f.id) ? 'conflict' : ''}">
       <td><input class="name" value="${esc(f.name)}" aria-label="Name"></td>
-      <td class="dev">${esc(f.manufacturer)} ${esc(f.model)}${f.mode ? ' · ' + esc(f.mode) : ''}</td>
-      <td>${f.universe}</td>
+      <td class="dev">${esc(f.manufacturer)} ${esc(f.model)}${modeCell(f)}</td>
+      <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="Universe">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
       <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
       <td>${f.channels}</td>
       <td><button data-del="${f.id}" title="Gerät löschen">Löschen</button></td></tr>`).join('')
@@ -77,10 +96,19 @@ export function mountSetup(ctx) {
     const params = { id: f.id, rev: f.rev };
     if (e.target.classList.contains('name')) params.name = e.target.value.trim();
     if (e.target.classList.contains('addr')) params.address = Number(e.target.value);
+    if (e.target.classList.contains('uni')) {
+      params.universe = Number(e.target.value);
+      const a = nextFreeAddress(fixtures.filter((x) => x.id !== f.id), params.universe, f.channels);
+      if (a) params.address = a;
+    }
+    if (e.target.classList.contains('mode')) {
+      params.mode = e.target.value;
+      if (!confirm(`„${f.name}“ auf den Modus „${params.mode}“ umstellen? Werte für Kanäle, die es dann nicht mehr gibt, werden aus den Szenen entfernt. Das lässt sich nicht rückgängig machen.`)) { load(); return; }
+    }
     try {
       await api.call('fixture.update', params);
     } catch (err) {
-      if (err.code === 'conflict' && params.address && confirm(`${err.message}.\nTrotzdem auf Adresse ${params.address} setzen?`)) {
+      if (err.code === 'conflict' && confirm(`${err.message}:\n${(err.data?.conflicts || []).map((c) => `„${c.name}“ (${c.address})`).join(', ')}\nTrotzdem ändern?`)) {
         try { await api.call('fixture.update', { ...params, rev: undefined, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
       } else banner(err.message, 'bad');
     }

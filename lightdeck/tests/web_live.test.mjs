@@ -325,6 +325,19 @@ await step('Einrichten › Geräte: eigenes Gerät anlegen (Kanäle, Namen), dan
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
 });
 
+await step('Einrichten › Geräte: Modus in der Tabelle umstellen', async () => {
+  const id = await page.evaluate(async () => {
+    const lib = (await window.ldc.api.call('library.search', { q: 'super strobe' })).items.find((i) => i.model === 'LED Super Strobe ABL');
+    return (await window.ldc.api.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '22 Channel', name: 'Strobo', universe: 1, address: 450, force: true })).fixtures[0].id;
+  });
+  await page.waitForSelector(`#fxRows tr[data-id="${id}"] select.mode`, { timeout: T(5000) });
+  dialogAnswer = {};
+  await page.select(`#fxRows tr[data-id="${id}"] select.mode`, '7 Channel');
+  await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i)?.channels === 7), { timeout: T(5000), polling: 300 }, id);
+  await page.evaluate((i) => window.ldc.api.call('fixture.remove', { id: i }), id);
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
+});
+
 await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert die Szene in der Engine', async () => {
   await page.click('#setupNav button[data-sub="scenes"]');
   await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: T(5000) });

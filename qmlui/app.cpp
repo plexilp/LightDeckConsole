@@ -1200,6 +1200,24 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
         if (!m_fixtureManager->renameFixture(FixtureUtils::fixtureItemID(args.value("id").toUInt(), 0, 0), args.value("name").toString()))
             result["error"] = QStringLiteral("Name schon vergeben");
     }
+    else if (op == "fixture.setMode")
+    {
+        // nur dieses Gerät umstellen (nicht alle gleichen Typs, wie es die QLC+-Oberfläche anbieten kann)
+        m_fixtureManager->applyToSameType(false);
+        if (!m_fixtureManager->setFixtureModeIndex(FixtureUtils::fixtureItemID(args.value("id").toUInt(), 0, 0), args.value("index").toInt()))
+            result["error"] = QStringLiteral("Modus konnte nicht gesetzt werden (Adressen belegt?)");
+    }
+    else if (op == "fixture.setUniverse")
+    {
+        Fixture *fxi = m_doc->fixture(args.value("id").toUInt());
+        if (fxi == nullptr)
+            result["error"] = QStringLiteral("Gerät nicht gefunden");
+        else
+        {
+            fxi->setUniverse(args.value("universe").toUInt());
+            m_fixtureManager->moveFixture(fxi->id(), fxi->address()); // Baum und Karte der QLC+-Oberfläche auffrischen
+        }
+    }
     else if (op == "fixture.move")
     {
         if (!m_fixtureManager->moveFixture(args.value("id").toUInt(), args.value("address").toUInt()))

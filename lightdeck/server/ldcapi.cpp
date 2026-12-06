@@ -1478,22 +1478,77 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
     if (method == "fixture.update")
     {
         TardisGroup undoStep;
-        if (params.contains("address"))
+        // Ziel prüfen: Universe (1-basiert), Adresse (1-basiert) und Modus zusammen, dann erst ändern
+        int modeIndex = -1;
+        quint32 channels = fx->channels();
+        if (params.contains("mode"))
         {
-            const qint64 addr = params.value("address").toInteger(-1) - 1;
-            if (addr < 0 || addr + fx->channels() > 512)
+            const QString mode = params.value("mode").toString();
+            const QList<QLCFixtureMode *> modes = fx->fixtureDef() ? fx->fixtureDef()->modes() : QList<QLCFixtureMode *>();
+            for (int i = 0; i < modes.count(); i++)
+                if (modes.at(i)->name() == mode)
+                    modeIndex = i;
+            if (modeIndex < 0)
+                return fail("invalid", "\"mode\" gibt es für dieses Gerät nicht");
+            if (modes.at(modeIndex) == fx->fixtureMode())
+                modeIndex = -1;
+            else
+                channels = quint32(modes.at(modeIndex)->channels().count());
+        }
+        quint32 universe = fx->universe();
+        if (params.contains("universe"))
+        {
+            const qint64 u = params.value("universe").toInteger(0) - 1;
+            if (u < 0 || u >= m_doc->inputOutputMap()->universesCount())
+                return fail("invalid", "\"universe\" gibt es nicht");
+            universe = quint32(u);
+        }
+        qint64 addr = fx->address();
+        if (params.contains("address"))
+            addr = params.value("address").toInteger(-1) - 1;
+        const bool relocate = params.contains("address") || universe != fx->universe() || modeIndex >= 0;
+        if (relocate)
+        {
+            if (addr < 0 || addr + channels > 512)
                 return fail("invalid", "\"address\" 1–512 (das Gerät muss ins Universe passen)");
-            const QJsonArray conflicts = addressConflicts(fx->universe(), quint32(addr), fx->channels(), fx->id());
+            const QJsonArray conflicts = addressConflicts(universe, quint32(addr), channels, fx->id());
             if (!conflicts.isEmpty() && !params.value("force").toBool())
             {
                 errCode = "conflict";
                 errMsg = "Adressen überschneiden sich mit vorhandenen Geräten";
                 return QJsonObject{ { "conflicts", conflicts } };
             }
+        }
+        if (universe != fx->universe() || modeIndex >= 0)
+            m_levels->releaseFixture(id); // Fader dieser Lampe verwerfen (Kanäle/Adressen ändern sich)
+        if (universe != fx->universe())
+        {
+            QVariantMap res;
+            emit requestAppAction("fixture.setUniverse", QVariantMap{ { "id", id }, { "universe", universe } }, res);
+            if (res.contains("error"))
+                return fail("failed", res.value("error").toString());
+        }
+        if (relocate && quint32(addr) != fx->address())
+        {
             QVariantMap res;
             emit requestAppAction("fixture.move", QVariantMap{ { "id", id }, { "address", quint32(addr) } }, res);
             if (res.contains("error"))
                 return fail("failed", res.value("error").toString());
+        }
+        if (modeIndex >= 0)
+        {
+            QVariantMap res;
+            emit requestAppAction("fixture.setMode", QVariantMap{ { "id", id }, { "index", modeIndex } }, res);
+            if (res.contains("error"))
+                return fail("failed", res.value("error").toString());
+            // Szenenwerte für Kanäle, die es im neuen Modus nicht mehr gibt, entfernen
+            for (Function *f : m_doc->functionsByType(Function::SceneType))
+            {
+                Scene *scene = qobject_cast<Scene *>(f);
+                for (const SceneValue &v : scene->values())
+                    if (v.fxi == id && v.channel >= channels)
+                        scene->unsetValue(id, v.channel);
+            }
         }
         if (params.contains("name"))
         {
