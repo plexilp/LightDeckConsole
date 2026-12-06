@@ -134,6 +134,24 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Import mit Bibliotheksgerät (andere Schreibweise) und fehlender Definition', async () => {
+  const r = await page.evaluate(async () => {
+    const { importSimulatorShow } = await import('./js/simimport.js');
+    const ch = (n) => Array.from({ length: n }, () => ({ role: 'other', head: 0 }));
+    const show = { fixtures: [
+      { id: 'a', name: 'Strobe links', universe: 1, address: 1, channels: ch(7), qxf: { manufacturer: 'eurolite', model: 'led super strobe abl', mode: '7 Channel' } },
+      { id: 'b', name: 'Unbekannt', universe: 1, address: 20, channels: [{ role: 'dimmer', head: 0 }], qxf: { manufacturer: 'Gibt', model: 'Es nicht', mode: '1' } },
+    ], functions: [], groups: [] };
+    const res = await importSimulatorShow(window.ldc.api, show);
+    const fx = await window.ldc.api.call('fixture.list');
+    return { res, fx: fx.map((f) => [f.name, f.manufacturer, f.model, f.channels]) };
+  });
+  assert.strictEqual(r.res.fixtures, 2, JSON.stringify(r));
+  assert.ok(/^euro ?lite$/i.test(r.fx[0][1]) && r.fx[0][2] === 'LED Super Strobe ABL' && r.fx[0][3] === 7, 'Bibliotheksgerät: ' + JSON.stringify(r.fx[0]));
+  assert.strictEqual(r.fx[1][1], 'DMX Simulator', 'eigene Definition für das unbekannte Gerät');
+  assert.ok(r.res.warnings.some((w) => /eigene Definition/.test(w)), JSON.stringify(r.res.warnings));
+});
+
 if (shot) {
   await page.evaluate(() => window.ldc.api.call('function.start', { id: window.ldc.st.show.functions.find((f) => f.type === 'scene').qlcFid }));
   await sleep(1200);

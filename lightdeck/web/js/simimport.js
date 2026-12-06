@@ -4,7 +4,7 @@
 // Ablauf: eigene Gerätedefinitionen in die Bibliothek legen (library.definition.store), aus der Show mit dem
 // Export des Simulators ein QLC+-Projekt bauen (sim/qlcexport.js), Raum/Positionen/Layouts als Abschnitt <LightDeck>
 // anhängen und das Projekt laden (project.import). Danach prüfen, ob alle Lampen und Funktionen angekommen sind.
-import { buildQxw, ensureQlcIds, xmlEscape } from '../sim/qlcexport.js';
+import { buildQxw, ensureQlcIds, xmlEscape, needsCustomDef } from '../sim/qlcexport.js';
 import { normalizeFixture } from '../sim/fixtures.js';
 import { normalizeFunctions, ensureFunctionIds, extraFunctionIds } from '../sim/functions.js';
 import { normalizeGroups, ensureGroupIds } from '../sim/groups.js';
@@ -49,9 +49,28 @@ export function remapLayouts(layouts, show) {
   }));
 }
 
+/**
+ * Gerätedefinitionen aus der Bibliothek mit dem Server abgleichen: QLC+ findet sie nur unter genau dem Namen, den es selbst
+ * verwendet (z. B. „Eurolite“ statt „EuroLite“). Fehlt eine Definition, wird aus der Kanalbelegung im Simulator eine eigene.
+ * @returns {Promise<string[]>} Namen der Lampen, für die eine eigene Definition angelegt wird
+ */
+export async function resolveLibrary(api, show) {
+  const cache = new Map();
+  const replaced = [];
+  for (const f of show.fixtures) {
+    if (needsCustomDef(f)) continue;
+    const key = f.qxf.manufacturer + '\u0000' + f.qxf.model;
+    if (!cache.has(key)) cache.set(key, api.call('library.definition.get', { manufacturer: f.qxf.manufacturer, model: f.qxf.model }).catch(() => null));
+    const r = await cache.get(key);
+    if (r) f.qxf = { ...f.qxf, manufacturer: r.manufacturer, model: r.model };
+    else { f.qxf = null; replaced.push(f.name); }
+  }
+  return replaced;
+}
+
 /** Projekt-XML mit <LightDeck>-Abschnitt und die eigenen Gerätedefinitionen bauen (ohne Server, testbar) */
-export function buildImport(json) {
-  const { show, layouts } = readSimulatorFile(json);
+export function buildImport(json, prepared = null) {
+  const { show, layouts } = prepared || readSimulatorFile(json);
   const { xml, customDefs } = buildQxw(show, { author: 'LightDeck Console' });
   const extra = { simulator: simulatorExtra(show), layouts: remapLayouts(layouts, show) };
   const section = ` <LightDeck Version="1">${xmlEscape(JSON.stringify(extra))}</LightDeck>\n`;
@@ -69,7 +88,9 @@ const waitFor = (api, event, ms) => new Promise((resolve, reject) => {
  * @returns {Promise<{fixtures: number, functions: number, layouts: number, warnings: string[]}>}
  */
 export async function importSimulatorShow(api, json) {
-  const { show, layouts, xml, customDefs } = buildImport(json);
+  const prepared = readSimulatorFile(json);
+  const replaced = await resolveLibrary(api, prepared.show);
+  const { show, layouts, xml, customDefs } = buildImport(json, prepared);
   for (const d of customDefs) await api.call('library.definition.store', { filename: d.filename, xml: d.xml });
   await api.subscribe(['project']);
   const loaded = waitFor(api, 'project.state', 20000);
@@ -78,6 +99,7 @@ export async function importSimulatorShow(api, json) {
   // prüfen, was angekommen ist (fehlende Gerätedefinitionen lässt QLC+ beim Laden weg)
   const [fx, fn] = await Promise.all([api.call('fixture.list'), api.call('function.list')]);
   const warnings = [];
+  if (replaced.length) warnings.push(`${replaced.length} Lampen ohne Gerätedefinition in der Bibliothek – eigene Definition aus dem Simulator angelegt: ${replaced.slice(0, 5).join(', ')}${replaced.length > 5 ? ' …' : ''}`);
   const have = new Set(fx.map((f) => f.id));
   const missing = show.fixtures.filter((f) => !have.has(f.qlcId));
   if (missing.length) warnings.push(`${missing.length} Lampen fehlen (Gerätedefinition nicht in der Bibliothek): ${missing.slice(0, 5).map((f) => f.name).join(', ')}${missing.length > 5 ? ' …' : ''}`);

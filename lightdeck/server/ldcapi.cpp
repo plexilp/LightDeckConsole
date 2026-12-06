@@ -607,15 +607,34 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         const QString model = params.value("model").toString();
         if (manufacturer.isEmpty() || model.isEmpty())
             return invalid("\"manufacturer\" und \"model\" fehlen");
-        QLCFixtureDef *def = m_doc->fixtureDefCache()->fixtureDef(manufacturer, model);
+        QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+        QLCFixtureDef *def = cache->fixtureDef(manufacturer, model);
+        if (def == nullptr)
+        {
+            // Schreibweise des Herstellers kann abweichen (FixturesMap.xml „Eurolite“, Datei „EuroLite“)
+            const QMap<QString, QMap<QString, bool>> all = cache->fixtureCache();
+            for (auto m = all.constBegin(); m != all.constEnd() && def == nullptr; ++m)
+            {
+                if (m.key().compare(manufacturer, Qt::CaseInsensitive) != 0)
+                    continue;
+                for (auto mo = m.value().constBegin(); mo != m.value().constEnd(); ++mo)
+                    if (mo.key().compare(model, Qt::CaseInsensitive) == 0)
+                    {
+                        def = cache->fixtureDef(m.key(), mo.key());
+                        break;
+                    }
+            }
+        }
         if (def == nullptr)
             return notFound("Gerätedefinition");
-        // Datei aus der Bibliothek; eingebaute Definitionen (z. B. Generic) haben keine
+        // Datei aus der Bibliothek; eingebaute Definitionen haben keine (xml = null)
         QFile file(def->definitionSourceFile());
-        if (def->definitionSourceFile().isEmpty() || !file.open(QIODevice::ReadOnly))
-            return notFound("Gerätedatei");
-        return QJsonObject{ { "manufacturer", manufacturer }, { "model", model }, { "user", def->isUser() },
-                            { "xml", QString::fromUtf8(file.readAll()) } };
+        QJsonValue xml = QJsonValue::Null;
+        if (!def->definitionSourceFile().isEmpty() && file.open(QIODevice::ReadOnly))
+            xml = QString::fromUtf8(file.readAll());
+        // Namen, unter denen QLC+ die Definition beim Laden eines Projekts findet
+        return QJsonObject{ { "manufacturer", def->manufacturer() }, { "model", def->model() }, { "user", def->isUser() },
+                            { "xml", xml } };
     }
 
     if (method == "library.definition.store")
