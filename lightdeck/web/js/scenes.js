@@ -17,6 +17,7 @@ export function mountScenes(ctx) {
   let current = null;    // scene.get
   let fixtures = [];     // fixture.list
   let palettes = [];     // palette.list
+  let groups = [];       // group.list
   const box = $('#setupScenes');
 
   box.innerHTML = `
@@ -49,10 +50,36 @@ export function mountScenes(ctx) {
   const palSelect = (attr, label) => (palettes.length ? `<select ${attr} class="palsel" aria-label="${label}"><option value="">🎨 ${label} …</option>${
     palettes.map((p) => `<option value="${p.id}">${PALETTE_TYPES[p.type]?.icon || ''} ${esc(p.name)} (${esc(paletteSummary(p))})</option>`).join('')}</select>` : '');
 
+  /** Gruppen, deren Lampen (teilweise) in der Szene sind: Farbe und Helligkeit für alle auf einmal */
+  function groupRows(byFx) {
+    const inScene = groups.map((g) => ({ g, ids: g.fixtures.filter((id) => byFx.has(id)) })).filter((x) => x.ids.length);
+    if (!inScene.length) return '';
+    return `<div class="scgroups"><span class="muted small">Gruppen in dieser Szene – Farbe und Helligkeit für alle Lampen der Gruppe:</span>${inScene.map(({ g, ids }) => {
+      const sf = simFx(fixtures.find((f) => f.id === ids[0]));
+      const col = colorOf(sf, byFx.get(ids[0]) || new Map());
+      return `<div class="scgrp" data-grp="${g.id}"><b>${esc(g.name)}</b> <small class="muted">${ids.length} Lampen</small>
+        <label>Farbe <input type="color" class="grpcolor" value="${col.hex}"></label>
+        <label class="lvl">Helligkeit <input type="range" class="grplevel" min="0" max="255" value="${col.level}"><b>${Math.round(col.level / 2.55)} %</b></label></div>`;
+    }).join('')}</div>`;
+  }
+  /** Farbe/Helligkeit einer Gruppe auf alle ihre Lampen in der Szene (und deren Regler) übertragen */
+  function applyGroup(row) {
+    const g = groups.find((x) => x.id === Number(row.dataset.grp)); if (!g) return;
+    const hex = row.querySelector('.grpcolor').value, level = Number(row.querySelector('.grplevel').value);
+    row.querySelector('.lvl b').textContent = Math.round(level / 2.55) + ' %';
+    for (const id of g.fixtures) {
+      const section = box.querySelector(`.scfx[data-fx="${id}"]`); if (!section) continue;
+      const c = section.querySelector('.fxcolor'), l = section.querySelector('.fxlevel');
+      if (c) c.value = hex; if (l) l.value = level;
+      applyQuick(section);
+    }
+  }
+
   async function loadList(keep = true) {
-    const [list, fx, pal] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => [])]);
+    const [list, fx, pal, grp] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => []),
+      api.call('group.list').catch(() => [])]);
     scenes = list.filter((f) => f.type === 'Scene');
-    palettes = pal;
+    palettes = pal; groups = grp;
     fixtures = fx;
     $('#scList').innerHTML = scenes.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${s.running ? ' <small>· an</small>' : ''}</button></li>`).join('')
       || '<li class="muted small">Noch keine Szenen.</li>';
@@ -83,7 +110,9 @@ export function mountScenes(ctx) {
       <div class="row times"><label>Einblenden <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>Ausblenden <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
       <div class="row"><select id="scAddFx" aria-label="Lampe hinzufügen"><option value="">＋ Lampe in die Szene …</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
+        ${groups.length ? `<select id="scAddGroup" aria-label="Gruppe hinzufügen"><option value="">＋ Gruppe in die Szene …</option>${groups.map((g) => `<option value="${g.id}">${esc(g.name)} (${g.fixtures.length})</option>`).join('')}</select>` : ''}
         ${byFx.size ? palSelect('id="scPalAll"', 'Palette auf alle Lampen') : ''}</div>
+      ${groupRows(byFx)}
       ${[...byFx.entries()].map(([fxId, vals]) => {
         const fx = fixtures.find((f) => f.id === fxId);
         if (!fx) return '';
@@ -135,6 +164,7 @@ export function mountScenes(ctx) {
   }
   box.addEventListener('input', (e) => {
     if (e.target.classList.contains('fxcolor') || e.target.classList.contains('fxlevel')) { if (current) applyQuick(e.target.closest('.scfx')); return; }
+    if (e.target.classList.contains('grpcolor') || e.target.classList.contains('grplevel')) { if (current) applyGroup(e.target.closest('.scgrp')); return; }
     const r = e.target.closest('input[type=range]'); if (!r || !current) return;
     const fx = Number(r.closest('.scfx').dataset.fx);
     r.nextElementSibling.textContent = r.value; r.parentElement.classList.remove('unset');
@@ -160,6 +190,19 @@ export function mountScenes(ctx) {
         current = await api.call('scene.values.set', { id: current.id, values });
         renderEdit();
       } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    if (e.target.id === 'scAddGroup' && current && e.target.value) {
+      // alle Lampen der Gruppe, die noch nicht in der Szene sind, mit 0 hinzufügen
+      const g = groups.find((x) => x.id === Number(e.target.value));
+      const have = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
+      const values = [];
+      for (const id of g?.fixtures || []) {
+        const fx = fixtures.find((f) => f.id === id);
+        if (fx && !have.has(id)) for (let ch = 0; ch < fx.channels; ch++) values.push({ fixture: id, channel: ch, value: 0 });
+      }
+      if (!values.length) { banner('Alle Lampen dieser Gruppe sind schon in der Szene.'); setTimeout(() => banner(''), 2500); renderEdit(); return; }
+      try { await flush(); current = await api.call('scene.values.set', { id: current.id, values }); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     if (e.target.id === 'scAddFx' && current && e.target.value) {

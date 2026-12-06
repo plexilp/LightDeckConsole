@@ -339,3 +339,8 @@ b.bad { color: var(--bad, #e05050); }
 .helpdoc table { border-collapse: collapse; width: 100%; margin: 6px 0; } .helpdoc th, .helpdoc td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
 .helpdoc blockquote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid var(--accent); color: var(--muted); }
 .helpdoc a { color: var(--accent); }
+
+/* Szenen: Gruppen in der Szene */
+.scgroups { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; }
+.scgrp { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+.scgrp .lvl { display: flex; gap: 8px; align-items: center; }

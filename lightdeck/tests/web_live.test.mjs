@@ -406,6 +406,25 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Szenen: ganze Gruppe hinzufügen, Farbe und Helligkeit für die Gruppe', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="scenes"]');
+  dialogAnswer = { prompt: 'Gruppentest' };
+  await page.click('#scNew');
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Gruppentest', { timeout: T(10000) });
+  dialogAnswer = {};
+  const g = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((x) => x.name === 'Links')));
+  await page.select('#scAddGroup', String(g.id));
+  await page.waitForFunction((n) => document.querySelectorAll('.scfx[data-fx]').length === n && document.querySelector('.scgrp'), { timeout: T(5000) }, g.fixtures.length);
+  await page.$eval(`.scgrp[data-grp="${g.id}"] .grpcolor`, (e) => { e.value = '#ff0000'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.$eval(`.scgrp[data-grp="${g.id}"] .grplevel`, (e) => { e.value = '255'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  // jede Lampe der Gruppe hat danach Werte > 0 in der Szene
+  await page.waitForFunction((ids) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Gruppentest'))
+    .then((s) => window.ldc.api.call('scene.get', { id: s.id })).then((sc) => ids.every((id) => sc.values.some((v) => v.fixture === id && v.value > 0))),
+  { timeout: T(5000), polling: 300 }, g.fixtures);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.click('#setupNav button[data-sub="groups"]');
