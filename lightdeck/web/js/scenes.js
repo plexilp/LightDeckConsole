@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
 import { ROLES } from '../sim/fixtures.js';
 import { colorValues } from '../sim/functions.js';
+import { mountGenerator } from './generator.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -10,13 +11,14 @@ const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '
  */
 export function mountScenes(ctx) {
   const { api, st, $, esc, banner } = ctx;
+  const gen = mountGenerator(ctx);
   let scenes = [];       // [{ id, name, running }]
   let current = null;    // scene.get
   let fixtures = [];     // fixture.list
   const box = $('#setupScenes');
 
   box.innerHTML = `
-    <div class="row"><button id="scNew" class="primary">＋ Neue Szene</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
+    <div class="row"><button id="scNew" class="primary">＋ Neue Szene</button><button id="scGen">✨ Generator …</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
     <div class="scgrid">
       <ul id="scList" class="sclist" aria-label="Szenen"></ul>
       <div id="scEdit" class="scedit"><p class="muted">Links eine Szene wählen oder eine neue anlegen.</p></div>
@@ -148,6 +150,7 @@ export function mountScenes(ctx) {
   box.addEventListener('click', async (e) => {
     const t = e.target;
     if (t.closest('#scList button[data-id]')) { await flush(); open(Number(t.closest('button').dataset.id)); return; }
+    if (t.id === 'scGen') { gen.open(); return; }
     if (t.id === 'scNew') {
       const name = prompt('Name der neuen Szene:', 'Neue Szene');
       if (!name) return;

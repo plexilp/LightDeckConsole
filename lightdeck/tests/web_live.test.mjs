@@ -279,6 +279,18 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
     const ch = (n) => v2.find((v) => v.channel === n)?.value;
     assert.deepStrictEqual([ch(0), ch(1), ch(2), ch(3)], [255, 255, 0, 0], 'Dimmer voll, Rot: ' + JSON.stringify(v2));
   }
+  // Generator: Farbwechsel aus zwei Lampen → Szenen + wiederholendes Lauflicht
+  await page.click('#scGen');
+  await page.waitForSelector('#dlgGen[open]');
+  await page.select('#genKind', 'colors');
+  await setVal('#genName', 'Testwechsel');
+  const two = await page.$$eval('#genFixtures input', (l) => l.slice(0, 2).map((i) => i.value));
+  for (const v of two) await page.click(`#genFixtures input[value="${v}"]`);
+  await page.click('#genOk');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name === 'Testwechsel' && f.type === 'Chaser')), { timeout: 10000, polling: 500 });
+  const gen = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testwechsel')));
+  const steps = (await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), gen.id)).steps;
+  assert.deepStrictEqual(steps.map((x) => x.name), ['Testwechsel 1', 'Testwechsel 2', 'Testwechsel 3'], 'drei Farben → drei Szenen');
   // umbenennen und anspielen
   await page.$eval('#scName', (e) => { e.value = 'Testszene 2'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith('Testszene 2')), { timeout: 5000 });

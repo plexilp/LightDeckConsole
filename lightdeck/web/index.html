@@ -350,6 +350,31 @@
     </form>
   </dialog>
 
+  <dialog id="dlgGen" class="wide">
+    <form method="dialog">
+      <h2>Generator: Lauflicht oder Farbwechsel erzeugen</h2>
+      <label>Art <select id="genKind"></select></label>
+      <div class="three">
+        <label>Name <input id="genName" placeholder="automatisch" maxlength="40"></label>
+        <label>Halten je Schritt (s) <input id="genHold" type="number" min="0" step="0.1" value="0.5"></label>
+        <label>Einblenden (s) <input id="genFade" type="number" min="0" step="0.1" value="0"></label>
+      </div>
+      <label>Farben</label>
+      <div id="genColors" class="gencolors">
+        <span><input type="checkbox" checked><input type="color" value="#ff0000"></span>
+        <span><input type="checkbox" checked><input type="color" value="#00ff00"></span>
+        <span><input type="checkbox" checked><input type="color" value="#0000ff"></span>
+        <span><input type="checkbox"><input type="color" value="#ffffff"></span>
+        <span><input type="checkbox"><input type="color" value="#ff00ff"></span>
+        <span><input type="checkbox"><input type="color" value="#ffaa00"></span>
+      </div>
+      <label>Lampen <select id="genGroup"><option value="">einzeln auswählen …</option></select></label>
+      <div id="genFixtures" class="grfx"></div>
+      <p class="small muted" id="genInfo"></p>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary" id="genOk">Erzeugen</button></div>
+    </form>
+  </dialog>
+
   <dialog id="dlgLogin">
     <form method="dialog">
       <h2>Anmelden</h2>

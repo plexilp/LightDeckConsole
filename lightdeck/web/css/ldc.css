@@ -222,3 +222,7 @@ body.kiosk .stagebox { display: none; }
 .scfx .quick .lvl { flex: 1; min-width: 220px; }
 .scfx .quick .lvl input { flex: 1; accent-color: var(--accent); }
 .scfx details.more summary { cursor: pointer; color: var(--muted); font-size: 12px; margin: 4px 0; }
+.gencolors { display: flex; gap: 10px; flex-wrap: wrap; margin-bottom: 10px; }
+.gencolors span { display: flex; gap: 4px; align-items: center; }
+.gencolors input[type=color] { width: 44px; height: 34px; padding: 0 2px; }
+#genFixtures { max-height: 30vh; overflow: auto; margin-bottom: 8px; }
