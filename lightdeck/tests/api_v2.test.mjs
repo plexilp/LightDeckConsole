@@ -165,6 +165,46 @@ await step('Eigene Projektdaten <LightDeck>: setzen, Ereignis, Export und Wieder
   assert.strictEqual((await a.call('project.extra.set', { key: 'x' })).error.code, 'invalid');
 });
 
+await step('Geräte, Gerätedefinition aus der Bibliothek, Intensität einer Funktion', async () => {
+  const fx = (await a.call('fixture.list')).result;
+  assert.deepStrictEqual(fx.map((f) => [f.id, f.name, f.manufacturer, f.model, f.universe, f.address, f.channels]), [[0, 'Lampe', 'Generic', 'Generic', 1, 1, 3]]);
+  const def = await a.call('library.definition.get', { manufacturer: 'EuroLite', model: 'LED Super Strobe ABL' });
+  if (process.env.LDC_EXPECT_LIBRARY === '1' || !def.error) assert.match(def.result?.xml || JSON.stringify(def), /<FixtureDefinition[\s\S]*LED Super Strobe ABL/);
+  else console.log('    (Gerätebibliothek lokal nicht vorhanden – übersprungen)');
+  assert.strictEqual((await a.call('library.definition.get', { manufacturer: 'Gibt', model: 'Esnicht' })).error.code, 'notfound');
+  assert.strictEqual((await a.call('library.definition.get', {})).error.code, 'invalid');
+  // Intensität: Rot mit 50 % → Kanal 1 = 127/128
+  a.events.length = 0;
+  assert.strictEqual((await a.call('function.intensity.set', { id: 0, value: 0.5 })).result.intensity, 0.5);
+  assert.ok(await a.until((e) => e.event === 'function.intensity' && e.data.id === 0 && e.data.intensity === 0.5));
+  await a.call('function.start', { id: 0 });
+  await sleep(400);
+  const v = (await a.call('universe.values', { universe: 1 })).result.values[0];
+  assert.ok(v >= 126 && v <= 128, 'Kanal 1 bei 50 %: ' + v);
+  assert.strictEqual((await a.call('function.get', { id: 0 })).result.intensity, 0.5);
+  await a.call('function.intensity.set', { id: 0, value: 1 });
+  await sleep(300);
+  assert.strictEqual((await a.call('universe.values', { universe: 1 })).result.values[0], 255);
+  await a.call('function.stopAll');
+  assert.strictEqual((await a.call('function.intensity.set', { id: 0, value: 2 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('function.gibtsnicht', { id: 0 })).error.code, 'unknown', 'unbekannte function.* stoppt nichts');
+});
+
+await step('Projekt importieren über API v2 (Admin), Gast darf exportieren, nicht importieren', async () => {
+  const g = client(); await g.open;
+  assert.match((await g.call('project.export')).result.xml, /<Workspace/);
+  assert.strictEqual((await g.call('project.import', { xml: qxw })).error.code, 'forbidden');
+  g.ws.close();
+  a.events.length = 0;
+  const xml2 = qxw.replace('Name="Blau"', 'Name="Grün"');
+  assert.deepStrictEqual((await a.call('project.import', { xml: xml2 })).result, { loading: true });
+  assert.ok(await a.until((e) => e.event === 'project.state', 5000), 'project.state nach Import');
+  await sleep(500);
+  assert.strictEqual((await a.call('function.get', { id: 1 })).result.name, 'Grün');
+  assert.strictEqual((await a.call('project.import', { xml: 'kein projekt' })).error.code, 'invalid');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');
@@ -202,7 +242,7 @@ await step('PIN je Rolle: Bediener darf bedienen, nicht einrichten; Abmelden', a
   assert.strictEqual(r.role, 'operator'); assert.strictEqual(r.user, 'pin:operator');
   assert.deepStrictEqual((await o.call('function.start', { id: 0 })).result, { id: 0, running: true });
   await o.call('function.stopAll');
-  assert.strictEqual((await o.call('project.export')).error.code, 'forbidden');
+  assert.strictEqual((await o.call('project.save')).error.code, 'forbidden');
   assert.strictEqual((await o.call('auth.settings.get')).error.code, 'forbidden');
   // Token aus der WebSocket-Anmeldung gilt auch für HTTP (Bearer) bis zum Abmelden
   assert.strictEqual((await fetch(HTTP + '/', { headers: { Authorization: 'Bearer ' + r.token } })).status, 200);

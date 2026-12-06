@@ -86,6 +86,8 @@ signals:
     void requestProjectXml(QByteArray &xml);
     /** Projekt speichern (direkt verbunden; leerer Pfad = aktuelle Projektdatei). ok = Ergebnis, path = gespeicherte Datei */
     void requestProjectSave(QString &path, bool &ok);
+    /** Projekt aus QLC+-XML laden (ersetzt das laufende Projekt; Ergebnis kommt als Ereignis project.state) */
+    void requestProjectLoad(const QByteArray &xml);
 
 private slots:
     void slotFunctionStarted(quint32 id);
@@ -120,6 +122,7 @@ private:
 
     QJsonObject engineState() const;
     QJsonObject functionJson(const Function *f) const;
+    void setFunctionIntensity(Function *f, qreal value);
     QJsonObject projectInfo() const;
     QByteArray currentUniverse(quint32 index) const;
 
@@ -134,6 +137,8 @@ private:
     LdcAuth *m_auth = nullptr;
     QHash<QHttpConnection *, Client> m_clients;
     QHash<quint32, QByteArray> m_universeLatest;
+    QHash<quint32, int> m_intensityOverride;   ///< Funktion → Override-ID für function.intensity.set
+    QHash<quint32, qreal> m_intensity;         ///< Funktion → gesetzte Intensität
     QSet<quint32> m_universeDirty;
     QTimer m_flushTimer;
 };

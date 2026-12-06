@@ -1,0 +1,19 @@
+#!/bin/sh
+# API-v2-Test gegen den lokalen Build: frisches Test-Home (mit einer Gerätedatei in der Benutzerbibliothek),
+# starten, warten, testen, beenden. Aufruf: sh lightdeck/dev/test-api.sh
+cd "$(dirname "$0")/../.."
+REPO=$PWD
+sh lightdeck/dev/stop.sh >/dev/null
+H="$HOME/ldctest-run-$(date +%s)"
+mkdir -p "$H/.qlcplus/fixtures"
+cp resources/fixtures/Eurolite/EuroLite-LED-Super-Strobe-ABL.qxf "$H/.qlcplus/fixtures/"
+LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
+for i in $(seq 1 60); do
+  node -e "fetch('http://127.0.0.1:9999/app/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break
+  sleep 1
+done
+cd "$REPO/lightdeck/tests" && LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
+rc=$?
+sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
+[ $rc -ne 0 ] && echo "Protokoll: $H.log"
+exit $rc

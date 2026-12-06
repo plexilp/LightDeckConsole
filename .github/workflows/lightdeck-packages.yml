@@ -55,7 +55,7 @@ jobs:
           curl -sf -u "admin:$LDC_ADMIN_PASSWORD" http://127.0.0.1:9999/ > /tmp/index.html
           grep -qi "<html" /tmp/index.html || { echo "alte Weboberfläche antwortet nicht"; tail -50 /tmp/qlc.log; exit 1; }
           python3 lightdeck/tests/smoke_api_v1.py
-          (cd lightdeck/tests && npm ci --no-audit --no-fund && node api_v2.test.mjs) || { tail -50 /tmp/qlc.log; exit 1; }
+          (cd lightdeck/tests && npm ci --no-audit --no-fund && LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs) || { tail -50 /tmp/qlc.log; exit 1; }
           ps -o rss=,vsz=,cmd= -C qlcplus5 | awk '{ printf "Speicher QLC+ (RSS): %.0f MB\n", $1/1024 }'
           echo "LightDeck Console läuft headless, Weboberfläche, API v1 und API v2 antworten"
 

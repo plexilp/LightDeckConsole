@@ -34,6 +34,10 @@
 #include "qlcconfig.h"
 #include "universe.h"
 #include "function.h"
+#include "fixture.h"
+#include "qlcfixturedef.h"
+#include "qlcfixturemode.h"
+#include "qlcfixturedefcache.h"
 #include "doc.h"
 
 #define LDC_API_VERSION "2.0"
@@ -56,6 +60,8 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::functionRemoved, this, &LdcApi::slotFunctionListChanged);
     connect(m_doc, &Doc::modified, this, &LdcApi::slotDocModified);
     connect(m_doc, &Doc::loaded, this, &LdcApi::slotDocLoaded);
+    connect(m_doc, &Doc::cleared, this, [this]() { m_intensityOverride.clear(); m_intensity.clear(); });
+    connect(m_doc, &Doc::functionRemoved, this, [this](quint32 id) { m_intensityOverride.remove(id); m_intensity.remove(id); });
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
     {
         broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
@@ -345,10 +351,11 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "subscribe", Guest }, { "unsubscribe", Guest },
         { "function.list", Guest }, { "function.get", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
-        { "function.stopAll", Operator },
+        { "function.stopAll", Operator }, { "function.intensity.set", Operator },
         { "engine.get", Guest }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
         { "universe.list", Guest }, { "universe.values", Guest },
-        { "project.info", Guest }, { "project.export", Technician }, { "project.save", Technician },
+        { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
+        { "project.import", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "project.extra.get", Guest }, { "project.extra.set", Technician },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
@@ -359,8 +366,9 @@ QStringList LdcApi::methodNames() const
     return QStringList{ "system.info", "system.capabilities", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
-                        "function.stopAll", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
-                        "universe.list", "universe.values", "project.info", "project.export", "project.save",
+                        "function.stopAll", "function.intensity.set", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
+                        "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
+                        "fixture.list", "library.definition.get",
                         "project.extra.get", "project.extra.set" };
 }
 
@@ -377,7 +385,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
-                            { "events", QJsonArray{ "function.state", "function.list", "engine.state",
+                            { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "engine", "universe.<n>", "project" } } };
     if (method.startsWith("auth."))
@@ -417,7 +425,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             list.append(functionJson(f));
         return list;
     }
-    if (method.startsWith("function.") && method != "function.stopAll")
+    static const QSet<QString> fnMethods = { "function.get", "function.start", "function.stop", "function.toggle",
+                                             "function.intensity.set" };
+    if (fnMethods.contains(method))
     {
         if (!params.contains("id"))
             return invalid("\"id\" fehlt");
@@ -426,6 +436,14 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             return notFound("Funktion");
         if (method == "function.get")
             return functionJson(f);
+        if (method == "function.intensity.set")
+        {
+            const QJsonValue v = params.value("value");
+            if (!v.isDouble() || v.toDouble() < 0.0 || v.toDouble() > 1.0)
+                return invalid("\"value\" 0–1 fehlt");
+            setFunctionIntensity(f, v.toDouble());
+            return QJsonObject{ { "id", qint64(f->id()) }, { "intensity", m_intensity.value(f->id(), 1.0) } };
+        }
         bool start = method == "function.start" || (method == "function.toggle" && !f->isRunning());
         if (method == "function.stop")
             start = false;
@@ -481,9 +499,53 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "universe", u }, { "values", values } };
     }
 
+    // --- Geräte (lesen) und Gerätebibliothek
+    if (method == "fixture.list")
+    {
+        QJsonArray list;
+        for (const Fixture *fx : m_doc->fixtures())
+        {
+            const QLCFixtureDef *def = fx->fixtureDef();
+            const QLCFixtureMode *mode = fx->fixtureMode();
+            list.append(QJsonObject{ { "id", qint64(fx->id()) }, { "name", fx->name() },
+                                     { "manufacturer", def ? def->manufacturer() : QString() },
+                                     { "model", def ? def->model() : QString() },
+                                     { "mode", mode ? mode->name() : QString() },
+                                     { "type", fx->typeString() },
+                                     { "universe", qint64(fx->universe()) + 1 },
+                                     { "address", qint64(fx->address()) + 1 },
+                                     { "channels", qint64(fx->channels()) } });
+        }
+        return list;
+    }
+    if (method == "library.definition.get")
+    {
+        const QString manufacturer = params.value("manufacturer").toString();
+        const QString model = params.value("model").toString();
+        if (manufacturer.isEmpty() || model.isEmpty())
+            return invalid("\"manufacturer\" und \"model\" fehlen");
+        QLCFixtureDef *def = m_doc->fixtureDefCache()->fixtureDef(manufacturer, model);
+        if (def == nullptr)
+            return notFound("Gerätedefinition");
+        // Datei aus der Bibliothek; eingebaute Definitionen (z. B. Generic) haben keine
+        QFile file(def->definitionSourceFile());
+        if (def->definitionSourceFile().isEmpty() || !file.open(QIODevice::ReadOnly))
+            return notFound("Gerätedatei");
+        return QJsonObject{ { "manufacturer", manufacturer }, { "model", model }, { "user", def->isUser() },
+                            { "xml", QString::fromUtf8(file.readAll()) } };
+    }
+
     // --- Projekt
     if (method == "project.info")
         return projectInfo();
+    if (method == "project.import")
+    {
+        const QByteArray xml = params.value("xml").toString().toUtf8();
+        if (!xml.contains("<Workspace"))
+            return invalid("\"xml\" ist kein QLC+-Projekt (Workspace fehlt)");
+        emit requestProjectLoad(xml);
+        return QJsonObject{ { "loading", true } };
+    }
     if (method == "project.export")
     {
         QByteArray xml;
@@ -562,7 +624,23 @@ QJsonObject LdcApi::engineState() const
 QJsonObject LdcApi::functionJson(const Function *f) const
 {
     return QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "type", f->typeString() },
-                        { "path", f->path(true) }, { "running", f->isRunning() } };
+                        { "path", f->path(true) }, { "running", f->isRunning() },
+                        { "intensity", m_intensity.value(f->id(), 1.0) } };
+}
+
+void LdcApi::setFunctionIntensity(Function *f, qreal value)
+{
+    // wie die Fader der Virtual Console: eigener Override je Funktion
+    int overrideId = m_intensityOverride.value(f->id(), -1);
+    if (overrideId < 0)
+    {
+        overrideId = f->requestAttributeOverride(Function::Intensity, value);
+        m_intensityOverride.insert(f->id(), overrideId);
+    }
+    else
+        f->adjustAttribute(value, overrideId);
+    m_intensity.insert(f->id(), value);
+    broadcast("functions", "function.intensity", QJsonObject{ { "id", qint64(f->id()) }, { "intensity", value } });
 }
 
 QJsonObject LdcApi::projectInfo() const

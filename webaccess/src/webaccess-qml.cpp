@@ -437,6 +437,11 @@ WebAccessQml::WebAccessQml(Doc *doc, VirtualConsole *vcInstance, SimpleDesk *sdI
         m_ldcAuthActive = true;
         m_ldcApi->setAuth(m_ldcAuth);
     }
+    connect(m_ldcApi, &LdcApi::requestProjectLoad, this, [this](const QByteArray &xml)
+    {
+        m_pendingProjectLoaded = false;
+        handleProjectLoad(xml);
+    });
 }
 
 WebAccessQml::~WebAccessQml()

@@ -13,5 +13,9 @@ export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE
 export LDC_WEB_DIR="${LDC_WEB_DIR:-$PWD/lightdeck/web}"
 export HOME="${LDC_HOME:-$HOME/ldctest}" XDG_RUNTIME_DIR="${LDC_HOME:-$HOME}/run"
 mkdir -p "$HOME" "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+# läuft schon eins (auch ein altes nach neuem Build)? Dann würde es weiter auf Port 9999 antworten.
+for p in /proc/[0-9]*; do
+  case "$(readlink "$p/exe" 2>/dev/null)" in "$BUILD/qmlui/qlcplus5"*) echo "läuft schon (PID ${p#/proc/}) – erst lightdeck/dev/stop.sh" >&2; exit 1;; esac
+done
 echo $$ > "$HOME/ldc.pid"   # exec behält die PID, stop.sh beendet darüber
 cd "$HOME" && exec "$BUILD/qmlui/qlcplus5" --no3d "$@"
