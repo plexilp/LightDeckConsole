@@ -1,0 +1,58 @@
+# LightDeck Console über HTTPS
+
+LightDeck Console selbst spricht nur HTTP (Port 9999). Im eigenen WLAN reicht das meist.
+HTTPS lohnt sich in zwei Fällen:
+
+- **Sprachbefehle per Mikrofon** (🎤) und **„Link kopieren“**. Browser erlauben beides nur über HTTPS
+  (oder direkt am Gerät über `localhost`). Ohne HTTPS gehen Befehle trotzdem als Text.
+- Das WLAN ist **nicht vertrauenswürdig**, z. B. ein offenes Gäste-WLAN. Passwörter und PINs gehen sonst unverschlüsselt durchs Netz.
+
+Am einfachsten setzt man **Caddy** als Vermittler (Reverse Proxy) davor. Caddy erzeugt die Zertifikate selbst.
+
+## 1. Caddy installieren (Raspberry Pi OS / Debian 12)
+
+```sh
+sudo apt install caddy
+```
+
+## 2. `/etc/caddy/Caddyfile`
+
+Statt `raspberrypi` den Namen des Pi eintragen (`hostname`), statt der IP seine feste Adresse im WLAN:
+
+```
+raspberrypi.local, 192.168.1.50 {
+    tls internal
+    reverse_proxy 127.0.0.1:9999
+}
+```
+
+Danach: `sudo systemctl reload caddy`. Die Oberfläche ist dann unter `https://raspberrypi.local/app/` erreichbar.
+
+Hinweise zur Konfiguration:
+
+- `tls internal` bedeutet: Caddy ist seine eigene Zertifizierungsstelle. Für Geräte nur im lokalen Netz geht es nicht anders,
+  denn öffentliche Zertifikate (Let's Encrypt) bekommt nur eine aus dem Internet erreichbare Domain.
+- Den `Host`-Kopf und WebSockets reicht Caddy von selbst richtig weiter. Die Herkunftsprüfung von LightDeck Console (Origin) passt damit.
+
+## 3. Zertifikat auf Handys und Tablets einmal bestätigen
+
+Bei `tls internal` kennen die Geräte Caddys Zertifizierungsstelle zunächst nicht und warnen. Zwei Wege:
+
+- **Einfach:** Die Warnung im Browser einmal bestätigen („Trotzdem fortfahren“). Das Mikrofon funktioniert danach in
+  Chrome/Android meist. Safari auf dem iPhone verlangt dagegen den sauberen Weg.
+- **Sauber:** Das Stammzertifikat auf den Geräten installieren. Es liegt auf dem Pi unter
+  `/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt`.
+  - **Android:** Einstellungen › Sicherheit › Verschlüsselung › Zertifikat installieren (CA).
+  - **iPhone/iPad:** Datei öffnen, Profil installieren, dann unter Einstellungen › Allgemein › Info › Zertifikatsvertrauenseinstellungen einschalten.
+
+## 4. Optional: HTTP von außen sperren
+
+Wer nur noch HTTPS möchte, lässt LightDeck Console auf Port 9999 nur lokal erreichbar. Dafür zum Beispiel mit der Firewall
+(`sudo ufw allow 443/tcp`, `sudo ufw deny 9999/tcp`) den Port von außen sperren. Caddy erreicht ihn weiter über `127.0.0.1`.
+Für den QR-Code im Menü dann die HTTPS-Adresse öffnen: Er zeigt immer die Adresse, mit der die Seite gerade geöffnet ist.
+
+## Docker
+
+Im Docker-Betrieb (siehe `lightdeck/docker/`) ist der Port schon nur an `127.0.0.1:9060` gebunden. Ein Caddy (oder ein anderer
+Reverse Proxy) auf dem Host leitet weiter, z. B. `reverse_proxy 127.0.0.1:9060`. Mit einer echten Domain bekommt man dort
+auch ein öffentliches Zertifikat.

@@ -29,6 +29,7 @@ Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche
 
 - `http://<IP-des-Pi>:9999/app/` – die LightDeck-Oberfläche. Die IP zeigt z. B. der Router oder am Pi `hostname -I`.
 - Meist geht auch der Name: `http://<name-des-Pi>.local:9999/app/` (z. B. `raspberrypi.local`). Das Paket meldet LightDeck Console dazu per mDNS (Avahi) im Netz an; manche ältere Android-Handys kennen `.local` nicht – dann die IP oder den QR-Code nehmen.
+- Sprachbefehle per Mikrofon brauchen HTTPS – siehe [HTTPS.md](HTTPS.md) (Caddy davor, ca. 5 Minuten).
 - Ohne Anmeldung kann man **nur zusehen**. Zum Bedienen oben rechts auf **Anmelden** tippen.
 - Erste Anmeldung: Benutzer `admin` und das Passwort aus der Datei oben.
 
