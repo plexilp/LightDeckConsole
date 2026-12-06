@@ -292,3 +292,5 @@ small.bad { color: var(--bad, #e05050); }
 .sched tr.off td { opacity: .55; }
 .sched input[type=time] { width: 7.5em; }
 b.bad { color: var(--bad, #e05050); }
+.fnall tr.run td:first-child { border-left: 3px solid var(--accent); }
+.fnall td.nowrap button { min-width: 36px; }

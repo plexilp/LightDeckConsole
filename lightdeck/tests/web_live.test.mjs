@@ -51,6 +51,15 @@ const sleep = (t) => new Promise((r) => setTimeout(r, t));
 /** Wartezeiten skalieren (langsamere Rechner, z. B. CI: LDC_SLOW=3) */
 const T = (ms) => ms * (Number(process.env.LDC_SLOW) || 1);
 /** Feldwert setzen wie eine Eingabe (input + change), ersetzt den bisherigen Inhalt */
+/** Klick auf Elemente in Listen, die gerade neu gezeichnet werden können: bei „detached“ neu suchen und erneut klicken */
+const clickRetry = async (sel, tries = 5) => {
+  for (let i = 1; ; i++) {
+    try { await page.waitForSelector(sel, { timeout: T(3000) }); await page.click(sel); return; } catch (e) {
+      if (i >= tries || !/detached|not clickable|Node is/i.test(e.message)) throw e;
+      await sleep(200);
+    }
+  }
+};
 const setVal = (sel, v) => page.$eval(sel, (e, val) => { e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
@@ -204,11 +213,10 @@ await step('Bereich „Ablauf“: Chaser wählen, Start und Weiter schalten in d
   await page.click('#cueGo');
   await page.waitForFunction(() => document.querySelector('#cueList li.cur'), { timeout: T(5000) });
   const id = await page.evaluate(() => Number(document.querySelector('#cueSel').value));
-  assert.strictEqual((await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), id)).running, true);
+  // der Start läuft über den MasterTimer – bis „läuft“ gemeldet wird, kann es einen Takt dauern
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running), { timeout: T(5000), polling: 200 }, id);
   await page.keyboard.press('PageDown');
-  await sleep(400);
-  const c = await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), id);
-  assert.ok(c.running && c.step >= 1, 'weiter per Bild ↓: ' + c.step);
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step >= 1), { timeout: T(5000), polling: 200 }, id);
   assert.match(await page.$eval('#cueCur', (e) => e.textContent), /^\d+\. /);
 });
 
@@ -534,17 +542,41 @@ await step('Duplizieren: Szene im Editor und Ablauf im Bereich „Ablauf“', as
   await page.click('#setupNav button[data-sub="scenes"]');
   await page.waitForSelector('#scList button[data-id]', { timeout: T(5000) });
   const id = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Palettentest').id));
-  await page.click(`#scList button[data-id="${id}"]`);
+  await clickRetry(`#scList button[data-id="${id}"]`);
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest', { timeout: T(5000) });
-  await page.click('#scDup');
+  await clickRetry('#scDup');
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest (Kopie)', { timeout: T(5000) });
   await page.click('#areas button[data-area="cue"]');
   await page.waitForFunction(() => document.querySelector('#cueSel')?.value, { timeout: T(5000) });
   const before = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Chaser').length));
   dialogAnswer = { prompt: 'Ablauf Kopie Test' };
-  await page.click('#cueDup');
+  await clickRetry('#cueDup');
   await page.waitForFunction((n) => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Chaser').length === n + 1 && l.some((f) => f.name === 'Ablauf Kopie Test')), { timeout: T(5000), polling: 300 }, before);
   dialogAnswer = {};
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Einrichten › Alle Funktionen: suchen, umbenennen, duplizieren, löschen, im Editor öffnen', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="fn"]');
+  await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length > 5, { timeout: T(5000) });
+  await page.type('#setupFn [data-q]', 'Palettentest (Kopie)');
+  await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 1, { timeout: T(3000) });
+  const id = Number(await page.$eval('#setupFn tr[data-id]', (tr) => tr.dataset.id));
+  await page.$eval('#setupFn tr[data-id] input.name', (e) => { e.value = 'Umbenannt'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === i)?.name === 'Umbenannt'), { timeout: T(5000), polling: 300 }, id);
+  await page.$eval('#setupFn [data-q]', (e) => { e.value = 'Umbenannt'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 1, { timeout: T(3000) });
+  await page.click('#setupFn tr[data-id] button[data-act="dup"]');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name === 'Umbenannt (Kopie)')), { timeout: T(5000), polling: 300 });
+  await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 2, { timeout: T(5000) });
+  dialogAnswer = {};
+  const copyId = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Umbenannt (Kopie)').id));
+  await page.click(`#setupFn tr[data-id="${copyId}"] button[data-act="del"]`);
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.name === 'Umbenannt (Kopie)')), { timeout: T(5000), polling: 300 });
+  await page.waitForSelector(`#setupFn tr[data-id="${id}"] button[data-act="edit"]`, { timeout: T(5000) });
+  await page.click(`#setupFn tr[data-id="${id}"] button[data-act="edit"]`);
+  await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden && document.querySelector('#scName')?.value === 'Umbenannt', { timeout: T(5000) });
   await page.click('#areas button[data-area="play"]');
 });
 

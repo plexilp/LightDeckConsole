@@ -84,7 +84,7 @@ export function mountEfx(ctx) {
     update({ [k]: t.type === 'checkbox' ? t.checked : (t.type === 'range' ? Number(t.value) : t.value) });
   });
   api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f) { f.running = d.running; if (current?.id === d.id && !box.hidden) render(); } });
-  return { show() { loadList().catch((e) => banner(e.message, 'bad')); } };
+  return { show() { loadList().catch((e) => banner(e.message, 'bad')); }, select(id) { current = { id }; } };
 }
 
 /** @param {{api, st, $, esc, banner}} ctx */
@@ -138,5 +138,5 @@ export function mountCollections(ctx) {
     if (t.hasAttribute('data-name')) { try { await api.call('function.rename', { id: current.id, name: t.value.trim() }); await loadList(); } catch (err) { banner(err.message, 'bad'); } }
   });
   api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f) { f.running = d.running; if (current?.id === d.id && !box.hidden) render(); } });
-  return { show() { loadList().catch((e) => banner(e.message, 'bad')); } };
+  return { show() { loadList().catch((e) => banner(e.message, 'bad')); }, select(id) { current = { id }; } };
 }

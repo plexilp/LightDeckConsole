@@ -7,6 +7,7 @@ import { mountFixtureDef } from './fixturedef.js';
 import { mountPalettes } from './palettes.js';
 import { openPrint } from './print.js';
 import { mountSchedules } from './schedules.js';
+import { mountFunctions, EDITOR_OF } from './functions.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -45,6 +46,12 @@ export function mountSetup(ctx) {
   const scenes = mountScenes(ctx);
   const matrix = mountMatrix(ctx);
   const efx = mountEfx(ctx), coll = mountCollections(ctx), pal = mountPalettes(ctx), sched = mountSchedules(ctx);
+  const fnAll = mountFunctions(ctx, (type, id) => {
+    const target = EDITOR_OF[type];
+    if (target === 'cue') { window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })); document.querySelector('#areas button[data-area="cue"]')?.click(); return; }
+    ({ scenes, matrix, efx, coll })[target]?.select(id);
+    showSub(target);
+  });
 
   async function load() {
     try {
@@ -229,11 +236,12 @@ export function mountSetup(ctx) {
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
     $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
-    $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched';
+    $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn';
     if (name !== 'pal') pal.hide();
     if (name === 'matrix') matrix.show();
     else if (name === 'pal') pal.show();
     else if (name === 'sched') sched.show();
+    else if (name === 'fn') fnAll.show();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') loadIo(); else load();
@@ -272,6 +280,7 @@ export function mountSetup(ctx) {
     renderGroup();
   });
   $('#grNew').onclick = async () => {
+    if (!fixtures.length) fixtures = await api.call('fixture.list').catch(() => []); // Liste evtl. noch nicht geladen
     if (!fixtures.length) { banner('Erst Geräte anlegen.', 'bad'); return; }
     const name = prompt('Name der neuen Gruppe:', 'Neue Gruppe'); if (!name) return;
     try { group = await api.call('group.create', { name, fixtures: [fixtures[0].id] }); await loadGroups(); banner('Gruppe angelegt – jetzt die Lampen auswählen.'); setTimeout(() => banner(''), 3000); } catch (e) { banner(e.message, 'bad'); }

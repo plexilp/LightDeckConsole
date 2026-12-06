@@ -62,6 +62,8 @@ export function mountCue(ctx) {
   }
 
   $('#cueSel').addEventListener('change', (e) => { wanted = e.target.value; localStorage.setItem(PREF, wanted); load(wanted); });
+  // aus „Einrichten › Alle Funktionen“: diesen Ablauf wählen
+  window.addEventListener('ldc:cue-select', (e) => { wanted = String(e.detail); localStorage.setItem(PREF, wanted); renderSelect(); load(wanted); });
   $('#cueGo').onclick = () => act('cue.go');
   $('#cueBack').onclick = () => act('cue.back');
   $('#cueStop').onclick = () => act('cue.stop');

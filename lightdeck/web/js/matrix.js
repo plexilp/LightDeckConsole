@@ -106,5 +106,5 @@ export function mountMatrix(ctx) {
   api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f) { f.running = d.running; if (current?.id === d.id && !box.hidden) render(); } });
   api.on('function.list', () => { if (!box.hidden) loadList(); });
 
-  return { show() { loadList().catch((e) => banner(e.message, 'bad')); } };
+  return { show() { loadList().catch((e) => banner(e.message, 'bad')); }, select(id) { current = { id }; } };
 }

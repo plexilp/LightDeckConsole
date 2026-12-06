@@ -215,5 +215,7 @@ export function mountScenes(ctx) {
 
   return {
     show() { loadList().catch((e) => banner(e.message, 'bad')); },
+    /** beim nächsten show() diese Szene öffnen */
+    select(id) { current = { id }; },
   };
 }

@@ -53,8 +53,12 @@ export function mountSchedules(ctx) {
       <td><button type="button" data-del title="Zeitplan löschen">✕</button></td></tr>`).join('')
       || '<tr><td colspan="7" class="muted">Noch keine Zeitpläne. Beispiel: sonntags 09:30 „Einlass“ starten, 12:00 alles aus.</td></tr>';
   }
+  // eigene Speicherungen: währenddessen und kurz danach keine Ereignisse übernehmen (sonst überschreibt ein älterer Stand neue Eingaben)
+  let saving = 0, lastSave = 0;
   async function save() {
-    try { await api.call('project.extra.set', { key: 'schedules', value: list }); } catch (e) { banner(e.message, 'bad'); load(); }
+    saving++;
+    try { await api.call('project.extra.set', { key: 'schedules', value: JSON.parse(JSON.stringify(list)) }); } catch (e) { banner(e.message, 'bad'); load(); }
+    finally { saving--; lastSave = Date.now(); }
   }
 
   box.addEventListener('click', (e) => {
@@ -87,7 +91,7 @@ export function mountSchedules(ctx) {
   });
   // von anderen Geräten geändert (die eigene Änderung kommt ebenfalls als Ereignis – dann nicht neu zeichnen)
   api.on('project.extra', async (d) => {
-    if ((d?.key !== 'schedules' && d?.key !== null) || box.hidden) return;
+    if ((d?.key !== 'schedules' && d?.key !== null) || box.hidden || saving || Date.now() - lastSave < 1500) return;
     const r = await api.call('project.extra.get', { key: 'schedules' }).catch(() => null);
     if (r && JSON.stringify(r.value || []) !== JSON.stringify(list)) load();
   });
