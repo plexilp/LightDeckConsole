@@ -31,6 +31,7 @@
 
 class Doc;
 class Function;
+class Chaser;
 class VirtualConsole;
 class SimpleDesk;
 class QHttpConnection;
@@ -99,6 +100,7 @@ private slots:
     void slotFlushUniverses();
     void slotDocModified(bool state);
     void slotDocLoaded();
+    void slotChaserStepChanged(int index);
 
 private:
     struct Client
@@ -123,6 +125,8 @@ private:
     QJsonObject engineState() const;
     QJsonObject functionJson(const Function *f) const;
     void setFunctionIntensity(Function *f, qreal value);
+    QJsonObject cueJson(Chaser *ch, bool withSteps) const;
+    void watchChaser(Function *f);
     QJsonObject projectInfo() const;
     QByteArray currentUniverse(quint32 index) const;
 

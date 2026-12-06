@@ -212,6 +212,45 @@ await step('Projekt importieren über API v2 (Admin), Gast darf exportieren, nic
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Ablauf (Cue-Liste): Weiter, Zurück, Sprung, Notizen, Ereignis cue.state', async () => {
+  const chaser = `  <Function ID="2" Type="Chaser" Name="Gottesdienst-Ablauf"><Speed FadeIn="0" FadeOut="0" Duration="4294967294"/>
+   <Direction>Forward</Direction><RunOrder>SingleShot</RunOrder><SpeedModes FadeIn="Default" FadeOut="Default" Duration="Common"/>
+   <Step Number="0" FadeIn="0" Hold="0" FadeOut="0" Note="Einzug">0</Step>
+   <Step Number="1" FadeIn="0" Hold="0" FadeOut="0" Note="Evangelium">1</Step>
+   <Step Number="2" FadeIn="0" Hold="0" FadeOut="0" Note="Segen">0</Step>
+  </Function>
+ </Engine>`;
+  a.events.length = 0;
+  await a.call('project.import', { xml: qxw.replace(' </Engine>', chaser) });
+  assert.ok(await a.until((e) => e.event === 'project.state', 5000)); await sleep(800);
+  const c = (await a.call('cue.get', { id: 2 })).result;
+  assert.strictEqual(c.name, 'Gottesdienst-Ablauf'); assert.strictEqual(c.running, false); assert.strictEqual(c.step, -1);
+  assert.deepStrictEqual(c.steps.map((s) => [s.index, s.name, s.note]), [[0, 'Rot', 'Einzug'], [1, 'Blau', 'Evangelium'], [2, 'Rot', 'Segen']]);
+  assert.strictEqual((await a.call('cue.get', { id: 0 })).error.code, 'notfound', 'Szene ist kein Ablauf');
+  a.events.length = 0;
+  assert.deepStrictEqual((await a.call('cue.go', { id: 2 })).result, { id: 2, running: true, step: 0 });
+  assert.ok(await a.until((e) => e.event === 'cue.state' && e.data.id === 2 && e.data.step === 0), 'cue.state Schritt 0');
+  await sleep(300);
+  assert.deepStrictEqual((await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3), [255, 0, 0], 'Rot');
+  assert.strictEqual((await a.call('cue.go', { id: 2 })).result.step, 1);
+  assert.ok(await a.until((e) => e.event === 'cue.state' && e.data.step === 1), 'cue.state Schritt 1');
+  await sleep(300);
+  assert.deepStrictEqual((await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3), [0, 0, 200], 'Blau');
+  assert.strictEqual((await a.call('cue.back', { id: 2 })).result.step, 0);
+  assert.ok(await a.until((e) => e.event === 'cue.state' && e.data.step === 0 && a.events.indexOf(e) > 1), 'zurück auf 0');
+  assert.strictEqual((await a.call('cue.goto', { id: 2, step: 2 })).result.step, 2);
+  assert.ok(await a.until((e) => e.event === 'cue.state' && e.data.step === 2), 'Sprung auf 2');
+  assert.strictEqual((await a.call('cue.get', { id: 2 })).result.step, 2);
+  assert.strictEqual((await a.call('cue.goto', { id: 2, step: 9 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('cue.stop', { id: 2 })).result.running, false);
+  assert.ok(await a.until((e) => e.event === 'function.state' && e.data.id === 2 && !e.data.running), 'gestoppt');
+  const g = client(); await g.open;
+  assert.strictEqual((await g.call('cue.go', { id: 2 })).error.code, 'forbidden', 'Gast darf nicht weiterschalten');
+  assert.strictEqual((await g.call('cue.get', { id: 2 })).result.count, 3, 'Gast darf ansehen');
+  g.ws.close();
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

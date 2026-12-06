@@ -35,6 +35,9 @@
 #include "universe.h"
 #include "function.h"
 #include "fixture.h"
+#include "chaser.h"
+#include "chaserstep.h"
+#include "chaseraction.h"
 #include "qlcfixturedef.h"
 #include "qlcfixturemode.h"
 #include "qlcfixturedefcache.h"
@@ -61,6 +64,9 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::modified, this, &LdcApi::slotDocModified);
     connect(m_doc, &Doc::loaded, this, &LdcApi::slotDocLoaded);
     connect(m_doc, &Doc::cleared, this, [this]() { m_intensityOverride.clear(); m_intensity.clear(); });
+    for (Function *f : m_doc->functions())
+        watchChaser(f);
+    connect(m_doc, &Doc::functionAdded, this, [this](quint32 id) { watchChaser(m_doc->function(id)); });
     connect(m_doc, &Doc::functionRemoved, this, [this](quint32 id) { m_intensityOverride.remove(id); m_intensity.remove(id); });
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
     {
@@ -352,6 +358,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.list", Guest }, { "function.get", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
         { "function.stopAll", Operator }, { "function.intensity.set", Operator },
+        { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
         { "engine.get", Guest }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
@@ -367,7 +374,8 @@ QStringList LdcApi::methodNames() const
     return QStringList{ "system.info", "system.capabilities", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
-                        "function.stopAll", "function.intensity.set", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
+                        "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
+                        "engine.get", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set" };
@@ -386,7 +394,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
-                            { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "engine.state",
+                            { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "cue.state", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "engine", "universe.<n>", "project" } } };
     if (method.startsWith("auth."))
@@ -498,6 +506,80 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         for (int i = 0; i < 512; i++)
             values.append(i < data.size() ? int(uchar(data.at(i))) : 0);
         return QJsonObject{ { "universe", u }, { "values", values } };
+    }
+
+    // --- Ablauf (Cue-Liste): ein Chaser bzw. eine Sequenz, Schritt für Schritt
+    if (method.startsWith("cue."))
+    {
+        if (!params.contains("id"))
+            return invalid("\"id\" fehlt");
+        Chaser *ch = qobject_cast<Chaser *>(m_doc->function(quint32(params.value("id").toInteger(-1))));
+        if (ch == nullptr)
+            return notFound("Ablauf (Chaser)");
+        if (method == "cue.get")
+            return cueJson(ch, true);
+        const int count = ch->stepsCount();
+        if (count == 0)
+            return invalid("Der Ablauf hat keine Schritte");
+        auto setIndex = [&](int index) {
+            ChaserAction action;
+            action.m_action = ChaserSetStepIndex;
+            action.m_stepIndex = index;
+            action.m_masterIntensity = 1.0;
+            action.m_stepIntensity = 1.0;
+            action.m_fadeMode = Chaser::FromFunction;
+            ch->setAction(action);
+            if (!ch->isRunning())
+                ch->start(m_doc->masterTimer(), FunctionParent::master());
+        };
+        auto step = [&](ChaserActionType type) {
+            ChaserAction action;
+            action.m_action = type;
+            action.m_stepIndex = -1;
+            action.m_masterIntensity = 1.0;
+            action.m_stepIntensity = 1.0;
+            action.m_fadeMode = Chaser::FromFunction;
+            ch->setAction(action);
+        };
+        int target = -1;
+        if (method == "cue.go")
+        {
+            // „Weiter“: steht der Ablauf, beginnt er beim ersten Schritt
+            if (!ch->isRunning())
+                setIndex(target = 0);
+            else
+            {
+                target = ch->computeNextStep(ch->currentStepIndex());
+                step(ChaserNextStep);
+            }
+        }
+        else if (method == "cue.back")
+        {
+            if (!ch->isRunning())
+                return invalid("Der Ablauf läuft nicht");
+            target = qMax(0, ch->currentStepIndex() - 1);
+            step(ChaserPreviousStep);
+        }
+        else if (method == "cue.goto")
+        {
+            const int index = int(params.value("step").toInteger(-1));
+            if (index < 0 || index >= count)
+                return invalid(QString("\"step\" 0–%1 fehlt").arg(count - 1));
+            setIndex(target = index);
+        }
+        else if (method == "cue.stop")
+        {
+            if (ch->isRunning())
+                ch->stop(FunctionParent::master());
+            return QJsonObject{ { "id", qint64(ch->id()) }, { "running", false }, { "step", -1 } };
+        }
+        else
+        {
+            errCode = "unknown";
+            errMsg = "Unbekannte Methode: " + method;
+            return QJsonValue();
+        }
+        return QJsonObject{ { "id", qint64(ch->id()) }, { "running", true }, { "step", target } };
     }
 
     // --- Geräte (lesen) und Gerätebibliothek
@@ -646,6 +728,44 @@ QJsonObject LdcApi::functionJson(const Function *f) const
     return QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "type", f->typeString() },
                         { "path", f->path(true) }, { "running", f->isRunning() },
                         { "intensity", m_intensity.value(f->id(), 1.0) } };
+}
+
+QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
+{
+    QJsonObject o{ { "id", qint64(ch->id()) }, { "name", ch->name() }, { "type", ch->typeString() },
+                   { "running", ch->isRunning() }, { "step", ch->isRunning() ? ch->currentStepIndex() : -1 },
+                   { "count", ch->stepsCount() } };
+    if (withSteps)
+    {
+        QJsonArray steps;
+        for (int i = 0; i < ch->stepsCount(); i++)
+        {
+            const ChaserStep *cs = ch->stepAt(i);
+            const Function *f = m_doc->function(cs->fid);
+            steps.append(QJsonObject{ { "index", i }, { "function", qint64(cs->fid) }, { "name", f ? f->name() : QString() },
+                                      { "note", cs->note }, { "fadeIn", qint64(cs->fadeIn) }, { "hold", qint64(cs->hold) },
+                                      { "fadeOut", qint64(cs->fadeOut) }, { "duration", qint64(cs->duration) } });
+        }
+        o.insert("steps", steps);
+    }
+    return o;
+}
+
+void LdcApi::watchChaser(Function *f)
+{
+    Chaser *ch = qobject_cast<Chaser *>(f);
+    if (ch == nullptr)
+        return;
+    // kommt aus dem MasterTimer-Thread
+    connect(ch, &Chaser::currentStepChanged, this, &LdcApi::slotChaserStepChanged,
+            Qt::ConnectionType(Qt::QueuedConnection | Qt::UniqueConnection));
+}
+
+void LdcApi::slotChaserStepChanged(int)
+{
+    Chaser *ch = qobject_cast<Chaser *>(sender());
+    if (ch != nullptr && m_doc->function(ch->id()) == ch)
+        broadcast("functions", "cue.state", cueJson(ch, false));
 }
 
 void LdcApi::setFunctionIntensity(Function *f, qreal value)
