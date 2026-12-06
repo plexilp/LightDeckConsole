@@ -449,7 +449,7 @@ reine Umsetzung, ohne Wartezeiten auf Tests am echten Pi.
 | Phase | Stand |
 |---|---|
 | 0 | Fork, `develop`, Upstream-CI aus, Workflow „LightDeck – Pakete und Tests“ (arm64 + amd64 Debian 12, Unit-Tests, headless Test) grün, lokaler Build (`lightdeck/dev/`). **Offen: Test auf eurem Pi.** |
-| 1 | `/api/v2` mit Anfrage/Antwort, Ereignissen, Abos; `system.*`, `function.list/get/start/stop/toggle/stopAll`, `engine.*`, `universe.*` (gedrosselt, nur Änderungen), `project.info/export/save`, `project.extra.*` mit `<LightDeck>`-Abschnitt; neue Anmeldung (4.3). Test `lightdeck/tests/api_v2.test.mjs` (17 Prüfungen) läuft auch in der CI gegen das Paket. **Noch nicht:** Revisionen/Konflikte (kommen mit den ersten Schreib-Methoden in 3a), Puffergrenze für langsame Browser. |
+| 1 | `/api/v2` mit Anfrage/Antwort, Ereignissen, Abos; `system.*`, `function.list/get/start/stop/toggle/stopAll`, `engine.*`, `universe.*` (gedrosselt, nur Änderungen), `project.info/export/save`, `project.extra.*` mit `<LightDeck>`-Abschnitt; neue Anmeldung (4.3). Test `lightdeck/tests/api_v2.test.mjs` (17 Prüfungen) läuft auch in der CI gegen das Paket. Langsame Browser: Universe-Stände werden übersprungen, solange ihr Sendepuffer über 256 KB liegt. API-v2-Nachrichten landen nicht im Protokoll. **Noch nicht:** Revisionen/Konflikte (kommen mit den ersten Schreib-Methoden in 3a). |
 
 ---
 

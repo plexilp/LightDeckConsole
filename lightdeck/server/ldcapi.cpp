@@ -38,6 +38,7 @@
 
 #define LDC_API_VERSION "2.0"
 #define LDC_FLUSH_MS 33                 ///< Universe-Ereignisse höchstens ca. 30 Mal pro Sekunde
+#define LDC_MAX_PENDING_BYTES (256 * 1024) ///< Sendepuffer je Browser, darüber werden Universe-Stände übersprungen
 #define LDC_MAX_DIFF 96                 ///< mehr Änderungen → ganzes Universe senden
 #define LDC_MAX_EXTRA_BYTES (2 * 1024 * 1024) ///< Obergrenze für einen Wert in project.extra
 
@@ -267,7 +268,7 @@ void LdcApi::send(QHttpConnection *conn, const QJsonObject &obj) const
 {
     if (conn == nullptr)
         return;
-    conn->webSocketWrite(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
+    conn->webSocketWrite(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)), false);
 }
 
 void LdcApi::broadcast(const QString &topic, const QString &event, const QJsonValue &data) const
@@ -276,7 +277,7 @@ void LdcApi::broadcast(const QString &topic, const QString &event, const QJsonVa
                                           .toJson(QJsonDocument::Compact));
     for (auto it = m_clients.constBegin(); it != m_clients.constEnd(); ++it)
         if (it.value().topics.contains(topic))
-            it.key()->webSocketWrite(msg);
+            it.key()->webSocketWrite(msg, false);
 }
 
 /*********************************************************************
@@ -639,9 +640,22 @@ void LdcApi::slotFlushUniverses()
     const QSet<quint32> dirty = m_universeDirty;
     m_universeDirty.clear();
     for (auto it = m_clients.begin(); it != m_clients.end(); ++it)
+    {
+        // Langsamer Browser: nichts nachschieben, solange sein Puffer voll ist. Zwischenstände entfallen,
+        // der nächste Versand enthält alle Änderungen seit dem zuletzt gesendeten Stand.
+        const bool backlogged = it.key()->webSocketBytesPending() > LDC_MAX_PENDING_BYTES;
         for (quint32 index : dirty)
-            if (it.value().topics.contains(QString("universe.%1").arg(index + 1)))
+        {
+            if (!it.value().topics.contains(QString("universe.%1").arg(index + 1)))
+                continue;
+            if (backlogged)
+                m_universeDirty.insert(index); // später erneut versuchen
+            else
                 sendUniverse(it.key(), it.value(), index, false);
+        }
+    }
+    if (!m_universeDirty.isEmpty() && !m_flushTimer.isActive())
+        m_flushTimer.start();
 }
 
 void LdcApi::sendUniverse(QHttpConnection *conn, Client &client, quint32 index, bool full)

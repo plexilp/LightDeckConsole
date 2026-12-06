@@ -93,7 +93,9 @@ private:
      *************************************************************************/
 public:
     QHttpConnection *enableWebSocket();
-    void webSocketWrite(const QString &message);
+    void webSocketWrite(const QString &message, bool logMessage = true); // logMessage: LightDeck Console
+    /** LightDeck Console: noch nicht gesendete Bytes (langsamer Browser) */
+    qint64 webSocketBytesPending() const;
 
 Q_SIGNALS:
     void webSocketDataReady(QHttpConnection *conn, QString data);

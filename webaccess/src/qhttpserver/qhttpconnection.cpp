@@ -449,12 +449,19 @@ void QHttpConnection::slotWebSocketPollTimeout()
         m_webSocket->ping();
 }
 
-void QHttpConnection::webSocketWrite(const QString &message)
+void QHttpConnection::webSocketWrite(const QString &message, bool logMessage)
 {
-    qDebug() << "[webSocketWrite] message length:" << message.size() << "message:" << message;
+    if (logMessage)
+        qDebug() << "[webSocketWrite] message length:" << message.size() << "message:" << message;
 
     if (m_webSocket && m_webSocket->state() == QAbstractSocket::ConnectedState)
         m_webSocket->sendTextMessage(message);
+}
+
+qint64 QHttpConnection::webSocketBytesPending() const
+{
+    // LightDeck Console
+    return m_webSocket ? m_webSocket->bytesToWrite() : 0;
 }
 
 /// @endcond
