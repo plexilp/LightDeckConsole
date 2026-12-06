@@ -1165,6 +1165,18 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
         else
             result["id"] = id;
     }
+    else if (op == "app.exit")
+    {
+        // wie slotClosing (Fenster schließen): erst aufräumen, dann mit dem gewünschten Code beenden (Neustart über den Dienst)
+        stopAllFunctions();
+        if (m_contextManager)
+        {
+            delete m_contextManager;
+            m_contextManager = nullptr;
+        }
+        QCoreApplication::exit(args.value("code").toInt());
+        result["ok"] = true;
+    }
     else if (op == "function.clone")
     {
         // wie FunctionManager::cloneFunctions, aber für eine bestimmte Funktion und mit eigenem Namen

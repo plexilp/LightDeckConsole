@@ -36,7 +36,9 @@ LdcLevels::LdcLevels(Doc *doc)
 
 LdcLevels::~LdcLevels()
 {
-    m_doc->masterTimer()->unregisterDMXSource(this);
+    // beim Beenden löscht QLC+ das Dokument (samt MasterTimer) vor der Weboberfläche – dann gibt es nichts mehr abzumelden
+    if (m_doc)
+        m_doc->masterTimer()->unregisterDMXSource(this);
 }
 
 QList<SceneValue> LdcLevels::intensityChannels(Doc *doc, quint32 fixture)

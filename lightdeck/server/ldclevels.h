@@ -24,6 +24,7 @@
 #include <QMutex>
 #include <QSharedPointer>
 #include <QStringList>
+#include <QPointer>
 
 #include "dmxsource.h"
 #include "scenevalue.h"
@@ -75,7 +76,7 @@ private:
     void writeOverridesLocked(const QList<Universe *> &universes);
     quint32 universeOf(quint32 fixture, quint32 channel) const;
     struct Entry { QList<SceneValue> channels; uchar value = 0; };
-    Doc *m_doc;
+    QPointer<Doc> m_doc;   ///< beim Beenden ist das Dokument evtl. schon gelöscht (siehe Destruktor)
     mutable QMutex m_mutex;
     QHash<QString, Entry> m_entries;
     QSet<QPair<quint32, quint32>> m_written;                   ///< zuletzt geschriebene Kanäle (Gerät, Kanal)

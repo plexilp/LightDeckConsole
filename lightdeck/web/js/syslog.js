@@ -43,7 +43,6 @@ export function mountSysLog(ctx) {
       const r = await api.call('system.log', { limit: 500 });
       entries = r.entries;
       $('#lgRestart').hidden = !r.restartable;
-      $('#lgRestartHint').hidden = r.restartable;
       render();
     } catch (e) { banner(e.message, 'bad'); }
   }

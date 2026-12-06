@@ -20,6 +20,7 @@
 #include <QSettings>
 #include <QTimeZone>
 #include <QCoreApplication>
+#include <QProcess>
 #include <QFileInfo>
 #include <QFile>
 #include <QDir>
@@ -504,15 +505,39 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method == "system.log")
     {
         // Neustart möglich, wenn ein Dienst (systemd/Docker) das Programm danach wieder startet
-        const bool restartable = qEnvironmentVariableIsSet("INVOCATION_ID") || QFile::exists("/.dockerenv")
-                                 || qEnvironmentVariableIsSet("LDC_RESTARTABLE");
+        // unter systemd/Docker startet der Dienst neu, sonst (Windows, Start von Hand) startet sich das Programm selbst neu
+        const bool restartable = true;
         return QJsonObject{ { "entries", m_log.entries(int(qBound(qint64(1), params.value("limit").toInteger(200), qint64(500)))) },
                             { "restartable", restartable } };
     }
     if (method == "system.restart")
     {
-        // Beenden mit Code 75; systemd (Restart=on-failure) bzw. Docker (restart: unless-stopped) startet neu
-        QTimer::singleShot(800, qApp, []() { QCoreApplication::exit(75); });
+        // unter systemd (Restart=on-failure) bzw. Docker (restart: unless-stopped): mit Code 75 beenden, der Dienst startet neu.
+        // sonst (Windows, Start von Hand): sich selbst mit denselben Argumenten neu starten und beenden
+        // LDC_RESTART=self erzwingt den Selbst-Neustart (zum Testen, z. B. in einem Container)
+        const bool managed = qEnvironmentVariable("LDC_RESTART") != "self"
+                             && (qEnvironmentVariableIsSet("INVOCATION_ID") || QFile::exists("/.dockerenv")
+                                 || qEnvironmentVariableIsSet("LDC_RESTARTABLE"));
+        QTimer::singleShot(800, this, [this, managed]() {
+            if (!managed)
+            {
+                // verzögert starten, damit der Port (9999) frei ist, wenn das neue Programm ihn öffnet
+                const QString exe = QDir::toNativeSeparators(QCoreApplication::applicationFilePath());
+                QStringList quoted;
+                for (const QString &a : QCoreApplication::arguments().mid(1))
+                    quoted << "\"" + QString(a).replace("\"", "\\\"") + "\"";
+#ifdef Q_OS_WIN
+                QProcess::startDetached("cmd.exe", { "/c", QString("ping -n 4 127.0.0.1 >nul & start \"\" \"%1\" %2").arg(exe, quoted.join(' ')) });
+#else
+                QProcess::startDetached("/bin/sh", { "-c", QString("sleep 3; exec \"%1\" %2").arg(exe, quoted.join(' ')) });
+#endif
+                QVariantMap res;
+                emit requestAppAction("app.exit", QVariantMap{ { "code", 0 } }, res);
+                return;
+            }
+            QVariantMap res;
+            emit requestAppAction("app.exit", QVariantMap{ { "code", 75 } }, res);
+        });
         return QJsonObject{ { "restarting", true } };
     }
     if (method == "system.time")
