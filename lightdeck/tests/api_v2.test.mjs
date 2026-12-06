@@ -488,6 +488,12 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
   assert.strictEqual((await a.call('subscribe', { topics: ['universe.99'] })).error.code, 'invalid');
   const bad = await new Promise((ok) => { a.ws.once('message', (m) => ok(JSON.parse(String(m)))); a.ws.send('kein json'); });
   assert.strictEqual(bad.error.code, 'parse');
+  // zu große Nachricht: Verbindung wird geschlossen, der Server läuft weiter
+  const big = client(); await big.open;
+  const closed = new Promise((ok) => big.ws.on('close', (code) => ok(code)));
+  big.ws.send('x'.repeat(17 * 1024 * 1024));
+  assert.ok([1006, 1009].includes(await closed), 'Verbindung wegen zu großer Nachricht geschlossen');
+  assert.strictEqual((await a.call('system.info')).result.name, 'LightDeck Console', 'Server antwortet weiter');
 });
 
 await step('Alte API v1 antwortet weiter (und bekommt keine v2-Nachrichten)', async () => {

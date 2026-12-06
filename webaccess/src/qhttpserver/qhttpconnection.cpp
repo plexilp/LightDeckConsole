@@ -399,6 +399,12 @@ void QHttpConnection::slotWebSocketNewConnection()
     if (m_websocketServer->hasPendingConnections())
     {
         m_webSocket = m_websocketServer->nextPendingConnection();
+        // LightDeck Console: Größe eingehender Nachrichten begrenzen (Qt erlaubt sonst bis 2 GB je Nachricht)
+        if (m_webSocket != nullptr)
+        {
+            m_webSocket->setMaxAllowedIncomingMessageSize(16 * 1024 * 1024);
+            m_webSocket->setMaxAllowedIncomingFrameSize(16 * 1024 * 1024);
+        }
 
         connect(m_webSocket, SIGNAL(textMessageReceived(const QString&)),
                 this, SLOT(slotWebSocketTextMessage(const QString&)));
