@@ -160,6 +160,15 @@ void LdcLevels::releaseFixture(quint32 id)
         dropFadersLocked();
 }
 
+quint32 LdcLevels::universeOf(quint32 fixture, quint32 channel) const
+{
+    // ohne Gerät (Kanaltest): absolute Adresse = Universe * 512 + Adresse, wie beim Simple Desk von QLC+
+    if (fixture == Fixture::invalidId())
+        return channel >> 9;
+    const Fixture *fx = m_doc->fixture(fixture);
+    return fx ? fx->universe() : Universe::invalid();
+}
+
 void LdcLevels::writeOverridesLocked(const QList<Universe *> &universes)
 {
     if (!m_ovDirty)
@@ -188,19 +197,22 @@ void LdcLevels::writeOverridesLocked(const QList<Universe *> &universes)
     {
         if (target.contains(k))
             continue;
-        const Fixture *fx = m_doc->fixture(k.first);
-        if (fx == nullptr || fx->universe() >= quint32(universes.size()) || !m_ovFaders.contains(fx->universe()))
+        const quint32 uni = universeOf(k.first, k.second);
+        if (uni >= quint32(universes.size()) || !m_ovFaders.contains(uni))
             continue;
-        QSharedPointer<GenericFader> fader = m_ovFaders.value(fx->universe());
-        fader->remove(fader->getChannelFader(m_doc, universes[int(fx->universe())], k.first, k.second));
+        QSharedPointer<GenericFader> fader = m_ovFaders.value(uni);
+        fader->remove(fader->getChannelFader(m_doc, universes[int(uni)], k.first, k.second));
+        // Adresse ohne Gerät: schreibt sonst niemand mehr – auf 0 zurücksetzen (wie der Simple Desk von QLC+)
+        if (k.first == Fixture::invalidId() && m_doc->fixtureForAddress(k.second) == Fixture::invalidId())
+            universes[int(uni)]->reset(int(k.second & 0x01FF), 1);
     }
     for (auto it = target.constBegin(); it != target.constEnd(); ++it)
     {
-        const Fixture *fx = m_doc->fixture(it.key().first);
-        if (fx == nullptr || fx->universe() >= quint32(universes.size()))
+        const quint32 uni = universeOf(it.key().first, it.key().second);
+        if (uni >= quint32(universes.size()))
             continue;
-        QSharedPointer<GenericFader> fader = faderFor(fx->universe());
-        FadeChannel *fc = fader->getChannelFader(m_doc, universes[int(fx->universe())], it.key().first, it.key().second);
+        QSharedPointer<GenericFader> fader = faderFor(uni);
+        FadeChannel *fc = fader->getChannelFader(m_doc, universes[int(uni)], it.key().first, it.key().second);
         if (fc->universe() == Universe::invalid())
         {
             fader->remove(fc);

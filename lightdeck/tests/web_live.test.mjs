@@ -612,6 +612,25 @@ await step('Menü: Protokoll zeigt Änderungen mit Namen, Suche', async () => {
   await page.waitForFunction(() => !document.querySelector('#dlgLog').open, { timeout: T(3000) });
 });
 
+await step('Einrichten › Kanaltest und Lampe blinken lassen', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="dmx"]');
+  await page.waitForSelector('#setupDmx input[data-addr="1"]', { timeout: T(5000) });
+  assert.match(await page.$eval('#setupDmx input[data-addr="1"]', (e) => e.parentElement.textContent), /L1 Ecke hinter dem Altar · 1/);
+  await page.$eval('#setupDmx [data-start]', (e) => { e.value = '497'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.$eval('#setupDmx input[data-addr="500"]', (e) => { e.value = '180'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[499] === 180), { timeout: T(5000), polling: 200 });
+  // Bereich wechseln gibt frei
+  await page.click('#setupNav button[data-sub="patch"]');
+  await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[499] === 0), { timeout: T(5000), polling: 200 });
+  // Blinken über die Gerätetabelle
+  await page.waitForSelector('#fxRows button[data-ident]', { timeout: T(5000) });
+  await clickRetry('#fxRows button[data-ident]');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.some((k) => k.startsWith('identify-'))), { timeout: T(3000), polling: 100 });
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.some((k) => k.startsWith('identify-'))), { timeout: T(8000), polling: 300 });
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {
   const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
   const p2 = await browser.newPage();

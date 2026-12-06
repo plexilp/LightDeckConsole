@@ -671,7 +671,7 @@ function showArea(area) {
   document.body.classList.remove('area-play', 'area-cue', 'area-live', 'area-setup', 'area-room'); document.body.classList.add('area-' + area);
   roomArea.show(area === 'room');
   stage.opts.labels = area === 'room'; stage.opts.grid = area === 'room';
-  if (area === 'setup') setupArea.show();
+  if (area === 'setup') setupArea.show(); else setupArea.hide?.();
   if (area !== 'play' && st.editing) { st.editing = false; buildPads(); }
   liveArea.show(area === 'live');
   stage.resize?.();

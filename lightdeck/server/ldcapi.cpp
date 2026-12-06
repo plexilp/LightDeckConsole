@@ -53,6 +53,7 @@
 #include "tardis.h"
 #include "qlcfixturedef.h"
 #include "qlcfixturemode.h"
+#include "qlccapability.h"
 #include "qlcfixturedefcache.h"
 #include "doc.h"
 
@@ -438,7 +439,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.stopAll", Operator }, { "function.intensity.set", Operator },
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
         { "group.create", Technician }, { "group.update", Technician }, { "group.delete", Technician },
-        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician },
+        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
         { "function.rename", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
@@ -467,7 +468,7 @@ QStringList LdcApi::methodNames() const
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
-                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
+                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove", "fixture.identify",
                         "group.list", "group.create", "group.update", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.duplicate", "function.delete",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
@@ -646,9 +647,18 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             for (const QJsonValue &v : params.value("values").toArray())
             {
                 const QJsonObject o = v.toObject();
+                const int val = o.value("value").toInt(-1);
+                if (o.contains("address"))
+                {
+                    // Kanaltest: absolute Adresse (universe und address ab 1), auch ohne Gerät dahinter
+                    const qint64 u = o.value("universe").toInteger(1) - 1, addr = o.value("address").toInteger(0) - 1;
+                    if (u < 0 || u >= qint64(m_doc->inputOutputMap()->universesCount()) || addr < 0 || addr > 511 || val < 0 || val > 255)
+                        return invalid("Ungültiger Wert (universe, address 1–512, value 0–255)");
+                    values.append(SceneValue(Fixture::invalidId(), quint32(u * 512 + addr), uchar(val)));
+                    continue;
+                }
                 Fixture *fx = m_doc->fixture(quint32(o.value("fixture").toInteger(-1)));
                 const qint64 ch = o.value("channel").toInteger(-1);
-                const int val = o.value("value").toInt(-1);
                 if (fx == nullptr || ch < 0 || ch >= qint64(fx->channels()) || val < 0 || val > 255)
                     return invalid("Ungültiger Wert (fixture, channel, value 0–255)");
                 values.append(SceneValue(fx->id(), quint32(ch), uchar(val)));
@@ -716,7 +726,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                   "project.new", "project.autostart.set", "project.autosave.set" };
     if (projectMethods.contains(method))
         return dispatchProject(client, method, params, errCode, errMsg);
-    static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
+    static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove", "fixture.identify",
                                                 "group.list", "group.create", "group.update", "group.delete" };
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
@@ -1648,6 +1658,57 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
         }
         m_doc->setModified();
         return fixtureJson(fx);
+    }
+    if (method == "fixture.identify")
+    {
+        // Lampe finden: Helligkeits-/Farbkanäle ein paar Mal blinken lassen (Shutter auf), Pan/Tilt u. a. bleiben, wie sie sind
+        QList<SceneValue> on, off;
+        for (quint32 ch = 0; ch < fx->channels(); ch++)
+        {
+            const QLCChannel *c = fx->channel(ch);
+            if (c == nullptr)
+                continue;
+            if (c->group() == QLCChannel::Intensity)
+            {
+                on.append(SceneValue(id, ch, 255));
+                off.append(SceneValue(id, ch, 0));
+            }
+            else if (c->group() == QLCChannel::Shutter)
+            {
+                for (const QLCCapability *cap : c->capabilities())
+                    if (cap->preset() == QLCCapability::ShutterOpen)
+                    {
+                        const uchar open = uchar((cap->min() + cap->max()) / 2);
+                        on.append(SceneValue(id, ch, open));
+                        off.append(SceneValue(id, ch, open));
+                        break;
+                    }
+            }
+        }
+        if (on.isEmpty())
+            return fail("invalid", "Diese Lampe hat keine Helligkeits- oder Farbkanäle");
+        const QString key = QStringLiteral("identify-%1").arg(id);
+        const int blinks = int(qBound(qint64(1), params.value("blinks").toInteger(4), qint64(20)));
+        auto step = QSharedPointer<int>::create(0);
+        auto timer = new QTimer(this);
+        timer->setInterval(350);
+        connect(timer, &QTimer::timeout, this, [this, timer, step, key, on, off, blinks]()
+        {
+            const int n = (*step)++;
+            if (n >= blinks * 2)
+            {
+                m_levels->setOverride(key, {});
+                broadcast("engine", "engine.override", QJsonObject{ { "key", key }, { "active", false } });
+                timer->deleteLater();
+                return;
+            }
+            m_levels->setOverride(key, n % 2 == 0 ? on : off);
+        });
+        m_levels->setOverride(key, on);
+        *step = 1;
+        timer->start();
+        broadcast("engine", "engine.override", QJsonObject{ { "key", key }, { "active", true } });
+        return QJsonObject{ { "id", qint64(id) }, { "blinks", blinks } };
     }
     if (method == "fixture.remove")
     {

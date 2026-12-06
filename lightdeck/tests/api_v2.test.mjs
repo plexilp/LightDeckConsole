@@ -716,6 +716,29 @@ await step('Duplizieren: Szene mit Werten kopieren, Name automatisch, Rückgäng
   await a.call('project.import', { xml: qxw }); await sleep(2000); // Testprojekt für die folgenden Schritte
 });
 
+await step('Kanaltest (absolute Adresse, auch ohne Gerät) und Lampe blinken lassen', async () => {
+  await a.call('function.stopAll');
+  const val = async (addr) => (await a.call('universe.values', { universe: 1 })).result.values[addr - 1];
+  assert.strictEqual((await a.call('engine.override.set', { key: 'dmxtest', values: [{ universe: 1, address: 600, value: 1 }] })).error.code, 'invalid');
+  await a.call('engine.override.set', { key: 'dmxtest', values: [{ universe: 1, address: 500, value: 200 }] });
+  let v = 0;
+  for (let i = 0; i < 20 && v !== 200; i++) { await sleep(100); v = await val(500); }
+  assert.strictEqual(v, 200, 'ungepatchte Adresse 500 übersteuert');
+  await a.call('engine.override.clear', { key: 'dmxtest' });
+  for (let i = 0; i < 20 && v !== 0; i++) { await sleep(100); v = await val(500); }
+  assert.strictEqual(v, 0, 'freigegeben');
+  // Blinken: Lampe 0 (Dimmer) geht an und am Ende wieder aus
+  const fx0 = (await a.call('fixture.list')).result[0];
+  const r = (await a.call('fixture.identify', { id: fx0.id, blinks: 2 })).result;
+  assert.strictEqual(r.blinks, 2);
+  let seen = false;
+  for (let i = 0; i < 15 && !seen; i++) { await sleep(50); seen = (await val(fx0.address)) === 255; }
+  assert.ok(seen, 'Lampe leuchtet beim Blinken');
+  await sleep(1800);
+  assert.strictEqual(await val(fx0.address), 0, 'nach dem Blinken wieder aus');
+  assert.ok(!(await a.call('engine.get')).result.overrides.some((k) => k.startsWith('identify-')));
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

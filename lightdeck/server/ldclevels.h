@@ -73,6 +73,7 @@ private:
      *  auf die Kanaldefinition hält – bei Generic-Geräten gehört sie dem Gerät und wird mit ihm gelöscht. Mutex gehalten. */
     void dropFadersLocked();
     void writeOverridesLocked(const QList<Universe *> &universes);
+    quint32 universeOf(quint32 fixture, quint32 channel) const;
     struct Entry { QList<SceneValue> channels; uchar value = 0; };
     Doc *m_doc;
     mutable QMutex m_mutex;

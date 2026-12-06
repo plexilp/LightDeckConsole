@@ -8,6 +8,7 @@ import { mountPalettes } from './palettes.js';
 import { openPrint } from './print.js';
 import { mountSchedules } from './schedules.js';
 import { mountFunctions, EDITOR_OF } from './functions.js';
+import { mountDmxTest } from './dmxtest.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -46,6 +47,7 @@ export function mountSetup(ctx) {
   const scenes = mountScenes(ctx);
   const matrix = mountMatrix(ctx);
   const efx = mountEfx(ctx), coll = mountCollections(ctx), pal = mountPalettes(ctx), sched = mountSchedules(ctx);
+  const dmx = mountDmxTest(ctx);
   const fnAll = mountFunctions(ctx, (type, id) => {
     const target = EDITOR_OF[type];
     if (target === 'cue') { window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })); document.querySelector('#areas button[data-area="cue"]')?.click(); return; }
@@ -93,7 +95,7 @@ export function mountSetup(ctx) {
       <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="Universe">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
       <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
       <td>${f.channels}</td>
-      <td><button data-del="${f.id}" title="Gerät löschen">Löschen</button></td></tr>`).join('')
+      <td class="nowrap"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-del="${f.id}" title="Gerät löschen">Löschen</button></td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
     $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
   }
@@ -124,6 +126,8 @@ export function mountSetup(ctx) {
     load();
   });
   $('#fxRows').addEventListener('click', async (e) => {
+    const ident = e.target.closest('button[data-ident]')?.dataset.ident;
+    if (ident !== undefined) { api.call('fixture.identify', { id: Number(ident) }).catch((err) => banner(err.message, 'bad')); return; }
     const id = e.target.closest('button[data-del]')?.dataset.del; if (id === undefined) return;
     const f = fixtures.find((x) => x.id === Number(id));
     if (!confirm(`Gerät „${f?.name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).`)) return;
@@ -236,12 +240,14 @@ export function mountSetup(ctx) {
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
     $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
-    $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn';
+    $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn'; $('#setupDmx').hidden = name !== 'dmx';
+    if (name !== 'dmx') dmx.hide();
     if (name !== 'pal') pal.hide();
     if (name === 'matrix') matrix.show();
     else if (name === 'pal') pal.show();
     else if (name === 'sched') sched.show();
     else if (name === 'fn') fnAll.show();
+    else if (name === 'dmx') dmx.show();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') loadIo(); else load();
@@ -348,6 +354,8 @@ export function mountSetup(ctx) {
 
   return {
     show() { showSub(sub); },
+    /** Bereich verlassen: Kanaltest und Paletten-Vorschau freigeben */
+    hide() { dmx.hide(); pal.hide(); },
     refresh() { if (!$('#areaSetup').hidden) showSub(sub); },
   };
 }
