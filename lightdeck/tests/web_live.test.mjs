@@ -137,6 +137,21 @@ await step('„Stimmung speichern“ legt eine Szene an und ins Layout, Rückgä
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
 
+await step('Schnellzugriff Gruppen: alle Lampen blau, Helligkeit, freigeben', async () => {
+  await page.click('#tQuick');
+  await page.waitForFunction(() => !document.querySelector('#quick').hidden && document.querySelectorAll('#qColors button').length >= 10, { timeout: 3000 });
+  await page.click('#qColors button[data-c="#0040ff"]');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('quick-all')), { timeout: 5000, polling: 300 });
+  await sleep(400);
+  // L1 (Vega Arc): Kanal 1 Dimmer, 2 Rot, 3 Grün, 4 Blau
+  const v = await page.evaluate(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values.slice(0, 4)));
+  assert.deepStrictEqual(v, [255, 0, 64, 255], 'L1 blau: ' + v);
+  assert.ok(await page.$eval('#qGroups button[data-g="all"]', (b) => b.classList.contains('act')), 'als aktiv markiert');
+  await page.click('#qReleaseAll');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.length === 0), { timeout: 5000, polling: 300 });
+  await page.click('#tQuick');
+});
+
 await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', async () => {
   await page.evaluate(async () => {
     const l = { id: 'lyTest', name: 'Fader-Test', pages: [{ id: 'pg1', name: 'Seite', items: [

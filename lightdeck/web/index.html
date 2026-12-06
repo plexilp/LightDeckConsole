@@ -32,6 +32,7 @@
     </nav>
     <div class="tools">
       <button id="tVoice" title="Sprachbefehl, z. B. „Gottesdienst an“, „Master 50 Prozent“ (V) – oder tippen">🎤 Sprechen</button>
+      <button id="tQuick" data-role="operator" title="Gruppe antippen, Farbe und Helligkeit direkt setzen">◐ Gruppen</button>
       <button id="tSnap" title="Aktuelle Lichtstimmung als neue Szene speichern">＋ Stimmung speichern</button>
       <button id="tEdit" title="Layout bearbeiten: Buttons, Seiten, Überschriften">✎ Bearbeiten</button>
       <button id="tStage" title="Bühne ein-/ausblenden (S)">Bühne</button>
@@ -83,6 +84,12 @@
     <section class="left">
       <div id="stageBox" class="stagebox"><canvas id="stage"></canvas></div>
       <div id="areaPlay" class="area play">
+        <div id="quick" class="quick" hidden>
+          <div class="qgroups" id="qGroups"></div>
+          <div class="qcolors" id="qColors"></div>
+          <div class="qrow"><label>Helligkeit <input type="range" id="qLevel" min="0" max="255" value="255"><b id="qLevelVal">100 %</b></label>
+            <button id="qRelease" title="Die Gruppe wieder den Szenen überlassen">Freigeben</button><button id="qReleaseAll">Alle freigeben</button></div>
+        </div>
         <nav id="pageBar" class="pagebar" hidden></nav>
         <div id="pads" class="pads"></div>
       </div>

@@ -19,6 +19,7 @@ import { mountSetup } from './setup.js';
 import { mountProjects } from './projects.js';
 import { mountRoom } from './room.js';
 import { mountAccess } from './access.js';
+import { mountQuick } from './quick.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -91,6 +92,7 @@ async function refreshState() {
   st.running = {}; st.intensity = {}; st.fnList = list;
   for (const f of list) { st.running[f.id] = f.running; st.intensity[f.id] = f.intensity ?? 1; }
   st.blackout = !!eng.blackout; st.gm = eng.grandMaster ?? 255; st.levels = eng.levels || {};
+  quick.setActive(eng.overrides);
   api.call('project.info').then((i) => { $('#unsaved').hidden = !(i.modified && api.can('technician')); }).catch(() => {});
   if (!fader.dragging) setMaster(st.gm, false);
 }
@@ -642,6 +644,7 @@ const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
 const roomArea = mountRoom(ctx, () => stage);
 const access = mountAccess(ctx);
+const quick = mountQuick(ctx);
 function showArea(area) {
   if (KIOSK) area = 'play';
   if (!['play', 'cue', 'live', 'setup', 'room'].includes(area)) area = 'play';
