@@ -216,3 +216,9 @@ body.kiosk #pageBar[hidden] { display: none !important; }
 body.kiosk .stagebox { display: none; }
 .unsaved { color: #ffcf6a; font-size: 12px; margin-left: 6px; }
 .unsaved[hidden] { display: none; }
+.scfx .quick { display: flex; gap: 16px; align-items: center; flex-wrap: wrap; margin-bottom: 6px; }
+.scfx .quick label { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+.scfx .quick input[type=color] { width: 56px; height: 40px; border: 1px solid var(--line); border-radius: 8px; background: none; padding: 0 2px; }
+.scfx .quick .lvl { flex: 1; min-width: 220px; }
+.scfx .quick .lvl input { flex: 1; accent-color: var(--accent); }
+.scfx details.more summary { cursor: pointer; color: var(--muted); font-size: 12px; margin: 4px 0; }

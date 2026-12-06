@@ -1,6 +1,9 @@
 // LightDeck Console – Szenen einrichten: Liste, neue Szene, umbenennen, löschen, Lampen mit Reglern je Kanal, anspielen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
 import { ROLES } from '../sim/fixtures.js';
+import { colorValues } from '../sim/functions.js';
+
+const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
 /**
  * @param {{api, st, $, esc, banner}} ctx
@@ -19,8 +22,20 @@ export function mountScenes(ctx) {
       <div id="scEdit" class="scedit"><p class="muted">Links eine Szene wählen oder eine neue anlegen.</p></div>
     </div>`;
 
+  const simFx = (fx) => st.show.fixtures.find((f) => f.qlcId === fx.id);
+  /** aktuelle Farbe und Helligkeit einer Lampe in der Szene (aus Rot/Grün/Blau bzw. Dimmer) */
+  function colorOf(sf, vals) {
+    const idx = (role) => sf?.channels.findIndex((c) => c.role === role) ?? -1;
+    const v = (role) => { const i = idx(role); return i >= 0 ? (vals.get(i) ?? 0) : null; };
+    const r = v('red'), g = v('green'), b = v('blue'), d = v('dimmer');
+    const rgb = r !== null && g !== null && b !== null ? [r, g, b] : null;
+    const peak = rgb ? Math.max(...rgb, 1) : 255;
+    // Farbe ohne Helligkeit anzeigen (heller Ton), Helligkeit über Dimmer bzw. stärksten Farbkanal
+    return { hex: rgb ? '#' + rgb.map((x) => hex2(Math.round((x / peak) * 255))).join('') : '#ffffff', level: d ?? (rgb ? Math.max(...rgb) : 0),
+      hasColor: !!rgb, hasDimmer: d !== null };
+  }
   const chName = (fx, ch) => {
-    const sf = st.show.fixtures.find((f) => f.qlcId === fx.id);
+    const sf = simFx(fx);
     const c = sf?.channels?.[ch];
     if (!c || c.role === 'other') return `Kanal ${ch + 1}`;
     return (ROLES[c.role] || c.role) + (c.head ? ' ' + c.head : '');
@@ -61,11 +76,15 @@ export function mountScenes(ctx) {
       ${[...byFx.entries()].map(([fxId, vals]) => {
         const fx = fixtures.find((f) => f.id === fxId);
         if (!fx) return '';
+        const sf = simFx(fx), col = colorOf(sf, vals);
         return `<section class="scfx" data-fx="${fxId}"><h4>${esc(fx.name)} <small class="muted">U${fx.universe}·${fx.address}</small><button data-rmfx="${fxId}" title="Lampe aus der Szene nehmen">✕</button></h4>
+          ${sf && (col.hasColor || col.hasDimmer) ? `<div class="quick">${col.hasColor ? `<label>Farbe <input type="color" class="fxcolor" value="${col.hex}"></label>` : ''}
+            <label class="lvl">Helligkeit <input type="range" class="fxlevel" min="0" max="255" value="${col.level}"><b>${Math.round(col.level / 2.55)} %</b></label></div>` : ''}
+          <details class="more" ${sf && (col.hasColor || col.hasDimmer) ? '' : 'open'}><summary>Einzelne Kanäle</summary>
           <div class="chans">${Array.from({ length: fx.channels }, (_, ch) => {
             const has = vals.has(ch), v = vals.get(ch) ?? 0;
             return `<label class="${has ? '' : 'unset'}"><span>${esc(chName(fx, ch))}</span><input type="range" min="0" max="255" value="${v}" data-ch="${ch}"><b>${has ? v : '–'}</b></label>`;
-          }).join('')}</div></section>`;
+          }).join('')}</div></details></section>`;
       }).join('') || '<p class="muted">Diese Szene hat noch keine Lampen. Oben eine Lampe hinzufügen.</p>'}`;
   }
 
@@ -88,7 +107,23 @@ export function mountScenes(ctx) {
     }
   }
 
+  // Farbe/Helligkeit: alle passenden Kanäle der Lampe auf einmal (colorValues aus dem DMX Simulator)
+  function applyQuick(section) {
+    const fxId = Number(section.dataset.fx);
+    const fx = fixtures.find((f) => f.id === fxId), sf = fx && simFx(fx);
+    if (!sf) return;
+    const hex = section.querySelector('.fxcolor')?.value || '#ffffff';
+    const level = Number(section.querySelector('.fxlevel')?.value ?? 255);
+    colorValues(sf, hex, level).forEach((v, ch) => {
+      if (v === null || v === undefined) return;
+      queueValue(fxId, ch, v);
+      const r = section.querySelector(`input[type=range][data-ch="${ch}"]`);
+      if (r) { r.value = v; r.nextElementSibling.textContent = v; r.parentElement.classList.remove('unset'); }
+    });
+    const lv = section.querySelector('.lvl b'); if (lv) lv.textContent = Math.round(level / 2.55) + ' %';
+  }
   box.addEventListener('input', (e) => {
+    if (e.target.classList.contains('fxcolor') || e.target.classList.contains('fxlevel')) { if (current) applyQuick(e.target.closest('.scfx')); return; }
     const r = e.target.closest('input[type=range]'); if (!r || !current) return;
     const fx = Number(r.closest('.scfx').dataset.fx);
     r.nextElementSibling.textContent = r.value; r.parentElement.classList.remove('unset');

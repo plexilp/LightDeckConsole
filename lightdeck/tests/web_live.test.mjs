@@ -270,6 +270,15 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testszene')));
   const vals = (await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id)).values;
   assert.ok(vals.some((v) => v.fixture === Number(fxId) && v.channel === 0 && v.value === 200), JSON.stringify(vals));
+  // Farbe wählen: setzt die Farbkanäle der Lampe (Vega Arc: Dimmer, Rot, Grün, Blau, …)
+  if (await page.$(`.scfx[data-fx="${fxId}"] .fxcolor`)) {
+    await page.$eval(`.scfx[data-fx="${fxId}"] .fxcolor`, (e) => { e.value = '#ff0000'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await page.$eval(`.scfx[data-fx="${fxId}"] .fxlevel`, (e) => { e.value = '255'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    await sleep(700);
+    const v2 = (await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id)).values.filter((v) => v.fixture === Number(fxId));
+    const ch = (n) => v2.find((v) => v.channel === n)?.value;
+    assert.deepStrictEqual([ch(0), ch(1), ch(2), ch(3)], [255, 255, 0, 0], 'Dimmer voll, Rot: ' + JSON.stringify(v2));
+  }
   // umbenennen und anspielen
   await page.$eval('#scName', (e) => { e.value = 'Testszene 2'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith('Testszene 2')), { timeout: 5000 });
