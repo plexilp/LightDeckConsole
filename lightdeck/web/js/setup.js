@@ -163,7 +163,8 @@ export function mountSetup(ctx) {
     sub = name;
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
-    if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else load();
+    $('#setupIo').hidden = name !== 'io';
+    if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') loadIo(); else load();
   }
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
 
@@ -216,6 +217,44 @@ export function mountSetup(ctx) {
     try { await api.call('group.delete', { id: group.id }); group = null; } catch (err) { banner(err.message, 'bad'); }
     loadGroups();
   });
+  // ---------------------------------------------------------------- Ein-/Ausgänge
+  let io = null;
+  const lineOptions = (kind, cur) => {
+    const opts = ['<option value="">– keiner –</option>'];
+    for (const p of io.plugins) for (const l of p[kind]) {
+      const v = `${p.name}\u0000${l.line}`;
+      const on = cur && cur.plugin === p.name && cur.line === l.line;
+      opts.push(`<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(p.name)}: ${esc(l.name)}</option>`);
+    }
+    return opts.join('');
+  };
+  async function loadIo() {
+    try {
+      io = await api.call('io.get');
+      const admin = api.can('admin');
+      $('#ioRows').innerHTML = io.universes.map((u) => `<tr data-u="${u.universe}">
+        <td>${u.universe}</td>
+        <td><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="Name"></td>
+        <td><select class="out" ${admin ? '' : 'disabled'} aria-label="Ausgang">${lineOptions('outputs', u.outputs[0])}</select></td>
+        <td><select class="in" ${admin ? '' : 'disabled'} aria-label="Eingang">${lineOptions('inputs', u.input)}</select></td></tr>`).join('');
+      $('#ioInfo').textContent = io.plugins.length ? `${io.plugins.length} Plugins` : 'Keine Ein-/Ausgabe-Plugins gefunden.';
+    } catch (e) { if (e.code !== 'closed') banner('Ein-/Ausgänge: ' + e.message, 'bad'); }
+  }
+  $('#ioRows').addEventListener('change', async (e) => {
+    const tr = e.target.closest('tr[data-u]'); if (!tr) return;
+    const universe = Number(tr.dataset.u);
+    try {
+      if (e.target.classList.contains('uname')) await api.call('io.universe.rename', { universe, name: e.target.value.trim() });
+      else {
+        const [plugin, line] = e.target.value ? e.target.value.split('\u0000') : [null, null];
+        await api.call(e.target.classList.contains('out') ? 'io.output.set' : 'io.input.set', { universe, plugin, line: line === null ? undefined : Number(line) });
+      }
+    } catch (err) { banner(err.message, 'bad'); }
+    loadIo();
+  });
+  $('#ioAdd').onclick = async () => { try { await api.call('io.universe.add', {}); loadIo(); } catch (e) { banner(e.message, 'bad'); } };
+  api.on('io.changed', () => { if (!$('#setupIo').hidden) loadIo(); });
+
   api.on('group.list', () => { if (!$('#setupGroups').hidden) loadGroups(!document.activeElement?.closest('#grEdit')); });
 
   api.on('fixture.list', () => { if (!$('#areaSetup').hidden) load(); });

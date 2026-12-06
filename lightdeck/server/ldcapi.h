@@ -137,6 +137,7 @@ private:
     void watchChaser(Function *f);
     QJsonObject sceneJson(const Function *f) const;
     bool checkRev(const QJsonObject &params, quint32 id, QString &errCode, QString &errMsg) const;
+    QJsonValue dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchProject(Client &client, const QString &method, const QJsonObject &params,
                                QString &errCode, QString &errMsg);
     static QString projectsDir();

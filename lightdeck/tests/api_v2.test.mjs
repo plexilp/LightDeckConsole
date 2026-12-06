@@ -453,6 +453,33 @@ await step('Projekte: speichern unter Namen, Versionen, neu, öffnen, Version ö
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Ein-/Ausgänge: Universes, Plugins, Ausgang setzen und entfernen, Universe anlegen', async () => {
+  const io = (await a.call('io.get')).result;
+  assert.ok(io.universes.length >= 1 && io.universes[0].universe === 1, JSON.stringify(io.universes));
+  const plugin = io.plugins.find((p) => ['Loopback', 'E1.31', 'ArtNet'].includes(p.name) && p.outputs.length);
+  if (plugin) {
+    const r = (await a.call('io.output.set', { universe: 1, plugin: plugin.name, line: 0 })).result;
+    assert.strictEqual(r.universes[0].outputs[0].plugin, plugin.name);
+    assert.strictEqual((await a.call('io.output.set', { universe: 1, plugin: plugin.name, line: 999 })).error.code, 'invalid');
+    const r2 = (await a.call('io.output.set', { universe: 1, plugin: null })).result;
+    assert.deepStrictEqual(r2.universes[0].outputs, []);
+  } else if (process.env.LDC_EXPECT_PLUGINS === '1') assert.fail('keine Ausgabe-Plugins gefunden: ' + io.plugins.map((p) => p.name));
+  else console.log('    (keine Plugins im lokalen Build – Ausgang setzen übersprungen)');
+  assert.strictEqual((await a.call('io.output.set', { universe: 1, plugin: 'GibtsNicht', line: 0 })).error.code, 'notfound');
+  assert.strictEqual((await a.call('io.output.set', { universe: 99, plugin: null })).error.code, 'invalid');
+  const n = io.universes.length;
+  const add = (await a.call('io.universe.add', { name: 'Empore' })).result;
+  assert.deepStrictEqual(add, { universe: n + 1, name: 'Empore' });
+  assert.strictEqual((await a.call('io.universe.rename', { universe: n + 1, name: 'Empore links' })).result.name, 'Empore links');
+  // Rechte: Techniker sieht, ändert nicht
+  await a.call('auth.pin.set', { role: 'technician', pin: '8888' });
+  const t = client(); await t.open; await t.call('auth.login', { pin: '8888' });
+  assert.ok((await t.call('io.get')).result.universes.length > n);
+  assert.strictEqual((await t.call('io.output.set', { universe: 1, plugin: null })).error.code, 'forbidden');
+  t.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

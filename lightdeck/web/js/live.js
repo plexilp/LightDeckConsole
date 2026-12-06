@@ -11,7 +11,7 @@ import { resolveFixtures } from '../sim/groups.js';
 import { parseCommands, describe } from '../sim/voice.js';
 import { AUTO_LAYOUT, SIZES, ACTIONS, FADER_KINDS, createLayout, fnItem, faderItem, labelItem, newPage, normalizeLayouts, itemAction, moveItem } from '../sim/layouts.js';
 import { LdcClient, ROLE_NAMES } from './ldc.js';
-import { loadShow } from './show.js';
+import { loadShow, simulatorExtra, applySimulatorExtra } from './show.js';
 import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
 import { mountLive } from './livearea.js';
@@ -59,6 +59,8 @@ async function reloadShow() {
     try {
       const v = layoutsVersion;
       const { show, extra } = await loadShow(api);
+      // noch nicht gespeicherte Raum-Änderungen nicht verlieren
+      if (roomArea.pending) applySimulatorExtra(show, simulatorExtra(st.show));
       st.show = show;
       if (v === layoutsVersion) st.layouts = normalizeLayouts(extra.layouts || []);
       if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
@@ -792,4 +794,4 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, room: roomArea, stage, dbg: () => ({ savePending, layoutsVersion, editing: st.editing, loading: !!loading }) }; // für Experimente in der Konsole und Tests

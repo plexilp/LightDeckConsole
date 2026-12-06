@@ -17,16 +17,19 @@ export function mountRoom(ctx, getStage) {
   const { api, st, $, esc, banner } = ctx;
   let selected = null;
   let saveTimer = null;
+  let pending = false;   // Änderungen, die noch nicht beim Server sind
   const form = $('#fxForm');
 
   // ---------------------------------------------------------------- Speichern (gebündelt)
   function save() {
+    pending = true;
     clearTimeout(saveTimer);
     $('#roomSaved').textContent = '…';
-    saveTimer = setTimeout(async () => {
+    const mine = saveTimer = setTimeout(async () => {
       st.ownExtraSave = performance.now(); // eigenes Ereignis project.extra nicht als fremde Änderung behandeln
       try {
         await api.call('project.extra.set', { key: 'simulator', value: simulatorExtra(st.show) });
+        if (saveTimer === mine) pending = false; // währenddessen keine neue Änderung
         $('#roomSaved').textContent = 'gespeichert';
       } catch (e) { $('#roomSaved').textContent = ''; banner('Raum nicht gespeichert: ' + e.message, 'bad'); }
     }, 600);
@@ -112,6 +115,8 @@ export function mountRoom(ctx, getStage) {
     select(id) { selected = id; if (id && editor.active) setWhat('lamps'); renderForm(); },
     moved(f) { if (f.id === selected) { for (const k of ['x', 'y', 'z']) { const el = form.elements[k]; if (el && document.activeElement !== el) el.value = round(f[k]); } fillTarget(f); } },
     save,
+    /** true, solange eigene Raum-Änderungen noch nicht gespeichert sind (ein Neuladen übernimmt sie dann) */
+    get pending() { return pending; },
     show(on) {
       if (on) { fillCamPresets(); venueUi.render(); renderForm(); setWhat(editor.active ? 'room' : 'lamps'); }
       else { editor.active = false; editor.clear(); const s = getStage(); if (s.mode === 'plan') s.mode = '3d'; }

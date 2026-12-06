@@ -73,6 +73,20 @@ function stabilize(imp, sim) {
   return { fixtures, functions, groups };
 }
 
+/** Raum und Lampen-Eigenschaften (aus simulatorExtra) auf eine Show übertragen – z. B. noch nicht gespeicherte eigene Änderungen */
+export function applySimulatorExtra(show, sim) {
+  if (sim.venue) show.venue = sim.venue;
+  for (const f of show.fixtures) {
+    const saved = sim.fixtures?.[String(f.qlcId)];
+    if (!saved) continue;
+    for (const k of VISUAL_KEYS) {
+      if (k === 'channels') continue;
+      if (saved[k] === undefined) delete f[k]; else f[k] = saved[k];
+    }
+  }
+  return show;
+}
+
 /** Raum und Lampen-Eigenschaften für den <LightDeck>-Abschnitt (Schlüssel "simulator") */
 export function simulatorExtra(show) {
   const fixtures = {};

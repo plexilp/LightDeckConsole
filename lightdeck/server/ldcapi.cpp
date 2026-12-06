@@ -31,6 +31,9 @@
 #include "qhttpserver/qhttpresponse.h"
 #include "qlcfile.h"
 #include "inputoutputmap.h"
+#include "outputpatch.h"
+#include "inputpatch.h"
+#include "qlcioplugin.h"
 #include "mastertimer.h"
 #include "qlcconfig.h"
 #include "universe.h"
@@ -399,7 +402,9 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
-        { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
+        { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin },
+        { "io.get", Technician }, { "io.output.set", Admin }, { "io.input.set", Admin },
+        { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.extra.get", Guest }, { "project.extra.set", Technician },
     };
@@ -419,6 +424,7 @@ QStringList LdcApi::methodNames() const
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
+                        "io.get", "io.output.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set" };
 }
@@ -436,7 +442,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
-                            { "events", QJsonArray{ "engine.level", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
+                            { "events", QJsonArray{ "engine.level", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
@@ -576,6 +582,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
 
     // --- Einrichten (Techniker): Szenen, Funktionen umbenennen/löschen, Rückgängig
+    if (method.startsWith("io."))
+        return dispatchIo(method, params, errCode, errMsg);
     static const QSet<QString> projectMethods = { "project.files.list", "project.save", "project.versions.list", "project.open",
                                                   "project.new", "project.autostart.set" };
     if (projectMethods.contains(method))
@@ -1026,6 +1034,121 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
         if (f.open(QIODevice::WriteOnly))
             f.write(name.toUtf8());
         return QJsonObject{ { "autostart", name } };
+    }
+    return fail("unknown", "Unbekannte Methode: " + method);
+}
+
+/*********************************************************************
+ * Ein- und Ausgänge (Phase 6): Universes, Ausgänge (USB-DMX, Art-Net, sACN …), Eingänge
+ *********************************************************************/
+
+QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    InputOutputMap *io = m_doc->inputOutputMap();
+    const int count = int(io->universesCount());
+    auto uniFrom = [&](int &out) -> bool {
+        out = int(params.value("universe").toInteger(0)) - 1;
+        if (out < 0 || out >= count) { fail("invalid", "\"universe\" gibt es nicht"); return false; }
+        return true;
+    };
+
+    if (method == "io.get")
+    {
+        QJsonArray unis;
+        const QStringList names = io->universeNames();
+        for (int u = 0; u < count; u++)
+        {
+            Universe *uni = io->universe(quint32(u));
+            QJsonArray outs;
+            for (int i = 0; uni && i < uni->outputPatchesCount(); i++)
+            {
+                const OutputPatch *op = uni->outputPatch(i);
+                if (op != nullptr && op->isPatched())
+                    outs.append(QJsonObject{ { "plugin", op->pluginName() }, { "line", qint64(op->output()) }, { "name", op->outputName() } });
+            }
+            QJsonValue in;
+            const InputPatch *ip = uni ? uni->inputPatch() : nullptr;
+            if (ip != nullptr && ip->isPatched())
+                in = QJsonObject{ { "plugin", ip->pluginName() }, { "line", qint64(ip->input()) }, { "name", ip->inputName() } };
+            unis.append(QJsonObject{ { "universe", u + 1 }, { "name", names.value(u) }, { "outputs", outs }, { "input", in },
+                                     { "passthrough", uni ? uni->passthrough() : false } });
+        }
+        QJsonArray plugins;
+        QStringList all = io->outputPluginNames();
+        for (const QString &p : io->inputPluginNames())
+            if (!all.contains(p))
+                all.append(p);
+        for (const QString &p : all)
+        {
+            QJsonArray outs, ins;
+            int i = 0;
+            for (const QString &l : io->pluginOutputs(p))
+                outs.append(QJsonObject{ { "line", i++ }, { "name", l } });
+            i = 0;
+            for (const QString &l : io->pluginInputs(p))
+                ins.append(QJsonObject{ { "line", i++ }, { "name", l } });
+            plugins.append(QJsonObject{ { "name", p }, { "outputs", outs }, { "inputs", ins } });
+        }
+        return QJsonObject{ { "universes", unis }, { "plugins", plugins } };
+    }
+    if (method == "io.output.set" || method == "io.input.set")
+    {
+        int u = 0;
+        if (!uniFrom(u))
+            return QJsonValue();
+        const bool output = method == "io.output.set";
+        const QJsonValue pv = params.value("plugin");
+        const int index = qBound(0, int(params.value("index").toInt(0)), 15);
+        bool ok;
+        if (pv.isNull() || pv.toString().isEmpty())
+            ok = output ? io->setOutputPatch(quint32(u), KOutputNone, "", "", QLCIOPlugin::invalidLine(), false, index)
+                        : io->setInputPatch(quint32(u), KInputNone, "", "", QLCIOPlugin::invalidLine());
+        else
+        {
+            const QString plugin = pv.toString();
+            const QStringList lines = output ? io->pluginOutputs(plugin) : io->pluginInputs(plugin);
+            const int line = int(params.value("line").toInteger(-1));
+            if (!(output ? io->outputPluginNames() : io->inputPluginNames()).contains(plugin))
+                return fail("notfound", "Plugin nicht gefunden");
+            if (line < 0 || line >= lines.size())
+                return fail("invalid", "\"line\" gibt es bei diesem Plugin nicht");
+            ok = output ? io->setOutputPatch(quint32(u), plugin, "", "", quint32(line), false, index)
+                        : io->setInputPatch(quint32(u), plugin, "", "", quint32(line));
+        }
+        if (!ok)
+            return fail("failed", "Konnte nicht gesetzt werden");
+        io->saveDefaults();
+        m_doc->setModified();
+        broadcast("engine", "io.changed", QJsonValue::Null);
+        QString ec, em;
+        return dispatchIo("io.get", QJsonObject(), ec, em);
+    }
+    if (method == "io.universe.add")
+    {
+        if (!io->addUniverse())
+            return fail("failed", "Universe konnte nicht angelegt werden");
+        io->startUniverses();
+        const int u = int(io->universesCount()) - 1;
+        const QString name = params.value("name").toString().simplified();
+        if (!name.isEmpty())
+            io->setUniverseName(u, name.left(60));
+        m_doc->setModified();
+        broadcast("engine", "io.changed", QJsonValue::Null);
+        return QJsonObject{ { "universe", u + 1 }, { "name", io->universeNames().value(u) } };
+    }
+    if (method == "io.universe.rename")
+    {
+        int u = 0;
+        if (!uniFrom(u))
+            return QJsonValue();
+        const QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        io->setUniverseName(u, name.left(60));
+        m_doc->setModified();
+        broadcast("engine", "io.changed", QJsonValue::Null);
+        return QJsonObject{ { "universe", u + 1 }, { "name", io->universeNames().value(u) } };
     }
     return fail("unknown", "Unbekannte Methode: " + method);
 }

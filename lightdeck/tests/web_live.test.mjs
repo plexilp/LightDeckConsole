@@ -19,7 +19,7 @@ const results = [];
 let page = null;
 const step = async (name, fn) => {
   try { await fn(); results.push(true); console.log('✔', name); } catch (e) {
-    results.push(false); console.log('✘', name, '\n   ', e.message.split('\n')[0]);
+    results.push(false); console.log('✘', name, '\n   ', e.message.split('\n').filter(Boolean).slice(0, 6).join(' | '));
     const f = `/tmp/ldc-fail-${results.length}.png`;
     await page?.screenshot({ path: f }).then(() => console.log('    Bild:', f)).catch(() => {});
   }
@@ -33,6 +33,13 @@ const browser = await puppeteer.launch({
     FONTCONFIG_FILE: os.homedir() + '/chromeroot/fonts.conf' },
 });
 page = await browser.newPage();
+// Rückfragen (prompt/confirm) zentral beantworten: Standard = Vorgabe übernehmen bzw. bestätigen; je Schritt anpassbar
+let dialogAnswer = {};
+page.on('dialog', (d) => {
+  const a = dialogAnswer;
+  const done = d.type() === 'prompt' ? d.accept(a.prompt ?? d.defaultValue()) : (a.confirm === false ? d.dismiss() : d.accept());
+  done.catch(() => {});
+});
 await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
 const sleep = (t) => new Promise((r) => setTimeout(r, t));
 /** Feldwert setzen wie eine Eingabe (input + change), ersetzt den bisherigen Inhalt */
@@ -112,12 +119,11 @@ await step('Layout „Gottesdienst“ wählen, Sprachbefehl als Text', async () 
 await step('„Stimmung speichern“ legt eine Szene an und ins Layout, Rückgängig über das Menü', async () => {
   await page.evaluate(() => window.ldc.api.call('function.start', { id: window.ldc.st.show.functions.find((f) => f.type === 'scene').qlcFid }));
   await sleep(500);
-  const answers = (d) => (d.type() === 'prompt' ? d.accept('Test-Stimmung') : d.dismiss()).catch(() => {});
-  page.on('dialog', answers);
+  dialogAnswer = { prompt: 'Test-Stimmung', confirm: false };
   const before = await page.evaluate(() => window.ldc.st.layouts[0].pages[0].items.length);
   await page.click('#tSnap');
   await page.waitForFunction(() => window.ldc.st.show.functions.some((f) => f.name === 'Test-Stimmung'), { timeout: 8000 });
-  page.off('dialog', answers);
+  dialogAnswer = {};
   await page.waitForFunction((n) => window.ldc.st.layouts[0].pages[0].items.length === n + 1, { timeout: 3000 }, before);
   await page.waitForFunction(() => [...document.querySelectorAll('.pad b')].some((b) => b.textContent === 'Test-Stimmung'), { timeout: 3000 });
   const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Test-Stimmung')));
@@ -135,7 +141,8 @@ await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', a
     const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
     await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), l] });
   });
-  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyTest'), { timeout: 5000 });
+  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyTest'), { timeout: 5000 })
+    .catch(async (e) => { console.log('    DEBUG', JSON.stringify(await page.evaluate(() => window.ldc.dbg()))); throw e; });
   await page.select('#layoutSel', 'lyTest');
   await page.waitForSelector('.pad.lfader[data-item="faAltar"]:not(.missing)', { timeout: 5000 });
   const box = await (await page.$('.pad.lfader[data-item="faAltar"] .track')).boundingBox();
@@ -192,10 +199,10 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
 
 await step('Ablauf im Browser anlegen und bearbeiten (Schritte, Notizen), dann abspielen', async () => {
   await page.click('#areas button[data-area="cue"]');
-  const ok = (d) => (d.type() === 'prompt' ? d.accept('Test-Ablauf') : d.accept()).catch(() => {}); page.on('dialog', ok);
+  dialogAnswer = { prompt: 'Test-Ablauf' };
   await page.click('#cueNew');
   await page.waitForFunction(() => !document.querySelector('#cueEditor').hidden && document.querySelectorAll('#ceRows tr[data-i]').length === 1, { timeout: 5000 });
-  page.off('dialog', ok);
+  dialogAnswer = {};
   await page.click('#ceAdd');
   const scenes = await page.evaluate(() => window.ldc.st.fnList.filter((f) => f.type === 'Scene').slice(0, 2).map((f) => String(f.id)));
   await page.select('#ceRows tr[data-i="0"] select.fn', scenes[0]);
@@ -237,21 +244,23 @@ await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse 
   const id = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.name.startsWith('Saallicht')).id));
   await page.$eval(`#fxRows tr[data-id="${id}"] input.addr`, (e) => { e.value = '500'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address === 500), { timeout: 5000, polling: 300 }, id);
+  await page.waitForFunction((i) => document.querySelector(`#fxRows tr[data-id="${i}"] input.addr`)?.value === '500', { timeout: 5000 }, id);
+  await sleep(300); // Tabelle nach dem Ereignis fixture.changed neu gezeichnet
   // löschen (Rückfrage bestätigen)
-  const ok = (d) => d.accept().catch(() => {}); page.on('dialog', ok);
+  dialogAnswer = {};
   await page.click(`#fxRows button[data-del="${id}"]`);
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: 5000 });
-  page.off('dialog', ok);
+  dialogAnswer = {};
   assert.ok(await page.$eval('#patchPlan', (e) => e.querySelectorAll('.seg').length === 16));
 });
 
 await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert die Szene in der Engine', async () => {
   await page.click('#setupNav button[data-sub="scenes"]');
   await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: 5000 });
-  const ok = (d) => (d.type() === 'prompt' ? d.accept('Testszene') : d.accept()).catch(() => {}); page.on('dialog', ok);
+  dialogAnswer = { prompt: 'Testszene' };
   await page.click('#scNew');
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Testszene', { timeout: 5000 });
-  page.off('dialog', ok);
+  dialogAnswer = {};
   const fxId = await page.$eval('#scAddFx', (s) => s.options[1].value);
   await page.select('#scAddFx', fxId);
   await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range]`, { timeout: 5000 });
@@ -272,16 +281,28 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.click('#setupNav button[data-sub="groups"]');
-  const ok = (d) => (d.type() === 'prompt' ? d.accept('Altar') : d.accept()).catch(() => {}); page.on('dialog', ok);
+  dialogAnswer = { prompt: 'Altar' };
   await page.click('#grNew');
   await page.waitForFunction(() => document.querySelector('#grName')?.value === 'Altar', { timeout: 5000 });
-  page.off('dialog', ok);
+  dialogAnswer = {};
   const ids = await page.$$eval('#grEdit .grfx input', (l) => l.slice(0, 3).map((i) => i.value));
   for (const id of ids.slice(1)) await page.click(`#grEdit .grfx input[value="${id}"]`), await sleep(300);
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altar')?.fixtures.length === 3), { timeout: 5000, polling: 300 });
   await setVal('#grName', 'Altarraum');
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.some((x) => x.name === 'Altarraum')), { timeout: 5000, polling: 300 });
   await page.waitForFunction(() => window.ldc.st.show.groups.some((g) => g.name === 'Altarraum' && g.fixtures.length === 3), { timeout: 5000 });
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="io"]');
+  await page.waitForFunction(() => document.querySelectorAll('#ioRows tr[data-u]').length >= 1, { timeout: 5000 });
+  const n = await page.$$eval('#ioRows tr[data-u]', (l) => l.length);
+  await page.click('#ioAdd');
+  await page.waitForFunction((k) => document.querySelectorAll('#ioRows tr[data-u]').length === k + 1, { timeout: 5000 }, n);
+  await setVal(`#ioRows tr[data-u="${n + 1}"] input.uname`, 'Empore');
+  await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].name === 'Empore'), { timeout: 5000, polling: 300 }, n);
   await page.click('#areas button[data-area="play"]');
 });
 
@@ -318,10 +339,10 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Unsere Kirche'), { timeout: 5000 });
   await page.click('#pjList button[data-start="Unsere Kirche"]');
   await page.waitForFunction(() => document.querySelector('#pjList .ok')?.textContent === 'Start-Projekt', { timeout: 5000 });
-  const ok = (d) => d.accept().catch(() => {}); page.on('dialog', ok);
+  dialogAnswer = {};
   await page.click('#pjList button[data-open="Unsere Kirche"]');
   await page.waitForFunction(() => !document.querySelector('#dlgProjects').open, { timeout: 5000 });
-  page.off('dialog', ok);
+  dialogAnswer = {};
   assert.strictEqual((await page.evaluate(() => window.ldc.api.call('project.info'))).name, 'Unsere Kirche');
   await page.waitForFunction((n) => window.ldc.st.show.fixtures.length === n, { timeout: 8000 }, nFx);
 });
