@@ -16,6 +16,8 @@ export const VISUAL_KEYS = ['x', 'y', 'z', 'mount', 'panRange', 'tiltRange', 'in
   'beamAngle', 'zoomMin', 'zoomMax', 'colorWheel', 'strobeFrom', 'strobeMap', 'cellWidth', 'type', 'channels', 'target', 'standsOn', 'rotation'];
 
 export const fixtureKey = (qlcId) => 'fx' + qlcId;
+/** QLC+-Funktionsart → Art in der Oberfläche für Funktionen ohne Simulator-Gegenstück */
+const OTHER_TYPES = { Collection: 'collection', RGBMatrix: 'matrix', Show: 'show', Audio: 'audio', Video: 'video', Script: 'script', Sequence: 'sequence' };
 export const functionKey = (qlcFid) => 'fn' + qlcFid;
 export const groupKey = (qlcGid) => 'gr' + qlcGid;
 
@@ -24,7 +26,7 @@ export const groupKey = (qlcGid) => 'gr' + qlcGid;
  * @returns {Promise<{show: {fixtures, functions, groups, venue}, extra: object, report: object}>}
  */
 export async function loadShow(api) {
-  const [{ xml }, extra] = await Promise.all([api.call('project.export'), api.call('project.extra.get')]);
+  const [{ xml }, extra, fnList] = await Promise.all([api.call('project.export'), api.call('project.extra.get'), api.call('function.list')]);
   const sim = extra.simulator || {};
   const venue = normalizeVenue(sim.venue || null);
   const defs = new Map();
@@ -36,6 +38,13 @@ export async function loadShow(api) {
   const imp = await importQxw(xml, { loadDef, venue });
   const show = stabilize(imp, sim);
   show.venue = venue;
+  // Funktionsarten, die der Simulator nicht kennt (Kollektion, RGB-Matrix, Show, Audio, Video, Skript, Sequenz):
+  // als einfache Kacheln (Start/Stopp), damit sie in Bedienen und Layouts verfügbar sind
+  const known = new Set(show.functions.map((f) => f.qlcFid));
+  for (const f of fnList) {
+    if (known.has(f.id)) continue;
+    show.functions.push({ id: functionKey(f.id), qlcFid: f.id, type: OTHER_TYPES[f.type] || 'other', qlcType: f.type, name: f.name });
+  }
   return { show, extra, report: imp.report };
 }
 

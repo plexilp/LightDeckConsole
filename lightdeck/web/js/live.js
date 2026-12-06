@@ -23,7 +23,8 @@ import { mountQuick } from './quick.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const KIND = { scene: 'Szene', chaser: 'Chaser', efx: 'Effekt' };
+const KIND = { scene: 'Szene', chaser: 'Chaser', efx: 'Effekt', collection: 'Kollektion', matrix: 'RGB-Matrix', show: 'Show', audio: 'Audio',
+  video: 'Video', script: 'Skript', sequence: 'Sequenz', other: 'Funktion' };
 const PREFS = 'ldc.live.v1';
 const LAYOUT_PREF = 'ldc.live.layout';   // gewähltes Layout je Browser
 const AREA_PREF = 'ldc.area';             // zuletzt gewählter Bereich je Browser

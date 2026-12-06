@@ -451,6 +451,24 @@ await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang absch
   await page.click('#dlgAccess button[value="cancel"]');
 });
 
+await step('Kollektion aus einem QLC+-Projekt erscheint als Kachel und startet ihre Funktionen', async () => {
+  const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE Workspace>\n<Workspace xmlns="http://www.qlcplus.org/Workspace" CurrentWindow="VirtualConsole">
+ <Creator><Name>Q Light Controller Plus</Name><Version>5.4.0</Version><Author>Test</Author></Creator>
+ <Engine><InputOutputMap><Universe Name="Universe 1" ID="0"/></InputOutputMap>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic</Model><Mode>3 Channel</Mode><ID>0</ID><Name>Lampe</Name><Universe>0</Universe><Address>0</Address><Channels>3</Channels></Fixture>
+  <Function ID="0" Type="Scene" Name="Rot"><Speed FadeIn="0" FadeOut="0" Duration="0"/><FixtureVal ID="0">0,255,1,0,2,0</FixtureVal></Function>
+  <Function ID="1" Type="Scene" Name="Blau"><Speed FadeIn="0" FadeOut="0" Duration="0"/><FixtureVal ID="0">0,0,1,0,2,200</FixtureVal></Function>
+  <Function ID="2" Type="Collection" Name="Rot und Blau"><Step Number="0">0</Step><Step Number="1">1</Step></Function>
+ </Engine><VirtualConsole><Frame Caption=""/></VirtualConsole></Workspace>`;
+  await page.evaluate((x) => window.ldc.api.call('project.import', { xml: x }), xml);
+  await page.waitForFunction(() => document.querySelectorAll('.pad[data-id]').length === 3, { timeout: 15000 });
+  if (await page.evaluate(() => window.ldc.st.layoutId !== 'auto')) await page.select('#layoutSel', 'auto');
+  await page.waitForFunction(() => [...document.querySelectorAll('.pad .kind')].some((k) => k.textContent === 'Kollektion'), { timeout: 5000 });
+  await page.click('.pad.collection');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === 2)?.running && l.find((f) => f.id === 0)?.running), { timeout: 5000, polling: 300 });
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+});
+
 await step('Import mit Bibliotheksgerät (andere Schreibweise) und fehlender Definition', async () => {
   const r = await page.evaluate(async () => {
     const { importSimulatorShow } = await import('./js/simimport.js');
