@@ -79,7 +79,7 @@ export function mountScenes(ctx) {
       <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="Name der Szene" maxlength="60">
         <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button>
         <button id="scCapture" title="Die Werte, die gerade an die Lampen dieser Szene gehen (z. B. nach dem Einstellen mit Fadern), übernehmen">⤓ Jetzigen Stand übernehmen</button>
-        <button id="scDel" class="danger">Löschen</button></div>
+        <button id="scDup" title="Kopie unter neuem Namen anlegen">⧉ Duplizieren</button><button id="scDel" class="danger">Löschen</button></div>
       <div class="row times"><label>Einblenden <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>Ausblenden <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
       <div class="row"><select id="scAddFx" aria-label="Lampe hinzufügen"><option value="">＋ Lampe in die Szene …</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
@@ -186,6 +186,10 @@ export function mountScenes(ctx) {
     if (t.id === 'scCapture') {
       if (!confirm(`Die aktuellen Werte der ${current.fixtures.length} Lampen in „${current.name}“ übernehmen? (Rückgängig über ☰)`)) return;
       try { current = await api.call('scene.capture', { id: current.id }); renderEdit(); banner('Stand übernommen.'); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    if (t.id === 'scDup') {
+      try { const c = await api.call('function.duplicate', { id: current.id }); await loadList(false); await open(c.id); banner(`Kopie „${c.name}“ angelegt.`); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     if (t.id === 'scDel') {

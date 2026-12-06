@@ -529,6 +529,25 @@ await step('Einrichten › Zeitpläne: anlegen, Tage und Uhrzeit, Aktion, lösch
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Duplizieren: Szene im Editor und Ablauf im Bereich „Ablauf“', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="scenes"]');
+  await page.waitForSelector('#scList button[data-id]', { timeout: T(5000) });
+  const id = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Palettentest').id));
+  await page.click(`#scList button[data-id="${id}"]`);
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest', { timeout: T(5000) });
+  await page.click('#scDup');
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest (Kopie)', { timeout: T(5000) });
+  await page.click('#areas button[data-area="cue"]');
+  await page.waitForFunction(() => document.querySelector('#cueSel')?.value, { timeout: T(5000) });
+  const before = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Chaser').length));
+  dialogAnswer = { prompt: 'Ablauf Kopie Test' };
+  await page.click('#cueDup');
+  await page.waitForFunction((n) => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Chaser').length === n + 1 && l.some((f) => f.name === 'Ablauf Kopie Test')), { timeout: T(5000), polling: 300 }, before);
+  dialogAnswer = {};
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.click('#setupNav button[data-sub="io"]');

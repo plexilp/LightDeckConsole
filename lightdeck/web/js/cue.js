@@ -121,6 +121,18 @@ export function mountCue(ctx) {
       banner('Ablauf gespeichert.'); setTimeout(() => banner(''), 2500);
     } catch (e) { banner('Speichern: ' + e.message, 'bad'); }
   };
+  $('#cueDup').onclick = async () => {
+    if (!cue) return;
+    const name = prompt('Name der Kopie:', cue.name + ' (Kopie)');
+    if (!name) return;
+    try {
+      const c = await api.call('function.duplicate', { id: cue.id, name });
+      wanted = String(c.id); localStorage.setItem(PREF, wanted);
+      st.fnList = await api.call('function.list');
+      renderSelect(); await load(wanted);
+      banner(`Kopie „${c.name}“ angelegt.`); setTimeout(() => banner(''), 2500);
+    } catch (e) { banner(e.message, 'bad'); }
+  };
   $('#cueNew').onclick = async () => {
     const name = prompt('Name des neuen Ablaufs:', 'Gottesdienst ' + new Date().toLocaleDateString('de-DE'));
     if (!name) return;

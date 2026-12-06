@@ -33,7 +33,7 @@ export function mountEfx(ctx) {
     const step = current.duration >= 4294967294 ? '' : current.duration / 1000;
     ui.edit.innerHTML = `
       <div class="row"><input data-name class="nameinput" value="${esc(current.name)}" maxlength="60" aria-label="Name">
-        <button data-play class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button data-del class="danger">Löschen</button></div>
+        <button data-play class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button data-dup title="Kopie anlegen">⧉ Duplizieren</button><button data-del class="danger">Löschen</button></div>
       <div class="grid2 mxform">
         <label>Form <select data-k="algorithm">${current.algorithms.map((a) => `<option value="${a}" ${a === current.algorithm ? 'selected' : ''}>${FORMS[a] || a}</option>`).join('')}</select></label>
         <label>Dauer einer Runde (s) <input data-speed type="number" min="0.1" step="0.1" value="${step}"></label>
@@ -65,6 +65,10 @@ export function mountEfx(ctx) {
     }
     if (!current) return;
     if (t.hasAttribute('data-play')) { const run = list.find((f) => f.id === current.id)?.running; api.call(run ? 'function.stop' : 'function.start', { id: current.id }).catch((err) => banner(err.message, 'bad')); }
+    if (t.hasAttribute('data-dup')) {
+      try { const c = await api.call('function.duplicate', { id: current.id }); current = { id: c.id }; await loadList(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
     if (t.hasAttribute('data-del')) {
       if (!confirm(`Bewegung „${current.name}“ löschen? (Rückgängig über ☰)`)) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }
@@ -103,7 +107,7 @@ export function mountCollections(ctx) {
     const free = all.filter((f) => f.id !== current.id && !current.functions.includes(f.id));
     ui.edit.innerHTML = `
       <div class="row"><input data-name class="nameinput" value="${esc(current.name)}" maxlength="60" aria-label="Name">
-        <button data-play class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button data-del class="danger">Löschen</button></div>
+        <button data-play class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button data-dup title="Kopie anlegen">⧉ Duplizieren</button><button data-del class="danger">Löschen</button></div>
       <ol class="cuelist">${current.functions.map((id, i) => `<li><span class="n">${i + 1}</span><span><b>${esc(nameOf(id))}</b></span><span><button data-rm="${id}" title="entfernen">✕</button></span></li>`).join('') || '<li class="muted">Noch leer.</li>'}</ol>
       <div class="row"><select data-add><option value="">＋ Funktion hinzufügen …</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>`;
   }
@@ -119,6 +123,10 @@ export function mountCollections(ctx) {
     if (!current) return;
     if (t.dataset.rm) set(current.functions.filter((id) => id !== Number(t.dataset.rm)));
     if (t.hasAttribute('data-play')) { const run = list.find((f) => f.id === current.id)?.running; api.call(run ? 'function.stop' : 'function.start', { id: current.id }).catch((err) => banner(err.message, 'bad')); }
+    if (t.hasAttribute('data-dup')) {
+      try { const c = await api.call('function.duplicate', { id: current.id }); current = { id: c.id }; await loadList(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
     if (t.hasAttribute('data-del')) {
       if (!confirm(`Kollektion „${current.name}“ löschen?`)) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }

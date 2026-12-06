@@ -44,6 +44,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include "sequence.h" // LightDeck Console: function.clone
 #include "uimanager.h"
 #include "simpledesk.h"
 #include "showmanager.h"
@@ -1163,6 +1164,39 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
             result["error"] = QStringLiteral("Funktion konnte nicht angelegt werden");
         else
             result["id"] = id;
+    }
+    else if (op == "function.clone")
+    {
+        // wie FunctionManager::cloneFunctions, aber für eine bestimmte Funktion und mit eigenem Namen
+        Function *func = m_doc->function(args.value("id").toUInt());
+        Function *copy = func ? func->createCopy(m_doc, false) : nullptr;
+        if (copy == nullptr)
+        {
+            result["error"] = QStringLiteral("Funktion konnte nicht kopiert werden");
+            return;
+        }
+        copy->setName(args.value("name").toString());
+        if (m_doc->addFunction(copy) == false)
+        {
+            delete copy;
+            result["error"] = QStringLiteral("Funktion konnte nicht kopiert werden");
+            return;
+        }
+        if (func->type() == Function::SequenceType)
+        {
+            Sequence *sequence = qobject_cast<Sequence *>(copy);
+            Function *scene = m_doc->function(sequence->boundSceneID());
+            Function *sceneCopy = scene ? scene->createCopy(m_doc) : nullptr;
+            if (sceneCopy != nullptr)
+            {
+                sequence->setBoundSceneID(sceneCopy->id());
+                Tardis::instance()->enqueueAction(Tardis::FunctionCreate, sceneCopy->id(), QVariant(),
+                                                  Tardis::instance()->actionToByteArray(Tardis::FunctionCreate, sceneCopy->id()));
+            }
+        }
+        Tardis::instance()->enqueueAction(Tardis::FunctionCreate, copy->id(), QVariant(),
+                                          Tardis::instance()->actionToByteArray(Tardis::FunctionCreate, copy->id()));
+        result["id"] = copy->id();
     }
     else if (op == "function.delete")
     {

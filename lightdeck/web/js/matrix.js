@@ -45,7 +45,7 @@ export function mountMatrix(ctx) {
     const step = current.duration >= 4294967294 ? '' : current.duration / 1000;
     el.innerHTML = `
       <div class="row"><input id="mxName" value="${esc(current.name)}" maxlength="60" aria-label="Name">
-        <button id="mxPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button id="mxDel" class="danger">Löschen</button></div>
+        <button id="mxPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button id="mxDup" title="Kopie anlegen">⧉ Duplizieren</button><button id="mxDel" class="danger">Löschen</button></div>
       <div class="grid2 mxform">
         <label>1. Gruppe <select id="mxGroup"><option value="">– wählen –</option>${groups.map((g) => `<option value="${g.id}" ${g.id === current.group ? 'selected' : ''}>${esc(g.name)} (${g.fixtures.length})</option>`).join('')}</select></label>
         <label>2. Muster <select id="mxAlgo">${algoOptions()}</select></label>
@@ -77,6 +77,10 @@ export function mountMatrix(ctx) {
     }
     if (!current) return;
     if (t.id === 'mxPlay') { const run = list.find((f) => f.id === current.id)?.running; api.call(run ? 'function.stop' : 'function.start', { id: current.id }).catch((err) => banner(err.message, 'bad')); return; }
+    if (t.id === 'mxDup') {
+      try { const c = await api.call('function.duplicate', { id: current.id }); current = { id: c.id }; await loadList(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
     if (t.id === 'mxDel') {
       if (!confirm(`RGB-Muster „${current.name}“ löschen? (Rückgängig über ☰)`)) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }

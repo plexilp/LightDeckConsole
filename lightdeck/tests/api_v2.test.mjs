@@ -688,12 +688,32 @@ await step('Zeitpläne: zur Uhrzeit des Geräts starten, anderer Wochentag nicht
     { id: 'x2', name: 'Anderer Tag', enabled: true, days: [other], time: hhmm, action: 'start', function: 1 },
     { id: 'x3', name: 'Aus', enabled: false, days: [], time: hhmm, action: 'start', function: 1 }] });
   assert.ok(await a.until((e) => e.event === 'schedule.fired' && e.data.id === 'x1', 8000), 'Ereignis schedule.fired');
-  const run = (await a.call('function.list')).result.filter((f) => f.running).map((f) => f.id);
+  // der Start läuft über den MasterTimer: kurz warten, bis die Funktion als laufend gemeldet wird
+  let run = [];
+  for (let i = 0; i < 20 && !run.length; i++) { await sleep(100); run = (await a.call('function.list')).result.filter((f) => f.running).map((f) => f.id); }
+  await sleep(600); // x2/x3 hätten inzwischen auch gefeuert
+  run = (await a.call('function.list')).result.filter((f) => f.running).map((f) => f.id);
   assert.deepStrictEqual(run, [0], 'nur der passende Zeitplan');
   await a.call('function.stopAll'); await sleep(1500);
   assert.ok(!(await a.call('function.list')).result.some((f) => f.running), 'nicht erneut am selben Tag');
   assert.ok((await a.call('system.log')).result.entries.some((e) => e.user === 'Zeitplan' && /Jetzt an/.test(e.detail)));
   await a.call('project.extra.set', { key: 'schedules', value: null });
+});
+
+await step('Duplizieren: Szene mit Werten kopieren, Name automatisch, Rückgängig', async () => {
+  const sc = (await a.call('scene.create', { name: 'Original' })).result;
+  await a.call('scene.values.set', { id: sc.id, values: [{ fixture: 0, channel: 0, value: 77 }] });
+  const c1 = (await a.call('function.duplicate', { id: sc.id })).result;
+  assert.deepStrictEqual([c1.name, c1.type], ['Original (Kopie)', 'Scene']);
+  const v = (await a.call('scene.get', { id: c1.id })).result.values;
+  assert.deepStrictEqual(v.map((x) => [x.fixture, x.channel, x.value]), [[0, 0, 77]]);
+  assert.strictEqual((await a.call('function.duplicate', { id: sc.id })).result.name, 'Original (Kopie 2)');
+  assert.strictEqual((await a.call('function.duplicate', { id: sc.id, name: 'Original' })).error.code, 'invalid');
+  const named = (await a.call('function.duplicate', { id: sc.id, name: 'Weihnachten' })).result;
+  await a.call('project.undo'); await sleep(300);
+  assert.ok(!(await a.call('function.list')).result.some((f) => f.id === named.id), 'Rückgängig entfernt die Kopie');
+  assert.strictEqual((await a.call('function.duplicate', { id: 9999 })).error.code, 'notfound');
+  await a.call('project.import', { xml: qxw }); await sleep(2000); // Testprojekt für die folgenden Schritte
 });
 
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {

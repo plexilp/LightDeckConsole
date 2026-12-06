@@ -440,7 +440,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "group.create", Technician }, { "group.update", Technician }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
-        { "function.rename", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
+        { "function.rename", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
@@ -469,7 +469,7 @@ QStringList LdcApi::methodNames() const
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
                         "group.list", "group.create", "group.update", "group.delete",
-                        "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.delete",
+                        "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.duplicate", "function.delete",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
@@ -720,7 +720,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                 "group.list", "group.create", "group.update", "group.delete" };
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
-    static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename",
+    static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.duplicate",
                                                "function.delete", "function.speed.set", "chaser.create", "chaser.steps.set",
                                                "project.undo", "project.redo" };
     if (editMethods.contains(method))
@@ -1859,6 +1859,29 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         TardisGroup undoStep;
         applyValues(scene, vals);
         return sceneJson(scene);
+    }
+    if (method == "function.duplicate")
+    {
+        // Kopie unter neuem Namen (Standard: „<Name> (Kopie)“, bei Bedarf mit Nummer)
+        Function *f = m_doc->function(quint32(params.value("id").toInteger(-1)));
+        if (f == nullptr)
+            return fail("notfound", "Funktion nicht gefunden");
+        QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+        {
+            name = f->name() + " (Kopie)";
+            for (int n = 2; m_doc->functionByName(name) != nullptr; n++)
+                name = QStringLiteral("%1 (Kopie %2)").arg(f->name()).arg(n);
+        }
+        else if (m_doc->functionByName(name) != nullptr)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        TardisGroup undoStep;
+        QVariantMap res;
+        emit requestAppAction("function.clone", QVariantMap{ { "id", f->id() }, { "name", name } }, res);
+        if (res.contains("error"))
+            return fail("failed", res.value("error").toString());
+        const Function *copy = m_doc->function(res.value("id").toUInt());
+        return QJsonObject{ { "id", qint64(copy->id()) }, { "name", copy->name() }, { "type", copy->typeString() } };
     }
     if (method == "function.rename")
     {
