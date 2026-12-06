@@ -100,6 +100,25 @@ await step('Layout „Gottesdienst“ wählen, Sprachbefehl als Text', async () 
   assert.strictEqual(running, 0);
 });
 
+await step('„Stimmung speichern“ legt eine Szene an und ins Layout, Rückgängig über das Menü', async () => {
+  await page.evaluate(() => window.ldc.api.call('function.start', { id: window.ldc.st.show.functions.find((f) => f.type === 'scene').qlcFid }));
+  await sleep(500);
+  const answers = (d) => (d.type() === 'prompt' ? d.accept('Test-Stimmung') : d.dismiss());
+  page.on('dialog', answers);
+  const before = await page.evaluate(() => window.ldc.st.layouts[0].pages[0].items.length);
+  await page.click('#tSnap');
+  await page.waitForFunction(() => window.ldc.st.show.functions.some((f) => f.name === 'Test-Stimmung'), { timeout: 8000 });
+  page.off('dialog', answers);
+  await page.waitForFunction((n) => window.ldc.st.layouts[0].pages[0].items.length === n + 1, { timeout: 3000 }, before);
+  await page.waitForFunction(() => [...document.querySelectorAll('.pad b')].some((b) => b.textContent === 'Test-Stimmung'), { timeout: 3000 });
+  const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Test-Stimmung')));
+  const vals = (await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), sc.id)).values;
+  assert.ok(vals.some((v) => v.value > 0), 'aufgenommene Werte');
+  await page.click('#tMenu'); await page.click('#menu button[data-m="undo"]');
+  await page.waitForFunction(() => !window.ldc.st.show.functions.some((f) => f.name === 'Test-Stimmung'), { timeout: 8000 });
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+});
+
 await step('Bereich „Ablauf“: Chaser wählen, Start und Weiter schalten in der Engine', async () => {
   await page.click('#areas button[data-area="cue"]');
   await page.waitForFunction(() => !document.querySelector('#areaCue').hidden && document.querySelectorAll('#cueList li[data-step]').length > 0, { timeout: 5000 });

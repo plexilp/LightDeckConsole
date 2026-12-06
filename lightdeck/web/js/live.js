@@ -168,6 +168,7 @@ function renderLayoutBar() {
   $('#editBar').hidden = !st.editing;
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').hidden = !canSetup();
+  $('#tSnap').hidden = !canSetup();
 }
 
 // ------------------------------------------------------------------ Pads
@@ -445,6 +446,31 @@ $('#dlgLabel').addEventListener('close', () => {
   editItem.text = $('#lbText').value.trim() || editItem.text; saveLayouts(); buildPads();
 });
 
+// ------------------------------------------------------------------ Stimmung als Szene speichern (ab Techniker)
+/** Nimmt die Werte, die gerade an die Lampen gehen (vor Master/Blackout), als neue Szene – alle leuchtenden Lampen
+ *  oder nur eine Gruppe – und legt sie ins geöffnete Layout. */
+async function snapshotScene() {
+  if (!canSetup()) { askLogin(); return; }
+  const name = prompt('Name der neuen Szene:', 'Stimmung ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+  if (!name) return;
+  let fixtures = [];
+  const groups = (st.show.groups || []).filter((g) => g.fixtures.length);
+  if (groups.length && confirm('Nur die Lampen einer Gruppe übernehmen?\n(Abbrechen = alle leuchtenden Lampen)')) {
+    const pick = prompt('Gruppe:\n' + groups.map((g, i) => `${i + 1} = ${g.name}`).join('\n'), '1');
+    const g = groups[+pick - 1];
+    if (g) fixtures = st.show.fixtures.filter((f) => g.fixtures.includes(f.id)).map((f) => f.qlcId);
+  }
+  try {
+    const scene = await api.call('scene.create', { name, capture: { fixtures } });
+    await reloadShow();
+    const page = curPage();
+    if (page) { page.items.push(fnItem('fn' + scene.id, { label: name })); saveLayouts(); buildPads(); }
+    banner(`Szene „${name}“ gespeichert (${new Set(scene.values.map((v) => v.fixture)).size} Lampen)${page ? ' und ins Layout gelegt' : ''}. Rückgängig über ☰.`);
+    setTimeout(() => banner(''), 5000);
+  } catch (e) { banner('Speichern fehlgeschlagen: ' + e.message, 'bad'); }
+}
+$('#tSnap').onclick = snapshotScene;
+
 // ------------------------------------------------------------------ Master, Blackout, Alles aus
 const fader = { value: 255, dragging: false, lastSent: 0, timer: null };
 function vertical() { const r = $('#fader').getBoundingClientRect(); return r.height >= r.width; }
@@ -637,6 +663,9 @@ $('#menu').addEventListener('click', async (e) => {
   if (!m) return;
   $('#menu').hidden = true;
   if (m === 'import') $('#importFile').click();
+  if (m === 'undo' || m === 'redo') {
+    try { await api.call(m === 'undo' ? 'project.undo' : 'project.redo'); banner(m === 'undo' ? 'Rückgängig gemacht.' : 'Wiederholt.'); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+  }
   if (m === 'save') {
     try { const r = await api.call('project.save'); banner('Projekt gespeichert: ' + r.path); setTimeout(() => banner(''), 4000); } catch (err) { banner('Speichern: ' + err.message, 'bad'); }
   }
