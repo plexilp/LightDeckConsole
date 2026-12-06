@@ -5,10 +5,10 @@
 > Ziel: QLC+ 5 bekommt eine **deutlich erweiterte Web-Schnittstelle (API v2)** und eine **neue, einsteigerfreundliche Weboberfläche**.
 > Damit lässt sich alles im Browser bedienen, einrichten und live verfolgen: von jedem Handy, Tablet oder PC im WLAN, ohne App und ohne
 > Zusatzserver. Der **DMX Simulator** (3D-Bühne/Raum, Planung ohne Hardware) wird Teil davon. Die schnittstellennahen Änderungen
-> werden als **Pull Requests an QLC+** angeboten.
+> werden so gebaut, dass sie sich **später** als Pull Requests an QLC+ anbieten lassen. Ein PR ist vorerst nicht geplant (Abschnitt 9).
 >
-> Stand: 2026-12-06 · Basis: QLC+ 5 (`master` von mcallegari/qlcplus, zuletzt 5.3.1) · Zielplattform: Raspberry Pi und Linux-Rechner ·
-> Status: **Konzept – wartet auf Freigabe der Phasen**
+> Stand: 2026-12-06 (2) · Basis: QLC+ 5 (`master` von mcallegari/qlcplus, zuletzt 5.3.1) · Zielplattform: **Raspberry Pi 64-Bit ohne Bildschirm** und Linux-Rechner ·
+> Status: **Entscheidungen getroffen (Abschnitt 13), Phase 0 läuft**
 
 ---
 
@@ -176,7 +176,7 @@ Aufbauend auf der vorhandenen Web-Anmeldung von QLC+ (`-wa`, Stufen) bekommt die
 
 | Rolle | darf |
 |---|---|
-| **Gast** (ohne Anmeldung, abschaltbar) | Live-Ansicht ansehen |
+| **Gast** (ohne Anmeldung; **standardmäßig an**, abschaltbar) | Live-Ansicht ansehen |
 | **Bediener** | Layouts bedienen, Szenen starten/stoppen, Master, Blackout, Sprachbefehle |
 | **Techniker** | zusätzlich Einrichten: Geräte, Szenen, Chaser, Effekte, Gruppen, Raum, Layouts; Projekt speichern |
 | **Admin** | zusätzlich Ein-/Ausgänge, Benutzer, System, Projekte öffnen/ersetzen, Neustart |
@@ -326,8 +326,8 @@ Der DMX Simulator bleibt als Repo erhalten (Archiv bzw. Planungswerkzeug ohne QL
   - Weboberflächen-Tests (Chromium) und API-Tests gegen das gebaute QLC+ (headless, offscreen).
 - **Pakete:** `.deb` für Raspberry Pi OS (Bookworm, arm64) und Debian/Ubuntu (amd64), AppImage. Später eine eigene Paketquelle, damit
   `apt upgrade` Updates bringt.
-- **Betrieb auf dem Pi:**
-  - systemd-Dienst `lightdeck-console` (QLC+ headless mit `-w --openlast`, ohne Bildschirm) oder mit Desktop.
+- **Betrieb auf dem Pi (64-Bit, ohne Bildschirm – so läuft es bei euch):**
+  - systemd-Dienst `lightdeck-console`: QLC+ headless mit `-w --openlast --no3d` und Qt `offscreen`. Das ist in dieser Umgebung schon so erprobt.
   - mDNS-Name `lightdeck.local`.
   - Bedienung im Browser unter `http://lightdeck.local:9999/app/`.
 - **Upstream-Pflege:** `master` folgt mcallegari/qlcplus. Unsere Arbeit liegt auf `develop`. Neue QLC+-Versionen werden nach `develop`
@@ -338,6 +338,9 @@ Der DMX Simulator bleibt als Repo erhalten (Archiv bzw. Planungswerkzeug ohne QL
 ---
 
 ## 9. Upstream-Strategie (Pull Requests an QLC+)
+
+**Stand (Entscheidung 2026-12-06): vorerst kein Pull Request und keine Anfrage beim Maintainer – „erst später vielleicht“.** Die folgenden
+Punkte gelten, wenn es so weit ist. Bis dahin bauen wir so, dass ein PR jederzeit möglich bleibt (kleine, gebündelte C++-Änderungen, Stil von QLC+).
 
 1. **Erst fragen, dann bauen:** Kurzes Issue bzw. Forumsbeitrag beim Maintainer (Massimo Callegari) mit dem Vorschlag API v2 (JSON, Ereignisse,
    Projekt speichern/exportieren, Funktionen bearbeiten). Es gibt dort schon den Wunsch nach mehr Web-Funktionen (z. B. Issue #1879).
@@ -360,7 +363,7 @@ Jede Phase endet mit einem installierbaren Build aus der CI und Tests. Freigabe 
 
 | Phase | Inhalt | Ergebnis |
 |---|---|---|
-| **0 Fork einrichten** | Fork, `develop`, README-Hinweis, CI für Linux x86_64 + arm64 (Pi) grün, lokaler Build der benötigten Teile, Headless-Test | eigener Build läuft auf dem Pi |
+| **0 Fork einrichten** | Fork, `develop`, README-Hinweis, CI für Linux x86_64 + **arm64-Debian-Paket für Raspberry Pi OS (Bookworm, ohne Bildschirm)** grün, lokaler Build der benötigten Teile, Headless-Test (Qt `offscreen`, `--no3d`) | eigener Build läuft auf dem Pi |
 | **1 API v2 Grundlagen** | `/api/v2` (JSON, Anfrage/Antwort, Ereignisse, Abo), `system.info/capabilities`, Rollen auf Basis `-wa`, `function.list/start/stop`, `engine.blackout/grandmaster`, `universe`-Ereignisse, Projekt `export/save`; Prüfung des `<LightDeck>`-Abschnitts | erste Fähigkeiten, die die alte API nicht hat |
 | **2 Weboberfläche „Bedienen & Live“** | DMX-Simulator-Oberfläche nach `/app/` übernehmen und auf API v2 umstellen: Layouts, Master, Blackout, Sprachbefehle, Raumbild live, Lampenliste, Diagnose | Bedienen im Browser ohne Node-Server |
 | **3 Einrichten I** | API: `fixture.*`, `library.*`, `group.*`, `scene.*`, `function.add/update` (Szene, Chaser, EFX, Kollektion); Oberfläche: Patch, Szenen, Chaser, Effekte, Gruppen, Generator – alles ohne Projekt-Neuladen | Show im Browser bauen, live wirksam |
@@ -369,7 +372,7 @@ Jede Phase endet mit einem installierbaren Build aus der CI und Tests. Freigabe 
 | **6 Ein-/Ausgänge & System** | `io.*`, Benutzer/Rollen/PIN/QR, Netzwerk, Start-Projekt, Protokoll, mDNS | Pi komplett im Browser verwalten |
 | **7 Komfort** | Ablauf/Cue-Liste, Kiosk-Modus, Paletten, RGB-Matrix-Editor, eigene Gerätedefinitionen im Browser, HTTPS-Anleitung, Zeitpläne | |
 | **8 Pakete & Betrieb** | `.deb` für Pi/Debian, systemd-Dienst, Paketquelle, Docker-Image, Anleitung für eure Kirche | Installation per `apt` |
-| **parallel: Upstream** | Issue beim Maintainer (vor Phase 1 abgestimmt), danach PRs gemäß Abschnitt 9 | |
+| **später, optional: Upstream** | erst nach ausdrücklicher Entscheidung: Anfrage beim Maintainer, dann PRs gemäß Abschnitt 9 | |
 
 ---
 
@@ -394,8 +397,16 @@ Jede Phase endet mit einem installierbaren Build aus der CI und Tests. Freigabe 
 - **Eigener `<LightDeck>`-Abschnitt in der `.qxw`:** Prüfen, ob QLC+ ihn beim Speichern verwirft. Falls ja, Layouts in einer Nebendatei neben dem
   Projekt ablegen oder den Abschnitt Upstream vorschlagen.
 - **Upstream-Annahme:** offen. Der Fork funktioniert auch ohne Übernahme.
-- **Offene Entscheidungen:**
-  1. Welche Raspberry-Pi-Modelle und welches Betriebssystem (Raspberry Pi OS 64-Bit Bookworm?) laufen bei euch, mit Bildschirm oder ohne?
-  2. Soll das Issue/der Vorschlag an QLC+ von deinem GitHub-Konto kommen (öffentlich)?
-  3. Gastzugang ohne Anmeldung (nur ansehen) standardmäßig an oder aus?
-  4. Reihenfolge nach Phase 2: zuerst „Einrichten“ (3) oder zuerst „Raum & Bühne“ (4)?
+
+---
+
+## 13. Entscheidungen
+
+| Datum | Frage | Entscheidung |
+|---|---|---|
+| 2026-12-06 | Name | „LightDeck Console“, Repo `plexilp/LightDeckConsole`, als Fork von QLC+ gekennzeichnet (kein „QLC+“ im Namen) |
+| 2026-12-06 | Plattform | Raspberry Pi **64-Bit, ohne Bildschirm** (headless); zusätzlich Linux-Rechner |
+| 2026-12-06 | DMX Simulator | wird in den Fork integriert |
+| 2026-12-06 | Pull Request an QLC+ | **vorerst nicht**, erst später vielleicht. Bis dahin PR-fähig bauen |
+| 2026-12-06 | Gastzugang (nur ansehen) | **standardmäßig an** (abschaltbar) |
+| 2026-12-06 | Reihenfolge nach Phase 2 | **erst Einrichten (3), dann Raum & Bühne (4)**: Ohne Geräte und Szenen gibt es im Raum nichts zu platzieren, das Raumbild läuft in Phase 2 schon mit vorhandenen Positionen, und Einrichten ist der größere Gewinn gegenüber der heutigen QLC+-Weboberfläche |
