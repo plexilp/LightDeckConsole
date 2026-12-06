@@ -1,0 +1,32 @@
+# LightDeck Console: Docker-Image bauen und kurz testen (manuell oder bei Änderungen an lightdeck/docker/).
+# Das Image wird nicht veröffentlicht – auf dem Server baut es Portainer aus dem Repo (lightdeck/docker/docker-compose.yml).
+name: LightDeck – Docker-Image
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [develop]
+    paths: ['lightdeck/docker/**', '.dockerignore']
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  image:
+    name: Image bauen und starten (amd64)
+    runs-on: ubuntu-24.04
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+      - name: Bauen
+        run: docker build -f lightdeck/docker/Dockerfile -t lightdeck-console:test .
+      - name: Starten und prüfen
+        run: |
+          docker run -d --name ldc -p 9999:9999 lightdeck-console:test
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:9999/app/ > /tmp/app.html && break; sleep 1; done
+          grep -q "LightDeck Console" /tmp/app.html || { docker logs ldc | tail -50; exit 1; }
+          docker logs ldc 2>&1 | grep -q "Admin-Konto angelegt" || { echo "kein Admin-Konto im Protokoll"; docker logs ldc | tail -50; exit 1; }
+          docker exec ldc test -s /home/lightdeck/.qlcplus/lightdeck-first-login.txt
+          docker image ls lightdeck-console:test
+          echo "Image läuft, Weboberfläche antwortet"

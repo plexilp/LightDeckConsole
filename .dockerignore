@@ -1,0 +1,7 @@
+# LightDeck Console: für lightdeck/docker/Dockerfile unnötige Dateien
+.git
+**/node_modules
+lightdeck/tests/node_modules
+build*
+obj-*
+debian/.debhelper

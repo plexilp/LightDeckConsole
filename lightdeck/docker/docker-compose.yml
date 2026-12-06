@@ -1,0 +1,33 @@
+# LightDeck Console (Fork von QLC+) auf dem Server, z. B. mit Portainer:
+#   Stacks → Add stack → Repository: https://github.com/plexilp/LightDeckConsole, Reference refs/heads/develop
+#   (bzw. später main), Compose path: lightdeck/docker/docker-compose.yml
+#
+# Weboberfläche: http://<server>:9060/app/ – nur lokal gebunden, für Caddy auf dem Host z. B.:
+#   licht.example.org {
+#       reverse_proxy 127.0.0.1:9060
+#   }
+# Erstes Admin-Passwort: im Protokoll des Containers (Portainer → Container → Logs) oder
+#   docker exec lightdeck-console cat /home/lightdeck/.qlcplus/lightdeck-first-login.txt
+#
+# Ausgabe an die Lampen:
+#   - Art-Net/sACN über das Netzwerk: die Ausgabe geht an das Netz des Containers. Soll sie ins Hausnetz
+#     (z. B. an einen Art-Net-Knoten), statt "ports" besser "network_mode: host" verwenden (dann Port 9999 direkt).
+#   - USB-DMX-Adapter am Server: unter "devices" eintragen (z. B. /dev/ttyUSB0 oder /dev/bus/usb).
+services:
+  lightdeck:
+    build:
+      context: ../..
+      dockerfile: lightdeck/docker/Dockerfile
+    container_name: lightdeck-console
+    restart: unless-stopped
+    environment:
+      TZ: Europe/Berlin
+    volumes:
+      - lightdeck-data:/home/lightdeck/.qlcplus
+    ports:
+      - "127.0.0.1:${LIGHTDECK_PORT:-9060}:9999"
+    # devices:
+    #   - /dev/ttyUSB0:/dev/ttyUSB0
+
+volumes:
+  lightdeck-data:
