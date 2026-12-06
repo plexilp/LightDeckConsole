@@ -17,6 +17,7 @@ import { mountCue } from './cue.js';
 import { mountLive } from './livearea.js';
 import { mountSetup } from './setup.js';
 import { mountProjects } from './projects.js';
+import { mountRoom } from './room.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -70,6 +71,7 @@ async function reloadShow() {
       buildPads();
       await cueArea.refresh();
       liveArea.refresh();
+      roomArea.refresh();
     } catch (e) {
       if (e.code !== 'closed') banner('Show konnte nicht geladen werden: ' + e.message, 'bad');
     }
@@ -630,14 +632,17 @@ const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
 const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
+const roomArea = mountRoom(ctx, () => stage);
 function showArea(area) {
-  if (!['play', 'cue', 'live', 'setup'].includes(area)) area = 'play';
-  if (area === 'setup' && !canSetup()) area = 'play';
+  if (!['play', 'cue', 'live', 'setup', 'room'].includes(area)) area = 'play';
+  if ((area === 'setup' || area === 'room') && !canSetup()) area = 'play';
   st.area = area; localStorage.setItem(AREA_PREF, area);
   for (const b of document.querySelectorAll('#areas button')) b.classList.toggle('on', b.dataset.area === area);
   $('#areaPlay').hidden = area !== 'play'; $('#areaCue').hidden = area !== 'cue'; $('#areaLive').hidden = area !== 'live';
-  $('#areaSetup').hidden = area !== 'setup';
-  document.body.classList.remove('area-play', 'area-cue', 'area-live', 'area-setup'); document.body.classList.add('area-' + area);
+  $('#areaSetup').hidden = area !== 'setup'; $('#areaRoom').hidden = area !== 'room';
+  document.body.classList.remove('area-play', 'area-cue', 'area-live', 'area-setup', 'area-room'); document.body.classList.add('area-' + area);
+  roomArea.show(area === 'room');
+  stage.opts.labels = area === 'room'; stage.opts.grid = area === 'room';
   if (area === 'setup') setupArea.show();
   if (area !== 'play' && st.editing) { st.editing = false; buildPads(); }
   liveArea.show(area === 'live');
@@ -678,7 +683,7 @@ function applyRole() {
   document.body.classList.toggle('readonly', !canOperate());
   for (const el of document.querySelectorAll('[data-role]')) el.hidden = !online() || !api.can(el.dataset.role);
   if (!canSetup() && st.editing) st.editing = false;
-  if (st.area === 'setup' && !canSetup()) showArea('play');
+  if ((st.area === 'setup' || st.area === 'room') && !canSetup()) showArea('play');
 }
 
 // ------------------------------------------------------------------ Menü: Import, Speichern
@@ -744,6 +749,7 @@ api.on('group.list', scheduleReload);
 api.on('project.state', scheduleReload);
 api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing)) return; // eigene Änderung
+  if (d.key === 'simulator' && performance.now() - (st.ownExtraSave || 0) < 3000) return; // eigene Raum-Änderung
   if (d.key === 'layouts') {
     const v = ++layoutsVersion;
     api.call('project.extra.get', { key: 'layouts' }).then((r) => { if (v === layoutsVersion) { st.layouts = normalizeLayouts(r.value || []); buildPads(); } }).catch(() => {});
@@ -763,12 +769,19 @@ api.on('universe.values', (d) => {
 });
 
 // ------------------------------------------------------------------ Bühne
+// Bühne: überall Live-Ansicht, im Bereich „Raum“ bearbeitbar (Lampen ziehen, Raum-Editor im Grundriss)
 const stage = new StageView($('#stage'), {
-  readOnly: true, selected: null, conflicts: new Set(),
+  get readOnly() { return st.area !== 'room' || !canSetup(); },
+  get selected() { return st.area === 'room' ? roomArea.selected : null; },
+  conflicts: new Set(),
   get show() { return st.show; },
   get store() { return st.store; },
   get blackout() { return st.blackout; },
-  fixture: (id) => st.show.fixtures.find((f) => f.id === id), select() {}, onFixtureMoved() {}, save() {},
+  get roomEdit() { return roomArea.editor; },
+  fixture: (id) => st.show.fixtures.find((f) => f.id === id),
+  select(id) { if (st.area === 'room') roomArea.select(id); },
+  onFixtureMoved(f) { roomArea.moved(f); },
+  save() { if (st.area === 'room') roomArea.save(); },
 });
 stage.opts.labels = false; stage.opts.grid = false; stage.opts.haze = 0.6;
 
@@ -779,4 +792,4 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
 requestAnimationFrame(loop);
-window.ldc = { api, st }; // für Experimente in der Konsole
+window.ldc = { api, st, room: roomArea, stage }; // für Experimente in der Konsole und Tests

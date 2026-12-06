@@ -21,6 +21,7 @@
       <button data-area="cue">Ablauf</button>
       <button data-area="live">Live</button>
       <button data-area="setup" data-role="technician">Einrichten</button>
+      <button data-area="room" data-role="technician">Raum</button>
     </nav>
     <select id="layoutSel" class="layoutsel" title="Layout wählen (wird in diesem Browser gemerkt)"></select>
     <nav class="filters" id="filters">
@@ -125,6 +126,93 @@
             <div id="grEdit" class="scedit"><p class="muted">Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.</p></div>
           </div>
         </div>
+      </div>
+      <div id="areaRoom" class="area room" hidden>
+        <div class="row roombar"><span class="seg" id="viewMode"><button type="button" data-v="3d" class="on">3D</button><button type="button" data-v="plan">Grundriss</button></span>
+          <select id="camPreset" title="Blickwinkel"><option value="">Blickwinkel …</option></select>
+          <span class="seg" id="roomWhat"><button type="button" data-w="lamps" class="on">Lampen</button><button type="button" data-w="room">Möbel &amp; Raum</button></span>
+          <span id="stageHint" class="muted small"></span><span class="grow"></span><span id="roomSaved" class="muted small"></span></div>
+        <div id="roomLamps" class="roompanel">
+          <div id="fxEmpty" class="muted">Keine Lampe ausgewählt – im Raumbild antippen (im Grundriss lassen sich Lampen ziehen).</div>
+          <form id="fxForm" hidden autocomplete="off">
+            <h3 id="fxTitle"></h3>
+            <div class="grid2">
+              <label>Montage <select name="mount"><option value="truss">hängend (Traverse)</option><option value="floor">stehend (Boden)</option></select></label>
+              <label>Lampenfarbe <input name="lampColor" type="color"></label>
+              <label>X (m) <input name="x" type="number" step="0.1"></label>
+              <label>Höhe (m) <input name="y" type="number" step="0.1"></label>
+              <label>Tiefe (m) <input name="z" type="number" step="0.1" title="Abstand von der Stirnwand"></label>
+              <label>Abstrahlwinkel (°) <input name="beamAngle" type="number" min="1" max="120"></label>
+              <label class="mov">Pan-Bereich (°) <input name="panRange" type="number" min="0" max="720"></label>
+              <label class="mov">Tilt-Bereich (°) <input name="tiltRange" type="number" min="0" max="360"></label>
+              <label class="mov"><span><input name="invertPan" type="checkbox"> Pan invertiert</span></label>
+              <label class="mov"><span><input name="invertTilt" type="checkbox"> Tilt invertiert</span></label>
+              <label>Ausrichtung Pan (°) <input name="aimPan" type="number" step="5"></label>
+              <label class="stat">Ausrichtung Tilt (°) <input name="aimTilt" type="number" step="5" title="0 = senkrecht, + = zum Publikum, − = zur Rückwand"></label>
+              <div class="stat span2 target">
+                <span>Zielpunkt <small class="muted">(statt Ausrichtung; im Grundriss ziehbar)</small></span>
+                <input data-t="x" type="number" step="0.1" placeholder="X"><input data-t="y" type="number" step="0.1" placeholder="Höhe"><input data-t="z" type="number" step="0.1" placeholder="Z">
+                <button type="button" id="btnNoTarget" title="Zielpunkt entfernen">✕</button>
+              </div>
+              <label class="multi">Zellenbreite (m) <input name="cellWidth" type="number" step="0.05" min="0.05"></label>
+            </div>
+          </form>
+        </div>
+        <div id="roomRoom" class="roompanel" hidden>
+        <div class="row"><label class="inline">Vorlage <select id="venuePreset"></select></label><button type="button" id="venueLoad">Laden</button></div>
+        <h3>Möbel und Objekte <small class="muted">Licht fällt auf sie und wird von ihnen aufgehalten</small></h3>
+        <p class="muted small roomhelp">Im <b>Grundriss</b> bearbeiten: Objekt ziehen = verschieben · blaue Ecken = Größe · Rahmen aufziehen = mehrere wählen ·
+          Wände an den blauen Punkten ziehen = Raumgröße · <kbd>R</kbd> drehen · <kbd>Entf</kbd> löschen · <kbd>Strg</kbd>+<kbd>D</kbd> duplizieren ·
+          <kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig · Pfeiltasten = 10 cm · <kbd>Alt</kbd> = ohne Raster</p>
+        <div id="objPalette" class="palette" title="In den Grundriss ziehen oder anklicken"></div>
+        <div class="row"><button type="button" id="objUndo" title="Strg+Z">↶ Rückgängig</button><button type="button" id="objRedo" title="Strg+Y">↷ Wiederholen</button>
+          <span class="spacer"></span><span id="objTypes" class="chips"></span></div>
+        <ul id="objList" class="objlist"></ul>
+        <div id="objEdit"></div>
+        <details id="churchKit" class="kit" hidden>
+          <summary><b>Kirchen-Baukasten</b> <span class="muted small">Bänke, Altarstufen, Säulen auf einmal neu anlegen</span></summary>
+          <div class="grid2">
+            <label>Breite (m) <input data-ck="width" type="number" min="6" step="0.5"></label>
+            <label>Länge (m) <input data-ck="depth" type="number" min="10" step="0.5"></label>
+            <label>Höhe am First (m) <input data-ck="height" type="number" min="4" step="0.5"></label>
+            <label>Altarraum-Tiefe (m) <input data-ck="sanctuaryDepth" type="number" min="2" step="0.5"></label>
+            <label>Bankblöcke nebeneinander <input data-ck="pewBlocks" type="number" min="1" max="6" step="1"></label>
+            <label>Bänke je Block (hintereinander) <input data-ck="pewRows" type="number" min="0" max="60" step="1"></label>
+            <label>Altarstufen <input data-ck="steps" type="number" min="0" max="10" step="1"></label>
+            <label>Stufenhöhe (m) <input data-ck="stepHeight" type="number" min="0.05" max="0.4" step="0.01"></label>
+            <label>Dach <select data-ck="roof"><option value="gable">Satteldach</option><option value="flat">flach</option></select></label>
+            <label>Wandhöhe an den Seiten (m) <input data-ck="eaves" type="number" min="2" step="0.5"></label>
+            <label>Altarnische: Tiefe (m, 0 = keine) <input data-ck="nicheDepth" type="number" min="0" max="10" step="0.5"></label>
+            <label>Altarnische: Breite (m) <input data-ck="nicheWidth" type="number" min="2" step="0.5"></label>
+            <label>Breite der Altarinsel (m, 0 = ganz) <input data-ck="islandWidth" type="number" min="0" step="0.5"></label>
+            <label>Äußere Bankblöcke (× Breite der mittleren) <input data-ck="outerPews" type="number" min="0.2" max="1.5" step="0.1"></label>
+            <label>Pfosten/Säulen <input data-ck="pillars" type="number" min="0" max="20" step="2"></label>
+            <label>Empore hinten, Tiefe (m, 0 = keine) <input data-ck="gallery" type="number" min="0" max="10" step="0.5"></label>
+          </div>
+          <div class="row"><button type="button" id="churchBuild" class="primary">Kirche neu aufbauen</button><span class="muted small">ersetzt die Objekte, Lampen bleiben</span></div>
+        </details>
+        <details class="kit" id="roomSize">
+          <summary><b>Raum: Maße, Wände, Farben</b> <span class="muted small">Größe auch im Grundriss an den blauen Punkten ziehen</span></summary>
+          <div class="grid2">
+            <label>Breite (m) <input id="venue_width" type="number" min="2" step="0.5"></label>
+            <label>Länge/Tiefe (m) <input id="venue_depth" type="number" min="2" step="0.5"></label>
+            <label>Höhe (m, beim Satteldach am First) <input id="venue_height" type="number" min="2" step="0.5"></label>
+            <label>Wandfarbe <input id="venueWallColor" type="color"></label>
+            <label>Bodenfarbe <input id="venueFloorColor" type="color"></label>
+            <label>Dach <select id="venueRoof"><option value="flat">flache Decke</option><option value="gable">Satteldach</option></select></label>
+            <label>Wandhöhe an den Seiten (m) <input id="venue_eaves" type="number" min="1" step="0.5"></label>
+            <label>Deckenfarbe <input id="venueCeilingColor" type="color"></label>
+          </div>
+          <div class="checks">
+            <label><input type="checkbox" id="venueWall_front"> Stirnwand (Altar/Bühne)</label>
+            <label><input type="checkbox" id="venueWall_back"> Rückwand (Eingang)</label>
+            <label><input type="checkbox" id="venueWall_left"> Wand links</label>
+            <label><input type="checkbox" id="venueWall_right"> Wand rechts</label>
+            <label><input type="checkbox" id="venueCeiling"> Decke</label>
+          </div>
+        </details>
+        <p class="muted small">Koordinaten in Metern: X = links/rechts (Mitte 0), Z = Abstand von der Stirnwand, Y = Höhe. Im Grundriss lassen sich Lampen verteilen; feste Lampen bekommen dort einen Zielpunkt.</p>
+              </div>
       </div>
       <div id="areaLive" class="area live" hidden>
         <div class="liveside">

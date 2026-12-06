@@ -285,6 +285,30 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Raum: Lampe wählen und verschieben, Raum ändern – bleibt nach dem Neuladen erhalten', async () => {
+  await page.click('#areas button[data-area="room"]');
+  await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: 3000 });
+  await page.evaluate(() => window.ldc.room.select('fx0'));
+  await page.waitForFunction(() => !document.querySelector('#fxForm').hidden, { timeout: 3000 });
+  await setVal('#fxForm input[name="x"]', '-3.25');
+  await setVal('#fxForm input[name="y"]', '5.5');
+  await page.click('#roomWhat button[data-w="room"]');
+  await page.waitForFunction(() => !document.querySelector('#roomRoom').hidden && window.ldc.stage.mode === 'plan', { timeout: 3000 });
+  const w0 = await page.evaluate(() => window.ldc.st.show.venue.width);
+  await page.evaluate(() => { document.querySelector('#roomSize').open = true; });
+  await setVal('#venue_width', String(w0 + 1));
+  await page.waitForFunction(() => document.querySelector('#roomSaved').textContent === 'gespeichert', { timeout: 5000 });
+  const extra = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((r) => r.value));
+  assert.strictEqual(extra.fixtures['0'].x, -3.25); assert.strictEqual(extra.fixtures['0'].y, 5.5);
+  assert.strictEqual(extra.venue.width, w0 + 1);
+  await page.reload();
+  await page.waitForFunction(() => window.ldc?.st.show.fixtures.length > 0, { timeout: 15000 });
+  const f = await page.evaluate(() => window.ldc.st.show.fixtures.find((x) => x.id === 'fx0'));
+  assert.deepStrictEqual([f.x, f.y], [-3.25, 5.5]);
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.width), w0 + 1);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen', async () => {
   const nFx = await page.evaluate(() => window.ldc.st.show.fixtures.length);
   await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');

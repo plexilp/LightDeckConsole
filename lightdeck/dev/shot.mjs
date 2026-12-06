@@ -1,5 +1,6 @@
 // Bildschirmfoto der Weboberfläche gegen ein laufendes LightDeck Console (lokaler Build, siehe run.sh).
 //   node lightdeck/dev/shot.mjs bild.png [--phone] [--area=play|cue|live] [--church] [--start=<Funktions-ID>]
+//   --click=s1,s2   nacheinander diese Elemente anklicken (CSS-Selektoren)
 //   --login    als Admin anmelden (auch bei --church und --start)
 //   --church   meldet sich als Admin an (LDC_ADMIN_PASSWORD) und importiert „Unsere Kirche“ aus dem DMX Simulator
 // Chromium wie in lightdeck/tests/web_live.test.mjs (~/chromeroot über den Subreaper).
@@ -11,7 +12,7 @@ const puppeteer = require((process.env.PUPPETEER_DIR || os.homedir() + '/chromer
 const R = os.homedir() + '/chromeroot/root';
 const args = process.argv.slice(2);
 const out = args.find((a) => !a.startsWith('--')) || '/tmp/ldc-shot.png';
-const opt = (k) => args.find((a) => a.startsWith('--' + k))?.split('=')[1] ?? (args.includes('--' + k) ? true : undefined);
+const opt = (k) => { const a = args.find((x) => x.startsWith('--' + k + '=')); return a ? a.slice(k.length + 3) : (args.includes('--' + k) ? true : undefined); };
 const BASE = process.env.LDC || 'http://127.0.0.1:9999';
 
 const browser = await puppeteer.launch({
@@ -43,6 +44,7 @@ try {
   }
   if (opt('start') !== undefined) await page.evaluate((id) => window.ldc.api.call('function.start', { id: Number(id) }), opt('start'));
   if (opt('area')) await page.click(`#areas button[data-area="${opt('area')}"]`);
+  for (const sel of String(opt('click') || '').split(',').filter(Boolean)) { await page.click(sel); await new Promise((r) => setTimeout(r, 300)); }
   await new Promise((r) => setTimeout(r, 1200));
   await page.screenshot({ path: out });
   console.log('Bild:', out, errors.length ? 'Fehler: ' + errors.join(' | ') : '');
