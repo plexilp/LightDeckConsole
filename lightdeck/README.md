@@ -9,6 +9,9 @@ Alles zum Fork liegt in diesem Ordner, damit Änderungen am QLC+-Code klein und 
 - `tests/`: API- und Browser-Tests (ab Phase 1)
 
 **Herkunft:** basiert auf [QLC+](https://github.com/mcallegari/qlcplus) (Apache-2.0). Kein offizielles QLC+-Projekt.
+**Fremder Code in `web/`:**
+- `web/sim/`: Module aus dem DMX Simulator (MIT), unverändert.
+- `web/lib/qrcode.js`: [qrcode-generator](https://github.com/kazuhikoarase/qrcode-generator) 1.4.4 von Kazuhiko Arase (MIT), nur um einen ES-Modul-Export ergänzt.
 **Branches:**
 - `master` folgt dem Original (mcallegari/qlcplus).
 - Unsere Arbeit liegt auf `develop`.
