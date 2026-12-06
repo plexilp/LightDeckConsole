@@ -1,3 +1,9 @@
+> [!IMPORTANT]
+> **LightDeck Console – ein Fork von QLC+.** Dieses Repository ist ein Fork von [QLC+ (Q Light Controller Plus)](https://github.com/mcallegari/qlcplus)
+> von Massimo Callegari und Mitwirkenden, Lizenz Apache-2.0. Es ist **kein offizielles QLC+-Projekt**.
+> Ziel des Forks: erweiterte Web-Schnittstelle (API v2) und neue Weboberfläche. Schnittstellen-Änderungen werden als Pull Requests an QLC+ angeboten.
+> Konzept und Stand: [lightdeck/KONZEPT.md](lightdeck/KONZEPT.md) (Branch `develop`). Das Original-README folgt unverändert.
+
 <p align="center">
   <a href="https://www.qlcplus.org/">
     <img src="resources/icons/png/qlcplus.png" alt="QLC+ Logo" height="60" />

@@ -1,0 +1,19 @@
+# Arbeitsregeln LightDeck Console (Fork von QLC+)
+
+- **Herkunft:** Fork von mcallegari/qlcplus (Apache-2.0). Lizenz- und Copyright-Hinweise nie entfernen. Geänderte Dateien bekommen einen Vermerk.
+  Der Name „QLC+“ ist nicht der Produktname, wir verwenden „LightDeck Console“.
+- **Branches:**
+  - `master` = Spiegel von `upstream/master`, dort nichts Eigenes committen.
+  - Arbeit auf `develop`.
+  - Upstream-PRs aus eigenen Feature-Branches mit minimalem Umfang auf Basis von `upstream/master`.
+- **Umfang:** nur freigegebene Phasen aus `lightdeck/KONZEPT.md` umsetzen. Nächste Schritte vorher fragen. Oft laufen parallel andere Sessions.
+- **C++ klein halten:** neue Dateien statt verstreuter Änderungen, Stil von QLC+ (Qt-Konventionen, 4 Leerzeichen, Übersetzungen über tr()).
+  Eigene Web-Dateien liegen unter `lightdeck/`.
+- **Committen:** nach jedem fertigen, getesteten Teilschritt committen und pushen.
+- **Ressourcen (Container 2 GB RAM / 512 Prozesse):**
+  - höchstens 1–2 Agents, kein Chromium parallel zu Agents,
+  - C++ mit `-j2` und nur den nötigen Zielen bauen,
+  - komplette Builds macht die CI.
+- **Tests:** QLC+-Unit-Tests grün halten. API- und Browser-Tests gegen headless gestartetes QLC+ (Qt offscreen). Die alte API v1 muss unverändert
+  funktionieren. Jede Funktion muss im installierten Paket erreichbar sein.
+- **Wissen aus dem DMX Simulator** (`plexilp/DMXSimulator`): Eigenheiten von QLC+ 4/5 stehen in dessen README („QLC+ 4 und QLC+ 5“) sowie in `lib/live.js` und `lib/qlcpoll.js`.
