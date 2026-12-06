@@ -16,6 +16,11 @@
 <body>
   <header>
     <div class="brand"><span class="dot" id="conn"></span><b>LightDeck</b><span id="connText" class="muted"></span></div>
+    <nav class="areas" id="areas" aria-label="Bereiche">
+      <button data-area="play" class="on">Bedienen</button>
+      <button data-area="cue">Ablauf</button>
+      <button data-area="live">Live</button>
+    </nav>
     <select id="layoutSel" class="layoutsel" title="Layout wählen (wird in diesem Browser gemerkt)"></select>
     <nav class="filters" id="filters">
       <button data-f="all" class="on">Alle</button>
@@ -68,8 +73,33 @@
   <main>
     <section class="left">
       <div id="stageBox" class="stagebox"><canvas id="stage"></canvas></div>
-      <nav id="pageBar" class="pagebar" hidden></nav>
-      <div id="pads" class="pads"></div>
+      <div id="areaPlay" class="area play">
+        <nav id="pageBar" class="pagebar" hidden></nav>
+        <div id="pads" class="pads"></div>
+      </div>
+      <div id="areaCue" class="area cue" hidden>
+        <div class="cuehead">
+          <select id="cueSel" aria-label="Ablauf wählen"></select>
+          <span id="cueInfo" class="muted small"></span>
+        </div>
+        <div class="cuebig">
+          <div class="cuecard cur"><span class="lbl">Jetzt</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span></div>
+          <div class="cuecard next"><span class="lbl">Als Nächstes</span><b id="cueNext">–</b><span id="cueNextNote" class="note"></span></div>
+        </div>
+        <div class="cuectl">
+          <button id="cueBack" title="Zurück (Bild ↑)">◀ Zurück</button>
+          <button id="cueGo" class="go" title="Weiter (Eingabe, Bild ↓)">Weiter ▶</button>
+          <button id="cueStop" title="Ablauf stoppen">■ Stopp</button>
+        </div>
+        <ol id="cueList" class="cuelist"></ol>
+      </div>
+      <div id="areaLive" class="area live" hidden>
+        <div class="liveside">
+          <section><h3>Hinweise</h3><ul id="diag" class="diag"></ul></section>
+          <section><h3>Was läuft</h3><ul id="runningList" class="runlist"></ul></section>
+        </div>
+        <section class="lamps"><h3>Lampen <select id="lampGroup" aria-label="Gruppe"></select></h3><div id="lampList" class="lamplist"></div></section>
+      </div>
     </section>
 
     <aside class="master">

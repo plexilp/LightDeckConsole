@@ -1,0 +1,89 @@
+// LightDeck Console – Bereich „Live“: Hinweise (Diagnose), was gerade läuft, Lampenliste mit Farbe und Helligkeit.
+// Neue Datei für LightDeck Console (Apache-2.0). Die Lichtberechnung kommt aus dem DMX Simulator (sim/fixtures.js).
+import { evaluate } from '../sim/fixtures.js';
+
+/** Funktionsarten von QLC+ in Alltagssprache */
+export const TYPE_NAMES = { Scene: 'Szene', Chaser: 'Lauflicht (Chaser)', Sequence: 'Sequenz', EFX: 'Bewegungseffekt (EFX)', Collection: 'Kollektion',
+  RGBMatrix: 'RGB-Matrix', Show: 'Show', Audio: 'Audio', Video: 'Video', Script: 'Skript' };
+
+/** Überschneidende Adressen (gleiches Universe, Kanalbereiche überlappen) */
+export function addressConflicts(fixtures) {
+  const out = [];
+  const byU = new Map();
+  for (const f of fixtures) { if (!byU.has(f.universe)) byU.set(f.universe, []); byU.get(f.universe).push(f); }
+  for (const list of byU.values()) {
+    list.sort((a, b) => a.address - b.address);
+    for (let i = 1; i < list.length; i++) {
+      const p = list[i - 1], f = list[i];
+      if (f.address < p.address + Math.max(1, p.channels.length)) out.push([p, f]);
+    }
+  }
+  return out;
+}
+
+/** Hinweise zum Zustand der Ausgabe: [{ kind: 'ok'|'warn'|'bad', text }] */
+export function diagnose({ fixtures, running, blackout, gm, store }) {
+  const out = [];
+  const active = running.length;
+  if (blackout) out.push({ kind: 'bad', text: 'Blackout ist an – alle Ausgänge sind dunkel.' });
+  if (gm === 0) out.push({ kind: 'bad', text: 'Der Master steht auf 0 % – alles bleibt dunkel.' });
+  else if (gm < 255) out.push({ kind: 'warn', text: `Der Master steht auf ${Math.round((gm / 255) * 100)} %.` });
+  const lit = fixtures.some((f) => store.get(f.universe).subarray(f.address - 1, f.address - 1 + f.channels.length).some((v) => v > 0));
+  if (active && !lit && !blackout && gm > 0) out.push({ kind: 'bad', text: 'Es läuft etwas, aber alle Lampen-Kanäle stehen auf 0 – Szene ohne Werte für diese Lampen?' });
+  for (const [a, b] of addressConflicts(fixtures).slice(0, 5)) out.push({ kind: 'warn', text: `Adresskonflikt in Universe ${a.universe}: „${a.name}“ (${a.address}) und „${b.name}“ (${b.address}) überschneiden sich.` });
+  if (!fixtures.length) out.push({ kind: 'warn', text: 'Im Projekt sind noch keine Lampen.' });
+  if (!out.length) out.push({ kind: 'ok', text: active ? 'Alles in Ordnung – die Ausgabe läuft.' : 'Alles in Ordnung. Gerade läuft nichts.' });
+  return out;
+}
+
+/**
+ * @param {{api, st, $, esc, banner, askLogin, canOperate}} ctx
+ */
+export function mountLive(ctx) {
+  const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
+  let timer = null;
+
+  function renderGroups() {
+    const sel = $('#lampGroup');
+    const cur = sel.value;
+    sel.innerHTML = '<option value="">alle</option>' + (st.show.groups || []).map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+    if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  }
+
+  function render() {
+    const running = (st.fnList || []).filter((f) => st.running[f.id]);
+    $('#diag').innerHTML = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store })
+      .map((d) => `<li class="${d.kind}">${esc(d.text)}</li>`).join('');
+    $('#runningList').innerHTML = running.length
+      ? running.map((f) => `<li><span>${esc(f.name)} <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></span><button data-stop="${f.id}">Stopp</button></li>`).join('')
+      : '<li class="muted"><span>nichts</span></li>';
+    const g = (st.show.groups || []).find((x) => x.id === $('#lampGroup').value);
+    const fixtures = g ? st.show.fixtures.filter((f) => g.fixtures.includes(f.id)) : st.show.fixtures;
+    const t = performance.now() / 1000;
+    $('#lampList').innerHTML = fixtures.map((f) => {
+      const s = evaluate(f, st.store.get(f.universe), t);
+      const level = Math.max(0, ...s.heads.map((h) => h.intensity)) * (st.blackout ? 0 : 1);
+      const h = s.heads.reduce((a, b) => (b.intensity > a.intensity ? b : a), s.heads[0] || { rgb: [0, 0, 0], intensity: 0 });
+      const m = Math.max(1, ...h.rgb); // Farbe kann über 1 gehen (Weiß + Farbe)
+      const rgb = h.rgb.map((c) => Math.round((c / m) * 255 * Math.min(1, 0.25 + level)));
+      const sw = level > 0.01 ? `background: rgb(${rgb.join(',')}); box-shadow: 0 0 ${Math.round(4 + level * 12)}px rgba(${rgb.join(',')},.7)` : 'background: #11141b';
+      return `<div class="lamp" title="${esc(f.name)}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : 'aus'}</small></div>`;
+    }).join('') || '<p class="muted">Keine Lampen.</p>';
+  }
+
+  $('#runningList').addEventListener('click', async (e) => {
+    const id = e.target.closest('button[data-stop]')?.dataset.stop;
+    if (id === undefined) return;
+    if (!canOperate()) { askLogin(); return; }
+    try { await api.call('function.stop', { id: Number(id) }); } catch (err) { banner(err.message, 'bad'); }
+  });
+  $('#lampGroup').addEventListener('change', render);
+
+  return {
+    refresh() { renderGroups(); render(); },
+    show(on) {
+      clearInterval(timer);
+      if (on) { renderGroups(); render(); timer = setInterval(render, 250); }
+    },
+  };
+}

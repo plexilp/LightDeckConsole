@@ -16,3 +16,59 @@ dialog details summary { cursor: pointer; margin-bottom: 8px; }
 body.readonly .pads .pad, body.readonly .master { opacity: .55; }
 body.readonly .pads .pad { cursor: default; }
 [data-role][hidden] { display: none !important; }
+
+/* Bereiche */
+.areas { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
+.areas button { background: none; border: 0; padding: 6px 14px; border-radius: 999px; color: var(--muted); min-height: 32px; }
+.areas button.on { background: #222836; color: var(--text); }
+.area { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
+.area[hidden] { display: none; }
+body:not(.area-play) #filters, body:not(.area-play) #layoutSel, body:not(.area-play) #tEdit { display: none; }
+body.area-live .stagebox { height: 46vh; }
+
+/* Ablauf (Cue-Liste) */
+.cuehead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.cuehead select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; min-width: 220px; }
+.cuebig { display: grid; grid-template-columns: 3fr 2fr; gap: 12px; }
+.cuecard { display: flex; flex-direction: column; gap: 6px; padding: 14px 16px; border-radius: var(--pad-r); background: var(--panel); border: 1px solid var(--line); min-height: 110px; }
+.cuecard .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .6px; }
+.cuecard b { font-size: 28px; line-height: 1.15; }
+.cuecard.cur { border-color: var(--accent); background: linear-gradient(160deg, #2a2210, var(--panel)); }
+.cuecard.next b { font-size: 20px; color: #c8ccd6; }
+.cuecard .note { color: #ffd98a; font-size: 15px; }
+.cuectl { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 10px; }
+.cuectl button { min-height: 64px; border-radius: var(--pad-r); background: var(--panel); border: 1px solid var(--line); font-size: 17px; }
+.cuectl .go { background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 800; font-size: 22px; }
+.cuelist { flex: 1; overflow: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.cuelist li { display: grid; grid-template-columns: 34px 1fr auto; gap: 10px; align-items: center; padding: 10px 12px; border-radius: 12px;
+  background: var(--panel); border: 1px solid var(--line); cursor: pointer; min-height: 48px; }
+.cuelist li .n { color: var(--muted); text-align: right; }
+.cuelist li .note { color: #c9a95a; font-size: 13px; }
+.cuelist li.cur { border-color: var(--accent); background: #2a2210; }
+.cuelist li.next { border-style: dashed; }
+.cuelist li .t { color: var(--muted); font-size: 12px; }
+
+/* Live */
+.area.live { overflow: auto; }
+.liveside { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.area.live h3 { margin: 0 0 8px; font-size: 13px; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; display: flex; gap: 10px; align-items: center; }
+.area.live h3 select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 4px 8px; font: inherit; text-transform: none; letter-spacing: 0; }
+.diag, .runlist { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
+.diag li { padding: 9px 12px; border-radius: 10px; background: #2a2210; border: 1px solid #5a4614; color: #ffd98a; }
+.diag li.ok { background: #10241a; border-color: #1f5a3a; color: #9be3b8; }
+.diag li.bad { background: #2a1212; border-color: #5a1f1f; color: #ffb4b4; }
+.runlist li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.runlist li span { flex: 1; }
+.runlist li button { background: #1a1e28; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; min-height: 36px; }
+.lamplist { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 8px; }
+.lamp { display: grid; grid-template-columns: 26px 1fr; gap: 4px 10px; align-items: center; padding: 8px 10px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); }
+.lamp .sw { grid-row: span 2; width: 26px; height: 26px; border-radius: 50%; border: 1px solid #333a48; }
+.lamp b { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.lamp small { color: var(--muted); font-size: 11px; }
+@media (max-aspect-ratio: 1/1), (max-width: 640px) {
+  .areas { order: 2; width: 100%; justify-content: space-between; } .areas button { flex: 1; }
+  .cuebig, .liveside { grid-template-columns: 1fr; }
+  .cuecard b { font-size: 22px; }
+}
+/* Befehlszeile: live.css setzt display:flex und überstimmt damit [hidden] (auch im DMX Simulator) */
+.cmdbar[hidden] { display: none; }

@@ -13,12 +13,15 @@ import { AUTO_LAYOUT, SIZES, ACTIONS, FADER_KINDS, createLayout, fnItem, faderIt
 import { LdcClient, ROLE_NAMES } from './ldc.js';
 import { loadShow } from './show.js';
 import { importSimulatorShow } from './simimport.js';
+import { mountCue } from './cue.js';
+import { mountLive } from './livearea.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const KIND = { scene: 'Szene', chaser: 'Chaser', efx: 'Effekt' };
 const PREFS = 'ldc.live.v1';
 const LAYOUT_PREF = 'ldc.live.layout';   // gewähltes Layout je Browser
+const AREA_PREF = 'ldc.area';             // zuletzt gewählter Bereich je Browser
 
 const api = new LdcClient();
 const st = {
@@ -36,6 +39,8 @@ const st = {
   pageId: null,
   editing: false,
   info: null,
+  fnList: [],                  // Funktionen aus der Engine (function.list)
+  area: localStorage.getItem(AREA_PREF) || 'play',
 };
 const online = () => api.connected;
 const canOperate = () => online() && api.can('operator');
@@ -58,6 +63,8 @@ async function reloadShow() {
       if (drop.length) await api.unsubscribe(drop);
       if (want.length) await api.subscribe(want);
       buildPads();
+      await cueArea.refresh();
+      liveArea.refresh();
     } catch (e) {
       if (e.code !== 'closed') banner('Show konnte nicht geladen werden: ' + e.message, 'bad');
     }
@@ -68,7 +75,7 @@ async function reloadShow() {
 }
 async function refreshState() {
   const [list, eng] = await Promise.all([api.call('function.list'), api.call('engine.get')]);
-  st.running = {}; st.intensity = {};
+  st.running = {}; st.intensity = {}; st.fnList = list;
   for (const f of list) { st.running[f.id] = f.running; st.intensity[f.id] = f.intensity ?? 1; }
   st.blackout = !!eng.blackout; st.gm = eng.grandMaster ?? 255;
   if (!fader.dragging) setMaster(st.gm, false);
@@ -547,6 +554,7 @@ window.ldcCommand = runCommand; // für Tests und die Browser-Konsole
 // ------------------------------------------------------------------ Tastatur, Vollbild, Bildschirm wach halten
 window.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea, select, dialog')) return;
+  if (st.area === 'cue' && cueArea.key(e)) { e.preventDefault(); return; }
   if (e.key === ' ') { stopAll(); e.preventDefault(); return; }
   if (e.key.toLowerCase() === 'b') { toggleBlackout(); return; }
   if (e.key.toLowerCase() === 's') { toggleStage(); return; }
@@ -569,6 +577,22 @@ async function wake() { try { if (!wakeLock && navigator.wakeLock) { wakeLock = 
 function toggleStage() { st.prefs.stage = !st.prefs.stage; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage(); }
 function applyStage() { $('#stageBox').hidden = !st.prefs.stage; $('#tStage').classList.toggle('on', st.prefs.stage); }
 $('#tStage').onclick = toggleStage;
+
+// ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live
+const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate() };
+const cueArea = mountCue(ctx);
+const liveArea = mountLive(ctx);
+function showArea(area) {
+  if (!['play', 'cue', 'live'].includes(area)) area = 'play';
+  st.area = area; localStorage.setItem(AREA_PREF, area);
+  for (const b of document.querySelectorAll('#areas button')) b.classList.toggle('on', b.dataset.area === area);
+  $('#areaPlay').hidden = area !== 'play'; $('#areaCue').hidden = area !== 'cue'; $('#areaLive').hidden = area !== 'live';
+  document.body.classList.remove('area-play', 'area-cue', 'area-live'); document.body.classList.add('area-' + area);
+  if (area !== 'play' && st.editing) { st.editing = false; buildPads(); }
+  liveArea.show(area === 'live');
+  stage.resize?.();
+}
+$('#areas').addEventListener('click', (e) => { const b = e.target.closest('button[data-area]'); if (b) showArea(b.dataset.area); });
 
 // ------------------------------------------------------------------ Anmeldung und Rolle
 function askLogin() {
@@ -657,6 +681,7 @@ api.on('open', async () => {
 });
 api.on('close', () => { updateMode(); buildPads(); });
 api.on('function.state', (d) => { st.running[d.id] = d.running; updatePads(); });
+api.on('function.list', () => api.call('function.list').then((l) => { st.fnList = l; }).catch(() => {}));
 api.on('function.intensity', (d) => { st.intensity[d.id] = d.intensity; updateFaders(); });
 api.on('function.list', scheduleReload);
 api.on('project.state', scheduleReload);
@@ -690,6 +715,6 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-applyStage(); renderFader(); updateMode(); buildPads();
+applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
 requestAnimationFrame(loop);
 window.ldc = { api, st }; // für Experimente in der Konsole

@@ -100,6 +100,40 @@ await step('Layout „Gottesdienst“ wählen, Sprachbefehl als Text', async () 
   assert.strictEqual(running, 0);
 });
 
+await step('Bereich „Ablauf“: Chaser wählen, Start und Weiter schalten in der Engine', async () => {
+  await page.click('#areas button[data-area="cue"]');
+  await page.waitForFunction(() => !document.querySelector('#areaCue').hidden && document.querySelectorAll('#cueList li[data-step]').length > 0, { timeout: 5000 });
+  const name = await page.$eval('#cueSel', (s) => s.options[s.selectedIndex].textContent);
+  assert.strictEqual(name, 'Lobpreis Farbwechsel');
+  assert.strictEqual(await page.$eval('#cueGo', (b) => b.textContent), 'Start ▶');
+  await page.click('#cueGo');
+  await page.waitForFunction(() => document.querySelector('#cueList li.cur'), { timeout: 5000 });
+  const id = await page.evaluate(() => Number(document.querySelector('#cueSel').value));
+  assert.strictEqual((await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), id)).running, true);
+  await page.keyboard.press('PageDown');
+  await sleep(400);
+  const c = await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), id);
+  assert.ok(c.running && c.step >= 1, 'weiter per Bild ↓: ' + c.step);
+  assert.match(await page.$eval('#cueCur', (e) => e.textContent), /^\d+\. /);
+});
+
+await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', async () => {
+  await page.click('#areas button[data-area="live"]');
+  await page.waitForFunction(() => document.querySelectorAll('#lampList .lamp').length === 15, { timeout: 5000 });
+  assert.ok(await page.$eval('#diag', (e) => e.children.length > 0));
+  await page.waitForFunction(() => document.querySelector('#runningList button[data-stop]'), { timeout: 3000 });
+  assert.ok(await page.$eval('#lampList', (e) => [...e.querySelectorAll('small')].some((s) => / %$/.test(s.textContent))), 'leuchtende Lampe in der Liste');
+  // den Chaser stoppen (seine gerade laufende Schritt-Szene steht ebenfalls in der Liste)
+  const chId = await page.evaluate(() => window.ldc.st.fnList.find((f) => f.type === 'Chaser').id);
+  await page.waitForSelector(`#runningList button[data-stop="${chId}"]`, { timeout: 3000 });
+  await page.click(`#runningList button[data-stop="${chId}"]`);
+  await page.waitForFunction((i) => !document.querySelector(`#runningList button[data-stop="${i}"]`), { timeout: 3000 }, chId);
+  await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: true }));
+  await page.waitForFunction(() => document.querySelector('#diag li.bad')?.textContent.includes('Blackout'), { timeout: 3000 });
+  await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: false }));
+  await page.click('#areas button[data-area="play"]');
+});
+
 if (shot) {
   await page.evaluate(() => window.ldc.api.call('function.start', { id: window.ldc.st.show.functions.find((f) => f.type === 'scene').qlcFid }));
   await sleep(1200);

@@ -1,0 +1,87 @@
+// LightDeck Console – Bereich „Ablauf“ (Cue-Liste): ein Chaser Schritt für Schritt, mit Notizen je Schritt.
+// Neue Datei für LightDeck Console (Apache-2.0). API: cue.get/go/back/goto/stop, Ereignis cue.state.
+const PREF = 'ldc.cue.id';
+const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
+
+/**
+ * @param {{api, st, $, esc, banner, askLogin, canOperate}} ctx
+ */
+export function mountCue(ctx) {
+  const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
+  let cue = null;          // { id, name, running, step, count, steps: [{ index, name, note, fadeIn, hold }] }
+  let wanted = localStorage.getItem(PREF);
+
+  const chasers = () => (st.fnList || []).filter((f) => f.type === 'Chaser' || f.type === 'Sequence');
+
+  function renderSelect() {
+    const list = chasers();
+    const sel = $('#cueSel');
+    sel.innerHTML = list.length ? list.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('') : '<option value="">(kein Ablauf im Projekt)</option>';
+    const id = list.some((f) => String(f.id) === wanted) ? wanted : (list[0] ? String(list[0].id) : '');
+    sel.value = id;
+    return id;
+  }
+
+  async function load(id) {
+    if (id === '' || id === null) { cue = null; render(); return; }
+    try { cue = await api.call('cue.get', { id: Number(id) }); } catch (_) { cue = null; }
+    render();
+  }
+
+  const stepAt = (i) => (cue && i >= 0 && i < cue.steps.length ? cue.steps[i] : null);
+  function render() {
+    const info = $('#cueInfo');
+    if (!cue) {
+      $('#cueCur').textContent = '–'; $('#cueCurNote').textContent = ''; $('#cueNext').textContent = '–'; $('#cueNextNote').textContent = '';
+      $('#cueList').innerHTML = '<li class="empty">Für einen Ablauf ein Lauflicht (Chaser) mit Schritten anlegen. Notizen je Schritt erscheinen hier groß.</li>';
+      info.textContent = '';
+      return;
+    }
+    const cur = cue.running ? stepAt(cue.step) : null;
+    const nextIndex = cue.running ? cue.step + 1 : 0;
+    const next = stepAt(nextIndex);
+    $('#cueCur').textContent = cur ? `${cue.step + 1}. ${cur.name || '(leer)'}` : (cue.running ? '…' : 'noch nicht gestartet');
+    $('#cueCurNote').textContent = cur?.note || '';
+    $('#cueNext').textContent = next ? `${nextIndex + 1}. ${next.name || '(leer)'}` : (cue.running ? 'Ende des Ablaufs' : '–');
+    $('#cueNextNote').textContent = next?.note || '';
+    info.textContent = `${cue.count} Schritte${cue.running ? ' · läuft' : ''}`;
+    $('#cueGo').textContent = cue.running ? 'Weiter ▶' : 'Start ▶';
+    $('#cueList').innerHTML = cue.steps.map((s) => `<li data-step="${s.index}" class="${cue.running && s.index === cue.step ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''}">
+      <span class="n">${s.index + 1}</span><span><b>${esc(s.name || '(leer)')}</b>${s.note ? `<br><span class="note">${esc(s.note)}</span>` : ''}</span>
+      <span class="t">${s.fadeIn ? 'Einblenden ' + secs(s.fadeIn) + ' · ' : ''}${s.hold >= 4294967294 ? 'bis „Weiter“' : 'Halten ' + secs(s.hold)}</span></li>`).join('');
+    $('#cueList li.cur')?.scrollIntoView({ block: 'nearest' });
+  }
+
+  async function act(method, extra = {}) {
+    if (!cue) return;
+    if (!canOperate()) { askLogin(); return; }
+    try {
+      const r = await api.call(method, { id: cue.id, ...extra });
+      cue.running = r.running; cue.step = r.step; render();
+    } catch (e) { banner('Ablauf: ' + e.message, 'bad'); }
+  }
+
+  $('#cueSel').addEventListener('change', (e) => { wanted = e.target.value; localStorage.setItem(PREF, wanted); load(wanted); });
+  $('#cueGo').onclick = () => act('cue.go');
+  $('#cueBack').onclick = () => act('cue.back');
+  $('#cueStop').onclick = () => act('cue.stop');
+  $('#cueList').addEventListener('click', (e) => {
+    const li = e.target.closest('li[data-step]');
+    if (li) act('cue.goto', { step: Number(li.dataset.step) });
+  });
+
+  api.on('cue.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; cue.step = d.step; render(); } });
+  api.on('function.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; if (!d.running) cue.step = -1; render(); } });
+
+  return {
+    /** nach dem Laden der Show: Auswahl und Schritte neu holen */
+    refresh() { return load(renderSelect()); },
+    /** Tasten im Bereich „Ablauf“ (auch Präsentations-Fernbedienungen: Bild ↑/↓) */
+    key(e) {
+      if (['Enter', 'PageDown', 'ArrowRight'].includes(e.key)) { act('cue.go'); return true; }
+      if (['PageUp', 'ArrowLeft'].includes(e.key)) { act('cue.back'); return true; }
+      return false;
+    },
+    get current() { return cue; },
+  };
+}
