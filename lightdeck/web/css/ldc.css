@@ -1,0 +1,18 @@
+/* LightDeck Console – Ergänzungen zu live.css (aus dem DMX Simulator). Neue Datei für LightDeck Console (Apache-2.0). */
+header { position: relative; }
+.tools .user { color: var(--text); }
+.tools .user.guest { color: var(--muted); }
+.menu { position: absolute; right: 14px; top: 52px; z-index: 20; display: flex; flex-direction: column; gap: 4px; min-width: 260px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 8px; box-shadow: 0 10px 30px rgba(0,0,0,.5); }
+.menu[hidden] { display: none; }
+.menu button, .menu a { text-align: left; background: none; border: 0; border-radius: 8px; padding: 9px 10px; color: var(--text); font-size: 14px; }
+.menu button:hover, .menu a:hover { background: #1a1e28; }
+.menu .small { padding: 6px 10px 2px; }
+.small { font-size: 12px; }
+.bad { color: #ff9a9a; }
+dialog details { margin: 0 0 12px; color: var(--muted); font-size: 12px; }
+dialog details summary { cursor: pointer; margin-bottom: 8px; }
+/* nur ansehen: Bedienelemente sichtbar, aber gedämpft */
+body.readonly .pads .pad, body.readonly .master { opacity: .55; }
+body.readonly .pads .pad { cursor: default; }
+[data-role][hidden] { display: none !important; }

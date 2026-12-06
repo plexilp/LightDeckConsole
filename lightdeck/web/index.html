@@ -1,32 +1,152 @@
 <!doctype html>
 <html lang="de">
+<!-- LightDeck Console – Bedienen & Live. Grundlage: DMX Live aus dem DMX Simulator (MIT), angepasst für API v2. -->
 <head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
-<title>LightDeck Console</title>
-<style>
-  body { font: 15px/1.5 system-ui, sans-serif; background: #0e1117; color: #e8ecf4; margin: 0; padding: 24px; }
-  h1 { font-size: 20px; margin: 0 0 4px; } .muted { color: #8a93a6; } code { color: #ffcf6a; }
-  #status { margin-top: 16px; padding: 12px; border: 1px solid #2a3140; border-radius: 10px; background: #151a24; }
-</style>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#07080b">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>LightDeck Console</title>
+  <link rel="stylesheet" href="css/live.css">
+  <link rel="stylesheet" href="css/ldc.css">
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='%23ffb000'/></svg>">
 </head>
 <body>
-  <h1>LightDeck Console</h1>
-  <p class="muted">basiert auf QLC+ (Q Light Controller Plus) – kein offizielles QLC+-Projekt. Die neue Weboberfläche folgt in Phase 2.
-    Bis dahin: <a href="/" style="color:#4aa8ff">bisherige QLC+-Weboberfläche</a>.</p>
-  <div id="status">Verbinde mit <code>/api/v2</code> …</div>
-<script type="module">
-  // Platzhalter (Phase 1): zeigt, dass API v2 antwortet
-  const out = document.querySelector('#status');
-  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v2`);
-  let n = 0; const pending = new Map();
-  const call = (method, params = {}) => new Promise((ok, fail) => { const id = ++n; pending.set(id, { ok, fail }); ws.send(JSON.stringify({ id, method, params })); });
-  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.fail(m.error) : p.ok(m.result); } };
-  ws.onopen = async () => {
-    const info = await call('system.info'); const fns = await call('function.list'); const eng = await call('engine.get'); const me = await call('auth.whoami');
-    out.innerHTML = `API v${info.api} · QLC+ ${info.qlcVersion} · Rolle: ${me.role}<br>${fns.length} Funktionen · Blackout: ${eng.blackout ? 'an' : 'aus'} · Grand Master: ${Math.round(eng.grandMaster / 2.55)} %`;
-  };
-  ws.onerror = () => { out.textContent = 'API v2 nicht erreichbar.'; };
-</script>
+  <header>
+    <div class="brand"><span class="dot" id="conn"></span><b>LightDeck</b><span id="connText" class="muted"></span></div>
+    <select id="layoutSel" class="layoutsel" title="Layout wählen (wird in diesem Browser gemerkt)"></select>
+    <nav class="filters" id="filters">
+      <button data-f="all" class="on">Alle</button>
+      <button data-f="scene">Szenen</button>
+      <button data-f="chaser">Chaser</button>
+      <button data-f="efx">Effekte</button>
+    </nav>
+    <div class="tools">
+      <button id="tVoice" title="Sprachbefehl, z. B. „Gottesdienst an“, „Master 50 Prozent“ (V) – oder tippen">🎤 Sprechen</button>
+      <button id="tEdit" title="Layout bearbeiten: Buttons, Seiten, Überschriften">✎ Bearbeiten</button>
+      <button id="tStage" title="Bühne ein-/ausblenden (S)">Bühne</button>
+      <button id="tFull" title="Vollbild" aria-label="Vollbild"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg></button>
+      <button id="tUser" class="user" title="Anmelden / Abmelden"><span id="roleName">…</span></button>
+      <button id="tMenu" title="Weitere Funktionen" aria-label="Menü">☰</button>
+    </div>
+    <div id="menu" class="menu" hidden>
+      <button data-m="import" data-role="admin">Show aus dem DMX Simulator importieren …</button>
+      <button data-m="save" data-role="technician">Projekt speichern</button>
+      <a href="/" data-role="operator">Klassische QLC+-Oberfläche ↗</a>
+      <span class="muted small" id="aboutLine"></span>
+    </div>
+    <input type="file" id="importFile" accept=".json,application/json" hidden>
+  </header>
+  <form id="cmdBar" class="cmdbar" hidden autocomplete="off">
+    <input id="cmdText" placeholder="Befehl, z. B. „Gottesdienst an“, „Master auf 50 Prozent“, „Fader Altar 70“, „alles aus“" aria-label="Befehl">
+    <button type="submit">Ausführen</button><button type="button" id="cmdMic" title="Sprechen">🎤</button><button type="button" id="cmdClose" title="Schließen">✕</button>
+    <div id="cmdHint" class="muted small"></div>
+  </form>
+
+  <div id="banner" class="banner" hidden></div>
+  <div id="editBar" class="editbar" hidden>
+    <b>Bearbeiten</b>
+    <button data-e="addFn">+ Buttons</button>
+    <button data-e="addFader">+ Fader</button>
+    <button data-e="addLabel">+ Überschrift</button>
+    <span class="sep"></span>
+    <button data-e="addPage">+ Seite</button>
+    <button data-e="renamePage">Seite umbenennen</button>
+    <button data-e="delPage" class="danger">Seite löschen</button>
+    <span class="sep"></span>
+    <button data-e="newLayout">Neues Layout</button>
+    <button data-e="renameLayout">Layout umbenennen</button>
+    <button data-e="copyLayout">Layout kopieren</button>
+    <button data-e="delLayout" class="danger">Layout löschen</button>
+    <span class="grow"></span>
+    <span class="hint">Button antippen = bearbeiten</span>
+    <button data-e="done" class="primary">✓ Fertig</button>
+  </div>
+
+  <main>
+    <section class="left">
+      <div id="stageBox" class="stagebox"><canvas id="stage"></canvas></div>
+      <nav id="pageBar" class="pagebar" hidden></nav>
+      <div id="pads" class="pads"></div>
+    </section>
+
+    <aside class="master">
+      <div class="faderwrap">
+        <div id="fader" class="fader" role="slider" aria-label="Master" aria-valuemin="0" aria-valuemax="100" tabindex="0">
+          <div class="fill" id="faderFill"></div>
+          <div class="knob" id="faderKnob"></div>
+        </div>
+        <div class="flabel"><b id="masterVal">100%</b><span>Master</span></div>
+      </div>
+      <button id="bBlackout" class="big blackout" title="Blackout (B)">Blackout</button>
+      <button id="bStop" class="big stop" title="Alles aus (Leertaste)">■ Alles aus</button>
+    </aside>
+  </main>
+
+  <dialog id="dlgItem">
+    <form method="dialog">
+      <h2>Button</h2>
+      <label>Szene / Chaser / Effekt <select id="itFn"></select></label>
+      <label>Beschriftung <input id="itLabel" placeholder="automatisch (Name der Funktion)" maxlength="40"></label>
+      <div class="two">
+        <label>Farbe <span class="inline"><input type="checkbox" id="itAutoColor"> automatisch <input type="color" id="itColor"></span></label>
+        <label>Größe <select id="itSize"></select></label>
+      </div>
+      <label>Verhalten <select id="itAction"></select></label>
+      <div class="row"><button type="button" id="itLeft">◀ nach vorn</button><button type="button" id="itRight">nach hinten ▶</button><span class="grow"></span><button type="button" id="itDel" class="danger">Entfernen</button></div>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary">OK</button></div>
+    </form>
+  </dialog>
+  <dialog id="dlgAdd">
+    <form method="dialog">
+      <h2>Buttons hinzufügen</h2>
+      <div class="row"><button type="button" data-sel="scene">alle Szenen</button><button type="button" data-sel="chaser">alle Chaser</button><button type="button" data-sel="efx">alle Effekte</button><button type="button" data-sel="none">keine</button></div>
+      <div id="addList" class="addlist"></div>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary">Hinzufügen</button></div>
+    </form>
+  </dialog>
+  <dialog id="dlgFader">
+    <form method="dialog">
+      <h2>Fader</h2>
+      <label>Art <select id="fdKind"></select></label>
+      <label id="fdFnWrap">Szene / Chaser / Effekt <select id="fdFn"></select></label>
+      <div id="fdFxWrap"><span class="muted small">Gruppen (neue Lampen einer Gruppe sind automatisch dabei)</span><div id="fdGroups" class="addlist"></div>
+        <span class="muted small">einzelne Lampen (Dimmer; ohne Dimmer die Farbkanäle)</span><div id="fdFx" class="addlist"></div></div>
+      <label>Beschriftung <input id="fdLabel" placeholder="automatisch" maxlength="40"></label>
+      <div class="two">
+        <label>Farbe <span class="inline"><input type="checkbox" id="fdAutoColor"> automatisch <input type="color" id="fdColor"></span></label>
+        <label>Größe <select id="fdSize"></select></label>
+      </div>
+      <p class="muted small">Fader für einzelne Lampen oder Gruppen wirken noch nicht (kommt mit dem Bereich „Einrichten“).</p>
+      <div class="row"><button type="button" id="fdLeft">◀ nach vorn</button><button type="button" id="fdRight">nach hinten ▶</button><span class="grow"></span><button type="button" id="fdDel" class="danger">Entfernen</button></div>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary">OK</button></div>
+    </form>
+  </dialog>
+  <dialog id="dlgLabel">
+    <form method="dialog">
+      <h2>Überschrift</h2>
+      <label>Text <input id="lbText" maxlength="80"></label>
+      <div class="row"><button type="button" id="lbLeft">◀ nach vorn</button><button type="button" id="lbRight">nach hinten ▶</button><span class="grow"></span><button type="button" id="lbDel" class="danger">Entfernen</button></div>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary">OK</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgLogin">
+    <form method="dialog">
+      <h2>Anmelden</h2>
+      <p class="muted small" id="loginInfo"></p>
+      <label>PIN <input id="lgPin" inputmode="numeric" autocomplete="one-time-code" maxlength="12" placeholder="PIN für Bediener oder Techniker"></label>
+      <details id="lgAccount"><summary>mit Benutzerkonto</summary>
+        <label>Benutzer <input id="lgUser" autocomplete="username"></label>
+        <label>Passwort <input id="lgPass" type="password" autocomplete="current-password"></label>
+      </details>
+      <p class="bad small" id="lgError"></p>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary" id="lgOk">Anmelden</button></div>
+    </form>
+  </dialog>
+
+  <script type="module" src="js/live.js"></script>
 </body>
 </html>

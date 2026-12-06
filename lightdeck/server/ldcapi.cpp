@@ -356,6 +356,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
+        { "library.definition.store", Admin },
         { "project.extra.get", Guest }, { "project.extra.set", Technician },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
@@ -368,7 +369,7 @@ QStringList LdcApi::methodNames() const
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
-                        "fixture.list", "library.definition.get",
+                        "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set" };
 }
 
@@ -533,6 +534,25 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             return notFound("Gerätedatei");
         return QJsonObject{ { "manufacturer", manufacturer }, { "model", model }, { "user", def->isUser() },
                             { "xml", QString::fromUtf8(file.readAll()) } };
+    }
+
+    if (method == "library.definition.store")
+    {
+        // eigene Gerätedefinition in die Benutzerbibliothek (z. B. Geräte aus dem DMX Simulator)
+        const QString filename = params.value("filename").toString();
+        const QString xml = params.value("xml").toString();
+        static const QRegularExpression nameRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\.qxf$");
+        if (!nameRx.match(filename).hasMatch() || filename.contains(".."))
+            return invalid("\"filename\" muss ein einfacher Dateiname auf .qxf sein");
+        if (!xml.contains("<FixtureDefinition") || xml.size() > 1024 * 1024)
+            return invalid("\"xml\" ist keine Gerätedefinition (FixtureDefinition) oder zu groß");
+        if (!m_doc->fixtureDefCache()->storeFixtureDef(filename, xml))
+        {
+            errCode = "failed";
+            errMsg = "Gerätedefinition konnte nicht gespeichert werden";
+            return QJsonValue();
+        }
+        return QJsonObject{ { "stored", true }, { "filename", filename } };
     }
 
     // --- Projekt

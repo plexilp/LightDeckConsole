@@ -1,0 +1,637 @@
+// Raumdarstellung auf Canvas 2D:
+//   „3D“: frei drehbare Perspektive (Kamera umkreist einen Zielpunkt), Lichtkegel im Nebel, Lichtflecken auf Boden,
+//         Wänden, Decke und Objekten (Podest, Altar, Bänke, Säulen …)
+//   „Grundriss“: Blick von oben zum Verteilen der Lampen; feste Lampen bekommen einen Zielpunkt zum Ausrichten
+// Koordinaten: x links/rechts, y Höhe, z Tiefe (0 = Stirnwand/Bühnenrückwand).
+import { evaluate, beamDirection, headCount, isMoving } from './fixtures.js';
+import { normalizeVenue } from './venue.js';
+import { DRAG_TYPE } from './roomedit.js';
+
+const NEAR = 0.15;
+const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
+const add = (a, b) => [a[0] + b[0], a[1] + b[1], a[2] + b[2]];
+const mul = (a, k) => [a[0] * k, a[1] * k, a[2] * k];
+const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+const norm = (v) => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+
+/** Richtung, in die eine Lampe strahlt (Zielpunkt hat bei festen Lampen Vorrang) */
+export function fixtureDirection(f, st) {
+  if (!isMoving(f) && f.target) return norm(sub([f.target.x, f.target.y ?? 1, f.target.z], [f.x, f.y, f.z]));
+  return beamDirection(f, st.pan, st.tilt);
+}
+
+export class StageView {
+  constructor(canvas, app) {
+    this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.app = app;
+    this.hits = [];
+    this.mode = '3d';
+    this.opts = { haze: 0.55, ambient: 0.12, labels: true, grid: true };
+    this.resize();
+    new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+    this.bindPointer();
+  }
+  get venue() {
+    if (this.app.show.venue) return this.app.show.venue;
+    return (this._defVenue ||= normalizeVenue(null));
+  }
+  resize() {
+    const r = this.canvas.parentElement.getBoundingClientRect();
+    const dpr = window.devicePixelRatio || 1;
+    this.W = Math.max(200, r.width); this.H = Math.max(150, r.height);
+    this.canvas.width = this.W * dpr; this.canvas.height = this.H * dpr;
+    this.canvas.style.width = this.W + 'px'; this.canvas.style.height = this.H + 'px';
+    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+  }
+
+  // ------------------------------------------------------------ Kamera / Projektion
+  setupCamera() {
+    const c = this.venue.camera;
+    const target = [c.tx, c.ty, c.tz];
+    const cp = Math.cos(c.pitch);
+    this.camPos = add(target, mul([Math.sin(c.yaw) * cp, Math.sin(c.pitch), Math.cos(c.yaw) * cp], c.dist));
+    this.fwd = norm(sub(target, this.camPos));
+    this.right = norm(cross(this.fwd, [0, 1, 0]));
+    this.up = cross(this.right, this.fwd);
+    this.f = Math.min(this.W * 0.85, this.H * 1.25);
+  }
+  toCam(p) { const d = sub(p, this.camPos); return [dot(d, this.right), dot(d, this.up), dot(d, this.fwd)]; }
+  /** Punkt -> [x, y, Tiefe] oder null (hinter der Kamera) */
+  project(p) {
+    const c = this.toCam(p);
+    if (c[2] < NEAR) return null;
+    return [this.W / 2 + c[0] * this.f / c[2], this.H / 2 - c[1] * this.f / c[2], c[2]];
+  }
+  scaleAt(p) { const z = this.toCam(p)[2]; return this.f / Math.max(NEAR, z); }
+  /** Vieleck projizieren, Teile hinter der Kamera abschneiden */
+  polyScreen(pts) {
+    const cs = pts.map((p) => this.toCam(p));
+    const out = [];
+    for (let i = 0; i < cs.length; i++) {
+      const a = cs[i], b = cs[(i + 1) % cs.length];
+      const ina = a[2] >= NEAR, inb = b[2] >= NEAR;
+      if (ina) out.push(a);
+      if (ina !== inb) { const t = (NEAR - a[2]) / (b[2] - a[2]); out.push([a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, NEAR]); }
+    }
+    return out.map((c) => [this.W / 2 + c[0] * this.f / c[2], this.H / 2 - c[1] * this.f / c[2]]);
+  }
+  fillPoly(pts, style) {
+    const s = this.polyScreen(pts);
+    if (s.length < 3) return;
+    const { ctx } = this;
+    ctx.fillStyle = style; ctx.beginPath();
+    s.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath(); ctx.fill();
+  }
+  line(a, b) {
+    let ca = this.toCam(a), cb = this.toCam(b);
+    if (ca[2] < NEAR && cb[2] < NEAR) return;
+    if (ca[2] < NEAR || cb[2] < NEAR) {
+      const t = (NEAR - ca[2]) / (cb[2] - ca[2]);
+      const m = [ca[0] + (cb[0] - ca[0]) * t, ca[1] + (cb[1] - ca[1]) * t, NEAR];
+      if (ca[2] < NEAR) ca = m; else cb = m;
+    }
+    const P = (c) => [this.W / 2 + c[0] * this.f / c[2], this.H / 2 - c[1] * this.f / c[2]];
+    const [x1, y1] = P(ca), [x2, y2] = P(cb);
+    this.ctx.moveTo(x1, y1); this.ctx.lineTo(x2, y2);
+  }
+
+  // ------------------------------------------------------------ Raum: Flächen und Objekte für Strahlen
+  surfaces() {
+    const v = this.venue, hw = v.width / 2;
+    // Ebenen in der Form n·p + d = 0, n zeigt in den Raum
+    const planes = [{ n: [0, 1, 0], d: 0, bound: (p) => Math.abs(p[0]) <= hw + 0.01 && p[2] >= -0.01 && p[2] <= v.depth + 0.01 }];
+    const gable = v.roof === 'gable', eaves = gable ? Math.min(v.eaves || v.height, v.height) : v.height;
+    const roofY = (x) => (gable ? eaves + (v.height - eaves) * (1 - Math.min(1, Math.abs(x) / hw)) : v.height);
+    const inZ = (p) => p[2] >= -0.01 && p[2] <= v.depth + 0.01;
+    const inGable = (p) => p[1] >= -0.01 && p[1] <= roofY(p[0]) + 0.01; // Stirn-/Rückwand bis unters Dach
+    const inSide = (p) => p[1] >= -0.01 && p[1] <= eaves + 0.01;
+    if (v.walls.front) planes.push({ n: [0, 0, 1], d: 0, bound: (p) => Math.abs(p[0]) <= hw + 0.01 && inGable(p) });
+    if (v.walls.back) planes.push({ n: [0, 0, -1], d: v.depth, bound: (p) => Math.abs(p[0]) <= hw + 0.01 && inGable(p) });
+    if (v.walls.left) planes.push({ n: [1, 0, 0], d: hw, bound: (p) => inZ(p) && inSide(p) });
+    if (v.walls.right) planes.push({ n: [-1, 0, 0], d: hw, bound: (p) => inZ(p) && inSide(p) });
+    if (v.ceiling && !gable) planes.push({ n: [0, -1, 0], d: v.height, bound: (p) => Math.abs(p[0]) <= hw + 0.01 && inZ(p) });
+    if (v.ceiling && gable) {
+      // zwei schräge Dachflächen: links von (−hw, Traufe) bis (0, First), rechts gespiegelt; Normale zeigt in den Raum
+      const k = (v.height - eaves) / hw, len = Math.hypot(k, 1), d = (eaves + k * hw) / len;
+      planes.push({ n: [k / len, -1 / len, 0], d, bound: (p) => p[0] >= -hw - 0.01 && p[0] <= 0.01 && inZ(p) });
+      planes.push({ n: [-k / len, -1 / len, 0], d, bound: (p) => p[0] >= -0.01 && p[0] <= hw + 0.01 && inZ(p) });
+    }
+    return planes;
+  }
+  /** Strahl gegen Raum und Objekte: nächster Treffer {t, p, n} oder null */
+  raycast(o, d, maxT = 40) {
+    let best = null;
+    for (const pl of this.surfaces()) {
+      const den = dot(pl.n, d);
+      if (den > -1e-4) continue; // nur Flächen, die zum Strahl zeigen (Innenseite)
+      const t = -(dot(pl.n, o) + pl.d) / den;
+      if (t <= 0.05 || t > maxT || (best && t >= best.t)) continue;
+      const p = add(o, mul(d, t));
+      if (pl.bound(p)) best = { t, p, n: pl.n };
+    }
+    for (const ob of this.venue.objects) {
+      const mn = [ob.x - ob.w / 2, ob.y, ob.z - ob.d / 2], mx = [ob.x + ob.w / 2, ob.y + ob.h, ob.z + ob.d / 2];
+      let t0 = -Infinity, t1 = Infinity, nIn = null;
+      for (let k = 0; k < 3; k++) {
+        if (Math.abs(d[k]) < 1e-9) { if (o[k] < mn[k] || o[k] > mx[k]) { t0 = Infinity; break; } continue; }
+        let a = (mn[k] - o[k]) / d[k], b = (mx[k] - o[k]) / d[k];
+        let n = [0, 0, 0]; n[k] = -Math.sign(d[k]);
+        if (a > b) [a, b] = [b, a];
+        if (a > t0) { t0 = a; nIn = n; }
+        if (b < t1) t1 = b;
+      }
+      if (t0 <= t1 && t0 > 0.05 && t0 < maxT && (!best || t0 < best.t)) best = { t: t0, p: add(o, mul(d, t0)), n: nIn };
+    }
+    return best;
+  }
+
+  // ------------------------------------------------------------ Zeichnen
+  draw(t) {
+    const { ctx, W, H } = this;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#050608'; ctx.fillRect(0, 0, W, H);
+    const fixtures = this.app.show.fixtures;
+    const states = new Map();
+    for (const f of fixtures) states.set(f.id, evaluate(f, this.app.store.get(f.universe), t));
+    this.hits = [];
+    if (this.mode === 'plan') { this.drawPlan(fixtures, states); return states; }
+    this.setupCamera();
+    this.drawRoom();
+    this.drawObjects();
+    const sorted = [...fixtures].sort((a, b) => this.toCam([b.x, b.y, b.z])[2] - this.toCam([a.x, a.y, a.z])[2]);
+    this.drawTrusses(sorted);
+    for (const f of sorted) this.drawBody(f, states.get(f.id));
+    ctx.globalCompositeOperation = 'lighter';
+    if (!this.app.blackout) for (const f of sorted) this.drawLight(f, states.get(f.id)); // Blackout: Ausgang von QLC+ ist dunkel
+    ctx.globalCompositeOperation = 'source-over';
+    if (this.opts.labels) for (const f of sorted) this.drawLabel(f);
+    this.drawSelection();
+    return states;
+  }
+
+  shade(hex, k) {
+    const n = parseInt(String(hex).replace('#', ''), 16) || 0x333333;
+    const a = this.opts.ambient;
+    const m = (0.18 + a * 0.9) * k;
+    return `rgb(${Math.min(255, ((n >> 16) & 255) * m) | 0},${Math.min(255, ((n >> 8) & 255) * m) | 0},${Math.min(255, (n & 255) * m) | 0})`;
+  }
+
+  drawRoom() {
+    const v = this.venue, hw = v.width / 2, D = v.depth, Hh = v.height, c = this.camPos;
+    const gable = v.roof === 'gable', E = gable ? Math.min(v.eaves || Hh, Hh) : Hh; // Wandhöhe an den Seiten
+    const roofCol = v.ceilingColor || v.wallColor;
+    // Stirn- und Rückwand: beim Satteldach fünfeckig bis unter den First
+    const endWall = (z) => (gable ? [[-hw, 0, z], [hw, 0, z], [hw, E, z], [0, Hh, z], [-hw, E, z]] : [[-hw, 0, z], [hw, 0, z], [hw, Hh, z], [-hw, Hh, z]]);
+    const quads = [];
+    if (c[1] > 0) quads.push({ pts: [[-hw, 0, 0], [hw, 0, 0], [hw, 0, D], [-hw, 0, D]], col: v.floorColor, k: 1 });
+    if (v.walls.front && c[2] > 0) quads.push({ pts: endWall(0), col: v.wallColor, k: 0.9 });
+    if (v.walls.back && c[2] < D) quads.push({ pts: endWall(D), col: v.wallColor, k: 0.75 });
+    if (v.walls.left && c[0] > -hw) quads.push({ pts: [[-hw, 0, 0], [-hw, 0, D], [-hw, E, D], [-hw, E, 0]], col: v.wallColor, k: 0.7 });
+    if (v.walls.right && c[0] < hw) quads.push({ pts: [[hw, 0, 0], [hw, 0, D], [hw, E, D], [hw, E, 0]], col: v.wallColor, k: 0.7 });
+    if (v.ceiling && !gable && c[1] < Hh) quads.push({ pts: [[-hw, Hh, 0], [hw, Hh, 0], [hw, Hh, D], [-hw, Hh, D]], col: roofCol, k: 0.5 });
+    if (v.ceiling && gable) {
+      // Dachflächen nur von innen zeichnen (Kamera unter der jeweiligen Fläche)
+      const k = (Hh - E) / hw, under = (x, y, side) => y < E + k * (side < 0 ? x + hw : hw - x);
+      if (under(c[0], c[1], -1)) quads.push({ pts: [[-hw, E, 0], [0, Hh, 0], [0, Hh, D], [-hw, E, D]], col: roofCol, k: 0.55 });
+      if (under(c[0], c[1], 1)) quads.push({ pts: [[0, Hh, 0], [hw, E, 0], [hw, E, D], [0, Hh, D]], col: roofCol, k: 0.45 });
+    }
+    for (const q of quads) this.fillPoly(q.pts, this.shade(q.col, q.k));
+    const { ctx } = this;
+    if (this.opts.grid && c[1] > 0) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.05)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = Math.ceil(-hw); x <= hw; x++) this.line([x, 0, 0], [x, 0, D]);
+      for (let z = 0; z <= D; z++) this.line([-hw, 0, z], [hw, 0, z]);
+      ctx.stroke();
+    }
+    // Kanten des Raums
+    ctx.strokeStyle = 'rgba(255,255,255,0.12)'; ctx.beginPath();
+    this.line([-hw, 0, D], [hw, 0, D]);
+    if (v.walls.front) { this.line([-hw, 0, 0], [hw, 0, 0]); this.line([-hw, 0, 0], [-hw, E, 0]); this.line([hw, 0, 0], [hw, E, 0]); }
+    if (v.walls.left) this.line([-hw, 0, 0], [-hw, 0, D]);
+    if (v.walls.right) this.line([hw, 0, 0], [hw, 0, D]);
+    ctx.stroke();
+  }
+
+  drawObjects() {
+    const faces = [];
+    const c = this.camPos;
+    for (const o of this.venue.objects) {
+      const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, y0 = o.y, y1 = o.y + o.h, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
+      const cand = [
+        { n: [0, 1, 0], pts: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], k: 1.15, ok: c[1] > y1 },
+        { n: [0, 0, 1], pts: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], k: 0.8, ok: c[2] > z1 },
+        { n: [0, 0, -1], pts: [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], k: 0.8, ok: c[2] < z0 },
+        { n: [1, 0, 0], pts: [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], k: 0.65, ok: c[0] > x1 },
+        { n: [-1, 0, 0], pts: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], k: 0.65, ok: c[0] < x0 },
+      ];
+      for (const fc of cand) {
+        if (!fc.ok) continue;
+        const ctr = fc.pts.reduce((a, p) => add(a, mul(p, 0.25)), [0, 0, 0]);
+        faces.push({ ...fc, col: o.color, depth: this.toCam(ctr)[2] });
+      }
+    }
+    faces.sort((a, b) => b.depth - a.depth);
+    for (const fc of faces) if (fc.depth > -50) this.fillPoly(fc.pts, this.shade(fc.col, fc.k));
+  }
+
+  drawTrusses(fixtures) {
+    const { ctx } = this;
+    const v = this.venue, hw = v.width / 2;
+    const seen = new Set();
+    for (const f of fixtures) {
+      if (f.mount !== 'truss' || this.venue.preset !== 'stage') continue; // Traversen nur auf der Bühne
+      const key = (Math.round(f.y * 4) / 4) + ':' + (Math.round(f.z * 4) / 4);
+      if (seen.has(key)) continue;
+      seen.add(key);
+      const y = f.y + 0.3, z = f.z, h = 0.3;
+      const pa = this.project([-hw, y, z]), pb = this.project([hw, y, z]);
+      if (!pa || !pb) continue;
+      const s = this.scaleAt([f.x, y, z]);
+      ctx.strokeStyle = '#5b6170'; ctx.lineWidth = Math.max(1, s * 0.03);
+      ctx.beginPath();
+      this.line([-hw, y - h / 2, z], [hw, y - h / 2, z]); this.line([-hw, y + h / 2, z], [hw, y + h / 2, z]);
+      for (let x = -hw, k = 0; x < hw; x += h, k++) this.line([x, y + (k % 2 ? -h : h) / 2, z], [Math.min(hw, x + h), y + (k % 2 ? h : -h) / 2, z]);
+      ctx.stroke();
+    }
+  }
+
+  /** Strahlursprung und -richtung je Kopf */
+  geometry(f, st) {
+    const n = headCount(f);
+    const dir = fixtureDirection(f, st);
+    const lensOff = isMoving(f) ? 0.22 : 0.1;
+    // Zellen eines Mehrkopf-Geräts liegen quer zur Strahlrichtung
+    const across = norm(cross(dir, Math.abs(dir[1]) > 0.95 ? [0, 0, 1] : [0, 1, 0]));
+    const axis = Math.abs(dir[1]) > 0.95 ? [1, 0, 0] : across;
+    const heads = [];
+    for (let h = 0; h < n; h++) {
+      const off = n > 1 ? (h - (n - 1) / 2) * f.cellWidth : 0;
+      heads.push(add(add([f.x, f.y, f.z], mul(axis, off)), mul(dir, lensOff)));
+    }
+    return { dir, heads };
+  }
+
+  drawBody(f, st) {
+    const { ctx } = this;
+    const P = this.project([f.x, f.y, f.z]);
+    if (!P) return;
+    const [cx, cy] = P;
+    const s = this.f / P[2];
+    const { dir } = this.geometry(f, st);
+    const tip = this.project(add([f.x, f.y, f.z], mul(dir, 0.5)));
+    const ang = tip ? Math.atan2(tip[1] - cy, tip[0] - cx) : 0;
+    const n = headCount(f);
+    ctx.save(); ctx.translate(cx, cy);
+    ctx.fillStyle = '#23262e'; ctx.strokeStyle = '#4a4f5c'; ctx.lineWidth = 1;
+    let r;
+    if (isMoving(f)) {
+      const k = s * 0.2;
+      const up = f.mount === 'truss' ? -1 : 1;
+      ctx.fillRect(-k * 1.1, up < 0 ? -k * 1.3 : k * 0.9, k * 2.2, k * 0.4);
+      ctx.fillRect(-k * 1.1, -k * 0.9, k * 0.3, k * 1.8); ctx.fillRect(k * 0.8, -k * 0.9, k * 0.3, k * 1.8);
+      ctx.rotate(ang);
+      roundRect(ctx, -k * 0.6, -k * 0.65, k * 1.5, k * 1.3, k * 0.3); ctx.fill(); ctx.stroke();
+      r = k * 1.3;
+    } else if (n > 1) {
+      const w = n * f.cellWidth * s, hgt = Math.max(4, f.cellWidth * 0.6 * s);
+      roundRect(ctx, -w / 2 - 2, -hgt / 2, w + 4, hgt, 2); ctx.fill(); ctx.stroke();
+      r = w / 2;
+    } else {
+      const k = s * 0.15;
+      ctx.rotate(ang);
+      roundRect(ctx, -k * 1.2, -k, k * 2, k * 2, k * 0.35); ctx.fill(); ctx.stroke();
+      r = k * 1.3;
+    }
+    ctx.restore();
+    this.hits.push({ id: f.id, x: cx, y: cy, r: clamp(r, 9, 60) });
+  }
+
+  drawLight(f, st) {
+    const { ctx } = this;
+    const { dir, heads } = this.geometry(f, st);
+    const half = Math.max(1, st.beamAngle) / 2 * Math.PI / 180;
+    heads.forEach((o, i) => {
+      const hd = st.heads[i] || st.heads[0];
+      const I = hd.intensity;
+      if (I <= 0.003) return;
+      const col = hd.rgb.map((c) => Math.round(c * 255));
+      const copies = st.prism ? [[0, 0], [0.12, 0], [-0.06, 0.1]] : [[0, 0]];
+      for (const [px, py] of copies) {
+        const d = norm(add(dir, add(mul(this.right, px), mul([0, 1, 0], py))));
+        this.beam(o, d, half, col, I / copies.length, st.gobo);
+      }
+      const L = this.project(o);
+      if (!L) return;
+      const lr = (this.f / L[2]) * (headCount(f) > 1 ? f.cellWidth * 0.45 : 0.12);
+      const g = ctx.createRadialGradient(L[0], L[1], 0, L[0], L[1], lr * 2.5);
+      g.addColorStop(0, rgba(mixWhite(col, 0.6), Math.min(1, I * 1.2)));
+      g.addColorStop(0.35, rgba(col, I * 0.8));
+      g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L[0], L[1], lr * 2.5, 0, Math.PI * 2); ctx.fill();
+    });
+  }
+
+  beam(o, d, half, col, I, gobo) {
+    const { ctx } = this;
+    const hit = this.raycast(o, d, 40);
+    const t = hit ? hit.t : 25;
+    const radius = (tt) => tt * Math.tan(half);
+    // sichtbares Stück des Strahls (vor der Kamera)
+    const co = this.toCam(o), ce = this.toCam(add(o, mul(d, t)));
+    let t0 = 0, t1 = t;
+    if (co[2] < NEAR && ce[2] < NEAR) return;
+    if (co[2] < NEAR) t0 = t * (NEAR - co[2]) / (ce[2] - co[2]) + 0.01;
+    if (ce[2] < NEAR) t1 = t * (NEAR - co[2]) / (ce[2] - co[2]) - 0.01;
+    const A = this.project(add(o, mul(d, t0))), B = this.project(add(o, mul(d, t1)));
+    const haze = this.opts.haze;
+    if (A && B && haze > 0.01) {
+      const ax = B[0] - A[0], ay = B[1] - A[1], len = Math.hypot(ax, ay);
+      const r0 = Math.max(0.06, radius(t0)) * this.f / A[2], r1 = radius(t1) * this.f / B[2];
+      if (len > 2) {
+        const nx = -ay / len, ny = ax / len;
+        const g = ctx.createLinearGradient(A[0], A[1], B[0], B[1]);
+        const a0 = Math.min(0.9, I * haze * 0.55);
+        g.addColorStop(0, rgba(col, a0)); g.addColorStop(0.6, rgba(col, a0 * 0.45)); g.addColorStop(1, rgba(col, a0 * 0.15));
+        ctx.fillStyle = g; ctx.beginPath();
+        ctx.moveTo(A[0] + nx * r0, A[1] + ny * r0); ctx.lineTo(B[0] + nx * r1, B[1] + ny * r1);
+        ctx.lineTo(B[0] - nx * r1, B[1] - ny * r1); ctx.lineTo(A[0] - nx * r0, A[1] - ny * r0);
+        ctx.closePath(); ctx.fill();
+      }
+      if (len < r1 * 0.8) { // Strahl zeigt fast auf den Betrachter
+        const rr = Math.max(r1, 20);
+        const g = ctx.createRadialGradient(A[0], A[1], 0, A[0], A[1], rr);
+        g.addColorStop(0, rgba(col, I * haze * 0.5)); g.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(A[0], A[1], rr, 0, Math.PI * 2); ctx.fill();
+      }
+    }
+    if (!hit) return;
+    const r = Math.max(0.05, radius(hit.t));
+    // gleiche Lichtmenge auf größerer Fläche = schwächerer Fleck (sonst überstrahlen breite Wandfluter alles)
+    const a = Math.min(1, I * 0.9 * clamp(1.1 / (0.5 + r), 0.18, 1));
+    // Lichtfleck als Kreis auf der getroffenen Fläche
+    const u = norm(cross(hit.n, Math.abs(hit.n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    const v = cross(hit.n, u);
+    const lift = mul(hit.n, 0.01);
+    const spot = (center, rad, alpha) => {
+      const C = this.project(add(center, lift));
+      if (!C) return;
+      const pts = [];
+      for (let k = 0; k < 20; k++) { const w = (k / 20) * Math.PI * 2; pts.push(add(add(center, lift), add(mul(u, Math.cos(w) * rad), mul(v, Math.sin(w) * rad)))); }
+      const sp = this.polyScreen(pts);
+      if (sp.length < 3) return;
+      const R = Math.max(2, ...sp.map(([x, y]) => Math.hypot(x - C[0], y - C[1])));
+      const g = ctx.createRadialGradient(C[0], C[1], 0, C[0], C[1], R);
+      g.addColorStop(0, rgba(col, alpha)); g.addColorStop(0.7, rgba(col, alpha * 0.75)); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.beginPath();
+      sp.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+      ctx.closePath(); ctx.fill();
+    };
+    if (gobo > 0) {
+      const k = 3 + (gobo % 5);
+      for (let i = 0; i < k; i++) { const w = i / k * Math.PI * 2 + gobo; spot(add(hit.p, add(mul(u, Math.cos(w) * r * 0.55), mul(v, Math.sin(w) * r * 0.55))), r * 0.3, a); }
+    } else spot(hit.p, r, a);
+  }
+
+  drawLabel(f) {
+    const { ctx } = this;
+    const hit = this.hits.find((h) => h.id === f.id);
+    if (!hit) return;
+    const conflict = this.app.conflicts.has(f.id);
+    ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    const below = f.mount === 'truss' ? -1 : 1;
+    const y = hit.y - below * (hit.r + 12);
+    const text = `${f.name}  U${f.universe}·${String(f.address).padStart(3, '0')}`;
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    const w = ctx.measureText(text).width + 8;
+    ctx.fillRect(hit.x - w / 2, y - 9, w, 14);
+    ctx.fillStyle = conflict ? '#ff6b6b' : '#c9cfdb';
+    ctx.fillText(text, hit.x, y + 2);
+  }
+  drawSelection() {
+    const { ctx } = this;
+    this.drawHighlight();
+    const sel = this.app.selected && this.hits.find((h) => h.id === this.app.selected);
+    if (!sel) return;
+    ctx.strokeStyle = '#4aa8ff'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+    ctx.beginPath(); ctx.arc(sel.x, sel.y, sel.r + 6, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+  }
+
+  /** Mitglieder der gewählten Gruppe markieren (orange) */
+  drawHighlight() {
+    const ids = this.app.highlight;
+    if (!ids || !ids.length) return;
+    const { ctx } = this;
+    ctx.strokeStyle = '#ffb000'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1.5;
+    for (const h of this.hits) if (ids.includes(h.id)) { ctx.beginPath(); ctx.arc(h.x, h.y, h.r + 10, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.setLineDash([]);
+  }
+
+  // ------------------------------------------------------------ Grundriss (von oben)
+  planSetup() {
+    // unten bleibt Platz für die Leiste über der Bühne (opts.bottomInset)
+    const v = this.venue, pad = 30, bottom = this.opts.bottomInset ?? 0;
+    const avail = this.H - 2 * pad - bottom;
+    this.ps = Math.min((this.W - 2 * pad) / v.width, avail / v.depth);
+    this.pox = this.W / 2; this.poy = pad + (avail - v.depth * this.ps) / 2;
+  }
+  pp(x, z) { return [this.pox + x * this.ps, this.poy + z * this.ps]; }
+  unpp(sx, sy) { return [(sx - this.pox) / this.ps, (sy - this.poy) / this.ps]; }
+  drawPlan(fixtures, states) {
+    const { ctx } = this;
+    const v = this.venue, hw = v.width / 2;
+    this.planSetup();
+    const [x0, y0] = this.pp(-hw, 0), [x1, y1] = this.pp(hw, v.depth);
+    ctx.fillStyle = this.shade(v.floorColor, 1.2); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
+    if (this.opts.grid) {
+      ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.beginPath();
+      for (let x = Math.ceil(-hw); x <= hw; x++) { const [a] = this.pp(x, 0); ctx.moveTo(a, y0); ctx.lineTo(a, y1); }
+      for (let z = 0; z <= v.depth; z++) { const [, b] = this.pp(0, z); ctx.moveTo(x0, b); ctx.lineTo(x1, b); }
+      ctx.stroke();
+    }
+    ctx.strokeStyle = '#9aa0ad'; ctx.lineWidth = 3; ctx.beginPath();
+    if (v.walls.front) { ctx.moveTo(x0, y0); ctx.lineTo(x1, y0); }
+    if (v.walls.back) { ctx.moveTo(x0, y1); ctx.lineTo(x1, y1); }
+    if (v.walls.left) { ctx.moveTo(x0, y0); ctx.lineTo(x0, y1); }
+    if (v.walls.right) { ctx.moveTo(x1, y0); ctx.lineTo(x1, y1); }
+    ctx.stroke();
+    ctx.fillStyle = '#7b8396'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
+    const church = v.preset === 'church' || v.preset === 'ourChurch';
+    ctx.fillText(church ? 'Altar / Stirnwand' : 'Bühnenrückwand', (x0 + x1) / 2, y0 - 8);
+    ctx.fillText(church ? 'Eingang' : 'Publikum', (x0 + x1) / 2, y1 + 16);
+    for (const o of [...v.objects].sort((a, b) => a.y + a.h - (b.y + b.h))) {
+      const [a, b] = this.pp(o.x - o.w / 2, o.z - o.d / 2);
+      ctx.fillStyle = this.shade(o.color, 1.1); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1;
+      ctx.fillRect(a, b, o.w * this.ps, o.d * this.ps); ctx.strokeRect(a, b, o.w * this.ps, o.d * this.ps);
+    }
+    // Lichtflecken auf dem Boden/Objekten (von oben gesehen)
+    ctx.globalCompositeOperation = 'lighter';
+    if (!this.app.blackout) for (const f of fixtures) {
+      const st = states.get(f.id); const { dir, heads } = this.geometry(f, st);
+      const half = Math.max(1, st.beamAngle) / 2 * Math.PI / 180;
+      heads.forEach((o, i) => {
+        const hd = st.heads[i] || st.heads[0]; if (hd.intensity <= 0.003) return;
+        const hit = this.raycast(o, dir, 40); if (!hit) return;
+        const col = hd.rgb.map((c) => Math.round(c * 255));
+        const [sx, sy] = this.pp(hit.p[0], hit.p[2]);
+        const R = Math.max(3, hit.t * Math.tan(half) * this.ps);
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, R);
+        const a = Math.min(1, hd.intensity * 0.8);
+        g.addColorStop(0, rgba(col, a)); g.addColorStop(1, rgba(col, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, R, 0, Math.PI * 2); ctx.fill();
+      });
+    }
+    ctx.globalCompositeOperation = 'source-over';
+    const labels = [];
+    const selId = this.app.selected;
+    const order = [...fixtures].sort((a, b) => (a.id === selId) - (b.id === selId)).reverse(); // gewählte Lampe zuerst beschriften
+    for (const f of order) {
+      const st = states.get(f.id); const { dir } = this.geometry(f, st);
+      const [sx, sy] = this.pp(f.x, f.z);
+      const hit = this.raycast([f.x, f.y, f.z], dir, 40);
+      if (hit) { // Richtung bis zum Auftreffpunkt
+        const [ex, ey] = this.pp(hit.p[0], hit.p[2]);
+        ctx.strokeStyle = 'rgba(255,200,120,.35)'; ctx.setLineDash([3, 3]); ctx.lineWidth = 1;
+        ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(ex, ey); ctx.stroke(); ctx.setLineDash([]);
+      }
+      const on = st.heads.some((h) => h.intensity > 0.01);
+      const lit = st.heads[0].rgb.map((c) => Math.round(c * 255));
+      ctx.fillStyle = on ? `rgb(${lit})` : '#2a2e38'; ctx.strokeStyle = '#c9cfdb'; ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      if (isMoving(f)) ctx.arc(sx, sy, 8, 0, Math.PI * 2); else ctx.rect(sx - 7, sy - 7, 14, 14);
+      ctx.fill(); ctx.stroke();
+      if (this.opts.labels) {
+        ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left';
+        const text = `${f.name} · ${f.y.toFixed(1)} m`;
+        const box = { x: sx + 11, y: sy - 7, w: ctx.measureText(text).width, h: 14 };
+        const clash = labels.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h);
+        if (!clash || f.id === selId) { // überlappende Beschriftungen weglassen (gewählte Lampe immer)
+          labels.push(box);
+          ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(box.x - 2, box.y, box.w + 4, box.h);
+          ctx.fillStyle = this.app.conflicts.has(f.id) ? '#ff6b6b' : '#c9cfdb';
+          ctx.fillText(text, sx + 11, sy + 4);
+        }
+      }
+      this.hits.push({ id: f.id, x: sx, y: sy, r: 11 });
+    }
+    // Zielpunkt der ausgewählten festen Lampe
+    const sel = this.app.selected && fixtures.find((f) => f.id === this.app.selected);
+    if (sel && !isMoving(sel)) {
+      const tg = this.targetOf(sel);
+      const [tx, ty] = this.pp(tg.x, tg.z), [sx, sy] = this.pp(sel.x, sel.z);
+      ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke();
+      ctx.beginPath(); ctx.arc(tx, ty, 9, 0, Math.PI * 2); ctx.moveTo(tx - 13, ty); ctx.lineTo(tx + 13, ty); ctx.moveTo(tx, ty - 13); ctx.lineTo(tx, ty + 13); ctx.stroke();
+      ctx.fillStyle = '#4aa8ff'; ctx.textAlign = 'left'; ctx.fillText('Ziel ' + (tg.y ?? 1).toFixed(1) + ' m', tx + 12, ty - 8);
+      this.targetHit = { x: tx, y: ty, r: 13, id: sel.id };
+    } else this.targetHit = null;
+    this.drawHighlight();
+    this.roomEdit()?.drawOverlay(this, ctx);
+    if (sel) {
+      const h = this.hits.find((x) => x.id === sel.id);
+      ctx.strokeStyle = '#4aa8ff'; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(h.x, h.y, 15, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    }
+  }
+  /** Zielpunkt einer festen Lampe (gesetzt oder aus der aktuellen Ausrichtung abgeleitet) */
+  targetOf(f) {
+    if (f.target) return f.target;
+    const st = { pan: f.aimPan || 0, tilt: f.aimTilt || 0 };
+    const d = beamDirection(f, st.pan, st.tilt);
+    const hit = this.raycast([f.x, f.y, f.z], d, 40);
+    const p = hit ? hit.p : add([f.x, f.y, f.z], mul(d, 5));
+    return { x: p[0], y: Math.max(0, p[1]), z: p[2] };
+  }
+
+  /** Raum-Editor (roomedit.js), nur im Grundriss und solange der Tab „Raum“ offen ist */
+  roomEdit() { const re = this.app.roomEdit; return re && re.active && !this.app.readOnly && this.mode === 'plan' ? re : null; }
+
+  // ------------------------------------------------------------ Maus / Touch
+  bindPointer() {
+    const c = this.canvas;
+    let drag = null;
+    c.addEventListener('pointerdown', (ev) => {
+      const { x, y } = this.local(ev);
+      const ro = this.app.readOnly;
+      if (!ro && this.mode === 'plan' && this.targetHit && Math.hypot(this.targetHit.x - x, this.targetHit.y - y) <= this.targetHit.r) {
+        drag = { kind: 'target', id: this.targetHit.id, x, y }; c.setPointerCapture(ev.pointerId); return;
+      }
+      const hit = ro ? null : [...this.hits].reverse().find((h) => Math.hypot(h.x - x, h.y - y) <= h.r + 6);
+      const re = this.roomEdit();
+      // Raum bearbeiten: Anfasser vor Lampen, Lampen vor Möbeln
+      if (re && !hit && re.pointerDown(this, x, y, ev)) { if (this.app.selected) this.app.select(null); drag = { kind: 'room' }; c.setPointerCapture(ev.pointerId); return; }
+      if (!ro) this.app.select(hit ? hit.id : null);
+      if (hit) { re?.clear(); drag = { kind: 'fixture', id: hit.id, x, y, moved: false }; }
+      else drag = { kind: ev.button === 2 || ev.ctrlKey ? 'pan' : 'orbit', x, y, moved: false };
+      c.setPointerCapture(ev.pointerId);
+    });
+    c.addEventListener('contextmenu', (e) => e.preventDefault());
+    c.addEventListener('pointermove', (ev) => {
+      const { x, y } = this.local(ev);
+      if (!drag) {
+        const over = !this.app.readOnly && this.hits.some((h) => Math.hypot(h.x - x, h.y - y) <= h.r + 6);
+        const re = this.roomEdit();
+        c.style.cursor = over ? 'grab' : re ? re.cursorAt(this, x, y) : (this.mode === '3d' ? 'move' : 'default');
+        return;
+      }
+      if (drag.kind === 'room') { this.app.roomEdit.pointerMove(this, x, y, ev); return; }
+      const dx = x - drag.x, dy = y - drag.y;
+      drag.x = x; drag.y = y; drag.moved = true;
+      const cam = this.venue.camera;
+      if (drag.kind === 'orbit' && this.mode === '3d') {
+        cam.yaw -= dx * 0.006; cam.pitch = clamp(cam.pitch + dy * 0.005, -0.25, 1.5);
+      } else if (drag.kind === 'pan' && this.mode === '3d') {
+        const k = cam.dist / this.f;
+        const r = this.right, fw = norm([this.fwd[0], 0, this.fwd[2]]);
+        cam.tx -= (r[0] * dx - fw[0] * dy) * k; cam.tz -= (r[2] * dx - fw[2] * dy) * k;
+      } else if (drag.kind === 'fixture') {
+        const f = this.app.fixture(drag.id);
+        if (this.mode === 'plan') { f.x += dx / this.ps; f.z += dy / this.ps; }
+        else if (ev.shiftKey) { const k = this.venue.depth / 300; f.x -= this.fwd[0] * dy * k; f.z -= this.fwd[2] * dy * k; }
+        else {
+          const s = this.scaleAt([f.x, f.y, f.z]);
+          const mv = add(mul(this.right, dx / s), mul(this.up, -dy / s));
+          f.x += mv[0]; f.y = clamp(f.y + mv[1], 0, this.venue.height); f.z += mv[2];
+        }
+        const v = this.venue;
+        f.x = clamp(f.x, -v.width / 2 - 3, v.width / 2 + 3); f.z = clamp(f.z, -2, v.depth + 6);
+        c.style.cursor = 'grabbing';
+        this.app.onFixtureMoved(f);
+      } else if (drag.kind === 'target') {
+        const f = this.app.fixture(drag.id);
+        const [px, pz] = this.unpp(x, y);
+        f.target = { x: px, y: f.target?.y ?? this.targetOf(f).y ?? 1, z: pz };
+        this.app.onFixtureMoved(f);
+      }
+    });
+    const end = () => {
+      if (drag?.kind === 'room') this.app.roomEdit.pointerUp(this);
+      else if (drag?.moved) this.app.save();
+      drag = null;
+    };
+    // Möbel aus der Palette (Seitenleiste) in den Grundriss ziehen
+    c.addEventListener('dragover', (ev) => { if (this.roomEdit() && [...ev.dataTransfer.types].includes(DRAG_TYPE)) { ev.preventDefault(); ev.dataTransfer.dropEffect = 'copy'; } });
+    c.addEventListener('drop', (ev) => {
+      const re = this.roomEdit(); const type = ev.dataTransfer.getData(DRAG_TYPE);
+      if (!re || !type) return;
+      ev.preventDefault();
+      const { x, y } = this.local(ev);
+      re.drop(this, x, y, type);
+    });
+    c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    c.addEventListener('wheel', (ev) => {
+      if (this.mode !== '3d') return;
+      ev.preventDefault();
+      const cam = this.venue.camera;
+      cam.dist = clamp(cam.dist * Math.pow(1.0015, ev.deltaY), 2, 120);
+      clearTimeout(this.wheelSave); this.wheelSave = setTimeout(() => this.app.save(), 400);
+    }, { passive: false });
+  }
+  local(ev) { const r = this.canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+}
+
+function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`; }
+function mixWhite(c, k) { return c.map((v) => Math.round(v + (255 - v) * k)); }
+function roundRect(ctx, x, y, w, h, r) {
+  ctx.beginPath(); ctx.moveTo(x + r, y); ctx.arcTo(x + w, y, x + w, y + h, r); ctx.arcTo(x + w, y + h, x, y + h, r);
+  ctx.arcTo(x, y + h, x, y, r); ctx.arcTo(x, y, x + w, y, r); ctx.closePath();
+}
