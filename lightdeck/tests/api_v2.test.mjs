@@ -785,7 +785,12 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
   const closed = new Promise((ok) => big.ws.on('close', (code) => ok(code)));
   big.ws.send('x'.repeat(17 * 1024 * 1024));
   assert.ok([1006, 1009].includes(await closed), 'Verbindung wegen zu großer Nachricht geschlossen');
-  assert.strictEqual((await a.call('system.info')).result.name, 'LightDeck Console', 'Server antwortet weiter');
+  // Server antwortet weiter; Dauer messen (unter Windows blockiert Qt beim Verwerfen der großen Nachricht eine Weile)
+  const t0 = Date.now();
+  let info = null;
+  for (let i = 0; i < 6 && !info; i++) info = await a.call('system.info').catch(() => null);
+  console.log(`    (Antwort nach zu großer Nachricht: ${Date.now() - t0} ms)`);
+  assert.strictEqual(info?.result?.name, 'LightDeck Console', 'Server antwortet weiter');
 });
 
 await step('Alte API v1 antwortet weiter (und bekommt keine v2-Nachrichten)', async () => {
