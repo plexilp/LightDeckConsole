@@ -278,3 +278,9 @@ select.palsel { max-width: 14em; }
 .qr svg { display: block; width: 100%; height: auto; }
 #cnUrl { word-break: break-all; color: var(--accent); }
 .center { text-align: center; }
+
+/* Protokoll */
+.logwrap { max-height: 55vh; overflow: auto; margin: 8px 0; }
+#lgRows td { vertical-align: top; font-size: 13px; }
+#lgRows tr.bad td:first-child { border-left: 3px solid var(--bad, #e05050); }
+small.bad { color: var(--bad, #e05050); }

@@ -17,6 +17,7 @@
 */
 
 #include <QJsonDocument>
+#include <QCoreApplication>
 #include <QFileInfo>
 #include <QFile>
 #include <QDir>
@@ -140,6 +141,11 @@ void LdcApi::setAuth(LdcAuth *auth)
     m_auth = auth;
     if (m_auth == nullptr)
         return;
+    connect(m_auth, &LdcAuth::loginAttempt, this, [this](const QString &ip, const QString &who, bool ok, bool locked)
+    {
+        m_log.add(who, QString(), ip, ok ? QStringLiteral("auth.login") : QStringLiteral("auth.login.failed"), QString(),
+                  ok ? QString() : (locked ? QStringLiteral("gesperrt (zu viele Fehlversuche)") : QStringLiteral("falsches Passwort/PIN")));
+    });
     // Gastzugang abgeschaltet: verbundene Gäste verlieren das Ansehen
     connect(m_auth, &LdcAuth::settingsChanged, this, [this]()
     {
@@ -376,10 +382,15 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
     {
         errCode = "forbidden";
         errMsg = QString("Keine Berechtigung für %1 (Rolle %2)").arg(method, roleName(it.value().role));
+        if (logged(method))
+            m_log.add(it.value().user, roleName(it.value().role), it.value().remoteAddr, method, logDetail(method, params), errMsg);
     }
     else
     {
+        const QString detail = logged(method) ? logDetail(method, params) : QString(); // vor dem Löschen (Namen)
         result = dispatch(it.value(), method, params, errCode, errMsg);
+        if (logged(method) && method != "auth.login")
+            m_log.add(it.value().user, roleName(it.value().role), it.value().remoteAddr, method, detail, errMsg);
         // Abo: sofort den aktuellen Stand der Universes schicken
         if (errCode.isEmpty() && method == "subscribe")
         {
@@ -406,7 +417,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
-        { "system.network", Guest }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
+        { "system.network", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
@@ -440,7 +451,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 
 QStringList LdcApi::methodNames() const
 {
-    return QStringList{ "system.info", "system.capabilities", "system.network", "auth.whoami", "auth.login", "auth.logout",
+    return QStringList{ "system.info", "system.capabilities", "system.network", "system.log", "system.restart", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
@@ -475,6 +486,20 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
+    if (method == "system.log")
+    {
+        // Neustart möglich, wenn ein Dienst (systemd/Docker) das Programm danach wieder startet
+        const bool restartable = qEnvironmentVariableIsSet("INVOCATION_ID") || QFile::exists("/.dockerenv")
+                                 || qEnvironmentVariableIsSet("LDC_RESTARTABLE");
+        return QJsonObject{ { "entries", m_log.entries(int(qBound(qint64(1), params.value("limit").toInteger(200), qint64(500)))) },
+                            { "restartable", restartable } };
+    }
+    if (method == "system.restart")
+    {
+        // Beenden mit Code 75; systemd (Restart=on-failure) bzw. Docker (restart: unless-stopped) startet neu
+        QTimer::singleShot(800, qApp, []() { QCoreApplication::exit(75); });
+        return QJsonObject{ { "restarting", true } };
+    }
     if (method == "system.network")
     {
         // Adressen dieses Geräts im Netz (für QR-Code/Link zum Öffnen auf Handys); den Port kennt der Browser selbst
@@ -2122,4 +2147,66 @@ void LdcApi::sendUniverse(QHttpConnection *conn, Client &client, quint32 index, 
 
     client.sent.insert(index, data);
     send(conn, QJsonObject{ { "event", "universe.values" }, { "data", ev } });
+}
+
+/*********************************************************************
+ * Protokoll (LightDeck Console)
+ *********************************************************************/
+
+bool LdcApi::logged(const QString &method) const
+{
+    // nur Änderungen und Anmeldungen; Lesen, Abos und Status nicht
+    static const QStringList readOnly = { ".get", ".list", ".values", ".info", ".whoami", ".capabilities", ".network",
+                                          ".search", ".modes", ".algorithms", ".export", "files.list", "versions.list",
+                                          "system.log", "subscribe", "unsubscribe" };
+    if (method == "subscribe" || method == "unsubscribe" || method == "auth.logout")
+        return false;
+    for (const QString &r : readOnly)
+        if (method.endsWith(r))
+            return false;
+    return true;
+}
+
+QString LdcApi::logDetail(const QString &method, const QJsonObject &params) const
+{
+    // Name des betroffenen Objekts, sonst die Parameter ohne Geheimnisse und große Daten
+    if (params.contains("id"))
+    {
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        QString name;
+        if (method.startsWith("fixture."))
+        {
+            if (Fixture *fx = m_doc->fixture(id))
+                name = fx->name();
+        }
+        else if (method.startsWith("group."))
+        {
+            if (FixtureGroup *g = m_doc->fixtureGroup(id))
+                name = g->name();
+        }
+        else if (method.startsWith("palette."))
+        {
+            if (QLCPalette *p = m_doc->palette(id))
+                name = p->name();
+        }
+        else if (Function *f = m_doc->function(id))
+            name = f->name();
+        if (!name.isEmpty())
+        {
+            QJsonObject rest = params;
+            rest.remove("id"); rest.remove("rev");
+            const QString more = rest.isEmpty() ? QString() : QString(" ") + logDetail(QString(), rest);
+            return QStringLiteral("„%1“").arg(name) + more;
+        }
+    }
+    QJsonObject p = params;
+    for (const QString &k : params.keys())
+        if (k.contains("password", Qt::CaseInsensitive) || k.contains("pin", Qt::CaseInsensitive) || k == "xml" || k == "token")
+            p.insert(k, QStringLiteral("…"));
+        else if (params.value(k).isArray() && params.value(k).toArray().size() > 8)
+            p.insert(k, QStringLiteral("[%1 Einträge]").arg(params.value(k).toArray().size()));
+    QString out = QString::fromUtf8(QJsonDocument(p).toJson(QJsonDocument::Compact));
+    if (out == "{}")
+        out.clear();
+    return out.left(200);
 }

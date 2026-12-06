@@ -49,6 +49,7 @@
       <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR-Code) …</button>
       <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
       <button data-m="access" data-role="admin">Zugang &amp; PINs …</button>
+      <button data-m="log" data-role="admin">Protokoll &amp; Neustart …</button>
       <button data-m="password" data-role="operator">Eigenes Passwort ändern …</button>
       <a href="/" data-role="operator">Klassische QLC+-Oberfläche ↗</a>
       <span class="muted small" id="aboutLine"></span>
@@ -367,6 +368,17 @@
       <p class="center"><a id="cnUrl" target="_blank" rel="noopener"></a></p>
       <label id="cnAddrWrap">Adresse <select id="cnAddr"></select></label>
       <div class="row end"><button type="button" id="cnCopy">Link kopieren</button><button value="ok" class="primary">Fertig</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgLog" class="wide">
+    <form method="dialog">
+      <h2>Protokoll</h2>
+      <p class="muted small">Wer hat wann was geändert, Anmeldungen und Fehler (die letzten 500 Einträge). Schnelle Reglerbewegungen sind zusammengefasst (×Anzahl).</p>
+      <div class="row"><input id="lgFilter" placeholder="Suchen, z. B. „Szene“ oder einen Namen" aria-label="Protokoll durchsuchen"><button type="button" id="lgReload">↻</button></div>
+      <div class="logwrap"><table class="fxtable"><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody id="lgRows"></tbody></table></div>
+      <p class="muted small" id="lgRestartHint">Neu starten geht hier nur, wenn LightDeck Console als Dienst (systemd) oder im Docker-Container läuft.</p>
+      <div class="row end"><button type="button" id="lgRestart" class="danger" hidden>⟳ Neu starten</button><button value="ok" class="primary">Schließen</button></div>
     </form>
   </dialog>
 

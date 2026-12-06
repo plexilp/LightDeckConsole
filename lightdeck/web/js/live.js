@@ -21,6 +21,7 @@ import { mountRoom } from './room.js';
 import { mountAccess } from './access.js';
 import { mountQuick } from './quick.js';
 import { mountConnect } from './connect.js';
+import { mountSysLog } from './syslog.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -654,6 +655,7 @@ const liveArea = mountLive(ctx);
 const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
+const syslog = mountSysLog(ctx);
 const roomArea = mountRoom(ctx, () => stage);
 const access = mountAccess(ctx);
 const quick = mountQuick(ctx);
@@ -731,6 +733,7 @@ $('#menu').addEventListener('click', async (e) => {
     connect.open(l);
   }
   if (m === 'connect') connect.open();
+  if (m === 'log') syslog.open();
   if (m === 'password') access.openPassword();
 });
 $('#importFile').addEventListener('change', async (e) => {

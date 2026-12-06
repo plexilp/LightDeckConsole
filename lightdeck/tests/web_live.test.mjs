@@ -517,6 +517,17 @@ await step('Menü: QR-Code zum Öffnen auf dem Handy', async () => {
   await page.waitForFunction(() => !document.querySelector('#dlgConnect').open, { timeout: T(3000) });
 });
 
+await step('Menü: Protokoll zeigt Änderungen mit Namen, Suche', async () => {
+  await page.click('#tMenu');
+  await page.click('#menu button[data-m="log"]');
+  await page.waitForFunction(() => document.querySelectorAll('#lgRows tr').length > 3, { timeout: T(5000) });
+  assert.ok(await page.$eval('#lgRows', (e) => /Szene angelegt/.test(e.textContent)), 'Szene angelegt im Protokoll');
+  await page.type('#lgFilter', 'Palette');
+  assert.ok(await page.$eval('#lgRows', (e) => [...e.querySelectorAll('tr')].every((tr) => /Palette/i.test(tr.textContent))));
+  await page.click('#dlgLog button[value="ok"]');
+  await page.waitForFunction(() => !document.querySelector('#dlgLog').open, { timeout: T(3000) });
+});
+
 await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {
   const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
   const p2 = await browser.newPage();

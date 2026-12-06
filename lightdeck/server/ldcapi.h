@@ -29,6 +29,7 @@
 #include <QByteArray>
 
 #include "ldcauth.h"
+#include "ldclog.h"
 
 class Doc;
 class Function;
@@ -171,6 +172,9 @@ private:
     SimpleDesk *m_sd;
     LdcAuth *m_auth = nullptr;
     LdcLevels *m_levels = nullptr;
+    LdcLog m_log;                          ///< Protokoll für Admins (system.log)
+    bool logged(const QString &method) const;
+    QString logDetail(const QString &method, const QJsonObject &params) const;
     QJsonArray m_algorithms;                   ///< Muster der RGB-Matrix (einmal ermittelt)           ///< Helligkeit von Lampen/Gruppen (engine.level.set)
     QHash<QHttpConnection *, Client> m_clients;
     QHash<quint32, QByteArray> m_universeLatest;

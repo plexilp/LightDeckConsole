@@ -91,6 +91,8 @@ public:
 
 signals:
     void settingsChanged();
+    /** LightDeck Console: Anmeldeversuch (für das Protokoll) */
+    void loginAttempt(const QString &remoteAddr, const QString &who, bool ok, bool locked);
 
 private:
     struct Account { QString hash; Role role = Operator; };

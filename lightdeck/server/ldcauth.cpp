@@ -455,18 +455,24 @@ LdcAuth::Identity LdcAuth::identify(const QHttpRequest *req)
 LdcAuth::LoginResult LdcAuth::login(const QString &remoteAddr, const QString &user, const QString &password,
                                     const QString &pin, Identity &out, int &retryAfterSec)
 {
+    const QString who = pin.isEmpty() ? user : QStringLiteral("PIN");
     if (isLocked(remoteAddr, retryAfterSec))
+    {
+        emit loginAttempt(remoteAddr, who, false, true);
         return LoginResult::Locked;
+    }
     Role role = Nobody;
     const bool ok = pin.isEmpty() ? checkPassword(user, password, role) : checkPin(pin, role);
     if (!ok)
     {
         noteFailure(remoteAddr);
         isLocked(remoteAddr, retryAfterSec);
+        emit loginAttempt(remoteAddr, who, false, false);
         return LoginResult::Failed;
     }
     noteSuccess(remoteAddr);
     out = createSession(pin.isEmpty() ? user : "pin:" + roleName(role), role);
+    emit loginAttempt(remoteAddr, out.user, true, false);
     return LoginResult::Ok;
 }
 

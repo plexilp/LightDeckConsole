@@ -638,6 +638,27 @@ await step('Gerät umstellen: Modus (weniger Kanäle, Szenenwerte bereinigt) und
   await a.call('function.delete', { id: sc.id });
 });
 
+await step('Protokoll für Admins: Änderungen mit Namen, fehlgeschlagene Anmeldung, nichts Geheimes', async () => {
+  const sc = (await a.call('scene.create', { name: 'Protokolltest' })).result;
+  for (let i = 0; i < 5; i++) await a.call('engine.grandMaster.set', { value: 200 + i });
+  await a.call('engine.grandMaster.set', { value: 255 });
+  await a.call('function.delete', { id: sc.id });
+  await login({ user: 'admin', password: 'ganz-falsch' });
+  const log = (await a.call('system.log', { limit: 50 })).result;
+  assert.strictEqual(typeof log.restartable, 'boolean');
+  const e = log.entries;
+  assert.ok(e.some((x) => x.action === 'scene.create' && /Protokolltest/.test(x.detail) && x.user === 'admin'), JSON.stringify(e.slice(0, 6)));
+  assert.ok(e.some((x) => x.action === 'function.delete' && /„Protokolltest“/.test(x.detail)), 'Name beim Löschen');
+  const gm = e.filter((x) => x.action === 'engine.grandMaster.set');
+  assert.ok(gm.length >= 1 && gm[0].count >= 2, 'Regler zusammengefasst: ' + JSON.stringify(gm));
+  assert.ok(e.some((x) => x.action === 'auth.login.failed' && x.user === 'admin'), 'Fehlversuch');
+  assert.ok(!JSON.stringify(e).includes('ganz-falsch') && !JSON.stringify(e).includes(ADMIN_PW), 'keine Passwörter');
+  const g = client(); await g.open; await g.until((x) => x.event === 'hello');
+  assert.strictEqual((await g.call('system.log')).error.code, 'forbidden');
+  assert.strictEqual((await g.call('system.restart')).error.code, 'forbidden');
+  g.ws.close();
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');
