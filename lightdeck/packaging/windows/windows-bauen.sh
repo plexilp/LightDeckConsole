@@ -8,7 +8,7 @@
 #
 # Was es tut (wie die CI):
 #   1. Werkzeuge aus MSYS2 installieren (clang, cmake, ninja, libusb, Audio-Bibliotheken, NSIS)
-#   2. Qt 6 (LLVM-MinGW) ohne Qt-Konto über aqtinstall nach ~/qt laden – oder ein vorhandenes Qt über QTDIR nutzen
+#   2. Qt 6 (LLVM-MinGW) ohne Qt-Konto über aqtinstall (aqt.exe) nach ~/qt laden – oder ein vorhandenes Qt über QTDIR nutzen
 #   3. FTDI-D2XX-SDK nach C:\projects\D2XXSDK (für USB-DMX-Adapter mit FTDI-Chip)
 #   4. konfigurieren, bauen, nach C:\qlcplus installieren, Qt-Laufzeit und Startskripte dazulegen
 set -euo pipefail
@@ -34,21 +34,20 @@ fi
 say "1/4 Werkzeuge aus MSYS2"
 pacman -S --needed --noconfirm \
   git wget unzip \
-  mingw-w64-clang-x86_64-{clang,llvm-tools,tools,cmake,ninja,libsndfile,lame,flac,libusb,nsis,python,python-pip}
+  mingw-w64-clang-x86_64-{clang,llvm-tools,tools,cmake,ninja,libsndfile,lame,flac,libusb,nsis}
 
 say "2/4 Qt $QT_VERSION (LLVM-MinGW)"
 if [ -z "${QTDIR:-}" ]; then
   QTDIR="$HOME/qt/$QT_VERSION/llvm-mingw_64"
   if [ ! -x "$QTDIR/bin/qmake.exe" ] && [ ! -x "$QTDIR/bin/qtpaths.exe" ]; then
-    VENV="$HOME/.ldc-aqt"
-    [ -d "$VENV" ] || python -m venv "$VENV"
-    PY=""
-    for c in "$VENV/bin/python.exe" "$VENV/bin/python" "$VENV/bin/python3" "$VENV/Scripts/python.exe"; do
-      [ -x "$c" ] && { PY="$c"; break; }
-    done
-    [ -n "$PY" ] || die "Python in $VENV nicht gefunden"
-    "$PY" -m pip install -q --upgrade aqtinstall
-    "$PY" -m aqt install-qt windows desktop "$QT_VERSION" win64_llvm_mingw \
+    # aqtinstall als fertige Windows-Datei (kein Python nötig): https://github.com/miurahr/aqtinstall
+    AQT="$HOME/.ldc-tools/aqt.exe"
+    if [ ! -x "$AQT" ]; then
+      mkdir -p "$(dirname "$AQT")"
+      wget -q https://github.com/miurahr/aqtinstall/releases/latest/download/aqt.exe -O "$AQT"
+      chmod +x "$AQT"
+    fi
+    "$AQT" install-qt windows desktop "$QT_VERSION" win64_llvm_mingw \
       -m qt3d qtimageformats qtmultimedia qtserialport qtwebsockets -O "$HOME/qt"
   fi
 fi
