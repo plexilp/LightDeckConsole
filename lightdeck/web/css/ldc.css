@@ -284,3 +284,11 @@ select.palsel { max-width: 14em; }
 #lgRows td { vertical-align: top; font-size: 13px; }
 #lgRows tr.bad td:first-child { border-left: 3px solid var(--bad, #e05050); }
 small.bad { color: var(--bad, #e05050); }
+
+/* Zeitpläne */
+.sched td.days { white-space: nowrap; }
+.sched td.days button { min-width: 34px; min-height: 34px; padding: 2px 4px; margin: 1px; border-radius: 8px; border: 1px solid var(--line); background: #0b0d12; color: var(--muted); }
+.sched td.days button.on { background: #2a2210; border-color: var(--accent); color: var(--text); }
+.sched tr.off td { opacity: .55; }
+.sched input[type=time] { width: 7.5em; }
+b.bad { color: var(--bad, #e05050); }

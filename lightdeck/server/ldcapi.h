@@ -192,6 +192,11 @@ private:
     int m_dirtyTicks = 0;                  ///< Takte (je 1 Minute) mit ungespeicherten Änderungen
     QDateTime m_lastAutosave;
     void autosaveTick();
+    // Zeitpläne (ldcapi_schedule.cpp)
+    QTimer m_scheduleTimer;
+    QHash<QString, QDate> m_scheduleFired;   ///< Zeitplan-ID → Tag, an dem er zuletzt ausgeführt wurde
+    void scheduleTick();
+    void runSchedule(const QJsonObject &schedule);
 };
 
 #endif // LDCAPI_H

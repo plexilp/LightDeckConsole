@@ -25,6 +25,8 @@ const step = async (name, fn) => {
     results.push(false); console.log('✘', name, '\n   ', e.message.split('\n').filter(Boolean).slice(0, 6).join(' | '));
     const f = `/tmp/ldc-fail-${results.length}.png`;
     await page?.screenshot({ path: f }).then(() => console.log('    Bild:', f)).catch(() => {});
+    // offene Dialoge schließen, damit ein Fehler nicht die folgenden Schritte mitreißt
+    await page?.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close('cancel'))).catch(() => {});
   }
 };
 
@@ -505,6 +507,25 @@ await step('Einrichten › Paletten: Farbe anlegen, ändern, ausprobieren, in ei
   await page.waitForFunction((w) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Palettentest'))
     .then((s) => window.ldc.api.call('scene.get', { id: s.id })).then((sc) => w.every((v) => sc.values.some((x) => x.fixture === v.fixture && x.channel === v.channel && x.value === v.value))),
   { timeout: T(5000), polling: 300 }, want);
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Einrichten › Zeitpläne: anlegen, Tage und Uhrzeit, Aktion, löschen', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="sched"]');
+  await page.waitForFunction(() => /Uhr des Geräts/.test(document.querySelector('#setupSched [data-clock]')?.textContent || ''), { timeout: T(10000) });
+  await page.click('#setupSched [data-new]');
+  await page.waitForSelector('#setupSched tr[data-i="0"]', { timeout: T(5000) });
+  await page.click('#setupSched tr[data-i="0"] button[data-day="6"]');
+  await page.$eval('#setupSched tr[data-i="0"] input[data-k="time"]', (e) => { e.value = '18:45'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.select('#setupSched tr[data-i="0"] select[data-k="action"]', 'stopAll');
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'schedules' }).then((r) => {
+    const s = r.value?.[0]; return s && s.time === '18:45' && s.action === 'stopAll' && s.days.join() === '6,7';
+  }), { timeout: T(5000), polling: 300 });
+  assert.ok(!(await page.$('#setupSched tr[data-i="0"] select[data-k="function"]')), 'alles aus braucht keine Funktion');
+  dialogAnswer = {};
+  await page.click('#setupSched tr[data-i="0"] button[data-del]');
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'schedules' }).then((r) => (r.value || []).length === 0), { timeout: T(5000), polling: 300 });
   await page.click('#areas button[data-area="play"]');
 });
 

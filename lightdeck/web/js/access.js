@@ -10,7 +10,7 @@ export function mountAccess(ctx) {
     try {
       const s = await api.call('auth.settings.get');
       $('#acGuest').checked = !!s.guest;
-      $('#acPinOp').value = ''; $('#acPinTech').value = '';
+      // Eingaben nicht leeren: die Antwort kann kommen, während schon getippt wird (leeren beim Öffnen/nach dem Setzen)
       $('#acPinOp').placeholder = s.pins.operator ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
       $('#acPinTech').placeholder = s.pins.technician ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
       const me = api.hello?.user;
@@ -44,6 +44,7 @@ export function mountAccess(ctx) {
     if (set && input.value.trim().length < 4) { banner('Die PIN braucht 4–12 Zeichen.', 'bad'); return; }
     try {
       await api.call('auth.pin.set', { role, pin: set ? input.value.trim() : null });
+      input.value = '';
       banner(set ? `${ROLE[role]}-PIN gesetzt.` : `${ROLE[role]}-PIN gelöscht.`); setTimeout(() => banner(''), 2500);
     } catch (err) { banner(err.message, 'bad'); }
     render();
@@ -61,7 +62,7 @@ export function mountAccess(ctx) {
   });
 
   return {
-    openAccess() { $('#dlgAccess').showModal(); render(); },
+    openAccess() { $('#acPinOp').value = ''; $('#acPinTech').value = ''; $('#dlgAccess').showModal(); render(); },
     openPassword() { $('#pwOld').value = ''; $('#pwNew').value = ''; $('#pwError').textContent = ''; $('#dlgPassword').showModal(); },
   };
 }

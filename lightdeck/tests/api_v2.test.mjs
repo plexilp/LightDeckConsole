@@ -676,6 +676,26 @@ await step('Autospeichern: benanntes Projekt wird nach der eingestellten Zeit ge
   await a.call('project.import', { xml: qxw }); await sleep(2000); // Testprojekt für die folgenden Schritte
 });
 
+await step('Zeitpläne: zur Uhrzeit des Geräts starten, anderer Wochentag nicht, einmal pro Tag, Protokoll', async () => {
+  await a.call('function.stopAll');
+  const t = (await a.call('system.time')).result;
+  assert.ok(t.weekday >= 1 && t.weekday <= 7 && /^\d{4}-\d\d-\d\dT\d\d:\d\d/.test(t.local), JSON.stringify(t));
+  const hhmm = t.local.slice(11, 16);
+  const other = (t.weekday % 7) + 1;
+  a.events.length = 0;
+  await a.call('project.extra.set', { key: 'schedules', value: [
+    { id: 'x1', name: 'Jetzt an', enabled: true, days: [t.weekday], time: hhmm, action: 'start', function: 0 },
+    { id: 'x2', name: 'Anderer Tag', enabled: true, days: [other], time: hhmm, action: 'start', function: 1 },
+    { id: 'x3', name: 'Aus', enabled: false, days: [], time: hhmm, action: 'start', function: 1 }] });
+  assert.ok(await a.until((e) => e.event === 'schedule.fired' && e.data.id === 'x1', 8000), 'Ereignis schedule.fired');
+  const run = (await a.call('function.list')).result.filter((f) => f.running).map((f) => f.id);
+  assert.deepStrictEqual(run, [0], 'nur der passende Zeitplan');
+  await a.call('function.stopAll'); await sleep(1500);
+  assert.ok(!(await a.call('function.list')).result.some((f) => f.running), 'nicht erneut am selben Tag');
+  assert.ok((await a.call('system.log')).result.entries.some((e) => e.user === 'Zeitplan' && /Jetzt an/.test(e.detail)));
+  await a.call('project.extra.set', { key: 'schedules', value: null });
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

@@ -18,6 +18,7 @@
 
 #include <QJsonDocument>
 #include <QSettings>
+#include <QTimeZone>
 #include <QCoreApplication>
 #include <QFileInfo>
 #include <QFile>
@@ -116,6 +117,10 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     m_autosaveTimer.setInterval(qEnvironmentVariableIsSet("LDC_AUTOSAVE_TICK_MS") ? qEnvironmentVariableIntValue("LDC_AUTOSAVE_TICK_MS") : 60000);
     connect(&m_autosaveTimer, &QTimer::timeout, this, &LdcApi::autosaveTick);
     m_autosaveTimer.start();
+    // Zeitpläne: alle 15 s prüfen (LDC_SCHEDULE_TICK_MS für Tests)
+    m_scheduleTimer.setInterval(qEnvironmentVariableIsSet("LDC_SCHEDULE_TICK_MS") ? qEnvironmentVariableIntValue("LDC_SCHEDULE_TICK_MS") : 15000);
+    connect(&m_scheduleTimer, &QTimer::timeout, this, &LdcApi::scheduleTick);
+    m_scheduleTimer.start();
 
     m_flushTimer.setInterval(LDC_FLUSH_MS);
     m_flushTimer.setSingleShot(true);
@@ -424,7 +429,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
-        { "system.network", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
+        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
@@ -458,7 +463,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 
 QStringList LdcApi::methodNames() const
 {
-    return QStringList{ "system.info", "system.capabilities", "system.network", "system.log", "system.restart", "auth.whoami", "auth.login", "auth.logout",
+    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
@@ -491,7 +496,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.log")
     {
@@ -506,6 +511,13 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         // Beenden mit Code 75; systemd (Restart=on-failure) bzw. Docker (restart: unless-stopped) startet neu
         QTimer::singleShot(800, qApp, []() { QCoreApplication::exit(75); });
         return QJsonObject{ { "restarting", true } };
+    }
+    if (method == "system.time")
+    {
+        // Uhrzeit des Geräts (für Zeitpläne; der Pi hat ohne Netz evtl. eine falsche Uhr)
+        const QDateTime now = QDateTime::currentDateTime();
+        return QJsonObject{ { "local", now.toString("yyyy-MM-ddTHH:mm:ss") }, { "weekday", now.date().dayOfWeek() },
+                            { "utcOffset", now.offsetFromUtc() }, { "timeZone", QString::fromUtf8(now.timeZone().id()) } };
     }
     if (method == "system.network")
     {
@@ -2183,7 +2195,7 @@ void LdcApi::sendUniverse(QHttpConnection *conn, Client &client, quint32 index, 
 bool LdcApi::logged(const QString &method) const
 {
     // nur Änderungen und Anmeldungen; Lesen, Abos und Status nicht
-    static const QStringList readOnly = { ".get", ".list", ".values", ".info", ".whoami", ".capabilities", ".network",
+    static const QStringList readOnly = { ".get", ".list", ".values", ".info", ".whoami", ".capabilities", ".network", ".time",
                                           ".search", ".modes", ".algorithms", ".export", "files.list", "versions.list",
                                           "system.log", "subscribe", "unsubscribe" };
     if (method == "subscribe" || method == "unsubscribe" || method == "auth.logout")

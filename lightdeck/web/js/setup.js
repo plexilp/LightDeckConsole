@@ -6,6 +6,7 @@ import { mountEfx, mountCollections } from './efx.js';
 import { mountFixtureDef } from './fixturedef.js';
 import { mountPalettes } from './palettes.js';
 import { openPrint } from './print.js';
+import { mountSchedules } from './schedules.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -43,7 +44,7 @@ export function mountSetup(ctx) {
   let sub = 'patch';
   const scenes = mountScenes(ctx);
   const matrix = mountMatrix(ctx);
-  const efx = mountEfx(ctx), coll = mountCollections(ctx), pal = mountPalettes(ctx);
+  const efx = mountEfx(ctx), coll = mountCollections(ctx), pal = mountPalettes(ctx), sched = mountSchedules(ctx);
 
   async function load() {
     try {
@@ -228,10 +229,11 @@ export function mountSetup(ctx) {
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
     $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
-    $('#setupPal').hidden = name !== 'pal';
+    $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched';
     if (name !== 'pal') pal.hide();
     if (name === 'matrix') matrix.show();
     else if (name === 'pal') pal.show();
+    else if (name === 'sched') sched.show();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') loadIo(); else load();
