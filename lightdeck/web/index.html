@@ -15,7 +15,7 @@
 </head>
 <body>
   <header>
-    <div class="brand"><span class="dot" id="conn"></span><b>LightDeck</b><span id="connText" class="muted"></span></div>
+    <div class="brand"><span class="dot" id="conn"></span><b>LightDeck</b><span id="connText" class="muted"></span><span id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – ☰ › Projekt speichern">● ungespeichert</span></div>
     <nav class="areas" id="areas" aria-label="Bereiche">
       <button data-area="play" class="on">Bedienen</button>
       <button data-area="cue">Ablauf</button>
@@ -323,6 +323,8 @@
       <ul id="pjList" class="pjlist"></ul>
       <p class="muted small" id="pjHint">Gespeichert wird auf dem Gerät (<span id="pjDir"></span>). Beim Speichern bleibt die vorige Fassung als Version erhalten.
         Das <b>Start-Projekt</b> wird geladen, wenn LightDeck Console startet.</p>
+      <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button>
+        <input type="file" id="pjFile" accept=".qxw,application/xml,text/xml" hidden></div>
       <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues leeres Projekt</button><span class="grow"></span><button value="cancel">Schließen</button></div>
     </form>
   </dialog>

@@ -91,6 +91,7 @@ async function refreshState() {
   st.running = {}; st.intensity = {}; st.fnList = list;
   for (const f of list) { st.running[f.id] = f.running; st.intensity[f.id] = f.intensity ?? 1; }
   st.blackout = !!eng.blackout; st.gm = eng.grandMaster ?? 255; st.levels = eng.levels || {};
+  api.call('project.info').then((i) => { $('#unsaved').hidden = !(i.modified && api.can('technician')); }).catch(() => {});
   if (!fader.dragging) setMaster(st.gm, false);
 }
 let reloadTimer = null;
@@ -764,7 +765,7 @@ api.on('function.list', scheduleReload);
 api.on('fixture.list', scheduleReload);
 api.on('fixture.changed', scheduleReload);
 api.on('group.list', scheduleReload);
-api.on('project.state', scheduleReload);
+api.on('project.state', (d) => { $('#unsaved').hidden = !(d && d.modified && api.can('technician')); scheduleReload(); });
 api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing)) return; // eigene Änderung
   if (d.key === 'simulator' && performance.now() - (st.ownExtraSave || 0) < 3000) return; // eigene Raum-Änderung

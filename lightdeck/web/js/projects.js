@@ -68,6 +68,28 @@ export function mountProjects(ctx) {
       render();
     } catch (err) { banner(err.message, 'bad'); }
   });
+  // Herunterladen (QLC+-Datei, auch im Original-QLC+ zu öffnen) und Hochladen (ersetzt das laufende Projekt)
+  $('#pjDownload').onclick = async () => {
+    try {
+      const [{ xml }, info] = await Promise.all([api.call('project.export'), api.call('project.info')]);
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }));
+      a.download = (info.name || 'lightdeck-projekt') + '.qxw';
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+    } catch (e) { banner(e.message, 'bad'); }
+  };
+  $('#pjUpload').onclick = () => $('#pjFile').click();
+  $('#pjFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    if (!confirm(`„${file.name}“ laden? Das laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.`)) return;
+    try {
+      await api.call('project.import', { xml: await file.text() });
+      dlg.close(); banner(`„${file.name}“ wird geladen …`); setTimeout(() => banner(''), 3000);
+    } catch (err) { banner('Hochladen: ' + err.message, 'bad'); }
+  });
+
   $('#pjNew').onclick = async () => {
     if (!confirm('Neues leeres Projekt beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.')) return;
     try { await api.call('project.new'); dlg.close(); } catch (e) { banner(e.message, 'bad'); }

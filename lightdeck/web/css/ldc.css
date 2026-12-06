@@ -214,3 +214,5 @@ dialog .row button { background: var(--panel); border: 1px solid var(--line); bo
 body.kiosk #areas, body.kiosk #layoutSel, body.kiosk #filters, body.kiosk #tEdit, body.kiosk #tSnap, body.kiosk #tMenu, body.kiosk #tVoice,
 body.kiosk #pageBar[hidden] { display: none !important; }
 body.kiosk .stagebox { display: none; }
+.unsaved { color: #ffcf6a; font-size: 12px; margin-left: 6px; }
+.unsaved[hidden] { display: none; }

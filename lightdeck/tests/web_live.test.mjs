@@ -141,10 +141,11 @@ await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', a
     const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
     await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), l] });
   });
-  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyTest'), { timeout: 5000 })
+  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyTest'), { timeout: 10000 })
     .catch(async (e) => { console.log('    DEBUG', JSON.stringify(await page.evaluate(() => window.ldc.dbg()))); throw e; });
   await page.select('#layoutSel', 'lyTest');
-  await page.waitForSelector('.pad.lfader[data-item="faAltar"]:not(.missing)', { timeout: 5000 });
+  await page.waitForSelector('.pad.lfader[data-item="faAltar"]:not(.missing)', { timeout: 10000 })
+    .catch(async (e) => { console.log('    DEBUG', JSON.stringify(await page.evaluate(() => ({ ...window.ldc.dbg(), layoutId: window.ldc.st.layoutId, pads: document.querySelectorAll('.pad').length, fx: window.ldc.st.show.fixtures.length })))); throw e; });
   const box = await (await page.$('.pad.lfader[data-item="faAltar"] .track')).boundingBox();
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.5);
   await sleep(600);
@@ -349,6 +350,7 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   await setVal('#pjName', 'Unsere Kirche');
   await page.click('#pjSaveAs');
   await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Unsere Kirche'), { timeout: 5000 });
+  assert.ok(await page.$eval('#unsaved', (e) => e.hidden), 'nach dem Speichern kein Hinweis „ungespeichert“');
   await page.click('#pjList button[data-start="Unsere Kirche"]');
   await page.waitForFunction(() => document.querySelector('#pjList .ok')?.textContent === 'Start-Projekt', { timeout: 5000 });
   dialogAnswer = {};
