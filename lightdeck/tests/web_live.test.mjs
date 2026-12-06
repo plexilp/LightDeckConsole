@@ -338,6 +338,18 @@ await step('Einrichten › Geräte: Modus in der Tabelle umstellen', async () =>
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
 });
 
+await step('Druckansicht: Patchliste je Universe, Abläufe mit Notizen (als PDF speicherbar)', async () => {
+  const popupP = new Promise((r) => page.once('popup', r));
+  await page.click('#fxPrint');
+  const popup = await popupP;
+  await popup.waitForFunction(() => /Patchliste/.test(document.body?.textContent || ''), { timeout: T(10000) });
+  const text = await popup.evaluate(() => document.body.textContent);
+  assert.match(text, /L1 Ecke hinter dem Altar/);
+  assert.match(text, /Abläufe/);
+  assert.ok(await popup.$('button[onclick="print()"]'), 'Knopf Drucken');
+  await popup.close();
+});
+
 await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert die Szene in der Engine', async () => {
   await page.click('#setupNav button[data-sub="scenes"]');
   await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: T(5000) });

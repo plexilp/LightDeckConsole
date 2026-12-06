@@ -5,6 +5,7 @@ import { mountMatrix } from './matrix.js';
 import { mountEfx, mountCollections } from './efx.js';
 import { mountFixtureDef } from './fixturedef.js';
 import { mountPalettes } from './palettes.js';
+import { openPrint } from './print.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -191,6 +192,7 @@ export function mountSetup(ctx) {
     load();
   });
   $('#fxAdd').onclick = openAdd;
+  $('#fxPrint').onclick = () => openPrint(api, banner);
   // eigenes Gerät: Definition speichern, dann im Hinzufügen-Dialog direkt auswählen
   const fixtureDef = mountFixtureDef(ctx, async (def) => {
     openAdd();

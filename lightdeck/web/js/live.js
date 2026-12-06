@@ -22,6 +22,7 @@ import { mountAccess } from './access.js';
 import { mountQuick } from './quick.js';
 import { mountConnect } from './connect.js';
 import { mountSysLog } from './syslog.js';
+import { openPrint } from './print.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -734,6 +735,7 @@ $('#menu').addEventListener('click', async (e) => {
   }
   if (m === 'connect') connect.open();
   if (m === 'log') syslog.open();
+  if (m === 'print') openPrint(api, banner);
   if (m === 'password') access.openPassword();
 });
 $('#importFile').addEventListener('change', async (e) => {

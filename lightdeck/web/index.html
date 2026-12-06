@@ -47,6 +47,7 @@
       <button data-m="save" data-role="technician">💾 Projekt speichern</button>
       <button data-m="projects" data-role="technician">Projekte …</button>
       <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR-Code) …</button>
+      <button data-m="print">🖨 Drucken / PDF (Patchliste, Abläufe) …</button>
       <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
       <button data-m="access" data-role="admin">Zugang &amp; PINs …</button>
       <button data-m="log" data-role="admin">Protokoll &amp; Neustart …</button>
@@ -131,7 +132,7 @@
           <button data-sub="io">Ein-/Ausgänge</button>
         </nav>
         <div id="setupPatch" class="sub">
-          <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxCsv" title="Patchliste für Tabellenkalkulation oder zum Ausdrucken">⬇ Patchliste (CSV)</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>
+          <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxCsv" title="Patchliste für Tabellenkalkulation">⬇ Patchliste (CSV)</button><button id="fxPrint" title="Patchliste, Gruppen und Abläufe drucken oder als PDF speichern">🖨 Drucken / PDF</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>
           <div id="patchPlan" class="patchplan" aria-label="Belegung der Universes"></div>
           <table class="fxtable"><thead><tr><th>Name</th><th>Gerät</th><th>Universe</th><th>Adresse</th><th>Kanäle</th><th></th></tr></thead><tbody id="fxRows"></tbody></table>
         </div>
