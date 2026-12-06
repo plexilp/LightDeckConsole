@@ -21,9 +21,11 @@
 #include <QFile>
 #include <QDir>
 #include <QJsonArray>
+#include <QRegularExpression>
 #include <QDebug>
 
 #include "ldcapi.h"
+#include "ldcprojectdata.h"
 #include "qhttpserver/qhttpconnection.h"
 #include "qhttpserver/qhttpresponse.h"
 #include "qlcfile.h"
@@ -37,6 +39,7 @@
 #define LDC_API_VERSION "2.0"
 #define LDC_FLUSH_MS 33                 ///< Universe-Ereignisse höchstens ca. 30 Mal pro Sekunde
 #define LDC_MAX_DIFF 96                 ///< mehr Änderungen → ganzes Universe senden
+#define LDC_MAX_EXTRA_BYTES (2 * 1024 * 1024) ///< Obergrenze für einen Wert in project.extra
 
 LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     : QObject(parent)
@@ -52,6 +55,10 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::functionRemoved, this, &LdcApi::slotFunctionListChanged);
     connect(m_doc, &Doc::modified, this, &LdcApi::slotDocModified);
     connect(m_doc, &Doc::loaded, this, &LdcApi::slotDocLoaded);
+    connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
+    {
+        broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
+    });
 
     InputOutputMap *ioMap = m_doc->inputOutputMap();
     connect(ioMap, &InputOutputMap::blackoutChanged, this, &LdcApi::slotBlackoutChanged);
@@ -253,6 +260,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "engine.get", Guest }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Technician }, { "project.save", Technician },
+        { "project.extra.get", Guest }, { "project.extra.set", Technician },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
 }
@@ -262,7 +270,8 @@ QStringList LdcApi::methodNames() const
     return QStringList{ "system.info", "system.capabilities", "auth.whoami", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
-                        "universe.list", "universe.values", "project.info", "project.export", "project.save" };
+                        "universe.list", "universe.values", "project.info", "project.export", "project.save",
+                        "project.extra.get", "project.extra.set" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -279,7 +288,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "function.state", "function.list", "engine.state",
-                                                    "universe.values", "project.state" } },
+                                                    "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "engine", "universe.<n>", "project" } } };
     if (method == "auth.whoami")
         return QJsonObject{ { "role", roleName(client.role) } };
@@ -402,6 +411,13 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         QString path = params.value("path").toString();
         if (!path.isEmpty() && !path.endsWith(".qxw"))
             return invalid("\"path\" muss auf .qxw enden");
+        if (!path.isEmpty() && client.role < Admin)
+        {
+            // Speichern unter beliebigem Pfad ersetzt Dateien auf dem Gerät: nur Admin (Konzept 4.3)
+            errCode = "forbidden";
+            errMsg = "Speichern unter anderem Pfad nur für Admin";
+            return QJsonValue();
+        }
         bool ok = false;
         emit requestProjectSave(path, ok);
         if (!ok)
@@ -411,6 +427,31 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             return QJsonValue();
         }
         return QJsonObject{ { "saved", true }, { "path", path } };
+    }
+
+    // --- Eigene Projektdaten im Abschnitt <LightDeck> (Layouts, Raum-Zusätze …)
+    if (method == "project.extra.get" || method == "project.extra.set")
+    {
+        LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
+        const QString key = params.value("key").toString();
+        static const QRegularExpression keyRx("^[A-Za-z0-9_.-]{1,64}$");
+        if (method == "project.extra.get")
+        {
+            if (key.isEmpty())
+                return pd->data();
+            if (!keyRx.match(key).hasMatch())
+                return invalid("ungültiger \"key\"");
+            return QJsonObject{ { "key", key }, { "value", pd->value(key) } };
+        }
+        if (!keyRx.match(key).hasMatch())
+            return invalid("\"key\" fehlt oder ist ungültig (A–Z, 0–9, _ . -, max. 64)");
+        if (!params.contains("value"))
+            return invalid("\"value\" fehlt (null löscht)");
+        const QJsonValue value = params.value("value");
+        if (QJsonDocument(QJsonObject{ { "v", value } }).toJson(QJsonDocument::Compact).size() > LDC_MAX_EXTRA_BYTES)
+            return invalid("\"value\" ist zu groß");
+        pd->setValue(key, value);
+        return QJsonObject{ { "key", key }, { "saved", false } };
     }
 
     errCode = "unknown";

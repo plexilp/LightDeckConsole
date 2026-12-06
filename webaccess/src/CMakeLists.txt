@@ -44,6 +44,7 @@ if(qmlui)
         webaccess-qml.cpp webaccess-qml.h
         # LightDeck Console: API v2 und Weboberfläche /app/ (lightdeck/server)
         ../../lightdeck/server/ldcapi.cpp ../../lightdeck/server/ldcapi.h
+        ../../lightdeck/server/ldcprojectdata.cpp ../../lightdeck/server/ldcprojectdata.h
     )
 else()
     list(APPEND WEBACCESS_SOURCES

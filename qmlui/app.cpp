@@ -72,6 +72,7 @@
 #include "rgbscriptscache.h"
 #include "qlcconfig.h"
 #include "qlcfile.h"
+#include "ldcprojectdata.h" // LightDeck Console
 
 #define SETTINGS_GEOMETRY      QStringLiteral("workspace/windowrect")
 #define SETTINGS_WORKINGPATH   QStringLiteral("workspace/workingpath")
@@ -1247,6 +1248,8 @@ bool App::loadXML(QXmlStreamReader &doc, bool goToConsole, bool fromMemory)
 
     QString contextName = doc.attributes().value(KXMLQLCWorkspaceWindow).toString();
 
+    LdcProjectData::forDoc(m_doc)->clear(); // LightDeck Console
+
     while (doc.readNextStartElement())
     {
         if (doc.name() == KXMLQLCEngine)
@@ -1263,6 +1266,11 @@ bool App::loadXML(QXmlStreamReader &doc, bool goToConsole, bool fromMemory)
             SimpleDesk::instance()->loadXML(doc);
         }
 #endif
+        else if (doc.name() == LdcProjectData::xmlTag())
+        {
+            /* LightDeck Console: eigener Abschnitt (Layouts, Raum-Zusätze) */
+            LdcProjectData::forDoc(m_doc)->loadXML(doc);
+        }
         else if (doc.name() == KXMLQLCCreator)
         {
             /* Ignore creator information */
@@ -1342,6 +1350,9 @@ QFile::FileError App::saveXML(const QString& fileName, bool autosave)
 
     /* Write Simple Desk to the XML document */
     //SimpleDesk::instance()->saveXML(&doc);
+
+    /* LightDeck Console: eigener Abschnitt <LightDeck> */
+    LdcProjectData::forDoc(m_doc)->saveXML(&doc);
 
     doc.writeEndElement(); // close KXMLQLCWorkspace
 

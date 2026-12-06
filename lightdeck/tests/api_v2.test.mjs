@@ -113,6 +113,25 @@ await step('Projekt exportieren (QLC+-XML), ohne das laufende Projekt zu veränd
   assert.strictEqual(after.modified, before.modified, 'Geändert-Status unverändert');
 });
 
+await step('Eigene Projektdaten <LightDeck>: setzen, Ereignis, Export und Wiederladen', async () => {
+  a.events.length = 0;
+  const room = { width: 12.5, length: 24, roof: 'gable', name: 'Kirche ä€' };
+  assert.deepStrictEqual((await a.call('project.extra.set', { key: 'room', value: room })).result, { key: 'room', saved: false });
+  assert.ok(await a.until((e) => e.event === 'project.extra' && e.data.key === 'room'), 'Ereignis project.extra');
+  assert.strictEqual((await a.call('project.info')).result.modified, true, 'Projekt gilt als geändert');
+  assert.deepStrictEqual((await a.call('project.extra.get', { key: 'room' })).result.value, room);
+  const xml = (await a.call('project.export')).result.xml;
+  assert.match(xml, /<LightDeck Version="1">\{.*(&quot;|")room(&quot;|").*\}<\/LightDeck>/s, 'Abschnitt im Export');
+  await loadProject(qxw); await sleep(2000); // Projekt ohne Abschnitt leert die Daten
+  assert.deepStrictEqual((await a.call('project.extra.get')).result, {});
+  await loadProject(xml); await sleep(2000); // exportiertes Projekt bringt sie zurück
+  assert.deepStrictEqual((await a.call('project.extra.get', { key: 'room' })).result.value, room);
+  assert.strictEqual((await a.call('project.extra.set', { key: 'room', value: null })).result.key, 'room');
+  assert.deepStrictEqual((await a.call('project.extra.get')).result, {});
+  assert.strictEqual((await a.call('project.extra.set', { key: '../x', value: 1 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('project.extra.set', { key: 'x' })).error.code, 'invalid');
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');
