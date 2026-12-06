@@ -25,6 +25,22 @@ Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche
    cat ~/.qlcplus/lightdeck-first-login.txt
    ```
 
+## 1b. Installieren unter Windows (64 Bit)
+
+1. Installer holen: GitHub → `plexilp/LightDeckConsole` → *Actions* → neuester grüner Lauf „LightDeck – Windows“ →
+   *Artifacts* → **lightdeck-console-windows-x64** (ZIP, darin `LightDeck-Console-….exe`).
+2. Installer starten. Er braucht keine Administratorrechte und installiert nach `%LOCALAPPDATA%\Programs\LightDeck Console`.
+   Windows SmartScreen warnt evtl., weil der Installer nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“.
+3. Starten über das Startmenü:
+   - **LightDeck Console**: läuft im Hintergrund (ohne Fenster) und öffnet den Browser.
+   - **LightDeck Console mit QLC+-Fenster**: zusätzlich die bekannte QLC+-Oberfläche.
+   - **LightDeck Console beenden**.
+   Wahlweise startet der Installer es auch beim Anmelden (Haken „Beim Anmelden automatisch starten“).
+4. Beim ersten Start fragt die Windows-Firewall: **Zugriff zulassen** (privates Netzwerk), sonst erreichen Handys und Tablets den PC nicht.
+5. Erstes Passwort: Datei `%USERPROFILE%\.qlcplus\lightdeck-first-login.txt`. Projekte und Einstellungen liegen ebenfalls in `%USERPROFILE%\.qlcplus`
+   und bleiben beim Deinstallieren erhalten.
+6. USB-DMX-Adapter (z. B. Enttec, Eurolite USB-DMX512 Pro) brauchen unter Windows meist den FTDI-Treiber vom Hersteller.
+
 ## 2. Im Browser öffnen
 
 - `http://<IP-des-Pi>:9999/app/` – die LightDeck-Oberfläche. Die IP zeigt z. B. der Router oder am Pi `hostname -I`.

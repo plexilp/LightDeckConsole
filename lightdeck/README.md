@@ -6,6 +6,7 @@ Alles zum Fork liegt in diesem Ordner, damit Änderungen am QLC+-Code klein und 
 - [KONZEPT.md](KONZEPT.md): Ziele, Architektur (API v2, Weboberfläche, DMX-Simulator-Integration), Phasen, Upstream-Strategie
 - [web/hilfe/HTTPS.md](web/hilfe/HTTPS.md): HTTPS mit Caddy davor (für Mikrofon/Sprachbefehle und offene WLANs)
 - [docs/PI-TEST.md](docs/PI-TEST.md): Test auf dem Raspberry Pi, [docs/UPSTREAM-KANDIDATEN.md](docs/UPSTREAM-KANDIDATEN.md): gefundene QLC+-Fehler
+- `packaging/`: Debian-Paket, systemd-Dienst, Avahi, Windows-Installer (`packaging/windows/`)
 - `web/`: neue Weboberfläche (ab Phase 2)
 - `tests/`: API- und Browser-Tests (ab Phase 1)
 

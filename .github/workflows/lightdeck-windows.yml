@@ -1,0 +1,139 @@
+# LightDeck Console (Fork von QLC+): Windows-Installer (64 Bit) bauen und testen.
+# Abgeleitet vom Windows-Teil des abgeschalteten Upstream-Workflows build.yml (MSYS2/clang64, Qt 6 llvm-mingw, NSIS).
+# Test: Installer still installieren, ohne Fenster starten, API-v2-Test gegen die installierte Fassung.
+name: LightDeck – Windows
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  windows:
+    name: Windows-Installer (x64)
+    runs-on: windows-latest
+    timeout-minutes: 120
+    env:
+      QT_VERSION: "6.10.2"
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup ccache
+        uses: hendrikmuhs/ccache-action@v1.2
+        with:
+          key: lightdeck-windows
+
+      - name: Install Qt
+        uses: jurplel/install-qt-action@v4
+        with:
+          version: ${{ env.QT_VERSION }}
+          host: 'windows'
+          target: 'desktop'
+          arch: 'win64_llvm_mingw'
+          dir: "${{ github.workspace }}/qt/"
+          modules: 'qt3d qtimageformats qtmultimedia qtserialport qtwebsockets'
+
+      - name: MSYS2 (clang64)
+        uses: msys2/setup-msys2@v2
+        with:
+          msystem: clang64
+          release: true
+          update: false
+          path-type: inherit
+          install: >-
+            wget
+            unzip
+            mingw-w64-clang-x86_64-clang
+            mingw-w64-clang-x86_64-llvm-tools
+            mingw-w64-clang-x86_64-tools
+            mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-libsndfile
+            mingw-w64-clang-x86_64-lame
+            mingw-w64-clang-x86_64-flac
+            mingw-w64-clang-x86_64-libusb
+            mingw-w64-clang-x86_64-python-lxml
+            mingw-w64-clang-x86_64-nsis
+
+      - name: Pfade und Version
+        shell: msys2 {0}
+        run: |
+          WS=$(cygpath -u "$GITHUB_WORKSPACE")
+          echo "QTDIR=$WS/qt/Qt/${QT_VERSION}/llvm-mingw_64" >> $GITHUB_ENV
+          echo "WS=$WS" >> $GITHUB_ENV
+          echo "LDC_VERSION=$(awk -F\" '/^#define APPVERSION/ {print $2}' engine/src/qlcconfig.h | tr ' ' '-')-ldc.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
+          echo "MSYS_ROOT=$(cygpath -m /)" >> $GITHUB_ENV
+
+      - name: D2XX SDK (FTDI, für USB-DMX)
+        shell: msys2 {0}
+        run: |
+          mkdir -p /c/projects/D2XXSDK && cd /c/projects/D2XXSDK
+          wget -q https://qlcplus.org/misc/CDM-v2.12.36.20-WHQL-Certified.zip -O cdm.zip
+          unzip -q cdm.zip && cd amd64
+          gendef.exe - ftd2xx64.dll > ftd2xx.def
+          dlltool -m i386:x86-64 -k -d ftd2xx.def -D ftd2xx64.dll -l libftd2xx.a
+
+      - name: Build anpassen (wie Upstream)
+        shell: msys2 {0}
+        run: |
+          sed -i -e 's/Debug/Release/g' CMakeLists.txt
+          sed -i -e 's/    add_subdirectory(velleman)/#    add_subdirectory(velleman)/g' plugins/CMakeLists.txt
+          # MSYS2 liegt in der CI nicht unter C:\msys64
+          sed -i -e "s#\$ENV{SystemDrive}/msys64#${MSYS_ROOT%/}#g" platforms/windows/CMakeLists.txt
+          grep -n "SYS_LIBS_PATH" platforms/windows/CMakeLists.txt | head -3
+
+      - name: Konfigurieren und bauen (QLC+ 5)
+        shell: msys2 {0}
+        run: |
+          sed -i "s/\(#define APPVERSION \".*\)\"/\1 LightDeck-${GITHUB_RUN_NUMBER}\"/" engine/src/qlcconfig.h
+          cmake -S . -B build -DCMAKE_PREFIX_PATH="$QTDIR/lib/cmake" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -Dqmlui=ON
+          cd build && ninja && ninja install
+
+      - name: Qt-Laufzeit und Startskripte dazulegen
+        shell: msys2 {0}
+        run: |
+          SRC=$PWD
+          ./translate.sh release qmlui
+          cp *.qm /c/qlcplus
+          cd /c/qlcplus
+          $QTDIR/bin/windeployqt --no-compiler-runtime --qmldir $SRC/qmlui/qml qlcplus5.exe qlcplusengine.dll plugins/dmxusb.dll
+          # ohne Fenster (Qt offscreen) braucht es das offscreen-Plattformmodul
+          cp $QTDIR/plugins/platforms/qoffscreen.dll platforms/
+          cp $SRC/lightdeck/packaging/windows/*.cmd .
+          ls Web/lightdeck | head
+
+      - name: Installer bauen (NSIS)
+        shell: msys2 {0}
+        run: |
+          cd /c/qlcplus
+          makensis -X'SetCompressor /FINAL lzma' -DLDC_SRC="$(cygpath -w "$WS")" -DLDC_VERSION="$LDC_VERSION" "$(cygpath -w "$WS/lightdeck/packaging/windows/lightdeck-console.nsi")"
+          mkdir -p "$WS/dist" && mv LightDeck-Console-*.exe "$WS/dist/" && ls -l "$WS/dist"
+
+      - name: Installer still installieren und ohne Fenster testen
+        shell: bash
+        timeout-minutes: 30
+        run: |
+          INST=$(ls dist/LightDeck-Console-*.exe)
+          "$INST" /S
+          APPDIR="$LOCALAPPDATA/Programs/LightDeck Console"
+          ls "$APPDIR" | head -30
+          test -f "$APPDIR/Web/lightdeck/index.html"
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
+          export LDC_ADMIN_PASSWORD=ci-test-admin-pw LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500
+          "$APPDIR/qlcplus5.exe" --web --no3d > qlc.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf http://127.0.0.1:9999/app/ > app.html && break; sleep 1; done
+          grep -qi "<html" app.html || { echo "Weboberfläche /app/ antwortet nicht"; tail -80 qlc.log; exit 1; }
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9999/)" = 401
+          cd lightdeck/tests && npm ci --no-audit --no-fund
+          if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; exit 1; fi
+          node web_import.test.mjs
+          echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightdeck-console-windows-x64
+          path: dist/*.exe
+          retention-days: 30
