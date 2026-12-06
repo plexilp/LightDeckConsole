@@ -18,6 +18,7 @@ async function login(body, headers = {}) {
   return { status: r.status, json, cookie: (r.headers.get('set-cookie') || '').split(';')[0] };
 }
 
+const recent = [];   // letzte empfangene Nachrichten aller Verbindungen (für Fehlermeldungen)
 function client(headers = {}) {
   const ws = new WebSocket(BASE + '/api/v2', { headers });
   const events = [];
@@ -25,6 +26,7 @@ function client(headers = {}) {
   let n = 0;
   ws.on('message', (m) => {
     const msg = JSON.parse(String(m));
+    recent.push(String(m).slice(0, 240)); if (recent.length > 8) recent.shift();
     if (msg.id && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); p(msg); } else if (msg.event) events.push(msg);
   });
   // jede Anfrage mit Zeitgrenze: ein hängender Server lässt den Schritt fehlschlagen statt den ganzen Test
@@ -63,7 +65,15 @@ async function loadProject(xml) {
 
 const results = [];
 const skip = process.env.LDC_SKIP ? new RegExp(process.env.LDC_SKIP) : null; // zum Eingrenzen: LDC_SKIP='Helligkeit|Gruppen'
-const step = async (name, fn) => { if (skip?.test(name)) { console.log('–', name, '(übersprungen)'); return; } try { await fn(); results.push(['✔', name]); console.log('✔', name); } catch (e) { results.push(['✘', name]); console.log('✘', name, '\n   ', e.message); } };
+const step = async (name, fn) => {
+  if (skip?.test(name)) { console.log('–', name, '(übersprungen)'); return; }
+  recent.length = 0;
+  try { await fn(); results.push(['✔', name]); console.log('✔', name); } catch (e) {
+    results.push(['✘', name]); console.log('✘', name, '\n   ', e.message);
+    // zur Fehlersuche: die letzten empfangenen Nachrichten (gekürzt)
+    for (const r of recent) console.log('      <', r);
+  }
+};
 
 await step('Gast: Begrüßung, system.info, capabilities, darf nur ansehen', async () => {
   const g = client(); await g.open;
