@@ -202,6 +202,24 @@ QJsonValue LdcApi::dispatchAuth(Client &client, const QString &method, const QJs
     }
     if (method == "auth.settings.get")
         return m_auth->settings();
+    if (method == "auth.users.add")
+    {
+        const QString err = m_auth->addUser(params.value("user").toString().trimmed(), params.value("password").toString(),
+                                            LdcAuth::roleFromName(params.value("role").toString()));
+        if (!err.isEmpty())
+            return fail("invalid", err);
+        return m_auth->settings();
+    }
+    if (method == "auth.users.remove")
+    {
+        const QString user = params.value("user").toString();
+        if (user == client.user)
+            return fail("invalid", "Das eigene Konto kann man nicht selbst löschen");
+        const QString err = m_auth->removeUser(user);
+        if (!err.isEmpty())
+            return fail(err.contains("nicht gefunden") ? "notfound" : "invalid", err);
+        return m_auth->settings();
+    }
     if (method == "auth.guest.set")
     {
         if (!params.value("enabled").isBool())
@@ -386,6 +404,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
         { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
+        { "auth.users.add", Admin }, { "auth.users.remove", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
         { "function.list", Guest }, { "function.get", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
@@ -414,7 +433,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 QStringList LdcApi::methodNames() const
 {
     return QStringList{ "system.info", "system.capabilities", "auth.whoami", "auth.login", "auth.logout",
-                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "subscribe", "unsubscribe",
+                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",

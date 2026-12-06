@@ -13,11 +13,27 @@ export function mountAccess(ctx) {
       $('#acPinOp').value = ''; $('#acPinTech').value = '';
       $('#acPinOp').placeholder = s.pins.operator ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
       $('#acPinTech').placeholder = s.pins.technician ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
-      $('#acUsers').innerHTML = 'Konten: ' + s.users.map((u) => `${esc(u.user)} (${ROLE[u.role] || u.role})`).join(', ');
+      const me = api.hello?.user;
+      $('#acUsers').innerHTML = s.users.map((u) => `<li><div class="pjrow"><b>${esc(u.user)}</b><small class="muted">${ROLE[u.role] || u.role}${u.user === me ? ' · du' : ''}</small>
+        <span class="grow"></span>${u.user === me ? '' : `<button type="button" data-rmuser="${esc(u.user)}">Löschen</button>`}</div></li>`).join('');
     } catch (e) { banner(e.message, 'bad'); }
   }
   $('#acGuest').addEventListener('change', async (e) => {
     try { await api.call('auth.guest.set', { enabled: e.target.checked }); } catch (err) { banner(err.message, 'bad'); }
+    render();
+  });
+  $('#acAddUser').onclick = async () => {
+    try {
+      await api.call('auth.users.add', { user: $('#acNewUser').value.trim(), password: $('#acNewPw').value, role: $('#acNewRole').value });
+      banner(`Konto „${$('#acNewUser').value.trim()}“ angelegt.`); setTimeout(() => banner(''), 2500);
+      $('#acNewUser').value = ''; $('#acNewPw').value = '';
+    } catch (e) { banner(e.message, 'bad'); }
+    render();
+  };
+  $('#acUsers').addEventListener('click', async (e) => {
+    const u = e.target.dataset.rmuser; if (!u) return;
+    if (!confirm(`Konto „${u}“ löschen? Angemeldete Geräte mit diesem Konto werden abgemeldet.`)) return;
+    try { await api.call('auth.users.remove', { user: u }); } catch (err) { banner(err.message, 'bad'); }
     render();
   });
   $('#dlgAccess').addEventListener('click', async (e) => {

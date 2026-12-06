@@ -545,6 +545,25 @@ await step('PIN je Rolle: Bediener darf bedienen, nicht einrichten; Abmelden', a
   await a.call('auth.pin.set', { role: 'operator', pin: null });
 });
 
+await step('Konten: anlegen (Techniker), anmelden, Rechte, löschen, letzter Admin geschützt', async () => {
+  const r = (await a.call('auth.users.add', { user: 'Lisa', password: 'lichtlicht', role: 'technician' })).result;
+  assert.ok(r.users.some((u) => u.user === 'Lisa' && u.role === 'technician'));
+  assert.strictEqual((await a.call('auth.users.add', { user: 'x', password: 'kurz', role: 'operator' })).error.code, 'invalid', 'Passwort zu kurz');
+  assert.strictEqual((await a.call('auth.users.add', { user: '../x', password: 'langgenug', role: 'operator' })).error.code, 'invalid', 'Name');
+  assert.strictEqual((await a.call('auth.users.add', { user: 'y', password: 'langgenug', role: 'gott' })).error.code, 'invalid', 'Rolle');
+  const l = await login({ user: 'Lisa', password: 'lichtlicht' });
+  assert.strictEqual(l.json.role, 'technician');
+  const t = client({ Cookie: l.cookie }); await t.open;
+  assert.strictEqual((await t.call('auth.whoami')).result.user, 'Lisa');
+  assert.strictEqual((await t.call('auth.users.add', { user: 'z', password: 'langgenug', role: 'admin' })).error.code, 'forbidden', 'Techniker legt keine Konten an');
+  t.ws.close();
+  assert.strictEqual((await a.call('auth.users.remove', { user: 'admin' })).error.code, 'invalid', 'eigenes Konto');
+  assert.strictEqual((await a.call('auth.users.remove', { user: 'Lisa' })).result.users.some((u) => u.user === 'Lisa'), false);
+  assert.strictEqual((await fetch(HTTP + '/', { headers: { Cookie: l.cookie } })).status, 401, 'Sitzung des gelöschten Kontos ungültig');
+  assert.strictEqual((await a.call('auth.users.remove', { user: 'Gibtsnicht' })).error.code, 'notfound');
+  assert.strictEqual((await a.call('auth.users.add', { user: 'admin', password: ADMIN_PW, role: 'operator' })).error.code, 'invalid', 'letzten Admin nicht herabstufen');
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;

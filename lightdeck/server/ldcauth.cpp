@@ -26,6 +26,7 @@
 #include <QFile>
 #include <QDir>
 #include <QUrl>
+#include <QRegularExpression>
 #include <QDebug>
 
 #include "ldcauth.h"
@@ -613,6 +614,60 @@ bool LdcAuth::changePassword(const QString &user, const QString &oldPassword, co
     if (user == "admin")
         QFile::remove(QFileInfo(m_file).absolutePath() + "/lightdeck-first-login.txt");
     return true;
+}
+
+QString LdcAuth::addUser(const QString &user, const QString &password, Role role)
+{
+    static const QRegularExpression nameRx("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._-]{0,39}$");
+    if (!nameRx.match(user).hasMatch())
+        return QStringLiteral("Ungültiger Name (Buchstaben, Zahlen, Leerzeichen, . _ -; höchstens 40 Zeichen)");
+    if (user.startsWith("pin:"))
+        return QStringLiteral("Ungültiger Name");
+    if (role != Operator && role != Technician && role != Admin)
+        return QStringLiteral("Rolle muss operator, technician oder admin sein");
+    if (password.size() < 8)
+        return QStringLiteral("Passwort zu kurz (mindestens 8 Zeichen)");
+    // Herabstufen des letzten Admins verhindern
+    if (m_accounts.contains(user) && m_accounts.value(user).role == Admin && role != Admin)
+    {
+        int admins = 0;
+        for (const Account &a : std::as_const(m_accounts))
+            admins += a.role == Admin ? 1 : 0;
+        if (admins <= 1)
+            return QStringLiteral("Das letzte Admin-Konto kann nicht herabgestuft werden");
+    }
+    Account a;
+    a.role = role;
+    a.hash = hashSecret(password);
+    m_accounts.insert(user, a);
+    // bestehende Sitzungen des Kontos beenden (neues Passwort bzw. neue Rolle)
+    for (auto it = m_sessions.begin(); it != m_sessions.end();)
+        it = (it.value().user == user) ? m_sessions.erase(it) : std::next(it);
+    m_basicCache.clear();
+    save();
+    emit settingsChanged();
+    return QString();
+}
+
+QString LdcAuth::removeUser(const QString &user)
+{
+    if (!m_accounts.contains(user))
+        return QStringLiteral("Konto nicht gefunden");
+    if (m_accounts.value(user).role == Admin)
+    {
+        int admins = 0;
+        for (const Account &a : std::as_const(m_accounts))
+            admins += a.role == Admin ? 1 : 0;
+        if (admins <= 1)
+            return QStringLiteral("Das letzte Admin-Konto kann nicht gelöscht werden");
+    }
+    m_accounts.remove(user);
+    for (auto it = m_sessions.begin(); it != m_sessions.end();)
+        it = (it.value().user == user) ? m_sessions.erase(it) : std::next(it);
+    m_basicCache.clear();
+    save();
+    emit settingsChanged();
+    return QString();
 }
 
 QJsonObject LdcAuth::settings() const

@@ -336,7 +336,11 @@
       <p class="muted small">Eine PIN je Rolle, z. B. für das Tablet am Altar (4–12 Zeichen). Leer lassen und „Löschen“ = keine PIN.</p>
       <div class="row"><label class="grow">Bediener-PIN <input id="acPinOp" inputmode="numeric" maxlength="12" placeholder="nicht gesetzt"></label><button type="button" data-pin="operator">Setzen</button><button type="button" data-pindel="operator">Löschen</button></div>
       <div class="row"><label class="grow">Techniker-PIN <input id="acPinTech" inputmode="numeric" maxlength="12" placeholder="nicht gesetzt"></label><button type="button" data-pin="technician">Setzen</button><button type="button" data-pindel="technician">Löschen</button></div>
-      <p class="muted small" id="acUsers"></p>
+      <h3 class="small">Konten</h3>
+      <ul id="acUsers" class="pjlist"></ul>
+      <div class="row"><input id="acNewUser" placeholder="Name" maxlength="40"><input id="acNewPw" type="password" placeholder="Passwort (mind. 8)" autocomplete="new-password">
+        <select id="acNewRole"><option value="operator">Bediener</option><option value="technician" selected>Techniker</option><option value="admin">Admin</option></select>
+        <button type="button" id="acAddUser">Anlegen</button></div>
       <div class="row end"><button value="cancel">Schließen</button></div>
     </form>
   </dialog>

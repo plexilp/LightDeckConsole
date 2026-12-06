@@ -83,6 +83,10 @@ public:
     void setGuestEnabled(bool on);
     bool setPin(Role role, const QString &pin);              ///< leer = PIN löschen
     bool changePassword(const QString &user, const QString &oldPassword, const QString &newPassword);
+    /** Konto anlegen oder ersetzen (Name 1–40 Zeichen, Passwort ≥ 8, Rolle Bediener/Techniker/Admin); Fehlertext oder leer */
+    QString addUser(const QString &user, const QString &password, Role role);
+    /** Konto löschen (nicht das letzte Admin-Konto); Fehlertext oder leer */
+    QString removeUser(const QString &user);
     QJsonObject settings() const;
 
 signals:

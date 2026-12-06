@@ -400,6 +400,12 @@ await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang absch
   await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.guest === false), { timeout: 5000, polling: 300 });
   await page.click('#acGuest');
   await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.guest === true), { timeout: 5000, polling: 300 });
+  // Konto anlegen und wieder löschen
+  await setVal('#acNewUser', 'Küster'); await setVal('#acNewPw', 'kerzenlicht'); await page.select('#acNewRole', 'operator');
+  await page.click('#acAddUser');
+  await page.waitForSelector('#acUsers button[data-rmuser="Küster"]', { timeout: 5000 });
+  await page.click('#acUsers button[data-rmuser="Küster"]');
+  await page.waitForFunction(() => !document.querySelector('#acUsers button[data-rmuser="Küster"]'), { timeout: 5000 });
   await page.click('#dlgAccess button[data-pindel="operator"]');
   await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.pins.operator === false), { timeout: 5000, polling: 300 });
   await page.click('#dlgAccess button[value="cancel"]');

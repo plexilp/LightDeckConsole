@@ -226,3 +226,5 @@ body.kiosk .stagebox { display: none; }
 .gencolors span { display: flex; gap: 4px; align-items: center; }
 .gencolors input[type=color] { width: 44px; height: 34px; padding: 0 2px; }
 #genFixtures { max-height: 30vh; overflow: auto; margin-bottom: 8px; }
+#dlgAccess h3 { margin: 12px 0 6px; color: var(--muted); }
+#dlgAccess .row input, #dlgAccess .row select { min-width: 0; }
