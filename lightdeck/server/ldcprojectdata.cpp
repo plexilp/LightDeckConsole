@@ -41,7 +41,7 @@ LdcProjectData::LdcProjectData(Doc *doc)
     , m_doc(doc)
 {
     setObjectName(LDC_OBJECT_NAME);
-    connect(doc, &Doc::cleared, this, &LdcProjectData::clear);
+    connect(doc, SIGNAL(cleared()), this, SLOT(clear())); // SIGNAL(): Engine-DLL unter Windows (siehe LdcApi)
 }
 
 void LdcProjectData::setValue(const QString &key, const QJsonValue &value)

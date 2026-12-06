@@ -44,6 +44,7 @@
 #include <unistd.h>
 
 #include "app.h"
+#include <QTemporaryDir> // LightDeck Console: Export
 #include "sequence.h" // LightDeck Console: function.clone
 #include "uimanager.h"
 #include "simpledesk.h"
@@ -1126,11 +1127,11 @@ void App::slotSaveAutostart(QString fileName)
    Geändert-Status des laufenden Projekts bleiben unverändert) */
 void App::slotLdcProjectXml(QByteArray &xml)
 {
-    QTemporaryFile tmp(QDir::tempPath() + QDir::separator() + "ldc-export-XXXXXX" + KExtWorkspace);
-    if (!tmp.open())
+    // temporärer Ordner statt QTemporaryFile: unter Windows bleibt eine QTemporaryFile an das Objekt gebunden
+    QTemporaryDir tmpDir;
+    if (!tmpDir.isValid())
         return;
-    const QString path = tmp.fileName();
-    tmp.close();
+    const QString path = tmpDir.filePath(QString("ldc-export") + KExtWorkspace);
     if (saveXML(path, true) == QFile::NoError)
     {
         QFile file(path);

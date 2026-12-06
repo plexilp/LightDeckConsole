@@ -52,7 +52,9 @@ public:
     QJsonValue value(const QString &key) const { return m_data.value(key); }
     /** Wert setzen (Null/undefined löscht den Schlüssel) und das Projekt als geändert markieren */
     void setValue(const QString &key, const QJsonValue &value);
+public slots:
     void clear();
+public:
 
     /** Element <LightDeck> lesen (Reader steht auf dem Start-Element) */
     bool loadXML(QXmlStreamReader &doc);

@@ -114,6 +114,15 @@ private slots:
     void slotChaserStepChanged(int index);
     void slotFunctionChanged(quint32 id);
     void slotFixtureChanged(quint32 id);
+    // Doc-Signale (über SIGNAL()/SLOT() verbunden, siehe Konstruktor)
+    void slotDocFunctionAdded(quint32 id);
+    void slotDocFunctionRemoved(quint32 id);
+    void slotDocCleared();
+    void slotDocClearing();
+    void slotDocFixtureAdded(quint32 id);
+    void slotDocFixtureRemoved(quint32 id);
+    void slotDocGroupsChanged();
+    void slotDocPalettesChanged();
 
 private:
     struct Client

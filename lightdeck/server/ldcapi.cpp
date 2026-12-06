@@ -72,44 +72,38 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
 {
     Q_ASSERT(m_doc != nullptr);
 
-    connect(m_doc->masterTimer(), &MasterTimer::functionStarted, this, &LdcApi::slotFunctionStarted);
-    connect(m_doc->masterTimer(), &MasterTimer::functionStopped, this, &LdcApi::slotFunctionStopped);
-    connect(m_doc, &Doc::functionAdded, this, &LdcApi::slotFunctionListChanged);
-    connect(m_doc, &Doc::functionRemoved, this, &LdcApi::slotFunctionListChanged);
-    connect(m_doc, &Doc::modified, this, &LdcApi::slotDocModified);
-    connect(m_doc, &Doc::loaded, this, &LdcApi::slotDocLoaded);
+    // Signale der QLC+-Engine über SIGNAL()/SLOT() verbinden (wie QLC+ selbst): unter Windows liegt die Engine in einer
+    // eigenen DLL, dort schlagen Verbindungen mit Funktionszeigern (&Doc::…) still fehl.
+    connect(m_doc->masterTimer(), SIGNAL(functionStarted(quint32)), this, SLOT(slotFunctionStarted(quint32)));
+    connect(m_doc->masterTimer(), SIGNAL(functionStopped(quint32)), this, SLOT(slotFunctionStopped(quint32)));
+    connect(m_doc, SIGNAL(functionAdded(quint32)), this, SLOT(slotDocFunctionAdded(quint32)));
+    connect(m_doc, SIGNAL(functionRemoved(quint32)), this, SLOT(slotDocFunctionRemoved(quint32)));
+    connect(m_doc, SIGNAL(modified(bool)), this, SLOT(slotDocModified(bool)));
+    connect(m_doc, SIGNAL(loaded()), this, SLOT(slotDocLoaded()));
     m_levels = new LdcLevels(m_doc);
-    connect(m_doc, &Doc::cleared, this, [this]() { m_intensity.clear(); m_levels->clearFunctionIntensities(); });
+    connect(m_doc, SIGNAL(cleared()), this, SLOT(slotDocCleared()));
     // Fader-Kanäle vor dem Löschen der Geräte freigeben (siehe LdcLevels::dropFadersLocked)
-    connect(m_doc, &Doc::clearing, this, [this]() { m_levels->clear(); });
-    connect(m_doc, &Doc::fixtureRemoved, this, [this](quint32 id) { m_levels->releaseFixture(id); });
+    connect(m_doc, SIGNAL(clearing()), this, SLOT(slotDocClearing()));
+    connect(m_doc, SIGNAL(fixtureRemoved(quint32)), this, SLOT(slotDocFixtureRemoved(quint32)));
+    connect(m_doc, SIGNAL(fixtureAdded(quint32)), this, SLOT(slotDocFixtureAdded(quint32)));
     for (Function *f : m_doc->functions())
         watchChaser(f);
-    auto watchFixture = [this](quint32 id) {
-        if (Fixture *fx = m_doc->fixture(id))
-            connect(fx, &Fixture::changed, this, &LdcApi::slotFixtureChanged, Qt::UniqueConnection);
-        broadcast("fixtures", "fixture.list", QJsonValue::Null);
-    };
     for (Fixture *fx : m_doc->fixtures())
-        connect(fx, &Fixture::changed, this, &LdcApi::slotFixtureChanged, Qt::UniqueConnection);
-    connect(m_doc, &Doc::fixtureAdded, this, watchFixture);
-    connect(m_doc, &Doc::fixtureRemoved, this, [this](quint32) { broadcast("fixtures", "fixture.list", QJsonValue::Null); });
-    connect(m_doc, &Doc::fixtureGroupAdded, this, [this](quint32) { broadcast("fixtures", "group.list", QJsonValue::Null); });
-    connect(m_doc, &Doc::fixtureGroupRemoved, this, [this](quint32) { broadcast("fixtures", "group.list", QJsonValue::Null); });
-    connect(m_doc, &Doc::paletteAdded, this, [this](quint32) { broadcast("fixtures", "palette.list", QJsonValue::Null); });
-    connect(m_doc, &Doc::paletteRemoved, this, [this](quint32) { broadcast("fixtures", "palette.list", QJsonValue::Null); });
-    connect(m_doc, &Doc::functionAdded, this, [this](quint32 id) { watchChaser(m_doc->function(id)); });
-    connect(m_doc, &Doc::functionRemoved, this, [this](quint32 id) { m_intensity.remove(id); });
+        connect(fx, SIGNAL(changed(quint32)), this, SLOT(slotFixtureChanged(quint32)), Qt::UniqueConnection);
+    connect(m_doc, SIGNAL(fixtureGroupAdded(quint32)), this, SLOT(slotDocGroupsChanged()));
+    connect(m_doc, SIGNAL(fixtureGroupRemoved(quint32)), this, SLOT(slotDocGroupsChanged()));
+    connect(m_doc, SIGNAL(paletteAdded(quint32)), this, SLOT(slotDocPalettesChanged()));
+    connect(m_doc, SIGNAL(paletteRemoved(quint32)), this, SLOT(slotDocPalettesChanged()));
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
     {
         broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
     });
 
     InputOutputMap *ioMap = m_doc->inputOutputMap();
-    connect(ioMap, &InputOutputMap::blackoutChanged, this, &LdcApi::slotBlackoutChanged);
-    connect(ioMap, &InputOutputMap::grandMasterValueChanged, this, &LdcApi::slotGrandMasterChanged);
+    connect(ioMap, SIGNAL(blackoutChanged(bool)), this, SLOT(slotBlackoutChanged(bool)));
+    connect(ioMap, SIGNAL(grandMasterValueChanged(uchar)), this, SLOT(slotGrandMasterChanged(uchar)));
     // kommt aus dem MasterTimer-Thread: in den Hauptthread übernehmen
-    connect(ioMap, &InputOutputMap::universeWritten, this, &LdcApi::slotUniverseWritten, Qt::QueuedConnection);
+    connect(ioMap, SIGNAL(universeWritten(quint32,QByteArray)), this, SLOT(slotUniverseWritten(quint32,QByteArray)), Qt::QueuedConnection);
 
     // beim Programmstart ist das Start-Projekt meist schon geladen, bevor die API entsteht
     QTimer::singleShot(0, this, &LdcApi::continueAutostartProject);
@@ -1003,16 +997,62 @@ QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
     return o;
 }
 
+void LdcApi::slotDocFunctionAdded(quint32 id)
+{
+    slotFunctionListChanged();
+    watchChaser(m_doc->function(id));
+}
+
+void LdcApi::slotDocFunctionRemoved(quint32 id)
+{
+    slotFunctionListChanged();
+    m_intensity.remove(id);
+}
+
+void LdcApi::slotDocCleared()
+{
+    m_intensity.clear();
+    m_levels->clearFunctionIntensities();
+}
+
+void LdcApi::slotDocClearing()
+{
+    m_levels->clear();
+}
+
+void LdcApi::slotDocFixtureAdded(quint32 id)
+{
+    if (Fixture *fx = m_doc->fixture(id))
+        connect(fx, SIGNAL(changed(quint32)), this, SLOT(slotFixtureChanged(quint32)), Qt::UniqueConnection);
+    broadcast("fixtures", "fixture.list", QJsonValue::Null);
+}
+
+void LdcApi::slotDocFixtureRemoved(quint32 id)
+{
+    m_levels->releaseFixture(id);
+    broadcast("fixtures", "fixture.list", QJsonValue::Null);
+}
+
+void LdcApi::slotDocGroupsChanged()
+{
+    broadcast("fixtures", "group.list", QJsonValue::Null);
+}
+
+void LdcApi::slotDocPalettesChanged()
+{
+    broadcast("fixtures", "palette.list", QJsonValue::Null);
+}
+
 void LdcApi::watchChaser(Function *f)
 {
     if (f == nullptr)
         return;
-    connect(f, &Function::changed, this, &LdcApi::slotFunctionChanged, Qt::UniqueConnection);
+    connect(f, SIGNAL(changed(quint32)), this, SLOT(slotFunctionChanged(quint32)), Qt::UniqueConnection);
     Chaser *ch = qobject_cast<Chaser *>(f);
     if (ch == nullptr)
         return;
     // kommt aus dem MasterTimer-Thread
-    connect(ch, &Chaser::currentStepChanged, this, &LdcApi::slotChaserStepChanged,
+    connect(ch, SIGNAL(currentStepChanged(int)), this, SLOT(slotChaserStepChanged(int)),
             Qt::ConnectionType(Qt::QueuedConnection | Qt::UniqueConnection));
 }
 
