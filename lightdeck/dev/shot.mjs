@@ -1,6 +1,7 @@
 // Bildschirmfoto der Weboberfläche gegen ein laufendes LightDeck Console (lokaler Build, siehe run.sh).
 //   node lightdeck/dev/shot.mjs bild.png [--phone] [--area=play|cue|live] [--church] [--start=<Funktions-ID>]
 //   --click=s1,s2   nacheinander diese Elemente anklicken (CSS-Selektoren)
+//   --full     ganze Seite (nicht nur den sichtbaren Ausschnitt)
 //   --login    als Admin anmelden (auch bei --church und --start)
 //   --church   meldet sich als Admin an (LDC_ADMIN_PASSWORD) und importiert „Unsere Kirche“ aus dem DMX Simulator
 // Chromium wie in lightdeck/tests/web_live.test.mjs (~/chromeroot über den Subreaper).
@@ -46,7 +47,7 @@ try {
   if (opt('area')) await page.click(`#areas button[data-area="${opt('area')}"]`);
   for (const sel of String(opt('click') || '').split(',').filter(Boolean)) { await page.click(sel); await new Promise((r) => setTimeout(r, 300)); }
   await new Promise((r) => setTimeout(r, 1200));
-  await page.screenshot({ path: out });
+  await page.screenshot({ path: out, fullPage: !!opt('full') });
   console.log('Bild:', out, errors.length ? 'Fehler: ' + errors.join(' | ') : '');
 } finally {
   await browser.close();

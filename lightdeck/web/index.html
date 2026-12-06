@@ -122,18 +122,21 @@
         </div>
       </div>
       <div id="areaSetup" class="area setup" hidden>
-        <nav class="subnav" id="setupNav">
-          <button data-sub="patch" class="on">Geräte</button>
-          <button data-sub="fn">Alle Funktionen</button>
-          <button data-sub="scenes">Szenen</button>
-          <button data-sub="matrix">RGB-Muster</button>
-          <button data-sub="efx">Bewegungen</button>
-          <button data-sub="coll">Kollektionen</button>
-          <button data-sub="pal">Paletten</button>
-          <button data-sub="sched">Zeitpläne</button>
-          <button data-sub="groups">Gruppen</button>
-          <button data-sub="io">Ein-/Ausgänge</button>
-          <button data-sub="dmx">Kanaltest</button>
+        <nav class="subnav grouped" id="setupNav" aria-label="Einrichten">
+          <span class="navgrp"><small>Aufbau</small>
+            <button data-sub="patch" class="on">Geräte</button>
+            <button data-sub="groups">Gruppen</button>
+            <button data-sub="io">Ein-/Ausgänge</button>
+            <button data-sub="dmx">Kanaltest</button></span>
+          <span class="navgrp"><small>Licht</small>
+            <button data-sub="scenes">Szenen</button>
+            <button data-sub="matrix">RGB-Muster</button>
+            <button data-sub="efx">Bewegungen</button>
+            <button data-sub="pal">Paletten</button>
+            <button data-sub="coll">Kollektionen</button></span>
+          <span class="navgrp"><small>Übersicht</small>
+            <button data-sub="fn">Alle Funktionen</button>
+            <button data-sub="sched">Zeitpläne</button></span>
         </nav>
         <div id="setupPatch" class="sub">
           <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxCsv" title="Patchliste für Tabellenkalkulation">⬇ Patchliste (CSV)</button><button id="fxPrint" title="Patchliste, Gruppen und Abläufe drucken oder als PDF speichern">🖨 Drucken / PDF</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>

@@ -302,3 +302,12 @@ b.bad { color: var(--bad, #e05050); }
 .dmxgrid label small { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .dmxgrid label.unset .v { color: var(--muted); }
 .dmxgrid input[type=range] { width: 100%; }
+
+/* Einrichten: Navigation in Gruppen (Aufbau, Licht, Übersicht) */
+.subnav.grouped { gap: 6px 18px; align-items: flex-end; }
+.navgrp { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; position: relative; padding-top: 14px; }
+.navgrp > small { position: absolute; top: 0; left: 6px; font-size: 10px; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+.navgrp button { padding: 6px 12px; min-height: 36px; }
+/* Auswahl- und Eingabefelder in den Unterbereichen einheitlich */
+.sub select, .sub input:not([type]), .sub input[type=text], .sub input[type=number], .sub input[type=time], dialog select {
+  background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; min-height: 36px; }
