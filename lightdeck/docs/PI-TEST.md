@@ -1,4 +1,4 @@
-# Test auf dem Raspberry Pi (Phase 0)
+# Test auf dem Raspberry Pi
 
 Ziel: Prüfen, ob LightDeck Console (Fork von QLC+ 5) auf eurem Pi **ohne Bildschirm** läuft. Gemessen werden Speicher und CPU.
 Dauer: ca. 15 Minuten. Am Pi brauchst du ein Terminal, z. B. per SSH vom PC: `ssh benutzer@<IP-des-Pi>`.
@@ -82,7 +82,23 @@ top -b -n 3 -d 5 -p "$(pgrep -f qlcplus5)" | grep qlcplus5
 free -h
 ```
 
-Bitte die Ausgabe schicken. Danach beenden:
+Bitte die Ausgabe schicken.
+
+## 7. Was nur am echten Pi geprüft werden kann (wenn Zeit ist)
+
+Diese Punkte laufen in der CI ohne echte Hardware und ohne systemd. Kurz ausprobieren, Ergebnis melden („geht“ / „geht nicht“ mit Bild):
+
+1. **Name im Netz:** am Handy `http://<name-des-Pi>.local:9999/app/` öffnen (Name: `hostname` am Pi). Braucht `avahi-daemon`, bei Raspberry Pi OS ist es dabei.
+2. **QR-Code:** ☰ › „Auf Handy/Tablet öffnen“ – zeigt der Code die richtige IP? Mit der Handy-Kamera scannen.
+3. **Neustart als Dienst:** ☰ › „Protokoll & Neustart“ › „Neu starten“. Nach etwa 5 Sekunden ist die Seite wieder verbunden (nur, wenn als Dienst gestartet, Schritt 5).
+4. **Uhrzeit für Zeitpläne:** Einrichten › Zeitpläne zeigt „Uhr des Geräts“. Stimmt sie (Zeitzone)? Sonst `sudo raspi-config` › Localisation › Timezone.
+   Test: einen Zeitplan auf die nächste Minute stellen, z. B. eine Szene starten.
+5. **Autospeichern und Strom weg:** Projekt unter Namen speichern und als Start-Projekt setzen, etwas ändern, 6 Minuten warten,
+   dann dem Pi den Strom nehmen und wieder einschalten. Ist die Änderung noch da?
+6. **USB-DMX:** Einrichten › Ein-/Ausgänge › Ausgang für Universe 1 wählen. Mit Einrichten › Kanaltest eine Adresse hochziehen: Reagiert die Lampe?
+   In der Gerätetabelle 💡 drücken: Blinkt die richtige Lampe?
+
+Danach beenden:
 
 ```sh
 sudo systemctl stop lightdeck-console@pi     # bzw. Strg+C im Terminal
