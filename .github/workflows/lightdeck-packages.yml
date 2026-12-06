@@ -73,7 +73,8 @@ jobs:
 
       - name: Build-Abhängigkeiten
         run: |
-          cp debian/changelog-v5 debian/changelog
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          sh lightdeck/packaging/prepare-debian.sh "$GITHUB_RUN_NUMBER"
           mk-build-deps -i -r -t "apt-get -y --no-install-recommends" debian/control
 
       - name: Bauen und testen

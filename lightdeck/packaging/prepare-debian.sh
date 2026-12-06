@@ -28,6 +28,9 @@ DATE=$(LC_ALL=C date -R)
   ' debian/changelog-v5
 } > debian/changelog
 
+# --- fehlende Build-Abhängigkeiten im QLC+-Rezept ergänzen (cmake, Qt SVG) – nur Arbeitskopie
+sed -i 's/^Build-Depends:$/Build-Depends:\n cmake (>= 3.16),\n qt6-svg-dev,/' debian/control
+
 # --- Pakete umbenennen (nur Arbeitskopie)
 sed -i \
   -e 's/^Package: qlcplus5$/Package: lightdeck-console/' \
