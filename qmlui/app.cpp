@@ -57,6 +57,7 @@
 #include "fixturebrowser.h"
 #include "fixturemanager.h"
 #include "fixtureutils.h" // LightDeck Console
+#include "fixturegroup.h" // LightDeck Console
 #include "fixtureremapmanager.h"
 #include "palettemanager.h"
 #include "functionmanager.h"
@@ -1203,6 +1204,63 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
     {
         if (!m_fixtureManager->moveFixture(args.value("id").toUInt(), args.value("address").toUInt()))
             result["error"] = QStringLiteral("Gerät nicht gefunden");
+    }
+    else if (op == "group.create")
+    {
+        QSet<quint32> before;
+        for (FixtureGroup *g : m_doc->fixtureGroups())
+            before.insert(g->id());
+        QList<quint32> itemIDs;
+        for (const QVariant &id : args.value("fixtures").toList())
+            itemIDs.append(FixtureUtils::fixtureItemID(id.toUInt(), 0, 0));
+        m_fixtureManager->addItemsToNewGroup(itemIDs);
+        for (FixtureGroup *g : m_doc->fixtureGroups())
+            if (!before.contains(g->id()))
+            {
+                result["id"] = g->id();
+                m_fixtureManager->renameFixtureGroup(g->id(), args.value("name").toString());
+            }
+        if (!result.contains("id"))
+            result["error"] = QStringLiteral("Gruppe konnte nicht angelegt werden");
+    }
+    else if (op == "group.rename")
+    {
+        if (!m_fixtureManager->renameFixtureGroup(args.value("id").toUInt(), args.value("name").toString()))
+            result["error"] = QStringLiteral("Gruppe nicht gefunden");
+    }
+    else if (op == "group.delete")
+    {
+        m_fixtureManager->deleteFixtureGroups(QVariantList{ args.value("id") });
+    }
+    else if (op == "group.setFixtures")
+    {
+        // Mitglieder ersetzen: neue Geräte an freien Plätzen, entfernte mit allen Köpfen; ein Rückgängig-Schritt
+        FixtureGroup *g = m_doc->fixtureGroup(args.value("id").toUInt());
+        if (g == nullptr)
+        {
+            result["error"] = QStringLiteral("Gruppe nicht gefunden");
+            return;
+        }
+        QSet<quint32> want;
+        for (const QVariant &id : args.value("fixtures").toList())
+            want.insert(id.toUInt());
+        const QByteArray previous = Tardis::instance()->actionToByteArray(Tardis::FixtureGroupSetData, g->id());
+        for (quint32 id : g->fixtureList())
+            if (!want.contains(id))
+                g->resignFixture(id);
+        const QList<quint32> have = g->fixtureList();
+        for (quint32 id : want)
+            if (!have.contains(id) && m_doc->fixture(id) != nullptr)
+            {
+                if (!g->assignFixture(id))
+                {
+                    // kein Platz mehr im Raster: eine Zeile anhängen
+                    g->setSize(QSize(qMax(1, g->size().width()), g->size().height() + 1));
+                    g->assignFixture(id);
+                }
+            }
+        Tardis::instance()->enqueueDataChange(Tardis::FixtureGroupSetData, g->id(), previous);
+        m_doc->setModified();
     }
     else if (op == "function.rename")
     {

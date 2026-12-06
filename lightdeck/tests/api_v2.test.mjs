@@ -339,6 +339,26 @@ await step('Patch: Bibliothek durchsuchen, Geräte anlegen/verschieben/umbenenne
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Gruppen: anlegen, umbenennen, Mitglieder ändern, löschen, Rückgängig', async () => {
+  const d = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Wand', universe: 1, address: 30, channels: 1, quantity: 3 })).result.fixtures.map((f) => f.id);
+  a.events.length = 0;
+  const g = (await a.call('group.create', { name: 'Wandlicht', fixtures: [d[0], d[1]] })).result;
+  assert.strictEqual(g.name, 'Wandlicht'); assert.deepStrictEqual(g.fixtures.slice().sort(), [d[0], d[1]].sort());
+  assert.ok(await a.until((e) => e.event === 'group.list'), 'Ereignis group.list');
+  assert.strictEqual((await a.call('group.create', { name: 'Wandlicht', fixtures: [d[2]] })).error.code, 'invalid', 'Name doppelt');
+  assert.strictEqual((await a.call('group.create', { name: 'X', fixtures: [999] })).error.code, 'invalid', 'Gerät fehlt');
+  const up = (await a.call('group.update', { id: g.id, name: 'Wände', fixtures: [d[1], d[2], 0] })).result;
+  assert.strictEqual(up.name, 'Wände'); assert.deepStrictEqual(up.fixtures.slice().sort(), [0, d[1], d[2]].sort());
+  await a.call('project.undo'); await sleep(300);
+  const back = (await a.call('group.list')).result.find((x) => x.id === g.id);
+  assert.deepStrictEqual([back.name, back.fixtures.slice().sort()], ['Wandlicht', [d[0], d[1]].sort()], 'Rückgängig: Name und Mitglieder');
+  assert.deepStrictEqual((await a.call('group.delete', { id: g.id })).result, { id: g.id, deleted: true });
+  assert.deepStrictEqual((await a.call('group.list')).result, []);
+  await a.call('project.undo'); await sleep(300);
+  assert.strictEqual((await a.call('group.list')).result.length, 1, 'Löschen rückgängig');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

@@ -35,6 +35,7 @@
 #include "universe.h"
 #include "function.h"
 #include "fixture.h"
+#include "fixturegroup.h"
 #include "chaser.h"
 #include "chaserstep.h"
 #include "chaseraction.h"
@@ -78,6 +79,8 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
         connect(fx, &Fixture::changed, this, &LdcApi::slotFixtureChanged, Qt::UniqueConnection);
     connect(m_doc, &Doc::fixtureAdded, this, watchFixture);
     connect(m_doc, &Doc::fixtureRemoved, this, [this](quint32) { broadcast("fixtures", "fixture.list", QJsonValue::Null); });
+    connect(m_doc, &Doc::fixtureGroupAdded, this, [this](quint32) { broadcast("fixtures", "group.list", QJsonValue::Null); });
+    connect(m_doc, &Doc::fixtureGroupRemoved, this, [this](quint32) { broadcast("fixtures", "group.list", QJsonValue::Null); });
     connect(m_doc, &Doc::functionAdded, this, [this](quint32 id) { watchChaser(m_doc->function(id)); });
     connect(m_doc, &Doc::functionRemoved, this, [this](quint32 id) { m_intensityOverride.remove(id); m_intensity.remove(id); });
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
@@ -375,7 +378,8 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.list", Guest }, { "function.get", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
         { "function.stopAll", Operator }, { "function.intensity.set", Operator },
-        { "library.search", Guest }, { "library.modes", Guest },
+        { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
+        { "group.create", Technician }, { "group.update", Technician }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician },
         { "function.rename", Technician }, { "function.delete", Technician },
@@ -398,6 +402,7 @@ QStringList LdcApi::methodNames() const
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
+                        "group.list", "group.create", "group.update", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "function.rename", "function.delete",
                         "project.undo", "project.redo", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
@@ -419,7 +424,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
-                                                    "fixture.list", "fixture.changed", "engine.state",
+                                                    "fixture.list", "fixture.changed", "group.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method.startsWith("auth."))
@@ -534,7 +539,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
 
     // --- Einrichten (Techniker): Szenen, Funktionen umbenennen/löschen, Rückgängig
-    static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove" };
+    static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
+                                                "group.list", "group.create", "group.update", "group.delete" };
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
     static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "function.rename",
@@ -975,6 +981,101 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
             if (const Fixture *fx = m_doc->fixture(id.toUInt()))
                 added.append(fixtureJson(fx));
         return QJsonObject{ { "fixtures", added } };
+    }
+
+    // --- Gerätegruppen
+    if (method.startsWith("group."))
+    {
+        auto groupJson = [](const FixtureGroup *g) {
+            QJsonArray fx;
+            for (quint32 id : g->fixtureList())
+                fx.append(qint64(id));
+            return QJsonObject{ { "id", qint64(g->id()) }, { "name", g->name() }, { "fixtures", fx } };
+        };
+        auto readFixtures = [&](QVariantList &out) -> bool {
+            for (const QJsonValue &v : params.value("fixtures").toArray())
+            {
+                if (m_doc->fixture(quint32(v.toInteger(-1))) == nullptr)
+                {
+                    fail("invalid", QString("Gerät %1 gibt es nicht").arg(v.toInteger(-1)));
+                    return false;
+                }
+                out.append(quint32(v.toInteger()));
+            }
+            return true;
+        };
+        auto nameTaken = [&](const QString &name, quint32 except) {
+            for (const FixtureGroup *g : m_doc->fixtureGroups())
+                if (g->id() != except && g->name() == name)
+                    return true;
+            return m_doc->inputOutputMap()->universeNames().contains(name);
+        };
+        if (method == "group.list")
+        {
+            QJsonArray list;
+            for (const FixtureGroup *g : m_doc->fixtureGroups())
+                list.append(groupJson(g));
+            return list;
+        }
+        if (method == "group.create")
+        {
+            const QString name = params.value("name").toString().simplified();
+            QVariantList fixtures;
+            if (name.isEmpty())
+                return fail("invalid", "\"name\" fehlt");
+            if (nameTaken(name, FixtureGroup::invalidId()))
+                return fail("invalid", "Name schon vergeben");
+            if (!readFixtures(fixtures))
+                return QJsonValue();
+            if (fixtures.isEmpty())
+                return fail("invalid", "\"fixtures\" fehlt (mindestens ein Gerät)");
+            TardisGroup undoStep;
+            QVariantMap res;
+            emit requestAppAction("group.create", QVariantMap{ { "name", name }, { "fixtures", fixtures } }, res);
+            if (res.contains("error"))
+                return fail("failed", res.value("error").toString());
+            return groupJson(m_doc->fixtureGroup(res.value("id").toUInt()));
+        }
+        FixtureGroup *g = m_doc->fixtureGroup(quint32(params.value("id").toInteger(-1)));
+        if (g == nullptr)
+            return fail("notfound", "Gruppe nicht gefunden");
+        if (method == "group.update")
+        {
+            TardisGroup undoStep;
+            if (params.contains("name"))
+            {
+                const QString name = params.value("name").toString().simplified();
+                if (name.isEmpty() || nameTaken(name, g->id()))
+                    return fail("invalid", "Name leer oder schon vergeben");
+                if (name != g->name())
+                {
+                    QVariantMap res;
+                    emit requestAppAction("group.rename", QVariantMap{ { "id", g->id() }, { "name", name } }, res);
+                }
+            }
+            if (params.contains("fixtures"))
+            {
+                QVariantList fixtures;
+                if (!readFixtures(fixtures))
+                    return QJsonValue();
+                QVariantMap res;
+                emit requestAppAction("group.setFixtures", QVariantMap{ { "id", g->id() }, { "fixtures", fixtures } }, res);
+                if (res.contains("error"))
+                    return fail("failed", res.value("error").toString());
+            }
+            broadcast("fixtures", "group.list", QJsonValue::Null);
+            return groupJson(g);
+        }
+        if (method == "group.delete")
+        {
+            const quint32 gid = g->id();
+            QVariantMap res;
+            emit requestAppAction("group.delete", QVariantMap{ { "id", gid } }, res);
+            if (m_doc->fixtureGroup(gid) != nullptr)
+                return fail("failed", "Gruppe konnte nicht gelöscht werden");
+            return QJsonObject{ { "id", qint64(gid) }, { "deleted", true } };
+        }
+        return fail("unknown", "Unbekannte Methode: " + method);
     }
 
     const quint32 id = quint32(params.value("id").toInteger(-1));
