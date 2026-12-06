@@ -35,7 +35,7 @@ Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche
 
 | Bereich | Wofür | Wer |
 |---|---|---|
-| **Bedienen** | Kacheln für Szenen und Lauflichter, Master, Blackout, Alles aus, Fader, Sprach-/Textbefehle („Gottesdienst an“, „Master 50 Prozent“). Eigene **Layouts** mit Seiten (✎ Bearbeiten). | ab Bediener |
+| **Bedienen** | Kacheln für Szenen und Lauflichter, Master, Blackout, Alles aus, Fader, Sprach-/Textbefehle („Gottesdienst an“, „Master 50 Prozent“, „Altar blau“, „Links freigeben“). **◐ Gruppen**: Gruppe antippen, Farbe und Helligkeit direkt – hat Vorrang vor Szenen, bis „Freigeben“. Eigene **Layouts** mit Seiten (✎ Bearbeiten). | ab Bediener |
 | **Ablauf** | Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ groß, Notizen je Schritt, **Weiter**. Funktioniert auch mit einer Präsentations-Fernbedienung (Bild ↓ = weiter). | ab Bediener |
 | **Live** | Hinweise (Blackout an? Master unten?), was gerade läuft, jede Lampe mit Farbe und Helligkeit. | alle |
 | **Einrichten** | Geräte (Lampen hinzufügen, Adressen), Szenen bauen, Gruppen, **Ein-/Ausgänge** (wohin das Licht geht). | ab Techniker |

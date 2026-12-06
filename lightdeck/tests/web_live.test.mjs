@@ -147,6 +147,14 @@ await step('Schnellzugriff Gruppen: alle Lampen blau, Helligkeit, freigeben', as
   const v = await page.evaluate(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values.slice(0, 4)));
   assert.deepStrictEqual(v, [255, 0, 64, 255], 'L1 blau: ' + v);
   assert.ok(await page.$eval('#qGroups button[data-g="all"]', (b) => b.classList.contains('act')), 'als aktiv markiert');
+  // Sprachbefehl „Links rot 50 Prozent“, dann „Links freigeben“
+  const g = await page.evaluate(() => window.ldc.st.show.groups.find((x) => x.name === 'Links'));
+  if (g) {
+    const r = await page.evaluate(() => window.ldcCommand('Links rot 50 Prozent'));
+    assert.strictEqual(r.actions[0].kind, 'group', JSON.stringify(r));
+    await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('quick-' + window.ldc.st.show.groups.find((x) => x.name === 'Links').id)), { timeout: 5000, polling: 300 });
+    await page.evaluate(() => window.ldcCommand('Links freigeben'));
+  }
   await page.click('#qReleaseAll');
   await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.length === 0), { timeout: 5000, polling: 300 });
   await page.click('#tQuick');

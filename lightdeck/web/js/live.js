@@ -563,6 +563,15 @@ function commandFaders() {
   return out;
 }
 async function runCommand(text) {
+  // zuerst Gruppen-Befehle („Altar blau“, „Links freigeben“) über den Schnellzugriff
+  if (canOperate()) {
+    const done = quick.command(text);
+    if (done) {
+      $('#cmdHint').textContent = `„${text}“ → ${done}`;
+      banner('✓ ' + done); setTimeout(() => banner(''), 3500);
+      return { actions: [{ kind: 'group', text: done }], problems: [] };
+    }
+  }
   const faders = commandFaders();
   const { actions, problems } = parseCommands(text, { functions: st.show.functions.map((f) => ({ id: f.id, name: f.name })), faders });
   if (actions.length && !canOperate()) { askLogin(); return { actions: [], problems: ['Zum Bedienen anmelden'] }; }

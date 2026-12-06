@@ -25,9 +25,10 @@ export function mountQuick(ctx) {
   }
 
   let sendTimer = null, last = 0;
-  function apply() {
+  function apply(gid = groupId, hex = color, lvl = Number($('#qLevel').value)) {
+    groupId = gid; color = hex;
     if (!canOperate()) { askLogin(); return; }
-    const level = Number($('#qLevel').value);
+    const level = lvl;
     const values = [];
     for (const f of fixturesOf(groupId)) {
       if (!Number.isInteger(f.qlcId)) continue;
@@ -51,7 +52,29 @@ export function mountQuick(ctx) {
 
   api.on('engine.override', (d) => { if (!d.key.startsWith('quick-')) return; if (d.active) active.add(d.key); else active.delete(d.key); render(); });
 
+  // Sprach-/Textbefehle: „Altar blau“, „Pfeiler warmweiß 50 Prozent“, „Links freigeben“, „alle rot“
+  const WORDS = { rot: '#ff0000', orange: '#ff7a00', gelb: '#ffd400', 'grün': '#00d000', gruen: '#00d000', cyan: '#00e5ff', 'türkis': '#00e5ff',
+    blau: '#0040ff', violett: '#8a2be2', lila: '#8a2be2', magenta: '#ff00c8', pink: '#ff00c8', 'warmweiß': '#ffc985', warmweiss: '#ffc985', 'weiß': '#ffffff', weiss: '#ffffff' };
+  function command(text) {
+    const t = ' ' + text.toLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ') + ' ';
+    const groups = [{ id: 'all', name: 'alle' }, { id: 'all', name: 'alle lampen' }, ...(st.show.groups || [])];
+    const g = groups.filter((x) => t.includes(' ' + x.name.toLowerCase() + ' ')).sort((a, b) => b.name.length - a.name.length)[0];
+    if (!g) return null;
+    if (/ (freigeben|frei|normal|zurück) /.test(t)) {
+      api.call('engine.override.clear', { key: keyOf(g.id) }).catch(() => {});
+      return `${g.name}: freigegeben`;
+    }
+    const word = Object.keys(WORDS).filter((w) => t.includes(' ' + w + ' ')).sort((a, b) => b.length - a.length)[0];
+    if (!word) return null;
+    const pct = /(\d{1,3}) ?(prozent|%)/.exec(t);
+    const lvl = pct ? Math.round(Math.min(100, Number(pct[1])) * 2.55) : 255;
+    $('#qLevel').value = lvl;
+    apply(g.id, WORDS[word], lvl);
+    return `${g.name}: ${word}${pct ? ' ' + pct[1] + ' %' : ''}`;
+  }
+
   return {
+    command,
     /** Stand vom Server (engine.get) übernehmen */
     setActive(keys) { active.clear(); (keys || []).filter((k) => k.startsWith('quick-')).forEach((k) => active.add(k)); render(); },
     refresh: render,
