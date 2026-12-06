@@ -111,7 +111,9 @@ jobs:
         shell: msys2 {0}
         run: |
           cd /c/qlcplus
-          makensis -X'SetCompressor /FINAL lzma' -DLDC_SRC="$(cygpath -w "$WS")" -DLDC_VERSION="$LDC_VERSION" "$(cygpath -w "$WS/lightdeck/packaging/windows/lightdeck-console.nsi")"
+          # NSIS sucht „File“ relativ zum Skript: Skript in den Installationsordner legen (wie Upstream)
+          cp "$WS/lightdeck/packaging/windows/lightdeck-console.nsi" .
+          makensis -X'SetCompressor /FINAL lzma' -DLDC_SRC="$(cygpath -w "$WS")" -DLDC_VERSION="$LDC_VERSION" lightdeck-console.nsi
           mkdir -p "$WS/dist" && mv LightDeck-Console-*.exe "$WS/dist/" && ls -l "$WS/dist"
 
       - name: Installer still installieren und ohne Fenster testen
