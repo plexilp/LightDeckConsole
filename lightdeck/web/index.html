@@ -313,6 +313,7 @@
       <label>Gerät suchen (Hersteller, Modell) <input id="faSearch" placeholder="z. B. „eurolite par“ oder „generic dimmer“" autocomplete="off"></label>
       <div id="faHits" class="hits"></div>
       <div id="faChosen" class="muted small"></div>
+      <p class="small muted" data-role="admin">Lampe nicht dabei? <button type="button" id="faOwn" class="link">Eigenes Gerät anlegen …</button></p>
       <div class="two">
         <label>Modus <select id="faMode"></select></label>
         <label id="faChWrap" hidden>Kanäle <input id="faChannels" type="number" min="1" max="512" value="1"></label>
@@ -326,6 +327,32 @@
       <label>Abstand zwischen Geräten (Kanäle) <input id="faGap" type="number" min="0" max="511" value="0"></label>
       <p id="faMsg" class="small"></p>
       <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary" id="faOk">Hinzufügen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgFxDef" class="wide">
+    <form method="dialog">
+      <h2>Eigenes Gerät anlegen</h2>
+      <p class="muted small">Für Lampen, die nicht in der Bibliothek stehen. Die Kanalbelegung steht in der Bedienungsanleitung der Lampe (DMX-Tabelle).</p>
+      <div class="two">
+        <label>Hersteller <input id="fdManu" maxlength="40" placeholder="z. B. „Stairville“"></label>
+        <label>Modell <input id="fdModel" maxlength="40" placeholder="z. B. „LED Par 56“"></label>
+      </div>
+      <div class="two">
+        <label>Vorlage <select id="fdTemplate"></select></label>
+        <label>Modus-Name <input id="fdMode" maxlength="40" placeholder="z. B. „7 Kanal“ (frei lassen = automatisch)"></label>
+      </div>
+      <table class="list"><thead><tr><th>Kanal</th><th>Funktion</th><th>Name (optional)</th><th>Kopf</th><th></th></tr></thead><tbody id="fdRows"></tbody></table>
+      <div class="row"><button type="button" id="fdAddCh">＋ Kanal</button><span id="fdInfo" class="muted small"></span></div>
+      <div class="three">
+        <label>Abstrahlwinkel (°) <input id="fdBeam" type="number" min="1" max="180" value="25"></label>
+        <span id="fdMoveWrap" class="two" hidden>
+          <label>Pan-Bereich (°) <input id="fdPan" type="number" min="0" max="720" value="540"></label>
+          <label>Tilt-Bereich (°) <input id="fdTilt" type="number" min="0" max="360" value="270"></label>
+        </span>
+      </div>
+      <p id="fdMsg" class="small"></p>
+      <div class="row end"><button value="cancel">Abbrechen</button><button type="button" id="fdSave" class="primary">Speichern und hinzufügen</button></div>
     </form>
   </dialog>
 

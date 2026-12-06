@@ -298,6 +298,33 @@ await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse 
   assert.ok(await page.$eval('#patchPlan', (e) => e.querySelectorAll('.seg').length === 16));
 });
 
+await step('Einrichten › Geräte: eigenes Gerät anlegen (Kanäle, Namen), dann direkt hinzufügen', async () => {
+  await page.click('#fxAdd');
+  await page.waitForSelector('#dlgFxAdd[open]');
+  await page.click('#faOwn');
+  await page.waitForSelector('#dlgFxDef[open]');
+  await setVal('#fdManu', 'Testwerk');
+  await setVal('#fdModel', 'Kirchen-PAR 4');
+  for (let i = 0; i < 4; i++) await page.click('#fdAddCh');
+  const roles = ['dimmer', 'red', 'green', 'blue'];
+  for (let i = 0; i < 4; i++) await page.$eval(`#fdRows tr[data-i="${i}"] select`, (e, r) => { e.value = r; e.dispatchEvent(new Event('change', { bubbles: true })); }, roles[i]);
+  await page.$eval('#fdRows tr[data-i="0"] input[data-k="name"]', (e) => { e.value = 'Helligkeit'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  assert.match(await page.$eval('#fdInfo', (e) => e.textContent), /^4 Kanäle/);
+  await page.click('#fdSave');
+  // danach öffnet „Gerät hinzufügen“ mit dem neuen Gerät ausgewählt
+  await page.waitForSelector('#dlgFxAdd[open]', { timeout: T(5000) });
+  await page.waitForFunction(() => /Testwerk Kirchen-PAR 4/.test(document.querySelector('#faChosen').textContent), { timeout: T(5000) });
+  assert.match(await page.$eval('#faMode', (e) => e.selectedOptions[0]?.textContent || ''), /4 Kanäle/);
+  await page.click('#faOk');
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 17, { timeout: T(5000) });
+  const f = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.find((x) => x.manufacturer === 'Testwerk')));
+  assert.ok(f, 'Gerät gepatcht'); assert.strictEqual(f.channels, 4); assert.strictEqual(f.model, 'Kirchen-PAR 4');
+  const def = await page.evaluate(() => window.ldc.api.call('library.definition.get', { manufacturer: 'Testwerk', model: 'Kirchen-PAR 4' }));
+  assert.match(JSON.stringify(def), /Helligkeit/);
+  await page.evaluate((id) => window.ldc.api.call('fixture.remove', { id }), f.id);
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
+});
+
 await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert die Szene in der Engine', async () => {
   await page.click('#setupNav button[data-sub="scenes"]');
   await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: T(5000) });

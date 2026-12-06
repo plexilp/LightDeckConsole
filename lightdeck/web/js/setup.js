@@ -3,6 +3,7 @@
 import { mountScenes } from './scenes.js';
 import { mountMatrix } from './matrix.js';
 import { mountEfx, mountCollections } from './efx.js';
+import { mountFixtureDef } from './fixturedef.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -161,6 +162,16 @@ export function mountSetup(ctx) {
     load();
   });
   $('#fxAdd').onclick = openAdd;
+  // eigenes Gerät: Definition speichern, dann im Hinzufügen-Dialog direkt auswählen
+  const fixtureDef = mountFixtureDef(ctx, async (def) => {
+    openAdd();
+    $('#faSearch').value = def.model;
+    await search(def.model);
+    const n = ($('#faHits').items || []).findIndex((i) => i.manufacturer === def.manufacturer && i.model === def.model);
+    if (n >= 0) $('#faHits').querySelector(`button[data-hit="${n}"]`)?.click();
+    else $('#faMsg').textContent = 'Gespeichert, aber nicht in der Bibliothek gefunden – bitte Suche nutzen.';
+  });
+  $('#faOwn').onclick = () => { $('#dlgFxAdd').close('cancel'); fixtureDef.open(); };
   // Patchliste als CSV (Semikolon, UTF-8 mit BOM – öffnet direkt in Excel/LibreOffice mit Umlauten)
   $('#fxCsv').onclick = async () => {
     const list = fixtures.length ? fixtures : await api.call('fixture.list');

@@ -256,3 +256,10 @@ body.kiosk .stagebox { display: none; }
 .mxform .rng b { min-width: 32px; text-align: right; color: var(--text); font-variant-numeric: tabular-nums; }
 .scedit .cuelist li button { background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); min-height: 32px; padding: 2px 10px; }
 .scedit select[data-add] { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; min-height: 40px; }
+
+/* Eigenes Gerät anlegen */
+button.link { background: none; border: 0; padding: 0; min-height: 0; color: var(--accent); text-decoration: underline; cursor: pointer; font: inherit; }
+input.tiny { width: 4.5em; }
+.nowrap { white-space: nowrap; flex-wrap: nowrap; }
+#fdRows select, #fdRows input:not(.tiny) { width: 100%; }
+#dlgFxDef table.list { margin: 8px 0; }
