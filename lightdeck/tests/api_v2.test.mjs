@@ -56,7 +56,8 @@ async function loadProject(xml) {
 }
 
 const results = [];
-const step = async (name, fn) => { try { await fn(); results.push(['✔', name]); console.log('✔', name); } catch (e) { results.push(['✘', name]); console.log('✘', name, '\n   ', e.message); } };
+const skip = process.env.LDC_SKIP ? new RegExp(process.env.LDC_SKIP) : null; // zum Eingrenzen: LDC_SKIP='Helligkeit|Gruppen'
+const step = async (name, fn) => { if (skip?.test(name)) { console.log('–', name, '(übersprungen)'); return; } try { await fn(); results.push(['✔', name]); console.log('✔', name); } catch (e) { results.push(['✘', name]); console.log('✘', name, '\n   ', e.message); } };
 
 await step('Gast: Begrüßung, system.info, capabilities, darf nur ansehen', async () => {
   const g = client(); await g.open;
@@ -380,6 +381,36 @@ await step('Helligkeit für Lampen (engine.level.set): HTP mit Szenen, mehrere F
   assert.strictEqual((await a.call('engine.level.set', { key: 'x', fixtures: [999], value: 5 })).error.code, 'invalid');
   assert.strictEqual((await a.call('engine.level.set', { key: 'x y', fixtures: [0], value: 5 })).error.code, 'invalid');
   assert.strictEqual((await a.call('engine.level.set', { key: 'x', fixtures: [0], value: 300 })).error.code, 'invalid');
+});
+
+await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szene, Rückgängig', async () => {
+  const c = (await a.call('chaser.create', { name: 'Sonntag', steps: [
+    { function: 0, note: 'Einzug' }, { function: 1, note: 'Lesung', fadeIn: 1000 }] })).result;
+  assert.strictEqual(c.name, 'Sonntag');
+  assert.deepStrictEqual(c.steps.map((s) => [s.name, s.note, s.fadeIn, s.hold === 4294967294]), [['Rot', 'Einzug', 0, true], ['Blau', 'Lesung', 1000, true]]);
+  // läuft als Ablauf: bleibt auf Schritt 1 bis „Weiter“
+  await a.call('cue.go', { id: c.id }); await sleep(800);
+  assert.strictEqual((await a.call('cue.get', { id: c.id })).result.step, 0, 'wartet auf Weiter');
+  await a.call('cue.stop', { id: c.id });
+  // Schritte ersetzen (Reihenfolge, neue Notiz, feste Haltezeit), Revision
+  const rev = (await a.call('function.get', { id: c.id })).result.rev;
+  const c2 = (await a.call('chaser.steps.set', { id: c.id, rev, steps: [
+    { function: 1, note: 'Evangelium' }, { function: 0, note: 'Segen', hold: 2000 }, { function: 1 }] })).result;
+  assert.deepStrictEqual(c2.steps.map((s) => [s.name, s.note, s.hold]), [['Blau', 'Evangelium', 4294967294], ['Rot', 'Segen', 2000], ['Blau', '', 4294967294]]);
+  assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, rev, steps: [] })).error.code, 'conflict', 'alte Revision');
+  assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, steps: [{ function: 999 }] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, steps: [{ function: c.id }] })).error.code, 'invalid', 'nicht sich selbst');
+  // Rückgängig: wieder die zwei alten Schritte (ein Schritt)
+  await a.call('project.undo'); await sleep(400);
+  assert.deepStrictEqual((await a.call('cue.get', { id: c.id })).result.steps.map((s) => s.note), ['Einzug', 'Lesung']);
+  // Zeiten einer Szene
+  const sp = (await a.call('function.speed.set', { id: 0, fadeIn: 1500, fadeOut: 500 })).result;
+  assert.deepStrictEqual([sp.fadeIn, sp.fadeOut], [1500, 500]);
+  assert.strictEqual((await a.call('scene.get', { id: 0 })).result.fadeIn, 1500);
+  assert.strictEqual((await a.call('function.speed.set', { id: 0, fadeIn: -5 })).error.code, 'invalid');
+  await a.call('project.undo'); await sleep(300);
+  assert.strictEqual((await a.call('scene.get', { id: 0 })).result.fadeIn, 0, 'Zeiten rückgängig');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {

@@ -80,12 +80,38 @@ QHash<QString, int> LdcLevels::levels() const
     return out;
 }
 
+void LdcLevels::dropFadersLocked()
+{
+    for (QSharedPointer<GenericFader> &fader : m_faders)
+        if (!fader.isNull())
+            fader->requestDelete();
+    m_faders.clear();
+    m_written.clear();
+    m_dirty = true;         // verbleibende Werte beim nächsten Durchlauf mit neuen Fadern schreiben
+}
+
 void LdcLevels::clear()
 {
     QMutexLocker locker(&m_mutex);
     m_entries.clear();
-    m_written.clear();      // die Geräte gibt es nicht mehr
-    m_dirty = true;
+    dropFadersLocked();
+}
+
+void LdcLevels::releaseFixture(quint32 id)
+{
+    QMutexLocker locker(&m_mutex);
+    bool used = false;
+    for (Entry &e : m_entries)
+        for (int i = e.channels.size() - 1; i >= 0; i--)
+            if (e.channels.at(i).fxi == id)
+            {
+                e.channels.removeAt(i);
+                used = true;
+            }
+    for (const auto &k : std::as_const(m_written))
+        used = used || k.first == id;
+    if (used)
+        dropFadersLocked();
 }
 
 void LdcLevels::writeDMX(MasterTimer *timer, QList<Universe *> universes)
@@ -127,12 +153,16 @@ void LdcLevels::writeDMX(MasterTimer *timer, QList<Universe *> universes)
             fader->remove(fc);
             continue;
         }
+        if (it.value() == 0)
+        {
+            fader->remove(fc); // freigeben statt 0 halten (keine Verweise auf alte Kanäle behalten)
+            continue;
+        }
         fc->setStart(fc->current());
         fc->setTarget(it.value());
         fc->setReady(false);
         fc->setElapsed(0);
-        if (it.value() > 0)
-            written.insert(it.key());
+        written.insert(it.key());
     }
     m_written = written;
 }

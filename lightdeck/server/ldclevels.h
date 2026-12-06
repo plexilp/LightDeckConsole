@@ -47,8 +47,10 @@ public:
     /** Wert für einen Schlüssel setzen (0 = frei); Lampen-IDs aus dem Projekt */
     void setLevel(const QString &key, const QList<quint32> &fixtures, uchar value);
     QHash<QString, int> levels() const;
-    /** alle Werte verwerfen (Projekt geleert/neu geladen) */
+    /** alle Werte verwerfen – vor dem Leeren des Projekts aufrufen (Doc::clearing) */
     void clear();
+    /** ein Gerät wird gelöscht (Doc::fixtureRemoved, vor dem Löschen): seine Kanäle freigeben */
+    void releaseFixture(quint32 id);
 
     void writeDMX(MasterTimer *timer, QList<Universe *> universes) override;
 
@@ -56,6 +58,9 @@ public:
     static QList<SceneValue> intensityChannels(Doc *doc, quint32 fixture);
 
 private:
+    /** Fader zum Löschen vormerken (die Universes entfernen sie im eigenen Thread). Nötig, weil FadeChannel einen Zeiger
+     *  auf die Kanaldefinition hält – bei Generic-Geräten gehört sie dem Gerät und wird mit ihm gelöscht. Mutex gehalten. */
+    void dropFadersLocked();
     struct Entry { QList<SceneValue> channels; uchar value = 0; };
     Doc *m_doc;
     mutable QMutex m_mutex;

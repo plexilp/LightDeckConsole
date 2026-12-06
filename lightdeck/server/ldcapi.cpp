@@ -69,7 +69,10 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::modified, this, &LdcApi::slotDocModified);
     connect(m_doc, &Doc::loaded, this, &LdcApi::slotDocLoaded);
     m_levels = new LdcLevels(m_doc);
-    connect(m_doc, &Doc::cleared, this, [this]() { m_intensityOverride.clear(); m_intensity.clear(); m_levels->clear(); });
+    connect(m_doc, &Doc::cleared, this, [this]() { m_intensityOverride.clear(); m_intensity.clear(); });
+    // Fader-Kanäle vor dem Löschen der Geräte freigeben (siehe LdcLevels::dropFadersLocked)
+    connect(m_doc, &Doc::clearing, this, [this]() { m_levels->clear(); });
+    connect(m_doc, &Doc::fixtureRemoved, this, [this](quint32 id) { m_levels->releaseFixture(id); });
     for (Function *f : m_doc->functions())
         watchChaser(f);
     auto watchFixture = [this](quint32 id) {
@@ -385,7 +388,8 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "group.create", Technician }, { "group.update", Technician }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician },
-        { "function.rename", Technician }, { "function.delete", Technician },
+        { "function.rename", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
+        { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
         { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
@@ -407,6 +411,7 @@ QStringList LdcApi::methodNames() const
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
                         "group.list", "group.create", "group.update", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "function.rename", "function.delete",
+                        "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "fixture.list", "library.definition.get", "library.definition.store",
@@ -571,7 +576,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
     static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "function.rename",
-                                               "function.delete", "project.undo", "project.redo" };
+                                               "function.delete", "function.speed.set", "chaser.create", "chaser.steps.set",
+                                               "project.undo", "project.redo" };
     if (editMethods.contains(method))
         return dispatchEdit(client, method, params, errCode, errMsg);
 
@@ -1362,6 +1368,129 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
             return fail("failed", "Funktion konnte nicht gelöscht werden");
         return QJsonObject{ { "id", qint64(id) }, { "deleted", true } };
     }
+    // --- Zeiten einer Funktion (Einblenden, Ausblenden, Dauer) in Millisekunden; null = unendlich
+    if (method == "function.speed.set")
+    {
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        Function *f = m_doc->function(id);
+        if (f == nullptr)
+            return fail("notfound", "Funktion nicht gefunden");
+        if (!checkRev(params, id, errCode, errMsg))
+            return QJsonValue();
+        auto ms = [&](const QString &k, uint &out) -> bool {
+            const QJsonValue v = params.value(k);
+            if (v.isNull()) { out = Function::infiniteSpeed(); return true; }
+            if (!v.isDouble() || v.toDouble() < 0 || v.toDouble() > 24 * 3600 * 1000.0) { fail("invalid", QString("\"%1\" in ms (0 bis 24 h) oder null").arg(k)); return false; }
+            out = uint(v.toDouble());
+            return true;
+        };
+        TardisGroup undoStep;
+        uint v = 0;
+        if (params.contains("fadeIn"))
+        {
+            if (!ms("fadeIn", v)) return QJsonValue();
+            if (tardis) tardis->enqueueAction(Tardis::FunctionSetFadeIn, id, f->fadeInSpeed(), v);
+            f->setFadeInSpeed(v);
+        }
+        if (params.contains("fadeOut"))
+        {
+            if (!ms("fadeOut", v)) return QJsonValue();
+            if (tardis) tardis->enqueueAction(Tardis::FunctionSetFadeOut, id, f->fadeOutSpeed(), v);
+            f->setFadeOutSpeed(v);
+        }
+        if (params.contains("duration"))
+        {
+            if (!ms("duration", v)) return QJsonValue();
+            if (tardis) tardis->enqueueAction(Tardis::FunctionSetDuration, id, f->duration(), v);
+            f->setDuration(v);
+        }
+        m_doc->setModified();
+        return QJsonObject{ { "id", qint64(id) }, { "fadeIn", qint64(f->fadeInSpeed()) }, { "fadeOut", qint64(f->fadeOutSpeed()) },
+                            { "duration", qint64(f->duration()) }, { "rev", qint64(m_rev.value(id)) } };
+    }
+
+    // --- Ablauf/Lauflicht (Chaser): anlegen, Schritte ersetzen
+    if (method == "chaser.create" || method == "chaser.steps.set")
+    {
+        // Schritte prüfen: [{function, note, fadeIn, hold, fadeOut}], hold null/fehlend = bis „Weiter“
+        QList<ChaserStep> steps;
+        for (const QJsonValue &sv : params.value("steps").toArray())
+        {
+            const QJsonObject so = sv.toObject();
+            const quint32 fid = quint32(so.value("function").toInteger(-1));
+            Function *sf = m_doc->function(fid);
+            if (sf == nullptr)
+                return fail("invalid", QString("Funktion %1 gibt es nicht").arg(qint64(fid)));
+            ChaserStep cs(fid);
+            cs.note = so.value("note").toString().left(500);
+            cs.fadeIn = uint(qBound(0.0, so.value("fadeIn").toDouble(0), 3600000.0));
+            cs.fadeOut = uint(qBound(0.0, so.value("fadeOut").toDouble(0), 3600000.0));
+            const QJsonValue hold = so.value("hold");
+            cs.hold = (hold.isNull() || hold.isUndefined()) ? Function::infiniteSpeed() : uint(qBound(0.0, hold.toDouble(), 86400000.0));
+            cs.duration = cs.hold == Function::infiniteSpeed() ? Function::infiniteSpeed() : cs.fadeIn + cs.hold;
+            steps.append(cs);
+        }
+        Chaser *ch = nullptr;
+        TardisGroup undoStep;
+        if (method == "chaser.create")
+        {
+            const QString name = params.value("name").toString().simplified();
+            if (name.isEmpty())
+                return fail("invalid", "\"name\" fehlt");
+            if (m_doc->functionByName(name) != nullptr)
+                return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+            QVariantMap res;
+            emit requestAppAction("function.create", QVariantMap{ { "type", int(Function::ChaserType) } }, res);
+            ch = qobject_cast<Chaser *>(m_doc->function(res.value("id").toUInt()));
+            if (ch == nullptr)
+                return fail("failed", "Ablauf konnte nicht angelegt werden");
+            QVariantMap r2;
+            emit requestAppAction("function.rename", QVariantMap{ { "id", ch->id() }, { "name", name } }, r2);
+            // Zeiten je Schritt; nach dem letzten Schritt anhalten (Ablauf), sonst wiederholen
+            const bool loop = params.value("loop").toBool(false);
+            if (tardis)
+            {
+                tardis->enqueueAction(Tardis::ChaserSetFadeInMode, ch->id(), int(ch->fadeInMode()), int(Chaser::PerStep));
+                tardis->enqueueAction(Tardis::ChaserSetFadeOutMode, ch->id(), int(ch->fadeOutMode()), int(Chaser::PerStep));
+                tardis->enqueueAction(Tardis::ChaserSetDurationMode, ch->id(), int(ch->durationMode()), int(Chaser::PerStep));
+                tardis->enqueueAction(Tardis::FunctionSetRunOrder, ch->id(), int(ch->runOrder()), int(loop ? Function::Loop : Function::SingleShot));
+            }
+            ch->setFadeInMode(Chaser::PerStep);
+            ch->setFadeOutMode(Chaser::PerStep);
+            ch->setDurationMode(Chaser::PerStep);
+            ch->setRunOrder(loop ? Function::Loop : Function::SingleShot);
+        }
+        else
+        {
+            const quint32 id = quint32(params.value("id").toInteger(-1));
+            ch = qobject_cast<Chaser *>(m_doc->function(id));
+            if (ch == nullptr || ch->type() != Function::ChaserType)
+                return fail("notfound", "Ablauf (Chaser) nicht gefunden");
+            if (!checkRev(params, id, errCode, errMsg))
+                return QJsonValue();
+        }
+        if (steps.contains(ChaserStep(ch->id())))
+            return fail("invalid", "Ein Ablauf kann sich nicht selbst als Schritt enthalten");
+        // alle Schritte ersetzen: vom letzten an entfernen (Rückgängig stellt die Reihenfolge wieder her), dann anhängen
+        for (int i = ch->stepsCount() - 1; i >= 0; i--)
+        {
+            if (tardis)
+                tardis->enqueueAction(Tardis::ChaserRemoveStep, ch->id(), tardis->actionToByteArray(Tardis::ChaserRemoveStep, ch->id(), i), QVariant());
+            ch->removeStep(i);
+        }
+        for (const ChaserStep &cs : steps)
+        {
+            ch->addStep(cs);
+            if (tardis)
+                tardis->enqueueAction(Tardis::ChaserAddStep, ch->id(), QVariant(),
+                                      tardis->actionToByteArray(Tardis::ChaserAddStep, ch->id(), ch->stepsCount() - 1));
+        }
+        m_doc->setModified();
+        QJsonObject out = cueJson(ch, true);
+        out.insert("rev", qint64(m_rev.value(ch->id())));
+        return out;
+    }
+
     if (method == "project.undo" || method == "project.redo")
     {
         if (tardis == nullptr)
