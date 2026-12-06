@@ -71,34 +71,31 @@ docker compose -f lightdeck/docker/docker-compose.yml up -d --build
 
 ---
 
-## C. Windows nativ (für Entwickler)
+## C. Windows nativ
 
-Das ist der Weg der CI (`.github/workflows/lightdeck-windows.yml`). Er braucht einige Werkzeuge. Wer nur testen will, nimmt den Installer aus dem Release.
+Ein Skript erledigt alles: Werkzeuge, Qt (ohne Qt-Konto), FTDI-SDK, Bauen und Einrichten. Die Windows-CI nutzt genau dieses Skript,
+es ist also bei jedem Push getestet.
 
-1. **MSYS2** installieren (https://www.msys2.org), dann in der Konsole „MSYS2 CLANG64“:
+1. **MSYS2** installieren: https://www.msys2.org, Installer herunterladen und in den vorgeschlagenen Ordner **`C:\msys64`** installieren
+   (QLC+ erwartet genau diesen Ordner).
+2. Im Startmenü **„MSYS2 CLANG64“** öffnen (nicht „MSYS2 MSYS“ oder „UCRT64“). In den geklonten Ordner wechseln, z. B.:
    ```sh
-   pacman -S --needed git wget unzip mingw-w64-clang-x86_64-{clang,llvm-tools,tools,cmake,ninja,libsndfile,lame,flac,libusb,nsis}
+   cd /c/Users/DEIN-NAME/Documents/GitHub/LightDeckConsole
    ```
-2. **Qt 6.10** mit dem Qt-Online-Installer (https://www.qt.io/download-qt-installer, kostenloses Konto nötig):
-   Variante „LLVM-MinGW 64-bit“ und die Module Qt 3D, Qt Image Formats, Qt Multimedia, Qt Serial Port, Qt WebSockets.
-3. Quelltext holen und bauen (Pfad zu Qt anpassen). Wie in der CI vorher das Velleman-Plugin abschalten (dessen Treiber-DLL fehlt)
-   und das FTDI-SDK nach `C:\projects\D2XXSDK` legen (Schritt „D2XX SDK“ im Workflow), sonst bricht das USB-DMX-Plugin ab:
+   Laufwerk `C:` heißt dort `/c`, Rückwärts- werden Vorwärtsstriche. Ein Ordner lässt sich auch per Maus ins Fenster ziehen.
+3. Bauen:
    ```sh
-   git clone -b develop https://github.com/plexilp/LightDeckConsole.git && cd LightDeckConsole
-   sed -i -e 's/    add_subdirectory(velleman)/#    add_subdirectory(velleman)/' plugins/CMakeLists.txt
-   export QTDIR=/c/Qt/6.10.2/llvm-mingw_64
-   cmake -S . -B build -G Ninja -DCMAKE_PREFIX_PATH="$QTDIR/lib/cmake" -Dqmlui=ON -DCMAKE_BUILD_TYPE=Release
-   cmake --build build && cmake --install build          # installiert nach C:\qlcplus
+   git switch develop
+   bash lightdeck/packaging/windows/build-windows.sh
    ```
-4. Qt-Laufzeit dazulegen und starten:
-   ```sh
-   cd /c/qlcplus
-   $QTDIR/bin/windeployqt --no-compiler-runtime --qmldir ~/LightDeckConsole/qmlui/qml qlcplus5.exe qlcplusengine.dll plugins/dmxusb.dll
-   cp $QTDIR/plugins/platforms/qoffscreen.dll platforms/
-   ./qlcplus5.exe --web        # mit Fenster; Oberfläche zusätzlich unter http://localhost:9999/app/
-   ```
-5. Optional Installer bauen: `cp ~/LightDeckConsole/lightdeck/packaging/windows/* .` und
-   `makensis -DLDC_SRC="C:\Pfad\zu\LightDeckConsole" lightdeck-console.nsi`.
+   Beim ersten Mal lädt es Werkzeuge und Qt (etwa 2 GB) und baut alles: je nach Rechner 15–45 Minuten.
+   Danach liegt das fertige Programm in **`C:\qlcplus`**.
+4. Starten: im Explorer `C:\qlcplus\lightdeck-console-hintergrund.cmd` doppelklicken (ohne Fenster, öffnet den Browser)
+   oder `lightdeck-console-fenster.cmd` (mit QLC+-Fenster). Oberfläche: `http://localhost:9999/app/`.
+   Beim ersten Start fragt die Windows-Firewall: „Zugriff zulassen“.
 
-Für USB-DMX-Adapter mit FTDI-Chip (Enttec Open DMX, viele Eurolite-Adapter) zusätzlich den FTDI-D2XX-Treiber installieren.
-Die CI lädt dafür das SDK, siehe den Schritt „D2XX SDK“ im Workflow.
+Nach Änderungen am Code (oder `git pull`): Skript erneut starten. Es baut nur, was sich geändert hat (meist wenige Minuten).
+Mit `--installer` am Ende entsteht zusätzlich ein Installer in `dist\`.
+
+Hinweis: Ein vorhandenes LightDeck Console aus dem Installer liegt woanders (`%LOCALAPPDATA%\Programs\LightDeck Console`) und stört nicht;
+beide nutzen dieselben Projekte und Einstellungen in `%USERPROFILE%\.qlcplus`. Nur eins von beiden gleichzeitig starten (Port 9999).

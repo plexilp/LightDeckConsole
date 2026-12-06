@@ -29,16 +29,6 @@ jobs:
         with:
           key: lightdeck-windows
 
-      - name: Install Qt
-        uses: jurplel/install-qt-action@v4
-        with:
-          version: ${{ env.QT_VERSION }}
-          host: 'windows'
-          target: 'desktop'
-          arch: 'win64_llvm_mingw'
-          dir: "${{ github.workspace }}/qt/"
-          modules: 'qt3d qtimageformats qtmultimedia qtserialport qtwebsockets'
-
       - name: MSYS2 (clang64)
         uses: msys2/setup-msys2@v2
         with:
@@ -47,76 +37,33 @@ jobs:
           update: false
           path-type: inherit
           install: >-
+            git
             wget
             unzip
             mingw-w64-clang-x86_64-clang
             mingw-w64-clang-x86_64-llvm-tools
             mingw-w64-clang-x86_64-tools
             mingw-w64-clang-x86_64-cmake
+            mingw-w64-clang-x86_64-ninja
             mingw-w64-clang-x86_64-libsndfile
             mingw-w64-clang-x86_64-lame
             mingw-w64-clang-x86_64-flac
             mingw-w64-clang-x86_64-libusb
-            mingw-w64-clang-x86_64-python-lxml
             mingw-w64-clang-x86_64-nsis
+            mingw-w64-clang-x86_64-python
+            mingw-w64-clang-x86_64-python-pip
 
-      - name: Pfade und Version
+      - name: MSYS2-Pfad für QLC+ anpassen (nur CI, MSYS2 liegt hier nicht unter C:\msys64)
         shell: msys2 {0}
         run: |
-          WS=$(cygpath -u "$GITHUB_WORKSPACE")
-          echo "QTDIR=$WS/qt/Qt/${QT_VERSION}/llvm-mingw_64" >> $GITHUB_ENV
-          echo "WS=$WS" >> $GITHUB_ENV
-          V=$(grep -m1 'set(APPVERSION "5' variables.cmake | cut -d'"' -f2)
-          echo "LDC_VERSION=${V}-ldc.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
-          echo "MSYS_ROOT=$(cygpath -m /)" >> $GITHUB_ENV
+          R=$(cygpath -m /); sed -i -e "s#\$ENV{SystemDrive}/msys64#${R%/}#g" platforms/windows/CMakeLists.txt
 
-      - name: D2XX SDK (FTDI, für USB-DMX)
+      # derselbe Weg wie lokal (lightdeck/docs/SELBST-BAUEN.md): Qt über aqtinstall, D2XX, bauen, Laufzeit, Installer
+      - name: Bauen und Installer (build-windows.sh)
         shell: msys2 {0}
-        run: |
-          mkdir -p /c/projects/D2XXSDK && cd /c/projects/D2XXSDK
-          wget -q https://qlcplus.org/misc/CDM-v2.12.36.20-WHQL-Certified.zip -O cdm.zip
-          unzip -q cdm.zip && cd amd64
-          gendef.exe - ftd2xx64.dll > ftd2xx.def
-          dlltool -m i386:x86-64 -k -d ftd2xx.def -D ftd2xx64.dll -l libftd2xx.a
-
-      - name: Build anpassen (wie Upstream)
-        shell: msys2 {0}
-        run: |
-          sed -i -e 's/Debug/Release/g' CMakeLists.txt
-          sed -i -e 's/    add_subdirectory(velleman)/#    add_subdirectory(velleman)/g' plugins/CMakeLists.txt
-          # MSYS2 liegt in der CI nicht unter C:\msys64
-          sed -i -e "s#\$ENV{SystemDrive}/msys64#${MSYS_ROOT%/}#g" platforms/windows/CMakeLists.txt
-          grep -n "SYS_LIBS_PATH" platforms/windows/CMakeLists.txt | head -3
-
-      - name: Konfigurieren und bauen (QLC+ 5)
-        shell: msys2 {0}
-        run: |
-          cmake -S . -B build -DCMAKE_PREFIX_PATH="$QTDIR/lib/cmake" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -Dqmlui=ON
-          # qlcconfig.h entsteht beim Konfigurieren; Version um die Laufnummer ergänzen (wie Upstream mit der Git-Revision)
-          sed -i "s/\(#define APPVERSION \".*\)\"/\1 LightDeck-${GITHUB_RUN_NUMBER}\"/" engine/src/qlcconfig.h
-          cd build && ninja && ninja install
-
-      - name: Qt-Laufzeit und Startskripte dazulegen
-        shell: msys2 {0}
-        run: |
-          SRC=$PWD
-          ./translate.sh release qmlui
-          cp *.qm /c/qlcplus
-          cd /c/qlcplus
-          $QTDIR/bin/windeployqt --no-compiler-runtime --qmldir $SRC/qmlui/qml qlcplus5.exe qlcplusengine.dll plugins/dmxusb.dll
-          # ohne Fenster (Qt offscreen) braucht es das offscreen-Plattformmodul
-          cp $QTDIR/plugins/platforms/qoffscreen.dll platforms/
-          cp $SRC/lightdeck/packaging/windows/*.cmd .
-          ls Web/lightdeck | head
-
-      - name: Installer bauen (NSIS)
-        shell: msys2 {0}
-        run: |
-          cd /c/qlcplus
-          # NSIS sucht „File“ relativ zum Skript: Skript in den Installationsordner legen (wie Upstream)
-          cp "$WS/lightdeck/packaging/windows/lightdeck-console.nsi" .
-          makensis -X'SetCompressor /FINAL lzma' -DLDC_SRC="$(cygpath -w "$WS")" -DLDC_VERSION="$LDC_VERSION" lightdeck-console.nsi
-          mkdir -p "$WS/dist" && mv LightDeck-Console-*.exe "$WS/dist/" && ls -l "$WS/dist"
+        env:
+          LDC_RUN: ${{ github.run_number }}
+        run: bash lightdeck/packaging/windows/build-windows.sh --installer
 
       - uses: actions/upload-artifact@v4
         with:
