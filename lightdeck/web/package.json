@@ -1,0 +1,5 @@
+{
+  "private": true,
+  "type": "module",
+  "description": "LightDeck Console – Weboberfläche (ES-Module, kein Build-Schritt). Diese Datei sagt Node.js nur, dass die Dateien ES-Module sind (für die Tests)."
+}
