@@ -26,6 +26,9 @@ const KIND = { scene: 'Szene', chaser: 'Chaser', efx: 'Effekt' };
 const PREFS = 'ldc.live.v1';
 const LAYOUT_PREF = 'ldc.live.layout';   // gewähltes Layout je Browser
 const AREA_PREF = 'ldc.area';             // zuletzt gewählter Bereich je Browser
+// Kiosk-Modus (Tablet an der Wand): /app/?kiosk=<Layout-ID> zeigt nur dieses Layout, ohne Bereiche und Menü
+const KIOSK = new URLSearchParams(location.search).get('kiosk');
+if (KIOSK) document.body.classList.add('kiosk');
 
 const api = new LdcClient();
 const st = {
@@ -40,12 +43,12 @@ const st = {
   prefs: { stage: true, ...JSON.parse(localStorage.getItem(PREFS) || '{}') },
   flashing: null,
   layouts: [],
-  layoutId: localStorage.getItem(LAYOUT_PREF) || AUTO_LAYOUT,
+  layoutId: KIOSK || localStorage.getItem(LAYOUT_PREF) || AUTO_LAYOUT,
   pageId: null,
   editing: false,
   info: null,
   fnList: [],                  // Funktionen aus der Engine (function.list)
-  area: localStorage.getItem(AREA_PREF) || 'play',
+  area: KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || 'play'),
 };
 const online = () => api.connected;
 const canOperate = () => online() && api.can('operator');
@@ -157,6 +160,7 @@ function saveLayouts() {
   }, 400);
 }
 function chooseLayout(id) {
+  if (KIOSK) return; // im Kiosk-Modus fest
   st.layoutId = id; localStorage.setItem(LAYOUT_PREF, id);
   st.pageId = null;
   buildPads();
@@ -638,6 +642,7 @@ const projects = mountProjects(ctx);
 const roomArea = mountRoom(ctx, () => stage);
 const access = mountAccess(ctx);
 function showArea(area) {
+  if (KIOSK) area = 'play';
   if (!['play', 'cue', 'live', 'setup', 'room'].includes(area)) area = 'play';
   if ((area === 'setup' || area === 'room') && !canSetup()) area = 'play';
   st.area = area; localStorage.setItem(AREA_PREF, area);
@@ -704,6 +709,13 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'save') projects.save();
   if (m === 'projects') projects.open();
   if (m === 'access') access.openAccess();
+  if (m === 'kiosk') {
+    const l = curLayout();
+    if (!l) { banner('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.', 'bad'); return; }
+    const url = `${location.origin}/app/?kiosk=${encodeURIComponent(l.id)}`;
+    try { await navigator.clipboard?.writeText(url); } catch (_) { /* ohne HTTPS evtl. nicht erlaubt */ }
+    prompt(`Kiosk-Link für „${l.name}“ (auf dem Tablet öffnen; zum Bedienen dort einmal mit der Bediener-PIN anmelden):`, url);
+  }
   if (m === 'password') access.openPassword();
 });
 $('#importFile').addEventListener('change', async (e) => {

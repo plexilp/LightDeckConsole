@@ -306,6 +306,18 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {
+  const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
+  const p2 = await browser.newPage();
+  await p2.setViewport({ width: 1024, height: 700 });
+  await p2.goto(BASE + '/app/?kiosk=' + encodeURIComponent(id));
+  await p2.waitForFunction(() => window.ldc?.st.show.functions.length > 0 && document.querySelectorAll('.pad[data-id]').length > 0, { timeout: 15000 });
+  assert.strictEqual(await p2.evaluate(() => window.ldc.st.layoutId), id);
+  assert.ok(await p2.evaluate(() => getComputedStyle(document.querySelector('#areas')).display === 'none' && getComputedStyle(document.querySelector('#tMenu')).display === 'none'));
+  assert.ok(await p2.evaluate(() => getComputedStyle(document.querySelector('#bBlackout')).display !== 'none'), 'Blackout bleibt');
+  await p2.close();
+});
+
 await step('Raum: Lampe wählen und verschieben, Raum ändern – bleibt nach dem Neuladen erhalten', async () => {
   await page.click('#areas button[data-area="room"]');
   await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: 3000 });
