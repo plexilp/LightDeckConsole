@@ -18,6 +18,7 @@
 */
 
 #include <QQuickItemGrabResult>
+#include <QTemporaryFile> // LightDeck Console
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
 #include <QCoreApplication>
@@ -224,6 +225,9 @@ void App::startup()
             this, &App::slotClientProjectRequest);
     connect(m_networkManager, &NetworkManager::accessMaskChanged, this, &App::setAccessMask);
     connect(m_networkManager, &NetworkManager::requestProjectLoad, this, &App::slotLoadDocFromMemory);
+    // LightDeck Console: Export/Speichern aus der API v2 (gleicher Thread, direkt)
+    connect(m_networkManager, &NetworkManager::ldcRequestProjectXml, this, &App::slotLdcProjectXml, Qt::DirectConnection);
+    connect(m_networkManager, &NetworkManager::ldcRequestProjectSave, this, &App::slotLdcProjectSave, Qt::DirectConnection);
     connect(m_networkManager, &NetworkManager::requestProjectClear, this, &App::slotClearDocFromNetwork);
     connect(m_networkManager, &NetworkManager::clientProjectRequest, this, &App::slotClientProjectRequest);
     connect(m_networkManager, &NetworkManager::storeAutostartProject,
@@ -1111,6 +1115,38 @@ void App::slotSaveAutostart(QString fileName)
     QFile::FileError error = saveXML(fileName);
     if (error != QFile::NoError)
         qWarning() << Q_FUNC_INFO << "Unable to save autostart project" << fileName << error;
+}
+
+/* LightDeck Console: Projekt als XML für die API v2 (wie Autosave: Dateiname und
+   Geändert-Status des laufenden Projekts bleiben unverändert) */
+void App::slotLdcProjectXml(QByteArray &xml)
+{
+    QTemporaryFile tmp(QDir::tempPath() + QDir::separator() + "ldc-export-XXXXXX" + KExtWorkspace);
+    if (!tmp.open())
+        return;
+    const QString path = tmp.fileName();
+    tmp.close();
+    if (saveXML(path, true) == QFile::NoError)
+    {
+        QFile file(path);
+        if (file.open(QIODevice::ReadOnly))
+            xml = file.readAll();
+    }
+}
+
+/* LightDeck Console: Speichern aus der API v2 (leerer Pfad = aktuelle Projektdatei) */
+void App::slotLdcProjectSave(QString &path, bool &ok)
+{
+    if (path.isEmpty())
+        path = fileName();
+    if (path.isEmpty())
+    {
+        ok = false;
+        return;
+    }
+    ok = saveWorkspace(path);
+    if (ok)
+        path = fileName();
 }
 
 bool App::saveWorkspace(const QString &fileName)

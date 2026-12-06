@@ -28,6 +28,7 @@
 #include <qmath.h>
 
 #include "webaccess-qml.h"
+#include "ldcapi.h" // LightDeck Console
 #include "webaccessauth.h"
 #include "webaccesssimpledesk.h"
 #include "webaccessnetwork.h"
@@ -427,6 +428,9 @@ WebAccessQml::WebAccessQml(Doc *doc, VirtualConsole *vcInstance, SimpleDesk *sdI
 
     connect(m_vc, SIGNAL(selectedPageChanged(int)),
             this, SLOT(slotSelectedPageChanged(int)));
+
+    // LightDeck Console: API v2 und Weboberfläche /app/
+    m_ldcApi = new LdcApi(m_doc, m_vc, m_sd, this);
 }
 
 WebAccessQml::~WebAccessQml()
@@ -444,6 +448,24 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     QString content;
 
     qDebug() << Q_FUNC_INFO << req->methodString() << req->url();
+
+    // LightDeck Console: API v2 (WebSocket) und Weboberfläche /app/
+    if (reqUrl == "/api/v2")
+    {
+        QHttpConnection *conn = resp->enableWebSocket();
+        if (conn != nullptr)
+        {
+            conn->userData = new WebAccessUser(user);
+            m_ldcApi->addConnection(conn, LdcApi::roleForLevel(user.level, m_auth != nullptr));
+        }
+        return;
+    }
+    if (reqUrl == "/app" || reqUrl.startsWith("/app/"))
+    {
+        if (!m_ldcApi->serveAppFile(resp, reqUrl))
+            sendNotFound(resp);
+        return;
+    }
 
     if (reqUrl == "/vc.json")
     {
@@ -494,6 +516,13 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
 {
     if (conn == nullptr)
         return;
+
+    // LightDeck Console: Nachrichten der API v2
+    if (m_ldcApi->hasConnection(conn))
+    {
+        m_ldcApi->handleMessage(conn, data);
+        return;
+    }
 
     WebAccessUser *user = static_cast<WebAccessUser*>(conn->userData);
 
@@ -1032,6 +1061,7 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
 void WebAccessQml::slotHandleWebSocketClose(QHttpConnection *conn)
 {
     qDebug() << "Websocket Connection closed";
+    m_ldcApi->removeConnection(conn); // LightDeck Console
     if (conn->userData)
     {
         WebAccessUser* user = static_cast<WebAccessUser*>(conn->userData);

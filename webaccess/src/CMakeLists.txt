@@ -42,6 +42,8 @@ set(WEBACCESS_SOURCES
 if(qmlui)
     list(APPEND WEBACCESS_SOURCES
         webaccess-qml.cpp webaccess-qml.h
+        # LightDeck Console: API v2 und Weboberfläche /app/ (lightdeck/server)
+        ../../lightdeck/server/ldcapi.cpp ../../lightdeck/server/ldcapi.h
     )
 else()
     list(APPEND WEBACCESS_SOURCES
@@ -68,6 +70,7 @@ if(qmlui)
     target_include_directories(${module_name} PUBLIC
         ../../qmlui
         ../../qmlui/virtualconsole
+        ../../lightdeck/server  # LightDeck Console
     )
 else()
     target_include_directories(${module_name} PUBLIC

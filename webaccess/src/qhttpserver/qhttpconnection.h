@@ -98,6 +98,8 @@ public:
 Q_SIGNALS:
     void webSocketDataReady(QHttpConnection *conn, QString data);
     void webSocketConnectionClose(QHttpConnection *conn);
+    /** LightDeck Console: WebSocket-Handshake abgeschlossen, ab jetzt kommt webSocketWrite an */
+    void webSocketConnected(QHttpConnection *conn);
 
 private Q_SLOTS:
     void slotWebSocketNewConnection();

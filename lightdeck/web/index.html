@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>LightDeck Console</title>
+<style>
+  body { font: 15px/1.5 system-ui, sans-serif; background: #0e1117; color: #e8ecf4; margin: 0; padding: 24px; }
+  h1 { font-size: 20px; margin: 0 0 4px; } .muted { color: #8a93a6; } code { color: #ffcf6a; }
+  #status { margin-top: 16px; padding: 12px; border: 1px solid #2a3140; border-radius: 10px; background: #151a24; }
+</style>
+</head>
+<body>
+  <h1>LightDeck Console</h1>
+  <p class="muted">basiert auf QLC+ (Q Light Controller Plus) – kein offizielles QLC+-Projekt. Die neue Weboberfläche folgt in Phase 2.
+    Bis dahin: <a href="/" style="color:#4aa8ff">bisherige QLC+-Weboberfläche</a>.</p>
+  <div id="status">Verbinde mit <code>/api/v2</code> …</div>
+<script type="module">
+  // Platzhalter (Phase 1): zeigt, dass API v2 antwortet
+  const out = document.querySelector('#status');
+  const ws = new WebSocket(`${location.protocol === 'https:' ? 'wss' : 'ws'}://${location.host}/api/v2`);
+  let n = 0; const pending = new Map();
+  const call = (method, params = {}) => new Promise((ok, fail) => { const id = ++n; pending.set(id, { ok, fail }); ws.send(JSON.stringify({ id, method, params })); });
+  ws.onmessage = (e) => { const m = JSON.parse(e.data); if (m.id && pending.has(m.id)) { const p = pending.get(m.id); pending.delete(m.id); m.error ? p.fail(m.error) : p.ok(m.result); } };
+  ws.onopen = async () => {
+    const info = await call('system.info'); const fns = await call('function.list'); const eng = await call('engine.get'); const me = await call('auth.whoami');
+    out.innerHTML = `API v${info.api} · QLC+ ${info.qlcVersion} · Rolle: ${me.role}<br>${fns.length} Funktionen · Blackout: ${eng.blackout ? 'an' : 'aus'} · Grand Master: ${Math.round(eng.grandMaster / 2.55)} %`;
+  };
+  ws.onerror = () => { out.textContent = 'API v2 nicht erreichbar.'; };
+</script>
+</body>
+</html>

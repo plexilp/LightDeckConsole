@@ -59,5 +59,7 @@ awk '
 # andere Pakete (QLC+ 4) hängen weiter an qlcplus-data – das liefert jetzt lightdeck-console-data (Provides)
 sed -i -e 's/-pqlcplus5 -pqlcplus-data/-plightdeck-console -plightdeck-console-data/' debian/rules
 [ -f debian/qlcplus5.install ] && mv debian/qlcplus5.install debian/lightdeck-console.install
+# Weboberfläche von LightDeck Console (/app/) mit ins Programmpaket
+grep -q 'web/lightdeck' debian/lightdeck-console.install || echo 'usr/share/qlcplus/web/lightdeck' >> debian/lightdeck-console.install
 [ -f debian/qlcplus-data.install ] && mv debian/qlcplus-data.install debian/lightdeck-console-data.install
 echo "debian/ vorbereitet: Version $VERSION, Pakete lightdeck-console + lightdeck-console-data"

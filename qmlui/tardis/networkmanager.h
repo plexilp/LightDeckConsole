@@ -350,6 +350,9 @@ signals:
     void accessMaskChanged(int mask);
     void requestProjectLoad(QByteArray &data);
     void storeAutostartProject(QString fileName);
+    /** LightDeck Console: Projekt-Export und Speichern aus der API v2 (direkt verbunden) */
+    void ldcRequestProjectXml(QByteArray &xml);
+    void ldcRequestProjectSave(QString &path, bool &ok);
 
     /** Emitted on a client when the server announces it is replacing its
      *  workspace. The client is expected to clear its own contents */

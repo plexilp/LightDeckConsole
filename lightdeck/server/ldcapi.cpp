@@ -1,0 +1,544 @@
+/*
+  LightDeck Console – Fork von Q Light Controller Plus (QLC+)
+  ldcapi.cpp – Web-API v2 (JSON über WebSocket /api/v2)
+
+  Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0.txt
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+
+#include <QJsonDocument>
+#include <QFileInfo>
+#include <QFile>
+#include <QDir>
+#include <QJsonArray>
+#include <QDebug>
+
+#include "ldcapi.h"
+#include "qhttpserver/qhttpconnection.h"
+#include "qhttpserver/qhttpresponse.h"
+#include "qlcfile.h"
+#include "inputoutputmap.h"
+#include "mastertimer.h"
+#include "qlcconfig.h"
+#include "universe.h"
+#include "function.h"
+#include "doc.h"
+
+#define LDC_API_VERSION "2.0"
+#define LDC_FLUSH_MS 33                 ///< Universe-Ereignisse höchstens ca. 30 Mal pro Sekunde
+#define LDC_MAX_DIFF 96                 ///< mehr Änderungen → ganzes Universe senden
+
+LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
+    : QObject(parent)
+    , m_doc(doc)
+    , m_vc(vc)
+    , m_sd(sd)
+{
+    Q_ASSERT(m_doc != nullptr);
+
+    connect(m_doc->masterTimer(), &MasterTimer::functionStarted, this, &LdcApi::slotFunctionStarted);
+    connect(m_doc->masterTimer(), &MasterTimer::functionStopped, this, &LdcApi::slotFunctionStopped);
+    connect(m_doc, &Doc::functionAdded, this, &LdcApi::slotFunctionListChanged);
+    connect(m_doc, &Doc::functionRemoved, this, &LdcApi::slotFunctionListChanged);
+    connect(m_doc, &Doc::modified, this, &LdcApi::slotDocModified);
+    connect(m_doc, &Doc::loaded, this, &LdcApi::slotDocLoaded);
+
+    InputOutputMap *ioMap = m_doc->inputOutputMap();
+    connect(ioMap, &InputOutputMap::blackoutChanged, this, &LdcApi::slotBlackoutChanged);
+    connect(ioMap, &InputOutputMap::grandMasterValueChanged, this, &LdcApi::slotGrandMasterChanged);
+    // kommt aus dem MasterTimer-Thread: in den Hauptthread übernehmen
+    connect(ioMap, &InputOutputMap::universeWritten, this, &LdcApi::slotUniverseWritten, Qt::QueuedConnection);
+
+    m_flushTimer.setInterval(LDC_FLUSH_MS);
+    m_flushTimer.setSingleShot(true);
+    connect(&m_flushTimer, &QTimer::timeout, this, &LdcApi::slotFlushUniverses);
+}
+
+LdcApi::~LdcApi()
+{
+}
+
+QString LdcApi::apiVersion()
+{
+    return QStringLiteral(LDC_API_VERSION);
+}
+
+LdcApi::Role LdcApi::roleForLevel(int level, bool authEnabled)
+{
+    if (!authEnabled)
+        return Admin;            // wie bisher bei QLC+ ohne -wa: keine Einschränkung
+    if (level >= 100)
+        return Admin;            // SUPER_ADMIN_LEVEL
+    if (level >= 50)
+        return Technician;       // neue Zwischenstufe (Konzept 4.3)
+    if (level >= 10)
+        return Operator;         // VC_ONLY_LEVEL, SIMPLE_DESK_AND_VC_LEVEL
+    return Guest;
+}
+
+QString LdcApi::roleName(Role role)
+{
+    switch (role)
+    {
+        case Admin: return QStringLiteral("admin");
+        case Technician: return QStringLiteral("technician");
+        case Operator: return QStringLiteral("operator");
+        default: return QStringLiteral("guest");
+    }
+}
+
+/*********************************************************************
+ * Weboberfläche /app/
+ *********************************************************************/
+
+QString LdcApi::appDirectory()
+{
+    const QString dev = qEnvironmentVariable("LDC_WEB_DIR");
+    if (!dev.isEmpty())
+        return QDir(dev).absolutePath();
+    return QDir(QLCFile::systemDirectory(WEBFILESDIR).path()).absoluteFilePath("lightdeck");
+}
+
+bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl) const
+{
+    if (resp == nullptr)
+        return false;
+    QString rel = reqUrl.mid(4); // nach "/app"
+    if (rel.isEmpty() || rel == "/")
+        rel = "/index.html";
+    const QDir base(appDirectory());
+    const QString path = QFileInfo(base.absolutePath() + rel).canonicalFilePath();
+    // nur Dateien innerhalb des App-Ordners
+    if (path.isEmpty() || !path.startsWith(QFileInfo(base.absolutePath()).canonicalFilePath() + "/"))
+        return false;
+    QFile file(path);
+    if (!file.open(QIODevice::ReadOnly))
+        return false;
+    const QByteArray content = file.readAll();
+    const QString ext = QFileInfo(path).suffix().toLower();
+    static const QHash<QString, QString> types = {
+        { "html", "text/html; charset=utf-8" }, { "js", "text/javascript; charset=utf-8" },
+        { "mjs", "text/javascript; charset=utf-8" }, { "css", "text/css; charset=utf-8" },
+        { "json", "application/json" }, { "svg", "image/svg+xml" }, { "png", "image/png" },
+        { "jpg", "image/jpeg" }, { "ico", "image/x-icon" }, { "webmanifest", "application/manifest+json" },
+        { "qxf", "application/xml" }, { "woff2", "font/woff2" } };
+    resp->setHeader("Content-Type", types.value(ext, "application/octet-stream"));
+    resp->setHeader("Content-Length", QString::number(content.size()));
+    resp->setHeader("Cache-Control", "no-cache");
+    resp->writeHead(200);
+    resp->end(content);
+    return true;
+}
+
+/*********************************************************************
+ * Verbindungen
+ *********************************************************************/
+
+void LdcApi::addConnection(QHttpConnection *conn, Role role)
+{
+    Client client;
+    client.role = role;
+    m_clients.insert(conn, client);
+    // Begrüßung erst nach abgeschlossenem Handshake, vorher geht sie verloren
+    connect(conn, &QHttpConnection::webSocketConnected, this, [this](QHttpConnection *c)
+    {
+        if (!m_clients.contains(c))
+            return;
+        Role r = m_clients.value(c).role;
+        send(c, QJsonObject{ { "event", "hello" },
+                             { "data", QJsonObject{ { "api", apiVersion() }, { "role", roleName(r) } } } });
+    });
+}
+
+bool LdcApi::hasConnection(QHttpConnection *conn) const
+{
+    return m_clients.contains(conn);
+}
+
+void LdcApi::removeConnection(QHttpConnection *conn)
+{
+    m_clients.remove(conn);
+}
+
+void LdcApi::send(QHttpConnection *conn, const QJsonObject &obj) const
+{
+    if (conn == nullptr)
+        return;
+    conn->webSocketWrite(QString::fromUtf8(QJsonDocument(obj).toJson(QJsonDocument::Compact)));
+}
+
+void LdcApi::broadcast(const QString &topic, const QString &event, const QJsonValue &data) const
+{
+    const QString msg = QString::fromUtf8(QJsonDocument(QJsonObject{ { "event", event }, { "data", data } })
+                                          .toJson(QJsonDocument::Compact));
+    for (auto it = m_clients.constBegin(); it != m_clients.constEnd(); ++it)
+        if (it.value().topics.contains(topic))
+            it.key()->webSocketWrite(msg);
+}
+
+/*********************************************************************
+ * Anfragen
+ *********************************************************************/
+
+void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
+{
+    auto it = m_clients.find(conn);
+    if (it == m_clients.end())
+        return;
+
+    QJsonParseError perr;
+    const QJsonDocument doc = QJsonDocument::fromJson(data.toUtf8(), &perr);
+    if (perr.error != QJsonParseError::NoError || !doc.isObject())
+    {
+        send(conn, QJsonObject{ { "id", QJsonValue::Null },
+                                { "error", QJsonObject{ { "code", "parse" }, { "message", "Kein gültiges JSON-Objekt" } } } });
+        return;
+    }
+
+    const QJsonObject req = doc.object();
+    const QJsonValue id = req.value("id");
+    const QString method = req.value("method").toString();
+    const QJsonObject params = req.value("params").toObject();
+
+    QString errCode, errMsg;
+    QJsonValue result;
+    if (method.isEmpty())
+    {
+        errCode = "invalid";
+        errMsg = "Feld \"method\" fehlt";
+    }
+    else if (it.value().role < requiredRole(method))
+    {
+        errCode = "forbidden";
+        errMsg = QString("Keine Berechtigung für %1 (Rolle %2)").arg(method, roleName(it.value().role));
+    }
+    else
+    {
+        result = dispatch(it.value(), method, params, errCode, errMsg);
+        // Abo: sofort den aktuellen Stand der Universes schicken
+        if (errCode.isEmpty() && method == "subscribe")
+        {
+            for (const QString &t : it.value().topics)
+                if (t.startsWith("universe."))
+                    sendUniverse(conn, it.value(), t.mid(9).toUInt() - 1, true);
+        }
+    }
+
+    QJsonObject resp{ { "id", id } };
+    if (errCode.isEmpty())
+        resp.insert("result", result);
+    else
+        resp.insert("error", QJsonObject{ { "code", errCode }, { "message", errMsg } });
+    send(conn, resp);
+}
+
+LdcApi::Role LdcApi::requiredRole(const QString &method) const
+{
+    static const QHash<QString, Role> roles = {
+        { "system.info", Guest }, { "system.capabilities", Guest }, { "auth.whoami", Guest },
+        { "subscribe", Guest }, { "unsubscribe", Guest },
+        { "function.list", Guest }, { "function.get", Guest },
+        { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
+        { "function.stopAll", Operator },
+        { "engine.get", Guest }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
+        { "universe.list", Guest }, { "universe.values", Guest },
+        { "project.info", Guest }, { "project.export", Technician }, { "project.save", Technician },
+    };
+    return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
+}
+
+QStringList LdcApi::methodNames() const
+{
+    return QStringList{ "system.info", "system.capabilities", "auth.whoami", "subscribe", "unsubscribe",
+                        "function.list", "function.get", "function.start", "function.stop", "function.toggle",
+                        "function.stopAll", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
+                        "universe.list", "universe.values", "project.info", "project.export", "project.save" };
+}
+
+QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
+                            QString &errCode, QString &errMsg)
+{
+    auto notFound = [&](const QString &what) { errCode = "notfound"; errMsg = what + " nicht gefunden"; return QJsonValue(); };
+    auto invalid = [&](const QString &what) { errCode = "invalid"; errMsg = what; return QJsonValue(); };
+
+    // --- System
+    if (method == "system.info")
+        return QJsonObject{ { "name", "LightDeck Console" }, { "basedOn", "QLC+ (Q Light Controller Plus)" },
+                            { "qlcVersion", QStringLiteral(APPVERSION) }, { "api", apiVersion() },
+                            { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
+    if (method == "system.capabilities")
+        return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
+                            { "events", QJsonArray{ "function.state", "function.list", "engine.state",
+                                                    "universe.values", "project.state" } },
+                            { "topics", QJsonArray{ "functions", "engine", "universe.<n>", "project" } } };
+    if (method == "auth.whoami")
+        return QJsonObject{ { "role", roleName(client.role) } };
+
+    // --- Abos: functions, engine, project, universe.<n> (n ab 1)
+    if (method == "subscribe" || method == "unsubscribe")
+    {
+        const QJsonArray topics = params.value("topics").toArray();
+        if (topics.isEmpty())
+            return invalid("\"topics\" fehlt (z. B. [\"functions\", \"engine\", \"universe.1\"])");
+        for (const QJsonValue &t : topics)
+        {
+            const QString topic = t.toString();
+            const bool valid = topic == "functions" || topic == "engine" || topic == "project"
+                || (topic.startsWith("universe.") && topic.mid(9).toUInt() >= 1
+                    && topic.mid(9).toUInt() <= m_doc->inputOutputMap()->universesCount());
+            if (!valid)
+                return invalid("Unbekanntes Thema: " + topic);
+            if (method == "subscribe")
+                client.topics.insert(topic);
+            else
+            {
+                client.topics.remove(topic);
+                if (topic.startsWith("universe."))
+                    client.sent.remove(topic.mid(9).toUInt() - 1);
+            }
+        }
+        return QJsonArray::fromStringList(QStringList(client.topics.begin(), client.topics.end()));
+    }
+
+    // --- Funktionen
+    if (method == "function.list")
+    {
+        QJsonArray list;
+        for (const Function *f : m_doc->functions())
+            list.append(functionJson(f));
+        return list;
+    }
+    if (method.startsWith("function.") && method != "function.stopAll")
+    {
+        if (!params.contains("id"))
+            return invalid("\"id\" fehlt");
+        Function *f = m_doc->function(quint32(params.value("id").toInteger(-1)));
+        if (f == nullptr)
+            return notFound("Funktion");
+        if (method == "function.get")
+            return functionJson(f);
+        bool start = method == "function.start" || (method == "function.toggle" && !f->isRunning());
+        if (method == "function.stop")
+            start = false;
+        if (start && !f->isRunning())
+            f->start(m_doc->masterTimer(), FunctionParent::master());
+        else if (!start && f->isRunning())
+            f->stop(FunctionParent::master());
+        return QJsonObject{ { "id", qint64(f->id()) }, { "running", start } };
+    }
+    if (method == "function.stopAll")
+    {
+        m_doc->masterTimer()->stopAllFunctions();
+        return true;
+    }
+
+    // --- Engine: Blackout, Grand Master
+    if (method == "engine.get")
+        return engineState();
+    if (method == "engine.blackout.set")
+    {
+        if (!params.value("on").isBool())
+            return invalid("\"on\" (true/false) fehlt");
+        m_doc->inputOutputMap()->setBlackout(params.value("on").toBool());
+        return engineState();
+    }
+    if (method == "engine.grandMaster.set")
+    {
+        const int v = params.value("value").toInt(-1);
+        if (v < 0 || v > 255)
+            return invalid("\"value\" 0–255 fehlt");
+        m_doc->inputOutputMap()->setGrandMasterValue(uchar(v));
+        return engineState();
+    }
+
+    // --- Universes (Nummern ab 1, wie in der QLC+-Oberfläche)
+    if (method == "universe.list")
+    {
+        QJsonArray list;
+        InputOutputMap *ioMap = m_doc->inputOutputMap();
+        for (quint32 i = 0; i < ioMap->universesCount(); i++)
+            list.append(QJsonObject{ { "universe", qint64(i + 1) }, { "name", ioMap->getUniverseNameByIndex(int(i)) } });
+        return list;
+    }
+    if (method == "universe.values")
+    {
+        const qint64 u = params.value("universe").toInteger(0);
+        if (u < 1 || u > m_doc->inputOutputMap()->universesCount())
+            return invalid("\"universe\" ungültig");
+        const QByteArray data = currentUniverse(quint32(u - 1));
+        QJsonArray values;
+        for (int i = 0; i < 512; i++)
+            values.append(i < data.size() ? int(uchar(data.at(i))) : 0);
+        return QJsonObject{ { "universe", u }, { "values", values } };
+    }
+
+    // --- Projekt
+    if (method == "project.info")
+        return projectInfo();
+    if (method == "project.export")
+    {
+        QByteArray xml;
+        emit requestProjectXml(xml);
+        if (xml.isEmpty())
+        {
+            errCode = "failed";
+            errMsg = "Projekt konnte nicht exportiert werden";
+            return QJsonValue();
+        }
+        return QJsonObject{ { "format", "qxw" }, { "xml", QString::fromUtf8(xml) } };
+    }
+    if (method == "project.save")
+    {
+        QString path = params.value("path").toString();
+        if (!path.isEmpty() && !path.endsWith(".qxw"))
+            return invalid("\"path\" muss auf .qxw enden");
+        bool ok = false;
+        emit requestProjectSave(path, ok);
+        if (!ok)
+        {
+            errCode = "failed";
+            errMsg = "Speichern fehlgeschlagen";
+            return QJsonValue();
+        }
+        return QJsonObject{ { "saved", true }, { "path", path } };
+    }
+
+    errCode = "unknown";
+    errMsg = "Unbekannte Methode: " + method;
+    return QJsonValue();
+}
+
+/*********************************************************************
+ * Zustände
+ *********************************************************************/
+
+QJsonObject LdcApi::engineState() const
+{
+    InputOutputMap *ioMap = m_doc->inputOutputMap();
+    return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) } };
+}
+
+QJsonObject LdcApi::functionJson(const Function *f) const
+{
+    return QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "type", f->typeString() },
+                        { "path", f->path(true) }, { "running", f->isRunning() } };
+}
+
+QJsonObject LdcApi::projectInfo() const
+{
+    return QJsonObject{ { "loaded", true }, { "modified", m_doc->isModified() },
+                        { "workspacePath", m_doc->workspacePath() },
+                        { "functions", m_doc->functions().count() }, { "fixtures", m_doc->fixtures().count() },
+                        { "universes", qint64(m_doc->inputOutputMap()->universesCount()) } };
+}
+
+QByteArray LdcApi::currentUniverse(quint32 index) const
+{
+    if (m_universeLatest.contains(index))
+        return m_universeLatest.value(index);
+    const QList<Universe *> list = m_doc->inputOutputMap()->universes();
+    if (index < quint32(list.size()) && list.at(int(index))->postGMValues() != nullptr)
+        return *list.at(int(index))->postGMValues();
+    return QByteArray(512, 0);
+}
+
+/*********************************************************************
+ * Ereignisse
+ *********************************************************************/
+
+void LdcApi::slotFunctionStarted(quint32 id)
+{
+    broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", true } });
+}
+
+void LdcApi::slotFunctionStopped(quint32 id)
+{
+    broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", false } });
+}
+
+void LdcApi::slotFunctionListChanged()
+{
+    broadcast("functions", "function.list", QJsonValue::Null);
+}
+
+void LdcApi::slotBlackoutChanged(bool)
+{
+    broadcast("engine", "engine.state", engineState());
+}
+
+void LdcApi::slotGrandMasterChanged(uchar)
+{
+    broadcast("engine", "engine.state", engineState());
+}
+
+void LdcApi::slotDocModified(bool)
+{
+    broadcast("project", "project.state", projectInfo());
+}
+
+void LdcApi::slotDocLoaded()
+{
+    m_universeLatest.clear();
+    for (auto it = m_clients.begin(); it != m_clients.end(); ++it)
+        it.value().sent.clear();
+    broadcast("project", "project.state", projectInfo());
+    broadcast("functions", "function.list", QJsonValue::Null);
+}
+
+void LdcApi::slotUniverseWritten(quint32 index, const QByteArray &data)
+{
+    // QLC+ meldet nur bei Änderung; gebündelt weitergeben
+    m_universeLatest.insert(index, data);
+    m_universeDirty.insert(index);
+    if (!m_flushTimer.isActive())
+        m_flushTimer.start();
+}
+
+void LdcApi::slotFlushUniverses()
+{
+    const QSet<quint32> dirty = m_universeDirty;
+    m_universeDirty.clear();
+    for (auto it = m_clients.begin(); it != m_clients.end(); ++it)
+        for (quint32 index : dirty)
+            if (it.value().topics.contains(QString("universe.%1").arg(index + 1)))
+                sendUniverse(it.key(), it.value(), index, false);
+}
+
+void LdcApi::sendUniverse(QHttpConnection *conn, Client &client, quint32 index, bool full)
+{
+    const QByteArray data = currentUniverse(index);
+    const QByteArray last = client.sent.value(index);
+    QJsonObject ev{ { "universe", qint64(index + 1) } };
+
+    QJsonArray changes;
+    if (!full && last.size() == data.size())
+    {
+        for (int i = 0; i < data.size() && changes.size() <= LDC_MAX_DIFF; i++)
+            if (data.at(i) != last.at(i))
+                changes.append(QJsonArray{ i + 1, int(uchar(data.at(i))) });
+        if (changes.isEmpty())
+            return;
+    }
+    if (full || last.size() != data.size() || changes.size() > LDC_MAX_DIFF)
+    {
+        QJsonArray values;
+        for (int i = 0; i < data.size(); i++)
+            values.append(int(uchar(data.at(i))));
+        ev.insert("values", values);
+    }
+    else
+        ev.insert("changes", changes);
+
+    client.sent.insert(index, data);
+    send(conn, QJsonObject{ { "event", "universe.values" }, { "data", ev } });
+}

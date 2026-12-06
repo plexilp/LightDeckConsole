@@ -411,6 +411,9 @@ public slots:
     void slotClearDocFromNetwork();
 
     void slotSaveAutostart(QString fileName);
+    /** LightDeck Console: API v2 */
+    void slotLdcProjectXml(QByteArray &xml);
+    void slotLdcProjectSave(QString &path, bool &ok);
 
 private:
     QString m_fileName;

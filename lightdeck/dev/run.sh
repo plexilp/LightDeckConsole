@@ -1,0 +1,17 @@
+#!/bin/sh
+# Lokal gebautes LightDeck Console ohne Bildschirm starten (wie auf dem Pi): Qt offscreen, Software-OpenGL, ohne 3D.
+#   sh lightdeck/dev/run.sh -w            Web-Zugriff auf Port 9999 (weitere QLC+-Optionen anhängbar)
+# Die neue Weboberfläche kommt direkt aus lightdeck/web (LDC_WEB_DIR), Änderungen wirken ohne Neubau.
+cd "$(dirname "$0")/../.."
+LDC_ROOT=${LDC_ROOT:-$HOME/ldcroot}
+BUILD=${LDC_BUILD:-$HOME/ldcbuild}
+R="$LDC_ROOT/root"
+export LD_LIBRARY_PATH="$BUILD/engine/src:$BUILD/engine/audio/src:$R/usr/lib/x86_64-linux-gnu:$R/lib/x86_64-linux-gnu"
+export QT_PLUGIN_PATH="$R/usr/lib/x86_64-linux-gnu/qt6/plugins"
+export QML_IMPORT_PATH="$R/usr/lib/x86_64-linux-gnu/qt6/qml" QML2_IMPORT_PATH="$R/usr/lib/x86_64-linux-gnu/qt6/qml"
+export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1
+export LDC_WEB_DIR="${LDC_WEB_DIR:-$PWD/lightdeck/web}"
+export HOME="${LDC_HOME:-$HOME/ldctest}" XDG_RUNTIME_DIR="${LDC_HOME:-$HOME}/run"
+mkdir -p "$HOME" "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+echo $$ > "$HOME/ldc.pid"   # exec behält die PID, stop.sh beendet darüber
+cd "$HOME" && exec "$BUILD/qmlui/qlcplus5" --no3d "$@"

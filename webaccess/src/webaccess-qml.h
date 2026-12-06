@@ -44,6 +44,7 @@ class QHttpResponse;
 class QHttpConnection;
 
 class QJsonObject;
+class LdcApi; // LightDeck Console
 
 class WebAccessQml final : public WebAccessBase
 {
@@ -53,6 +54,10 @@ public:
                           int portNumber, bool enableAuth, QString passwdFile = QString(),
                           QObject *parent = nullptr);
     ~WebAccessQml();
+
+public:
+    /** LightDeck Console: API v2 (/api/v2) */
+    LdcApi *ldcApi() const { return m_ldcApi; }
 
 signals:
     void loadProject(QByteArray xmlData);
@@ -114,6 +119,7 @@ protected:
 
 protected:
     QSet<quint32> m_connectedWidgets;
+    LdcApi *m_ldcApi; // LightDeck Console
 };
 
 #endif // WEBACCESS_QML_H

@@ -1,0 +1,125 @@
+/*
+  LightDeck Console – Fork von Q Light Controller Plus (QLC+)
+  ldcapi.h – Web-API v2 (JSON über WebSocket /api/v2)
+
+  Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0.txt
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+
+#ifndef LDCAPI_H
+#define LDCAPI_H
+
+#include <QObject>
+#include <QHash>
+#include <QSet>
+#include <QTimer>
+#include <QJsonObject>
+#include <QJsonValue>
+#include <QByteArray>
+
+class Doc;
+class Function;
+class VirtualConsole;
+class SimpleDesk;
+class QHttpConnection;
+class QHttpResponse;
+
+/**
+ * API v2 von LightDeck Console (siehe lightdeck/KONZEPT.md, Abschnitt 4.2).
+ *
+ * Nachrichten (JSON, je WebSocket-Nachricht ein Objekt):
+ *   Anfrage:  { "id": 1, "method": "function.list", "params": { … } }
+ *   Antwort:  { "id": 1, "result": … }  bzw.  { "id": 1, "error": { "code": "…", "message": "…" } }
+ *   Ereignis: { "event": "function.state", "data": { … } }   (nur für abonnierte Themen, siehe "subscribe")
+ *
+ * Alle Zugriffe auf die Engine laufen im Hauptthread. Universe-Werte kommen aus dem MasterTimer-Thread
+ * (Signal universeWritten) und werden per QueuedConnection übernommen, gebündelt und je Client gedrosselt
+ * (nur Änderungen, höchstens ca. 30 Mal pro Sekunde).
+ */
+class LdcApi : public QObject
+{
+    Q_OBJECT
+
+public:
+    /** Rollen (Konzept 4.3) */
+    enum Role { Guest = 0, Operator = 1, Technician = 2, Admin = 3 };
+
+    LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent = nullptr);
+    ~LdcApi();
+
+    static QString apiVersion();
+
+    /** Rolle aus der Benutzerstufe der QLC+-Web-Anmeldung (ohne Anmeldung: Admin, wie bisher bei QLC+) */
+    static Role roleForLevel(int level, bool authEnabled);
+
+    void addConnection(QHttpConnection *conn, Role role);
+    bool hasConnection(QHttpConnection *conn) const;
+    void removeConnection(QHttpConnection *conn);
+    void handleMessage(QHttpConnection *conn, const QString &data);
+
+    /** Weboberfläche /app/… ausliefern (Ordner lightdeck aus den QLC+-Web-Dateien, zum Entwickeln LDC_WEB_DIR) */
+    bool serveAppFile(QHttpResponse *resp, const QString &reqUrl) const;
+    static QString appDirectory();
+
+signals:
+    /** Projekt als QLC+-XML anfordern (direkt verbunden; der Empfänger füllt xml, leer = Fehler) */
+    void requestProjectXml(QByteArray &xml);
+    /** Projekt speichern (direkt verbunden; leerer Pfad = aktuelle Projektdatei). ok = Ergebnis, path = gespeicherte Datei */
+    void requestProjectSave(QString &path, bool &ok);
+
+private slots:
+    void slotFunctionStarted(quint32 id);
+    void slotFunctionStopped(quint32 id);
+    void slotFunctionListChanged();
+    void slotBlackoutChanged(bool state);
+    void slotGrandMasterChanged(uchar value);
+    void slotUniverseWritten(quint32 index, const QByteArray &data);
+    void slotFlushUniverses();
+    void slotDocModified(bool state);
+    void slotDocLoaded();
+
+private:
+    struct Client
+    {
+        Role role = Guest;
+        QSet<QString> topics;                  ///< abonnierte Themen
+        QHash<quint32, QByteArray> sent;       ///< zuletzt gesendete Universe-Werte (für Unterschiede)
+    };
+
+    QJsonValue dispatch(Client &client, const QString &method, const QJsonObject &params,
+                        QString &errCode, QString &errMsg);
+    Role requiredRole(const QString &method) const;
+    QStringList methodNames() const;
+
+    void send(QHttpConnection *conn, const QJsonObject &obj) const;
+    void broadcast(const QString &topic, const QString &event, const QJsonValue &data) const;
+    void sendUniverse(QHttpConnection *conn, Client &client, quint32 index, bool full);
+
+    QJsonObject engineState() const;
+    QJsonObject functionJson(const Function *f) const;
+    QJsonObject projectInfo() const;
+    QByteArray currentUniverse(quint32 index) const;
+
+    static QString roleName(Role role);
+
+private:
+    Doc *m_doc;
+    VirtualConsole *m_vc;
+    SimpleDesk *m_sd;
+    QHash<QHttpConnection *, Client> m_clients;
+    QHash<quint32, QByteArray> m_universeLatest;
+    QSet<quint32> m_universeDirty;
+    QTimer m_flushTimer;
+};
+
+#endif // LDCAPI_H

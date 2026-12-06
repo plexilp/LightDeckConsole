@@ -414,6 +414,8 @@ void QHttpConnection::slotWebSocketNewConnection()
                 this, SLOT(slotWebSocketPollTimeout()));
 
         m_pollTimer->start();
+
+        Q_EMIT webSocketConnected(this); // LightDeck Console
     }
 }
 

@@ -35,6 +35,7 @@
 #include "doc.h"
 #include "inputoutputmap.h"
 #include "webaccess-qml.h"
+#include "ldcapi.h" // LightDeck Console
 
 #define DEFAULT_UDP_PORT    9997
 #define DEFAULT_TCP_PORT    9998
@@ -543,6 +544,11 @@ bool NetworkManager::startServerType(int type)
         });
         connect(m_webAccess, &WebAccessQml::storeAutostartProject,
                 this, &NetworkManager::storeAutostartProject);
+        // LightDeck Console: API v2 – Export und Speichern laufen über App
+        connect(m_webAccess->ldcApi(), &LdcApi::requestProjectXml,
+                this, &NetworkManager::ldcRequestProjectXml, Qt::DirectConnection);
+        connect(m_webAccess->ldcApi(), &LdcApi::requestProjectSave,
+                this, &NetworkManager::ldcRequestProjectSave, Qt::DirectConnection);
         setServerStartedMask(m_serverStartedMask | WebServer);
         return true;
     }

@@ -1,0 +1,8 @@
+{
+  "name": "lightdeck-console-tests",
+  "private": true,
+  "type": "module",
+  "description": "Tests für LightDeck Console (API v2, Weboberfläche) gegen headless gestartetes Programm",
+  "scripts": { "test:api": "node api_v2.test.mjs" },
+  "dependencies": { "ws": "^8.18.0" }
+}
