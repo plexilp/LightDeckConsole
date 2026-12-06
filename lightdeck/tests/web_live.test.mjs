@@ -52,6 +52,11 @@ const sleep = (t) => new Promise((r) => setTimeout(r, t));
 /** Wartezeiten skalieren (langsamere Rechner, z. B. CI: LDC_SLOW=3) */
 const T = (ms) => ms * (Number(process.env.LDC_SLOW) || 1);
 /** Feldwert setzen wie eine Eingabe (input + change), ersetzt den bisherigen Inhalt */
+/** Unterbereich in „Einrichten“ öffnen (Klick auf das Element, unabhängig von Layoutverschiebungen) und warten, bis er sichtbar ist */
+const subnav = async (name) => {
+  await page.$eval(`#setupNav button[data-sub="${name}"]`, (b) => b.click());
+  await page.waitForFunction((n) => document.querySelector(`#setupNav button[data-sub="${n}"]`).classList.contains('on'), { timeout: T(3000) }, name);
+};
 /** Klick auf Elemente in Listen, die gerade neu gezeichnet werden können: bei „detached“ neu suchen und erneut klicken */
 const clickRetry = async (sel, tries = 5) => {
   for (let i = 1; ; i++) {
@@ -368,7 +373,7 @@ await step('Druckansicht: Patchliste je Universe, Abläufe mit Notizen (als PDF 
 });
 
 await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert die Szene in der Engine', async () => {
-  await page.click('#setupNav button[data-sub="scenes"]');
+  await subnav('scenes');
   await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: T(5000) });
   dialogAnswer = { prompt: 'Testszene' };
   await page.click('#scNew');
@@ -414,7 +419,7 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
 
 await step('Einrichten › Szenen: ganze Gruppe hinzufügen, Farbe und Helligkeit für die Gruppe', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="scenes"]');
+  await subnav('scenes');
   dialogAnswer = { prompt: 'Gruppentest' };
   await page.click('#scNew');
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Gruppentest', { timeout: T(10000) });
@@ -433,7 +438,7 @@ await step('Einrichten › Szenen: ganze Gruppe hinzufügen, Farbe und Helligkei
 
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="groups"]');
+  await subnav('groups');
   dialogAnswer = { prompt: 'Altar' };
   await page.click('#grNew');
   await page.waitForFunction(() => document.querySelector('#grName')?.value === 'Altar', { timeout: T(5000) });
@@ -449,7 +454,7 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
 
 await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspielen', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="matrix"]');
+  await subnav('matrix');
   dialogAnswer = { prompt: 'Testmuster' };
   await page.waitForFunction(() => document.querySelector('#mxList li'), { timeout: T(10000) });
   await page.click('#mxNew');
@@ -478,7 +483,7 @@ await step('Einrichten › Bewegungen (EFX) und Kollektionen anlegen und bearbei
     await window.ldc.api.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: 'Standard', name: 'Mover', universe: 1, address: 300, force: true });
   });
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="efx"]');
+  await subnav('efx');
   await page.waitForFunction(() => document.querySelector('#setupEfx [data-list] li'), { timeout: T(10000) });
   dialogAnswer = { prompt: 'Testkreis' };
   await page.click('#setupEfx [data-new]');
@@ -490,7 +495,7 @@ await step('Einrichten › Bewegungen (EFX) und Kollektionen anlegen und bearbei
   const e = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testkreis')).then((f) => window.ldc.api.call('efx.get', { id: f.id })));
   assert.deepStrictEqual([e.algorithm, e.width, e.fixtures.length >= 1], ['Eight', 100, true]);
   // Kollektion aus zwei Szenen
-  await page.click('#setupNav button[data-sub="coll"]');
+  await subnav('coll');
   await page.waitForFunction(() => document.querySelector('#setupColl [data-list] li'), { timeout: T(10000) });
   dialogAnswer = { prompt: 'Testkollektion' };
   await page.click('#setupColl [data-new]');
@@ -509,7 +514,7 @@ await step('Einrichten › Bewegungen (EFX) und Kollektionen anlegen und bearbei
 
 await step('Einrichten › Paletten: Farbe anlegen, ändern, ausprobieren, in einer Szene anwenden', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="pal"]');
+  await subnav('pal');
   await page.waitForFunction(() => document.querySelector('#setupPal [data-list] li'), { timeout: T(10000) });
   await page.select('#setupPal [data-newtype]', 'Color');
   dialogAnswer = { prompt: 'Altarblau' };
@@ -527,7 +532,7 @@ await step('Einrichten › Paletten: Farbe anlegen, ändern, ausprobieren, in ei
   // in einer neuen Szene auf eine RGB-Lampe anwenden
   const rgbFx = await page.evaluate(() => window.ldc.st.show.fixtures.find((f) => f.channels.some((c) => c.role === 'blue') && Number.isInteger(f.qlcId))?.qlcId);
   assert.ok(rgbFx !== undefined, 'RGB-Lampe in der Show');
-  await page.click('#setupNav button[data-sub="scenes"]');
+  await subnav('scenes');
   dialogAnswer = { prompt: 'Palettentest' };
   await page.click('#scNew');
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest', { timeout: T(10000) });
@@ -546,7 +551,7 @@ await step('Einrichten › Paletten: Farbe anlegen, ändern, ausprobieren, in ei
 
 await step('Einrichten › Zeitpläne: anlegen, Tage und Uhrzeit, Aktion, löschen', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="sched"]');
+  await subnav('sched');
   await page.waitForFunction(() => /Uhr des Geräts/.test(document.querySelector('#setupSched [data-clock]')?.textContent || ''), { timeout: T(10000) });
   await page.click('#setupSched [data-new]');
   await page.waitForSelector('#setupSched tr[data-i="0"]', { timeout: T(5000) });
@@ -565,7 +570,7 @@ await step('Einrichten › Zeitpläne: anlegen, Tage und Uhrzeit, Aktion, lösch
 
 await step('Duplizieren: Szene im Editor und Ablauf im Bereich „Ablauf“', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="scenes"]');
+  await subnav('scenes');
   await page.waitForSelector('#scList button[data-id]', { timeout: T(5000) });
   const id = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Palettentest').id));
   await clickRetry(`#scList button[data-id="${id}"]`);
@@ -584,7 +589,7 @@ await step('Duplizieren: Szene im Editor und Ablauf im Bereich „Ablauf“', as
 
 await step('Einrichten › Alle Funktionen: suchen, umbenennen, duplizieren, löschen, im Editor öffnen', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="fn"]');
+  await subnav('fn');
   await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length > 5, { timeout: T(5000) });
   await page.type('#setupFn [data-q]', 'Palettentest (Kopie)');
   await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 1, { timeout: T(3000) });
@@ -608,7 +613,7 @@ await step('Einrichten › Alle Funktionen: suchen, umbenennen, duplizieren, lö
 
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="io"]');
+  await subnav('io');
   await page.waitForFunction(() => document.querySelectorAll('#ioRows tr[data-u]').length >= 1, { timeout: T(5000) });
   const n = await page.$$eval('#ioRows tr[data-u]', (l) => l.length);
   await page.click('#ioAdd');
@@ -640,14 +645,14 @@ await step('Menü: Protokoll zeigt Änderungen mit Namen, Suche', async () => {
 
 await step('Einrichten › Kanaltest und Lampe blinken lassen', async () => {
   await page.click('#areas button[data-area="setup"]');
-  await page.click('#setupNav button[data-sub="dmx"]');
+  await subnav('dmx');
   await page.waitForSelector('#setupDmx input[data-addr="1"]', { timeout: T(5000) });
   assert.match(await page.$eval('#setupDmx input[data-addr="1"]', (e) => e.parentElement.textContent), /L1 Ecke hinter dem Altar · 1/);
   await page.$eval('#setupDmx [data-start]', (e) => { e.value = '497'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.$eval('#setupDmx input[data-addr="500"]', (e) => { e.value = '180'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[499] === 180), { timeout: T(5000), polling: 200 });
   // Bereich wechseln gibt frei
-  await page.click('#setupNav button[data-sub="patch"]');
+  await subnav('patch');
   await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[499] === 0), { timeout: T(5000), polling: 200 });
   // Blinken über die Gerätetabelle
   await page.waitForSelector('#fxRows button[data-ident]', { timeout: T(5000) });
@@ -687,6 +692,20 @@ await step('Menü: Hilfe zeigt die Anleitung, Verweis auf die HTTPS-Anleitung', 
   await page.click('#hlBack');
   await page.waitForFunction(() => /Anleitung/.test(document.querySelector('#hlBody h2')?.textContent || ''), { timeout: T(5000) });
   await page.click('#dlgHelp button[value="ok"]');
+});
+
+await step('Handy: Einrichten mit Auswahlfeld statt Knopfleiste, Bühne dort ausgeblendet', async () => {
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await page.waitForFunction(() => getComputedStyle(document.querySelector('.subnavsel')).display !== 'none' && document.querySelector('#stageBox').hidden, { timeout: T(5000) });
+    await page.select('#setupNavSel', 'scenes');
+    await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden, { timeout: T(5000) });
+    await page.click('#areas button[data-area="play"]');
+    await page.waitForFunction(() => !document.querySelector('#stageBox').hidden, { timeout: T(3000) });
+  } finally {
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+  }
 });
 
 await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {

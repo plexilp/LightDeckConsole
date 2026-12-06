@@ -650,8 +650,14 @@ $('#tFull').onclick = () => (document.fullscreenElement ? document.exitFullscree
 let wakeLock = null;
 async function wake() { try { if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (_) { /* nicht unterstützt */ } }
 
-function toggleStage() { st.prefs.stage = !st.prefs.stage; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage(); }
-function applyStage() { $('#stageBox').hidden = !st.prefs.stage; $('#tStage').classList.toggle('on', st.prefs.stage); }
+// Am Handy braucht „Einrichten“ den Platz für die Editoren: dort ist die Bühne eigens ein- und ausschaltbar (Standard aus)
+const phoneSetup = () => st.area === 'setup' && matchMedia('(max-width: 640px)').matches;
+const stageOn = () => (phoneSetup() ? st.prefs.stageSetup === true : st.prefs.stage);
+function toggleStage() {
+  if (phoneSetup()) st.prefs.stageSetup = !stageOn(); else st.prefs.stage = !st.prefs.stage;
+  localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage();
+}
+function applyStage() { $('#stageBox').hidden = !stageOn(); $('#tStage').classList.toggle('on', stageOn()); }
 $('#tStage').onclick = toggleStage;
 
 // ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live
@@ -685,6 +691,7 @@ function showArea(area) {
   if (area === 'setup') { setupArea.show(); firstSteps.card(); } else setupArea.hide?.();
   if (area !== 'play' && st.editing) { st.editing = false; buildPads(); }
   liveArea.show(area === 'live');
+  applyStage();
   stage.resize?.();
 }
 $('#areas').addEventListener('click', (e) => { const b = e.target.closest('button[data-area]'); if (b) showArea(b.dataset.area); });
@@ -837,7 +844,7 @@ const stage = new StageView($('#stage'), {
 stage.opts.labels = false; stage.opts.grid = false; stage.opts.haze = 0.6;
 
 function loop(now) {
-  if (st.prefs.stage) stage.draw(now / 1000);
+  if (stageOn()) stage.draw(now / 1000);
   requestAnimationFrame(loop);
 }
 

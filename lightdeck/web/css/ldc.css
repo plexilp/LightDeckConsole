@@ -344,3 +344,19 @@ b.bad { color: var(--bad, #e05050); }
 .scgroups { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; }
 .scgrp { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
 .scgrp .lvl { display: flex; gap: 8px; align-items: center; }
+
+/* Handy: Navigation von „Einrichten“ als Auswahlfeld */
+.subnavsel { display: none; }
+@media (max-width: 640px) {
+  .subnavsel { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  .subnavsel select { flex: 1; min-height: 44px; font-size: 16px; background: #07090d; color: var(--text); border: 1px solid var(--accent); border-radius: 10px; padding: 6px 10px; }
+  #setupNav { display: none; }
+  .firstcard > .muted { display: none; }
+}
+@media (max-width: 640px) {
+  #setupPatch .fxtable th:nth-child(2), #setupPatch .fxtable td.dev,
+  #setupPatch .fxtable th:nth-child(5), #setupPatch .fxtable td:nth-child(5) { display: none; }
+  #setupPatch .fxtable input.name { min-width: 8em; }
+}
+#fxRows .ico { display: none; }
+@media (max-width: 640px) { #fxRows .lbl { display: none; } #fxRows .ico { display: inline; } #setupPatch .fxtable input.addr { width: 64px; } }

@@ -89,7 +89,11 @@ export function mountScenes(ctx) {
   }
 
   async function open(id) {
-    try { current = await api.call('scene.get', { id }); } catch (e) { banner(e.message, 'bad'); current = null; }
+    try {
+      const sc = await api.call('scene.get', { id });
+      // eine Antwort, die älter ist als der inzwischen angezeigte Stand (eigene Änderung dazwischen), nicht übernehmen
+      if (!(current && current.id === sc.id && Number.isInteger(current.rev) && sc.rev < current.rev)) current = sc;
+    } catch (e) { banner(e.message, 'bad'); current = null; }
     for (const b of document.querySelectorAll('#scList button')) b.classList.toggle('on', Number(b.dataset.id) === id);
     renderEdit();
   }

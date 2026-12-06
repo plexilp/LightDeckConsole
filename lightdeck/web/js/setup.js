@@ -95,7 +95,7 @@ export function mountSetup(ctx) {
       <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="Universe">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
       <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
       <td>${f.channels}</td>
-      <td class="nowrap"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-del="${f.id}" title="Gerät löschen">Löschen</button></td></tr>`).join('')
+      <td class="nowrap"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
     $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
   }
@@ -237,6 +237,7 @@ export function mountSetup(ctx) {
   function showSub(name) {
     sub = name;
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
+    $('#setupNavSel').value = name;
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
     $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
@@ -253,6 +254,10 @@ export function mountSetup(ctx) {
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') loadIo(); else load();
   }
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
+  // Handy: dieselbe Navigation als Auswahlfeld (Gruppen als optgroup)
+  $('#setupNavSel').innerHTML = [...document.querySelectorAll('#setupNav .navgrp')].map((g) => `<optgroup label="${esc(g.querySelector('small').textContent)}">${
+    [...g.querySelectorAll('button[data-sub]')].map((b) => `<option value="${b.dataset.sub}">${esc(b.textContent)}</option>`).join('')}</optgroup>`).join('');
+  $('#setupNavSel').addEventListener('change', (e) => showSub(e.target.value));
 
   // ---------------------------------------------------------------- Gruppen
   let groups = [], group = null;
