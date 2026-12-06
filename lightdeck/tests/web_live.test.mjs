@@ -383,6 +383,42 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Bewegungen (EFX) und Kollektionen anlegen und bearbeiten', async () => {
+  // ein Moving Head für die Bewegung
+  await page.evaluate(async () => {
+    const lib = (await window.ldc.api.call('library.search', { q: 'pin scan' })).items.find((i) => i.model === 'Pin Scan');
+    await window.ldc.api.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: 'Standard', name: 'Mover', universe: 1, address: 300, force: true });
+  });
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="efx"]');
+  await page.waitForFunction(() => document.querySelector('#setupEfx [data-list] li'), { timeout: T(10000) });
+  dialogAnswer = { prompt: 'Testkreis' };
+  await page.click('#setupEfx [data-new]');
+  await page.waitForFunction(() => document.querySelector('#setupEfx [data-name]')?.value === 'Testkreis', { timeout: T(10000) });
+  await page.select('#setupEfx select[data-k="algorithm"]', 'Eight');
+  await page.waitForFunction(() => document.querySelector('#setupEfx select[data-k="algorithm"]')?.value === 'Eight', { timeout: T(5000) });
+  await page.$eval('#setupEfx input[data-k="width"]', (e) => { e.value = '100'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await sleep(500);
+  const e = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testkreis')).then((f) => window.ldc.api.call('efx.get', { id: f.id })));
+  assert.deepStrictEqual([e.algorithm, e.width, e.fixtures.length >= 1], ['Eight', 100, true]);
+  // Kollektion aus zwei Szenen
+  await page.click('#setupNav button[data-sub="coll"]');
+  await page.waitForFunction(() => document.querySelector('#setupColl [data-list] li'), { timeout: T(10000) });
+  dialogAnswer = { prompt: 'Testkollektion' };
+  await page.click('#setupColl [data-new]');
+  await page.waitForFunction(() => document.querySelector('#setupColl [data-name]')?.value === 'Testkollektion', { timeout: T(10000) });
+  dialogAnswer = {};
+  for (let i = 0; i < 2; i++) {
+    const v = await page.$eval('#setupColl select[data-add]', (s) => s.options[1].value);
+    await page.select('#setupColl select[data-add]', v);
+    await page.waitForFunction((n) => document.querySelectorAll('#setupColl .cuelist li button[data-rm]').length === n, { timeout: T(5000) }, i + 1);
+  }
+  await page.click('#setupColl [data-play]');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testkollektion')?.running), { timeout: T(5000), polling: 300 });
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.click('#setupNav button[data-sub="io"]');
