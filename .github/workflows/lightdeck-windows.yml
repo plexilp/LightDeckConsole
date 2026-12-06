@@ -17,20 +17,24 @@ jobs:
     name: Windows-Installer (x64)
     runs-on: windows-latest
     timeout-minutes: 120
+    # Bau und Test nur mit Leserecht; veröffentlicht wird im eigenen Job „release“ (Fremdwerkzeuge sehen nie ein Schreib-Token)
     permissions:
-      contents: write   # nur für den letzten Schritt: Installer im Release „Entwicklungsstand“ bzw. „Stabil“ veröffentlichen
+      contents: read
     env:
       QT_VERSION: "6.10.2"
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
+      # Fremd-Actions auf Commit festgelegt (ein verschobenes Tag kann keinen fremden Code einschleusen)
       - name: Setup ccache
-        uses: hendrikmuhs/ccache-action@v1.2
+        uses: hendrikmuhs/ccache-action@c8eb9d11a6190c4bad1cf7dbe822b648672895ae # v1.2
         with:
           key: lightdeck-windows
 
       - name: MSYS2 (clang64)
-        uses: msys2/setup-msys2@v2
+        uses: msys2/setup-msys2@3c51bf698df1e37b2261f53cb67797b97761185c # v2
         with:
           msystem: clang64
           release: true
@@ -38,7 +42,7 @@ jobs:
           path-type: inherit
           install: >-
             git
-            wget
+            curl
             unzip
             mingw-w64-clang-x86_64-clang
             mingw-w64-clang-x86_64-llvm-tools
@@ -100,9 +104,23 @@ jobs:
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
           taskkill //im qlcplus5.exe //f || true
 
-      - name: Veröffentlichen (Release „Entwicklungsstand“ bzw. „Stabil“)
-        if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master'
-        shell: bash
+  # nach grünem Test: Installer im Release „Entwicklungsstand“ bzw. „Stabil“ mit festem Namen veröffentlichen
+  release:
+    name: Veröffentlichen (Release „Entwicklungsstand“ bzw. „Stabil“)
+    needs: windows
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: lightdeck-console-windows-x64
+          path: dist
+      - name: Hochladen
         env:
           GH_TOKEN: ${{ github.token }}
         run: bash lightdeck/packaging/publish-release.sh "$(ls dist/LightDeck-Console-*.exe)=LightDeck-Console-Windows.exe"

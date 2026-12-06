@@ -14,11 +14,31 @@
 set -euo pipefail
 
 QT_VERSION="${QT_VERSION:-6.10.2}"
-INSTALLER=0
-[ "${1:-}" = "--installer" ] && INSTALLER=1
+
+# Heruntergeladene Fremddateien: feste Version und Prüfsumme (Lieferkette – Release-Installer werden öffentlich verteilt).
+# Beim Aktualisieren: neue Datei laden, `sha256sum` bilden, beides hier eintragen.
+AQT_URL=https://github.com/miurahr/aqtinstall/releases/download/v3.3.0/aqt.exe
+AQT_SHA256=4f74d4c95c464d238d7e17ec2d9b7f22a7c333f0f5270a62584e2b47fc765150
+# FTDI CDM 2.12.36.20 (WHQL, FTD2XX64.dll von Microsoft signiert), Spiegel von QLC+
+CDM_URL=https://qlcplus.org/misc/CDM-v2.12.36.20-WHQL-Certified.zip
+CDM_SHA256=e8ebf401d06994183694d78e5855ed5ab026bdfa8c3d4e4ccde09ec238a0eaf1
 
 say() { printf '\n\033[1;33m== %s\033[0m\n' "$*"; }
 die() { printf '\n\033[1;31mFEHLER: %s\033[0m\n' "$*" >&2; exit 1; }
+
+INSTALLER=0
+case "${1:-}" in
+  "") ;;
+  --installer) INSTALLER=1 ;;
+  *) die "Unbekannte Option: $1 (erlaubt: --installer)" ;;
+esac
+[[ -z "${LDC_RUN:-}" || "$LDC_RUN" =~ ^[0-9]+$ ]] || die "LDC_RUN muss eine Zahl sein (ist: $LDC_RUN)"
+
+# laden <URL> <Ziel> <SHA256>: nur über HTTPS, bricht bei falscher Prüfsumme ab und löscht die Datei
+laden() {
+  curl -fsSL --proto '=https' --tlsv1.2 --retry 3 --max-time 600 -o "$2" "$1" || die "Download fehlgeschlagen: $1"
+  echo "$3  $2" | sha256sum -c --quiet - || { rm -f -- "$2"; die "Prüfsumme falsch: $1"; }
+}
 
 [ "${MSYSTEM:-}" = "CLANG64" ] || die "Bitte in der Konsole „MSYS2 CLANG64“ starten (Startmenü → MSYS2 CLANG64)."
 cd "$(dirname "$0")/../../.."
@@ -33,7 +53,7 @@ fi
 
 say "1/4 Werkzeuge aus MSYS2"
 pacman -S --needed --noconfirm \
-  git wget unzip \
+  git curl unzip \
   mingw-w64-clang-x86_64-{clang,llvm-tools,tools,cmake,ninja,libsndfile,lame,flac,libusb,nsis}
 
 say "2/4 Qt $QT_VERSION (LLVM-MinGW)"
@@ -41,17 +61,23 @@ if [ -z "${QTDIR:-}" ]; then
   QTDIR="$HOME/qt/$QT_VERSION/llvm-mingw_64"
   if [ ! -x "$QTDIR/bin/qmake.exe" ] && [ ! -x "$QTDIR/bin/qtpaths.exe" ]; then
     # aqtinstall als fertige Windows-Datei (kein Python nötig): https://github.com/miurahr/aqtinstall
-    AQT="$HOME/.ldc-tools/aqt.exe"
-    if [ ! -x "$AQT" ]; then
-      mkdir -p "$(dirname "$AQT")"
-      wget -q https://github.com/miurahr/aqtinstall/releases/latest/download/aqt.exe -O "$AQT"
+    # (prüft die Qt-Archive selbst gegen die SHA256-Werte von download.qt.io)
+    TOOLS="$HOME/.ldc-tools"; AQT="$TOOLS/aqt.exe"
+    mkdir -p "$TOOLS"
+    # auch eine schon vorhandene aqt.exe prüfen (alte Fassung von „latest“ oder ausgetauscht)
+    if [ ! -f "$AQT" ] || ! echo "$AQT_SHA256  $AQT" | sha256sum -c --quiet - 2>/dev/null; then
+      laden "$AQT_URL" "$AQT" "$AQT_SHA256"
       chmod +x "$AQT"
     fi
-    "$AQT" install-qt windows desktop "$QT_VERSION" win64_llvm_mingw \
-      -m qt3d qtimageformats qtmultimedia qtserialport qtwebsockets -O "$HOME/qt"
+    # im Werkzeugordner aufrufen: aqt schreibt aqtinstall.log ins aktuelle Verzeichnis, nicht ins Repo
+    (cd "$TOOLS" && "$AQT" install-qt windows desktop "$QT_VERSION" win64_llvm_mingw \
+      -m qt3d qtimageformats qtmultimedia qtserialport qtwebsockets -O "$HOME/qt")
   fi
+else
+  QTDIR=$(cygpath -u "$QTDIR")   # QTDIR aus Windows (C:\…) würde sonst PATH zerlegen
 fi
-[ -d "$QTDIR/lib/cmake" ] || die "Qt nicht gefunden unter $QTDIR"
+[ -f "$QTDIR/lib/cmake/Qt6/Qt6Config.cmake" ] \
+  || die "Kein Qt 6 unter $QTDIR (ein altes QTDIR ggf. leeren: QTDIR= bash $0)"
 export PATH="$QTDIR/bin:$PATH"
 echo "Qt: $QTDIR"
 
@@ -59,7 +85,7 @@ say "3/4 FTDI-D2XX-SDK"
 D2XX=/c/projects/D2XXSDK
 if [ ! -f "$D2XX/amd64/libftd2xx.a" ]; then
   mkdir -p "$D2XX" && cd "$D2XX"
-  wget -q https://qlcplus.org/misc/CDM-v2.12.36.20-WHQL-Certified.zip -O cdm.zip
+  laden "$CDM_URL" cdm.zip "$CDM_SHA256"
   unzip -q -o cdm.zip && cd amd64
   gendef.exe - ftd2xx64.dll > ftd2xx.def
   dlltool -m i386:x86-64 -k -d ftd2xx.def -D ftd2xx64.dll -l libftd2xx.a
@@ -84,7 +110,8 @@ cp "$SRC"/lightdeck/packaging/windows/*.cmd .
 
 if [ "$INSTALLER" = 1 ]; then
   say "Installer (NSIS)"
-  V=$(grep -m1 'set(APPVERSION "5' "$SRC/variables.cmake" | cut -d'"' -f2)
+  V=$(sed -n 's/.*set(APPVERSION "\([0-9][^"]*\)").*/\1/p' "$SRC/variables.cmake" | head -1)
+  [ -n "$V" ] || die "APPVERSION nicht in variables.cmake gefunden"
   VERSION="${V}-ldc.${LDC_RUN:-lokal}"
   cp "$SRC/lightdeck/packaging/windows/lightdeck-console.nsi" .   # NSIS sucht „File“ relativ zum Skript
   makensis -X'SetCompressor /FINAL lzma' -DLDC_SRC="$(cygpath -w "$SRC")" -DLDC_VERSION="$VERSION" lightdeck-console.nsi
