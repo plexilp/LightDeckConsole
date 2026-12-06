@@ -1,0 +1,58 @@
+# LightDeck Console (Fork von QLC+): Debian-Pakete für Raspberry Pi OS 64-Bit (arm64) und Linux (amd64), gebaut in Debian Bookworm.
+# Danach Test ohne Bildschirm (wie auf dem Pi): Paket installieren, QLC+ headless mit Web-Zugriff starten, Weboberfläche und API prüfen.
+name: LightDeck – Pakete (Pi arm64 + amd64)
+
+on:
+  push:
+    branches: [develop]
+  workflow_dispatch:
+
+jobs:
+  deb:
+    name: Debian-Paket ${{ matrix.arch }}
+    runs-on: ${{ matrix.runner }}
+    container: debian:bookworm
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - arch: arm64
+            runner: ubuntu-24.04-arm
+          - arch: amd64
+            runner: ubuntu-24.04
+    steps:
+      - name: Werkzeuge
+        run: |
+          apt-get update
+          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs fakeroot curl python3 python3-websocket
+
+      - uses: actions/checkout@v4
+
+      - name: Build-Abhängigkeiten (aus debian/control)
+        run: |
+          cp debian/changelog-v5 debian/changelog
+          mk-build-deps -i -r -t "apt-get -y --no-install-recommends" debian/control
+
+      - name: Bauen (QLC+ 5)
+        run: |
+          git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          ./create-deb.sh v5
+          mkdir -p dist && mv ../*.deb dist/ && ls -l dist
+
+      - name: Test ohne Bildschirm (wie auf dem Pi)
+        run: |
+          apt-get install -y --no-install-recommends ./dist/qlcplus-data_*.deb ./dist/qlcplus5_*.deb \
+            qml6-module-qtquick-controls qml6-module-qtquick-layouts qml6-module-qtquick-templates qml6-module-qtquick-window
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 HOME=/tmp/qlc XDG_RUNTIME_DIR=/tmp/qlc/run
+          mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+          qlcplus5 --web --no3d > /tmp/qlc.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:9999/ > /tmp/index.html && break; sleep 1; done
+          grep -qi "<html" /tmp/index.html || { echo "Weboberfläche antwortet nicht"; tail -50 /tmp/qlc.log; exit 1; }
+          python3 lightdeck/tests/smoke_api_v1.py
+          echo "QLC+ läuft headless, Weboberfläche und API v1 antworten"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightdeck-console-deb-${{ matrix.arch }}
+          path: dist/*.deb
+          retention-days: 30
