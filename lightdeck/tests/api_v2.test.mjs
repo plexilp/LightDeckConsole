@@ -584,6 +584,35 @@ await step('Kollektion: anlegen, Funktionen setzen, startet alle, Rückgängig',
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Paletten: Farbe und Helligkeit anlegen, für Lampen umrechnen, ändern, löschen, Rückgängig', async () => {
+  const rgb = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE FixtureDefinition>\n<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">\n <Creator><Name>LightDeck Test</Name></Creator>\n <Manufacturer>LightDeck Test</Manufacturer>\n <Model>RGB-Test</Model>\n <Type>Color Changer</Type>\n'
+    + ' <Channel Name="Rot" Preset="IntensityRed"/>\n <Channel Name="Grün" Preset="IntensityGreen"/>\n <Channel Name="Blau" Preset="IntensityBlue"/>\n <Mode Name="3 Kanal">\n  <Channel Number="0">Rot</Channel>\n  <Channel Number="1">Grün</Channel>\n  <Channel Number="2">Blau</Channel>\n </Mode>\n</FixtureDefinition>\n';
+  assert.strictEqual((await a.call('library.definition.store', { filename: 'ldc-test-rgb.qxf', xml: rgb })).result.stored, true);
+  const fx = (await a.call('fixture.add', { manufacturer: 'LightDeck Test', model: 'RGB-Test', mode: '3 Kanal', name: 'Pal', universe: 1, address: 300, quantity: 2 })).result.fixtures.map((f) => f.id);
+  a.events.length = 0;
+  const orange = (await a.call('palette.create', { type: 'Color', name: 'Orange', values: ['#ff8000'] })).result;
+  assert.strictEqual(orange.type, 'Color'); assert.strictEqual(orange.color, '#ff8000');
+  assert.ok(await a.until((e) => e.event === 'palette.list'), 'Ereignis palette.list');
+  assert.strictEqual((await a.call('palette.create', { type: 'Color', name: 'X', values: ['rot'] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('palette.create', { type: 'Dimmer', name: 'X', values: [300] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('palette.create', { type: 'Quatsch', name: 'X', values: [1] })).error.code, 'invalid');
+  const half = (await a.call('palette.create', { type: 'Dimmer', name: 'Halb', values: [128] })).result;
+  const vals = (await a.call('palette.values', { id: orange.id, fixtures: fx })).result;
+  const of = (f) => vals.filter((v) => v.fixture === f).sort((x, y) => x.channel - y.channel).map((v) => v.value);
+  assert.deepStrictEqual(of(fx[0]), [255, 128, 0], JSON.stringify(vals)); assert.deepStrictEqual(of(fx[1]), [255, 128, 0]);
+  assert.strictEqual((await a.call('palette.update', { id: orange.id, name: 'Rot', values: ['#ff0000'] })).result.color, '#ff0000');
+  await a.call('project.undo'); await sleep(300);
+  const back = (await a.call('palette.list')).result.find((p) => p.id === orange.id);
+  assert.deepStrictEqual([back.name, back.color], ['Orange', '#ff8000'], 'Rückgängig der Änderung');
+  assert.ok((await a.call('palette.list')).result.some((p) => p.id === half.id && p.values[0] === 128));
+  assert.strictEqual((await a.call('palette.delete', { id: half.id })).result.deleted, half.id);
+  assert.ok(!(await a.call('palette.list')).result.some((p) => p.id === half.id));
+  await a.call('project.undo'); await sleep(300);
+  assert.ok((await a.call('palette.list')).result.some((p) => p.id === half.id), 'Rückgängig des Löschens');
+  assert.strictEqual((await a.call('palette.values', { id: 9999, fixtures: fx })).error.code, 'notfound');
+  for (const id of fx) await a.call('fixture.remove', { id });
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

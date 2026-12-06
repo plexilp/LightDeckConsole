@@ -89,6 +89,8 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::fixtureRemoved, this, [this](quint32) { broadcast("fixtures", "fixture.list", QJsonValue::Null); });
     connect(m_doc, &Doc::fixtureGroupAdded, this, [this](quint32) { broadcast("fixtures", "group.list", QJsonValue::Null); });
     connect(m_doc, &Doc::fixtureGroupRemoved, this, [this](quint32) { broadcast("fixtures", "group.list", QJsonValue::Null); });
+    connect(m_doc, &Doc::paletteAdded, this, [this](quint32) { broadcast("fixtures", "palette.list", QJsonValue::Null); });
+    connect(m_doc, &Doc::paletteRemoved, this, [this](quint32) { broadcast("fixtures", "palette.list", QJsonValue::Null); });
     connect(m_doc, &Doc::functionAdded, this, [this](quint32 id) { watchChaser(m_doc->function(id)); });
     connect(m_doc, &Doc::functionRemoved, this, [this](quint32 id) { m_intensity.remove(id); });
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
@@ -422,6 +424,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
         { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin },
+        { "palette.list", Guest }, { "palette.values", Operator }, { "palette.create", Technician }, { "palette.update", Technician }, { "palette.delete", Technician },
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
@@ -446,6 +449,7 @@ QStringList LdcApi::methodNames() const
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
+                        "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "io.output.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
@@ -466,7 +470,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
-                                                    "fixture.list", "fixture.changed", "group.list", "engine.state",
+                                                    "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method.startsWith("auth."))
@@ -633,6 +637,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
 
     // --- Einrichten (Techniker): Szenen, Funktionen umbenennen/löschen, Rückgängig
+    if (method.startsWith("palette."))
+        return dispatchPalette(method, params, errCode, errMsg);
     if (method.startsWith("collection."))
         return dispatchCollection(method, params, errCode, errMsg);
     if (method.startsWith("efx."))
