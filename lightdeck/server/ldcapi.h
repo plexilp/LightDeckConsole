@@ -25,6 +25,7 @@
 #include <QTimer>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QJsonArray>
 #include <QByteArray>
 
 #include "ldcauth.h"
@@ -34,6 +35,7 @@ class Function;
 class Chaser;
 class Fixture;
 class LdcLevels;
+class RGBMatrix;
 class VirtualConsole;
 class SimpleDesk;
 class QHttpConnection;
@@ -137,6 +139,8 @@ private:
     void watchChaser(Function *f);
     QJsonObject sceneJson(const Function *f) const;
     bool checkRev(const QJsonObject &params, quint32 id, QString &errCode, QString &errMsg) const;
+    QJsonValue dispatchMatrix(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonObject matrixJson(RGBMatrix *m) const;
     QJsonValue dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchProject(Client &client, const QString &method, const QJsonObject &params,
                                QString &errCode, QString &errMsg);
@@ -161,7 +165,8 @@ private:
     VirtualConsole *m_vc;
     SimpleDesk *m_sd;
     LdcAuth *m_auth = nullptr;
-    LdcLevels *m_levels = nullptr;           ///< Helligkeit von Lampen/Gruppen (engine.level.set)
+    LdcLevels *m_levels = nullptr;
+    QJsonArray m_algorithms;                   ///< Muster der RGB-Matrix (einmal ermittelt)           ///< Helligkeit von Lampen/Gruppen (engine.level.set)
     QHash<QHttpConnection *, Client> m_clients;
     QHash<quint32, QByteArray> m_universeLatest;
     QHash<quint32, qreal> m_intensity;         ///< Funktion → gesetzte Intensität

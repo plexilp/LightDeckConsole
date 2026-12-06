@@ -514,6 +514,38 @@ await step('Übersteuern (Schnellzugriff Farbe): hat Vorrang vor der laufenden S
   assert.strictEqual((await a.call('engine.override.set', { key: 'x', values: [] })).error.code, 'invalid');
 });
 
+await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern, läuft, Rückgängig', async () => {
+  const algos = (await a.call('matrix.algorithms')).result;
+  assert.ok(algos.some((x) => x.name === 'One By One' && x.type === 'script'), 'Skript-Muster: ' + algos.map((x) => x.name).slice(0, 8));
+  assert.ok(algos.some((x) => x.type === 'plain'), 'Einfarbig');
+  const fx = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Bar', universe: 1, address: 40, channels: 3, quantity: 2 })).result.fixtures.map((f) => f.id);
+  const g = (await a.call('group.create', { name: 'Bar', fixtures: fx })).result;
+  const m = (await a.call('matrix.create', { name: 'Lauf', group: g.id, algorithm: 'One By One', colors: ['#ff0000', null], controlMode: 4 })).result;
+  assert.deepStrictEqual([m.group, m.algorithm, m.colors[0], m.controlMode], [g.id, 'One By One', '#ff0000', 4]);
+  assert.ok(Array.isArray(m.properties));
+  const withProps = algos.find((x) => x.name === 'Stripes') ? 'Stripes' : null;
+  if (withProps) {
+    const m2 = (await a.call('matrix.update', { id: m.id, algorithm: withProps })).result;
+    const p = m2.properties.find((x) => x.type === 'list');
+    if (p) {
+      const v = p.values[p.values.length - 1];
+      const m3 = (await a.call('matrix.update', { id: m.id, properties: { [p.name]: v } })).result;
+      assert.strictEqual(m3.properties.find((x) => x.name === p.name).value, v);
+      assert.strictEqual((await a.call('matrix.update', { id: m.id, properties: { [p.name]: 'gibtsnicht' } })).error.code, 'invalid');
+    }
+    await a.call('project.undo'); await sleep(300);
+  }
+  // läuft und schreibt Werte in die Kanäle der Gruppe
+  await a.call('function.start', { id: m.id }); await sleep(1200);
+  const vals = (await a.call('universe.values', { universe: 1 })).result.values.slice(39, 45);
+  assert.ok(vals.some((v) => v > 0), 'Matrix schreibt Werte: ' + vals);
+  await a.call('function.stopAll');
+  assert.strictEqual((await a.call('matrix.update', { id: m.id, group: 999 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('matrix.update', { id: m.id, algorithm: 'Gibts nicht' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('matrix.get', { id: 0 })).error.code, 'notfound');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

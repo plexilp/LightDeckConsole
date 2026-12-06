@@ -1,0 +1,207 @@
+/*
+  LightDeck Console – Fork von Q Light Controller Plus (QLC+)
+  ldcapi_functions.cpp – API v2: weitere Funktionsarten bearbeiten (RGB-Matrix …)
+
+  Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0.txt
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QColor>
+
+#include "ldcapi.h"
+#include "doc.h"
+#include "rgbmatrix.h"
+#include "rgbalgorithm.h"
+#include "rgbtext.h"
+#include "rgbscriptv4.h"
+#include "rgbscriptproperty.h"
+#include "fixturegroup.h"
+#include "tardis.h"
+
+/*********************************************************************
+ * RGB-Matrix: Muster auf einer Gerätegruppe (LED-Bars, Matrizen, mehrere Lampen)
+ *********************************************************************/
+
+static QString algoType(const RGBAlgorithm *a)
+{
+    switch (a ? a->type() : RGBAlgorithm::Plain)
+    {
+        case RGBAlgorithm::Text: return "text";
+        case RGBAlgorithm::Script: return "script";
+        case RGBAlgorithm::Image: return "image";
+        case RGBAlgorithm::Audio: return "audio";
+        default: return "plain";
+    }
+}
+
+QJsonObject LdcApi::matrixJson(RGBMatrix *m) const
+{
+    RGBAlgorithm *algo = m->algorithm();
+    QJsonArray colors;
+    for (int i = 0; i < RGBAlgorithmColorDisplayCount; i++)
+    {
+        const QColor c = m->getColor(i);
+        colors.append(c.isValid() ? QJsonValue(c.name()) : QJsonValue());
+    }
+    QJsonArray props;
+    if (RGBScript *script = dynamic_cast<RGBScript *>(algo))
+    {
+        for (const RGBScriptProperty &p : script->properties())
+        {
+            static const char *types[] = { "none", "list", "range", "float", "string" };
+            props.append(QJsonObject{ { "name", p.m_name }, { "label", p.m_displayName }, { "type", types[int(p.m_type)] },
+                                      { "values", QJsonArray::fromStringList(p.m_listValues) },
+                                      { "min", p.m_rangeMinValue }, { "max", p.m_rangeMaxValue },
+                                      { "value", m->property(p.m_name) } });
+        }
+    }
+    QJsonObject o{ { "id", qint64(m->id()) }, { "name", m->name() }, { "rev", qint64(m_rev.value(m->id())) },
+                   { "group", m->fixtureGroup() == FixtureGroup::invalidId() ? QJsonValue() : QJsonValue(qint64(m->fixtureGroup())) },
+                   { "algorithm", algo ? algo->name() : QString() }, { "algorithmType", algoType(algo) },
+                   { "acceptColors", algo ? algo->acceptColors() : 0 }, { "colors", colors }, { "properties", props },
+                   { "controlMode", int(m->controlMode()) }, { "dimmerControl", m->dimmerControl() },
+                   { "fadeIn", qint64(m->fadeInSpeed()) }, { "fadeOut", qint64(m->fadeOutSpeed()) }, { "duration", qint64(m->duration()) } };
+    if (RGBText *t = dynamic_cast<RGBText *>(algo))
+        o.insert("text", t->text());
+    return o;
+}
+
+QJsonValue LdcApi::dispatchMatrix(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    Tardis *tardis = Tardis::instance();
+
+    if (method == "matrix.algorithms")
+    {
+        // einmal ermitteln (Skripte werden dafür geladen)
+        if (m_algorithms.isEmpty())
+        {
+            for (const QString &name : RGBAlgorithm::algorithms(m_doc))
+            {
+                RGBAlgorithm *a = RGBAlgorithm::algorithm(m_doc, name);
+                m_algorithms.append(QJsonObject{ { "name", name }, { "type", algoType(a) }, { "colors", a ? a->acceptColors() : 0 } });
+                delete a;
+            }
+        }
+        return m_algorithms;
+    }
+
+    RGBMatrix *m = nullptr;
+    TardisGroup undoStep;
+    if (method == "matrix.create")
+    {
+        const QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        if (m_doc->functionByName(name) != nullptr)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        QVariantMap res;
+        emit requestAppAction("function.create", QVariantMap{ { "type", int(Function::RGBMatrixType) } }, res);
+        m = qobject_cast<RGBMatrix *>(m_doc->function(res.value("id").toUInt()));
+        if (m == nullptr)
+            return fail("failed", "RGB-Matrix konnte nicht angelegt werden");
+        QVariantMap r2;
+        emit requestAppAction("function.rename", QVariantMap{ { "id", m->id() }, { "name", name } }, r2);
+    }
+    else
+    {
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        m = qobject_cast<RGBMatrix *>(m_doc->function(id));
+        if (m == nullptr)
+            return fail("notfound", "RGB-Matrix nicht gefunden");
+        if (method == "matrix.get")
+            return matrixJson(m);
+        if (method != "matrix.update")
+            return fail("unknown", "Unbekannte Methode: " + method);
+        if (!checkRev(params, id, errCode, errMsg))
+            return QJsonValue();
+    }
+
+    // Änderungen (bei create und update): Gruppe, Muster, Farben, Skript-Einstellungen, Text, Farbmodus
+    if (params.contains("group"))
+    {
+        const quint32 gid = quint32(params.value("group").toInteger(-1));
+        if (m_doc->fixtureGroup(gid) == nullptr)
+            return fail("invalid", "Gruppe gibt es nicht");
+        if (tardis) tardis->enqueueAction(Tardis::RGBMatrixSetFixtureGroup, m->id(), m->fixtureGroup(), gid);
+        m->setFixtureGroup(gid);
+    }
+    if (params.contains("algorithm"))
+    {
+        const QString name = params.value("algorithm").toString();
+        if (!RGBAlgorithm::algorithms(m_doc).contains(name))
+            return fail("invalid", "Muster gibt es nicht");
+        if (m->algorithm() == nullptr || m->algorithm()->name() != name)
+        {
+            RGBAlgorithm *algo = RGBAlgorithm::algorithm(m_doc, name);
+            if (algo == nullptr)
+                return fail("failed", "Muster konnte nicht geladen werden");
+            algo->setColors(m->getColors());
+            if (tardis) tardis->enqueueAction(Tardis::RGBMatrixSetAlgorithmIndex, m->id(), m->algorithm() ? m->algorithm()->name() : QString(), name);
+            m->setAlgorithm(algo);
+        }
+    }
+    if (params.contains("colors"))
+    {
+        const QJsonArray cols = params.value("colors").toArray();
+        for (int i = 0; i < qMin(int(cols.size()), int(RGBAlgorithmColorDisplayCount)); i++)
+        {
+            const QColor c = cols.at(i).isNull() ? QColor() : QColor(cols.at(i).toString());
+            if (!cols.at(i).isNull() && !c.isValid())
+                return fail("invalid", "Ungültige Farbe: " + cols.at(i).toString());
+            if (tardis) tardis->enqueueAction(Tardis::RGBMatrixSetColor1 + i, m->id(), m->getColor(i), c);
+            m->setColor(i, c);
+        }
+    }
+    if (params.contains("properties"))
+    {
+        const QJsonObject props = params.value("properties").toObject();
+        RGBScript *script = dynamic_cast<RGBScript *>(m->algorithm());
+        const QList<RGBScriptProperty> known = script ? script->properties() : QList<RGBScriptProperty>();
+        for (auto it = props.begin(); it != props.end(); ++it)
+        {
+            const auto p = std::find_if(known.begin(), known.end(), [&](const RGBScriptProperty &x) { return x.m_name == it.key(); });
+            if (p == known.end())
+                return fail("invalid", "Unbekannte Einstellung: " + it.key());
+            const QString value = it.value().isString() ? it.value().toString() : QString::number(it.value().toDouble());
+            if (p->m_type == RGBScriptProperty::List && !p->m_listValues.contains(value))
+                return fail("invalid", QString("%1: erlaubt sind %2").arg(it.key(), p->m_listValues.join(", ")));
+            if (tardis) tardis->enqueueAction(Tardis::RGBMatrixSetScriptStringValue, m->id(),
+                                              QVariant::fromValue(StringStringPair(it.key(), m->property(it.key()))),
+                                              QVariant::fromValue(StringStringPair(it.key(), value)));
+            m->setProperty(it.key(), value);
+        }
+    }
+    if (params.contains("text"))
+    {
+        RGBText *t = dynamic_cast<RGBText *>(m->algorithm());
+        if (t == nullptr)
+            return fail("invalid", "Text gibt es nur beim Muster „Text“");
+        if (tardis) tardis->enqueueAction(Tardis::RGBMatrixSetText, m->id(), t->text(), params.value("text").toString());
+        t->setText(params.value("text").toString().left(200));
+    }
+    if (params.contains("controlMode"))
+    {
+        const int mode = params.value("controlMode").toInt(-1);
+        if (mode < RGBMatrix::ControlModeRgb || mode > RGBMatrix::ControlModeShutter)
+            return fail("invalid", "\"controlMode\" 0–5");
+        if (tardis) tardis->enqueueAction(Tardis::RGBMatrixSetControlMode, m->id(), int(m->controlMode()), mode);
+        m->setControlMode(RGBMatrix::ControlMode(mode));
+    }
+    if (params.contains("dimmerControl"))
+        m->setDimmerControl(params.value("dimmerControl").toBool());
+    m_doc->setModified();
+    return matrixJson(m);
+}

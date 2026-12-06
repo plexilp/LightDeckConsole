@@ -7,6 +7,7 @@ sh lightdeck/dev/stop.sh >/dev/null
 H="$HOME/ldctest-web-$(date +%s)"
 mkdir -p "$H/.qlcplus/fixtures"
 cp resources/fixtures/Eurolite/EuroLite-LED-Super-Strobe-ABL.qxf "$H/.qlcplus/fixtures/"
+mkdir -p "$H/.qlcplus/rgbscripts" && cp resources/rgbscripts/*.js "$H/.qlcplus/rgbscripts/"   # lokal fehlen die System-Skripte
 LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
 for i in $(seq 1 60); do
   node -e "fetch('http://127.0.0.1:9999/app/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break
