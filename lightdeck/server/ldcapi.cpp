@@ -26,6 +26,7 @@
 
 #include "ldcapi.h"
 #include "ldcprojectdata.h"
+#include "ldclevels.h"
 #include "qhttpserver/qhttpconnection.h"
 #include "qhttpserver/qhttpresponse.h"
 #include "qlcfile.h"
@@ -67,7 +68,8 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::functionRemoved, this, &LdcApi::slotFunctionListChanged);
     connect(m_doc, &Doc::modified, this, &LdcApi::slotDocModified);
     connect(m_doc, &Doc::loaded, this, &LdcApi::slotDocLoaded);
-    connect(m_doc, &Doc::cleared, this, [this]() { m_intensityOverride.clear(); m_intensity.clear(); });
+    m_levels = new LdcLevels(m_doc);
+    connect(m_doc, &Doc::cleared, this, [this]() { m_intensityOverride.clear(); m_intensity.clear(); m_levels->clear(); });
     for (Function *f : m_doc->functions())
         watchChaser(f);
     auto watchFixture = [this](quint32 id) {
@@ -101,6 +103,7 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
 
 LdcApi::~LdcApi()
 {
+    delete m_levels;
 }
 
 QString LdcApi::apiVersion()
@@ -385,7 +388,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.rename", Technician }, { "function.delete", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
-        { "engine.get", Guest }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
+        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
@@ -404,7 +407,7 @@ QStringList LdcApi::methodNames() const
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
                         "group.list", "group.create", "group.update", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "function.rename", "function.delete",
-                        "project.undo", "project.redo", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
+                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set" };
@@ -423,7 +426,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
-                            { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
+                            { "events", QJsonArray{ "engine.level", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
@@ -496,6 +499,30 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     {
         m_doc->masterTimer()->stopAllFunctions();
         return true;
+    }
+
+    // --- Helligkeit bestimmter Lampen (Fader „Lampen/Gruppe“ im Layout)
+    if (method == "engine.level.set")
+    {
+        static const QRegularExpression keyRx("^[A-Za-z0-9_.:-]{1,64}$");
+        const QString key = params.value("key").toString();
+        if (!keyRx.match(key).hasMatch())
+            return invalid("\"key\" fehlt oder ist ungültig");
+        const QJsonValue v = params.value("value");
+        if (!v.isDouble() || v.toInt() < 0 || v.toInt() > 255)
+            return invalid("\"value\" 0–255 fehlt");
+        QList<quint32> fixtures;
+        for (const QJsonValue &f : params.value("fixtures").toArray())
+        {
+            if (m_doc->fixture(quint32(f.toInteger(-1))) == nullptr)
+                return invalid(QString("Gerät %1 gibt es nicht").arg(f.toInteger(-1)));
+            fixtures.append(quint32(f.toInteger()));
+        }
+        if (fixtures.isEmpty() && v.toInt() > 0)
+            return invalid("\"fixtures\" fehlt");
+        m_levels->setLevel(key, fixtures, uchar(v.toInt()));
+        broadcast("engine", "engine.level", QJsonObject{ { "key", key }, { "value", v.toInt() } });
+        return QJsonObject{ { "key", key }, { "value", v.toInt() } };
     }
 
     // --- Engine: Blackout, Grand Master
@@ -768,7 +795,11 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
 QJsonObject LdcApi::engineState() const
 {
     InputOutputMap *ioMap = m_doc->inputOutputMap();
-    return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) } };
+    QJsonObject levels;
+    const QHash<QString, int> l = m_levels ? m_levels->levels() : QHash<QString, int>();
+    for (auto it = l.constBegin(); it != l.constEnd(); ++it)
+        levels.insert(it.key(), it.value());
+    return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) }, { "levels", levels } };
 }
 
 QJsonObject LdcApi::functionJson(const Function *f) const

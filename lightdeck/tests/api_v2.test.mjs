@@ -359,6 +359,29 @@ await step('Gruppen: anlegen, umbenennen, Mitglieder ändern, löschen, Rückgä
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Helligkeit für Lampen (engine.level.set): HTP mit Szenen, mehrere Fader, freigeben', async () => {
+  a.events.length = 0;
+  const uv = async () => (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);
+  assert.deepStrictEqual((await a.call('engine.level.set', { key: 'fader-altar', fixtures: [0], value: 100 })).result, { key: 'fader-altar', value: 100 });
+  assert.ok(await a.until((e) => e.event === 'engine.level' && e.data.key === 'fader-altar' && e.data.value === 100), 'Ereignis engine.level');
+  await sleep(300);
+  assert.deepStrictEqual(await uv(), [100, 100, 100]);
+  await a.call('engine.level.set', { key: 'fader-2', fixtures: [0], value: 150 }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [150, 150, 150], 'höchster Wert gilt');
+  await a.call('function.start', { id: 0 }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [255, 150, 150], 'HTP mit der Szene Rot');
+  assert.deepStrictEqual((await a.call('engine.get')).result.levels, { 'fader-altar': 100, 'fader-2': 150 });
+  await a.call('function.stopAll');
+  await a.call('engine.level.set', { key: 'fader-2', fixtures: [0], value: 0 }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [100, 100, 100]);
+  await a.call('engine.level.set', { key: 'fader-altar', fixtures: [], value: 0 }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [0, 0, 0], 'freigegeben');
+  assert.deepStrictEqual((await a.call('engine.get')).result.levels, {});
+  assert.strictEqual((await a.call('engine.level.set', { key: 'x', fixtures: [999], value: 5 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('engine.level.set', { key: 'x y', fixtures: [0], value: 5 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('engine.level.set', { key: 'x', fixtures: [0], value: 300 })).error.code, 'invalid');
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

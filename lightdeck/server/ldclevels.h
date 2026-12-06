@@ -1,0 +1,68 @@
+/*
+  LightDeck Console – Fork von Q Light Controller Plus (QLC+)
+  ldclevels.h – Helligkeits-Fader für Lampen und Gruppen (engine.level.set)
+
+  Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0.txt
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+
+#ifndef LDCLEVELS_H
+#define LDCLEVELS_H
+
+#include <QHash>
+#include <QSet>
+#include <QMutex>
+#include <QSharedPointer>
+#include <QStringList>
+
+#include "dmxsource.h"
+#include "scenevalue.h"
+
+class Doc;
+class GenericFader;
+
+/**
+ * Helligkeit bestimmter Lampen, wie ein Fader der Virtual Console im Modus „Level“: je Schlüssel (z. B. ein Fader im Layout)
+ * eine Liste von Lampen und ein Wert 0–255. Geschrieben werden die Dimmer-Kanäle, bei Lampen ohne Dimmer die Farbkanäle.
+ * Mehrere Schlüssel auf derselben Lampe: der höchste Wert gilt (HTP). Wert 0 gibt die Kanäle wieder frei.
+ *
+ * setLevel() läuft im Hauptthread, writeDMX() im MasterTimer-Thread; beides ist über einen Mutex getrennt.
+ */
+class LdcLevels final : public DMXSource
+{
+public:
+    explicit LdcLevels(Doc *doc);
+    ~LdcLevels() override;
+
+    /** Wert für einen Schlüssel setzen (0 = frei); Lampen-IDs aus dem Projekt */
+    void setLevel(const QString &key, const QList<quint32> &fixtures, uchar value);
+    QHash<QString, int> levels() const;
+    /** alle Werte verwerfen (Projekt geleert/neu geladen) */
+    void clear();
+
+    void writeDMX(MasterTimer *timer, QList<Universe *> universes) override;
+
+    /** Kanäle, die die Helligkeit einer Lampe bestimmen */
+    static QList<SceneValue> intensityChannels(Doc *doc, quint32 fixture);
+
+private:
+    struct Entry { QList<SceneValue> channels; uchar value = 0; };
+    Doc *m_doc;
+    mutable QMutex m_mutex;
+    QHash<QString, Entry> m_entries;
+    QSet<QPair<quint32, quint32>> m_written;                   ///< zuletzt geschriebene Kanäle (Gerät, Kanal)
+    QHash<quint32, QSharedPointer<GenericFader>> m_faders;    ///< je Universe
+    bool m_dirty = false;
+};
+
+#endif // LDCLEVELS_H

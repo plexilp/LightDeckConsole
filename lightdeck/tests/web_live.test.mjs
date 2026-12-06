@@ -128,6 +128,34 @@ await step('„Stimmung speichern“ legt eine Szene an und ins Layout, Rückgä
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
 
+await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', async () => {
+  await page.evaluate(async () => {
+    const l = { id: 'lyTest', name: 'Fader-Test', pages: [{ id: 'pg1', name: 'Seite', items: [
+      { id: 'faAltar', type: 'fader', kind: 'level', fn: '', fixtures: ['fx0', 'fx7'], groups: [], label: 'Altar', color: '', size: 't' }] }] };
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), l] });
+  });
+  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyTest'), { timeout: 5000 });
+  await page.select('#layoutSel', 'lyTest');
+  await page.waitForSelector('.pad.lfader[data-item="faAltar"]:not(.missing)', { timeout: 5000 });
+  const box = await (await page.$('.pad.lfader[data-item="faAltar"] .track')).boundingBox();
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.5);
+  await sleep(600);
+  const eng = await page.evaluate(() => window.ldc.api.call('engine.get'));
+  assert.ok(eng.levels.faAltar > 100 && eng.levels.faAltar < 160, JSON.stringify(eng.levels));
+  const dimmer = await page.evaluate(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[0]));
+  assert.strictEqual(dimmer, eng.levels.faAltar, 'Dimmer von L1 folgt dem Fader');
+  // zurück auf 0 und Layout wieder entfernen
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height - 1);
+  await sleep(500);
+  await page.evaluate(() => window.ldc.api.call('engine.level.set', { key: 'faAltar', fixtures: [], value: 0 }));
+  await page.evaluate(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: r.value.filter((l) => l.id !== 'lyTest') });
+  });
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Bereich „Ablauf“: Chaser wählen, Start und Weiter schalten in der Engine', async () => {
   await page.click('#areas button[data-area="cue"]');
   await page.waitForFunction(() => !document.querySelector('#areaCue').hidden && document.querySelectorAll('#cueList li[data-step]').length > 0, { timeout: 5000 });

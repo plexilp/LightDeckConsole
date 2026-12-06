@@ -1,0 +1,138 @@
+/*
+  LightDeck Console – Fork von Q Light Controller Plus (QLC+)
+  ldclevels.cpp – Helligkeits-Fader für Lampen und Gruppen (engine.level.set)
+
+  Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0.txt
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+
+#include <QMutexLocker>
+
+#include "ldclevels.h"
+#include "doc.h"
+#include "fixture.h"
+#include "qlcchannel.h"
+#include "universe.h"
+#include "mastertimer.h"
+#include "genericfader.h"
+#include "fadechannel.h"
+
+LdcLevels::LdcLevels(Doc *doc)
+    : m_doc(doc)
+{
+    m_doc->masterTimer()->registerDMXSource(this);
+}
+
+LdcLevels::~LdcLevels()
+{
+    m_doc->masterTimer()->unregisterDMXSource(this);
+}
+
+QList<SceneValue> LdcLevels::intensityChannels(Doc *doc, quint32 fixture)
+{
+    QList<SceneValue> dimmers, colours;
+    const Fixture *fx = doc->fixture(fixture);
+    if (fx == nullptr)
+        return dimmers;
+    for (quint32 ch = 0; ch < fx->channels(); ch++)
+    {
+        const QLCChannel *c = fx->channel(ch);
+        if (c == nullptr || c->group() != QLCChannel::Intensity)
+            continue;
+        if (c->colour() == QLCChannel::NoColour)
+            dimmers.append(SceneValue(fixture, ch, 0));
+        else
+            colours.append(SceneValue(fixture, ch, 0));
+    }
+    return dimmers.isEmpty() ? colours : dimmers;
+}
+
+void LdcLevels::setLevel(const QString &key, const QList<quint32> &fixtures, uchar value)
+{
+    QList<SceneValue> channels;
+    for (quint32 id : fixtures)
+        channels.append(intensityChannels(m_doc, id));
+    QMutexLocker locker(&m_mutex);
+    Entry &e = m_entries[key];
+    e.channels = channels;
+    e.value = value;
+    if (value == 0)
+        m_entries.remove(key);
+    m_dirty = true;
+}
+
+QHash<QString, int> LdcLevels::levels() const
+{
+    QMutexLocker locker(&m_mutex);
+    QHash<QString, int> out;
+    for (auto it = m_entries.constBegin(); it != m_entries.constEnd(); ++it)
+        out.insert(it.key(), it.value().value);
+    return out;
+}
+
+void LdcLevels::clear()
+{
+    QMutexLocker locker(&m_mutex);
+    m_entries.clear();
+    m_written.clear();      // die Geräte gibt es nicht mehr
+    m_dirty = true;
+}
+
+void LdcLevels::writeDMX(MasterTimer *timer, QList<Universe *> universes)
+{
+    Q_UNUSED(timer)
+    QMutexLocker locker(&m_mutex);
+    if (!m_dirty)
+        return;
+    m_dirty = false;
+
+    // Zielwert je Kanal: höchster Wert aller Schlüssel; nicht mehr gesteuerte Kanäle gehen auf 0
+    QHash<QPair<quint32, quint32>, uchar> target;
+    for (const Entry &e : std::as_const(m_entries))
+        for (const SceneValue &scv : e.channels)
+        {
+            const QPair<quint32, quint32> k(scv.fxi, scv.channel);
+            target[k] = qMax(target.value(k), e.value);
+        }
+    for (const auto &k : std::as_const(m_written))
+        if (!target.contains(k))
+            target.insert(k, 0);
+
+    QSet<QPair<quint32, quint32>> written;
+    for (auto it = target.constBegin(); it != target.constEnd(); ++it)
+    {
+        const Fixture *fx = m_doc->fixture(it.key().first);
+        if (fx == nullptr || fx->universe() >= quint32(universes.size()))
+            continue;
+        const quint32 uni = fx->universe();
+        QSharedPointer<GenericFader> fader = m_faders.value(uni);
+        if (fader.isNull())
+        {
+            fader = universes[int(uni)]->requestFader(Universe::Auto);
+            m_faders.insert(uni, fader);
+        }
+        FadeChannel *fc = fader->getChannelFader(m_doc, universes[int(uni)], it.key().first, it.key().second);
+        if (fc->universe() == Universe::invalid())
+        {
+            fader->remove(fc);
+            continue;
+        }
+        fc->setStart(fc->current());
+        fc->setTarget(it.value());
+        fc->setReady(false);
+        fc->setElapsed(0);
+        if (it.value() > 0)
+            written.insert(it.key());
+    }
+    m_written = written;
+}

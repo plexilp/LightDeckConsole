@@ -33,6 +33,7 @@ class Doc;
 class Function;
 class Chaser;
 class Fixture;
+class LdcLevels;
 class VirtualConsole;
 class SimpleDesk;
 class QHttpConnection;
@@ -154,6 +155,7 @@ private:
     VirtualConsole *m_vc;
     SimpleDesk *m_sd;
     LdcAuth *m_auth = nullptr;
+    LdcLevels *m_levels = nullptr;           ///< Helligkeit von Lampen/Gruppen (engine.level.set)
     QHash<QHttpConnection *, Client> m_clients;
     QHash<quint32, QByteArray> m_universeLatest;
     QHash<quint32, int> m_intensityOverride;   ///< Funktion → Override-ID für function.intensity.set

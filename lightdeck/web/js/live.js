@@ -32,6 +32,7 @@ const st = {
   intensity: {},               // QLC+-Funktions-ID -> 0..1
   blackout: false,
   gm: 255,
+  levels: {},                  // Fader „Lampen/Gruppe“: Schlüssel (Layout-Element) -> 0..255
   filter: 'all',
   prefs: { stage: true, ...JSON.parse(localStorage.getItem(PREFS) || '{}') },
   flashing: null,
@@ -49,13 +50,15 @@ const canSetup = () => online() && api.can('technician');
 
 // ------------------------------------------------------------------ Daten
 let loading = null, reloadAgain = false;
+let layoutsVersion = 0;   // steigt bei jeder Layout-Änderung über Ereignisse; ein älterer Ladevorgang überschreibt sie nicht
 async function reloadShow() {
   if (loading) { reloadAgain = true; return loading; }
   loading = (async () => {
     try {
+      const v = layoutsVersion;
       const { show, extra } = await loadShow(api);
       st.show = show;
-      st.layouts = normalizeLayouts(extra.layouts || []);
+      if (v === layoutsVersion) st.layouts = normalizeLayouts(extra.layouts || []);
       if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
       await refreshState();
       const unis = [...new Set(st.show.fixtures.map((f) => f.universe))];
@@ -78,7 +81,7 @@ async function refreshState() {
   const [list, eng] = await Promise.all([api.call('function.list'), api.call('engine.get')]);
   st.running = {}; st.intensity = {}; st.fnList = list;
   for (const f of list) { st.running[f.id] = f.running; st.intensity[f.id] = f.intensity ?? 1; }
-  st.blackout = !!eng.blackout; st.gm = eng.grandMaster ?? 255;
+  st.blackout = !!eng.blackout; st.gm = eng.grandMaster ?? 255; st.levels = eng.levels || {};
   if (!fader.dragging) setMaster(st.gm, false);
 }
 let reloadTimer = null;
@@ -141,6 +144,7 @@ const itemById = (id) => visibleItems().find((it) => it.id === id);
 let saveTimer = null, savePending = false;
 function saveLayouts() {
   savePending = true;
+  layoutsVersion++; // ein gerade laufender Ladevorgang darf die eigene Änderung nicht überschreiben
   clearTimeout(saveTimer);
   saveTimer = setTimeout(async () => {
     try { await api.call('project.extra.set', { key: 'layouts', value: st.layouts }); } catch (e) { banner('Layout nicht gespeichert: ' + e.message, 'bad'); } finally { savePending = false; }
@@ -210,7 +214,7 @@ function faderInfo(it) {
     const ids = resolveFixtures(st.show.groups, it.groups || [], it.fixtures);
     const fx = st.show.fixtures.filter((f) => ids.includes(f.id));
     const gName = (st.show.groups || []).filter((g) => (it.groups || []).includes(g.id)).map((g) => g.name).join(', ');
-    return { title: it.label || gName || (fx.length === 1 ? fx[0].name : `${fx.length} Lampen`), sub: gName ? 'Gruppe' : 'Lampen', fx, ok: false };
+    return { title: it.label || gName || (fx.length === 1 ? fx[0].name : `${fx.length} Lampen`), sub: gName ? 'Gruppe' : 'Lampen', fx, ok: fx.length > 0 };
   }
   const f = fnById(it.fn);
   return { title: it.label || f?.name || '(fehlt)', sub: f ? KIND[f.type] : 'fehlt', f, ok: !!f };
@@ -231,7 +235,7 @@ const faderHold = new Map(); // id -> { v, until }
 function faderValue(it) {
   const h = faderHold.get(it.id);
   if (h && (faderDrag || performance.now() < h.until)) return h.v;
-  if (it.kind === 'level') return undefined;
+  if (it.kind === 'level') return st.levels[it.id] ?? 0;
   const f = fnById(it.fn);
   return f ? Math.round((st.intensity[f.qlcFid] ?? 1) * 255) : undefined;
 }
@@ -243,14 +247,28 @@ function updateFaders() {
     el.style.setProperty('--k', k);
     el.querySelector('.val').textContent = v === undefined ? '–' : Math.round(k * 100) + '%';
     el.classList.toggle('on', k > 0);
-    el.querySelector('.hint').textContent = it.kind === 'level' ? 'folgt mit „Einrichten“' : '';
+    el.querySelector('.hint').textContent = '';
   }
 }
 const faderSend = new Map();
 function setFaderValue(it, v) {
   v = Math.max(0, Math.min(255, Math.round(v)));
+  if (!canOperate()) return;
+  if (it.kind === 'level') {
+    // Helligkeit bestimmter Lampen/Gruppen: engine.level.set mit dem Layout-Element als Schlüssel
+    const ids = faderInfo(it).fx.map((f) => f.qlcId).filter(Number.isInteger);
+    if (!ids.length) return;
+    faderHold.set(it.id, { v, until: performance.now() + 800 });
+    st.levels[it.id] = v; updateFaders();
+    const s = faderSend.get(it.id) || { last: 0, timer: null };
+    s.value = v; clearTimeout(s.timer);
+    const go = () => { s.last = performance.now(); api.call('engine.level.set', { key: it.id, fixtures: ids, value: s.value }).catch((e) => banner('Fader: ' + e.message, 'bad')); };
+    if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
+    faderSend.set(it.id, s);
+    return;
+  }
   const f = it.kind === 'playback' ? fnById(it.fn) : null;
-  if (!f || !canOperate()) return;
+  if (!f) return;
   faderHold.set(it.id, { v, until: performance.now() + 800 });
   st.intensity[f.qlcFid] = v / 255;
   updateFaders();
@@ -725,7 +743,11 @@ api.on('group.list', scheduleReload);
 api.on('project.state', scheduleReload);
 api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing)) return; // eigene Änderung
-  if (d.key === 'layouts') { api.call('project.extra.get', { key: 'layouts' }).then((r) => { st.layouts = normalizeLayouts(r.value || []); buildPads(); }).catch(() => {}); return; }
+  if (d.key === 'layouts') {
+    const v = ++layoutsVersion;
+    api.call('project.extra.get', { key: 'layouts' }).then((r) => { if (v === layoutsVersion) { st.layouts = normalizeLayouts(r.value || []); buildPads(); } }).catch(() => {});
+    return;
+  }
   scheduleReload();
 });
 api.on('engine.state', (d) => {
@@ -733,6 +755,7 @@ api.on('engine.state', (d) => {
   if (!fader.dragging && performance.now() - fader.lastSent > 600) setMaster(st.gm, false);
   updatePads();
 });
+api.on('engine.level', (d) => { if (d.value > 0) st.levels[d.key] = d.value; else delete st.levels[d.key]; updateFaders(); });
 api.on('universe.values', (d) => {
   if (d.values) st.store.set(d.universe, Uint8Array.from(d.values));
   else if (d.changes) { const b = st.store.get(d.universe); for (const [ch, v] of d.changes) if (ch >= 1 && ch <= 512) b[ch - 1] = v; st.store.lastUpdate = performance.now(); }
