@@ -481,8 +481,10 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
         ldcIdentity.user = user.username;
     }
 
-    // WebSockets nur von derselben Herkunft (Schutz vor Cross-Site-WebSocket-Hijacking)
-    if ((reqUrl == "/api/v2" || (m_ldcAuth && reqUrl == "/qlcplusWS")) && !LdcAuth::originAllowed(req))
+    // WebSockets und (bei LightDeck-Anmeldung) alle POST-Anfragen nur von derselben Herkunft: Schutz vor
+    // Cross-Site-WebSocket-Hijacking und davor, dass fremde Seiten mit gespeicherter Basic-Anmeldung z. B. /loadProject auslösen
+    const bool isPost = req->methodString() == "HTTP_POST";
+    if ((reqUrl == "/api/v2" || (m_ldcAuth && (reqUrl == "/qlcplusWS" || isPost))) && !LdcAuth::originAllowed(req))
     {
         resp->setHeader("Content-Length", "0");
         resp->writeHead(403);

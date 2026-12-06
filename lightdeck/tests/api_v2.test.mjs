@@ -543,6 +543,10 @@ await step('Fremde Herkunft (Origin) wird abgewiesen, gleiche erlaubt', async ()
   await assert.rejects(client({ Origin: 'http://evil.example' }).open, /403/);
   const same = client({ Origin: 'http://' + host }); await same.open; same.ws.close();
   assert.strictEqual((await login({ user: 'admin', password: ADMIN_PW }, { Origin: 'http://evil.example' })).status, 403);
+  // alte Schnittstelle: POST von fremder Herkunft (z. B. Formular einer fremden Seite mit gespeicherter Basic-Anmeldung) abgewiesen
+  const basic = 'Basic ' + Buffer.from('admin:' + ADMIN_PW).toString('base64');
+  const r = await fetch(HTTP + '/loadProject', { method: 'POST', headers: { Authorization: basic, Origin: 'http://evil.example', 'Content-Type': 'multipart/form-data; boundary=x' }, body: '--x--\r\n' });
+  assert.strictEqual(r.status, 403, '/loadProject von fremder Herkunft');
 });
 
 await step('Passwort ändern (mind. 8 Zeichen) und zurück', async () => {
