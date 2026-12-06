@@ -15,6 +15,7 @@ import { loadShow } from './show.js';
 import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
 import { mountLive } from './livearea.js';
+import { mountSetup } from './setup.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -608,12 +609,16 @@ $('#tStage').onclick = toggleStage;
 const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate() };
 const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
+const setupArea = mountSetup(ctx);
 function showArea(area) {
-  if (!['play', 'cue', 'live'].includes(area)) area = 'play';
+  if (!['play', 'cue', 'live', 'setup'].includes(area)) area = 'play';
+  if (area === 'setup' && !canSetup()) area = 'play';
   st.area = area; localStorage.setItem(AREA_PREF, area);
   for (const b of document.querySelectorAll('#areas button')) b.classList.toggle('on', b.dataset.area === area);
   $('#areaPlay').hidden = area !== 'play'; $('#areaCue').hidden = area !== 'cue'; $('#areaLive').hidden = area !== 'live';
-  document.body.classList.remove('area-play', 'area-cue', 'area-live'); document.body.classList.add('area-' + area);
+  $('#areaSetup').hidden = area !== 'setup';
+  document.body.classList.remove('area-play', 'area-cue', 'area-live', 'area-setup'); document.body.classList.add('area-' + area);
+  if (area === 'setup') setupArea.show();
   if (area !== 'play' && st.editing) { st.editing = false; buildPads(); }
   liveArea.show(area === 'live');
   stage.resize?.();
@@ -651,8 +656,9 @@ function applyRole() {
   $('#roleName').textContent = online() ? (api.can('operator') ? ROLE_NAMES[role] : 'Anmelden') : '…';
   $('#tUser').classList.toggle('guest', !api.can('operator'));
   document.body.classList.toggle('readonly', !canOperate());
-  for (const el of document.querySelectorAll('#menu [data-role]')) el.hidden = !api.can(el.dataset.role);
+  for (const el of document.querySelectorAll('[data-role]')) el.hidden = !online() || !api.can(el.dataset.role);
   if (!canSetup() && st.editing) st.editing = false;
+  if (st.area === 'setup' && !canSetup()) showArea('play');
 }
 
 // ------------------------------------------------------------------ Menü: Import, Speichern
@@ -703,7 +709,7 @@ function updateMode() {
 api.on('open', async () => {
   updateMode();
   if (api.role === 'none') { banner('Ansehen ohne Anmeldung ist abgeschaltet.'); buildPads(); askLogin(); return; }
-  await api.subscribe(['functions', 'engine', 'project']);
+  await api.subscribe(['functions', 'fixtures', 'engine', 'project']);
   if (!st.info) api.call('system.info').then((i) => { st.info = i; $('#aboutLine').textContent = `${i.name} · API ${i.api} · Basis QLC+ ${i.qlcVersion}`; }).catch(() => {});
   await reloadShow();
   updateMode();
@@ -713,6 +719,8 @@ api.on('function.state', (d) => { st.running[d.id] = d.running; updatePads(); })
 api.on('function.list', () => api.call('function.list').then((l) => { st.fnList = l; }).catch(() => {}));
 api.on('function.intensity', (d) => { st.intensity[d.id] = d.intensity; updateFaders(); });
 api.on('function.list', scheduleReload);
+api.on('fixture.list', scheduleReload);
+api.on('fixture.changed', scheduleReload);
 api.on('project.state', scheduleReload);
 api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing)) return; // eigene Änderung

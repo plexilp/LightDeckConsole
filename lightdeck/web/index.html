@@ -20,6 +20,7 @@
       <button data-area="play" class="on">Bedienen</button>
       <button data-area="cue">Ablauf</button>
       <button data-area="live">Live</button>
+      <button data-area="setup" data-role="technician">Einrichten</button>
     </nav>
     <select id="layoutSel" class="layoutsel" title="Layout wählen (wird in diesem Browser gemerkt)"></select>
     <nav class="filters" id="filters">
@@ -96,6 +97,18 @@
         </div>
         <ol id="cueList" class="cuelist"></ol>
       </div>
+      <div id="areaSetup" class="area setup" hidden>
+        <nav class="subnav" id="setupNav">
+          <button data-sub="patch" class="on">Geräte</button>
+          <button data-sub="scenes">Szenen</button>
+        </nav>
+        <div id="setupPatch" class="sub">
+          <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>
+          <div id="patchPlan" class="patchplan" aria-label="Belegung der Universes"></div>
+          <table class="fxtable"><thead><tr><th>Name</th><th>Gerät</th><th>Universe</th><th>Adresse</th><th>Kanäle</th><th></th></tr></thead><tbody id="fxRows"></tbody></table>
+        </div>
+        <div id="setupScenes" class="sub" hidden></div>
+      </div>
       <div id="areaLive" class="area live" hidden>
         <div class="liveside">
           <section><h3>Hinweise</h3><ul id="diag" class="diag"></ul></section>
@@ -163,6 +176,28 @@
       <label>Text <input id="lbText" maxlength="80"></label>
       <div class="row"><button type="button" id="lbLeft">◀ nach vorn</button><button type="button" id="lbRight">nach hinten ▶</button><span class="grow"></span><button type="button" id="lbDel" class="danger">Entfernen</button></div>
       <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary">OK</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgFxAdd" class="wide">
+    <form method="dialog">
+      <h2>Gerät hinzufügen</h2>
+      <label>Gerät suchen (Hersteller, Modell) <input id="faSearch" placeholder="z. B. „eurolite par“ oder „generic dimmer“" autocomplete="off"></label>
+      <div id="faHits" class="hits"></div>
+      <div id="faChosen" class="muted small"></div>
+      <div class="two">
+        <label>Modus <select id="faMode"></select></label>
+        <label id="faChWrap" hidden>Kanäle <input id="faChannels" type="number" min="1" max="512" value="1"></label>
+      </div>
+      <label>Name <input id="faName" maxlength="60"></label>
+      <div class="three">
+        <label>Anzahl <input id="faQty" type="number" min="1" max="64" value="1"></label>
+        <label>Universe <select id="faUni"></select></label>
+        <label>Startadresse <input id="faAddr" type="number" min="1" max="512" value="1"></label>
+      </div>
+      <label>Abstand zwischen Geräten (Kanäle) <input id="faGap" type="number" min="0" max="511" value="0"></label>
+      <p id="faMsg" class="small"></p>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary" id="faOk">Hinzufügen</button></div>
     </form>
   </dialog>
 

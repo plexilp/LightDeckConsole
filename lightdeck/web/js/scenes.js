@@ -1,0 +1,143 @@
+// LightDeck Console – Szenen einrichten: Liste, neue Szene, umbenennen, löschen, Lampen mit Reglern je Kanal, anspielen.
+// Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
+import { ROLES } from '../sim/fixtures.js';
+
+/**
+ * @param {{api, st, $, esc, banner}} ctx
+ */
+export function mountScenes(ctx) {
+  const { api, st, $, esc, banner } = ctx;
+  let scenes = [];       // [{ id, name, running }]
+  let current = null;    // scene.get
+  let fixtures = [];     // fixture.list
+  const box = $('#setupScenes');
+
+  box.innerHTML = `
+    <div class="row"><button id="scNew" class="primary">＋ Neue Szene</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
+    <div class="scgrid">
+      <ul id="scList" class="sclist" aria-label="Szenen"></ul>
+      <div id="scEdit" class="scedit"><p class="muted">Links eine Szene wählen oder eine neue anlegen.</p></div>
+    </div>`;
+
+  const chName = (fx, ch) => {
+    const sf = st.show.fixtures.find((f) => f.qlcId === fx.id);
+    const c = sf?.channels?.[ch];
+    if (!c || c.role === 'other') return `Kanal ${ch + 1}`;
+    return (ROLES[c.role] || c.role) + (c.head ? ' ' + c.head : '');
+  };
+
+  async function loadList(keep = true) {
+    const [list, fx] = await Promise.all([api.call('function.list'), api.call('fixture.list')]);
+    scenes = list.filter((f) => f.type === 'Scene');
+    fixtures = fx;
+    $('#scList').innerHTML = scenes.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${s.running ? ' <small>· an</small>' : ''}</button></li>`).join('')
+      || '<li class="muted small">Noch keine Szenen.</li>';
+    $('#scInfo').textContent = `${scenes.length} Szenen`;
+    if (keep && current && scenes.some((s) => s.id === current.id)) await open(current.id);
+    else if (current && !scenes.some((s) => s.id === current.id)) { current = null; renderEdit(); }
+  }
+
+  async function open(id) {
+    try { current = await api.call('scene.get', { id }); } catch (e) { banner(e.message, 'bad'); current = null; }
+    for (const b of document.querySelectorAll('#scList button')) b.classList.toggle('on', Number(b.dataset.id) === id);
+    renderEdit();
+  }
+
+  function renderEdit() {
+    const el = $('#scEdit');
+    if (!current) { el.innerHTML = '<p class="muted">Links eine Szene wählen oder eine neue anlegen.</p>'; return; }
+    const running = scenes.find((s) => s.id === current.id)?.running;
+    const byFx = new Map();
+    for (const v of current.values) { if (!byFx.has(v.fixture)) byFx.set(v.fixture, new Map()); byFx.get(v.fixture).set(v.channel, v.value); }
+    for (const id of current.fixtures) if (!byFx.has(id)) byFx.set(id, new Map());
+    const free = fixtures.filter((f) => !byFx.has(f.id));
+    el.innerHTML = `
+      <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="Name der Szene" maxlength="60">
+        <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button>
+        <button id="scDel" class="danger">Löschen</button></div>
+      <div class="row"><select id="scAddFx" aria-label="Lampe hinzufügen"><option value="">＋ Lampe in die Szene …</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
+      ${[...byFx.entries()].map(([fxId, vals]) => {
+        const fx = fixtures.find((f) => f.id === fxId);
+        if (!fx) return '';
+        return `<section class="scfx" data-fx="${fxId}"><h4>${esc(fx.name)} <small class="muted">U${fx.universe}·${fx.address}</small><button data-rmfx="${fxId}" title="Lampe aus der Szene nehmen">✕</button></h4>
+          <div class="chans">${Array.from({ length: fx.channels }, (_, ch) => {
+            const has = vals.has(ch), v = vals.get(ch) ?? 0;
+            return `<label class="${has ? '' : 'unset'}"><span>${esc(chName(fx, ch))}</span><input type="range" min="0" max="255" value="${v}" data-ch="${ch}"><b>${has ? v : '–'}</b></label>`;
+          }).join('')}</div></section>`;
+      }).join('') || '<p class="muted">Diese Szene hat noch keine Lampen. Oben eine Lampe hinzufügen.</p>'}`;
+  }
+
+  // Werte senden: je Regler höchstens ~10 Befehle pro Sekunde, der letzte Wert kommt immer an
+  const pending = new Map(); let sendTimer = null;
+  function queueValue(fixture, channel, value) {
+    pending.set(fixture + ':' + channel, { fixture, channel, value });
+    if (sendTimer) return;
+    sendTimer = setTimeout(flush, 100);
+  }
+  async function flush() {
+    sendTimer = null;
+    if (!current || !pending.size) return;
+    const values = [...pending.values()]; pending.clear();
+    try {
+      current = await api.call('scene.values.set', { id: current.id, rev: current.rev, values });
+    } catch (e) {
+      if (e.code === 'conflict') { banner('Die Szene wurde gerade woanders geändert – neu geladen.', 'bad'); await open(current.id); }
+      else banner(e.message, 'bad');
+    }
+  }
+
+  box.addEventListener('input', (e) => {
+    const r = e.target.closest('input[type=range]'); if (!r || !current) return;
+    const fx = Number(r.closest('.scfx').dataset.fx);
+    r.nextElementSibling.textContent = r.value; r.parentElement.classList.remove('unset');
+    queueValue(fx, Number(r.dataset.ch), Number(r.value));
+  });
+  box.addEventListener('change', async (e) => {
+    if (e.target.id === 'scName' && current) {
+      try { await api.call('function.rename', { id: current.id, name: e.target.value.trim() }); await loadList(); } catch (err) { banner(err.message, 'bad'); e.target.value = current.name; }
+    }
+    if (e.target.id === 'scAddFx' && current && e.target.value) {
+      const fx = fixtures.find((f) => f.id === Number(e.target.value));
+      try { current = await api.call('scene.values.set', { id: current.id, values: Array.from({ length: fx.channels }, (_, ch) => ({ fixture: fx.id, channel: ch, value: 0 })) }); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+    }
+  });
+  box.addEventListener('click', async (e) => {
+    const t = e.target;
+    if (t.closest('#scList button[data-id]')) { await flush(); open(Number(t.closest('button').dataset.id)); return; }
+    if (t.id === 'scNew') {
+      const name = prompt('Name der neuen Szene:', 'Neue Szene');
+      if (!name) return;
+      try { const s = await api.call('scene.create', { name }); current = s; await loadList(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    if (!current) return;
+    if (t.id === 'scPlay') {
+      const running = scenes.find((s) => s.id === current.id)?.running;
+      try { await api.call(running ? 'function.stop' : 'function.start', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    if (t.id === 'scDel') {
+      if (!confirm(`Szene „${current.name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).`)) return;
+      try { await api.call('function.delete', { id: current.id }); current = null; await loadList(false); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    const rm = t.closest('button[data-rmfx]')?.dataset.rmfx;
+    if (rm !== undefined) {
+      const fx = fixtures.find((f) => f.id === Number(rm));
+      try { current = await api.call('scene.values.set', { id: current.id, values: Array.from({ length: fx.channels }, (_, ch) => ({ fixture: fx.id, channel: ch, value: null })) }); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+    }
+  });
+
+  api.on('function.state', (d) => {
+    const s = scenes.find((x) => x.id === d.id); if (!s) return;
+    s.running = d.running;
+    if (current?.id === d.id && !$('#areaSetup').hidden) renderEdit();
+  });
+  // von anderen Geräten oder über Rückgängig geändert: neu laden (eigene Änderungen haben die Revision schon)
+  api.on('function.changed', (d) => { if (current?.id === d.id && d.rev !== current.rev && !pending.size && !sendTimer && !$('#setupScenes').hidden) open(d.id); });
+  api.on('function.list', () => { if (!$('#setupScenes').hidden) loadList(); });
+
+  return {
+    show() { loadList().catch((e) => banner(e.message, 'bad')); },
+  };
+}

@@ -7,7 +7,7 @@
 //   await api.subscribe(['functions', 'engine', 'universe.1']); // wird nach dem Wiederverbinden erneut abonniert
 
 export class LdcError extends Error {
-  constructor(code, message) { super(message || code); this.code = code; }
+  constructor(code, message, data = null) { super(message || code); this.code = code; this.data = data; }
 }
 
 export class LdcClient {
@@ -51,7 +51,7 @@ export class LdcClient {
       if (msg.id !== undefined && msg.id !== null && this.pending.has(msg.id)) {
         const p = this.pending.get(msg.id);
         this.pending.delete(msg.id);
-        if (msg.error) p.reject(new LdcError(msg.error.code, msg.error.message));
+        if (msg.error) p.reject(new LdcError(msg.error.code, msg.error.message, msg.error.data || null));
         else p.resolve(msg.result);
         return;
       }

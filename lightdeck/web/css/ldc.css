@@ -25,6 +25,7 @@ body.readonly .pads .pad { cursor: default; }
 .area[hidden] { display: none; }
 body:not(.area-play) #filters, body:not(.area-play) #layoutSel, body:not(.area-play) #tEdit { display: none; }
 body.area-live .stagebox { height: 46vh; }
+body.area-setup .stagebox { height: 22vh; }
 
 /* Ablauf (Cue-Liste) */
 .cuehead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
@@ -79,3 +80,55 @@ body.area-live .stagebox { height: 46vh; }
 }
 /* Befehlszeile: live.css setzt display:flex und überstimmt damit [hidden] (auch im DMX Simulator) */
 .cmdbar[hidden] { display: none; }
+
+/* Einrichten */
+.area.setup { overflow: auto; }
+.subnav { display: flex; gap: 6px; flex-wrap: wrap; }
+.subnav button { background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 8px 16px; color: var(--muted); min-height: 40px; }
+.subnav button.on { color: var(--text); border-color: var(--accent); background: #2a2210; }
+.sub { display: flex; flex-direction: column; gap: 12px; }
+.sub[hidden] { display: none; }
+.sub .row { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.sub .row .grow { flex: 1; }
+.sub button { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 8px 14px; min-height: 40px; color: var(--text); }
+.sub button.primary { background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 700; }
+.patchplan { display: flex; flex-direction: column; gap: 6px; }
+.patchplan .uni { display: grid; grid-template-columns: 90px 1fr; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); }
+.patchplan .bar { position: relative; height: 26px; border-radius: 6px; background: #0b0d12; border: 1px solid var(--line); overflow: hidden; }
+.patchplan .seg { position: absolute; top: 2px; bottom: 2px; border-radius: 4px; background: #33507a; border: 1px solid #4f74ad; font-size: 10px; color: #dfe8f7;
+  overflow: hidden; white-space: nowrap; padding: 0 3px; line-height: 20px; }
+.patchplan .seg.conflict { background: #6b2323; border-color: #ff5a5a; }
+.fxtable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.fxtable th { text-align: left; color: var(--muted); font-weight: 600; font-size: 12px; padding: 6px 8px; border-bottom: 1px solid var(--line); }
+.fxtable td { padding: 4px 8px; border-bottom: 1px solid #151922; vertical-align: middle; }
+.fxtable tr.conflict td { background: #2a1212; }
+.fxtable input { background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 7px 8px; font: inherit; width: 100%; min-height: 36px; }
+.fxtable input.addr { width: 80px; }
+.fxtable td.dev { color: var(--muted); font-size: 12px; }
+.fxtable button { background: none; border: 1px solid var(--line); border-radius: 8px; padding: 6px 10px; color: #ff9a9a; min-height: 36px; }
+dialog.wide { width: min(640px, 96vw); }
+dialog .three { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 10px; }
+dialog .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+.hits { max-height: 220px; overflow: auto; display: flex; flex-direction: column; gap: 2px; margin-bottom: 8px; }
+.hits button { text-align: left; background: #0b0d12; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; color: var(--text); min-height: 40px; }
+.hits button.on { border-color: var(--accent); background: #2a2210; }
+.hits button small { color: var(--muted); }
+#faMsg.bad { color: #ff9a9a; } #faMsg.ok { color: #9be3b8; }
+.scgrid { display: grid; grid-template-columns: 220px 1fr; gap: 12px; align-items: start; }
+.sclist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 60vh; overflow: auto; }
+.sclist button { width: 100%; text-align: left; background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; color: var(--text); min-height: 44px; }
+.sclist button.on { border-color: var(--accent); background: #2a2210; }
+.scedit { display: flex; flex-direction: column; gap: 10px; }
+.scedit #scName { flex: 1; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 9px 12px; font: inherit; font-size: 16px; min-height: 44px; }
+.scedit select { background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 10px; font: inherit; min-height: 40px; }
+.scedit button.on { border-color: var(--accent); }
+.scedit button.danger { color: #ff9a9a; }
+.scfx { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; }
+.scfx h4 { margin: 0 0 8px; display: flex; gap: 8px; align-items: center; font-size: 14px; }
+.scfx h4 button { margin-left: auto; background: none; border: 1px solid var(--line); border-radius: 8px; color: var(--muted); min-height: 32px; padding: 2px 10px; }
+.chans { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; }
+.chans label { display: grid; grid-template-columns: 90px 1fr 34px; gap: 8px; align-items: center; font-size: 12px; color: var(--muted); min-height: 36px; }
+.chans label.unset { opacity: .5; }
+.chans label b { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
+.chans input[type=range] { width: 100%; accent-color: var(--accent); }
+@media (max-width: 640px) { .scgrid { grid-template-columns: 1fr; } .sclist { max-height: 30vh; } dialog .three { grid-template-columns: 1fr 1fr; } }

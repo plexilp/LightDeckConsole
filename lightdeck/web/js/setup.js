@@ -1,0 +1,177 @@
+// LightDeck Console – Bereich „Einrichten“ (ab Techniker): Geräte (Patch) und Szenen.
+// Neue Datei für LightDeck Console (Apache-2.0). API: library.search/modes, fixture.list/add/update/remove, scene.*.
+import { mountScenes } from './scenes.js';
+
+/** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
+export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
+  const used = new Uint8Array(513);
+  for (const f of fixtures) if (f.universe === universe) for (let i = 0; i < Math.max(1, f.channels); i++) if (f.address + i <= 512) used[f.address + i] = 1;
+  const need = quantity * channels + (quantity - 1) * gap;
+  for (let a = 1; a + need - 1 <= 512; a++) {
+    let free = true;
+    for (let q = 0; q < quantity && free; q++) {
+      const start = a + q * (channels + gap);
+      for (let i = 0; i < channels; i++) if (used[start + i]) { free = false; break; }
+    }
+    if (free) return a;
+  }
+  return null;
+}
+
+/** Geräte, deren Kanäle sich überschneiden (IDs) */
+export function conflictIds(fixtures) {
+  const ids = new Set();
+  for (const a of fixtures) for (const b of fixtures) {
+    if (a.id >= b.id || a.universe !== b.universe) continue;
+    if (a.address < b.address + Math.max(1, b.channels) && b.address < a.address + Math.max(1, a.channels)) { ids.add(a.id); ids.add(b.id); }
+  }
+  return ids;
+}
+
+/**
+ * @param {{api, st, $, esc, banner, askLogin, canSetup, reload}} ctx
+ */
+export function mountSetup(ctx) {
+  const { api, st, $, esc, banner } = ctx;
+  let fixtures = [];      // aus fixture.list (QLC+-IDs, 1-basierte Adressen, rev)
+  let universes = 1;
+  let sub = 'patch';
+  const scenes = mountScenes(ctx);
+
+  async function load() {
+    try {
+      const [list, info] = await Promise.all([api.call('fixture.list'), api.call('project.info')]);
+      fixtures = list; universes = Math.max(1, info.universes || 1);
+      render();
+    } catch (e) { if (e.code !== 'closed' && e.code !== 'forbidden') banner('Geräte: ' + e.message, 'bad'); }
+  }
+
+  function render() {
+    const conflicts = conflictIds(fixtures);
+    const used = [...new Set(fixtures.map((f) => f.universe))].sort((a, b) => a - b);
+    const shown = used.length ? used : [1];
+    $('#patchPlan').innerHTML = shown.map((u) => `<div class="uni"><span>Universe ${u}<br>${fixtures.filter((f) => f.universe === u).reduce((n, f) => n + f.channels, 0)}/512</span><div class="bar">${
+      fixtures.filter((f) => f.universe === u).map((f) => `<span class="seg ${conflicts.has(f.id) ? 'conflict' : ''}" title="${esc(f.name)}: ${f.address}–${f.address + f.channels - 1}"
+        style="left:${((f.address - 1) / 512) * 100}%;width:${(Math.max(1, f.channels) / 512) * 100}%">${esc(f.name)}</span>`).join('')}</div></div>`).join('');
+    $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => `<tr data-id="${f.id}" class="${conflicts.has(f.id) ? 'conflict' : ''}">
+      <td><input class="name" value="${esc(f.name)}" aria-label="Name"></td>
+      <td class="dev">${esc(f.manufacturer)} ${esc(f.model)}${f.mode ? ' · ' + esc(f.mode) : ''}</td>
+      <td>${f.universe}</td>
+      <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
+      <td>${f.channels}</td>
+      <td><button data-del="${f.id}" title="Gerät löschen">Löschen</button></td></tr>`).join('')
+      || '<tr><td colspan="6" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
+    $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
+  }
+
+  // ---------------------------------------------------------------- Tabelle: Name/Adresse ändern, löschen
+  $('#fxRows').addEventListener('change', async (e) => {
+    const tr = e.target.closest('tr[data-id]'); if (!tr) return;
+    const f = fixtures.find((x) => x.id === Number(tr.dataset.id)); if (!f) return;
+    const params = { id: f.id, rev: f.rev };
+    if (e.target.classList.contains('name')) params.name = e.target.value.trim();
+    if (e.target.classList.contains('addr')) params.address = Number(e.target.value);
+    try {
+      await api.call('fixture.update', params);
+    } catch (err) {
+      if (err.code === 'conflict' && params.address && confirm(`${err.message}.\nTrotzdem auf Adresse ${params.address} setzen?`)) {
+        try { await api.call('fixture.update', { ...params, rev: undefined, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
+      } else banner(err.message, 'bad');
+    }
+    load();
+  });
+  $('#fxRows').addEventListener('click', async (e) => {
+    const id = e.target.closest('button[data-del]')?.dataset.del; if (id === undefined) return;
+    const f = fixtures.find((x) => x.id === Number(id));
+    if (!confirm(`Gerät „${f?.name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).`)) return;
+    try { await api.call('fixture.remove', { id: Number(id) }); } catch (err) { banner(err.message, 'bad'); }
+    load();
+  });
+
+  // ---------------------------------------------------------------- Gerät hinzufügen
+  let chosen = null;  // { manufacturer, model, modes: [{name, channels}] } oder { generic: true }
+  let searchTimer = null;
+  function openAdd() {
+    chosen = null;
+    $('#faSearch').value = ''; $('#faHits').innerHTML = ''; $('#faChosen').textContent = 'Noch kein Gerät gewählt.';
+    $('#faMode').innerHTML = ''; $('#faName').value = ''; $('#faQty').value = 1; $('#faGap').value = 0; $('#faMsg').textContent = '';
+    $('#faUni').innerHTML = Array.from({ length: universes }, (_, i) => `<option value="${i + 1}">Universe ${i + 1}</option>`).join('');
+    $('#faChWrap').hidden = true;
+    $('#dlgFxAdd').showModal();
+    $('#faSearch').focus();
+    search('');
+  }
+  async function search(q) {
+    try {
+      const r = await api.call('library.search', { q, limit: 60 });
+      const generic = 'generic dimmer'.includes(q.toLowerCase().trim()) ? '<button type="button" data-generic="1"><b>Generic Dimmer</b> <small>einfache Dimmer, Kanalzahl frei</small></button>' : '';
+      $('#faHits').innerHTML = generic + r.items.map((i, n) => `<button type="button" data-hit="${n}"><b>${esc(i.model)}</b> <small>${esc(i.manufacturer)}${i.user ? ' · eigene' : ''}</small></button>`).join('')
+        + (r.total > r.items.length ? `<p class="muted small">${r.total} Treffer – Suche eingrenzen</p>` : '') + (r.total || generic ? '' : '<p class="muted small">Nichts gefunden.</p>');
+      $('#faHits').items = r.items;
+    } catch (e) { $('#faMsg').textContent = e.message; }
+  }
+  $('#faSearch').addEventListener('input', (e) => { clearTimeout(searchTimer); searchTimer = setTimeout(() => search(e.target.value), 200); });
+  $('#faHits').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    document.querySelectorAll('#faHits button').forEach((x) => x.classList.toggle('on', x === b));
+    if (b.dataset.generic) {
+      chosen = { generic: true, manufacturer: 'Generic', model: 'Generic Dimmer', modes: [] };
+      $('#faMode').innerHTML = '<option value="">–</option>'; $('#faChWrap').hidden = false;
+      $('#faChosen').textContent = 'Generic Dimmer';
+      if (!$('#faName').value) $('#faName').value = 'Dimmer';
+    } else {
+      const hit = $('#faHits').items[Number(b.dataset.hit)];
+      try {
+        const m = await api.call('library.modes', { manufacturer: hit.manufacturer, model: hit.model });
+        chosen = { manufacturer: m.manufacturer, model: m.model, modes: m.modes };
+        $('#faMode').innerHTML = m.modes.map((x) => `<option value="${esc(x.name)}">${esc(x.name)} (${x.channels} Kanäle)</option>`).join('');
+        $('#faChWrap').hidden = true;
+        $('#faChosen').textContent = `${m.manufacturer} ${m.model} · ${m.type}`;
+        if (!$('#faName').value) $('#faName').value = m.model;
+      } catch (err) { $('#faMsg').textContent = err.message; return; }
+    }
+    suggest();
+  });
+  const channelsOf = () => (chosen?.generic ? Math.max(1, Number($('#faChannels').value) || 1) : (chosen?.modes.find((x) => x.name === $('#faMode').value)?.channels || 1));
+  function suggest() {
+    if (!chosen) return;
+    const a = nextFreeAddress(fixtures, Number($('#faUni').value), channelsOf(), Math.max(1, Number($('#faQty').value) || 1), Math.max(0, Number($('#faGap').value) || 0));
+    if (a) { $('#faAddr').value = a; $('#faMsg').textContent = `Vorschlag: erste freie Adresse ${a}.`; $('#faMsg').className = 'small ok'; }
+    else { $('#faMsg').textContent = 'In diesem Universe ist dafür kein Platz mehr frei.'; $('#faMsg').className = 'small bad'; }
+  }
+  for (const id of ['#faMode', '#faUni', '#faQty', '#faGap', '#faChannels']) $(id).addEventListener('change', suggest);
+  $('#dlgFxAdd').addEventListener('close', async () => {
+    if ($('#dlgFxAdd').returnValue !== 'ok') return;
+    if (!chosen) { banner('Bitte zuerst ein Gerät aus der Liste wählen.', 'bad'); return; }
+    const params = { manufacturer: chosen.manufacturer, model: chosen.model, mode: $('#faMode').value, name: $('#faName').value.trim() || chosen.model,
+      universe: Number($('#faUni').value), address: Number($('#faAddr').value), quantity: Number($('#faQty').value) || 1, gap: Number($('#faGap').value) || 0 };
+    if (chosen.generic) params.channels = channelsOf();
+    try {
+      const r = await api.call('fixture.add', params);
+      banner(`${r.fixtures.length} Gerät${r.fixtures.length > 1 ? 'e' : ''} hinzugefügt.`); setTimeout(() => banner(''), 3000);
+    } catch (err) {
+      if (err.code === 'conflict' && confirm(`${err.message}:\n${(err.data?.conflicts || []).map((c) => `„${c.name}“ (${c.address})`).join(', ')}\nTrotzdem hinzufügen?`)) {
+        try { await api.call('fixture.add', { ...params, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
+      } else banner('Hinzufügen: ' + err.message, 'bad');
+    }
+    load();
+  });
+  $('#fxAdd').onclick = openAdd;
+
+  // ---------------------------------------------------------------- Unterbereiche
+  function showSub(name) {
+    sub = name;
+    for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
+    $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes';
+    if (name === 'scenes') scenes.show(); else load();
+  }
+  $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
+
+  api.on('fixture.list', () => { if (!$('#areaSetup').hidden) load(); });
+  api.on('fixture.changed', () => { if (!$('#areaSetup').hidden && sub === 'patch') load(); });
+
+  return {
+    show() { showSub(sub); },
+    refresh() { if (!$('#areaSetup').hidden) showSub(sub); },
+  };
+}

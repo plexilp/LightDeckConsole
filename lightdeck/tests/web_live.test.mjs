@@ -16,7 +16,14 @@ const BASE = process.env.LDC || 'http://127.0.0.1:9999';
 const ADMIN_PW = process.env.LDC_ADMIN_PASSWORD || 'ldc-test-admin';
 const shot = process.argv[2];
 const results = [];
-const step = async (name, fn) => { try { await fn(); results.push(true); console.log('✔', name); } catch (e) { results.push(false); console.log('✘', name, '\n   ', e.message.split('\n')[0]); } };
+let page = null;
+const step = async (name, fn) => {
+  try { await fn(); results.push(true); console.log('✔', name); } catch (e) {
+    results.push(false); console.log('✘', name, '\n   ', e.message.split('\n')[0]);
+    const f = `/tmp/ldc-fail-${results.length}.png`;
+    await page?.screenshot({ path: f }).then(() => console.log('    Bild:', f)).catch(() => {});
+  }
+};
 
 const browser = await puppeteer.launch({
   executablePath: process.env.LDC_CHROME || fileURLToPath(new URL('../dev/chromium-reap.sh', import.meta.url)), headless: true,
@@ -25,9 +32,11 @@ const browser = await puppeteer.launch({
   env: { ...process.env, LD_LIBRARY_PATH: `${R}/usr/lib/x86_64-linux-gnu:${R}/lib/x86_64-linux-gnu:${R}/usr/lib/x86_64-linux-gnu/pulseaudio:${R}/usr/lib/chromium`,
     FONTCONFIG_FILE: os.homedir() + '/chromeroot/fonts.conf' },
 });
-const page = await browser.newPage();
+page = await browser.newPage();
 await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
 const sleep = (t) => new Promise((r) => setTimeout(r, t));
+/** Feldwert setzen wie eine Eingabe (input + change), ersetzt den bisherigen Inhalt */
+const setVal = (sel, v) => page.$eval(sel, (e, val) => { e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -103,7 +112,7 @@ await step('Layout „Gottesdienst“ wählen, Sprachbefehl als Text', async () 
 await step('„Stimmung speichern“ legt eine Szene an und ins Layout, Rückgängig über das Menü', async () => {
   await page.evaluate(() => window.ldc.api.call('function.start', { id: window.ldc.st.show.functions.find((f) => f.type === 'scene').qlcFid }));
   await sleep(500);
-  const answers = (d) => (d.type() === 'prompt' ? d.accept('Test-Stimmung') : d.dismiss());
+  const answers = (d) => (d.type() === 'prompt' ? d.accept('Test-Stimmung') : d.dismiss()).catch(() => {});
   page.on('dialog', answers);
   const before = await page.evaluate(() => window.ldc.st.layouts[0].pages[0].items.length);
   await page.click('#tSnap');
@@ -150,6 +159,58 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
   await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: true }));
   await page.waitForFunction(() => document.querySelector('#diag li.bad')?.textContent.includes('Blackout'), { timeout: 3000 });
   await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: false }));
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse ändern, löschen', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 15, { timeout: 5000 });
+  await page.click('#fxAdd');
+  await page.waitForSelector('#dlgFxAdd[open]');
+  await page.type('#faSearch', 'generic dimmer');
+  await page.waitForSelector('#faHits button[data-generic]', { timeout: 3000 });
+  await page.click('#faHits button[data-generic]');
+  await setVal('#faName', 'Saallicht');
+  await setVal('#faQty', '2');
+  const addr = Number(await page.$eval('#faAddr', (e) => e.value));
+  assert.ok(addr > 1, 'freie Adresse vorgeschlagen: ' + addr);
+  await page.click('#faOk');
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 17, { timeout: 5000 });
+  const added = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => f.name.startsWith('Saallicht')).map((f) => f.address)));
+  assert.strictEqual(added.length, 2); assert.strictEqual(added[0], addr);
+  // Adresse in der Tabelle ändern
+  const id = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.name.startsWith('Saallicht')).id));
+  await page.$eval(`#fxRows tr[data-id="${id}"] input.addr`, (e) => { e.value = '500'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address === 500), { timeout: 5000, polling: 300 }, id);
+  // löschen (Rückfrage bestätigen)
+  const ok = (d) => d.accept().catch(() => {}); page.on('dialog', ok);
+  await page.click(`#fxRows button[data-del="${id}"]`);
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: 5000 });
+  page.off('dialog', ok);
+  assert.ok(await page.$eval('#patchPlan', (e) => e.querySelectorAll('.seg').length === 16));
+});
+
+await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert die Szene in der Engine', async () => {
+  await page.click('#setupNav button[data-sub="scenes"]');
+  await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: 5000 });
+  const ok = (d) => (d.type() === 'prompt' ? d.accept('Testszene') : d.accept()).catch(() => {}); page.on('dialog', ok);
+  await page.click('#scNew');
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Testszene', { timeout: 5000 });
+  page.off('dialog', ok);
+  const fxId = await page.$eval('#scAddFx', (s) => s.options[1].value);
+  await page.select('#scAddFx', fxId);
+  await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range]`, { timeout: 5000 });
+  await page.$eval(`.scfx[data-fx="${fxId}"] input[type=range]`, (r) => { r.value = '200'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  await sleep(600);
+  const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testszene')));
+  const vals = (await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id)).values;
+  assert.ok(vals.some((v) => v.fixture === Number(fxId) && v.channel === 0 && v.value === 200), JSON.stringify(vals));
+  // umbenennen und anspielen
+  await page.$eval('#scName', (e) => { e.value = 'Testszene 2'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith('Testszene 2')), { timeout: 5000 });
+  await page.click('#scPlay');
+  await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: 5000 }, sc.id);
+  await page.click('#scPlay');
   await page.click('#areas button[data-area="play"]');
 });
 
