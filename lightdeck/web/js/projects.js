@@ -93,6 +93,38 @@ export function mountProjects(ctx) {
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     } catch (e) { banner(e.message, 'bad'); }
   };
+  // Sicherung des Geräts (system.backup/restore): eine JSON-Datei mit allen Projekten, Definitionen, Einstellungen
+  $('#pjBackup').onclick = async () => {
+    try {
+      const b = await api.call('system.backup');
+      if (b.modified && !confirm('Das geöffnete Projekt hat ungespeicherte Änderungen – die sind nicht in der Sicherung. Trotzdem sichern?')) return;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
+      a.download = `lightdeck-sicherung-${b.device || 'geraet'}-${new Date().toISOString().slice(0, 10)}.json`;
+      document.body.append(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+      banner(`Sicherung erstellt: ${b.projects.length} Projekte, ${b.fixtureDefinitions.length} eigene Gerätedefinitionen.`); setTimeout(() => banner(''), 4000);
+    } catch (e) { banner(e.message, 'bad'); }
+  };
+  $('#pjRestore').onclick = () => $('#pjRestoreFile').click();
+  $('#pjRestoreFile').addEventListener('change', async (e) => {
+    const file = e.target.files[0]; e.target.value = '';
+    if (!file) return;
+    let b;
+    try { b = JSON.parse(await file.text()); } catch (_) { banner('Die Datei ist keine Sicherung von LightDeck Console.', 'bad'); return; }
+    if (b?.format !== 'lightdeck-backup') { banner('Die Datei ist keine Sicherung von LightDeck Console.', 'bad'); return; }
+    if (!confirm(`Sicherung vom ${new Date(b.created).toLocaleString('de-DE')} (${b.device || '?'}) einspielen?\n`
+      + `${b.projects.length} Projekte, ${b.fixtureDefinitions.length} eigene Gerätedefinitionen${b.autostart ? `, Start-Projekt „${b.autostart}“` : ''}.`)) return;
+    const overwrite = confirm('Projekte und Definitionen mit gleichem Namen überschreiben?\nOK = überschreiben (der bisherige Stand bleibt als Version), Abbrechen = vorhandene behalten.');
+    try {
+      const r = await api.call('system.restore', { backup: b, overwrite });
+      banner(`Eingespielt: ${r.projects.written.length} Projekte, ${r.fixtureDefinitions.written.length} Gerätedefinitionen`
+        + (r.projects.skipped.length ? ` · behalten: ${r.projects.skipped.join(', ')}` : '') + '.');
+      setTimeout(() => banner(''), 6000);
+      render();
+    } catch (err) { banner(err.message, 'bad'); }
+  });
+
   $('#pjUpload').onclick = () => $('#pjFile').click();
   $('#pjFile').addEventListener('change', async (e) => {
     const file = e.target.files[0]; e.target.value = '';

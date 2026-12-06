@@ -430,7 +430,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
-        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
+        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
@@ -464,7 +464,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 
 QStringList LdcApi::methodNames() const
 {
-    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "auth.whoami", "auth.login", "auth.logout",
+    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.backup", "system.restore", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
@@ -499,6 +499,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra", "schedule.fired" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
+    if (method == "system.backup" || method == "system.restore")
+        return dispatchBackup(client, method, params, errCode, errMsg);
     if (method == "system.log")
     {
         // Neustart möglich, wenn ein Dienst (systemd/Docker) das Programm danach wieder startet
@@ -2324,7 +2326,7 @@ QString LdcApi::logDetail(const QString &method, const QJsonObject &params) cons
     }
     QJsonObject p = params;
     for (const QString &k : params.keys())
-        if (k.contains("password", Qt::CaseInsensitive) || k.contains("pin", Qt::CaseInsensitive) || k == "xml" || k == "token")
+        if (k.contains("password", Qt::CaseInsensitive) || k.contains("pin", Qt::CaseInsensitive) || k == "xml" || k == "token" || k == "backup")
             p.insert(k, QStringLiteral("…"));
         else if (params.value(k).isArray() && params.value(k).toArray().size() > 8)
             p.insert(k, QStringLiteral("[%1 Einträge]").arg(params.value(k).toArray().size()));

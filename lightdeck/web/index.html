@@ -417,6 +417,9 @@
         <small class="muted" id="pjAutosaveInfo"></small></div>
       <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button>
         <input type="file" id="pjFile" accept=".qxw,application/xml,text/xml" hidden></div>
+      <div class="row" data-role="admin"><button type="button" id="pjBackup" title="Alle Projekte, Start-Projekt, eigene Gerätedefinitionen und Einstellungen in einer Datei">⬇ Sicherung des Geräts</button>
+        <button type="button" id="pjRestore">⬆ Sicherung einspielen …</button><input type="file" id="pjRestoreFile" accept=".json,application/json" hidden>
+        <small class="muted">ohne Passwörter und PINs</small></div>
       <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues leeres Projekt</button><span class="grow"></span><button value="cancel">Schließen</button></div>
     </form>
   </dialog>

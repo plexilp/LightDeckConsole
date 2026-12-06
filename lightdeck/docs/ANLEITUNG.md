@@ -65,6 +65,8 @@ Version erhalten (bis zu 20). Mit **als Start-Projekt** wird das Projekt beim Ho
 
 **Ausdrucken:** ☰ › „🖨 Drucken / PDF“ öffnet eine Druckansicht mit Patchliste, Gruppen und Abläufen samt Notizen. Im Druckdialog des Browsers lässt sie sich auch „Als PDF speichern“.
 
+**Sicherung:** ☰ › Projekte › „⬇ Sicherung des Geräts“ lädt alle Projekte, das Start-Projekt, eigene Gerätedefinitionen und Einstellungen in eine Datei. Auf einem neuen Pi mit „⬆ Sicherung einspielen“ zurückholen. Passwörter und PINs sind nicht enthalten – die danach neu setzen.
+
 **Automatisch speichern:** Ein Projekt mit Namen wird bei Änderungen alle 5 Minuten gespeichert (einstellbar unter ☰ › Projekte, auch „aus“). Ist es das Start-Projekt, startet der Pi nach einem Stromausfall mit diesem Stand.
 
 ## 7. Rollen, PINs und Gastzugang

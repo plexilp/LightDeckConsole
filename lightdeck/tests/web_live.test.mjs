@@ -8,6 +8,7 @@ import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import assert from 'node:assert';
 import os from 'node:os';
+import fs from 'node:fs';
 const require = createRequire(import.meta.url);
 // puppeteer-core: aus lightdeck/tests/node_modules (npm ci), sonst aus ~/chromeroot
 let puppeteer;
@@ -709,6 +710,30 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   dialogAnswer = {};
   assert.strictEqual((await page.evaluate(() => window.ldc.api.call('project.info'))).name, 'Unsere Kirche');
   await page.waitForFunction((n) => window.ldc.st.show.fixtures.length === n, { timeout: T(8000) }, nFx);
+});
+
+await step('Sicherung des Geräts herunterladen und wieder einspielen', async () => {
+  await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open] #pjBackup');
+  const json = await page.evaluate(async () => {
+    let blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { blob = b; return orig.call(URL, b); };
+    document.querySelector('#pjBackup').click();
+    for (let i = 0; i < 50 && !blob; i++) await new Promise((r) => setTimeout(r, 100));
+    URL.createObjectURL = orig;
+    return blob ? blob.text() : '';
+  });
+  const b = JSON.parse(json);
+  assert.ok(b.projects.some((p) => p.name === 'Unsere Kirche'), 'Projekt in der Sicherung');
+  // als anderes Projekt wieder einspielen (Datei hochladen, Rückfragen bestätigen)
+  b.projects = [{ name: 'Kirche aus Sicherung', xml: b.projects.find((p) => p.name === 'Unsere Kirche').xml }]; b.autostart = null;
+  const file = `/tmp/ldc-sicherung-${process.pid}.json`;
+  fs.writeFileSync(file, JSON.stringify(b));
+  dialogAnswer = {};
+  const input = await page.$('#pjRestoreFile');
+  await input.uploadFile(file);
+  await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((x) => x.textContent === 'Kirche aus Sicherung'), { timeout: T(8000) });
+  fs.unlinkSync(file);
+  await page.evaluate(() => document.querySelector('#dlgProjects').close());
 });
 
 await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang abschalten', async () => {

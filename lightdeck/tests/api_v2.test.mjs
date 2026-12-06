@@ -739,6 +739,29 @@ await step('Kanaltest (absolute Adresse, auch ohne Gerät) und Lampe blinken las
   assert.ok(!(await a.call('engine.get')).result.overrides.some((k) => k.startsWith('identify-')));
 });
 
+await step('Sicherung: Projekte, Start-Projekt, eigene Gerätedefinitionen; Wiederherstellen ohne/mit Überschreiben', async () => {
+  assert.strictEqual((await a.call('project.save', { name: 'Sicherungstest' })).result.saved, true);
+  await a.call('project.autostart.set', { name: 'Sicherungstest' });
+  const b = (await a.call('system.backup')).result;
+  assert.strictEqual(b.format, 'lightdeck-backup');
+  assert.ok(b.projects.some((p) => p.name === 'Sicherungstest' && p.xml.includes('<Workspace')), 'Projekt enthalten');
+  assert.strictEqual(b.autostart, 'Sicherungstest');
+  assert.ok(b.fixtureDefinitions.some((d) => d.filename === 'ldc-test.qxf'), 'eigene Definition enthalten');
+  assert.ok(!JSON.stringify(b).includes(ADMIN_PW), 'keine Zugänge');
+  // ohne Überschreiben: vorhandene bleiben
+  const r1 = (await a.call('system.restore', { backup: b })).result;
+  assert.ok(r1.projects.skipped.includes('Sicherungstest') && r1.projects.written.length === 0, JSON.stringify(r1));
+  // umbenannt einspielen = neues Projekt
+  const b2 = { ...b, projects: [{ name: 'Aus Sicherung', xml: b.projects.find((p) => p.name === 'Sicherungstest').xml }], autostart: 'Aus Sicherung' };
+  const r2 = (await a.call('system.restore', { backup: b2 })).result;
+  assert.deepStrictEqual(r2.projects.written, ['Aus Sicherung']); assert.strictEqual(r2.autostart, 'Aus Sicherung');
+  assert.ok((await a.call('project.files.list')).result.files.some((f) => f.name === 'Aus Sicherung' && f.autostart));
+  const r3 = (await a.call('system.restore', { backup: b2, overwrite: true })).result;
+  assert.deepStrictEqual(r3.projects.written, ['Aus Sicherung']);
+  assert.strictEqual((await a.call('system.restore', { backup: { format: 'x' } })).error.code, 'invalid');
+  await a.call('project.autostart.set', { name: null });
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');
