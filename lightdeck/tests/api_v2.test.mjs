@@ -168,7 +168,9 @@ await step('Eigene Projektdaten <LightDeck>: setzen, Ereignis, Export und Wieder
 await step('Geräte, Gerätedefinition aus der Bibliothek, Intensität einer Funktion', async () => {
   const fx = (await a.call('fixture.list')).result;
   assert.deepStrictEqual(fx.map((f) => [f.id, f.name, f.manufacturer, f.model, f.universe, f.address, f.channels]), [[0, 'Lampe', 'Generic', 'Generic', 1, 1, 3]]);
-  const def = await a.call('library.definition.get', { manufacturer: 'EuroLite', model: 'LED Super Strobe ABL' });
+  // Herstellername: in der installierten Bibliothek aus FixturesMap.xml („Eurolite“), in der Benutzerbibliothek aus der Datei („EuroLite“)
+  let def = await a.call('library.definition.get', { manufacturer: 'Eurolite', model: 'LED Super Strobe ABL' });
+  if (def.error) def = await a.call('library.definition.get', { manufacturer: 'EuroLite', model: 'LED Super Strobe ABL' });
   if (process.env.LDC_EXPECT_LIBRARY === '1' || !def.error) assert.match(def.result?.xml || JSON.stringify(def), /<FixtureDefinition[\s\S]*LED Super Strobe ABL/);
   else console.log('    (Gerätebibliothek lokal nicht vorhanden – übersprungen)');
   assert.strictEqual((await a.call('library.definition.get', { manufacturer: 'Gibt', model: 'Esnicht' })).error.code, 'notfound');
