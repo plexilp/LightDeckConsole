@@ -19,7 +19,7 @@ body.readonly .pads .pad { cursor: default; }
 
 /* Bereiche */
 .areas { display: flex; gap: 4px; background: var(--panel); border: 1px solid var(--line); border-radius: 999px; padding: 3px; }
-.areas button { background: none; border: 0; padding: 6px 14px; border-radius: 999px; color: var(--muted); min-height: 32px; }
+.areas button { background: none; border: 0; padding: 6px 14px; border-radius: 999px; color: var(--muted); min-height: 40px; }
 .areas button.on { background: #222836; color: var(--text); }
 .area { display: flex; flex-direction: column; gap: 12px; min-height: 0; flex: 1; }
 .area[hidden] { display: none; }
@@ -66,7 +66,14 @@ body.area-live .stagebox { height: 46vh; }
 .lamp b { font-weight: 600; font-size: 13px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .lamp small { color: var(--muted); font-size: 11px; }
 @media (max-aspect-ratio: 1/1), (max-width: 640px) {
-  .areas { order: 2; width: 100%; justify-content: space-between; } .areas button { flex: 1; }
+  /* Handy: Bereiche als Tabs unten (Konzept 5.1), Daumen-erreichbar, mind. 48 px */
+  .areas { position: fixed; left: 0; right: 0; bottom: 0; z-index: 30; border-radius: 0; border-width: 1px 0 0; padding: 4px 6px calc(4px + env(safe-area-inset-bottom));
+    background: rgba(16,18,24,.96); backdrop-filter: blur(6px); }
+  .areas button { flex: 1; min-height: 48px; border-radius: 12px; font-size: 15px; }
+  body { padding-bottom: calc(60px + env(safe-area-inset-bottom)); }
+  .tools { flex-wrap: wrap; width: 100%; }
+  .tools > button, .tools > a { min-height: 40px; }
+  .menu { left: 14px; right: 14px; top: auto; }
   .cuebig, .liveside { grid-template-columns: 1fr; }
   .cuecard b { font-size: 22px; }
 }

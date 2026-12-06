@@ -452,6 +452,12 @@ reine Umsetzung, ohne Wartezeiten auf Tests am echten Pi.
 | 1 | `/api/v2` mit Anfrage/Antwort, Ereignissen, Abos; `system.*`, `function.list/get/start/stop/toggle/stopAll`, `engine.*`, `universe.*` (gedrosselt, nur Änderungen), `project.info/export/save`, `project.extra.*` mit `<LightDeck>`-Abschnitt; neue Anmeldung (4.3). Test `lightdeck/tests/api_v2.test.mjs` (17 Prüfungen) läuft auch in der CI gegen das Paket. Langsame Browser: Universe-Stände werden übersprungen, solange ihr Sendepuffer über 256 KB liegt. API-v2-Nachrichten landen nicht im Protokoll. **Noch nicht:** Revisionen/Konflikte (kommen mit den ersten Schreib-Methoden in 3a). |
 | 2 | **in Arbeit.** `/app/` = Oberfläche „Bedienen & Live“ aus dem DMX Simulator (Module unverändert in `lightdeck/web/sim/`, MIT), Daten über API v2: Pads, Layouts (im Projekt), Master, Blackout, Alles aus, Fader für Funktionen (`function.intensity.set`), Sprach-/Textbefehle, Raumbild mit echten Ausgangswerten, Anmeldung (PIN/Konto), Import von Simulator-Shows (`library.definition.store`, `project.import`). Bereiche **Bedienen**, **Ablauf** (Cue-Liste über `cue.*`: Jetzt/Als Nächstes groß, Notizen, Weiter/Zurück/Sprung, Bild ↑/↓ für Präsentations-Fernbedienungen) und **Live** (Hinweise: Blackout, Master, dunkler Ausgang, Adresskonflikte; was läuft mit Stopp; Lampenliste mit Farbe/Helligkeit, Filter nach Gruppe). Abnahmetest „Unsere Kirche“ im Browser grün (`lightdeck/tests/web_live.test.mjs`, 9 Prüfungen). **Offen:** Fader für Lampen/Gruppen und „Stimmung speichern“ (brauchen Kanal- bzw. Szenen-Schreibzugriff, kommen mit 3a), Kanalmonitor, Hinweis „Ausgang nicht verbunden“ (braucht `io.*`, Phase 6), Kiosk-Modus. |
 
+**Abgleich mit den Leitlinien (5.1), Stand 2026-12-06:**
+- erfüllt: echter Zustand über Ereignisse, Blackout/Alles aus immer sichtbar, Rückfrage beim Import, kein Build-Schritt, Rollen in der Oberfläche,
+  Handy mit Tabs unten (mind. 48 px).
+- offen: **Übersetzbarkeit** (Texte stehen noch fest im Code; vor einem Upstream-Angebot Pflicht), **Seitenleiste** für Tablet/PC (lohnt ab mehr
+  Bereichen, Phase 3), **Rückgängig** (mit Tardis in 3a), Barrierefreiheit prüfen (ARIA, Tastatur).
+
 ---
 
 ## 11. Tests
