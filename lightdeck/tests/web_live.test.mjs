@@ -357,6 +357,30 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspielen', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="matrix"]');
+  dialogAnswer = { prompt: 'Testmuster' };
+  await page.waitForFunction(() => document.querySelector('#mxList li'), { timeout: 10000 });
+  await page.click('#mxNew');
+  await page.waitForFunction(() => document.querySelector('#mxName')?.value === 'Testmuster', { timeout: 10000 })
+    .catch(async (e) => { console.log('    DEBUG', await page.$eval('#banner', (b) => b.textContent)); throw e; });
+  dialogAnswer = {};
+  const opts = await page.$$eval('#mxAlgo option', (l) => l.map((o) => o.value));
+  const algo = opts.includes('Even/Odd') ? 'Even/Odd' : opts[1];
+  await page.select('#mxAlgo', algo);
+  await page.waitForFunction((x) => document.querySelector('#mxAlgo')?.value === x, { timeout: 5000 }, algo);
+  await page.$eval('#mxEdit input[data-color="0"]', (e) => { e.value = '#00ff00'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelector('#mxEdit input[data-color="0"]')?.value === '#00ff00', { timeout: 5000 });
+  const id = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testmuster').id));
+  const m = await page.evaluate((i) => window.ldc.api.call('matrix.get', { id: i }), id);
+  assert.deepStrictEqual([m.algorithm, m.colors[0]], [algo, '#00ff00']);
+  await page.click('#mxPlay');
+  await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: 5000 }, id);
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.click('#setupNav button[data-sub="io"]');

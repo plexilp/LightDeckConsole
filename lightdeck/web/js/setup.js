@@ -1,6 +1,7 @@
 // LightDeck Console – Bereich „Einrichten“ (ab Techniker): Geräte (Patch) und Szenen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: library.search/modes, fixture.list/add/update/remove, scene.*.
 import { mountScenes } from './scenes.js';
+import { mountMatrix } from './matrix.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -37,6 +38,7 @@ export function mountSetup(ctx) {
   let universes = 1;
   let sub = 'patch';
   const scenes = mountScenes(ctx);
+  const matrix = mountMatrix(ctx);
 
   async function load() {
     try {
@@ -180,8 +182,9 @@ export function mountSetup(ctx) {
     sub = name;
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
-    $('#setupIo').hidden = name !== 'io';
-    if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') loadIo(); else load();
+    $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
+    if (name === 'matrix') matrix.show();
+    else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') loadIo(); else load();
   }
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
 

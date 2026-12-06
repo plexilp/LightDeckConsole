@@ -522,6 +522,7 @@ await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern,
   const g = (await a.call('group.create', { name: 'Bar', fixtures: fx })).result;
   const m = (await a.call('matrix.create', { name: 'Lauf', group: g.id, algorithm: 'One By One', colors: ['#ff0000', null], controlMode: 4 })).result;
   assert.deepStrictEqual([m.group, m.algorithm, m.colors[0], m.controlMode], [g.id, 'One By One', '#ff0000', 4]);
+  assert.strictEqual(m.dimmerControl, true, 'neue Muster steuern den Dimmer mit');
   assert.ok(Array.isArray(m.properties));
   const withProps = algos.find((x) => x.name === 'Stripes') ? 'Stripes' : null;
   if (withProps) {

@@ -114,6 +114,8 @@ QJsonValue LdcApi::dispatchMatrix(const QString &method, const QJsonObject &para
             return fail("failed", "RGB-Matrix konnte nicht angelegt werden");
         QVariantMap r2;
         emit requestAppAction("function.rename", QVariantMap{ { "id", m->id() }, { "name", name } }, r2);
+        // Lampen mit Dimmer-Kanal blieben sonst dunkel (das Muster schreibt nur die Farbkanäle)
+        m->setDimmerControl(true);
     }
     else
     {
