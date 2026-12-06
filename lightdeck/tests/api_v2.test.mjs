@@ -791,6 +791,7 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
   for (let i = 0; i < 6 && !info; i++) info = await a.call('system.info').catch(() => null);
   console.log(`    (Antwort nach zu großer Nachricht: ${Date.now() - t0} ms)`);
   assert.strictEqual(info?.result?.name, 'LightDeck Console', 'Server antwortet weiter');
+  assert.ok(Date.now() - t0 < 10000, 'Server darf durch eine zu große Nachricht nicht blockieren');
 });
 
 await step('Alte API v1 antwortet weiter (und bekommt keine v2-Nachrichten)', async () => {

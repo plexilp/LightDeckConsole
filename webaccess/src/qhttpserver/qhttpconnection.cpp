@@ -404,6 +404,14 @@ void QHttpConnection::slotWebSocketNewConnection()
         {
             m_webSocket->setMaxAllowedIncomingMessageSize(16 * 1024 * 1024);
             m_webSocket->setMaxAllowedIncomingFrameSize(16 * 1024 * 1024);
+            // zu große Nachricht: Qt schließt höflich und liest bis dahin weiter alles ein, was der Absender schickt
+            // (unter Windows blockierte das den Server fast eine Minute) – stattdessen sofort hart trennen
+            QWebSocket *ws = m_webSocket;
+            connect(ws, &QWebSocket::stateChanged, this, [ws](QAbstractSocket::SocketState state)
+            {
+                if (state == QAbstractSocket::ClosingState && ws->closeCode() == QWebSocketProtocol::CloseCodeTooMuchData)
+                    QMetaObject::invokeMethod(ws, &QWebSocket::abort, Qt::QueuedConnection);
+            });
         }
 
         connect(m_webSocket, SIGNAL(textMessageReceived(const QString&)),
