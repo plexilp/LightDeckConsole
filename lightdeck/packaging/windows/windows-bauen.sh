@@ -42,7 +42,11 @@ if [ -z "${QTDIR:-}" ]; then
   if [ ! -x "$QTDIR/bin/qmake.exe" ] && [ ! -x "$QTDIR/bin/qtpaths.exe" ]; then
     VENV="$HOME/.ldc-aqt"
     [ -d "$VENV" ] || python -m venv "$VENV"
-    PY=$(ls "$VENV"/bin/python* "$VENV"/Scripts/python.exe 2>/dev/null | head -1)
+    PY=""
+    for c in "$VENV/bin/python.exe" "$VENV/bin/python" "$VENV/bin/python3" "$VENV/Scripts/python.exe"; do
+      [ -x "$c" ] && { PY="$c"; break; }
+    done
+    [ -n "$PY" ] || die "Python in $VENV nicht gefunden"
     "$PY" -m pip install -q --upgrade aqtinstall
     "$PY" -m aqt install-qt windows desktop "$QT_VERSION" win64_llvm_mingw \
       -m qt3d qtimageformats qtmultimedia qtserialport qtwebsockets -O "$HOME/qt"
