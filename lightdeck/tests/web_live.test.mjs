@@ -11,7 +11,8 @@ import os from 'node:os';
 const require = createRequire(import.meta.url);
 // puppeteer-core: aus lightdeck/tests/node_modules (npm ci), sonst aus ~/chromeroot
 let puppeteer;
-try { puppeteer = require('puppeteer-core'); } catch (_) { puppeteer = require((process.env.PUPPETEER_DIR || os.homedir() + '/chromeroot/tools/node_modules') + '/puppeteer-core'); }
+// import() statt require: puppeteer-core ist ein ES-Modul (require geht damit erst ab Node 22, die CI hat Node 18)
+try { puppeteer = (await import('puppeteer-core')).default; } catch (_) { puppeteer = require((process.env.PUPPETEER_DIR || os.homedir() + '/chromeroot/tools/node_modules') + '/puppeteer-core'); }
 const R = os.homedir() + '/chromeroot/root';
 
 const BASE = process.env.LDC || 'http://127.0.0.1:9999';
