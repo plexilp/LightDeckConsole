@@ -116,28 +116,40 @@ jobs:
           makensis -X'SetCompressor /FINAL lzma' -DLDC_SRC="$(cygpath -w "$WS")" -DLDC_VERSION="$LDC_VERSION" lightdeck-console.nsi
           mkdir -p "$WS/dist" && mv LightDeck-Console-*.exe "$WS/dist/" && ls -l "$WS/dist"
 
-      - name: Installer still installieren und ohne Fenster testen
+      - uses: actions/upload-artifact@v4
+        with:
+          name: lightdeck-console-windows-x64
+          path: dist/*.exe
+          retention-days: 30
+
+      - name: Installer still installieren
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $inst = (Get-ChildItem dist\LightDeck-Console-*.exe | Select-Object -First 1).FullName
+          Write-Host "Installiere $inst"
+          $p = Start-Process -FilePath $inst -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(300000)) { Get-Process | Sort-Object CPU -Descending | Select-Object -First 25 | Format-Table -AutoSize; throw 'Installer hängt' }
+          Write-Host "Installer beendet mit Code $($p.ExitCode)"
+          Get-ChildItem "$env:LOCALAPPDATA\Programs\LightDeck Console" | Select-Object -First 40 | Format-Table Name, Length
+
+      - name: Ohne Fenster starten und testen
         shell: bash
         timeout-minutes: 30
         run: |
-          INST=$(ls dist/LightDeck-Console-*.exe)
-          "$INST" /S
           APPDIR="$LOCALAPPDATA/Programs/LightDeck Console"
           ls "$APPDIR" | head -30
           test -f "$APPDIR/Web/lightdeck/index.html"
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
           export LDC_ADMIN_PASSWORD=ci-test-admin-pw LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500
           "$APPDIR/qlcplus5.exe" --web --no3d > qlc.log 2>&1 &
-          for i in $(seq 1 120); do curl -sf http://127.0.0.1:9999/app/ > app.html && break; sleep 1; done
+          echo "gestartet, warte auf die Weboberfläche …"
+          for i in $(seq 1 120); do curl -sf -m 5 http://127.0.0.1:9999/app/ > app.html && break; sleep 1; done
           grep -qi "<html" app.html || { echo "Weboberfläche /app/ antwortet nicht"; tail -80 qlc.log; exit 1; }
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9999/)" = 401
           cd lightdeck/tests && npm ci --no-audit --no-fund
-          if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; exit 1; fi
+          if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           node web_import.test.mjs
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
+          taskkill //im qlcplus5.exe //f || true
 
-      - uses: actions/upload-artifact@v4
-        with:
-          name: lightdeck-console-windows-x64
-          path: dist/*.exe
-          retention-days: 30
