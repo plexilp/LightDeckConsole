@@ -297,6 +297,48 @@ await step('Einrichten: Szene anlegen, Werte ändern, aufnehmen, umbenennen, lö
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Patch: Bibliothek durchsuchen, Geräte anlegen/verschieben/umbenennen/löschen, Konflikte, Rückgängig', async () => {
+  await a.call('subscribe', { topics: ['fixtures'] });
+  // Bibliothek
+  const hits = (await a.call('library.search', { q: 'super strobe abl' })).result;
+  assert.ok(hits.total >= 1, JSON.stringify(hits));
+  const lib = hits.items.find((i) => i.model === 'LED Super Strobe ABL');
+  const modes = (await a.call('library.modes', { manufacturer: lib.manufacturer, model: lib.model })).result;
+  assert.deepStrictEqual(modes.modes.slice(0, 2), [{ name: '7 Channel', channels: 7 }, { name: '13 Channel', channels: 13 }]);
+  // anlegen: Konflikt mit „Lampe“ (Kanal 1–3) wird gemeldet
+  a.events.length = 0;
+  const c = await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '7 Channel', name: 'Strobe', universe: 1, address: 2 });
+  assert.strictEqual(c.error.code, 'conflict'); assert.strictEqual(c.error.data.conflicts[0].name, 'Lampe');
+  const add = (await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '7 Channel', name: 'Strobe', universe: 1, address: 10 })).result;
+  assert.deepStrictEqual(add.fixtures.map((f) => [f.name, f.address, f.channels]), [['Strobe', 10, 7]]);
+  assert.ok(await a.until((e) => e.event === 'fixture.list'), 'Ereignis fixture.list');
+  // mehrere Dimmer mit Abstand
+  const dims = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Dimmer', universe: 1, address: 20, channels: 2, quantity: 3, gap: 1 })).result;
+  assert.deepStrictEqual(dims.fixtures.map((f) => [f.address, f.channels]), [[20, 2], [23, 2], [26, 2]]);
+  // verschieben mit Konflikt, dann frei; umbenennen; Revision
+  const strobe = add.fixtures[0];
+  assert.strictEqual((await a.call('fixture.update', { id: strobe.id, address: 21 })).error.code, 'conflict');
+  const up = (await a.call('fixture.update', { id: strobe.id, rev: strobe.rev, address: 40, name: 'Strobe Bühne' })).result;
+  assert.deepStrictEqual([up.address, up.name], [40, 'Strobe Bühne']);
+  assert.ok(up.rev > strobe.rev, 'Revision steigt');
+  assert.strictEqual((await a.call('fixture.update', { id: strobe.id, rev: strobe.rev, name: 'X' })).error.code, 'conflict', 'alte Revision');
+  assert.strictEqual((await a.call('fixture.update', { id: strobe.id, name: 'Lampe' })).error.code, 'invalid', 'Name vergeben');
+  // Szene mit dem Strobe, dann Gerät löschen: Szenenwerte verschwinden mit (FixtureManager), Rückgängig holt beides zurück
+  const sc = (await a.call('scene.create', { name: 'Blitz', values: [{ fixture: strobe.id, channel: 0, value: 255 }] })).result;
+  assert.deepStrictEqual((await a.call('fixture.remove', { id: strobe.id })).result, { id: strobe.id, deleted: true });
+  assert.deepStrictEqual((await a.call('scene.get', { id: sc.id })).result.values, [], 'Werte des gelöschten Geräts entfernt');
+  assert.deepStrictEqual((await a.call('fixture.list')).result.map((f) => f.name).sort(), ['Dimmer [3]', 'Dimmer [4]', 'Dimmer [5]', 'Lampe'], 'nur das gewünschte Gerät gelöscht');
+  await a.call('project.undo'); await sleep(400);
+  assert.strictEqual((await a.call('fixture.list')).result.find((f) => f.id === strobe.id)?.name, 'Strobe Bühne', 'Gerät wieder da');
+  assert.deepStrictEqual((await a.call('scene.get', { id: sc.id })).result.values, [{ fixture: strobe.id, channel: 0, value: 255 }], 'Szenenwert wieder da');
+  // ungültige Eingaben
+  assert.strictEqual((await a.call('fixture.add', { manufacturer: 'Gibt', model: 'Nicht', mode: 'x', name: 'a', universe: 1, address: 1 })).error.code, 'notfound');
+  assert.strictEqual((await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '7 Channel', name: 'a', universe: 1, address: 510 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '7 Channel', name: 'a', universe: 9, address: 1 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('fixture.remove', { id: 999 })).error.code, 'notfound');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

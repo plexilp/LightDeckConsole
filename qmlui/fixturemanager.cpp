@@ -683,30 +683,34 @@ void FixtureManager::setItemRoleData(int itemID, int index, QString role, QVaria
     }
 
     // now reconstruct the item path and change the role of the tree model
-    QString path;
-    QString fxName = fixture->name();
-    QStringList uniNames = m_doc->inputOutputMap()->universeNames();
-    int roleIndex = m_fixtureTree->roleIndex(role);
-    if (linkedIndex)
-        fxName = m_monProps->fixtureName(fixtureID, headIndex, linkedIndex);
-
-    if (index == -1)
+    // LightDeck Console: the tree exists only once the UI has shown it (not when headless or driven by the web API)
+    if (m_fixtureTree != nullptr)
     {
-        // change happened on a fixture node
-        path = QString("%1%2%3").arg(uniNames.at(fixture->universe()))
-                                .arg(TreeModel::separator()).arg(fxName);
-    }
-    else
-    {
-        // change happened on a channel node
-        path = QString("%1%2%3%2%4").arg(uniNames.at(fixture->universe()))
-                                    .arg(TreeModel::separator()).arg(fxName)
-                                    .arg(channel->name());
-    }
+        QString path;
+        QString fxName = fixture->name();
+        QStringList uniNames = m_doc->inputOutputMap()->universeNames();
+        int roleIndex = m_fixtureTree->roleIndex(role);
+        if (linkedIndex)
+            fxName = m_monProps->fixtureName(fixtureID, headIndex, linkedIndex);
 
-    //qDebug() << "Path" << path << ", role index" << roleIndex;
+        if (index == -1)
+        {
+            // change happened on a fixture node
+            path = QString("%1%2%3").arg(uniNames.at(fixture->universe()))
+                                    .arg(TreeModel::separator()).arg(fxName);
+        }
+        else
+        {
+            // change happened on a channel node
+            path = QString("%1%2%3%2%4").arg(uniNames.at(fixture->universe()))
+                                        .arg(TreeModel::separator()).arg(fxName)
+                                        .arg(channel->name());
+        }
 
-    m_fixtureTree->setItemRoleData(path, value, roleIndex);
+        //qDebug() << "Path" << path << ", role index" << roleIndex;
+
+        m_fixtureTree->setItemRoleData(path, value, roleIndex);
+    }
 
     if (m_applyToSameType == false || m_isUpdating == true)
         return;

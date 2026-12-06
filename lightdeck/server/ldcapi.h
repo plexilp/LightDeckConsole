@@ -32,6 +32,7 @@
 class Doc;
 class Function;
 class Chaser;
+class Fixture;
 class VirtualConsole;
 class SimpleDesk;
 class QHttpConnection;
@@ -105,6 +106,7 @@ private slots:
     void slotDocLoaded();
     void slotChaserStepChanged(int index);
     void slotFunctionChanged(quint32 id);
+    void slotFixtureChanged(quint32 id);
 
 private:
     struct Client
@@ -133,6 +135,11 @@ private:
     void watchChaser(Function *f);
     QJsonObject sceneJson(const Function *f) const;
     bool checkRev(const QJsonObject &params, quint32 id, QString &errCode, QString &errMsg) const;
+    QJsonValue dispatchPatch(Client &client, const QString &method, const QJsonObject &params,
+                             QString &errCode, QString &errMsg);
+    /** belegte Kanäle prüfen: Liste der Geräte, die sich mit [address, address+channels) in universe überschneiden */
+    QJsonArray addressConflicts(quint32 universe, quint32 address, quint32 channels, quint32 ignoreFixture) const;
+    QJsonObject fixtureJson(const Fixture *fx) const;
     QJsonValue dispatchEdit(Client &client, const QString &method, const QJsonObject &params,
                             QString &errCode, QString &errMsg);
     QJsonObject projectInfo() const;
@@ -153,6 +160,8 @@ private:
     QHash<quint32, qreal> m_intensity;         ///< Funktion → gesetzte Intensität
     QHash<quint32, quint32> m_rev;             ///< Funktion → Revision (steigt bei jeder Änderung, Konfliktschutz)
     QSet<quint32> m_changedPending;            ///< function.changed schon vorgemerkt
+    QHash<quint32, quint32> m_fxRev;           ///< Gerät → Revision
+    QSet<quint32> m_fxChangedPending;          ///< fixture.changed schon vorgemerkt
     QSet<quint32> m_universeDirty;
     QTimer m_flushTimer;
 };

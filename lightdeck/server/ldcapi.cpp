@@ -69,6 +69,15 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::cleared, this, [this]() { m_intensityOverride.clear(); m_intensity.clear(); });
     for (Function *f : m_doc->functions())
         watchChaser(f);
+    auto watchFixture = [this](quint32 id) {
+        if (Fixture *fx = m_doc->fixture(id))
+            connect(fx, &Fixture::changed, this, &LdcApi::slotFixtureChanged, Qt::UniqueConnection);
+        broadcast("fixtures", "fixture.list", QJsonValue::Null);
+    };
+    for (Fixture *fx : m_doc->fixtures())
+        connect(fx, &Fixture::changed, this, &LdcApi::slotFixtureChanged, Qt::UniqueConnection);
+    connect(m_doc, &Doc::fixtureAdded, this, watchFixture);
+    connect(m_doc, &Doc::fixtureRemoved, this, [this](quint32) { broadcast("fixtures", "fixture.list", QJsonValue::Null); });
     connect(m_doc, &Doc::functionAdded, this, [this](quint32 id) { watchChaser(m_doc->function(id)); });
     connect(m_doc, &Doc::functionRemoved, this, [this](quint32 id) { m_intensityOverride.remove(id); m_intensity.remove(id); });
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
@@ -347,7 +356,12 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
     if (errCode.isEmpty())
         resp.insert("result", result);
     else
-        resp.insert("error", QJsonObject{ { "code", errCode }, { "message", errMsg } });
+    {
+        QJsonObject err{ { "code", errCode }, { "message", errMsg } };
+        if (result.isObject() || result.isArray())
+            err.insert("data", result); // Einzelheiten zum Fehler, z. B. die Geräte eines Adresskonflikts
+        resp.insert("error", err);
+    }
     send(conn, resp);
 }
 
@@ -361,6 +375,8 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.list", Guest }, { "function.get", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
         { "function.stopAll", Operator }, { "function.intensity.set", Operator },
+        { "library.search", Guest }, { "library.modes", Guest },
+        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician },
         { "function.rename", Technician }, { "function.delete", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
@@ -381,6 +397,7 @@ QStringList LdcApi::methodNames() const
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
+                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
                         "scene.get", "scene.create", "scene.values.set", "function.rename", "function.delete",
                         "project.undo", "project.redo", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
@@ -401,9 +418,10 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
-                            { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "function.changed", "cue.state", "engine.state",
+                            { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
+                                                    "fixture.list", "fixture.changed", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
-                            { "topics", QJsonArray{ "functions", "engine", "universe.<n>", "project" } } };
+                            { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method.startsWith("auth."))
         return dispatchAuth(client, method, params, errCode, errMsg);
 
@@ -416,7 +434,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         for (const QJsonValue &t : topics)
         {
             const QString topic = t.toString();
-            const bool valid = topic == "functions" || topic == "engine" || topic == "project"
+            const bool valid = topic == "functions" || topic == "fixtures" || topic == "engine" || topic == "project"
                 || (topic.startsWith("universe.") && topic.mid(9).toUInt() >= 1
                     && topic.mid(9).toUInt() <= m_doc->inputOutputMap()->universesCount());
             if (!valid)
@@ -516,6 +534,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
 
     // --- Einrichten (Techniker): Szenen, Funktionen umbenennen/löschen, Rückgängig
+    static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove" };
+    if (patchMethods.contains(method))
+        return dispatchPatch(client, method, params, errCode, errMsg);
     static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "function.rename",
                                                "function.delete", "project.undo", "project.redo" };
     if (editMethods.contains(method))
@@ -600,18 +621,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     {
         QJsonArray list;
         for (const Fixture *fx : m_doc->fixtures())
-        {
-            const QLCFixtureDef *def = fx->fixtureDef();
-            const QLCFixtureMode *mode = fx->fixtureMode();
-            list.append(QJsonObject{ { "id", qint64(fx->id()) }, { "name", fx->name() },
-                                     { "manufacturer", def ? def->manufacturer() : QString() },
-                                     { "model", def ? def->model() : QString() },
-                                     { "mode", mode ? mode->name() : QString() },
-                                     { "type", fx->typeString() },
-                                     { "universe", qint64(fx->universe()) + 1 },
-                                     { "address", qint64(fx->address()) + 1 },
-                                     { "channels", qint64(fx->channels()) } });
-        }
+            list.append(fixtureJson(fx));
         return list;
     }
     if (method == "library.definition.get")
@@ -810,6 +820,215 @@ void LdcApi::slotFunctionChanged(quint32 id)
         });
     }
     Q_UNUSED(rev)
+}
+
+QJsonObject LdcApi::fixtureJson(const Fixture *fx) const
+{
+    const QLCFixtureDef *def = fx->fixtureDef();
+    const QLCFixtureMode *mode = fx->fixtureMode();
+    return QJsonObject{ { "id", qint64(fx->id()) }, { "name", fx->name() },
+                        { "manufacturer", def ? def->manufacturer() : QString() },
+                        { "model", def ? def->model() : QString() },
+                        { "mode", mode ? mode->name() : QString() },
+                        { "type", fx->typeString() },
+                        { "universe", qint64(fx->universe()) + 1 },
+                        { "address", qint64(fx->address()) + 1 },
+                        { "channels", qint64(fx->channels()) },
+                        { "rev", qint64(m_fxRev.value(fx->id())) } };
+}
+
+void LdcApi::slotFixtureChanged(quint32 id)
+{
+    ++m_fxRev[id];
+    if (m_fxChangedPending.contains(id))
+        return;
+    m_fxChangedPending.insert(id);
+    QTimer::singleShot(0, this, [this, id]()
+    {
+        m_fxChangedPending.remove(id);
+        broadcast("fixtures", "fixture.changed", QJsonObject{ { "id", qint64(id) }, { "rev", qint64(m_fxRev.value(id)) } });
+    });
+}
+
+QJsonArray LdcApi::addressConflicts(quint32 universe, quint32 address, quint32 channels, quint32 ignoreFixture) const
+{
+    QJsonArray out;
+    for (const Fixture *fx : m_doc->fixtures())
+    {
+        if (fx->id() == ignoreFixture || fx->universe() != universe)
+            continue;
+        const quint32 a = fx->address(), b = fx->address() + qMax<quint32>(1, fx->channels());
+        if (address < b && a < address + qMax<quint32>(1, channels))
+            out.append(QJsonObject{ { "id", qint64(fx->id()) }, { "name", fx->name() }, { "address", qint64(a) + 1 },
+                                    { "channels", qint64(fx->channels()) } });
+    }
+    return out;
+}
+
+/*********************************************************************
+ * Einrichten: Geräte (Patch) über den FixtureManager der QLC+-Oberfläche
+ *********************************************************************/
+
+QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJsonObject &params,
+                                 QString &errCode, QString &errMsg)
+{
+    Q_UNUSED(client)
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+
+    if (method == "library.search")
+    {
+        // Suche über Hersteller und Modell (alle Wörter müssen vorkommen)
+        const QStringList words = params.value("q").toString().toLower().split(' ', Qt::SkipEmptyParts);
+        const int limit = qBound(1, int(params.value("limit").toInt(100)), 500);
+        const QMap<QString, QMap<QString, bool>> all = cache->fixtureCache();
+        QJsonArray items;
+        int total = 0;
+        for (auto m = all.constBegin(); m != all.constEnd(); ++m)
+            for (auto mo = m.value().constBegin(); mo != m.value().constEnd(); ++mo)
+            {
+                const QString text = (m.key() + " " + mo.key()).toLower();
+                bool hit = true;
+                for (const QString &w : words)
+                    hit = hit && text.contains(w);
+                if (!hit)
+                    continue;
+                total++;
+                if (items.size() < limit)
+                    items.append(QJsonObject{ { "manufacturer", m.key() }, { "model", mo.key() }, { "user", mo.value() } });
+            }
+        return QJsonObject{ { "total", total }, { "items", items } };
+    }
+    if (method == "library.modes")
+    {
+        QLCFixtureDef *def = cache->fixtureDef(params.value("manufacturer").toString(), params.value("model").toString());
+        if (def == nullptr)
+            return fail("notfound", "Gerätedefinition nicht gefunden");
+        QJsonArray modes;
+        for (QLCFixtureMode *mode : def->modes())
+            modes.append(QJsonObject{ { "name", mode->name() }, { "channels", qint64(mode->channels().count()) } });
+        return QJsonObject{ { "manufacturer", def->manufacturer() }, { "model", def->model() },
+                            { "type", def->typeToString(def->type()) }, { "modes", modes } };
+    }
+
+    if (method == "fixture.add")
+    {
+        const QString manufacturer = params.value("manufacturer").toString(), model = params.value("model").toString();
+        const QString modeName = params.value("mode").toString();
+        const QString name = params.value("name").toString().simplified();
+        const int quantity = qBound(1, int(params.value("quantity").toInt(1)), 64);
+        const int gap = qBound(0, int(params.value("gap").toInt(0)), 511);
+        const qint64 uni = params.value("universe").toInteger(1) - 1;
+        const qint64 addr = params.value("address").toInteger(-1) - 1;
+        int channels = 0;
+        if (model == "Generic Dimmer")
+            channels = qBound(1, int(params.value("channels").toInt(1)), 512);
+        else
+        {
+            QLCFixtureDef *def = cache->fixtureDef(manufacturer, model);
+            QLCFixtureMode *mode = def ? def->mode(modeName) : nullptr;
+            if (mode == nullptr)
+                return fail("notfound", "Gerätedefinition oder Modus nicht gefunden");
+            channels = mode->channels().count();
+        }
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        if (uni < 0 || uni >= qint64(m_doc->inputOutputMap()->universesCount()))
+            return fail("invalid", "\"universe\" gibt es nicht");
+        if (addr < 0 || addr + channels > 512)
+            return fail("invalid", "\"address\" 1–512 (das Gerät muss ins Universe passen)");
+        // Konflikte für alle neuen Geräte prüfen (gleiche Rechnung wie der FixtureManager, ohne Universe-Wechsel)
+        QJsonArray conflicts;
+        for (int i = 0; i < quantity; i++)
+        {
+            const qint64 a = addr + qint64(i) * (channels + gap);
+            if (a + channels > 512)
+                return fail("invalid", "So viele Geräte passen nicht ins Universe");
+            for (const QJsonValue &c : addressConflicts(quint32(uni), quint32(a), quint32(channels), Fixture::invalidId()))
+                conflicts.append(c);
+        }
+        if (!conflicts.isEmpty() && !params.value("force").toBool())
+        {
+            errCode = "conflict";
+            errMsg = "Adressen überschneiden sich mit vorhandenen Geräten";
+            return QJsonObject{ { "conflicts", conflicts } };
+        }
+        TardisGroup undoStep;
+        QVariantMap res;
+        emit requestAppAction("fixture.add", QVariantMap{ { "manufacturer", manufacturer }, { "model", model }, { "mode", modeName },
+                                                          { "name", name }, { "universe", int(uni) }, { "address", int(addr) },
+                                                          { "channels", channels }, { "quantity", quantity }, { "gap", gap } }, res);
+        if (res.contains("error"))
+            return fail("failed", res.value("error").toString());
+        const QVariantList ids = res.value("ids").toList();
+        // ein einzelnes Gerät bekommt genau den gewünschten Namen (der FixtureManager hängt sonst „[ID]“ an)
+        bool nameFree = true;
+        for (const Fixture *other : m_doc->fixtures())
+            nameFree = nameFree && other->name() != name;
+        if (ids.size() == 1 && nameFree)
+        {
+            QVariantMap r2;
+            emit requestAppAction("fixture.rename", QVariantMap{ { "id", ids.first() }, { "name", name } }, r2);
+        }
+        QJsonArray added;
+        for (const QVariant &id : ids)
+            if (const Fixture *fx = m_doc->fixture(id.toUInt()))
+                added.append(fixtureJson(fx));
+        return QJsonObject{ { "fixtures", added } };
+    }
+
+    const quint32 id = quint32(params.value("id").toInteger(-1));
+    Fixture *fx = m_doc->fixture(id);
+    if (fx == nullptr)
+        return fail("notfound", "Gerät nicht gefunden");
+    if (params.contains("rev") && quint32(params.value("rev").toInteger(-1)) != m_fxRev.value(id))
+        return fail("conflict", QString("Inzwischen geändert (Revision %1), bitte neu laden").arg(m_fxRev.value(id)));
+
+    if (method == "fixture.update")
+    {
+        TardisGroup undoStep;
+        if (params.contains("address"))
+        {
+            const qint64 addr = params.value("address").toInteger(-1) - 1;
+            if (addr < 0 || addr + fx->channels() > 512)
+                return fail("invalid", "\"address\" 1–512 (das Gerät muss ins Universe passen)");
+            const QJsonArray conflicts = addressConflicts(fx->universe(), quint32(addr), fx->channels(), fx->id());
+            if (!conflicts.isEmpty() && !params.value("force").toBool())
+            {
+                errCode = "conflict";
+                errMsg = "Adressen überschneiden sich mit vorhandenen Geräten";
+                return QJsonObject{ { "conflicts", conflicts } };
+            }
+            QVariantMap res;
+            emit requestAppAction("fixture.move", QVariantMap{ { "id", id }, { "address", quint32(addr) } }, res);
+            if (res.contains("error"))
+                return fail("failed", res.value("error").toString());
+        }
+        if (params.contains("name"))
+        {
+            const QString name = params.value("name").toString().simplified();
+            if (name.isEmpty())
+                return fail("invalid", "\"name\" ist leer");
+            if (name != fx->name())
+            {
+                QVariantMap res;
+                emit requestAppAction("fixture.rename", QVariantMap{ { "id", id }, { "name", name } }, res);
+                if (res.contains("error"))
+                    return fail("invalid", res.value("error").toString());
+            }
+        }
+        m_doc->setModified();
+        return fixtureJson(fx);
+    }
+    if (method == "fixture.remove")
+    {
+        QVariantMap res;
+        emit requestAppAction("fixture.delete", QVariantMap{ { "ids", QVariantList{ id } } }, res);
+        if (m_doc->fixture(id) != nullptr)
+            return fail("failed", "Gerät konnte nicht gelöscht werden");
+        return QJsonObject{ { "id", qint64(id) }, { "deleted", true } };
+    }
+    return fail("unknown", "Unbekannte Methode: " + method);
 }
 
 QJsonObject LdcApi::sceneJson(const Function *f) const

@@ -56,6 +56,7 @@
 #include "virtualconsole.h"
 #include "fixturebrowser.h"
 #include "fixturemanager.h"
+#include "fixtureutils.h" // LightDeck Console
 #include "fixtureremapmanager.h"
 #include "palettemanager.h"
 #include "functionmanager.h"
@@ -1166,6 +1167,42 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
     {
         m_functionManager->deleteFunctions(args.value("ids").toList());
         result["ok"] = true;
+    }
+    else if (op == "fixture.add")
+    {
+        QSet<quint32> before;
+        for (Fixture *fx : m_doc->fixtures())
+            before.insert(fx->id());
+        const bool ok = m_fixtureManager->addFixture(args.value("manufacturer").toString(), args.value("model").toString(),
+                                                     args.value("mode").toString(), args.value("name").toString(),
+                                                     args.value("universe").toInt(), args.value("address").toInt(),
+                                                     args.value("channels").toInt(), args.value("quantity").toInt(),
+                                                     args.value("gap").toUInt(), 0, 0);
+        QVariantList ids;
+        for (Fixture *fx : m_doc->fixtures())
+            if (!before.contains(fx->id()))
+                ids.append(fx->id());
+        if (!ok || ids.isEmpty())
+            result["error"] = QStringLiteral("Gerät konnte nicht angelegt werden");
+        result["ids"] = ids;
+    }
+    else if (op == "fixture.delete")
+    {
+        // der FixtureManager erwartet Item-IDs (Gerät + Kopf + verknüpftes Gerät)
+        QVariantList itemIDs;
+        for (const QVariant &id : args.value("ids").toList())
+            itemIDs.append(FixtureUtils::fixtureItemID(id.toUInt(), 0, 0));
+        result["ok"] = m_fixtureManager->deleteFixtures(itemIDs);
+    }
+    else if (op == "fixture.rename")
+    {
+        if (!m_fixtureManager->renameFixture(FixtureUtils::fixtureItemID(args.value("id").toUInt(), 0, 0), args.value("name").toString()))
+            result["error"] = QStringLiteral("Name schon vergeben");
+    }
+    else if (op == "fixture.move")
+    {
+        if (!m_fixtureManager->moveFixture(args.value("id").toUInt(), args.value("address").toUInt()))
+            result["error"] = QStringLiteral("Gerät nicht gefunden");
     }
     else if (op == "function.rename")
     {
