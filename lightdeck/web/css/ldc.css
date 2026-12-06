@@ -263,3 +263,11 @@ input.tiny { width: 4.5em; }
 .nowrap { white-space: nowrap; flex-wrap: nowrap; }
 #fdRows select, #fdRows input:not(.tiny) { width: 100%; }
 #dlgFxDef table.list { margin: 8px 0; }
+
+/* Paletten */
+.sclist i.sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; background: var(--c); border: 1px solid #0006; vertical-align: -2px; margin-right: 4px; }
+.sclist i.ic { font-style: normal; display: inline-block; width: 18px; text-align: center; }
+select.palsel { max-width: 14em; }
+.scfx h4 select.palsel { margin-left: auto; font-size: 12px; min-height: 32px; }
+.scfx h4 select.palsel + button { margin-left: 0; }
+.qcolors button.pal { width: auto; padding: 0 8px; font-size: 12px; color: #000; text-shadow: 0 0 2px #fff; }

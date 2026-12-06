@@ -446,6 +446,43 @@ await step('Einrichten › Bewegungen (EFX) und Kollektionen anlegen und bearbei
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Paletten: Farbe anlegen, ändern, ausprobieren, in einer Szene anwenden', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="pal"]');
+  await page.waitForFunction(() => document.querySelector('#setupPal [data-list] li'), { timeout: T(10000) });
+  await page.select('#setupPal [data-newtype]', 'Color');
+  dialogAnswer = { prompt: 'Altarblau' };
+  await page.click('#setupPal [data-new]');
+  await page.waitForFunction(() => document.querySelector('#setupPal [data-name]')?.value === 'Altarblau', { timeout: T(10000) });
+  dialogAnswer = {};
+  await page.$eval('#setupPal [data-color]', (e) => { e.value = '#0000ff'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('palette.list').then((l) => l.find((p) => p.name === 'Altarblau')?.color === '#0000ff'), { timeout: T(5000), polling: 300 });
+  // ausprobieren an der ersten Lampe: übersteuert, dann freigeben
+  const opt = await page.$eval('#setupPal [data-prev]', (s) => [...s.options].find((o) => o.value.startsWith('f')).value);
+  await page.select('#setupPal [data-prev]', opt);
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('palette-preview')), { timeout: T(5000), polling: 300 });
+  await page.click('#setupPal [data-release]');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('palette-preview')), { timeout: T(5000), polling: 300 });
+  // in einer neuen Szene auf eine RGB-Lampe anwenden
+  const rgbFx = await page.evaluate(() => window.ldc.st.show.fixtures.find((f) => f.channels.some((c) => c.role === 'blue') && Number.isInteger(f.qlcId))?.qlcId);
+  assert.ok(rgbFx !== undefined, 'RGB-Lampe in der Show');
+  await page.click('#setupNav button[data-sub="scenes"]');
+  dialogAnswer = { prompt: 'Palettentest' };
+  await page.click('#scNew');
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest', { timeout: T(10000) });
+  dialogAnswer = {};
+  await page.select('#scAddFx', String(rgbFx));
+  await page.waitForSelector(`.scfx[data-fx="${rgbFx}"] select[data-palfx]`, { timeout: T(5000) });
+  const palId = await page.evaluate(() => window.ldc.api.call('palette.list').then((l) => l.find((p) => p.name === 'Altarblau').id));
+  await page.select(`.scfx[data-fx="${rgbFx}"] select[data-palfx]`, String(palId));
+  const want = await page.evaluate((p, f) => window.ldc.api.call('palette.values', { id: p, fixtures: [f] }), palId, rgbFx);
+  assert.ok(want.length >= 3, JSON.stringify(want));
+  await page.waitForFunction((w) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Palettentest'))
+    .then((s) => window.ldc.api.call('scene.get', { id: s.id })).then((sc) => w.every((v) => sc.values.some((x) => x.fixture === v.fixture && x.channel === v.channel && x.value === v.value))),
+  { timeout: T(5000), polling: 300 }, want);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.click('#setupNav button[data-sub="io"]');

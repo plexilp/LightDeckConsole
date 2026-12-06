@@ -12,6 +12,8 @@ export function mountQuick(ctx) {
   let groupId = 'all';
   let color = '#ffffff';
   const active = new Set();       // übersteuerte Schlüssel
+  let palColors = null;           // Farbpaletten aus dem Projekt (palette.list), werden beim Öffnen geladen
+  const loadPalettes = () => api.call('palette.list').then((l) => { palColors = l.filter((p) => p.type === 'Color' && p.color); render(); }).catch(() => {});
   const keyOf = (gid) => 'quick-' + gid;
   const fixturesOf = (gid) => (gid === 'all' ? st.show.fixtures : st.show.fixtures.filter((f) => (st.show.groups || []).find((g) => g.id === gid)?.fixtures.includes(f.id)));
 
@@ -20,6 +22,7 @@ export function mountQuick(ctx) {
     if (!groups.some((g) => g.id === groupId)) groupId = 'all';
     $('#qGroups').innerHTML = groups.map((g) => `<button data-g="${esc(g.id)}" class="${g.id === groupId ? 'on' : ''} ${active.has(keyOf(g.id)) ? 'act' : ''}">${esc(g.name)}</button>`).join('');
     $('#qColors').innerHTML = COLORS.map(([c, n]) => `<button data-c="${c}" title="${n}" class="${c === color ? 'on' : ''}" style="--c:${c}"></button>`).join('')
+      + (palColors || []).map((p) => `<button data-c="${esc(p.color)}" class="pal ${p.color === color ? 'on' : ''}" title="Palette: ${esc(p.name)}" style="--c:${esc(p.color)};background:${esc(p.color)}">${esc(p.name)}</button>`).join('')
       + `<label class="custom" title="eigene Farbe"><input type="color" id="qCustom" value="${color}"></label>`;
     $('#qLevelVal').textContent = Math.round(Number($('#qLevel').value) / 2.55) + ' %';
   }
@@ -48,7 +51,8 @@ export function mountQuick(ctx) {
   $('#qLevel').addEventListener('input', () => { $('#qLevelVal').textContent = Math.round(Number($('#qLevel').value) / 2.55) + ' %'; apply(); });
   $('#qRelease').onclick = async () => { try { await api.call('engine.override.clear', { key: keyOf(groupId) }); } catch (e) { banner(e.message, 'bad'); } };
   $('#qReleaseAll').onclick = async () => { for (const k of [...active]) await api.call('engine.override.clear', { key: k }).catch(() => {}); };
-  $('#tQuick').onclick = () => { $('#quick').hidden = !$('#quick').hidden; $('#tQuick').classList.toggle('on', !$('#quick').hidden); render(); };
+  $('#tQuick').onclick = () => { $('#quick').hidden = !$('#quick').hidden; $('#tQuick').classList.toggle('on', !$('#quick').hidden); render(); if (!$('#quick').hidden) loadPalettes(); };
+  api.on('palette.list', () => { if (palColors) loadPalettes(); });
 
   api.on('engine.override', (d) => { if (!d.key.startsWith('quick-')) return; if (d.active) active.add(d.key); else active.delete(d.key); render(); });
 

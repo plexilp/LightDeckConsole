@@ -3,6 +3,7 @@
 import { ROLES } from '../sim/fixtures.js';
 import { colorValues } from '../sim/functions.js';
 import { mountGenerator } from './generator.js';
+import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -15,6 +16,7 @@ export function mountScenes(ctx) {
   let scenes = [];       // [{ id, name, running }]
   let current = null;    // scene.get
   let fixtures = [];     // fixture.list
+  let palettes = [];     // palette.list
   const box = $('#setupScenes');
 
   box.innerHTML = `
@@ -43,9 +45,14 @@ export function mountScenes(ctx) {
     return (ROLES[c.role] || c.role) + (c.head ? ' ' + c.head : '');
   };
 
+  /** Auswahl „Palette anwenden“ (leer, wenn es keine Paletten gibt) */
+  const palSelect = (attr, label) => (palettes.length ? `<select ${attr} class="palsel" aria-label="${label}"><option value="">🎨 ${label} …</option>${
+    palettes.map((p) => `<option value="${p.id}">${PALETTE_TYPES[p.type]?.icon || ''} ${esc(p.name)} (${esc(paletteSummary(p))})</option>`).join('')}</select>` : '');
+
   async function loadList(keep = true) {
-    const [list, fx] = await Promise.all([api.call('function.list'), api.call('fixture.list')]);
+    const [list, fx, pal] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => [])]);
     scenes = list.filter((f) => f.type === 'Scene');
+    palettes = pal;
     fixtures = fx;
     $('#scList').innerHTML = scenes.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${s.running ? ' <small>· an</small>' : ''}</button></li>`).join('')
       || '<li class="muted small">Noch keine Szenen.</li>';
@@ -75,12 +82,13 @@ export function mountScenes(ctx) {
         <button id="scDel" class="danger">Löschen</button></div>
       <div class="row times"><label>Einblenden <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>Ausblenden <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
-      <div class="row"><select id="scAddFx" aria-label="Lampe hinzufügen"><option value="">＋ Lampe in die Szene …</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
+      <div class="row"><select id="scAddFx" aria-label="Lampe hinzufügen"><option value="">＋ Lampe in die Szene …</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
+        ${byFx.size ? palSelect('id="scPalAll"', 'Palette auf alle Lampen') : ''}</div>
       ${[...byFx.entries()].map(([fxId, vals]) => {
         const fx = fixtures.find((f) => f.id === fxId);
         if (!fx) return '';
         const sf = simFx(fx), col = colorOf(sf, vals);
-        return `<section class="scfx" data-fx="${fxId}"><h4>${esc(fx.name)} <small class="muted">U${fx.universe}·${fx.address}</small><button data-rmfx="${fxId}" title="Lampe aus der Szene nehmen">✕</button></h4>
+        return `<section class="scfx" data-fx="${fxId}"><h4>${esc(fx.name)} <small class="muted">U${fx.universe}·${fx.address}</small>${palSelect(`data-palfx="${fxId}"`, 'Palette')}<button data-rmfx="${fxId}" title="Lampe aus der Szene nehmen">✕</button></h4>
           ${sf && (col.hasColor || col.hasDimmer) ? `<div class="quick">${col.hasColor ? `<label>Farbe <input type="color" class="fxcolor" value="${col.hex}"></label>` : ''}
             <label class="lvl">Helligkeit <input type="range" class="fxlevel" min="0" max="255" value="${col.level}"><b>${Math.round(col.level / 2.55)} %</b></label></div>` : ''}
           <details class="more" ${sf && (col.hasColor || col.hasDimmer) ? '' : 'open'}><summary>Einzelne Kanäle</summary>
@@ -142,6 +150,17 @@ export function mountScenes(ctx) {
         await api.call('function.speed.set', { id: current.id, [e.target.id === 'scFadeIn' ? 'fadeIn' : 'fadeOut']: ms });
         current = await api.call('scene.get', { id: current.id });
       } catch (err) { banner(err.message, 'bad'); }
+    }
+    if ((e.target.id === 'scPalAll' || e.target.dataset.palfx !== undefined) && current && e.target.value) {
+      const ids = e.target.id === 'scPalAll' ? [...new Set([...current.fixtures, ...current.values.map((v) => v.fixture)])] : [Number(e.target.dataset.palfx)];
+      try {
+        await flush();
+        const values = await api.call('palette.values', { id: Number(e.target.value), fixtures: ids });
+        if (!values.length) { banner('Diese Lampen haben keine passenden Kanäle für die Palette.', 'bad'); e.target.value = ''; return; }
+        current = await api.call('scene.values.set', { id: current.id, values });
+        renderEdit();
+      } catch (err) { banner(err.message, 'bad'); }
+      return;
     }
     if (e.target.id === 'scAddFx' && current && e.target.value) {
       const fx = fixtures.find((f) => f.id === Number(e.target.value));
