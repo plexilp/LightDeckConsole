@@ -23,6 +23,7 @@ import { mountQuick } from './quick.js';
 import { mountConnect } from './connect.js';
 import { mountSysLog } from './syslog.js';
 import { openPrint } from './print.js';
+import { mountFirstSteps } from './firststeps.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -657,6 +658,11 @@ const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
+const firstSteps = mountFirstSteps(ctx, {
+  showArea: (a) => showArea(a),
+  showSub: (n) => setupArea.showSub(n),
+  menu: (m) => document.querySelector(`#menu button[data-m="${m}"]`)?.click(),
+});
 const roomArea = mountRoom(ctx, () => stage);
 const access = mountAccess(ctx);
 const quick = mountQuick(ctx);
@@ -671,7 +677,7 @@ function showArea(area) {
   document.body.classList.remove('area-play', 'area-cue', 'area-live', 'area-setup', 'area-room'); document.body.classList.add('area-' + area);
   roomArea.show(area === 'room');
   stage.opts.labels = area === 'room'; stage.opts.grid = area === 'room';
-  if (area === 'setup') setupArea.show(); else setupArea.hide?.();
+  if (area === 'setup') { setupArea.show(); firstSteps.card(); } else setupArea.hide?.();
   if (area !== 'play' && st.editing) { st.editing = false; buildPads(); }
   liveArea.show(area === 'live');
   stage.resize?.();
@@ -735,6 +741,7 @@ $('#menu').addEventListener('click', async (e) => {
   }
   if (m === 'connect') connect.open();
   if (m === 'log') syslog.open();
+  if (m === 'first') firstSteps.open();
   if (m === 'print') openPrint(api, banner);
   if (m === 'password') access.openPassword();
 });

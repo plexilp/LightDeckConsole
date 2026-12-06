@@ -35,6 +35,8 @@ Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche
 
 **Auf dem Handy öffnen:** ☰ › „📱 Auf Handy/Tablet öffnen (QR-Code)“ zeigt einen QR-Code. Mit der Handy-Kamera scannen – das Handy muss im selben WLAN sein. Für Tablets am Pult gibt es unter ☰ › „Kiosk-Link für dieses Layout“ einen QR-Code, der nur das gewählte Layout zeigt.
 
+**Neu hier?** ☰ › „✓ Erste Schritte“ führt Schritt für Schritt durch das Einrichten (Ausgang, Lampen, Gruppen, Raum, Szenen, Speichern, PIN) und zeigt, was schon erledigt ist.
+
 ## 3. Die Bereiche
 
 | Bereich | Wofür | Wer |

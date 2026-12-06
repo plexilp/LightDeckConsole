@@ -631,6 +631,26 @@ await step('Einrichten › Kanaltest und Lampe blinken lassen', async () => {
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Erste Schritte: Stand wird erkannt, „Los“ springt an die richtige Stelle, Karte ausblenden', async () => {
+  await page.click('#tMenu');
+  await page.click('#menu button[data-m="first"]');
+  await page.waitForFunction(() => document.querySelectorAll('#fsList li').length === 7, { timeout: T(5000) });
+  const done = await page.$$eval('#fsList li', (l) => l.map((li) => li.classList.contains('done')));
+  assert.strictEqual(done[1], true, 'Lampen sind da');
+  assert.strictEqual(done[4], true, 'Szenen sind da');
+  await page.click('#fsList li:nth-child(3) button[data-go]'); // Gruppen
+  await page.waitForFunction(() => !document.querySelector('#areaSetup').hidden && !document.querySelector('#setupGroups').hidden && !document.querySelector('#dlgFirst').open, { timeout: T(5000) });
+  // Karte in „Einrichten“ (nicht alles erledigt: z. B. kein Ausgang im Test) – ausblenden bleibt
+  await page.waitForFunction(() => !document.querySelector('#setupFirst').hidden, { timeout: T(5000) });
+  await page.click('#setupFirst [data-hide]');
+  assert.ok(await page.$eval('#setupFirst', (e) => e.hidden));
+  await page.click('#areas button[data-area="play"]');
+  await page.click('#areas button[data-area="setup"]');
+  await sleep(500);
+  assert.ok(await page.$eval('#setupFirst', (e) => e.hidden), 'bleibt ausgeblendet');
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {
   const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
   const p2 = await browser.newPage();

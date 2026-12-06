@@ -46,6 +46,7 @@
       <button data-m="redo" data-role="technician">↷ Wiederholen</button>
       <button data-m="save" data-role="technician">💾 Projekt speichern</button>
       <button data-m="projects" data-role="technician">Projekte …</button>
+      <button data-m="first" data-role="technician">✓ Erste Schritte …</button>
       <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR-Code) …</button>
       <button data-m="print">🖨 Drucken / PDF (Patchliste, Abläufe) …</button>
       <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
@@ -122,6 +123,7 @@
         </div>
       </div>
       <div id="areaSetup" class="area setup" hidden>
+        <div id="setupFirst" class="firstcard" hidden></div>
         <nav class="subnav grouped" id="setupNav" aria-label="Einrichten">
           <span class="navgrp"><small>Aufbau</small>
             <button data-sub="patch" class="on">Geräte</button>
@@ -390,6 +392,15 @@
       <div class="logwrap"><table class="fxtable"><thead><tr><th>Zeit</th><th>Wer</th><th>Was</th></tr></thead><tbody id="lgRows"></tbody></table></div>
       <p class="muted small" id="lgRestartHint">Neu starten geht hier nur, wenn LightDeck Console als Dienst (systemd) oder im Docker-Container läuft.</p>
       <div class="row end"><button type="button" id="lgRestart" class="danger" hidden>⟳ Neu starten</button><button value="ok" class="primary">Schließen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgFirst" class="wide">
+    <form method="dialog">
+      <h2>Erste Schritte</h2>
+      <p class="muted small">Schritt für Schritt zur eigenen Lichtshow. Erledigte Schritte erkennt LightDeck Console selbst.</p>
+      <div id="fsList"></div>
+      <div class="row end"><button value="ok" class="primary">Schließen</button></div>
     </form>
   </dialog>
 

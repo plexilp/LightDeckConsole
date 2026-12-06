@@ -354,6 +354,8 @@ export function mountSetup(ctx) {
 
   return {
     show() { showSub(sub); },
+    /** Unterbereich wählen (z. B. aus „Erste Schritte“) */
+    showSub,
     /** Bereich verlassen: Kanaltest und Paletten-Vorschau freigeben */
     hide() { dmx.hide(); pal.hide(); },
     refresh() { if (!$('#areaSetup').hidden) showSub(sub); },

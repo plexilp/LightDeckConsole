@@ -311,3 +311,14 @@ b.bad { color: var(--bad, #e05050); }
 /* Auswahl- und Eingabefelder in den Unterbereichen einheitlich */
 .sub select, .sub input:not([type]), .sub input[type=text], .sub input[type=number], .sub input[type=time], dialog select {
   background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; min-height: 36px; }
+
+/* Erste Schritte */
+.firstcard { background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.firststeps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.firststeps li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; background: #0b0d12; border: 1px solid var(--line); }
+.firststeps .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #2a3040; font-weight: 700; }
+.firststeps li.done .n { background: #1f5130; color: #bff5cf; }
+.firststeps li.done b { color: var(--muted); }
+.fsprog { display: flex; gap: 10px; align-items: center; }
+.fsprog .bar { flex: 1; height: 8px; border-radius: 4px; background: #2a3040; overflow: hidden; }
+.fsprog .bar i { display: block; height: 100%; background: var(--accent); }
