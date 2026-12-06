@@ -27,7 +27,13 @@ function client(headers = {}) {
     const msg = JSON.parse(String(m));
     if (msg.id && pending.has(msg.id)) { const p = pending.get(msg.id); pending.delete(msg.id); p(msg); } else if (msg.event) events.push(msg);
   });
-  const call = (method, params = {}) => new Promise((ok) => { const id = ++n; pending.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
+  // jede Anfrage mit Zeitgrenze: ein hängender Server lässt den Schritt fehlschlagen statt den ganzen Test
+  const call = (method, params = {}) => new Promise((ok, fail) => {
+    const id = ++n;
+    const t = setTimeout(() => { pending.delete(id); fail(new Error(`keine Antwort auf ${method} nach 20 s (Server hängt?)`)); }, 20000);
+    pending.set(id, (m) => { clearTimeout(t); ok(m); });
+    ws.send(JSON.stringify({ id, method, params }));
+  });
   const until = async (pred, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const e = events.find(pred); if (e) return e; await sleep(30); } return null; };
   const open = new Promise((r, j) => { ws.on('open', r); ws.on('unexpected-response', (q, res) => j(new Error('HTTP ' + res.statusCode))); ws.on('error', j); });
   return { ws, events, call, until, open };

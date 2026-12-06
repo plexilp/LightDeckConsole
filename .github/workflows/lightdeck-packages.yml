@@ -16,7 +16,9 @@ jobs:
   deb:
     name: Debian-Paket ${{ matrix.arch }}
     runs-on: ${{ matrix.runner }}
-    container: debian:bookworm
+    container:
+      image: debian:bookworm
+      options: --cap-add=SYS_PTRACE   # gdb darf bei einem hängenden Test die Threads ausgeben
     strategy:
       fail-fast: false
       matrix:
@@ -29,7 +31,7 @@ jobs:
       - name: Werkzeuge
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs fakeroot curl cmake python3 python3-websocket nodejs npm
+          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs fakeroot curl cmake python3 python3-websocket nodejs npm gdb procps
 
       - uses: actions/checkout@v4
 
@@ -47,6 +49,7 @@ jobs:
           mkdir -p dist && mv ../*.deb dist/ && ls -l dist
 
       - name: Test ohne Bildschirm (wie auf dem Pi)
+        timeout-minutes: 20
         run: |
           apt-get install -y --no-install-recommends ./dist/lightdeck-console-data_*.deb ./dist/lightdeck-console_*.deb
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 HOME=/tmp/qlc XDG_RUNTIME_DIR=/tmp/qlc/run
@@ -60,7 +63,13 @@ jobs:
           curl -sf -u "admin:$LDC_ADMIN_PASSWORD" http://127.0.0.1:9999/ > /tmp/index.html
           grep -qi "<html" /tmp/index.html || { echo "alte Weboberfläche antwortet nicht"; tail -50 /tmp/qlc.log; exit 1; }
           python3 lightdeck/tests/smoke_api_v1.py
-          (cd lightdeck/tests && npm ci --no-audit --no-fund && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 node api_v2.test.mjs && node web_import.test.mjs) || { tail -50 /tmp/qlc.log; exit 1; }
+          if ! (cd lightdeck/tests && npm ci --no-audit --no-fund && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs); then
+            echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
+            # hängt der Server? Stapel aller Threads ausgeben
+            P=$(pgrep -f qlcplus5 | head -1)
+            [ -n "$P" ] && gdb -batch -p "$P" -ex "thread apply all bt 25" 2>/dev/null | head -400
+            exit 1
+          fi
           ps -o rss=,vsz=,cmd= -C qlcplus5 | awk '{ printf "Speicher QLC+ (RSS): %.0f MB\n", $1/1024 }'
           echo "LightDeck Console läuft headless, Weboberfläche, API v1 und API v2 antworten"
 
