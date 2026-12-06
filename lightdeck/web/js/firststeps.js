@@ -44,6 +44,12 @@ export function mountFirstSteps(ctx, nav) {
     target.steps = steps;
     return { done, total: steps.length };
   }
+  function drawCard(el, st) {
+    el.innerHTML = `<b>Erste Schritte</b><span class="muted">${st ? `${st.done} von ${st.total} erledigt` : '…'}</span>
+      <span class="next">${st?.next ? `Nächster Schritt: ${esc(st.next)}` : ''}</span>
+      <button type="button" data-next class="primary" ${st?.next ? '' : 'disabled'}>Los</button>
+      <button type="button" data-all>Alle Schritte</button><button type="button" data-hide class="link">ausblenden</button>`;
+  }
   function go(step) {
     $('#dlgFirst').open && $('#dlgFirst').close();
     if (step.go.menu) { nav.menu(step.go.menu); return; }
@@ -51,22 +57,32 @@ export function mountFirstSteps(ctx, nav) {
     nav.showArea('setup'); nav.showSub(step.go.sub);
     if (step.go.click) setTimeout(() => document.querySelector(step.go.click)?.click(), 300);
   }
-  for (const box of [$('#fsList'), $('#setupFirst')]) {
-    box.addEventListener('click', (e) => {
-      const b = e.target.closest('button[data-go]');
-      if (b) go(box.steps[Number(b.dataset.go)]);
-      if (e.target.closest('[data-hide]')) { localStorage.setItem('ldc.firststeps.hidden', '1'); $('#setupFirst').hidden = true; }
-    });
-  }
+  $('#fsList').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-go]');
+    if (b) go($('#fsList').steps[Number(b.dataset.go)]);
+  });
+  $('#setupFirst').addEventListener('click', (e) => {
+    const el = $('#setupFirst');
+    if (e.target.closest('[data-next]') && el.steps && el.nextIndex >= 0) go(el.steps[el.nextIndex]);
+    if (e.target.closest('[data-all]')) { $('#dlgFirst').showModal(); render($('#fsList')); }
+    if (e.target.closest('[data-hide]')) { localStorage.setItem('ldc.firststeps.hidden', '1'); el.hidden = true; }
+  });
   return {
     open() { $('#dlgFirst').showModal(); render($('#fsList')); },
-    /** Karte oben in „Einrichten“, solange nicht alles erledigt (und nicht ausgeblendet) */
+    /** Einzeilige Karte oben in „Einrichten“ (feste Höhe, sofort mit dem letzten bekannten Stand – nichts verrutscht beim Tippen) */
     async card() {
       const el = $('#setupFirst');
       if (localStorage.getItem('ldc.firststeps.hidden') === '1') { el.hidden = true; return; }
-      const r = await render(el).catch(() => null);
-      el.hidden = !r || r.done === r.total;
-      if (!el.hidden) el.insertAdjacentHTML('afterbegin', '<div class="row"><b>Erste Schritte</b><span class="grow"></span><button type="button" data-hide class="link">ausblenden</button></div>');
+      const cached = JSON.parse(localStorage.getItem('ldc.firststeps.cache') || 'null');
+      if (cached?.complete) { el.hidden = true; } else { drawCard(el, cached); el.hidden = false; }
+      const steps = await checkSteps(api).catch(() => null);
+      if (!steps) return;
+      const next = steps.findIndex((x) => x.done === false);
+      const state = { done: steps.filter((x) => x.done).length, total: steps.length, next: next >= 0 ? steps[next].title : '', complete: next < 0 };
+      localStorage.setItem('ldc.firststeps.cache', JSON.stringify(state));
+      el.steps = steps; el.nextIndex = next;
+      if (state.complete) { el.hidden = true; return; }
+      drawCard(el, state); el.hidden = false;
     },
   };
 }

@@ -24,6 +24,7 @@ import { mountConnect } from './connect.js';
 import { mountSysLog } from './syslog.js';
 import { openPrint } from './print.js';
 import { mountFirstSteps } from './firststeps.js';
+import { mountHelp } from './help.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -658,6 +659,7 @@ const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
+const help = mountHelp(ctx);
 const firstSteps = mountFirstSteps(ctx, {
   showArea: (a) => showArea(a),
   showSub: (n) => setupArea.showSub(n),
@@ -742,6 +744,7 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'connect') connect.open();
   if (m === 'log') syslog.open();
   if (m === 'first') firstSteps.open();
+  if (m === 'help') help.open();
   if (m === 'print') openPrint(api, banner);
   if (m === 'password') access.openPassword();
 });

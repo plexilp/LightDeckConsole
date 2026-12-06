@@ -313,7 +313,14 @@ b.bad { color: var(--bad, #e05050); }
   background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; min-height: 36px; }
 
 /* Erste Schritte */
-.firstcard { background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; }
+.firstcard { display: flex; align-items: center; gap: 10px; height: 52px; box-sizing: border-box; overflow: hidden; white-space: nowrap;
+  background: var(--panel); border: 1px solid var(--accent); border-radius: 12px; padding: 6px 12px; margin-bottom: 10px; }
+.firstcard .next { flex: 1; overflow: hidden; text-overflow: ellipsis; }
+.firstcard { flex-shrink: 0; }
+.firstcard button { min-height: 36px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--line); background: #0b0d12; color: var(--text); }
+.firstcard button.primary { background: var(--accent); color: #111; border-color: var(--accent); font-weight: 700; }
+.firstcard button.link { border: 0; background: none; color: var(--accent); }
+@media (max-width: 600px) { .firstcard .next, .firstcard [data-all] { display: none; } }
 .firststeps { list-style: none; margin: 6px 0 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
 .firststeps li { display: grid; grid-template-columns: 30px 1fr auto; gap: 10px; align-items: center; padding: 6px 8px; border-radius: 10px; background: #0b0d12; border: 1px solid var(--line); }
 .firststeps .n { width: 26px; height: 26px; border-radius: 50%; display: grid; place-items: center; background: #2a3040; font-weight: 700; }
@@ -322,3 +329,13 @@ b.bad { color: var(--bad, #e05050); }
 .fsprog { display: flex; gap: 10px; align-items: center; }
 .fsprog .bar { flex: 1; height: 8px; border-radius: 4px; background: #2a3040; overflow: hidden; }
 .fsprog .bar i { display: block; height: 100%; background: var(--accent); }
+
+/* Hilfe */
+.helpdoc { max-height: 70vh; overflow: auto; line-height: 1.5; padding-right: 6px; }
+.helpdoc h2 { font-size: 20px; margin: 4px 0 10px; } .helpdoc h3 { font-size: 16px; margin: 18px 0 6px; } .helpdoc h4 { margin: 14px 0 4px; }
+.helpdoc code { background: #0b0d12; border: 1px solid var(--line); border-radius: 4px; padding: 0 4px; font-size: 90%; }
+.helpdoc pre { background: #0b0d12; border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; overflow: auto; }
+.helpdoc pre code { border: 0; padding: 0; }
+.helpdoc table { border-collapse: collapse; width: 100%; margin: 6px 0; } .helpdoc th, .helpdoc td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: top; }
+.helpdoc blockquote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid var(--accent); color: var(--muted); }
+.helpdoc a { color: var(--accent); }

@@ -652,6 +652,18 @@ await step('Erste Schritte: Stand wird erkannt, „Los“ springt an die richtig
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Menü: Hilfe zeigt die Anleitung, Verweis auf die HTTPS-Anleitung', async () => {
+  await page.click('#tMenu');
+  await page.click('#menu button[data-m="help"]');
+  await page.waitForFunction(() => /Anleitung/.test(document.querySelector('#hlBody h2')?.textContent || ''), { timeout: T(5000) });
+  assert.ok(await page.$eval('#hlBody', (e) => e.querySelectorAll('table').length >= 1 && e.querySelectorAll('pre').length >= 1), 'Tabellen und Code');
+  await page.click('#hlBody a[data-doc="HTTPS.md"]');
+  await page.waitForFunction(() => /HTTPS/.test(document.querySelector('#hlBody h2')?.textContent || '') && !document.querySelector('#hlBack').hidden, { timeout: T(5000) });
+  await page.click('#hlBack');
+  await page.waitForFunction(() => /Anleitung/.test(document.querySelector('#hlBody h2')?.textContent || ''), { timeout: T(5000) });
+  await page.click('#dlgHelp button[value="ok"]');
+});
+
 await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {
   const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
   const p2 = await browser.newPage();

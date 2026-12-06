@@ -53,6 +53,7 @@
       <button data-m="access" data-role="admin">Zugang &amp; PINs …</button>
       <button data-m="log" data-role="admin">Protokoll &amp; Neustart …</button>
       <button data-m="password" data-role="operator">Eigenes Passwort ändern …</button>
+      <button data-m="help">❓ Hilfe / Anleitung …</button>
       <a href="/" data-role="operator">Klassische QLC+-Oberfläche ↗</a>
       <span class="muted small" id="aboutLine"></span>
     </div>
@@ -401,6 +402,13 @@
       <p class="muted small">Schritt für Schritt zur eigenen Lichtshow. Erledigte Schritte erkennt LightDeck Console selbst.</p>
       <div id="fsList"></div>
       <div class="row end"><button value="ok" class="primary">Schließen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgHelp" class="wide">
+    <form method="dialog">
+      <div class="row"><button type="button" id="hlBack" hidden>◀ Zur Anleitung</button><span class="grow"></span><button value="ok" class="primary">Schließen</button></div>
+      <div id="hlBody" class="helpdoc"></div>
     </form>
   </dialog>
 
