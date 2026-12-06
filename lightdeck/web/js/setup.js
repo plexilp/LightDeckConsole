@@ -157,6 +157,23 @@ export function mountSetup(ctx) {
     load();
   });
   $('#fxAdd').onclick = openAdd;
+  // Patchliste als CSV (Semikolon, UTF-8 mit BOM – öffnet direkt in Excel/LibreOffice mit Umlauten)
+  $('#fxCsv').onclick = async () => {
+    const list = fixtures.length ? fixtures : await api.call('fixture.list');
+    const groupsOf = new Map();
+    for (const g of await api.call('group.list').catch(() => [])) for (const id of g.fixtures) groupsOf.set(id, [...(groupsOf.get(id) || []), g.name]);
+    const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = [['Universe', 'Adresse', 'bis', 'Kanäle', 'Name', 'Hersteller', 'Modell', 'Modus', 'Gruppen']]
+      .concat(list.slice().sort((a, b) => a.universe - b.universe || a.address - b.address)
+        .map((f) => [f.universe, f.address, f.address + f.channels - 1, f.channels, f.name, f.manufacturer, f.model, f.mode, (groupsOf.get(f.id) || []).join(', ')]));
+    const csv = '\ufeff' + rows.map((r) => r.map(q).join(';')).join('\r\n') + '\r\n';
+    const info = await api.call('project.info').catch(() => ({}));
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
+    a.download = `Patchliste ${info.name || 'Projekt'}.csv`;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+  };
 
   // ---------------------------------------------------------------- Unterbereiche
   function showSub(name) {

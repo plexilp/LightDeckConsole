@@ -228,6 +228,18 @@ await step('Ablauf im Browser anlegen und bearbeiten (Schritte, Notizen), dann a
 await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse ändern, löschen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 15, { timeout: 5000 });
+  // Patchliste als CSV: Download abfangen und prüfen
+  const csv = await page.evaluate(async () => {
+    let blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { blob = b; return orig.call(URL, b); };
+    document.querySelector('#fxCsv').click();
+    for (let i = 0; i < 50 && !blob; i++) await new Promise((r) => setTimeout(r, 100));
+    URL.createObjectURL = orig;
+    return blob ? blob.text() : '';
+  });
+  const lines = csv.trim().split('\r\n');
+  assert.strictEqual(lines.length, 16, 'Kopfzeile + 15 Lampen');
+  assert.match(lines[0], /^\ufeff?"Universe";"Adresse";"bis";"Kanäle";"Name"/); // text() entfernt das BOM beim Lesen
+  assert.match(lines[1], /^"1";"1";"10";"10";"L1 Ecke hinter dem Altar"/);
   await page.click('#fxAdd');
   await page.waitForSelector('#dlgFxAdd[open]');
   await page.type('#faSearch', 'generic dimmer');
