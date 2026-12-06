@@ -874,6 +874,18 @@ if (shot) {
   console.log('Bild:', shot);
 }
 
+await step('Beispielprojekt über das Menü laden (Kirche mit Moving Heads)', async () => {
+  await page.click('#tMenu');
+  await page.click('#menu button[data-m="demo"]');
+  await page.waitForSelector('#dlgDemo[open]');
+  dialogAnswer = {};
+  await page.click('#dlgDemo button[data-demo="church2"]');
+  await page.waitForFunction(() => window.ldc.api.call('fixture.list').then((l) => l.some((f) => /Spot Säule L/.test(f.name))), { timeout: T(20000), polling: 500 });
+  await page.waitForFunction(() => window.ldc.st.show.functions.length > 0 && document.querySelectorAll('.pads .pad').length > 0, { timeout: T(15000) });
+  const movers = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => /Spot/.test(f.name)).length));
+  assert.strictEqual(movers, 2);
+});
+
 await step('keine Fehler im Browser', async () => { assert.deepStrictEqual(errors, []); });
 await browser.close();
 const failed = results.filter((x) => !x).length;

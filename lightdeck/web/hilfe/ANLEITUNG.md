@@ -46,6 +46,8 @@ Aktualisieren später mit `lightdeck-update`. Ein vorhandenes QLC+ 5 wird ersetz
 
 **Neu hier?** ☰ › „✓ Erste Schritte“ führt Schritt für Schritt durch das Einrichten (Ausgang, Lampen, Gruppen, Raum, Szenen, Speichern, PIN) und zeigt, was schon erledigt ist.
 
+**Zum Ausprobieren:** ☰ › „🎁 Beispielprojekt laden“ (als Admin) – „Unsere Kirche“, „Kirche mit Moving Heads“ oder „Bühne“ mit fertigen Lampen, Szenen und Lauflichtern. Ersetzt das laufende Projekt.
+
 ## 3. Die Bereiche
 
 | Bereich | Wofür | Wer |

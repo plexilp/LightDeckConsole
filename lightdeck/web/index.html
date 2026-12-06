@@ -41,6 +41,7 @@
       <button id="tMenu" title="Weitere Funktionen" aria-label="Menü">☰</button>
     </div>
     <div id="menu" class="menu" hidden>
+      <button data-m="demo" data-role="admin">🎁 Beispielprojekt laden …</button>
       <button data-m="import" data-role="admin">Show aus dem DMX Simulator importieren …</button>
       <button data-m="undo" data-role="technician">↶ Rückgängig</button>
       <button data-m="redo" data-role="technician">↷ Wiederholen</button>
@@ -410,6 +411,20 @@
     <form method="dialog">
       <div class="row"><button type="button" id="hlBack" hidden>◀ Zur Anleitung</button><span class="grow"></span><button value="ok" class="primary">Schließen</button></div>
       <div id="hlBody" class="helpdoc"></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgDemo">
+    <form method="dialog">
+      <h2>Beispielprojekt laden</h2>
+      <p class="muted small">Zum Ausprobieren: fertige Lampen, Szenen, Lauflichter und ein Raum. Das Beispiel <b>ersetzt das laufende Projekt</b> –
+        vorher speichern, falls es noch gebraucht wird. Danach unter ☰ › Projekte unter eigenem Namen speichern.</p>
+      <div class="demos">
+        <button type="button" data-demo="church"><b>Unsere Kirche</b><small>15 Lampen (LED-PARs, Orgel-Scheinwerfer), Szenen für Gottesdienst, Advent, Weihnachten, Pfingsten, ein Lobpreis-Lauflicht</small></button>
+        <button type="button" data-demo="church2"><b>Kirche mit Moving Heads</b><small>Wandfluter (LED-Leisten), zwei Spots mit Bewegung, Altar- und Ambo-Licht</small></button>
+        <button type="button" data-demo="stage"><b>Bühne</b><small>Kleine Bühne mit Frontlicht, Farbe und Effekten</small></button>
+      </div>
+      <div class="row end"><button value="cancel">Abbrechen</button></div>
     </form>
   </dialog>
 

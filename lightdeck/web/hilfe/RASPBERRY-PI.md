@@ -51,14 +51,37 @@ Wer erst sehen will, was passiert: an den Befehl `-s -- --probelauf` anhängen (
 - Im Browser: **`http://lichtpult.local:9999/app/`**. Falls `.local` am Handy nicht geht: die IP-Adresse, die das Skript angezeigt hat.
 - In LightDeck unter ☰ › „Auf Handy/Tablet öffnen“ gibt es einen QR-Code zum Abscannen.
 - Am Touch-Display: läuft im Vollbild. Verlassen mit `Alt+F4` (Tastatur oder per VNC).
+- **Zum Ausprobieren:** ☰ › „🎁 Beispielprojekt laden“ (als Admin) lädt eine fertige Kirche mit Lampen, Szenen und Lauflicht.
 
 ## 4. Per VNC auf den Bildschirm des Pi
 
-1. Am PC einen VNC-Viewer installieren: **RealVNC Viewer** (https://www.realvnc.com/de/connect/download/viewer/) oder TigerVNC.
-2. Verbinden mit `lichtpult.local` und mit Benutzername und Passwort des Pi anmelden.
+VNC zeigt am PC den Bildschirm des Pi und lässt ihn mit Maus und Tastatur bedienen. Für die Lichtsteuerung selbst braucht es das
+nicht, das geht im Browser. VNC lohnt sich, um am Pi etwas einzustellen (WLAN, Bildschirm, Vollbild beenden).
 
-Für die Lichtsteuerung braucht es VNC nicht: Der Browser am PC kann alles. VNC lohnt sich, um am Pi selbst etwas einzustellen,
-etwa WLAN, Bildschirm oder Updates.
+**Am Pi einschalten** (falls bei der Installation nicht schon mit „ja“ beantwortet):
+
+```sh
+lightdeck-update --vnc
+```
+
+Alternativ von Hand: `sudo raspi-config` → *Interface Options* → *VNC* → *Yes*.
+
+**Am PC verbinden:**
+
+1. **RealVNC Viewer** installieren: https://www.realvnc.com/de/connect/download/viewer/ (kostenlos, ohne Konto nutzbar).
+   Mit „Use RealVNC Viewer without signing in“ überspringen.
+2. Oben ins Adressfeld **`lichtpult.local`** eintippen, oder die IP des Pi (z. B. `192.168.178.78`). Enter.
+3. Benutzername und Passwort **des Pi** eingeben, also die aus dem Raspberry Pi Imager, nicht das LightDeck-Passwort.
+4. Der Bildschirm des Pi erscheint, bei laufendem Vollbild mit LightDeck. **Vollbild verlassen:** `Alt+F4`.
+
+**Wenn es nicht klappt:**
+- „Verbindung abgelehnt“: VNC läuft nicht. Am Pi `lightdeck-update --vnc` ausführen, danach `sudo reboot`.
+- Prüfen, ob VNC läuft: `ss -ltn | grep 5900`. Eine Zeile mit `:5900` heißt: VNC wartet auf Verbindungen.
+- Schwarzes oder winziges Bild bei einem Pi **ohne** angeschlossenen Bildschirm: `sudo raspi-config` → *Display Options* →
+  *VNC Resolution* → z. B. 1920x1080, dann neu starten.
+- Der Pi muss mit Desktop laufen („Raspberry Pi OS with desktop“) und sich automatisch anmelden. Das ist beim Imager Standard.
+  Bei „Lite“ gibt es keinen Bildschirm, den VNC zeigen könnte.
+- Statt RealVNC geht auch **TigerVNC Viewer**. Adresse dann `lichtpult.local:5900`.
 
 ## 5. Aktualisieren
 

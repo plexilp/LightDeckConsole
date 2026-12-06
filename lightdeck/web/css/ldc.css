@@ -385,3 +385,10 @@ b.bad { color: var(--bad, #e05050); }
   .stagebox { height: 26vh; }
   #areaCue .row, .cuebar { gap: 6px; }
 }
+
+/* Beispielprojekte */
+.demos { display: flex; flex-direction: column; gap: 8px; margin: 10px 0; }
+.demos button { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; padding: 10px 12px; min-height: 56px;
+  background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); }
+.demos button:hover { border-color: var(--accent); }
+.demos small { color: var(--muted); }

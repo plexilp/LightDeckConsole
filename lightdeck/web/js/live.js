@@ -741,6 +741,7 @@ $('#menu').addEventListener('click', async (e) => {
   if (!m) return;
   $('#menu').hidden = true;
   if (m === 'import') $('#importFile').click();
+  if (m === 'demo') $('#dlgDemo').showModal();
   if (m === 'undo' || m === 'redo') {
     try { await api.call(m === 'undo' ? 'project.undo' : 'project.redo'); banner(m === 'undo' ? 'Rückgängig gemacht.' : 'Wiederholt.'); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
   }
@@ -758,6 +759,22 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'help') help.open();
   if (m === 'print') openPrint(api, banner);
   if (m === 'password') access.openPassword();
+});
+// Beispielprojekte aus dem DMX Simulator (sim/demos.js) – laufen wie jede Show über die API in QLC+
+$('#dlgDemo').addEventListener('click', async (e) => {
+  const b = e.target.closest('button[data-demo]'); if (!b) return;
+  if (!confirm('Das Beispiel ersetzt das laufende Projekt (Lampen, Szenen, Layouts). Nicht gespeicherte Änderungen gehen verloren. Fortfahren?')) return;
+  $('#dlgDemo').close();
+  try {
+    const { ourChurchShow, demoChurch, demoStage } = await import('../sim/demos.js');
+    const { createLayout } = await import('../sim/layouts.js');
+    const pick = { church: [ourChurchShow, 'Gottesdienst'], church2: [demoChurch, 'Gottesdienst'], stage: [demoStage, 'Bühne'] }[b.dataset.demo];
+    const show = pick[0]();
+    banner('Beispiel wird geladen …');
+    const r = await importSimulatorShow(api, { ...show, layouts: [createLayout(pick[1], show.functions)] });
+    banner(`Beispiel geladen: ${r.fixtures} Lampen, ${r.functions} Funktionen. Zum Behalten unter ☰ › Projekte speichern.`);
+    setTimeout(() => banner(''), 6000);
+  } catch (err) { banner('Beispiel: ' + err.message, 'bad'); }
 });
 $('#importFile').addEventListener('change', async (e) => {
   const file = e.target.files[0]; e.target.value = '';
