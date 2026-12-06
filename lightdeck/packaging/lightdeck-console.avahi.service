@@ -1,0 +1,12 @@
+<?xml version="1.0" standalone='no'?>
+<!DOCTYPE service-group SYSTEM "avahi-service.dtd">
+<!-- LightDeck Console: im Netz als Webdienst bekannt machen (mDNS/Bonjour, z. B. „pi.local“).
+     Wird als /etc/avahi/services/lightdeck-console.service installiert; bei anderem Port (LDC_WEB_PORT) hier anpassen. -->
+<service-group>
+  <name replace-wildcards="yes">LightDeck Console auf %h</name>
+  <service>
+    <type>_http._tcp</type>
+    <port>9999</port>
+    <txt-record>path=/app/</txt-record>
+  </service>
+</service-group>
