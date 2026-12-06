@@ -64,7 +64,8 @@ jobs:
           WS=$(cygpath -u "$GITHUB_WORKSPACE")
           echo "QTDIR=$WS/qt/Qt/${QT_VERSION}/llvm-mingw_64" >> $GITHUB_ENV
           echo "WS=$WS" >> $GITHUB_ENV
-          echo "LDC_VERSION=$(awk -F\" '/^#define APPVERSION/ {print $2}' engine/src/qlcconfig.h | tr ' ' '-')-ldc.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
+          V=$(grep -m1 'set(APPVERSION "5' variables.cmake | cut -d'"' -f2)
+          echo "LDC_VERSION=${V}-ldc.${GITHUB_RUN_NUMBER}" >> $GITHUB_ENV
           echo "MSYS_ROOT=$(cygpath -m /)" >> $GITHUB_ENV
 
       - name: D2XX SDK (FTDI, für USB-DMX)
@@ -88,8 +89,9 @@ jobs:
       - name: Konfigurieren und bauen (QLC+ 5)
         shell: msys2 {0}
         run: |
-          sed -i "s/\(#define APPVERSION \".*\)\"/\1 LightDeck-${GITHUB_RUN_NUMBER}\"/" engine/src/qlcconfig.h
           cmake -S . -B build -DCMAKE_PREFIX_PATH="$QTDIR/lib/cmake" -DCMAKE_C_COMPILER_LAUNCHER=ccache -DCMAKE_CXX_COMPILER_LAUNCHER=ccache -Dqmlui=ON
+          # qlcconfig.h entsteht beim Konfigurieren; Version um die Laufnummer ergänzen (wie Upstream mit der Git-Revision)
+          sed -i "s/\(#define APPVERSION \".*\)\"/\1 LightDeck-${GITHUB_RUN_NUMBER}\"/" engine/src/qlcconfig.h
           cd build && ninja && ninja install
 
       - name: Qt-Laufzeit und Startskripte dazulegen
