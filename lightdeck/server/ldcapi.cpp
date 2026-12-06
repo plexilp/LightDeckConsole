@@ -395,7 +395,8 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
-        { "project.import", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
+        { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
+        { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.extra.get", Guest }, { "project.extra.set", Technician },
     };
@@ -414,6 +415,7 @@ QStringList LdcApi::methodNames() const
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
+                        "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set" };
 }
@@ -571,6 +573,10 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
 
     // --- Einrichten (Techniker): Szenen, Funktionen umbenennen/löschen, Rückgängig
+    static const QSet<QString> projectMethods = { "project.files.list", "project.save", "project.versions.list", "project.open",
+                                                  "project.new", "project.autostart.set" };
+    if (projectMethods.contains(method))
+        return dispatchProject(client, method, params, errCode, errMsg);
     static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
                                                 "group.list", "group.create", "group.update", "group.delete" };
     if (patchMethods.contains(method))
@@ -720,7 +726,12 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
 
     // --- Projekt
     if (method == "project.info")
-        return projectInfo();
+    {
+        QJsonObject info = projectInfo();
+        const QString path = currentProjectPath();
+        info.insert("name", path.isEmpty() ? QJsonValue() : QJsonValue(QFileInfo(path).completeBaseName()));
+        return info;
+    }
     if (method == "project.import")
     {
         const QByteArray xml = params.value("xml").toString().toUtf8();
@@ -740,28 +751,6 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             return QJsonValue();
         }
         return QJsonObject{ { "format", "qxw" }, { "xml", QString::fromUtf8(xml) } };
-    }
-    if (method == "project.save")
-    {
-        QString path = params.value("path").toString();
-        if (!path.isEmpty() && !path.endsWith(".qxw"))
-            return invalid("\"path\" muss auf .qxw enden");
-        if (!path.isEmpty() && client.role < Admin)
-        {
-            // Speichern unter beliebigem Pfad ersetzt Dateien auf dem Gerät: nur Admin (Konzept 4.3)
-            errCode = "forbidden";
-            errMsg = "Speichern unter anderem Pfad nur für Admin";
-            return QJsonValue();
-        }
-        bool ok = false;
-        emit requestProjectSave(path, ok);
-        if (!ok)
-        {
-            errCode = "failed";
-            errMsg = "Speichern fehlgeschlagen";
-            return QJsonValue();
-        }
-        return QJsonObject{ { "saved", true }, { "path", path } };
     }
 
     // --- Eigene Projektdaten im Abschnitt <LightDeck> (Layouts, Raum-Zusätze …)
@@ -863,6 +852,179 @@ void LdcApi::slotFunctionChanged(quint32 id)
         });
     }
     Q_UNUSED(rev)
+}
+
+/*********************************************************************
+ * Projekte: Ordner, Speichern mit Versionen, Öffnen, Neu, Start-Projekt (Konzept 4.1, Phase 5)
+ *********************************************************************/
+
+#define LDC_MAX_VERSIONS 20
+
+QString LdcApi::projectsDir()
+{
+    const QString env = qEnvironmentVariable("LDC_PROJECTS_DIR");
+    return env.isEmpty() ? QDir::homePath() + "/.qlcplus/lightdeck-projects" : env;
+}
+
+static QString autostartPath()
+{
+    return QDir::homePath() + "/.qlcplus/autostart.qxw"; // wie QLC+ (webaccessbase.cpp, AUTOSTART_PROJECT_NAME)
+}
+
+static QString autostartNameFile()
+{
+    return QDir::homePath() + "/.qlcplus/lightdeck-autostart.txt";
+}
+
+QString LdcApi::currentProjectPath()
+{
+    QVariantMap res;
+    emit requestAppAction("project.fileName", QVariantMap(), res);
+    return res.value("path").toString();
+}
+
+QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const QJsonObject &params,
+                                   QString &errCode, QString &errMsg)
+{
+    Q_UNUSED(client)
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    static const QRegularExpression nameRx("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._()-]{0,59}$");
+    const QDir dir(projectsDir());
+    QDir().mkpath(dir.absolutePath());
+    auto pathFor = [&](const QString &name) { return dir.absoluteFilePath(name + ".qxw"); };
+    auto nameOk = [&](const QString &name) { return nameRx.match(name).hasMatch() && !name.contains(".."); };
+    QFile nf(autostartNameFile());
+    const QString autostartName = (QFile::exists(autostartPath()) && nf.open(QIODevice::ReadOnly)) ? QString::fromUtf8(nf.readAll()).trimmed() : QString();
+
+    if (method == "project.files.list")
+    {
+        const QString current = QFileInfo(currentProjectPath()).absoluteFilePath();
+        QJsonArray files;
+        for (const QFileInfo &fi : dir.entryInfoList(QStringList{ "*.qxw" }, QDir::Files, QDir::Time))
+        {
+            const QString name = fi.completeBaseName();
+            const QDir vdir(dir.absoluteFilePath(".versions/" + name));
+            files.append(QJsonObject{ { "name", name }, { "size", qint64(fi.size()) },
+                                      { "modified", fi.lastModified().toUTC().toString(Qt::ISODate) },
+                                      { "current", fi.absoluteFilePath() == current }, { "autostart", name == autostartName },
+                                      { "versions", qint64(vdir.entryList(QStringList{ "*.qxw" }, QDir::Files).size()) } });
+        }
+        return QJsonObject{ { "dir", dir.absolutePath() }, { "files", files }, { "autostart", autostartName.isEmpty() ? QJsonValue() : QJsonValue(autostartName) } };
+    }
+    if (method == "project.save")
+    {
+        QString name = params.value("name").toString().trimmed();
+        QString path;
+        if (params.contains("path"))
+        {
+            // beliebiger Ort auf dem Gerät: nur Admin (Konzept 4.3)
+            path = params.value("path").toString();
+            if (client.role < Admin)
+                return fail("forbidden", "Speichern unter anderem Pfad nur für Admin");
+            if (!path.endsWith(".qxw"))
+                return fail("invalid", "\"path\" muss auf .qxw enden");
+            bool ok = false;
+            emit requestProjectSave(path, ok);
+            if (!ok)
+                return fail("failed", "Speichern fehlgeschlagen");
+            return QJsonObject{ { "saved", true }, { "name", QFileInfo(path).completeBaseName() }, { "path", path } };
+        }
+        if (name.isEmpty())
+        {
+            path = currentProjectPath();
+            // ohne Namen nur, wenn das Projekt schon im Projektordner liegt
+            if (path.isEmpty() || QFileInfo(path).absolutePath() != dir.absolutePath())
+                return fail("invalid", "Das Projekt hat noch keinen Namen – bitte \"name\" angeben");
+            name = QFileInfo(path).completeBaseName();
+        }
+        else
+        {
+            if (!nameOk(name))
+                return fail("invalid", "Ungültiger Name (Buchstaben, Zahlen, Leerzeichen, . _ ( ) -; höchstens 60 Zeichen)");
+            path = pathFor(name);
+        }
+        // vorherigen Stand als Version aufheben (höchstens LDC_MAX_VERSIONS je Projekt)
+        if (QFile::exists(path) && QFileInfo(path).absolutePath() == dir.absolutePath())
+        {
+            QDir vdir(dir.absoluteFilePath(".versions/" + name));
+            vdir.mkpath(".");
+            const QString stamp = QFileInfo(path).lastModified().toUTC().toString("yyyyMMdd-HHmmss");
+            QFile::copy(path, vdir.absoluteFilePath(stamp + ".qxw"));
+            const QFileInfoList old = vdir.entryInfoList(QStringList{ "*.qxw" }, QDir::Files, QDir::Name | QDir::Reversed);
+            for (int i = LDC_MAX_VERSIONS; i < old.size(); i++)
+                QFile::remove(old.at(i).absoluteFilePath());
+        }
+        bool ok = false;
+        emit requestProjectSave(path, ok);
+        if (!ok)
+            return fail("failed", "Speichern fehlgeschlagen");
+        // Start-Projekt mit aktualisieren, wenn es dieses Projekt ist
+        if (name == autostartName)
+        {
+            QFile::remove(autostartPath());
+            QFile::copy(path, autostartPath());
+        }
+        return QJsonObject{ { "saved", true }, { "name", name }, { "path", path } };
+    }
+    if (method == "project.versions.list")
+    {
+        const QString name = params.value("name").toString();
+        if (!nameOk(name))
+            return fail("invalid", "Ungültiger Name");
+        QJsonArray versions;
+        for (const QFileInfo &fi : QDir(dir.absoluteFilePath(".versions/" + name)).entryInfoList(QStringList{ "*.qxw" }, QDir::Files, QDir::Name | QDir::Reversed))
+            versions.append(QJsonObject{ { "version", fi.completeBaseName() }, { "size", qint64(fi.size()) } });
+        return versions;
+    }
+    if (method == "project.open")
+    {
+        const QString name = params.value("name").toString();
+        const QString version = params.value("version").toString();
+        static const QRegularExpression verRx("^\\d{8}-\\d{6}$");
+        if (!nameOk(name) || (!version.isEmpty() && !verRx.match(version).hasMatch()))
+            return fail("invalid", "Ungültiger Name oder Version");
+        const QString path = version.isEmpty() ? pathFor(name) : dir.absoluteFilePath(".versions/" + name + "/" + version + ".qxw");
+        if (!QFile::exists(path))
+            return fail("notfound", "Projekt nicht gefunden");
+        QVariantMap res;
+        emit requestAppAction("project.open", QVariantMap{ { "path", path } }, res);
+        if (res.contains("error"))
+            return fail("failed", res.value("error").toString());
+        // eine geöffnete Version wird unter dem Projektnamen weitergeführt (Speichern legt eine neue Version an)
+        if (!version.isEmpty())
+        {
+            QVariantMap r2;
+            emit requestAppAction("project.setFileName", QVariantMap{ { "path", pathFor(name) } }, r2);
+        }
+        return QJsonObject{ { "opened", true }, { "name", name }, { "version", version.isEmpty() ? QJsonValue() : QJsonValue(version) } };
+    }
+    if (method == "project.new")
+    {
+        QVariantMap res;
+        emit requestAppAction("project.new", QVariantMap(), res);
+        return QJsonObject{ { "created", true } };
+    }
+    if (method == "project.autostart.set")
+    {
+        const QJsonValue v = params.value("name");
+        if (v.isNull())
+        {
+            QFile::remove(autostartPath());
+            QFile::remove(autostartNameFile());
+            return QJsonObject{ { "autostart", QJsonValue() } };
+        }
+        const QString name = v.toString();
+        if (!nameOk(name) || !QFile::exists(pathFor(name)))
+            return fail("notfound", "Projekt nicht gefunden");
+        QFile::remove(autostartPath());
+        if (!QFile::copy(pathFor(name), autostartPath()))
+            return fail("failed", "Start-Projekt konnte nicht gesetzt werden");
+        QFile f(autostartNameFile());
+        if (f.open(QIODevice::WriteOnly))
+            f.write(name.toUtf8());
+        return QJsonObject{ { "autostart", name } };
+    }
+    return fail("unknown", "Unbekannte Methode: " + method);
 }
 
 QJsonObject LdcApi::fixtureJson(const Fixture *fx) const

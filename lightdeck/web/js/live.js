@@ -16,6 +16,7 @@ import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
 import { mountLive } from './livearea.js';
 import { mountSetup } from './setup.js';
+import { mountProjects } from './projects.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -628,6 +629,7 @@ const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => a
 const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
 const setupArea = mountSetup(ctx);
+const projects = mountProjects(ctx);
 function showArea(area) {
   if (!['play', 'cue', 'live', 'setup'].includes(area)) area = 'play';
   if (area === 'setup' && !canSetup()) area = 'play';
@@ -690,9 +692,8 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'undo' || m === 'redo') {
     try { await api.call(m === 'undo' ? 'project.undo' : 'project.redo'); banner(m === 'undo' ? 'Rückgängig gemacht.' : 'Wiederholt.'); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
   }
-  if (m === 'save') {
-    try { const r = await api.call('project.save'); banner('Projekt gespeichert: ' + r.path); setTimeout(() => banner(''), 4000); } catch (err) { banner('Speichern: ' + err.message, 'bad'); }
-  }
+  if (m === 'save') projects.save();
+  if (m === 'projects') projects.open();
 });
 $('#importFile').addEventListener('change', async (e) => {
   const file = e.target.files[0]; e.target.value = '';

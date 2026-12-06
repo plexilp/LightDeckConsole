@@ -413,6 +413,46 @@ await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szen
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Projekte: speichern unter Namen, Versionen, neu, öffnen, Version öffnen, Start-Projekt', async () => {
+  await a.call('project.import', { xml: qxw }); await sleep(1500);
+  assert.strictEqual((await a.call('project.save')).error.code, 'invalid', 'ohne Namen nach Import');
+  assert.strictEqual((await a.call('project.save', { name: '../böse' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('project.save', { name: 'Gottesdienst Sonntag' })).result.name, 'Gottesdienst Sonntag');
+  assert.strictEqual((await a.call('project.info')).result.name, 'Gottesdienst Sonntag');
+  let files = (await a.call('project.files.list')).result.files;
+  assert.deepStrictEqual(files.map((f) => [f.name, f.current, f.versions]), [['Gottesdienst Sonntag', true, 0]]);
+  await sleep(1100); // Versionen tragen die Sekunde im Namen
+  await a.call('scene.create', { name: 'Neu nach Speichern' });
+  assert.strictEqual((await a.call('project.save')).result.name, 'Gottesdienst Sonntag', 'speichern ohne Namen = gleiche Datei');
+  files = (await a.call('project.files.list')).result.files;
+  assert.strictEqual(files[0].versions, 1, 'alte Fassung als Version');
+  const versions = (await a.call('project.versions.list', { name: 'Gottesdienst Sonntag' })).result;
+  assert.strictEqual(versions.length, 1);
+  // Start-Projekt
+  assert.strictEqual((await a.call('project.autostart.set', { name: 'Gottesdienst Sonntag' })).result.autostart, 'Gottesdienst Sonntag');
+  assert.strictEqual((await a.call('project.files.list')).result.files[0].autostart, true);
+  // neu → leer; öffnen → wieder da
+  await a.call('project.new'); await sleep(1000);
+  assert.deepStrictEqual((await a.call('function.list')).result, []);
+  assert.strictEqual((await a.call('project.info')).result.name, null);
+  await a.call('project.open', { name: 'Gottesdienst Sonntag' }); await sleep(1500);
+  assert.ok((await a.call('function.list')).result.some((f) => f.name === 'Neu nach Speichern'));
+  // alte Version öffnen: ohne die neue Szene, Name bleibt das Projekt
+  await a.call('project.open', { name: 'Gottesdienst Sonntag', version: versions[0].version }); await sleep(1500);
+  assert.ok(!(await a.call('function.list')).result.some((f) => f.name === 'Neu nach Speichern'), 'alte Fassung');
+  assert.strictEqual((await a.call('project.info')).result.name, 'Gottesdienst Sonntag');
+  assert.strictEqual((await a.call('project.open', { name: 'Gibt es nicht' })).error.code, 'notfound');
+  assert.strictEqual((await a.call('project.autostart.set', { name: null })).result.autostart, null);
+  // Rechte
+  await a.call('auth.pin.set', { role: 'technician', pin: '7777' });
+  const t = client(); await t.open; await t.call('auth.login', { pin: '7777' });
+  assert.ok(Array.isArray((await t.call('project.files.list')).result.files), 'Techniker sieht Projekte');
+  assert.strictEqual((await t.call('project.open', { name: 'Gottesdienst Sonntag' })).error.code, 'forbidden', 'öffnen nur Admin');
+  assert.strictEqual((await t.call('project.save', { path: '/tmp/x.qxw' })).error.code, 'forbidden', 'Pfad nur Admin');
+  t.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

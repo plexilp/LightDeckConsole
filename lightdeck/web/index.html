@@ -42,7 +42,8 @@
       <button data-m="import" data-role="admin">Show aus dem DMX Simulator importieren …</button>
       <button data-m="undo" data-role="technician">↶ Rückgängig</button>
       <button data-m="redo" data-role="technician">↷ Wiederholen</button>
-      <button data-m="save" data-role="technician">Projekt speichern</button>
+      <button data-m="save" data-role="technician">💾 Projekt speichern</button>
+      <button data-m="projects" data-role="technician">Projekte …</button>
       <a href="/" data-role="operator">Klassische QLC+-Oberfläche ↗</a>
       <span class="muted small" id="aboutLine"></span>
     </div>
@@ -214,6 +215,17 @@
       <label>Abstand zwischen Geräten (Kanäle) <input id="faGap" type="number" min="0" max="511" value="0"></label>
       <p id="faMsg" class="small"></p>
       <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary" id="faOk">Hinzufügen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgProjects" class="wide">
+    <form method="dialog">
+      <h2>Projekte <small class="muted" id="pjCurrent"></small></h2>
+      <div class="row"><input id="pjName" placeholder="Name, z. B. „Gottesdienst Sonntag“" maxlength="60"><button type="button" id="pjSaveAs" class="primary">Speichern unter</button></div>
+      <ul id="pjList" class="pjlist"></ul>
+      <p class="muted small" id="pjHint">Gespeichert wird auf dem Gerät (<span id="pjDir"></span>). Beim Speichern bleibt die vorige Fassung als Version erhalten.
+        Das <b>Start-Projekt</b> wird geladen, wenn LightDeck Console startet.</p>
+      <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues leeres Projekt</button><span class="grow"></span><button value="cancel">Schließen</button></div>
     </form>
   </dialog>
 

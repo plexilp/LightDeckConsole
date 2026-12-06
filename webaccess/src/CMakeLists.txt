@@ -46,6 +46,7 @@ if(qmlui)
         ../../lightdeck/server/ldcapi.cpp ../../lightdeck/server/ldcapi.h
         ../../lightdeck/server/ldcprojectdata.cpp ../../lightdeck/server/ldcprojectdata.h
         ../../lightdeck/server/ldcauth.cpp ../../lightdeck/server/ldcauth.h
+        ../../lightdeck/server/ldclevels.cpp ../../lightdeck/server/ldclevels.h
     )
 else()
     list(APPEND WEBACCESS_SOURCES

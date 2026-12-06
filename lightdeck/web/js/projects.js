@@ -1,0 +1,77 @@
+// LightDeck Console – Projekte: speichern (mit Versionen), öffnen, neu, Start-Projekt.
+// Neue Datei für LightDeck Console (Apache-2.0). API: project.files.list/save/open/new/versions.list/autostart.set.
+
+/**
+ * @param {{api, $, esc, banner}} ctx
+ */
+export function mountProjects(ctx) {
+  const { api, $, esc, banner } = ctx;
+  const dlg = $('#dlgProjects');
+  let openVersions = null;
+
+  async function render() {
+    try {
+      const [list, info] = await Promise.all([api.call('project.files.list'), api.call('project.info')]);
+      $('#pjDir').textContent = list.dir;
+      $('#pjCurrent').textContent = info.name ? `· geöffnet: ${info.name}${info.modified ? ' (geändert)' : ''}` : '· noch nicht gespeichert';
+      if (!$('#pjName').value) $('#pjName').value = info.name || '';
+      const admin = api.can('admin');
+      const items = await Promise.all(list.files.map(async (f) => {
+        const versions = openVersions === f.name ? await api.call('project.versions.list', { name: f.name }).catch(() => []) : null;
+        return `<li class="${f.current ? 'cur' : ''}"><div class="pjrow"><b>${esc(f.name)}</b>
+          <small class="muted">${new Date(f.modified).toLocaleString('de-DE')}${f.autostart ? ' · <span class="ok">Start-Projekt</span>' : ''}</small>
+          <span class="grow"></span>
+          ${admin ? `<button type="button" data-open="${esc(f.name)}">Öffnen</button>` : ''}
+          ${admin ? `<button type="button" data-start="${esc(f.name)}">${f.autostart ? 'kein Start-Projekt' : 'als Start-Projekt'}</button>` : ''}
+          ${f.versions ? `<button type="button" data-versions="${esc(f.name)}">${f.versions} Versionen</button>` : ''}</div>
+          ${versions ? `<ul class="pjversions">${versions.map((v) => `<li>${esc(v.version.replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)$/, '$3.$2.$1 $4:$5:$6 UTC'))}
+            ${admin ? `<button type="button" data-open="${esc(f.name)}" data-version="${esc(v.version)}">diese Fassung öffnen</button>` : ''}</li>`).join('')}</ul>` : ''}</li>`;
+      }));
+      $('#pjList').innerHTML = items.join('') || '<li class="muted">Noch keine Projekte gespeichert.</li>';
+      for (const el of dlg.querySelectorAll('[data-role]')) el.hidden = !api.can(el.dataset.role);
+    } catch (e) { banner('Projekte: ' + e.message, 'bad'); }
+  }
+
+  async function save(name) {
+    try {
+      const r = await api.call('project.save', name ? { name } : {});
+      banner(`Projekt „${r.name}“ gespeichert.`); setTimeout(() => banner(''), 3000);
+      return true;
+    } catch (e) {
+      if (e.code === 'invalid' && !name) { open(); banner('Bitte einen Namen für das Projekt angeben.', 'bad'); return false; }
+      banner('Speichern: ' + e.message, 'bad'); return false;
+    }
+  }
+
+  function open() { openVersions = null; $('#pjName').value = ''; dlg.showModal(); render(); }
+
+  $('#pjSaveAs').onclick = async () => {
+    const name = $('#pjName').value.trim();
+    if (!name) { $('#pjName').focus(); return; }
+    if (await save(name)) render();
+  };
+  $('#pjList').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    try {
+      if (b.dataset.open) {
+        const what = b.dataset.version ? `die Fassung vom ${b.closest('li').firstChild.textContent.trim()} von „${b.dataset.open}“` : `„${b.dataset.open}“`;
+        if (!confirm(`${what} öffnen?\nDas laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.`)) return;
+        await api.call('project.open', { name: b.dataset.open, ...(b.dataset.version ? { version: b.dataset.version } : {}) });
+        dlg.close(); banner(`„${b.dataset.open}“ geöffnet.`); setTimeout(() => banner(''), 3000);
+        return;
+      }
+      if (b.dataset.start !== undefined) {
+        const isStart = b.textContent.startsWith('kein');
+        await api.call('project.autostart.set', { name: isStart ? null : b.dataset.start });
+      }
+      if (b.dataset.versions) openVersions = openVersions === b.dataset.versions ? null : b.dataset.versions;
+      render();
+    } catch (err) { banner(err.message, 'bad'); }
+  });
+  $('#pjNew').onclick = async () => {
+    if (!confirm('Neues leeres Projekt beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.')) return;
+    try { await api.call('project.new'); dlg.close(); } catch (e) { banner(e.message, 'bad'); }
+  };
+
+  return { open, save };
+}

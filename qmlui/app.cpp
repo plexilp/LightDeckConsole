@@ -1205,6 +1205,24 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
         if (!m_fixtureManager->moveFixture(args.value("id").toUInt(), args.value("address").toUInt()))
             result["error"] = QStringLiteral("Gerät nicht gefunden");
     }
+    else if (op == "project.open")
+    {
+        if (!loadWorkspace(args.value("path").toString()))
+            result["error"] = QStringLiteral("Projekt konnte nicht geöffnet werden");
+    }
+    else if (op == "project.new")
+    {
+        newWorkspace();
+        setFileName(QString());
+    }
+    else if (op == "project.setFileName")
+    {
+        setFileName(args.value("path").toString());
+    }
+    else if (op == "project.fileName")
+    {
+        result["path"] = fileName();
+    }
     else if (op == "group.create")
     {
         QSet<quint32> before;

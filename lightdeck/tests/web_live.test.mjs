@@ -285,6 +285,23 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen', async () => {
+  const nFx = await page.evaluate(() => window.ldc.st.show.fixtures.length);
+  await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open]');
+  await setVal('#pjName', 'Unsere Kirche');
+  await page.click('#pjSaveAs');
+  await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Unsere Kirche'), { timeout: 5000 });
+  await page.click('#pjList button[data-start="Unsere Kirche"]');
+  await page.waitForFunction(() => document.querySelector('#pjList .ok')?.textContent === 'Start-Projekt', { timeout: 5000 });
+  const ok = (d) => d.accept().catch(() => {}); page.on('dialog', ok);
+  await page.click('#pjList button[data-open="Unsere Kirche"]');
+  await page.waitForFunction(() => !document.querySelector('#dlgProjects').open, { timeout: 5000 });
+  page.off('dialog', ok);
+  assert.strictEqual((await page.evaluate(() => window.ldc.api.call('project.info'))).name, 'Unsere Kirche');
+  await page.waitForFunction((n) => window.ldc.st.show.fixtures.length === n, { timeout: 8000 }, nFx);
+});
+
 await step('Import mit Bibliotheksgerät (andere Schreibweise) und fehlender Definition', async () => {
   const r = await page.evaluate(async () => {
     const { importSimulatorShow } = await import('./js/simimport.js');
