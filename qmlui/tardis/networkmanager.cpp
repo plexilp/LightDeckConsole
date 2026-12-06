@@ -549,6 +549,8 @@ bool NetworkManager::startServerType(int type)
                 this, &NetworkManager::ldcRequestProjectXml, Qt::DirectConnection);
         connect(m_webAccess->ldcApi(), &LdcApi::requestProjectSave,
                 this, &NetworkManager::ldcRequestProjectSave, Qt::DirectConnection);
+        connect(m_webAccess->ldcApi(), &LdcApi::requestAppAction,
+                this, &NetworkManager::ldcRequestAppAction, Qt::DirectConnection);
         setServerStartedMask(m_serverStartedMask | WebServer);
         return true;
     }

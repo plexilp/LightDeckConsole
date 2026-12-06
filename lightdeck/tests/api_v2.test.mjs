@@ -253,6 +253,50 @@ await step('Ablauf (Cue-Liste): Weiter, Zurück, Sprung, Notizen, Ereignis cue.s
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Einrichten: Szene anlegen, Werte ändern, aufnehmen, umbenennen, löschen, Rückgängig, Konflikt', async () => {
+  a.events.length = 0;
+  // anlegen mit Werten
+  const s = (await a.call('scene.create', { name: 'Grün', values: [{ fixture: 0, channel: 1, value: 180 }] })).result;
+  assert.strictEqual(s.name, 'Grün'); assert.deepStrictEqual(s.values, [{ fixture: 0, channel: 1, value: 180 }]);
+  assert.ok(await a.until((e) => e.event === 'function.list'), 'function.list nach Anlegen');
+  assert.strictEqual((await a.call('scene.create', { name: 'Grün' })).error.code, 'invalid', 'Name doppelt');
+  assert.strictEqual((await a.call('scene.create', { name: 'X', values: [{ fixture: 0, channel: 9, value: 1 }] })).error.code, 'invalid', 'Kanal gibt es nicht');
+  // Werte ändern (ein Kanal dazu, einer weg) mit Revision
+  const rev = (await a.call('scene.get', { id: s.id })).result.rev;
+  const s2 = (await a.call('scene.values.set', { id: s.id, rev, values: [{ fixture: 0, channel: 2, value: 50 }, { fixture: 0, channel: 1, value: null }] })).result;
+  assert.deepStrictEqual(s2.values, [{ fixture: 0, channel: 2, value: 50 }]);
+  assert.ok(s2.rev > rev, 'Revision steigt');
+  assert.ok(await a.until((e) => e.event === 'function.changed' && e.data.id === s.id), 'function.changed');
+  assert.strictEqual((await a.call('scene.values.set', { id: s.id, rev, values: [] })).error.code, 'conflict', 'alte Revision → Konflikt');
+  // Rückgängig: Kanal 1 wieder da, Kanal 2 wieder weg (eine Änderung = ein Schritt)
+  await a.call('project.undo'); await sleep(300);
+  assert.deepStrictEqual((await a.call('scene.get', { id: s.id })).result.values, [{ fixture: 0, channel: 1, value: 180 }], 'nach Rückgängig');
+  await a.call('project.redo'); await sleep(300);
+  assert.deepStrictEqual((await a.call('scene.get', { id: s.id })).result.values, [{ fixture: 0, channel: 2, value: 50 }], 'nach Wiederholen');
+  // umbenennen
+  assert.strictEqual((await a.call('function.rename', { id: s.id, name: 'Grünlich' })).result.name, 'Grünlich');
+  assert.strictEqual((await a.call('function.rename', { id: s.id, name: 'Rot' })).error.code, 'invalid', 'Name vergeben');
+  // „Stimmung speichern“: Rot läuft → Aufnahme enthält Rot (vor dem Master)
+  await a.call('function.start', { id: 0 }); await a.call('engine.grandMaster.set', { value: 100 }); await sleep(400);
+  const cap = (await a.call('scene.create', { name: 'Stimmung 1', capture: {} })).result;
+  assert.deepStrictEqual(cap.values, [{ fixture: 0, channel: 0, value: 255 }, { fixture: 0, channel: 1, value: 0 }, { fixture: 0, channel: 2, value: 0 }]);
+  await a.call('function.stopAll'); await a.call('engine.grandMaster.set', { value: 255 }); await sleep(300);
+  assert.strictEqual((await a.call('scene.create', { name: 'Stimmung 2', capture: {} })).error.code, 'invalid', 'nichts leuchtet');
+  // Rechte: Bediener darf nicht einrichten
+  await a.call('auth.pin.set', { role: 'operator', pin: '5555' });
+  const o = client(); await o.open; await o.call('auth.login', { pin: '5555' });
+  assert.strictEqual((await o.call('scene.create', { name: 'Y' })).error.code, 'forbidden');
+  assert.strictEqual((await o.call('function.delete', { id: s.id })).error.code, 'forbidden');
+  assert.strictEqual((await o.call('scene.get', { id: s.id })).result.name, 'Grünlich', 'ansehen darf jeder');
+  o.ws.close(); await a.call('auth.pin.set', { role: 'operator', pin: null });
+  // löschen (auch aus Chasern über den FunctionManager) und Rückgängig
+  assert.deepStrictEqual((await a.call('function.delete', { id: s.id })).result, { id: s.id, deleted: true });
+  assert.strictEqual((await a.call('scene.get', { id: s.id })).error.code, 'notfound');
+  await a.call('project.undo'); await sleep(400);
+  assert.strictEqual((await a.call('scene.get', { id: s.id })).result.name, 'Grünlich', 'Löschen rückgängig');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async () => {
   assert.strictEqual((await a.call('gibtsnicht')).error.code, 'unknown');
   assert.strictEqual((await a.call('function.start', {})).error.code, 'invalid');

@@ -73,6 +73,7 @@ if(qmlui)
         ../../qmlui
         ../../qmlui/virtualconsole
         ../../lightdeck/server  # LightDeck Console
+        ../../qmlui/tardis      # LightDeck Console (Rückgängig über Tardis)
     )
 else()
     target_include_directories(${module_name} PUBLIC

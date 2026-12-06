@@ -229,6 +229,7 @@ void App::startup()
     // LightDeck Console: Export/Speichern aus der API v2 (gleicher Thread, direkt)
     connect(m_networkManager, &NetworkManager::ldcRequestProjectXml, this, &App::slotLdcProjectXml, Qt::DirectConnection);
     connect(m_networkManager, &NetworkManager::ldcRequestProjectSave, this, &App::slotLdcProjectSave, Qt::DirectConnection);
+    connect(m_networkManager, &NetworkManager::ldcRequestAppAction, this, &App::slotLdcAppAction, Qt::DirectConnection);
     connect(m_networkManager, &NetworkManager::requestProjectClear, this, &App::slotClearDocFromNetwork);
     connect(m_networkManager, &NetworkManager::clientProjectRequest, this, &App::slotClientProjectRequest);
     connect(m_networkManager, &NetworkManager::storeAutostartProject,
@@ -1148,6 +1149,40 @@ void App::slotLdcProjectSave(QString &path, bool &ok)
     ok = saveWorkspace(path);
     if (ok)
         path = fileName();
+}
+
+/* LightDeck Console: Aktionen der API v2 über die Manager (Rückgängig, Verweise, Funktionsbaum bleiben stimmig) */
+void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantMap &result)
+{
+    if (op == "function.create")
+    {
+        const quint32 id = m_functionManager->createFunction(args.value("type").toInt(), args.value("fixtures").toList());
+        if (id == Function::invalidId())
+            result["error"] = QStringLiteral("Funktion konnte nicht angelegt werden");
+        else
+            result["id"] = id;
+    }
+    else if (op == "function.delete")
+    {
+        m_functionManager->deleteFunctions(args.value("ids").toList());
+        result["ok"] = true;
+    }
+    else if (op == "function.rename")
+    {
+        Function *f = m_doc->function(args.value("id").toUInt());
+        const QString name = args.value("name").toString().simplified();
+        if (f == nullptr || name.isEmpty())
+            result["error"] = QStringLiteral("Funktion oder Name fehlt");
+        else if (name != f->name())
+        {
+            Tardis::instance()->enqueueAction(Tardis::FunctionSetName, f->id(), f->name(), name);
+            f->setName(name);
+            m_functionManager->updateFunctionsTree();
+            m_doc->setModified();
+        }
+    }
+    else
+        result["error"] = QStringLiteral("unbekannte Aktion ") + op;
 }
 
 bool App::saveWorkspace(const QString &fileName)

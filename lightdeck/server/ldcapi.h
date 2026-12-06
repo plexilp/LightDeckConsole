@@ -89,6 +89,9 @@ signals:
     void requestProjectSave(QString &path, bool &ok);
     /** Projekt aus QLC+-XML laden (ersetzt das laufende Projekt; Ergebnis kommt als Ereignis project.state) */
     void requestProjectLoad(const QByteArray &xml);
+    /** Aktion über die Manager der QLC+-Oberfläche (direkt verbunden), z. B. "function.create", "function.delete",
+     *  "function.rename". Ergebnis in result, bei Fehler result["error"] */
+    void requestAppAction(const QString &op, const QVariantMap &args, QVariantMap &result);
 
 private slots:
     void slotFunctionStarted(quint32 id);
@@ -101,6 +104,7 @@ private slots:
     void slotDocModified(bool state);
     void slotDocLoaded();
     void slotChaserStepChanged(int index);
+    void slotFunctionChanged(quint32 id);
 
 private:
     struct Client
@@ -127,6 +131,10 @@ private:
     void setFunctionIntensity(Function *f, qreal value);
     QJsonObject cueJson(Chaser *ch, bool withSteps) const;
     void watchChaser(Function *f);
+    QJsonObject sceneJson(const Function *f) const;
+    bool checkRev(const QJsonObject &params, quint32 id, QString &errCode, QString &errMsg) const;
+    QJsonValue dispatchEdit(Client &client, const QString &method, const QJsonObject &params,
+                            QString &errCode, QString &errMsg);
     QJsonObject projectInfo() const;
     QByteArray currentUniverse(quint32 index) const;
 
@@ -143,6 +151,8 @@ private:
     QHash<quint32, QByteArray> m_universeLatest;
     QHash<quint32, int> m_intensityOverride;   ///< Funktion → Override-ID für function.intensity.set
     QHash<quint32, qreal> m_intensity;         ///< Funktion → gesetzte Intensität
+    QHash<quint32, quint32> m_rev;             ///< Funktion → Revision (steigt bei jeder Änderung, Konfliktschutz)
+    QSet<quint32> m_changedPending;            ///< function.changed schon vorgemerkt
     QSet<quint32> m_universeDirty;
     QTimer m_flushTimer;
 };

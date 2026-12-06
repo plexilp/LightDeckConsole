@@ -38,6 +38,9 @@
 #include "chaser.h"
 #include "chaserstep.h"
 #include "chaseraction.h"
+#include "scene.h"
+#include "scenevalue.h"
+#include "tardis.h"
 #include "qlcfixturedef.h"
 #include "qlcfixturemode.h"
 #include "qlcfixturedefcache.h"
@@ -358,6 +361,9 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.list", Guest }, { "function.get", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
         { "function.stopAll", Operator }, { "function.intensity.set", Operator },
+        { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician },
+        { "function.rename", Technician }, { "function.delete", Technician },
+        { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
         { "engine.get", Guest }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
         { "universe.list", Guest }, { "universe.values", Guest },
@@ -375,7 +381,8 @@ QStringList LdcApi::methodNames() const
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
-                        "engine.get", "engine.blackout.set", "engine.grandMaster.set",
+                        "scene.get", "scene.create", "scene.values.set", "function.rename", "function.delete",
+                        "project.undo", "project.redo", "engine.get", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set" };
@@ -394,7 +401,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
-                            { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "cue.state", "engine.state",
+                            { "events", QJsonArray{ "function.state", "function.list", "function.intensity", "function.changed", "cue.state", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "engine", "universe.<n>", "project" } } };
     if (method.startsWith("auth."))
@@ -507,6 +514,12 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             values.append(i < data.size() ? int(uchar(data.at(i))) : 0);
         return QJsonObject{ { "universe", u }, { "values", values } };
     }
+
+    // --- Einrichten (Techniker): Szenen, Funktionen umbenennen/löschen, Rückgängig
+    static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "function.rename",
+                                               "function.delete", "project.undo", "project.redo" };
+    if (editMethods.contains(method))
+        return dispatchEdit(client, method, params, errCode, errMsg);
 
     // --- Ablauf (Cue-Liste): ein Chaser bzw. eine Sequenz, Schritt für Schritt
     if (method.startsWith("cue."))
@@ -746,7 +759,7 @@ QJsonObject LdcApi::functionJson(const Function *f) const
 {
     return QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "type", f->typeString() },
                         { "path", f->path(true) }, { "running", f->isRunning() },
-                        { "intensity", m_intensity.value(f->id(), 1.0) } };
+                        { "intensity", m_intensity.value(f->id(), 1.0) }, { "rev", qint64(m_rev.value(f->id())) } };
 }
 
 QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
@@ -772,12 +785,243 @@ QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
 
 void LdcApi::watchChaser(Function *f)
 {
+    if (f == nullptr)
+        return;
+    connect(f, &Function::changed, this, &LdcApi::slotFunctionChanged, Qt::UniqueConnection);
     Chaser *ch = qobject_cast<Chaser *>(f);
     if (ch == nullptr)
         return;
     // kommt aus dem MasterTimer-Thread
     connect(ch, &Chaser::currentStepChanged, this, &LdcApi::slotChaserStepChanged,
             Qt::ConnectionType(Qt::QueuedConnection | Qt::UniqueConnection));
+}
+
+void LdcApi::slotFunctionChanged(quint32 id)
+{
+    // jede Änderung (auch aus der QLC+-Oberfläche oder Rückgängig) erhöht die Revision; gebündelt je Hauptschleifen-Durchlauf
+    const quint32 rev = ++m_rev[id];
+    if (!m_changedPending.contains(id))
+    {
+        m_changedPending.insert(id);
+        QTimer::singleShot(0, this, [this, id]()
+        {
+            m_changedPending.remove(id);
+            broadcast("functions", "function.changed", QJsonObject{ { "id", qint64(id) }, { "rev", qint64(m_rev.value(id)) } });
+        });
+    }
+    Q_UNUSED(rev)
+}
+
+QJsonObject LdcApi::sceneJson(const Function *f) const
+{
+    const Scene *scene = qobject_cast<const Scene *>(f);
+    QJsonArray values;
+    for (const SceneValue &v : scene->values())
+        values.append(QJsonObject{ { "fixture", qint64(v.fxi) }, { "channel", qint64(v.channel) }, { "value", int(v.value) } });
+    QJsonArray fixtures;
+    for (quint32 id : scene->fixtures())
+        fixtures.append(qint64(id));
+    return QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "rev", qint64(m_rev.value(f->id())) },
+                        { "fadeIn", qint64(f->fadeInSpeed()) }, { "fadeOut", qint64(f->fadeOutSpeed()) },
+                        { "fixtures", fixtures }, { "values", values } };
+}
+
+bool LdcApi::checkRev(const QJsonObject &params, quint32 id, QString &errCode, QString &errMsg) const
+{
+    if (!params.contains("rev"))
+        return true;
+    if (quint32(params.value("rev").toInteger(-1)) == m_rev.value(id))
+        return true;
+    errCode = "conflict";
+    errMsg = QString("Inzwischen geändert (Revision %1), bitte neu laden").arg(m_rev.value(id));
+    return false;
+}
+
+/*********************************************************************
+ * Einrichten: Szenen und Funktionen ändern (Konzept 4.1: Manager-Wege, Tardis, Revisionen)
+ *********************************************************************/
+
+QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJsonObject &params,
+                                QString &errCode, QString &errMsg)
+{
+    Q_UNUSED(client)
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    Tardis *tardis = Tardis::instance();
+
+    // Werte [{fixture, channel, value}] prüfen; value null = Kanal aus der Szene entfernen
+    auto readValues = [&](const QJsonArray &arr, QList<QPair<SceneValue, bool>> &out) -> bool {
+        for (const QJsonValue &v : arr)
+        {
+            const QJsonObject o = v.toObject();
+            const quint32 fx = quint32(o.value("fixture").toInteger(-1));
+            const qint64 ch = o.value("channel").toInteger(-1);
+            Fixture *fixture = m_doc->fixture(fx);
+            if (fixture == nullptr || ch < 0 || ch >= qint64(fixture->channels()))
+            {
+                fail("invalid", QString("Ungültiger Kanal: Gerät %1, Kanal %2").arg(qint64(fx)).arg(ch));
+                return false;
+            }
+            const bool unset = o.value("value").isNull();
+            const int val = o.value("value").toInt(-1);
+            if (!unset && (val < 0 || val > 255))
+            {
+                fail("invalid", "\"value\" 0–255 oder null");
+                return false;
+            }
+            out.append({ SceneValue(fx, quint32(ch), uchar(qMax(0, val))), unset });
+        }
+        return true;
+    };
+    auto applyValues = [&](Scene *scene, const QList<QPair<SceneValue, bool>> &vals) {
+        for (const auto &p : vals)
+        {
+            const SceneValue &scv = p.first;
+            QVariant oldVal;
+            if (scene->checkValue(scv))
+                oldVal.setValue(SceneValue(scv.fxi, scv.channel, scene->value(scv.fxi, scv.channel)));
+            if (p.second)
+            {
+                if (oldVal.isNull())
+                    continue;
+                if (tardis)
+                    tardis->enqueueAction(Tardis::SceneUnsetChannelValue, scene->id(), oldVal, QVariant());
+                scene->unsetValue(scv.fxi, scv.channel);
+            }
+            else
+            {
+                if (!scene->fixtures().contains(scv.fxi))
+                {
+                    if (tardis)
+                        tardis->enqueueAction(Tardis::SceneAddFixture, scene->id(), scv.fxi, scv.fxi);
+                    scene->addFixture(scv.fxi);
+                }
+                if (tardis)
+                    tardis->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), oldVal, QVariant::fromValue(scv));
+                scene->setValue(scv);
+            }
+        }
+        m_doc->setModified();
+    };
+
+    if (method == "scene.get")
+    {
+        Function *f = m_doc->function(quint32(params.value("id").toInteger(-1)));
+        if (f == nullptr || f->type() != Function::SceneType)
+            return fail("notfound", "Szene nicht gefunden");
+        return sceneJson(f);
+    }
+    if (method == "scene.create")
+    {
+        const QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        if (m_doc->functionByName(name) != nullptr)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        QList<QPair<SceneValue, bool>> vals;
+        if (!readValues(params.value("values").toArray(), vals))
+            return QJsonValue();
+        // „Stimmung speichern“: aktuelle Werte (vor Master/Blackout) der genannten bzw. aller leuchtenden Lampen
+        if (params.contains("capture"))
+        {
+            const QJsonArray want = params.value("capture").toObject().value("fixtures").toArray();
+            QSet<quint32> only;
+            for (const QJsonValue &v : want)
+                only.insert(quint32(v.toInteger()));
+            const QList<Universe *> unis = m_doc->inputOutputMap()->universes();
+            for (Fixture *fx : m_doc->fixtures())
+            {
+                if (!only.isEmpty() && !only.contains(fx->id()))
+                    continue;
+                if (fx->universe() >= quint32(unis.size()))
+                    continue;
+                const QByteArray pre = unis.at(int(fx->universe()))->preGMValues();
+                QList<QPair<SceneValue, bool>> fxVals;
+                bool lit = false;
+                for (quint32 ch = 0; ch < fx->channels(); ch++)
+                {
+                    const quint32 addr = fx->address() + ch;
+                    const uchar v = addr < quint32(pre.size()) ? uchar(pre.at(int(addr))) : 0;
+                    lit = lit || v > 0;
+                    fxVals.append({ SceneValue(fx->id(), ch, v), false });
+                }
+                if (lit || !only.isEmpty())
+                    vals.append(fxVals);
+            }
+            if (vals.isEmpty())
+                return fail("invalid", "Gerade leuchtet keine Lampe – nichts aufzunehmen");
+        }
+        TardisGroup undoStep;
+        QVariantMap res;
+        emit requestAppAction("function.create", QVariantMap{ { "type", int(Function::SceneType) } }, res);
+        if (res.contains("error"))
+            return fail("failed", res.value("error").toString());
+        Scene *scene = qobject_cast<Scene *>(m_doc->function(res.value("id").toUInt()));
+        if (scene == nullptr)
+            return fail("failed", "Szene nicht angelegt");
+        QVariantMap r2;
+        emit requestAppAction("function.rename", QVariantMap{ { "id", scene->id() }, { "name", name } }, r2);
+        applyValues(scene, vals);
+        return sceneJson(scene);
+    }
+    if (method == "scene.values.set")
+    {
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        Scene *scene = qobject_cast<Scene *>(m_doc->function(id));
+        if (scene == nullptr)
+            return fail("notfound", "Szene nicht gefunden");
+        if (!checkRev(params, id, errCode, errMsg))
+            return QJsonValue();
+        QList<QPair<SceneValue, bool>> vals;
+        if (!readValues(params.value("values").toArray(), vals))
+            return QJsonValue();
+        TardisGroup undoStep;
+        applyValues(scene, vals);
+        return sceneJson(scene);
+    }
+    if (method == "function.rename")
+    {
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        Function *f = m_doc->function(id);
+        if (f == nullptr)
+            return fail("notfound", "Funktion nicht gefunden");
+        if (!checkRev(params, id, errCode, errMsg))
+            return QJsonValue();
+        const QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        const Function *other = m_doc->functionByName(name);
+        if (other != nullptr && other != f)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        QVariantMap res;
+        emit requestAppAction("function.rename", QVariantMap{ { "id", id }, { "name", name } }, res);
+        if (res.contains("error"))
+            return fail("failed", res.value("error").toString());
+        return functionJson(f);
+    }
+    if (method == "function.delete")
+    {
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        if (m_doc->function(id) == nullptr)
+            return fail("notfound", "Funktion nicht gefunden");
+        if (!checkRev(params, id, errCode, errMsg))
+            return QJsonValue();
+        QVariantMap res;
+        emit requestAppAction("function.delete", QVariantMap{ { "ids", QVariantList{ id } } }, res);
+        if (m_doc->function(id) != nullptr)
+            return fail("failed", "Funktion konnte nicht gelöscht werden");
+        return QJsonObject{ { "id", qint64(id) }, { "deleted", true } };
+    }
+    if (method == "project.undo" || method == "project.redo")
+    {
+        if (tardis == nullptr)
+            return fail("unavailable", "Rückgängig ist nicht verfügbar");
+        if (method == "project.undo")
+            tardis->undoAction();
+        else
+            tardis->redoAction();
+        return QJsonObject{ { "ok", true } };
+    }
+    return fail("unknown", "Unbekannte Methode: " + method);
 }
 
 void LdcApi::slotChaserStepChanged(int)

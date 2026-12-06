@@ -414,6 +414,7 @@ public slots:
     /** LightDeck Console: API v2 */
     void slotLdcProjectXml(QByteArray &xml);
     void slotLdcProjectSave(QString &path, bool &ok);
+    void slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantMap &result);
 
 private:
     QString m_fileName;
