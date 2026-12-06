@@ -123,3 +123,27 @@ jobs:
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -Dqmlui=ON
           cmake --build build --parallel "$(nproc)"
           cmake --build build --target check
+
+  # nach grünen Tests (beide Architekturen und Unit-Tests): Pakete im Release „Entwicklungsstand“ mit festen Namen veröffentlichen
+  release:
+    name: Veröffentlichen (Release „Entwicklungsstand“)
+    needs: [deb, unittests]
+    if: github.ref == 'refs/heads/develop'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lightdeck-console-deb-*
+          path: debs
+      - name: Hochladen
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          ls -R debs
+          bash lightdeck/packaging/publish-release.sh \
+            "$(ls debs/lightdeck-console-deb-arm64/lightdeck-console_*_arm64.deb)=lightdeck-console_arm64.deb" \
+            "$(ls debs/lightdeck-console-deb-amd64/lightdeck-console_*_amd64.deb)=lightdeck-console_amd64.deb" \
+            "$(ls debs/lightdeck-console-deb-amd64/lightdeck-console-data_*_all.deb)=lightdeck-console-data_all.deb"

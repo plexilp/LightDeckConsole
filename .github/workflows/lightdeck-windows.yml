@@ -17,6 +17,8 @@ jobs:
     name: Windows-Installer (x64)
     runs-on: windows-latest
     timeout-minutes: 120
+    permissions:
+      contents: write   # nur für den letzten Schritt: Installer im Release „Entwicklungsstand“ veröffentlichen
     env:
       QT_VERSION: "6.10.2"
     steps:
@@ -153,3 +155,9 @@ jobs:
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
           taskkill //im qlcplus5.exe //f || true
 
+      - name: Veröffentlichen (Release „Entwicklungsstand“)
+        if: github.ref == 'refs/heads/develop'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: bash lightdeck/packaging/publish-release.sh "$(ls dist/LightDeck-Console-*.exe)=LightDeck-Console-Windows.exe"

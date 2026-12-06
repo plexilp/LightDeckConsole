@@ -17,16 +17,13 @@ cat /etc/os-release | grep PRETTY
 
 ## 2. Paket holen
 
-1. Auf GitHub: [plexilp/LightDeckConsole → Actions](https://github.com/plexilp/LightDeckConsole/actions) → oberster grüner Lauf
-   „LightDeck – Pakete und Tests“ → unten bei *Artifacts* **lightdeck-console-deb-arm64** herunterladen (ZIP).
-2. ZIP auf den Pi kopieren und entpacken, z. B. vom PC aus:
-   ```sh
-   scp lightdeck-console-deb-arm64.zip benutzer@<IP-des-Pi>:
-   ```
-   Am Pi:
-   ```sh
-   unzip lightdeck-console-deb-arm64.zip -d ldc
-   ```
+Am Pi (ohne Anmeldung, immer die neueste getestete Fassung):
+
+```sh
+mkdir -p ldc && cd ldc
+wget https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console-data_all.deb https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console_arm64.deb
+cd ..
+```
 
 ## 3. Ein laufendes QLC+ vorher beenden
 
@@ -39,7 +36,7 @@ pgrep -a qlcplus
 ## 4. Installieren
 
 ```sh
-sudo apt install ./ldc/lightdeck-console-data_*.deb ./ldc/lightdeck-console_*.deb
+sudo apt install ./ldc/lightdeck-console-data_all.deb ./ldc/lightdeck-console_arm64.deb
 ```
 
 Das Paket **ersetzt** ein installiertes QLC+ 5 (`qlcplus5`). Zurück zum Original geht es mit `sudo apt install qlcplus5` aus eurer bisherigen Quelle.

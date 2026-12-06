@@ -1,0 +1,40 @@
+#!/usr/bin/env bash
+# LightDeck Console: getestete Pakete im GitHub-Release „Entwicklungsstand“ (Tag entwicklungsstand) veröffentlichen.
+# Aufruf in der CI nach grünen Tests:  bash lightdeck/packaging/publish-release.sh <Datei>=<Name im Release> …
+# Braucht gh und GH_TOKEN (Workflow-Recht contents: write). Feste Namen → feste Download-Links:
+#   https://github.com/<repo>/releases/download/entwicklungsstand/<Name>
+set -euo pipefail
+REPO="${GITHUB_REPOSITORY:?}"
+TAG=entwicklungsstand
+SHA="${GITHUB_SHA:?}"
+
+NOTES="Automatisch gebaut aus \`develop\` (Commit ${SHA:0:8}), alle Tests grün. Kein offizielles QLC+-Projekt.
+
+**Windows (64 Bit):** \`LightDeck-Console-Windows.exe\` herunterladen und starten. Windows SmartScreen warnt evtl. („unbekannter Herausgeber“, der Installer ist nicht signiert): „Weitere Informationen“ → „Trotzdem ausführen“.
+
+**Raspberry Pi (64 Bit) / Linux:** beide \`.deb\` für die eigene Architektur (\`arm64\` = Pi, \`amd64\` = PC) herunterladen, dann
+\`sudo apt install ./lightdeck-console-data_all.deb ./lightdeck-console_arm64.deb\`
+
+Danach im Browser: \`http://<Rechner>:9999/app/\` – Anleitung: in der App unter ☰ › Hilfe."
+
+# Tag auf den getesteten Commit setzen (anlegen oder verschieben)
+if gh api "repos/$REPO/git/refs/tags/$TAG" >/dev/null 2>&1; then
+  gh api -X PATCH "repos/$REPO/git/refs/tags/$TAG" -f sha="$SHA" -F force=true >/dev/null
+else
+  gh api -X POST "repos/$REPO/git/refs" -f ref="refs/tags/$TAG" -f sha="$SHA" >/dev/null
+fi
+
+# Release anlegen, falls es fehlt (beide Workflows laufen evtl. gleichzeitig: Fehler beim zweiten Anlegen ignorieren)
+gh release view "$TAG" -R "$REPO" >/dev/null 2>&1 \
+  || gh release create "$TAG" -R "$REPO" --prerelease --title "Entwicklungsstand (neueste getestete Fassung)" --notes "$NOTES" \
+  || true
+gh release edit "$TAG" -R "$REPO" --prerelease --title "Entwicklungsstand (neueste getestete Fassung)" --notes "$NOTES" >/dev/null
+
+# Dateien unter festem Namen hochladen (vorhandene ersetzen)
+DIR=$(mktemp -d)
+for spec in "$@"; do
+  src="${spec%%=*}"; name="${spec#*=}"
+  cp "$src" "$DIR/$name"
+  gh release upload "$TAG" -R "$REPO" --clobber "$DIR/$name"
+  echo "veröffentlicht: https://github.com/$REPO/releases/download/$TAG/$name"
+done

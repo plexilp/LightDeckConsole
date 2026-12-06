@@ -8,27 +8,26 @@ Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche
 
 ## 1. Installieren (Raspberry Pi mit 64-Bit-System)
 
-1. Paket holen: GitHub → `plexilp/LightDeckConsole` → *Actions* → neuester grüner Lauf „LightDeck – Pakete und Tests“ →
-   *Artifacts* → **lightdeck-console-deb-arm64** (für einen normalen PC: `…-amd64`).
-2. Auf den Pi kopieren, entpacken und installieren:
+1. Am Pi die Pakete herunterladen und installieren (Downloads ohne Anmeldung, immer die neueste getestete Fassung):
    ```sh
-   unzip lightdeck-console-deb-arm64.zip -d ldc
-   sudo apt install ./ldc/lightdeck-console-data_*.deb ./ldc/lightdeck-console_*.deb
+   wget https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console-data_all.deb https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console_arm64.deb
+   sudo apt install ./lightdeck-console-data_all.deb ./lightdeck-console_arm64.deb
    ```
+   Für einen normalen Linux-PC statt `arm64` die Datei `lightdeck-console_amd64.deb` nehmen.
+   Alle Dateien: [Release „Entwicklungsstand“](https://github.com/plexilp/LightDeckConsole/releases/tag/entwicklungsstand).
    Ein vorhandenes QLC+ 5 wird dabei ersetzt. QLC+ 4 bleibt unberührt.
-3. Als Dienst einschalten, der beim Hochfahren startet (statt `pi` den eigenen Benutzernamen):
+2. Als Dienst einschalten, der beim Hochfahren startet (statt `pi` den eigenen Benutzernamen):
    ```sh
    sudo systemctl enable --now lightdeck-console@pi
    ```
-4. Erstes Passwort ansehen:
+3. Erstes Passwort ansehen:
    ```sh
    cat ~/.qlcplus/lightdeck-first-login.txt
    ```
 
 ## 1b. Installieren unter Windows (64 Bit)
 
-1. Installer holen: GitHub → `plexilp/LightDeckConsole` → *Actions* → neuester grüner Lauf „LightDeck – Windows“ →
-   *Artifacts* → **lightdeck-console-windows-x64** (ZIP, darin `LightDeck-Console-….exe`).
+1. Installer herunterladen: **[LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)** (immer die neueste getestete Fassung, ohne Anmeldung).
 2. Installer starten. Er braucht keine Administratorrechte und installiert nach `%LOCALAPPDATA%\Programs\LightDeck Console`.
    Windows SmartScreen warnt evtl., weil der Installer nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“.
 3. Starten über das Startmenü:

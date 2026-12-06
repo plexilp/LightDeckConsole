@@ -2,6 +2,11 @@
 
 Alles zum Fork liegt in diesem Ordner, damit Änderungen am QLC+-Code klein und gebündelt bleiben.
 
+**Herunterladen** (neueste getestete Fassung, ohne Anmeldung – [Release „Entwicklungsstand“](https://github.com/plexilp/LightDeckConsole/releases/tag/entwicklungsstand)):
+- Windows: [LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)
+- Raspberry Pi (64 Bit): [lightdeck-console_arm64.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console_arm64.deb) + [lightdeck-console-data_all.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console-data_all.deb)
+- Linux-PC: [lightdeck-console_amd64.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console_amd64.deb) + [lightdeck-console-data_all.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console-data_all.deb)
+
 - [web/hilfe/ANLEITUNG.md](web/hilfe/ANLEITUNG.md): Anleitung für Nutzer (Installieren, Bereiche, Ausgang, Speichern, Rollen)
 - [KONZEPT.md](KONZEPT.md): Ziele, Architektur (API v2, Weboberfläche, DMX-Simulator-Integration), Phasen, Upstream-Strategie
 - [web/hilfe/HTTPS.md](web/hilfe/HTTPS.md): HTTPS mit Caddy davor (für Mikrofon/Sprachbefehle und offene WLANs)
