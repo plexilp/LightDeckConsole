@@ -4,7 +4,9 @@ Alles zum Fork liegt in diesem Ordner, damit Änderungen am QLC+-Code klein und 
 
 **Herunterladen** (neueste getestete Fassung, ohne Anmeldung – [Release „Entwicklungsstand“](https://github.com/plexilp/LightDeckConsole/releases/tag/entwicklungsstand)):
 - Windows: [LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)
-- Raspberry Pi (64 Bit): [lightdeck-console_arm64.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console_arm64.deb) + [lightdeck-console-data_all.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console-data_all.deb)
+- Raspberry Pi (64 Bit): ein Befehl am Pi, siehe [Anleitung Raspberry Pi](web/hilfe/RASPBERRY-PI.md):
+  `curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash`
+- Pakete einzeln (Debian 12 „bookworm“): [lightdeck-console_arm64.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console_arm64.deb) + [lightdeck-console-data_all.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console-data_all.deb)
 - Linux-PC: [lightdeck-console_amd64.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console_amd64.deb) + [lightdeck-console-data_all.deb](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console-data_all.deb)
 
 - [web/hilfe/ANLEITUNG.md](web/hilfe/ANLEITUNG.md): Anleitung für Nutzer (Installieren, Bereiche, Ausgang, Speichern, Rollen)

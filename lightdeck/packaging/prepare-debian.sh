@@ -17,7 +17,7 @@ BASE=$(sed -n '1s/^qlcplus (\([^)]*\)).*/\1/p' debian/changelog-v5)
 VERSION="${BASE}+ldc.${N}"
 DATE=$(LC_ALL=C date -R)
 {
-  printf 'qlcplus (%s) bookworm; urgency=low\n\n' "$VERSION"
+  printf 'qlcplus (%s) %s; urgency=low\n\n' "$VERSION" "$( (. /etc/os-release && echo "${VERSION_CODENAME:-bookworm}") 2>/dev/null || echo bookworm)"
   printf '  * LightDeck Console – Fork von QLC+ (https://github.com/mcallegari/qlcplus), Commit %s\n\n' "$SHA"
   printf ' -- LightDeck Console <lightdeck@plexdev.de>  %s\n\n' "$DATE"
   # QLC+-Changelog ab dem ersten Eintrag, der Änderungszeilen hat

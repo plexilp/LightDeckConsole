@@ -6,24 +6,18 @@ Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche
 
 > Stand: Entwicklungsversion. Was noch fehlt, steht in `lightdeck/KONZEPT.md`, Abschnitt 10.1.
 
-## 1. Installieren (Raspberry Pi mit 64-Bit-System)
+## 1. Installieren auf dem Raspberry Pi (64 Bit) oder Linux-PC
 
-1. Am Pi die Pakete herunterladen und installieren (Downloads ohne Anmeldung, immer die neueste getestete Fassung):
-   ```sh
-   wget https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console-data_all.deb https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-console_arm64.deb
-   sudo apt install ./lightdeck-console-data_all.deb ./lightdeck-console_arm64.deb
-   ```
-   Für einen normalen Linux-PC statt `arm64` die Datei `lightdeck-console_amd64.deb` nehmen.
-   Alle Dateien: [Release „Entwicklungsstand“](https://github.com/plexilp/LightDeckConsole/releases/tag/entwicklungsstand).
-   Ein vorhandenes QLC+ 5 wird dabei ersetzt. QLC+ 4 bleibt unberührt.
-2. Als Dienst einschalten, der beim Hochfahren startet (statt `pi` den eigenen Benutzernamen):
-   ```sh
-   sudo systemctl enable --now lightdeck-console@pi
-   ```
-3. Erstes Passwort ansehen:
-   ```sh
-   cat ~/.qlcplus/lightdeck-first-login.txt
-   ```
+Schritt für Schritt, mit Speicherkarte, Touch-Display und VNC: **[Anleitung Raspberry Pi](RASPBERRY-PI.md)**.
+
+Kurzfassung: Raspberry Pi OS (64-bit) installieren, dann am Pi:
+
+```sh
+curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash
+```
+
+Das lädt die fertigen Pakete (es wird nichts kompiliert), richtet den Dienst ein und zeigt das erste Passwort.
+Aktualisieren später mit `lightdeck-update`. Ein vorhandenes QLC+ 5 wird ersetzt, QLC+ 4 bleibt unberührt.
 
 ## 1b. Installieren unter Windows (64 Bit)
 

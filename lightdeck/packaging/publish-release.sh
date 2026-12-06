@@ -17,8 +17,10 @@ NOTES="LightDeck Console – ${KIND} (Commit ${SHA:0:8}), alle Tests grün. Kein
 
 **Windows (64 Bit):** \`LightDeck-Console-Windows.exe\` herunterladen und starten. Windows SmartScreen warnt evtl. („unbekannter Herausgeber“, der Installer ist nicht signiert): „Weitere Informationen“ → „Trotzdem ausführen“.
 
-**Raspberry Pi (64 Bit) / Linux:** beide \`.deb\` für die eigene Architektur (\`arm64\` = Pi, \`amd64\` = PC) herunterladen, dann
-\`sudo apt install ./lightdeck-console-data_all.deb ./lightdeck-console_arm64.deb\`
+**Raspberry Pi (64 Bit) / Debian / Linux:** am Gerät
+\`curl -fsSL https://github.com/$REPO/releases/download/$TAG/lightdeck-installieren.sh | bash\`
+– lädt die passenden Pakete (Debian 12 „bookworm“ oder 13 „trixie“, arm64/amd64), richtet den Dienst ein; später \`lightdeck-update\`.
+Die \`.deb\` gibt es auch einzeln: \`lightdeck-console_<bookworm|trixie>_<arm64|amd64>.deb\` + \`lightdeck-console-data_<…>_all.deb\`.
 
 Danach im Browser: \`http://<Rechner>:9999/app/\` – Anleitung: in der App unter ☰ › Hilfe."
 
