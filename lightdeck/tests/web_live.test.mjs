@@ -193,7 +193,9 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
   await page.click(`#runningList button[data-stop="${chId}"]`);
   await page.waitForFunction((i) => !document.querySelector(`#runningList button[data-stop="${i}"]`), { timeout: 3000 }, chId);
   await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: true }));
-  await page.waitForFunction(() => document.querySelector('#diag li.bad')?.textContent.includes('Blackout'), { timeout: 3000 });
+  await page.waitForFunction(() => [...document.querySelectorAll('#diag li.bad')].some((li) => li.textContent.includes('Blackout')), { timeout: 3000 });
+  // ohne Ausgang (Test-Pult): Hinweis „keinen Ausgang“
+  assert.ok(await page.$eval('#diag', (e) => e.textContent.includes('keinen Ausgang')), 'Hinweis fehlender Ausgang');
   await page.evaluate(() => window.ldc.api.call('engine.blackout.set', { on: false }));
   await page.click('#areas button[data-area="play"]');
 });

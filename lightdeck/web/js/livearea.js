@@ -22,12 +22,20 @@ export function addressConflicts(fixtures) {
 }
 
 /** Hinweise zum Zustand der Ausgabe: [{ kind: 'ok'|'warn'|'bad', text }] */
-export function diagnose({ fixtures, running, blackout, gm, store }) {
+export function diagnose({ fixtures, running, blackout, gm, store, io = null }) {
   const out = [];
-  const active = running.length;
   if (blackout) out.push({ kind: 'bad', text: 'Blackout ist an – alle Ausgänge sind dunkel.' });
   if (gm === 0) out.push({ kind: 'bad', text: 'Der Master steht auf 0 % – alles bleibt dunkel.' });
   else if (gm < 255) out.push({ kind: 'warn', text: `Der Master steht auf ${Math.round((gm / 255) * 100)} %.` });
+  // Universes mit Lampen, aber ohne Ausgang: das Licht kommt nirgends an
+  if (io) {
+    const used = [...new Set(fixtures.map((f) => f.universe))];
+    for (const u of used) {
+      const uni = io.universes.find((x) => x.universe === u);
+      if (uni && !uni.outputs.length) out.push({ kind: 'bad', text: `Universe ${u}${uni.name ? ' („' + uni.name + '“)' : ''} hat keinen Ausgang – die Lampen bekommen nichts. Einrichten › Ein-/Ausgänge.` });
+    }
+  }
+  const active = running.length;
   const lit = fixtures.some((f) => store.get(f.universe).subarray(f.address - 1, f.address - 1 + f.channels.length).some((v) => v > 0));
   if (active && !lit && !blackout && gm > 0) out.push({ kind: 'bad', text: 'Es läuft etwas, aber alle Lampen-Kanäle stehen auf 0 – Szene ohne Werte für diese Lampen?' });
   for (const [a, b] of addressConflicts(fixtures).slice(0, 5)) out.push({ kind: 'warn', text: `Adresskonflikt in Universe ${a.universe}: „${a.name}“ (${a.address}) und „${b.name}“ (${b.address}) überschneiden sich.` });
@@ -42,6 +50,9 @@ export function diagnose({ fixtures, running, blackout, gm, store }) {
 export function mountLive(ctx) {
   const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
   let timer = null;
+  let io = null;
+  const loadIo = () => (api.can('technician') ? api.call('io.get').then((r) => { io = r; }).catch(() => { io = null; }) : Promise.resolve());
+  api.on('io.changed', loadIo);
 
   function renderGroups() {
     const sel = $('#lampGroup');
@@ -52,7 +63,7 @@ export function mountLive(ctx) {
 
   function render() {
     const running = (st.fnList || []).filter((f) => st.running[f.id]);
-    $('#diag').innerHTML = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store })
+    $('#diag').innerHTML = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store, io })
       .map((d) => `<li class="${d.kind}">${esc(d.text)}</li>`).join('');
     $('#runningList').innerHTML = running.length
       ? running.map((f) => `<li><span>${esc(f.name)} <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></span><button data-stop="${f.id}">Stopp</button></li>`).join('')
@@ -83,7 +94,7 @@ export function mountLive(ctx) {
     refresh() { renderGroups(); render(); },
     show(on) {
       clearInterval(timer);
-      if (on) { renderGroups(); render(); timer = setInterval(render, 250); }
+      if (on) { renderGroups(); render(); loadIo().then(render); timer = setInterval(render, 250); }
     },
   };
 }
