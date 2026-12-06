@@ -181,8 +181,13 @@ export function mountSetup(ctx) {
       if (redraw) renderGroup();
     } catch (e) { if (e.code !== 'closed') banner('Gruppen: ' + e.message, 'bad'); }
   }
+  let renderedGroup = '';
   function renderGroup() {
     const el = $('#grEdit');
+    // nur neu zeichnen, wenn sich Gruppe, Name oder Mitglieder geändert haben (sonst gehen schnelle Klicks verloren)
+    const key = group ? JSON.stringify([group.id, group.name, [...group.fixtures].sort(), fixtures.map((f) => f.id + f.name)]) : '';
+    if (key && key === renderedGroup && el.querySelector('.grfx')) return;
+    renderedGroup = key;
     if (!group) { el.innerHTML = '<p class="muted">Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.</p>'; return; }
     el.innerHTML = `<div class="row"><input id="grName" value="${esc(group.name)}" aria-label="Name der Gruppe" maxlength="60"><button id="grDel" class="danger">Löschen</button></div>
       <p class="muted small">Lampen der Gruppe (antippen zum Hinzufügen/Entfernen):</p>
