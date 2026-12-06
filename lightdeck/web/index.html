@@ -101,6 +101,7 @@
         <nav class="subnav" id="setupNav">
           <button data-sub="patch" class="on">Geräte</button>
           <button data-sub="scenes">Szenen</button>
+          <button data-sub="groups">Gruppen</button>
         </nav>
         <div id="setupPatch" class="sub">
           <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>
@@ -108,6 +109,13 @@
           <table class="fxtable"><thead><tr><th>Name</th><th>Gerät</th><th>Universe</th><th>Adresse</th><th>Kanäle</th><th></th></tr></thead><tbody id="fxRows"></tbody></table>
         </div>
         <div id="setupScenes" class="sub" hidden></div>
+        <div id="setupGroups" class="sub" hidden>
+          <div class="row"><button id="grNew" class="primary">＋ Neue Gruppe</button><span class="grow"></span><span id="grInfo" class="muted small"></span></div>
+          <div class="scgrid">
+            <ul id="grList" class="sclist" aria-label="Gruppen"></ul>
+            <div id="grEdit" class="scedit"><p class="muted">Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.</p></div>
+          </div>
+        </div>
       </div>
       <div id="areaLive" class="area live" hidden>
         <div class="liveside">

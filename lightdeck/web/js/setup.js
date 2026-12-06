@@ -162,10 +162,61 @@ export function mountSetup(ctx) {
   function showSub(name) {
     sub = name;
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
-    $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes';
-    if (name === 'scenes') scenes.show(); else load();
+    $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
+    if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else load();
   }
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
+
+  // ---------------------------------------------------------------- Gruppen
+  let groups = [], group = null;
+  async function loadGroups(redraw = true) {
+    try {
+      const [g, fx] = await Promise.all([api.call('group.list'), api.call('fixture.list')]);
+      groups = g; fixtures = fx;
+      if (group) group = groups.find((x) => x.id === group.id) || null;
+      $('#grList').innerHTML = groups.map((x) => `<li><button data-gid="${x.id}" class="${group?.id === x.id ? 'on' : ''}">${esc(x.name)} <small class="muted">${x.fixtures.length}</small></button></li>`).join('')
+        || '<li class="muted small">Noch keine Gruppen.</li>';
+      $('#grInfo').textContent = `${groups.length} Gruppen`;
+      if (redraw) renderGroup();
+    } catch (e) { if (e.code !== 'closed') banner('Gruppen: ' + e.message, 'bad'); }
+  }
+  function renderGroup() {
+    const el = $('#grEdit');
+    if (!group) { el.innerHTML = '<p class="muted">Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.</p>'; return; }
+    el.innerHTML = `<div class="row"><input id="grName" value="${esc(group.name)}" aria-label="Name der Gruppe" maxlength="60"><button id="grDel" class="danger">Löschen</button></div>
+      <p class="muted small">Lampen der Gruppe (antippen zum Hinzufügen/Entfernen):</p>
+      <div class="grfx">${fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${group.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></label>`).join('')}</div>`;
+  }
+  $('#grList').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-gid]'); if (!b) return;
+    group = groups.find((x) => x.id === Number(b.dataset.gid)) || null;
+    document.querySelectorAll('#grList button').forEach((x) => x.classList.toggle('on', x === b));
+    renderGroup();
+  });
+  $('#grNew').onclick = async () => {
+    if (!fixtures.length) { banner('Erst Geräte anlegen.', 'bad'); return; }
+    const name = prompt('Name der neuen Gruppe:', 'Neue Gruppe'); if (!name) return;
+    try { group = await api.call('group.create', { name, fixtures: [fixtures[0].id] }); await loadGroups(); banner('Gruppe angelegt – jetzt die Lampen auswählen.'); setTimeout(() => banner(''), 3000); } catch (e) { banner(e.message, 'bad'); }
+  };
+  $('#grEdit').addEventListener('change', async (e) => {
+    if (!group) return;
+    try {
+      if (e.target.id === 'grName') group = await api.call('group.update', { id: group.id, name: e.target.value.trim() });
+      else if (e.target.type === 'checkbox') {
+        const ids = [...document.querySelectorAll('#grEdit .grfx input:checked')].map((i) => Number(i.value));
+        if (!ids.length) { banner('Eine Gruppe braucht mindestens eine Lampe – zum Entfernen „Löschen“.', 'bad'); e.target.checked = true; return; }
+        group = await api.call('group.update', { id: group.id, fixtures: ids });
+      }
+    } catch (err) { banner(err.message, 'bad'); loadGroups(); return; }
+    loadGroups(false); // eigene Änderung: Auswahl nicht neu zeichnen (sonst gehen schnelle Klicks verloren)
+  });
+  $('#grEdit').addEventListener('click', async (e) => {
+    if (e.target.id !== 'grDel' || !group) return;
+    if (!confirm(`Gruppe „${group.name}“ löschen? Die Lampen bleiben erhalten.`)) return;
+    try { await api.call('group.delete', { id: group.id }); group = null; } catch (err) { banner(err.message, 'bad'); }
+    loadGroups();
+  });
+  api.on('group.list', () => { if (!$('#setupGroups').hidden) loadGroups(!document.activeElement?.closest('#grEdit')); });
 
   api.on('fixture.list', () => { if (!$('#areaSetup').hidden) load(); });
   api.on('fixture.changed', () => { if (!$('#areaSetup').hidden && sub === 'patch') load(); });

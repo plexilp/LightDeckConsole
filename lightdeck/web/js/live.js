@@ -721,6 +721,7 @@ api.on('function.intensity', (d) => { st.intensity[d.id] = d.intensity; updateFa
 api.on('function.list', scheduleReload);
 api.on('fixture.list', scheduleReload);
 api.on('fixture.changed', scheduleReload);
+api.on('group.list', scheduleReload);
 api.on('project.state', scheduleReload);
 api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing)) return; // eigene Änderung

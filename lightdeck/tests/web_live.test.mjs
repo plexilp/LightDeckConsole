@@ -214,6 +214,22 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.click('#setupNav button[data-sub="groups"]');
+  const ok = (d) => (d.type() === 'prompt' ? d.accept('Altar') : d.accept()).catch(() => {}); page.on('dialog', ok);
+  await page.click('#grNew');
+  await page.waitForFunction(() => document.querySelector('#grName')?.value === 'Altar', { timeout: 5000 });
+  page.off('dialog', ok);
+  const ids = await page.$$eval('#grEdit .grfx input', (l) => l.slice(0, 3).map((i) => i.value));
+  for (const id of ids.slice(1)) await page.click(`#grEdit .grfx input[value="${id}"]`), await sleep(300);
+  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altar')?.fixtures.length === 3), { timeout: 5000, polling: 300 });
+  await setVal('#grName', 'Altarraum');
+  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.some((x) => x.name === 'Altarraum')), { timeout: 5000, polling: 300 });
+  await page.waitForFunction(() => window.ldc.st.show.groups.some((g) => g.name === 'Altarraum' && g.fixtures.length === 3), { timeout: 5000 });
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Import mit Bibliotheksgerät (andere Schreibweise) und fehlender Definition', async () => {
   const r = await page.evaluate(async () => {
     const { importSimulatorShow } = await import('./js/simimport.js');

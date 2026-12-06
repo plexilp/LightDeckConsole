@@ -132,3 +132,6 @@ dialog .two { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
 .chans label b { color: var(--text); text-align: right; font-variant-numeric: tabular-nums; }
 .chans input[type=range] { width: 100%; accent-color: var(--accent); }
 @media (max-width: 640px) { .scgrid { grid-template-columns: 1fr; } .sclist { max-height: 30vh; } dialog .three { grid-template-columns: 1fr 1fr; } }
+.grfx { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; }
+.grfx label { display: flex; gap: 8px; align-items: center; min-height: 40px; padding: 4px 8px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+.grfx input { width: 20px; height: 20px; accent-color: var(--accent); }
