@@ -164,7 +164,6 @@ private:
     LdcLevels *m_levels = nullptr;           ///< Helligkeit von Lampen/Gruppen (engine.level.set)
     QHash<QHttpConnection *, Client> m_clients;
     QHash<quint32, QByteArray> m_universeLatest;
-    QHash<quint32, int> m_intensityOverride;   ///< Funktion → Override-ID für function.intensity.set
     QHash<quint32, qreal> m_intensity;         ///< Funktion → gesetzte Intensität
     QHash<quint32, quint32> m_rev;             ///< Funktion → Revision (steigt bei jeder Änderung, Konfliktschutz)
     QSet<quint32> m_changedPending;            ///< function.changed schon vorgemerkt

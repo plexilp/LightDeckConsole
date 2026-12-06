@@ -54,6 +54,12 @@ public:
 
     void writeDMX(MasterTimer *timer, QList<Universe *> universes) override;
 
+    /** Intensität einer Funktion (0–1) wie ein VC-Fader „Playback“. Angewandt wird im MasterTimer-Thread, weil dort auch
+     *  ChaserRunner und postRun die Attribut-Overrides der Funktionen ändern (Function hat dafür keinen Mutex). */
+    void setFunctionIntensity(quint32 function, qreal value);
+    /** alle Intensitäten verwerfen (Projekt geleert) */
+    void clearFunctionIntensities();
+
     /** Kanäle, die die Helligkeit einer Lampe bestimmen */
     static QList<SceneValue> intensityChannels(Doc *doc, quint32 fixture);
 
@@ -67,6 +73,8 @@ private:
     QHash<QString, Entry> m_entries;
     QSet<QPair<quint32, quint32>> m_written;                   ///< zuletzt geschriebene Kanäle (Gerät, Kanal)
     QHash<quint32, QSharedPointer<GenericFader>> m_faders;    ///< je Universe
+    QHash<quint32, qreal> m_fnIntensity;                      ///< Funktion → gewünschte Intensität
+    QHash<quint32, int> m_fnOverride;                         ///< Funktion → Override-ID (nur im MasterTimer-Thread)
     bool m_dirty = false;
 };
 

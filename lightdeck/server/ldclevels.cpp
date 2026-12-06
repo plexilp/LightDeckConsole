@@ -26,6 +26,7 @@
 #include "mastertimer.h"
 #include "genericfader.h"
 #include "fadechannel.h"
+#include "function.h"
 
 LdcLevels::LdcLevels(Doc *doc)
     : m_doc(doc)
@@ -69,6 +70,19 @@ void LdcLevels::setLevel(const QString &key, const QList<quint32> &fixtures, uch
     if (value == 0)
         m_entries.remove(key);
     m_dirty = true;
+}
+
+void LdcLevels::setFunctionIntensity(quint32 function, qreal value)
+{
+    QMutexLocker locker(&m_mutex);
+    m_fnIntensity.insert(function, value);
+}
+
+void LdcLevels::clearFunctionIntensities()
+{
+    QMutexLocker locker(&m_mutex);
+    m_fnIntensity.clear();
+    m_fnOverride.clear();
 }
 
 QHash<QString, int> LdcLevels::levels() const
@@ -118,6 +132,29 @@ void LdcLevels::writeDMX(MasterTimer *timer, QList<Universe *> universes)
 {
     Q_UNUSED(timer)
     QMutexLocker locker(&m_mutex);
+
+    // Intensität von Funktionen: bei laufenden Funktionen jeden Durchlauf anwenden. postRun löscht beim Stoppen alle
+    // Overrides; dann liefert adjustAttribute -1 und es wird ein neuer angefordert (Wert bleibt über Neustarts erhalten).
+    for (auto it = m_fnIntensity.begin(); it != m_fnIntensity.end();)
+    {
+        Function *f = m_doc->function(it.key());
+        if (f == nullptr)
+        {
+            m_fnOverride.remove(it.key());
+            it = m_fnIntensity.erase(it);
+            continue;
+        }
+        if (f->isRunning())
+        {
+            const int id = m_fnOverride.value(it.key(), -1);
+            if (id < 0 || f->adjustAttribute(it.value(), id) < 0)
+                m_fnOverride.insert(it.key(), f->requestAttributeOverride(Function::Intensity, it.value()));
+        }
+        else
+            m_fnOverride.remove(it.key()); // nach dem Stoppen ungültig
+        ++it;
+    }
+
     if (!m_dirty)
         return;
     m_dirty = false;

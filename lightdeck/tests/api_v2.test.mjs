@@ -198,6 +198,11 @@ await step('Geräte, Gerätedefinition aus der Bibliothek, Intensität einer Fun
   const v = (await a.call('universe.values', { universe: 1 })).result.values[0];
   assert.ok(v >= 126 && v <= 128, 'Kanal 1 bei 50 %: ' + v);
   assert.strictEqual((await a.call('function.get', { id: 0 })).result.intensity, 0.5);
+  // bleibt nach Stoppen und erneutem Start erhalten (QLC+ löscht beim Stoppen alle Overrides)
+  await a.call('function.stop', { id: 0 }); await sleep(300);
+  await a.call('function.start', { id: 0 }); await sleep(400);
+  const v2 = (await a.call('universe.values', { universe: 1 })).result.values[0];
+  assert.ok(v2 >= 126 && v2 <= 128, 'nach Neustart weiter 50 %: ' + v2);
   await a.call('function.intensity.set', { id: 0, value: 1 });
   await sleep(300);
   assert.strictEqual((await a.call('universe.values', { universe: 1 })).result.values[0], 255);

@@ -72,7 +72,7 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::modified, this, &LdcApi::slotDocModified);
     connect(m_doc, &Doc::loaded, this, &LdcApi::slotDocLoaded);
     m_levels = new LdcLevels(m_doc);
-    connect(m_doc, &Doc::cleared, this, [this]() { m_intensityOverride.clear(); m_intensity.clear(); });
+    connect(m_doc, &Doc::cleared, this, [this]() { m_intensity.clear(); m_levels->clearFunctionIntensities(); });
     // Fader-Kanäle vor dem Löschen der Geräte freigeben (siehe LdcLevels::dropFadersLocked)
     connect(m_doc, &Doc::clearing, this, [this]() { m_levels->clear(); });
     connect(m_doc, &Doc::fixtureRemoved, this, [this](quint32 id) { m_levels->releaseFixture(id); });
@@ -90,7 +90,7 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, &Doc::fixtureGroupAdded, this, [this](quint32) { broadcast("fixtures", "group.list", QJsonValue::Null); });
     connect(m_doc, &Doc::fixtureGroupRemoved, this, [this](quint32) { broadcast("fixtures", "group.list", QJsonValue::Null); });
     connect(m_doc, &Doc::functionAdded, this, [this](quint32 id) { watchChaser(m_doc->function(id)); });
-    connect(m_doc, &Doc::functionRemoved, this, [this](quint32 id) { m_intensityOverride.remove(id); m_intensity.remove(id); });
+    connect(m_doc, &Doc::functionRemoved, this, [this](quint32 id) { m_intensity.remove(id); });
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
     {
         broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
@@ -1801,15 +1801,8 @@ void LdcApi::slotChaserStepChanged(int)
 
 void LdcApi::setFunctionIntensity(Function *f, qreal value)
 {
-    // wie die Fader der Virtual Console: eigener Override je Funktion
-    int overrideId = m_intensityOverride.value(f->id(), -1);
-    if (overrideId < 0)
-    {
-        overrideId = f->requestAttributeOverride(Function::Intensity, value);
-        m_intensityOverride.insert(f->id(), overrideId);
-    }
-    else
-        f->adjustAttribute(value, overrideId);
+    // wie die Fader der Virtual Console: angewandt im MasterTimer-Thread (LdcLevels::writeDMX)
+    m_levels->setFunctionIntensity(f->id(), value);
     m_intensity.insert(f->id(), value);
     broadcast("functions", "function.intensity", QJsonObject{ { "id", qint64(f->id()) }, { "intensity", value } });
 }
