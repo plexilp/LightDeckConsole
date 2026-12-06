@@ -70,6 +70,15 @@ jobs:
             [ -n "$P" ] && gdb -batch -p "$P" -ex "thread apply all bt 25" 2>/dev/null | head -400
             exit 1
           fi
+          # Browser-Test der Weboberfläche gegen das Paket (nur amd64, Chromium aus Debian)
+          if [ "${{ matrix.arch }}" = amd64 ]; then
+            apt-get install -y --no-install-recommends chromium fonts-dejavu-core > /dev/null
+            sleep 35   # der API-Test endet mit „Fehlversuche“ und sperrt 127.0.0.1 für 30 s
+            if ! (cd lightdeck/tests && LDC_CHROME=/usr/bin/chromium timeout 900 node web_live.test.mjs); then
+              echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
+              exit 1
+            fi
+          fi
           ps -o rss=,vsz=,cmd= -C qlcplus5 | awk '{ printf "Speicher QLC+ (RSS): %.0f MB\n", $1/1024 }'
           echo "LightDeck Console läuft headless, Weboberfläche, API v1 und API v2 antworten"
 

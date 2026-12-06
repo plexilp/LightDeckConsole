@@ -9,7 +9,9 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert';
 import os from 'node:os';
 const require = createRequire(import.meta.url);
-const puppeteer = require((process.env.PUPPETEER_DIR || os.homedir() + '/chromeroot/tools/node_modules') + '/puppeteer-core');
+// puppeteer-core: aus lightdeck/tests/node_modules (npm ci), sonst aus ~/chromeroot
+let puppeteer;
+try { puppeteer = require('puppeteer-core'); } catch (_) { puppeteer = require((process.env.PUPPETEER_DIR || os.homedir() + '/chromeroot/tools/node_modules') + '/puppeteer-core'); }
 const R = os.homedir() + '/chromeroot/root';
 
 const BASE = process.env.LDC || 'http://127.0.0.1:9999';
@@ -29,7 +31,8 @@ const browser = await puppeteer.launch({
   executablePath: process.env.LDC_CHROME || fileURLToPath(new URL('../dev/chromium-reap.sh', import.meta.url)), headless: true,
   args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--hide-scrollbars', '--single-process', '--no-zygote',
     '--renderer-process-limit=1', '--num-raster-threads=1', '--disable-extensions', '--disable-background-networking', '--disable-component-update'],
-  env: { ...process.env, LD_LIBRARY_PATH: `${R}/usr/lib/x86_64-linux-gnu:${R}/lib/x86_64-linux-gnu:${R}/usr/lib/x86_64-linux-gnu/pulseaudio:${R}/usr/lib/chromium`,
+  // eigenes Chromium (LDC_CHROME, z. B. /usr/bin/chromium in der CI) braucht keine Bibliothekspfade
+  env: process.env.LDC_CHROME ? process.env : { ...process.env, LD_LIBRARY_PATH: `${R}/usr/lib/x86_64-linux-gnu:${R}/lib/x86_64-linux-gnu:${R}/usr/lib/x86_64-linux-gnu/pulseaudio:${R}/usr/lib/chromium`,
     FONTCONFIG_FILE: os.homedir() + '/chromeroot/fonts.conf' },
 });
 page = await browser.newPage();
