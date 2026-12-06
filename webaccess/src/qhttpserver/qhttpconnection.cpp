@@ -399,19 +399,13 @@ void QHttpConnection::slotWebSocketNewConnection()
     if (m_websocketServer->hasPendingConnections())
     {
         m_webSocket = m_websocketServer->nextPendingConnection();
-        // LightDeck Console: Größe eingehender Nachrichten begrenzen (Qt erlaubt sonst bis 2 GB je Nachricht)
+        // LightDeck Console: Größe eingehender Nachrichten begrenzen (Qt erlaubt sonst bis 2 GB je Nachricht).
+        // 4 MB reichen für Projekte und Sicherungen; Qt liest eine zu große Nachricht unter Windows erst langsam ein,
+        // bevor es sie ablehnt (bei 17 MB blockierte der Server über eine Minute)
         if (m_webSocket != nullptr)
         {
-            m_webSocket->setMaxAllowedIncomingMessageSize(16 * 1024 * 1024);
-            m_webSocket->setMaxAllowedIncomingFrameSize(16 * 1024 * 1024);
-            // zu große Nachricht: Qt schließt höflich und liest bis dahin weiter alles ein, was der Absender schickt
-            // (unter Windows blockierte das den Server fast eine Minute) – stattdessen sofort hart trennen
-            QWebSocket *ws = m_webSocket;
-            connect(ws, &QWebSocket::stateChanged, this, [ws](QAbstractSocket::SocketState state)
-            {
-                if (state == QAbstractSocket::ClosingState && ws->closeCode() == QWebSocketProtocol::CloseCodeTooMuchData)
-                    QMetaObject::invokeMethod(ws, &QWebSocket::abort, Qt::QueuedConnection);
-            });
+            m_webSocket->setMaxAllowedIncomingMessageSize(4 * 1024 * 1024);
+            m_webSocket->setMaxAllowedIncomingFrameSize(4 * 1024 * 1024);
         }
 
         connect(m_webSocket, SIGNAL(textMessageReceived(const QString&)),

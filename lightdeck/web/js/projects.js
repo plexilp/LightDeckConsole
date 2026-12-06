@@ -4,6 +4,9 @@
 /**
  * @param {{api, $, esc, banner}} ctx
  */
+/** Obergrenze für Uploads über die WebSocket-Verbindung (der Server nimmt höchstens 4 MB je Nachricht an) */
+const MAX_UPLOAD = 3.5 * 1024 * 1024;
+
 export function mountProjects(ctx) {
   const { api, $, esc, banner } = ctx;
   const dlg = $('#dlgProjects');
@@ -110,6 +113,7 @@ export function mountProjects(ctx) {
   $('#pjRestoreFile').addEventListener('change', async (e) => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
+    if (file.size > MAX_UPLOAD) { banner('Die Sicherung ist zu groß zum Einspielen über den Browser (höchstens 3,5 MB).', 'bad'); return; }
     let b;
     try { b = JSON.parse(await file.text()); } catch (_) { banner('Die Datei ist keine Sicherung von LightDeck Console.', 'bad'); return; }
     if (b?.format !== 'lightdeck-backup') { banner('Die Datei ist keine Sicherung von LightDeck Console.', 'bad'); return; }
@@ -129,6 +133,7 @@ export function mountProjects(ctx) {
   $('#pjFile').addEventListener('change', async (e) => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
+    if (file.size > MAX_UPLOAD) { banner(`„${file.name}“ ist zu groß (höchstens 3,5 MB).`, 'bad'); return; }
     if (!confirm(`„${file.name}“ laden? Das laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.`)) return;
     try {
       await api.call('project.import', { xml: await file.text() });

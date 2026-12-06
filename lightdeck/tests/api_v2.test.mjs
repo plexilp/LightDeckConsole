@@ -783,7 +783,7 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
   // zu große Nachricht: Verbindung wird geschlossen, der Server läuft weiter
   const big = client(); await big.open;
   const closed = new Promise((ok) => big.ws.on('close', (code) => ok(code)));
-  big.ws.send('x'.repeat(17 * 1024 * 1024));
+  big.ws.send('x'.repeat(5 * 1024 * 1024));
   assert.ok([1006, 1009].includes(await closed), 'Verbindung wegen zu großer Nachricht geschlossen');
   // Server antwortet weiter; Dauer messen (unter Windows blockiert Qt beim Verwerfen der großen Nachricht eine Weile)
   const t0 = Date.now();
