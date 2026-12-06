@@ -7,6 +7,11 @@ on:
     branches: [develop]
   workflow_dispatch:
 
+# ein neuer Push ersetzt einen noch laufenden Durchlauf desselben Branches (spart Laufzeit)
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
 jobs:
   deb:
     name: Debian-Paket ${{ matrix.arch }}
