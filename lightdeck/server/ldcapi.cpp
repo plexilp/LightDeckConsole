@@ -412,7 +412,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
         { "group.create", Technician }, { "group.update", Technician }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician },
-        { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician },
+        { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
         { "function.rename", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
@@ -438,7 +438,7 @@ QStringList LdcApi::methodNames() const
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove",
                         "group.list", "group.create", "group.update", "group.delete",
-                        "scene.get", "scene.create", "scene.values.set", "function.rename", "function.delete",
+                        "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.delete",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
@@ -611,7 +611,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                 "group.list", "group.create", "group.update", "group.delete" };
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
-    static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "function.rename",
+    static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename",
                                                "function.delete", "function.speed.set", "chaser.create", "chaser.steps.set",
                                                "project.undo", "project.redo" };
     if (editMethods.contains(method))
@@ -1638,6 +1638,40 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         QList<QPair<SceneValue, bool>> vals;
         if (!readValues(params.value("values").toArray(), vals))
             return QJsonValue();
+        TardisGroup undoStep;
+        applyValues(scene, vals);
+        return sceneJson(scene);
+    }
+    if (method == "scene.capture")
+    {
+        // aktuellen Stand (vor Master/Blackout) der Lampen der Szene (bzw. der genannten) in die Szene übernehmen
+        const quint32 id = quint32(params.value("id").toInteger(-1));
+        Scene *scene = qobject_cast<Scene *>(m_doc->function(id));
+        if (scene == nullptr)
+            return fail("notfound", "Szene nicht gefunden");
+        if (!checkRev(params, id, errCode, errMsg))
+            return QJsonValue();
+        QList<quint32> fixtures;
+        for (const QJsonValue &v : params.value("fixtures").toArray())
+            fixtures.append(quint32(v.toInteger()));
+        if (fixtures.isEmpty())
+            fixtures = scene->fixtures();
+        if (fixtures.isEmpty())
+            return fail("invalid", "Die Szene hat noch keine Lampen – \"fixtures\" angeben");
+        const QList<Universe *> unis = m_doc->inputOutputMap()->universes();
+        QList<QPair<SceneValue, bool>> vals;
+        for (quint32 fid : fixtures)
+        {
+            Fixture *fx = m_doc->fixture(fid);
+            if (fx == nullptr || fx->universe() >= quint32(unis.size()))
+                continue;
+            const QByteArray pre = unis.at(int(fx->universe()))->preGMValues();
+            for (quint32 ch = 0; ch < fx->channels(); ch++)
+            {
+                const quint32 addr = fx->address() + ch;
+                vals.append({ SceneValue(fid, ch, addr < quint32(pre.size()) ? uchar(pre.at(int(addr))) : 0), false });
+            }
+        }
         TardisGroup undoStep;
         applyValues(scene, vals);
         return sceneJson(scene);

@@ -294,6 +294,11 @@ await step('Einrichten: Szene anlegen, Werte ändern, aufnehmen, umbenennen, lö
   assert.deepStrictEqual(cap.values, [{ fixture: 0, channel: 0, value: 255 }, { fixture: 0, channel: 1, value: 0 }, { fixture: 0, channel: 2, value: 0 }]);
   await a.call('function.stopAll'); await a.call('engine.grandMaster.set', { value: 255 }); await sleep(300);
   assert.strictEqual((await a.call('scene.create', { name: 'Stimmung 2', capture: {} })).error.code, 'invalid', 'nichts leuchtet');
+  // vorhandene Szene mit dem jetzigen Stand füllen: Rot läuft, Fader für die Lampe auf 100
+  await a.call('function.start', { id: 0 }); await sleep(400);
+  const cap2 = (await a.call('scene.capture', { id: s.id })).result;
+  assert.deepStrictEqual(cap2.values, [{ fixture: 0, channel: 0, value: 255 }, { fixture: 0, channel: 1, value: 0 }, { fixture: 0, channel: 2, value: 0 }], 'Stand übernommen');
+  await a.call('function.stopAll'); await sleep(200);
   // Rechte: Bediener darf nicht einrichten
   await a.call('auth.pin.set', { role: 'operator', pin: '5555' });
   const o = client(); await o.open; await o.call('auth.login', { pin: '5555' });
