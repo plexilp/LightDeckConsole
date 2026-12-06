@@ -64,8 +64,8 @@ Version erhalten (bis zu 20). Mit **als Start-Projekt** wird das Projekt beim Ho
 - **Techniker**: zusätzlich einrichten, speichern.
 - **Admin**: zusätzlich Ein-/Ausgänge, Projekte öffnen/ersetzen, Benutzer und PINs.
 
-Für den Alltag gibt es eine **PIN je Rolle** (z. B. für das Tablet am Altar). Gesetzt wird sie bisher über die Schnittstelle (`auth.pin.set`).
-Eine Oberfläche dafür folgt.
+Für den Alltag gibt es eine **PIN je Rolle** (z. B. für das Tablet am Altar): als Admin ☰ → **Zugang & PINs …**. Dort lässt sich auch
+der Gastzugang abschalten. Das eigene Passwort ändert man unter ☰ → **Eigenes Passwort ändern …** (bitte gleich nach der ersten Anmeldung).
 
 ## 8. Die bekannte QLC+-Oberfläche
 
