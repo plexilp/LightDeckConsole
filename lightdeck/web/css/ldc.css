@@ -272,3 +272,9 @@ select.palsel { max-width: 14em; }
 .scfx h4 select.palsel + button { margin-left: 0; }
 .qcolors button.pal { width: auto; padding: 0 8px; font-size: 12px; color: #000; text-shadow: 0 0 2px #fff; }
 .fxtable select { background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 5px 6px; font: inherit; min-height: 36px; max-width: 14em; }
+
+/* QR-Code (Auf anderen Geräten öffnen) */
+.qr { background: #fff; border-radius: 12px; padding: 10px; width: min(280px, 70vw); margin: 8px auto; }
+.qr svg { display: block; width: 100%; height: auto; }
+#cnUrl { word-break: break-all; color: var(--accent); }
+.center { text-align: center; }

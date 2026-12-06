@@ -46,6 +46,7 @@
       <button data-m="redo" data-role="technician">↷ Wiederholen</button>
       <button data-m="save" data-role="technician">💾 Projekt speichern</button>
       <button data-m="projects" data-role="technician">Projekte …</button>
+      <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR-Code) …</button>
       <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
       <button data-m="access" data-role="admin">Zugang &amp; PINs …</button>
       <button data-m="password" data-role="operator">Eigenes Passwort ändern …</button>
@@ -355,6 +356,17 @@
       </div>
       <p id="fdMsg" class="small"></p>
       <div class="row end"><button value="cancel">Abbrechen</button><button type="button" id="fdSave" class="primary">Speichern und hinzufügen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgConnect">
+    <form method="dialog">
+      <h2 id="cnTitle">Auf anderen Geräten öffnen</h2>
+      <p class="muted small" id="cnHint"></p>
+      <div id="cnQr" class="qr" aria-label="QR-Code"></div>
+      <p class="center"><a id="cnUrl" target="_blank" rel="noopener"></a></p>
+      <label id="cnAddrWrap">Adresse <select id="cnAddr"></select></label>
+      <div class="row end"><button type="button" id="cnCopy">Link kopieren</button><button value="ok" class="primary">Fertig</button></div>
     </form>
   </dialog>
 

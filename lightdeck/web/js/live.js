@@ -20,6 +20,7 @@ import { mountProjects } from './projects.js';
 import { mountRoom } from './room.js';
 import { mountAccess } from './access.js';
 import { mountQuick } from './quick.js';
+import { mountConnect } from './connect.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -652,6 +653,7 @@ const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
 const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
+const connect = mountConnect(ctx);
 const roomArea = mountRoom(ctx, () => stage);
 const access = mountAccess(ctx);
 const quick = mountQuick(ctx);
@@ -726,10 +728,9 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'kiosk') {
     const l = curLayout();
     if (!l) { banner('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.', 'bad'); return; }
-    const url = `${location.origin}/app/?kiosk=${encodeURIComponent(l.id)}`;
-    try { await navigator.clipboard?.writeText(url); } catch (_) { /* ohne HTTPS evtl. nicht erlaubt */ }
-    prompt(`Kiosk-Link für „${l.name}“ (auf dem Tablet öffnen; zum Bedienen dort einmal mit der Bediener-PIN anmelden):`, url);
+    connect.open(l);
   }
+  if (m === 'connect') connect.open();
   if (m === 'password') access.openPassword();
 });
 $('#importFile').addEventListener('change', async (e) => {

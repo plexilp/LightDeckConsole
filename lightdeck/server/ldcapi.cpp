@@ -21,6 +21,8 @@
 #include <QFile>
 #include <QDir>
 #include <QJsonArray>
+#include <QNetworkInterface>
+#include <QHostInfo>
 #include <QRegularExpression>
 #include <QDebug>
 
@@ -404,7 +406,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
-        { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
+        { "system.network", Guest }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
@@ -438,7 +440,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 
 QStringList LdcApi::methodNames() const
 {
-    return QStringList{ "system.info", "system.capabilities", "auth.whoami", "auth.login", "auth.logout",
+    return QStringList{ "system.info", "system.capabilities", "system.network", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
@@ -473,6 +475,25 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
+    if (method == "system.network")
+    {
+        // Adressen dieses Geräts im Netz (für QR-Code/Link zum Öffnen auf Handys); den Port kennt der Browser selbst
+        QJsonArray addresses;
+        for (const QNetworkInterface &iface : QNetworkInterface::allInterfaces())
+        {
+            if (!(iface.flags() & QNetworkInterface::IsUp) || !(iface.flags() & QNetworkInterface::IsRunning) ||
+                (iface.flags() & QNetworkInterface::IsLoopBack))
+                continue;
+            for (const QNetworkAddressEntry &e : iface.addressEntries())
+            {
+                const QHostAddress ip = e.ip();
+                if (ip.protocol() != QAbstractSocket::IPv4Protocol || ip.isLoopback())
+                    continue;
+                addresses.append(QJsonObject{ { "ip", ip.toString() }, { "interface", iface.humanReadableName() } });
+            }
+        }
+        return QJsonObject{ { "hostname", QHostInfo::localHostName() }, { "addresses", addresses } };
+    }
     if (method.startsWith("auth."))
         return dispatchAuth(client, method, params, errCode, errMsg);
 

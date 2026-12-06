@@ -74,6 +74,8 @@ await step('Gast: Begrüßung, system.info, capabilities, darf nur ansehen', asy
   const cap = (await g.call('system.capabilities')).result;
   for (const m of ['function.list', 'function.start', 'engine.blackout.set', 'universe.values', 'project.export', 'auth.login']) assert.ok(cap.methods.includes(m), m);
   assert.strictEqual((await g.call('auth.whoami')).result.role, 'guest');
+  const net = (await g.call('system.network')).result;
+  assert.ok(Array.isArray(net.addresses) && typeof net.hostname === 'string', JSON.stringify(net));
   assert.ok(Array.isArray((await g.call('function.list')).result), 'Gast darf ansehen');
   assert.strictEqual((await g.call('function.start', { id: 0 })).error.code, 'forbidden');
   assert.strictEqual((await g.call('engine.blackout.set', { on: true })).error.code, 'forbidden');

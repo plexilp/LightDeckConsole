@@ -508,6 +508,15 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Menü: QR-Code zum Öffnen auf dem Handy', async () => {
+  await page.click('#tMenu');
+  await page.click('#menu button[data-m="connect"]');
+  await page.waitForSelector('#dlgConnect[open] #cnQr svg', { timeout: T(5000) });
+  assert.match(await page.$eval('#cnUrl', (e) => e.textContent), /^http:\/\/.+\/app\/$/);
+  await page.click('#dlgConnect button[value="ok"]');
+  await page.waitForFunction(() => !document.querySelector('#dlgConnect').open, { timeout: T(3000) });
+});
+
 await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {
   const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
   const p2 = await browser.newPage();

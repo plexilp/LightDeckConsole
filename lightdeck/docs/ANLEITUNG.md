@@ -31,6 +31,8 @@ Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche
 - Ohne Anmeldung kann man **nur zusehen**. Zum Bedienen oben rechts auf **Anmelden** tippen.
 - Erste Anmeldung: Benutzer `admin` und das Passwort aus der Datei oben.
 
+**Auf dem Handy öffnen:** ☰ › „📱 Auf Handy/Tablet öffnen (QR-Code)“ zeigt einen QR-Code. Mit der Handy-Kamera scannen – das Handy muss im selben WLAN sein. Für Tablets am Pult gibt es unter ☰ › „Kiosk-Link für dieses Layout“ einen QR-Code, der nur das gewählte Layout zeigt.
+
 ## 3. Die Bereiche
 
 | Bereich | Wofür | Wer |
