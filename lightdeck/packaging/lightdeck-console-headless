@@ -1,0 +1,24 @@
+#!/bin/sh
+# LightDeck Console (Fork von QLC+) ohne Bildschirm starten – z. B. auf dem Raspberry Pi.
+# Weboberfläche: http://<Name-oder-IP>:9999/app/
+# Einstellungen (optional) in /etc/default/lightdeck-console:
+#   LDC_WEB_PORT=9999          anderer Port für Weboberfläche und API
+#   LDC_EXTRA_ARGS="…"         weitere Optionen für qlcplus5 (siehe qlcplus5 --help)
+# Beim Start wird das Start-Projekt (~/.qlcplus/autostart.qxw) geladen, falls vorhanden.
+[ -r /etc/default/lightdeck-console ] && . /etc/default/lightdeck-console
+
+export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
+export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"
+export LIBGL_ALWAYS_SOFTWARE="${LIBGL_ALWAYS_SOFTWARE:-1}"
+if [ -z "$XDG_RUNTIME_DIR" ]; then
+  XDG_RUNTIME_DIR="/tmp/lightdeck-runtime-$(id -u)"
+  export XDG_RUNTIME_DIR
+fi
+mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
+
+set -- --web --no3d "$@"
+[ -n "$LDC_WEB_PORT" ] && set -- "$@" --web-port "$LDC_WEB_PORT"
+AUTOSTART="$HOME/.qlcplus/autostart.qxw"
+[ -f "$AUTOSTART" ] && set -- "$@" --open "$AUTOSTART"
+# shellcheck disable=SC2086
+exec /usr/bin/qlcplus5 "$@" $LDC_EXTRA_ARGS

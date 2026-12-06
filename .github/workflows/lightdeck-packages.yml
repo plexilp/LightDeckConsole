@@ -52,7 +52,7 @@ jobs:
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 HOME=/tmp/qlc XDG_RUNTIME_DIR=/tmp/qlc/run
           export LDC_ADMIN_PASSWORD=ci-test-admin-pw
           mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
-          qlcplus5 --web --no3d > /tmp/qlc.log 2>&1 &
+          lightdeck-console-headless > /tmp/qlc.log 2>&1 &   # Startskript aus dem Paket (setzt offscreen usw.)
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:9999/app/ > /tmp/app.html && break; sleep 1; done
           grep -qi "<html" /tmp/app.html || { echo "Weboberfläche /app/ antwortet nicht"; tail -50 /tmp/qlc.log; exit 1; }
           # alte Oberfläche: ohne Anmeldung 401, mit Admin-Konto erreichbar

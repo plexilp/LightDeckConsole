@@ -99,6 +99,9 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     // kommt aus dem MasterTimer-Thread: in den Hauptthread übernehmen
     connect(ioMap, &InputOutputMap::universeWritten, this, &LdcApi::slotUniverseWritten, Qt::QueuedConnection);
 
+    // beim Programmstart ist das Start-Projekt meist schon geladen, bevor die API entsteht
+    QTimer::singleShot(0, this, &LdcApi::continueAutostartProject);
+
     m_flushTimer.setInterval(LDC_FLUSH_MS);
     m_flushTimer.setSingleShot(true);
     connect(&m_flushTimer, &QTimer::timeout, this, &LdcApi::slotFlushUniverses);
@@ -1740,8 +1743,28 @@ void LdcApi::slotDocModified(bool)
     broadcast("project", "project.state", projectInfo());
 }
 
+void LdcApi::continueAutostartProject()
+{
+    // Start-Projekt (--open ~/.qlcplus/autostart.qxw): unter seinem Projektnamen weiterführen, damit „Speichern“
+    // die Projektdatei (mit Versionen) aktualisiert
+    if (QFileInfo(currentProjectPath()) != QFileInfo(autostartPath()))
+        return;
+    QFile nf(autostartNameFile());
+    if (!nf.open(QIODevice::ReadOnly))
+        return;
+    const QString project = QDir(projectsDir()).absoluteFilePath(QString::fromUtf8(nf.readAll()).trimmed() + ".qxw");
+    if (!QFile::exists(project))
+        return;
+    QVariantMap res;
+    emit requestAppAction("project.setFileName", QVariantMap{ { "path", project } }, res);
+    broadcast("project", "project.state", projectInfo());
+}
+
 void LdcApi::slotDocLoaded()
 {
+    // der Dateiname wird erst nach dem Laden gesetzt, daher verzögert
+    QTimer::singleShot(0, this, &LdcApi::continueAutostartProject);
+
     m_universeLatest.clear();
     for (auto it = m_clients.begin(); it != m_clients.end(); ++it)
         it.value().sent.clear();

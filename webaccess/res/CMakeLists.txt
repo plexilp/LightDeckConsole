@@ -51,8 +51,3 @@ endif()
 
 # Install the webfiles target to the specified path
 install(FILES ${WEBFILES} DESTINATION ${WEBFILES_PATH})
-
-# LightDeck Console: eigene Weboberfläche (/app/) aus lightdeck/web
-if(qmlui AND NOT ANDROID)
-    install(DIRECTORY ${CMAKE_SOURCE_DIR}/lightdeck/web/ DESTINATION ${WEBFILES_PATH}/lightdeck)
-endif()

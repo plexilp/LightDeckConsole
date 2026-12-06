@@ -78,6 +78,7 @@ add_subdirectory(webaccess)
 if(qmlui)
     message("Building QLC+ 5 QML UI")
     add_subdirectory(qmlui)
+    add_subdirectory(lightdeck) # LightDeck Console: Weboberfläche, Dienst ohne Bildschirm
 else()
     message("Building QLC+ 4 QtWidget UI")
     add_subdirectory(ui)

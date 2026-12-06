@@ -1,0 +1,19 @@
+# LightDeck Console (Fork von QLC+) als Dienst ohne Bildschirm, unter dem angegebenen Benutzer.
+#   sudo systemctl enable --now lightdeck-console@pi      (statt „pi“ den eigenen Benutzernamen)
+#   journalctl -u lightdeck-console@pi -f                 (Protokoll, darin beim ersten Start das Admin-Passwort)
+[Unit]
+Description=LightDeck Console (Lichtsteuerung, Fork von QLC+) für %i
+After=network-online.target sound.target
+Wants=network-online.target
+
+[Service]
+User=%i
+Type=simple
+ExecStart=/usr/bin/lightdeck-console-headless
+Restart=on-failure
+RestartSec=3
+# Zugriff auf USB-DMX und Audio
+SupplementaryGroups=dialout plugdev audio
+
+[Install]
+WantedBy=multi-user.target

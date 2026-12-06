@@ -61,5 +61,7 @@ sed -i -e 's/-pqlcplus5 -pqlcplus-data/-plightdeck-console -plightdeck-console-d
 [ -f debian/qlcplus5.install ] && mv debian/qlcplus5.install debian/lightdeck-console.install
 # Weboberfläche von LightDeck Console (/app/) mit ins Programmpaket
 grep -q 'web/lightdeck' debian/lightdeck-console.install || echo 'usr/share/qlcplus/web/lightdeck' >> debian/lightdeck-console.install
+# Start ohne Bildschirm und systemd-Dienst (nicht automatisch aktiv: sudo systemctl enable --now lightdeck-console@<benutzer>)
+grep -q 'lightdeck-console-headless' debian/lightdeck-console.install || printf '%s\n' 'usr/bin/lightdeck-console-headless' 'usr/lib/systemd/system/lightdeck-console@.service' >> debian/lightdeck-console.install
 [ -f debian/qlcplus-data.install ] && mv debian/qlcplus-data.install debian/lightdeck-console-data.install
 echo "debian/ vorbereitet: Version $VERSION, Pakete lightdeck-console + lightdeck-console-data"

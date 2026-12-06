@@ -47,13 +47,20 @@ QLC+ 4 (`qlcplus`) bleibt unberührt.
 
 ## 5. Ohne Bildschirm starten
 
+Zum Ausprobieren im Terminal (beenden mit Strg+C):
+
 ```sh
-export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1
-qlcplus5 --web --no3d &
-sleep 20
+lightdeck-console-headless
 ```
 
-Beim ersten Start legt LightDeck Console ein Konto **admin** mit einem zufälligen Passwort an. Es steht in der Ausgabe und in einer Datei:
+Oder gleich als Dienst, der beim Einschalten des Pi startet (statt `pi` den eigenen Benutzernamen):
+
+```sh
+sudo systemctl enable --now lightdeck-console@pi
+journalctl -u lightdeck-console@pi -f      # Protokoll ansehen, beenden mit Strg+C
+```
+
+Beim ersten Start legt LightDeck Console ein Konto **admin** mit einem zufälligen Passwort an. Es steht im Protokoll und in einer Datei:
 
 ```sh
 cat ~/.qlcplus/lightdeck-first-login.txt
@@ -61,21 +68,24 @@ cat ~/.qlcplus/lightdeck-first-login.txt
 
 Dann im Browser am Handy oder PC:
 
-- `http://<IP-des-Pi>:9999/app/` – neue Oberfläche (noch ein Platzhalter), ohne Anmeldung als Gast.
-- `http://<IP-des-Pi>:9999/` – die bekannte QLC+-Weboberfläche. Der Browser fragt nach Benutzer und Passwort: `admin` und das Passwort aus der Datei.
+- `http://<IP-des-Pi>:9999/app/` – neue Oberfläche (Bedienen, Ablauf, Live, Einrichten), ohne Anmeldung als Gast. Oben rechts „Anmelden“ mit `admin` und dem Passwort.
+- `http://<IP-des-Pi>:9999/` – die bekannte QLC+-Weboberfläche. Der Browser fragt nach Benutzer und Passwort.
+
+Unter ☰ › Projekte lässt sich das Projekt speichern und als **Start-Projekt** setzen; der Dienst lädt es beim nächsten Start.
+Anderer Port oder weitere Optionen: `/etc/default/lightdeck-console` (siehe Kopf von `/usr/bin/lightdeck-console-headless`).
 
 ## 6. Messen (nach 1 Minute Leerlauf)
 
 ```sh
 ps -o rss=,pcpu=,cmd= -C qlcplus5 | awk '{ printf "Speicher: %.0f MB, CPU: %s %%\n", $1/1024, $2 }'
-top -b -n 3 -d 5 -p "$(pgrep -f 'qlcplus5 --web')" | grep qlcplus5
+top -b -n 3 -d 5 -p "$(pgrep -f qlcplus5)" | grep qlcplus5
 free -h
 ```
 
 Bitte die Ausgabe schicken. Danach beenden:
 
 ```sh
-pkill -f 'qlcplus5 --web'
+sudo systemctl stop lightdeck-console@pi     # bzw. Strg+C im Terminal
 ```
 
 Wenn etwas nicht klappt: die letzten Zeilen der Ausgabe von Schritt 5 bzw. `journalctl -xe` mitschicken.

@@ -105,6 +105,7 @@ private slots:
     void slotFlushUniverses();
     void slotDocModified(bool state);
     void slotDocLoaded();
+    void continueAutostartProject();
     void slotChaserStepChanged(int index);
     void slotFunctionChanged(quint32 id);
     void slotFixtureChanged(quint32 id);
