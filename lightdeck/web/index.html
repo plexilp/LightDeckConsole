@@ -105,7 +105,8 @@
           <select id="cueSel" aria-label="Ablauf wählen"></select>
           <span id="cueInfo" class="muted small"></span>
           <span class="grow"></span>
-          <button id="cueNew" data-role="technician" title="Neuer Ablauf">＋<span class="lbl"> Neuer Ablauf</span></button>
+          <button id="cueNew" data-role="technician" title="Neuer Ablauf aus Szenen">＋<span class="lbl"> Neuer Ablauf</span></button>
+          <button id="cueNewSeq" data-role="technician" title="Neue Sequenz: jeder Schritt speichert das Licht, wie es gerade ist">＋<span class="lbl"> Sequenz</span></button>
           <button id="cueEdit" data-role="technician" title="Ablauf bearbeiten">✎<span class="lbl"> Bearbeiten</span></button>
           <button id="cueDup" data-role="technician" title="Kopie dieses Ablaufs, z. B. für den nächsten Gottesdienst">⧉<span class="lbl"> Duplizieren</span></button>
         </div>
@@ -120,8 +121,8 @@
         </div>
         <ol id="cueList" class="cuelist"></ol>
         <div id="cueEditor" class="cueeditor" hidden>
-          <table class="fxtable"><thead><tr><th>#</th><th>Stimmung</th><th>Notiz</th><th>Einblenden (s)</th><th>Halten (s)</th><th></th></tr></thead><tbody id="ceRows"></tbody></table>
-          <div class="row"><button id="ceAdd">＋ Schritt</button><span class="grow"></span><span class="muted small">Halten leer = bis „Weiter“ gedrückt wird</span>
+          <table class="fxtable"><thead><tr><th>#</th><th id="ceFnHead">Stimmung</th><th>Notiz</th><th>Einblenden (s)</th><th>Halten (s)</th><th></th></tr></thead><tbody id="ceRows"></tbody></table>
+          <div class="row"><button id="ceAdd">＋ Schritt</button><span class="grow"></span><span class="muted small" id="ceHint">Halten leer = bis „Weiter“ gedrückt wird</span>
             <button id="ceCancel">Abbrechen</button><button id="ceSave" class="primary">✓ Speichern</button></div>
         </div>
       </div>

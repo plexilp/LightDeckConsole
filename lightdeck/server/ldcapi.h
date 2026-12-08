@@ -31,9 +31,11 @@
 
 #include "ldcauth.h"
 #include "ldclog.h"
+#include "scenevalue.h"
 
 class Doc;
 class Function;
+class Scene;
 class Chaser;
 class Fixture;
 class LdcLevels;
@@ -147,6 +149,7 @@ private:
     QJsonObject engineState() const;
     QJsonObject functionJson(const Function *f) const;
     void setFunctionIntensity(Function *f, qreal value);
+    QList<SceneValue> sequenceStepValues(Scene *bound, const QJsonObject &step) const;
     QJsonObject cueJson(Chaser *ch, bool withSteps) const;
     void watchChaser(Function *f);
     QJsonObject sceneJson(const Function *f) const;

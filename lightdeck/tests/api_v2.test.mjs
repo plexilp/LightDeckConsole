@@ -448,6 +448,30 @@ await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szen
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schritt, läuft in QLC+, Rückgängig', async () => {
+  await a.call('function.start', { id: 0 }); await sleep(400);   // „Rot“ an → erster Schritt übernimmt die Ausgabe
+  const before = (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);
+  const sq = (await a.call('sequence.create', { name: 'Seq Test' })).result;
+  await a.call('function.stopAll'); await sleep(300);
+  assert.strictEqual(sq.sequence, true);
+  assert.deepStrictEqual(sq.fixtures, [0]);
+  assert.deepStrictEqual(sq.steps[0].values.map((v) => v[2]), before, 'Schritt 1 = Ausgabe');
+  assert.ok(!(await a.call('function.list')).result.some((f) => f.id === sq.scene), 'Szene hinter der Sequenz bleibt versteckt');
+  const r = (await a.call('chaser.steps.set', { id: sq.id, steps: [
+    { values: [[0, 0, 10], [0, 1, 20], [0, 2, 30]], note: 'A' }, { values: [[0, 0, 200]], hold: 500, note: 'B' }] })).result;
+  assert.deepStrictEqual(r.steps.map((x) => x.values.map((v) => v[2])), [[10, 20, 30], [200, 0, 0]]);
+  await a.call('cue.go', { id: sq.id }); await sleep(500);
+  assert.deepStrictEqual((await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3), [10, 20, 30], 'QLC+ gibt Schritt 1 aus');
+  await a.call('cue.go', { id: sq.id }); await sleep(400);
+  assert.strictEqual((await a.call('universe.values', { universe: 1 })).result.values[0], 200, 'Schritt 2');
+  await a.call('cue.stop', { id: sq.id });
+  await a.call('project.undo'); await sleep(300);
+  assert.deepStrictEqual((await a.call('cue.get', { id: sq.id })).result.steps.length, 1, 'Rückgängig: wieder ein Schritt');
+  assert.strictEqual((await a.call('sequence.create', { name: 'Seq Test' })).error.code, 'invalid', 'Name doppelt');
+  assert.strictEqual((await a.call('sequence.create', { name: 'Leer', fixtures: [99] })).error.code, 'invalid');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Projekte: speichern unter Namen, Versionen, neu, öffnen, Version öffnen, Start-Projekt', async () => {
   await a.call('project.import', { xml: qxw }); await sleep(1500);
   assert.strictEqual((await a.call('project.save')).error.code, 'invalid', 'ohne Namen nach Import');

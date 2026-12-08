@@ -1,5 +1,6 @@
 // LightDeck Console – Bereich „Ablauf“ (Cue-Liste): ein Chaser Schritt für Schritt, mit Notizen je Schritt.
 // Neue Datei für LightDeck Console (Apache-2.0). API: cue.get/go/back/goto/stop, Ereignis cue.state.
+// Sequenzen (QLC+): Schritte mit eigenen Werten, im Editor „📷 übernehmen“ (sequence.create, chaser.steps.set mit capture).
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
 
@@ -77,10 +78,20 @@ export function mountCue(ctx) {
   const fnOptions = (sel) => (st.fnList || []).filter((f) => f.type !== 'Chaser' || f.id !== cue?.id)
     .map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
   const sec = (ms) => (ms === null || ms === undefined || ms >= 4294967294 ? '' : String(Math.round(ms / 100) / 10));
+  // Sequenz: jeder Schritt hat eigene Werte – „📷 Licht übernehmen“ speichert, was QLC+ gerade ausgibt
+  const isSeq = () => !!cue?.sequence;
+  const seqCell = (s) => {
+    const on = (s.values || []).filter((v) => v[2] > 0).length;
+    return `<button class="cap" title="Licht so übernehmen, wie es jetzt ist">📷 übernehmen</button>
+      <span class="muted small">${s.fresh ? 'übernommen ✓ · ' : ''}${on} von ${(s.values || []).length} Kanälen an</span>`;
+  };
   function renderEditor() {
+    $('#ceFnHead').textContent = isSeq() ? 'Licht' : 'Stimmung';
+    $('#ceHint').textContent = isSeq() ? 'Licht einstellen (Bedienen, Gruppen, Mischpult …), dann beim Schritt „📷 übernehmen“. Halten leer = bis „Weiter“'
+      : 'Halten leer = bis „Weiter“ gedrückt wird';
     $('#ceRows').innerHTML = draft.map((s, i) => `<tr data-i="${i}">
       <td>${i + 1}</td>
-      <td><select class="fn" aria-label="Stimmung">${fnOptions(s.function)}</select></td>
+      <td>${isSeq() ? seqCell(s) : `<select class="fn" aria-label="Stimmung">${fnOptions(s.function)}</select>`}</td>
       <td><input class="note" value="${esc(s.note || '')}" placeholder="z. B. Evangelium" maxlength="200"></td>
       <td><input class="fi num" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
       <td><input class="hold num" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="bis Weiter"></td>
@@ -90,7 +101,7 @@ export function mountCue(ctx) {
   function readEditor() {
     for (const tr of document.querySelectorAll('#ceRows tr[data-i]')) {
       const s = draft[Number(tr.dataset.i)];
-      s.function = Number(tr.querySelector('.fn').value);
+      if (!isSeq()) s.function = Number(tr.querySelector('.fn').value);
       s.note = tr.querySelector('.note').value.trim();
       const fi = tr.querySelector('.fi').value, h = tr.querySelector('.hold').value;
       s.fadeIn = fi === '' ? 0 : Math.round(Number(fi) * 1000);
@@ -99,26 +110,39 @@ export function mountCue(ctx) {
   }
   function startEdit() {
     if (!cue) return;
-    draft = cue.steps.map((s) => ({ function: s.function, note: s.note, fadeIn: s.fadeIn, hold: s.hold >= 4294967294 ? null : s.hold }));
+    draft = cue.steps.map((s) => ({ function: s.function, note: s.note, fadeIn: s.fadeIn, hold: s.hold >= 4294967294 ? null : s.hold, values: s.values }));
     document.body.classList.add('cue-editing'); $('#cueEditor').hidden = false;
     renderEditor();
   }
   function endEdit() { draft = null; document.body.classList.remove('cue-editing'); $('#cueEditor').hidden = true; }
   $('#cueEdit').onclick = () => (draft ? endEdit() : startEdit());
   $('#ceCancel').onclick = endEdit;
-  $('#ceAdd').onclick = () => { readEditor(); const first = (st.fnList || []).find((f) => f.type === 'Scene'); draft.push({ function: first?.id ?? 0, note: '', fadeIn: 0, hold: null }); renderEditor(); };
+  $('#ceAdd').onclick = () => {
+    readEditor();
+    if (isSeq()) {   // neuer Schritt: das Licht von jetzt
+      api.call('sequence.capture', { id: cue.id }).then((r) => { readEditor(); draft.push({ note: '', fadeIn: 0, hold: null, values: r.values, fresh: true }); renderEditor(); })
+        .catch((err) => banner(err.message, 'bad'));
+      return;
+    }
+    else { const first = (st.fnList || []).find((f) => f.type === 'Scene'); draft.push({ function: first?.id ?? 0, note: '', fadeIn: 0, hold: null }); }
+    renderEditor();
+  };
   $('#ceRows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;
     const i = Number(tr.dataset.i);
     readEditor();
     if (e.target.dataset.mv) { const j = i + Number(e.target.dataset.mv); if (j >= 0 && j < draft.length) [draft[i], draft[j]] = [draft[j], draft[i]]; renderEditor(); }
     if (e.target.hasAttribute('data-rm')) { draft.splice(i, 1); renderEditor(); }
+    if (e.target.classList.contains('cap')) {
+      api.call('sequence.capture', { id: cue.id }).then((r) => { draft[i].values = r.values; delete draft[i].capture; draft[i].fresh = true; renderEditor(); })
+        .catch((err) => banner(err.message, 'bad'));
+    }
   });
   $('#ceSave').onclick = async () => {
     readEditor();
     try {
       const rev = (await api.call('function.get', { id: cue.id })).rev;
-      await api.call('chaser.steps.set', { id: cue.id, rev, steps: draft });
+      await api.call('chaser.steps.set', { id: cue.id, rev, steps: draft.map(({ fresh, ...x }) => x) });
       endEdit(); await load(String(cue.id));
       banner('Ablauf gespeichert.'); setTimeout(() => banner(''), 2500);
     } catch (e) { banner('Speichern: ' + e.message, 'bad'); }
@@ -133,6 +157,18 @@ export function mountCue(ctx) {
       st.fnList = await api.call('function.list');
       renderSelect(); await load(wanted);
       banner(`Kopie „${c.name}“ angelegt.`); setTimeout(() => banner(''), 2500);
+    } catch (e) { banner(e.message, 'bad'); }
+  };
+  $('#cueNewSeq').onclick = async () => {
+    const name = prompt('Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:', 'Sequenz ' + new Date().toLocaleDateString('de-DE'));
+    if (!name) return;
+    try {
+      const c = await api.call('sequence.create', { name });
+      wanted = String(c.id); localStorage.setItem(PREF, wanted);
+      st.fnList = await api.call('function.list');
+      renderSelect(); await load(wanted);
+      startEdit();
+      banner('Sequenz angelegt. Licht für den nächsten Schritt einstellen, dann „＋ Schritt“.'); setTimeout(() => banner(''), 5000);
     } catch (e) { banner(e.message, 'bad'); }
   };
   $('#cueNew').onclick = async () => {

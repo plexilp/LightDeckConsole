@@ -283,6 +283,33 @@ await step('Ablauf im Browser anlegen und bearbeiten (Schritte, Notizen), dann a
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Sequenz: anlegen, Licht je Schritt übernehmen (📷), abspielen – QLC+ gibt die Schrittwerte aus', async () => {
+  const light = (v) => page.evaluate((x) => window.ldc.api.call('engine.override.set', { key: 'seqtest', values: [{ universe: 1, address: 1, value: x }] }), v);
+  await light(111); await sleep(300);
+  await page.click('#areas button[data-area="cue"]');
+  dialogAnswer = { prompt: 'Test-Sequenz' };
+  await page.click('#cueNewSeq');
+  await page.waitForFunction(() => !document.querySelector('#cueEditor').hidden && document.querySelectorAll('#ceRows tr[data-i] button.cap').length === 1, { timeout: T(5000) });
+  dialogAnswer = {};
+  // anderes Licht einstellen, dann „＋ Schritt“ übernimmt es sofort
+  await light(222); await sleep(300);
+  await page.$eval('#ceAdd', (b) => b.click());   // Hinweis-Banner verschiebt die Seite – direkt auslösen
+  await page.waitForFunction(() => document.querySelectorAll('#ceRows tr[data-i]').length === 2, { timeout: T(5000) });
+  await page.evaluate(() => window.ldc.api.call('engine.override.clear', { key: 'seqtest' }));
+  await page.$eval('#ceSave', (b) => b.click());
+  await page.waitForFunction(() => document.querySelector('#cueEditor').hidden, { timeout: T(5000) });
+  const id = await page.evaluate(() => Number(document.querySelector('#cueSel').value));
+  const out = () => page.evaluate(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[0]));
+  await page.click('#cueGo');
+  await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[0] === 111), { timeout: T(5000), polling: 200 });
+  await page.click('#cueGo');
+  await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[0] === 222), { timeout: T(5000), polling: 200 });
+  assert.strictEqual(await out(), 222);
+  await page.click('#cueStop');
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), id);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse ändern, löschen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 15, { timeout: T(5000) });

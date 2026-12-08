@@ -50,6 +50,7 @@
 #include "chaserstep.h"
 #include "chaseraction.h"
 #include "scene.h"
+#include "sequence.h"
 #include "scenevalue.h"
 #include "tardis.h"
 #include "qlcfixturedef.h"
@@ -456,7 +457,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "group.create", Technician }, { "group.update", Technician }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
-        { "function.rename", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
+        { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
@@ -485,7 +486,7 @@ QStringList LdcApi::methodNames() const
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove", "fixture.identify",
                         "group.list", "group.create", "group.update", "group.delete",
-                        "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete",
+                        "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
@@ -614,7 +615,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     {
         QJsonArray list;
         for (const Function *f : m_doc->functions())
-            list.append(functionJson(f));
+            if (f->isVisible())   // versteckte Szenen hinter Sequenzen nicht zeigen (wie QLC+)
+                list.append(functionJson(f));
         return list;
     }
     static const QSet<QString> fnMethods = { "function.get", "function.start", "function.stop", "function.toggle",
@@ -824,7 +826,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
     static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate",
-                                               "function.delete", "function.speed.set", "chaser.create", "chaser.steps.set",
+                                               "function.delete", "function.speed.set", "chaser.create", "chaser.steps.set", "sequence.create", "sequence.capture",
                                                "project.undo", "project.redo" };
     if (editMethods.contains(method))
         return dispatchEdit(client, method, params, errCode, errMsg);
@@ -1048,6 +1050,40 @@ QJsonObject LdcApi::functionJson(const Function *f) const
                         { "intensity", m_intensity.value(f->id(), 1.0) }, { "rev", qint64(m_rev.value(f->id())) } };
 }
 
+QList<SceneValue> LdcApi::sequenceStepValues(Scene *bound, const QJsonObject &step) const
+{
+    // alle Kanäle der Szene hinter der Sequenz, in ihrer Reihenfolge: aus "values", aus der aktuellen Ausgabe ("capture")
+    // oder – wenn nichts angegeben ist – der Wert der Szene
+    QHash<QPair<quint32, quint32>, int> given;
+    for (const QJsonValue &v : step.value("values").toArray())
+    {
+        const QJsonArray a = v.toArray();
+        if (a.size() == 3)
+            given.insert({ quint32(a.at(0).toInteger()), quint32(a.at(1).toInteger()) }, qBound(0, a.at(2).toInt(), 255));
+    }
+    const bool capture = step.value("capture").toBool(false);
+    const QList<Universe *> unis = m_doc->inputOutputMap()->universes();
+    QList<SceneValue> out;
+    for (const SceneValue &sv : bound->values())
+    {
+        SceneValue v = sv;
+        if (capture)
+        {
+            const Fixture *fx = m_doc->fixture(sv.fxi);
+            if (fx && fx->universe() < quint32(unis.size()))
+            {
+                const QByteArray pre = unis.at(int(fx->universe()))->preGMValues();
+                const quint32 addr = fx->address() + sv.channel;
+                v.value = addr < quint32(pre.size()) ? uchar(pre.at(int(addr))) : 0;
+            }
+        }
+        else if (given.contains({ sv.fxi, sv.channel }))
+            v.value = uchar(given.value({ sv.fxi, sv.channel }));
+        out.append(v);
+    }
+    return out;
+}
+
 QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
 {
     QJsonObject o{ { "id", qint64(ch->id()) }, { "name", ch->name() }, { "type", ch->typeString() },
@@ -1060,11 +1096,31 @@ QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
         {
             const ChaserStep *cs = ch->stepAt(i);
             const Function *f = m_doc->function(cs->fid);
-            steps.append(QJsonObject{ { "index", i }, { "function", qint64(cs->fid) }, { "name", f ? f->name() : QString() },
-                                      { "note", cs->note }, { "fadeIn", qint64(cs->fadeIn) }, { "hold", qint64(cs->hold) },
-                                      { "fadeOut", qint64(cs->fadeOut) }, { "duration", qint64(cs->duration) } });
+            QJsonObject so{ { "index", i }, { "function", qint64(cs->fid) }, { "name", f ? f->name() : QString() },
+                            { "note", cs->note }, { "fadeIn", qint64(cs->fadeIn) }, { "hold", qint64(cs->hold) },
+                            { "fadeOut", qint64(cs->fadeOut) }, { "duration", qint64(cs->duration) } };
+            if (ch->type() == Function::SequenceType)
+            {
+                // Sequenz: jeder Schritt hat eigene Werte für die Lampen der (versteckten) Szene
+                QJsonArray vals;
+                for (const SceneValue &sv : cs->values)
+                    vals.append(QJsonArray{ qint64(sv.fxi), qint64(sv.channel), int(sv.value) });
+                so.insert("values", vals);
+                so.insert("name", QStringLiteral("Schritt %1").arg(i + 1));
+            }
+            steps.append(so);
         }
         o.insert("steps", steps);
+        if (Sequence *seq = qobject_cast<Sequence *>(ch))
+        {
+            o.insert("sequence", true);
+            o.insert("scene", qint64(seq->boundSceneID()));
+            QJsonArray fx;
+            if (Scene *sc = qobject_cast<Scene *>(m_doc->function(seq->boundSceneID())))
+                for (quint32 fid : sc->fixtures())
+                    fx.append(qint64(fid));
+            o.insert("fixtures", fx);
+        }
     }
     return o;
 }
@@ -2241,18 +2297,82 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
     }
 
     // --- Ablauf/Lauflicht (Chaser): anlegen, Schritte ersetzen
+    if (method == "sequence.capture")
+    {
+        // aktuelle Ausgabe für die Lampen der Sequenz lesen (nichts speichern) – für „📷 übernehmen“ im Editor
+        Sequence *sq = qobject_cast<Sequence *>(m_doc->function(quint32(params.value("id").toInteger(-1))));
+        Scene *sc = sq ? qobject_cast<Scene *>(m_doc->function(sq->boundSceneID())) : nullptr;
+        if (sc == nullptr)
+            return fail("notfound", "Sequenz nicht gefunden");
+        QJsonArray vals;
+        for (const SceneValue &sv : sequenceStepValues(sc, QJsonObject{ { "capture", true } }))
+            vals.append(QJsonArray{ qint64(sv.fxi), qint64(sv.channel), int(sv.value) });
+        return QJsonObject{ { "id", qint64(sq->id()) }, { "values", vals } };
+    }
+    if (method == "sequence.create")
+    {
+        // Sequenz (wie in QLC+): Ablauf mit eigenen Werten je Schritt für feste Lampen; erster Schritt = aktuelle Ausgabe
+        const QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        if (m_doc->functionByName(name) != nullptr)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        QVariantList fixtures;
+        for (const QJsonValue &v : params.value("fixtures").toArray())
+            if (m_doc->fixture(quint32(v.toInteger(-1))) != nullptr)
+                fixtures.append(quint32(v.toInteger()));
+        if (!params.contains("fixtures"))
+            for (const Fixture *fx : m_doc->fixtures())
+                fixtures.append(fx->id());
+        if (fixtures.isEmpty())
+            return fail("invalid", "Keine Lampen – erst Lampen anlegen oder \"fixtures\" angeben");
+        TardisGroup undoStep;
+        QVariantMap res;
+        emit requestAppAction("function.create", QVariantMap{ { "type", int(Function::SequenceType) }, { "fixtures", fixtures } }, res);
+        Sequence *sq = qobject_cast<Sequence *>(m_doc->function(res.value("id").toUInt()));
+        Scene *sc = sq ? qobject_cast<Scene *>(m_doc->function(sq->boundSceneID())) : nullptr;
+        if (sc == nullptr)
+            return fail("failed", "Sequenz konnte nicht angelegt werden");
+        for (const QVariant &fv : fixtures)
+            if (const Fixture *fx = m_doc->fixture(fv.toUInt()))
+                for (quint32 c = 0; c < fx->channels(); c++)
+                    sc->setValue(SceneValue(fx->id(), c, 0));
+        QVariantMap r2;
+        emit requestAppAction("function.rename", QVariantMap{ { "id", sq->id() }, { "name", name } }, r2);
+        sc->setName(name + QStringLiteral(" (Werte)"));
+        sq->setFadeInMode(Chaser::PerStep);
+        sq->setFadeOutMode(Chaser::PerStep);
+        sq->setDurationMode(Chaser::PerStep);
+        sq->setRunOrder(Function::SingleShot);
+        ChaserStep first(sc->id());
+        first.values = sequenceStepValues(sc, QJsonObject{ { "capture", true } });
+        first.hold = Function::infiniteSpeed();
+        first.duration = Function::infiniteSpeed();
+        sq->addStep(first);
+        m_doc->setModified();
+        QJsonObject out = cueJson(sq, true);
+        out.insert("rev", qint64(m_rev.value(sq->id())));
+        return out;
+    }
     if (method == "chaser.create" || method == "chaser.steps.set")
     {
         // Schritte prüfen: [{function, note, fadeIn, hold, fadeOut}], hold null/fehlend = bis „Weiter“
+        // Sequenz: statt "function" je Schritt "values" [[Lampe, Kanal, Wert], …] oder "capture": true (aktuelle Ausgabe)
+        Sequence *seq = method == "chaser.steps.set" ? qobject_cast<Sequence *>(m_doc->function(quint32(params.value("id").toInteger(-1)))) : nullptr;
+        Scene *bound = seq ? qobject_cast<Scene *>(m_doc->function(seq->boundSceneID())) : nullptr;
+        if (seq && bound == nullptr)
+            return fail("failed", "Die Szene hinter der Sequenz fehlt");
         QList<ChaserStep> steps;
         for (const QJsonValue &sv : params.value("steps").toArray())
         {
             const QJsonObject so = sv.toObject();
-            const quint32 fid = quint32(so.value("function").toInteger(-1));
+            const quint32 fid = bound ? bound->id() : quint32(so.value("function").toInteger(-1));
             Function *sf = m_doc->function(fid);
             if (sf == nullptr)
                 return fail("invalid", QString("Funktion %1 gibt es nicht").arg(qint64(fid)));
             ChaserStep cs(fid);
+            if (bound)
+                cs.values = sequenceStepValues(bound, so);
             cs.note = so.value("note").toString().left(500);
             cs.fadeIn = uint(qBound(0.0, so.value("fadeIn").toDouble(0), 3600000.0));
             cs.fadeOut = uint(qBound(0.0, so.value("fadeOut").toDouble(0), 3600000.0));
@@ -2295,7 +2415,7 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         {
             const quint32 id = quint32(params.value("id").toInteger(-1));
             ch = qobject_cast<Chaser *>(m_doc->function(id));
-            if (ch == nullptr || ch->type() != Function::ChaserType)
+            if (ch == nullptr || (ch->type() != Function::ChaserType && ch->type() != Function::SequenceType))
                 return fail("notfound", "Ablauf (Chaser) nicht gefunden");
             if (!checkRev(params, id, errCode, errMsg))
                 return QJsonValue();
