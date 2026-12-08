@@ -435,3 +435,11 @@ b.bad { color: var(--bad, #e05050); }
 .dmxfx .ch { display: flex; flex-direction: column; align-items: center; width: 30px; }
 .dmxfx .ch i { display: grid; place-items: center; width: 26px; height: 22px; border-radius: 4px; background: #1a1f2b; font-style: normal; font-size: 12px; }
 .dmxfx .ch small { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--muted); }
+
+/* Ein-/Ausgänge: Netzwerk-Einstellungen (Art-Net/sACN) */
+#ioRows .ioNet { margin-left: .4rem; white-space: nowrap; }
+.ioNetForm { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: end; padding: .4rem 0 .6rem; }
+.ioNetForm label { display: flex; flex-direction: column; font-size: .85rem; gap: .2rem; }
+.ioNetForm input { width: 11rem; }
+.ioNetForm input[type=number] { width: 6rem; }
+.ioNetForm .hint { flex-basis: 100%; margin: 0; }

@@ -325,6 +325,34 @@ export function mountSetup(ctx) {
     }
     return opts.join('');
   };
+  // Netzwerk-Ausgänge (Art-Net / sACN): Ziel-IP und Universe im Netz – wie der Ausgangs-Dialog von QLC+
+  let ioOpen = null;
+  const netOut = (o) => o && (o.plugin === 'ArtNet' || o.plugin === 'E1.31');
+  const netSummary = (o) => {
+    const p = o.params || {};
+    if (o.plugin === 'ArtNet') return `${p.outputIP || 'Broadcast'} · Uni ${p.outputUni ?? '?'}`;
+    return `${Number(p.multicast ?? 1) ? 'Multicast' : p.ucastIP || 'Unicast'} · Uni ${p.universe ?? '?'}`;
+  };
+  function netForm(o, admin) {
+    const p = o.params || {}; const dis = admin ? '' : 'disabled';
+    const mode = `<label>Senden <select data-k="transmitMode" ${dis}><option value="Full" ${p.transmitMode !== 'Partial' ? 'selected' : ''}>immer alle 512 Kanäle</option><option value="Partial" ${p.transmitMode === 'Partial' ? 'selected' : ''}>nur genutzte Kanäle</option></select></label>`;
+    if (o.plugin === 'ArtNet') return `<div class="ioNetForm">
+      <label>Ziel-IP <input data-k="outputIP" value="${esc(p.outputIP || '')}" placeholder="z. B. 192.168.1.255" inputmode="decimal" ${dis}></label>
+      <label>Art-Net-Universe <input data-k="outputUni" type="number" min="0" max="32767" value="${esc(p.outputUni ?? 0)}" ${dis}></label>
+      ${mode}<p class="muted hint">An alle im Netz (Broadcast): Adresse mit .255 am Ende, z. B. 192.168.1.255. Universe zählt bei Art-Net ab 0.</p></div>`;
+    const mc = Number(p.multicast ?? 1) !== 0;
+    return `<div class="ioNetForm">
+      <label>Art <select data-k="multicast" ${dis}><option value="1" ${mc ? 'selected' : ''}>Multicast (an alle)</option><option value="0" ${mc ? '' : 'selected'}>Unicast (an eine IP)</option></select></label>
+      ${mc ? '' : `<label>Ziel-IP <input data-k="ucastIP" value="${esc(p.ucastIP || '')}" placeholder="z. B. 192.168.1.50" inputmode="decimal" ${dis}></label>`}
+      <label>sACN-Universe <input data-k="universe" type="number" min="1" max="63999" value="${esc(p.universe ?? 1)}" ${dis}></label>
+      <label>Priorität <input data-k="priority" type="number" min="0" max="200" value="${esc(p.priority ?? 100)}" ${dis}></label>
+      ${mode}</div>`;
+  }
+  $('#ioRows').addEventListener('click', (e) => {
+    const b = e.target.closest('.ioNet'); if (!b) return;
+    const u = Number(b.closest('tr[data-u]').dataset.u);
+    ioOpen = ioOpen === u ? null : u; loadIo();
+  });
   async function loadIo() {
     try {
       io = await api.call('io.get');
@@ -332,14 +360,24 @@ export function mountSetup(ctx) {
       $('#ioRows').innerHTML = io.universes.map((u) => `<tr data-u="${u.universe}">
         <td>${u.universe}</td>
         <td><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="Name"></td>
-        <td><select class="out" ${admin ? '' : 'disabled'} aria-label="Ausgang">${lineOptions('outputs', u.outputs[0])}</select></td>
-        <td><select class="in" ${admin ? '' : 'disabled'} aria-label="Eingang">${lineOptions('inputs', u.input)}</select></td></tr>`).join('');
+        <td><select class="out" ${admin ? '' : 'disabled'} aria-label="Ausgang">${lineOptions('outputs', u.outputs[0])}</select>
+          ${netOut(u.outputs[0]) ? `<button class="ioNet small" title="Netzwerk-Einstellungen (IP, Universe)" aria-expanded="${ioOpen === u.universe}">⚙ ${esc(netSummary(u.outputs[0]))}</button>` : ''}</td>
+        <td><select class="in" ${admin ? '' : 'disabled'} aria-label="Eingang">${lineOptions('inputs', u.input)}</select></td></tr>
+        ${ioOpen === u.universe && netOut(u.outputs[0]) ? `<tr class="ioNetRow" data-u="${u.universe}"><td></td><td colspan="3">${netForm(u.outputs[0], admin)}</td></tr>` : ''}`).join('');
       $('#ioInfo').textContent = io.plugins.length ? `${io.plugins.length} Plugins` : 'Keine Ein-/Ausgabe-Plugins gefunden.';
     } catch (e) { if (e.code !== 'closed') banner('Ein-/Ausgänge: ' + e.message, 'bad'); }
   }
   $('#ioRows').addEventListener('change', async (e) => {
     const tr = e.target.closest('tr[data-u]'); if (!tr) return;
     const universe = Number(tr.dataset.u);
+    const k = e.target.dataset.k;
+    if (k) {
+      const v = e.target.value.trim();
+      const val = k === 'multicast' ? v === '1' : ['outputUni', 'universe', 'priority', 'ucastPort'].includes(k) ? Number(v) : v;
+      if (k === 'outputIP' && v === '') { banner('Für Broadcast bitte die Broadcast-Adresse eintragen (z. B. 192.168.1.255).', 'bad'); return; }
+      try { await api.call('io.output.params.set', { universe, params: { [k]: val } }); } catch (err) { banner(err.message, 'bad'); }
+      loadIo(); return;
+    }
     try {
       if (e.target.classList.contains('uname')) await api.call('io.universe.rename', { universe, name: e.target.value.trim() });
       else {

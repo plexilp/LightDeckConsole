@@ -677,6 +677,17 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.waitForFunction((k) => document.querySelectorAll('#ioRows tr[data-u]').length === k + 1, { timeout: T(5000) }, n);
   await setVal(`#ioRows tr[data-u="${n + 1}"] input.uname`, 'Empore');
   await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].name === 'Empore'), { timeout: T(5000), polling: 300 }, n);
+  // Art-Net-Ausgang: ⚙ öffnet Ziel-IP/Universe, Änderung landet in QLC+ (nur wenn das Plugin da ist, z. B. im Paket)
+  const art = await page.$eval(`#ioRows tr[data-u="${n + 1}"] select.out`, (s) => [...s.options].find((o) => o.value.startsWith('ArtNet\u0000'))?.value);
+  if (art) {
+    await page.select(`#ioRows tr[data-u="${n + 1}"] select.out`, art);
+    await page.waitForSelector(`#ioRows tr[data-u="${n + 1}"] .ioNet`, { timeout: T(5000) });
+    await page.click(`#ioRows tr[data-u="${n + 1}"] .ioNet`);
+    await page.waitForSelector(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`, { timeout: T(5000) });
+    await setVal(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`, '10.1.2.3');
+    await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].outputs[0]?.params?.outputIP === '10.1.2.3'), { timeout: T(5000), polling: 300 }, n);
+    assert.match(await page.$eval(`#ioRows tr[data-u="${n + 1}"] .ioNet`, (b) => b.textContent), /10\.1\.2\.3/);
+  } else console.log('    (kein Art-Net-Plugin – Netzwerk-Einstellungen übersprungen)');
   await page.click('#areas button[data-area="play"]');
 });
 

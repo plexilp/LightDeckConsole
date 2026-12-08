@@ -495,6 +495,20 @@ await step('Ein-/Ausgänge: Universes, Plugins, Ausgang setzen und entfernen, Un
     assert.deepStrictEqual(r2.universes[0].outputs, []);
   } else if (process.env.LDC_EXPECT_PLUGINS === '1') assert.fail('keine Ausgabe-Plugins gefunden: ' + io.plugins.map((p) => p.name));
   else console.log('    (keine Plugins im lokalen Build – Ausgang setzen übersprungen)');
+  // Netzwerk-Einstellungen (Art-Net / sACN) wie im Ausgangs-Dialog von QLC+
+  for (const name of ['ArtNet', 'E1.31']) {
+    const pl = io.plugins.find((p) => p.name === name && p.outputs.length);
+    if (!pl) continue;
+    await a.call('io.output.set', { universe: 1, plugin: name, line: 0 });
+    const prm = name === 'ArtNet' ? { outputIP: '10.0.0.77', outputUni: 3, transmitMode: 'Partial' } : { multicast: false, ucastIP: '10.0.0.78', universe: 5, priority: 120 };
+    const r = (await a.call('io.output.params.set', { universe: 1, params: prm })).result;
+    const got = r.universes[0].outputs[0].params;
+    for (const [k, v] of Object.entries(prm)) assert.strictEqual(String(got[k]), String(name === 'E1.31' && k === 'multicast' ? 0 : v), name + ' ' + k + ' ' + JSON.stringify(got));
+    assert.strictEqual((await a.call('io.output.params.set', { universe: 1, params: { outputIP: '300.1.1.1', ucastIP: 'x' } })).error.code, 'invalid');
+    assert.strictEqual((await a.call('io.output.params.set', { universe: 1, params: { boese: 1 } })).error.code, 'invalid');
+    await a.call('io.output.set', { universe: 1, plugin: null });
+  }
+  assert.strictEqual((await a.call('io.output.params.set', { universe: 1, params: {} })).error.code, 'notfound');
   assert.strictEqual((await a.call('io.output.set', { universe: 1, plugin: 'GibtsNicht', line: 0 })).error.code, 'notfound');
   assert.strictEqual((await a.call('io.output.set', { universe: 99, plugin: null })).error.code, 'invalid');
   const n = io.universes.length;
@@ -506,6 +520,7 @@ await step('Ein-/Ausgänge: Universes, Plugins, Ausgang setzen und entfernen, Un
   const t = client(); await t.open; await t.call('auth.login', { pin: '8888' });
   assert.ok((await t.call('io.get')).result.universes.length > n);
   assert.strictEqual((await t.call('io.output.set', { universe: 1, plugin: null })).error.code, 'forbidden');
+  assert.strictEqual((await t.call('io.output.params.set', { universe: 1, params: {} })).error.code, 'forbidden');
   t.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });

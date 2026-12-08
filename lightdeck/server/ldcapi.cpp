@@ -469,7 +469,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
-        { "io.get", Technician }, { "io.output.set", Admin }, { "io.input.set", Admin },
+        { "io.get", Technician }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician },
@@ -492,7 +492,7 @@ QStringList LdcApi::methodNames() const
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
-                        "io.get", "io.output.set", "io.input.set", "io.universe.add", "io.universe.rename",
+                        "io.get", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set", "project.autosave.set" };
 }
@@ -1310,7 +1310,14 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
             {
                 const OutputPatch *op = uni->outputPatch(i);
                 if (op != nullptr && op->isPatched())
-                    outs.append(QJsonObject{ { "plugin", op->pluginName() }, { "line", qint64(op->output()) }, { "name", op->outputName() } });
+                {
+                    QJsonObject prm;
+                    const QMap<QString, QVariant> pp = const_cast<OutputPatch *>(op)->getPluginParameters();
+                    for (auto it = pp.constBegin(); it != pp.constEnd(); ++it)
+                        prm.insert(it.key(), QJsonValue::fromVariant(it.value()));
+                    outs.append(QJsonObject{ { "plugin", op->pluginName() }, { "line", qint64(op->output()) }, { "name", op->outputName() },
+                                             { "params", prm } });
+                }
             }
             QJsonValue in;
             const InputPatch *ip = uni ? uni->inputPatch() : nullptr;
@@ -1363,6 +1370,61 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         }
         if (!ok)
             return fail("failed", "Konnte nicht gesetzt werden");
+        io->saveDefaults();
+        m_doc->setModified();
+        broadcast("engine", "io.changed", QJsonValue::Null);
+        QString ec, em;
+        return dispatchIo("io.get", QJsonObject(), ec, em);
+    }
+    if (method == "io.output.params.set")
+    {
+        // Einstellungen eines Netzwerk-Ausgangs (wie im Dialog von QLC+): Art-Net bzw. sACN (E1.31) je Universe
+        int u = 0;
+        if (!uniFrom(u))
+            return QJsonValue();
+        const int index = qBound(0, int(params.value("index").toInt(0)), 15);
+        OutputPatch *op = io->outputPatch(quint32(u), index);
+        if (op == nullptr || op->plugin() == nullptr)
+            return fail("notfound", "Dieses Universe hat an dieser Stelle keinen Ausgang");
+        const QString plugin = op->pluginName();
+        static const QRegularExpression ipRx("^(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})\\.(\\d{1,3})$");
+        auto ipOk = [](const QString &ip) {
+            const QRegularExpressionMatch m = ipRx.match(ip);
+            if (!m.hasMatch())
+                return false;
+            for (int i = 1; i <= 4; i++)
+                if (m.captured(i).toInt() > 255)
+                    return false;
+            return true;
+        };
+        const QJsonObject in = params.value("params").toObject();
+        QList<QPair<QString, QVariant>> apply;
+        for (auto it = in.constBegin(); it != in.constEnd(); ++it)
+        {
+            const QString k = it.key();
+            const QJsonValue v = it.value();
+            if (plugin == "ArtNet")
+            {
+                if (k == "outputIP" && ipOk(v.toString())) apply << qMakePair(k, QVariant(v.toString()));
+                else if (k == "outputUni" && v.isDouble() && v.toInt() >= 0 && v.toInt() <= 32767) apply << qMakePair(k, QVariant(v.toInt()));
+                else if (k == "transmitMode" && (v.toString() == "Full" || v.toString() == "Partial")) apply << qMakePair(k, QVariant(v.toString()));
+                else return fail("invalid", QStringLiteral("Art-Net: ungültig %1 (outputIP, outputUni 0–32767, transmitMode Full/Partial)").arg(k));
+            }
+            else if (plugin == "E1.31")
+            {
+                if (k == "multicast" && v.isBool()) apply << qMakePair(k, QVariant(v.toBool() ? 1 : 0));
+                else if (k == "ucastIP" && ipOk(v.toString())) apply << qMakePair(k, QVariant(v.toString()));
+                else if (k == "ucastPort" && v.isDouble() && v.toInt() > 0 && v.toInt() <= 65535) apply << qMakePair(k, QVariant(v.toInt()));
+                else if (k == "universe" && v.isDouble() && v.toInt() >= 1 && v.toInt() <= 63999) apply << qMakePair(k, QVariant(v.toInt()));
+                else if (k == "priority" && v.isDouble() && v.toInt() >= 0 && v.toInt() <= 200) apply << qMakePair(k, QVariant(v.toInt()));
+                else if (k == "transmitMode" && (v.toString() == "Full" || v.toString() == "Partial")) apply << qMakePair(k, QVariant(v.toString()));
+                else return fail("invalid", QStringLiteral("sACN: ungültig %1 (multicast, ucastIP, ucastPort, universe 1–63999, priority 0–200, transmitMode)").arg(k));
+            }
+            else
+                return fail("invalid", "Dieser Ausgang hat keine einstellbaren Netzwerk-Parameter");
+        }
+        for (const auto &pv : apply)
+            op->setPluginParameter(pv.first, pv.second);
         io->saveDefaults();
         m_doc->setModified();
         broadcast("engine", "io.changed", QJsonValue::Null);
