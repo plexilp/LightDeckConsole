@@ -103,6 +103,7 @@ signals:
     void requestAppAction(const QString &op, const QVariantMap &args, QVariantMap &result);
 
 private slots:
+    void slotInputValue(quint32 universe, quint32 channel, uchar value, const QString &key);
     void slotFunctionStarted(quint32 id);
     void slotFunctionStopped(quint32 id);
     void slotFunctionListChanged();
@@ -209,6 +210,9 @@ private:
     QTimer m_scheduleTimer;
     QHash<QString, QDate> m_scheduleFired;   ///< Zeitplan-ID → Tag, an dem er zuletzt ausgeführt wurde
     void scheduleTick();
+    // externe Eingänge (ldcapi_input.cpp)
+    QHash<QString, int> m_inputLast;          ///< "Universe:Kanal" → letzter Wert (für Drücken/Loslassen)
+    void handleInput(int universe, int channel, int value);
     void runSchedule(const QJsonObject &schedule);
 };
 

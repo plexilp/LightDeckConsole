@@ -448,6 +448,36 @@ await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szen
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Externe Eingänge (MIDI/Taster): Zuordnungen im Projekt, Umschalten, Halten, Regler, Master, Ablauf, Lernen', async () => {
+  await a.call('subscribe', { topics: ['input'] });
+  await a.call('project.extra.set', { key: 'inputs', value: [
+    { universe: 1, channel: 1, action: 'toggle', function: 0 }, { universe: 1, channel: 2, action: 'flash', function: 1 },
+    { universe: 1, channel: 3, action: 'fader', function: 0 }, { universe: 1, channel: 4, action: 'master' },
+    { universe: 2, channel: 1, action: 'blackout' }] });
+  const sim = (channel, value, universe = 1) => a.call('input.simulate', { universe, channel, value });
+  const running = async (id) => (await a.call('function.get', { id })).result.running;
+  await sim(1, 127); await sleep(200);
+  assert.strictEqual(await running(0), true, 'Taste: an');
+  assert.ok(await a.until((e) => e.event === 'input.value' && e.data.channel === 1 && e.data.value === 127), 'Ereignis zum Lernen');
+  await sim(1, 0); await sim(1, 127); await sleep(200);
+  assert.strictEqual(await running(0), false, 'nochmal drücken: aus');
+  await sim(1, 0);
+  await sim(2, 127); await sleep(200); assert.strictEqual(await running(1), true, 'Halten: an');
+  await sim(2, 0); await sleep(200); assert.strictEqual(await running(1), false, 'loslassen: aus');
+  await sim(3, 128); await sleep(200);
+  assert.strictEqual(await running(0), true, 'Regler hoch: an');
+  assert.ok(Math.abs((await a.call('function.get', { id: 0 })).result.intensity - 128 / 255) < 0.01, 'Helligkeit');
+  await sim(3, 0); await sleep(200); assert.strictEqual(await running(0), false, 'Regler unten: aus');
+  await sim(4, 100); await sleep(100); assert.strictEqual((await a.call('engine.get')).result.grandMaster, 100);
+  await sim(4, 255);
+  await sim(1, 127, 2); await sleep(100); assert.strictEqual((await a.call('engine.get')).result.blackout, true);
+  await sim(1, 0, 2); await sim(1, 127, 2); await sleep(100); assert.strictEqual((await a.call('engine.get')).result.blackout, false);
+  await sim(1, 0, 2);
+  assert.strictEqual((await a.call('input.simulate', { universe: 1, channel: 0, value: 1 })).error.code, 'invalid');
+  await a.call('function.intensity.set', { id: 0, value: 1 });
+  await a.call('project.extra.set', { key: 'inputs', value: null });
+});
+
 await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schritt, läuft in QLC+, Rückgängig', async () => {
   await a.call('function.start', { id: 0 }); await sleep(400);   // „Rot“ an → erster Schritt übernimmt die Ausgabe
   const before = (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);

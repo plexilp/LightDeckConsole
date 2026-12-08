@@ -9,6 +9,7 @@ import { openPrint } from './print.js';
 import { mountSchedules } from './schedules.js';
 import { mountFunctions, EDITOR_OF } from './functions.js';
 import { mountDmxTest } from './dmxtest.js';
+import { mountInputs } from './inputs.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -48,6 +49,7 @@ export function mountSetup(ctx) {
   const matrix = mountMatrix(ctx);
   const efx = mountEfx(ctx), coll = mountCollections(ctx), pal = mountPalettes(ctx), sched = mountSchedules(ctx);
   const dmx = mountDmxTest(ctx);
+  const inputs = mountInputs(ctx);
   const fnAll = mountFunctions(ctx, (type, id) => {
     const target = EDITOR_OF[type];
     if (target === 'cue') { window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })); document.querySelector('#areas button[data-area="cue"]')?.click(); return; }
@@ -243,6 +245,7 @@ export function mountSetup(ctx) {
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
     $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn'; $('#setupDmx').hidden = name !== 'dmx';
     if (name !== 'dmx') dmx.hide();
+    if (name !== 'io') inputs.hide();
     if (name !== 'pal') pal.hide();
     if (name === 'matrix') matrix.show();
     else if (name === 'pal') pal.show();
@@ -251,7 +254,7 @@ export function mountSetup(ctx) {
     else if (name === 'dmx') dmx.show();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
-    else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') loadIo(); else load();
+    else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); } else load();
   }
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
   // Handy: dieselbe Navigation als Auswahlfeld (Gruppen als optgroup)

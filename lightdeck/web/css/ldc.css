@@ -450,3 +450,9 @@ b.bad { color: var(--bad, #e05050); }
 .widget.wtempo .wbpm small { font-size: 12px; font-weight: 400; color: var(--muted); }
 .widget.wtempo .wtap { flex: 2; }
 .widget.wtempo.tapping .wbpm { color: var(--accent); }
+
+/* Tasten & Regler (externe Eingänge) */
+#ioInputs { margin-top: 18px; }
+#ioInputs h3 { margin: 0 0 4px; font-size: 15px; }
+.inmap input.tiny { width: 4.2em; }
+.inmap tr.hit td { background: color-mix(in srgb, var(--accent) 18%, transparent); }

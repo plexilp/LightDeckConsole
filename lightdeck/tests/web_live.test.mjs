@@ -735,6 +735,22 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
     await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].outputs[0]?.params?.outputIP === '10.1.2.3'), { timeout: T(5000), polling: 300 }, n);
     assert.match(await page.$eval(`#ioRows tr[data-u="${n + 1}"] .ioNet`, (b) => b.textContent), /10\.1\.2\.3/);
   } else console.log('    (kein Art-Net-Plugin – Netzwerk-Einstellungen übersprungen)');
+  // Tasten & Regler: „＋ Zuordnung“ lernt den nächsten Eingang, Aktion wählen, ▶ probiert aus
+  await page.click('#ioInputs [data-learn]');
+  await page.evaluate(() => window.ldc.api.call('input.simulate', { universe: 1, channel: 7, value: 127 }));
+  await page.waitForSelector('#ioInputs tr[data-key="1:7"]', { timeout: T(5000) });
+  await page.evaluate(() => window.ldc.api.call('input.simulate', { universe: 1, channel: 7, value: 0 }));
+  const fid = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.type === 'Scene').id));
+  await page.select('#ioInputs tr[data-key="1:7"] select[data-k="action"]', 'toggle');
+  await page.waitForSelector('#ioInputs tr[data-key="1:7"] select[data-k="function"]', { timeout: T(3000) });
+  await page.select('#ioInputs tr[data-key="1:7"] select[data-k="function"]', String(fid));
+  await page.waitForFunction((f) => window.ldc.api.call('project.extra.get', { key: 'inputs' }).then((r) => r.value?.[0]?.function === f && r.value[0].action === 'toggle'), { timeout: T(5000), polling: 300 }, fid);
+  await page.$eval('#ioInputs tr[data-key="1:7"] [data-test]', (b) => b.click());
+  await page.waitForFunction((f) => window.ldc.api.call('function.get', { id: f }).then((x) => x.running), { timeout: T(5000), polling: 200 }, fid);
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+  dialogAnswer = {};
+  await page.$eval('#ioInputs tr[data-key="1:7"] [data-del]', (b) => b.click());
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'inputs' }).then((r) => !r.value), { timeout: T(5000), polling: 300 });
   await page.click('#areas button[data-area="play"]');
 });
 

@@ -102,6 +102,7 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
 
     InputOutputMap *ioMap = m_doc->inputOutputMap();
     connect(ioMap, SIGNAL(blackoutChanged(bool)), this, SLOT(slotBlackoutChanged(bool)));
+    connect(ioMap, SIGNAL(inputValueChanged(quint32,quint32,uchar,QString)), this, SLOT(slotInputValue(quint32,quint32,uchar,QString)));
     connect(ioMap, SIGNAL(grandMasterValueChanged(uchar)), this, SLOT(slotGrandMasterChanged(uchar)));
     // kommt aus dem MasterTimer-Thread: in den Hauptthread übernehmen
     connect(ioMap, SIGNAL(universeWritten(quint32,QByteArray)), this, SLOT(slotUniverseWritten(quint32,QByteArray)), Qt::QueuedConnection);
@@ -470,7 +471,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
-        { "io.get", Technician }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
+        { "io.get", Technician }, { "input.simulate", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician },
@@ -493,7 +494,7 @@ QStringList LdcApi::methodNames() const
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
-                        "io.get", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
+                        "io.get", "input.simulate", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set", "project.autosave.set" };
 }
@@ -513,7 +514,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore")
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -593,7 +594,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         for (const QJsonValue &t : topics)
         {
             const QString topic = t.toString();
-            const bool valid = topic == "functions" || topic == "fixtures" || topic == "engine" || topic == "project"
+            const bool valid = topic == "functions" || topic == "fixtures" || topic == "engine" || topic == "project" || topic == "input"
                 || (topic.startsWith("universe.") && topic.mid(9).toUInt() >= 1
                     && topic.mid(9).toUInt() <= m_doc->inputOutputMap()->universesCount());
             if (!valid)
@@ -815,7 +816,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchEfx(method, params, errCode, errMsg);
     if (method.startsWith("matrix."))
         return dispatchMatrix(method, params, errCode, errMsg);
-    if (method.startsWith("io."))
+    if (method.startsWith("io.") || method == "input.simulate")
         return dispatchIo(method, params, errCode, errMsg);
     static const QSet<QString> projectMethods = { "project.files.list", "project.save", "project.versions.list", "project.open",
                                                   "project.new", "project.autostart.set", "project.autosave.set" };
@@ -1483,6 +1484,15 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         broadcast("engine", "io.changed", QJsonValue::Null);
         QString ec, em;
         return dispatchIo("io.get", QJsonObject(), ec, em);
+    }
+    if (method == "input.simulate")
+    {
+        // Eingang auslösen wie von einem Gerät (zum Ausprobieren einer Zuordnung und für Tests)
+        const int u = params.value("universe").toInt(0), ch = params.value("channel").toInt(0), v = params.value("value").toInt(-1);
+        if (u < 1 || ch < 1 || ch > 512 || v < 0 || v > 255)
+            return fail("invalid", "\"universe\" ab 1, \"channel\" 1–512 und \"value\" 0–255 angeben");
+        handleInput(u, ch, v);
+        return QJsonObject{ { "universe", u }, { "channel", ch }, { "value", v } };
     }
     if (method == "io.output.params.set")
     {
