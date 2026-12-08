@@ -47,6 +47,7 @@ class VirtualConsole;
 class SimpleDesk;
 class QHttpConnection;
 class QHttpResponse;
+class QHttpRequest;
 
 /**
  * API v2 von LightDeck Console (siehe lightdeck/KONZEPT.md, Abschnitt 4.2).
@@ -91,6 +92,8 @@ public:
 
     /** Weboberfläche /app/… ausliefern (Ordner lightdeck aus den QLC+-Web-Dateien, zum Entwickeln LDC_WEB_DIR) */
     bool serveAppFile(QHttpResponse *resp, const QString &reqUrl) const;
+    /** POST /api/v2/media (Audio/Video hochladen); false = nicht zuständig (ldcapi_media.cpp) */
+    bool handleMediaHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who);
     static QString appDirectory();
 
 signals:
@@ -167,6 +170,7 @@ private:
     QJsonValue dispatchBackup(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchShow(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject showJson(Show *show) const;
+    QJsonValue dispatchMedia(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchScript(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject scriptJson(Script *sc) const;
     QJsonValue dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);

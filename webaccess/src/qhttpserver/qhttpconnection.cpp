@@ -362,6 +362,16 @@ int QHttpConnection::Body(http_parser *parser, const char *at, size_t length)
     QHttpConnection *theConnection = static_cast<QHttpConnection *>(parser->data);
     Q_ASSERT(theConnection->m_request);
 
+    // LightDeck Console: Grenze für den Inhalt einer Anfrage. Der Inhalt wird im Speicher gesammelt, auch vor der
+    // Anmeldung – ohne Grenze könnte ein Client im Netz den Speicher füllen. 64 MB reichen für Audiodateien.
+    if (theConnection->m_request->m_body.size() + qint64(length) > 64LL * 1024 * 1024)
+    {
+        QTcpSocket *sock = theConnection->m_socket;
+        if (sock)
+            QMetaObject::invokeMethod(sock, [sock]() { sock->abort(); }, Qt::QueuedConnection);
+        return 1;   // Parser anhalten
+    }
+
     Q_EMIT theConnection->m_request->data(QByteArray(at, length));
     return 0;
 }

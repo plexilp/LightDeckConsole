@@ -12,6 +12,7 @@ import { mountDmxTest } from './dmxtest.js';
 import { mountInputs } from './inputs.js';
 import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
+import { mountMedia } from './media.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -54,6 +55,7 @@ export function mountSetup(ctx) {
   const inputs = mountInputs(ctx);
   const shows = mountShows(ctx);
   const scripts = mountScripts(ctx);
+  const media = mountMedia(ctx);
   const fnAll = mountFunctions(ctx, (type, id) => {
     const target = EDITOR_OF[type];
     if (target === 'cue') { window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })); document.querySelector('#areas button[data-area="cue"]')?.click(); return; }
@@ -247,7 +249,7 @@ export function mountSetup(ctx) {
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
     $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
-    $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn'; $('#setupDmx').hidden = name !== 'dmx'; $('#setupShow').hidden = name !== 'show'; $('#setupScript').hidden = name !== 'script';
+    $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn'; $('#setupDmx').hidden = name !== 'dmx'; $('#setupShow').hidden = name !== 'show'; $('#setupScript').hidden = name !== 'script'; $('#setupMedia').hidden = name !== 'media';
     if (name !== 'dmx') dmx.hide();
     if (name !== 'io') inputs.hide();
     if (name !== 'pal') pal.hide();
@@ -258,6 +260,7 @@ export function mountSetup(ctx) {
     else if (name === 'dmx') dmx.show();
     else if (name === 'show') shows.show();
     else if (name === 'script') scripts.show();
+    else if (name === 'media') media.show();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); } else load();

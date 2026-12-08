@@ -4,7 +4,7 @@
 export const TYPE_NAMES = { Scene: 'Szene', Chaser: 'Ablauf', Sequence: 'Sequenz', RGBMatrix: 'RGB-Muster', EFX: 'Bewegung',
   Collection: 'Kollektion', Show: 'Show', Audio: 'Audio', Video: 'Video', Script: 'Skript', LineFader: 'Linienfader' };
 /** Unterbereich in „Einrichten“, der eine Funktionsart bearbeitet (Abläufe: Bereich „Ablauf“) */
-export const EDITOR_OF = { Scene: 'scenes', RGBMatrix: 'matrix', EFX: 'efx', Collection: 'coll', Chaser: 'cue', Sequence: 'cue', Show: 'show', Script: 'script' };
+export const EDITOR_OF = { Scene: 'scenes', RGBMatrix: 'matrix', EFX: 'efx', Collection: 'coll', Chaser: 'cue', Sequence: 'cue', Show: 'show', Script: 'script', Audio: 'media', Video: 'media' };
 
 /**
  * @param {{api, $, esc, banner}} ctx

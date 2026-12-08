@@ -495,7 +495,7 @@ Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Vir
 | | **Ordner** für Funktionen | erledigt (Alle Funktionen: Ordner setzen, filtern) | 2 |
 | | Show (Zeitleiste) | erledigt (Einrichten › Shows: Spuren, Balken ziehen, abspielen) | 3 |
 | | Skript | erledigt (Einrichten › Skripte: Befehle per Knopf, Syntaxprüfung ohne Ausführen; systemCommand gesperrt) | 3 |
-| | Audio, Video | fehlt | 4 |
+| | Audio, Video | erledigt (Einrichten › Audio & Video: hochladen bis 50 MB, wird Funktion, abspielen auf dem Gerät) | 4 |
 | | DMX-Ansicht (Kanalwerte je Gerät live) | erledigt (Live › Lampen › „Kanäle“) | 2 |
 | | 2D/3D-Ansicht | Bereich „Raum“ (Bühne 3D) | erledigt |
 | Einfaches Mischpult | alle Kanäle eines Universums als Fader | erledigt (Einrichten › Mischpult: 16–512 je Seite, Ausgabe von QLC+, als Szene speichern) | 2 |

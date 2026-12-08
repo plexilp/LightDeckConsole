@@ -45,7 +45,7 @@ if(qmlui)
         # LightDeck Console: API v2 und Weboberfläche /app/ (lightdeck/server)
         ../../lightdeck/server/ldcapi.cpp ../../lightdeck/server/ldcapi.h
         ../../lightdeck/server/ldcapi_functions.cpp
-        ../../lightdeck/server/ldcapi_palettes.cpp ../../lightdeck/server/ldcapi_schedule.cpp ../../lightdeck/server/ldcapi_input.cpp ../../lightdeck/server/ldcapi_show.cpp ../../lightdeck/server/ldcapi_backup.cpp
+        ../../lightdeck/server/ldcapi_palettes.cpp ../../lightdeck/server/ldcapi_schedule.cpp ../../lightdeck/server/ldcapi_input.cpp ../../lightdeck/server/ldcapi_show.cpp ../../lightdeck/server/ldcapi_media.cpp ../../lightdeck/server/ldcapi_backup.cpp
         ../../lightdeck/server/ldclog.cpp ../../lightdeck/server/ldclog.h
         ../../lightdeck/server/ldcprojectdata.cpp ../../lightdeck/server/ldcprojectdata.h
         ../../lightdeck/server/ldcauth.cpp ../../lightdeck/server/ldcauth.h

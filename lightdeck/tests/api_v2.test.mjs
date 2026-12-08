@@ -542,6 +542,39 @@ await step('Skript: anlegen, Syntax prüfen ohne Ausführen, läuft in QLC+, sys
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Audio/Video: hochladen (HTTP), Liste, Audio-Funktion anlegen, Prüfungen, Größengrenze, löschen', async () => {
+  // 0,3 s Stille als WAV (8 kHz, 8 Bit, mono)
+  const n = 2400, wav = Buffer.alloc(44 + n);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + n, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(n, 40); wav.fill(128, 44);
+  const up = (name, body, headers = {}) => fetch(HTTP + '/api/v2/media?name=' + encodeURIComponent(name), { method: 'POST', headers: { Origin: HTTP, Cookie: adminCookie, ...headers }, body });
+  const r = await up('Einzug Orgel.wav', wav);
+  assert.strictEqual(r.status, 200, await r.clone().text());
+  assert.deepStrictEqual(await r.json(), { name: 'Einzug Orgel.wav', size: wav.length, kind: 'audio' });
+  for (const bad of ['../x.wav', 'a/b.wav', 'x.exe', '.wav', 'evil.sh'])
+    assert.strictEqual((await up(bad, wav)).status, 400, bad);
+  assert.strictEqual((await fetch(HTTP + '/api/v2/media?name=g.wav', { method: 'POST', headers: { Origin: HTTP }, body: wav })).status, 403, 'Gast darf nicht');
+  assert.strictEqual((await up('x.wav', wav, { Origin: 'http://evil.example' })).status, 403, 'fremde Herkunft');
+  // über 64 MB: Verbindung wird getrennt, Server läuft weiter
+  const big = await up('gross.wav', Buffer.alloc(70 * 1024 * 1024)).then((x) => x.status).catch(() => 'getrennt');
+  assert.ok(big === 'getrennt' || big === 413, 'Grenze: ' + big);
+  assert.ok((await a.call('system.info')).result, 'Server antwortet');
+  const list = (await a.call('media.list')).result;
+  assert.deepStrictEqual(list.files.map((f) => [f.name, f.kind]), [['Einzug Orgel.wav', 'audio']]);
+  const au = (await a.call('audio.create', { file: 'Einzug Orgel.wav' })).result;
+  assert.deepStrictEqual([au.name, au.type], ['Einzug Orgel', 'Audio']);
+  const mg = (await a.call('media.get', { id: au.id })).result;
+  assert.deepStrictEqual([mg.file, mg.found], ['Einzug Orgel.wav', true]);
+  assert.strictEqual((await a.call('audio.create', { file: 'fehlt.wav' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('video.create', { file: 'Einzug Orgel.wav' })).error.code, 'invalid', 'kein Video');
+  assert.strictEqual((await a.call('media.delete', { name: '../lightdeck-auth.json' })).error.code, 'notfound');
+  await a.call('function.start', { id: au.id }); await sleep(800);   // ohne Tonausgabe darf nichts abstürzen
+  await a.call('function.stop', { id: au.id });
+  assert.strictEqual((await a.call('media.delete', { name: 'Einzug Orgel.wav' })).result.deleted, true);
+  assert.deepStrictEqual((await a.call('media.list')).result.files, []);
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schritt, läuft in QLC+, Rückgängig', async () => {
   await a.call('function.start', { id: 0 }); await sleep(400);   // „Rot“ an → erster Schritt übernimmt die Ausgabe
   const before = (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);

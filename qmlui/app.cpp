@@ -1160,7 +1160,10 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
 {
     if (op == "function.create")
     {
-        const quint32 id = m_functionManager->createFunction(args.value("type").toInt(), args.value("fixtures").toList());
+        // LightDeck Console: Audio/Video mit Datei ("files") über createAudioVideoFunction
+        const quint32 id = args.contains("files")
+            ? m_functionManager->createAudioVideoFunction(args.value("type").toInt(), args.value("files").toStringList())
+            : m_functionManager->createFunction(args.value("type").toInt(), args.value("fixtures").toList());
         if (id == Function::invalidId())
             result["error"] = QStringLiteral("Funktion konnte nicht angelegt werden");
         else

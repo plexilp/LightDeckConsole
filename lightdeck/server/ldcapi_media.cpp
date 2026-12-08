@@ -1,0 +1,163 @@
+/*
+  LightDeck Console – Fork von Q Light Controller Plus (QLC+)
+  ldcapi_media.cpp – Audio und Video: Dateien hochladen (HTTP), verwalten und als Funktionen anlegen
+
+  Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0.txt
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+
+#include <QDir>
+#include <QFileInfo>
+#include <QSaveFile>
+#include <QUrlQuery>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QRegularExpression>
+
+#include "ldcapi.h"
+#include "qhttprequest.h"
+#include "qhttpresponse.h"
+#include "doc.h"
+#include "audio.h"
+#include "video.h"
+
+/*
+ * Mediendateien liegen in ~/.qlcplus/lightdeck-media (LDC_MEDIA_DIR). Hochladen:
+ *   POST /api/v2/media?name=Einzug.mp3   (Inhalt = Datei, höchstens 50 MB, ab Techniker, gleiche Herkunft)
+ * WebSocket: media.list, media.delete {name}, audio.create {name, file}, video.create {name, file}, media.get {id}
+ */
+static const qint64 kMaxMedia = 50LL * 1024 * 1024;
+
+static QString mediaDir()
+{
+    const QString env = qEnvironmentVariable("LDC_MEDIA_DIR");
+    return env.isEmpty() ? QDir::homePath() + "/.qlcplus/lightdeck-media" : env;
+}
+
+static QString mediaKind(const QString &name)
+{
+    static const QStringList audio{ "mp3", "wav", "ogg", "oga", "flac", "m4a", "aac", "opus" };
+    static const QStringList video{ "mp4", "webm", "mkv", "mov", "m4v", "avi" };
+    const QString ext = QFileInfo(name).suffix().toLower();
+    return audio.contains(ext) ? QStringLiteral("audio") : video.contains(ext) ? QStringLiteral("video") : QString();
+}
+
+/** nur ein Dateiname ohne Pfad, sichtbare Zeichen, bekannte Endung; sonst leer */
+static QString cleanMediaName(const QString &raw)
+{
+    const QString n = raw.trimmed();
+    static const QRegularExpression ok("^[\\p{L}\\p{N} ._()+&,'-]{1,120}$", QRegularExpression::UseUnicodePropertiesOption);
+    if (!ok.match(n).hasMatch() || n.startsWith('.') || n.contains("..") || mediaKind(n).isEmpty())
+        return QString();
+    return n;
+}
+
+static void sendJsonResp(QHttpResponse *resp, int status, const QJsonObject &o)
+{
+    const QByteArray body = QJsonDocument(o).toJson(QJsonDocument::Compact);
+    resp->setHeader("Content-Type", "application/json; charset=utf-8");
+    resp->setHeader("Cache-Control", "no-store");
+    resp->setHeader("Content-Length", QString::number(body.size()));
+    resp->writeHead(status);
+    resp->end(body);
+}
+
+bool LdcApi::handleMediaHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who)
+{
+    if (req->url().path() != "/api/v2/media")
+        return false;
+    auto err = [&](int status, const QString &code, const QString &msg) {
+        sendJsonResp(resp, status, QJsonObject{ { "error", QJsonObject{ { "code", code }, { "message", msg } } } });
+        return true;
+    };
+    if (req->methodString() != "HTTP_POST")
+        return err(405, "invalid", "nur POST");
+    if (who.role < Technician)
+        return err(403, "forbidden", "Hochladen ab Techniker");
+    const QString name = cleanMediaName(QUrlQuery(req->url()).queryItemValue("name", QUrl::FullyDecoded));
+    if (name.isEmpty())
+        return err(400, "invalid", "Dateiname ungültig oder Dateiart unbekannt (Audio: mp3, wav, ogg, flac, m4a; Video: mp4, webm, mkv, mov)");
+    const QByteArray data = req->body();
+    if (data.isEmpty())
+        return err(400, "invalid", "Datei ist leer");
+    if (data.size() > kMaxMedia)
+        return err(413, "invalid", "Datei zu groß (höchstens 50 MB)");
+    QDir().mkpath(mediaDir());
+    QSaveFile f(mediaDir() + "/" + name);
+    if (!f.open(QIODevice::WriteOnly) || f.write(data) != data.size() || !f.commit())
+        return err(500, "failed", "Datei konnte nicht gespeichert werden");
+    m_log.add(who.user, roleName(who.role), req->remoteAddress(), QStringLiteral("media.upload"), name, QString());
+    broadcast("project", "media.list", QJsonValue::Null);
+    sendJsonResp(resp, 200, QJsonObject{ { "name", name }, { "size", qint64(data.size()) }, { "kind", mediaKind(name) } });
+    return true;
+}
+
+QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    const QDir dir(mediaDir());
+    if (method == "media.list")
+    {
+        QJsonArray list;
+        for (const QFileInfo &fi : dir.entryInfoList(QDir::Files, QDir::Name))
+            if (!mediaKind(fi.fileName()).isEmpty())
+                list.append(QJsonObject{ { "name", fi.fileName() }, { "size", fi.size() }, { "kind", mediaKind(fi.fileName()) } });
+        return QJsonObject{ { "files", list }, { "maxSize", kMaxMedia } };
+    }
+    if (method == "media.get")
+    {
+        Function *f = m_doc->function(quint32(params.value("id").toInteger(-1)));
+        QString src;
+        if (Audio *a = qobject_cast<Audio *>(f))
+            src = a->getSourceFileName();
+        else if (Video *v = qobject_cast<Video *>(f))
+            src = v->sourceUrl();
+        else
+            return fail("notfound", "Audio oder Video nicht gefunden");
+        return QJsonObject{ { "id", qint64(f->id()) }, { "path", src }, { "file", QFileInfo(src).fileName() },
+                            { "found", QFileInfo::exists(src) } };
+    }
+    const QString file = cleanMediaName(params.value("file").toString().isEmpty() ? params.value("name").toString() : params.value("file").toString());
+    if (method == "media.delete")
+    {
+        if (file.isEmpty() || !dir.exists(file))
+            return fail("notfound", "Datei nicht gefunden");
+        if (!QFile::remove(dir.filePath(file)))
+            return fail("failed", "Datei konnte nicht gelöscht werden");
+        broadcast("project", "media.list", QJsonValue::Null);
+        return QJsonObject{ { "name", file }, { "deleted", true } };
+    }
+    if (method == "audio.create" || method == "video.create")
+    {
+        const bool audio = method == "audio.create";
+        if (file.isEmpty() || !dir.exists(file) || mediaKind(file) != (audio ? "audio" : "video"))
+            return fail("invalid", audio ? "Audiodatei fehlt – erst hochladen" : "Videodatei fehlt – erst hochladen");
+        QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            name = QFileInfo(file).completeBaseName();
+        if (m_doc->functionByName(name) != nullptr)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        QVariantMap res;
+        emit requestAppAction("function.create", QVariantMap{ { "type", int(audio ? Function::AudioType : Function::VideoType) },
+                                                              { "files", QStringList{ dir.filePath(file) } } }, res);
+        Function *f = res.contains("id") ? m_doc->function(res.value("id").toUInt()) : nullptr;
+        if (f == nullptr || f->type() != (audio ? Function::AudioType : Function::VideoType))
+            return fail("failed", "Funktion konnte nicht angelegt werden");
+        QVariantMap r2;
+        emit requestAppAction("function.rename", QVariantMap{ { "id", f->id() }, { "name", name } }, r2);
+        m_doc->setModified();
+        return functionJson(f);
+    }
+    return fail("unknown", "Unbekannte Methode: " + method);
+}

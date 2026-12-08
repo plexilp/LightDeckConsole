@@ -770,6 +770,26 @@ await step('Einrichten › Skripte: anlegen, Befehle per Knopf einfügen, Fehler
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Audio & Video: Datei hochladen (wird Funktion), abspielen in QLC+, löschen', async () => {
+  const fs = await import('node:fs'); const os = await import('node:os');
+  const n = 8000, wav = Buffer.alloc(44 + n);
+  wav.write('RIFF', 0); wav.writeUInt32LE(36 + n, 4); wav.write('WAVEfmt ', 8); wav.writeUInt32LE(16, 16); wav.writeUInt16LE(1, 20); wav.writeUInt16LE(1, 22);
+  wav.writeUInt32LE(8000, 24); wav.writeUInt32LE(8000, 28); wav.writeUInt16LE(1, 32); wav.writeUInt16LE(8, 34); wav.write('data', 36); wav.writeUInt32LE(n, 40); wav.fill(128, 44);
+  const file = os.tmpdir() + '/Glocken-Test.wav'; fs.writeFileSync(file, wav);
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('media');
+  await (await page.$('#setupMedia [data-file]')).uploadFile(file);
+  await page.waitForSelector('#setupMedia tr[data-name="Glocken-Test.wav"] [data-play]', { timeout: T(8000) });
+  const fid = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.type === 'Audio' && f.name === 'Glocken-Test')?.id));
+  assert.ok(Number.isInteger(fid), 'Audio-Funktion angelegt');
+  dialogAnswer = { confirm: true };
+  await page.$eval('#setupMedia tr[data-name="Glocken-Test.wav"] [data-del]', (b) => b.click());
+  await page.waitForFunction(() => window.ldc.api.call('media.list').then((m) => m.files.length === 0), { timeout: T(5000), polling: 300 });
+  dialogAnswer = {};
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), fid);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('io');
