@@ -715,6 +715,34 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
 
+await step('Einrichten › Shows: Show anlegen, Eintrag hinzufügen, Zeit ändern, ziehen, abspielen über QLC+', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('show');
+  dialogAnswer = { prompt: 'Test-Show' };
+  await page.click('#setupShow [data-new]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupShow [data-sel] option')].some((o) => o.textContent === 'Test-Show' && o.selected), { timeout: T(5000) });
+  dialogAnswer = {};
+  const sid = await page.evaluate(() => Number(document.querySelector('#setupShow [data-sel]').value));
+  await page.click('#setupShow [data-additem]');
+  await page.waitForSelector('#setupShow .tlitem', { timeout: T(3000) });
+  await page.waitForSelector('#setupShow [data-idur]', { timeout: T(3000) });
+  await setVal('#setupShow [data-idur]', '2');
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[0].items[0]?.duration === 2000), { timeout: T(5000), polling: 300 }, sid);
+  // Balken um ~1 s nach rechts ziehen (Zoom „mittel“ = 25 px je Sekunde)
+  const bb = await (await page.$('#setupShow .tlitem')).boundingBox();
+  await page.mouse.move(bb.x + 10, bb.y + bb.height / 2); await page.mouse.down();
+  await page.mouse.move(bb.x + 36, bb.y + bb.height / 2, { steps: 4 }); await page.mouse.up();
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[0].items[0]?.start === 1000), { timeout: T(5000), polling: 300 }, sid);
+  const fid = await page.evaluate((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[0].items[0].function), sid);
+  await page.click('#setupShow [data-play]');
+  await page.waitForFunction((f) => window.ldc.api.call('function.get', { id: f }).then((x) => x.running), { timeout: T(5000), polling: 200 }, fid);
+  await page.waitForFunction(() => !document.querySelector('#setupShow [data-playhead]').hidden, { timeout: T(3000) });
+  await page.click('#setupShow [data-stop]');
+  await page.waitForFunction((i) => window.ldc.api.call('function.get', { id: i }).then((x) => !x.running), { timeout: T(5000), polling: 200 }, sid);
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sid);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('io');

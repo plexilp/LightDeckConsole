@@ -478,6 +478,34 @@ await step('Externe Eingänge (MIDI/Taster): Zuordnungen im Projekt, Umschalten,
   await a.call('project.extra.set', { key: 'inputs', value: null });
 });
 
+await step('Show (Zeitleiste): anlegen, Spuren setzen, läuft zeitgenau in QLC+, Prüfungen', async () => {
+  const sh = (await a.call('show.create', { name: 'Show Test' })).result;
+  assert.deepStrictEqual([sh.name, sh.tracks.length, sh.tracks[0].items.length], ['Show Test', 1, 0]);
+  assert.ok((await a.call('function.list')).result.some((f) => f.id === sh.id && f.type === 'Show'));
+  const r = (await a.call('show.set', { id: sh.id, tracks: [
+    { name: 'Licht', items: [{ function: 0, start: 0, duration: 800 }, { function: 1, start: 1200, duration: 800 }] },
+    { name: 'leer', mute: true, items: [] }] })).result;
+  assert.deepStrictEqual(r.tracks.map((t) => [t.name, t.mute, t.items.map((i) => [i.function, i.start, i.duration])]),
+    [['Licht', false, [[0, 0, 800], [1, 1200, 800]]], ['leer', true, []]]);
+  assert.strictEqual(r.duration, 2000);
+  const run = async (id) => (await a.call('function.get', { id })).result.running;
+  await a.call('function.start', { id: sh.id }); await sleep(400);
+  assert.deepStrictEqual([await run(0), await run(1)], [true, false], 'bei 0,4 s: erste Szene');
+  assert.strictEqual((await a.call('show.set', { id: sh.id, tracks: [{ items: [] }] })).error.code, 'running');
+  await sleep(1000);
+  assert.deepStrictEqual([await run(0), await run(1)], [false, true], 'bei 1,4 s: zweite Szene');
+  const g = (await a.call('show.get', { id: sh.id })).result;
+  assert.ok(g.running && g.elapsed > 1000, 'läuft, elapsed ' + g.elapsed);
+  await a.call('function.stop', { id: sh.id }); await sleep(200);
+  assert.strictEqual((await a.call('show.set', { id: sh.id, tracks: [{ items: [{ function: 999, start: 0 }] }] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('show.set', { id: sh.id, tracks: [{ items: [{ function: sh.id, start: 0 }] }] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('show.set', { id: sh.id, tracks: [] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('show.get', { id: 0 })).error.code, 'notfound', 'Szene ist keine Show');
+  // gespeichert im Projekt (QLC+-Format)
+  assert.match((await a.call('project.export')).result.xml, /<Function ID="\d+" Type="Show" Name="Show Test"[\s\S]*<Track ID="0" Name="Licht"/);
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schritt, läuft in QLC+, Rückgängig', async () => {
   await a.call('function.start', { id: 0 }); await sleep(400);   // „Rot“ an → erster Schritt übernimmt die Ausgabe
   const before = (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);

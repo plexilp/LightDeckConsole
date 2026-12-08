@@ -456,3 +456,26 @@ b.bad { color: var(--bad, #e05050); }
 #ioInputs h3 { margin: 0 0 4px; font-size: 15px; }
 .inmap input.tiny { width: 4.2em; }
 .inmap tr.hit td { background: color-mix(in srgb, var(--accent) 18%, transparent); }
+
+/* Shows: Zeitleiste */
+.showtime { font-variant-numeric: tabular-nums; min-width: 5em; text-align: right; }
+.timeline { overflow-x: auto; border: 1px solid var(--line, #2a2f3a); border-radius: 10px; margin: 8px 0; background: #0b0d12; }
+.tlinner { position: relative; }
+.tlscale, .tltrack { display: flex; }
+.tlhead { flex: 0 0 140px; position: sticky; left: 0; z-index: 2; background: #11141b; padding: 6px 8px; font-size: 13px;
+  overflow: hidden; text-overflow: ellipsis; white-space: nowrap; border-right: 1px solid #2a2f3a; }
+.tlmarks { position: relative; height: 22px; flex: 1; }
+.tlmarks span { position: absolute; top: 3px; font-size: 11px; color: var(--muted); border-left: 1px solid #2a2f3a; padding-left: 3px; }
+.tltrack { border-top: 1px solid #1d212b; cursor: pointer; }
+.tltrack.sel .tlhead { color: var(--accent); }
+.tltrack.mute .tllane { opacity: .45; }
+.tllane { position: relative; flex: 1; height: 42px; }
+.tlitem { position: absolute; top: 5px; height: 32px; border-radius: 6px; background: #3a5bd9; color: #fff; font-size: 12px;
+  display: flex; align-items: center; padding: 0 10px 0 6px; overflow: hidden; touch-action: none; cursor: grab; box-sizing: border-box; }
+.tlitem span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; pointer-events: none; }
+.tlitem.Scene { background: #2f7d4a; } .tlitem.Chaser, .tlitem.Sequence { background: #7d5a2f; }
+.tlitem.RGBMatrix { background: #7d2f6d; } .tlitem.EFX { background: #2f6d7d; }
+.tlitem.sel { outline: 2px solid var(--accent); }
+.tlgrip { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; background: rgba(255,255,255,.25); }
+.tlplay { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff4d4d; pointer-events: none; z-index: 3; }
+.showedit .row { flex-wrap: wrap; gap: 8px; margin: 6px 0; }

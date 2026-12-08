@@ -36,6 +36,7 @@
 class Doc;
 class Function;
 class Scene;
+class Show;
 class Chaser;
 class Fixture;
 class LdcLevels;
@@ -103,6 +104,7 @@ signals:
     void requestAppAction(const QString &op, const QVariantMap &args, QVariantMap &result);
 
 private slots:
+    void slotShowTime(quint32 ms);
     void slotInputValue(quint32 universe, quint32 channel, uchar value, const QString &key);
     void slotFunctionStarted(quint32 id);
     void slotFunctionStopped(quint32 id);
@@ -162,6 +164,8 @@ private:
     QJsonValue dispatchCollection(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchPalette(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchBackup(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonValue dispatchShow(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonObject showJson(Show *show) const;
     QJsonValue dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchProject(Client &client, const QString &method, const QJsonObject &params,
                                QString &errCode, QString &errMsg);
@@ -211,6 +215,7 @@ private:
     QHash<QString, QDate> m_scheduleFired;   ///< Zeitplan-ID → Tag, an dem er zuletzt ausgeführt wurde
     void scheduleTick();
     // externe Eingänge (ldcapi_input.cpp)
+    QHash<quint32, quint32> m_showTime;       ///< Show-ID → aktuelle Zeitposition (ms)
     QHash<QString, int> m_inputLast;          ///< "Universe:Kanal" → letzter Wert (für Drücken/Loslassen)
     void handleInput(int universe, int channel, int value);
     void runSchedule(const QJsonObject &schedule);

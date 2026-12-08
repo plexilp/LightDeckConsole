@@ -470,7 +470,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "palette.list", Guest }, { "palette.values", Operator }, { "palette.create", Technician }, { "palette.update", Technician }, { "palette.delete", Technician },
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
-        { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
+        { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
         { "io.get", Technician }, { "input.simulate", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
@@ -493,7 +493,7 @@ QStringList LdcApi::methodNames() const
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
-                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
+                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "input.simulate", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set", "project.autosave.set" };
@@ -814,6 +814,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchCollection(method, params, errCode, errMsg);
     if (method.startsWith("efx."))
         return dispatchEfx(method, params, errCode, errMsg);
+    if (method.startsWith("show."))
+        return dispatchShow(method, params, errCode, errMsg);
     if (method.startsWith("matrix."))
         return dispatchMatrix(method, params, errCode, errMsg);
     if (method.startsWith("io.") || method == "input.simulate")
@@ -1172,11 +1174,20 @@ void LdcApi::slotDocPalettesChanged()
     broadcast("fixtures", "palette.list", QJsonValue::Null);
 }
 
+void LdcApi::slotShowTime(quint32 ms)
+{
+    if (const Function *f = qobject_cast<const Function *>(sender()))
+        m_showTime.insert(f->id(), ms);
+}
+
 void LdcApi::watchChaser(Function *f)
 {
     if (f == nullptr)
         return;
     connect(f, SIGNAL(changed(quint32)), this, SLOT(slotFunctionChanged(quint32)), Qt::UniqueConnection);
+    // Show: Zeitposition (kommt aus dem MasterTimer-Thread)
+    if (f->type() == Function::ShowType)
+        connect(f, SIGNAL(timeChanged(quint32)), this, SLOT(slotShowTime(quint32)), Qt::ConnectionType(Qt::QueuedConnection | Qt::UniqueConnection));
     Chaser *ch = qobject_cast<Chaser *>(f);
     if (ch == nullptr)
         return;

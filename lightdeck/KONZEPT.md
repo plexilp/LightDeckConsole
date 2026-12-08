@@ -493,7 +493,8 @@ Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Vir
 | Geräte & Funktionen | Szene, Chaser, EFX, Sammlung, RGB-Matrix, Paletten, Gruppen | erledigt | – |
 | | **Sequenz** (Ablauf mit eigenen Werten je Schritt) | erledigt (Ablauf › „＋ Sequenz“, Licht je Schritt „📷 übernehmen“) | 2 |
 | | **Ordner** für Funktionen | erledigt (Alle Funktionen: Ordner setzen, filtern) | 2 |
-| | Show (Zeitleiste), Skript, Audio, Video | fehlt | 3–4 |
+| | Show (Zeitleiste) | erledigt (Einrichten › Shows: Spuren, Balken ziehen, abspielen) | 3 |
+| | Skript, Audio, Video | fehlt | 3–4 |
 | | DMX-Ansicht (Kanalwerte je Gerät live) | erledigt (Live › Lampen › „Kanäle“) | 2 |
 | | 2D/3D-Ansicht | Bereich „Raum“ (Bühne 3D) | erledigt |
 | Einfaches Mischpult | alle Kanäle eines Universums als Fader | erledigt (Einrichten › Mischpult: 16–512 je Seite, Ausgabe von QLC+, als Szene speichern) | 2 |
