@@ -1,9 +1,10 @@
-// LightDeck Console – Kanaltest (Einrichten): DMX-Adressen direkt setzen, auch ohne Gerät dahinter.
+// LightDeck Console – Mischpult/Kanaltest (Einrichten): alle DMX-Adressen eines Universe als Regler (wie „Einfaches Mischpult“
+// in QLC+), auch ohne Gerät dahinter. Zeigt, was QLC+ gerade ausgibt; gesetzte Werte lassen sich als Szene speichern.
 // Neue Datei für LightDeck Console (Apache-2.0). API: engine.override.set/clear mit { universe, address, value }.
 // Hat Vorrang vor Szenen, bis „Freigeben“ – zum Anschließen neuer Lampen und zur Fehlersuche.
 
 const KEY = 'dmxtest';
-const PAGE = 16;
+const SIZES = [16, 32, 64, 128, 512];
 
 /** @param {{api, $, esc, banner}} ctx */
 export function mountDmxTest(ctx) {
@@ -11,31 +12,47 @@ export function mountDmxTest(ctx) {
   const box = $('#setupDmx');
   box.innerHTML = `<div class="row">
       <label>Universe <select data-uni></select></label>
-      <button type="button" data-page="-1" title="16 Adressen zurück">◀</button>
-      <label>ab Adresse <input type="number" data-start min="1" max="497" value="1" class="tiny"></label>
-      <button type="button" data-page="1" title="16 Adressen weiter">▶</button>
+      <button type="button" data-page="-1" title="Seite zurück">◀</button>
+      <label>ab Adresse <input type="number" data-start min="1" max="512" value="1" class="tiny"></label>
+      <button type="button" data-page="1" title="Seite weiter">▶</button>
+      <label>je Seite <select data-size>${SIZES.map((n) => `<option ${n === 32 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <span class="grow"></span>
-      <button type="button" data-all="0">Alle 0</button><button type="button" data-all="255">Alle voll</button>
+      <button type="button" data-all="0" title="alle Regler dieser Seite auf 0">Seite 0</button><button type="button" data-all="255" title="alle Regler dieser Seite voll">Seite voll</button>
+      <button type="button" data-scene title="gesetzte Werte als neue Szene speichern">Als Szene …</button>
       <button type="button" data-release class="primary">Freigeben</button></div>
-    <p class="muted small">Setzt einzelne DMX-Adressen direkt – mit Vorrang vor Szenen, bis „Freigeben“. Gut zum Anschließen neuer Lampen:
-      Adresse hochziehen und schauen, welche Lampe reagiert. Gesetzte Werte bleiben beim Blättern erhalten; beim Verlassen des Kanaltests wird alles freigegeben.</p>
+    <p class="muted small">Setzt DMX-Adressen direkt – mit Vorrang vor Szenen, bis „Freigeben“. Gut zum Anschließen neuer Lampen
+      (Adresse hochziehen und schauen, welche Lampe reagiert) und zum schnellen Einleuchten. Graue Zahlen zeigen, was QLC+ gerade ausgibt.
+      Gesetzte Werte bleiben beim Blättern erhalten; beim Verlassen wird alles freigegeben.</p>
     <div class="dmxgrid" data-grid></div>`;
   const values = new Map();   // "u:addr" → Wert (gesetzt)
   let fixtures = [], universes = 1;
 
   const uni = () => Number(box.querySelector('[data-uni]').value) || 1;
-  const start = () => Math.max(1, Math.min(497, Number(box.querySelector('[data-start]').value) || 1));
+  const size = () => Number(box.querySelector('[data-size]').value) || 32;
+  const start = () => Math.max(1, Math.min(513 - size(), Number(box.querySelector('[data-start]').value) || 1));
+  let out = null;   // aktuelle Ausgabe von QLC+ für das gewählte Universe
   function labelFor(u, addr) {
     const f = fixtures.find((x) => x.universe === u && addr >= x.address && addr < x.address + x.channels);
     return f ? `${f.name} · ${addr - f.address + 1}` : '';
   }
   function render() {
     const u = uni(), s = start();
-    box.querySelector('[data-grid]').innerHTML = Array.from({ length: PAGE }, (_, i) => s + i).filter((a) => a <= 512).map((a) => {
-      const v = values.get(`${u}:${a}`);
-      return `<label class="${v === undefined ? 'unset' : ''}"><b>${a}</b><input type="range" min="0" max="255" value="${v ?? 0}" data-addr="${a}" aria-label="Adresse ${a}">
-        <span class="v">${v ?? '–'}</span><small class="muted">${esc(labelFor(u, a))}</small></label>`;
+    box.querySelector('[data-start]').value = s;
+    box.querySelector('[data-grid]').innerHTML = Array.from({ length: size() }, (_, i) => s + i).filter((a) => a <= 512).map((a) => {
+      const v = values.get(`${u}:${a}`), o = out?.[a - 1] ?? 0;
+      return `<label class="${v === undefined ? 'unset' : ''}"><b>${a}</b><input type="range" min="0" max="255" value="${v ?? o}" data-addr="${a}" aria-label="Adresse ${a}">
+        <span class="v">${v ?? o}</span><small class="muted">${esc(labelFor(u, a))}</small></label>`;
     }).join('');
+  }
+  // Ausgabe von QLC+ nachführen (nur nicht gesetzte Regler, nicht während des Ziehens)
+  let poll = null;
+  async function refreshOut() {
+    if (box.hidden) { clearInterval(poll); poll = null; return; }
+    try { out = (await api.call('universe.values', { universe: uni() })).values; } catch { return; }
+    for (const r of box.querySelectorAll('label.unset input[data-addr]')) {
+      if (r === document.activeElement) continue;
+      const o = out[r.dataset.addr - 1] ?? 0; r.value = o; r.nextElementSibling.textContent = o;
+    }
   }
   let timer = null, last = 0;
   function send() {
@@ -57,7 +74,9 @@ export function mountDmxTest(ctx) {
       const sel = box.querySelector('[data-uni]'), cur = sel.value;
       sel.innerHTML = Array.from({ length: universes }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
       if (cur) sel.value = cur;
+      await refreshOut().catch(() => {});
       render();
+      clearInterval(poll); poll = setInterval(refreshOut, 500);
     } catch (e) { banner(e.message, 'bad'); }
   }
 
@@ -67,17 +86,39 @@ export function mountDmxTest(ctx) {
     r.parentElement.classList.remove('unset'); r.nextElementSibling.textContent = r.value;
     send();
   });
-  box.addEventListener('change', (e) => { if (e.target.matches('[data-uni], [data-start]')) render(); });
+  box.addEventListener('change', async (e) => {
+    if (e.target.matches('[data-uni]')) { out = null; await refreshOut(); }
+    if (e.target.matches('[data-uni], [data-start], [data-size]')) render();
+  });
   box.addEventListener('click', (e) => {
     const t = e.target;
-    if (t.dataset.page) { box.querySelector('[data-start]').value = Math.max(1, Math.min(497, start() + Number(t.dataset.page) * PAGE)); render(); }
+    if (t.dataset.page) { box.querySelector('[data-start]').value = Math.max(1, Math.min(513 - size(), start() + Number(t.dataset.page) * size())); render(); }
     if (t.dataset.all !== undefined) {
       const u = uni(), s = start();
-      for (let a = s; a < s + PAGE && a <= 512; a++) values.set(`${u}:${a}`, Number(t.dataset.all));
+      for (let a = s; a < s + size() && a <= 512; a++) values.set(`${u}:${a}`, Number(t.dataset.all));
       render(); send();
     }
+    if (t.hasAttribute('data-scene')) saveScene();
     if (t.hasAttribute('data-release')) { values.clear(); render(); send(); }
   });
+  // gesetzte Werte als Szene: nur Adressen, hinter denen eine Lampe hängt (Szenen speichern Kanäle von Lampen)
+  async function saveScene() {
+    const list = [];
+    for (const [k, value] of values) {
+      const [u, a] = k.split(':').map(Number);
+      const f = fixtures.find((x) => x.universe === u && a >= x.address && a < x.address + x.channels);
+      if (f) list.push({ fixture: f.id, channel: a - f.address, value });
+    }
+    if (!list.length) { banner('Erst Regler bei Adressen mit Lampen setzen – nur die können in eine Szene.', 'bad'); return; }
+    const name = prompt(`Neue Szene mit ${list.length} Kanälen – Name:`, 'Mischpult ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+    if (!name) return;
+    try {
+      const sc = await api.call('scene.create', { name: name.trim() });
+      await api.call('scene.values.set', { id: sc.id, values: list });
+      banner(`Szene „${sc.name}“ gespeichert${list.length < values.size ? ` (${values.size - list.length} Adressen ohne Lampe weggelassen)` : ''}.`);
+      setTimeout(() => banner(''), 3000);
+    } catch (e) { banner(e.message, 'bad'); }
+  }
   return {
     show: load,
     /** beim Verlassen nichts übersteuert lassen */

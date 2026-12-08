@@ -89,7 +89,7 @@ export function mountLive(ctx) {
     // Übersteuerungen mit Namen und „Freigeben“
     const ovKeys = [...(st.overrides || [])].sort();
     const ovName = (k) => {
-      if (k === 'dmxtest') return 'Kanaltest';
+      if (k === 'dmxtest') return 'Mischpult (Kanaltest)';
       if (k === 'palette-preview') return 'Paletten-Vorschau';
       if (k.startsWith('identify-')) return 'Lampe blinkt: ' + (st.show.fixtures.find((f) => String(f.qlcId) === k.slice(9))?.name || k.slice(9));
       if (k.startsWith('quick-')) { const gid = k.slice(6); return 'Schnellzugriff: ' + (gid === 'all' ? 'Alle Lampen' : ((st.show.groups || []).find((g) => g.id === gid)?.name || gid)); }

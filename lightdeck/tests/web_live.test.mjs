@@ -731,7 +731,7 @@ await step('Menü: Protokoll zeigt Änderungen mit Namen, Suche', async () => {
   await page.waitForFunction(() => !document.querySelector('#dlgLog').open, { timeout: T(3000) });
 });
 
-await step('Einrichten › Kanaltest und Lampe blinken lassen', async () => {
+await step('Einrichten › Mischpult (Kanaltest): Seitengröße, Ausgabe von QLC+, als Szene speichern, Lampe blinken lassen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('dmx');
   await page.waitForSelector('#setupDmx input[data-addr="1"]', { timeout: T(5000) });
@@ -739,6 +739,19 @@ await step('Einrichten › Kanaltest und Lampe blinken lassen', async () => {
   await page.$eval('#setupDmx [data-start]', (e) => { e.value = '497'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.$eval('#setupDmx input[data-addr="500"]', (e) => { e.value = '180'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[499] === 180), { timeout: T(5000), polling: 200 });
+  // 64 je Seite ab Adresse 1; gesetzter Wert an einer Lampe als Szene speichern
+  await page.select('#setupDmx [data-size]', '64');
+  await page.$eval('#setupDmx [data-start]', (e) => { e.value = '1'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelectorAll('#setupDmx input[data-addr]').length === 64, { timeout: T(3000) });
+  await page.$eval('#setupDmx input[data-addr="1"]', (e) => { e.value = '99'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  dialogAnswer = { prompt: 'Vom Mischpult' };
+  await page.click('#setupDmx [data-scene]');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name === 'Vom Mischpult')), { timeout: T(5000), polling: 300 });
+  dialogAnswer = {};
+  const sid = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Vom Mischpult').id));
+  const sv = await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sid);
+  assert.deepStrictEqual(sv.values.map((v) => v.value), [99], 'nur die Adresse mit Lampe: ' + JSON.stringify(sv.values));
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sid);
   // Bereich wechseln gibt frei
   await subnav('patch');
   await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[499] === 0), { timeout: T(5000), polling: 200 });
