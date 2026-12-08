@@ -1,6 +1,7 @@
 // Bildschirmfoto der Weboberfläche gegen ein laufendes LightDeck Console (lokaler Build, siehe run.sh).
 //   node lightdeck/dev/shot.mjs bild.png [--phone] [--area=play|cue|live] [--church] [--start=<Funktions-ID>]
 //   --click=s1,s2   nacheinander diese Elemente anklicken (CSS-Selektoren)
+//   --js=f.js  Skript im Browser ausführen (vor --area/--click)
 //   --full     ganze Seite (nicht nur den sichtbaren Ausschnitt)
 //   --login    als Admin anmelden (auch bei --church und --start)
 //   --church   meldet sich als Admin an (LDC_ADMIN_PASSWORD) und importiert „Unsere Kirche“ aus dem DMX Simulator
@@ -44,6 +45,8 @@ try {
     await page.waitForFunction(() => window.ldc.st.show.functions.length > 0, { timeout: 15000 });
   }
   if (opt('start') !== undefined) await page.evaluate((id) => window.ldc.api.call('function.start', { id: Number(id) }), opt('start'));
+  // --js=datei.js: Skript im Browser ausführen (async, z. B. Layout anlegen), danach weiter
+  if (opt('js')) { const fs = await import('node:fs'); await page.evaluate(`(async () => { ${fs.readFileSync(opt('js'), 'utf8')} })()`); await new Promise((r) => setTimeout(r, 800)); }
   if (opt('area')) await page.click(`#areas button[data-area="${opt('area')}"]`);
   for (const sel of String(opt('click') || '').split(',').filter(Boolean)) { await page.click(sel); await new Promise((r) => setTimeout(r, 300)); }
   await new Promise((r) => setTimeout(r, 1200));

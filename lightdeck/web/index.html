@@ -72,6 +72,7 @@
     <button data-e="addFn">+ Buttons</button>
     <button data-e="addFader">+ Fader</button>
     <button data-e="addLabel">+ Überschrift</button>
+    <button data-e="addWidget">+ Weitere …</button>
     <span class="sep"></span>
     <button data-e="addPage">+ Seite</button>
     <button data-e="renamePage">Seite umbenennen</button>
@@ -425,6 +426,23 @@
         <button type="button" data-demo="stage"><b>Bühne</b><small>Kleine Bühne mit Frontlicht, Farbe und Effekten</small></button>
       </div>
       <div class="row end"><button value="cancel">Abbrechen</button></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgWidgetAdd">
+    <form method="dialog">
+      <h2>Element hinzufügen</h2>
+      <div id="wdAddList" class="demos"></div>
+      <div class="row end"><button value="cancel">Abbrechen</button></div>
+    </form>
+  </dialog>
+  <dialog id="dlgWidget">
+    <form method="dialog">
+      <h2 id="wdTitle">Element</h2>
+      <div id="wdBody" class="wdbody"></div>
+      <div class="row"><button type="button" id="wdLeft" title="nach vorn">◀</button><button type="button" id="wdRight" title="nach hinten">▶</button>
+        <button type="button" id="wdDel" class="danger">Entfernen</button><span class="grow"></span>
+        <button value="cancel">Abbrechen</button><button value="ok" class="primary">Übernehmen</button></div>
     </form>
   </dialog>
 

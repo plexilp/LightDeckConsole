@@ -25,6 +25,7 @@ import { mountSysLog } from './syslog.js';
 import { openPrint } from './print.js';
 import { mountFirstSteps } from './firststeps.js';
 import { mountHelp } from './help.js';
+import { mountWidgets, normLayouts, isWidget } from './widgets.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -73,7 +74,7 @@ async function reloadShow() {
       // noch nicht gespeicherte Raum-Änderungen nicht verlieren
       if (roomArea.pending) applySimulatorExtra(show, simulatorExtra(st.show));
       st.show = show;
-      if (v === layoutsVersion) st.layouts = normalizeLayouts(extra.layouts || []);
+      if (v === layoutsVersion) st.layouts = normLayouts(extra.layouts || [], normalizeLayouts);
       if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
       await refreshState();
       const unis = [...new Set(st.show.fixtures.map((f) => f.universe))];
@@ -213,6 +214,7 @@ function buildPads() {
   box.innerHTML = items.map((it) => {
     if (it.type === 'label') return `<div class="plabel" data-item="${it.id}">${esc(it.text)}</div>`;
     if (it.type === 'fader') return faderHtml(it);
+    if (isWidget(it)) return widgets.html(it);
     const f = fnById(it.fn);
     const k = key < 10 ? (++key) % 10 : null;
     if (!f) return `<button class="pad missing ${it.size || 's'}" data-item="${it.id}"><span class="top"><span class="kind">fehlt</span></span><b>${esc(it.label || '(gelöscht)')}</b><span class="sub">Funktion gibt es nicht mehr</span><span class="state"></span></button>`;
@@ -320,6 +322,7 @@ function updatePads() {
     el.querySelector('.state').textContent = s === 'on' ? 'AN' : '';
   }
   updateFaders();
+  widgets?.update();
   $('#bBlackout').classList.toggle('on', st.blackout);
   document.body.classList.toggle('is-blackout', st.blackout);
 }
@@ -338,6 +341,7 @@ $('#pads').addEventListener('pointerdown', (e) => {
   const it = itemById(el.dataset.item);
   if (st.editing) { if (it && !it.auto) openItem(it); return; }
   if (!el.classList.contains('pad')) return;
+  if (isWidget(it)) { widgets.pointerdown(e, el, it); return; }   // eigene Bedienung (z. T. auch ohne Rechte, z. B. Stoppuhr)
   if (!canOperate()) { askLogin(); return; }
   if (it?.type === 'fader') { faderDrag = el; el.setPointerCapture?.(e.pointerId); faderFromPointer(el, e); wake(); return; }
   const f = it && fnById(it.fn);
@@ -347,10 +351,11 @@ $('#pads').addEventListener('pointerdown', (e) => {
   if (itemAction(it, f) === 'Flash') { st.flashing = f; trigger(f, true); return; }
   trigger(f, padState(f) === 'off');
 });
-$('#pads').addEventListener('pointermove', (e) => { if (faderDrag) faderFromPointer(faderDrag, e); });
+$('#pads').addEventListener('pointermove', (e) => { if (faderDrag) faderFromPointer(faderDrag, e); widgets.pointermove(e); });
 const release = () => {
   if (faderDrag) { const h = faderHold.get(faderDrag.dataset.item); if (h) h.until = performance.now() + 800; }
   faderDrag = null;
+  widgets?.release();
   document.querySelectorAll('.pad.press').forEach((p) => p.classList.remove('press'));
   const f = st.flashing; st.flashing = null;
   if (f) trigger(f, false);
@@ -397,6 +402,7 @@ $('#editBar').addEventListener('click', (e) => {
   if (a === 'done') { st.editing = false; buildPads(); return; }
   if (a === 'addFn') { openAdd(); return; }
   if (a === 'addFader') { const it = faderItem({ fn: st.show.functions[0]?.id || '' }); pg.items.push(it); saveLayouts(); buildPads(); openItem(it); return; }
+  if (a === 'addWidget') { widgets.add(); return; }
   if (a === 'addLabel') { const t = prompt('Text der Überschrift:', 'Beginn'); if (t) { pg.items.push(labelItem(t)); saveLayouts(); buildPads(); } return; }
   if (a === 'addPage') { const n = prompt('Name der neuen Seite:', 'Seite ' + (l.pages.length + 1)); if (n) { const p = newPage(n); l.pages.push(p); st.pageId = p.id; saveLayouts(); buildPads(); } return; }
   if (a === 'renamePage') { const n = prompt('Seite umbenennen:', pg.name); if (n) { pg.name = n; saveLayouts(); buildPads(); } return; }
@@ -439,6 +445,7 @@ function openItem(it) {
   editItem = it;
   if (it.type === 'label') { $('#lbText').value = it.text; $('#dlgLabel').showModal(); return; }
   if (it.type === 'fader') { openFader(it); return; }
+  if (isWidget(it)) { widgets.open(it); return; }
   $('#itFn').innerHTML = st.show.functions.map((f) => `<option value="${f.id}">${esc(f.name)} (${KIND[f.type]})</option>`).join('') + (fnById(it.fn) ? '' : '<option value="" selected>(gelöscht)</option>');
   if (fnById(it.fn)) $('#itFn').value = it.fn;
   $('#itLabel').value = it.label || '';
@@ -663,6 +670,9 @@ $('#tStage').onclick = toggleStage;
 
 // ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live
 const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate() };
+// weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
+var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
+  curPage: () => curPage(), moveItem, wake: () => wake() });
 const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
 const setupArea = mountSetup(ctx);
@@ -828,7 +838,7 @@ api.on('project.extra', (d) => {
   if (d.key === 'simulator' && performance.now() - (st.ownExtraSave || 0) < 3000) return; // eigene Raum-Änderung
   if (d.key === 'layouts') {
     const v = ++layoutsVersion;
-    api.call('project.extra.get', { key: 'layouts' }).then((r) => { if (v === layoutsVersion) { st.layouts = normalizeLayouts(r.value || []); buildPads(); } }).catch(() => {});
+    api.call('project.extra.get', { key: 'layouts' }).then((r) => { if (v === layoutsVersion) { st.layouts = normLayouts(r.value || [], normalizeLayouts); buildPads(); } }).catch(() => {});
     return;
   }
   scheduleReload();

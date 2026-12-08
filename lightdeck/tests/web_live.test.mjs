@@ -611,6 +611,58 @@ await step('Einrichten › Alle Funktionen: suchen, umbenennen, duplizieren, lö
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – wirken in QLC+', async () => {
+  const ids = await page.evaluate(() => {
+    const st = window.ldc.st, fns = st.show.functions;
+    return { scenes: fns.filter((f) => f.type === 'scene').slice(0, 3).map((f) => f.id), matrix: fns.find((f) => f.type === 'matrix')?.id,
+      chaser: fns.find((f) => f.type === 'chaser')?.id, mover: st.show.fixtures.find((f) => f.channels.some((c) => c.role === 'pan'))?.id };
+  });
+  assert.ok(ids.scenes.length === 3 && ids.matrix && ids.chaser && ids.mover, JSON.stringify(ids));
+  await page.evaluate(async (ids) => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lyW');
+    layouts.push({ id: 'lyW', name: 'Elemente', pages: [{ id: 'pgW', name: 'Elemente', items: [
+      { id: 'wSolo', type: 'solo', label: 'Stimmung', fns: ids.scenes, size: 'w' },
+      { id: 'wXy', type: 'xy', label: 'Mover', fixtures: [ids.mover], groups: [], size: 'b' },
+      { id: 'wMx', type: 'matrix', fn: ids.matrix, size: 'b' },
+      { id: 'wCue', type: 'cue', fn: ids.chaser, size: 'b' },
+      { id: 'wClk', type: 'clock', mode: 'stopwatch', size: 'w' }] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  }, ids);
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyW'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lyW');
+  await page.waitForFunction(() => document.querySelectorAll('#pads .widget').length === 5, { timeout: T(5000) });
+  const qid = (fid) => page.evaluate((f) => window.ldc.st.show.functions.find((x) => x.id === f).qlcFid, fid);
+  // Solo-Gruppe: zweite Szene startet, erste geht aus
+  const [s0, s1] = [await qid(ids.scenes[0]), await qid(ids.scenes[1])];
+  await page.click(`.widget[data-item="wSolo"] [data-solo="${ids.scenes[0]}"]`);
+  await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === i)?.running), { timeout: T(5000), polling: 200 }, s0);
+  await page.click(`.widget[data-item="wSolo"] [data-solo="${ids.scenes[1]}"]`);
+  await page.waitForFunction((a, b) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === b)?.running && !l.find((f) => f.id === a)?.running),
+    { timeout: T(5000), polling: 200 }, s0, s1);
+  // XY-Feld: übersteuert Pan/Tilt, „frei“ gibt frei
+  const box = await (await page.$('.widget[data-item="wXy"] .xyarea')).boundingBox();
+  await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.2);
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('xy-wXy')), { timeout: T(5000), polling: 200 });
+  await page.click('.widget[data-item="wXy"] [data-xyrel]');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('xy-wXy')), { timeout: T(5000), polling: 200 });
+  // RGB-Muster: Farbe wählen setzt Farbe 1 und startet
+  const mq = await qid(ids.matrix);
+  await page.click('.widget[data-item="wMx"] [data-mxcolor="#ff0000"]');
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.colors[0] === '#ff0000'), { timeout: T(5000), polling: 200 }, mq);
+  await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => !!l.find((f) => f.id === i)?.running), { timeout: T(5000), polling: 200 }, mq);
+  // Ablauf: Start schaltet den Chaser an
+  const cq = await qid(ids.chaser);
+  await clickRetry('.widget[data-item="wCue"] [data-cue="go"]');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running), { timeout: T(5000), polling: 200 }, cq);
+  // Stoppuhr läuft
+  await clickRetry('.widget[data-item="wClk"] [data-clk="toggle"]');
+  await sleep(1300);
+  assert.match(await page.$eval('.widget[data-item="wClk"] .wtime', (e) => e.textContent), /^0:0[1-9]$/);
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+});
+
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('io');

@@ -482,11 +482,11 @@ Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Vir
 | QLC+-Bereich | Was QLC+ kann | Stand LightDeck | Reihenfolge |
 |---|---|---|---|
 | Virtuelle Konsole | Knopf, Knopfmatrix, Schieberegler(-Matrix), Drehknopf, Rahmen, Seiten | Layouts mit Knöpfen, Fadern, Überschriften, Seiten | erledigt |
-| | **Solo-Rahmen** (nur eine Funktion gleichzeitig) | fehlt | 1 |
-| | **XY-Feld** (Pan/Tilt von Moving Heads) | fehlt | 1 |
-| | **Animation** (RGB-Matrix: Muster, Farben, Helligkeit live) | fehlt | 1 |
-| | **Cue-Liste** im Pult | nur im Bereich „Ablauf“ | 1 |
-| | **Uhr** (Uhrzeit, Stoppuhr, Countdown) | fehlt | 1 |
+| | **Solo-Rahmen** (nur eine Funktion gleichzeitig) | erledigt (Layout-Element) | 1 |
+| | **XY-Feld** (Pan/Tilt von Moving Heads) | erledigt (Layout-Element) | 1 |
+| | **Animation** (RGB-Matrix: Muster, Farben, Helligkeit live) | erledigt (Layout-Element) | 1 |
+| | **Cue-Liste** im Pult | erledigt (Layout-Element) | 1 |
+| | **Uhr** (Uhrzeit, Stoppuhr, Countdown) | erledigt (Layout-Element) | 1 |
 | | Geschwindigkeit/Tap-Tempo (BPM) | fehlt | 2 |
 | | Audio-Trigger (Licht nach Musik) | fehlt | 4 |
 | | externe Eingänge (MIDI/Taster) auf Widgets | fehlt | 3 |
