@@ -474,6 +474,34 @@ reine Umsetzung, ohne Wartezeiten auf Tests am echten Pi.
 
 ---
 
+### 10.2 Phase 9: die QLC+-Oberfläche vollständig ersetzen (Auftrag vom 2026-12-08)
+
+Ziel des Users: Die Weboberfläche soll das Windows-/Desktop-Programm in **jedem Bereich** ersetzen, aber einfacher bedienbar sein.
+Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Virtuelle Konsole, Eingänge/Ausgänge):
+
+| QLC+-Bereich | Was QLC+ kann | Stand LightDeck | Reihenfolge |
+|---|---|---|---|
+| Virtuelle Konsole | Knopf, Knopfmatrix, Schieberegler(-Matrix), Drehknopf, Rahmen, Seiten | Layouts mit Knöpfen, Fadern, Überschriften, Seiten | erledigt |
+| | **Solo-Rahmen** (nur eine Funktion gleichzeitig) | fehlt | 1 |
+| | **XY-Feld** (Pan/Tilt von Moving Heads) | fehlt | 1 |
+| | **Animation** (RGB-Matrix: Muster, Farben, Helligkeit live) | fehlt | 1 |
+| | **Cue-Liste** im Pult | nur im Bereich „Ablauf“ | 1 |
+| | **Uhr** (Uhrzeit, Stoppuhr, Countdown) | fehlt | 1 |
+| | Geschwindigkeit/Tap-Tempo (BPM) | fehlt | 2 |
+| | Audio-Trigger (Licht nach Musik) | fehlt | 4 |
+| | externe Eingänge (MIDI/Taster) auf Widgets | fehlt | 3 |
+| Geräte & Funktionen | Szene, Chaser, EFX, Sammlung, RGB-Matrix, Paletten, Gruppen | erledigt | – |
+| | **Sequenz** (Ablauf mit eigenen Werten je Schritt) | nur ansehen | 2 |
+| | **Ordner** für Funktionen | fehlt | 2 |
+| | Show (Zeitleiste), Skript, Audio, Video | fehlt | 3–4 |
+| | DMX-Ansicht (Kanalwerte je Gerät live) | Lampenliste mit Farbe | 2 |
+| | 2D/3D-Ansicht | Bereich „Raum“ (Bühne 3D) | erledigt |
+| Einfaches Mischpult | alle Kanäle eines Universums als Fader | Kanaltest (16 je Seite) | 2 |
+| Eingänge/Ausgänge | Ausgang je Universe, **Art-Net/sACN-Einstellungen**, Eingangsprofile, Feedback, Durchleitung | Ausgang/Eingang wählen | 2 |
+| Zugang | (QLC+: optional Web-Passwort) | offen als Standard, Rollen, PINs, Konten | erledigt |
+
+Umsetzung jeweils mit API-v2-Methoden (Grundsatz 4.1: alles über QLC+), Browser-Test und Handy-Prüfung.
+
 ## 11. Tests
 
 - **C++:** QLC+-Unit-Tests müssen grün bleiben, neue Tests für API v2.
