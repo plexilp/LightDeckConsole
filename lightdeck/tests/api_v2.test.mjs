@@ -506,6 +506,42 @@ await step('Show (Zeitleiste): anlegen, Spuren setzen, läuft zeitgenau in QLC+,
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Skript: anlegen, Syntax prüfen ohne Ausführen, läuft in QLC+, systemCommand gesperrt', async () => {
+  const sc = (await a.call('script.create', { name: 'Skript Test', text: 'Engine.startFunction(0);\nEngine.waitTime(500);\nEngine.stopFunction(0);' })).result;
+  assert.deepStrictEqual([sc.name, sc.errors], ['Skript Test', []]);
+  assert.match((await a.call('script.get', { id: sc.id })).result.text, /waitTime\(500\)/);
+  const run = async (id) => (await a.call('function.get', { id })).result.running;
+  await a.call('function.start', { id: sc.id }); await sleep(250);
+  assert.strictEqual(await run(0), true, 'Skript startet Szene');
+  await sleep(700);
+  assert.strictEqual(await run(0), false, 'und stoppt sie nach der Wartezeit');
+  const bad = (await a.call('script.set', { id: sc.id, text: 'Engine.startFunction(0' })).result;
+  assert.ok(bad.errors.length === 1 && /Zeile/.test(bad.errors[0]), JSON.stringify(bad.errors));
+  // aus dem Rahmen ausbrechen geht nicht: wird nur übersetzt, nie ausgeführt – der Server antwortet sofort weiter
+  const t0 = Date.now();
+  const esc = (await a.call('script.set', { id: sc.id, text: '}); while (true) {} (function () {' })).result;
+  assert.ok(esc.errors.length >= 1 && Date.now() - t0 < 2000, 'kein Hänger');
+  assert.ok((await a.call('system.info')).result, 'Server antwortet');
+  for (const t of ['Engine.systemCommand("touch /tmp/x")', 'systemcommand:echo arg:1'])
+    assert.strictEqual((await a.call('script.set', { id: sc.id, text: t })).error.code, 'invalid', t);
+  assert.strictEqual((await a.call('script.create', { name: 'X', text: 'Engine.SYSTEMCOMMAND("x")' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('script.get', { id: 0 })).error.code, 'notfound');
+  // Projekt mit systemCommand von außen (Import): QLC+ führt den Befehl nicht aus
+  const fs = await import('node:fs');
+  const mark = '/tmp/ldc-sys-' + process.pid;
+  await a.call('script.set', { id: sc.id, text: 'Engine.startFunction(0);\nEngine.stopFunction(0);' });
+  const xml = (await a.call('project.export')).result.xml;
+  const enc = encodeURIComponent('Engine.stopFunction(0);').replace(/[()]/g, (c) => '%' + c.charCodeAt(0).toString(16).toUpperCase());
+  assert.ok(xml.includes(enc), 'Skript im Export (Zeilen URL-kodiert)');
+  const evil = xml.replace(enc, encodeURIComponent(`Engine.systemCommand("touch ${mark}");`));
+  await a.call('project.import', { xml: evil }); await sleep(1500);
+  assert.match((await a.call('script.get', { id: sc.id })).result.text, /systemCommand\("touch/, 'Befehl ist im importierten Skript');
+  await a.call('function.start', { id: sc.id }); await sleep(800);
+  if (!/^(http:\/\/)?(127\.0\.0\.1|localhost)/.test(HTTP.replace('http://', ''))) console.log('    (Server nicht lokal – Datei-Prüfung übersprungen)');
+  else assert.ok(!fs.existsSync(mark), 'systemCommand wurde ausgeführt!');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schritt, läuft in QLC+, Rückgängig', async () => {
   await a.call('function.start', { id: 0 }); await sleep(400);   // „Rot“ an → erster Schritt übernimmt die Ausgabe
   const before = (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);

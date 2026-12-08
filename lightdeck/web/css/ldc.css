@@ -479,3 +479,9 @@ b.bad { color: var(--bad, #e05050); }
 .tlgrip { position: absolute; right: 0; top: 0; bottom: 0; width: 8px; cursor: ew-resize; background: rgba(255,255,255,.25); }
 .tlplay { position: absolute; top: 0; bottom: 0; width: 2px; background: #ff4d4d; pointer-events: none; z-index: 3; }
 .showedit .row { flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+
+/* Skripte */
+.sctext { width: 100%; box-sizing: border-box; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 13px; line-height: 1.45;
+  background: #0b0d12; color: #e8e8e8; border: 1px solid #2a2f3a; border-radius: 8px; padding: 8px; tab-size: 2; }
+.scins { flex-wrap: wrap; gap: 6px; }
+#setupScript .bad { color: #ff7b7b; } #setupScript .ok { color: #7bd88f; }

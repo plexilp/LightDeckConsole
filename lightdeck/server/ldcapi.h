@@ -37,6 +37,7 @@ class Doc;
 class Function;
 class Scene;
 class Show;
+class Script;
 class Chaser;
 class Fixture;
 class LdcLevels;
@@ -166,6 +167,8 @@ private:
     QJsonValue dispatchBackup(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchShow(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject showJson(Show *show) const;
+    QJsonValue dispatchScript(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonObject scriptJson(Script *sc) const;
     QJsonValue dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchProject(Client &client, const QString &method, const QJsonObject &params,
                                QString &errCode, QString &errMsg);

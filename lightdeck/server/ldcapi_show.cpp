@@ -1,6 +1,6 @@
 /*
   LightDeck Console – Fork von Q Light Controller Plus (QLC+)
-  ldcapi_show.cpp – Show (Zeitleiste): Spuren mit Funktionen zu festen Zeiten, wie der Show-Manager von QLC+
+  ldcapi_show.cpp – Show (Zeitleiste) und Skript, wie der Show-Manager und der Skript-Editor von QLC+
 
   Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -24,6 +24,9 @@
 #include "show.h"
 #include "track.h"
 #include "showfunction.h"
+#include "script.h"
+
+#include <QJSEngine>
 
 /*
  * show.get    {id}                      → { id, name, running, elapsed, duration, tracks: [{ id, name, mute, items: [{ function, name, type, start, duration }] }] }
@@ -138,6 +141,76 @@ QJsonValue LdcApi::dispatchShow(const QString &method, const QJsonObject &params
         m_doc->setModified();
         emit show->changed(show->id());
         return showJson(show);
+    }
+    return fail("unknown", "Unbekannte Methode: " + method);
+}
+
+/*
+ * script.get    {id}             → { id, name, text, errors: [Zeilennummern ab 1], running, rev }
+ * script.create {name, text?}
+ * script.set    {id, rev?, text} → nicht während das Skript läuft; "systemcommand" ist gesperrt (siehe ScriptRunner::systemCommand)
+ */
+QJsonObject LdcApi::scriptJson(Script *sc) const
+{
+    // nur die Syntax prüfen – nicht ausführen (Script::syntaxErrorsLines() ruft das Skript auf; eine Endlosschleife
+    // würde den Server anhalten). Eigene Engine ohne Zugriff auf QLC+.
+    QJsonArray errs;
+    // Der Text kommt als Wert in "new Function" – er wird nur übersetzt, nie ausgeführt (auch nicht mit „})…“ im Text).
+    QJSEngine engine;
+    engine.globalObject().setProperty("src", sc->data());
+    const QJSValue v = engine.evaluate("new Function(src)");
+    if (v.isError())
+        errs.append(QStringLiteral("Zeile %1: %2").arg(v.property("lineNumber").toInt()).arg(v.toString()));
+    return QJsonObject{ { "id", qint64(sc->id()) }, { "name", sc->name() }, { "text", sc->data() }, { "errors", errs },
+                        { "running", sc->isRunning() }, { "rev", qint64(m_rev.value(sc->id())) } };
+}
+
+QJsonValue LdcApi::dispatchScript(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    const QString text = params.value("text").toString();
+    if (text.size() > 100000)
+        return fail("invalid", "Skript zu lang (höchstens 100 000 Zeichen)");
+    static const QRegularExpression sysRx("systemcommand", QRegularExpression::CaseInsensitiveOption);
+    if ((method == "script.create" || method == "script.set") && sysRx.match(text).hasMatch()
+        && qEnvironmentVariable("LDC_SCRIPT_SYSTEM") != QLatin1String("1"))
+        return fail("invalid", "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten");
+    Script *sc = nullptr;
+    if (method == "script.create")
+    {
+        const QString name = params.value("name").toString().simplified();
+        if (name.isEmpty())
+            return fail("invalid", "\"name\" fehlt");
+        if (m_doc->functionByName(name) != nullptr)
+            return fail("invalid", "Es gibt schon eine Funktion mit diesem Namen");
+        QVariantMap res;
+        emit requestAppAction("function.create", QVariantMap{ { "type", int(Function::ScriptType) } }, res);
+        sc = qobject_cast<Script *>(m_doc->function(res.value("id").toUInt()));
+        if (sc == nullptr)
+            return fail("failed", "Skript konnte nicht angelegt werden");
+        QVariantMap r2;
+        emit requestAppAction("function.rename", QVariantMap{ { "id", sc->id() }, { "name", name } }, r2);
+        sc->setData(text);
+        m_doc->setModified();
+        return scriptJson(sc);
+    }
+    sc = qobject_cast<Script *>(m_doc->function(quint32(params.value("id").toInteger(-1))));
+    if (sc == nullptr)
+        return fail("notfound", "Skript nicht gefunden");
+    if (method == "script.get")
+        return scriptJson(sc);
+    if (method == "script.set")
+    {
+        if (!params.value("text").isString())
+            return fail("invalid", "\"text\" fehlt");
+        if (!checkRev(params, sc->id(), errCode, errMsg))
+            return QJsonValue();
+        if (sc->isRunning())
+            return fail("running", "Das Skript läuft gerade – erst stoppen, dann ändern");
+        sc->setData(text);
+        m_doc->setModified();
+        emit sc->changed(sc->id());
+        return scriptJson(sc);
     }
     return fail("unknown", "Unbekannte Methode: " + method);
 }

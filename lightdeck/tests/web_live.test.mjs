@@ -719,7 +719,7 @@ await step('Einrichten › Shows: Show anlegen, Eintrag hinzufügen, Zeit änder
   await page.click('#areas button[data-area="setup"]');
   await subnav('show');
   dialogAnswer = { prompt: 'Test-Show' };
-  await page.click('#setupShow [data-new]');
+  await page.$eval('#setupShow [data-new]', (b) => b.click());   // „Erste Schritte“ verschiebt die Seite beim Laden
   await page.waitForFunction(() => [...document.querySelectorAll('#setupShow [data-sel] option')].some((o) => o.textContent === 'Test-Show' && o.selected), { timeout: T(5000) });
   dialogAnswer = {};
   const sid = await page.evaluate(() => Number(document.querySelector('#setupShow [data-sel]').value));
@@ -739,6 +739,33 @@ await step('Einrichten › Shows: Show anlegen, Eintrag hinzufügen, Zeit änder
   await page.waitForFunction(() => !document.querySelector('#setupShow [data-playhead]').hidden, { timeout: T(3000) });
   await page.click('#setupShow [data-stop]');
   await page.waitForFunction((i) => window.ldc.api.call('function.get', { id: i }).then((x) => !x.running), { timeout: T(5000), polling: 200 }, sid);
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sid);
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Einrichten › Skripte: anlegen, Befehle per Knopf einfügen, Fehler anzeigen, ausführen in QLC+', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('script');
+  dialogAnswer = { prompt: 'Test-Skript' };
+  await page.$eval('#setupScript [data-new]', (b) => b.click());
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupScript [data-sel] option')].some((o) => o.textContent === 'Test-Skript' && o.selected), { timeout: T(5000) });
+  dialogAnswer = {};
+  const fid = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.type === 'Scene').id));
+  await page.select('#setupScript [data-fn]', String(fid));
+  await page.click('#setupScript [data-ins="start"]');
+  await setVal('#setupScript [data-sec]', '0.5');
+  await page.click('#setupScript [data-ins="wait"]');
+  await page.click('#setupScript [data-ins="stop"]');
+  assert.match(await page.$eval('#setupScript [data-text]', (e) => e.value), /Engine\.startFunction\(\d+\);[\s\S]*Engine\.waitTime\(500\);[\s\S]*Engine\.stopFunction/);
+  // ausführen speichert vorher
+  await page.click('#setupScript [data-run]');
+  await page.waitForFunction((f) => window.ldc.api.call('function.get', { id: f }).then((x) => x.running), { timeout: T(5000), polling: 100 }, fid);
+  await page.waitForFunction((f) => window.ldc.api.call('function.get', { id: f }).then((x) => !x.running), { timeout: T(5000), polling: 200 }, fid);
+  // Syntaxfehler wird angezeigt
+  await page.$eval('#setupScript [data-text]', (e) => { e.value = 'Engine.startFunction(1'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.click('#setupScript [data-save]');
+  await page.waitForFunction(() => /⚠/.test(document.querySelector('#setupScript [data-err]').textContent), { timeout: T(5000) });
+  const sid = await page.evaluate(() => Number(document.querySelector('#setupScript [data-sel]').value));
   await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sid);
   await page.click('#areas button[data-area="play"]');
 });

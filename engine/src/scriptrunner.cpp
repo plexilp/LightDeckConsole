@@ -566,6 +566,14 @@ bool ScriptRunner::systemCommand(QString command)
 
     qDebug() << Q_FUNC_INFO;
 
+    // LightDeck Console: Programme starten nur, wenn auf dem Gerät ausdrücklich erlaubt (LDC_SCRIPT_SYSTEM=1) –
+    // LightDeck wird über den Browser bedient, ein Skript aus einem fremden Projekt soll keine Befehle ausführen können.
+    if (qEnvironmentVariable("LDC_SCRIPT_SYSTEM") != QLatin1String("1"))
+    {
+        qWarning() << "Engine.systemCommand blocked (set LDC_SCRIPT_SYSTEM=1 to allow)";
+        return false;
+    }
+
     // tokenize the command by splitting the base
     // program name and the arguments
     QStringList tokens = command.split(" ");
