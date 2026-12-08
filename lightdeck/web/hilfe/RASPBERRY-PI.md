@@ -83,6 +83,24 @@ Alternativ von Hand: `sudo raspi-config` → *Interface Options* → *VNC* → *
   Bei „Lite“ gibt es keinen Bildschirm, den VNC zeigen könnte.
 - Statt RealVNC geht auch **TigerVNC Viewer**. Adresse dann `lichtpult.local:5900`.
 
+### 4b. Bildschirm des Pi im Browser (ohne Viewer-Programm, auch ohne Monitor am Pi)
+
+Für einen Pi **ohne angeschlossenen Bildschirm**: Der Desktop des Pi erscheint im Browser, am PC wie am Tablet.
+Voraussetzung ist „Raspberry Pi OS (64-bit)“ **mit Desktop**.
+
+1. Am Pi einschalten (bei der Erstinstallation wird danach gefragt):
+   ```sh
+   lightdeck-update --vnc-browser
+   sudo reboot
+   ```
+2. Im Browser öffnen: **`https://lichtpult.local:6080`**. Achtung: **https**, nicht http.
+3. Der Browser warnt beim ersten Mal („Verbindung ist nicht privat“), weil der Pi sein Zertifikat selbst ausgestellt hat.
+   *Erweitert* → *Weiter zu lichtpult.local* wählen. Das ist nur einmal nötig.
+4. Benutzername und Passwort **des Pi** eingeben. Dann erscheint der Desktop.
+
+Warum https: Die VNC-Verschlüsselung von Raspberry Pi OS braucht im Browser Funktionen, die es nur über https gibt.
+Abschalten: `lightdeck-update --kein-vnc-browser`.
+
 ## 5. Aktualisieren
 
 ```sh
@@ -96,6 +114,7 @@ Einstellungen der Installation ändern, z. B.:
 ```sh
 lightdeck-update --kiosk          # Vollbild am Display einschalten   (--kein-kiosk: aus)
 lightdeck-update --vnc            # VNC einschalten
+lightdeck-update --vnc-browser    # Bildschirm des Pi im Browser (https://lichtpult.local:6080)
 lightdeck-update --bildschirm-aus # Bildschirm bei Nichtbenutzung abschalten (--bildschirm-an: immer an)
 lightdeck-update --auto-update    # jede Nacht aktualisieren (--kein-auto-update: aus)
 lightdeck-update --stabil         # nur freigegebene Fassungen (--entwicklung: neuester getesteter Stand)

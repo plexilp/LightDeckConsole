@@ -10,7 +10,8 @@
 # Optionen (sonst wird bei der Erstinstallation gefragt):
 #   --stabil | --entwicklung     welche Fassung („Stabil“ = freigegeben, „Entwicklung“ = neuester getesteter Stand)
 #   --kiosk | --kein-kiosk       Bildschirm am Pi zeigt nach dem Start LightDeck im Vollbild (Touch-Display als Lichtpult)
-#   --vnc | --kein-vnc           VNC einschalten (Fernzugriff auf den Bildschirm des Pi)
+#   --vnc | --kein-vnc           VNC einschalten (Fernzugriff auf den Bildschirm des Pi, z. B. mit RealVNC Viewer)
+#   --vnc-browser | --kein-vnc-browser   Bildschirm des Pi im Browser (noVNC über https://<pi>:6080, auch ohne angeschlossenen Monitor)
 #   --bildschirm-aus | --bildschirm-an   Bildschirm bei Nichtbenutzung abschalten (aufwecken durch Antippen) oder immer an
 #   --auto-update | --kein-auto-update   jede Nacht um 3:30 automatisch aktualisieren
 #   --ja                         alle Fragen mit der Empfehlung beantworten (ohne Rückfragen)
@@ -30,7 +31,7 @@ die()  { printf '\n\033[1;31mFEHLER: %s\033[0m\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -ne 0 ] || die "Bitte als normaler Benutzer starten (nicht mit sudo) – das Skript fragt selbst nach dem Passwort."
 
 # ---------------------------------------------------------------- Einstellungen: gespeicherte, dann Optionen
-KANAL="" KIOSK="" VNC="" BLANK="" AUTO="" JA=0 CHANGE=0 PROBE=0
+KANAL="" KIOSK="" VNC="" VNCWEB="" BLANK="" AUTO="" JA=0 CHANGE=0 PROBE=0
 [ -f "$CONF" ] && . "$CONF"
 ERST=1; [ -f "$CONF" ] && ERST=0
 for a in "$@"; do
@@ -38,6 +39,7 @@ for a in "$@"; do
     --stabil) KANAL=stabil ;; --entwicklung) KANAL=entwicklungsstand ;;
     --kiosk) KIOSK=ja; CHANGE=1 ;; --kein-kiosk) KIOSK=nein; CHANGE=1 ;;
     --vnc) VNC=ja; CHANGE=1 ;; --kein-vnc) VNC=nein; CHANGE=1 ;;
+    --vnc-browser) VNCWEB=ja; VNC=ja; CHANGE=1 ;; --kein-vnc-browser) VNCWEB=nein; CHANGE=1 ;;
     --bildschirm-aus) BLANK=ja; CHANGE=1 ;; --bildschirm-an) BLANK=nein; CHANGE=1 ;;
     --auto-update) AUTO=ja; CHANGE=1 ;; --kein-auto-update) AUTO=nein; CHANGE=1 ;;
     --ja) JA=1 ;;
@@ -83,6 +85,8 @@ DESKTOP=0
 if { command -v chromium >/dev/null || command -v chromium-browser >/dev/null; } \
    && { [ -d /usr/share/xsessions ] || [ -d /usr/share/wayland-sessions ]; }; then DESKTOP=1; fi
 PI=0; grep -qi "raspberry" /proc/device-tree/model 2>/dev/null && PI=1
+# Bildschirm angeschlossen? (HDMI/DSI meldet „connected“)
+MONITOR=0; grep -qs "^connected" /sys/class/drm/*/status && MONITOR=1
 
 if [ "$ERST" = 1 ]; then
   say "LightDeck Console installieren"
@@ -98,10 +102,15 @@ if [ "$ERST" = 1 ]; then
     frage KIOSK "Soll der Bildschirm am Pi nach dem Start LightDeck im Vollbild zeigen (Touch-Display als Lichtpult)?" ja
     frage BLANK "Bildschirm nach 10 Minuten ohne Bedienung abschalten (Antippen weckt ihn)?" ja
   fi
+  if [ "$PI" = 1 ] && [ "$DESKTOP" = 1 ]; then
+    def=nein; [ "$MONITOR" = 0 ] && def=ja
+    frage VNCWEB "Bildschirm des Pi im Browser zeigen (VNC im Browser, https://$(hostname).local:6080)?" "$def"
+    [ "$VNCWEB" = ja ] && VNC=ja
+  fi
   [ "$PI" = 1 ] && frage VNC "VNC einschalten, um den Bildschirm des Pi vom PC aus zu sehen und zu bedienen?" ja
   frage AUTO "Jede Nacht um 3:30 automatisch auf die neueste Fassung aktualisieren?" nein
 fi
-KIOSK=${KIOSK:-nein} BLANK=${BLANK:-} VNC=${VNC:-nein} AUTO=${AUTO:-nein}
+KIOSK=${KIOSK:-nein} BLANK=${BLANK:-} VNC=${VNC:-nein} VNCWEB=${VNCWEB:-nein} AUTO=${AUTO:-nein}
 
 # ---------------------------------------------------------------- Pakete laden und installieren
 say "Pakete laden ($KANAL, $CODENAME, $ARCH)"
@@ -179,9 +188,58 @@ fi
 # ---------------------------------------------------------------- Raspberry-Pi-Einstellungen
 if [ "$PI" = 1 ] && command -v raspi-config >/dev/null; then
   if [ "$VNC" = ja ]; then SUDO raspi-config nonint do_vnc 0 && ok "VNC eingeschaltet."; fi
+  # ohne Monitor braucht der Desktop eine feste Auflösung, sonst zeigt VNC nichts
+  if [ "$VNC" = ja ] && [ "$MONITOR" = 0 ]; then
+    SUDO raspi-config nonint do_vnc_resolution 1920x1080 2>/dev/null && ok "Auflösung ohne Monitor: 1920x1080 (wirkt nach Neustart)." || true
+  fi
   # do_blanking: 0 = Bildschirm darf abschalten, 1 = immer an
   if [ "$BLANK" = ja ]; then SUDO raspi-config nonint do_blanking 0 && ok "Bildschirm schaltet bei Nichtbenutzung ab (wirkt nach Neustart)."; fi
   if [ "$BLANK" = nein ]; then SUDO raspi-config nonint do_blanking 1 && ok "Bildschirm bleibt immer an."; fi
+fi
+
+# ---------------------------------------------------------------- Bildschirm des Pi im Browser (noVNC)
+# noVNC braucht für die VNC-Verschlüsselung von Raspberry Pi OS (RSA-AES) die Krypto-Funktionen des Browsers – die gibt es nur über HTTPS.
+# Deshalb: noVNC (feste Fassung, Inhalt per Prüfsumme geprüft) über websockify mit selbst erzeugtem Zertifikat auf Port 6080.
+NOVNC_VERSION=1.7.0
+NOVNC_SUM=8ad346449a8b44e44324486eb9dda43eb09158d3138e0e71b86386b360dbb104   # SHA256 über alle Dateien (ohne .git*)
+if [ "$VNCWEB" = ja ] && [ "$PI" = 1 ]; then
+  SUDO apt-get install -y websockify openssl
+  LADEN -fsSL -o "$TMP/novnc.tgz" "https://api.github.com/repos/novnc/noVNC/tarball/v$NOVNC_VERSION"
+  if [ "$PROBE" = 0 ]; then
+    mkdir -p "$TMP/novnc" && tar xzf "$TMP/novnc.tgz" -C "$TMP/novnc" --strip-components=1
+    SUM=$(cd "$TMP/novnc" && find . -type f ! -path './.git*' -print0 | LC_ALL=C sort -z | xargs -0 sha256sum | sha256sum | cut -d' ' -f1)
+    [ "$SUM" = "$NOVNC_SUM" ] || die "noVNC $NOVNC_VERSION hat nicht den erwarteten Inhalt (Prüfsumme) – abgebrochen."
+    # Startseite: gleich verbinden, Bild an das Browserfenster anpassen
+    printf '<!doctype html><meta http-equiv="refresh" content="0; url=vnc.html?autoconnect=1&amp;reconnect=1&amp;resize=scale">\n' > "$TMP/novnc/index.html"
+  fi
+  SUDO rm -rf /opt/lightdeck/novnc
+  SUDO mkdir -p /opt/lightdeck /etc/lightdeck
+  SUDO cp -r "$TMP/novnc" /opt/lightdeck/novnc
+  if [ "$PROBE" = 1 ] || [ ! -f /etc/lightdeck/novnc-key.pem ]; then
+    HN=$(hostname); IPA=$(hostname -I 2>/dev/null | awk '{print $1}')
+    SUDO openssl req -x509 -newkey rsa:2048 -nodes -days 3650 -subj "/CN=$HN.local" \
+      -addext "subjectAltName=DNS:$HN.local,DNS:$HN${IPA:+,IP:$IPA}" \
+      -keyout /etc/lightdeck/novnc-key.pem -out /etc/lightdeck/novnc-cert.pem
+    SUDO chown "$USER" /etc/lightdeck/novnc-key.pem /etc/lightdeck/novnc-cert.pem
+    SUDO chmod 600 /etc/lightdeck/novnc-key.pem
+  fi
+  SUDO tee /etc/systemd/system/lightdeck-novnc.service >/dev/null <<UNIT
+[Unit]
+Description=LightDeck Console: Bildschirm des Pi im Browser (noVNC, https Port 6080)
+After=network-online.target
+[Service]
+User=$USER
+ExecStart=/usr/bin/websockify --ssl-only --cert /etc/lightdeck/novnc-cert.pem --key /etc/lightdeck/novnc-key.pem --web /opt/lightdeck/novnc 6080 localhost:5900
+Restart=on-failure
+[Install]
+WantedBy=multi-user.target
+UNIT
+  SUDO systemctl daemon-reload
+  SUDO systemctl enable --now lightdeck-novnc.service
+  ok "Bildschirm im Browser: https://$(hostname).local:6080 (Zertifikatswarnung einmal bestätigen)."
+elif [ "$VNCWEB" = nein ] && [ -f /etc/systemd/system/lightdeck-novnc.service ]; then
+  SUDO systemctl disable --now lightdeck-novnc.service >/dev/null 2>&1 || true
+  ok "Bildschirm im Browser ausgeschaltet."
 fi
 
 # ---------------------------------------------------------------- automatische Updates
@@ -227,6 +285,7 @@ schreiben "$CONF" <<EOF
 KANAL=$KANAL
 KIOSK=$KIOSK
 VNC=$VNC
+VNCWEB=$VNCWEB
 BLANK=$BLANK
 AUTO=$AUTO
 EOF
@@ -243,7 +302,8 @@ if [ -f "$HOME/.qlcplus/lightdeck-first-login.txt" ] && [ "$ERST" = 1 ]; then
   echo; echo "Erste Anmeldung (Benutzer admin):"; sed 's/^/  /' "$HOME/.qlcplus/lightdeck-first-login.txt"
 fi
 echo
+[ "$VNCWEB" = ja ] && echo "Pi-Bildschirm:   https://$(hostname).local:6080   (Warnung einmal bestätigen, dann Benutzer/Passwort des Pi)"
 echo "Aktualisieren:   lightdeck-update        (Fassung: $KANAL)"
 echo "Protokoll:       journalctl -u $SVC -f"
-[ "$KIOSK" = ja ] && [ "$ERST" = 1 ] && echo "Vollbild am Pi:  nach einem Neustart (sudo reboot)"
+[ "$ERST" = 1 ] && { [ "$KIOSK" = ja ] || [ "$VNC" = ja ]; } && echo "Bitte einmal neu starten:  sudo reboot"
 exit 0
