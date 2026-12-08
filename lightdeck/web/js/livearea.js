@@ -1,6 +1,6 @@
 // LightDeck Console – Bereich „Live“: Hinweise (Diagnose), was gerade läuft, Lampenliste mit Farbe und Helligkeit.
 // Neue Datei für LightDeck Console (Apache-2.0). Die Lichtberechnung kommt aus dem DMX Simulator (sim/fixtures.js).
-import { evaluate } from '../sim/fixtures.js';
+import { evaluate, ROLES } from '../sim/fixtures.js';
 
 /** Funktionsarten von QLC+ in Alltagssprache */
 export const TYPE_NAMES = { Scene: 'Szene', Chaser: 'Lauflicht (Chaser)', Sequence: 'Sequenz', EFX: 'Bewegungseffekt (EFX)', Collection: 'Kollektion',
@@ -52,6 +52,7 @@ export function mountLive(ctx) {
   const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
   let timer = null;
   let lastRun = '', lastDiag = '', lastOv = '';
+  let mode = localStorage.getItem('ldc.lampMode') === 'dmx' ? 'dmx' : 'color';
   let io = null;
   const loadIo = () => (api.can('technician') ? api.call('io.get').then((r) => { io = r; }).catch(() => { io = null; }) : Promise.resolve());
   api.on('io.changed', loadIo);
@@ -61,6 +62,23 @@ export function mountLive(ctx) {
     const cur = sel.value;
     sel.innerHTML = '<option value="">alle</option>' + (st.show.groups || []).map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
     if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
+  }
+
+  // DMX-Ansicht (wie „DMX-Ansicht“ in QLC+): je Lampe alle Kanäle mit dem Wert, den QLC+ gerade ausgibt
+  const ROLE_COLOR = { red: '#e33', green: '#2c4', blue: '#36f', white: '#ddd', amber: '#f90', uv: '#a3f', lime: '#ad3', cyan: '#2cd', magenta: '#d3c', yellow: '#ec2' };
+  const ROLE_ICON = { dimmer: '☀', pan: '↔', panFine: '↔', tilt: '↕', tiltFine: '↕', ptSpeed: '⏱', strobe: '⚡', colorWheel: '◐', gobo: '✲', prism: '◇', zoom: '◎', focus: '◉', cct: '🌡' };
+  function renderDmx(fixtures) {
+    const list = $('#lampList'); list.classList.add('dmxview');
+    list.innerHTML = fixtures.map((f) => {
+      const buf = st.store.get(f.universe);
+      const chans = f.channels.map((c, i) => {
+        const v = buf[f.address - 1 + i] ?? 0;
+        const name = (ROLES[c.role] || c.role) + (c.head ? ' ' + c.head : '');
+        const col = ROLE_COLOR[c.role];
+        return `<span class="ch" title="${esc(name)} · Adresse ${f.address + i}"><i style="${col ? `background:${col};opacity:${0.25 + (v / 255) * 0.75}` : ''}">${col ? '' : (ROLE_ICON[c.role] || '·')}</i><small>${v}</small></span>`;
+      }).join('');
+      return `<div class="dmxfx"><b>${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></b><div class="chs">${chans}</div></div>`;
+    }).join('') || '<p class="muted">Keine Lampen.</p>';
   }
 
   function render() {
@@ -87,6 +105,8 @@ export function mountLive(ctx) {
     const g = (st.show.groups || []).find((x) => x.id === $('#lampGroup').value);
     const fixtures = g ? st.show.fixtures.filter((f) => g.fixtures.includes(f.id)) : st.show.fixtures;
     const t = performance.now() / 1000;
+    if (mode === 'dmx') { renderDmx(fixtures); return; }
+    $('#lampList').classList.remove('dmxview');
     $('#lampList').innerHTML = fixtures.map((f) => {
       const s = evaluate(f, st.store.get(f.universe), t);
       const level = Math.max(0, ...s.heads.map((h) => h.intensity)) * (st.blackout ? 0 : 1);
@@ -111,6 +131,13 @@ export function mountLive(ctx) {
     try { await api.call('engine.override.clear', { key }); } catch (err) { banner(err.message, 'bad'); }
   });
   $('#lampGroup').addEventListener('change', render);
+  $('#lampMode').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]'); if (!b) return;
+    mode = b.dataset.mode; localStorage.setItem('ldc.lampMode', mode);
+    for (const x of $('#lampMode').querySelectorAll('button')) x.classList.toggle('on', x === b);
+    render();
+  });
+  for (const x of $('#lampMode').querySelectorAll('button')) x.classList.toggle('on', x.dataset.mode === mode);
 
   return {
     refresh() { renderGroups(); render(); },

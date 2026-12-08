@@ -494,7 +494,7 @@ Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Vir
 | | **Sequenz** (Ablauf mit eigenen Werten je Schritt) | nur ansehen | 2 |
 | | **Ordner** für Funktionen | fehlt | 2 |
 | | Show (Zeitleiste), Skript, Audio, Video | fehlt | 3–4 |
-| | DMX-Ansicht (Kanalwerte je Gerät live) | Lampenliste mit Farbe | 2 |
+| | DMX-Ansicht (Kanalwerte je Gerät live) | erledigt (Live › Lampen › „Kanäle“) | 2 |
 | | 2D/3D-Ansicht | Bereich „Raum“ (Bühne 3D) | erledigt |
 | Einfaches Mischpult | alle Kanäle eines Universums als Fader | Kanaltest (16 je Seite) | 2 |
 | Eingänge/Ausgänge | Ausgang je Universe, **Art-Net/sACN-Einstellungen**, Eingangsprofile, Feedback, Durchleitung | Ausgang/Eingang wählen | 2 |

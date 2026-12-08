@@ -248,6 +248,11 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
   assert.ok(await page.$eval('#diag', (e) => /Übersteuerung/.test(e.textContent)), 'Hinweis Übersteuerung');
   await page.click('#ovList button[data-release="dmxtest"]');
   await page.waitForFunction(() => document.querySelector('#ovSection').hidden, { timeout: T(3000) });
+  // DMX-Ansicht: je Lampe alle Kanäle mit Werten aus QLC+
+  await page.click('#lampMode button[data-mode="dmx"]');
+  await page.waitForFunction(() => document.querySelectorAll('#lampList .dmxfx').length === 15 && document.querySelectorAll('#lampList .ch').length > 15, { timeout: T(3000) });
+  await page.click('#lampMode button[data-mode="color"]');
+  await page.waitForFunction(() => document.querySelectorAll('#lampList .lamp').length === 15, { timeout: T(3000) });
   await page.click('#areas button[data-area="play"]');
 });
 

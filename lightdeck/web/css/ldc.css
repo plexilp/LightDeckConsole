@@ -423,3 +423,15 @@ b.bad { color: var(--bad, #e05050); }
 .wdbody { display: flex; flex-direction: column; gap: 8px; min-width: min(420px, 80vw); }
 .wdbody .pick { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 4px; max-height: 30vh; overflow: auto; }
 .wdbody input:not([type=checkbox]), .wdbody select { background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; }
+
+/* Live: DMX-Ansicht (Kanäle je Lampe) */
+.seg { display: inline-flex; border: 1px solid var(--line); border-radius: 8px; overflow: hidden; margin-left: auto; }
+.seg button { background: #0b0d12; color: var(--muted); border: 0; padding: 4px 10px; font: inherit; font-size: 12px; text-transform: none; letter-spacing: 0; }
+.seg button.on { background: #2a2210; color: var(--text); }
+.lamplist.dmxview { display: flex; flex-direction: column; gap: 8px; }
+.dmxfx { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
+.dmxfx > b { font-size: 13px; display: block; margin-bottom: 4px; }
+.dmxfx .chs { display: flex; flex-wrap: wrap; gap: 3px; }
+.dmxfx .ch { display: flex; flex-direction: column; align-items: center; width: 30px; }
+.dmxfx .ch i { display: grid; place-items: center; width: 26px; height: 22px; border-radius: 4px; background: #1a1f2b; font-style: normal; font-size: 12px; }
+.dmxfx .ch small { font-size: 10px; font-variant-numeric: tabular-nums; color: var(--muted); }

@@ -264,7 +264,9 @@
           <section><h3>Was läuft</h3><ul id="runningList" class="runlist"></ul></section>
           <section id="ovSection" hidden><h3>Übersteuert <small class="muted">(hat Vorrang vor Szenen)</small></h3><ul id="ovList" class="runlist"></ul></section>
         </div>
-        <section class="lamps"><h3>Lampen <select id="lampGroup" aria-label="Gruppe"></select></h3><div id="lampList" class="lamplist"></div></section>
+        <section class="lamps"><h3>Lampen <select id="lampGroup" aria-label="Gruppe"></select>
+          <span class="seg" id="lampMode" role="group" aria-label="Ansicht"><button data-mode="color" class="on">Farben</button><button data-mode="dmx">Kanäle</button></span></h3>
+          <div id="lampList" class="lamplist"></div></section>
       </div>
     </section>
 
