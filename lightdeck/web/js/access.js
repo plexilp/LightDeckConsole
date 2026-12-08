@@ -10,7 +10,9 @@ export function mountAccess(ctx) {
     try {
       const s = await api.call('auth.settings.get');
       $('#acGuest').checked = !!s.guest;
-      $('#acGuestRole').value = s.guestRole || 'guest'; $('#acGuestRole').disabled = !s.guest;
+      $('#acGuestRole').value = s.guestRole || 'guest'; $('#acGuestRole').disabled = !s.guest || !s.hasAdmin;
+      $('#acGuest').disabled = !s.hasAdmin;
+      $('#acProtect').hidden = !!s.hasAdmin;
       showGuestWarn();
       // Eingaben nicht leeren: die Antwort kann kommen, während schon getippt wird (leeren beim Öffnen/nach dem Setzen)
       $('#acPinOp').placeholder = s.pins.operator ? 'gesetzt – neue eingeben zum Ändern' : 'nicht gesetzt';
@@ -20,6 +22,24 @@ export function mountAccess(ctx) {
         <span class="grow"></span>${u.user === me ? '' : `<button type="button" data-rmuser="${esc(u.user)}">Löschen</button>`}</div></li>`).join('');
     } catch (e) { banner(e.message, 'bad'); }
   }
+  // Zugang schützen: Admin-Konto anlegen, damit anmelden, dann ohne Anmeldung nur noch zusehen
+  const nextOpen = () => new Promise((res) => { const off = api.on('open', () => { off(); res(); }); setTimeout(() => { off(); res(); }, 5000); });
+  $('#acProtectGo').onclick = async () => {
+    const pw = $('#acProtectPw').value, pw2 = $('#acProtectPw2').value;
+    if (pw.length < 8) { banner('Das Passwort braucht mindestens 8 Zeichen.', 'bad'); return; }
+    if (pw !== pw2) { banner('Die beiden Passwörter sind verschieden.', 'bad'); return; }
+    try {
+      await api.call('auth.users.add', { user: 'admin', password: pw, role: 'admin' });
+      const opened = nextOpen();
+      await api.login({ user: 'admin', password: pw });
+      await opened;
+      await api.call('auth.guest.set', { role: 'guest' });
+      $('#acProtectPw').value = ''; $('#acProtectPw2').value = '';
+      banner('Zugang geschützt. Angemeldet als admin – andere dürfen ohne Anmeldung nur zusehen.'); setTimeout(() => banner(''), 5000);
+    } catch (err) { banner(err.message, 'bad'); }
+    render();
+  };
+
   function showGuestWarn() {
     const r = $('#acGuestRole').value, w = $('#acGuestWarn');
     w.hidden = r === 'guest' || !$('#acGuest').checked;

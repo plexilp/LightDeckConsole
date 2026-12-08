@@ -1,0 +1,54 @@
+// Test „offener Zugang“ (Standard einer Neuinstallation ohne LDC_ADMIN_PASSWORD): jeder darf alles,
+// bis ein Admin-Passwort gesetzt wird. Gegen einen frisch gestarteten Server ohne Anmeldedatei.
+// Aufruf: node auth_open.test.mjs   (LDC=http://127.0.0.1:9999)
+import assert from 'node:assert';
+import { createRequire } from 'node:module';
+const require = createRequire(import.meta.url);
+const WebSocket = require('ws');
+const HTTP = process.env.LDC || 'http://127.0.0.1:9999';
+const WSURL = HTTP.replace(/^http/, 'ws') + '/api/v2';
+const sleep = (t) => new Promise((r) => setTimeout(r, t));
+
+function client(headers = {}) {
+  const ws = new WebSocket(WSURL, { headers: { Origin: HTTP, ...headers } });
+  const events = []; const pending = new Map(); let n = 0;
+  ws.on('message', (m) => { const msg = JSON.parse(String(m)); if (msg.id && pending.has(msg.id)) { pending.get(msg.id)(msg); pending.delete(msg.id); } else if (msg.event) events.push(msg); });
+  const call = (method, params = {}) => new Promise((ok) => { const id = ++n; pending.set(id, ok); ws.send(JSON.stringify({ id, method, params })); });
+  const until = async (pred, ms = 3000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { const e = events.find(pred); if (e) return e; await sleep(30); } return null; };
+  const open = new Promise((r, j) => { ws.on('open', r); ws.on('error', j); });
+  return { ws, call, until, open, events };
+}
+
+let failed = 0;
+const step = async (name, fn) => { try { await fn(); console.log('✔', name); } catch (e) { failed++; console.log('✘', name, '\n   ', e.message); } };
+
+await step('Neuinstallation: ohne Anmeldung Admin, keine Erstpasswort-Datei nötig', async () => {
+  const g = client(); await g.open;
+  assert.strictEqual((await g.until((e) => e.event === 'hello')).data.role, 'admin');
+  const s = (await g.call('auth.settings.get')).result;
+  assert.deepStrictEqual([s.guestRole, s.hasAdmin], ['admin', false]);
+  assert.ok((await g.call('scene.create', { name: 'Offen angelegt' })).result, 'darf einrichten');
+  // ohne Admin-Konto lässt sich der Zugang nicht einschränken (sonst Aussperrung)
+  assert.strictEqual((await g.call('auth.guest.set', { role: 'guest' })).error.code, 'invalid');
+  assert.strictEqual((await g.call('auth.guest.set', { enabled: false })).error.code, 'invalid');
+  g.ws.close();
+});
+
+await step('Zugang schützen: Admin-Passwort, anmelden, danach dürfen Gäste nur zusehen', async () => {
+  const g = client(); await g.open; await g.until((e) => e.event === 'hello');
+  assert.strictEqual((await g.call('auth.users.add', { user: 'admin', password: 'geheim-123', role: 'admin' })).result !== undefined, true);
+  const r = await fetch(HTTP + '/api/v2/login', { method: 'POST', headers: { 'Content-Type': 'application/json', Origin: HTTP }, body: JSON.stringify({ user: 'admin', password: 'geheim-123' }) });
+  assert.strictEqual(r.status, 200);
+  const cookie = r.headers.get('set-cookie').split(';')[0];
+  const a = client({ Cookie: cookie }); await a.open;
+  assert.strictEqual((await a.until((e) => e.event === 'hello')).data.role, 'admin');
+  assert.strictEqual((await a.call('auth.guest.set', { role: 'guest' })).result.guestRole, 'guest');
+  assert.ok(await g.until((e) => e.event === 'hello' && e.data.role === 'guest'), 'offener Client wird Zuschauer');
+  assert.strictEqual((await g.call('scene.create', { name: 'x' })).error.code, 'forbidden');
+  // Neustart-fest: Einstellungen stehen in der Anmeldedatei
+  assert.strictEqual((await a.call('auth.settings.get')).result.hasAdmin, true);
+  a.ws.close(); g.ws.close();
+});
+
+console.log(failed ? `\n${failed} Test(s) fehlgeschlagen` : '\nAlle Tests „offener Zugang“ ok');
+process.exit(failed ? 1 : 0);

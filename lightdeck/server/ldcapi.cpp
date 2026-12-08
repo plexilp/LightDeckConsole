@@ -252,14 +252,16 @@ QJsonValue LdcApi::dispatchAuth(Client &client, const QString &method, const QJs
         {
             if (!params.value("enabled").isBool())
                 return fail("invalid", "\"enabled\" muss true/false sein");
-            m_auth->setGuestEnabled(params.value("enabled").toBool());
+            if (!m_auth->setGuestEnabled(params.value("enabled").toBool()))
+                return fail("invalid", "Zuerst ein Admin-Passwort festlegen (Zugang schützen), sonst kann sich niemand mehr anmelden");
         }
         if (params.contains("role"))
         {
             const LdcAuth::Role r = LdcAuth::roleFromName(params.value("role").toString());
             if (r < LdcAuth::Guest)
                 return fail("invalid", "\"role\" muss guest, operator, technician oder admin sein");
-            m_auth->setGuestRole(r);
+            if (!m_auth->setGuestRole(r))
+                return fail("invalid", "Zuerst ein Admin-Passwort festlegen (Zugang schützen), sonst kann sich niemand mehr als Admin anmelden");
         }
         return m_auth->settings();
     }

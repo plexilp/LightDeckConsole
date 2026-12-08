@@ -30,7 +30,7 @@ Aktualisieren später mit `lightdeck-update`. Ein vorhandenes QLC+ 5 wird ersetz
    - **LightDeck Console beenden**.
    Wahlweise startet der Installer es auch beim Anmelden (Haken „Beim Anmelden automatisch starten“).
 4. Beim ersten Start fragt die Windows-Firewall: **Zugriff zulassen** (privates Netzwerk), sonst erreichen Handys und Tablets den PC nicht.
-5. Erstes Passwort: Datei `%USERPROFILE%\.qlcplus\lightdeck-first-login.txt`. Projekte und Einstellungen liegen ebenfalls in `%USERPROFILE%\.qlcplus`
+5. Ein Passwort gibt es zunächst nicht, jeder darf alles (Schützen: siehe Abschnitt 7). Projekte und Einstellungen liegen in `%USERPROFILE%\.qlcplus`
    und bleiben beim Deinstallieren erhalten.
 6. USB-DMX-Adapter (z. B. Enttec, Eurolite USB-DMX512 Pro) brauchen unter Windows meist den FTDI-Treiber vom Hersteller.
 
@@ -39,8 +39,9 @@ Aktualisieren später mit `lightdeck-update`. Ein vorhandenes QLC+ 5 wird ersetz
 - `http://<IP-des-Pi>:9999/app/` – die LightDeck-Oberfläche. Die IP zeigt z. B. der Router oder am Pi `hostname -I`.
 - Meist geht auch der Name: `http://<name-des-Pi>.local:9999/app/` (z. B. `raspberrypi.local`). Das Paket meldet LightDeck Console dazu per mDNS (Avahi) im Netz an; manche ältere Android-Handys kennen `.local` nicht – dann die IP oder den QR-Code nehmen.
 - Sprachbefehle per Mikrofon brauchen HTTPS – siehe [HTTPS.md](HTTPS.md) (Caddy davor, ca. 5 Minuten).
-- Ohne Anmeldung kann man **nur zusehen**. Zum Bedienen oben rechts auf **Anmelden** tippen.
-- Erste Anmeldung: Benutzer `admin` und das Passwort aus der Datei oben.
+- Nach der Installation ist LightDeck **offen**: Jeder im WLAN darf alles, ganz ohne Passwort.
+- Schützen: ☰ › „Zugang & PINs“ › **„Zugang schützen“**, ein Admin-Passwort festlegen. Danach dürfen andere ohne Anmeldung nur zusehen
+  (einstellbar bis „bedienen“), Admins melden sich oben rechts an. PINs für Bediener und Techniker gibt es zusätzlich.
 
 **Auf dem Handy öffnen:** ☰ › „📱 Auf Handy/Tablet öffnen (QR-Code)“ zeigt einen QR-Code. Mit der Handy-Kamera scannen – das Handy muss im selben WLAN sein. Für Tablets am Pult gibt es unter ☰ › „Kiosk-Link für dieses Layout“ einen QR-Code, der nur das gewählte Layout zeigt.
 

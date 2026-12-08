@@ -83,6 +83,12 @@ jobs:
             fi
           fi
           ps -o rss=,vsz=,cmd= -C qlcplus5 | awk '{ printf "Speicher QLC+ (RSS): %.0f MB\n", $1/1024 }'
+          # Neuinstallation ohne LDC_ADMIN_PASSWORD: offener Zugang (jeder darf alles, bis ein Passwort gesetzt wird)
+          pkill -f qlcplus5 || true; sleep 3
+          mkdir -p /tmp/qlc-offen/run && chmod 700 /tmp/qlc-offen/run
+          env -u LDC_ADMIN_PASSWORD HOME=/tmp/qlc-offen XDG_RUNTIME_DIR=/tmp/qlc-offen/run lightdeck-console-headless > /tmp/qlc-offen.log 2>&1 &
+          for i in $(seq 1 90); do curl -sf http://127.0.0.1:9999/app/ > /dev/null && break; sleep 1; done
+          (cd lightdeck/tests && timeout 120 node auth_open.test.mjs) || { tail -40 /tmp/qlc-offen.log; exit 1; }
           echo "LightDeck Console läuft headless, Weboberfläche, API v1 und API v2 antworten"
 
       - name: Bilder fehlgeschlagener Browser-Tests

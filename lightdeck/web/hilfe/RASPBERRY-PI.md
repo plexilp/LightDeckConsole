@@ -41,7 +41,8 @@ Das Skript fragt kurz nach:
 - **VNC** einschalten.
 - **Automatische Updates** jede Nacht um 3:30. Empfehlung: aus, lieber selbst aktualisieren, damit sich vor einem Gottesdienst nichts ändert.
 
-Am Ende zeigt es die Adresse und das **erste Admin-Passwort**, bitte notieren. Später steht es auch in `~/.qlcplus/lightdeck-first-login.txt`.
+Am Ende zeigt es die Adresse. **Ein Passwort gibt es zunächst nicht:** Jeder im WLAN darf alles. Schützen lässt sich das jederzeit in
+LightDeck unter ☰ › „Zugang & PINs“ › „Zugang schützen“, mit Admin-Passwort, PINs und Rollen.
 Mit Display danach einmal neu starten: `sudo reboot`.
 
 Wer erst sehen will, was passiert: an den Befehl `-s -- --probelauf` anhängen (`… | bash -s -- --probelauf`). Dann wird nichts geändert.

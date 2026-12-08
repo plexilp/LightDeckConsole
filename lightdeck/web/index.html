@@ -451,6 +451,14 @@
   <dialog id="dlgAccess">
     <form method="dialog">
       <h2>Zugang &amp; PINs</h2>
+      <div id="acProtect" class="protect" hidden>
+        <b>Offen: jeder im Netz darf alles.</b>
+        <p class="small muted">Zum Schützen ein Admin-Passwort festlegen (mindestens 8 Zeichen). Danach dürfen andere ohne Anmeldung nur zusehen –
+          das lässt sich unten wieder ändern, z. B. auf „bedienen“. Zusätzlich gehen PINs für Bediener und Techniker.</p>
+        <div class="row"><input id="acProtectPw" type="password" placeholder="Admin-Passwort" autocomplete="new-password">
+          <input id="acProtectPw2" type="password" placeholder="wiederholen" autocomplete="new-password">
+          <button type="button" id="acProtectGo" class="primary">Zugang schützen</button></div>
+      </div>
       <label class="check"><input type="checkbox" id="acGuest"> Ohne Anmeldung erreichbar</label>
       <label>Ohne Anmeldung darf man <select id="acGuestRole">
         <option value="guest">nur zusehen</option>

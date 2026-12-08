@@ -392,3 +392,8 @@ b.bad { color: var(--bad, #e05050); }
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); }
 .demos button:hover { border-color: var(--accent); }
 .demos small { color: var(--muted); }
+
+/* Zugang schützen (offener Zugang) */
+.protect { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: #2a2210; }
+.protect .row { display: flex; gap: 8px; flex-wrap: wrap; }
+.protect input { flex: 1 1 140px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }

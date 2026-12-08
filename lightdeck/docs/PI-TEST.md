@@ -57,11 +57,7 @@ sudo systemctl enable --now lightdeck-console@pi
 journalctl -u lightdeck-console@pi -f      # Protokoll ansehen, beenden mit Strg+C
 ```
 
-Beim ersten Start legt LightDeck Console ein Konto **admin** mit einem zufälligen Passwort an. Es steht im Protokoll und in einer Datei:
-
-```sh
-cat ~/.qlcplus/lightdeck-first-login.txt
-```
+Nach der Installation ist LightDeck Console offen, ein Passwort ist nicht nötig. Schützen: in der Weboberfläche ☰ › „Zugang & PINs“.
 
 Dann im Browser am Handy oder PC:
 

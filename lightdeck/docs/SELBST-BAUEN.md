@@ -45,7 +45,7 @@ Danach starten, wie in der Anleitung beschrieben (in der App: ☰ › Hilfe):
 
 ```sh
 sudo systemctl enable --now lightdeck-console@$USER   # als Dienst, startet beim Einschalten
-cat ~/.qlcplus/lightdeck-first-login.txt              # erstes Admin-Passwort
+# kein Passwort nötig – schützen in der Weboberfläche unter ☰ › Zugang & PINs
 ```
 
 Browser: `http://<IP-des-Rechners>:9999/app/`
@@ -66,7 +66,7 @@ docker compose -f lightdeck/docker/docker-compose.yml up -d --build
 
 - Oberfläche: `http://localhost:9060/app/`. Der Port ist absichtlich nur auf dem eigenen Rechner erreichbar; für Handys im WLAN
   in `docker-compose.yml` `127.0.0.1:` vor dem Port entfernen.
-- Erstes Passwort: `docker exec lightdeck-console cat /home/lightdeck/.qlcplus/lightdeck-first-login.txt`
+- Ohne Passwort offen – schützen in der Weboberfläche unter ☰ › Zugang & PINs.
 - USB-DMX im Container geht nur unter Linux (Eintrag `devices`). Unter Windows/Mac die Ausgabe über Art-Net oder sACN ins Netz schicken.
 
 ---

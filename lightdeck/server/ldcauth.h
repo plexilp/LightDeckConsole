@@ -80,10 +80,12 @@ public:
 
     // Einstellungen (Admin)
     bool guestEnabled() const { return m_guestEnabled; }
-    void setGuestEnabled(bool on);
+    bool setGuestEnabled(bool on);
     /** Rolle ohne Anmeldung (Standard Guest = nur zusehen; Operator/Technician/Admin = ohne Passwort bedienen/einrichten) */
     Role guestRole() const { return m_guestRole; }
-    void setGuestRole(Role role);
+    /** false: ungültig oder ohne Admin-Konto (offener Zugang lässt sich dann nicht einschränken) */
+    bool setGuestRole(Role role);
+    bool hasAdminAccount() const;
     bool setPin(Role role, const QString &pin);              ///< leer = PIN löschen
     bool changePassword(const QString &user, const QString &oldPassword, const QString &newPassword);
     /** Konto anlegen oder ersetzen (Name 1–40 Zeichen, Passwort ≥ 8, Rolle Bediener/Techniker/Admin); Fehlertext oder leer */

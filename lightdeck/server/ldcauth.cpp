@@ -99,7 +99,17 @@ void LdcAuth::load()
     QFile f(m_file);
     if (!f.exists())
     {
-        createFirstAdmin();
+        // Neuinstallation: offen – jeder darf alles, bis jemand unter „Zugang & PINs“ ein Admin-Passwort setzt.
+        // Mit LDC_ADMIN_PASSWORD (Tests, CI, Server) wie bisher geschützt: Admin-Konto, ohne Anmeldung nur zusehen.
+        if (qEnvironmentVariableIsSet("LDC_ADMIN_PASSWORD"))
+            createFirstAdmin();
+        else
+        {
+            m_guestRole = Admin;
+            save();
+            qInfo().noquote() << "LightDeck Console: ohne Passwort eingerichtet (jeder im Netz darf alles)."
+                              << "Schützen: Weboberfläche → ☰ → Zugang & PINs.";
+        }
         return;
     }
     if (!f.open(QIODevice::ReadOnly))
@@ -144,7 +154,8 @@ void LdcAuth::load()
     bool hasAdmin = false;
     for (const Account &a : std::as_const(m_accounts))
         hasAdmin = hasAdmin || a.role == Admin;
-    if (!hasAdmin)
+    // ohne Admin-Konto nur, wenn der Zugang offen ist (sonst könnte sich niemand mehr anmelden)
+    if (!hasAdmin && !(m_guestEnabled && m_guestRole == Admin))
         createFirstAdmin();
 }
 
@@ -585,24 +596,41 @@ bool LdcAuth::handleHttp(const QHttpRequest *req, QHttpResponse *resp)
  * Einstellungen
  *********************************************************************/
 
-void LdcAuth::setGuestEnabled(bool on)
+bool LdcAuth::setGuestEnabled(bool on)
 {
     m_basicCache.clear();
+    if (!on && !hasAdminAccount())
+        return false; // ohne Admin-Konto käme niemand mehr hinein
     if (m_guestEnabled == on)
-        return;
+        return true;
     m_guestEnabled = on;
     save();
     emit settingsChanged();
+    return true;
 }
 
-void LdcAuth::setGuestRole(Role role)
+bool LdcAuth::hasAdminAccount() const
+{
+    for (const Account &a : std::as_const(m_accounts))
+        if (a.role == Admin)
+            return true;
+    return false;
+}
+
+bool LdcAuth::setGuestRole(Role role)
 {
     m_basicCache.clear();
-    if (role < Guest || role > Admin || m_guestRole == role)
-        return;
+    if (role < Guest || role > Admin)
+        return false;
+    // ohne Admin-Konto darf der offene Zugang nicht eingeschränkt werden – sonst sperrt man sich aus
+    if (role != Admin && !hasAdminAccount())
+        return false;
+    if (m_guestRole == role)
+        return true;
     m_guestRole = role;
     save();
     emit settingsChanged();
+    return true;
 }
 
 bool LdcAuth::setPin(Role role, const QString &pin)
@@ -694,7 +722,7 @@ QJsonObject LdcAuth::settings() const
     QJsonArray users;
     for (auto it = m_accounts.constBegin(); it != m_accounts.constEnd(); ++it)
         users.append(QJsonObject{ { "user", it.key() }, { "role", roleName(it.value().role) } });
-    return QJsonObject{ { "guest", m_guestEnabled }, { "guestRole", roleName(m_guestRole) }, { "users", users },
+    return QJsonObject{ { "guest", m_guestEnabled }, { "guestRole", roleName(m_guestRole) }, { "hasAdmin", hasAdminAccount() }, { "users", users },
                         { "pins", QJsonObject{ { "operator", m_pins.contains(Operator) },
                                                { "technician", m_pins.contains(Technician) } } } };
 }
