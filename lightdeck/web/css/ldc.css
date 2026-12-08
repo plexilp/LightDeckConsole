@@ -444,3 +444,9 @@ b.bad { color: var(--bad, #e05050); }
 .ioNetForm input { width: 11rem; }
 .ioNetForm input[type=number] { width: 6rem; }
 .ioNetForm .hint { flex-basis: 100%; margin: 0; }
+
+/* Layout-Element Tempo */
+.widget.wtempo .wbpm { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0; }
+.widget.wtempo .wbpm small { font-size: 12px; font-weight: 400; color: var(--muted); }
+.widget.wtempo .wtap { flex: 2; }
+.widget.wtempo.tapping .wbpm { color: var(--accent); }

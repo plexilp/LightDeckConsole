@@ -430,6 +430,11 @@ await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szen
   assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, rev, steps: [] })).error.code, 'conflict', 'alte Revision');
   assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, steps: [{ function: 999 }] })).error.code, 'invalid');
   assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, steps: [{ function: c.id }] })).error.code, 'invalid', 'nicht sich selbst');
+  // Tempo (Tippen/BPM): Schritte mit fester Zeit dauern einen Schlag, „bis Weiter“ bleibt; Szenen werden übersprungen
+  const tp = (await a.call('function.tempo.set', { ids: [c.id, 0], ms: 500 })).result;
+  assert.deepStrictEqual([tp.bpm, tp.changed, tp.skipped], [120, [c.id], [0]]);
+  assert.deepStrictEqual((await a.call('cue.get', { id: c.id })).result.steps.map((s) => s.hold), [4294967294, 500, 4294967294]);
+  assert.strictEqual((await a.call('function.tempo.set', { ids: [c.id], ms: 10 })).error.code, 'invalid');
   // Rückgängig: wieder die zwei alten Schritte (ein Schritt)
   await a.call('project.undo'); await sleep(400);
   assert.deepStrictEqual((await a.call('cue.get', { id: c.id })).result.steps.map((s) => s.note), ['Einzug', 'Lesung']);

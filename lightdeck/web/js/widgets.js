@@ -1,5 +1,6 @@
 // LightDeck Console – weitere Elemente für Layouts (wie in der Virtuellen Konsole von QLC+):
-//   Solo-Gruppe (nur eine Funktion gleichzeitig), XY-Feld (Pan/Tilt), RGB-Muster (Animation), Ablauf (Cue-Liste), Uhr.
+//   Solo-Gruppe (nur eine Funktion gleichzeitig), XY-Feld (Pan/Tilt), RGB-Muster (Animation), Ablauf (Cue-Liste), Uhr,
+//   Tempo (Tippen/BPM wie „Geschwindigkeit“).
 // Neue Datei für LightDeck Console (Apache-2.0). Alles geht über die API v2 an QLC+ (Konzept 4.1).
 // Die Layouts selbst normalisiert sim/layouts.js (DMX Simulator, unverändert) – es kennt diese Arten nicht. Deshalb werden sie
 // hier vorher herausgenommen, geprüft und an derselben Stelle wieder eingesetzt (normLayouts).
@@ -10,7 +11,9 @@ export const WIDGET_TYPES = {
   matrix: { label: 'RGB-Muster', hint: 'Muster, Farbe und Helligkeit live (Animation)', size: 'b' },
   cue: { label: 'Ablauf', hint: 'Cue-Liste mit Weiter/Zurück im Pult', size: 'b' },
   clock: { label: 'Uhr', hint: 'Uhrzeit, Stoppuhr oder Countdown', size: 'w' },
+  tempo: { label: 'Tempo', hint: 'im Takt tippen – Abläufe, Lauflichter und Muster laufen mit (BPM)', size: 'w' },
 };
+const TEMPO_TYPES = ['chaser', 'sequence', 'matrix', 'efx'];
 const SIZE_OK = ['s', 'w', 't', 'b'];
 const COLORS = ['#ff0000', '#ff7a00', '#ffd400', '#00d000', '#00e5ff', '#0040ff', '#8a2be2', '#ff00c8', '#ffc985', '#ffffff'];
 let seq = 0;
@@ -26,6 +29,7 @@ export function normalizeWidget(it) {
   if (it.type === 'solo') return { ...base, fns: ids(it.fns) };
   if (it.type === 'xy') return { ...base, fixtures: ids(it.fixtures), groups: ids(it.groups) };
   if (it.type === 'matrix' || it.type === 'cue') return { ...base, fn: String(it.fn || '') };
+  if (it.type === 'tempo') return { ...base, fns: ids(it.fns), bpm: Math.round(Math.max(1, Math.min(1200, Number(it.bpm) || 120)) * 10) / 10 };
   if (it.type === 'clock') return { ...base, mode: ['time', 'stopwatch', 'countdown'].includes(it.mode) ? it.mode : 'time', minutes: Math.max(1, Math.min(600, Number(it.minutes) || 5)) };
   return null;
 }
@@ -63,6 +67,7 @@ export function mountWidgets(ctx) {
   const xyPos = new Map();          // Element-ID → { x, y }
   let xyDrag = null, xySend = { last: 0, timer: null };
   let edit = null;
+  const taps = new Map();           // Element-ID → Zeitpunkte der letzten Taps
 
   const fn = (id) => ctx.fnById(id);
   const title = (it, f) => esc(it.label || f?.name || WIDGET_TYPES[it.type].label);
@@ -94,6 +99,14 @@ export function mountWidgets(ctx) {
       return `<div class="pad widget wcue ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', title(it, f))}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
         <div class="wrow"><button class="wbtn" data-cue="back">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn" data-cue="stop">■</button></div></div>`;
+    }
+    if (it.type === 'tempo') {
+      const names = it.fns.map((id) => fn(id)?.name).filter(Boolean);
+      return `<div class="pad widget wtempo ${it.size}" data-item="${it.id}">${head('Tempo', esc(it.label || (names.length ? names.join(', ') : 'nichts verknüpft (✎)')))}
+        <div class="wbpm"><span data-bpm>${it.bpm}</span> <small>BPM</small></div>
+        <div class="wrow"><button class="wbtn" data-tempo="half" title="halb so schnell">½</button><button class="wbtn" data-tempo="-" title="langsamer">−</button>
+          <button class="wbtn go wtap" data-tempo="tap">Tippen</button>
+          <button class="wbtn" data-tempo="+" title="schneller">+</button><button class="wbtn" data-tempo="double" title="doppelt so schnell">×2</button></div></div>`;
     }
     if (it.type === 'clock') {
       const name = { time: 'Uhr', stopwatch: 'Stoppuhr', countdown: 'Countdown' }[it.mode];
@@ -204,6 +217,25 @@ export function mountWidgets(ctx) {
         if (c) { const old = cueCache.get(f.qlcFid); cueCache.set(f.qlcFid, { ...(old || {}), ...c }); }
         await loadCue(f.qlcFid); update(); return;
       }
+      if (it.type === 'tempo') {
+        const a = t.closest('[data-tempo]')?.dataset.tempo; if (!a || !need()) return;
+        let bpm = it.bpm;
+        if (a === 'tap') {
+          // Mittel der letzten Abstände; nach 2 s Pause neu anfangen
+          const now = performance.now(); const l = (taps.get(it.id) || []).filter((x) => now - x < 2000 * 4);
+          if (l.length && now - l[l.length - 1] > 2000) l.length = 0;
+          l.push(now); taps.set(it.id, l.slice(-5));
+          if (l.length < 2) { const w = t.closest('.widget'); w.classList.add('tapping'); clearTimeout(w._tt); w._tt = setTimeout(() => w.classList.remove('tapping'), 300); return; }
+          const d = (l[l.length - 1] - l[Math.max(0, l.length - 5)]) / (Math.min(l.length, 5) - 1);
+          bpm = 60000 / d;
+        } else if (a === '+') bpm += 1; else if (a === '-') bpm -= 1; else if (a === 'half') bpm /= 2; else if (a === 'double') bpm *= 2;
+        bpm = Math.round(Math.max(5, Math.min(1200, bpm)) * 10) / 10;
+        it.bpm = bpm;
+        const el = t.closest('.widget'); el.querySelector('[data-bpm]').textContent = bpm;
+        el.classList.add('tapping'); clearTimeout(el._tt); el._tt = setTimeout(() => el.classList.remove('tapping'), 300);
+        await applyTempo(it);
+        return;
+      }
       if (it.type === 'clock') {
         const a = t.closest('[data-clk]')?.dataset.clk; if (!a) return;
         const c = clocks.get(it.id) || { acc: 0, start: 0, running: false };
@@ -212,6 +244,14 @@ export function mountWidgets(ctx) {
         clocks.set(it.id, c); update(); return;
       }
     } catch (err) { banner(err.message, 'bad'); }
+  }
+  // Tempo an QLC+ senden (Schrittzeit = ein Schlag), Layout verzögert speichern
+  let tempoSave = null;
+  async function applyTempo(it) {
+    const ids = it.fns.map((id) => fn(id)?.qlcFid).filter((x) => Number.isInteger(x));
+    clearTimeout(tempoSave); tempoSave = setTimeout(() => ctx.saveLayouts(), 1500);
+    if (!ids.length) { banner('Mit dem Tempo ist nichts verknüpft (✎ Bearbeiten).', 'bad'); return; }
+    await api.call('function.tempo.set', { ids, ms: Math.round(60000 / it.bpm) });
   }
   // Auswahl und Regler im RGB-Muster (change/input statt pointerdown)
   document.addEventListener('change', async (e) => {
@@ -273,7 +313,8 @@ export function mountWidgets(ctx) {
     const pg = ctx.curPage(); if (!pg) return;
     const firstOf = (types) => st.show.functions.find((f) => types.includes(f.type))?.id || '';
     const it = normalizeWidget({ type: k, id: uid(), fn: k === 'matrix' ? firstOf(['matrix']) : k === 'cue' ? firstOf(['chaser', 'sequence']) : '',
-      fns: k === 'solo' ? st.show.functions.filter((f) => f.type === 'scene').slice(0, 4).map((f) => f.id) : [], mode: 'time' });
+      fns: k === 'solo' ? st.show.functions.filter((f) => f.type === 'scene').slice(0, 4).map((f) => f.id)
+        : k === 'tempo' ? st.show.functions.filter((f) => ['chaser', 'matrix'].includes(f.type)).slice(0, 2).map((f) => f.id) : [], mode: 'time' });
     pg.items.push(it); ctx.saveLayouts(); ctx.buildPads(); open(it);
   });
   function open(it) {
@@ -287,6 +328,9 @@ export function mountWidgets(ctx) {
       <p class="small muted">oder Gruppen:</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
     if (it.type === 'matrix') body += `<label>RGB-Muster <select data-wf="fn">${opt(['matrix']) || '<option value="">(keins im Projekt – erst unter Einrichten anlegen)</option>'}</select></label>`;
     if (it.type === 'cue') body += `<label>Ablauf <select data-wf="fn">${opt(['chaser', 'sequence']) || '<option value="">(keiner im Projekt)</option>'}</select></label>`;
+    if (it.type === 'tempo') body += `<p class="small muted">Abläufe, RGB-Muster und Bewegungen, die im Takt laufen sollen (ein Schritt = ein Schlag, eine Bewegung = 4 Schläge; Schritte „bis Weiter“ bleiben):</p>
+      <div class="pick">${checks(st.show.functions.filter((f) => TEMPO_TYPES.includes(f.type)), it.fns, 'data-wfns')}</div>
+      <label>BPM <input type="number" data-wf="bpm" min="5" max="1200" step="0.1" value="${it.bpm}"></label>`;
     if (it.type === 'clock') body += `<label>Art <select data-wf="mode">${[['time', 'Uhrzeit'], ['stopwatch', 'Stoppuhr'], ['countdown', 'Countdown']].map(([k, v]) => `<option value="${k}" ${it.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>Countdown-Minuten <input type="number" data-wf="minutes" min="1" max="600" value="${it.minutes}"></label>`;
     $('#wdTitle').textContent = WIDGET_TYPES[it.type].label;
@@ -297,7 +341,7 @@ export function mountWidgets(ctx) {
     if ($('#dlgWidget').returnValue !== 'ok' || !edit) return;
     const box = $('#wdBody');
     for (const el of box.querySelectorAll('[data-wf]')) edit[el.dataset.wf] = el.type === 'number' ? Number(el.value) : el.value;
-    if (edit.type === 'solo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
+    if (edit.type === 'solo' || edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
     if (edit.type === 'xy') { edit.fixtures = [...box.querySelectorAll('[data-wfx]:checked')].map((i) => i.value); edit.groups = [...box.querySelectorAll('[data-wgr]:checked')].map((i) => i.value); }
     Object.assign(edit, normalizeWidget(edit));
     ctx.saveLayouts(); ctx.buildPads();

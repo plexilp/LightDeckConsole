@@ -487,7 +487,7 @@ Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Vir
 | | **Animation** (RGB-Matrix: Muster, Farben, Helligkeit live) | erledigt (Layout-Element) | 1 |
 | | **Cue-Liste** im Pult | erledigt (Layout-Element) | 1 |
 | | **Uhr** (Uhrzeit, Stoppuhr, Countdown) | erledigt (Layout-Element) | 1 |
-| | Geschwindigkeit/Tap-Tempo (BPM) | fehlt | 2 |
+| | Geschwindigkeit/Tap-Tempo (BPM) | erledigt (Layout-Element „Tempo“) | 2 |
 | | Audio-Trigger (Licht nach Musik) | fehlt | 4 |
 | | externe Eingänge (MIDI/Taster) auf Widgets | fehlt | 3 |
 | Geräte & Funktionen | Szene, Chaser, EFX, Sammlung, RGB-Matrix, Paletten, Gruppen | erledigt | – |

@@ -641,13 +641,14 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
       { id: 'wXy', type: 'xy', label: 'Mover', fixtures: [ids.mover], groups: [], size: 'b' },
       { id: 'wMx', type: 'matrix', fn: ids.matrix, size: 'b' },
       { id: 'wCue', type: 'cue', fn: ids.chaser, size: 'b' },
-      { id: 'wClk', type: 'clock', mode: 'stopwatch', size: 'w' }] }] });
+      { id: 'wClk', type: 'clock', mode: 'stopwatch', size: 'w' },
+      { id: 'wTmp', type: 'tempo', fns: [ids.matrix], bpm: 100, size: 'w' }] }] });
     await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
   }, ids);
   await page.click('#areas button[data-area="play"]');
   await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyW'), { timeout: T(8000) });
   await page.select('#layoutSel', 'lyW');
-  await page.waitForFunction(() => document.querySelectorAll('#pads .widget').length === 5, { timeout: T(5000) });
+  await page.waitForFunction(() => document.querySelectorAll('#pads .widget').length === 6, { timeout: T(5000) });
   const qid = (fid) => page.evaluate((f) => window.ldc.st.show.functions.find((x) => x.id === f).qlcFid, fid);
   // Solo-Gruppe: zweite Szene startet, erste geht aus
   const [s0, s1] = [await qid(ids.scenes[0]), await qid(ids.scenes[1])];
@@ -675,6 +676,15 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   await clickRetry('.widget[data-item="wClk"] [data-clk="toggle"]');
   await sleep(1300);
   assert.match(await page.$eval('.widget[data-item="wClk"] .wtime', (e) => e.textContent), /^0:0[1-9]$/);
+  // Tempo: „×2“ von 100 auf 200 BPM → das RGB-Muster schaltet alle 300 ms weiter
+  await clickRetry('.widget[data-item="wTmp"] [data-tempo="double"]');
+  await page.waitForFunction(() => document.querySelector('.widget[data-item="wTmp"] [data-bpm]').textContent === '200', { timeout: T(3000) });
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.duration === 300), { timeout: T(5000), polling: 200 }, mq);
+  // Tippen: zweimal im Abstand von ~0,5 s ergibt ungefähr 120 BPM
+  await clickRetry('.widget[data-item="wTmp"] [data-tempo="tap"]'); await sleep(500);
+  await clickRetry('.widget[data-item="wTmp"] [data-tempo="tap"]');
+  const bpm = Number(await page.$eval('.widget[data-item="wTmp"] [data-bpm]', (e) => e.textContent));
+  assert.ok(bpm > 80 && bpm < 125, 'Tap-BPM ' + bpm);
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
 

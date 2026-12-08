@@ -451,7 +451,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "subscribe", Guest }, { "unsubscribe", Guest },
         { "function.list", Guest }, { "function.get", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
-        { "function.stopAll", Operator }, { "function.intensity.set", Operator },
+        { "function.stopAll", Operator }, { "function.intensity.set", Operator }, { "function.tempo.set", Operator },
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
         { "group.create", Technician }, { "group.update", Technician }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator },
@@ -482,7 +482,7 @@ QStringList LdcApi::methodNames() const
     return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.backup", "system.restore", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
-                        "function.stopAll", "function.intensity.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
+                        "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove", "fixture.identify",
                         "group.list", "group.create", "group.update", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete",
@@ -644,6 +644,58 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         else if (!start && f->isRunning())
             f->stop(FunctionParent::master());
         return QJsonObject{ { "id", qint64(f->id()) }, { "running", start } };
+    }
+    // --- Tempo (wie „Geschwindigkeit“ in der Virtuellen Konsole von QLC+): Schrittzeit live für mehrere Funktionen
+    //     Ablauf: jeder Schritt mit fester Zeit dauert "ms" (Einblenden höchstens so lang), Schritte „bis Weiter“ bleiben;
+    //     RGB-Muster: Zeit je Schritt; Bewegung (EFX): ein Durchlauf = "beats" Schläge (Standard 4). Ohne Rückgängig (Live-Bedienung).
+    if (method == "function.tempo.set")
+    {
+        const QJsonValue msv = params.value("ms");
+        if (!msv.isDouble() || msv.toDouble() < 50 || msv.toDouble() > 60000)
+            return invalid("\"ms\" 50–60000 fehlt");
+        const uint ms = uint(msv.toDouble());
+        const uint beats = uint(qBound(1, params.value("beats").toInt(4), 64));
+        QJsonArray done, skipped;
+        for (const QJsonValue &iv : params.value("ids").toArray())
+        {
+            Function *f = m_doc->function(quint32(iv.toInteger(-1)));
+            if (f == nullptr)
+                continue;
+            if (f->type() == Function::ChaserType || f->type() == Function::SequenceType)
+            {
+                Chaser *ch = qobject_cast<Chaser *>(f);
+                if (ch->durationMode() != Chaser::PerStep)
+                    ch->setDuration(ms);
+                else
+                {
+                    for (int i = 0; i < ch->stepsCount(); i++)
+                    {
+                        ChaserStep cs = *ch->stepAt(i);
+                        if (cs.hold == Function::infiniteSpeed() || cs.duration == ms)
+                            continue;
+                        if (cs.fadeIn != Function::infiniteSpeed() && cs.fadeIn > ms)
+                            cs.fadeIn = ms;
+                        const uint fin = cs.fadeIn == Function::infiniteSpeed() ? 0 : cs.fadeIn;
+                        cs.hold = ms - fin;
+                        cs.duration = ms;
+                        ch->replaceStep(cs, i);
+                    }
+                }
+            }
+            else if (f->type() == Function::RGBMatrixType)
+                f->setDuration(ms);
+            else if (f->type() == Function::EFXType)
+                f->setDuration(ms * beats);
+            else
+            {
+                skipped.append(qint64(f->id()));
+                continue;
+            }
+            done.append(qint64(f->id()));
+        }
+        if (!done.isEmpty())
+            m_doc->setModified();
+        return QJsonObject{ { "ms", qint64(ms) }, { "bpm", qRound(600000.0 / ms) / 10.0 }, { "changed", done }, { "skipped", skipped } };
     }
     if (method == "function.stopAll")
     {
