@@ -294,6 +294,7 @@ small.bad { color: var(--bad, #e05050); }
 b.bad { color: var(--bad, #e05050); }
 .fnall tr.run td:first-child { border-left: 3px solid var(--accent); }
 .fnall td.nowrap button { min-width: 36px; }
+.fnall input.path { width: 100%; min-width: 7rem; }
 
 /* Kanaltest */
 .dmxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }

@@ -603,6 +603,16 @@ await step('Einrichten › Alle Funktionen: suchen, umbenennen, duplizieren, lö
   await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === i)?.name === 'Umbenannt'), { timeout: T(5000), polling: 300 }, id);
   await page.$eval('#setupFn [data-q]', (e) => { e.value = 'Umbenannt'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 1, { timeout: T(3000) });
+  // Ordner setzen, dann über die Ordner-Auswahl filtern
+  await page.$eval('#setupFn tr[data-id] input.path', (e) => { e.value = 'Probe'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === i)?.path === 'Probe'), { timeout: T(5000), polling: 300 }, id);
+  await page.$eval('#setupFn [data-q]', (e) => { e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForSelector('#setupFn [data-folder] option[value="Probe"]', { timeout: T(5000) });
+  await page.select('#setupFn [data-folder]', 'Probe');
+  await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 1, { timeout: T(3000) });
+  await page.select('#setupFn [data-folder]', '');
+  await page.$eval('#setupFn [data-q]', (e) => { e.value = 'Umbenannt'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 1, { timeout: T(3000) });
   await page.click('#setupFn tr[data-id] button[data-act="dup"]');
   await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name === 'Umbenannt (Kopie)')), { timeout: T(5000), polling: 300 });
   await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 2, { timeout: T(5000) });
@@ -641,20 +651,20 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   const qid = (fid) => page.evaluate((f) => window.ldc.st.show.functions.find((x) => x.id === f).qlcFid, fid);
   // Solo-Gruppe: zweite Szene startet, erste geht aus
   const [s0, s1] = [await qid(ids.scenes[0]), await qid(ids.scenes[1])];
-  await page.click(`.widget[data-item="wSolo"] [data-solo="${ids.scenes[0]}"]`);
+  await clickRetry(`.widget[data-item="wSolo"] [data-solo="${ids.scenes[0]}"]`);
   await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === i)?.running), { timeout: T(5000), polling: 200 }, s0);
-  await page.click(`.widget[data-item="wSolo"] [data-solo="${ids.scenes[1]}"]`);
+  await clickRetry(`.widget[data-item="wSolo"] [data-solo="${ids.scenes[1]}"]`);
   await page.waitForFunction((a, b) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === b)?.running && !l.find((f) => f.id === a)?.running),
     { timeout: T(5000), polling: 200 }, s0, s1);
   // XY-Feld: übersteuert Pan/Tilt, „frei“ gibt frei
   const box = await (await page.$('.widget[data-item="wXy"] .xyarea')).boundingBox();
   await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.2);
   await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('xy-wXy')), { timeout: T(5000), polling: 200 });
-  await page.click('.widget[data-item="wXy"] [data-xyrel]');
+  await clickRetry('.widget[data-item="wXy"] [data-xyrel]');
   await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('xy-wXy')), { timeout: T(5000), polling: 200 });
   // RGB-Muster: Farbe wählen setzt Farbe 1 und startet
   const mq = await qid(ids.matrix);
-  await page.click('.widget[data-item="wMx"] [data-mxcolor="#ff0000"]');
+  await clickRetry('.widget[data-item="wMx"] [data-mxcolor="#ff0000"]');
   await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.colors[0] === '#ff0000'), { timeout: T(5000), polling: 200 }, mq);
   await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => !!l.find((f) => f.id === i)?.running), { timeout: T(5000), polling: 200 }, mq);
   // Ablauf: Start schaltet den Chaser an

@@ -1359,6 +1359,21 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
             m_doc->setModified();
         }
     }
+    else if (op == "function.path")
+    {
+        // LightDeck Console: Funktion in einen Ordner verschieben (wie Ziehen in den Ordner im Funktions-Manager)
+        Function *f = m_doc->function(args.value("id").toUInt());
+        const QString path = args.value("path").toString();
+        if (f == nullptr)
+            result["error"] = QStringLiteral("Funktion fehlt");
+        else if (path != f->path(true))
+        {
+            Tardis::instance()->enqueueAction(Tardis::FunctionSetPath, f->id(), f->path(true), path);
+            f->setPath(path);
+            m_functionManager->updateFunctionsTree();
+            m_doc->setModified();
+        }
+    }
     else
         result["error"] = QStringLiteral("unbekannte Aktion ") + op;
 }

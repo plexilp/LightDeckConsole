@@ -1,5 +1,5 @@
 // LightDeck Console – Einrichten › Alle Funktionen: Übersicht über alles im Projekt (auch Arten ohne eigenen Editor).
-// Neue Datei für LightDeck Console (Apache-2.0). API: function.list/rename/duplicate/delete/start/stop.
+// Neue Datei für LightDeck Console (Apache-2.0). API: function.list/rename/path.set/duplicate/delete/start/stop.
 
 export const TYPE_NAMES = { Scene: 'Szene', Chaser: 'Ablauf', Sequence: 'Sequenz', RGBMatrix: 'RGB-Muster', EFX: 'Bewegung',
   Collection: 'Kollektion', Show: 'Show', Audio: 'Audio', Video: 'Video', Script: 'Skript', LineFader: 'Linienfader' };
@@ -15,6 +15,7 @@ export function mountFunctions(ctx, openEditor) {
   const box = $('#setupFn');
   box.innerHTML = `<div class="row"><input data-q placeholder="Suchen …" aria-label="Funktionen durchsuchen">
       <select data-type aria-label="Art"><option value="">alle Arten</option>${Object.entries(TYPE_NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+      <select data-folder aria-label="Ordner"></select><datalist id="fnFolders"></datalist>
       <span class="grow"></span><span class="muted small" data-info></span></div>
     <table class="fxtable fnall"><thead><tr><th>Art</th><th>Name</th><th>Ordner</th><th></th></tr></thead><tbody data-rows></tbody></table>`;
   const rows = box.querySelector('[data-rows]');
@@ -25,14 +26,21 @@ export function mountFunctions(ctx, openEditor) {
   }
   function render() {
     // nicht neu zeichnen, während ein Name bearbeitet wird
-    if (box.contains(document.activeElement) && document.activeElement.classList.contains('name')) return;
+    if (box.contains(document.activeElement) && /^(name|path)$/.test(document.activeElement.className)) return;
     const q = box.querySelector('[data-q]').value.trim().toLowerCase(), type = box.querySelector('[data-type]').value;
-    const shown = list.filter((f) => (!type || f.type === type) && (!q || f.name.toLowerCase().includes(q) || (f.path || '').toLowerCase().includes(q)))
-      .sort((a, b) => (TYPE_NAMES[a.type] || a.type).localeCompare(TYPE_NAMES[b.type] || b.type) || a.name.localeCompare(b.name, 'de'));
+    // Ordner (wie im Funktions-Manager von QLC+): Auswahl und Vorschläge aus allen vorhandenen Ordnern
+    const fsel = box.querySelector('[data-folder]'); const folder = fsel.value;
+    const folders = [...new Set(list.map((f) => f.path || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+    fsel.innerHTML = `<option value="">alle Ordner</option><option value="\u0000" ${folder === '\u0000' ? 'selected' : ''}>ohne Ordner</option>` +
+      folders.map((p) => `<option value="${esc(p)}" ${p === folder ? 'selected' : ''}>📁 ${esc(p)}</option>`).join('');
+    box.querySelector('#fnFolders').innerHTML = folders.map((p) => `<option value="${esc(p)}">`).join('');
+    const inFolder = (f) => !folder || (folder === '\u0000' ? !f.path : f.path === folder || (f.path || '').startsWith(folder + '/'));
+    const shown = list.filter((f) => (!type || f.type === type) && inFolder(f) && (!q || f.name.toLowerCase().includes(q) || (f.path || '').toLowerCase().includes(q)))
+      .sort((a, b) => (a.path || '').localeCompare(b.path || '', 'de') || (TYPE_NAMES[a.type] || a.type).localeCompare(TYPE_NAMES[b.type] || b.type) || a.name.localeCompare(b.name, 'de'));
     rows.innerHTML = shown.map((f) => `<tr data-id="${f.id}" class="${f.running ? 'run' : ''}">
       <td>${esc(TYPE_NAMES[f.type] || f.type)}</td>
       <td><input class="name" value="${esc(f.name)}" maxlength="60" aria-label="Name"></td>
-      <td class="muted small">${esc(f.path || '')}</td>
+      <td><input class="path" value="${esc(f.path || '')}" list="fnFolders" maxlength="120" placeholder="–" aria-label="Ordner" title="Ordner, Unterordner mit /"></td>
       <td class="nowrap"><button data-act="play" title="${f.running ? 'stoppen' : 'anspielen'}">${f.running ? '■' : '▶'}</button>
         ${EDITOR_OF[f.type] ? '<button data-act="edit" title="im Editor öffnen">✎</button>' : ''}
         <button data-act="dup" title="duplizieren">⧉</button><button data-act="del" title="löschen" class="danger">✕</button></td></tr>`).join('')
@@ -43,10 +51,16 @@ export function mountFunctions(ctx, openEditor) {
   }
   box.querySelector('[data-q]').addEventListener('input', render);
   box.querySelector('[data-type]').addEventListener('change', render);
+  box.querySelector('[data-folder]').addEventListener('change', render);
   rows.addEventListener('change', async (e) => {
-    if (!e.target.classList.contains('name')) return;
+    const isPath = e.target.classList.contains('path');
+    if (!isPath && !e.target.classList.contains('name')) return;
     const f = list.find((x) => x.id === Number(e.target.closest('tr').dataset.id)); if (!f) return;
-    try { await api.call('function.rename', { id: f.id, name: e.target.value.trim() }); } catch (err) { banner(err.message, 'bad'); }
+    try {
+      if (isPath) await api.call('function.path.set', { id: f.id, path: e.target.value.trim() });
+      else await api.call('function.rename', { id: f.id, name: e.target.value.trim() });
+    } catch (err) { banner(err.message, 'bad'); }
+    e.target.blur();
     load();
   });
   rows.addEventListener('click', async (e) => {

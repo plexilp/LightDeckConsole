@@ -492,12 +492,12 @@ Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Vir
 | | externe Eingänge (MIDI/Taster) auf Widgets | fehlt | 3 |
 | Geräte & Funktionen | Szene, Chaser, EFX, Sammlung, RGB-Matrix, Paletten, Gruppen | erledigt | – |
 | | **Sequenz** (Ablauf mit eigenen Werten je Schritt) | nur ansehen | 2 |
-| | **Ordner** für Funktionen | fehlt | 2 |
+| | **Ordner** für Funktionen | erledigt (Alle Funktionen: Ordner setzen, filtern) | 2 |
 | | Show (Zeitleiste), Skript, Audio, Video | fehlt | 3–4 |
 | | DMX-Ansicht (Kanalwerte je Gerät live) | erledigt (Live › Lampen › „Kanäle“) | 2 |
 | | 2D/3D-Ansicht | Bereich „Raum“ (Bühne 3D) | erledigt |
 | Einfaches Mischpult | alle Kanäle eines Universums als Fader | Kanaltest (16 je Seite) | 2 |
-| Eingänge/Ausgänge | Ausgang je Universe, **Art-Net/sACN-Einstellungen**, Eingangsprofile, Feedback, Durchleitung | Ausgang/Eingang wählen | 2 |
+| Eingänge/Ausgänge | Ausgang je Universe, **Art-Net/sACN-Einstellungen**, Eingangsprofile, Feedback, Durchleitung | Ausgang/Eingang wählen, Art-Net/sACN-Einstellungen erledigt; Eingangsprofile, Feedback, Durchleitung fehlen | 2 |
 | Zugang | (QLC+: optional Web-Passwort) | offen als Standard, Rollen, PINs, Konten | erledigt |
 
 Umsetzung jeweils mit API-v2-Methoden (Grundsatz 4.1: alles über QLC+), Browser-Test und Handy-Prüfung.

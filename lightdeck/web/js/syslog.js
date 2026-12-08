@@ -17,7 +17,7 @@ const WHAT = {
   'library.definition.store': 'Gerätedefinition gespeichert',
   'project.save': 'Projekt gespeichert', 'project.open': 'Projekt geöffnet', 'project.new': 'neues Projekt', 'project.import': 'Projekt importiert',
   'project.autostart.set': 'Start-Projekt gesetzt', 'project.undo': 'Rückgängig', 'project.redo': 'Wiederholen', 'project.extra.set': 'Layouts/Raum gespeichert',
-  'io.output.set': 'Ausgang geändert', 'io.output.params.set': 'Netzwerk-Ausgang eingestellt', 'io.input.set': 'Eingang geändert', 'io.universe.add': 'Universe angelegt', 'io.universe.rename': 'Universe umbenannt',
+  'io.output.set': 'Ausgang geändert', 'function.path.set': 'Ordner geändert', 'io.output.params.set': 'Netzwerk-Ausgang eingestellt', 'io.input.set': 'Eingang geändert', 'io.universe.add': 'Universe angelegt', 'io.universe.rename': 'Universe umbenannt',
   'engine.blackout.set': 'Blackout', 'engine.grandMaster.set': 'Master', 'engine.level.set': 'Helligkeit (Fader)',
   'engine.override.set': 'Schnellzugriff', 'engine.override.clear': 'Schnellzugriff freigegeben', 'system.restart': 'Neustart',
 };

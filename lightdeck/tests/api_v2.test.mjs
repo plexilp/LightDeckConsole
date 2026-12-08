@@ -738,6 +738,15 @@ await step('Duplizieren: Szene mit Werten kopieren, Name automatisch, Rückgäng
   await a.call('project.undo'); await sleep(300);
   assert.ok(!(await a.call('function.list')).result.some((f) => f.id === named.id), 'Rückgängig entfernt die Kopie');
   assert.strictEqual((await a.call('function.duplicate', { id: 9999 })).error.code, 'notfound');
+  // Ordner (wie im Funktions-Manager von QLC+): bereinigt, Rückgängig, im Export
+  const p1 = (await a.call('function.path.set', { id: sc.id, path: ' Gottesdienst / Advent// ' })).result;
+  assert.strictEqual(p1.path, 'Gottesdienst/Advent');
+  assert.strictEqual((await a.call('function.list')).result.find((f) => f.id === sc.id).path, 'Gottesdienst/Advent');
+  assert.match((await a.call('project.export')).result.xml, /Path="Gottesdienst\/Advent"/);
+  await a.call('project.undo'); await sleep(300);
+  assert.strictEqual((await a.call('function.list')).result.find((f) => f.id === sc.id).path, '', 'Rückgängig nimmt den Ordner zurück');
+  assert.strictEqual((await a.call('function.path.set', { id: sc.id, path: 'a/b/c/d/e' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('function.path.set', { id: 9999, path: 'x' })).error.code, 'notfound');
   await a.call('project.import', { xml: qxw }); await sleep(2000); // Testprojekt für die folgenden Schritte
 });
 
