@@ -123,10 +123,18 @@ lightdeck-update --stabil         # nur freigegebene Fassungen (--entwicklung: n
 
 ## 6. Lampen anschließen
 
-- **USB-DMX-Adapter** (z. B. Enttec Open DMX USB, Eurolite USB-DMX512 Pro) einstecken und in LightDeck unter
-  Einrichten › Ein-/Ausgänge für Universe 1 auswählen.
-- Unter Einrichten › Kanaltest eine Adresse hochziehen und prüfen, ob die Lampe reagiert.
-- **Art-Net/sACN** (Netzwerk-Knoten): ebenfalls unter Einrichten › Ein-/Ausgänge.
+1. **USB-DMX-Adapter** (z. B. Enttec DMX USB Pro, Enttec Open DMX, Eurolite USB-DMX512 Pro, DMXKing) in den Pi stecken,
+   das DMX-Kabel zur ersten Lampe.
+2. In LightDeck unter **Einrichten › Ein-/Ausgänge** bei „USB-DMX-Adapter“ auf **↻ Neu suchen** tippen. Der Adapter erscheint
+   mit Name und Seriennummer.
+3. Oben in der Tabelle bei **Universe 1** unter „Ausgang“ den Adapter wählen.
+4. Unter **Einrichten › Mischpult** Adresse 1 hochziehen: Reagiert die Lampe?
+   - **Nein?** Bei „USB-DMX-Adapter“ die **Art** umstellen und erneut probieren. Faustregel:
+     Enttec **DMX USB Pro** und DMXKing ultraDMX → „Pro RX/TX“ · Enttec **Open DMX** und günstige Adapter ohne Display → „Open TX“ ·
+     Eurolite USB-DMX512 PRO → „Eurolite“ · Enttec Pro Mk2 → „Pro Mk2“.
+   - Flackern bei „Open TX“? Die **Senderate** auf 30 Hz oder weniger stellen.
+   - Taucht der Adapter gar nicht auf: anderen USB-Anschluss probieren, Pi neu starten (Menü › Neustart).
+5. **Art-Net/sACN** (Netzwerk-Knoten statt USB): ebenfalls unter Einrichten › Ein-/Ausgänge, über ⚙ Ziel-IP und Universe einstellen.
 
 ## Wenn etwas nicht geht
 

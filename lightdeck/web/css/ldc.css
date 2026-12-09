@@ -520,3 +520,5 @@ a.btnlink { display: inline-block; padding: 6px 10px; border: 1px solid #2a2f3a;
 #ioRows input.uname { min-width: 8em; }
 #ioRows input.pass { width: auto; height: auto; min-height: 0; margin: 0 4px 0 0; }
 #ioRows label.small { display: inline-flex; align-items: center; margin-top: 4px; }
+
+.dmxusb { margin-top: 16px; } .dmxusb h3 { margin: 0 0 4px; font-size: 15px; }

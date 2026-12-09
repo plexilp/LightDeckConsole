@@ -835,6 +835,8 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.waitForFunction((k) => document.querySelectorAll('#ioRows tr[data-u]').length === k + 1, { timeout: T(5000) }, n);
   await setVal(`#ioRows tr[data-u="${n + 1}"] input.uname`, 'Empore');
   await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].name === 'Empore'), { timeout: T(5000), polling: 300 }, n);
+  // USB-DMX-Adapter: Abschnitt mit „Neu suchen“ ist da (Adapter selbst gibt es im Test nicht)
+  await page.waitForSelector('#ioDmxUsb #duRescan', { timeout: T(5000) });
   // Master: wirkt auf alle Kanäle – und zurück
   await page.select('#gmChannel', 'all');
   await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.grandMasterChannelMode === 'all'), { timeout: T(5000), polling: 300 });

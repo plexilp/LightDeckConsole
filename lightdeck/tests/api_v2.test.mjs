@@ -764,6 +764,16 @@ await step('Ein-/Ausgänge: Universes, Plugins, Ausgang setzen und entfernen, Un
     await a.call('io.output.set', { universe: 1, plugin: null });
   }
   assert.strictEqual((await a.call('io.output.params.set', { universe: 1, params: {} })).error.code, 'notfound');
+  // USB-DMX-Adapter (Plugin „DMX USB“): Liste, Arten, Neu suchen; ohne angeschlossenen Adapter kein Setzen
+  const du = (await a.call('io.dmxusb.get')).result;
+  assert.strictEqual(du.types.length, 9);
+  assert.ok(Array.isArray(du.adapters));
+  if (process.env.LDC_EXPECT_PLUGINS === '1') {
+    assert.strictEqual(du.available, true, 'Plugin DMX USB geladen');
+    assert.ok(Array.isArray((await a.call('io.dmxusb.rescan')).result.adapters), 'Neu suchen');
+    assert.strictEqual((await a.call('io.dmxusb.set', { serial: 'GIBTSNICHT', type: 1, frequency: 30 })).error.code, 'notfound');
+  }
+  assert.strictEqual((await a.call('io.dmxusb.set', { serial: 'X', type: 99, frequency: 30 })).error.code, du.available ? 'invalid' : 'notfound');
   // Durchleitung und Eingangsprofile
   assert.strictEqual((await a.call('io.universe.passthrough.set', { universe: 1, on: true })).result.universes[0].passthrough, true);
   assert.strictEqual((await a.call('io.universe.passthrough.set', { universe: 1, on: false })).result.universes[0].passthrough, false);

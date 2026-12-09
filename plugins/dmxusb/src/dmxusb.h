@@ -56,6 +56,17 @@ public:
     /** Get currently connected widgets (input & output) */
     QList <DMXUSBWidget*> widgets() const;
 
+    /** LightDeck Console: angeschlossene Adapter für die Weboberfläche (ohne den Qt-Widgets-Dialog):
+     *  [{ serial, name, vendor, type, frequency, outputs, inputs }] */
+    Q_INVOKABLE QVariantList ldcWidgets();
+
+    /** LightDeck Console: Art (DMXUSBWidget::Type) und Senderate (Hz, 1–60) eines Adapters setzen, dann neu einlesen.
+     *  Vorher alle Ausgänge dieses Plugins trennen (rescanWidgets() löscht die Adapter-Objekte). */
+    Q_INVOKABLE bool ldcConfigure(const QString &serial, int type, int frequency);
+
+    /** LightDeck Console: Adapter neu suchen (z. B. später eingesteckt). Vorher Ausgänge trennen, siehe ldcConfigure. */
+    Q_INVOKABLE bool ldcRescan() { rescanWidgets(); emit configurationChanged(); return true; }
+
 private:
     /** List of references to the discovered USB widgets */
     QList <DMXUSBWidget*> m_widgets;

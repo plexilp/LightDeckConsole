@@ -427,7 +427,41 @@ export function mountSetup(ctx) {
     const u = Number(b.closest('tr[data-u]').dataset.u);
     ioOpen = ioOpen === u ? null : u; loadIo();
   });
+  // USB-DMX-Adapter (Plugin „DMX USB“): Art und Senderate wie im Einstellungsdialog von QLC+
+  const ADAPTER_HINT = 'Enttec DMX USB Pro und DMXKing ultraDMX: „Pro RX/TX“ · Enttec Pro Mk2: „Pro Mk2“ · DMXKing Ultra Pro: „Ultra Pro“ · '
+    + 'Enttec Open DMX und günstige FTDI-Adapter: „Open TX“ · Eurolite USB-DMX512 PRO: „Eurolite“ · DMX4ALL: „DMX4ALL“. '
+    + 'Andere Adapter (uDMX, Peperoni, Velleman …) erkennt QLC+ selbst.';
+  async function loadDmxUsb() {
+    const box = $('#ioDmxUsb');
+    try {
+      const d = await api.call('io.dmxusb.get');
+      const admin = api.can('admin');
+      box.innerHTML = `<h3>USB-DMX-Adapter</h3>
+        ${d.adapters.length ? `<table class="fxtable"><thead><tr><th>Adapter</th><th>Art</th><th>Senderate</th></tr></thead><tbody>
+          ${d.adapters.map((x) => `<tr data-serial="${esc(x.serial)}"><td>${esc(x.name)}<br><small class="muted">${esc(x.vendor || '')} · ${esc(x.serial)}</small></td>
+            <td><select class="dutype" ${admin ? '' : 'disabled'}>${d.types.map((t) => `<option value="${t.type}" ${t.type === x.type ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>
+            <td><input class="dufreq tiny" type="number" min="1" max="60" value="${x.frequency}" ${admin ? '' : 'disabled'}> Hz</td></tr>`).join('')}</tbody></table>`
+          : `<p class="muted small">${d.available ? 'Kein USB-DMX-Adapter erkannt – einstecken und „Neu suchen“.' : 'Das Plugin für USB-DMX-Adapter ist in diesem Build nicht vorhanden.'}</p>`}
+        <div class="row"><button type="button" id="duRescan" ${admin && d.available ? '' : 'disabled'}>↻ Neu suchen</button></div>
+        <p class="muted small">Nach dem Einstecken „Neu suchen“, danach oben beim Universe den Adapter als Ausgang wählen.
+          Leuchtet nichts, die Art des Adapters ändern: ${ADAPTER_HINT}</p>`;
+    } catch (e) { box.innerHTML = ''; }
+  }
+  $('#ioDmxUsb').addEventListener('change', async (e) => {
+    const tr = e.target.closest('tr[data-serial]'); if (!tr) return;
+    try {
+      const r = await api.call('io.dmxusb.set', { serial: tr.dataset.serial, type: Number(tr.querySelector('.dutype').value), frequency: Number(tr.querySelector('.dufreq').value) || 30 });
+      banner(`Adapter umgestellt${r.reconnected ? ' – Ausgang wieder verbunden' : ''}.`); setTimeout(() => banner(''), 3000);
+    } catch (err) { banner(err.message, 'bad'); }
+    loadIo();
+  });
+  $('#ioDmxUsb').addEventListener('click', async (e) => {
+    if (e.target.id !== 'duRescan') return;
+    try { const r = await api.call('io.dmxusb.rescan'); banner(`${r.adapters.length} USB-DMX-Adapter gefunden.`); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
+    loadIo();
+  });
   async function loadIo() {
+    loadDmxUsb();
     try {
       io = await api.call('io.get');
       const admin = api.can('admin');

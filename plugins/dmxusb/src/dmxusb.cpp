@@ -24,6 +24,7 @@
 
 #include "dmxusbconfig.h"
 #include "dmxusbwidget.h"
+#include "dmxinterface.h"
 #include "enttecdmxusbpro.h"
 #include "enttecdmxusbopen.h"
 #include "euroliteusbdmxpro.h"
@@ -88,6 +89,43 @@ bool DMXUSB::rescanWidgets()
 QList <DMXUSBWidget*> DMXUSB::widgets() const
 {
     return m_widgets;
+}
+
+QVariantList DMXUSB::ldcWidgets()
+{
+    QVariantList list;
+    foreach (DMXUSBWidget *w, m_widgets)
+    {
+        QVariantMap m;
+        m["serial"] = w->serial();
+        m["name"] = w->name();
+        m["vendor"] = w->vendor();
+        m["type"] = int(w->type());
+        m["frequency"] = w->outputFrequency();
+        m["outputs"] = w->outputsNumber();
+        m["inputs"] = w->inputsNumber();
+        list.append(m);
+    }
+    return list;
+}
+
+bool DMXUSB::ldcConfigure(const QString &serial, int type, int frequency)
+{
+    bool found = false;
+    foreach (DMXUSBWidget *w, m_widgets)
+        if (w->serial() == serial)
+            found = true;
+    if (!found || type < DMXUSBWidget::ProRXTX || type > DMXUSBWidget::USBDMXLegacy || frequency < 1 || frequency > 60)
+        return false;
+    QMap<QString, QVariant> types(DMXInterface::typeMap());
+    types[serial] = type;
+    DMXInterface::storeTypeMap(types);
+    QMap<QString, QVariant> freqs(DMXInterface::frequencyMap());
+    freqs[serial] = frequency;
+    DMXInterface::storeFrequencyMap(freqs);
+    rescanWidgets();
+    emit configurationChanged();
+    return true;
 }
 
 /****************************************************************************

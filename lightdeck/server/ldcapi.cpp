@@ -487,7 +487,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
-        { "io.get", Technician }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
+        { "io.get", Technician }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician },
@@ -510,7 +510,7 @@ QStringList LdcApi::methodNames() const
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
-                        "io.get", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
+                        "io.get", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set", "project.autosave.set" };
 }
@@ -1569,6 +1569,69 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         broadcast("engine", "io.changed", QJsonValue::Null);
         QString ec, em;
         return dispatchIo("io.get", QJsonObject(), ec, em);
+    }
+    if (method == "io.dmxusb.get" || method == "io.dmxusb.set" || method == "io.dmxusb.rescan")
+    {
+        // USB-DMX-Adapter (Plugin „DMX USB“): Art und Senderate – wie der Einstellungsdialog des Plugins in QLC+
+        static const QStringList typeNames{ "Pro RX/TX", "Open TX", "Open RX", "Pro Mk2", "Ultra Pro", "DMX4ALL", "Vince TX", "Eurolite",
+                                            "usbdmx.com (alt)" };
+        QLCIOPlugin *plugin = m_doc->ioPluginCache()->plugin(QStringLiteral("DMX USB"));
+        auto listJson = [&]() {
+            QJsonArray list;
+            QVariantList ws;
+            if (plugin)
+                QMetaObject::invokeMethod(plugin, "ldcWidgets", Qt::DirectConnection, Q_RETURN_ARG(QVariantList, ws));
+            for (const QVariant &v : ws)
+            {
+                QJsonObject o = QJsonObject::fromVariantMap(v.toMap());
+                o.insert("typeName", typeNames.value(o.value("type").toInt()));
+                list.append(o);
+            }
+            QJsonArray types;
+            for (int i = 0; i < typeNames.size(); i++)
+                types.append(QJsonObject{ { "type", i }, { "name", typeNames.at(i) } });
+            return QJsonObject{ { "available", plugin != nullptr }, { "adapters", list }, { "types", types } };
+        };
+        if (method == "io.dmxusb.get")
+            return listJson();
+        if (plugin == nullptr)
+            return fail("notfound", "Das Plugin „DMX USB“ ist nicht vorhanden");
+        const bool rescan = method == "io.dmxusb.rescan";
+        const QString serial = params.value("serial").toString();
+        const int type = params.value("type").toInt(-1), freq = params.value("frequency").toInt(30);
+        if (!rescan && (serial.isEmpty() || type < 0 || type >= typeNames.size() || freq < 1 || freq > 60))
+            return fail("invalid", "\"serial\", \"type\" (0–8) und \"frequency\" (1–60 Hz) angeben");
+        // Ausgänge dieses Plugins trennen (das Plugin legt seine Adapter beim Neu-Einlesen neu an), danach wieder verbinden
+        QList<QPair<int, quint32>> patched;
+        for (int u = 0; u < int(io->universesCount()); u++)
+        {
+            Universe *uni = io->universe(quint32(u));
+            const OutputPatch *op = uni && uni->outputPatchesCount() ? uni->outputPatch(0) : nullptr;
+            if (op && op->isPatched() && op->pluginName() == plugin->name())
+            {
+                patched.append({ u, op->output() });
+                io->setOutputPatch(quint32(u), KOutputNone, "", "", QLCIOPlugin::invalidLine(), false, 0);
+            }
+        }
+        bool ok = false;
+        if (rescan)
+            QMetaObject::invokeMethod(plugin, "ldcRescan", Qt::DirectConnection, Q_RETURN_ARG(bool, ok));
+        else
+            QMetaObject::invokeMethod(plugin, "ldcConfigure", Qt::DirectConnection, Q_RETURN_ARG(bool, ok),
+                                      Q_ARG(QString, serial), Q_ARG(int, type), Q_ARG(int, freq));
+        int restored = 0;
+        const QStringList lines = io->pluginOutputs(plugin->name());
+        for (const auto &p : patched)
+            if (int(p.second) < lines.size() && io->setOutputPatch(quint32(p.first), plugin->name(), "", "", p.second, false, 0))
+                restored++;
+        io->saveDefaults();
+        m_doc->setModified();
+        broadcast("engine", "io.changed", QJsonValue::Null);
+        if (!ok)
+            return fail("notfound", "Adapter nicht gefunden – angeschlossen? (Seriennummer " + serial + ")");
+        QJsonObject out = listJson();
+        out.insert("reconnected", restored);
+        return out;
     }
     if (method == "io.universe.passthrough.set")
     {
