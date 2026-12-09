@@ -528,3 +528,33 @@ a.btnlink { display: inline-block; padding: 6px 10px; border: 1px solid #2a2f3a;
 #tMenu.hasdot::after { content: ''; position: absolute; top: 4px; right: 4px; width: 8px; height: 8px; border-radius: 50%; background: #ff4d4d; }
 .upbody table.kv td { padding: 4px 10px 4px 0; vertical-align: top; }
 .upbody .bad { color: #ff7b7b; }
+
+/* Kontextmenü (Rechtsklick/langes Drücken auf ein Element) */
+.ctxmenu { position: fixed; z-index: 1000; min-width: 220px; background: #151a24; border: 1px solid #2a2f3a; border-radius: 10px;
+  padding: 4px; box-shadow: 0 8px 24px rgba(0,0,0,.5); display: flex; flex-direction: column; }
+.ctxmenu[hidden] { display: none; }
+.ctxmenu button { text-align: left; background: transparent; border: 0; padding: 9px 12px; border-radius: 6px; color: inherit; font-size: 14px; }
+.ctxmenu button:hover, .ctxmenu button:focus { background: #222a38; outline: none; }
+.ctxmenu button.danger { color: #ff7b7b; }
+.pad { position: relative; }
+kbd.padkey { position: absolute; right: 6px; bottom: 6px; font: 600 11px/1 ui-monospace, monospace; padding: 3px 5px; border-radius: 4px;
+  background: rgba(255,255,255,.12); color: inherit; pointer-events: none; }
+/* „ungespeichert“ als Knopf */
+button.unsaved { background: transparent; border: 1px solid rgba(255,207,106,.5); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+button.unsaved:hover { background: rgba(255,207,106,.12); }
+/* neue Layout-Elemente */
+.widget.waction.blackout.on { background: #3a0d0d; border-color: #ff4d4d; }
+.widget.wslider { display: flex; flex-direction: column; align-items: center; }
+.widget .wvslider { writing-mode: vertical-lr; direction: rtl; flex: 1; min-height: 90px; width: 36px; }
+.widget .wval { font-variant-numeric: tabular-nums; font-size: 13px; }
+.widget .wmeters { display: flex; gap: 4px; align-items: flex-end; height: 48px; margin: 6px 0; }
+.widget .wmeters i { width: 14px; height: 0; background: linear-gradient(#ff4d4d, var(--accent) 40%, #2fbf71); border-radius: 2px; transition: height .1s; }
+.widget.waudio.on { border-color: var(--accent); }
+.widget .wpresets { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 6px; }
+/* Anordnen per Ziehen (Bearbeiten-Modus) */
+body.editing #pads .pad, body.editing #pads .plabel { touch-action: none; }
+#pads .dragging { opacity: .85; z-index: 50; box-shadow: 0 10px 28px rgba(0,0,0,.55); pointer-events: none; transition: none; }
+#pads .droptarget { box-shadow: inset 4px 0 0 var(--accent); }
+#pads .droptarget.after { box-shadow: inset -4px 0 0 var(--accent); }
+#pads .plabel.droptarget { box-shadow: inset 0 3px 0 var(--accent); }
+#pads .plabel.droptarget.after { box-shadow: inset 0 -3px 0 var(--accent); }

@@ -56,12 +56,16 @@ export function mountSetup(ctx) {
   const shows = mountShows(ctx);
   const scripts = mountScripts(ctx);
   const media = mountMedia(ctx);
-  const fnAll = mountFunctions(ctx, (type, id) => {
+  // eine Funktion im passenden Editor öffnen (aus „Alle Funktionen“ und aus dem Kontextmenü im Bereich „Bedienen“)
+  function openEditor(type, id) {
     const target = EDITOR_OF[type];
     if (target === 'cue') { window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })); document.querySelector('#areas button[data-area="cue"]')?.click(); return; }
+    document.querySelector('#areas button[data-area="setup"]')?.click();
+    if (!target) { showSub('fn'); return; }
     ({ scenes, matrix, efx, coll, show: shows, script: scripts })[target]?.select(id);
     showSub(target);
-  });
+  }
+  const fnAll = mountFunctions(ctx, openEditor);
 
   async function load() {
     try {
@@ -516,6 +520,8 @@ export function mountSetup(ctx) {
     show() { showSub(sub); },
     /** Unterbereich wählen (z. B. aus „Erste Schritte“) */
     showSub,
+    /** Funktion (QLC+-Typ und -ID) im passenden Editor öffnen */
+    openEditor,
     /** Bereich verlassen: Kanaltest und Paletten-Vorschau freigeben */
     hide() { dmx.hide(); pal.hide(); },
     refresh() { if (!$('#areaSetup').hidden) showSub(sub); },

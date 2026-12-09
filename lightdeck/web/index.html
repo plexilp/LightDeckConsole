@@ -15,7 +15,7 @@
 </head>
 <body>
   <header>
-    <div class="brand"><span class="dot" id="conn"></span><b>LightDeck</b><span id="connText" class="muted"></span><span id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – ☰ › Projekt speichern">● ungespeichert</span></div>
+    <div class="brand"><span class="dot" id="conn"></span><b>LightDeck</b><span id="connText" class="muted"></span><button type="button" id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – antippen zum Speichern">● ungespeichert – speichern</button></div>
     <nav class="areas" id="areas" aria-label="Bereiche">
       <button data-area="play" class="on">Bedienen</button>
       <button data-area="cue">Ablauf</button>
@@ -60,6 +60,7 @@
       <span class="muted small" id="aboutLine"></span>
     </div>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
+    <div id="ctxMenu" class="ctxmenu" role="menu" hidden></div>
   </header>
   <form id="cmdBar" class="cmdbar" hidden autocomplete="off">
     <input id="cmdText" placeholder="Befehl, z. B. „Gottesdienst an“, „Master auf 50 Prozent“, „Fader Altar 70“, „alles aus“" aria-label="Befehl">
@@ -84,7 +85,7 @@
     <button data-e="copyLayout">Layout kopieren</button>
     <button data-e="delLayout" class="danger">Layout löschen</button>
     <span class="grow"></span>
-    <span class="hint">Button antippen = bearbeiten</span>
+    <span class="hint">Antippen = bearbeiten · ziehen = verschieben · Rechtsklick/lange drücken = Menü</span>
     <button data-e="done" class="primary">✓ Fertig</button>
   </div>
 

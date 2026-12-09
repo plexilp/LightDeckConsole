@@ -1,6 +1,7 @@
 // LightDeck Console – weitere Elemente für Layouts (wie in der Virtuellen Konsole von QLC+):
 //   Solo-Gruppe (nur eine Funktion gleichzeitig), XY-Feld (Pan/Tilt), RGB-Muster (Animation), Ablauf (Cue-Liste), Uhr,
-//   Tempo (Tippen/BPM wie „Geschwindigkeit“).
+//   Tempo (Tippen/BPM wie „Geschwindigkeit“), Blackout-/Alles-aus-Knopf, Master und Submaster (Regler), Licht nach Musik.
+// Tasten: je Layout eine Zuordnung Taste → Element (layout.keys), wie „Taste“ an den Elementen der Virtuellen Konsole.
 // Neue Datei für LightDeck Console (Apache-2.0). Alles geht über die API v2 an QLC+ (Konzept 4.1).
 // Die Layouts selbst normalisiert sim/layouts.js (DMX Simulator, unverändert) – es kennt diese Arten nicht. Deshalb werden sie
 // hier vorher herausgenommen, geprüft und an derselben Stelle wieder eingesetzt (normLayouts).
@@ -12,7 +13,15 @@ export const WIDGET_TYPES = {
   cue: { label: 'Ablauf', hint: 'Cue-Liste mit Weiter/Zurück im Pult', size: 'b' },
   clock: { label: 'Uhr', hint: 'Uhrzeit, Stoppuhr oder Countdown', size: 'w' },
   tempo: { label: 'Tempo', hint: 'im Takt tippen – Abläufe, Lauflichter und Muster laufen mit (BPM)', size: 'w' },
+  action: { label: 'Blackout / Alles aus', hint: 'Knopf für Blackout oder „alles aus“ (wie in der Virtuellen Konsole)', size: 's' },
+  master: { label: 'Master-Regler', hint: 'Grand Master als Regler im Layout', size: 't' },
+  submaster: { label: 'Submaster', hint: 'Regler, der alles auf dieser Seite gemeinsam dimmt', size: 't' },
+  audio: { label: 'Licht nach Musik', hint: 'an/aus und Pegelanzeige (Regeln unter Einrichten › Audio & Video)', size: 'w' },
 };
+/** Elemente, die eine Taste bekommen können (Knöpfe) */
+export const KEYABLE = ['fn', 'action', 'tempo', 'cue', 'solo'];
+/** Tasten, die LightDeck selbst belegt (Leertaste = alles aus, B, S, V, /, Ziffern 0–9) */
+export const RESERVED_KEYS = [' ', 'b', 's', 'v', '/', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const TEMPO_TYPES = ['chaser', 'sequence', 'matrix', 'efx'];
 const SIZE_OK = ['s', 'w', 't', 'b'];
 const COLORS = ['#ff0000', '#ff7a00', '#ffd400', '#00d000', '#00e5ff', '#0040ff', '#8a2be2', '#ff00c8', '#ffc985', '#ffffff'];
@@ -27,7 +36,12 @@ export function normalizeWidget(it) {
   const ids = (a) => (Array.isArray(a) ? a.map(String).slice(0, 64) : []);
   const base = { id: String(it.id || uid()), type: it.type, label: String(it.label || '').slice(0, 40), size: SIZE_OK.includes(it.size) ? it.size : WIDGET_TYPES[it.type].size };
   if (it.type === 'solo') return { ...base, fns: ids(it.fns) };
-  if (it.type === 'xy') return { ...base, fixtures: ids(it.fixtures), groups: ids(it.groups) };
+  if (it.type === 'xy') return { ...base, fixtures: ids(it.fixtures), groups: ids(it.groups),
+    presets: (Array.isArray(it.presets) ? it.presets : []).slice(0, 12).map((p, i) => ({ name: String(p?.name || 'P' + (i + 1)).slice(0, 12),
+      x: Math.max(0, Math.min(1, Number(p?.x) || 0)), y: Math.max(0, Math.min(1, Number(p?.y) || 0)) })) };
+  if (it.type === 'action') return { ...base, mode: it.mode === 'stopall' ? 'stopall' : 'blackout' };
+  if (it.type === 'master' || it.type === 'audio') return base;
+  if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
   if (it.type === 'matrix' || it.type === 'cue') return { ...base, fn: String(it.fn || '') };
   if (it.type === 'tempo') return { ...base, fns: ids(it.fns), bpm: Math.round(Math.max(1, Math.min(1200, Number(it.bpm) || 120)) * 10) / 10 };
   if (it.type === 'clock') return { ...base, mode: ['time', 'stopwatch', 'countdown'].includes(it.mode) ? it.mode : 'time', minutes: Math.max(1, Math.min(600, Number(it.minutes) || 5)) };
@@ -52,6 +66,17 @@ export function normLayouts(list, simNormalize) {
   }));
   const out = simNormalize(copy);
   for (const l of out) for (const p of l.pages) p.items = p.items.map((it) => (it.type === 'label' && kept.has(it.text) ? kept.get(it.text) : it));
+  // Tasten je Layout (die Normalisierung aus dem Simulator kennt sie nicht): nur einzelne Zeichen, nur vorhandene Elemente
+  for (const l of out) {
+    const src = (Array.isArray(list) ? list : []).find((x) => x?.id === l.id)?.keys;
+    const items = new Set(l.pages.flatMap((p) => p.items.map((it) => it.id)));
+    const keys = {};
+    for (const [id, k] of Object.entries(src && typeof src === 'object' ? src : {})) {
+      const key = String(k || '').toLowerCase();
+      if (items.has(id) && key.length === 1 && !RESERVED_KEYS.includes(key)) keys[id] = key;
+    }
+    if (Object.keys(keys).length) l.keys = keys;
+  }
   return out;
 }
 
@@ -85,7 +110,8 @@ export function mountWidgets(ctx) {
     if (it.type === 'xy') {
       const p = xyPos.get(it.id) || { x: 0.5, y: 0.5 };
       return `<div class="pad widget xy ${it.size}" data-item="${it.id}">${head('XY-Feld', title(it), '<button class="wmini" data-xyrel title="Freigeben">frei</button>')}
-        <div class="xyarea"><span class="xycross"></span><span class="xydot" style="left:${p.x * 100}%;top:${p.y * 100}%"></span></div></div>`;
+        <div class="xyarea"><span class="xycross"></span><span class="xydot" style="left:${p.x * 100}%;top:${p.y * 100}%"></span></div>
+        <div class="wpresets">${it.presets.map((q, i) => `<button class="wmini" data-xypre="${i}" title="Position ${esc(q.name)}">${esc(q.name)}</button>`).join('')}<button class="wmini" data-xysave title="aktuelle Position merken">＋</button></div></div>`;
     }
     if (it.type === 'matrix') {
       const f = fn(it.fn);
@@ -107,6 +133,22 @@ export function mountWidgets(ctx) {
         <div class="wrow"><button class="wbtn" data-tempo="half" title="halb so schnell">½</button><button class="wbtn" data-tempo="-" title="langsamer">−</button>
           <button class="wbtn go wtap" data-tempo="tap">Tippen</button>
           <button class="wbtn" data-tempo="+" title="schneller">+</button><button class="wbtn" data-tempo="double" title="doppelt so schnell">×2</button></div></div>`;
+    }
+    if (it.type === 'action') {
+      const bo = it.mode === 'blackout';
+      return `<div class="pad widget waction ${bo ? 'blackout' : 'stopall'} ${it.size}" data-item="${it.id}">${head(bo ? 'Blackout' : 'Alles aus', esc(it.label || (bo ? 'Blackout' : 'Alles aus')))}
+        <span class="state"></span></div>`;
+    }
+    if (it.type === 'master' || it.type === 'submaster') {
+      const m = it.type === 'master';
+      return `<div class="pad widget wslider ${it.size}" data-item="${it.id}">${head(m ? 'Master' : 'Submaster', esc(it.label || (m ? 'Master' : 'diese Seite')))}
+        <input type="range" class="wvslider" min="0" max="100" value="${m ? Math.round((st.gm ?? 255) / 2.55) : it.value}" data-wslider aria-label="${m ? 'Master' : 'Submaster'}">
+        <span class="wval">${m ? Math.round((st.gm ?? 255) / 2.55) : it.value} %</span></div>`;
+    }
+    if (it.type === 'audio') {
+      return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head('Licht nach Musik', esc(it.label || ''))}
+        <div class="wmeters">${Array.from({ length: 5 }, (_, i) => `<i data-wm="${i}"></i>`).join('')}</div>
+        <button class="wbtn" data-audio>an/aus</button></div>`;
     }
     if (it.type === 'clock') {
       const name = { time: 'Uhr', stopwatch: 'Stoppuhr', countdown: 'Countdown' }[it.mode];
@@ -153,6 +195,12 @@ export function mountWidgets(ctx) {
         el.classList.toggle('on', !!c.running);
       }
       if (it.type === 'clock') tickClock(it, el);
+      if (it.type === 'action') el.classList.toggle('on', it.mode === 'blackout' && !!st.blackout);
+      if (it.type === 'master') {
+        const r = el.querySelector('[data-wslider]'); const v = Math.round((st.gm ?? 255) / 2.55);
+        if (document.activeElement !== r) { r.value = v; el.querySelector('.wval').textContent = v + ' %'; }
+      }
+      if (it.type === 'audio') el.classList.toggle('on', !!audioCfg?.enabled);
     }
   }
   async function fillAlgos(sel, qid) {
@@ -173,6 +221,14 @@ export function mountWidgets(ctx) {
     el.querySelector('.wtime').textContent = txt;
   }
   setInterval(() => { for (const it of (ctx.curPage()?.items || []).filter((x) => x.type === 'clock')) { const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"]`); if (el) tickClock(it, el); } }, 500);
+  // Licht nach Musik: Zustand und Pegel
+  let audioCfg = null;
+  const loadAudio = () => api.call('project.extra.get', { key: 'audioTriggers' }).then((r) => { audioCfg = r.value || null; update(); }).catch(() => {});
+  api.on('hello', () => { loadAudio(); api.subscribe(['audio']).catch(() => {}); });
+  api.on('project.extra', (d) => { if (!d.key || d.key === 'audioTriggers') loadAudio(); });
+  api.on('audio.levels', (d) => {
+    for (const el of document.querySelectorAll('.widget.waudio')) d.levels.slice(0, 5).forEach((v, i) => { const m = el.querySelector(`[data-wm="${i}"]`); if (m) m.style.height = (v / 2.55) + '%'; });
+  });
   api.on('cue.state', (d) => { const c = cueCache.get(d.id); if (c) { c.running = d.running; c.step = d.step; update(); } });
   api.on('function.changed', (d) => { matrixCache.delete(d.id); if (cueCache.has(d.id)) loadCue(d.id).then(update); });
 
@@ -196,6 +252,14 @@ export function mountWidgets(ctx) {
       }
       if (it.type === 'xy') {
         if (t.closest('[data-xyrel]')) { if (need()) { await api.call('engine.override.clear', { key: 'xy-' + it.id }); } return; }
+        const pre = t.closest('[data-xypre]');
+        if (pre) { if (!need()) return; const q = it.presets[Number(pre.dataset.xypre)]; if (q) xyGoto(it, t.closest('.widget'), q.x, q.y); return; }
+        if (t.closest('[data-xysave]')) {
+          if (!need()) return;
+          const p = xyPos.get(it.id); if (!p) { banner('Erst im Feld eine Position wählen, dann „＋“.', 'bad'); return; }
+          if (it.presets.length >= 12) { banner('Höchstens 12 Positionen – im Bearbeiten-Dialog löschen.', 'bad'); return; }
+          it.presets.push({ name: 'P' + (it.presets.length + 1), x: p.x, y: p.y }); ctx.saveLayouts(); ctx.buildPads(); return;
+        }
         const area = t.closest('.xyarea'); if (!area || !need()) return;
         xyDrag = { it, area }; area.setPointerCapture?.(e.pointerId); xyMove(e); ctx.wake?.(); return;
       }
@@ -236,6 +300,13 @@ export function mountWidgets(ctx) {
         await applyTempo(it);
         return;
       }
+      if (it.type === 'action') { if (!need()) return; await runAction(it); return; }
+      if (it.type === 'audio') {
+        if (!t.closest('[data-audio]') || !need()) return;
+        if (!audioCfg?.bars?.length) { banner('Noch keine Regeln – unter Einrichten › Audio & Video › Licht nach Musik anlegen.', 'bad'); return; }
+        await api.call('project.extra.set', { key: 'audioTriggers', value: { ...audioCfg, enabled: !audioCfg.enabled } });
+        return;
+      }
       if (it.type === 'clock') {
         const a = t.closest('[data-clk]')?.dataset.clk; if (!a) return;
         const c = clocks.get(it.id) || { acc: 0, start: 0, running: false };
@@ -270,6 +341,56 @@ export function mountWidgets(ctx) {
     clearTimeout(lvTimer);
     lvTimer = setTimeout(() => api.call('function.intensity.set', { id: f.qlcFid, value: e.target.value / 100 }).catch((err) => banner(err.message, 'bad')), 60);
   });
+
+  async function runAction(it) {
+    if (it.mode === 'blackout') await api.call('engine.blackout.set', { on: !st.blackout });
+    else await api.call('function.stopAll');
+  }
+  // Master/Submaster: Regler (input), höchstens ~20 Befehle je Sekunde
+  const slSend = new Map();
+  document.addEventListener('input', (e) => {
+    if (!e.target.matches?.('.widget.wslider [data-wslider]')) return;
+    const el = e.target.closest('.widget'); const it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item); if (!it || !ctx.canOperate()) return;
+    const v = Number(e.target.value); el.querySelector('.wval').textContent = v + ' %';
+    const s = slSend.get(it.id) || { last: 0, timer: null };
+    clearTimeout(s.timer);
+    const go = () => {
+      s.last = performance.now();
+      if (it.type === 'master') api.call('engine.grandMaster.set', { value: Math.round(v * 2.55) }).catch((err) => banner(err.message, 'bad'));
+      else submaster(it, v);
+    };
+    if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
+    slSend.set(it.id, s);
+  });
+  // Submaster: alle Funktionen auf dieser Seite (Knöpfe, Fader, RGB-Muster, Abläufe, Solo-Gruppen, Tempo) gemeinsam dimmen
+  let subSave = null;
+  function submaster(it, v) {
+    it.value = v; clearTimeout(subSave); subSave = setTimeout(() => ctx.saveLayouts(), 1500);
+    const ids = new Set();
+    for (const x of ctx.curPage()?.items || []) for (const id of [x.fn, ...(x.fns || [])]) { const f = id && fn(id); if (f) ids.add(f.qlcFid); }
+    for (const q of ids) { st.intensity[q] = v / 100; api.call('function.intensity.set', { id: q, value: v / 100 }).catch(() => {}); }
+  }
+  function xyGoto(it, el, x, y) {
+    const area = el.querySelector('.xyarea'); const r = area.getBoundingClientRect();
+    xyDrag = { it, area }; xyMove({ clientX: r.left + x * r.width, clientY: r.top + y * r.height }); xyDrag = null;
+  }
+  /** Taste gedrückt (down) bzw. losgelassen: Elemente mit eigener Bedienung */
+  async function key(it, down) {
+    if (!down) return;
+    try {
+      if (it.type === 'action') { if (need()) await runAction(it); }
+      else if (it.type === 'tempo') { const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"] [data-tempo="tap"]`); if (el) await pointerdown({ target: el }, el.closest('.widget'), it); }
+      else if (it.type === 'cue') { const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"] [data-cue="go"]`); if (el) await pointerdown({ target: el }, el.closest('.widget'), it); }
+      else if (it.type === 'solo') {
+        // Solo-Gruppe: Taste schaltet zur nächsten Szene der Gruppe weiter
+        const ids = it.fns.filter((id) => fn(id)); if (!ids.length || !need()) return;
+        const cur = ids.findIndex((id) => st.running[fn(id).qlcFid]);
+        const next = fn(ids[(cur + 1) % ids.length]);
+        const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"] [data-solo="${CSS.escape(next.id)}"]`);
+        if (el) await pointerdown({ target: el }, el.closest('.widget'), it);
+      }
+    } catch (err) { banner(err.message, 'bad'); }
+  }
 
   // XY: Pan/Tilt der gewählten Lampen (16 Bit, wenn die Lampe Feinkanäle hat) mit Vorrang vor Szenen setzen
   function xyFixtures(it) {
@@ -331,6 +452,12 @@ export function mountWidgets(ctx) {
     if (it.type === 'tempo') body += `<p class="small muted">Abläufe, RGB-Muster und Bewegungen, die im Takt laufen sollen (ein Schritt = ein Schlag, eine Bewegung = 4 Schläge; Schritte „bis Weiter“ bleiben):</p>
       <div class="pick">${checks(st.show.functions.filter((f) => TEMPO_TYPES.includes(f.type)), it.fns, 'data-wfns')}</div>
       <label>BPM <input type="number" data-wf="bpm" min="5" max="1200" step="0.1" value="${it.bpm}"></label>`;
+    if (it.type === 'action') body += `<label>Knopf <select data-wf="mode"><option value="blackout" ${it.mode === 'blackout' ? 'selected' : ''}>Blackout (an/aus)</option>
+      <option value="stopall" ${it.mode === 'stopall' ? 'selected' : ''}>Alles aus</option></select></label>`;
+    if (it.type === 'xy' && it.presets.length) body += `<p class="small muted">Gemerkte Positionen (Haken weg = löschen):</p><div class="pick">${it.presets.map((q, i) =>
+      `<label><input type="checkbox" data-wpre="${i}" checked> <input class="tiny" data-wprename="${i}" value="${esc(q.name)}" maxlength="12"></label>`).join('')}</div>`;
+    if (it.type === 'submaster') body += '<p class="small muted">Dimmt alle Funktionen auf dieser Seite gemeinsam (Knöpfe, Fader, Muster, Abläufe).</p>';
+    if (it.type === 'audio') body += '<p class="small muted">Schaltet „Licht nach Musik“ an und aus und zeigt die Pegel. Die Regeln (welches Band welche Szene startet) stehen unter Einrichten › Audio &amp; Video.</p>';
     if (it.type === 'clock') body += `<label>Art <select data-wf="mode">${[['time', 'Uhrzeit'], ['stopwatch', 'Stoppuhr'], ['countdown', 'Countdown']].map(([k, v]) => `<option value="${k}" ${it.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>Countdown-Minuten <input type="number" data-wf="minutes" min="1" max="600" value="${it.minutes}"></label>`;
     $('#wdTitle').textContent = WIDGET_TYPES[it.type].label;
@@ -342,7 +469,11 @@ export function mountWidgets(ctx) {
     const box = $('#wdBody');
     for (const el of box.querySelectorAll('[data-wf]')) edit[el.dataset.wf] = el.type === 'number' ? Number(el.value) : el.value;
     if (edit.type === 'solo' || edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
-    if (edit.type === 'xy') { edit.fixtures = [...box.querySelectorAll('[data-wfx]:checked')].map((i) => i.value); edit.groups = [...box.querySelectorAll('[data-wgr]:checked')].map((i) => i.value); }
+    if (edit.type === 'xy') {
+      edit.fixtures = [...box.querySelectorAll('[data-wfx]:checked')].map((i) => i.value); edit.groups = [...box.querySelectorAll('[data-wgr]:checked')].map((i) => i.value);
+      edit.presets = edit.presets.map((q, i) => ({ ...q, name: box.querySelector(`[data-wprename="${i}"]`)?.value.trim() || q.name, keep: !!box.querySelector(`[data-wpre="${i}"]:checked`) }))
+        .filter((q) => q.keep).map(({ keep, ...q }) => q);
+    }
     Object.assign(edit, normalizeWidget(edit));
     ctx.saveLayouts(); ctx.buildPads();
   });
@@ -350,5 +481,5 @@ export function mountWidgets(ctx) {
   $('#wdRight').onclick = () => { if (edit && ctx.moveItem(ctx.curPage(), edit.id, 1)) { ctx.saveLayouts(); ctx.buildPads(); } $('#dlgWidget').close('moved'); };
   $('#wdDel').onclick = () => { const pg = ctx.curPage(); pg.items = pg.items.filter((x) => x !== edit); ctx.saveLayouts(); ctx.buildPads(); $('#dlgWidget').close('deleted'); };
 
-  return { html, update, pointerdown, pointermove, release, add, open };
+  return { html, update, pointerdown, pointermove, release, add, open, key };
 }

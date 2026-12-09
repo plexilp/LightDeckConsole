@@ -820,6 +820,84 @@ await step('Einrichten › Audio & Video: Datei hochladen (wird Funktion), abspi
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Blackout-/Alles-aus-Knopf, Master und Submaster', async () => {
+  const ids = await page.evaluate(() => window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 2).map((f) => f.id));
+  await page.evaluate(async (ids) => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lyK');
+    layouts.push({ id: 'lyK', name: 'Tasten', pages: [{ id: 'pgK', name: 'Tasten', items: [
+      { id: 'kFn', type: 'fn', fn: ids[0], size: 's', action: 'toggle' },
+      { id: 'kFn2', type: 'fn', fn: ids[1], size: 's', action: 'toggle' },
+      { id: 'kBo', type: 'action', mode: 'blackout' }, { id: 'kAll', type: 'action', mode: 'stopall' },
+      { id: 'kGm', type: 'master' }, { id: 'kSub', type: 'submaster', value: 100 }] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  }, ids);
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyK'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lyK');
+  await page.waitForSelector('.pad[data-item="kFn"]', { timeout: T(5000) });
+  const q0 = await page.evaluate((i) => window.ldc.st.show.functions.find((f) => f.id === i).qlcFid, ids[0]);
+  // Rechtsklick → Kontextmenü → Taste zuweisen (Prompt) → Taste drücken schaltet die Szene in QLC+
+  await page.click('.pad[data-item="kFn"]', { button: 'right' });
+  await page.waitForSelector('#ctxMenu:not([hidden]) button[data-ctx="key"]', { timeout: T(3000) });
+  assert.ok(await page.$('#ctxMenu button[data-ctx="edit"]'), 'Bearbeiten im Menü');
+  dialogAnswer = { prompt: 'k' };
+  await page.click('#ctxMenu button[data-ctx="key"]');
+  await page.waitForSelector('.pad[data-item="kFn"] kbd.padkey', { timeout: T(5000) });
+  dialogAnswer = {};
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyK')?.keys?.kFn === 'k'), { timeout: T(5000), polling: 300 });
+  await page.keyboard.press('k');
+  await page.waitForFunction((q) => window.ldc.api.call('function.get', { id: q }).then((x) => x.running), { timeout: T(5000), polling: 200 }, q0);
+  // Kontextmenü › Bearbeiten öffnet den Dialog des Elements
+  await page.click('.pad[data-item="kFn"]', { button: 'right' });
+  await page.click('#ctxMenu button[data-ctx="edit"]');
+  await page.waitForSelector('#dlgItem[open]', { timeout: T(3000) });
+  await page.$eval('#dlgItem button[value="cancel"]', (b) => b.click());
+  // Escape schließt das Menü
+  await page.click('.pad[data-item="kFn2"]', { button: 'right' });
+  await page.waitForSelector('#ctxMenu:not([hidden])', { timeout: T(3000) });
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => document.querySelector('#ctxMenu').hidden, { timeout: T(3000) });
+  // Submaster dimmt die Funktionen dieser Seite, Master den Grand Master
+  await page.$eval('.widget[data-item="kSub"] [data-wslider]', (r) => { r.value = '40'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction((q) => window.ldc.api.call('function.get', { id: q }).then((x) => Math.abs(x.intensity - 0.4) < 0.01), { timeout: T(5000), polling: 200 }, q0);
+  await page.$eval('.widget[data-item="kSub"] [data-wslider]', (r) => { r.value = '100'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.$eval('.widget[data-item="kGm"] [data-wslider]', (r) => { r.value = '50'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => Math.abs(e.grandMaster - 128) <= 1), { timeout: T(5000), polling: 200 });
+  await page.$eval('.widget[data-item="kGm"] [data-wslider]', (r) => { r.value = '100'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.grandMaster === 255), { timeout: T(5000), polling: 200 });
+  // Blackout-Knopf und Alles aus im Layout
+  await clickRetry('.widget[data-item="kBo"]');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.blackout), { timeout: T(5000), polling: 200 });
+  await clickRetry('.widget[data-item="kBo"]');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.blackout), { timeout: T(5000), polling: 200 });
+  await clickRetry('.widget[data-item="kAll"]');
+  await page.waitForFunction((q) => window.ldc.api.call('function.get', { id: q }).then((x) => !x.running), { timeout: T(5000), polling: 200 }, q0);
+  // Anordnen per Ziehen im Bearbeiten-Modus: „Blackout“ vor die erste Szene ziehen
+  await page.click('#tEdit');
+  await page.waitForFunction(() => document.body.classList.contains('editing'), { timeout: T(3000) });
+  const from = await (await page.$('.pad[data-item="kBo"]')).boundingBox();
+  const to = await (await page.$('.pad[data-item="kFn"]')).boundingBox();
+  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down();
+  await page.mouse.move(to.x + 10, to.y + to.height / 2, { steps: 8 }); await page.mouse.up();
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyK').pages[0].items[0].id === 'kBo'), { timeout: T(5000), polling: 300 });
+  // einfaches Antippen öffnet weiterhin den Dialog
+  await page.click('.pad[data-item="kFn2"]');
+  await page.waitForSelector('#dlgItem[open]', { timeout: T(3000) });
+  await page.$eval('#dlgItem button[value="cancel"]', (b) => b.click());
+  await page.click('#tEdit');
+  await page.waitForFunction(() => !document.body.classList.contains('editing'), { timeout: T(3000) });
+  // Taste bleibt im gespeicherten Layout (auch nachdem Submaster & Co. das Layout erneut gespeichert haben)
+  await sleep(2000);
+  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => JSON.stringify(r.value.find((l) => l.id === 'lyK').keys))), '{"kFn":"k"}');
+  // „ungespeichert“ ist ein Knopf: speichert direkt
+  await page.waitForSelector('#unsaved:not([hidden])', { timeout: T(5000) });
+  await page.$eval('#unsaved', (b) => b.click());
+  await page.waitForFunction(() => document.querySelector('#unsaved').hidden || document.querySelector('#dlgProjects').open, { timeout: T(5000) });
+  if (await page.$eval('#dlgProjects', (d) => d.open)) await page.$eval('#dlgProjects button[value="cancel"]', (b) => b.click());
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('io');

@@ -26,7 +26,7 @@ import { openPrint } from './print.js';
 import { mountFirstSteps } from './firststeps.js';
 import { mountHelp } from './help.js';
 import { mountUpdate } from './update.js';
-import { mountWidgets, normLayouts, isWidget } from './widgets.js';
+import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS } from './widgets.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -75,7 +75,9 @@ async function reloadShow() {
       // noch nicht gespeicherte Raum-Änderungen nicht verlieren
       if (roomArea.pending) applySimulatorExtra(show, simulatorExtra(st.show));
       st.show = show;
-      if (v === layoutsVersion) st.layouts = normLayouts(extra.layouts || [], normalizeLayouts);
+      // nicht übernehmen, wenn inzwischen eine eigene Änderung dazukam oder noch auf das Speichern wartet (sonst überschreibt der alte
+      // Stand vom Server die Änderung, und das verzögerte Speichern schickt dann den alten Stand)
+      if (v === layoutsVersion && !savePending) st.layouts = normLayouts(extra.layouts || [], normalizeLayouts);
       if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
       await refreshState();
       const unis = [...new Set(st.show.fixtures.map((f) => f.universe))];
@@ -230,6 +232,11 @@ function buildPads() {
       <span class="state"></span>
     </button>`;
   }).join('') || (st.editing ? '<div class="empty">Leere Seite – oben „+ Buttons“ oder „+ Überschrift“.</div>' : '<div class="empty">Diese Seite ist leer. Mit „✎ Bearbeiten“ Buttons hinzufügen.</div>');
+  // Tasten (je Layout) als kleines Schild am Element
+  for (const [id, k] of Object.entries(curLayout()?.keys || {})) {
+    const el = box.querySelector(`[data-item="${CSS.escape(id)}"]`);
+    if (el) el.insertAdjacentHTML('beforeend', `<kbd class="padkey" title="Taste ${esc(k.toUpperCase())}">${esc(k.toUpperCase())}</kbd>`);
+  }
   updatePads();
 }
 
@@ -337,10 +344,11 @@ async function trigger(f, on) {
 }
 
 $('#pads').addEventListener('pointerdown', (e) => {
+  if (e.button !== undefined && e.button !== 0) return;   // rechte/mittlere Taste: Kontextmenü, nicht auslösen
   const el = e.target.closest('.pad, .plabel');
   if (!el) return;
   const it = itemById(el.dataset.item);
-  if (st.editing) { if (it && !it.auto) openItem(it); return; }
+  if (st.editing) { if (it && !it.auto) startArrange(e, el, it); return; }
   if (!el.classList.contains('pad')) return;
   if (isWidget(it)) { widgets.pointerdown(e, el, it); return; }   // eigene Bedienung (z. T. auch ohne Rechte, z. B. Stoppuhr)
   if (!canOperate()) { askLogin(); return; }
@@ -646,6 +654,12 @@ window.addEventListener('keydown', (e) => {
   if (e.key === '/') { openCmd(); e.preventDefault(); return; }
   if (e.key === 'ArrowUp') { setMaster(fader.value + 13); return; }
   if (e.key === 'ArrowDown') { setMaster(fader.value - 13); return; }
+  // eigene Tasten des Layouts (☰ am Element › „Taste zuweisen“)
+  if (st.area === 'play' && !st.editing && !e.repeat && e.key.length === 1) {
+    const id = Object.entries(curLayout()?.keys || {}).find(([, k]) => k === e.key.toLowerCase())?.[0];
+    const it = id && itemById(id);
+    if (it) { e.preventDefault(); pressItem(it, true); return; }
+  }
   if (/^[0-9]$/.test(e.key) && !e.repeat && !st.editing) {
     const it = visibleItems().filter((x) => x.type === 'fn' && fnById(x.fn))[(+e.key + 9) % 10];
     const f = it && fnById(it.fn);
@@ -653,7 +667,125 @@ window.addEventListener('keydown', (e) => {
     if (itemAction(it, f) === 'Flash') { st.flashing = f; trigger(f, true); } else trigger(f, padState(f) === 'off');
   }
 });
-window.addEventListener('keyup', (e) => { if (/^[0-9]$/.test(e.key) && st.flashing) release(); });
+window.addEventListener('keyup', (e) => {
+  if (/^[0-9]$/.test(e.key) && st.flashing) { release(); return; }
+  if (e.key.length === 1 && st.flashing && Object.values(curLayout()?.keys || {}).includes(e.key.toLowerCase())) release();
+});
+/** Element per Taste oder Kontextmenü auslösen (wie Antippen) */
+function pressItem(it, down) {
+  if (isWidget(it)) { widgets.key(it, down); return; }
+  const f = it.type === 'fn' && fnById(it.fn);
+  if (!f) return;
+  if (itemAction(it, f) === 'Flash') { st.flashing = f; trigger(f, true); } else trigger(f, padState(f) === 'off');
+}
+
+// ------------------------------------------------------------------ Anordnen per Ziehen (im Bearbeiten-Modus)
+// Antippen öffnet das Element wie bisher; ab ein paar Pixeln Bewegung wird gezogen und an der Stelle eingefügt,
+// über der losgelassen wird (links/rechts von der Mitte des Ziels = davor/dahinter).
+let arrange = null;
+function startArrange(e, el, it) {
+  arrange = { el, it, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
+  try { el.setPointerCapture?.(e.pointerId); } catch { /* ohne Zeiger, z. B. Test */ }
+}
+function arrangeTarget(x, y) {
+  arrange.el.style.visibility = 'hidden';
+  const t = document.elementFromPoint(x, y)?.closest('#pads .pad, #pads .plabel');
+  arrange.el.style.visibility = '';
+  return t && t !== arrange.el ? t : null;
+}
+window.addEventListener('pointermove', (e) => {
+  if (!arrange) return;
+  const dx = e.clientX - arrange.x, dy = e.clientY - arrange.y;
+  if (!arrange.moved && Math.hypot(dx, dy) < 8) return;
+  arrange.moved = true;
+  arrange.el.classList.add('dragging');
+  arrange.el.style.transform = `translate(${dx}px, ${dy}px)`;
+  document.querySelectorAll('#pads .droptarget').forEach((x) => x.classList.remove('droptarget', 'after'));
+  const t = arrangeTarget(e.clientX, e.clientY);
+  arrange.target = t;
+  if (t) {
+    const r = t.getBoundingClientRect();
+    arrange.after = t.classList.contains('plabel') ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+    t.classList.add('droptarget'); t.classList.toggle('after', arrange.after);
+  }
+});
+const endArrange = () => {
+  if (!arrange) return;
+  const { el, it, moved, target, after } = arrange;
+  arrange = null;
+  el.classList.remove('dragging'); el.style.transform = '';
+  document.querySelectorAll('#pads .droptarget').forEach((x) => x.classList.remove('droptarget', 'after'));
+  if (!moved) { openItem(it); return; }
+  const pg = curPage(); if (!pg || !target) return;
+  const to = pg.items.find((x) => x.id === target.dataset.item); if (!to || to === it) return;
+  pg.items.splice(pg.items.indexOf(it), 1);
+  pg.items.splice(pg.items.indexOf(to) + (after ? 1 : 0), 0, it);
+  saveLayouts(); buildPads();
+};
+window.addEventListener('pointerup', endArrange);
+window.addEventListener('pointercancel', () => { if (arrange) { arrange.moved = false; arrange.target = null; } endArrange(); });
+
+// ------------------------------------------------------------------ Kontextmenü (Rechtsklick, auf Touch langes Drücken)
+const ctxMenu = $('#ctxMenu');
+let ctxItem = null;
+function closeCtx() { ctxMenu.hidden = true; ctxItem = null; }
+$('#pads').addEventListener('contextmenu', (e) => {
+  const el = e.target.closest('.pad, .plabel'); if (!el) return;
+  const it = itemById(el.dataset.item); if (!it) return;
+  e.preventDefault();
+  ctxItem = it;
+  const l = curLayout(), editable = !!l && !it.auto && canSetup();
+  const f = it.type === 'fn' ? fnById(it.fn) : (it.fn && fnById(it.fn));
+  const key = l?.keys?.[it.id];
+  const entries = [];
+  if (it.type === 'fn' && f) entries.push(['play', padState(f) === 'on' ? '■ Ausschalten' : '▶ Einschalten']);
+  if (editable) entries.push(['edit', '✎ Bearbeiten …']);
+  if (f && canSetup()) entries.push(['fn', `⚙ „${f.name}“ in Einrichten öffnen`]);
+  if (editable && KEYABLE.includes(it.type)) entries.push(['key', key ? `⌨ Taste ${key.toUpperCase()} ändern …` : '⌨ Taste zuweisen …']);
+  if (editable) entries.push(['left', '◀ nach vorn'], ['right', 'nach hinten ▶'], ['dup', '⧉ Element duplizieren'], ['del', '✕ Entfernen']);
+  if (!editable && !l && canSetup()) entries.push(['own', 'Eigenes Layout anlegen, um Elemente zu bearbeiten …']);
+  if (!entries.length) { closeCtx(); return; }
+  ctxMenu.innerHTML = entries.map(([k, t]) => `<button type="button" data-ctx="${k}" class="${k === 'del' ? 'danger' : ''}">${esc(t)}</button>`).join('');
+  ctxMenu.hidden = false;
+  const r = ctxMenu.getBoundingClientRect();
+  ctxMenu.style.left = Math.max(4, Math.min(e.clientX, innerWidth - r.width - 4)) + 'px';
+  ctxMenu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - r.height - 4)) + 'px';
+  ctxMenu.querySelector('button')?.focus();
+});
+document.addEventListener('pointerdown', (e) => { if (!ctxMenu.hidden && !e.target.closest('#ctxMenu')) closeCtx(); });
+window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !ctxMenu.hidden) closeCtx(); }, true);
+ctxMenu.addEventListener('click', async (e) => {
+  const k = e.target.closest('button[data-ctx]')?.dataset.ctx; const it = ctxItem; if (!k || !it) return;
+  closeCtx();
+  const l = curLayout(), pg = curPage();
+  if (k === 'play') { pressItem(it, true); if (st.flashing) setTimeout(release, 300); return; }
+  if (k === 'edit') { openItem(it); return; }
+  if (k === 'fn') {
+    const f = fnById(it.fn) || fnById(it.fns?.[0]);
+    try { const g = await api.call('function.get', { id: f.qlcFid }); setupArea.openEditor(g.type, g.id); } catch (err) { banner(err.message, 'bad'); }
+    return;
+  }
+  if (k === 'key') {
+    const cur = l.keys?.[it.id] || '';
+    const v = prompt(`Taste für dieses Element (ein Buchstabe oder Zeichen, leer = keine).\nBelegt von LightDeck: Leertaste, B, S, V, /, Ziffern.`, cur.toUpperCase());
+    if (v === null) return;
+    const key = v.trim().toLowerCase();
+    if (key && (key.length !== 1 || RESERVED_KEYS.includes(key))) { banner('Bitte ein einzelnes Zeichen, nicht Leertaste, B, S, V, / oder eine Ziffer.', 'bad'); return; }
+    l.keys = Object.fromEntries(Object.entries(l.keys || {}).filter(([id, kk]) => id !== it.id && kk !== key));
+    if (key) l.keys[it.id] = key;
+    saveLayouts(); buildPads(); return;
+  }
+  if (k === 'left' || k === 'right') { if (moveItem(pg, it.id, k === 'left' ? -1 : 1)) { saveLayouts(); buildPads(); } return; }
+  if (k === 'dup') {
+    const copy = JSON.parse(JSON.stringify(it)); copy.id = 'it' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    pg.items.splice(pg.items.indexOf(it) + 1, 0, copy); saveLayouts(); buildPads(); return;
+  }
+  if (k === 'del') {
+    if (!confirm('Element aus dem Layout entfernen? (Die Szene selbst bleibt erhalten.)')) return;
+    pg.items = pg.items.filter((x) => x !== it); if (l.keys) delete l.keys[it.id]; saveLayouts(); buildPads(); return;
+  }
+  if (k === 'own') { $('#tEdit')?.click(); }
+});
 $('#tFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
 let wakeLock = null;
 async function wake() { try { if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (_) { /* nicht unterstützt */ } }
@@ -835,6 +967,7 @@ api.on('function.list', scheduleReload);
 api.on('fixture.list', scheduleReload);
 api.on('fixture.changed', scheduleReload);
 api.on('group.list', scheduleReload);
+$('#unsaved').addEventListener('click', () => projects.save());
 api.on('project.state', (d) => { $('#unsaved').hidden = !(d && d.modified && api.can('technician')); scheduleReload(); });
 api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing)) return; // eigene Änderung
