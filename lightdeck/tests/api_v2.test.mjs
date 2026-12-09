@@ -595,6 +595,15 @@ await step('Audio/Video: hochladen (HTTP), Liste, Audio-Funktion anlegen, Prüfu
   const big = await up('gross.wav', Buffer.alloc(70 * 1024 * 1024)).then((x) => x.status).catch(() => 'getrennt');
   assert.ok(big === 'getrennt' || big === 413, 'Grenze: ' + big);
   assert.ok((await a.call('system.info')).result, 'Server antwortet');
+  const dl = await fetch(HTTP + '/api/v2/media/' + encodeURIComponent('Einzug Orgel.wav'), { headers: { Cookie: adminCookie } });
+  assert.strictEqual(dl.status, 200);
+  assert.ok(Buffer.from(await dl.arrayBuffer()).equals(wav), 'Herunterladen: gleiche Datei');
+  assert.strictEqual((await fetch(HTTP + '/api/v2/media/' + encodeURIComponent('Einzug Orgel.wav'))).status, 403, 'Gast nicht');
+  assert.strictEqual((await fetch(HTTP + '/api/v2/media/..%2Flightdeck-auth.json', { headers: { Cookie: adminCookie } })).status, 404, 'kein Pfad nach außen');
+  const dev = (await a.call('audio.devices')).result;
+  assert.ok(Array.isArray(dev.devices));
+  assert.strictEqual((await a.call('audio.device.set', { output: 'gibt-es-nicht' })).error.code, 'notfound');
+  assert.strictEqual((await a.call('audio.device.set', { output: '' })).result.output, '', 'Standardgerät');
   const list = (await a.call('media.list')).result;
   assert.deepStrictEqual(list.files.map((f) => [f.name, f.kind]), [['Einzug Orgel.wav', 'audio']]);
   const au = (await a.call('audio.create', { file: 'Einzug Orgel.wav' })).result;

@@ -31,11 +31,19 @@
 #include "doc.h"
 #include "audio.h"
 #include "video.h"
+#include "audioplugincache.h"
+#include "audiorenderer.h"
+#include "audiocapture.h"
+
+#include <QSettings>
+#include <QFile>
 
 /*
  * Mediendateien liegen in ~/.qlcplus/lightdeck-media (LDC_MEDIA_DIR). Hochladen:
  *   POST /api/v2/media?name=Einzug.mp3   (Inhalt = Datei, höchstens 50 MB, ab Techniker, gleiche Herkunft)
- * WebSocket: media.list, media.delete {name}, audio.create {name, file}, video.create {name, file}, media.get {id}
+ *   GET  /api/v2/media/<Name>              (herunterladen, z. B. zum Sichern – ab Techniker)
+ * WebSocket: media.list, media.delete {name}, audio.create {name, file}, video.create {name, file}, media.get {id},
+ *            audio.devices, audio.device.set {output?, input?} (Tonausgang/-eingang des Geräts, wie in QLC+)
  */
 static const qint64 kMaxMedia = 50LL * 1024 * 1024;
 
@@ -75,12 +83,33 @@ static void sendJsonResp(QHttpResponse *resp, int status, const QJsonObject &o)
 
 bool LdcApi::handleMediaHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who)
 {
-    if (req->url().path() != "/api/v2/media")
+    const QString path = req->url().path();
+    if (path != "/api/v2/media" && !path.startsWith("/api/v2/media/"))
         return false;
     auto err = [&](int status, const QString &code, const QString &msg) {
         sendJsonResp(resp, status, QJsonObject{ { "error", QJsonObject{ { "code", code }, { "message", msg } } } });
         return true;
     };
+    if (path.startsWith("/api/v2/media/"))
+    {
+        // herunterladen
+        if (req->methodString() != "HTTP_GET")
+            return err(405, "invalid", "nur GET");
+        if (who.role < Technician)
+            return err(403, "forbidden", "Herunterladen ab Techniker");
+        const QString name = cleanMediaName(QUrl::fromPercentEncoding(path.mid(14).toUtf8()));
+        QFile f(mediaDir() + "/" + name);
+        if (name.isEmpty() || !f.open(QIODevice::ReadOnly))
+            return err(404, "notfound", "Datei nicht gefunden");
+        const QByteArray data = f.readAll();
+        resp->setHeader("Content-Type", "application/octet-stream");
+        resp->setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + QString::fromLatin1(QUrl::toPercentEncoding(name)));
+        resp->setHeader("Cache-Control", "no-store");
+        resp->setHeader("Content-Length", QString::number(data.size()));
+        resp->writeHead(200);
+        resp->end(data);
+        return true;
+    }
     if (req->methodString() != "HTTP_POST")
         return err(405, "invalid", "nur POST");
     if (who.role < Technician)
@@ -127,6 +156,38 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
             return fail("notfound", "Audio oder Video nicht gefunden");
         return QJsonObject{ { "id", qint64(f->id()) }, { "path", src }, { "file", QFileInfo(src).fileName() },
                             { "found", QFileInfo::exists(src) } };
+    }
+    if (method == "audio.devices" || method == "audio.device.set")
+    {
+        QSettings settings;
+        const QList<AudioDeviceInfo> devs = m_doc->audioPluginCache()->audioDevicesList();
+        if (method == "audio.device.set")
+        {
+            for (const QString &k : { QStringLiteral("output"), QStringLiteral("input") })
+            {
+                if (!params.contains(k))
+                    continue;
+                const QString pn = params.value(k).toString();
+                const int cap = k == "output" ? AUDIO_CAP_OUTPUT : AUDIO_CAP_INPUT;
+                bool found = pn.isEmpty();
+                for (const AudioDeviceInfo &d : devs)
+                    if (d.privateName == pn && (d.capabilities & cap))
+                        found = true;
+                if (!found)
+                    return fail("notfound", "Gerät nicht gefunden");
+                const char *key = k == "output" ? SETTINGS_AUDIO_OUTPUT_DEVICE : SETTINGS_AUDIO_INPUT_DEVICE;
+                if (pn.isEmpty())
+                    settings.remove(key);
+                else
+                    settings.setValue(key, pn);
+            }
+        }
+        QJsonArray list;
+        for (const AudioDeviceInfo &d : devs)
+            list.append(QJsonObject{ { "name", d.deviceName }, { "id", d.privateName },
+                                     { "output", bool(d.capabilities & AUDIO_CAP_OUTPUT) }, { "input", bool(d.capabilities & AUDIO_CAP_INPUT) } });
+        return QJsonObject{ { "devices", list }, { "output", settings.value(SETTINGS_AUDIO_OUTPUT_DEVICE).toString() },
+                            { "input", settings.value(SETTINGS_AUDIO_INPUT_DEVICE).toString() } };
     }
     const QString file = cleanMediaName(params.value("file").toString().isEmpty() ? params.value("name").toString() : params.value("file").toString());
     if (method == "media.delete")
