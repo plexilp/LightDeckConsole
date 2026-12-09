@@ -17,7 +17,11 @@ services:
     networks:
       - lightdeck-net
     ports:
-      - "127.0.0.1:${PORT_LIGHTDECK:?PORT_LIGHTDECK in /opt/ports-caddy.env fehlt}:9999"
+      # Host-Port aus PORT_LIGHTDECK (/opt/ports-caddy.env), nur lokal für Caddy. Absichtlich OHNE „:?“-Pflichtprüfung:
+      # Portainer lädt die Datei beim Herunterladen des Images (compose pull) ohne die env_file aus dem include –
+      # eine Pflichtprüfung bricht dort ab, obwohl die Zeile in der Datei steht. Beim Starten ist der Wert da.
+      # Prüfen: in Portainer beim Container muss „127.0.0.1:<PORT>:9999“ stehen.
+      - "127.0.0.1:${PORT_LIGHTDECK:-}:9999"
     environment:
       TZ: Europe/Berlin
       # Name, unter dem der Browser LightDeck aufruft (Schutz vor DNS-Rebinding); mehrere mit Komma
