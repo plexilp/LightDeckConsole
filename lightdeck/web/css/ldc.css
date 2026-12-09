@@ -728,3 +728,6 @@ dialog { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior:
 @media (max-width: 640px) { .pgcells { --rowh: 30px; } }
 .pgcells .pfx.bad { background: repeating-linear-gradient(135deg, #6b2323 0 6px, #561b1b 6px 12px); }
 .pgcells .pfx .cont { opacity: .6; font-weight: 400; }
+.pad.widget .wfade { font-size: 10px; color: var(--muted); border: 1px solid #2a2f3a; border-radius: 999px; padding: 0 6px; margin-left: auto; }
+#wdBody .fadepre { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
+#wdBody .fadepre button { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }

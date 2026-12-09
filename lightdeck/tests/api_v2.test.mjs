@@ -730,6 +730,12 @@ await step('Überblenden beim Starten (fadeIn/fadeOut wie in QLC+): Szene blende
   // ohne Angabe wie bisher (Zeiten der Szene, hier 0)
   await a.call('function.start', { id: 0 }); await sleep(300);
   assert.strictEqual(await ch0(), 255);
+  // Ausblendzeit erst beim Stoppen angeben (Solo-Gruppe: Überblenden zur nächsten Szene)
+  await a.call('function.stop', { id: 0, fadeOut: 2000 }); await sleep(700);
+  const out2 = await ch0();
+  assert.ok(out2 > 0 && out2 < 255, 'Stoppen mit fadeOut blendet aus: ' + out2);
+  await sleep(1800);
+  assert.strictEqual(await ch0(), 0, 'danach aus');
   await a.call('function.stopAll'); await sleep(300);
 });
 

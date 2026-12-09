@@ -358,12 +358,12 @@ async function trigger(f, on, opts = pageOpts()) {
   try {
     st.running[f.qlcFid] = on; updatePads(); // sofort anzeigen, das Ereignis bestätigt
     const fade = Number.isFinite(opts.fade) ? { fadeIn: opts.fade, fadeOut: opts.fade } : {};
-    await api.call(on ? 'function.start' : 'function.stop', { id: f.qlcFid, ...(on ? fade : {}) });
+    await api.call(on ? 'function.start' : 'function.stop', { id: f.qlcFid, ...(on ? fade : Number.isFinite(opts.fade) ? { fadeOut: opts.fade } : {}) });
     // „nur eine an“: erst die neue starten, dann die anderen Szenen dieser Seite ausschalten (kein dunkler Moment)
     if (on && opts.solo) {
       for (const it of curPage()?.items || []) {
         const o = it.type === 'fn' && fnById(it.fn);
-        if (o && o !== f && st.running[o.qlcFid]) { st.running[o.qlcFid] = false; api.call('function.stop', { id: o.qlcFid }).catch(() => {}); }
+        if (o && o !== f && st.running[o.qlcFid]) { st.running[o.qlcFid] = false; api.call('function.stop', { id: o.qlcFid, ...(Number.isFinite(opts.fade) ? { fadeOut: opts.fade } : {}) }).catch(() => {}); }
       }
       updatePads();
     }
@@ -905,7 +905,7 @@ const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => a
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),
   padColors: (f) => { const { c, bg } = padStyle(f); return { bg, glow: css(c, 0.9), edge: css(c, 1) }; },
-  curPage: () => curPage(), moveItem, wake: () => wake() });
+  curPage: () => curPage(), pageOpts: () => pageOpts(), moveItem, wake: () => wake() });
 const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
 const setupArea = mountSetup(ctx);

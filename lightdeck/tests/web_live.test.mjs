@@ -852,13 +852,25 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
   await page.waitForSelector('#dlgWidget[open] [data-solist] li[data-i="0"] [data-solo-mv="1"]', { timeout: T(3000) });
   await page.$eval('#dlgWidget [data-solist] li[data-i="0"] [data-solo-mv="1"]', (b) => b.click());
+  // Übergang: Schnellwahl „2 s“
+  await page.$eval('#dlgWidget [data-fadepre="2"]', (b) => b.click());
+  assert.strictEqual(await page.$eval('#dlgWidget [data-wf="fade"]', (e) => e.value), '2');
   await page.$eval('#dlgWidget button[value="ok"]', (b) => b.click());
   await page.waitForFunction((s) => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => {
     const it = r.value.find((l) => l.id === 'lyW').pages[0].items.find((x) => x.id === 'wSolo');
-    return it.fns[0] === s[1] && it.fns[1] === s[0];
+    return it.fns[0] === s[1] && it.fns[1] === s[0] && it.fade === 2;
   }), { timeout: T(5000), polling: 300 }, ids.scenes);
   await page.click('#tEdit');
   await page.waitForFunction(() => !document.body.classList.contains('editing'), { timeout: T(3000) });
+  await page.waitForFunction(() => /2 s/.test(document.querySelector('.widget[data-item="wSolo"] .wfade')?.textContent || ''), { timeout: T(3000) });
+  // Umschalten mit Übergang: neue Szene blendet in 2 s ein, die bisherige gleichzeitig in 2 s aus
+  await page.evaluate(() => { const api = window.ldc.api; window.__calls = []; const orig = api.call.bind(api); api.__orig = orig;
+    api.call = (m, p) => { if (/^function\.(start|stop)$/.test(m)) window.__calls.push([m, p]); return orig(m, p); }; });
+  await clickRetry(`.widget[data-item="wSolo"] [data-solo="${ids.scenes[0]}"]`);
+  await page.waitForFunction(() => window.__calls.length >= 2, { timeout: T(3000) });
+  const calls = await page.evaluate(() => { window.ldc.api.call = window.ldc.api.__orig; return window.__calls; });
+  assert.deepStrictEqual(calls.map(([m, p]) => [m, p.id, p.fadeIn, p.fadeOut]).sort(), [['function.start', s0, 2000, 2000], ['function.stop', s1, undefined, 2000]].sort());
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   // XY-Feld: übersteuert Pan/Tilt, „frei“ gibt frei
   let box = null;
   for (let i = 0; i < 10 && !box; i++) {   // nach dem Bearbeiten-Modus wird neu gezeichnet – auf ein sichtbares Feld warten

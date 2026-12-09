@@ -35,7 +35,10 @@ export function normalizeWidget(it) {
   if (!isWidget(it)) return null;
   const ids = (a) => (Array.isArray(a) ? a.map(String).slice(0, 64) : []);
   const base = { id: String(it.id || uid()), type: it.type, label: String(it.label || '').slice(0, 40), size: SIZE_OK.includes(it.size) ? it.size : WIDGET_TYPES[it.type].size };
-  if (it.type === 'solo') return { ...base, fns: ids(it.fns) };
+  if (it.type === 'solo') {
+    const fade = it.fade === '' || it.fade === null || it.fade === undefined ? NaN : Number(it.fade);
+    return { ...base, fns: ids(it.fns), ...(Number.isFinite(fade) ? { fade: Math.max(0, Math.min(60, Math.round(fade * 10) / 10)) } : {}) };
+  }
   if (it.type === 'xy') return { ...base, fixtures: ids(it.fixtures), groups: ids(it.groups),
     presets: (Array.isArray(it.presets) ? it.presets : []).slice(0, 12).map((p, i) => ({ name: String(p?.name || 'P' + (i + 1)).slice(0, 12),
       x: Math.max(0, Math.min(1, Number(p?.x) || 0)), y: Math.max(0, Math.min(1, Number(p?.y) || 0)) })) };
@@ -130,7 +133,7 @@ export function mountWidgets(ctx) {
         const c = ctx.padColors?.(f);
         return `<button class="wbtn stile" data-solo="${esc(id)}" ${c ? `style="--padbg:${c.bg};--glow:${c.glow};--edge:${c.edge}"` : ''}><span>${esc(f.name)}</span><i class="sdot"></i></button>`;
       }).join('');
-      return `<div class="pad widget solo ${it.size}" data-item="${it.id}">${head('Solo-Gruppe', esc(it.label || 'nur eine gleichzeitig'))}
+      return `<div class="pad widget solo ${it.size}" data-item="${it.id}">${head('Solo-Gruppe', esc(it.label || 'nur eine gleichzeitig'), Number.isFinite(it.fade) ? `<span class="wfade" title="Übergang beim Umschalten">⇄ ${it.fade ? String(it.fade).replace('.', ',') + ' s' : 'hart'}</span>` : '')}
         <div class="wbtns">${btns || '<span class="muted small">Keine Szenen gewählt (✎ Bearbeiten)</span>'}</div></div>`;
     }
     if (it.type === 'xy') {
@@ -260,20 +263,25 @@ export function mountWidgets(ctx) {
 
   // ------------------------------------------------------------ Bedienen
   const need = () => { if (!ctx.canOperate()) { ctx.askLogin(); return false; } return true; };
-  async function start(f, on) {
+  // fade in Sekunden (optional): Einblenden beim Starten, Ausblenden beim Stoppen
+  async function start(f, on, fade) {
     st.running[f.qlcFid] = on;
-    await api.call(on ? 'function.start' : 'function.stop', { id: f.qlcFid });
+    const p = { id: f.qlcFid };
+    if (Number.isFinite(fade)) { const ms = Math.round(fade * 1000); if (on) { p.fadeIn = ms; p.fadeOut = ms; } else p.fadeOut = ms; }
+    await api.call(on ? 'function.start' : 'function.stop', p);
   }
+  /** Übergang der Solo-Gruppe: eigener Wert, sonst „Überblenden“ der Seite, sonst wie in der Szene eingestellt */
+  const soloFade = (it) => (Number.isFinite(it.fade) ? it.fade : (Number.isFinite(ctx.pageOpts?.()?.fade) ? ctx.pageOpts().fade / 1000 : undefined));
   async function pointerdown(e, el, it) {
     const t = e.target;
     try {
       if (it.type === 'solo') {
         const b = t.closest('[data-solo]'); if (!b || !need()) return;
         const f = fn(b.dataset.solo); if (!f) return;
-        if (st.running[f.qlcFid]) { await start(f, false); update(); return; }
-        // erst die neue starten, dann die anderen der Gruppe stoppen (kein dunkler Moment)
-        await start(f, true);
-        for (const id of it.fns) { const o = fn(id); if (o && o !== f && st.running[o.qlcFid]) await start(o, false); }
+        const fade = soloFade(it);
+        if (st.running[f.qlcFid]) { await start(f, false, fade); update(); return; }
+        // Überblenden: neue einblenden und gleichzeitig die anderen der Gruppe ausblenden (kein dunkler Moment)
+        await Promise.all([start(f, true, fade), ...it.fns.map(fn).filter((o) => o && o !== f && st.running[o.qlcFid]).map((o) => start(o, false, fade))]);
         update(); return;
       }
       if (it.type === 'xy') {
@@ -472,7 +480,10 @@ export function mountWidgets(ctx) {
       <label>Größe <select data-wf="size">${[['s', 'normal'], ['w', 'breit'], ['t', 'hoch'], ['b', 'groß']].map(([k, v]) => `<option value="${k}" ${it.size === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
     if (it.type === 'solo') { soloDraft = [...it.fns]; body += `<p class="small muted">Szenen, Chaser oder Effekte – immer nur eine davon an. Reihenfolge mit ▲▼ ändern.</p>
       <ol class="solist" data-solist></ol>
-      <div class="row"><select data-soloadd aria-label="Szene hinzufügen"></select><button type="button" data-soloadd-go>＋ hinzufügen</button></div>`; }
+      <div class="row"><select data-soloadd aria-label="Szene hinzufügen"></select><button type="button" data-soloadd-go>＋ hinzufügen</button></div>
+      <label>Übergang (s) <input type="number" data-wf="fade" min="0" max="60" step="0.5" value="${Number.isFinite(it.fade) ? it.fade : ''}" placeholder="wie die Seite / Szene" class="tiny"></label>
+      <div class="row fadepre">${[0, 1, 2, 3, 5].map((v) => `<button type="button" data-fadepre="${v}">${v ? v + ' s' : 'hart'}</button>`).join('')}<button type="button" data-fadepre="">Standard</button></div>
+      <p class="small muted">Beim Umschalten blendet die neue Szene in dieser Zeit ein und die bisherige gleichzeitig aus. Leer = „Überblenden“ der Seite bzw. die Zeiten der Szene.</p>`; }
     if (it.type === 'xy') body += `<p class="small muted">Lampen mit Pan/Tilt:</p><div class="pick">${checks(st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'pan' || c.role === 'tilt')), it.fixtures, 'data-wfx')}</div>
       <p class="small muted">oder Gruppen:</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
     if (it.type === 'matrix') body += `<label>RGB-Muster <select data-wf="fn">${opt(['matrix']) || '<option value="">(keins im Projekt – erst unter Einrichten anlegen)</option>'}</select></label>`;
@@ -498,7 +509,7 @@ export function mountWidgets(ctx) {
     const box = $('#wdBody');
     const sizeEl = box.querySelector('[data-wf="size"]');
     if (sizeEl && sizeEl.value !== edit.size) ctx.clearSpan?.(edit.id);   // Größe im Dialog gewählt: gilt statt der gezogenen
-    for (const el of box.querySelectorAll('[data-wf]')) edit[el.dataset.wf] = el.type === 'number' ? Number(el.value) : el.value;
+    for (const el of box.querySelectorAll('[data-wf]')) edit[el.dataset.wf] = el.type === 'number' ? (el.value === '' ? undefined : Number(el.value)) : el.value;
     if (edit.type === 'solo') edit.fns = [...soloDraft];
     else if (edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
     if (edit.type === 'xy') {
@@ -520,6 +531,8 @@ export function mountWidgets(ctx) {
     box.querySelector('[data-soloadd]').innerHTML = free.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('') || '<option value="">(alle schon drin)</option>';
   }
   $('#wdBody').addEventListener('click', (e) => {
+    const pre = e.target.closest('[data-fadepre]');
+    if (pre) { const inp = $('#wdBody [data-wf="fade"]'); if (inp) inp.value = pre.dataset.fadepre; return; }
     if (!edit || edit.type !== 'solo') return;
     const li = e.target.closest('li[data-i]'); const i = li ? Number(li.dataset.i) : -1;
     if (e.target.matches('[data-solo-mv]')) { const j = i + Number(e.target.dataset.soloMv); [soloDraft[i], soloDraft[j]] = [soloDraft[j], soloDraft[i]]; renderSolo(); }

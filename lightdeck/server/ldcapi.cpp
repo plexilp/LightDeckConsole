@@ -674,7 +674,13 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             f->start(m_doc->masterTimer(), FunctionParent::master(), 0, ms("fadeIn"), ms("fadeOut"));
         }
         else if (!start && f->isRunning())
+        {
+            // LightDeck Console: optional eigene Ausblendzeit beim Stoppen (z. B. Überblenden in der Solo-Gruppe)
+            const QJsonValue fo = params.value("fadeOut");
+            if (fo.isDouble())
+                f->setOverrideFadeOutSpeed(uint(qBound(0.0, fo.toDouble(), 600000.0)));
             f->stop(FunctionParent::master());
+        }
         return QJsonObject{ { "id", qint64(f->id()) }, { "running", start } };
     }
     // --- Tempo (wie „Geschwindigkeit“ in der Virtuellen Konsole von QLC+): Schrittzeit live für mehrere Funktionen
