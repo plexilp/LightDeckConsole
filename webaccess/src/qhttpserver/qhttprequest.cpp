@@ -31,8 +31,12 @@ QHttpRequest::QHttpRequest(QHttpConnection *connection, QObject *parent)
             Qt::UniqueConnection);
 }
 
+// LightDeck Console: Summe der Anfrage-Inhalte, die gerade im Speicher gesammelt werden (alle Verbindungen)
+std::atomic<qint64> QHttpRequest::s_bufferedTotal { 0 };
+
 QHttpRequest::~QHttpRequest()
 {
+    s_bufferedTotal -= m_body.size();
 }
 
 QString QHttpRequest::header(const QString &field) const

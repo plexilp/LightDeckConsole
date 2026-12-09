@@ -74,6 +74,8 @@ public:
 
     /** Origin-Prüfung für WebSocket und POST (Schutz vor Cross-Site-Anfragen). Ohne Origin: erlaubt. */
     static bool originAllowed(const QHttpRequest *req);
+    /** Name, der nicht aus dem Internet kommt (IP, localhost, *.local, …, LDC_ALLOWED_HOSTS) – gegen DNS-Rebinding */
+    static bool hostLooksLocal(const QString &host);
 
     /** POST /api/v2/login und /api/v2/logout bearbeiten (JSON). true = bearbeitet */
     bool handleHttp(const QHttpRequest *req, QHttpResponse *resp);

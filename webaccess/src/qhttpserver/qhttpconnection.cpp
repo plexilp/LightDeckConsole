@@ -362,9 +362,13 @@ int QHttpConnection::Body(http_parser *parser, const char *at, size_t length)
     QHttpConnection *theConnection = static_cast<QHttpConnection *>(parser->data);
     Q_ASSERT(theConnection->m_request);
 
-    // LightDeck Console: Grenze für den Inhalt einer Anfrage. Der Inhalt wird im Speicher gesammelt, auch vor der
-    // Anmeldung – ohne Grenze könnte ein Client im Netz den Speicher füllen. 64 MB reichen für Audiodateien.
-    if (theConnection->m_request->m_body.size() + qint64(length) > 64LL * 1024 * 1024)
+    // LightDeck Console: Grenzen für den Inhalt von Anfragen. Der Inhalt wird im Speicher gesammelt, auch vor der
+    // Anmeldung – ohne Grenze könnte ein Client im Netz den Speicher füllen. Je Anfrage 8 MB (Projekte), nur das
+    // Hochladen von Audio/Video bis 64 MB; alle Verbindungen zusammen höchstens 160 MB.
+    const bool media = theConnection->m_request->url().path() == QLatin1String("/api/v2/media");
+    const qint64 limit = (media ? 64LL : 8LL) * 1024 * 1024;
+    if (theConnection->m_request->m_body.size() + qint64(length) > limit
+        || QHttpRequest::s_bufferedTotal.load() + qint64(length) > 160LL * 1024 * 1024)
     {
         QTcpSocket *sock = theConnection->m_socket;
         if (sock)
@@ -372,6 +376,7 @@ int QHttpConnection::Body(http_parser *parser, const char *at, size_t length)
         return 1;   // Parser anhalten
     }
 
+    QHttpRequest::s_bufferedTotal += qint64(length);
     Q_EMIT theConnection->m_request->data(QByteArray(at, length));
     return 0;
 }

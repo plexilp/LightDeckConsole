@@ -22,6 +22,9 @@
 #include <QJSValue>
 #include <QRandomGenerator>
 #include <utility>
+#include <atomic>
+#include <thread>
+#include <chrono>
 #if !defined(Q_OS_IOS)
 #include <QProcess>
 #endif
@@ -128,9 +131,20 @@ QStringList ScriptRunner::collectScriptData()
 {
     QStringList syntaxErrorList;
     QJSEngine *engine = new QJSEngine();
-    QJSValue objectValue = engine->newQObject(this);
+    // LightDeck Console: nur die Skript-Befehle anbieten (ScriptEngineApi), nicht den QThread selbst
+    ScriptEngineApi *api = new ScriptEngineApi(this);
+    QJSValue objectValue = engine->newQObject(api);
     engine->globalObject().setProperty("Engine", objectValue);
-    QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(api, QQmlEngine::CppOwnership);
+    // LightDeck Console: die Prüfung ruft das Skript auf – eine Endlosschleife darf den Aufrufer (oft den
+    // Hauptthread) nicht anhalten. Nach 500 ms wird die Auswertung abgebrochen.
+    std::atomic<bool> evalDone { false };
+    std::thread watchdog([engine, &evalDone]() {
+        for (int i = 0; i < 50 && !evalDone.load(); i++)
+            std::this_thread::sleep_for(std::chrono::milliseconds(10));
+        if (!evalDone.load())
+            engine->setInterrupted(true);
+    });
 
     QJSValue script = engine->evaluate("(function run() { " + m_content + " })");
     if (script.isError())
@@ -164,6 +178,11 @@ QStringList ScriptRunner::collectScriptData()
         }
     }
 
+    evalDone = true;
+    watchdog.join();
+    if (engine->isInterrupted())
+        syntaxErrorList << QStringLiteral("Script evaluation stopped after 500 ms (endless loop?)");
+    delete api;
     delete engine;
 
     return syntaxErrorList;
@@ -362,9 +381,12 @@ void ScriptRunner::run()
 
     m_gcTimer.start();
 
-    QJSValue objectValue = engine->newQObject(this);
+    // LightDeck Console: nur die Skript-Befehle anbieten (siehe ScriptEngineApi)
+    ScriptEngineApi *api = new ScriptEngineApi(this);
+    api->setParent(engine);   // lebt so lange wie die Engine
+    QJSValue objectValue = engine->newQObject(api);
     engine->globalObject().setProperty("Engine", objectValue);
-    QQmlEngine::setObjectOwnership(this, QQmlEngine::CppOwnership);
+    QQmlEngine::setObjectOwnership(api, QQmlEngine::CppOwnership);
 
     QJSValue script = engine->evaluate("(function run() { " + m_content + " })");
 

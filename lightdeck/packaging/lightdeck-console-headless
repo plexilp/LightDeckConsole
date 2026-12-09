@@ -4,8 +4,13 @@
 # Einstellungen (optional) in /etc/default/lightdeck-console:
 #   LDC_WEB_PORT=9999          anderer Port für Weboberfläche und API
 #   LDC_EXTRA_ARGS="…"         weitere Optionen für qlcplus5 (siehe qlcplus5 --help)
+#   LDC_ALLOWED_HOSTS="licht.example.org"  eigene Domainnamen für den Browser (Schutz vor DNS-Rebinding, siehe HTTPS.md)
+#   LDC_SCRIPT_SYSTEM=1        Skripte dürfen Programme starten (Engine.systemCommand) – nur wenn wirklich nötig
 # Beim Start wird das Start-Projekt (~/.qlcplus/autostart.qxw) geladen, falls vorhanden.
 [ -r /etc/default/lightdeck-console ] && . /etc/default/lightdeck-console
+for v in LDC_ALLOWED_HOSTS LDC_SCRIPT_SYSTEM LDC_ADMIN_PASSWORD LDC_PROJECTS_DIR LDC_MEDIA_DIR; do
+  eval "[ -n \"\${$v}\" ] && export $v"
+done
 
 export QT_QPA_PLATFORM="${QT_QPA_PLATFORM:-offscreen}"
 export QT_QUICK_BACKEND="${QT_QUICK_BACKEND:-software}"

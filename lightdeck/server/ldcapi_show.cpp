@@ -131,7 +131,8 @@ QJsonValue LdcApi::dispatchShow(const QString &method, const QJsonObject &params
                 sf->setStartTime(quint32(io.value("start").toDouble()));
                 Function *f = m_doc->function(sf->functionID());
                 const quint32 du = quint32(io.value("duration").toDouble(0));
-                sf->setDuration(du > 0 ? du : (f ? f->totalDuration() : 0));
+                // Skripte nicht auswerten (totalDuration() führt sie probeweise aus) – dort gilt die Standardlänge
+                sf->setDuration(du > 0 ? du : (f && f->type() != Function::ScriptType ? f->totalDuration() : 0));
                 if (sf->duration() == 0 || sf->duration() == Function::infiniteSpeed())
                     sf->setDuration(5000);   // Szenen ohne feste Länge: 5 s
                 if (f)
@@ -154,13 +155,21 @@ QJsonObject LdcApi::scriptJson(Script *sc) const
 {
     // nur die Syntax prüfen – nicht ausführen (Script::syntaxErrorsLines() ruft das Skript auf; eine Endlosschleife
     // würde den Server anhalten). Eigene Engine ohne Zugriff auf QLC+.
-    QJsonArray errs;
     // Der Text kommt als Wert in "new Function" – er wird nur übersetzt, nie ausgeführt (auch nicht mit „})…“ im Text).
-    QJSEngine engine;
-    engine.globalObject().setProperty("src", sc->data());
-    const QJSValue v = engine.evaluate("new Function(src)");
-    if (v.isError())
-        errs.append(QStringLiteral("Zeile %1: %2").arg(v.property("lineNumber").toInt()).arg(v.toString()));
+    // Ergebnis je Inhalt merken – script.get dürfen auch Gäste, nicht bei jedem Aufruf neu übersetzen.
+    const QString data = sc->data();
+    QJsonArray errs;
+    if (m_scriptCheck.contains(sc->id()) && m_scriptCheck.value(sc->id()).first == data)
+        errs = m_scriptCheck.value(sc->id()).second;
+    else
+    {
+        QJSEngine engine;
+        engine.globalObject().setProperty("src", data);
+        const QJSValue v = engine.evaluate("new Function(src)");
+        if (v.isError())
+            errs.append(QStringLiteral("Zeile %1: %2").arg(v.property("lineNumber").toInt()).arg(v.toString()));
+        m_scriptCheck.insert(sc->id(), qMakePair(data, errs));
+    }
     return QJsonObject{ { "id", qint64(sc->id()) }, { "name", sc->name() }, { "text", sc->data() }, { "errors", errs },
                         { "running", sc->isRunning() }, { "rev", qint64(m_rev.value(sc->id())) } };
 }

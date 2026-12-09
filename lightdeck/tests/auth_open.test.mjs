@@ -34,6 +34,16 @@ await step('Neuinstallation: ohne Anmeldung Admin, keine Erstpasswort-Datei nöt
   g.ws.close();
 });
 
+await step('DNS-Rebinding: fremder Domainname wird abgewiesen, lokale Namen gehen', async () => {
+  const port = new URL(HTTP).port;
+  const tryWs = (host) => new Promise((ok) => {
+    const ws = new WebSocket(WSURL, { headers: { Origin: `http://${host}:${port}`, Host: `${host}:${port}` } });
+    ws.on('open', () => { ws.close(); ok('offen'); }); ws.on('unexpected-response', (_q, r) => ok(r.statusCode)); ws.on('error', () => ok('fehler'));
+  });
+  assert.strictEqual(await tryWs('evil.example.com'), 403, 'fremde Domain');
+  for (const h of ['127.0.0.1', 'localhost', 'raspberrypi', 'pult.local', 'licht.fritz.box']) assert.strictEqual(await tryWs(h), 'offen', h);
+});
+
 await step('Zugang schützen: Admin-Passwort, anmelden, danach dürfen Gäste nur zusehen', async () => {
   const g = client(); await g.open; await g.until((e) => e.event === 'hello');
   assert.strictEqual((await g.call('auth.users.add', { user: 'admin', password: 'geheim-123', role: 'admin' })).result !== undefined, true);

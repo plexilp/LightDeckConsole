@@ -56,7 +56,7 @@ void LdcApi::applyAudioTriggers()
         if (cap.isNull())
             return;
         m_audioCapture = cap.data();
-        m_audioBands = bands;
+        m_audioBands.store(bands);
         // kommt aus dem Aufnahme-Thread: dort nur kopieren (siehe slotAudioData)
         connect(m_audioCapture, SIGNAL(dataProcessed(double*,int,double,quint32)), this, SLOT(slotAudioData(double*,int,double,quint32)),
                 Qt::DirectConnection);
@@ -68,7 +68,10 @@ void LdcApi::applyAudioTriggers()
 
 void LdcApi::slotAudioData(double *spectrum, int size, double maxMagnitude, quint32 power)
 {
-    // Aufnahme-Thread: Werte auf 0–255 umrechnen und in den Hauptthread geben
+    // Aufnahme-Thread: Werte auf 0–255 umrechnen und in den Hauptthread geben. QLC+ sendet je angemeldeter
+    // Bänderzahl (auch für andere Nutzer der Aufnahme) – nur die eigene übernehmen.
+    if (size != m_audioBands.load())
+        return;
     QVector<int> lv;
     lv.reserve(size + 1);
     lv.append(qBound(0, int(double(power) * 255.0 / 32767.0 + 0.5), 255));

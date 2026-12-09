@@ -64,9 +64,14 @@ static QString mediaKind(const QString &name)
 /** nur ein Dateiname ohne Pfad, sichtbare Zeichen, bekannte Endung; sonst leer */
 static QString cleanMediaName(const QString &raw)
 {
-    const QString n = raw.trimmed();
-    static const QRegularExpression ok("^[\\p{L}\\p{N} ._()+&,'-]{1,120}$", QRegularExpression::UseUnicodePropertiesOption);
+    // NFC: „ü“ aus macOS/kopierten Dateien (u + Trema) wie ein normales „ü“ behandeln
+    const QString n = raw.trimmed().normalized(QString::NormalizationForm_C);
+    static const QRegularExpression ok("^[\\p{L}\\p{M}\\p{N} ._()+&,'-]{1,120}$", QRegularExpression::UseUnicodePropertiesOption);
     if (!ok.match(n).hasMatch() || n.startsWith('.') || n.contains("..") || mediaKind(n).isEmpty())
+        return QString();
+    // unter Windows reservierte Gerätenamen (CON, NUL, COM1 … – auch mit Endung)
+    static const QRegularExpression reserved("^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\.|$)", QRegularExpression::CaseInsensitiveOption);
+    if (reserved.match(n).hasMatch())
         return QString();
     return n;
 }
@@ -99,8 +104,10 @@ bool LdcApi::handleMediaHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAu
             return err(403, "forbidden", "Herunterladen ab Techniker");
         const QString name = cleanMediaName(QUrl::fromPercentEncoding(path.mid(14).toUtf8()));
         QFile f(mediaDir() + "/" + name);
-        if (name.isEmpty() || !f.open(QIODevice::ReadOnly))
+        if (name.isEmpty() || !QFileInfo(f.fileName()).isFile() || !f.open(QIODevice::ReadOnly))
             return err(404, "notfound", "Datei nicht gefunden");
+        if (f.size() > kMaxMedia)
+            return err(413, "invalid", "Datei zu groß zum Herunterladen (höchstens 50 MB)");
         const QByteArray data = f.readAll();
         resp->setHeader("Content-Type", "application/octet-stream");
         resp->setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + QString::fromLatin1(QUrl::toPercentEncoding(name)));
@@ -154,7 +161,7 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
             src = v->sourceUrl();
         else
             return fail("notfound", "Audio oder Video nicht gefunden");
-        return QJsonObject{ { "id", qint64(f->id()) }, { "path", src }, { "file", QFileInfo(src).fileName() },
+        return QJsonObject{ { "id", qint64(f->id()) }, { "file", QFileInfo(src).fileName() },
                             { "found", QFileInfo::exists(src) } };
     }
     if (method == "audio.trigger.state")
@@ -162,7 +169,7 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
         QJsonArray lv;
         for (int v : m_audioLevels)
             lv.append(v);
-        return QJsonObject{ { "capturing", m_audioCapture != nullptr }, { "bands", m_audioBands }, { "levels", lv } };
+        return QJsonObject{ { "capturing", m_audioCapture != nullptr }, { "bands", m_audioBands.load() }, { "levels", lv } };
     }
     if (method == "audio.trigger.simulate")
     {
@@ -203,7 +210,10 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
             {
                 // neuer Toneingang: Aufnahme neu anlegen, „Licht nach Musik“ wieder verbinden
                 if (m_audioCapture)
+                {
                     m_audioCapture->unregisterBandsNumber(m_audioBands);
+                    disconnect(m_audioCapture, SIGNAL(dataProcessed(double*,int,double,quint32)), this, SLOT(slotAudioData(double*,int,double,quint32)));
+                }
                 m_audioCapture = nullptr;
                 m_doc->destroyAudioCapture();
                 applyAudioTriggers();

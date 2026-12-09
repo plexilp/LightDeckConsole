@@ -318,4 +318,37 @@ private:
     mutable QMutex m_mutex;
 };
 
+/**
+ * LightDeck Console: das Objekt „Engine“, das Skripte sehen. Bisher war das der ScriptRunner selbst – ein QThread,
+ * dessen Slots (start, terminate, quit, deleteLater …) Skripte damit ebenfalls aufrufen konnten (Absturz/Hänger).
+ * Diese Hülle reicht nur die Skript-Befehle weiter.
+ */
+class ScriptEngineApi final : public QObject
+{
+    Q_OBJECT
+public:
+    explicit ScriptEngineApi(ScriptRunner *runner) : QObject(nullptr), m_r(runner) {}
+public slots:
+    int getChannelValue(int universe, int channel) { return m_r->getChannelValue(universe, channel); }
+    bool setFixture(quint32 fxID, quint32 channel, uchar value, uint time = 0) { return m_r->setFixture(fxID, channel, value, time); }
+    bool stopOnExit(bool value) { return m_r->stopOnExit(value); }
+    bool startFunction(quint32 fID) { return m_r->startFunction(fID); }
+    bool stopFunction(quint32 fID) { return m_r->stopFunction(fID); }
+    bool isFunctionRunning(quint32 fID) { return m_r->isFunctionRunning(fID); }
+    float getFunctionAttribute(quint32 fID, int attributeIndex) const { return m_r->getFunctionAttribute(fID, attributeIndex); }
+    bool setFunctionAttribute(quint32 fID, int attributeIndex, float value) { return m_r->setFunctionAttribute(fID, attributeIndex, value); }
+    bool setFunctionAttribute(quint32 fID, QString attributeName, float value) { return m_r->setFunctionAttribute(fID, attributeName, value); }
+    bool systemCommand(QString command) { return m_r->systemCommand(command); }
+    bool waitTime(uint ms) { return m_r->waitTime(ms); }
+    bool waitTime(QString time) { return m_r->waitTime(time); }
+    bool waitFunctionStart(quint32 fID) { return m_r->waitFunctionStart(fID); }
+    bool waitFunctionStop(quint32 fID) { return m_r->waitFunctionStop(fID); }
+    bool setBlackout(bool enable) { return m_r->setBlackout(enable); }
+    bool setBPM(int bpm) { return m_r->setBPM(bpm); }
+    int random(QString minTime, QString maxTime) { return m_r->random(minTime, maxTime); }
+    int random(int minTime, int maxTime) { return m_r->random(minTime, maxTime); }
+private:
+    ScriptRunner *m_r;
+};
+
 #endif

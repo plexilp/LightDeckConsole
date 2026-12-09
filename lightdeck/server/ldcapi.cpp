@@ -1640,8 +1640,13 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
             else
                 return fail("invalid", "Dieser Ausgang hat keine einstellbaren Netzwerk-Parameter");
         }
-        for (const auto &pv : apply)
-            op->setPluginParameter(pv.first, pv.second);
+        {
+            // nicht gleichzeitig mit dem Senden im Universe-Thread (siehe Universe::outputPatchMutex)
+            Universe *uni = io->universe(quint32(u));
+            QMutexLocker outLock(uni ? &uni->outputPatchMutex() : nullptr);
+            for (const auto &pv : apply)
+                op->setPluginParameter(pv.first, pv.second);
+        }
         io->saveDefaults();
         m_doc->setModified();
         broadcast("engine", "io.changed", QJsonValue::Null);
@@ -2028,8 +2033,14 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
                     mods.append({ i, mod });
                 }
             }
-            for (const auto &f : fades)
-                fx->setChannelCanFade(f.first, f.second);
+            if (!fades.isEmpty())
+            {
+                // der MasterTimer liest diese Liste beim Überblenden – nur mit gesperrten Universes ändern
+                m_doc->inputOutputMap()->claimUniverses();
+                for (const auto &f : fades)
+                    fx->setChannelCanFade(f.first, f.second);
+                m_doc->inputOutputMap()->releaseUniverses(false);
+            }
             if (prec)
                 m_doc->updateFixtureChannelCapabilities(fx->id(), htp, ltp);
             if (!mods.isEmpty())
@@ -2607,6 +2618,8 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         Scene *bound = seq ? qobject_cast<Scene *>(m_doc->function(seq->boundSceneID())) : nullptr;
         if (seq && bound == nullptr)
             return fail("failed", "Die Szene hinter der Sequenz fehlt");
+        if (params.value("steps").toArray().size() > 1000)
+            return fail("invalid", "Höchstens 1000 Schritte");
         QList<ChaserStep> steps;
         for (const QJsonValue &sv : params.value("steps").toArray())
         {

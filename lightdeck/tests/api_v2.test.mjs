@@ -459,6 +459,7 @@ await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szen
   assert.deepStrictEqual(c2.steps.map((s) => [s.name, s.note, s.hold]), [['Blau', 'Evangelium', 4294967294], ['Rot', 'Segen', 2000], ['Blau', '', 4294967294]]);
   assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, rev, steps: [] })).error.code, 'conflict', 'alte Revision');
   assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, steps: [{ function: 999 }] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, steps: Array.from({ length: 1001 }, () => ({ function: 0 })) })).error.code, 'invalid', 'höchstens 1000 Schritte');
   assert.strictEqual((await a.call('chaser.steps.set', { id: c.id, steps: [{ function: c.id }] })).error.code, 'invalid', 'nicht sich selbst');
   // Tempo (Tippen/BPM): Schritte mit fester Zeit dauern einen Schlag, „bis Weiter“ bleibt; Szenen werden übersprungen
   const tp = (await a.call('function.tempo.set', { ids: [c.id, 0], ms: 500 })).result;
@@ -562,6 +563,25 @@ await step('Skript: anlegen, Syntax prüfen ohne Ausführen, läuft in QLC+, sys
     assert.strictEqual((await a.call('script.set', { id: sc.id, text: t })).error.code, 'invalid', t);
   assert.strictEqual((await a.call('script.create', { name: 'X', text: 'Engine.SYSTEMCOMMAND("x")' })).error.code, 'invalid');
   assert.strictEqual((await a.call('script.get', { id: 0 })).error.code, 'notfound');
+  // Endlosschleife in einer Show (Länge 0 = „Länge der Funktion“ ließ QLC+ das Skript probeweise ausführen)
+  const loop = (await a.call('script.create', { name: 'Schleife', text: 'while (true) {}' })).result;
+  const shw = (await a.call('show.create', { name: 'Show mit Skript' })).result;
+  let t1 = Date.now();
+  const ss = (await a.call('show.set', { id: shw.id, tracks: [{ items: [{ function: loop.id, start: 0, duration: 0 }] }] })).result;
+  assert.ok(Date.now() - t1 < 2000 && ss.tracks[0].items[0].duration === 5000, 'show.set führt das Skript nicht aus');
+  // dasselbe aus einem importierten Projekt (Länge 0 im XML): die Engine bricht die Probe-Auswertung nach 0,5 s ab
+  const xml0 = (await a.call('project.export')).result.xml.replace(/(<ShowFunction[^>]*Duration=")5000(")/, '$10$2');
+  assert.match(xml0, /<ShowFunction[^>]*Duration="0"/, 'Länge 0 im Projekt');
+  await a.call('project.import', { xml: xml0 }); await sleep(1500);
+  t1 = Date.now();
+  const g0 = (await a.call('show.get', { id: shw.id })).result;
+  assert.ok(g0 && Date.now() - t1 < 3000, 'show.get kommt zurück (' + (Date.now() - t1) + ' ms)');
+  assert.ok((await a.call('system.info')).result, 'Server läuft');
+  // Skripte sehen nur die Skript-Befehle, nicht den Thread dahinter (terminate/deleteLater/start)
+  const bad2 = (await a.call('script.create', { name: 'Thread', text: 'Engine.terminate(); Engine.deleteLater(); Engine.start();' })).result;
+  await a.call('function.start', { id: bad2.id }); await sleep(800);
+  assert.ok((await a.call('system.info')).result, 'Server läuft nach Engine.terminate()');
+  await a.call('function.stopAll');
   // Projekt mit systemCommand von außen (Import): QLC+ führt den Befehl nicht aus
   const fs = await import('node:fs');
   const mark = '/tmp/ldc-sys-' + process.pid;
@@ -587,10 +607,17 @@ await step('Audio/Video: hochladen (HTTP), Liste, Audio-Funktion anlegen, Prüfu
   const r = await up('Einzug Orgel.wav', wav);
   assert.strictEqual(r.status, 200, await r.clone().text());
   assert.deepStrictEqual(await r.json(), { name: 'Einzug Orgel.wav', size: wav.length, kind: 'audio' });
-  for (const bad of ['../x.wav', 'a/b.wav', 'x.exe', '.wav', 'evil.sh'])
+  // Unicode: „ü“ als u + Trema (macOS) wird zum normalen „ü“
+  const nfd = await up('Gru\u0308n.wav', wav);
+  assert.strictEqual((await nfd.json()).name, 'Gr\u00fcn.wav', 'NFC');
+  await a.call('media.delete', { name: 'Gr\u00fcn.wav' });
+  for (const bad of ['../x.wav', 'a/b.wav', 'x.exe', '.wav', 'evil.sh', 'CON.mp3', 'com1.wav', 'Nul.mp4'])
     assert.strictEqual((await up(bad, wav)).status, 400, bad);
   assert.strictEqual((await fetch(HTTP + '/api/v2/media?name=g.wav', { method: 'POST', headers: { Origin: HTTP }, body: wav })).status, 403, 'Gast darf nicht');
   assert.strictEqual((await up('x.wav', wav, { Origin: 'http://evil.example' })).status, 403, 'fremde Herkunft');
+  // andere Adressen: höchstens 8 MB je Anfrage (auch ohne Anmeldung)
+  const big8 = await fetch(HTTP + '/api/v2/login', { method: 'POST', headers: { Origin: HTTP }, body: Buffer.alloc(9 * 1024 * 1024) }).then((x) => x.status).catch(() => 'getrennt');
+  assert.ok(big8 === 'getrennt' || big8 >= 400, 'Grenze 8 MB: ' + big8);
   // über 64 MB: Verbindung wird getrennt, Server läuft weiter
   const big = await up('gross.wav', Buffer.alloc(70 * 1024 * 1024)).then((x) => x.status).catch(() => 'getrennt');
   assert.ok(big === 'getrennt' || big === 413, 'Grenze: ' + big);
@@ -609,7 +636,7 @@ await step('Audio/Video: hochladen (HTTP), Liste, Audio-Funktion anlegen, Prüfu
   const au = (await a.call('audio.create', { file: 'Einzug Orgel.wav' })).result;
   assert.deepStrictEqual([au.name, au.type], ['Einzug Orgel', 'Audio']);
   const mg = (await a.call('media.get', { id: au.id })).result;
-  assert.deepStrictEqual([mg.file, mg.found], ['Einzug Orgel.wav', true]);
+  assert.deepStrictEqual([mg.file, mg.found, mg.path], ['Einzug Orgel.wav', true, undefined], 'kein Pfad auf dem Gerät');
   assert.strictEqual((await a.call('audio.create', { file: 'fehlt.wav' })).error.code, 'invalid');
   assert.strictEqual((await a.call('video.create', { file: 'Einzug Orgel.wav' })).error.code, 'invalid', 'kein Video');
   assert.strictEqual((await a.call('media.delete', { name: '../lightdeck-auth.json' })).error.code, 'notfound');

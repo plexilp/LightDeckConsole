@@ -20,6 +20,7 @@
 #define LDCAPI_H
 
 #include <QObject>
+#include <atomic>
 #include <QHash>
 #include <QSet>
 #include <QTimer>
@@ -179,6 +180,7 @@ private:
     QJsonValue dispatchMedia(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchScript(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject scriptJson(Script *sc) const;
+    mutable QHash<quint32, QPair<QString, QJsonArray>> m_scriptCheck;   ///< Skript-ID → (Inhalt, Fehler)
     QJsonValue dispatchIo(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchProject(Client &client, const QString &method, const QJsonObject &params,
                                QString &errCode, QString &errMsg);
@@ -235,7 +237,7 @@ private:
     void sendInputFeedback();
     // Licht nach Musik (ldcapi_audiotrigger.cpp)
     QPointer<AudioCapture> m_audioCapture;    ///< QLC+ kann die Aufnahme neu anlegen (Gerätewechsel)
-    int m_audioBands = 4;
+    std::atomic<int> m_audioBands { 4 };   ///< wird im Aufnahme-Thread gelesen
     QVector<int> m_audioLevels;               ///< 0 = Lautstärke, dann Bänder (0–255)
     QElapsedTimer m_audioLevelsSent;
     void applyAudioTriggers();

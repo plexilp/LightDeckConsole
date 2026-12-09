@@ -33,6 +33,10 @@ Hinweise zur Konfiguration:
 - `tls internal` bedeutet: Caddy ist seine eigene Zertifizierungsstelle. Für Geräte nur im lokalen Netz geht es nicht anders,
   denn öffentliche Zertifikate (Let's Encrypt) bekommt nur eine aus dem Internet erreichbare Domain.
 - Den `Host`-Kopf und WebSockets reicht Caddy von selbst richtig weiter. Die Herkunftsprüfung von LightDeck Console (Origin) passt damit.
+- Erreichbar unter einem **eigenen Domainnamen** (z. B. `licht.meinekirche.de`)? Dann diesen Namen freigeben, sonst lehnt
+  LightDeck Console Browser-Verbindungen ab (Schutz vor DNS-Rebinding): in `/etc/default/lightdeck-console`
+  `LDC_ALLOWED_HOSTS=licht.meinekirche.de` eintragen (mehrere mit Komma). IP-Adressen, `localhost`, Namen ohne Punkt
+  und lokale Endungen wie `.local`, `.lan` oder `.fritz.box` gehen immer.
 
 ## 3. Zertifikat auf Handys und Tablets einmal bestätigen
 

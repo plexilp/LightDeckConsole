@@ -30,6 +30,8 @@
 #include <QDebug>
 
 #include "ldcauth.h"
+
+#include <QHostAddress>
 #include "qhttpserver/qhttprequest.h"
 #include "qhttpserver/qhttpresponse.h"
 
@@ -509,8 +511,32 @@ bool LdcAuth::originAllowed(const QHttpRequest *req)
         return false;
     // Host-Kopfzeile "name[:port]" mit dem Origin vergleichen
     const QString originHostPort = o.port() > 0 ? QString("%1:%2").arg(o.host()).arg(o.port()) : o.host();
-    return originHostPort.compare(host, Qt::CaseInsensitive) == 0
-            || o.host().compare(host, Qt::CaseInsensitive) == 0;
+    if (originHostPort.compare(host, Qt::CaseInsensitive) != 0 && o.host().compare(host, Qt::CaseInsensitive) != 0)
+        return false;
+    // Schutz vor DNS-Rebinding: eine fremde Webseite kann ihren Namen auf die Adresse des Geräts zeigen lassen,
+    // dann stimmen Origin und Host überein. Erlaubt sind deshalb nur Namen, die nicht aus dem Internet kommen.
+    return hostLooksLocal(o.host());
+}
+
+bool LdcAuth::hostLooksLocal(const QString &hostIn)
+{
+    const QString h = hostIn.toLower().trimmed();
+    if (h.isEmpty())
+        return false;
+    if (!QHostAddress(h).isNull() || h.startsWith('['))
+        return true;                                     // IP-Adresse
+    if (h == "localhost" || !h.contains('.'))
+        return true;                                     // z. B. "raspberrypi" aus dem lokalen Namensdienst
+    static const QStringList localSuffixes{ ".local", ".lan", ".home", ".home.arpa", ".internal", ".localdomain",
+                                            ".fritz.box", ".intranet", ".corp", ".localhost" };
+    for (const QString &sfx : localSuffixes)
+        if (h.endsWith(sfx))
+            return true;
+    // eigene Namen (z. B. hinter einem Reverse Proxy): LDC_ALLOWED_HOSTS="licht.example.org,pult.example.org"
+    for (const QString &allowed : qEnvironmentVariable("LDC_ALLOWED_HOSTS").split(',', Qt::SkipEmptyParts))
+        if (h == allowed.trimmed().toLower())
+            return true;
+    return false;
 }
 
 /*********************************************************************

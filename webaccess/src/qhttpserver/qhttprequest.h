@@ -27,6 +27,7 @@
 #include "qhttpserverfwd.h"
 
 #include <QObject>
+#include <atomic>
 #include <QMetaEnum>
 #include <QMetaType>
 #include <QUrl>
@@ -195,6 +196,10 @@ private:
     QString m_remoteAddress;
     quint16 m_remotePort;
     QByteArray m_body;
+public:
+    /** LightDeck Console: Summe aller gerade gesammelten Inhalte (Schutz vor Speicher-Erschöpfung) */
+    static std::atomic<qint64> s_bufferedTotal;
+private:
     bool m_success;
 };
 

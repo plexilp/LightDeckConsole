@@ -272,6 +272,10 @@ private:
      *  und dem Hauptthread (setOutputPatch). Sonst kann ein Ausgang gelöscht werden, während
      *  gerade an ihn gesendet wird (Absturz/Hänger, z. B. Art-Net beim Umstellen im Betrieb). */
     QRecursiveMutex m_outputPatchMutex;
+public:
+    /** LightDeck Console: für Änderungen an Ausgangs-Parametern von außen (API), siehe m_outputPatchMutex */
+    QRecursiveMutex &outputPatchMutex() { return m_outputPatchMutex; }
+private:
 
     /** Reference to the feedback patch associated to this universe. */
     OutputPatch *m_fbPatch;
