@@ -242,6 +242,18 @@ private:
     QElapsedTimer m_audioLevelsSent;
     void applyAudioTriggers();
     void applyGrandMasterMode();
+    // Updates (ldcapi_update.cpp)
+    class QNetworkAccessManager *m_net = nullptr;
+    QJsonObject m_updateLatest;
+    QString m_updateError;
+    QDateTime m_updateChecked;
+    bool m_updateChecking = false, m_updateRunning = false;
+    QTimer m_updateTimer;
+    QJsonObject buildInfo() const;
+    QString updateMode() const;
+    QJsonObject updateState() const;
+    void checkForUpdate();
+    QJsonValue dispatchUpdate(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     void handleAudioLevels(const QVector<int> &levels, bool smooth);
     void runSchedule(const QJsonObject &schedule);
 };

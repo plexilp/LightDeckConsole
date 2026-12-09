@@ -10,14 +10,18 @@ cp resources/fixtures/Eurolite/EuroLite-LED-Super-Strobe-ABL.qxf "$H/.qlcplus/fi
 cp resources/fixtures/Clay_Paky/Clay-Paky-Pin-Scan.qxf "$H/.qlcplus/fixtures/"   # Moving Head für EFX-Tests
 mkdir -p "$H/.qlcplus/rgbscripts" && cp resources/rgbscripts/*.js "$H/.qlcplus/rgbscripts/"   # lokal fehlen die System-Skripte
 mkdir -p "$H/.qlcplus/modifierstemplates" && cp resources/modifierstemplates/*.qxmt "$H/.qlcplus/modifierstemplates/"   # Kennlinien
+# Update-Test: build.json einer „alten“ Fassung, Ersatz-Server für GitHub/Portainer startet der Test auf Port 9988
+[ -f lightdeck/web/build.json ] || { printf '{"commit":"alt0000","date":"2026-01-01T00:00:00Z","channel":"entwicklungsstand"}\n' > lightdeck/web/build.json; RM_BUILD=1; }
+LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook \
 LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500 sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
 for i in $(seq 1 60); do
   node -e "fetch('http://127.0.0.1:9999/app/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break
   sleep 1
 done
-cd "$REPO/lightdeck/tests" && LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
+cd "$REPO/lightdeck/tests" && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
 rc=$?
 sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
+[ -n "$RM_BUILD" ] && rm -f "$REPO/lightdeck/web/build.json"
 [ $rc -ne 0 ] && echo "Protokoll: $H.log"
 # zweiter Lauf: Neuinstallation ohne LDC_ADMIN_PASSWORD (offener Zugang)
 H2="$H-offen"; mkdir -p "$H2"

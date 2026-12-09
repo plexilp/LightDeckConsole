@@ -674,6 +674,33 @@ await step('Licht nach Musik: Band über Schwelle startet, darunter aus, Lautst�
   await a.call('function.stopAll'); await a.call('function.intensity.set', { id: 1, value: 1 });
 });
 
+await step('Update: neue Fassung erkennen (build.json im Release) und über den Webhook anstoßen', async () => {
+  // Ersatz für GitHub/Portainer: liefert eine „neuere“ build.json und merkt sich den Webhook-Aufruf (LDC_UPDATE_BASE/LDC_UPDATE_WEBHOOK)
+  if (!process.env.LDC_UPDATE_TEST_PORT) { console.log('    (kein Update-Testserver eingerichtet – übersprungen)'); return; }
+  const http = await import('node:http');
+  let hooked = 0;
+  const srv = http.createServer((req, res) => {
+    if (req.method === 'GET' && req.url.endsWith('/build.json')) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ commit: 'neu0000', date: '2026-12-31T00:00:00Z', channel: 'entwicklungsstand' })); return; }
+    if (req.method === 'POST' && req.url === '/hook') { hooked++; res.statusCode = 204; res.end(); return; }
+    res.statusCode = 404; res.end();
+  });
+  await new Promise((r) => srv.listen(Number(process.env.LDC_UPDATE_TEST_PORT), '127.0.0.1', r));
+  try {
+    a.events.length = 0;
+    const s0 = (await a.call('system.update.check', { refresh: true })).result;
+    assert.strictEqual(s0.mode, 'webhook');
+    assert.ok(s0.current.commit, 'eigene Fassung bekannt: ' + JSON.stringify(s0.current));
+    const ev = await a.until((e) => e.event === 'system.update' && e.data.latest, 8000);
+    assert.ok(ev, 'Ergebnis als Ereignis');
+    assert.deepStrictEqual([ev.data.available, ev.data.latest.commit], [true, 'neu0000']);
+    const r = (await a.call('system.update.run')).result;
+    assert.strictEqual(r.running, true);
+    for (let i = 0; i < 50 && !hooked; i++) await sleep(100);
+    assert.strictEqual(hooked, 1, 'Webhook aufgerufen');
+    assert.strictEqual((await a.call('system.update.run')).error.code, 'running', 'nicht doppelt');
+  } finally { srv.close(); }
+});
+
 await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schritt, läuft in QLC+, Rückgängig', async () => {
   await a.call('function.start', { id: 0 }); await sleep(400);   // „Rot“ an → erster Schritt übernimmt die Ausgabe
   const before = (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);

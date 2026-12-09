@@ -1,0 +1,50 @@
+// LightDeck Console – Menü › Update: zeigt, ob es eine neuere Fassung gibt, und stößt das Aktualisieren an
+// (Docker/Portainer über Webhook, Raspberry Pi über den Update-Dienst, Windows per Download).
+// Neue Datei für LightDeck Console (Apache-2.0). API: system.update.check/run, Ereignis system.update.
+
+const short = (c) => (c ? String(c).slice(0, 7) : '–');
+const when = (d) => { if (!d) return ''; const t = new Date(d); return isNaN(t) ? '' : t.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }); };
+const CHANNEL = { entwicklungsstand: 'Entwicklungsstand', stabil: 'Stabil', dev: 'selbst gebaut' };
+
+/** @param {{api, $, esc, banner}} ctx */
+export function mountUpdate(ctx) {
+  const { api, $, esc, banner } = ctx;
+  let state = null;
+
+  function render() {
+    const dot = $('#tMenu');
+    dot.classList.toggle('hasdot', !!state?.available);
+    const item = document.querySelector('#menu button[data-m="update"]');
+    if (item) item.textContent = state?.available ? '⬆ Update verfügbar …' : '⬆ Update …';
+    if (!$('#dlgUpdate').open || !state) return;
+    const cur = state.current || {}, lat = state.latest;
+    const admin = api.can('admin');
+    let action = '';
+    if (state.running) action = '<p><b>Das Update läuft.</b> LightDeck startet gleich neu – die Seite verbindet sich danach von selbst wieder.</p>';
+    else if (state.available && state.mode === 'webhook') action = `<button type="button" id="upRun" class="primary" ${admin ? '' : 'disabled'}>⬆ Jetzt aktualisieren</button>
+      <p class="muted small">Der Server holt die neue Fassung und startet LightDeck neu (etwa 1–2 Minuten). Das Licht geht dabei kurz aus.</p>`;
+    else if (state.available && state.mode === 'service') action = `<button type="button" id="upRun" class="primary" ${admin ? '' : 'disabled'}>⬆ Jetzt aktualisieren</button>
+      <p class="muted small">Das Gerät lädt die neue Fassung und startet LightDeck neu (einige Minuten). Das Licht geht dabei kurz aus.</p>`;
+    else if (state.available && state.mode === 'download') action = `<a class="btnlink primary" href="${esc(state.download)}">⤓ Neuen Installer herunterladen</a>
+      <p class="muted small">Installer starten, er ersetzt die alte Fassung. Projekte und Einstellungen bleiben erhalten.</p>`;
+    else if (state.available) action = '<p class="muted small">Auf diesem Gerät ist kein Update-Weg eingerichtet – siehe Hilfe (Raspberry Pi: <code>lightdeck-update</code>; Server: Webhook in Portainer).</p>';
+    else if (cur.channel === 'dev') action = '<p class="muted small">Diese Fassung ist selbst gebaut – Updates kommen über Git.</p>';
+    else if (lat) action = '<p>✓ Das ist die neueste Fassung.</p>';
+    $('#upBody').innerHTML = `<table class="kv">
+        <tr><td>Diese Fassung</td><td><b>${esc(CHANNEL[cur.channel] || cur.channel || '')}</b> · ${esc(short(cur.commit))} ${esc(when(cur.date))}</td></tr>
+        <tr><td>Neueste</td><td>${lat ? `${esc(short(lat.commit))} ${esc(when(lat.date))}` : (state.checking ? 'wird geprüft …' : '–')}</td></tr></table>
+      ${state.error ? `<p class="bad small">${esc(state.error)}</p>` : ''}${action}`;
+  }
+  async function check(refresh) {
+    try { state = await api.call('system.update.check', { refresh }); render(); } catch (e) { if (e.code !== 'forbidden' && e.code !== 'closed') banner(e.message, 'bad'); }
+  }
+  $('#dlgUpdate').addEventListener('click', async (e) => {
+    if (e.target.id === 'upCheck') { check(true); return; }
+    if (e.target.id !== 'upRun') return;
+    if (!confirm('Jetzt aktualisieren? LightDeck startet dabei neu, das Licht geht kurz aus.')) return;
+    try { state = await api.call('system.update.run'); render(); } catch (err) { banner(err.message, 'bad'); }
+  });
+  api.on('system.update', (d) => { state = d; render(); });
+  api.on('hello', () => { if (api.can('technician')) check(false); });
+  return { open() { $('#dlgUpdate').showModal(); render(); check(true); } };
+}

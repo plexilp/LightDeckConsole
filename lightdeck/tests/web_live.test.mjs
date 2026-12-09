@@ -887,6 +887,15 @@ await step('Menü: QR-Code zum Öffnen auf dem Handy', async () => {
   await page.waitForFunction(() => !document.querySelector('#dlgConnect').open, { timeout: T(3000) });
 });
 
+await step('Menü: Update zeigt die Fassung und ob es eine neuere gibt', async () => {
+  await page.click('#tMenu');
+  await page.click('#menu button[data-m="update"]');
+  await page.waitForSelector('#dlgUpdate[open] #upBody table', { timeout: T(5000) });
+  assert.match(await page.$eval('#upBody', (e) => e.textContent), /Diese Fassung/);
+  await page.$eval('#dlgUpdate button[value="ok"]', (b) => b.click());
+  await page.waitForFunction(() => !document.querySelector('#dlgUpdate').open, { timeout: T(3000) });
+});
+
 await step('Menü: Protokoll zeigt Änderungen mit Namen, Suche', async () => {
   await page.click('#tMenu');
   await page.click('#menu button[data-m="log"]');

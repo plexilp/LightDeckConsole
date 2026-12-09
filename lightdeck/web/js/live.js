@@ -25,6 +25,7 @@ import { mountSysLog } from './syslog.js';
 import { openPrint } from './print.js';
 import { mountFirstSteps } from './firststeps.js';
 import { mountHelp } from './help.js';
+import { mountUpdate } from './update.js';
 import { mountWidgets, normLayouts, isWidget } from './widgets.js';
 
 const $ = (s) => document.querySelector(s);
@@ -680,6 +681,7 @@ const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
 const help = mountHelp(ctx);
+const update = mountUpdate(ctx);
 const firstSteps = mountFirstSteps(ctx, {
   showArea: (a) => showArea(a),
   showSub: (n) => setupArea.showSub(n),
@@ -767,6 +769,7 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'log') syslog.open();
   if (m === 'first') firstSteps.open();
   if (m === 'help') help.open();
+  if (m === 'update') update.open();
   if (m === 'print') openPrint(api, banner);
   if (m === 'password') access.openPassword();
 });

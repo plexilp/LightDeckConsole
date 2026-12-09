@@ -135,6 +135,11 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     m_scheduleTimer.setInterval(qEnvironmentVariableIsSet("LDC_SCHEDULE_TICK_MS") ? qEnvironmentVariableIntValue("LDC_SCHEDULE_TICK_MS") : 15000);
     connect(&m_scheduleTimer, &QTimer::timeout, this, &LdcApi::scheduleTick);
     m_scheduleTimer.start();
+    // Updates: alle 6 Stunden nachsehen (erstmals nach einer Minute), Ergebnis als Ereignis system.update
+    m_updateTimer.setInterval(6 * 3600 * 1000);
+    connect(&m_updateTimer, &QTimer::timeout, this, &LdcApi::checkForUpdate);
+    m_updateTimer.start();
+    QTimer::singleShot(60 * 1000, this, &LdcApi::checkForUpdate);
 
     m_flushTimer.setInterval(LDC_FLUSH_MS);
     m_flushTimer.setSingleShot(true);
@@ -463,7 +468,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
-        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
+        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
@@ -497,7 +502,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 
 QStringList LdcApi::methodNames() const
 {
-    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.backup", "system.restore", "auth.whoami", "auth.login", "auth.logout",
+    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
@@ -530,7 +535,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "audio.levels" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "audio.levels", "system.update" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore")
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -844,6 +849,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchEfx(method, params, errCode, errMsg);
     if (method.startsWith("media.") || method.startsWith("audio.") || method == "video.create")
         return dispatchMedia(method, params, errCode, errMsg);
+    if (method == "system.update.check" || method == "system.update.run")
+        return dispatchUpdate(method, params, errCode, errMsg);
     if (method.startsWith("script."))
         return dispatchScript(method, params, errCode, errMsg);
     if (method.startsWith("show."))

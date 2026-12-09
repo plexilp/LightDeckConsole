@@ -53,6 +53,7 @@
       <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
       <button data-m="access" data-role="admin">Zugang &amp; PINs …</button>
       <button data-m="log" data-role="admin">Protokoll &amp; Neustart …</button>
+      <button data-m="update" data-role="technician">⬆ Update …</button>
       <button data-m="password" data-role="operator">Eigenes Passwort ändern …</button>
       <button data-m="help">❓ Hilfe / Anleitung …</button>
       <a href="/" data-role="operator">Klassische QLC+-Oberfläche ↗</a>
@@ -448,6 +449,13 @@
       <h2>Element hinzufügen</h2>
       <div id="wdAddList" class="demos"></div>
       <div class="row end"><button value="cancel">Abbrechen</button></div>
+    </form>
+  </dialog>
+  <dialog id="dlgUpdate">
+    <form method="dialog">
+      <h2>Update</h2>
+      <div id="upBody" class="upbody"></div>
+      <div class="row"><button type="button" id="upCheck">↻ Erneut prüfen</button><span class="grow"></span><button value="ok">Schließen</button></div>
     </form>
   </dialog>
   <dialog id="dlgChan">
