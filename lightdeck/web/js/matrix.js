@@ -12,7 +12,7 @@ export function mountMatrix(ctx) {
   let list = [], current = null, algos = [], groups = [], fixtures = [];
   // Anordnung der gewählten Gruppe mit Live-Vorschau (gemeinsames Modul mit Einrichten › Gruppen)
   const gridBox = document.createElement('div');
-  const grid = mountGroupGrid(ctx, gridBox, { preview: true, open: true, title: 'Anordnung & Vorschau',
+  const grid = mountGroupGrid(ctx, gridBox, { preview: true, tint: true, open: true, title: 'Anordnung & Vorschau',
     onChange: (g) => { groups = groups.map((x) => (x.id === g.id ? g : x)); } });
   const showGrid = () => {
     const g = groups.find((x) => x.id === current?.group) || null;

@@ -14,45 +14,86 @@ export function mountGroupGrid(ctx, box, opts = {}) {
   const OPEN_PREF = 'ldc.grid.' + (opts.title || 'gruppe');
   let isOpen = localStorage.getItem(OPEN_PREF) !== 'zu';
 
-  const name = (fid) => fixtures.find((f) => f.id === fid)?.name || '?';
+  const fxOf = (fid) => fixtures.find((f) => f.id === fid);
+  const name = (fid) => fxOf(fid)?.name || '?';
+  // gleiche Lampe = gleiche Randfarbe (mehrere Köpfe einer Lampe erkennt man so auf einen Blick)
+  const hue = (fid) => (fid * 67) % 360;
+  const headsOf = (fid) => (group.grid || []).filter((c) => c[2] === fid).length;
+  function cellHtml(x, y, c) {
+    const [fid, h] = c, f = fxOf(fid), n = headsOf(fid);
+    const tip = `${name(fid)}${n > 1 ? ` · Kopf ${h + 1} von ${n}` : ''}${f ? ` · ${f.manufacturer} ${f.model} · Universe ${f.universe}, Adresse ${f.address}` : ''} – ziehen zum Verschieben`;
+    return `<td data-x="${x}" data-y="${y}" data-fid="${fid}" data-head="${h}" title="${esc(tip)}" style="--fx:hsl(${hue(fid)} 70% 55%)">
+      <div class="gc"><i class="gsw"></i><b>${esc(name(fid))}</b>
+        <small>${n > 1 ? `Kopf ${h + 1}/${n} · ` : ''}${esc(f?.model || f?.type || '')}</small>
+        <small class="muted">${f ? `U${f.universe} · ${f.address}` : ''}</small>
+        <button type="button" class="gid" data-ident="${fid}" title="Diese Lampe blinken lassen">💡</button></div></td>`;
+  }
   function render() {
     if (!group) { box.innerHTML = ''; rendered = ''; return; }
-    const key = JSON.stringify([group.id, group.columns, group.rows, group.grid, fixtures.length]);
+    const key = JSON.stringify([group.id, group.columns, group.rows, group.grid, fixtures.map((f) => f.id + f.name + f.address)]);
     if (key === rendered && box.querySelector('.grtable')) { paint(); return; }
     rendered = key;
     const open = isOpen;
-    const cells = new Map((group.grid || []).map(([x, y, fid, h]) => [`${x}:${y}`, [fid, h]]));
-    let rows = '';
-    for (let y = 0; y < Math.min(group.rows || 0, 32); y++) {
-      rows += '<tr>';
-      for (let x = 0; x < Math.min(group.columns || 0, 64); x++) {
-        const c = cells.get(`${x}:${y}`);
-        rows += c ? `<td data-x="${x}" data-y="${y}" data-fid="${c[0]}" data-head="${c[1]}" title="${esc(name(c[0]))} · Kopf ${c[1] + 1} – ziehen zum Verschieben"><span>${esc(name(c[0]).slice(0, 10))}${c[1] ? ' ·' + (c[1] + 1) : ''}</span></td>`
-          : `<td class="empty" data-x="${x}" data-y="${y}"></td>`;
-      }
-      rows += '</tr>';
-    }
     const edit = api.can('technician');
-    box.innerHTML = `<details class="grgrid" ${open ? 'open' : ''}><summary>${esc(opts.title || 'Anordnung für RGB-Muster')} – „${esc(group.name)}“ (${group.columns || 0} × ${group.rows || 0})</summary>
+    const cells = new Map((group.grid || []).map(([x, y, fid, h]) => [`${x}:${y}`, [fid, h]]));
+    const C = Math.min(group.columns || 0, 64), R = Math.min(group.rows || 0, 32);
+    const used = (pred) => (group.grid || []).some(pred);
+    let head = '<tr><th class="gcorner"></th>';
+    for (let x = 0; x < C; x++) {
+      head += `<th class="gcol">${x + 1}${edit ? `<span class="gtools"><button type="button" data-g="inscol" data-i="${x}" title="Leere Spalte davor einfügen">＋</button>${C > 1 ? `<button type="button" data-g="delcol" data-i="${x}" class="${used((c) => c[0] === x) ? 'full' : ''}" title="Spalte ${x + 1} löschen">✕</button>` : ''}</span>` : ''}</th>`;
+    }
+    head += edit ? '<th class="gadd"><button type="button" data-g="addcol" title="Leere Spalte rechts anhängen">＋ Spalte</button></th></tr>' : '</tr>';
+    let rows = '';
+    for (let y = 0; y < R; y++) {
+      rows += `<tr><th class="grow">${y + 1}${edit ? `<span class="gtools"><button type="button" data-g="insrow" data-i="${y}" title="Leere Reihe davor einfügen">＋</button>${R > 1 ? `<button type="button" data-g="delrow" data-i="${y}" class="${used((c) => c[1] === y) ? 'full' : ''}" title="Reihe ${y + 1} löschen">✕</button>` : ''}</span>` : ''}</th>`;
+      for (let x = 0; x < C; x++) {
+        const c = cells.get(`${x}:${y}`);
+        rows += c ? cellHtml(x, y, c) : `<td class="empty" data-x="${x}" data-y="${y}"></td>`;
+      }
+      rows += edit && y === 0 ? `<td class="gaddcell" rowspan="${R}"></td></tr>` : '</tr>';
+    }
+    if (edit) rows += `<tr><th></th><td colspan="${C}" class="gaddrow"><button type="button" data-g="addrow" title="Leere Reihe unten anhängen">＋ Reihe</button> <button type="button" data-g="addcol" title="Leere Spalte rechts anhängen">＋ Spalte</button></td></tr>`;
+    box.innerHTML = `<details class="grgrid" ${open ? 'open' : ''}><summary>${esc(opts.title || 'Anordnung für RGB-Muster')} – „${esc(group.name)}“ (${group.columns || 0} Spalten × ${group.rows || 0} Reihen)</summary>
       <p class="muted small">Wie die Lampen nebeneinander hängen – danach laufen Lauflichter und Muster.${opts.preview ? ' Die Farben zeigen live, was QLC+ gerade ausgibt.' : ''}
-        ${edit ? '<b>Eine Lampe auf eine andere ziehen</b> tauscht die beiden, auf ein leeres Feld verschiebt sie.' : ''}</p>
+        ${edit ? '<b>Lampe auf eine andere ziehen</b> tauscht die beiden, auf ein leeres Feld verschiebt sie. Mit ＋/✕ an den Spalten- und Reihennummern fügst du leere Spalten/Reihen ein oder löschst sie – die übrige Anordnung bleibt. 💡 lässt die Lampe blinken.' : ''}</p>
       ${edit ? `<div class="row"><label>Spalten <input data-g="cols" type="number" min="1" max="1024" value="${group.columns || 1}" class="tiny"></label>
         <label><input type="checkbox" data-g="snake"> Schlangenlinie</label>
-        <button type="button" data-g="layout">Anordnen</button>
+        <button type="button" data-g="layout" title="Alle Lampen neu der Reihe nach anordnen">Neu anordnen</button>
         <button type="button" data-g="row" title="alle in eine Reihe">eine Reihe</button>
-        <button type="button" data-g="room" title="Reihenfolge wie im Bereich „Raum“: von links nach rechts, hintere Lampen in eigener Reihe">wie im Raum</button>
-        <button type="button" data-g="addrow" title="eine leere Reihe anhängen (zum Umsortieren)">＋ Reihe</button></div>` : ''}
-      <div class="gridwrap"><table class="grtable ${opts.preview ? 'live' : ''}">${rows}</table></div></details>`;
+        <button type="button" data-g="room" title="Reihenfolge wie im Bereich „Raum“: von links nach rechts, hintere Lampen in eigener Reihe">wie im Raum</button></div>` : ''}
+      <div class="gridwrap"><table class="grtable big ${opts.tint ? 'live' : ''}"><thead>${head}</thead><tbody>${rows}</tbody></table></div></details>`;
     paint();
+  }
+  // Spalte/Reihe löschen oder einfügen; Lampen aus einer gelöschten Spalte/Reihe kommen in freie Felder (sonst neue Reihe)
+  function reshape(axis, at, del) {
+    let cols = group.columns || 1, rows = group.rows || 1;
+    const keep = [], lost = [];
+    for (const c of group.grid || []) {
+      const v = c[axis];
+      if (del && v === at) { lost.push(c); continue; }
+      const n = [...c]; if (del ? v > at : v >= at) n[axis] = v + (del ? -1 : 1);
+      keep.push(n);
+    }
+    if (axis === 0) cols += del ? -1 : 1; else rows += del ? -1 : 1;
+    const taken = new Set(keep.map((c) => `${c[0]}:${c[1]}`));
+    for (const c of lost) {
+      let spot = null;
+      for (let y = 0; y < rows && !spot; y++) for (let x = 0; x < cols && !spot; x++) if (!taken.has(`${x}:${y}`)) spot = [x, y];
+      if (!spot) { spot = [0, rows]; rows += 1; }
+      taken.add(`${spot[0]}:${spot[1]}`);
+      keep.push([spot[0], spot[1], c[2], c[3]]);
+    }
+    return { cells: keep, columns: Math.max(1, cols), rows: Math.max(1, rows) };
   }
   function paint() {
     if (!opts.preview) return;
     for (const td of box.querySelectorAll('.grtable td[data-fid]')) {
       const c = colors.get(`${td.dataset.x}:${td.dataset.y}`);
       if (!c) continue;
-      td.style.background = c;
+      td.style.setProperty('--live', c);
+      td.classList.add('lit');
       const n = parseInt(c.slice(1), 16), lum = 0.299 * (n >> 16) + 0.587 * ((n >> 8) & 255) + 0.114 * (n & 255);
-      td.style.color = lum > 140 ? '#111' : '#eee';
+      td.classList.toggle('bright', lum > 140);
     }
   }
   async function poll() {
@@ -78,11 +119,23 @@ export function mountGroupGrid(ctx, box, opts = {}) {
     return { columns: Math.max(...rows.map((r) => r.length)), rows: rows.length, cells: rows.flatMap((r, y) => r.map((hd, x) => [x, y, hd.fid, hd.h])) };
   }
   box.addEventListener('click', async (e) => {
+    const ident = e.target.closest('[data-ident]')?.dataset.ident;
+    if (ident) { api.call('fixture.identify', { id: Number(ident) }).catch((err) => banner(err.message, 'bad')); return; }
     const k = e.target.closest('[data-g]')?.dataset.g; if (!k || !group || e.target.matches('input')) return;
     if (k === 'layout') await send({ columns: Number(box.querySelector('[data-g="cols"]').value) || 1, snake: box.querySelector('[data-g="snake"]').checked });
     if (k === 'row') await send({ columns: Math.max(1, (group.grid || []).length || group.fixtures.length) });
     if (k === 'room') { const r = roomCells(); if (!r) { banner('Nicht alle Lampen der Gruppe haben einen Platz im Raum.', 'bad'); return; } await send(r); }
     if (k === 'addrow') await send({ cells: group.grid || [], columns: group.columns || 1, rows: (group.rows || 1) + 1 });
+    if (k === 'addcol') await send({ cells: group.grid || [], columns: (group.columns || 1) + 1, rows: group.rows || 1 });
+    const i = Number(e.target.closest('[data-g]').dataset.i);
+    if (k === 'inscol') await send(reshape(0, i, false));
+    if (k === 'insrow') await send(reshape(1, i, false));
+    if (k === 'delcol' || k === 'delrow') {
+      const axis = k === 'delcol' ? 0 : 1;
+      const n = (group.grid || []).filter((c) => c[axis] === i).length;
+      if (n && !confirm(`In dieser ${axis ? 'Reihe' : 'Spalte'} ${n === 1 ? 'hängt 1 Lampe' : `hängen ${n} Lampen`} – sie ${n === 1 ? 'kommt' : 'kommen'} in freie Felder. Trotzdem löschen?`)) return;
+      await send(reshape(axis, i, true));
+    }
   });
   box.addEventListener('toggle', (e) => {
     if (!e.target.matches?.('details.grgrid')) return;
@@ -91,6 +144,7 @@ export function mountGroupGrid(ctx, box, opts = {}) {
   }, true);
   // Ziehen im Raster (Maus und Finger)
   box.addEventListener('pointerdown', (e) => {
+    if (e.target.closest('button')) return;
     const td = e.target.closest('.grtable td[data-fid]'); if (!td || !group || !api.can('technician')) return;
     drag = { td, x: e.clientX, y: e.clientY, moved: false, target: null };
     try { td.setPointerCapture?.(e.pointerId); } catch { /* ohne Zeiger */ }

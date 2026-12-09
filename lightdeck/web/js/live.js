@@ -241,6 +241,13 @@ function buildPads() {
       <span class="state"></span>
     </button>`;
   }).join('') || (st.editing ? '<div class="empty">Leere Seite – oben „+ Buttons“ oder „+ Überschrift“.</div>' : '<div class="empty">Diese Seite ist leer. Mit „✎ Bearbeiten“ Buttons hinzufügen.</div>');
+  // freie Größen (am Griff gezogen) anwenden; Fader richten sich nach der Form (breit = waagerecht)
+  for (const [id, [c, r]] of Object.entries(curLayout()?.spans || {})) {
+    const el = box.querySelector(`.pad[data-item="${CSS.escape(id)}"]`);
+    if (el) { el.style.gridColumn = `span ${c}`; el.style.gridRow = `span ${r}`; }
+  }
+  for (const el of box.querySelectorAll('.pad.lfader')) if (curLayout()?.spans?.[el.dataset.item]) el.classList.toggle('horiz', el.clientWidth > el.clientHeight * 1.3);
+  if (st.editing && curLayout()) for (const el of box.querySelectorAll('.pad[data-item]')) el.insertAdjacentHTML('beforeend', '<i class="rsz" title="Größe ziehen"></i>');
   // Tasten (je Layout) als kleines Schild am Element
   for (const [id, k] of Object.entries(curLayout()?.keys || {})) {
     const el = box.querySelector(`[data-item="${CSS.escape(id)}"]`);
@@ -368,7 +375,11 @@ $('#pads').addEventListener('pointerdown', (e) => {
   const el = e.target.closest('.pad, .plabel');
   if (!el) return;
   const it = itemById(el.dataset.item);
-  if (st.editing) { if (it && !it.auto) startArrange(e, el, it); return; }
+  if (st.editing) {
+    if (it && !it.auto && e.target.closest('.rsz')) { startResize(e, el, it); return; }
+    if (it && !it.auto) startArrange(e, el, it);
+    return;
+  }
   if (!el.classList.contains('pad')) return;
   if (isWidget(it)) { widgets.pointerdown(e, el, it); return; }   // eigene Bedienung (z. T. auch ohne Rechte, z. B. Stoppuhr)
   if (!canOperate()) { askLogin(); return; }
@@ -508,6 +519,7 @@ function openItem(it) {
 $('#itAutoColor').addEventListener('change', (e) => { $('#itColor').disabled = e.target.checked; });
 $('#dlgItem').addEventListener('close', () => {
   if ($('#dlgItem').returnValue !== 'ok' || !editItem) return;
+  if ($('#itSize').value !== (editItem.size || 's')) clearSpan(editItem.id);   // Größe im Dialog gewählt: gilt statt der gezogenen
   Object.assign(editItem, { fn: $('#itFn').value || editItem.fn, label: $('#itLabel').value.trim(), color: $('#itAutoColor').checked ? '' : $('#itColor').value,
     size: $('#itSize').value, action: $('#itAction').value });
   saveLayouts(); buildPads();
@@ -534,6 +546,7 @@ $('#fdKind').addEventListener('change', syncFaderKind);
 $('#fdAutoColor').addEventListener('change', (e) => { $('#fdColor').disabled = e.target.checked; });
 $('#dlgFader').addEventListener('close', () => {
   if ($('#dlgFader').returnValue !== 'ok' || !editItem) return;
+  if ($('#fdSize').value !== (editItem.size || 't')) clearSpan(editItem.id);
   Object.assign(editItem, { kind: $('#fdKind').value, fn: $('#fdFn').value || editItem.fn, fixtures: [...document.querySelectorAll('#fdFx input:checked')].map((i) => i.value),
     groups: [...document.querySelectorAll('#fdGroups input:checked')].map((i) => i.value),
     label: $('#fdLabel').value.trim(), color: $('#fdAutoColor').checked ? '' : $('#fdColor').value, size: $('#fdSize').value });
@@ -722,6 +735,42 @@ function pressItem(it, down) {
   if (itemAction(it, f) === 'Flash') { st.flashing = f; trigger(f, true); } else trigger(f, padState(f) === 'off');
 }
 
+// ------------------------------------------------------------------ Größe per Griff (im Bearbeiten-Modus)
+// Raster: Spalten (auto-fill) × Zeilen (grid-auto-rows); die neue Größe rastet auf ganze Zellen ein.
+let resize = null;
+function gridMetrics() {
+  const box = $('#pads'), cs = getComputedStyle(box);
+  const cols = cs.gridTemplateColumns.split(' ').filter(Boolean);
+  return { colW: parseFloat(cols[0]) || 150, cols: cols.length, rowH: parseFloat(cs.gridAutoRows) || 30, gap: parseFloat(cs.columnGap) || 10, rgap: parseFloat(cs.rowGap) || 10 };
+}
+function startResize(e, el, it) {
+  const r = el.getBoundingClientRect(), m = gridMetrics();
+  resize = { el, it, x: e.clientX, y: e.clientY, w: r.width, h: r.height, m, c: 0, r: 0 };
+  try { el.setPointerCapture?.(e.pointerId); } catch { /* ohne Zeiger */ }
+  el.classList.add('resizing');
+  e.preventDefault();
+}
+window.addEventListener('pointermove', (e) => {
+  if (!resize) return;
+  const { m } = resize;
+  const c = Math.max(1, Math.min(m.cols, Math.round((resize.w + e.clientX - resize.x + m.gap) / (m.colW + m.gap))));
+  const r = Math.max(2, Math.min(30, Math.round((resize.h + e.clientY - resize.y + m.rgap) / (m.rowH + m.rgap))));
+  if (c === resize.c && r === resize.r) return;
+  resize.c = c; resize.r = r;
+  resize.el.style.gridColumn = `span ${c}`; resize.el.style.gridRow = `span ${r}`;
+  resize.el.dataset.size = `${c} × ${r}`;
+});
+window.addEventListener('pointerup', () => {
+  if (!resize) return;
+  const { el, it, c, r } = resize; resize = null;
+  el.classList.remove('resizing'); delete el.dataset.size;
+  const l = curLayout(); if (!l || !c) return;
+  l.spans = { ...(l.spans || {}), [it.id]: [c, r] };
+  saveLayouts(); buildPads();
+});
+/** freie Größe eines Elements entfernen (Größe aus dem Dialog gilt wieder) */
+function clearSpan(id) { const l = curLayout(); if (l?.spans?.[id]) { delete l.spans[id]; if (!Object.keys(l.spans).length) delete l.spans; } }
+
 // ------------------------------------------------------------------ Anordnen per Ziehen (im Bearbeiten-Modus)
 // Antippen öffnet das Element wie bisher; ab ein paar Pixeln Bewegung wird gezogen und an der Stelle eingefügt,
 // über der losgelassen wird (links/rechts von der Mitte des Ziels = davor/dahinter).
@@ -789,6 +838,7 @@ function openCtx(it, x, y) {
   if (editable) entries.push(['edit', '✎ Bearbeiten …']);
   if (f && canSetup()) entries.push(['fn', `⚙ „${f.name}“ in Einrichten öffnen`]);
   if (editable && KEYABLE.includes(it.type)) entries.push(['key', key ? `⌨ Taste ${key.toUpperCase()} ändern …` : '⌨ Taste zuweisen …']);
+  if (editable && l?.spans?.[it.id]) entries.push(['unspan', '⤡ Größe zurücksetzen']);
   if (editable) entries.push(['left', '◀ nach vorn'], ['right', 'nach hinten ▶'], ['dup', '⧉ Element duplizieren'], ['del', '✕ Entfernen']);
   if (!editable && !l && canSetup()) entries.push(['own', 'Eigenes Layout anlegen, um Elemente zu bearbeiten …']);
   if (!entries.length) { closeCtx(); return; }
@@ -822,6 +872,7 @@ ctxMenu.addEventListener('click', async (e) => {
     if (key) l.keys[it.id] = key;
     saveLayouts(); buildPads(); return;
   }
+  if (k === 'unspan') { clearSpan(it.id); saveLayouts(); buildPads(); return; }
   if (k === 'left' || k === 'right') { if (moveItem(pg, it.id, k === 'left' ? -1 : 1)) { saveLayouts(); buildPads(); } return; }
   if (k === 'dup') {
     const copy = JSON.parse(JSON.stringify(it)); copy.id = 'it' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
@@ -852,6 +903,7 @@ $('#tStage').onclick = toggleStage;
 const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate() };
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
+  clearSpan: (id) => clearSpan(id),
   padColors: (f) => { const { c, bg } = padStyle(f); return { bg, glow: css(c, 0.9), edge: css(c, 1) }; },
   curPage: () => curPage(), moveItem, wake: () => wake() });
 const cueArea = mountCue(ctx);

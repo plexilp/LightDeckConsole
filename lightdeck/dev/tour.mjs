@@ -76,7 +76,7 @@ try {
     await area('live'); await shot(`${view}-live`);
     await area('room'); await shot(`${view}-raum`);
     await area('setup');
-    for (const s of ['patch', 'groups', 'io', 'dmx', 'scenes', 'matrix', 'efx', 'pal', 'coll', 'show', 'script', 'media', 'fn', 'sched']) {
+    for (const s of ['patch', 'groups', 'io', 'dmx', 'scenes', 'matrix', 'efx', 'pal', 'chaser', 'seq', 'coll', 'show', 'script', 'media', 'fn', 'sched']) {
       await sub(s);
       if (s === 'groups') await page.evaluate(() => document.querySelector('#grList button[data-gid]')?.click());
       if (s === 'scenes') await page.evaluate(() => document.querySelector('#scList button[data-id]')?.click());

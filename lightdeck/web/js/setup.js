@@ -12,6 +12,7 @@ import { mountDmxTest } from './dmxtest.js';
 import { mountInputs } from './inputs.js';
 import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
+import { mountChasers } from './chasers.js';
 import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
 
@@ -56,14 +57,15 @@ export function mountSetup(ctx) {
   const inputs = mountInputs(ctx);
   const shows = mountShows(ctx);
   const scripts = mountScripts(ctx);
+  const chasers = mountChasers(ctx, 'Chaser', $('#setupChaser'));
+  const seqs = mountChasers(ctx, 'Sequence', $('#setupSeq'));
   const media = mountMedia(ctx);
   // eine Funktion im passenden Editor öffnen (aus „Alle Funktionen“ und aus dem Kontextmenü im Bereich „Bedienen“)
   function openEditor(type, id) {
     const target = EDITOR_OF[type];
-    if (target === 'cue') { window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })); document.querySelector('#areas button[data-area="cue"]')?.click(); return; }
     document.querySelector('#areas button[data-area="setup"]')?.click();
     if (!target) { showSub('fn'); return; }
-    ({ scenes, matrix, efx, coll, show: shows, script: scripts })[target]?.select(id);
+    ({ scenes, matrix, efx, coll, show: shows, script: scripts, chaser: chasers, seq: seqs })[target]?.select(id);
     showSub(target);
   }
   const fnAll = mountFunctions(ctx, openEditor);
@@ -279,6 +281,7 @@ export function mountSetup(ctx) {
     $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
     $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn'; $('#setupDmx').hidden = name !== 'dmx'; $('#setupShow').hidden = name !== 'show'; $('#setupScript').hidden = name !== 'script'; $('#setupMedia').hidden = name !== 'media';
+    $('#setupChaser').hidden = name !== 'chaser'; $('#setupSeq').hidden = name !== 'seq';
     if (name !== 'dmx') dmx.hide();
     if (name !== 'io') inputs.hide();
     if (name !== 'pal') pal.hide();
@@ -290,6 +293,8 @@ export function mountSetup(ctx) {
     else if (name === 'show') shows.show();
     else if (name === 'script') scripts.show();
     else if (name === 'media') media.show();
+    else if (name === 'chaser') chasers.show();
+    else if (name === 'seq') seqs.show();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); } else load();
@@ -317,7 +322,7 @@ export function mountSetup(ctx) {
   let renderedGroup = '';
   // Anordnung (Raster) der Gruppe – gemeinsames Modul, auch im Editor für RGB-Muster
   const gridBox = document.createElement('div');
-  const grid = mountGroupGrid(ctx, gridBox, { onChange: (g) => { group = g; } });
+  const grid = mountGroupGrid(ctx, gridBox, { preview: true, onChange: (g) => { group = g; } });
   function renderGroup() {
     const el = $('#grEdit');
     // nur neu zeichnen, wenn sich Gruppe, Name oder Mitglieder geändert haben (sonst gehen schnelle Klicks verloren)

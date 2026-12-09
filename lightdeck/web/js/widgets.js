@@ -88,6 +88,15 @@ export function normLayouts(list, simNormalize) {
       if (Object.keys(e).length) opts[id] = e;
     }
     if (Object.keys(opts).length) l.pageOpts = opts;
+    // freie Größen (im Bearbeiten-Modus am Griff gezogen): Spalten × Rasterzeilen je Element
+    const sp = (Array.isArray(list) ? list : []).find((x) => x?.id === l.id)?.spans;
+    const spans = {};
+    for (const [id, v] of Object.entries(sp && typeof sp === 'object' ? sp : {})) {
+      if (!items.has(id) || !Array.isArray(v)) continue;
+      const c = Math.round(Number(v[0])), r = Math.round(Number(v[1]));
+      if (c >= 1 && c <= 8 && r >= 1 && r <= 30) spans[id] = [c, r];
+    }
+    if (Object.keys(spans).length) l.spans = spans;
   }
   return out;
 }
@@ -487,6 +496,8 @@ export function mountWidgets(ctx) {
   $('#dlgWidget').addEventListener('close', () => {
     if ($('#dlgWidget').returnValue !== 'ok' || !edit) return;
     const box = $('#wdBody');
+    const sizeEl = box.querySelector('[data-wf="size"]');
+    if (sizeEl && sizeEl.value !== edit.size) ctx.clearSpan?.(edit.id);   // Größe im Dialog gewählt: gilt statt der gezogenen
     for (const el of box.querySelectorAll('[data-wf]')) edit[el.dataset.wf] = el.type === 'number' ? Number(el.value) : el.value;
     if (edit.type === 'solo') edit.fns = [...soloDraft];
     else if (edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);

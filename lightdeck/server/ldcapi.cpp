@@ -1163,6 +1163,10 @@ QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
             steps.append(so);
         }
         o.insert("steps", steps);
+        // LightDeck Console: Wiederholen und Richtung (wie im Chaser-Editor von QLC+)
+        static const char *orders[] = { "loop", "single", "pingpong", "random" };
+        o.insert("runOrder", QString::fromLatin1(orders[qBound(0, int(ch->runOrder()), 3)]));
+        o.insert("direction", ch->direction() == Function::Backward ? "backward" : "forward");
         if (Sequence *seq = qobject_cast<Sequence *>(ch))
         {
             o.insert("sequence", true);
@@ -2836,6 +2840,24 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
             if (tardis)
                 tardis->enqueueAction(Tardis::ChaserAddStep, ch->id(), QVariant(),
                                       tardis->actionToByteArray(Tardis::ChaserAddStep, ch->id(), ch->stepsCount() - 1));
+        }
+        // LightDeck Console: optional Wiederholen ("loop"/"single"/"pingpong"/"random") und Richtung ("forward"/"backward")
+        const QString order = params.value("runOrder").toString();
+        const QStringList orderNames = { "loop", "single", "pingpong", "random" };
+        if (orderNames.contains(order))
+        {
+            const Function::RunOrder ro = Function::RunOrder(orderNames.indexOf(order));
+            if (tardis && ro != ch->runOrder())
+                tardis->enqueueAction(Tardis::FunctionSetRunOrder, ch->id(), int(ch->runOrder()), int(ro));
+            ch->setRunOrder(ro);
+        }
+        const QString dir = params.value("direction").toString();
+        if (dir == "forward" || dir == "backward")
+        {
+            const Function::Direction d = dir == "backward" ? Function::Backward : Function::Forward;
+            if (tardis && d != ch->direction())
+                tardis->enqueueAction(Tardis::FunctionSetDirection, ch->id(), int(ch->direction()), int(d));
+            ch->setDirection(d);
         }
         m_doc->setModified();
         QJsonObject out = cueJson(ch, true);
