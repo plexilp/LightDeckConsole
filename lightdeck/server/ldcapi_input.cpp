@@ -24,6 +24,7 @@
 #include "inputoutputmap.h"
 #include "function.h"
 #include "doc.h"
+#include "chaser.h"
 
 /*
  * Zuordnungen stehen im Projekt (Abschnitt <LightDeck>, Schlüssel "inputs"), damit sie ohne offenen Browser wirken:
@@ -96,5 +97,44 @@ void LdcApi::handleInput(int universe, int channel, int value)
         internal.user = QStringLiteral("Eingang");
         QString errCode, errMsg;
         dispatch(internal, method, params, errCode, errMsg);
+    }
+}
+
+/*
+ * Rückmeldung an das Gerät (Feedback, wie in QLC+): Tasten-LEDs zeigen, ob die Funktion läuft, Blackout an ist;
+ * Motorfader/LED-Ringe folgen Master bzw. Helligkeit. Nur Änderungen werden gesendet.
+ * Zusätzlich als Ereignis input.feedback (Thema "input") – für die Anzeige in der Oberfläche und für Tests.
+ */
+void LdcApi::sendInputFeedback()
+{
+    const QJsonArray map = LdcProjectData::forDoc(m_doc)->value("inputs").toArray();
+    if (map.isEmpty())
+        return;
+    InputOutputMap *io = m_doc->inputOutputMap();
+    for (const QJsonValue &mv : map)
+    {
+        const QJsonObject m = mv.toObject();
+        const int u = m.value("universe").toInt(), ch = m.value("channel").toInt();
+        if (u < 1 || ch < 1)
+            continue;
+        const QString action = m.value("action").toString();
+        const Function *f = m_doc->function(quint32(m.value("function").toInteger(-1)));
+        int value = -1;
+        if ((action == "toggle" || action == "flash" || action == "cue.go") && f)
+            value = f->isRunning() ? 255 : 0;
+        else if (action == "fader" && f)
+            value = f->isRunning() ? qRound(m_intensity.value(f->id(), 1.0) * 255) : 0;
+        else if (action == "master")
+            value = io->grandMasterValue();
+        else if (action == "blackout")
+            value = io->blackout() ? 255 : 0;
+        if (value < 0)
+            continue;
+        const QString k = QStringLiteral("%1:%2").arg(u).arg(ch);
+        if (m_feedbackLast.value(k, -1) == value)
+            continue;
+        m_feedbackLast.insert(k, value);
+        io->sendFeedBack(quint32(u - 1), quint32(ch - 1), uchar(value), QVariant());
+        broadcast("input", "input.feedback", QJsonObject{ { "universe", u }, { "channel", ch }, { "value", value } });
     }
 }

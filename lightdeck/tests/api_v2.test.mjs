@@ -459,6 +459,11 @@ await step('Externe Eingänge (MIDI/Taster): Zuordnungen im Projekt, Umschalten,
   await sim(1, 127); await sleep(200);
   assert.strictEqual(await running(0), true, 'Taste: an');
   assert.ok(await a.until((e) => e.event === 'input.value' && e.data.channel === 1 && e.data.value === 127), 'Ereignis zum Lernen');
+  assert.ok(await a.until((e) => e.event === 'input.feedback' && e.data.universe === 1 && e.data.channel === 1 && e.data.value === 255), 'Rückmeldung: LED an');
+  // Rückmeldung auch, wenn die Funktion anders gestartet/gestoppt wird (z. B. im Browser)
+  await a.call('function.stop', { id: 0 });
+  assert.ok(await a.until((e) => e.event === 'input.feedback' && e.data.channel === 1 && e.data.value === 0), 'Rückmeldung: LED aus');
+  await sleep(200); await a.call('function.start', { id: 0 }); await sleep(300);
   await sim(1, 0); await sim(1, 127); await sleep(200);
   assert.strictEqual(await running(0), false, 'nochmal drücken: aus');
   await sim(1, 0);
@@ -472,6 +477,7 @@ await step('Externe Eingänge (MIDI/Taster): Zuordnungen im Projekt, Umschalten,
   await sim(4, 255);
   await sim(1, 127, 2); await sleep(100); assert.strictEqual((await a.call('engine.get')).result.blackout, true);
   await sim(1, 0, 2); await sim(1, 127, 2); await sleep(100); assert.strictEqual((await a.call('engine.get')).result.blackout, false);
+  assert.ok(await a.until((e) => e.event === 'input.feedback' && e.data.universe === 2 && e.data.channel === 1 && e.data.value === 255), 'Blackout-LED');
   await sim(1, 0, 2);
   assert.strictEqual((await a.call('input.simulate', { universe: 1, channel: 0, value: 1 })).error.code, 'invalid');
   await a.call('function.intensity.set', { id: 0, value: 1 });
@@ -665,6 +671,20 @@ await step('Ein-/Ausgänge: Universes, Plugins, Ausgang setzen und entfernen, Un
     await a.call('io.output.set', { universe: 1, plugin: null });
   }
   assert.strictEqual((await a.call('io.output.params.set', { universe: 1, params: {} })).error.code, 'notfound');
+  // Durchleitung und Eingangsprofile
+  assert.strictEqual((await a.call('io.universe.passthrough.set', { universe: 1, on: true })).result.universes[0].passthrough, true);
+  assert.strictEqual((await a.call('io.universe.passthrough.set', { universe: 1, on: false })).result.universes[0].passthrough, false);
+  assert.strictEqual((await a.call('io.universe.passthrough.set', { universe: 1 })).error.code, 'invalid');
+  assert.ok(Array.isArray(io.profiles), 'Profile-Liste');
+  if (process.env.LDC_EXPECT_PLUGINS === '1') assert.ok(io.profiles.length > 10, 'mitgelieferte Eingangsprofile: ' + io.profiles.length);
+  assert.strictEqual((await a.call('io.input.profile.set', { universe: 1, profile: 'Gibt es nicht' })).error.code, 'notfound');
+  const inPlug = io.plugins.find((p) => p.inputs.length);
+  if (inPlug && io.profiles.length) {
+    await a.call('io.input.set', { universe: 1, plugin: inPlug.name, line: 0 });
+    const pr = (await a.call('io.input.profile.set', { universe: 1, profile: io.profiles[0] })).result;
+    assert.strictEqual(pr.universes[0].input.profile, io.profiles[0]);
+    await a.call('io.input.set', { universe: 1, plugin: null });
+  }
   assert.strictEqual((await a.call('io.output.set', { universe: 1, plugin: 'GibtsNicht', line: 0 })).error.code, 'notfound');
   assert.strictEqual((await a.call('io.output.set', { universe: 99, plugin: null })).error.code, 'invalid');
   const n = io.universes.length;

@@ -795,6 +795,12 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await subnav('io');
   await page.waitForFunction(() => document.querySelectorAll('#ioRows tr[data-u]').length >= 1, { timeout: T(5000) });
   const n = await page.$$eval('#ioRows tr[data-u]', (l) => l.length);
+  // Durchleitung
+  await page.$eval('#ioRows tr[data-u="1"] input.pass', (e) => { e.checked = true; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('io.get').then((r) => r.universes[0].passthrough), { timeout: T(5000), polling: 300 });
+  await page.waitForSelector('#ioRows tr[data-u="1"] input.pass', { timeout: T(3000) });
+  await page.$eval('#ioRows tr[data-u="1"] input.pass', (e) => { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('io.get').then((r) => !r.universes[0].passthrough), { timeout: T(5000), polling: 300 });
   await page.click('#ioAdd');
   await page.waitForFunction((k) => document.querySelectorAll('#ioRows tr[data-u]').length === k + 1, { timeout: T(5000) }, n);
   await setVal(`#ioRows tr[data-u="${n + 1}"] input.uname`, 'Empore');
@@ -822,6 +828,7 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.waitForFunction((f) => window.ldc.api.call('project.extra.get', { key: 'inputs' }).then((r) => r.value?.[0]?.function === f && r.value[0].action === 'toggle'), { timeout: T(5000), polling: 300 }, fid);
   await page.$eval('#ioInputs tr[data-key="1:7"] [data-test]', (b) => b.click());
   await page.waitForFunction((f) => window.ldc.api.call('function.get', { id: f }).then((x) => x.running), { timeout: T(5000), polling: 200 }, fid);
+  await page.waitForSelector('#ioInputs tr[data-key="1:7"] .led.on', { timeout: T(3000) });   // Rückmeldung: LED an
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   dialogAnswer = {};
   await page.$eval('#ioInputs tr[data-key="1:7"] [data-del]', (b) => b.click());

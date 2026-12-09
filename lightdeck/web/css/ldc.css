@@ -490,3 +490,7 @@ b.bad { color: var(--bad, #e05050); }
 .filebtn { display: inline-flex; align-items: center; padding: 8px 14px; border-radius: 10px; cursor: pointer; background: var(--accent); color: #111; font-weight: 600; }
 #setupMedia progress { width: 180px; }
 #setupMedia button.on { border-color: var(--accent); color: var(--accent); }
+
+.inmap .led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #333; vertical-align: middle; margin-left: 4px; }
+.inmap .led.on { background: #ff4d4d; box-shadow: 0 0 6px #ff4d4d; }
+#ioRows select.prof { margin-top: 4px; max-width: 220px; }

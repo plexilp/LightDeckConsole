@@ -374,7 +374,11 @@ export function mountSetup(ctx) {
         <td><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="Name"></td>
         <td><select class="out" ${admin ? '' : 'disabled'} aria-label="Ausgang">${lineOptions('outputs', u.outputs[0])}</select>
           ${netOut(u.outputs[0]) ? `<button class="ioNet small" title="Netzwerk-Einstellungen (IP, Universe)" aria-expanded="${ioOpen === u.universe}">⚙ ${esc(netSummary(u.outputs[0]))}</button>` : ''}</td>
-        <td><select class="in" ${admin ? '' : 'disabled'} aria-label="Eingang">${lineOptions('inputs', u.input)}</select></td></tr>
+        <td><select class="in" ${admin ? '' : 'disabled'} aria-label="Eingang">${lineOptions('inputs', u.input)}</select>
+          ${u.input && io.profiles?.length ? `<select class="prof" ${admin ? '' : 'disabled'} aria-label="Eingangsprofil" title="Eingangsprofil: Namen der Tasten und Regler, Rückmeldung">
+            <option value="">– ohne Profil –</option>${io.profiles.map((p) => `<option ${u.input.profile === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
+          <label class="small nowrap" title="Durchleitung: was am Eingang ankommt, geht unverändert zum Ausgang (z. B. ein zweites Pult davor)">
+            <input type="checkbox" class="pass" ${u.passthrough ? 'checked' : ''} ${admin ? '' : 'disabled'}> durchleiten</label></td></tr>
         ${ioOpen === u.universe && netOut(u.outputs[0]) ? `<tr class="ioNetRow" data-u="${u.universe}"><td></td><td colspan="3">${netForm(u.outputs[0], admin)}</td></tr>` : ''}`).join('');
       $('#ioInfo').textContent = io.plugins.length ? `${io.plugins.length} Plugins` : 'Keine Ein-/Ausgabe-Plugins gefunden.';
     } catch (e) { if (e.code !== 'closed') banner('Ein-/Ausgänge: ' + e.message, 'bad'); }
@@ -392,6 +396,8 @@ export function mountSetup(ctx) {
     }
     try {
       if (e.target.classList.contains('uname')) await api.call('io.universe.rename', { universe, name: e.target.value.trim() });
+      else if (e.target.classList.contains('prof')) await api.call('io.input.profile.set', { universe, profile: e.target.value || null });
+      else if (e.target.classList.contains('pass')) await api.call('io.universe.passthrough.set', { universe, on: e.target.checked });
       else {
         const [plugin, line] = e.target.value ? e.target.value.split('\u0000') : [null, null];
         await api.call(e.target.classList.contains('out') ? 'io.output.set' : 'io.input.set', { universe, plugin, line: line === null ? undefined : Number(line) });

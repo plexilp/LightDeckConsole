@@ -51,6 +51,9 @@
 #include "chaseraction.h"
 #include "scene.h"
 #include "sequence.h"
+#include "qlcinputprofile.h"
+#include "qlcinputchannel.h"
+#include "inputpatch.h"
 #include "scenevalue.h"
 #include "tardis.h"
 #include "qlcfixturedef.h"
@@ -98,6 +101,11 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
     {
         broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
+        if (key.isEmpty() || key == "inputs")
+        {
+            m_feedbackLast.clear();   // neue Zuordnungen: Rückmeldung einmal vollständig senden
+            sendInputFeedback();
+        }
     });
 
     InputOutputMap *ioMap = m_doc->inputOutputMap();
@@ -471,7 +479,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "media.list", Guest }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
-        { "io.get", Technician }, { "input.simulate", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
+        { "io.get", Technician }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician },
@@ -494,7 +502,7 @@ QStringList LdcApi::methodNames() const
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
-                        "io.get", "input.simulate", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
+                        "io.get", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set", "project.autosave.set" };
 }
@@ -514,7 +522,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore")
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -1446,7 +1454,19 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
             QJsonValue in;
             const InputPatch *ip = uni ? uni->inputPatch() : nullptr;
             if (ip != nullptr && ip->isPatched())
-                in = QJsonObject{ { "plugin", ip->pluginName() }, { "line", qint64(ip->input()) }, { "name", ip->inputName() } };
+            {
+                // Eingangsprofil (z. B. „Behringer BCF2000“): Namen der Tasten/Regler für „Lernen“
+                QJsonObject chNames;
+                const QString prof = ip->profileName();
+                if (QLCInputProfile *pr = io->profile(prof))
+                {
+                    const QMap<quint32, QLCInputChannel *> chs = pr->channels();
+                    for (auto it = chs.constBegin(); it != chs.constEnd(); ++it)
+                        chNames.insert(QString::number(it.key() + 1), it.value()->name());
+                }
+                in = QJsonObject{ { "plugin", ip->pluginName() }, { "line", qint64(ip->input()) }, { "name", ip->inputName() },
+                                  { "profile", prof == KInputNone ? QString() : prof }, { "channels", chNames } };
+            }
             unis.append(QJsonObject{ { "universe", u + 1 }, { "name", names.value(u) }, { "outputs", outs }, { "input", in },
                                      { "passthrough", uni ? uni->passthrough() : false } });
         }
@@ -1466,7 +1486,7 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
                 ins.append(QJsonObject{ { "line", i++ }, { "name", l } });
             plugins.append(QJsonObject{ { "name", p }, { "outputs", outs }, { "inputs", ins } });
         }
-        return QJsonObject{ { "universes", unis }, { "plugins", plugins } };
+        return QJsonObject{ { "universes", unis }, { "plugins", plugins }, { "profiles", QJsonArray::fromStringList(io->profileNames()) } };
     }
     if (method == "io.output.set" || method == "io.input.set")
     {
@@ -1495,6 +1515,39 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         if (!ok)
             return fail("failed", "Konnte nicht gesetzt werden");
         io->saveDefaults();
+        m_doc->setModified();
+        broadcast("engine", "io.changed", QJsonValue::Null);
+        QString ec, em;
+        return dispatchIo("io.get", QJsonObject(), ec, em);
+    }
+    if (method == "io.input.profile.set")
+    {
+        int u = 0;
+        if (!uniFrom(u))
+            return QJsonValue();
+        const QString prof = params.value("profile").toString();
+        if (!prof.isEmpty() && !io->profileNames().contains(prof))
+            return fail("notfound", "Eingangsprofil nicht gefunden");
+        InputPatch *ip = io->inputPatch(quint32(u));
+        if (ip == nullptr || !ip->isPatched())
+            return fail("invalid", "Erst einen Eingang für dieses Universe wählen");
+        if (!io->setInputProfile(quint32(u), prof.isEmpty() ? KInputNone : prof))
+            return fail("failed", "Profil konnte nicht gesetzt werden");
+        io->saveDefaults();
+        m_doc->setModified();
+        broadcast("engine", "io.changed", QJsonValue::Null);
+        QString ec, em;
+        return dispatchIo("io.get", QJsonObject(), ec, em);
+    }
+    if (method == "io.universe.passthrough.set")
+    {
+        // Durchleitung: was am Eingang ankommt, geht unverändert zum Ausgang (z. B. ein zweites Pult davor)
+        int u = 0;
+        if (!uniFrom(u))
+            return QJsonValue();
+        if (!params.value("on").isBool())
+            return fail("invalid", "\"on\" (true/false) fehlt");
+        io->setUniversePassthrough(u, params.value("on").toBool());
         m_doc->setModified();
         broadcast("engine", "io.changed", QJsonValue::Null);
         QString ec, em;
@@ -2522,11 +2575,13 @@ QByteArray LdcApi::currentUniverse(quint32 index) const
 void LdcApi::slotFunctionStarted(quint32 id)
 {
     broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", true } });
+    sendInputFeedback();
 }
 
 void LdcApi::slotFunctionStopped(quint32 id)
 {
     broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", false } });
+    sendInputFeedback();
 }
 
 void LdcApi::slotFunctionListChanged()
@@ -2537,11 +2592,13 @@ void LdcApi::slotFunctionListChanged()
 void LdcApi::slotBlackoutChanged(bool)
 {
     broadcast("engine", "engine.state", engineState());
+    sendInputFeedback();
 }
 
 void LdcApi::slotGrandMasterChanged(uchar)
 {
     broadcast("engine", "engine.state", engineState());
+    sendInputFeedback();
 }
 
 void LdcApi::slotDocModified(bool)

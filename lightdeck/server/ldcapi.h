@@ -225,6 +225,8 @@ private:
     QHash<quint32, quint32> m_showTime;       ///< Show-ID → aktuelle Zeitposition (ms)
     QHash<QString, int> m_inputLast;          ///< "Universe:Kanal" → letzter Wert (für Drücken/Loslassen)
     void handleInput(int universe, int channel, int value);
+    QHash<QString, int> m_feedbackLast;       ///< "Universe:Kanal" → zuletzt gesendete Rückmeldung
+    void sendInputFeedback();
     void runSchedule(const QJsonObject &schedule);
 };
 

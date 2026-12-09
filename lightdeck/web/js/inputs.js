@@ -25,7 +25,8 @@ export function mountInputs(ctx) {
     <table class="fxtable inmap"><thead><tr><th>Eingang</th><th>macht</th><th>Funktion</th><th></th></tr></thead><tbody data-rows></tbody></table>
     <div class="row"><button type="button" data-learn class="primary">＋ Zuordnung</button><span class="grow"></span><span class="muted small" data-state></span></div>`;
   const rows = box.querySelector('[data-rows]');
-  let map = [], fns = [], learning = false;
+  let map = [], fns = [], learning = false, names = {};   // names: "U:K" → Name aus dem Eingangsprofil
+  const nameOf = (u, ch) => names[`${u}:${ch}`] || '';
 
   const fnOpts = (kind, sel) => fns.filter((f) => kind === 'cue' ? ['Chaser', 'Sequence'].includes(f.type) : true)
     .map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
@@ -34,7 +35,8 @@ export function mountInputs(ctx) {
       const a = INPUT_ACTIONS[m.action] || INPUT_ACTIONS.toggle;
       return `<tr data-i="${i}" data-key="${m.universe}:${m.channel}">
         <td class="nowrap">U <input class="tiny" type="number" min="1" max="64" data-k="universe" value="${m.universe}" aria-label="Universe">
-          Kanal <input class="tiny" type="number" min="1" max="512" data-k="channel" value="${m.channel}" aria-label="Kanal"> <span class="inval muted small"></span></td>
+          Kanal <input class="tiny" type="number" min="1" max="512" data-k="channel" value="${m.channel}" aria-label="Kanal">
+          <span class="led" title="Rückmeldung ans Gerät"></span> <span class="inval muted small"></span>${nameOf(m.universe, m.channel) ? `<br><small class="muted">${esc(nameOf(m.universe, m.channel))}</small>` : ''}</td>
         <td><select data-k="action" aria-label="Aktion">${Object.entries(INPUT_ACTIONS).map(([k, v]) => `<option value="${k}" ${k === m.action ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
         <td>${a.fn ? `<select data-k="function" aria-label="Funktion">${fnOpts(a.fn, m.function)}</select>` : '<span class="muted">–</span>'}</td>
         <td class="nowrap"><button type="button" data-test title="ausprobieren (wie Taste drücken)">▶</button><button type="button" data-del class="danger" title="Zuordnung löschen">✕</button></td></tr>`;
@@ -42,8 +44,10 @@ export function mountInputs(ctx) {
   }
   async function load() {
     try {
-      const [r, list] = await Promise.all([api.call('project.extra.get', { key: 'inputs' }), api.call('function.list')]);
+      const [r, list, io] = await Promise.all([api.call('project.extra.get', { key: 'inputs' }), api.call('function.list'), api.call('io.get').catch(() => null)]);
       map = Array.isArray(r.value) ? r.value : []; fns = list;
+      names = {};
+      for (const u of io?.universes || []) for (const [ch, n] of Object.entries(u.input?.channels || {})) names[`${u.universe}:${ch}`] = n;
       await api.subscribe(['input']);
       render();
     } catch (e) { if (e.code !== 'closed') banner('Tasten & Regler: ' + e.message, 'bad'); }
@@ -61,6 +65,7 @@ export function mountInputs(ctx) {
   };
   api.on('input.value', (d) => {
     if (box.closest('.sub')?.hidden) return;
+    if (learning) box.querySelector('[data-state]').textContent = `erkannt: Universe ${d.universe}, Kanal ${d.channel}${nameOf(d.universe, d.channel) ? ' (' + nameOf(d.universe, d.channel) + ')' : ''}`;
     for (const tr of rows.querySelectorAll(`tr[data-key="${d.universe}:${d.channel}"]`)) {
       tr.querySelector('.inval').textContent = d.value; tr.classList.add('hit'); clearTimeout(tr._t); tr._t = setTimeout(() => tr.classList.remove('hit'), 400);
     }
@@ -94,6 +99,10 @@ export function mountInputs(ctx) {
       } catch (err) { banner(err.message, 'bad'); }
     }
   });
+  api.on('input.feedback', (d) => {
+    for (const tr of rows.querySelectorAll(`tr[data-key="${d.universe}:${d.channel}"]`)) tr.querySelector('.led')?.classList.toggle('on', d.value > 0);
+  });
+  api.on('io.changed', () => { if (!box.closest('.sub')?.hidden) load(); });
   api.on('project.extra', (d) => { if ((d.key === 'inputs' || !d.key) && !box.closest('.sub')?.hidden) load(); });
   return { show: load, hide: stopLearning };
 }
