@@ -627,6 +627,7 @@ bool Universe::setOutputPatch(QLCIOPlugin *plugin, quint32 output, int index)
 
     qDebug() << "[Universe] setOutputPatch - ID:" << m_id
              << ", plugin:" << ((plugin == NULL) ? "None" : plugin->name()) << ", output:" << output;
+    QMutexLocker outputLocker(&m_outputPatchMutex); // LightDeck Console: nicht während dumpOutput()
 
     // replace or delete an existing patch
     if (index < m_outputPatchList.count())
@@ -721,6 +722,7 @@ OutputPatch *Universe::feedbackPatch() const
 
 void Universe::dumpOutput(const QByteArray &data, bool dataChanged)
 {
+    QMutexLocker outputLocker(&m_outputPatchMutex); // LightDeck Console: siehe m_outputPatchMutex
     if (m_outputPatchList.count() == 0)
         return;
 

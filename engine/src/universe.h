@@ -268,6 +268,10 @@ private:
 
     /** List of references to the output patches associated to this universe. */
     QList<OutputPatch*> m_outputPatchList;
+    /** LightDeck Console: schützt m_outputPatchList zwischen dem Universe-Thread (dumpOutput)
+     *  und dem Hauptthread (setOutputPatch). Sonst kann ein Ausgang gelöscht werden, während
+     *  gerade an ihn gesendet wird (Absturz/Hänger, z. B. Art-Net beim Umstellen im Betrieb). */
+    QRecursiveMutex m_outputPatchMutex;
 
     /** Reference to the feedback patch associated to this universe. */
     OutputPatch *m_fbPatch;
