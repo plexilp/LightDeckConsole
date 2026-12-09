@@ -115,7 +115,12 @@ export function mountWidgets(ctx) {
   function html(it) {
     const head = (kind, name, extra = '') => `<span class="top"><span class="kind">${kind}</span>${extra}</span><b>${name}</b>`;
     if (it.type === 'solo') {
-      const btns = it.fns.map((id) => { const f = fn(id); return f ? `<button class="wbtn" data-solo="${esc(id)}">${esc(f.name)}</button>` : ''; }).join('');
+      // jede Szene als eigene Kachel in ihrer Farbe (wie die normalen Knöpfe), die aktive leuchtet
+      const btns = it.fns.map((id) => {
+        const f = fn(id); if (!f) return '';
+        const c = ctx.padColors?.(f);
+        return `<button class="wbtn stile" data-solo="${esc(id)}" ${c ? `style="--padbg:${c.bg};--glow:${c.glow};--edge:${c.edge}"` : ''}><span>${esc(f.name)}</span><i class="sdot"></i></button>`;
+      }).join('');
       return `<div class="pad widget solo ${it.size}" data-item="${it.id}">${head('Solo-Gruppe', esc(it.label || 'nur eine gleichzeitig'))}
         <div class="wbtns">${btns || '<span class="muted small">Keine Szenen gewählt (✎ Bearbeiten)</span>'}</div></div>`;
     }
@@ -456,7 +461,9 @@ export function mountWidgets(ctx) {
     const checks = (list, sel, attr) => list.map((x) => `<label><input type="checkbox" ${attr} value="${esc(x.id)}" ${sel.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('');
     let body = `<label>Beschriftung <input data-wf="label" value="${esc(it.label)}" maxlength="40"></label>
       <label>Größe <select data-wf="size">${[['s', 'normal'], ['w', 'breit'], ['t', 'hoch'], ['b', 'groß']].map(([k, v]) => `<option value="${k}" ${it.size === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
-    if (it.type === 'solo') body += `<p class="small muted">Szenen, Chaser oder Effekte – beim Antippen geht die vorige aus:</p><div class="pick">${checks(st.show.functions, it.fns, 'data-wfns')}</div>`;
+    if (it.type === 'solo') { soloDraft = [...it.fns]; body += `<p class="small muted">Szenen, Chaser oder Effekte – immer nur eine davon an. Reihenfolge mit ▲▼ ändern.</p>
+      <ol class="solist" data-solist></ol>
+      <div class="row"><select data-soloadd aria-label="Szene hinzufügen"></select><button type="button" data-soloadd-go>＋ hinzufügen</button></div>`; }
     if (it.type === 'xy') body += `<p class="small muted">Lampen mit Pan/Tilt:</p><div class="pick">${checks(st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'pan' || c.role === 'tilt')), it.fixtures, 'data-wfx')}</div>
       <p class="small muted">oder Gruppen:</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
     if (it.type === 'matrix') body += `<label>RGB-Muster <select data-wf="fn">${opt(['matrix']) || '<option value="">(keins im Projekt – erst unter Einrichten anlegen)</option>'}</select></label>`;
@@ -474,13 +481,15 @@ export function mountWidgets(ctx) {
       <label>Countdown-Minuten <input type="number" data-wf="minutes" min="1" max="600" value="${it.minutes}"></label>`;
     $('#wdTitle').textContent = WIDGET_TYPES[it.type].label;
     $('#wdBody').innerHTML = body;
+    if (it.type === 'solo') renderSolo();
     $('#dlgWidget').showModal();
   }
   $('#dlgWidget').addEventListener('close', () => {
     if ($('#dlgWidget').returnValue !== 'ok' || !edit) return;
     const box = $('#wdBody');
     for (const el of box.querySelectorAll('[data-wf]')) edit[el.dataset.wf] = el.type === 'number' ? Number(el.value) : el.value;
-    if (edit.type === 'solo' || edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
+    if (edit.type === 'solo') edit.fns = [...soloDraft];
+    else if (edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
     if (edit.type === 'xy') {
       edit.fixtures = [...box.querySelectorAll('[data-wfx]:checked')].map((i) => i.value); edit.groups = [...box.querySelectorAll('[data-wgr]:checked')].map((i) => i.value);
       edit.presets = edit.presets.map((q, i) => ({ ...q, name: box.querySelector(`[data-wprename="${i}"]`)?.value.trim() || q.name, keep: !!box.querySelector(`[data-wpre="${i}"]:checked`) }))
@@ -488,6 +497,23 @@ export function mountWidgets(ctx) {
     }
     Object.assign(edit, normalizeWidget(edit));
     ctx.saveLayouts(); ctx.buildPads();
+  });
+  // Solo-Gruppe im Dialog: geordnete Liste statt Häkchen
+  let soloDraft = [];
+  function renderSolo() {
+    const box = $('#wdBody');
+    box.querySelector('[data-solist]').innerHTML = soloDraft.map((id, i) => { const f = fn(id); return `<li data-i="${i}"><span>${esc(f?.name || '(gelöscht)')}</span>
+      <button type="button" data-solo-mv="-1" title="nach oben" ${i ? '' : 'disabled'}>▲</button><button type="button" data-solo-mv="1" title="nach unten" ${i < soloDraft.length - 1 ? '' : 'disabled'}>▼</button>
+      <button type="button" data-solo-rm class="danger" title="entfernen">✕</button></li>`; }).join('') || '<li class="muted">Noch keine – unten hinzufügen.</li>';
+    const free = st.show.functions.filter((f) => !soloDraft.includes(f.id));
+    box.querySelector('[data-soloadd]').innerHTML = free.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('') || '<option value="">(alle schon drin)</option>';
+  }
+  $('#wdBody').addEventListener('click', (e) => {
+    if (!edit || edit.type !== 'solo') return;
+    const li = e.target.closest('li[data-i]'); const i = li ? Number(li.dataset.i) : -1;
+    if (e.target.matches('[data-solo-mv]')) { const j = i + Number(e.target.dataset.soloMv); [soloDraft[i], soloDraft[j]] = [soloDraft[j], soloDraft[i]]; renderSolo(); }
+    else if (e.target.matches('[data-solo-rm]')) { soloDraft.splice(i, 1); renderSolo(); }
+    else if (e.target.matches('[data-soloadd-go]')) { const v = $('#wdBody [data-soloadd]').value; if (v && soloDraft.length < 32) { soloDraft.push(v); renderSolo(); } }
   });
   $('#wdLeft').onclick = () => { if (edit && ctx.moveItem(ctx.curPage(), edit.id, -1)) { ctx.saveLayouts(); ctx.buildPads(); } $('#dlgWidget').close('moved'); };
   $('#wdRight').onclick = () => { if (edit && ctx.moveItem(ctx.curPage(), edit.id, 1)) { ctx.saveLayouts(); ctx.buildPads(); } $('#dlgWidget').close('moved'); };

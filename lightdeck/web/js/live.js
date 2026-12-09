@@ -836,6 +836,7 @@ $('#tStage').onclick = toggleStage;
 const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate() };
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
+  padColors: (f) => { const { c, bg } = padStyle(f); return { bg, glow: css(c, 0.9), edge: css(c, 1) }; },
   curPage: () => curPage(), moveItem, wake: () => wake() });
 const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);

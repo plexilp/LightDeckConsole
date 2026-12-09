@@ -734,8 +734,27 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   await clickRetry(`.widget[data-item="wSolo"] [data-solo="${ids.scenes[1]}"]`);
   await page.waitForFunction((a, b) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === b)?.running && !l.find((f) => f.id === a)?.running),
     { timeout: T(5000), polling: 200 }, s0, s1);
+  // Solo-Gruppe bearbeiten: geordnete Liste – erste Szene nach unten schieben
+  await page.click('#tEdit');
+  await page.waitForFunction(() => document.body.classList.contains('editing'), { timeout: T(3000) });
+  await page.$eval('.widget[data-item="wSolo"]', (el) => el.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })));
+  await page.evaluate(() => window.dispatchEvent(new PointerEvent('pointerup', { bubbles: true })));
+  await page.waitForSelector('#dlgWidget[open] [data-solist] li[data-i="0"] [data-solo-mv="1"]', { timeout: T(3000) });
+  await page.$eval('#dlgWidget [data-solist] li[data-i="0"] [data-solo-mv="1"]', (b) => b.click());
+  await page.$eval('#dlgWidget button[value="ok"]', (b) => b.click());
+  await page.waitForFunction((s) => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => {
+    const it = r.value.find((l) => l.id === 'lyW').pages[0].items.find((x) => x.id === 'wSolo');
+    return it.fns[0] === s[1] && it.fns[1] === s[0];
+  }), { timeout: T(5000), polling: 300 }, ids.scenes);
+  await page.click('#tEdit');
+  await page.waitForFunction(() => !document.body.classList.contains('editing'), { timeout: T(3000) });
   // XY-Feld: übersteuert Pan/Tilt, „frei“ gibt frei
-  const box = await (await page.$('.widget[data-item="wXy"] .xyarea')).boundingBox();
+  let box = null;
+  for (let i = 0; i < 10 && !box; i++) {   // nach dem Bearbeiten-Modus wird neu gezeichnet – auf ein sichtbares Feld warten
+    await page.$eval('.widget[data-item="wXy"] .xyarea', (el) => el.scrollIntoView({ block: 'center' })).catch(() => {});
+    await sleep(200);
+    box = await (await page.$('.widget[data-item="wXy"] .xyarea'))?.boundingBox();
+  }
   await page.mouse.click(box.x + box.width * 0.8, box.y + box.height * 0.2);
   await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('xy-wXy')), { timeout: T(5000), polling: 200 });
   await clickRetry('.widget[data-item="wXy"] [data-xyrel]');
