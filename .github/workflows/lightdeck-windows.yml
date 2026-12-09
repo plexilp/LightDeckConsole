@@ -65,7 +65,9 @@ jobs:
         shell: msys2 {0}
         env:
           LDC_RUN: ${{ github.run_number }}
-        run: bash lightdeck/packaging/windows/windows-bauen.sh --installer
+        run: |
+          sh lightdeck/packaging/write-build-info.sh   # Fassung für den Update-Knopf (lightdeck/web/build.json)
+          bash lightdeck/packaging/windows/windows-bauen.sh --installer
 
       - uses: actions/upload-artifact@v4
         with:

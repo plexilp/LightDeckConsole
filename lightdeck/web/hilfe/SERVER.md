@@ -1,0 +1,70 @@
+# LightDeck Console auf einem Server (Docker/Portainer)
+
+Zum Ausprobieren und Vorführen ohne eigenes Gerät, z. B. auf einem gemieteten Server. Lampen hängen dort nicht dran.
+Für echtes Licht gehört LightDeck auf einen Raspberry Pi oder PC mit DMX-Adapter (siehe [Raspberry Pi](RASPBERRY-PI.md)).
+
+GitHub baut nach jedem erfolgreichen Test ein fertiges Image: `ghcr.io/plexilp/lightdeckconsole:entwicklungsstand`
+(neueste getestete Fassung) bzw. `:stabil` (freigegebene Fassung). Der Server muss also nichts selbst kompilieren.
+
+## 1. Einmalig: Image öffentlich machen
+
+Neue Images auf GitHub sind zuerst privat. Auf GitHub unter **Packages › lightdeckconsole › Package settings ›
+Change visibility › Public** umstellen. (Alternativ in Portainer unter Registries die GitHub-Anmeldung hinterlegen.)
+
+## 2. Port festlegen
+
+In der zentralen Datei `/opt/ports-caddy.env` eine Zeile ergänzen (freien Port nach eurem Schema, z. B. 20xxx für Webapps):
+
+```
+PORT_LIGHTDECK=<PORT>
+```
+
+## 3. Stack in Portainer anlegen
+
+**Stacks › Add stack › Repository:**
+
+- Repository URL: `https://github.com/plexilp/LightDeckConsole`
+- Reference: `refs/heads/develop` (Entwicklungsstand) – später `refs/heads/master` für „Stabil“
+- Compose path: `lightdeck/docker/server/docker-compose.yml`
+- **Deploy the stack**
+
+Für „Stabil“ zusätzlich in `/opt/ports-caddy.env`: `LIGHTDECK_IMAGE_TAG=stabil`.
+
+## 4. Caddy (mit Authelia)
+
+In `/etc/caddy/Caddyfile`, wie bei den anderen geschützten Seiten:
+
+```
+dmx.plexdev.de {
+    import authelia
+    import proxy {$PORT_LIGHTDECK}
+}
+```
+
+`sudo systemctl reload caddy` – danach ist LightDeck unter `https://dmx.plexdev.de/app/` erreichbar.
+
+- Hinter Authelia braucht LightDeck kein eigenes Passwort: Wer bei Authelia angemeldet ist, darf alles.
+  **Ohne Authelia** sofort unter ☰ › Zugang ein Admin-Passwort setzen, sonst darf jeder aus dem Internet alles.
+- Der Name `dmx.plexdev.de` ist in der Stack-Datei freigegeben (`LDC_ALLOWED_HOSTS`). Ein anderer Name muss dort
+  eingetragen werden, sonst lehnt LightDeck Browser-Verbindungen ab (Schutz vor DNS-Rebinding).
+- Zum Ausprobieren: ☰ › Beispielprojekt laden.
+
+## 5. Aktualisieren
+
+**Mit Knopf in LightDeck (empfohlen):**
+
+1. In Portainer beim Stack unter **GitOps updates** einschalten, Mechanismus **Webhook**, **Re-pull image** an.
+   Die angezeigte Webhook-Adresse kopieren.
+2. In `/opt/ports-caddy.env` eintragen:
+   `LIGHTDECK_UPDATE_WEBHOOK=<Webhook-Adresse>`
+   (die Adresse muss aus dem Container erreichbar sein, z. B. über eure Portainer-Domain).
+3. Stack einmal neu bereitstellen (**Pull and redeploy**).
+
+Danach zeigt LightDeck unter **☰ › Update** (roter Punkt am Menü), wenn es eine neue Fassung gibt.
+„Jetzt aktualisieren“ lässt Portainer das neue Image holen und den Container neu starten (1–2 Minuten).
+Projekte und Einstellungen liegen im Volume `lightdeck-data` und bleiben erhalten.
+
+**Ohne Webhook:** in Portainer beim Stack **Pull and redeploy** (mit „Re-pull image“).
+
+Bietet eure Portainer-Version keinen Webhook an, zeigt LightDeck trotzdem an, dass es ein Update gibt – nur der Knopf
+fehlt dann.

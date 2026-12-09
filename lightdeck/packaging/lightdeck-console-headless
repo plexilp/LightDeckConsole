@@ -8,7 +8,7 @@
 #   LDC_SCRIPT_SYSTEM=1        Skripte dürfen Programme starten (Engine.systemCommand) – nur wenn wirklich nötig
 # Beim Start wird das Start-Projekt (~/.qlcplus/autostart.qxw) geladen, falls vorhanden.
 [ -r /etc/default/lightdeck-console ] && . /etc/default/lightdeck-console
-for v in LDC_ALLOWED_HOSTS LDC_SCRIPT_SYSTEM LDC_ADMIN_PASSWORD LDC_PROJECTS_DIR LDC_MEDIA_DIR; do
+for v in LDC_ALLOWED_HOSTS LDC_SCRIPT_SYSTEM LDC_ADMIN_PASSWORD LDC_PROJECTS_DIR LDC_MEDIA_DIR LDC_UPDATE_WEBHOOK; do
   eval "[ -n \"\${$v}\" ] && export $v"
 done
 

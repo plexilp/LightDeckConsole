@@ -1,5 +1,6 @@
 # LightDeck Console: Docker-Image bauen und kurz testen (manuell oder bei Änderungen an lightdeck/docker/).
-# Das Image wird nicht veröffentlicht – auf dem Server baut es Portainer aus dem Repo (lightdeck/docker/docker-compose.yml).
+# Das fertige Image veröffentlicht „LightDeck – Pakete und Tests“ (ghcr.io/plexilp/lightdeckconsole); dieses hier prüft nur
+# das Selbstbauen aus dem Quelltext (lightdeck/docker/Dockerfile).
 name: LightDeck – Docker-Image
 
 on:
@@ -27,8 +28,7 @@ jobs:
           docker run -d --name ldc -p 9999:9999 lightdeck-console:test
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:9999/app/ > /tmp/app.html && break; sleep 1; done
           grep -q "LightDeck Console" /tmp/app.html || { docker logs ldc | tail -50; exit 1; }
-          docker logs ldc 2>&1 | grep -q "Admin-Konto angelegt" || { echo "kein Admin-Konto im Protokoll"; docker logs ldc | tail -50; exit 1; }
-          docker exec ldc test -s /home/lightdeck/.qlcplus/lightdeck-first-login.txt
+          # Standard: offener Zugang (ohne LDC_ADMIN_PASSWORD) – Anmeldedatei liegt im Volume
           docker exec ldc test -s /home/lightdeck/.qlcplus/lightdeck-auth.json
           docker image ls lightdeck-console:test
           echo "Image läuft, Weboberfläche antwortet"

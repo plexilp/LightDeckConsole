@@ -1,0 +1,20 @@
+# LightDeck Console (Fork von QLC+) als fertiges Image – baut die CI aus den getesteten Debian-Paketen (bookworm)
+# und veröffentlicht es als ghcr.io/plexilp/lightdeckconsole:entwicklungsstand bzw. :stabil (amd64 und arm64).
+# Zum Selbstbauen aus dem Quelltext: lightdeck/docker/Dockerfile.
+FROM debian:bookworm-slim
+ARG TARGETARCH
+LABEL org.opencontainers.image.source="https://github.com/plexilp/LightDeckConsole" \
+      org.opencontainers.image.description="LightDeck Console – Lichtsteuerung im Browser (Fork von QLC+)" \
+      org.opencontainers.image.licenses="Apache-2.0"
+COPY debs/ /tmp/debs/
+RUN apt-get update \
+ && apt-get install -y --no-install-recommends ca-certificates /tmp/debs/lightdeck-console-data_all.deb /tmp/debs/lightdeck-console_${TARGETARCH}.deb \
+ && rm -rf /var/lib/apt/lists/* /tmp/debs \
+ && useradd --create-home --uid 1000 --groups dialout,plugdev,audio lightdeck \
+ && mkdir -p /home/lightdeck/.qlcplus && chown -R lightdeck:lightdeck /home/lightdeck/.qlcplus
+USER lightdeck
+ENV HOME=/home/lightdeck
+WORKDIR /home/lightdeck
+VOLUME ["/home/lightdeck/.qlcplus"]
+EXPOSE 9999
+CMD ["lightdeck-console-headless"]

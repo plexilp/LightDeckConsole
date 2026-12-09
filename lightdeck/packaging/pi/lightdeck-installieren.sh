@@ -242,9 +242,8 @@ elif [ "$VNCWEB" = nein ] && [ -f /etc/systemd/system/lightdeck-novnc.service ];
   ok "Bildschirm im Browser ausgeschaltet."
 fi
 
-# ---------------------------------------------------------------- automatische Updates
-if [ "$AUTO" = ja ]; then
-  SUDO tee /etc/systemd/system/lightdeck-update.service >/dev/null <<EOF
+# ---------------------------------------------------------------- Update-Dienst (Knopf „Menü › Update“ und nächtliche Updates)
+SUDO tee /etc/systemd/system/lightdeck-update.service >/dev/null <<EOF
 [Unit]
 Description=LightDeck Console aktualisieren
 After=network-online.target
@@ -254,6 +253,28 @@ Type=oneshot
 User=$USER
 ExecStart=/usr/local/bin/lightdeck-update --ja
 EOF
+# LightDeck (läuft als $USER) darf genau diesen Dienst starten – sonst nichts (polkit-Regel)
+SUDO mkdir -p /etc/polkit-1/rules.d
+SUDO tee /etc/polkit-1/rules.d/50-lightdeck-update.rules >/dev/null <<EOF
+// LightDeck Console: Update-Knopf in der Weboberfläche startet lightdeck-update.service
+polkit.addRule(function(action, subject) {
+  if (action.id == "org.freedesktop.systemd1.manage-units" && action.lookup("unit") == "lightdeck-update.service" &&
+      action.lookup("verb") == "start" && subject.user == "$USER") {
+    return polkit.Result.YES;
+  }
+});
+EOF
+# das Update läuft ohne Passworteingabe: nur nötig, wenn sudo hier ein Passwort verlangt
+# (auf Raspberry Pi OS darf der erste Benutzer sudo ohnehin ohne Passwort)
+[ "$PROBE" = 0 ] && sudo -k
+if [ "$PROBE" = 0 ] && ! sudo -n true 2>/dev/null; then
+  echo "$USER ALL=(root) NOPASSWD: /usr/bin/apt-get, /usr/bin/systemctl, /usr/bin/install" | SUDO tee /etc/sudoers.d/lightdeck-update >/dev/null
+  SUDO chmod 440 /etc/sudoers.d/lightdeck-update
+fi
+SUDO systemctl daemon-reload
+
+# ---------------------------------------------------------------- automatische Updates (nachts)
+if [ "$AUTO" = ja ]; then
   SUDO tee /etc/systemd/system/lightdeck-update.timer >/dev/null <<'EOF'
 [Unit]
 Description=LightDeck Console jede Nacht aktualisieren
@@ -263,18 +284,10 @@ Persistent=false
 [Install]
 WantedBy=timers.target
 EOF
-  # das nächtliche Update läuft ohne Passworteingabe: nur nötig, wenn sudo hier ein Passwort verlangt
-  # (auf Raspberry Pi OS darf der erste Benutzer sudo ohnehin ohne Passwort)
-  [ "$PROBE" = 0 ] && sudo -k
-  if [ "$PROBE" = 0 ] && ! sudo -n true 2>/dev/null; then
-    echo "$USER ALL=(root) NOPASSWD: /usr/bin/apt-get, /usr/bin/systemctl, /usr/bin/install" | SUDO tee /etc/sudoers.d/lightdeck-update >/dev/null
-    SUDO chmod 440 /etc/sudoers.d/lightdeck-update
-  fi
-  SUDO systemctl daemon-reload && SUDO systemctl enable --now lightdeck-update.timer >/dev/null
+  SUDO systemctl enable --now lightdeck-update.timer >/dev/null
   ok "Automatische Updates: jede Nacht um 3:30."
 elif [ "$AUTO" = nein ] && systemctl list-unit-files lightdeck-update.timer >/dev/null 2>&1; then
   SUDO systemctl disable --now lightdeck-update.timer >/dev/null 2>&1 || true
-  SUDO rm -f /etc/sudoers.d/lightdeck-update
 fi
 
 fi

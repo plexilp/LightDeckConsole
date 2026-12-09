@@ -39,6 +39,7 @@ jobs:
       - name: debian/ vorbereiten (Version, Paketnamen lightdeck-console)
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
+          sh lightdeck/packaging/write-build-info.sh   # Fassung für den Update-Knopf (lightdeck/web/build.json)
           sh lightdeck/packaging/prepare-debian.sh "$GITHUB_RUN_NUMBER"
 
       - name: Build-Abhängigkeiten (aus debian/control)
@@ -57,6 +58,8 @@ jobs:
           export LDC_ADMIN_PASSWORD=ci-test-admin-pw
           export LDC_AUTOSAVE_TICK_MS=500   # Autospeichern-Test: ein Takt = 0,5 s statt 1 Minute
           export LDC_SCHEDULE_TICK_MS=500   # Zeitpläne alle 0,5 s prüfen
+          # Update-Test: Ersatz für GitHub/Portainer startet der API-Test auf Port 9988
+          export LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook LDC_UPDATE_TEST_PORT=9988
           mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
           lightdeck-console-headless > /tmp/qlc.log 2>&1 &   # Startskript aus dem Paket (setzt offscreen usw.)
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:9999/app/ > /tmp/app.html && break; sleep 1; done
@@ -131,10 +134,46 @@ jobs:
           cmake --build build --parallel "$(nproc)"
           cmake --build build --target check
 
+  # nach grünen Tests: fertiges Docker-Image aus den Bookworm-Paketen (amd64 + arm64) für Server mit Portainer
+  image:
+    name: Docker-Image veröffentlichen (ghcr.io)
+    needs: [deb, unittests]
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master'
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: lightdeck-console-deb-bookworm-*
+          path: debs
+      - name: Pakete bereitlegen
+        run: |
+          mkdir -p ctx/debs
+          cp lightdeck/docker/Dockerfile.release ctx/Dockerfile
+          for a in amd64 arm64; do cp debs/lightdeck-console-deb-bookworm-$a/lightdeck-console_*_$a.deb ctx/debs/lightdeck-console_$a.deb; done
+          cp debs/lightdeck-console-deb-bookworm-amd64/lightdeck-console-data_*_all.deb ctx/debs/lightdeck-console-data_all.deb
+          ls -l ctx/debs
+      - uses: docker/setup-qemu-action@v3
+      - uses: docker/setup-buildx-action@v3
+      - uses: docker/login-action@v3
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+      - name: Bauen und hochladen
+        run: |
+          TAG=$([ "$GITHUB_REF_NAME" = master ] && echo stabil || echo entwicklungsstand)
+          IMG=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr 'A-Z' 'a-z')
+          docker buildx build ctx --platform linux/amd64,linux/arm64 --push -t "$IMG:$TAG" -t "$IMG:$TAG-${GITHUB_SHA::8}"
+          echo "Image: $IMG:$TAG"
+
   # nach grünen Tests (beide Architekturen und Unit-Tests): Pakete im Release „Entwicklungsstand“ bzw. „Stabil“ mit festen Namen veröffentlichen
   release:
     name: Veröffentlichen (Release „Entwicklungsstand“ bzw. „Stabil“)
-    needs: [deb, unittests]
+    needs: [deb, unittests, image]
     if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master'
     runs-on: ubuntu-24.04
     permissions:
@@ -164,4 +203,7 @@ jobs:
           args+=("$(ls debs/lightdeck-console-deb-bookworm-amd64/lightdeck-console-data_*_all.deb)=lightdeck-console-data_all.deb")
           # Installations-/Update-Skript für den Raspberry Pi mit veröffentlichen (passt immer zu den Paketen daneben)
           args+=("lightdeck/packaging/pi/lightdeck-installieren.sh=lightdeck-installieren.sh")
+          # Fassung für den Update-Knopf – erst jetzt, wenn Pakete und Docker-Image bereitliegen
+          sh lightdeck/packaging/write-build-info.sh
+          args+=("lightdeck/web/build.json=build.json")
           bash lightdeck/packaging/publish-release.sh "${args[@]}"

@@ -9,6 +9,10 @@ Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche
 ## 1. Installieren auf dem Raspberry Pi (64 Bit) oder Linux-PC
 
 Schritt für Schritt, mit Speicherkarte, Touch-Display und VNC: **[Anleitung Raspberry Pi](RASPBERRY-PI.md)**.
+Zum Vorführen auf einem Server mit Docker/Portainer: **[Anleitung Server](SERVER.md)**.
+
+**Aktualisieren:** ☰ › Update zeigt, ob es eine neue Fassung gibt (roter Punkt am Menü). Auf dem Raspberry Pi und dem Server
+reicht ein Tipp auf „Jetzt aktualisieren“, unter Windows gibt es dort den neuen Installer.
 
 Kurzfassung: Raspberry Pi OS (64-bit) installieren, dann am Pi:
 
