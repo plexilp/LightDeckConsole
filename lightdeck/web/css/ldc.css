@@ -759,3 +759,24 @@ dialog { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior:
 #setupPresent h4 { margin: 16px 0 6px; } #setupPresent code.sel { user-select: all; word-break: break-all; background: #07090d; padding: 2px 6px; border-radius: 6px; }
 input.mid { width: 180px; }
 input.port { width: 90px; }
+/* App statt Webseite: kein „Ziehen zum Neuladen“ und kein Zurückfedern des Browsers (Handy/Tablet) */
+html, body { overscroll-behavior: none; }
+/* Handy: Planer- und Schrittlisten als Karten statt breiter Tabelle (sonst sind Stimmung/Halten abgeschnitten) */
+@media (max-width: 640px) {
+  .plrows thead, .cueeditor .fxtable thead { display: none; }
+  .plrows tbody tr[data-i], .cueeditor .fxtable tbody tr[data-i] { display: grid; grid-template-columns: 26px 1fr 1fr; gap: 6px 8px; align-items: end;
+    padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .plrows td, .cueeditor .fxtable td { display: block; padding: 0; border: 0; min-width: 0; }
+  .plrows td:first-child, .cueeditor .fxtable td:first-child { grid-row: span 3; align-self: start; padding-top: 18px; color: var(--muted); }
+  .plrows td[data-l]::before, .cueeditor .fxtable td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .plrows td[data-l="Titel"], .plrows td[data-l="Stimmung"] { grid-column: 2 / span 2; }
+  .cueeditor .fxtable td[data-l="Stimmung"], .cueeditor .fxtable td[data-l="Licht"], .cueeditor .fxtable td[data-l="Notiz"] { grid-column: 2 / span 2; }
+  .plrows td.mv, .cueeditor .fxtable td.mv { grid-column: 2 / span 2; justify-self: end; }
+  .plrows input, .plrows select, .cueeditor .fxtable select, .cueeditor .fxtable input.note { width: 100%; max-width: none; box-sizing: border-box; }
+  .cueeditor .fxtable input.num { width: 100%; box-sizing: border-box; }
+  #setupPresent select, #setupPresent input.mid { max-width: 100%; }
+  #setupPresent .row label { max-width: 100%; }
+}
+.pgcells i.ok, .pgcells i.no { position: relative; z-index: 4; }
+.pgcells i.ok { background: rgba(40, 160, 70, .55); }
+.pgcells i.no { background: rgba(200, 40, 40, .6); }

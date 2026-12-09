@@ -42,10 +42,10 @@ export function mountStepEditor(ctx, box, opts = {}) {
       : 'Halten leer = bis „Weiter“ gedrückt wird';
     q('rows').innerHTML = draft.map((s, i) => `<tr data-i="${i}">
       <td>${i + 1}</td>
-      <td>${isSeq() ? seqCell(s) : `<select class="fn" aria-label="Stimmung">${fnOptions(s.function)}</select>`}</td>
-      <td><input class="note" value="${esc(s.note || '')}" placeholder="z. B. Evangelium" maxlength="200"></td>
-      <td><input class="fi num" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
-      <td><input class="hold num" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="bis Weiter"></td>
+      <td data-l="${isSeq() ? 'Licht' : 'Stimmung'}">${isSeq() ? seqCell(s) : `<select class="fn" aria-label="Stimmung">${fnOptions(s.function)}</select>`}</td>
+      <td data-l="Notiz"><input class="note" value="${esc(s.note || '')}" placeholder="z. B. Evangelium" maxlength="200"></td>
+      <td data-l="Einblenden (s)"><input class="fi num" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
+      <td data-l="Halten (s)"><input class="hold num" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="bis Weiter"></td>
       <td class="mv"><button type="button" data-mv="-1" title="nach oben">▲</button><button type="button" data-mv="1" title="nach unten">▼</button><button type="button" data-dup title="Schritt doppeln">⧉</button><button type="button" data-rm title="Schritt entfernen">✕</button></td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Noch keine Schritte – „＋ Schritt“.</td></tr>';
   }

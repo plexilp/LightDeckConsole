@@ -1,0 +1,136 @@
+// Handy- und Tablet-Prüfung (390×844 und 820×1180) mit echten Touch-Gesten: DMX-Plan ziehen/antippen, Gruppen-Anordnung tauschen,
+// Szenen blind, Abläufe, Planer, Präsentation, Hinweise, Layout-Größe ziehen; prüft, dass nichts über den Rand läuft, und macht Bilder.
+// Gegen ein laufendes LightDeck Console (lightdeck/dev/run.sh -w):  node lightdeck/dev/mobile-check.mjs [Zielordner]
+// Nach jeder Änderung an der Oberfläche laufen lassen und die Bilder ansehen.
+import { createRequire } from 'node:module';
+import os from 'node:os';
+import fs from 'node:fs';
+import { fileURLToPath } from 'node:url';
+const require = createRequire(import.meta.url);
+const puppeteer = require(os.homedir() + '/chromeroot/tools/node_modules/puppeteer-core');
+const R = os.homedir() + '/chromeroot/root';
+const OUT = process.argv[2] || '/tmp/ldc-mobile';
+fs.mkdirSync(OUT, { recursive: true });
+const BASE = process.env.LDC || 'http://127.0.0.1:9999';
+const browser = await puppeteer.launch({ executablePath: process.env.LDC_CHROME || fileURLToPath(new URL('./chromium-reap.sh', import.meta.url)), headless: true,
+  args: ['--no-sandbox', '--disable-gpu', '--disable-dev-shm-usage', '--single-process', '--no-zygote', '--hide-scrollbars'],
+  env: { ...process.env, LD_LIBRARY_PATH: `${R}/usr/lib/x86_64-linux-gnu:${R}/lib/x86_64-linux-gnu:${R}/usr/lib/chromium`, FONTCONFIG_FILE: os.homedir() + '/chromeroot/fonts.conf' } });
+const sleep = (t) => new Promise((r) => setTimeout(r, t));
+const errors = [];
+const results = [];
+const ok = (name, cond, info = '') => results.push(`${cond ? '✔' : '✘'} ${name}${info ? ' – ' + info : ''}`);
+for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { width: 820, height: 1180 }]]) {
+  const page = await browser.newPage();
+  page.on('pageerror', (e) => errors.push(view + ': ' + e.message));
+  page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? (d.defaultValue() || 'Test') : undefined).catch(() => {}));
+  await page.setViewport({ ...vp, isMobile: true, hasTouch: true });
+  await page.goto(BASE + '/app/');
+  await page.waitForFunction(() => window.ldc?.api.connected);
+  await page.evaluate((pw) => window.ldc.api.login({ user: 'admin', password: pw }).catch(() => {}), process.env.LDC_ADMIN_PASSWORD || 'ldc-test-admin');
+  await sleep(800);
+  if (view === 'handy') await page.evaluate(async () => {
+    const { ourChurchShow } = await import('./sim/demos.js'); const { createLayout } = await import('./sim/layouts.js'); const { importSimulatorShow } = await import('./js/simimport.js');
+    const c = ourChurchShow(); await importSimulatorShow(window.ldc.api, { ...c, layouts: [createLayout('Gottesdienst', c.functions)] });
+  });
+  await page.waitForFunction(() => window.ldc.st.show.functions.length > 0, { timeout: 20000 });
+  await sleep(1500);
+  const cdp = await page.createCDPSession();
+  const gesture = async (frames, hold = 0) => {
+    const tp = (f) => f.map(([x, y], id) => ({ x, y, id }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(frames[0]) });
+    if (hold) await sleep(hold);
+    for (const f of frames.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(f) }); await sleep(20); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(600);
+  };
+  const line = (a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => [[a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]]);
+  const center = (sel) => page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2, r.width, r.height]; });
+  const shot = async (n) => { await sleep(500); await page.screenshot({ path: `${OUT}/${view}-${n}.png` }); };
+  const area = (a) => page.evaluate((x) => document.querySelector(`#areas button[data-area="${x}"]`).click(), a);
+  const sub = async (s) => { await area('setup'); await sleep(400); await page.evaluate((x) => { const sel = document.querySelector('#setupNavSel'); const b = document.querySelector(`#setupNav button[data-sub="${x}"]`); if (b && b.offsetParent) b.click(); else { sel.value = x; sel.dispatchEvent(new Event('change')); } }, s); await sleep(900); };
+  const scrollTo = (sel) => page.evaluate((s) => document.querySelector(s)?.scrollIntoView({ block: 'start' }), sel);
+  // horizontal überlaufen? (Seite breiter als der Bildschirm)
+  const overflow = () => page.evaluate(() => { const w = document.documentElement.clientWidth; const bad = [...document.querySelectorAll('#areaSetup .sub:not([hidden]) *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 2 && !e.closest('.pgwrap, .gridwrap, .tlwrap, .timeline, table, .fxtable, .chans'); }); return bad.slice(0, 3).map((e) => (e.id || e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().right)).join(' '); });
+
+  // DMX-Plan: Lampe mit dem Finger ziehen
+  await sub('patch');
+  await scrollTo('#patchGrid');
+  await shot('01-dmxplan');
+  ok(`${view}: DMX-Plan ohne Überlauf`, !(await overflow()), await overflow());
+  const fid = await page.$eval('#patchGrid .pfx.first', (e) => Number(e.dataset.fid));
+  const before = await page.evaluate((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address), fid);
+  await center(`#patchGrid .pfx.first[data-fid="${fid}"]`);
+  const pos = await page.evaluate((i) => { const r = (e) => e.getBoundingClientRect(); const b = r(document.querySelector(`#patchGrid .pfx.first[data-fid="${i}"]`));
+    const t = r(document.querySelector('#patchGrid .pgcells i[data-ch="60"]')); return [b.x + 4, b.y + b.height / 2, t.x + 3, t.y + t.height / 2]; }, fid);
+  await gesture(line([pos[0], pos[1]], [pos[2], pos[3]]));
+  await sleep(800);
+  const after = await page.evaluate((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address), fid);
+  ok(`${view}: DMX-Plan – Lampe mit dem Finger auf Kanal 60 gezogen`, after === 60, `${before} → ${after}`);
+  if (after !== before) await page.evaluate((i, a) => window.ldc.api.call('fixture.update', { id: i, address: a, force: true }), fid, before);
+  await sleep(600);
+  // antippen = auswählen (Feld mit DIP)
+  const b2 = await center(`#patchGrid .pfx.first[data-fid="${fid}"]`);
+  await gesture([[[b2[0], b2[1]]], [[b2[0], b2[1]]]]);
+  ok(`${view}: DMX-Plan – antippen wählt die Lampe`, await page.$eval('#patchGrid [data-sel]', (e) => !e.hidden));
+  await scrollTo('#patchGrid [data-sel]'); await shot('02-dmxplan-auswahl');
+  // Wartung
+  await page.$eval('#fxHours details', (d) => { d.open = true; d.dispatchEvent(new Event('toggle')); }); await sleep(600);
+  await scrollTo('#fxHours'); await shot('03-wartung');
+  // Gruppen: Anordnung, Lampe mit dem Finger tauschen
+  await sub('groups');
+  await page.evaluate(() => document.querySelector('#grList button[data-gid]')?.click()); await sleep(900);
+  await page.$eval('#grEdit details.grgrid', (d) => { d.open = true; });
+  await scrollTo('#grEdit details.grgrid'); await shot('04-gruppe-anordnung');
+  const cells = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.slice(0, 2).map((t) => t.dataset.fid));
+  await center('#grEdit .grtable td[data-fid][data-x="0"]');
+  const [c0, c1] = await page.evaluate(() => ['0', '1'].map((x) => { const r = document.querySelector(`#grEdit .grtable td[data-x="${x}"][data-y="0"]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+  await gesture(line([c0[0], c0[1]], [c1[0], c1[1]]));
+  await sleep(800);
+  const now = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.slice(0, 2).map((t) => t.dataset.fid));
+  ok(`${view}: Gruppe – Lampe mit dem Finger getauscht`, now[0] === cells[1] && now[1] === cells[0], `${cells} → ${now}`);
+  ok(`${view}: Gruppe ohne Überlauf`, !(await overflow()), await overflow());
+  // Szenen blind
+  await sub('scenes');
+  await page.evaluate(() => document.querySelector('#scList button[data-id]')?.click()); await sleep(900);
+  await page.$eval('#scBlind', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.$eval('.scfx input[type=range][data-ch="0"]', (r) => { r.value = '40'; r.dispatchEvent(new Event('input', { bubbles: true })); }); await sleep(500);
+  await scrollTo('#scEdit'); await shot('05-szene-blind');
+  ok(`${view}: Szenen – Blind-Leiste sichtbar`, await page.$eval('#scBlindBar', (e) => !e.hidden && e.getBoundingClientRect().height > 20));
+  ok(`${view}: Szenen ohne Überlauf`, !(await overflow()), await overflow());
+  await page.$eval('#scBlindDrop', (b) => b.click()); await sleep(500);
+  await page.$eval('#scBlind', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  // Abläufe, Planer, Präsentation
+  await sub('chaser'); await scrollTo('#setupChaser'); await shot('06-ablaeufe');
+  ok(`${view}: Abläufe ohne Überlauf`, !(await overflow()), await overflow());
+  await sub('planner');
+  await page.$eval('#setupPlanner [data-list]', (t) => { t.value = 'Großer Gott, wir loben dich\nBegrüßung\n10.000 Reasons\nPredigt\nSegen'; });
+  await page.$eval('#setupPlanner [data-fromtext]', (b) => b.click()); await sleep(500);
+  await scrollTo('#setupPlanner'); await shot('07-planer');
+  await scrollTo('#setupPlanner .plrows'); await shot('08-planer-liste');
+  ok(`${view}: Planer ohne Überlauf`, !(await overflow()), await overflow());
+  await sub('present'); await scrollTo('#setupPresent'); await shot('09-praesentation');
+  ok(`${view}: Präsentation ohne Überlauf`, !(await overflow()), await overflow());
+  // Hinweis-Dialog
+  if (await page.$('#tHealth:not([hidden])')) { await page.$eval('#tHealth', (b) => b.click()); await sleep(500); await shot('10-hinweise'); await page.$eval('#dlgHealth button[value="ok"]', (b) => b.click()); }
+  else ok(`${view}: ⚠ Hinweis-Knopf sichtbar`, false, 'nicht sichtbar');
+  // Layout bearbeiten: Größe mit dem Finger ziehen
+  await area('play'); await sleep(600);
+  await page.select('#layoutSel', await page.$eval('#layoutSel option:not([value="auto"])', (o) => o.value)).catch(() => {});
+  await sleep(600);
+  await page.evaluate(() => document.querySelector('#tEdit')?.click()); await sleep(700);
+  await shot('11-layout-bearbeiten');
+  const it = await page.$eval('#pads .pad[data-item] .rsz', (e) => e.closest('.pad').dataset.item).catch(() => null);
+  if (it) {
+    const r = await center(`#pads .pad[data-item="${it}"] .rsz`);
+    await gesture(line([r[0], r[1]], [r[0] + 120, r[1] + 140]));
+    await sleep(800);
+    const span = await page.evaluate((x) => { const l = window.ldc.st.layouts.find((y) => y.id === window.ldc.st.layoutId); return l?.spans?.[x] || null; }, it);
+    ok(`${view}: Layout – Größe mit dem Finger gezogen`, !!span, JSON.stringify(span));
+    await shot('12-layout-groesse');
+  } else ok(`${view}: Layout – Griff vorhanden`, false);
+  await page.evaluate(() => document.querySelector('#tEdit')?.click());
+  await page.close();
+}
+await browser.close();
+console.log(results.join('\n'));
+console.log(`Bilder in ${OUT}`);
+console.log(errors.length ? 'Fehler im Browser:\n' + [...new Set(errors)].join('\n') : '(keine Fehler im Browser)');

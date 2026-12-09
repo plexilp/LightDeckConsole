@@ -86,7 +86,15 @@ export function mountPatchGrid(ctx, box, opts) {
   }
 
   // ---------------------------------------------------------------- Ziehen (Maus und Finger)
-  const cellAt = (x, y) => document.elementFromPoint(x, y)?.closest?.('.pgcells i[data-ch]');
+  /** Kanal unter einem Punkt – aus der Lage im Raster berechnet (auch wenn dort eine andere Lampe liegt) */
+  function chAt(x, y) {
+    const g = q('cells'), r = g.getBoundingClientRect();
+    if (x < r.left || x > r.right || y < r.top || y > r.bottom) return null;
+    const C = Number(g.style.getPropertyValue('--cols')) || cols();
+    const rh = g.querySelector('i')?.getBoundingClientRect().height || 26;
+    const ch = Math.floor((y - r.top) / rh) * C + Math.min(C - 1, Math.floor((x - r.left) / (r.width / C))) + 1;
+    return ch >= 1 && ch <= 512 ? ch : null;
+  }
   function preview(f, start) {
     box.querySelectorAll('.pgcells i.ok, .pgcells i.no').forEach((c) => c.classList.remove('ok', 'no'));
     if (start == null) return;
@@ -98,8 +106,8 @@ export function mountPatchGrid(ctx, box, opts) {
     if (!api.can('technician')) return;
     const f = fixtures.find((x) => x.id === Number(b.dataset.fid)); if (!f) return;
     // welcher Kanal der Lampe wurde gegriffen? (damit sie beim Ziehen nicht springt)
-    b.style.pointerEvents = 'none'; const under = cellAt(e.clientX, e.clientY); b.style.pointerEvents = '';
-    const grab = under ? Number(under.dataset.ch) - f.address : 0;
+    const under = chAt(e.clientX, e.clientY);
+    const grab = under ? under - f.address : 0;
     drag = { f, grab: Math.max(0, Math.min(f.channels - 1, grab)), x: e.clientX, y: e.clientY, moved: false, start: null };
     try { b.setPointerCapture(e.pointerId); } catch { /* ohne Zeiger */ }
     e.preventDefault();
@@ -108,11 +116,9 @@ export function mountPatchGrid(ctx, box, opts) {
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
     if (!drag.moved) { drag.moved = true; box.classList.add('dragging'); }
-    const blocks = box.querySelectorAll(`.pfx[data-fid="${drag.f.id}"]`);
-    blocks.forEach((x) => { x.style.visibility = 'hidden'; });
-    const c = cellAt(e.clientX, e.clientY);
-    blocks.forEach((x) => { x.style.visibility = ''; x.classList.add('lift'); });
-    drag.start = c ? Math.max(1, Number(c.dataset.ch) - drag.grab) : null;
+    box.querySelectorAll(`.pfx[data-fid="${drag.f.id}"]`).forEach((x) => x.classList.add('lift'));
+    const ch = chAt(e.clientX, e.clientY);
+    drag.start = ch ? Math.max(1, ch - drag.grab) : null;
     preview(drag.f, drag.start);
   });
   const endDrag = (cancel) => {

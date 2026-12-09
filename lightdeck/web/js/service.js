@@ -20,7 +20,7 @@ export function suggestMood(title, type, moods, fns, def) {
 /** Liedliste aus Text: eine Zeile je Punkt; „Predigt“, „Gebet“ … als Programmpunkt, sonst Lied. Nummern/Spiegelstriche weg. */
 export function parseList(text) {
   const items = ['predigt', 'gebet', 'lesung', 'begrüßung', 'abkündigung', 'segen', 'kollekte', 'andacht', 'abendmahl', 'taufe', 'anspiel', 'pause', 'moderation', 'vorspiel', 'nachspiel'];
-  return String(text).split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]|\d+[.)]|EG\s*\d+:?)\s*/i, '').trim()).filter(Boolean).slice(0, 80)
+  return String(text).split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]\s*|\d{1,3}[.)]\s+|EG\s*\d+:?\s*)/i, '').trim()).filter(Boolean).slice(0, 80)
     .map((title) => ({ title: title.slice(0, 200), type: items.some((w) => normT(title).startsWith(w)) ? 'item' : 'song', note: '' }));
 }
 
@@ -51,9 +51,9 @@ export function mountService(ctx) {
   const fnOpts = (sel, empty) => `<option value="">${empty}</option>` + fns.map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
   function renderRows() {
     pq('rows').innerHTML = rows.map((r, i) => `<tr data-i="${i}" class="${r.mood === null ? 'skip' : ''}"><td>${i + 1}</td>
-      <td><input data-t value="${esc(r.title)}" maxlength="200"></td>
-      <td><select data-ty><option value="song" ${r.type === 'song' ? 'selected' : ''}>Lied</option><option value="item" ${r.type !== 'song' ? 'selected' : ''}>Programmpunkt</option></select></td>
-      <td><select data-m>${fnOpts(r.mood, '— kein Lichtwechsel (überspringen) —')}</select></td>
+      <td data-l="Titel"><input data-t value="${esc(r.title)}" maxlength="200"></td>
+      <td data-l="Art"><select data-ty><option value="song" ${r.type === 'song' ? 'selected' : ''}>Lied</option><option value="item" ${r.type !== 'song' ? 'selected' : ''}>Programmpunkt</option></select></td>
+      <td data-l="Stimmung"><select data-m>${fnOpts(r.mood, '— kein Lichtwechsel (überspringen) —')}</select></td>
       <td class="mv"><button type="button" data-mv="-1">▲</button><button type="button" data-mv="1">▼</button><button type="button" data-rm>✕</button></td></tr>`).join('')
       || '<tr><td colspan="5" class="muted">Noch nichts – links eine Liste einfügen oder aus ChurchTools holen.</td></tr>';
   }
