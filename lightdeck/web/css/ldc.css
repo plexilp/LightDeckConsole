@@ -515,3 +515,8 @@ a.btnlink { display: inline-block; padding: 6px 10px; border: 1px solid #2a2f3a;
 .meter small { position: absolute; bottom: -16px; left: 0; right: 0; text-align: center; font-size: 10px; color: var(--muted); }
 
 .gmrow { gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+/* Ein-/Ausgänge auf dem Handy: Tabelle seitlich schiebbar statt gequetscht */
+#setupIo > .fxtable { display: block; overflow-x: auto; }
+#ioRows input.uname { min-width: 8em; }
+#ioRows input.pass { width: auto; height: auto; min-height: 0; margin: 0 4px 0 0; }
+#ioRows label.small { display: inline-flex; align-items: center; margin-top: 4px; }
