@@ -71,5 +71,5 @@ debian/qlcplus-dbg/
 debian/qlcplus5-dbg/
 debian/tmp/
 
-# LightDeck Console: Fassung, schreibt die CI (lightdeck/packaging/write-build-info.sh)
+# LightDeck Console: Fassung, schreibt die CI (lightdeck/packaging/write-buildinfo.sh)
 lightdeck/web/build.json

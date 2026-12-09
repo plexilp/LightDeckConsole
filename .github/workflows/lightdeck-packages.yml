@@ -39,7 +39,7 @@ jobs:
       - name: debian/ vorbereiten (Version, Paketnamen lightdeck-console)
         run: |
           git config --global --add safe.directory "$GITHUB_WORKSPACE"
-          sh lightdeck/packaging/write-build-info.sh   # Fassung für den Update-Knopf (lightdeck/web/build.json)
+          sh lightdeck/packaging/write-buildinfo.sh   # Fassung für den Update-Knopf (lightdeck/web/build.json)
           sh lightdeck/packaging/prepare-debian.sh "$GITHUB_RUN_NUMBER"
 
       - name: Build-Abhängigkeiten (aus debian/control)
@@ -204,6 +204,6 @@ jobs:
           # Installations-/Update-Skript für den Raspberry Pi mit veröffentlichen (passt immer zu den Paketen daneben)
           args+=("lightdeck/packaging/pi/lightdeck-installieren.sh=lightdeck-installieren.sh")
           # Fassung für den Update-Knopf – erst jetzt, wenn Pakete und Docker-Image bereitliegen
-          sh lightdeck/packaging/write-build-info.sh
+          sh lightdeck/packaging/write-buildinfo.sh
           args+=("lightdeck/web/build.json=build.json")
           bash lightdeck/packaging/publish-release.sh "${args[@]}"

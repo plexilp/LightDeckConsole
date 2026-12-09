@@ -66,7 +66,7 @@ jobs:
         env:
           LDC_RUN: ${{ github.run_number }}
         run: |
-          sh lightdeck/packaging/write-build-info.sh   # Fassung für den Update-Knopf (lightdeck/web/build.json)
+          sh lightdeck/packaging/write-buildinfo.sh   # Fassung für den Update-Knopf (lightdeck/web/build.json)
           bash lightdeck/packaging/windows/windows-bauen.sh --installer
 
       - uses: actions/upload-artifact@v4
