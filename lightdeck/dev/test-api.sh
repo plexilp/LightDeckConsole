@@ -9,6 +9,7 @@ mkdir -p "$H/.qlcplus/fixtures"
 cp resources/fixtures/Eurolite/EuroLite-LED-Super-Strobe-ABL.qxf "$H/.qlcplus/fixtures/"
 cp resources/fixtures/Clay_Paky/Clay-Paky-Pin-Scan.qxf "$H/.qlcplus/fixtures/"   # Moving Head für EFX-Tests
 mkdir -p "$H/.qlcplus/rgbscripts" && cp resources/rgbscripts/*.js "$H/.qlcplus/rgbscripts/"   # lokal fehlen die System-Skripte
+mkdir -p "$H/.qlcplus/modifierstemplates" && cp resources/modifierstemplates/*.qxmt "$H/.qlcplus/modifierstemplates/"   # Kennlinien
 LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500 sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
 for i in $(seq 1 60); do
   node -e "fetch('http://127.0.0.1:9999/app/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break

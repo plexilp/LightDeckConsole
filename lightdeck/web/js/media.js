@@ -65,7 +65,9 @@ export function mountMedia(ctx) {
       if (p) { const fn = fns.find((x) => x.id === Number(p.dataset.play)); await api.call(fn.running ? 'function.stop' : 'function.start', { id: fn.id }); fn.running = !fn.running; render(); return; }
       if (e.target.matches('[data-make]')) { await api.call(f.kind === 'video' ? 'video.create' : 'audio.create', { file: name }); load(); return; }
       if (e.target.matches('[data-del]')) {
-        if (!confirm(`Datei „${name}“ löschen?${used.has(name) ? ' Die Funktion dazu bleibt, spielt aber nichts mehr ab.' : ''}`)) return;
+        const fl = used.get(name) || [];
+        if (!confirm(`Datei „${name}“ löschen?${fl.length ? `\nDie Funktion${fl.length > 1 ? 'en' : ''} ${fl.map((x) => '„' + x.name + '“').join(', ')} dazu wird mit gelöscht (auch aus Abläufen und Shows).` : ''}`)) return;
+        for (const x of fl) await api.call('function.delete', { id: x.id });
         await api.call('media.delete', { name }); load();
       }
     } catch (err) { banner(err.message, 'bad'); }

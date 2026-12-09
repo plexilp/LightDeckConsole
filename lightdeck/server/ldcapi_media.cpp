@@ -133,6 +133,22 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
     {
         if (file.isEmpty() || !dir.exists(file))
             return fail("notfound", "Datei nicht gefunden");
+        // noch von einer Funktion benutzt? (Windows sperrt geöffnete Dateien; ohne Datei spielt die Funktion nichts)
+        const QString full = QFileInfo(dir.filePath(file)).absoluteFilePath();
+        for (Function *f : m_doc->functions())
+        {
+            QString src;
+            if (Audio *a = qobject_cast<Audio *>(f))
+                src = a->getSourceFileName();
+            else if (Video *v = qobject_cast<Video *>(f))
+                src = v->sourceUrl();
+            if (!src.isEmpty() && QFileInfo(src).absoluteFilePath() == full)
+            {
+                errCode = "inuse";
+                errMsg = QStringLiteral("Die Datei wird noch von „%1“ benutzt – erst die Funktion löschen").arg(f->name());
+                return QJsonValue();
+            }
+        }
         if (!QFile::remove(dir.filePath(file)))
             return fail("failed", "Datei konnte nicht gelöscht werden");
         broadcast("project", "media.list", QJsonValue::Null);

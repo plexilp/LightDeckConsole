@@ -51,6 +51,9 @@
 #include "chaseraction.h"
 #include "scene.h"
 #include "sequence.h"
+#include "qlcchannel.h"
+#include "qlcmodifierscache.h"
+#include "channelmodifier.h"
 #include "qlcinputprofile.h"
 #include "qlcinputchannel.h"
 #include "inputpatch.h"
@@ -464,7 +467,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.stopAll", Operator }, { "function.intensity.set", Operator }, { "function.tempo.set", Operator },
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
         { "group.create", Technician }, { "group.update", Technician }, { "group.layout", Technician }, { "group.delete", Technician },
-        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator },
+        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.channels.get", Guest }, { "fixture.channels.set", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
         { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
@@ -493,7 +496,7 @@ QStringList LdcApi::methodNames() const
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
-                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove", "fixture.identify",
+                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify",
                         "group.list", "group.create", "group.update", "group.layout", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
@@ -836,7 +839,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                   "project.new", "project.autostart.set", "project.autosave.set" };
     if (projectMethods.contains(method))
         return dispatchProject(client, method, params, errCode, errMsg);
-    static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove", "fixture.identify",
+    static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify",
                                                 "group.list", "group.create", "group.update", "group.layout", "group.delete" };
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
@@ -1933,6 +1936,83 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
             return QJsonObject{ { "id", qint64(gid) }, { "deleted", true } };
         }
         return fail("unknown", "Unbekannte Methode: " + method);
+    }
+
+    // --- Kanal-Eigenschaften einer Lampe (wie „Kanäle“ in den Geräte-Eigenschaften von QLC+):
+    //     Überblenden ja/nein, Vorrang HTP/LTP, Kennlinie (Modifier, z. B. für LED-Dimmer)
+    if (method == "fixture.channels.get" || method == "fixture.channels.set")
+    {
+        Fixture *fx = m_doc->fixture(quint32(params.value("id").toInteger(-1)));
+        if (fx == nullptr)
+            return fail("notfound", "Gerät nicht gefunden");
+        if (method == "fixture.channels.set")
+        {
+            QList<int> htp = fx->forcedHTPChannels(), ltp = fx->forcedLTPChannels();
+            bool prec = false;
+            QList<QPair<int, ChannelModifier *>> mods;
+            QList<QPair<int, bool>> fades;
+            for (const QJsonValue &cv : params.value("channels").toArray())
+            {
+                const QJsonObject c = cv.toObject();
+                const int i = c.value("index").toInt(-1);
+                const QLCChannel *ch = (i >= 0 && quint32(i) < fx->channels()) ? fx->channel(quint32(i)) : nullptr;
+                if (ch == nullptr)
+                    return fail("invalid", QString("Kanal %1 gibt es nicht").arg(i));
+                if (c.contains("canFade"))
+                    fades.append({ i, c.value("canFade").toBool(true) });
+                if (c.contains("precedence"))
+                {
+                    const QString p = c.value("precedence").toString();
+                    const bool intensity = ch->group() == QLCChannel::Intensity;
+                    htp.removeAll(i); ltp.removeAll(i);
+                    if (p == "htp" && !intensity) htp.append(i);
+                    else if (p == "ltp" && intensity) ltp.append(i);
+                    else if (p != "auto" && p != "htp" && p != "ltp")
+                        return fail("invalid", "\"precedence\": auto, htp oder ltp");
+                    prec = true;
+                }
+                if (c.contains("modifier"))
+                {
+                    const QString name = c.value("modifier").toString();
+                    ChannelModifier *mod = name.isEmpty() ? nullptr : m_doc->modifiersCache()->modifier(name);
+                    if (!name.isEmpty() && mod == nullptr)
+                        return fail("notfound", "Kennlinie „" + name + "“ nicht gefunden");
+                    mods.append({ i, mod });
+                }
+            }
+            for (const auto &f : fades)
+                fx->setChannelCanFade(f.first, f.second);
+            if (prec)
+                m_doc->updateFixtureChannelCapabilities(fx->id(), htp, ltp);
+            if (!mods.isEmpty())
+            {
+                QList<Universe *> unis = m_doc->inputOutputMap()->claimUniverses();
+                for (const auto &m : mods)
+                {
+                    fx->setChannelModifier(quint32(m.first), m.second);
+                    if (fx->universe() < quint32(unis.count()))
+                        unis.at(int(fx->universe()))->setChannelModifier(fx->address() + quint32(m.first), m.second);
+                }
+                m_doc->inputOutputMap()->releaseUniverses(true);
+            }
+            m_doc->setModified();
+            broadcast("fixtures", "fixture.changed", QJsonObject{ { "id", qint64(fx->id()) } });
+        }
+        QJsonArray chans;
+        const QList<int> htp = fx->forcedHTPChannels(), ltp = fx->forcedLTPChannels(), noFade = fx->excludeFadeChannels();
+        for (quint32 i = 0; i < fx->channels(); i++)
+        {
+            const QLCChannel *ch = fx->channel(i);
+            ChannelModifier *mod = fx->channelModifier(i);
+            const bool intensity = ch && ch->group() == QLCChannel::Intensity;
+            chans.append(QJsonObject{ { "index", int(i) }, { "name", ch ? ch->name() : QString() }, { "intensity", intensity },
+                                      { "canFade", !noFade.contains(int(i)) },
+                                      { "precedence", htp.contains(int(i)) ? "htp" : ltp.contains(int(i)) ? "ltp" : "auto" },
+                                      { "defaultPrecedence", intensity ? "htp" : "ltp" },
+                                      { "modifier", mod ? mod->name() : QString() } });
+        }
+        return QJsonObject{ { "id", qint64(fx->id()) }, { "channels", chans },
+                            { "modifiers", QJsonArray::fromStringList(m_doc->modifiersCache()->templateNames()) } };
     }
 
     const quint32 id = quint32(params.value("id").toInteger(-1));

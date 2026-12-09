@@ -370,6 +370,27 @@ await step('Patch: Bibliothek durchsuchen, Geräte anlegen/verschieben/umbenenne
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie – wirkt in QLC+', async () => {
+  const g = (await a.call('fixture.channels.get', { id: 0 })).result;
+  assert.strictEqual(g.channels.length, 3);
+  assert.deepStrictEqual([g.channels[0].canFade, g.channels[0].precedence], [true, 'auto']);
+  const r = (await a.call('fixture.channels.set', { id: 0, channels: [{ index: 0, canFade: false, precedence: g.channels[0].intensity ? 'ltp' : 'htp' }] })).result;
+  assert.deepStrictEqual([r.channels[0].canFade, r.channels[0].precedence], [false, g.channels[0].intensity ? 'ltp' : 'htp']);
+  assert.match((await a.call('project.export')).result.xml, g.channels[0].intensity ? /<ForcedLTP>0<\/ForcedLTP>/ : /<ForcedHTP>0<\/ForcedHTP>/);
+  assert.strictEqual((await a.call('fixture.channels.set', { id: 0, channels: [{ index: 9 }] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('fixture.channels.set', { id: 0, channels: [{ index: 0, precedence: 'x' }] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('fixture.channels.set', { id: 0, channels: [{ index: 0, modifier: 'Gibt es nicht' }] })).error.code, 'notfound');
+  if (process.env.LDC_EXPECT_PLUGINS === '1') assert.ok(g.modifiers.length > 0, 'mitgelieferte Kennlinien');
+  const inv = g.modifiers.find((m) => /invert/i.test(m));
+  if (inv) {
+    await a.call('fixture.channels.set', { id: 0, channels: [{ index: 1, modifier: inv }] });
+    await a.call('engine.override.set', { key: 'kl', values: [{ universe: 1, address: 2, value: 0 }] }); await sleep(300);
+    assert.strictEqual((await a.call('universe.values', { universe: 1 })).result.values[1], 255, 'invertiert: 0 → 255');
+    await a.call('engine.override.clear', { key: 'kl' });
+  } else console.log('    (keine Kennlinien im lokalen Build – übersprungen)');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Gruppen: anlegen, umbenennen, Mitglieder ändern, löschen, Rückgängig', async () => {
   const d = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Wand', universe: 1, address: 30, channels: 1, quantity: 3 })).result.fixtures.map((f) => f.id);
   a.events.length = 0;
@@ -585,7 +606,9 @@ await step('Audio/Video: hochladen (HTTP), Liste, Audio-Funktion anlegen, Prüfu
   assert.strictEqual((await a.call('media.delete', { name: '../lightdeck-auth.json' })).error.code, 'notfound');
   await a.call('function.start', { id: au.id }); await sleep(800);   // ohne Tonausgabe darf nichts abstürzen
   await a.call('function.stop', { id: au.id });
-  assert.strictEqual((await a.call('media.delete', { name: 'Einzug Orgel.wav' })).result.deleted, true);
+  assert.strictEqual((await a.call('media.delete', { name: 'Einzug Orgel.wav' })).error.code, 'inuse', 'noch benutzt');
+  await a.call('function.delete', { id: au.id }); await sleep(300);
+  assert.strictEqual((await a.call('media.delete', { name: 'Einzug Orgel.wav' })).result?.deleted, true);
   assert.deepStrictEqual((await a.call('media.list')).result.files, []);
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });

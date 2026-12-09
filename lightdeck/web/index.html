@@ -446,6 +446,15 @@
       <div class="row end"><button value="cancel">Abbrechen</button></div>
     </form>
   </dialog>
+  <dialog id="dlgChan">
+    <form method="dialog">
+      <h2 id="chTitle">Kanäle</h2>
+      <p class="muted small">Überblenden: aus für Kanäle, die springen sollen (z. B. Gobo, Farbrad). Vorrang: HTP = der höchste Wert gewinnt,
+        LTP = der zuletzt gesetzte. Kennlinie: verändert die Ausgabe, z. B. „Invert“ oder eine LED-Dimmerkurve.</p>
+      <div class="chwrap"><table class="fxtable"><thead><tr><th>#</th><th>Kanal</th><th>Überblenden</th><th>Vorrang</th><th>Kennlinie</th></tr></thead><tbody id="chRows"></tbody></table></div>
+      <div class="row"><span class="grow"></span><button value="ok" class="primary">Fertig</button></div>
+    </form>
+  </dialog>
   <dialog id="dlgWidget">
     <form method="dialog">
       <h2 id="wdTitle">Element</h2>

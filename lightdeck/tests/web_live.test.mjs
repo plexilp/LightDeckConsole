@@ -58,6 +58,14 @@ const subnav = async (name) => {
   await page.waitForFunction((n) => document.querySelector(`#setupNav button[data-sub="${n}"]`).classList.contains('on'), { timeout: T(3000) }, name);
 };
 /** Klick auf Elemente in Listen, die gerade neu gezeichnet werden können: bei „detached“ neu suchen und erneut klicken */
+// Auswahl in einer Liste, die gerade neu gezeichnet werden kann: wählen, auf die Wirkung warten, sonst erneut
+const selectRetry = async (sel, value, done, tries = 3) => {
+  for (let i = 1; ; i++) {
+    await page.waitForSelector(sel, { timeout: T(5000) });
+    await page.select(sel, value);
+    try { await page.waitForFunction(done, { timeout: T(3000), polling: 200 }); return; } catch (e) { if (i >= tries) throw e; }
+  }
+};
 const clickRetry = async (sel, tries = 5) => {
   for (let i = 1; ; i++) {
     try { await page.waitForSelector(sel, { timeout: T(3000) }); await page.click(sel); return; } catch (e) {
@@ -386,8 +394,14 @@ await step('Einrichten › Geräte: Modus in der Tabelle umstellen', async () =>
   });
   await page.waitForSelector(`#fxRows tr[data-id="${id}"] select.mode`, { timeout: T(5000) });
   dialogAnswer = {};
-  await page.select(`#fxRows tr[data-id="${id}"] select.mode`, '7 Channel');
-  await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i)?.channels === 7), { timeout: T(5000), polling: 300 }, id);
+  await selectRetry(`#fxRows tr[data-id="${id}"] select.mode`, '7 Channel', `window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === ${id})?.channels === 7)`);
+  // Kanal-Eigenschaften: Überblenden aus für Kanal 1, wirkt in QLC+
+  await clickRetry(`#fxRows tr[data-id="${id}"] button[data-chan]`);
+  await page.waitForSelector('#dlgChan[open] #chRows tr[data-i="0"] input[data-k="canFade"]', { timeout: T(5000) });
+  await page.$eval('#chRows tr[data-i="0"] input[data-k="canFade"]', (e) => { e.checked = false; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction((i) => window.ldc.api.call('fixture.channels.get', { id: i }).then((r) => r.channels[0].canFade === false), { timeout: T(5000), polling: 300 }, id);
+  await page.$eval('#dlgChan button[value="ok"]', (b) => b.click());
+  await page.waitForFunction(() => !document.querySelector('#dlgChan').open, { timeout: T(3000) });
   await page.evaluate((i) => window.ldc.api.call('fixture.remove', { id: i }), id);
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
 });
@@ -412,11 +426,7 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Testszene', { timeout: T(5000) });
   dialogAnswer = {};
   const fxId = await page.$eval('#scAddFx', (s) => s.options[1].value);
-  // die Auswahl kann ein gerade neu gezeichnetes Feld treffen (Liste lädt nach) – dann erneut wählen
-  for (let i = 0; ; i++) {
-    await page.select('#scAddFx', fxId);
-    try { await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range]`, { timeout: T(2000) }); break; } catch (e) { if (i >= 2) throw e; }
-  }
+  await selectRetry('#scAddFx', fxId, `!!document.querySelector('.scfx[data-fx="${fxId}"] input[type=range]')`);
   await page.$eval(`.scfx[data-fx="${fxId}"] input[type=range]`, (r) => { r.value = '200'; r.dispatchEvent(new Event('input', { bubbles: true })); });
   await sleep(600);
   const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testszene')));
@@ -795,7 +805,7 @@ await step('Einrichten › Audio & Video: Datei hochladen (wird Funktion), abspi
   await page.$eval('#setupMedia tr[data-name="Glocken-Test.wav"] [data-del]', (b) => b.click());
   await page.waitForFunction(() => window.ldc.api.call('media.list').then((m) => m.files.length === 0), { timeout: T(5000), polling: 300 });
   dialogAnswer = {};
-  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), fid);
+  assert.ok(!(await page.evaluate((i) => window.ldc.api.call('function.list').then((l) => l.some((f) => f.id === i)), fid)), 'Funktion mit gelöscht');
   await page.click('#areas button[data-area="play"]');
 });
 
@@ -1003,10 +1013,10 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   await page.waitForFunction(() => window.ldc.api.call('project.info').then((i) => i.autosaveMinutes === 10), { timeout: T(5000), polling: 300 });
   await page.select('#pjAutosave', before);
   await page.waitForFunction((b) => window.ldc.api.call('project.info').then((i) => String(i.autosaveMinutes) === b), { timeout: T(5000), polling: 300 }, before);
-  await page.click('#pjList button[data-start="Unsere Kirche"]');
+  await clickRetry('#pjList button[data-start="Unsere Kirche"]');
   await page.waitForFunction(() => document.querySelector('#pjList .ok')?.textContent === 'Start-Projekt', { timeout: T(5000) });
   dialogAnswer = {};
-  await page.click('#pjList button[data-open="Unsere Kirche"]');
+  await clickRetry('#pjList button[data-open="Unsere Kirche"]');
   await page.waitForFunction(() => !document.querySelector('#dlgProjects').open, { timeout: T(5000) });
   dialogAnswer = {};
   assert.strictEqual((await page.evaluate(() => window.ldc.api.call('project.info'))).name, 'Unsere Kirche');

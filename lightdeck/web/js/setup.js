@@ -103,7 +103,7 @@ export function mountSetup(ctx) {
       <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="Universe">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
       <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
       <td>${f.channels}</td>
-      <td class="nowrap"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></td></tr>`).join('')
+      <td class="nowrap"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-chan="${f.id}" title="Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie">⚙</button><button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
     $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
   }
@@ -133,9 +133,33 @@ export function mountSetup(ctx) {
     }
     load();
   });
+  // Kanal-Eigenschaften einer Lampe (fixture.channels.get/set) – jede Änderung gilt sofort
+  let chFx = null;
+  async function openChannels(id) {
+    try {
+      const r = await api.call('fixture.channels.get', { id }); chFx = r;
+      const f = fixtures.find((x) => x.id === id);
+      $('#chTitle').textContent = `Kanäle – ${f?.name || ''}`;
+      const can = api.can('technician') ? '' : 'disabled';
+      $('#chRows').innerHTML = r.channels.map((c) => `<tr data-i="${c.index}"><td>${c.index + 1}</td><td>${esc(c.name)}</td>
+        <td><input type="checkbox" data-k="canFade" ${c.canFade ? 'checked' : ''} ${can} aria-label="Überblenden"></td>
+        <td><select data-k="precedence" ${can} aria-label="Vorrang"><option value="auto">automatisch (${c.defaultPrecedence.toUpperCase()})</option>
+          ${c.intensity ? `<option value="ltp" ${c.precedence === 'ltp' ? 'selected' : ''}>LTP</option>` : `<option value="htp" ${c.precedence === 'htp' ? 'selected' : ''}>HTP</option>`}</select></td>
+        <td><select data-k="modifier" ${can} aria-label="Kennlinie"><option value="">–</option>${r.modifiers.map((m) => `<option ${c.modifier === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></td></tr>`).join('');
+      if (!$('#dlgChan').open) $('#dlgChan').showModal();
+    } catch (err) { banner(err.message, 'bad'); }
+  }
+  $('#chRows').addEventListener('change', async (e) => {
+    const tr = e.target.closest('tr[data-i]'); const k = e.target.dataset.k; if (!tr || !k || !chFx) return;
+    const v = k === 'canFade' ? e.target.checked : e.target.value;
+    try { chFx = await api.call('fixture.channels.set', { id: chFx.id, channels: [{ index: Number(tr.dataset.i), [k]: v }] }); }
+    catch (err) { banner(err.message, 'bad'); openChannels(chFx.id); }
+  });
   $('#fxRows').addEventListener('click', async (e) => {
     const ident = e.target.closest('button[data-ident]')?.dataset.ident;
     if (ident !== undefined) { api.call('fixture.identify', { id: Number(ident) }).catch((err) => banner(err.message, 'bad')); return; }
+    const chan = e.target.closest('button[data-chan]')?.dataset.chan;
+    if (chan !== undefined) { openChannels(Number(chan)); return; }
     const id = e.target.closest('button[data-del]')?.dataset.del; if (id === undefined) return;
     const f = fixtures.find((x) => x.id === Number(id));
     if (!confirm(`Gerät „${f?.name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).`)) return;
