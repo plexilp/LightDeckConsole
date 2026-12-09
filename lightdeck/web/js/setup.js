@@ -435,16 +435,19 @@ export function mountSetup(ctx) {
     try {
       const d = await api.call('io.dmxusb.get');
       const admin = api.can('admin');
-      box.innerHTML = `<h3>USB-DMX-Adapter</h3>
+      box.innerHTML = `<h3 class="iostep">1. USB-DMX-Adapter <small class="muted">(z. B. Enttec)</small></h3>
         ${d.adapters.length ? `<table class="fxtable"><thead><tr><th>Adapter</th><th>Art</th><th>Senderate</th></tr></thead><tbody>
           ${d.adapters.map((x) => `<tr data-serial="${esc(x.serial)}"><td>${esc(x.name)}<br><small class="muted">${esc(x.vendor || '')} · ${esc(x.serial)}</small></td>
             <td><select class="dutype" ${admin ? '' : 'disabled'}>${d.types.map((t) => `<option value="${t.type}" ${t.type === x.type ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>
             <td><input class="dufreq tiny" type="number" min="1" max="60" value="${x.frequency}" ${admin ? '' : 'disabled'}> Hz</td></tr>`).join('')}</tbody></table>`
-          : `<p class="muted small">${d.available ? 'Kein USB-DMX-Adapter erkannt – einstecken und „Neu suchen“.' : 'Das Plugin für USB-DMX-Adapter ist in diesem Build nicht vorhanden.'}</p>`}
+          : `<p class="muted small">${d.available ? 'Kein USB-DMX-Adapter erkannt – einstecken und „Neu suchen“. (Ein Server ohne USB, z. B. der Docker-Testserver, findet nie einen Adapter.)' : 'Das Plugin für USB-DMX-Adapter ist in diesem Build nicht vorhanden (im Docker-Testserver ohne USB normal – am Pi oder PC mit Adapter erscheint es hier).'}</p>`}
         <div class="row"><button type="button" id="duRescan" ${admin && d.available ? '' : 'disabled'}>↻ Neu suchen</button></div>
-        <p class="muted small">Nach dem Einstecken „Neu suchen“, danach oben beim Universe den Adapter als Ausgang wählen.
+        <p class="muted small">Nach dem Einstecken „Neu suchen“, danach unten bei „2. Ausgang je Universe“ den Adapter als Ausgang wählen.
           Leuchtet nichts, die Art des Adapters ändern: ${ADAPTER_HINT}</p>`;
-    } catch (e) { box.innerHTML = ''; }
+    } catch (e) {
+      box.innerHTML = `<h3 class="iostep">1. USB-DMX-Adapter</h3><p class="muted small">${e.code === 'forbidden' ? 'Die Adapter-Einstellungen sieht man ab der Rolle Techniker – bitte anmelden.'
+        : 'Adapter konnten nicht abgefragt werden: ' + esc(e.message)}</p>`;
+    }
   }
   $('#ioDmxUsb').addEventListener('change', async (e) => {
     const tr = e.target.closest('tr[data-serial]'); if (!tr) return;
@@ -466,10 +469,10 @@ export function mountSetup(ctx) {
       const admin = api.can('admin');
       $('#ioRows').innerHTML = io.universes.map((u) => `<tr data-u="${u.universe}">
         <td class="nowrap">${u.universe}${admin && io.universes.length > 1 && u.universe === io.universes.length ? ' <button class="unirm small" title="Universe entfernen">✕</button>' : ''}</td>
-        <td><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="Name"></td>
-        <td><select class="out" ${admin ? '' : 'disabled'} aria-label="Ausgang">${lineOptions('outputs', u.outputs[0])}</select>
+        <td data-l="Name"><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="Name"></td>
+        <td data-l="Ausgang"><select class="out" ${admin ? '' : 'disabled'} aria-label="Ausgang">${lineOptions('outputs', u.outputs[0])}</select>
           ${netOut(u.outputs[0]) ? `<button class="ioNet small" title="Netzwerk-Einstellungen (IP, Universe)" aria-expanded="${ioOpen === u.universe}">⚙ ${esc(netSummary(u.outputs[0]))}</button>` : ''}</td>
-        <td><select class="in" ${admin ? '' : 'disabled'} aria-label="Eingang">${lineOptions('inputs', u.input)}</select>
+        <td data-l="Eingang"><select class="in" ${admin ? '' : 'disabled'} aria-label="Eingang">${lineOptions('inputs', u.input)}</select>
           ${u.input && io.profiles?.length ? `<select class="prof" ${admin ? '' : 'disabled'} aria-label="Eingangsprofil" title="Eingangsprofil: Namen der Tasten und Regler, Rückmeldung">
             <option value="">– ohne Profil –</option>${io.profiles.map((p) => `<option ${u.input.profile === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
           <label class="small nowrap" title="Durchleitung: was am Eingang ankommt, geht unverändert zum Ausgang (z. B. ein zweites Pult davor)">
@@ -479,7 +482,7 @@ export function mountSetup(ctx) {
       const eng = await api.call('engine.get');
       $('#gmChannel').value = eng.grandMasterChannelMode; $('#gmValue').value = eng.grandMasterValueMode;
       $('#gmChannel').disabled = $('#gmValue').disabled = !api.can('technician');
-    } catch (e) { if (e.code !== 'closed') banner('Ein-/Ausgänge: ' + e.message, 'bad'); }
+    } catch (e) { if (e.code !== 'closed') banner('DMX & Eingänge: ' + e.message, 'bad'); }
   }
   $('#ioRows').addEventListener('change', async (e) => {
     const tr = e.target.closest('tr[data-u]'); if (!tr) return;

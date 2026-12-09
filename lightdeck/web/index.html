@@ -138,7 +138,7 @@
           <span class="navgrp"><small>Aufbau</small>
             <button data-sub="patch" class="on">Geräte</button>
             <button data-sub="groups">Gruppen</button>
-            <button data-sub="io">Ein-/Ausgänge</button>
+            <button data-sub="io">DMX &amp; Eingänge</button>
             <button data-sub="dmx">Mischpult</button></span>
           <span class="navgrp"><small>Licht</small>
             <button data-sub="scenes">Szenen</button>
@@ -181,11 +181,12 @@
         <div id="setupScript" class="sub" hidden></div>
         <div id="setupMedia" class="sub" hidden></div>
         <div id="setupIo" class="sub" hidden>
-          <p class="muted small">Je Universe (512 Kanäle) ein Ausgang zu den Lampen: USB-DMX-Adapter, Art-Net oder sACN (E1.31) im Netzwerk.
-            Ändern dürfen nur Admins. Die Einstellung gilt sofort und wird mit dem Projekt gespeichert.</p>
-          <table class="fxtable"><thead><tr><th>Universe</th><th>Name</th><th>Ausgang</th><th>Eingang</th></tr></thead><tbody id="ioRows"></tbody></table>
-          <div class="row"><button id="ioAdd" data-role="admin">＋ Universe</button><span class="grow"></span><span id="ioInfo" class="muted small"></span></div>
           <div id="ioDmxUsb" class="dmxusb"></div>
+          <h3 class="iostep">2. Ausgang je Universe</h3>
+          <p class="muted small">Je Universe (512 Kanäle) ein Ausgang zu den Lampen: der USB-DMX-Adapter von oben, Art-Net oder sACN (E1.31) im Netzwerk.
+            Ändern dürfen nur Admins. Die Einstellung gilt sofort und wird mit dem Projekt gespeichert.</p>
+          <table class="fxtable iotable"><thead><tr><th>Universe</th><th>Name</th><th>Ausgang</th><th>Eingang</th></tr></thead><tbody id="ioRows"></tbody></table>
+          <div class="row"><button id="ioAdd" data-role="admin">＋ Universe</button><span class="grow"></span><span id="ioInfo" class="muted small"></span></div>
           <div class="row gmrow"><b>Master</b> wirkt auf
             <select id="gmChannel" aria-label="Master wirkt auf"><option value="intensity">nur Helligkeit</option><option value="all">alle Kanäle</option></select>
             und <select id="gmValue" aria-label="Art des Masters"><option value="reduce">verringert anteilig</option><option value="limit">begrenzt auf den Höchstwert</option></select></div>

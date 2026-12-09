@@ -107,6 +107,9 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   await scrollTo('#setupPlanner'); await shot('07-planer');
   await scrollTo('#setupPlanner .plrows'); await shot('08-planer-liste');
   ok(`${view}: Planer ohne Überlauf`, !(await overflow()), await overflow());
+  await sub('io'); await scrollTo('#setupIo'); await shot('09a-dmx-eingaenge');
+  ok(`${view}: DMX & Eingänge – Adapter-Abschnitt oben`, await page.$eval('#ioDmxUsb', (e) => e.getBoundingClientRect().height > 30 && e.compareDocumentPosition(document.querySelector('#ioRows')) & Node.DOCUMENT_POSITION_FOLLOWING));
+  ok(`${view}: DMX & Eingänge ohne Überlauf`, !(await overflow()), await overflow());
   await sub('present'); await scrollTo('#setupPresent'); await shot('09-praesentation');
   ok(`${view}: Präsentation ohne Überlauf`, !(await overflow()), await overflow());
   // Hinweis-Dialog

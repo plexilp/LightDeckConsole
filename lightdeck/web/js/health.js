@@ -39,7 +39,7 @@ export function mountHealth(ctx, opts) {
     const d = dismissed();
     dlg.innerHTML = `<form method="dialog"><h3>Hinweise</h3>
       ${warnings.length ? `<ul class="healthlist">${warnings.map((w) => `<li class="${w.kind} ${d.has(keyOf(w)) ? 'off' : ''}"><span>${esc(w.text)}</span>
-        ${w.kind !== 'service' ? '<button type="button" data-io>Ein-/Ausgänge …</button>' : ''}
+        ${w.kind !== 'service' ? '<button type="button" data-io>DMX-Ausgang einrichten …</button>' : ''}
         <button type="button" data-dismiss="${esc(keyOf(w))}">${d.has(keyOf(w)) ? 'wieder zeigen' : 'ausblenden'}</button></li>`).join('')}</ul>`
         : '<p class="muted">Alles in Ordnung.</p>'}
       <p class="small muted">DMX ist eine Einbahnstraße: Lampen melden nicht zurück, ob sie leuchten. Geprüft wird, ob der Ausgang (USB-Adapter, Art-Net …) da ist.

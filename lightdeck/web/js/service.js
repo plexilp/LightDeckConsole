@@ -158,7 +158,7 @@ export function mountService(ctx) {
     else api.call('presentation.key.get').then((k) => {
       const url = `${location.protocol}//${location.host}${k.path}?key=${k.key}&song=TITEL&slide=TEXT`;
       xq('srchint').innerHTML = `Das Programm ruft bei jedem Wechsel diese Adresse auf (Titel und Text URL-kodiert; „song“ kann fehlen):<br><code class="sel">${esc(url)}</code><br>
-        Alternativ über OSC oder MIDI: unter Ein-/Ausgänge › Tasten &amp; Regler eine Nachricht anlernen und auf eine Szene oder „Ablauf weiter“ legen.`;
+        Alternativ über OSC oder MIDI: unter DMX &amp; Eingänge › Tasten &amp; Regler eine Nachricht anlernen und auf eine Szene oder „Ablauf weiter“ legen.`;
     }).catch(() => { xq('srchint').textContent = 'Die Adresse mit Schlüssel sieht nur ein Techniker.'; });
   }
   function renderPresent() {

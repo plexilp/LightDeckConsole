@@ -495,7 +495,8 @@ await step('Einrichten › Geräte › DMX-Plan: Lampe auf einen Kanal ziehen, a
   assert.strictEqual((await addr(id)).address, 420, 'Konflikt abgelehnt');
   dialogAnswer = {};
   await page.evaluate((i) => window.ldc.api.call('fixture.remove', { id: i }), id);
-  // lückenlos verteilen in Universe 2
+  // lückenlos verteilen in Universe 2 (in der CI gibt es anfangs nur eins – dann anlegen)
+  if ((await page.evaluate(() => window.ldc.api.call('project.info'))).universes < 2) await page.evaluate(() => window.ldc.api.call('io.universe.add', {}));
   const a1 = await add('Pack A', 2, 50), a2 = await add('Pack B', 2, 200);
   await page.waitForSelector('#patchGrid [data-u="2"]', { timeout: T(5000) });
   await page.$eval('#patchGrid [data-u="2"]', (e) => e.click());

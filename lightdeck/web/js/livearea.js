@@ -32,7 +32,7 @@ export function diagnose({ fixtures, running, blackout, gm, store, io = null, ov
     const used = [...new Set(fixtures.map((f) => f.universe))];
     for (const u of used) {
       const uni = io.universes.find((x) => x.universe === u);
-      if (uni && !uni.outputs.length) out.push({ kind: 'bad', text: `Universe ${u}${uni.name ? ' („' + uni.name + '“)' : ''} hat keinen Ausgang – die Lampen bekommen nichts. Einrichten › Ein-/Ausgänge.` });
+      if (uni && !uni.outputs.length) out.push({ kind: 'bad', text: `Universe ${u}${uni.name ? ' („' + uni.name + '“)' : ''} hat keinen Ausgang – die Lampen bekommen nichts. Einrichten › DMX & Eingänge.` });
     }
   }
   const active = running.length;

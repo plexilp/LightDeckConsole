@@ -1,4 +1,4 @@
-// LightDeck Console – Einrichten › Ein-/Ausgänge › Tasten & Regler: MIDI-Controller, Taster (z. B. über DMX/Art-Net-Eingang)
+// LightDeck Console – Einrichten › DMX &amp; Eingänge › Tasten & Regler: MIDI-Controller, Taster (z. B. über DMX/Art-Net-Eingang)
 // oder OSC auf Funktionen, Ablauf, Master und Blackout legen – wie „Externer Eingang“ an den Elementen der Virtuellen Konsole.
 // Neue Datei für LightDeck Console (Apache-2.0). Die Zuordnungen stehen im Projekt (project.extra "inputs") und wirken in QLC+
 // auch ohne offenen Browser (lightdeck/server/ldcapi_input.cpp). „Lernen“ über das Ereignis input.value.

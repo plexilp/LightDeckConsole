@@ -780,3 +780,15 @@ html, body { overscroll-behavior: none; }
 .pgcells i.ok, .pgcells i.no { position: relative; z-index: 4; }
 .pgcells i.ok { background: rgba(40, 160, 70, .55); }
 .pgcells i.no { background: rgba(200, 40, 40, .6); }
+/* DMX & Eingänge: Adapter zuerst, Schritte nummeriert; am Handy Universes als Karten */
+.iostep { margin: 14px 0 4px; font-size: 15px; } .dmxusb .iostep { margin-top: 4px; }
+.dmxusb { padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #10141c; }
+@media (max-width: 640px) {
+  .iotable thead { display: none; }
+  .iotable tbody tr[data-u]:not(.ioNetRow) { display: grid; grid-template-columns: 36px 1fr; gap: 6px 8px; padding: 10px 0; border-bottom: 1px solid var(--line); }
+  .iotable td { display: block; padding: 0; border: 0; min-width: 0; }
+  .iotable td:first-child { grid-row: span 3; padding-top: 18px; }
+  .iotable td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
+  .iotable select, .iotable input.uname { width: 100%; max-width: none; box-sizing: border-box; }
+  .iotable tr.ioNetRow { display: block; } .iotable tr.ioNetRow td { display: block; }
+}
