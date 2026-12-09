@@ -501,8 +501,20 @@ Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Vir
 | Einfaches Mischpult | alle Kanäle eines Universums als Fader | erledigt (Einrichten › Mischpult: 16–512 je Seite, Ausgabe von QLC+, als Szene speichern) | 2 |
 | Eingänge/Ausgänge | Ausgang je Universe, **Art-Net/sACN-Einstellungen**, Eingangsprofile, Feedback, Durchleitung | erledigt (Profile mit Tasten-Namen, LED-Rückmeldung, „durchleiten“) | 2 |
 | Zugang | (QLC+: optional Web-Passwort) | offen als Standard, Rollen, PINs, Konten | erledigt |
+| Geräte-Eigenschaften | Kanäle: Überblenden, HTP/LTP erzwingen, Kennlinien (Modifier) | erledigt (Geräte › ⚙) | – |
+| Gruppen | Raster/Anordnung der Köpfe (für RGB-Matrix) | erledigt (Gruppen › Anordnung, Schlangenlinie) | – |
+| Eigenschaften VC | Grand-Master-Art (Helligkeit/alle Kanäle, verringern/begrenzen) | erledigt (Ein-/Ausgänge › Master) | – |
+| Audio | Tonausgang/-eingang wählen | erledigt (Audio & Video) | – |
 
 Umsetzung jeweils mit API-v2-Methoden (Grundsatz 4.1: alles über QLC+), Browser-Test und Handy-Prüfung.
+
+**Bewusst nicht übernommen** (lohnt im Browser nicht oder gibt es anders):
+- Editor für Eingangsprofile und Kennlinien – mitgelieferte Profile/Kennlinien sind wählbar; eigene entstehen selten.
+- Globale BPM mit Funktionen im Takt-Modus („Beats“) – das Element „Tempo“ deckt das im Alltag ab, ohne die Zeiten in allen Editoren
+  zwischen Millisekunden und Schlägen umzustellen.
+- RGB-Muster aus Bilddateien/Animationen (Algorithmus „Image“) – bräuchte Bild-Hochladen; Text- und Skript-Muster gehen.
+- Einfaches Mischpult mit eigener Cue-Liste – gesetzte Werte lassen sich als Szene speichern, Sequenzen übernehmen das Licht je Schritt.
+- Mehrseitige Rahmen der Virtuellen Konsole – Layouts haben Seiten.
 
 ## 11. Tests
 
