@@ -334,10 +334,11 @@ export function mountWidgets(ctx) {
     } catch (err) { banner(err.message, 'bad'); }
   }
   // Tempo an QLC+ senden (Schrittzeit = ein Schlag), Layout verzögert speichern
-  let tempoSave = null;
   async function applyTempo(it) {
     const ids = it.fns.map((id) => fn(id)?.qlcFid).filter((x) => Number.isInteger(x));
-    clearTimeout(tempoSave); tempoSave = setTimeout(() => ctx.saveLayouts(), 1500);
+    // sofort als Layout-Änderung vormerken (saveLayouts fasst schnelle Folgen zusammen) – sonst überschreibt ein Neuladen der Show,
+    // das die Tempo-Änderung in QLC+ selbst auslöst, den neuen Wert mit dem alten vom Server
+    ctx.saveLayouts();
     if (!ids.length) { banner('Mit dem Tempo ist nichts verknüpft (✎ Bearbeiten).', 'bad'); return; }
     await api.call('function.tempo.set', { ids, ms: Math.round(60000 / it.bpm) });
   }
@@ -380,9 +381,8 @@ export function mountWidgets(ctx) {
     slSend.set(it.id, s);
   });
   // Submaster: alle Funktionen auf dieser Seite (Knöpfe, Fader, RGB-Muster, Abläufe, Solo-Gruppen, Tempo) gemeinsam dimmen
-  let subSave = null;
   function submaster(it, v) {
-    it.value = v; clearTimeout(subSave); subSave = setTimeout(() => ctx.saveLayouts(), 1500);
+    it.value = v; ctx.saveLayouts();   // sofort vormerken (siehe applyTempo)
     const ids = new Set();
     for (const x of ctx.curPage()?.items || []) for (const id of [x.fn, ...(x.fns || [])]) { const f = id && fn(id); if (f) ids.add(f.qlcFid); }
     for (const q of ids) { st.intensity[q] = v / 100; api.call('function.intensity.set', { id: q, value: v / 100 }).catch(() => {}); }

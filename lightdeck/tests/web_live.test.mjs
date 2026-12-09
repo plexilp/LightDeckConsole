@@ -776,6 +776,10 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   await clickRetry('.widget[data-item="wTmp"] [data-tempo="double"]');
   await page.waitForFunction(() => document.querySelector('.widget[data-item="wTmp"] [data-bpm]').textContent === '200', { timeout: T(3000) });
   await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.duration === 300), { timeout: T(5000), polling: 200 }, mq);
+  // der neue Wert bleibt – auch nachdem QLC+ die geänderten Muster meldet und die Show neu geladen wird
+  await sleep(2500);
+  assert.strictEqual(await page.$eval('.widget[data-item="wTmp"] [data-bpm]', (e) => e.textContent), '200', 'Anzeige bleibt bei 200');
+  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyW').pages[0].items.find((x) => x.id === 'wTmp').bpm)), 200, 'im Layout gespeichert');
   // Tippen: zweimal im Abstand von ~0,5 s ergibt ungefähr 120 BPM
   await clickRetry('.widget[data-item="wTmp"] [data-tempo="tap"]'); await sleep(500);
   await clickRetry('.widget[data-item="wTmp"] [data-tempo="tap"]');
