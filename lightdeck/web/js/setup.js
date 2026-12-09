@@ -15,6 +15,7 @@ import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
 import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
+import { mountPatchGrid } from './patchgrid.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -70,6 +71,7 @@ export function mountSetup(ctx) {
   }
   const fnAll = mountFunctions(ctx, openEditor);
 
+  const pgrid = mountPatchGrid(ctx, $('#patchGrid'), { reload: () => load() });
   async function load() {
     try {
       const [list, info] = await Promise.all([api.call('fixture.list'), api.call('project.info')]);
@@ -112,6 +114,7 @@ export function mountSetup(ctx) {
       <td>${f.channels}</td>
       <td class="nowrap"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-chan="${f.id}" title="Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie">⚙</button><button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
+    pgrid.set(fixtures, universes);
     $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
   }
 

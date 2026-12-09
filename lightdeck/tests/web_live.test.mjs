@@ -459,6 +459,53 @@ await step('Einrichten › Geräte: Modus in der Tabelle umstellen', async () =>
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
 });
 
+await step('Einrichten › Geräte › DMX-Plan: Lampe auf einen Kanal ziehen, antippen + Kanal antippen, DIP-Schalter, Konflikt fragt, lückenlos verteilen', async () => {
+  const add = (name, universe, address) => page.evaluate(async (n, u, a) => {
+    const lib = (await window.ldc.api.call('library.search', { q: 'super strobe' })).items.find((i) => i.model === 'LED Super Strobe ABL');
+    return (await window.ldc.api.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '7 Channel', name: n, universe: u, address: a, force: true })).fixtures[0].id;
+  }, name, universe, address);
+  const addr = (i) => page.evaluate((x) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === x)), i);
+  const id = await add('Plan-Test', 1, 300);
+  const blk = `#patchGrid .pfx.first[data-fid="${id}"]`;
+  await page.waitForSelector(blk, { timeout: T(5000) });
+  await page.$eval(blk, (e) => e.scrollIntoView({ block: 'center' })); await sleep(300);
+  // ziehen: Block am Anfang greifen, auf Kanal 400 loslassen
+  const b = await (await page.$(blk)).boundingBox();
+  const c = await (await page.$('#patchGrid .pgcells i[data-ch="400"]')).boundingBox();
+  await page.mouse.move(b.x + 3, b.y + b.height / 2); await page.mouse.down();
+  await page.mouse.move(c.x + 3, c.y + c.height / 2, { steps: 8 });
+  assert.ok(await page.$eval('#patchGrid .pgcells i[data-ch="400"]', (e) => e.classList.contains('ok')), 'Ziel grün');
+  await page.mouse.up();
+  await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address === 400), { timeout: T(5000), polling: 300 }, id);
+  // antippen: Auswahl mit DIP-Schaltern (400 = 16 + 128 + 256 → Schalter 5, 8, 9)
+  await page.waitForSelector(blk, { timeout: T(5000) });
+  await page.$eval(blk, (e) => e.scrollIntoView({ block: 'center' })); await sleep(200);
+  await page.click(blk);
+  await page.waitForSelector('#patchGrid [data-sel]:not([hidden]) .dip', { timeout: T(3000) });
+  assert.deepStrictEqual(await page.$$eval('#patchGrid .dip i', (l) => l.map((x, n) => (x.classList.contains('on') ? n + 1 : 0)).filter(Boolean)), [5, 8, 9]);
+  // dann Kanal antippen
+  await page.$eval('#patchGrid .pgcells i[data-ch="420"]', (e) => e.scrollIntoView({ block: 'center' })); await sleep(200);
+  await page.click('#patchGrid .pgcells i[data-ch="420"]');
+  await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address === 420), { timeout: T(5000), polling: 300 }, id);
+  // auf eine belegte Stelle (Kanal 1): Rückfrage, „Nein“ lässt alles, wie es ist
+  dialogAnswer = { confirm: false };
+  await page.waitForFunction(() => !document.querySelector('#patchGrid [data-sel]').hidden, { timeout: T(3000) });
+  await page.$eval('#patchGrid .pgcells i[data-ch="1"]', (e) => e.click());
+  await sleep(600);
+  assert.strictEqual((await addr(id)).address, 420, 'Konflikt abgelehnt');
+  dialogAnswer = {};
+  await page.evaluate((i) => window.ldc.api.call('fixture.remove', { id: i }), id);
+  // lückenlos verteilen in Universe 2
+  const a1 = await add('Pack A', 2, 50), a2 = await add('Pack B', 2, 200);
+  await page.waitForSelector('#patchGrid [data-u="2"]', { timeout: T(5000) });
+  await page.$eval('#patchGrid [data-u="2"]', (e) => e.click());
+  await page.waitForSelector(`#patchGrid .pfx[data-fid="${a2}"]`, { timeout: T(5000) });
+  await page.$eval('#patchGrid [data-pack]', (e) => e.click());
+  await page.waitForFunction((x, y) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === x).address === 1 && l.find((f) => f.id === y).address === 8), { timeout: T(5000), polling: 300 }, a1, a2);
+  for (const i of [a1, a2]) await page.evaluate((x) => window.ldc.api.call('fixture.remove', { id: x }), i);
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
+});
+
 await step('Druckansicht: Patchliste je Universe, Abläufe mit Notizen (als PDF speicherbar)', async () => {
   const popupP = new Promise((r) => page.once('popup', r));
   await page.click('#fxPrint');
@@ -860,7 +907,7 @@ await step('Einrichten › Shows: Show anlegen, Eintrag hinzufügen, Zeit änder
   await page.waitForFunction(() => [...document.querySelectorAll('#setupShow [data-sel] option')].some((o) => o.textContent === 'Test-Show' && o.selected), { timeout: T(5000) });
   dialogAnswer = {};
   const sid = await page.evaluate(() => Number(document.querySelector('#setupShow [data-sel]').value));
-  await page.click('#setupShow [data-additem]');
+  await clickRetry('#setupShow [data-additem]');
   await page.waitForSelector('#setupShow .tlitem', { timeout: T(3000) });
   await page.waitForSelector('#setupShow [data-idur]', { timeout: T(3000) });
   await setVal('#setupShow [data-idur]', '2');

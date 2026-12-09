@@ -693,3 +693,38 @@ dialog { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior:
 /* Safari: in einer Flex-Spalte mit begrenzter Höhe würden die Menüeinträge zusammengedrückt statt zu scrollen */
 .menu > * { flex-shrink: 0; }
 .stagebox, .stagebox canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }
+/* DMX-Plan: 512 Kanäle als Raster, Lampen als Blöcke zum Ziehen */
+.pgrid { margin: 10px 0 4px; } .pgrid summary { cursor: pointer; font-weight: 600; }
+.pgrid .okc { color: #7be08f; font-weight: 600; } .pgrid .badc { color: #ff8080; font-weight: 600; }
+.pgrid .pgtools { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; margin: 6px 0; }
+.pgrid .pgtools .seg button { padding: 6px 10px; } .pgrid .pgtools .seg button small { color: var(--muted); margin-left: 4px; }
+.pgrid .pgtools .seg button.on { background: var(--accent); color: #1a1300; } .pgrid .pgtools .seg button.on small { color: #3a2a00; }
+.pgrid .pgtools > button { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 7px 12px; color: var(--text); }
+.pgwrap { overflow-x: auto; }
+.pgcells { --rowh: 26px; position: relative; display: grid; grid-template-columns: repeat(var(--cols), 1fr); grid-auto-rows: var(--rowh); min-width: 320px;
+  border: 1px solid var(--line); border-radius: 8px; background: #0b0d12; user-select: none; }
+.pgcells i { font-style: normal; font-size: 9px; color: #4a5468; border-right: 1px solid #161a23; border-bottom: 1px solid #161a23; padding: 1px 2px; cursor: pointer; box-sizing: border-box; }
+.pgcells i:nth-child(8n) { border-right-color: #232a38; }
+.pgcells i.ok { background: #1f5a2c; outline: 1px solid #5fd37a; outline-offset: -1px; }
+.pgcells i.no { background: #6b2323; outline: 1px solid #ff5a5a; outline-offset: -1px; }
+.pgcells .pfx { position: absolute; height: calc(var(--rowh) - 4px); margin: 2px 1px; box-sizing: border-box; border-radius: 5px;
+  background: hsl(var(--h) 45% 32%); border: 1px solid hsl(var(--h) 60% 55%); color: #f1f4fa; font-size: 11px; font-weight: 600;
+  overflow: hidden; white-space: nowrap; text-overflow: ellipsis; padding: 0 4px; line-height: calc(var(--rowh) - 6px);
+  cursor: grab; touch-action: none; z-index: 2; }
+.pgcells .pfx:not(.first) { border-left-style: dashed; }
+.pgcells .pfx.sel { box-shadow: 0 0 0 2px var(--accent); z-index: 3; }
+.pgcells .pfx.bad { background: #6b2323; border-color: #ff5a5a; }
+.pgcells .pfx.lift { opacity: .35; }
+.pgrid.dragging .pfx, .dragging .pgcells .pfx { cursor: grabbing; }
+.pgsel { display: flex; flex-wrap: wrap; gap: 6px 12px; align-items: center; padding: 8px 10px; margin-bottom: 6px; border: 1px solid var(--accent); border-radius: 10px; background: #1d1a10; }
+.pgsel[hidden] { display: none; } .pgsel .grow { flex: 1; }
+.pgsel button { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 5px 10px; color: var(--text); }
+.dip { display: inline-flex; gap: 2px; padding: 3px 4px; background: #b3261e; border-radius: 4px; }
+.dip i { display: flex; flex-direction: column; align-items: center; width: 13px; font-style: normal; }
+.dip i em { width: 9px; height: 18px; background: #3a0d0a; border-radius: 2px; position: relative; }
+.dip i em::after { content: ''; position: absolute; left: 1px; right: 1px; height: 7px; bottom: 1px; background: #f3f3f3; border-radius: 1px; }
+.dip i.on em::after { bottom: auto; top: 1px; }
+.dip i small { font-size: 8px; color: #fff; }
+@media (max-width: 640px) { .pgcells { --rowh: 30px; } }
+.pgcells .pfx.bad { background: repeating-linear-gradient(135deg, #6b2323 0 6px, #561b1b 6px 12px); }
+.pgcells .pfx .cont { opacity: .6; font-weight: 400; }
