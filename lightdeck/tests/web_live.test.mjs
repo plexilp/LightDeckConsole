@@ -1265,6 +1265,51 @@ await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', asy
   await p2.close();
 });
 
+await step('Handy mit echtem Finger (Touch): 3D drehen und mit zwei Fingern zoomen, Kacheln wischen scrollt ohne zu schalten, Menü scrollt', async () => {
+  const p2 = await browser.newPage();
+  await p2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await p2.goto(BASE + '/app/');
+  await p2.waitForFunction(() => window.ldc?.st.show.functions.length > 0 && document.querySelectorAll('#pads .pad[data-item]').length > 4, { timeout: T(15000) });
+  const cdp = await p2.createCDPSession();
+  const gesture = async (frames) => {
+    const tp = (f) => f.map(([x, y], id) => ({ x, y, id }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(frames[0]) });
+    for (const f of frames.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(f) }); await sleep(16); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await sleep(500);
+  };
+  const line = (x0, y0, x1, y1) => Array.from({ length: 13 }, (_, i) => [[x0 + (x1 - x0) * i / 12, y0 + (y1 - y0) * i / 12]]);
+  const rect = (sel) => p2.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  // Bühne einblenden (am Handy im Bereich Bedienen sonst aus)
+  if (!(await rect('.stagebox canvas')).w) { await p2.$eval('#tStage', (b) => b.click()); await sleep(600); }
+  const s = await rect('.stagebox canvas');
+  const cam = () => p2.evaluate(() => ({ ...window.ldc.st.show.venue.camera }));
+  const c0 = await cam();
+  await gesture(line(s.x + s.w * 0.3, s.y + s.h * 0.5, s.x + s.w * 0.7, s.y + s.h * 0.6));
+  const c1 = await cam();
+  assert.ok(Math.abs(c1.yaw - c0.yaw) > 0.3, `ein Finger dreht (${c0.yaw} → ${c1.yaw})`);
+  await gesture(Array.from({ length: 11 }, (_, i) => { const d = 40 + 14 * i; return [[s.x + s.w / 2 - d / 2, s.y + s.h / 2], [s.x + s.w / 2 + d / 2, s.y + s.h / 2]]; }));
+  assert.ok((await cam()).dist < c1.dist * 0.8, 'zwei Finger auseinander zoomen hinein');
+  // Kacheln: senkrecht wischen scrollt, schaltet nichts
+  const before = await p2.evaluate(() => Object.values(window.ldc.st.running).filter(Boolean).length);
+  const pr = await rect('#pads');
+  if (await p2.$eval('#pads', (e) => e.scrollHeight > e.clientHeight + 20)) {
+    await gesture(line(pr.x + pr.w / 2, pr.y + pr.h * 0.85, pr.x + pr.w / 2, pr.y + pr.h * 0.2));
+    assert.ok(await p2.$eval('#pads', (e) => e.scrollTop > 20), 'Kacheln scrollen');
+  }
+  await sleep(500);
+  assert.strictEqual(await p2.evaluate(() => Object.values(window.ldc.st.running).filter(Boolean).length), before, 'Wischen schaltet nichts');
+  // Menü: bleibt im Bild und scrollt
+  await p2.$eval('#tMenu', (b) => b.click()); await sleep(400);
+  const m = await rect('#menu');
+  assert.ok(m.y >= 0 && m.y + m.h <= 844, `Menü im Bild (${Math.round(m.y)}–${Math.round(m.y + m.h)})`);
+  if (await p2.$eval('#menu', (e) => e.scrollHeight > e.clientHeight + 10)) {
+    await gesture(line(m.x + m.w / 2, m.y + m.h - 30, m.x + m.w / 2, m.y + 30));
+    assert.ok(await p2.$eval('#menu', (e) => e.scrollTop > 10), 'Menü scrollt');
+  }
+  await p2.close();
+});
+
 await step('Raum: Lampe wählen und verschieben, Raum ändern – bleibt nach dem Neuladen erhalten', async () => {
   await page.click('#areas button[data-area="room"]');
   await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: T(3000) });

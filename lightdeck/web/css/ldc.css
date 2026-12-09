@@ -673,3 +673,20 @@ body.editing #pads .pad, body.editing #pads .plabel { touch-action: none; }
 .grtable.big td.gaddrow { text-align: left; }
 .grgrid .gridwrap { overflow: auto; max-width: 100%; }
 @media (max-width: 640px) { .grtable.big td { min-width: 112px; width: 112px; max-width: 112px; height: 88px; } }
+/* Touch (Handy/Tablet): 3D-Ansicht bekommt alle Gesten (drehen, mit zwei Fingern zoomen/verschieben);
+   auf Kacheln darf senkrecht gewischt (gescrollt) werden – Schalten erst beim Loslassen, Wischen schaltet nichts.
+   Regler, XY-Feld und Fader brauchen den Finger ganz für sich. */
+.stagebox canvas { touch-action: none; }
+#pads .pad { touch-action: pan-y; }
+#pads .pad.lfader, #pads .pad input[type="range"], #pads .pad .xyarea, #pads .pad .wvslider { touch-action: none; }
+body.editing #pads .pad { touch-action: none; }
+/* Browserleiste am Handy: sichtbare Höhe statt 100 % */
+@supports (height: 100dvh) { html, body { height: 100dvh; } }
+/* Menü: nie über den Bildschirmrand hinaus, eigener Bildlauf */
+.menu { max-height: calc(100dvh - 70px); overflow-y: auto; overscroll-behavior: contain; -webkit-overflow-scrolling: touch; }
+@media (max-aspect-ratio: 1/1), (max-width: 640px) {
+  .menu { position: fixed; top: calc(env(safe-area-inset-top) + 56px); bottom: auto; max-height: calc(100dvh - 130px - env(safe-area-inset-top) - env(safe-area-inset-bottom)); z-index: 40; }
+}
+/* Dialoge: auf kleinen Bildschirmen scrollbar statt abgeschnitten */
+dialog { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
+@media (max-width: 640px) { #areaCue .cuelist { flex: none; overflow: visible; } }

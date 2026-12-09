@@ -549,8 +549,23 @@ export class StageView {
   bindPointer() {
     const c = this.canvas;
     let drag = null;
+    // LightDeck Console: Touch – ein Finger dreht, zwei Finger zoomen (auseinander/zusammen) und verschieben
+    const touches = new Map();
+    const pinchInfo = () => {
+      const [a, b] = [...touches.values()];
+      return { d: Math.max(1, Math.hypot(a.x - b.x, a.y - b.y)), x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 };
+    };
     c.addEventListener('pointerdown', (ev) => {
       const { x, y } = this.local(ev);
+      if (ev.pointerType === 'touch') {
+        touches.set(ev.pointerId, { x, y });
+        if (touches.size === 2 && this.mode === '3d' && (!drag || drag.kind === 'orbit' || drag.kind === 'pan')) {
+          drag = { kind: 'pinch', ...pinchInfo(), moved: !!drag?.moved };
+          try { c.setPointerCapture(ev.pointerId); } catch { /* ohne Zeiger */ }
+          return;
+        }
+        if (touches.size > 2 || drag?.kind === 'pinch') return;
+      }
       const ro = this.app.readOnly;
       if (!ro && this.mode === 'plan' && this.targetHit && Math.hypot(this.targetHit.x - x, this.targetHit.y - y) <= this.targetHit.r) {
         drag = { kind: 'target', id: this.targetHit.id, x, y }; c.setPointerCapture(ev.pointerId); return;
@@ -574,6 +589,18 @@ export class StageView {
         return;
       }
       if (drag.kind === 'room') { this.app.roomEdit.pointerMove(this, x, y, ev); return; }
+      if (ev.pointerType === 'touch' && touches.has(ev.pointerId)) touches.set(ev.pointerId, { x, y });
+      if (drag.kind === 'pinch') {
+        if (touches.size < 2) return;
+        const p = pinchInfo(), cam = this.venue.camera;
+        cam.dist = clamp(cam.dist * (drag.d / p.d), 2, 120);
+        const k = cam.dist / this.f, dx = p.x - drag.x, dy = p.y - drag.y;
+        const r = this.right, fw = norm([this.fwd[0], 0, this.fwd[2]]);
+        cam.tx -= (r[0] * dx - fw[0] * dy) * k; cam.tz -= (r[2] * dx - fw[2] * dy) * k;
+        Object.assign(drag, p, { moved: true });
+        return;
+      }
+      if (ev.pointerType === 'touch' && touches.size > 1) return;
       const dx = x - drag.x, dy = y - drag.y;
       drag.x = x; drag.y = y; drag.moved = true;
       const cam = this.venue.camera;
@@ -603,7 +630,13 @@ export class StageView {
         this.app.onFixtureMoved(f);
       }
     });
-    const end = () => {
+    const end = (ev) => {
+      if (ev?.pointerType === 'touch') {
+        touches.delete(ev.pointerId);
+        // nach dem Zoomen: erst wenn alle Finger weg sind, ist die Geste vorbei (kein Sprung beim Loslassen eines Fingers)
+        if (drag?.kind === 'pinch') { if (touches.size === 0) { this.app.save(); drag = null; } return; }
+        if (touches.size > 0) return;
+      }
       if (drag?.kind === 'room') this.app.roomEdit.pointerUp(this);
       else if (drag?.moved) this.app.save();
       drag = null;
