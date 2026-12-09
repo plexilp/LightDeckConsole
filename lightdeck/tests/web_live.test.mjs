@@ -1392,6 +1392,36 @@ await step('Handy: Einrichten mit Auswahlfeld statt Knopfleiste, Bühne dort aus
   }
 });
 
+await step('Neuigkeiten: Versions-Feed im Menü, nach einem Update einmal „Neu in dieser Fassung“, neue Fassung auf dem Gerät → Seite lädt neu', async () => {
+  const p2 = await browser.newPage();
+  await p2.setViewport({ width: 1024, height: 760 });
+  const feed = { commit: 'neu0000', date: '2026-12-31T10:00:00Z', channel: 'entwicklungsstand', changes: [
+    { commit: 'neu0000', date: '2026-12-31T10:00:00Z', title: 'Solo-Gruppe: Übergang einstellbar – neue Szene blendet ein' },
+    { commit: 'mitte00', date: '2026-12-30T10:00:00Z', title: 'DMX-Plan: Lampen per Ziehen zuordnen' },
+    { commit: 'alt0000', date: '2026-12-01T10:00:00Z', title: 'schon bekannt' }] };
+  await p2.setRequestInterception(true);
+  p2.on('request', (r) => (r.url().endsWith('/app/build.json') ? r.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(feed) }) : r.continue()));
+  await p2.goto(BASE + '/app/');
+  await p2.evaluate(() => localStorage.setItem('ldc.news.seen', 'alt0000'));
+  await p2.reload();
+  await p2.waitForSelector('#dlgNews[open] .newslist li', { timeout: T(10000) });
+  assert.deepStrictEqual(await p2.$$eval('#dlgNews .newslist li b', (l) => l.map((b) => b.textContent)), ['Solo-Gruppe', 'DMX-Plan'], 'nur die neuen Einträge');
+  assert.strictEqual(await p2.evaluate(() => localStorage.getItem('ldc.news.seen')), 'neu0000');
+  await p2.$eval('#dlgNews button[value="ok"]', (b) => b.click());
+  // im Menü: alle Einträge
+  await p2.evaluate(() => { document.querySelector('#tMenu').click(); document.querySelector('#menu button[data-m="news"]').click(); });
+  await p2.waitForFunction(() => document.querySelectorAll('#dlgNews[open] .newslist li').length === 3, { timeout: T(5000) });
+  await p2.$eval('#dlgNews button[value="ok"]', (b) => b.click());
+  // das Gerät meldet eine andere Fassung (wie nach einem Update): Tab kommt nach vorn → Seite lädt mit ?v= neu
+  await p2.evaluate(() => { const api = window.ldc.api, orig = api.call.bind(api);
+    api.call = (m, p) => (m === 'system.info' ? orig(m, p).then((r) => ({ ...r, build: 'andere1234567' })) : orig(m, p));
+    document.dispatchEvent(new Event('visibilitychange')); });
+  await p2.waitForFunction(() => /[?&]v=andere1/.test(location.search), { timeout: T(8000) });
+  await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000) });
+  await p2.evaluate(() => localStorage.removeItem('ldc.news.seen'));   // gemeinsamer Speicher mit dem Haupt-Tab
+  await p2.close();
+});
+
 await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {
   const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
   const p2 = await browser.newPage();

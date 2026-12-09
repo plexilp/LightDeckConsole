@@ -2,6 +2,8 @@
 // (Docker/Portainer über Webhook, Raspberry Pi über den Update-Dienst, Windows per Download).
 // Neue Datei für LightDeck Console (Apache-2.0). API: system.update.check/run, Ereignis system.update.
 
+import { splitTitle } from './news.js';
+
 const short = (c) => (c ? String(c).slice(0, 7) : '–');
 const when = (d) => { if (!d) return ''; const t = new Date(d); return isNaN(t) ? '' : t.toLocaleString('de-DE', { dateStyle: 'medium', timeStyle: 'short' }); };
 const CHANNEL = { entwicklungsstand: 'Entwicklungsstand', stabil: 'Stabil', dev: 'selbst gebaut' };
@@ -33,7 +35,9 @@ export function mountUpdate(ctx) {
     $('#upBody').innerHTML = `<table class="kv">
         <tr><td>Diese Fassung</td><td><b>${esc(CHANNEL[cur.channel] || cur.channel || '')}</b> · ${esc(short(cur.commit))} ${esc(when(cur.date))}</td></tr>
         <tr><td>Neueste</td><td>${lat ? `${esc(short(lat.commit))} ${esc(when(lat.date))}` : (state.checking ? 'wird geprüft …' : '–')}</td></tr></table>
-      ${state.error ? `<p class="bad small">${esc(state.error)}</p>` : ''}${action}`;
+      ${state.error ? `<p class="bad small">${esc(state.error)}</p>` : ''}${action}
+      ${state.available && state.news?.length ? `<h4>Was das Update bringt</h4><ol class="newslist">${state.news.slice(0, 20).map((c) => {
+        const [h, rest] = splitTitle(c.title); return `<li><small class="muted">${esc(when(c.date))}</small><b>${esc(h)}</b>${rest ? `<span>${esc(rest)}</span>` : ''}</li>`; }).join('')}</ol>` : ''}`;
   }
   async function check(refresh) {
     try { state = await api.call('system.update.check', { refresh }); render(); } catch (e) { if (e.code !== 'forbidden' && e.code !== 'closed') banner(e.message, 'bad'); }

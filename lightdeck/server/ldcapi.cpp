@@ -335,6 +335,17 @@ bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl) const
     if (rel.isEmpty() || rel == "/")
         rel = "/index.html";
     const QDir base(appDirectory());
+    // LightDeck Console: selbst gebaut (ohne build.json aus der CI) – leere Fassung statt 404 (Versions-Feed der Oberfläche)
+    if (rel == "/build.json" && !QFileInfo::exists(base.absoluteFilePath("build.json")))
+    {
+        const QByteArray dev("{\"channel\":\"dev\",\"changes\":[]}");
+        resp->setHeader("Content-Type", "application/json");
+        resp->setHeader("Content-Length", QString::number(dev.size()));
+        resp->setHeader("Cache-Control", "no-store");
+        resp->writeHead(200);
+        resp->end(dev);
+        return true;
+    }
     const QString path = QFileInfo(base.absolutePath() + rel).canonicalFilePath();
     // nur Dateien innerhalb des App-Ordners
     if (path.isEmpty() || !path.startsWith(QFileInfo(base.absolutePath()).canonicalFilePath() + "/"))
@@ -352,7 +363,9 @@ bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl) const
         { "qxf", "application/xml" }, { "woff2", "font/woff2" } };
     resp->setHeader("Content-Type", types.value(ext, "application/octet-stream"));
     resp->setHeader("Content-Length", QString::number(content.size()));
-    resp->setHeader("Cache-Control", "no-cache");
+    // LightDeck Console: Oberfläche nie aus dem Browser-Cache (sonst läuft nach einem Update die alte Fassung weiter)
+    resp->setHeader("Cache-Control", "no-store, must-revalidate");
+    resp->setHeader("Pragma", "no-cache");
     resp->writeHead(200);
     resp->end(content);
     return true;
@@ -549,7 +562,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method == "system.info")
         return QJsonObject{ { "name", "LightDeck Console" }, { "basedOn", "QLC+ (Q Light Controller Plus)" },
                             { "qlcVersion", QStringLiteral(APPVERSION) }, { "api", apiVersion() },
-                            { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" } };
+                            { "fork", true }, { "upstream", "https://github.com/mcallegari/qlcplus" },
+                            { "build", buildInfo().value("commit").toString() } };   // Fassung: Seite lädt neu, wenn sie sich ändert
     if (method == "system.capabilities")
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",

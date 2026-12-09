@@ -35,6 +35,8 @@ jobs:
           apt-get install -y --no-install-recommends git ca-certificates devscripts equivs fakeroot curl cmake python3 python3-websocket nodejs npm gdb procps
 
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 60   # Versions-Feed: letzte Änderungen in build.json
 
       - name: debian/ vorbereiten (Version, Paketnamen lightdeck-console)
         run: |
@@ -181,6 +183,8 @@ jobs:
       contents: write
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 60   # Versions-Feed: letzte Änderungen in build.json
       - uses: actions/download-artifact@v4
         with:
           pattern: lightdeck-console-deb-*

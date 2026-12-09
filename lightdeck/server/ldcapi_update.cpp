@@ -21,6 +21,7 @@
 #include <QProcess>
 #include <QTimer>
 #include <QJsonDocument>
+#include <QJsonArray>
 #include <QJsonObject>
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
@@ -73,10 +74,22 @@ static QString releaseBase()
 
 QJsonObject LdcApi::updateState() const
 {
-    const QJsonObject cur = buildInfo();
+    QJsonObject cur = buildInfo();
+    cur.remove("changes");   // eigener Feed: /app/build.json
     const QString curCommit = cur.value("commit").toString(), newCommit = m_updateLatest.value("commit").toString();
     const QString channel = cur.value("channel").toString();
-    QJsonObject o{ { "current", cur }, { "latest", m_updateLatest.isEmpty() ? QJsonValue() : QJsonValue(m_updateLatest) },
+    // was das Update bringt: Einträge der neuesten Fassung bis zur installierten
+    QJsonArray news;
+    for (const QJsonValue &c : m_updateLatest.value("changes").toArray())
+    {
+        if (c.toObject().value("commit").toString() == curCommit)
+            break;
+        news.append(c);
+    }
+    QJsonObject latest = m_updateLatest;
+    latest.remove("changes");
+    QJsonObject o{ { "current", cur }, { "latest", m_updateLatest.isEmpty() ? QJsonValue() : QJsonValue(latest) },
+                   { "news", curCommit.isEmpty() || curCommit == newCommit ? QJsonArray() : news },
                    { "available", !curCommit.isEmpty() && !newCommit.isEmpty() && curCommit != newCommit },
                    { "mode", updateMode() }, { "checking", m_updateChecking }, { "running", m_updateRunning },
                    { "error", m_updateError.isEmpty() ? QJsonValue() : QJsonValue(m_updateError) },
@@ -105,15 +118,25 @@ void LdcApi::checkForUpdate()
         reply->deleteLater();
         m_updateChecking = false;
         m_updateChecked = QDateTime::currentDateTime();
-        const QByteArray body = reply->readAll().left(4096);
+        const QByteArray body = reply->readAll().left(256 * 1024);   // mit Versions-Feed (changes) einige KB
         const QJsonObject o = QJsonDocument::fromJson(body).object();
         if (reply->error() != QNetworkReply::NoError || o.value("commit").toString().isEmpty())
             m_updateError = QStringLiteral("Keine Verbindung zum Update-Server (%1)").arg(reply->errorString());
         else
         {
             m_updateError.clear();
+            // Versions-Feed der neuesten Fassung (höchstens 40 Einträge, Texte begrenzt)
+            QJsonArray changes;
+            for (const QJsonValue &cv : o.value("changes").toArray())
+            {
+                const QJsonObject c = cv.toObject();
+                if (changes.size() >= 40 || c.value("commit").toString().isEmpty())
+                    break;
+                changes.append(QJsonObject{ { "commit", c.value("commit").toString().left(40) }, { "date", c.value("date").toString().left(40) },
+                                            { "title", c.value("title").toString().left(400) } });
+            }
             m_updateLatest = QJsonObject{ { "commit", o.value("commit").toString().left(40) }, { "date", o.value("date").toString().left(40) },
-                                          { "channel", o.value("channel").toString().left(30) } };
+                                          { "channel", o.value("channel").toString().left(30) }, { "changes", changes } };
         }
         broadcast("project", "system.update", updateState());
     });

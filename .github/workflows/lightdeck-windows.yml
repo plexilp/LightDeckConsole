@@ -26,6 +26,7 @@ jobs:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 60   # Versions-Feed: letzte Änderungen in build.json
 
       # Fremd-Actions auf Commit festgelegt (ein verschobenes Tag kann keinen fremden Code einschleusen)
       - name: Setup ccache

@@ -774,8 +774,14 @@ await step('Update: neue Fassung erkennen (build.json im Release) und über den 
   if (!process.env.LDC_UPDATE_TEST_PORT) { console.log('    (kein Update-Testserver eingerichtet – übersprungen)'); return; }
   const http = await import('node:http');
   let hooked = 0;
+  // eigene Fassung für alle lesbar (Seite lädt bei neuer Fassung neu)
+  const cur = (await a.call('system.info')).result.build;
+  assert.ok(typeof cur === 'string' && cur.length > 0, 'system.info.build');
+  // Versions-Feed der neuen Fassung: zwei neue Einträge, dann die installierte Fassung
+  const feed = [{ commit: 'neu0000', date: '2026-12-31T00:00:00Z', title: 'Neu B: zweite Änderung' }, { commit: 'mitte00', date: '2026-12-30T00:00:00Z', title: 'Neu A' },
+    { commit: cur, date: '2026-12-01T00:00:00Z', title: 'installiert' }, { commit: 'alt0000', date: '2026-11-01T00:00:00Z', title: 'älter' }];
   const srv = http.createServer((req, res) => {
-    if (req.method === 'GET' && req.url.endsWith('/build.json')) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ commit: 'neu0000', date: '2026-12-31T00:00:00Z', channel: 'entwicklungsstand' })); return; }
+    if (req.method === 'GET' && req.url.endsWith('/build.json')) { res.setHeader('Content-Type', 'application/json'); res.end(JSON.stringify({ commit: 'neu0000', date: '2026-12-31T00:00:00Z', channel: 'entwicklungsstand', changes: feed })); return; }
     if (req.method === 'POST' && req.url === '/hook') { hooked++; res.statusCode = 204; res.end(); return; }
     res.statusCode = 404; res.end();
   });
@@ -788,6 +794,8 @@ await step('Update: neue Fassung erkennen (build.json im Release) und über den 
     const ev = await a.until((e) => e.event === 'system.update' && e.data.latest, 8000);
     assert.ok(ev, 'Ergebnis als Ereignis');
     assert.deepStrictEqual([ev.data.available, ev.data.latest.commit], [true, 'neu0000']);
+    assert.deepStrictEqual(ev.data.news.map((c) => c.title), ['Neu B: zweite Änderung', 'Neu A'], 'was das Update bringt');
+    assert.ok(!('changes' in ev.data.latest) && !('changes' in ev.data.current), 'Feed nicht doppelt im Zustand');
     const r = (await a.call('system.update.run')).result;
     assert.strictEqual(r.running, true);
     for (let i = 0; i < 50 && !hooked; i++) await sleep(100);

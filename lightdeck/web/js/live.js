@@ -15,6 +15,7 @@ import { loadShow, simulatorExtra, applySimulatorExtra } from './show.js';
 import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
 import { mountHealth } from './health.js';
+import { mountNews } from './news.js';
 import { mountLive } from './livearea.js';
 import { mountSetup } from './setup.js';
 import { mountProjects } from './projects.js';
@@ -912,6 +913,13 @@ const liveArea = mountLive(ctx);
 // Wartung und Warnungen (DMX-Ausgang fehlt, Wartung fällig) – vor Einrichten, das die Betriebsstunden zeigt
 const health = mountHealth(ctx, { openIo: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('io'); } });
 ctx.health = health;
+let newsShown = false;
+// Versions-Feed und neue Fassung erkennen (lädt neu – außer gerade wird bearbeitet oder ein Fenster ist offen)
+const news = mountNews(ctx, { busy: () => (st.editing ? 'Layout wird bearbeitet'
+  : savePending ? 'Layout wird gespeichert'
+  : document.querySelector('dialog[open]') ? 'ein Fenster ist offen'
+  : document.querySelector('#scList button.draft') ? 'blind vorgemerkte Szenen'
+  : document.querySelector('.cueeditor.dirty') ? 'ungespeicherte Schritte' : '') });
 const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
@@ -1005,6 +1013,7 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'log') syslog.open();
   if (m === 'first') firstSteps.open();
   if (m === 'help') help.open();
+  if (m === 'news') news.open();
   if (m === 'update') update.open();
   if (m === 'print') openPrint(api, banner);
   if (m === 'password') access.openPassword();
@@ -1057,6 +1066,7 @@ function updateMode() {
 
 api.on('open', async () => {
   health.refresh();
+  if (!newsShown) { newsShown = true; setTimeout(() => news.afterLoad(), 2500); }
   updateMode();
   if (api.role === 'none') { banner('Ansehen ohne Anmeldung ist abgeschaltet.'); buildPads(); askLogin(); return; }
   await api.subscribe(['functions', 'fixtures', 'engine', 'project']);

@@ -792,3 +792,7 @@ html, body { overscroll-behavior: none; }
   .iotable select, .iotable input.uname { width: 100%; max-width: none; box-sizing: border-box; }
   .iotable tr.ioNetRow { display: block; } .iotable tr.ioNetRow td { display: block; }
 }
+/* Neuigkeiten (Versions-Feed) */
+.newslist { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
+.newslist li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-left: 3px solid var(--accent); background: #131822; border-radius: 6px; }
+.newslist li b { font-size: 14px; } .newslist li span { font-size: 12px; color: var(--muted); line-height: 1.35; }
