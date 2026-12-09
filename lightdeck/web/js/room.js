@@ -62,7 +62,7 @@ export function mountRoom(ctx, getStage) {
   $('#roomWhat').addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) setWhat(b.dataset.w); });
   $('#camPreset').addEventListener('change', (e) => {
     const p = cameraPresets(st.show.venue)[e.target.value];
-    if (p) { Object.assign(st.show.venue.camera, p.cam); save(); }
+    if (p) { Object.assign(st.show.venue.camera, p.cam); localStorage.setItem('ldc.camera', JSON.stringify(st.show.venue.camera)); save(); }
     e.target.value = '';
   });
 

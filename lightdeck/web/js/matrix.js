@@ -1,5 +1,7 @@
 // LightDeck Console – RGB-Muster (RGB-Matrix von QLC+): Muster auf einer Gruppe, z. B. Lauflicht über LED-Bars.
 // Neue Datei für LightDeck Console (Apache-2.0). API: matrix.algorithms/get/create/update, function.speed.set/rename/delete/start/stop.
+import { mountGroupGrid } from './groupgrid.js';
+
 const MODES = ['Farbe (RGB)', 'Weiß', 'Amber', 'UV', 'Helligkeit (Dimmer)', 'Shutter'];
 const TYPES = { script: 'Muster', text: 'Text', plain: 'Einfarbig', image: 'Bild', audio: 'Musik' };
 
@@ -7,7 +9,16 @@ const TYPES = { script: 'Muster', text: 'Text', plain: 'Einfarbig', image: 'Bild
 export function mountMatrix(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupMatrix');
-  let list = [], current = null, algos = [], groups = [];
+  let list = [], current = null, algos = [], groups = [], fixtures = [];
+  // Anordnung der gewählten Gruppe mit Live-Vorschau (gemeinsames Modul mit Einrichten › Gruppen)
+  const gridBox = document.createElement('div');
+  const grid = mountGroupGrid(ctx, gridBox, { preview: true, open: true, title: 'Anordnung & Vorschau',
+    onChange: (g) => { groups = groups.map((x) => (x.id === g.id ? g : x)); } });
+  const showGrid = () => {
+    const g = groups.find((x) => x.id === current?.group) || null;
+    if (g && !fixtures.length) api.call('fixture.list').then((f) => { fixtures = f; grid.set(g, fixtures); }).catch(() => {});
+    grid.set(g, fixtures);
+  };
 
   box.innerHTML = `
     <div class="row"><button id="mxNew" class="primary">＋ Neues RGB-Muster</button><span class="grow"></span><span class="muted small">Muster laufen über eine Gruppe (z. B. alle LED-Bars) – erst unter „Gruppen“ anlegen.</span></div>
@@ -58,6 +69,8 @@ export function mountMatrix(ctx) {
         ${current.text !== undefined ? `<label class="span2">Text <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
       </div>
       ${current.properties.length ? `<details class="more" open><summary>Mehr Einstellungen des Musters</summary><div class="grid2 mxprops">${current.properties.map(propControl).join('')}</div></details>` : ''}`;
+    el.appendChild(gridBox);   // Raster der Gruppe mit Live-Vorschau, bleibt beim Neuzeichnen erhalten
+    showGrid();
   }
 
   async function update(params) {

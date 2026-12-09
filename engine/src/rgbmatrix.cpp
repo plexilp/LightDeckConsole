@@ -950,6 +950,25 @@ void RGBMatrix::updateMapChannels(const RGBMap& map, const FixtureGroup *grp, QL
                     valueList.append(cmyCol.yellow());
                 }
             }
+
+            // LightDeck Console: „Dimmer mitsteuern“ wirkte im RGB-Modus nicht (der Dimmer-Zweig unten ist ein else-if),
+            // Lampen mit eigenem Dimmer-Kanal blieben dann dunkel. Dimmer der Lampe/des Kopfes ganz öffnen – Farbe und
+            // Schwarz kommen weiter aus den RGB-/CMY-Werten.
+            if (m_dimmerControl && channelList.size() == 3)
+            {
+                const quint32 masterDim = fxi->masterIntensityChannel();
+                const quint32 headDim = head.channelNumber(QLCChannel::Intensity, QLCChannel::MSB);
+                if (masterDim != QLCChannel::invalid())
+                {
+                    channelList.append(masterDim);
+                    valueList.append(255);
+                }
+                if (headDim != QLCChannel::invalid() && headDim != masterDim)
+                {
+                    channelList.append(headDim);
+                    valueList.append(255);
+                }
+            }
         }
         else if (m_controlMode == ControlModeShutter)
         {

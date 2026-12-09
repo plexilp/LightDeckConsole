@@ -24,6 +24,8 @@ let page = null;
 const step = async (name, fn) => {
   try { await fn(); results.push(true); console.log('✔', name); } catch (e) {
     results.push(false); console.log('✘', name, '\n   ', e.message.split('\n').filter(Boolean).slice(0, 6).join(' | '));
+    const at = (e.stack || '').split('\n').find((l) => l.includes('web_live.test.mjs:'));
+    if (at) console.log('    Stelle:', at.trim().replace(/^at\s+/, '').replace(/.*web_live\.test\.mjs:/, 'web_live.test.mjs:'));
     const f = `/tmp/ldc-fail-${results.length}.png`;
     await page?.screenshot({ path: f }).then(() => console.log('    Bild:', f)).catch(() => {});
     // offene Dialoge schließen, damit ein Fehler nicht die folgenden Schritte mitreißt
@@ -506,9 +508,9 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.some((x) => x.name === 'Altarraum')), { timeout: T(5000), polling: 300 });
   await page.waitForFunction(() => window.ldc.st.show.groups.some((g) => g.name === 'Altarraum' && g.fixtures.length === 3), { timeout: T(5000) });
   // Anordnung für RGB-Muster: alle in eine Reihe
-  await page.waitForSelector('#grRow', { timeout: T(3000) });
+  await page.waitForSelector('#grEdit [data-g="row"]', { timeout: T(3000) });
   await page.$eval('#grEdit details.grgrid', (d) => { d.open = true; });
-  await page.$eval('#grRow', (b) => b.click());
+  await page.$eval('#grEdit [data-g="row"]', (b) => b.click());
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => { const x = g.find((y) => y.name === 'Altarraum'); return x.rows === 1 && x.columns === x.grid.length; }), { timeout: T(5000), polling: 300 });
   await page.waitForFunction(() => document.querySelectorAll('#grEdit .grtable tr').length === 1, { timeout: T(3000) });
   // im Raster ziehen: erste Lampe auf die dritte → die beiden tauschen
@@ -523,7 +525,7 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
     return now[0] === b[2] && now[2] === b[0] && now[1] === b[1];
   }, { timeout: T(5000) }, before);
   // „wie im Raum“ ordnet nach den Plätzen im Raum
-  await page.$eval('#grRoom', (b) => b.click());
+  await page.$eval('#grEdit [data-g="room"]', (b) => b.click());
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altarraum').grid.length === 3), { timeout: T(5000), polling: 300 });
   await page.click('#areas button[data-area="play"]');
 });
@@ -548,6 +550,10 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   assert.deepStrictEqual([m.algorithm, m.colors[0]], [algo, '#00ff00']);
   await page.click('#mxPlay');
   await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: T(5000) }, id);
+  // Anordnung der Gruppe mit Live-Vorschau direkt im Editor: grüne Felder, während das Muster läuft
+  await page.waitForSelector('#mxEdit .grtable.live td[data-fid]', { timeout: T(5000) });
+  await page.waitForFunction(() => [...document.querySelectorAll('#mxEdit .grtable.live td[data-fid]')].some((td) => /rgb\(0, 255, 0\)|#00ff00/i.test(td.style.background)), { timeout: T(8000) });
+  assert.ok(await page.$('#mxEdit [data-g="room"]'), 'Anordnung lässt sich hier ändern');
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   await page.click('#areas button[data-area="play"]');
 });
@@ -932,6 +938,19 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   await page.waitForFunction(() => document.querySelector('#unsaved').hidden || document.querySelector('#dlgProjects').open, { timeout: T(5000) });
   if (await page.$eval('#dlgProjects', (d) => d.open)) await page.$eval('#dlgProjects button[value="cancel"]', (b) => b.click());
   await page.select('#layoutSel', 'auto');
+});
+
+await step('3D-Ansicht: gedrehter Blickwinkel bleibt beim Wechsel der Bereiche und nach dem Neuladen der Show erhalten', async () => {
+  await page.click('#areas button[data-area="play"]');
+  // drehen wie mit der Maus (Kamera ist Teil der Show-Daten), dann wie nach einem Ziehen speichern
+  await page.evaluate(() => { const c = window.ldc.st.show.venue.camera; c.yaw = 1.234; c.pitch = 0.3; window.ldc.stage.app.save(); });
+  for (const a of ['setup', 'live', 'room', 'play']) { await page.click(`#areas button[data-area="${a}"]`); await sleep(300); }
+  // Neuladen der Show erzwingen (wie nach einer Änderung im Projekt)
+  await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'cameraTest', value: Date.now() }));
+  await sleep(1500);
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.camera.yaw), 1.234, 'nach Bereichswechsel und Neuladen');
+  assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ldc.camera')).yaw), 1.234, 'im Browser gemerkt');
+  await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'cameraTest', value: null }));
 });
 
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {

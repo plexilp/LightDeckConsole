@@ -66,6 +66,10 @@ const canSetup = () => online() && api.can('technician');
 // ------------------------------------------------------------------ Daten
 let loading = null, reloadAgain = false;
 let layoutsVersion = 0;   // steigt bei jeder Layout-Änderung über Ereignisse; ein älterer Ladevorgang überschreibt sie nicht
+// Blickwinkel der 3D-Ansicht je Browser (localStorage), damit er auch nach dem Neuladen der Seite bleibt
+const CAMERA_PREF = 'ldc.camera';
+function savedCamera() { try { const c = JSON.parse(localStorage.getItem(CAMERA_PREF) || 'null'); return c && typeof c === 'object' ? c : null; } catch { return null; } }
+function rememberCamera() { const c = st.show?.venue?.camera; if (c) localStorage.setItem(CAMERA_PREF, JSON.stringify(c)); }
 async function reloadShow() {
   if (loading) { reloadAgain = true; return loading; }
   loading = (async () => {
@@ -74,6 +78,9 @@ async function reloadShow() {
       const { show, extra } = await loadShow(api);
       // noch nicht gespeicherte Raum-Änderungen nicht verlieren
       if (roomArea.pending) applySimulatorExtra(show, simulatorExtra(st.show));
+      // Blickwinkel der 3D-Ansicht behalten (gedreht/gezoomt in diesem Browser) – sonst springt er bei jedem Neuladen zurück
+      const cam = st.show?.venue?.camera || savedCamera();
+      if (cam && show.venue?.camera) Object.assign(show.venue.camera, cam);
       st.show = show;
       // nicht übernehmen, wenn inzwischen eine eigene Änderung dazukam oder noch auf das Speichern wartet (sonst überschreibt der alte
       // Stand vom Server die Änderung, und das verzögerte Speichern schickt dann den alten Stand)
@@ -1027,7 +1034,10 @@ const stage = new StageView($('#stage'), {
   fixture: (id) => st.show.fixtures.find((f) => f.id === id),
   select(id) { if (st.area === 'room') roomArea.select(id); },
   onFixtureMoved(f) { roomArea.moved(f); },
-  save() { if (st.area === 'room') roomArea.save(); },
+  save() {
+    rememberCamera();                            // Blickwinkel in diesem Browser merken (alle Bereiche)
+    if (st.area === 'room') roomArea.save();     // im Bereich „Raum“ zusätzlich als Standard im Projekt
+  },
 });
 stage.opts.labels = false; stage.opts.grid = false; stage.opts.haze = 0.6;
 

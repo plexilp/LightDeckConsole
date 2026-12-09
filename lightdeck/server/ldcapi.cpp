@@ -51,6 +51,7 @@
 #include "chaseraction.h"
 #include "scene.h"
 #include "sequence.h"
+#include <QColor>
 #include "grandmaster.h"
 #include "qlcchannel.h"
 #include "qlcmodifierscache.h"
@@ -476,7 +477,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
         { "function.stopAll", Operator }, { "function.intensity.set", Operator }, { "function.tempo.set", Operator },
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
-        { "group.create", Technician }, { "group.update", Technician }, { "group.layout", Technician }, { "group.delete", Technician },
+        { "group.create", Technician }, { "group.update", Technician }, { "group.layout", Technician }, { "group.colors", Guest }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.channels.get", Guest }, { "fixture.channels.set", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
         { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
@@ -507,7 +508,7 @@ QStringList LdcApi::methodNames() const
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify",
-                        "group.list", "group.create", "group.update", "group.layout", "group.delete",
+                        "group.list", "group.create", "group.update", "group.layout", "group.colors", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
@@ -871,7 +872,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (projectMethods.contains(method))
         return dispatchProject(client, method, params, errCode, errMsg);
     static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify",
-                                                "group.list", "group.create", "group.update", "group.layout", "group.delete" };
+                                                "group.list", "group.create", "group.update", "group.layout", "group.colors", "group.delete" };
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
     static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate",
@@ -2021,6 +2022,39 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
             }
             broadcast("fixtures", "group.list", QJsonValue::Null);
             return groupJson(g);
+        }
+        if (method == "group.colors")
+        {
+            // Vorschau: aktuelle Farbe jedes Kopfes im Raster – aus der Ausgabe von QLC+ (vor dem Master), RGB oder CMY,
+            // mit Dimmer des Kopfes bzw. der Lampe
+            const QList<Universe *> unis = m_doc->inputOutputMap()->universes();
+            QJsonArray cells;
+            const QMap<QLCPoint, GroupHead> heads = g->headsMap();
+            for (auto it = heads.constBegin(); it != heads.constEnd(); ++it)
+            {
+                const Fixture *fx = m_doc->fixture(it.value().fxi);
+                if (fx == nullptr || fx->universe() >= quint32(unis.size()))
+                    continue;
+                const QByteArray pre = unis.at(int(fx->universe()))->preGMValues();
+                auto val = [&](quint32 ch) -> int {
+                    const quint32 a = fx->address() + ch;
+                    return ch != QLCChannel::invalid() && a < quint32(pre.size()) ? uchar(pre.at(int(a))) : -1;
+                };
+                const int h = it.value().head;
+                double r = 255, gg = 255, b = 255;
+                const QVector<quint32> rgb = fx->rgbChannels(h), cmy = fx->cmyChannels(h);
+                if (rgb.size() == 3) { r = qMax(0, val(rgb[0])); gg = qMax(0, val(rgb[1])); b = qMax(0, val(rgb[2])); }
+                else if (cmy.size() == 3) { r = 255 - qMax(0, val(cmy[0])); gg = 255 - qMax(0, val(cmy[1])); b = 255 - qMax(0, val(cmy[2])); }
+                quint32 dimCh = fx->channelNumber(QLCChannel::Intensity, QLCChannel::MSB, h);
+                if (dimCh == QLCChannel::invalid())
+                    dimCh = fx->masterIntensityChannel();
+                const int dim = val(dimCh);
+                if (dim >= 0) { r = r * dim / 255.0; gg = gg * dim / 255.0; b = b * dim / 255.0; }
+                else if (rgb.size() != 3 && cmy.size() != 3) { r = gg = b = 0; }
+                cells.append(QJsonArray{ it.key().x(), it.key().y(), qint64(it.value().fxi), h,
+                                         QColor(int(r), int(gg), int(b)).name() });
+            }
+            return QJsonObject{ { "id", qint64(g->id()) }, { "columns", g->size().width() }, { "rows", g->size().height() }, { "cells", cells } };
         }
         if (method == "group.layout" && params.contains("cells"))
         {
