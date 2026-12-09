@@ -378,10 +378,22 @@ $('#pads').addEventListener('pointerdown', (e) => {
   el.classList.add('press');
   wake();
   if (itemAction(it, f) === 'Flash') { st.flashing = f; trigger(f, true); return; }
+  // Touch: erst beim Loslassen schalten – langes Drücken (0,5 s) öffnet nur das Menü, ohne das Licht zu schalten
+  if (e.pointerType === 'touch') {
+    touchMenuShown = false;
+    touchHold = { f, x: e.clientX, y: e.clientY, timer: setTimeout(() => { touchHold = null; touchMenuShown = true; el.classList.remove('press'); openCtx(it, e.clientX, e.clientY); }, 500) };
+    return;
+  }
   trigger(f, padState(f) === 'off');
 });
-$('#pads').addEventListener('pointermove', (e) => { if (faderDrag) faderFromPointer(faderDrag, e); widgets.pointermove(e); });
+let touchHold = null, touchMenuShown = false;
+$('#pads').addEventListener('pointermove', (e) => {
+  // Touch: wer wischt (scrollt), will nichts schalten
+  if (touchHold && Math.hypot(e.clientX - touchHold.x, e.clientY - touchHold.y) > 12) { clearTimeout(touchHold.timer); touchHold = null; document.querySelectorAll('.pad.press').forEach((p) => p.classList.remove('press')); }
+  if (faderDrag) faderFromPointer(faderDrag, e); widgets.pointermove(e);
+});
 const release = () => {
+  if (touchHold) { clearTimeout(touchHold.timer); const f = touchHold.f; touchHold = null; trigger(f, padState(f) === 'off'); }
   if (faderDrag) { const h = faderHold.get(faderDrag.dataset.item); if (h) h.until = performance.now() + 800; }
   faderDrag = null;
   widgets?.release();
@@ -390,7 +402,7 @@ const release = () => {
   if (f) trigger(f, false);
 };
 window.addEventListener('pointerup', release);
-window.addEventListener('pointercancel', release);
+window.addEventListener('pointercancel', () => { if (touchHold) { clearTimeout(touchHold.timer); touchHold = null; } release(); });   // Wischen/Scrollen: nichts schalten
 
 $('#filters').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-f]'); if (!b) return;
@@ -764,6 +776,10 @@ $('#pads').addEventListener('contextmenu', (e) => {
   const el = e.target.closest('.pad, .plabel'); if (!el) return;
   const it = itemById(el.dataset.item); if (!it) return;
   e.preventDefault();
+  if (touchMenuShown) return;   // auf Touch hat das lange Drücken das Menü schon geöffnet
+  openCtx(it, e.clientX, e.clientY);
+});
+function openCtx(it, x, y) {
   ctxItem = it;
   const l = curLayout(), editable = !!l && !it.auto && canSetup();
   const f = it.type === 'fn' ? fnById(it.fn) : (it.fn && fnById(it.fn));
@@ -779,10 +795,10 @@ $('#pads').addEventListener('contextmenu', (e) => {
   ctxMenu.innerHTML = entries.map(([k, t]) => `<button type="button" data-ctx="${k}" class="${k === 'del' ? 'danger' : ''}">${esc(t)}</button>`).join('');
   ctxMenu.hidden = false;
   const r = ctxMenu.getBoundingClientRect();
-  ctxMenu.style.left = Math.max(4, Math.min(e.clientX, innerWidth - r.width - 4)) + 'px';
-  ctxMenu.style.top = Math.max(4, Math.min(e.clientY, innerHeight - r.height - 4)) + 'px';
+  ctxMenu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
+  ctxMenu.style.top = Math.max(4, Math.min(y, innerHeight - r.height - 4)) + 'px';
   ctxMenu.querySelector('button')?.focus();
-});
+}
 document.addEventListener('pointerdown', (e) => { if (!ctxMenu.hidden && !e.target.closest('#ctxMenu')) closeCtx(); });
 window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !ctxMenu.hidden) closeCtx(); }, true);
 ctxMenu.addEventListener('click', async (e) => {

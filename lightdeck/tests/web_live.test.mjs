@@ -959,6 +959,29 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Touch: kurz tippen schaltet beim Loslassen, lange drücken öffnet nur das Menü', async () => {
+  await page.click('#areas button[data-area="play"]');
+  await page.select('#layoutSel', 'auto').catch(() => {});
+  await page.waitForSelector('.pad.scene[data-id]', { timeout: T(5000) });
+  const fid = await page.$eval('.pad.scene[data-id]', (el) => el.dataset.id);
+  const q = await page.evaluate((i) => window.ldc.st.show.functions.find((f) => f.id === i).qlcFid, fid);
+  const touch = (type) => page.$eval(`.pad.scene[data-id="${fid}"]`, (el, t) => {
+    const r = el.getBoundingClientRect();
+    (t === 'pointerdown' ? el : window).dispatchEvent(new PointerEvent(t, { bubbles: true, pointerType: 'touch', button: 0, clientX: r.left + 20, clientY: r.top + 20 }));
+  }, type);
+  await page.evaluate(() => window.ldc.api.call('function.stopAll')); await sleep(300);
+  // lange drücken: Menü, Licht bleibt aus
+  await touch('pointerdown'); await sleep(800);
+  await page.waitForSelector('#ctxMenu:not([hidden])', { timeout: T(2000) });
+  await touch('pointerup'); await sleep(400);
+  assert.strictEqual(await page.evaluate((i) => window.ldc.api.call('function.get', { id: i }).then((x) => x.running), q), false, 'lange drücken schaltet nicht');
+  await page.keyboard.press('Escape');
+  // kurz tippen: schaltet
+  await touch('pointerdown'); await sleep(120); await touch('pointerup');
+  await page.waitForFunction((i) => window.ldc.api.call('function.get', { id: i }).then((x) => x.running), { timeout: T(5000), polling: 200 }, q);
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+});
+
 await step('3D-Ansicht: gedrehter Blickwinkel bleibt beim Wechsel der Bereiche und nach dem Neuladen der Show erhalten', async () => {
   await page.click('#areas button[data-area="play"]');
   // drehen wie mit der Maus (Kamera ist Teil der Show-Daten), dann wie nach einem Ziehen speichern
