@@ -31,27 +31,50 @@ export function mountDmxTest(ctx) {
   const size = () => Number(box.querySelector('[data-size]').value) || 32;
   const start = () => Math.max(1, Math.min(513 - size(), Number(box.querySelector('[data-start]').value) || 1));
   let out = null;   // aktuelle Ausgabe von QLC+ für das gewählte Universe
-  function labelFor(u, addr) {
-    const f = fixtures.find((x) => x.universe === u && addr >= x.address && addr < x.address + x.channels);
-    return f ? `${f.name} · ${addr - f.address + 1}` : '';
+  const fxAt = (u, addr) => fixtures.find((x) => x.universe === u && addr >= x.address && addr < x.address + x.channels) || null;
+  // Kanalnamen je Lampe (z. B. „Dimmer“, „Rot“) – einmal laden, dann merken
+  const chNames = new Map();
+  async function loadNames(list) {
+    const need = list.filter((f) => !chNames.has(f.id));
+    if (!need.length) return false;
+    await Promise.all(need.map(async (f) => {
+      chNames.set(f.id, []);
+      const r = await api.call('fixture.channels.get', { id: f.id }).catch(() => null);
+      if (r) chNames.set(f.id, r.channels.map((c) => c.name));
+    }));
+    return true;
   }
+  // wie ein Mischpult: senkrechte Regler nebeneinander, je Lampe eine Gruppe mit Namen (kleine Lücke dazwischen),
+  // freie Adressen ohne Lampe als eigene Gruppe
   function render() {
     const u = uni(), s = start();
     box.querySelector('[data-start]').value = s;
-    box.querySelector('[data-grid]').innerHTML = Array.from({ length: size() }, (_, i) => s + i).filter((a) => a <= 512).map((a) => {
-      const v = values.get(`${u}:${a}`), o = out?.[a - 1] ?? 0;
-      return `<label class="${v === undefined ? 'unset' : ''}"><b>${a}</b><input type="range" min="0" max="255" value="${v ?? o}" data-addr="${a}" aria-label="Adresse ${a}">
-        <span class="v">${v ?? o}</span><small class="muted">${esc(labelFor(u, a))}</small></label>`;
-    }).join('');
+    const addrs = Array.from({ length: size() }, (_, i) => s + i).filter((a) => a <= 512);
+    const groups = [];
+    for (const a of addrs) {
+      const f = fxAt(u, a), last = groups[groups.length - 1];
+      if (last && last.fx === f) last.addrs.push(a); else groups.push({ fx: f, addrs: [a] });
+    }
+    box.querySelector('[data-grid]').innerHTML = groups.map((g) => `<div class="dgroup ${g.fx ? '' : 'free'}">
+      <div class="dghead" title="${esc(g.fx ? `${g.fx.name} – Adresse ${g.fx.address}` : 'ohne Lampe')}">${esc(g.fx ? g.fx.name : 'frei')}</div>
+      <div class="dstrips">${g.addrs.map((a) => {
+        const v = values.get(`${u}:${a}`), o = out?.[a - 1] ?? 0;
+        const ch = g.fx ? (chNames.get(g.fx.id)?.[a - g.fx.address] || `Kanal ${a - g.fx.address + 1}`) : '';
+        return `<label class="strip ${v === undefined ? 'unset' : ''}" title="Adresse ${a}${ch ? ' – ' + esc(ch) : ''}">
+          <span class="v">${v ?? o}</span><input type="range" class="vfader" min="0" max="255" value="${v ?? o}" data-addr="${a}" aria-label="Adresse ${a}">
+          <b>${a}</b><small>${esc(ch)}</small></label>`;
+      }).join('')}</div></div>`).join('');
+    // Kanalnamen nachladen und dann neu zeichnen (nicht während ein Regler gezogen wird)
+    loadNames(groups.map((g) => g.fx).filter(Boolean)).then((changed) => { if (changed && !box.contains(document.activeElement)) render(); });
   }
   // Ausgabe von QLC+ nachführen (nur nicht gesetzte Regler, nicht während des Ziehens)
   let poll = null;
   async function refreshOut() {
     if (box.hidden) { clearInterval(poll); poll = null; return; }
     try { out = (await api.call('universe.values', { universe: uni() })).values; } catch { return; }
-    for (const r of box.querySelectorAll('label.unset input[data-addr]')) {
+    for (const r of box.querySelectorAll('.strip.unset input[data-addr]')) {
       if (r === document.activeElement) continue;
-      const o = out[r.dataset.addr - 1] ?? 0; r.value = o; r.nextElementSibling.textContent = o;
+      const o = out[r.dataset.addr - 1] ?? 0; r.value = o; r.closest(".strip").querySelector(".v").textContent = o;
     }
   }
   let timer = null, last = 0;
@@ -83,7 +106,7 @@ export function mountDmxTest(ctx) {
   box.addEventListener('input', (e) => {
     const r = e.target.closest('input[data-addr]'); if (!r) return;
     values.set(`${uni()}:${r.dataset.addr}`, Number(r.value));
-    r.parentElement.classList.remove('unset'); r.nextElementSibling.textContent = r.value;
+    r.closest('.strip').classList.remove('unset'); r.closest('.strip').querySelector('.v').textContent = r.value;
     send();
   });
   box.addEventListener('change', async (e) => {

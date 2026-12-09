@@ -989,7 +989,8 @@ await step('Einrichten › Mischpult (Kanaltest): Seitengröße, Ausgabe von QLC
   await page.click('#areas button[data-area="setup"]');
   await subnav('dmx');
   await page.waitForSelector('#setupDmx input[data-addr="1"]', { timeout: T(5000) });
-  assert.match(await page.$eval('#setupDmx input[data-addr="1"]', (e) => e.parentElement.textContent), /L1 Ecke hinter dem Altar · 1/);
+  // wie ein Mischpult: Regler je Lampe gruppiert, Name der Lampe darüber
+  assert.strictEqual(await page.$eval('#setupDmx input[data-addr="1"]', (e) => e.closest('.dgroup').querySelector('.dghead').textContent), 'L1 Ecke hinter dem Altar');
   await page.$eval('#setupDmx [data-start]', (e) => { e.value = '497'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.$eval('#setupDmx input[data-addr="500"]', (e) => { e.value = '180'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[499] === 180), { timeout: T(5000), polling: 200 });

@@ -297,12 +297,20 @@ b.bad { color: var(--bad, #e05050); }
 .fnall input.path { width: 100%; min-width: 7rem; }
 
 /* Kanaltest */
-.dmxgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; margin-top: 8px; }
-.dmxgrid label { display: grid; grid-template-columns: 3em 1fr 2.5em; grid-template-rows: auto auto; align-items: center; gap: 2px 6px;
-  background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; }
-.dmxgrid label small { grid-column: 1 / -1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.dmxgrid label.unset .v { color: var(--muted); }
-.dmxgrid input[type=range] { width: 100%; }
+.dmxgrid { display: flex; gap: 14px; overflow-x: auto; padding: 8px 2px 10px; margin-top: 8px; align-items: stretch; }
+/* Mischpult: je Lampe eine Gruppe senkrechter Regler, dazwischen eine kleine Lücke */
+.dmxgrid .dgroup { display: flex; flex-direction: column; background: #10141c; border: 1px solid #232a37; border-radius: 10px; padding: 6px 6px 4px; flex: 0 0 auto; }
+.dmxgrid .dgroup.free { background: transparent; border-style: dashed; }
+.dmxgrid .dghead { font-size: 12px; font-weight: 600; text-align: center; margin-bottom: 4px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dmxgrid .dgroup.free .dghead { color: var(--muted); font-weight: 400; }
+.dmxgrid .dstrips { display: flex; gap: 4px; }
+.dmxgrid .strip { display: flex; flex-direction: column; align-items: center; width: 44px; gap: 2px; }
+.dmxgrid .strip .v { font: 600 12px/1.2 ui-monospace, monospace; }
+.dmxgrid .strip.unset .v { color: var(--muted); }
+.dmxgrid .strip input.vfader { writing-mode: vertical-lr; direction: rtl; height: 180px; width: 30px; margin: 2px 0; }
+.dmxgrid .strip b { font-size: 12px; }
+.dmxgrid .strip small { font-size: 10px; color: var(--muted); width: 100%; text-align: center; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-height: 1.2em; }
+@media (max-width: 600px) { .dmxgrid .strip input.vfader { height: 140px; } .dmxgrid .strip { width: 38px; } }
 
 /* Einrichten: Navigation in Gruppen (Aufbau, Licht, Übersicht) */
 .subnav.grouped { gap: 6px 18px; align-items: flex-end; }
