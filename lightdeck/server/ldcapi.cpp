@@ -463,7 +463,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
         { "function.stopAll", Operator }, { "function.intensity.set", Operator }, { "function.tempo.set", Operator },
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
-        { "group.create", Technician }, { "group.update", Technician }, { "group.delete", Technician },
+        { "group.create", Technician }, { "group.update", Technician }, { "group.layout", Technician }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
         { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
@@ -494,7 +494,7 @@ QStringList LdcApi::methodNames() const
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove", "fixture.identify",
-                        "group.list", "group.create", "group.update", "group.delete",
+                        "group.list", "group.create", "group.update", "group.layout", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set",
@@ -837,7 +837,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (projectMethods.contains(method))
         return dispatchProject(client, method, params, errCode, errMsg);
     static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.remove", "fixture.identify",
-                                                "group.list", "group.create", "group.update", "group.delete" };
+                                                "group.list", "group.create", "group.update", "group.layout", "group.delete" };
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
     static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate",
@@ -1805,10 +1805,15 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
     if (method.startsWith("group."))
     {
         auto groupJson = [](const FixtureGroup *g) {
-            QJsonArray fx;
+            QJsonArray fx, grid;
             for (quint32 id : g->fixtureList())
                 fx.append(qint64(id));
-            return QJsonObject{ { "id", qint64(g->id()) }, { "name", g->name() }, { "fixtures", fx } };
+            // Raster für RGB-Muster: wo welcher Kopf liegt
+            const QMap<QLCPoint, GroupHead> heads = g->headsMap();
+            for (auto it = heads.constBegin(); it != heads.constEnd(); ++it)
+                grid.append(QJsonArray{ it.key().x(), it.key().y(), qint64(it.value().fxi), it.value().head });
+            return QJsonObject{ { "id", qint64(g->id()) }, { "name", g->name() }, { "fixtures", fx },
+                                { "columns", g->size().width() }, { "rows", g->size().height() }, { "grid", grid } };
         };
         auto readFixtures = [&](QVariantList &out) -> bool {
             for (const QJsonValue &v : params.value("fixtures").toArray())
@@ -1881,6 +1886,40 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
                 if (res.contains("error"))
                     return fail("failed", res.value("error").toString());
             }
+            broadcast("fixtures", "group.list", QJsonValue::Null);
+            return groupJson(g);
+        }
+        if (method == "group.layout")
+        {
+            // Köpfe neu als Raster anordnen: nach Universe/Adresse, zeilenweise; "snake" = jede zweite Zeile rückwärts
+            const int cols = params.value("columns").toInt(0);
+            const bool snake = params.value("snake").toBool(false);
+            QList<const Fixture *> fxs;
+            for (quint32 id : g->fixtureList())
+                if (const Fixture *fx = m_doc->fixture(id))
+                    fxs.append(fx);
+            std::sort(fxs.begin(), fxs.end(), [](const Fixture *a, const Fixture *b) {
+                return a->universe() != b->universe() ? a->universe() < b->universe() : a->address() < b->address();
+            });
+            QList<GroupHead> heads;
+            for (const Fixture *fx : fxs)
+                for (int h = 0; h < qMax(1, fx->heads()); h++)
+                    heads.append(GroupHead(fx->id(), h));
+            if (cols < 1 || cols > 1024)
+                return fail("invalid", "\"columns\" 1–1024 angeben");
+            const int rows = (heads.size() + cols - 1) / cols;
+            for (const QLCPoint &pt : g->headsMap().keys())
+                g->resignHead(pt);
+            g->setSize(QSize(cols, qMax(1, rows)));
+            for (int i = 0; i < heads.size(); i++)
+            {
+                const int y = i / cols;
+                int x = i % cols;
+                if (snake && (y % 2) == 1)
+                    x = cols - 1 - x;
+                g->assignHead(QLCPoint(x, y), heads.at(i));
+            }
+            m_doc->setModified();
             broadcast("fixtures", "group.list", QJsonValue::Null);
             return groupJson(g);
         }

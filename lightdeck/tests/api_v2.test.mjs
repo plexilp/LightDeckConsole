@@ -383,6 +383,15 @@ await step('Gruppen: anlegen, umbenennen, Mitglieder ändern, löschen, Rückgä
   await a.call('project.undo'); await sleep(300);
   const back = (await a.call('group.list')).result.find((x) => x.id === g.id);
   assert.deepStrictEqual([back.name, back.fixtures.slice().sort()], ['Wandlicht', [d[0], d[1]].sort()], 'Rückgängig: Name und Mitglieder');
+  // Raster für RGB-Muster: 3 Lampen in 2 Spalten, als Schlangenlinie (2. Reihe rückwärts), nach Adresse sortiert
+  await a.call('group.update', { id: g.id, fixtures: [d[2], d[0], d[1]] });
+  const lay = (await a.call('group.layout', { id: g.id, columns: 2, snake: true })).result;
+  assert.deepStrictEqual([lay.columns, lay.rows], [2, 2]);
+  const at = (x, y) => lay.grid.find((c) => c[0] === x && c[1] === y)?.[2];
+  assert.deepStrictEqual([at(0, 0), at(1, 0), at(1, 1)], [d[0], d[1], d[2]], JSON.stringify(lay.grid));
+  const row = (await a.call('group.layout', { id: g.id, columns: 3 })).result;
+  assert.deepStrictEqual([row.columns, row.rows, row.grid.map((c) => c[2])], [3, 1, [d[0], d[1], d[2]]]);
+  assert.strictEqual((await a.call('group.layout', { id: g.id, columns: 0 })).error.code, 'invalid');
   assert.deepStrictEqual((await a.call('group.delete', { id: g.id })).result, { id: g.id, deleted: true });
   assert.deepStrictEqual((await a.call('group.list')).result, []);
   await a.call('project.undo'); await sleep(300);

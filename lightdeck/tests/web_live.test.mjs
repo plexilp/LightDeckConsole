@@ -412,8 +412,11 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Testszene', { timeout: T(5000) });
   dialogAnswer = {};
   const fxId = await page.$eval('#scAddFx', (s) => s.options[1].value);
-  await page.select('#scAddFx', fxId);
-  await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range]`, { timeout: T(5000) });
+  // die Auswahl kann ein gerade neu gezeichnetes Feld treffen (Liste lädt nach) – dann erneut wählen
+  for (let i = 0; ; i++) {
+    await page.select('#scAddFx', fxId);
+    try { await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range]`, { timeout: T(2000) }); break; } catch (e) { if (i >= 2) throw e; }
+  }
   await page.$eval(`.scfx[data-fx="${fxId}"] input[type=range]`, (r) => { r.value = '200'; r.dispatchEvent(new Event('input', { bubbles: true })); });
   await sleep(600);
   const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testszene')));
@@ -481,6 +484,12 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await setVal('#grName', 'Altarraum');
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.some((x) => x.name === 'Altarraum')), { timeout: T(5000), polling: 300 });
   await page.waitForFunction(() => window.ldc.st.show.groups.some((g) => g.name === 'Altarraum' && g.fixtures.length === 3), { timeout: T(5000) });
+  // Anordnung für RGB-Muster: alle in eine Reihe
+  await page.waitForSelector('#grRow', { timeout: T(3000) });
+  await page.$eval('#grEdit details.grgrid', (d) => { d.open = true; });
+  await page.$eval('#grRow', (b) => b.click());
+  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => { const x = g.find((y) => y.name === 'Altarraum'); return x.rows === 1 && x.columns === x.grid.length; }), { timeout: T(5000), polling: 300 });
+  await page.waitForFunction(() => document.querySelectorAll('#grEdit .grtable tr').length === 1, { timeout: T(3000) });
   await page.click('#areas button[data-area="play"]');
 });
 

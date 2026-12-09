@@ -288,13 +288,35 @@ export function mountSetup(ctx) {
   function renderGroup() {
     const el = $('#grEdit');
     // nur neu zeichnen, wenn sich Gruppe, Name oder Mitglieder geändert haben (sonst gehen schnelle Klicks verloren)
-    const key = group ? JSON.stringify([group.id, group.name, [...group.fixtures].sort(), fixtures.map((f) => f.id + f.name)]) : '';
+    const key = group ? JSON.stringify([group.id, group.name, [...group.fixtures].sort(), fixtures.map((f) => f.id + f.name), group.grid]) : '';
     if (key && key === renderedGroup && el.querySelector('.grfx')) return;
     renderedGroup = key;
     if (!group) { el.innerHTML = '<p class="muted">Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.</p>'; return; }
     el.innerHTML = `<div class="row"><input id="grName" value="${esc(group.name)}" aria-label="Name der Gruppe" maxlength="60"><button id="grDel" class="danger">Löschen</button></div>
       <p class="muted small">Lampen der Gruppe (antippen zum Hinzufügen/Entfernen):</p>
-      <div class="grfx">${fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${group.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></label>`).join('')}</div>`;
+      <div class="grfx">${fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${group.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></label>`).join('')}</div>
+      ${gridHtml(group)}`;
+  }
+  // Raster (für RGB-Muster): Köpfe in Spalten/Zeilen, nach Adresse sortiert, optional als Schlangenlinie
+  function gridHtml(g) {
+    const name = (fid) => fixtures.find((f) => f.id === fid)?.name || '?';
+    const cells = new Map((g.grid || []).map(([x, y, fid, h]) => [`${x}:${y}`, [fid, h]]));
+    let rows = '';
+    for (let y = 0; y < Math.min(g.rows || 0, 32); y++) {
+      rows += '<tr>';
+      for (let x = 0; x < Math.min(g.columns || 0, 64); x++) {
+        const c = cells.get(`${x}:${y}`);
+        rows += c ? `<td title="${esc(name(c[0]))} · Kopf ${c[1] + 1}">${esc(name(c[0]).slice(0, 10))}${c[1] ? ' ·' + (c[1] + 1) : ''}</td>` : '<td class="empty"></td>';
+      }
+      rows += '</tr>';
+    }
+    return `<details class="grgrid" ${g.columns > 1 ? 'open' : ''}><summary>Anordnung für RGB-Muster (${g.columns || 0} × ${g.rows || 0})</summary>
+      <p class="muted small">Wie die Lampen nebeneinander hängen – danach laufen Lauflichter und Muster. Nach Adresse sortiert.</p>
+      <div class="row"><label>Spalten <input id="grCols" type="number" min="1" max="1024" value="${g.columns || 1}" class="tiny"></label>
+        <label><input id="grSnake" type="checkbox"> Schlangenlinie (jede 2. Reihe rückwärts)</label>
+        <button id="grLayout">Anordnen</button>
+        <button id="grRow" title="alle in eine Reihe">eine Reihe</button></div>
+      <div class="gridwrap"><table class="grtable">${rows}</table></div></details>`;
   }
   $('#grList').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-gid]'); if (!b) return;
@@ -321,6 +343,13 @@ export function mountSetup(ctx) {
     loadGroups(false); // eigene Änderung: Auswahl nicht neu zeichnen (sonst gehen schnelle Klicks verloren)
   });
   $('#grEdit').addEventListener('click', async (e) => {
+    if ((e.target.id === 'grLayout' || e.target.id === 'grRow') && group) {
+      const n = (group.grid || []).length || group.fixtures.length;
+      const columns = e.target.id === 'grRow' ? Math.max(1, n) : Number($('#grCols').value) || 1;
+      try { group = await api.call('group.layout', { id: group.id, columns, snake: e.target.id === 'grLayout' && $('#grSnake').checked }); renderedGroup = ''; renderGroup(); }
+      catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
     if (e.target.id !== 'grDel' || !group) return;
     if (!confirm(`Gruppe „${group.name}“ löschen? Die Lampen bleiben erhalten.`)) return;
     try { await api.call('group.delete', { id: group.id }); group = null; } catch (err) { banner(err.message, 'bad'); }

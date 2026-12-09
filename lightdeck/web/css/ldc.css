@@ -494,3 +494,10 @@ b.bad { color: var(--bad, #e05050); }
 .inmap .led { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: #333; vertical-align: middle; margin-left: 4px; }
 .inmap .led.on { background: #ff4d4d; box-shadow: 0 0 6px #ff4d4d; }
 #ioRows select.prof { margin-top: 4px; max-width: 220px; }
+
+/* Gruppen: Raster */
+.grgrid { margin-top: 12px; } .grgrid summary { cursor: pointer; font-weight: 600; }
+.gridwrap { overflow-x: auto; }
+.grtable { border-collapse: collapse; margin-top: 6px; }
+.grtable td { border: 1px solid #2a2f3a; padding: 4px 6px; font-size: 11px; min-width: 48px; text-align: center; background: #151a24; white-space: nowrap; }
+.grtable td.empty { background: transparent; }
