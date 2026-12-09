@@ -10,6 +10,9 @@
 export function mountGroupGrid(ctx, box, opts = {}) {
   const { api, st, esc, banner } = ctx;
   let group = null, fixtures = [], colors = new Map(), timer = null, drag = null, rendered = '';
+  // auf/zu merken (je Einsatzort, auch über Neuzeichnen und Neuladen hinweg) – Standard: offen
+  const OPEN_PREF = 'ldc.grid.' + (opts.title || 'gruppe');
+  let isOpen = localStorage.getItem(OPEN_PREF) !== 'zu';
 
   const name = (fid) => fixtures.find((f) => f.id === fid)?.name || '?';
   function render() {
@@ -17,7 +20,7 @@ export function mountGroupGrid(ctx, box, opts = {}) {
     const key = JSON.stringify([group.id, group.columns, group.rows, group.grid, fixtures.length]);
     if (key === rendered && box.querySelector('.grtable')) { paint(); return; }
     rendered = key;
-    const open = box.querySelector('details.grgrid')?.open ?? (opts.open ?? group.columns > 1);
+    const open = isOpen;
     const cells = new Map((group.grid || []).map(([x, y, fid, h]) => [`${x}:${y}`, [fid, h]]));
     let rows = '';
     for (let y = 0; y < Math.min(group.rows || 0, 32); y++) {
@@ -81,7 +84,11 @@ export function mountGroupGrid(ctx, box, opts = {}) {
     if (k === 'room') { const r = roomCells(); if (!r) { banner('Nicht alle Lampen der Gruppe haben einen Platz im Raum.', 'bad'); return; } await send(r); }
     if (k === 'addrow') await send({ cells: group.grid || [], columns: group.columns || 1, rows: (group.rows || 1) + 1 });
   });
-  box.addEventListener('toggle', () => poll(), true);
+  box.addEventListener('toggle', (e) => {
+    if (!e.target.matches?.('details.grgrid')) return;
+    isOpen = e.target.open; localStorage.setItem(OPEN_PREF, isOpen ? 'auf' : 'zu');
+    poll();
+  }, true);
   // Ziehen im Raster (Maus und Finger)
   box.addEventListener('pointerdown', (e) => {
     const td = e.target.closest('.grtable td[data-fid]'); if (!td || !group || !api.can('technician')) return;

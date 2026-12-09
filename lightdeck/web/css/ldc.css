@@ -587,3 +587,33 @@ body.editing #pads .pad, body.editing #pads .plabel { touch-action: none; }
 .solist { list-style: none; padding: 0; margin: 6px 0; display: flex; flex-direction: column; gap: 4px; max-height: 40vh; overflow: auto; }
 .solist li { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border: 1px solid #2a2f3a; border-radius: 8px; }
 .solist li span { flex: 1; } .solist li button { padding: 4px 8px; }
+
+/* --- Durchsicht: Handy-Überläufe und abgeschnittene Elemente --- */
+/* Zweispaltige Seiten (Liste + Editor): Inhalte dürfen die Spalte nicht sprengen (breite Raster, lange Texte) */
+.scgrid > * { min-width: 0; }
+.scedit { min-width: 0; overflow-x: hidden; }
+.grfx input { flex: 0 0 20px; }
+@media (max-width: 640px) {
+  .grfx { grid-template-columns: 1fr; }
+  .grid2 { grid-template-columns: 1fr; }
+  .grid2 .span2 { grid-column: auto; }
+  .sclist { max-height: 26vh; }
+}
+/* Solo-Gruppe und Tempo in „breit“: eine Reihe höher, Solo-Kacheln nebeneinander (seitlich schiebbar) */
+.pad.widget.solo.w, .pad.widget.wtempo.w { grid-row: span 4; }
+.pad.solo.s .wbtns, .pad.solo.w .wbtns { grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr); grid-template-columns: none; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; }
+.pad.solo.s .wbtn.stile, .pad.solo.w .wbtn.stile { min-height: 52px; font-size: 13px; }
+.pad.wtempo.w .wbpm { font-size: 24px; margin: 2px 0; }
+/* Szenen: Gruppen-Zeilen in sauberen Spalten */
+.scgrp { display: grid; grid-template-columns: minmax(140px, 1.2fr) auto minmax(220px, 2fr); gap: 6px 14px; align-items: center; }
+
+
+.scgrp label { display: flex; gap: 8px; align-items: center; }
+.scgrp .lvl input { flex: 1; }
+@media (max-width: 640px) { .scgrp { grid-template-columns: 1fr auto; } .scgrp .lvl { grid-column: 1 / -1; } }
+/* Ein-/Ausgänge: „durchleiten“ unter dem Eingang, sauber ausgerichtet */
+#ioRows td { vertical-align: middle; }
+#ioRows label.small { display: flex; margin-top: 6px; gap: 4px; }
+/* Menü in Abschnitten */
+.menu .mhead { display: block; padding: 10px 14px 2px; font-size: 10px; letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+.menu .mhead:first-child { padding-top: 4px; }

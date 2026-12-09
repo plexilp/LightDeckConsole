@@ -57,7 +57,7 @@ export function mountScenes(ctx) {
     return `<div class="scgroups"><span class="muted small">Gruppen in dieser Szene – Farbe und Helligkeit für alle Lampen der Gruppe:</span>${inScene.map(({ g, ids }) => {
       const sf = simFx(fixtures.find((f) => f.id === ids[0]));
       const col = colorOf(sf, byFx.get(ids[0]) || new Map());
-      return `<div class="scgrp" data-grp="${g.id}"><b>${esc(g.name)}</b> <small class="muted">${ids.length} Lampen</small>
+      return `<div class="scgrp" data-grp="${g.id}"><span><b>${esc(g.name)}</b> <small class="muted">${ids.length} Lampen</small></span>
         <label>Farbe <input type="color" class="grpcolor" value="${col.hex}"></label>
         <label class="lvl">Helligkeit <input type="range" class="grplevel" min="0" max="255" value="${col.level}"><b>${Math.round(col.level / 2.55)} %</b></label></div>`;
     }).join('')}</div>`;
