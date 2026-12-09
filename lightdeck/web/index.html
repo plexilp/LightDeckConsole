@@ -169,6 +169,9 @@
             Ändern dürfen nur Admins. Die Einstellung gilt sofort und wird mit dem Projekt gespeichert.</p>
           <table class="fxtable"><thead><tr><th>Universe</th><th>Name</th><th>Ausgang</th><th>Eingang</th></tr></thead><tbody id="ioRows"></tbody></table>
           <div class="row"><button id="ioAdd" data-role="admin">＋ Universe</button><span class="grow"></span><span id="ioInfo" class="muted small"></span></div>
+          <div class="row gmrow"><b>Master</b> wirkt auf
+            <select id="gmChannel" aria-label="Master wirkt auf"><option value="intensity">nur Helligkeit</option><option value="all">alle Kanäle</option></select>
+            und <select id="gmValue" aria-label="Art des Masters"><option value="reduce">verringert anteilig</option><option value="limit">begrenzt auf den Höchstwert</option></select></div>
           <div id="ioInputs"></div>
         </div>
         <div id="setupGroups" class="sub" hidden>

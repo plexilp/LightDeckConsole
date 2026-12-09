@@ -513,3 +513,5 @@ a.btnlink { display: inline-block; padding: 6px 10px; border: 1px solid #2a2f3a;
 .meter { position: relative; width: 26px; height: 56px; background: #151a24; border-radius: 4px; overflow: hidden; }
 .meter i { position: absolute; left: 0; right: 0; bottom: 0; height: 0; background: linear-gradient(#ff4d4d, var(--accent) 40%, #2fbf71); transition: height .1s; }
 .meter small { position: absolute; bottom: -16px; left: 0; right: 0; text-align: center; font-size: 10px; color: var(--muted); }
+
+.gmrow { gap: 8px; margin-top: 10px; flex-wrap: wrap; }

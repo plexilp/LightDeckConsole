@@ -835,6 +835,11 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.waitForFunction((k) => document.querySelectorAll('#ioRows tr[data-u]').length === k + 1, { timeout: T(5000) }, n);
   await setVal(`#ioRows tr[data-u="${n + 1}"] input.uname`, 'Empore');
   await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].name === 'Empore'), { timeout: T(5000), polling: 300 }, n);
+  // Master: wirkt auf alle Kanäle – und zurück
+  await page.select('#gmChannel', 'all');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.grandMasterChannelMode === 'all'), { timeout: T(5000), polling: 300 });
+  await page.select('#gmChannel', 'intensity');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.grandMasterChannelMode === 'intensity'), { timeout: T(5000), polling: 300 });
   // Art-Net-Ausgang: ⚙ öffnet Ziel-IP/Universe, Änderung landet in QLC+ (nur wenn das Plugin da ist, z. B. im Paket)
   const art = await page.$eval(`#ioRows tr[data-u="${n + 1}"] select.out`, (s) => [...s.options].find((o) => o.value.startsWith('ArtNet\u0000'))?.value);
   if (art) {
@@ -863,6 +868,11 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   dialogAnswer = {};
   await page.$eval('#ioInputs tr[data-key="1:7"] [data-del]', (b) => b.click());
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'inputs' }).then((r) => !r.value), { timeout: T(5000), polling: 300 });
+  // das neue (letzte) Universe wieder entfernen
+  dialogAnswer = { confirm: true };
+  await clickRetry(`#ioRows tr[data-u="${n + 1}"] .unirm`);
+  await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes.length === k), { timeout: T(5000), polling: 300 }, n);
+  dialogAnswer = {};
   await page.click('#areas button[data-area="play"]');
 });
 

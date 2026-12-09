@@ -757,6 +757,16 @@ await step('Ein-/Ausgänge: Universes, Plugins, Ausgang setzen und entfernen, Un
   const add = (await a.call('io.universe.add', { name: 'Empore' })).result;
   assert.deepStrictEqual(add, { universe: n + 1, name: 'Empore' });
   assert.strictEqual((await a.call('io.universe.rename', { universe: n + 1, name: 'Empore links' })).result.name, 'Empore links');
+  // Universe entfernen: nur das letzte, nicht mit Lampen
+  assert.strictEqual((await a.call('io.universe.remove', { universe: 1 })).error.code, 'invalid', 'nicht das erste/mit Lampen');
+  await a.call('io.universe.add', {});
+  assert.strictEqual((await a.call('io.universe.remove', { universe: n + 2 })).result.universes.length, n + 1);
+  // Master: Art und Wirkung (wie die Eigenschaften der Virtuellen Konsole)
+  const gm = (await a.call('engine.grandMaster.mode', { valueMode: 'limit', channelMode: 'all' })).result;
+  assert.deepStrictEqual([gm.grandMasterValueMode, gm.grandMasterChannelMode], ['limit', 'all']);
+  assert.strictEqual((await a.call('engine.grandMaster.mode', { valueMode: 'x' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('project.extra.get', { key: 'grandMaster' })).result.value.valueMode, 'limit', 'im Projekt gespeichert');
+  await a.call('engine.grandMaster.mode', { valueMode: 'reduce', channelMode: 'intensity' });
   // Rechte: Techniker sieht, ändert nicht
   await a.call('auth.pin.set', { role: 'technician', pin: '8888' });
   const t = client(); await t.open; await t.call('auth.login', { pin: '8888' });

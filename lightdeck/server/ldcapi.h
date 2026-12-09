@@ -239,6 +239,7 @@ private:
     QVector<int> m_audioLevels;               ///< 0 = Lautstärke, dann Bänder (0–255)
     QElapsedTimer m_audioLevelsSent;
     void applyAudioTriggers();
+    void applyGrandMasterMode();
     void handleAudioLevels(const QVector<int> &levels, bool smooth);
     void runSchedule(const QJsonObject &schedule);
 };

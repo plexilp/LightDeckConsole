@@ -51,6 +51,7 @@
 #include "chaseraction.h"
 #include "scene.h"
 #include "sequence.h"
+#include "grandmaster.h"
 #include "qlcchannel.h"
 #include "qlcmodifierscache.h"
 #include "channelmodifier.h"
@@ -106,6 +107,8 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
         broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
         if (key.isEmpty() || key == "audioTriggers")
             applyAudioTriggers();
+        if (key.isEmpty() || key == "grandMaster")
+            applyGrandMasterMode();
         if (key.isEmpty() || key == "inputs")
         {
             m_feedbackLast.clear();   // neue Zuordnungen: Rückmeldung einmal vollständig senden
@@ -475,7 +478,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
-        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator },
+        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator }, { "engine.grandMaster.mode", Technician },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
@@ -484,7 +487,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
-        { "io.get", Technician }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
+        { "io.get", Technician }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician },
@@ -502,12 +505,12 @@ QStringList LdcApi::methodNames() const
                         "group.list", "group.create", "group.update", "group.layout", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
-                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set",
+                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
-                        "io.get", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
+                        "io.get", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set", "project.autosave.set" };
 }
@@ -790,6 +793,18 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         m_doc->inputOutputMap()->setBlackout(params.value("on").toBool());
         return engineState();
     }
+    if (method == "engine.grandMaster.mode")
+    {
+        // wie in den Eigenschaften der Virtuellen Konsole von QLC+: was der Master dimmt und wie
+        const QString vm = params.value("valueMode").toString(), cm = params.value("channelMode").toString();
+        if ((!vm.isEmpty() && vm != "reduce" && vm != "limit") || (!cm.isEmpty() && cm != "intensity" && cm != "all"))
+            return invalid("\"valueMode\": reduce|limit, \"channelMode\": intensity|all");
+        QJsonObject stored = LdcProjectData::forDoc(m_doc)->value("grandMaster").toObject();
+        if (!vm.isEmpty()) stored.insert("valueMode", vm);
+        if (!cm.isEmpty()) stored.insert("channelMode", cm);
+        LdcProjectData::forDoc(m_doc)->setValue("grandMaster", stored);   // wendet es an (applyGrandMasterMode)
+        return engineState();
+    }
     if (method == "engine.grandMaster.set")
     {
         const int v = params.value("value").toInt(-1);
@@ -1059,7 +1074,9 @@ QJsonObject LdcApi::engineState() const
     for (auto it = l.constBegin(); it != l.constEnd(); ++it)
         levels.insert(it.key(), it.value());
     const QStringList ov = m_levels ? m_levels->overrideKeys() : QStringList();
-    return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) }, { "levels", levels },
+    return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) },
+                        { "grandMasterValueMode", ioMap->grandMasterValueMode() == GrandMaster::Limit ? "limit" : "reduce" },
+                        { "grandMasterChannelMode", ioMap->grandMasterChannelMode() == GrandMaster::AllChannels ? "all" : "intensity" }, { "levels", levels },
                         { "overrides", QJsonArray::fromStringList(ov) } };
 }
 
@@ -1189,6 +1206,15 @@ void LdcApi::slotDocGroupsChanged()
 void LdcApi::slotDocPalettesChanged()
 {
     broadcast("fixtures", "palette.list", QJsonValue::Null);
+}
+
+void LdcApi::applyGrandMasterMode()
+{
+    const QJsonObject g = LdcProjectData::forDoc(m_doc)->value("grandMaster").toObject();
+    InputOutputMap *io = m_doc->inputOutputMap();
+    io->setGrandMasterValueMode(g.value("valueMode").toString() == "limit" ? GrandMaster::Limit : GrandMaster::Reduce);
+    io->setGrandMasterChannelMode(g.value("channelMode").toString() == "all" ? GrandMaster::AllChannels : GrandMaster::Intensity);
+    broadcast("engine", "engine.state", engineState());
 }
 
 void LdcApi::slotShowTime(quint32 ms)
@@ -1634,6 +1660,26 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         m_doc->setModified();
         broadcast("engine", "io.changed", QJsonValue::Null);
         return QJsonObject{ { "universe", u + 1 }, { "name", io->universeNames().value(u) } };
+    }
+    if (method == "io.universe.remove")
+    {
+        // nur das letzte Universe (QLC+ erlaubt keine Lücken) und nur, wenn keine Lampe darauf hängt
+        int u = 0;
+        if (!uniFrom(u))
+            return QJsonValue();
+        if (io->universesCount() < 2)
+            return fail("invalid", "Das einzige Universe kann nicht entfernt werden");
+        if (u != int(io->universesCount()) - 1)
+            return fail("invalid", "Nur das letzte Universe kann entfernt werden");
+        for (const Fixture *fx : m_doc->fixtures())
+            if (int(fx->universe()) == u)
+                return fail("invalid", QStringLiteral("Auf diesem Universe hängt noch „%1“").arg(fx->name()));
+        if (!io->removeUniverse(u))
+            return fail("failed", "Universe konnte nicht entfernt werden");
+        m_doc->setModified();
+        broadcast("engine", "io.changed", QJsonValue::Null);
+        QString ec, em;
+        return dispatchIo("io.get", QJsonObject(), ec, em);
     }
     if (method == "io.universe.rename")
     {

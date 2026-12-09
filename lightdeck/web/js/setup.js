@@ -413,7 +413,16 @@ export function mountSetup(ctx) {
       <label>Priorität <input data-k="priority" type="number" min="0" max="200" value="${esc(p.priority ?? 100)}" ${dis}></label>
       ${mode}</div>`;
   }
-  $('#ioRows').addEventListener('click', (e) => {
+  for (const id of ['#gmChannel', '#gmValue']) $(id).addEventListener('change', async () => {
+    try { await api.call('engine.grandMaster.mode', { channelMode: $('#gmChannel').value, valueMode: $('#gmValue').value }); } catch (err) { banner(err.message, 'bad'); }
+  });
+  $('#ioRows').addEventListener('click', async (e) => {
+    if (e.target.classList.contains('unirm')) {
+      const u = Number(e.target.closest('tr[data-u]').dataset.u);
+      if (!confirm(`Universe ${u} entfernen?`)) return;
+      try { await api.call('io.universe.remove', { universe: u }); } catch (err) { banner(err.message, 'bad'); }
+      loadIo(); return;
+    }
     const b = e.target.closest('.ioNet'); if (!b) return;
     const u = Number(b.closest('tr[data-u]').dataset.u);
     ioOpen = ioOpen === u ? null : u; loadIo();
@@ -423,7 +432,7 @@ export function mountSetup(ctx) {
       io = await api.call('io.get');
       const admin = api.can('admin');
       $('#ioRows').innerHTML = io.universes.map((u) => `<tr data-u="${u.universe}">
-        <td>${u.universe}</td>
+        <td class="nowrap">${u.universe}${admin && io.universes.length > 1 && u.universe === io.universes.length ? ' <button class="unirm small" title="Universe entfernen">✕</button>' : ''}</td>
         <td><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="Name"></td>
         <td><select class="out" ${admin ? '' : 'disabled'} aria-label="Ausgang">${lineOptions('outputs', u.outputs[0])}</select>
           ${netOut(u.outputs[0]) ? `<button class="ioNet small" title="Netzwerk-Einstellungen (IP, Universe)" aria-expanded="${ioOpen === u.universe}">⚙ ${esc(netSummary(u.outputs[0]))}</button>` : ''}</td>
@@ -434,6 +443,9 @@ export function mountSetup(ctx) {
             <input type="checkbox" class="pass" ${u.passthrough ? 'checked' : ''} ${admin ? '' : 'disabled'}> durchleiten</label></td></tr>
         ${ioOpen === u.universe && netOut(u.outputs[0]) ? `<tr class="ioNetRow" data-u="${u.universe}"><td></td><td colspan="3">${netForm(u.outputs[0], admin)}</td></tr>` : ''}`).join('');
       $('#ioInfo').textContent = io.plugins.length ? `${io.plugins.length} Plugins` : 'Keine Ein-/Ausgabe-Plugins gefunden.';
+      const eng = await api.call('engine.get');
+      $('#gmChannel').value = eng.grandMasterChannelMode; $('#gmValue').value = eng.grandMasterValueMode;
+      $('#gmChannel').disabled = $('#gmValue').disabled = !api.can('technician');
     } catch (e) { if (e.code !== 'closed') banner('Ein-/Ausgänge: ' + e.message, 'bad'); }
   }
   $('#ioRows').addEventListener('change', async (e) => {
