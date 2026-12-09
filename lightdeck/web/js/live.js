@@ -197,6 +197,7 @@ function renderLayoutBar() {
   }
   document.body.classList.toggle('editing', st.editing);
   $('#editBar').hidden = !st.editing;
+  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').hidden = !canSetup();
   $('#tSnap').hidden = !canSetup();
@@ -204,6 +205,7 @@ function renderLayoutBar() {
 
 // ------------------------------------------------------------------ Pads
 function buildPads() {
+  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
   renderLayoutBar();
   const box = $('#pads');
   if (!online()) { box.innerHTML = '<div class="empty">Keine Verbindung zu LightDeck Console …</div>'; return; }
@@ -335,11 +337,22 @@ function updatePads() {
   document.body.classList.toggle('is-blackout', st.blackout);
 }
 
-async function trigger(f, on) {
+// Einstellungen der aktuellen Seite (Bearbeiten-Leiste): nur eine Szene an, Überblendzeit
+function pageOpts() { const l = curLayout(), p = curPage(); return (l && p && l.pageOpts?.[p.id]) || {}; }
+async function trigger(f, on, opts = pageOpts()) {
   if (!canOperate()) { askLogin(); return; }
   try {
     st.running[f.qlcFid] = on; updatePads(); // sofort anzeigen, das Ereignis bestätigt
-    await api.call(on ? 'function.start' : 'function.stop', { id: f.qlcFid });
+    const fade = Number.isFinite(opts.fade) ? { fadeIn: opts.fade, fadeOut: opts.fade } : {};
+    await api.call(on ? 'function.start' : 'function.stop', { id: f.qlcFid, ...(on ? fade : {}) });
+    // „nur eine an“: erst die neue starten, dann die anderen Szenen dieser Seite ausschalten (kein dunkler Moment)
+    if (on && opts.solo) {
+      for (const it of curPage()?.items || []) {
+        const o = it.type === 'fn' && fnById(it.fn);
+        if (o && o !== f && st.running[o.qlcFid]) { st.running[o.qlcFid] = false; api.call('function.stop', { id: o.qlcFid }).catch(() => {}); }
+      }
+      updatePads();
+    }
   } catch (e) { banner(e.message, 'bad'); }
 }
 
@@ -404,6 +417,16 @@ $('#tEdit').onclick = () => {
   }
   st.editing = !st.editing; buildPads();
 };
+// Seiten-Einstellungen in der Bearbeiten-Leiste
+for (const id of ['#pgSolo', '#pgFade']) $(id).addEventListener('change', () => {
+  const l = curLayout(), p = curPage(); if (!l || !p) return;
+  const o = { ...(l.pageOpts?.[p.id] || {}) };
+  if ($('#pgSolo').checked) o.solo = true; else delete o.solo;
+  if ($('#pgFade').value === '') delete o.fade; else o.fade = Number($('#pgFade').value);
+  l.pageOpts = { ...(l.pageOpts || {}) };
+  if (Object.keys(o).length) l.pageOpts[p.id] = o; else delete l.pageOpts[p.id];
+  saveLayouts();
+});
 $('#editBar').addEventListener('click', (e) => {
   const a = e.target.closest('button[data-e]')?.dataset.e;
   const l = curLayout(), pg = curPage();
@@ -476,7 +499,8 @@ $('#itLeft').onclick = () => moveEdit(-1, '#dlgItem'); $('#itRight').onclick = (
 $('#lbLeft').onclick = () => moveEdit(-1, '#dlgLabel'); $('#lbRight').onclick = () => moveEdit(1, '#dlgLabel'); $('#lbDel').onclick = () => delEdit('#dlgLabel');
 // Fader bearbeiten
 function openFader(it) {
-  $('#fdKind').innerHTML = Object.entries(FADER_KINDS).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); $('#fdKind').value = it.kind;
+  const kindLabel = { level: 'Helligkeit (Dimmer) von Lampen/Gruppen – z. B. damit Farben sichtbar werden' };
+  $('#fdKind').innerHTML = Object.entries(FADER_KINDS).map(([k, v]) => `<option value="${k}">${kindLabel[k] || v}</option>`).join(''); $('#fdKind').value = it.kind;
   $('#fdFn').innerHTML = st.show.functions.map((f) => `<option value="${f.id}">${esc(f.name)} (${KIND[f.type]})</option>`).join(''); if (fnById(it.fn)) $('#fdFn').value = it.fn;
   $('#fdFx').innerHTML = st.show.fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${it.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small>U${f.universe}·${f.address}</small></label>`).join('');
   $('#fdGroups').innerHTML = (st.show.groups || []).map((g) => `<label><input type="checkbox" value="${g.id}" ${(it.groups || []).includes(g.id) ? 'checked' : ''}> ${esc(g.name)} <small>${g.fixtures.length} Lampen</small></label>`).join('') || '<p class="muted small">Keine Gruppen im Projekt.</p>';

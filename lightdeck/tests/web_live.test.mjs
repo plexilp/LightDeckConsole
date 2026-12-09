@@ -881,12 +881,23 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down();
   await page.mouse.move(to.x + 10, to.y + to.height / 2, { steps: 8 }); await page.mouse.up();
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyK').pages[0].items[0].id === 'kBo'), { timeout: T(5000), polling: 300 });
+  // Seiten-Einstellungen: „nur eine an“ und Überblenden 0,5 s
+  await page.$eval('#pgSolo', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.select('#pgFade', '500');
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => { const o = r.value.find((l) => l.id === 'lyK').pageOpts?.pgK; return o?.solo === true && o.fade === 500; }), { timeout: T(5000), polling: 300 });
   // einfaches Antippen öffnet weiterhin den Dialog
   await page.click('.pad[data-item="kFn2"]');
   await page.waitForSelector('#dlgItem[open]', { timeout: T(3000) });
   await page.$eval('#dlgItem button[value="cancel"]', (b) => b.click());
   await page.click('#tEdit');
   await page.waitForFunction(() => !document.body.classList.contains('editing'), { timeout: T(3000) });
+  // „nur eine an“: zweite Szene einschalten → die erste geht aus
+  const q1 = await page.evaluate((i) => window.ldc.st.show.functions.find((f) => f.id === i).qlcFid, ids[1]);
+  await clickRetry('.pad[data-item="kFn"]');
+  await page.waitForFunction((q) => window.ldc.api.call('function.get', { id: q }).then((x) => x.running), { timeout: T(5000), polling: 200 }, q0);
+  await clickRetry('.pad[data-item="kFn2"]');
+  await page.waitForFunction((a, b) => Promise.all([a, b].map((q) => window.ldc.api.call('function.get', { id: q }))).then(([x, y]) => !x.running && y.running), { timeout: T(6000), polling: 200 }, q0, q1);
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   // Taste bleibt im gespeicherten Layout (auch nachdem Submaster & Co. das Layout erneut gespeichert haben)
   await sleep(2000);
   assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => JSON.stringify(r.value.find((l) => l.id === 'lyK').keys))), '{"kFn":"k"}');

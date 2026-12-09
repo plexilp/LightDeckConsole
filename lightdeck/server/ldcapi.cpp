@@ -664,7 +664,14 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         if (method == "function.stop")
             start = false;
         if (start && !f->isRunning())
-            f->start(m_doc->masterTimer(), FunctionParent::master());
+        {
+            // optional eigene Überblendzeit (ms), wie „Fade“ beim Starten in QLC+; gilt auch für das spätere Ausblenden
+            auto ms = [&](const char *k) -> uint {
+                const QJsonValue v = params.value(k);
+                return v.isDouble() ? uint(qBound(0.0, v.toDouble(), 600000.0)) : Function::defaultSpeed();
+            };
+            f->start(m_doc->masterTimer(), FunctionParent::master(), 0, ms("fadeIn"), ms("fadeOut"));
+        }
         else if (!start && f->isRunning())
             f->stop(FunctionParent::master());
         return QJsonObject{ { "id", qint64(f->id()) }, { "running", start } };

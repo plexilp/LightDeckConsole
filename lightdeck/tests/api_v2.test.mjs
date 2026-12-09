@@ -709,6 +709,25 @@ await step('Update: neue Fassung erkennen (build.json im Release) und über den 
   } finally { srv.close(); }
 });
 
+await step('Überblenden beim Starten (fadeIn/fadeOut wie in QLC+): Szene blendet in 2 s ein und wieder aus', async () => {
+  const ch0 = async () => (await a.call('universe.values', { universe: 1 })).result.values[0];
+  await a.call('function.stopAll'); await sleep(300);
+  await a.call('function.start', { id: 0, fadeIn: 2000, fadeOut: 2000 }); await sleep(700);
+  const mid = await ch0();
+  assert.ok(mid > 0 && mid < 255, 'während des Einblendens: ' + mid);
+  await sleep(1800);
+  assert.strictEqual(await ch0(), 255, 'nach 2 s ganz an');
+  await a.call('function.stop', { id: 0 }); await sleep(700);
+  const out = await ch0();
+  assert.ok(out > 0 && out < 255, 'während des Ausblendens: ' + out);
+  await sleep(1800);
+  assert.strictEqual(await ch0(), 0, 'nach 2 s aus');
+  // ohne Angabe wie bisher (Zeiten der Szene, hier 0)
+  await a.call('function.start', { id: 0 }); await sleep(300);
+  assert.strictEqual(await ch0(), 255);
+  await a.call('function.stopAll'); await sleep(300);
+});
+
 await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schritt, läuft in QLC+, Rückgängig', async () => {
   await a.call('function.start', { id: 0 }); await sleep(400);   // „Rot“ an → erster Schritt übernimmt die Ausgabe
   const before = (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);

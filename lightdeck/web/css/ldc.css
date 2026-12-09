@@ -566,3 +566,6 @@ body.editing #pads .pad, body.editing #pads .plabel { touch-action: none; }
 #pads .droptarget.after { box-shadow: inset -4px 0 0 var(--accent); }
 #pads .plabel.droptarget { box-shadow: inset 0 3px 0 var(--accent); }
 #pads .plabel.droptarget.after { box-shadow: inset 0 -3px 0 var(--accent); }
+
+.editbar .pageopt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.editbar .pageopt select { padding: 4px 6px; }

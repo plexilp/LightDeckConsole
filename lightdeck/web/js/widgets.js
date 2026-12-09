@@ -76,6 +76,18 @@ export function normLayouts(list, simNormalize) {
       if (items.has(id) && key.length === 1 && !RESERVED_KEYS.includes(key)) keys[id] = key;
     }
     if (Object.keys(keys).length) l.keys = keys;
+    // Seiten-Einstellungen: nur eine Szene an (Solo) und Überblendzeit (ms) – je Seiten-ID
+    const po = (Array.isArray(list) ? list : []).find((x) => x?.id === l.id)?.pageOpts;
+    const pages = new Set(l.pages.map((p) => p.id));
+    const opts = {};
+    for (const [id, o] of Object.entries(po && typeof po === 'object' ? po : {})) {
+      if (!pages.has(id) || !o || typeof o !== 'object') continue;
+      const e = {};
+      if (o.solo === true) e.solo = true;
+      if (Number.isFinite(Number(o.fade)) && o.fade !== null && o.fade !== '') e.fade = Math.max(0, Math.min(600000, Number(o.fade)));
+      if (Object.keys(e).length) opts[id] = e;
+    }
+    if (Object.keys(opts).length) l.pageOpts = opts;
   }
   return out;
 }
