@@ -6,10 +6,10 @@ Für echtes Licht gehört LightDeck auf einen Raspberry Pi oder PC mit DMX-Adapt
 GitHub baut nach jedem erfolgreichen Test ein fertiges Image: `ghcr.io/plexilp/lightdeckconsole:entwicklungsstand`
 (neueste getestete Fassung) bzw. `:stabil` (freigegebene Fassung). Der Server muss also nichts selbst kompilieren.
 
-## 1. Einmalig: Image öffentlich machen
+## 1. Image
 
-Neue Images auf GitHub sind zuerst privat. Auf GitHub unter **Packages › lightdeckconsole › Package settings ›
-Change visibility › Public** umstellen. (Alternativ in Portainer unter Registries die GitHub-Anmeldung hinterlegen.)
+Das Image ist öffentlich, Portainer braucht keine Anmeldung bei GitHub. (Sollte das Herunterladen trotzdem mit
+„unauthorized“ scheitern: auf GitHub unter Packages › lightdeckconsole › Package settings die Sichtbarkeit prüfen.)
 
 ## 2. Port festlegen
 
