@@ -66,6 +66,17 @@ const selectRetry = async (sel, value, done, tries = 3) => {
     try { await page.waitForFunction(done, { timeout: T(3000), polling: 200 }); return; } catch (e) { if (i >= tries) throw e; }
   }
 };
+// Rechtsklick auf ein Element, das gerade neu gezeichnet werden kann: erneut versuchen, bis das Kontextmenü offen ist
+const rightClickRetry = async (sel, tries = 5) => {
+  for (let i = 1; ; i++) {
+    try {
+      await page.waitForSelector(sel, { timeout: T(3000) });
+      await page.click(sel, { button: 'right' });
+      await page.waitForSelector('#ctxMenu:not([hidden])', { timeout: T(1500) });
+      return;
+    } catch (e) { if (i >= tries) throw e; await sleep(200); }
+  }
+};
 const clickRetry = async (sel, tries = 5) => {
   for (let i = 1; ; i++) {
     try { await page.waitForSelector(sel, { timeout: T(3000) }); await page.click(sel); return; } catch (e) {
@@ -838,23 +849,23 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   await page.waitForSelector('.pad[data-item="kFn"]', { timeout: T(5000) });
   const q0 = await page.evaluate((i) => window.ldc.st.show.functions.find((f) => f.id === i).qlcFid, ids[0]);
   // Rechtsklick → Kontextmenü → Taste zuweisen (Prompt) → Taste drücken schaltet die Szene in QLC+
-  await page.click('.pad[data-item="kFn"]', { button: 'right' });
+  await rightClickRetry('.pad[data-item="kFn"]');
   await page.waitForSelector('#ctxMenu:not([hidden]) button[data-ctx="key"]', { timeout: T(3000) });
   assert.ok(await page.$('#ctxMenu button[data-ctx="edit"]'), 'Bearbeiten im Menü');
   dialogAnswer = { prompt: 'k' };
-  await page.click('#ctxMenu button[data-ctx="key"]');
+  await page.$eval('#ctxMenu button[data-ctx="key"]', (b) => b.click());
   await page.waitForSelector('.pad[data-item="kFn"] kbd.padkey', { timeout: T(5000) });
   dialogAnswer = {};
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyK')?.keys?.kFn === 'k'), { timeout: T(5000), polling: 300 });
   await page.keyboard.press('k');
   await page.waitForFunction((q) => window.ldc.api.call('function.get', { id: q }).then((x) => x.running), { timeout: T(5000), polling: 200 }, q0);
   // Kontextmenü › Bearbeiten öffnet den Dialog des Elements
-  await page.click('.pad[data-item="kFn"]', { button: 'right' });
-  await page.click('#ctxMenu button[data-ctx="edit"]');
+  await rightClickRetry('.pad[data-item="kFn"]');
+  await page.$eval('#ctxMenu button[data-ctx="edit"]', (b) => b.click());
   await page.waitForSelector('#dlgItem[open]', { timeout: T(3000) });
   await page.$eval('#dlgItem button[value="cancel"]', (b) => b.click());
   // Escape schließt das Menü
-  await page.click('.pad[data-item="kFn2"]', { button: 'right' });
+  await rightClickRetry('.pad[data-item="kFn2"]');
   await page.waitForSelector('#ctxMenu:not([hidden])', { timeout: T(3000) });
   await page.keyboard.press('Escape');
   await page.waitForFunction(() => document.querySelector('#ctxMenu').hidden, { timeout: T(3000) });

@@ -25,7 +25,8 @@ export function mountInputs(ctx) {
     <table class="fxtable inmap"><thead><tr><th>Eingang</th><th>macht</th><th>Funktion</th><th></th></tr></thead><tbody data-rows></tbody></table>
     <div class="row"><button type="button" data-learn class="primary">＋ Zuordnung</button><span class="grow"></span><span class="muted small" data-state></span></div>`;
   const rows = box.querySelector('[data-rows]');
-  let map = [], fns = [], learning = false, names = {};   // names: "U:K" → Name aus dem Eingangsprofil
+  let map = [], fns = [], learning = false, names = {};
+  const leds = new Map();   // "U:K" → zuletzt gemeldete Rückmeldung (bleibt beim Neuzeichnen erhalten)   // names: "U:K" → Name aus dem Eingangsprofil
   const nameOf = (u, ch) => names[`${u}:${ch}`] || '';
 
   const fnOpts = (kind, sel) => fns.filter((f) => kind === 'cue' ? ['Chaser', 'Sequence'].includes(f.type) : true)
@@ -36,7 +37,7 @@ export function mountInputs(ctx) {
       return `<tr data-i="${i}" data-key="${m.universe}:${m.channel}">
         <td class="nowrap">U <input class="tiny" type="number" min="1" max="64" data-k="universe" value="${m.universe}" aria-label="Universe">
           Kanal <input class="tiny" type="number" min="1" max="512" data-k="channel" value="${m.channel}" aria-label="Kanal">
-          <span class="led" title="Rückmeldung ans Gerät"></span> <span class="inval muted small"></span>${nameOf(m.universe, m.channel) ? `<br><small class="muted">${esc(nameOf(m.universe, m.channel))}</small>` : ''}</td>
+          <span class="led ${leds.get(`${m.universe}:${m.channel}`) > 0 ? 'on' : ''}" title="Rückmeldung ans Gerät"></span> <span class="inval muted small"></span>${nameOf(m.universe, m.channel) ? `<br><small class="muted">${esc(nameOf(m.universe, m.channel))}</small>` : ''}</td>
         <td><select data-k="action" aria-label="Aktion">${Object.entries(INPUT_ACTIONS).map(([k, v]) => `<option value="${k}" ${k === m.action ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
         <td>${a.fn ? `<select data-k="function" aria-label="Funktion">${fnOpts(a.fn, m.function)}</select>` : '<span class="muted">–</span>'}</td>
         <td class="nowrap"><button type="button" data-test title="ausprobieren (wie Taste drücken)">▶</button><button type="button" data-del class="danger" title="Zuordnung löschen">✕</button></td></tr>`;
@@ -100,6 +101,7 @@ export function mountInputs(ctx) {
     }
   });
   api.on('input.feedback', (d) => {
+    leds.set(`${d.universe}:${d.channel}`, d.value);
     for (const tr of rows.querySelectorAll(`tr[data-key="${d.universe}:${d.channel}"]`)) tr.querySelector('.led')?.classList.toggle('on', d.value > 0);
   });
   api.on('io.changed', () => { if (!box.closest('.sub')?.hidden) load(); });
