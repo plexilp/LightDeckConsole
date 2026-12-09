@@ -493,6 +493,8 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     }
 
     // LightDeck Console: Audio/Video hochladen (POST, Herkunft oben geprüft)
+    if (m_ldcApi && m_ldcApi->handlePresentHttp(req, resp)) // LightDeck Console: Präsentationsprogramme (eigener Schlüssel)
+        return;
     if (m_ldcApi && m_ldcApi->handleMediaHttp(req, resp, ldcIdentity))
         return;
 

@@ -248,6 +248,88 @@ await step('Projekt importieren über API v2 (Admin), Gast darf exportieren, nic
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Wartung: Betriebsstunden zählen, solange eine Lampe leuchtet, zurücksetzen, Wartungsintervall, Warnungen', async () => {
+  const lamp = async () => (await a.call('health.get')).result.lamps.find((l) => l.id === 0);
+  await a.call('function.stopAll'); await sleep(400);
+  const s0 = (await lamp()).seconds;
+  await sleep(1200);
+  assert.ok((await lamp()).seconds - s0 <= 1, 'aus: zählt nicht');
+  await a.call('function.start', { id: 0 }); await sleep(2500);
+  const s1 = (await lamp()).seconds;
+  assert.ok(s1 - s0 >= 1, `an: zählt (${s0} → ${s1})`);
+  await a.call('function.stopAll'); await sleep(400);
+  const r = (await a.call('health.hours.reset', { id: 0 })).result;
+  assert.strictEqual(r.lamps.find((l) => l.id === 0).seconds, 0);
+  assert.strictEqual((await a.call('health.service.set', { hours: 500 })).result.serviceHours, 500);
+  assert.strictEqual((await a.call('health.service.set', { hours: -1 })).error?.code, 'invalid');
+  await a.call('health.service.set', { hours: 0 });
+  // ohne gewählten Ausgang: Hinweis für das Universe mit Lampen
+  const w = (await a.call('health.get')).result.warnings;
+  assert.ok(Array.isArray(w) && w.every((x) => typeof x.text === 'string' && x.kind), JSON.stringify(w));
+});
+
+await step('Präsentation: Lied → Stimmung, Regel auf Folientext, HTTP-Auslöser mit Schlüssel, presentation.event', async () => {
+  const running = async (id) => (await a.call('function.get', { id })).result.running;
+  await a.call('function.stopAll'); await sleep(300);
+  await a.call('project.extra.set', { key: 'songMoods', value: [{ title: 'Großer Gott', function: 0 }] });
+  await a.call('project.extra.set', { key: 'presentation', value: { enabled: true, source: 'http', songMoods: true, fade: 0,
+    rules: [{ when: 'slide', text: 'Segen', action: 'start', function: 1 }] } });
+  const k = (await a.call('presentation.key.get')).result;
+  assert.match(k.key, /^[a-z0-9]{16}$/);
+  const hit = (q) => fetch(`${HTTP}/api/v2/present?${new URLSearchParams(q)}`);
+  assert.strictEqual((await hit({ key: 'falsch', song: 'x' })).status, 403, 'falscher Schlüssel');
+  const r1 = await (await hit({ key: k.key, song: 'Großer Gott, wir loben dich', slide: 'Strophe 1' })).json();
+  assert.strictEqual(r1.ok, true);
+  await sleep(300);
+  assert.strictEqual(await running(0), true, 'Stimmung zum Lied läuft (Titel enthält den gemerkten)');
+  assert.strictEqual(await running(1), false);
+  await hit({ key: k.key, slide: 'Und nun der Segen' }); await sleep(300);
+  assert.strictEqual(await running(1), true, 'Regel „Segen“ startet Funktion 1');
+  const st = (await a.call('presentation.state')).result;
+  assert.strictEqual(st.song, 'Großer Gott, wir loben dich');
+  assert.strictEqual(st.mood, 'Rot');
+  // Gast darf nicht auslösen
+  const g = client(); await g.open;
+  assert.strictEqual((await g.call('presentation.event', { song: 'x' })).error.code, 'forbidden');
+  await a.call('project.extra.set', { key: 'presentation', value: { enabled: false } });
+  assert.strictEqual((await hit({ key: k.key, song: 'y' })).status, 409, 'aus: abgelehnt');
+  await a.call('function.stopAll'); await sleep(300);
+});
+
+await step('Planer: ChurchTools-Termine und Ablauf holen (Token bleibt im Gerät), Prüfungen', async () => {
+  const http = await import('node:http');
+  let auth = '';
+  const srv = http.createServer((req, res) => {
+    auth = req.headers.authorization || '';
+    res.setHeader('Content-Type', 'application/json');
+    if (auth !== 'Login geheim123') { res.statusCode = 401; res.end('{}'); return; }
+    if (req.url.startsWith('/api/events?')) res.end(JSON.stringify({ data: [{ id: 42, name: 'Gottesdienst', startDate: '2026-12-13T09:30:00Z' }] }));
+    else if (req.url === '/api/events/42/agenda') res.end(JSON.stringify({ data: { items: [
+      { type: 'header', title: 'Beginn' }, { type: 'song', title: 'Lied', song: { title: 'Großer Gott' } }, { type: 'normal', title: 'Predigt', note: 'Pastor' }] } }));
+    else { res.statusCode = 404; res.end('{}'); }
+  });
+  await new Promise((r) => srv.listen(0, '127.0.0.1', r));
+  const url = `http://127.0.0.1:${srv.address().port}`;
+  try {
+    assert.strictEqual((await a.call('planner.churchtools.settings.set', { url: 'ftp://x' })).error.code, 'invalid');
+    const s = (await a.call('planner.churchtools.settings.set', { url: url + '/', token: 'geheim123' })).result;
+    assert.deepStrictEqual(s, { url, hasToken: true }, 'Token wird nicht zurückgegeben');
+    assert.deepStrictEqual((await a.call('planner.churchtools.settings.get')).result, { url, hasToken: true });
+    const ev = (await a.call('planner.churchtools.events')).result;
+    assert.deepStrictEqual(ev, [{ id: 42, name: 'Gottesdienst', start: '2026-12-13T09:30:00Z' }]);
+    assert.strictEqual(auth, 'Login geheim123');
+    const items = (await a.call('planner.churchtools.agenda', { event: 42 })).result;
+    assert.deepStrictEqual(items.map((x) => [x.title, x.type]), [['Beginn', 'header'], ['Großer Gott', 'song'], ['Predigt', 'item']]);
+    await a.call('planner.churchtools.settings.set', { url, token: 'falsch' });
+    assert.strictEqual((await a.call('planner.churchtools.events')).error.code, 'forbidden', 'falscher Token');
+    const g = client(); await g.open;
+    assert.strictEqual((await g.call('planner.churchtools.events')).error.code, 'forbidden', 'Gast nicht');
+  } finally {
+    await a.call('planner.churchtools.settings.set', { url: '', token: '' });
+    srv.close();
+  }
+});
+
 await step('Ablauf (Cue-Liste): Weiter, Zurück, Sprung, Notizen, Ereignis cue.state', async () => {
   const chaser = `  <Function ID="2" Type="Chaser" Name="Gottesdienst-Ablauf"><Speed FadeIn="0" FadeOut="0" Duration="4294967294"/>
    <Direction>Forward</Direction><RunOrder>SingleShot</RunOrder><SpeedModes FadeIn="Default" FadeOut="Default" Duration="Common"/>
@@ -760,6 +842,9 @@ await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schri
   assert.deepStrictEqual((await a.call('cue.get', { id: sq.id })).result.steps.length, 1, 'Rückgängig: wieder ein Schritt');
   assert.strictEqual((await a.call('sequence.create', { name: 'Seq Test' })).error.code, 'invalid', 'Name doppelt');
   assert.strictEqual((await a.call('sequence.create', { name: 'Leer', fixtures: [99] })).error.code, 'invalid');
+  // löschen nimmt die versteckte Werte-Szene mit
+  await a.call('function.delete', { id: sq.id }); await sleep(300);
+  assert.strictEqual((await a.call('function.get', { id: sq.scene })).error?.code, 'notfound', 'Werte-Szene mit gelöscht');
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 

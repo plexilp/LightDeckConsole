@@ -132,6 +132,16 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     m_autosaveTimer.setInterval(qEnvironmentVariableIsSet("LDC_AUTOSAVE_TICK_MS") ? qEnvironmentVariableIntValue("LDC_AUTOSAVE_TICK_MS") : 60000);
     connect(&m_autosaveTimer, &QTimer::timeout, this, &LdcApi::autosaveTick);
     m_autosaveTimer.start();
+    // Wartung: Betriebsstunden und Warnungen alle 2 s (LDC_HEALTH_TICK_MS für Tests)
+    loadLampHours();
+    m_healthTimer.setInterval(qEnvironmentVariableIsSet("LDC_HEALTH_TICK_MS") ? qEnvironmentVariableIntValue("LDC_HEALTH_TICK_MS") : 2000);
+    connect(&m_healthTimer, &QTimer::timeout, this, &LdcApi::healthTick);
+    m_healthTimer.start();
+    // Präsentation abfragen (OpenLP/ProPresenter), nur wenn eingeschaltet
+    m_presentState = QJsonObject{ { "connected", false } };
+    m_presentTimer.setInterval(700);
+    connect(&m_presentTimer, &QTimer::timeout, this, &LdcApi::presentTick);
+    m_presentTimer.start();
     // Zeitpläne: alle 15 s prüfen (LDC_SCHEDULE_TICK_MS für Tests)
     m_scheduleTimer.setInterval(qEnvironmentVariableIsSet("LDC_SCHEDULE_TICK_MS") ? qEnvironmentVariableIntValue("LDC_SCHEDULE_TICK_MS") : 15000);
     connect(&m_scheduleTimer, &QTimer::timeout, this, &LdcApi::scheduleTick);
@@ -440,6 +450,9 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
     else
     {
         const QString detail = logged(method) ? logDetail(method, params) : QString(); // vor dem Löschen (Namen)
+        // Antworten, die erst später kommen (Abfrage bei ChurchTools)
+        if (startAsync(conn, id, method, params))
+            return;
         result = dispatch(it.value(), method, params, errCode, errMsg);
         if (logged(method) && method != "auth.login")
             m_log.add(it.value().user, roleName(it.value().role), it.value().remoteAddr, method, detail, errMsg);
@@ -497,6 +510,9 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician },
+        { "health.get", Guest }, { "health.hours.reset", Technician }, { "health.service.set", Technician },
+        { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
+        { "planner.churchtools.settings.get", Technician }, { "planner.churchtools.settings.set", Admin }, { "planner.churchtools.events", Technician }, { "planner.churchtools.agenda", Technician },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
 }
@@ -518,7 +534,9 @@ QStringList LdcApi::methodNames() const
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
-                        "project.extra.get", "project.extra.set", "project.autosave.set" };
+                        "project.extra.get", "project.extra.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
+                        "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
+                        "planner.churchtools.events", "planner.churchtools.agenda" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -873,6 +891,10 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchMatrix(method, params, errCode, errMsg);
     if (method.startsWith("io.") || method == "input.simulate")
         return dispatchIo(method, params, errCode, errMsg);
+    if (method.startsWith("health."))
+        return dispatchHealth(method, params, errCode, errMsg);
+    if (method.startsWith("presentation.") || method.startsWith("planner."))
+        return dispatchPresent(method, params, errCode, errMsg);
     static const QSet<QString> projectMethods = { "project.files.list", "project.save", "project.versions.list", "project.open",
                                                   "project.new", "project.autostart.set", "project.autosave.set" };
     if (projectMethods.contains(method))
@@ -2658,8 +2680,21 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
             return fail("notfound", "Funktion nicht gefunden");
         if (!checkRev(params, id, errCode, errMsg))
             return QJsonValue();
+        QVariantList ids{ id };
+        // LightDeck Console: eine Sequenz nimmt ihre versteckte Szene mit den Schrittwerten mit (sonst bleibt sie als „… (Werte)“ übrig),
+        // sofern keine andere Sequenz dieselbe Szene nutzt
+        if (const Sequence *seq = qobject_cast<const Sequence *>(m_doc->function(id)))
+        {
+            const quint32 bound = seq->boundSceneID();
+            bool shared = false;
+            for (Function *f : m_doc->functions())
+                if (const Sequence *o = qobject_cast<const Sequence *>(f))
+                    shared |= o->id() != id && o->boundSceneID() == bound;
+            if (!shared && m_doc->function(bound) != nullptr)
+                ids.append(bound);
+        }
         QVariantMap res;
-        emit requestAppAction("function.delete", QVariantMap{ { "ids", QVariantList{ id } } }, res);
+        emit requestAppAction("function.delete", QVariantMap{ { "ids", ids } }, res);
         if (m_doc->function(id) != nullptr)
             return fail("failed", "Funktion konnte nicht gelöscht werden");
         return QJsonObject{ { "id", qint64(id) }, { "deleted", true } };

@@ -100,6 +100,8 @@ public:
     bool serveAppFile(QHttpResponse *resp, const QString &reqUrl) const;
     /** POST /api/v2/media (Audio/Video hochladen); false = nicht zuständig (ldcapi_media.cpp) */
     bool handleMediaHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who);
+    /** GET /api/v2/present?key=…&song=…&slide=… (Präsentationsprogramme melden Lied/Folie; ldcapi_present.cpp) */
+    bool handlePresentHttp(QHttpRequest *req, QHttpResponse *resp);
     static QString appDirectory();
 
 signals:
@@ -255,6 +257,32 @@ private:
     void checkForUpdate();
     QJsonValue dispatchUpdate(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     void handleAudioLevels(const QVector<int> &levels, bool smooth);
+    // Wartung und Warnungen (ldcapi_health.cpp)
+    QTimer m_healthTimer;
+    QElapsedTimer m_healthClock;
+    QHash<QString, double> m_lampSeconds;      ///< Lampe (Hersteller|Modell|Name) → Sekunden an
+    bool m_hoursDirty = false;
+    int m_hoursSaveTicks = 0;
+    QJsonArray m_healthWarnings;
+    QString lampKey(const Fixture *fx) const;
+    void loadLampHours();
+    void saveLampHours();
+    void healthTick();
+    QJsonArray healthWarnings() const;
+    QJsonValue dispatchHealth(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    // Präsentation und Planer (ldcapi_present.cpp)
+    QTimer m_presentTimer;
+    class QNetworkAccessManager *m_presentNet = nullptr;
+    bool m_presentBusy = false, m_presentOpenlpV1 = false;
+    QString m_presentSong, m_presentSlide;
+    quint32 m_presentMood = 0xFFFFFFFF;
+    QJsonObject m_presentState;
+    QString presentKey() const;
+    void presentTick();
+    void applyPresentation(const QString &song, const QString &slide);
+    void runPresentAction(const QString &action, qint64 fid, const QString &why);
+    bool startAsync(QHttpConnection *conn, const QJsonValue &id, const QString &method, const QJsonObject &params);
+    QJsonValue dispatchPresent(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     void runSchedule(const QJsonObject &schedule);
 };
 

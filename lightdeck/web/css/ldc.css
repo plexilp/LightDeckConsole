@@ -731,3 +731,31 @@ dialog { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior:
 .pad.widget .wfade { font-size: 10px; color: var(--muted); border: 1px solid #2a2f3a; border-radius: 999px; padding: 0 6px; margin-left: auto; }
 #wdBody .fadepre { display: flex; gap: 4px; flex-wrap: wrap; margin: 4px 0; }
 #wdBody .fadepre button { padding: 4px 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+/* Blind: Szenen vorbereiten, ohne dass es im Raum sichtbar wird */
+.blindsw { display: inline-flex; align-items: center; gap: 4px; padding: 4px 10px; border: 1px solid var(--line); border-radius: 999px; margin-left: auto; cursor: pointer; }
+.scedit.blind { outline: 2px dashed #b48cff; outline-offset: 6px; border-radius: 8px; }
+.blindbar { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 8px 12px; margin: 6px 0; border-radius: 10px; background: #1f1830; border: 1px solid #6b4fb0; }
+.blindbar[hidden] { display: none; } .blindbar .grow { flex: 1; } .blindbar .bl { font-weight: 700; color: #cdb6ff; }
+.blindbar button { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 6px 12px; color: var(--text); }
+.blindbar button.primary { background: #8a63e0; border-color: #8a63e0; color: #fff; font-weight: 700; }
+#scList button.draft::after { content: ' ●'; color: #b48cff; }
+/* Wartung und Warnungen */
+.healthchip { color: #ffcf6b; border-color: #7a5c1c !important; font-weight: 700; }
+.healthchip.bad { color: #fff; background: #8a1f1f !important; border-color: #ff5a5a !important; animation: blink 1.6s infinite; }
+.healthlist { list-style: none; padding: 0; margin: 0 0 10px; display: flex; flex-direction: column; gap: 6px; }
+.healthlist li { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; padding: 8px 10px; border-radius: 8px; border: 1px solid var(--line); background: #151a24; }
+.healthlist li span { flex: 1; min-width: 200px; } .healthlist li.missing { border-color: #ff5a5a; } .healthlist li.off { opacity: .5; }
+.healthlist button { background: var(--panel); border: 1px solid var(--line); border-radius: 8px; padding: 4px 10px; color: var(--text); }
+.hours { margin-top: 12px; } .hours summary { cursor: pointer; font-weight: 600; } .hours tr.due td { color: #ffcf6b; }
+/* Gottesdienst: Planer und Präsentation */
+.plsrc textarea { width: 100%; box-sizing: border-box; min-height: 140px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+.plsrc .ctbox { display: flex; flex-direction: column; gap: 8px; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
+.plsrc .ctbox details label { display: flex; flex-direction: column; gap: 2px; margin: 6px 0; }
+.plrows input[data-t] { width: 100%; min-width: 160px; }
+.plrows tr.skip td { opacity: .5; }
+.bigsw { display: inline-flex; gap: 8px; align-items: center; font-size: 16px; font-weight: 700; margin: 6px 0 10px; }
+.pstate { padding: 8px 12px; border-radius: 10px; border: 1px solid var(--line); margin: 8px 0; }
+.pstate.ok { border-color: #3f9d5a; color: #a9f0bd; } .pstate.bad { border-color: #a05a1e; color: #ffcf6b; } .pstate.off { color: var(--muted); }
+#setupPresent h4 { margin: 16px 0 6px; } #setupPresent code.sel { user-select: all; word-break: break-all; background: #07090d; padding: 2px 6px; border-radius: 6px; }
+input.mid { width: 180px; }
+input.port { width: 90px; }

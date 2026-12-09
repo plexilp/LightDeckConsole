@@ -84,6 +84,7 @@ export function mountScenes(ctx) {
     $('#scList').innerHTML = scenes.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${s.running ? ' <small>· an</small>' : ''}</button></li>`).join('')
       || '<li class="muted small">Noch keine Szenen.</li>';
     $('#scInfo').textContent = `${scenes.length} Szenen`;
+    updateBlindBar();
     if (keep && current && scenes.some((s) => s.id === current.id)) await open(current.id);
     else if (current && !scenes.some((s) => s.id === current.id)) { current = null; renderEdit(); }
   }
@@ -93,6 +94,7 @@ export function mountScenes(ctx) {
       const sc = await api.call('scene.get', { id });
       // eine Antwort, die älter ist als der inzwischen angezeigte Stand (eigene Änderung dazwischen), nicht übernehmen
       if (!(current && current.id === sc.id && Number.isInteger(current.rev) && sc.rev < current.rev)) current = sc;
+      const d = drafts.get(current.id); if (d?.size) patchLocal(current, [...d.values()]);
     } catch (e) { banner(e.message, 'bad'); current = null; }
     for (const b of document.querySelectorAll('#scList button')) b.classList.toggle('on', Number(b.dataset.id) === id);
     renderEdit();
@@ -110,7 +112,9 @@ export function mountScenes(ctx) {
       <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="Name der Szene" maxlength="60">
         <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button>
         <button id="scCapture" title="Die Werte, die gerade an die Lampen dieser Szene gehen (z. B. nach dem Einstellen mit Fadern), übernehmen">⤓ Jetzigen Stand übernehmen</button>
-        <button id="scDup" title="Kopie unter neuem Namen anlegen">⧉ Duplizieren</button><button id="scDel" class="danger">Löschen</button></div>
+        <button id="scDup" title="Kopie unter neuem Namen anlegen">⧉ Duplizieren</button><button id="scDel" class="danger">Löschen</button>
+        <label class="blindsw" title="Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 Blind</label></div>
+      <div id="scBlindBar" class="blindbar" hidden></div>
       <div class="row times"><label>Einblenden <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>Ausblenden <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
       <div class="row"><select id="scAddFx" aria-label="Lampe hinzufügen"><option value="">＋ Lampe in die Szene …</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select>
@@ -130,6 +134,59 @@ export function mountScenes(ctx) {
             return `<label class="${has ? '' : 'unset'}"><span>${esc(chName(fx, ch))}</span><input type="range" min="0" max="255" value="${v}" data-ch="${ch}"><b>${has ? v : '–'}</b></label>`;
           }).join('')}</div></details></section>`;
       }).join('') || '<p class="muted">Diese Szene hat noch keine Lampen. Oben eine Lampe hinzufügen.</p>'}`;
+    updateBlindBar();
+  }
+
+  // „Blind“: Änderungen nur vormerken (je Szene), im Raum ändert sich nichts – erst „Übernehmen“ schickt sie an QLC+
+  let blind = localStorage.getItem('ldc.blind') === '1';
+  const drafts = new Map();   // Szenen-ID -> Map("fixture:channel" -> { fixture, channel, value })
+  /** Werte lokal in eine scene.get-Antwort einrechnen (null = Kanal raus; ohne Kanäle ist die Lampe raus) */
+  function patchLocal(sc, values) {
+    const map = new Map(sc.values.map((v) => [v.fixture + ':' + v.channel, v]));
+    const fx = new Set(sc.fixtures);
+    for (const v of values) {
+      const k = v.fixture + ':' + v.channel;
+      if (v.value === null) map.delete(k); else { map.set(k, { fixture: v.fixture, channel: v.channel, value: v.value }); fx.add(v.fixture); }
+    }
+    const withVals = new Set([...map.values()].map((v) => v.fixture));
+    for (const v of values) if (v.value === null && !withVals.has(v.fixture)) fx.delete(v.fixture);
+    sc.values = [...map.values()]; sc.fixtures = [...fx];
+    return sc;
+  }
+  /** alle Wertänderungen der Szene laufen hierüber */
+  async function setVals(values, withRev = false) {
+    if (blind) {
+      if (!drafts.has(current.id)) drafts.set(current.id, new Map());
+      const d = drafts.get(current.id);
+      for (const v of values) d.set(v.fixture + ':' + v.channel, v);
+      patchLocal(current, values);
+      updateBlindBar();
+      return current;
+    }
+    current = await api.call('scene.values.set', { id: current.id, ...(withRev ? { rev: current.rev } : {}), values });
+    return current;
+  }
+  async function applyDrafts(ids) {
+    let n = 0;
+    for (const id of ids) {
+      const d = drafts.get(id); if (!d?.size) { drafts.delete(id); continue; }
+      const r = await api.call('scene.values.set', { id, values: [...d.values()] });
+      drafts.delete(id); n++;
+      if (current?.id === id) current = r;
+    }
+    return n;
+  }
+  const draftCount = () => [...drafts.values()].filter((d) => d.size).length;
+  function updateBlindBar() {
+    const bar = $('#scBlindBar'); if (!bar) return;
+    const d = current && drafts.get(current.id), n = draftCount();
+    bar.innerHTML = blind || n ? `<span class="bl">🙈 Blind</span><span class="muted small">${d?.size ? `${d.size} Änderungen an dieser Szene vorgemerkt – im Raum unverändert.` : 'Änderungen werden nur vorgemerkt, im Raum bleibt alles, wie es ist.'}</span>
+      <span class="grow"></span>
+      ${d?.size ? '<button id="scBlindApply" class="primary">✓ Übernehmen</button><button id="scBlindDrop">✕ Verwerfen</button>' : ''}
+      ${n > 1 || (n === 1 && !d?.size) ? `<button id="scBlindAll" class="primary">✓ Alle übernehmen (${n} Szenen)</button>` : ''}` : '';
+    bar.hidden = !(blind || n);
+    for (const b of document.querySelectorAll('#scList button[data-id]')) b.classList.toggle('draft', !!drafts.get(Number(b.dataset.id))?.size);
+    $('#scEdit').classList.toggle('blind', blind);
   }
 
   // Werte senden: je Regler höchstens ~10 Befehle pro Sekunde, der letzte Wert kommt immer an
@@ -144,7 +201,7 @@ export function mountScenes(ctx) {
     if (!current || !pending.size) return;
     const values = [...pending.values()]; pending.clear();
     try {
-      current = await api.call('scene.values.set', { id: current.id, rev: current.rev, values });
+      await setVals(values, true);
     } catch (e) {
       if (e.code === 'conflict') { banner('Die Szene wurde gerade woanders geändert – neu geladen.', 'bad'); await open(current.id); }
       else banner(e.message, 'bad');
@@ -175,6 +232,12 @@ export function mountScenes(ctx) {
     queueValue(fx, Number(r.dataset.ch), Number(r.value));
   });
   box.addEventListener('change', async (e) => {
+    if (e.target.id === 'scBlind') {
+      await flush();
+      blind = e.target.checked; localStorage.setItem('ldc.blind', blind ? '1' : '0');
+      if (!blind && draftCount()) banner('Blind aus – vorgemerkte Änderungen bleiben vorgemerkt, bis „Übernehmen“ oder „Verwerfen“.');
+      updateBlindBar(); return;
+    }
     if (e.target.id === 'scName' && current) {
       try { await api.call('function.rename', { id: current.id, name: e.target.value.trim() }); await loadList(); } catch (err) { banner(err.message, 'bad'); e.target.value = current.name; }
     }
@@ -191,7 +254,7 @@ export function mountScenes(ctx) {
         await flush();
         const values = await api.call('palette.values', { id: Number(e.target.value), fixtures: ids });
         if (!values.length) { banner('Diese Lampen haben keine passenden Kanäle für die Palette.', 'bad'); e.target.value = ''; return; }
-        current = await api.call('scene.values.set', { id: current.id, values });
+        await setVals(values);
         renderEdit();
       } catch (err) { banner(err.message, 'bad'); }
       return;
@@ -206,12 +269,12 @@ export function mountScenes(ctx) {
         if (fx && !have.has(id)) for (let ch = 0; ch < fx.channels; ch++) values.push({ fixture: id, channel: ch, value: 0 });
       }
       if (!values.length) { banner('Alle Lampen dieser Gruppe sind schon in der Szene.'); setTimeout(() => banner(''), 2500); renderEdit(); return; }
-      try { await flush(); current = await api.call('scene.values.set', { id: current.id, values }); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      try { await flush(); await setVals(values); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     if (e.target.id === 'scAddFx' && current && e.target.value) {
       const fx = fixtures.find((f) => f.id === Number(e.target.value));
-      try { current = await api.call('scene.values.set', { id: current.id, values: Array.from({ length: fx.channels }, (_, ch) => ({ fixture: fx.id, channel: ch, value: 0 })) }); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      try { await setVals(Array.from({ length: fx.channels }, (_, ch) => ({ fixture: fx.id, channel: ch, value: 0 }))); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
     }
   });
   box.addEventListener('click', async (e) => {
@@ -224,12 +287,27 @@ export function mountScenes(ctx) {
       try { const s = await api.call('scene.create', { name }); current = s; await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
+    if (t.id === 'scBlindAll') {
+      try { await flush(); const n = await applyDrafts([...drafts.keys()]); renderEdit(); await loadList(false); banner(`${n} Szenen übernommen.`); setTimeout(() => banner(''), 2500); }
+      catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
     if (!current) return;
+    if (t.id === 'scBlindApply') {
+      try { await applyDrafts([current.id]); renderEdit(); banner('Übernommen – jetzt im Raum sichtbar (wenn die Szene läuft).'); setTimeout(() => banner(''), 2500); }
+      catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    if (t.id === 'scBlindDrop') {
+      if (!confirm('Vorgemerkte Änderungen an dieser Szene verwerfen?')) return;
+      drafts.delete(current.id); await open(current.id); return;
+    }
     if (t.id === 'scPlay') {
       const running = scenes.find((s) => s.id === current.id)?.running;
       try { await api.call(running ? 'function.stop' : 'function.start', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
+    if (t.id === 'scCapture' && (blind || drafts.get(current.id)?.size)) { banner('Im Blind-Modus erst übernehmen oder verwerfen – „Jetzigen Stand“ schreibt direkt in die Szene.', 'bad'); return; }
     if (t.id === 'scCapture') {
       if (!confirm(`Die aktuellen Werte der ${current.fixtures.length} Lampen in „${current.name}“ übernehmen? (Rückgängig über ☰)`)) return;
       try { current = await api.call('scene.capture', { id: current.id }); renderEdit(); banner('Stand übernommen.'); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
@@ -247,7 +325,7 @@ export function mountScenes(ctx) {
     const rm = t.closest('button[data-rmfx]')?.dataset.rmfx;
     if (rm !== undefined) {
       const fx = fixtures.find((f) => f.id === Number(rm));
-      try { current = await api.call('scene.values.set', { id: current.id, values: Array.from({ length: fx.channels }, (_, ch) => ({ fixture: fx.id, channel: ch, value: null })) }); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      try { await setVals(Array.from({ length: fx.channels }, (_, ch) => ({ fixture: fx.id, channel: ch, value: null }))); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
     }
   });
 

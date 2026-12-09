@@ -122,7 +122,10 @@ export function mountChasers(ctx, kind, box) {
   };
   q('del').onclick = async () => {
     if (!confirm(`„${cue.name}“ löschen?`)) return;
-    try { await api.call('function.delete', { id: cue.id }); wanted = null; cue = null; await load(); } catch (e) { banner(e.message, 'bad'); }
+    try {
+      await api.call('function.delete', { id: cue.id });   // eine Sequenz nimmt ihre versteckte Werte-Szene mit (Server)
+      wanted = null; cue = null; await load();
+    } catch (e) { banner(e.message, 'bad'); }
   };
   q('play').onclick = async () => {
     try { await api.call(running ? 'function.stop' : 'function.start', { id: cue.id }); } catch (e) { banner(e.message, 'bad'); }

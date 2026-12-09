@@ -506,6 +506,63 @@ await step('Einrichten › Geräte › DMX-Plan: Lampe auf einen Kanal ziehen, a
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
 });
 
+await step('Gottesdienst › Planer: Liedliste einfügen, Stimmung je Lied, Ablauf erstellen (Zuordnung wird gemerkt); Präsentation: Seite, Ausprobieren', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.$eval('#setupNav button[data-sub="planner"]', (b) => b.click());
+  await page.waitForSelector('#setupPlanner [data-def] option[value]:not([value=""])', { timeout: T(5000) });
+  const scenes = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Scene').slice(0, 2)));
+  await page.select('#setupPlanner [data-def]', String(scenes[0].id));
+  await page.$eval('#setupPlanner [data-list]', (t) => { t.value = '1. Testlied Eins\nPredigt\n- Testlied Zwei'; });
+  await page.$eval('#setupPlanner [data-fromtext]', (b) => b.click());
+  await page.waitForFunction(() => document.querySelectorAll('#setupPlanner [data-rows] tr[data-i]').length === 3, { timeout: T(3000) });
+  const rows = await page.$$eval('#setupPlanner [data-rows] tr[data-i]', (l) => l.map((tr) => [tr.querySelector('[data-t]').value, tr.querySelector('[data-ty]').value, tr.querySelector('[data-m]').value]));
+  assert.deepStrictEqual(rows.map((r) => [r[0], r[1]]), [['Testlied Eins', 'song'], ['Predigt', 'item'], ['Testlied Zwei', 'song']]);
+  assert.strictEqual(rows[0][2], String(scenes[0].id), 'Lied bekommt die Standard-Stimmung');
+  await page.select('#setupPlanner [data-rows] tr[data-i="2"] [data-m]', String(scenes[1].id));
+  await setVal('#setupPlanner [data-name]', 'Planer-Test');
+  await page.$eval('#setupPlanner [data-create]', (b) => b.click());
+  await page.waitForFunction(() => !document.querySelector('#areaCue').hidden, { timeout: T(5000) });
+  const c = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Planer-Test')));
+  const cue = await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), c.id);
+  assert.deepStrictEqual(cue.steps.map((s) => [s.function, s.note]), [[scenes[0].id, 'Testlied Eins'], [scenes[1].id, 'Testlied Zwei']], 'Predigt ohne Stimmung übersprungen');
+  const moods = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songMoods' }).then((r) => r.value));
+  assert.ok(moods.some((m) => m.title === 'Testlied Zwei' && m.function === scenes[1].id), 'Zuordnung gemerkt');
+  // Präsentation: Seite zeigt die gemerkte Zuordnung; „Ausprobieren“ startet die Stimmung zum Lied
+  await page.click('#areas button[data-area="setup"]');
+  await page.$eval('#setupNav button[data-sub="present"]', (b) => b.click());
+  await page.waitForSelector('#setupPresent [data-moods] tr[data-mo]', { timeout: T(5000) });
+  await page.$eval('#setupPresent [data-c="enabled"]', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.select('#setupPresent [data-c="source"]', 'http');
+  await page.waitForFunction(() => /\/api\/v2\/present\?key=/.test(document.querySelector('#setupPresent [data-srchint]').textContent), { timeout: T(3000) });
+  await page.evaluate(() => window.ldc.api.call('function.stopAll')); await sleep(300);
+  await setVal('#setupPresent [data-tsong]', 'Testlied Zwei');
+  await page.$eval('#setupPresent [data-try]', (b) => b.click());
+  await page.waitForFunction((i) => window.ldc.api.call('function.get', { id: i }).then((x) => x.running), { timeout: T(5000), polling: 200 }, scenes[1].id);
+  await page.waitForFunction(() => /Testlied Zwei/.test(document.querySelector('#setupPresent [data-state]').textContent), { timeout: T(3000) });
+  await page.$eval('#setupPresent [data-c="enabled"]', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.evaluate((i) => Promise.all([window.ldc.api.call('function.stopAll'), window.ldc.api.call('function.delete', { id: i })]), c.id);
+  await page.$eval('#setupNav button[data-sub="patch"]', (b) => b.click());
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Wartung: Betriebsstunden unter Geräte, Hinweis in der Kopfzeile (kein Ausgang) mit Dialog', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await page.$eval('#setupNav button[data-sub="patch"]', (b) => b.click());
+  await page.$eval('#fxHours details', (d) => { d.open = true; d.dispatchEvent(new Event('toggle')); });
+  await page.waitForFunction(() => document.querySelectorAll('#fxHours [data-rows] tr[data-id]').length >= 10, { timeout: T(5000) });
+  assert.match(await page.$eval('#fxHours [data-rows] tr[data-id] td:nth-child(2)', (e) => e.textContent), /\d,\d h/);
+  // ohne gewählten Ausgang: ⚠ in der Kopfzeile, Dialog mit Erklärung, ausblenden merkt sich der Browser
+  await page.waitForSelector('#tHealth:not([hidden])', { timeout: T(8000) });
+  await page.$eval('#tHealth', (b) => b.click());
+  await page.waitForSelector('#dlgHealth[open] .healthlist li.nooutput', { timeout: T(3000) });
+  const n = await page.$$eval('#dlgHealth .healthlist li.nooutput', (l) => l.length);
+  for (let i = 0; i < n; i++) await page.$eval('#dlgHealth .healthlist li.nooutput:not(.off) [data-dismiss]', (b) => b.click());
+  await page.waitForFunction(() => document.querySelector('#tHealth').hidden, { timeout: T(3000) });
+  await page.$eval('#dlgHealth button[value="ok"]', (b) => b.click());
+  await page.evaluate(() => localStorage.removeItem('ldc.health.dismissed'));
+  // bleibt in Einrichten › Geräte (die Druckansicht danach startet dort)
+});
+
 await step('Druckansicht: Patchliste je Universe, Abläufe mit Notizen (als PDF speicherbar)', async () => {
   const popupP = new Promise((r) => page.once('popup', r));
   await page.click('#fxPrint');
@@ -541,8 +598,30 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
     const ch = (n) => v2.find((v) => v.channel === n)?.value;
     assert.deepStrictEqual([ch(0), ch(1), ch(2), ch(3)], [255, 255, 0, 0], 'Dimmer voll, Rot: ' + JSON.stringify(v2));
   }
+  // Blind: Szene läuft, Änderung bleibt vorgemerkt (Szene und Ausgabe unverändert), „Übernehmen“ schickt sie
+  const fx = await page.evaluate((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i)), Number(fxId));
+  const outCh0 = () => page.evaluate((f) => window.ldc.api.call('universe.values', { universe: f.universe }).then((r) => r.values[f.address - 1]), fx);
+  const sceneCh0 = () => page.evaluate((i, f) => window.ldc.api.call('scene.get', { id: i }).then((x) => x.values.find((v) => v.fixture === f && v.channel === 0)?.value), sc.id, Number(fxId));
+  await page.evaluate((i) => window.ldc.api.call('function.start', { id: i }), sc.id);
+  await page.waitForFunction((f, v) => window.ldc.api.call('universe.values', { universe: f.universe }).then((r) => r.values[f.address - 1] === v), { timeout: T(5000), polling: 200 }, fx, await sceneCh0());
+  const before = await sceneCh0();
+  await page.$eval('#scBlind', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range][data-ch="0"]`, { timeout: T(3000) });
+  await page.$eval(`.scfx[data-fx="${fxId}"] input[type=range][data-ch="0"]`, (r) => { r.value = '50'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForSelector('#scBlindBar:not([hidden]) #scBlindApply', { timeout: T(3000) });
+  await sleep(600);
+  assert.strictEqual(await sceneCh0(), before, 'Szene unverändert (blind)');
+  assert.strictEqual(await outCh0(), before, 'Ausgabe unverändert (blind)');
+  assert.ok(await page.$eval(`#scList button[data-id="${sc.id}"]`, (b) => b.classList.contains('draft')), 'Szene in der Liste markiert');
+  await page.$eval('#scBlindApply', (b) => b.click());
+  // (die Ausgabe selbst kann ein Helligkeits-Fader aus einem früheren Schritt per HTP höher halten)
+  await page.waitForFunction((i, f) => window.ldc.api.call('scene.get', { id: i }).then((x) => x.values.find((v) => v.fixture === f && v.channel === 0)?.value === 50),
+    { timeout: T(5000), polling: 200 }, sc.id, Number(fxId));
+  await page.waitForFunction(() => document.querySelector('#scBlindBar').hidden || !document.querySelector('#scBlindApply'), { timeout: T(3000) });
+  await page.$eval('#scBlind', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   // Generator: Farbwechsel aus zwei Lampen → Szenen + wiederholendes Lauflicht
-  await page.click('#scGen');
+  await page.$eval('#scGen', (b) => b.click());   // Hinweis-Banner nach „Übernehmen“ verschiebt die Seite
   await page.waitForSelector('#dlgGen[open]');
   await page.select('#genKind', 'colors');
   await setVal('#genName', 'Testwechsel');
@@ -556,7 +635,7 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   // umbenennen und anspielen
   await page.$eval('#scName', (e) => { e.value = 'Testszene 2'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith('Testszene 2')), { timeout: T(5000) });
-  await page.click('#scPlay');
+  await page.$eval('#scPlay', (b) => b.click());
   await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: T(5000) }, sc.id);
   await page.click('#scPlay');
   await page.click('#areas button[data-area="play"]');

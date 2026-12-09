@@ -13,6 +13,7 @@ import { mountInputs } from './inputs.js';
 import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
+import { mountService } from './service.js';
 import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
@@ -60,6 +61,7 @@ export function mountSetup(ctx) {
   const scripts = mountScripts(ctx);
   const chasers = mountChasers(ctx, 'Chaser', $('#setupChaser'));
   const seqs = mountChasers(ctx, 'Sequence', $('#setupSeq'));
+  const service = mountService(ctx);
   const media = mountMedia(ctx);
   // eine Funktion im passenden Editor öffnen (aus „Alle Funktionen“ und aus dem Kontextmenü im Bereich „Bedienen“)
   function openEditor(type, id) {
@@ -72,11 +74,13 @@ export function mountSetup(ctx) {
   const fnAll = mountFunctions(ctx, openEditor);
 
   const pgrid = mountPatchGrid(ctx, $('#patchGrid'), { reload: () => load() });
+  const hours = ctx.health?.mountHours($('#fxHours'));
   async function load() {
     try {
       const [list, info] = await Promise.all([api.call('fixture.list'), api.call('project.info')]);
       fixtures = list; universes = Math.max(1, info.universes || 1);
       render();
+      hours?.refresh();
       const before = modeCache.size;
       await loadModes();
       if (modeCache.size !== before) render();
@@ -285,6 +289,7 @@ export function mountSetup(ctx) {
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
     $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn'; $('#setupDmx').hidden = name !== 'dmx'; $('#setupShow').hidden = name !== 'show'; $('#setupScript').hidden = name !== 'script'; $('#setupMedia').hidden = name !== 'media';
     $('#setupChaser').hidden = name !== 'chaser'; $('#setupSeq').hidden = name !== 'seq';
+    $('#setupPlanner').hidden = name !== 'planner'; $('#setupPresent').hidden = name !== 'present';
     if (name !== 'dmx') dmx.hide();
     if (name !== 'io') inputs.hide();
     if (name !== 'pal') pal.hide();
@@ -298,6 +303,8 @@ export function mountSetup(ctx) {
     else if (name === 'media') media.show();
     else if (name === 'chaser') chasers.show();
     else if (name === 'seq') seqs.show();
+    else if (name === 'planner') service.showPlanner();
+    else if (name === 'present') service.showPresent();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); } else load();

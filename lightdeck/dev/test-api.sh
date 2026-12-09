@@ -13,7 +13,7 @@ mkdir -p "$H/.qlcplus/modifierstemplates" && cp resources/modifierstemplates/*.q
 # Update-Test: build.json einer „alten“ Fassung, Ersatz-Server für GitHub/Portainer startet der Test auf Port 9988
 [ -f lightdeck/web/build.json ] || { printf '{"commit":"alt0000","date":"2026-01-01T00:00:00Z","channel":"entwicklungsstand"}\n' > lightdeck/web/build.json; RM_BUILD=1; }
 LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook \
-LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500 sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
+LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300 sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
 for i in $(seq 1 60); do
   node -e "fetch('http://127.0.0.1:9999/app/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break
   sleep 1

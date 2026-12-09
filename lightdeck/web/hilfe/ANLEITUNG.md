@@ -74,6 +74,25 @@ Lampen, Szenen, Lauflichter, Raum und Layouts werden übernommen. Eigene Lampent
 
 Einrichten → **Ein-/Ausgänge**: je Universe einen Ausgang wählen, z. B. den USB-DMX-Adapter oder Art-Net. Das dürfen nur Admins.
 
+## 5b. Gottesdienst: Planer, Präsentation, blind vorbereiten, Wartung
+
+- **Planer** (Einrichten › Gottesdienst › Planer): Liedliste einfügen (eine Zeile je Lied oder Programmpunkt) oder aus **ChurchTools** holen
+  (Adresse und Login-Token einmal als Admin eintragen; der Token bleibt auf dem Gerät). Je Lied eine Stimmung wählen –
+  gemerkte Zuordnungen und Szenen, deren Name im Titel steckt, werden vorgeschlagen. „Ablauf erstellen“ legt einen Ablauf an
+  (Notiz = Liedtitel, „Weiter“ wie gewohnt) und merkt sich die Zuordnung „Lied → Stimmung“.
+- **Präsentation** (Einrichten › Gottesdienst › Präsentation): „Licht folgt der Präsentation“ einschalten.
+  - **OpenLP**: Fernsteuerung in OpenLP einschalten, IP und Port 4316 eintragen.
+  - **ProPresenter 7.9+**: unter Einstellungen › Netzwerk „Netzwerk aktivieren“, IP und Port eintragen.
+  - **Andere Programme** (SongBeamer, Companion, Skripte): bei jedem Wechsel die angezeigte Adresse aufrufen
+    (`/api/v2/present?key=…&song=…&slide=…`). OSC und MIDI gehen über Ein-/Ausgänge › Tasten & Regler (anlernen).
+  - Liedwechsel startet die Stimmung aus „Lied → Stimmung“ (mit Übergang), optional „jede neue Folie: Ablauf weiter“,
+    dazu Regeln wie „Folie enthält ‚Segen‘ → Szene starten“. Läuft im Gerät, auch ohne offenen Browser.
+- **Blind** (Einrichten › Szenen, Schalter „🙈 Blind“): Änderungen werden nur vorgemerkt, im Raum bleibt alles, wie es ist –
+  z. B. während der Predigt. „Übernehmen“ (oder „Alle übernehmen“ für mehrere Szenen) schickt sie an QLC+, „Verwerfen“ wirft sie weg.
+- **Wartung**: Einrichten › Geräte › „Wartung – Betriebsstunden“ zählt je Lampe, wie lange sie geleuchtet hat (Zurücksetzen nach Tausch,
+  Hinweis ab einer Stundenzahl). ⚠ in der Kopfzeile meldet, wenn ein Universe mit Lampen keinen Ausgang hat oder der DMX-Adapter fehlt
+  (z. B. abgesteckt). DMX meldet nichts zurück – ob eine einzelne Lampe „antwortet“, ließe sich nur mit RDM-fähigen Lampen und Adaptern prüfen.
+
 ## 6. Speichern und Start-Projekt
 
 ☰ → **Projekte …** → Namen eingeben → **Speichern unter**. Danach genügt ☰ → **Projekt speichern**. Die vorige Fassung bleibt jeweils als

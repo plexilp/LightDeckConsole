@@ -14,6 +14,7 @@ import { LdcClient, ROLE_NAMES } from './ldc.js';
 import { loadShow, simulatorExtra, applySimulatorExtra } from './show.js';
 import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
+import { mountHealth } from './health.js';
 import { mountLive } from './livearea.js';
 import { mountSetup } from './setup.js';
 import { mountProjects } from './projects.js';
@@ -908,6 +909,9 @@ var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: ()
   curPage: () => curPage(), pageOpts: () => pageOpts(), moveItem, wake: () => wake() });
 const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
+// Wartung und Warnungen (DMX-Ausgang fehlt, Wartung fällig) – vor Einrichten, das die Betriebsstunden zeigt
+const health = mountHealth(ctx, { openIo: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('io'); } });
+ctx.health = health;
 const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
@@ -1052,6 +1056,7 @@ function updateMode() {
 }
 
 api.on('open', async () => {
+  health.refresh();
   updateMode();
   if (api.role === 'none') { banner('Ansehen ohne Anmeldung ist abgeschaltet.'); buildPads(); askLogin(); return; }
   await api.subscribe(['functions', 'fixtures', 'engine', 'project']);

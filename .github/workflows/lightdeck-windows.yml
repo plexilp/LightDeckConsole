@@ -94,7 +94,7 @@ jobs:
           ls "$APPDIR" | head -30
           test -f "$APPDIR/Web/lightdeck/index.html"
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
-          export LDC_ADMIN_PASSWORD=ci-test-admin-pw LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500
+          export LDC_ADMIN_PASSWORD=ci-test-admin-pw LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300
           "$APPDIR/qlcplus5.exe" --web --no3d > qlc.log 2>&1 &
           echo "gestartet, warte auf die Weboberfläche …"
           for i in $(seq 1 120); do curl -sf -m 5 http://127.0.0.1:9999/app/ > app.html && break; sleep 1; done
