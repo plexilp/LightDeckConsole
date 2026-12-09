@@ -2,7 +2,7 @@
 #   Portainer → Stacks → Add stack → Repository: https://github.com/plexilp/LightDeckConsole
 #   Reference: refs/heads/develop (Entwicklungsstand) bzw. refs/heads/master (Stabil), Compose path: lightdeck/docker/server/docker-compose.yml
 # Zentrale Datei /opt/ports-caddy.env (wie bei den anderen Projekten; Portainer-Container hat sie unter demselben Pfad gemountet):
-#   PORT_LIGHTDECK=<PORT>                   Pflicht – Host-Port, nur an 127.0.0.1 gebunden (Caddy davor)
+#   PORT_LIGHTDECK=9062                     für Caddy ({$PORT_LIGHTDECK}); im Stack ist 9062 fest eingetragen (compose.lightdeck.yml)
 #   LIGHTDECK_UPDATE_WEBHOOK=<URL>          optional – Webhook dieses Stacks in Portainer; dann aktualisiert der Knopf
 #                                           „Menü › Update“ in LightDeck selbst (siehe lightdeck/web/hilfe/SERVER.md)
 #   LIGHTDECK_IMAGE_TAG=stabil              optional – Standard: entwicklungsstand

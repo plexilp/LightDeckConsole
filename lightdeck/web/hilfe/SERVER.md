@@ -11,13 +11,15 @@ GitHub baut nach jedem erfolgreichen Test ein fertiges Image: `ghcr.io/plexilp/l
 Das Image ist öffentlich, Portainer braucht keine Anmeldung bei GitHub. (Sollte das Herunterladen trotzdem mit
 „unauthorized“ scheitern: auf GitHub unter Packages › lightdeckconsole › Package settings die Sichtbarkeit prüfen.)
 
-## 2. Port festlegen
+## 2. Port
 
-In der zentralen Datei `/opt/ports-caddy.env` eine Zeile ergänzen (freien Port nach eurem Schema, z. B. 20xxx für Webapps):
+Der Stack belegt fest den Port **9062** (nur lokal, `127.0.0.1`). Für Caddy in der zentralen Datei `/opt/ports-caddy.env`:
 
 ```
-PORT_LIGHTDECK=<PORT>
+PORT_LIGHTDECK=9062
 ```
+
+Danach `sudo systemctl restart caddy` – ein `reload` liest neue Zeilen dieser Datei nicht ein.
 
 ## 3. Stack in Portainer anlegen
 
@@ -42,6 +44,7 @@ dmx.plexdev.de {
 ```
 
 `sudo systemctl reload caddy` – danach ist LightDeck unter `https://dmx.plexdev.de/app/` erreichbar.
+Mit `redir / /app/` im Block führt auch `https://dmx.plexdev.de/` direkt dorthin.
 
 - Hinter Authelia braucht LightDeck kein eigenes Passwort: Wer bei Authelia angemeldet ist, darf alles.
   **Ohne Authelia** sofort unter ☰ › Zugang ein Admin-Passwort setzen, sonst darf jeder aus dem Internet alles.
