@@ -2,6 +2,8 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Hochladen über POST /api/v2/media, sonst API v2:
 // media.list/delete, audio.create, video.create, function.start/stop. Abgespielt wird von QLC+ auf dem Gerät.
 
+import { mountAudioTrigger } from './audiotrigger.js';
+
 const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
 /** @param {{api, $, esc, banner}} ctx */
@@ -14,8 +16,10 @@ export function mountMedia(ctx) {
     <div class="row"><label class="filebtn primary">⤒ Datei hochladen<input type="file" data-file accept="audio/*,video/*,.mp3,.wav,.ogg,.flac,.m4a,.mp4,.webm,.mkv,.mov" multiple hidden></label>
       <progress data-prog max="1" value="0" hidden></progress><span class="grow"></span><span data-info class="muted small"></span>
       <label>Tonausgang <select data-dev aria-label="Tonausgang des Geräts"></select></label></div>
-    <table class="fxtable"><thead><tr><th>Datei</th><th>Größe</th><th>Funktion</th><th></th></tr></thead><tbody data-rows></tbody></table>`;
+    <table class="fxtable"><thead><tr><th>Datei</th><th>Größe</th><th>Funktion</th><th></th></tr></thead><tbody data-rows></tbody></table>
+    <div id="audioTrig" class="audiotrig"></div>`;
   const rows = box.querySelector('[data-rows]');
+  const trig = mountAudioTrigger(ctx);
   let files = [], fns = [], used = new Map();
 
   async function load() {
@@ -87,5 +91,5 @@ export function mountMedia(ctx) {
   });
   api.on('media.list', () => { if (!box.hidden) load(); });
   api.on('function.state', (d) => { const f = fns.find((x) => x.id === d.id); if (f) { f.running = d.running; if (!box.hidden) render(); } });
-  return { show: load };
+  return { show() { load(); trig.show(); } };
 }

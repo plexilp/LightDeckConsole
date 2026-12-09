@@ -157,6 +157,24 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
         return QJsonObject{ { "id", qint64(f->id()) }, { "path", src }, { "file", QFileInfo(src).fileName() },
                             { "found", QFileInfo::exists(src) } };
     }
+    if (method == "audio.trigger.state")
+    {
+        QJsonArray lv;
+        for (int v : m_audioLevels)
+            lv.append(v);
+        return QJsonObject{ { "capturing", m_audioCapture != nullptr }, { "bands", m_audioBands }, { "levels", lv } };
+    }
+    if (method == "audio.trigger.simulate")
+    {
+        // Pegel vorgeben wie vom Mikrofon (zum Ausprobieren ohne Musik und für Tests): [Lautstärke, Band 1, …]
+        QVector<int> lv;
+        for (const QJsonValue &v : params.value("levels").toArray())
+            lv.append(qBound(0, v.toInt(), 255));
+        if (lv.isEmpty() || lv.size() > 17)
+            return fail("invalid", "\"levels\": [Lautstärke, Band 1 …] mit 0–255");
+        handleAudioLevels(lv, false);
+        return QJsonObject{ { "levels", params.value("levels") } };
+    }
     if (method == "audio.devices" || method == "audio.device.set")
     {
         QSettings settings;
@@ -180,6 +198,15 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
                     settings.remove(key);
                 else
                     settings.setValue(key, pn);
+            }
+            if (params.contains("input"))
+            {
+                // neuer Toneingang: Aufnahme neu anlegen, „Licht nach Musik“ wieder verbinden
+                if (m_audioCapture)
+                    m_audioCapture->unregisterBandsNumber(m_audioBands);
+                m_audioCapture = nullptr;
+                m_doc->destroyAudioCapture();
+                applyAudioTriggers();
             }
         }
         QJsonArray list;

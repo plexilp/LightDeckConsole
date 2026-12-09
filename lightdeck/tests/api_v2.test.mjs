@@ -622,6 +622,31 @@ await step('Audio/Video: hochladen (HTTP), Liste, Audio-Funktion anlegen, Prüfu
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Licht nach Musik: Band über Schwelle startet, darunter aus, Lautstärke regelt Helligkeit; ohne Mikrofon kein Absturz', async () => {
+  await a.call('subscribe', { topics: ['audio'] });
+  await a.call('project.extra.set', { key: 'audioTriggers', value: { enabled: true, bands: 4, bars: [
+    { bar: 1, function: 0, action: 'trigger', min: 100, max: 200 }, { bar: 0, function: 1, action: 'fader' }] } });
+  await sleep(1500);   // Aufnahme startet (in der CI ohne Toneingang) – der Server muss weiterlaufen
+  assert.ok((await a.call('system.info')).result, 'Server läuft');
+  const run = async (id) => (await a.call('function.get', { id })).result.running;
+  const lv = (l) => a.call('audio.trigger.simulate', { levels: l });
+  await lv([0, 220, 0, 0, 0]); await sleep(250);
+  assert.strictEqual(await run(0), true, 'Bass laut: an');
+  assert.ok(await a.until((e) => e.event === 'audio.levels' && e.data.levels[1] === 220), 'Pegel an die Oberfläche');
+  await lv([0, 150, 0, 0, 0]); await sleep(250);
+  assert.strictEqual(await run(0), true, 'zwischen den Schwellen: bleibt an');
+  await lv([0, 50, 0, 0, 0]); await sleep(250);
+  assert.strictEqual(await run(0), false, 'leise: aus');
+  await lv([128, 0, 0, 0, 0]); await sleep(250);
+  assert.strictEqual(await run(1), true, 'Lautstärke > 0: Funktion an');
+  assert.ok(Math.abs((await a.call('function.get', { id: 1 })).result.intensity - 128 / 255) < 0.01, 'Helligkeit folgt der Lautstärke');
+  assert.strictEqual((await a.call('audio.trigger.simulate', { levels: [] })).error.code, 'invalid');
+  assert.strictEqual(typeof (await a.call('audio.trigger.state')).result.capturing, 'boolean');
+  await a.call('project.extra.set', { key: 'audioTriggers', value: null }); await sleep(300);
+  assert.strictEqual((await a.call('audio.trigger.state')).result.capturing, false, 'aus: Aufnahme beendet');
+  await a.call('function.stopAll'); await a.call('function.intensity.set', { id: 1, value: 1 });
+});
+
 await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schritt, läuft in QLC+, Rückgängig', async () => {
   await a.call('function.start', { id: 0 }); await sleep(400);   // „Rot“ an → erster Schritt übernimmt die Ausgabe
   const before = (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);

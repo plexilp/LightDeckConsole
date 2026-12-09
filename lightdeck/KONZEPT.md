@@ -488,7 +488,7 @@ Abgleich mit der QLC+-5-Oberfläche (Bilder des Users: Geräte & Funktionen, Vir
 | | **Cue-Liste** im Pult | erledigt (Layout-Element) | 1 |
 | | **Uhr** (Uhrzeit, Stoppuhr, Countdown) | erledigt (Layout-Element) | 1 |
 | | Geschwindigkeit/Tap-Tempo (BPM) | erledigt (Layout-Element „Tempo“) | 2 |
-| | Audio-Trigger (Licht nach Musik) | fehlt | 4 |
+| | Audio-Trigger (Licht nach Musik) | erledigt (Audio & Video › Licht nach Musik: Bänder, Schwellen, Helligkeit, Pegelanzeige – braucht Toneingang am Gerät) | 4 |
 | | externe Eingänge (MIDI/Taster) auf Widgets | erledigt (Ein-/Ausgänge › Tasten & Regler: lernen, Taste/Halten/Regler, Ablauf, Master, Blackout – wirkt ohne Browser) | 3 |
 | Geräte & Funktionen | Szene, Chaser, EFX, Sammlung, RGB-Matrix, Paletten, Gruppen | erledigt | – |
 | | **Sequenz** (Ablauf mit eigenen Werten je Schritt) | erledigt (Ablauf › „＋ Sequenz“, Licht je Schritt „📷 übernehmen“) | 2 |

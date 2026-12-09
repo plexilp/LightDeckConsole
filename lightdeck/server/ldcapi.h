@@ -24,6 +24,9 @@
 #include <QSet>
 #include <QTimer>
 #include <QDateTime>
+#include <QElapsedTimer>
+#include <QPointer>
+#include <QVector>
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QJsonArray>
@@ -32,11 +35,13 @@
 #include "ldcauth.h"
 #include "ldclog.h"
 #include "scenevalue.h"
+#include "audiocapture.h"
 
 class Doc;
 class Function;
 class Scene;
 class Show;
+class AudioCapture;
 class Script;
 class Chaser;
 class Fixture;
@@ -108,6 +113,7 @@ signals:
     void requestAppAction(const QString &op, const QVariantMap &args, QVariantMap &result);
 
 private slots:
+    void slotAudioData(double *spectrum, int size, double maxMagnitude, quint32 power);
     void slotShowTime(quint32 ms);
     void slotInputValue(quint32 universe, quint32 channel, uchar value, const QString &key);
     void slotFunctionStarted(quint32 id);
@@ -227,6 +233,13 @@ private:
     void handleInput(int universe, int channel, int value);
     QHash<QString, int> m_feedbackLast;       ///< "Universe:Kanal" → zuletzt gesendete Rückmeldung
     void sendInputFeedback();
+    // Licht nach Musik (ldcapi_audiotrigger.cpp)
+    QPointer<AudioCapture> m_audioCapture;    ///< QLC+ kann die Aufnahme neu anlegen (Gerätewechsel)
+    int m_audioBands = 4;
+    QVector<int> m_audioLevels;               ///< 0 = Lautstärke, dann Bänder (0–255)
+    QElapsedTimer m_audioLevelsSent;
+    void applyAudioTriggers();
+    void handleAudioLevels(const QVector<int> &levels, bool smooth);
     void runSchedule(const QJsonObject &schedule);
 };
 

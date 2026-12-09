@@ -422,7 +422,7 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await subnav('scenes');
   await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length >= 9, { timeout: T(5000) });
   dialogAnswer = { prompt: 'Testszene' };
-  await page.click('#scNew');
+  await page.$eval('#scNew', (b) => b.click());
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Testszene', { timeout: T(5000) });
   dialogAnswer = {};
   const fxId = await page.$eval('#scAddFx', (s) => s.options[1].value);
@@ -466,7 +466,7 @@ await step('Einrichten › Szenen: ganze Gruppe hinzufügen, Farbe und Helligkei
   await page.click('#areas button[data-area="setup"]');
   await subnav('scenes');
   dialogAnswer = { prompt: 'Gruppentest' };
-  await page.click('#scNew');
+  await page.$eval('#scNew', (b) => b.click());
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Gruppentest', { timeout: T(10000) });
   dialogAnswer = {};
   const g = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((x) => x.name === 'Links')));
@@ -585,7 +585,7 @@ await step('Einrichten › Paletten: Farbe anlegen, ändern, ausprobieren, in ei
   assert.ok(rgbFx !== undefined, 'RGB-Lampe in der Show');
   await subnav('scenes');
   dialogAnswer = { prompt: 'Palettentest' };
-  await page.click('#scNew');
+  await page.$eval('#scNew', (b) => b.click());
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest', { timeout: T(10000) });
   dialogAnswer = {};
   await page.select('#scAddFx', String(rgbFx));
@@ -806,6 +806,17 @@ await step('Einrichten › Audio & Video: Datei hochladen (wird Funktion), abspi
   await page.waitForFunction(() => window.ldc.api.call('media.list').then((m) => m.files.length === 0), { timeout: T(5000), polling: 300 });
   dialogAnswer = {};
   assert.ok(!(await page.evaluate((i) => window.ldc.api.call('function.list').then((l) => l.some((f) => f.id === i)), fid)), 'Funktion mit gelöscht');
+  // Licht nach Musik: Regel anlegen, Pegel vorgeben (wie vom Mikrofon) → Funktion an, Pegelanzeige bewegt sich
+  await page.$eval('#audioTrig [data-add]', (b) => b.click());
+  await page.waitForSelector('#audioTrig tr[data-i="0"] select[data-k="function"]', { timeout: T(5000) });
+  const tf = await page.$eval('#audioTrig tr[data-i="0"] select[data-k="function"]', (s) => Number(s.value));
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'audioTriggers' }).then((r) => r.value?.enabled && r.value.bars.length === 1), { timeout: T(5000), polling: 300 });
+  await page.evaluate(() => window.ldc.api.call('audio.trigger.simulate', { levels: [100, 230, 0, 0, 0] }));
+  await page.waitForFunction((f) => window.ldc.api.call('function.get', { id: f }).then((x) => x.running), { timeout: T(5000), polling: 200 }, tf);
+  await page.waitForFunction(() => parseFloat(document.querySelector('#audioTrig [data-m="1"]').style.height) > 80, { timeout: T(3000) });
+  await page.$eval('#audioTrig tr[data-i="0"] [data-del]', (b) => b.click());
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'audioTriggers' }).then((r) => r.value?.bars.length === 0), { timeout: T(5000), polling: 300 });
+  await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'audioTriggers', value: null }).then(() => window.ldc.api.call('function.stopAll')));
   await page.click('#areas button[data-area="play"]');
 });
 
