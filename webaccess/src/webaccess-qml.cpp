@@ -507,7 +507,17 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
         }
         return;
     }
-    if (reqUrl == "/app" || reqUrl.startsWith("/app/"))
+    if (reqUrl == "/app")
+    {
+        // LightDeck Console: ohne Schrägstrich am Ende fänden die relativen Pfade (css/, js/) nichts → auf /app/ umleiten
+        const QString query = req->url().query(QUrl::FullyEncoded);
+        resp->setHeader("Location", query.isEmpty() ? QStringLiteral("/app/") : QStringLiteral("/app/?") + query);
+        resp->setHeader("Content-Length", "0");
+        resp->writeHead(301);
+        resp->end();
+        return;
+    }
+    if (reqUrl.startsWith("/app/"))
     {
         if (!m_ldcApi->serveAppFile(resp, reqUrl))
             sendNotFound(resp);

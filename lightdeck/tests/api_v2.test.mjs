@@ -75,6 +75,14 @@ const step = async (name, fn) => {
   }
 };
 
+await step('Weboberfläche: /app ohne Schrägstrich leitet auf /app/ um (sonst fehlen CSS und JavaScript)', async () => {
+  const r = await fetch(HTTP + '/app?kiosk=x', { redirect: 'manual' });
+  assert.strictEqual(r.status, 301);
+  assert.strictEqual(r.headers.get('location'), '/app/?kiosk=x');
+  const css = await fetch(HTTP + '/app/css/ldc.css');
+  assert.ok(css.ok && /text\/css/.test(css.headers.get('content-type') || ''), 'CSS unter /app/css/');
+});
+
 await step('Gast: Begrüßung, system.info, capabilities, darf nur ansehen', async () => {
   const g = client(); await g.open;
   const hello = await g.until((e) => e.event === 'hello');
