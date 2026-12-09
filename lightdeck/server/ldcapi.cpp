@@ -2022,6 +2022,38 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
             broadcast("fixtures", "group.list", QJsonValue::Null);
             return groupJson(g);
         }
+        if (method == "group.layout" && params.contains("cells"))
+        {
+            // Raster von Hand: "cells": [[x, y, Lampe, Kopf], …] – jede Zelle höchstens einmal, nur Köpfe dieser Gruppe
+            const int cols = params.value("columns").toInt(0), rows = params.value("rows").toInt(0);
+            if (cols < 1 || rows < 1 || cols > 1024 || rows > 1024 || qint64(cols) * rows > 65536)
+                return fail("invalid", "\"columns\"/\"rows\" 1–1024 angeben");
+            QSet<quint32> members;
+            for (quint32 id : g->fixtureList())
+                members.insert(id);
+            QMap<QLCPoint, GroupHead> cells;
+            QSet<QPair<quint32, int>> used;
+            for (const QJsonValue &cv : params.value("cells").toArray())
+            {
+                const QJsonArray c = cv.toArray();
+                const int x = c.at(0).toInt(-1), y = c.at(1).toInt(-1), h = c.at(3).toInt(-1);
+                const quint32 fid = quint32(c.at(2).toInteger(-1));
+                const Fixture *fx = m_doc->fixture(fid);
+                if (c.size() != 4 || x < 0 || y < 0 || x >= cols || y >= rows || !members.contains(fid) || fx == nullptr
+                    || h < 0 || h >= qMax(1, fx->heads()) || cells.contains(QLCPoint(x, y)) || used.contains({ fid, h }))
+                    return fail("invalid", "Ungültige Zelle im Raster");
+                cells.insert(QLCPoint(x, y), GroupHead(fid, h));
+                used.insert({ fid, h });
+            }
+            for (const QLCPoint &pt : g->headsMap().keys())
+                g->resignHead(pt);
+            g->setSize(QSize(cols, rows));
+            for (auto it = cells.constBegin(); it != cells.constEnd(); ++it)
+                g->assignHead(it.key(), it.value());
+            m_doc->setModified();
+            broadcast("fixtures", "group.list", QJsonValue::Null);
+            return groupJson(g);
+        }
         if (method == "group.layout")
         {
             // Köpfe neu als Raster anordnen: nach Universe/Adresse, zeilenweise; "snake" = jede zweite Zeile rückwärts

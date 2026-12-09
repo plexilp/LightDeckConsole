@@ -334,16 +334,20 @@ export function mountSetup(ctx) {
       rows += '<tr>';
       for (let x = 0; x < Math.min(g.columns || 0, 64); x++) {
         const c = cells.get(`${x}:${y}`);
-        rows += c ? `<td title="${esc(name(c[0]))} · Kopf ${c[1] + 1}">${esc(name(c[0]).slice(0, 10))}${c[1] ? ' ·' + (c[1] + 1) : ''}</td>` : '<td class="empty"></td>';
+        rows += c ? `<td data-x="${x}" data-y="${y}" data-fid="${c[0]}" data-head="${c[1]}" title="${esc(name(c[0]))} · Kopf ${c[1] + 1} – ziehen zum Verschieben">${esc(name(c[0]).slice(0, 10))}${c[1] ? ' ·' + (c[1] + 1) : ''}</td>`
+          : `<td class="empty" data-x="${x}" data-y="${y}"></td>`;
       }
       rows += '</tr>';
     }
     return `<details class="grgrid" ${g.columns > 1 ? 'open' : ''}><summary>Anordnung für RGB-Muster (${g.columns || 0} × ${g.rows || 0})</summary>
-      <p class="muted small">Wie die Lampen nebeneinander hängen – danach laufen Lauflichter und Muster. Nach Adresse sortiert.</p>
+      <p class="muted small">Wie die Lampen nebeneinander hängen – danach laufen Lauflichter und Muster.
+        <b>Im Raster eine Lampe auf eine andere ziehen</b> tauscht die beiden, auf ein leeres Feld verschiebt sie.</p>
       <div class="row"><label>Spalten <input id="grCols" type="number" min="1" max="1024" value="${g.columns || 1}" class="tiny"></label>
         <label><input id="grSnake" type="checkbox"> Schlangenlinie (jede 2. Reihe rückwärts)</label>
         <button id="grLayout">Anordnen</button>
-        <button id="grRow" title="alle in eine Reihe">eine Reihe</button></div>
+        <button id="grRow" title="alle in eine Reihe">eine Reihe</button>
+        <button id="grRoom" title="Reihenfolge wie im Bereich „Raum“: von links nach rechts, hintere Lampen in eigener Reihe">wie im Raum</button>
+        <button id="grAddRow" title="eine leere Reihe anhängen (zum Umsortieren)">＋ Reihe</button></div>
       <div class="gridwrap"><table class="grtable">${rows}</table></div></details>`;
   }
   $('#grList').addEventListener('click', (e) => {
@@ -370,7 +374,62 @@ export function mountSetup(ctx) {
     } catch (err) { banner(err.message, 'bad'); loadGroups(); return; }
     loadGroups(false); // eigene Änderung: Auswahl nicht neu zeichnen (sonst gehen schnelle Klicks verloren)
   });
+  // Raster von Hand: Zellen schicken (group.layout mit cells)
+  async function sendCells(cells, columns, rows) {
+    try { group = await api.call('group.layout', { id: group.id, cells, columns, rows }); renderedGroup = ''; renderGroup(); }
+    catch (err) { banner(err.message, 'bad'); }
+  }
+  // „wie im Raum“: Positionen der Lampen aus dem Raum (x = links/rechts, z = vorne/hinten)
+  function roomCells() {
+    const heads = (group.grid || []).map(([, , fid, h]) => ({ fid, h, f: st.show.fixtures.find((x) => x.qlcId === fid) }));
+    if (heads.some((x) => !x.f)) return null;
+    heads.sort((a, b) => a.f.z - b.f.z || a.f.x - b.f.x || a.h - b.h);
+    const rows = [];
+    for (const hd of heads) { const r = rows[rows.length - 1]; if (r && Math.abs(hd.f.z - r[0].f.z) <= 0.75) r.push(hd); else rows.push([hd]); }
+    rows.forEach((r) => r.sort((a, b) => a.f.x - b.f.x || a.h - b.h));
+    const columns = Math.max(...rows.map((r) => r.length));
+    return { columns, rows: rows.length, cells: rows.flatMap((r, y) => r.map((hd, x) => [x, y, hd.fid, hd.h])) };
+  }
+  // Ziehen im Raster (Maus und Finger)
+  let gdrag = null;
+  $('#grEdit').addEventListener('pointerdown', (e) => {
+    const td = e.target.closest('.grtable td[data-fid]'); if (!td || !group) return;
+    gdrag = { td, x: e.clientX, y: e.clientY, moved: false };
+    try { td.setPointerCapture?.(e.pointerId); } catch { /* ohne Zeiger */ }
+    e.preventDefault();
+  });
+  window.addEventListener('pointermove', (e) => {
+    if (!gdrag) return;
+    if (!gdrag.moved && Math.hypot(e.clientX - gdrag.x, e.clientY - gdrag.y) < 6) return;
+    gdrag.moved = true; gdrag.td.classList.add('gdragging');
+    document.querySelectorAll('.grtable td.gtarget').forEach((t) => t.classList.remove('gtarget'));
+    gdrag.td.style.visibility = 'hidden';
+    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.grtable td[data-x]');
+    gdrag.td.style.visibility = '';
+    if (t && t !== gdrag.td) t.classList.add('gtarget');
+    gdrag.target = t && t !== gdrag.td ? t : null;
+  });
+  window.addEventListener('pointerup', () => {
+    if (!gdrag) return;
+    const { td, target, moved } = gdrag; gdrag = null;
+    td.classList.remove('gdragging');
+    document.querySelectorAll('.grtable td.gtarget').forEach((t) => t.classList.remove('gtarget'));
+    if (!moved || !target || !group) return;
+    const fx = +td.dataset.x, fy = +td.dataset.y, tx = +target.dataset.x, ty = +target.dataset.y;
+    const cells = (group.grid || []).map((c) => {
+      if (c[0] === fx && c[1] === fy) return [tx, ty, c[2], c[3]];          // gezogene Lampe ans Ziel
+      if (c[0] === tx && c[1] === ty) return [fx, fy, c[2], c[3]];          // Lampe am Ziel tauscht den Platz
+      return c;
+    });
+    sendCells(cells, group.columns, group.rows);
+  });
   $('#grEdit').addEventListener('click', async (e) => {
+    if (e.target.id === 'grRoom' && group) {
+      const r = roomCells();
+      if (!r) { banner('Nicht alle Lampen der Gruppe haben einen Platz im Raum.', 'bad'); return; }
+      await sendCells(r.cells, r.columns, r.rows); return;
+    }
+    if (e.target.id === 'grAddRow' && group) { await sendCells(group.grid || [], group.columns || 1, (group.rows || 1) + 1); return; }
     if ((e.target.id === 'grLayout' || e.target.id === 'grRow') && group) {
       const n = (group.grid || []).length || group.fixtures.length;
       const columns = e.target.id === 'grRow' ? Math.max(1, n) : Number($('#grCols').value) || 1;

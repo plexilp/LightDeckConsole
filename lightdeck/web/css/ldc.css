@@ -569,3 +569,8 @@ body.editing #pads .pad, body.editing #pads .plabel { touch-action: none; }
 
 .editbar .pageopt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
 .editbar .pageopt select { padding: 4px 6px; }
+
+.grtable td[data-fid] { cursor: grab; touch-action: none; user-select: none; }
+.grtable td.gdragging { opacity: .4; }
+.grtable td.gtarget { outline: 2px solid var(--accent); outline-offset: -2px; }
+.grtable td.empty { min-width: 48px; height: 24px; border: 1px dashed #2a2f3a; }

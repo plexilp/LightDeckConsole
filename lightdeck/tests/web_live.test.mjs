@@ -511,6 +511,20 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await page.$eval('#grRow', (b) => b.click());
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => { const x = g.find((y) => y.name === 'Altarraum'); return x.rows === 1 && x.columns === x.grid.length; }), { timeout: T(5000), polling: 300 });
   await page.waitForFunction(() => document.querySelectorAll('#grEdit .grtable tr').length === 1, { timeout: T(3000) });
+  // im Raster ziehen: erste Lampe auf die dritte → die beiden tauschen
+  await page.$eval('#grEdit .grtable', (t) => t.scrollIntoView({ block: 'center' })); await sleep(300);
+  const before = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.map((td) => td.dataset.fid));
+  const c0 = await (await page.$('#grEdit .grtable td[data-x="0"]')).boundingBox();
+  const c2 = await (await page.$('#grEdit .grtable td[data-x="2"]')).boundingBox();
+  await page.mouse.move(c0.x + c0.width / 2, c0.y + c0.height / 2); await page.mouse.down();
+  await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2, { steps: 6 }); await page.mouse.up();
+  await page.waitForFunction((b) => {
+    const now = [...document.querySelectorAll('#grEdit .grtable td[data-fid]')].map((td) => td.dataset.fid);
+    return now[0] === b[2] && now[2] === b[0] && now[1] === b[1];
+  }, { timeout: T(5000) }, before);
+  // „wie im Raum“ ordnet nach den Plätzen im Raum
+  await page.$eval('#grRoom', (b) => b.click());
+  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altarraum').grid.length === 3), { timeout: T(5000), polling: 300 });
   await page.click('#areas button[data-area="play"]');
 });
 
