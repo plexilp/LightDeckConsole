@@ -690,3 +690,6 @@ body.editing #pads .pad { touch-action: none; }
 /* Dialoge: auf kleinen Bildschirmen scrollbar statt abgeschnitten */
 dialog { max-height: calc(100dvh - 24px); overflow-y: auto; overscroll-behavior: contain; }
 @media (max-width: 640px) { #areaCue .cuelist { flex: none; overflow: visible; } }
+/* Safari: in einer Flex-Spalte mit begrenzter Höhe würden die Menüeinträge zusammengedrückt statt zu scrollen */
+.menu > * { flex-shrink: 0; }
+.stagebox, .stagebox canvas { -webkit-touch-callout: none; -webkit-user-select: none; user-select: none; }

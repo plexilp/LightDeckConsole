@@ -651,6 +651,35 @@ export class StageView {
       re.drop(this, x, y, type);
     });
     c.addEventListener('pointerup', end); c.addEventListener('pointercancel', end);
+    // LightDeck Console: echte Handys/Tablets (v. a. iPhone/Safari) – auf der Bühne darf der Browser weder scrollen
+    // noch die Seite zoomen oder zurückfedern, sonst bricht er das Drehen ab. Zeiger-Ereignisse kommen trotzdem an.
+    const stop = (ev) => { if (ev.cancelable) ev.preventDefault(); };
+    c.addEventListener('touchstart', stop, { passive: false });
+    c.addEventListener('touchmove', stop, { passive: false });
+    c.addEventListener('gesturestart', stop); c.addEventListener('gesturechange', stop);
+    // Ältere Geräte ohne Zeiger-Ereignisse (z. B. iOS 12): drehen und zoomen direkt über Touch
+    if (!window.PointerEvent) {
+      let last = null;
+      const info = (ev) => {
+        const r = c.getBoundingClientRect(), t = [...ev.touches].map((p) => ({ x: p.clientX - r.left, y: p.clientY - r.top }));
+        if (t.length >= 2) return { n: 2, d: Math.max(1, Math.hypot(t[0].x - t[1].x, t[0].y - t[1].y)), x: (t[0].x + t[1].x) / 2, y: (t[0].y + t[1].y) / 2 };
+        return t.length ? { n: 1, x: t[0].x, y: t[0].y } : null;
+      };
+      c.addEventListener('touchstart', (ev) => { last = info(ev); });
+      c.addEventListener('touchmove', (ev) => {
+        const p = info(ev);
+        if (this.mode !== '3d' || !p || !last || p.n !== last.n) { last = p; return; }
+        const cam = this.venue.camera, dx = p.x - last.x, dy = p.y - last.y;
+        if (p.n === 1) { cam.yaw -= dx * 0.006; cam.pitch = clamp(cam.pitch + dy * 0.005, -0.25, 1.5); }
+        else {
+          cam.dist = clamp(cam.dist * (last.d / p.d), 2, 120);
+          const k = cam.dist / this.f, r = this.right, fw = norm([this.fwd[0], 0, this.fwd[2]]);
+          cam.tx -= (r[0] * dx - fw[0] * dy) * k; cam.tz -= (r[2] * dx - fw[2] * dy) * k;
+        }
+        last = p;
+      });
+      c.addEventListener('touchend', (ev) => { last = info(ev); if (!last) this.app.save(); });
+    }
     c.addEventListener('wheel', (ev) => {
       if (this.mode !== '3d') return;
       ev.preventDefault();
