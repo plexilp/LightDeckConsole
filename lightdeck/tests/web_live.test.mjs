@@ -766,6 +766,14 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   await page.waitForSelector('#mxEdit .grtable.live td[data-fid]', { timeout: T(5000) });
   await page.waitForFunction(() => [...document.querySelectorAll('#mxEdit .grtable.live td[data-fid]')].some((td) => /^#00ff00$/i.test(td.style.getPropertyValue('--live'))), { timeout: T(8000) });
   assert.ok(await page.$('#mxEdit [data-g="room"]'), 'Anordnung lässt sich hier ändern');
+  // Farb-Schnellwahl: feste Farbe, dann eigene Farbpalette (erscheint nach dem Anlegen in der Schnellwahl)
+  await page.$eval('#mxEdit [data-quick="#7a2cff"]', (b) => b.click());
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.colors[0] === '#7a2cff'), { timeout: T(5000), polling: 300 }, id);
+  const pal = await page.evaluate(() => window.ldc.api.call('palette.create', { type: 'Color', name: 'Kirchenrot', values: ['#c81e3c'] }));
+  await page.waitForSelector('#mxEdit .qsw.pal[data-quick="#c81e3c"]', { timeout: T(5000) });
+  await page.$eval('#mxEdit .qsw.pal[data-quick="#c81e3c"]', (b) => b.click());
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.colors[0] === '#c81e3c'), { timeout: T(5000), polling: 300 }, id);
+  await page.evaluate((p) => window.ldc.api.call('palette.delete', { id: p.id }), pal);
   // Geschwindigkeit nach Takt: Schläge wählen
   await page.select('#mxTempo', 'beats');
   await page.waitForSelector('#mxBeats', { timeout: T(5000) });

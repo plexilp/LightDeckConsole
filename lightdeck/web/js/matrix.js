@@ -1,17 +1,20 @@
 // LightDeck Console – RGB-Muster (RGB-Matrix von QLC+): Muster auf einer Gruppe, z. B. Lauflicht über LED-Bars.
 // Neue Datei für LightDeck Console (Apache-2.0). API: matrix.algorithms/get/create/update, function.speed.set/rename/delete/start/stop.
 import { mountGroupGrid } from './groupgrid.js';
+import { colorPalettes } from './palettes.js';
 
 const MODES = ['Farbe (RGB)', 'Weiß', 'Amber', 'UV', 'Helligkeit (Dimmer)', 'Shutter'];
 const TYPES = { script: 'Muster', text: 'Text', plain: 'Einfarbig', image: 'Bild', audio: 'Musik' };
 
 /** @param {{api, st, $, esc, banner}} ctx */
+const QUICK = ['#ff0000', '#ff5a00', '#ffb000', '#ffe600', '#7cff00', '#00d000', '#00ffb0', '#00e5ff', '#0080ff', '#0020ff', '#7a2cff', '#c000ff', '#ff00c8', '#ff6080', '#ffc985', '#ffffff'];
 const BEATS = [[250, '¼ Schlag'], [500, '½ Schlag'], [1000, '1 Schlag'], [2000, '2 Schläge'], [4000, '4 Schläge (1 Takt)'], [8000, '8 Schläge (2 Takte)']];
 
 export function mountMatrix(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupMatrix');
   let list = [], current = null, algos = [], groups = [], fixtures = [];
+  let pals = [], slot = 0;   // eigene Farbpaletten; welche Farbe die Schnellwahl setzt
   // Anordnung der gewählten Gruppe mit Live-Vorschau (gemeinsames Modul mit Einrichten › Gruppen)
   const gridBox = document.createElement('div');
   const grid = mountGroupGrid(ctx, gridBox, { preview: true, tint: true, open: true, title: 'Anordnung & Vorschau',
@@ -35,7 +38,8 @@ export function mountMatrix(ctx) {
     if (current && list.some((f) => f.id === current.id)) await open(current.id); else { current = null; render(); }
   }
   async function open(id) {
-    try { current = await api.call('matrix.get', { id }); } catch (e) { banner(e.message, 'bad'); current = null; }
+    try { [current, pals] = await Promise.all([api.call('matrix.get', { id }), colorPalettes(api)]); } catch (e) { banner(e.message, 'bad'); current = null; }
+    if (current && slot >= current.acceptColors) slot = 0;
     document.querySelectorAll('#mxList button').forEach((b) => b.classList.toggle('on', Number(b.dataset.id) === id));
     render();
   }
@@ -66,6 +70,10 @@ export function mountMatrix(ctx) {
         <div class="span2 mxcolors"><span class="muted small">3. Farben</span>${Array.from({ length: current.acceptColors }, (_, i) => `
           <label class="mxc"><input type="color" data-color="${i}" value="${current.colors[i] || '#000000'}" ${current.colors[i] || i === 0 ? '' : 'class="unset"'}>
           ${i > 0 ? `<button type="button" data-nocolor="${i}" title="Farbe entfernen">✕</button>` : ''}</label>`).join('') || '<span class="muted small">Dieses Muster nutzt keine wählbaren Farben.</span>'}</div>
+        ${current.acceptColors ? `<div class="span2 mxquick"><span class="muted small">Schnellwahl${current.acceptColors > 1 ? ` für <select id="mxSlot" aria-label="Welche Farbe">${Array.from({ length: current.acceptColors }, (_, i) => `<option value="${i}" ${i === slot ? 'selected' : ''}>Farbe ${i + 1}</option>`).join('')}</select>` : ''}:</span>
+          <span class="mxsw">${QUICK.map((c) => `<button type="button" class="qsw" data-quick="${c}" style="--c:${c}" title="${c}"></button>`).join('')}</span>
+          <span class="mxsw">${pals.length ? pals.map((p) => `<button type="button" class="qsw pal" data-quick="${p.color}" style="--c:${p.color}" title="Palette „${esc(p.name)}“ (${p.color})"><span>${esc(p.name)}</span></button>`).join('')
+            : '<span class="muted small">Eigene Farben: unter Einrichten › Paletten eine Farbpalette anlegen – sie erscheint dann hier und im Layout.</span>'}</span></div>` : ''}
         <label>4. Geschwindigkeit <select id="mxTempo"><option value="time" ${beats ? '' : 'selected'}>nach Zeit (Sekunden)</option>
           <option value="beats" ${beats ? 'selected' : ''}>nach Takt (Schläge – folgt dem Tempo)</option></select></label>
         ${beats ? `<label>Schritt alle <select id="mxBeats">${BEATS.map(([v, t]) => `<option value="${v}" ${Math.abs(v - current.duration) < 2 ? 'selected' : ''}>${t}</option>`).join('')}
@@ -86,6 +94,8 @@ export function mountMatrix(ctx) {
   }
   box.addEventListener('click', async (e) => {
     const t = e.target;
+    const q = t.closest('[data-quick]');
+    if (q && current) { const cols = current.colors.slice(); cols[Math.min(slot, current.acceptColors - 1)] = q.dataset.quick; update({ colors: cols }); return; }
     if (t.closest('#mxList button[data-id]')) { open(Number(t.closest('button').dataset.id)); return; }
     if (t.id === 'mxNew') {
       if (!groups.length) groups = await api.call('group.list').catch(() => []);
@@ -121,6 +131,7 @@ export function mountMatrix(ctx) {
     if (t.id === 'mxText') update({ text: t.value });
     if (t.dataset.prop) update({ properties: { [t.dataset.prop]: t.value } });
     if (t.id === 'mxTempo') update({ tempoType: t.value });
+    if (t.id === 'mxSlot') { slot = Number(t.value); return; }
     if (t.id === 'mxBeats') {   // nach Takt: Dauer in 1/1000 Schlag
       try { await api.call('function.speed.set', { id: current.id, duration: Number(t.value) }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }
     }
@@ -130,6 +141,7 @@ export function mountMatrix(ctx) {
   });
   api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f) { f.running = d.running; if (current?.id === d.id && !box.hidden) render(); } });
   api.on('function.list', () => { if (!box.hidden) loadList(); });
+  api.on('palette.list', async () => { pals = await colorPalettes(api); if (current && !box.hidden) render(); });
 
   return { show() { loadList().catch((e) => banner(e.message, 'bad')); }, select(id) { current = { id }; } };
 }

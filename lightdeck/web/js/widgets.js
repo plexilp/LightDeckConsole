@@ -5,6 +5,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Alles geht über die API v2 an QLC+ (Konzept 4.1).
 // Die Layouts selbst normalisiert sim/layouts.js (DMX Simulator, unverändert) – es kennt diese Arten nicht. Deshalb werden sie
 // hier vorher herausgenommen, geprüft und an derselben Stelle wieder eingesetzt (normLayouts).
+import { colorPalettes } from './palettes.js';
 
 export const WIDGET_TYPES = {
   solo: { label: 'Solo-Gruppe', hint: 'mehrere Szenen – immer nur eine an (wie ein Solo-Rahmen)', size: 'w' },
@@ -112,6 +113,15 @@ export function mountWidgets(ctx) {
   const matrixCache = new Map();    // QLC-ID → matrix.get
   const cueCache = new Map();       // QLC-ID → cue.get
   let algorithms = null;
+  // eigene Farbpaletten (Einrichten › Paletten) zusätzlich zu den festen Farben im RGB-Muster-Element
+  let colorPals = [];
+  const loadPals = async () => {
+    colorPals = await colorPalettes(api);
+    if (curItems().some((x) => x.type === 'matrix')) ctx.buildPads?.();
+  };
+  const curItems = () => ctx.curPage?.()?.items || [];
+  api.on('palette.list', loadPals);
+  api.on('open', loadPals);
   const clocks = new Map();         // Element-ID → { start, acc, running }
   const xyPos = new Map();          // Element-ID → { x, y }
   let xyDrag = null, xySend = { last: 0, timer: null };
@@ -146,7 +156,7 @@ export function mountWidgets(ctx) {
       const f = fn(it.fn);
       return `<div class="pad widget wmatrix ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('RGB-Muster', title(it, f), '<span class="state"></span>')}
         <div class="wrow"><button class="wbtn" data-mxplay>▶</button><select data-mxalgo aria-label="Muster"></select></div>
-        <div class="wcolors">${COLORS.map((c) => `<button class="wsw" data-mxcolor="${c}" style="--c:${c}" title="${c}"></button>`).join('')}</div>
+        <div class="wcolors">${COLORS.map((c) => `<button class="wsw" data-mxcolor="${c}" style="--c:${c}" title="${c}"></button>`).join('')}${colorPals.map((p) => `<button class="wsw pal" data-mxcolor="${p.color}" style="--c:${p.color}" title="${esc(p.name)}"></button>`).join('')}</div>
         <label class="wlevel">Hell <input type="range" min="0" max="100" data-mxlevel></label></div>`;
     }
     if (it.type === 'cue') {

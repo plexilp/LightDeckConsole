@@ -836,3 +836,18 @@ body.editing #pads .pad .rsz { touch-action: none; }
 .pgcells .pfx.held { box-shadow: 0 0 0 3px var(--accent), 0 6px 16px rgba(0,0,0,.6); z-index: 5; }
 .grtable td.held { outline: 3px solid var(--accent); outline-offset: -1px; transform: scale(1.04); }
 .tlitem { touch-action: pan-x pan-y; } .tlitem.held { box-shadow: 0 0 0 2px var(--accent); }
+/* Touch: Fader nur am Griff – Mischpult-Regler und Layout-Fader lassen Wischen (Scrollen) durch */
+@media (pointer: coarse) {
+  .dmxgrid .strip input.vfader { pointer-events: none; }
+  .dmxgrid .strip { touch-action: pan-x pan-y; }
+  .dmxgrid .strip.grabbed input.vfader { filter: drop-shadow(0 0 6px var(--accent)); }
+  #pads .pad.lfader { touch-action: pan-y; }
+}
+/* RGB-Muster: Farb-Schnellwahl (feste Farben + eigene Farbpaletten) */
+.mxquick { display: flex; flex-direction: column; gap: 6px; }
+.mxquick .mxsw { display: flex; flex-wrap: wrap; gap: 6px; }
+.mxquick .qsw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #2a2f3a; background: var(--c); padding: 0; cursor: pointer; }
+.mxquick .qsw.pal { width: auto; min-width: 34px; border-radius: 17px; padding: 0 10px 0 30px; position: relative; background: #151a24; color: var(--text); font-size: 12px; }
+.mxquick .qsw.pal::before { content: ''; position: absolute; left: 6px; top: 6px; width: 20px; height: 20px; border-radius: 50%; background: var(--c); }
+.mxquick select { margin-left: 4px; }
+.pad.widget .wsw.pal { outline: 2px dashed rgba(255,255,255,.45); outline-offset: 1px; }

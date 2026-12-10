@@ -108,6 +108,23 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   const now = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.slice(0, 2).map((t) => t.dataset.fid));
   ok(`${view}: Gruppe – Lampe mit dem Finger getauscht`, now[0] === cells[1] && now[1] === cells[0], `${cells} → ${now}`);
   ok(`${view}: Gruppe ohne Überlauf`, !(await overflow()), await overflow());
+  // Mischpult: wischen über die Regler verstellt nichts, am Griff ziehen schon
+  await sub('dmx'); await sleep(800);
+  if (await page.$('#setupDmx .strip input.vfader')) {
+    const vals = () => page.$$eval('#setupDmx .strip input.vfader', (l) => l.slice(0, 6).map((r) => r.value).join(','));
+    const v0 = await vals();
+    const st0 = await center('#setupDmx .strip:nth-child(2) input.vfader');
+    await gesture(line([st0[0], st0[1] - 30], [st0[0] - 120, st0[1] - 90]));
+    await gesture(line([st0[0], st0[1] - 40], [st0[0], st0[1] - 200]));
+    ok(`${view}: Mischpult – wischen verstellt keinen Fader`, (await vals()) === v0, `${v0} → ${await vals()}`);
+    const knob = await page.$eval('#setupDmx .strip:nth-child(2) input.vfader', (r) => { r.scrollIntoView({ block: 'center', inline: 'nearest' }); const b = r.getBoundingClientRect(); return [b.x + b.width / 2, b.bottom - (Number(r.value) / 255) * b.height - 2]; });
+    await sleep(300);
+    await gesture(line(knob, [knob[0], knob[1] - 80]));
+    const after = await page.$eval('#setupDmx .strip:nth-child(2) input.vfader', (r) => Number(r.value));
+    ok(`${view}: Mischpult – am Griff ziehen bewegt den Fader`, after > 30, String(after));
+    await shot('04b-mischpult');
+    await page.evaluate(() => window.ldc.api.call('engine.override.clear', { key: 'dmxtest' }).catch(() => {}));
+  }
   // Szenen blind
   await sub('scenes');
   await page.evaluate(() => document.querySelector('#scList button[data-id]')?.click()); await sleep(900);
@@ -187,6 +204,31 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   ok(`${view}: Ablauf – nach dem Wischen bleibt „Weiter“ oben sichtbar`, st.scrolled > 50 && st.visible, JSON.stringify(st));
   await shot('13-ablauf-sticky');
   await page.evaluate((id) => window.ldc.api.call('function.delete', { id }), longId);
+  // Layout-Fader (Bedienen): wischen verstellt nichts, am Griff ziehen schon
+  await page.evaluate(async () => {
+    const api = window.ldc.api; const fx = window.ldc.st.show.fixtures.slice(0, 3).map((f) => f.id);
+    const r = await api.call('project.extra.get', { key: 'layouts' });
+    const l = { id: 'lyFader', name: 'Fadertest', pages: [{ id: 'pgF', name: 'F', items: [{ id: 'fd1', type: 'fader', kind: 'level', fixtures: fx, groups: [], label: 'Altar', size: 't' },
+      ...window.ldc.st.show.functions.slice(0, 8).map((f, i) => ({ id: 'ff' + i, type: 'fn', fn: f.id, size: 's', action: 'toggle' }))] }] };
+    await api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((x) => x.id !== 'lyFader').concat([l]) });
+  });
+  await area('play'); await sleep(800);
+  for (let i = 0; i < 8 && await page.evaluate(() => window.ldc.st.layoutId) !== 'lyFader'; i++) { await page.select('#layoutSel', 'lyFader').catch(() => {}); await sleep(500); }
+  const lvl = () => page.evaluate(() => Math.round(Object.values(window.ldc.st.levels || {}).reduce((a, b) => Math.max(a, b), 0)));
+  const tr = await page.$eval('#pads .pad.lfader .track', (t) => { t.scrollIntoView({ block: 'center' }); const r = t.getBoundingClientRect(); return [r.x + r.width / 2, r.top, r.bottom]; }).catch(() => null);
+  if (tr) {
+    await sleep(300);
+    const l0 = await lvl();
+    const y0 = l0 > 127 ? tr[2] - 8 : tr[1] + 8;   // weit weg vom Griff anfangen
+    await gesture(line([tr[0], y0], [tr[0], y0 + (l0 > 127 ? -150 : 150)]));
+    ok(`${view}: Layout-Fader – wischen verstellt nichts`, (await lvl()) === l0, `${l0} → ${await lvl()}`);
+    const tr2 = await page.$eval('#pads .pad.lfader .track', (t) => { t.scrollIntoView({ block: 'center' }); const r = t.getBoundingClientRect(); return [r.x + r.width / 2, r.top, r.bottom]; });
+    await sleep(300);
+    const l1 = await lvl(), ky = tr2[2] - (l1 / 255) * (tr2[2] - tr2[1]);   // Griff
+    await gesture(line([tr2[0], ky], [tr2[0], ky + (l1 > 127 ? 90 : -90)]));
+    ok(`${view}: Layout-Fader – am Griff ziehen regelt`, Math.abs((await lvl()) - l1) > 20, `${l1} → ${await lvl()}`);
+    await page.evaluate(() => window.ldc.api.call('engine.level.set', { key: 'lfader-fd1', value: 0, fixtures: [] }).catch(() => {}));
+  }
   // Layout bearbeiten: Größe mit dem Finger ziehen
   await area('play'); await sleep(600);
   await page.select('#layoutSel', await page.$eval('#layoutSel option:not([value="auto"])', (o) => o.value)).catch(() => {});

@@ -13,6 +13,14 @@ export const PALETTE_TYPES = {
 };
 
 /** kurze Beschreibung des Werts für Listen */
+/** eigene Farbpaletten des Projekts für Schnellwahl-Knöpfe: [{ id, name, color: '#rrggbb' }] */
+export async function colorPalettes(api) {
+  try {
+    return (await api.call('palette.list')).filter((p) => p.type === 'Color')
+      .map((p) => ({ id: p.id, name: p.name, color: String(p.color || p.values?.[0] || '').slice(0, 7).toLowerCase() })).filter((p) => /^#[0-9a-f]{6}$/.test(p.color));
+  } catch { return []; }
+}
+
 export function paletteSummary(p) {
   const v = p.values || [];
   switch (p.type) {

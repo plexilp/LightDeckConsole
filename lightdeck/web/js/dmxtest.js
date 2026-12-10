@@ -103,6 +103,27 @@ export function mountDmxTest(ctx) {
     } catch (e) { banner(e.message, 'bad'); }
   }
 
+  // Touch (Handy/Tablet): Fader nur am Griff anfassen – sonst würde Wischen über das Pult die Werte verstellen.
+  // Die Regler selbst sind auf Touch-Geräten für den Finger ausgeschaltet (CSS), hier die eigene Bedienung.
+  let grab = null;
+  const valueAt = (r, y) => { const b = r.getBoundingClientRect(); return Math.round(Math.max(0, Math.min(1, (b.bottom - y) / b.height)) * 255); };
+  box.addEventListener('pointerdown', (e) => {
+    if (e.pointerType !== 'touch') return;
+    const r = e.target.closest('.strip')?.querySelector('input.vfader'); if (!r) return;
+    const b = r.getBoundingClientRect();
+    const knobY = b.bottom - (Number(r.value) / 255) * b.height;
+    if (Math.abs(e.clientY - knobY) > 30 || e.clientX < b.left - 14 || e.clientX > b.right + 14) return;   // nicht am Griff: scrollen
+    grab = { r, dy: e.clientY - knobY };
+    r.closest('.strip').classList.add('grabbed');
+  });
+  box.addEventListener('touchmove', (e) => {
+    if (!grab || !e.cancelable) return;
+    e.preventDefault();
+    const t = e.touches[0]; const v = valueAt(grab.r, t.clientY - grab.dy);
+    if (v !== Number(grab.r.value)) { grab.r.value = String(v); grab.r.dispatchEvent(new Event('input', { bubbles: true })); }
+  }, { passive: false });
+  const release = () => { if (grab) { grab.r.closest('.strip')?.classList.remove('grabbed'); grab.r.dispatchEvent(new Event('change', { bubbles: true })); grab = null; } };
+  box.addEventListener('touchend', release); box.addEventListener('touchcancel', release);
   box.addEventListener('input', (e) => {
     const r = e.target.closest('input[data-addr]'); if (!r) return;
     values.set(`${uni()}:${r.dataset.addr}`, Number(r.value));

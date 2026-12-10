@@ -330,7 +330,9 @@ function setFaderValue(it, v) {
   if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
   faderSend.set(it.id, s);
 }
-let faderDrag = null;
+let faderDrag = null, faderTouch = false;
+// während ein Fader mit dem Finger gezogen wird, nicht scrollen
+document.addEventListener('touchmove', (e) => { if (faderDrag && faderTouch && e.cancelable) e.preventDefault(); }, { passive: false });
 function faderFromPointer(el, e) {
   const it = itemById(el.dataset.item);
   const r = el.querySelector('.track').getBoundingClientRect();
@@ -385,7 +387,17 @@ $('#pads').addEventListener('pointerdown', (e) => {
   if (!el.classList.contains('pad')) return;
   if (isWidget(it)) { widgets.pointerdown(e, el, it); return; }   // eigene Bedienung (z. T. auch ohne Rechte, z. B. Stoppuhr)
   if (!canOperate()) { askLogin(); return; }
-  if (it?.type === 'fader') { faderDrag = el; el.setPointerCapture?.(e.pointerId); faderFromPointer(el, e); wake(); return; }
+  if (it?.type === 'fader') {
+    // Touch: nur am Griff anfassen (sonst verstellt Wischen über die Seite das Licht)
+    if (e.pointerType === 'touch') {
+      const r = el.querySelector('.track').getBoundingClientRect(), horiz = el.classList.contains('horiz');
+      const k = faderValue(it) / 255;
+      const knob = horiz ? r.left + k * r.width : r.bottom - k * r.height;
+      if (Math.abs((horiz ? e.clientX : e.clientY) - knob) > 32) return;
+      faderTouch = true;
+    }
+    faderDrag = el; el.setPointerCapture?.(e.pointerId); faderFromPointer(el, e); wake(); return;
+  }
   const f = it && fnById(it.fn);
   if (!f) return;
   el.classList.add('press');
@@ -408,7 +420,7 @@ $('#pads').addEventListener('pointermove', (e) => {
 const release = () => {
   if (touchHold) { clearTimeout(touchHold.timer); const f = touchHold.f; touchHold = null; trigger(f, padState(f) === 'off'); }
   if (faderDrag) { const h = faderHold.get(faderDrag.dataset.item); if (h) h.until = performance.now() + 800; }
-  faderDrag = null;
+  faderDrag = null; faderTouch = false;
   widgets?.release();
   document.querySelectorAll('.pad.press').forEach((p) => p.classList.remove('press'));
   const f = st.flashing; st.flashing = null;
