@@ -101,17 +101,37 @@ export function mountPatchGrid(ctx, box, opts) {
     const n = Math.max(1, f.channels), cls = overlaps(f, uni, start).length || start + n - 1 > 512 ? 'no' : 'ok';
     for (let ch = start; ch < Math.min(513, start + n); ch++) box.querySelector(`.pgcells i[data-ch="${ch}"]`)?.classList.add(cls);
   }
+  function beginDrag(x, y, pointerId, b, f, touch) {
+    // welcher Kanal der Lampe wurde gegriffen? (damit sie beim Ziehen nicht springt)
+    const under = chAt(x, y);
+    const grab = under ? under - f.address : 0;
+    drag = { f, grab: Math.max(0, Math.min(f.channels - 1, grab)), x, y, moved: false, start: null, touch };
+    try { b.setPointerCapture(pointerId); } catch { /* ohne Zeiger */ }
+  }
+  // Touch: wischen = scrollen, antippen = auswählen, kurz halten (0,3 s) = anheben und ziehen
+  let armed = null;
+  const disarm = () => { if (armed) { clearTimeout(armed.timer); box.querySelectorAll('.pfx.held').forEach((x) => x.classList.remove('held')); armed = null; } };
   box.addEventListener('pointerdown', (e) => {
     const b = e.target.closest('.pfx'); if (!b || (e.button !== undefined && e.button !== 0)) return;
     if (!api.can('technician')) return;
     const f = fixtures.find((x) => x.id === Number(b.dataset.fid)); if (!f) return;
-    // welcher Kanal der Lampe wurde gegriffen? (damit sie beim Ziehen nicht springt)
-    const under = chAt(e.clientX, e.clientY);
-    const grab = under ? under - f.address : 0;
-    drag = { f, grab: Math.max(0, Math.min(f.channels - 1, grab)), x: e.clientX, y: e.clientY, moved: false, start: null };
-    try { b.setPointerCapture(e.pointerId); } catch { /* ohne Zeiger */ }
+    if (e.pointerType === 'touch') {
+      disarm();
+      armed = { x: e.clientX, y: e.clientY, f, timer: setTimeout(() => {
+        const a = armed; armed = null; if (!a) return;
+        navigator.vibrate?.(15);
+        box.querySelectorAll(`.pfx[data-fid="${f.id}"]`).forEach((x) => x.classList.add('held'));
+        beginDrag(a.x, a.y, e.pointerId, b, f, true);
+      }, 300) };
+      return;
+    }
+    beginDrag(e.clientX, e.clientY, e.pointerId, b, f, false);
     e.preventDefault();
   });
+  window.addEventListener('pointermove', (e) => { if (armed && Math.hypot(e.clientX - armed.x, e.clientY - armed.y) > 10) disarm(); });
+  window.addEventListener('pointerup', () => { if (armed) { const f = armed.f; disarm(); sel = sel === f.id ? null : f.id; render(); } });
+  window.addEventListener('pointercancel', disarm);
+  box.addEventListener('touchmove', (e) => { if (drag?.touch && e.cancelable) e.preventDefault(); }, { passive: false });
   window.addEventListener('pointermove', (e) => {
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
@@ -126,7 +146,7 @@ export function mountPatchGrid(ctx, box, opts) {
     const d = drag; drag = null;
     box.classList.remove('dragging');
     preview(null, null);
-    box.querySelectorAll('.pfx.lift').forEach((x) => x.classList.remove('lift'));
+    box.querySelectorAll('.pfx.lift, .pfx.held').forEach((x) => x.classList.remove('lift', 'held'));
     if (!d.moved) { sel = sel === d.f.id ? null : d.f.id; render(); return; }   // Antippen = auswählen
     if (!cancel && d.start != null) move(d.f, uni, d.start);
   };

@@ -143,13 +143,30 @@ export function mountGroupGrid(ctx, box, opts = {}) {
     poll();
   }, true);
   // Ziehen im Raster (Maus und Finger)
+  // Touch: wischen = scrollen, kurz halten (0,3 s) = anheben und ziehen; Maus: sofort ziehen
+  let armed = null;
+  const disarm = () => { if (armed) { clearTimeout(armed.timer); armed.td.classList.remove('held'); armed = null; } };
   box.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
     const td = e.target.closest('.grtable td[data-fid]'); if (!td || !group || !api.can('technician')) return;
+    if (e.pointerType === 'touch') {
+      disarm();
+      armed = { td, x: e.clientX, y: e.clientY, timer: setTimeout(() => {
+        const a = armed; armed = null; if (!a) return;
+        navigator.vibrate?.(15); a.td.classList.add('held');
+        drag = { td: a.td, x: a.x, y: a.y, moved: false, target: null, touch: true };
+        try { a.td.setPointerCapture?.(e.pointerId); } catch { /* ohne Zeiger */ }
+      }, 300) };
+      return;
+    }
     drag = { td, x: e.clientX, y: e.clientY, moved: false, target: null };
     try { td.setPointerCapture?.(e.pointerId); } catch { /* ohne Zeiger */ }
     e.preventDefault();
   });
+  window.addEventListener('pointermove', (e) => { if (armed && Math.hypot(e.clientX - armed.x, e.clientY - armed.y) > 10) disarm(); });
+  window.addEventListener('pointerup', disarm);
+  window.addEventListener('pointercancel', () => { disarm(); if (drag) { drag.td.classList.remove('gdragging', 'held'); drag = null; box.querySelectorAll('.grtable td.gtarget').forEach((t) => t.classList.remove('gtarget')); } });
+  box.addEventListener('touchmove', (e) => { if (drag?.touch && e.cancelable) e.preventDefault(); }, { passive: false });
   window.addEventListener('pointermove', (e) => {
     if (!drag) return;
     if (!drag.moved && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
@@ -164,7 +181,7 @@ export function mountGroupGrid(ctx, box, opts = {}) {
   window.addEventListener('pointerup', () => {
     if (!drag) return;
     const { td, target, moved } = drag; drag = null;
-    td.classList.remove('gdragging');
+    td.classList.remove('gdragging', 'held');
     box.querySelectorAll('.grtable td.gtarget').forEach((t) => t.classList.remove('gtarget'));
     if (!moved || !target || !group) return;
     const fx = +td.dataset.x, fy = +td.dataset.y, tx = +target.dataset.x, ty = +target.dataset.y;

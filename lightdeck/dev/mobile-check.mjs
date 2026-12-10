@@ -64,7 +64,18 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   await center(`#patchGrid .pfx.first[data-fid="${fid}"]`);
   const pos = await page.evaluate((i) => { const r = (e) => e.getBoundingClientRect(); const b = r(document.querySelector(`#patchGrid .pfx.first[data-fid="${i}"]`));
     const t = r(document.querySelector('#patchGrid .pgcells i[data-ch="60"]')); return [b.x + 4, b.y + b.height / 2, t.x + 3, t.y + t.height / 2]; }, fid);
-  await gesture(line([pos[0], pos[1]], [pos[2], pos[3]]));
+  // erst wischen (scrollen) – darf nichts verschieben
+  const addrBefore = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.map((f) => f.address).join(',')));
+  const area0 = await page.$eval('#areaSetup', (e) => e.scrollTop);
+  await gesture(line([pos[0], pos[1] + 60], [pos[0], pos[1] - 140]));
+  await sleep(500);
+  ok(`${view}: DMX-Plan – wischen verschiebt nichts`, await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.map((f) => f.address).join(','))) === addrBefore);
+  ok(`${view}: DMX-Plan – wischen scrollt`, (await page.$eval('#areaSetup', (e) => e.scrollTop)) !== area0);
+  await center(`#patchGrid .pfx.first[data-fid="${fid}"]`);
+  const pos2 = await page.evaluate((i) => { const r = (e) => e.getBoundingClientRect(); const b = r(document.querySelector(`#patchGrid .pfx.first[data-fid="${i}"]`));
+    const t = r(document.querySelector('#patchGrid .pgcells i[data-ch="60"]')); return [b.x + 4, b.y + b.height / 2, t.x + 3, t.y + t.height / 2]; }, fid);
+  pos.splice(0, 4, ...pos2);
+  await gesture(line([pos[0], pos[1]], [pos[2], pos[3]]), 450);   // kurz halten, dann ziehen
   await sleep(800);
   const after = await page.evaluate((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i).address), fid);
   ok(`${view}: DMX-Plan – Lampe mit dem Finger auf Kanal 60 gezogen`, after === 60, `${before} → ${after}`);
@@ -86,7 +97,13 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   const cells = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.slice(0, 2).map((t) => t.dataset.fid));
   await center('#grEdit .grtable td[data-fid][data-x="0"]');
   const [c0, c1] = await page.evaluate(() => ['0', '1'].map((x) => { const r = document.querySelector(`#grEdit .grtable td[data-x="${x}"][data-y="0"]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
-  await gesture(line([c0[0], c0[1]], [c1[0], c1[1]]));
+  // wischen über die Anordnung: nichts tauschen
+  await gesture(line([c0[0], c0[1] + 40], [c0[0], c0[1] - 120]));
+  ok(`${view}: Gruppe – wischen tauscht nichts`, (await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.slice(0, 2).map((t) => t.dataset.fid))).join() === cells.join());
+  await center('#grEdit .grtable td[data-fid][data-x="0"]');
+  const [d0, d1] = await page.evaluate(() => ['0', '1'].map((x) => { const r = document.querySelector(`#grEdit .grtable td[data-x="${x}"][data-y="0"]`).getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }));
+  c0.splice(0, 2, ...d0); c1.splice(0, 2, ...d1);
+  await gesture(line([c0[0], c0[1]], [c1[0], c1[1]]), 450);   // kurz halten, dann ziehen
   await sleep(800);
   const now = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.slice(0, 2).map((t) => t.dataset.fid));
   ok(`${view}: Gruppe – Lampe mit dem Finger getauscht`, now[0] === cells[1] && now[1] === cells[0], `${cells} → ${now}`);
@@ -118,6 +135,25 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
     ok(`${view}: RGB-Muster ohne Überlauf`, !(await overflow()), await overflow());
     await page.select('#mxTempo', 'time'); await sleep(600);
   }
+  // Shows: Balken auf der Zeitleiste – wischen verschiebt nicht, halten + ziehen schon
+  const showId = await page.evaluate(async () => {
+    const api = window.ldc.api; const sc = (await api.call('function.list')).find((f) => f.type === 'Scene');
+    const sh = await api.call('show.create', { name: 'Prüfshow ' + Math.random().toString(36).slice(2, 6) });
+    await api.call('show.set', { id: sh.id, tracks: [{ name: 'Licht', items: [{ function: sc.id, start: 2000, duration: 6000 }] }] });
+    return sh.id;
+  });
+  await sub('show');
+  await page.evaluate((id) => { const sel = document.querySelector('#setupShow [data-sel]'); sel.value = String(id); sel.dispatchEvent(new Event('change', { bubbles: true })); }, showId);
+  await sleep(1000);
+  const startOf = () => page.evaluate((id) => window.ldc.api.call('show.get', { id }).then((x) => x.tracks[0].items[0].start), showId);
+  const bar = await center('#setupShow .tlitem');
+  await gesture(line([bar[0] - 20, bar[1]], [bar[0] + 40, bar[1] - 160]));
+  ok(`${view}: Show – wischen verschiebt den Balken nicht`, (await startOf()) === 2000);
+  const bar2 = await center('#setupShow .tlitem');
+  await gesture(line([bar2[0] - 20, bar2[1]], [bar2[0] + 60, bar2[1]]), 450);
+  await sleep(800);
+  ok(`${view}: Show – halten + ziehen verschiebt den Balken`, (await startOf()) > 2000, String(await startOf()));
+  await page.evaluate((id) => window.ldc.api.call('function.delete', { id }), showId);
   await sub('chaser'); await scrollTo('#setupChaser'); await shot('06-ablaeufe');
   ok(`${view}: Abläufe ohne Überlauf`, !(await overflow()), await overflow());
   await sub('planner');

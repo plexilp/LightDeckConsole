@@ -157,12 +157,27 @@ export function mountShows(ctx) {
     const ti = Number(el.closest('.tltrack').dataset.t), ii = Number(el.dataset.i);
     selTrack = ti; selItem = [ti, ii];
     const it = show.tracks[ti].items[ii];
-    drag = { it, el, x: e.clientX, start: it.start, dur: it.duration, resize: e.target.classList.contains('tlgrip'), moved: false };
-    try { el.setPointerCapture?.(e.pointerId); } catch { /* z. B. ohne aktiven Zeiger */ }
+    const resize = e.target.classList.contains('tlgrip');
     for (const x of box.querySelectorAll('.tlitem.sel, .tltrack.sel')) x.classList.remove('sel');
     el.classList.add('sel'); el.closest('.tltrack').classList.add('sel'); renderEdit();
+    const begin = (x) => {
+      drag = { it, el, x, start: it.start, dur: it.duration, resize, moved: false, touch: e.pointerType === 'touch' };
+      try { el.setPointerCapture?.(e.pointerId); } catch { /* z. B. ohne aktiven Zeiger */ }
+    };
+    // Touch: antippen wählt, wischen scrollt, erst kurzes Halten (0,3 s) verschiebt
+    if (e.pointerType === 'touch') {
+      disarm();
+      armed = { x: e.clientX, y: e.clientY, el, timer: setTimeout(() => { const a = armed; armed = null; if (!a) return; navigator.vibrate?.(15); a.el.classList.add('held'); begin(a.x); }, 300) };
+      return;
+    }
+    begin(e.clientX);
     e.preventDefault();
   });
+  let armed = null;
+  const disarm = () => { if (armed) { clearTimeout(armed.timer); armed = null; } };
+  box.addEventListener('pointermove', (e) => { if (armed && Math.hypot(e.clientX - armed.x, e.clientY - armed.y) > 10) disarm(); });
+  window.addEventListener('pointerup', disarm);
+  box.addEventListener('touchmove', (e) => { if (drag?.touch && e.cancelable) e.preventDefault(); }, { passive: false });
   box.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const d = Math.round((e.clientX - drag.x) / pxPerMs() / SNAP) * SNAP;
@@ -170,8 +185,10 @@ export function mountShows(ctx) {
     if (drag.resize) drag.it.duration = Math.max(SNAP, drag.dur + d); else drag.it.start = Math.max(0, drag.start + d);
     drag.el.style.left = drag.it.start * pxPerMs() + 'px'; drag.el.style.width = Math.max(8, drag.it.duration * pxPerMs()) + 'px';
   });
-  const end = () => { if (!drag) return; const m = drag.moved; drag = null; render(); if (m) save(); };
-  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
+  const end = () => { if (!drag) return; const m = drag.moved; drag.el.classList.remove('held'); drag = null; render(); if (m) save(); };
+  // abgebrochen (Browser scrollt doch): zurücksetzen statt verschoben speichern
+  const cancel = () => { disarm(); if (!drag) return; drag.it.start = drag.start; drag.it.duration = drag.dur; drag.el.classList.remove('held'); drag = null; render(); };
+  box.addEventListener('pointerup', end); box.addEventListener('pointercancel', cancel);
 
   api.on('function.list', () => { if (!box.closest('.sub')?.hidden && !saveTimer && !saving) load(); });
   return {

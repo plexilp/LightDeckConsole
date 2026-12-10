@@ -830,3 +830,9 @@ html, body { overscroll-behavior: none; }
 body.editing #pads .pad, body.editing #pads .plabel { touch-action: pan-y; }
 body.editing #pads .pad .rsz { touch-action: none; }
 #pads .lifted { transform: scale(1.04); box-shadow: 0 12px 28px rgba(0,0,0,.6), 0 0 0 2px var(--accent) !important; z-index: 20; position: relative; transition: transform .12s; }
+/* DMX-Plan und Gruppen-Anordnung: Touch scrollt, Verschieben erst nach kurzem Halten */
+.pgcells .pfx { touch-action: pan-x pan-y; }
+.grtable td[data-fid] { touch-action: pan-x pan-y; }
+.pgcells .pfx.held { box-shadow: 0 0 0 3px var(--accent), 0 6px 16px rgba(0,0,0,.6); z-index: 5; }
+.grtable td.held { outline: 3px solid var(--accent); outline-offset: -1px; transform: scale(1.04); }
+.tlitem { touch-action: pan-x pan-y; } .tlitem.held { box-shadow: 0 0 0 2px var(--accent); }
