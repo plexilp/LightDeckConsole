@@ -208,7 +208,9 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   await page.evaluate(async () => {
     const api = window.ldc.api; const fx = window.ldc.st.show.fixtures.slice(0, 3).map((f) => f.id);
     const r = await api.call('project.extra.get', { key: 'layouts' });
+    const fns = window.ldc.st.show.functions.filter((f) => f.type === 'scene').map((f) => f.id);
     const l = { id: 'lyFader', name: 'Fadertest', pages: [{ id: 'pgF', name: 'F', items: [{ id: 'fd1', type: 'fader', kind: 'level', fixtures: fx, groups: [], label: 'Altar', size: 't' },
+      { id: 'so1', type: 'solo', label: 'Stimmung', fns: fns.slice(0, 4), size: 'w' }, { id: 'fl1', type: 'fn', fn: fns[4], size: 'w', action: 'Flash' },
       ...window.ldc.st.show.functions.slice(0, 8).map((f, i) => ({ id: 'ff' + i, type: 'fn', fn: f.id, size: 's', action: 'toggle' }))] }] };
     await api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((x) => x.id !== 'lyFader').concat([l]) });
   });
@@ -228,6 +230,24 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
     await gesture(line([tr2[0], ky], [tr2[0], ky + (l1 > 127 ? 90 : -90)]));
     ok(`${view}: Layout-Fader – am Griff ziehen regelt`, Math.abs((await lvl()) - l1) > 20, `${l1} → ${await lvl()}`);
     await page.evaluate(() => window.ldc.api.call('engine.level.set', { key: 'lfader-fd1', value: 0, fixtures: [] }).catch(() => {}));
+  }
+  // Solo-Gruppe und Flash-Kachel: wischen schaltet nichts (auch nicht kurz), tippen schon
+  await page.evaluate(() => { const api = window.ldc.api; if (!api.__count) { const o = api.call.bind(api); api.__starts = 0; api.__count = true;
+    api.call = (m, p) => { if (m === 'function.start') api.__starts++; return o(m, p); }; } api.__starts = 0; return api.call('function.stopAll'); });
+  for (const sel of ['.widget[data-item="so1"] [data-solo]', '.pad[data-item="fl1"]']) {
+    const r = await page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; }).catch(() => null);
+    if (!r) { ok(`${view}: ${sel} vorhanden`, false); continue; }
+    await sleep(300);
+    await page.evaluate(() => { window.ldc.api.__starts = 0; });
+    await gesture(line([r[0], r[1]], [r[0], r[1] - 160]));
+    await sleep(500);
+    ok(`${view}: ${sel.includes('solo') ? 'Solo-Gruppe' : 'Flash-Kachel'} – wischen schaltet nichts`, (await page.evaluate(() => window.ldc.api.__starts)) === 0);
+    const r2 = await page.$eval(sel, (e) => { e.scrollIntoView({ block: 'center' }); const b = e.getBoundingClientRect(); return [b.x + b.width / 2, b.y + b.height / 2]; });
+    await sleep(300);
+    await gesture([[r2], [r2]]);
+    await sleep(500);
+    ok(`${view}: ${sel.includes('solo') ? 'Solo-Gruppe' : 'Flash-Kachel'} – tippen schaltet`, (await page.evaluate(() => window.ldc.api.__starts)) >= 1);
+    await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   }
   // Layout bearbeiten: Größe mit dem Finger ziehen
   await area('play'); await sleep(600);

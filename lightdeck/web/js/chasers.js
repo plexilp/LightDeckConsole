@@ -63,6 +63,7 @@ export function mountChasers(ctx, kind, box) {
       const f = list.find((x) => x.id === want) || list[0];
       const next = f ? await api.call('cue.get', { id: f.id }) : null;
       if (stale()) return;
+      if (next && localOpts && localOpts.id === next.id) { next.runOrder = localOpts.runOrder; next.direction = localOpts.direction; }
       cue = next;
       wanted = cue?.id ?? null;
       running = !!cue?.running;
@@ -86,18 +87,19 @@ export function mountChasers(ctx, kind, box) {
   }
   // Wiederholen/Richtung: sofort speichern (mit den gespeicherten Schritten, ein offener Entwurf bleibt erhalten)
   // nacheinander speichern; der gewählte Wert gilt sofort lokal (ein Neuladen dazwischen setzt die Auswahl nicht zurück)
-  let optChain = Promise.resolve(), optPending = 0;
+  let optChain = Promise.resolve(), optPending = 0, localOpts = null;
   function saveOptions() {
     if (!cue) return;
     cue.runOrder = q('order').value; cue.direction = q('dir').value;
     const c = cue, want = { runOrder: c.runOrder, direction: c.direction };
+    localOpts = { id: c.id, ...want };   // gilt, bis das Speichern durch ist – auch gegen ein Neuladen, das schon unterwegs war
     optPending++;
     optChain = optChain.then(async () => {
       try {
         const rev = (await api.call('function.get', { id: c.id })).rev;
         await api.call('chaser.steps.set', { id: c.id, rev, ...want, steps: stepsForSave(c.steps) });
       } catch (e) { banner(e.message, 'bad'); load(c.id); }
-      finally { optPending--; }
+      finally { optPending--; if (!optPending) localOpts = null; }
     });
   }
   q('order').onchange = saveOptions;

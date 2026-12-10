@@ -385,7 +385,12 @@ $('#pads').addEventListener('pointerdown', (e) => {
     return;
   }
   if (!el.classList.contains('pad')) return;
-  if (isWidget(it)) { widgets.pointerdown(e, el, it); return; }   // eigene Bedienung (z. T. auch ohne Rechte, z. B. Stoppuhr)
+  if (isWidget(it)) {
+    // Touch: Knöpfe der Elemente (Solo-Gruppe, Muster, Ablauf, Uhr, Tempo …) erst beim Loslassen und nur ohne Wischen auslösen;
+    // XY-Feld und Regler brauchen den Finger sofort
+    if (e.pointerType === 'touch' && !e.target.closest('.xyarea, input, select, label')) { widgetTap = { e, el, it, x: e.clientX, y: e.clientY }; return; }
+    widgets.pointerdown(e, el, it); return;   // eigene Bedienung (z. T. auch ohne Rechte, z. B. Stoppuhr)
+  }
   if (!canOperate()) { askLogin(); return; }
   if (it?.type === 'fader') {
     // Touch: nur am Griff anfassen (sonst verstellt Wischen über die Seite das Licht)
@@ -402,7 +407,11 @@ $('#pads').addEventListener('pointerdown', (e) => {
   if (!f) return;
   el.classList.add('press');
   wake();
-  if (itemAction(it, f) === 'Flash') { st.flashing = f; trigger(f, true); return; }
+  if (itemAction(it, f) === 'Flash') {
+    // Touch: erst nach kurzem Halten aufleuchten (Wischen blitzt nicht), kurzes Tippen = kurzer Blitz
+    if (e.pointerType === 'touch') { flashHold = { f, x: e.clientX, y: e.clientY, timer: setTimeout(() => { if (!flashHold) return; flashHold.on = true; st.flashing = f; trigger(f, true); }, 120) }; return; }
+    st.flashing = f; trigger(f, true); return;
+  }
   // Touch: erst beim Loslassen schalten – langes Drücken (0,5 s) öffnet nur das Menü, ohne das Licht zu schalten
   if (e.pointerType === 'touch') {
     touchMenuShown = false;
@@ -411,14 +420,22 @@ $('#pads').addEventListener('pointerdown', (e) => {
   }
   trigger(f, padState(f) === 'off');
 });
-let touchHold = null, touchMenuShown = false;
+let touchHold = null, touchMenuShown = false, widgetTap = null, flashHold = null;
 $('#pads').addEventListener('pointermove', (e) => {
   // Touch: wer wischt (scrollt), will nichts schalten
   if (touchHold && Math.hypot(e.clientX - touchHold.x, e.clientY - touchHold.y) > 12) { clearTimeout(touchHold.timer); touchHold = null; document.querySelectorAll('.pad.press').forEach((p) => p.classList.remove('press')); }
+  if (widgetTap && Math.hypot(e.clientX - widgetTap.x, e.clientY - widgetTap.y) > 12) widgetTap = null;
+  if (flashHold && !flashHold.on && Math.hypot(e.clientX - flashHold.x, e.clientY - flashHold.y) > 12) { clearTimeout(flashHold.timer); flashHold = null; document.querySelectorAll('.pad.press').forEach((p) => p.classList.remove('press')); }
   if (faderDrag) faderFromPointer(faderDrag, e); widgets.pointermove(e);
 });
 const release = () => {
   if (touchHold) { clearTimeout(touchHold.timer); const f = touchHold.f; touchHold = null; trigger(f, padState(f) === 'off'); }
+  if (widgetTap) { const w = widgetTap; widgetTap = null; widgets.pointerdown(w.e, w.el, w.it); }   // getippt (nicht gewischt)
+  if (flashHold) {
+    clearTimeout(flashHold.timer);
+    if (!flashHold.on) { const f = flashHold.f; trigger(f, true); setTimeout(() => trigger(f, false), 250); }   // kurz getippt: kurzer Blitz
+    flashHold = null;
+  }
   if (faderDrag) { const h = faderHold.get(faderDrag.dataset.item); if (h) h.until = performance.now() + 800; }
   faderDrag = null; faderTouch = false;
   widgets?.release();
@@ -427,7 +444,7 @@ const release = () => {
   if (f) trigger(f, false);
 };
 window.addEventListener('pointerup', release);
-window.addEventListener('pointercancel', () => { if (touchHold) { clearTimeout(touchHold.timer); touchHold = null; } release(); });   // Wischen/Scrollen: nichts schalten
+window.addEventListener('pointercancel', () => { if (touchHold) { clearTimeout(touchHold.timer); touchHold = null; } widgetTap = null; if (flashHold) { clearTimeout(flashHold.timer); if (!flashHold.on) flashHold = null; } release(); });   // Wischen/Scrollen: nichts schalten
 
 $('#filters').addEventListener('click', (e) => {
   const b = e.target.closest('button[data-f]'); if (!b) return;
