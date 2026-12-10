@@ -212,3 +212,17 @@ jobs:
           sh lightdeck/packaging/write-buildinfo.sh
           args+=("lightdeck/web/build.json=build.json")
           bash lightdeck/packaging/publish-release.sh "${args[@]}"
+
+      # Für Portainer (GitOps mit Abfrage des Git-Repos): Branch server-entwicklungsstand bzw. server-stabil erst JETZT
+      # auf diesen Stand setzen – das Docker-Image ist da schon veröffentlicht. Würde Portainer develop/master abfragen,
+      # holte es beim neuen Commit das noch alte Image (die CI braucht ~25 Min.) und danach nie wieder.
+      # Ein Push mit dem GITHUB_TOKEN startet keine weiteren Workflows (und diese reagieren ohnehin nur auf develop/master).
+      - name: Server-Branch für Portainer nachziehen
+        run: |
+          case "$GITHUB_REF_NAME" in master) B=server-stabil ;; *) B=server-entwicklungsstand ;; esac
+          # nicht zurücksetzen, falls ein neuerer Lauf den Branch schon weiter gesetzt hat
+          if git fetch -q origin "$B" 2>/dev/null && git merge-base --is-ancestor HEAD FETCH_HEAD 2>/dev/null; then
+            echo "$B ist schon auf diesem oder einem neueren Stand"; exit 0
+          fi
+          git push --force origin "HEAD:refs/heads/$B"
+          echo "$B → $(git rev-parse --short HEAD)"

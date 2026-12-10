@@ -67,7 +67,22 @@ Danach zeigt LightDeck unter **☰ › Update** (roter Punkt am Menü), wenn es 
 „Jetzt aktualisieren“ lässt Portainer das neue Image holen und den Container neu starten (1–2 Minuten).
 Projekte und Einstellungen liegen im Volume `lightdeck-data` und bleiben erhalten.
 
-**Ohne Webhook:** in Portainer beim Stack **Pull and redeploy** (mit „Re-pull image“).
+**Automatisch (Portainer fragt das Git-Repo ab, „Polling“):**
+
+Portainer rollt neu aus, sobald im beobachteten Branch ein neuer Commit liegt. Auf `develop` kommt der Commit aber
+sofort, das passende Docker-Image erst ~25 Minuten später (nach den Tests) – Portainer holte dann das noch alte Image
+und danach nie wieder. Deshalb setzt die CI eigene Branches erst, **wenn das Image veröffentlicht ist**:
+
+| Kanal | Branch für Portainer | Image-Tag |
+|---|---|---|
+| Entwicklungsstand | `server-entwicklungsstand` | `entwicklungsstand` |
+| Stabil | `server-stabil` | `stabil` |
+
+In Portainer beim Stack: **GitOps updates** an, Mechanismus **Polling**, **Repository reference**
+`refs/heads/server-entwicklungsstand` (bzw. `refs/heads/server-stabil`), **Re-pull image** an.
+Danach ist jede neue Fassung spätestens ein Abfrage-Intervall nach der grünen CI auf dem Server.
+
+**Von Hand:** in Portainer beim Stack **Pull and redeploy** (mit „Re-pull image“).
 
 Bietet eure Portainer-Version keinen Webhook an, zeigt LightDeck trotzdem an, dass es ein Update gibt – nur der Knopf
 fehlt dann.
