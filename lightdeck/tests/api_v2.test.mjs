@@ -1017,6 +1017,20 @@ await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern,
   const vals = (await a.call('universe.values', { universe: 1 })).result.values.slice(39, 45);
   assert.ok(vals.some((v) => v > 0), 'Matrix schreibt Werte: ' + vals);
   await a.call('function.stopAll');
+  // nach Takt (wie in QLC+): Schrittzeit in Schlägen, folgt dem Tempo (function.tempo.set setzt auch den Takt von QLC+)
+  assert.strictEqual(m.tempoType, 'time');
+  await a.call('function.speed.set', { id: m.id, duration: 500 });
+  const mb = (await a.call('matrix.update', { id: m.id, tempoType: 'beats' })).result;
+  assert.strictEqual(mb.tempoType, 'beats');
+  assert.strictEqual(mb.duration, Math.round(500 / (60000 / (mb.bpm || 120)) * 1000), `500 ms bei ${mb.bpm} BPM in Schlägen: ${mb.duration}`);
+  await a.call('function.speed.set', { id: m.id, duration: 1000 });   // 1 Schlag
+  const t = (await a.call('function.tempo.set', { ids: [m.id], ms: 250 })).result;   // 240 BPM
+  assert.ok(t.changed.includes(m.id), 'folgt dem Tempo');
+  const mt = (await a.call('matrix.get', { id: m.id })).result;
+  assert.deepStrictEqual([mt.bpm, mt.duration, mt.tempoType], [240, 1000, 'beats'], 'Takt von QLC+ = Tempo, Schläge bleiben');
+  assert.strictEqual((await a.call('matrix.update', { id: m.id, tempoType: 'egal' })).error.code, 'invalid');
+  const mz = (await a.call('matrix.update', { id: m.id, tempoType: 'time' })).result;
+  assert.deepStrictEqual([mz.tempoType, mz.duration], ['time', 250], 'zurück auf Zeit: 1 Schlag bei 240 BPM = 250 ms');
   assert.strictEqual((await a.call('matrix.update', { id: m.id, group: 999 })).error.code, 'invalid');
   assert.strictEqual((await a.call('matrix.update', { id: m.id, algorithm: 'Gibts nicht' })).error.code, 'invalid');
   assert.strictEqual((await a.call('matrix.get', { id: 0 })).error.code, 'notfound');

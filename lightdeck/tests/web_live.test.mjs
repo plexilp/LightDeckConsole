@@ -766,6 +766,13 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   await page.waitForSelector('#mxEdit .grtable.live td[data-fid]', { timeout: T(5000) });
   await page.waitForFunction(() => [...document.querySelectorAll('#mxEdit .grtable.live td[data-fid]')].some((td) => /^#00ff00$/i.test(td.style.getPropertyValue('--live'))), { timeout: T(8000) });
   assert.ok(await page.$('#mxEdit [data-g="room"]'), 'Anordnung lässt sich hier ändern');
+  // Geschwindigkeit nach Takt: Schläge wählen
+  await page.select('#mxTempo', 'beats');
+  await page.waitForSelector('#mxBeats', { timeout: T(5000) });
+  await page.select('#mxBeats', '2000');
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.tempoType === 'beats' && m.duration === 2000), { timeout: T(5000), polling: 300 }, id);
+  await page.select('#mxTempo', 'time');
+  await page.waitForSelector('#mxStep', { timeout: T(5000) });
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   await page.click('#areas button[data-area="play"]');
 });
@@ -1441,6 +1448,72 @@ await step('Neuigkeiten: Versions-Feed im Menü, nach einem Update einmal „Neu
   await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000) });
   await p2.evaluate(() => localStorage.removeItem('ldc.news.seen'));   // gemeinsamer Speicher mit dem Haupt-Tab
   await p2.close();
+});
+
+await step('Handy, Layout bearbeiten mit dem Finger: wischen scrollt (nichts verschoben, nichts geöffnet), halten + ziehen verschiebt, tippen öffnet, halten + loslassen = Menü', async () => {
+  // eigenes Layout mit vielen Knöpfen (damit es etwas zu scrollen gibt)
+  await page.evaluate(async () => {
+    const { createLayout } = await import('./sim/layouts.js');
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const l = createLayout('Touchtest', window.ldc.st.show.functions);
+    l.id = 'lyTouch'; l.pages[0].items = [...l.pages[0].items, ...l.pages[0].items.map((x) => ({ ...x, id: x.id + 'b' }))].slice(0, 24);
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((x) => x.id !== 'lyTouch').concat([l]) });
+  });
+  const p2 = await browser.newPage();
+  try {
+  await p2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+  await p2.goto(BASE + '/app/');
+  await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000) });
+  await p2.evaluate((pw) => window.ldc.api.login({ user: 'admin', password: pw }), process.env.LDC_ADMIN_PASSWORD || 'ldc-test-admin');
+  await p2.waitForFunction(() => window.ldc.api.role === 'admin' && window.ldc.st.layouts.some((l) => l.id === 'lyTouch'), { timeout: T(10000) });
+  p2.on('dialog', (d) => d.dismiss().catch(() => {}));   // eine unbeantwortete Rückfrage hält den Test-Browser an
+  // Layout wählen, bis es wirklich aktiv ist (ein Neuladen der Layouts kann die Auswahl kurz zurücksetzen)
+  for (let i = 0; i < 10 && await p2.evaluate(() => window.ldc.st.layoutId) !== 'lyTouch'; i++) { await p2.select('#layoutSel', 'lyTouch'); await sleep(500); }
+  await p2.waitForFunction(() => window.ldc.st.layoutId === 'lyTouch' && document.querySelectorAll('#pads .pad[data-item]').length >= 8, { timeout: T(5000) });
+  await p2.$eval('#tEdit', (b) => b.click());
+  await p2.waitForFunction(() => document.body.classList.contains('editing'), { timeout: T(3000) });
+  await sleep(400);
+  const cdp = await p2.createCDPSession();
+  const touch = async (frames, holdMs = 0) => {
+    const tp = (f) => f.map(([x, y], id) => ({ x, y, id }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(frames[0]) });
+    if (holdMs) await sleep(holdMs);
+    for (const f of frames.slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(f) }); await sleep(20); }
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(600);
+  };
+  const line = (a, b, n = 12) => Array.from({ length: n + 1 }, (_, i) => [[a[0] + (b[0] - a[0]) * i / n, a[1] + (b[1] - a[1]) * i / n]]);
+  const order = () => p2.$$eval('#pads .pad[data-item]', (l) => l.map((e) => e.dataset.item).join(','));
+  const centerOf = (sel) => p2.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  const openDialogs = () => p2.$$eval('dialog[open]', (l) => l.map((d) => d.id));
+  // 1. wischen: scrollt, nichts verschoben, kein Dialog
+  const o0 = await order();
+  const pr = await p2.$eval('#pads', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.bottom - 30, r.top + 40]; });
+  await touch(line([pr[0], pr[1]], [pr[0], pr[2]]));
+  assert.ok(await p2.$eval('#pads', (e) => e.scrollTop > 20), 'Kacheln scrollen beim Bearbeiten');
+  assert.strictEqual(await order(), o0, 'wischen verschiebt nichts');
+  assert.deepStrictEqual(await openDialogs(), [], 'wischen öffnet nichts');
+  await p2.$eval('#pads', (e) => { e.scrollTop = 0; }); await sleep(300);
+  // 2. halten und ziehen: erstes Element hinter das dritte
+  const ids = o0.split(',');
+  const a = await centerOf(`#pads .pad[data-item="${ids[0]}"]`), c = await centerOf(`#pads .pad[data-item="${ids[2]}"]`);
+  await touch(line(a, [c[0] + 30, c[1]]), 450);
+  const o1 = (await order()).split(',');
+  assert.ok(o1.indexOf(ids[0]) > o1.indexOf(ids[1]), `halten + ziehen verschiebt: ${o1.slice(0, 4)}`);
+  // 3. kurz tippen: Einstellungen des Elements
+  const t = await centerOf(`#pads .pad[data-item="${o1[0]}"]`);
+  await touch([[t], [t]]);
+  assert.ok((await openDialogs()).includes('dlgItem'), 'tippen öffnet die Einstellungen');
+  await p2.evaluate(() => document.querySelectorAll('dialog[open]').forEach((d) => d.close('cancel')));
+  // 4. halten und loslassen ohne zu ziehen: Menü
+  await touch([[t], [t]], 450);
+  assert.ok(await p2.$eval('#ctxMenu', (m) => !m.hidden), 'halten + loslassen öffnet das Menü');
+  } finally {
+    await p2.close().catch(() => {});   // auch bei einem Fehler schließen – ein offener zweiter Tab hängt sonst den Test-Browser auf
+  }
+  await page.evaluate(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((x) => x.id !== 'lyTouch') });
+  });
 });
 
 await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', async () => {

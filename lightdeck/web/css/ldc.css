@@ -826,3 +826,7 @@ html, body { overscroll-behavior: none; }
   #tUser { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
   #tHealth { padding: 0 7px; }
 }
+/* Bearbeiten per Touch: wischen scrollt (Verschieben erst nach kurzem Halten), angehobenes Element deutlich sichtbar */
+body.editing #pads .pad, body.editing #pads .plabel { touch-action: pan-y; }
+body.editing #pads .pad .rsz { touch-action: none; }
+#pads .lifted { transform: scale(1.04); box-shadow: 0 12px 28px rgba(0,0,0,.6), 0 0 0 2px var(--accent) !important; z-index: 20; position: relative; transition: transform .12s; }

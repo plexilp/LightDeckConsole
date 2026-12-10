@@ -102,6 +102,22 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   await page.$eval('#scBlindDrop', (b) => b.click()); await sleep(500);
   await page.$eval('#scBlind', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
   // Abläufe, Planer, Präsentation
+  // RGB-Muster: Geschwindigkeit nach Takt
+  await page.evaluate(async () => {   // ein Muster anlegen, falls das Projekt keins hat
+    const api = window.ldc.api;
+    if ((await api.call('function.list')).some((f) => f.type === 'RGBMatrix')) return;
+    const g = (await api.call('group.list'))[0]; const al = await api.call('matrix.algorithms');
+    if (g) await api.call('matrix.create', { name: 'Prüfmuster', group: g.id, algorithm: al[0].name, colors: ['#ff0000'] });
+  });
+  await sub('matrix');
+  await page.evaluate(() => document.querySelector('#mxList button[data-id]')?.click()); await sleep(900);
+  if (await page.$('#mxTempo')) {
+    await page.select('#mxTempo', 'beats'); await sleep(900);
+    await scrollTo('#mxTempo'); await shot('05b-rgb-takt');
+    ok(`${view}: RGB-Muster – Schläge wählbar`, !!(await page.$('#mxBeats')));
+    ok(`${view}: RGB-Muster ohne Überlauf`, !(await overflow()), await overflow());
+    await page.select('#mxTempo', 'time'); await sleep(600);
+  }
   await sub('chaser'); await scrollTo('#setupChaser'); await shot('06-ablaeufe');
   ok(`${view}: Abläufe ohne Überlauf`, !(await overflow()), await overflow());
   await sub('planner');

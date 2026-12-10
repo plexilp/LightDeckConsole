@@ -21,6 +21,7 @@
 #include <QColor>
 
 #include "ldcapi.h"
+#include "inputoutputmap.h"
 #include "doc.h"
 #include "rgbmatrix.h"
 #include "rgbalgorithm.h"
@@ -76,7 +77,10 @@ QJsonObject LdcApi::matrixJson(RGBMatrix *m) const
                    { "algorithm", algo ? algo->name() : QString() }, { "algorithmType", algoType(algo) },
                    { "acceptColors", algo ? algo->acceptColors() : 0 }, { "colors", colors }, { "properties", props },
                    { "controlMode", int(m->controlMode()) }, { "dimmerControl", m->dimmerControl() },
-                   { "fadeIn", qint64(m->fadeInSpeed()) }, { "fadeOut", qint64(m->fadeOutSpeed()) }, { "duration", qint64(m->duration()) } };
+                   { "fadeIn", qint64(m->fadeInSpeed()) }, { "fadeOut", qint64(m->fadeOutSpeed()) }, { "duration", qint64(m->duration()) },
+                   // LightDeck Console: nach Zeit oder nach Takt (Schläge; Zeiten dann in 1/1000 Schlag), aktueller Takt von QLC+
+                   { "tempoType", m->tempoType() == Function::Beats ? "beats" : "time" },
+                   { "bpm", m_doc->inputOutputMap()->bpmNumber() } };
     if (RGBText *t = dynamic_cast<RGBText *>(algo))
         o.insert("text", t->text());
     return o;
@@ -205,6 +209,26 @@ QJsonValue LdcApi::dispatchMatrix(const QString &method, const QJsonObject &para
             return fail("invalid", "\"controlMode\" 0–5");
         if (tardis) tardis->enqueueAction(Tardis::RGBMatrixSetControlMode, m->id(), int(m->controlMode()), mode);
         m->setControlMode(RGBMatrix::ControlMode(mode));
+    }
+    if (params.contains("tempoType"))
+    {
+        const QString tt = params.value("tempoType").toString();
+        if (tt != "time" && tt != "beats")
+            return fail("invalid", "\"tempoType\": \"time\" oder \"beats\"");
+        const Function::TempoType t = tt == "beats" ? Function::Beats : Function::Time;
+        if (t != m->tempoType())
+        {
+            // ohne Taktgeber gäbe es keine Schläge: internen Taktgeber von QLC+ einschalten (120 BPM, bis das Tempo gesetzt wird)
+            InputOutputMap *io = m_doc->inputOutputMap();
+            if (t == Function::Beats && io->beatGeneratorType() == InputOutputMap::Disabled)
+            {
+                io->setBeatGeneratorType(InputOutputMap::Internal);
+                if (io->bpmNumber() <= 0)
+                    io->setBpmNumber(120);
+            }
+            if (tardis) tardis->enqueueAction(Tardis::FunctionSetTempoType, m->id(), int(m->tempoType()), int(t));
+            m->setTempoType(t);
+        }
     }
     if (params.contains("dimmerControl"))
         m->setDimmerControl(params.value("dimmerControl").toBool());

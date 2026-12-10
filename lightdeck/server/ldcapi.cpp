@@ -726,11 +726,23 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         const uint ms = uint(msv.toDouble());
         const uint beats = uint(qBound(1, params.value("beats").toInt(4), 64));
         QJsonArray done, skipped;
+        // LightDeck Console: das Tempo ist auch der Takt von QLC+ (interner Taktgeber) – Funktionen „nach Takt“
+        // (z. B. RGB-Muster mit Schlägen) folgen ihm von selbst
+        InputOutputMap *io = m_doc->inputOutputMap();
+        if (io->beatGeneratorType() == InputOutputMap::Disabled)
+            io->setBeatGeneratorType(InputOutputMap::Internal);
+        if (io->beatGeneratorType() == InputOutputMap::Internal)
+            io->setBpmNumber(qBound(1, qRound(60000.0 / ms), 1000));
         for (const QJsonValue &iv : params.value("ids").toArray())
         {
             Function *f = m_doc->function(quint32(iv.toInteger(-1)));
             if (f == nullptr)
                 continue;
+            if (f->tempoType() == Function::Beats)
+            {
+                done.append(qint64(f->id()));   // läuft nach Schlägen: folgt dem Takt, Zeiten bleiben
+                continue;
+            }
             if (f->type() == Function::ChaserType || f->type() == Function::SequenceType)
             {
                 Chaser *ch = qobject_cast<Chaser *>(f);

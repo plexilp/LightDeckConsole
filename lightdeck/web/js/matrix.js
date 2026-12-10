@@ -6,6 +6,8 @@ const MODES = ['Farbe (RGB)', 'Weiß', 'Amber', 'UV', 'Helligkeit (Dimmer)', 'Sh
 const TYPES = { script: 'Muster', text: 'Text', plain: 'Einfarbig', image: 'Bild', audio: 'Musik' };
 
 /** @param {{api, st, $, esc, banner}} ctx */
+const BEATS = [[250, '¼ Schlag'], [500, '½ Schlag'], [1000, '1 Schlag'], [2000, '2 Schläge'], [4000, '4 Schläge (1 Takt)'], [8000, '8 Schläge (2 Takte)']];
+
 export function mountMatrix(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupMatrix');
@@ -54,6 +56,7 @@ export function mountMatrix(ctx) {
     if (!current) { el.innerHTML = '<p class="muted">Links ein RGB-Muster wählen oder ein neues anlegen.</p>'; return; }
     const running = list.find((f) => f.id === current.id)?.running;
     const step = current.duration >= 4294967294 ? '' : current.duration / 1000;
+    const beats = current.tempoType === 'beats';
     el.innerHTML = `
       <div class="row"><input id="mxName" value="${esc(current.name)}" maxlength="60" aria-label="Name">
         <button id="mxPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button id="mxDup" title="Kopie anlegen">⧉ Duplizieren</button><button id="mxDel" class="danger">Löschen</button></div>
@@ -63,7 +66,12 @@ export function mountMatrix(ctx) {
         <div class="span2 mxcolors"><span class="muted small">3. Farben</span>${Array.from({ length: current.acceptColors }, (_, i) => `
           <label class="mxc"><input type="color" data-color="${i}" value="${current.colors[i] || '#000000'}" ${current.colors[i] || i === 0 ? '' : 'class="unset"'}>
           ${i > 0 ? `<button type="button" data-nocolor="${i}" title="Farbe entfernen">✕</button>` : ''}</label>`).join('') || '<span class="muted small">Dieses Muster nutzt keine wählbaren Farben.</span>'}</div>
-        <label>4. Geschwindigkeit: Dauer je Schritt (s) <input id="mxStep" type="number" min="0.02" step="0.05" value="${step}"></label>
+        <label>4. Geschwindigkeit <select id="mxTempo"><option value="time" ${beats ? '' : 'selected'}>nach Zeit (Sekunden)</option>
+          <option value="beats" ${beats ? 'selected' : ''}>nach Takt (Schläge – folgt dem Tempo)</option></select></label>
+        ${beats ? `<label>Schritt alle <select id="mxBeats">${BEATS.map(([v, t]) => `<option value="${v}" ${Math.abs(v - current.duration) < 2 ? 'selected' : ''}>${t}</option>`).join('')}
+            ${BEATS.some(([v]) => Math.abs(v - current.duration) < 2) ? '' : `<option value="${current.duration}" selected>${(current.duration / 1000).toLocaleString('de-DE')} Schläge</option>`}</select>
+          <small class="muted">bei ${current.bpm || 120} BPM = ${((current.duration / 1000) * 60 / (current.bpm || 120)).toLocaleString('de-DE', { maximumFractionDigits: 2 })} s · Tempo im Layout mit dem Element „Tempo“ (Tippen)</small></label>`
+        : `<label>Dauer je Schritt (s) <input id="mxStep" type="number" min="0.02" step="0.05" value="${step}"></label>`}
         <label class="span2 chk"><span><input type="checkbox" id="mxDim" ${current.dimmerControl ? 'checked' : ''}> Dimmer der Lampen mitsteuern (sonst bleiben Lampen mit Dimmer-Kanal dunkel)</span></label>
         <label>Wirkt auf <select id="mxMode">${MODES.map((m, i) => `<option value="${i}" ${i === current.controlMode ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
         ${current.text !== undefined ? `<label class="span2">Text <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
@@ -112,6 +120,10 @@ export function mountMatrix(ctx) {
     if (t.id === 'mxDim') update({ dimmerControl: t.checked });
     if (t.id === 'mxText') update({ text: t.value });
     if (t.dataset.prop) update({ properties: { [t.dataset.prop]: t.value } });
+    if (t.id === 'mxTempo') update({ tempoType: t.value });
+    if (t.id === 'mxBeats') {   // nach Takt: Dauer in 1/1000 Schlag
+      try { await api.call('function.speed.set', { id: current.id, duration: Number(t.value) }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }
+    }
     if (t.id === 'mxStep' && t.value) {
       try { await api.call('function.speed.set', { id: current.id, duration: Math.round(Number(t.value) * 1000) }); current = await api.call('matrix.get', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
     }

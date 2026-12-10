@@ -379,7 +379,7 @@ $('#pads').addEventListener('pointerdown', (e) => {
   const it = itemById(el.dataset.item);
   if (st.editing) {
     if (it && !it.auto && e.target.closest('.rsz')) { startResize(e, el, it); return; }
-    if (it && !it.auto) startArrange(e, el, it);
+    if (it && !it.auto) { if (e.pointerType === 'touch') armArrange(e, el, it); else startArrange(e, el, it); }
     return;
   }
   if (!el.classList.contains('pad')) return;
@@ -778,10 +778,31 @@ function clearSpan(id) { const l = curLayout(); if (l?.spans?.[id]) { delete l.s
 // Antippen öffnet das Element wie bisher; ab ein paar Pixeln Bewegung wird gezogen und an der Stelle eingefügt,
 // über der losgelassen wird (links/rechts von der Mitte des Ziels = davor/dahinter).
 let arrange = null;
-function startArrange(e, el, it) {
-  arrange = { el, it, x: e.clientX, y: e.clientY, moved: false, target: null, after: false };
+function startArrange(e, el, it, touch = false) {
+  arrange = { el, it, x: e.clientX, y: e.clientY, moved: false, target: null, after: false, touch };
   try { el.setPointerCapture?.(e.pointerId); } catch { /* ohne Zeiger, z. B. Test */ }
 }
+// Touch im Bearbeiten-Modus: wischen = scrollen; kurz antippen = bearbeiten; kurz halten (0,3 s) = Element anheben und ziehen,
+// halten und loslassen ohne zu ziehen = Menü
+let armed = null;
+const ARM_MS = 300;
+function armArrange(e, el, it) {
+  disarm(); touchMenuShown = false;
+  armed = { el, it, x: e.clientX, y: e.clientY, pointerId: e.pointerId, timer: setTimeout(() => {
+    const a = armed; armed = null; if (!a) return;
+    a.el.classList.add('lifted');
+    navigator.vibrate?.(15);
+    startArrange({ clientX: a.x, clientY: a.y, pointerId: a.pointerId }, a.el, a.it, true);
+  }, ARM_MS) };
+}
+function disarm() { if (armed) { clearTimeout(armed.timer); armed = null; } }
+window.addEventListener('pointermove', (e) => {
+  if (armed && Math.hypot(e.clientX - armed.x, e.clientY - armed.y) > 10) disarm();   // gewischt: scrollen, nichts verschieben
+});
+window.addEventListener('pointerup', () => { if (armed) { const it = armed.it; disarm(); openItem(it); } });   // kurz angetippt
+window.addEventListener('pointercancel', disarm);
+// während ein Element angehoben ist, darf der Browser nicht scrollen
+$('#pads').addEventListener('touchmove', (e) => { if (arrange?.touch && e.cancelable) e.preventDefault(); }, { passive: false });
 function arrangeTarget(x, y) {
   arrange.el.style.visibility = 'hidden';
   const t = document.elementFromPoint(x, y)?.closest('#pads .pad, #pads .plabel');
@@ -804,21 +825,23 @@ window.addEventListener('pointermove', (e) => {
     t.classList.add('droptarget'); t.classList.toggle('after', arrange.after);
   }
 });
-const endArrange = () => {
+const endArrange = (cancelled = false) => {
   if (!arrange) return;
-  const { el, it, moved, target, after } = arrange;
+  const { el, it, moved, target, after, touch, x, y } = arrange;
   arrange = null;
-  el.classList.remove('dragging'); el.style.transform = '';
+  el.classList.remove('dragging', 'lifted'); el.style.transform = '';
   document.querySelectorAll('#pads .droptarget').forEach((x) => x.classList.remove('droptarget', 'after'));
-  if (!moved) { openItem(it); return; }
+  if (cancelled) return;
+  if (!moved) { if (touch) { touchMenuShown = true; openCtx(it, x, y); } else openItem(it); return; }
   const pg = curPage(); if (!pg || !target) return;
   const to = pg.items.find((x) => x.id === target.dataset.item); if (!to || to === it) return;
   pg.items.splice(pg.items.indexOf(it), 1);
   pg.items.splice(pg.items.indexOf(to) + (after ? 1 : 0), 0, it);
   saveLayouts(); buildPads();
 };
-window.addEventListener('pointerup', endArrange);
-window.addEventListener('pointercancel', () => { if (arrange) { arrange.moved = false; arrange.target = null; } endArrange(); });
+window.addEventListener('pointerup', () => endArrange());
+// abgebrochen (z. B. der Browser scrollt doch): nichts verschieben und auch keinen Dialog öffnen
+window.addEventListener('pointercancel', () => endArrange(true));
 
 // ------------------------------------------------------------------ Kontextmenü (Rechtsklick, auf Touch langes Drücken)
 const ctxMenu = $('#ctxMenu');
@@ -828,6 +851,7 @@ $('#pads').addEventListener('contextmenu', (e) => {
   const el = e.target.closest('.pad, .plabel'); if (!el) return;
   const it = itemById(el.dataset.item); if (!it) return;
   e.preventDefault();
+  if (armed || arrange?.touch) return;   // Bearbeiten per Touch: Halten hebt an, das Menü kommt beim Loslassen
   if (touchMenuShown) return;   // auf Touch hat das lange Drücken das Menü schon geöffnet
   openCtx(it, e.clientX, e.clientY);
 });
