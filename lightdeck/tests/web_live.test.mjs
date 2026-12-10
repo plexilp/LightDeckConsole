@@ -1033,6 +1033,8 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   await clickRetry('.widget[data-item="wClk"] [data-clk="toggle"]');
   await sleep(1300);
   assert.match(await page.$eval('.widget[data-item="wClk"] .wtime', (e) => e.textContent), /^0:0[1-9]$/);
+  // Kacheln flackern nicht: Farbe und Tempo ändern bauen die Kacheln nicht neu auf (nur geänderte Teile)
+  await page.evaluate(() => { window.__padRebuilds = 0; window.__padObs = new MutationObserver((l) => { for (const m of l) if (m.target.id === 'pads') window.__padRebuilds++; }); window.__padObs.observe(document.querySelector('#pads'), { childList: true }); });
   // Tempo: „×2“ von 100 auf 200 BPM → das RGB-Muster schaltet alle 300 ms weiter
   await clickRetry('.widget[data-item="wTmp"] [data-tempo="double"]');
   await page.waitForFunction(() => document.querySelector('.widget[data-item="wTmp"] [data-bpm]').textContent === '200', { timeout: T(3000) });
@@ -1040,6 +1042,7 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   // der neue Wert bleibt – auch nachdem QLC+ die geänderten Muster meldet und die Show neu geladen wird
   await sleep(2500);
   assert.strictEqual(await page.$eval('.widget[data-item="wTmp"] [data-bpm]', (e) => e.textContent), '200', 'Anzeige bleibt bei 200');
+  assert.strictEqual(await page.evaluate(() => { window.__padObs.disconnect(); return window.__padRebuilds; }), 0, 'Kacheln nicht neu aufgebaut (kein Flackern)');
   // gespeichert als Live-Wert (nicht im Layout – sonst überschreiben sich Geräte gegenseitig das Layout)
   assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layoutLive' }).then((r) => r.value?.wTmp)), 200, 'Live-Wert gespeichert');
   assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyW').pages[0].items.find((x) => x.id === 'wTmp').bpm)), 100, 'Layout unverändert');
@@ -1666,6 +1669,89 @@ await step('Raum: Lampe wählen und verschieben, Raum ändern – bleibt nach de
   const f = await page.evaluate(() => window.ldc.st.show.fixtures.find((x) => x.id === 'fx0'));
   assert.deepStrictEqual([f.x, f.y], [-3.25, 5.5]);
   assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.width), w0 + 1);
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Raum: mehrere Lampen wählen (Strg+Klick, Rahmen), nur entlang einer Achse ziehen (Grundriss und 3D), Grundriss zoomen und verschieben', async () => {
+  await page.click('#areas button[data-area="room"]');
+  await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: T(3000) });
+  await page.click('#roomWhat button[data-w="lamps"]');
+  await page.click('#viewMode button[data-v="plan"]');
+  await page.click('#planFit');
+  await new Promise((r) => setTimeout(r, 300));
+  const at = (id) => page.evaluate((i) => {
+    const h = window.ldc.stage.hits.find((x) => x.id === i), r = document.querySelector('#stage').getBoundingClientRect();
+    return h && { x: r.left + h.x, y: r.top + h.y };
+  }, id);
+  const pos = () => page.evaluate(() => Object.fromEntries(window.ldc.st.show.fixtures.slice(0, 3).map((f) => [f.id, [f.x, f.y, f.z]])));
+  const drag = async (p, dx, dy) => {
+    await page.mouse.move(p.x, p.y); await page.mouse.down();
+    for (let i = 1; i <= 5; i++) await page.mouse.move(p.x + dx * i / 5, p.y + dy * i / 5);
+    await page.mouse.up(); await new Promise((r) => setTimeout(r, 200));
+  };
+  // zwei Lampen: Klick + Strg+Klick
+  const a = await at('fx1'); await page.mouse.click(a.x, a.y);
+  const b = await at('fx2');
+  await page.keyboard.down('Control'); await page.mouse.click(b.x, b.y); await page.keyboard.up('Control');
+  assert.deepStrictEqual((await page.evaluate(() => window.ldc.room.selection())).sort(), ['fx1', 'fx2']);
+  assert.match(await page.$eval('#fxTitle', (e) => e.textContent), /2 Lampen/);
+  // Grundriss, nur X: beide gleich weit, Tiefe und Höhe bleiben
+  await page.click('#roomAxis button[data-a="x"]');
+  let p0 = await pos();
+  await drag(await at('fx1'), 40, 30);
+  let p1 = await pos();
+  const dx1 = p1.fx1[0] - p0.fx1[0];
+  assert.ok(Math.abs(dx1) > 0.2, 'quer verschoben');
+  assert.ok(Math.abs(p1.fx2[0] - p0.fx2[0] - dx1) < 1e-6, 'zweite Lampe gleich weit');
+  for (const id of ['fx1', 'fx2']) assert.deepStrictEqual(p1[id].slice(1), p0[id].slice(1), 'Höhe/Tiefe unverändert');
+  assert.deepStrictEqual(p1.fx0, p0.fx0, 'nicht gewählte Lampe bleibt');
+  // 3D, nur Höhe
+  await page.click('#viewMode button[data-v="3d"]');
+  await page.click('#roomAxis button[data-a="y"]');
+  await new Promise((r) => setTimeout(r, 300));
+  p0 = await pos();
+  await drag(await at('fx1'), 0, 40);
+  p1 = await pos();
+  const dy = p1.fx1[1] - p0.fx1[1];
+  assert.ok(Math.abs(dy) > 0.05, '3D: Höhe geändert');
+  for (const id of ['fx1', 'fx2']) { assert.strictEqual(p1[id][0], p0[id][0]); assert.strictEqual(p1[id][2], p0[id][2]); }
+  assert.deepStrictEqual(await page.evaluate(() => window.ldc.room.selection().sort()), ['fx1', 'fx2'], 'Auswahl bleibt nach dem Ziehen');
+  // Grundriss zoomen (Rad), verschieben (rechte Taste), einpassen
+  await page.click('#roomAxis button[data-a=""]');
+  await page.click('#viewMode button[data-v="plan"]');
+  const box = await page.$eval('#stage', (e) => { const r = e.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height }; });
+  await page.mouse.move(box.x + box.w / 2, box.y + box.h / 2);
+  await page.mouse.wheel({ deltaY: -400 });
+  await new Promise((r) => setTimeout(r, 200));
+  assert.ok(await page.evaluate(() => window.ldc.stage.planView.zoom > 1.3), 'herangezoomt');
+  const ox = await page.evaluate(() => window.ldc.stage.planView.ox);
+  await page.mouse.move(box.x + 10, box.y + 10); await page.mouse.down({ button: 'right' });
+  await page.mouse.move(box.x + 60, box.y + 40); await page.mouse.up({ button: 'right' });
+  assert.ok(await page.evaluate((o) => Math.abs(window.ldc.stage.planView.ox - o - 50) < 2, ox), 'verschoben');
+  await page.click('#planFit');
+  assert.strictEqual(await page.evaluate(() => window.ldc.stage.planView.zoom), 1);
+  // Rahmen über das ganze Bild wählt alle Lampen
+  await new Promise((r) => setTimeout(r, 200));
+  await page.mouse.move(box.x + 20, box.y + 20); await page.mouse.down(); /* Ecken sind abgerundet */
+  await page.mouse.move(box.x + box.w / 2, box.y + box.h / 2); await page.mouse.move(box.x + box.w - 20, box.y + box.h - 20); await page.mouse.up();
+  const nSel = await page.evaluate(() => window.ldc.room.selection().length), nFx = await page.evaluate(() => window.ldc.st.show.fixtures.length);
+  assert.strictEqual(nSel, nFx, 'Rahmen wählt alle Lampen');
+  // Möbel: nur Tiefe
+  await page.click('#roomWhat button[data-w="room"]');
+  assert.ok(await page.$eval('#roomAxis button[data-a="y"]', (e) => e.hidden), 'Möbel: keine Höhe');
+  await page.click('#roomAxis button[data-a="z"]');
+  await new Promise((r) => setTimeout(r, 300));
+  const obj = await page.evaluate(() => {
+    const s = window.ldc.stage, r = document.querySelector('#stage').getBoundingClientRect();
+    const o = s.app.roomEdit.objects.find((q) => { const [x, y] = s.pp(q.x, q.z); return q.w * s.ps > 20 && q.d * s.ps > 12 && !s.hits.some((h) => Math.hypot(h.x - x, h.y - y) < 30); });
+    const [x, y] = s.pp(o.x, o.z); return { id: o.id, x: r.left + x, y: r.top + y, ox: o.x, oz: o.z };
+  });
+  await drag(obj, 50, 30);
+  const o2 = await page.evaluate((id) => window.ldc.stage.app.roomEdit.objects.find((q) => q.id === id), obj.id);
+  assert.strictEqual(o2.x, obj.ox, 'Möbel: X bleibt');
+  assert.ok(Math.abs(o2.z - obj.oz) > 0.05, 'Möbel: in der Tiefe verschoben');
+  await page.click('#roomAxis button[data-a=""]');
+  await page.click('#roomWhat button[data-w="lamps"]');
   await page.click('#areas button[data-area="play"]');
 });
 

@@ -424,10 +424,12 @@ export class StageView {
   drawSelection() {
     const { ctx } = this;
     this.drawHighlight();
-    const sel = this.app.selected && this.hits.find((h) => h.id === this.app.selected);
-    if (!sel) return;
     ctx.strokeStyle = '#4aa8ff'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
-    ctx.beginPath(); ctx.arc(sel.x, sel.y, sel.r + 6, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    for (const sel of this.hits) {
+      if (!this.isSel(sel.id)) continue;
+      ctx.beginPath(); ctx.arc(sel.x, sel.y, sel.r + 6, 0, Math.PI * 2); ctx.stroke();
+    }
+    ctx.setLineDash([]);
   }
 
   /** Mitglieder der gewählten Gruppe markieren (orange) */
@@ -446,8 +448,22 @@ export class StageView {
     const v = this.venue, pad = 30, bottom = this.opts.bottomInset ?? 0;
     const avail = this.H - 2 * pad - bottom;
     this.ps = Math.min((this.W - 2 * pad) / v.width, avail / v.depth);
-    this.pox = this.W / 2; this.poy = pad + (avail - v.depth * this.ps) / 2;
+    // LightDeck Console: Grundriss zoomen und verschieben (planView), 1 = ganzer Raum
+    const pv = this.planView || (this.planView = { zoom: 1, ox: 0, oy: 0 });
+    this.ps *= pv.zoom;
+    this.pox = this.W / 2 + pv.ox; this.poy = pad + (avail - v.depth * this.ps) / 2 + pv.oy;
   }
+  /** Grundriss um den Bildpunkt (sx, sy) zoomen – der Punkt unter Maus/Fingern bleibt stehen */
+  planZoom(factor, sx, sy) {
+    this.planSetup();
+    const [wx, wz] = this.unpp(sx, sy), pv = this.planView;
+    pv.zoom = clamp(pv.zoom * factor, 0.5, 12);
+    this.planSetup();
+    pv.ox += sx - (this.pox + wx * this.ps); pv.oy += sy - (this.poy + wz * this.ps);
+    this.planSetup();
+  }
+  planPan(dx, dy) { const pv = this.planView || (this.planView = { zoom: 1, ox: 0, oy: 0 }); pv.ox += dx; pv.oy += dy; }
+  planReset() { this.planView = { zoom: 1, ox: 0, oy: 0 }; }
   pp(x, z) { return [this.pox + x * this.ps, this.poy + z * this.ps]; }
   unpp(sx, sy) { return [(sx - this.pox) / this.ps, (sy - this.poy) / this.ps]; }
   drawPlan(fixtures, states) {
@@ -516,13 +532,14 @@ export class StageView {
       if (this.opts.labels) {
         ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left';
         const text = `${f.name} · ${f.y.toFixed(1)} m`;
-        const box = { x: sx + 11, y: sy - 7, w: ctx.measureText(text).width, h: 14 };
+        const tw = ctx.measureText(text).width;
+        const box = { x: sx + 11 + tw > this.W - 4 ? sx - 11 - tw : sx + 11, y: sy - 7, w: tw, h: 14 }; /* am rechten Rand links neben die Lampe */
         const clash = labels.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h);
         if (!clash || f.id === selId) { // überlappende Beschriftungen weglassen (gewählte Lampe immer)
           labels.push(box);
           ctx.fillStyle = 'rgba(0,0,0,.5)'; ctx.fillRect(box.x - 2, box.y, box.w + 4, box.h);
           ctx.fillStyle = this.app.conflicts.has(f.id) ? '#ff6b6b' : '#c9cfdb';
-          ctx.fillText(text, sx + 11, sy + 4);
+          ctx.fillText(text, box.x, sy + 4);
         }
       }
       this.hits.push({ id: f.id, x: sx, y: sy, r: 11 });
@@ -539,9 +556,15 @@ export class StageView {
     } else this.targetHit = null;
     this.drawHighlight();
     this.roomEdit()?.drawOverlay(this, ctx);
-    if (sel) {
-      const h = this.hits.find((x) => x.id === sel.id);
-      ctx.strokeStyle = '#4aa8ff'; ctx.setLineDash([4, 3]); ctx.beginPath(); ctx.arc(h.x, h.y, 15, 0, Math.PI * 2); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = '#4aa8ff'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
+    for (const h of this.hits) if (this.isSel(h.id)) { ctx.beginPath(); ctx.arc(h.x, h.y, 15, 0, Math.PI * 2); ctx.stroke(); }
+    ctx.setLineDash([]);
+    // Rahmen zum Auswählen mehrerer Lampen
+    if (this.lampBand) {
+      const { x0, y0, x1, y1 } = this.lampBand;
+      ctx.fillStyle = 'rgba(74,168,255,.12)'; ctx.strokeStyle = '#4aa8ff'; ctx.setLineDash([4, 3]);
+      ctx.fillRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0));
+      ctx.strokeRect(Math.min(x0, x1), Math.min(y0, y1), Math.abs(x1 - x0), Math.abs(y1 - y0)); ctx.setLineDash([]);
     }
   }
   /** Zielpunkt einer festen Lampe (gesetzt oder aus der aktuellen Ausrichtung abgeleitet) */
@@ -555,7 +578,37 @@ export class StageView {
   }
 
   /** Raum-Editor (roomedit.js), nur im Grundriss und solange der Tab „Raum“ offen ist */
+  /** LightDeck Console: mehrere Lampen gewählt (app.isSelected), sonst nur app.selected */
+  isSel(id) { return this.app.isSelected ? this.app.isSelected(id) : id === this.app.selected; }
   roomEdit() { const re = this.app.roomEdit; return re && re.active && !this.app.readOnly && this.mode === 'plan' ? re : null; }
+
+  /**
+   * LightDeck Console: Weg einer gezogenen Lampe in Metern [x, y, z] aus dem Zeigerweg (tdx, tdy in Pixeln seit Beginn).
+   * app.axis = 'x' | 'y' | 'z' sperrt auf eine Achse; Umschalt im Grundriss = nur die Hauptrichtung, in 3D = in die Tiefe.
+   */
+  dragVector(p, tdx, tdy, ev) {
+    const axis = this.app.axis || '';
+    if (this.mode === 'plan') {
+      const mx = tdx / this.ps, mz = tdy / this.ps;
+      if (axis === 'x') return [mx, 0, 0];
+      if (axis === 'z') return [0, 0, mz];
+      if (axis === 'y') return [0, -tdy / this.ps, 0];        // im Grundriss: nach oben ziehen = höher
+      if (ev.shiftKey) return Math.abs(mx) >= Math.abs(mz) ? [mx, 0, 0] : [0, 0, mz];
+      return [mx, 0, mz];
+    }
+    const pos = [p.x, p.y, p.z];
+    if (axis) {
+      const dir = { x: [1, 0, 0], y: [0, 1, 0], z: [0, 0, 1] }[axis];
+      const a = this.project(pos), b = this.project(add(pos, dir));
+      if (!a || !b) return [0, 0, 0];
+      const sx = b[0] - a[0], sy = b[1] - a[1], l2 = sx * sx + sy * sy;
+      if (l2 < 4) return [0, 0, 0];                          // Achse zeigt auf die Kamera
+      return mul(dir, (tdx * sx + tdy * sy) / l2);
+    }
+    if (ev.shiftKey) { const k = this.venue.depth / 300; return [-this.fwd[0] * tdy * k, 0, -this.fwd[2] * tdy * k]; }
+    const s = this.scaleAt(pos);
+    return add(mul(this.right, tdx / s), mul(this.up, -tdy / s));
+  }
 
   // ------------------------------------------------------------ Maus / Touch
   bindPointer() {
@@ -571,7 +624,8 @@ export class StageView {
       const { x, y } = this.local(ev);
       if (ev.pointerType === 'touch') {
         touches.set(ev.pointerId, { x, y });
-        if (touches.size === 2 && this.mode === '3d' && (!drag || drag.kind === 'orbit' || drag.kind === 'pan')) {
+        if (touches.size === 2 && (this.mode === '3d' || this.mode === 'plan') && (!drag || ['orbit', 'pan', 'band', 'planpan'].includes(drag.kind))) {
+          this.lampBand = null;
           drag = { kind: 'pinch', ...pinchInfo(), moved: !!drag?.moved };
           try { c.setPointerCapture(ev.pointerId); } catch { /* ohne Zeiger */ }
           return;
@@ -584,11 +638,28 @@ export class StageView {
       }
       const hit = ro ? null : [...this.hits].reverse().find((h) => Math.hypot(h.x - x, h.y - y) <= h.r + 6);
       const re = this.roomEdit();
+      // LightDeck Console: Grundriss verschieben – Finger auf freier Fläche (ohne „Mehrere“), rechte/mittlere Maustaste
+      if (this.mode === 'plan' && !hit && (ev.button === 1 || ev.button === 2
+          || (ev.pointerType === 'touch' && !this.app.multi && !(re && (re.handleAt(this, x, y) || re.objectAt(this, x, y)))))) {
+        drag = { kind: 'planpan', x, y, moved: false }; c.setPointerCapture(ev.pointerId); return;
+      }
       // Raum bearbeiten: Anfasser vor Lampen, Lampen vor Möbeln
       if (re && !hit && re.pointerDown(this, x, y, ev)) { if (this.app.selected) this.app.select(null); drag = { kind: 'room' }; c.setPointerCapture(ev.pointerId); return; }
-      if (!ro) this.app.select(hit ? hit.id : null);
-      if (hit) { re?.clear(); drag = { kind: 'fixture', id: hit.id, x, y, moved: false }; }
-      else drag = { kind: ev.button === 2 || ev.ctrlKey ? 'pan' : 'orbit', x, y, moved: false };
+      // LightDeck Console: mehrere Lampen – Strg/⌘+Klick oder Schalter „Mehrere“ fügt hinzu bzw. entfernt
+      const addSel = !ro && (ev.ctrlKey || ev.metaKey || !!this.app.multi);
+      if (hit && addSel) {
+        this.app.toggle ? this.app.toggle(hit.id) : this.app.select(hit.id);
+        if (!this.isSel(hit.id)) { drag = null; return; }
+      } else if (hit && !ro) { if (!this.isSel(hit.id)) this.app.select(hit.id); else this.app.setPrimary?.(hit.id); }
+      else if (!ro && !addSel) this.app.select(null);
+      if (hit) {
+        re?.clear();
+        const ids = this.app.selection ? this.app.selection() : [hit.id];
+        const start = new Map(ids.map((id) => this.app.fixture(id)).filter(Boolean).map((f) => [f.id, { x: f.x, y: f.y, z: f.z }]));
+        drag = { kind: 'fixture', id: hit.id, x, y, x0: x, y0: y, start, moved: false };
+      } else if (!ro && this.mode === 'plan' && !this.app.roomEdit?.active) {
+        this.lampBand = { x0: x, y0: y, x1: x, y1: y, add: addSel }; drag = { kind: 'band', x, y, moved: false };
+      } else drag = { kind: ev.button === 2 || (ev.ctrlKey && !hit) ? 'pan' : 'orbit', x, y, moved: false };
       c.setPointerCapture(ev.pointerId);
     });
     c.addEventListener('contextmenu', (e) => e.preventDefault());
@@ -605,6 +676,7 @@ export class StageView {
       if (drag.kind === 'pinch') {
         if (touches.size < 2) return;
         const p = pinchInfo(), cam = this.venue.camera;
+        if (this.mode === 'plan') { this.planPan(p.x - drag.x, p.y - drag.y); this.planZoom(p.d / drag.d, p.x, p.y); Object.assign(drag, p, { moved: true }); return; }
         cam.dist = clamp(cam.dist * (drag.d / p.d), 2, 120);
         const k = cam.dist / this.f, dx = p.x - drag.x, dy = p.y - drag.y;
         const r = this.right, fw = norm([this.fwd[0], 0, this.fwd[2]]);
@@ -622,19 +694,22 @@ export class StageView {
         const k = cam.dist / this.f;
         const r = this.right, fw = norm([this.fwd[0], 0, this.fwd[2]]);
         cam.tx -= (r[0] * dx - fw[0] * dy) * k; cam.tz -= (r[2] * dx - fw[2] * dy) * k;
+      } else if (drag.kind === 'planpan') {
+        this.planPan(dx, dy);
+      } else if (drag.kind === 'band') {
+        this.lampBand.x1 = x; this.lampBand.y1 = y;
       } else if (drag.kind === 'fixture') {
-        const f = this.app.fixture(drag.id);
-        if (this.mode === 'plan') { f.x += dx / this.ps; f.z += dy / this.ps; }
-        else if (ev.shiftKey) { const k = this.venue.depth / 300; f.x -= this.fwd[0] * dy * k; f.z -= this.fwd[2] * dy * k; }
-        else {
-          const s = this.scaleAt([f.x, f.y, f.z]);
-          const mv = add(mul(this.right, dx / s), mul(this.up, -dy / s));
-          f.x += mv[0]; f.y = clamp(f.y + mv[1], 0, this.venue.height); f.z += mv[2];
-        }
+        const ref = this.app.fixture(drag.id), r0 = drag.start.get(drag.id) || { x: ref.x, y: ref.y, z: ref.z };
+        const mv = this.dragVector(r0, x - drag.x0, y - drag.y0, ev);
         const v = this.venue;
-        f.x = clamp(f.x, -v.width / 2 - 3, v.width / 2 + 3); f.z = clamp(f.z, -2, v.depth + 6);
+        for (const [id, p] of drag.start) {
+          const f = this.app.fixture(id); if (!f) continue;
+          f.x = clamp(p.x + mv[0], -v.width / 2 - 3, v.width / 2 + 3);
+          f.y = clamp(p.y + mv[1], 0, v.height);
+          f.z = clamp(p.z + mv[2], -2, v.depth + 6);
+          this.app.onFixtureMoved(f);
+        }
         c.style.cursor = 'grabbing';
-        this.app.onFixtureMoved(f);
       } else if (drag.kind === 'target') {
         const f = this.app.fixture(drag.id);
         const [px, pz] = this.unpp(x, y);
@@ -646,11 +721,18 @@ export class StageView {
       if (ev?.pointerType === 'touch') {
         touches.delete(ev.pointerId);
         // nach dem Zoomen: erst wenn alle Finger weg sind, ist die Geste vorbei (kein Sprung beim Loslassen eines Fingers)
-        if (drag?.kind === 'pinch') { if (touches.size === 0) { this.app.save(); drag = null; } return; }
+        if (drag?.kind === 'pinch') { if (touches.size === 0) { if (this.mode === '3d') this.app.save(); drag = null; } return; }
         if (touches.size > 0) return;
       }
       if (drag?.kind === 'room') this.app.roomEdit.pointerUp(this);
-      else if (drag?.moved) this.app.save();
+      else if (drag?.kind === 'band') {
+        const b = this.lampBand; this.lampBand = null;
+        if (b && (Math.abs(b.x1 - b.x0) > 4 || Math.abs(b.y1 - b.y0) > 4)) {
+          const [ax, bx, ay, by] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1), Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)];
+          const ids = this.hits.filter((h) => h.x >= ax && h.x <= bx && h.y >= ay && h.y <= by).map((h) => h.id);
+          this.app.selectMany?.(ids, b.add);
+        }
+      } else if (drag?.moved && drag.kind !== 'planpan') this.app.save();
       drag = null;
     };
     // Möbel aus der Palette (Seitenleiste) in den Grundriss ziehen
@@ -693,6 +775,12 @@ export class StageView {
       c.addEventListener('touchend', (ev) => { last = info(ev); if (!last) this.app.save(); });
     }
     c.addEventListener('wheel', (ev) => {
+      if (this.mode === 'plan') { // Grundriss: an die Stelle unter der Maus heranzoomen
+        ev.preventDefault();
+        const { x, y } = this.local(ev);
+        this.planZoom(Math.pow(1.0015, -ev.deltaY), x, y);
+        return;
+      }
       if (this.mode !== '3d') return;
       ev.preventDefault();
       const cam = this.venue.camera;

@@ -299,19 +299,23 @@ function renderLayoutBar() {
 }
 
 // ------------------------------------------------------------------ Pads
+// Kacheln nur neu aufbauen, wenn sich ihr Inhalt wirklich ändert (sonst flackern sie bei jeder Änderung irgendwo im Projekt,
+// z. B. Farbe im RGB-Muster oder Tempo – der Server meldet dann „Funktion geändert“ und die Show wird neu geladen)
+let padsSig = '';
 function buildPads() {
   if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
   renderLayoutBar();
   const box = $('#pads');
-  if (!online()) { box.innerHTML = '<div class="empty">Keine Verbindung zu LightDeck Console …</div>'; return; }
+  if (!online()) { padsSig = ''; box.innerHTML = '<div class="empty">Keine Verbindung zu LightDeck Console …</div>'; return; }
   if (!st.show.functions.length && !curLayout()) {
+    padsSig = '';
     box.innerHTML = '<div class="empty">Noch keine Szenen, Chaser oder Effekte im Projekt.' +
       (api.can('admin') ? '<br>Über ☰ lässt sich eine Show aus dem DMX Simulator importieren.' : '') + '</div>';
     return;
   }
   const items = visibleItems();
   let key = 0;
-  box.innerHTML = items.map((it) => {
+  const html = items.map((it) => {
     if (it.type === 'label') return `<div class="plabel" data-item="${it.id}">${esc(it.text)}</div>`;
     if (it.type === 'fader') return faderHtml(it);
     if (isWidget(it)) return widgets.html(it);
@@ -329,6 +333,12 @@ function buildPads() {
       <span class="state"></span>
     </button>`;
   }).join('') || (st.editing ? '<div class="empty">Leere Seite – oben „+ Buttons“ oder „+ Überschrift“.</div>' : '<div class="empty">Diese Seite ist leer. Mit „✎ Bearbeiten“ Buttons hinzufügen.</div>');
+  // Live-Werte (BPM, Regler) zählen nicht – die setzt refreshLive/updatePads direkt
+  const stable = html.replace(/<span data-bpm>[^<]*<\/span>/g, '').replace(/value="\d+" data-wslider/g, 'data-wslider').replace(/<span class="wval">[^<]*<\/span>/g, '');
+  const sig = JSON.stringify([stable, curLayout()?.spans || {}, curLayout()?.keys || {}, !!st.editing]);
+  if (sig === padsSig && !st.editing && box.firstElementChild) { updatePads(); widgets?.refreshLive?.(); return; } /* beim Bearbeiten immer neu (Ziehen verschiebt DOM) */
+  padsSig = sig;
+  box.innerHTML = html;
   // freie Größen (am Griff gezogen) anwenden; Fader richten sich nach der Form (breit = waagerecht)
   for (const [id, [c, r]] of Object.entries(curLayout()?.spans || {})) {
     const el = box.querySelector(`.pad[data-item="${CSS.escape(id)}"]`);
@@ -1279,6 +1289,14 @@ const stage = new StageView($('#stage'), {
   get roomEdit() { return roomArea.editor; },
   fixture: (id) => st.show.fixtures.find((f) => f.id === id),
   select(id) { if (st.area === 'room') roomArea.select(id); },
+  // mehrere Lampen wählen, Achse sperren (Bereich „Raum“)
+  isSelected: (id) => st.area === 'room' && roomArea.isSelected(id),
+  selection: () => (st.area === 'room' ? roomArea.selection() : []),
+  toggle(id) { if (st.area === 'room') roomArea.toggle(id); },
+  selectMany(ids, add) { if (st.area === 'room') roomArea.selectMany(ids, add); },
+  setPrimary(id) { if (st.area === 'room') roomArea.setPrimary(id); },
+  get axis() { return st.area === 'room' ? roomArea.axis : ''; },
+  get multi() { return st.area === 'room' && roomArea.multi; },
   onFixtureMoved(f) { roomArea.moved(f); },
   save() {
     rememberCamera();                            // Blickwinkel in diesem Browser merken (alle Bereiche)

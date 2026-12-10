@@ -859,8 +859,8 @@ body.editing #pads .pad .rsz { touch-action: none; }
 .pad.widget.wmatrix.on .mxplay { background: var(--accent); color: #1a1300; border-color: var(--accent); }
 .pad.widget.wmatrix .mxslots { display: flex; gap: 6px; flex-wrap: wrap; margin: 6px 0 2px; }
 .pad.widget.wmatrix .mxslot { display: inline-flex; align-items: center; gap: 6px; padding: 4px 8px 4px 10px; border-radius: 999px; border: 1px solid #2a2f3a; background: #10141c; color: var(--muted); font-size: 12px; font-weight: 700; }
-.pad.widget.wmatrix .mxslot i { width: 18px; height: 18px; border-radius: 50%; background: var(--c); border: 1px solid #444; }
-.pad.widget.wmatrix .mxslot i.empty { background: repeating-linear-gradient(45deg, #333 0 3px, #1a1a1a 3px 6px); }
+.pad.widget.wmatrix .mxslot i { flex: 0 0 18px; width: 18px; height: 18px; padding: 0; border-radius: 50%; background: var(--c); border: 1px solid #444; }
+.pad.widget.wmatrix .mxslot i.none { background: repeating-linear-gradient(45deg, #333 0 3px, #1a1a1a 3px 6px); }
 .pad.widget.wmatrix .mxslot.on { color: var(--text); border-color: var(--accent); box-shadow: 0 0 0 1px var(--accent); }
 .pad.widget.wmatrix .mxslot b { color: #ffb4b4; padding: 0 2px; }
 .pad.widget.wmatrix .wcolors { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
@@ -922,3 +922,7 @@ body.editing #pads .pad .rsz { touch-action: none; }
 :is(dialog, .sub, .cueeditor, .roompanel, .firstcard, .cuehead, .qrow, .pgrid, .pgsel, .blindbar, .menu) button.primary { background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 700; }
 .blindbar button.primary { background: #8a63e0; border-color: #8a63e0; color: #fff; font-weight: 700; }
 @media (pointer: coarse) { .grtable.big .gtools button { min-height: 32px; padding: 0 8px; } }
+/* Raum: Achse sperren, mehrere wählen */
+.roombar #roomMulti, .roombar #planFit { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; min-height: 36px; color: var(--muted); }
+.roombar #roomMulti.on { background: #2a2210; border-color: var(--accent); color: var(--text); }
+.roombar #roomAxis button[hidden] { display: none; }

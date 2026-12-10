@@ -275,6 +275,39 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
     await shot('12-layout-groesse');
   } else ok(`${view}: Layout – Griff vorhanden`, false);
   await page.evaluate(() => document.querySelector('#tEdit')?.click());
+  await sleep(600);
+
+  // Raum: Grundriss mit dem Finger verschieben/zoomen, „Mehrere“ antippen, nur entlang einer Achse ziehen
+  await area('room'); await sleep(600);
+  await page.evaluate(() => { document.querySelector('#roomWhat button[data-w="lamps"]').click(); document.querySelector('#viewMode button[data-v="plan"]').click(); document.querySelector('#planFit').click(); });
+  await scrollTo('#areaRoom'); await sleep(500);
+  const cv = await page.$eval('#stage', (e) => { const r = e.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const free = [cv.x + 14, cv.y + cv.h / 2];  // Rand neben dem Raum
+  const pv0 = await page.evaluate(() => ({ ...window.ldc.stage.planView }));
+  await gesture(line(free, [free[0] + 60, free[1] + 30]));
+  const pv1 = await page.evaluate(() => ({ ...window.ldc.stage.planView }));
+  ok(`${view}: Raum-Grundriss – Finger auf freier Fläche verschiebt die Ansicht`, Math.abs(pv1.ox - pv0.ox) > 30, `${Math.round(pv0.ox)} → ${Math.round(pv1.ox)}`);
+  const mid = [cv.x + cv.w / 2, cv.y + cv.h / 2];
+  await gesture(Array.from({ length: 11 }, (_, i) => [[mid[0] - 30 - i * 6, mid[1]], [mid[0] + 30 + i * 6, mid[1]]]));
+  const z = await page.evaluate(() => window.ldc.stage.planView.zoom);
+  ok(`${view}: Raum-Grundriss – zwei Finger zoomen`, z > 1.3, z.toFixed(2));
+  await shot('14-raum-zoom');
+  await page.evaluate(() => document.querySelector('#planFit').click()); await sleep(300);
+  const hit = (id) => page.evaluate((i) => { const h = window.ldc.stage.hits.find((x) => x.id === i), r = document.querySelector('#stage').getBoundingClientRect(); return h && [r.left + h.x, r.top + h.y]; }, id);
+  const ids = await page.evaluate(() => { const s = window.ldc.stage; return [...s.hits].filter((h) => !s.hits.some((o) => o !== h && Math.hypot(o.x - h.x, o.y - h.y) < 34)).sort((a, b) => Math.hypot(a.x - s.W / 2, a.y - s.H / 2) - Math.hypot(b.x - s.W / 2, b.y - s.H / 2)).slice(0, 2).map((h) => h.id); });
+  await gesture([[await hit(ids[0])]]);
+  await page.evaluate(() => document.querySelector('#roomMulti').click());
+  await gesture([[await hit(ids[1])]]);
+  const selN = await page.evaluate(() => window.ldc.room.selection().length);
+  ok(`${view}: Raum – „Mehrere“ + antippen wählt zwei Lampen`, selN === 2, String(selN));
+  await page.evaluate(() => { document.querySelector('#roomMulti').click(); document.querySelector('#roomAxis button[data-a="z"]').click(); });
+  const rBefore = await page.evaluate((l) => l.map((i) => { const f = window.ldc.st.show.fixtures.find((x) => x.id === i); return [f.x, f.z]; }), ids);
+  const h0 = await hit(ids[0]);
+  await gesture(line(h0, [h0[0] + 40, h0[1] - 40]));
+  const rAfter = await page.evaluate((l) => l.map((i) => { const f = window.ldc.st.show.fixtures.find((x) => x.id === i); return [f.x, f.z]; }), ids);
+  ok(`${view}: Raum – mit dem Finger nur in der Tiefe verschoben (beide)`, rAfter.every((p, i) => p[0] === rBefore[i][0] && Math.abs(p[1] - rBefore[i][1]) > 0.1), JSON.stringify([rBefore, rAfter]));
+  await page.evaluate(() => document.querySelector('#roomAxis button[data-a=""]').click());
+  await scrollTo('.roombar'); await shot('15-raum-mehrere');
   await page.close();
 }
 await browser.close();

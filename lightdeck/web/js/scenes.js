@@ -14,6 +14,8 @@ export function mountScenes(ctx) {
   const { api, st, $, esc, banner } = ctx;
   const gen = mountGenerator(ctx);
   let scenes = [];       // [{ id, name, running }]
+  // läuft? – Live-Zustand der Bedienseite (per Ereignis aktuell); die Liste kann älter sein (Wettlauf beim Neuladen)
+  const isOn = (id) => (st.running && id in st.running ? !!st.running[id] : !!scenes.find((s) => s.id === id)?.running);
   let current = null;    // scene.get
   let fixtures = [];     // fixture.list
   let palettes = [];     // palette.list
@@ -81,7 +83,7 @@ export function mountScenes(ctx) {
     scenes = list.filter((f) => f.type === 'Scene');
     palettes = pal; groups = grp;
     fixtures = fx;
-    $('#scList').innerHTML = scenes.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${s.running ? ' <small>· an</small>' : ''}</button></li>`).join('')
+    $('#scList').innerHTML = scenes.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${isOn(s.id) ? ' <small>· an</small>' : ''}</button></li>`).join('')
       || '<li class="muted small">Noch keine Szenen.</li>';
     $('#scInfo').textContent = `${scenes.length} Szenen`;
     updateBlindBar();
@@ -103,7 +105,7 @@ export function mountScenes(ctx) {
   function renderEdit() {
     const el = $('#scEdit');
     if (!current) { el.innerHTML = '<p class="muted">Links eine Szene wählen oder eine neue anlegen.</p>'; return; }
-    const running = scenes.find((s) => s.id === current.id)?.running;
+    const running = isOn(current.id);
     const byFx = new Map();
     for (const v of current.values) { if (!byFx.has(v.fixture)) byFx.set(v.fixture, new Map()); byFx.get(v.fixture).set(v.channel, v.value); }
     for (const id of current.fixtures) if (!byFx.has(id)) byFx.set(id, new Map());
@@ -315,7 +317,7 @@ export function mountScenes(ctx) {
       drafts.delete(current.id); await open(current.id); return;
     }
     if (t.id === 'scPlay') {
-      const running = scenes.find((s) => s.id === current.id)?.running;
+      const running = isOn(current.id);
       try { await api.call(running ? 'function.stop' : 'function.start', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
@@ -344,7 +346,7 @@ export function mountScenes(ctx) {
   api.on('function.state', (d) => {
     const s = scenes.find((x) => x.id === d.id); if (!s) return;
     s.running = d.running;
-    if (current?.id === d.id && !$('#areaSetup').hidden) renderEdit();
+    if (current?.id === d.id && !$('#areaSetup').hidden) setTimeout(renderEdit, 0); // nach live.js (st.running)
   });
   // von anderen Geräten oder über Rückgängig geändert: neu laden (eigene Änderungen haben die Revision schon)
   api.on('function.changed', (d) => { if (current?.id === d.id && d.rev !== current.rev && !pending.size && !sendTimer && !$('#setupScenes').hidden) open(d.id); });

@@ -14,6 +14,8 @@ export class RoomEditor {
   constructor({ venue, save, onChange }) {
     this.venue = venue; this.save = save; this.onChange = onChange;
     this.active = false;
+    this.axis = '';     // LightDeck Console: 'x' | 'z' = nur entlang einer Achse verschieben
+    this.multi = false; // LightDeck Console: Schalter „Mehrere“ (Touch) wie Umschalt/Strg
     this.sel = new Set();
     this.undoStack = []; this.redoStack = [];
     this.drag = null; this.band = null; this.info = null;
@@ -181,7 +183,7 @@ export class RoomEditor {
     }
     const o = this.objectAt(view, x, y);
     if (o) {
-      if (ev.shiftKey || ev.ctrlKey || ev.metaKey) { this.toggle(o.id); if (!this.sel.has(o.id)) { this.drag = null; return true; } }
+      if (ev.shiftKey || ev.ctrlKey || ev.metaKey || this.multi) { this.toggle(o.id); if (!this.sel.has(o.id)) { this.drag = null; return true; } }
       else if (!this.sel.has(o.id)) this.select([o.id]);
       const list = this.selected(), skip = new Set(list.map((q) => q.id));
       const [px, pz] = view.unpp(x, y);
@@ -189,8 +191,9 @@ export class RoomEditor {
       return true;
     }
     // freie Fläche: Rahmen aufziehen
-    if (!(ev.shiftKey || ev.ctrlKey || ev.metaKey)) this.clear();
-    this.band = { x0: x, y0: y, x1: x, y1: y, add: ev.shiftKey || ev.ctrlKey || ev.metaKey };
+    const add = ev.shiftKey || ev.ctrlKey || ev.metaKey || this.multi;
+    if (!add) this.clear();
+    this.band = { x0: x, y0: y, x1: x, y1: y, add };
     this.drag = { kind: 'band' };
     return true;
   }
@@ -204,7 +207,11 @@ export class RoomEditor {
     if (d.kind === 'move') {
       // Bezugsobjekt am Raster ausrichten, alle anderen um denselben Weg verschieben
       const r = d.start.find((s) => s.o === d.ref);
-      let nx = r.x + (px - d.px), nz = r.z + (pz - d.pz);
+      let ox = px - d.px, oz = pz - d.pz;
+      // Achse sperren: Schalter oder Umschalt beim Ziehen (nur die Hauptrichtung)
+      if (this.axis === 'x' || (!this.axis && ev.shiftKey && Math.abs(ox) >= Math.abs(oz))) oz = 0;
+      else if (this.axis === 'z' || (!this.axis && ev.shiftKey)) ox = 0;
+      let nx = r.x + ox, nz = r.z + oz;
       if (!free) { nx = snap(nx, GRID); nz = snap(nz, GRID); }
       const dx = nx - r.x, dz = nz - r.z;
       for (const s of d.start) {

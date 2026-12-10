@@ -284,7 +284,7 @@ export function mountWidgets(ctx) {
     if (el.dataset.mxsig === sig) return;
     el.dataset.mxsig = sig;
     el.querySelector('.mxslots').innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<button type="button" class="mxslot ${i === slot ? 'on' : ''}" data-mxslot="${i}"
-        title="Farbe ${i + 1} wählen">${i + 1}<i style="--c:${cols[i] || 'transparent'}" class="${cols[i] ? '' : 'empty'}"></i>${i > 0 && i === slot && cols[i] ? '<b data-mxclear title="Farbe entfernen">✕</b>' : ''}</button>`).join('') : '';
+        title="Farbe ${i + 1} wählen">${i + 1}<i style="--c:${cols[i] || 'transparent'}" class="${cols[i] ? '' : 'none'}"></i>${i > 0 && i === slot && cols[i] ? '<b data-mxclear title="Farbe entfernen">✕</b>' : ''}</button>`).join('') : '';
     const cur = norm(cols[slot]);
     const sw = (c, extra = '', label = '') => `<button type="button" class="wsw ${extra} ${norm(c) === cur ? 'sel' : ''}" data-mxcolor="${c}" style="--c:${c}" title="${esc(label || c)}"></button>`;
     el.querySelector('.wcolors').innerHTML = n === 0

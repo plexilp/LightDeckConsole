@@ -208,7 +208,10 @@
       <div id="areaRoom" class="area room" hidden>
         <div class="row roombar"><span class="seg" id="viewMode"><button type="button" data-v="3d" class="on">3D</button><button type="button" data-v="plan">Grundriss</button></span>
           <select id="camPreset" title="Blickwinkel"><option value="">Blickwinkel …</option></select>
+          <button type="button" id="planFit" class="togglebtn" hidden title="Ganzen Raum zeigen (Zoom zurücksetzen)">⤢ Einpassen</button>
           <span class="seg" id="roomWhat"><button type="button" data-w="lamps" class="on">Lampen</button><button type="button" data-w="room">Möbel &amp; Raum</button></span>
+          <span class="seg" id="roomAxis" role="group" aria-label="Verschieben entlang" title="Beim Ziehen nur entlang einer Achse verschieben"><button type="button" data-a="" class="on">frei</button><button type="button" data-a="x" title="nur quer (X)">↔ X</button><button type="button" data-a="y" title="nur in der Höhe">↕ Höhe</button><button type="button" data-a="z" title="nur nach vorn/hinten (Tiefe)">⇵ Tiefe</button></span>
+          <button type="button" id="roomMulti" class="togglebtn" aria-pressed="false" title="Mehrere auswählen: Antippen fügt hinzu oder entfernt (am PC auch Strg+Klick, im Grundriss Rahmen aufziehen)">☐ Mehrere</button>
           <span id="stageHint" class="muted small"></span><span class="grow"></span><span id="roomSaved" class="muted small"></span></div>
         <div id="roomLamps" class="roompanel">
           <div id="fxEmpty" class="muted">Keine Lampe ausgewählt – im Raumbild antippen (im Grundriss lassen sich Lampen ziehen).</div>
