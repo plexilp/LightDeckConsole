@@ -97,6 +97,17 @@ export class RoomEditor {
     list.forEach((o, i) => { o.x = snap(o.x + dx, 0.01); o.z = snap(o.z + dz, 0.01); if (standing[i]) o.y = supportTop(v, o, skip); });
     this.changed();
   }
+  /** LightDeck Console: Auswahl anordnen (siehe arrangeItems); Bezug = zuletzt gewähltes Objekt */
+  arrange(kind) {
+    const list = this.selected(); if (list.length < 2 && kind !== 'center') return;
+    this.checkpoint();
+    const v = this.venue(), ids = [...this.sel], ref = list.find((o) => o.id === ids[ids.length - 1]);
+    const skip = new Set(list.map((o) => o.id));
+    const standing = list.map((o) => isStanding(v, o, skip));
+    arrangeItems(list, kind, ref);
+    list.forEach((o, i) => { clampInRoom(v, o); if (standing[i]) o.y = supportTop(v, o, skip); });
+    this.changed();
+  }
   selectAll(type = null) { this.select(this.objects.filter((o) => !type || o.type === type).map((o) => o.id)); }
 
   // ---------------------------------------------------------------- Zeichnen (im Grundriss, nach den Objekten)
@@ -293,3 +304,34 @@ function bounds(list) {
 }
 const round2 = (v) => Math.round(v * 100) / 100;
 const fmt = (v) => (Math.round(v * 100) / 100).toFixed(2).replace('.', ',');
+
+/**
+ * LightDeck Console: mehrere Elemente anordnen (Lampen oder Möbel, je { x, y, z }). Ändert die Objekte direkt.
+ * kind: 'gather' = alle an die Stelle des Bezugs · 'rowx' / 'rowz' = gleichmäßig in einer Reihe quer / in die Tiefe
+ * (auf der Linie des Bezugs; liegen sie aufeinander, 1 m Abstand um den Bezug) · 'alignx' / 'aligny' / 'alignz' = gleicher Wert
+ * wie der Bezug · 'center' = Gruppe auf die Mittelachse des Raums (X = 0) schieben.
+ */
+export function arrangeItems(list, kind, ref) {
+  if (list.length < 2 && kind !== 'center') return;
+  ref = ref && list.includes(ref) ? ref : list[list.length - 1];
+  const r2 = (v) => Math.round(v * 100) / 100;
+  if (kind === 'gather') { for (const o of list) { o.x = ref.x; o.z = ref.z; if ('y' in ref && !ref.w) o.y = ref.y; } return; }
+  if (kind === 'alignx' || kind === 'aligny' || kind === 'alignz') { const k = kind[5]; for (const o of list) o[k] = ref[k]; return; }
+  if (kind === 'center') {
+    const x0 = Math.min(...list.map((o) => o.x - (o.w || 0) / 2)), x1 = Math.max(...list.map((o) => o.x + (o.w || 0) / 2));
+    const d = (x0 + x1) / 2;
+    for (const o of list) o.x = r2(o.x - d);
+    return;
+  }
+  if (kind === 'rowx' || kind === 'rowz') {
+    const k = kind === 'rowx' ? 'x' : 'z', other = k === 'x' ? 'z' : 'x';
+    const sorted = [...list].sort((a, b) => a[k] - b[k] || list.indexOf(a) - list.indexOf(b));
+    const lo = sorted[0][k], hi = sorted[sorted.length - 1][k], n = sorted.length;
+    // Abstand: vorhandene Spanne, sonst (lagen aufeinander) 1 m bzw. Breite des Möbels + 20 cm
+    const size = Math.max(...list.map((o) => (k === 'x' ? o.w : o.d) || 0));
+    const minGap = size ? size + 0.2 : 1;
+    let start = lo, step = (hi - lo) / (n - 1);
+    if (step < minGap * 0.5) { step = minGap; start = ref[k] - step * (n - 1) / 2; }
+    sorted.forEach((o, i) => { o[k] = r2(start + step * i); o[other] = ref[other]; });
+  }
+}

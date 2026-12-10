@@ -213,6 +213,13 @@
           <span class="seg" id="roomAxis" role="group" aria-label="Verschieben entlang" title="Beim Ziehen nur entlang einer Achse verschieben"><button type="button" data-a="" class="on">frei</button><button type="button" data-a="x" title="nur quer (X)">↔ X</button><button type="button" data-a="y" title="nur in der Höhe">↕ Höhe</button><button type="button" data-a="z" title="nur nach vorn/hinten (Tiefe)">⇵ Tiefe</button></span>
           <button type="button" id="roomMulti" class="togglebtn" aria-pressed="false" title="Mehrere auswählen: Antippen fügt hinzu oder entfernt (am PC auch Strg+Klick, im Grundriss Rahmen aufziehen)">☐ Mehrere</button>
           <span id="stageHint" class="muted small"></span><span class="grow"></span><span id="roomSaved" class="muted small"></span></div>
+        <div id="arrangeBar" class="row arrangebar" hidden role="group" aria-label="Auswahl anordnen"><b>Anordnen</b><span id="arrangeInfo" class="muted small"></span>
+          <button type="button" data-arr="gather" title="Alle an die Stelle des Bezugs (zuletzt angetippt)">◎ Zusammen</button>
+          <button type="button" data-arr="rowx" title="Gleichmäßig in einer Reihe quer (auf der Linie des Bezugs)">↔ Reihe quer</button>
+          <button type="button" data-arr="rowz" title="Gleichmäßig in einer Reihe nach hinten (auf der Linie des Bezugs)">⇵ Reihe Tiefe</button>
+          <span class="arrgrp">Gleiche <button type="button" data-arr="alignx" title="Alle auf dieselbe X-Position wie der Bezug">X</button><button type="button" data-arr="aligny" title="Alle auf dieselbe Höhe wie der Bezug">Höhe</button><button type="button" data-arr="alignz" title="Alle auf dieselbe Tiefe wie der Bezug">Tiefe</button></span>
+          <button type="button" data-arr="center" title="Gruppe auf die Mittelachse des Raums schieben (links/rechts gleich)">⊕ Mittig</button>
+          <button type="button" data-arr="undo" title="Letztes Anordnen zurücknehmen">↶ Rückgängig</button></div>
         <div id="roomLamps" class="roompanel">
           <div id="fxEmpty" class="muted">Keine Lampe ausgewählt – im Raumbild antippen (im Grundriss lassen sich Lampen ziehen).</div>
           <form id="fxForm" hidden autocomplete="off">

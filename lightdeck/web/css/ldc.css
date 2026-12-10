@@ -926,3 +926,13 @@ body.editing #pads .pad .rsz { touch-action: none; }
 .roombar #roomMulti, .roombar #planFit { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; min-height: 36px; color: var(--muted); }
 .roombar #roomMulti.on { background: #2a2210; border-color: var(--accent); color: var(--text); }
 .roombar #roomAxis button[hidden] { display: none; }
+/* Raum: mehrere anordnen */
+.arrangebar { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: 6px 0; padding: 8px 10px; border: 1px solid var(--accent); border-radius: 12px; background: #15130c; }
+.arrangebar > b { margin-right: 4px; }
+.arrangebar #arrangeInfo { margin-right: auto; }
+.arrangebar button { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; min-height: 36px; color: var(--text); }
+.arrangebar button:disabled { opacity: .45; }
+.arrangebar button[hidden] { display: none; }
+.arrangebar .arrgrp { display: inline-flex; gap: 4px; align-items: center; color: var(--muted); font-size: 13px; }
+.arrangebar .arrgrp button { padding: 6px 10px; }
+@media (max-width: 640px) { .arrangebar #arrangeInfo { flex-basis: 100%; order: 1; } .arrangebar > b { order: 0; } .arrangebar button, .arrangebar .arrgrp { order: 2; } }

@@ -1,7 +1,7 @@
 // LightDeck Console – Bereich „Raum“ (ab Techniker): Raum, Möbel und Lampenpositionen bearbeiten.
 // Neue Datei für LightDeck Console (Apache-2.0). Raum-Editor, Raum-Einstellungen und Bühnenansicht stammen aus dem DMX Simulator
 // (sim/roomedit.js, sim/venueui.js, sim/stage.js). Gespeichert wird im Projekt (Abschnitt <LightDeck>, Schlüssel "simulator").
-import { RoomEditor } from '../sim/roomedit.js';
+import { RoomEditor, arrangeItems } from '../sim/roomedit.js';
 import { mountVenue } from '../sim/venueui.js';
 import { normalizeVenue, cameraPresets } from '../sim/venue.js';
 import { isMoving, headCount } from '../sim/fixtures.js';
@@ -38,7 +38,7 @@ export function mountRoom(ctx, getStage) {
     }, 600);
   }
 
-  const editor = new RoomEditor({ venue: () => st.show.venue, save, onChange: () => venueUi.renderObjects() });
+  const editor = new RoomEditor({ venue: () => st.show.venue, save, onChange: () => { venueUi.renderObjects(); updateArrange(); } });
   const venueUi = mountVenue({ venue: () => st.show.venue, setVenue: (v) => { st.show.venue = normalizeVenue(v); fillCamPresets(); }, save, toast: (t, k) => banner(t, k === 'bad' ? 'bad' : ''), editor });
 
   // ---------------------------------------------------------------- Ansicht und was bearbeitet wird
@@ -58,6 +58,7 @@ export function mountRoom(ctx, getStage) {
     $('#roomLamps').hidden = what !== 'lamps'; $('#roomRoom').hidden = what !== 'room';
     editor.active = what === 'room';
     if (!editor.active) editor.clear(); else clearLamps();
+    updateArrange();
     if (editor.active) { venueUi.render(); setView('plan'); } else setView(getStage().mode);
   }
   // ---------------------------------------------------------------- Achse sperren, mehrere wählen
@@ -73,6 +74,36 @@ export function mountRoom(ctx, getStage) {
   $('#roomAxis').addEventListener('click', (e) => { const b = e.target.closest('button[data-a]'); if (!b) return; axis = b.dataset.a; updateAxisUi(); });
   $('#roomMulti').addEventListener('click', () => { multi = !multi; updateAxisUi(); });
   $('#planFit').addEventListener('click', () => getStage().planReset());
+  // ---------------------------------------------------------------- mehrere anordnen (Lampen oder Möbel)
+  const lampUndo = [];
+  function updateArrange() {
+    const bar = $('#arrangeBar'); if (!bar) return;
+    const n = editor.active ? editor.sel.size : sel.size;
+    bar.hidden = n < 2;
+    if (n < 2) return;
+    let refName = '';
+    if (editor.active) { const ids = [...editor.sel]; refName = editor.objects.find((o) => o.id === ids[ids.length - 1])?.name || ''; }
+    else refName = fixture()?.name || '';
+    $('#arrangeInfo').textContent = `${n} ${editor.active ? 'Objekte' : 'Lampen'} · Bezug: ${refName}`;
+    bar.querySelector('[data-arr="aligny"]').hidden = editor.active;
+    bar.querySelector('[data-arr="undo"]').disabled = editor.active ? !editor.undoStack.length : !lampUndo.length;
+  }
+  $('#arrangeBar').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-arr]'); if (!b) return;
+    const kind = b.dataset.arr;
+    if (editor.active) { if (kind === 'undo') editor.undo(); else editor.arrange(kind); updateArrange(); return; }
+    const list = st.show.fixtures.filter((f) => sel.has(f.id));
+    if (kind === 'undo') {
+      const snap = lampUndo.pop(); if (!snap) return;
+      for (const [id, p] of snap) { const f = st.show.fixtures.find((x) => x.id === id); if (f) Object.assign(f, p); }
+    } else {
+      lampUndo.push(list.map((f) => [f.id, { x: f.x, y: f.y, z: f.z }])); if (lampUndo.length > 30) lampUndo.shift();
+      arrangeItems(list, kind, fixture());
+      const v = st.show.venue;
+      for (const f of list) { f.x = Math.max(-v.width / 2 - 3, Math.min(v.width / 2 + 3, f.x)); f.y = Math.max(0, Math.min(v.height, f.y)); f.z = Math.max(-2, Math.min(v.depth + 6, f.z)); }
+    }
+    renderForm(); save();
+  });
   function clearLamps() { if (selected || sel.size) { sel.clear(); selected = null; renderForm(); } }
 
   function fillCamPresets() {
@@ -91,40 +122,52 @@ export function mountRoom(ctx, getStage) {
   const fixture = () => st.show.fixtures.find((f) => f.id === selected) || null;
   function renderForm() {
     const f = fixture();
+    updateArrange();
     $('#fxEmpty').hidden = !!f; form.hidden = !f;
     if (!f) return;
-    $('#fxTitle').textContent = sel.size > 1 ? `${sel.size} Lampen gewählt – Änderungen gelten für alle (Bezug: ${f.name})` : `${f.name} · U${f.universe}·${f.address}`;
-    for (const el of form.elements) {
-      if (!el.name) continue;
-      if (el.type === 'checkbox') el.checked = !!f[el.name];
-      else el.value = typeof f[el.name] === 'number' ? round(f[el.name]) : (f[el.name] ?? '');
-    }
+    $('#fxTitle').textContent = sel.size > 1 ? `${sel.size} Lampen gewählt – eingegebene Werte gelten für alle` : `${f.name} · U${f.universe}·${f.address}`;
+    for (const el of form.elements) if (el.name) fillField(el, f);
     const moving = isMoving(f);
     form.querySelectorAll('.mov').forEach((el) => { el.hidden = !moving; });
     form.querySelectorAll('.stat').forEach((el) => { el.hidden = moving; });
     form.querySelectorAll('.multi').forEach((el) => { el.hidden = headCount(f) < 2; });
     fillTarget(f);
   }
-  function fillTarget(f) {
-    form.querySelectorAll('[data-t]').forEach((el) => { if (document.activeElement !== el) el.value = f.target ? round(f.target[el.dataset.t] ?? 1) : ''; });
-  }
+  // mehrere gewählt: gleicher Wert bei allen → anzeigen, sonst leer mit „verschieden“ (Eingabe setzt ihn dann bei allen)
   const chosen = () => st.show.fixtures.filter((x) => sel.has(x.id));
+  const same = (get) => { const l = chosen(); if (l.length < 2) return { ok: true }; const v = l.map(get); return v.every((x) => JSON.stringify(x) === JSON.stringify(v[0])) ? { ok: true } : { ok: false }; };
+  function fillField(el, f) {
+    if (document.activeElement === el) return;
+    const mixed = !same((x) => x[el.name]).ok;
+    if (el.type === 'checkbox') { el.indeterminate = mixed; el.checked = !mixed && !!f[el.name]; return; }
+    if (el.type === 'color') { el.value = f[el.name] || '#ffffff'; return; }
+    if (el.tagName === 'SELECT') { el.value = mixed ? '' : (f[el.name] ?? ''); if (mixed) el.selectedIndex = -1; return; }
+    el.placeholder = mixed ? 'verschieden' : (el.dataset.ph ?? el.placeholder);
+    el.value = mixed ? '' : (typeof f[el.name] === 'number' ? round(f[el.name]) : (f[el.name] ?? ''));
+  }
+  function fillTarget(f) {
+    form.querySelectorAll('[data-t]').forEach((el) => {
+      if (document.activeElement === el) return;
+      const k = el.dataset.t, mixed = !same((x) => (x.target ? round(x.target[k] ?? 1) : null)).ok;
+      el.value = mixed ? '' : (f.target ? round(f.target[k] ?? 1) : '');
+      el.placeholder = mixed ? 'versch.' : ({ x: 'X', y: 'Höhe', z: 'Z' })[k];
+    });
+  }
   form.addEventListener('input', (e) => {
     const f = fixture(), el = e.target;
     if (!f) return;
     const all = chosen().length ? chosen() : [f];
     if (el.dataset.t) {
       if (el.value === '') return;
-      const cur = f.target || getStage().targetOf(f);
-      const t = { x: cur.x, y: cur.y ?? 1, z: cur.z, [el.dataset.t]: parseFloat(el.value) };
-      for (const x of all) x.target = { ...t };            // mehrere: alle auf denselben Punkt
+      // nur die eingegebene Koordinate ändern, die anderen behält jede Lampe (mehrere: z. B. alle auf dieselbe Zielhöhe)
+      const k = el.dataset.t, v = parseFloat(el.value);
+      for (const x of all) { const cur = x.target || getStage().targetOf(x); x.target = { x: cur.x, y: cur.y ?? 1, z: cur.z, [k]: v }; }
     } else if (el.name) {
       if (el.type === 'checkbox') for (const x of all) x[el.name] = el.checked;
       else if (el.type === 'number') {
         if (el.value === '') return;
         const v = parseFloat(el.value);
-        if (['x', 'y', 'z'].includes(el.name)) { const d = v - f[el.name]; for (const x of all) x[el.name] = round(x[el.name] + d); } // Position: alle um denselben Weg
-        else for (const x of all) x[el.name] = v;
+        for (const x of all) x[el.name] = v;   // gilt genau so für alle (z. B. X = 0: alle auf die Mittelachse)
       } else for (const x of all) x[el.name] = el.value;
     } else return;
     save();
@@ -164,7 +207,11 @@ export function mountRoom(ctx, getStage) {
       renderForm();
     },
     setPrimary(id) { if (sel.has(id) && selected !== id) { selected = id; renderForm(); } },
-    moved(f) { if (f.id === selected) { for (const k of ['x', 'y', 'z']) { const el = form.elements[k]; if (el && document.activeElement !== el) el.value = round(f[k]); } fillTarget(f); } },
+    moved(f) {
+      if (f.id !== selected) return;
+      for (const k of ['x', 'y', 'z']) { const el = form.elements[k]; if (el) fillField(el, f); }
+      fillTarget(f);
+    },
     save,
     /** true, solange eigene Raum-Änderungen noch nicht gespeichert sind (ein Neuladen übernimmt sie dann) */
     get pending() { return pending; },

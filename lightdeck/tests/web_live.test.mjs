@@ -1716,6 +1716,43 @@ await step('Raum: mehrere Lampen wählen (Strg+Klick, Rahmen), nur entlang einer
   assert.ok(Math.abs(dy) > 0.05, '3D: Höhe geändert');
   for (const id of ['fx1', 'fx2']) { assert.strictEqual(p1[id][0], p0[id][0]); assert.strictEqual(p1[id][2], p0[id][2]); }
   assert.deepStrictEqual(await page.evaluate(() => window.ldc.room.selection().sort()), ['fx1', 'fx2'], 'Auswahl bleibt nach dem Ziehen');
+  // Anordnen (Leiste erscheint ab zwei gewählten): Reihe quer, zusammen, rückgängig, mittig
+  assert.ok(await page.$eval('#arrangeBar', (e) => !e.hidden), 'Leiste „Anordnen“ sichtbar');
+  await page.evaluate(() => window.ldc.room.selectMany(['fx0', 'fx1', 'fx2']));
+  const P = () => page.evaluate(() => ['fx0', 'fx1', 'fx2'].map((i) => { const f = window.ldc.st.show.fixtures.find((x) => x.id === i); return [f.x, f.y, f.z]; }));
+  await page.click('#arrangeBar [data-arr="rowx"]');
+  let q = await P();
+  assert.ok(q.every((p) => p[2] === q[2][2]), 'Reihe quer: gleiche Tiefe');
+  const xs = q.map((p) => p[0]).sort((m, n) => m - n);
+  assert.ok(Math.abs((xs[1] - xs[0]) - (xs[2] - xs[1])) < 0.02 && xs[1] - xs[0] > 0.3, 'gleiche Abstände ' + xs);
+  await page.click('#arrangeBar [data-arr="gather"]');
+  q = await P();
+  assert.ok(q.every((p) => p.join() === q[2].join()), 'zusammen: alle an der Stelle des Bezugs');
+  await page.click('#arrangeBar [data-arr="undo"]');
+  assert.deepStrictEqual((await P()).map((p) => p[0]).sort((m, n) => m - n), xs, 'rückgängig: wieder die Reihe');
+  await page.click('#arrangeBar [data-arr="center"]');
+  q = await P();
+  assert.ok(Math.abs(Math.min(...q.map((p) => p[0])) + Math.max(...q.map((p) => p[0]))) < 0.02, 'mittig: links/rechts gleich');
+  await page.click('#arrangeBar [data-arr="aligny"]');
+  q = await P();
+  assert.ok(q.every((p) => p[1] === q[2][1]), 'gleiche Höhe');
+  await page.waitForFunction(() => document.querySelector('#roomSaved').textContent === 'gespeichert', { timeout: T(5000) });
+  // Möbel: zwei wählen, Reihe in die Tiefe
+  await page.click('#roomWhat button[data-w="room"]');
+  const two = await page.evaluate(() => { const e = window.ldc.stage.app.roomEdit; const ids = e.objects.slice(0, 2).map((o) => o.id); e.select(ids); return ids; });
+  assert.ok(await page.$eval('#arrangeBar', (e) => !e.hidden) && await page.$eval('#arrangeBar [data-arr="aligny"]', (e) => e.hidden), 'Möbel: Leiste ohne Höhe');
+  await page.click('#arrangeBar [data-arr="alignx"]');
+  const ox2 = await page.evaluate((ids) => window.ldc.stage.app.roomEdit.objects.filter((o) => ids.includes(o.id)).map((o) => o.x), two);
+  assert.strictEqual(ox2[0], ox2[1], 'Möbel: gleiche X');
+  await page.click('#arrangeBar [data-arr="undo"]');
+  await page.evaluate(() => window.ldc.stage.app.roomEdit.clear());
+  await page.click('#roomWhat button[data-w="lamps"]');
+  await page.evaluate(() => window.ldc.room.selectMany(['fx1', 'fx2']));
+  // Werte im Formular gelten für alle: verschiedene Tiefe → Feld leer „verschieden“; X = 0 setzt beide auf 0
+  await page.evaluate(() => { const l = window.ldc.st.show.fixtures; l.find((f) => f.id === 'fx1').z = 3; l.find((f) => f.id === 'fx2').z = 5; window.ldc.room.selectMany(['fx1', 'fx2']); });
+  assert.deepStrictEqual(await page.$eval('#fxForm input[name="z"]', (e) => [e.value, e.placeholder]), ['', 'verschieden']);
+  await setVal('#fxForm input[name="x"]', '0');
+  assert.deepStrictEqual(await page.evaluate(() => ['fx1', 'fx2'].map((i) => window.ldc.st.show.fixtures.find((f) => f.id === i).x)), [0, 0], 'X für beide');
   // Grundriss zoomen (Rad), verschieben (rechte Taste), einpassen
   await page.click('#roomAxis button[data-a=""]');
   await page.click('#viewMode button[data-v="plan"]');
