@@ -178,7 +178,7 @@ await step('Projekt exportieren (QLC+-XML), ohne das laufende Projekt zu veränd
 await step('Eigene Projektdaten <LightDeck>: setzen, Ereignis, Export und Wiederladen', async () => {
   a.events.length = 0;
   const room = { width: 12.5, length: 24, roof: 'gable', name: 'Kirche ä€' };
-  assert.deepStrictEqual((await a.call('project.extra.set', { key: 'room', value: room })).result, { key: 'room', saved: false });
+  { const r = (await a.call('project.extra.set', { key: 'room', value: room })).result; assert.deepStrictEqual([r.key, r.saved, Number.isInteger(r.rev)], ['room', false, true]); }
   assert.ok(await a.until((e) => e.event === 'project.extra' && e.data.key === 'room'), 'Ereignis project.extra');
   assert.strictEqual((await a.call('project.info')).result.modified, true, 'Projekt gilt als geändert');
   assert.deepStrictEqual((await a.call('project.extra.get', { key: 'room' })).result.value, room);
@@ -328,6 +328,38 @@ await step('Planer: ChurchTools-Termine und Ablauf holen (Token bleibt im Gerät
     await a.call('planner.churchtools.settings.set', { url: '', token: '' });
     srv.close();
   }
+});
+
+await step('Abgleich: Layouts mit Revision (Konflikt statt still überschreiben), Live-Werte ab Bediener, Umbenennen meldet sich, cue.get mit rev', async () => {
+  const g0 = (await a.call('project.extra.get', { key: 'layouts' })).result;
+  assert.ok(Number.isInteger(g0.rev), 'Revision bei project.extra.get');
+  const s1 = (await a.call('project.extra.set', { key: 'layouts', value: [{ id: 'A' }], ifRev: g0.rev })).result;
+  assert.ok(s1.rev > g0.rev, 'neue Revision nach dem Speichern');
+  const c = await a.call('project.extra.set', { key: 'layouts', value: [{ id: 'B' }], ifRev: g0.rev });   // veraltete Grundlage
+  assert.strictEqual(c.error.code, 'conflict');
+  assert.deepStrictEqual(c.error.data.value, [{ id: 'A' }], 'aktueller Stand im Konflikt mitgeliefert');
+  assert.strictEqual(c.error.data.rev, s1.rev);
+  assert.deepStrictEqual((await a.call('project.extra.get', { key: 'layouts' })).result.value, [{ id: 'A' }], 'nicht überschrieben');
+  assert.ok((await a.call('project.extra.set', { key: 'layouts', value: [] })).result, 'ohne ifRev wie bisher');
+  // Live-Werte (Tempo/Submaster): ab Bediener, nicht für Gäste
+  await a.call('auth.pin.set', { role: 'operator', pin: '5656' });
+  const o = client(); await o.open; await o.call('auth.login', { pin: '5656' });
+  assert.deepStrictEqual((await o.call('project.live.set', { item: 'w1', value: 132 })).result, { item: 'w1', value: 132 });
+  assert.strictEqual((await a.call('project.extra.get', { key: 'layoutLive' })).result.value.w1, 132);
+  assert.strictEqual((await o.call('project.extra.set', { key: 'layouts', value: [] })).error.code, 'forbidden', 'Layouts weiter ab Techniker');
+  const g = client(); await g.open;
+  assert.strictEqual((await g.call('project.live.set', { item: 'w1', value: 1 })).error.code, 'forbidden');
+  assert.strictEqual((await o.call('project.live.set', { item: 'w1', value: 'x' })).error.code, 'invalid');
+  await o.call('project.live.set', { item: 'w1', value: null });
+  o.ws.close(); g.ws.close(); await a.call('auth.pin.set', { role: 'operator', pin: null });
+  // Umbenennen: anderes Gerät bekommt function.changed und function.list
+  const b = client({ Cookie: adminCookie }); await b.open; await b.call('subscribe', { topics: ['functions'] });
+  b.events.length = 0;
+  await a.call('function.rename', { id: 1, name: 'Blau2' });
+  assert.ok(await b.until((e) => e.event === 'function.changed' && e.data.id === 1, 3000), 'function.changed');
+  assert.ok(await b.until((e) => e.event === 'function.list', 3000), 'function.list');
+  await a.call('function.rename', { id: 1, name: 'Blau' });
+  b.ws.close();
 });
 
 await step('Ablauf (Cue-Liste): Weiter, Zurück, Sprung, Notizen, Ereignis cue.state', async () => {

@@ -105,6 +105,9 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(m_doc, SIGNAL(paletteRemoved(quint32)), this, SLOT(slotDocPalettesChanged()));
     connect(LdcProjectData::forDoc(m_doc), &LdcProjectData::changed, this, [this](const QString &key)
     {
+        // Revision für project.extra (ifRev): leerer Schlüssel = alles neu (Projekt geladen/geleert)
+        ++m_extraSeq;
+        if (key.isEmpty()) m_extraEpoch = m_extraSeq; else m_extraKeyRev.insert(key, m_extraSeq);
         broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
         if (key.isEmpty() || key == "audioTriggers")
             applyAudioTriggers();
@@ -522,7 +525,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "io.get", Technician }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
-        { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician },
+        { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician }, { "project.live.set", Operator },
         { "health.get", Guest }, { "health.hours.reset", Technician }, { "health.service.set", Technician },
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
         { "planner.churchtools.settings.get", Technician }, { "planner.churchtools.settings.set", Admin }, { "planner.churchtools.events", Technician }, { "planner.churchtools.agenda", Technician },
@@ -547,7 +550,7 @@ QStringList LdcApi::methodNames() const
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
-                        "project.extra.get", "project.extra.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
+                        "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
                         "planner.churchtools.events", "planner.churchtools.agenda" };
 }
@@ -944,7 +947,11 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         if (ch == nullptr)
             return notFound("Ablauf (Chaser)");
         if (method == "cue.get")
-            return cueJson(ch, true);
+        {
+            QJsonObject o = cueJson(ch, true);
+            o.insert("rev", qint64(m_rev.value(ch->id())));   // LightDeck Console: Konfliktschutz beim Bearbeiten (chaser.steps.set)
+            return o;
+        }
         const int count = ch->stepsCount();
         if (count == 0)
             return invalid("Der Ablauf hat keine Schritte");
@@ -1113,7 +1120,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                 return pd->data();
             if (!keyRx.match(key).hasMatch())
                 return invalid("ungültiger \"key\"");
-            return QJsonObject{ { "key", key }, { "value", pd->value(key) } };
+            return QJsonObject{ { "key", key }, { "value", pd->value(key) }, { "rev", qint64(extraRev(key)) } };
         }
         if (!keyRx.match(key).hasMatch())
             return invalid("\"key\" fehlt oder ist ungültig (A–Z, 0–9, _ . -, max. 64)");
@@ -1122,8 +1129,33 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         const QJsonValue value = params.value("value");
         if (QJsonDocument(QJsonObject{ { "v", value } }).toJson(QJsonDocument::Compact).size() > LDC_MAX_EXTRA_BYTES)
             return invalid("\"value\" ist zu groß");
+        // LightDeck Console: optional „ifRev“ – nur speichern, wenn seit dem Laden niemand anders gespeichert hat
+        // (zwei Geräte bearbeiten Layouts; sonst gewinnt still der Letzte). Bei Konflikt: aktueller Stand in error.data.
+        if (params.contains("ifRev") && quint64(params.value("ifRev").toInteger(-1)) != extraRev(key))
+        {
+            errCode = "conflict"; errMsg = "Inzwischen auf einem anderen Gerät geändert";
+            return QJsonObject{ { "key", key }, { "value", pd->value(key) }, { "rev", qint64(extraRev(key)) } };
+        }
         pd->setValue(key, value);
-        return QJsonObject{ { "key", key }, { "saved", false } };
+        return QJsonObject{ { "key", key }, { "saved", false }, { "rev", qint64(extraRev(key)) } };
+    }
+    // LightDeck Console: Live-Werte von Layout-Elementen (Tempo-BPM, Submaster) – ab Bediener, ohne das Layout anzufassen
+    if (method == "project.live.set")
+    {
+        static const QRegularExpression itemRx("^[A-Za-z0-9_.:-]{1,64}$");
+        const QString item = params.value("item").toString();
+        if (!itemRx.match(item).hasMatch())
+            return invalid("\"item\" fehlt oder ist ungültig");
+        const QJsonValue v = params.value("value");
+        if (!v.isDouble() && !v.isNull())
+            return invalid("\"value\" muss eine Zahl sein (null löscht)");
+        LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
+        QJsonObject live = pd->value("layoutLive").toObject();
+        if (v.isNull()) live.remove(item); else live.insert(item, v);
+        if (live.size() > 500)
+            return invalid("zu viele Werte");
+        pd->setValue("layoutLive", live);
+        return QJsonObject{ { "item", item }, { "value", v } };
     }
 
     errCode = "unknown";

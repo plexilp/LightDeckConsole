@@ -196,17 +196,29 @@ export function mountScenes(ctx) {
     if (sendTimer) return;
     sendTimer = setTimeout(flush, 100);
   }
+  // immer nur eine Sendung unterwegs: die nächste erst nach der Antwort (mit der neuen Revision) – sonst gibt es bei langsamer
+  // Verbindung falsche Konflikte „woanders geändert“; Werte, die bei einem Verbindungsfehler nicht ankamen, bleiben vorgemerkt
+  let inFlight = null;
   async function flush() {
     sendTimer = null;
+    if (inFlight) { await inFlight.catch(() => {}); if (sendTimer || !pending.size) return; }
     if (!current || !pending.size) return;
+    const sceneId = current.id;
     const values = [...pending.values()]; pending.clear();
+    inFlight = setVals(values, true);
     try {
-      await setVals(values, true);
+      await inFlight;
     } catch (e) {
-      if (e.code === 'conflict') { banner('Die Szene wurde gerade woanders geändert – neu geladen.', 'bad'); await open(current.id); }
+      if (e.code === 'closed' || e.code === 'timeout') {
+        for (const v of values) { const k = v.fixture + ':' + v.channel; if (!pending.has(k)) pending.set(k, v); }   // nicht verlieren
+        banner('Szene noch nicht gespeichert – Verbindung wird geprüft.', 'bad');
+      } else if (e.code === 'conflict') { banner('Die Szene wurde gerade woanders geändert – neu geladen.', 'bad'); if (current?.id === sceneId) await open(sceneId); }
       else banner(e.message, 'bad');
-    }
+    } finally { inFlight = null; }
+    if (pending.size && !sendTimer && current?.id === sceneId && api.connected) sendTimer = setTimeout(flush, 100);
   }
+  // nach dem Wiederverbinden Vorgemerktes senden
+  api.on('open', () => { if (pending.size && !sendTimer) sendTimer = setTimeout(flush, 300); });
 
   // Farbe/Helligkeit: alle passenden Kanäle der Lampe auf einmal (colorValues aus dem DMX Simulator)
   function applyQuick(section) {

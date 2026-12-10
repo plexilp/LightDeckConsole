@@ -102,12 +102,18 @@ export function mountStepEditor(ctx, box, opts = {}) {
     if (!draft) return;
     read();
     try {
-      const rev = (await api.call('function.get', { id: cue.id })).rev;
+      // Revision vom Öffnen: hat jemand anders den Ablauf inzwischen gespeichert, meldet der Server einen Konflikt
+      const rev = Number.isInteger(cue.rev) ? cue.rev : (await api.call('function.get', { id: cue.id })).rev;
       const r = await api.call('chaser.steps.set', { id: cue.id, rev, ...(opts.extra ? opts.extra() : {}), steps: draft.map(({ fresh, ...x }) => x) });
       dirty = false; box.classList.remove('dirty');
       banner('Ablauf gespeichert.'); setTimeout(() => banner(''), 2500);
       opts.onSaved?.(r);
-    } catch (e) { banner('Speichern: ' + e.message, 'bad'); }
+    } catch (e) {
+      if (e.code === 'conflict') banner('Dieser Ablauf wurde inzwischen auf einem anderen Gerät geändert. Deine Schritte sind noch hier – „Verwerfen“ lädt den neuen Stand, erneut „Speichern“ überschreibt ihn.', 'bad');
+      else banner('Speichern: ' + e.message, 'bad');
+      if (e.code === 'conflict' && e.data?.rev !== undefined) cue.rev = e.data.rev;   // bewusst überschreiben: beim nächsten Speichern
+      else if (e.code === 'conflict') cue.rev = undefined;
+    }
   };
 
   return {

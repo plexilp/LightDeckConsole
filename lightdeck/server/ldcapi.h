@@ -270,6 +270,10 @@ private:
     void healthTick();
     QJsonArray healthWarnings() const;
     QJsonValue dispatchHealth(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    // Revisionen für project.extra (Konfliktschutz beim Speichern von Layouts)
+    quint64 m_extraSeq = 1, m_extraEpoch = 1;
+    QHash<QString, quint64> m_extraKeyRev;
+    quint64 extraRev(const QString &key) const { return qMax(m_extraEpoch, m_extraKeyRev.value(key, 0)); }
     // Präsentation und Planer (ldcapi_present.cpp)
     QTimer m_presentTimer;
     class QNetworkAccessManager *m_presentNet = nullptr;

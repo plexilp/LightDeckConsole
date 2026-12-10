@@ -1040,7 +1040,9 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   // der neue Wert bleibt – auch nachdem QLC+ die geänderten Muster meldet und die Show neu geladen wird
   await sleep(2500);
   assert.strictEqual(await page.$eval('.widget[data-item="wTmp"] [data-bpm]', (e) => e.textContent), '200', 'Anzeige bleibt bei 200');
-  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyW').pages[0].items.find((x) => x.id === 'wTmp').bpm)), 200, 'im Layout gespeichert');
+  // gespeichert als Live-Wert (nicht im Layout – sonst überschreiben sich Geräte gegenseitig das Layout)
+  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layoutLive' }).then((r) => r.value?.wTmp)), 200, 'Live-Wert gespeichert');
+  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyW').pages[0].items.find((x) => x.id === 'wTmp').bpm)), 100, 'Layout unverändert');
   // Tippen: zweimal im Abstand von ~0,5 s ergibt ungefähr 120 BPM
   await clickRetry('.widget[data-item="wTmp"] [data-tempo="tap"]'); await sleep(500);
   await clickRetry('.widget[data-item="wTmp"] [data-tempo="tap"]');
@@ -1543,6 +1545,46 @@ await step('Handy, Layout bearbeiten mit dem Finger: wischen scrollt (nichts ver
   await page.evaluate(async () => {
     const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
     await window.ldc.api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((x) => x.id !== 'lyTouch') });
+  });
+});
+
+await step('Zwei Geräte ändern gleichzeitig Layouts: verschiedene Layouts bleiben beide erhalten, dasselbe Layout meldet den Konflikt', async () => {
+  await page.evaluate(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const mk = (id, name) => ({ id, name, pages: [{ id: id + 'p', name: 'S', items: [] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((l) => !/^lyM[12]$/.test(l.id)).concat([mk('lyM1', 'Eins'), mk('lyM2', 'Zwei')]) });
+  });
+  const p2 = await browser.newPage();
+  try {
+    p2.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await p2.setViewport({ width: 1024, height: 700 });
+    await p2.goto(BASE + '/app/');
+    await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000) });
+    await p2.evaluate((pw) => window.ldc.api.login({ user: 'admin', password: pw }), process.env.LDC_ADMIN_PASSWORD || 'ldc-test-admin');
+    for (const p of [page, p2]) await p.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyM2') && !window.ldc.dbg().savePending, { timeout: T(10000) });
+    await sleep(500);
+    // gleichzeitig: A ändert „Eins“, B ändert „Zwei“
+    await Promise.all([
+      page.evaluate(() => { window.ldc.st.layouts.find((l) => l.id === 'lyM1').name = 'Eins von A'; window.ldc.saveLayouts(); }),
+      p2.evaluate(() => { window.ldc.st.layouts.find((l) => l.id === 'lyM2').name = 'Zwei von B'; window.ldc.saveLayouts(); }),
+    ]);
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => {
+      const n = Object.fromEntries((r.value || []).map((l) => [l.id, l.name])); return n.lyM1 === 'Eins von A' && n.lyM2 === 'Zwei von B'; }), { timeout: T(8000), polling: 300 });
+    // beide Geräte zeigen danach beide Änderungen
+    for (const p of [page, p2]) await p.waitForFunction(() => { const n = Object.fromEntries(window.ldc.st.layouts.map((l) => [l.id, l.name])); return n.lyM1 === 'Eins von A' && n.lyM2 === 'Zwei von B'; }, { timeout: T(8000) });
+    // dasselbe Layout auf beiden: Hinweis auf dem Gerät, das zuletzt speichert
+    await page.evaluate(() => { window.ldc.st.layouts.find((l) => l.id === 'lyM1').name = 'Eins A2'; window.ldc.saveLayouts(); });
+    await sleep(120);
+    await p2.evaluate(() => { window.ldc.st.layouts.find((l) => l.id === 'lyM1').name = 'Eins B2'; window.ldc.saveLayouts(); });
+    await sleep(2500);
+    const names = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyM1').name));
+    assert.ok(['Eins A2', 'Eins B2'].includes(names), names);
+    const warned = await Promise.all([page, p2].map((p) => p.$eval('#banner', (b) => !b.hidden && /anderen Gerät/.test(b.textContent)).catch(() => false)));
+    assert.ok(warned.some(Boolean) || names === 'Eins B2', 'Konflikt gemeldet oder sauber nacheinander');
+  } finally { await p2.close().catch(() => {}); }
+  await page.evaluate(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((l) => !/^lyM[12]$/.test(l.id)) });
   });
 });
 

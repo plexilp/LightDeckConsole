@@ -112,6 +112,27 @@ export function mountWidgets(ctx) {
   const { api, st, $, esc, banner } = ctx;
   const matrixCache = new Map();    // QLC-ID → matrix.get
   const cueCache = new Map();       // QLC-ID → cue.get
+  // Live-Werte (Tempo-BPM, Submaster) liegen nicht im Layout, sondern in project.extra „layoutLive“ (ab Bediener, ohne
+  // das Layout zu speichern – sonst überschrieben sich Geräte gegenseitig). Der Wert im Layout ist der Ausgangswert.
+  const liveHold = new Map();      // Element → { v, until } (eigene Änderung gilt, bis sie gespeichert ist)
+  const liveOf = (it, fallback) => { const h = liveHold.get(it.id); if (h && performance.now() < h.until) return h.v; const v = st.layoutLive?.[it.id]; return Number.isFinite(v) ? v : fallback; };
+  const bpmOf = (it) => liveOf(it, it.bpm);
+  const subOf = (it) => liveOf(it, it.value);
+  const liveSend = new Map();
+  /** Live-Werte (Tempo, Submaster) neu anzeigen – ohne das Layout neu zu zeichnen */
+  function refreshLive() {
+    for (const it of ctx.curPage?.()?.items || []) {
+      const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"]`); if (!el) continue;
+      if (it.type === 'tempo') { const b = el.querySelector('[data-bpm]'); if (b) b.textContent = bpmOf(it); }
+      if (it.type === 'submaster') { const r = el.querySelector('[data-wslider]'); if (r && document.activeElement !== r) { r.value = subOf(it); el.querySelector('.wval').textContent = subOf(it) + ' %'; } }
+    }
+  }
+  function setLive(it, v) {
+    liveHold.set(it.id, { v, until: performance.now() + 3000 });
+    (st.layoutLive ||= {})[it.id] = v;
+    clearTimeout(liveSend.get(it.id));
+    liveSend.set(it.id, setTimeout(() => api.call('project.live.set', { item: it.id, value: v }).catch((e) => banner(e.message, 'bad')), 250));
+  }
   let algorithms = null;
   // eigene Farbpaletten (Einrichten › Paletten) zusätzlich zu den festen Farben im RGB-Muster-Element
   let colorPals = [];
@@ -170,7 +191,7 @@ export function mountWidgets(ctx) {
     if (it.type === 'tempo') {
       const names = it.fns.map((id) => fn(id)?.name).filter(Boolean);
       return `<div class="pad widget wtempo ${it.size}" data-item="${it.id}">${head('Tempo', esc(it.label || (names.length ? names.join(', ') : 'nichts verknüpft (✎)')))}
-        <div class="wbpm"><span data-bpm>${it.bpm}</span> <small>BPM</small></div>
+        <div class="wbpm"><span data-bpm>${bpmOf(it)}</span> <small>BPM</small></div>
         <div class="wrow"><button class="wbtn" data-tempo="half" title="halb so schnell">½</button><button class="wbtn" data-tempo="-" title="langsamer">−</button>
           <button class="wbtn go wtap" data-tempo="tap">Tippen</button>
           <button class="wbtn" data-tempo="+" title="schneller">+</button><button class="wbtn" data-tempo="double" title="doppelt so schnell">×2</button></div></div>`;
@@ -183,8 +204,8 @@ export function mountWidgets(ctx) {
     if (it.type === 'master' || it.type === 'submaster') {
       const m = it.type === 'master';
       return `<div class="pad widget wslider ${it.size}" data-item="${it.id}">${head(m ? 'Master' : 'Submaster', esc(it.label || (m ? 'Master' : 'diese Seite')))}
-        <input type="range" class="wvslider" min="0" max="100" value="${m ? Math.round((st.gm ?? 255) / 2.55) : it.value}" data-wslider aria-label="${m ? 'Master' : 'Submaster'}">
-        <span class="wval">${m ? Math.round((st.gm ?? 255) / 2.55) : it.value} %</span></div>`;
+        <input type="range" class="wvslider" min="0" max="100" value="${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)}" data-wslider aria-label="${m ? 'Master' : 'Submaster'}">
+        <span class="wval">${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)} %</span></div>`;
     }
     if (it.type === 'audio') {
       return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head('Licht nach Musik', esc(it.label || ''))}
@@ -368,7 +389,7 @@ export function mountWidgets(ctx) {
       }
       if (it.type === 'tempo') {
         const a = t.closest('[data-tempo]')?.dataset.tempo; if (!a || !need()) return;
-        let bpm = it.bpm;
+        let bpm = bpmOf(it);
         if (a === 'tap') {
           // Mittel der letzten Abstände; nach 2 s Pause neu anfangen
           const now = performance.now(); const l = (taps.get(it.id) || []).filter((x) => now - x < 2000 * 4);
@@ -379,7 +400,7 @@ export function mountWidgets(ctx) {
           bpm = 60000 / d;
         } else if (a === '+') bpm += 1; else if (a === '-') bpm -= 1; else if (a === 'half') bpm /= 2; else if (a === 'double') bpm *= 2;
         bpm = Math.round(Math.max(5, Math.min(1200, bpm)) * 10) / 10;
-        it.bpm = bpm;
+        setLive(it, bpm);
         const el = t.closest('.widget'); el.querySelector('[data-bpm]').textContent = bpm;
         el.classList.add('tapping'); clearTimeout(el._tt); el._tt = setTimeout(() => el.classList.remove('tapping'), 300);
         await applyTempo(it);
@@ -404,11 +425,8 @@ export function mountWidgets(ctx) {
   // Tempo an QLC+ senden (Schrittzeit = ein Schlag), Layout verzögert speichern
   async function applyTempo(it) {
     const ids = it.fns.map((id) => fn(id)?.qlcFid).filter((x) => Number.isInteger(x));
-    // sofort als Layout-Änderung vormerken (saveLayouts fasst schnelle Folgen zusammen) – sonst überschreibt ein Neuladen der Show,
-    // das die Tempo-Änderung in QLC+ selbst auslöst, den neuen Wert mit dem alten vom Server
-    ctx.saveLayouts();
     if (!ids.length) { banner('Mit dem Tempo ist nichts verknüpft (✎ Bearbeiten).', 'bad'); return; }
-    await api.call('function.tempo.set', { ids, ms: Math.round(60000 / it.bpm) });
+    await api.call('function.tempo.set', { ids, ms: Math.round(60000 / bpmOf(it)) });
   }
   // Auswahl und Regler im RGB-Muster (change/input statt pointerdown)
   document.addEventListener('change', async (e) => {
@@ -451,7 +469,7 @@ export function mountWidgets(ctx) {
   });
   // Submaster: alle Funktionen auf dieser Seite (Knöpfe, Fader, RGB-Muster, Abläufe, Solo-Gruppen, Tempo) gemeinsam dimmen
   function submaster(it, v) {
-    it.value = v; ctx.saveLayouts();   // sofort vormerken (siehe applyTempo)
+    setLive(it, v);   // Live-Wert (nicht im Layout)
     const ids = new Set();
     for (const x of ctx.curPage()?.items || []) for (const id of [x.fn, ...(x.fns || [])]) { const f = id && fn(id); if (f) ids.add(f.qlcFid); }
     for (const q of ids) { st.intensity[q] = v / 100; api.call('function.intensity.set', { id: q, value: v / 100 }).catch((e) => { banner('Submaster: ' + e.message, 'bad'); ctx.resync?.(); }); }
@@ -570,6 +588,8 @@ export function mountWidgets(ctx) {
         .filter((q) => q.keep).map(({ keep, ...q }) => q);
     }
     Object.assign(edit, normalizeWidget(edit));
+    // im Dialog eingestellte BPM gilt wieder als aktueller Wert
+    if (edit.type === 'tempo' && st.layoutLive?.[edit.id] !== undefined) { delete st.layoutLive[edit.id]; liveHold.delete(edit.id); api.call('project.live.set', { item: edit.id, value: null }).catch(() => {}); }
     ctx.saveLayouts(); ctx.buildPads();
   });
   // Solo-Gruppe im Dialog: geordnete Liste statt Häkchen
@@ -595,5 +615,5 @@ export function mountWidgets(ctx) {
   $('#wdRight').onclick = () => { if (edit && ctx.moveItem(ctx.curPage(), edit.id, 1)) { ctx.saveLayouts(); ctx.buildPads(); } $('#dlgWidget').close('moved'); };
   $('#wdDel').onclick = () => { const pg = ctx.curPage(); pg.items = pg.items.filter((x) => x !== edit); ctx.saveLayouts(); ctx.buildPads(); $('#dlgWidget').close('deleted'); };
 
-  return { html, update, pointerdown, pointermove, release, add, open, key };
+  return { html, update, pointerdown, pointermove, release, add, open, key, refreshLive };
 }

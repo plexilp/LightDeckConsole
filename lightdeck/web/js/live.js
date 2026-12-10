@@ -86,7 +86,15 @@ async function reloadShow() {
       st.show = show;
       // nicht übernehmen, wenn inzwischen eine eigene Änderung dazukam oder noch auf das Speichern wartet (sonst überschreibt der alte
       // Stand vom Server die Änderung, und das verzögerte Speichern schickt dann den alten Stand)
-      if (v === layoutsVersion && !savePending) st.layouts = normLayouts(extra.layouts || [], normalizeLayouts);
+      st.layoutLive = extra.layoutLive || {};
+      if (v === layoutsVersion && !savePending && !layoutsUnsaved) {
+        // Stand mit Revision holen (Grundlage für das Speichern mit Konfliktschutz)
+        const r = await api.call('project.extra.get', { key: 'layouts' }).catch(() => null);
+        st.layouts = normLayouts((r ? r.value : extra.layouts) || [], normalizeLayouts);
+        setLayoutsBase(st.layouts, r?.rev ?? null);
+      } else if (layoutsUnsaved && !savePending) {
+        layoutsVersion++; doSaveLayouts();   // nach Verbindungsabbruch: eigene Änderung jetzt senden (wird ggf. zusammengeführt)
+      }
       if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
       await refreshState();
       const unis = [...new Set(st.show.fixtures.map((f) => f.universe))];
@@ -186,13 +194,81 @@ function visibleItems() {
 const itemById = (id) => visibleItems().find((it) => it.id === id);
 
 let saveTimer = null, savePending = false;
+// ---- Layouts speichern mit Konfliktschutz (V5) und ohne Verlust bei Verbindungsabbruch (V7)
+// layoutsBase: der Stand vom Server, auf dem die eigenen Änderungen beruhen (je Layout als JSON), layoutsRev: seine Revision.
+// Beim Speichern prüft der Server die Revision; hat ein anderes Gerät inzwischen gespeichert, werden die Layouts je Layout
+// zusammengeführt: eigene Änderungen auf den neuen Server-Stand, fremde Änderungen bleiben erhalten.
+let layoutsBase = new Map(), layoutsRev = null, layoutsUnsaved = false, layoutsStale = false;
+const lkey = (l) => JSON.stringify(l);
+function setLayoutsBase(list, rev) { layoutsBase = new Map(list.map((l) => [l.id, lkey(l)])); layoutsRev = rev ?? null; }
+/** eigene Änderungen (gegenüber layoutsBase) auf den Server-Stand `server` anwenden; Rückgabe: Namen doppelt geänderter Layouts */
+function mergeLayouts(server) {
+  const local = new Map(st.layouts.map((l) => [l.id, l]));
+  const out = [], clash = [];
+  for (const sv of server) {
+    const b = layoutsBase.get(sv.id), lo = local.get(sv.id);
+    if (!lo) {
+      if (b === undefined) out.push(sv);                       // auf dem anderen Gerät neu angelegt
+      else if (lkey(sv) !== b) { out.push(sv); clash.push(sv.name); }   // hier gelöscht, dort geändert: behalten
+      continue;                                                // hier gelöscht
+    }
+    if (b !== undefined && lkey(lo) === b) { out.push(sv); continue; }  // hier unverändert: Server-Stand
+    if (b !== undefined && lkey(sv) !== b) clash.push(lo.name);         // beide geändert: eigene Fassung gilt
+    out.push(lo);
+  }
+  const srvIds = new Set(server.map((l) => l.id));
+  for (const lo of st.layouts) {
+    if (srvIds.has(lo.id)) continue;
+    const b = layoutsBase.get(lo.id);
+    if (b !== undefined && lkey(lo) === b) continue;   // dort gelöscht, hier unverändert
+    out.push(lo);                                       // hier neu (oder dort gelöscht, hier geändert)
+  }
+  st.layouts = out;
+  return clash;
+}
 function saveLayouts() {
   savePending = true;
   layoutsVersion++; // ein gerade laufender Ladevorgang darf die eigene Änderung nicht überschreiben
   clearTimeout(saveTimer);
-  saveTimer = setTimeout(async () => {
-    try { await api.call('project.extra.set', { key: 'layouts', value: st.layouts }); } catch (e) { banner('Layout nicht gespeichert: ' + e.message, 'bad'); } finally { savePending = false; }
-  }, 400);
+  saveTimer = setTimeout(() => doSaveLayouts(), 400);
+}
+async function doSaveLayouts(attempt = 0) {
+  savePending = true;
+  try {
+    const sent = st.layouts;
+    const r = await api.call('project.extra.set', { key: 'layouts', value: sent, ...(layoutsRev !== null ? { ifRev: layoutsRev } : {}) });
+    setLayoutsBase(sent, r.rev);
+    layoutsUnsaved = false;
+  } catch (e) {
+    if (e.code === 'conflict' && attempt < 3 && e.data) {
+      const server = normLayouts(e.data.value || [], normalizeLayouts);
+      const clash = mergeLayouts(server);
+      setLayoutsBase(server, e.data.rev);
+      buildPads();
+      if (clash.length) banner(`Auch auf einem anderen Gerät geändert: ${clash.join(', ')} – deine Fassung gilt, die übrigen Änderungen bleiben erhalten.`);
+      return doSaveLayouts(attempt + 1);
+    }
+    if (e.code === 'closed' || e.code === 'timeout') { layoutsUnsaved = true; banner('Layout noch nicht gespeichert – wird gesendet, sobald die Verbindung wieder steht.', 'bad'); }
+    else banner('Layout nicht gespeichert: ' + e.message, 'bad');
+  } finally {
+    savePending = false;
+  }
+  if (layoutsStale && !st.editing) refreshLayouts();
+}
+/** Layouts vom Server holen (nach einem Ereignis eines anderen Geräts); eigene, noch nicht gespeicherte Änderungen bleiben */
+async function refreshLayouts() {
+  layoutsStale = false;
+  const v = ++layoutsVersion;
+  try {
+    const r = await api.call('project.extra.get', { key: 'layouts' });
+    if (v !== layoutsVersion || savePending) { layoutsStale = true; return; }
+    const server = normLayouts(r.value || [], normalizeLayouts);
+    const dirty = st.layouts.some((l) => layoutsBase.get(l.id) !== lkey(l)) || [...layoutsBase.keys()].some((id) => !st.layouts.some((l) => l.id === id));
+    if (dirty) { mergeLayouts(server); setLayoutsBase(server, r.rev); saveLayouts(); }
+    else { st.layouts = server; setLayoutsBase(server, r.rev); }
+    if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
+    buildPads();
+  } catch { layoutsStale = true; }
 }
 function chooseLayout(id) {
   if (KIOSK) return; // im Kiosk-Modus fest
@@ -503,7 +579,7 @@ $('#editBar').addEventListener('click', (e) => {
   const l = curLayout(), pg = curPage();
   if (!a || !l) return;
   if (a === 'more') { const bar = $('#editBar'); const open = !bar.classList.contains('moreopen'); bar.classList.toggle('moreopen', open); e.target.setAttribute('aria-expanded', String(open)); return; }
-  if (a === 'done') { st.editing = false; $('#editBar').classList.remove('moreopen'); buildPads(); return; }
+  if (a === 'done') { st.editing = false; $('#editBar').classList.remove('moreopen'); buildPads(); if (layoutsStale && !savePending) refreshLayouts(); return; }   // inzwischen auf einem anderen Gerät geändert: jetzt nachholen
   if (a === 'addFn') { openAdd(); return; }
   if (a === 'addFader') { const it = faderItem({ fn: st.show.functions[0]?.id || '' }); pg.items.push(it); saveLayouts(); buildPads(); openItem(it); return; }
   if (a === 'addWidget') { widgets.add(); return; }
@@ -1158,13 +1234,13 @@ api.on('project.state', (d) => {
 // geänderte Szenen/Funktionen (z. B. Werte im Szenen-Editor eines anderen Geräts): gebündelt neu laden – Kachelfarben
 api.on('function.changed', () => scheduleReload(700));
 api.on('project.extra', (d) => {
-  if (d.key === 'layouts' && (savePending || st.editing)) return; // eigene Änderung
+  if (d.key === 'layouts' && (savePending || st.editing || layoutsUnsaved)) { layoutsStale = true; return; } // später nachholen (refreshLayouts)
   if (d.key === 'simulator' && performance.now() - (st.ownExtraSave || 0) < 3000) return; // eigene Raum-Änderung
-  if (d.key === 'layouts') {
-    const v = ++layoutsVersion;
-    api.call('project.extra.get', { key: 'layouts' }).then((r) => { if (v === layoutsVersion) { st.layouts = normLayouts(r.value || [], normalizeLayouts); buildPads(); } }).catch(() => {});
+  if (d.key === 'layoutLive') {   // Tempo/Submaster eines anderen Geräts
+    api.call('project.extra.get', { key: 'layoutLive' }).then((r) => { st.layoutLive = r.value || {}; widgets.refreshLive(); }).catch(() => {});
     return;
   }
+  if (d.key === 'layouts') { refreshLayouts(); return; }
   scheduleReload();
 });
 api.on('engine.state', (d) => {
@@ -1205,4 +1281,4 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage, dbg: () => ({ savePending, layoutsVersion, editing: st.editing, loading: !!loading }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, room: roomArea, stage, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading }) }; // für Experimente in der Konsole und Tests

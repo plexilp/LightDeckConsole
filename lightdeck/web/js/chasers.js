@@ -96,8 +96,9 @@ export function mountChasers(ctx, kind, box) {
     optPending++;
     optChain = optChain.then(async () => {
       try {
-        const rev = (await api.call('function.get', { id: c.id })).rev;
-        await api.call('chaser.steps.set', { id: c.id, rev, ...want, steps: stepsForSave(c.steps) });
+        const rev = (await api.call('function.get', { id: c.id })).rev;   // nur Wiederholen/Richtung: Schritte vom letzten Laden
+        const r = await api.call('chaser.steps.set', { id: c.id, rev, ...want, steps: stepsForSave(c.steps) });
+        if (cue && cue.id === c.id) cue.rev = r.rev;
       } catch (e) { banner(e.message, 'bad'); load(c.id); }
       finally { optPending--; if (!optPending) localOpts = null; }
     });
