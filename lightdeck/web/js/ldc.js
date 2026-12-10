@@ -22,7 +22,45 @@ export class LdcClient {
     this.connected = false;
     this.retry = 500;
     this.closed = false;
+    this.lastMsg = 0;
     this.connect();
+    // Herzschlag: eine halb offene Verbindung (Handy gesperrt, WLAN kurz weg) zeigt sonst weiter „verbunden“,
+    // und Befehle kommen nie an. Alle 10 s eine kleine Anfrage; ohne Antwort wird neu verbunden.
+    this.beatTimer = setInterval(() => this.heartbeat(), 10000);
+    // Tab wieder vorn, Seite aus dem Browser-Speicher, Netz wieder da: sofort prüfen statt auf den Takt zu warten
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) this.heartbeat(true); });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('pageshow', (e) => { if (e.persisted) this.heartbeat(true); });
+      window.addEventListener('online', () => this.heartbeat(true));
+    }
+  }
+
+  /** prüft, ob die Verbindung noch lebt; sonst sofort neu verbinden (force: auch wenn gerade Nachrichten kamen) */
+  heartbeat(force = false) {
+    if (this.closed) return;
+    if (!this.ws || this.ws.readyState === 3) return;   // getrennt: Wiederverbinden läuft schon
+    if (this.ws.readyState === 0) return;
+    if (!force && Date.now() - this.lastMsg < 8000) return;   // es kamen gerade Nachrichten – lebt
+    this.call('auth.whoami', {}, 4000).catch((e) => { if (e.code === 'timeout') this.drop(); });
+  }
+
+  /** Verbindung sofort aufgeben (ohne auf das Schließen zu warten, das bei toter Leitung Minuten dauern kann) */
+  drop() {
+    const ws = this.ws; if (!ws) return;
+    ws.onclose = null; ws.onmessage = null; ws.onerror = null;
+    try { ws.close(); } catch (_) { /* egal */ }
+    this.handleClose();
+  }
+
+  handleClose() {
+    const was = this.connected;
+    this.connected = false;
+    for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new LdcError('closed', 'Verbindung getrennt')); }
+    this.pending.clear();
+    if (was) this.emit('close');
+    if (this.closed) return;
+    setTimeout(() => this.connect(), this.retry);
+    this.retry = Math.min(this.retry * 2, 5000);
   }
 
   static defaultUrl() {
@@ -46,11 +84,13 @@ export class LdcClient {
     const ws = new WebSocket(this.url);
     this.ws = ws;
     ws.onmessage = (m) => {
+      this.lastMsg = Date.now();
       let msg;
       try { msg = JSON.parse(m.data); } catch (_) { return; }
       if (msg.id !== undefined && msg.id !== null && this.pending.has(msg.id)) {
         const p = this.pending.get(msg.id);
         this.pending.delete(msg.id);
+        clearTimeout(p.timer);
         if (msg.error) p.reject(new LdcError(msg.error.code, msg.error.message, msg.error.data || null));
         else p.resolve(msg.result);
         return;
@@ -60,36 +100,42 @@ export class LdcClient {
         this.connected = true;
         this.retry = 500;
         if (this.topics.size) this.call('subscribe', { topics: [...this.topics] }).catch(() => {});
+        this.emit('hello', msg.data);
         this.emit('open', msg.data);
         return;
       }
       if (msg.event) this.emit(msg.event, msg.data);
     };
-    ws.onclose = () => {
-      const was = this.connected;
-      this.connected = false;
-      for (const p of this.pending.values()) p.reject(new LdcError('closed', 'Verbindung getrennt'));
-      this.pending.clear();
-      if (was) this.emit('close');
-      if (this.closed) return;
-      setTimeout(() => this.connect(), this.retry);
-      this.retry = Math.min(this.retry * 2, 5000);
-    };
+    ws.onclose = () => this.handleClose();
     ws.onerror = () => { /* onclose folgt */ };
   }
 
-  call(method, params = {}) {
+  /** Befehl senden. Ohne Antwort nach `timeout` ms: Fehler „timeout“ und die Verbindung wird geprüft. */
+  call(method, params = {}, timeout = LdcClient.timeoutFor(method)) {
     return new Promise((resolve, reject) => {
       if (!this.ws || this.ws.readyState !== 1) { reject(new LdcError('closed', 'Nicht verbunden')); return; }
       const id = this.nextId++;
-      this.pending.set(id, { resolve, reject });
+      const timer = setTimeout(() => {
+        if (!this.pending.has(id)) return;
+        this.pending.delete(id);
+        reject(new LdcError('timeout', 'Keine Antwort vom Gerät – Verbindung wird geprüft'));
+        if (method !== 'auth.whoami') this.heartbeat(true);
+      }, timeout);
+      this.pending.set(id, { resolve, reject, timer });
       this.ws.send(JSON.stringify({ id, method, params }));
     });
   }
 
+  /** große Vorgänge dürfen länger dauern */
+  static timeoutFor(method) {
+    return /^(project\.(import|export|open|new|save)|system\.(backup|restore|update)|planner\.|library\.|media\.|audio\.create|video\.create)/.test(method) ? 120000 : 6000;
+  }
+
+  /** Themen abonnieren – nur neue werden gesendet (nach dem Wiederverbinden abonniert der Client alle einmal neu) */
   async subscribe(topics) {
-    topics.forEach((t) => this.topics.add(t));
-    if (this.connected) return this.call('subscribe', { topics });
+    const add = topics.filter((t) => !this.topics.has(t));
+    add.forEach((t) => this.topics.add(t));
+    if (this.connected && add.length) return this.call('subscribe', { topics: add });
     return null;
   }
 

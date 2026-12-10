@@ -29,6 +29,7 @@
 #include "qhttpresponse.h"
 
 #include <QObject>
+#include <QElapsedTimer>
 
 /// @cond nodoc
 
@@ -114,6 +115,7 @@ private:
     QWebSocket *m_webSocket;
     bool m_isWebSocket;
     QTimer *m_pollTimer;
+    QElapsedTimer m_alive;   ///< LightDeck Console: seit wann kein Lebenszeichen (Pong oder Nachricht)
 
 public:
     void *userData;

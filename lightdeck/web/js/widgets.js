@@ -399,7 +399,7 @@ export function mountWidgets(ctx) {
         if (a === 'reset') { c.acc = 0; c.start = Date.now(); }
         clocks.set(it.id, c); update(); return;
       }
-    } catch (err) { banner(err.message, 'bad'); }
+    } catch (err) { banner(err.message, 'bad'); ctx.resync?.(); }
   }
   // Tempo an QLC+ senden (Schrittzeit = ein Schlag), Layout verzögert speichern
   async function applyTempo(it) {
@@ -454,7 +454,7 @@ export function mountWidgets(ctx) {
     it.value = v; ctx.saveLayouts();   // sofort vormerken (siehe applyTempo)
     const ids = new Set();
     for (const x of ctx.curPage()?.items || []) for (const id of [x.fn, ...(x.fns || [])]) { const f = id && fn(id); if (f) ids.add(f.qlcFid); }
-    for (const q of ids) { st.intensity[q] = v / 100; api.call('function.intensity.set', { id: q, value: v / 100 }).catch(() => {}); }
+    for (const q of ids) { st.intensity[q] = v / 100; api.call('function.intensity.set', { id: q, value: v / 100 }).catch((e) => { banner('Submaster: ' + e.message, 'bad'); ctx.resync?.(); }); }
   }
   function xyGoto(it, el, x, y) {
     const area = el.querySelector('.xyarea'); const r = area.getBoundingClientRect();

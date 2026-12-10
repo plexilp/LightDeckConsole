@@ -116,10 +116,20 @@ async function refreshState() {
   api.call('project.info').then((i) => { $('#unsaved').hidden = !(i.modified && api.can('technician')); }).catch(() => {});
   if (!fader.dragging) setMaster(st.gm, false);
 }
+// Nach einem gescheiterten Befehl: echten Zustand vom Server holen und anzeigen (die Anzeige war schon „optimistisch“ umgestellt)
+let resyncTimer = null;
+function resync() {
+  clearTimeout(resyncTimer);
+  resyncTimer = setTimeout(() => {
+    if (!api.connected) return;   // beim Wiederverbinden wird ohnehin alles neu geladen
+    faderHold.clear();
+    refreshState().then(() => { updatePads(); updateFaders(); widgets?.update?.(); }).catch(() => {});
+  }, 150);
+}
 // Übersteuerungen (Schnellzugriff, Kanaltest, Paletten-Vorschau, Blinken) für den Bereich „Live“ mitführen
 api.on('engine.override', (d) => { st.overrides ||= new Set(); if (d.active) st.overrides.add(d.key); else st.overrides.delete(d.key); });
 let reloadTimer = null;
-const scheduleReload = () => { clearTimeout(reloadTimer); reloadTimer = setTimeout(reloadShow, 250); };
+const scheduleReload = (ms = 250) => { clearTimeout(reloadTimer); reloadTimer = setTimeout(reloadShow, typeof ms === 'number' ? ms : 250); };
 
 // ------------------------------------------------------------------ Farben der Pads
 /** mittlere Lichtfarbe einer Szene, berechnet wie auf der Bühne */
@@ -312,7 +322,7 @@ function setFaderValue(it, v) {
     st.levels[it.id] = v; updateFaders();
     const s = faderSend.get(it.id) || { last: 0, timer: null };
     s.value = v; clearTimeout(s.timer);
-    const go = () => { s.last = performance.now(); api.call('engine.level.set', { key: it.id, fixtures: ids, value: s.value }).catch((e) => banner('Fader: ' + e.message, 'bad')); };
+    const go = () => { s.last = performance.now(); api.call('engine.level.set', { key: it.id, fixtures: ids, value: s.value }).catch((e) => { banner('Fader: ' + e.message, 'bad'); resync(); }); };
     if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
     faderSend.set(it.id, s);
     return;
@@ -326,7 +336,7 @@ function setFaderValue(it, v) {
   const s = faderSend.get(it.id) || { last: 0, timer: null };
   s.value = v;
   clearTimeout(s.timer);
-  const go = () => { s.last = performance.now(); api.call('function.intensity.set', { id: f.qlcFid, value: s.value / 255 }).catch((e) => banner('Fader: ' + e.message, 'bad')); };
+  const go = () => { s.last = performance.now(); api.call('function.intensity.set', { id: f.qlcFid, value: s.value / 255 }).catch((e) => { banner('Fader: ' + e.message, 'bad'); resync(); }); };
   if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
   faderSend.set(it.id, s);
 }
@@ -367,11 +377,11 @@ async function trigger(f, on, opts = pageOpts()) {
     if (on && opts.solo) {
       for (const it of curPage()?.items || []) {
         const o = it.type === 'fn' && fnById(it.fn);
-        if (o && o !== f && st.running[o.qlcFid]) { st.running[o.qlcFid] = false; api.call('function.stop', { id: o.qlcFid, ...(Number.isFinite(opts.fade) ? { fadeOut: opts.fade } : {}) }).catch(() => {}); }
+        if (o && o !== f && st.running[o.qlcFid]) { st.running[o.qlcFid] = false; api.call('function.stop', { id: o.qlcFid, ...(Number.isFinite(opts.fade) ? { fadeOut: opts.fade } : {}) }).catch(resync); }
       }
       updatePads();
     }
-  } catch (e) { banner(e.message, 'bad'); }
+  } catch (e) { banner(e.message, 'bad'); resync(); }
 }
 
 $('#pads').addEventListener('pointerdown', (e) => {
@@ -633,7 +643,7 @@ function setMaster(v, send = true) {
   if (!canOperate()) { askLogin(); setMaster(st.gm, false); return; }
   // höchstens ~20 Befehle pro Sekunde, der letzte Wert kommt immer an
   clearTimeout(fader.timer);
-  const go = () => { fader.lastSent = performance.now(); api.call('engine.grandMaster.set', { value: fader.value }).catch(() => {}); };
+  const go = () => { fader.lastSent = performance.now(); api.call('engine.grandMaster.set', { value: fader.value }).catch((e) => { banner('Master: ' + e.message, 'bad'); fader.lastSent = 0; resync(); }); };
   if (performance.now() - fader.lastSent > 50) go(); else fader.timer = setTimeout(go, 50);
 }
 function faderFromEvent(e) {
@@ -644,6 +654,7 @@ function faderFromEvent(e) {
 $('#fader').addEventListener('pointerdown', (e) => { if (!canOperate()) { askLogin(); return; } fader.dragging = true; $('#fader').setPointerCapture(e.pointerId); faderFromEvent(e); wake(); });
 $('#fader').addEventListener('pointermove', (e) => { if (fader.dragging) faderFromEvent(e); });
 $('#fader').addEventListener('pointerup', () => { fader.dragging = false; });
+$('#fader').addEventListener('pointercancel', () => { fader.dragging = false; });   // sonst übernimmt der Regler keine Werte anderer Geräte mehr
 $('#fader').addEventListener('keydown', (e) => {
   if (['ArrowUp', 'ArrowRight'].includes(e.key)) { setMaster(fader.value + 13); e.preventDefault(); }
   if (['ArrowDown', 'ArrowLeft'].includes(e.key)) { setMaster(fader.value - 13); e.preventDefault(); }
@@ -653,14 +664,14 @@ $('#fader').addEventListener('dblclick', () => setMaster(255));
 async function setBlackout(on) {
   if (!canOperate()) { askLogin(); return; }
   st.blackout = on; updatePads();
-  try { await api.call('engine.blackout.set', { on }); } catch (e) { banner('Blackout: ' + e.message, 'bad'); }
+  try { await api.call('engine.blackout.set', { on }); } catch (e) { banner('Blackout: ' + e.message, 'bad'); resync(); }
 }
 const toggleBlackout = () => setBlackout(!st.blackout);
 async function stopAll() {
   if (!canOperate()) { askLogin(); return; }
   Object.keys(st.running).forEach((k) => { st.running[k] = false; });
   updatePads();
-  try { await api.call('function.stopAll'); } catch (e) { banner('Alles aus: ' + e.message, 'bad'); }
+  try { await api.call('function.stopAll'); } catch (e) { banner('Alles aus: ' + e.message, 'bad'); resync(); }
 }
 $('#bBlackout').onclick = toggleBlackout;
 $('#bStop').onclick = stopAll;
@@ -961,7 +972,7 @@ const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => a
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),
   padColors: (f) => { const { c, bg } = padStyle(f); return { bg, glow: css(c, 0.9), edge: css(c, 1) }; },
-  curPage: () => curPage(), pageOpts: () => pageOpts(), moveItem, wake: () => wake() });
+  curPage: () => curPage(), pageOpts: () => pageOpts(), moveItem, wake: () => wake(), resync: () => resync() });
 const cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
 // Wartung und Warnungen (DMX-Ausgang fehlt, Wartung fällig) – vor Einrichten, das die Betriebsstunden zeigt
@@ -1137,7 +1148,15 @@ api.on('fixture.list', scheduleReload);
 api.on('fixture.changed', scheduleReload);
 api.on('group.list', scheduleReload);
 $('#unsaved').addEventListener('click', () => projects.save());
-api.on('project.state', (d) => { $('#unsaved').hidden = !(d && d.modified && api.can('technician')); scheduleReload(); });
+// project.state kommt bei jeder Änderung (auch Autospeichern): neu laden nur, wenn sich der Aufbau geändert hat
+let projectShape = '';
+api.on('project.state', (d) => {
+  $('#unsaved').hidden = !(d && d.modified && api.can('technician'));
+  const shape = d ? [d.loaded, d.fixtures, d.functions, d.universes, d.workspacePath].join('|') : '';
+  if (shape !== projectShape) { projectShape = shape; scheduleReload(); }
+});
+// geänderte Szenen/Funktionen (z. B. Werte im Szenen-Editor eines anderen Geräts): gebündelt neu laden – Kachelfarben
+api.on('function.changed', () => scheduleReload(700));
 api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing)) return; // eigene Änderung
   if (d.key === 'simulator' && performance.now() - (st.ownExtraSave || 0) < 3000) return; // eigene Raum-Änderung

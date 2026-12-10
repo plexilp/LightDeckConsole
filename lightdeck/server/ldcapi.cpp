@@ -2676,6 +2676,8 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         emit requestAppAction("function.rename", QVariantMap{ { "id", id }, { "name", name } }, res);
         if (res.contains("error"))
             return fail("failed", res.value("error").toString());
+        slotFunctionChanged(id);   // LightDeck Console: andere Geräte (Listen, Kacheln) erfahren den neuen Namen
+        slotFunctionListChanged();
         return functionJson(f);
     }
     if (method == "function.path.set")
