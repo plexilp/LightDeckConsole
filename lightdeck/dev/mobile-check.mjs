@@ -51,6 +51,9 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   // horizontal überlaufen? (Seite breiter als der Bildschirm)
   const overflow = () => page.evaluate(() => { const w = document.documentElement.clientWidth; const bad = [...document.querySelectorAll('#areaSetup .sub:not([hidden]) *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 2 && !e.closest('.pgwrap, .gridwrap, .tlwrap, .timeline, table, .fxtable, .chans'); }); return bad.slice(0, 3).map((e) => (e.id || e.className || e.tagName) + ':' + Math.round(e.getBoundingClientRect().right)).join(' '); });
 
+  // Kopfzeile: ☰-Menü ganz im Bild
+  const menuBtn = await page.$eval('#tMenu', (b) => { const r = b.getBoundingClientRect(); return { right: Math.round(r.right), w: innerWidth }; });
+  ok(`${view}: ☰ ganz sichtbar`, menuBtn.right <= menuBtn.w, JSON.stringify(menuBtn));
   // DMX-Plan: Lampe mit dem Finger ziehen
   await sub('patch');
   await scrollTo('#patchGrid');
@@ -138,6 +141,16 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   await sleep(600);
   await page.evaluate(() => document.querySelector('#tEdit')?.click()); await sleep(700);
   await shot('11-layout-bearbeiten');
+  const room = await page.evaluate(() => ({ pads: Math.round(document.querySelector('#pads').getBoundingClientRect().height), vh: innerHeight }));
+  ok(`${view}: Layout bearbeiten – genug Platz für die Elemente`, room.pads >= room.vh * 0.4, JSON.stringify(room));
+  const more = await page.$('#editBar .edmorebtn');
+  if (more && await more.isVisible()) {
+    const m = await center('#editBar .edmorebtn');
+    await gesture([[[m[0], m[1]]], [[m[0], m[1]]]]);
+    ok(`${view}: „⋯ Seite & Layout“ zeigt Seiten-Funktionen`, await page.$eval('#editBar [data-e="addPage"]', (b) => b.getBoundingClientRect().height > 0));
+    await shot('11b-layout-mehr');
+    await gesture([[[m[0], m[1]]], [[m[0], m[1]]]]);
+  }
   const it = await page.$eval('#pads .pad[data-item] .rsz', (e) => e.closest('.pad').dataset.item).catch(() => null);
   if (it) {
     const r = await center(`#pads .pad[data-item="${it}"] .rsz`);

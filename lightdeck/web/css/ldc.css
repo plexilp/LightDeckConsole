@@ -802,3 +802,27 @@ html, body { overscroll-behavior: none; }
 #areaCue .cuelist { flex: none; overflow: visible; }
 #areaCue .cuectl { position: sticky; top: 0; z-index: 6; background: var(--bg); padding: 6px 0; margin: -6px 0;
   box-shadow: 0 8px 12px -10px rgba(0, 0, 0, .8); }
+/* Bearbeiten-Leiste: am PC alles in einer Leiste; am Handy nur das Wichtigste, Rest hinter „⋯ Seite & Layout“,
+   Bühne beim Bearbeiten ausgeblendet – sonst bleibt für die Elemente kaum Platz */
+.editbar .edmore { display: contents; }
+.editbar .edmorebtn, .editbar .edDoneSmall { display: none; }
+@media (max-width: 640px), (max-aspect-ratio: 1/1) and (max-width: 900px) {
+  .editbar { margin: 0 10px 6px; padding: 6px 8px; gap: 5px; }
+  .editbar > b { display: none; }
+  .editbar button { padding: 6px 9px; min-height: 38px; }
+  .editbar .edmorebtn, .editbar .edDoneSmall { display: inline-block; }
+  .editbar .edDoneSmall { margin-left: auto; }
+  .editbar .edmore { display: none; }
+  .editbar.moreopen .edmore { display: flex; flex-wrap: wrap; gap: 5px; align-items: center; width: 100%; padding-top: 6px; border-top: 1px solid #5a4614; }
+  .editbar.moreopen .edmorebtn { background: #3a2f10; }
+  .editbar .edmore .sep, .editbar .edmore .grow, .editbar .edmore .edDoneBig { display: none; }
+  .editbar .edmore .hint { width: 100%; font-size: 11px; }
+  body.editing .stagebox { display: none; }
+}
+/* Handy: Werkzeugleiste passt ganz ins Bild (☰ war abgeschnitten) */
+@media (max-width: 640px) {
+  .tools { gap: 3px; }
+  .tools > button, .tools > a { padding: 0 8px; min-width: 38px; }
+  #tUser { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
+  #tHealth { padding: 0 7px; }
+}

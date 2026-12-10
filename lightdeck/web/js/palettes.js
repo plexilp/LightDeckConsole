@@ -38,13 +38,17 @@ export function mountPalettes(ctx) {
     <div class="scgrid"><ul class="sclist" data-list></ul><div class="scedit" data-edit></div></div>`;
   const ui = { list: box.querySelector('[data-list]'), edit: box.querySelector('[data-edit]') };
   let list = [], current = null, fixtures = [], groups = [];
+  let shown = null;   // Stand, den der Editor gerade zeigt
   let preview = null, previewSel = ''; // Lampen fürs Ausprobieren (IDs) und die Auswahl im Menü
   const PREVIEW_KEY = 'palette-preview';
 
   async function loadList() {
     [list, fixtures, groups] = await Promise.all([api.call('palette.list'), api.call('fixture.list'), api.call('group.list').catch(() => [])]);
+    // Editor nur neu zeichnen, wenn sich die gewählte Palette wirklich geändert hat – sonst ginge eine Eingabe,
+    // die gerade gemacht wird, im neu gezeichneten Feld verloren (z. B. Neuladen nach palette.list direkt nach dem Anlegen)
     if (current) current = list.find((p) => p.id === current.id) || null;
-    renderList(); render();
+    renderList();
+    if (JSON.stringify(current) !== shown) render();
   }
   function renderList() {
     ui.list.innerHTML = list.map((p) => `<li><button data-id="${p.id}" class="${current?.id === p.id ? 'on' : ''}">
@@ -74,6 +78,7 @@ export function mountPalettes(ctx) {
   }
 
   function render() {
+    shown = JSON.stringify(current);
     if (!current) { ui.edit.innerHTML = '<p class="muted">Links eine Palette wählen oder oben eine neue anlegen.</p>'; return; }
     const t = PALETTE_TYPES[current.type];
     const opts = [...groups.map((g) => `<option value="g${g.id}" ${previewSel === 'g' + g.id ? 'selected' : ''}>Gruppe: ${esc(g.name)}</option>`), ...fixtures.map((f) => `<option value="f${f.id}" ${previewSel === 'f' + f.id ? 'selected' : ''}>${esc(f.name)}</option>`)].join('');
@@ -100,6 +105,7 @@ export function mountPalettes(ctx) {
   async function save(params) {
     try {
       current = await api.call('palette.update', { id: current.id, ...params });
+      shown = JSON.stringify(current);   // die Felder zeigen schon den neuen Stand
       const i = list.findIndex((p) => p.id === current.id); if (i >= 0) list[i] = current;
       renderList(); showPreview();
     } catch (e) { banner(e.message, 'bad'); }

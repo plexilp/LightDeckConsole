@@ -463,7 +463,8 @@ $('#editBar').addEventListener('click', (e) => {
   const a = e.target.closest('button[data-e]')?.dataset.e;
   const l = curLayout(), pg = curPage();
   if (!a || !l) return;
-  if (a === 'done') { st.editing = false; buildPads(); return; }
+  if (a === 'more') { const bar = $('#editBar'); const open = !bar.classList.contains('moreopen'); bar.classList.toggle('moreopen', open); e.target.setAttribute('aria-expanded', String(open)); return; }
+  if (a === 'done') { st.editing = false; $('#editBar').classList.remove('moreopen'); buildPads(); return; }
   if (a === 'addFn') { openAdd(); return; }
   if (a === 'addFader') { const it = faderItem({ fn: st.show.functions[0]?.id || '' }); pg.items.push(it); saveLayouts(); buildPads(); openItem(it); return; }
   if (a === 'addWidget') { widgets.add(); return; }

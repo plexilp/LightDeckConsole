@@ -49,10 +49,10 @@ export function mountChasers(ctx, kind, box) {
   let loadSeq = 0, active = 0;
   // passive = Neuladen wegen Änderungen von außen: nie während eines eigenen Ladens und nie über einen Entwurf mit ungespeicherten Änderungen
   async function load(id, passive = false) {
-    if (passive && active) return;
+    if (passive && (active || optPending)) return;
     const my = passive ? loadSeq : ++loadSeq;
     if (id !== undefined) wanted = id;
-    const stale = () => my !== loadSeq || (passive && (active || editor.dirty));
+    const stale = () => my !== loadSeq || (passive && (active || optPending || editor.dirty));
     if (!passive) active++;
     try {
       await refreshList();
@@ -85,13 +85,20 @@ export function mountChasers(ctx, kind, box) {
     editor.open(cue);
   }
   // Wiederholen/Richtung: sofort speichern (mit den gespeicherten Schritten, ein offener Entwurf bleibt erhalten)
-  async function saveOptions() {
+  // nacheinander speichern; der gewählte Wert gilt sofort lokal (ein Neuladen dazwischen setzt die Auswahl nicht zurück)
+  let optChain = Promise.resolve(), optPending = 0;
+  function saveOptions() {
     if (!cue) return;
-    try {
-      const rev = (await api.call('function.get', { id: cue.id })).rev;
-      const r = await api.call('chaser.steps.set', { id: cue.id, rev, runOrder: q('order').value, direction: q('dir').value, steps: stepsForSave(cue.steps) });
-      cue.runOrder = r.runOrder; cue.direction = r.direction;
-    } catch (e) { banner(e.message, 'bad'); load(cue.id); }
+    cue.runOrder = q('order').value; cue.direction = q('dir').value;
+    const c = cue, want = { runOrder: c.runOrder, direction: c.direction };
+    optPending++;
+    optChain = optChain.then(async () => {
+      try {
+        const rev = (await api.call('function.get', { id: c.id })).rev;
+        await api.call('chaser.steps.set', { id: c.id, rev, ...want, steps: stepsForSave(c.steps) });
+      } catch (e) { banner(e.message, 'bad'); load(c.id); }
+      finally { optPending--; }
+    });
   }
   q('order').onchange = saveOptions;
   q('dir').onchange = saveOptions;
