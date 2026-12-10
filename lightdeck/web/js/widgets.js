@@ -164,7 +164,8 @@ export function mountWidgets(ctx) {
         const c = ctx.padColors?.(f);
         return `<button class="wbtn stile" data-solo="${esc(id)}" ${c ? `style="--padbg:${c.bg};--glow:${c.glow};--edge:${c.edge}"` : ''}><span>${esc(f.name)}</span><i class="sdot"></i></button>`;
       }).join('');
-      return `<div class="pad widget solo ${it.size}" data-item="${it.id}">${head('Solo-Gruppe', esc(it.label || 'nur eine gleichzeitig'), Number.isFinite(it.fade) ? `<span class="wfade" title="Übergang beim Umschalten">⇄ ${it.fade ? String(it.fade).replace('.', ',') + ' s' : 'hart'}</span>` : '')}
+      // Handy: Szenen zweispaltig untereinander – Höhe nach Anzahl (--srows, siehe ldc.css)
+      return `<div class="pad widget solo ${it.size}" data-item="${it.id}" style="--srows:${3 + 2 * Math.ceil(Math.max(1, it.fns.length) / 2)}">${head('Solo-Gruppe', esc(it.label || 'nur eine gleichzeitig'), Number.isFinite(it.fade) ? `<span class="wfade" title="Übergang beim Umschalten">⇄ ${it.fade ? String(it.fade).replace('.', ',') + ' s' : 'hart'}</span>` : '')}
         <div class="wbtns">${btns || '<span class="muted small">Keine Szenen gewählt (✎ Bearbeiten)</span>'}</div></div>`;
     }
     if (it.type === 'xy') {
@@ -186,7 +187,7 @@ export function mountWidgets(ctx) {
       const f = fn(it.fn);
       return `<div class="pad widget wcue ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', title(it, f))}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
-        <div class="wrow"><button class="wbtn" data-cue="back">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn" data-cue="stop">■</button></div></div>`;
+        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
     }
     if (it.type === 'tempo') {
       const names = it.fns.map((id) => fn(id)?.name).filter(Boolean);
@@ -214,7 +215,7 @@ export function mountWidgets(ctx) {
     }
     if (it.type === 'clock') {
       const name = { time: 'Uhr', stopwatch: 'Stoppuhr', countdown: 'Countdown' }[it.mode];
-      const ctl = it.mode === 'time' ? '' : '<div class="wrow"><button class="wbtn" data-clk="toggle">▶</button><button class="wbtn" data-clk="reset">↺</button></div>';
+      const ctl = it.mode === 'time' ? '' : '<div class="wrow"><button class="wbtn" data-clk="toggle" aria-label="Start/Pause" title="Start/Pause">▶</button><button class="wbtn" data-clk="reset" aria-label="Zurücksetzen" title="Zurücksetzen">↺</button></div>';
       return `<div class="pad widget wclock ${it.size}" data-item="${it.id}">${head(name, esc(it.label || ''))}<div class="wtime">–</div>${ctl}</div>`;
     }
     return '';

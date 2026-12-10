@@ -166,7 +166,12 @@ export class StageView {
     ctx.globalCompositeOperation = 'lighter';
     if (!this.app.blackout) for (const f of sorted) this.drawLight(f, states.get(f.id)); // Blackout: Ausgang von QLC+ ist dunkel
     ctx.globalCompositeOperation = 'source-over';
-    if (this.opts.labels) for (const f of sorted) this.drawLabel(f);
+    if (this.opts.labels) {
+      this.labelBoxes = [];
+      // Vordere Lampen zuerst beschriften, gewählte immer; überlappende weglassen
+      const order = [...sorted].reverse().sort((a, b) => (b.id === this.app.selected) - (a.id === this.app.selected));
+      for (const f of order) this.drawLabel(f);
+    }
     this.drawSelection();
     return states;
   }
@@ -402,12 +407,19 @@ export class StageView {
     ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
     const below = f.mount === 'truss' ? -1 : 1;
     const y = hit.y - below * (hit.r + 12);
-    const text = `${f.name}  U${f.universe}·${String(f.address).padStart(3, '0')}`;
-    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    const narrow = this.W < 520;
+    const text = narrow ? f.name : `${f.name}  U${f.universe}·${String(f.address).padStart(3, '0')}`;
     const w = ctx.measureText(text).width + 8;
-    ctx.fillRect(hit.x - w / 2, y - 9, w, 14);
+    const x = Math.max(w / 2 + 2, Math.min(this.W - w / 2 - 2, hit.x)); /* nicht über den Rand */
+    const box = { x: x - w / 2, y: y - 9, w, h: 14 };
+    const boxes = this.labelBoxes || (this.labelBoxes = []);
+    const clash = boxes.some((o) => box.x < o.x + o.w && o.x < box.x + box.w && box.y < o.y + o.h && o.y < box.y + box.h);
+    if (clash && f.id !== this.app.selected) return;
+    boxes.push(box);
+    ctx.fillStyle = 'rgba(0,0,0,0.55)';
+    ctx.fillRect(box.x, box.y, w, 14);
     ctx.fillStyle = conflict ? '#ff6b6b' : '#c9cfdb';
-    ctx.fillText(text, hit.x, y + 2);
+    ctx.fillText(text, x, y + 2);
   }
   drawSelection() {
     const { ctx } = this;

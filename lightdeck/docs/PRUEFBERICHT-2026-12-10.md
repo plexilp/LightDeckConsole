@@ -1,6 +1,6 @@
 # Prüfbericht 10.12.2026 – Bedienung (PC, Tablet, Handy) und Verbindung
 
-Noch nichts behoben – zum gemeinsamen Durchgehen. Kennung: **V** = Verbindung/Abgleich (Prüfung durch einen Unteragenten,
+**Stand 10.12. abends: alles behoben außer V10 (Authelia, bewusst zurückgestellt)** – siehe Abschnitt „Behoben“ am Ende. Kennung: **V** = Verbindung/Abgleich (Prüfung durch einen Unteragenten,
 mit echten Tests gegen den Server), **U** = Oberfläche (eigene Prüfung im Browser: PC 1366×768 mit Maus und Tastatur,
 Tablet 820×1180 und Handy 390×844 mit Touch, 69 Seiten/Bereiche, 33 Dialoge). [TEST] = durch einen Test belegt,
 [CODE] = aus dem Code gelesen, [BILD] = auf Bildschirmfotos gesehen.
@@ -84,3 +84,22 @@ Tablet 820×1180 und Handy 390×844 mit Touch, 69 Seiten/Bereiche, 33 Dialoge). 
 - **Tastatur** [TEST]: Tab-Reihenfolge sinnvoll (Bereiche → Werkzeuge → Inhalt), Fokus fast überall sichtbar, Esc schließt.
 - **Touch** (frühere Prüfungen): Wischen löst nichts aus, Halten zum Verschieben, Fader am Griff, 3D-Bühne mit Finger.
 - **Keine JavaScript-Fehler** in allen 69 Ansichten.
+
+## Behoben (10.12.2026)
+
+- **V1, V11, V14:** Zeitlimit je Befehl (6 s, Import/Export länger), Herzschlag alle 10 s und beim Zurückkehren in den Tab; der Server
+  trennt stumme Verbindungen nach 25 s. Nach dem Wiederverbinden nur ein Abonnement; Regler mit Abbruch-Behandlung.
+- **V2, V3:** scheitert ein Befehl, wird die Anzeige sofort mit dem Server abgeglichen (Kacheln, Fader, Master, Blackout).
+- **V4:** das Ereignis „hello“ wird wieder ausgelöst (Licht nach Musik, Update-Prüfung).
+- **V5, V7:** Layouts mit Revision: gleichzeitige Änderungen an verschiedenen Layouts werden zusammengeführt, beim selben Layout
+  Hinweis; Änderungen ohne Verbindung werden nach dem Wiederverbinden nachgereicht.
+- **V6:** Tempo und Submaster als eigene Live-Werte (Bediener darf sie setzen), das Layout bleibt unangetastet.
+- **V8:** Szenen-Editor sendet immer nur einen Stand zur Zeit, nichts geht verloren. **V9:** Konfliktprüfung im Ablauf-Editor wirkt.
+- **V12:** Neuladen nur noch, wenn sich die Projekt-Struktur ändert. **V13:** Umbenennen kommt überall an.
+- **U1:** Einrichten am Tablet/PC: Bühne standardmäßig aus (per „Bühne“ zuschaltbar), Navigation als Auswahl bzw. ab 1100 px als Seitenleiste.
+- **U2/U5:** Ablauf-Element hoch genug; Solo-Gruppe am Handy zweispaltig. **U3:** Kacheln per Tab erreichbar, Enter/Leertaste schaltet.
+- **U4:** allgemeine Knöpfe einheitlich (10 px Rundung, Höhe 34–40 px, gleiche Fläche), Gelb nur für die Hauptaktion; Pillen für
+  Bereiche/Umschalter; Layout-Kacheln und -Elemente behalten bewusst ihren farbigen Stil.
+- **U6–U11:** Farben/Kanäle bricht um, größere Tippflächen bei Touch, Tablet-Kopfzeile einzeilig, Raum-Beschriftungen ohne Überlappung,
+  Beschriftungen für Vorleser, Login-Token-Feld wie die übrigen.
+- **U12 (teilweise):** doppelte Regeln für Hauptknöpfe zusammengefasst; eine komplette Neuordnung von ldc.css steht noch aus.

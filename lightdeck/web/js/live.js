@@ -821,6 +821,15 @@ window.ldcCommand = runCommand; // für Tests und die Browser-Konsole
 // ------------------------------------------------------------------ Tastatur, Vollbild, Bildschirm wach halten
 window.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea, select, dialog')) return;
+  // Kachel mit der Tastatur (Tab) gewählt: Eingabe/Leertaste schaltet sie (im Bearbeiten-Modus: Einstellungen)
+  const kp = (e.key === 'Enter' || e.key === ' ') && !e.repeat && e.target.closest?.('#pads .pad[data-item]:not(.widget):not(.lfader)');
+  if (kp) {
+    e.preventDefault();
+    const it = itemById(kp.dataset.item); if (!it) return;
+    if (st.editing) { if (!it.auto) openItem(it); return; }
+    if (!canOperate()) { askLogin(); return; }
+    kbPad = true; pressItem(it, true); return;
+  }
   if (st.area === 'cue' && cueArea.key(e)) { e.preventDefault(); return; }
   if (e.key === ' ') { stopAll(); e.preventDefault(); return; }
   if (e.key.toLowerCase() === 'b') { toggleBlackout(); return; }
@@ -842,7 +851,9 @@ window.addEventListener('keydown', (e) => {
     if (itemAction(it, f) === 'Flash') { st.flashing = f; trigger(f, true); } else trigger(f, padState(f) === 'off');
   }
 });
+let kbPad = false;
 window.addEventListener('keyup', (e) => {
+  if (kbPad && (e.key === 'Enter' || e.key === ' ')) { kbPad = false; if (st.flashing) release(); return; }
   if (/^[0-9]$/.test(e.key) && st.flashing) { release(); return; }
   if (e.key.length === 1 && st.flashing && Object.values(curLayout()?.keys || {}).includes(e.key.toLowerCase())) release();
 });
@@ -1033,10 +1044,12 @@ async function wake() { try { if (!wakeLock && navigator.wakeLock) { wakeLock = 
 
 // Am Handy ist der Platz knapp: Bühne standardmäßig aus (eigene Einstellung), nur im Bereich „Raum“ immer an
 const phone = () => matchMedia('(max-width: 640px)').matches;
-const stageOn = () => (st.area === 'room' ? true : phone() ? st.prefs.stagePhone === true : st.prefs.stage);
+// Einrichten auf schmaleren Bildschirmen (Tablet hochkant): Bühne standardmäßig aus – sonst bleibt für Editoren kaum Platz
+const setupNarrow = () => st.area === 'setup' && !phone() && matchMedia('(max-width: 1099px)').matches;
+const stageOn = () => (st.area === 'room' ? true : phone() ? st.prefs.stagePhone === true : setupNarrow() ? st.prefs.stageSetup === true : st.prefs.stage);
 function toggleStage() {
   if (st.area === 'room') return;
-  if (phone()) st.prefs.stagePhone = !stageOn(); else st.prefs.stage = !st.prefs.stage;
+  if (phone()) st.prefs.stagePhone = !stageOn(); else if (setupNarrow()) st.prefs.stageSetup = !stageOn(); else st.prefs.stage = !st.prefs.stage;
   localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage();
 }
 function applyStage() { $('#stageBox').hidden = !stageOn(); $('#tStage').classList.toggle('on', stageOn()); }

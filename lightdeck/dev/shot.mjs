@@ -1,5 +1,5 @@
 // Bildschirmfoto der Weboberfläche gegen ein laufendes LightDeck Console (lokaler Build, siehe run.sh).
-//   node lightdeck/dev/shot.mjs bild.png [--phone] [--area=play|cue|live] [--church] [--start=<Funktions-ID>]
+//   node lightdeck/dev/shot.mjs bild.png [--phone|--tablet] [--area=play|cue|live] [--church] [--start=<Funktions-ID>]
 //   --click=s1,s2   nacheinander diese Elemente anklicken (CSS-Selektoren)
 //   --js=f.js  Skript im Browser ausführen (vor --area/--click)
 //   --full     ganze Seite (nicht nur den sichtbaren Ausschnitt)
@@ -24,7 +24,8 @@ const browser = await puppeteer.launch({
 });
 try {
   const page = await browser.newPage();
-  await page.setViewport(opt('phone') ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1280, height: 800, deviceScaleFactor: 1 });
+  await page.setViewport(opt('phone') ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }
+    : opt('tablet') ? { width: 820, height: 1180, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1280, height: 800, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.goto(BASE + '/app/');
