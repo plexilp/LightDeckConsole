@@ -1003,6 +1003,28 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   await clickRetry('.widget[data-item="wMx"] [data-mxcolor="#ff0000"]');
   await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.colors[0] === '#ff0000'), { timeout: T(5000), polling: 200 }, mq);
   await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => !!l.find((f) => f.id === i)?.running), { timeout: T(5000), polling: 200 }, mq);
+  // gewählte Farbe ist markiert
+  await page.waitForSelector('.widget[data-item="wMx"] .wsw.sel[data-mxcolor="#ff0000"]', { timeout: T(3000) });
+  // eigene Farbe über ＋ (Farbwähler)
+  await page.$eval('.widget[data-item="wMx"] [data-mxcustom]', (e) => { e.value = '#12ab34'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.colors[0] === '#12ab34'), { timeout: T(5000), polling: 200 }, mq);
+  await page.waitForSelector('.widget[data-item="wMx"] .wsw.own.sel[data-mxcolor="#12ab34"]', { timeout: T(3000) });
+  // Muster mit mehreren Farben: Farbe 2 wählen und setzen, Farbe 1 bleibt; Muster ohne wählbare Farben: Hinweis statt Knöpfe
+  const algos = await page.evaluate(() => window.ldc.api.call('matrix.algorithms'));
+  const multi = algos.find((a) => a.colors >= 2), none = algos.find((a) => a.colors === 0);
+  if (multi) {
+    await page.select('.widget[data-item="wMx"] [data-mxalgo]', multi.name);
+    await page.waitForSelector('.widget[data-item="wMx"] [data-mxslot="1"]', { timeout: T(5000) });
+    await page.$eval('.widget[data-item="wMx"] [data-mxslot="1"]', (b) => b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })));
+    await page.waitForSelector('.widget[data-item="wMx"] .mxslot.on[data-mxslot="1"]', { timeout: T(3000) });
+    await page.$eval('.widget[data-item="wMx"] [data-mxcolor="#0040ff"]', (b) => b.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, button: 0 })));
+    await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.colors[1] === '#0040ff' && m.colors[0] === '#12ab34'), { timeout: T(5000), polling: 200 }, mq);
+  }
+  if (none) {
+    await page.select('.widget[data-item="wMx"] [data-mxalgo]', none.name);
+    await page.waitForSelector('.widget[data-item="wMx"] .mxfixed', { timeout: T(5000) });
+    assert.strictEqual(await page.$('.widget[data-item="wMx"] [data-mxcolor]'), null, 'keine Farbknöpfe bei festen Farben');
+  }
   // Ablauf: Start schaltet den Chaser an
   const cq = await qid(ids.chaser);
   await clickRetry('.widget[data-item="wCue"] [data-cue="go"]');

@@ -155,8 +155,10 @@ export function mountWidgets(ctx) {
     if (it.type === 'matrix') {
       const f = fn(it.fn);
       return `<div class="pad widget wmatrix ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('RGB-Muster', title(it, f), '<span class="state"></span>')}
-        <div class="wrow"><button class="wbtn" data-mxplay>▶</button><select data-mxalgo aria-label="Muster"></select></div>
-        <div class="wcolors">${COLORS.map((c) => `<button class="wsw" data-mxcolor="${c}" style="--c:${c}" title="${c}"></button>`).join('')}${colorPals.map((p) => `<button class="wsw pal" data-mxcolor="${p.color}" style="--c:${p.color}" title="${esc(p.name)}"></button>`).join('')}</div>
+        <div class="mxbar" aria-hidden="true"></div>
+        <div class="wrow"><button class="wbtn mxplay" data-mxplay>▶ Start</button><select data-mxalgo aria-label="Muster"></select></div>
+        <div class="mxslots"></div>
+        <div class="wcolors"></div>
         <label class="wlevel">Hell <input type="range" min="0" max="100" data-mxlevel></label></div>`;
     }
     if (it.type === 'cue') {
@@ -217,7 +219,9 @@ export function mountWidgets(ctx) {
       if (it.type === 'matrix') {
         const f = fn(it.fn); if (!f) continue;
         const on = !!st.running[f.qlcFid];
-        el.classList.toggle('on', on); el.querySelector('[data-mxplay]').textContent = on ? '■' : '▶';
+        el.classList.toggle('on', on); el.querySelector('[data-mxplay]').textContent = on ? '■ Stopp' : '▶ Start';
+        const m = matrixCache.get(f.qlcFid);
+        if (!m) { loadMatrix(f.qlcFid).then((x) => { if (x) update(); }); } else renderMxColors(it, el, m, on);
         const lv = el.querySelector('[data-mxlevel]'); if (document.activeElement !== lv) lv.value = Math.round((st.intensity[f.qlcFid] ?? 1) * 100);
         const sel = el.querySelector('[data-mxalgo]');
         if (!sel.options.length) fillAlgos(sel, f.qlcFid);
@@ -241,6 +245,41 @@ export function mountWidgets(ctx) {
       }
       if (it.type === 'audio') el.classList.toggle('on', !!audioCfg?.enabled);
     }
+  }
+  // RGB-Muster: welche Farbe (1, 2, …) die Knöpfe gerade setzen – je Element
+  const mxSlot = new Map();
+  const norm = (c) => String(c || '').toLowerCase();
+  function renderMxColors(it, el, m, on) {
+    const n = Math.max(0, Math.min(m.acceptColors || 0, 5));
+    let slot = Math.min(mxSlot.get(it.id) ?? 0, Math.max(0, n - 1));
+    const cols = (m.colors || []).slice(0, n);
+    const sig = JSON.stringify([n, cols, slot, colorPals.map((p) => p.color)]);
+    const bar = el.querySelector('.mxbar');
+    const set = cols.filter(Boolean);
+    bar.style.background = n === 0 ? 'linear-gradient(90deg,#ff0000,#ffd400,#00d000,#00e5ff,#0040ff,#c000ff,#ff0000)'
+      : set.length > 1 ? `linear-gradient(90deg,${set.join(',')})` : (set[0] || '#222');
+    bar.classList.toggle('run', on);
+    if (el.dataset.mxsig === sig) return;
+    el.dataset.mxsig = sig;
+    el.querySelector('.mxslots').innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<button type="button" class="mxslot ${i === slot ? 'on' : ''}" data-mxslot="${i}"
+        title="Farbe ${i + 1} wählen">${i + 1}<i style="--c:${cols[i] || 'transparent'}" class="${cols[i] ? '' : 'empty'}"></i>${i > 0 && i === slot && cols[i] ? '<b data-mxclear title="Farbe entfernen">✕</b>' : ''}</button>`).join('') : '';
+    const cur = norm(cols[slot]);
+    const sw = (c, extra = '', label = '') => `<button type="button" class="wsw ${extra} ${norm(c) === cur ? 'sel' : ''}" data-mxcolor="${c}" style="--c:${c}" title="${esc(label || c)}"></button>`;
+    el.querySelector('.wcolors').innerHTML = n === 0
+      ? '<span class="muted small mxfixed">Dieses Muster bringt seine Farben selbst mit (z. B. Regenbogen).</span>'
+      : COLORS.map((c) => sw(c)).join('') + colorPals.map((p) => sw(p.color, 'pal', `Palette „${p.name}“`)).join('')
+        + (cur && !COLORS.includes(cur) && !colorPals.some((p) => p.color === cur) ? sw(cur, 'own', 'eigene Farbe') : '')
+        + `<label class="wsw custom" title="Eigene Farbe wählen">+<input type="color" data-mxcustom value="${cur || '#ff0000'}"></label>`;
+  }
+  async function setMxColor(it, f, c) {
+    const m = matrixCache.get(f.qlcFid) || await loadMatrix(f.qlcFid);
+    const n = Math.max(1, m?.acceptColors || 1);
+    const slot = Math.min(mxSlot.get(it.id) ?? 0, n - 1);
+    const cols = Array.from({ length: n }, (_, i) => m?.colors?.[i] ?? null);
+    cols[slot] = c;
+    matrixCache.set(f.qlcFid, await api.call('matrix.update', { id: f.qlcFid, colors: cols }));
+    if (!st.running[f.qlcFid]) await start(f, true);
+    update();
   }
   async function fillAlgos(sel, qid) {
     algorithms ||= await api.call('matrix.algorithms').catch(() => []);
@@ -310,13 +349,15 @@ export function mountWidgets(ctx) {
       if (it.type === 'matrix') {
         const f = fn(it.fn); if (!f || !need()) return;
         if (t.closest('[data-mxplay]')) { await start(f, !st.running[f.qlcFid]); update(); return; }
-        const c = t.closest('[data-mxcolor]')?.dataset.mxcolor;
-        if (c) {
-          // nur die Hauptfarbe setzen – weitere Farben des Musters bleiben, wie sie sind
-          matrixCache.set(f.qlcFid, await api.call('matrix.update', { id: f.qlcFid, colors: [c] }));
-          if (!st.running[f.qlcFid]) await start(f, true);
-          update();
+        if (t.closest('[data-mxclear]')) {   // optionale Farbe (2, 3 …) entfernen
+          const m = matrixCache.get(f.qlcFid); const slot = mxSlot.get(it.id) ?? 0;
+          const cols = Array.from({ length: m.acceptColors }, (_, i) => (i === slot ? null : m.colors[i] ?? null));
+          matrixCache.set(f.qlcFid, await api.call('matrix.update', { id: f.qlcFid, colors: cols })); update(); return;
         }
+        const sl = t.closest('[data-mxslot]');
+        if (sl) { mxSlot.set(it.id, Number(sl.dataset.mxslot)); update(); return; }
+        const c = t.closest('[data-mxcolor]')?.dataset.mxcolor;
+        if (c) await setMxColor(it, f, c);   // nur die gewählte Farbe (1, 2, …) – die anderen bleiben
         return;
       }
       if (it.type === 'cue') {
@@ -374,7 +415,8 @@ export function mountWidgets(ctx) {
     const el = e.target.closest?.('.widget.wmatrix'); if (!el) return;
     const it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item); const f = it && fn(it.fn); if (!f || !need()) return;
     try {
-      if (e.target.matches('[data-mxalgo]')) matrixCache.set(f.qlcFid, await api.call('matrix.update', { id: f.qlcFid, algorithm: e.target.value }));
+      if (e.target.matches('[data-mxalgo]')) { matrixCache.set(f.qlcFid, await api.call('matrix.update', { id: f.qlcFid, algorithm: e.target.value })); update(); }
+      if (e.target.matches('[data-mxcustom]')) await setMxColor(it, f, e.target.value.toLowerCase());
     } catch (err) { banner(err.message, 'bad'); }
   });
   let lvTimer = null;
