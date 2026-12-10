@@ -489,6 +489,8 @@ await step('Einrichten › Geräte › DMX-Plan: Lampe auf einen Kanal ziehen, a
   const id = await add('Plan-Test', 1, 300);
   const blk = `#patchGrid .pfx.first[data-fid="${id}"]`;
   await page.waitForSelector(blk, { timeout: T(5000) });
+  // erst messen, wenn das Neuladen nach dem Hinzufügen fertig ist (sonst verschiebt sich die Seite noch, z. B. „Erste Schritte“)
+  await sleep(400); await page.waitForFunction(() => !window.ldc.dbg().loading, { timeout: T(5000) }); await sleep(300);
   await page.$eval(blk, (e) => e.scrollIntoView({ block: 'center' })); await sleep(300);
   // ziehen: Block am Anfang greifen, auf Kanal 400 loslassen
   const b = await (await page.$(blk)).boundingBox();
@@ -563,6 +565,53 @@ await step('Gottesdienst › Planer: Liedliste einfügen, Stimmung je Lied, Abla
   await page.waitForFunction(() => /Testlied Zwei/.test(document.querySelector('#setupPresent [data-state]').textContent), { timeout: T(3000) });
   await page.$eval('#setupPresent [data-c="enabled"]', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.evaluate((i) => Promise.all([window.ldc.api.call('function.stopAll'), window.ldc.api.call('function.delete', { id: i })]), c.id);
+  await page.$eval('#setupNav button[data-sub="patch"]', (b) => b.click());
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Planer: gespeicherter Plan als Vorlage, aus „Ablauf“ im Planer öffnen und aktualisieren, frühere Stimmungen, Vorschlag beim Eintippen, als Text', async () => {
+  const scenes = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Scene').slice(0, 2)));
+  await page.click('#areas button[data-area="setup"]');
+  await page.$eval('#setupNav button[data-sub="planner"]', (b) => b.click());
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupPlanner [data-plans] option')].some((o) => /Planer-Test/.test(o.textContent)), { timeout: T(5000) });
+  const planId = await page.$$eval('#setupPlanner [data-plans] option', (l) => l.find((o) => /Planer-Test/.test(o.textContent)).value);
+  await page.select('#setupPlanner [data-plans]', planId);
+  await page.$eval('#setupPlanner [data-pcopy]', (b) => b.click());
+  assert.strictEqual(await page.$eval('#setupPlanner [data-list]', (t) => t.value), '1. Testlied Eins\nPredigt\n- Testlied Zwei', 'ursprüngliche Eingabe wieder da');
+  const r0 = await page.$$eval('#setupPlanner [data-rows] tr[data-i]', (l) => l.map((tr) => [tr.querySelector('[data-t]').value, tr.querySelector('[data-m]').value]));
+  assert.deepStrictEqual(r0, [['Testlied Eins', String(scenes[0].id)], ['Predigt', ''], ['Testlied Zwei', String(scenes[1].id)]]);
+  await setVal('#setupPlanner [data-name]', 'Planer-Vorlage');
+  await page.$eval('#setupPlanner [data-create]', (b) => b.click());
+  await page.waitForFunction(() => !document.querySelector('#areaCue').hidden, { timeout: T(5000) });
+  const c = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Planer-Vorlage')));
+  // im Ablauf: „Im Planer“ öffnet diesen Plan, Stimmung ändern, aktualisieren (kein zweiter Ablauf)
+  await page.waitForFunction((i) => document.querySelector('#cueSel').value === String(i), { timeout: T(5000) }, c.id);
+  const opened = () => page.evaluate(() => { window.__po = false; window.addEventListener('ldc:planner-opened', () => { window.__po = true; }, { once: true }); });
+  await opened();
+  await page.click('#cuePlan');
+  await page.waitForFunction(() => window.__po && /Geöffnet: „Planer-Vorlage“/.test(document.querySelector('#setupPlanner [data-pstate]').textContent), { timeout: T(5000) });
+  await page.select('#setupPlanner [data-rows] tr[data-i="0"] [data-m]', String(scenes[1].id));
+  // frühere Stimmung von „Testlied Eins“ (aus dem ersten Plan) wird angeboten
+  await page.waitForSelector(`#setupPlanner [data-rows] tr[data-i="0"] [data-hist="${scenes[0].id}"]`, { timeout: T(3000) });
+  // neue Zeile: bekannter Titel bekommt seine Stimmung vorgeschlagen
+  await page.$eval('#setupPlanner [data-add]', (b) => b.click());
+  await page.$eval('#setupPlanner [data-rows] tr[data-i="3"] [data-t]', (e) => { e.value = 'Testlied Zwei'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
+  assert.strictEqual(await page.$eval('#setupPlanner [data-rows] tr[data-i="3"] [data-m]', (e) => e.value), String(scenes[1].id), 'Vorschlag beim Eintippen');
+  assert.ok(await page.$$eval('#plSongs option', (l) => l.some((o) => o.value === 'Testlied Zwei')), 'bekannte Lieder als Vorschlagsliste');
+  await page.$eval('#setupPlanner [data-create]', (b) => b.click());
+  await page.waitForFunction(() => !document.querySelector('#areaCue').hidden, { timeout: T(5000) });
+  const all = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.name === 'Planer-Vorlage')));
+  assert.strictEqual(all.length, 1, 'aktualisiert statt neu angelegt');
+  const cue = await page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }), c.id);
+  assert.deepStrictEqual(cue.steps.map((x) => [x.function, x.note]), [[scenes[1].id, 'Testlied Eins'], [scenes[1].id, 'Testlied Zwei'], [scenes[1].id, 'Testlied Zwei']]);
+  // als Text
+  await opened();
+  await page.click('#cuePlan');
+  await page.waitForFunction(() => window.__po, { timeout: T(5000) });
+  await page.waitForFunction(() => document.querySelectorAll('#setupPlanner [data-rows] tr[data-i]').length === 4, { timeout: T(5000) });
+  await page.$eval('#setupPlanner [data-totext]', (b) => b.click());
+  assert.strictEqual(await page.$eval('#setupPlanner [data-list]', (t) => t.value), 'Testlied Eins\nPredigt\nTestlied Zwei\nTestlied Zwei');
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), c.id);
   await page.$eval('#setupNav button[data-sub="patch"]', (b) => b.click());
   await page.click('#areas button[data-area="play"]');
 });
@@ -657,8 +706,14 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   // umbenennen und anspielen
   await page.$eval('#scName', (e) => { e.value = 'Testszene 2'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith('Testszene 2')), { timeout: T(5000) });
+  const diag0 = await page.evaluate((i) => ({ st: window.ldc.st.running[i], btn: document.querySelector('#scPlay').textContent }), sc.id);
+  await page.evaluate(() => { const c = window.ldc.api.call.bind(window.ldc.api); window.__c = []; window.ldc.api.call = (m, p, t) => { if (/^function\.(start|stop)/.test(m)) window.__c.push(m + ' ' + JSON.stringify(p)); return c(m, p, t); }; });
   await page.$eval('#scPlay', (b) => b.click());
-  await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: T(5000) }, sc.id);
+  try { await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: T(5000) }, sc.id); }
+  catch (e) {
+    const d = await page.evaluate(async (i) => ({ calls: window.__c, st: window.ldc.st.running[i], srv: (await window.ldc.api.call('function.list')).find((f) => f.id === i)?.running, btn: document.querySelector('#scPlay').textContent, cur: document.querySelector('#scName').value }), sc.id);
+    throw new Error('DIAG ' + JSON.stringify({ diag0, d, sc: sc.id }));
+  }
   await page.click('#scPlay');
   await page.click('#areas button[data-area="play"]');
 });
@@ -925,7 +980,7 @@ await step('Einrichten › Alle Funktionen: suchen, umbenennen, duplizieren, lö
   await page.click(`#setupFn tr[data-id="${copyId}"] button[data-act="del"]`);
   await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.name === 'Umbenannt (Kopie)')), { timeout: T(5000), polling: 300 });
   await page.waitForSelector(`#setupFn tr[data-id="${id}"] button[data-act="edit"]`, { timeout: T(5000) });
-  await page.click(`#setupFn tr[data-id="${id}"] button[data-act="edit"]`);
+  await clickRetry(`#setupFn tr[data-id="${id}"] button[data-act="edit"]`);   // die Liste kann sich nach dem Löschen noch einmal neu zeichnen
   await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden && document.querySelector('#scName')?.value === 'Umbenannt', { timeout: T(5000) });
   await page.click('#areas button[data-area="play"]');
 });
@@ -1968,6 +2023,50 @@ await step('Beispielprojekt über das Menü laden (Kirche mit Moving Heads)', as
   await page.waitForFunction(() => window.ldc.st.show.functions.length > 0 && document.querySelectorAll('.pads .pad').length > 0, { timeout: T(15000) });
   const movers = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => /Spot/.test(f.name)).length));
   assert.strictEqual(movers, 2);
+});
+
+await step('Assistenten: Layout (frei, Fader je Gruppe), Farbstimmungen, Bewegungs-Effekte, Ablauf-Vorlage', async () => {
+  await page.waitForFunction(() => window.ldc.st.show.groups?.length > 0 && window.ldc.st.show.fixtures.length > 0, { timeout: T(15000) });
+  const open = async (tab) => {
+    if (!(await page.$('#dlgAssist[open]'))) { await page.click('#tMenu'); await page.click('#menu button[data-m="assist"]'); await page.waitForSelector('#dlgAssist[open]'); }
+    await page.click(`#asTabs button[data-t="${tab}"]`);
+  };
+  // Layout
+  await open('layout');
+  await page.$eval('#dlgAssist [data-k="name"]', (e) => { e.value = 'Assistent'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.match(await page.$eval('#asPrev', (e) => e.textContent), /Stimmungen: \d+.*Gruppen: \d+.*Allgemein: 3/);
+  await page.click('#asGo');
+  await page.waitForFunction(() => !document.querySelector('#dlgAssist').open && window.ldc.st.layouts.some((l) => l.name === 'Assistent'), { timeout: T(5000) });
+  await page.waitForFunction(() => !window.ldc.dbg().savePending, { timeout: T(5000) });
+  const ly = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.name === 'Assistent')));
+  const pg = ly.pages[0];
+  assert.ok(ly.pageOpts[pg.id].free, 'frei angeordnet');
+  const nGroups = await page.evaluate(() => window.ldc.st.show.groups.length);
+  assert.strictEqual(pg.items.filter((i) => i.type === 'fader' && i.kind === 'level').length, nGroups, 'ein Fader je Gruppe');
+  assert.ok(pg.items.every((i) => ly.place[i.id]), 'jedes Element hat seinen Platz');
+  assert.ok(await page.evaluate(() => document.querySelector('#pads').classList.contains('free') && document.querySelectorAll('#pads [data-item]').length > 5));
+  // Farbstimmungen: nur Warmweiß
+  await open('color');
+  await page.$$eval('#dlgAssist [data-s]', (l) => l.forEach((c) => { c.checked = c.dataset.s === 'warm'; c.dispatchEvent(new Event('change', { bubbles: true })); }));
+  assert.match(await page.$eval('#asPrev', (e) => e.textContent), /Warmweiß/);
+  await page.click('#asGo');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name.startsWith('Warmweiß') && f.type === 'Scene')), { timeout: T(8000), polling: 300 });
+  // Bewegung: Kreis
+  await open('move');
+  await page.$$eval('#dlgAssist [data-m]', (l) => l.forEach((c) => { c.checked = c.dataset.m === 'circle'; c.dispatchEvent(new Event('change', { bubbles: true })); }));
+  await page.click('#asGo');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name.startsWith('Bewegung: Kreis') && f.type === 'EFX')), { timeout: T(8000), polling: 300 });
+  // Ablauf-Vorlage: Andacht – sechs Schritte, jeder wartet auf „Weiter“
+  await open('cue');
+  await page.select('#dlgAssist [data-k="tpl"]', 'devotion');
+  assert.strictEqual(await page.$$eval('#asPrev tr', (l) => l.length), 6);
+  await page.click('#asGo');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name.startsWith('Andacht') && f.type === 'Chaser')), { timeout: T(8000), polling: 300 });
+  const ch = await page.evaluate(async () => { const l = await window.ldc.api.call('function.list'); const f = l.filter((x) => x.name.startsWith('Andacht') && x.type === 'Chaser').pop(); return window.ldc.api.call('cue.get', { id: f.id }); });
+  assert.strictEqual(ch.steps.length, 6);
+  assert.deepStrictEqual(ch.steps.map((x) => x.note), ['Ankommen', 'Lied', 'Impuls', 'Stille / Gebet', 'Segen', 'Ende']);
+  assert.ok(ch.steps.every((x) => x.hold === null || x.hold === undefined || x.hold < 0 || x.hold >= 4294967294), 'wartet auf Weiter: ' + JSON.stringify(ch.steps[0]));
+  await page.select('#layoutSel', 'auto');
 });
 
 await step('keine Fehler im Browser', async () => { assert.deepStrictEqual(errors, []); });

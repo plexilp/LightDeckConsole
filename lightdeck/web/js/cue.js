@@ -66,6 +66,14 @@ export function mountCue(ctx) {
   $('#cueSel').addEventListener('change', (e) => { wanted = e.target.value; localStorage.setItem(PREF, wanted); load(wanted); });
   // aus „Einrichten › Alle Funktionen“: diesen Ablauf wählen
   window.addEventListener('ldc:cue-select', (e) => { wanted = String(e.detail); localStorage.setItem(PREF, wanted); renderSelect(); load(wanted); });
+  // im Planer öffnen (Einrichten › Planer): gespeicherter Plan oder aus den Schritten gebaut
+  $('#cuePlan').onclick = () => {
+    if (!cue) return;
+    document.querySelector('#areas button[data-area="setup"]')?.click();
+    const b = document.querySelector('#setupNav button[data-sub="planner"]'), sel = document.querySelector('#setupNavSel');
+    if (b && b.offsetParent) b.click(); else if (sel) { sel.value = 'planner'; sel.dispatchEvent(new Event('change')); }
+    window.dispatchEvent(new CustomEvent('ldc:planner-open', { detail: cue.id }));
+  };
   $('#cueGo').onclick = () => act('cue.go');
   $('#cueBack').onclick = () => act('cue.back');
   $('#cueStop').onclick = () => act('cue.stop');

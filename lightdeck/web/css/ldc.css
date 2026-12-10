@@ -943,3 +943,33 @@ body.editing #pads.free { background-image: linear-gradient(to right, rgba(255,2
   background-size: var(--fx, 40px) var(--fy, 16px); background-origin: content-box; background-clip: content-box; }
 #pads.free > .plabel { position: relative; }
 #pads.free > .plabel .rsz { position: absolute; right: 0; bottom: 0; width: 22px; height: 22px; cursor: nwse-resize; touch-action: none; z-index: 5; background: linear-gradient(135deg, transparent 50%, rgba(255,190,80,.85) 50%); }
+/* Assistenten */
+dialog.assist { width: min(760px, 96vw); }
+dialog.assist #asTabs { display: flex; flex-wrap: wrap; margin: 6px 0 10px; }
+dialog.assist .asbody { display: flex; flex-direction: column; gap: 10px; max-height: 62vh; overflow: auto; }
+dialog.assist .aschecks { display: flex; flex-wrap: wrap; gap: 6px 14px; align-items: center; }
+dialog.assist .aschk { display: inline-flex; gap: 6px; align-items: center; min-height: 34px; }
+dialog.assist .aschecks select { min-height: 32px; }
+dialog.assist .aslevel { display: flex; gap: 8px; align-items: center; }
+dialog.assist .asprev { border: 1px dashed var(--line); border-radius: 10px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+dialog.assist .asscene { display: flex; gap: 10px; align-items: center; justify-content: space-between; }
+dialog.assist .asstrip { display: inline-flex; gap: 2px; flex-wrap: wrap; justify-content: flex-end; }
+dialog.assist .asstrip i { width: 14px; height: 14px; border-radius: 4px; border: 1px solid #0006; }
+dialog.assist .astable { width: 100%; border-collapse: collapse; }
+dialog.assist .astable td { padding: 3px 4px; }
+dialog.assist .astable td:first-child { color: var(--muted); width: 2em; }
+dialog.assist .astable input, dialog.assist .astable select { width: 100%; }
+dialog.assist input:not([type=checkbox]):not([type=range]), dialog.assist select { background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; min-height: 36px; }
+@media (max-width: 640px) { dialog.assist .astable td:first-child { display: none; } dialog.assist .astable tr { display: grid; grid-template-columns: 1fr; gap: 4px; margin-bottom: 8px; } }
+/* Planer: gespeicherte Abläufe, frühere Stimmungen je Lied */
+.plplans { align-items: flex-end; }
+.plplans select { max-width: min(420px, 100%); }
+.plstate { color: var(--accent); margin: 2px 0 6px; }
+.plhist { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; margin-top: 4px; font-size: 11px; color: var(--muted); }
+.plhist button { font-size: 11px; padding: 2px 8px; min-height: 26px; border-radius: 999px; border: 1px solid var(--line); background: #0b0d12; color: var(--text); }
+@media (pointer: coarse) { .plhist button { min-height: 34px; padding: 4px 10px; } }
+@media (max-width: 640px) { .plplans { flex-wrap: wrap; } .plplans label { flex: 1 1 100%; min-width: 0; } .plplans select { width: 100%; max-width: none; } }
+dialog.assist label.aschk { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 0; }
+dialog.assist label.aschk small { margin-left: 2px; }
+dialog.assist .asopt { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+dialog.assist .aslevel { flex-direction: row; }

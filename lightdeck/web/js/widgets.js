@@ -52,9 +52,9 @@ export function normalizeWidget(it) {
   return null;
 }
 
-/** Layouts normalisieren: eigene Elemente behalten, den Rest wie bisher über sim/layouts.js */
 /** Spalten des feinen Rasters bei frei angeordneten Seiten */
 export const FREE_COLS = 24;
+/** Layouts normalisieren: eigene Elemente behalten, den Rest wie bisher über sim/layouts.js */
 export function normLayouts(list, simNormalize) {
   const kept = new Map();   // Platzhalter-ID → Element
   const copy = (Array.isArray(list) ? list : []).map((l) => ({

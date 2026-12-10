@@ -7,13 +7,25 @@ const normT = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 
 async function extra(api, key, fallback) { try { const r = await api.call('project.extra.get', { key }); return r.value ?? fallback; } catch { return fallback; } }
 
-/** passende Stimmung zu einem Titel: gemerkt → Funktion mit dem Namen im Titel → Standard (nur bei Liedern) */
-export function suggestMood(title, type, moods, fns, def) {
+const words = (s) => normT(s).replace(/[^a-z0-9äöüß ]/g, ' ').split(' ').filter((w) => w.length >= 4);
+/**
+ * passende Stimmung zu einem Titel: zuletzt gewählt (gemerkt oder aus früheren Abläufen) → Funktion mit dem Namen im Titel
+ * bzw. gemeinsamen Wörtern → Standard (nur bei Liedern). history: [{ title, function }] neueste zuerst.
+ */
+export function suggestMood(title, type, moods, fns, def, history = []) {
   const t = normT(title);
-  const known = moods.find((m) => normT(m.title) === t) || moods.find((m) => normT(m.title).length >= 4 && (t.includes(normT(m.title)) || normT(m.title).includes(t)));
-  if (known && fns.some((f) => f.id === known.function)) return known.function;
+  const ok = (id) => fns.some((f) => f.id === id);
+  const exact = moods.find((m) => normT(m.title) === t && ok(m.function)) || history.find((h) => normT(h.title) === t && ok(h.function));
+  if (exact) return exact.function;
+  const near = moods.find((m) => normT(m.title).length >= 4 && (t.includes(normT(m.title)) || normT(m.title).includes(t)) && ok(m.function));
+  if (near) return near.function;
   const byName = fns.filter((f) => f.name.length >= 4).find((f) => t.includes(normT(f.name)) || (type !== 'song' && normT(f.name).includes(t) && t.length >= 4));
   if (byName) return byName.id;
+  // gemeinsame Wörter zwischen Titel und Szenen-Name (z. B. „Großer Gott, wir loben dich“ ↔ „Großer Gott festlich“)
+  const tw = words(title);
+  let best = null, score = 0;
+  for (const f of fns) { const n = words(f.name).filter((w) => tw.includes(w)).length; if (n > score) { score = n; best = f; } }
+  if (best && score >= 1 && tw.length) return best.id;
   return type === 'song' && def !== '' && def !== undefined ? Number(def) : null;
 }
 
@@ -32,11 +44,20 @@ export function mountService(ctx) {
   let fns = [], moods = [], rows = [];
 
   // ---------------------------------------------------------------- Planer
+  // Gespeicherte Abläufe (Projekt, Schlüssel "servicePlans"): [{ id, name, chaser, date, fade, text, rows: [{ title, type, mood }] }]
+  // – zum Wiederöffnen, Kopieren als Vorlage und als Gedächtnis „welches Lied hatte welche Stimmung“.
+  let plans = [], openPlan = null, transient = null;   // transient: aus einem Ablauf gebaut, noch nicht gespeichert
   const pbox = document.querySelector('#setupPlanner');
-  pbox.innerHTML = `<p class="muted small">Aus der Liedliste einen Ablauf bauen – mit passender Stimmung je Lied. Gewählte Stimmungen merkt sich das Projekt für das nächste Mal (und für die Kopplung an die Präsentation).</p>
+  pbox.innerHTML = `<p class="muted small">Aus der Liedliste einen Ablauf bauen – mit passender Stimmung je Lied. Vorschläge kommen aus früheren Abläufen, gemerkten Liedern und den Namen der Szenen.</p>
+    <div class="row plplans"><label>Gespeicherte Abläufe <select data-plans aria-label="Gespeicherte Abläufe"></select></label>
+      <button type="button" data-popen title="Diesen Ablauf im Planer öffnen und ändern">Öffnen</button>
+      <button type="button" data-pcopy title="Als Vorlage für einen neuen Gottesdienst übernehmen">⧉ Als Vorlage</button>
+      <button type="button" data-pdel class="danger" title="Nur den Plan vergessen – der Ablauf selbst bleibt">✕</button>
+      <span class="grow"></span><button type="button" data-pnew>＋ Neuer Plan</button></div>
+    <p class="plstate small" data-pstate hidden></p>
     <div class="grid2 plsrc">
       <label>Liedliste (eine Zeile je Lied oder Programmpunkt)<textarea data-list rows="7" placeholder="Großer Gott, wir loben dich&#10;Begrüßung&#10;10.000 Reasons&#10;Predigt&#10;Segen"></textarea>
-        <button type="button" data-fromtext>Liste übernehmen</button></label>
+        <span class="row"><button type="button" data-fromtext>Liste übernehmen</button><button type="button" data-totext title="Die Punkte unten als Text ausgeben (zum Kopieren)">📋 Als Text</button></span></label>
       <div class="ctbox"><b>Aus ChurchTools</b>
         <div class="row"><select data-ctevent aria-label="Gottesdienst in ChurchTools"><option value="">– erst laden –</option></select><button type="button" data-ctload>Termine laden</button><button type="button" data-ctagenda>Ablauf holen</button></div>
         <details data-ctcfg><summary class="small">ChurchTools einrichten (Admin)</summary>
@@ -45,32 +66,97 @@ export function mountService(ctx) {
           <p class="small muted">Den Login-Token gibt es in ChurchTools unter dem eigenen Profil (Berechtigungen › Login-Token). Er bleibt auf diesem Gerät und geht nie an den Browser.</p>
           <button type="button" data-ctsave>Speichern</button></details></div></div>
     <div class="row"><label>Standard-Stimmung für Lieder <select data-def></select></label><label>Übergang je Schritt (s) <input type="number" data-fade min="0" max="60" step="0.5" value="2" class="tiny"></label></div>
+    <datalist id="plSongs"></datalist>
     <table class="fxtable plrows"><thead><tr><th>#</th><th>Titel</th><th>Art</th><th>Stimmung</th><th></th></tr></thead><tbody data-rows></tbody></table>
-    <div class="row"><label>Name des Ablaufs <input data-name></label><span class="grow"></span><button type="button" data-create class="primary">✓ Ablauf erstellen</button></div>`;
+    <div class="row"><button type="button" data-add>＋ Lied / Punkt</button></div>
+    <div class="row"><label>Name des Ablaufs <input data-name></label><span class="grow"></span>
+      <button type="button" data-asnew hidden title="Den geöffneten Plan als zusätzlichen Ablauf speichern">Als neuen Ablauf speichern</button>
+      <button type="button" data-create class="primary">✓ Ablauf erstellen</button></div>`;
   const pq = (k) => pbox.querySelector(`[data-${k}]`);
   const fnOpts = (sel, empty) => `<option value="">${empty}</option>` + fns.map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
-  function renderRows() {
-    pq('rows').innerHTML = rows.map((r, i) => `<tr data-i="${i}" class="${r.mood === null ? 'skip' : ''}"><td>${i + 1}</td>
-      <td data-l="Titel"><input data-t value="${esc(r.title)}" maxlength="200"></td>
-      <td data-l="Art"><select data-ty><option value="song" ${r.type === 'song' ? 'selected' : ''}>Lied</option><option value="item" ${r.type !== 'song' ? 'selected' : ''}>Programmpunkt</option></select></td>
-      <td data-l="Stimmung"><select data-m>${fnOpts(r.mood, '— kein Lichtwechsel (überspringen) —')}</select></td>
-      <td class="mv"><button type="button" data-mv="-1">▲</button><button type="button" data-mv="1">▼</button><button type="button" data-rm>✕</button></td></tr>`).join('')
-      || '<tr><td colspan="5" class="muted">Noch nichts – links eine Liste einfügen oder aus ChurchTools holen.</td></tr>';
+  /** frühere Zuordnungen (neueste zuerst): aus gespeicherten Abläufen */
+  const history = () => [...plans].sort((a, b) => String(b.date).localeCompare(String(a.date)))
+    .flatMap((p) => (p.rows || []).filter((r) => r.mood !== null && r.mood !== undefined).map((r) => ({ title: r.title, function: r.mood, plan: p.name })));
+  /** bis zu drei andere Stimmungen, die dieses Lied schon einmal hatte */
+  function pastMoods(title, cur) {
+    const t = normT(title); if (!t) return [];
+    const seen = new Set([cur]), out = [];
+    for (const h of [...moods.map((m) => ({ ...m, plan: 'gemerkt' })), ...history()]) {
+      if (normT(h.title) !== t || seen.has(h.function) || !fns.some((f) => f.id === h.function)) continue;
+      seen.add(h.function); out.push(h); if (out.length >= 3) break;
+    }
+    return out;
   }
+  function renderSongs() {
+    const titles = new Map();
+    for (const h of [...moods, ...history()]) { const k = normT(h.title); if (k && !titles.has(k)) titles.set(k, h.title); }
+    pbox.querySelector('#plSongs').innerHTML = [...titles.values()].slice(0, 400).map((t) => `<option value="${esc(t)}"></option>`).join('');
+  }
+  function renderRows() {
+    pq('rows').innerHTML = rows.map((r, i) => {
+      const past = pastMoods(r.title, r.mood);
+      return `<tr data-i="${i}" class="${r.mood === null ? 'skip' : ''}"><td>${i + 1}</td>
+      <td data-l="Titel"><input data-t value="${esc(r.title)}" maxlength="200" list="plSongs" aria-label="Titel ${i + 1}"></td>
+      <td data-l="Art"><select data-ty aria-label="Art ${i + 1}"><option value="song" ${r.type === 'song' ? 'selected' : ''}>Lied</option><option value="item" ${r.type !== 'song' ? 'selected' : ''}>Programmpunkt</option></select></td>
+      <td data-l="Stimmung"><select data-m aria-label="Stimmung ${i + 1}">${fnOpts(r.mood, '— kein Lichtwechsel (überspringen) —')}</select>
+        ${past.length ? `<span class="plhist">früher: ${past.map((h) => `<button type="button" data-hist="${h.function}" title="${esc(h.plan || '')}">${esc(fns.find((f) => f.id === h.function)?.name || '')}</button>`).join('')}</span>` : ''}</td>
+      <td class="mv"><button type="button" data-mv="-1" aria-label="nach oben">▲</button><button type="button" data-mv="1" aria-label="nach unten">▼</button><button type="button" data-rm aria-label="entfernen">✕</button></td></tr>`;
+    }).join('') || '<tr><td colspan="5" class="muted">Noch nichts – links eine Liste einfügen, „＋ Lied / Punkt“ oder aus ChurchTools holen.</td></tr>';
+  }
+  function renderPlans() {
+    const sorted = [...plans].sort((a, b) => String(b.date).localeCompare(String(a.date)));
+    pq('plans').innerHTML = sorted.length ? sorted.map((p) => `<option value="${esc(p.id)}" ${p.id === openPlan ? 'selected' : ''}>${esc(p.name)} · ${new Date(p.date).toLocaleDateString('de-DE')} · ${(p.rows || []).length} Punkte</option>`).join('')
+      : '<option value="">(noch keine – „✓ Ablauf erstellen“ speichert den Plan)</option>';
+    for (const k of ['popen', 'pcopy', 'pdel']) pq(k).disabled = !sorted.length;
+    const op = plans.find((p) => p.id === openPlan);
+    pq('pstate').hidden = !op;
+    pq('pstate').textContent = op ? `Geöffnet: „${op.name}“ – „Ablauf aktualisieren“ ändert diesen Ablauf.` : '';
+    pq('create').textContent = op ? '✓ Ablauf aktualisieren' : '✓ Ablauf erstellen';
+    pq('asnew').hidden = !op;
+  }
+  const suggest = (it) => suggestMood(it.title, it.type, moods, fns, pq('def').value, history());
   function take(items) {
-    const def = pq('def').value;
-    rows = items.map((it) => ({ ...it, mood: suggestMood(it.title, it.type, moods, fns, def) }));
+    rows = items.map((it) => ({ ...it, mood: suggest(it) }));
     renderRows();
+  }
+  const rowsText = () => rows.map((r) => r.title.trim()).filter(Boolean).join('\n');
+  function openFrom(p, asCopy) {
+    rows = (p.rows || []).map((r) => ({ title: r.title, type: r.type || 'song', mood: fns.some((f) => f.id === r.mood) ? r.mood : (r.mood === null ? null : suggest(r)) }));
+    pq('list').value = p.text || rowsText();
+    if (p.fade !== undefined) pq('fade').value = p.fade;
+    openPlan = asCopy ? null : p.id;
+    pq('name').value = asCopy ? 'Gottesdienst ' + new Date().toLocaleDateString('de-DE') : p.name;
+    renderRows(); renderPlans();
   }
   async function loadPlanner() {
     fns = (await api.call('function.list')).filter((f) => MOOD_TYPES.includes(f.type));
     moods = await extra(api, 'songMoods', []);
+    plans = await extra(api, 'servicePlans', []);
+    if (!Array.isArray(plans)) plans = [];
+    if (transient && !plans.some((p) => p.id === transient.id)) plans.push(transient);
     const keep = pq('def').value;
     pq('def').innerHTML = fnOpts(keep === '' ? null : Number(keep), '— keine —');
     if (!pq('name').value) pq('name').value = 'Gottesdienst ' + new Date().toLocaleDateString('de-DE');
-    renderRows();
+    renderSongs(); renderRows(); renderPlans();
     try { const s = await api.call('planner.churchtools.settings.get'); pq('cturl').value = s.url || ''; pq('ctcfg').open = !s.url || !s.hasToken; pq('cttoken').placeholder = s.hasToken ? '(gespeichert – nur zum Ändern ausfüllen)' : 'Login-Token einfügen'; } catch { /* Rolle */ }
   }
+  /** aus dem Bereich „Ablauf“: diesen Ablauf im Planer öffnen (gespeicherter Plan, sonst aus den Schritten) */
+  async function openChaser(id) {
+    await loadPlanner();
+    const p = plans.filter((x) => x.chaser === id).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    const done = () => window.dispatchEvent(new CustomEvent('ldc:planner-opened', { detail: id }));   // fertig (für Tests und andere Teile)
+    if (p) { openFrom(p, false); done(); return; }
+    const c = await api.call('cue.get', { id });
+    const known = new Set(fns.map((f) => f.id));
+    const plan = { id: 'pl' + Date.now().toString(36), name: c.name, chaser: id, date: new Date().toISOString(),
+      fade: Math.round(((c.steps[0]?.fadeIn) || 0) / 100) / 10,
+      rows: c.steps.map((s) => ({ title: s.note || s.name, type: parseList(s.note || s.name)[0]?.type || 'song', mood: known.has(s.function) ? s.function : null })) };
+    transient = plan; plans.push(plan);
+    openFrom(plan, false);
+    done();
+  }
+  window.addEventListener('ldc:planner-open', (e) => { openChaser(Number(e.detail)).catch((err) => banner(err.message, 'bad')); });
+
   pbox.addEventListener('input', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;
     if (e.target.matches('[data-t]')) rows[Number(tr.dataset.i)].title = e.target.value;
@@ -78,20 +164,41 @@ export function mountService(ctx) {
   pbox.addEventListener('change', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;
     const r = rows[Number(tr.dataset.i)];
-    if (e.target.matches('[data-m]')) { r.mood = e.target.value === '' ? null : Number(e.target.value); tr.classList.toggle('skip', r.mood === null); }
+    if (e.target.matches('[data-m]')) { r.mood = e.target.value === '' ? null : Number(e.target.value); tr.classList.toggle('skip', r.mood === null); renderRows(); }
     if (e.target.matches('[data-ty]')) r.type = e.target.value;
+    // Titel fertig eingegeben (auch aus der Vorschlagsliste): Stimmung vorschlagen, solange noch keine gewählt ist
+    if (e.target.matches('[data-t]')) { if (r.mood === null || r.auto) { r.mood = suggest(r); r.auto = true; } renderRows(); }
   });
   pbox.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     const tr = b.closest('tr[data-i]');
     if (tr) {
       const i = Number(tr.dataset.i);
+      if (b.dataset.hist) { rows[i].mood = Number(b.dataset.hist); rows[i].auto = false; }
       if (b.dataset.mv) { const j = i + Number(b.dataset.mv); if (j >= 0 && j < rows.length) [rows[i], rows[j]] = [rows[j], rows[i]]; }
       if (b.hasAttribute('data-rm')) rows.splice(i, 1);
       renderRows(); return;
     }
     try {
       if (b.matches('[data-fromtext]')) take(parseList(pq('list').value));
+      if (b.matches('[data-totext]')) {
+        pq('list').value = rowsText();
+        pq('list').select();
+        try { await navigator.clipboard.writeText(pq('list').value); banner('Als Text kopiert.'); } catch { banner('Text steht links – markiert zum Kopieren.'); }
+        setTimeout(() => banner(''), 2500);
+      }
+      if (b.matches('[data-add]')) {
+        rows.push({ title: '', type: 'song', mood: null, auto: true }); renderRows();
+        pq('rows').querySelector('tr:last-child [data-t]')?.focus();
+      }
+      if (b.matches('[data-pnew]')) { rows = []; openPlan = null; pq('list').value = ''; pq('name').value = 'Gottesdienst ' + new Date().toLocaleDateString('de-DE'); renderRows(); renderPlans(); }
+      const sel = plans.find((p) => p.id === pq('plans').value);
+      if (b.matches('[data-popen]') && sel) openFrom(sel, false);
+      if (b.matches('[data-pcopy]') && sel) openFrom(sel, true);
+      if (b.matches('[data-pdel]') && sel && confirm(`Plan „${sel.name}“ vergessen? Der Ablauf selbst bleibt erhalten.`)) {
+        plans = plans.filter((p) => p !== sel); if (openPlan === sel.id) openPlan = null;
+        await api.call('project.extra.set', { key: 'servicePlans', value: plans }); renderPlans(); renderSongs();
+      }
       if (b.matches('[data-ctsave]')) {
         const p = { url: pq('cturl').value.trim() }; if (pq('cttoken').value) p.token = pq('cttoken').value;
         const r = await api.call('planner.churchtools.settings.set', p); pq('cttoken').value = '';
@@ -111,21 +218,37 @@ export function mountService(ctx) {
         const opt = pq('ctevent').selectedOptions[0]?.textContent || '';
         pq('name').value = ('Gottesdienst ' + opt.split(' – ')[0]).slice(0, 60);
       }
-      if (b.matches('[data-create]')) await createChaser();
+      if (b.matches('[data-create]')) await saveChaser(false);
+      if (b.matches('[data-asnew]')) await saveChaser(true);
     } catch (err) { banner(err.message, 'bad'); }
   });
-  async function createChaser() {
+  async function saveChaser(asNew) {
     const used = rows.filter((r) => r.mood !== null && r.title.trim());
     if (!used.length) { banner('Keinem Punkt ist eine Stimmung zugeordnet.', 'bad'); return; }
-    const fade = Math.max(0, Number(pq('fade').value) || 0) * 1000;
+    const fadeS = Math.max(0, Number(pq('fade').value) || 0), fade = fadeS * 1000;
     const name = pq('name').value.trim() || 'Gottesdienst';
-    const c = await api.call('chaser.create', { name, steps: used.map((r) => ({ function: r.mood, note: r.title.trim(), fadeIn: fade, hold: null })) });
+    const steps = used.map((r) => ({ function: r.mood, note: r.title.trim(), fadeIn: fade, hold: null }));
+    const op = !asNew && plans.find((p) => p.id === openPlan);
+    let c = null;
+    if (op && (await api.call('function.list')).some((f) => f.id === op.chaser)) {
+      // geöffneten Ablauf ändern (Schritte ersetzen, ggf. umbenennen)
+      c = await api.call('chaser.steps.set', { id: op.chaser, steps });
+      if (c.name !== name) c = { ...c, ...(await api.call('function.rename', { id: op.chaser, name }).catch(() => ({}))), name };
+      c.id = op.chaser;
+    } else c = await api.call('chaser.create', { name, steps });
+    // Plan merken (wieder öffnen, als Vorlage, Gedächtnis für Vorschläge)
+    const plan = { id: op ? op.id : 'pl' + Date.now().toString(36), name: c.name || name, chaser: c.id, date: new Date().toISOString(), fade: fadeS,
+      text: pq('list').value.slice(0, 20000), rows: rows.filter((r) => r.title.trim()).map((r) => ({ title: r.title.trim(), type: r.type, mood: r.mood })) };
+    plans = [...plans.filter((p) => p.id !== plan.id), plan].slice(-200);
+    openPlan = plan.id;
     // Zuordnung Lied → Stimmung merken (für das nächste Mal und die Kopplung an die Präsentation)
     const next = moods.filter((m) => !used.some((r) => r.type === 'song' && normT(r.title) === normT(m.title)));
     for (const r of used) if (r.type === 'song') next.push({ title: r.title.trim(), function: r.mood });
     moods = next.slice(-500);
     await api.call('project.extra.set', { key: 'songMoods', value: moods });
-    banner(`Ablauf „${c.name}“ mit ${used.length} Schritten angelegt – im Bereich „Ablauf“ bedienen.`); setTimeout(() => banner(''), 4000);
+    await api.call('project.extra.set', { key: 'servicePlans', value: plans });
+    renderPlans(); renderSongs();
+    banner(`Ablauf „${plan.name}“ mit ${used.length} Schritten ${op ? 'aktualisiert' : 'angelegt'} – im Bereich „Ablauf“ bedienen.`); setTimeout(() => banner(''), 4000);
     window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: c.id }));
     document.querySelector('#areas button[data-area="cue"]')?.click();
   }

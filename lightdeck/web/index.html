@@ -53,6 +53,7 @@
       <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
       <button data-m="print">🖨 Drucken / PDF (Patchliste, Abläufe) …</button>
       <button data-m="first" data-role="technician">✓ Erste Schritte …</button>
+      <button data-m="assist" data-role="technician">🪄 Assistenten …</button>
       <button data-m="help">❓ Hilfe / Anleitung …</button>
       <button data-m="news">📰 Neuigkeiten …</button>
       <small class="mhead" data-role="operator">Gerät &amp; Zugang</small>
@@ -93,6 +94,7 @@
       <option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select></label>
     <span class="sep"></span>
     <button data-e="newLayout">Neues Layout</button>
+    <button data-e="assist" title="Fertiges Layout aus Vorlage erzeugen">🪄 Layout-Assistent</button>
     <button data-e="renameLayout">Layout umbenennen</button>
     <button data-e="copyLayout">Layout kopieren</button>
     <button data-e="delLayout" class="danger">Layout löschen</button>
@@ -124,6 +126,7 @@
           <button id="cueNewSeq" data-role="technician" title="Neue Sequenz: jeder Schritt speichert das Licht, wie es gerade ist">＋<span class="lbl"> Sequenz</span></button>
           <button id="cueEdit" data-role="technician" title="Ablauf bearbeiten">✎<span class="lbl"> Bearbeiten</span></button>
           <button id="cueDup" data-role="technician" title="Kopie dieses Ablaufs, z. B. für den nächsten Gottesdienst">⧉<span class="lbl"> Duplizieren</span></button>
+          <button id="cuePlan" data-role="technician" title="Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren">📋<span class="lbl"> Im Planer</span></button>
         </div>
         <div class="cuebig">
           <div class="cuecard cur"><span class="lbl">Jetzt</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span></div>

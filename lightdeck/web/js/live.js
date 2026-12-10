@@ -26,6 +26,7 @@ import { mountConnect } from './connect.js';
 import { mountSysLog } from './syslog.js';
 import { openPrint } from './print.js';
 import { mountFirstSteps } from './firststeps.js';
+import { mountAssistants } from './assistants.js';
 import { mountHelp } from './help.js';
 import { mountUpdate } from './update.js';
 import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS } from './widgets.js';
@@ -680,6 +681,7 @@ $('#editBar').addEventListener('click', (e) => {
     l.pages = l.pages.filter((p) => p !== pg); st.pageId = l.pages[0].id; saveLayouts(); buildPads(); return;
   }
   if (a === 'newLayout') { newLayout(); return; }
+  if (a === 'assist') { st.editing = false; buildPads(); assistants.open('layout'); return; }
   if (a === 'copyLayout') { newLayout(l); return; }
   if (a === 'renameLayout') { const n = prompt('Layout umbenennen:', l.name); if (n) { l.name = n; saveLayouts(); buildPads(); } return; }
   if (a === 'delLayout') {
@@ -1180,6 +1182,10 @@ const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
 const help = mountHelp(ctx);
 const update = mountUpdate(ctx);
+const assistants = mountAssistants(ctx, {
+  canSetup: () => canSetup(), askLogin: () => askLogin(),
+  addLayout(l) { st.layouts.push(l); saveLayouts(); chooseLayout(l.id); showArea('play'); },
+});
 const firstSteps = mountFirstSteps(ctx, {
   showArea: (a) => showArea(a),
   showSub: (n) => setupArea.showSub(n),
@@ -1266,6 +1272,7 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'connect') connect.open();
   if (m === 'log') syslog.open();
   if (m === 'first') firstSteps.open();
+  if (m === 'assist') assistants.open();
   if (m === 'help') help.open();
   if (m === 'news') news.open();
   if (m === 'update') update.open();
