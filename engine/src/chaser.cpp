@@ -206,6 +206,10 @@ int Chaser::stepsCount() const
 
 ChaserStep *Chaser::stepAt(int idx)
 {
+    // LightDeck Console: unter der Sperre der Schrittliste. m_steps[idx] kopiert die Liste, wenn sie geteilt ist
+    // ("detach"); geschieht das, während der MasterTimer-Thread in write() gerade steps() kopiert, wird der Speicher
+    // beschädigt (selten: Ablauf endet, im selben Moment Schritte ersetzen/Rückgängig).
+    QMutexLocker stepListLocker(&m_stepListMutex);
     if (idx >= 0 && idx < m_steps.count())
         return &(m_steps[idx]);
 

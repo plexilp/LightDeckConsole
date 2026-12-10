@@ -429,8 +429,8 @@ void QHttpConnection::slotWebSocketNewConnection()
                 this, SLOT(slotWebSocketDisconnected()));
         connect(m_webSocket, &QObject::destroyed, this, [this](QObject *) { m_webSocket = nullptr; });
         // LightDeck Console: Antworten auf den Ping zählen als Lebenszeichen (siehe slotWebSocketPollTimeout)
-        connect(m_webSocket, &QWebSocket::pong, this, [this](quint64, const QByteArray &) { m_alive.restart(); });
-        m_alive.start();
+        connect(m_webSocket, &QWebSocket::pong, this, [this](quint64, const QByteArray &) { m_missedPings = 0; });
+        m_missedPings = 0;
 
         // activate ping to WS
         m_pollTimer = new QTimer(this);
@@ -465,7 +465,7 @@ void QHttpConnection::slotWebSocketDisconnected()
 
 void QHttpConnection::slotWebSocketTextMessage(const QString &message)
 {
-    m_alive.restart();   // LightDeck Console
+    m_missedPings = 0;   // LightDeck Console: Lebenszeichen
     //qDebug() << "[WS] message received:" << message;
     Q_EMIT webSocketDataReady(this, message);
 }
@@ -474,9 +474,11 @@ void QHttpConnection::slotWebSocketPollTimeout()
 {
     if (!m_webSocket)
         return;
-    // LightDeck Console: 25 s ohne Antwort auf den Ping und ohne Nachricht – Gerät ist weg (Handy gesperrt, WLAN aus).
-    // Verbindung schließen, statt bis zum TCP-Zeitlimit (Minuten) weiter Ereignisse in den Puffer zu schreiben.
-    if (m_alive.isValid() && m_alive.elapsed() > 25000)
+    // LightDeck Console: 5 Pings hintereinander ohne Antwort und ohne Nachricht (~25 s) – Gerät ist weg (Handy gesperrt,
+    // WLAN aus). Verbindung schließen, statt bis zum TCP-Zeitlimit (Minuten) weiter Ereignisse in den Puffer zu schreiben.
+    // Gezählt wird je Ping, nicht nach Uhrzeit: stand der Server selbst still (z. B. großes Speichern), zählt das nur einmal
+    // und trennt keine Verbindung, deren Antwort nur noch nicht gelesen wurde.
+    if (++m_missedPings > 5)
     {
         m_webSocket->abort();
         return;
