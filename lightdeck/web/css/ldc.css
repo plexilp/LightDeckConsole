@@ -796,3 +796,9 @@ html, body { overscroll-behavior: none; }
 .newslist { list-style: none; padding: 0; margin: 8px 0 12px; display: flex; flex-direction: column; gap: 10px; max-height: 60vh; overflow-y: auto; overscroll-behavior: contain; }
 .newslist li { display: flex; flex-direction: column; gap: 2px; padding: 8px 10px; border-left: 3px solid var(--accent); background: #131822; border-radius: 6px; }
 .newslist li b { font-size: 14px; } .newslist li span { font-size: 12px; color: var(--muted); line-height: 1.35; }
+/* Ablauf: der ganze Bereich scrollt, „Zurück / Weiter / Stopp“ bleibt oben kleben (sticky), sobald er oben ankommt –
+   nie hinter Bühne oder Kopfzeile, weil er im Bereich selbst klebt */
+#areaCue { overflow-y: auto; overscroll-behavior: contain; }
+#areaCue .cuelist { flex: none; overflow: visible; }
+#areaCue .cuectl { position: sticky; top: 0; z-index: 6; background: var(--bg); padding: 6px 0; margin: -6px 0;
+  box-shadow: 0 8px 12px -10px rgba(0, 0, 0, .8); }

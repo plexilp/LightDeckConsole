@@ -115,6 +115,23 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   // Hinweis-Dialog
   if (await page.$('#tHealth:not([hidden])')) { await page.$eval('#tHealth', (b) => b.click()); await sleep(500); await shot('10-hinweise'); await page.$eval('#dlgHealth button[value="ok"]', (b) => b.click()); }
   else ok(`${view}: ⚠ Hinweis-Knopf sichtbar`, false, 'nicht sichtbar');
+  // Ablauf: lange Liste wischen – „Zurück / Weiter / Stopp“ bleibt oben im Bereich sichtbar (sticky)
+  const longId = await page.evaluate(async () => {
+    const api = window.ldc.api; const sc = (await api.call('function.list')).filter((f) => f.type === 'Scene');
+    const c = await api.call('chaser.create', { name: 'Langer Ablauf ' + Math.random().toString(36).slice(2, 6), steps: Array.from({ length: 15 }, (_, i) => ({ function: sc[i % sc.length].id, note: 'Teil ' + (i + 1), hold: null })) });
+    return c.id;
+  });
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })), longId);
+  await area('cue'); await sleep(1200);
+  // im sichtbaren Teil des Ablauf-Bereichs wischen (unten liegen Master/Blackout)
+  const lr = await page.$eval('#areaCue', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.bottom - 30, Math.max(r.top + 20, r.bottom - 330)]; });
+  await gesture(line([lr[0], lr[1]], [lr[0], lr[2]]));
+  await gesture(line([lr[0], lr[1]], [lr[0], lr[2]]));
+  const st = await page.evaluate(() => { const a = document.querySelector('#areaCue').getBoundingClientRect(), g = document.querySelector('#cueGo').getBoundingClientRect();
+    return { scrolled: document.querySelector('#areaCue').scrollTop, goTop: Math.round(g.top), areaTop: Math.round(a.top), visible: g.top >= a.top - 2 && g.bottom <= innerHeight }; });
+  ok(`${view}: Ablauf – nach dem Wischen bleibt „Weiter“ oben sichtbar`, st.scrolled > 50 && st.visible, JSON.stringify(st));
+  await shot('13-ablauf-sticky');
+  await page.evaluate((id) => window.ldc.api.call('function.delete', { id }), longId);
   // Layout bearbeiten: Größe mit dem Finger ziehen
   await area('play'); await sleep(600);
   await page.select('#layoutSel', await page.$eval('#layoutSel option:not([value="auto"])', (o) => o.value)).catch(() => {});

@@ -21,6 +21,7 @@ export function mountShows(ctx) {
       <span class="grow"></span><button type="button" data-addtrack>＋ Spur</button></div>
     <div class="timeline" data-tl></div>
     <div class="showedit" data-edit></div>`;
+  let saving = 0;   // Speichern läuft: kein Neuladen dazwischen (sonst verschwindet ein eben angelegter Eintrag kurz)
   let shows = [], fns = [], show = null, selTrack = 0, selItem = null, saveTimer = null, tick = null, startedAt = 0, startElapsed = 0;
   const pxPerMs = () => Number(box.querySelector('[data-zoom]').value) / 1000;
 
@@ -31,7 +32,9 @@ export function mountShows(ctx) {
       const sel = box.querySelector('[data-sel]');
       const want = keepId ?? (show?.id ?? shows[0]?.id);
       sel.innerHTML = shows.map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || '<option value="">(noch keine Show)</option>';
-      show = shows.some((f) => f.id === want) ? await api.call('show.get', { id: want }) : null;
+      const fresh = shows.some((f) => f.id === want) ? await api.call('show.get', { id: want }) : null;
+      if ((saveTimer || saving) && show && fresh?.id === show.id) return;   // eigene Änderung unterwegs – nicht mit altem Stand überschreiben
+      show = fresh;
       if (show && selTrack >= show.tracks.length) selTrack = 0;
       render(); follow();
     } catch (e) { if (e.code !== 'closed') banner('Shows: ' + e.message, 'bad'); }
@@ -74,10 +77,12 @@ export function mountShows(ctx) {
     clearTimeout(saveTimer);
     saveTimer = setTimeout(async () => {
       saveTimer = null;
+      saving++;
       try {
         const r = await api.call('show.set', { id: show.id, tracks: show.tracks.map((t) => ({ name: t.name, mute: t.mute, items: t.items.map((i) => ({ function: i.function, start: i.start, duration: i.duration })) })) });
         show = r; render();
       } catch (e) { banner(e.message, 'bad'); load(show.id); }
+      finally { saving--; }
     }, 300);
   }
 
@@ -168,7 +173,7 @@ export function mountShows(ctx) {
   const end = () => { if (!drag) return; const m = drag.moved; drag = null; render(); if (m) save(); };
   box.addEventListener('pointerup', end); box.addEventListener('pointercancel', end);
 
-  api.on('function.list', () => { if (!box.closest('.sub')?.hidden && !saveTimer) load(); });
+  api.on('function.list', () => { if (!box.closest('.sub')?.hidden && !saveTimer && !saving) load(); });
   return {
     show: () => load(),
     /** aus „Alle Funktionen“: diese Show öffnen */

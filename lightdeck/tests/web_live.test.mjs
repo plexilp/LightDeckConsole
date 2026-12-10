@@ -304,6 +304,27 @@ await step('Ablauf im Browser anlegen und bearbeiten (Schritte, Notizen), dann a
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Ablauf: lange Liste scrollen – „Zurück / Weiter / Stopp“ bleibt oben sichtbar (sticky)', async () => {
+  const id = await page.evaluate(async () => {
+    const api = window.ldc.api; const sc = (await api.call('function.list')).filter((f) => f.type === 'Scene');
+    return (await api.call('chaser.create', { name: 'Langer Ablauf', steps: Array.from({ length: 25 }, (_, i) => ({ function: sc[i % sc.length].id, note: 'Teil ' + (i + 1), hold: null })) })).id;
+  });
+  await page.evaluate((i) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: i })), id);
+  await page.click('#areas button[data-area="cue"]');
+  await page.waitForFunction(() => document.querySelectorAll('#cueList li[data-step]').length === 25, { timeout: T(5000) });
+  await page.$eval('#areaCue', (a) => { a.scrollTop = a.scrollHeight; });
+  await sleep(300);
+  const r = await page.evaluate(() => { const a = document.querySelector('#areaCue'), g = document.querySelector('#cueGo').getBoundingClientRect();
+    return { scrolled: a.scrollTop, goTop: g.top, areaTop: a.getBoundingClientRect().top, bottom: g.bottom, h: innerHeight }; });
+  assert.ok(r.scrolled > 100, 'Liste lang genug zum Scrollen: ' + JSON.stringify(r));
+  assert.ok(r.goTop >= r.areaTop - 2 && r.bottom <= r.h, '„Weiter“ bleibt sichtbar: ' + JSON.stringify(r));
+  await page.click('#cueGo');   // und lässt sich drücken
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 0), { timeout: T(5000), polling: 200 }, id);
+  await page.evaluate((i) => Promise.all([window.ldc.api.call('cue.stop', { id: i })]).then(() => window.ldc.api.call('function.delete', { id: i })), id);
+  await page.$eval('#areaCue', (a) => { a.scrollTop = 0; });
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Sequenz: anlegen, Licht je Schritt übernehmen (📷), abspielen – QLC+ gibt die Schrittwerte aus', async () => {
   const light = (v) => page.evaluate((x) => window.ldc.api.call('engine.override.set', { key: 'seqtest', values: [{ universe: 1, address: 1, value: x }] }), v);
   await light(111); await sleep(300);
