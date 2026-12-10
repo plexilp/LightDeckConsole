@@ -28,6 +28,7 @@ try {
     : opt('tablet') ? { width: 820, height: 1180, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1280, height: 800, deviceScaleFactor: 1 });
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
+  page.on('dialog', (d) => d.accept().catch(() => {}));   // Bestätigungsfenster würden die Seite blockieren
   await page.goto(BASE + '/app/');
   await page.waitForFunction(() => window.ldc?.api.connected, { timeout: 15000 });
   if (opt('church') || opt('start') !== undefined || opt('login')) {

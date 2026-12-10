@@ -1648,6 +1648,52 @@ await step('Handy mit echtem Finger (Touch): 3D drehen und mit zwei Fingern zoom
   await p2.close();
 });
 
+await step('Layout frei anordnen: Umschalten behält das Aussehen, ziehen setzt an eine freie Stelle (Lücken), am Handy in Leserichtung', async () => {
+  await page.click('#areas button[data-area="play"]');
+  await page.evaluate(async () => {
+    const fns = window.ldc.st.show.functions.slice(0, 4).map((f) => f.id);
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lyF');
+    layouts.push({ id: 'lyF', name: 'Frei', pages: [{ id: 'pgF', name: 'Frei', items: [{ id: 'fL', type: 'label', text: 'Oben' },
+      ...fns.map((f, i) => ({ id: 'fB' + i, type: 'fn', fn: f, label: '', color: '', size: 's', action: 'default' }))] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyF'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lyF');
+  await page.waitForFunction(() => document.querySelectorAll('#pads .pad[data-item^="fB"]').length === 4, { timeout: T(5000) });
+  await page.click('#tEdit');
+  const rects = () => page.evaluate(() => Object.fromEntries([...document.querySelectorAll('#pads [data-item]')].map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.item, [r.left, r.top, r.width, r.height].map(Math.round)]; })));
+  const r0 = await rects();
+  await page.$eval('#pgFree', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  const r1 = await rects();
+  for (const id of Object.keys(r0)) assert.ok(r0[id].every((v, i) => Math.abs(v - r1[id][i]) <= 12), `${id} sieht gleich aus: ${r0[id]} → ${r1[id]}`);
+  // fB0 nach rechts unten in eine Lücke ziehen – die anderen bleiben, wo sie sind
+  const b = r1.fB0;
+  await page.mouse.move(b[0] + b[2] / 2, b[1] + b[3] / 2); await page.mouse.down();
+  for (let i = 1; i <= 6; i++) await page.mouse.move(b[0] + b[2] / 2 + 70 * i, b[1] + b[3] / 2 + 40 * i);
+  await page.mouse.up();
+  await page.waitForFunction(() => window.ldc.dbg && !window.ldc.dbg().savePending, { timeout: T(5000) });
+  const r2 = await rects();
+  assert.ok(r2.fB0[0] - r1.fB0[0] > 300 && r2.fB0[1] - r1.fB0[1] > 150, 'fB0 verschoben ' + r2.fB0);
+  for (const id of ['fB1', 'fB2', 'fB3', 'fL']) assert.deepStrictEqual(r2[id], r1[id], id + ' bleibt');
+  const saved = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyF')));
+  assert.ok(saved.pageOpts?.pgF?.free && saved.place?.fB0, 'frei + Position gespeichert');
+  // Handy: in Leserichtung (fB0 steht jetzt ganz unten rechts → als Letztes)
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+  await page.waitForFunction(() => !document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  const order = await page.$$eval('#pads [data-item]', (l) => l.map((e) => e.dataset.item));
+  assert.deepStrictEqual(order, ['fL', 'fB1', 'fB2', 'fB3', 'fB0']);
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+  await page.waitForFunction(() => document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  // zurück ins normale Raster: Reihenfolge wie frei angeordnet
+  await page.$eval('#pgFree', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => !document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  assert.deepStrictEqual(await page.$$eval('#pads [data-item]', (l) => l.map((e) => e.dataset.item)), ['fL', 'fB1', 'fB2', 'fB3', 'fB0']);
+  await page.click('#tEdit');
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Raum: Lampe wählen und verschieben, Raum ändern – bleibt nach dem Neuladen erhalten', async () => {
   await page.click('#areas button[data-area="room"]');
   await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: T(3000) });

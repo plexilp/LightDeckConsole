@@ -274,6 +274,21 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
     ok(`${view}: Layout – Größe mit dem Finger gezogen`, !!span, JSON.stringify(span));
     await shot('12-layout-groesse');
   } else ok(`${view}: Layout – Griff vorhanden`, false);
+  // freie Anordnung: einschalten, mit dem Finger halten + ziehen setzt das Element an eine neue Stelle (nur Tablet; Handy = Leserichtung)
+  if (view === 'tablet' && await page.evaluate(() => window.ldc.st.editing)) {
+    await page.evaluate(() => { const c = document.querySelector('#pgFree'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+    await sleep(800);
+    const it = await page.evaluate(() => [...document.querySelectorAll('#pads .pad[data-item]')].pop()?.dataset.item);
+    const p0 = await page.evaluate((x) => window.ldc.st.layouts.find((l) => l.id === window.ldc.st.layoutId)?.place?.[x], it);
+    const c0 = await center(`#pads .pad[data-item="${it}"]`);
+    await gesture(line([c0[0], c0[1]], [c0[0] - 80, c0[1] + 90]), 450);
+    await sleep(800);
+    const p1 = await page.evaluate((x) => window.ldc.st.layouts.find((l) => l.id === window.ldc.st.layoutId)?.place?.[x], it);
+    ok(`${view}: Layout frei – halten + ziehen setzt das Element um`, !!p0 && !!p1 && (p1[0] !== p0[0] || p1[1] !== p0[1]), JSON.stringify([p0, p1]));
+    await shot('12b-layout-frei');
+    await page.evaluate(() => { const c = document.querySelector('#pgFree'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+    await sleep(600);
+  }
   await page.evaluate(() => document.querySelector('#tEdit')?.click());
   await sleep(600);
 

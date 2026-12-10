@@ -28,7 +28,7 @@ import { openPrint } from './print.js';
 import { mountFirstSteps } from './firststeps.js';
 import { mountHelp } from './help.js';
 import { mountUpdate } from './update.js';
-import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS } from './widgets.js';
+import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS } from './widgets.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -193,6 +193,62 @@ function visibleItems() {
 }
 const itemById = (id) => visibleItems().find((it) => it.id === id);
 
+// ------------------------------------------------------------------ Freie Anordnung (Seiten-Einstellung „frei anordnen“)
+// Elemente stehen an festen Stellen in einem feinen Raster (FREE_COLS Spalten × 10-px-Zeilen), Lücken erlaubt.
+// Position je Element in l.place = { id: [Spalte, Zeile, Breite, Höhe] }. Am Handy (schmal) rücken sie in Leserichtung zusammen.
+const FREE_ROW = 10, FREE_GAP = 6;
+const narrowMq = matchMedia('(max-width: 640px)');
+narrowMq.addEventListener?.('change', () => buildPads());
+const isFreePage = () => !!(curLayout() && curPage() && pageOpts().free);
+const freeOn = () => isFreePage() && !narrowMq.matches;
+/** Leserichtung: erst Zeile, dann Spalte; ohne Position ans Ende (Reihenfolge bleibt) */
+const byPlace = (place) => (a, b) => { const A = place?.[a.id], B = place?.[b.id]; if (!A || !B) return (!A) - (!B); return A[1] - B[1] || A[0] - B[0]; };
+function freeStep() {
+  const box = $('#pads'), cs = getComputedStyle(box);
+  const w = box.clientWidth - parseFloat(cs.paddingLeft || 0) - parseFloat(cs.paddingRight || 0);
+  return { x: (w + FREE_GAP) / FREE_COLS, y: FREE_ROW + FREE_GAP };
+}
+/** Standardgröße eines Elements im feinen Raster (etwa wie im normalen Raster) */
+function freeSize(it, step) {
+  if (it.type === 'label') return [FREE_COLS, 3];
+  const one = Math.max(2, Math.min(FREE_COLS, Math.round((150 + FREE_GAP) / step.x)));
+  const size = it.size || (it.type === 'fader' ? 't' : 's');
+  const w = size === 'w' || size === 'b' ? Math.min(FREE_COLS, one * 2) : one;
+  const h = size === 't' || size === 'b' ? 14 : 7;
+  return [w, h];
+}
+/** Elemente ohne Position unten anfügen (nebeneinander, dann neue Zeile) – gibt die Positionen zurück */
+function fillPlaces(l, page, step = freeStep()) {
+  const place = { ...(l.place || {}) };
+  let bottom = 0;
+  for (const it of page.items) { const p = place[it.id]; if (p) bottom = Math.max(bottom, p[1] + p[3] - 1); }
+  let x = 1, y = bottom + 1, rowH = 0;
+  for (const it of page.items) {
+    if (place[it.id]) continue;
+    const [w, h] = freeSize(it, step);
+    if (it.type === 'label' || x + w - 1 > FREE_COLS) { if (x > 1) { y += rowH + 1; x = 1; rowH = 0; } }
+    place[it.id] = [x, y, w, h];
+    if (it.type === 'label') { y += h + 1; x = 1; rowH = 0; } else { x += w + 1; rowH = Math.max(rowH, h); }
+  }
+  return place;
+}
+/** jetzige Anordnung (normales Raster) ausmessen und als freie Positionen übernehmen – beim Umschalten sieht alles gleich aus */
+function measurePlaces(l, page) {
+  const box = $('#pads'), br = box.getBoundingClientRect(), cs = getComputedStyle(box), step = freeStep();
+  const ox = br.left + parseFloat(cs.paddingLeft || 0), oy = br.top + parseFloat(cs.paddingTop || 0) - box.scrollTop;
+  const place = { ...(l.place || {}) };
+  for (const it of page.items) {
+    const el = box.querySelector(`[data-item="${CSS.escape(it.id)}"]`); if (!el) continue;
+    const r = el.getBoundingClientRect();
+    const c = Math.max(1, Math.min(FREE_COLS, Math.round((r.left - ox) / step.x) + 1));
+    const w = Math.max(1, Math.min(FREE_COLS - c + 1, Math.round((r.width + FREE_GAP) / step.x)));
+    const row = Math.max(1, Math.round((r.top - oy) / step.y) + 1);
+    const h = Math.max(1, Math.round((r.height + FREE_GAP) / step.y));
+    place[it.id] = [c, row, w, h];
+  }
+  return place;
+}
+
 let saveTimer = null, savePending = false;
 // ---- Layouts speichern mit Konfliktschutz (V5) und ohne Verlust bei Verbindungsabbruch (V7)
 // layoutsBase: der Stand vom Server, auf dem die eigenen Änderungen beruhen (je Layout als JSON), layoutsRev: seine Revision.
@@ -292,7 +348,7 @@ function renderLayoutBar() {
   }
   document.body.classList.toggle('editing', st.editing);
   $('#editBar').hidden = !st.editing;
-  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
+  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').hidden = !canSetup();
   $('#tSnap').hidden = !canSetup();
@@ -313,7 +369,9 @@ function buildPads() {
       (api.can('admin') ? '<br>Über ☰ lässt sich eine Show aus dem DMX Simulator importieren.' : '') + '</div>';
     return;
   }
-  const items = visibleItems();
+  let items = visibleItems();
+  const free = freeOn();
+  if (isFreePage() && !free) items = [...items].sort(byPlace(curLayout()?.place));   // Handy: in Leserichtung
   let key = 0;
   const html = items.map((it) => {
     if (it.type === 'label') return `<div class="plabel" data-item="${it.id}">${esc(it.text)}</div>`;
@@ -335,17 +393,28 @@ function buildPads() {
   }).join('') || (st.editing ? '<div class="empty">Leere Seite – oben „+ Buttons“ oder „+ Überschrift“.</div>' : '<div class="empty">Diese Seite ist leer. Mit „✎ Bearbeiten“ Buttons hinzufügen.</div>');
   // Live-Werte (BPM, Regler) zählen nicht – die setzt refreshLive/updatePads direkt
   const stable = html.replace(/<span data-bpm>[^<]*<\/span>/g, '').replace(/value="\d+" data-wslider/g, 'data-wslider').replace(/<span class="wval">[^<]*<\/span>/g, '');
-  const sig = JSON.stringify([stable, curLayout()?.spans || {}, curLayout()?.keys || {}, !!st.editing]);
+  const sig = JSON.stringify([stable, curLayout()?.spans || {}, curLayout()?.keys || {}, !!st.editing, free, free ? curLayout()?.place || {} : 0]);
   if (sig === padsSig && !st.editing && box.firstElementChild) { updatePads(); widgets?.refreshLive?.(); return; } /* beim Bearbeiten immer neu (Ziehen verschiebt DOM) */
   padsSig = sig;
   box.innerHTML = html;
+  box.classList.toggle('free', free);
+  if (free) {
+    // frei angeordnet: jede Stelle fest; fehlende Positionen unten anfügen (beim Bearbeiten gleich merken)
+    const l = curLayout(), step = freeStep(), place = fillPlaces(l, curPage(), step);
+    if (st.editing && JSON.stringify(place) !== JSON.stringify(l.place || {})) { l.place = place; saveLayouts(); }
+    box.style.setProperty('--fx', step.x + 'px'); box.style.setProperty('--fy', step.y + 'px');
+    for (const [id, [c, r, w, h]] of Object.entries(place)) {
+      const el = box.querySelector(`[data-item="${CSS.escape(id)}"]`);
+      if (el) { el.style.gridColumn = `${c} / span ${w}`; el.style.gridRow = `${r} / span ${h}`; }
+    }
+  }
   // freie Größen (am Griff gezogen) anwenden; Fader richten sich nach der Form (breit = waagerecht)
-  for (const [id, [c, r]] of Object.entries(curLayout()?.spans || {})) {
+  for (const [id, [c, r]] of free ? [] : Object.entries(curLayout()?.spans || {})) {
     const el = box.querySelector(`.pad[data-item="${CSS.escape(id)}"]`);
     if (el) { el.style.gridColumn = `span ${c}`; el.style.gridRow = `span ${r}`; }
   }
-  for (const el of box.querySelectorAll('.pad.lfader')) if (curLayout()?.spans?.[el.dataset.item]) el.classList.toggle('horiz', el.clientWidth > el.clientHeight * 1.3);
-  if (st.editing && curLayout()) for (const el of box.querySelectorAll('.pad[data-item]')) el.insertAdjacentHTML('beforeend', '<i class="rsz" title="Größe ziehen"></i>');
+  for (const el of box.querySelectorAll('.pad.lfader')) if (free || curLayout()?.spans?.[el.dataset.item]) el.classList.toggle('horiz', el.clientWidth > el.clientHeight * 1.3);
+  if (st.editing && curLayout()) for (const el of box.querySelectorAll(free ? '.pad[data-item], .plabel[data-item]' : '.pad[data-item]')) el.insertAdjacentHTML('beforeend', '<i class="rsz" title="Größe ziehen"></i>');
   // Tasten (je Layout) als kleines Schild am Element
   for (const [id, k] of Object.entries(curLayout()?.keys || {})) {
     const el = box.querySelector(`[data-item="${CSS.escape(id)}"]`);
@@ -575,14 +644,23 @@ $('#tEdit').onclick = () => {
   st.editing = !st.editing; buildPads();
 };
 // Seiten-Einstellungen in der Bearbeiten-Leiste
-for (const id of ['#pgSolo', '#pgFade']) $(id).addEventListener('change', () => {
+for (const id of ['#pgSolo', '#pgFade', '#pgFree']) $(id).addEventListener('change', () => {
   const l = curLayout(), p = curPage(); if (!l || !p) return;
   const o = { ...(l.pageOpts?.[p.id] || {}) };
   if ($('#pgSolo').checked) o.solo = true; else delete o.solo;
+  if ($('#pgFree').checked && !o.free) {
+    // jetzt frei: so übernehmen, wie es gerade aussieht (am Handy: unten anfügen, das schmale Raster passt nicht)
+    if (!narrowMq.matches) l.place = measurePlaces(l, p);
+    o.free = true;
+  } else if (!$('#pgFree').checked && o.free) {
+    // zurück ins normale Raster: Reihenfolge wie in der freien Anordnung (Leserichtung)
+    p.items = [...p.items].sort(byPlace(l.place));
+    delete o.free;
+  }
   if ($('#pgFade').value === '') delete o.fade; else o.fade = Number($('#pgFade').value);
   l.pageOpts = { ...(l.pageOpts || {}) };
   if (Object.keys(o).length) l.pageOpts[p.id] = o; else delete l.pageOpts[p.id];
-  saveLayouts();
+  saveLayouts(); buildPads();
 });
 $('#editBar').addEventListener('click', (e) => {
   const a = e.target.closest('button[data-e]')?.dataset.e;
@@ -885,7 +963,8 @@ function gridMetrics() {
 }
 function startResize(e, el, it) {
   const r = el.getBoundingClientRect(), m = gridMetrics();
-  resize = { el, it, x: e.clientX, y: e.clientY, w: r.width, h: r.height, m, c: 0, r: 0 };
+  const fp = freeOn() ? fillPlaces(curLayout(), curPage())[it.id] : null;   // frei: Ecke oben links bleibt stehen
+  resize = { el, it, x: e.clientX, y: e.clientY, w: r.width, h: r.height, m, c: 0, r: 0, fp };
   try { el.setPointerCapture?.(e.pointerId); } catch { /* ohne Zeiger */ }
   el.classList.add('resizing');
   e.preventDefault();
@@ -893,19 +972,21 @@ function startResize(e, el, it) {
 window.addEventListener('pointermove', (e) => {
   if (!resize) return;
   const { m } = resize;
-  const c = Math.max(1, Math.min(m.cols, Math.round((resize.w + e.clientX - resize.x + m.gap) / (m.colW + m.gap))));
-  const r = Math.max(2, Math.min(30, Math.round((resize.h + e.clientY - resize.y + m.rgap) / (m.rowH + m.rgap))));
+  const fp = resize.fp;
+  const c = Math.max(1, Math.min(fp ? FREE_COLS - fp[0] + 1 : m.cols, Math.round((resize.w + e.clientX - resize.x + m.gap) / (m.colW + m.gap))));
+  const r = Math.max(2, Math.min(fp ? 200 : 30, Math.round((resize.h + e.clientY - resize.y + m.rgap) / (m.rowH + m.rgap))));
   if (c === resize.c && r === resize.r) return;
   resize.c = c; resize.r = r;
-  resize.el.style.gridColumn = `span ${c}`; resize.el.style.gridRow = `span ${r}`;
+  resize.el.style.gridColumn = fp ? `${fp[0]} / span ${c}` : `span ${c}`; resize.el.style.gridRow = fp ? `${fp[1]} / span ${r}` : `span ${r}`;
   resize.el.dataset.size = `${c} × ${r}`;
 });
 window.addEventListener('pointerup', () => {
   if (!resize) return;
-  const { el, it, c, r } = resize; resize = null;
+  const { el, it, c, r, fp } = resize; resize = null;
   el.classList.remove('resizing'); delete el.dataset.size;
   const l = curLayout(); if (!l || !c) return;
-  l.spans = { ...(l.spans || {}), [it.id]: [c, r] };
+  if (fp) l.place = { ...fillPlaces(l, curPage()), [it.id]: [fp[0], fp[1], c, r] };
+  else l.spans = { ...(l.spans || {}), [it.id]: [c, r] };
   saveLayouts(); buildPads();
 });
 /** freie Größe eines Elements entfernen (Größe aus dem Dialog gilt wieder) */
@@ -952,6 +1033,14 @@ window.addEventListener('pointermove', (e) => {
   if (!arrange.moved && Math.hypot(dx, dy) < 8) return;
   arrange.moved = true;
   arrange.el.classList.add('dragging');
+  if (freeOn()) {
+    // frei: auf das Raster einrasten, keine Einfüge-Markierung
+    const st2 = freeStep(), p = fillPlaces(curLayout(), curPage(), st2)[arrange.it.id] || [1, 1, 1, 1];
+    const c = Math.max(1, Math.min(FREE_COLS - p[2] + 1, p[0] + Math.round(dx / st2.x))), r = Math.max(1, p[1] + Math.round(dy / st2.y));
+    arrange.free = [c, r, p[2], p[3]];
+    arrange.el.style.transform = `translate(${(c - p[0]) * st2.x}px, ${(r - p[1]) * st2.y}px)`;
+    return;
+  }
   arrange.el.style.transform = `translate(${dx}px, ${dy}px)`;
   document.querySelectorAll('#pads .droptarget').forEach((x) => x.classList.remove('droptarget', 'after'));
   const t = arrangeTarget(e.clientX, e.clientY);
@@ -964,12 +1053,13 @@ window.addEventListener('pointermove', (e) => {
 });
 const endArrange = (cancelled = false) => {
   if (!arrange) return;
-  const { el, it, moved, target, after, touch, x, y } = arrange;
+  const { el, it, moved, target, after, touch, x, y, free: freeDst } = arrange;
   arrange = null;
   el.classList.remove('dragging', 'lifted'); el.style.transform = '';
   document.querySelectorAll('#pads .droptarget').forEach((x) => x.classList.remove('droptarget', 'after'));
   if (cancelled) return;
   if (!moved) { if (touch) { touchMenuShown = true; openCtx(it, x, y); } else openItem(it); return; }
+  if (freeDst) { const l = curLayout(); l.place = { ...fillPlaces(l, curPage()), [it.id]: freeDst }; saveLayouts(); buildPads(); return; }
   const pg = curPage(); if (!pg || !target) return;
   const to = pg.items.find((x) => x.id === target.dataset.item); if (!to || to === it) return;
   pg.items.splice(pg.items.indexOf(it), 1);

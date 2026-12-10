@@ -53,6 +53,8 @@ export function normalizeWidget(it) {
 }
 
 /** Layouts normalisieren: eigene Elemente behalten, den Rest wie bisher über sim/layouts.js */
+/** Spalten des feinen Rasters bei frei angeordneten Seiten */
+export const FREE_COLS = 24;
 export function normLayouts(list, simNormalize) {
   const kept = new Map();   // Platzhalter-ID → Element
   const copy = (Array.isArray(list) ? list : []).map((l) => ({
@@ -88,6 +90,7 @@ export function normLayouts(list, simNormalize) {
       if (!pages.has(id) || !o || typeof o !== 'object') continue;
       const e = {};
       if (o.solo === true) e.solo = true;
+      if (o.free === true) e.free = true;   // Seite frei angeordnet (Positionen in l.place)
       if (Number.isFinite(Number(o.fade)) && o.fade !== null && o.fade !== '') e.fade = Math.max(0, Math.min(600000, Number(o.fade)));
       if (Object.keys(e).length) opts[id] = e;
     }
@@ -101,6 +104,15 @@ export function normLayouts(list, simNormalize) {
       if (c >= 1 && c <= 8 && r >= 1 && r <= 30) spans[id] = [c, r];
     }
     if (Object.keys(spans).length) l.spans = spans;
+    // freie Anordnung: Position und Größe je Element im feinen Raster [Spalte, Zeile, Breite, Höhe] (FREE_COLS Spalten)
+    const pl = (Array.isArray(list) ? list : []).find((x) => x?.id === l.id)?.place;
+    const place = {};
+    for (const [id, v] of Object.entries(pl && typeof pl === 'object' ? pl : {})) {
+      if (!items.has(id) || !Array.isArray(v) || v.length !== 4) continue;
+      const [c, r, w, h] = v.map((x) => Math.round(Number(x)));
+      if (c >= 1 && w >= 1 && c + w - 1 <= FREE_COLS && r >= 1 && r <= 2000 && h >= 1 && h <= 200) place[id] = [c, r, w, h];
+    }
+    if (Object.keys(place).length) l.place = place;
   }
   return out;
 }
