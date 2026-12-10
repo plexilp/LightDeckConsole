@@ -97,6 +97,31 @@ export class RoomEditor {
     list.forEach((o, i) => { o.x = snap(o.x + dx, 0.01); o.z = snap(o.z + dz, 0.01); if (standing[i]) o.y = supportTop(v, o, skip); });
     this.changed();
   }
+  /**
+   * LightDeck Console: Auswahl verschieben (auch aus der 3D-Ansicht). beginMove merkt die Startpositionen,
+   * applyMove setzt alle um denselben Weg (Bezug am Raster, Achse wie this.axis, Umschalt = Hauptrichtung), endMove speichert.
+   */
+  beginMove(ref) {
+    const v = this.venue(), list = this.selected(), skip = new Set(list.map((o) => o.id));
+    return { ref, moved: false, skip, start: list.map((o) => ({ o, x: o.x, z: o.z, standing: isStanding(v, o, skip) })) };
+  }
+  applyMove(m, ox, oz, { free = false, straight = false } = {}) {
+    const v = this.venue();
+    if (!m.moved) { this.checkpoint(); m.moved = true; }
+    if (this.axis === 'x' || (!this.axis && straight && Math.abs(ox) >= Math.abs(oz))) oz = 0;
+    else if (this.axis === 'z' || (!this.axis && straight)) ox = 0;
+    const r = m.start.find((x) => x.o === m.ref) || m.start[0]; if (!r) return;
+    let nx = r.x + ox, nz = r.z + oz;
+    if (!free) { nx = snap(nx, GRID); nz = snap(nz, GRID); }
+    const dx = nx - r.x, dz = nz - r.z;
+    for (const st of m.start) {
+      st.o.x = round2(st.x + dx); st.o.z = round2(st.z + dz);
+      clampInRoom(v, st.o);
+      if (st.standing) st.o.y = supportTop(v, st.o, m.skip);
+    }
+  }
+  endMove(m) { if (m?.moved) this.changed(); }
+
   /** LightDeck Console: Auswahl anordnen (siehe arrangeItems); Bezug = zuletzt gewähltes Objekt */
   arrange(kind) {
     const list = this.selected(); if (list.length < 2 && kind !== 'center') return;

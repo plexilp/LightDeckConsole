@@ -73,7 +73,29 @@ let layoutsVersion = 0;   // steigt bei jeder Layout-Änderung über Ereignisse;
 const CAMERA_PREF = 'ldc.camera';
 function savedCamera() { try { const c = JSON.parse(localStorage.getItem(CAMERA_PREF) || 'null'); return c && typeof c === 'object' ? c : null; } catch { return null; } }
 function rememberCamera() { const c = st.show?.venue?.camera; if (c) localStorage.setItem(CAMERA_PREF, JSON.stringify(c)); }
+// Während ein Finger oder die Maustaste unten ist, nicht neu laden/zeichnen – sonst bricht Ziehen ab (Fader, DMX-Plan,
+// Gruppen-Raster, Layout) oder ein Tipp geht ins Leere. Nach dem Loslassen wird nachgeholt; hält jemand länger als 8 s, trotzdem.
+const pointersDown = new Map();   // pointerId → seit wann
+const afterPointer = new Set();
+window.addEventListener('pointerdown', (e) => { pointersDown.set(e.pointerId, performance.now()); }, true);
+const pointerEnd = (e) => {
+  pointersDown.delete(e.pointerId);
+  if (pointersDown.size || !afterPointer.size) return;
+  const todo = [...afterPointer]; afterPointer.clear();
+  setTimeout(() => todo.forEach((f) => f()), 30);
+};
+window.addEventListener('pointerup', pointerEnd, true);
+window.addEventListener('pointercancel', pointerEnd, true);
+/** true = aufgeschoben (läuft nach dem Loslassen) */
+function deferWhilePointer(fn) {
+  if (!pointersDown.size) return false;
+  if (performance.now() - Math.min(...pointersDown.values()) > 8000) { pointersDown.clear(); return false; }
+  afterPointer.add(fn);
+  return true;
+}
+
 async function reloadShow() {
+  if (deferWhilePointer(reloadShow)) return;
   if (loading) { reloadAgain = true; return loading; }
   loading = (async () => {
     try {
@@ -314,6 +336,7 @@ async function doSaveLayouts(attempt = 0) {
 }
 /** Layouts vom Server holen (nach einem Ereignis eines anderen Geräts); eigene, noch nicht gespeicherte Änderungen bleiben */
 async function refreshLayouts() {
+  if (deferWhilePointer(refreshLayouts)) return;
   layoutsStale = false;
   const v = ++layoutsVersion;
   try {
@@ -1409,4 +1432,4 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, room: roomArea, stage, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size }) }; // für Experimente in der Konsole und Tests

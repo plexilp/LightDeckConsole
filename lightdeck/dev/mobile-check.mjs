@@ -323,6 +323,25 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   ok(`${view}: Raum – mit dem Finger nur in der Tiefe verschoben (beide)`, rAfter.every((p, i) => p[0] === rBefore[i][0] && Math.abs(p[1] - rBefore[i][1]) > 0.1), JSON.stringify([rBefore, rAfter]));
   await page.evaluate(() => document.querySelector('#roomAxis button[data-a=""]').click());
   await scrollTo('.roombar'); await shot('15-raum-mehrere');
+  // Möbel in 3D: antippen wählt, mit dem Finger ziehen verschiebt (auf dem Boden)
+  await page.evaluate(() => { document.querySelector('#roomWhat button[data-w="room"]').click(); document.querySelector('#viewMode button[data-v="3d"]').click(); });
+  await scrollTo('#areaRoom'); await sleep(600);
+  const ob = await page.evaluate(() => {
+    const s = window.ldc.stage, r = document.querySelector('#stage').getBoundingClientRect();
+    for (const o of s.app.roomEdit.objects) {
+      const p = s.project([o.x, o.y + o.h, o.z]); if (!p || p[0] < 30 || p[1] < 30 || p[0] > s.W - 30 || p[1] > s.H - 60) continue;
+      if (s.objAt3d(p[0], p[1]) === o && !s.hits.some((h) => Math.hypot(h.x - p[0], h.y - p[1]) < 24)) return { id: o.id, x: r.left + p[0], y: r.top + p[1], ox: o.x, oz: o.z };
+    }
+    return null;
+  });
+  if (ob) {
+    await gesture(line([ob.x, ob.y], [ob.x + 40, ob.y + 30]));
+    const o2 = await page.evaluate((i) => { const o = window.ldc.stage.app.roomEdit.objects.find((q) => q.id === i); return { x: o.x, z: o.z, sel: window.ldc.stage.app.roomEdit.sel.has(i) }; }, ob.id);
+    ok(`${view}: Raum 3D – Möbel mit dem Finger gewählt und verschoben`, o2.sel && (o2.x !== ob.ox || o2.z !== ob.oz), JSON.stringify([ob.ox, ob.oz, o2]));
+    await shot('16-raum-moebel-3d');
+    await page.evaluate(() => { window.ldc.stage.app.roomEdit.undo(); window.ldc.stage.app.roomEdit.clear(); });
+  } else ok(`${view}: Raum 3D – Möbel sichtbar`, false);
+  await page.evaluate(() => document.querySelector('#roomWhat button[data-w="lamps"]').click());
   await page.close();
 }
 await browser.close();

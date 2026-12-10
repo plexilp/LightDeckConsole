@@ -160,6 +160,7 @@ export class StageView {
     this.setupCamera();
     this.drawRoom();
     this.drawObjects();
+    this.drawObjSelection3d();
     const sorted = [...fixtures].sort((a, b) => this.toCam([b.x, b.y, b.z])[2] - this.toCam([a.x, a.y, a.z])[2]);
     this.drawTrusses(sorted);
     for (const f of sorted) this.drawBody(f, states.get(f.id));
@@ -580,6 +581,52 @@ export class StageView {
   /** Raum-Editor (roomedit.js), nur im Grundriss und solange der Tab „Raum“ offen ist */
   /** LightDeck Console: mehrere Lampen gewählt (app.isSelected), sonst nur app.selected */
   isSel(id) { return this.app.isSelected ? this.app.isSelected(id) : id === this.app.selected; }
+  /** LightDeck Console: Raum-Editor auch in 3D (Möbel antippen und auf dem Boden verschieben) */
+  roomEdit3d() { const re = this.app.roomEdit; return re && re.active && !this.app.readOnly && this.mode === '3d' ? re : null; }
+  /** sichtbare Flächen eines Möbels (wie in drawObjects) */
+  objFaces(o) {
+    const c = this.camPos;
+    const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, y0 = o.y, y1 = o.y + o.h, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
+    return [
+      { pts: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], ok: c[1] > y1 },
+      { pts: [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]], ok: c[2] > z1 },
+      { pts: [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]], ok: c[2] < z0 },
+      { pts: [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]], ok: c[0] > x1 },
+      { pts: [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]], ok: c[0] < x0 },
+    ].filter((f) => f.ok);
+  }
+  /** vorderstes Möbel unter dem Bildpunkt (Fläche, die am nächsten an der Kamera liegt) */
+  objAt3d(x, y) {
+    let best = null, bd = Infinity;
+    const inside = (pts) => { let r = false; for (let i = 0, j = pts.length - 1; i < pts.length; j = i++) { const [xi, yi] = pts[i], [xj, yj] = pts[j]; if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) r = !r; } return r; };
+    for (const o of this.venue.objects || []) for (const f of this.objFaces(o)) {
+      const sp = this.polyScreen(f.pts); if (sp.length < 3 || !inside(sp)) continue;
+      const d = this.toCam(f.pts.reduce((a, p) => add(a, mul(p, 0.25)), [0, 0, 0]))[2];
+      if (d > 0 && d < bd) { bd = d; best = o; }
+    }
+    return best;
+  }
+  /** Punkt auf der waagerechten Ebene in Höhe h unter dem Bildpunkt (null, wenn die Ebene nicht getroffen wird) */
+  groundAt(x, y, h) {
+    const dir = add(add(this.fwd, mul(this.right, (x - this.W / 2) / this.f)), mul(this.up, -(y - this.H / 2) / this.f));
+    if (Math.abs(dir[1]) < 1e-6) return null;
+    const t = (h - this.camPos[1]) / dir[1];
+    if (t <= 0) return null;
+    return add(this.camPos, mul(dir, t));
+  }
+  drawObjSelection3d() {
+    const re = this.roomEdit3d(); if (!re) return;
+    const { ctx } = this;
+    ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = 2;
+    for (const o of re.selected()) {
+      const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, y0 = o.y, y1 = o.y + o.h, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
+      for (const yy of [y0, y1]) {
+        const sp = this.polyScreen([[x0, yy, z0], [x1, yy, z0], [x1, yy, z1], [x0, yy, z1]]);
+        if (sp.length < 3) continue;
+        ctx.beginPath(); sp.forEach(([px, py], i) => (i ? ctx.lineTo(px, py) : ctx.moveTo(px, py))); ctx.closePath(); ctx.stroke();
+      }
+    }
+  }
   roomEdit() { const re = this.app.roomEdit; return re && re.active && !this.app.readOnly && this.mode === 'plan' ? re : null; }
 
   /**
@@ -645,6 +692,15 @@ export class StageView {
       }
       // Raum bearbeiten: Anfasser vor Lampen, Lampen vor Möbeln
       if (re && !hit && re.pointerDown(this, x, y, ev)) { if (this.app.selected) this.app.select(null); drag = { kind: 'room' }; c.setPointerCapture(ev.pointerId); return; }
+      // LightDeck Console: Möbel in 3D antippen/ziehen (Tab „Möbel & Raum“)
+      const re3 = !hit && this.roomEdit3d();
+      const obj = re3 && this.objAt3d(x, y);
+      if (obj) {
+        if (ev.ctrlKey || ev.metaKey || ev.shiftKey || re3.multi) { re3.toggle(obj.id); if (!re3.sel.has(obj.id)) { drag = null; return; } }
+        else if (!re3.sel.has(obj.id)) re3.select([obj.id]);
+        const h = obj.y + obj.h, g0 = this.groundAt(x, y, h);
+        if (g0) { drag = { kind: 'obj3d', x, y, h, g0, m: re3.beginMove(obj), moved: false }; c.setPointerCapture(ev.pointerId); return; }
+      }
       // LightDeck Console: mehrere Lampen – Strg/⌘+Klick oder Schalter „Mehrere“ fügt hinzu bzw. entfernt
       const addSel = !ro && (ev.ctrlKey || ev.metaKey || !!this.app.multi);
       if (hit && addSel) {
@@ -694,6 +750,10 @@ export class StageView {
         const k = cam.dist / this.f;
         const r = this.right, fw = norm([this.fwd[0], 0, this.fwd[2]]);
         cam.tx -= (r[0] * dx - fw[0] * dy) * k; cam.tz -= (r[2] * dx - fw[2] * dy) * k;
+      } else if (drag.kind === 'obj3d') {
+        const g = this.groundAt(x, y, drag.h);
+        if (g) this.app.roomEdit.applyMove(drag.m, g[0] - drag.g0[0], g[2] - drag.g0[2], { free: ev.altKey, straight: ev.shiftKey });
+        c.style.cursor = 'grabbing';
       } else if (drag.kind === 'planpan') {
         this.planPan(dx, dy);
       } else if (drag.kind === 'band') {
@@ -725,6 +785,7 @@ export class StageView {
         if (touches.size > 0) return;
       }
       if (drag?.kind === 'room') this.app.roomEdit.pointerUp(this);
+      else if (drag?.kind === 'obj3d') this.app.roomEdit.endMove(drag.m);
       else if (drag?.kind === 'band') {
         const b = this.lampBand; this.lampBand = null;
         if (b && (Math.abs(b.x1 - b.x0) > 4 || Math.abs(b.y1 - b.y0) > 4)) {

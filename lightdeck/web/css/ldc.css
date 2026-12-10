@@ -971,3 +971,4 @@ dialog.assist label.aschk { display: inline-flex; flex-direction: row; align-ite
 dialog.assist label.aschk small { margin-left: 2px; }
 dialog.assist .asopt { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 dialog.assist .aslevel { flex-direction: row; }
+.arrangebar[hidden] { display: none; }

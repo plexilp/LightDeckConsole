@@ -48,7 +48,8 @@ export function mountRoom(ctx, getStage) {
     document.querySelectorAll('#viewMode button').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
     $('#camPreset').hidden = mode !== '3d';
     $('#planFit').hidden = mode !== 'plan';
-    $('#stageHint').textContent = mode === '3d' ? 'Ziehen: drehen · Lampe ziehen: verschieben · Strg+Klick: mehrere'
+    $('#stageHint').textContent = mode === '3d' ? (editor.active ? 'Möbel antippen und ziehen: verschieben · Strg+Klick: mehrere · freie Fläche ziehen: drehen'
+      : 'Ziehen: drehen · Lampe ziehen: verschieben · Strg+Klick: mehrere')
       : editor.active ? 'Möbel ziehen · Ecken: Größe · Rahmen: mehrere · R: drehen · Entf: löschen · Strg+Z: zurück'
         : 'Lampe ziehen · Rahmen: mehrere · Umschalt: gerade · Rad/2 Finger: Zoom · rechte Taste/Finger: schieben';
     updateAxisUi();
@@ -59,6 +60,7 @@ export function mountRoom(ctx, getStage) {
     editor.active = what === 'room';
     if (!editor.active) editor.clear(); else clearLamps();
     updateArrange();
+    /* Möbel öffnen im Grundriss (dort auch Größe und Rahmen); verschieben geht auch in 3D */
     if (editor.active) { venueUi.render(); setView('plan'); } else setView(getStage().mode);
   }
   // ---------------------------------------------------------------- Achse sperren, mehrere wählen
@@ -182,8 +184,7 @@ export function mountRoom(ctx, getStage) {
       else if (e.key === 'Escape' && sel.size) { clearLamps(); e.preventDefault(); }
       return;
     }
-    if (getStage().mode !== 'plan') return;
-    if (editor.keydown(e)) e.preventDefault();
+    if (editor.keydown(e)) e.preventDefault();   // Grundriss und 3D
   });
 
   const api_ = {
