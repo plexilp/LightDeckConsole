@@ -82,6 +82,17 @@ const rightClickRetry = async (sel, tries = 5) => {
 };
 /** in einem Schritt suchen und klicken – page.$eval sucht und klickt getrennt; zeichnet die Seite dazwischen neu, geht der Klick ins Leere */
 const clickNow = async (sel) => { const ok = await page.evaluate((x) => { const e = document.querySelector(x); if (!e) return false; e.click(); return true; }, sel); if (!ok) throw new Error('nicht gefunden: ' + sel); };
+/** Szenen-Editor: über „＋ Lampen / Gruppen …“ Lampen bzw. eine Gruppe hinzufügen und übernehmen */
+const addToScene = async ({ fixtures = [], group = null }) => {
+  await clickNow('#scPick');
+  await page.waitForSelector('#scPicker', { timeout: T(3000) });
+  await page.evaluate((fx, g) => {
+    const tick = (sel) => { const c = document.querySelector(sel); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); };
+    if (g !== null) tick(`#scPicker [data-pkg="${g}"]`);
+    for (const f of fx) tick(`#scPicker [data-pkf="${f}"]`);
+    document.querySelector('#pkApply').click();
+  }, fixtures, group);
+};
 const clickRetry = async (sel, tries = 5) => {
   for (let i = 1; ; i++) {
     try { await page.waitForSelector(sel, { timeout: T(3000) }); await page.click(sel); return; } catch (e) {
@@ -657,8 +668,9 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await clickNow('#scNew');
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Testszene', { timeout: T(5000) });
   dialogAnswer = {};
-  const fxId = await page.$eval('#scAddFx', (s) => s.options[1].value);
-  await selectRetry('#scAddFx', fxId, `!!document.querySelector('.scfx[data-fx="${fxId}"] input[type=range]')`);
+  const fxId = String(await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l[0].id)));
+  await addToScene({ fixtures: [fxId] });
+  await page.waitForSelector(`.scfx[data-fx="${fxId}"] input[type=range]`, { timeout: T(5000) });
   await page.$eval(`.scfx[data-fx="${fxId}"] input[type=range]`, (r) => { r.value = '200'; r.dispatchEvent(new Event('input', { bubbles: true })); });
   await sleep(600);
   const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testszene')));
@@ -730,7 +742,7 @@ await step('Einrichten › Szenen: ganze Gruppe hinzufügen, Farbe und Helligkei
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Gruppentest', { timeout: T(10000) });
   dialogAnswer = {};
   const g = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((x) => x.name === 'Links')));
-  await page.select('#scAddGroup', String(g.id));
+  await addToScene({ group: g.id });
   await page.waitForFunction((n) => document.querySelectorAll('.scfx[data-fx]').length === n && document.querySelector('.scgrp'), { timeout: T(5000) }, g.fixtures.length);
   await page.$eval(`.scgrp[data-grp="${g.id}"] .grpcolor`, (e) => { e.value = '#ff0000'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.$eval(`.scgrp[data-grp="${g.id}"] .grplevel`, (e) => { e.value = '255'; e.dispatchEvent(new Event('input', { bubbles: true })); });
@@ -908,7 +920,7 @@ await step('Einrichten › Paletten: Farbe anlegen, ändern, ausprobieren, in ei
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest', { timeout: T(10000) });
   dialogAnswer = {};
   // in einem Schritt (der Editor kann sich nach dem Anlegen noch einmal neu zeichnen)
-  await page.evaluate((v) => { const e = document.querySelector('#scAddFx'); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, String(rgbFx));
+  await addToScene({ fixtures: [rgbFx] });
   await page.waitForSelector(`.scfx[data-fx="${rgbFx}"] select[data-palfx]`, { timeout: T(5000) });
   const palId = await page.evaluate(() => window.ldc.api.call('palette.list').then((l) => l.find((p) => p.name === 'Altarblau').id));
   await page.select(`.scfx[data-fx="${rgbFx}"] select[data-palfx]`, String(palId));
@@ -2243,9 +2255,13 @@ await step('Szenen-Editor: Lampe und Gruppe wieder aus der Szene nehmen (auch im
   await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Entfernen-Test', { timeout: T(5000) });
   // Gruppe hinzufügen, dann eine einzelne Lampe herausnehmen
-  await page.evaluate((v) => { const e = document.querySelector('#scAddGroup'); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, String(g.id));
+  await addToScene({ group: g.id });
   await page.waitForFunction((n) => document.querySelectorAll('#scEdit .scfx').length === n, { timeout: T(5000) }, g.fixtures.length);
   const one = g.fixtures[0];
+  // Hinweis im Editor: Gruppen-Farbe mit Vorrang auf diesen Lampen
+  await page.evaluate((f) => window.ldc.api.call('engine.override.set', { key: 'quick-all', values: [{ fixture: f, channel: 0, value: 50 }] }), one);
+  await page.waitForFunction(() => [...document.querySelectorAll('#scEdit .scsrc.warn')].some((e) => /Vorrang/.test(e.textContent)), { timeout: T(5000) });
+  await page.evaluate(() => window.ldc.api.call('engine.releaseAll'));
   await clickNow(`#scEdit [data-rmfx="${one}"]`);
   await page.waitForFunction((n) => document.querySelectorAll('#scEdit .scfx').length === n, { timeout: T(5000) }, g.fixtures.length - 1);
   const s1 = await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id);

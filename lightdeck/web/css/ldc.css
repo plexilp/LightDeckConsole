@@ -1003,3 +1003,41 @@ dialog.assist .aslevel { flex-direction: row; }
 .scgrp .scgname { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .scgrp .rmgrp, .scfx h4 [data-rmfx] { margin-left: auto; min-width: 34px; min-height: 34px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: #ff9a9a; }
 .scgrp .rmgrp:hover, .scfx h4 [data-rmfx]:hover { background: rgba(255, 90, 90, .12); }
+/* ---- Szenen-Editor (überarbeitet): Vorschau, Gruppen-Karten, kompakte Lampen-Zeilen, Auswahl mit Häkchen ---- */
+.scpreview { display: flex; gap: 3px; flex-wrap: wrap; padding: 8px; border-radius: 10px; background: #07090d; border: 1px solid var(--line); min-height: 34px; align-items: center; }
+.scpreview i { flex: 1 1 18px; max-width: 46px; height: 22px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+.scedit .schead { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
+.scfx { padding: 6px 10px; }
+.scfx .scrow, .scgcard > .scrow { display: grid; grid-template-columns: 40px minmax(120px, 1.4fr) minmax(160px, 2fr) 38px; gap: 6px 10px; align-items: center; }
+.scrow input[type=color] { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: none; padding: 0; overflow: hidden; cursor: pointer; }
+.scrow input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .scrow input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.scrow .nocolor { width: 36px; height: 36px; border-radius: 50%; border: 1px dashed var(--line); }
+.scrow .scname { display: flex; flex-direction: column; min-width: 0; }
+.scrow .scname b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.scrow .scsrc { color: var(--muted); font-size: 11px; line-height: 1.25; }
+.scrow .scsrc.warn { color: #ffcf6a; }
+.scrow .scsrc:empty { display: none; }
+.scrow .lvl { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
+.scrow .lvl input { flex: 1; min-width: 0; accent-color: var(--accent); }
+.scrow .lvl b { min-width: 3.2em; text-align: right; font-size: 12px; }
+.scrow [data-rmfx], .scrow .rmgrp { margin: 0; justify-self: end; }
+.scfx details.more { margin-top: 2px; }
+.scfx details.more .palsel { margin: 4px 0 6px; }
+.scgcard { background: #131826; border: 1px solid #2c3447; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
+.scgcard .scgtoggle { background: none; border: 0; color: var(--text); text-align: left; padding: 4px 0; min-height: 36px; display: flex; gap: 6px; align-items: center; cursor: pointer; min-width: 0; }
+.scgcard .scgtoggle .car { color: var(--muted); width: 1em; }
+.scgcard .scgbody { display: flex; flex-direction: column; gap: 6px; padding-left: 10px; border-left: 2px solid #2c3447; }
+.scgcard .scgbody[hidden] { display: none; }
+.scpicker { border: 1px solid var(--accent); border-radius: 12px; padding: 10px; background: #15130c; display: flex; flex-direction: column; gap: 8px; }
+.scpicker .pkhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.scpicker .pkhead input { flex: 1; min-width: 140px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; min-height: 36px; }
+.scpicker .pkgroups { display: flex; flex-wrap: wrap; gap: 6px; }
+.scpicker .pkg { display: inline-flex; gap: 6px; align-items: center; padding: 6px 10px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); min-height: 36px; }
+.scpicker .pklamps { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 4px 12px; max-height: 40vh; overflow-y: auto; }
+.scpicker .pkl { display: flex; gap: 6px; align-items: center; min-height: 34px; }
+.scpicker .pkl[hidden] { display: none; }
+@media (max-width: 640px) {
+  .scfx .scrow, .scgcard > .scrow { grid-template-columns: 38px minmax(0, 1fr) 38px; }
+  .scrow .lvl { grid-column: 1 / -1; grid-row: 2; }
+}
+.scgcard { align-items: stretch; }
