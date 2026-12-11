@@ -570,6 +570,30 @@ await step('Helligkeit für Lampen (engine.level.set): HTP mit Szenen, mehrere F
   assert.strictEqual((await a.call('engine.level.set', { key: 'x', fixtures: [0], value: 300 })).error.code, 'invalid');
 });
 
+await step('Laufende Szene bearbeiten: niedrigere Werte kommen an (kein „höchster gewinnt“), Lampe herausnehmen wird dunkel; Gruppen der Szene', async () => {
+  await a.call('function.stopAll'); await sleep(300);
+  const s = (await a.call('scene.create', { name: 'LiveEdit', values: [{ fixture: 0, channel: 1, value: 200 }] })).result;
+  const fx = (await a.call('fixture.list')).result.find((f) => f.id === 0);
+  const ch1 = async () => (await a.call('universe.values', { universe: fx.universe })).result.values[fx.address];   // Kanal 1 = Adresse + 1
+  await a.call('function.start', { id: s.id }); await sleep(500);
+  assert.strictEqual(await ch1(), 200, 'läuft');
+  await a.call('scene.values.set', { id: s.id, values: [{ fixture: 0, channel: 1, value: 30 }] }); await sleep(300);
+  assert.strictEqual(await ch1(), 30, 'gesenkt kommt an');
+  await a.call('scene.values.set', { id: s.id, values: [{ fixture: 0, channel: 1, value: 120 }] }); await sleep(300);
+  assert.strictEqual(await ch1(), 120, 'erhöht kommt an');
+  await a.call('scene.values.set', { id: s.id, values: [{ fixture: 0, channel: 1, value: null }] }); await sleep(300);
+  assert.strictEqual(await ch1(), 0, 'herausgenommen: dunkel');
+  assert.deepStrictEqual((await a.call('scene.get', { id: s.id })).result.fixtures, [], 'Lampe nicht mehr in der Szene');
+  // Gruppen der Szene setzen (für die Gruppen-Karten im Editor)
+  const g = (await a.call('group.list')).result[0];
+  if (g) {
+    assert.deepStrictEqual((await a.call('scene.values.set', { id: s.id, values: [], groups: [g.id] })).result.groups, [g.id]);
+    assert.deepStrictEqual((await a.call('scene.get', { id: s.id })).result.groups, [g.id]);
+  }
+  assert.strictEqual((await a.call('scene.values.set', { id: s.id, values: [], groups: [9999] })).error.code, 'invalid', 'unbekannte Gruppe');
+  await a.call('function.stop', { id: s.id }); await a.call('function.delete', { id: s.id }); await sleep(200);
+});
+
 await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szene, Rückgängig', async () => {
   const c = (await a.call('chaser.create', { name: 'Sonntag', steps: [
     { function: 0, note: 'Einzug' }, { function: 1, note: 'Lesung', fadeIn: 1000 }] })).result;

@@ -2568,6 +2568,10 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
                     continue;
                 if (tardis)
                     tardis->enqueueAction(Tardis::SceneUnsetChannelValue, scene->id(), oldVal, QVariant());
+                // LightDeck Console: läuft die Szene, den Kanal in der Ausgabe erst auf 0 setzen – sonst bleibt der alte Wert
+                // stehen, bis die Szene stoppt (unsetValue ändert nur die gespeicherten Werte)
+                if (scene->isRunning())
+                    scene->setValue(SceneValue(scv.fxi, scv.channel, 0), false, false);
                 scene->unsetValue(scv.fxi, scv.channel);
             }
             else
@@ -2580,7 +2584,9 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
                 }
                 if (tardis)
                     tardis->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), oldVal, QVariant::fromValue(scv));
-                scene->setValue(scv);
+                // LightDeck Console: ersetzen statt „höchster gewinnt“ – sonst bleibt bei einer laufenden Szene ein höherer alter
+                // Wert stehen (Farben mischen sich beim Bearbeiten, z. B. Verlauf neu anwenden → am Ende Pink); wie Tardis in QLC+
+                scene->setValue(scv, false, false);
             }
         }
         // LightDeck Console: hat eine Lampe keine Werte mehr, gehört sie nicht mehr zur Szene (QLC+ 5 führt eine eigene

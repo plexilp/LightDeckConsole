@@ -187,9 +187,12 @@ export function mountScenes(ctx) {
     renderPreview();
   }
 
+  let listSeq = 0;   // nur der jüngste Ladevorgang zählt (eine ältere Liste ohne die gerade angelegte Szene würde sie „verlieren“)
   async function loadList(keep = true) {
+    const my = ++listSeq;
     const [list, fx, pal, grp] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => []),
       api.call('group.list').catch(() => [])]);
+    if (my !== listSeq) return;
     scenes = list.filter((f) => f.type === 'Scene');
     palettes = pal; groups = grp;
     fixtures = fx;
