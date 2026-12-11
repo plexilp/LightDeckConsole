@@ -773,9 +773,21 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   assert.deepStrictEqual((await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id)).groups, [big.id], 'Gruppe in der Szene gemerkt');
   // Farbverlauf rot → blau
   await page.evaluate((g) => { const c = document.querySelector(`.scgcard[data-grp="${g}"]`); c.querySelector('[data-ga]').value = '#ff0000'; c.querySelector('[data-gb]').value = '#0000ff'; }, big.id);
+  await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, 'dmxup');
   await clickNow(`#scEdit [data-gapply="${big.id}"]`);
   const cols = await page.evaluate((ids) => ids.map((id) => document.querySelector(`.scfx[data-fx="${id}"] .fxcolor`)?.value).filter(Boolean), big.fixtures);
   assert.ok(cols.length >= 2 && cols[0] === '#ff0000' && cols[cols.length - 1] === '#0000ff' && new Set(cols).size >= 2, 'Verlauf: ' + cols.join(' '));
+  // DMX absteigend: höchste Adresse bekommt die Startfarbe
+  const byAddr = await page.evaluate((ids) => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => ids.includes(f.id)).sort((a, b) => (a.universe - b.universe) || (a.address - b.address)).map((f) => f.id)), big.fixtures);
+  const colOf = (id) => page.$eval(`.scfx[data-fx="${id}"] .fxcolor`, (e) => e.value);
+  await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, 'dmxdown');
+  await clickNow(`#scEdit [data-gapply="${big.id}"]`);
+  assert.deepStrictEqual([await colOf(byAddr[byAddr.length - 1]), await colOf(byAddr[0])], ['#ff0000', '#0000ff'], 'DMX absteigend');
+  // rechts → links ist genau umgekehrt zu links → rechts
+  const run = async (dir) => { await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, dir); await clickNow(`#scEdit [data-gapply="${big.id}"]`); return Promise.all(byAddr.map(colOf)); };
+  const lr = await run('lr'), rl = await run('rl');
+  const inv = (c) => c === '#ff0000' ? '#0000ff' : c === '#0000ff' ? '#ff0000' : null;
+  assert.ok(lr.some((c, i) => inv(c) && rl[i] === inv(c)), 'links/rechts gespiegelt: ' + lr.join(' ') + ' | ' + rl.join(' '));
   // große Farbauswahl: Farbpunkt antippen → Auswahl, Farbe wählen
   await clickNow(`#scEdit .scgcard[data-grp="${big.id}"] .grpcolor`);
   await page.waitForSelector('.colorpop:not([hidden]) .cpgrid.big .cpsw', { timeout: T(3000) });

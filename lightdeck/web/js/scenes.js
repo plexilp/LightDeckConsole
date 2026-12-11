@@ -59,6 +59,30 @@ export function mountScenes(ctx) {
   // ---------------------------------------------------------------- Aufbau des Editors (Gruppen-Karten, kompakte Lampen-Zeilen)
   const openGroups = new Set();   // aufgeklappte Gruppen-Karten (bleiben beim Neuzeichnen offen)
   const pkTouched = new Map();    // in der Auswahl selbst angeklickte Gruppen → an/aus
+  // Richtung des Farbverlaufs: nach der Anordnung der Gruppe (Raster für RGB-Muster) oder nach DMX-Adresse
+  const GRAD_DIRS = { lr: 'links → rechts', rl: 'rechts → links', tb: 'oben → unten', bt: 'unten → oben', dmxup: 'DMX-Adresse aufsteigend', dmxdown: 'DMX-Adresse absteigend' };
+  const gradDir = () => (GRAD_DIRS[localStorage.getItem('ldc.gradDir')] ? localStorage.getItem('ldc.gradDir') : 'lr');
+  /** Anteil 0…1 je Lampe für den Verlauf: Raster-Position (gleiche Spalte/Reihe = gleiche Farbe) bzw. Rang der DMX-Adresse */
+  function gradPositions(g, ids, dir) {
+    const out = new Map();
+    if (dir === 'dmxup' || dir === 'dmxdown') {
+      const sorted = [...ids].sort((a, b) => { const fa = fixtures.find((f) => f.id === a), fb = fixtures.find((f) => f.id === b); return (fa.universe - fb.universe) || (fa.address - fb.address); });
+      if (dir === 'dmxdown') sorted.reverse();
+      sorted.forEach((id, i) => out.set(id, sorted.length > 1 ? i / (sorted.length - 1) : 0));
+      return out;
+    }
+    const axis = dir === 'lr' || dir === 'rl' ? 0 : 1;
+    const pos = new Map();
+    for (const id of ids) { const cells = (g.grid || []).filter((c) => c[2] === id); if (cells.length) pos.set(id, cells.reduce((s2, c) => s2 + c[axis], 0) / cells.length); }
+    const vals = [...pos.values()], min = Math.min(...vals), max = Math.max(...vals);
+    ids.forEach((id, i) => {
+      // ohne Platz im Raster (oder alle gleich): nach Reihenfolge in der Gruppe
+      let t = pos.has(id) && max > min ? (pos.get(id) - min) / (max - min) : (ids.length > 1 ? i / (ids.length - 1) : 0);
+      if (dir === 'rl' || dir === 'bt') t = 1 - t;
+      out.set(id, t);
+    });
+    return out;
+  }
   /** eine Lampe als kompakte Zeile: Farbpunkt, Name, Helligkeit, ✕ – Kanäle und Palette aufklappbar */
   function lampRow(fxId, vals) {
     const fx = fixtures.find((f) => f.id === fxId); if (!fx) return '';
@@ -99,6 +123,7 @@ export function mountScenes(ctx) {
           <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="Alle Lampen dieser Gruppe aus der Szene nehmen" aria-label="Gruppe ${esc(g.name)} aus der Szene nehmen">✕</button></div>
         ${cols.some((c) => c.hasColor) && ids.length > 1 ? `<div class="scgrad"><span class="muted small">Farbverlauf über die Gruppe:</span>
           <input type="color" data-pop data-ga value="#ff0000" aria-label="Verlauf von"> → <input type="color" data-pop data-gb value="#0040ff" aria-label="Verlauf bis">
+          <select data-gdir aria-label="Richtung des Verlaufs">${Object.entries(GRAD_DIRS).map(([k, v]) => `<option value="${k}" ${k === gradDir() ? 'selected' : ''}>${v}</option>`).join('')}</select>
           <label class="chk"><input type="checkbox" data-grain> Regenbogen</label><button type="button" data-gapply="${g.id}">🌈 Verlauf anwenden</button></div>` : ''}
         <div class="scgbody" ${open ? '' : 'hidden'}>${ids.map((id) => lampRow(id, byFx.get(id))).join('')}</div></section>`);
     }
@@ -390,11 +415,13 @@ export function mountScenes(ctx) {
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
       const ids = g.fixtures.filter((id) => inScene.has(id) && box.querySelector(`.scfx[data-fx="${id}"] .fxcolor`));
       const a = card.querySelector('[data-ga]').value, b = card.querySelector('[data-gb]').value, rainbow = card.querySelector('[data-grain]').checked;
+      const dir = card.querySelector('[data-gdir]')?.value || 'lr'; localStorage.setItem('ldc.gradDir', dir);
+      const tOf = gradPositions(g, ids, dir);
       const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
       const hex = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
       const hsl = (h) => { const f = (n) => { const k = (n + h / 30) % 12; return 255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return hex([f(0), f(8), f(4)]); };
       ids.forEach((id, i) => {
-        const t2 = ids.length > 1 ? i / (ids.length - 1) : 0;
+        const t2 = tOf.get(id) ?? 0;
         const c = rainbow ? hsl(Math.round(t2 * 300)) : hex(rgb(a).map((x, k) => x + (rgb(b)[k] - x) * t2));
         const sec = box.querySelector(`.scfx[data-fx="${id}"]`); sec.querySelector('.fxcolor').value = c;
         const l = sec.querySelector('.fxlevel'), gl = card.querySelector('.grplevel'); if (l && gl && Number(l.value) === 0) l.value = gl.value === '0' ? 255 : gl.value;
