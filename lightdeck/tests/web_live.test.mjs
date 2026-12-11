@@ -753,6 +753,51 @@ await step('Einrichten › Szenen: ganze Gruppe hinzufügen, Farbe und Helligkei
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht), Farbverlauf über die Gruppe, große Farbauswahl mit „zuletzt“ und „＋ In die Palette“', async () => {
+  // nur Gruppen mit Farb-Lampen (Verlauf und Farbpunkt gibt es nur dort)
+  const gl = await page.evaluate(async () => {
+    const rgb = new Set(window.ldc.st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'blue')).map((f) => f.qlcId));
+    return (await window.ldc.api.call('group.list')).filter((g) => g.fixtures.length && g.fixtures.every((id) => rgb.has(id)));
+  });
+  // große Gruppe, die eine kleinere ganz enthält
+  const big = gl.filter((g) => gl.some((o) => o !== g && o.fixtures.length < g.fixtures.length && o.fixtures.every((id) => g.fixtures.includes(id)))).sort((a, b) => b.fixtures.length - a.fixtures.length)[0];
+  assert.ok(big, 'Gruppe mit Untergruppe');
+  const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Verlauf-Test' }));
+  await subnav('scenes');
+  await page.waitForFunction((n) => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith(n)), { timeout: T(8000) }, 'Verlauf-Test');
+  await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Verlauf-Test', { timeout: T(5000) });
+  await addToScene({ group: big.id });
+  await page.waitForSelector(`#scEdit .scgcard[data-grp="${big.id}"]`, { timeout: T(5000) });
+  assert.strictEqual(await page.$$eval('#scEdit .scgcard', (l) => l.length), 1, 'nur die große Gruppe als Karte');
+  assert.deepStrictEqual((await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id)).groups, [big.id], 'Gruppe in der Szene gemerkt');
+  // Farbverlauf rot → blau
+  await page.evaluate((g) => { const c = document.querySelector(`.scgcard[data-grp="${g}"]`); c.querySelector('[data-ga]').value = '#ff0000'; c.querySelector('[data-gb]').value = '#0000ff'; }, big.id);
+  await clickNow(`#scEdit [data-gapply="${big.id}"]`);
+  const cols = await page.evaluate((ids) => ids.map((id) => document.querySelector(`.scfx[data-fx="${id}"] .fxcolor`)?.value).filter(Boolean), big.fixtures);
+  assert.ok(cols.length >= 2 && cols[0] === '#ff0000' && cols[cols.length - 1] === '#0000ff' && new Set(cols).size >= 2, 'Verlauf: ' + cols.join(' '));
+  // große Farbauswahl: Farbpunkt antippen → Auswahl, Farbe wählen
+  await clickNow(`#scEdit .scgcard[data-grp="${big.id}"] .grpcolor`);
+  await page.waitForSelector('.colorpop:not([hidden]) .cpgrid.big .cpsw', { timeout: T(3000) });
+  assert.ok(await page.$$eval('.colorpop .cpgrid.big .cpsw', (l) => l.length) >= 60, 'große Palette');
+  const pick = await page.$eval('.colorpop .cpgrid.big .cpsw:nth-child(5)', (b) => b.dataset.c);
+  await clickNow('.colorpop .cpgrid.big .cpsw:nth-child(5)');
+  assert.strictEqual(await page.$eval(`.scgcard[data-grp="${big.id}"] .grpcolor`, (e) => e.value), pick);
+  assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ldc.recentColors'))[0]), pick, 'zuletzt benutzt');
+  // ＋ In die Palette
+  await clickNow(`#scEdit .scgcard[data-grp="${big.id}"] .grpcolor`);
+  await page.waitForSelector('.colorpop:not([hidden]) [data-save]', { timeout: T(3000) });
+  dialogAnswer = { prompt: 'Testfarbe' };
+  await clickNow('.colorpop [data-save]');
+  await page.waitForFunction(() => window.ldc.api.call('palette.list').then((l) => l.some((p) => p.name === 'Testfarbe')), { timeout: T(5000), polling: 300 });
+  dialogAnswer = {};
+  await page.waitForFunction((c) => [...document.querySelectorAll('.colorpop .cpsw')].some((b) => b.title === 'Testfarbe' && b.dataset.c === c), { timeout: T(3000) }, pick);
+  await page.keyboard.press('Escape');
+  const pal = await page.evaluate(() => window.ldc.api.call('palette.list').then((l) => l.find((p) => p.name === 'Testfarbe')));
+  await page.evaluate((a, b) => Promise.all([window.ldc.api.call('function.delete', { id: a }), window.ldc.api.call('palette.delete', { id: b })]), sc.id, pal.id);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('groups');

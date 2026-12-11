@@ -5,6 +5,7 @@ import { colorValues } from '../sim/functions.js';
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
+import { mountColorPop } from './colorpop.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -22,6 +23,8 @@ export function mountScenes(ctx) {
   let palettes = [];     // palette.list
   let groups = [];       // group.list
   const box = $('#setupScenes');
+  // große Farbauswahl (zuletzt benutzt, eigene Farben, ＋ in die Palette) für alle Farbpunkte im Editor
+  mountColorPop({ api, esc, banner, root: box, canSave: () => api.can?.('technician') ?? true });
 
   box.innerHTML = `
     <div class="row"><button id="scNew" class="primary">＋ Neue Szene</button><button id="scGen">✨ Generator …</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
@@ -55,12 +58,13 @@ export function mountScenes(ctx) {
 
   // ---------------------------------------------------------------- Aufbau des Editors (Gruppen-Karten, kompakte Lampen-Zeilen)
   const openGroups = new Set();   // aufgeklappte Gruppen-Karten (bleiben beim Neuzeichnen offen)
+  const pkTouched = new Map();    // in der Auswahl selbst angeklickte Gruppen → an/aus
   /** eine Lampe als kompakte Zeile: Farbpunkt, Name, Helligkeit, ✕ – Kanäle und Palette aufklappbar */
   function lampRow(fxId, vals) {
     const fx = fixtures.find((f) => f.id === fxId); if (!fx) return '';
     const sf = simFx(fx), col = colorOf(sf, vals), quick = sf && (col.hasColor || col.hasDimmer);
     return `<section class="scfx" data-fx="${fxId}">
-      <div class="scrow">${col.hasColor ? `<input type="color" class="fxcolor" value="${col.hex}" aria-label="Farbe ${esc(fx.name)}">` : '<span class="nocolor" title="ohne Farbe"></span>'}
+      <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="fxcolor" value="${col.hex}" aria-label="Farbe ${esc(fx.name)}">` : '<span class="nocolor" title="ohne Farbe"></span>'}
         <span class="scname"><b>${esc(fx.name)}</b> <small class="muted">U${fx.universe}·${fx.address}</small><small class="scsrc" data-src="${fxId}"></small></span>
         ${quick ? `<label class="lvl" title="Helligkeit"><input type="range" class="fxlevel" min="0" max="255" value="${col.level}" aria-label="Helligkeit ${esc(fx.name)}"><b>${Math.round(col.level / 2.55)} %</b></label>` : '<span></span>'}
         <button type="button" data-rmfx="${fxId}" title="Lampe aus der Szene nehmen" aria-label="${esc(fx.name)} aus der Szene nehmen">✕</button></div>
@@ -72,14 +76,16 @@ export function mountScenes(ctx) {
   }
   /** Gruppen-Karten (jede Lampe nur in der ersten passenden Gruppe) und „Einzelne Lampen“ */
   function lampsHtml(byFx) {
-    // jede Lampe in die kleinste (genaueste) Gruppe, die sie enthält – z. B. „Links“ statt „Alle Lampen“
+    // Gruppen, die der Szene hinzugefügt wurden, zuerst – ihre Lampen bleiben bei ihnen (auch wenn kleinere Gruppen sie
+    // ebenfalls enthalten); übrige Lampen in die kleinste (genaueste) Gruppe, die sie enthält
+    const added = (current.groups || []).map((id) => groups.find((g) => g.id === id)).filter(Boolean);
     const home = new Map();
     for (const id of byFx.keys()) {
-      const g = groups.filter((x) => x.fixtures.includes(id)).sort((a, b) => a.fixtures.length - b.fixtures.length)[0];
+      const g = added.find((x) => x.fixtures.includes(id)) || groups.filter((x) => x.fixtures.includes(id)).sort((a, b) => a.fixtures.length - b.fixtures.length)[0];
       if (g) home.set(id, g.id);
     }
     const shown = new Set(), cards = [];
-    for (const g of groups) {
+    for (const g of [...added, ...groups.filter((x) => !added.includes(x))]) {
       const ids = g.fixtures.filter((id) => byFx.has(id) && home.get(id) === g.id); if (!ids.length) continue;
       ids.forEach((id) => shown.add(id));
       // Farbe/Helligkeit der Gruppe: von der ersten Lampe, die Farbe kann (sonst der ersten)
@@ -87,10 +93,13 @@ export function mountScenes(ctx) {
       const col = cols.find((c) => c.hasColor) || cols[0];
       const open = openGroups.has(g.id);
       cards.push(`<section class="scgrp scgcard" data-grp="${g.id}">
-        <div class="scrow">${col.hasColor ? `<input type="color" class="grpcolor" value="${col.hex}" aria-label="Farbe Gruppe ${esc(g.name)}">` : '<span class="nocolor"></span>'}
+        <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" aria-label="Farbe Gruppe ${esc(g.name)}">` : '<span class="nocolor"></span>'}
           <button type="button" class="scgtoggle" data-gtoggle="${g.id}" aria-expanded="${open}"><span class="car">${open ? '▾' : '▸'}</span> <b>${esc(g.name)}</b> <small class="muted">${ids.length} ${ids.length === 1 ? 'Lampe' : 'Lampen'}</small></button>
           <label class="lvl" title="Helligkeit für alle"><input type="range" class="grplevel" min="0" max="255" value="${col.level}" aria-label="Helligkeit Gruppe ${esc(g.name)}"><b>${Math.round(col.level / 2.55)} %</b></label>
           <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="Alle Lampen dieser Gruppe aus der Szene nehmen" aria-label="Gruppe ${esc(g.name)} aus der Szene nehmen">✕</button></div>
+        ${cols.some((c) => c.hasColor) && ids.length > 1 ? `<div class="scgrad"><span class="muted small">Farbverlauf über die Gruppe:</span>
+          <input type="color" data-pop data-ga value="#ff0000" aria-label="Verlauf von"> → <input type="color" data-pop data-gb value="#0040ff" aria-label="Verlauf bis">
+          <label class="chk"><input type="checkbox" data-grain> Regenbogen</label><button type="button" data-gapply="${g.id}">🌈 Verlauf anwenden</button></div>` : ''}
         <div class="scgbody" ${open ? '' : 'hidden'}>${ids.map((id) => lampRow(id, byFx.get(id))).join('')}</div></section>`);
     }
     const single = [...byFx.keys()].filter((id) => !shown.has(id));
@@ -167,9 +176,12 @@ export function mountScenes(ctx) {
     else if (current && !scenes.some((s) => s.id === current.id)) { current = null; renderEdit(); }
   }
 
+  let openSeq = 0;   // nur die zuletzt angeforderte Szene anzeigen (eine ältere Antwort darf sie nicht überschreiben)
   async function open(id) {
+    const my = ++openSeq;
     try {
       const sc = await api.call('scene.get', { id });
+      if (my !== openSeq) return;
       // eine Antwort, die älter ist als der inzwischen angezeigte Stand (eigene Änderung dazwischen), nicht übernehmen
       if (!(current && current.id === sc.id && Number.isInteger(current.rev) && sc.rev < current.rev)) current = sc;
       const d = drafts.get(current.id); if (d?.size) patchLocal(current, [...d.values()]);
@@ -229,6 +241,12 @@ export function mountScenes(ctx) {
     }
     current = await api.call('scene.values.set', { id: current.id, ...(withRev ? { rev: current.rev } : {}), values });
     return current;
+  }
+  /** Werte und (optional) Gruppenliste der Szene in einem Schritt; im Blind-Modus nur die Werte vormerken, Gruppen sofort */
+  async function saveScene(values, groupList) {
+    if (blind || groupList === undefined) { if (values.length) await setVals(values); }
+    else { current = await api.call('scene.values.set', { id: current.id, values, groups: groupList }); return; }
+    if (groupList !== undefined) { const r = await api.call('scene.values.set', { id: current.id, values: [], groups: groupList }); current.groups = r.groups; current.rev = r.rev; }
   }
   async function applyDrafts(ids) {
     let n = 0;
@@ -342,6 +360,7 @@ export function mountScenes(ctx) {
     }
     // Auswahl „Lampen und Gruppen“: Gruppe an/aus = alle ihre Lampen
     if (e.target.dataset.pkg !== undefined) {
+      pkTouched.set(Number(e.target.dataset.pkg), e.target.checked);   // selbst angeklickt (nicht nur mit angehakt)
       const g = groups.find((x) => x.id === Number(e.target.dataset.pkg));
       for (const id of g?.fixtures || []) { const c = box.querySelector(`#scPicker [data-pkf="${id}"]`); if (c) c.checked = e.target.checked; }
       pickerSync(); return;
@@ -359,11 +378,31 @@ export function mountScenes(ctx) {
     }
     if (t.id === 'scPick' && current) {
       const old = box.querySelector('#scPicker'); if (old) { old.remove(); return; }
+      pkTouched.clear();
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
       t.closest('.row').insertAdjacentHTML('afterend', pickerHtml(inScene));
       pickerSync(); box.querySelector('#pkSearch')?.focus(); return;
     }
     if (t.id === 'pkCancel') { box.querySelector('#scPicker')?.remove(); return; }
+    const ga = t.closest('[data-gapply]');
+    if (ga && current) {   // Farbverlauf über die Lampen der Gruppe (Reihenfolge wie in der Gruppe), Helligkeit wie die Karte
+      const card = ga.closest('.scgcard'), g = groups.find((x) => x.id === Number(ga.dataset.gapply)); if (!g) return;
+      const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
+      const ids = g.fixtures.filter((id) => inScene.has(id) && box.querySelector(`.scfx[data-fx="${id}"] .fxcolor`));
+      const a = card.querySelector('[data-ga]').value, b = card.querySelector('[data-gb]').value, rainbow = card.querySelector('[data-grain]').checked;
+      const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+      const hex = (c) => '#' + c.map((x) => Math.round(x).toString(16).padStart(2, '0')).join('');
+      const hsl = (h) => { const f = (n) => { const k = (n + h / 30) % 12; return 255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return hex([f(0), f(8), f(4)]); };
+      ids.forEach((id, i) => {
+        const t2 = ids.length > 1 ? i / (ids.length - 1) : 0;
+        const c = rainbow ? hsl(Math.round(t2 * 300)) : hex(rgb(a).map((x, k) => x + (rgb(b)[k] - x) * t2));
+        const sec = box.querySelector(`.scfx[data-fx="${id}"]`); sec.querySelector('.fxcolor').value = c;
+        const l = sec.querySelector('.fxlevel'), gl = card.querySelector('.grplevel'); if (l && gl && Number(l.value) === 0) l.value = gl.value === '0' ? 255 : gl.value;
+        applyQuick(sec);
+      });
+      renderPreview();
+      return;
+    }
     if (t.id === 'pkApply' && current) {
       const on = new Set([...box.querySelectorAll('#scPicker [data-pkf]:checked')].map((i) => Number(i.dataset.pkf)));
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
@@ -373,8 +412,12 @@ export function mountScenes(ctx) {
         if (!on.has(fx.id) && inScene.has(fx.id)) for (let ch = 0; ch < fx.channels; ch++) values.push({ fixture: fx.id, channel: ch, value: null });
       }
       box.querySelector('#scPicker')?.remove();
-      if (!values.length) return;
-      try { await flush(); await setVals(values); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      // Gruppen der Szene: bisherige (sofern noch Lampen drin und nicht abgewählt) plus selbst angehakte
+      const keep = (current.groups || []).filter((gid) => pkTouched.get(gid) !== false && (groups.find((g) => g.id === gid)?.fixtures || []).some((id) => on.has(id)));
+      const groupList = [...keep, ...[...pkTouched].filter(([gid, v]) => v && !keep.includes(gid)).map(([gid]) => gid)];
+      const sameGroups = JSON.stringify(groupList) === JSON.stringify(current.groups || []);
+      if (!values.length && sameGroups) return;
+      try { await flush(); await saveScene(values, sameGroups ? undefined : groupList); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     if (t.closest('#scList button[data-id]')) { await flush(); open(Number(t.closest('button').dataset.id)); return; }
@@ -426,7 +469,7 @@ export function mountScenes(ctx) {
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
       const values = [];
       for (const id of g.fixtures) { const fx = fixtures.find((f) => f.id === id); if (fx && inScene.has(id)) for (let ch = 0; ch < fx.channels; ch++) values.push({ fixture: id, channel: ch, value: null }); }
-      try { await flush(); await setVals(values); renderEdit(); banner(`Gruppe „${g.name}“ aus der Szene genommen (Rückgängig über ☰).`); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
+      try { await flush(); await saveScene(values, (current.groups || []).filter((x) => x !== g.id)); renderEdit(); banner(`Gruppe „${g.name}“ aus der Szene genommen (Rückgängig über ☰).`); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     const rm = t.closest('button[data-rmfx]')?.dataset.rmfx;

@@ -1041,3 +1041,29 @@ dialog.assist .aslevel { flex-direction: row; }
   .scrow .lvl { grid-column: 1 / -1; grid-row: 2; }
 }
 .scgcard { align-items: stretch; }
+/* Farbauswahl (große Palette, zuletzt benutzt, eigene Farben) */
+.colorpop { position: fixed; z-index: 200; background: #12161f; border: 1px solid #2c3447; border-radius: 14px; padding: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.6);
+  display: flex; flex-direction: column; gap: 6px; max-height: min(78vh, 560px); overflow-y: auto; }
+.colorpop[hidden] { display: none; }
+.colorpop .cphead { display: flex; align-items: center; gap: 8px; }
+.colorpop .cpcur { width: 28px; height: 28px; border-radius: 50%; background: var(--c); border: 1px solid #0006; }
+.colorpop .cpx { background: none; border: 1px solid var(--line); border-radius: 10px; min-width: 36px; min-height: 36px; color: var(--muted); }
+.colorpop .cpgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 5px; align-items: center; }
+.colorpop .cpgrid.big { grid-template-columns: repeat(12, 1fr); gap: 3px; }
+.colorpop .cpsw { aspect-ratio: 1; min-height: 26px; border-radius: 8px; border: 1px solid rgba(0,0,0,.4); background: var(--c); padding: 0; cursor: pointer; }
+.colorpop .cpgrid.big .cpsw { border-radius: 5px; min-height: 22px; }
+.colorpop .cpsw.on { outline: 2px solid #fff; outline-offset: 1px; }
+.colorpop .cpadd { grid-column: span 4; min-height: 30px; border-radius: 8px; border: 1px dashed var(--line); background: transparent; color: var(--text); font-size: 12px; }
+.colorpop .cpfoot button { width: 100%; min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+@media (pointer: coarse) { .colorpop .cpgrid.big .cpsw { min-height: 26px; } }
+/* Szenen-Editor: Farbverlauf je Gruppe */
+.scgcard .scgrad { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 2px 0 4px 50px; }
+.scgcard .scgrad input[type=color] { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; padding: 0; background: none; overflow: hidden; }
+.scgcard .scgrad input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .scgcard .scgrad input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.scgcard .scgrad button { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 4px 12px; }
+.scgcard .scgrad .chk { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+@media (max-width: 640px) { .scgcard .scgrad { padding-left: 0; } }
+.colorpop .cpsw { min-width: 0; padding: 0; }
+.colorpop .cpgrid.big { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.colorpop .cphead .grow { flex: 1; }
+.colorpop .cpgrid > .muted { grid-column: span 3; }

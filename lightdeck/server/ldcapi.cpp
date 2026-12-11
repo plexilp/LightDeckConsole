@@ -2499,9 +2499,12 @@ QJsonObject LdcApi::sceneJson(const Function *f) const
     QJsonArray fixtures;
     for (quint32 id : scene->fixtures())
         fixtures.append(qint64(id));
+    QJsonArray groups;   // LightDeck Console: Gruppen, die der Szene hinzugefügt wurden (für die Gruppen-Karten im Editor)
+    for (quint32 id : scene->fixtureGroups())
+        groups.append(qint64(id));
     return QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "rev", qint64(m_rev.value(f->id())) },
                         { "fadeIn", qint64(f->fadeInSpeed()) }, { "fadeOut", qint64(f->fadeOutSpeed()) },
-                        { "fixtures", fixtures }, { "values", values } };
+                        { "fixtures", fixtures }, { "groups", groups }, { "values", values } };
 }
 
 bool LdcApi::checkRev(const QJsonObject &params, quint32 id, QString &errCode, QString &errMsg) const
@@ -2667,8 +2670,38 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         QList<QPair<SceneValue, bool>> vals;
         if (!readValues(params.value("values").toArray(), vals))
             return QJsonValue();
+        // LightDeck Console: optional "groups" – Gruppenliste der Szene ersetzen (Reihenfolge wie angegeben)
+        QList<quint32> newGroups;
+        const bool setGroups = params.contains("groups");
+        if (setGroups)
+        {
+            for (const QJsonValue &v : params.value("groups").toArray())
+            {
+                const quint32 gid = quint32(v.toInteger(-1));
+                if (m_doc->fixtureGroup(gid) == nullptr)
+                    return fail("invalid", QString("Gruppe %1 gibt es nicht").arg(v.toInteger(-1)));
+                if (!newGroups.contains(gid))
+                    newGroups.append(gid);
+            }
+        }
         TardisGroup undoStep;
         applyValues(scene, vals);
+        if (setGroups)
+        {
+            for (quint32 gid : scene->fixtureGroups())
+                if (!newGroups.contains(gid))
+                {
+                    if (tardis) tardis->enqueueAction(Tardis::SceneRemoveFixtureGroup, scene->id(), gid, gid);
+                    scene->removeFixtureGroup(gid);
+                }
+            for (quint32 gid : newGroups)
+                if (!scene->fixtureGroups().contains(gid))
+                {
+                    if (tardis) tardis->enqueueAction(Tardis::SceneAddFixtureGroup, scene->id(), gid, gid);
+                    scene->addFixtureGroup(gid);
+                }
+            m_doc->setModified();
+        }
         return sceneJson(scene);
     }
     if (method == "scene.capture")
