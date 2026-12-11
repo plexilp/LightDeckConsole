@@ -255,6 +255,37 @@ function fillPlaces(l, page, step = freeStep()) {
   }
   return place;
 }
+/**
+ * Element an eine andere Stelle setzen: vor/hinter ein anderes Element bzw. direkt unter eine Überschrift.
+ * Normale Seite: Reihenfolge ändern. Frei angeordnete Seite: Position ändern – das Element kommt an die Stelle, alles
+ * dahinter (gleiche Zeile rechts davon und alle Zeilen darunter) rückt nach unten. So stimmt auch die Leserichtung am Handy.
+ */
+function relocate(it, to, after) {
+  const l = curLayout(), pg = curPage(); if (!l || !pg || !to || to === it) return false;
+  if (!isFreePage()) {
+    pg.items.splice(pg.items.indexOf(it), 1);
+    pg.items.splice(pg.items.indexOf(to) + (after ? 1 : 0), 0, it);
+    return true;
+  }
+  const place = fillPlaces(l, pg), me = place[it.id]; if (!me || !place[to.id]) return false;
+  const [w, h] = [me[2], me[3]];
+  // „hinter X“ = „vor dem nächsten Element in Leserichtung“; gibt es keins, ganz unten anfügen
+  const order = pg.items.filter((x) => x !== it).sort(byPlace(place));
+  const before = after ? order[order.indexOf(to) + 1] : to;
+  let row, col;
+  if (before) { [col, row] = place[before.id]; }
+  else { row = Math.max(0, ...order.map((x) => place[x.id][1] + place[x.id][3])) + 2; col = 1; }
+  col = Math.max(1, Math.min(FREE_COLS - w + 1, col));
+  delete place[it.id];
+  const ids = new Set(pg.items.map((x) => x.id));
+  for (const [id, p] of Object.entries(place)) if (ids.has(id) && (p[1] > row || (p[1] === row && p[0] >= col))) place[id] = [p[0], p[1] + h + 1, p[2], p[3]];
+  place[it.id] = [col, row, w, h];
+  l.place = place;
+  return true;
+}
+/** Elemente der Seite in der Reihenfolge, wie man sie liest (frei: nach Position) */
+const readingOrder = () => { const pg = curPage(); if (!pg) return []; return isFreePage() ? [...pg.items].sort(byPlace(fillPlaces(curLayout(), pg))) : pg.items; };
+
 /** jetzige Anordnung (normales Raster) ausmessen und als freie Positionen übernehmen – beim Umschalten sieht alles gleich aus */
 function measurePlaces(l, page) {
   const box = $('#pads'), br = box.getBoundingClientRect(), cs = getComputedStyle(box), step = freeStep();
@@ -422,6 +453,8 @@ function buildPads() {
   padsSig = sig;
   box.innerHTML = html;
   box.classList.toggle('free', free);
+  // Seiten mit Überschriften: nicht dicht auffüllen – sonst rutschen Kacheln in Lücken über ihre Überschrift
+  box.classList.toggle('sections', items.some((it) => it.type === 'label'));
   if (free) {
     // frei angeordnet: jede Stelle fest; fehlende Positionen unten anfügen (beim Bearbeiten gleich merken)
     const l = curLayout(), step = freeStep(), place = fillPlaces(l, curPage(), step);
@@ -1048,15 +1081,72 @@ window.addEventListener('pointercancel', disarm);
 $('#pads').addEventListener('touchmove', (e) => { if (arrange?.touch && e.cancelable) e.preventDefault(); }, { passive: false });
 function arrangeTarget(x, y) {
   arrange.el.style.visibility = 'hidden';
-  const t = document.elementFromPoint(x, y)?.closest('#pads .pad, #pads .plabel');
+  const hitEl = document.elementFromPoint(x, y);
   arrange.el.style.visibility = '';
-  return t && t !== arrange.el ? t : null;
+  const t = hitEl?.closest('#pads .pad, #pads .plabel');
+  if (t && t !== arrange.el) return t;
+  // in einer Lücke oder unter der letzten Kachel: die nächstgelegene nehmen (sonst lässt sich dort nichts ablegen)
+  if (!hitEl?.closest('#pads')) {
+    // knapp neben der Kachelfläche (z. B. über der Master-Leiste am Handy): trotzdem die nächste Kachel
+    const pr = $('#pads').getBoundingClientRect();
+    if (x < pr.left - 40 || x > pr.right + 40 || y < pr.top - 150 || y > pr.bottom + 150) return null;
+  }
+  let best = null, bd = Infinity;
+  for (const el of document.querySelectorAll('#pads .pad[data-item], #pads .plabel[data-item]')) {
+    if (el === arrange.el) continue;
+    const r = el.getBoundingClientRect();
+    const d = Math.hypot(Math.max(r.left - x, 0, x - r.right), Math.max(r.top - y, 0, y - r.bottom));
+    if (d < bd) { bd = d; best = el; }
+  }
+  return best;
+}
+// beim Ziehen am oberen/unteren Rand automatisch scrollen (am Handy kann man währenddessen nicht wischen)
+function scrollerOf(el) {
+  for (let n = el?.parentElement; n && n !== document.body; n = n.parentElement) {
+    const oy = getComputedStyle(n).overflowY;
+    if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 2) return n;
+  }
+  return document.scrollingElement || document.documentElement;
+}
+/** sichtbarer Bereich ohne fest stehende Leisten (Kopf, Bearbeiten-Leiste, Master und Bereiche unten am Handy) */
+function visibleEdges() {
+  let top = 0, bottom = innerHeight;
+  for (const el of document.querySelectorAll('body *')) {
+    const pos = getComputedStyle(el).position; if (pos !== 'fixed' && pos !== 'sticky') continue;
+    const r = el.getBoundingClientRect(); if (!r.height || r.height > innerHeight * 0.5 || el.closest('#pads')) continue;
+    if (r.top > innerHeight * 0.5) bottom = Math.min(bottom, r.top);
+    else if (r.bottom < innerHeight * 0.5) top = Math.max(top, r.bottom);
+  }
+  return { top, bottom };
+}
+const scrollPos = (sc) => (sc === document.scrollingElement || sc === document.documentElement ? window.scrollY : sc.scrollTop);
+function autoScroll() {
+  if (!arrange?.moved) return;
+  const sc = arrange.scroller, isDoc = sc === document.scrollingElement || sc === document.documentElement;
+  const r = isDoc ? { top: 0, bottom: innerHeight } : sc.getBoundingClientRect();
+  arrange.edges ||= visibleEdges();
+  const top = Math.max(0, r.top, arrange.edges.top), bottom = Math.min(innerHeight, r.bottom, arrange.edges.bottom), EDGE = 70;
+  const y = arrange.cy;
+  const v = y < top + EDGE ? -(top + EDGE - y) : y > bottom - EDGE ? (y - (bottom - EDGE)) : 0;
+  if (v) {
+    const before = scrollPos(sc);
+    const step = Math.sign(v) * Math.min(24, 4 + Math.abs(v) / 3);
+    if (isDoc) window.scrollBy(0, step); else sc.scrollTop += step;
+    if (scrollPos(sc) !== before) arrangeMove(arrange.cx, arrange.cy);
+  }
+  arrange.raf = requestAnimationFrame(autoScroll);
 }
 window.addEventListener('pointermove', (e) => {
   if (!arrange) return;
-  const dx = e.clientX - arrange.x, dy = e.clientY - arrange.y;
-  if (!arrange.moved && Math.hypot(dx, dy) < 8) return;
-  arrange.moved = true;
+  arrange.cx = e.clientX; arrange.cy = e.clientY;
+  arrangeMove(e.clientX, e.clientY);
+});
+function arrangeMove(cx, cy) {
+  arrange.scroller ||= scrollerOf(arrange.el);
+  arrange.sy0 ??= scrollPos(arrange.scroller);
+  const dx = cx - arrange.x, dy = cy - arrange.y + (scrollPos(arrange.scroller) - arrange.sy0);
+  if (!arrange.moved && Math.hypot(dx, cy - arrange.y) < 8) return;
+  if (!arrange.moved) { arrange.moved = true; arrange.raf = requestAnimationFrame(autoScroll); }
   arrange.el.classList.add('dragging');
   if (freeOn()) {
     // frei: auf das Raster einrasten, keine Einfüge-Markierung
@@ -1068,18 +1158,19 @@ window.addEventListener('pointermove', (e) => {
   }
   arrange.el.style.transform = `translate(${dx}px, ${dy}px)`;
   document.querySelectorAll('#pads .droptarget').forEach((x) => x.classList.remove('droptarget', 'after'));
-  const t = arrangeTarget(e.clientX, e.clientY);
+  const t = arrangeTarget(cx, cy);
   arrange.target = t;
   if (t) {
     const r = t.getBoundingClientRect();
-    arrange.after = t.classList.contains('plabel') ? e.clientY > r.top + r.height / 2 : e.clientX > r.left + r.width / 2;
+    arrange.after = t.classList.contains('plabel') || cy > r.bottom || cy < r.top ? cy > r.top + r.height / 2 : cx > r.left + r.width / 2;
     t.classList.add('droptarget'); t.classList.toggle('after', arrange.after);
   }
-});
+}
 const endArrange = (cancelled = false) => {
   if (!arrange) return;
-  const { el, it, moved, target, after, touch, x, y, free: freeDst } = arrange;
+  const { el, it, moved, target, after, touch, x, y, free: freeDst, raf } = arrange;
   arrange = null;
+  if (raf) cancelAnimationFrame(raf);
   el.classList.remove('dragging', 'lifted'); el.style.transform = '';
   document.querySelectorAll('#pads .droptarget').forEach((x) => x.classList.remove('droptarget', 'after'));
   if (cancelled) return;
@@ -1087,9 +1178,7 @@ const endArrange = (cancelled = false) => {
   if (freeDst) { const l = curLayout(); l.place = { ...fillPlaces(l, curPage()), [it.id]: freeDst }; saveLayouts(); buildPads(); return; }
   const pg = curPage(); if (!pg || !target) return;
   const to = pg.items.find((x) => x.id === target.dataset.item); if (!to || to === it) return;
-  pg.items.splice(pg.items.indexOf(it), 1);
-  pg.items.splice(pg.items.indexOf(to) + (after ? 1 : 0), 0, it);
-  saveLayouts(); buildPads();
+  if (relocate(it, to, after)) { saveLayouts(); buildPads(); }
 };
 window.addEventListener('pointerup', () => endArrange());
 // abgebrochen (z. B. der Browser scrollt doch): nichts verschieben und auch keinen Dialog öffnen
@@ -1118,7 +1207,7 @@ function openCtx(it, x, y) {
   if (f && canSetup()) entries.push(['fn', `⚙ „${f.name}“ in Einrichten öffnen`]);
   if (editable && KEYABLE.includes(it.type)) entries.push(['key', key ? `⌨ Taste ${key.toUpperCase()} ändern …` : '⌨ Taste zuweisen …']);
   if (editable && l?.spans?.[it.id]) entries.push(['unspan', '⤡ Größe zurücksetzen']);
-  if (editable) entries.push(['left', '◀ nach vorn'], ['right', 'nach hinten ▶'], ['dup', '⧉ Element duplizieren'], ['del', '✕ Entfernen']);
+  if (editable) entries.push(['moveto', '⤵ Verschieben nach …'], ['left', '◀ nach vorn'], ['right', 'nach hinten ▶'], ['dup', '⧉ Element duplizieren'], ['del', '✕ Entfernen']);
   if (!editable && !l && canSetup()) entries.push(['own', 'Eigenes Layout anlegen, um Elemente zu bearbeiten …']);
   if (!entries.length) { closeCtx(); return; }
   ctxMenu.innerHTML = entries.map(([k, t]) => `<button type="button" data-ctx="${k}" class="${k === 'del' ? 'danger' : ''}">${esc(t)}</button>`).join('');
@@ -1152,7 +1241,32 @@ ctxMenu.addEventListener('click', async (e) => {
     saveLayouts(); buildPads(); return;
   }
   if (k === 'unspan') { clearSpan(it.id); saveLayouts(); buildPads(); return; }
-  if (k === 'left' || k === 'right') { if (moveItem(pg, it.id, k === 'left' ? -1 : 1)) { saveLayouts(); buildPads(); } return; }
+  if (k === 'left' || k === 'right') {
+    // eins nach vorn/hinten in Leserichtung (frei angeordnet: Position tauschen statt nur Reihenfolge)
+    const order = readingOrder(), i = order.indexOf(it), j = i + (k === 'left' ? -1 : 1);
+    if (i < 0 || j < 0 || j >= order.length) return;
+    if (relocate(it, order[j], k === 'right')) { saveLayouts(); buildPads(); }
+    return;
+  }
+  if (k === 'moveto') {
+    // zweite Stufe: Ziele zur Auswahl – unter jede Überschrift, ganz nach oben, ganz nach unten
+    ctxItem = it;
+    const order = readingOrder();
+    const heads = order.filter((x) => x.type === 'label' && x !== it);
+    const opts = [['mv:top', '⤒ ganz nach oben'], ...heads.map((h) => [`mv:${h.id}`, `⤵ unter „${h.text}“`]), ['mv:end', '⤓ ganz nach unten']];
+    ctxMenu.innerHTML = '<small class="mhead">Verschieben nach</small>' + opts.map(([kk, t]) => `<button type="button" data-ctx="${esc(kk)}">${esc(t)}</button>`).join('');
+    ctxMenu.hidden = false;
+    ctxMenu.querySelector('button')?.focus();
+    return;
+  }
+  if (k.startsWith('mv:')) {
+    const order = readingOrder().filter((x) => x !== it), dst = k.slice(3);
+    const ok = dst === 'top' ? (order[0] ? relocate(it, order[0], false) : false)
+      : dst === 'end' ? (order.length ? relocate(it, order[order.length - 1], true) : false)
+        : relocate(it, order.find((x) => x.id === dst), true);
+    if (ok) { saveLayouts(); buildPads(); document.querySelector(`#pads [data-item="${CSS.escape(it.id)}"]`)?.scrollIntoView({ block: 'center', behavior: 'smooth' }); }
+    return;
+  }
   if (k === 'dup') {
     const copy = JSON.parse(JSON.stringify(it)); copy.id = 'it' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
     pg.items.splice(pg.items.indexOf(it) + 1, 0, copy); saveLayouts(); buildPads(); return;

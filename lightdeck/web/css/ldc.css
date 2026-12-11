@@ -972,3 +972,5 @@ dialog.assist label.aschk small { margin-left: 2px; }
 dialog.assist .asopt { display: inline-flex; gap: 8px; align-items: center; flex-wrap: wrap; }
 dialog.assist .aslevel { flex-direction: row; }
 .arrangebar[hidden] { display: none; }
+/* Abschnitte mit Überschriften bleiben getrennt (dichtes Auffüllen schob Kacheln über die Überschrift) */
+#pads.sections:not(.free) { grid-auto-flow: row; }

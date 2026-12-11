@@ -1760,6 +1760,60 @@ await step('Layout frei anordnen: Umschalten behält das Aussehen, ziehen setzt 
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Layout: „Verschieben nach …“ unter eine andere Überschrift (normal und frei angeordnet am Handy), nach vorn/hinten', async () => {
+  await page.click('#areas button[data-area="play"]');
+  await page.evaluate(async () => {
+    const fns = window.ldc.st.show.functions.slice(0, 4).map((f) => f.id);
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lyM');
+    const b = (i) => ({ id: 'mB' + i, type: 'fn', fn: fns[i], label: '', color: '', size: 's', action: 'default' });
+    layouts.push({ id: 'lyM', name: 'Verschieben', pages: [{ id: 'pgM', name: 'Verschieben', items: [{ id: 'mA', type: 'label', text: 'Oben' }, b(0), b(1), { id: 'mU', type: 'label', text: 'Unten' }, b(2), b(3)] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyM'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lyM');
+  await page.waitForFunction(() => document.querySelectorAll('#pads .pad[data-item^="mB"]').length === 4, { timeout: T(5000) });
+  await page.click('#tEdit');
+  const order = () => page.$$eval('#pads [data-item]', (l) => l.map((e) => e.dataset.item).join(','));
+  const moveTo = async (id, dst) => {
+    const r = await (await page.$(`#pads [data-item="${id}"]`)).boundingBox();
+    await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { button: 'right' });
+    await page.waitForSelector('#ctxMenu:not([hidden]) [data-ctx="moveto"]', { timeout: T(3000) });
+    await clickNow('#ctxMenu [data-ctx="moveto"]');
+    await page.waitForSelector(`#ctxMenu:not([hidden]) [data-ctx="mv:${dst}"]`, { timeout: T(3000) });
+    await clickNow(`#ctxMenu [data-ctx="mv:${dst}"]`);
+    await sleep(300);
+  };
+  // normal: B0 unter „Unten“ (als erstes Element dort)
+  await moveTo('mB0', 'mU');
+  assert.strictEqual(await order(), 'mA,mB1,mU,mB0,mB2,mB3');
+  // sichtbar wirklich unter „Unten“ (nicht in eine Lücke darüber aufgefüllt)
+  const below = await page.evaluate(() => { const u = document.querySelector('#pads [data-item="mU"]').getBoundingClientRect(); return ['mB0', 'mB2', 'mB3'].every((i) => document.querySelector(`#pads [data-item="${i}"]`).getBoundingClientRect().top >= u.bottom - 1); });
+  assert.ok(below, 'Kacheln stehen sichtbar unter ihrer Überschrift');
+  // frei angeordnet und am Handy: B3 ganz nach oben, B1 unter „Unten“
+  await page.$eval('#pgFree', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+  await page.waitForFunction(() => !document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  await moveTo('mB3', 'top');
+  assert.strictEqual(await order(), 'mB3,mA,mB1,mU,mB0,mB2', 'ganz nach oben (Handy, frei)');
+  await moveTo('mB1', 'mU');
+  assert.strictEqual(await order(), 'mB3,mA,mU,mB1,mB0,mB2', 'unter „Unten“ (Handy, frei)');
+  // nach hinten: B1 hinter B0
+  const r = await (await page.$('#pads [data-item="mB1"]')).boundingBox();
+  await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { button: 'right' });
+  await page.waitForSelector('#ctxMenu:not([hidden]) [data-ctx="right"]', { timeout: T(3000) });
+  await clickNow('#ctxMenu [data-ctx="right"]'); await sleep(300);
+  assert.strictEqual(await order(), 'mB3,mA,mU,mB0,mB1,mB2', 'nach hinten (Handy, frei)');
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+  // am PC: dieselbe Leserichtung, nichts überlappt
+  await page.waitForFunction(() => document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  const boxes = await page.$$eval('#pads [data-item]', (l) => l.map((e) => { const r = e.getBoundingClientRect(); return [e.dataset.item, r.left, r.top, r.right, r.bottom]; }));
+  for (const a of boxes) for (const b of boxes) if (a !== b) assert.ok(!(a[1] < b[3] - 1 && b[1] < a[3] - 1 && a[2] < b[4] - 1 && b[2] < a[4] - 1), `überlappt: ${a[0]} / ${b[0]}`);
+  await page.click('#tEdit');
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Raum: Lampe wählen und verschieben, Raum ändern – bleibt nach dem Neuladen erhalten', async () => {
   await page.click('#areas button[data-area="room"]');
   await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: T(3000) });
@@ -1938,6 +1992,7 @@ await step('Raum in 3D: Möbel antippen, mit Strg mehrere, nur in der Tiefe zieh
   await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control');
   const p2 = await page.evaluate((ids) => ids.map((i) => { const o = window.ldc.stage.app.roomEdit.objects.find((q) => q.id === i); return [o.x, o.z]; }), [pick[0].id, pick[1].id]);
   assert.deepStrictEqual(p2, p0, 'Strg+Z');
+  await sleep(100); await page.waitForFunction(() => document.querySelector('#roomSaved').textContent === 'gespeichert', { timeout: T(5000) });   // Rückgängig ist gespeichert
   await page.click('#roomAxis button[data-a=""]');
   await page.keyboard.press('Escape');
   assert.strictEqual(await page.$eval('#arrangeBar', (e) => e.getBoundingClientRect().height), 0, 'Leiste „Anordnen“ ohne Auswahl wirklich unsichtbar');

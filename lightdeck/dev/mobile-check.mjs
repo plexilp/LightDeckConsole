@@ -257,6 +257,28 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   await shot('11-layout-bearbeiten');
   const room = await page.evaluate(() => ({ pads: Math.round(document.querySelector('#pads').getBoundingClientRect().height), vh: innerHeight }));
   ok(`${view}: Layout bearbeiten – genug Platz für die Elemente`, room.pads >= room.vh * 0.4, JSON.stringify(room));
+  // Handy: Element anheben und an den unteren Rand ziehen – die Seite scrollt mit, das Element landet weiter unten
+  if (view === 'handy' && await page.evaluate(() => window.ldc.st.editing)) {
+    const ord = () => page.$$eval('#pads [data-item]', (l) => l.map((e) => e.dataset.item));
+    const o0 = await ord();
+    const first = await page.evaluate((id) => { const e = document.querySelector(`#pads [data-item="${id}"]`); e.scrollIntoView({ block: 'center' }); const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; }, o0.find((id) => !id.startsWith('lb')) || o0[0]);
+    await sleep(400);
+    const scrollOf = () => page.evaluate(() => { for (let n = document.querySelector('#pads'); n && n !== document.body; n = n.parentElement) { const oy = getComputedStyle(n).overflowY; if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 2) return [n.scrollTop, n.scrollHeight - n.clientHeight]; } return [window.scrollY, document.documentElement.scrollHeight - innerHeight]; });
+    const [s0] = await scrollOf();
+    const edge = await page.evaluate(() => { let b = innerHeight; for (const el of document.querySelectorAll('body *')) { const p = getComputedStyle(el).position; if (p !== 'fixed' && p !== 'sticky') continue; const r = el.getBoundingClientRect(); if (r.height && r.height < innerHeight / 2 && r.top > innerHeight / 2) b = Math.min(b, r.top); } return b; });
+    const scBottom = await page.evaluate(() => { for (let n = document.querySelector('#pads'); n && n !== document.body; n = n.parentElement) { const oy = getComputedStyle(n).overflowY; if ((oy === 'auto' || oy === 'scroll') && n.scrollHeight > n.clientHeight + 2) return n.getBoundingClientRect().bottom; } return innerHeight; });
+    const target = [first[0], Math.min(edge, scBottom) - 25];
+    const tp = (pt) => [{ x: pt[0], y: pt[1], id: 0 }];
+    const under = await page.evaluate((x, y) => document.elementFromPoint(x, y)?.closest('[data-item]')?.dataset.item || document.elementFromPoint(x, y)?.tagName, first[0], first[1]);
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: tp(first) }); await sleep(450);
+    for (const f of [...line(first, target, 10), ...Array.from({ length: 50 }, () => [target])].slice(1)) { await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: tp(f[0]) }); await sleep(20); }
+    const pre = await page.evaluate(() => ({ lifted: !!document.querySelector('#pads .dragging'), ziel: document.querySelector('#pads .droptarget')?.dataset.item || null }));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] }); await sleep(700);
+    const [s1, sMax] = await scrollOf(), o1 = await ord();
+    ok(`${view}: Layout – beim Ziehen an den Rand scrollt die Seite mit`, s1 > s0 + 100 || (s1 >= sMax - 2 && s1 > s0), `${Math.round(s0)} → ${Math.round(s1)} (max ${Math.round(sMax)})`);
+    ok(`${view}: Layout – Element landet weiter unten`, o1.indexOf(o0[o0.indexOf(o0.find((id) => !id.startsWith('lb')) || o0[0])]) > o0.indexOf(o0.find((id) => !id.startsWith('lb')) || o0[0]), `${o0.slice(0, 3)} → ${o1.slice(0, 3)}`);
+    await shot('11c-layout-autoscroll');
+  }
   const more = await page.$('#editBar .edmorebtn');
   if (more && await more.isVisible()) {
     const m = await center('#editBar .edmorebtn');
