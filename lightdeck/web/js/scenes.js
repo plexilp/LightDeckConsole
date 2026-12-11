@@ -59,7 +59,8 @@ export function mountScenes(ctx) {
     return `<div class="scgroups"><span class="muted small">Gruppen in dieser Szene – Farbe und Helligkeit für alle Lampen der Gruppe:</span>${inScene.map(({ g, ids }) => {
       const sf = simFx(fixtures.find((f) => f.id === ids[0]));
       const col = colorOf(sf, byFx.get(ids[0]) || new Map());
-      return `<div class="scgrp" data-grp="${g.id}"><span><b>${esc(g.name)}</b> <small class="muted">${ids.length} Lampen</small></span>
+      return `<div class="scgrp" data-grp="${g.id}"><span class="scgname"><b>${esc(g.name)}</b> <small class="muted">${ids.length} Lampen</small>
+        <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="Alle Lampen dieser Gruppe aus der Szene nehmen" aria-label="Gruppe ${esc(g.name)} aus der Szene nehmen">✕</button></span>
         <label>Farbe <input type="color" class="grpcolor" value="${col.hex}"></label>
         <label class="lvl">Helligkeit <input type="range" class="grplevel" min="0" max="255" value="${col.level}"><b>${Math.round(col.level / 2.55)} %</b></label></div>`;
     }).join('')}</div>`;
@@ -334,6 +335,15 @@ export function mountScenes(ctx) {
     if (t.id === 'scDel') {
       if (!confirm(`Szene „${current.name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).`)) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(false); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    const rg = t.closest('button[data-rmgrp]')?.dataset.rmgrp;
+    if (rg !== undefined) {   // Gruppe aus der Szene: alle ihre Lampen, die drin sind, herausnehmen
+      const g = groups.find((x) => x.id === Number(rg)); if (!g) return;
+      const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
+      const values = [];
+      for (const id of g.fixtures) { const fx = fixtures.find((f) => f.id === id); if (fx && inScene.has(id)) for (let ch = 0; ch < fx.channels; ch++) values.push({ fixture: id, channel: ch, value: null }); }
+      try { await flush(); await setVals(values); renderEdit(); banner(`Gruppe „${g.name}“ aus der Szene genommen (Rückgängig über ☰).`); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     const rm = t.closest('button[data-rmfx]')?.dataset.rmfx;

@@ -2551,6 +2551,7 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         return true;
     };
     auto applyValues = [&](Scene *scene, const QList<QPair<SceneValue, bool>> &vals) {
+        QSet<quint32> unsetFixtures;   // LightDeck Console: Lampen, bei denen Werte entfernt wurden
         for (const auto &p : vals)
         {
             const SceneValue &scv = p.first;
@@ -2559,6 +2560,7 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
                 oldVal.setValue(SceneValue(scv.fxi, scv.channel, scene->value(scv.fxi, scv.channel)));
             if (p.second)
             {
+                unsetFixtures.insert(scv.fxi);
                 if (oldVal.isNull())
                     continue;
                 if (tardis)
@@ -2577,6 +2579,19 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
                     tardis->enqueueAction(Tardis::SceneSetChannelValue, scene->id(), oldVal, QVariant::fromValue(scv));
                 scene->setValue(scv);
             }
+        }
+        // LightDeck Console: hat eine Lampe keine Werte mehr, gehört sie nicht mehr zur Szene (QLC+ 5 führt eine eigene
+        // Lampen-Liste – sonst blieb sie im Editor stehen und „✕ aus der Szene nehmen“ wirkte nicht)
+        for (quint32 fid : unsetFixtures)
+        {
+            bool left = false;
+            for (const SceneValue &v : scene->values())
+                if (v.fxi == fid) { left = true; break; }
+            if (left || !scene->fixtures().contains(fid))
+                continue;
+            if (tardis)
+                tardis->enqueueAction(Tardis::SceneRemoveFixture, scene->id(), fid, fid);
+            scene->removeFixture(fid);
         }
         m_doc->setModified();
     };

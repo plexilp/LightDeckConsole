@@ -2234,6 +2234,35 @@ await step('Alles aus nur gedrückt halten (stoppt und gibt alles frei), Alles f
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Szenen-Editor: Lampe und Gruppe wieder aus der Szene nehmen (auch im Server), Rückgängig', async () => {
+  const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Entfernen-Test' }));
+  const g = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((x) => x.fixtures.length >= 2)));
+  assert.ok(g, 'Gruppe mit mindestens zwei Lampen');
+  await subnav('scenes');
+  await page.waitForFunction((n) => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith(n)), { timeout: T(8000) }, 'Entfernen-Test');
+  await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Entfernen-Test', { timeout: T(5000) });
+  // Gruppe hinzufügen, dann eine einzelne Lampe herausnehmen
+  await page.evaluate((v) => { const e = document.querySelector('#scAddGroup'); e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); }, String(g.id));
+  await page.waitForFunction((n) => document.querySelectorAll('#scEdit .scfx').length === n, { timeout: T(5000) }, g.fixtures.length);
+  const one = g.fixtures[0];
+  await clickNow(`#scEdit [data-rmfx="${one}"]`);
+  await page.waitForFunction((n) => document.querySelectorAll('#scEdit .scfx').length === n, { timeout: T(5000) }, g.fixtures.length - 1);
+  const s1 = await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id);
+  assert.ok(!s1.fixtures.includes(one) && !s1.values.some((v) => v.fixture === one), 'Lampe auch im Server raus');
+  // ganze Gruppe herausnehmen
+  await page.waitForSelector(`#scEdit [data-rmgrp="${g.id}"]`, { timeout: T(3000) });
+  await clickNow(`#scEdit [data-rmgrp="${g.id}"]`);
+  await page.waitForFunction(() => document.querySelectorAll('#scEdit .scfx').length === 0, { timeout: T(5000) });
+  const s2 = await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id);
+  assert.deepStrictEqual([s2.fixtures.length, s2.values.length], [0, 0], 'Szene leer');
+  // Rückgängig bringt die Gruppe zurück
+  await page.evaluate(() => window.ldc.api.call('project.undo'));
+  await page.waitForFunction((i) => window.ldc.api.call('scene.get', { id: i }).then((x) => x.fixtures.length > 0 && x.values.length > 0), { timeout: T(5000), polling: 300 }, sc.id);
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sc.id);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('keine Fehler im Browser', async () => { assert.deepStrictEqual(errors, []); });
 await browser.close();
 const failed = results.filter((x) => !x).length;
