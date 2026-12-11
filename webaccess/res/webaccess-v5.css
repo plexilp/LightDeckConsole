@@ -2042,3 +2042,14 @@ a,
     width: min(72vw, calc(var(--big-item-height) * 2.1));
   }
 }
+
+/* LightDeck Console: hervorgehobener Link zur eigenen Oberfläche (/app/) */
+.nav-btn.nav-ldc {
+  background: #ffb000;
+  border-color: #ffb000;
+  color: #1a1300;
+  font-weight: 700;
+}
+.nav-btn.nav-ldc:hover {
+  background: #ffc433;
+}

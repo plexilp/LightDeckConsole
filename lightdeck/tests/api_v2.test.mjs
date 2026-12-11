@@ -108,6 +108,10 @@ await step('Anmeldung als Admin (HTTP → Cookie), falsches Passwort, alte Oberf
   adminCookie = r.cookie;
   assert.strictEqual((await fetch(HTTP + '/')).status, 401, 'alte Oberfläche ohne Anmeldung');
   assert.strictEqual((await fetch(HTTP + '/', { headers: { Cookie: adminCookie } })).status, 200, 'mit Cookie');
+  // Standard-Weboberfläche von QLC+ hat einen Knopf zu LightDeck Console (/app/) – nur prüfbar, wo ihre Dateien installiert sind
+  const old = await (await fetch(HTTP + '/', { headers: { Cookie: adminCookie } })).text();
+  if (!old.includes('Missing webaccess-v5.html')) assert.ok(/id="ldcAppBtn"[^>]*href="\/app\/"|href="\/app\/"[^>]*id="ldcAppBtn"/.test(old), 'Knopf „LightDeck Console“ in der QLC+-Oberfläche');
+  else console.log('    (QLC+-Weboberfläche hier nicht installiert – Knopf zur App wird im Paket geprüft)');
   const basic = 'Basic ' + Buffer.from('admin:' + ADMIN_PW).toString('base64');
   assert.strictEqual((await fetch(HTTP + '/', { headers: { Authorization: basic } })).status, 200, 'mit Basic');
   assert.strictEqual((await fetch(HTTP + '/', { headers: { Authorization: 'Bearer ' + r.json.token } })).status, 200, 'mit Bearer');
@@ -592,6 +596,30 @@ await step('Laufende Szene bearbeiten: niedrigere Werte kommen an (kein „höch
   }
   assert.strictEqual((await a.call('scene.values.set', { id: s.id, values: [], groups: [9999] })).error.code, 'invalid', 'unbekannte Gruppe');
   await a.call('function.stop', { id: s.id }); await a.call('function.delete', { id: s.id }); await sleep(200);
+});
+
+await step('Alles freigeben (engine.releaseAll): Übersteuerungen und Helligkeits-Fader weg, Ereignisse an alle, Szenen laufen weiter; Rechte', async () => {
+  const fx = (await a.call('fixture.list')).result.find((f) => f.id === 0);
+  await a.call('function.start', { id: 0 });
+  await a.call('engine.override.set', { key: 'quick-x', values: [{ fixture: 0, channel: 1, value: 99 }] });
+  await a.call('engine.override.set', { key: 'dmxtest', values: [{ universe: fx.universe, address: fx.address + 2, value: 77 }] });
+  await a.call('engine.level.set', { key: 'faX', value: 100, fixtures: [0] });
+  await sleep(300);
+  const e0 = (await a.call('engine.get')).result;
+  assert.deepStrictEqual([e0.overrides.sort(), Object.keys(e0.levels)], [['dmxtest', 'quick-x'], ['faX']]);
+  a.events.length = 0;
+  const r = (await a.call('engine.releaseAll')).result;
+  assert.deepStrictEqual([r.overrides.sort(), r.levels], [['dmxtest', 'quick-x'], ['faX']]);
+  const e1 = (await a.call('engine.get')).result;
+  assert.deepStrictEqual([e1.overrides, e1.levels], [[], {}], 'alles frei');
+  assert.ok(await a.until((e) => e.event === 'engine.override' && e.data.key === 'quick-x' && e.data.active === false), 'Ereignis Übersteuerung frei');
+  assert.ok(await a.until((e) => e.event === 'engine.level' && e.data.key === 'faX' && e.data.value === 0), 'Ereignis Fader frei');
+  assert.strictEqual((await a.call('function.get', { id: 0 })).result.running, true, 'Szene läuft weiter');
+  assert.deepStrictEqual((await a.call('engine.releaseAll')).result, { overrides: [], levels: [] }, 'nichts mehr zu tun');
+  const g = client(); await g.open;
+  assert.strictEqual((await g.call('engine.releaseAll')).error.code, 'forbidden', 'Gast darf nicht');
+  g.ws.close();
+  await a.call('function.stopAll');
 });
 
 await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szene, Rückgängig', async () => {

@@ -788,6 +788,27 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   const lr = await run('lr'), rl = await run('rl');
   const inv = (c) => c === '#ff0000' ? '#0000ff' : c === '#0000ff' ? '#ff0000' : null;
   assert.ok(lr.some((c, i) => inv(c) && rl[i] === inv(c)), 'links/rechts gespiegelt: ' + lr.join(' ') + ' | ' + rl.join(' '));
+  // Vorschau oben: die Gruppe als Matrix in ihrer Anordnung (eine Zelle je Kopf an ihrer Stelle)
+  const grid = (big.grid || []).filter((c) => big.fixtures.includes(c[2]));
+  if (grid.length) {
+    const pv = await page.evaluate(() => { const g = document.querySelector('#scPreview .scpvgrid'); return g && { cells: g.querySelectorAll('i').length, pos: [...g.querySelectorAll('i')].map((i) => [i.style.gridColumnStart, i.style.gridRowStart].join(',')) }; });
+    assert.ok(pv, 'Vorschau als Matrix');
+    assert.strictEqual(pv.cells, grid.length, 'eine Zelle je Kopf');
+    assert.deepStrictEqual(pv.pos.sort(), grid.map((c) => [c[0] + 1, c[1] + 1].join(',')).sort(), 'Zellen an ihrer Stelle im Raster');
+  }
+  // läuft die Szene, zeigt die Ausgabe nach mehrmaligem Verlauf genau die Szenenwerte (vorher „höchster gewinnt“ → Pink)
+  await page.evaluate((i) => window.ldc.api.call('function.start', { id: i }), sc.id);
+  for (const dir of ['lr', 'rl', 'dmxup', 'tb']) { await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, dir); await clickNow(`#scEdit [data-gapply="${big.id}"]`); await sleep(350); }
+  await page.waitForFunction(async (i, ids) => {
+    const [scn, fl] = await Promise.all([window.ldc.api.call('scene.get', { id: i }), window.ldc.api.call('fixture.list')]);
+    const uv = new Map();
+    for (const f of fl.filter((x) => ids.includes(x.id))) {
+      if (!uv.has(f.universe)) uv.set(f.universe, (await window.ldc.api.call('universe.values', { universe: f.universe })).values);
+      for (const v of scn.values.filter((x) => x.fixture === f.id)) if (uv.get(f.universe)[f.address - 1 + v.channel] !== v.value) return false;
+    }
+    return true;
+  }, { timeout: T(5000), polling: 400 }, sc.id, big.fixtures);
+  await page.evaluate((i) => window.ldc.api.call('function.stop', { id: i }), sc.id);
   // große Farbauswahl: Farbpunkt antippen → Auswahl, Farbe wählen
   await clickNow(`#scEdit .scgcard[data-grp="${big.id}"] .grpcolor`);
   await page.waitForSelector('.colorpop:not([hidden]) .cpgrid.big .cpsw', { timeout: T(3000) });
@@ -832,6 +853,8 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   // große Felder mit Namen und Adresse, 💡 je Lampe
   assert.ok(await page.$eval('#grEdit .grtable td[data-fid] .gc', (d) => /U\d+ · \d+/.test(d.textContent) && !!d.querySelector('.gid')), 'Feld zeigt Universe/Adresse und 💡');
   // im Raster ziehen: erste Lampe auf die dritte → die beiden tauschen
+  // erst messen, wenn das Neuladen nach dem Umstellen fertig ist (sonst zeichnet sich das Raster mitten im Ziehen neu)
+  await sleep(400); await page.waitForFunction(() => !window.ldc.dbg().loading, { timeout: T(5000) }); await sleep(300);
   await page.$eval('#grEdit .grtable', (t) => t.scrollIntoView({ block: 'center' })); await sleep(300);
   const before = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.map((td) => td.dataset.fid));
   const c0 = await (await page.$('#grEdit .grtable td[data-x="0"]')).boundingBox();
@@ -2334,6 +2357,30 @@ await step('Szenen-Editor: Lampe und Gruppe wieder aus der Szene nehmen (auch im
   await page.waitForFunction((i) => window.ldc.api.call('scene.get', { id: i }).then((x) => x.fixtures.length > 0 && x.values.length > 0), { timeout: T(5000), polling: 300 }, sc.id);
   await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sc.id);
   await page.click('#areas button[data-area="play"]');
+});
+
+await step('Solo-Gruppe mit vielen Szenen: Kacheln behalten ihre Größe, die Liste scrollt im Element (Mausrad im Element scrollt dort)', async () => {
+  await page.click('#areas button[data-area="play"]');
+  await page.evaluate(async () => {
+    const fns = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 12).map((f) => f.id);
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lySolo');
+    layouts.push({ id: 'lySolo', name: 'Solo', pages: [{ id: 'pgSolo', name: 'S', items: [{ id: 'wSoloMany', type: 'solo', fns, size: 'b' }] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lySolo'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lySolo');
+  await page.waitForSelector('.widget[data-item="wSoloMany"] .wbtn.stile', { timeout: T(5000) });
+  const m = await page.$eval('.widget[data-item="wSoloMany"] .wbtns', (e) => ({ n: e.querySelectorAll('.wbtn').length, minH: Math.min(...[...e.querySelectorAll('.wbtn')].map((b) => b.getBoundingClientRect().height)),
+    scrolls: e.scrollHeight > e.clientHeight + 2 || e.scrollWidth > e.clientWidth + 2, oy: getComputedStyle(e).overflowY, ox: getComputedStyle(e).overflowX }));
+  assert.ok(m.n >= 8, 'viele Szenen: ' + m.n);
+  assert.ok(m.minH >= 48, 'Kacheln nicht geschrumpft: ' + m.minH);
+  assert.ok(m.scrolls && (m.oy === 'auto' || m.ox === 'auto'), 'Liste scrollt im Element: ' + JSON.stringify(m));
+  const box = await (await page.$('.widget[data-item="wSoloMany"] .wbtns')).boundingBox();
+  const before = await page.$eval('.widget[data-item="wSoloMany"] .wbtns', (e) => e.scrollTop + e.scrollLeft);
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.wheel({ deltaY: 200 }); await sleep(300);
+  assert.ok(await page.$eval('.widget[data-item="wSoloMany"] .wbtns', (e, b) => e.scrollTop + e.scrollLeft > b, before), 'Mausrad scrollt die Liste');
+  await page.select('#layoutSel', 'auto');
 });
 
 await step('keine Fehler im Browser', async () => { assert.deepStrictEqual(errors, []); });

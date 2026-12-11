@@ -131,16 +131,29 @@ export function mountScenes(ctx) {
     return (cards.length ? `<h4 class="schead">Gruppen</h4>${cards.join('')}` : '')
       + (single.length ? `<h4 class="schead">${cards.length ? 'Einzelne Lampen' : 'Lampen'}</h4>${single.map((id) => lampRow(id, byFx.get(id))).join('')}` : '');
   }
-  /** Vorschau: Farbe und Helligkeit jeder Lampe der Szene als Leiste (aus den Reglern im Editor) */
+  /** Vorschau: Farbe und Helligkeit jeder Lampe der Szene (aus den Reglern im Editor) – je Gruppen-Karte als Matrix in der
+   *  Anordnung der Gruppe (Einrichten › Gruppen), übrige Lampen als Reihe */
   function renderPreview() {
     const bar = box.querySelector('#scPreview'); if (!bar) return;
-    const secs = [...box.querySelectorAll('#scEdit .scfx')];
-    bar.innerHTML = secs.map((sec) => {
+    const colorOfSec = (sec) => {
       const c = sec.querySelector('.fxcolor')?.value || '#ffffff', lv = Number(sec.querySelector('.fxlevel')?.value ?? 255) / 255;
       const n = parseInt(c.slice(1), 16), rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255].map((x) => Math.round(x * (0.15 + 0.85 * lv)));
-      const name = sec.querySelector('.scname b')?.textContent || '';
-      return `<i title="${esc(name)} – ${Math.round(lv * 100)} %" style="background:rgb(${rgb.join(',')});${lv < 0.02 ? 'opacity:.35' : ''}"></i>`;
-    }).join('') || '<span class="muted small">noch keine Lampen</span>';
+      return { css: `rgb(${rgb.join(',')})`, lv, name: sec.querySelector('.scname b')?.textContent || '' };
+    };
+    const secOf = (id) => box.querySelector(`#scEdit .scfx[data-fx="${id}"]`);
+    const cell = (s2, extra = '') => `<i title="${esc(s2.name)} – ${Math.round(s2.lv * 100)} %" style="background:${s2.css};${s2.lv < 0.02 ? 'opacity:.35;' : ''}${extra}"></i>`;
+    const covered = new Set(), parts = [];
+    for (const card of box.querySelectorAll('#scEdit .scgcard[data-grp]')) {
+      const g = groups.find((x) => x.id === Number(card.dataset.grp));
+      const cells = (g?.grid || []).filter((c) => secOf(c[2]));
+      if (!g || !cells.length || !(g.columns > 0) || !(g.rows > 0)) continue;
+      cells.forEach((c) => covered.add(c[2]));
+      parts.push(`<div class="scpvgrp" title="${esc(g.name)}"><small>${esc(g.name)}</small><div class="scpvgrid" style="grid-template-columns:repeat(${g.columns}, minmax(8px, 22px));grid-template-rows:repeat(${g.rows}, 14px)">${
+        cells.map((c) => cell(colorOfSec(secOf(c[2])), `grid-column:${c[0] + 1};grid-row:${c[1] + 1}`)).join('')}</div></div>`);
+    }
+    const rest = [...box.querySelectorAll('#scEdit .scfx')].filter((sec) => !covered.has(Number(sec.dataset.fx)));
+    if (rest.length) parts.push(`<div class="scpvgrp"><small>${parts.length ? 'weitere' : ''}</small><div class="scpvrow">${rest.map((sec) => cell(colorOfSec(sec))).join('')}</div></div>`);
+    bar.innerHTML = parts.join('') || '<span class="muted small">noch keine Lampen</span>';
   }
   /** Hinweise: was sonst gerade auf die Lampen wirkt (andere laufende Funktionen, Gruppen-Farbe mit Vorrang, Fader) */
   function renderSources() {
