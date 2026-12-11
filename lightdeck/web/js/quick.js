@@ -55,7 +55,7 @@ export function mountQuick(ctx) {
   $('#qColors').addEventListener('input', (e) => { if (e.target.id === 'qCustom') { color = e.target.value; apply(); } });
   $('#qLevel').addEventListener('input', () => { $('#qLevelVal').textContent = Math.round(Number($('#qLevel').value) / 2.55) + ' %'; apply(); });
   $('#qRelease').onclick = async () => { try { await api.call('engine.override.clear', { key: keyOf(groupId) }); } catch (e) { banner(e.message, 'bad'); } };
-  $('#qReleaseAll').onclick = async () => { for (const k of [...active]) await api.call('engine.override.clear', { key: k }).catch(() => {}); };
+  $('#qReleaseAll').onclick = async () => { try { await api.call('engine.releaseAll'); } catch (e) { banner(e.message, 'bad'); } };   /* LightDeck: alles, auch Mischpult und Fader */
   $('#tQuick').onclick = () => { $('#quick').hidden = !$('#quick').hidden; $('#tQuick').classList.toggle('on', !$('#quick').hidden); render(); if (!$('#quick').hidden) loadPalettes(); };
   api.on('palette.list', () => { if (palColors) loadPalettes(); });
 

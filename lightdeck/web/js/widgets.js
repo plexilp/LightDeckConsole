@@ -46,7 +46,8 @@ export function normalizeWidget(it) {
   if (it.type === 'action') return { ...base, mode: it.mode === 'stopall' ? 'stopall' : 'blackout' };
   if (it.type === 'master' || it.type === 'audio') return base;
   if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
-  if (it.type === 'matrix' || it.type === 'cue') return { ...base, fn: String(it.fn || '') };
+  if (it.type === 'matrix') return { ...base, fn: String(it.fn || '') };
+  if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}) };   // steps: Schrittliste im Element
   if (it.type === 'tempo') return { ...base, fns: ids(it.fns), bpm: Math.round(Math.max(1, Math.min(1200, Number(it.bpm) || 120)) * 10) / 10 };
   if (it.type === 'clock') return { ...base, mode: ['time', 'stopwatch', 'countdown'].includes(it.mode) ? it.mode : 'time', minutes: Math.max(1, Math.min(600, Number(it.minutes) || 5)) };
   return null;
@@ -177,7 +178,7 @@ export function mountWidgets(ctx) {
         return `<button class="wbtn stile" data-solo="${esc(id)}" ${c ? `style="--padbg:${c.bg};--glow:${c.glow};--edge:${c.edge}"` : ''}><span>${esc(f.name)}</span><i class="sdot"></i></button>`;
       }).join('');
       // Handy: Szenen zweispaltig untereinander – Höhe nach Anzahl (--srows, siehe ldc.css)
-      return `<div class="pad widget solo ${it.size}" data-item="${it.id}" style="--srows:${3 + 2 * Math.ceil(Math.max(1, it.fns.length) / 2)}">${head('Solo-Gruppe', esc(it.label || 'nur eine gleichzeitig'), Number.isFinite(it.fade) ? `<span class="wfade" title="Übergang beim Umschalten">⇄ ${it.fade ? String(it.fade).replace('.', ',') + ' s' : 'hart'}</span>` : '')}
+      return `<div class="pad widget solo ${it.size}" data-item="${it.id}" style="--srows:${Math.min(13, 3 + 2 * Math.ceil(Math.max(1, it.fns.length) / 2))}">${head('Solo-Gruppe', esc(it.label || 'nur eine gleichzeitig'), Number.isFinite(it.fade) ? `<span class="wfade" title="Übergang beim Umschalten">⇄ ${it.fade ? String(it.fade).replace('.', ',') + ' s' : 'hart'}</span>` : '')}
         <div class="wbtns">${btns || '<span class="muted small">Keine Szenen gewählt (✎ Bearbeiten)</span>'}</div></div>`;
     }
     if (it.type === 'xy') {
@@ -199,6 +200,7 @@ export function mountWidgets(ctx) {
       const f = fn(it.fn);
       return `<div class="pad widget wcue ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', title(it, f))}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
+        ${it.steps ? '<ol class="wcuesteps" data-cuesteps aria-label="Schritte – antippen springt dorthin"></ol>' : ''}
         <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
     }
     if (it.type === 'tempo') {
@@ -270,6 +272,18 @@ export function mountWidgets(ctx) {
         el.querySelector('.wcuenext').textContent = nxt ? `als Nächstes: ${nxt.name}` : '';
         el.querySelector('[data-cue="go"]').textContent = c.running ? 'Weiter ▶' : 'Start ▶';
         el.classList.toggle('on', !!c.running);
+        // Schrittliste: nur bei Änderung neu zeichnen (sonst springt die Liste beim Durchscrollen), aktuellen Schritt sichtbar halten
+        const list = el.querySelector('[data-cuesteps]');
+        if (list) {
+          const curIdx = c.running ? c.step : -1, nextIdx = c.running ? c.step + 1 : 0;
+          const sig = JSON.stringify([(c.steps || []).map((x) => [x.name, x.note]), curIdx]);
+          if (list.dataset.sig !== sig) {
+            list.dataset.sig = sig;
+            list.innerHTML = (c.steps || []).map((x, i) => `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span></li>`).join('');
+            const li = list.querySelector('li.cur') || list.querySelector('li.next');
+            if (li && (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = Math.max(0, li.offsetTop - list.clientHeight / 3);
+          }
+        }
       }
       if (it.type === 'clock') tickClock(it, el);
       if (it.type === 'action') el.classList.toggle('on', it.mode === 'blackout' && !!st.blackout);
@@ -395,6 +409,13 @@ export function mountWidgets(ctx) {
         return;
       }
       if (it.type === 'cue') {
+        const li = t.closest('[data-cuestep]'), f0 = fn(it.fn);
+        if (li && f0) {   // Schritt angetippt: dorthin springen (startet den Ablauf, falls er noch nicht läuft)
+          if (!need()) return;
+          const c = await api.call('cue.goto', { id: f0.qlcFid, step: Number(li.dataset.cuestep) });
+          if (c) { const old = cueCache.get(f0.qlcFid); cueCache.set(f0.qlcFid, { ...(old || {}), ...c }); }
+          await loadCue(f0.qlcFid); update(); return;
+        }
         const a = t.closest('[data-cue]')?.dataset.cue; const f = fn(it.fn); if (!a || !f || !need()) return;
         const c = await api.call('cue.' + a, { id: f.qlcFid });
         if (c) { const old = cueCache.get(f.qlcFid); cueCache.set(f.qlcFid, { ...(old || {}), ...c }); }
@@ -462,7 +483,7 @@ export function mountWidgets(ctx) {
 
   async function runAction(it) {
     if (it.mode === 'blackout') await api.call('engine.blackout.set', { on: !st.blackout });
-    else await api.call('function.stopAll');
+    else await ctx.stopAll();   // wie der Knopf „Alles aus“: stoppen und alles freigeben
   }
   // Master/Submaster: Regler (input), höchstens ~20 Befehle je Sekunde
   const slSend = new Map();
@@ -570,7 +591,8 @@ export function mountWidgets(ctx) {
     if (it.type === 'xy') body += `<p class="small muted">Lampen mit Pan/Tilt:</p><div class="pick">${checks(st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'pan' || c.role === 'tilt')), it.fixtures, 'data-wfx')}</div>
       <p class="small muted">oder Gruppen:</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
     if (it.type === 'matrix') body += `<label>RGB-Muster <select data-wf="fn">${opt(['matrix']) || '<option value="">(keins im Projekt – erst unter Einrichten anlegen)</option>'}</select></label>`;
-    if (it.type === 'cue') body += `<label>Ablauf <select data-wf="fn">${opt(['chaser', 'sequence']) || '<option value="">(keiner im Projekt)</option>'}</select></label>`;
+    if (it.type === 'cue') body += `<label>Ablauf <select data-wf="fn">${opt(['chaser', 'sequence']) || '<option value="">(keiner im Projekt)</option>'}</select></label>
+      <label class="chk"><input type="checkbox" data-wsteps ${it.steps ? 'checked' : ''}> Schritte anzeigen – zum Durchscrollen, Antippen springt zum Schritt</label>`;
     if (it.type === 'tempo') body += `<p class="small muted">Abläufe, RGB-Muster und Bewegungen, die im Takt laufen sollen (ein Schritt = ein Schlag, eine Bewegung = 4 Schläge; Schritte „bis Weiter“ bleiben):</p>
       <div class="pick">${checks(st.show.functions.filter((f) => TEMPO_TYPES.includes(f.type)), it.fns, 'data-wfns')}</div>
       <label>BPM <input type="number" data-wf="bpm" min="5" max="1200" step="0.1" value="${it.bpm}"></label>`;
@@ -594,6 +616,7 @@ export function mountWidgets(ctx) {
     if (sizeEl && sizeEl.value !== edit.size) ctx.clearSpan?.(edit.id);   // Größe im Dialog gewählt: gilt statt der gezogenen
     for (const el of box.querySelectorAll('[data-wf]')) edit[el.dataset.wf] = el.type === 'number' ? (el.value === '' ? undefined : Number(el.value)) : el.value;
     if (edit.type === 'solo') edit.fns = [...soloDraft];
+    if (edit.type === 'cue') { if (box.querySelector('[data-wsteps]')?.checked) edit.steps = true; else delete edit.steps; }
     else if (edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
     if (edit.type === 'xy') {
       edit.fixtures = [...box.querySelectorAll('[data-wfx]:checked')].map((i) => i.value); edit.groups = [...box.querySelectorAll('[data-wgr]:checked')].map((i) => i.value);

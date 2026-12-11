@@ -249,6 +249,22 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
     ok(`${view}: ${sel.includes('solo') ? 'Solo-Gruppe' : 'Flash-Kachel'} – tippen schaltet`, (await page.evaluate(() => window.ldc.api.__starts)) >= 1);
     await page.evaluate(() => window.ldc.api.call('function.stopAll'));
   }
+  // „Alles aus“: kurz tippen schaltet nichts, mit dem Finger halten schaltet alles aus und gibt frei
+  {
+    await area('play'); await sleep(400);
+    const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.type === 'Scene').id));
+    await page.evaluate(async (id) => { await window.ldc.api.call('function.start', { id }); const f = (await window.ldc.api.call('fixture.list'))[0]; await window.ldc.api.call('engine.override.set', { key: 'quick-mc', values: [{ fixture: f.id, channel: 0, value: 99 }] }); }, sc);
+    await sleep(500);
+    const bs = await page.$eval('#bStop', (e) => { const r = e.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await gesture([[bs], [bs]]);
+    const tapRun = await page.evaluate((id) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === id).running), sc);
+    ok(`${view}: „Alles aus“ kurz getippt – nichts aus`, tapRun === true);
+    await area('live'); await sleep(900); await shot('17-live-uebersicht'); await area('play'); await sleep(300);
+    await gesture([[bs], [bs]], 1100);
+    await sleep(500);
+    const after = await page.evaluate((id) => Promise.all([window.ldc.api.call('function.list'), window.ldc.api.call('engine.get')]).then(([l, e]) => ({ run: l.find((f) => f.id === id).running, ov: e.overrides.length })), sc);
+    ok(`${view}: „Alles aus“ gehalten – alles aus und freigegeben`, !after.run && after.ov === 0, JSON.stringify(after));
+  }
   // Layout bearbeiten: Größe mit dem Finger ziehen
   await area('play'); await sleep(600);
   await page.select('#layoutSel', await page.$eval('#layoutSel option:not([value="auto"])', (o) => o.value)).catch(() => {});

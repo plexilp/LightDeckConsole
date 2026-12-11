@@ -1,6 +1,7 @@
 // LightDeck Console – Bereich „Live“: Hinweise (Diagnose), was gerade läuft, Lampenliste mit Farbe und Helligkeit.
 // Neue Datei für LightDeck Console (Apache-2.0). Die Lichtberechnung kommt aus dem DMX Simulator (sim/fixtures.js).
 import { evaluate, ROLES } from '../sim/fixtures.js';
+import { resolveFixtures } from '../sim/groups.js';
 
 /** Funktionsarten von QLC+ in Alltagssprache */
 export const TYPE_NAMES = { Scene: 'Szene', Chaser: 'Lauflicht (Chaser)', Sequence: 'Sequenz', EFX: 'Bewegungseffekt (EFX)', Collection: 'Kollektion',
@@ -81,6 +82,41 @@ export function mountLive(ctx) {
     }).join('') || '<p class="muted">Keine Lampen.</p>';
   }
 
+  // Helligkeits-Fader im Layout, die gerade etwas regeln (Schlüssel = Element-ID)
+  function activeFaders() {
+    const out = [];
+    for (const l of st.layouts || []) for (const p of l.pages || []) for (const it of p.items || []) {
+      if (it.type !== 'fader' || it.kind !== 'level' || !(st.levels?.[it.id] > 0) || out.some((x) => x.it.id === it.id)) continue;
+      const names = (st.show.groups || []).filter((g) => (it.groups || []).includes(g.id)).map((g) => g.name).join(', ');
+      out.push({ it, name: it.label || names || 'Lampen', pct: Math.round(st.levels[it.id] / 2.55), fixtures: resolveFixtures(st.show.groups, it.groups || [], it.fixtures) });
+    }
+    return out;
+  }
+  /** je Lampe: was gerade auf sie wirkt (laufende Funktionen, Gruppen-Farbe, Fader, Blinken) */
+  function sources(faders) {
+    const by = new Map(st.show.fixtures.map((f) => [f.id, []]));
+    const add = (id, t) => { const l = by.get(id); if (l && !l.includes(t)) l.push(t); };
+    const byQlc = new Map(st.show.functions.map((f) => [f.qlcFid, f])), byId = new Map(st.show.functions.map((f) => [f.id, f]));
+    const sceneFx = (sc, set) => Object.keys(sc?.values || {}).forEach((k) => set.add(k));
+    for (const lf of st.fnList || []) {
+      if (!st.running[lf.id]) continue;
+      const f = byQlc.get(lf.id); if (!f) continue;
+      const fx = new Set();
+      if (f.type === 'scene') sceneFx(f, fx);
+      else if (f.type === 'chaser') (f.steps || []).forEach((x) => sceneFx(byId.get(x.scene), fx));
+      else if (f.type === 'efx') (f.fixtures || []).forEach((x) => fx.add(x.id));
+      for (const id of fx) add(id, '▶ ' + f.name);
+    }
+    for (const k of st.overrides || []) {
+      if (k.startsWith('quick-')) {
+        const gid = k.slice(6), g = (st.show.groups || []).find((x) => x.id === gid);
+        for (const f of st.show.fixtures) if (gid === 'all' || g?.fixtures.includes(f.id)) add(f.id, '◐ ' + (g ? g.name : 'alle') + ' (Farbe)');
+      } else if (k.startsWith('identify-')) { const f = st.show.fixtures.find((x) => String(x.qlcId) === k.slice(9)); if (f) add(f.id, '💡 blinkt'); }
+    }
+    for (const fa of faders) for (const id of fa.fixtures) add(id, `🎚 ${fa.name} ${fa.pct} %`);
+    return by;
+  }
+
   function render() {
     const running = (st.fnList || []).filter((f) => st.running[f.id]);
     const diagHtml = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store, io, overrides: st.overrides?.size || 0 })
@@ -95,8 +131,11 @@ export function mountLive(ctx) {
       if (k.startsWith('quick-')) { const gid = k.slice(6); return 'Schnellzugriff: ' + (gid === 'all' ? 'Alle Lampen' : ((st.show.groups || []).find((g) => g.id === gid)?.name || gid)); }
       return k;
     };
-    const ovHtml = ovKeys.map((k) => `<li><span>${esc(ovName(k))}</span><button data-release="${esc(k)}">Freigeben</button></li>`).join('');
-    if (ovHtml !== lastOv) { $('#ovList').innerHTML = ovHtml; $('#ovSection').hidden = !ovKeys.length; lastOv = ovHtml; }
+    const faders = activeFaders();
+    const ovHtml = ovKeys.map((k) => `<li><span>${esc(ovName(k))}</span><button data-release="${esc(k)}">Freigeben</button></li>`).join('')
+      + faders.map((fa) => `<li><span>Fader: ${esc(fa.name)} <small class="muted">${fa.pct} %</small></span><button data-level="${esc(fa.it.id)}">Freigeben</button></li>`).join('');
+    if (ovHtml !== lastOv) { $('#ovList').innerHTML = ovHtml; $('#ovSection').hidden = !ovHtml; lastOv = ovHtml; }
+    const src = sources(faders);
     const runHtml = running.length
       ? running.map((f) => `<li><span>${esc(f.name)} <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></span><button data-stop="${f.id}">Stopp</button></li>`).join('')
       : '<li class="muted"><span>nichts</span></li>';
@@ -114,7 +153,8 @@ export function mountLive(ctx) {
       const m = Math.max(1, ...h.rgb); // Farbe kann über 1 gehen (Weiß + Farbe)
       const rgb = h.rgb.map((c) => Math.round((c / m) * 255 * Math.min(1, 0.25 + level)));
       const sw = level > 0.01 ? `background: rgb(${rgb.join(',')}); box-shadow: 0 0 ${Math.round(4 + level * 12)}px rgba(${rgb.join(',')},.7)` : 'background: #11141b';
-      return `<div class="lamp" title="${esc(f.name)}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : 'aus'}</small></div>`;
+      const from = src.get(f.id) || [];
+      return `<div class="lamp" title="${esc(f.name + (from.length ? ' – ' + from.join(', ') : ''))}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : 'aus'}</small>${from.length ? `<small class="src">${esc(from.join(' · '))}</small>` : ''}</div>`;
     }).join('') || '<p class="muted">Keine Lampen.</p>';
   }
 
@@ -125,11 +165,15 @@ export function mountLive(ctx) {
     try { await api.call('function.stop', { id: Number(id) }); } catch (err) { banner(err.message, 'bad'); }
   });
   $('#ovList').addEventListener('click', async (e) => {
-    const key = e.target.closest('button[data-release]')?.dataset.release;
-    if (key === undefined) return;
+    const key = e.target.closest('button[data-release]')?.dataset.release, lv = e.target.closest('button[data-level]')?.dataset.level;
+    if (key === undefined && lv === undefined) return;
     if (!canOperate()) { askLogin(); return; }
-    try { await api.call('engine.override.clear', { key }); } catch (err) { banner(err.message, 'bad'); }
+    try {
+      if (lv !== undefined) await api.call('engine.level.set', { key: lv, value: 0, fixtures: [] });
+      else await api.call('engine.override.clear', { key });
+    } catch (err) { banner(err.message, 'bad'); }
   });
+  $('#ovAll').addEventListener('click', () => ctx.releaseAll());
   $('#lampGroup').addEventListener('change', render);
   $('#lampMode').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-mode]'); if (!b) return;

@@ -112,7 +112,7 @@
           <div class="qgroups" id="qGroups"></div>
           <div class="qcolors" id="qColors"></div>
           <div class="qrow"><label>Helligkeit <input type="range" id="qLevel" min="0" max="255" value="255"><b id="qLevelVal">100 %</b></label>
-            <button id="qRelease" title="Die Gruppe wieder den Szenen überlassen">Freigeben</button><button id="qReleaseAll">Alle freigeben</button></div>
+            <button id="qRelease" title="Die Gruppe wieder den Szenen überlassen">Freigeben</button><button id="qReleaseAll" title="Alle Gruppen-Farben, Mischpult und Helligkeits-Fader freigeben">Alles freigeben</button></div>
         </div>
         <nav id="pageBar" class="pagebar" hidden></nav>
         <div id="pads" class="pads"></div>
@@ -310,7 +310,7 @@
         <div class="liveside">
           <section><h3>Hinweise</h3><ul id="diag" class="diag"></ul></section>
           <section><h3>Was läuft</h3><ul id="runningList" class="runlist"></ul></section>
-          <section id="ovSection" hidden><h3>Übersteuert <small class="muted">(hat Vorrang vor Szenen)</small></h3><ul id="ovList" class="runlist"></ul></section>
+          <section id="ovSection" hidden><h3>Übersteuert <small class="muted">(hat Vorrang vor Szenen)</small> <button type="button" id="ovAll" class="ovall" title="Gruppen-Farben, Mischpult, Blinken und Helligkeits-Fader freigeben">Alles freigeben</button></h3><ul id="ovList" class="runlist"></ul></section>
         </div>
         <section class="lamps"><h3>Lampen <select id="lampGroup" aria-label="Gruppe"></select>
           <span class="seg" id="lampMode" role="group" aria-label="Ansicht"><button data-mode="color" class="on">Farben</button><button data-mode="dmx">Kanäle</button></span></h3>
@@ -327,7 +327,7 @@
         <div class="flabel"><b id="masterVal">100%</b><span>Master</span></div>
       </div>
       <button id="bBlackout" class="big blackout" title="Blackout (B)">Blackout</button>
-      <button id="bStop" class="big stop" title="Alles aus (Leertaste)">■ Alles aus</button>
+      <button id="bStop" class="big stop" title="Gedrückt halten: alles aus – alle Funktionen stoppen und alles freigeben (Leertaste: sofort)">■ Alles aus</button>
     </aside>
   </main>
 

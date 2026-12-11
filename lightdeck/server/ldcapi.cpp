@@ -513,7 +513,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
-        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator }, { "engine.grandMaster.mode", Technician },
+        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.releaseAll", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator }, { "engine.grandMaster.mode", Technician },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
@@ -543,7 +543,7 @@ QStringList LdcApi::methodNames() const
                         "group.list", "group.create", "group.update", "group.layout", "group.colors", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
-                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
+                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.releaseAll", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
@@ -847,6 +847,29 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         m_levels->setOverride(key, values);
         broadcast("engine", "engine.override", QJsonObject{ { "key", key }, { "active", !values.isEmpty() } });
         return QJsonObject{ { "key", key }, { "active", !values.isEmpty() } };
+    }
+
+    // --- LightDeck Console: alles freigeben – Übersteuerungen (Gruppen-Farben, Mischpult, Blinken) und Helligkeits-Fader.
+    //     Für „Alles aus“ (zusammen mit function.stopAll) und Live › „Alles freigeben“.
+    if (method == "engine.releaseAll")
+    {
+        QJsonArray ovDone, lvDone;
+        if (m_levels == nullptr)
+            return QJsonObject{ { "overrides", ovDone }, { "levels", lvDone } };
+        for (const QString &k : m_levels->overrideKeys())
+        {
+            m_levels->setOverride(k, QList<SceneValue>());
+            broadcast("engine", "engine.override", QJsonObject{ { "key", k }, { "active", false } });
+            ovDone.append(k);
+        }
+        const QHash<QString, int> lv = m_levels->levels();
+        for (auto it = lv.constBegin(); it != lv.constEnd(); ++it)
+        {
+            m_levels->setLevel(it.key(), QList<quint32>(), 0);
+            broadcast("engine", "engine.level", QJsonObject{ { "key", it.key() }, { "value", 0 } });
+            lvDone.append(it.key());
+        }
+        return QJsonObject{ { "overrides", ovDone }, { "levels", lvDone } };
     }
 
     // --- Engine: Blackout, Grand Master

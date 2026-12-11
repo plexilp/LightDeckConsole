@@ -889,14 +889,43 @@ async function setBlackout(on) {
   try { await api.call('engine.blackout.set', { on }); } catch (e) { banner('Blackout: ' + e.message, 'bad'); resync(); }
 }
 const toggleBlackout = () => setBlackout(!st.blackout);
+/** Alles freigeben: Gruppen-Farben (Schnellzugriff), Mischpult/Kanaltest, Blinken und Helligkeits-Fader */
+async function releaseAll(quiet = false) {
+  if (!canOperate()) { askLogin(); return; }
+  try {
+    const r = await api.call('engine.releaseAll');
+    if (!quiet) { const n = r.overrides.length + r.levels.length; banner(n ? `${n}× freigegeben – es gelten wieder die Szenen.` : 'Es war nichts übersteuert.'); setTimeout(() => banner(''), 2500); }
+  } catch (e) { banner('Freigeben: ' + e.message, 'bad'); }
+}
+/** Alles aus: alle Funktionen stoppen und alles freigeben (Gruppen-Farben, Mischpult, Fader) – Blackout bleibt, wie es ist */
 async function stopAll() {
   if (!canOperate()) { askLogin(); return; }
   Object.keys(st.running).forEach((k) => { st.running[k] = false; });
   updatePads();
-  try { await api.call('function.stopAll'); } catch (e) { banner('Alles aus: ' + e.message, 'bad'); resync(); }
+  try { await Promise.all([api.call('function.stopAll'), api.call('engine.releaseAll')]); } catch (e) { banner('Alles aus: ' + e.message, 'bad'); resync(); }
 }
 $('#bBlackout').onclick = toggleBlackout;
-$('#bStop').onclick = stopAll;
+// „Alles aus“ gedrückt halten (0,8 s, Balken läuft voll) – ein versehentlicher Tipper schaltet nichts aus.
+// Mit der Tastatur (Leertaste bzw. Enter auf dem Knopf) sofort.
+const HOLD_MS = 800;
+function holdToConfirm(btn, action, hint) {
+  let timer = null, done = false;
+  const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };
+  btn.style.setProperty('--hold', HOLD_MS + 'ms');
+  btn.addEventListener('pointerdown', (e) => {
+    if (e.button !== undefined && e.button !== 0) return;
+    if (!canOperate()) { askLogin(); return; }
+    done = false; btn.classList.add('holding');
+    timer = setTimeout(() => { timer = null; done = true; btn.classList.remove('holding'); navigator.vibrate?.(30); action(); }, HOLD_MS);
+  });
+  const up = () => { if (timer) { cancel(); banner(hint); setTimeout(() => banner(''), 2000); } };
+  btn.addEventListener('pointerup', up);
+  btn.addEventListener('pointerleave', () => { if (timer) cancel(); });
+  btn.addEventListener('pointercancel', () => { if (timer) cancel(); });
+  btn.addEventListener('contextmenu', (e) => e.preventDefault());   // langes Drücken: kein Menü
+  btn.addEventListener('click', (e) => { if (e.detail === 0) action(); });   // Tastatur
+}
+holdToConfirm($('#bStop'), stopAll, 'Zum Ausschalten „Alles aus“ gedrückt halten, bis der Balken voll ist.');
 
 // ------------------------------------------------------------------ Sprach- und Textbefehle (sim/voice.js)
 /** alle Fader aus allen Layouts (für „Fader Altar auf 70“) */
@@ -1295,7 +1324,7 @@ function applyStage() { $('#stageBox').hidden = !stageOn(); $('#tStage').classLi
 $('#tStage').onclick = toggleStage;
 
 // ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live
-const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate() };
+const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate(), releaseAll: () => releaseAll(), stopAll: () => stopAll() };
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),

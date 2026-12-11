@@ -90,7 +90,8 @@ const clickRetry = async (sel, tries = 5) => {
     }
   }
 };
-const setVal = (sel, v) => page.$eval(sel, (e, val) => { e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }, v);
+// in einem Schritt suchen und setzen (zeichnet die Seite dazwischen neu, ginge die Eingabe sonst ins Leere)
+const setVal = async (sel, v) => { const ok = await page.evaluate((x, val) => { const e = document.querySelector(x); if (!e) return false; e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; }, sel, v); if (!ok) throw new Error('nicht gefunden: ' + sel); };
 const errors = [];
 page.on('pageerror', (e) => errors.push(e.message));
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -2175,6 +2176,61 @@ await step('Assistenten: Layout (frei, Fader je Gruppe), Farbstimmungen, Bewegun
   assert.strictEqual(ch.steps.length, 6);
   assert.deepStrictEqual(ch.steps.map((x) => x.note), ['Ankommen', 'Lied', 'Impuls', 'Stille / Gebet', 'Segen', 'Ende']);
   assert.ok(ch.steps.every((x) => x.hold === null || x.hold === undefined || x.hold < 0 || x.hold >= 4294967294), 'wartet auf Weiter: ' + JSON.stringify(ch.steps[0]));
+  await page.select('#layoutSel', 'auto');
+});
+
+await step('Alles aus nur gedrückt halten (stoppt und gibt alles frei), Alles freigeben, Übersicht je Lampe, Ablauf-Element mit Schrittliste', async () => {
+  await page.click('#areas button[data-area="play"]');
+  await page.select('#layoutSel', 'auto').catch(() => {});
+  const fx = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.slice(0, 2).map((f) => f.id)));
+  const scenes = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Scene').slice(0, 3)));
+  const sceneName = scenes[0].name;
+  const setup = async () => {
+    await page.evaluate(async (s, f) => {
+      await window.ldc.api.call('function.start', { id: s });
+      await window.ldc.api.call('engine.override.set', { key: 'quick-test', values: [{ fixture: f[0], channel: 0, value: 200 }] });
+      await window.ldc.api.call('engine.level.set', { key: 'lvtest', value: 120, fixtures: [f[1]] });
+    }, scenes[0].id, fx);
+    await page.waitForFunction((s) => window.ldc.st.running[s] && window.ldc.st.overrides.has('quick-test'), { timeout: T(5000) }, scenes[0].id);
+  };
+  const state = () => page.evaluate((s) => window.ldc.api.call('engine.get').then((e) => ({ ov: e.overrides.length, lv: Object.keys(e.levels).length })).then(async (x) => ({ ...x, run: (await window.ldc.api.call('function.list')).find((f) => f.id === s).running })), scenes[0].id);
+  // Antippen: nichts passiert (Hinweis)
+  await setup();
+  const b = await (await page.$('#bStop')).boundingBox();
+  await page.mouse.click(b.x + b.width / 2, b.y + b.height / 2); await sleep(400);
+  assert.deepStrictEqual(await state(), { ov: 1, lv: 1, run: true }, 'kurz angetippt: nichts aus');
+  assert.match(await page.$eval('#banner', (e) => e.textContent).catch(() => ''), /gedrückt halten/i);
+  // Übersicht je Lampe im Bereich Live
+  await page.click('#areas button[data-area="live"]');
+  await page.waitForFunction((n) => [...document.querySelectorAll('#lampList .lamp .src')].some((e) => e.textContent.includes(n)), { timeout: T(5000) }, sceneName);
+  assert.ok(await page.$eval('#ovSection', (e) => !e.hidden), 'Übersteuert sichtbar');
+  // Alles freigeben (Live): Übersteuerung und Fader weg, Szene läuft weiter
+  await clickNow('#ovAll');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.length && !Object.keys(e.levels).length), { timeout: T(5000), polling: 200 });
+  assert.strictEqual((await state()).run, true, 'Freigeben stoppt keine Szene');
+  // Gedrückt halten: alles aus und alles frei
+  await setup();
+  await page.mouse.move(b.x + b.width / 2, b.y + b.height / 2); await page.mouse.down(); await sleep(1100); await page.mouse.up();
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.length && !Object.keys(e.levels).length), { timeout: T(5000), polling: 200 });
+  assert.strictEqual((await state()).run, false, 'gehalten: alles aus');
+  // Ablauf-Element mit Schrittliste: Schritt antippen springt dorthin
+  const ch = await page.evaluate((ids) => window.ldc.api.call('chaser.create', { name: 'Schrittliste-Test', steps: ids.map((id, i) => ({ function: id, note: 'Punkt ' + (i + 1), hold: null })) }), scenes.map((x) => x.id));
+  await page.waitForFunction((n) => window.ldc.st.show.functions.some((f) => f.name === n), { timeout: T(8000) }, 'Schrittliste-Test');
+  await page.evaluate(async () => {
+    const f = window.ldc.st.show.functions.find((x) => x.name === 'Schrittliste-Test');
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lyS');
+    layouts.push({ id: 'lyS', name: 'Schritte', pages: [{ id: 'pgS', name: 'S', items: [{ id: 'wCueS', type: 'cue', fn: f.id, size: 'b', steps: true }] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  });
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyS'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lyS');
+  await page.waitForFunction(() => document.querySelectorAll('.widget[data-item="wCueS"] [data-cuestep]').length === 3, { timeout: T(5000) });
+  await clickRetry('.widget[data-item="wCueS"] [data-cuestep="1"] b');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 1), { timeout: T(5000), polling: 200 }, ch.id);
+  await page.waitForSelector('.widget[data-item="wCueS"] [data-cuestep="1"].cur', { timeout: T(3000) });
+  await page.evaluate((i) => Promise.all([window.ldc.api.call('function.stopAll'), window.ldc.api.call('function.delete', { id: i })]), ch.id);
   await page.select('#layoutSel', 'auto');
 });
 
