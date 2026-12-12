@@ -17,7 +17,9 @@ export function mountAlerts({ api, st, banner }) {
   }
   api.on('hello', (d) => {
     if (!d?.started) return;
-    if (lastStarted && d.started !== lastStarted) notify('LightDeck wurde neu gestartet (z. B. nach einem Update) – laufende Szenen sind aus, Master und Blackout zurückgesetzt.');
+    // gemerkter Stand je Gerät: mehrere offene Tabs warnen nur einmal
+    const prev = Number(localStorage.getItem('ldc.serverStarted')) || lastStarted;
+    if (prev && d.started !== prev) notify('LightDeck wurde neu gestartet (z. B. nach einem Update) – laufende Szenen sind aus, Master und Blackout zurückgesetzt.');
     lastStarted = d.started; localStorage.setItem('ldc.serverStarted', String(d.started));
   });
   async function checkIo() {

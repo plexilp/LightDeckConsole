@@ -268,10 +268,10 @@ export function mountScenes(ctx) {
   let listSeq = 0;   // nur der jüngste Ladevorgang zählt (eine ältere Liste ohne die gerade angelegte Szene würde sie „verlieren“)
   async function loadList(keep = true) {
     const my = ++listSeq;
-    const [list, fx, pal, grp] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => []),
-      api.call('group.list').catch(() => [])]);
+    const [list, fx, pal, grp, grads] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => []),
+      api.call('group.list').catch(() => []), api.call('project.extra.get', { key: 'gradients' }).catch(() => ({}))]);
     if (my !== listSeq) return;
-    try { const g = await api.call('project.extra.get', { key: 'gradients' }); gradTemplates = Array.isArray(g.value) ? g.value : []; } catch { gradTemplates = []; }
+    gradTemplates = Array.isArray(grads.value) ? grads.value : [];
     scenes = list.filter((f) => f.type === 'Scene');
     palettes = pal; groups = grp;
     fixtures = fx;
@@ -279,12 +279,16 @@ export function mountScenes(ctx) {
       || '<li class="muted small">Noch keine Szenen.</li>';
     $('#scInfo').textContent = `${scenes.length} Szenen`;
     updateBlindBar();
-    if (keep && current && scenes.some((s) => s.id === current.id)) await open(current.id);
+    // neu öffnen: die zuletzt angeforderte Szene (nicht die gerade noch angezeigte – sonst gewinnt sie gegen den Klick des Nutzers)
+    const want = wantId ?? current?.id;
+    if (keep && want !== undefined && want !== null && scenes.some((s) => s.id === want)) await open(want);
     else if (current && !scenes.some((s) => s.id === current.id)) { current = null; renderEdit(); }
   }
 
   let openSeq = 0;   // nur die zuletzt angeforderte Szene anzeigen (eine ältere Antwort darf sie nicht überschreiben)
+  let wantId = null;   // zuletzt angeforderte Szene
   async function open(id) {
+    wantId = id;
     const my = ++openSeq;
     try {
       const sc = await api.call('scene.get', { id });
@@ -403,7 +407,14 @@ export function mountScenes(ctx) {
       if (e.code === 'closed' || e.code === 'timeout') {
         for (const v of values) { const k = v.fixture + ':' + v.channel; if (!pending.has(k)) pending.set(k, v); }   // nicht verlieren
         banner('Szene noch nicht gespeichert – Verbindung wird geprüft.', 'bad');
-      } else if (e.code === 'conflict') { banner('Die Szene wurde gerade woanders geändert – neu geladen.', 'bad'); if (current?.id === sceneId) await open(sceneId); }
+      } else if (e.code === 'conflict') {
+        // woanders geändert: neu laden und die eigenen Werte danach erneut senden (sie gingen sonst verloren)
+        if (current?.id === sceneId) {
+          await open(sceneId);
+          for (const v of values) { const k = v.fixture + ':' + v.channel; if (!pending.has(k)) pending.set(k, v); }
+          banner('Die Szene wurde gerade auch woanders geändert – neu geladen, deine Änderungen gelten.'); setTimeout(() => banner(''), 3000);
+        }
+      }
       else banner(e.message, 'bad');
     } finally { inFlight = null; }
     if (pending.size && !sendTimer && current?.id === sceneId && api.connected) sendTimer = setTimeout(flush, 100);
@@ -592,7 +603,7 @@ export function mountScenes(ctx) {
     if (t.id === 'scNew') {
       const name = prompt('Name der neuen Szene:', 'Neue Szene');
       if (!name) return;
-      try { const s = await api.call('scene.create', { name }); current = s; await loadList(); } catch (err) { banner(err.message, 'bad'); }
+      try { const s = await api.call('scene.create', { name }); current = s; wantId = s.id; await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     if (t.id === 'scBlindAll') {
@@ -627,7 +638,7 @@ export function mountScenes(ctx) {
     }
     if (t.id === 'scDel') {
       if (!confirm(`Szene „${current.name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).`)) return;
-      try { await api.call('function.delete', { id: current.id }); current = null; await loadList(false); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      try { await api.call('function.delete', { id: current.id }); current = null; wantId = null; await loadList(false); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     const rg = t.closest('button[data-rmgrp]')?.dataset.rmgrp;
@@ -658,6 +669,6 @@ export function mountScenes(ctx) {
   return {
     show() { loadList().catch((e) => banner(e.message, 'bad')); },
     /** beim nächsten show() diese Szene öffnen */
-    select(id) { current = { id }; },
+    select(id) { current = { id }; wantId = id; },
   };
 }

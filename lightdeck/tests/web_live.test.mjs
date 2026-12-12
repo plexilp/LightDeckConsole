@@ -81,6 +81,12 @@ const rightClickRetry = async (sel, tries = 5) => {
   }
 };
 /** in einem Schritt suchen und klicken – page.$eval sucht und klickt getrennt; zeichnet die Seite dazwischen neu, geht der Klick ins Leere */
+/** echter Mausklick an der aktuellen Stelle des Elements (für Elemente, die auf pointerdown reagieren und oft neu gezeichnet werden) */
+const tapNow = async (sel) => {
+  const r = await page.evaluate((x) => { const e = document.querySelector(x); if (!e) return null; e.scrollIntoView({ block: 'nearest' }); const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; }, sel);
+  if (!r) throw new Error('nicht gefunden: ' + sel);
+  await page.mouse.click(r.x, r.y);
+};
 const clickNow = async (sel) => { const ok = await page.evaluate((x) => { const e = document.querySelector(x); if (!e) return false; e.click(); return true; }, sel); if (!ok) throw new Error('nicht gefunden: ' + sel); };
 /** Szenen-Editor: über „＋ Lampen / Gruppen …“ Lampen bzw. eine Gruppe hinzufügen und übernehmen */
 const addToScene = async ({ fixtures = [], group = null }) => {
@@ -1869,6 +1875,8 @@ await step('Layout: „Verschieben nach …“ unter eine andere Überschrift (n
   await page.click('#tEdit');
   const order = () => page.$$eval('#pads [data-item]', (l) => l.map((e) => e.dataset.item).join(','));
   const moveTo = async (id, dst) => {
+    await page.$eval(`#pads [data-item="${id}"]`, (e) => e.scrollIntoView({ block: 'center' }));
+    await sleep(100);
     const r = await (await page.$(`#pads [data-item="${id}"]`)).boundingBox();
     await page.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { button: 'right' });
     await page.waitForSelector('#ctxMenu:not([hidden]) [data-ctx="moveto"]', { timeout: T(3000) });
@@ -2093,6 +2101,182 @@ await step('Raum in 3D: Möbel antippen, mit Strg mehrere, nur in der Tiefe zieh
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-Element Schritte bearbeiten/überspringen', async () => {
+  const scenes = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Scene').slice(0, 3)));
+  // Planer: Licht an, 📷 → Szene „Testlied Kamera“ angelegt und zugeordnet
+  await page.evaluate((i) => window.ldc.api.call('function.start', { id: i }), scenes[0].id); await sleep(600);
+  await page.click('#areas button[data-area="setup"]'); await subnav('planner');
+  await page.waitForSelector('#setupPlanner [data-def] option[value]:not([value=""])', { timeout: T(5000) });
+  await clickNow('#setupPlanner [data-pnew]');
+  await clickNow('#setupPlanner [data-add]');
+  await page.evaluate(() => { const e = document.querySelector('#setupPlanner [data-rows] tr[data-i="0"] [data-t]'); e.value = 'Testlied Kamera'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await clickNow('#setupPlanner [data-rows] tr[data-i="0"] [data-cap]');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name === 'Testlied Kamera' && f.type === 'Scene')), { timeout: T(5000), polling: 300 });
+  const capId = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testlied Kamera').id));
+  await page.waitForFunction((i) => document.querySelector('#setupPlanner [data-rows] tr[data-i="0"] [data-m]').value === String(i), { timeout: T(5000) }, capId);
+  assert.ok((await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), capId)).values.length > 0, 'Szene enthält das Licht');
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+  // Ablauf mit fester Haltezeit: Countdown und Pause im Bereich „Ablauf“
+  const ch = await page.evaluate((ids) => window.ldc.api.call('chaser.create', { name: 'Countdown-Test', steps: ids.map((id, i) => ({ function: id, hold: 20000, note: 'S' + (i + 1) })) }), scenes.map((x) => x.id));
+  await page.waitForFunction((n) => window.ldc.st.fnList?.some((f) => f.name === n), { timeout: T(8000) }, 'Countdown-Test');
+  await page.evaluate((i) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: i })), ch.id);
+  await page.click('#areas button[data-area="cue"]');
+  await page.waitForFunction((i) => document.querySelector('#cueSel').value === String(i), { timeout: T(5000) }, ch.id);
+  await clickNow('#cueGo');
+  await page.waitForFunction(() => !document.querySelector('#cueTimer').hidden && /noch \d+ s/.test(document.querySelector('#cueTimerText').textContent), { timeout: T(5000) });
+  await clickNow('#cuePause');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.paused), { timeout: T(5000), polling: 300 }, ch.id);
+  await page.waitForFunction(() => /angehalten/.test(document.querySelector('#cueTimerText').textContent), { timeout: T(3000) });
+  const t1 = await page.$eval('#cueTimerText', (e) => e.textContent); await sleep(1500);
+  assert.strictEqual(await page.$eval('#cueTimerText', (e) => e.textContent), t1, 'angehalten: Zeit läuft nicht weiter');
+  await clickNow('#cuePause');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => !c.paused), { timeout: T(5000), polling: 300 }, ch.id);
+  // Layout-Element Ablauf mit Schrittliste: überspringen, bearbeiten (umordnen, Notiz)
+  await page.evaluate(async (fid) => {
+    const f = window.ldc.st.show.functions.find((x) => x.qlcFid === fid);
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lyCd');
+    layouts.push({ id: 'lyCd', name: 'Countdown', pages: [{ id: 'pgCd', name: 'C', items: [{ id: 'wCd', type: 'cue', fn: f.id, size: 'b', steps: true }] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  }, ch.id);
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyCd'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lyCd');
+  await page.waitForSelector('.widget[data-item="wCd"] [data-cueskip]', { timeout: T(5000) });
+  assert.ok(await page.$eval('.widget[data-item="wCd"] .wcuetimer', (e) => !e.hidden), 'Countdown im Element');
+  await tapNow('.widget[data-item="wCd"] [data-cueskip]');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.step === 2), { timeout: T(5000), polling: 300 }, ch.id);
+  await tapNow('.widget[data-item="wCd"] [data-cueedit]');
+  await page.waitForSelector('.widget[data-item="wCd"] [data-cuemv="0:1"]', { timeout: T(3000) });
+  await tapNow('.widget[data-item="wCd"] [data-cuemv="0:1"]');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.steps.map((x) => x.note).join() === 'S2,S1,S3'), { timeout: T(5000), polling: 300 }, ch.id);
+  await page.waitForSelector('.widget[data-item="wCd"] [data-cuenote="2"]', { timeout: T(3000) });
+  await setVal('.widget[data-item="wCd"] [data-cuenote="2"]', 'Segen');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.steps[2].note === 'Segen'), { timeout: T(5000), polling: 300 }, ch.id);
+  await page.evaluate((i) => Promise.all([window.ldc.api.call('function.stopAll'), window.ldc.api.call('function.delete', { id: i })]), ch.id);
+  await page.select('#layoutSel', 'auto');
+});
+
+await step('Neu: Live – Lampe antippen (Details, nur diese Lampe freigeben); große Farbauswahl im Schnellzugriff; Warnung bei Server-Neustart', async () => {
+  const fx = await page.evaluate(() => window.ldc.st.show.fixtures.find((f) => f.channels.some((c) => c.role === 'red')));
+  await page.evaluate((q) => window.ldc.api.call('engine.override.set', { key: 'quick-lamptest', values: [{ fixture: q, channel: 0, value: 200 }] }), fx.qlcId);
+  await page.click('#areas button[data-area="live"]');
+  await page.select('#lampGroup', '');
+  await page.waitForSelector(`#lampList .lamp[data-fid="${fx.id}"]`, { timeout: T(5000) });
+  await clickNow(`#lampList .lamp[data-fid="${fx.id}"]`);
+  await page.waitForSelector('#dlgLamp[open] .lampch tbody tr', { timeout: T(3000) });
+  assert.strictEqual(await page.$$eval('#dlgLamp .lampch tbody tr', (l) => l.length), fx.channels.length, 'alle Kanäle');
+  await clickNow('#dlgLamp [data-lrel]');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('quick-lamptest')), { timeout: T(5000), polling: 300 });
+  await clickNow('#dlgLamp [data-lclose]');
+  // Schnellzugriff: eigene Farbe über die große Farbauswahl
+  await page.click('#areas button[data-area="play"]');
+  await clickNow('#tQuick');
+  await page.waitForSelector('#qGroups button[data-g]', { timeout: T(5000) });
+  await clickNow('#qGroups button[data-g]');
+  await page.waitForSelector('#qCustom', { timeout: T(3000) });
+  await clickNow('#qCustom');
+  await page.waitForSelector('.colorpop:not([hidden]) .cpgrid.big .cpsw', { timeout: T(3000) });
+  const c = await page.$eval('.colorpop .cpgrid.big .cpsw:nth-child(3)', (b) => b.dataset.c);
+  await clickNow('.colorpop .cpgrid.big .cpsw:nth-child(3)');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.some((k) => k.startsWith('quick-'))), { timeout: T(5000), polling: 300 });
+  assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ldc.recentColors'))[0]), c);
+  await page.evaluate(() => window.ldc.api.call('engine.releaseAll'));
+  await page.evaluate(() => document.querySelector('#tQuick').click());
+  // Warnung: andere Startzeit des Servers beim Wiederverbinden → Hinweis „neu gestartet“
+  await page.evaluate(() => { localStorage.setItem('ldc.serverStarted', '1'); window.ldc.api.drop(); });
+  await page.waitForFunction(() => /neu gestartet/.test(window.ldc.alerts.log()[0]?.text || ''), { timeout: T(10000) });
+  await page.waitForFunction(() => window.ldc.api.connected, { timeout: T(10000) });
+});
+
+await step('Neu: Layout Rückgängig/Wiederholen; Taste und MIDI an der Kachel anlernen; Szenen vergleichen, Verlauf mit drei Farben und Helligkeit, Vorlage, Vorschau im Raumbild', async () => {
+  const fns = await page.evaluate(() => window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 3).map((f) => f.id));
+  await page.evaluate(async (ids) => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lyU');
+    layouts.push({ id: 'lyU', name: 'Undo', pages: [{ id: 'pgU', name: 'U', items: ids.map((id, i) => ({ id: 'u' + i, type: 'fn', fn: id, label: '', color: '', size: 's', action: 'default' })) }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  }, fns);
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyU'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lyU');
+  await page.waitForSelector('#pads .pad[data-item="u0"]', { timeout: T(5000) });
+  await page.click('#tEdit');
+  const order = () => page.$$eval('#pads [data-item]', (l) => l.map((e) => e.dataset.item).join());
+  await rightClickRetry('#pads .pad[data-item="u0"]');
+  await clickNow('#ctxMenu [data-ctx="right"]'); await sleep(300);
+  assert.strictEqual(await order(), 'u1,u0,u2');
+  await page.keyboard.down('Control'); await page.keyboard.press('z'); await page.keyboard.up('Control'); await sleep(300);
+  assert.strictEqual(await order(), 'u0,u1,u2', 'Strg+Z');
+  await clickNow('#editBar [data-e="redo"]'); await sleep(300);
+  assert.strictEqual(await order(), 'u1,u0,u2', 'Wiederholen');
+  // Taste anlernen (Tastatur) und MIDI anlernen (Eingang simuliert)
+  await rightClickRetry('#pads .pad[data-item="u2"]');
+  await clickNow('#ctxMenu [data-ctx="learn"]');
+  await page.waitForSelector('dialog.learndlg[open]', { timeout: T(3000) });
+  await page.keyboard.press('q');
+  await page.waitForFunction(() => window.ldc.st.layouts.find((l) => l.id === 'lyU')?.keys?.u2 === 'q', { timeout: T(3000) });
+  await rightClickRetry('#pads .pad[data-item="u1"]');
+  await clickNow('#ctxMenu [data-ctx="learn"]');
+  await page.waitForSelector('dialog.learndlg[open]', { timeout: T(3000) });
+  await sleep(300);
+  await page.evaluate(() => window.ldc.api.call('input.simulate', { universe: 1, channel: 77, value: 127 }));
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'inputs' }).then((r) => (r.value || []).some((m) => m.universe === 1 && m.channel === 77 && m.action === 'toggle')), { timeout: T(5000), polling: 300 });
+  await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'inputs' }).then((r) => window.ldc.api.call('project.extra.set', { key: 'inputs', value: (r.value || []).filter((m) => m.channel !== 77) })));
+  await page.click('#tEdit');
+  await page.select('#layoutSel', 'auto');
+  // Szenen-Editor: vergleichen, Verlauf mit drei Farben und Helligkeit, Vorlage, Vorschau im Raumbild
+  const gl = await page.evaluate(async () => { const rgb = new Set(window.ldc.st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'blue')).map((f) => f.qlcId)); return (await window.ldc.api.call('group.list')).filter((g) => g.fixtures.length >= 3 && g.fixtures.every((id) => rgb.has(id))); });
+  const g = gl[0]; assert.ok(g, 'Farb-Gruppe mit 3+ Lampen');
+  const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Verlauf3-Test' }));
+  await page.click('#areas button[data-area="setup"]'); await subnav('scenes');
+  await page.waitForFunction((n) => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith(n)), { timeout: T(8000) }, 'Verlauf3-Test');
+  await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Verlauf3-Test', { timeout: T(5000) });
+  await addToScene({ group: g.id });
+  await page.waitForSelector(`#scEdit .scgcard[data-grp="${g.id}"] [data-gadd]`, { timeout: T(5000) });
+  await clickNow(`#scEdit .scgcard[data-grp="${g.id}"] [data-gadd]`);
+  await page.evaluate((gid) => { const c = document.querySelector(`.scgcard[data-grp="${gid}"]`); const s3 = c.querySelectorAll('[data-gs]'); s3[0].value = '#ff0000'; s3[1].value = '#00ff00'; s3[2].value = '#0000ff'; c.querySelector('[data-gdir]').value = 'dmxup'; c.querySelector('[data-gbr]').value = 'up'; c.querySelector('.grplevel').value = '255'; }, g.id);
+  await clickNow(`#scEdit [data-gapply="${g.id}"]`);
+  const r = await page.evaluate((ids) => ids.map((id) => { const s2 = document.querySelector(`.scfx[data-fx="${id}"]`); return s2 && [s2.querySelector('.fxcolor').value, Number(s2.querySelector('.fxlevel').value)]; }).filter(Boolean), g.fixtures);
+  const byAddr = await page.evaluate((ids) => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => ids.includes(f.id)).sort((a, b) => (a.universe - b.universe) || (a.address - b.address)).map((f) => f.id)), g.fixtures);
+  const col = (id) => r[g.fixtures.indexOf(id)];
+  assert.strictEqual(col(byAddr[0])[0], '#ff0000'); assert.strictEqual(col(byAddr[byAddr.length - 1])[0], '#0000ff');
+  assert.ok(col(byAddr[0])[1] < col(byAddr[byAddr.length - 1])[1], 'heller werdend: ' + JSON.stringify(r));
+  dialogAnswer = { prompt: 'Ampel' };
+  await clickNow(`#scEdit .scgcard[data-grp="${g.id}"] [data-gsave]`);
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'gradients' }).then((x) => (x.value || []).some((t) => t.name === 'Ampel' && t.stops.length === 3 && t.bright === 'up')), { timeout: T(5000), polling: 300 });
+  dialogAnswer = {};
+  // Vorschau im Raumbild: Szenenwerte stehen im Store des Raumbilds, obwohl die Szene nicht läuft
+  await page.waitForFunction((i) => window.ldc.api.call('scene.get', { id: i }).then((x) => x.values.some((v) => v.value > 0)), { timeout: T(5000), polling: 300 }, sc.id);
+  await page.$eval('#scPrev', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => document.body.classList.contains('scpreviewing') && !!window.ldc.st.preview, { timeout: T(3000) });
+  const pv = await page.evaluate(async (i) => {
+    const s2 = await window.ldc.api.call('scene.get', { id: i }), fl = await window.ldc.api.call('fixture.list');
+    const v = s2.values.find((x) => x.value > 0), f = fl.find((x) => x.id === v.fixture);
+    return [window.ldc.stage.app.store.get(f.universe)[f.address - 1 + v.channel], v.value, window.ldc.st.store.get(f.universe)[f.address - 1 + v.channel]];
+  }, sc.id);
+  assert.strictEqual(pv[0], pv[1], 'Raumbild zeigt die Szene: ' + JSON.stringify(pv));
+  await page.$eval('#scPrev', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  // Vergleichen: Tabelle mit Unterschieden
+  await clickNow('#scCmp');
+  await page.waitForSelector('#scCmpBox .cmptable tbody tr', { timeout: T(5000) });
+  assert.ok(await page.$$eval('#scCmpBox .cmptable tbody tr', (l) => l.length) >= 1);
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sc.id);
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Neu: automatische Sicherung im Projekte-Dialog (jetzt sichern, Liste)', async () => {
+  await clickNow('#tMenu'); await clickNow('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open]');
+  await page.$eval('#pjAuto', (d) => { d.open = true; d.dispatchEvent(new Event('toggle')); });
+  await page.waitForFunction(() => document.querySelector('#pjAutoList li'), { timeout: T(5000) });
+  const before = await page.$$eval('#pjAutoList [data-autorestore]', (l) => l.length);
+  await clickNow('#pjAutoNow');
+  await page.waitForFunction((n) => document.querySelectorAll('#pjAutoList [data-autorestore]').length > n || document.querySelectorAll('#pjAutoList [data-autorestore]').length >= 10, { timeout: T(5000) }, before);
+  await page.evaluate(() => document.querySelector('#dlgProjects').close());
+});
+
 await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen', async () => {
   const nFx = await page.evaluate(() => window.ldc.st.show.fixtures.length);
   await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
@@ -2183,7 +2367,7 @@ await step('Kollektion aus einem QLC+-Projekt erscheint als Kachel und startet i
   await page.waitForFunction(() => document.querySelectorAll('.pad[data-id]').length === 3, { timeout: T(15000) });
   if (await page.evaluate(() => window.ldc.st.layoutId !== 'auto')) await page.select('#layoutSel', 'auto');
   await page.waitForFunction(() => [...document.querySelectorAll('.pad .kind')].some((k) => k.textContent === 'Kollektion'), { timeout: T(5000) });
-  await page.click('.pad.collection');
+  await tapNow('.pad.collection');
   await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === 2)?.running && l.find((f) => f.id === 0)?.running), { timeout: T(5000), polling: 300 });
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
@@ -2376,10 +2560,14 @@ await step('Solo-Gruppe mit vielen Szenen: Kacheln behalten ihre Größe, die Li
   assert.ok(m.n >= 8, 'viele Szenen: ' + m.n);
   assert.ok(m.minH >= 48, 'Kacheln nicht geschrumpft: ' + m.minH);
   assert.ok(m.scrolls && (m.oy === 'auto' || m.ox === 'auto'), 'Liste scrollt im Element: ' + JSON.stringify(m));
-  const box = await (await page.$('.widget[data-item="wSoloMany"] .wbtns')).boundingBox();
-  const before = await page.$eval('.widget[data-item="wSoloMany"] .wbtns', (e) => e.scrollTop + e.scrollLeft);
-  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2); await page.mouse.wheel({ deltaY: 200 }); await sleep(300);
-  assert.ok(await page.$eval('.widget[data-item="wSoloMany"] .wbtns', (e, b) => e.scrollTop + e.scrollLeft > b, before), 'Mausrad scrollt die Liste');
+  // Position direkt vor dem Mausrad messen (eine Hinweis-Leiste vom vorigen Schritt kann die Seite noch verschieben)
+  let scrolled = false;
+  for (let i = 0; i < 2 && !scrolled; i++) {
+    const r = await page.$eval('.widget[data-item="wSoloMany"] .wbtns', (e) => { e.scrollTop = 0; e.scrollLeft = 0; const b = e.getBoundingClientRect(); return { x: b.x + b.width / 2, y: b.y + b.height / 2 }; });
+    await page.mouse.move(r.x, r.y); await page.mouse.wheel({ deltaY: 200 }); await sleep(300);
+    scrolled = await page.$eval('.widget[data-item="wSoloMany"] .wbtns', (e) => e.scrollTop + e.scrollLeft > 0);
+  }
+  assert.ok(scrolled, 'Mausrad scrollt die Liste');
   await page.select('#layoutSel', 'auto');
 });
 

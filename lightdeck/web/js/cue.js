@@ -25,9 +25,16 @@ export function mountCue(ctx) {
     return id;
   }
 
+  // Zustand (läuft, Schritt, Pause) kommt auch über Ereignisse und Antworten; eine ältere Antwort von cue.get darf ihn nicht zurückdrehen
+  let loadSeq = 0, stateSeq = 0;
   async function load(id) {
+    const my = ++loadSeq, s0 = stateSeq;
     if (id === '' || id === null) { cue = null; render(); return; }
-    try { cue = await api.call('cue.get', { id: Number(id) }); } catch (_) { cue = null; }
+    let c = null;
+    try { c = await api.call('cue.get', { id: Number(id) }); } catch (_) { c = null; }
+    if (my !== loadSeq) return;
+    if (c && cue && cue.id === c.id && s0 !== stateSeq) { c.running = cue.running; c.step = cue.step; c.paused = cue.paused; }
+    cue = c;
     render();
   }
 
@@ -61,7 +68,7 @@ export function mountCue(ctx) {
     if (!canOperate()) { askLogin(); return; }
     try {
       const r = await api.call(method, { id: cue.id, ...extra });
-      cue.running = r.running; cue.step = r.step; if ('paused' in r) cue.paused = r.paused; render();
+      stateSeq++; cue.running = r.running; cue.step = r.step; if ('paused' in r) cue.paused = r.paused; render();
     } catch (e) { banner('Ablauf: ' + e.message, 'bad'); }
   }
   // Countdown für Schritte mit fester Haltezeit (und Pause)
@@ -144,8 +151,8 @@ export function mountCue(ctx) {
     } catch (e) { banner(e.message, 'bad'); }
   };
 
-  api.on('cue.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; cue.step = d.step; cue.paused = !!d.paused; render(); } });
-  api.on('function.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; if (!d.running) cue.step = -1; render(); } });
+  api.on('cue.state', (d) => { if (cue && d.id === cue.id) { stateSeq++; cue.running = d.running; cue.step = d.step; cue.paused = !!d.paused; render(); } });
+  api.on('function.state', (d) => { if (cue && d.id === cue.id) { stateSeq++; cue.running = d.running; if (!d.running) cue.step = -1; render(); } });
 
   return {
     /** nach dem Laden der Show: Auswahl und Schritte neu holen */

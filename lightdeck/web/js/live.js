@@ -749,7 +749,7 @@ $('#editBar').addEventListener('click', (e) => {
   if (a === 'undo' || a === 'redo') { layoutHistory(a === 'undo' ? -1 : 1); return; }
   const l = curLayout(), pg = curPage();
   if (!a || !l) return;
-  if (a === 'more') { const bar = $('#editBar'); const open = !bar.classList.contains('moreopen'); bar.classList.toggle('moreopen', open); e.target.setAttribute('aria-expanded', String(open)); return; }
+  if (a === 'more') { const bar = $('#editBar'); const open = !bar.classList.contains('moreopen'); bar.classList.toggle('moreopen', open); e.target.closest('button').setAttribute('aria-expanded', String(open)); return; }
   if (a === 'done') { st.editing = false; $('#editBar').classList.remove('moreopen'); buildPads(); if (layoutsStale && !savePending) refreshLayouts(); return; }   // inzwischen auf einem anderen Gerät geändert: jetzt nachholen
   if (a === 'addFn') { openAdd(); return; }
   if (a === 'addFader') { const it = faderItem({ fn: st.show.functions[0]?.id || '' }); pg.items.push(it); saveLayouts(); buildPads(); openItem(it); return; }
@@ -1661,4 +1661,4 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, room: roomArea, stage, alerts, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size }) }; // für Experimente in der Konsole und Tests

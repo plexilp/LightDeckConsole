@@ -697,6 +697,10 @@ await step('Für Warnungen: Startzeit im hello, Ausgangs-Status je Universe (io.
   assert.strictEqual((await a.call('cue.pause', { id: ch.id, on: false })).result.paused, false, 'fortgesetzt');
   await a.call('cue.stop', { id: ch.id }); await sleep(300);
   assert.strictEqual((await a.call('cue.pause', { id: ch.id })).error?.code, 'invalid', 'läuft nicht');
+  // gleich nach dem Start (QLC+ startet erst beim nächsten Takt): Pause greift trotzdem
+  await a.call('cue.go', { id: ch.id });
+  assert.strictEqual((await a.call('cue.pause', { id: ch.id, on: true })).result?.paused, true, 'Pause direkt nach dem Start');
+  await a.call('cue.stop', { id: ch.id }); await sleep(300);
   await a.call('function.delete', { id: ch.id });
 });
 

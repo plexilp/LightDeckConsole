@@ -344,11 +344,6 @@ b.bad { color: var(--bad, #e05050); }
 .helpdoc blockquote { margin: 6px 0; padding: 4px 10px; border-left: 3px solid var(--accent); color: var(--muted); }
 .helpdoc a { color: var(--accent); }
 
-/* Szenen: Gruppen in der Szene */
-.scgroups { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px dashed var(--line); border-radius: 10px; }
-.scgrp { flex-wrap: wrap; }
-.scgrp .lvl { display: flex; gap: 8px; align-items: center; }
-
 /* Handy und Tablet hochkant: Navigation von „Einrichten“ als Auswahlfeld (statt drei Reihen Knöpfe) */
 .subnavsel { display: none; }
 @media (max-width: 1099px) {
@@ -603,13 +598,6 @@ body.editing #pads .pad, body.editing #pads .plabel { touch-action: none; }
 .pad.solo.s .wbtns, .pad.solo.w .wbtns { grid-auto-flow: column; grid-auto-columns: minmax(96px, 1fr); grid-template-columns: none; overflow-x: auto; overflow-y: hidden; padding-bottom: 2px; }
 .pad.solo.s .wbtn.stile, .pad.solo.w .wbtn.stile { min-height: 52px; font-size: 13px; }
 .pad.wtempo.w .wbpm { font-size: 24px; margin: 2px 0; }
-/* Szenen: Gruppen-Zeilen in sauberen Spalten */
-.scgrp { display: grid; grid-template-columns: minmax(140px, 1.2fr) auto minmax(220px, 2fr); gap: 6px 14px; align-items: center; }
-
-
-.scgrp label { display: flex; gap: 8px; align-items: center; }
-.scgrp .lvl input { flex: 1; }
-@media (max-width: 640px) { .scgrp { grid-template-columns: 1fr auto; } .scgrp .lvl { grid-column: 1 / -1; } }
 /* Ein-/Ausgänge: „durchleiten“ unter dem Eingang, sauber ausgerichtet */
 #ioRows td { vertical-align: middle; }
 #ioRows label.small { display: flex; margin-top: 6px; gap: 4px; }
@@ -817,12 +805,20 @@ html, body { overscroll-behavior: none; }
   .editbar .edmore .hint { width: 100%; font-size: 11px; }
   body.editing .stagebox { display: none; }
 }
+/* schmales Handy: „⋯“ ohne Text, damit ↶ ↷ und „Fertig“ in die zweite Zeile passen */
+@media (max-width: 480px) { .editbar .edmorebtn .lbl { display: none; } }
 /* Handy: Werkzeugleiste passt ganz ins Bild (☰ war abgeschnitten) */
 @media (max-width: 640px) {
   .tools { gap: 3px; }
   .tools > button, .tools > a { padding: 0 8px; min-width: 38px; }
   #tUser { max-width: 74px; overflow: hidden; text-overflow: ellipsis; }
   #tHealth { padding: 0 7px; }
+}
+/* sehr schmale Handys (360 px): etwas enger, damit ☰ nicht angeschnitten ist */
+@media (max-width: 380px) {
+  .tools { gap: 2px; }
+  .tools > button, .tools > a { padding: 0 6px; min-width: 36px; }
+  #tUser { max-width: 60px; }
 }
 /* Bearbeiten per Touch: wischen scrollt (Verschieben erst nach kurzem Halten), angehobenes Element deutlich sichtbar */
 body.editing #pads .pad, body.editing #pads .plabel { touch-action: pan-y; }
@@ -999,7 +995,14 @@ dialog.assist .aslevel { flex-direction: row; }
   #pads .pad.solo .wbtns { overflow-y: auto !important; flex: 1 1 auto; align-content: start; }
 }
 #pads .pad.wcue .wcuesteps { align-self: stretch; }
-/* Szenen-Editor: Gruppe bzw. Lampe aus der Szene nehmen */
+/* ================================================================ Szenen-Editor (scenes.js) */
+/* Gruppen-Zeilen, Gruppe bzw. Lampe aus der Szene nehmen */
+.scgrp { flex-wrap: wrap; }
+.scgrp .lvl { display: flex; gap: 8px; align-items: center; }
+.scgrp { display: grid; grid-template-columns: minmax(140px, 1.2fr) auto minmax(220px, 2fr); gap: 6px 14px; align-items: center; }
+.scgrp label { display: flex; gap: 8px; align-items: center; }
+.scgrp .lvl input { flex: 1; }
+@media (max-width: 640px) { .scgrp { grid-template-columns: 1fr auto; } .scgrp .lvl { grid-column: 1 / -1; } }
 .scgrp .scgname { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
 .scgrp .rmgrp, .scfx h4 [data-rmfx] { margin-left: auto; min-width: 34px; min-height: 34px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: #ff9a9a; }
 .scgrp .rmgrp:hover, .scfx h4 [data-rmfx]:hover { background: rgba(255, 90, 90, .12); }
@@ -1041,6 +1044,34 @@ dialog.assist .aslevel { flex-direction: row; }
   .scrow .lvl { grid-column: 1 / -1; grid-row: 2; }
 }
 .scgcard { align-items: stretch; }
+/* Szenen-Editor: Farbverlauf je Gruppe */
+.scgcard .scgrad { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 2px 0 4px 50px; }
+.scgcard .scgrad input[type=color] { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; padding: 0; background: none; overflow: hidden; }
+.scgcard .scgrad input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .scgcard .scgrad input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
+.scgcard .scgrad button { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 4px 12px; }
+.scgcard .scgrad .chk { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
+@media (max-width: 640px) { .scgcard .scgrad { padding-left: 0; } }
+/* Vorschau: je Gruppe als Matrix in ihrer Anordnung */
+.scpreview { gap: 10px 14px; align-items: flex-start; }
+.scpreview .scpvgrp { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+.scpreview .scpvgrp small { color: var(--muted); font-size: 11px; min-height: 13px; }
+.scpreview .scpvgrid { display: grid; gap: 2px; }
+.scpreview .scpvgrid i, .scpreview .scpvrow i { display: block; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
+.scpreview .scpvgrid i { width: 100%; height: 100%; min-width: 8px; }
+.scpreview .scpvrow { display: flex; gap: 3px; flex-wrap: wrap; }
+.scpreview .scpvrow i { width: 22px; height: 22px; flex: none; max-width: none; }
+/* Vorschau im Raumbild (Szenen-Editor): Hinweis auf der Bühne */
+body.scpreviewing .stagebox { box-shadow: inset 0 0 0 2px #8a63e0; }
+body.scpreviewing .stagebox::after { content: '👁 Vorschau der Szene – im Raum unverändert'; position: absolute; left: 10px; top: 8px; z-index: 5; pointer-events: none;
+  background: rgba(30, 18, 60, .85); color: #e6dcff; border: 1px solid #8a63e0; border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+/* Szenen vergleichen und Übergang testen */
+.sccmp { border: 1px solid #2c3447; border-radius: 12px; padding: 10px; background: #131826; display: flex; flex-direction: column; gap: 6px; }
+.sccmp .row { flex-wrap: wrap; gap: 8px; align-items: center; }
+.sccmp .cmptable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sccmp .cmptable th, .sccmp .cmptable td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.sccmp .cmptable tr.diff td:first-child { color: #ffcf6a; }
+.sccmp .cmpsw { display: inline-block; width: 16px; height: 16px; border-radius: 4px; vertical-align: middle; border: 1px solid #0006; }
+.sccmp #cmpTable { max-height: 40vh; overflow-y: auto; }
 /* Farbauswahl (große Palette, zuletzt benutzt, eigene Farben) */
 .colorpop { position: fixed; z-index: 200; background: #12161f; border: 1px solid #2c3447; border-radius: 14px; padding: 10px; box-shadow: 0 16px 40px rgba(0,0,0,.6);
   display: flex; flex-direction: column; gap: 6px; max-height: min(78vh, 560px); overflow-y: auto; }
@@ -1056,36 +1087,16 @@ dialog.assist .aslevel { flex-direction: row; }
 .colorpop .cpadd { grid-column: span 4; min-height: 30px; border-radius: 8px; border: 1px dashed var(--line); background: transparent; color: var(--text); font-size: 12px; }
 .colorpop .cpfoot button { width: 100%; min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
 @media (pointer: coarse) { .colorpop .cpgrid.big .cpsw { min-height: 26px; } }
-/* Szenen-Editor: Farbverlauf je Gruppe */
-.scgcard .scgrad { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 2px 0 4px 50px; }
-.scgcard .scgrad input[type=color] { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 50%; padding: 0; background: none; overflow: hidden; }
-.scgcard .scgrad input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .scgcard .scgrad input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
-.scgcard .scgrad button { min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 4px 12px; }
-.scgcard .scgrad .chk { display: inline-flex; gap: 6px; align-items: center; color: var(--muted); font-size: 13px; }
-@media (max-width: 640px) { .scgcard .scgrad { padding-left: 0; } }
 .colorpop .cpsw { min-width: 0; padding: 0; }
 .colorpop .cpgrid.big { grid-template-columns: repeat(12, minmax(0, 1fr)); }
 .colorpop .cphead .grow { flex: 1; }
 .colorpop .cpgrid > .muted { grid-column: span 3; }
-/* Vorschau: je Gruppe als Matrix in ihrer Anordnung */
-.scpreview { gap: 10px 14px; align-items: flex-start; }
-.scpreview .scpvgrp { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
-.scpreview .scpvgrp small { color: var(--muted); font-size: 11px; min-height: 13px; }
-.scpreview .scpvgrid { display: grid; gap: 2px; }
-.scpreview .scpvgrid i, .scpreview .scpvrow i { display: block; border-radius: 3px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
-.scpreview .scpvgrid i { width: 100%; height: 100%; min-width: 8px; }
-.scpreview .scpvrow { display: flex; gap: 3px; flex-wrap: wrap; }
-.scpreview .scpvrow i { width: 22px; height: 22px; flex: none; max-width: none; }
 /* Projekte: automatische Sicherung */
 details.autobk { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
 details.autobk summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; }
 details.autobk .row { flex-wrap: wrap; gap: 8px; align-items: center; }
 details.autobk .chk { display: inline-flex; gap: 6px; align-items: center; }
 details.autobk .pjlist { max-height: 30vh; overflow-y: auto; }
-/* Vorschau im Raumbild (Szenen-Editor): Hinweis auf der Bühne */
-body.scpreviewing .stagebox { box-shadow: inset 0 0 0 2px #8a63e0; }
-body.scpreviewing .stagebox::after { content: '👁 Vorschau der Szene – im Raum unverändert'; position: absolute; left: 10px; top: 8px; z-index: 5; pointer-events: none;
-  background: rgba(30, 18, 60, .85); color: #e6dcff; border: 1px solid #8a63e0; border-radius: 999px; padding: 3px 10px; font-size: 12px; }
 /* Ablauf: Countdown bis zum nächsten Schritt (feste Haltezeit) und Pause */
 .cuetimer { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
 .cuetimer[hidden], .wcuetimer[hidden] { display: none; }
@@ -1118,11 +1129,3 @@ dialog.lampdlg .lampbody { max-height: 60vh; overflow-y: auto; }
 #pads .pad.wcue .wcuesteps .cueedbtns .wbtn, #pads .pad.wcue .wcuesteps .wskip { min-height: 32px; min-width: 34px; padding: 0 6px; }
 #pads .pad.wcue .wcuesteps li { grid-template-columns: 26px 1fr auto; }
 #pads .pad.wcue.cueediting [data-cueedit] { border-color: var(--accent); color: var(--text); }
-/* Szenen vergleichen und Übergang testen */
-.sccmp { border: 1px solid #2c3447; border-radius: 12px; padding: 10px; background: #131826; display: flex; flex-direction: column; gap: 6px; }
-.sccmp .row { flex-wrap: wrap; gap: 8px; align-items: center; }
-.sccmp .cmptable { width: 100%; border-collapse: collapse; font-size: 13px; }
-.sccmp .cmptable th, .sccmp .cmptable td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
-.sccmp .cmptable tr.diff td:first-child { color: #ffcf6a; }
-.sccmp .cmpsw { display: inline-block; width: 16px; height: 16px; border-radius: 4px; vertical-align: middle; border: 1px solid #0006; }
-.sccmp #cmpTable { max-height: 40vh; overflow-y: auto; }

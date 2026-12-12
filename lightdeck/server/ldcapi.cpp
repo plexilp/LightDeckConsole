@@ -16,6 +16,8 @@
   limitations under the License.
 */
 
+#include <QElapsedTimer>
+#include <QThread>
 #include <QJsonDocument>
 #include <QSettings>
 #include <QTimeZone>
@@ -1088,7 +1090,12 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         }
         else if (method == "cue.pause")
         {
-            // LightDeck Console: Ablauf anhalten/fortsetzen (wie „Pause“ in der Cue-Liste der VC); "on" fehlt = umschalten
+            // LightDeck Console: Ablauf anhalten/fortsetzen (wie „Pause“ in der Cue-Liste der VC); "on" fehlt = umschalten.
+            // Gerade gestartet (cue.go): QLC+ startet ihn erst beim nächsten Takt des MasterTimer – kurz darauf warten
+            QElapsedTimer waited;
+            waited.start();
+            while (!ch->isRunning() && waited.elapsed() < 200)
+                QThread::msleep(5);
             if (!ch->isRunning())
                 return invalid("Der Ablauf läuft nicht");
             ch->setPause(params.contains("on") ? params.value("on").toBool() : !ch->isPaused());
