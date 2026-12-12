@@ -6,6 +6,7 @@
 // Die Layouts selbst normalisiert sim/layouts.js (DMX Simulator, unverändert) – es kennt diese Arten nicht. Deshalb werden sie
 // hier vorher herausgenommen, geprüft und an derselben Stelle wieder eingesetzt (normLayouts).
 import { colorPalettes } from './palettes.js';
+import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 
 export const WIDGET_TYPES = {
   solo: { label: 'Solo-Gruppe', hint: 'mehrere Szenen – immer nur eine an (wie ein Solo-Rahmen)', size: 'w' },
@@ -200,6 +201,7 @@ export function mountWidgets(ctx) {
       const f = fn(it.fn);
       return `<div class="pad widget wcue ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', title(it, f))}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
+        <div class="wcuetimer" hidden><span class="bar"><i></i></span><span class="t"></span><button class="wbtn wpause" data-cue="pause" title="Anhalten / fortsetzen">⏸</button></div>
         ${it.steps ? '<ol class="wcuesteps" data-cuesteps aria-label="Schritte – antippen springt dorthin"></ol>' : ''}
         <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
     }
@@ -272,6 +274,7 @@ export function mountWidgets(ctx) {
         el.querySelector('.wcuenext').textContent = nxt ? `als Nächstes: ${nxt.name}` : '';
         el.querySelector('[data-cue="go"]').textContent = c.running ? 'Weiter ▶' : 'Start ▶';
         el.classList.toggle('on', !!c.running);
+        trackCue({ ...c, id: f.qlcFid }); tickCue(el, { ...c, id: f.qlcFid });
         // Schrittliste: nur bei Änderung neu zeichnen (sonst springt die Liste beim Durchscrollen), aktuellen Schritt sichtbar halten
         const list = el.querySelector('[data-cuesteps]');
         if (list) {
@@ -355,7 +358,24 @@ export function mountWidgets(ctx) {
   api.on('audio.levels', (d) => {
     for (const el of document.querySelectorAll('.widget.waudio')) d.levels.slice(0, 5).forEach((v, i) => { const m = el.querySelector(`[data-wm="${i}"]`); if (m) m.style.height = (v / 2.55) + '%'; });
   });
-  api.on('cue.state', (d) => { const c = cueCache.get(d.id); if (c) { c.running = d.running; c.step = d.step; update(); } });
+  api.on('cue.state', (d) => { const c = cueCache.get(d.id); if (c) { c.running = d.running; c.step = d.step; c.paused = !!d.paused; update(); } });
+  // Countdown im Ablauf-Element (Schritte mit fester Haltezeit), 4× je Sekunde
+  function tickCue(el, c) {
+    const box = el.querySelector('.wcuetimer'); if (!box) return;
+    const step = c?.running ? c.steps?.[c.step] : null, left = cueRemaining(c, step);
+    box.hidden = left === null; if (left === null) return;
+    const total = (Number(step.fadeIn) || 0) + Number(step.hold);
+    box.querySelector('.bar i').style.width = (total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0) + '%';
+    box.querySelector('.t').textContent = (c.paused ? '⏸ ' : '') + fmtRemaining(left);
+    box.querySelector('.wpause').textContent = c.paused ? '▶' : '⏸';
+    box.classList.toggle('paused', !!c.paused);
+  }
+  setInterval(() => {
+    for (const it of (ctx.curPage()?.items || []).filter((x) => x.type === 'cue')) {
+      const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"]`), f = fn(it.fn);
+      if (el && f) tickCue(el, cueCache.get(f.qlcFid));
+    }
+  }, 250);
   api.on('function.changed', (d) => { matrixCache.delete(d.id); if (cueCache.has(d.id)) loadCue(d.id).then(update); });
 
   // ------------------------------------------------------------ Bedienen

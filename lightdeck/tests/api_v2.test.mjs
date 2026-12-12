@@ -664,6 +664,24 @@ await step('Automatische Sicherung: jetzt sichern (mit geöffnetem Projekt), Lis
   g.ws.close();
 });
 
+await step('Nur eine Lampe freigeben (engine.releaseFixture): Gruppen-Farbe und Kanaltest dieser Lampe weg, anderes bleibt', async () => {
+  await a.call('function.stopAll'); await sleep(200);
+  const f0 = (await a.call('fixture.list')).result.find((f) => f.id === 0);
+  const val = async (addr) => (await a.call('universe.values', { universe: f0.universe })).result.values[addr - 1];
+  const far = f0.address + 100;   // außerhalb der Lampe
+  await a.call('engine.override.set', { key: 'quick-eine', values: [{ fixture: 0, channel: 1, value: 150 }] });
+  await a.call('engine.override.set', { key: 'dmxtest', values: [{ universe: f0.universe, address: f0.address + 2, value: 70 }, { universe: f0.universe, address: far, value: 90 }] });
+  await sleep(300);
+  assert.deepStrictEqual([await val(f0.address + 1), await val(f0.address + 2), await val(far)], [150, 70, 90]);
+  const r = (await a.call('engine.releaseFixture', { fixture: 0 })).result;
+  assert.deepStrictEqual(r.overridesCleared, ['quick-eine'], 'Gruppen-Farbe hatte nur diese Lampe → weg');
+  await sleep(300);
+  assert.deepStrictEqual([await val(f0.address + 1), await val(f0.address + 2), await val(far)], [0, 0, 90], 'Lampe frei, anderer Kanaltest bleibt');
+  assert.deepStrictEqual((await a.call('engine.get')).result.overrides, ['dmxtest']);
+  await a.call('engine.releaseAll');
+  assert.strictEqual((await a.call('engine.releaseFixture', { fixture: 999 })).error.code, 'invalid');
+});
+
 await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szene, Rückgängig', async () => {
   const c = (await a.call('chaser.create', { name: 'Sonntag', steps: [
     { function: 0, note: 'Einzug' }, { function: 1, note: 'Lesung', fadeIn: 1000 }] })).result;

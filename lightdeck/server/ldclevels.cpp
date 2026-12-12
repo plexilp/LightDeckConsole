@@ -103,6 +103,12 @@ QStringList LdcLevels::overrideKeys() const
     return m_overrides.keys();
 }
 
+QList<SceneValue> LdcLevels::overrideValues(const QString &key) const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_overrides.value(key);
+}
+
 QHash<QString, int> LdcLevels::levels() const
 {
     QMutexLocker locker(&m_mutex);

@@ -65,6 +65,8 @@ public:
      *  Wie ein VC-Fader im Übersteuern-Modus: eigener Fader mit Vorrang Override, Kanäle mit Flag Override. */
     void setOverride(const QString &key, const QList<SceneValue> &values);
     QStringList overrideKeys() const;
+    /** LightDeck Console: Werte einer Übersteuerung (leer, wenn es sie nicht gibt) */
+    QList<SceneValue> overrideValues(const QString &key) const;
 
     /** Kanäle, die die Helligkeit einer Lampe bestimmen */
     static QList<SceneValue> intensityChannels(Doc *doc, quint32 fixture);

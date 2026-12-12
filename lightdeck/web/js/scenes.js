@@ -59,6 +59,37 @@ export function mountScenes(ctx) {
   // ---------------------------------------------------------------- Aufbau des Editors (Gruppen-Karten, kompakte Lampen-Zeilen)
   const openGroups = new Set();   // aufgeklappte Gruppen-Karten (bleiben beim Neuzeichnen offen)
   const pkTouched = new Map();    // in der Auswahl selbst angeklickte Gruppen → an/aus
+  // ---- Vorschau im Raumbild: Ausgabe von QLC+, darüber die Werte der Szene im Editor (auch blind und wenn sie nicht läuft)
+  let previewOn = localStorage.getItem('ldc.scenePreview') === '1';
+  let overlay = new Map();        // Universe → Map(Index → Wert)
+  const previewStore = {
+    bufs: new Map(),
+    get lastUpdate() { return st.store.lastUpdate; },
+    get frames() { return st.store.frames; },
+    get(u) {
+      let b = this.bufs.get(u); if (!b) { b = new Uint8Array(512); this.bufs.set(u, b); }
+      b.set(st.store.get(u));
+      const ov = overlay.get(u); if (ov) for (const [i, v] of ov) b[i] = v;
+      return b;
+    },
+  };
+  function updatePreview() {
+    const visible = !!current && !$('#setupScenes').hidden && !$('#areaSetup').hidden;
+    const on = visible && (previewOn || blind);
+    overlay = new Map();
+    if (on) {
+      const vals = new Map(current.values.map((v) => [v.fixture + ':' + v.channel, v]));
+      for (const [k, v] of pending) vals.set(k, v);
+      for (const v of vals.values()) {
+        if (v.value === null || v.value === undefined) continue;
+        const fx = fixtures.find((f) => f.id === v.fixture); if (!fx) continue;
+        if (!overlay.has(fx.universe)) overlay.set(fx.universe, new Map());
+        overlay.get(fx.universe).set(fx.address - 1 + v.channel, v.value);
+      }
+    }
+    st.preview = on ? previewStore : null;
+    document.body.classList.toggle('scpreviewing', on);
+  }
   // Richtung des Farbverlaufs: nach der Anordnung der Gruppe (Raster für RGB-Muster) oder nach DMX-Adresse
   const GRAD_DIRS = { lr: 'links → rechts', rl: 'rechts → links', tb: 'oben → unten', bt: 'unten → oben', dmxup: 'DMX-Adresse aufsteigend', dmxdown: 'DMX-Adresse absteigend' };
   const gradDir = () => (GRAD_DIRS[localStorage.getItem('ldc.gradDir')] ? localStorage.getItem('ldc.gradDir') : 'lr');
@@ -167,7 +198,7 @@ export function mountScenes(ctx) {
       if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('warn', !!ov.length); }
     }
   }
-  setInterval(renderSources, 1000);
+  setInterval(() => { renderSources(); updatePreview(); }, 1000);   // auch: Vorschau aus, sobald der Editor nicht mehr sichtbar ist
   // Auswahl „Lampen und Gruppen“ (Häkchen; Gruppe = alle ihre Lampen)
   function pickerHtml(inScene) {
     const gState = (g) => { const n = g.fixtures.filter((id) => inScene.has(id)).length; return n === 0 ? '' : n === g.fixtures.length ? 'checked' : 'data-part="1"'; };
@@ -243,7 +274,8 @@ export function mountScenes(ctx) {
         <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button>
         <button id="scCapture" title="Die Werte, die gerade an die Lampen dieser Szene gehen (z. B. nach dem Einstellen mit Fadern), übernehmen">⤓ Jetzigen Stand übernehmen</button>
         <button id="scDup" title="Kopie unter neuem Namen anlegen">⧉ Duplizieren</button><button id="scDel" class="danger">Löschen</button>
-        <label class="blindsw" title="Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 Blind</label></div>
+        <label class="blindsw" title="Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 Blind</label>
+        <label class="blindsw" title="Raumbild zeigt die Szene, wie sie aussehen wird – im Raum ändert sich dadurch nichts (im Blind-Modus immer an)"><input type="checkbox" id="scPrev" ${previewOn ? 'checked' : ''}> 👁 Vorschau im Raumbild</label></div>
       <div id="scBlindBar" class="blindbar" hidden></div>
       <div class="row times"><label>Einblenden <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>Ausblenden <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
@@ -251,7 +283,7 @@ export function mountScenes(ctx) {
       <div class="row"><button type="button" id="scPick" class="primary">＋ Lampen / Gruppen …</button>
         ${byFx.size ? palSelect('id="scPalAll"', 'Palette auf alle Lampen') : ''}</div>
       ${lampsHtml(byFx) || '<p class="muted">Diese Szene hat noch keine Lampen – „＋ Lampen / Gruppen …“.</p>'}`;
-    updateBlindBar(); renderPreview(); renderSources();
+    updateBlindBar(); renderPreview(); renderSources(); updatePreview();
   }
 
   // „Blind“: Änderungen nur vormerken (je Szene), im Raum ändert sich nichts – erst „Übernehmen“ schickt sie an QLC+
@@ -316,6 +348,7 @@ export function mountScenes(ctx) {
   const pending = new Map(); let sendTimer = null;
   function queueValue(fixture, channel, value) {
     pending.set(fixture + ':' + channel, { fixture, channel, value });
+    if (previewOn || blind) updatePreview();
     if (sendTimer) return;
     sendTimer = setTimeout(flush, 100);
   }
@@ -372,11 +405,17 @@ export function mountScenes(ctx) {
     queueValue(fx, Number(r.dataset.ch), Number(r.value));
   });
   box.addEventListener('change', async (e) => {
+    if (e.target.id === 'scPrev') {
+      previewOn = e.target.checked; localStorage.setItem('ldc.scenePreview', previewOn ? '1' : '0');
+      if (previewOn) ctx.ensureStage?.();
+      updatePreview(); return;
+    }
     if (e.target.id === 'scBlind') {
       await flush();
       blind = e.target.checked; localStorage.setItem('ldc.blind', blind ? '1' : '0');
       if (!blind && draftCount()) banner('Blind aus – vorgemerkte Änderungen bleiben vorgemerkt, bis „Übernehmen“ oder „Verwerfen“.');
-      updateBlindBar(); return;
+      if (blind) ctx.ensureStage?.();   // blind: das Raumbild zeigt, wie es aussehen wird
+      updateBlindBar(); updatePreview(); return;
     }
     if (e.target.id === 'scName' && current) {
       try { await api.call('function.rename', { id: current.id, name: e.target.value.trim() }); await loadList(); } catch (err) { banner(err.message, 'bad'); e.target.value = current.name; }

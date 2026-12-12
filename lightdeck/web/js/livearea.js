@@ -124,7 +124,7 @@ export function mountLive(ctx) {
       const rgb = h.rgb.map((c) => Math.round((c / m) * 255 * Math.min(1, 0.25 + level)));
       const sw = level > 0.01 ? `background: rgb(${rgb.join(',')}); box-shadow: 0 0 ${Math.round(4 + level * 12)}px rgba(${rgb.join(',')},.7)` : 'background: #11141b';
       const from = (src.get(f.id) || []).map((x) => x.text);
-      return `<div class="lamp" title="${esc(f.name + (from.length ? ' – ' + from.join(', ') : ''))}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : 'aus'}</small>${from.length ? `<small class="src">${esc(from.join(' · '))}</small>` : ''}</div>`;
+      return `<div class="lamp" role="button" tabindex="0" data-fid="${esc(f.id)}" title="${esc(f.name + (from.length ? ' – ' + from.join(', ') : ''))}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : 'aus'}</small>${from.length ? `<small class="src">${esc(from.join(' · '))}</small>` : ''}</div>`;
     }).join('') || '<p class="muted">Keine Lampen.</p>';
   }
 
@@ -145,6 +145,43 @@ export function mountLive(ctx) {
   });
   $('#ovAll').addEventListener('click', () => ctx.releaseAll());
   $('#lampGroup').addEventListener('change', render);
+  // ---- Lampe antippen: was gerade wirkt, alle Kanäle mit Wert, blinken, nur diese Lampe freigeben
+  const dlg = document.createElement('dialog'); dlg.id = 'dlgLamp'; dlg.className = 'lampdlg';
+  document.body.appendChild(dlg);
+  let lampId = null, lampTimer = null;
+  function renderLamp() {
+    const f = st.show.fixtures.find((x) => x.id === lampId); if (!f) { dlg.close(); return; }
+    const buf = st.store.get(f.universe), from = (lampSources(st).get(f.id) || []).map((x) => x.text);
+    const sd = st.overrides?.has('qlc-simpledesk'), dt = st.overrides?.has('dmxtest');
+    const chans = f.channels.map((c, i) => `<tr><td>${f.address + i}</td><td>${esc((ROLES[c.role] || c.role || 'Kanal') + (c.head ? ' ' + c.head : ''))}</td><td class="v">${buf[f.address - 1 + i] ?? 0}</td></tr>`).join('');
+    const body = dlg.querySelector('.lampbody');
+    const html = `<p class="muted small">U${f.universe} · Adresse ${f.address} · ${f.channels.length} Kanäle</p>
+      <b>Wirkt gerade</b><ul class="lampsrc">${from.map((t) => `<li>${esc(t)}</li>`).join('') || '<li class="muted">nichts – die Lampe ist frei</li>'}
+        ${sd ? '<li class="muted small">Mischpult der QLC+-Oberfläche ist aktiv (evtl. auch auf dieser Lampe)</li>' : ''}${dt ? '<li class="muted small">Kanaltest (Mischpult) ist aktiv</li>' : ''}</ul>
+      <table class="lampch"><thead><tr><th>DMX</th><th>Kanal</th><th>Wert</th></tr></thead><tbody>${chans}</tbody></table>`;
+    if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
+  }
+  function openLamp(id) {
+    const f = st.show.fixtures.find((x) => x.id === id); if (!f) return;
+    lampId = id;
+    dlg.innerHTML = `<h2>${esc(f.name)}</h2><div class="lampbody"></div>
+      <div class="row end"><button type="button" data-lident>💡 Blinken</button><button type="button" data-lrel class="primary">Nur diese Lampe freigeben</button><button type="button" data-lclose>Schließen</button></div>`;
+    renderLamp(); dlg.showModal();
+    clearInterval(lampTimer); lampTimer = setInterval(() => { if (dlg.open) renderLamp(); else clearInterval(lampTimer); }, 500);
+  }
+  $('#lampList').addEventListener('click', (e) => { const l = e.target.closest('.lamp[data-fid]'); if (l) openLamp(l.dataset.fid); });
+  $('#lampList').addEventListener('keydown', (e) => { const l = e.target.closest('.lamp[data-fid]'); if (l && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); openLamp(l.dataset.fid); } });
+  dlg.addEventListener('click', async (e) => {
+    const f = st.show.fixtures.find((x) => x.id === lampId);
+    if (e.target.closest('[data-lclose]') || e.target === dlg) { dlg.close(); return; }
+    if (!f) return;
+    if (e.target.closest('[data-lident]')) { try { await api.call('fixture.identify', { id: f.qlcId }); } catch (err) { banner(err.message, 'bad'); } }
+    if (e.target.closest('[data-lrel]')) {
+      if (!canOperate()) { askLogin(); return; }
+      try { await api.call('engine.releaseFixture', { fixture: f.qlcId }); banner(`„${f.name}“ freigegeben – es gelten wieder die Szenen.`); setTimeout(() => banner(''), 2500); }
+      catch (err) { banner(err.message, 'bad'); }
+    }
+  });
   $('#lampMode').addEventListener('click', (e) => {
     const b = e.target.closest('button[data-mode]'); if (!b) return;
     mode = b.dataset.mode; localStorage.setItem('ldc.lampMode', mode);

@@ -513,8 +513,8 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
-        { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator },
-        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.releaseAll", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator }, { "engine.grandMaster.mode", Technician },
+        { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator }, { "cue.pause", Operator },
+        { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.releaseAll", Operator }, { "engine.releaseFixture", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator }, { "engine.grandMaster.mode", Technician },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
@@ -539,12 +539,12 @@ QStringList LdcApi::methodNames() const
     return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "system.backups.list", "system.backups.get", "system.backups.create", "system.backups.settings", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
-                        "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
+                        "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify",
                         "group.list", "group.create", "group.update", "group.layout", "group.colors", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
-                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.releaseAll", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
+                        "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.releaseAll", "engine.releaseFixture", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
@@ -860,6 +860,42 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "key", key }, { "active", !values.isEmpty() } };
     }
 
+    // --- LightDeck Console: nur eine Lampe freigeben – aus Gruppen-Farben, Kanaltest, Fadern und dem Simple Desk der QLC+-Oberfläche
+    if (method == "engine.releaseFixture")
+    {
+        Fixture *fx = m_doc->fixture(quint32(params.value("fixture").toInteger(-1)));
+        if (fx == nullptr)
+            return invalid("\"fixture\" fehlt oder gibt es nicht");
+        const quint32 base = fx->universe() * 512 + fx->address();
+        QJsonArray cleared;
+        if (m_levels)
+        {
+            m_levels->releaseFixture(fx->id());
+            for (const QString &k : m_levels->overrideKeys())
+            {
+                QList<SceneValue> vals = m_levels->overrideValues(k);
+                const int before = vals.size();
+                for (int i = vals.size() - 1; i >= 0; i--)   // Kanaltest: absolute Adressen im Bereich der Lampe
+                    if (vals.at(i).fxi == Fixture::invalidId() && vals.at(i).channel >= base && vals.at(i).channel < base + fx->channels())
+                        vals.removeAt(i);
+                if (vals.size() != before || vals.isEmpty())
+                {
+                    m_levels->setOverride(k, vals);
+                    if (vals.isEmpty())
+                    {
+                        broadcast("engine", "engine.override", QJsonObject{ { "key", k }, { "active", false } });
+                        cleared.append(k);
+                    }
+                }
+            }
+        }
+        int sd = 0;
+        if (m_sd)
+            for (quint32 c = 0; c < fx->channels(); c++)
+                if (m_sd->isChannelOverridden(base + c)) { m_sd->resetAbsoluteChannel(base + c); sd++; }
+        return QJsonObject{ { "fixture", qint64(fx->id()) }, { "overridesCleared", cleared }, { "simpleDesk", sd } };
+    }
+
     // --- LightDeck Console: alles freigeben – Übersteuerungen (Gruppen-Farben, Mischpult, Blinken) und Helligkeits-Fader.
     //     Für „Alles aus“ (zusammen mit function.stopAll) und Live › „Alles freigeben“.
     if (method == "engine.releaseAll")
@@ -1049,6 +1085,16 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             if (ch->isRunning())
                 ch->stop(FunctionParent::master());
             return QJsonObject{ { "id", qint64(ch->id()) }, { "running", false }, { "step", -1 } };
+        }
+        else if (method == "cue.pause")
+        {
+            // LightDeck Console: Ablauf anhalten/fortsetzen (wie „Pause“ in der Cue-Liste der VC); "on" fehlt = umschalten
+            if (!ch->isRunning())
+                return invalid("Der Ablauf läuft nicht");
+            ch->setPause(params.contains("on") ? params.value("on").toBool() : !ch->isPaused());
+            const QJsonObject st = cueJson(ch, false);
+            broadcast("functions", "cue.state", st);
+            return st;
         }
         else
         {
@@ -1284,7 +1330,7 @@ QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
 {
     QJsonObject o{ { "id", qint64(ch->id()) }, { "name", ch->name() }, { "type", ch->typeString() },
                    { "running", ch->isRunning() }, { "step", ch->isRunning() ? ch->currentStepIndex() : -1 },
-                   { "count", ch->stepsCount() } };
+                   { "count", ch->stepsCount() }, { "paused", ch->isRunning() && ch->isPaused() } };   // paused: LightDeck Console
     if (withSteps)
     {
         QJsonArray steps;

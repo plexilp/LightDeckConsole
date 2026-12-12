@@ -1324,7 +1324,7 @@ function applyStage() { $('#stageBox').hidden = !stageOn(); $('#tStage').classLi
 $('#tStage').onclick = toggleStage;
 
 // ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live
-const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate(), releaseAll: () => releaseAll(), stopAll: () => stopAll() };
+const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate(), releaseAll: () => releaseAll(), stopAll: () => stopAll(), ensureStage: () => { if (!stageOn()) toggleStage(); } };
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),
@@ -1547,7 +1547,7 @@ const stage = new StageView($('#stage'), {
   get selected() { return st.area === 'room' ? roomArea.selected : null; },
   conflicts: new Set(),
   get show() { return st.show; },
-  get store() { return st.store; },
+  get store() { return st.preview || st.store; },   // Vorschau (Szenen-Editor): Szenenwerte über der Ausgabe
   get blackout() { return st.blackout; },
   get roomEdit() { return roomArea.editor; },
   fixture: (id) => st.show.fixtures.find((f) => f.id === id),

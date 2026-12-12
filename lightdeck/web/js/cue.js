@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: cue.get/go/back/goto/stop, Ereignis cue.state.
 // Sequenzen (QLC+): Schritte mit eigenen Werten, im Editor „📷 übernehmen“ (sequence.create, chaser.steps.set mit capture).
 import { mountStepEditor } from './stepeditor.js';
+import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
 
@@ -32,6 +33,7 @@ export function mountCue(ctx) {
 
   const stepAt = (i) => (cue && i >= 0 && i < cue.steps.length ? cue.steps[i] : null);
   function render() {
+    trackCue(cue); renderTimer();
     const info = $('#cueInfo');
     if (!cue) {
       $('#cueCur').textContent = '–'; $('#cueCurNote').textContent = ''; $('#cueNext').textContent = '–'; $('#cueNextNote').textContent = '';
@@ -59,9 +61,24 @@ export function mountCue(ctx) {
     if (!canOperate()) { askLogin(); return; }
     try {
       const r = await api.call(method, { id: cue.id, ...extra });
-      cue.running = r.running; cue.step = r.step; render();
+      cue.running = r.running; cue.step = r.step; if ('paused' in r) cue.paused = r.paused; render();
     } catch (e) { banner('Ablauf: ' + e.message, 'bad'); }
   }
+  // Countdown für Schritte mit fester Haltezeit (und Pause)
+  function renderTimer() {
+    const box = $('#cueTimer'); if (!box) return;
+    const step = cue && cue.running ? stepAt(cue.step) : null;
+    const left = cueRemaining(cue, step);
+    box.hidden = left === null;
+    if (left === null) return;
+    const total = (Number(step.fadeIn) || 0) + Number(step.hold);
+    $('#cueTimerBar').style.width = (total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0) + '%';
+    $('#cueTimerText').textContent = cue.paused ? `angehalten – noch ${fmtRemaining(left)}` : `noch ${fmtRemaining(left)}`;
+    $('#cuePause').textContent = cue.paused ? '▶ Weiterlaufen' : '⏸ Pause';
+    box.classList.toggle('paused', !!cue.paused);
+  }
+  setInterval(() => { if (!$('#areaCue').hidden) renderTimer(); }, 250);
+  $('#cuePause').onclick = () => act('cue.pause');
 
   $('#cueSel').addEventListener('change', (e) => { wanted = e.target.value; localStorage.setItem(PREF, wanted); load(wanted); });
   // aus „Einrichten › Alle Funktionen“: diesen Ablauf wählen
@@ -127,7 +144,7 @@ export function mountCue(ctx) {
     } catch (e) { banner(e.message, 'bad'); }
   };
 
-  api.on('cue.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; cue.step = d.step; render(); } });
+  api.on('cue.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; cue.step = d.step; cue.paused = !!d.paused; render(); } });
   api.on('function.state', (d) => { if (cue && d.id === cue.id) { cue.running = d.running; if (!d.running) cue.step = -1; render(); } });
 
   return {

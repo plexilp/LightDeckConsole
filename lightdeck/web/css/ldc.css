@@ -1082,3 +1082,27 @@ details.autobk summary { cursor: pointer; min-height: 32px; display: flex; align
 details.autobk .row { flex-wrap: wrap; gap: 8px; align-items: center; }
 details.autobk .chk { display: inline-flex; gap: 6px; align-items: center; }
 details.autobk .pjlist { max-height: 30vh; overflow-y: auto; }
+/* Vorschau im Raumbild (Szenen-Editor): Hinweis auf der Bühne */
+body.scpreviewing .stagebox { box-shadow: inset 0 0 0 2px #8a63e0; }
+body.scpreviewing .stagebox::after { content: '👁 Vorschau der Szene – im Raum unverändert'; position: absolute; left: 10px; top: 8px; z-index: 5; pointer-events: none;
+  background: rgba(30, 18, 60, .85); color: #e6dcff; border: 1px solid #8a63e0; border-radius: 999px; padding: 3px 10px; font-size: 12px; }
+/* Ablauf: Countdown bis zum nächsten Schritt (feste Haltezeit) und Pause */
+.cuetimer { display: flex; align-items: center; gap: 10px; margin-top: 8px; flex-wrap: wrap; }
+.cuetimer[hidden], .wcuetimer[hidden] { display: none; }
+.cuetimer .bar, .wcuetimer .bar { flex: 1 1 120px; height: 8px; border-radius: 999px; background: #1b2130; overflow: hidden; }
+.cuetimer .bar i, .wcuetimer .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .25s linear; }
+.cuetimer.paused .bar i, .wcuetimer.paused .bar i { background: #8a63e0; }
+.cuetimer #cueTimerText { font-variant-numeric: tabular-nums; font-weight: 700; }
+.cuetimer #cuePause { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 14px; }
+#pads .pad.wcue .wcuetimer { display: flex; align-items: center; gap: 8px; align-self: stretch; }
+#pads .pad.wcue .wcuetimer .t { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; min-width: 3.5em; text-align: right; }
+#pads .pad.wcue .wcuetimer .wpause { min-height: 32px; min-width: 40px; padding: 2px 8px; }
+/* Live: Lampe antippen → Details */
+#lampList .lamp[data-fid] { cursor: pointer; }
+#lampList .lamp[data-fid]:hover { border-color: #3a4357; }
+dialog.lampdlg { width: min(520px, 94vw); }
+dialog.lampdlg .lampsrc { margin: 4px 0 10px; padding-left: 18px; }
+dialog.lampdlg .lampch { width: 100%; border-collapse: collapse; font-size: 13px; }
+dialog.lampdlg .lampch td, dialog.lampdlg .lampch th { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+dialog.lampdlg .lampch td.v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
+dialog.lampdlg .lampbody { max-height: 60vh; overflow-y: auto; }
