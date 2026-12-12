@@ -249,6 +249,9 @@ deinstallieren() {
   rm -f "$HOMEDIR/.config/autostart/lightdeck-kiosk.desktop" "$HOMEDIR/.local/share/applications/lightdeck-console.desktop"
   local desk; desk=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOMEDIR/Desktop")
   rm -f "$desk"/lightdeck-app.desktop "$desk"/lightdeck-pult.desktop "$desk"/lightdeck-befehle.desktop "$desk"/lightdeck-update.desktop "$desk"/lightdeck-neustart.desktop
+  rm -f "$HOMEDIR/.local/share/applications"/lightdeck-app.desktop "$HOMEDIR/.local/share/applications"/lightdeck-pult.desktop \
+    "$HOMEDIR/.local/share/applications"/lightdeck-befehle.desktop "$HOMEDIR/.local/share/applications"/lightdeck-update.desktop \
+    "$HOMEDIR/.local/share/applications"/lightdeck-neustart.desktop
   rm -rf "$HOMEDIR/.config/lightdeck/app-browser"
   sudo rm -f /etc/systemd/system/lightdeck-novnc.service /etc/systemd/system/lightdeck-update.service /etc/systemd/system/lightdeck-update.timer \
     /etc/polkit-1/rules.d/50-lightdeck-update.rules /etc/sudoers.d/lightdeck-update
@@ -467,8 +470,10 @@ if [ "$DESKTOP" = 1 ] && [ "$DESKSYM" != ja ]; then
   ICON=/usr/share/qlcplus/web/lightdeck/icon-192.png; [ -f "$ICON" ] || ICON=qlcplus
   B=$(command -v chromium-browser || command -v chromium || echo chromium-browser)
   T="x-terminal-emulator -e bash -c"
+  # gleich auch ins Startmenü (Himbeere › Unterhaltungsmedien) – Adressen mit Sonderzeichen in Exec immer in "…" setzen
   symbol() { # symbol DATEI NAME KOMMENTAR EXEC
-    schreiben "$DESK/$1.desktop" <<SYM
+    for ziel in "$DESK/$1.desktop" "$HOME/.local/share/applications/$1.desktop"; do
+      schreiben "$ziel" <<SYM
 [Desktop Entry]
 Type=Application
 Name=$2
@@ -476,8 +481,10 @@ Comment=$3
 Exec=$4
 Icon=$ICON
 Terminal=false
+Categories=AudioVideo;
 SYM
-    [ "$PROBE" = 1 ] || chmod +x "$DESK/$1.desktop"
+      [ "$PROBE" = 1 ] || chmod +x "$ziel"
+    done
   }
   symbol lightdeck-app "LightDeck Console" "Lichtpult in einem Fenster" \
     "$B --ozone-platform-hint=auto --password-store=basic --user-data-dir=$HOME/.config/lightdeck/app-browser --app=http://localhost:9999/app/"
