@@ -483,7 +483,8 @@ export function mountWidgets(ctx) {
           await loadCue(f0.qlcFid); update(); return;
         }
         const a = t.closest('[data-cue]')?.dataset.cue; const f = fn(it.fn); if (!a || !f || !need()) return;
-        const c = await api.call('cue.' + a, { id: f.qlcFid });
+        // Pause: ausdrücklich anhalten bzw. fortsetzen (nach dem angezeigten Zustand) statt umschalten – ein doppelter Tipp schaltet nicht hin und her
+        const c = await api.call('cue.' + a, { id: f.qlcFid, ...(a === 'pause' ? { on: !cueCache.get(f.qlcFid)?.paused } : {}) });
         if (c) { const old = cueCache.get(f.qlcFid); cueCache.set(f.qlcFid, { ...(old || {}), ...c }); }
         await loadCue(f.qlcFid); update(); return;
       }

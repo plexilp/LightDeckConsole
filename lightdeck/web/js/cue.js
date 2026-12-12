@@ -93,7 +93,7 @@ export function mountCue(ctx) {
     box.classList.toggle('paused', !!cue.paused);
   }
   setInterval(() => { if (!$('#areaCue').hidden) renderTimer(); }, 250);
-  $('#cuePause').onclick = () => act('cue.pause');
+  $('#cuePause').onclick = () => act('cue.pause', { on: !cue?.paused });   // ausdrücklich, kein Umschalten (doppelter Tipp)
 
   $('#cueSel').addEventListener('change', (e) => { wanted = e.target.value; localStorage.setItem(PREF, wanted); load(wanted); });
   // aus „Einrichten › Alle Funktionen“: diesen Ablauf wählen

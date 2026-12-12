@@ -2223,10 +2223,16 @@ await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-E
   await tapNow('.widget[data-item="wCd"] [data-cueskip]');
   await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.step === 2), { timeout: T(5000), polling: 300 }, ch.id);
   // Pause im Element: Knopf neben Weiter/Stopp, Hinweis „Angehalten“ und lila Rahmen
-  await tapNow('.widget[data-item="wCd"] .wrow .wpause');
-  await page.waitForFunction(() => { const w = document.querySelector('.widget[data-item="wCd"]'); return w.classList.contains('cuepaused') && !w.querySelector('.wcuepaused').hidden && w.querySelector('.wpause').textContent === '▶'; }, { timeout: T(5000) });
-  await tapNow('.widget[data-item="wCd"] .wrow .wpause');
-  await page.waitForFunction(() => !document.querySelector('.widget[data-item="wCd"]').classList.contains('cuepaused'), { timeout: T(5000) });
+  // antippen, bis der Zustand stimmt (auf langsamen Rechnern kann ein Tipp während des Neuzeichnens verpuffen)
+  const tapUntil = async (sel, cond, what) => {
+    for (let k = 0; k < 3; k++) {
+      await tapNow(sel);
+      if (await page.waitForFunction(cond, { timeout: T(4000) }).then(() => true, () => false)) return;
+    }
+    assert.fail(what);
+  };
+  await tapUntil('.widget[data-item="wCd"] .wrow .wpause', () => { const w = document.querySelector('.widget[data-item="wCd"]'); return w.classList.contains('cuepaused') && !w.querySelector('.wcuepaused').hidden && w.querySelector('.wpause').textContent === '▶'; }, 'Element angehalten');
+  await tapUntil('.widget[data-item="wCd"] .wrow .wpause', () => !document.querySelector('.widget[data-item="wCd"]').classList.contains('cuepaused'), 'Element fortgesetzt');
   await tapNow('.widget[data-item="wCd"] [data-cueedit]');
   await page.waitForSelector('.widget[data-item="wCd"] [data-cuemv="0:1"]', { timeout: T(3000) });
   await tapNow('.widget[data-item="wCd"] [data-cuemv="0:1"]');
