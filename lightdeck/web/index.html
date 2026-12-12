@@ -383,6 +383,22 @@
     </form>
   </dialog>
 
+  <dialog id="dlgFxRepl" class="wide">
+    <form method="dialog">
+      <h2 id="frTitle">Gerät ersetzen</h2>
+      <p class="small muted" id="frFrom"></p>
+      <p class="small">Die Lampe bleibt dieselbe: Name, Gruppen, Platz im Raum und Layouts bleiben. Szenen werden umgerechnet (Rot → Rot, Dimmer → Dimmer …).</p>
+      <label>Neues Gerät suchen (Hersteller, Modell) <input id="frSearch" placeholder="z. B. „stairville par“" autocomplete="off"></label>
+      <div id="frHits" class="hits"></div>
+      <div id="frChosen" class="muted small"></div>
+      <div class="two">
+        <label>Modus <select id="frMode"></select></label>
+        <label id="frChWrap" hidden>Kanäle <input id="frChannels" type="number" min="1" max="512" value="1"></label>
+      </div>
+      <div id="frPreview" class="frpreview" aria-live="polite"></div>
+      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary" id="frOk" disabled>⇄ Ersetzen</button></div>
+    </form>
+  </dialog>
   <dialog id="dlgFxAdd" class="wide">
     <form method="dialog">
       <h2>Gerät hinzufügen</h2>

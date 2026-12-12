@@ -510,7 +510,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.stopAll", Operator }, { "function.intensity.set", Operator }, { "function.tempo.set", Operator },
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
         { "group.create", Technician }, { "group.update", Technician }, { "group.layout", Technician }, { "group.colors", Guest }, { "group.delete", Technician },
-        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.channels.get", Guest }, { "fixture.channels.set", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator },
+        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.channels.get", Guest }, { "fixture.channels.set", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator }, { "fixture.replace", Technician }, { "fixture.replace.undo", Technician },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
         { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
@@ -542,7 +542,7 @@ QStringList LdcApi::methodNames() const
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
-                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify",
+                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify", "fixture.replace", "fixture.replace.undo",
                         "group.list", "group.create", "group.update", "group.layout", "group.colors", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
@@ -578,6 +578,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
+    if (method == "fixture.replace" || method == "fixture.replace.undo")
+        return dispatchReplace(method, params, errCode, errMsg);
     if (method == "system.log")
     {
         // Neustart möglich, wenn ein Dienst (systemd/Docker) das Programm danach wieder startet
@@ -2034,7 +2036,8 @@ QJsonObject LdcApi::fixtureJson(const Fixture *fx) const
                         { "universe", qint64(fx->universe()) + 1 },
                         { "address", qint64(fx->address()) + 1 },
                         { "channels", qint64(fx->channels()) },
-                        { "rev", qint64(m_fxRev.value(fx->id())) } };
+                        { "rev", qint64(m_fxRev.value(fx->id())) },
+                        { "replaced", m_replaceUndo.contains(fx->id()) } };   // LightDeck Console: „Ersetzen“ rückgängig möglich
 }
 
 void LdcApi::slotFixtureChanged(quint32 id)

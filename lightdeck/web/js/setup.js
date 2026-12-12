@@ -116,7 +116,7 @@ export function mountSetup(ctx) {
       <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="Universe">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
       <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
       <td>${f.channels}</td>
-      <td class="nowrap"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-chan="${f.id}" title="Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie">⚙</button><button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></td></tr>`).join('')
+      <td class="nowrap"><div class="fxacts"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-chan="${f.id}" title="Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie">⚙</button><button data-repl="${f.id}" data-role="technician" title="Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet">⇄</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)">↶</button>` : ''}<button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></div></td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
     pgrid.set(fixtures, universes);
     $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
@@ -174,10 +174,109 @@ export function mountSetup(ctx) {
     if (ident !== undefined) { api.call('fixture.identify', { id: Number(ident) }).catch((err) => banner(err.message, 'bad')); return; }
     const chan = e.target.closest('button[data-chan]')?.dataset.chan;
     if (chan !== undefined) { openChannels(Number(chan)); return; }
+    const repl = e.target.closest('button[data-repl]')?.dataset.repl;
+    if (repl !== undefined) { openReplace(fixtures.find((x) => x.id === Number(repl))); return; }
+    const ru = e.target.closest('button[data-replundo]')?.dataset.replundo;
+    if (ru !== undefined) {
+      const f = fixtures.find((x) => x.id === Number(ru));
+      if (!confirm(`„${f?.name}“ wieder zum alten Gerätetyp machen? Die Szenenwerte von vor dem Ersetzen kommen zurück.`)) return;
+      try { await api.call('fixture.replace.undo', { id: Number(ru) }); banner(`„${f?.name}“: Ersetzen rückgängig gemacht.`); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
+      load(); return;
+    }
     const id = e.target.closest('button[data-del]')?.dataset.del; if (id === undefined) return;
     const f = fixtures.find((x) => x.id === Number(id));
     if (!confirm(`Gerät „${f?.name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).`)) return;
     try { await api.call('fixture.remove', { id: Number(id) }); } catch (err) { banner(err.message, 'bad'); }
+    load();
+  });
+
+  // ---------------------------------------------------------------- Gerät ersetzen (fixture.replace): anderer Gerätetyp, Szenen umgerechnet
+  let repl = null;   // { fx, chosen, report, seq }
+  function openReplace(f) {
+    if (!f) return;
+    repl = { fx: f, chosen: null, report: null, seq: 0 };
+    $('#frTitle').textContent = `Gerät ersetzen – ${f.name}`;
+    $('#frFrom').textContent = `Bisher: ${f.manufacturer} ${f.model}${f.mode ? ' · ' + f.mode : ''} (${f.channels} Kanäle), Universe ${f.universe}, Adresse ${f.address}.`;
+    $('#frSearch').value = ''; $('#frHits').innerHTML = ''; $('#frChosen').textContent = 'Noch kein neues Gerät gewählt.';
+    $('#frMode').innerHTML = ''; $('#frChWrap').hidden = true; $('#frPreview').innerHTML = ''; $('#frOk').disabled = true;
+    $('#dlgFxRepl').showModal(); $('#frSearch').focus();
+    replSearch('');
+  }
+  async function replSearch(q) {
+    try {
+      const r = await api.call('library.search', { q, limit: 60 });
+      const generic = 'generic dimmer'.includes(q.toLowerCase().trim()) ? '<button type="button" data-generic="1"><b>Generic Dimmer</b> <small>einfache Dimmer, Kanalzahl frei</small></button>' : '';
+      $('#frHits').innerHTML = generic + r.items.map((i, n) => `<button type="button" data-hit="${n}"><b>${esc(i.model)}</b> <small>${esc(i.manufacturer)}${i.user ? ' · eigene' : ''}</small></button>`).join('')
+        + (r.total > r.items.length ? `<p class="muted small">${r.total} Treffer – Suche eingrenzen</p>` : '') + (r.total || generic ? '' : '<p class="muted small">Nichts gefunden.</p>');
+      $('#frHits').items = r.items;
+    } catch (e) { $('#frPreview').textContent = e.message; }
+  }
+  let replTimer = null;
+  $('#frSearch').addEventListener('input', (e) => { clearTimeout(replTimer); replTimer = setTimeout(() => replSearch(e.target.value), 200); });
+  $('#frHits').addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b || !repl) return;
+    document.querySelectorAll('#frHits button').forEach((x) => x.classList.toggle('on', x === b));
+    if (b.dataset.generic) {
+      repl.chosen = { generic: true, manufacturer: 'Generic', model: 'Generic Dimmer', modes: [] };
+      $('#frMode').innerHTML = '<option value="">–</option>'; $('#frChWrap').hidden = false; $('#frChosen').textContent = 'Generic Dimmer';
+    } else {
+      const hit = $('#frHits').items[Number(b.dataset.hit)];
+      try {
+        const m = await api.call('library.modes', { manufacturer: hit.manufacturer, model: hit.model });
+        repl.chosen = { manufacturer: m.manufacturer, model: m.model, modes: m.modes };
+        $('#frMode').innerHTML = m.modes.map((x) => `<option value="${esc(x.name)}">${esc(x.name)} (${x.channels} Kanäle)</option>`).join('');
+        $('#frChWrap').hidden = true; $('#frChosen').textContent = `${m.manufacturer} ${m.model} · ${m.type}`;
+      } catch (err) { $('#frPreview').textContent = err.message; return; }
+    }
+    replPreview();
+  });
+  for (const id of ['#frMode', '#frChannels']) $(id).addEventListener('change', () => replPreview());
+  const replParams = () => ({ id: repl.fx.id, manufacturer: repl.chosen.manufacturer, model: repl.chosen.model, mode: $('#frMode').value,
+    ...(repl.chosen.generic ? { channels: Math.max(1, Number($('#frChannels').value) || 1) } : {}) });
+  async function replPreview() {
+    if (!repl?.chosen) return;
+    const my = ++repl.seq;
+    $('#frOk').disabled = true; $('#frPreview').innerHTML = '<p class="muted small">Prüfe …</p>';
+    let r;
+    try { r = await api.call('fixture.replace', { ...replParams(), dryRun: true }); }
+    catch (err) { if (my === repl.seq) $('#frPreview').innerHTML = `<p class="bad small">${esc(err.message)}</p>`; return; }
+    if (my !== repl.seq) return;
+    repl.report = r;
+    const li = (cls, html) => `<li class="${cls}">${html}</li>`;
+    const CH = { red: 'Rot', green: 'Grün', blue: 'Blau', white: 'Weiß', amber: 'Amber', uv: 'UV', dimmer: 'Dimmer', 'master dimmer': 'Dimmer', pan: 'Pan', tilt: 'Tilt',
+      cyan: 'Cyan', magenta: 'Magenta', yellow: 'Gelb', lime: 'Lime', 'warm white': 'Warmweiß', 'cold white': 'Kaltweiß', 'cool white': 'Kaltweiß', strobe: 'Stroboskop', shutter: 'Shutter' };
+    const de = (n) => CH[String(n).toLowerCase()] || n;
+    const items = [];
+    items.push(li('ok', `✓ <b>Übernommen:</b> ${r.mapped.length ? r.mapped.map((m) => esc(de(m.from) === de(m.to) ? de(m.from) : `${de(m.from)} → ${de(m.to)}`)).join(', ') : 'nichts'}`));
+    if (r.dropped.length) items.push(li('warn', `⚠ <b>Fällt weg</b> (in Szenen benutzt): ${r.dropped.map((d) => esc(de(d.name)) + (d.note ? ` <small>(${esc(d.note)})</small>` : '')).join(', ')}`));
+    if (r.filled.length) items.push(li('ok', `＋ <b>Ergänzt:</b> ${r.filled.map((x) => esc(de(x.name))).join(', ')} – in Szenen mit Licht geöffnet, damit die Lampe nicht dunkel bleibt`));
+    const nFn = r.scenes + r.sequences;
+    items.push(li('', `${nFn ? `${r.scenes} Szene${r.scenes === 1 ? '' : 'n'}${r.sequences ? ` und ${r.sequences} Sequenz${r.sequences === 1 ? '' : 'en'}` : ''} ${nFn === 1 ? 'wird' : 'werden'} umgerechnet.` : 'In keiner Szene benutzt.'} Kanäle: ${r.from.channels} → ${r.to.channels}.`));
+    if (r.groups.length) items.push(li('warn', `⚠ Gruppe ${r.groups.map(esc).join(', ')}: andere Anzahl Köpfe – Anordnung für RGB-Muster prüfen`));
+    if (r.efx.length) items.push(li('warn', `⚠ Bewegung ${r.efx.map(esc).join(', ')}: bitte prüfen`));
+    if (r.running) items.push(li('warn', '⚠ Laufende Szenen und Abläufe werden dabei gestoppt.'));
+    let dmx = '';
+    if (r.conflicts.length) {
+      dmx = `<div class="frdmx"><p class="bad small">⚠ <b>DMX-Adressen überschneiden sich</b> mit ${r.conflicts.map((c) => `„${esc(c.name)}“ (${c.address})`).join(', ')} – die neue Lampe hat ${r.to.channels} Kanäle ab Adresse ${r.address}.</p>
+        ${r.suggestAddress > 0 ? `<label class="chk"><input type="radio" name="frAddr" value="${r.suggestAddress}" checked><span>auf die freie Adresse <b>${r.suggestAddress}</b> legen (an der Lampe umstellen!)</span></label>` : ''}
+        <label class="chk"><input type="radio" name="frAddr" value="keep" ${r.suggestAddress > 0 ? '' : 'checked'}><span>Adresse ${r.address} lassen – Überschneidung später im DMX-Plan lösen</span></label></div>`;
+    }
+    $('#frPreview').innerHTML = `<ul class="frlist">${items.join('')}</ul>${dmx}<p class="small muted">Rückgängig: ↶ in der Gerätetabelle.</p>`;
+    $('#frOk').disabled = false;
+  }
+  $('#dlgFxRepl').addEventListener('close', async () => {
+    if ($('#dlgFxRepl').returnValue !== 'ok' || !repl?.report) return;
+    const p = replParams();
+    if (repl.report.conflicts.length) {
+      const v = document.querySelector('#frPreview input[name="frAddr"]:checked')?.value;
+      if (v && v !== 'keep') p.address = Number(v); else p.force = true;
+    }
+    try {
+      const r = await api.call('fixture.replace', p);
+      banner(`„${r.fixture.name}“ ist jetzt ${r.fixture.manufacturer} ${r.fixture.model}${r.scenes ? ` – ${r.scenes} Szene${r.scenes === 1 ? '' : 'n'} umgerechnet` : ''}${r.conflicts.length && p.force ? ' · ⚠ DMX-Adressen prüfen' : ''}. Rückgängig: ↶ in der Tabelle.`, r.conflicts.length && p.force ? 'bad' : '');
+      setTimeout(() => banner(''), 6000);
+    } catch (err) { banner('Ersetzen: ' + err.message, 'bad'); }
+    repl = null;
     load();
   });
 

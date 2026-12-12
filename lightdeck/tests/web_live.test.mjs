@@ -2356,6 +2356,31 @@ await step('Neu: automatische Sicherung im Projekte-Dialog (jetzt sichern, Liste
   await page.evaluate(() => document.querySelector('#dlgProjects').close());
 });
 
+await step('Gerät ersetzen: ⇄ in der Gerätetabelle, Vorschau (übernommen, ergänzt, DMX), ersetzen, ↶ rückgängig', async () => {
+  const fx = (await page.evaluate(() => window.ldc.api.call('fixture.add', { manufacturer: 'Generic', model: 'Generic RGBW', mode: 'RGBW', name: 'Tausch-Lampe', universe: 1, address: 400 }))).fixtures[0];
+  const sc = await page.evaluate((id) => window.ldc.api.call('scene.create', { name: 'Tausch-Szene', values: [{ fixture: id, channel: 0, value: 200 }] }), fx.id);
+  await page.click('#areas button[data-area="setup"]'); await subnav('patch');
+  await page.waitForSelector(`#fxRows tr[data-id="${fx.id}"] [data-repl]`, { timeout: T(8000) });
+  await clickNow(`#fxRows tr[data-id="${fx.id}"] [data-repl]`);
+  await page.waitForSelector('#dlgFxRepl[open]', { timeout: T(3000) });
+  await setVal('#frSearch', 'par 36 cob rgbw');
+  await page.waitForFunction(() => [...document.querySelectorAll('#frHits button[data-hit]')].some((b) => /PAR 36 COB RGBW/.test(b.textContent)), { timeout: T(5000) });
+  await page.evaluate(() => [...document.querySelectorAll('#frHits button[data-hit]')].find((b) => /PAR 36 COB RGBW/.test(b.textContent)).click());
+  await page.waitForFunction(() => [...document.querySelectorAll('#frMode option')].some((o) => o.value === '8 Channel'), { timeout: T(5000) });
+  await page.evaluate(() => { const s = document.querySelector('#frMode'); s.value = '8 Channel'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => !document.querySelector('#frOk').disabled && /Ergänzt:.*Dimmer/.test(document.querySelector('#frPreview').textContent), { timeout: T(5000) });
+  assert.ok(await page.$eval('#frPreview', (e) => /Übernommen:.*Rot/.test(e.textContent) && /1 Szene/.test(e.textContent)), 'Vorschau');
+  await clickNow('#frOk');
+  await page.waitForFunction((id) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === id)?.channels === 8), { timeout: T(5000), polling: 300 }, fx.id);
+  assert.ok((await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id)).values.some((v) => v.fixture === fx.id && v.channel === 7 && v.value === 255), 'Dimmer in der Szene geöffnet');
+  await page.waitForSelector(`#fxRows tr[data-id="${fx.id}"] [data-replundo]`, { timeout: T(5000) });
+  await clickNow(`#fxRows tr[data-id="${fx.id}"] [data-replundo]`);
+  await page.waitForFunction((id) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === id)?.channels === 4), { timeout: T(5000), polling: 300 }, fx.id);
+  await page.evaluate((a) => Promise.all([window.ldc.api.call('function.delete', { id: a.s }), window.ldc.api.call('fixture.remove', { id: a.f })]), { s: sc.id, f: fx.id });
+  await page.waitForFunction((id) => !window.ldc.st.show.fixtures.some((f) => f.qlcId === id), { timeout: T(8000) }, fx.id);   // App hat es mitbekommen
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen', async () => {
   const nFx = await page.evaluate(() => window.ldc.st.show.fixtures.length);
   await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');

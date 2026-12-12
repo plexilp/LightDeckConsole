@@ -1146,3 +1146,14 @@ dialog.lampdlg .lampbody { max-height: 60vh; overflow-y: auto; }
 #pads .pad.wcue .wcuesteps .cueedbtns .wbtn, #pads .pad.wcue .wcuesteps .wskip { min-height: 32px; min-width: 34px; padding: 0 6px; }
 #pads .pad.wcue .wcuesteps li { grid-template-columns: 26px 1fr auto; }
 #pads .pad.wcue.cueediting [data-cueedit] { border-color: var(--accent); color: var(--text); }
+/* Gerät ersetzen: Vorschau, was umgerechnet wird */
+.frpreview .frlist { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; font-size: 13px; }
+.frpreview .frlist li { padding: 6px 10px; border-radius: 8px; background: var(--panel); border: 1px solid var(--line); }
+.frpreview .frlist li.ok { border-color: #2f5a3a; }
+.frpreview .frlist li.warn { border-color: #6a5418; background: #1f1a0c; }
+.frpreview .frdmx { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border: 1px solid #7a2c2c; border-radius: 8px; background: #200f0f; }
+.frpreview .frdmx label.chk { flex-direction: row; gap: 10px; align-items: center; min-height: 40px; margin: 0; font-size: 13px; color: var(--text); text-align: left; }
+.frpreview .frdmx label.chk input { flex: none; width: 20px; height: 20px; }
+#frChWrap[hidden], #faChWrap[hidden] { display: none; }
+.fxacts { display: flex; gap: 4px; }
+@media (max-width: 640px) { .fxacts { display: grid; grid-template-columns: repeat(2, 38px); } #fxRows .fxacts button { padding: 0; min-width: 38px; } }

@@ -1518,6 +1518,48 @@ await step('Konten: anlegen (Techniker), anmelden, Rechte, löschen, letzter Adm
   assert.strictEqual((await a.call('auth.users.add', { user: 'admin', password: ADMIN_PW, role: 'operator' })).error.code, 'invalid', 'letzten Admin nicht herabstufen');
 });
 
+await step('Gerät ersetzen: Generic RGBW → Modell mit Dimmer (Szenen umgerechnet, Dimmer geöffnet), Gruppe bleibt, Rückgängig, Dimmer einrechnen, Adresskonflikt', async () => {
+  const P = { manufacturer: 'Stairville', model: 'LED PAR 36 COB RGBW 12W', mode: '8 Channel' };
+  const fx = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic RGBW', mode: 'RGBW', name: 'Ersatz', universe: 1, address: 300 })).result.fixtures[0];
+  assert.strictEqual(fx.channels, 4);
+  const sc = (await a.call('scene.create', { name: 'Ersatz-Szene', values: [{ fixture: fx.id, channel: 0, value: 200 }, { fixture: fx.id, channel: 1, value: 0 }, { fixture: fx.id, channel: 2, value: 100 }, { fixture: fx.id, channel: 3, value: 50 }] })).result;
+  const grp = (await a.call('group.create', { name: 'Ersatz-Gruppe', fixtures: [fx.id] })).result;
+  // Vorschau
+  const dry = (await a.call('fixture.replace', { id: fx.id, ...P, dryRun: true })).result;
+  assert.deepStrictEqual(dry.mapped.map((m) => [m.from, m.to]), [['Red', 'Red'], ['Green', 'Green'], ['Blue', 'Blue'], ['White', 'White']], JSON.stringify(dry));
+  assert.deepStrictEqual(dry.filled.map((x) => x.name), ['Dimmer']);
+  assert.strictEqual(dry.scenes, 1); assert.deepStrictEqual(dry.conflicts, []); assert.deepStrictEqual(dry.dropped, []);
+  assert.strictEqual((await a.call('fixture.list')).result.find((f) => f.id === fx.id).channels, 4, 'Vorschau ändert nichts');
+  // ersetzen
+  const r = (await a.call('fixture.replace', { id: fx.id, ...P })).result;
+  assert.ok(r.replaced && r.fixture.channels === 8 && r.fixture.model === P.model && r.fixture.name === 'Ersatz', JSON.stringify(r.fixture));
+  const vals = (await a.call('scene.get', { id: sc.id })).result.values.filter((v) => v.fixture === fx.id).map((v) => [v.channel, v.value]);
+  assert.deepStrictEqual(vals, [[0, 200], [1, 0], [2, 100], [3, 50], [7, 255]], 'umgerechnet, Dimmer offen');
+  assert.ok((await a.call('group.list')).result.find((g) => g.id === grp.id).fixtures.includes(fx.id), 'Gruppe bleibt');
+  // Rückgängig: genau der alte Stand
+  const u = (await a.call('fixture.replace.undo', { id: fx.id })).result;
+  assert.ok(u.undone && u.channels === 4 && u.model === 'Generic RGBW', JSON.stringify(u));
+  assert.deepStrictEqual((await a.call('scene.get', { id: sc.id })).result.values.filter((v) => v.fixture === fx.id).map((v) => [v.channel, v.value]), [[0, 200], [1, 0], [2, 100], [3, 50]]);
+  assert.strictEqual((await a.call('fixture.replace.undo', { id: fx.id })).error?.code, 'invalid', 'nur einmal');
+  // Dimmer der alten Lampe wird in die Farben eingerechnet (neue Lampe ohne Dimmer)
+  await a.call('fixture.update', { id: fx.id, mode: 'RGBW Dimmer', force: true });
+  await a.call('scene.values.set', { id: sc.id, values: [{ fixture: fx.id, channel: 0, value: 200 }, { fixture: fx.id, channel: 4, value: 128 }] });
+  const d2 = (await a.call('fixture.replace', { id: fx.id, manufacturer: 'Generic', model: 'Generic RGBW', mode: 'WRGB' })).result;
+  assert.ok(d2.dropped.some((x) => x.name === 'Dimmer'), JSON.stringify(d2.dropped));
+  const red = (await a.call('scene.get', { id: sc.id })).result.values.find((v) => v.fixture === fx.id && v.channel === 1);
+  assert.strictEqual(red?.value, 100, 'Rot 200 × Dimmer 128/255, im Modus WRGB auf Kanal 2: ' + JSON.stringify(red));
+  // Adresskonflikt: dahinter liegt ein anderes Gerät
+  const nb = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic RGBW', mode: 'RGBW', name: 'Nachbar', universe: 1, address: 304 })).result.fixtures[0];
+  const c = await a.call('fixture.replace', { id: fx.id, ...P });
+  assert.strictEqual(c.error?.code, 'conflict'); assert.strictEqual(c.error.data.conflicts[0].name, 'Nachbar');
+  assert.ok(c.error.data.suggestAddress > 0, 'freie Adresse vorgeschlagen');
+  const moved = (await a.call('fixture.replace', { id: fx.id, ...P, address: c.error.data.suggestAddress })).result;
+  assert.strictEqual(moved.fixture.address, c.error.data.suggestAddress);
+  await a.call('function.delete', { id: sc.id });
+  await a.call('group.delete', { id: grp.id });
+  await a.call('fixture.remove', { id: nb.id }); await a.call('fixture.remove', { id: fx.id });
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;

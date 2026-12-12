@@ -36,6 +36,9 @@
 #include "ldcauth.h"
 #include "ldclog.h"
 #include "scenevalue.h"
+#include "qlcpoint.h"
+#include "grouphead.h"
+class ChannelModifier;
 #include "audiocapture.h"
 
 class Doc;
@@ -177,6 +180,22 @@ private:
     QJsonValue dispatchCollection(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchPalette(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchBackup(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    /** Gerät ersetzen (anderer Gerätetyp, Szenen umgerechnet) und rückgängig machen – ldcapi_replace.cpp */
+    QJsonValue dispatchReplace(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    struct ReplaceUndo
+    {
+        QString manufacturer, model, mode;
+        int genericChannels = 0;   ///< > 0: Generic Dimmer mit so vielen Kanälen
+        quint32 address = 0;
+        QHash<quint32, QList<SceneValue>> scenes;              ///< Szene → Werte dieser Lampe
+        QHash<quint32, QList<QList<SceneValue>>> steps;        ///< Sequenz → je Schritt die Werte dieser Lampe
+        QHash<quint32, QList<QPair<QLCPoint, GroupHead>>> groups;
+        QHash<int, int> identity;
+        QHash<int, bool> canFade;
+        QHash<int, ChannelModifier *> modifiers;
+        QList<int> forcedHTP, forcedLTP;
+    };
+    QHash<quint32, ReplaceUndo> m_replaceUndo;   ///< Gerät → Stand vor dem letzten Ersetzen
     QJsonValue dispatchShow(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject showJson(Show *show) const;
     QJsonValue dispatchMedia(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
