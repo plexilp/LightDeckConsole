@@ -1106,3 +1106,23 @@ dialog.lampdlg .lampch { width: 100%; border-collapse: collapse; font-size: 13px
 dialog.lampdlg .lampch td, dialog.lampdlg .lampch th { padding: 3px 6px; border-bottom: 1px solid var(--line); text-align: left; }
 dialog.lampdlg .lampch td.v { text-align: right; font-variant-numeric: tabular-nums; font-weight: 700; }
 dialog.lampdlg .lampbody { max-height: 60vh; overflow-y: auto; }
+.scgcard .scgrad .gstops { display: inline-flex; gap: 4px; align-items: center; flex-wrap: wrap; }
+.scgcard .scgrad .gstop { display: inline-flex; align-items: center; gap: 0; position: relative; }
+.scgcard .scgrad .gstop [data-grm] { min-height: 22px; min-width: 22px; padding: 0; border-radius: 50%; font-size: 11px; margin-left: -8px; margin-top: -22px; background: #20263a; border: 1px solid var(--line); color: var(--muted); }
+.scgcard .scgrad [data-gadd] { min-width: 34px; min-height: 34px; padding: 0; border-radius: 50%; }
+.scgcard .scgrad select { min-height: 36px; }
+/* Ablauf-Element: Schritte bearbeiten / überspringen */
+#pads .pad.wcue .wcuesteps li.ed { grid-template-columns: 22px 1fr auto; cursor: default; }
+#pads .pad.wcue .wcuesteps li.ed input { width: 100%; margin-top: 3px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 6px; padding: 4px 6px; font: inherit; font-size: 12px; min-height: 30px; }
+#pads .pad.wcue .wcuesteps .cueedbtns { display: inline-flex; gap: 3px; }
+#pads .pad.wcue .wcuesteps .cueedbtns .wbtn, #pads .pad.wcue .wcuesteps .wskip { min-height: 32px; min-width: 34px; padding: 0 6px; }
+#pads .pad.wcue .wcuesteps li { grid-template-columns: 26px 1fr auto; }
+#pads .pad.wcue.cueediting [data-cueedit] { border-color: var(--accent); color: var(--text); }
+/* Szenen vergleichen und Übergang testen */
+.sccmp { border: 1px solid #2c3447; border-radius: 12px; padding: 10px; background: #131826; display: flex; flex-direction: column; gap: 6px; }
+.sccmp .row { flex-wrap: wrap; gap: 8px; align-items: center; }
+.sccmp .cmptable { width: 100%; border-collapse: collapse; font-size: 13px; }
+.sccmp .cmptable th, .sccmp .cmptable td { padding: 4px 6px; border-bottom: 1px solid var(--line); text-align: left; }
+.sccmp .cmptable tr.diff td:first-child { color: #ffcf6a; }
+.sccmp .cmpsw { display: inline-block; width: 16px; height: 16px; border-radius: 4px; vertical-align: middle; border: 1px solid #0006; }
+.sccmp #cmpTable { max-height: 40vh; overflow-y: auto; }

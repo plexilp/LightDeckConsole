@@ -206,7 +206,7 @@ void LdcApi::setAuth(LdcAuth *auth)
                 it.value().topics.clear();
             send(it.key(), QJsonObject{ { "event", "hello" },
                                         { "data", QJsonObject{ { "api", apiVersion() }, { "role", roleName(open) },
-                                                               { "user", QString() }, { "login", true } } } });
+                                                               { "user", QString() }, { "login", true }, { "started", m_startedMs } } } });
         }
     });
 }
@@ -396,7 +396,7 @@ void LdcApi::addConnection(QHttpConnection *conn, const LdcAuth::Identity &ident
         send(c, QJsonObject{ { "event", "hello" },
                              { "data", QJsonObject{ { "api", apiVersion() }, { "role", roleName(cl.role) },
                                                     { "user", cl.user },
-                                                    { "login", m_auth != nullptr } } } });
+                                                    { "login", m_auth != nullptr }, { "started", m_startedMs } } } });
     });
 }
 
@@ -523,7 +523,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "matrix.algorithms", Guest }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
-        { "io.get", Technician }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
+        { "io.get", Technician }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician }, { "project.live.set", Operator },
@@ -549,7 +549,7 @@ QStringList LdcApi::methodNames() const
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.get", "matrix.create", "matrix.update",
-                        "io.get", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
+                        "io.get", "io.status", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
@@ -1670,6 +1670,25 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         return true;
     };
 
+    // LightDeck Console: kurzer Ausgangs-Status je Universe für alle Rollen (Warnung „Ausgang zu den Lampen fehlt“ in der App)
+    if (method == "io.status")
+    {
+        InputOutputMap *io = m_doc->inputOutputMap();
+        QJsonArray list;
+        for (quint32 u = 0; u < io->universesCount(); u++)
+        {
+            Universe *uni = io->universe(u);
+            QJsonArray names;
+            for (int i = 0; uni && i < uni->outputPatchesCount(); i++)
+            {
+                const OutputPatch *op = uni->outputPatch(i);
+                if (op != nullptr && op->isPatched())
+                    names.append(op->outputName());
+            }
+            list.append(QJsonObject{ { "universe", qint64(u + 1) }, { "outputs", names.size() }, { "names", names } });
+        }
+        return list;
+    }
     if (method == "io.get")
     {
         QJsonArray unis;

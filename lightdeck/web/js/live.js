@@ -27,6 +27,8 @@ import { mountSysLog } from './syslog.js';
 import { openPrint } from './print.js';
 import { mountFirstSteps } from './firststeps.js';
 import { mountAssistants } from './assistants.js';
+import { mountColorPop } from './colorpop.js';
+import { mountAlerts } from './alerts.js';
 import { mountHelp } from './help.js';
 import { mountUpdate } from './update.js';
 import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS } from './widgets.js';
@@ -310,7 +312,7 @@ let saveTimer = null, savePending = false;
 // zusammengeführt: eigene Änderungen auf den neuen Server-Stand, fremde Änderungen bleiben erhalten.
 let layoutsBase = new Map(), layoutsRev = null, layoutsUnsaved = false, layoutsStale = false;
 const lkey = (l) => JSON.stringify(l);
-function setLayoutsBase(list, rev) { layoutsBase = new Map(list.map((l) => [l.id, lkey(l)])); layoutsRev = rev ?? null; }
+function setLayoutsBase(list, rev) { layoutsBase = new Map(list.map((l) => [l.id, lkey(l)])); layoutsRev = rev ?? null; if (!savePending) rememberLayouts(); }
 /** eigene Änderungen (gegenüber layoutsBase) auf den Server-Stand `server` anwenden; Rückgabe: Namen doppelt geänderter Layouts */
 function mergeLayouts(server) {
   const local = new Map(st.layouts.map((l) => [l.id, l]));
@@ -336,7 +338,30 @@ function mergeLayouts(server) {
   st.layouts = out;
   return clash;
 }
-function saveLayouts() {
+// ---- Rückgängig/Wiederholen im Layout-Editor: Stand vor jeder Änderung (höchstens 50)
+const layoutUndo = [], layoutRedo = [];
+let layoutSnap = null;   // Stand nach der letzten eigenen Änderung bzw. nach dem Laden
+const snapLayouts = () => JSON.stringify(st.layouts);
+function rememberLayouts() { layoutSnap = snapLayouts(); }
+function layoutHistory(dir) {
+  const from = dir < 0 ? layoutUndo : layoutRedo, to = dir < 0 ? layoutRedo : layoutUndo;
+  if (!from.length) { banner(dir < 0 ? 'Nichts zum Rückgängigmachen.' : 'Nichts zum Wiederholen.'); setTimeout(() => banner(''), 1500); return; }
+  to.push(snapLayouts());
+  st.layouts = JSON.parse(from.pop());
+  if (!curLayout() && st.layoutId !== AUTO_LAYOUT) st.layoutId = AUTO_LAYOUT;
+  layoutSnap = snapLayouts();
+  saveLayouts(true); buildPads(); updateUndoButtons();
+}
+function updateUndoButtons() {
+  const u = document.querySelector('#editBar [data-e="undo"]'), r = document.querySelector('#editBar [data-e="redo"]');
+  if (u) u.disabled = !layoutUndo.length; if (r) r.disabled = !layoutRedo.length;
+}
+function saveLayouts(fromHistory = false) {
+  if (!fromHistory) {
+    const now = snapLayouts();
+    if (layoutSnap !== null && layoutSnap !== now) { layoutUndo.push(layoutSnap); if (layoutUndo.length > 50) layoutUndo.shift(); layoutRedo.length = 0; }
+    layoutSnap = now; updateUndoButtons();
+  }
   savePending = true;
   layoutsVersion++; // ein gerade laufender Ladevorgang darf die eigene Änderung nicht überschreiben
   clearTimeout(saveTimer);
@@ -721,6 +746,7 @@ for (const id of ['#pgSolo', '#pgFade', '#pgFree']) $(id).addEventListener('chan
 });
 $('#editBar').addEventListener('click', (e) => {
   const a = e.target.closest('button[data-e]')?.dataset.e;
+  if (a === 'undo' || a === 'redo') { layoutHistory(a === 'undo' ? -1 : 1); return; }
   const l = curLayout(), pg = curPage();
   if (!a || !l) return;
   if (a === 'more') { const bar = $('#editBar'); const open = !bar.classList.contains('moreopen'); bar.classList.toggle('moreopen', open); e.target.setAttribute('aria-expanded', String(open)); return; }
@@ -996,6 +1022,10 @@ window.ldcCommand = runCommand; // für Tests und die Browser-Konsole
 // ------------------------------------------------------------------ Tastatur, Vollbild, Bildschirm wach halten
 window.addEventListener('keydown', (e) => {
   if (e.target.closest?.('input, textarea, select, dialog')) return;
+  // Layout bearbeiten: Strg+Z / Strg+Y (bzw. Strg+Umschalt+Z)
+  if (st.editing && (e.ctrlKey || e.metaKey) && (e.key === 'z' || e.key === 'Z' || e.key === 'y' || e.key === 'Y')) {
+    e.preventDefault(); layoutHistory((e.key === 'y' || e.key === 'Y' || e.shiftKey) ? 1 : -1); return;
+  }
   // Kachel mit der Tastatur (Tab) gewählt: Eingabe/Leertaste schaltet sie (im Bearbeiten-Modus: Einstellungen)
   const kp = (e.key === 'Enter' || e.key === ' ') && !e.repeat && e.target.closest?.('#pads .pad[data-item]:not(.widget):not(.lfader)');
   if (kp) {
@@ -1213,6 +1243,56 @@ window.addEventListener('pointerup', () => endArrange());
 // abgebrochen (z. B. der Browser scrollt doch): nichts verschieben und auch keinen Dialog öffnen
 window.addEventListener('pointercancel', () => endArrange(true));
 
+// ------------------------------------------------------------------ Anlernen: Tastatur-Taste oder MIDI/Eingang für eine Kachel
+/** passende Eingangs-Aktion (Einrichten › Tasten & Regler) für ein Layout-Element, sonst null */
+function learnAction(it) {
+  const f = it.fn ? fnById(it.fn) : null;
+  if (it.type === 'fn' && f) return { action: itemAction(it, f) === 'Flash' ? 'flash' : 'toggle', function: f.qlcFid };
+  if (it.type === 'fader' && it.kind === 'playback' && f) return { action: 'fader', function: f.qlcFid };
+  if (it.type === 'cue' && f) return { action: 'cue.go', function: f.qlcFid };
+  if (it.type === 'action') return { action: it.mode === 'stopall' ? 'stopAll' : 'blackout' };
+  if (it.type === 'master') return { action: 'master' };
+  return null;
+}
+async function learnFor(it) {
+  const l = curLayout(), act = learnAction(it); if (!l || !act) return;
+  const dlg = document.createElement('dialog'); dlg.className = 'learndlg';
+  dlg.innerHTML = `<h2>🎛 Anlernen</h2><p>Jetzt <b>eine Taste am Controller</b> (MIDI, Taster …) oder <b>eine Taste auf der Tastatur</b> drücken.</p>
+    <p class="muted small">Tastatur: gilt in diesem Layout. Controller: wirkt auch ohne offenen Browser (Einrichten › DMX &amp; Eingänge › Tasten &amp; Regler).</p>
+    <p class="learnstate muted">wartet …</p><div class="row end"><button type="button" data-cancel>Abbrechen</button></div>`;
+  document.body.appendChild(dlg); dlg.showModal();
+  let done = false;
+  const finish = (msg, bad) => { if (done) return; done = true; off(); dlg.close(); dlg.remove(); if (msg) { banner(msg, bad ? 'bad' : ''); setTimeout(() => banner(''), 3500); } };
+  const onKey = (e) => {
+    if (e.key === 'Escape') { finish(); return; }
+    if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
+    e.preventDefault(); e.stopPropagation();
+    const key = e.key.toLowerCase();
+    if (!KEYABLE.includes(it.type)) { dlg.querySelector('.learnstate').textContent = 'Dieses Element lässt sich nur über einen Controller anlernen.'; return; }
+    if (RESERVED_KEYS.includes(key)) { dlg.querySelector('.learnstate').textContent = `„${key.toUpperCase()}“ ist belegt (Leertaste, B, S, V, /, Ziffern) – bitte eine andere.`; return; }
+    l.keys = Object.fromEntries(Object.entries(l.keys || {}).filter(([id, kk]) => id !== it.id && kk !== key));
+    l.keys[it.id] = key; saveLayouts(); buildPads();
+    finish(`Taste ${key.toUpperCase()} zugeordnet.`);
+  };
+  const onInput = async (d) => {
+    if (done || !(d.value > 0)) return;
+    try {
+      const r = await api.call('project.extra.get', { key: 'inputs' });
+      const map = Array.isArray(r.value) ? r.value : [];
+      if (map.some((m) => m.universe === d.universe && m.channel === d.channel)) { finish(`Universe ${d.universe}, Kanal ${d.channel} ist schon zugeordnet (Einrichten › Tasten & Regler).`, true); return; }
+      map.push({ universe: d.universe, channel: d.channel, ...act });
+      await api.call('project.extra.set', { key: 'inputs', value: map });
+      finish(`Controller-Taste (Universe ${d.universe}, Kanal ${d.channel}) zugeordnet.`);
+    } catch (err) { finish(err.message, true); }
+  };
+  window.addEventListener('keydown', onKey, true);
+  const offInput = api.on('input.value', onInput);
+  const off = () => { window.removeEventListener('keydown', onKey, true); if (typeof offInput === 'function') offInput(); else api.off?.('input.value', onInput); };
+  api.subscribe(['input']).catch(() => {});
+  dlg.addEventListener('click', (e) => { if (e.target.closest('[data-cancel]')) finish(); });
+  dlg.addEventListener('cancel', () => finish());
+}
+
 // ------------------------------------------------------------------ Kontextmenü (Rechtsklick, auf Touch langes Drücken)
 const ctxMenu = $('#ctxMenu');
 let ctxItem = null;
@@ -1235,6 +1315,7 @@ function openCtx(it, x, y) {
   if (editable) entries.push(['edit', '✎ Bearbeiten …']);
   if (f && canSetup()) entries.push(['fn', `⚙ „${f.name}“ in Einrichten öffnen`]);
   if (editable && KEYABLE.includes(it.type)) entries.push(['key', key ? `⌨ Taste ${key.toUpperCase()} ändern …` : '⌨ Taste zuweisen …']);
+  if (editable && learnAction(it)) entries.push(['learn', '🎛 Taste oder MIDI anlernen …']);
   if (editable && l?.spans?.[it.id]) entries.push(['unspan', '⤡ Größe zurücksetzen']);
   if (editable) entries.push(['moveto', '⤵ Verschieben nach …'], ['left', '◀ nach vorn'], ['right', 'nach hinten ▶'], ['dup', '⧉ Element duplizieren'], ['del', '✕ Entfernen']);
   if (!editable && !l && canSetup()) entries.push(['own', 'Eigenes Layout anlegen, um Elemente zu bearbeiten …']);
@@ -1259,6 +1340,7 @@ ctxMenu.addEventListener('click', async (e) => {
     try { const g = await api.call('function.get', { id: f.qlcFid }); setupArea.openEditor(g.type, g.id); } catch (err) { banner(err.message, 'bad'); }
     return;
   }
+  if (k === 'learn') { learnFor(it); return; }
   if (k === 'key') {
     const cur = l.keys?.[it.id] || '';
     const v = prompt(`Taste für dieses Element (ein Buchstabe oder Zeichen, leer = keine).\nBelegt von LightDeck: Leertaste, B, S, V, /, Ziffern.`, cur.toUpperCase());
@@ -1324,7 +1406,7 @@ function applyStage() { $('#stageBox').hidden = !stageOn(); $('#tStage').classLi
 $('#tStage').onclick = toggleStage;
 
 // ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live
-const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate(), releaseAll: () => releaseAll(), stopAll: () => stopAll(), ensureStage: () => { if (!stageOn()) toggleStage(); } };
+const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate(), canSetup: () => canSetup(), releaseAll: () => releaseAll(), stopAll: () => stopAll(), ensureStage: () => { if (!stageOn()) toggleStage(); } };
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),
@@ -1348,6 +1430,9 @@ const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
 const help = mountHelp(ctx);
 const update = mountUpdate(ctx);
+// große Farbauswahl (zuletzt benutzt, eigene Farben, ＋ in die Palette) für alle Farbfelder mit data-pop – überall in der App
+mountColorPop({ api, esc, banner: (...a) => banner(...a), root: document.body, canSave: () => canSetup() });
+const alerts = mountAlerts({ api, st, banner: (...a) => banner(...a) });   // Warnungen: Neustart, Ausgang fehlt
 const assistants = mountAssistants(ctx, {
   canSetup: () => canSetup(), askLogin: () => askLogin(),
   addLayout(l) { st.layouts.push(l); saveLayouts(); chooseLayout(l.id); showArea('play'); },
@@ -1439,6 +1524,7 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'log') syslog.open();
   if (m === 'first') firstSteps.open();
   if (m === 'assist') assistants.open();
+  if (m === 'alerts') { alerts.enableNotifications().then((t) => { banner(t); setTimeout(() => banner(''), 6000); }); }
   if (m === 'help') help.open();
   if (m === 'news') news.open();
   if (m === 'update') update.open();

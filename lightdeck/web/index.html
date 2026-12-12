@@ -54,6 +54,7 @@
       <button data-m="print">🖨 Drucken / PDF (Patchliste, Abläufe) …</button>
       <button data-m="first" data-role="technician">✓ Erste Schritte …</button>
       <button data-m="assist" data-role="technician">🪄 Assistenten …</button>
+      <button data-m="alerts">🔔 Warnungen als Mitteilung</button>
       <button data-m="help">❓ Hilfe / Anleitung …</button>
       <button data-m="news">📰 Neuigkeiten …</button>
       <small class="mhead" data-role="operator">Gerät &amp; Zugang</small>
@@ -80,6 +81,7 @@
     <button data-e="addFader">+ Fader</button>
     <button data-e="addLabel">+ Überschrift</button>
     <button data-e="addWidget">+ Weitere …</button>
+    <button data-e="undo" title="Rückgängig (Strg+Z)" aria-label="Rückgängig" disabled>↶</button><button data-e="redo" title="Wiederholen (Strg+Y)" aria-label="Wiederholen" disabled>↷</button>
     <button data-e="more" class="edmorebtn" aria-expanded="false">⋯ Seite &amp; Layout</button>
     <button data-e="done" class="primary edDoneSmall">✓ Fertig</button>
     <div class="edmore">
@@ -338,7 +340,7 @@
       <label>Szene / Chaser / Effekt <select id="itFn"></select></label>
       <label>Beschriftung <input id="itLabel" placeholder="automatisch (Name der Funktion)" maxlength="40"></label>
       <div class="two">
-        <label>Farbe <span class="inline"><input type="checkbox" id="itAutoColor"> automatisch <input type="color" id="itColor"></span></label>
+        <label>Farbe <span class="inline"><input type="checkbox" id="itAutoColor"> automatisch <input type="color" data-pop id="itColor"></span></label>
         <label>Größe <select id="itSize"></select></label>
       </div>
       <label>Verhalten <select id="itAction"></select></label>
@@ -363,7 +365,7 @@
         <span class="muted small">einzelne Lampen (Dimmer; ohne Dimmer die Farbkanäle)</span><div id="fdFx" class="addlist"></div></div>
       <label>Beschriftung <input id="fdLabel" placeholder="automatisch" maxlength="40"></label>
       <div class="two">
-        <label>Farbe <span class="inline"><input type="checkbox" id="fdAutoColor"> automatisch <input type="color" id="fdColor"></span></label>
+        <label>Farbe <span class="inline"><input type="checkbox" id="fdAutoColor"> automatisch <input type="color" data-pop id="fdColor"></span></label>
         <label>Größe <select id="fdSize"></select></label>
       </div>
       <p class="muted small">Fader für Lampen oder Gruppen regeln deren Helligkeit (Dimmer, sonst die Farbkanäle) – zusätzlich zu laufenden Szenen, der höhere Wert gilt.</p>
@@ -589,12 +591,12 @@
       </div>
       <label>Farben</label>
       <div id="genColors" class="gencolors">
-        <span><input type="checkbox" checked><input type="color" value="#ff0000"></span>
-        <span><input type="checkbox" checked><input type="color" value="#00ff00"></span>
-        <span><input type="checkbox" checked><input type="color" value="#0000ff"></span>
-        <span><input type="checkbox"><input type="color" value="#ffffff"></span>
-        <span><input type="checkbox"><input type="color" value="#ff00ff"></span>
-        <span><input type="checkbox"><input type="color" value="#ffaa00"></span>
+        <span><input type="checkbox" checked><input type="color" data-pop value="#ff0000"></span>
+        <span><input type="checkbox" checked><input type="color" data-pop value="#00ff00"></span>
+        <span><input type="checkbox" checked><input type="color" data-pop value="#0000ff"></span>
+        <span><input type="checkbox"><input type="color" data-pop value="#ffffff"></span>
+        <span><input type="checkbox"><input type="color" data-pop value="#ff00ff"></span>
+        <span><input type="checkbox"><input type="color" data-pop value="#ffaa00"></span>
       </div>
       <label>Lampen <select id="genGroup"><option value="">einzeln auswählen …</option></select></label>
       <div id="genFixtures" class="grfx"></div>

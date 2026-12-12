@@ -7,6 +7,7 @@
 // hier vorher herausgenommen, geprüft und an derselben Stelle wieder eingesetzt (normLayouts).
 import { colorPalettes } from './palettes.js';
 import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
+import { rememberColor } from './colorpop.js';
 
 export const WIDGET_TYPES = {
   solo: { label: 'Solo-Gruppe', hint: 'mehrere Szenen – immer nur eine an (wie ein Solo-Rahmen)', size: 'w' },
@@ -199,7 +200,7 @@ export function mountWidgets(ctx) {
     }
     if (it.type === 'cue') {
       const f = fn(it.fn);
-      return `<div class="pad widget wcue ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', title(it, f))}
+      return `<div class="pad widget wcue ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', title(it, f), it.steps ? '<button class="wmini" data-cueedit title="Schritte bearbeiten (umordnen, Notiz, entfernen)">✎</button>' : '')}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
         <div class="wcuetimer" hidden><span class="bar"><i></i></span><span class="t"></span><button class="wbtn wpause" data-cue="pause" title="Anhalten / fortsetzen">⏸</button></div>
         ${it.steps ? '<ol class="wcuesteps" data-cuesteps aria-label="Schritte – antippen springt dorthin"></ol>' : ''}
@@ -279,10 +280,16 @@ export function mountWidgets(ctx) {
         const list = el.querySelector('[data-cuesteps]');
         if (list) {
           const curIdx = c.running ? c.step : -1, nextIdx = c.running ? c.step + 1 : 0;
-          const sig = JSON.stringify([(c.steps || []).map((x) => [x.name, x.note]), curIdx]);
-          if (list.dataset.sig !== sig) {
+          const editing = cueEditing.has(it.id) && c.type !== 'Sequence';
+          el.classList.toggle('cueediting', editing);
+          const sig = JSON.stringify([(c.steps || []).map((x) => [x.name, x.note]), curIdx, editing]);
+          if (list.dataset.sig !== sig && !(editing && list.contains(document.activeElement))) {
             list.dataset.sig = sig;
-            list.innerHTML = (c.steps || []).map((x, i) => `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span></li>`).join('');
+            const n = (c.steps || []).length;
+            list.innerHTML = (c.steps || []).map((x, i) => editing
+              ? `<li class="ed ${i === curIdx ? 'cur' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b><input data-cuenote="${i}" value="${esc(x.note || '')}" placeholder="Notiz" maxlength="200" aria-label="Notiz Schritt ${i + 1}"></span>
+                <span class="cueedbtns"><button class="wbtn" data-cuemv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Schritt ${i + 1} nach oben">▲</button><button class="wbtn" data-cuemv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Schritt ${i + 1} nach unten">▼</button><button class="wbtn" data-cuerm="${i}" aria-label="Schritt ${i + 1} entfernen">✕</button></span></li>`
+              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${i === nextIdx && c.running && i < n - 1 ? '<button class="wbtn wskip" data-cueskip title="Diesen Schritt überspringen">⏭</button>' : ''}</li>`).join('');
             const li = list.querySelector('li.cur') || list.querySelector('li.next');
             if (li && (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = Math.max(0, li.offsetTop - list.clientHeight / 3);
           }
@@ -320,7 +327,7 @@ export function mountWidgets(ctx) {
       ? '<span class="muted small mxfixed">Dieses Muster bringt seine Farben selbst mit (z. B. Regenbogen).</span>'
       : COLORS.map((c) => sw(c)).join('') + colorPals.map((p) => sw(p.color, 'pal', `Palette „${p.name}“`)).join('')
         + (cur && !COLORS.includes(cur) && !colorPals.some((p) => p.color === cur) ? sw(cur, 'own', 'eigene Farbe') : '')
-        + `<label class="wsw custom" title="Eigene Farbe wählen">+<input type="color" data-mxcustom value="${cur || '#ff0000'}"></label>`;
+        + `<label class="wsw custom" title="Eigene Farbe wählen">+<input type="color" data-pop data-mxcustom value="${cur || '#ff0000'}"></label>`;
   }
   async function setMxColor(it, f, c) {
     const m = matrixCache.get(f.qlcFid) || await loadMatrix(f.qlcFid);
@@ -359,6 +366,15 @@ export function mountWidgets(ctx) {
     for (const el of document.querySelectorAll('.widget.waudio')) d.levels.slice(0, 5).forEach((v, i) => { const m = el.querySelector(`[data-wm="${i}"]`); if (m) m.style.height = (v / 2.55) + '%'; });
   });
   api.on('cue.state', (d) => { const c = cueCache.get(d.id); if (c) { c.running = d.running; c.step = d.step; c.paused = !!d.paused; update(); } });
+  // Notiz im Ablauf-Element ändern (Bearbeiten-Zustand)
+  const cueEditing = new Set();
+  document.addEventListener('change', async (e) => {
+    const inp = e.target.closest?.('.widget.wcue [data-cuenote]'); if (!inp) return;
+    const el = inp.closest('.widget'), it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item), f = it && fn(it.fn); if (!f) return;
+    const c = cueCache.get(f.qlcFid); if (!c?.steps) return;
+    const steps = c.steps.map((x, i) => ({ function: x.function, note: i === Number(inp.dataset.cuenote) ? inp.value.trim() : (x.note || ''), fadeIn: x.fadeIn, fadeOut: x.fadeOut, hold: x.hold >= 4294967294 ? null : x.hold }));
+    try { await api.call('chaser.steps.set', { id: f.qlcFid, steps }); await loadCue(f.qlcFid); update(); } catch (err) { banner(err.message, 'bad'); }
+  });
   // Countdown im Ablauf-Element (Schritte mit fester Haltezeit), 4× je Sekunde
   function tickCue(el, c) {
     const box = el.querySelector('.wcuetimer'); if (!box) return;
@@ -425,11 +441,34 @@ export function mountWidgets(ctx) {
         const sl = t.closest('[data-mxslot]');
         if (sl) { mxSlot.set(it.id, Number(sl.dataset.mxslot)); update(); return; }
         const c = t.closest('[data-mxcolor]')?.dataset.mxcolor;
-        if (c) await setMxColor(it, f, c);   // nur die gewählte Farbe (1, 2, …) – die anderen bleiben
+        if (c) { rememberColor(c); await setMxColor(it, f, c); }   // nur die gewählte Farbe (1, 2, …) – die anderen bleiben
         return;
       }
       if (it.type === 'cue') {
-        const li = t.closest('[data-cuestep]'), f0 = fn(it.fn);
+        const f0 = fn(it.fn);
+        if (t.closest('[data-cuenote]')) return;   // Notiz tippen, nicht springen
+        if (t.closest('[data-cueedit]')) {
+          if (!ctx.canSetup?.()) { ctx.askLogin(); return; }
+          if (cueEditing.has(it.id)) cueEditing.delete(it.id); else cueEditing.add(it.id);
+          update(); return;
+        }
+        const mv = t.closest('[data-cuemv]'), rm = t.closest('[data-cuerm]');
+        if ((mv || rm) && f0) {
+          const c = cueCache.get(f0.qlcFid); if (!c?.steps) return;
+          const steps = c.steps.map((x) => ({ function: x.function, note: x.note || '', fadeIn: x.fadeIn, fadeOut: x.fadeOut, hold: x.hold >= 4294967294 ? null : x.hold }));
+          if (mv) { const [i, d] = mv.dataset.cuemv.split(':').map(Number); const j = i + d; if (j < 0 || j >= steps.length) return; [steps[i], steps[j]] = [steps[j], steps[i]]; }
+          else { if (steps.length <= 1) { banner('Ein Ablauf braucht mindestens einen Schritt.', 'bad'); return; } steps.splice(Number(rm.dataset.cuerm), 1); }
+          try { await api.call('chaser.steps.set', { id: f0.qlcFid, steps }); await loadCue(f0.qlcFid); update(); } catch (err) { banner(err.message, 'bad'); }
+          return;
+        }
+        if (t.closest('[data-cueskip]') && f0) {   // nächsten Schritt überspringen
+          if (!need()) return;
+          const c = cueCache.get(f0.qlcFid); if (!c?.running) return;
+          const r = await api.call('cue.goto', { id: f0.qlcFid, step: Math.min(c.count - 1, c.step + 2) });
+          if (r) cueCache.set(f0.qlcFid, { ...c, ...r });
+          await loadCue(f0.qlcFid); update(); return;
+        }
+        const li = t.closest('[data-cuestep]');
         if (li && f0) {   // Schritt angetippt: dorthin springen (startet den Ablauf, falls er noch nicht läuft)
           if (!need()) return;
           const c = await api.call('cue.goto', { id: f0.qlcFid, step: Number(li.dataset.cuestep) });

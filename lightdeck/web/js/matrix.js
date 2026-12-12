@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: matrix.algorithms/get/create/update, function.speed.set/rename/delete/start/stop.
 import { mountGroupGrid } from './groupgrid.js';
 import { colorPalettes } from './palettes.js';
+import { rememberColor } from './colorpop.js';
 
 const MODES = ['Farbe (RGB)', 'Weiß', 'Amber', 'UV', 'Helligkeit (Dimmer)', 'Shutter'];
 const TYPES = { script: 'Muster', text: 'Text', plain: 'Einfarbig', image: 'Bild', audio: 'Musik' };
@@ -68,7 +69,7 @@ export function mountMatrix(ctx) {
         <label>1. Gruppe <select id="mxGroup"><option value="">– wählen –</option>${groups.map((g) => `<option value="${g.id}" ${g.id === current.group ? 'selected' : ''}>${esc(g.name)} (${g.fixtures.length})</option>`).join('')}</select></label>
         <label>2. Muster <select id="mxAlgo">${algoOptions()}</select></label>
         <div class="span2 mxcolors"><span class="muted small">3. Farben</span>${Array.from({ length: current.acceptColors }, (_, i) => `
-          <label class="mxc"><input type="color" data-color="${i}" value="${current.colors[i] || '#000000'}" ${current.colors[i] || i === 0 ? '' : 'class="unset"'}>
+          <label class="mxc"><input type="color" data-pop data-color="${i}" value="${current.colors[i] || '#000000'}" ${current.colors[i] || i === 0 ? '' : 'class="unset"'}>
           ${i > 0 ? `<button type="button" data-nocolor="${i}" title="Farbe entfernen">✕</button>` : ''}</label>`).join('') || '<span class="muted small">Dieses Muster nutzt keine wählbaren Farben.</span>'}</div>
         ${current.acceptColors ? `<div class="span2 mxquick"><span class="muted small">Schnellwahl${current.acceptColors > 1 ? ` für <select id="mxSlot" aria-label="Welche Farbe">${Array.from({ length: current.acceptColors }, (_, i) => `<option value="${i}" ${i === slot ? 'selected' : ''}>Farbe ${i + 1}</option>`).join('')}</select>` : ''}:</span>
           <span class="mxsw">${QUICK.map((c) => `<button type="button" class="qsw" data-quick="${c}" style="--c:${c}" title="${c}"></button>`).join('')}</span>
@@ -95,6 +96,7 @@ export function mountMatrix(ctx) {
   box.addEventListener('click', async (e) => {
     const t = e.target;
     const q = t.closest('[data-quick]');
+    if (q) rememberColor(q.dataset.quick);
     if (q && current) { const cols = current.colors.slice(); cols[Math.min(slot, current.acceptColors - 1)] = q.dataset.quick; update({ colors: cols }); return; }
     if (t.closest('#mxList button[data-id]')) { open(Number(t.closest('button').dataset.id)); return; }
     if (t.id === 'mxNew') {

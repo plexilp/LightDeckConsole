@@ -682,6 +682,24 @@ await step('Nur eine Lampe freigeben (engine.releaseFixture): Gruppen-Farbe und 
   assert.strictEqual((await a.call('engine.releaseFixture', { fixture: 999 })).error.code, 'invalid');
 });
 
+await step('Für Warnungen: Startzeit im hello, Ausgangs-Status je Universe (io.status) auch für Gäste; Ablauf pausieren (cue.pause)', async () => {
+  const g = client(); await g.open;
+  const hello = await g.until((e) => e.event === 'hello');
+  assert.ok(Number.isInteger(hello.data.started) && hello.data.started > 1.7e12, 'Startzeit im hello: ' + JSON.stringify(hello.data));
+  const io = (await g.call('io.status')).result;
+  assert.ok(Array.isArray(io) && io[0].universe === 1 && Number.isInteger(io[0].outputs), JSON.stringify(io));
+  g.ws.close();
+  // Ablauf pausieren und fortsetzen
+  const ch = (await a.call('chaser.create', { name: 'PauseTest', steps: [{ function: 0, hold: 5000 }, { function: 1, hold: 5000 }] })).result;
+  await a.call('cue.go', { id: ch.id }); await sleep(300);
+  assert.strictEqual((await a.call('cue.pause', { id: ch.id })).result.paused, true, 'pausiert');
+  assert.strictEqual((await a.call('cue.get', { id: ch.id })).result.paused, true);
+  assert.strictEqual((await a.call('cue.pause', { id: ch.id, on: false })).result.paused, false, 'fortgesetzt');
+  await a.call('cue.stop', { id: ch.id }); await sleep(300);
+  assert.strictEqual((await a.call('cue.pause', { id: ch.id })).error?.code, 'invalid', 'läuft nicht');
+  await a.call('function.delete', { id: ch.id });
+});
+
 await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szene, Rückgängig', async () => {
   const c = (await a.call('chaser.create', { name: 'Sonntag', steps: [
     { function: 0, note: 'Einzug' }, { function: 1, note: 'Lesung', fadeIn: 1000 }] })).result;

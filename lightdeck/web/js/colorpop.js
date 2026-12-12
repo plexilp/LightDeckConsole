@@ -54,6 +54,9 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
     pop.style.top = (r.bottom + h + 8 < innerHeight ? r.bottom + 6 : Math.max(8, r.top - h - 6)) + 'px';
   }
   async function open(input) {
+    // liegt das Farbfeld in einem offenen (modalen) Dialog, muss die Auswahl darin liegen – sonst ist sie nicht bedienbar
+    const host = input.closest('dialog[open]') || document.body;
+    if (pop.parentElement !== host) host.appendChild(pop);
     target = input; render(); pop.hidden = false; place();
     if (!pals) { await loadPals(); if (target === input && !pop.hidden) { render(); place(); } }
   }

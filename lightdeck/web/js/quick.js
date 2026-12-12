@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Kanalwerte aus der Farbe mit colorValues aus dem DMX Simulator,
 // gesetzt mit Vorrang vor laufenden Szenen (engine.override.set), bis „Freigeben“.
 import { colorValues } from '../sim/functions.js';
+import { rememberColor } from './colorpop.js';
 
 const COLORS = [['#ff0000', 'Rot'], ['#ff7a00', 'Orange'], ['#ffd400', 'Gelb'], ['#00d000', 'Grün'], ['#00e5ff', 'Cyan'],
   ['#0040ff', 'Blau'], ['#8a2be2', 'Violett'], ['#ff00c8', 'Magenta'], ['#ffc985', 'Warmweiß'], ['#ffffff', 'Weiß']];
@@ -28,7 +29,7 @@ export function mountQuick(ctx) {
     $('#qGroups').innerHTML = groups.map((g) => `<button data-g="${esc(g.id)}" class="${g.id === groupId ? 'on' : ''} ${active.has(keyOf(g.id)) ? 'act' : ''}">${esc(g.name)}</button>`).join('');
     $('#qColors').innerHTML = COLORS.map(([c, n]) => `<button data-c="${c}" title="${n}" class="${c === color ? 'on' : ''}" style="--c:${c}"></button>`).join('')
       + (palColors || []).map((p) => `<button data-c="${esc(p.color)}" class="pal ${p.color === color ? 'on' : ''}" title="Palette: ${esc(p.name)}" style="--c:${esc(p.color)};background:${esc(p.color)}">${esc(p.name)}</button>`).join('')
-      + `<label class="custom" title="eigene Farbe"><input type="color" id="qCustom" value="${color}"></label>`;
+      + `<label class="custom" title="eigene Farbe"><input type="color" data-pop id="qCustom" value="${color}"></label>`;
     $('#qLevelVal').textContent = Math.round(Number($('#qLevel').value) / 2.55) + ' %';
   }
 
@@ -51,7 +52,7 @@ export function mountQuick(ctx) {
   }
 
   $('#qGroups').addEventListener('click', (e) => { const b = e.target.closest('button[data-g]'); if (b) { groupId = b.dataset.g; render(); } });
-  $('#qColors').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (b) { color = b.dataset.c; render(); apply(); } });
+  $('#qColors').addEventListener('click', (e) => { const b = e.target.closest('button[data-c]'); if (b) { color = b.dataset.c; rememberColor(color); render(); apply(); } });
   $('#qColors').addEventListener('input', (e) => { if (e.target.id === 'qCustom') { color = e.target.value; apply(); } });
   $('#qLevel').addEventListener('input', () => { $('#qLevelVal').textContent = Math.round(Number($('#qLevel').value) / 2.55) + ' %'; apply(); });
   $('#qRelease').onclick = async () => { try { await api.call('engine.override.clear', { key: keyOf(groupId) }); } catch (e) { banner(e.message, 'bad'); } };

@@ -5,7 +5,6 @@ import { colorValues } from '../sim/functions.js';
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
-import { mountColorPop } from './colorpop.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -23,8 +22,6 @@ export function mountScenes(ctx) {
   let palettes = [];     // palette.list
   let groups = [];       // group.list
   const box = $('#setupScenes');
-  // große Farbauswahl (zuletzt benutzt, eigene Farben, ＋ in die Palette) für alle Farbpunkte im Editor
-  mountColorPop({ api, esc, banner, root: box, canSave: () => api.can?.('technician') ?? true });
 
   box.innerHTML = `
     <div class="row"><button id="scNew" class="primary">＋ Neue Szene</button><button id="scGen">✨ Generator …</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
@@ -91,6 +88,20 @@ export function mountScenes(ctx) {
     document.body.classList.toggle('scpreviewing', on);
   }
   // Richtung des Farbverlaufs: nach der Anordnung der Gruppe (Raster für RGB-Muster) oder nach DMX-Adresse
+  const GRAD_BRIGHT = { flat: 'Helligkeit gleich', up: 'heller werdend', down: 'dunkler werdend', edge: 'außen dunkler', center: 'innen dunkler' };
+  let gradTemplates = [];   // Projekt, Schlüssel "gradients": [{ name, stops, dir, bright, rainbow }]
+  const stopHtml = (c, i) => `<span class="gstop"><input type="color" data-pop data-gs value="${c}" aria-label="Farbe ${i + 1}"><button type="button" data-grm title="Farbe entfernen" aria-label="Farbe ${i + 1} entfernen">✕</button></span>`;
+  /** Farbe an der Stelle t (0…1) zwischen beliebig vielen Farbstopps */
+  function colorAt(stops, t) {
+    const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+    if (stops.length === 1) return stops[0];
+    const x = Math.max(0, Math.min(1, t)) * (stops.length - 1), i = Math.min(stops.length - 2, Math.floor(x)), f = x - i;
+    const a = rgb(stops[i]), b = rgb(stops[i + 1]);
+    return '#' + a.map((v, k) => Math.round(v + (b[k] - v) * f).toString(16).padStart(2, '0')).join('');
+  }
+  /** Helligkeits-Faktor an der Stelle t */
+  const brightAt = (mode, t) => (mode === 'up' ? 0.15 + 0.85 * t : mode === 'down' ? 1 - 0.85 * t : mode === 'edge' ? 0.15 + 0.85 * (1 - Math.abs(2 * t - 1))
+    : mode === 'center' ? 0.15 + 0.85 * Math.abs(2 * t - 1) : 1);
   const GRAD_DIRS = { lr: 'links → rechts', rl: 'rechts → links', tb: 'oben → unten', bt: 'unten → oben', dmxup: 'DMX-Adresse aufsteigend', dmxdown: 'DMX-Adresse absteigend' };
   const gradDir = () => (GRAD_DIRS[localStorage.getItem('ldc.gradDir')] ? localStorage.getItem('ldc.gradDir') : 'lr');
   /** Anteil 0…1 je Lampe für den Verlauf: Raster-Position (gleiche Spalte/Reihe = gleiche Farbe) bzw. Rang der DMX-Adresse */
@@ -153,9 +164,12 @@ export function mountScenes(ctx) {
           <label class="lvl" title="Helligkeit für alle"><input type="range" class="grplevel" min="0" max="255" value="${col.level}" aria-label="Helligkeit Gruppe ${esc(g.name)}"><b>${Math.round(col.level / 2.55)} %</b></label>
           <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="Alle Lampen dieser Gruppe aus der Szene nehmen" aria-label="Gruppe ${esc(g.name)} aus der Szene nehmen">✕</button></div>
         ${cols.some((c) => c.hasColor) && ids.length > 1 ? `<div class="scgrad"><span class="muted small">Farbverlauf über die Gruppe:</span>
-          <input type="color" data-pop data-ga value="#ff0000" aria-label="Verlauf von"> → <input type="color" data-pop data-gb value="#0040ff" aria-label="Verlauf bis">
+          <span class="gstops">${['#ff0000', '#0040ff'].map((c, i) => stopHtml(c, i)).join('')}<button type="button" data-gadd title="Farbe dazu (höchstens 6)" aria-label="Farbe hinzufügen">＋</button></span>
           <select data-gdir aria-label="Richtung des Verlaufs">${Object.entries(GRAD_DIRS).map(([k, v]) => `<option value="${k}" ${k === gradDir() ? 'selected' : ''}>${v}</option>`).join('')}</select>
-          <label class="chk"><input type="checkbox" data-grain> Regenbogen</label><button type="button" data-gapply="${g.id}">🌈 Verlauf anwenden</button></div>` : ''}
+          <select data-gbr aria-label="Helligkeit im Verlauf">${Object.entries(GRAD_BRIGHT).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
+          <label class="chk"><input type="checkbox" data-grain> Regenbogen</label><button type="button" data-gapply="${g.id}">🌈 Verlauf anwenden</button>
+          <select data-gtpl aria-label="Vorlage laden"><option value="">Vorlage …</option>${gradTemplates.map((t, i) => `<option value="${i}">${esc(t.name)}</option>`).join('')}</select>
+          <button type="button" data-gsave title="Farben, Richtung und Helligkeit als Vorlage speichern">💾 Vorlage</button></div>` : ''}
         <div class="scgbody" ${open ? '' : 'hidden'}>${ids.map((id) => lampRow(id, byFx.get(id))).join('')}</div></section>`);
     }
     const single = [...byFx.keys()].filter((id) => !shown.has(id));
@@ -186,6 +200,26 @@ export function mountScenes(ctx) {
     if (rest.length) parts.push(`<div class="scpvgrp"><small>${parts.length ? 'weitere' : ''}</small><div class="scpvrow">${rest.map((sec) => cell(colorOfSec(sec))).join('')}</div></div>`);
     bar.innerHTML = parts.join('') || '<span class="muted small">noch keine Lampen</span>';
   }
+  /** Vergleich: je Lampe Farbe und Helligkeit in der anderen und in dieser Szene, Unterschiede markiert */
+  async function renderCompare() {
+    const tbl = box.querySelector('#cmpTable'); if (!tbl || !current) return;
+    let other;
+    try { other = await api.call('scene.get', { id: Number(box.querySelector('#cmpOther').value) }); } catch (err) { tbl.textContent = err.message; return; }
+    const map = (sc) => { const m = new Map(); for (const v of sc.values) { if (!m.has(v.fixture)) m.set(v.fixture, new Map()); m.get(v.fixture).set(v.channel, v.value); } return m; };
+    const a = map(other), b = map(current);
+    const ids = [...new Set([...a.keys(), ...b.keys()])];
+    const cell = (fx, vals) => {
+      if (!vals) return '<td class="muted">–</td>';
+      const c = colorOf(simFx(fx), vals); const lv = c.level / 255;
+      return `<td><i class="cmpsw" style="background:${c.hex};opacity:${0.25 + 0.75 * lv}"></i> ${Math.round(lv * 100)} %</td>`;
+    };
+    tbl.innerHTML = `<table class="cmptable"><thead><tr><th>Lampe</th><th>${esc(other.name)}</th><th>${esc(current.name)}</th></tr></thead><tbody>${ids.map((id) => {
+      const fx = fixtures.find((f) => f.id === id); if (!fx) return '';
+      const same = JSON.stringify([...(a.get(id) || new Map())].sort()) === JSON.stringify([...(b.get(id) || new Map())].sort());
+      return `<tr class="${same ? 'same' : 'diff'}"><td>${esc(fx.name)}</td>${cell(fx, a.get(id))}${cell(fx, b.get(id))}</tr>`;
+    }).join('')}</tbody></table><p class="muted small">${ids.filter((id) => JSON.stringify([...(a.get(id) || new Map())].sort()) !== JSON.stringify([...(b.get(id) || new Map())].sort())).length} von ${ids.length} Lampen unterschiedlich.</p>`;
+  }
+
   /** Hinweise: was sonst gerade auf die Lampen wirkt (andere laufende Funktionen, Gruppen-Farbe mit Vorrang, Fader) */
   function renderSources() {
     if (!current || $('#setupScenes').hidden) return;
@@ -237,6 +271,7 @@ export function mountScenes(ctx) {
     const [list, fx, pal, grp] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => []),
       api.call('group.list').catch(() => [])]);
     if (my !== listSeq) return;
+    try { const g = await api.call('project.extra.get', { key: 'gradients' }); gradTemplates = Array.isArray(g.value) ? g.value : []; } catch { gradTemplates = []; }
     scenes = list.filter((f) => f.type === 'Scene');
     palettes = pal; groups = grp;
     fixtures = fx;
@@ -273,7 +308,7 @@ export function mountScenes(ctx) {
       <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="Name der Szene" maxlength="60">
         <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button>
         <button id="scCapture" title="Die Werte, die gerade an die Lampen dieser Szene gehen (z. B. nach dem Einstellen mit Fadern), übernehmen">⤓ Jetzigen Stand übernehmen</button>
-        <button id="scDup" title="Kopie unter neuem Namen anlegen">⧉ Duplizieren</button><button id="scDel" class="danger">Löschen</button>
+        <button id="scDup" title="Kopie unter neuem Namen anlegen">⧉ Duplizieren</button><button id="scCmp" title="Mit einer anderen Szene vergleichen und den Übergang testen">⇄ Vergleichen …</button><button id="scDel" class="danger">Löschen</button>
         <label class="blindsw" title="Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 Blind</label>
         <label class="blindsw" title="Raumbild zeigt die Szene, wie sie aussehen wird – im Raum ändert sich dadurch nichts (im Blind-Modus immer an)"><input type="checkbox" id="scPrev" ${previewOn ? 'checked' : ''}> 👁 Vorschau im Raumbild</label></div>
       <div id="scBlindBar" class="blindbar" hidden></div>
@@ -446,6 +481,13 @@ export function mountScenes(ctx) {
       pickerSync(); return;
     }
     if (e.target.dataset.pkf !== undefined) { pickerSync(); return; }
+    if (e.target.id === 'cmpOther') { renderCompare(); return; }
+    if (e.target.dataset.gtpl !== undefined && e.target.value !== '') {   // Verlauf-Vorlage in die Zeile laden
+      const tpl = gradTemplates[Number(e.target.value)], card = e.target.closest('.scgrad'); if (!tpl) return;
+      card.querySelector('.gstops').innerHTML = tpl.stops.map((c, i) => stopHtml(c, i)).join('') + '<button type="button" data-gadd title="Farbe dazu (höchstens 6)" aria-label="Farbe hinzufügen">＋</button>';
+      card.querySelector('[data-gdir]').value = tpl.dir; card.querySelector('[data-gbr]').value = tpl.bright || 'flat'; card.querySelector('[data-grain]').checked = !!tpl.rainbow;
+      e.target.value = ''; return;
+    }
   });
   box.addEventListener('click', async (e) => {
     const t = e.target;
@@ -464,12 +506,53 @@ export function mountScenes(ctx) {
       pickerSync(); box.querySelector('#pkSearch')?.focus(); return;
     }
     if (t.id === 'pkCancel') { box.querySelector('#scPicker')?.remove(); return; }
+    if (t.id === 'scCmp' && current) {   // Vergleich und Übergang: Bereich auf-/zuklappen
+      const old = box.querySelector('#scCmpBox'); if (old) { old.remove(); return; }
+      const others = scenes.filter((x) => x.id !== current.id);
+      if (!others.length) { banner('Es gibt keine zweite Szene zum Vergleichen.'); setTimeout(() => banner(''), 2000); return; }
+      t.closest('.row').insertAdjacentHTML('afterend', `<div class="sccmp" id="scCmpBox">
+        <div class="row"><label>Vergleichen mit <select id="cmpOther">${others.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+          <label>Übergang <input type="number" id="cmpFade" class="num" min="0" max="60" step="0.5" value="2"> s</label>
+          <button type="button" id="cmpAB" class="primary" title="Die andere Szene an, dann in diese überblenden – spielt wirklich im Raum">▶ Übergang testen</button>
+          <button type="button" id="cmpBA" title="Von dieser in die andere überblenden">▶ zurück</button><button type="button" id="cmpStop">■ Stopp</button></div>
+        <p class="muted small">Der Test spielt im Raum ab (nicht blind).</p><div id="cmpTable"></div></div>`);
+      renderCompare(); return;
+    }
+    if (t.id === 'cmpStop') { const o = Number(box.querySelector('#cmpOther').value); await Promise.all([api.call('function.stop', { id: o }), api.call('function.stop', { id: current.id })]).catch(() => {}); return; }
+    if ((t.id === 'cmpAB' || t.id === 'cmpBA') && current) {
+      const other = Number(box.querySelector('#cmpOther').value), ms = Math.round(Math.max(0, Number(box.querySelector('#cmpFade').value) || 0) * 1000);
+      const [from, to] = t.id === 'cmpAB' ? [other, current.id] : [current.id, other];
+      try {
+        await flush();
+        await api.call('function.start', { id: from, fadeIn: 0, fadeOut: 0 });
+        banner(`Übergang in ${ms / 1000} s …`);
+        await new Promise((r) => setTimeout(r, 1200));
+        await Promise.all([api.call('function.start', { id: to, fadeIn: ms, fadeOut: ms }), api.call('function.stop', { id: from, fadeOut: ms })]);
+        setTimeout(() => banner(''), ms + 800);
+      } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    if (t.closest('[data-gadd]')) {
+      const wrap = t.closest('.gstops'); if (wrap.querySelectorAll('[data-gs]').length >= 6) return;
+      const last = [...wrap.querySelectorAll('[data-gs]')].pop()?.value || '#ffffff';
+      t.closest('[data-gadd]').insertAdjacentHTML('beforebegin', stopHtml(last, wrap.querySelectorAll('[data-gs]').length)); return;
+    }
+    if (t.closest('[data-grm]')) { const wrap = t.closest('.gstops'); if (wrap.querySelectorAll('[data-gs]').length > 1) t.closest('.gstop').remove(); return; }
+    if (t.closest('[data-gsave]')) {
+      const card = t.closest('.scgrad'); const name = prompt('Name der Verlauf-Vorlage (z. B. „Sonnenuntergang“):', ''); if (!name) return;
+      const tpl = { name: name.trim().slice(0, 40), stops: [...card.querySelectorAll('[data-gs]')].map((i) => i.value), dir: card.querySelector('[data-gdir]').value,
+        bright: card.querySelector('[data-gbr]').value, rainbow: card.querySelector('[data-grain]').checked };
+      gradTemplates = [...gradTemplates.filter((x) => x.name !== tpl.name), tpl].slice(-50);
+      try { await api.call('project.extra.set', { key: 'gradients', value: gradTemplates }); renderEdit(); banner(`Vorlage „${tpl.name}“ gespeichert.`); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
     const ga = t.closest('[data-gapply]');
     if (ga && current) {   // Farbverlauf über die Lampen der Gruppe (Reihenfolge wie in der Gruppe), Helligkeit wie die Karte
       const card = ga.closest('.scgcard'), g = groups.find((x) => x.id === Number(ga.dataset.gapply)); if (!g) return;
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
       const ids = g.fixtures.filter((id) => inScene.has(id) && box.querySelector(`.scfx[data-fx="${id}"] .fxcolor`));
-      const a = card.querySelector('[data-ga]').value, b = card.querySelector('[data-gb]').value, rainbow = card.querySelector('[data-grain]').checked;
+      const stops = [...card.querySelectorAll('[data-gs]')].map((i) => i.value), rainbow = card.querySelector('[data-grain]').checked;
+      const bright = card.querySelector('[data-gbr]')?.value || 'flat';
       const dir = card.querySelector('[data-gdir]')?.value || 'lr'; localStorage.setItem('ldc.gradDir', dir);
       const tOf = gradPositions(g, ids, dir);
       const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -477,9 +560,11 @@ export function mountScenes(ctx) {
       const hsl = (h) => { const f = (n) => { const k = (n + h / 30) % 12; return 255 * (0.5 - 0.5 * Math.max(-1, Math.min(k - 3, 9 - k, 1))); }; return hex([f(0), f(8), f(4)]); };
       ids.forEach((id, i) => {
         const t2 = tOf.get(id) ?? 0;
-        const c = rainbow ? hsl(Math.round(t2 * 300)) : hex(rgb(a).map((x, k) => x + (rgb(b)[k] - x) * t2));
+        const c = rainbow ? hsl(Math.round(t2 * 300)) : colorAt(stops, t2);
         const sec = box.querySelector(`.scfx[data-fx="${id}"]`); sec.querySelector('.fxcolor').value = c;
-        const l = sec.querySelector('.fxlevel'), gl = card.querySelector('.grplevel'); if (l && gl && Number(l.value) === 0) l.value = gl.value === '0' ? 255 : gl.value;
+        const l = sec.querySelector('.fxlevel'), gl = card.querySelector('.grplevel');
+        const baseLevel = gl && Number(gl.value) > 0 ? Number(gl.value) : 255;
+        if (l && (bright !== 'flat' || Number(l.value) === 0)) l.value = Math.round(baseLevel * brightAt(bright, t2));
         applyQuick(sec);
       });
       renderPreview();

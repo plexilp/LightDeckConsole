@@ -772,7 +772,7 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   assert.strictEqual(await page.$$eval('#scEdit .scgcard', (l) => l.length), 1, 'nur die große Gruppe als Karte');
   assert.deepStrictEqual((await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id)).groups, [big.id], 'Gruppe in der Szene gemerkt');
   // Farbverlauf rot → blau
-  await page.evaluate((g) => { const c = document.querySelector(`.scgcard[data-grp="${g}"]`); c.querySelector('[data-ga]').value = '#ff0000'; c.querySelector('[data-gb]').value = '#0000ff'; }, big.id);
+  await page.evaluate((g) => { const c = document.querySelector(`.scgcard[data-grp="${g}"]`); const gs = c.querySelectorAll('[data-gs]'); gs[0].value = '#ff0000'; gs[gs.length - 1].value = '#0000ff'; }, big.id);
   await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, 'dmxup');
   await clickNow(`#scEdit [data-gapply="${big.id}"]`);
   const cols = await page.evaluate((ids) => ids.map((id) => document.querySelector(`.scfx[data-fx="${id}"] .fxcolor`)?.value).filter(Boolean), big.fixtures);

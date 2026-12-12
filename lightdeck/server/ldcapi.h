@@ -206,6 +206,8 @@ private:
     Doc *m_doc;
     VirtualConsole *m_vc;
     SimpleDesk *m_sd;
+    /** Startzeit des Servers (im Ereignis hello) – die App erkennt daran einen Neustart, z. B. nach einem Update */
+    const qint64 m_startedMs = QDateTime::currentMSecsSinceEpoch();
     /** Universes (ab 0), in denen das Mischpult der QLC+-Oberfläche (Simple Desk) gerade Kanäle setzt */
     QList<int> simpleDeskUniverses() const;
     LdcAuth *m_auth = nullptr;
