@@ -63,6 +63,8 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   const close = () => { pop.hidden = true; target = null; };
   function choose(c) {
     if (!target) return;
+    // inzwischen neu gezeichnet (z. B. Schnellzugriff aktualisiert): das neue Feld mit derselben ID nehmen
+    if (!target.isConnected && target.id) target = document.getElementById(target.id) || target;
     target.value = c;
     target.dispatchEvent(new Event('input', { bubbles: true }));
     target.dispatchEvent(new Event('change', { bubbles: true }));

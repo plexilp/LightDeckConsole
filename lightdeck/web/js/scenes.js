@@ -157,11 +157,12 @@ export function mountScenes(ctx) {
       // Farbe/Helligkeit der Gruppe: von der ersten Lampe, die Farbe kann (sonst der ersten)
       const cols = ids.map((id) => colorOf(simFx(fixtures.find((f) => f.id === id) || {}), byFx.get(id) || new Map()));
       const col = cols.find((c) => c.hasColor) || cols[0];
+      const level = Math.max(0, ...cols.map((c) => Number(c.level) || 0));   // Helligkeit der Gruppe: die hellste Lampe (nach einem Verlauf nicht die erste)
       const open = openGroups.has(g.id);
       cards.push(`<section class="scgrp scgcard" data-grp="${g.id}">
         <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" aria-label="Farbe Gruppe ${esc(g.name)}">` : '<span class="nocolor"></span>'}
           <button type="button" class="scgtoggle" data-gtoggle="${g.id}" aria-expanded="${open}"><span class="car">${open ? '▾' : '▸'}</span> <b>${esc(g.name)}</b> <small class="muted">${ids.length} ${ids.length === 1 ? 'Lampe' : 'Lampen'}</small></button>
-          <label class="lvl" title="Helligkeit für alle"><input type="range" class="grplevel" min="0" max="255" value="${col.level}" aria-label="Helligkeit Gruppe ${esc(g.name)}"><b>${Math.round(col.level / 2.55)} %</b></label>
+          <label class="lvl" title="Helligkeit für alle"><input type="range" class="grplevel" min="0" max="255" value="${level}" aria-label="Helligkeit Gruppe ${esc(g.name)}"><b>${Math.round(level / 2.55)} %</b></label>
           <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="Alle Lampen dieser Gruppe aus der Szene nehmen" aria-label="Gruppe ${esc(g.name)} aus der Szene nehmen">✕</button></div>
         ${cols.some((c) => c.hasColor) && ids.length > 1 ? `<div class="scgrad"><span class="muted small">Farbverlauf über die Gruppe:</span>
           <span class="gstops">${['#ff0000', '#0040ff'].map((c, i) => stopHtml(c, i)).join('')}<button type="button" data-gadd title="Farbe dazu (höchstens 6)" aria-label="Farbe hinzufügen">＋</button></span>
@@ -575,7 +576,7 @@ export function mountScenes(ctx) {
         const sec = box.querySelector(`.scfx[data-fx="${id}"]`); sec.querySelector('.fxcolor').value = c;
         const l = sec.querySelector('.fxlevel'), gl = card.querySelector('.grplevel');
         const baseLevel = gl && Number(gl.value) > 0 ? Number(gl.value) : 255;
-        if (l && (bright !== 'flat' || Number(l.value) === 0)) l.value = Math.round(baseLevel * brightAt(bright, t2));
+        if (l) l.value = Math.round(baseLevel * brightAt(bright, t2));
         applyQuick(sec);
       });
       renderPreview();

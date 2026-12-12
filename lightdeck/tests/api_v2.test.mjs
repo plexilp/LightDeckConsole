@@ -382,7 +382,7 @@ await step('Ablauf (Cue-Liste): Weiter, Zurück, Sprung, Notizen, Ereignis cue.s
   assert.deepStrictEqual(c.steps.map((s) => [s.index, s.name, s.note]), [[0, 'Rot', 'Einzug'], [1, 'Blau', 'Evangelium'], [2, 'Rot', 'Segen']]);
   assert.strictEqual((await a.call('cue.get', { id: 0 })).error.code, 'notfound', 'Szene ist kein Ablauf');
   a.events.length = 0;
-  assert.deepStrictEqual((await a.call('cue.go', { id: 2 })).result, { id: 2, running: true, step: 0 });
+  assert.deepStrictEqual((await a.call('cue.go', { id: 2 })).result, { id: 2, running: true, step: 0, paused: false });
   assert.ok(await a.until((e) => e.event === 'cue.state' && e.data.id === 2 && e.data.step === 0), 'cue.state Schritt 0');
   await sleep(300);
   assert.deepStrictEqual((await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3), [255, 0, 0], 'Rot');
@@ -700,6 +700,18 @@ await step('Für Warnungen: Startzeit im hello, Ausgangs-Status je Universe (io.
   // gleich nach dem Start (QLC+ startet erst beim nächsten Takt): Pause greift trotzdem
   await a.call('cue.go', { id: ch.id });
   assert.strictEqual((await a.call('cue.pause', { id: ch.id, on: true })).result?.paused, true, 'Pause direkt nach dem Start');
+  // angehalten und „Weiter“: setzt fort und geht wirklich zum nächsten Schritt (QLC+ selbst ignoriert Schritte während der Pause)
+  await sleep(300);
+  const gone = (await a.call('cue.go', { id: ch.id })).result;
+  assert.strictEqual(gone.paused, false, 'Weiter hebt die Pause auf');
+  let c2; for (let i = 0; i < 20; i++) { c2 = (await a.call('cue.get', { id: ch.id })).result; if (c2.step === 1) break; await sleep(100); }
+  assert.strictEqual(c2.step, 1, 'nach Pause + Weiter auf Schritt 2: ' + JSON.stringify(c2));
+  assert.strictEqual(c2.paused, false);
+  // angehalten und „Zurück“ ebenso
+  await a.call('cue.pause', { id: ch.id, on: true }); await sleep(200);
+  await a.call('cue.back', { id: ch.id });
+  for (let i = 0; i < 20; i++) { c2 = (await a.call('cue.get', { id: ch.id })).result; if (c2.step === 0) break; await sleep(100); }
+  assert.strictEqual(c2.step, 0, 'nach Pause + Zurück auf Schritt 1');
   await a.call('cue.stop', { id: ch.id }); await sleep(300);
   await a.call('function.delete', { id: ch.id });
 });

@@ -2127,10 +2127,39 @@ await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-E
   await clickNow('#cuePause');
   await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.paused), { timeout: T(5000), polling: 300 }, ch.id);
   await page.waitForFunction(() => /angehalten/.test(document.querySelector('#cueTimerText').textContent), { timeout: T(3000) });
+  // deutlich sichtbar: Hinweis „Angehalten“, Karte „Jetzt“ markiert, Knopf zeigt ▶
+  assert.ok(await page.evaluate(() => !document.querySelector('#cuePaused').hidden && document.querySelector('#areaCue .cuecard.cur').classList.contains('paused')
+    && document.querySelector('#cuePause').classList.contains('paused') && /Fortsetzen/.test(document.querySelector('#cuePause').getAttribute('aria-label'))), 'Pause sichtbar');
   const t1 = await page.$eval('#cueTimerText', (e) => e.textContent); await sleep(1500);
   assert.strictEqual(await page.$eval('#cueTimerText', (e) => e.textContent), t1, 'angehalten: Zeit läuft nicht weiter');
   await clickNow('#cuePause');
   await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => !c.paused), { timeout: T(5000), polling: 300 }, ch.id);
+  await page.waitForFunction(() => document.querySelector('#cuePaused').hidden, { timeout: T(3000) });
+  // angehalten + „Weiter“: setzt fort und geht zum nächsten Schritt
+  await clickNow('#cuePause');
+  await page.waitForFunction(() => !document.querySelector('#cuePaused').hidden, { timeout: T(3000) });
+  await clickNow('#cueGo');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => !c.paused && c.step === 1), { timeout: T(5000), polling: 300 }, ch.id);
+  await page.waitForFunction(() => document.querySelector('#cuePaused').hidden, { timeout: T(3000) });
+  await clickNow('#cueBack');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.step === 0), { timeout: T(5000), polling: 300 }, ch.id);
+  // Pause auch bei Schritten „bis Weiter“ (ohne Countdown) neben Weiter/Stopp
+  const chW = await page.evaluate((ids) => window.ldc.api.call('chaser.create', { name: 'BisWeiter-Test', steps: ids.map((id) => ({ function: id, hold: null })) }), scenes.map((x) => x.id));
+  await page.waitForFunction((n) => window.ldc.st.fnList?.some((f) => f.name === n), { timeout: T(8000) }, 'BisWeiter-Test');
+  await page.evaluate((i) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: i })), chW.id);
+  await page.waitForFunction((i) => document.querySelector('#cueSel').value === String(i), { timeout: T(5000) }, chW.id);
+  assert.ok(await page.$eval('#cuePause', (b) => b.disabled), 'Pause aus, solange der Ablauf nicht läuft');
+  await clickNow('#cueGo');
+  await page.waitForFunction(() => !document.querySelector('#cuePause').disabled && document.querySelector('#cuePause').getBoundingClientRect().height > 0, { timeout: T(5000) });
+  assert.ok(await page.$eval('#cueTimer', (e) => e.hidden), 'kein Countdown bei „bis Weiter“');
+  await clickNow('#cuePause');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.paused), { timeout: T(5000), polling: 300 }, chW.id);
+  await page.waitForFunction(() => !document.querySelector('#cuePaused').hidden, { timeout: T(3000) });
+  await page.evaluate((i) => Promise.all([window.ldc.api.call('function.stopAll'), window.ldc.api.call('function.delete', { id: i })]), chW.id);
+  await page.evaluate((i) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: i })), ch.id);
+  await page.waitForFunction((i) => document.querySelector('#cueSel').value === String(i), { timeout: T(5000) }, ch.id);
+  await clickNow('#cueGo');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running), { timeout: T(5000), polling: 300 }, ch.id);
   // Layout-Element Ablauf mit Schrittliste: überspringen, bearbeiten (umordnen, Notiz)
   await page.evaluate(async (fid) => {
     const f = window.ldc.st.show.functions.find((x) => x.qlcFid === fid);
@@ -2146,6 +2175,11 @@ await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-E
   assert.ok(await page.$eval('.widget[data-item="wCd"] .wcuetimer', (e) => !e.hidden), 'Countdown im Element');
   await tapNow('.widget[data-item="wCd"] [data-cueskip]');
   await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.step === 2), { timeout: T(5000), polling: 300 }, ch.id);
+  // Pause im Element: Knopf neben Weiter/Stopp, Hinweis „Angehalten“ und lila Rahmen
+  await tapNow('.widget[data-item="wCd"] .wrow .wpause');
+  await page.waitForFunction(() => { const w = document.querySelector('.widget[data-item="wCd"]'); return w.classList.contains('cuepaused') && !w.querySelector('.wcuepaused').hidden && w.querySelector('.wpause').textContent === '▶'; }, { timeout: T(5000) });
+  await tapNow('.widget[data-item="wCd"] .wrow .wpause');
+  await page.waitForFunction(() => !document.querySelector('.widget[data-item="wCd"]').classList.contains('cuepaused'), { timeout: T(5000) });
   await tapNow('.widget[data-item="wCd"] [data-cueedit]');
   await page.waitForSelector('.widget[data-item="wCd"] [data-cuemv="0:1"]', { timeout: T(3000) });
   await tapNow('.widget[data-item="wCd"] [data-cuemv="0:1"]');
@@ -2174,12 +2208,18 @@ await step('Neu: Live – Lampe antippen (Details, nur diese Lampe freigeben); g
   await clickNow('#tQuick');
   await page.waitForSelector('#qGroups button[data-g]', { timeout: T(5000) });
   await clickNow('#qGroups button[data-g]');
-  await page.waitForSelector('#qCustom', { timeout: T(3000) });
-  await clickNow('#qCustom');
-  await page.waitForSelector('.colorpop:not([hidden]) .cpgrid.big .cpsw', { timeout: T(3000) });
-  const c = await page.$eval('.colorpop .cpgrid.big .cpsw:nth-child(3)', (b) => b.dataset.c);
-  await clickNow('.colorpop .cpgrid.big .cpsw:nth-child(3)');
-  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.some((k) => k.startsWith('quick-'))), { timeout: T(5000), polling: 300 });
+  let c = null;
+  // die Leiste kann sich gerade neu zeichnen (dann landet die Wahl am alten Feld) – einmal wiederholen
+  for (let i = 0; i < 2; i++) {
+    await page.waitForSelector('#qCustom', { timeout: T(3000) }); await sleep(300);
+    await clickNow('#qCustom');
+    await page.waitForSelector('.colorpop:not([hidden]) .cpgrid.big .cpsw', { timeout: T(3000) });
+    c = await page.$eval('.colorpop .cpgrid.big .cpsw:nth-child(3)', (b) => b.dataset.c);
+    await clickNow('.colorpop .cpgrid.big .cpsw:nth-child(3)');
+    const ok = await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.some((k) => k.startsWith('quick-'))), { timeout: T(4000), polling: 300 }).then(() => true, () => false);
+    if (ok) break;
+    assert.ok(i === 0, 'eigene Farbe im Schnellzugriff wirkt');
+  }
   assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ldc.recentColors'))[0]), c);
   await page.evaluate(() => window.ldc.api.call('engine.releaseAll'));
   await page.evaluate(() => document.querySelector('#tQuick').click());
@@ -2243,6 +2283,13 @@ await step('Neu: Layout Rückgängig/Wiederholen; Taste und MIDI an der Kachel a
   const col = (id) => r[g.fixtures.indexOf(id)];
   assert.strictEqual(col(byAddr[0])[0], '#ff0000'); assert.strictEqual(col(byAddr[byAddr.length - 1])[0], '#0000ff');
   assert.ok(col(byAddr[0])[1] < col(byAddr[byAddr.length - 1])[1], 'heller werdend: ' + JSON.stringify(r));
+  // danach „Helligkeit gleich“: alle Lampen wieder gleich hell (vorher blieb der Verlauf stehen)
+  await page.evaluate((gid) => { const c = document.querySelector(`.scgcard[data-grp="${gid}"]`); c.querySelector('[data-gbr]').value = 'flat'; }, g.id);
+  await clickNow(`#scEdit [data-gapply="${g.id}"]`);
+  const flat = await page.evaluate((ids) => ids.map((id) => Number(document.querySelector(`.scfx[data-fx="${id}"] .fxlevel`)?.value)).filter((x) => !Number.isNaN(x)), g.fixtures);
+  assert.ok(flat.length >= 3 && flat.every((x) => x === flat[0]) && flat[0] > 0, 'Helligkeit gleich: ' + JSON.stringify(flat));
+  await page.evaluate((gid) => { const c = document.querySelector(`.scgcard[data-grp="${gid}"]`); c.querySelector('[data-gbr]').value = 'up'; }, g.id);
+  await clickNow(`#scEdit [data-gapply="${g.id}"]`);
   dialogAnswer = { prompt: 'Ampel' };
   await clickNow(`#scEdit .scgcard[data-grp="${g.id}"] [data-gsave]`);
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'gradients' }).then((x) => (x.value || []).some((t) => t.name === 'Ampel' && t.stops.length === 3 && t.bright === 'up')), { timeout: T(5000), polling: 300 });

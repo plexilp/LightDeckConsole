@@ -202,9 +202,10 @@ export function mountWidgets(ctx) {
       const f = fn(it.fn);
       return `<div class="pad widget wcue ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', title(it, f), it.steps ? '<button class="wmini" data-cueedit title="Schritte bearbeiten (umordnen, Notiz, entfernen)">✎</button>' : '')}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
-        <div class="wcuetimer" hidden><span class="bar"><i></i></span><span class="t"></span><button class="wbtn wpause" data-cue="pause" title="Anhalten / fortsetzen">⏸</button></div>
+        <div class="wcuepaused" hidden>⏸ Angehalten</div>
+        <div class="wcuetimer" hidden><span class="bar"><i></i></span><span class="t"></span></div>
         ${it.steps ? '<ol class="wcuesteps" data-cuesteps aria-label="Schritte – antippen springt dorthin"></ol>' : ''}
-        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
+        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn wpause" data-cue="pause" aria-label="Pause" title="Anhalten / fortsetzen">⏸</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
     }
     if (it.type === 'tempo') {
       const names = it.fns.map((id) => fn(id)?.name).filter(Boolean);
@@ -379,11 +380,15 @@ export function mountWidgets(ctx) {
   function tickCue(el, c) {
     const box = el.querySelector('.wcuetimer'); if (!box) return;
     const step = c?.running ? c.steps?.[c.step] : null, left = cueRemaining(c, step);
+    const paused = !!(c?.running && c.paused);
+    el.classList.toggle('cuepaused', paused);
+    const badge = el.querySelector('.wcuepaused'); if (badge) badge.hidden = !paused;
+    const pb = el.querySelector('.wpause');
+    if (pb) { pb.textContent = paused ? '▶' : '⏸'; pb.disabled = !c?.running; pb.classList.toggle('paused', paused); pb.setAttribute('aria-label', paused ? 'Fortsetzen' : 'Pause'); }
     box.hidden = left === null; if (left === null) return;
     const total = (Number(step.fadeIn) || 0) + Number(step.hold);
     box.querySelector('.bar i').style.width = (total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0) + '%';
     box.querySelector('.t').textContent = (c.paused ? '⏸ ' : '') + fmtRemaining(left);
-    box.querySelector('.wpause').textContent = c.paused ? '▶' : '⏸';
     box.classList.toggle('paused', !!c.paused);
   }
   setInterval(() => {

@@ -74,6 +74,15 @@ export function mountCue(ctx) {
   // Countdown für Schritte mit fester Haltezeit (und Pause)
   function renderTimer() {
     const box = $('#cueTimer'); if (!box) return;
+    const paused = !!(cue?.running && cue.paused);
+    $('#cuePaused').hidden = !paused;
+    $('#areaCue .cuecard.cur')?.classList.toggle('paused', paused);
+    // Pause immer neben Weiter/Stopp (auch bei Schritten „bis Weiter“), solange der Ablauf läuft
+    const pb = $('#cuePause');
+    pb.disabled = !cue?.running;
+    pb.innerHTML = paused ? '▶<span class="lbl"> Fortsetzen</span>' : '⏸<span class="lbl"> Pause</span>';
+    pb.setAttribute('aria-label', paused ? 'Fortsetzen' : 'Pause');
+    pb.classList.toggle('paused', paused);
     const step = cue && cue.running ? stepAt(cue.step) : null;
     const left = cueRemaining(cue, step);
     box.hidden = left === null;
@@ -81,7 +90,6 @@ export function mountCue(ctx) {
     const total = (Number(step.fadeIn) || 0) + Number(step.hold);
     $('#cueTimerBar').style.width = (total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0) + '%';
     $('#cueTimerText').textContent = cue.paused ? `angehalten – noch ${fmtRemaining(left)}` : `noch ${fmtRemaining(left)}`;
-    $('#cuePause').textContent = cue.paused ? '▶ Weiterlaufen' : '⏸ Pause';
     box.classList.toggle('paused', !!cue.paused);
   }
   setInterval(() => { if (!$('#areaCue').hidden) renderTimer(); }, 250);

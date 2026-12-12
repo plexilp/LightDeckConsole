@@ -1036,6 +1036,26 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         const int count = ch->stepsCount();
         if (count == 0)
             return invalid("Der Ablauf hat keine Schritte");
+        // Angehalten (cue.pause) und dann Weiter/Zurück/Schritt: erst fortsetzen. QLC+ verarbeitet Schritt-Befehle während der
+        // Pause nicht, und die Fortsetzen-Anfrage belegt im nächsten Takt denselben Platz – den Schritt-Befehl daher erst danach senden
+        const bool resume = ch->isRunning() && ch->isPaused()
+                            && (method == "cue.go" || method == "cue.back" || method == "cue.goto");
+        if (resume)
+            ch->setPause(false);
+        const quint32 chId = ch->id();
+        auto send = [this, resume, chId](const ChaserAction &action) {
+            if (!resume)
+            {
+                if (Chaser *c = qobject_cast<Chaser *>(m_doc->function(chId)))
+                    c->setAction(action);
+                return;
+            }
+            QTimer::singleShot(int(MasterTimer::tick()) * 3, this, [this, chId, action]() {
+                Chaser *c = qobject_cast<Chaser *>(m_doc->function(chId));
+                if (c != nullptr && c->isRunning())
+                    c->setAction(action);
+            });
+        };
         auto setIndex = [&](int index) {
             ChaserAction action;
             action.m_action = ChaserSetStepIndex;
@@ -1043,7 +1063,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             action.m_masterIntensity = 1.0;
             action.m_stepIntensity = 1.0;
             action.m_fadeMode = Chaser::FromFunction;
-            ch->setAction(action);
+            send(action);
             if (!ch->isRunning())
                 ch->start(m_doc->masterTimer(), FunctionParent::master());
         };
@@ -1054,7 +1074,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             action.m_masterIntensity = 1.0;
             action.m_stepIntensity = 1.0;
             action.m_fadeMode = Chaser::FromFunction;
-            ch->setAction(action);
+            send(action);
         };
         int target = -1;
         if (method == "cue.go")
@@ -1109,7 +1129,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             errMsg = "Unbekannte Methode: " + method;
             return QJsonValue();
         }
-        return QJsonObject{ { "id", qint64(ch->id()) }, { "running", true }, { "step", target } };
+        if (resume)
+            broadcast("functions", "cue.state", cueJson(ch, false));   // nicht mehr angehalten
+        return QJsonObject{ { "id", qint64(ch->id()) }, { "running", true }, { "step", target }, { "paused", false } };
     }
 
     // --- Geräte (lesen) und Gerätebibliothek

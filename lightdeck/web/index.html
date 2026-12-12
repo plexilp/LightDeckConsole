@@ -131,14 +131,15 @@
           <button id="cuePlan" data-role="technician" title="Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren">📋<span class="lbl"> Im Planer</span></button>
         </div>
         <div class="cuebig">
-          <div class="cuecard cur"><span class="lbl">Jetzt</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span>
-            <div class="cuetimer" id="cueTimer" hidden><span class="bar"><i id="cueTimerBar"></i></span><span id="cueTimerText"></span><button type="button" id="cuePause" title="Ablauf anhalten / fortsetzen">⏸ Pause</button></div></div>
+          <div class="cuecard cur"><span class="lbl">Jetzt</span><span class="cuepausedbadge" id="cuePaused" hidden>⏸ Angehalten – die Zeit steht. ▶ setzt fort, „Weiter ▶“ geht gleich zum nächsten Schritt.</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span>
+            <div class="cuetimer" id="cueTimer" hidden><span class="bar"><i id="cueTimerBar"></i></span><span id="cueTimerText"></span></div></div>
           <div class="cuecard next"><span class="lbl">Als Nächstes</span><b id="cueNext">–</b><span id="cueNextNote" class="note"></span></div>
         </div>
         <div class="cuectl">
-          <button id="cueBack" title="Zurück (Bild ↑)">◀ Zurück</button>
+          <button id="cueBack" title="Zurück (Bild ↑)" aria-label="Zurück">◀<span class="lbl"> Zurück</span></button>
           <button id="cueGo" class="go" title="Weiter (Eingabe, Bild ↓)">Weiter ▶</button>
-          <button id="cueStop" title="Ablauf stoppen">■ Stopp</button>
+          <button id="cuePause" title="Ablauf anhalten / fortsetzen (Zeit und Überblenden stehen)" aria-label="Pause" disabled>⏸<span class="lbl"> Pause</span></button>
+          <button id="cueStop" title="Ablauf stoppen" aria-label="Stopp">■<span class="lbl"> Stopp</span></button>
         </div>
         <ol id="cueList" class="cuelist"></ol>
         <div id="cueEditor" class="cueeditor" hidden></div>

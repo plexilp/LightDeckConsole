@@ -37,7 +37,7 @@ body.area-setup .stagebox { height: 22vh; }
 .cuecard.cur { border-color: var(--accent); background: linear-gradient(160deg, #2a2210, var(--panel)); }
 .cuecard.next b { font-size: 20px; color: #c8ccd6; }
 .cuecard .note { color: #ffd98a; font-size: 15px; }
-.cuectl { display: grid; grid-template-columns: 1fr 2fr 1fr; gap: 10px; }
+.cuectl { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr; gap: 10px; }
 .cuectl button { min-height: 64px; border-radius: var(--pad-r); background: var(--panel); border: 1px solid var(--line); font-size: 17px; }
 .cuectl .go { background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 800; font-size: 22px; }
 .cuelist { flex: 1; overflow: auto; margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; gap: 6px; }
@@ -994,7 +994,7 @@ dialog.assist .aslevel { flex-direction: row; }
 @media (max-width: 640px) {
   #pads .pad.solo .wbtns { overflow-y: auto !important; flex: 1 1 auto; align-content: start; }
 }
-#pads .pad.wcue .wcuesteps { align-self: stretch; }
+#pads .pad.wcue .wcuesteps { align-self: stretch; position: relative; }   /* offsetTop der Schritte relativ zur Liste (Bildlauf zum aktuellen Schritt) */
 /* ================================================================ Szenen-Editor (scenes.js) */
 /* Gruppen-Zeilen, Gruppe bzw. Lampe aus der Szene nehmen */
 .scgrp { flex-wrap: wrap; }
@@ -1104,10 +1104,27 @@ details.autobk .pjlist { max-height: 30vh; overflow-y: auto; }
 .cuetimer .bar i, .wcuetimer .bar i { display: block; height: 100%; background: var(--accent); border-radius: 999px; transition: width .25s linear; }
 .cuetimer.paused .bar i, .wcuetimer.paused .bar i { background: #8a63e0; }
 .cuetimer #cueTimerText { font-variant-numeric: tabular-nums; font-weight: 700; }
-.cuetimer #cuePause { min-height: 40px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); padding: 6px 14px; }
 #pads .pad.wcue .wcuetimer { display: flex; align-items: center; gap: 8px; align-self: stretch; }
+#pads .pad.wcue .wcuetimer[hidden] { display: none; }   /* sonst stand der Balken auch bei Schritten „bis Weiter“ da */
 #pads .pad.wcue .wcuetimer .t { font-variant-numeric: tabular-nums; font-weight: 700; font-size: 13px; min-width: 3.5em; text-align: right; }
-#pads .pad.wcue .wcuetimer .wpause { min-height: 32px; min-width: 40px; padding: 2px 8px; }
+#pads .pad.wcue .wrow .wbtn { flex: 1 1 0; min-width: 40px; padding: 0 4px; }
+#pads .pad.wcue .wrow .wbtn.go { flex: 2.2 1 0; white-space: nowrap; }
+/* Angehalten: deutlich sichtbar (lila Rahmen, pulsierender Hinweis), Zeit-Balken steht */
+@keyframes ldcPausePulse { 0%, 100% { opacity: 1; } 50% { opacity: .55; } }
+.cuepausedbadge, #pads .pad.wcue .wcuepaused { display: block; margin: 4px 0 6px; padding: 6px 10px; border-radius: 10px; background: #2a1f48; border: 1px solid #8a63e0;
+  color: #e6dcff; font-weight: 700; font-size: 14px; animation: ldcPausePulse 1.6s ease-in-out infinite; }
+.cuepausedbadge[hidden], #pads .pad.wcue .wcuepaused[hidden] { display: none; }
+/* im Element: als Plakette oben in der Kopfzeile (kostet keine Zeile – die Schrittliste behält ihre Höhe) */
+#pads .pad.wcue .wcuepaused { position: absolute; top: 8px; left: 50%; transform: translateX(-50%); z-index: 2; margin: 0; padding: 3px 12px;
+  font-size: 12px; white-space: nowrap; border-radius: 999px; pointer-events: none; }
+.cuecard.cur.paused { border-color: #8a63e0; box-shadow: 0 0 0 2px #8a63e0 inset; }
+#pads .pad.wcue.cuepaused { border-color: #8a63e0; box-shadow: 0 0 0 2px #8a63e0; }
+.cuectl #cuePause.paused { background: #8a63e0; border-color: #8a63e0; color: #fff; font-weight: 700; }
+.cuectl button:disabled { opacity: .45; }
+@media (max-width: 480px) { .cuectl { grid-template-columns: 1fr 2.2fr 1fr 1fr; gap: 6px; } .cuectl .lbl { display: none; } .cuectl button { font-size: 20px; } .cuectl .go { font-size: 20px; } }
+.cuetimer.paused #cueTimerText { color: #cbb8ff; }
+#pads .pad.wcue .wpause.paused { background: #8a63e0; border-color: #8a63e0; color: #fff; }
+@media (prefers-reduced-motion: reduce) { .cuepausedbadge, #pads .pad.wcue .wcuepaused { animation: none; } }
 /* Live: Lampe antippen → Details */
 #lampList .lamp[data-fid] { cursor: pointer; }
 #lampList .lamp[data-fid]:hover { border-color: #3a4357; }
