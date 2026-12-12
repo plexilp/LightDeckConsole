@@ -328,6 +328,8 @@ exec "$B" --kiosk --ozone-platform-hint=auto "$@" "$URL"
 EOF
   SUDO chmod 755 /usr/local/bin/lightdeck-kiosk
 }
+# doppelter Menüeintrag „LightDeck Console“ (alter und neuer) – den alten entfernen
+[ "$PROBE" = 1 ] || { [ -f "$HOME/.local/share/applications/lightdeck-app.desktop" ] && rm -f "$HOME/.local/share/applications/lightdeck-console.desktop"; } || true
 if [ "$CHANGE" != 1 ] && [ -f /usr/local/bin/lightdeck-kiosk ] && ! grep -q 'LDC_KIOSK_VOLLBILD' /usr/local/bin/lightdeck-kiosk; then
   kiosk_starter && ok "Kiosk am Bildschirm des Pi aktualisiert (zeigt die freigegebenen Layouts; auf Wayland als maximiertes Fenster)."
 fi
@@ -349,8 +351,8 @@ EOF
 elif [ "$KIOSK" = nein ] && [ -f "$AUTOSTART" ]; then
   [ "$PROBE" = 1 ] || rm -f "$AUTOSTART"; ok "Vollbild beim Start ausgeschaltet."
 fi
-# Desktop-Verknüpfung „LightDeck Console“ im Menü (öffnet den Browser)
-if [ "$DESKTOP" = 1 ]; then
+# Desktop-Verknüpfung „LightDeck Console“ im Menü (öffnet den Browser) – nur ohne die neueren Einträge (lightdeck-app …)
+if [ "$DESKTOP" = 1 ] && [ ! -f "$HOME/.local/share/applications/lightdeck-app.desktop" ]; then
   schreiben "$HOME/.local/share/applications/lightdeck-console.desktop" <<'EOF'
 [Desktop Entry]
 Type=Application
@@ -495,6 +497,7 @@ SYM
   symbol lightdeck-app "LightDeck Console" "Lichtpult in einem Fenster" \
     "$B --ozone-platform-hint=auto --password-store=basic --user-data-dir=$HOME/.config/lightdeck/app-browser --app=http://localhost:9999/app/"
   rm -f "$DESK/lightdeck-pult.desktop" "$HOME/.local/share/applications/lightdeck-pult.desktop"   # früherer Name
+  rm -f "$HOME/.local/share/applications/lightdeck-console.desktop"   # früherer Menüeintrag (jetzt „LightDeck Console“ = lightdeck-app)
   [ -x /usr/local/bin/lightdeck-kiosk ] || [ "$KIOSK" = ja ] && symbol lightdeck-kiosk "LightDeck Kiosk" "Kiosk im Vollbild: nur die freigegebenen Layouts (beenden: Alt+F4)" "/usr/local/bin/lightdeck-kiosk"
   symbol lightdeck-befehle "LightDeck Befehle" "Status und alle Befehle im Terminal" \
     "$T \"lightdeck status; echo; lightdeck hilfe; echo; exec bash\""
