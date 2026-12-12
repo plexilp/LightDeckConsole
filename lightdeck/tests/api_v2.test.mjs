@@ -1451,12 +1451,13 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
   // Server antwortet weiter; Dauer messen (unter Windows blockiert Qt beim Verwerfen der großen Nachricht eine Weile)
   const t0 = Date.now();
   let info = null;
-  for (let i = 0; i < 6 && !info; i++) info = await a.call('system.info').catch(() => null);
+  // unter Windows länger warten (Qt blockiert dort beim Abweisen bis zu ein paar Minuten, siehe unten)
+  for (let i = 0; i < (process.platform === 'win32' ? 18 : 6) && !info; i++) info = await a.call('system.info').catch(() => null);
   console.log(`    (Antwort nach zu großer Nachricht: ${Date.now() - t0} ms)`);
   assert.strictEqual(info?.result?.name, 'LightDeck Console', 'Server antwortet weiter');
   if (process.platform === 'win32') {
     // bekannte Einschränkung unter Windows (lightdeck/docs/UPSTREAM-KANDIDATEN.md Nr. 7): Qt blockiert dort beim Abweisen
-    // einer zu großen Nachricht bis zu etwa einer Minute; der Server läuft danach normal weiter
+    // einer zu großen Nachricht eine Weile (meist unter einer Minute, selten über zwei); der Server läuft danach normal weiter
     if (Date.now() - t0 >= 10000) console.log('    WARNUNG (Windows, bekannt): Server war nach zu großer Nachricht blockiert');
   } else assert.ok(Date.now() - t0 < 10000, 'Server darf durch eine zu große Nachricht nicht blockieren');
 });
