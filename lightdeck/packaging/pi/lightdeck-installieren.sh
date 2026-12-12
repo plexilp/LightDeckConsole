@@ -308,6 +308,10 @@ fi
 if [ "$CHANGE" != 1 ] && [ -f /usr/local/bin/lightdeck-kiosk ] && ! grep -q 'kiosk=pi' /usr/local/bin/lightdeck-kiosk; then
   SUDO sed -i 's#http://localhost:9999/app/}#http://localhost:9999/app/?kiosk=pi}#' /usr/local/bin/lightdeck-kiosk && ok "Bildschirm am Pi zeigt ab dem nächsten Start das Pult (nur Kacheln)."
 fi
+# … und auf Wayland-Desktops (Pi 4/5 mit Bookworm) direkt über Wayland zeichnen – über X11 blieb das Vollbild teils leer
+if [ "$CHANGE" != 1 ] && [ -f /usr/local/bin/lightdeck-kiosk ] && ! grep -q 'ozone-platform-hint' /usr/local/bin/lightdeck-kiosk; then
+  SUDO sed -i 's#--kiosk --noerrdialogs#--kiosk --ozone-platform-hint=auto --noerrdialogs#' /usr/local/bin/lightdeck-kiosk && ok "Pult-Browser zeichnet jetzt direkt über Wayland."
+fi
 
 if [ "$CHANGE" = 1 ]; then
 # ---------------------------------------------------------------- Bildschirm als Lichtpult (Kiosk)
@@ -319,7 +323,7 @@ if [ "$KIOSK" = ja ] && [ "$DESKTOP" = 1 ]; then
 URL="${1:-http://localhost:9999/app/?kiosk=pi}"   # Pult: nur Kacheln, ohne Bühne und Bearbeiten (Layout: ☰ › Pi-Bildschirm)
 for i in $(seq 1 90); do curl -fs -o /dev/null http://localhost:9999/app/ && break; sleep 2; done
 B=$(command -v chromium || command -v chromium-browser)
-exec "$B" --kiosk --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
+exec "$B" --kiosk --ozone-platform-hint=auto --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
   --disable-session-crashed-bubble --disable-features=Translate --check-for-update-interval=31536000 \
   --user-data-dir="$HOME/.config/lightdeck/kiosk-browser" "$URL"
 EOF
@@ -476,7 +480,7 @@ SYM
     [ "$PROBE" = 1 ] || chmod +x "$DESK/$1.desktop"
   }
   symbol lightdeck-app "LightDeck Console" "Lichtpult in einem Fenster" \
-    "$B --password-store=basic --user-data-dir=$HOME/.config/lightdeck/app-browser --app=http://localhost:9999/app/"
+    "$B --ozone-platform-hint=auto --password-store=basic --user-data-dir=$HOME/.config/lightdeck/app-browser --app=http://localhost:9999/app/"
   [ -x /usr/local/bin/lightdeck-kiosk ] || [ "$KIOSK" = ja ] && symbol lightdeck-pult "LightDeck Pult" "Pult im Vollbild (beenden: Alt+F4)" "/usr/local/bin/lightdeck-kiosk"
   symbol lightdeck-befehle "LightDeck Befehle" "Status und alle Befehle im Terminal" \
     "$T \"lightdeck status; echo; lightdeck hilfe; echo; exec bash\""
