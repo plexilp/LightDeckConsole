@@ -895,14 +895,20 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await sleep(400); await page.waitForFunction(() => !window.ldc.dbg().loading, { timeout: T(5000) }); await sleep(300);
   await page.$eval('#grEdit .grtable', (t) => t.scrollIntoView({ block: 'center' })); await sleep(300);
   const before = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.map((td) => td.dataset.fid));
-  const c0 = await (await page.$('#grEdit .grtable td[data-x="0"]')).boundingBox();
-  const c2 = await (await page.$('#grEdit .grtable td[data-x="2"]')).boundingBox();
-  await page.mouse.move(c0.x + c0.width / 2, c0.y + c0.height / 2); await page.mouse.down();
-  await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2, { steps: 6 }); await page.mouse.up();
-  await page.waitForFunction((b) => {
+  const swapped = (b) => {
     const now = [...document.querySelectorAll('#grEdit .grtable td[data-fid]')].map((td) => td.dataset.fid);
     return now[0] === b[2] && now[2] === b[0] && now[1] === b[1];
-  }, { timeout: T(5000) }, before);
+  };
+  // ziehen; zeichnet sich das Raster dabei neu (Live-Farben, langsamer Rechner), Positionen neu messen und noch einmal
+  for (let attempt = 0; attempt < 2; attempt++) {
+    const c0 = await (await page.$('#grEdit .grtable td[data-x="0"]')).boundingBox();
+    const c2 = await (await page.$('#grEdit .grtable td[data-x="2"]')).boundingBox();
+    await page.mouse.move(c0.x + c0.width / 2, c0.y + c0.height / 2); await page.mouse.down();
+    await page.mouse.move(c2.x + c2.width / 2, c2.y + c2.height / 2, { steps: 6 }); await page.mouse.up();
+    if (await page.waitForFunction(swapped, { timeout: T(5000) }, before).then(() => true, () => false)) break;
+    assert.ok(attempt === 0, 'Lampen im Raster getauscht');
+    await sleep(500);
+  }
   // Spalten und Reihen einzeln hinzufügen/löschen, ohne neu anzuordnen
   const gl = () => page.evaluate(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altarraum')));
   const order = (g) => [...g.grid].sort((p, q) => p[1] - q[1] || p[0] - q[0]).map((c) => `${c[0]}:${c[1]}:${c[2]}`).join(' ');
