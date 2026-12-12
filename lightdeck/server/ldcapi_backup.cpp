@@ -16,6 +16,7 @@
   limitations under the License.
 */
 
+#include <algorithm>
 #include <QDir>
 #include <QFile>
 #include <QFileInfo>
@@ -25,6 +26,8 @@
 #include <QJsonObject>
 #include <QRegularExpression>
 #include <QSettings>
+#include <QCryptographicHash>
+#include <QJsonDocument>
 
 #include "ldcapi.h"
 #include "doc.h"
@@ -41,6 +44,71 @@
 
 static const QRegularExpression backupNameRx("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._()-]{0,59}$");
 static const QRegularExpression backupDefRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\.qxf$");
+
+// ---- automatische Sicherung: Dateien „auto-<Zeit>.json“ bzw. „manuell-<Zeit>.json“ im Ordner lightdeck-sicherungen
+static const QRegularExpression backupFileRx("^(auto|manuell)-\\d{8}-\\d{6}\\.json$");
+
+QString LdcApi::backupsDir() const
+{
+    return QDir(projectsDir()).absoluteFilePath("../lightdeck-sicherungen");
+}
+
+QJsonObject LdcApi::backupJson(bool withCurrent)
+{
+    Client sys; sys.role = Admin; sys.user = "system";
+    QString e1, e2;
+    QJsonObject b = dispatchBackup(sys, "system.backup", QJsonObject(), e1, e2).toObject();
+    if (withCurrent)
+    {
+        QByteArray xml;
+        emit requestProjectXml(xml);
+        if (!xml.isEmpty())
+            b.insert("current", QJsonObject{ { "name", QFileInfo(m_doc->workspacePath()).completeBaseName() }, { "xml", QString::fromUtf8(xml) } });
+    }
+    return b;
+}
+
+QString LdcApi::writeBackupFile(const QString &prefix, bool onlyIfChanged)
+{
+    QDir d(backupsDir());
+    d.mkpath(".");
+    QJsonObject b = backupJson(true);
+    // Fingerabdruck ohne Zeitstempel: unverändert = keine neue Datei
+    QJsonObject key = b; key.remove("created"); key.remove("modified");
+    const QString hash = QString::fromLatin1(QCryptographicHash::hash(QJsonDocument(key).toJson(QJsonDocument::Compact), QCryptographicHash::Sha1).toHex());
+    QSettings st;
+    if (onlyIfChanged && st.value("LightDeckConsole/autoBackupHash").toString() == hash)
+        return QString();
+    b.insert("kind", prefix);
+    const QString name = prefix + "-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".json";
+    QFile f(d.absoluteFilePath(name));
+    if (!f.open(QIODevice::WriteOnly))
+        return QString();
+    f.write(QJsonDocument(b).toJson(QJsonDocument::Compact));
+    f.close();
+    st.setValue("LightDeckConsole/autoBackupHash", hash);
+    // aufräumen: je Art die neuesten „keep“ behalten
+    const int keep = qBound(1, st.value("LightDeckConsole/autoBackupKeep", 10).toInt(), 100);
+    QFileInfoList list = d.entryInfoList(QStringList{ prefix + "-*.json" }, QDir::Files, QDir::Name);
+    while (list.size() > keep)
+        QFile::remove(list.takeFirst().absoluteFilePath());
+    return name;
+}
+
+void LdcApi::autoBackupTick()
+{
+    QSettings st;
+    if (!st.value("LightDeckConsole/autoBackup", true).toBool())
+        return;
+    const int hours = qBound(1, st.value("LightDeckConsole/autoBackupHours", 24).toInt(), 168);
+    const QDir d(backupsDir());
+    const QFileInfoList list = d.entryInfoList(QStringList{ "auto-*.json" }, QDir::Files, QDir::Name);
+    if (!list.isEmpty() && list.last().lastModified().secsTo(QDateTime::currentDateTime()) < qint64(hours) * 3600)
+        return;
+    const QString n = writeBackupFile("auto", true);
+    if (!n.isEmpty())
+        m_log.add(QStringLiteral("system"), QString(), QString(), QStringLiteral("system.backups.auto"), n);
+}
 
 QJsonValue LdcApi::dispatchBackup(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
 {
@@ -75,6 +143,49 @@ QJsonValue LdcApi::dispatchBackup(Client &client, const QString &method, const Q
                             { "projects", projects }, { "autostart", autostart }, { "fixtureDefinitions", defs },
                             { "settings", QJsonObject{ { "autosaveMinutes", m_autosaveMinutes } } },
                             { "modified", m_doc->isModified() } };
+    }
+
+    // ---- automatische Sicherungen: Liste, eine holen (zum Einspielen mit system.restore), jetzt sichern, Einstellungen
+    if (method == "system.backups.list")
+    {
+        QJsonArray list;
+        const QDir d(backupsDir());
+        QFileInfoList fl = d.entryInfoList(QStringList{ "*.json" }, QDir::Files, QDir::Name);
+        std::reverse(fl.begin(), fl.end());
+        for (const QFileInfo &fi : fl)
+            if (backupFileRx.match(fi.fileName()).hasMatch())
+                list.append(QJsonObject{ { "name", fi.fileName() }, { "kind", fi.fileName().section('-', 0, 0) },
+                                         { "created", fi.lastModified().toString(Qt::ISODate) }, { "size", qint64(fi.size()) } });
+        QSettings st;
+        return QJsonObject{ { "backups", list }, { "enabled", st.value("LightDeckConsole/autoBackup", true).toBool() },
+                            { "hours", st.value("LightDeckConsole/autoBackupHours", 24).toInt() }, { "keep", st.value("LightDeckConsole/autoBackupKeep", 10).toInt() } };
+    }
+    if (method == "system.backups.get")
+    {
+        const QString name = params.value("name").toString();
+        if (!backupFileRx.match(name).hasMatch())
+            return fail("invalid", "\"name\" ungültig");
+        QFile f(QDir(backupsDir()).absoluteFilePath(name));
+        if (!f.open(QIODevice::ReadOnly))
+            return fail("notfound", "Sicherung nicht gefunden");
+        return QJsonDocument::fromJson(f.readAll()).object();
+    }
+    if (method == "system.backups.create")
+    {
+        const QString n = writeBackupFile("manuell", false);
+        if (n.isEmpty())
+            return fail("failed", "Sicherung konnte nicht geschrieben werden");
+        (void)client;
+        return QJsonObject{ { "name", n } };
+    }
+    if (method == "system.backups.settings")
+    {
+        QSettings st;
+        if (params.contains("enabled")) st.setValue("LightDeckConsole/autoBackup", params.value("enabled").toBool());
+        if (params.contains("hours")) st.setValue("LightDeckConsole/autoBackupHours", qBound(1, params.value("hours").toInt(24), 168));
+        if (params.contains("keep")) st.setValue("LightDeckConsole/autoBackupKeep", qBound(1, params.value("keep").toInt(10), 100));
+        return QJsonObject{ { "enabled", st.value("LightDeckConsole/autoBackup", true).toBool() }, { "hours", st.value("LightDeckConsole/autoBackupHours", 24).toInt() },
+                            { "keep", st.value("LightDeckConsole/autoBackupKeep", 10).toInt() } };
     }
 
     if (method == "system.restore")

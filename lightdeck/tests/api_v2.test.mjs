@@ -646,6 +646,24 @@ await step('Mischpult der QLC+-Oberfläche (Simple Desk): erscheint als Überste
   v1.close();
 });
 
+await step('Automatische Sicherung: jetzt sichern (mit geöffnetem Projekt), Liste, holen, Einstellungen, nur Admin', async () => {
+  const r = (await a.call('system.backups.create')).result;
+  assert.match(r.name, /^manuell-\d{8}-\d{6}\.json$/);
+  const l = (await a.call('system.backups.list')).result;
+  assert.ok(l.backups.some((b) => b.name === r.name && b.kind === 'manuell' && b.size > 0), 'in der Liste');
+  assert.strictEqual(typeof l.enabled, 'boolean');
+  const b = (await a.call('system.backups.get', { name: r.name })).result;
+  assert.strictEqual(b.format, 'lightdeck-backup');
+  assert.ok(b.current?.xml?.includes('<Workspace'), 'geöffnetes Projekt dabei');
+  assert.strictEqual((await a.call('system.backups.get', { name: '../x.json' })).error.code, 'invalid', 'kein Pfad');
+  const st = (await a.call('system.backups.settings', { enabled: true, hours: 6, keep: 5 })).result;
+  assert.deepStrictEqual([st.enabled, st.hours, st.keep], [true, 6, 5]);
+  await a.call('system.backups.settings', { hours: 24, keep: 10 });
+  const g = client(); await g.open;
+  assert.strictEqual((await g.call('system.backups.list')).error.code, 'forbidden', 'nur Admin');
+  g.ws.close();
+});
+
 await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szene, Rückgängig', async () => {
   const c = (await a.call('chaser.create', { name: 'Sonntag', steps: [
     { function: 0, note: 'Einzug' }, { function: 1, note: 'Lesung', fadeIn: 1000 }] })).result;

@@ -528,6 +528,12 @@
       <div class="row" data-role="admin"><button type="button" id="pjBackup" title="Alle Projekte, Start-Projekt, eigene Gerätedefinitionen und Einstellungen in einer Datei">⬇ Sicherung des Geräts</button>
         <button type="button" id="pjRestore">⬆ Sicherung einspielen …</button><input type="file" id="pjRestoreFile" accept=".json,application/json" hidden>
         <small class="muted">ohne Passwörter und PINs; Audio-/Videodateien einzeln unter Einrichten › Audio &amp; Video (⤓) sichern</small></div>
+      <details class="autobk" id="pjAuto" data-role="admin"><summary><b>Automatische Sicherung</b> <small class="muted" id="pjAutoInfo"></small></summary>
+        <div class="row"><label class="chk"><input type="checkbox" id="pjAutoOn"> sichern</label>
+          <select id="pjAutoHours" aria-label="Wie oft"><option value="24">täglich</option><option value="12">alle 12 Stunden</option><option value="6">alle 6 Stunden</option><option value="1">stündlich</option></select>
+          <small class="muted">nur bei Änderungen, die letzten 10 bleiben – mit dem gerade geöffneten Projekt</small><span class="grow"></span>
+          <button type="button" id="pjAutoNow">Jetzt sichern</button></div>
+        <ul class="pjlist" id="pjAutoList"></ul></details>
       <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues leeres Projekt</button><span class="grow"></span><button value="cancel">Schließen</button></div>
     </form>
   </dialog>

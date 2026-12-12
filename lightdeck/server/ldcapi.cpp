@@ -499,7 +499,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
-        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
+        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "system.backups.list", Admin }, { "system.backups.get", Admin }, { "system.backups.create", Admin }, { "system.backups.settings", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
@@ -536,7 +536,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 
 QStringList LdcApi::methodNames() const
 {
-    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "auth.whoami", "auth.login", "auth.logout",
+    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "system.backups.list", "system.backups.get", "system.backups.create", "system.backups.settings", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop",
@@ -574,7 +574,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
                                                     "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "audio.levels", "system.update" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
-    if (method == "system.backup" || method == "system.restore")
+    if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
     if (method == "system.log")
     {
@@ -3322,6 +3322,7 @@ QString LdcApi::logDetail(const QString &method, const QJsonObject &params) cons
 
 void LdcApi::autosaveTick()
 {
+    autoBackupTick();   // LightDeck Console: automatische Sicherung im selben Minutentakt
     if (!m_doc->isModified())
     {
         m_dirtyTicks = 0;

@@ -109,6 +109,38 @@ export function mountProjects(ctx) {
       banner(`Sicherung erstellt: ${b.projects.length} Projekte, ${b.fixtureDefinitions.length} eigene Gerätedefinitionen.`); setTimeout(() => banner(''), 4000);
     } catch (e) { banner(e.message, 'bad'); }
   };
+  // Automatische Sicherung (system.backups.*): Liste, jetzt sichern, Stand zurückholen
+  async function renderAuto() {
+    if (!api.can('admin')) return;
+    try {
+      const r = await api.call('system.backups.list');
+      $('#pjAutoOn').checked = r.enabled; $('#pjAutoHours').value = String(r.hours);
+      $('#pjAutoInfo').textContent = r.backups.length ? `– zuletzt ${new Date(r.backups[0].created).toLocaleString('de-DE', { dateStyle: 'short', timeStyle: 'short' })}` : '– noch keine';
+      $('#pjAutoList').innerHTML = r.backups.map((b) => `<li><span>${esc(new Date(b.created).toLocaleString('de-DE', { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}
+        <small class="muted">${b.kind === 'auto' ? 'automatisch' : 'von Hand'} · ${Math.max(1, Math.round(b.size / 1024))} KB</small></span>
+        <button type="button" data-autorestore="${esc(b.name)}">Zurückholen …</button></li>`).join('') || '<li class="muted small">Noch keine Sicherung – „Jetzt sichern“ oder warten, bis die erste automatisch entsteht.</li>';
+    } catch (e) { $('#pjAutoInfo').textContent = '– ' + e.message; }
+  }
+  const saveAuto = () => api.call('system.backups.settings', { enabled: $('#pjAutoOn').checked, hours: Number($('#pjAutoHours').value) }).then(renderAuto).catch((e) => banner(e.message, 'bad'));
+  $('#pjAutoOn').addEventListener('change', saveAuto);
+  $('#pjAutoHours').addEventListener('change', saveAuto);
+  $('#pjAuto').addEventListener('toggle', () => { if ($('#pjAuto').open) renderAuto(); });
+  $('#pjAutoNow').onclick = async () => {
+    try { const r = await api.call('system.backups.create'); banner('Gesichert: ' + r.name); setTimeout(() => banner(''), 3000); renderAuto(); } catch (e) { banner(e.message, 'bad'); }
+  };
+  $('#pjAutoList').addEventListener('click', async (e) => {
+    const name = e.target.closest('[data-autorestore]')?.dataset.autorestore; if (!name) return;
+    try {
+      const b = await api.call('system.backups.get', { name });
+      if (!confirm(`Sicherung vom ${new Date(b.created).toLocaleString('de-DE')} zurückholen?\n${b.projects.length} gespeicherte Projekte und ${b.fixtureDefinitions.length} eigene Gerätedefinitionen werden überschrieben (der bisherige Stand bleibt jeweils als Version).`)) return;
+      const r = await api.call('system.restore', { backup: b, overwrite: true });
+      let msg = `Zurückgeholt: ${r.projects.written.length} Projekte, ${r.fixtureDefinitions.written.length} Gerätedefinitionen.`;
+      if (b.current?.xml && confirm(`Auch das damals geöffnete Projekt${b.current.name ? ` „${b.current.name}“` : ''} jetzt laden?\nNicht gespeicherte Änderungen am jetzigen Projekt gehen verloren.`)) {
+        await api.call('project.import', { xml: b.current.xml }); msg += ' Geöffnetes Projekt wird geladen …'; dlg.close();
+      }
+      banner(msg); setTimeout(() => banner(''), 6000); render();
+    } catch (err) { banner(err.message, 'bad'); }
+  });
   $('#pjRestore').onclick = () => $('#pjRestoreFile').click();
   $('#pjRestoreFile').addEventListener('change', async (e) => {
     const file = e.target.files[0]; e.target.value = '';

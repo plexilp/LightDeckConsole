@@ -229,6 +229,13 @@ private:
     int m_dirtyTicks = 0;                  ///< Takte (je 1 Minute) mit ungespeicherten Änderungen
     QDateTime m_lastAutosave;
     void autosaveTick();
+    /** LightDeck Console: automatische Sicherung (je Minute geprüft, schreibt nach Intervall und nur bei Änderungen) */
+    void autoBackupTick();
+    QString backupsDir() const;
+    /** Sicherung als JSON (wie system.backup) samt gerade geöffnetem Projekt ("current") */
+    QJsonObject backupJson(bool withCurrent);
+    /** schreibt eine Sicherung in backupsDir (Präfix „auto“ oder „manuell“), räumt alte auf; leer = nichts zu tun */
+    QString writeBackupFile(const QString &prefix, bool onlyIfChanged);
     // Zeitpläne (ldcapi_schedule.cpp)
     QTimer m_scheduleTimer;
     QHash<QString, QDate> m_scheduleFired;   ///< Zeitplan-ID → Tag, an dem er zuletzt ausgeführt wurde

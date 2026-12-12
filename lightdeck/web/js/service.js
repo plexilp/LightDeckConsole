@@ -100,7 +100,7 @@ export function mountService(ctx) {
       <td data-l="Art"><select data-ty aria-label="Art ${i + 1}"><option value="song" ${r.type === 'song' ? 'selected' : ''}>Lied</option><option value="item" ${r.type !== 'song' ? 'selected' : ''}>Programmpunkt</option></select></td>
       <td data-l="Stimmung"><select data-m aria-label="Stimmung ${i + 1}">${fnOpts(r.mood, '— kein Lichtwechsel (überspringen) —')}</select>
         ${past.length ? `<span class="plhist">früher: ${past.map((h) => `<button type="button" data-hist="${h.function}" title="${esc(h.plan || '')}">${esc(fns.find((f) => f.id === h.function)?.name || '')}</button>`).join('')}</span>` : ''}</td>
-      <td class="mv"><button type="button" data-mv="-1" aria-label="nach oben">▲</button><button type="button" data-mv="1" aria-label="nach unten">▼</button><button type="button" data-rm aria-label="entfernen">✕</button></td></tr>`;
+      <td class="mv"><button type="button" data-cap title="Licht, wie es gerade ist, als neue Szene für diesen Punkt speichern (heißt wie der Titel)" aria-label="Licht jetzt als Szene für ${esc(r.title || 'diesen Punkt')}">📷</button><button type="button" data-mv="-1" aria-label="nach oben">▲</button><button type="button" data-mv="1" aria-label="nach unten">▼</button><button type="button" data-rm aria-label="entfernen">✕</button></td></tr>`;
     }).join('') || '<tr><td colspan="5" class="muted">Noch nichts – links eine Liste einfügen, „＋ Lied / Punkt“ oder aus ChurchTools holen.</td></tr>';
   }
   function renderPlans() {
@@ -175,6 +175,19 @@ export function mountService(ctx) {
     if (tr) {
       const i = Number(tr.dataset.i);
       if (b.dataset.hist) { rows[i].mood = Number(b.dataset.hist); rows[i].auto = false; }
+      if (b.hasAttribute('data-cap')) {   // Licht jetzt als Szene für dieses Lied (Name = Titel, bei Bedarf „(2)“ …)
+        const base = (rows[i].title || '').trim() || `Punkt ${i + 1}`;
+        const taken = new Set((await api.call('function.list')).map((f) => f.name));
+        let name = base.slice(0, 60); for (let n = 2; taken.has(name); n++) name = `${base.slice(0, 54)} (${n})`;
+        try {
+          const sc = await api.call('scene.create', { name, capture: {} });
+          if (!sc.values?.length) banner('Gerade leuchtet nichts – die Szene ist leer. Erst das Licht einstellen.', 'bad');
+          else { banner(`Szene „${sc.name}“ aus dem aktuellen Licht angelegt und zugeordnet.`); setTimeout(() => banner(''), 3000); }
+          fns = (await api.call('function.list')).filter((f) => MOOD_TYPES.includes(f.type));
+          pq('def').innerHTML = fnOpts(pq('def').value === '' ? null : Number(pq('def').value), '— keine —');
+          rows[i].mood = sc.id; rows[i].auto = false;
+        } catch (err) { banner(err.message, 'bad'); }
+      }
       if (b.dataset.mv) { const j = i + Number(b.dataset.mv); if (j >= 0 && j < rows.length) [rows[i], rows[j]] = [rows[j], rows[i]]; }
       if (b.hasAttribute('data-rm')) rows.splice(i, 1);
       renderRows(); return;
