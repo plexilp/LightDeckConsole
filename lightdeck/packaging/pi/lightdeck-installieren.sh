@@ -166,8 +166,8 @@ LightDeck Console – Befehle am Pi            (Aufruf ohne sudo)
   lightdeck fassung stabil      künftig nur freigegebene Fassungen
   lightdeck fassung entwicklung künftig den neuesten getesteten Stand
 
-  lightdeck pult an|aus         Bildschirm am Pi zeigt das Pult im Vollbild (nur Kacheln)
-  lightdeck pult neu            Pult auf dem Bildschirm neu öffnen (z. B. nach Alt+F4)
+  lightdeck kiosk an|aus        Bildschirm am Pi zeigt den Kiosk im Vollbild (nur Kacheln)
+  lightdeck kiosk neu           Kiosk auf dem Bildschirm neu öffnen (z. B. nach Alt+F4)
   lightdeck bildschirm-aus an|aus   Bildschirm nach 10 Min. ohne Bedienung abschalten
   lightdeck vnc an|aus          VNC (Bildschirm des Pi vom PC aus, z. B. RealVNC Viewer)
   lightdeck vnc-browser an|aus  Bildschirm des Pi im Browser (https://<pi>.local:6080)
@@ -179,8 +179,8 @@ LightDeck Console – Befehle am Pi            (Aufruf ohne sudo)
   lightdeck deinstallieren --alles   zusätzlich Projekte und Einstellungen löschen
   lightdeck hilfe               diese Übersicht
 
-Nach „pult“ oder „vnc“ einmal neu starten:  sudo reboot
-Welche Layouts das Pult zeigt: in der App Layout wählen, dann ☰ › „Fürs Pult freigeben“.
+Nach „kiosk“ oder „vnc“ einmal neu starten:  sudo reboot
+Welche Layouts der Kiosk zeigt: in der App Layout wählen, dann ☰ › „Für den Kiosk freigeben“.
 Beliebige Einstellung testen ohne Änderung:  lightdeck update --probelauf
 TXT
 }
@@ -199,14 +199,14 @@ adressen() {
   if systemctl is-active --quiet lightdeck-novnc.service 2>/dev/null; then echo "  Bildschirm des Pi: https://$(hostname).local:6080"; fi
 }
 pult_neu() {
-  [ -x /usr/local/bin/lightdeck-kiosk ] || fehler "Das Pult im Vollbild ist nicht eingerichtet – erst: lightdeck pult an"
+  [ -x /usr/local/bin/lightdeck-kiosk ] || fehler "Der Kiosk im Vollbild ist nicht eingerichtet – erst: lightdeck kiosk an"
   pkill -f 'lightdeck/kiosk-browser' 2>/dev/null; sleep 1
   local rt="/run/user/$(id -u)" w=""
   for x in wayland-0 wayland-1; do [ -S "$rt/$x" ] && { w=$x; break; }; done
   if [ -n "$w" ]; then WAYLAND_DISPLAY=$w XDG_RUNTIME_DIR=$rt nohup /usr/local/bin/lightdeck-kiosk >/dev/null 2>&1 &
   else DISPLAY=:0 nohup /usr/local/bin/lightdeck-kiosk >/dev/null 2>&1 &
   fi
-  ok "Pult wird auf dem Bildschirm des Pi geöffnet."
+  ok "Kiosk wird auf dem Bildschirm des Pi geöffnet."
 }
 status() {
   fett "LightDeck Console"
@@ -219,7 +219,7 @@ status() {
     . "$CONF"
     echo; fett "Einstellungen"
     echo "  Fassung (Kanal):        ${KANAL:-?}"
-    echo "  Pult im Vollbild:       ${KIOSK:-?}"
+    echo "  Kiosk im Vollbild:      ${KIOSK:-?}"
     echo "  Bildschirm abschalten:  ${BLANK:-?}"
     echo "  VNC:                    ${VNC:-?}"
     echo "  VNC im Browser:         ${VNCWEB:-?}"
@@ -229,7 +229,7 @@ status() {
 deinstallieren() {
   local alles=0; [ "${1:-}" = "--alles" ] && alles=1
   fett "LightDeck Console deinstallieren"
-  echo "Entfernt: Programm, Dienst, Pult im Vollbild, VNC im Browser, Auto-Update und den Befehl „lightdeck“."
+  echo "Entfernt: Programm, Dienst, Kiosk im Vollbild, VNC im Browser, Auto-Update und den Befehl „lightdeck“."
   if [ "$alles" = 1 ]; then
     echo "Zusätzlich gelöscht: ~/.config/lightdeck und ~/.qlcplus (Projekte, eigene Geräte, Einstellungen –"
     echo "auch die eines anderen QLC+ auf diesem Pi). Vorher sichern: in der App ☰ › Projekte › „Sicherung des Geräts“."
@@ -248,8 +248,8 @@ deinstallieren() {
   sudo apt-get remove -y lightdeck-console lightdeck-console-data || true
   rm -f "$HOMEDIR/.config/autostart/lightdeck-kiosk.desktop" "$HOMEDIR/.local/share/applications/lightdeck-console.desktop"
   local desk; desk=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOMEDIR/Desktop")
-  rm -f "$desk"/lightdeck-app.desktop "$desk"/lightdeck-pult.desktop "$desk"/lightdeck-befehle.desktop "$desk"/lightdeck-update.desktop "$desk"/lightdeck-neustart.desktop
-  rm -f "$HOMEDIR/.local/share/applications"/lightdeck-app.desktop "$HOMEDIR/.local/share/applications"/lightdeck-pult.desktop \
+  rm -f "$desk"/lightdeck-app.desktop "$desk"/lightdeck-pult.desktop "$desk"/lightdeck-kiosk.desktop "$desk"/lightdeck-befehle.desktop "$desk"/lightdeck-update.desktop "$desk"/lightdeck-neustart.desktop
+  rm -f "$HOMEDIR/.local/share/applications"/lightdeck-app.desktop "$HOMEDIR/.local/share/applications"/lightdeck-pult.desktop "$HOMEDIR/.local/share/applications"/lightdeck-kiosk.desktop \
     "$HOMEDIR/.local/share/applications"/lightdeck-befehle.desktop "$HOMEDIR/.local/share/applications"/lightdeck-update.desktop \
     "$HOMEDIR/.local/share/applications"/lightdeck-neustart.desktop
   rm -rf "$HOMEDIR/.config/lightdeck/app-browser"
@@ -281,7 +281,7 @@ case "$cmd" in
   fassung|kanal)
     case "${1:-}" in stabil) "$UPD" --stabil ;; entwicklung|entwicklungsstand) "$UPD" --entwicklung ;;
       *) fehler "Bitte „stabil“ oder „entwicklung“ angeben: lightdeck fassung stabil" ;; esac ;;
-  pult|kiosk) if [ "${1:-}" = neu ]; then pult_neu; else schalter "${1:-}" --kiosk --kein-kiosk pult; fi ;;
+  kiosk|pult) if [ "${1:-}" = neu ]; then pult_neu; else schalter "${1:-}" --kiosk --kein-kiosk kiosk; fi ;;
   bildschirm-aus) schalter "${1:-}" --bildschirm-aus --bildschirm-an bildschirm-aus ;;
   vnc) schalter "${1:-}" --vnc --kein-vnc vnc ;;
   vnc-browser) schalter "${1:-}" --vnc-browser --kein-vnc-browser vnc-browser ;;
@@ -307,13 +307,13 @@ else
   ok "Dienst eingeschaltet: startet ab jetzt mit dem Pi."
 fi
 
-# Vollbild am Pi aus einer älteren Installation: auf das Pult umstellen (nur Kacheln, ohne Bühne und Bearbeiten)
+# Vollbild am Pi aus einer älteren Installation: auf den Kiosk umstellen (nur Kacheln, ohne Bühne und Bearbeiten)
 if [ "$CHANGE" != 1 ] && [ -f /usr/local/bin/lightdeck-kiosk ] && ! grep -q 'kiosk=pi' /usr/local/bin/lightdeck-kiosk; then
-  SUDO sed -i 's#http://localhost:9999/app/}#http://localhost:9999/app/?kiosk=pi}#' /usr/local/bin/lightdeck-kiosk && ok "Bildschirm am Pi zeigt ab dem nächsten Start das Pult (nur Kacheln)."
+  SUDO sed -i 's#http://localhost:9999/app/}#http://localhost:9999/app/?kiosk=pi}#' /usr/local/bin/lightdeck-kiosk && ok "Bildschirm am Pi zeigt ab dem nächsten Start den Kiosk (nur Kacheln)."
 fi
 # … und auf Wayland-Desktops (Pi 4/5 mit Bookworm) direkt über Wayland zeichnen – über X11 blieb das Vollbild teils leer
 if [ "$CHANGE" != 1 ] && [ -f /usr/local/bin/lightdeck-kiosk ] && ! grep -q 'ozone-platform-hint' /usr/local/bin/lightdeck-kiosk; then
-  SUDO sed -i 's#--kiosk --noerrdialogs#--kiosk --ozone-platform-hint=auto --noerrdialogs#' /usr/local/bin/lightdeck-kiosk && ok "Pult-Browser zeichnet jetzt direkt über Wayland."
+  SUDO sed -i 's#--kiosk --noerrdialogs#--kiosk --ozone-platform-hint=auto --noerrdialogs#' /usr/local/bin/lightdeck-kiosk && ok "Kiosk-Browser zeichnet jetzt direkt über Wayland."
 fi
 
 if [ "$CHANGE" = 1 ]; then
@@ -323,7 +323,7 @@ if [ "$KIOSK" = ja ] && [ "$DESKTOP" = 1 ]; then
   SUDO tee /usr/local/bin/lightdeck-kiosk >/dev/null <<'EOF'
 #!/bin/sh
 # LightDeck Console im Vollbild auf dem Bildschirm des Pi (von ~/.config/autostart gestartet). Beenden: Alt+F4.
-URL="${1:-http://localhost:9999/app/?kiosk=pi}"   # Pult: nur Kacheln, ohne Bühne und Bearbeiten (Layout: ☰ › Pi-Bildschirm)
+URL="${1:-http://localhost:9999/app/?kiosk=pi}"   # Kiosk: nur Kacheln, ohne Bühne und Bearbeiten (Layouts: ☰ › Für den Kiosk freigeben)
 for i in $(seq 1 90); do curl -fs -o /dev/null http://localhost:9999/app/ && break; sleep 2; done
 B=$(command -v chromium || command -v chromium-browser)
 exec "$B" --kiosk --ozone-platform-hint=auto --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
@@ -488,7 +488,8 @@ SYM
   }
   symbol lightdeck-app "LightDeck Console" "Lichtpult in einem Fenster" \
     "$B --ozone-platform-hint=auto --password-store=basic --user-data-dir=$HOME/.config/lightdeck/app-browser --app=http://localhost:9999/app/"
-  [ -x /usr/local/bin/lightdeck-kiosk ] || [ "$KIOSK" = ja ] && symbol lightdeck-pult "LightDeck Pult" "Pult im Vollbild (beenden: Alt+F4)" "/usr/local/bin/lightdeck-kiosk"
+  rm -f "$DESK/lightdeck-pult.desktop" "$HOME/.local/share/applications/lightdeck-pult.desktop"   # früherer Name
+  [ -x /usr/local/bin/lightdeck-kiosk ] || [ "$KIOSK" = ja ] && symbol lightdeck-kiosk "LightDeck Kiosk" "Kiosk im Vollbild: nur die freigegebenen Layouts (beenden: Alt+F4)" "/usr/local/bin/lightdeck-kiosk"
   symbol lightdeck-befehle "LightDeck Befehle" "Status und alle Befehle im Terminal" \
     "$T \"lightdeck status; echo; lightdeck hilfe; echo; exec bash\""
   symbol lightdeck-update "LightDeck Update" "Neueste Fassung holen" \
@@ -506,7 +507,7 @@ SYM
     done
   fi
   DESKSYM=ja
-  ok "Symbole auf dem Desktop: LightDeck Console, Pult, Befehle, Update, Neustart."
+  ok "Symbole auf dem Desktop und im Startmenü: LightDeck Console, Kiosk, Befehle, Update, Neustart."
 fi
 
 # Einstellungen merken (für lightdeck-update)
@@ -535,6 +536,6 @@ fi
 echo
 [ "$VNCWEB" = ja ] && echo "Pi-Bildschirm:   https://$(hostname).local:6080   (Warnung einmal bestätigen, dann Benutzer/Passwort des Pi)"
 echo "Aktualisieren:   lightdeck update        (Fassung: $KANAL)"
-echo "Alle Befehle:    lightdeck hilfe         (starten, stoppen, Pult, VNC, deinstallieren …)"
+echo "Alle Befehle:    lightdeck hilfe         (starten, stoppen, Kiosk, VNC, deinstallieren …)"
 [ "$ERST" = 1 ] && { [ "$KIOSK" = ja ] || [ "$VNC" = ja ]; } && echo "Bitte einmal neu starten:  sudo reboot"
 exit 0

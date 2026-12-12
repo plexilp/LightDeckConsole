@@ -124,8 +124,8 @@ lightdeck protokoll           # Protokoll live (Strg+C beendet)
 lightdeck update              # neueste Fassung holen – Projekte und Einstellungen bleiben
 lightdeck fassung stabil      # künftig nur freigegebene Fassungen (… entwicklung: neuester getesteter Stand)
 
-lightdeck pult an|aus         # Bildschirm am Pi zeigt das Pult im Vollbild (nur Kacheln, ohne Bühne und Bearbeiten)
-lightdeck pult neu            # Pult auf dem Bildschirm neu öffnen (z. B. nach Alt+F4)
+lightdeck kiosk an|aus        # Bildschirm am Pi zeigt den Kiosk im Vollbild (nur Kacheln, ohne Bühne und Bearbeiten)
+lightdeck kiosk neu           # Kiosk auf dem Bildschirm neu öffnen (z. B. nach Alt+F4)
 lightdeck bildschirm-aus an|aus   # Bildschirm nach 10 Minuten ohne Bedienung abschalten
 lightdeck vnc an|aus          # VNC (Abschnitt 4)
 lightdeck vnc-browser an|aus  # Bildschirm des Pi im Browser (Abschnitt 4b)
@@ -136,13 +136,13 @@ lightdeck deinstallieren          # LightDeck entfernen, Projekte bleiben erhalt
 lightdeck deinstallieren --alles  # zusätzlich Projekte und Einstellungen löschen (vorher sichern!)
 ```
 
-Nach `pult` oder `vnc` einmal neu starten: `sudo reboot`.
+Nach `kiosk` oder `vnc` einmal neu starten: `sudo reboot`.
 
-**Was das Pult zeigt:** nur die Kacheln – ohne Bühne, Bearbeiten und Menü. Welche Layouts, legt man in der App fest: Layout wählen,
-dann ☰ › „🖥 Fürs Pult freigeben“ (noch einmal: „Vom Pult entfernen“). Sind mehrere freigegeben, schaltet man am Pult oben zwischen ihnen um.
-Ohne Freigabe zeigt das Pult das erste eigene Layout.
+**Was der Kiosk zeigt:** nur die Kacheln – ohne Bühne, Bearbeiten und Menü. Welche Layouts, legt man in der App fest: Layout wählen,
+dann ☰ › „🖥 Für den Kiosk freigeben“ (noch einmal: „Vom Kiosk entfernen“). Sind mehrere freigegeben, schaltet man am Kiosk oben zwischen ihnen um.
+Ohne Freigabe zeigt der Kiosk das erste eigene Layout.
 
-**Symbole auf dem Desktop des Pi** (bei Pi mit Desktop, einmal angelegt): *LightDeck Console* (App im Fenster), *LightDeck Pult*
+**Symbole auf dem Desktop des Pi** (bei Pi mit Desktop, einmal angelegt): *LightDeck Console* (App im Fenster), *LightDeck Kiosk*
 (Vollbild), *LightDeck Befehle* (Status und Befehlsübersicht im Terminal), *LightDeck Update*, *LightDeck neu starten*.
 Gelöschte kommen beim Update nicht wieder; neu anlegen mit `lightdeck desktop-symbole`.
 
@@ -168,5 +168,5 @@ Aktualisieren geht auch in der App: ☰ › Update. Der ältere Befehl `lightdec
 - Läuft LightDeck? `lightdeck status`
 - Protokoll ansehen: `lightdeck protokoll`
 - Neu starten: `lightdeck neustart`, oder in LightDeck unter ☰ › „Protokoll & Neustart“.
-- Pult am Bildschirm weg (nur Hintergrundbild zu sehen): `lightdeck pult neu`
+- Kiosk am Bildschirm weg (nur Hintergrundbild zu sehen): `lightdeck kiosk neu`
 - `lichtpult.local` nicht erreichbar: IP-Adresse des Pi im Router nachsehen, oder am Pi `lightdeck adresse`.

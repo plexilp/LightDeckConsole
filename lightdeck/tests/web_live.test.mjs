@@ -2499,7 +2499,7 @@ await step('Pult am Pi-Bildschirm (?kiosk=pi): nur Kacheln, keine Bühne, kein B
   const pultList = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'pultLayouts' }).then((r) => (r.value || []).join()));
   await release('lyP1');
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'pultLayouts' }).then((r) => (r.value || []).join() === 'lyP1'), { timeout: T(5000), polling: 300 });
-  assert.match(await page.$eval('#menu button[data-m="pilayout"]', (b) => b.textContent), /Vom Pult entfernen/, 'Menü zeigt den Zustand');
+  assert.match(await page.$eval('#menu button[data-m="pilayout"]', (b) => b.textContent), /Vom Kiosk entfernen/, 'Menü zeigt den Zustand');
   // das Pult (eigene Seite, kleiner Bildschirm wie am Pi)
   const pult = await browser.newPage();
   await pult.setViewport({ width: 800, height: 480, deviceScaleFactor: 1 });

@@ -60,11 +60,11 @@ Ein Tipp auf das Farbfeld ganz rechts öffnet die **große Farbauswahl** mit „
 - **Fader „Helligkeit (Dimmer) von Lampen/Gruppen“:** regelt den Dimmer zusätzlich zur Farbe der Szene – damit Farben leuchten.
 - **Raumbild:** die Bühne (3D-Ansicht) als Kachel – Breite und Höhe wie bei jeder Kachel an der Ecke ziehen. Steht es auf der Seite, verschwindet das große Raumbild oben.
 
-### Pult am Bildschirm des Pi
+### Kiosk am Bildschirm des Pi
 
 Der kleine Bildschirm am Pi zeigt im Vollbild nur Kacheln, Master, Blackout und Alles aus – ohne Bühne, Bearbeiten und Menü.
-Welche Layouts: Layout wählen, dann ☰ › **„🖥 Fürs Pult freigeben“**. Sind mehrere freigegeben, schaltet man am Pult oben um.
-Einschalten am Pi: `lightdeck pult an` (siehe [Anleitung Raspberry Pi](RASPBERRY-PI.md)).
+Welche Layouts: Layout wählen, dann ☰ › **„🖥 Für den Kiosk freigeben“**. Sind mehrere freigegeben, schaltet man am Kiosk oben um.
+Einschalten am Pi: `lightdeck kiosk an` (siehe [Anleitung Raspberry Pi](RASPBERRY-PI.md)).
 
 ### Raumbild oben: Höhe und ein/aus
 

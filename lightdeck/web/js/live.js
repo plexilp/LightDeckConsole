@@ -464,7 +464,7 @@ async function loadPiLayout() {
 function updatePultMenu() {
   const b = document.querySelector('#menu button[data-m="pilayout"]'); if (!b) return;
   const on = (st.pultLayouts || []).includes(st.layoutId);
-  b.textContent = on ? '🖥 Vom Pult entfernen' : '🖥 Fürs Pult freigeben';
+  b.textContent = on ? '🖥 Vom Kiosk entfernen' : '🖥 Für den Kiosk freigeben';
   b.classList.toggle('on', on);
 }
 function renderPultBar() {
@@ -1624,7 +1624,7 @@ $('#menu').addEventListener('click', async (e) => {
     const on = !list.includes(id);
     const next = on ? [...list.filter(layoutExists), id] : list.filter((x) => x !== id);
     api.call('project.extra.set', { key: 'pultLayouts', value: next })
-      .then(() => { st.pultLayouts = next; updatePultMenu(); banner(on ? `„${name}“ ist fürs Pult freigegeben (${next.length} freigegeben).` : `„${name}“ ist nicht mehr fürs Pult freigegeben.`); setTimeout(() => banner(''), 3500); })
+      .then(() => { st.pultLayouts = next; updatePultMenu(); banner(on ? `„${name}“ ist für den Kiosk freigegeben (${next.length} freigegeben).` : `„${name}“ ist nicht mehr für den Kiosk freigegeben.`); setTimeout(() => banner(''), 3500); })
       .catch((err) => banner(err.message, 'bad'));
   }
   if (m === 'kiosk') {
