@@ -1220,3 +1220,14 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .master .big { min-height: 54px; font-size: 13px; }
   body.area-play .stagebox, body.area-cue .stagebox { height: 26vh; min-height: 110px; }
 }
+/* Kiosk/Pult (z. B. Bildschirm am Pi, ?kiosk=pi): nur Kacheln – keine Bühne (auch nicht als Element), kein Griff */
+body.kiosk .stagegrip, body.kiosk #tStage, body.kiosk #pads .pad.wstage { display: none !important; }
+/* Pult am Pi (?kiosk=pi): Kopfzeile nur Logo, Verbindung und Anmelden; im Ablauf-Element kein Bearbeiten; Kacheln etwas flacher */
+body.pult #unsaved, body.pult #tHealth, body.pult #tQuick, body.pult #quick { display: none !important; }
+body.kiosk #pads .pad.wcue [data-cueedit] { display: none; }
+body.pult #pads { grid-auto-rows: 24px; }
+/* Pult: Umschalter zwischen den freigegebenen Layouts */
+.pultbar { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; flex-shrink: 0; }
+.pultbar[hidden] { display: none; }
+.pultbar button { flex: 0 0 auto; min-height: 40px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 600; }
+.pultbar button.on { border-color: var(--accent); background: #2a2210; color: var(--accent); }

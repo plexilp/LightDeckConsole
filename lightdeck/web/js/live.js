@@ -43,6 +43,9 @@ const AREA_PREF = 'ldc.area';             // zuletzt gewählter Bereich je Brows
 // Kiosk-Modus (Tablet an der Wand): /app/?kiosk=<Layout-ID> zeigt nur dieses Layout, ohne Bereiche und Menü
 const KIOSK = new URLSearchParams(location.search).get('kiosk');
 if (KIOSK) document.body.classList.add('kiosk');
+// Pult am Bildschirm des Pi (?kiosk=pi): wie der Kiosk-Modus, das Layout stellt man von jedem Gerät aus ein (☰ › „Pi-Bildschirm“)
+const PULT = KIOSK === 'pi';
+if (PULT) document.body.classList.add('pult');
 
 const api = new LdcClient();
 const st = {
@@ -120,6 +123,7 @@ async function reloadShow() {
       } else if (layoutsUnsaved && !savePending) {
         layoutsVersion++; doSaveLayouts();   // nach Verbindungsabbruch: eigene Änderung jetzt senden (wird ggf. zusammengeführt)
       }
+      await loadPiLayout();
       if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
       await refreshState();
       const unis = [...new Set(st.show.fixtures.map((f) => f.universe))];
@@ -438,7 +442,42 @@ function renderLayoutBar() {
 // Kacheln nur neu aufbauen, wenn sich ihr Inhalt wirklich ändert (sonst flackern sie bei jeder Änderung irgendwo im Projekt,
 // z. B. Farbe im RGB-Muster oder Tempo – der Server meldet dann „Funktion geändert“ und die Show wird neu geladen)
 let padsSig = '';
+// ---- Pult am Pi: freigegebene Layouts (☰ › „Fürs Pult freigeben“, Projekt-Einstellung pultLayouts); das Pult schaltet nur zwischen diesen um
+const PULT_PREF = 'ldc.pult.layout';
+const layoutExists = (id) => id === AUTO_LAYOUT || st.layouts.some((l) => l.id === id);
+/** freigegebene Layouts, die es (noch) gibt */
+const pultList = () => (st.pultLayouts || []).filter(layoutExists);
+/** Layout des Pults: zuletzt am Pult gewähltes (falls freigegeben), sonst das erste freigegebene, sonst das erste eigene, sonst „Alle Funktionen“ */
+function pultLayout() {
+  const list = pultList(), last = localStorage.getItem(PULT_PREF);
+  if (list.length) return list.includes(last) ? last : list[0];
+  return st.layouts[0]?.id || AUTO_LAYOUT;
+}
+async function loadPiLayout() {
+  try {
+    const [r, old] = await Promise.all([api.call('project.extra.get', { key: 'pultLayouts' }), api.call('project.extra.get', { key: 'piLayout' })]);
+    // früher ein einzelnes Layout (piLayout) – wird als freigegebenes Layout übernommen
+    st.pultLayouts = Array.isArray(r.value) ? r.value.map(String) : (typeof old.value === 'string' ? [old.value] : []);
+  } catch { /* ohne Verbindung */ }
+  updatePultMenu();
+}
+function updatePultMenu() {
+  const b = document.querySelector('#menu button[data-m="pilayout"]'); if (!b) return;
+  const on = (st.pultLayouts || []).includes(st.layoutId);
+  b.textContent = on ? '🖥 Vom Pult entfernen' : '🖥 Fürs Pult freigeben';
+  b.classList.toggle('on', on);
+}
+function renderPultBar() {
+  const bar = $('#pultBar'); if (!bar) return;
+  const list = pultList();
+  bar.hidden = !PULT || list.length < 2;
+  if (bar.hidden) return;
+  const name = (id) => (id === AUTO_LAYOUT ? 'Alle Funktionen' : st.layouts.find((l) => l.id === id)?.name || id);
+  bar.innerHTML = list.map((id) => `<button type="button" data-pult="${esc(id)}" class="${id === st.layoutId ? 'on' : ''}">${esc(name(id))}</button>`).join('');
+}
 function buildPads() {
+  if (PULT) st.layoutId = pultLayout();
+  renderPultBar(); updatePultMenu();
   parkStage();   // liegt das Raumbild in einem Element, vor dem Neuzeichnen zurückholen (sonst ginge es mit unter)
   try { buildPadsInner(); } finally { placeStage(); }
 }
@@ -1323,6 +1362,7 @@ function openCtx(it, x, y) {
   if (editable && l?.spans?.[it.id]) entries.push(['unspan', '⤡ Größe zurücksetzen']);
   if (editable) entries.push(['moveto', '⤵ Verschieben nach …'], ['left', '◀ nach vorn'], ['right', 'nach hinten ▶'], ['dup', '⧉ Element duplizieren'], ['del', '✕ Entfernen']);
   if (!editable && !l && canSetup()) entries.push(['own', 'Eigenes Layout anlegen, um Elemente zu bearbeiten …']);
+  if (KIOSK) entries.splice(0, entries.length, ...entries.filter(([k]) => k === 'play'));   // Kiosk/Pult: nur schalten, nicht bearbeiten
   if (!entries.length) { closeCtx(); return; }
   ctxMenu.innerHTML = entries.map(([k, t]) => `<button type="button" data-ctx="${k}" class="${k === 'del' ? 'danger' : ''}">${esc(t)}</button>`).join('');
   ctxMenu.hidden = false;
@@ -1425,7 +1465,7 @@ function parkStage() {
 }
 function placeStage() {
   const box = $('#stageBox'); if (!box) return;
-  const host = st.area === 'play' ? document.querySelector('#pads [data-stagehost]') : null;
+  const host = st.area === 'play' && !KIOSK ? document.querySelector('#pads [data-stagehost]') : null;   // Kiosk/Pult: keine Bühne
   if (host) {
     if (box.parentElement !== host) host.appendChild(box);
     box.hidden = false; box.classList.add('inwidget'); box.style.height = '';
@@ -1522,6 +1562,10 @@ function showArea(area) {
   stage.resize?.();
 }
 $('#areas').addEventListener('click', (e) => { const b = e.target.closest('button[data-area]'); if (b) showArea(b.dataset.area); });
+$('#pultBar')?.addEventListener('click', (e) => {   // Pult am Pi: zwischen den freigegebenen Layouts umschalten
+  const b = e.target.closest('button[data-pult]'); if (!b) return;
+  localStorage.setItem(PULT_PREF, b.dataset.pult); st.pageId = null; buildPads();
+});
 
 // ------------------------------------------------------------------ Anmeldung und Rolle
 function askLogin() {
@@ -1574,6 +1618,15 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'save') projects.save();
   if (m === 'projects') projects.open();
   if (m === 'access') access.openAccess();
+  if (m === 'pilayout') {   // dieses Layout fürs Pult am Pi freigeben bzw. wieder entfernen
+    const id = st.layoutId, name = curLayout()?.name || 'Alle Funktionen';
+    const list = st.pultLayouts || [];
+    const on = !list.includes(id);
+    const next = on ? [...list.filter(layoutExists), id] : list.filter((x) => x !== id);
+    api.call('project.extra.set', { key: 'pultLayouts', value: next })
+      .then(() => { st.pultLayouts = next; updatePultMenu(); banner(on ? `„${name}“ ist fürs Pult freigegeben (${next.length} freigegeben).` : `„${name}“ ist nicht mehr fürs Pult freigegeben.`); setTimeout(() => banner(''), 3500); })
+      .catch((err) => banner(err.message, 'bad'));
+  }
   if (m === 'kiosk') {
     const l = curLayout();
     if (!l) { banner('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.', 'bad'); return; }
@@ -1672,6 +1725,7 @@ api.on('project.extra', (d) => {
     return;
   }
   if (d.key === 'layouts') { refreshLayouts(); return; }
+  if (d.key === 'pultLayouts' || d.key === 'piLayout') { loadPiLayout().then(() => { if (PULT) { st.pageId = null; buildPads(); } }); return; }
   scheduleReload();
 });
 api.on('engine.state', (d) => {

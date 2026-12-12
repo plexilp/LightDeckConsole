@@ -29,7 +29,7 @@ export function mountUpdate(ctx) {
       <p class="muted small">Das Gerät lädt die neue Fassung und startet LightDeck neu (einige Minuten). Das Licht geht dabei kurz aus.</p>`;
     else if (state.available && state.mode === 'download') action = `<a class="btnlink primary" href="${esc(state.download)}">⤓ Neuen Installer herunterladen</a>
       <p class="muted small">Installer starten, er ersetzt die alte Fassung. Projekte und Einstellungen bleiben erhalten.</p>`;
-    else if (state.available) action = '<p class="muted small">Auf diesem Gerät ist kein Update-Weg eingerichtet – siehe Hilfe (Raspberry Pi: <code>lightdeck-update</code>; Server: Webhook in Portainer).</p>';
+    else if (state.available) action = '<p class="muted small">Auf diesem Gerät ist kein Update-Weg eingerichtet – siehe Hilfe (Raspberry Pi: <code>lightdeck update</code>; Server: Webhook in Portainer).</p>';
     else if (cur.channel === 'dev') action = '<p class="muted small">Diese Fassung ist selbst gebaut – Updates kommen über Git.</p>';
     else if (lat) action = '<p>✓ Das ist die neueste Fassung.</p>';
     $('#upBody').innerHTML = `<table class="kv">

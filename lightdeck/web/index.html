@@ -54,6 +54,7 @@
       <small class="mhead">Teilen &amp; Hilfe</small>
       <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR-Code) …</button>
       <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
+      <button data-m="pilayout" data-role="technician" title="Das Pult am Bildschirm des Pi (Vollbild) zeigt nur die Kacheln der freigegebenen Layouts – ohne Bühne und Bearbeiten; bei mehreren oben zum Umschalten">🖥 Fürs Pult freigeben</button>
       <button data-m="print">🖨 Drucken / PDF (Patchliste, Abläufe) …</button>
       <button data-m="first" data-role="technician">✓ Erste Schritte …</button>
       <button data-m="assist" data-role="technician">🪄 Assistenten …</button>
@@ -119,6 +120,7 @@
           <div class="qrow"><label>Helligkeit <input type="range" id="qLevel" min="0" max="255" value="255"><b id="qLevelVal">100 %</b></label>
             <button id="qRelease" title="Die Gruppe wieder den Szenen überlassen">Freigeben</button><button id="qReleaseAll" title="Alle Gruppen-Farben, Mischpult und Helligkeits-Fader freigeben">Alles freigeben</button></div>
         </div>
+        <nav id="pultBar" class="pultbar" hidden aria-label="Layout wählen"></nav>
         <nav id="pageBar" class="pagebar" hidden></nav>
         <div id="pads" class="pads"></div>
       </div>

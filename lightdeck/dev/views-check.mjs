@@ -20,7 +20,8 @@ const sleep = (t) => new Promise((r) => setTimeout(r, t));
 const results = [], errors = [];
 const ok = (name, cond, info = '') => results.push(`${cond ? '✔' : '✘'} ${name}${info ? ' – ' + info : ''}`);
 
-const VIEWS = [
+// eigene Größen: LDC_VIEWS="pi7:800x480:touch,pi7b:1024x600:touch" (touch = Touch-Gerät)
+const VIEWS = process.env.LDC_VIEWS ? process.env.LDC_VIEWS.split(',').map((v) => { const [n, wh, t] = v.split(':'); const [w, h] = wh.split('x').map(Number); return [n, { width: w, height: h, isMobile: t === 'touch', hasTouch: t === 'touch' }]; }) : [
   ['handy', { width: 390, height: 844, isMobile: true, hasTouch: true }],
   ['tablet-hoch', { width: 810, height: 1080, isMobile: true, hasTouch: true }],
   ['tablet-quer', { width: 1080, height: 810, isMobile: true, hasTouch: true }],

@@ -2478,6 +2478,60 @@ await step('Raumbild: Höhe am Griff ziehen (je Bereich gemerkt, Doppeltipp zur�
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Pult am Pi-Bildschirm (?kiosk=pi): nur Kacheln, keine Bühne, kein Bearbeiten; mehrere Layouts per ☰ freigeben, oben umschalten', async () => {
+  await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'pultLayouts', value: [] }));
+  // zwei Layouts, eins davon mit Raumbild-Element
+  await page.evaluate(async () => {
+    const fns = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 3).map((f) => f.id);
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => !['lyP1', 'lyP2'].includes(l.id));
+    layouts.push({ id: 'lyP1', name: 'Pult eins', pages: [{ id: 'pgP1', name: 'A', items: [{ id: 'p1S', type: 'stage', size: 'b' }, { id: 'p1F', type: 'fn', fn: fns[0], label: '', color: '', size: 's', action: 'default' }] }] });
+    layouts.push({ id: 'lyP2', name: 'Pult zwei', pages: [{ id: 'pgP2', name: 'B', items: fns.map((id, i) => ({ id: 'p2F' + i, type: 'fn', fn: id, label: '', color: '', size: 's', action: 'default' })) }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  });
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyP1'), { timeout: T(8000) });
+  const release = async (id) => {   // Layout wählen und per ☰ „Fürs Pult freigeben“ bzw. „Vom Pult entfernen“
+    await page.bringToFront();   // Klicks auf eine Seite im Hintergrund hängen
+    await page.select('#layoutSel', id);
+    await clickNow('#tMenu'); await clickNow('#menu button[data-m="pilayout"]');
+  };
+  const pultList = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'pultLayouts' }).then((r) => (r.value || []).join()));
+  await release('lyP1');
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'pultLayouts' }).then((r) => (r.value || []).join() === 'lyP1'), { timeout: T(5000), polling: 300 });
+  assert.match(await page.$eval('#menu button[data-m="pilayout"]', (b) => b.textContent), /Vom Pult entfernen/, 'Menü zeigt den Zustand');
+  // das Pult (eigene Seite, kleiner Bildschirm wie am Pi)
+  const pult = await browser.newPage();
+  await pult.setViewport({ width: 800, height: 480, deviceScaleFactor: 1 });
+  await pult.goto(BASE + '/app/?kiosk=pi');
+  await pult.waitForFunction(() => window.ldc?.api.connected && document.querySelector('#pads .pad[data-item="p1F"]'), { timeout: T(15000) });
+  const v = await pult.evaluate(() => ({ stage: !!document.querySelector('#stageBox')?.offsetParent, wstage: !!document.querySelector('#pads .wstage')?.offsetParent, grip: !!document.querySelector('#stageGrip')?.offsetParent,
+    edit: !!document.querySelector('#tEdit')?.offsetParent, menu: !!document.querySelector('#tMenu')?.offsetParent, areas: !!document.querySelector('#areas')?.offsetParent,
+    bar: !document.querySelector('#pultBar').hidden, master: !!document.querySelector('#bBlackout')?.offsetParent && !!document.querySelector('#bStop')?.offsetParent }));
+  assert.deepStrictEqual(v, { stage: false, wstage: false, grip: false, edit: false, menu: false, areas: false, bar: false, master: true }, JSON.stringify(v));
+  // Rechtsklick/lange drücken: nur Schalten, nichts bearbeiten
+  const r = await (await pult.$('#pads .pad[data-item="p1F"]')).boundingBox();
+  await pult.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { button: 'right' }); await sleep(300);
+  assert.deepStrictEqual(await pult.$$eval('#ctxMenu:not([hidden]) [data-ctx]', (l) => l.map((b) => b.dataset.ctx)), ['play'], 'Menü nur „Ein-/Ausschalten“');
+  await pult.keyboard.press('Escape');
+  // zweites Layout freigeben → am Pult erscheint oben die Auswahl, Umschalten zeigt dessen Kacheln
+  await release('lyP2');
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'pultLayouts' }).then((r2) => (r2.value || []).join() === 'lyP1,lyP2'), { timeout: T(5000), polling: 300 });
+  await pult.bringToFront();
+  await pult.waitForFunction(() => document.querySelectorAll('#pultBar button[data-pult]').length === 2, { timeout: T(8000) });
+  await pult.evaluate(() => document.querySelector('#pultBar button[data-pult="lyP2"]').click());
+  await pult.waitForFunction(() => document.querySelectorAll('#pads .pad[data-item^="p2F"]').length === 3 && document.querySelector('#pultBar button.on')?.dataset.pult === 'lyP2', { timeout: T(5000) });
+  // wieder entfernen → Pult zeigt das verbleibende, ohne Auswahl
+  await release('lyP2');
+  await pult.bringToFront();
+  await pult.waitForFunction(() => document.querySelector('#pads .pad[data-item="p1F"]') && document.querySelector('#pultBar').hidden, { timeout: T(8000) });
+  assert.strictEqual(await pultList(), 'lyP1');
+  await pult.close();
+  await page.bringToFront();
+  await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'pultLayouts', value: null }));
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen', async () => {
   const nFx = await page.evaluate(() => window.ldc.st.show.fixtures.length);
   await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');

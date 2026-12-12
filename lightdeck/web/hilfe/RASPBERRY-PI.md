@@ -62,7 +62,8 @@ nicht, das geht im Browser. VNC lohnt sich, um am Pi etwas einzustellen (WLAN, B
 **Am Pi einschalten** (falls bei der Installation nicht schon mit „ja“ beantwortet):
 
 ```sh
-lightdeck-update --vnc
+lightdeck vnc an
+sudo reboot
 ```
 
 Alternativ von Hand: `sudo raspi-config` → *Interface Options* → *VNC* → *Yes*.
@@ -76,7 +77,7 @@ Alternativ von Hand: `sudo raspi-config` → *Interface Options* → *VNC* → *
 4. Der Bildschirm des Pi erscheint, bei laufendem Vollbild mit LightDeck. **Vollbild verlassen:** `Alt+F4`.
 
 **Wenn es nicht klappt:**
-- „Verbindung abgelehnt“: VNC läuft nicht. Am Pi `lightdeck-update --vnc` ausführen, danach `sudo reboot`.
+- „Verbindung abgelehnt“: VNC läuft nicht. Am Pi `lightdeck vnc an` ausführen, danach `sudo reboot`.
 - Prüfen, ob VNC läuft: `ss -ltn | grep 5900`. Eine Zeile mit `:5900` heißt: VNC wartet auf Verbindungen.
 - Schwarzes oder winziges Bild bei einem Pi **ohne** angeschlossenen Bildschirm: `sudo raspi-config` → *Display Options* →
   *VNC Resolution* → z. B. 1920x1080, dann neu starten.
@@ -91,7 +92,7 @@ Voraussetzung ist „Raspberry Pi OS (64-bit)“ **mit Desktop**.
 
 1. Am Pi einschalten (bei der Erstinstallation wird danach gefragt):
    ```sh
-   lightdeck-update --vnc-browser
+   lightdeck vnc-browser an
    sudo reboot
    ```
 2. Im Browser öffnen: **`https://lichtpult.local:6080`**. Achtung: **https**, nicht http.
@@ -100,26 +101,52 @@ Voraussetzung ist „Raspberry Pi OS (64-bit)“ **mit Desktop**.
 4. Benutzername und Passwort **des Pi** eingeben. Dann erscheint der Desktop.
 
 Warum https: Die VNC-Verschlüsselung von Raspberry Pi OS braucht im Browser Funktionen, die es nur über https gibt.
-Abschalten: `lightdeck-update --kein-vnc-browser`.
+Abschalten: `lightdeck vnc-browser aus`.
 
-## 5. Aktualisieren
+> **Bekanntes Problem:** Mit der Standard-Einstellung von Raspberry Pi OS (wayvnc) kann es sein, dass der Browser die Anmeldung ablehnt
+> („Failed to connect to server“, in der Konsole „Unsupported security types (types: 262)“). Bis das gelöst ist: den
+> **RealVNC Viewer** nehmen (Abschnitt 4), der klappt mit derselben Einstellung.
 
-```sh
-ssh licht@lichtpult.local
-lightdeck-update
-```
+## 5. Der Befehl `lightdeck` – alles am Pi
 
-Das holt die neueste getestete Fassung und startet LightDeck neu. Projekte und Einstellungen bleiben erhalten.
-Einstellungen der Installation ändern, z. B.:
+Per `ssh` auf den Pi (z. B. `ssh licht@lichtpult.local`), dann – **ohne sudo**, der Befehl fragt selbst, wenn nötig:
 
 ```sh
-lightdeck-update --kiosk          # Vollbild am Display einschalten   (--kein-kiosk: aus)
-lightdeck-update --vnc            # VNC einschalten
-lightdeck-update --vnc-browser    # Bildschirm des Pi im Browser (https://lichtpult.local:6080)
-lightdeck-update --bildschirm-aus # Bildschirm bei Nichtbenutzung abschalten (--bildschirm-an: immer an)
-lightdeck-update --auto-update    # jede Nacht aktualisieren (--kein-auto-update: aus)
-lightdeck-update --stabil         # nur freigegebene Fassungen (--entwicklung: neuester getesteter Stand)
+lightdeck hilfe               # alle Befehle anzeigen
+lightdeck status              # läuft LightDeck? Fassung, Adressen, Einstellungen
+lightdeck adresse             # Adressen für Handy, Tablet und PC
+lightdeck version
+
+lightdeck start | stopp | neustart
+lightdeck autostart an|aus    # mit dem Pi starten
+lightdeck protokoll           # Protokoll live (Strg+C beendet)
+
+lightdeck update              # neueste Fassung holen – Projekte und Einstellungen bleiben
+lightdeck fassung stabil      # künftig nur freigegebene Fassungen (… entwicklung: neuester getesteter Stand)
+
+lightdeck pult an|aus         # Bildschirm am Pi zeigt das Pult im Vollbild (nur Kacheln, ohne Bühne und Bearbeiten)
+lightdeck pult neu            # Pult auf dem Bildschirm neu öffnen (z. B. nach Alt+F4)
+lightdeck bildschirm-aus an|aus   # Bildschirm nach 10 Minuten ohne Bedienung abschalten
+lightdeck vnc an|aus          # VNC (Abschnitt 4)
+lightdeck vnc-browser an|aus  # Bildschirm des Pi im Browser (Abschnitt 4b)
+lightdeck auto-update an|aus  # jede Nacht um 3:30 aktualisieren
+lightdeck einstellungen       # gespeicherte Einstellungen
+
+lightdeck deinstallieren          # LightDeck entfernen, Projekte bleiben erhalten
+lightdeck deinstallieren --alles  # zusätzlich Projekte und Einstellungen löschen (vorher sichern!)
 ```
+
+Nach `pult` oder `vnc` einmal neu starten: `sudo reboot`.
+
+**Was das Pult zeigt:** nur die Kacheln – ohne Bühne, Bearbeiten und Menü. Welche Layouts, legt man in der App fest: Layout wählen,
+dann ☰ › „🖥 Fürs Pult freigeben“ (noch einmal: „Vom Pult entfernen“). Sind mehrere freigegeben, schaltet man am Pult oben zwischen ihnen um.
+Ohne Freigabe zeigt das Pult das erste eigene Layout.
+
+**Symbole auf dem Desktop des Pi** (bei Pi mit Desktop, einmal angelegt): *LightDeck Console* (App im Fenster), *LightDeck Pult*
+(Vollbild), *LightDeck Befehle* (Status und Befehlsübersicht im Terminal), *LightDeck Update*, *LightDeck neu starten*.
+Gelöschte kommen beim Update nicht wieder; neu anlegen mit `lightdeck desktop-symbole`.
+
+Aktualisieren geht auch in der App: ☰ › Update. Der ältere Befehl `lightdeck-update` (mit Optionen wie `--kiosk`) funktioniert weiterhin.
 
 ## 6. Lampen anschließen
 
@@ -138,7 +165,8 @@ lightdeck-update --stabil         # nur freigegebene Fassungen (--entwicklung: n
 
 ## Wenn etwas nicht geht
 
-- Läuft der Dienst? `systemctl status lightdeck-console@$USER`
-- Protokoll ansehen: `journalctl -u lightdeck-console@$USER -n 100`
-- Neu starten: `sudo systemctl restart lightdeck-console@$USER`, oder in LightDeck unter ☰ › „Protokoll & Neustart“.
-- `lichtpult.local` nicht erreichbar: IP-Adresse des Pi im Router nachsehen, oder am Pi `hostname -I`.
+- Läuft LightDeck? `lightdeck status`
+- Protokoll ansehen: `lightdeck protokoll`
+- Neu starten: `lightdeck neustart`, oder in LightDeck unter ☰ › „Protokoll & Neustart“.
+- Pult am Bildschirm weg (nur Hintergrundbild zu sehen): `lightdeck pult neu`
+- `lichtpult.local` nicht erreichbar: IP-Adresse des Pi im Router nachsehen, oder am Pi `lightdeck adresse`.

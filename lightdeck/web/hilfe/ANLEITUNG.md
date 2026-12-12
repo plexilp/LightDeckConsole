@@ -60,6 +60,12 @@ Ein Tipp auf das Farbfeld ganz rechts öffnet die **große Farbauswahl** mit „
 - **Fader „Helligkeit (Dimmer) von Lampen/Gruppen“:** regelt den Dimmer zusätzlich zur Farbe der Szene – damit Farben leuchten.
 - **Raumbild:** die Bühne (3D-Ansicht) als Kachel – Breite und Höhe wie bei jeder Kachel an der Ecke ziehen. Steht es auf der Seite, verschwindet das große Raumbild oben.
 
+### Pult am Bildschirm des Pi
+
+Der kleine Bildschirm am Pi zeigt im Vollbild nur Kacheln, Master, Blackout und Alles aus – ohne Bühne, Bearbeiten und Menü.
+Welche Layouts: Layout wählen, dann ☰ › **„🖥 Fürs Pult freigeben“**. Sind mehrere freigegeben, schaltet man am Pult oben um.
+Einschalten am Pi: `lightdeck pult an` (siehe [Anleitung Raspberry Pi](RASPBERRY-PI.md)).
+
 ### Raumbild oben: Höhe und ein/aus
 
 Unter dem Raumbild ist ein **Griff** (kleiner Balken): ziehen ändert die Höhe, je Bereich (Bedienen, Ablauf, Live …) und Gerät gemerkt;
@@ -269,8 +275,8 @@ Live › Übersteuert › „Mischpult der QLC+-Oberfläche (Simple Desk)“ fre
 
 ## Wenn etwas nicht geht
 
-- Protokoll: `journalctl -u lightdeck-console@pi -f`
-- Neustart: `sudo systemctl restart lightdeck-console@pi`
+- Am Pi (per ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – alle Befehle: `lightdeck hilfe`
+  (siehe [Anleitung Raspberry Pi](RASPBERRY-PI.md), Abschnitt 5)
 - Port belegt? Läuft noch ein anderes QLC+ (`pgrep -a qlcplus`)?
 - Anmeldung gesperrt nach mehreren Fehlversuchen: kurz warten (die Sperre wächst bis 15 Minuten).
 
@@ -302,7 +308,7 @@ curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwick
 ```
 
 Das lädt die fertigen Pakete (es wird nichts kompiliert), richtet den Dienst ein und zeigt das erste Passwort.
-Aktualisieren später mit `lightdeck-update`. Ein vorhandenes QLC+ 5 wird ersetzt, QLC+ 4 bleibt unberührt.
+Aktualisieren später mit `lightdeck update` (alle Befehle: `lightdeck hilfe`). Ein vorhandenes QLC+ 5 wird ersetzt, QLC+ 4 bleibt unberührt.
 
 ## Installieren unter Windows (64 Bit)
 
