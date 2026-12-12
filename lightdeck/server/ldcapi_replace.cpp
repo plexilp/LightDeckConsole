@@ -125,7 +125,7 @@ uchar shutterOpenValue(const QLCChannel *c)
 
 /** neue Werte einer Szene bzw. eines Sequenz-Schritts für diese Lampe */
 QList<SceneValue> remapValues(quint32 id, const QList<SceneValue> &old, const QList<ChInfo> &src, const QList<ChInfo> &tgt,
-                              const QHash<int, int> &map)
+                              const QHash<int, int> &map, bool byIndex)
 {
     QList<SceneValue> out;
     bool anyLight = false;
@@ -135,12 +135,12 @@ QList<SceneValue> remapValues(quint32 id, const QList<SceneValue> &old, const QL
     {
         if (v.fxi != id)
             continue;
-        if (v.value > 0 && int(v.channel) < src.size() && src.at(int(v.channel)).ch
+        if (!byIndex && v.value > 0 && int(v.channel) < src.size() && src.at(int(v.channel)).ch
             && src.at(int(v.channel)).ch->group() == QLCChannel::Intensity)
-            anyLight = true;
+            anyLight = true;   // nach Kanalnummer: Werte genau übernehmen, nichts ergänzen
         if (map.contains(int(v.channel)))
             vals.insert(map.value(int(v.channel)), qMax(vals.value(map.value(int(v.channel))), v.value));
-        else if (int(v.channel) < src.size() && isDimmer(src.at(int(v.channel)).ch))
+        else if (!byIndex && int(v.channel) < src.size() && isDimmer(src.at(int(v.channel)).ch))
             srcDimmer = qMax(srcDimmer, int(v.value));
     }
     bool tgtHasDimmer = false;
@@ -344,7 +344,28 @@ QJsonValue LdcApi::dispatchReplace(const QString &method, const QJsonObject &par
         return fail("invalid", "Das ist schon dieser Gerätetyp und Modus");
 
     const QList<ChInfo> src = channelsOf(fx->fixtureMode()), tgt = channelsOf(mode);
-    const QHash<int, int> map = mapChannels(src, tgt);
+    // Zuordnung: nach Bedeutung (Rot → Rot) oder nach Kanalnummer (1 → 1). Ohne Angabe: nach Kanalnummer, wenn die alte Lampe
+    // keine echte Kanalbedeutung hat (Generic Dimmer bzw. lauter gleiche Dimmer-Kanäle, z. B. „Generic · 10 Channel“)
+    bool allDimmers = src.size() > 1;
+    for (const ChInfo &c : src)
+        allDimmers = allDimmers && isDimmer(c.ch);
+    const bool srcGeneric = fx->fixtureDef() && fx->fixtureDef()->manufacturer() == KXMLFixtureGeneric && fx->fixtureDef()->model() == KXMLFixtureGeneric;
+    const QString mapping = params.value("mapping").toString() == "index" || params.value("mapping").toString() == "meaning"
+                            ? params.value("mapping").toString() : ((srcGeneric || allDimmers) ? QStringLiteral("index") : QStringLiteral("meaning"));
+    const bool byIndex = mapping == "index";
+    QHash<int, int> map;
+    if (byIndex)
+        for (int i = 0; i < src.size() && i < tgt.size(); i++)
+            map.insert(i, i);
+    else
+        map = mapChannels(src, tgt);
+    // mehrere alte Kanäle auf einem neuen (Werte würden zusammengelegt)
+    QHash<int, int> perTarget;
+    for (int t : map)
+        perTarget[t]++;
+    int manyToOne = 0;
+    for (int n : perTarget)
+        manyToOne += n > 1 ? n - 1 : 0;
     const quint32 newChannels = quint32(tgt.size());
     qint64 addr = params.contains("address") ? params.value("address").toInteger(-1) - 1 : qint64(fx->address());
     if (addr < 0 || addr + newChannels > 512)
@@ -383,6 +404,8 @@ QJsonValue LdcApi::dispatchReplace(const QString &method, const QJsonObject &par
     {
         if (map.contains(s))
             mapped.append(QJsonObject{ { "from", chName(src, s) }, { "to", chName(tgt, map.value(s)) }, { "fromIndex", s }, { "toIndex", map.value(s) } });
+        else if (byIndex && usedSrc.contains(s))
+            dropped.append(QJsonObject{ { "name", chName(src, s) }, { "index", s }, { "note", QStringLiteral("die neue Lampe hat weniger Kanäle") } });
         else if (usedSrc.contains(s))
             dropped.append(QJsonObject{ { "name", chName(src, s) }, { "index", s },
                                         { "note", isDimmer(src.at(s).ch) ? QStringLiteral("wird in die Farben eingerechnet") : QString() } });
@@ -390,7 +413,7 @@ QJsonValue LdcApi::dispatchReplace(const QString &method, const QJsonObject &par
     QSet<int> mappedT;
     for (int t : map)
         mappedT.insert(t);
-    for (int t = 0; t < tgt.size(); t++)
+    for (int t = 0; t < tgt.size() && !byIndex; t++)
         if (!mappedT.contains(t) && tgt.at(t).ch && (isDimmer(tgt.at(t).ch) || (tgt.at(t).ch->group() == QLCChannel::Shutter && shutterOpenValue(tgt.at(t).ch) > 0)))
             filled.append(QJsonObject{ { "name", chName(tgt, t) }, { "index", t } });
     const int newHeads = qMax(1, mode->heads().size());
@@ -428,6 +451,7 @@ QJsonValue LdcApi::dispatchReplace(const QString &method, const QJsonObject &par
                               { "to", QJsonObject{ { "manufacturer", def->manufacturer() }, { "model", generic ? QStringLiteral("Generic Dimmer") : def->model() },
                                                    { "mode", mode->name() }, { "channels", qint64(newChannels) } } },
                               { "mapped", mapped }, { "dropped", dropped }, { "filled", filled },
+                              { "mapping", mapping }, { "manyToOne", manyToOne },
                               { "scenes", scenes }, { "sequences", sequences }, { "efx", efxWarn }, { "groups", groupWarn },
                               { "running", running }, { "address", addr + 1 }, { "conflicts", conflicts },
                               { "suggestAddress", suggest } };
@@ -500,7 +524,7 @@ QJsonValue LdcApi::dispatchReplace(const QString &method, const QJsonObject &par
         Scene *s = qobject_cast<Scene *>(f);
         if (!u.scenes.contains(s->id()))
             continue;
-        const QList<SceneValue> next = remapValues(id, u.scenes.value(s->id()), src, tgt, map);
+        const QList<SceneValue> next = remapValues(id, u.scenes.value(s->id()), src, tgt, map, byIndex);
         for (const SceneValue &v : s->values())
             if (v.fxi == id)
                 s->unsetValue(id, v.channel);
@@ -521,7 +545,7 @@ QJsonValue LdcApi::dispatchReplace(const QString &method, const QJsonObject &par
             for (const SceneValue &v : cs->values)
                 if (v.fxi != id)
                     vals.append(v);
-            vals.append(remapValues(id, cs->values, src, tgt, map));
+            vals.append(remapValues(id, cs->values, src, tgt, map, byIndex));
             std::sort(vals.begin(), vals.end());
             cs->values = vals;
         }

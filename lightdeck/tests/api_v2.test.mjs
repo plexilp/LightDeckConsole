@@ -1559,6 +1559,18 @@ await step('Gerät ersetzen: Generic RGBW → Modell mit Dimmer (Szenen umgerech
   await a.call('function.delete', { id: sc.id });
   await a.call('group.delete', { id: grp.id });
   await a.call('fixture.remove', { id: nb.id }); await a.call('fixture.remove', { id: fx.id });
+  // „Generic“-Dimmerpack (lauter gleiche Dimmer-Kanäle): Zuordnung nach Kanalnummer voreingestellt, Werte bleiben genau
+  const gd = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Dimmerpack', universe: 1, address: 320, channels: 4 })).result.fixtures[0];
+  const sg = (await a.call('scene.create', { name: 'Dimmerpack-Szene', values: [0, 1, 2, 3].map((c) => ({ fixture: gd.id, channel: c, value: 50 + c * 40 })) })).result;
+  const to = { id: gd.id, manufacturer: 'Generic', model: 'Generic RGBW', mode: 'RGBW Dimmer' };
+  const auto = (await a.call('fixture.replace', { ...to, dryRun: true })).result;
+  assert.strictEqual(auto.mapping, 'index', 'Generic → nach Kanalnummer');
+  assert.deepStrictEqual(auto.mapped.map((m) => [m.fromIndex, m.toIndex]), [[0, 0], [1, 1], [2, 2], [3, 3]]);
+  const mean = (await a.call('fixture.replace', { ...to, dryRun: true, mapping: 'meaning' })).result;
+  assert.ok(mean.mapping === 'meaning' && mean.manyToOne === 3, 'nach Bedeutung: alle 4 auf den Dimmer → Warnung: ' + JSON.stringify(mean));
+  await a.call('fixture.replace', to);
+  assert.deepStrictEqual((await a.call('scene.get', { id: sg.id })).result.values.filter((v) => v.fixture === gd.id).map((v) => [v.channel, v.value]), [[0, 50], [1, 90], [2, 130], [3, 170]], 'Werte je Kanalnummer');
+  await a.call('function.delete', { id: sg.id }); await a.call('fixture.remove', { id: gd.id });
 });
 
 await step('Gastzugang abschaltbar', async () => {

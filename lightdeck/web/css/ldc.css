@@ -1231,3 +1231,4 @@ body.pult #pads { grid-auto-rows: 24px; }
 .pultbar[hidden] { display: none; }
 .pultbar button { flex: 0 0 auto; min-height: 40px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 600; }
 .pultbar button.on { border-color: var(--accent); background: #2a2210; color: var(--accent); }
+.frpreview .frlist label.chk.inline { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 2px 12px 2px 0; color: var(--text); font-size: 13px; min-height: 32px; }
