@@ -58,6 +58,12 @@ Ein Tipp auf das Farbfeld ganz rechts öffnet die **große Farbauswahl** mit „
   **Blackout/Alles aus**, **Master/Submaster**, **Licht nach Musik**, **Tempo** (im Takt tippen oder BPM einstellen – verknüpfte Abläufe,
   RGB-Muster und Bewegungen laufen mit).
 - **Fader „Helligkeit (Dimmer) von Lampen/Gruppen“:** regelt den Dimmer zusätzlich zur Farbe der Szene – damit Farben leuchten.
+- **Raumbild:** die Bühne (3D-Ansicht) als Kachel – Breite und Höhe wie bei jeder Kachel an der Ecke ziehen. Steht es auf der Seite, verschwindet das große Raumbild oben.
+
+### Raumbild oben: Höhe und ein/aus
+
+Unter dem Raumbild ist ein **Griff** (kleiner Balken): ziehen ändert die Höhe, je Bereich (Bedienen, Ablauf, Live …) und Gerät gemerkt;
+**Doppeltipp** setzt sie zurück. „▭ Bühne“ in der Werkzeugleiste blendet es ganz aus. Platz sparen am Tablet: Raumbild als Kachel ins Layout setzen.
 
 ## Ablauf (ab Bediener)
 
@@ -242,6 +248,11 @@ Einrichten › Geräte › **⇄** in der Zeile – die Szenen werden umgerechne
 ### Etwas wurde aus Versehen geändert
 
 ☰ › **Rückgängig** (für Szenen, Geräte, Gruppen …), im Layout-Editor ↶. Ältere Stände: ☰ › Projekte (Versionen) oder die automatische Sicherung.
+
+### Vollbild geht auf dem iPad/iPhone nicht
+
+Apple erlaubt Webseiten kein Vollbild. Stattdessen: Teilen-Knopf ⬆︎ › **„Zum Home-Bildschirm“** – dann startet LightDeck über das neue Symbol
+wie eine App ohne Adressleiste (der ⛶-Knopf erklärt das auch). Auf Android und am PC geht ⛶ direkt.
 
 ### Das Mikrofon geht nicht
 

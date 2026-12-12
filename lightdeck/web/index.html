@@ -3,7 +3,7 @@
 <!-- LightDeck Console – Bedienen & Live. Grundlage: DMX Live aus dem DMX Simulator (MIT), angepasst für API v2. -->
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
   <meta name="theme-color" content="#07080b">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -11,6 +11,9 @@
   <title>LightDeck Console</title>
   <link rel="stylesheet" href="css/live.css">
   <link rel="stylesheet" href="css/ldc.css">
+  <link rel="manifest" href="manifest.webmanifest">
+  <link rel="apple-touch-icon" href="icon-180.png">
+  <meta name="apple-mobile-web-app-title" content="LightDeck">
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'><circle cx='16' cy='16' r='12' fill='%23ffb000'/></svg>">
 </head>
 <body>
@@ -108,7 +111,7 @@
 
   <main>
     <section class="left">
-      <div id="stageBox" class="stagebox"><canvas id="stage"></canvas></div>
+      <div id="stageHome" class="stagehome"><div id="stageBox" class="stagebox"><canvas id="stage"></canvas></div><div id="stageGrip" class="stagegrip" role="separator" aria-orientation="horizontal" aria-label="Höhe des Raumbilds" title="Ziehen: Höhe des Raumbilds · Doppeltipp: zurücksetzen"><i></i></div></div>
       <div id="areaPlay" class="area play">
         <div id="quick" class="quick" hidden>
           <div class="qgroups" id="qGroups"></div>
@@ -511,6 +514,17 @@
     </form>
   </dialog>
 
+  <dialog id="dlgFull">
+    <form method="dialog">
+      <h2>⛶ Vollbild</h2>
+      <p>Auf iPad und iPhone dürfen Webseiten kein Vollbild öffnen. So läuft LightDeck trotzdem <b>ohne Adressleiste</b>, wie eine App:</p>
+      <ol><li>Teilen-Knopf <b>⬆︎</b> (oben in der Adressleiste bzw. unten in Safari) antippen.</li>
+        <li><b>„Zum Home-Bildschirm“</b> wählen und „Hinzufügen“.</li>
+        <li>LightDeck ab jetzt über das neue Symbol auf dem Home-Bildschirm starten.</li></ol>
+      <p class="small muted">Geht in Safari, in Chrome ab iOS 16.4 ebenso. Die Anmeldung muss dort einmal neu gemacht werden.</p>
+      <div class="row end"><button value="ok" class="primary">Verstanden</button></div>
+    </form>
+  </dialog>
   <dialog id="dlgWidgetAdd">
     <form method="dialog">
       <h2>Element hinzufügen</h2>

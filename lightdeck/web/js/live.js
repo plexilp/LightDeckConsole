@@ -439,6 +439,10 @@ function renderLayoutBar() {
 // z. B. Farbe im RGB-Muster oder Tempo – der Server meldet dann „Funktion geändert“ und die Show wird neu geladen)
 let padsSig = '';
 function buildPads() {
+  parkStage();   // liegt das Raumbild in einem Element, vor dem Neuzeichnen zurückholen (sonst ginge es mit unter)
+  try { buildPadsInner(); } finally { placeStage(); }
+}
+function buildPadsInner() {
   if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
   renderLayoutBar();
   const box = $('#pads');
@@ -1388,7 +1392,17 @@ ctxMenu.addEventListener('click', async (e) => {
   }
   if (k === 'own') { $('#tEdit')?.click(); }
 });
-$('#tFull').onclick = () => (document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.());
+// Vollbild: wo der Browser es nicht kann (iPad/iPhone), erklären, wie LightDeck als App ohne Adressleiste läuft
+$('#tFull').onclick = async () => {
+  const de = document.documentElement;
+  if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
+  const req = de.requestFullscreen || de.webkitRequestFullscreen;
+  if (req) { try { await req.call(de); if (document.fullscreenElement || document.webkitFullscreenElement) return; } catch { /* nicht erlaubt */ } }
+  if (navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) { banner('LightDeck läuft schon als App ohne Adressleiste.'); setTimeout(() => banner(''), 3000); return; }
+  $('#dlgFull').showModal();
+};
+// Drehen (Hoch-/Querformat): Raumbild an die neue Größe anpassen
+addEventListener('orientationchange', () => setTimeout(() => { placeStage(); resizeStage(); }, 350));
 let wakeLock = null;
 async function wake() { try { if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (_) { /* nicht unterstützt */ } }
 
@@ -1402,7 +1416,52 @@ function toggleStage() {
   if (phone()) st.prefs.stagePhone = !stageOn(); else if (setupNarrow()) st.prefs.stageSetup = !stageOn(); else st.prefs.stage = !st.prefs.stage;
   localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage();
 }
-function applyStage() { $('#stageBox').hidden = !stageOn(); $('#tStage').classList.toggle('on', stageOn()); }
+function applyStage() { $('#tStage').classList.toggle('on', stageOn()); placeStage(); }
+// Raumbild: oben (Höhe am Griff ziehbar, je Bereich gemerkt) oder als Element „Raumbild“ im Layout (Größe wie jede Kachel)
+function resizeStage() { try { stage.resize?.(); } catch { /* Raumbild noch nicht angelegt */ } }
+function parkStage() {
+  const box = $('#stageBox');
+  if (box && box.parentElement !== $('#stageHome')) $('#stageHome').insertBefore(box, $('#stageGrip'));
+}
+function placeStage() {
+  const box = $('#stageBox'); if (!box) return;
+  const host = st.area === 'play' ? document.querySelector('#pads [data-stagehost]') : null;
+  if (host) {
+    if (box.parentElement !== host) host.appendChild(box);
+    box.hidden = false; box.classList.add('inwidget'); box.style.height = '';
+    $('#stageGrip').hidden = true;
+  } else {
+    parkStage();
+    box.classList.remove('inwidget');
+    box.hidden = !stageOn();
+    const h = st.prefs.stageH?.[st.area];
+    box.style.height = h ? Math.max(80, Math.min(Math.round(innerHeight * 0.8), h)) + 'px' : '';
+    $('#stageGrip').hidden = box.hidden;
+  }
+  resizeStage();
+}
+// Griff unter dem Raumbild: ziehen ändert die Höhe, Doppeltipp setzt sie zurück
+{
+  const grip = $('#stageGrip');
+  let drag = null;
+  grip.addEventListener('pointerdown', (e) => {
+    e.preventDefault(); grip.setPointerCapture?.(e.pointerId);
+    drag = { y: e.clientY, h: $('#stageBox').getBoundingClientRect().height };
+    grip.classList.add('on');
+  });
+  grip.addEventListener('pointermove', (e) => {
+    if (!drag) return;
+    const h = Math.max(80, Math.min(Math.round(innerHeight * 0.8), Math.round(drag.h + e.clientY - drag.y)));
+    $('#stageBox').style.height = h + 'px'; drag.cur = h; resizeStage();
+  });
+  const end = () => {
+    if (!drag) return;
+    if (drag.cur) { st.prefs.stageH = { ...(st.prefs.stageH || {}), [st.area]: drag.cur }; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); }
+    drag = null; grip.classList.remove('on');
+  };
+  grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
+  grip.addEventListener('dblclick', () => { if (st.prefs.stageH) { delete st.prefs.stageH[st.area]; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); } placeStage(); });
+}
 $('#tStage').onclick = toggleStage;
 
 // ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live

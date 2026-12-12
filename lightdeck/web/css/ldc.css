@@ -1194,3 +1194,29 @@ dialog.lampdlg .lampbody { max-height: 60vh; overflow-y: auto; }
 .helpdoc[data-empty]:not([data-empty=""])::after { content: attr(data-empty); display: block; color: var(--muted); padding: 12px; }
 .helpdoc details.hsec > summary > *, .helpdoc details.hsub > summary > * { margin: 0; }
 .helpdoc details.hsec, .helpdoc details.hsub { color: var(--text); }
+/* Raumbild: Griff zum Ändern der Höhe; als Layout-Element „Raumbild“ füllt es die Kachel */
+.stagehome { display: contents; }
+.stagegrip { flex-shrink: 0; height: 18px; margin: -4px 0 2px; display: flex; align-items: center; justify-content: center; cursor: ns-resize; touch-action: none; }
+.stagegrip[hidden] { display: none; }
+.stagegrip i { width: 56px; height: 5px; border-radius: 999px; background: #3a4356; transition: background .15s, width .15s; }
+.stagegrip:hover i, .stagegrip.on i { background: var(--accent); width: 90px; }
+@media (pointer: coarse) { .stagegrip { height: 26px; } .stagegrip i { height: 6px; width: 70px; } }
+.pad.wstage { padding: 0; overflow: hidden; }
+.pad.wstage .wstagehost { position: absolute; inset: 0; }
+.wstagehost .stagebox, body .wstagehost .stagebox { height: 100% !important; min-height: 0; border: 0; border-radius: inherit; display: block; }
+body.editing .wstagehost .stagebox { pointer-events: none; opacity: .75; }
+/* iPad/iPhone: beim Drehen nicht vergrößern (Safari passt sonst die Schriftgröße an und zoomt) */
+html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
+/* Tablet hochkant: Master, Blackout und Alles aus in einer Zeile (wie am Handy, nur etwas größer) – mehr Platz für das Layout */
+@media (max-aspect-ratio: 1/1) and (min-width: 641px) {
+  .master { display: grid; grid-template-columns: 1fr auto auto; gap: 8px; align-items: stretch; flex-shrink: 0; }
+  .master .faderwrap { grid-column: auto; height: 60px; padding: 6px 12px; gap: 10px; }
+  .master .fader { height: 40px; }
+  .master .big { min-height: 60px; min-width: 150px; padding: 0 14px; }
+}
+/* Tablet quer (niedriger Bildschirm): schmalere Master-Spalte, Raumbild etwas niedriger (Höhe am Griff einstellbar) */
+@media (min-aspect-ratio: 1/1) and (max-height: 900px) and (min-width: 641px) and (pointer: coarse) {
+  .master { width: 108px; gap: 8px; }
+  .master .big { min-height: 54px; font-size: 13px; }
+  body.area-play .stagebox, body.area-cue .stagebox { height: 26vh; min-height: 110px; }
+}

@@ -2425,6 +2425,47 @@ await step('Lampen per Sprache / Text anlegen: Karten füllen sich (Gerät, Modu
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Raumbild: Höhe am Griff ziehen (je Bereich gemerkt, Doppeltipp zurück), als Layout-Element „Raumbild“ statt oben', async () => {
+  await page.click('#areas button[data-area="play"]');
+  await page.evaluate(() => { if (!window.ldc.st.prefs.stage) document.querySelector('#tStage').click(); });
+  await page.waitForFunction(() => !document.querySelector('#stageBox').hidden && !document.querySelector('#stageGrip').hidden, { timeout: T(3000) });
+  const h0 = await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height);
+  const g = await (await page.$('#stageGrip')).boundingBox();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 - 60, { steps: 5 }); await page.mouse.up();
+  const h1 = await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height);
+  assert.ok(Math.abs(h1 - (h0 - 60)) <= 3, `kleiner gezogen: ${h0} → ${h1}`);
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.prefs.stageH?.play), Math.round(h1), 'gemerkt');
+  await page.click('#areas button[data-area="live"]');
+  assert.ok(Math.abs(await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height) - h1) > 10, 'anderer Bereich: eigene Höhe');
+  await page.click('#areas button[data-area="play"]');
+  assert.ok(Math.abs(await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height) - h1) <= 2, 'zurück: gemerkte Höhe');
+  await page.evaluate(() => document.querySelector('#stageGrip').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+  assert.ok(Math.abs(await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height) - h0) <= 2, 'Doppeltipp: zurückgesetzt');
+  // als Element im Layout
+  await page.evaluate(async () => {
+    const fns = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 2).map((f) => f.id);
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lyStage');
+    layouts.push({ id: 'lyStage', name: 'Mit Raumbild', pages: [{ id: 'pgSt', name: 'S', items: [{ id: 'stW', type: 'stage', size: 'b' }, ...fns.map((id, i) => ({ id: 'stF' + i, type: 'fn', fn: id, label: '', color: '', size: 's', action: 'default' }))] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  });
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyStage'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lyStage');
+  await page.waitForFunction(() => !!document.querySelector('#pads .wstage [data-stagehost] #stageBox'), { timeout: T(5000) });
+  const inW = await page.evaluate(() => { const b = document.querySelector('#stageBox').getBoundingClientRect(), w = document.querySelector('#pads .wstage').getBoundingClientRect(), c = document.querySelector('#stage').getBoundingClientRect(); return { grip: document.querySelector('#stageGrip').hidden, fill: Math.abs(b.width - w.width) < 4 && Math.abs(b.height - w.height) < 4, canvas: c.width > 50 && c.height > 50 }; });
+  assert.ok(inW.grip && inW.fill && inW.canvas, 'Raumbild füllt das Element: ' + JSON.stringify(inW));
+  // neu zeichnen (z. B. Layout-Änderung) behält es im Element; andere Seite/Layout: wieder oben
+  await page.evaluate(() => window.ldc.saveLayouts());
+  await sleep(600);
+  assert.ok(await page.evaluate(() => !!document.querySelector('#pads .wstage #stageBox')), 'bleibt im Element');
+  await page.select('#layoutSel', 'auto');
+  await page.waitForFunction(() => document.querySelector('#stageBox').parentElement.id === 'stageHome' && !document.querySelector('#stageBox').hidden, { timeout: T(5000) });
+  await page.click('#areas button[data-area="live"]');
+  assert.strictEqual(await page.evaluate(() => document.querySelector('#stageBox').parentElement.id), 'stageHome');
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen', async () => {
   const nFx = await page.evaluate(() => window.ldc.st.show.fixtures.length);
   await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');

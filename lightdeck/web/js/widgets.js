@@ -20,6 +20,7 @@ export const WIDGET_TYPES = {
   master: { label: 'Master-Regler', hint: 'Grand Master als Regler im Layout', size: 't' },
   submaster: { label: 'Submaster', hint: 'Regler, der alles auf dieser Seite gemeinsam dimmt', size: 't' },
   audio: { label: 'Licht nach Musik', hint: 'an/aus und Pegelanzeige (Regeln unter Einrichten › Audio & Video)', size: 'w' },
+  stage: { label: 'Raumbild', hint: 'die Bühne (3D-Ansicht) als Element – Breite und Höhe wie bei jeder Kachel; oben verschwindet sie dann', size: 'b' },
 };
 /** Elemente, die eine Taste bekommen können (Knöpfe) */
 export const KEYABLE = ['fn', 'action', 'tempo', 'cue', 'solo'];
@@ -46,7 +47,7 @@ export function normalizeWidget(it) {
     presets: (Array.isArray(it.presets) ? it.presets : []).slice(0, 12).map((p, i) => ({ name: String(p?.name || 'P' + (i + 1)).slice(0, 12),
       x: Math.max(0, Math.min(1, Number(p?.x) || 0)), y: Math.max(0, Math.min(1, Number(p?.y) || 0)) })) };
   if (it.type === 'action') return { ...base, mode: it.mode === 'stopall' ? 'stopall' : 'blackout' };
-  if (it.type === 'master' || it.type === 'audio') return base;
+  if (it.type === 'master' || it.type === 'audio' || it.type === 'stage') return base;
   if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
   if (it.type === 'matrix') return { ...base, fn: String(it.fn || '') };
   if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}) };   // steps: Schrittliste im Element
@@ -226,6 +227,7 @@ export function mountWidgets(ctx) {
         <input type="range" class="wvslider" min="0" max="100" value="${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)}" data-wslider aria-label="${m ? 'Master' : 'Submaster'}">
         <span class="wval">${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)} %</span></div>`;
     }
+    if (it.type === 'stage') return `<div class="pad widget wstage ${it.size}" data-item="${it.id}"><div class="wstagehost" data-stagehost></div></div>`;
     if (it.type === 'audio') {
       return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head('Licht nach Musik', esc(it.label || ''))}
         <div class="wmeters">${Array.from({ length: 5 }, (_, i) => `<i data-wm="${i}"></i>`).join('')}</div>
