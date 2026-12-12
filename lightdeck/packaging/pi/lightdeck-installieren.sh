@@ -200,7 +200,7 @@ adressen() {
 }
 pult_neu() {
   [ -x /usr/local/bin/lightdeck-kiosk ] || fehler "Der Kiosk im Vollbild ist nicht eingerichtet – erst: lightdeck kiosk an"
-  pkill -f 'lightdeck/kiosk-browser' 2>/dev/null; sleep 1
+  pkill -f 'lightdeck/kiosk-' 2>/dev/null; sleep 1
   local rt="/run/user/$(id -u)" w=""
   for x in wayland-0 wayland-1; do [ -S "$rt/$x" ] && { w=$x; break; }; done
   if [ -n "$w" ]; then WAYLAND_DISPLAY=$w XDG_RUNTIME_DIR=$rt nohup /usr/local/bin/lightdeck-kiosk >/dev/null 2>&1 &
@@ -242,7 +242,7 @@ deinstallieren() {
     read -r -p "Projekte und Einstellungen endgültig löschen? Zum Bestätigen „ALLES LÖSCHEN“ eingeben: " a </dev/tty || a=""
     [ "$a" = "ALLES LÖSCHEN" ] || { echo "Abgebrochen – nichts gelöscht."; exit 0; }
   fi
-  pkill -f 'lightdeck/kiosk-browser' 2>/dev/null || true
+  pkill -f 'lightdeck/kiosk-' 2>/dev/null || true
   sudo systemctl disable --now "$SVC" 2>/dev/null || true
   sudo systemctl disable --now lightdeck-novnc.service lightdeck-update.timer 2>/dev/null || true
   sudo apt-get remove -y lightdeck-console lightdeck-console-data || true
@@ -307,30 +307,36 @@ else
   ok "Dienst eingeschaltet: startet ab jetzt mit dem Pi."
 fi
 
-# Vollbild am Pi aus einer älteren Installation: auf den Kiosk umstellen (nur Kacheln, ohne Bühne und Bearbeiten)
-if [ "$CHANGE" != 1 ] && [ -f /usr/local/bin/lightdeck-kiosk ] && ! grep -q 'kiosk=pi' /usr/local/bin/lightdeck-kiosk; then
-  SUDO sed -i 's#http://localhost:9999/app/}#http://localhost:9999/app/?kiosk=pi}#' /usr/local/bin/lightdeck-kiosk && ok "Bildschirm am Pi zeigt ab dem nächsten Start den Kiosk (nur Kacheln)."
+# Startbefehl für den Kiosk am Bildschirm des Pi – bei jeder Installation/jedem Update erneuert, wenn eingerichtet
+kiosk_starter() {
+  SUDO tee /usr/local/bin/lightdeck-kiosk >/dev/null <<'EOF'
+#!/bin/sh
+# LightDeck Console als Kiosk auf dem Bildschirm des Pi (von ~/.config/autostart gestartet). Beenden: Alt+F4.
+# Wayland-Desktop (Pi 4/5 mit Bookworm): maximiertes App-Fenster ohne Adressleiste – echtes Vollbild bleibt dort mit Chromium
+# teils leer. Echtes Vollbild trotzdem: LDC_KIOSK_VOLLBILD=1 in ~/.config/lightdeck/kiosk.env eintragen.
+URL="${1:-http://localhost:9999/app/?kiosk=pi}"   # Kiosk: nur Kacheln, ohne Bühne und Bearbeiten (Layouts: ☰ › Für den Kiosk freigeben)
+[ -f "$HOME/.config/lightdeck/kiosk.env" ] && . "$HOME/.config/lightdeck/kiosk.env"
+for i in $(seq 1 90); do curl -fs -o /dev/null http://localhost:9999/app/ && break; sleep 2; done
+B=$(command -v chromium-browser || command -v chromium)
+DIR="$HOME/.config/lightdeck/kiosk-app"
+set -- --noerrdialogs --disable-infobars --no-first-run --password-store=basic --disable-session-crashed-bubble \
+  --disable-features=Translate --check-for-update-interval=31536000 --user-data-dir="$DIR"
+if [ -n "${WAYLAND_DISPLAY:-}" ] && [ "${LDC_KIOSK_VOLLBILD:-0}" != 1 ]; then
+  exec "$B" --ozone-platform=wayland --start-maximized "$@" --app="$URL"
 fi
-# … und auf Wayland-Desktops (Pi 4/5 mit Bookworm) direkt über Wayland zeichnen – über X11 blieb das Vollbild teils leer
-if [ "$CHANGE" != 1 ] && [ -f /usr/local/bin/lightdeck-kiosk ] && ! grep -q 'ozone-platform-hint' /usr/local/bin/lightdeck-kiosk; then
-  SUDO sed -i 's#--kiosk --noerrdialogs#--kiosk --ozone-platform-hint=auto --noerrdialogs#' /usr/local/bin/lightdeck-kiosk && ok "Kiosk-Browser zeichnet jetzt direkt über Wayland."
+exec "$B" --kiosk --ozone-platform-hint=auto "$@" "$URL"
+EOF
+  SUDO chmod 755 /usr/local/bin/lightdeck-kiosk
+}
+if [ "$CHANGE" != 1 ] && [ -f /usr/local/bin/lightdeck-kiosk ] && ! grep -q 'LDC_KIOSK_VOLLBILD' /usr/local/bin/lightdeck-kiosk; then
+  kiosk_starter && ok "Kiosk am Bildschirm des Pi aktualisiert (zeigt die freigegebenen Layouts; auf Wayland als maximiertes Fenster)."
 fi
 
 if [ "$CHANGE" = 1 ]; then
 # ---------------------------------------------------------------- Bildschirm als Lichtpult (Kiosk)
 AUTOSTART="$HOME/.config/autostart/lightdeck-kiosk.desktop"
 if [ "$KIOSK" = ja ] && [ "$DESKTOP" = 1 ]; then
-  SUDO tee /usr/local/bin/lightdeck-kiosk >/dev/null <<'EOF'
-#!/bin/sh
-# LightDeck Console im Vollbild auf dem Bildschirm des Pi (von ~/.config/autostart gestartet). Beenden: Alt+F4.
-URL="${1:-http://localhost:9999/app/?kiosk=pi}"   # Kiosk: nur Kacheln, ohne Bühne und Bearbeiten (Layouts: ☰ › Für den Kiosk freigeben)
-for i in $(seq 1 90); do curl -fs -o /dev/null http://localhost:9999/app/ && break; sleep 2; done
-B=$(command -v chromium || command -v chromium-browser)
-exec "$B" --kiosk --ozone-platform-hint=auto --noerrdialogs --disable-infobars --no-first-run --password-store=basic \
-  --disable-session-crashed-bubble --disable-features=Translate --check-for-update-interval=31536000 \
-  --user-data-dir="$HOME/.config/lightdeck/kiosk-browser" "$URL"
-EOF
-  SUDO chmod 755 /usr/local/bin/lightdeck-kiosk
+  kiosk_starter
   schreiben "$AUTOSTART" <<'EOF'
 [Desktop Entry]
 Type=Application

@@ -138,6 +138,10 @@ lightdeck deinstallieren --alles  # zusätzlich Projekte und Einstellungen lösc
 
 Nach `kiosk` oder `vnc` einmal neu starten: `sudo reboot`.
 
+**Kiosk auf neueren Pi (Wayland-Desktop):** LightDeck erscheint als maximiertes Fenster ohne Adressleiste, die Taskleiste bleibt
+sichtbar. Echtes Vollbild bleibt dort mit Chromium auf manchen Displays leer. Wer es trotzdem probieren will:
+`echo LDC_KIOSK_VOLLBILD=1 > ~/.config/lightdeck/kiosk.env`, dann `lightdeck kiosk neu`.
+
 **Was der Kiosk zeigt:** nur die Kacheln – ohne Bühne, Bearbeiten und Menü. Welche Layouts, legt man in der App fest: Layout wählen,
 dann ☰ › „🖥 Für den Kiosk freigeben“ (noch einmal: „Vom Kiosk entfernen“). Sind mehrere freigegeben, schaltet man am Kiosk oben zwischen ihnen um.
 Ohne Freigabe zeigt der Kiosk das erste eigene Layout.
