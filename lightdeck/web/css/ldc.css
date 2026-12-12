@@ -1157,3 +1157,40 @@ dialog.lampdlg .lampbody { max-height: 60vh; overflow-y: auto; }
 #frChWrap[hidden], #faChWrap[hidden] { display: none; }
 .fxacts { display: flex; gap: 4px; }
 @media (max-width: 640px) { .fxacts { display: grid; grid-template-columns: repeat(2, 38px); } #fxRows .fxacts button { padding: 0; min-width: 38px; } }
+/* Lampen per Sprache / Text anlegen */
+.vfform { display: flex; gap: 6px; }
+.vfform input { flex: 1; min-width: 0; min-height: 44px; font-size: 16px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+.vfform button { min-width: 48px; min-height: 44px; border-radius: 10px; }
+.vfform #vfMic.on { background: #5a1f1f; border-color: #ff6b6b; animation: ldcPausePulse 1.2s ease-in-out infinite; }
+#vfLog.ok { color: #9fe0b0; } #vfLog.bad { color: #ff9a9a; }
+.vfdrafts { display: flex; flex-direction: column; gap: 8px; max-height: 50vh; overflow-y: auto; margin-bottom: 10px; }
+.vfcard { border: 1px solid var(--line); border-radius: 12px; padding: 8px 10px; background: var(--panel); }
+.vfcard.cur { border-color: var(--accent); }
+.vfcard.miss { border-style: dashed; }
+.vfcard header { display: flex; align-items: center; gap: 8px; margin-bottom: 6px; }
+.vfcard header .grow { flex: 1; }
+.vfcard header button { min-width: 36px; min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: none; color: #ff9a9a; }
+.vfmiss { color: #ffcf6a; font-size: 12px; } .vfok { color: #9fe0b0; font-size: 12px; }
+.vfgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(120px, 1fr)); gap: 4px 10px; }
+#vfApply:disabled { opacity: .45; cursor: not-allowed; }
+.vfhelp { margin: 0 0 8px; color: var(--muted); } .vfhelp summary { cursor: pointer; min-height: 32px; color: var(--text); } .vfhelp ul { margin: 4px 0; padding-left: 18px; }
+.vfgrid label { margin: 0; }
+.vfgrid input, .vfgrid select { min-height: 38px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 6px 8px; font: inherit; min-width: 0; width: 100%; }
+.vfgrid .need { border-color: #b88a1a; background: #1f1a0c; }
+/* Hilfe: Abschnitte zum Aufklappen, Suche */
+.hltools { flex-wrap: wrap; gap: 6px; margin-bottom: 6px; }
+.hltools #hlSearch { flex: 1 1 180px; min-width: 0; min-height: 40px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; font: inherit; }
+.helpdoc details.hsec { border: 1px solid var(--line); border-radius: 12px; margin: 6px 0; background: var(--panel); }
+.helpdoc details.hsec > summary { cursor: pointer; padding: 12px 14px; font-weight: 700; font-size: 16px; color: var(--text); line-height: 1.3; display: flex; align-items: center; gap: 8px; list-style: none; }
+.helpdoc details.hsec > summary::-webkit-details-marker, .helpdoc details.hsub > summary::-webkit-details-marker { display: none; }
+.helpdoc details.hsec > summary::before, .helpdoc details.hsub > summary::before { content: '▸'; color: var(--accent); transition: transform .15s; display: inline-block; }
+.helpdoc details[open] > summary::before { transform: rotate(90deg); }
+.helpdoc details.hsec[open] > summary { border-bottom: 1px solid var(--line); }
+.helpdoc details.hsec > :not(summary) { margin-left: 14px; margin-right: 14px; }
+.helpdoc details.hsub { margin: 6px 0; border-left: 2px solid #2c3447; padding-left: 8px; }
+.helpdoc details.hsub > summary { cursor: pointer; font-weight: 600; padding: 6px 0; color: var(--text); min-height: 36px; display: flex; align-items: center; gap: 6px; list-style: none; }
+.helpdoc details.hsec[hidden] { display: none; }
+.helpdoc.searching > p, .helpdoc.searching > blockquote { display: none; }
+.helpdoc[data-empty]:not([data-empty=""])::after { content: attr(data-empty); display: block; color: var(--muted); padding: 12px; }
+.helpdoc details.hsec > summary > *, .helpdoc details.hsub > summary > * { margin: 0; }
+.helpdoc details.hsec, .helpdoc details.hsub { color: var(--text); }

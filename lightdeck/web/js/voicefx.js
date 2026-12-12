@@ -1,0 +1,287 @@
+// LightDeck Console – Lampen per Sprache oder Text anlegen (Einrichten › Geräte › „🎙 Per Sprache / Text“).
+// Neue Datei für LightDeck Console (Apache-2.0). Gesagtes oder Getipptes füllt Karten („Lampe 1“, „Lampe 2“ …) mit Name, Gerät,
+// Modus, Anzahl, Universe, Adresse und Gruppe; was fehlt, ist markiert und lässt sich nachsagen („bei Lampe 2 Adresse 50“) oder
+// direkt in der Karte ändern. Erst „Alle anlegen“ legt die Lampen an. Funktioniert mit dem Mikrofon des Browsers und genauso mit
+// der Diktierfunktion der Handy-Tastatur (dann landet der Text im Eingabefeld).
+import { normalize } from '../sim/voice.js';
+import { nextFreeAddress } from './setup.js';
+
+// ---------------------------------------------------------------- reine Auswertung (ohne Netz, testbar)
+const KEYS = {
+  name: ['name', 'heisst', 'namens', 'nenne', 'nenn', 'benennen', 'bezeichnung'],
+  type: ['typ', 'type', 'modell', 'geraetetyp', 'hersteller', 'marke'],
+  mode: ['modus', 'mode', 'betriebsart'],
+  address: ['adresse', 'startadresse', 'dmx', 'startkanal', 'kanal'],
+  universe: ['universe', 'universum', 'linie'],
+  quantity: ['anzahl', 'menge'],
+  group: ['gruppe', 'in', 'zur'],
+};
+const KEYWORD = new Map(Object.entries(KEYS).flatMap(([k, ws]) => ws.map((w) => [w, k])));
+const NEW = /^(neue|neues|neuer|neuen|weitere|weiteres|noch)$/;
+const LAMP = /^(lampe|lampen|geraet|geraete|scheinwerfer|strahler|leuchte|leuchten|spot|spots|par|pars)$/;
+const FILL = new Set(['bitte', 'die', 'der', 'das', 'den', 'dem', 'mit', 'auf', 'ist', 'soll', 'sein', 'hat', 'und', 'eine', 'einen', 'ein', 'hinzufuegen', 'anlegen', 'dazu', 'setze', 'setzen', 'mach', 'mache', 'aendere', 'aendern', 'zu', 'bei', 'fuer', 'von']);
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+
+/** ein Wort einzeln normalisieren (Zahlwörter → Ziffern, Umlaute), Original behalten */
+function tokens(text) {
+  return String(text || '').replace(/[„“"!?;:()]/g, ' ').replace(/\s+/g, ' ').trim().split(' ').filter(Boolean)
+    .map((o) => ({ o: o.replace(/[.,]+$/, ''), n: normalize(o.replace(/[.,]+$/, '')), end: /[.,]$/.test(o) }));
+}
+
+/**
+ * Text auswerten. drafts: [{name, type, mode, modeChannels, quantity, universe, address, group}], cur: Index der aktuellen Karte.
+ * → { drafts, cur, said: [Beschreibung], apply, clear }
+ */
+export function parseSetup(text, drafts = [], cur = -1) {
+  drafts = drafts.map((d) => ({ ...d }));
+  const said = [];
+  let apply = false, clear = false;
+  const t = tokens(text);
+  const ensure = () => { if (cur < 0 || !drafts[cur]) { drafts.push({ quantity: 1 }); cur = drafts.length - 1; said.push(`Lampe ${cur + 1} neu`); } return drafts[cur]; };
+  const isNum = (x) => /^\d+$/.test(x?.n || '');
+  let i = 0;
+  while (i < t.length) {
+    const w = t[i].n, nx = t[i + 1]?.n, nx2 = t[i + 2]?.n;
+    // fertig / abbrechen
+    if (/^(fertig|uebernehmen|alle anlegen)$/.test(w) || (w === 'alles' && /^(anlegen|uebernehmen)$/.test(nx || ''))) { apply = true; i++; continue; }
+    if (w === 'von' && nx === 'vorne') { clear = true; drafts = []; cur = -1; i += 2; continue; }
+    // „Lampe 3 löschen“ / „lösche Lampe 3“
+    if ((/^(loesche|entferne)$/.test(w) && LAMP.test(nx || '') && isNum(t[i + 2])) || (LAMP.test(w) && isNum(t[i + 1]) && /^(loeschen|entfernen|weg)$/.test(nx2 || ''))) {
+      const n = Number(/^(loesche|entferne)$/.test(w) ? t[i + 2].n : nx) - 1;
+      if (drafts[n]) { drafts.splice(n, 1); said.push(`Lampe ${n + 1} entfernt`); cur = Math.min(cur, drafts.length - 1); }
+      i += 3; continue;
+    }
+    // neue Lampe(n): „neue Lampe“, „3 neue Lampen“, „noch zwei Scheinwerfer“
+    if ((NEW.test(w) && LAMP.test(nx || '')) || (isNum(t[i]) && (LAMP.test(nx || '') || (NEW.test(nx || '') && LAMP.test(nx2 || ''))))) {
+      const q = isNum(t[i]) ? Number(w) : 1;
+      drafts.push({ quantity: Math.max(1, Math.min(64, q)) }); cur = drafts.length - 1;
+      said.push(`Lampe ${cur + 1} neu${q > 1 ? ` (${q} Stück)` : ''}`);
+      i += isNum(t[i]) ? (NEW.test(nx || '') ? 3 : 2) : 2; continue;
+    }
+    // „Lampe 3 …“ / „bei Lampe 3 …“: diese Karte bearbeiten
+    if (LAMP.test(w) && isNum(t[i + 1]) && !KEYWORD.has(t[i - 1]?.n || '')) {
+      const n = Number(nx) - 1;
+      if (drafts[n]) { cur = n; said.push(`Lampe ${n + 1}:`); } else said.push(`Lampe ${n + 1} gibt es nicht`);
+      i += 2; continue;
+    }
+    // „8 Kanäle“ / „8 Kanal Modus“ → Modus mit so vielen Kanälen
+    if (isNum(t[i]) && /^(kanal|kanaele|kanaelen|kanalig|ch|channel)$/.test(nx || '')) {
+      const d = ensure(); d.modeChannels = Number(w); d.mode = undefined; said.push(`Modus mit ${w} Kanälen`); i += /^(modus|mode)$/.test(nx2 || '') ? 3 : 2; continue;
+    }
+    // „4 Stück“
+    if (isNum(t[i]) && /^(stueck|stk|mal)$/.test(nx || '')) { const d = ensure(); d.quantity = Math.max(1, Math.min(64, Number(w))); said.push(`Anzahl ${d.quantity}`); i += 2; continue; }
+    const key = KEYWORD.get(w);
+    // „in“/„zur“ nur mit „Gruppe“ dahinter
+    if (key === 'group' && (w === 'in' || w === 'zur')) { if (nx === 'gruppe') { i++; continue; } i++; continue; }
+    if (!key) { i++; continue; }
+    // Wert: Zahl-Angaben nehmen die erste Zahl, sonst die Wörter bis zum nächsten Schlüsselwort, „neue Lampe“ oder Satzende
+    const vals = [];
+    let j = i + 1;
+    const numeric = key === 'address' || key === 'universe' || key === 'quantity';
+    while (j < t.length) {
+      const x = t[j].n;
+      const stopKey = KEYWORD.has(x) && j > i + 1 && !((x === 'in' || x === 'zur') && t[j + 1]?.n !== 'gruppe');
+      if (stopKey || (NEW.test(x) && LAMP.test(t[j + 1]?.n || '')) || (LAMP.test(x) && isNum(t[j + 1]) && key !== 'type' && key !== 'name')) break;
+      if (numeric && !isNum(t[j]) && (FILL.has(x) || x === 'kanal' || x === 'nummer' || x === 'nr')) { j++; continue; }
+      vals.push(t[j]);
+      j++;
+      if (numeric || t[j - 1].end) break;
+    }
+    const d = ensure();
+    const words = vals.filter((v) => !FILL.has(v.n));
+    if (key === 'name') {
+      const name = words.map((v) => v.o).join(' ').trim();
+      if (name) { d.name = cap(name); said.push(`Name „${d.name}“`); }
+    } else if (key === 'type') {
+      const q = words.map((v) => v.n).join(' ').trim();
+      if (q) { d.type = q; d.manufacturer = d.model = undefined; said.push(`Gerät „${q}“`); }
+    } else if (key === 'mode') {
+      const num = words.find((v) => isNum(v));
+      if (num && words.length <= 2) { d.modeChannels = Number(num.n); d.mode = undefined; said.push(`Modus mit ${num.n} Kanälen`); }
+      else if (words.length) { d.modeWords = words.map((v) => v.n).join(' '); d.mode = undefined; said.push(`Modus „${words.map((v) => v.o).join(' ')}“`); }
+    } else if (key === 'address' || key === 'universe' || key === 'quantity') {
+      const num = words.find((v) => isNum(v));
+      if (num) {
+        const n = Number(num.n);
+        if (key === 'address' && n >= 1 && n <= 512) { d.address = n; said.push(`Adresse ${n}`); }
+        else if (key === 'universe' && n >= 1) { d.universe = n; said.push(`Universe ${n}`); }
+        else if (key === 'quantity') { d.quantity = Math.max(1, Math.min(64, n)); said.push(`Anzahl ${d.quantity}`); }
+      }
+    } else if (key === 'group') {
+      const g = words.map((v) => v.o).join(' ').trim();
+      if (g) { d.group = cap(g); said.push(`Gruppe „${d.group}“`); }
+    }
+    i = Math.max(j, i + 1);
+  }
+  return { drafts, cur, said, apply, clear };
+}
+
+// ---------------------------------------------------------------- Oberfläche
+/** @param {{api, $, esc, banner, getFixtures: () => Array, universes: () => number, reload: () => void}} ctx */
+export function mountVoiceFx(ctx) {
+  const { api, $, esc, banner } = ctx;
+  let drafts = [], cur = -1, rec = null, busy = false;
+  const lib = new Map();   // Suchtext → [{manufacturer, model}]
+  const modes = new Map();   // Hersteller|Modell → {modes, type}
+
+  /** Gerät in der Bibliothek finden: erst alle Wörter, sonst immer weniger (die meisten passenden Wörter gewinnen) */
+  async function findType(q) {
+    if (lib.has(q)) return lib.get(q);
+    const words = q.split(' ').filter((w) => w.length > 1 || /\d/.test(w));
+    let hits = [];
+    for (let drop = 0; drop < Math.min(words.length, 3) && !hits.length; drop++) {
+      const combos = drop === 0 ? [words] : words.map((_, k) => words.filter((__, m) => m !== k));
+      for (const c of combos) {
+        if (!c.length) continue;
+        const r = await api.call('library.search', { q: c.join(' '), limit: 8 }).catch(() => ({ items: [] }));
+        hits.push(...r.items.filter((x) => !hits.some((h) => h.manufacturer === x.manufacturer && h.model === x.model)));
+        if (drop > 0 && hits.length >= 8) break;
+      }
+    }
+    // passendste zuerst: die meisten gesagten Wörter im Namen, dann der kürzeste Name
+    const score = (h) => { const n = normalize(h.manufacturer + ' ' + h.model); return words.filter((w) => n.includes(w)).length * 1000 - h.model.length; };
+    hits.sort((a, b) => score(b) - score(a));
+    // „generic dimmer“
+    if (/dimmer/.test(q) && /generic|einfach|normal/.test(q)) hits.unshift({ manufacturer: 'Generic', model: 'Generic Dimmer', generic: true });
+    lib.set(q, hits.slice(0, 8));
+    return lib.get(q);
+  }
+  async function modesOf(m) {
+    const k = m.manufacturer + '|' + m.model;
+    if (!modes.has(k)) modes.set(k, m.generic ? { modes: [], type: 'Dimmer' } : await api.call('library.modes', m).catch(() => ({ modes: [] })));
+    return modes.get(k);
+  }
+  /** Gerät und Modus der Karten auflösen (Bibliothek), Adressen vorschlagen */
+  async function resolve() {
+    for (const d of drafts) {
+      if (d.type && !d.model) {
+        d.hits = await findType(d.type);
+        if (d.hits[0]) { d.manufacturer = d.hits[0].manufacturer; d.model = d.hits[0].model; d.generic = !!d.hits[0].generic; }
+      }
+      if (d.model && !d.generic) {
+        const m = await modesOf(d);
+        d.modeList = m.modes || [];
+        if (!d.mode || !d.modeList.some((x) => x.name === d.mode)) {
+          const byCh = d.modeChannels ? d.modeList.find((x) => x.channels === d.modeChannels) : null;
+          const byName = d.modeWords ? d.modeList.find((x) => normalize(x.name).includes(d.modeWords) || d.modeWords.split(' ').every((w) => normalize(x.name).includes(w))) : null;
+          d.mode = (byCh || byName || d.modeList[0])?.name;
+        }
+        d.channels = d.modeList.find((x) => x.name === d.mode)?.channels || 1;
+      } else if (d.generic) d.channels = d.modeChannels || 1;
+    }
+    // Adressen: genannte gelten, sonst die nächste freie (nach den vorhandenen Lampen und den Karten davor)
+    const taken = ctx.getFixtures().map((f) => ({ universe: f.universe, address: f.address, channels: f.channels }));
+    for (const d of drafts) {
+      const u = d.universe || 1, ch = d.channels || 1, q = d.quantity || 1;
+      d.suggest = d.address ? null : nextFreeAddress(taken, u, ch, q);
+      const a = d.address || d.suggest;
+      if (a) for (let k = 0; k < q; k++) taken.push({ universe: u, address: a + k * ch, channels: ch });
+    }
+  }
+  const missing = (d) => [!d.model && 'Gerät', !(d.address || d.suggest) && 'Adresse'].filter(Boolean);
+
+  function render() {
+    $('#vfDrafts').innerHTML = drafts.map((d, i) => {
+      const miss = missing(d);
+      const hits = (d.hits || []).map((h, k) => `<option value="${k}" ${h.model === d.model && h.manufacturer === d.manufacturer ? 'selected' : ''}>${esc(h.model)} – ${esc(h.manufacturer)}</option>`).join('');
+      return `<section class="vfcard ${i === cur ? 'cur' : ''} ${miss.length ? 'miss' : ''}" data-i="${i}">
+        <header><b>Lampe ${i + 1}</b>${d.quantity > 1 ? ` <span class="muted small">× ${d.quantity}</span>` : ''}<span class="grow"></span>${miss.length ? `<span class="vfmiss">fehlt: ${miss.join(', ')}</span>` : '<span class="vfok">✓ bereit</span>'}<button type="button" data-vfdel="${i}" aria-label="Lampe ${i + 1} entfernen" title="entfernen">✕</button></header>
+        <div class="vfgrid">
+          <label>Name <input data-k="name" value="${esc(d.name || '')}" placeholder="${esc(d.model || 'Lampe ' + (i + 1))}"></label>
+          <label>Gerät ${d.hits?.length ? `<select data-k="hit">${hits}</select>` : `<input data-k="type" value="${esc(d.type || '')}" placeholder="sag z. B. „Typ Eurolite LED Par“" class="${d.model ? '' : 'need'}">`}</label>
+          ${d.modeList?.length ? `<label>Modus <select data-k="mode">${d.modeList.map((m) => `<option value="${esc(m.name)}" ${m.name === d.mode ? 'selected' : ''}>${esc(m.name)} (${m.channels})</option>`).join('')}</select></label>` : d.generic ? `<label>Kanäle <input data-k="modeChannels" type="number" min="1" max="512" value="${d.channels || 1}"></label>` : ''}
+          <label>Anzahl <input data-k="quantity" type="number" min="1" max="64" value="${d.quantity || 1}"></label>
+          <label>Universe <input data-k="universe" type="number" min="1" max="${Math.max(1, ctx.universes())}" value="${d.universe || 1}"></label>
+          <label>Adresse <input data-k="address" type="number" min="1" max="512" value="${d.address || ''}" placeholder="${d.suggest ? 'frei: ' + d.suggest : ''}" class="${d.address || d.suggest ? '' : 'need'}"></label>
+          <label>Gruppe <input data-k="group" value="${esc(d.group || '')}" placeholder="optional"></label>
+        </div></section>`;
+    }).join('') || '<p class="muted small">Noch keine Lampe. Sag oder tippe z. B. „Neue Lampe Typ Stairville Par 36, Name Kanzel, Adresse 40“.</p>';
+    const ready = drafts.length && drafts.every((d) => !missing(d).length);
+    const total = drafts.reduce((n, d) => n + (d.quantity || 1), 0);
+    $('#vfApply').disabled = !ready || busy;
+    $('#vfApply').textContent = !drafts.length ? '✓ Lampen anlegen' : ready ? `✓ ${total} Lampe${total === 1 ? '' : 'n'} anlegen` : 'Erst Fehlendes ergänzen';
+  }
+
+  async function take(text) {
+    text = String(text || '').trim(); if (!text) return;
+    const r = parseSetup(text, drafts, cur);
+    drafts = r.drafts; cur = r.cur;
+    $('#vfLog').textContent = `„${text}“ → ${r.said.join(' · ') || 'nichts erkannt (Beispiele oben)'}`;
+    $('#vfLog').className = 'small ' + (r.said.length ? 'ok' : 'bad');
+    await resolve(); render();
+    if (r.apply) applyAll();
+  }
+  async function applyAll() {
+    await resolve(); render();
+    if (busy || !drafts.length || drafts.some((d) => missing(d).length)) { if (drafts.length) banner('Erst die markierten Angaben ergänzen (Gerät, Adresse).', 'bad'); return; }
+    busy = true; render();
+    let made = 0;
+    try {
+      while (drafts.length) {
+        const d = drafts[0];
+        const p = { manufacturer: d.manufacturer, model: d.model, mode: d.generic ? '' : d.mode, name: (d.name || d.model).slice(0, 60), universe: d.universe || 1, address: d.address || d.suggest, quantity: d.quantity || 1 };
+        if (d.generic) p.channels = d.channels || 1;
+        let r;
+        try { r = await api.call('fixture.add', p); }
+        catch (err) {
+          if (err.code === 'conflict') { banner(`Lampe „${p.name}“: Adresse ${p.address} überschneidet sich mit ${(err.data?.conflicts || []).map((c) => `„${c.name}“`).join(', ')} – andere Adresse sagen oder eintragen.`, 'bad'); }
+          else banner(`Lampe „${p.name}“: ${err.message}`, 'bad');
+          break;
+        }
+        made += r.fixtures.length;
+        if (d.group) {
+          const ids = r.fixtures.map((f) => f.id);
+          const groups = await api.call('group.list').catch(() => []);
+          const g = groups.find((x) => x.name.toLowerCase() === d.group.toLowerCase());
+          await (g ? api.call('group.update', { id: g.id, fixtures: [...new Set([...g.fixtures, ...ids])] }) : api.call('group.create', { name: d.group, fixtures: ids }))
+            .catch((err) => banner(`Gruppe „${d.group}“: ${err.message}`, 'bad'));
+        }
+        drafts.shift();
+      }
+    } finally { busy = false; }
+    cur = drafts.length ? 0 : -1;
+    await resolve(); render();
+    ctx.reload();
+    if (made) { banner(`${made} Lampe${made === 1 ? '' : 'n'} angelegt.`); setTimeout(() => banner(''), 3500); }
+    if (!drafts.length && made) $('#dlgVoiceFx').close();
+  }
+
+  const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
+  function listen() {
+    if (!SpeechRec || !window.isSecureContext) {
+      $('#vfLog').textContent = !SpeechRec ? 'Dieser Browser hat keine Spracherkennung – einfach die Diktierfunktion der Tastatur (🎤 auf der Handy-Tastatur) benutzen oder tippen.'
+        : 'Das Mikrofon geht nur über https – die Diktierfunktion der Handy-Tastatur geht immer.';
+      $('#vfText').focus(); return;
+    }
+    if (rec) { rec.stop(); return; }
+    rec = new SpeechRec(); rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false;
+    $('#vfMic').classList.add('on'); $('#vfLog').textContent = 'Ich höre zu …';
+    rec.onresult = (e) => { const x = e.results[e.results.length - 1]; $('#vfText').value = x[0].transcript; if (x.isFinal) { take(x[0].transcript); $('#vfText').value = ''; } };
+    rec.onerror = (e) => { $('#vfLog').textContent = e.error === 'not-allowed' ? 'Mikrofon nicht erlaubt – im Browser freigeben, oder die Diktierfunktion der Tastatur benutzen.' : e.error === 'network' ? 'Spracherkennung braucht Internet (der Browser schickt die Sprache an seinen Dienst) – ohne Internet die Diktierfunktion der Tastatur benutzen oder tippen.' : 'Spracherkennung: ' + e.error; };
+    rec.onend = () => { rec = null; $('#vfMic').classList.remove('on'); };
+    rec.start();
+  }
+
+  $('#vfForm').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#vfText').value; $('#vfText').value = ''; take(t); });
+  $('#vfMic').onclick = listen;
+  $('#vfApply').onclick = () => applyAll();
+  $('#vfDrafts').addEventListener('click', (e) => {
+    const del = e.target.closest('[data-vfdel]'); if (del) { drafts.splice(Number(del.dataset.vfdel), 1); cur = Math.min(cur, drafts.length - 1); resolve().then(render); return; }
+    const card = e.target.closest('.vfcard'); if (card && cur !== Number(card.dataset.i)) { cur = Number(card.dataset.i); document.querySelectorAll('.vfcard').forEach((c) => c.classList.toggle('cur', c === card)); }
+  });
+  $('#vfDrafts').addEventListener('change', async (e) => {
+    const card = e.target.closest('.vfcard'), k = e.target.dataset.k; if (!card || !k) return;
+    const d = drafts[Number(card.dataset.i)]; const v = e.target.value;
+    if (k === 'hit') { const h = d.hits[Number(v)]; d.manufacturer = h.manufacturer; d.model = h.model; d.generic = !!h.generic; d.mode = undefined; }
+    else if (k === 'type') { d.type = normalize(v); d.model = undefined; d.hits = undefined; }
+    else if (['quantity', 'universe', 'address', 'modeChannels'].includes(k)) d[k] = v === '' ? undefined : Number(v);
+    else d[k] = v.trim() || undefined;
+    await resolve(); render();
+  });
+  $('#vfClose').onclick = () => { rec?.stop(); $('#dlgVoiceFx').close(); };
+
+  return {
+    open() { drafts = []; cur = -1; $('#vfLog').textContent = ''; render(); $('#dlgVoiceFx').showModal(); $('#vfText').focus(); },
+    take, applyAll, state: () => ({ drafts, cur }),
+  };
+}

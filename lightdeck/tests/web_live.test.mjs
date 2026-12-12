@@ -1620,8 +1620,17 @@ await step('Menü: Hilfe zeigt die Anleitung, Verweis auf die HTTPS-Anleitung', 
   await page.click('#tMenu');
   await page.click('#menu button[data-m="help"]');
   await page.waitForFunction(() => /Anleitung/.test(document.querySelector('#hlBody h2')?.textContent || ''), { timeout: T(5000) });
-  assert.ok(await page.$eval('#hlBody', (e) => e.querySelectorAll('table').length >= 1 && e.querySelectorAll('pre').length >= 1), 'Tabellen und Code');
-  await page.click('#hlBody a[data-doc="HTTPS.md"]');
+  assert.ok(await page.$eval('#hlBody', (e) => e.querySelectorAll('pre').length >= 1), 'Code');
+  // aufklappbare Abschnitte, zu Beginn zu; Suche klappt die passenden auf und blendet die anderen aus
+  const secs = await page.$$eval('#hlBody details.hsec', (l) => ({ n: l.length, open: l.filter((d) => d.open).length, faq: l.some((d) => /Häufige Fragen/.test(d.querySelector('summary').textContent)) }));
+  assert.ok(secs.n >= 10 && secs.open === 0 && secs.faq, JSON.stringify(secs));
+  await setVal('#hlSearch', 'Diktierfunktion');
+  const found = await page.$$eval('#hlBody details.hsec', (l) => l.filter((d) => !d.hidden).map((d) => [d.querySelector('summary').textContent.trim(), d.open]));
+  assert.ok(found.length >= 1 && found.length < secs.n && found.some(([t, o]) => /Sprache und Diktieren/.test(t) && o), JSON.stringify(found));
+  await setVal('#hlSearch', '');
+  await clickNow('#hlAll');
+  assert.strictEqual(await page.$$eval('#hlBody details.hsec', (l) => l.filter((d) => !d.open).length), 0, 'alle aufgeklappt');
+  await clickNow('#hlBody a[data-doc="HTTPS.md"]');
   await page.waitForFunction(() => /HTTPS/.test(document.querySelector('#hlBody h2')?.textContent || '') && !document.querySelector('#hlBack').hidden, { timeout: T(5000) });
   await page.click('#hlBack');
   await page.waitForFunction(() => /Anleitung/.test(document.querySelector('#hlBody h2')?.textContent || ''), { timeout: T(5000) });
@@ -2378,6 +2387,41 @@ await step('Gerät ersetzen: ⇄ in der Gerätetabelle, Vorschau (übernommen, e
   await page.waitForFunction((id) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === id)?.channels === 4), { timeout: T(5000), polling: 300 }, fx.id);
   await page.evaluate((a) => Promise.all([window.ldc.api.call('function.delete', { id: a.s }), window.ldc.api.call('fixture.remove', { id: a.f })]), { s: sc.id, f: fx.id });
   await page.waitForFunction((id) => !window.ldc.st.show.fixtures.some((f) => f.qlcId === id), { timeout: T(8000) }, fx.id);   // App hat es mitbekommen
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Lampen per Sprache / Text anlegen: Karten füllen sich (Gerät, Modus aus „8 Kanäle“, Adresse, Gruppe), „Lampe 2 …“ ändert, „fertig“ legt an', async () => {
+  // reine Auswertung
+  const p = await page.evaluate(async () => {
+    const { parseSetup } = await import('/app/js/voicefx.js');
+    let s = parseSetup('Neue Lampe Typ Stairville Par 36, Name Kanzel, Adresse sechsunddreißig');
+    s = parseSetup('drei neue Lampen Typ Eurolite LED Par Gruppe Altar', s.drafts, s.cur);
+    s = parseSetup('bei Lampe 1 Kanal 40 und 8 Kanäle', s.drafts, s.cur);
+    return s;
+  });
+  assert.deepStrictEqual(p.drafts.map((d) => [d.type, d.name, d.address, d.quantity, d.group, d.modeChannels]),
+    [['stairville par 36', 'Kanzel', 40, 1, undefined, 8], ['eurolite led par', undefined, undefined, 3, 'Altar', undefined]], JSON.stringify(p));
+  // in der App
+  await page.click('#areas button[data-area="setup"]'); await subnav('patch');
+  await clickNow('#fxVoice');
+  await page.waitForSelector('#dlgVoiceFx[open]', { timeout: T(3000) });
+  const say = async (t) => { await page.evaluate((x) => { document.querySelector('#vfText').value = x; document.querySelector('#vfForm').requestSubmit(); }, t); };
+  await say('Neue Lampe Typ Stairville Par 36 COB, Name Sprach-Kanzel, Adresse 450, 8 Kanäle');
+  await page.waitForFunction(() => /bereit/.test(document.querySelector('.vfcard[data-i="0"]')?.textContent || '') && document.querySelector('.vfcard[data-i="0"] [data-k="mode"]')?.value === '8 Channel', { timeout: T(8000) });
+  await say('neue Lampe Typ generic rgbw Gruppe Sprachgruppe');
+  await page.waitForFunction(() => /bereit/.test(document.querySelector('.vfcard[data-i="1"]')?.textContent || '') && /frei: \d+/.test(document.querySelector('.vfcard[data-i="1"] [data-k="address"]')?.placeholder || ''), { timeout: T(8000) });
+  await say('Lampe 2 Name Sprach-Altar');
+  await page.waitForFunction(() => document.querySelector('.vfcard[data-i="1"] [data-k="name"]')?.value === 'Sprach-Altar', { timeout: T(5000) });
+  await say('fertig');
+  await page.waitForFunction(() => !document.querySelector('#dlgVoiceFx').open, { timeout: T(10000) });
+  const made = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => /^Sprach-/.test(f.name)).map((f) => ({ id: f.id, name: f.name, address: f.address, channels: f.channels, model: f.model }))));
+  const k = made.find((f) => f.name === 'Sprach-Kanzel'), al = made.find((f) => f.name === 'Sprach-Altar');
+  assert.ok(k && k.address === 450 && k.channels === 8 && /PAR 36 COB/.test(k.model), JSON.stringify(made));
+  assert.ok(al && al.model === 'Generic RGBW', JSON.stringify(made));
+  const g = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((x) => x.name === 'Sprachgruppe')));
+  assert.ok(g && g.fixtures.includes(al.id), 'Gruppe angelegt: ' + JSON.stringify(g));
+  await page.evaluate(async (a) => { await window.ldc.api.call('group.delete', { id: a.g }); for (const id of a.f) await window.ldc.api.call('fixture.remove', { id }); }, { g: g.id, f: made.map((f) => f.id) });
+  await page.waitForFunction(() => !window.ldc.st.show.fixtures.some((f) => /^Sprach-/.test(f.name)), { timeout: T(8000) });
   await page.click('#areas button[data-area="play"]');
 });
 

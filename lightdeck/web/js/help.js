@@ -75,6 +75,28 @@ export function renderMarkdown(md) {
   return out.join('\n');
 }
 
+/** Überschriften (## / ###) zu aufklappbaren Abschnitten machen; was vor dem ersten Abschnitt steht (Titel, Einleitung), bleibt offen */
+export function foldSections(root) {
+  const kids = [...root.children];
+  let sec = null, sub = null;
+  for (const el of kids) {
+    if (el.tagName === 'H3') {
+      sec = document.createElement('details'); sec.className = 'hsec';
+      const sum = document.createElement('summary'); sum.innerHTML = el.innerHTML; sec.append(sum);
+      el.replaceWith(sec); sub = null; continue;
+    }
+    if (el.tagName === 'H2') { sec = sub = null; continue; }
+    if (!sec) continue;
+    if (el.tagName === 'H4') {
+      sub = document.createElement('details'); sub.className = 'hsub';
+      const sum = document.createElement('summary'); sum.innerHTML = el.innerHTML; sub.append(sum);
+      el.remove(); sec.append(sub); continue;
+    }
+    (sub || sec).append(el);
+  }
+}
+const norm = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').replace(/ü/g, 'ue').replace(/ß/g, 'ss');
+
 /** @param {{$, banner}} ctx */
 export function mountHelp(ctx) {
   const { $, banner } = ctx;
@@ -83,6 +105,8 @@ export function mountHelp(ctx) {
       const r = await fetch(`hilfe/${doc}`, { cache: 'no-cache' });
       if (!r.ok) throw new Error(`Hilfe nicht gefunden (${r.status})`);
       $('#hlBody').innerHTML = renderMarkdown(await r.text());
+      foldSections($('#hlBody'));
+      $('#hlSearch').value = ''; $('#hlAll').textContent = 'Alle aufklappen';
       $('#hlBack').hidden = doc === 'ANLEITUNG.md';
       $('#hlBody').scrollTop = 0;
     } catch (e) { banner(e.message, 'bad'); }
@@ -92,5 +116,24 @@ export function mountHelp(ctx) {
     e.preventDefault(); show(a.dataset.doc);
   });
   $('#hlBack').onclick = () => show();
+  // Suche: Abschnitte mit allen Suchwörtern bleiben sichtbar und klappen auf (bei Unterabschnitten nur die passenden)
+  $('#hlSearch').addEventListener('input', () => {
+    const words = norm($('#hlSearch').value).split(/\s+/).filter(Boolean);
+    const hit = (el) => { const t = norm(el.textContent); return words.every((w) => t.includes(w)); };
+    let n = 0;
+    for (const sec of document.querySelectorAll('#hlBody details.hsec')) {
+      const ok = !words.length || hit(sec);
+      sec.hidden = !ok; n += ok ? 1 : 0;
+      sec.open = !!words.length && ok;
+      for (const sub of sec.querySelectorAll('details.hsub')) sub.open = !!words.length && hit(sub);
+    }
+    $('#hlBody').classList.toggle('searching', !!words.length);
+    $('#hlBody').dataset.empty = words.length && !n ? 'Nichts gefunden – andere Wörter versuchen.' : '';
+  });
+  $('#hlAll').onclick = () => {
+    const open = $('#hlAll').textContent === 'Alle aufklappen';
+    document.querySelectorAll('#hlBody details').forEach((d) => { if (!d.hidden) d.open = open; });
+    $('#hlAll').textContent = open ? 'Alle zuklappen' : 'Alle aufklappen';
+  };
   return { open() { $('#dlgHelp').showModal(); show(); } };
 }

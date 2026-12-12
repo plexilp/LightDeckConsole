@@ -17,6 +17,7 @@ import { mountService } from './service.js';
 import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
+import { mountVoiceFx } from './voicefx.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -349,6 +350,9 @@ export function mountSetup(ctx) {
     load();
   });
   $('#fxAdd').onclick = openAdd;
+  const voiceFx = mountVoiceFx({ api, $, esc, banner, getFixtures: () => fixtures, universes: () => universes, reload: () => load() });
+  $('#fxVoice').onclick = () => voiceFx.open();
+  window.ldcVoiceFx = voiceFx;   // für Tests
   $('#fxPrint').onclick = () => openPrint(api, banner);
   // eigenes Gerät: Definition speichern, dann im Hinzufügen-Dialog direkt auswählen
   const fixtureDef = mountFixtureDef(ctx, async (def) => {

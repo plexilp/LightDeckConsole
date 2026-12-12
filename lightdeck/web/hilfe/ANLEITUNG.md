@@ -4,45 +4,13 @@ LightDeck Console ist eine Lichtsteuerung für den Browser. Sie läuft auf einem
 Bedient wird sie vom Handy, Tablet oder PC im selben WLAN. LightDeck Console ist ein **Fork von QLC+** (Q Light Controller Plus).
 Die Lichttechnik dahinter ist QLC+, darauf kommt eine neue, einfache Oberfläche.
 
-> Stand: Entwicklungsversion. Was noch fehlt, steht in `lightdeck/KONZEPT.md`, Abschnitt 10.1.
+Tippe auf einen Abschnitt, um ihn aufzuklappen, oder suche oben nach einem Stichwort (z. B. „Pause“, „Mikrofon“, „Adresse“).
 
-## 1. Installieren auf dem Raspberry Pi (64 Bit) oder Linux-PC
-
-Schritt für Schritt, mit Speicherkarte, Touch-Display und VNC: **[Anleitung Raspberry Pi](RASPBERRY-PI.md)**.
-Zum Vorführen auf einem Server mit Docker/Portainer: **[Anleitung Server](SERVER.md)**.
-
-**Aktualisieren:** ☰ › Update zeigt, ob es eine neue Fassung gibt (roter Punkt am Menü). Auf dem Raspberry Pi und dem Server
-reicht ein Tipp auf „Jetzt aktualisieren“, unter Windows gibt es dort den neuen Installer.
-
-Kurzfassung: Raspberry Pi OS (64-bit) installieren, dann am Pi:
-
-```sh
-curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash
-```
-
-Das lädt die fertigen Pakete (es wird nichts kompiliert), richtet den Dienst ein und zeigt das erste Passwort.
-Aktualisieren später mit `lightdeck-update`. Ein vorhandenes QLC+ 5 wird ersetzt, QLC+ 4 bleibt unberührt.
-
-## 1b. Installieren unter Windows (64 Bit)
-
-1. Installer herunterladen: **[LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)** (immer die neueste getestete Fassung, ohne Anmeldung).
-2. Installer starten. Er braucht keine Administratorrechte und installiert nach `%LOCALAPPDATA%\Programs\LightDeck Console`.
-   Windows SmartScreen warnt evtl., weil der Installer nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“.
-3. Starten über das Startmenü:
-   - **LightDeck Console**: läuft im Hintergrund (ohne Fenster) und öffnet den Browser.
-   - **LightDeck Console mit QLC+-Fenster**: zusätzlich die bekannte QLC+-Oberfläche.
-   - **LightDeck Console beenden**.
-   Wahlweise startet der Installer es auch beim Anmelden (Haken „Beim Anmelden automatisch starten“).
-4. Beim ersten Start fragt die Windows-Firewall: **Zugriff zulassen** (privates Netzwerk), sonst erreichen Handys und Tablets den PC nicht.
-5. Ein Passwort gibt es zunächst nicht, jeder darf alles (Schützen: siehe Abschnitt 7). Projekte und Einstellungen liegen in `%USERPROFILE%\.qlcplus`
-   und bleiben beim Deinstallieren erhalten.
-6. USB-DMX-Adapter (z. B. Enttec, Eurolite USB-DMX512 Pro) brauchen unter Windows meist den FTDI-Treiber vom Hersteller.
-
-## 2. Im Browser öffnen
+## Im Browser öffnen
 
 - `http://<IP-des-Pi>:9999/app/` – die LightDeck-Oberfläche. Die IP zeigt z. B. der Router oder am Pi `hostname -I`.
 - Meist geht auch der Name: `http://<name-des-Pi>.local:9999/app/` (z. B. `raspberrypi.local`). Das Paket meldet LightDeck Console dazu per mDNS (Avahi) im Netz an; manche ältere Android-Handys kennen `.local` nicht – dann die IP oder den QR-Code nehmen.
-- Sprachbefehle per Mikrofon brauchen HTTPS – siehe [HTTPS.md](HTTPS.md) (Caddy davor, ca. 5 Minuten).
+- Das 🎙-Mikrofon braucht HTTPS – siehe [HTTPS.md](HTTPS.md) (Caddy davor, ca. 5 Minuten). Die Diktierfunktion der Handy-Tastatur geht auch ohne.
 - Nach der Installation ist LightDeck **offen**: Jeder im WLAN darf alles, ganz ohne Passwort.
 - Schützen: ☰ › „Zugang & PINs“ › **„Zugang schützen“**, ein Admin-Passwort festlegen. Danach dürfen andere ohne Anmeldung nur zusehen
   (einstellbar bis „bedienen“), Admins melden sich oben rechts an. PINs für Bediener und Techniker gibt es zusätzlich.
@@ -55,29 +23,158 @@ Aktualisieren später mit `lightdeck-update`. Ein vorhandenes QLC+ 5 wird ersetz
 
 **Zum Ausprobieren:** ☰ › „🎁 Beispielprojekt laden“ (als Admin) – „Unsere Kirche“, „Kirche mit Moving Heads“ oder „Bühne“ mit fertigen Lampen, Szenen und Lauflichtern. Ersetzt das laufende Projekt.
 
-## 3. Die Bereiche
+## Bedienen (ab Bediener)
 
-| Bereich | Wofür | Wer |
-|---|---|---|
-| **Bedienen** | Kacheln für Szenen und Lauflichter, Master, Blackout, Alles aus, Fader, Sprach-/Textbefehle („Gottesdienst an“, „Master 50 Prozent“, „Altar blau“, „Orgel Scheinwerfer 80 Prozent“, „Links freigeben“ – Namen müssen nicht genau stimmen: Bindestriche, zusammengesprochene Wörter und kleine Hörfehler gehen). **◐ Gruppen**: Gruppe antippen, Farbe und Helligkeit direkt – hat Vorrang vor Szenen, bis „Freigeben“. Eigene **Layouts** mit Seiten (✎ Bearbeiten): Buttons, Fader, Überschriften und unter „+ Weitere …“ **Solo-Gruppe** (immer nur eine Szene an; mit **Übergang** in Sekunden blendet die neue Szene ein, während die alte ausblendet), **XY-Feld** (Moving Heads ausrichten), **RGB-Muster** (Muster, Farbe, Helligkeit live), **Ablauf** (Weiter/Zurück im Pult; optional „Schritte anzeigen“: Liste im Element durchscrollen, Antippen springt zum Schritt), **Uhr** (Uhrzeit, Stoppuhr, Countdown), **Blackout/Alles aus**, **Master/Submaster**, **Licht nach Musik** und **Tempo** (im Takt tippen oder BPM einstellen – verknüpfte Abläufe, RGB-Muster und Bewegungen laufen mit). Im Bearbeiten-Modus Elemente **ziehen** zum Anordnen (am Rand scrollt die Seite mit; am Handy erst kurz halten, dann ziehen) oder im Menü **„⤵ Verschieben nach …“** direkt unter eine Überschrift, ganz nach oben oder unten setzen; **Rechtsklick/lange drücken** öffnet ein Menü (bearbeiten, Taste zuweisen, **🎛 Taste oder MIDI anlernen** – einfach die Taste am Controller oder auf der Tastatur drücken –, Szene in Einrichten öffnen …). **↶ ↷** in der Bearbeiten-Leiste (oder Strg+Z / Strg+Y) machen Änderungen am Layout rückgängig. Im Ablauf-Element läuft bei fester Haltezeit ein **Countdown** mit ⏸ Pause; mit „Schritte anzeigen“ springt ⏭ über den nächsten Schritt, ✎ ordnet Schritte um, ändert Notizen oder entfernt Schritte. Je Seite einstellbar: **nur eine Szene an**, **Überblenden** (z. B. 2 s) und **frei anordnen** (unter „⋯ Seite & Layout“): dann stehen die Elemente frei an beliebigen Stellen mit Lücken – ziehen setzt sie um, die Ecke ändert die Größe (auch bei Überschriften); am Handy rücken sie in Leserichtung zusammen. Der **🪄 Layout-Assistent** baut ein fertiges Layout (Gottesdienst, Lobpreis/Konzert oder einfach) aus dem, was es im Projekt gibt. Damit Farben leuchten, ein **Fader „Helligkeit (Dimmer) von Lampen/Gruppen“** – er regelt den Dimmer zusätzlich zur Farbe der Szene. | ab Bediener |
-| **Ablauf** | Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ groß, Notizen je Schritt, **Weiter**. Funktioniert auch mit einer Präsentations-Fernbedienung (Bild ↓ = weiter). **＋ Sequenz**: Licht einstellen, „＋ Schritt“ speichert es als nächsten Schritt (ohne vorher Szenen anzulegen); „📷 übernehmen“ ersetzt das Licht eines Schritts. Hat ein Schritt eine feste Haltezeit, zeigt ein **Countdown**, wann es weitergeht; **⏸ Pause** hält den Ablauf an. | ab Bediener |
-| **Live** | Hinweise (Blackout an? Master unten?), was gerade läuft, was **übersteuert** ist (Schnellzugriff, Mischpult … – mit „Freigeben“), jede Lampe mit Farbe und Helligkeit. **Lampe antippen**: was gerade auf sie wirkt, alle Kanäle, 💡 blinken lassen und **„Nur diese Lampe freigeben“**. Werte aus dem Mischpult der klassischen QLC+-Oberfläche erscheinen als „Mischpult der QLC+-Oberfläche (Simple Desk)“ und lassen sich hier freigeben. | alle |
-| **Einrichten** | Geräte (Lampen hinzufügen, Adressen; Lampe nicht in der Bibliothek? „Eigenes Gerät anlegen“ mit der DMX-Tabelle aus der Bedienungsanleitung – nur Admin), **Szenen** bauen (oben eine Vorschau-Leiste mit allen Lampen; „＋ Lampen / Gruppen …“ öffnet eine Liste mit Häkchen – Häkchen setzen oder entfernen und übernehmen; jede hinzugefügte Gruppe ist eine Karte mit Farbe, Helligkeit und ✕ (sie bleibt so, auch wenn kleinere Gruppen dieselben Lampen enthalten), ihre Lampen klappen darin auf; **Farbverlauf** je Gruppe: zwei Farben oder Regenbogen, Richtung nach der Anordnung der Gruppe (links → rechts, rechts → links, oben → unten, unten → oben; gleiche Spalte bzw. Reihe = gleiche Farbe) oder nach DMX-Adresse auf-/absteigend, auch mit weiteren Farbpunkten (＋) und Helligkeits-Verlauf, als **💾 Vorlage** speicherbar, „🌈 Verlauf anwenden“; **👁 Vorschau im Raumbild** zeigt die Szene, wie sie aussehen wird, ohne den Raum zu ändern (im Blind-Modus immer an); **⇄ Vergleichen** stellt zwei Szenen nebeneinander und testet den Übergang; ein Tipp auf einen Farbpunkt öffnet die **große Farbauswahl** mit „Zuletzt benutzt“, „Eigene Farben“ (Paletten) und „＋ In die Palette“; jede Lampe eine Zeile mit Farbpunkt, Helligkeit und ✕, Kanäle und Palette aufklappbar; wirkt gerade etwas anderes auf eine Lampe, steht es darunter, z. B. „⚠ Vorrang: ◐ Altar (Farbe)“), **Abläufe** und **Sequenzen** (Schritte bearbeiten, wiederholen einmal/Schleife/hin und zurück/zufällig, Richtung, testen – bedient wird im Bereich „Ablauf“), **RGB-Muster**, **Bewegungen** (Moving Heads), **Kollektionen**, **Shows** (Zeitleiste: Szenen, Abläufe und Muster auf Spuren zu festen Zeiten, Balken ziehen, abspielen), **Audio & Video** (Musik oder Videos hochladen – werden zu Funktionen für Ablauf, Shows und Knöpfe; abgespielt auf dem Gerät; Tonausgang wählen; **Licht nach Musik**: mit Mikrofon am Gerät starten Bass, Mitten oder Lautstärke Szenen oder regeln ihre Helligkeit), **Skripte** (Abfolgen wie „Szene an, 10 s warten, nächste Szene“ – Befehle per Knopf einfügen; Programme starten ist aus Sicherheitsgründen gesperrt), **Paletten** (gespeicherte Farben, Helligkeiten, Positionen – in Szenen und im Schnellzugriff mit einem Tipp), **Zeitpläne** (z. B. sonntags 09:30 „Einlass“ starten – läuft auf dem Gerät, auch ohne offenen Browser; die Uhr des Pi muss stimmen), Gruppen, **DMX & Eingänge** (wohin das Licht geht; **USB-DMX-Adapter** suchen und Art einstellen, z. B. Enttec Pro oder Open DMX; bei Art-Net/sACN über ⚙ Ziel-IP und Universe; **Tasten & Regler**: MIDI-Controller oder Taster anlernen und auf Szenen, Ablauf „Weiter“, Master oder Blackout legen – wirkt auch ohne offenen Browser), **Mischpult** (alle DMX-Adressen als Regler, zeigt die Ausgabe von QLC+ – welche Lampe reagiert? – gesetzte Werte „Als Szene …“ speichern), **Alle Funktionen** mit Ordnern. Im **DMX-Plan** (unter Geräte) sind alle 512 Kanäle eines Universes ein Raster, jede Lampe ein farbiger Block: Block auf einen Kanal **ziehen** – oder antippen und dann den Kanal antippen – legt die Startadresse fest (grün = frei, rot = Überschneidung). Die ausgewählte Lampe zeigt, wie man die Adresse an der Lampe einstellt (Anzeige d001 bzw. **DIP-Schalter**). „Lückenlos verteilen“ legt alle Lampen eines Universes ohne Lücken hintereinander. In der Gerätetabelle lässt 💡 eine Lampe blinken, damit man sie im Raum findet; ⚙ öffnet die Kanal-Eigenschaften (Überblenden, Vorrang HTP/LTP, Kennlinie). **⇄ Gerät ersetzen**: einer Lampe einen anderen Gerätetyp geben (z. B. „Generic RGBW“ → das richtige Modell). Die Lampe bleibt dieselbe (Name, Gruppen, Platz im Raum, Layouts), Szenen werden umgerechnet (Rot → Rot, Dimmer → Dimmer); vorher zeigt eine Vorschau, was übernommen wird, was wegfällt und ob sich DMX-Adressen überschneiden (mit Vorschlag für eine freie Adresse). Hat nur die neue Lampe einen Dimmer, wird er in Szenen mit Licht geöffnet. ↶ in der Zeile macht das Ersetzen rückgängig. Bei Gruppen legt „Anordnung für RGB-Muster“ fest, wie die Lampen nebeneinander hängen: große Felder mit Name, Kopf und Adresse (gleiche Randfarbe = gleiche Lampe, 💡 lässt sie blinken), Lampen ziehen zum Tauschen, mit ＋/✕ an den Spalten- und Reihennummern leere Spalten/Reihen einfügen oder löschen, ohne den Rest neu anzuordnen. | ab Techniker |
-| **Alles aus / Freigeben** | **„Alles aus“ gedrückt halten**, bis der Balken voll ist (Leertaste: sofort): stoppt alle Szenen und Abläufe und gibt alles frei – Gruppen-Farben, Mischpult (auch das Mischpult/Simple Desk der QLC+-Oberfläche) und Helligkeits-Fader. **„Alles freigeben“** (Live › Übersteuert und im ◐-Schnellzugriff) gibt nur frei, Szenen laufen weiter. Im Bereich **Live** steht je Lampe, was gerade auf sie wirkt (Szene, Gruppen-Farbe, Fader). | ab Bediener |
-| **Raum** | Raum, Möbel und Lampenpositionen für das Raumbild. **Mehrere wählen**: Strg+Klick, Schalter „☐ Mehrere“ (Handy/Tablet) oder im Grundriss einen Rahmen aufziehen; Werte im Formular gelten dann für alle. **Nur eine Achse**: Umschalter „frei · X · Höhe · Tiefe“. **Anordnen** (ab zwei gewählten): zusammen, Reihe quer/Tiefe, gleiche X/Höhe/Tiefe, mittig, rückgängig. **Möbel** lassen sich auch in der **3D-Ansicht** antippen und auf dem Boden verschieben (Reiter „Möbel & Raum“, dann „3D“; Strg+Klick oder „Mehrere“ für mehrere, Achse X/Tiefe wie im Grundriss). Grundriss zoomen mit Mausrad oder zwei Fingern, verschieben mit einem Finger auf freier Fläche oder der rechten Maustaste, „⤢ Einpassen“ zeigt wieder alles. | ab Techniker |
+Blackout, Alles aus und der Master sind in allen Bereichen rechts (am Handy unten) zu sehen.
 
-Blackout, Alles aus und der Master sind in allen Bereichen rechts zu sehen.
+### Kacheln, Master, Blackout
 
-## 4. Eine Show aus dem DMX Simulator übernehmen
+Jede Szene und jedes Lauflicht ist eine Kachel: antippen schaltet ein bzw. aus. Der **Master** regelt alles zusammen,
+**Blackout** macht sofort dunkel (noch einmal tippen: wieder an).
 
-Im DMX Simulator „Show speichern“ (Datei `dmx-show.json`). In LightDeck Console als Admin: ☰ → **Show aus dem DMX Simulator importieren …**.
-Lampen, Szenen, Lauflichter, Raum und Layouts werden übernommen. Eigene Lampentypen aus dem Simulator werden als Gerätedefinitionen angelegt.
+### Gruppen-Schnellzugriff (◐)
 
-## 5. Ausgang zu den Lampen einstellen
+Gruppe antippen, dann Farbe und Helligkeit direkt wählen. Das hat **Vorrang vor Szenen**, bis „Freigeben“.
+Ein Tipp auf das Farbfeld ganz rechts öffnet die **große Farbauswahl** mit „Zuletzt benutzt“ und eigenen Farben (Paletten).
 
-Einrichten → **DMX & Eingänge**: je Universe einen Ausgang wählen, z. B. den USB-DMX-Adapter oder Art-Net. Das dürfen nur Admins.
+### Eigene Layouts bearbeiten
 
-## 5b. Gottesdienst: Planer, Präsentation, blind vorbereiten, Wartung
+✎ **Bearbeiten**: Buttons, Fader und Überschriften hinzufügen, Seiten anlegen.
+- **Anordnen:** Elemente ziehen (am Rand scrollt die Seite mit; am Handy erst kurz halten, dann ziehen), oder im Menü **„⤵ Verschieben nach …“**
+  direkt unter eine Überschrift, ganz nach oben oder unten.
+- **Menü** (Rechtsklick bzw. lange drücken): bearbeiten, Taste zuweisen, **🎛 Taste oder MIDI anlernen** (einfach die Taste am Controller
+  oder auf der Tastatur drücken), Szene in Einrichten öffnen …
+- **↶ ↷** in der Bearbeiten-Leiste (oder Strg+Z / Strg+Y) machen Änderungen am Layout rückgängig.
+- **Je Seite** (unter „⋯ Seite & Layout“): **nur eine Szene an**, **Überblenden** (z. B. 2 s) und **frei anordnen**: Elemente stehen frei mit Lücken,
+  ziehen setzt sie um, die Ecke ändert die Größe. Am Handy rücken sie in Leserichtung zusammen.
+- **🪄 Layout-Assistent:** baut ein fertiges Layout (Gottesdienst, Lobpreis/Konzert oder einfach) aus dem, was es im Projekt gibt.
+
+### Besondere Layout-Elemente („+ Weitere …“)
+
+- **Solo-Gruppe:** immer nur eine Szene an; mit **Übergang** blendet die neue Szene ein, während die alte ausblendet.
+- **Ablauf:** Weiter/Zurück/⏸ Pause/Stopp im Pult. Optional „Schritte anzeigen“: Liste durchscrollen, Antippen springt zum Schritt,
+  ⏭ überspringt den nächsten Schritt, ✎ ordnet Schritte um, ändert Notizen oder entfernt Schritte. Bei fester Haltezeit läuft ein Countdown.
+- **XY-Feld** (Moving Heads ausrichten), **RGB-Muster** (Muster, Farbe, Helligkeit live), **Uhr** (Uhrzeit, Stoppuhr, Countdown),
+  **Blackout/Alles aus**, **Master/Submaster**, **Licht nach Musik**, **Tempo** (im Takt tippen oder BPM einstellen – verknüpfte Abläufe,
+  RGB-Muster und Bewegungen laufen mit).
+- **Fader „Helligkeit (Dimmer) von Lampen/Gruppen“:** regelt den Dimmer zusätzlich zur Farbe der Szene – damit Farben leuchten.
+
+## Ablauf (ab Bediener)
+
+Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ groß, Notizen je Schritt, **Weiter**.
+- Geht auch mit einer **Präsentations-Fernbedienung** (Bild ↓ = weiter).
+- **⏸ Pause** neben Weiter/Stopp hält den Ablauf an – deutlich markiert („⏸ Angehalten“, lila Rahmen). ▶ setzt fort,
+  „Weiter“ geht gleich zum nächsten Schritt.
+- Hat ein Schritt eine feste Haltezeit, zeigt ein **Countdown**, wann es weitergeht.
+- **＋ Sequenz:** Licht einstellen, „＋ Schritt“ speichert es als nächsten Schritt (ohne vorher Szenen anzulegen); „📷 übernehmen“ ersetzt das Licht eines Schritts.
+- 📋 **Im Planer** öffnet den Ablauf im Gottesdienst-Planer.
+
+## Live (alle)
+
+- Hinweise (Blackout an? Master unten?) und was gerade läuft (mit Stopp).
+- **Übersteuert:** Schnellzugriff, Mischpult, Fader … – einzeln „Freigeben“ oder **„Alles freigeben“**. Werte aus dem Mischpult der klassischen
+  QLC+-Oberfläche stehen als „Mischpult der QLC+-Oberfläche (Simple Desk)“ dabei.
+- Jede Lampe mit Farbe und Helligkeit. **Lampe antippen:** was gerade auf sie wirkt, alle Kanäle, 💡 blinken lassen, **„Nur diese Lampe freigeben“**.
+
+## Alles aus und Freigeben
+
+- **„Alles aus“ gedrückt halten**, bis der Balken voll ist (Leertaste: sofort): stoppt alle Szenen und Abläufe und gibt alles frei – Gruppen-Farben,
+  Mischpult (auch das der QLC+-Oberfläche) und Helligkeits-Fader.
+- **„Alles freigeben“** (Live › Übersteuert und im ◐-Schnellzugriff) gibt nur frei, Szenen laufen weiter.
+
+## Einrichten (ab Techniker)
+
+### Geräte, DMX-Plan
+
+- **＋ Gerät hinzufügen:** aus der Bibliothek suchen, Modus, Anzahl und Adresse wählen. Nicht in der Bibliothek? „Eigenes Gerät anlegen“ mit der
+  DMX-Tabelle aus der Bedienungsanleitung (nur Admin).
+- **🎙 Per Sprache / Text:** Lampen ansagen oder tippen – siehe „Sprache und Diktieren“.
+- In der Tabelle: 💡 lässt eine Lampe blinken (im Raum finden), ⚙ öffnet die Kanal-Eigenschaften (Überblenden, Vorrang HTP/LTP, Kennlinie).
+- **DMX-Plan:** alle 512 Kanäle eines Universes als Raster, jede Lampe ein farbiger Block. Block auf einen Kanal **ziehen** (oder antippen, dann den
+  Kanal antippen) legt die Startadresse fest – grün = frei, rot = Überschneidung. Die gewählte Lampe zeigt, wie man die Adresse an der Lampe
+  einstellt (Anzeige d001 bzw. **DIP-Schalter**). „Lückenlos verteilen“ legt alle Lampen ohne Lücken hintereinander.
+
+### Gerät ersetzen (⇄)
+
+Einer Lampe einen anderen Gerätetyp geben, z. B. „Generic RGBW“ → das richtige Modell. Die Lampe bleibt dieselbe (Name, Gruppen, Platz im Raum,
+Layouts), **Szenen werden umgerechnet** (Rot → Rot, Dimmer → Dimmer).
+- Vorher zeigt eine **Vorschau**, was übernommen wird, was wegfällt und ob sich DMX-Adressen überschneiden – mit Vorschlag für eine freie Adresse in der Nähe.
+- Hat nur die neue Lampe einen Dimmer, wird er in Szenen mit Licht geöffnet (sonst bliebe sie dunkel).
+- **↶** in der Zeile macht das Ersetzen rückgängig (bis zum nächsten Neustart).
+
+### Szenen
+
+- Oben eine **Vorschau-Leiste** mit allen Lampen (in der Anordnung der Gruppen).
+- **„＋ Lampen / Gruppen …“** öffnet eine Liste mit Häkchen. Jede Gruppe ist eine Karte mit Farbe, Helligkeit und ✕, ihre Lampen klappen darin auf.
+- **Farbverlauf** je Gruppe: Farben (＋ für mehr), Regenbogen, Richtung (links → rechts, oben → unten … oder nach DMX-Adresse) und Helligkeit
+  (gleich, heller, dunkler …); als **💾 Vorlage** speicherbar, „🌈 Verlauf anwenden“.
+- **👁 Vorschau im Raumbild** zeigt die Szene, ohne den Raum zu ändern. **🙈 Blind:** Änderungen nur vormerken, später „Übernehmen“.
+- **⇄ Vergleichen** stellt zwei Szenen nebeneinander und testet den Übergang.
+- Wirkt gerade etwas anderes auf eine Lampe, steht es darunter (z. B. „⚠ Vorrang: ◐ Altar (Farbe)“).
+
+### Abläufe, Sequenzen, Effekte, Shows
+
+- **Abläufe und Sequenzen:** Schritte bearbeiten, wiederholen (einmal, Schleife, hin und zurück, zufällig), testen – bedient wird im Bereich „Ablauf“.
+- **RGB-Muster**, **Bewegungen** (Moving Heads), **Kollektionen**.
+- **Shows:** Zeitleiste mit Szenen, Abläufen und Mustern auf Spuren, Balken ziehen, abspielen.
+- **Audio & Video:** Musik oder Videos hochladen (abgespielt auf dem Gerät). **Licht nach Musik:** mit Mikrofon am Gerät starten Bass, Mitten oder
+  Lautstärke Szenen oder regeln ihre Helligkeit.
+- **Skripte:** Abfolgen wie „Szene an, 10 s warten, nächste Szene“ (Programme starten ist aus Sicherheitsgründen gesperrt).
+- **Paletten:** gespeicherte Farben, Helligkeiten, Positionen – in Szenen und im Schnellzugriff mit einem Tipp.
+- **Zeitpläne:** z. B. sonntags 09:30 „Einlass“ starten – läuft auf dem Gerät, auch ohne offenen Browser (die Uhr des Pi muss stimmen).
+- **Alle Funktionen** mit Ordnern.
+
+### Gruppen
+
+„Anordnung für RGB-Muster“ legt fest, wie die Lampen nebeneinander hängen: große Felder mit Name, Kopf und Adresse, Lampen ziehen zum Tauschen,
+mit ＋/✕ an den Spalten- und Reihennummern leere Spalten/Reihen einfügen oder löschen.
+
+### DMX & Eingänge, Mischpult
+
+- **DMX & Eingänge:** wohin das Licht geht; **USB-DMX-Adapter** suchen und Art einstellen (z. B. Enttec Pro oder Open DMX); Art-Net/sACN über ⚙.
+- **Tasten & Regler:** MIDI-Controller oder Taster anlernen und auf Szenen, Ablauf „Weiter“, Master oder Blackout legen – wirkt auch ohne offenen Browser.
+- **Mischpult:** alle DMX-Adressen als Regler, zeigt die Ausgabe von QLC+ (welche Lampe reagiert?), gesetzte Werte „Als Szene …“ speichern.
+
+## Raum (ab Techniker)
+
+Raum, Möbel und Lampenpositionen für das Raumbild.
+- **Mehrere wählen:** Strg+Klick, Schalter „☐ Mehrere“ (Handy/Tablet) oder im Grundriss einen Rahmen aufziehen; Werte im Formular gelten dann für alle.
+- **Nur eine Achse:** Umschalter „frei · X · Höhe · Tiefe“. **Anordnen** (ab zwei gewählten): zusammen, Reihe, gleiche X/Höhe/Tiefe, mittig.
+- **Möbel** lassen sich auch in der **3D-Ansicht** antippen und verschieben (Reiter „Möbel & Raum“, dann „3D“).
+- Grundriss zoomen mit Mausrad oder zwei Fingern, verschieben mit einem Finger auf freier Fläche; „⤢ Einpassen“ zeigt wieder alles.
+
+## Sprache und Diktieren
+
+Überall, wo LightDeck Sprache versteht, kann man auch **tippen** – und am Handy einfach die **Diktierfunktion der Tastatur** (🎤 auf der
+Tastatur) benutzen: Dann schreibt das Handy das Gesagte ins Feld, und LightDeck wertet es aus.
+
+**Das 🎙-Mikrofon von LightDeck** nutzt die Spracherkennung des Browsers:
+- **Chrome/Edge** schicken die Sprache dafür an den Dienst von Google bzw. Microsoft – das braucht **Internet**. Ohne Internet: Diktierfunktion der Tastatur oder tippen.
+- Das Mikrofon geht nur über **https** (siehe [HTTPS.md](HTTPS.md)). Die Diktierfunktion der Tastatur geht immer.
+- Firefox hat keine Spracherkennung – dort tippen oder diktieren.
+
+### Befehle beim Bedienen (🎙 oben bzw. Befehlsfeld)
+
+- „**Gottesdienst an**“, „Lobpreis Blau aus“, „Abendmahl-Licht aus“ – Szenen und Abläufe
+- „**Master 50 Prozent**“, „heller“, „dunkler“, „**Blackout**“, „Blackout aus“, „**alles aus**“
+- „**Altar blau**“, „Pfeiler warmweiß 50 Prozent“, „**Orgel Scheinwerfer 80 Prozent**“, „Links aus“, „**Links freigeben**“, „alle rot“ – Gruppen
+- „Fader Altar auf 70“ – Fader aus einem Layout
+- Mehreres auf einmal: „Gottesdienst an und Master 80“
+
+Namen müssen nicht genau stimmen: Bindestriche, zusammengesprochene Wörter („Orgelscheinwerfer“) und kleine Hörfehler gehen.
+Passen mehrere Szenen („Lobpreis an“), fragt LightDeck nach.
+
+### Lampen anlegen (Einrichten › Geräte › 🎙 Per Sprache / Text)
+
+Jede Ansage füllt Karten („Lampe 1“, „Lampe 2“ …); was fehlt, ist gelb markiert. Erst „fertig“ (oder der Knopf) legt die Lampen an.
+- „**Neue Lampe** Typ Stairville Par 36, Name Kanzel, Adresse 40“
+- „**3 neue Lampen** Typ Eurolite LED Par, Gruppe Altar“ – drei gleiche Lampen hintereinander, gleich in eine Gruppe
+- „**Lampe 2** Adresse 50“, „Lampe 2 Name Taufbecken“, „Universe 2“, „8 Kanäle“ (wählt den Modus mit 8 Kanälen)
+- „lösche Lampe 3“, „von vorne“, „**fertig**“
+
+Ohne Adresse nimmt LightDeck die nächste freie. Das Gerät sucht es in der Bibliothek; passt es nicht, in der Karte ein anderes wählen.
+
+## Gottesdienst: Planer, Präsentation, blind vorbereiten, Wartung
 
 - **Planer** (Einrichten › Gottesdienst › Planer): Liedliste einfügen (eine Zeile je Lied oder Programmpunkt) oder aus **ChurchTools** holen
   (Adresse und Login-Token einmal als Admin eintragen; der Token bleibt auf dem Gerät). Je Lied eine Stimmung wählen –
@@ -96,7 +193,7 @@ Einrichten → **DMX & Eingänge**: je Universe einen Ausgang wählen, z. B. den
   Hinweis ab einer Stundenzahl). ⚠ in der Kopfzeile meldet, wenn ein Universe mit Lampen keinen Ausgang hat oder der DMX-Adapter fehlt
   (z. B. abgesteckt). DMX meldet nichts zurück – ob eine einzelne Lampe „antwortet“, ließe sich nur mit RDM-fähigen Lampen und Adaptern prüfen.
 
-## 6. Speichern und Start-Projekt
+## Speichern und Start-Projekt
 
 ☰ → **Projekte …** → Namen eingeben → **Speichern unter**. Danach genügt ☰ → **Projekt speichern**. Die vorige Fassung bleibt jeweils als
 Version erhalten (bis zu 20). Mit **als Start-Projekt** wird das Projekt beim Hochfahren automatisch geladen.
@@ -109,7 +206,7 @@ Version erhalten (bis zu 20). Mit **als Start-Projekt** wird das Projekt beim Ho
 
 **Automatisch speichern:** Ein Projekt mit Namen wird bei Änderungen alle 5 Minuten gespeichert (einstellbar unter ☰ › Projekte, auch „aus“). Ist es das Start-Projekt, startet der Pi nach einem Stromausfall mit diesem Stand.
 
-## 7. Rollen, PINs und Gastzugang
+## Rollen, PINs und Gastzugang
 
 - **Gast** (ohne Anmeldung): nur ansehen. Lässt sich abschalten.
 - **Bediener**: bedienen (Kacheln, Ablauf, Master, Blackout).
@@ -125,13 +222,88 @@ der Gastzugang abschalten. Das eigene Passwort ändert man unter ☰ → **Eigen
 
 **Warnungen:** Startet LightDeck neu (z. B. nach einem Update) oder verliert ein Universe mit Lampen seinen Ausgang (USB-DMX-Adapter abgezogen), erscheint oben ein Hinweis und das Handy vibriert. ☰ › „🔔 Warnungen als Mitteilung“ zeigt sie auch als Mitteilung des Systems, solange die App offen ist (nur über https).
 
-## 8. Die bekannte QLC+-Oberfläche
+## Häufige Fragen
 
-Sie bleibt erreichbar unter `http://<IP-des-Pi>:9999/` (☰ → Klassische QLC+-Oberfläche). Oben in deren Leiste führt der Knopf **„LightDeck Console“** zurück zur App. Der Browser fragt dort nach Benutzer und Passwort.
+### Die Lampe leuchtet nicht, obwohl die Szene an ist
 
-## 9. Wenn etwas nicht geht
+Im Bereich **Live** die Lampe antippen: Dort steht, was auf sie wirkt. Häufige Gründe: **Blackout** an, **Master** unten, eine Gruppen-Farbe
+mit 0 % hat Vorrang (◐ › Freigeben), die Lampe hat einen **Dimmer-Kanal**, den die Szene nicht setzt (Fader „Helligkeit (Dimmer)“ nehmen oder
+den Dimmer in der Szene aufziehen), oder der **Ausgang** fehlt (⚠ oben in der Kopfzeile, Einrichten › DMX & Eingänge).
+
+### Eine Lampe macht etwas anderes als im Raumbild
+
+Meist stimmt die **DMX-Adresse** oder der **Modus** nicht mit der Einstellung an der Lampe überein. Einrichten › Geräte: 💡 lässt die Lampe blinken,
+der DMX-Plan zeigt, wie die Adresse an der Lampe eingestellt wird.
+
+### Ich habe eine Lampe als „Generic“ angelegt und kenne jetzt das Modell
+
+Einrichten › Geräte › **⇄** in der Zeile – die Szenen werden umgerechnet, siehe „Gerät ersetzen“.
+
+### Etwas wurde aus Versehen geändert
+
+☰ › **Rückgängig** (für Szenen, Geräte, Gruppen …), im Layout-Editor ↶. Ältere Stände: ☰ › Projekte (Versionen) oder die automatische Sicherung.
+
+### Das Mikrofon geht nicht
+
+Siehe „Sprache und Diktieren“: braucht https und meist Internet. Die Diktierfunktion der Handy-Tastatur geht immer.
+
+### Der Ablauf geht nicht weiter
+
+Steht oben „⏸ Angehalten“? Dann ▶ (Fortsetzen) oder „Weiter“ tippen. Schritte mit „bis Weiter“ warten auf „Weiter“, nur Schritte mit
+Haltezeit laufen von selbst weiter (Countdown).
+
+### Ein Wert aus der klassischen QLC+-Oberfläche bleibt hängen
+
+Live › Übersteuert › „Mischpult der QLC+-Oberfläche (Simple Desk)“ freigeben, oder „Alles freigeben“.
+
+## Wenn etwas nicht geht
 
 - Protokoll: `journalctl -u lightdeck-console@pi -f`
 - Neustart: `sudo systemctl restart lightdeck-console@pi`
 - Port belegt? Läuft noch ein anderes QLC+ (`pgrep -a qlcplus`)?
 - Anmeldung gesperrt nach mehreren Fehlversuchen: kurz warten (die Sperre wächst bis 15 Minuten).
+
+## Ausgang zu den Lampen einstellen
+
+Einrichten → **DMX & Eingänge**: je Universe einen Ausgang wählen, z. B. den USB-DMX-Adapter oder Art-Net. Das dürfen nur Admins.
+
+## Eine Show aus dem DMX Simulator übernehmen
+
+Im DMX Simulator „Show speichern“ (Datei `dmx-show.json`). In LightDeck Console als Admin: ☰ → **Show aus dem DMX Simulator importieren …**.
+Lampen, Szenen, Lauflichter, Raum und Layouts werden übernommen. Eigene Lampentypen aus dem Simulator werden als Gerätedefinitionen angelegt.
+
+## Die bekannte QLC+-Oberfläche
+
+Sie bleibt erreichbar unter `http://<IP-des-Pi>:9999/` (☰ → Klassische QLC+-Oberfläche). Oben in deren Leiste führt der Knopf **„LightDeck Console“** zurück zur App. Der Browser fragt dort nach Benutzer und Passwort.
+
+## Installieren auf dem Raspberry Pi (64 Bit) oder Linux-PC
+
+Schritt für Schritt, mit Speicherkarte, Touch-Display und VNC: **[Anleitung Raspberry Pi](RASPBERRY-PI.md)**.
+Zum Vorführen auf einem Server mit Docker/Portainer: **[Anleitung Server](SERVER.md)**.
+
+**Aktualisieren:** ☰ › Update zeigt, ob es eine neue Fassung gibt (roter Punkt am Menü). Auf dem Raspberry Pi und dem Server
+reicht ein Tipp auf „Jetzt aktualisieren“, unter Windows gibt es dort den neuen Installer.
+
+Kurzfassung: Raspberry Pi OS (64-bit) installieren, dann am Pi:
+
+```sh
+curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash
+```
+
+Das lädt die fertigen Pakete (es wird nichts kompiliert), richtet den Dienst ein und zeigt das erste Passwort.
+Aktualisieren später mit `lightdeck-update`. Ein vorhandenes QLC+ 5 wird ersetzt, QLC+ 4 bleibt unberührt.
+
+## Installieren unter Windows (64 Bit)
+
+1. Installer herunterladen: **[LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)** (immer die neueste getestete Fassung, ohne Anmeldung).
+2. Installer starten. Er braucht keine Administratorrechte und installiert nach `%LOCALAPPDATA%\Programs\LightDeck Console`.
+   Windows SmartScreen warnt evtl., weil der Installer nicht signiert ist: „Weitere Informationen“ → „Trotzdem ausführen“.
+3. Starten über das Startmenü:
+   - **LightDeck Console**: läuft im Hintergrund (ohne Fenster) und öffnet den Browser.
+   - **LightDeck Console mit QLC+-Fenster**: zusätzlich die bekannte QLC+-Oberfläche.
+   - **LightDeck Console beenden**.
+   Wahlweise startet der Installer es auch beim Anmelden (Haken „Beim Anmelden automatisch starten“).
+4. Beim ersten Start fragt die Windows-Firewall: **Zugriff zulassen** (privates Netzwerk), sonst erreichen Handys und Tablets den PC nicht.
+5. Ein Passwort gibt es zunächst nicht, jeder darf alles (Schützen: siehe „Rollen, PINs und Gastzugang“). Projekte und Einstellungen liegen in `%USERPROFILE%\.qlcplus`
+   und bleiben beim Deinstallieren erhalten.
+6. USB-DMX-Adapter (z. B. Enttec, Eurolite USB-DMX512 Pro) brauchen unter Windows meist den FTDI-Treiber vom Hersteller.

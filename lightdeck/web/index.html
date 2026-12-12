@@ -172,7 +172,7 @@
             <button data-sub="sched">Zeitpläne</button></span>
         </nav>
         <div id="setupPatch" class="sub">
-          <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxCsv" title="Patchliste für Tabellenkalkulation">⬇ Patchliste (CSV)</button><button id="fxPrint" title="Patchliste, Gruppen und Abläufe drucken oder als PDF speichern">🖨 Drucken / PDF</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>
+          <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxVoice" title="Lampen per Sprache oder Text anlegen (auch mit der Diktierfunktion der Handy-Tastatur)">🎙 Per Sprache / Text</button><button id="fxCsv" title="Patchliste für Tabellenkalkulation">⬇ Patchliste (CSV)</button><button id="fxPrint" title="Patchliste, Gruppen und Abläufe drucken oder als PDF speichern">🖨 Drucken / PDF</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>
           <div id="patchPlan" class="patchplan" aria-label="Belegung der Universes"></div>
           <div id="patchGrid"></div>
           <table class="fxtable"><thead><tr><th>Name</th><th>Gerät</th><th>Universe</th><th>Adresse</th><th>Kanäle</th><th></th></tr></thead><tbody id="fxRows"></tbody></table>
@@ -383,6 +383,18 @@
     </form>
   </dialog>
 
+  <dialog id="dlgVoiceFx" class="wide">
+    <h2>🎙 Lampen per Sprache / Text anlegen</h2>
+    <p class="small muted">Sprechen (🎙) oder tippen – am Handy geht auch das Mikrofon der Tastatur (Diktieren).</p>
+    <details class="vfhelp small"><summary>Was kann ich sagen?</summary>
+      <ul><li>„<b>Neue Lampe</b> Typ Stairville Par 36, Name Kanzel, Adresse 40“</li><li>„<b>3 neue Lampen</b> Typ Eurolite LED Par, Gruppe Altar“</li>
+        <li>„<b>Lampe 2</b> Adresse 50“ · „Lampe 2 Name Taufbecken“ · „8 Kanäle“ · „Universe 2“</li><li>„lösche Lampe 3“ · „von vorne“ · „<b>fertig</b>“ (legt alles an)</li></ul>
+      Was fehlt, ist gelb markiert – nachsagen oder direkt in der Karte ändern. Ohne Adresse wird die nächste freie genommen.</details>
+    <form id="vfForm" class="vfform"><input id="vfText" autocomplete="off" placeholder="Was soll angelegt werden?" aria-label="Sprechen oder tippen"><button type="button" id="vfMic" title="Sprechen (Browser-Spracherkennung, braucht meist Internet)" aria-label="Sprechen">🎙</button><button type="submit" class="primary">➤</button></form>
+    <p id="vfLog" class="small" aria-live="polite"></p>
+    <div id="vfDrafts" class="vfdrafts"></div>
+    <div class="row end"><button type="button" id="vfClose">Schließen</button><button type="button" id="vfApply" class="primary" disabled>✓ Lampen anlegen</button></div>
+  </dialog>
   <dialog id="dlgFxRepl" class="wide">
     <form method="dialog">
       <h2 id="frTitle">Gerät ersetzen</h2>
@@ -480,7 +492,7 @@
 
   <dialog id="dlgHelp" class="wide">
     <form method="dialog">
-      <div class="row"><button type="button" id="hlBack" hidden>◀ Zur Anleitung</button><span class="grow"></span><button value="ok" class="primary">Schließen</button></div>
+      <div class="row hltools"><button type="button" id="hlBack" hidden>◀ Zur Anleitung</button><input id="hlSearch" type="search" placeholder="🔍 In der Hilfe suchen …" aria-label="In der Hilfe suchen" autocomplete="off"><button type="button" id="hlAll" title="Alle Abschnitte auf- bzw. zuklappen">Alle aufklappen</button><button value="ok" class="primary">Schließen</button></div>
       <div id="hlBody" class="helpdoc"></div>
     </form>
   </dialog>
