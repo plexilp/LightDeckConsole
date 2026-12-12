@@ -181,6 +181,38 @@ await step('Layout „Gottesdienst“ wählen, Sprachbefehl als Text', async () 
   assert.strictEqual(running, 0);
 });
 
+await step('Sprachbefehle unscharf: Gruppe „Orgel-Scheinwerfer“ als „Orgel Scheinwerfer 100 %“ / „Orgelscheinwerfer blau“, Szene vor „Licht aus“', async () => {
+  // reine Auswertung (ohne Netz)
+  const v = await page.evaluate(async () => {
+    const { matchName, parseCommands } = await import('/app/sim/voice.js');
+    const g = [{ id: 1, name: 'Orgel-Scheinwerfer' }, { id: 2, name: 'Links' }];
+    const fns = [{ id: 'a', name: 'Gottesdienst' }, { id: 'e', name: 'Abendmahl-Licht' }];
+    return { a: matchName(g, 'Orgel Scheinwerfer 100%').hit?.id, b: matchName(g, 'Orgelscheinwerfer hundert Prozent').hit?.id, c: matchName(g, 'orgelscheinwerfa 50').hit?.id,
+      d: parseCommands('Abendmahl Licht aus', { functions: fns }).actions[0], e: parseCommands('alles aus', { functions: fns }).actions[0]?.kind };
+  });
+  assert.deepStrictEqual([v.a, v.b, v.c], [1, 1, 1], JSON.stringify(v));
+  assert.ok(v.d?.kind === 'fn' && v.d.id === 'e' && v.d.on === false, 'Szene mit „Licht“ im Namen: ' + JSON.stringify(v.d));
+  assert.strictEqual(v.e, 'stopAll');
+  // echt: Gruppe anlegen, per Text steuern
+  const fx = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.slice(0, 2).map((f) => f.id)));
+  const existing = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((x) => x.name === 'Orgel-Scheinwerfer')));
+  const g = existing || await page.evaluate((f) => window.ldc.api.call('group.create', { name: 'Orgel-Scheinwerfer', fixtures: f }), fx);
+  await page.waitForFunction(() => (window.ldc.st.show.groups || []).some((x) => x.name === 'Orgel-Scheinwerfer'), { timeout: T(8000) });
+  const quickKeys = () => page.evaluate(() => window.ldc.api.call('engine.get').then((e) => e.overrides.filter((k) => k.startsWith('quick-') && k !== 'quick-all')));
+  let r = await page.evaluate(() => window.ldcCommand('Orgel Scheinwerfer 100%'));
+  assert.ok(r.actions[0]?.kind === 'group' && /Orgel-Scheinwerfer: 100 %/.test(r.actions[0].text), JSON.stringify(r));
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.some((k) => k.startsWith('quick-') && k !== 'quick-all')), { timeout: T(5000), polling: 300 });
+  r = await page.evaluate(() => window.ldcCommand('Orgelscheinwerfer blau 50 Prozent'));
+  assert.ok(/blau 50 %/.test(r.actions[0]?.text || ''), JSON.stringify(r));
+  r = await page.evaluate(() => window.ldcCommand('Orgel Scheinwerfer freigeben'));
+  assert.ok(/freigegeben/.test(r.actions[0]?.text || ''), JSON.stringify(r));
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.some((k) => k.startsWith('quick-') && k !== 'quick-all')), { timeout: T(5000), polling: 300 });
+  assert.deepStrictEqual(await quickKeys(), []);
+  if (!existing) await page.evaluate((id) => window.ldc.api.call('group.delete', { id }), g.id);
+  // Sprachbefehl hat die Gruppe im Schnellzugriff gewählt: zurück auf „Alle Lampen“, 100 %
+  await page.evaluate(() => { const q = document.querySelector('#qLevel'); q.value = 255; document.querySelector('#tQuick').click(); document.querySelector('#qGroups button[data-g="all"]').click(); document.querySelector('#tQuick').click(); });
+});
+
 await step('„Stimmung speichern“ legt eine Szene an und ins Layout, Rückgängig über das Menü', async () => {
   await page.evaluate(() => window.ldc.api.call('function.start', { id: window.ldc.st.show.functions.find((f) => f.type === 'scene').qlcFid }));
   await sleep(500);

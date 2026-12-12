@@ -48,15 +48,27 @@ function levenshtein(a, b) {
   for (let i = 1; i <= a.length; i++) for (let j = 1; j <= b.length; j++) d[i][j] = Math.min(d[i - 1][j] + 1, d[i][j - 1] + 1, d[i - 1][j - 1] + (a[i - 1] === b[j - 1] ? 0 : 1));
   return d[a.length][b.length];
 }
-/** Namensvarianten: ganzer Name, ohne Klammerzusatz, jede Alternative bei „/“ („Weihnachten / Ostern (gold)“) */
+/** Namensvarianten: ganzer Name, ohne Klammerzusatz, jede Alternative bei „/“ („Weihnachten / Ostern (gold)“),
+ *  dazu zusammengeschrieben („Orgel-Scheinwerfer“ ↔ gesprochen „Orgelscheinwerfer“) – LightDeck Console */
 function variants(name) {
   const out = [name], bare = String(name).replace(/\([^)]*\)/g, ' ').trim();
   if (bare && bare !== name) out.push(bare);
   if (bare.includes('/')) out.push(...bare.split('/').map((x) => x.trim()).filter(Boolean));
+  for (const v of [...out]) {
+    const nw = normalize(v).split(' ').filter((w) => w && !FILLER.has(w) && !/^\d+$/.test(w));
+    if (nw.length > 1) out.push(nw.join(''));
+  }
+  return out;
+}
+/** gesprochene Wörter plus je zwei/drei aufeinanderfolgende zusammengeschrieben („orgel scheinwerfer“ → „orgelscheinwerfer“) */
+function withJoined(words) {
+  const w = words.filter((x) => x && !FILLER.has(x) && !/^\d+$/.test(x)), out = [...words];
+  for (let i = 0; i < w.length - 1; i++) { out.push(w[i] + w[i + 1]); if (i < w.length - 2) out.push(w[i] + w[i + 1] + w[i + 2]); }
   return out;
 }
 /** wie gut passt ein Name zum gesprochenen Text (0–1)? Alle Namenswörter sollen vorkommen. */
-function nameScore(name, words) {
+function nameScore(name, spoken) {
+  const words = withJoined(spoken);
   let bestScore = 0;
   for (const v of variants(name)) {
     const nw = normalize(v).split(' ').filter((w) => w && !FILLER.has(w));
@@ -81,6 +93,8 @@ function best(list, words, key) {
   }
   return { hit: top[0].x, score: top[0].s };
 }
+/** bester Treffer für einen gesprochenen Text in einer Liste ({hit, score} | {hit: null, ambiguous}) – auch für Gruppen */
+export function matchName(list, text, key = 'name') { return best(list, normalize(text).split(' '), key); }
 const percent = (t) => { const m = /\b(\d{1,3})\b/.exec(t); if (m) return Math.max(0, Math.min(100, +m[1])); if (/\b(halb|haelfte)\b/.test(t)) return 50; if (/\bvoll\b/.test(t)) return 100; return null; };
 const to255 = (p) => Math.round((p / 100) * 255);
 
@@ -94,7 +108,9 @@ export function parseCommands(text, ctx = {}) {
     // Blackout
     if (/\b(blackout|black out|verdunkel\w*)\b/.test(part)) { actions.push({ kind: 'blackout', on: !/\b(aus|beenden|beende|weg|ende|stopp)\b/.test(part) }); continue; }
     // Alles aus
-    if (/\b(alles|alle|licht|lichter|komplett)\b.*\b(aus|stopp|stop|beenden)\b|\b(stopp|stop|beende)\b.*\b(alles|alle)\b/.test(part) && !/\bmaster\b/.test(part)) { actions.push({ kind: 'stopAll' }); continue; }
+    // (passt ein Szenenname gut, z. B. „Abendmahl-Licht aus“, gilt die Szene – LightDeck Console)
+    if (/\b(alles|alle|licht|lichter|komplett)\b.*\b(aus|stopp|stop|beenden)\b|\b(stopp|stop|beende)\b.*\b(alles|alle)\b/.test(part) && !/\bmaster\b/.test(part)
+      && !((best(functions, words, 'name').score || 0) >= 0.8)) { actions.push({ kind: 'stopAll' }); continue; }
     // Fader aus einem Layout (Name + Zahl, oder „fader …“)
     const fd = faders.length ? best(faders, words, 'label') : { hit: null };
     if (fd.hit && (p !== null || /\b(aus|voll)\b/.test(part)) && (/\b(fader|regler)\b/.test(part) || !best(functions, words, 'name').hit || fd.score >= (best(functions, words, 'name').score || 0))) {

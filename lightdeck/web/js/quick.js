@@ -3,6 +3,7 @@
 // gesetzt mit Vorrang vor laufenden Szenen (engine.override.set), bis „Freigeben“.
 import { colorValues } from '../sim/functions.js';
 import { rememberColor } from './colorpop.js';
+import { normalize, matchName } from '../sim/voice.js';
 
 const COLORS = [['#ff0000', 'Rot'], ['#ff7a00', 'Orange'], ['#ffd400', 'Gelb'], ['#00d000', 'Grün'], ['#00e5ff', 'Cyan'],
   ['#0040ff', 'Blau'], ['#8a2be2', 'Violett'], ['#ff00c8', 'Magenta'], ['#ffc985', 'Warmweiß'], ['#ffffff', 'Weiß']];
@@ -12,6 +13,7 @@ export function mountQuick(ctx) {
   const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
   let groupId = 'all';
   let color = '#ffffff';
+  const lastColor = new Map();   // zuletzt gewählte Farbe je Gruppe (für „Gruppe 50 %“ ohne Farbe)
   const active = new Set();       // übersteuerte Schlüssel
   let palColors = null;           // Farbpaletten aus dem Projekt (palette.list), werden beim Öffnen geladen
   const loadPalettes = () => api.call('palette.list').then((l) => {
@@ -35,7 +37,7 @@ export function mountQuick(ctx) {
 
   let sendTimer = null, last = 0;
   function apply(gid = groupId, hex = color, lvl = Number($('#qLevel').value)) {
-    groupId = gid; color = hex;
+    groupId = gid; color = hex; lastColor.set(gid, hex);
     if (!canOperate()) { askLogin(); return; }
     const level = lvl;
     const values = [];
@@ -62,25 +64,42 @@ export function mountQuick(ctx) {
 
   api.on('engine.override', (d) => { if (!d.key.startsWith('quick-')) return; if (d.active) active.add(d.key); else active.delete(d.key); render(); });
 
-  // Sprach-/Textbefehle: „Altar blau“, „Pfeiler warmweiß 50 Prozent“, „Links freigeben“, „alle rot“
-  const WORDS = { rot: '#ff0000', orange: '#ff7a00', gelb: '#ffd400', 'grün': '#00d000', gruen: '#00d000', cyan: '#00e5ff', 'türkis': '#00e5ff',
-    blau: '#0040ff', violett: '#8a2be2', lila: '#8a2be2', magenta: '#ff00c8', pink: '#ff00c8', 'warmweiß': '#ffc985', warmweiss: '#ffc985', 'weiß': '#ffffff', weiss: '#ffffff' };
+  // Sprach-/Textbefehle: „Altar blau“, „Pfeiler warmweiß 50 Prozent“, „Orgel Scheinwerfer 100 %“, „Links freigeben“, „alle rot“.
+  // Gruppen-Namen unscharf wie bei Szenen (Bindestrich egal, „Orgelscheinwerfer“ = „Orgel-Scheinwerfer“, kleine Hörfehler).
+  const WORDS = { rot: '#ff0000', orange: '#ff7a00', gelb: '#ffd400', gruen: '#00d000', cyan: '#00e5ff', tuerkis: '#00e5ff',
+    blau: '#0040ff', violett: '#8a2be2', lila: '#8a2be2', magenta: '#ff00c8', pink: '#ff00c8', warmweiss: '#ffc985', weiss: '#ffffff' };
   function command(text) {
-    const t = ' ' + text.toLowerCase().replace(/[.,!?]/g, ' ').replace(/\s+/g, ' ') + ' ';
-    const groups = [{ id: 'all', name: 'alle' }, { id: 'all', name: 'alle lampen' }, ...(st.show.groups || [])];
-    const g = groups.filter((x) => t.includes(' ' + x.name.toLowerCase() + ' ')).sort((a, b) => b.name.length - a.name.length)[0];
-    if (!g) return null;
-    if (/ (freigeben|frei|normal|zurück) /.test(t)) {
+    const t = ' ' + normalize(text) + ' ';
+    const has = (re) => re.test(t);
+    let g = null;
+    if (/ alle (lampen )?/.test(t)) g = { id: 'all', name: 'Alle Lampen' };   // „alle rot“ – nicht „alles aus“ (das ist Alles aus)
+    else {
+      const m = matchName(st.show.groups || [], text);
+      if (!m.hit || m.score < 0.75) return null;
+      // passt eine Szene besser („Gottesdienst an“), ist sie gemeint
+      const fn = matchName(st.show.functions || [], text);
+      if (fn.hit && fn.score > m.score) return null;
+      g = m.hit;
+    }
+    if (has(/ (freigeben|frei|normal|zurueck) /)) {
       api.call('engine.override.clear', { key: keyOf(g.id) }).catch(() => {});
       return `${g.name}: freigegeben`;
     }
     const word = Object.keys(WORDS).filter((w) => t.includes(' ' + w + ' ')).sort((a, b) => b.length - a.length)[0];
-    if (!word) return null;
-    const pct = /(\d{1,3}) ?(prozent|%)/.exec(t);
-    const lvl = pct ? Math.round(Math.min(100, Number(pct[1])) * 2.55) : 255;
+    // Zahl: „… 50 Prozent“, sonst eine Zahl, die nicht zum Gruppennamen gehört („Scheinwerfer 2 50“)
+    const nameNums = normalize(g.name).split(' ').filter((w) => /^\d+$/.test(w));
+    const pm = / (\d{1,3}) prozent /.exec(t);
+    const nums = t.trim().split(' ').filter((w) => /^\d{1,3}$/.test(w));
+    nameNums.forEach((n) => { const i = nums.indexOf(n); if (i >= 0) nums.splice(i, 1); });
+    const pct = pm ? Number(pm[1]) : (nums.length ? Number(nums[nums.length - 1]) : null);
+    const off = g.id !== 'all' && has(/ (aus|ausschalten|ausmachen|dunkel) /), on = g.id !== 'all' && has(/ (an|ein|einschalten|anmachen|voll) /);
+    if (!word && pct === null && !off && !on) return null;   // nur der Name – nichts zu tun
+    const lvl = off ? 0 : pct !== null ? Math.round(Math.min(100, pct) * 2.55) : 255;
+    const hex = word ? WORDS[word] : (lastColor.get(g.id) || '#ffffff');
     $('#qLevel').value = lvl;
-    apply(g.id, WORDS[word], lvl);
-    return `${g.name}: ${word}${pct ? ' ' + pct[1] + ' %' : ''}`;
+    apply(g.id, hex, lvl);
+    const what = [word, off ? 'aus' : pct !== null ? Math.min(100, pct) + ' %' : on ? 'an' : ''].filter(Boolean).join(' ');
+    return `${g.name}: ${what}`;
   }
 
   return {
