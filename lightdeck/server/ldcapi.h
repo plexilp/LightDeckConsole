@@ -206,6 +206,8 @@ private:
     Doc *m_doc;
     VirtualConsole *m_vc;
     SimpleDesk *m_sd;
+    /** Universes (ab 0), in denen das Mischpult der QLC+-Oberfläche (Simple Desk) gerade Kanäle setzt */
+    QList<int> simpleDeskUniverses() const;
     LdcAuth *m_auth = nullptr;
     LdcLevels *m_levels = nullptr;
     LdcLog m_log;                          ///< Protokoll für Admins (system.log)

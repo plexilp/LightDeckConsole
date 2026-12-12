@@ -51,7 +51,11 @@ export function diagnose({ fixtures, running, blackout, gm, store, io = null, ov
  */
 export function mountLive(ctx) {
   const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
-  let timer = null;
+  let timer = null, engTimer = null;
+  // das Mischpult der QLC+-Oberfläche meldet sich nicht von selbst – solange Live offen ist, den Stand nachfragen
+  async function pollEngine() {
+    try { const e = await api.call('engine.get'); st.overrides = new Set(e.overrides || []); st.levels = e.levels || {}; } catch { /* Verbindung */ }
+  }
   let lastRun = '', lastDiag = '', lastOv = '';
   let mode = localStorage.getItem('ldc.lampMode') === 'dmx' ? 'dmx' : 'color';
   let io = null;
@@ -91,6 +95,7 @@ export function mountLive(ctx) {
     const ovKeys = [...(st.overrides || [])].sort();
     const ovName = (k) => {
       if (k === 'dmxtest') return 'Mischpult (Kanaltest)';
+      if (k === 'qlc-simpledesk') return 'Mischpult der QLC+-Oberfläche (Simple Desk)';
       if (k === 'palette-preview') return 'Paletten-Vorschau';
       if (k.startsWith('identify-')) return 'Lampe blinkt: ' + (st.show.fixtures.find((f) => String(f.qlcId) === k.slice(9))?.name || k.slice(9));
       if (k.startsWith('quick-')) { const gid = k.slice(6); return 'Schnellzugriff: ' + (gid === 'all' ? 'Alle Lampen' : ((st.show.groups || []).find((g) => g.id === gid)?.name || gid)); }
@@ -151,7 +156,8 @@ export function mountLive(ctx) {
   return {
     refresh() { renderGroups(); render(); },
     show(on) {
-      clearInterval(timer);
+      clearInterval(timer); clearInterval(engTimer);
+      if (on) engTimer = setInterval(pollEngine, 3000);
       if (on) { renderGroups(); render(); loadIo().then(render); timer = setInterval(render, 250); }
     },
   };

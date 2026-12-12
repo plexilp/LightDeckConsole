@@ -622,6 +622,30 @@ await step('Alles freigeben (engine.releaseAll): Übersteuerungen und Helligkeit
   await a.call('function.stopAll');
 });
 
+await step('Mischpult der QLC+-Oberfläche (Simple Desk): erscheint als Übersteuerung, lässt sich über die App freigeben (einzeln und mit „Alles freigeben“)', async () => {
+  await a.call('function.stopAll'); await sleep(200);
+  const fx = (await a.call('fixture.list')).result.find((f) => f.id === 0);
+  const addr = (fx.universe - 1) * 512 + fx.address + 1;   // Kanal 1 der Lampe, absolut ab 1
+  const out = async () => (await a.call('universe.values', { universe: fx.universe })).result.values[fx.address];
+  const v1 = new WebSocket(BASE + '/qlcplusWS', { headers: { Cookie: adminCookie } }); await new Promise((r) => v1.on('open', r));
+  const setSd = async (v) => { v1.send(`CH|${addr}|${v}`); await sleep(400); };
+  await setSd(180);
+  assert.strictEqual(await out(), 180, 'Simple Desk wirkt');
+  assert.ok((await a.call('engine.get')).result.overrides.includes('qlc-simpledesk'), 'als Übersteuerung sichtbar');
+  // einzeln freigeben
+  await a.call('engine.override.clear', { key: 'qlc-simpledesk' }); await sleep(400);
+  assert.strictEqual(await out(), 0, 'freigegeben');
+  assert.ok(!(await a.call('engine.get')).result.overrides.includes('qlc-simpledesk'));
+  // „Alles freigeben“ nimmt es auch mit
+  await setSd(90);
+  assert.strictEqual(await out(), 90);
+  const r = (await a.call('engine.releaseAll')).result;
+  assert.ok(r.overrides.includes('qlc-simpledesk'), JSON.stringify(r)); await sleep(400);
+  assert.strictEqual(await out(), 0, 'Alles freigeben');
+  assert.strictEqual((await a.call('engine.override.set', { key: 'qlc-simpledesk', values: [{ fixture: 0, channel: 0, value: 1 }] })).error.code, 'invalid', 'nur freigeben');
+  v1.close();
+});
+
 await step('Ablauf anlegen und Schritte ändern (mit Notizen), Zeiten einer Szene, Rückgängig', async () => {
   const c = (await a.call('chaser.create', { name: 'Sonntag', steps: [
     { function: 0, note: 'Einzug' }, { function: 1, note: 'Lesung', fadeIn: 1000 }] })).result;

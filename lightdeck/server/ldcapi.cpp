@@ -61,6 +61,7 @@
 #include "inputpatch.h"
 #include "scenevalue.h"
 #include "tardis.h"
+#include "simpledesk.h"   // LightDeck Console: Mischpult der QLC+-Weboberfläche freigeben
 #include "qlcfixturedef.h"
 #include "qlcfixturemode.h"
 #include "qlccapability.h"
@@ -819,6 +820,16 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         const QString key = params.value("key").toString();
         if (!keyRx.match(key).hasMatch())
             return invalid("\"key\" fehlt oder ist ungültig");
+        // LightDeck Console: Mischpult der QLC+-Weboberfläche (Simple Desk) freigeben
+        if (key == "qlc-simpledesk")
+        {
+            if (method == "engine.override.set")
+                return invalid("Das Mischpult der QLC+-Oberfläche lässt sich hier nur freigeben");
+            for (int u : simpleDeskUniverses())
+                m_sd->resetUniverse(u);
+            broadcast("engine", "engine.override", QJsonObject{ { "key", key }, { "active", false } });
+            return QJsonObject{ { "key", key }, { "active", false } };
+        }
         QList<SceneValue> values;
         if (method == "engine.override.set")
         {
@@ -854,6 +865,15 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method == "engine.releaseAll")
     {
         QJsonArray ovDone, lvDone;
+        // auch das Mischpult der QLC+-Weboberfläche (Simple Desk)
+        const QList<int> sdUnis = simpleDeskUniverses();
+        for (int u : sdUnis)
+            m_sd->resetUniverse(u);
+        if (!sdUnis.isEmpty())
+        {
+            broadcast("engine", "engine.override", QJsonObject{ { "key", "qlc-simpledesk" }, { "active", false } });
+            ovDone.append("qlc-simpledesk");
+        }
         if (m_levels == nullptr)
             return QJsonObject{ { "overrides", ovDone }, { "levels", lvDone } };
         for (const QString &k : m_levels->overrideKeys())
@@ -1190,6 +1210,18 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
  * Zustände
  *********************************************************************/
 
+QList<int> LdcApi::simpleDeskUniverses() const
+{
+    QList<int> out;
+    if (m_sd == nullptr)
+        return out;
+    const int n = int(m_doc->inputOutputMap()->universesCount());
+    for (int u = 0; u < n; u++)
+        for (uint a = 0; a < 512; a++)
+            if (m_sd->isChannelOverridden(uint(u) * 512 + a)) { out.append(u); break; }
+    return out;
+}
+
 QJsonObject LdcApi::engineState() const
 {
     InputOutputMap *ioMap = m_doc->inputOutputMap();
@@ -1197,7 +1229,10 @@ QJsonObject LdcApi::engineState() const
     const QHash<QString, int> l = m_levels ? m_levels->levels() : QHash<QString, int>();
     for (auto it = l.constBegin(); it != l.constEnd(); ++it)
         levels.insert(it.key(), it.value());
-    const QStringList ov = m_levels ? m_levels->overrideKeys() : QStringList();
+    QStringList ov = m_levels ? m_levels->overrideKeys() : QStringList();
+    // LightDeck Console: Werte aus dem Mischpult der QLC+-Weboberfläche (Simple Desk) als eigene Übersteuerung zeigen
+    if (!simpleDeskUniverses().isEmpty())
+        ov.append("qlc-simpledesk");
     return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) },
                         { "grandMasterValueMode", ioMap->grandMasterValueMode() == GrandMaster::Limit ? "limit" : "reduce" },
                         { "grandMasterChannelMode", ioMap->grandMasterChannelMode() == GrandMaster::AllChannels ? "all" : "intensity" }, { "levels", levels },
