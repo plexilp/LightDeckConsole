@@ -436,6 +436,14 @@ public:
                               QLCFixtureMode *fixtureMode);
 
     /**
+     * LightDeck Console: wie setFixtureDefinition(), aber eine bisherige Generic-Definition (gehört der Lampe)
+     * wird nicht gelöscht, sondern in $retired übergeben. Zeiger auf ihre Kanäle können noch woanders leben
+     * (Oberfläche, Fader, Zuordnungen beim Ersetzen); der Aufrufer gibt sie später frei.
+     */
+    void setFixtureDefinition(QLCFixtureDef *fixtureDef, QLCFixtureMode *fixtureMode,
+                              QLCFixtureDef **retired);
+
+    /**
      * Get the fixture definition that this fixture instance is based on.
      *
      * @return A QLCFixture definition

@@ -2,13 +2,29 @@
 // Neue Datei für LightDeck Console (Apache-2.0).
 import { resolveFixtures } from '../sim/groups.js';
 
-/** Helligkeits-Fader im Layout, die gerade etwas regeln (Schlüssel = Element-ID) */
+/**
+ * Schlüssel eines Helligkeits-Faders (engine.level.set): ergibt sich aus dem Ziel (Gruppen und Lampen), nicht aus dem Element –
+ * so laufen alle Fader mit demselben Ziel gemeinsam, auf allen Layouts, Seiten und Geräten.
+ */
+export function levelKey(it) {
+  const clean = (x) => String(x).replace(/[^A-Za-z0-9_-]/g, '');
+  const g = [...(it.groups || [])].map(clean).sort(), f = [...(it.fixtures || [])].map(clean).sort();
+  let key = 'lv:' + (g.length ? 'g.' + g.join('.') : '') + (f.length ? (g.length ? ':' : '') + 'f.' + f.join('.') : '');
+  if (key.length > 64) {   // sehr viele Ziele: kurzer, stabiler Hash (FNV-1a)
+    let h = 0x811c9dc5; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; }
+    key = 'lv:h' + h.toString(16);
+  }
+  return key;
+}
+/** Helligkeits-Fader im Layout, die gerade etwas regeln (je Ziel einmal) */
 export function activeFaders(st) {
   const out = [];
   for (const l of st.layouts || []) for (const p of l.pages || []) for (const it of p.items || []) {
-    if (it.type !== 'fader' || it.kind !== 'level' || !(st.levels?.[it.id] > 0) || out.some((x) => x.it.id === it.id)) continue;
+    if (it.type !== 'fader' || it.kind !== 'level') continue;
+    const key = levelKey(it);
+    if (!(st.levels?.[key] > 0) || out.some((x) => x.key === key)) continue;
     const names = (st.show.groups || []).filter((g) => (it.groups || []).includes(g.id)).map((g) => g.name).join(', ');
-    out.push({ it, name: it.label || names || 'Lampen', pct: Math.round(st.levels[it.id] / 2.55), fixtures: resolveFixtures(st.show.groups, it.groups || [], it.fixtures) });
+    out.push({ it, key, name: it.label || names || 'Lampen', pct: Math.round(st.levels[key] / 2.55), fixtures: resolveFixtures(st.show.groups, it.groups || [], it.fixtures) });
   }
   return out;
 }

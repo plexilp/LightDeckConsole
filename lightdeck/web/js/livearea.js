@@ -103,7 +103,7 @@ export function mountLive(ctx) {
     };
     const faders = activeFaders(st);
     const ovHtml = ovKeys.map((k) => `<li><span>${esc(ovName(k))}</span><button data-release="${esc(k)}">Freigeben</button></li>`).join('')
-      + faders.map((fa) => `<li><span>Fader: ${esc(fa.name)} <small class="muted">${fa.pct} %</small></span><button data-level="${esc(fa.it.id)}">Freigeben</button></li>`).join('');
+      + faders.map((fa) => `<li><span>Fader: ${esc(fa.name)} <small class="muted">${fa.pct} %</small></span><button data-level="${esc(fa.key)}">Freigeben</button></li>`).join('');
     if (ovHtml !== lastOv) { $('#ovList').innerHTML = ovHtml; $('#ovSection').hidden = !ovHtml; lastOv = ovHtml; }
     const src = lampSources(st, faders);
     const runHtml = running.length

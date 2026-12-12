@@ -29,6 +29,7 @@ import { mountFirstSteps } from './firststeps.js';
 import { mountAssistants } from './assistants.js';
 import { mountColorPop } from './colorpop.js';
 import { mountAlerts } from './alerts.js';
+import { levelKey } from './lampsources.js';
 import { mountHelp } from './help.js';
 import { mountUpdate } from './update.js';
 import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS } from './widgets.js';
@@ -575,7 +576,7 @@ const faderHold = new Map(); // id -> { v, until }
 function faderValue(it) {
   const h = faderHold.get(it.id);
   if (h && (faderDrag || performance.now() < h.until)) return h.v;
-  if (it.kind === 'level') return st.levels[it.id] ?? 0;
+  if (it.kind === 'level') return st.levels[levelKey(it)] ?? 0;   // Ziel als Schlüssel: Fader mit gleichem Ziel laufen gemeinsam
   const f = fnById(it.fn);
   return f ? Math.round((st.intensity[f.qlcFid] ?? 1) * 255) : undefined;
 }
@@ -595,14 +596,15 @@ function setFaderValue(it, v) {
   v = Math.max(0, Math.min(255, Math.round(v)));
   if (!canOperate()) return;
   if (it.kind === 'level') {
-    // Helligkeit bestimmter Lampen/Gruppen: engine.level.set mit dem Layout-Element als Schlüssel
+    // Helligkeit bestimmter Lampen/Gruppen: engine.level.set mit dem Ziel als Schlüssel (alle Fader mit demselben Ziel gemeinsam)
     const ids = faderInfo(it).fx.map((f) => f.qlcId).filter(Number.isInteger);
     if (!ids.length) return;
+    const key = levelKey(it);
     faderHold.set(it.id, { v, until: performance.now() + 800 });
-    st.levels[it.id] = v; updateFaders();
+    st.levels[key] = v; updateFaders();
     const s = faderSend.get(it.id) || { last: 0, timer: null };
     s.value = v; clearTimeout(s.timer);
-    const go = () => { s.last = performance.now(); api.call('engine.level.set', { key: it.id, fixtures: ids, value: s.value }).catch((e) => { banner('Fader: ' + e.message, 'bad'); resync(); }); };
+    const go = () => { s.last = performance.now(); api.call('engine.level.set', { key, fixtures: ids, value: s.value }).catch((e) => { banner('Fader: ' + e.message, 'bad'); resync(); }); };
     if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
     faderSend.set(it.id, s);
     return;
@@ -1340,10 +1342,27 @@ async function learnFor(it) {
 const ctxMenu = $('#ctxMenu');
 let ctxItem = null;
 function closeCtx() { ctxMenu.hidden = true; ctxItem = null; }
+// Raumbild im Layout: mit der rechten Maustaste wird verschoben/gedreht – das Menü nur bei kurzem Klick ohne Bewegung
+// (beim Loslassen entschieden; je nach System kommt „contextmenu“ schon beim Drücken)
+let stageRc = null;
+$('#pads').addEventListener('pointerdown', (e) => {
+  stageRc = e.button === 2 && e.pointerType === 'mouse' && e.target.closest('.wstage [data-stagehost]') ? { x: e.clientX, y: e.clientY, t: performance.now(), moved: false } : null;
+}, true);
+$('#pads').addEventListener('pointermove', (e) => {
+  if (stageRc && Math.hypot(e.clientX - stageRc.x, e.clientY - stageRc.y) > 5) stageRc.moved = true;
+}, true);
+$('#pads').addEventListener('pointerup', (e) => {
+  const rc = stageRc; stageRc = null;
+  if (!rc || e.button !== 2 || rc.moved || performance.now() - rc.t > 600) return;
+  const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.wstage');
+  const it = el && itemById(el.dataset.item);
+  if (it && !armed && !arrange?.touch) openCtx(it, e.clientX, e.clientY);
+}, true);
 $('#pads').addEventListener('contextmenu', (e) => {
   const el = e.target.closest('.pad, .plabel'); if (!el) return;
   const it = itemById(el.dataset.item); if (!it) return;
   e.preventDefault();
+  if (e.target.closest('.wstage [data-stagehost]') && !touchMenuShown && (e.pointerType ?? 'mouse') === 'mouse' && e.button === 2) return;   // Raumbild: Menü kommt beim Loslassen (s. o.)
   if (armed || arrange?.touch) return;   // Bearbeiten per Touch: Halten hebt an, das Menü kommt beim Loslassen
   if (touchMenuShown) return;   // auf Touch hat das lange Drücken das Menü schon geöffnet
   openCtx(it, e.clientX, e.clientY);

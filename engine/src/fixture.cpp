@@ -763,6 +763,13 @@ void Fixture::checkAlias(int chIndex, uchar value)
 void Fixture::setFixtureDefinition(QLCFixtureDef* fixtureDef,
                                    QLCFixtureMode* fixtureMode)
 {
+    setFixtureDefinition(fixtureDef, fixtureMode, NULL);
+}
+
+// LightDeck Console: Variante, die eine alte Generic-Definition übergibt statt sie zu löschen
+void Fixture::setFixtureDefinition(QLCFixtureDef* fixtureDef,
+                                   QLCFixtureMode* fixtureMode, QLCFixtureDef **retired)
+{
     if (fixtureDef != NULL && fixtureMode != NULL)
     {
         int i, chNum;
@@ -773,7 +780,10 @@ void Fixture::setFixtureDefinition(QLCFixtureDef* fixtureDef,
             m_fixtureDef->manufacturer() == KXMLFixtureGeneric &&
             m_fixtureDef->model() == KXMLFixtureGeneric)
         {
-            delete m_fixtureDef;
+            if (retired != NULL)
+                *retired = m_fixtureDef;
+            else
+                delete m_fixtureDef;
         }
 
         m_fixtureDef = fixtureDef;

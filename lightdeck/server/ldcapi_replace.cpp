@@ -228,7 +228,12 @@ QJsonValue LdcApi::dispatchReplace(const QString &method, const QJsonObject &par
     };
     auto setDefinition = [&](QLCFixtureDef *def, QLCFixtureMode *mode) {
         m_levels->releaseFixture(id);   // eigene Fader/Übersteuerungen dieser Lampe verwerfen
-        fx->setFixtureDefinition(def, mode);
+        // eine alte Generic-Definition gehört der Lampe und würde sofort gelöscht – Zeiger auf ihre Kanäle leben aber
+        // noch (Oberfläche, Zuordnung der Szenenwerte unten). Deshalb aufheben statt löschen (wenige Bytes je Lampe).
+        QLCFixtureDef *retired = nullptr;
+        fx->setFixtureDefinition(def, mode, &retired);
+        if (retired != nullptr)
+            m_retiredDefs.append(retired);
         QVariantMap res;   // Baum und Karte der QLC+-Oberfläche auffrischen
         emit requestAppAction("fixture.move", QVariantMap{ { "id", id }, { "address", fx->address() } }, res);
     };

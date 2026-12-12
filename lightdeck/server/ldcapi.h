@@ -49,6 +49,7 @@ class AudioCapture;
 class Script;
 class Chaser;
 class Fixture;
+class QLCFixtureDef;
 class LdcLevels;
 class RGBMatrix;
 class EFX;
@@ -196,6 +197,7 @@ private:
         QList<int> forcedHTP, forcedLTP;
     };
     QHash<quint32, ReplaceUndo> m_replaceUndo;   ///< Gerät → Stand vor dem letzten Ersetzen
+    QList<QLCFixtureDef *> m_retiredDefs;        ///< beim Ersetzen abgelöste Generic-Definitionen (nicht löschen, s. ldcapi_replace.cpp)
     QJsonValue dispatchShow(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject showJson(Show *show) const;
     QJsonValue dispatchMedia(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);

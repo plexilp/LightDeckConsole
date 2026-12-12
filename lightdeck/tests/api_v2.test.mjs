@@ -1571,6 +1571,28 @@ await step('Gerät ersetzen: Generic RGBW → Modell mit Dimmer (Szenen umgerech
   await a.call('fixture.replace', to);
   assert.deepStrictEqual((await a.call('scene.get', { id: sg.id })).result.values.filter((v) => v.fixture === gd.id).map((v) => [v.channel, v.value]), [[0, 50], [1, 90], [2, 130], [3, 170]], 'Werte je Kanalnummer');
   await a.call('function.delete', { id: sg.id }); await a.call('fixture.remove', { id: gd.id });
+  // Generic-Lampen in einer Gruppe mit RGB-Muster: eine ersetzen – die anderen laufen weiter, der Server bleibt stabil
+  // (früher wurde die alte Generic-Definition sofort gelöscht, Zeiger darauf liefen ins Leere)
+  const gp = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Pack', universe: 1, address: 440, channels: 10, quantity: 3 })).result.fixtures.map((f) => f.id);
+  const gg = (await a.call('group.create', { name: 'Packs', fixtures: gp })).result;
+  const plain = (await a.call('matrix.algorithms')).result.find((x) => x.type === 'plain').name;
+  const mx = (await a.call('matrix.create', { name: 'Packs-Muster', group: gg.id, algorithm: plain, colors: ['#ff8000', null], controlMode: 4 })).result;
+  const lit = async () => { const v = (await a.call('universe.values', { universe: 1 })).result.values; return [v[439], v[449]]; };
+  await a.call('function.start', { id: mx.id });
+  for (let i = 0; i < 40 && (await lit())[1] === 0; i++) await sleep(50);
+  assert.ok((await lit())[1] > 0, 'Muster läuft vorher: ' + await lit());
+  const rp = await a.call('fixture.replace', { id: gp[0], manufacturer: 'Stairville', model: 'LED PAR 36 COB RGBW 12W', mode: '8 Channel', mapping: 'index', force: true });
+  assert.ok(rp.result?.replaced, JSON.stringify(rp));
+  await a.call('function.start', { id: mx.id });
+  for (let i = 0; i < 40 && (await lit())[1] === 0; i++) await sleep(50);
+  for (let i = 0; i < 6; i++) {   // ein paar Runden: der Fehler zeigte sich als Absturz erst nach einiger Zeit
+    assert.ok((await lit())[1] > 0, 'zweite Lampe bekommt weiter das Muster');
+    assert.ok((await a.call('fixture.list')).result.length >= 3, 'Server antwortet');
+    await sleep(150);
+  }
+  await a.call('function.stopAll');
+  await a.call('function.delete', { id: mx.id }); await a.call('group.delete', { id: gg.id });
+  for (const id of gp) await a.call('fixture.remove', { id });
 });
 
 await step('Gastzugang abschaltbar', async () => {

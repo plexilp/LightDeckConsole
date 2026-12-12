@@ -9,6 +9,7 @@ export function mountScripts(ctx) {
   box.innerHTML = `<div class="row">
       <label>Skript <select data-sel aria-label="Skript"></select></label>
       <button type="button" data-new>＋ Neues Skript</button>
+      <button type="button" data-rename title="Skript umbenennen">✎ Umbenennen</button><button type="button" data-del title="Skript löschen">🗑 Löschen</button>
       <span class="grow"></span>
       <button type="button" data-run class="primary">▶ Ausführen</button><button type="button" data-stop>■ Stopp</button></div>
     <p class="muted small">Ein Skript läuft Zeile für Zeile in QLC+ ab – z. B. Szene an, 10 Sekunden warten, nächste Szene.
@@ -35,6 +36,7 @@ export function mountScripts(ctx) {
       box.querySelector('[data-fn]').innerHTML = fns.filter((f) => f.type !== 'Script' || f.id !== want).map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
       cur = scripts.some((f) => f.id === want) ? await api.call('script.get', { id: want }) : null;
       ta.value = cur?.text ?? ''; ta.disabled = !cur; dirty = false;
+      for (const b of box.querySelectorAll('[data-rename], [data-del], [data-run], [data-stop], [data-save]')) b.disabled = !cur;
       showErr(); state();
     } catch (e) { if (e.code !== 'closed') banner('Skripte: ' + e.message, 'bad'); }
   }
@@ -66,6 +68,16 @@ export function mountScripts(ctx) {
       }
       if (!cur) return;
       if (t.matches('[data-save]')) { await save(); return; }
+      const name = fns.find((f) => f.id === cur.id)?.name || 'Skript';
+      if (t.matches('[data-rename]')) {
+        const n = prompt('Neuer Name des Skripts:', name); if (!n?.trim() || n.trim() === name) return;
+        await api.call('function.rename', { id: cur.id, name: n.trim() }); await load(cur.id); return;
+      }
+      if (t.matches('[data-del]')) {
+        if (!confirm(`Skript „${name}“ löschen? (Rückgängig über ☰)`)) return;
+        const id = cur.id; cur = null; dirty = false;
+        await api.call('function.delete', { id }); await load(); return;
+      }
       if (t.matches('[data-run]')) { if (dirty && !(await save())) return; await api.call('function.start', { id: cur.id }); return; }
       if (t.matches('[data-stop]')) { await api.call('function.stop', { id: cur.id }); return; }
       const k = t.dataset.ins; if (!k) return;

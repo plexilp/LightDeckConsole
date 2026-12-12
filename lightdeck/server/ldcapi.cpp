@@ -1108,6 +1108,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         {
             if (ch->isRunning())
                 ch->stop(FunctionParent::master());
+            // allen Geräten sofort melden (Ablauf-Elemente in Layouts), nicht erst, wenn der MasterTimer fertig ist
+            const QJsonObject st{ { "id", qint64(ch->id()) }, { "running", false }, { "step", -1 }, { "paused", false } };
+            broadcast("functions", "cue.state", st);
             return QJsonObject{ { "id", qint64(ch->id()) }, { "running", false }, { "step", -1 } };
         }
         else if (method == "cue.pause")

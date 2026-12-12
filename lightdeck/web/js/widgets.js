@@ -369,6 +369,12 @@ export function mountWidgets(ctx) {
     for (const el of document.querySelectorAll('.widget.waudio')) d.levels.slice(0, 5).forEach((v, i) => { const m = el.querySelector(`[data-wm="${i}"]`); if (m) m.style.height = (v / 2.55) + '%'; });
   });
   api.on('cue.state', (d) => { const c = cueCache.get(d.id); if (c) { c.running = d.running; c.step = d.step; c.paused = !!d.paused; update(); } });
+  // gestoppt (anderes Gerät, „Alles aus“, Ablauf zu Ende): Ablauf-Element sofort zurücksetzen; gestartet: Stand holen
+  api.on('function.state', (d) => {
+    const c = cueCache.get(d.id); if (!c) return;
+    if (!d.running) { c.running = false; c.step = -1; c.paused = false; update(); }
+    else loadCue(d.id).then(update).catch(() => {});
+  });
   // Notiz im Ablauf-Element ändern (Bearbeiten-Zustand)
   const cueEditing = new Set();
   document.addEventListener('change', async (e) => {

@@ -257,7 +257,9 @@ await step('Schnellzugriff Gruppen: alle Lampen blau, Helligkeit, freigeben', as
 await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', async () => {
   await page.evaluate(async () => {
     const l = { id: 'lyTest', name: 'Fader-Test', pages: [{ id: 'pg1', name: 'Seite', items: [
-      { id: 'faAltar', type: 'fader', kind: 'level', fn: '', fixtures: ['fx0', 'fx7'], groups: [], label: 'Altar', color: '', size: 't' }] }] };
+      { id: 'faAltar', type: 'fader', kind: 'level', fn: '', fixtures: ['fx0', 'fx7'], groups: [], label: 'Altar', color: '', size: 't' }] },
+      // zweite Seite: Fader mit demselben Ziel (andere Reihenfolge) – läuft mit dem ersten gemeinsam
+      { id: 'pg2', name: 'Zwei', items: [{ id: 'faAltar2', type: 'fader', kind: 'level', fn: '', fixtures: ['fx7', 'fx0'], groups: [], label: 'Altar auch', color: '', size: 't' }] }] };
     const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
     await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), l] });
   });
@@ -270,13 +272,21 @@ await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', a
   await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.5);
   await sleep(600);
   const eng = await page.evaluate(() => window.ldc.api.call('engine.get'));
-  assert.ok(eng.levels.faAltar > 100 && eng.levels.faAltar < 160, JSON.stringify(eng.levels));
+  const LK = 'lv:f.fx0.fx7';   // Schlüssel aus dem Ziel (Lampen), nicht aus dem Element
+  assert.ok(eng.levels[LK] > 100 && eng.levels[LK] < 160, JSON.stringify(eng.levels));
   const dimmer = await page.evaluate(() => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[0]));
-  assert.strictEqual(dimmer, eng.levels.faAltar, 'Dimmer von L1 folgt dem Fader');
+  assert.strictEqual(dimmer, eng.levels[LK], 'Dimmer von L1 folgt dem Fader');
+  // zweite Seite: der Fader mit demselben Ziel zeigt denselben Wert
+  await clickNow('#pageBar button[data-page="pg2"]');
+  await page.waitForSelector('.pad.lfader[data-item="faAltar2"]', { timeout: T(5000) });
+  const pct = Math.round(eng.levels[LK] / 2.55) + '%';
+  await page.waitForFunction((p) => document.querySelector('.pad.lfader[data-item="faAltar2"] .val')?.textContent === p, { timeout: T(5000) }, pct);
+  await clickNow('#pageBar button[data-page="pg1"]');
+  await page.waitForSelector('.pad.lfader[data-item="faAltar"]', { timeout: T(5000) });
   // zurück auf 0 und Layout wieder entfernen
   await page.mouse.click(box.x + box.width / 2, box.y + box.height - 1);
   await sleep(500);
-  await page.evaluate(() => window.ldc.api.call('engine.level.set', { key: 'faAltar', fixtures: [], value: 0 }));
+  await page.evaluate(() => window.ldc.api.call('engine.level.set', { key: 'lv:f.fx0.fx7', fixtures: [], value: 0 }));
   await page.evaluate(async () => {
     const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
     await window.ldc.api.call('project.extra.set', { key: 'layouts', value: r.value.filter((l) => l.id !== 'lyTest') });
@@ -1308,7 +1318,14 @@ await step('Einrichten › Skripte: anlegen, Befehle per Knopf einfügen, Fehler
   await page.click('#setupScript [data-save]');
   await page.waitForFunction(() => /⚠/.test(document.querySelector('#setupScript [data-err]').textContent), { timeout: T(5000) });
   const sid = await page.evaluate(() => Number(document.querySelector('#setupScript [data-sel]').value));
-  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sid);
+  // umbenennen und löschen über die Knöpfe
+  dialogAnswer = { prompt: 'Test-Skript neu' };
+  await clickNow('#setupScript [data-rename]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupScript [data-sel] option')].some((o) => o.textContent === 'Test-Skript neu'), { timeout: T(5000) });
+  dialogAnswer = { confirm: true };
+  await clickNow('#setupScript [data-del]');
+  await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.id === i)), { timeout: T(5000), polling: 200 }, sid);
+  dialogAnswer = {};
   await page.click('#areas button[data-area="play"]');
 });
 
@@ -2240,6 +2257,11 @@ await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-E
   await page.waitForSelector('.widget[data-item="wCd"] [data-cuenote="2"]', { timeout: T(3000) });
   await setVal('.widget[data-item="wCd"] [data-cuenote="2"]', 'Segen');
   await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.steps[2].note === 'Segen'), { timeout: T(5000), polling: 300 }, ch.id);
+  // von „außen“ gestoppt (anderes Gerät): das Ablauf-Element merkt es sofort
+  await page.evaluate((i) => window.ldc.api.call('cue.go', { id: i }), ch.id);
+  await page.waitForFunction(() => /\d+\. /.test(document.querySelector('.widget[data-item="wCd"] .wcuenow')?.textContent || ''), { timeout: T(5000) });
+  await page.evaluate((i) => window.ldc.api.call('cue.stop', { id: i }), ch.id);
+  await page.waitForFunction(() => /noch nicht gestartet/.test(document.querySelector('.widget[data-item="wCd"] .wcuenow')?.textContent || ''), { timeout: T(5000) });
   await page.evaluate((i) => Promise.all([window.ldc.api.call('function.stopAll'), window.ldc.api.call('function.delete', { id: i })]), ch.id);
   await page.select('#layoutSel', 'auto');
 });
