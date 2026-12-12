@@ -792,7 +792,7 @@ html, body { overscroll-behavior: none; }
    Bühne beim Bearbeiten ausgeblendet – sonst bleibt für die Elemente kaum Platz */
 .editbar .edmore { display: contents; }
 .editbar .edmorebtn, .editbar .edDoneSmall { display: none; }
-@media (max-width: 640px), (max-aspect-ratio: 1/1) and (max-width: 900px) {
+@media (max-width: 640px), (max-aspect-ratio: 1/1) and (max-width: 900px), (pointer: coarse) and (max-height: 900px) {
   .editbar { margin: 0 10px 6px; padding: 6px 8px; gap: 5px; }
   .editbar > b { display: none; }
   .editbar button { padding: 6px 9px; min-height: 38px; }
@@ -803,7 +803,7 @@ html, body { overscroll-behavior: none; }
   .editbar.moreopen .edmorebtn { background: #3a2f10; }
   .editbar .edmore .sep, .editbar .edmore .grow, .editbar .edmore .edDoneBig { display: none; }
   .editbar .edmore .hint { width: 100%; font-size: 11px; }
-  body.editing .stagebox { display: none; }
+  body.editing .stagebox, body.editing .stagegrip { display: none; }
 }
 /* schmales Handy: „⋯“ ohne Text, damit ↶ ↷ und „Fertig“ in die zweite Zeile passen */
 @media (max-width: 480px) { .editbar .edmorebtn .lbl { display: none; } }

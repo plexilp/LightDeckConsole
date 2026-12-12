@@ -1714,7 +1714,7 @@ const stage = new StageView($('#stage'), {
 stage.opts.labels = false; stage.opts.grid = false; stage.opts.haze = 0.6;
 
 function loop(now) {
-  if (stageOn()) stage.draw(now / 1000);
+  if (!$('#stageBox').hidden) stage.draw(now / 1000);   // sichtbar: oben (eingeschaltet) oder als Element „Raumbild“ im Layout
   requestAnimationFrame(loop);
 }
 
