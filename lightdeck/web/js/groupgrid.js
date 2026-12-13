@@ -35,8 +35,15 @@ export function mountGroupGrid(ctx, box, opts = {}) {
     rendered = key;
     const open = isOpen;
     const edit = api.can('technician');
-    const cells = new Map((group.grid || []).map(([x, y, fid, h]) => [`${x}:${y}`, [fid, h]]));
     const C = Math.min(group.columns || 0, 64), R = Math.min(group.rows || 0, 32);
+    const cells = new Map((group.grid || []).filter(([x, y]) => x < C && y < R).map(([x, y, fid, h]) => [`${x}:${y}`, [fid, h]]));
+    // „Vorrat“: Lampen der Gruppe ohne Platz im Raster (z. B. später hinzugefügt) – bekommen kein Muster, bis sie eingeordnet sind
+    const pool = (group.grid || []).filter(([x, y]) => x >= C || y >= R);
+    const poolHtml = pool.length ? `<div class="grpool" data-pool>
+        <p class="small"><b>⚠ Noch nicht eingeordnet (${pool.length}):</b> ${edit ? 'auf ein Feld im Raster ziehen' : 'Lampen ohne Platz'} – sie bekommen sonst kein RGB-Muster.
+          ${edit && pool.length ? '<button type="button" data-g="placeall" title="In freie Felder einordnen (bei Bedarf neue Reihen)">Alle einordnen</button>' : ''}</p>
+        <div class="gpchips">${pool.map(([x, y, fid, h]) => `<span class="gpchip" data-x="${x}" data-y="${y}" data-fid="${fid}" data-head="${h}" style="--fx:hsl(${hue(fid)} 70% 55%)"
+          title="${esc(name(fid))}${headsOf(fid) > 1 ? ` · Kopf ${h + 1}` : ''} – auf ein Feld ziehen">${esc(name(fid))}${headsOf(fid) > 1 ? ` <small>Kopf ${h + 1}</small>` : ''}</span>`).join('')}</div></div>` : '';
     const used = (pred) => (group.grid || []).some(pred);
     let head = '<tr><th class="gcorner"></th>';
     for (let x = 0; x < C; x++) {
@@ -61,6 +68,7 @@ export function mountGroupGrid(ctx, box, opts = {}) {
         <button type="button" data-g="layout" title="Alle Lampen neu der Reihe nach anordnen">Neu anordnen</button>
         <button type="button" data-g="row" title="alle in eine Reihe">eine Reihe</button>
         <button type="button" data-g="room" title="Reihenfolge wie im Bereich „Raum“: von links nach rechts, hintere Lampen in eigener Reihe">wie im Raum</button></div>` : ''}
+      ${poolHtml}
       <div class="gridwrap"><table class="grtable big ${opts.tint ? 'live' : ''}"><thead>${head}</thead><tbody>${rows}</tbody></table></div></details>`;
     paint();
   }
@@ -125,6 +133,19 @@ export function mountGroupGrid(ctx, box, opts = {}) {
     if (k === 'layout') await send({ columns: Number(box.querySelector('[data-g="cols"]').value) || 1, snake: box.querySelector('[data-g="snake"]').checked });
     if (k === 'row') await send({ columns: Math.max(1, (group.grid || []).length || group.fixtures.length) });
     if (k === 'room') { const r = roomCells(); if (!r) { banner('Nicht alle Lampen der Gruppe haben einen Platz im Raum.', 'bad'); return; } await send(r); }
+    if (k === 'placeall') {
+      const C = group.columns || 1; let R = group.rows || 1;
+      const inside = (group.grid || []).filter(([x, y]) => x < C && y < R), out = (group.grid || []).filter(([x, y]) => x >= C || y >= R);
+      const taken = new Set(inside.map((c) => `${c[0]}:${c[1]}`));
+      for (const c of out) {
+        let spot = null;
+        for (let y = 0; y < R && !spot; y++) for (let x = 0; x < C && !spot; x++) if (!taken.has(`${x}:${y}`)) spot = [x, y];
+        if (!spot) { spot = [0, R]; R += 1; }
+        taken.add(`${spot[0]}:${spot[1]}`);
+        inside.push([spot[0], spot[1], c[2], c[3]]);
+      }
+      await send({ cells: inside, columns: C, rows: R });
+    }
     if (k === 'addrow') await send({ cells: group.grid || [], columns: group.columns || 1, rows: (group.rows || 1) + 1 });
     if (k === 'addcol') await send({ cells: group.grid || [], columns: (group.columns || 1) + 1, rows: group.rows || 1 });
     const i = Number(e.target.closest('[data-g]').dataset.i);
@@ -148,7 +169,7 @@ export function mountGroupGrid(ctx, box, opts = {}) {
   const disarm = () => { if (armed) { clearTimeout(armed.timer); armed.td.classList.remove('held'); armed = null; } };
   box.addEventListener('pointerdown', (e) => {
     if (e.target.closest('button')) return;
-    const td = e.target.closest('.grtable td[data-fid]'); if (!td || !group || !api.can('technician')) return;
+    const td = e.target.closest('.grtable td[data-fid], .grpool .gpchip'); if (!td || !group || !api.can('technician')) return;
     if (e.pointerType === 'touch') {
       disarm();
       armed = { td, x: e.clientX, y: e.clientY, timer: setTimeout(() => {
@@ -173,7 +194,7 @@ export function mountGroupGrid(ctx, box, opts = {}) {
     drag.moved = true; drag.td.classList.add('gdragging');
     box.querySelectorAll('.grtable td.gtarget').forEach((t) => t.classList.remove('gtarget'));
     drag.td.style.visibility = 'hidden';
-    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.grtable td[data-x]');
+    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('.grtable td[data-x], .grpool');
     drag.td.style.visibility = '';
     drag.target = t && t !== drag.td && box.contains(t) ? t : null;
     drag.target?.classList.add('gtarget');
@@ -184,7 +205,13 @@ export function mountGroupGrid(ctx, box, opts = {}) {
     td.classList.remove('gdragging', 'held');
     box.querySelectorAll('.grtable td.gtarget').forEach((t) => t.classList.remove('gtarget'));
     if (!moved || !target || !group) return;
-    const fx = +td.dataset.x, fy = +td.dataset.y, tx = +target.dataset.x, ty = +target.dataset.y;
+    const fx = +td.dataset.x, fy = +td.dataset.y;
+    let tx = +target.dataset.x, ty = +target.dataset.y;
+    if (target.matches('.grpool')) {   // zurück in den Vorrat: Platz unterhalb des Rasters
+      if (td.matches('.gpchip')) return;
+      const R = group.rows || 1, used = new Set((group.grid || []).map((c) => `${c[0]}:${c[1]}`));
+      tx = 0; ty = R; while (used.has(`${tx}:${ty}`)) ty++;
+    }
     const cells = (group.grid || []).map((c) => (c[0] === fx && c[1] === fy ? [tx, ty, c[2], c[3]] : c[0] === tx && c[1] === ty ? [fx, fy, c[2], c[3]] : c));
     send({ cells, columns: group.columns, rows: group.rows });
   });

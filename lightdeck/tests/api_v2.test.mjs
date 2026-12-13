@@ -542,8 +542,11 @@ await step('Gruppen: anlegen, umbenennen, Mitglieder ändern, löschen, Rückgä
   // von Hand: Zellen frei setzen (z. B. nach Ziehen in der Oberfläche) – 2 × 2 mit einer Lücke
   const man = (await a.call('group.layout', { id: g.id, columns: 2, rows: 2, cells: [[1, 0, d[0], 0], [0, 1, d[1], 0], [1, 1, d[2], 0]] })).result;
   assert.deepStrictEqual([man.columns, man.rows, man.grid.map((c) => c.join(':')).sort()], [2, 2, [`0:1:${d[1]}:0`, `1:0:${d[0]}:0`, `1:1:${d[2]}:0`].sort()]);
-  for (const bad of [[[0, 0, d[0], 0], [0, 0, d[1], 0]], [[0, 0, d[0], 0], [1, 0, d[0], 0]], [[5, 0, d[0], 0]], [[0, 0, 999, 0]], [[0, 0, d[0], 3]]])
+  for (const bad of [[[0, 0, d[0], 0], [0, 0, d[1], 0]], [[0, 0, d[0], 0], [1, 0, d[0], 0]], [[1024, 0, d[0], 0]], [[0, 0, 999, 0]], [[0, 0, d[0], 3]]])
     assert.strictEqual((await a.call('group.layout', { id: g.id, columns: 2, rows: 2, cells: bad })).error.code, 'invalid', JSON.stringify(bad));
+  // außerhalb des Rasters erlaubt: „noch nicht eingeordnet“, die Lampe bleibt in der Gruppe
+  const out = (await a.call('group.layout', { id: g.id, columns: 2, rows: 2, cells: [[1, 0, d[0], 0], [0, 1, d[1], 0], [0, 5, d[2], 0]] })).result;
+  assert.ok(out.grid.some((c) => c[2] === d[2] && c[1] === 5) && out.fixtures.includes(d[2]), JSON.stringify(out));
   assert.deepStrictEqual((await a.call('group.delete', { id: g.id })).result, { id: g.id, deleted: true });
   assert.deepStrictEqual((await a.call('group.list')).result, []);
   await a.call('project.undo'); await sleep(300);

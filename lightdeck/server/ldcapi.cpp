@@ -2323,7 +2323,8 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
                 const int x = c.at(0).toInt(-1), y = c.at(1).toInt(-1), h = c.at(3).toInt(-1);
                 const quint32 fid = quint32(c.at(2).toInteger(-1));
                 const Fixture *fx = m_doc->fixture(fid);
-                if (c.size() != 4 || x < 0 || y < 0 || x >= cols || y >= rows || !members.contains(fid) || fx == nullptr
+                // Zellen außerhalb des Rasters sind erlaubt („noch nicht eingeordnet“ – so bleiben die Lampen in der Gruppe)
+                if (c.size() != 4 || x < 0 || y < 0 || x >= 1024 || y >= 1024 || !members.contains(fid) || fx == nullptr
                     || h < 0 || h >= qMax(1, fx->heads()) || cells.contains(QLCPoint(x, y)) || used.contains({ fid, h }))
                     return fail("invalid", "Ungültige Zelle im Raster");
                 cells.insert(QLCPoint(x, y), GroupHead(fid, h));

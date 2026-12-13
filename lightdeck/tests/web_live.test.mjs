@@ -941,6 +941,28 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => { const x = g.find((y) => y.name === 'Altarraum'); return x.rows === 1 && x.grid.length === 3; }), { timeout: T(5000), polling: 300 });
   g0 = await gl();
   assert.deepStrictEqual(g0.grid.map((c) => c[2]).sort(), before.map(Number).sort(), 'keine Lampe geht verloren');
+  // Vorrat: eine Lampe ohne Platz im Raster (z. B. später hinzugefügt) erscheint oben und lässt sich auf ein freies Feld ziehen
+  const outside = async () => {
+    const g = await gl();
+    const cells = g.grid.map((c, i) => (i === 0 ? [0, g.rows + 2, c[2], c[3]] : c));
+    await page.evaluate((id, c, co, ro) => window.ldc.api.call('group.layout', { id, cells: c, columns: co, rows: ro }), g.id, cells, g.columns, g.rows);
+    await page.waitForSelector('#grEdit .grpool .gpchip', { timeout: T(5000) });
+  };
+  await outside();
+  const chip = await (await page.$('#grEdit .grpool .gpchip')).boundingBox();
+  await page.$eval('#grEdit .grtable td.empty', (t) => t.scrollIntoView({ block: 'center' }));
+  const chip2 = await (await page.$('#grEdit .grpool .gpchip')).boundingBox();
+  const free = await (await page.$('#grEdit .grtable td.empty')).boundingBox();
+  await page.mouse.move(chip2.x + chip2.width / 2, chip2.y + chip2.height / 2); await page.mouse.down();
+  await page.mouse.move(free.x + free.width / 2, free.y + free.height / 2, { steps: 8 }); await page.mouse.up();
+  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => { const x = g.find((y) => y.name === 'Altarraum'); return x.grid.length === 3 && x.grid.every((c) => c[0] < x.columns && c[1] < x.rows); }), { timeout: T(5000), polling: 300 });
+  await page.waitForFunction(() => !document.querySelector('#grEdit .grpool'), { timeout: T(5000) });
+  assert.ok(chip.width > 0);
+  // „Alle einordnen“
+  await outside();
+  await clickNow('#grEdit [data-g="placeall"]');
+  await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => { const x = g.find((y) => y.name === 'Altarraum'); return x.grid.length === 3 && x.grid.every((c) => c[0] < x.columns && c[1] < x.rows); }), { timeout: T(5000), polling: 300 });
+  g0 = await gl();
   // „wie im Raum“ ordnet nach den Plätzen im Raum
   await clickNow('#grEdit [data-g="room"]');
   await page.waitForFunction(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altarraum').grid.length === 3), { timeout: T(5000), polling: 300 });
