@@ -458,6 +458,22 @@ await step('Sequenz-Editor: Schritt antippen = live, Licht direkt im Schritt (Gr
   assert.strictEqual(val(c.steps[1], B.q, B.red), 200, 'Schritt 2: Rot aus der Szene');
   assert.strictEqual(val(c.steps[1], A.q, A.blue), 0, 'Schritt 2: übrige Lampen aus');
   assert.strictEqual(val(c.steps[0], B.q, B.red), 0, 'Lampe B in Schritt 1 aufgenommen (aus)');
+  // Stufe 2: Gesamtdauer, Unterschied zum vorigen Schritt, Schritte erzeugen (Lauflicht über beide Lampen, angehängt)
+  await page.waitForFunction(() => /Dauer: 4 s/.test(document.querySelector('#setupSeq [data-total]')?.textContent || ''), { timeout: T(5000) });
+  assert.ok(await page.$eval('#setupSeq [data-rows] tr[data-i="1"]', (tr) => /Δ 2 Lampen/.test(tr.textContent)), 'Unterschied zu Schritt 1');
+  await clickNow('#setupSeq [data-gen]');
+  await page.waitForSelector('dialog.seqgen[open] [data-gkind]', { timeout: T(3000) });
+  await page.select('dialog.seqgen [data-gkind]', 'chase');
+  await clickNow('dialog.seqgen button[value="ok"]');
+  await page.waitForFunction(() => document.querySelectorAll('#setupSeq [data-rows] tr[data-i]').length === 4 && /erzeugt/.test(document.querySelector('#setupSeq [data-rows] tr[data-i="2"]').textContent), { timeout: T(5000) });
+  await page.waitForFunction(() => /Dauer: 7 s/.test(document.querySelector('#setupSeq [data-total]').textContent), { timeout: T(3000) });
+  await clickNow('#setupSeq [data-editor] [data-save]');
+  await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((x) => x.steps.length === 4), { timeout: T(5000), polling: 300 }, sq.id);
+  const g = await page.evaluate((id) => window.ldc.api.call('cue.get', { id }), sq.id);
+  const lit = (st) => [...new Set(st.values.filter((v) => v[2] > 0).map((v) => v[0]))];
+  assert.strictEqual(lit(g.steps[2]).length, 1, 'Lauflicht: eine Lampe an');
+  assert.strictEqual(lit(g.steps[3]).length, 1);
+  assert.notDeepStrictEqual(lit(g.steps[2]), lit(g.steps[3]), 'nächste Lampe');
   // Editor verlassen → Live-Vorschau endet
   await page.click('#areas button[data-area="play"]');
   await page.waitForFunction((i) => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[i] === 0), { timeout: T(5000), polling: 300 }, addrA - 1 + A.blue);
@@ -2651,11 +2667,17 @@ await step('Raumbild: Höhe am Griff ziehen (je Bereich gemerkt, Doppeltipp zur�
   await page.click('#areas button[data-area="play"]');
   await page.evaluate(() => { if (!window.ldc.st.prefs.stage) document.querySelector('#tStage').click(); });
   await page.waitForFunction(() => !document.querySelector('#stageBox').hidden && !document.querySelector('#stageGrip').hidden, { timeout: T(3000) });
-  const h0 = await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height);
-  const g = await (await page.$('#stageGrip')).boundingBox();
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
-  await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 - 60, { steps: 5 }); await page.mouse.up();
-  const h1 = await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height);
+  await sleep(300);   // Banner/Neuaufbau nach dem Bereichswechsel abwarten, sonst verfehlt der Griff (wackelte gelegentlich)
+  let h0 = 0, h1 = 0;
+  for (let k = 0; k < 3; k++) {
+    await page.$eval('#stageGrip', (e) => e.scrollIntoView({ block: 'center' }));
+    h0 = await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height);
+    const g = await (await page.$('#stageGrip')).boundingBox();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2); await page.mouse.down();
+    await page.mouse.move(g.x + g.width / 2, g.y + g.height / 2 - 60, { steps: 5 }); await page.mouse.up();
+    h1 = await page.$eval('#stageBox', (e) => e.getBoundingClientRect().height);
+    if (h1 !== h0) break;
+  }
   assert.ok(Math.abs(h1 - (h0 - 60)) <= 3, `kleiner gezogen: ${h0} → ${h1}`);
   assert.strictEqual(await page.evaluate(() => window.ldc.st.prefs.stageH?.play), Math.round(h1), 'gemerkt');
   await page.click('#areas button[data-area="live"]');

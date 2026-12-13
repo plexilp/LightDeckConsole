@@ -65,8 +65,11 @@ export function mountCue(ctx) {
 
   async function act(method, extra = {}) {
     // Auswahl gerade gewechselt, Daten noch unterwegs: erst den gewählten Ablauf laden – sonst ginge der Knopf an den alten
-    const selId = Number($('#cueSel')?.value);
+    // maßgeblich ist der gewünschte Ablauf (wanted) – die Auswahlliste kann einen eben angelegten noch nicht kennen
+    const selId = Number(wanted || $('#cueSel')?.value);
     if (selId && cue?.id !== selId) await load(selId);
+    const shown = Number($('#cueSel')?.value);
+    if (!cue && shown && shown !== selId) { wanted = String(shown); await load(shown); }   // gewünschter Ablauf gelöscht: der angezeigte
     if (!cue) return;
     if (!canOperate()) { askLogin(); return; }
     try {

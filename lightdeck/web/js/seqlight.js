@@ -59,6 +59,13 @@ export function mountSeqLight(ctx, host, hooks) {
     for (const v of s.values) if (v[0] === f.qlcId && perChannel.has(v[1])) v[2] = perChannel.get(v[1]);
   }
   const targets = (s) => fixturesInStep(s).filter((f) => sel.has(f.qlcId));
+  // ändert sich die Lampe gegenüber dem vorigen Schritt?
+  const changed = (s, f) => {
+    const p = hooks.prev?.(); if (!p) return false;
+    const a = valsOf(s, f.qlcId), b = valsOf(p, f.qlcId);
+    for (const [k, v] of a) if (b.get(k) !== v) return true;
+    return false;
+  };
 
   function render() {
     const s = hooks.step();
@@ -76,7 +83,7 @@ export function mountSeqLight(ctx, host, hooks) {
         <button type="button" data-sall class="${fx.length && fx.every((f) => sel.has(f.qlcId)) ? 'on' : ''}">Alle Lampen</button>
         ${groups.map((g) => `<button type="button" data-sg="${esc(g.id)}" class="${gOn(g) ? 'on' : ''}">${esc(g.name)}</button>`).join('')}
         <button type="button" data-snone ${sel.size ? '' : 'disabled'}>keine</button></div>
-      <div class="sqfx">${fx.map((f) => { const c = stepColor(f, valsOf(s, f.qlcId)); return `<button type="button" data-sf="${f.qlcId}" class="sqchip ${sel.has(f.qlcId) ? 'on' : ''}" title="${esc(f.name)} – antippen zum Wählen">
+      <div class="sqfx">${fx.map((f) => { const c = stepColor(f, valsOf(s, f.qlcId)); const chg = changed(s, f); return `<button type="button" data-sf="${f.qlcId}" class="sqchip ${sel.has(f.qlcId) ? 'on' : ''} ${chg ? 'chg' : ''}" title="${esc(f.name)}${chg ? ' – ändert sich gegenüber dem vorigen Schritt' : ''} – antippen zum Wählen">
           <i class="sqsw ${c.on ? '' : 'off'}" style="--c:${c.css}"></i>${esc(f.name)}</button>`; }).join('')}</div>
       <div class="sqctl" ${t.length ? '' : 'data-off'}>
         <p class="small muted">${t.length ? `${t.length} Lampe${t.length === 1 ? '' : 'n'} gewählt` : 'Oben Gruppen oder Lampen wählen, dann Farbe, Helligkeit oder Shutter setzen.'}</p>

@@ -1322,3 +1322,18 @@ dialog.sqscene .sqpick label input { width: auto; flex: none; margin: 0; }
 .listtools { display: flex; flex-wrap: wrap; gap: 6px; }
 .listtools input[type="search"] { flex: 1 1 140px; min-width: 0; min-height: 36px; }
 .listtools select { flex: 1 1 120px; min-height: 36px; }
+/* Sequenzen Stufe 2: Unterschiede, Dauer, Schritte erzeugen */
+.stepdiff { color: var(--accent); white-space: nowrap; }
+.stepdiff.same { color: var(--muted); }
+.seqlight .sqchip.chg { box-shadow: inset 0 -3px 0 var(--accent); }
+[data-total] { white-space: nowrap; }
+dialog.seqgen label { margin-bottom: 8px; }
+dialog.seqgen .gcol { display: inline-flex; align-items: center; gap: 2px; }
+dialog.seqgen .gcol input[type="color"] { width: 44px; height: 40px; padding: 0; border: 0; background: none; }
+dialog.seqgen .gcol button { min-width: 32px; min-height: 36px; padding: 0 6px; }
+dialog.seqgen label.chk { flex-direction: row; justify-content: flex-start; align-items: center; gap: 8px; }
+dialog.seqgen label.chk input { width: auto; flex: none; margin: 0; }
+dialog.seqgen .num { width: 6em; }
+dialog.seqgen [hidden] { display: none !important; }
+dialog.seqgen .num { min-height: 36px; }
+dialog.seqgen label.chk { min-height: 36px; }
