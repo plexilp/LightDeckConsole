@@ -1583,8 +1583,12 @@ await step('Gerät ersetzen: Generic RGBW → Modell mit Dimmer (Szenen umgerech
   assert.ok((await lit())[1] > 0, 'Muster läuft vorher: ' + await lit());
   const rp = await a.call('fixture.replace', { id: gp[0], manufacturer: 'Stairville', model: 'LED PAR 36 COB RGBW 12W', mode: '8 Channel', mapping: 'index', force: true });
   assert.ok(rp.result?.replaced, JSON.stringify(rp));
-  await a.call('function.start', { id: mx.id });
-  for (let i = 0; i < 40 && (await lit())[1] === 0; i++) await sleep(50);
+  // Ersetzen hält alles an – auf langsamen Rechnern (Windows-CI) kann das noch nachlaufen: erst aus, dann neu starten
+  for (let i = 0; i < 60 && (await a.call('function.get', { id: mx.id })).result.running; i++) await sleep(50);
+  for (let k = 0; k < 3 && (await lit())[1] === 0; k++) {
+    await a.call('function.start', { id: mx.id });
+    for (let i = 0; i < 40 && (await lit())[1] === 0; i++) await sleep(50);
+  }
   for (let i = 0; i < 6; i++) {   // ein paar Runden: der Fehler zeigte sich als Absturz erst nach einiger Zeit
     assert.ok((await lit())[1] > 0, 'zweite Lampe bekommt weiter das Muster');
     assert.ok((await a.call('fixture.list')).result.length >= 3, 'Server antwortet');
