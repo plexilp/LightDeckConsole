@@ -56,6 +56,12 @@ public:
     bool load(const QDir& dir);
 
     /**
+     * LightDeck Console: ein Skript aus dem Cache nehmen (z. B. nachdem seine Datei gelöscht wurde).
+     * @return true, wenn es den Namen gab
+     */
+    bool remove(const QString& name);
+
+    /**
      * Get the default system RGB scripts directory that contains
      * installed RGB scripts. The location varies greatly between
      * platforms.

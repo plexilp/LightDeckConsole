@@ -184,6 +184,7 @@ private:
     /** Gerät ersetzen (anderer Gerätetyp, Szenen umgerechnet) und rückgängig machen – ldcapi_replace.cpp */
     QJsonValue dispatchReplace(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchLibrary(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonValue dispatchPatterns(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< gemalte RGB-Muster
     QJsonArray fixImportModes(QByteArray &xml, const QHash<QString, QString> &embedded);   ///< Hochladen: gleichwertige Modi zuordnen
     bool addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName);
     QString installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model);

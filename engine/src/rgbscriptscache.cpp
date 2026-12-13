@@ -54,6 +54,12 @@ RGBScript* RGBScriptsCache::script(QString name) const
     }
 }
 
+// LightDeck Console: Skript aus dem Cache nehmen
+bool RGBScriptsCache::remove(const QString& name)
+{
+    return m_scriptsMap.remove(name) > 0;
+}
+
 bool RGBScriptsCache::load(const QDir& dir)
 {
     qDebug() << "Loading RGB scripts in " << dir.path() << "...";

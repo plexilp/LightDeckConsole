@@ -1239,6 +1239,43 @@ await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern,
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Gemalte RGB-Muster: speichern, abspielen (Bilder + Musterfarbe), ändern, löschen', async () => {
+  const fx = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Mal', universe: 1, address: 60, channels: 1, quantity: 4 })).result.fixtures.map((f) => f.id);
+  const g = (await a.call('group.create', { name: 'Mal', fixtures: fx })).result;
+  // 4×1: Bild 1 = links an (Musterfarbe), Bild 2 = rechts an (weiß)
+  const store = (p) => a.call('matrix.custom.store', p);
+  const r = (await store({ name: 'Test "Mal"; =1', cols: 4, rows: 1, fade: 0, frames: [[-1, 0, 0, 0], [0, 0, 0, 0xffffff]] })).result;
+  assert.deepStrictEqual(r, { stored: true, name: 'Test Mal 1' }, 'Name ohne Sonderzeichen');
+  const list = (await a.call('matrix.custom.list')).result;
+  assert.ok(list.some((x) => x.name === 'Test Mal 1' && x.cols === 4 && x.frames.length === 2), JSON.stringify(list));
+  const algos = (await a.call('matrix.algorithms')).result;
+  assert.ok(algos.some((x) => x.name === 'Test Mal 1' && x.type === 'script'), 'erscheint als Muster');
+  const m = (await a.call('matrix.create', { name: 'Gemalt', group: g.id, algorithm: 'Test Mal 1', colors: ['#ffffff', null], controlMode: 4 })).result;
+  await a.call('function.speed.set', { id: m.id, duration: 60000 });
+  await a.call('function.start', { id: m.id }); await sleep(800);
+  const v1 = (await a.call('universe.values', { universe: 1 })).result.values.slice(59, 63);
+  assert.ok(v1[0] > 0 && v1[1] === 0 && v1[3] === 0, 'Bild 1: links an ' + v1);
+  await a.call('function.stopAll');
+  // ändern: Bild 1 jetzt rechts → laufende Matrizen lesen neu
+  assert.ok((await store({ name: 'Test Mal 1', cols: 4, rows: 1, frames: [[0, 0, 0, -1]] })).result.stored);
+  await a.call('function.start', { id: m.id }); await sleep(800);
+  const v2 = (await a.call('universe.values', { universe: 1 })).result.values.slice(59, 63);
+  assert.ok(v2[0] === 0 && v2[3] > 0, 'geändert: rechts an ' + v2);
+  await a.call('function.stopAll');
+  // falsche Daten
+  for (const bad of [{ name: '', cols: 1, rows: 1, frames: [[0]] }, { name: 'x', cols: 0, rows: 1, frames: [[]] }, { name: 'x', cols: 2, rows: 1, frames: [[0]] }, { name: 'x', cols: 1, rows: 1, frames: [] }])
+    assert.strictEqual((await store(bad)).error.code, 'invalid', JSON.stringify(bad));
+  assert.strictEqual((await store({ name: 'Regenbogen', cols: 1, rows: 1, frames: [[0]] })).error.code, 'invalid', 'fremdes Muster nicht überschreiben');
+  // löschen: erst, wenn es keiner mehr benutzt
+  assert.strictEqual((await a.call('matrix.custom.delete', { name: 'Test Mal 1' })).error.code, 'invalid');
+  await a.call('function.delete', { id: m.id });
+  assert.ok((await a.call('matrix.custom.delete', { name: 'Test Mal 1' })).result.deleted);
+  assert.ok(!(await a.call('matrix.algorithms')).result.some((x) => x.name === 'Test Mal 1'));
+  assert.deepStrictEqual((await a.call('matrix.custom.list')).result, []);
+  assert.strictEqual((await a.call('matrix.custom.delete', { name: 'Test Mal 1' })).error.code, 'notfound');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
 await step('Effekte (EFX): anlegen mit Moving Heads, Form/Größe ändern, Pan/Tilt bewegt sich, Rückgängig', async () => {
   const lib = (await a.call('library.search', { q: 'pin scan' })).result.items.find((i) => i.model === 'Pin Scan');
   const mh = (await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: 'Standard', name: 'Mover', universe: 1, address: 100, quantity: 2 })).result.fixtures.map((f) => f.id);

@@ -91,6 +91,8 @@ QJsonValue LdcApi::dispatchMatrix(const QString &method, const QJsonObject &para
     auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
     Tardis *tardis = Tardis::instance();
 
+    if (method.startsWith("matrix.custom."))
+        return dispatchPatterns(method, params, errCode, errMsg);
     if (method == "matrix.algorithms")
     {
         // einmal ermitteln (Skripte werden dafür geladen)
