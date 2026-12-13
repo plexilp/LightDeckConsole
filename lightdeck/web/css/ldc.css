@@ -1276,3 +1276,44 @@ body.pult #pads { grid-auto-rows: 24px; }
   .dtch input:not(.tiny) { min-width: 50px; }
   .dtch td:last-child button { padding: 0 6px; min-width: 32px; }
 }
+/* Sequenz-Editor: gewählter Schritt, Markieren, Licht des Schritts */
+.fxtable tr.stepsel td { background: #2a2210; }
+.fxtable tr.stepsel td:first-child { box-shadow: inset 3px 0 0 var(--accent); }
+.stepmk { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; }
+.stepbulk { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 10px; background: #1d1808; }
+.stepbulk .num { width: 5em; }
+.seqlight { margin-top: 10px; padding: 10px 12px; }
+.seqlight h4 { margin: 0 0 8px; }
+.seqlight .sqgroups button.on, .seqlight .sqchip.on { border-color: var(--accent); background: #2a2210; color: var(--accent); }
+.seqlight .sqfx { display: flex; flex-wrap: wrap; gap: 6px; margin: 8px 0; }
+.seqlight .sqchip { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 4px 10px; border-radius: 10px; }
+.seqlight .sqsw { width: 16px; height: 16px; border-radius: 50%; background: var(--c); border: 1px solid #fff4; flex: none; }
+.seqlight .sqsw.off { background: #111; }
+.seqlight .sqctl[data-off] { opacity: .6; }
+.seqlight .sqcolors { display: flex; flex-wrap: wrap; gap: 6px; margin: 6px 0; align-items: center; }
+.seqlight .sqcolors button { width: 40px; height: 40px; min-width: 40px; border-radius: 10px; background: var(--c); border: 2px solid #0006; padding: 0; }
+.seqlight .sqcolors button.on { outline: 3px solid var(--accent); outline-offset: 1px; }
+.seqlight .sqcolors button.recent { border-style: dashed; }
+.seqlight .sqcolors .custom input { width: 44px; height: 40px; padding: 0; border: 0; background: none; }
+.seqlight .sqrange { display: flex; align-items: center; gap: 8px; flex: 1 1 220px; }
+.seqlight .sqrange input { flex: 1; }
+dialog.sqscene .sqpick { max-height: 50vh; overflow-y: auto; display: grid; gap: 4px; margin: 8px 0; }
+dialog.sqscene .sqpick label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
+dialog.sqscene .sqpick label[hidden] { display: none; }
+/* Sequenz-Editor: Feinschliff nach Test (Leiste wirklich weg, Abstand Text/Knöpfe, Ziele ≥ 36 px, Dialog-Zeilen) */
+.stepbulk[hidden] { display: none !important; }
+.fxtable td .cap + .fromscene + .muted.small { display: block; margin-top: 8px; }
+.stepmk { min-width: 40px; min-height: 36px; }
+.seqlight .sqchip { background: var(--panel); color: var(--text); }
+.seqlight .sqchip.on { background: #2a2210; color: var(--accent); }
+.seqlight .sqrange input[type="range"] { min-height: 32px; }
+dialog.sqscene .sqpick label { flex-direction: row; justify-content: flex-start; text-align: left; }
+dialog.sqscene .sqpick label input { width: auto; flex: none; margin: 0; }
+
+/* Gerät ersetzen: weitere Lampen */
+.frmulti { margin: 8px 0; border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
+.frmulti summary { cursor: pointer; font-weight: 600; min-height: 32px; display: flex; align-items: center; }
+.frmultilist { max-height: 30vh; overflow-y: auto; display: grid; gap: 2px; margin-top: 6px; }
+.frmultilist label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
+.frmultilist label { flex-direction: row; justify-content: flex-start; text-align: left; margin-bottom: 0; }
+.frmultilist label input { width: auto; flex: none; margin: 0; }

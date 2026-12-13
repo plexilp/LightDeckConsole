@@ -416,6 +416,9 @@
         <label>Modus <select id="frMode"></select></label>
         <label id="frChWrap" hidden>Kanäle <input id="frChannels" type="number" min="1" max="512" value="1"></label>
       </div>
+      <details id="frMultiBox" class="frmulti"><summary id="frMultiSum">Weitere Lampen mit ersetzen</summary>
+        <div class="row wrap"><button type="button" id="frSame">Alle gleichen wählen</button><button type="button" id="frNone">keine</button></div>
+        <div id="frMulti" class="pick frmultilist"></div></details>
       <div id="frPreview" class="frpreview" aria-live="polite"></div>
       <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary" id="frOk" disabled>⇄ Ersetzen</button></div>
     </form>

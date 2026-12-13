@@ -1,0 +1,178 @@
+// LightDeck Console – Licht eines Sequenz-Schritts direkt einstellen (Gruppen, Farbe, Helligkeit, Shutter, Pan/Tilt).
+// Neue Datei für LightDeck Console (Apache-2.0). Ändert nur die Werte des gewählten Schritts im Entwurf des Schritt-Editors;
+// die Live-Ansicht (engine.override.set) übernimmt der Schritt-Editor. Kanalwerte aus der Farbe mit colorValues (DMX Simulator).
+import { colorValues } from '../sim/functions.js';
+import { recentColors, rememberColor } from './colorpop.js';
+
+const COLORS = [['#ff0000', 'Rot'], ['#ff7a00', 'Orange'], ['#ffd400', 'Gelb'], ['#00d000', 'Grün'], ['#00e5ff', 'Cyan'],
+  ['#0040ff', 'Blau'], ['#8a2be2', 'Violett'], ['#ff00c8', 'Magenta'], ['#ffc985', 'Warmweiß'], ['#ffffff', 'Weiß']];
+
+/** Shutter-Werte einer Lampe: offen, zu, Strobe (k = 0 … 1 langsam → schnell) */
+export function shutterValue(f, mode, k = 0.5) {
+  const map = f.strobeMap;
+  if (map?.length) {
+    const open = map.find((c) => c.kind !== 'closed' && c.kind !== 'strobe');
+    const closed = map.find((c) => c.kind === 'closed');
+    const strobe = map.find((c) => c.kind === 'strobe');
+    if (mode === 'open') return open ? open.min : null;
+    if (mode === 'closed') return closed ? closed.min : null;
+    if (!strobe) return null;
+    const t = strobe.reverse ? 1 - k : k;
+    return Math.round(strobe.min + t * (strobe.max - strobe.min));
+  }
+  const from = Number.isFinite(f.strobeFrom) ? f.strobeFrom : 10;
+  if (mode === 'open') return 0;
+  if (mode === 'closed') return null;   // ohne Angaben kein sicheres „zu“ – Dimmer 0 nimmt man dann über „Aus“
+  return Math.round(from + k * (255 - from));
+}
+
+/** Farbe der Lampe in einem Schritt (für die Anzeige), aus Rot/Grün/Blau bzw. Dimmer */
+export function stepColor(f, vals) {
+  const v = (role) => { const i = f.channels.findIndex((c) => c.role === role); return i < 0 ? null : vals.get(i) ?? 0; };
+  const d = v('dimmer'), r = v('red'), g = v('green'), b = v('blue'), w = v('white');
+  const k = d === null ? 1 : d / 255;
+  if (r === null && g === null && b === null) {
+    const lvl = Math.round(255 * k * (w === null ? 1 : w / 255));
+    return { css: `rgb(${lvl},${Math.round(lvl * 0.85)},${Math.round(lvl * 0.6)})`, on: lvl > 8 };
+  }
+  const add = w ? w * 0.8 : 0;
+  const c = [r || 0, g || 0, b || 0].map((x) => Math.min(255, Math.round((x + add) * k)));
+  return { css: `rgb(${c.join(',')})`, on: Math.max(...c) > 8 };
+}
+
+/**
+ * @param {{st, esc}} ctx
+ * @param {HTMLElement} host
+ * @param {{ step: () => ({values: number[][]}|null), label: () => string, changed: () => void }} hooks
+ */
+export function mountSeqLight(ctx, host, hooks) {
+  const { st, esc } = ctx;
+  const sel = new Set();   // gewählte Lampen (QLC-IDs)
+  let color = '#ffffff', level = 255, strobeK = 0.5;
+
+  const fixturesInStep = (s) => {
+    const ids = [...new Set((s?.values || []).map((v) => v[0]))];
+    return ids.map((id) => st.show.fixtures.find((f) => f.qlcId === id)).filter(Boolean);
+  };
+  const valsOf = (s, fid) => new Map((s.values || []).filter((v) => v[0] === fid).map((v) => [v[1], v[2]]));
+  function setVals(s, f, perChannel) {
+    for (const v of s.values) if (v[0] === f.qlcId && perChannel.has(v[1])) v[2] = perChannel.get(v[1]);
+  }
+  const targets = (s) => fixturesInStep(s).filter((f) => sel.has(f.qlcId));
+
+  function render() {
+    const s = hooks.step();
+    if (!s) { host.hidden = true; host.innerHTML = ''; return; }
+    host.hidden = false;
+    const fx = fixturesInStep(s);
+    for (const id of [...sel]) if (!fx.some((f) => f.qlcId === id)) sel.delete(id);
+    const groups = (st.show.groups || []).map((g) => ({ ...g, fx: fx.filter((f) => g.fixtures.includes(f.id)) })).filter((g) => g.fx.length);
+    const gOn = (g) => g.fx.every((f) => sel.has(f.qlcId));
+    const t = targets(s);
+    const has = (role) => t.some((f) => f.channels.some((c) => c.role === role));
+    const recent = recentColors().filter((c) => !COLORS.some(([x]) => x === c)).slice(0, 6);
+    host.innerHTML = `<h4>Licht von ${esc(hooks.label())} <small class="muted">– Änderungen landen sofort im Schritt</small></h4>
+      <div class="sqgroups row wrap"><span class="muted small">Gruppen:</span>
+        <button type="button" data-sall class="${fx.length && fx.every((f) => sel.has(f.qlcId)) ? 'on' : ''}">Alle Lampen</button>
+        ${groups.map((g) => `<button type="button" data-sg="${esc(g.id)}" class="${gOn(g) ? 'on' : ''}">${esc(g.name)}</button>`).join('')}
+        <button type="button" data-snone ${sel.size ? '' : 'disabled'}>keine</button></div>
+      <div class="sqfx">${fx.map((f) => { const c = stepColor(f, valsOf(s, f.qlcId)); return `<button type="button" data-sf="${f.qlcId}" class="sqchip ${sel.has(f.qlcId) ? 'on' : ''}" title="${esc(f.name)} – antippen zum Wählen">
+          <i class="sqsw ${c.on ? '' : 'off'}" style="--c:${c.css}"></i>${esc(f.name)}</button>`; }).join('')}</div>
+      <div class="sqctl" ${t.length ? '' : 'data-off'}>
+        <p class="small muted">${t.length ? `${t.length} Lampe${t.length === 1 ? '' : 'n'} gewählt` : 'Oben Gruppen oder Lampen wählen, dann Farbe, Helligkeit oder Shutter setzen.'}</p>
+        <div class="sqcolors">${COLORS.map(([c, n]) => `<button type="button" data-sc="${c}" title="${n}" style="--c:${c}" class="${c === color ? 'on' : ''}" ${t.length ? '' : 'disabled'}></button>`).join('')}
+          ${recent.map((c) => `<button type="button" data-sc="${c}" title="zuletzt benutzt" style="--c:${c}" class="recent ${c === color ? 'on' : ''}" ${t.length ? '' : 'disabled'}></button>`).join('')}
+          <label class="custom" title="eigene Farbe"><input type="color" data-scustom value="${color}" ${t.length ? '' : 'disabled'}></label></div>
+        <label class="sqrange">Helligkeit <input type="range" min="0" max="255" value="${level}" data-slevel ${t.length ? '' : 'disabled'}><b>${Math.round(level / 2.55)} %</b></label>
+        <div class="row wrap">
+          <button type="button" data-soff ${t.length ? '' : 'disabled'} title="Gewählte Lampen in diesem Schritt ganz aus">Aus</button>
+          ${has('strobe') ? `<span class="muted small">Shutter:</span>
+            <button type="button" data-sshut="open" ${t.length ? '' : 'disabled'}>offen</button>
+            <button type="button" data-sshut="closed" ${t.length ? '' : 'disabled'}>zu</button>
+            <label class="sqrange">Strobe <input type="range" min="0" max="100" value="${Math.round(strobeK * 100)}" data-sstrobe ${t.length ? '' : 'disabled'}></label>` : ''}
+        </div>
+        ${has('pan') || has('tilt') ? `<div class="row wrap">${has('pan') ? `<label class="sqrange">Pan <input type="range" min="0" max="255" data-span value="${avg(s, t, 'pan')}"></label>` : ''}
+          ${has('tilt') ? `<label class="sqrange">Tilt <input type="range" min="0" max="255" data-stilt value="${avg(s, t, 'tilt')}"></label>` : ''}</div>` : ''}
+      </div>`;
+  }
+  function avg(s, t, role) {
+    const vals = [];
+    for (const f of t) { const i = f.channels.findIndex((c) => c.role === role); if (i >= 0) vals.push(valsOf(s, f.qlcId).get(i) ?? 0); }
+    return vals.length ? Math.round(vals.reduce((a, b) => a + b, 0) / vals.length) : 128;
+  }
+
+  // nur die Farbfelder der Lampen auffrischen (beim Ziehen eines Reglers nicht alles neu zeichnen, sonst reißt das Ziehen ab)
+  function refreshChips() {
+    const s = hooks.step(); if (!s) return;
+    for (const b of host.querySelectorAll('[data-sf]')) {
+      const f = st.show.fixtures.find((x) => x.qlcId === Number(b.dataset.sf)); if (!f) continue;
+      const c = stepColor(f, valsOf(s, f.qlcId)), i = b.querySelector('.sqsw');
+      i.style.setProperty('--c', c.css); i.classList.toggle('off', !c.on);
+    }
+  }
+  function applyColor(full = true) {
+    const s = hooks.step(); if (!s) return;
+    for (const f of targets(s)) {
+      const per = new Map();
+      colorValues(f, color, level).forEach((v, ch) => { if (v !== null && v !== undefined && f.channels[ch]?.role !== 'strobe') per.set(ch, v); });
+      // Shutter zu? Dann bei Farbe öffnen, sonst bleibt die Lampe dunkel
+      const si = f.channels.findIndex((c) => c.role === 'strobe');
+      if (si >= 0 && f.strobeMap?.length) {
+        const cur = valsOf(s, f.qlcId).get(si) ?? 0;
+        const cap = f.strobeMap.find((c) => cur >= c.min && cur <= c.max);
+        if (cap?.kind === 'closed') { const o = shutterValue(f, 'open'); if (o !== null) per.set(si, o); }
+      }
+      setVals(s, f, per);
+    }
+    hooks.changed(); if (full) render(); else refreshChips();
+  }
+  function applyRole(role, value, full = true) {
+    const s = hooks.step(); if (!s) return;
+    for (const f of targets(s)) {
+      const per = new Map();
+      f.channels.forEach((c, i) => { if (c.role === role) per.set(i, value(f)); });
+      for (const [k, v] of per) if (v === null || v === undefined) per.delete(k);
+      setVals(s, f, per);
+    }
+    hooks.changed(); if (full) render(); else refreshChips();
+  }
+  let throttle = 0, pending = null;
+  const soon = (fn) => {   // Regler ziehen: höchstens ~12 Änderungen pro Sekunde
+    pending = fn;
+    if (performance.now() - throttle > 80) { throttle = performance.now(); const p = pending; pending = null; p(); }
+    else setTimeout(() => { if (pending) { throttle = performance.now(); const p = pending; pending = null; p(); } }, 90);
+  };
+
+  host.addEventListener('click', (e) => {
+    const b = e.target.closest('button'); if (!b) return;
+    const s = hooks.step(); if (!s) return;
+    const fx = fixturesInStep(s);
+    if (b.dataset.sf) { const id = Number(b.dataset.sf); if (sel.has(id)) sel.delete(id); else sel.add(id); return render(); }
+    if (b.hasAttribute('data-sall')) { const all = fx.every((f) => sel.has(f.qlcId)); sel.clear(); if (!all) fx.forEach((f) => sel.add(f.qlcId)); return render(); }
+    if (b.hasAttribute('data-snone')) { sel.clear(); return render(); }
+    if (b.dataset.sg) {
+      const g = (st.show.groups || []).find((x) => x.id === b.dataset.sg); if (!g) return;
+      const gf = fx.filter((f) => g.fixtures.includes(f.id));
+      const on = gf.every((f) => sel.has(f.qlcId));
+      gf.forEach((f) => (on ? sel.delete(f.qlcId) : sel.add(f.qlcId)));
+      return render();
+    }
+    if (b.dataset.sc) { color = b.dataset.sc; rememberColor(color); if (level === 0) level = 255; return applyColor(); }
+    if (b.hasAttribute('data-soff')) {
+      for (const f of targets(s)) { const per = new Map(); f.channels.forEach((c, i) => { if (['dimmer', 'red', 'green', 'blue', 'white', 'amber', 'uv', 'lime'].includes(c.role)) per.set(i, 0); }); setVals(s, f, per); }
+      hooks.changed(); return render();
+    }
+    if (b.dataset.sshut) return applyRole('strobe', (f) => shutterValue(f, b.dataset.sshut));
+  });
+  host.addEventListener('input', (e) => {
+    const t = e.target;
+    if (t.matches('[data-scustom]')) { color = t.value; soon(() => applyColor(false)); }
+    else if (t.matches('[data-slevel]')) { level = Number(t.value); t.nextElementSibling.textContent = Math.round(level / 2.55) + ' %'; soon(() => applyColor(false)); }
+    else if (t.matches('[data-sstrobe]')) { strobeK = Number(t.value) / 100; soon(() => applyRole('strobe', (f) => shutterValue(f, 'strobe', strobeK), false)); }
+    else if (t.matches('[data-span]')) { const v = Number(t.value); soon(() => applyRole('pan', () => v, false)); }
+    else if (t.matches('[data-stilt]')) { const v = Number(t.value); soon(() => applyRole('tilt', () => v, false)); }
+  });
+  host.addEventListener('change', (e) => { if (e.target.matches('[data-scustom]')) rememberColor(e.target.value); });
+
+  return { render, clearSelection: () => sel.clear() };
+}

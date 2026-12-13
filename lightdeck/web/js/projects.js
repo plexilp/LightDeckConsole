@@ -88,7 +88,7 @@ export function mountProjects(ctx) {
   // Herunterladen (QLC+-Datei, auch im Original-QLC+ zu öffnen) und Hochladen (ersetzt das laufende Projekt)
   $('#pjDownload').onclick = async () => {
     try {
-      const [{ xml }, info] = await Promise.all([api.call('project.export'), api.call('project.info')]);
+      const [{ xml }, info] = await Promise.all([api.call('project.export', { definitions: true }), api.call('project.info')]);   // eigene Geräte mit in die Datei
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([xml], { type: 'application/xml' }));
       a.download = (info.name || 'lightdeck-projekt') + '.qxw';
@@ -168,8 +168,9 @@ export function mountProjects(ctx) {
     if (file.size > MAX_UPLOAD) { banner(`„${file.name}“ ist zu groß (höchstens 3,5 MB).`, 'bad'); return; }
     if (!confirm(`„${file.name}“ laden? Das laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.`)) return;
     try {
-      await api.call('project.import', { xml: await file.text() });
-      dlg.close(); banner(`„${file.name}“ wird geladen …`); setTimeout(() => banner(''), 3000);
+      const r = await api.call('project.import', { xml: await file.text() });
+      const n = r.installedDefinitions?.length || 0;
+      dlg.close(); banner(`„${file.name}“ wird geladen …${n ? ` ${n} eigene${n === 1 ? 's Gerät' : ' Geräte'} übernommen: ${r.installedDefinitions.join(', ')}.` : ''}`); setTimeout(() => banner(''), n ? 6000 : 3000);
     } catch (err) { banner('Hochladen: ' + err.message, 'bad'); }
   });
 

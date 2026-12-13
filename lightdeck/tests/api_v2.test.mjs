@@ -244,7 +244,7 @@ await step('Projekt importieren über API v2 (Admin), Gast darf exportieren, nic
   g.ws.close();
   a.events.length = 0;
   const xml2 = qxw.replace('Name="Blau"', 'Name="Grün"');
-  assert.deepStrictEqual((await a.call('project.import', { xml: xml2 })).result, { loading: true });
+  assert.deepStrictEqual((await a.call('project.import', { xml: xml2 })).result, { loading: true, installedDefinitions: [] });
   assert.ok(await a.until((e) => e.event === 'project.state', 5000), 'project.state nach Import');
   await sleep(500);
   assert.strictEqual((await a.call('function.get', { id: 1 })).result.name, 'Grün');
@@ -1031,6 +1031,14 @@ await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schri
   assert.deepStrictEqual((await a.call('cue.get', { id: sq.id })).result.steps.length, 1, 'Rückgängig: wieder ein Schritt');
   assert.strictEqual((await a.call('sequence.create', { name: 'Seq Test' })).error.code, 'invalid', 'Name doppelt');
   assert.strictEqual((await a.call('sequence.create', { name: 'Leer', fixtures: [99] })).error.code, 'invalid');
+  // weitere Lampe aufnehmen: in jedem Schritt mit 0
+  const dm = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Seq-Dimmer', universe: 1, address: 500, channels: 2 })).result.fixtures[0];
+  const add = (await a.call('sequence.fixtures.add', { id: sq.id, fixtures: [dm.id, dm.id] })).result;
+  assert.strictEqual(add.added, 1);
+  assert.ok(add.steps.every((x) => x.values.filter((v) => v[0] === dm.id).map((v) => v[2]).join() === '0,0'), JSON.stringify(add.steps));
+  assert.strictEqual((await a.call('sequence.fixtures.add', { id: sq.id, fixtures: [dm.id] })).result.added, 0, 'schon drin');
+  assert.strictEqual((await a.call('sequence.fixtures.add', { id: sq.id, fixtures: [999] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('sequence.fixtures.add', { id: 9999, fixtures: [dm.id] })).error.code, 'notfound');
   // löschen nimmt die versteckte Werte-Szene mit
   await a.call('function.delete', { id: sq.id }); await sleep(300);
   assert.strictEqual((await a.call('function.get', { id: sq.scene })).error?.code, 'notfound', 'Werte-Szene mit gelöscht');
@@ -1657,6 +1665,38 @@ ${modes.map(([name, chs]) => ` <Mode Name="${name}">\n${chs.map((c, i) => `  <Ch
   await a.call('function.delete', { id: sc.id }); await a.call('fixture.remove', { id: fx.id });
   assert.ok((await a.call('library.definition.delete', { manufacturer: M, model: MO })).result.deleted);
   assert.ok(!(await a.call('library.search', { q: 'LdcTest' })).result.items.length, 'aus der Bibliothek entfernt');
+});
+
+await step('Projekt herunterladen/hochladen: eigene Geräte kommen mit (sonst würden die Lampen „Generic“)', async () => {
+  const xmlDef = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator><Name>LightDeck Console</Name><Version>1</Version><Author>Test</Author></Creator>
+ <Manufacturer>LdcTest</Manufacturer><Model>Par Export</Model><Type>Color Changer</Type>
+ <Channel Name="Rot" Preset="IntensityRed"/><Channel Name="Grün" Preset="IntensityGreen"/><Channel Name="Blau" Preset="IntensityBlue"/>
+ <Mode Name="3 Kanal"><Channel Number="0">Rot</Channel><Channel Number="1">Grün</Channel><Channel Number="2">Blau</Channel></Mode>
+</FixtureDefinition>
+`;
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Par-Export.qxf', xml: xmlDef })).result.stored);
+  const fx = (await a.call('fixture.add', { manufacturer: 'LdcTest', model: 'Par Export', mode: '3 Kanal', name: 'Export-Par', universe: 1, address: 490 })).result.fixtures[0];
+  const plain = (await a.call('project.export')).result;
+  assert.ok(!plain.xml.includes('LightDeckFixtureDefs'), 'ohne Angabe nichts extra');
+  const ex = (await a.call('project.export', { definitions: true })).result;
+  assert.strictEqual(ex.definitions, 1);
+  assert.ok(ex.xml.includes('<LightDeckFixtureDefs>') && ex.xml.includes('Model="Par Export"'));
+  // auf einem „anderen Gerät“: Definition weg, Datei hochladen → Definition wieder da, Lampe ist kein Generic
+  await a.call('fixture.remove', { id: fx.id });
+  assert.ok((await a.call('library.definition.delete', { manufacturer: 'LdcTest', model: 'Par Export' })).result.deleted);
+  const im = (await a.call('project.import', { xml: ex.xml })).result;
+  assert.deepStrictEqual(im.installedDefinitions, ['LdcTest Par Export']);
+  let back = null;
+  for (let i = 0; i < 40 && !back; i++) { await sleep(150); back = (await a.call('fixture.list')).result.find((f) => f.name === 'Export-Par'); }
+  assert.ok(back, 'Lampe nach dem Laden da');
+  assert.deepStrictEqual([back.manufacturer, back.model, back.mode], ['LdcTest', 'Par Export', '3 Kanal']);
+  // nochmal hochladen: Definition gibt es schon → bleibt, nichts doppelt
+  assert.deepStrictEqual((await a.call('project.import', { xml: ex.xml })).result.installedDefinitions, []);
+  await sleep(1500);
+  await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
 
 await step('Gastzugang abschaltbar', async () => {

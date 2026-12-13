@@ -30,6 +30,7 @@
 #include <QNetworkInterface>
 #include <QHostInfo>
 #include <QRegularExpression>
+#include <QXmlStreamReader>
 #include <QDebug>
 
 #include "ldcapi.h"
@@ -512,7 +513,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "group.create", Technician }, { "group.update", Technician }, { "group.layout", Technician }, { "group.colors", Guest }, { "group.delete", Technician },
         { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.channels.get", Guest }, { "fixture.channels.set", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator }, { "fixture.replace", Technician }, { "fixture.replace.undo", Technician },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
-        { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
+        { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "sequence.fixtures.add", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
         { "project.undo", Technician }, { "project.redo", Technician },
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator }, { "cue.pause", Operator },
@@ -544,7 +545,7 @@ QStringList LdcApi::methodNames() const
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify", "fixture.replace", "fixture.replace.undo",
                         "group.list", "group.create", "group.update", "group.layout", "group.colors", "group.delete",
-                        "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture",
+                        "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture", "sequence.fixtures.add",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.releaseAll", "engine.releaseFixture", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
@@ -1018,7 +1019,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (patchMethods.contains(method))
         return dispatchPatch(client, method, params, errCode, errMsg);
     static const QSet<QString> editMethods = { "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate",
-                                               "function.delete", "function.speed.set", "chaser.create", "chaser.steps.set", "sequence.create", "sequence.capture",
+                                               "function.delete", "function.speed.set", "chaser.create", "chaser.steps.set", "sequence.create", "sequence.capture", "sequence.fixtures.add",
                                                "project.undo", "project.redo" };
     if (editMethods.contains(method))
         return dispatchEdit(client, method, params, errCode, errMsg);
@@ -1214,11 +1215,36 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
     if (method == "project.import")
     {
-        const QByteArray xml = params.value("xml").toString().toUtf8();
+        QByteArray xml = params.value("xml").toString().toUtf8();
         if (!xml.contains("<Workspace"))
             return invalid("\"xml\" ist kein QLC+-Projekt (Workspace fehlt)");
+        // eigene Gerätedefinitionen aus dem Abschnitt <LightDeckFixtureDefs> (von project.export) zuerst in die Bibliothek –
+        // sonst würden die Lampen beim Laden zu „Generic“. Vorhandene Definitionen gleichen Namens bleiben unverändert.
+        QJsonArray installed;
+        const int b0 = xml.indexOf("<LightDeckFixtureDefs"), b1 = xml.indexOf("</LightDeckFixtureDefs>");
+        if (b0 >= 0 && b1 > b0)
+        {
+            QXmlStreamReader r(xml.mid(b0, b1 - b0 + 23));
+            QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+            static const QRegularExpression nameRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\.qxf$");
+            while (!r.atEnd())
+            {
+                if (r.readNext() != QXmlStreamReader::StartElement || r.name() != QLatin1String("Definition"))
+                    continue;
+                const QString file = r.attributes().value("File").toString();
+                const QString manu = r.attributes().value("Manufacturer").toString(), model = r.attributes().value("Model").toString();
+                const QString data = QString::fromUtf8(QByteArray::fromBase64(r.readElementText().toLatin1()));
+                if (!nameRx.match(file).hasMatch() || file.contains("..") || !data.contains("<FixtureDefinition") || data.size() > 1024 * 1024)
+                    continue;
+                if (cache->fixtureDef(manu, model) != nullptr)
+                    continue;
+                if (cache->storeFixtureDef(file, data))
+                    installed.append(manu + " " + model);
+            }
+            xml.remove(b0, b1 - b0 + 23);
+        }
         emit requestProjectLoad(xml);
-        return QJsonObject{ { "loading", true } };
+        return QJsonObject{ { "loading", true }, { "installedDefinitions", installed } };
     }
     if (method == "project.export")
     {
@@ -1230,7 +1256,34 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             errMsg = "Projekt konnte nicht exportiert werden";
             return QJsonValue();
         }
-        return QJsonObject{ { "format", "qxw" }, { "xml", QString::fromUtf8(xml) } };
+        // "definitions": eigene Gerätedefinitionen der benutzten Lampen mitliefern (Datei zum Herunterladen, auf einem anderen
+        // Gerät wieder hochladbar); QLC+ selbst überspringt den unbekannten Abschnitt
+        int defs = 0;
+        if (params.value("definitions").toBool())
+        {
+            QSet<const QLCFixtureDef *> seen;
+            QByteArray block("<LightDeckFixtureDefs>\n");
+            for (const Fixture *fx : m_doc->fixtures())
+            {
+                const QLCFixtureDef *d = fx->fixtureDef();
+                if (d == nullptr || !d->isUser() || seen.contains(d) || d->definitionSourceFile().isEmpty())
+                    continue;
+                seen.insert(d);
+                QFile f(d->definitionSourceFile());
+                if (!f.open(QIODevice::ReadOnly))
+                    continue;
+                const QString esc = [](QString t) { return t.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;"); }(d->manufacturer());
+                const QString escM = [](QString t) { return t.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;"); }(d->model());
+                block += QString(" <Definition File=\"%1\" Manufacturer=\"%2\" Model=\"%3\">").arg(QFileInfo(f.fileName()).fileName().toHtmlEscaped(), esc, escM).toUtf8()
+                         + f.readAll().toBase64() + "</Definition>\n";
+                defs++;
+            }
+            block += "</LightDeckFixtureDefs>\n";
+            const int end = xml.lastIndexOf("</Workspace>");
+            if (defs && end > 0)
+                xml.insert(end, block);
+        }
+        return QJsonObject{ { "format", "qxw" }, { "xml", QString::fromUtf8(xml) }, { "definitions", defs } };
     }
 
     // --- Eigene Projektdaten im Abschnitt <LightDeck> (Layouts, Raum-Zusätze …)
@@ -3027,6 +3080,48 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         for (const SceneValue &sv : sequenceStepValues(sc, QJsonObject{ { "capture", true } }))
             vals.append(QJsonArray{ qint64(sv.fxi), qint64(sv.channel), int(sv.value) });
         return QJsonObject{ { "id", qint64(sq->id()) }, { "values", vals } };
+    }
+    if (method == "sequence.fixtures.add")
+    {
+        // weitere Lampen in eine Sequenz aufnehmen (z. B. beim Übernehmen einer Szene): alle Kanäle mit 0, in jedem Schritt
+        Sequence *sq = qobject_cast<Sequence *>(m_doc->function(quint32(params.value("id").toInteger(-1))));
+        Scene *sc = sq ? qobject_cast<Scene *>(m_doc->function(sq->boundSceneID())) : nullptr;
+        if (sc == nullptr)
+            return fail("notfound", "Sequenz nicht gefunden");
+        QList<const Fixture *> add;
+        for (const QJsonValue &v : params.value("fixtures").toArray())
+        {
+            const Fixture *fx = m_doc->fixture(quint32(v.toInteger(-1)));
+            if (fx == nullptr)
+                return fail("invalid", "Lampe nicht gefunden");
+            if (!sc->fixtures().contains(fx->id()) && !add.contains(fx))
+                add.append(fx);
+        }
+        if (!add.isEmpty())
+        {
+            if (sq->isRunning())
+                sq->stop(FunctionParent::master());
+            for (const Fixture *fx : add)
+            {
+                sc->addFixture(fx->id());
+                for (quint32 c = 0; c < fx->channels(); c++)
+                    sc->setValue(SceneValue(fx->id(), c, 0));
+            }
+            for (int i = 0; i < sq->stepsCount(); i++)
+            {
+                ChaserStep st = *sq->stepAt(i);
+                for (const Fixture *fx : add)
+                    for (quint32 c = 0; c < fx->channels(); c++)
+                        st.values.append(SceneValue(fx->id(), c, 0));
+                std::sort(st.values.begin(), st.values.end());
+                sq->replaceStep(st, i);
+            }
+            m_doc->setModified();
+        }
+        QJsonObject out = cueJson(sq, true);
+        out.insert("rev", qint64(m_rev.value(sq->id())));
+        out.insert("added", qint64(add.size()));
+        return out;
     }
     if (method == "sequence.create")
     {

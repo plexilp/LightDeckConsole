@@ -198,7 +198,12 @@ export function mountSetup(ctx) {
   let repl = null;   // { fx, chosen, report, seq }
   function openReplace(f) {
     if (!f) return;
-    repl = { fx: f, chosen: null, report: null, seq: 0, mapping: undefined };
+    repl = { fx: f, chosen: null, report: null, seq: 0, mapping: undefined, others: new Set() };
+    // weitere Lampen: gleicher Typ und Modus vorgewählt (z. B. 13 × „Generic“ auf einmal zum richtigen Modell)
+    const same = (x) => x.id !== f.id && x.manufacturer === f.manufacturer && x.model === f.model && x.mode === f.mode && x.channels === f.channels;
+    fixtures.filter(same).forEach((x) => repl.others.add(x.id));
+    renderMulti();
+    $('#frMultiBox').open = repl.others.size > 0;
     $('#frTitle').textContent = `Gerät ersetzen – ${f.name}`;
     $('#frFrom').textContent = `Bisher: ${f.manufacturer} ${f.model}${f.mode ? ' · ' + f.mode : ''} (${f.channels} Kanäle), Universe ${f.universe}, Adresse ${f.address}.`;
     $('#frSearch').value = ''; $('#frHits').innerHTML = ''; $('#frChosen').textContent = 'Noch kein neues Gerät gewählt.';
@@ -206,6 +211,31 @@ export function mountSetup(ctx) {
     $('#dlgFxRepl').showModal(); $('#frSearch').focus();
     replSearch('');
   }
+  function renderMulti() {
+    if (!repl) return;
+    const f = repl.fx;
+    // gleiche Lampen (gleicher Typ/Modus) zuerst, dann nach Adresse
+    const sameType = (x) => x.manufacturer === f.manufacturer && x.model === f.model && x.mode === f.mode;
+    const list = fixtures.filter((x) => x.id !== f.id).sort((a, b) => (sameType(b) - sameType(a)) || a.universe - b.universe || a.address - b.address);
+    $('#frMulti').innerHTML = list.map((x) => `<label class="chk"><input type="checkbox" value="${x.id}" ${repl.others.has(x.id) ? 'checked' : ''}>
+      <span>${esc(x.name)} <small class="muted">${esc(x.manufacturer)} ${esc(x.model)}${x.mode ? ' · ' + esc(x.mode) : ''} · U${x.universe} · ${x.address}</small></span></label>`).join('')
+      || '<p class="muted small">Keine weiteren Lampen.</p>';
+    $('#frMultiSum').textContent = repl.others.size ? `Weitere Lampen mit ersetzen: ${repl.others.size} gewählt` : 'Weitere Lampen mit ersetzen';
+    $('#frTitle').textContent = repl.others.size ? `Gerät ersetzen – ${f.name} und ${repl.others.size} weitere` : `Gerät ersetzen – ${f.name}`;
+  }
+  $('#frMulti').addEventListener('change', (e) => {
+    if (!repl || !e.target.matches('input[type="checkbox"]')) return;
+    const id = Number(e.target.value);
+    if (e.target.checked) repl.others.add(id); else repl.others.delete(id);
+    renderMulti(); replPreview();
+  });
+  $('#frSame').onclick = () => {
+    if (!repl) return;
+    const f = repl.fx;
+    fixtures.filter((x) => x.id !== f.id && x.manufacturer === f.manufacturer && x.model === f.model && x.mode === f.mode && x.channels === f.channels).forEach((x) => repl.others.add(x.id));
+    renderMulti(); replPreview();
+  };
+  $('#frNone').onclick = () => { if (!repl) return; repl.others.clear(); renderMulti(); replPreview(); };
   async function replSearch(q) {
     try {
       const r = await api.call('library.search', { q, limit: 60 });
@@ -271,7 +301,20 @@ export function mountSetup(ctx) {
         ${r.suggestAddress > 0 ? `<label class="chk"><input type="radio" name="frAddr" value="${r.suggestAddress}" checked><span>auf die freie Adresse <b>${r.suggestAddress}</b> legen (an der Lampe umstellen!)</span></label>` : ''}
         <label class="chk"><input type="radio" name="frAddr" value="keep" ${r.suggestAddress > 0 ? '' : 'checked'}><span>Adresse ${r.address} lassen – Überschneidung später im DMX-Plan lösen</span></label></div>`;
     }
-    $('#frPreview').innerHTML = `<ul class="frlist">${items.join('')}</ul>${dmx}<p class="small muted">Rückgängig: ↶ in der Gerätetabelle.</p>`;
+    // weitere Lampen: je eine Vorschau (gleiche Einstellungen), Konflikte zusammengefasst
+    let multi = '';
+    if (repl.others.size) {
+      const rs = await Promise.all([...repl.others].map((oid) => api.call('fixture.replace', { ...replParams(), id: oid, dryRun: true }).then((x) => ({ oid, x }), (err) => ({ oid, err }))));
+      if (my !== repl.seq) return;
+      const nm = (oid) => esc(fixtures.find((x) => x.id === oid)?.name || '#' + oid);
+      const bad = rs.filter((x) => x.err), conf = rs.filter((x) => x.x?.conflicts.length);
+      const scenes = rs.reduce((n, x) => n + (x.x ? x.x.scenes + x.x.sequences : 0), 0);
+      multi = `<ul class="frlist"><li class="ok">＋ <b>Außerdem ${rs.length} weitere Lampe${rs.length === 1 ? '' : 'n'}</b> mit denselben Einstellungen${scenes ? ` (${scenes}× Szenen/Sequenzen umgerechnet)` : ''}.</li>
+        ${conf.length ? `<li class="warn">⚠ Adressen überschneiden sich bei ${conf.map((x) => nm(x.oid)).join(', ')} – sie behalten ihre Adresse, bitte danach im DMX-Plan prüfen.</li>` : ''}
+        ${bad.length ? `<li class="warn">⚠ Nicht möglich: ${bad.map((x) => `${nm(x.oid)} (${esc(x.err.message)})`).join(', ')} – wird übersprungen.</li>` : ''}</ul>`;
+      repl.multi = rs;
+    } else repl.multi = [];
+    $('#frPreview').innerHTML = `<ul class="frlist">${items.join('')}</ul>${dmx}${multi}<p class="small muted">Rückgängig: ↶ in der Gerätetabelle (je Lampe).</p>`;
     $('#frOk').disabled = false;
   }
   $('#dlgFxRepl').addEventListener('close', async () => {
@@ -283,8 +326,17 @@ export function mountSetup(ctx) {
     }
     try {
       const r = await api.call('fixture.replace', p);
-      banner(`„${r.fixture.name}“ ist jetzt ${r.fixture.manufacturer} ${r.fixture.model}${r.scenes ? ` – ${r.scenes} Szene${r.scenes === 1 ? '' : 'n'} umgerechnet` : ''}${r.conflicts.length && p.force ? ' · ⚠ DMX-Adressen prüfen' : ''}. Rückgängig: ↶ in der Tabelle.`, r.conflicts.length && p.force ? 'bad' : '');
-      setTimeout(() => banner(''), 6000);
+      // weitere Lampen nacheinander (gleiche Einstellungen, eigene Adresse bleibt)
+      let ok = 0; const failed = [];
+      for (const x of repl.multi || []) {
+        if (x.err) continue;
+        const { address, ...rest } = p;
+        try { await api.call('fixture.replace', { ...rest, id: x.oid, force: true }); ok++; }
+        catch (err) { failed.push(`${fixtures.find((f) => f.id === x.oid)?.name || x.oid}: ${err.message}`); }
+      }
+      const more = ok ? ` und ${ok} weitere Lampe${ok === 1 ? '' : 'n'}` : '';
+      banner(`„${r.fixture.name}“${more} ${ok ? 'sind' : 'ist'} jetzt ${r.fixture.manufacturer} ${r.fixture.model}${r.scenes ? ` – Szenen umgerechnet` : ''}${r.conflicts.length && p.force ? ' · ⚠ DMX-Adressen prüfen' : ''}${failed.length ? ` · ⚠ nicht ersetzt: ${failed.join('; ')}` : ''}. Rückgängig: ↶ in der Tabelle.`, (r.conflicts.length && p.force) || failed.length ? 'bad' : '');
+      setTimeout(() => banner(''), 8000);
     } catch (err) { banner('Ersetzen: ' + err.message, 'bad'); }
     repl = null;
     load();

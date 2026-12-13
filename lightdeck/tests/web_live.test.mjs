@@ -415,6 +415,56 @@ await step('Sequenz: anlegen, Licht je Schritt übernehmen (📷), abspielen –
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Sequenz-Editor: Schritt antippen = live, Licht direkt im Schritt (Gruppe/Farbe), Schritt aus Szene (Lampe aufnehmen), markierte Schritte gemeinsam', async () => {
+  // zwei Lampen mit Rot/Grün/Blau; die Sequenz kennt erst die erste, die Szene nutzt die zweite
+  const fx = await page.evaluate(() => window.ldc.st.show.fixtures.filter((f) => Number.isInteger(f.qlcId) && f.channels.some((c) => c.role === 'blue')).slice(0, 2)
+    .map((f) => ({ q: f.qlcId, red: f.channels.findIndex((c) => c.role === 'red'), blue: f.channels.findIndex((c) => c.role === 'blue') })));
+  assert.strictEqual(fx.length, 2, 'zwei Farb-Lampen im Testprojekt');
+  const [A, B] = fx;
+  const sq = await page.evaluate((a) => window.ldc.api.call('sequence.create', { name: 'Licht-Seq', fixtures: [a] }), A.q);
+  const sc = await page.evaluate((b) => window.ldc.api.call('scene.create', { name: 'Szene-B', values: [{ fixture: b.q, channel: b.red, value: 200 }] }), B);
+  const addrA = await page.evaluate((q) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === q).address), A.q);
+  const outA = (ch) => page.evaluate((i) => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[i]), addrA - 1 + ch);
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('seq');
+  await page.waitForFunction((id) => document.querySelector('#setupSeq [data-sel]')?.value === String(id) || [...document.querySelectorAll('#setupSeq [data-sel] option')].some((o) => o.value === String(id)), { timeout: T(5000) }, sq.id);
+  await page.select('#setupSeq [data-sel]', String(sq.id));
+  // Schritt 1 ist gewählt, unten das Licht-Feld
+  await page.waitForSelector('#setupSeq [data-seqlight]:not([hidden]) [data-sall]', { timeout: T(5000) });
+  assert.ok(await page.$eval('#setupSeq [data-rows] tr[data-i="0"]', (tr) => tr.classList.contains('stepsel')));
+  await clickNow('#setupSeq [data-seqlight] [data-sall]');
+  await page.waitForSelector('#setupSeq [data-seqlight] [data-sc="#0040ff"]:not([disabled])', { timeout: T(3000) });
+  await clickNow('#setupSeq [data-seqlight] [data-sc="#0040ff"]');
+  // live: Blau der Lampe leuchtet, ohne dass die Sequenz läuft
+  await page.waitForFunction((i) => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[i] === 255), { timeout: T(5000), polling: 200 }, addrA - 1 + A.blue);
+  // neuer Schritt aus der Szene: Lampe B kommt in die Sequenz
+  dialogAnswer = { confirm: true };
+  await clickNow('#setupSeq [data-addscene]');
+  await page.waitForSelector('dialog.sqscene[open] [data-plist] input', { timeout: T(5000) });
+  await page.evaluate((id) => { document.querySelector(`dialog.sqscene [data-plist] input[value="${id}"]`).checked = true; }, sc.id);
+  await clickNow('dialog.sqscene button[value="ok"]');
+  await page.waitForFunction(() => document.querySelectorAll('#setupSeq [data-rows] tr[data-i]').length === 2 && document.querySelector('#setupSeq [data-rows] tr[data-i="1"]').classList.contains('stepsel'), { timeout: T(5000) });
+  dialogAnswer = {};
+  // beide markieren, Halten 2 s für beide
+  for (const i of [0, 1]) await page.$eval(`#setupSeq [data-rows] tr[data-i="${i}"] [data-mark]`, (c) => c.click());
+  await page.waitForSelector('#setupSeq [data-bulk]:not([hidden])', { timeout: T(3000) });
+  await setVal('#setupSeq [data-bulkhold]', '2');
+  await clickNow('#setupSeq [data-bulkapply]');
+  await clickNow('#setupSeq [data-editor] [data-save]');
+  await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((c) => c.steps.length === 2 && c.steps.every((x) => x.hold === 2000)), { timeout: T(5000), polling: 300 }, sq.id);
+  const c = await page.evaluate((id) => window.ldc.api.call('cue.get', { id }), sq.id);
+  const val = (st, q, ch) => st.values.find((v) => v[0] === q && v[1] === ch)?.[2];
+  assert.strictEqual(val(c.steps[0], A.q, A.blue), 255, 'Schritt 1: Blau aus dem Licht-Feld');
+  assert.strictEqual(val(c.steps[1], B.q, B.red), 200, 'Schritt 2: Rot aus der Szene');
+  assert.strictEqual(val(c.steps[1], A.q, A.blue), 0, 'Schritt 2: übrige Lampen aus');
+  assert.strictEqual(val(c.steps[0], B.q, B.red), 0, 'Lampe B in Schritt 1 aufgenommen (aus)');
+  // Editor verlassen → Live-Vorschau endet
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction((i) => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[i] === 0), { timeout: T(5000), polling: 300 }, addrA - 1 + A.blue);
+  await page.evaluate((i) => Promise.all(i.map((id) => window.ldc.api.call('function.delete', { id }))), [sq.id, sc.id]);
+  void outA;
+});
+
 await step('Einrichten › Abläufe und Sequenzen: anlegen, Schritte, Wiederholen/Richtung, umbenennen, löschen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await clickNow('#setupNav button[data-sub="chaser"]');
@@ -1313,6 +1363,17 @@ await step('Einrichten › Shows: Show anlegen, Eintrag hinzufügen, Zeit änder
   await page.waitForFunction(() => !document.querySelector('#setupShow [data-playhead]').hidden, { timeout: T(3000) });
   await page.click('#setupShow [data-stop]');
   await page.waitForFunction((i) => window.ldc.api.call('function.get', { id: i }).then((x) => !x.running), { timeout: T(5000), polling: 200 }, sid);
+  // umbenennen, duplizieren und löschen über die Knöpfe
+  dialogAnswer = { prompt: 'Show neu' };
+  await clickNow('#setupShow [data-sren]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupShow [data-sel] option')].some((o) => o.textContent === 'Show neu'), { timeout: T(5000) });
+  await clickNow('#setupShow [data-sdup]');
+  await page.waitForFunction((i) => { const s = document.querySelector('#setupShow [data-sel]'); return s.options.length >= 2 && Number(s.value) !== i; }, { timeout: T(5000) }, sid);
+  const dupId = await page.$eval('#setupShow [data-sel]', (s) => Number(s.value));
+  dialogAnswer = { confirm: true };
+  await clickNow('#setupShow [data-sdel]');
+  await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.id === i)), { timeout: T(5000), polling: 300 }, dupId);
+  dialogAnswer = {};
   await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sid);
   await page.click('#areas button[data-area="play"]');
 });
@@ -2509,6 +2570,22 @@ await step('Gerät ersetzen: ⇄ in der Gerätetabelle, Vorschau (übernommen, e
   await page.waitForFunction((id) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === id)?.channels === 4), { timeout: T(5000), polling: 300 }, fx.id);
   await page.evaluate((a) => Promise.all([window.ldc.api.call('function.delete', { id: a.s }), window.ldc.api.call('fixture.remove', { id: a.f })]), { s: sc.id, f: fx.id });
   await page.waitForFunction((id) => !window.ldc.st.show.fixtures.some((f) => f.qlcId === id), { timeout: T(8000) }, fx.id);   // App hat es mitbekommen
+  // mehrere auf einmal: drei gleiche Generic-Lampen – die anderen beiden sind vorgewählt
+  const three = (await page.evaluate(() => window.ldc.api.call('fixture.add', { manufacturer: 'Generic', model: 'Generic RGBW', mode: 'RGBW', name: 'Mehrfach', universe: 1, address: 420, quantity: 3, gap: 4 }))).fixtures.map((f) => f.id);
+  await page.waitForSelector(`#fxRows tr[data-id="${three[0]}"] [data-repl]`, { timeout: T(8000) });
+  await clickNow(`#fxRows tr[data-id="${three[0]}"] [data-repl]`);
+  await page.waitForSelector('#dlgFxRepl[open]', { timeout: T(3000) });
+  const pre = await page.$$eval('#frMulti input:checked', (l) => l.map((i) => Number(i.value)).sort((x, y) => x - y));
+  assert.deepStrictEqual(pre, three.slice(1).sort((x, y) => x - y), 'gleiche Lampen vorgewählt');
+  await setVal('#frSearch', 'par 36 cob rgbw');
+  await page.waitForFunction(() => [...document.querySelectorAll('#frHits button[data-hit]')].some((b) => /PAR 36 COB RGBW/.test(b.textContent)), { timeout: T(5000) });
+  await page.evaluate(() => [...document.querySelectorAll('#frHits button[data-hit]')].find((b) => /PAR 36 COB RGBW/.test(b.textContent)).click());
+  await page.waitForFunction(() => [...document.querySelectorAll('#frMode option')].some((o) => o.value === '8 Channel'), { timeout: T(5000) });
+  await page.evaluate(() => { const s = document.querySelector('#frMode'); s.value = '8 Channel'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => !document.querySelector('#frOk').disabled && /Außerdem 2 weitere Lampen/.test(document.querySelector('#frPreview').textContent), { timeout: T(8000) });
+  await clickNow('#frOk');
+  await page.waitForFunction((ids) => window.ldc.api.call('fixture.list').then((l) => ids.every((id) => l.find((f) => f.id === id)?.channels === 8)), { timeout: T(8000), polling: 300 }, three);
+  await page.evaluate((ids) => Promise.all(ids.map((id) => window.ldc.api.call('fixture.remove', { id }))), three);
   await page.click('#areas button[data-area="play"]');
 });
 

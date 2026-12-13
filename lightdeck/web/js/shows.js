@@ -12,6 +12,7 @@ export function mountShows(ctx) {
   box.innerHTML = `<div class="row">
       <label>Show <select data-sel aria-label="Show"></select></label>
       <button type="button" data-new>＋ Neue Show</button>
+      <button type="button" data-sren title="Show umbenennen">✎ Umbenennen</button><button type="button" data-sdup title="Kopie der Show anlegen">⧉ Duplizieren</button><button type="button" data-sdel class="danger" title="Show löschen">🗑 Löschen</button>
       <span class="grow"></span>
       <button type="button" data-play class="primary">▶ Abspielen</button><button type="button" data-stop>■ Stopp</button>
       <b data-time class="showtime">0.0 s</b></div>
@@ -37,6 +38,7 @@ export function mountShows(ctx) {
       show = fresh;
       if (show && selTrack >= show.tracks.length) selTrack = 0;
       render(); follow();
+      for (const b of box.querySelectorAll('[data-sren], [data-sdup], [data-sdel]')) b.disabled = !show;
     } catch (e) { if (e.code !== 'closed') banner('Shows: ' + e.message, 'bad'); }
   }
   function render() {
@@ -118,6 +120,17 @@ export function mountShows(ctx) {
         const s = await api.call('show.create', { name: name.trim() }); selTrack = 0; selItem = null; await load(s.id); return;
       }
       if (!show) return;
+      const nm = fns.find((f) => f.id === show.id)?.name || 'Show';
+      if (t.matches('[data-sren]')) {
+        const n = prompt('Neuer Name der Show:', nm); if (!n?.trim() || n.trim() === nm) return;
+        await api.call('function.rename', { id: show.id, name: n.trim() }); await load(show.id); return;
+      }
+      if (t.matches('[data-sdup]')) { const c = await api.call('function.duplicate', { id: show.id }); selTrack = 0; selItem = null; await load(c.id); return; }
+      if (t.matches('[data-sdel]')) {
+        if (!confirm(`Show „${nm}“ löschen? (Rückgängig über ☰)`)) return;
+        const id = show.id; show = null; selTrack = 0; selItem = null;
+        await api.call('function.delete', { id }); await load(); return;
+      }
       if (t.matches('[data-play]')) { await api.call('function.start', { id: show.id }); return; }
       if (t.matches('[data-stop]')) { await api.call('function.stop', { id: show.id }); return; }
       if (t.matches('[data-addtrack]')) { show.tracks.push({ name: `Spur ${show.tracks.length + 1}`, mute: false, items: [] }); selTrack = show.tracks.length - 1; selItem = null; render(); save(); return; }
