@@ -103,14 +103,17 @@ export function normLayouts(list, simNormalize) {
     }
     if (Object.keys(opts).length) l.pageOpts = opts;
     // freie Größen (im Bearbeiten-Modus am Griff gezogen): Spalten × Rasterzeilen je Element
-    const sp = (Array.isArray(list) ? list : []).find((x) => x?.id === l.id)?.spans;
+    // Spalten in halben Schritten (feineres Raster, LightDeck ab 12/2026): ältere Layouts (ohne „half“) verdoppeln
+    const srcL = (Array.isArray(list) ? list : []).find((x) => x?.id === l.id);
+    const sp = srcL?.spans, k = srcL?.half ? 1 : 2;
     const spans = {};
     for (const [id, v] of Object.entries(sp && typeof sp === 'object' ? sp : {})) {
       if (!items.has(id) || !Array.isArray(v)) continue;
-      const c = Math.round(Number(v[0])), r = Math.round(Number(v[1]));
-      if (c >= 1 && c <= 8 && r >= 1 && r <= 30) spans[id] = [c, r];
+      const c = Math.round(Number(v[0])) * k, r = Math.round(Number(v[1]));
+      if (c >= 1 && c <= 16 && r >= 1 && r <= 30) spans[id] = [c, r];
     }
     if (Object.keys(spans).length) l.spans = spans;
+    l.half = true;
     // freie Anordnung: Position und Größe je Element im feinen Raster [Spalte, Zeile, Breite, Höhe] (FREE_COLS Spalten)
     const pl = (Array.isArray(list) ? list : []).find((x) => x?.id === l.id)?.place;
     const place = {};
@@ -120,6 +123,10 @@ export function normLayouts(list, simNormalize) {
       if (c >= 1 && w >= 1 && c + w - 1 <= FREE_COLS && r >= 1 && r <= 2000 && h >= 1 && h <= 200) place[id] = [c, r, w, h];
     }
     if (Object.keys(place).length) l.place = place;
+    // freie Anordnung auf kleineren Bildschirmen: Breite beim Bearbeiten (px) und was dann passiert
+    const dw = Math.round(Number(srcL?.designW));
+    if (dw >= 320 && dw <= 8000) l.designW = dw;
+    if (['scale', 'wrap', 'scroll'].includes(srcL?.small)) l.small = srcL.small;
   }
   return out;
 }
@@ -215,14 +222,14 @@ export function mountWidgets(ctx) {
         <div class="wcuepaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> Angehalten</div>
         <div class="wcuetimer" hidden><span class="bar"><i></i></span><span class="t"></span></div>
         ${it.steps ? '<ol class="wcuesteps" data-cuesteps aria-label="Schritte – antippen springt dorthin"></ol>' : ''}
-        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn wpause" data-cue="pause" aria-label="Pause" title="Anhalten / fortsetzen">${ICON_PAUSE}</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
+        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go" aria-label="Weiter"><span class="wlbl">Weiter </span>▶</button><button class="wbtn wpause" data-cue="pause" aria-label="Pause" title="Anhalten / fortsetzen">${ICON_PAUSE}</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
     }
     if (it.type === 'tempo') {
       const names = it.fns.map((id) => fn(id)?.name).filter(Boolean);
       return `<div class="pad widget wtempo ${it.size}" data-item="${it.id}">${head('Tempo', esc(it.label || (names.length ? names.join(', ') : 'nichts verknüpft (✎)')))}
         <div class="wbpm"><span data-bpm>${bpmOf(it)}</span> <small>BPM</small></div>
         <div class="wrow"><button class="wbtn" data-tempo="half" title="halb so schnell">½</button><button class="wbtn" data-tempo="-" title="langsamer">−</button>
-          <button class="wbtn go wtap" data-tempo="tap">Tippen</button>
+          <button class="wbtn go wtap" data-tempo="tap" aria-label="Im Takt tippen">Tippen</button>
           <button class="wbtn" data-tempo="+" title="schneller">+</button><button class="wbtn" data-tempo="double" title="doppelt so schnell">×2</button></div></div>`;
     }
     if (it.type === 'action') {
@@ -285,7 +292,7 @@ export function mountWidgets(ctx) {
         const nxt = c.steps?.[c.running ? (c.step + 1) % Math.max(1, c.count) : 0];
         el.querySelector('.wcuenow').textContent = cur ? `${c.step + 1}. ${cur.name}${cur.note ? ' – ' + cur.note : ''}` : 'noch nicht gestartet';
         el.querySelector('.wcuenext').textContent = nxt ? `als Nächstes: ${nxt.name}` : '';
-        el.querySelector('[data-cue="go"]').textContent = c.running ? 'Weiter ▶' : 'Start ▶';
+        { const g = el.querySelector('[data-cue="go"]'), t = c.running ? 'Weiter' : 'Start'; if (g.dataset.t !== t) { g.dataset.t = t; g.innerHTML = `<span class="wlbl">${t} </span>▶`; g.setAttribute('aria-label', t); } }
         el.classList.toggle('on', !!c.running);
         trackCue({ ...c, id: f.qlcFid }); tickCue(el, { ...c, id: f.qlcFid });
         // Schrittliste: nur bei Änderung neu zeichnen (sonst springt die Liste beim Durchscrollen), aktuellen Schritt sichtbar halten

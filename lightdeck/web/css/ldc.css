@@ -1343,3 +1343,36 @@ dialog.seqgen label.chk { min-height: 36px; }
 .vfhits button { width: 100%; text-align: left; min-height: 40px; display: flex; gap: 8px; align-items: baseline; }
 .vfhits button b { min-width: 1.5em; color: var(--accent); }
 .vfhits button small { color: var(--muted); margin-left: auto; font-size: 13px; }
+/* Ablauf- und Tempo-Element in kleinen Kacheln: erst Nebensachen weg, dann Knöpfe nur als Symbol (bleiben bedienbar) */
+@container (max-width: 250px) {
+  #pads .pad.wcue .wcuenext, #pads .pad.wcue .wlbl { display: none; }
+  #pads .pad.wtempo [data-tempo="half"], #pads .pad.wtempo [data-tempo="double"] { display: none; }
+  #pads .pad.widget .wrow { gap: 4px; }
+  #pads .pad .wbtn { padding: 0 4px; min-width: 0; }
+}
+@container (max-width: 170px) {
+  #pads .pad.wtempo .wtap { font-size: 0; }
+  #pads .pad.wtempo .wtap::after { content: '♩'; font-size: 20px; }
+  #pads .pad.wcue [data-cue="back"] { display: none; }
+}
+@container (max-height: 200px) {
+  #pads .pad.wcue .wcuesteps, #pads .pad.wcue .wcuenext { display: none; }
+  #pads .pad.widget .kind { display: none; }
+  #pads .pad .wbtn { min-height: 32px; }
+}
+@container (max-height: 130px) {
+  #pads .pad.wcue .wcuetimer, #pads .pad.wcue .wcuepaused { display: none; }
+  #pads .pad.wtempo .wbpm small { display: none; }
+  #pads .pad.widget { padding: 6px 8px; gap: 2px; }
+}
+
+/* frei angeordnete Seite auf kleinerem Bildschirm: verkleinert (zoom) bzw. Originalbreite seitlich schiebbar */
+#pads.free.scaled { overflow: auto; }
+#pads.free.hscroll { overflow-x: auto; }
+/* Kiosk: freie Seiten mit dem feinen Zeilenraster (sonst wurden die Kacheln doppelt so hoch) */
+body.pult #pads.free { grid-auto-rows: 10px; }
+/* kleine Kacheln: Titel und aktueller Schritt einzeilig mit „…“, damit die Knöpfe im Bild bleiben */
+@container (max-height: 200px) {
+  #pads .pad.widget > b, #pads .pad.wcue .wcuenow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
+}
+#pads .pad.widget .wmini { min-width: 32px; min-height: 30px; }

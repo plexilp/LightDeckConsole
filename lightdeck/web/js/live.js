@@ -230,7 +230,42 @@ const FREE_ROW = 10, FREE_GAP = 6;
 const narrowMq = matchMedia('(max-width: 640px)');
 narrowMq.addEventListener?.('change', () => buildPads());
 const isFreePage = () => !!(curLayout() && curPage() && pageOpts().free);
-const freeOn = () => isFreePage() && !narrowMq.matches;
+// Kleinere Bildschirme als beim Bearbeiten (l.designW): „verkleinern“ (Standard), „umbrechen“ (wie am Handy) oder „seitlich schieben“
+const smallMode = () => curLayout()?.small || 'scale';
+const freeOn = () => {
+  if (!isFreePage()) return false;
+  const m = smallMode(), l = curLayout();
+  if (narrowMq.matches) return m === 'scroll' && !!l?.designW && !st.editing;
+  if (m === 'wrap' && !st.editing && l?.designW) return (($('#pads')?.parentElement?.clientWidth || innerWidth) - 4) >= l.designW * 0.8;
+  return true;
+};
+/** frei angeordnet und schmaler als beim Bearbeiten: verkleinern (zoom) bzw. Originalbreite mit Wischen */
+function applyFreeScale(box, free) {
+  box.style.zoom = ''; box.style.width = ''; box.style.height = ''; box.style.flex = ''; box.style.gridTemplateColumns = '';
+  box.classList.remove('scaled', 'hscroll');
+  const l = curLayout();
+  if (!free || st.editing || !l?.designW) return;
+  const host = box.parentElement, avail = host.clientWidth - 4;
+  if (avail >= l.designW - 8) return;
+  if (smallMode() === 'scroll' || (narrowMq.matches && smallMode() === 'scroll')) {
+    box.style.gridTemplateColumns = `repeat(${FREE_COLS}, ${((l.designW - FREE_GAP * (FREE_COLS - 1)) / FREE_COLS).toFixed(2)}px)`;
+    box.classList.add('hscroll');
+    return;
+  }
+  const k = Math.max(0.3, avail / l.designW);
+  const top = box.getBoundingClientRect().top - host.getBoundingClientRect().top;
+  box.style.flex = 'none';
+  box.style.width = l.designW + 'px';
+  box.style.height = Math.max(100, (host.clientHeight - top) / k) + 'px';
+  box.style.zoom = String(k);
+  box.classList.add('scaled');
+}
+// Fenstergröße geändert: „frei“ ↔ „umbrechen“ kann wechseln (dann neu aufbauen), sonst nur die Verkleinerung anpassen
+new ResizeObserver(() => {
+  const b = $('#pads'); if (!b || !isFreePage()) return;
+  if (freeOn() !== b.classList.contains('free')) { padsSig = ''; buildPads(); }
+  else if (b.classList.contains('free')) applyFreeScale(b, true);
+}).observe(document.querySelector('#pads')?.parentElement || document.body);
 /** Leserichtung: erst Zeile, dann Spalte; ohne Position ans Ende (Reihenfolge bleibt) */
 const byPlace = (place) => (a, b) => { const A = place?.[a.id], B = place?.[b.id]; if (!A || !B) return (!A) - (!B); return A[1] - B[1] || A[0] - B[0]; };
 function freeStep() {
@@ -301,10 +336,13 @@ function measurePlaces(l, page) {
   for (const it of page.items) {
     const el = box.querySelector(`[data-item="${CSS.escape(it.id)}"]`); if (!el) continue;
     const r = el.getBoundingClientRect();
+    // Anfang und Ende getrennt auf das feine Raster runden (Breite = Ende − Anfang) – so überlappen Nachbarn nie
     const c = Math.max(1, Math.min(FREE_COLS, Math.round((r.left - ox) / step.x) + 1));
-    const w = Math.max(1, Math.min(FREE_COLS - c + 1, Math.round((r.width + FREE_GAP) / step.x)));
+    const cEnd = Math.max(c, Math.min(FREE_COLS, Math.round((r.right - ox + FREE_GAP) / step.x)));
+    const w = cEnd - c + 1;
     const row = Math.max(1, Math.round((r.top - oy) / step.y) + 1);
-    const h = Math.max(1, Math.round((r.height + FREE_GAP) / step.y));
+    const rEnd = Math.max(row, Math.round((r.bottom - oy + FREE_GAP) / step.y));
+    const h = rEnd - row + 1;
     place[it.id] = [c, row, w, h];
   }
   return place;
@@ -361,7 +399,15 @@ function updateUndoButtons() {
   const u = document.querySelector('#editBar [data-e="undo"]'), r = document.querySelector('#editBar [data-e="redo"]');
   if (u) u.disabled = !layoutUndo.length; if (r) r.disabled = !layoutRedo.length;
 }
+const placeSigs = new Map();   // Layout → zuletzt gespeicherte Positionen (s. saveLayouts)
 function saveLayouts(fromHistory = false) {
+  // frei angeordnet und gerade bearbeitet: Breite merken, für die das Layout gebaut ist (kleinere Bildschirme verkleinern danach)
+  // – nur wenn sich Positionen geändert haben (eine Einstellung am kleinen Bildschirm ändert die Bezugsbreite nicht)
+  if (st.editing && isFreePage() && !narrowMq.matches) {
+    const l = curLayout(), w = Math.round($('#pads')?.clientWidth || 0), sig = JSON.stringify(l?.place || {});
+    if (l && w >= 320 && (!l.designW || (placeSigs.has(l.id) && placeSigs.get(l.id) !== sig))) l.designW = w;
+    if (l) placeSigs.set(l.id, sig);
+  }
   if (!fromHistory) {
     const now = snapLayouts();
     if (layoutSnap !== null && layoutSnap !== now) { layoutUndo.push(layoutSnap); if (layoutUndo.length > 50) layoutUndo.shift(); layoutRedo.length = 0; }
@@ -433,7 +479,7 @@ function renderLayoutBar() {
   }
   document.body.classList.toggle('editing', st.editing);
   $('#editBar').hidden = !st.editing;
-  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
+  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgSmall').value = l?.small || 'scale'; }
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').hidden = !canSetup();
   $('#tSnap').hidden = !canSetup();
@@ -523,6 +569,7 @@ function buildPadsInner() {
   padsSig = sig;
   box.innerHTML = html;
   box.classList.toggle('free', free);
+  applyFreeScale(box, free);
   // Seiten mit Überschriften: nicht dicht auffüllen – sonst rutschen Kacheln in Lücken über ihre Überschrift
   box.classList.toggle('sections', items.some((it) => it.type === 'label'));
   if (free) {
@@ -769,9 +816,12 @@ $('#tEdit').onclick = () => {
     if (!confirm('„Alle Funktionen“ wird automatisch erzeugt und lässt sich nicht bearbeiten.\nEin eigenes Layout anlegen?')) return;
     newLayout(); return;
   }
-  st.editing = !st.editing; buildPads();
+  st.editing = !st.editing;
+  if (st.editing) { const l = curLayout(); if (l) placeSigs.set(l.id, JSON.stringify(l.place || {})); }   // Bezug für „Positionen geändert“
+  buildPads();
 };
 // Seiten-Einstellungen in der Bearbeiten-Leiste
+$('#pgSmall').addEventListener('change', () => { const l = curLayout(); if (!l) return; if ($('#pgSmall').value === 'scale') delete l.small; else l.small = $('#pgSmall').value; saveLayouts(); });
 for (const id of ['#pgSolo', '#pgFade', '#pgFree']) $(id).addEventListener('change', () => {
   const l = curLayout(), p = curPage(); if (!l || !p) return;
   const o = { ...(l.pageOpts?.[p.id] || {}) };
@@ -1136,8 +1186,11 @@ window.addEventListener('pointermove', (e) => {
   if (!resize) return;
   const { m } = resize;
   const fp = resize.fp;
-  const c = Math.max(1, Math.min(fp ? FREE_COLS - fp[0] + 1 : m.cols, Math.round((resize.w + e.clientX - resize.x + m.gap) / (m.colW + m.gap))));
-  const r = Math.max(2, Math.min(fp ? 200 : 30, Math.round((resize.h + e.clientY - resize.y + m.rgap) / (m.rowH + m.rgap))));
+  // kleinste sinnvolle Größe (Pixel): Ablauf und Tempo brauchen Platz für ihre Knöpfe
+  const minPx = { cue: [230, 150], tempo: [200, 110], matrix: [200, 150], xy: [150, 150] }[resize.it.type] || [0, 0];
+  const minC = Math.max(1, Math.ceil((minPx[0] + m.gap) / (m.colW + m.gap))), minR = Math.max(2, Math.ceil((minPx[1] + m.rgap) / (m.rowH + m.rgap)));
+  const c = Math.max(minC, Math.min(fp ? FREE_COLS - fp[0] + 1 : m.cols, Math.round((resize.w + e.clientX - resize.x + m.gap) / (m.colW + m.gap))));
+  const r = Math.max(minR, Math.min(fp ? 200 : 30, Math.round((resize.h + e.clientY - resize.y + m.rgap) / (m.rowH + m.rgap))));
   if (c === resize.c && r === resize.r) return;
   resize.c = c; resize.r = r;
   resize.el.style.gridColumn = fp ? `${fp[0]} / span ${c}` : `span ${c}`; resize.el.style.gridRow = fp ? `${fp[1]} / span ${r}` : `span ${r}`;

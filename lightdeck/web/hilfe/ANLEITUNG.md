@@ -47,6 +47,11 @@ Ein Tipp auf das Farbfeld ganz rechts öffnet die **große Farbauswahl** mit „
 - **↶ ↷** in der Bearbeiten-Leiste (oder Strg+Z / Strg+Y) machen Änderungen am Layout rückgängig.
 - **Je Seite** (unter „⋯ Seite & Layout“): **nur eine Szene an**, **Überblenden** (z. B. 2 s) und **frei anordnen**: Elemente stehen frei mit Lücken,
   ziehen setzt sie um, die Ecke ändert die Größe. Am Handy rücken sie in Leserichtung zusammen.
+- **Größe ziehen** geht in halben Schritten (eine Kachel kann z. B. 1½ breit sein). Kleine Kacheln rutschen in Lücken neben großen.
+- **Frei angeordnet, aber auf einem kleineren Bildschirm** (z. B. am PC gebaut, am Pi benutzt): unter „Kleinere Bildschirme“ wählen –
+  **verkleinern** (Standard: alles gleichmäßig kleiner, Anordnung wie gebaut), **umbrechen** (in Leserichtung untereinander) oder
+  **seitlich schieben** (Originalgröße). Maßgeblich ist die Breite, bei der zuletzt Positionen geändert wurden.
+- Ablauf- und Tempo-Element passen sich kleinen Kacheln an: erst verschwinden Nebensachen (als Nächstes, Notizen), dann werden die Knöpfe zu Symbolen.
 - **🪄 Layout-Assistent:** baut ein fertiges Layout (Gottesdienst, Lobpreis/Konzert oder einfach) aus dem, was es im Projekt gibt.
 
 ### Besondere Layout-Elemente („+ Weitere …“)

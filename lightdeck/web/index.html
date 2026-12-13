@@ -98,6 +98,8 @@
     <button data-e="delPage" class="danger">Seite löschen</button>
     <label class="pageopt" title="Diese Seite: wird eine Szene eingeschaltet, gehen die anderen Szenen dieser Seite aus"><input type="checkbox" id="pgSolo"> nur eine an</label>
     <label class="pageopt" title="Diese Seite: Elemente frei platzieren – mit Lücken, an jede Stelle ziehen, Größe am Griff. Am Handy rücken sie in Leserichtung zusammen."><input type="checkbox" id="pgFree"> frei anordnen</label>
+    <label class="pageopt" id="pgSmallWrap" hidden title="Frei angeordnete Seiten auf Bildschirmen, die schmaler sind als beim Bearbeiten (z. B. der Pi): alles gleichmäßig verkleinern, in Leserichtung umbrechen oder in Originalgröße seitlich schieben">Kleinere Bildschirme <select id="pgSmall">
+      <option value="scale">verkleinern</option><option value="wrap">umbrechen</option><option value="scroll">seitlich schieben</option></select></label>
     <label class="pageopt" title="Überblendzeit beim Ein- und Ausschalten auf dieser Seite">Überblenden <select id="pgFade">
       <option value="">wie Szene</option><option value="0">aus</option><option value="500">0,5 s</option><option value="1000">1 s</option>
       <option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select></label>

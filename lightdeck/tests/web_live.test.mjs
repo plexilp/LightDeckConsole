@@ -1590,7 +1590,7 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   const rz = await (await page.$('.pad[data-item="kBo"] .rsz')).boundingBox();
   await page.mouse.move(rz.x + rz.width / 2, rz.y + rz.height / 2); await page.mouse.down();
   await page.mouse.move(rz.x + 200, rz.y + 180, { steps: 8 }); await page.mouse.up();
-  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => { const sp = r.value.find((l) => l.id === 'lyK').spans?.kBo; return sp && sp[0] >= 2 && sp[1] >= 6; }), { timeout: T(5000), polling: 300 });
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => { const sp = r.value.find((l) => l.id === 'lyK').spans?.kBo; return sp && sp[0] >= 4 && sp[1] >= 6; }), { timeout: T(5000), polling: 300 });
   await page.waitForSelector('.pad[data-item="kBo"] b', { timeout: T(3000) });
   const fs1 = await page.$eval('.pad[data-item="kBo"] b', (b) => parseFloat(getComputedStyle(b).fontSize));
   assert.ok(fs1 > fs0 + 4, `Schrift wächst mit (${fs0} → ${fs1} px)`);
@@ -2080,7 +2080,13 @@ await step('Layout frei anordnen: Umschalten behält das Aussehen, ziehen setzt 
   await page.$eval('#pgFree', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
   const r1 = await rects();
-  for (const id of Object.keys(r0)) assert.ok(r0[id].every((v, i) => Math.abs(v - r1[id][i]) <= 12), `${id} sieht gleich aus: ${r0[id]} → ${r1[id]}`);
+  /* feines Raster (24 Spalten): Lage und Größe auf einen halben Rasterschritt genau, Nachbarn überlappen nie */
+  const tol = await page.evaluate(() => Math.ceil(document.querySelector('#pads').clientWidth / 24 / 2) + 4);
+  /* Kanten vergleichen (links, oben, rechts, unten): jede Kante wird für sich gerundet, die Breite kann daher bis zu einem ganzen Schritt abweichen */
+  const edges = (q) => [q[0], q[1], q[0] + q[2], q[1] + q[3]];
+  for (const id of Object.keys(r0)) assert.ok(edges(r0[id]).every((v, i) => Math.abs(v - edges(r1[id])[i]) <= tol), `${id} sieht gleich aus: ${r0[id]} → ${r1[id]}`);
+  const ov = Object.entries(r1).filter(([id]) => id !== 'fL');
+  for (const [a1, A] of ov) for (const [b1, B] of ov) if (a1 < b1) assert.ok(A[0] + A[2] <= B[0] + 1 || B[0] + B[2] <= A[0] + 1 || A[1] + A[3] <= B[1] + 1 || B[1] + B[3] <= A[1] + 1, `${a1} und ${b1} überlappen: ${A} / ${B}`);
   // fB0 nach rechts unten in eine Lücke ziehen – die anderen bleiben, wo sie sind
   const b = r1.fB0;
   await page.mouse.move(b[0] + b[2] / 2, b[1] + b[3] / 2); await page.mouse.down();
@@ -2092,6 +2098,34 @@ await step('Layout frei anordnen: Umschalten behält das Aussehen, ziehen setzt 
   for (const id of ['fB1', 'fB2', 'fB3', 'fL']) assert.deepStrictEqual(r2[id], r1[id], id + ' bleibt');
   const saved = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyF')));
   assert.ok(saved.pageOpts?.pgF?.free && saved.place?.fB0, 'frei + Position gespeichert');
+  assert.ok(saved.designW >= 900, 'Breite beim Bearbeiten gemerkt: ' + saved.designW);
+  // kleinerer Bildschirm (z. B. Pi): verkleinern (Standard) – alles im Bild, gleiche Anordnung
+  await page.click('#tEdit');
+  await page.setViewport({ width: 860, height: 700, deviceScaleFactor: 1 });
+  await page.waitForFunction(() => { const b = document.querySelector('#pads'); return b.classList.contains('free') && b.classList.contains('scaled') && Number(b.style.zoom) < 0.9; }, { timeout: T(5000) });
+  const fit = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#pads [data-item]')].map((e) => e.getBoundingClientRect().right)));
+  assert.ok(fit <= 862, 'alles im Bild: ' + fit);
+  // umbrechen: in Leserichtung wie am Handy; seitlich schieben: Originalbreite
+  const setSmall = async (v) => {
+    await page.click('#tEdit');
+    await page.waitForSelector('#pgSmallWrap:not([hidden]) #pgSmall', { timeout: T(3000) });
+    await page.select('#pgSmall', v);
+    await page.waitForFunction((x) => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => (r.value.find((l) => l.id === 'lyF').small || 'scale') === x), { timeout: T(5000), polling: 300 }, v);
+    await page.click('#tEdit');
+  };
+  await setSmall('wrap');
+  await page.waitForFunction(() => !document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  /* Fenster größer/kleiner: wechselt zwischen frei und umbrochen ohne Neuladen */
+  await page.setViewport({ width: 1280, height: 700, deviceScaleFactor: 1 });
+  await page.waitForFunction(() => document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  await page.setViewport({ width: 860, height: 700, deviceScaleFactor: 1 });
+  await page.waitForFunction(() => !document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
+  await setSmall('scroll');
+  await page.waitForFunction(() => { const b = document.querySelector('#pads'); return b.classList.contains('hscroll') && b.scrollWidth > b.clientWidth + 50; }, { timeout: T(3000) });
+  await setSmall('scale');
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+  await page.click('#tEdit');
+  await page.waitForFunction(() => document.body.classList.contains('editing') && !document.querySelector('#pads').classList.contains('scaled'), { timeout: T(3000) });
   // Handy: in Leserichtung (fB0 steht jetzt ganz unten rechts → als Letztes)
   await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
   await page.waitForFunction(() => !document.querySelector('#pads').classList.contains('free'), { timeout: T(3000) });
@@ -2655,7 +2689,7 @@ await step('Lampen per Sprache / Text anlegen: Karten füllen sich (Gerät, Modu
   await page.waitForFunction(() => document.querySelectorAll('.vfcard').length === 3, { timeout: T(5000) });
   await say('led');
   await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2 && /fehlt: Gerät/.test(document.querySelector('.vfcard[data-i="2"]').textContent), { timeout: T(8000) });
-  await say('eurolight strobe');
+  await say('eurolight super strobe abl');   /* eindeutig auch mit der ganzen Bibliothek (Paket-Test) */
   await page.waitForFunction(() => /Strobe/.test(document.querySelector('.vfcard[data-i="2"] [data-k="hit"]')?.selectedOptions[0]?.textContent || ''), { timeout: T(8000) });
   await say('led');
   await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2, { timeout: T(8000) });
