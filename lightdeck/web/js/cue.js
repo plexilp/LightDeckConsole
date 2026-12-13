@@ -64,6 +64,9 @@ export function mountCue(ctx) {
   }
 
   async function act(method, extra = {}) {
+    // Auswahl gerade gewechselt, Daten noch unterwegs: erst den gewählten Ablauf laden – sonst ginge der Knopf an den alten
+    const selId = Number($('#cueSel')?.value);
+    if (selId && cue?.id !== selId) await load(selId);
     if (!cue) return;
     if (!canOperate()) { askLogin(); return; }
     try {

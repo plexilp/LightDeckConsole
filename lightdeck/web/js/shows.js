@@ -32,8 +32,8 @@ export function mountShows(ctx) {
       shows = fns.filter((f) => f.type === 'Show');
       const sel = box.querySelector('[data-sel]');
       const want = keepId ?? (show?.id ?? shows[0]?.id);
+      const fresh = shows.some((f) => f.id === want) ? await api.call('show.get', { id: want }) : null;   // erst laden, dann Auswahl umstellen
       sel.innerHTML = shows.map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || '<option value="">(noch keine Show)</option>';
-      const fresh = shows.some((f) => f.id === want) ? await api.call('show.get', { id: want }) : null;
       if ((saveTimer || saving) && show && fresh?.id === show.id) return;   // eigene Änderung unterwegs – nicht mit altem Stand überschreiben
       show = fresh;
       if (show && selTrack >= show.tracks.length) selTrack = 0;
@@ -120,15 +120,17 @@ export function mountShows(ctx) {
         const s = await api.call('show.create', { name: name.trim() }); selTrack = 0; selItem = null; await load(s.id); return;
       }
       if (!show) return;
-      const nm = fns.find((f) => f.id === show.id)?.name || 'Show';
+      // immer die Show, die in der Auswahl steht (nach Duplizieren zeigt sie die Kopie schon, bevor deren Daten geladen sind)
+      const curId = Number(box.querySelector('[data-sel]').value) || show.id;
+      const nm = fns.find((f) => f.id === curId)?.name || 'Show';
       if (t.matches('[data-sren]')) {
         const n = prompt('Neuer Name der Show:', nm); if (!n?.trim() || n.trim() === nm) return;
-        await api.call('function.rename', { id: show.id, name: n.trim() }); await load(show.id); return;
+        await api.call('function.rename', { id: curId, name: n.trim() }); await load(curId); return;
       }
-      if (t.matches('[data-sdup]')) { const c = await api.call('function.duplicate', { id: show.id }); selTrack = 0; selItem = null; await load(c.id); return; }
+      if (t.matches('[data-sdup]')) { const c = await api.call('function.duplicate', { id: curId }); selTrack = 0; selItem = null; await load(c.id); return; }
       if (t.matches('[data-sdel]')) {
         if (!confirm(`Show „${nm}“ löschen? (Rückgängig über ☰)`)) return;
-        const id = show.id; show = null; selTrack = 0; selItem = null;
+        const id = curId; show = null; selTrack = 0; selItem = null;
         await api.call('function.delete', { id }); await load(); return;
       }
       if (t.matches('[data-play]')) { await api.call('function.start', { id: show.id }); return; }
