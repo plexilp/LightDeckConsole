@@ -791,6 +791,36 @@ await step('Externe Eingänge (MIDI/Taster): Zuordnungen im Projekt, Umschalten,
   await a.call('project.extra.set', { key: 'inputs', value: null });
 });
 
+await step('Neue Szenen automatisch ins Layout (autoScenes je Layout), auch Kopien und „addTo“, nicht doppelt', async () => {
+  const before = (await a.call('project.extra.get', { key: 'layouts' })).result.value;
+  const L = [
+    { id: 'lyA', name: 'Bedienen', autoScenes: 'pgA2', pages: [{ id: 'pgA1', name: 'Eins', items: [] }, { id: 'pgA2', name: 'Szenen', items: [] }] },
+    { id: 'lyB', name: 'Kiosk', autoScenes: 'weg', pages: [{ id: 'pgB1', name: 'Start', items: [{ id: 'x1', type: 'label', text: 'Hallo' }] }] },
+    { id: 'lyC', name: 'Ohne', pages: [{ id: 'pgC1', name: 'Seite', items: [] }] }];
+  await a.call('project.extra.set', { key: 'layouts', value: L });
+  const fns = (pageOf) => pageOf.items.filter((i) => i.type === 'fn').map((i) => i.fn);
+  const get = async () => (await a.call('project.extra.get', { key: 'layouts' })).result.value;
+  const sc = (await a.call('scene.create', { name: 'Auto-Szene', values: [] })).result;
+  let ls = await get();
+  assert.deepStrictEqual(fns(ls[0].pages[1]), ['fn' + sc.id], 'Layout A: auf die gewählte Seite');
+  assert.deepStrictEqual(fns(ls[0].pages[0]), []);
+  assert.deepStrictEqual(fns(ls[1].pages[0]), ['fn' + sc.id], 'Layout B: Seite fehlt → erste Seite');
+  assert.deepStrictEqual(fns(ls[2].pages[0]), [], 'Layout C: aus');
+  const it = ls[0].pages[1].items[0];
+  assert.deepStrictEqual([it.type, it.size, it.action], ['fn', 's', 'default']);
+  // Kopie einer Szene ebenso, andere Funktionen nicht
+  const cp = (await a.call('function.duplicate', { id: sc.id })).result;
+  ls = await get();
+  assert.ok(fns(ls[0].pages[1]).includes('fn' + cp.id), 'Kopie kommt dazu');
+  // addTo: genau eine Seite eines Layouts ohne autoScenes; dort nicht doppelt
+  const s3 = (await a.call('scene.create', { name: 'Auto-Szene 3', values: [], addTo: { layout: 'lyC', page: 'pgC1' } })).result;
+  ls = await get();
+  assert.deepStrictEqual(fns(ls[2].pages[0]), ['fn' + s3.id]);
+  assert.strictEqual(fns(ls[0].pages[1]).filter((f) => f === 'fn' + s3.id).length, 1);
+  for (const id of [sc.id, cp.id, s3.id]) await a.call('function.delete', { id });
+  await a.call('project.extra.set', { key: 'layouts', value: before ?? null });
+});
+
 await step('Numpad exklusiv: Geräte auflisten, wählen, Tasten wirken als Eingang (Universe 0), abwählen', async () => {
   const g = (await a.call('keypad.get')).result;
   assert.strictEqual(typeof g.supported, 'boolean');

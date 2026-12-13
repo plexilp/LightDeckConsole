@@ -50,6 +50,8 @@ ziehen, darunter die Helligkeit) und **Regler** (Rot, Grün, Blau einzeln, auch 
 - **Menü** (Rechtsklick bzw. lange drücken): bearbeiten, Taste zuweisen, **🎛 Taste oder MIDI anlernen** (einfach die Taste am Controller
   oder auf der Tastatur drücken), Szene in Einrichten öffnen …
 - **↶ ↷** in der Bearbeiten-Leiste (oder Strg+Z / Strg+Y) machen Änderungen am Layout rückgängig.
+- **Neue Szenen hierher** (unter „⋯ Seite & Layout“): jede neu angelegte Szene kommt automatisch als Kachel auf diese Seite – auch wenn sie
+  auf einem anderen Gerät, per Sprache oder als Kopie entsteht. Geht in mehreren Layouts gleichzeitig (je Layout eine Seite).
 - **Je Seite** (unter „⋯ Seite & Layout“): **nur eine Szene an**, **Überblenden** (z. B. 2 s) und **frei anordnen**: Elemente stehen frei mit Lücken,
   ziehen setzt sie um, die Ecke ändert die Größe. Am Handy rücken sie in Leserichtung zusammen.
 - **Größe ziehen** geht in halben Schritten (eine Kachel kann z. B. 1½ breit sein). Kleine Kacheln rutschen in Lücken neben großen.

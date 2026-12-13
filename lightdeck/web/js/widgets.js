@@ -129,6 +129,8 @@ export function normLayouts(list, simNormalize) {
     const dw = Math.round(Number(srcL?.designW));
     if (dw >= 320 && dw <= 8000) l.designW = dw;
     if (['scale', 'wrap', 'scroll'].includes(srcL?.small)) l.small = srcL.small;
+    // neue Szenen automatisch auf diese Seite (Seiten-ID; der Server legt sie hinein)
+    if (typeof srcL?.autoScenes === 'string' && pages.has(srcL.autoScenes)) l.autoScenes = srcL.autoScenes;
   }
   return out;
 }

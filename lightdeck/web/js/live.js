@@ -485,7 +485,7 @@ function renderLayoutBar() {
   }
   document.body.classList.toggle('editing', st.editing);
   $('#editBar').hidden = !st.editing;
-  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = `gebaut für ${l?.designW || '–'} px · ↔ diese Breite`; }
+  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgAuto').checked = !!l && l.autoScenes === st.pageId; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = `gebaut für ${l?.designW || '–'} px · ↔ diese Breite`; }
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').hidden = !canSetup();
   $('#tSnap').hidden = !canSetup();
@@ -827,6 +827,13 @@ $('#tEdit').onclick = () => {
   buildPads();
 };
 // Seiten-Einstellungen in der Bearbeiten-Leiste
+// neue Szenen automatisch auf diese Seite (der Server legt sie hinein: ldcapi_layouts.cpp); je Layout eine Seite
+$('#pgAuto').addEventListener('change', (e) => {
+  const l = curLayout(); if (!l) return;
+  if (e.target.checked) l.autoScenes = st.pageId; else delete l.autoScenes;
+  saveLayouts();
+  banner(e.target.checked ? 'Neue Szenen kommen ab jetzt automatisch auf diese Seite.' : 'Neue Szenen kommen nicht mehr automatisch hierher.'); setTimeout(() => banner(''), 3000);
+});
 $('#pgDesignW').addEventListener('click', () => {   // Bezugsbreite = dieser Bildschirm (z. B. am Rechner mit Browser-Zoom gebaut)
   const l = curLayout(), w = Math.round($('#pads')?.clientWidth || 0); if (!l || w < 320) return;
   l.designW = w; saveLayouts(); buildPads();
@@ -972,10 +979,10 @@ async function snapshotScene() {
     if (g) fixtures = st.show.fixtures.filter((f) => g.fixtures.includes(f.id)).map((f) => f.qlcId);
   }
   try {
-    const scene = await api.call('scene.create', { name, capture: { fixtures } });
+    const page = curPage(), lay = curLayout();
+    // der Server legt die Kachel auf diese Seite (wie bei „neue Szenen hierher“) – so gibt es sie nicht doppelt
+    const scene = await api.call('scene.create', { name, capture: { fixtures }, ...(page && lay ? { addTo: { layout: lay.id, page: page.id } } : {}) });
     await reloadShow();
-    const page = curPage();
-    if (page) { page.items.push(fnItem('fn' + scene.id, { label: name })); saveLayouts(); buildPads(); }
     banner(`Szene „${name}“ gespeichert (${new Set(scene.values.map((v) => v.fixture)).size} Lampen)${page ? ' und ins Layout gelegt' : ''}. Rückgängig über ☰.`);
     setTimeout(() => banner(''), 5000);
   } catch (e) { banner('Speichern fehlgeschlagen: ' + e.message, 'bad'); }

@@ -1029,7 +1029,17 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                                                "function.delete", "function.speed.set", "chaser.create", "chaser.steps.set", "sequence.create", "sequence.capture", "sequence.fixtures.add",
                                                "project.undo", "project.redo" };
     if (editMethods.contains(method))
-        return dispatchEdit(client, method, params, errCode, errMsg);
+    {
+        const QJsonValue r = dispatchEdit(client, method, params, errCode, errMsg);
+        // LightDeck Console: neue Szenen in die Layouts mit „Neue Szenen automatisch hierher“ (ldcapi_layouts.cpp)
+        if ((method == "scene.create" || method == "function.duplicate") && errCode.isEmpty() && r.isObject())
+        {
+            const Function *f = m_doc->function(quint32(r.toObject().value("id").toInteger(-1)));
+            if (f != nullptr && f->type() == Function::SceneType)
+                addSceneToLayouts(f->id(), params.value("addTo").toObject());
+        }
+        return r;
+    }
 
     // --- Ablauf (Cue-Liste): ein Chaser bzw. eine Sequenz, Schritt für Schritt
     if (method.startsWith("cue."))
