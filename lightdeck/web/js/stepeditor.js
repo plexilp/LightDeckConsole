@@ -3,7 +3,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: chaser.steps.set, sequence.capture, function.get.
 import { mountSeqLight } from './seqlight.js';
 import { mountSeqGen } from './seqgen.js';
-import { sortedFor } from './listsort.js';
+import { sortedFor, optionsByFolder, byFolder } from './listsort.js';
 const INF = 4294967294;
 const PREVIEW_KEY = 'seqedit';   // Übersteuerung für „gewählten Schritt live zeigen“
 const sec = (ms) => (ms === null || ms === undefined || ms >= INF ? '' : String(Math.round(ms / 100) / 10));
@@ -42,8 +42,8 @@ export function mountStepEditor(ctx, box, opts = {}) {
   const q = (k) => box.querySelector(`[data-${k}]`);
   let cue = null, draft = null, dirty = false, selIdx = null, previewOn = false;
   const isSeq = () => !!cue?.sequence;
-  const fnOptions = (sel) => sortedFor('steps', (st.fnList || []).filter((f) => f.id !== cue?.id))
-    .map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+  const fnOptions = (sel) => optionsByFolder(sortedFor('steps', (st.fnList || []).filter((f) => f.id !== cue?.id)),
+    { folder: (f) => f.path || '', value: (f) => f.id, label: (f) => f.name, selected: (f) => f.id === sel });   /* Ordner als nicht wählbare Überschrift */
   // Lampen, die sich gegenüber dem vorigen Schritt ändern
   const changedFixtures = (s, prev) => {
     if (!prev) return null;
@@ -170,7 +170,8 @@ export function mountStepEditor(ctx, box, opts = {}) {
     const dlg = scenePicker();
     dlg.querySelector('[data-pinfo]').textContent = (target === 'new' ? 'Neuer Schritt' : `Schritt ${target + 1}`) + ' bekommt das Licht der gewählten Szene(n). Bei mehreren gewinnt die spätere.';
     dlg.querySelector('[data-psearch]').value = '';
-    dlg.querySelector('[data-plist]').innerHTML = scenes.map((f) => `<label><input type="checkbox" value="${f.id}"> ${esc(f.name)}</label>`).join('');
+    dlg.querySelector('[data-plist]').innerHTML = byFolder(sortedFor('steps', scenes), (f) => f.path || '').map(([k, list]) => (k ? `<p class="sqfolder">📁 ${esc(k)}</p>` : '')
+      + list.map((f) => `<label><input type="checkbox" value="${f.id}"> ${esc(f.name)}</label>`).join('')).join('');
     dlg.returnValue = '';
     dlg.showModal();
     await new Promise((r) => dlg.addEventListener('close', r, { once: true }));

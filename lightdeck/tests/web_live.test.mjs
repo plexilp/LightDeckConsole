@@ -848,6 +848,29 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Zurück-Taste: innerhalb der App zurück (Bereiche, Unterbereiche, Dialog schließen)', async () => {
+  /* Einrichten merkt sich den Unterbereich (vorher Szenen): erst einen anderen merken, sonst gibt es den Zwischenschritt nicht */
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('patch');
+  await page.click('#areas button[data-area="play"]');
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('scenes');
+  await subnav('matrix');
+  await page.goBack();
+  await page.waitForFunction(() => document.querySelector('#setupNav button[data-sub="scenes"]').classList.contains('on'), { timeout: T(3000) });
+  await page.goBack();
+  await page.waitForFunction(() => !document.querySelector('#areaSetup').hidden && !document.querySelector('#setupNav button[data-sub="scenes"]').classList.contains('on'), { timeout: T(3000) });
+  await page.goBack();
+  await page.waitForFunction(() => !document.querySelector('#areaPlay').hidden, { timeout: T(3000) });
+  /* offener Dialog: Zurück schließt ihn, der Bereich bleibt */
+  await page.click('#areas button[data-area="live"]');
+  await page.click('#tMenu'); await clickNow('#menu button[data-m="connect"]');
+  await page.waitForSelector('#dlgConnect[open]', { timeout: T(3000) });
+  await page.goBack();
+  await page.waitForFunction(() => !document.querySelector('#dlgConnect').open && !document.querySelector('#areaLive').hidden, { timeout: T(3000) });
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Listen in Einrichten: Name A–Z mit Zahlenfolge, neueste/älteste zuerst (gemerkt), Suche', async () => {
   const ids = [];
   for (const n of ['Zz Lied 2', 'Zz Lied 10', 'Zz Lied 1']) ids.push((await page.evaluate((x) => window.ldc.api.call('scene.create', { name: x, values: [] }), n)).id);
@@ -866,6 +889,33 @@ await step('Listen in Einrichten: Name A–Z mit Zahlenfolge, neueste/älteste z
   await page.select('#setupScenes .listtools [data-ls]', 'old');
   await page.waitForFunction(() => [...document.querySelectorAll('#scList button[data-id]')].map((b) => b.textContent.trim()).join() === 'Zz Lied 2,Zz Lied 10,Zz Lied 1', { timeout: T(3000) });
   await page.select('#setupScenes .listtools [data-ls]', 'name');
+  /* Ordner: „📁 ＋ Ordner“, Szene per Ziehen hineinlegen → QLC+-Ordner (function.path); Auswahlfelder zeigen den Ordner als Überschrift */
+  dialogAnswer = { prompt: 'Zz Advent' };
+  await clickNow('#scFolder');
+  await page.waitForSelector('#scList li.scfolder[data-folder="Zz Advent"]', { timeout: T(3000) });
+  dialogAnswer = {};
+  const src = await (await page.$(`#scList button[data-id="${ids[0]}"]`)).boundingBox();
+  await page.$eval('#scList li.scfolder[data-folder="Zz Advent"]', (e) => e.scrollIntoView({ block: 'center' }));
+  const src2 = await (await page.$(`#scList button[data-id="${ids[0]}"]`)).boundingBox();
+  const dst = await (await page.$('#scList li.scfolder[data-folder="Zz Advent"]')).boundingBox();
+  await page.mouse.move(src2.x + src2.width / 2, src2.y + src2.height / 2); await page.mouse.down();
+  await page.mouse.move(dst.x + dst.width / 2, dst.y + dst.height / 2, { steps: 8 }); await page.mouse.up();
+  await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === i)?.path === 'Zz Advent'), { timeout: T(5000), polling: 300 }, ids[0]);
+  await page.waitForFunction((i) => document.querySelector(`#scList li[data-f="Zz Advent"] button[data-id="${i}"]`), { timeout: T(3000) }, ids[0]);
+  assert.ok(src.width > 0);
+  // Ordner umbenennen
+  dialogAnswer = { prompt: 'Zz Advent 2' };
+  await clickNow('#scList [data-fren="Zz Advent"]');
+  await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === i)?.path === 'Zz Advent 2'), { timeout: T(5000), polling: 300 }, ids[0]);
+  dialogAnswer = {};
+  // Auswahl der Szene im Schritt eines Ablaufs: Ordner als nicht wählbare Überschrift
+  await page.evaluate(() => window.ldc.api.call('function.list').then((l) => { window.ldc.st.fnList = l; }));
+  const og = await page.evaluate(async () => {
+    const { optionsByFolder } = await import('/app/js/listsort.js');
+    const html = optionsByFolder(window.ldc.st.fnList.filter((f) => f.type === 'Scene'), { folder: (f) => f.path || '', value: (f) => f.id, label: (f) => f.name });
+    const s = document.createElement('select'); s.innerHTML = html; return [...s.querySelectorAll('optgroup')].map((g) => [g.label, g.querySelectorAll('option').length]);
+  });
+  assert.ok(og.some(([l, n]) => l === '📁 Zz Advent 2' && n === 1), JSON.stringify(og));
   await setVal('#setupScenes .listtools [data-lq]', '');
   await page.evaluate((l) => Promise.all(l.map((id) => window.ldc.api.call('function.delete', { id }))), ids);
   await page.click('#areas button[data-area="play"]');
@@ -2673,10 +2723,15 @@ await step('Gerät ersetzen: ⇄ in der Gerätetabelle, Vorschau (übernommen, e
   // mehrere auf einmal: drei gleiche Generic-Lampen – die anderen beiden sind vorgewählt
   const three = (await page.evaluate(() => window.ldc.api.call('fixture.add', { manufacturer: 'Generic', model: 'Generic RGBW', mode: 'RGBW', name: 'Mehrfach', universe: 1, address: 420, quantity: 3, gap: 4 }))).fixtures.map((f) => f.id);
   await page.waitForSelector(`#fxRows tr[data-id="${three[0]}"] [data-repl]`, { timeout: T(8000) });
-  await clickNow(`#fxRows tr[data-id="${three[0]}"] [data-repl]`);
+  /* in der Liste markieren: eine Lampe, dann „alle gleichen markieren“ → „⇄ Markierte ersetzen …“ */
+  await page.$eval(`#fxRows tr[data-id="${three[0]}"] input.mk`, (c) => c.click());
+  await page.waitForSelector('#fxSelBar:not([hidden])', { timeout: T(3000) });
+  await clickNow('#fxSelAll');
+  await page.waitForFunction((ids) => ids.every((id) => document.querySelector(`#fxRows tr[data-id="${id}"] input.mk`)?.checked), { timeout: T(3000) }, three);
+  await clickNow('#fxSelRepl');
   await page.waitForSelector('#dlgFxRepl[open]', { timeout: T(3000) });
   const pre = await page.$$eval('#frMulti input:checked', (l) => l.map((i) => Number(i.value)).sort((x, y) => x - y));
-  assert.deepStrictEqual(pre, three.slice(1).sort((x, y) => x - y), 'gleiche Lampen vorgewählt');
+  assert.deepStrictEqual(pre, three.slice(1).sort((x, y) => x - y), 'markierte Lampen vorgewählt');
   await setVal('#frSearch', 'par 36 cob rgbw');
   await page.waitForFunction(() => [...document.querySelectorAll('#frHits button[data-hit]')].some((b) => /PAR 36 COB RGBW/.test(b.textContent)), { timeout: T(5000) });
   await page.evaluate(() => [...document.querySelectorAll('#frHits button[data-hit]')].find((b) => /PAR 36 COB RGBW/.test(b.textContent)).click());

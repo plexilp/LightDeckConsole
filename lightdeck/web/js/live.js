@@ -33,6 +33,7 @@ import { levelKey } from './lampsources.js';
 import { mountHelp } from './help.js';
 import { mountUpdate } from './update.js';
 import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS } from './widgets.js';
+import { optionsByFolder, folderOf, byFolder, sortedFor } from './listsort.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -484,7 +485,7 @@ function renderLayoutBar() {
   }
   document.body.classList.toggle('editing', st.editing);
   $('#editBar').hidden = !st.editing;
-  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgSmall').value = l?.small || 'scale'; }
+  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = `gebaut für ${l?.designW || '–'} px · ↔ diese Breite`; }
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').hidden = !canSetup();
   $('#tSnap').hidden = !canSetup();
@@ -826,6 +827,10 @@ $('#tEdit').onclick = () => {
   buildPads();
 };
 // Seiten-Einstellungen in der Bearbeiten-Leiste
+$('#pgDesignW').addEventListener('click', () => {   // Bezugsbreite = dieser Bildschirm (z. B. am Rechner mit Browser-Zoom gebaut)
+  const l = curLayout(), w = Math.round($('#pads')?.clientWidth || 0); if (!l || w < 320) return;
+  l.designW = w; saveLayouts(); buildPads();
+});
 $('#pgSmall').addEventListener('change', () => { const l = curLayout(); if (!l) return; if ($('#pgSmall').value === 'scale') delete l.small; else l.small = $('#pgSmall').value; saveLayouts(); });
 for (const id of ['#pgSolo', '#pgFade', '#pgFree']) $(id).addEventListener('change', () => {
   const l = curLayout(), p = curPage(); if (!l || !p) return;
@@ -875,7 +880,8 @@ $('#editBar').addEventListener('click', (e) => {
 
 // Buttons hinzufügen
 function openAdd() {
-  $('#addList').innerHTML = st.show.functions.map((f) => `<label><input type="checkbox" value="${f.id}" data-type="${f.type}"> ${esc(f.name)} <small>${KIND[f.type]}</small></label>`).join('')
+  $('#addList').innerHTML = byFolder(sortedFor('steps', st.show.functions), (f) => folderOf(f, st.fnList)).map(([k, list]) => (k ? `<p class="addfolder">📁 ${esc(k)}</p>` : '')
+    + list.map((f) => `<label><input type="checkbox" value="${f.id}" data-type="${f.type}"> ${esc(f.name)} <small>${KIND[f.type]}</small></label>`).join('')).join('')
     || '<p class="muted">Noch keine Szenen im Projekt.</p>';
   $('#dlgAdd').showModal();
 }
@@ -899,7 +905,8 @@ function openItem(it) {
   if (it.type === 'label') { $('#lbText').value = it.text; $('#dlgLabel').showModal(); return; }
   if (it.type === 'fader') { openFader(it); return; }
   if (isWidget(it)) { widgets.open(it); return; }
-  $('#itFn').innerHTML = st.show.functions.map((f) => `<option value="${f.id}">${esc(f.name)} (${KIND[f.type]})</option>`).join('') + (fnById(it.fn) ? '' : '<option value="" selected>(gelöscht)</option>');
+  $('#itFn').innerHTML = optionsByFolder(sortedFor('steps', st.show.functions), { folder: (f) => folderOf(f, st.fnList), value: (f) => f.id, label: (f) => `${f.name} (${KIND[f.type]})` })
+    + (fnById(it.fn) ? '' : '<option value="" selected>(gelöscht)</option>');
   if (fnById(it.fn)) $('#itFn').value = it.fn;
   $('#itLabel').value = it.label || '';
   $('#itAutoColor').checked = !it.color; $('#itColor').value = it.color || '#ffb000'; $('#itColor').disabled = !it.color;
@@ -1641,7 +1648,32 @@ const firstSteps = mountFirstSteps(ctx, {
 const roomArea = mountRoom(ctx, () => stage);
 const access = mountAccess(ctx);
 const quick = mountQuick(ctx);
+// Zurück-Taste des Browsers/Handys: innerhalb der App zurück (Bereiche, Unterbereiche in Einrichten, offene Dialoge schließen)
+let navFromHistory = false, navCur = null;
+function navPush(state) {
+  if (navFromHistory || KIOSK) return;
+  const cur = navCur || history.state || {};
+  if (cur.area === state.area && (cur.sub || '') === (state.sub || '')) return;
+  if (!history.state) history.replaceState(navCur || { area: st.area }, '');
+  history.pushState(state, ''); navCur = state;
+}
+window.ldcNav = navPush;
+addEventListener('popstate', (e) => {
+  const dlg = [...document.querySelectorAll('dialog[open]')].pop();
+  if (dlg) { dlg.close('cancel'); history.pushState(navCur || { area: st.area }, ''); return; }   // erst den Dialog schließen, Stand bleibt
+  const s = e.state || { area: 'play' };
+  navCur = s;
+  navFromHistory = true;
+  try {
+    showArea(s.area || 'play');
+    if (s.area === 'setup' && s.sub) setupArea.showSub?.(s.sub);
+  } finally { navFromHistory = false; }
+});
 function showArea(area) {
+  if (area !== st.area) {
+    const a = ((area === 'setup' || area === 'room') && !canSetup()) ? 'play' : area;
+    navPush(a === 'setup' ? { area: a, sub: setupArea.sub } : { area: a });   // Einrichten: mit dem Unterbereich, der gleich erscheint
+  }
   if (KIOSK) area = 'play';
   if (!['play', 'cue', 'live', 'setup', 'room'].includes(area)) area = 'play';
   if ((area === 'setup' || area === 'room') && !canSetup()) area = 'play';

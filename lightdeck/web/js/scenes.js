@@ -5,7 +5,7 @@ import { colorValues } from '../sim/functions.js';
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
-import { listTools, sortedFor } from './listsort.js';
+import { listTools, sortedFor, byFolder } from './listsort.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -25,7 +25,7 @@ export function mountScenes(ctx) {
   const box = $('#setupScenes');
 
   box.innerHTML = `
-    <div class="row"><button id="scNew" class="primary">＋ Neue Szene</button><button id="scGen">✨ Generator …</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
+    <div class="row"><button id="scNew" class="primary">＋ Neue Szene</button><button id="scGen">✨ Generator …</button><button id="scFolder" title="Ordner für Szenen anlegen – Szenen dann per Ziehen hineinlegen">📁 ＋ Ordner</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
     <div class="scgrid">
       <ul id="scList" class="sclist" aria-label="Szenen"></ul>
       <div id="scEdit" class="scedit"><p class="muted">Links eine Szene wählen oder eine neue anlegen.</p></div>
@@ -142,7 +142,18 @@ export function mountScenes(ctx) {
       }).join('')}</div></details></section>`;
   }
   /** Gruppen-Karten (jede Lampe nur in der ersten passenden Gruppe) und „Einzelne Lampen“ */
+  // Einstellungen des Farbverlaufs je Gruppe (Farben, Richtung, Helligkeit, Regenbogen) über das Neuzeichnen hinweg behalten –
+  // z. B. nach An/Aus, ohne dass der Verlauf schon angewendet wurde
+  const gradUi = new Map();
+  function captureGrad() {
+    for (const card of document.querySelectorAll('#setupScenes .scgrp[data-grp] .scgrad')) {
+      const id = card.closest('[data-grp]').dataset.grp;
+      gradUi.set(id, { stops: [...card.querySelectorAll('[data-gs]')].map((i) => i.value), dir: card.querySelector('[data-gdir]')?.value,
+        bright: card.querySelector('[data-gbr]')?.value, rainbow: !!card.querySelector('[data-grain]')?.checked });
+    }
+  }
   function lampsHtml(byFx) {
+    captureGrad();
     // Gruppen, die der Szene hinzugefügt wurden, zuerst – ihre Lampen bleiben bei ihnen (auch wenn kleinere Gruppen sie
     // ebenfalls enthalten); übrige Lampen in die kleinste (genaueste) Gruppe, die sie enthält
     const added = (current.groups || []).map((id) => groups.find((g) => g.id === id)).filter(Boolean);
@@ -166,10 +177,10 @@ export function mountScenes(ctx) {
           <label class="lvl" title="Helligkeit für alle"><input type="range" class="grplevel" min="0" max="255" value="${level}" aria-label="Helligkeit Gruppe ${esc(g.name)}"><b>${Math.round(level / 2.55)} %</b></label>
           <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="Alle Lampen dieser Gruppe aus der Szene nehmen" aria-label="Gruppe ${esc(g.name)} aus der Szene nehmen">✕</button></div>
         ${cols.some((c) => c.hasColor) && ids.length > 1 ? `<div class="scgrad"><span class="muted small">Farbverlauf über die Gruppe:</span>
-          <span class="gstops">${['#ff0000', '#0040ff'].map((c, i) => stopHtml(c, i)).join('')}<button type="button" data-gadd title="Farbe dazu (höchstens 6)" aria-label="Farbe hinzufügen">＋</button></span>
-          <select data-gdir aria-label="Richtung des Verlaufs">${Object.entries(GRAD_DIRS).map(([k, v]) => `<option value="${k}" ${k === gradDir() ? 'selected' : ''}>${v}</option>`).join('')}</select>
-          <select data-gbr aria-label="Helligkeit im Verlauf">${Object.entries(GRAD_BRIGHT).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-          <label class="chk"><input type="checkbox" data-grain> Regenbogen</label><button type="button" data-gapply="${g.id}">🌈 Verlauf anwenden</button>
+          <span class="gstops">${(gradUi.get(String(g.id))?.stops || ['#ff0000', '#0040ff']).map((c, i) => stopHtml(c, i)).join('')}<button type="button" data-gadd title="Farbe dazu (höchstens 6)" aria-label="Farbe hinzufügen">＋</button></span>
+          <select data-gdir aria-label="Richtung des Verlaufs">${Object.entries(GRAD_DIRS).map(([k, v]) => `<option value="${k}" ${k === (gradUi.get(String(g.id))?.dir || gradDir()) ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          <select data-gbr aria-label="Helligkeit im Verlauf">${Object.entries(GRAD_BRIGHT).map(([k, v]) => `<option value="${k}" ${k === gradUi.get(String(g.id))?.bright ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          <label class="chk"><input type="checkbox" data-grain ${gradUi.get(String(g.id))?.rainbow ? 'checked' : ''}> Regenbogen</label><button type="button" data-gapply="${g.id}">🌈 Verlauf anwenden</button>
           <select data-gtpl aria-label="Vorlage laden"><option value="">Vorlage …</option>${gradTemplates.map((t, i) => `<option value="${i}">${esc(t.name)}</option>`).join('')}</select>
           <button type="button" data-gsave title="Farben, Richtung und Helligkeit als Vorlage speichern">💾 Vorlage</button></div>` : ''}
         <div class="scgbody" ${open ? '' : 'hidden'}>${ids.map((id) => lampRow(id, byFx.get(id))).join('')}</div></section>`);
@@ -269,13 +280,86 @@ export function mountScenes(ctx) {
 
   let listSeq = 0;   // nur der jüngste Ladevorgang zählt (eine ältere Liste ohne die gerade angelegte Szene würde sie „verlieren“)
   // Liste mit Suche und Sortierung (Name A–Z, neueste/älteste zuerst)
+  // Ordner (QLC+-Funktionsordner): Überschriften in der Liste, Szenen per Ziehen hineinlegen; leere neue Ordner bis zum ersten Hineinlegen
   let scTools = null;
+  const newFolders = new Set();
   function renderSceneList() {
     scTools ??= listTools($('#scList'), 'scenes', renderSceneList);
     const shown = scTools.apply(scenes);
-    $('#scList').innerHTML = shown.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${isOn(s.id) ? ' <small>· an</small>' : ''}</button></li>`).join('')
+    const groups = byFolder(shown, (x) => x.path || '');
+    for (const f of newFolders) if (!groups.some(([k]) => k === f)) groups.push([f, []]);
+    if (newFolders.size || groups.some(([k]) => k)) { if (!groups.some(([k]) => k === '')) groups.unshift(['', []]); }
+    const item = (sc) => `<li data-f="${esc(sc.path || '')}"><button data-id="${sc.id}" class="${current?.id === sc.id ? 'on' : ''}">${esc(sc.name)}${isOn(sc.id) ? ' <small>· an</small>' : ''}</button></li>`;
+    const withHeads = groups.length > 1 || (groups[0] && groups[0][0]);
+    $('#scList').innerHTML = groups.map(([k, list]) => (withHeads ? `<li class="scfolder" data-folder="${esc(k)}"><span>${k ? '📁 ' + esc(k) : 'Ohne Ordner'}</span>
+        <small class="muted">${list.length}</small>${k ? `<button type="button" data-fren="${esc(k)}" title="Ordner umbenennen" aria-label="Ordner umbenennen">✎</button>` : ''}</li>` : '')
+        + (list.length ? list.map(item).join('') : withHeads ? '<li class="scfolderempty muted small" data-f="' + esc(k) + '">Szene hierher ziehen</li>' : '')).join('')
       || `<li class="muted small">${scenes.length ? 'Nichts gefunden.' : 'Noch keine Szenen.'}</li>`;
   }
+  async function moveToFolder(id, folder) {
+    const sc = scenes.find((x) => x.id === id); if (!sc || (sc.path || '') === folder) return;
+    try { await api.call('function.path.set', { id, path: folder }); newFolders.delete(folder); sc.path = folder; renderSceneList(); }
+    catch (err) { banner(err.message, 'bad'); }
+  }
+  // Ziehen: Maus sofort (nach ein paar Pixeln), Finger nach kurzem Halten; Ziel = Ordner-Überschrift oder eine Szene in einem Ordner
+  let fdrag = null, suppressClick = false;
+  const listEl = $('#scList');
+  listEl.addEventListener('pointerdown', (e) => {
+    const b = e.target.closest('button[data-id]'); if (!b || e.button > 0) return;
+    fdrag = { id: Number(b.dataset.id), b, x: e.clientX, y: e.clientY, on: false, touch: e.pointerType !== 'mouse' };
+    if (fdrag.touch) fdrag.timer = setTimeout(() => { if (fdrag) { fdrag.on = true; b.classList.add('fdragging'); navigator.vibrate?.(15); } }, 350);
+  });
+  addEventListener('pointermove', (e) => {
+    if (!fdrag) return;
+    const far = Math.hypot(e.clientX - fdrag.x, e.clientY - fdrag.y) > 8;
+    if (!fdrag.on) { if (far && fdrag.touch) { clearTimeout(fdrag.timer); fdrag = null; return; } if (far) { fdrag.on = true; fdrag.b.classList.add('fdragging'); } else return; }
+    e.preventDefault();
+    fdrag.lx = e.clientX; fdrag.ly = e.clientY;
+    // am oberen/unteren Rand der Liste: mitscrollen (lange Listen, Handy)
+    //   (Rand = sichtbarer Teil der Liste: auf Tablet/PC scrollt auch der Bereich drumherum, die Liste kann unter der Bildkante enden)
+    const area = listEl.closest('.area'), lr = listEl.getBoundingClientRect(), ar = area ? area.getBoundingClientRect() : { top: 0, bottom: innerHeight };
+    const top = Math.max(lr.top, ar.top, 0), bottom = Math.min(lr.bottom, ar.bottom, innerHeight), edge = 48;
+    const v = e.clientY < top + edge ? -(top + edge - e.clientY) : e.clientY > bottom - edge ? e.clientY - (bottom - edge) : 0;
+    fdrag.scroll = Math.max(-24, Math.min(24, v / 2));
+    if (fdrag.scroll && !fdrag.raf) {
+      const step = () => {
+        if (!fdrag?.scroll) { if (fdrag) fdrag.raf = 0; return; }
+        const before = listEl.scrollTop; listEl.scrollTop += fdrag.scroll;
+        if (listEl.scrollTop === before && area) {   // Liste am Ende: den Bereich scrollen – nur solange die Liste dort noch übersteht
+          const l2 = listEl.getBoundingClientRect(), a2 = area.getBoundingClientRect();
+          if ((fdrag.scroll > 0 && l2.bottom > Math.min(a2.bottom, innerHeight) + 1) || (fdrag.scroll < 0 && l2.top < Math.max(a2.top, 0) - 1)) area.scrollTop += fdrag.scroll;
+        }
+        fdrag.raf = requestAnimationFrame(step);
+      };
+      fdrag.raf = requestAnimationFrame(step);
+    }
+    listEl.querySelectorAll('.fdrop').forEach((x) => x.classList.remove('fdrop'));
+    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('#scList li[data-folder], #scList li[data-f]');
+    if (t) (t.matches('[data-folder]') ? t : listEl.querySelector(`li[data-folder="${CSS.escape(t.dataset.f)}"]`) || t).classList.add('fdrop');
+    fdrag.target = t ? (t.dataset.folder ?? t.dataset.f) : null;
+  }, { passive: false });
+  addEventListener('pointercancel', () => { if (!fdrag) return; clearTimeout(fdrag.timer); cancelAnimationFrame(fdrag.raf); fdrag.b.classList.remove('fdragging'); listEl.querySelectorAll('.fdrop').forEach((x) => x.classList.remove('fdrop')); fdrag = null; });
+  addEventListener('pointerup', () => {
+    if (!fdrag) return;
+    const d = fdrag; fdrag = null; clearTimeout(d.timer); cancelAnimationFrame(d.raf);
+    d.b.classList.remove('fdragging'); listEl.querySelectorAll('.fdrop').forEach((x) => x.classList.remove('fdrop'));
+    if (!d.on) return;
+    if (d.lx !== undefined) {   // nach dem Mitscrollen liegt unter dem Finger evtl. etwas anderes – Ziel neu bestimmen
+      const t = document.elementFromPoint(d.lx, d.ly)?.closest('#scList li[data-folder], #scList li[data-f]');
+      d.target = t ? (t.dataset.folder ?? t.dataset.f) : null;
+    }
+    suppressClick = true; setTimeout(() => { suppressClick = false; }, 300);
+    if (d.target !== null && d.target !== undefined) moveToFolder(d.id, d.target);
+  });
+  listEl.addEventListener('touchmove', (e) => { if (fdrag?.on && e.cancelable) e.preventDefault(); }, { passive: false });
+  listEl.addEventListener('click', async (e) => {
+    const r = e.target.closest('[data-fren]'); if (!r) return;
+    e.stopPropagation();
+    const old = r.dataset.fren, n = prompt('Neuer Name des Ordners:', old)?.trim(); if (!n || n === old) return;
+    for (const sc of scenes) if ((sc.path || '') === old || (sc.path || '').startsWith(old + '/')) await api.call('function.path.set', { id: sc.id, path: n + (sc.path || '').slice(old.length) }).catch((err) => banner(err.message, 'bad'));
+    if (newFolders.delete(old)) newFolders.add(n);
+    await loadList(false);
+  }, true);
   async function loadList(keep = true) {
     const my = ++listSeq;
     const [list, fx, pal, grp, grads] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => []),
@@ -607,7 +691,8 @@ export function mountScenes(ctx) {
       try { await flush(); await saveScene(values, sameGroups ? undefined : groupList); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.closest('#scList button[data-id]')) { await flush(); open(Number(t.closest('button').dataset.id)); return; }
+    if (t.closest('#scList button[data-id]')) { if (suppressClick) return; await flush(); open(Number(t.closest('button').dataset.id)); return; }
+    if (t.id === 'scFolder') { const n = prompt('Name des neuen Ordners (z. B. „Advent“):')?.trim(); if (n) { newFolders.add(n); renderSceneList(); } return; }
     if (t.id === 'scGen') { gen.open(); return; }
     if (t.id === 'scNew') {
       const name = prompt('Name der neuen Szene:', 'Neue Szene');

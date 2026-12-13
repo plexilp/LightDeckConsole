@@ -19,6 +19,8 @@ Tippe auf einen Abschnitt, um ihn aufzuklappen, oder suche oben nach einem Stich
 
 **Assistenten** (☰ › „🪄 Assistenten“, alles optional, erst Vorschau): fertiges **Layout**, **Farbstimmungen** als Szenen (warm/kalt, Kirchenjahr, Komplementärfarben, Verlauf links→rechts, je Gruppe bunt), **Bewegungs-Effekte** für Moving Heads (Kreis, Acht, Welle, Fächer, Ballyhoo) und **Ablauf-Vorlagen** (Gottesdienst, Andacht, Konzert, Taufe – Stimmungen passend vorbelegt, jeder Schritt wartet auf „Weiter“).
 
+**Zurück-Taste** (Browser bzw. Handy): geht innerhalb der App zurück – zum vorigen Bereich bzw. Unterbereich in Einrichten; ist ein Dialog offen, schließt sie ihn.
+
 **Neu hier?** ☰ › „✓ Erste Schritte“ führt Schritt für Schritt durch das Einrichten (Ausgang, Lampen, Gruppen, Raum, Szenen, Speichern, PIN) und zeigt, was schon erledigt ist.
 
 **Zum Ausprobieren:** ☰ › „🎁 Beispielprojekt laden“ (als Admin) – „Unsere Kirche“, „Kirche mit Moving Heads“ oder „Bühne“ mit fertigen Lampen, Szenen und Lauflichtern. Ersetzt das laufende Projekt.
@@ -139,6 +141,9 @@ Geräteliste öffnet den Typ einer Lampe.
   (gleich, heller, dunkler …); als **💾 Vorlage** speicherbar, „🌈 Verlauf anwenden“.
 - **👁 Vorschau im Raumbild** zeigt die Szene, ohne den Raum zu ändern. **🙈 Blind:** Änderungen nur vormerken, später „Übernehmen“.
 - **⇄ Vergleichen** stellt zwei Szenen nebeneinander und testet den Übergang.
+- **Ordner:** „📁 ＋ Ordner“ legt einen Ordner an (z. B. „Advent“), Szenen per **Ziehen** auf die Ordner-Überschrift einsortieren
+  (Handy/Tablet: kurz halten, dann ziehen), ✎ an der Überschrift benennt um. In allen Auswahlfeldern (Ablauf-Schritte, Layout-Knöpfe,
+  „+ Buttons“) stehen die Szenen dann unter ihrem Ordner. Es sind die Ordner von QLC+ – auch unter „Alle Funktionen“ zu sehen.
 - Wirkt gerade etwas anderes auf eine Lampe, steht es darunter (z. B. „⚠ Vorrang: ◐ Altar (Farbe)“).
 
 ### Abläufe, Sequenzen, Effekte, Shows
@@ -159,7 +164,8 @@ Geräteliste öffnet den Typ einer Lampe.
 - **Audio & Video:** Musik oder Videos hochladen (abgespielt auf dem Gerät). **Licht nach Musik:** mit Mikrofon am Gerät starten Bass, Mitten oder
   Lautstärke Szenen oder regeln ihre Helligkeit.
 - **Skripte:** Abfolgen wie „Szene an, 10 s warten, nächste Szene“ (Programme starten ist aus Sicherheitsgründen gesperrt).
-- **Paletten:** gespeicherte Farben, Helligkeiten, Positionen – in Szenen und im Schnellzugriff mit einem Tipp.
+- **Paletten:** gespeicherte Farben, Helligkeiten, Positionen – in Szenen und im Schnellzugriff mit einem Tipp. Beim **Ausprobieren** an
+  einer Lampe stellt der Regler „Helligkeit“ den Dimmer dafür ein (sonst bliebe eine Farbe dunkel).
 - **Zeitpläne:** z. B. sonntags 09:30 „Einlass“ starten – läuft auf dem Gerät, auch ohne offenen Browser (die Uhr des Pi muss stimmen).
 - **Alle Funktionen** mit Ordnern.
 

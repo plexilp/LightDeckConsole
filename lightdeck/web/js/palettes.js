@@ -49,6 +49,7 @@ export function mountPalettes(ctx) {
   let list = [], current = null, fixtures = [], groups = [];
   let shown = null;   // Stand, den der Editor gerade zeigt
   let preview = null, previewSel = ''; // Lampen fürs Ausprobieren (IDs) und die Auswahl im Menü
+  let previewLevel = 255;              // Helligkeit beim Ausprobieren (Dimmer der Lampen – sonst bliebe eine Farbe dunkel)
   const PREVIEW_KEY = 'palette-preview';
 
   async function loadList() {
@@ -99,6 +100,7 @@ export function mountPalettes(ctx) {
       ${current.fanning ? '<p class="muted small">Diese Palette hat in QLC+ einen Verlauf über mehrere Lampen; hier wird nur der Startwert geändert.</p>' : ''}
       ${current.editable ? valueControls(current) : '<p class="muted small">Diese Palettenart lässt sich nur in QLC+ bearbeiten.</p>'}
       <div class="row"><label>Ausprobieren an <select data-prev><option value="">– Lampe oder Gruppe –</option>${opts}</select></label>
+        <label class="pallvl" title="Dimmer der Lampen beim Ausprobieren (die Palette selbst ändert sich nicht)">Helligkeit <input type="range" data-plevel min="0" max="255" value="${previewLevel}"><b>${Math.round(previewLevel / 2.55)} %</b></label>
         <button data-release ${preview ? '' : 'disabled'}>Freigeben</button></div>
       <p class="muted small">Ausprobieren setzt die Lampen sofort (mit Vorrang vor laufenden Szenen), bis „Freigeben“.</p>`;
   }
@@ -107,6 +109,12 @@ export function mountPalettes(ctx) {
     if (!preview || !current) return;
     try {
       const values = await paletteValues(api, current.id, preview);
+      // Dimmer der Lampen auf die gewählte Helligkeit (außer die Palette setzt ihn selbst, z. B. Helligkeits-Palette)
+      const set = new Set(values.map((v) => v.fixture + ':' + v.channel));
+      for (const id of preview) {
+        const f = (ctx.st?.show?.fixtures || []).find((x) => x.qlcId === id); if (!f) continue;
+        f.channels.forEach((c, ch) => { if (c.role === 'dimmer' && !set.has(id + ':' + ch)) values.push({ fixture: id, channel: ch, value: previewLevel }); });
+      }
       if (values.length) await api.call('engine.override.set', { key: PREVIEW_KEY, values });
       else banner('Diese Lampen haben keine passenden Kanäle für diese Palette.', 'bad');
     } catch (e) { banner(e.message, 'bad'); }
@@ -144,13 +152,19 @@ export function mountPalettes(ctx) {
       try { await api.call('palette.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }
     }
   });
+  let plTimer = 0;
   box.addEventListener('input', (e) => {
     const r = e.target; if (r.type !== 'range') return;
+    if (r.hasAttribute('data-plevel')) {   // Helligkeit fürs Ausprobieren: sofort sichtbar (gedrosselt)
+      previewLevel = Number(r.value); r.nextElementSibling.textContent = Math.round(previewLevel / 2.55) + ' %';
+      clearTimeout(plTimer); plTimer = setTimeout(showPreview, 80); return;
+    }
     r.nextElementSibling.textContent = current?.type === 'Dimmer' ? Math.round(r.value / 2.55) + ' %' : r.value;
   });
   box.addEventListener('change', (e) => {
     const t = e.target; if (!current) return;
     if (t.hasAttribute('data-name')) { if (t.value.trim()) save({ name: t.value.trim() }); return; }
+    if (t.hasAttribute('data-plevel')) return;
     if (t.hasAttribute('data-prev')) {
       if (!t.value) { release(); return; }
       const id = Number(t.value.slice(1)); previewSel = t.value;

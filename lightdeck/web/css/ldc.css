@@ -358,8 +358,8 @@ b.bad { color: var(--bad, #e05050); }
   .firstcard > .muted { display: none; }
 }
 @media (max-width: 640px) {
-  #setupPatch .fxtable th:nth-child(2), #setupPatch .fxtable td.dev,
-  #setupPatch .fxtable th:nth-child(5), #setupPatch .fxtable td:nth-child(5) { display: none; }
+  #setupPatch .fxtable th:nth-child(3), #setupPatch .fxtable td.dev,
+  #setupPatch .fxtable th:nth-child(6), #setupPatch .fxtable td:nth-child(6) { display: none; }   /* Spalte 1 = Markieren */
   #setupPatch .fxtable input.name { min-width: 8em; }
 }
 #fxRows .ico { display: none; }
@@ -1379,3 +1379,27 @@ body.pult #pads.free { grid-auto-rows: 10px; }
 /* Update verfügbar: derselbe rote Punkt an der Menüzeile wie am ☰ */
 #menu button.hasdot { position: relative; padding-right: 28px; }
 #menu button.hasdot::after { content: ''; position: absolute; right: 10px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #ff4d4d; }
+/* Szenen-Liste mit Ordnern (ziehen zum Einsortieren) */
+.sclist li.scfolder { display: flex; align-items: center; gap: 6px; padding: 8px 6px 4px; margin-top: 6px; border-bottom: 1px solid var(--line); font-weight: 700; font-size: 13px; color: var(--muted); }
+.sclist li.scfolder span { flex: 1; }
+.sclist li.scfolder button { width: auto; min-height: 30px; min-width: 32px; padding: 0 6px; }
+.sclist li.scfolder.fdrop, .sclist li.scfolderempty.fdrop { background: #2a2210; color: var(--accent); border-radius: 8px; }
+.sclist li.scfolderempty { padding: 8px; border: 1px dashed var(--line); border-radius: 8px; text-align: center; }
+.sclist button.fdragging { opacity: .55; outline: 2px dashed var(--accent); }
+.sclist li[data-f] > button { touch-action: pan-y; }
+.addfolder, .sqfolder { margin: 10px 0 2px; font-weight: 700; font-size: 13px; color: var(--muted); border-bottom: 1px solid var(--line); }
+/* Geräteliste: markieren (mehrere gemeinsam ersetzen) */
+.fxtable .fxmk { width: 40px; text-align: center; }
+.fxtable .fxmk input { width: 22px; height: 22px; }
+.fxtable tr.marked td { background: #2a2210; }
+.fxselbar { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 10px; background: #1d1808; flex-wrap: wrap; }
+.fxselbar[hidden] { display: none !important; }
+@media (max-width: 640px) {
+  #setupPatch .fxtable:not(.multiuni) th:nth-child(4), #setupPatch .fxtable:not(.multiuni) td:nth-child(4) { display: none; }   /* nur ein Universe: Spalte am Handy weg (Platz für Markieren) */
+  #setupPatch .fxtable .fxmk { width: 30px; padding-left: 2px; padding-right: 2px; }
+}
+.fxselbar { position: sticky; top: 0; z-index: 5; }
+@media (max-width: 640px) {
+  #setupPatch .fxtable.multiuni select.uni { width: 52px; min-width: 0; padding-left: 4px; padding-right: 2px; }
+  #setupPatch .fxtable.multiuni input.name { min-width: 6em; }
+}

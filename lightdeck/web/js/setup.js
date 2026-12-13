@@ -112,14 +112,18 @@ export function mountSetup(ctx) {
     $('#patchPlan').innerHTML = shown.map((u) => `<div class="uni"><span>Universe ${u}<br>${fixtures.filter((f) => f.universe === u).reduce((n, f) => n + f.channels, 0)}/512</span><div class="bar">${
       fixtures.filter((f) => f.universe === u).map((f) => `<span class="seg ${conflicts.has(f.id) ? 'conflict' : ''}" title="${esc(f.name)}: ${f.address}–${f.address + f.channels - 1}"
         style="left:${((f.address - 1) / 512) * 100}%;width:${(Math.max(1, f.channels) / 512) * 100}%">${esc(f.name)}</span>`).join('')}</div></div>`).join('');
-    $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => `<tr data-id="${f.id}" class="${conflicts.has(f.id) ? 'conflict' : ''}">
+    for (const id of [...marked]) if (!fixtures.some((f) => f.id === id)) marked.delete(id);
+    $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => `<tr data-id="${f.id}" class="${conflicts.has(f.id) ? 'conflict' : ''} ${marked.has(f.id) ? 'marked' : ''}">
+      <td class="fxmk"><input type="checkbox" class="mk" ${marked.has(f.id) ? 'checked' : ''} aria-label="${esc(f.name)} markieren"></td>
       <td><input class="name" value="${esc(f.name)}" aria-label="Name"></td>
       <td class="dev">${esc(f.manufacturer)} ${esc(f.model)}${modeCell(f)}</td>
       <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="Universe">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
       <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
       <td>${f.channels}</td>
       <td class="nowrap"><div class="fxacts"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-chan="${f.id}" title="Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie">⚙</button><button data-repl="${f.id}" data-role="technician" title="Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet">⇄</button><button data-type="${f.id}" data-role="technician" title="Gerätetyp ansehen/ändern (Modi und Kanäle)">✎</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)">↶</button>` : ''}<button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></div></td></tr>`).join('')
-      || '<tr><td colspan="6" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
+      || '<tr><td colspan="7" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
+    renderMarks();
+    document.querySelector('#setupPatch .fxtable')?.classList.toggle('multiuni', fixtures.some((f) => f.universe > 1));   /* Spalte nur, wenn Lampen außerhalb von Universe 1 */
     pgrid.set(fixtures, universes);
     $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
   }
@@ -194,14 +198,40 @@ export function mountSetup(ctx) {
     load();
   });
 
+  // ---------------------------------------------------------------- Mehrere Lampen markieren (z. B. gemeinsam ersetzen)
+  const marked = new Set();
+  function renderMarks() {
+    $('#fxSelBar').hidden = !marked.size;
+    $('#fxSelN').textContent = `${marked.size} markiert:`;
+    $('#fxMarkAll').checked = !!fixtures.length && fixtures.every((f) => marked.has(f.id));
+    for (const tr of document.querySelectorAll('#fxRows tr[data-id]')) tr.classList.toggle('marked', marked.has(Number(tr.dataset.id)));
+  }
+  $('#fxRows').addEventListener('change', (e) => {
+    if (!e.target.classList.contains('mk')) return;
+    const id = Number(e.target.closest('tr').dataset.id);
+    if (e.target.checked) marked.add(id); else marked.delete(id);
+    renderMarks();
+  }, true);
+  $('#fxMarkAll').addEventListener('change', (e) => { marked.clear(); if (e.target.checked) fixtures.forEach((f) => marked.add(f.id)); render(); });
+  $('#fxSelNone').onclick = () => { marked.clear(); render(); };
+  $('#fxSelAll').onclick = () => {   // zu den markierten alle gleichen (Typ und Modus) dazunehmen
+    const kinds = new Set(fixtures.filter((f) => marked.has(f.id)).map((f) => `${f.manufacturer}|${f.model}|${f.mode}`));
+    fixtures.forEach((f) => { if (kinds.has(`${f.manufacturer}|${f.model}|${f.mode}`)) marked.add(f.id); });
+    render();
+  };
+  $('#fxSelRepl').onclick = () => {
+    const list = fixtures.filter((f) => marked.has(f.id)).sort((a, b) => a.universe - b.universe || a.address - b.address);
+    if (list.length) openReplace(list[0], list.slice(1).map((f) => f.id));
+  };
+
   // ---------------------------------------------------------------- Gerät ersetzen (fixture.replace): anderer Gerätetyp, Szenen umgerechnet
   let repl = null;   // { fx, chosen, report, seq }
-  function openReplace(f) {
+  function openReplace(f, others) {
     if (!f) return;
     repl = { fx: f, chosen: null, report: null, seq: 0, mapping: undefined, others: new Set() };
     // weitere Lampen: gleicher Typ und Modus vorgewählt (z. B. 13 × „Generic“ auf einmal zum richtigen Modell)
     const same = (x) => x.id !== f.id && x.manufacturer === f.manufacturer && x.model === f.model && x.mode === f.mode && x.channels === f.channels;
-    fixtures.filter(same).forEach((x) => repl.others.add(x.id));
+    if (others) others.forEach((id) => repl.others.add(id)); else fixtures.filter(same).forEach((x) => repl.others.add(x.id));   /* markierte bzw. gleiche */
     renderMulti();
     $('#frMultiBox').open = repl.others.size > 0;
     $('#frTitle').textContent = `Gerät ersetzen – ${f.name}`;
@@ -446,6 +476,7 @@ export function mountSetup(ctx) {
 
   // ---------------------------------------------------------------- Unterbereiche
   function showSub(name) {
+    if (name !== sub) window.ldcNav?.({ area: 'setup', sub: name });   // Zurück-Taste: vorheriger Unterbereich
     sub = name;
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
     $('#setupNavSel').value = name;
@@ -684,6 +715,7 @@ export function mountSetup(ctx) {
 
   return {
     show() { showSub(sub); },
+    get sub() { return sub; },
     /** Unterbereich wählen (z. B. aus „Erste Schritte“) */
     showSub,
     /** Funktion (QLC+-Typ und -ID) im passenden Editor öffnen */

@@ -8,6 +8,7 @@
 import { colorPalettes } from './palettes.js';
 import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 import { rememberColor } from './colorpop.js';
+import { optionsByFolder, folderOf, sortedFor } from './listsort.js';
 // Symbole als SVG: ⏸/⏭ fehlen in den Schriften vieler Geräte (z. B. Raspberry Pi) und blieben dort leer
 const ICON_PAUSE = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg>';
 const ICON_SKIP = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M1 2l6 6-6 6zM7 2l6 6-6 6zM13 2h2v12h-2z"/></svg>';
@@ -678,7 +679,8 @@ export function mountWidgets(ctx) {
   });
   function open(it) {
     edit = it;
-    const opt = (types) => st.show.functions.filter((f) => types.includes(f.type)).map((f) => `<option value="${esc(f.id)}" ${f.id === it.fn ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+    const opt = (types) => optionsByFolder(sortedFor('steps', st.show.functions.filter((f) => types.includes(f.type))),
+      { folder: (f) => folderOf(f, st.fnList), value: (f) => f.id, label: (f) => f.name, selected: (f) => f.id === it.fn });   /* Ordner als Überschrift */
     const checks = (list, sel, attr) => list.map((x) => `<label><input type="checkbox" ${attr} value="${esc(x.id)}" ${sel.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('');
     let body = `<label>Beschriftung <input data-wf="label" value="${esc(it.label)}" maxlength="40"></label>
       <label>Größe <select data-wf="size">${[['s', 'normal'], ['w', 'breit'], ['t', 'hoch'], ['b', 'groß']].map(([k, v]) => `<option value="${k}" ${it.size === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;

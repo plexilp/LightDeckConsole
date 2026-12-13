@@ -56,3 +56,23 @@ export function listTools(ul, key, onChange) {
 
 /** Optionen eines Auswahlfelds (Abläufe, Shows, Skripte) in der gemerkten Sortierung */
 export const sortedFor = (key, items, name, id) => sortItems(items, sortMode(key), name, id);
+
+// ---------------------------------------------------------------- Ordner (QLC+-Funktionsordner, „function.path“)
+/** Ordner einer Funktion: aus function.list (path) – auch für Show-Funktionen (qlcFid) über die Liste st.fnList */
+export function folderOf(f, fnList) {
+  if (typeof f?.path === 'string') return f.path;
+  const q = f?.qlcFid ?? f?.id;
+  return (fnList || []).find((x) => x.id === q)?.path || '';
+}
+/** nach Ordnern gruppieren: [['', [ohne Ordner]], ['Advent', […]], …] – Ordner alphabetisch (natürlich), ohne Ordner zuerst */
+export function byFolder(items, folder) {
+  const m = new Map();
+  for (const x of items) { const k = folder(x) || ''; if (!m.has(k)) m.set(k, []); m.get(k).push(x); }
+  return [...m.entries()].sort((a, b) => (a[0] === '' ? -1 : b[0] === '' ? 1 : coll.compare(a[0], b[0])));
+}
+/** <option>s mit Ordnern als nicht wählbare Überschriften (<optgroup>) */
+export function optionsByFolder(items, { folder, value, label, selected }) {
+  const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const opt = (x) => `<option value="${esc(value(x))}" ${selected?.(x) ? 'selected' : ''}>${esc(label(x))}</option>`;
+  return byFolder(items, folder).map(([k, list]) => (k ? `<optgroup label="📁 ${esc(k)}">${list.map(opt).join('')}</optgroup>` : list.map(opt).join(''))).join('');
+}

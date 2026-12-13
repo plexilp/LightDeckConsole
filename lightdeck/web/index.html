@@ -99,7 +99,8 @@
     <label class="pageopt" title="Diese Seite: wird eine Szene eingeschaltet, gehen die anderen Szenen dieser Seite aus"><input type="checkbox" id="pgSolo"> nur eine an</label>
     <label class="pageopt" title="Diese Seite: Elemente frei platzieren – mit Lücken, an jede Stelle ziehen, Größe am Griff. Am Handy rücken sie in Leserichtung zusammen."><input type="checkbox" id="pgFree"> frei anordnen</label>
     <label class="pageopt" id="pgSmallWrap" hidden title="Frei angeordnete Seiten auf Bildschirmen, die schmaler sind als beim Bearbeiten (z. B. der Pi): alles gleichmäßig verkleinern, in Leserichtung umbrechen oder in Originalgröße seitlich schieben">Kleinere Bildschirme <select id="pgSmall">
-      <option value="scale">verkleinern</option><option value="wrap">umbrechen</option><option value="scroll">seitlich schieben</option></select></label>
+      <option value="scale">verkleinern</option><option value="wrap">umbrechen</option><option value="scroll">seitlich schieben</option></select>
+      <button type="button" id="pgDesignW" title="Gebaut für diese Bildschirmbreite (darunter wird verkleinert bzw. umgebrochen). Antippen: auf die Breite dieses Bildschirms setzen"></button></label>
     <label class="pageopt" title="Überblendzeit beim Ein- und Ausschalten auf dieser Seite">Überblenden <select id="pgFade">
       <option value="">wie Szene</option><option value="0">aus</option><option value="500">0,5 s</option><option value="1000">1 s</option>
       <option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option><option value="10000">10 s</option></select></label>
@@ -185,7 +186,8 @@
           <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxVoice" title="Lampen per Sprache oder Text anlegen (auch mit der Diktierfunktion der Handy-Tastatur)">🎙 Per Sprache / Text</button><button id="fxCsv" title="Patchliste für Tabellenkalkulation">⬇ Patchliste (CSV)</button><button id="fxPrint" title="Patchliste, Gruppen und Abläufe drucken oder als PDF speichern">🖨 Drucken / PDF</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>
           <div id="patchPlan" class="patchplan" aria-label="Belegung der Universes"></div>
           <div id="patchGrid"></div>
-          <table class="fxtable"><thead><tr><th>Name</th><th>Gerät</th><th>Universe</th><th>Adresse</th><th>Kanäle</th><th></th></tr></thead><tbody id="fxRows"></tbody></table>
+          <div class="row fxselbar" id="fxSelBar" hidden><b id="fxSelN"></b><button type="button" id="fxSelRepl" data-role="technician" class="primary">⇄ Markierte ersetzen …</button><button type="button" id="fxSelAll">alle gleichen markieren</button><button type="button" id="fxSelNone">Markierung aufheben</button></div>
+          <table class="fxtable"><thead><tr><th class="fxmk"><input type="checkbox" id="fxMarkAll" aria-label="alle markieren" title="alle markieren"></th><th>Name</th><th>Gerät</th><th>Universe</th><th>Adresse</th><th>Kanäle</th><th></th></tr></thead><tbody id="fxRows"></tbody></table>
           <div id="fxHours"></div>
         </div>
         <div id="setupTypes" class="sub" hidden></div>

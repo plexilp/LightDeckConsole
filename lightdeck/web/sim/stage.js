@@ -37,12 +37,16 @@ export class StageView {
     return (this._defVenue ||= normalizeVenue(null));
   }
   resize() {
-    const r = this.canvas.parentElement.getBoundingClientRect();
+    // LightDeck Console: Größe in den eigenen CSS-Pixeln des Behälters (offsetWidth) – steckt das Raumbild in einer verkleinerten
+    // Seite (CSS zoom), ist die Bildschirmgröße kleiner; die Auflösung richtet sich nach der Bildschirmgröße (scharf, nicht doppelt klein)
+    const p = this.canvas.parentElement, r = p.getBoundingClientRect();
     const dpr = window.devicePixelRatio || 1;
-    this.W = Math.max(200, r.width); this.H = Math.max(150, r.height);
-    this.canvas.width = this.W * dpr; this.canvas.height = this.H * dpr;
+    this.W = Math.max(200, p.offsetWidth || r.width); this.H = Math.max(150, p.offsetHeight || r.height);
+    const z = this.W ? Math.max(0.1, Math.min(1, r.width / this.W)) : 1;   // Verkleinerung der Seite
+    this.canvas.width = Math.round(this.W * dpr * z); this.canvas.height = Math.round(this.H * dpr * z);
     this.canvas.style.width = this.W + 'px'; this.canvas.style.height = this.H + 'px';
-    this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    this.ctx.setTransform(dpr * z, 0, 0, dpr * z, 0, 0);
+    this.zoom = z;
   }
 
   // ------------------------------------------------------------ Kamera / Projektion
@@ -849,7 +853,7 @@ export class StageView {
       clearTimeout(this.wheelSave); this.wheelSave = setTimeout(() => this.app.save(), 400);
     }, { passive: false });
   }
-  local(ev) { const r = this.canvas.getBoundingClientRect(); return { x: ev.clientX - r.left, y: ev.clientY - r.top }; }
+  local(ev) { const r = this.canvas.getBoundingClientRect(), k = r.width ? this.W / r.width : 1; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }   // LightDeck: auch in verkleinerter Seite
 }
 
 function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`; }
