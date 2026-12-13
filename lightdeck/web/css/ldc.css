@@ -1454,3 +1454,23 @@ dialog.painter { width: min(760px, 98vw); }
   .colorpop .cpsl input[data-rgb]::-webkit-slider-thumb { width: 34px; height: 34px; }
   .colorpop .cpsl input[data-rgb]::-moz-range-thumb { width: 32px; height: 32px; }
 }
+
+/* LightDeck Console – Numpad exklusiv (inputs.js) */
+.kpcard { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; margin: 0 0 12px; background: var(--panel); }
+.kpcard h4 { margin: 0 0 4px; }
+.kpcard .row { flex-wrap: wrap; gap: 6px; }
+.kpcard select { min-width: 0; flex: 1 1 220px; }
+.kpcard .ok { color: #5fd97a; }
+.kpcard .bad { color: #ff7a7a; }
+.inmap .kpkey { font-size: 15px; }
+/* Handy: Zuordnungen untereinander statt breiter Tabelle (sonst sind Funktion, ▶ und ✕ abgeschnitten) */
+@media (max-width: 640px) {
+  .inmap thead { display: none; }
+  .inmap tbody tr[data-i] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto; gap: 6px 8px; align-items: center; padding: 8px 0; border-bottom: 1px solid #151922; }
+  .inmap tbody tr[data-i] td { display: block; padding: 0; border: 0; min-width: 0; }
+  .inmap tbody tr[data-i] td:nth-child(1) { grid-column: 1 / 3; grid-row: 1; white-space: normal; }
+  .inmap tbody tr[data-i] td:nth-child(4) { grid-column: 3; grid-row: 1; justify-self: end; }
+  .inmap tbody tr[data-i] td:nth-child(2) { grid-column: 1; grid-row: 2; }
+  .inmap tbody tr[data-i] td:nth-child(3) { grid-column: 2 / 4; grid-row: 2; }
+  .inmap tbody tr[data-i] select { width: 100%; max-width: none; box-sizing: border-box; }
+}

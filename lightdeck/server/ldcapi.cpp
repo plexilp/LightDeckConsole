@@ -158,6 +158,10 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(&m_updateTimer, &QTimer::timeout, this, &LdcApi::checkForUpdate);
     m_updateTimer.start();
     QTimer::singleShot(60 * 1000, this, &LdcApi::checkForUpdate);
+    // Numpad: gewähltes Gerät alle 2 s suchen bzw. nach dem Einstecken übernehmen (LDC_KEYPAD_TICK_MS für Tests)
+    m_keypadTimer.setInterval(qEnvironmentVariableIsSet("LDC_KEYPAD_TICK_MS") ? qEnvironmentVariableIntValue("LDC_KEYPAD_TICK_MS") : 2000);
+    connect(&m_keypadTimer, &QTimer::timeout, this, &LdcApi::keypadTick);
+    m_keypadTimer.start();
 
     m_flushTimer.setInterval(LDC_FLUSH_MS);
     m_flushTimer.setSingleShot(true);
@@ -166,6 +170,7 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
 
 LdcApi::~LdcApi()
 {
+    keypadClose();   // Numpad wieder für den Desktop freigeben
     delete m_levels;
 }
 
@@ -526,7 +531,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
         { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
-        { "io.get", Technician }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
+        { "io.get", Technician }, { "keypad.get", Technician }, { "keypad.set", Admin }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin }, { "library.definition.update", Admin }, { "library.definition.undo", Admin }, { "library.definition.delete", Admin },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician }, { "project.live.set", Operator },
@@ -552,7 +557,7 @@ QStringList LdcApi::methodNames() const
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
-                        "io.get", "io.status", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
+                        "io.get", "io.status", "keypad.get", "keypad.set", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store", "library.definition.update", "library.definition.undo", "library.definition.delete",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
@@ -575,7 +580,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "audio.levels", "system.update" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "keypad.state", "audio.levels", "system.update" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -1006,6 +1011,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchMatrix(method, params, errCode, errMsg);
     if (method.startsWith("io.") || method == "input.simulate")
         return dispatchIo(method, params, errCode, errMsg);
+    if (method.startsWith("keypad."))
+        return dispatchKeypad(method, params, errCode, errMsg);
     if (method.startsWith("health."))
         return dispatchHealth(method, params, errCode, errMsg);
     if (method.startsWith("presentation.") || method.startsWith("planner."))
@@ -1972,8 +1979,8 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
     {
         // Eingang auslösen wie von einem Gerät (zum Ausprobieren einer Zuordnung und für Tests)
         const int u = params.value("universe").toInt(0), ch = params.value("channel").toInt(0), v = params.value("value").toInt(-1);
-        if (u < 1 || ch < 1 || ch > 512 || v < 0 || v > 255)
-            return fail("invalid", "\"universe\" ab 1, \"channel\" 1–512 und \"value\" 0–255 angeben");
+        if (u < 0 || ch < 1 || ch > 512 || v < 0 || v > 255)   // Universe 0 = Numpad (Kanal = Tastencode)
+            return fail("invalid", "\"universe\" ab 0 (0 = Numpad), \"channel\" 1–512 und \"value\" 0–255 angeben");
         handleInput(u, ch, v);
         return QJsonObject{ { "universe", u }, { "channel", ch }, { "value", v } };
     }

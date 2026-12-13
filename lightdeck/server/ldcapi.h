@@ -184,6 +184,7 @@ private:
     /** Gerät ersetzen (anderer Gerätetyp, Szenen umgerechnet) und rückgängig machen – ldcapi_replace.cpp */
     QJsonValue dispatchReplace(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchLibrary(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonValue dispatchKeypad(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< Numpad exklusiv
     QJsonValue dispatchPatterns(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< gemalte RGB-Muster
     QJsonArray fixImportModes(QByteArray &xml, const QHash<QString, QString> &embedded);   ///< Hochladen: gleichwertige Modi zuordnen
     bool addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName);
@@ -275,6 +276,16 @@ private:
     void handleInput(int universe, int channel, int value);
     QHash<QString, int> m_feedbackLast;       ///< "Universe:Kanal" → zuletzt gesendete Rückmeldung
     void sendInputFeedback();
+    // Numpad/Tastatur exklusiv für LightDeck (ldcapi_keypad.cpp): Tasten kommen als Eingang „Universe 0“, Kanal = Tastencode
+    QTimer m_keypadTimer;
+    int m_keypadFd = -1;
+    QString m_keypadPath, m_keypadName, m_keypadError;
+    QPointer<QObject> m_keypadNotifier;
+    void keypadTick();
+    void keypadClose(const QString &error = QString());
+    void keypadRead();
+    QJsonArray keypadDevices() const;
+    QJsonObject keypadState() const;
     // Licht nach Musik (ldcapi_audiotrigger.cpp)
     QPointer<AudioCapture> m_audioCapture;    ///< QLC+ kann die Aufnahme neu anlegen (Gerätewechsel)
     std::atomic<int> m_audioBands { 4 };   ///< wird im Aufnahme-Thread gelesen

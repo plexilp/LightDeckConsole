@@ -188,6 +188,10 @@ oben unter **„Noch nicht eingeordnet“** – aufs Raster ziehen oder „Alle 
 
 - **DMX & Eingänge:** wohin das Licht geht; **USB-DMX-Adapter** suchen und Art einstellen (z. B. Enttec Pro oder Open DMX); Art-Net/sACN über ⚙.
 - **Tasten & Regler:** MIDI-Controller oder Taster anlernen und auf Szenen, Ablauf „Weiter“, Master oder Blackout legen – wirkt auch ohne offenen Browser.
+- **⌨ Numpad nur für LightDeck** (Linux/Raspberry Pi, oben in „Tasten & Regler“): ein USB- oder Funk-Numpad auswählen – dann gehört es ganz
+  LightDeck und tippt **nirgends mehr hinein** (auch nicht am Bildschirm des Pi). Die Tasten belegst du wie bei einem Controller
+  (＋ Zuordnung, Taste drücken) oder per **Vorbelegung**: Enter = Ablauf weiter, − = zurück, 0 = alles aus, Komma = Blackout, 1–9 = Szenen an/aus.
+  Abziehen und wieder einstecken geht jederzeit; „– kein Numpad –“ gibt es wieder frei.
 - **Mischpult:** alle DMX-Adressen als Regler, zeigt die Ausgabe von QLC+ (welche Lampe reagiert?), gesetzte Werte „Als Szene …“ speichern.
 
 ## Raum (ab Techniker)

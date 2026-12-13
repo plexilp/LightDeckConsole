@@ -791,6 +791,52 @@ await step('Externe Eingänge (MIDI/Taster): Zuordnungen im Projekt, Umschalten,
   await a.call('project.extra.set', { key: 'inputs', value: null });
 });
 
+await step('Numpad exklusiv: Geräte auflisten, wählen, Tasten wirken als Eingang (Universe 0), abwählen', async () => {
+  const g = (await a.call('keypad.get')).result;
+  assert.strictEqual(typeof g.supported, 'boolean');
+  assert.ok(Array.isArray(g.devices));
+  assert.strictEqual((await a.call('keypad.set', {})).error.code, 'invalid');
+  // Taste per Simulation (auch ohne Gerät): Universe 0 = Numpad, Kanal = Tastencode (79 = Ziffernblock 1)
+  await a.call('project.extra.set', { key: 'inputs', value: [{ universe: 0, channel: 79, action: 'toggle', function: 0 }] });
+  const running = async () => (await a.call('function.get', { id: 0 })).result.running;
+  await a.call('function.stopAll'); await sleep(200);
+  await a.call('input.simulate', { universe: 0, channel: 79, value: 255 }); await sleep(200);
+  assert.strictEqual(await running(), true, 'Numpad-Taste (simuliert) schaltet an');
+  await a.call('input.simulate', { universe: 0, channel: 79, value: 0 });
+  await a.call('function.stopAll'); await sleep(200);
+  if (!process.env.LDC_KEYPAD_DIR || !g.supported) { console.log('    (kein Ersatz-Numpad eingerichtet – Gerätetest übersprungen)'); await a.call('project.extra.set', { key: 'inputs', value: null }); return; }
+  // Geräteliste: Numpad und Tastatur, nicht die Ein/Aus-Taste
+  assert.deepStrictEqual(g.devices.map((d) => [d.name, d.keypad, d.letters]), [['Test Numpad', true, false], ['Test Tastatur', false, true]]);
+  const np = g.devices[0];
+  assert.strictEqual(np.id, 'usb-Test_Numpad-event-kbd', 'stabiler Name aus by-id');
+  assert.strictEqual(g.devices[1].id, 'name:Test Tastatur|', 'ohne by-id: Name');
+  await a.call('subscribe', { topics: ['input'] });
+  const s = (await a.call('keypad.set', { device: np.id })).result;
+  assert.deepStrictEqual([s.selected, s.active, s.name, s.error], [np.id, true, 'Test Numpad', '']);
+  assert.ok(await a.until((e) => e.event === 'keypad.state' && e.data.active), 'Ereignis keypad.state');
+  // Tastendruck wie vom Gerät: struct input_event (64 Bit: 16 Byte Zeit, Typ, Code, Wert)
+  const { openSync, writeSync, closeSync } = await import('node:fs');
+  const ev = (type, code, value) => { const b = Buffer.alloc(24); b.writeUInt16LE(type, 16); b.writeUInt16LE(code, 18); b.writeInt32LE(value, 20); return b; };
+  const fd = openSync(process.env.LDC_KEYPAD_DIR + '/event7', 'w');
+  writeSync(fd, Buffer.concat([ev(4, 4, 458841), ev(1, 79, 1), ev(0, 0, 0)]));   // MSC_SCAN, Taste gedrückt, SYN
+  assert.ok(await a.until((e) => e.event === 'input.value' && e.data.universe === 0 && e.data.channel === 79 && e.data.value === 255), 'Taste als Eingang');
+  await sleep(200);
+  assert.strictEqual(await running(), true, 'Numpad-Taste schaltet an');
+  writeSync(fd, Buffer.concat([ev(1, 79, 2), ev(1, 79, 0), ev(0, 0, 0)]));   // gehalten (Wiederholung) und losgelassen
+  await sleep(200);
+  assert.strictEqual(await running(), true, 'Wiederholung zählt nicht als neuer Druck');
+  writeSync(fd, Buffer.concat([ev(1, 79, 1), ev(0, 0, 0), ev(1, 79, 0)]));
+  await sleep(300);
+  assert.strictEqual(await running(), false, 'nochmal drücken: aus');
+  closeSync(fd);
+  // Anderes Gerät, das nicht steckt
+  const off = (await a.call('keypad.set', { device: 'usb-Gibts_nicht-event-kbd' })).result;
+  assert.deepStrictEqual([off.active, off.error], [false, 'Gerät nicht angeschlossen']);
+  const none = (await a.call('keypad.set', { device: '' })).result;
+  assert.deepStrictEqual([none.selected, none.active], ['', false]);
+  await a.call('project.extra.set', { key: 'inputs', value: null });
+});
+
 await step('Show (Zeitleiste): anlegen, Spuren setzen, läuft zeitgenau in QLC+, Prüfungen', async () => {
   const sh = (await a.call('show.create', { name: 'Show Test' })).result;
   assert.deepStrictEqual([sh.name, sh.tracks.length, sh.tracks[0].items.length], ['Show Test', 1, 0]);

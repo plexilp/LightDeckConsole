@@ -63,6 +63,7 @@ jobs:
           export LDC_HEALTH_TICK_MS=300     # Betriebsstunden/Warnungen alle 0,3 s
           # Update-Test: Ersatz für GitHub/Portainer startet der API-Test auf Port 9988
           export LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook LDC_UPDATE_TEST_PORT=9988
+          LDC_KEYPAD_DIR=/tmp/keypad; . lightdeck/tests/fake-keypad.sh   # Ersatz-Numpad (FIFO) für den Numpad-Test
           mkdir -p "$XDG_RUNTIME_DIR" && chmod 700 "$XDG_RUNTIME_DIR"
           lightdeck-console-headless > /tmp/qlc.log 2>&1 &   # Startskript aus dem Paket (setzt offscreen usw.)
           for i in $(seq 1 90); do curl -sf http://127.0.0.1:9999/app/ > /tmp/app.html && break; sleep 1; done

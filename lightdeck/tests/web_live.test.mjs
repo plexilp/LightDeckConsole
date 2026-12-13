@@ -1867,6 +1867,20 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   dialogAnswer = {};
   await clickNow('#ioInputs tr[data-key="1:7"] [data-del]');
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'inputs' }).then((r) => !r.value), { timeout: T(5000), polling: 300 });
+  // Numpad: Karte zum Wählen des Geräts (Linux), Taste lernen (Universe 0 = Numpad), Vorbelegung
+  if ((await page.evaluate(() => window.ldc.api.call('keypad.get'))).supported) {
+    await page.waitForSelector('#ioInputs [data-kp]:not([hidden]) [data-kpdev]', { timeout: T(5000) });
+    await sleep(500);   // ▶ oben lässt die Taste 1:7 erst nach 300 ms los – sonst lernt „＋ Zuordnung“ dieses Loslassen
+    await page.click('#ioInputs [data-learn]');
+    await page.evaluate(() => window.ldc.api.call('input.simulate', { universe: 0, channel: 96, value: 255 }));
+    await page.waitForSelector('#ioInputs tr[data-key="0:96"] .kpkey', { timeout: T(5000) });
+    assert.match(await page.$eval('#ioInputs tr[data-key="0:96"] .kpkey', (e) => e.textContent), /Enter/);
+    await page.evaluate(() => window.ldc.api.call('input.simulate', { universe: 0, channel: 96, value: 0 }));
+    await clickNow('#ioInputs [data-kpdefault]');
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'inputs' }).then((r) => r.value?.some((m) => m.universe === 0 && m.channel === 82 && m.action === 'stopAll')
+      && r.value.filter((m) => m.universe === 0 && m.channel === 96).length === 1), { timeout: T(5000), polling: 300 });
+    await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'inputs', value: null }));
+  }
   // das neue (letzte) Universe wieder entfernen
   dialogAnswer = { confirm: true };
   await clickRetry(`#ioRows tr[data-u="${n + 1}"] .unirm`);

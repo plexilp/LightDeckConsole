@@ -13,6 +13,7 @@ mkdir -p "$H/.qlcplus/rgbscripts" && cp resources/rgbscripts/*.js "$H/.qlcplus/r
 mkdir -p "$H/.qlcplus/modifierstemplates" && cp resources/modifierstemplates/*.qxmt "$H/.qlcplus/modifierstemplates/"   # Kennlinien
 # Update-Test: build.json einer „alten“ Fassung, Ersatz-Server für GitHub/Portainer startet der Test auf Port 9988
 [ -f lightdeck/web/build.json ] || { printf '{"commit":"alt0000","date":"2026-01-01T00:00:00Z","channel":"entwicklungsstand"}\n' > lightdeck/web/build.json; RM_BUILD=1; }
+LDC_KEYPAD_DIR="$H-keypad"; . lightdeck/tests/fake-keypad.sh   # Ersatz-Numpad (FIFO)
 LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook \
 LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin LDC_AUTOSAVE_TICK_MS=500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300 sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
 for i in $(seq 1 60); do
