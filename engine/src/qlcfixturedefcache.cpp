@@ -192,6 +192,19 @@ bool QLCFixtureDefCache::reloadFixtureDef(QLCFixtureDef *fixtureDef)
     return true;
 }
 
+// LightDeck Console: Definition tauschen/entfernen, ohne die alte zu löschen (s. Header)
+bool QLCFixtureDefCache::exchangeFixtureDef(QLCFixtureDef *oldDef, QLCFixtureDef *newDef)
+{
+    const int idx = m_defs.indexOf(oldDef);
+    if (idx == -1)
+        return false;
+    if (newDef != NULL)
+        m_defs[idx] = newDef;
+    else
+        m_defs.removeAt(idx);
+    return true;
+}
+
 bool QLCFixtureDefCache::reloadOrAddFixtureDef(QLCFixtureDef *fixtureDef)
 {
     // Check existing definitions first.

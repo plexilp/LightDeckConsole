@@ -8,6 +8,9 @@
 import { colorPalettes } from './palettes.js';
 import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 import { rememberColor } from './colorpop.js';
+// Symbole als SVG: ⏸/⏭ fehlen in den Schriften vieler Geräte (z. B. Raspberry Pi) und blieben dort leer
+const ICON_PAUSE = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg>';
+const ICON_SKIP = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M1 2l6 6-6 6zM7 2l6 6-6 6zM13 2h2v12h-2z"/></svg>';
 
 export const WIDGET_TYPES = {
   solo: { label: 'Solo-Gruppe', hint: 'mehrere Szenen – immer nur eine an (wie ein Solo-Rahmen)', size: 'w' },
@@ -50,7 +53,7 @@ export function normalizeWidget(it) {
   if (it.type === 'master' || it.type === 'audio' || it.type === 'stage') return base;
   if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
   if (it.type === 'matrix') return { ...base, fn: String(it.fn || '') };
-  if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}) };   // steps: Schrittliste im Element
+  if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}), ...(it.pick ? { pick: true } : {}) };   // pick: Ablauf per Auswahl wechselbar   // steps: Schrittliste im Element
   if (it.type === 'tempo') return { ...base, fns: ids(it.fns), bpm: Math.round(Math.max(1, Math.min(1200, Number(it.bpm) || 120)) * 10) / 10 };
   if (it.type === 'clock') return { ...base, mode: ['time', 'stopwatch', 'countdown'].includes(it.mode) ? it.mode : 'time', minutes: Math.max(1, Math.min(600, Number(it.minutes) || 5)) };
   return null;
@@ -166,6 +169,10 @@ export function mountWidgets(ctx) {
   const taps = new Map();           // Element-ID → Zeitpunkte der letzten Taps
 
   const fn = (id) => ctx.fnById(id);
+  // Ablauf-Element mit Auswahl („pick“): jedes Gerät merkt sich seinen Ablauf (das Layout bleibt unverändert)
+  const PICK_PREF = 'ldc.cuepick.';
+  const pickedFn = (it) => { const id = localStorage.getItem(PICK_PREF + it.id); return id && fn(id) ? id : it.fn; };
+  const fnOf = (it) => fn(it.type === 'cue' && it.pick ? pickedFn(it) : it.fn);
   const title = (it, f) => esc(it.label || f?.name || WIDGET_TYPES[it.type].label);
   const fmt = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0'); };
@@ -191,7 +198,7 @@ export function mountWidgets(ctx) {
         <div class="wpresets">${it.presets.map((q, i) => `<button class="wmini" data-xypre="${i}" title="Position ${esc(q.name)}">${esc(q.name)}</button>`).join('')}<button class="wmini" data-xysave title="aktuelle Position merken">＋</button></div></div>`;
     }
     if (it.type === 'matrix') {
-      const f = fn(it.fn);
+      const f = fnOf(it);
       return `<div class="pad widget wmatrix ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('RGB-Muster', title(it, f), '<span class="state"></span>')}
         <div class="mxbar" aria-hidden="true"></div>
         <div class="wrow"><button class="wbtn mxplay" data-mxplay>▶ Start</button><select data-mxalgo aria-label="Muster"></select></div>
@@ -200,13 +207,15 @@ export function mountWidgets(ctx) {
         <label class="wlevel">Hell <input type="range" min="0" max="100" data-mxlevel></label></div>`;
     }
     if (it.type === 'cue') {
-      const f = fn(it.fn);
-      return `<div class="pad widget wcue ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', title(it, f), it.steps ? '<button class="wmini" data-cueedit title="Schritte bearbeiten (umordnen, Notiz, entfernen)">✎</button>' : '')}
+      const f = fnOf(it);
+      const name = it.pick ? `<select class="wcuepick" data-cuepick aria-label="Ablauf wählen">${st.show.functions.filter((x) => x.type === 'chaser' || x.type === 'sequence')
+        .map((x) => `<option value="${esc(x.id)}" ${x.id === f?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : title(it, f);
+      return `<div class="pad widget wcue ${it.size}${it.pick ? ' wcuehaspick' : ''}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', name, it.steps ? '<button class="wmini" data-cueedit title="Schritte bearbeiten (umordnen, Notiz, entfernen)">✎</button>' : '')}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
-        <div class="wcuepaused" hidden>⏸ Angehalten</div>
+        <div class="wcuepaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> Angehalten</div>
         <div class="wcuetimer" hidden><span class="bar"><i></i></span><span class="t"></span></div>
         ${it.steps ? '<ol class="wcuesteps" data-cuesteps aria-label="Schritte – antippen springt dorthin"></ol>' : ''}
-        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn wpause" data-cue="pause" aria-label="Pause" title="Anhalten / fortsetzen">⏸</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
+        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go">Weiter ▶</button><button class="wbtn wpause" data-cue="pause" aria-label="Pause" title="Anhalten / fortsetzen">${ICON_PAUSE}</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
     }
     if (it.type === 'tempo') {
       const names = it.fns.map((id) => fn(id)?.name).filter(Boolean);
@@ -259,7 +268,7 @@ export function mountWidgets(ctx) {
       const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"]`); if (!el) continue;
       if (it.type === 'solo') for (const b of el.querySelectorAll('[data-solo]')) { const f = fn(b.dataset.solo); b.classList.toggle('on', !!(f && st.running[f.qlcFid])); }
       if (it.type === 'matrix') {
-        const f = fn(it.fn); if (!f) continue;
+        const f = fnOf(it); if (!f) continue;
         const on = !!st.running[f.qlcFid];
         el.classList.toggle('on', on); el.querySelector('[data-mxplay]').textContent = on ? '■ Stopp' : '▶ Start';
         const m = matrixCache.get(f.qlcFid);
@@ -269,7 +278,7 @@ export function mountWidgets(ctx) {
         if (!sel.options.length) fillAlgos(sel, f.qlcFid);
       }
       if (it.type === 'cue') {
-        const f = fn(it.fn); if (!f) continue;
+        const f = fnOf(it); if (!f) continue;
         const c = cueCache.get(f.qlcFid);
         if (!c) { loadCue(f.qlcFid).then(() => update()); continue; }
         const cur = c.running && c.step >= 0 ? c.steps?.[c.step] : null;
@@ -292,9 +301,12 @@ export function mountWidgets(ctx) {
             list.innerHTML = (c.steps || []).map((x, i) => editing
               ? `<li class="ed ${i === curIdx ? 'cur' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b><input data-cuenote="${i}" value="${esc(x.note || '')}" placeholder="Notiz" maxlength="200" aria-label="Notiz Schritt ${i + 1}"></span>
                 <span class="cueedbtns"><button class="wbtn" data-cuemv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Schritt ${i + 1} nach oben">▲</button><button class="wbtn" data-cuemv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Schritt ${i + 1} nach unten">▼</button><button class="wbtn" data-cuerm="${i}" aria-label="Schritt ${i + 1} entfernen">✕</button></span></li>`
-              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${i === nextIdx && c.running && i < n - 1 ? '<button class="wbtn wskip" data-cueskip title="Diesen Schritt überspringen">⏭</button>' : ''}</li>`).join('');
+              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${i === nextIdx && c.running && i < n - 1 ? '<button class="wbtn wskip" data-cueskip title="Diesen Schritt überspringen">' + ICON_SKIP + '</button>' : ''}</li>`).join('');
             const li = list.querySelector('li.cur') || list.querySelector('li.next');
             if (li && (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = Math.max(0, li.offsetTop - list.clientHeight / 3);
+            // nächster Schritt (mit „Überspringen“) ganz sichtbar – auf kleinen Bildschirmen (Pi) wichtiger als Platz über dem aktuellen
+            const nx = list.querySelector('li.next');
+            if (nx && nx.offsetTop + nx.offsetHeight > list.scrollTop + list.clientHeight) list.scrollTop = nx.offsetTop + nx.offsetHeight - list.clientHeight + 2;   /* +2: Rand/Rundung */
           }
         }
       }
@@ -379,7 +391,7 @@ export function mountWidgets(ctx) {
   const cueEditing = new Set();
   document.addEventListener('change', async (e) => {
     const inp = e.target.closest?.('.widget.wcue [data-cuenote]'); if (!inp) return;
-    const el = inp.closest('.widget'), it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item), f = it && fn(it.fn); if (!f) return;
+    const el = inp.closest('.widget'), it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item), f = it && fnOf(it); if (!f) return;
     const c = cueCache.get(f.qlcFid); if (!c?.steps) return;
     const steps = c.steps.map((x, i) => ({ function: x.function, note: i === Number(inp.dataset.cuenote) ? inp.value.trim() : (x.note || ''), fadeIn: x.fadeIn, fadeOut: x.fadeOut, hold: x.hold >= 4294967294 ? null : x.hold }));
     try { await api.call('chaser.steps.set', { id: f.qlcFid, steps }); await loadCue(f.qlcFid); update(); } catch (err) { banner(err.message, 'bad'); }
@@ -392,16 +404,16 @@ export function mountWidgets(ctx) {
     el.classList.toggle('cuepaused', paused);
     const badge = el.querySelector('.wcuepaused'); if (badge) badge.hidden = !paused;
     const pb = el.querySelector('.wpause');
-    if (pb) { pb.textContent = paused ? '▶' : '⏸'; pb.disabled = !c?.running; pb.classList.toggle('paused', paused); pb.setAttribute('aria-label', paused ? 'Fortsetzen' : 'Pause'); }
+    if (pb) { pb.innerHTML = paused ? '▶' : ICON_PAUSE; pb.disabled = !c?.running; pb.classList.toggle('paused', paused); pb.setAttribute('aria-label', paused ? 'Fortsetzen' : 'Pause'); }
     box.hidden = left === null; if (left === null) return;
     const total = (Number(step.fadeIn) || 0) + Number(step.hold);
     box.querySelector('.bar i').style.width = (total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0) + '%';
-    box.querySelector('.t').textContent = (c.paused ? '⏸ ' : '') + fmtRemaining(left);
+    box.querySelector('.t').textContent = (c.paused ? '‖ ' : '') + fmtRemaining(left);
     box.classList.toggle('paused', !!c.paused);
   }
   setInterval(() => {
     for (const it of (ctx.curPage()?.items || []).filter((x) => x.type === 'cue')) {
-      const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"]`), f = fn(it.fn);
+      const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"]`), f = fnOf(it);
       if (el && f) tickCue(el, cueCache.get(f.qlcFid));
     }
   }, 250);
@@ -444,7 +456,7 @@ export function mountWidgets(ctx) {
         xyDrag = { it, area }; area.setPointerCapture?.(e.pointerId); xyMove(e); ctx.wake?.(); return;
       }
       if (it.type === 'matrix') {
-        const f = fn(it.fn); if (!f || !need()) return;
+        const f = fnOf(it); if (!f || !need()) return;
         if (t.closest('[data-mxplay]')) { await start(f, !st.running[f.qlcFid]); update(); return; }
         if (t.closest('[data-mxclear]')) {   // optionale Farbe (2, 3 …) entfernen
           const m = matrixCache.get(f.qlcFid); const slot = mxSlot.get(it.id) ?? 0;
@@ -458,7 +470,7 @@ export function mountWidgets(ctx) {
         return;
       }
       if (it.type === 'cue') {
-        const f0 = fn(it.fn);
+        const f0 = fnOf(it);
         if (t.closest('[data-cuenote]')) return;   // Notiz tippen, nicht springen
         if (t.closest('[data-cueedit]')) {
           if (!ctx.canSetup?.()) { ctx.askLogin(); return; }
@@ -488,7 +500,7 @@ export function mountWidgets(ctx) {
           if (c) { const old = cueCache.get(f0.qlcFid); cueCache.set(f0.qlcFid, { ...(old || {}), ...c }); }
           await loadCue(f0.qlcFid); update(); return;
         }
-        const a = t.closest('[data-cue]')?.dataset.cue; const f = fn(it.fn); if (!a || !f || !need()) return;
+        const a = t.closest('[data-cue]')?.dataset.cue; const f = fnOf(it); if (!a || !f || !need()) return;
         // Pause: ausdrücklich anhalten bzw. fortsetzen (nach dem angezeigten Zustand) statt umschalten – ein doppelter Tipp schaltet nicht hin und her
         const c = await api.call('cue.' + a, { id: f.qlcFid, ...(a === 'pause' ? { on: !cueCache.get(f.qlcFid)?.paused } : {}) });
         if (c) { const old = cueCache.get(f.qlcFid); cueCache.set(f.qlcFid, { ...(old || {}), ...c }); }
@@ -535,10 +547,17 @@ export function mountWidgets(ctx) {
     if (!ids.length) { banner('Mit dem Tempo ist nichts verknüpft (✎ Bearbeiten).', 'bad'); return; }
     await api.call('function.tempo.set', { ids, ms: Math.round(60000 / bpmOf(it)) });
   }
+  // Ablauf-Element: anderen Ablauf gewählt (nur dieses Gerät, das Layout bleibt) – neu zeichnen und Stand holen
+  document.addEventListener('change', (e) => {
+    if (!e.target.matches?.('[data-cuepick]')) return;
+    const el = e.target.closest('.widget'); if (!el) return;
+    localStorage.setItem(PICK_PREF + el.dataset.item, e.target.value);
+    ctx.buildPads();
+  });
   // Auswahl und Regler im RGB-Muster (change/input statt pointerdown)
   document.addEventListener('change', async (e) => {
     const el = e.target.closest?.('.widget.wmatrix'); if (!el) return;
-    const it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item); const f = it && fn(it.fn); if (!f || !need()) return;
+    const it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item); const f = it && fnOf(it); if (!f || !need()) return;
     try {
       if (e.target.matches('[data-mxalgo]')) { matrixCache.set(f.qlcFid, await api.call('matrix.update', { id: f.qlcFid, algorithm: e.target.value })); update(); }
       if (e.target.matches('[data-mxcustom]')) await setMxColor(it, f, e.target.value.toLowerCase());
@@ -547,7 +566,7 @@ export function mountWidgets(ctx) {
   let lvTimer = null;
   document.addEventListener('input', (e) => {
     if (!e.target.matches?.('.widget.wmatrix [data-mxlevel]')) return;
-    const el = e.target.closest('.widget'); const it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item); const f = it && fn(it.fn);
+    const el = e.target.closest('.widget'); const it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item); const f = it && fnOf(it);
     if (!f || !ctx.canOperate()) return;
     st.intensity[f.qlcFid] = e.target.value / 100;
     clearTimeout(lvTimer);
@@ -665,7 +684,8 @@ export function mountWidgets(ctx) {
       <p class="small muted">oder Gruppen:</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
     if (it.type === 'matrix') body += `<label>RGB-Muster <select data-wf="fn">${opt(['matrix']) || '<option value="">(keins im Projekt – erst unter Einrichten anlegen)</option>'}</select></label>`;
     if (it.type === 'cue') body += `<label>Ablauf <select data-wf="fn">${opt(['chaser', 'sequence']) || '<option value="">(keiner im Projekt)</option>'}</select></label>
-      <label class="chk"><input type="checkbox" data-wsteps ${it.steps ? 'checked' : ''}> Schritte anzeigen – zum Durchscrollen, Antippen springt zum Schritt</label>`;
+      <label class="chk"><input type="checkbox" data-wsteps ${it.steps ? 'checked' : ''}> Schritte anzeigen – zum Durchscrollen, Antippen springt zum Schritt</label>
+      <label class="chk"><input type="checkbox" data-wpick ${it.pick ? 'checked' : ''}> Ablauf per Auswahl wechseln – oben im Element ein Dropdown mit allen Abläufen (jedes Gerät merkt sich seine Wahl)</label>`;
     if (it.type === 'tempo') body += `<p class="small muted">Abläufe, RGB-Muster und Bewegungen, die im Takt laufen sollen (ein Schritt = ein Schlag, eine Bewegung = 4 Schläge; Schritte „bis Weiter“ bleiben):</p>
       <div class="pick">${checks(st.show.functions.filter((f) => TEMPO_TYPES.includes(f.type)), it.fns, 'data-wfns')}</div>
       <label>BPM <input type="number" data-wf="bpm" min="5" max="1200" step="0.1" value="${it.bpm}"></label>`;
@@ -689,7 +709,10 @@ export function mountWidgets(ctx) {
     if (sizeEl && sizeEl.value !== edit.size) ctx.clearSpan?.(edit.id);   // Größe im Dialog gewählt: gilt statt der gezogenen
     for (const el of box.querySelectorAll('[data-wf]')) edit[el.dataset.wf] = el.type === 'number' ? (el.value === '' ? undefined : Number(el.value)) : el.value;
     if (edit.type === 'solo') edit.fns = [...soloDraft];
-    if (edit.type === 'cue') { if (box.querySelector('[data-wsteps]')?.checked) edit.steps = true; else delete edit.steps; }
+    if (edit.type === 'cue') {
+      if (box.querySelector('[data-wsteps]')?.checked) edit.steps = true; else delete edit.steps;
+      if (box.querySelector('[data-wpick]')?.checked) edit.pick = true; else delete edit.pick;
+    }
     else if (edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
     if (edit.type === 'xy') {
       edit.fixtures = [...box.querySelectorAll('[data-wfx]:checked')].map((i) => i.value); edit.groups = [...box.querySelectorAll('[data-wgr]:checked')].map((i) => i.value);

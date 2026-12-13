@@ -80,7 +80,7 @@ export function mountCue(ctx) {
     // Pause immer neben Weiter/Stopp (auch bei Schritten „bis Weiter“), solange der Ablauf läuft
     const pb = $('#cuePause');
     pb.disabled = !cue?.running;
-    pb.innerHTML = paused ? '▶<span class="lbl"> Fortsetzen</span>' : '⏸<span class="lbl"> Pause</span>';
+    pb.innerHTML = paused ? '▶<span class="lbl"> Fortsetzen</span>' : '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg><span class="lbl"> Pause</span>';
     pb.setAttribute('aria-label', paused ? 'Fortsetzen' : 'Pause');
     pb.classList.toggle('paused', paused);
     const step = cue && cue.running ? stepAt(cue.step) : null;

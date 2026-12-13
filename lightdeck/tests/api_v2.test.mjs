@@ -1595,6 +1595,63 @@ await step('Gerät ersetzen: Generic RGBW → Modell mit Dimmer (Szenen umgerech
   for (const id of gp) await a.call('fixture.remove', { id });
 });
 
+await step('Eigene Gerätetypen: ändern (Lampen und Szenen ziehen mit), Modus umbenennen, Rückgängig, Standard geschützt, löschen', async () => {
+  const qxf = (modes) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator><Name>LightDeck Console</Name><Version>1</Version><Author>Test</Author></Creator>
+ <Manufacturer>LdcTest</Manufacturer>
+ <Model>Par Edit</Model>
+ <Type>Color Changer</Type>
+ <Channel Name="Rot" Preset="IntensityRed"/>
+ <Channel Name="Grün" Preset="IntensityGreen"/>
+ <Channel Name="Blau" Preset="IntensityBlue"/>
+ <Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>
+${modes.map(([name, chs]) => ` <Mode Name="${name}">\n${chs.map((c, i) => `  <Channel Number="${i}">${c}</Channel>`).join('\n')}\n </Mode>`).join('\n')}
+</FixtureDefinition>
+`;
+  const M = 'LdcTest', MO = 'Par Edit';
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Par-Edit.qxf', xml: qxf([['4 Kanal', ['Rot', 'Grün', 'Blau', 'Dimmer']]]) })).result.stored);
+  const fx = (await a.call('fixture.add', { manufacturer: M, model: MO, mode: '4 Kanal', name: 'Eigen', universe: 1, address: 480 })).result.fixtures[0];
+  const sc = (await a.call('scene.create', { name: 'Eigen-Szene', values: [10, 20, 30, 40].map((v, c) => ({ fixture: fx.id, channel: c, value: v })) })).result;
+  const vals = async () => (await a.call('scene.get', { id: sc.id })).result.values.filter((v) => v.fixture === fx.id).map((v) => [v.channel, v.value]);
+  // Dimmer nach vorn, zweiter Modus dazu
+  const v2 = qxf([['4 Kanal', ['Dimmer', 'Rot', 'Grün', 'Blau']], ['3 Kanal', ['Rot', 'Grün', 'Blau']]]);
+  const dry = (await a.call('library.definition.update', { manufacturer: M, model: MO, xml: v2, dryRun: true })).result;
+  assert.deepStrictEqual(dry.fixtures.map((f) => [f.id, f.mode, f.toMode]), [[fx.id, '4 Kanal', '4 Kanal']]);
+  assert.deepStrictEqual(dry.missing, []);
+  assert.deepStrictEqual(await vals(), [[0, 10], [1, 20], [2, 30], [3, 40]], 'Vorschau ändert nichts');
+  const up = (await a.call('library.definition.update', { manufacturer: M, model: MO, xml: v2 })).result;
+  assert.ok(up.updated && up.fixtures.includes(fx.id) && up.canUndo, JSON.stringify(up));
+  assert.deepStrictEqual(await vals(), [[0, 40], [1, 10], [2, 20], [3, 30]], 'Werte wandern mit ihrem Kanal');
+  assert.deepStrictEqual((await a.call('library.modes', { manufacturer: M, model: MO })).result.modes.map((m) => m.name), ['4 Kanal', '3 Kanal']);
+  // Modus umbenennen: ohne Angabe fehlt er für die Lampe, mit „modes“ geht es
+  const v3 = qxf([['Vier', ['Dimmer', 'Rot', 'Grün', 'Blau']]]);
+  assert.deepStrictEqual((await a.call('library.definition.update', { manufacturer: M, model: MO, xml: v3, dryRun: true })).result.missing.map((x) => x.id), [fx.id]);
+  assert.strictEqual((await a.call('library.definition.update', { manufacturer: M, model: MO, xml: v3 })).error.code, 'invalid');
+  assert.ok((await a.call('library.definition.update', { manufacturer: M, model: MO, xml: v3, modes: { '4 Kanal': 'Vier' } })).result.updated);
+  assert.strictEqual((await a.call('fixture.list')).result.find((f) => f.id === fx.id).mode, 'Vier');
+  // Rückgängig: vorige Fassung
+  assert.ok((await a.call('library.definition.undo', { manufacturer: M, model: MO, modes: {} })).error, 'ohne Modus-Zuordnung kein Rückgängig (Lampe steht auf „Vier“)');
+  assert.ok((await a.call('library.definition.undo', { manufacturer: M, model: MO, modes: { Vier: '4 Kanal' } })).result.updated);
+  assert.strictEqual((await a.call('fixture.list')).result.find((f) => f.id === fx.id).mode, '4 Kanal');
+  assert.deepStrictEqual(await vals(), [[0, 40], [1, 10], [2, 20], [3, 30]], 'nach Rückgängig gleiche Werte');
+  assert.strictEqual((await a.call('library.definition.undo', { manufacturer: M, model: MO })).error.code, 'invalid', 'nur einmal');
+  // Hersteller/Modell ändern ist hier nicht erlaubt, kaputtes XML auch nicht
+  assert.strictEqual((await a.call('library.definition.update', { manufacturer: M, model: MO, xml: v3.replace('Par Edit', 'Anders') })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.definition.update', { manufacturer: M, model: MO, xml: '<FixtureDefinition>' })).error.code, 'invalid');
+  // Standard-Geräte sind geschützt
+  const sys = (await a.call('library.search', { q: '', limit: 500 })).result.items.find((x) => !x.user);
+  if (sys) assert.strictEqual((await a.call('library.definition.update', { ...sys, xml: v3 })).error.code, 'forbidden');
+  // Server läuft stabil weiter, Lampe benutzbar
+  assert.strictEqual((await a.call('fixture.list')).result.find((f) => f.id === fx.id).channels, 4);
+  // löschen: nur, wenn keine Lampe ihn benutzt
+  assert.strictEqual((await a.call('library.definition.delete', { manufacturer: M, model: MO })).error.code, 'invalid');
+  await a.call('function.delete', { id: sc.id }); await a.call('fixture.remove', { id: fx.id });
+  assert.ok((await a.call('library.definition.delete', { manufacturer: M, model: MO })).result.deleted);
+  assert.ok(!(await a.call('library.search', { q: 'LdcTest' })).result.items.length, 'aus der Bibliothek entfernt');
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;

@@ -129,6 +129,14 @@ public:
     bool reloadOrAddFixtureDef(QLCFixtureDef *fixtureDef);
 
     /**
+     * LightDeck Console: eine Definition im Cache gegen eine andere tauschen (oder mit $newDef = NULL entfernen),
+     * ohne die alte zu löschen – Lampen und Szenen zeigen evtl. noch auf sie. Der Aufrufer übernimmt $oldDef.
+     *
+     * @return true, wenn $oldDef im Cache war
+     */
+    bool exchangeFixtureDef(QLCFixtureDef *oldDef, QLCFixtureDef *newDef);
+
+    /**
      * Load fixture definitions from the given path. Ignores duplicates.
      * Returns true even if $fixturePath doesn't contain any fixtures,
      * if it is still accessible (and exists).

@@ -468,13 +468,14 @@ function updatePultMenu() {
   b.textContent = on ? '🖥 Vom Kiosk entfernen' : '🖥 Für den Kiosk freigeben';
   b.classList.toggle('on', on);
 }
+/** Kiosk: Auswahl der freigegebenen Layouts als Dropdown oben neben der Anmeldung (spart auf kleinen Bildschirmen eine Zeile) */
 function renderPultBar() {
-  const bar = $('#pultBar'); if (!bar) return;
+  const sel = $('#pultSel'); if (!sel) return;
   const list = pultList();
-  bar.hidden = !PULT || list.length < 2;
-  if (bar.hidden) return;
+  sel.hidden = !PULT || list.length < 2;
+  if (sel.hidden) return;
   const name = (id) => (id === AUTO_LAYOUT ? 'Alle Funktionen' : st.layouts.find((l) => l.id === id)?.name || id);
-  bar.innerHTML = list.map((id) => `<button type="button" data-pult="${esc(id)}" class="${id === st.layoutId ? 'on' : ''}">${esc(name(id))}</button>`).join('');
+  sel.innerHTML = list.map((id) => `<option value="${esc(id)}" ${id === st.layoutId ? 'selected' : ''}>▦ ${esc(name(id))}</option>`).join('');
 }
 function buildPads() {
   if (PULT) st.layoutId = pultLayout();
@@ -1353,7 +1354,7 @@ $('#pads').addEventListener('pointermove', (e) => {
 }, true);
 $('#pads').addEventListener('pointerup', (e) => {
   const rc = stageRc; stageRc = null;
-  if (!rc || e.button !== 2 || rc.moved || performance.now() - rc.t > 600) return;
+  if (!rc || e.button !== 2 || rc.moved || performance.now() - rc.t > 1500) return;
   const el = document.elementFromPoint(e.clientX, e.clientY)?.closest('.wstage');
   const it = el && itemById(el.dataset.item);
   if (it && !armed && !arrange?.touch) openCtx(it, e.clientX, e.clientY);
@@ -1452,6 +1453,7 @@ ctxMenu.addEventListener('click', async (e) => {
   if (k === 'own') { $('#tEdit')?.click(); }
 });
 // Vollbild: wo der Browser es nicht kann (iPad/iPhone), erklären, wie LightDeck als App ohne Adressleiste läuft
+$('#tReload').onclick = () => location.reload();   // falls etwas hängt: Seite frisch laden (Kiosk bleibt im Vollbild-Fenster)
 $('#tFull').onclick = async () => {
   const de = document.documentElement;
   if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
@@ -1581,9 +1583,8 @@ function showArea(area) {
   stage.resize?.();
 }
 $('#areas').addEventListener('click', (e) => { const b = e.target.closest('button[data-area]'); if (b) showArea(b.dataset.area); });
-$('#pultBar')?.addEventListener('click', (e) => {   // Pult am Pi: zwischen den freigegebenen Layouts umschalten
-  const b = e.target.closest('button[data-pult]'); if (!b) return;
-  localStorage.setItem(PULT_PREF, b.dataset.pult); st.pageId = null; buildPads();
+$('#pultSel')?.addEventListener('change', (e) => {   // Kiosk: zwischen den freigegebenen Layouts umschalten
+  localStorage.setItem(PULT_PREF, e.target.value); st.pageId = null; buildPads();
 });
 
 // ------------------------------------------------------------------ Anmeldung und Rolle
@@ -1651,6 +1652,7 @@ $('#menu').addEventListener('click', async (e) => {
     if (!l) { banner('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.', 'bad'); return; }
     connect.open(l);
   }
+  if (m === 'reload') { location.reload(); return; }
   if (m === 'connect') connect.open();
   if (m === 'log') syslog.open();
   if (m === 'first') firstSteps.open();

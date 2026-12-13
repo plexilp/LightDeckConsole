@@ -4,6 +4,7 @@ import { mountScenes } from './scenes.js';
 import { mountMatrix } from './matrix.js';
 import { mountEfx, mountCollections } from './efx.js';
 import { mountFixtureDef } from './fixturedef.js';
+import { mountDeviceTypes } from './devicetypes.js';
 import { mountPalettes } from './palettes.js';
 import { openPrint } from './print.js';
 import { mountSchedules } from './schedules.js';
@@ -117,7 +118,7 @@ export function mountSetup(ctx) {
       <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="Universe">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
       <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
       <td>${f.channels}</td>
-      <td class="nowrap"><div class="fxacts"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-chan="${f.id}" title="Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie">⚙</button><button data-repl="${f.id}" data-role="technician" title="Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet">⇄</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)">↶</button>` : ''}<button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></div></td></tr>`).join('')
+      <td class="nowrap"><div class="fxacts"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-chan="${f.id}" title="Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie">⚙</button><button data-repl="${f.id}" data-role="technician" title="Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet">⇄</button><button data-type="${f.id}" data-role="technician" title="Gerätetyp ansehen/ändern (Modi und Kanäle)">✎</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)">↶</button>` : ''}<button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></div></td></tr>`).join('')
       || '<tr><td colspan="6" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
     pgrid.set(fixtures, universes);
     $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
@@ -175,6 +176,8 @@ export function mountSetup(ctx) {
     if (ident !== undefined) { api.call('fixture.identify', { id: Number(ident) }).catch((err) => banner(err.message, 'bad')); return; }
     const chan = e.target.closest('button[data-chan]')?.dataset.chan;
     if (chan !== undefined) { openChannels(Number(chan)); return; }
+    const ty = e.target.closest('button[data-type]')?.dataset.type;
+    if (ty !== undefined) { const f = fixtures.find((x) => x.id === Number(ty)); if (f) { showSub('types'); types.select(f.manufacturer, f.model); } return; }
     const repl = e.target.closest('button[data-repl]')?.dataset.repl;
     if (repl !== undefined) { openReplace(fixtures.find((x) => x.id === Number(repl))); return; }
     const ru = e.target.closest('button[data-replundo]')?.dataset.replundo;
@@ -370,6 +373,7 @@ export function mountSetup(ctx) {
     else $('#faMsg').textContent = 'Gespeichert, aber nicht in der Bibliothek gefunden – bitte Suche nutzen.';
   });
   $('#faOwn').onclick = () => { $('#dlgFxAdd').close('cancel'); fixtureDef.open(); };
+  const types = mountDeviceTypes(ctx, { onNew: () => fixtureDef.open() });
   // Patchliste als CSV (Semikolon, UTF-8 mit BOM – öffnet direkt in Excel/LibreOffice mit Umlauten)
   $('#fxCsv').onclick = async () => {
     const list = fixtures.length ? fixtures : await api.call('fixture.list');
@@ -398,7 +402,7 @@ export function mountSetup(ctx) {
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
     $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn'; $('#setupDmx').hidden = name !== 'dmx'; $('#setupShow').hidden = name !== 'show'; $('#setupScript').hidden = name !== 'script'; $('#setupMedia').hidden = name !== 'media';
     $('#setupChaser').hidden = name !== 'chaser'; $('#setupSeq').hidden = name !== 'seq';
-    $('#setupPlanner').hidden = name !== 'planner'; $('#setupPresent').hidden = name !== 'present';
+    $('#setupPlanner').hidden = name !== 'planner'; $('#setupPresent').hidden = name !== 'present'; $('#setupTypes').hidden = name !== 'types';
     if (name !== 'dmx') dmx.hide();
     if (name !== 'io') inputs.hide();
     if (name !== 'pal') pal.hide();
@@ -413,6 +417,7 @@ export function mountSetup(ctx) {
     else if (name === 'chaser') chasers.show();
     else if (name === 'seq') seqs.show();
     else if (name === 'planner') service.showPlanner();
+    else if (name === 'types') types.show();
     else if (name === 'present') service.showPresent();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
@@ -491,11 +496,12 @@ export function mountSetup(ctx) {
   let io = null;
   const lineOptions = (kind, cur) => {
     const opts = ['<option value="">– keiner –</option>'];
-    for (const p of io.plugins) for (const l of p[kind]) {
-      const v = `${p.name}\u0000${l.line}`;
+    // Wert = Plugin-Nummer:Leitung (früher mit NUL getrennt – das ersetzt der HTML-Parser, der Server fand das Plugin dann nicht)
+    io.plugins.forEach((p, pi) => p[kind].forEach((l) => {
+      const v = `${pi}:${l.line}`;
       const on = cur && cur.plugin === p.name && cur.line === l.line;
       opts.push(`<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(p.name)}: ${esc(l.name)}</option>`);
-    }
+    }));
     return opts.join('');
   };
   // Netzwerk-Ausgänge (Art-Net / sACN): Ziel-IP und Universe im Netz – wie der Ausgangs-Dialog von QLC+
@@ -609,7 +615,8 @@ export function mountSetup(ctx) {
       else if (e.target.classList.contains('prof')) await api.call('io.input.profile.set', { universe, profile: e.target.value || null });
       else if (e.target.classList.contains('pass')) await api.call('io.universe.passthrough.set', { universe, on: e.target.checked });
       else {
-        const [plugin, line] = e.target.value ? e.target.value.split('\u0000') : [null, null];
+        const [pi, line] = e.target.value ? e.target.value.split(':').map(Number) : [null, null];
+        const plugin = pi === null ? null : io.plugins[pi]?.name ?? null;
         await api.call(e.target.classList.contains('out') ? 'io.output.set' : 'io.input.set', { universe, plugin, line: line === null ? undefined : Number(line) });
       }
     } catch (err) { banner(err.message, 'bad'); }

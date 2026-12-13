@@ -722,6 +722,9 @@ void App::initDoc()
     m_doc->ioPluginCache()->load(QDir(pluginsPath));
 #else
     m_doc->ioPluginCache()->load(IOPluginCache::systemPluginDirectory());
+    // LightDeck Console: zusätzlicher Plugin-Ordner (Entwicklung/Tests ohne Installation)
+    if (!qEnvironmentVariableIsEmpty("LDC_PLUGIN_DIR"))
+        m_doc->ioPluginCache()->load(QLCFile::systemDirectory(qEnvironmentVariable("LDC_PLUGIN_DIR"), KExtPlugin));
 #endif
 
     /* Load audio decoder plugins

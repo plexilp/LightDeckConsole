@@ -1220,6 +1220,28 @@ html { -webkit-text-size-adjust: 100%; text-size-adjust: 100%; }
   .master .big { min-height: 54px; font-size: 13px; }
   body.area-play .stagebox, body.area-cue .stagebox { height: 26vh; min-height: 110px; }
 }
+svg.ic { vertical-align: -0.125em; flex: none; }
+#pads .pad.wcue .wcuepick { font: inherit; font-weight: 700; max-width: 100%; min-height: 36px; padding: 2px 8px; border-radius: 8px; border: 1px solid var(--line); background: #0b0d12; color: var(--text); }
+/* Einrichten › Gerätetypen */
+.dtwrap { display: grid; grid-template-columns: minmax(220px, 320px) 1fr; gap: 12px; align-items: start; }
+.dtlist { list-style: none; margin: 0; padding: 0; max-height: 70vh; overflow-y: auto; border: 1px solid var(--line); border-radius: 10px; }
+.dtlist li button { display: flex; width: 100%; justify-content: space-between; align-items: center; gap: 6px; text-align: left; padding: 8px 10px; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; color: var(--text); min-height: 44px; }
+.dtlist li button.on { background: #2a2210; color: var(--accent); }
+.dtlist .dtname small { display: block; color: var(--muted); font-size: 11px; }
+.dtlist .badge, .dtdetail .badge { font-size: 11px; padding: 1px 6px; border-radius: 999px; border: 1px solid var(--line); margin-left: 4px; white-space: nowrap; }
+.dtlist .badge.own { border-color: var(--accent); color: var(--accent); }
+.dtdetail { min-width: 0; }
+.dthead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
+.dthead h3 { margin: 0; }
+.dtmode { margin: 8px 0; padding: 10px; }
+.dtch { width: 100%; }
+.dtch input:not(.tiny) { width: 100%; min-width: 80px; }
+.dthandle { cursor: grab; touch-action: none; user-select: none; font-size: 18px; color: var(--muted); text-align: center; width: 28px; }
+.dtch tr.dragging { opacity: .6; outline: 2px dashed var(--accent); }
+.dtadd select { max-width: 100%; }
+@media (max-width: 760px) { .dtwrap { grid-template-columns: 1fr; } .dtlist { max-height: 38vh; } }
+/* Handy: ⟳ steckt im Menü ☰ (sonst wird die Kopfzeile zu breit); im Kiosk bleibt er oben */
+@media (max-width: 480px) { body:not(.kiosk) #tReload { display: none; } }
 /* Kiosk/Pult (z. B. Bildschirm am Pi, ?kiosk=pi): nur Kacheln – keine Bühne (auch nicht als Element), kein Griff */
 body.kiosk .stagegrip, body.kiosk #tStage, body.kiosk #pads .pad.wstage { display: none !important; }
 /* Pult am Pi (?kiosk=pi): Kopfzeile nur Logo, Verbindung und Anmelden; im Ablauf-Element kein Bearbeiten; Kacheln etwas flacher */
@@ -1227,8 +1249,7 @@ body.pult #unsaved, body.pult #tHealth, body.pult #tQuick, body.pult #quick { di
 body.kiosk #pads .pad.wcue [data-cueedit] { display: none; }
 body.pult #pads { grid-auto-rows: 24px; }
 /* Pult: Umschalter zwischen den freigegebenen Layouts */
-.pultbar { display: flex; gap: 6px; overflow-x: auto; padding: 2px 0 6px; flex-shrink: 0; }
-.pultbar[hidden] { display: none; }
-.pultbar button { flex: 0 0 auto; min-height: 40px; padding: 4px 14px; border-radius: 999px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-weight: 600; }
-.pultbar button.on { border-color: var(--accent); background: #2a2210; color: var(--accent); }
+/* Kiosk: Layout-Auswahl oben neben der Anmeldung */
+.pultsel { min-height: 40px; max-width: 46vw; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--accent); background: #2a2210; color: var(--accent); font-weight: 600; font-size: 15px; }
+.pultsel[hidden] { display: none; }
 .frpreview .frlist label.chk.inline { display: inline-flex; flex-direction: row; align-items: center; gap: 6px; margin: 2px 12px 2px 0; color: var(--text); font-size: 13px; min-height: 32px; }

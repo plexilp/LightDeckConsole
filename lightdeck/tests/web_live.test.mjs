@@ -1329,6 +1329,43 @@ await step('Einrichten › Skripte: anlegen, Befehle per Knopf einfügen, Fehler
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kopieren, Kanal ziehen, Modus duplizieren, speichern, löschen', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('types');
+  await setVal('#setupTypes [data-q]', 'Generic RGBW');
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupTypes [data-pick]')].some((b) => /Generic RGBW/.test(b.textContent)), { timeout: T(5000) });
+  await page.evaluate(() => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => /Generic RGBW/.test(b.textContent)).click());
+  await page.waitForSelector('#setupTypes .dtmode tbody tr', { timeout: T(5000) });
+  dialogAnswer = { prompt: 'RGBW Testkopie' };
+  await clickNow('#setupTypes [data-copy]');
+  await page.waitForFunction(() => document.querySelector('#setupTypes .dthead h3')?.textContent === 'RGBW Testkopie' && document.querySelector('#setupTypes .dthandle'), { timeout: T(8000) });
+  dialogAnswer = {};
+  const names = () => page.$$eval('#setupTypes .dtmode[data-mode="0"] [data-rname]', (l) => l.map((i) => i.value));
+  const before = await names();
+  assert.ok(before.length >= 2, JSON.stringify(before));
+  // zweiten Kanal am Griff nach oben ziehen
+  const h = await (await page.$('#setupTypes .dtmode[data-mode="0"] tr[data-row="1"] .dthandle')).boundingBox();
+  const r0 = await (await page.$('#setupTypes .dtmode[data-mode="0"] tr[data-row="0"]')).boundingBox();
+  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
+  await page.mouse.move(h.x + h.width / 2, r0.y + 4, { steps: 6 }); await page.mouse.up();
+  await page.waitForFunction((b) => { const l = [...document.querySelectorAll('#setupTypes .dtmode[data-mode="0"] [data-rname]')].map((i) => i.value); return l[0] === b[1] && l[1] === b[0]; }, { timeout: T(3000) }, before);
+  // Modus duplizieren, speichern
+  await clickNow('#setupTypes [data-mdup="0"]');
+  await page.waitForSelector('#setupTypes [data-save]:not([disabled])', { timeout: T(3000) });
+  await clickNow('#setupTypes [data-save]');
+  await page.waitForFunction(() => window.ldc.api.call('library.modes', { manufacturer: 'Generic', model: 'RGBW Testkopie' }).then((m) => m.modes.length >= 2).catch(() => false), { timeout: T(8000), polling: 300 });
+  const xml = await page.evaluate(() => window.ldc.api.call('library.definition.get', { manufacturer: 'Generic', model: 'RGBW Testkopie' }).then((r) => r.xml));
+  const first = /<Mode[^>]*>\s*<Channel Number="0">([^<]+)<\/Channel>/.exec(xml)?.[1];
+  assert.strictEqual(first, before[1], 'gespeicherte Reihenfolge');
+  // löschen (keine Lampe benutzt das Gerät)
+  dialogAnswer = { confirm: true };
+  await page.waitForSelector('#setupTypes [data-deldef]', { timeout: T(5000) });
+  await clickNow('#setupTypes [data-deldef]');
+  await page.waitForFunction(() => window.ldc.api.call('library.search', { q: 'RGBW Testkopie' }).then((r) => r.items.length === 0), { timeout: T(5000), polling: 300 });
+  dialogAnswer = {};
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Audio & Video: Datei hochladen (wird Funktion), abspielen in QLC+, löschen', async () => {
   const fs = await import('node:fs'); const os = await import('node:os');
   const n = 8000, wav = Buffer.alloc(44 + n);
@@ -1521,16 +1558,41 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.grandMasterChannelMode === 'all'), { timeout: T(5000), polling: 300 });
   await page.select('#gmChannel', 'intensity');
   await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.grandMasterChannelMode === 'intensity'), { timeout: T(5000), polling: 300 });
+  // jeden angebotenen Ausgang und Eingang einmal wählen (alle Plugins/Adapter, die QLC+ gefunden hat) – kommt so in QLC+ an
+  for (const kind of ['out', 'in']) {
+    const opts = await page.$eval(`#ioRows tr[data-u="${n + 1}"] select.${kind}`, (s) => [...s.options].filter((o) => o.value).map((o) => [o.value, o.textContent]));
+    // Die Zeile wird nach jeder Wahl zweimal neu gezeichnet (eigenes loadIo und Ereignis io.changed): ein page.select genau
+    // dazwischen trifft das alte, schon ersetzte <select> und geht verloren – daher wie selectRetry erneut wählen
+    const pick = async (v, pl, line) => {
+      for (let i = 1; i <= 3; i++) {
+        await page.waitForSelector(`#ioRows tr[data-u="${n + 1}"] select.${kind}`, { timeout: T(5000) });
+        await page.select(`#ioRows tr[data-u="${n + 1}"] select.${kind}`, v);
+        const ok = await page.waitForFunction((k, p, l, kd) => window.ldc.api.call('io.get').then((r) => { const x = kd === 'out' ? r.universes[k].outputs[0] : r.universes[k].input; return p ? x?.plugin === p && x.line === l : !x?.plugin; }),
+          { timeout: T(3000), polling: 300 }, n, pl, line, kind).then(() => true, () => false);
+        if (ok) return true;
+      }
+      return false;
+    };
+    for (const [v, label] of opts) {
+      const ok = await pick(v, label.slice(0, label.indexOf(':')), Number(v.split(':')[1]));
+      assert.ok(ok, `${kind === 'out' ? 'Ausgang' : 'Eingang'} „${label}“ ließ sich nicht wählen`);
+    }
+    if (opts.length) assert.ok(await pick('', null, null), `${kind === 'out' ? 'Ausgang' : 'Eingang'} ließ sich nicht auf „keiner“ zurücksetzen`);
+    console.log(`    (${opts.length} ${kind === 'out' ? 'Ausgänge' : 'Eingänge'} gewählt und geprüft)`);
+  }
   // Art-Net-Ausgang: ⚙ öffnet Ziel-IP/Universe, Änderung landet in QLC+ (nur wenn das Plugin da ist, z. B. im Paket)
-  const art = await page.$eval(`#ioRows tr[data-u="${n + 1}"] select.out`, (s) => [...s.options].find((o) => o.value.startsWith('ArtNet\u0000'))?.value);
+  // (Auswahl per Text: früher steckte im Wert ein NUL-Zeichen, das der HTML-Parser ersetzt – Ausgang ließ sich nicht wählen)
+  const art = await page.$eval(`#ioRows tr[data-u="${n + 1}"] select.out`, (s) => [...s.options].find((o) => o.textContent.startsWith('ArtNet:'))?.value);
   if (art) {
     await page.select(`#ioRows tr[data-u="${n + 1}"] select.out`, art);
+    await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].outputs[0]?.plugin === 'ArtNet'), { timeout: T(5000), polling: 300 }, n);
     await page.waitForSelector(`#ioRows tr[data-u="${n + 1}"] .ioNet`, { timeout: T(5000) });
     await page.click(`#ioRows tr[data-u="${n + 1}"] .ioNet`);
     await page.waitForSelector(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`, { timeout: T(5000) });
     await setVal(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`, '10.1.2.3');
     await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].outputs[0]?.params?.outputIP === '10.1.2.3'), { timeout: T(5000), polling: 300 }, n);
-    assert.match(await page.$eval(`#ioRows tr[data-u="${n + 1}"] .ioNet`, (b) => b.textContent), /10\.1\.2\.3/);
+    // Knopf zeigt die neue IP, sobald die Zeile neu gezeichnet ist (kommt kurz nach der Änderung in QLC+)
+    await page.waitForFunction((k) => /10\.1\.2\.3/.test(document.querySelector(`#ioRows tr[data-u="${k}"] .ioNet`)?.textContent || ''), { timeout: T(5000), polling: 200 }, n + 1);
   } else console.log('    (kein Art-Net-Plugin – Netzwerk-Einstellungen übersprungen)');
   // Tasten & Regler: „＋ Zuordnung“ lernt den nächsten Eingang, Aktion wählen, ▶ probiert aus
   await page.click('#ioInputs [data-learn]');
@@ -2529,8 +2591,8 @@ await step('Pult am Pi-Bildschirm (?kiosk=pi): nur Kacheln, keine Bühne, kein B
   await pult.waitForFunction(() => window.ldc?.api.connected && document.querySelector('#pads .pad[data-item="p1F"]'), { timeout: T(15000) });
   const v = await pult.evaluate(() => ({ stage: !!document.querySelector('#stageBox')?.offsetParent, wstage: !!document.querySelector('#pads .wstage')?.offsetParent, grip: !!document.querySelector('#stageGrip')?.offsetParent,
     edit: !!document.querySelector('#tEdit')?.offsetParent, menu: !!document.querySelector('#tMenu')?.offsetParent, areas: !!document.querySelector('#areas')?.offsetParent,
-    bar: !document.querySelector('#pultBar').hidden, master: !!document.querySelector('#bBlackout')?.offsetParent && !!document.querySelector('#bStop')?.offsetParent }));
-  assert.deepStrictEqual(v, { stage: false, wstage: false, grip: false, edit: false, menu: false, areas: false, bar: false, master: true }, JSON.stringify(v));
+    bar: !document.querySelector('#pultSel').hidden, reload: !!document.querySelector('#tReload')?.offsetParent, master: !!document.querySelector('#bBlackout')?.offsetParent && !!document.querySelector('#bStop')?.offsetParent }));
+  assert.deepStrictEqual(v, { stage: false, wstage: false, grip: false, edit: false, menu: false, areas: false, bar: false, reload: true, master: true }, JSON.stringify(v));
   // Rechtsklick/lange drücken: nur Schalten, nichts bearbeiten
   const r = await (await pult.$('#pads .pad[data-item="p1F"]')).boundingBox();
   await pult.mouse.click(r.x + r.width / 2, r.y + r.height / 2, { button: 'right' }); await sleep(300);
@@ -2540,13 +2602,13 @@ await step('Pult am Pi-Bildschirm (?kiosk=pi): nur Kacheln, keine Bühne, kein B
   await release('lyP2');
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'pultLayouts' }).then((r2) => (r2.value || []).join() === 'lyP1,lyP2'), { timeout: T(5000), polling: 300 });
   await pult.bringToFront();
-  await pult.waitForFunction(() => document.querySelectorAll('#pultBar button[data-pult]').length === 2, { timeout: T(8000) });
-  await pult.evaluate(() => document.querySelector('#pultBar button[data-pult="lyP2"]').click());
-  await pult.waitForFunction(() => document.querySelectorAll('#pads .pad[data-item^="p2F"]').length === 3 && document.querySelector('#pultBar button.on')?.dataset.pult === 'lyP2', { timeout: T(5000) });
+  await pult.waitForFunction(() => !document.querySelector('#pultSel').hidden && document.querySelectorAll('#pultSel option').length === 2 && !!document.querySelector('#pultSel').offsetParent, { timeout: T(8000) });
+  await pult.select('#pultSel', 'lyP2');
+  await pult.waitForFunction(() => document.querySelectorAll('#pads .pad[data-item^="p2F"]').length === 3 && document.querySelector('#pultSel').value === 'lyP2', { timeout: T(5000) });
   // wieder entfernen → Pult zeigt das verbleibende, ohne Auswahl
   await release('lyP2');
   await pult.bringToFront();
-  await pult.waitForFunction(() => document.querySelector('#pads .pad[data-item="p1F"]') && document.querySelector('#pultBar').hidden, { timeout: T(8000) });
+  await pult.waitForFunction(() => document.querySelector('#pads .pad[data-item="p1F"]') && document.querySelector('#pultSel').hidden, { timeout: T(8000) });
   assert.strictEqual(await pultList(), 'lyP1');
   await pult.close();
   await page.bringToFront();
