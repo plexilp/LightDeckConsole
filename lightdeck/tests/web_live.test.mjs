@@ -1176,6 +1176,19 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   await page.waitForFunction(() => window.ldc.api.call('matrix.custom.list').then((l) => !l.length), { timeout: T(8000), polling: 300 });
   dialogAnswer = {};
   assert.notStrictEqual((await page.evaluate((i) => window.ldc.api.call('matrix.get', { id: i }), id)).algorithm, 'Gemalt Test');
+  // Baukasten: Lauf links → rechts erzeugt ein Bild je Spalte (Kopf läuft einmal durch)
+  await page.waitForSelector('#mxPaint', { timeout: T(5000) });
+  await clickNow('#mxPaint');
+  await page.waitForSelector('#dlgPainter[open] #kBuild', { timeout: T(5000) });
+  const cols = await page.$$eval('#dlgPainter .ptc', (l) => Number(getComputedStyle(document.querySelector('#ptGrid')).getPropertyValue('--c')) || l.length);
+  await page.select('#kMove', 'lr');
+  await page.click('#kBuild');
+  assert.strictEqual(await page.$$eval('#ptFrames button', (l) => l.length), cols, 'ein Bild je Spalte');
+  assert.ok(await page.$eval('#ptName', (e) => e.value.includes('links')), 'Name vorgeschlagen');
+  dialogAnswer = { confirm: true };
+  await page.click('#ptCancel');
+  await page.waitForFunction(() => !document.querySelector('#dlgPainter[open]'), { timeout: T(5000) });
+  dialogAnswer = {};
   await page.click('#areas button[data-area="play"]');
 });
 

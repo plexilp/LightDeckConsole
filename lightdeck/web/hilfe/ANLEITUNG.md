@@ -163,6 +163,8 @@ Geräteliste öffnet den Typ einer Lampe.
   „Aus“ zum Radieren und die **Musterfarbe** (die stellst du danach ganz normal im RGB-Muster ein). Bilder kopieren, um eine Spalte/Reihe
   verschieben oder mit **„⧉ Lauf →“** einmal durchlaufen lassen; Übergang hart oder weich, ▶ Vorschau. Nach dem Speichern steht es in der
   Auswahl unter **„🎨 Gemalt“**; **„✏️ Bilder bearbeiten“** ändert oder löscht es. Es läuft in QLC+ wie jedes andere Muster.
+  **🧩 Baukasten** im selben Fenster: Bewegung (Lauf, hin und her, Mitte → außen, Füllen, Wechselblinken, Funkeln …), Breite, Wiederholen
+  und Schweif wählen, „Erzeugen“ – die Bilder entstehen in der Pinselfarbe und lassen sich danach von Hand nachmalen.
 - **Listen** (Szenen, Muster, Bewegungen …) haben oben eine Suche und die Sortierung „Name A–Z“, „Neueste zuerst“ oder „Älteste zuerst“.
 - **Shows:** Zeitleiste mit Szenen, Abläufen und Mustern auf Spuren, Balken ziehen, abspielen.
 - **Audio & Video:** Musik oder Videos hochladen (abgespielt auf dem Gerät). **Licht nach Musik:** mit Mikrofon am Gerät starten Bass, Mitten oder

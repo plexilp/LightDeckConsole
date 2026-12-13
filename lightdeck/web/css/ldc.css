@@ -1426,3 +1426,7 @@ dialog.painter { width: min(760px, 98vw); }
 .ptframes canvas { display: block; height: 28px; width: auto; max-width: 120px; image-rendering: pixelated; }
 .ptacts { flex-wrap: wrap; }
 .ptacts button { padding: 6px 10px; }
+.ptkit { margin: 0 0 10px; color: var(--text); }
+.ptkit summary { font-weight: 600; color: var(--text); }
+.ptkitrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
+.ptkitrow label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; margin: 0; }

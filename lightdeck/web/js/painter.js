@@ -8,6 +8,60 @@ const MAX_FRAMES = 200;
 const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const num = (h) => parseInt(String(h).slice(1), 16) || 0;
 
+// ---------------------------------------------------------------- Baukasten: Bilder aus Bausteinen erzeugen
+export const MOVES = [['lr', 'Lauf links → rechts'], ['rl', 'Lauf rechts → links'], ['pp', 'Hin und her'], ['out', 'Mitte → außen'], ['in', 'außen → Mitte'],
+  ['ud', 'oben → unten'], ['du', 'unten → oben'], ['fill', 'Füllen und leeren'], ['blink', 'Wechselblinken'], ['spark', 'Funkeln (zufällig)']];
+
+/**
+ * Bilder für ein Raster C × R erzeugen.
+ * @param {{move: string, width: number, gap: number, tail: number, color: number}} o  color: 0xRRGGBB oder -1 (Musterfarbe; dann ohne Schweif)
+ * @returns {number[][]}
+ */
+export function buildFrames(C, R, o) {
+  const vert = o.move === 'ud' || o.move === 'du';
+  const W = Math.max(1, o.width | 0), G = Math.max(0, o.gap | 0), tail = o.color < 0 ? 0 : Math.max(0, o.tail | 0);
+  const center = o.move === 'out' || o.move === 'in';
+  const L = vert ? R : center ? Math.ceil(C / 2) : C;
+  // Lage einer Zelle auf der Laufachse
+  const axis = (x, y) => {
+    if (vert) return o.move === 'du' ? R - 1 - y : y;
+    if (center) { const d = Math.floor(Math.abs(x - (C - 1) / 2)); return o.move === 'in' ? L - 1 - d : d; }
+    return o.move === 'rl' ? C - 1 - x : x;
+  };
+  const dim = (k) => { if (k >= 1) return o.color; const ch = (s) => Math.round(((o.color >> s) & 255) * k) << s; return ch(16) | ch(8) | ch(0) || 0; };
+  const frame = (lev) => Array.from({ length: C * R }, (_, i) => { const k = lev(axis(i % C, Math.floor(i / C)), i); return k > 0 ? dim(k) : 0; });
+  // Kopf bei h: Breite W voll, dahinter der Schweif schwächer
+  const head = (h, period) => (a) => {
+    let d = h - a; if (period) d = ((d % period) + period) % period;
+    if (d >= 0 && d < W) return 1;
+    if (d >= W && d < W + tail) return 1 - (d - W + 1) / (tail + 1);
+    return 0;
+  };
+  const out = [];
+  if (o.move === 'blink') {
+    const per = Math.max(1, W);
+    out.push(frame((a) => (Math.floor(a / per) % 2 === 0 ? 1 : 0)), frame((a) => (Math.floor(a / per) % 2 === 1 ? 1 : 0)));
+  } else if (o.move === 'fill') {
+    for (let t = 0; t < L; t++) out.push(frame((a) => (a <= t ? 1 : 0)));
+    for (let t = 0; t < L; t++) out.push(frame((a) => (a > t ? 1 : 0)));
+  } else if (o.move === 'spark') {
+    const n = Math.max(1, Math.min(W, C * R));
+    for (let t = 0; t < 16; t++) {
+      const on = new Set(); while (on.size < n) on.add(Math.floor(Math.random() * C * R));
+      out.push(frame((a, i) => (on.has(i) ? 1 : 0)));
+    }
+  } else if (o.move === 'pp') {
+    const last = Math.max(0, L - W);
+    const hs = [...Array(last + 1).keys()]; for (let h = last - 1; h > 0; h--) hs.push(h);
+    for (const h of hs) out.push(frame((a) => (a >= h && a < h + W ? 1 : 0)));
+  } else if (G) {
+    for (let h = 0; h < G; h++) out.push(frame(head(h, G)));
+  } else {
+    for (let h = 0; h < L + W + tail - 1; h++) out.push(frame(head(h, 0)));
+  }
+  return out.slice(0, MAX_FRAMES);
+}
+
 /**
  * Mal-Dialog öffnen.
  * @param {{api, esc, banner}} ctx
@@ -37,6 +91,16 @@ export function openPainter(ctx, opts = {}) {
       <label class="ptb pick" title="Eigene Farbe"><input type="color" id="ptColor" value="${color}"></label>
       <button type="button" data-brush="0" class="ptb off" title="Aus (Radierer)">Aus</button>
     </div>
+<details class="ptkit" ${d ? '' : 'open'}><summary>🧩 Baukasten – Bilder aus Bausteinen erzeugen</summary>
+      <div class="ptkitrow">
+        <label>Bewegung <select id="kMove">${MOVES.filter(([k]) => R > 1 || (k !== 'ud' && k !== 'du')).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
+        <label>Breite <select id="kWidth">${Array.from({ length: Math.min(16, Math.max(C, R)) }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></label>
+        <label>Wiederholen alle <select id="kGap"><option value="0">– nicht –</option>${Array.from({ length: Math.max(0, Math.min(32, Math.max(C, R)) - 1) }, (_, i) => `<option value="${i + 2}">${i + 2} Felder</option>`).join('')}</select></label>
+        <label>Schweif <select id="kTail">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}">${n ? n + ' Felder' : 'ohne'}</option>`).join('')}</select></label>
+        <button type="button" id="kBuild" class="primary">Erzeugen</button>
+      </div>
+      <p class="small muted">Farbe = gewählter Pinsel. Ein Schweif braucht eine feste Farbe (mit „Musterfarbe“ ohne Schweif – dafür „Übergang: weich“ nehmen). Danach lässt sich alles von Hand nachmalen.</p>
+    </details>
     <div class="ptgrid" id="ptGrid" style="--c:${C};--r:${R}" aria-label="Raster zum Malen"></div>
     <div class="row ptframes-bar"><b class="small">Bild <span id="ptNo"></span></b><span class="grow"></span>
       <button type="button" data-act="fill" title="ganzes Bild mit dem Pinsel füllen">Füllen</button>
@@ -157,6 +221,17 @@ export function openPainter(ctx, opts = {}) {
       redraw(); return;
     }
     if (t.id === 'ptPlay') { play(); return; }
+    if (t.id === 'kBuild') {
+      if (dirty && frames.some((f) => f.some((v) => v !== 0)) && !confirm('Die bisherigen Bilder ersetzen?')) return;
+      stop();
+      const val = (id) => Number($('#' + id).value);
+      const move = $('#kMove').value;
+      frames = buildFrames(C, R, { move, width: val('kWidth'), gap: val('kGap'), tail: val('kTail'), color: brush === 0 ? -1 : brush });
+      cur = 0; dirty = true;
+      const nm = $('#ptName');   /* Name vorschlagen, solange er leer oder noch der letzte Vorschlag ist */
+      if (!nm.readOnly && (!nm.value.trim() || nm.value === nm.dataset.auto)) nm.value = nm.dataset.auto = MOVES.find(([k]) => k === move)[1].replace(/[^\wÄÖÜäöüß →-]/g, '').trim();
+      redraw(); return;
+    }
     if (t.id === 'ptCancel') { if (!dirty || confirm('Änderungen verwerfen?')) close(); return; }
     if (t.id === 'ptDel') {
       if (!confirm(`Gemaltes Muster „${d.name}“ löschen?`)) return;
