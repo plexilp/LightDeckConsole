@@ -34,6 +34,8 @@
 #include "qlcfixturedef.h"
 #include "qlcfixturemode.h"
 #include "qlcfixturedefcache.h"
+#include "qlcchannel.h"
+#include <QRegularExpression>
 
 QJsonValue LdcApi::dispatchLibrary(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
 {
@@ -153,4 +155,198 @@ QJsonValue LdcApi::dispatchLibrary(const QString &method, const QJsonObject &par
             errors.append(QJsonObject{ { "id", qint64(fx->id()) }, { "name", fx->name() }, { "error", m } });
     }
     return QJsonObject{ { "updated", true }, { "fixtures", done }, { "errors", errors }, { "canUndo", m_defUndo.contains(key) } };
+}
+
+/*
+ * Beim Hochladen eines Projekts: Lampen, deren Gerätetyp es hier schon gibt, deren Modus aber anders heißt (z. B. „8 Kanal“
+ * in der Datei, „8 Kanäle“ hier – gleiche Kanäle), auf den gleichwertigen Modus umstellen. Sonst machte QLC+ beim Laden
+ * „Generic“ daraus. Gleichwertig = dieselben Kanalnamen in derselben Reihenfolge wie der Modus der mitgelieferten Definition
+ * (ohne mitgelieferte Definition: gleicher Name ohne Groß-/Kleinschreibung bzw. gleiche Kanalzahl bei nur einem Kandidaten).
+ * Gibt je Fall eine lesbare Notiz zurück; fehlende Modi ohne Gegenstück werden ebenfalls gemeldet.
+ */
+QJsonArray LdcApi::fixImportModes(QByteArray &xml, const QHash<QString, QString> &embedded)
+{
+    QJsonArray notes;
+    QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+    auto unesc = [](QString t) { return t.replace("&lt;", "<").replace("&gt;", ">").replace("&quot;", "\"").replace("&apos;", "'").replace("&amp;", "&"); };
+    QHash<QString, QStringList> embeddedModes;   // „Hersteller\nModell\nModus“ → Kanalnamen
+    for (auto it = embedded.constBegin(); it != embedded.constEnd(); ++it)
+    {
+        QTemporaryFile tmp(QDir::tempPath() + "/ldc-imp-XXXXXX.qxf");
+        if (!tmp.open())
+            continue;
+        tmp.write(it.value().toUtf8());
+        tmp.close();
+        QLCFixtureDef d;
+        if (d.loadXML(tmp.fileName()) != QFile::NoError)
+            continue;
+        for (const QLCFixtureMode *m : d.modes())
+        {
+            QStringList names;
+            for (const QLCChannel *c : m->channels())
+                names.append(c->name());
+            embeddedModes.insert(it.key() + "\n" + m->name(), names);
+        }
+    }
+    static const QRegularExpression fxRx("<Fixture>\\s*<Manufacturer>([^<]*)</Manufacturer>\\s*<Model>([^<]*)</Model>\\s*<Mode>([^<]*)</Mode>");
+    QString text = QString::fromUtf8(xml);
+    QList<QPair<int, QPair<int, QString>>> edits;   // Position, Länge, neuer Text (Modus bzw. Modell)
+    QHash<QString, QString> newModel;               // „Hersteller\nModell\nModus“ → neues Modell (Kopie „… (aus Projekt)“)
+    QHash<QString, QString> decided;                // „Hersteller\nModell\nModus“ → neuer Modus ("" = keiner)
+    auto it = fxRx.globalMatch(text);
+    while (it.hasNext())
+    {
+        const QRegularExpressionMatch m = it.next();
+        const QString manu = unesc(m.captured(1)), model = unesc(m.captured(2)), mode = unesc(m.captured(3));
+        if (model == QLatin1String("Generic") || model == QLatin1String("RGBPanel"))
+            continue;
+        QLCFixtureDef *def = cache->fixtureDef(manu, model);
+        if (def == nullptr || def->mode(mode) != nullptr)
+            continue;
+        const QString key = manu + "\n" + model + "\n" + mode;
+        if (!decided.contains(key))
+        {
+            QString alias;
+            const QStringList want = embeddedModes.value(key);
+            QList<QLCFixtureMode *> sameCount;
+            for (QLCFixtureMode *cand : def->modes())
+            {
+                QStringList names;
+                for (const QLCChannel *c : cand->channels())
+                    names.append(c->name());
+                if (!want.isEmpty() && names == want) { alias = cand->name(); break; }
+                if (cand->name().compare(mode, Qt::CaseInsensitive) == 0) { alias = cand->name(); break; }
+                if (!embedded.contains(manu + "\n" + model) && cand->channels().size() == text.mid(m.capturedEnd()).section("<Channels>", 1, 1).section("<", 0, 0).toInt())
+                    sameCount.append(cand);
+            }
+            if (alias.isEmpty() && sameCount.size() == 1)
+                alias = sameCount.first()->name();
+            if (!alias.isEmpty())
+                notes.append(QString("%1 %2: Modus „%3“ heißt hier „%4“ (gleiche Kanäle) – Lampen zugeordnet").arg(manu, model, mode, alias));
+            else if (!want.isEmpty() && def->isUser() && addModeFromImport(def, embedded.value(manu + "\n" + model), mode))
+            {
+                alias = mode;   // Modus jetzt vorhanden
+                notes.append(QString("%1 %2: Modus „%3“ aus der Datei zum eigenen Gerät dazugelegt (andere Kanäle)").arg(manu, model, mode));
+            }
+            else if (!want.isEmpty() && !def->isUser())
+            {
+                const QString copy = installImportCopy(embedded.value(manu + "\n" + model), manu, model);
+                if (!copy.isEmpty())
+                {
+                    alias = mode;
+                    newModel.insert(key, copy);
+                    notes.append(QString("%1 %2: Modus „%3“ gibt es im Standard-Gerät nicht – Fassung aus der Datei als eigenes Gerät „%4“ angelegt").arg(manu, model, mode, copy));
+                }
+            }
+            if (alias.isEmpty())
+                notes.append(QString("%1 %2: Modus „%3“ gibt es hier nicht – diese Lampen werden „Generic“ (Gerätetyp prüfen oder mit ⇄ ersetzen)").arg(manu, model, mode));
+            decided.insert(key, alias);
+        }
+        const QString alias = decided.value(key);
+        if (!alias.isEmpty() && alias != mode)
+            edits.append({ int(m.capturedStart(3)), { int(m.capturedLength(3)), alias.toHtmlEscaped() } });
+        if (newModel.contains(key))
+            edits.append({ int(m.capturedStart(2)), { int(m.capturedLength(2)), newModel.value(key).toHtmlEscaped() } });
+    }
+    std::sort(edits.begin(), edits.end(), [](const auto &a, const auto &b) { return a.first < b.first; });
+    for (int i = edits.size() - 1; i >= 0; i--)
+        text.replace(edits.at(i).first, edits.at(i).second.first, edits.at(i).second.second);
+    if (!edits.isEmpty())
+        xml = text.toUtf8();
+    return notes;
+}
+
+/** fehlenden Modus (samt Kanälen, die es noch nicht gibt) aus einer mitgelieferten Definition in eine eigene Definition einfügen */
+bool LdcApi::addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName)
+{
+    const QString path = def->definitionSourceFile();
+    QFile in(path);
+    if (importXml.isEmpty() || path.isEmpty() || !in.open(QIODevice::ReadOnly))
+        return false;
+    QString cur = QString::fromUtf8(in.readAll());
+    in.close();
+    const QString escName = modeName.toHtmlEscaped();
+    static const QRegularExpression modeRx("<Mode Name=\"([^\"]*)\"[^>]*>.*?</Mode>", QRegularExpression::DotMatchesEverythingOption);
+    QString modeXml;
+    for (auto it = modeRx.globalMatch(importXml); it.hasNext();)
+    {
+        const QRegularExpressionMatch m = it.next();
+        if (m.captured(1) == escName || m.captured(1) == modeName) { modeXml = m.captured(0); break; }
+    }
+    if (modeXml.isEmpty())
+        return false;
+    // Kanäle, die der Modus braucht und die es hier noch nicht gibt, mitnehmen
+    static const QRegularExpression chRx("<Channel Name=\"([^\"]*)\"[^>]*?(?:/>|>.*?</Channel>)", QRegularExpression::DotMatchesEverythingOption);
+    static const QRegularExpression refRx("<Channel Number=\"\\d+\"[^>]*>([^<]*)</Channel>");
+    QSet<QString> have;
+    for (auto it = chRx.globalMatch(cur); it.hasNext();)
+        have.insert(it.next().captured(1));
+    QHash<QString, QString> importCh;
+    for (auto it = chRx.globalMatch(importXml); it.hasNext();)
+    {
+        const QRegularExpressionMatch m = it.next();
+        importCh.insert(m.captured(1), m.captured(0));
+    }
+    QString addCh;
+    for (auto it = refRx.globalMatch(modeXml); it.hasNext();)
+    {
+        QString n = it.next().captured(1);
+        const QString attr = n.toHtmlEscaped().replace("&#39;", "&apos;");
+        const QString key = have.contains(n) ? n : (have.contains(attr) ? attr : QString());
+        if (!key.isEmpty())
+            continue;
+        const QString src = importCh.value(n, importCh.value(attr));
+        if (src.isEmpty())
+            return false;   // Kanal fehlt auch in der Datei – lieber nichts ändern
+        addCh += " " + src + "\n";
+        have.insert(n);
+    }
+    const int firstMode = cur.indexOf("<Mode ");
+    const int lastModeEnd = cur.lastIndexOf("</Mode>");
+    if (firstMode < 0 || lastModeEnd < 0)
+        return false;
+    cur.insert(lastModeEnd + 7, "\n " + modeXml);
+    if (!addCh.isEmpty())
+        cur.insert(firstMode, addCh.trimmed() + "\n ");
+    // neue Fassung lesen, prüfen, speichern und in der Bibliothek tauschen (alte Definition aufheben, nicht löschen)
+    QTemporaryFile tmp(QDir::tempPath() + "/ldc-merge-XXXXXX.qxf");
+    if (!tmp.open())
+        return false;
+    tmp.write(cur.toUtf8());
+    tmp.close();
+    std::unique_ptr<QLCFixtureDef> nd(new QLCFixtureDef());
+    if (nd->loadXML(tmp.fileName()) != QFile::NoError || nd->mode(modeName) == nullptr
+        || nd->manufacturer() != def->manufacturer() || nd->model() != def->model())
+        return false;
+    QFile out(path);
+    if (!out.open(QIODevice::WriteOnly | QIODevice::Truncate))
+        return false;
+    out.write(cur.toUtf8());
+    out.close();
+    nd->setIsUser(true);
+    nd->setDefinitionSourceFile(path);
+    nd->setLoaded(true);
+    QLCFixtureDef *fresh = nd.release();
+    m_doc->fixtureDefCache()->exchangeFixtureDef(def, fresh);
+    m_retiredDefs.append(def);
+    return true;
+}
+
+/** mitgelieferte Definition als eigenes Gerät „<Modell> (aus Projekt)“ anlegen (wenn das Standard-Gerät den Modus nicht hat) */
+QString LdcApi::installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model)
+{
+    if (importXml.isEmpty())
+        return QString();
+    QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+    QString name = model + " (aus Projekt)";
+    for (int n = 2; cache->fixtureDef(manufacturer, name) != nullptr; n++)
+        name = QString("%1 (aus Projekt %2)").arg(model, QString::number(n));
+    QString xml = importXml;
+    static const QRegularExpression modelRx("<Model>[^<]*</Model>");
+    xml.replace(modelRx, "<Model>" + name.toHtmlEscaped() + "</Model>");
+    QString file = QString(manufacturer + "-" + name).replace(QRegularExpression("[^A-Za-z0-9._ -]+"), "-");
+    file = file.left(80).remove(QRegularExpression("^[^A-Za-z0-9]+")) + ".qxf";
+    if (!cache->storeFixtureDef(file, xml) || cache->fixtureDef(manufacturer, name) == nullptr)
+        return QString();
+    return name;
 }

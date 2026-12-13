@@ -1708,12 +1708,13 @@ $('#importFile').addEventListener('change', async (e) => {
 
 // ------------------------------------------------------------------ Verbindung und Ereignisse
 let bannerTimer = null;
-function banner(text, kind = '') {
+function banner(text, kind = '', ms) {   // ms: eigene Anzeigedauer (sonst Fehler 6 s, Hinweise bis zum nächsten Banner)
   const b = $('#banner');
   if (!text) { b.hidden = true; return; }
   b.textContent = text; b.className = 'banner ' + kind; b.hidden = false;
   clearTimeout(bannerTimer);
-  if (kind === 'bad') bannerTimer = setTimeout(() => { b.hidden = true; updateMode(); }, 6000);
+  const t = ms ?? (kind === 'bad' ? 6000 : null);
+  if (t) bannerTimer = setTimeout(() => { b.hidden = true; updateMode(); }, t);
 }
 function updateMode() {
   const dot = $('#conn');

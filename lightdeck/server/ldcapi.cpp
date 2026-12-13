@@ -1221,6 +1221,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         // eigene Gerätedefinitionen aus dem Abschnitt <LightDeckFixtureDefs> (von project.export) zuerst in die Bibliothek –
         // sonst würden die Lampen beim Laden zu „Generic“. Vorhandene Definitionen gleichen Namens bleiben unverändert.
         QJsonArray installed;
+        QHash<QString, QString> embedded;   // „Hersteller\nModell“ → Definition aus der Datei
         const int b0 = xml.indexOf("<LightDeckFixtureDefs"), b1 = xml.indexOf("</LightDeckFixtureDefs>");
         if (b0 >= 0 && b1 > b0)
         {
@@ -1236,6 +1237,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                 const QString data = QString::fromUtf8(QByteArray::fromBase64(r.readElementText().toLatin1()));
                 if (!nameRx.match(file).hasMatch() || file.contains("..") || !data.contains("<FixtureDefinition") || data.size() > 1024 * 1024)
                     continue;
+                embedded.insert(manu + "\n" + model, data);
                 if (cache->fixtureDef(manu, model) != nullptr)
                     continue;
                 if (cache->storeFixtureDef(file, data))
@@ -1243,8 +1245,10 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             }
             xml.remove(b0, b1 - b0 + 23);
         }
+        // Gerätetyp schon da, Modus anders benannt (z. B. „8 Kanal“/„8 Kanäle“): gleichwertigen Modus nehmen statt „Generic“
+        const QJsonArray modeNotes = fixImportModes(xml, embedded);
         emit requestProjectLoad(xml);
-        return QJsonObject{ { "loading", true }, { "installedDefinitions", installed } };
+        return QJsonObject{ { "loading", true }, { "installedDefinitions", installed }, { "modeNotes", modeNotes } };
     }
     if (method == "project.export")
     {
@@ -3311,7 +3315,9 @@ QJsonObject LdcApi::projectInfo() const
                         { "functions", m_doc->functions().count() }, { "fixtures", m_doc->fixtures().count() },
                         { "universes", qint64(m_doc->inputOutputMap()->universesCount()) },
                         { "autosaveMinutes", m_autosaveMinutes },
-                        { "lastAutosave", m_lastAutosave.isValid() ? QJsonValue(m_lastAutosave.toUTC().toString(Qt::ISODate)) : QJsonValue() } };
+                        { "lastAutosave", m_lastAutosave.isValid() ? QJsonValue(m_lastAutosave.toUTC().toString(Qt::ISODate)) : QJsonValue() },
+                        // Meldungen von QLC+ beim letzten Laden (z. B. „Fixture mode … not found“) – ohne HTML
+                        { "loadErrors", QString(m_doc->errorLog()).remove(QRegularExpression("<[^>]+>")).trimmed() } };
 }
 
 QByteArray LdcApi::currentUniverse(quint32 index) const

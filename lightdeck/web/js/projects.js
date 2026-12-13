@@ -169,8 +169,18 @@ export function mountProjects(ctx) {
     if (!confirm(`„${file.name}“ laden? Das laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.`)) return;
     try {
       const r = await api.call('project.import', { xml: await file.text() });
-      const n = r.installedDefinitions?.length || 0;
-      dlg.close(); banner(`„${file.name}“ wird geladen …${n ? ` ${n} eigene${n === 1 ? 's Gerät' : ' Geräte'} übernommen: ${r.installedDefinitions.join(', ')}.` : ''}`); setTimeout(() => banner(''), n ? 6000 : 3000);
+      const n = r.installedDefinitions?.length || 0, notes = r.modeNotes || [];
+      dlg.close();
+      const msg = `„${file.name}“ wird geladen …${n ? ` ${n} eigene${n === 1 ? 's Gerät' : ' Geräte'} übernommen: ${r.installedDefinitions.join(', ')}.` : ''}${notes.length ? ' ' + notes.join(' · ') : ''}`;
+      banner(msg, notes.some((x) => /Generic/.test(x)) ? 'bad' : '', 20000);
+      // was QLC+ beim Laden bemängelt (z. B. Modus nicht gefunden → „Generic“): zusammen mit den Hinweisen oben anzeigen
+      setTimeout(async () => {
+        try {
+          const info = await api.call('project.info');
+          if (info.loadErrors) banner(`${msg} ⚠ Beim Laden gemeldet: ${info.loadErrors.replace(/\s*\n\s*/g, ' · ')}`, 'bad', 20000);
+          else if (!n && !notes.length) banner('');
+        } catch { /* ohne Verbindung */ }
+      }, 3000);
     } catch (err) { banner('Hochladen: ' + err.message, 'bad'); }
   });
 

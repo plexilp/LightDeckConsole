@@ -244,7 +244,7 @@ await step('Projekt importieren über API v2 (Admin), Gast darf exportieren, nic
   g.ws.close();
   a.events.length = 0;
   const xml2 = qxw.replace('Name="Blau"', 'Name="Grün"');
-  assert.deepStrictEqual((await a.call('project.import', { xml: xml2 })).result, { loading: true, installedDefinitions: [] });
+  assert.deepStrictEqual((await a.call('project.import', { xml: xml2 })).result, { loading: true, installedDefinitions: [], modeNotes: [] });
   assert.ok(await a.until((e) => e.event === 'project.state', 5000), 'project.state nach Import');
   await sleep(500);
   assert.strictEqual((await a.call('function.get', { id: 1 })).result.name, 'Grün');
@@ -1709,6 +1709,40 @@ await step('Projekt herunterladen/hochladen: eigene Geräte kommen mit (sonst w�
   // nochmal hochladen: Definition gibt es schon → bleibt, nichts doppelt
   assert.deepStrictEqual((await a.call('project.import', { xml: ex.xml })).result.installedDefinitions, []);
   await sleep(1500);
+  assert.strictEqual((await a.call('project.info')).result.loadErrors, '', 'keine Meldungen beim Laden');
+  // Gerätetyp gibt es hier schon, aber der Modus heißt anders („3 Kanäle“ statt „3 Kanal“, gleiche Kanäle) → Lampen trotzdem richtig
+  const back2 = (await a.call('fixture.list')).result.find((f) => f.name === 'Export-Par');
+  await a.call('fixture.remove', { id: back2.id });
+  assert.ok((await a.call('library.definition.update', { manufacturer: 'LdcTest', model: 'Par Export', xml: xmlDef.replace('<Mode Name="3 Kanal">', '<Mode Name="3 Kanäle">') })).result.updated);
+  const im2 = (await a.call('project.import', { xml: ex.xml })).result;
+  assert.ok(im2.modeNotes.some((x) => /„3 Kanal“ heißt hier „3 Kanäle“/.test(x)), JSON.stringify(im2));
+  let back3 = null;
+  for (let i = 0; i < 40 && !back3; i++) { await sleep(150); back3 = (await a.call('fixture.list')).result.find((f) => f.name === 'Export-Par'); }
+  assert.deepStrictEqual([back3.model, back3.mode], ['Par Export', '3 Kanäle'], 'nicht Generic');
+  // ohne gleichwertigen Modus: Hinweis, und QLC+ meldet es beim Laden
+  const bad = ex.xml.replace('<Mode>3 Kanal</Mode>', '<Mode>Gibts nicht</Mode>');
+  const im3 = (await a.call('project.import', { xml: bad })).result;
+  assert.ok(im3.modeNotes.some((x) => /„Gibts nicht“ gibt es hier nicht/.test(x)), JSON.stringify(im3));
+  await sleep(1500);
+  assert.match((await a.call('project.info')).result.loadErrors, /Gibts nicht/);
+  // andere Kanäle: Modus aus der Datei wird zum eigenen Gerät dazugelegt (vorhandene Modi bleiben)
+  const def2 = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator><Name>LightDeck Console</Name><Version>1</Version><Author>Test</Author></Creator>
+ <Manufacturer>LdcTest</Manufacturer><Model>Par Export</Model><Type>Color Changer</Type>
+ <Channel Name="Rot" Preset="IntensityRed"/><Channel Name="Weiß" Preset="IntensityWhite"/>
+ <Mode Name="2 Kanal"><Channel Number="0">Rot</Channel><Channel Number="1">Weiß</Channel></Mode>
+</FixtureDefinition>
+`;
+  const b64 = Buffer.from(def2, 'utf8').toString('base64');
+  const x4 = ex.xml.replace(/(<Definition [^>]*>)[^<]*(<\/Definition>)/, `$1${b64}$2`).replace('<Mode>3 Kanal</Mode>', '<Mode>2 Kanal</Mode>').replace(/(<Name>Export-Par<\/Name>[\s\S]*?<Channels>)3(<\/Channels>)/, '$12$2');
+  const im4 = (await a.call('project.import', { xml: x4 })).result;
+  assert.ok(im4.modeNotes.some((x) => /„2 Kanal“ aus der Datei zum eigenen Gerät dazugelegt/.test(x)), JSON.stringify(im4));
+  let back4 = null;
+  for (let i = 0; i < 40 && !back4; i++) { await sleep(150); back4 = (await a.call('fixture.list')).result.find((f) => f.name === 'Export-Par' && f.mode === '2 Kanal'); }
+  assert.ok(back4 && back4.model === 'Par Export' && back4.channels === 2, 'Lampe mit neuem Modus');
+  assert.deepStrictEqual((await a.call('library.modes', { manufacturer: 'LdcTest', model: 'Par Export' })).result.modes.map((m) => m.name), ['3 Kanäle', '2 Kanal'], 'alter Modus bleibt, neuer dazu');
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
 
