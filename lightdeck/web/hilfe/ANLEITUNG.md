@@ -113,6 +113,18 @@ Layouts), **Szenen werden umgerechnet** (Rot → Rot, Dimmer → Dimmer).
 - Vorher zeigt eine **Vorschau**, was übernommen wird, was wegfällt und ob sich DMX-Adressen überschneiden – mit Vorschlag für eine freie Adresse in der Nähe.
 - Hat nur die neue Lampe einen Dimmer, wird er in Szenen mit Licht geöffnet (sonst bliebe sie dunkel).
 - **↶** in der Zeile macht das Ersetzen rückgängig (bis zum nächsten Neustart).
+- **Mehrere auf einmal:** unter „Weitere Lampen mit ersetzen“ sind gleiche Lampen (gleicher Typ und Modus) schon angehakt – z. B. alle 13
+  „Generic“ auf einmal zum richtigen Modell. Kam die alte Lampe als „Generic“ ohne Kanalbedeutung, **nach Kanalnummer** zuordnen (1 → 1).
+
+### Gerätetypen
+
+Einrichten › **Gerätetypen** zeigt alle Modelle der Bibliothek mit ihren Modi und Kanälen (Suche, „nur eigene“, „nur in der Show“). ✎ in der
+Geräteliste öffnet den Typ einer Lampe.
+- **Standard-Geräte** nur ansehen – „⧉ Als eigenes Gerät kopieren“ macht eine änderbare Kopie.
+- **Eigene Geräte:** Modi anlegen, duplizieren, umbenennen, löschen; Kanäle am Griff ⠿ verschieben, hinzufügen, umbenennen, Kopf festlegen.
+- **Speichern:** Lampen der Show, die den Typ benutzen, bekommen die neue Fassung, ihre Szenenwerte wandern mit dem Kanal mit. **↶ Rückgängig**
+  nimmt die letzte gespeicherte Änderung zurück.
+- Beim **Herunterladen eines Projekts** kommen eigene Geräte mit in die Datei und werden beim Hochladen auf einem anderen Gerät zuerst installiert.
 
 ### Szenen
 
@@ -127,7 +139,17 @@ Layouts), **Szenen werden umgerechnet** (Rot → Rot, Dimmer → Dimmer).
 ### Abläufe, Sequenzen, Effekte, Shows
 
 - **Abläufe und Sequenzen:** Schritte bearbeiten, wiederholen (einmal, Schleife, hin und zurück, zufällig), testen – bedient wird im Bereich „Ablauf“.
-- **RGB-Muster**, **Bewegungen** (Moving Heads), **Kollektionen**.
+- **Sequenz bauen ohne Hin und Her:** Schritt antippen – er leuchtet sofort (Schalter „gewählten Schritt live zeigen“). Darunter „Licht von
+  Schritt N“: Gruppe oder Lampen wählen, dann Farbe, Helligkeit, Aus, Shutter, Pan/Tilt – landet direkt im Schritt. **🎬 Szene** übernimmt das
+  Licht einer oder mehrerer Szenen (fehlende Lampen nimmt die Sequenz nach Rückfrage auf). **🪄 Schritte erzeugen:** Lauflicht, Aufbauen,
+  Abbauen, Farbwechsel, Regenbogen-Lauf, Wechselblinken – Reihenfolge nach der Gruppe oder nach der Position im Raum. Häkchen an der Nummer
+  markiert Schritte, um Einblenden/Halten für alle zu setzen. „Δ“ zeigt, wie viele Lampen sich gegenüber dem vorigen Schritt ändern; oben steht
+  die Gesamtdauer.
+- **RGB-Muster**, **Bewegungen** (Moving Heads), **Kollektionen**. Eigene Muster von LightDeck: **Regenbogen** (wandernd, alle gleichzeitig
+  oder stehend), **Farbwelle** (zwischen zwei Farben), **Komet** (Lichtpunkt mit Schweif), **Funkeln**. Unter „Mehr Einstellungen“ die
+  **Richtung** (links → rechts, rechts → links, oben/unten, Mitte → außen …) – sie folgt der Anordnung der Gruppe; für „nach der Position im
+  Raum“ die Gruppe mit **wie im Raum** anordnen.
+- **Listen** (Szenen, Muster, Bewegungen …) haben oben eine Suche und die Sortierung „Name A–Z“, „Neueste zuerst“ oder „Älteste zuerst“.
 - **Shows:** Zeitleiste mit Szenen, Abläufen und Mustern auf Spuren, Balken ziehen, abspielen.
 - **Audio & Video:** Musik oder Videos hochladen (abgespielt auf dem Gerät). **Licht nach Musik:** mit Mikrofon am Gerät starten Bass, Mitten oder
   Lautstärke Szenen oder regeln ihre Helligkeit.
@@ -139,7 +161,8 @@ Layouts), **Szenen werden umgerechnet** (Rot → Rot, Dimmer → Dimmer).
 ### Gruppen
 
 „Anordnung für RGB-Muster“ legt fest, wie die Lampen nebeneinander hängen: große Felder mit Name, Kopf und Adresse, Lampen ziehen zum Tauschen,
-mit ＋/✕ an den Spalten- und Reihennummern leere Spalten/Reihen einfügen oder löschen.
+mit ＋/✕ an den Spalten- und Reihennummern leere Spalten/Reihen einfügen oder löschen. Später zur Gruppe hinzugefügte Lampen ohne Platz stehen
+oben unter **„Noch nicht eingeordnet“** – aufs Raster ziehen oder „Alle einordnen“ (sonst bekommen sie kein RGB-Muster).
 
 ### DMX & Eingänge, Mischpult
 
