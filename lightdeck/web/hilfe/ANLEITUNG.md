@@ -207,7 +207,11 @@ Jede Ansage füllt Karten („Lampe 1“, „Lampe 2“ …); was fehlt, ist gel
 - „**Lampe 2** Adresse 50“, „Lampe 2 Name Taufbecken“, „Universe 2“, „8 Kanäle“ (wählt den Modus mit 8 Kanälen)
 - „lösche Lampe 3“, „von vorne“, „**fertig**“
 
-Ohne Adresse nimmt LightDeck die nächste freie. Das Gerät sucht es in der Bibliothek; passt es nicht, in der Karte ein anderes wählen.
+Ohne Adresse nimmt LightDeck die nächste freie.
+
+**Gerät suchen:** einfach Hersteller oder Modell sagen, auch ohne „Typ“ – z. B. „Lightmaxx“. Passen mehrere Geräte, zeigt die Karte
+nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein; passt nur noch eins, ist es gewählt. Sonst antippen oder
+„**Nummer 2**“ / „den zweiten“ sagen. Ungenau Gehörtes („Eurolight“) findet trotzdem das Richtige.
 
 ## Gottesdienst: Planer, Präsentation, blind vorbereiten, Wartung
 

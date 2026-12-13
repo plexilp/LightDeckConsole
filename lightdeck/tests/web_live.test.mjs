@@ -2650,6 +2650,20 @@ await step('Lampen per Sprache / Text anlegen: Karten füllen sich (Gerät, Modu
   await page.waitForFunction(() => /bereit/.test(document.querySelector('.vfcard[data-i="1"]')?.textContent || '') && /frei: \d+/.test(document.querySelector('.vfcard[data-i="1"] [data-k="address"]')?.placeholder || ''), { timeout: T(8000) });
   await say('Lampe 2 Name Sprach-Altar');
   await page.waitForFunction(() => document.querySelector('.vfcard[data-i="1"] [data-k="name"]')?.value === 'Sprach-Altar', { timeout: T(5000) });
+  // Gerät suchen ohne „Typ“: mehrere Treffer → Vorschläge, genauer sagen grenzt ein, „Nummer …“ wählt; ungenau („Eurolight“) findet trotzdem
+  await say('neue Lampe Name Sprach-Suche');
+  await page.waitForFunction(() => document.querySelectorAll('.vfcard').length === 3, { timeout: T(5000) });
+  await say('led');
+  await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2 && /fehlt: Gerät/.test(document.querySelector('.vfcard[data-i="2"]').textContent), { timeout: T(8000) });
+  await say('eurolight strobe');
+  await page.waitForFunction(() => /Strobe/.test(document.querySelector('.vfcard[data-i="2"] [data-k="hit"]')?.selectedOptions[0]?.textContent || ''), { timeout: T(8000) });
+  await say('led');
+  await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2, { timeout: T(8000) });
+  const second = await page.$eval('.vfcard[data-i="2"] [data-vfpick="1"]', (b) => b.textContent.replace(/^\s*2\s*/, '').trim());
+  await say('Nummer 2');
+  await page.waitForFunction((t) => (document.querySelector('.vfcard[data-i="2"] [data-k="hit"]')?.selectedOptions[0]?.textContent || '').startsWith(t.split(' ')[0]), { timeout: T(8000) }, second);
+  await page.evaluate(() => document.querySelector('.vfcard[data-i="2"] [data-vfdel="2"]').click());
+  await page.waitForFunction(() => document.querySelectorAll('.vfcard').length === 2, { timeout: T(5000) });
   await say('fertig');
   await page.waitForFunction(() => !document.querySelector('#dlgVoiceFx').open, { timeout: T(10000) });
   const made = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => /^Sprach-/.test(f.name)).map((f) => ({ id: f.id, name: f.name, address: f.address, channels: f.channels, model: f.model }))));

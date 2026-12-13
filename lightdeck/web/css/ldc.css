@@ -1337,3 +1337,9 @@ dialog.seqgen .num { width: 6em; }
 dialog.seqgen [hidden] { display: none !important; }
 dialog.seqgen .num { min-height: 36px; }
 dialog.seqgen label.chk { min-height: 36px; }
+/* Lampen per Sprache: Geräte-Vorschläge */
+.vfsugg { grid-column: 1 / -1; }
+.vfhits { list-style: none; margin: 4px 0 0; padding: 0; display: grid; gap: 4px; max-height: 40vh; overflow-y: auto; }
+.vfhits button { width: 100%; text-align: left; min-height: 40px; display: flex; gap: 8px; align-items: baseline; }
+.vfhits button b { min-width: 1.5em; color: var(--accent); }
+.vfhits button small { color: var(--muted); margin-left: auto; font-size: 13px; }

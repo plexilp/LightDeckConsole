@@ -64,6 +64,12 @@ export function parseSetup(text, drafts = [], cur = -1) {
       if (drafts[n]) { cur = n; said.push(`Lampe ${n + 1}:`); } else said.push(`Lampe ${n + 1} gibt es nicht`);
       i += 2; continue;
     }
+    // Vorschlag wählen: „Nummer 2“, „nimm 3“, „den zweiten“, „Vorschlag 1“
+    const ORD = { erste: 1, ersten: 1, erster: 1, zweite: 2, zweiten: 2, dritte: 3, dritten: 3, vierte: 4, vierten: 4, fuenfte: 5, fuenften: 5, sechste: 6, sechsten: 6, siebte: 7, siebten: 7, achte: 8, achten: 8 };
+    if ((/^(nummer|nr|nimm|wahl|auswahl|vorschlag|treffer)$/.test(w) && isNum(t[i + 1])) || ORD[w]) {
+      const n = ORD[w] || Number(nx);
+      const d = ensure(); d.pick = n; if (d.type) { d.model = d.manufacturer = undefined; d.mode = undefined; } said.push(`Vorschlag ${n}`); i += ORD[w] ? 1 : 2; continue;
+    }
     // „8 Kanäle“ / „8 Kanal Modus“ → Modus mit so vielen Kanälen
     if (isNum(t[i]) && /^(kanal|kanaele|kanaelen|kanalig|ch|channel)$/.test(nx || '')) {
       const d = ensure(); d.modeChannels = Number(w); d.mode = undefined; said.push(`Modus mit ${w} Kanälen`); i += /^(modus|mode)$/.test(nx2 || '') ? 3 : 2; continue;
@@ -94,7 +100,7 @@ export function parseSetup(text, drafts = [], cur = -1) {
       if (name) { d.name = cap(name); said.push(`Name „${d.name}“`); }
     } else if (key === 'type') {
       const q = words.map((v) => v.n).join(' ').trim();
-      if (q) { d.type = q; d.manufacturer = d.model = undefined; said.push(`Gerät „${q}“`); }
+      if (q) { d.type = q; d.manufacturer = d.model = undefined; d.pick = undefined; said.push(`Gerät „${q}“`); }
     } else if (key === 'mode') {
       const num = words.find((v) => isNum(v));
       if (num && words.length <= 2) { d.modeChannels = Number(num.n); d.mode = undefined; said.push(`Modus mit ${num.n} Kanälen`); }
@@ -113,6 +119,13 @@ export function parseSetup(text, drafts = [], cur = -1) {
     }
     i = Math.max(j, i + 1);
   }
+  // Nichts erkannt, aber Wörter gesagt: als Gerätesuche für die aktuelle Karte nehmen (ohne „Typ“ davor)
+  if (!said.length && !apply && !clear) {
+    const q = t.filter((x) => !FILL.has(x.n) && !/^(lampe|lampen|geraet|geraete|scheinwerfer|strahler|leuchte|leuchten)$/.test(x.n)).map((x) => x.n).join(' ').trim();   // „Par“, „Spot“ gehören oft zum Modell
+    if (q && /[a-z]/.test(q)) {
+      const d = ensure(); d.type = q; d.manufacturer = d.model = undefined; d.pick = undefined; said.push(`Gerät suchen: „${q}“`);
+    }
+  }
   return { drafts, cur, said, apply, clear };
 }
 
@@ -129,13 +142,22 @@ export function mountVoiceFx(ctx) {
     if (lib.has(q)) return lib.get(q);
     const words = q.split(' ').filter((w) => w.length > 1 || /\d/.test(w));
     let hits = [];
+    // ungenau gehört („Eurolight“, „Lightmax“): Wortanfang suchen, wenn das ganze Wort nichts findet
+    const stem = async (w) => {
+      for (let n = w.length; n >= Math.min(w.length, 4); n--) {
+        const r = await api.call('library.search', { q: w.slice(0, n), limit: 1 }).catch(() => ({ total: 0 }));
+        if (r.total) return w.slice(0, n);
+      }
+      return w;
+    };
+    for (let k = 0; k < words.length; k++) if (words[k].length >= 5 && !/\d/.test(words[k])) words[k] = await stem(words[k]);
     for (let drop = 0; drop < Math.min(words.length, 3) && !hits.length; drop++) {
       const combos = drop === 0 ? [words] : words.map((_, k) => words.filter((__, m) => m !== k));
       for (const c of combos) {
         if (!c.length) continue;
-        const r = await api.call('library.search', { q: c.join(' '), limit: 8 }).catch(() => ({ items: [] }));
+        const r = await api.call('library.search', { q: c.join(' '), limit: 12 }).catch(() => ({ items: [] }));
         hits.push(...r.items.filter((x) => !hits.some((h) => h.manufacturer === x.manufacturer && h.model === x.model)));
-        if (drop > 0 && hits.length >= 8) break;
+        if (drop > 0 && hits.length >= 12) break;
       }
     }
     // passendste zuerst: die meisten gesagten Wörter im Namen, dann der kürzeste Name
@@ -143,8 +165,12 @@ export function mountVoiceFx(ctx) {
     hits.sort((a, b) => score(b) - score(a));
     // „generic dimmer“
     if (/dimmer/.test(q) && /generic|einfach|normal/.test(q)) hits.unshift({ manufacturer: 'Generic', model: 'Generic Dimmer', generic: true });
-    lib.set(q, hits.slice(0, 8));
-    return lib.get(q);
+    // eindeutig, wenn genau ein Treffer alle Wörter enthält
+    const full = hits.filter((h) => { const n = normalize(h.manufacturer + ' ' + h.model); return words.every((w) => n.includes(w)); });
+    const res = hits.slice(0, 12);
+    res.unique = full.length === 1 ? full[0] : null;
+    lib.set(q, res);
+    return res;
   }
   async function modesOf(m) {
     const k = m.manufacturer + '|' + m.model;
@@ -156,7 +182,9 @@ export function mountVoiceFx(ctx) {
     for (const d of drafts) {
       if (d.type && !d.model) {
         d.hits = await findType(d.type);
-        if (d.hits[0]) { d.manufacturer = d.hits[0].manufacturer; d.model = d.hits[0].model; d.generic = !!d.hits[0].generic; }
+        // gewählt per „Nummer 2“, eindeutig oder nur ein Treffer – sonst Vorschläge zeigen, bis man wählt oder genauer sagt
+        const h = d.pick ? d.hits[d.pick - 1] : (d.hits.unique || (d.hits.length === 1 ? d.hits[0] : null));
+        if (h) { d.manufacturer = h.manufacturer; d.model = h.model; d.generic = !!h.generic; d.pick = undefined; }
       }
       if (d.model && !d.generic) {
         const m = await modesOf(d);
@@ -188,7 +216,11 @@ export function mountVoiceFx(ctx) {
         <header><b>Lampe ${i + 1}</b>${d.quantity > 1 ? ` <span class="muted small">× ${d.quantity}</span>` : ''}<span class="grow"></span>${miss.length ? `<span class="vfmiss">fehlt: ${miss.join(', ')}</span>` : '<span class="vfok">✓ bereit</span>'}<button type="button" data-vfdel="${i}" aria-label="Lampe ${i + 1} entfernen" title="entfernen">✕</button></header>
         <div class="vfgrid">
           <label>Name <input data-k="name" value="${esc(d.name || '')}" placeholder="${esc(d.model || 'Lampe ' + (i + 1))}"></label>
-          <label>Gerät ${d.hits?.length ? `<select data-k="hit">${hits}</select>` : `<input data-k="type" value="${esc(d.type || '')}" placeholder="sag z. B. „Typ Eurolite LED Par“" class="${d.model ? '' : 'need'}">`}</label>
+          ${d.model ? `<label>Gerät ${d.hits?.length ? `<select data-k="hit">${hits}</select>` : `<input data-k="type" value="${esc(d.type || '')}">`}</label>`
+            : `<div class="vfsugg"><label>Gerät <input data-k="type" value="${esc(d.type || '')}" placeholder="Hersteller oder Modell sagen bzw. tippen" class="need"></label>
+              ${d.hits?.length ? `<p class="small muted">Vorschläge – antippen, „Nummer 2“ sagen oder genauer sagen:</p><ol class="vfhits">${d.hits.map((h, k) =>
+                `<li><button type="button" data-vfpick="${k}"><b>${k + 1}</b> ${esc(h.model)} <small>${esc(h.manufacturer)}</small></button></li>`).join('')}</ol>`
+                : d.type ? '<p class="small bad">Nichts gefunden – anders sagen (z. B. nur den Hersteller) oder tippen.</p>' : ''}</div>`}
           ${d.modeList?.length ? `<label>Modus <select data-k="mode">${d.modeList.map((m) => `<option value="${esc(m.name)}" ${m.name === d.mode ? 'selected' : ''}>${esc(m.name)} (${m.channels})</option>`).join('')}</select></label>` : d.generic ? `<label>Kanäle <input data-k="modeChannels" type="number" min="1" max="512" value="${d.channels || 1}"></label>` : ''}
           <label>Anzahl <input data-k="quantity" type="number" min="1" max="64" value="${d.quantity || 1}"></label>
           <label>Universe <input data-k="universe" type="number" min="1" max="${Math.max(1, ctx.universes())}" value="${d.universe || 1}"></label>
@@ -267,13 +299,19 @@ export function mountVoiceFx(ctx) {
   $('#vfApply').onclick = () => applyAll();
   $('#vfDrafts').addEventListener('click', (e) => {
     const del = e.target.closest('[data-vfdel]'); if (del) { drafts.splice(Number(del.dataset.vfdel), 1); cur = Math.min(cur, drafts.length - 1); resolve().then(render); return; }
+    const pk = e.target.closest('[data-vfpick]');
+    if (pk) {
+      const d = drafts[Number(pk.closest('.vfcard').dataset.i)], h = d?.hits?.[Number(pk.dataset.vfpick)];
+      if (h) { d.manufacturer = h.manufacturer; d.model = h.model; d.generic = !!h.generic; d.mode = undefined; resolve().then(render); }
+      return;
+    }
     const card = e.target.closest('.vfcard'); if (card && cur !== Number(card.dataset.i)) { cur = Number(card.dataset.i); document.querySelectorAll('.vfcard').forEach((c) => c.classList.toggle('cur', c === card)); }
   });
   $('#vfDrafts').addEventListener('change', async (e) => {
     const card = e.target.closest('.vfcard'), k = e.target.dataset.k; if (!card || !k) return;
     const d = drafts[Number(card.dataset.i)]; const v = e.target.value;
     if (k === 'hit') { const h = d.hits[Number(v)]; d.manufacturer = h.manufacturer; d.model = h.model; d.generic = !!h.generic; d.mode = undefined; }
-    else if (k === 'type') { d.type = normalize(v); d.model = undefined; d.hits = undefined; }
+    else if (k === 'type') { d.type = normalize(v); d.model = undefined; d.hits = undefined; d.pick = undefined; }
     else if (['quantity', 'universe', 'address', 'modeChannels'].includes(k)) d[k] = v === '' ? undefined : Number(v);
     else d[k] = v.trim() || undefined;
     await resolve(); render();
