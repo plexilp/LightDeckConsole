@@ -3,6 +3,7 @@
 import { mountGroupGrid } from './groupgrid.js';
 import { colorPalettes } from './palettes.js';
 import { rememberColor } from './colorpop.js';
+import { listTools, sortedFor } from './listsort.js';
 
 const MODES = ['Farbe (RGB)', 'Weiß', 'Amber', 'UV', 'Helligkeit (Dimmer)', 'Shutter'];
 const TYPES = { script: 'Muster', text: 'Text', plain: 'Einfarbig', image: 'Bild', audio: 'Musik' };
@@ -30,12 +31,17 @@ export function mountMatrix(ctx) {
     <div class="row"><button id="mxNew" class="primary">＋ Neues RGB-Muster</button><span class="grow"></span><span class="muted small">Muster laufen über eine Gruppe (z. B. alle LED-Bars) – erst unter „Gruppen“ anlegen.</span></div>
     <div class="scgrid"><ul id="mxList" class="sclist" aria-label="RGB-Muster"></ul><div id="mxEdit" class="scedit"></div></div>`;
 
+  let tools = null;
+  function renderList() {
+    tools ??= listTools($('#mxList'), 'matrix', renderList);
+    $('#mxList').innerHTML = tools.apply(list).map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ' <small>· an</small>' : ''}</button></li>`).join('')
+      || `<li class="muted small">${list.length ? 'Nichts gefunden.' : 'Noch keine RGB-Muster.'}</li>`;
+  }
   async function loadList() {
     const [fns, g] = await Promise.all([api.call('function.list'), api.call('group.list')]);
     list = fns.filter((f) => f.type === 'RGBMatrix'); groups = g;
     if (!algos.length) algos = await api.call('matrix.algorithms');
-    $('#mxList').innerHTML = list.map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ' <small>· an</small>' : ''}</button></li>`).join('')
-      || '<li class="muted small">Noch keine RGB-Muster.</li>';
+    renderList();
     if (current && list.some((f) => f.id === current.id)) await open(current.id); else { current = null; render(); }
   }
   async function open(id) {
@@ -85,7 +91,7 @@ export function mountMatrix(ctx) {
         <label>Wirkt auf <select id="mxMode">${MODES.map((m, i) => `<option value="${i}" ${i === current.controlMode ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
         ${current.text !== undefined ? `<label class="span2">Text <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
       </div>
-      ${current.properties.length ? `<details class="more" open><summary>Mehr Einstellungen des Musters</summary><div class="grid2 mxprops">${current.properties.map(propControl).join('')}</div></details>` : ''}`;
+      ${current.properties.length ? `<details class="more" open><summary>Mehr Einstellungen des Musters</summary><div class="grid2 mxprops">${current.properties.map(propControl).join('')}</div>${current.properties.some((p) => p.name === 'dir') ? '<p class="small muted">Die Richtung folgt der <b>Anordnung der Gruppe</b> (unten). Für „nach der Position im Raum“ dort <b>wie im Raum</b> wählen.</p>' : ''}</details>` : ''}`;
     el.appendChild(gridBox);   // Raster der Gruppe mit Live-Vorschau, bleibt beim Neuzeichnen erhalten
     showGrid();
   }

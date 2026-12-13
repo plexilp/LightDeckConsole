@@ -1317,3 +1317,8 @@ dialog.sqscene .sqpick label input { width: auto; flex: none; margin: 0; }
 .frmultilist label { display: flex; gap: 8px; align-items: center; min-height: 36px; }
 .frmultilist label { flex-direction: row; justify-content: flex-start; text-align: left; margin-bottom: 0; }
 .frmultilist label input { width: auto; flex: none; margin: 0; }
+/* Listen in Einrichten: Suche und Sortierung über der Liste */
+.listwrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.listtools { display: flex; flex-wrap: wrap; gap: 6px; }
+.listtools input[type="search"] { flex: 1 1 140px; min-width: 0; min-height: 36px; }
+.listtools select { flex: 1 1 120px; min-height: 36px; }

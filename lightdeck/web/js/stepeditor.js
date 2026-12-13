@@ -2,6 +2,7 @@
 // Genutzt im Bereich „Ablauf“ und in Einrichten › Abläufe / Sequenzen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: chaser.steps.set, sequence.capture, function.get.
 import { mountSeqLight } from './seqlight.js';
+import { sortedFor } from './listsort.js';
 const INF = 4294967294;
 const PREVIEW_KEY = 'seqedit';   // Übersteuerung für „gewählten Schritt live zeigen“
 const sec = (ms) => (ms === null || ms === undefined || ms >= INF ? '' : String(Math.round(ms / 100) / 10));
@@ -39,7 +40,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
   const q = (k) => box.querySelector(`[data-${k}]`);
   let cue = null, draft = null, dirty = false, selIdx = null, previewOn = false;
   const isSeq = () => !!cue?.sequence;
-  const fnOptions = (sel) => (st.fnList || []).filter((f) => f.id !== cue?.id)
+  const fnOptions = (sel) => sortedFor('steps', (st.fnList || []).filter((f) => f.id !== cue?.id))
     .map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
   const seqCell = (s) => {
     const on = (s.values || []).filter((v) => v[2] > 0).length;

@@ -5,6 +5,7 @@ import { colorValues } from '../sim/functions.js';
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
+import { listTools, sortedFor } from './listsort.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -267,6 +268,14 @@ export function mountScenes(ctx) {
   }
 
   let listSeq = 0;   // nur der jüngste Ladevorgang zählt (eine ältere Liste ohne die gerade angelegte Szene würde sie „verlieren“)
+  // Liste mit Suche und Sortierung (Name A–Z, neueste/älteste zuerst)
+  let scTools = null;
+  function renderSceneList() {
+    scTools ??= listTools($('#scList'), 'scenes', renderSceneList);
+    const shown = scTools.apply(scenes);
+    $('#scList').innerHTML = shown.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${isOn(s.id) ? ' <small>· an</small>' : ''}</button></li>`).join('')
+      || `<li class="muted small">${scenes.length ? 'Nichts gefunden.' : 'Noch keine Szenen.'}</li>`;
+  }
   async function loadList(keep = true) {
     const my = ++listSeq;
     const [list, fx, pal, grp, grads] = await Promise.all([api.call('function.list'), api.call('fixture.list'), api.call('palette.list').catch(() => []),
@@ -276,8 +285,7 @@ export function mountScenes(ctx) {
     scenes = list.filter((f) => f.type === 'Scene');
     palettes = pal; groups = grp;
     fixtures = fx;
-    $('#scList').innerHTML = scenes.map((s) => `<li><button data-id="${s.id}" class="${current?.id === s.id ? 'on' : ''}">${esc(s.name)}${isOn(s.id) ? ' <small>· an</small>' : ''}</button></li>`).join('')
-      || '<li class="muted small">Noch keine Szenen.</li>';
+    renderSceneList();
     $('#scInfo').textContent = `${scenes.length} Szenen`;
     updateBlindBar();
     // neu öffnen: die zuletzt angeforderte Szene (nicht die gerade noch angezeigte – sonst gewinnt sie gegen den Klick des Nutzers)

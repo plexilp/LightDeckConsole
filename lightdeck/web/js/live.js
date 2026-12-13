@@ -1464,8 +1464,22 @@ $('#tFull').onclick = async () => {
 };
 // Drehen (Hoch-/Querformat): Raumbild an die neue Größe anpassen
 addEventListener('orientationchange', () => setTimeout(() => { placeStage(); resizeStage(); }, 350));
-let wakeLock = null;
-async function wake() { try { if (!wakeLock && navigator.wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); } } catch (_) { /* nicht unterstützt */ } }
+// Bildschirm beim Bedienen wach halten (Handy/Tablet) – aber nur bis 10 Minuten nach der letzten Bedienung, danach darf er
+// wieder dunkel werden. Am Kiosk des Pi gar nicht: dort entscheidet „Bildschirm nach 10 Minuten abschalten“ des Systems
+// (sonst blieb er nach einmal Fader-Anfassen für immer an).
+const WAKE_IDLE_MS = 10 * 60 * 1000;
+let wakeLock = null, wakeTimer = null;
+const releaseWake = () => { clearTimeout(wakeTimer); wakeTimer = null; const w = wakeLock; wakeLock = null; w?.release?.().catch?.(() => {}); };
+async function wake() {
+  if (PULT || !navigator.wakeLock) return;
+  clearTimeout(wakeTimer); wakeTimer = setTimeout(releaseWake, WAKE_IDLE_MS);
+  try {
+    if (!wakeLock) { wakeLock = await navigator.wakeLock.request('screen'); wakeLock.addEventListener('release', () => { wakeLock = null; }); }
+  } catch (_) { /* nicht unterstützt */ }
+}
+// jede Bedienung verlängert eine bestehende Sperre (fordert aber keine neue an)
+addEventListener('pointerdown', () => { if (wakeLock) { clearTimeout(wakeTimer); wakeTimer = setTimeout(releaseWake, WAKE_IDLE_MS); } }, { capture: true, passive: true });
+window.ldcWake = { get held() { return !!wakeLock; }, idleMs: WAKE_IDLE_MS };
 
 // Am Handy ist der Platz knapp: Bühne standardmäßig aus (eigene Einstellung), nur im Bereich „Raum“ immer an
 const phone = () => matchMedia('(max-width: 640px)').matches;

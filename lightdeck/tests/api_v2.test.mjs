@@ -1223,6 +1223,19 @@ await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern,
   assert.strictEqual((await a.call('matrix.update', { id: m.id, group: 999 })).error.code, 'invalid');
   assert.strictEqual((await a.call('matrix.update', { id: m.id, algorithm: 'Gibts nicht' })).error.code, 'invalid');
   assert.strictEqual((await a.call('matrix.get', { id: 0 })).error.code, 'notfound');
+  // eigene Muster von LightDeck: Regenbogen (Art, Richtung), Komet, Funkeln, Farbwelle – laufen in QLC+
+  for (const n of ['Regenbogen', 'Komet', 'Funkeln', 'Farbwelle']) assert.ok(algos.some((x) => x.name === n && x.type === 'script'), 'Muster ' + n);
+  const rb = (await a.call('matrix.update', { id: m.id, algorithm: 'Regenbogen', controlMode: 4 })).result;
+  const prop = (mm, nm) => mm.properties.find((p) => p.name === nm);
+  assert.deepStrictEqual(prop(rb, 'dir').values.slice(0, 2), ['links → rechts', 'rechts → links']);
+  assert.deepStrictEqual(prop(rb, 'art').values, ['wandernd', 'alle gleichzeitig', 'stehend']);
+  const rb2 = (await a.call('matrix.update', { id: m.id, properties: { art: 'stehend', dir: 'rechts → links' } })).result;
+  assert.deepStrictEqual([prop(rb2, 'art').value, prop(rb2, 'dir').value], ['stehend', 'rechts → links']);
+  await a.call('function.start', { id: m.id }); await sleep(600);
+  const uvs = (await a.call('universe.values', { universe: 1 })).result.values.slice(39, 45);
+  assert.ok(uvs.some((v) => v > 0), 'Regenbogen gibt Licht aus: ' + uvs);
+  await a.call('function.stopAll');
+  for (const n of ['Komet', 'Funkeln', 'Farbwelle']) assert.ok((await a.call('matrix.update', { id: m.id, algorithm: n })).result.properties.some((p) => p.name === 'dir' || p.name === 'farbe'), n);
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 

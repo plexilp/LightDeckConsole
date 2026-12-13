@@ -2,6 +2,7 @@
 // Anlegen, umbenennen, duplizieren, löschen, Schritte bearbeiten, Wiederholen und Richtung, anspielen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: cue.get, chaser.create/steps.set, sequence.create, function.*.
 import { mountStepEditor, stepsForSave } from './stepeditor.js';
+import { listTools, sortedFor } from './listsort.js';
 
 const ORDERS = [['single', 'einmal (bleibt am Ende stehen)'], ['loop', 'immer wieder (Schleife)'], ['pingpong', 'hin und zurück'], ['random', 'zufällig']];
 
@@ -59,7 +60,7 @@ export function mountChasers(ctx, kind, box) {
       if (stale()) return;
       const want = id ?? wanted ?? cue?.id ?? list[0]?.id;
       const sel = q('sel');
-      sel.innerHTML = list.map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">(noch ${seq ? 'keine Sequenz' : 'kein Ablauf'})</option>`;
+      sel.innerHTML = sortedFor(seq ? 'sequences' : 'chasers', list).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">(noch ${seq ? 'keine Sequenz' : 'kein Ablauf'})</option>`;
       const f = list.find((x) => x.id === want) || list[0];
       const next = f ? await api.call('cue.get', { id: f.id }) : null;
       if (stale()) return;

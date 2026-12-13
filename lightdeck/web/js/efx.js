@@ -1,5 +1,6 @@
 // LightDeck Console – Bewegungen (EFX von QLC+) für Moving Heads und Kollektionen (mehrere Funktionen zusammen).
 // Neue Datei für LightDeck Console (Apache-2.0). API: efx.*, collection.*, function.speed.set/rename/delete/start/stop.
+import { listTools, sortedFor } from './listsort.js';
 const FORMS = { Circle: 'Kreis', Eight: 'Acht', Line: 'Linie', Line2: 'Linie (hin und her)', Diamond: 'Raute', Square: 'Quadrat',
   SquareChoppy: 'Quadrat (Sprünge)', SquareTrue: 'Quadrat (Ecken)', Leaf: 'Blatt', Lissajous: 'Lissajous' };
 const SPREAD = { parallel: 'alle gleich', serial: 'nacheinander', asymmetric: 'versetzt' };
@@ -17,11 +18,16 @@ export function mountEfx(ctx) {
   const box = $('#setupEfx');
   const ui = frame(box, 'Neue Bewegung', 'Für Moving Heads (Pan/Tilt): Kreise, Achten, Linien über die Bühne.');
   let list = [], current = null, fixtures = [];
+  let tools = null;
+  function renderList() {
+    tools ??= listTools(ui.list, 'efx', renderList);
+    ui.list.innerHTML = tools.apply(list).map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ' <small>· an</small>' : ''}</button></li>`).join('') || `<li class="muted small">${list.length ? 'Nichts gefunden.' : 'Noch keine Bewegungen.'}</li>`;
+  }
 
   async function loadList() {
     const [fns, fx] = await Promise.all([api.call('function.list'), api.call('fixture.list')]);
     list = fns.filter((f) => f.type === 'EFX'); fixtures = fx;
-    ui.list.innerHTML = list.map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ' <small>· an</small>' : ''}</button></li>`).join('') || '<li class="muted small">Noch keine Bewegungen.</li>';
+    renderList();
     if (current && list.some((f) => f.id === current.id)) await open(current.id); else { current = null; render(); }
   }
   async function open(id) { try { current = await api.call('efx.get', { id }); } catch (e) { banner(e.message, 'bad'); current = null; } ui.list.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.id) === id)); render(); }
@@ -93,10 +99,15 @@ export function mountCollections(ctx) {
   const box = $('#setupColl');
   const ui = frame(box, 'Neue Kollektion', 'Eine Kollektion startet mehrere Szenen, Lauflichter oder Effekte gemeinsam.');
   let list = [], all = [], current = null;
+  let tools = null;
+  function renderList() {
+    tools ??= listTools(ui.list, 'collections', renderList);
+    ui.list.innerHTML = tools.apply(list).map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ' <small>· an</small>' : ''}</button></li>`).join('') || '<li class="muted small">Noch keine Kollektionen.</li>';
+  }
   async function loadList() {
     all = await api.call('function.list');
     list = all.filter((f) => f.type === 'Collection');
-    ui.list.innerHTML = list.map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ' <small>· an</small>' : ''}</button></li>`).join('') || '<li class="muted small">Noch keine Kollektionen.</li>';
+    renderList();
     if (current && list.some((f) => f.id === current.id)) await open(current.id); else { current = null; render(); }
   }
   async function open(id) { try { current = await api.call('collection.get', { id }); } catch (e) { banner(e.message, 'bad'); current = null; } render(); }

@@ -1,5 +1,6 @@
 // LightDeck Console – Paletten (Einrichten): gespeicherte Farben, Helligkeiten, Positionen, Zoom, Gobos.
 // Neue Datei für LightDeck Console (Apache-2.0). API: palette.list/create/update/delete/values, engine.override.set/clear.
+import { listTools, sortedFor } from './listsort.js';
 // Paletten sind die von QLC+ 5 – sie erscheinen auch dort und lassen sich in Szenen und im Schnellzugriff anwenden.
 
 export const PALETTE_TYPES = {
@@ -58,8 +59,10 @@ export function mountPalettes(ctx) {
     renderList();
     if (JSON.stringify(current) !== shown) render();
   }
+  let paTools = null;
   function renderList() {
-    ui.list.innerHTML = list.map((p) => `<li><button data-id="${p.id}" class="${current?.id === p.id ? 'on' : ''}">
+    paTools ??= listTools(ui.list, 'palettes', renderList);
+    ui.list.innerHTML = paTools.apply(list).map((p) => `<li><button data-id="${p.id}" class="${current?.id === p.id ? 'on' : ''}">
       ${p.type === 'Color' ? `<i class="sw" style="--c:${esc(p.color)}"></i>` : `<i class="ic">${PALETTE_TYPES[p.type]?.icon || '·'}</i>`}
       ${esc(p.name)} <small class="muted">${esc(paletteSummary(p))}</small></button></li>`).join('') || '<li class="muted small">Noch keine Paletten.</li>';
   }

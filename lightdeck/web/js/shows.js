@@ -1,5 +1,6 @@
 // LightDeck Console – Einrichten › Shows: Zeitleiste mit Spuren (wie der Show-Manager von QLC+).
 // Szenen, Abläufe, Muster und Bewegungen starten zu festen Zeiten; QLC+ spielt die Show ab (Konzept 4.1).
+import { listTools, sortedFor } from './listsort.js';
 // Neue Datei für LightDeck Console (Apache-2.0). API: show.get/create/set, function.start/stop.
 
 const SNAP = 500;   // ms
@@ -33,7 +34,7 @@ export function mountShows(ctx) {
       const sel = box.querySelector('[data-sel]');
       const want = keepId ?? (show?.id ?? shows[0]?.id);
       const fresh = shows.some((f) => f.id === want) ? await api.call('show.get', { id: want }) : null;   // erst laden, dann Auswahl umstellen
-      sel.innerHTML = shows.map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || '<option value="">(noch keine Show)</option>';
+      sel.innerHTML = sortedFor('shows', shows).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || '<option value="">(noch keine Show)</option>';
       if ((saveTimer || saving) && show && fresh?.id === show.id) return;   // eigene Änderung unterwegs – nicht mit altem Stand überschreiben
       show = fresh;
       if (show && selTrack >= show.tracks.length) selTrack = 0;

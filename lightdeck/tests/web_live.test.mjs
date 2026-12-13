@@ -832,6 +832,29 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Listen in Einrichten: Name A–Z mit Zahlenfolge, neueste/älteste zuerst (gemerkt), Suche', async () => {
+  const ids = [];
+  for (const n of ['Zz Lied 2', 'Zz Lied 10', 'Zz Lied 1']) ids.push((await page.evaluate((x) => window.ldc.api.call('scene.create', { name: x, values: [] }), n)).id);
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('scenes');
+  await page.waitForSelector('#setupScenes .listtools [data-lq]', { timeout: T(5000) });
+  await page.evaluate(() => localStorage.removeItem('ldc.sort.scenes'));
+  await page.select('#setupScenes .listtools [data-ls]', 'name');
+  await setVal('#setupScenes .listtools [data-lq]', 'zz lied');
+  const names = () => page.$$eval('#scList button[data-id]', (l) => l.map((b) => b.textContent.trim()));
+  await page.waitForFunction(() => document.querySelectorAll('#scList button[data-id]').length === 3, { timeout: T(5000) });
+  assert.deepStrictEqual(await names(), ['Zz Lied 1', 'Zz Lied 2', 'Zz Lied 10'], 'natürliche Zahlenfolge');
+  await page.select('#setupScenes .listtools [data-ls]', 'new');
+  await page.waitForFunction(() => [...document.querySelectorAll('#scList button[data-id]')].map((b) => b.textContent.trim()).join() === 'Zz Lied 1,Zz Lied 10,Zz Lied 2', { timeout: T(3000) });
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.sort.scenes')), 'new', 'gemerkt');
+  await page.select('#setupScenes .listtools [data-ls]', 'old');
+  await page.waitForFunction(() => [...document.querySelectorAll('#scList button[data-id]')].map((b) => b.textContent.trim()).join() === 'Zz Lied 2,Zz Lied 10,Zz Lied 1', { timeout: T(3000) });
+  await page.select('#setupScenes .listtools [data-ls]', 'name');
+  await setVal('#setupScenes .listtools [data-lq]', '');
+  await page.evaluate((l) => Promise.all(l.map((id) => window.ldc.api.call('function.delete', { id }))), ids);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Szenen: ganze Gruppe hinzufügen, Farbe und Helligkeit für die Gruppe', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('scenes');
