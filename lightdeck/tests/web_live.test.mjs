@@ -1013,6 +1013,32 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   dialogAnswer = {};
   await page.waitForFunction((c) => [...document.querySelectorAll('.colorpop .cpsw')].some((b) => b.title === 'Testfarbe' && b.dataset.c === c), { timeout: T(3000) }, pick);
   await page.keyboard.press('Escape');
+  // eigene Feinauswahl statt der des Geräts: Regler R/G/B wirken live (vor dem Loslassen) auf die Szene
+  const gsel = `#scEdit .scgcard[data-grp="${big.id}"] .grpcolor`;
+  await clickNow(gsel);
+  await page.waitForSelector('.colorpop:not([hidden]) [data-tab="regler"]', { timeout: T(3000) });
+  await clickNow('.colorpop [data-tab="regler"]');
+  await page.waitForSelector('.colorpop [data-rgb="0"]', { timeout: T(3000) });
+  const before = await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }).then((x) => JSON.stringify(x.values)), sc.id);
+  await page.evaluate(() => { for (const [k, v] of [[0, 10], [1, 200], [2, 30]]) { const r = document.querySelector(`.colorpop [data-rgb="${k}"]`); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); } });
+  await page.waitForFunction((sel) => document.querySelector(sel).value === '#0ac81e', { timeout: T(3000) }, gsel);
+  assert.strictEqual(await page.$eval('.colorpop .cphex', (e) => e.value), '#0ac81e');
+  // live: Szene hat die neue Farbe schon (ohne change/Loslassen)
+  await page.waitForFunction(async (i, b) => JSON.stringify((await window.ldc.api.call('scene.get', { id: i })).values) !== b, { timeout: T(5000), polling: 300 }, sc.id, before);
+  // Farbfeld: von links nach rechts ziehen ändert den Farbton fortlaufend
+  await clickNow('.colorpop [data-tab="feld"]');
+  const fb = await (await page.waitForSelector('.colorpop [data-field]', { timeout: T(3000) })).boundingBox();
+  await page.mouse.move(fb.x + 5, fb.y + 5); await page.mouse.down();
+  const c1 = await page.$eval(gsel, (e) => e.value);
+  await page.mouse.move(fb.x + fb.width * 0.66, fb.y + 5, { steps: 6 });
+  const c2 = await page.$eval(gsel, (e) => e.value);
+  await page.mouse.up();
+  /* Helligkeit bleibt von der vorigen Farbe erhalten – geprüft wird der Farbton: links Rot, bei 2/3 Blau */
+  const dom = (h) => { const v = [1, 3, 5].map((i) => parseInt(h.slice(i, i + 2), 16)); return v.indexOf(Math.max(...v)); };
+  assert.ok(dom(c1) === 0 && c2 !== c1 && dom(c2) === 2, `Farbton folgt dem Ziehen: ${c1} → ${c2}`);
+  assert.ok(await page.$('.colorpop:not([hidden])'), 'bleibt beim Ziehen offen');
+  await clickNow('.colorpop [data-tab="farben"]');
+  await page.keyboard.press('Escape');
   const pal = await page.evaluate(() => window.ldc.api.call('palette.list').then((l) => l.find((p) => p.name === 'Testfarbe')));
   await page.evaluate((a, b) => Promise.all([window.ldc.api.call('function.delete', { id: a }), window.ldc.api.call('palette.delete', { id: b })]), sc.id, pal.id);
   await page.click('#areas button[data-area="play"]');

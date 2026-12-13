@@ -38,6 +38,9 @@ Jede Szene und jedes Lauflicht ist eine Kachel: antippen schaltet ein bzw. aus. 
 
 Gruppe antippen, dann Farbe und Helligkeit direkt wählen. Das hat **Vorrang vor Szenen**, bis „Freigeben“.
 Ein Tipp auf das Farbfeld ganz rechts öffnet die **große Farbauswahl** mit „Zuletzt benutzt“ und eigenen Farben (Paletten).
+Die Farbauswahl hat drei Reiter: **Farben** (Vorlagen, zuletzt benutzt, Paletten), **Farbfeld** (Farbton und Sättigung mit dem Finger
+ziehen, darunter die Helligkeit) und **Regler** (Rot, Grün, Blau einzeln, auch als Zahl; oben der Hex-Wert). Farbfeld und Regler wirken
+**sofort** – in einer Szene siehst du die Farbe schon beim Ziehen. Das gilt überall, wo ein Farbpunkt ist (Szenen, Gruppen, RGB-Muster, Layout).
 
 ### Eigene Layouts bearbeiten
 

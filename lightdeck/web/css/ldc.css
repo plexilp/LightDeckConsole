@@ -1430,3 +1430,27 @@ dialog.painter { width: min(760px, 98vw); }
 .ptkit summary { font-weight: 600; color: var(--text); }
 .ptkitrow { display: flex; flex-wrap: wrap; gap: 8px; align-items: flex-end; }
 .ptkitrow label { display: flex; flex-direction: column; gap: 2px; font-size: 12px; margin: 0; }
+
+/* LightDeck Console – Farbauswahl: Reiter, Farbfeld, Regler (colorpop.js) */
+.colorpop .cphex { width: 92px; min-height: 34px; font: 600 14px ui-monospace, monospace; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0 8px; }
+.colorpop .cptabs { display: flex; gap: 4px; margin: 8px 0; }
+.colorpop .cptabs button { flex: 1; min-height: 36px; border-radius: 10px; border: 1px solid var(--line); background: transparent; color: var(--muted); }
+.colorpop .cptabs button.on { background: var(--panel); color: var(--text); border-color: var(--accent, #4af); }
+.colorpop .cpfield { position: relative; height: 170px; border-radius: 10px; touch-action: none; cursor: crosshair; overflow: hidden;
+  background: linear-gradient(to bottom, rgba(255,255,255,0), #fff), linear-gradient(to right, #f00, #ff0 16.66%, #0f0 33.33%, #0ff 50%, #00f 66.66%, #f0f 83.33%, #f00); }
+.colorpop .cpfield::after { content: ''; position: absolute; inset: 0; background: #000; opacity: calc(1 - var(--v, 1)); pointer-events: none; }
+.colorpop .cpmark { position: absolute; width: 22px; height: 22px; margin: -11px 0 0 -11px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 1px #000, 0 2px 6px #0008; background: var(--c); z-index: 1; pointer-events: none; }
+.colorpop .cpsl { display: grid; grid-template-columns: 74px 1fr auto; align-items: center; gap: 8px; margin: 10px 0 0; font-size: 13px; color: var(--muted); }
+.colorpop .cpsl input[type=range] { width: 100%; min-height: 32px; }
+.colorpop .cpsl input[data-v] { accent-color: var(--c); }
+.colorpop .cpsl input[data-rgb] { -webkit-appearance: none; appearance: none; height: 22px; border-radius: 11px; background: linear-gradient(to right, var(--lo, #000), var(--hi, #fff)); }
+.colorpop .cpsl input[data-rgb]::-webkit-slider-thumb { -webkit-appearance: none; width: 26px; height: 26px; border-radius: 50%; background: #fff; border: 2px solid #000; box-shadow: 0 1px 4px #0008; }
+.colorpop .cpsl input[data-rgb]::-moz-range-thumb { width: 24px; height: 24px; border-radius: 50%; background: #fff; border: 2px solid #000; }
+.colorpop .cpsl input[type=number] { width: 58px; min-height: 32px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 0 6px; }
+.colorpop .cpsl b { min-width: 44px; text-align: right; color: var(--text); }
+.colorpop .cphint { margin: 8px 0 0; }
+@media (pointer: coarse) {
+  .colorpop .cpsl input[data-rgb] { height: 28px; border-radius: 14px; }
+  .colorpop .cpsl input[data-rgb]::-webkit-slider-thumb { width: 34px; height: 34px; }
+  .colorpop .cpsl input[data-rgb]::-moz-range-thumb { width: 32px; height: 32px; }
+}
