@@ -63,7 +63,7 @@ Ein Tipp auf das Farbfeld ganz rechts öffnet die **große Farbauswahl** mit „
   **Blackout/Alles aus**, **Master/Submaster**, **Licht nach Musik**, **Tempo** (im Takt tippen oder BPM einstellen – verknüpfte Abläufe,
   RGB-Muster und Bewegungen laufen mit).
 - **Fader „Helligkeit (Dimmer) von Lampen/Gruppen“:** regelt den Dimmer zusätzlich zur Farbe der Szene – damit Farben leuchten.
-- **Raumbild:** die Bühne (3D-Ansicht) als Kachel – Breite und Höhe wie bei jeder Kachel an der Ecke ziehen. Steht es auf der Seite, verschwindet das große Raumbild oben.
+- **Raumbild:** die Bühne (3D-Ansicht) als Kachel – Breite und Höhe wie bei jeder Kachel an der Ecke ziehen. Steht es auf der Seite, verschwindet das große Raumbild oben. In seinen Einstellungen (✎) **Ansicht: 3D oder Grundriss**.
 
 ### Kiosk am Bildschirm des Pi
 
@@ -182,6 +182,8 @@ Raum, Möbel und Lampenpositionen für das Raumbild.
 - **Nur eine Achse:** Umschalter „frei · X · Höhe · Tiefe“. **Anordnen** (ab zwei gewählten): zusammen, Reihe, gleiche X/Höhe/Tiefe, mittig.
 - **Möbel** lassen sich auch in der **3D-Ansicht** antippen und verschieben (Reiter „Möbel & Raum“, dann „3D“).
 - Grundriss zoomen mit Mausrad oder zwei Fingern, verschieben mit einem Finger auf freier Fläche; „⤢ Einpassen“ zeigt wieder alles.
+- **⌂ Als Start-Blickwinkel** (3D): den gerade eingestellten Blickwinkel speichern – damit beginnt die 3D-Ansicht beim Öffnen oder
+  Neuladen, auf allen Geräten. Unter „Blickwinkel …“ springt „⌂ Start-Blickwinkel“ jederzeit dorthin zurück.
 
 ## Sprache und Diktieren
 

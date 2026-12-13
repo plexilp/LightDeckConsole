@@ -76,6 +76,8 @@ const canSetup = () => online() && api.can('technician');
 let loading = null, reloadAgain = false;
 let layoutsVersion = 0;   // steigt bei jeder Layout-Änderung über Ereignisse; ein älterer Ladevorgang überschreibt sie nicht
 // Blickwinkel der 3D-Ansicht je Browser (localStorage), damit er auch nach dem Neuladen der Seite bleibt
+let stageModeBefore = null;   // Ansicht vor dem Einsetzen in ein Raumbild-Element mit eigener Ansicht (s. placeStage)
+let showLoadedOnce = false;    // erstes Laden der Show: Blickwinkel aus dem Projekt bzw. Browser, danach den aktuellen behalten
 const CAMERA_PREF = 'ldc.camera';
 function savedCamera() { try { const c = JSON.parse(localStorage.getItem(CAMERA_PREF) || 'null'); return c && typeof c === 'object' ? c : null; } catch { return null; } }
 function rememberCamera() { const c = st.show?.venue?.camera; if (c) localStorage.setItem(CAMERA_PREF, JSON.stringify(c)); }
@@ -110,7 +112,10 @@ async function reloadShow() {
       // noch nicht gespeicherte Raum-Änderungen nicht verlieren
       if (roomArea.pending) applySimulatorExtra(show, simulatorExtra(st.show));
       // Blickwinkel der 3D-Ansicht behalten (gedreht/gezoomt in diesem Browser) – sonst springt er bei jedem Neuladen zurück
-      const cam = st.show?.venue?.camera || savedCamera();
+      // beim Öffnen bzw. Neuladen der Seite: gespeicherter Start-Blickwinkel des Projekts (Bereich Raum › „⌂ Als Start-Blickwinkel“)
+      // (vor dem ersten Laden hat st.show nur die Bühnen-Vorgabe – die darf den Blickwinkel des Projekts nicht überschreiben)
+      const cam = showLoadedOnce ? st.show?.venue?.camera : (show.venue?.homeCamera || savedCamera());
+      showLoadedOnce = true;
       if (cam && show.venue?.camera) Object.assign(show.venue.camera, cam);
       st.show = show;
       // nicht übernehmen, wenn inzwischen eine eigene Änderung dazukam oder noch auf das Speichern wartet (sonst überschreibt der alte
@@ -1554,6 +1559,10 @@ function parkStage() {
 function placeStage() {
   const box = $('#stageBox'); if (!box) return;
   const host = st.area === 'play' && !KIOSK ? document.querySelector('#pads [data-stagehost]') : null;   // Kiosk/Pult: keine Bühne
+  // Raumbild-Element: eigene Ansicht (3D oder Grundriss); oben bzw. im Bereich Raum wieder die vorige
+  const want = host ? (itemById(host.closest('[data-item]')?.dataset.item)?.view === 'plan' ? 'plan' : '3d') : null;
+  if (want && stage.mode !== want) { stageModeBefore ??= stage.mode; stage.mode = want; }
+  else if (!want && stageModeBefore) { stage.mode = stageModeBefore; stageModeBefore = null; }
   if (host) {
     if (box.parentElement !== host) host.appendChild(box);
     box.hidden = false; box.classList.add('inwidget'); box.style.height = '';
@@ -1641,6 +1650,7 @@ function showArea(area) {
   $('#areaPlay').hidden = area !== 'play'; $('#areaCue').hidden = area !== 'cue'; $('#areaLive').hidden = area !== 'live';
   $('#areaSetup').hidden = area !== 'setup'; $('#areaRoom').hidden = area !== 'room';
   document.body.classList.remove('area-play', 'area-cue', 'area-live', 'area-setup', 'area-room'); document.body.classList.add('area-' + area);
+  if (area !== 'play' && stageModeBefore) { stage.mode = stageModeBefore; stageModeBefore = null; }   // Ansicht des Raumbild-Elements zurück, bevor der Bereich Raum seine Knöpfe setzt
   roomArea.show(area === 'room');
   stage.opts.labels = area === 'room'; stage.opts.grid = area === 'room';
   if (area === 'setup') { setupArea.show(); firstSteps.card(); } else setupArea.hide?.();

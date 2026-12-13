@@ -926,7 +926,7 @@ body.editing #pads .pad .rsz { touch-action: none; }
 .blindbar button.primary { background: #8a63e0; border-color: #8a63e0; color: #fff; font-weight: 700; }
 @media (pointer: coarse) { .grtable.big .gtools button { min-height: 32px; padding: 0 8px; } }
 /* Raum: Achse sperren, mehrere wählen */
-.roombar #roomMulti, .roombar #planFit { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; min-height: 36px; color: var(--muted); }
+.roombar #roomMulti, .roombar #planFit, .roombar #camHome { background: var(--panel); border: 1px solid var(--line); border-radius: 10px; padding: 6px 12px; min-height: 36px; color: var(--muted); }
 .roombar #roomMulti.on { background: #2a2210; border-color: var(--accent); color: var(--text); }
 .roombar #roomAxis button[hidden] { display: none; }
 /* Raum: mehrere anordnen */
@@ -1376,3 +1376,6 @@ body.pult #pads.free { grid-auto-rows: 10px; }
   #pads .pad.widget > b, #pads .pad.wcue .wcuenow { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 }
 #pads .pad.widget .wmini { min-width: 32px; min-height: 30px; }
+/* Update verfügbar: derselbe rote Punkt an der Menüzeile wie am ☰ */
+#menu button.hasdot { position: relative; padding-right: 28px; }
+#menu button.hasdot::after { content: ''; position: absolute; right: 10px; top: 50%; width: 9px; height: 9px; margin-top: -4.5px; border-radius: 50%; background: #ff4d4d; }

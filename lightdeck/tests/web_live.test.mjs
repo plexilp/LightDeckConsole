@@ -1656,6 +1656,25 @@ await step('3D-Ansicht: gedrehter Blickwinkel bleibt beim Wechsel der Bereiche u
   assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.camera.yaw), 1.234, 'nach Bereichswechsel und Neuladen');
   assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ldc.camera')).yaw), 1.234, 'im Browser gemerkt');
   await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'cameraTest', value: null }));
+  /* Start-Blickwinkel: im Bereich Raum speichern – nach dem Neuladen der Seite startet die 3D-Ansicht damit (auch wenn der Browser sich einen anderen gemerkt hat) */
+  await page.click('#areas button[data-area="room"]');
+  await page.click('#viewMode button[data-v="3d"]');
+  await page.evaluate(() => { const c = window.ldc.st.show.venue.camera; c.yaw = 2.5; c.pitch = 0.4; });
+  await clickNow('#camHome');
+  await page.waitForFunction(() => window.ldc.st.show.venue.homeCamera?.yaw === 2.5 && !window.ldc.room.pending, { timeout: T(5000), polling: 200 });
+  await sleep(800);
+  await page.evaluate(() => localStorage.setItem('ldc.camera', JSON.stringify({ yaw: 1, pitch: 0.1, dist: 12, tx: 0, ty: 1, tz: 3 })));
+  await page.reload();
+  await page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.camera.yaw), 2.5, 'Start-Blickwinkel nach dem Neuladen');
+  /* die Auswahl gehört zum Bereich Raum und wird beim Öffnen des Bereichs gefüllt (nach dem Neuladen steht die Seite auf Bedienen) */
+  await page.click('#areas button[data-area="room"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#camPreset option')].some((o) => o.value === 'home'), { timeout: T(5000), polling: 200 })
+    .catch(() => assert.fail('„⌂ Start-Blickwinkel“ in der Auswahl'));
+  /* Blickwinkel wie vor dem Start-Blickwinkel-Teil (spätere Schritte suchen Möbel im Bild) */
+  await page.evaluate(() => { const v = window.ldc.st.show.venue; delete v.homeCamera; Object.assign(v.camera, { yaw: 1.234, pitch: 0.3 }); localStorage.setItem('ldc.camera', JSON.stringify(v.camera)); window.ldc.stage.app.save(); });
+  await sleep(800);
+  await page.click('#areas button[data-area="play"]');
 });
 
 await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues Universe', async () => {
@@ -1757,6 +1776,12 @@ await step('Menü: Update zeigt die Fassung und ob es eine neuere gibt', async (
   assert.match(await page.$eval('#upBody', (e) => e.textContent), /Diese Fassung/);
   await clickNow('#dlgUpdate button[value="ok"]');
   await page.waitForFunction(() => !document.querySelector('#dlgUpdate').open, { timeout: T(3000) });
+  /* Update verfügbar: roter Punkt am ☰ und an der Menüzeile, damit man sieht, wozu er gehört */
+  await page.evaluate(() => window.ldc.api.emit('system.update', { available: true, current: { commit: 'alt0000' }, latest: { commit: 'neu1111' }, mode: 'download' }));
+  await page.waitForFunction(() => document.querySelector('#tMenu').classList.contains('hasdot') && document.querySelector('#menu button[data-m="update"]').classList.contains('hasdot'), { timeout: T(3000) });
+  assert.match(await page.$eval('#menu button[data-m="update"]', (b) => b.textContent), /Update verfügbar/);
+  await page.evaluate(() => window.ldc.api.emit('system.update', { available: false, current: { commit: 'alt0000' } }));
+  await page.waitForFunction(() => !document.querySelector('#tMenu').classList.contains('hasdot') && !document.querySelector('#menu button[data-m="update"]').classList.contains('hasdot'), { timeout: T(3000) });
 });
 
 await step('Menü: Protokoll zeigt Änderungen mit Namen, Suche', async () => {
@@ -2035,6 +2060,7 @@ await step('Handy mit echtem Finger (Touch): 3D drehen und mit zwei Fingern zoom
   if (!(await rect('.stagebox canvas')).w) { await p2.$eval('#tStage', (b) => b.click()); await sleep(600); }
   const s = await rect('.stagebox canvas');
   const cam = () => p2.evaluate(() => ({ ...window.ldc.st.show.venue.camera }));
+  const lsCam = await p2.evaluate(() => localStorage.getItem('ldc.camera'));   /* gleicher Browser wie page: gemerkten Blickwinkel danach zurück */
   const c0 = await cam();
   await gesture(line(s.x + s.w * 0.3, s.y + s.h * 0.5, s.x + s.w * 0.7, s.y + s.h * 0.6));
   const c1 = await cam();
@@ -2058,6 +2084,7 @@ await step('Handy mit echtem Finger (Touch): 3D drehen und mit zwei Fingern zoom
     await gesture(line(m.x + m.w / 2, m.y + m.h - 30, m.x + m.w / 2, m.y + 30));
     assert.ok(await p2.$eval('#menu', (e) => e.scrollTop > 10), 'Menü scrollt');
   }
+  await p2.evaluate((c) => { if (c === null) localStorage.removeItem('ldc.camera'); else localStorage.setItem('ldc.camera', c); }, lsCam);
   await p2.close();
 });
 
@@ -2751,8 +2778,17 @@ await step('Raumbild: Höhe am Griff ziehen (je Bereich gemerkt, Doppeltipp zur�
   await page.evaluate(() => window.ldc.saveLayouts());
   await sleep(600);
   assert.ok(await page.evaluate(() => !!document.querySelector('#pads .wstage #stageBox')), 'bleibt im Element');
+  /* Element mit Ansicht „Grundriss“: im Element 2D, danach wieder 3D */
+  assert.strictEqual(await page.evaluate(() => window.ldc.stage.mode), '3d');
+  await page.evaluate(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = r.value.map((l) => (l.id === 'lyStage' ? { ...l, pages: l.pages.map((p) => ({ ...p, items: p.items.map((it) => (it.id === 'stW' ? { ...it, view: 'plan' } : it)) })) } : l));
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  });
+  await page.waitForFunction(() => window.ldc.stage.mode === 'plan' && !!document.querySelector('#pads .wstage #stageBox'), { timeout: T(8000) });
   await page.select('#layoutSel', 'auto');
   await page.waitForFunction(() => document.querySelector('#stageBox').parentElement.id === 'stageHome' && !document.querySelector('#stageBox').hidden, { timeout: T(5000) });
+  assert.strictEqual(await page.evaluate(() => window.ldc.stage.mode), '3d', 'oben wieder 3D');
   await page.click('#areas button[data-area="live"]');
   assert.strictEqual(await page.evaluate(() => document.querySelector('#stageBox').parentElement.id), 'stageHome');
   await page.click('#areas button[data-area="play"]');

@@ -46,7 +46,7 @@ export function mountRoom(ctx, getStage) {
     const stage = getStage();
     stage.mode = mode;
     document.querySelectorAll('#viewMode button').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
-    $('#camPreset').hidden = mode !== '3d';
+    $('#camPreset').hidden = mode !== '3d'; $('#camHome').hidden = mode !== '3d';
     $('#planFit').hidden = mode !== 'plan';
     $('#stageHint').textContent = mode === '3d' ? (editor.active ? 'Möbel antippen und ziehen: verschieben · Strg+Klick: mehrere · freie Fläche ziehen: drehen'
       : 'Ziehen: drehen · Lampe ziehen: verschieben · Strg+Klick: mehrere')
@@ -110,12 +110,19 @@ export function mountRoom(ctx, getStage) {
 
   function fillCamPresets() {
     const p = cameraPresets(st.show.venue);
-    $('#camPreset').innerHTML = '<option value="">Blickwinkel …</option>' + Object.entries(p).map(([k, x]) => `<option value="${k}">${esc(x.label)}</option>`).join('');
+    $('#camPreset').innerHTML = '<option value="">Blickwinkel …</option>' + (st.show.venue.homeCamera ? '<option value="home">⌂ Start-Blickwinkel</option>' : '')
+      + Object.entries(p).map(([k, x]) => `<option value="${k}">${esc(x.label)}</option>`).join('');
   }
+  $('#camHome').addEventListener('click', () => {
+    const c = st.show.venue.camera; if (!c) return;
+    st.show.venue.homeCamera = { yaw: c.yaw, pitch: c.pitch, dist: c.dist, tx: c.tx, ty: c.ty, tz: c.tz };
+    save(); fillCamPresets();
+    banner('Start-Blickwinkel gespeichert – mit ihm beginnt die 3D-Ansicht beim Öffnen.'); setTimeout(() => banner(''), 3000);
+  });
   $('#viewMode').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) setView(b.dataset.v); });
   $('#roomWhat').addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) setWhat(b.dataset.w); });
   $('#camPreset').addEventListener('change', (e) => {
-    const p = cameraPresets(st.show.venue)[e.target.value];
+    const p = e.target.value === 'home' ? { cam: st.show.venue.homeCamera } : cameraPresets(st.show.venue)[e.target.value];
     if (p) { Object.assign(st.show.venue.camera, p.cam); localStorage.setItem('ldc.camera', JSON.stringify(st.show.venue.camera)); save(); }
     e.target.value = '';
   });

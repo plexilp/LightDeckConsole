@@ -14,10 +14,12 @@ export function mountUpdate(ctx) {
   let state = null;
 
   function render() {
-    const dot = $('#tMenu');
-    dot.classList.toggle('hasdot', !!state?.available);
+    // roter Punkt am Menü ☰ und an der Zeile „Update verfügbar“ (damit man sieht, wozu der Punkt gehört) –
+    // nur für Rollen, die den Menüpunkt auch sehen
+    const show = !!state?.available && api.can('technician');
+    $('#tMenu').classList.toggle('hasdot', show);
     const item = document.querySelector('#menu button[data-m="update"]');
-    if (item) item.textContent = state?.available ? '⬆ Update verfügbar …' : '⬆ Update …';
+    if (item) { item.textContent = state?.available ? '⬆ Update verfügbar …' : '⬆ Update …'; item.classList.toggle('hasdot', show); }
     if (!$('#dlgUpdate').open || !state) return;
     const cur = state.current || {}, lat = state.latest;
     const admin = api.can('admin');

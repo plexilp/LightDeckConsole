@@ -50,7 +50,8 @@ export function normalizeWidget(it) {
     presets: (Array.isArray(it.presets) ? it.presets : []).slice(0, 12).map((p, i) => ({ name: String(p?.name || 'P' + (i + 1)).slice(0, 12),
       x: Math.max(0, Math.min(1, Number(p?.x) || 0)), y: Math.max(0, Math.min(1, Number(p?.y) || 0)) })) };
   if (it.type === 'action') return { ...base, mode: it.mode === 'stopall' ? 'stopall' : 'blackout' };
-  if (it.type === 'master' || it.type === 'audio' || it.type === 'stage') return base;
+  if (it.type === 'stage') return { ...base, ...(it.view === 'plan' ? { view: 'plan' } : {}) };   // view: Grundriss statt 3D
+  if (it.type === 'master' || it.type === 'audio') return base;
   if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
   if (it.type === 'matrix') return { ...base, fn: String(it.fn || '') };
   if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}), ...(it.pick ? { pick: true } : {}) };   // pick: Ablauf per Auswahl wechselbar   // steps: Schrittliste im Element
@@ -690,6 +691,8 @@ export function mountWidgets(ctx) {
     if (it.type === 'xy') body += `<p class="small muted">Lampen mit Pan/Tilt:</p><div class="pick">${checks(st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'pan' || c.role === 'tilt')), it.fixtures, 'data-wfx')}</div>
       <p class="small muted">oder Gruppen:</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
     if (it.type === 'matrix') body += `<label>RGB-Muster <select data-wf="fn">${opt(['matrix']) || '<option value="">(keins im Projekt – erst unter Einrichten anlegen)</option>'}</select></label>`;
+    if (it.type === 'stage') body += `<label>Ansicht <select data-wf="view"><option value="3d" ${it.view !== 'plan' ? 'selected' : ''}>3D</option><option value="plan" ${it.view === 'plan' ? 'selected' : ''}>Grundriss (2D, von oben)</option></select></label>
+      <p class="small muted">Der Blickwinkel beim Öffnen lässt sich unter <b>Raum</b> mit „⌂ Als Start-Blickwinkel“ festlegen.</p>`;
     if (it.type === 'cue') body += `<label>Ablauf <select data-wf="fn">${opt(['chaser', 'sequence']) || '<option value="">(keiner im Projekt)</option>'}</select></label>
       <label class="chk"><input type="checkbox" data-wsteps ${it.steps ? 'checked' : ''}> Schritte anzeigen – zum Durchscrollen, Antippen springt zum Schritt</label>
       <label class="chk"><input type="checkbox" data-wpick ${it.pick ? 'checked' : ''}> Ablauf per Auswahl wechseln – oben im Element ein Dropdown mit allen Abläufen (jedes Gerät merkt sich seine Wahl)</label>`;
