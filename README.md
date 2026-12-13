@@ -4,6 +4,30 @@
 > Ziel des Forks: erweiterte Web-Schnittstelle (API v2) und neue Weboberfläche. Schnittstellen-Änderungen werden als Pull Requests an QLC+ angeboten.
 > Konzept und Stand: [lightdeck/KONZEPT.md](lightdeck/KONZEPT.md) (Branch `develop`). Das Original-README folgt unverändert.
 
+## LightDeck Console installieren
+
+**Raspberry Pi (64 Bit) oder Debian-/Ubuntu-PC** – ein Befehl im Terminal (oder per SSH), als normaler Benutzer:
+
+```bash
+curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/stabil/lightdeck-installieren.sh | bash
+```
+
+- Das Skript fragt bei der Erstinstallation nach Fassung, Vollbild am Bildschirm (Kiosk), VNC, Bildschirm-Abschaltung und nächtlichem Update.
+  Mit `--ja` nimmt es überall die Empfehlung. Alle Optionen: Kopf von [lightdeck-installieren.sh](lightdeck/packaging/pi/lightdeck-installieren.sh).
+- Neuester getesteter Stand statt der freigegebenen Fassung: `... | bash -s -- --entwicklung`
+- Später aktualisieren: `lightdeck-update` · Fassung wechseln: `lightdeck fassung stabil` bzw. `lightdeck fassung entwicklung`
+- Ausführlich: [Anleitung Raspberry Pi](lightdeck/web/hilfe/RASPBERRY-PI.md)
+
+**Windows:** [LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/stabil/LightDeck-Console-Windows.exe) herunterladen und starten
+(neuester Stand: [hier](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)).
+
+**Pakete einzeln:** [Release „Stabil“](https://github.com/plexilp/LightDeckConsole/releases/tag/stabil) ·
+[Release „Entwicklungsstand“](https://github.com/plexilp/LightDeckConsole/releases/tag/entwicklungsstand)
+
+Danach im Browser: `http://<IP-Adresse>:9999/app/` – am Bildschirm unter ☰ › „📱 Auf Handy/Tablet öffnen“ gibt es dafür einen QR-Code.
+
+---
+
 <p align="center">
   <a href="https://www.qlcplus.org/">
     <img src="resources/icons/png/qlcplus.png" alt="QLC+ Logo" height="60" />
