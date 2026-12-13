@@ -26,6 +26,30 @@ curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/stabil/
 
 Danach im Browser: `http://<IP-Adresse>:9999/app/` – am Bildschirm unter ☰ › „📱 Auf Handy/Tablet öffnen“ gibt es dafür einen QR-Code.
 
+<details><summary><b>Ohne Installations-Skript</b> (Pakete von Hand, Docker, selbst bauen)</summary>
+
+**Pakete von Hand** (Raspberry Pi OS 64 Bit / Debian 12 „bookworm“; für Debian 13 „trixie“ die Dateien mit `_trixie_` aus dem Release nehmen,
+für einen Linux-PC `amd64` statt `arm64`):
+
+```bash
+wget https://github.com/plexilp/LightDeckConsole/releases/download/stabil/lightdeck-console-data_all.deb https://github.com/plexilp/LightDeckConsole/releases/download/stabil/lightdeck-console_arm64.deb
+sudo apt install ./lightdeck-console-data_all.deb ./lightdeck-console_arm64.deb
+sudo systemctl enable --now lightdeck-console@$USER     # startet mit dem Gerät (ohne Bildschirm)
+```
+
+Ersetzt ein installiertes QLC+ 5 (`qlcplus5`). Aktualisieren: dieselben Befehle mit den neuen Dateien.
+
+**Docker** (fertiges Image für amd64 und arm64; `:stabil` oder `:entwicklungsstand`):
+
+```bash
+docker run -d --name lightdeck --restart unless-stopped -p 9999:9999 -v lightdeck-data:/home/lightdeck/.qlcplus ghcr.io/plexilp/lightdeckconsole:stabil
+```
+
+Für einen USB-DMX-Adapter zusätzlich `--device /dev/ttyUSB0` (bzw. das passende Gerät). Server mit Portainer/Caddy: [SERVER.md](lightdeck/web/hilfe/SERVER.md).
+
+**Selbst bauen** (Debian-Pakete, Docker aus dem Quelltext oder Windows): [SELBST-BAUEN.md](lightdeck/docs/SELBST-BAUEN.md).
+</details>
+
 ---
 
 <p align="center">
