@@ -1234,7 +1234,12 @@ svg.ic { vertical-align: -0.125em; flex: none; }
 .dthead { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; margin-bottom: 8px; }
 .dthead h3 { margin: 0; }
 .dtmode { margin: 8px 0; padding: 10px; }
-.dtch { width: 100%; }
+.dtch { width: 100%; border-collapse: collapse; border: 1px solid var(--line); }
+.dtch th, .dtch td { border: 1px solid var(--line); padding: 4px 8px; text-align: left; vertical-align: middle; }
+.dtch thead th { background: #161a22; font-size: 12px; }
+.dtch tbody tr:nth-child(even) td { background: rgba(255, 255, 255, .025); }
+.dtch td.num { width: 3.5em; text-align: right; color: var(--muted); }
+.dtch th.cg, .dtch th.cx { width: 2.6em; } .dtch th.cn { width: 3.5em; } .dtch th.ck { width: 5.5em; }
 .dtch input:not(.tiny) { width: 100%; min-width: 80px; }
 .dthandle { cursor: grab; touch-action: none; user-select: none; font-size: 18px; color: var(--muted); text-align: center; width: 28px; }
 .dtch tr.dragging { opacity: .6; outline: 2px dashed var(--accent); }

@@ -169,7 +169,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
         <div class="row wrap"><b class="grow">${esc(mo.name)}</b><span class="muted small">${mo.rows.length} Kanäle</span>
           ${admin() ? `<button type="button" data-mdup="${mi}" title="Modus duplizieren">⧉ Duplizieren</button>` : ''}
           ${ed ? `<button type="button" data-mren="${mi}">✎ Umbenennen</button>${model.modes.length > 1 ? `<button type="button" data-mdel="${mi}" title="Modus löschen">🗑</button>` : ''}` : ''}</div>
-        <table class="list dtch"><thead><tr>${ed ? '<th></th>' : ''}<th>Nr.</th><th>Name</th><th>Funktion</th><th>Kopf</th>${ed ? '<th></th>' : ''}</tr></thead><tbody>
+        <table class="list dtch"><thead><tr>${ed ? '<th class="cg"></th>' : ''}<th class="cn">Nr.</th><th>Name</th><th>Funktion</th><th class="ck">Kopf</th>${ed ? '<th class="cx"></th>' : ''}</tr></thead><tbody>
         ${mo.rows.map((r, ri) => `<tr data-row="${ri}">${ed ? '<td class="dthandle" title="Ziehen zum Verschieben" aria-label="Verschieben">⠿</td>' : ''}<td class="num">${ri + 1}</td>
           <td>${ed ? `<input data-rname="${ri}" value="${esc(r.name)}" maxlength="60" aria-label="Name Kanal ${ri + 1}">` : esc(r.name)}</td>
           <td>${esc(channelRole(model.channels.get(r.name)))}</td>
