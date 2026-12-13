@@ -1150,6 +1150,32 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   await page.select('#mxTempo', 'time');
   await page.waitForSelector('#mxStep', { timeout: T(5000) });
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+  // Muster malen: Musterfarbe in die erste Zelle, Kopie nach rechts geschoben, speichern → Muster wird gewählt
+  await clickNow('#mxPaint');
+  await page.waitForSelector('#dlgPainter[open] .ptc', { timeout: T(5000) });
+  const cell0 = await page.$('#dlgPainter .ptc[data-i="0"]');
+  const b0 = await cell0.boundingBox();
+  await page.mouse.click(b0.x + b0.width / 2, b0.y + b0.height / 2);
+  assert.ok(await page.$eval('#dlgPainter .ptc[data-i="0"]', (c) => c.classList.contains('pat')), 'Zelle mit Musterfarbe bemalt');
+  await page.click('#dlgPainter [data-act="shift"][data-dx="1"]');
+  assert.strictEqual(await page.$$eval('#ptFrames button', (l) => l.length), 2, 'zwei Bilder');
+  await page.type('#ptName', 'Gemalt Test');
+  await page.click('#ptSave');
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.algorithm === 'Gemalt Test'), { timeout: T(8000), polling: 300 }, id);
+  const pd = await page.evaluate(() => window.ldc.api.call('matrix.custom.list').then((l) => l.find((x) => x.name === 'Gemalt Test')));
+  assert.strictEqual(pd.frames.length, 2);
+  assert.deepStrictEqual([pd.frames[0][0], pd.frames[1][0]], [-1, 0], 'Bild 1 erste Zelle Musterfarbe, Bild 2 verschoben');
+  if (pd.cols > 1) assert.strictEqual(pd.frames[1][1], -1);
+  // bearbeiten und löschen (das RGB-Muster stellt vorher auf ein Standardmuster um)
+  await page.waitForSelector('#mxPaintEdit', { timeout: T(5000) });
+  await clickNow('#mxPaintEdit');
+  await page.waitForSelector('#dlgPainter[open] #ptDel', { timeout: T(5000) });
+  assert.strictEqual(await page.$$eval('#ptFrames button', (l) => l.length), 2, 'Bilder geladen');
+  dialogAnswer = { confirm: true };
+  await page.click('#ptDel');
+  await page.waitForFunction(() => window.ldc.api.call('matrix.custom.list').then((l) => !l.length), { timeout: T(8000), polling: 300 });
+  dialogAnswer = {};
+  assert.notStrictEqual((await page.evaluate((i) => window.ldc.api.call('matrix.get', { id: i }), id)).algorithm, 'Gemalt Test');
   await page.click('#areas button[data-area="play"]');
 });
 

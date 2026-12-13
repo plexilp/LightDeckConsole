@@ -1,9 +1,10 @@
 // LightDeck Console – RGB-Muster (RGB-Matrix von QLC+): Muster auf einer Gruppe, z. B. Lauflicht über LED-Bars.
-// Neue Datei für LightDeck Console (Apache-2.0). API: matrix.algorithms/get/create/update, function.speed.set/rename/delete/start/stop.
+// Neue Datei für LightDeck Console (Apache-2.0). API: matrix.algorithms/get/create/update, matrix.custom.list (gemalte Muster), function.speed.set/rename/delete/start/stop.
 import { mountGroupGrid } from './groupgrid.js';
 import { colorPalettes } from './palettes.js';
 import { rememberColor } from './colorpop.js';
 import { listTools, sortedFor } from './listsort.js';
+import { openPainter } from './painter.js';
 
 const MODES = ['Farbe (RGB)', 'Weiß', 'Amber', 'UV', 'Helligkeit (Dimmer)', 'Shutter'];
 const TYPES = { script: 'Muster', text: 'Text', plain: 'Einfarbig', image: 'Bild', audio: 'Musik' };
@@ -16,7 +17,8 @@ export function mountMatrix(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupMatrix');
   let list = [], current = null, algos = [], groups = [], fixtures = [];
-  let pals = [], slot = 0;   // eigene Farbpaletten; welche Farbe die Schnellwahl setzt
+  let pals = [], slot = 0, painted = [];   // eigene Farbpaletten; gemalte Muster (matrix.custom.list)
+  // Farbpaletten; welche Farbe die Schnellwahl setzt
   // Anordnung der gewählten Gruppe mit Live-Vorschau (gemeinsames Modul mit Einrichten › Gruppen)
   const gridBox = document.createElement('div');
   const grid = mountGroupGrid(ctx, gridBox, { preview: true, tint: true, open: true, title: 'Anordnung & Vorschau',
@@ -41,6 +43,7 @@ export function mountMatrix(ctx) {
     const [fns, g] = await Promise.all([api.call('function.list'), api.call('group.list')]);
     list = fns.filter((f) => f.type === 'RGBMatrix'); groups = g;
     if (!algos.length) algos = await api.call('matrix.algorithms');
+    painted = await api.call('matrix.custom.list').catch(() => []);
     renderList();
     if (current && list.some((f) => f.id === current.id)) await open(current.id); else { current = null; render(); }
   }
@@ -51,8 +54,9 @@ export function mountMatrix(ctx) {
     render();
   }
 
-  const algoOptions = () => Object.entries(TYPES).map(([t, label]) => {
-    const items = algos.filter((a) => a.type === t);
+  const isPainted = (n) => painted.some((p) => p.name === n);
+  const algoOptions = () => [['painted', '🎨 Gemalt'], ...Object.entries(TYPES)].map(([t, label]) => {
+    const items = t === 'painted' ? algos.filter((a) => isPainted(a.name)) : algos.filter((a) => a.type === t && !isPainted(a.name));
     return items.length ? `<optgroup label="${label}">${items.map((a) => `<option ${a.name === current.algorithm ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : '';
   }).join('');
   function propControl(p) {
@@ -73,7 +77,9 @@ export function mountMatrix(ctx) {
         <button id="mxPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button id="mxDup" title="Kopie anlegen">⧉ Duplizieren</button><button id="mxDel" class="danger">Löschen</button></div>
       <div class="grid2 mxform">
         <label>1. Gruppe <select id="mxGroup"><option value="">– wählen –</option>${groups.map((g) => `<option value="${g.id}" ${g.id === current.group ? 'selected' : ''}>${esc(g.name)} (${g.fixtures.length})</option>`).join('')}</select></label>
-        <label>2. Muster <select id="mxAlgo">${algoOptions()}</select></label>
+        <label>2. Muster <select id="mxAlgo">${algoOptions()}</select>
+          <span class="row mxpaint"><button type="button" id="mxPaint" title="Eigenes Muster Bild für Bild auf dem Raster der Gruppe malen">🎨 Muster malen</button>
+          ${isPainted(current.algorithm) ? '<button type="button" id="mxPaintEdit" title="Bilder dieses gemalten Musters ändern">✏️ Bilder bearbeiten</button>' : ''}</span></label>
         <div class="span2 mxcolors"><span class="muted small">3. Farben</span>${Array.from({ length: current.acceptColors }, (_, i) => `
           <label class="mxc"><input type="color" data-pop data-color="${i}" value="${current.colors[i] || '#000000'}" ${current.colors[i] || i === 0 ? '' : 'class="unset"'}>
           ${i > 0 ? `<button type="button" data-nocolor="${i}" title="Farbe entfernen">✕</button>` : ''}</label>`).join('') || '<span class="muted small">Dieses Muster nutzt keine wählbaren Farben.</span>'}</div>
@@ -123,6 +129,18 @@ export function mountMatrix(ctx) {
     if (t.id === 'mxDel') {
       if (!confirm(`RGB-Muster „${current.name}“ löschen? (Rückgängig über ☰)`)) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    if (t.id === 'mxPaint' || t.id === 'mxPaintEdit') {
+      const group = groups.find((x) => x.id === current.group);
+      if (!group && t.id === 'mxPaint') { banner('Erst eine Gruppe wählen – gemalt wird auf ihrem Raster.', 'bad'); return; }
+      const data = t.id === 'mxPaintEdit' ? painted.find((p) => p.name === current.algorithm) : null;
+      const reload = async () => { algos = await api.call('matrix.algorithms').catch(() => algos); painted = await api.call('matrix.custom.list').catch(() => painted); };
+      openPainter(ctx, { group, data, patternColor: current.colors[0],
+        onSaved: async (name) => { await reload(); await update({ algorithm: name }); },
+        // das eigene RGB-Muster nutzt es gerade: vorher auf ein Standardmuster umstellen (sonst lehnt der Server das Löschen ab)
+        beforeDelete: async (name) => { if (current?.algorithm === name) await update({ algorithm: (algos.find((a) => a.name === 'One By One') || algos.find((a) => a.type === 'plain')).name }); },
+        onDeleted: async () => { await reload(); render(); } });
       return;
     }
     if (t.dataset.nocolor) { const cols = current.colors.slice(); cols[Number(t.dataset.nocolor)] = null; update({ colors: cols }); }

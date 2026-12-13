@@ -1403,3 +1403,26 @@ body.pult #pads.free { grid-auto-rows: 10px; }
   #setupPatch .fxtable.multiuni select.uni { width: 52px; min-width: 0; padding-left: 4px; padding-right: 2px; }
   #setupPatch .fxtable.multiuni input.name { min-width: 6em; }
 }
+
+/* LightDeck Console – Muster malen (painter.js) */
+dialog.painter { width: min(760px, 98vw); }
+.mxpaint { gap: 6px; margin: 6px 0 0; flex-wrap: wrap; }
+.ptbrush { display: flex; flex-wrap: wrap; gap: 6px; margin: 0 0 10px; }
+.ptb { min-width: 40px; height: 40px; border-radius: 8px; background: var(--c, #333); border: 2px solid transparent; padding: 0 8px; }
+.ptb.on { border-color: var(--text, #fff); box-shadow: 0 0 0 2px var(--accent, #4af); }
+.ptb.pat { background: repeating-linear-gradient(45deg, #ff5a00 0 6px, #c000ff 6px 12px); color: #fff; font-size: 12px; text-shadow: 0 1px 2px #000; }
+.ptb.off { background: #111; color: var(--muted, #aaa); font-size: 12px; }
+.ptb.off:not(.on) { border-color: #555; }   /* Radierer sonst auf dunklem Grund kaum zu sehen */
+.ptb.pick { display: inline-flex; align-items: center; justify-content: center; padding: 0 4px; }
+.ptb.pick input { width: 32px; height: 30px; border: 0; padding: 0; background: none; }
+.ptgrid { display: grid; grid-template-columns: repeat(var(--c), minmax(0, 1fr)); grid-template-rows: repeat(var(--r), minmax(0, 1fr)); gap: 3px; touch-action: none; user-select: none;
+  max-height: 46vh; aspect-ratio: calc(var(--c) / var(--r)); max-width: 100%; margin: 0 auto 10px; }
+.ptc { background: #111; border-radius: 4px; min-width: 0; min-height: 0; position: relative; outline: 1px solid #2a2a2a; }
+.ptc.lamp::after { content: ''; position: absolute; left: 50%; top: 50%; width: 5px; height: 5px; margin: -2.5px; border-radius: 50%; background: #666; }
+.ptc.pat { background-image: repeating-linear-gradient(45deg, transparent 0 5px, rgba(0,0,0,.28) 5px 10px) !important; }
+.ptframes { display: flex; gap: 6px; overflow-x: auto; padding: 4px 2px 8px; margin-bottom: 6px; }
+.ptframes button { flex: 0 0 auto; padding: 3px; border: 2px solid transparent; background: #1a1a1a; border-radius: 6px; }
+.ptframes button.on { border-color: var(--accent, #4af); }
+.ptframes canvas { display: block; height: 28px; width: auto; max-width: 120px; image-rendering: pixelated; }
+.ptacts { flex-wrap: wrap; }
+.ptacts button { padding: 6px 10px; }
