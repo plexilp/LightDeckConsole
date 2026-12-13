@@ -2066,8 +2066,12 @@ await step('Raum: Lampe wählen und verschieben, Raum ändern – bleibt nach de
 });
 
 await step('Raum: mehrere Lampen wählen (Strg+Klick, Rahmen), nur entlang einer Achse ziehen (Grundriss und 3D), Grundriss zoomen und verschieben', async () => {
-  await page.click('#areas button[data-area="room"]');
-  await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: T(3000) });
+  // nach dem Neuladen im Schritt davor kann der erste Klick verpuffen (Seite baut noch auf, CI) – bis zu dreimal
+  for (let k = 0; k < 3; k++) {
+    await page.click('#areas button[data-area="room"]');
+    if (await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: T(3000) }).then(() => true, () => false)) break;
+    assert.ok(k < 2, 'Bereich Raum öffnet sich nicht');
+  }
   await page.click('#roomWhat button[data-w="lamps"]');
   await page.click('#viewMode button[data-v="plan"]');
   await page.click('#planFit');
