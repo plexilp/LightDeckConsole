@@ -155,3 +155,11 @@ dialog button { background: var(--panel); border: 1px solid var(--line); border-
 .cmdbar #cmdHint { flex-basis: 100%; font-size: 12px; }
 #tVoice.on, #cmdMic.on { color: #fff; border-color: #c0392b; background: #4a1616; animation: micpulse 1.2s ease-in-out infinite; }
 @keyframes micpulse { 50% { box-shadow: 0 0 0 4px rgba(192,57,43,.35); } }
+
+/* LightDeck Console – Tablet/Handy: kein Text-Markieren, kein Lupen-/Kontextmenü beim langen Drücken, kein Zoom beim Doppeltippen.
+   Safari (iPad/iPhone) kennt nur -webkit-user-select. Eingabefelder, Hilfe, Protokoll und Adressen bleiben markierbar. */
+html, body { -webkit-user-select: none; user-select: none; -webkit-touch-callout: none; -webkit-tap-highlight-color: transparent; }
+button, select, label, a, summary, [role=button], .big, .pad, td, th, li, canvas { touch-action: manipulation; }
+input, textarea, [contenteditable], [contenteditable] *, .helpdoc, .helpdoc *, .logwrap, .logwrap *, code.sel, .selectable, .selectable * {
+  -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+input[type=range], input[type=color], input[type=checkbox], input[type=radio], input[type=button] { -webkit-user-select: none; user-select: none; }
