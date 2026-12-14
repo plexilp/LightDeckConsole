@@ -992,7 +992,7 @@ function openFader(it) {
   syncFaderKind();
   $('#dlgFader').showModal();
 }
-function syncFaderKind() { const k = $('#fdKind').value; $('#fdFnWrap').hidden = k !== 'playback'; $('#fdFxWrap').hidden = k !== 'level'; $('#fdCgWrap').hidden = k !== 'channels'; }
+function syncFaderKind() { const k = $('#fdKind').value; $('#fdFnWrap').hidden = k !== 'playback'; $('#fdFxWrap').hidden = k !== 'level'; $('#fdCgWrap').hidden = k !== 'channels'; $('#fdLvlHint').hidden = k !== 'level'; }
 $('#fdKind').addEventListener('change', syncFaderKind);
 $('#fdAutoColor').addEventListener('change', (e) => { $('#fdColor').disabled = e.target.checked; });
 $('#dlgFader').addEventListener('close', () => {

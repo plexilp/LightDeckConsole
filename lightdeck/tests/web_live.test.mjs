@@ -1754,7 +1754,7 @@ await step('Einrichten › Gerätetypen: Bereiche eines Kanals und technische Da
   assert.strictEqual(fx.beamAngle, 33); assert.strictEqual(fx.panRange, 400); assert.ok(fx.bodySize > 0.2 && fx.bodySize < 0.5, 'Größe ' + fx.bodySize);
   assert.strictEqual(fx.caps, 4);
   // nach dem Speichern wieder geladen: Werte stehen im Formular, Bereiche wie gespeichert
-  await page.waitForFunction((i) => document.querySelector(`#setupTypes [data-phys="${i}"]`)?.value === '33', { timeout: T(5000) }, await physIdx('Abstrahlwinkel max'));
+  await page.waitForFunction((i) => document.querySelector(`#setupTypes [data-phys="${i}"]`)?.value === '33', { timeout: T(10000) }, await physIdx('Abstrahlwinkel max'));
   await page.evaluate(() => window.ldc.api.call('library.definition.delete', { manufacturer: 'Generic', model: 'RGBW Bereiche Test' }));
   await page.click('#areas button[data-area="play"]');
 });

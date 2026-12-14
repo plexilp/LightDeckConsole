@@ -1032,7 +1032,7 @@ dialog.assist .aslevel { flex-direction: row; }
 .scpreview i { flex: 1 1 18px; max-width: 46px; height: 22px; border-radius: 5px; box-shadow: inset 0 0 0 1px rgba(0,0,0,.35); }
 .scedit .schead { margin: 6px 0 0; font-size: 12px; text-transform: uppercase; letter-spacing: 1px; color: var(--muted); }
 .scfx { padding: 6px 10px; }
-.scfx .scrow, .scgcard > .scrow { display: grid; grid-template-columns: 40px minmax(120px, 1.4fr) minmax(160px, 2fr) 38px; gap: 6px 10px; align-items: center; }
+.scfx .scrow, .scgcard > .scrow { display: grid; grid-template-columns: 40px minmax(120px, 1.4fr) minmax(160px, 2fr) auto 38px; gap: 6px 10px; align-items: center; }
 .scrow input[type=color] { width: 36px; height: 36px; border: 1px solid var(--line); border-radius: 50%; background: none; padding: 0; overflow: hidden; cursor: pointer; }
 .scrow input[type=color]::-webkit-color-swatch-wrapper { padding: 0; } .scrow input[type=color]::-webkit-color-swatch { border: 0; border-radius: 50%; }
 .scrow .nocolor { width: 36px; height: 36px; border-radius: 50%; border: 1px dashed var(--line); }
@@ -1044,7 +1044,8 @@ dialog.assist .aslevel { flex-direction: row; }
 .scrow .lvl { display: flex; gap: 8px; align-items: center; color: var(--muted); font-size: 13px; }
 .scrow .lvl input { flex: 1; min-width: 0; accent-color: var(--accent); }
 .scrow .lvl b { min-width: 3.2em; text-align: right; font-size: 12px; }
-.scrow [data-rmfx], .scrow .rmgrp { margin: 0; justify-self: end; }
+.scrow [data-rmfx], .scrow .rmgrp { margin: 0; justify-self: end; grid-column: -2; }   /* ✕ immer ganz rechts, auch neben ⧉/📋 */
+.scrow .cpbtns { display: flex; gap: 4px; }
 .scfx details.more { margin-top: 2px; }
 .scfx details.more .palsel { margin: 4px 0 6px; }
 .scgcard { background: #131826; border: 1px solid #2c3447; border-radius: 12px; padding: 8px 10px; display: flex; flex-direction: column; gap: 6px; }
@@ -1061,8 +1062,8 @@ dialog.assist .aslevel { flex-direction: row; }
 .scpicker .pkl { display: flex; gap: 6px; align-items: center; min-height: 34px; }
 .scpicker .pkl[hidden] { display: none; }
 @media (max-width: 640px) {
-  .scfx .scrow, .scgcard > .scrow { grid-template-columns: 38px minmax(0, 1fr) 38px; }
-  .scrow .lvl { grid-column: 1 / -1; grid-row: 2; }
+  .scfx .scrow, .scgcard > .scrow { grid-template-columns: 38px minmax(0, 1fr) auto 38px; }
+  .scrow .lvl, .scfx .scrow > span:not([class]) { grid-column: 1 / -1; grid-row: 2; }
 }
 .scgcard { align-items: stretch; }
 /* Szenen-Editor: Farbverlauf je Gruppe */
@@ -1272,6 +1273,14 @@ svg.ic { vertical-align: -0.125em; flex: none; }
 .dtcap .dtcapt { margin: 4px 0; }
 .dtcap .dtcapt input.tiny { width: 4.5em; }
 .dtcap .dtcapt select { max-width: 100%; }
+/* Bereichstabelle: feste Spalten, damit lange „Art“-Namen die Tabelle nicht über den Rand schieben (✕ blieb sonst unsichtbar) */
+.dtcap .dtcapt { table-layout: fixed; }
+.dtcap .dtcapt th:nth-child(4) { width: 32%; }
+.dtcap .dtcapt th.cx { width: 58px; }
+.dtcap .dtcapt th.ck { width: 56px; }
+.dtcap .dtcapt input.tiny { padding-left: 3px; padding-right: 3px; }   /* „255“ passt in die schmale von/bis-Spalte */
+.dtcap .dtcapt td.nowrap { white-space: normal; }
+.dtcap .dtcapt input.tiny, .dtcap .dtcapt input[data-cname], .dtcap .dtcapt select { width: 100%; min-width: 0; }
 .dtcap .dtcapt input[type="color"] { width: 36px; height: 28px; padding: 0; vertical-align: middle; }
 .dtcapacts { margin: 4px 0; }
 .dtsw { display: inline-block; width: 12px; height: 12px; border-radius: 3px; border: 1px solid var(--line); margin-right: 6px; vertical-align: -1px; }
@@ -1300,6 +1309,8 @@ body.pult #pads { grid-auto-rows: 24px; }
   .dtch input.tiny { width: 3em; min-width: 0; }
   .dtch input:not(.tiny) { min-width: 50px; }
   .dtch td:last-child button { padding: 0 6px; min-width: 32px; }
+  .dtcap .dtcapt th.cx { width: 44px; }
+  .dtcap .dtcapt th.ck { width: 3.6em; }
 }
 /* Sequenz-Editor: gewählter Schritt, Markieren, Licht des Schritts */
 .fxtable tr.stepsel td { background: #2a2210; }
@@ -1544,7 +1555,7 @@ dialog.impdef { width: min(560px, 96vw); }
 #menu .mlang select { flex: 1; min-height: 36px; }
 /* Kanal-Fähigkeiten (caps.js): Auswahl unter dem Regler über die ganze Breite */
 .chans label.hascaps { grid-template-rows: auto auto; }
-.chans .capsel { grid-column: 1 / -1; min-height: 32px; font-size: 13px; color: var(--text); }
+.chans .capsel { grid-column: 1 / -1; min-height: 32px; font-size: 13px; color: var(--text); width: 100%; min-width: 0; }   /* lange Bereichsnamen: nicht über den Rand */
 /* Alle Funktionen: ★ Startfunktion, „Wo benutzt?“ (functions.js) */
 .fnall button[data-act="startup"].on { color: #ffc35a; border-color: #ffc35a; }
 dialog.usagedlg { width: min(520px, 96vw); }
@@ -1554,3 +1565,11 @@ dialog.usagedlg .usage { margin: 8px 0 14px; padding-left: 18px; line-height: 1.
 .cglist { list-style: none; padding: 0; margin: 6px 0 10px; }
 .cglist li { display: flex; align-items: center; gap: 8px; padding: 6px 0; border-bottom: 1px solid var(--line); flex-wrap: wrap; }
 .cgnew input[data-cgname] { flex: 1 1 180px; min-width: 0; }
+/* Szenen aus Programmen (capscenes.js): lange Kanalnamen am Handy nicht über den Rand */
+dialog.capscenes .two { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+dialog.capscenes .two select, dialog.capscenes .two input { width: 100%; min-width: 0; }
+/* Fader-Dialog: ausgeblendete Felder wirklich ausblenden („dialog label“ setzt display: flex und überstimmt [hidden]) */
+#dlgFader [hidden] { display: none; }
+#fdCgWrap > span.muted { display: block; margin: -4px 0 10px; }
+/* Kanalgruppen am Handy: Beschreibung bricht um, ✎/✕ bleiben in der Zeile */
+.cglist li > small { flex: 1 1 0; min-width: 0; }
