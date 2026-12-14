@@ -3360,6 +3360,42 @@ await step('Solo-Gruppe mit vielen Szenen: Kacheln behalten ihre Größe, die Li
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szenen-Editor setzt den Bereich, Regler führt die Auswahl mit, Live zeigt das Programm', async () => {
+  const ids = await page.evaluate(async () => {
+    const a = window.ldc.api;
+    const lib = (await a.call('library.search', { q: 'stairville par 36' })).items[0];
+    const r = await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '8 Channel', name: 'Programm-Par', universe: 1, address: 480, force: true });
+    const fid = (r.fixtures || [r])[0].id;
+    const sc = await a.call('scene.create', { name: 'Programm-Test', values: [{ fixture: fid, channel: 0, value: 0 }] });
+    return { fid, sid: sc.id };
+  });
+  // Fähigkeiten kommen aus der Gerätedefinition in das Show-Modell
+  await page.waitForFunction((fid) => window.ldc.st.show.fixtures.find((f) => f.qlcId === fid)?.channels?.[6]?.caps?.length === 8, { timeout: T(10000), polling: 300 }, ids.fid);
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('scenes');
+  await page.waitForSelector(`#scList button[data-id="${ids.sid}"]`, { timeout: T(5000) });
+  await clickNow(`#scList button[data-id="${ids.sid}"]`);
+  const sel = `.scfx[data-fx="${ids.fid}"] select[data-capch="6"]`;
+  await page.waitForSelector(sel, { timeout: T(5000) });
+  await page.$eval(`.scfx[data-fx="${ids.fid}"] details.more`, (d) => { d.open = true; });
+  assert.ok((await page.$$eval(`${sel} option`, (l) => l.map((o) => o.textContent))).some((x) => /Auto-mix effect/.test(x)), 'Programme aus der Datei');
+  await page.select(sel, '4');   // Auto-mix effect: 128–159
+  await page.waitForFunction((sid) => window.ldc.api.call('scene.get', { id: sid }).then((x) => x.values.some((v) => v.channel === 6 && v.value === 128)), { timeout: T(5000), polling: 300 }, ids.sid);
+  assert.strictEqual(await page.$eval(`.scfx[data-fx="${ids.fid}"] input[data-ch="6"]`, (r) => r.value), '128');
+  // Regler in einen anderen Bereich ziehen → Auswahl folgt
+  await page.$eval(`.scfx[data-fx="${ids.fid}"] input[data-ch="6"]`, (r) => { r.value = '200'; r.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.strictEqual(await page.$eval(sel, (s) => s.value), '6', 'Chase (12 colours)');
+  // Live: Lampe antippen zeigt das laufende Programm
+  await page.evaluate((sid) => window.ldc.api.call('function.start', { id: sid }), ids.sid);
+  await page.click('#areas button[data-area="live"]');
+  await page.waitForSelector(`#lampList .lamp[data-fid="fx${ids.fid}"]`, { timeout: T(5000) });
+  await clickNow(`#lampList .lamp[data-fid="fx${ids.fid}"]`);
+  await page.waitForFunction(() => /Chase \(12 colours\)/.test(document.querySelector('#dlgLamp .lampch')?.textContent || ''), { timeout: T(5000) });
+  await clickNow('#dlgLamp [data-lclose]');
+  await page.evaluate(async (x) => { await window.ldc.api.call('function.stopAll'); await window.ldc.api.call('function.delete', { id: x.sid }); await window.ldc.api.call('fixture.remove', { id: x.fid }); }, ids);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

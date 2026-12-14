@@ -63,6 +63,8 @@ function stabilize(imp, sim) {
         if (k === 'channels' && (!Array.isArray(saved.channels) || saved.channels.length !== f.channels.length)) continue;
         out[k] = saved[k];
       }
+      // Fähigkeiten der Kanäle kommen immer aus der Gerätedefinition (werden nicht im Projekt gespeichert)
+      if (out.channels !== f.channels) out.channels = out.channels.map((c, i) => (f.channels[i]?.caps ? { ...c, caps: f.channels[i].caps } : c));
     }
     return normalizeFixture(out);
   });
@@ -104,6 +106,7 @@ export function simulatorExtra(show) {
     if (!Number.isInteger(qlcId)) continue;
     const o = {};
     for (const k of VISUAL_KEYS) if (f[k] !== undefined) o[k] = f[k];
+    if (Array.isArray(o.channels)) o.channels = o.channels.map(({ caps, ...c }) => c);   // Fähigkeiten nicht ins Projekt
     fixtures[String(qlcId)] = o;
   }
   return { venue: show.venue, fixtures };

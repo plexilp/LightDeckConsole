@@ -129,7 +129,10 @@ export function parseQxf(xmlText) {
       const perHead = ['dimmer', 'red', 'green', 'blue', 'white', 'amber', 'uv', 'lime', 'cyan', 'magenta', 'yellow', 'strobe'].includes(role);
       if (el && role === 'colorWheel' && !colorWheel) colorWheel = wheelFromCaps(capabilities(el));
       if (el && role === 'strobe' && !strobeMap) strobeMap = strobeFromCaps(capabilities(el));
-      return { role, head: perHead ? (headOf.get(i) || 0) : 0, name };
+      // LightDeck Console: Fähigkeiten des Kanals (Programme, Farbmakros, Geschwindigkeit …) für die Auswahl in Szenen – nur, wenn
+      // der Kanal wirklich mehrere benannte Bereiche hat (nicht 0–255 „Intensität“)
+      const caps = el ? capabilities(el).filter((c) => c.max >= c.min).map(({ min, max, name: n, preset }) => ({ min, max, name: n, ...(preset ? { preset } : {}) })) : [];
+      return { role, head: perHead ? (headOf.get(i) || 0) : 0, name, ...(caps.length >= 2 ? { caps } : {}) };
     });
     const phys = kid(mode.el, 'Physical') || globalPhys;
     const focus = phys && kid(phys, 'Focus');

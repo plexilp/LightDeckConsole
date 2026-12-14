@@ -7,6 +7,7 @@ import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
 import { listTools, sortedFor, byFolder } from './listsort.js';
 import { t, tn } from './i18n.js';
+import { capSelect, capValue, syncCapSelect } from './caps.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -138,8 +139,8 @@ export function mountScenes(ctx) {
         <button type="button" data-rmfx="${fxId}" title="${t('Lampe aus der Szene nehmen')}" aria-label="${t('{name} aus der Szene nehmen', { name: esc(fx.name) })}">✕</button></div>
       <details class="more" ${quick ? '' : 'open'}><summary>${t('Kanäle')}${palettes.length ? ' · ' + t('Palette') : ''}</summary>${palSelect(`data-palfx="${fxId}"`, t('Palette'))}
       <div class="chans">${Array.from({ length: fx.channels }, (_, ch) => {
-        const has = vals.has(ch), v = vals.get(ch) ?? 0;
-        return `<label class="${has ? '' : 'unset'}"><span>${esc(chName(fx, ch))}</span><input type="range" min="0" max="255" value="${v}" data-ch="${ch}"><b>${has ? v : '–'}</b></label>`;
+        const has = vals.has(ch), v = vals.get(ch) ?? 0, caps = sf?.channels?.[ch]?.caps;
+        return `<label class="${has ? '' : 'unset'}${caps ? ' hascaps' : ''}"><span>${esc(chName(fx, ch))}</span><input type="range" min="0" max="255" value="${v}" data-ch="${ch}"><b>${has ? v : '–'}</b>${caps ? capSelect(caps, v, `data-capch="${ch}"`, !has) : ''}</label>`;
       }).join('')}</div></details></section>`;
   }
   /** Gruppen-Karten (jede Lampe nur in der ersten passenden Gruppe) und „Einzelne Lampen“ */
@@ -543,8 +544,19 @@ export function mountScenes(ctx) {
     const fx = Number(r.closest('.scfx').dataset.fx);
     r.nextElementSibling.textContent = r.value; r.parentElement.classList.remove('unset');
     queueValue(fx, Number(r.dataset.ch), Number(r.value));
+    const cs = r.parentElement.querySelector('select[data-capch]');   // Programm/Funktion des Kanals mitführen
+    if (cs) syncCapSelect(cs, simFx(fixtures.find((f) => f.id === fx) || {})?.channels?.[Number(r.dataset.ch)]?.caps, Number(r.value));
   });
   box.addEventListener('change', async (e) => {
+    if (e.target.dataset.capch !== undefined && current && e.target.value !== '') {   // Bereich gewählt (Programm, Makro …)
+      const sec = e.target.closest('.scfx'), fx = Number(sec.dataset.fx), ch = Number(e.target.dataset.capch);
+      const caps = simFx(fixtures.find((f) => f.id === fx) || {})?.channels?.[ch]?.caps || [];
+      const v = capValue(caps, Number(e.target.value)), r = sec.querySelector(`input[type=range][data-ch="${ch}"]`);
+      if (r) { r.value = v; r.nextElementSibling.textContent = v; r.parentElement.classList.remove('unset'); }
+      e.target.querySelector('option[value=""]')?.remove();
+      queueValue(fx, ch, v);
+      return;
+    }
     if (e.target.id === 'scPrev') {
       previewOn = e.target.checked; localStorage.setItem('ldc.scenePreview', previewOn ? '1' : '0');
       if (previewOn) ctx.ensureStage?.();

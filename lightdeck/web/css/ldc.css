@@ -1503,3 +1503,6 @@ dialog.impdef { width: min(560px, 96vw); }
 /* Sprache wählen im Menü (i18n.js) */
 #menu .mlang { display: flex; align-items: center; gap: 8px; padding: 6px 12px; }
 #menu .mlang select { flex: 1; min-height: 36px; }
+/* Kanal-Fähigkeiten (caps.js): Auswahl unter dem Regler über die ganze Breite */
+.chans label.hascaps { grid-template-rows: auto auto; }
+.chans .capsel { grid-column: 1 / -1; min-height: 32px; font-size: 13px; color: var(--text); }
