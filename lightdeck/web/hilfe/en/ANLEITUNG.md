@@ -195,6 +195,8 @@ fixture list opens the type of a fixture.
   schedules, light to music.
 - **RGB pattern › Smooth crossfade:** flowing transition between the steps (switched on automatically for rainbow and colour wave).
 - **Tempo element:** factor ¼ · ½ · 1× · ×2 · ×4 applied to the tapped tempo.
+- **Channel groups** (Setup › Groups, at the bottom): named channels, e.g. “all pan” – choose fixtures (all or a group) and the channel type.
+  In a layout, a **fader “Channels”** on it: range from/to, invert, release at the bottom. It overrides the scenes (like group colours).
 - **Buttons & faders:** also next/previous page, next layout, tap tempo and light to music on/off via key or MIDI.
 
 ### Groups

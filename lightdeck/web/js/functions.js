@@ -41,9 +41,9 @@ export function mountFunctions(ctx, openEditor) {
     try { r = await api.call('function.usage', { id: f.id }); } catch (err) { banner(err.message, 'bad'); return; }
     const line = (u) => (u.kind === 'startup' ? t('★ Startfunktion – startet beim Laden des Projekts')
       : u.kind === 'function' ? t('{type} „{name}“', { type: esc(TYPE_NAMES[u.type] || u.type), name: esc(u.name) })
-        : [AREAS[u.area] || esc(u.area), ...u.path.map((p) => `„${esc(p)}“`)].join(' › '));
+        : [AREAS[u.area] || esc(u.area), ...u.path.map((p) => t('„{name}“', { name: esc(p) }))].join(' › '));
     dlg.innerHTML = `<h2>${t('Wo wird „{name}“ benutzt?', { name: esc(f.name) })}</h2>
-      ${r.length ? `<ul class="usage">${r.map((u) => `<li>${line(u)}</li>`).join('')}</ul>` : `<p class="muted">${t('Nirgends – die Funktion wird nur direkt gestartet (Einrichten oder Bedienen).')}</p>`}
+      ${r.length ? `<ul class="usage">${[...new Set(r.map(line))].map((x) => `<li>${x}</li>`).join('')}</ul>` : `<p class="muted">${t('Nirgends – die Funktion wird nur direkt gestartet (Einrichten oder Bedienen).')}</p>`}
       <div class="row end"><button type="button" data-uclose class="primary">${t('Schließen')}</button></div>`;
     dlg.showModal();
   }

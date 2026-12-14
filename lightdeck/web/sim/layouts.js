@@ -23,7 +23,8 @@ export function createLayout(name, functions = []) {
 }
 export const fnItem = (fnId, extra = {}) => ({ id: uid('it'), type: 'fn', fn: fnId, label: '', color: '', size: 's', action: 'default', ...extra });
 export const faderItem = (extra = {}) => ({ id: uid('fa'), type: 'fader', kind: 'playback', fn: '', fixtures: [], groups: [], label: '', color: '', size: 't', ...extra });
-export const FADER_KINDS = { playback: t('Helligkeit einer Szene / eines Chasers / Effekts'), level: t('Helligkeit bestimmter Lampen') };
+export const FADER_KINDS = { playback: t('Helligkeit einer Szene / eines Chasers / Effekts'), level: t('Helligkeit bestimmter Lampen'),
+  channels: t('Beliebige Kanäle (Kanalgruppe) – z. B. Pan, Zoom, Farbrad') };
 export const labelItem = (text) => ({ id: uid('it'), type: 'label', text: text || t('Überschrift') });
 export const newPage = (name) => ({ id: uid('pg'), name: name || t('Seite'), items: [] });
 
@@ -37,7 +38,10 @@ export function normalizeLayouts(list) {
       items: (p.items || []).filter((it) => it && ['fn', 'label', 'fader'].includes(it.type)).map((it) => (it.type === 'label'
         ? { id: it.id || uid('it'), type: 'label', text: String(it.text || '').slice(0, 80) }
         : it.type === 'fader'
-          ? { id: it.id || uid('fa'), type: 'fader', kind: it.kind === 'level' ? 'level' : 'playback', fn: String(it.fn || ''),
+          ? { id: it.id || uid('fa'), type: 'fader', kind: ['level', 'channels'].includes(it.kind) ? it.kind : 'playback', fn: String(it.fn || ''),
+            /* LightDeck Console: Fader auf eine Kanalgruppe – Bereich, Umkehren, bei 0 freigeben */
+            ...(it.kind === 'channels' ? { chgroup: Number(it.chgroup) || 0, min: Math.max(0, Math.min(255, Number(it.min) || 0)), max: Math.max(0, Math.min(255, Number(it.max ?? 255))),
+              invert: !!it.invert, release0: it.release0 !== false } : {}),
             fixtures: Array.isArray(it.fixtures) ? it.fixtures.map(String).slice(0, 200) : [],
             groups: Array.isArray(it.groups) ? it.groups.map(String).slice(0, 50) : [], label: String(it.label || '').slice(0, 40),
             color: /^#[0-9a-f]{6}$/i.test(it.color || '') ? it.color : '', size: SIZES[it.size] ? it.size : 't' }

@@ -230,6 +230,7 @@
             <ul id="grList" class="sclist" aria-label="Gruppen"></ul>
             <div id="grEdit" class="scedit"><p class="muted">Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.</p></div>
           </div>
+          <div id="chGroups" class="cgbox"></div>
         </div>
       </div>
       <div id="areaRoom" class="area room" hidden>
@@ -387,6 +388,11 @@
       <label id="fdFnWrap">Szene / Chaser / Effekt <select id="fdFn"></select></label>
       <div id="fdFxWrap"><span class="muted small">Gruppen (neue Lampen einer Gruppe sind automatisch dabei)</span><div id="fdGroups" class="addlist"></div>
         <span class="muted small">einzelne Lampen (Dimmer; ohne Dimmer die Farbkanäle)</span><div id="fdFx" class="addlist"></div></div>
+      <div id="fdCgWrap" hidden><label>Kanalgruppe <select id="fdCg"></select></label>
+        <span class="muted small">Kanalgruppen legst du unter Einrichten › Gruppen an (z. B. „alle Pan“).</span>
+        <div class="two"><label>von (Fader unten) <input type="number" id="fdMin" min="0" max="255"></label><label>bis (Fader oben) <input type="number" id="fdMax" min="0" max="255"></label></div>
+        <label class="check"><input type="checkbox" id="fdInv"> umkehren</label>
+        <label class="check"><input type="checkbox" id="fdRel0"> ganz unten: freigeben (dann gelten wieder die Szenen)</label></div>
       <label>Beschriftung <input id="fdLabel" placeholder="automatisch" maxlength="40"></label>
       <div class="two">
         <label>Farbe <span class="inline"><input type="checkbox" id="fdAutoColor"> automatisch <input type="color" data-pop id="fdColor"></span></label>

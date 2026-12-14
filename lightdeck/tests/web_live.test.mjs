@@ -3420,6 +3420,50 @@ await step('Paket A: ☆ Startfunktion und 🔍 „Wo benutzt?“ in Alle Funkti
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Kanalgruppe anlegen (Einrichten › Gruppen) und Fader „Kanäle“ im Layout: Bereich, Übersteuerung, ganz unten freigeben', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('groups');
+  await page.waitForSelector('#chGroups [data-cgrole]', { timeout: T(5000) });
+  const roles = await page.$$eval('#chGroups [data-cgrole] option', (l) => l.map((o) => o.value));
+  const role = roles.includes('dimmer') ? 'dimmer' : roles[0];
+  await page.select('#chGroups [data-cgrole]', role);
+  await page.$eval('#chGroups [data-cgname]', (i) => { i.value = 'Test-Fadergruppe'; });
+  await clickNow('#chGroups [data-cgadd]');
+  await page.waitForFunction(() => window.ldc.api.call('chgroup.list').then((l) => l.some((g) => g.name === 'Test-Fadergruppe')), { timeout: T(5000), polling: 300 });
+  await page.waitForFunction(() => /Test-Fadergruppe/.test(document.querySelector('#chGroups .cglist')?.textContent || ''), { timeout: T(5000) });
+  const cg = await page.evaluate(() => window.ldc.api.call('chgroup.list').then((l) => l.find((g) => g.name === 'Test-Fadergruppe')));
+  // Layout mit Fader „Kanäle“: Bereich 50–150
+  await page.evaluate(async (gid) => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const l = { id: 'lyCf', name: 'Kanalfader', pages: [{ id: 'pgCf', name: 'S', items: [{ id: 'cfF', type: 'fader', kind: 'channels', chgroup: gid, min: 50, max: 150, invert: false, release0: true, fn: '', fixtures: [], groups: [], label: '', color: '', size: 't' }] }] };
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), l] });
+  }, cg.id);
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyCf') && window.ldc.st.chgroups?.length, { timeout: T(10000) });
+  await page.select('#layoutSel', 'lyCf');
+  await page.waitForSelector('.pad.lfader[data-item="cfF"]:not(.missing)', { timeout: T(5000) });
+  const ch0 = cg.channels[0];
+  const fxu = await page.evaluate((fid) => window.ldc.st.show.fixtures.find((f) => f.qlcId === fid), ch0.fixture);
+  const out = () => page.evaluate((u, addr) => window.ldc.api.call('universe.values', { universe: u }).then((r) => r.values[addr - 1]), fxu.universe, fxu.address + ch0.channel);
+  // Fader ganz nach oben ziehen → 150
+  const tr = await (await page.$('.pad.lfader[data-item="cfF"] .track')).boundingBox();
+  await page.mouse.move(tr.x + tr.width / 2, tr.y + tr.height - 2); await page.mouse.down();
+  await page.mouse.move(tr.x + tr.width / 2, tr.y - 10, { steps: 6 }); await page.mouse.up();
+  await page.waitForFunction(async (u, addr) => (await window.ldc.api.call('universe.values', { universe: u })).values[addr - 1] === 150, { timeout: T(5000), polling: 300 }, fxu.universe, fxu.address + ch0.channel);
+  assert.ok(await page.evaluate(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('cf-cfF'))), 'Übersteuerung aktiv');
+  // ganz nach unten → freigegeben
+  await page.mouse.move(tr.x + tr.width / 2, tr.y + 5); await page.mouse.down();
+  await page.mouse.move(tr.x + tr.width / 2, tr.y + tr.height + 20, { steps: 6 }); await page.mouse.up();
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('cf-cfF')), { timeout: T(5000), polling: 300 });
+  assert.notStrictEqual(await out(), 150);
+  await page.evaluate(async (gid) => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: r.value.filter((l) => l.id !== 'lyCf') });
+    await window.ldc.api.call('chgroup.delete', { id: gid });
+  }, cg.id);
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szenen-Editor setzt den Bereich, Regler führt die Auswahl mit, Live zeigt das Programm', async () => {
   const ids = await page.evaluate(async () => {
     const a = window.ldc.api;

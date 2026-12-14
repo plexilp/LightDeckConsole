@@ -123,6 +123,7 @@ async function reloadShow() {
       // nicht übernehmen, wenn inzwischen eine eigene Änderung dazukam oder noch auf das Speichern wartet (sonst überschreibt der alte
       // Stand vom Server die Änderung, und das verzögerte Speichern schickt dann den alten Stand)
       st.layoutLive = extra.layoutLive || {};
+      st.chgroups = await api.call('chgroup.list').catch(() => []);   // Kanalgruppen für Fader „Kanäle“
       if (v === layoutsVersion && !savePending && !layoutsUnsaved) {
         // Stand mit Revision holen (Grundlage für das Speichern mit Konfliktschutz)
         const r = await api.call('project.extra.get', { key: 'layouts' }).catch(() => null);
@@ -606,6 +607,10 @@ function buildPadsInner() {
 
 // ------------------------------------------------------------------ Fader
 function faderInfo(it) {
+  if (it.kind === 'channels') {
+    const g = (st.chgroups || []).find((x) => x.id === it.chgroup);
+    return { title: it.label || g?.name || t('(fehlt)'), sub: g ? t('Kanäle') : t('fehlt'), cg: g, ok: !!g };
+  }
   if (it.kind === 'level') {
     const ids = resolveFixtures(st.show.groups, it.groups || [], it.fixtures);
     const fx = st.show.fixtures.filter((f) => ids.includes(f.id));
@@ -632,6 +637,7 @@ function faderValue(it) {
   const h = faderHold.get(it.id);
   if (h && (faderDrag || performance.now() < h.until)) return h.v;
   if (it.kind === 'level') return st.levels[levelKey(it)] ?? 0;   // Ziel als Schlüssel: Fader mit gleichem Ziel laufen gemeinsam
+  if (it.kind === 'channels') return st.layoutLive?.[it.id] ?? 0;   // Stellung als Live-Wert (alle Geräte sehen dieselbe)
   const f = fnById(it.fn);
   return f ? Math.round((st.intensity[f.qlcFid] ?? 1) * 255) : undefined;
 }
@@ -650,6 +656,26 @@ const faderSend = new Map();
 function setFaderValue(it, v) {
   v = Math.max(0, Math.min(255, Math.round(v)));
   if (!canOperate()) return;
+  if (it.kind === 'channels') {
+    // beliebige Kanäle (Kanalgruppe): als Übersteuerung (hat Vorrang vor Szenen) – Bereich von/bis, umkehren, ganz unten freigeben
+    const g = (st.chgroups || []).find((x) => x.id === it.chgroup); if (!g) return;
+    faderHold.set(it.id, { v, until: performance.now() + 800 });
+    (st.layoutLive ||= {})[it.id] = v; updateFaders();
+    const s = faderSend.get(it.id) || { last: 0, timer: null };
+    s.value = v; clearTimeout(s.timer);
+    const go = () => {
+      s.last = performance.now();
+      const k = (it.invert ? 255 - s.value : s.value) / 255, lo = it.min ?? 0, hi = it.max ?? 255;
+      const out = Math.round(lo + (hi - lo) * k), key = 'cf-' + it.id;
+      const call = s.value === 0 && it.release0 !== false ? api.call('engine.override.clear', { key })
+        : api.call('engine.override.set', { key, values: g.channels.map((c) => ({ fixture: c.fixture, channel: c.channel, value: out })) });
+      call.catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); });
+      clearTimeout(s.live); s.live = setTimeout(() => api.call('project.live.set', { item: it.id, value: s.value }).catch(() => {}), 300);
+    };
+    if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
+    faderSend.set(it.id, s);
+    return;
+  }
   if (it.kind === 'level') {
     // Helligkeit bestimmter Lampen/Gruppen: engine.level.set mit dem Ziel als Schlüssel (alle Fader mit demselben Ziel gemeinsam)
     const ids = faderInfo(it).fx.map((f) => f.qlcId).filter(Number.isInteger);
@@ -957,13 +983,16 @@ function openFader(it) {
   $('#fdFn').innerHTML = st.show.functions.map((f) => `<option value="${f.id}">${esc(f.name)} (${KIND[f.type]})</option>`).join(''); if (fnById(it.fn)) $('#fdFn').value = it.fn;
   $('#fdFx').innerHTML = st.show.fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${it.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small>U${f.universe}·${f.address}</small></label>`).join('');
   $('#fdGroups').innerHTML = (st.show.groups || []).map((g) => `<label><input type="checkbox" value="${g.id}" ${(it.groups || []).includes(g.id) ? 'checked' : ''}> ${esc(g.name)} <small>${tn(g.fixtures.length, '1 Lampe', '{n} Lampen')}</small></label>`).join('') || `<p class="muted small">${t('Keine Gruppen im Projekt.')}</p>`;
+  $('#fdCg').innerHTML = (st.chgroups || []).map((g) => `<option value="${g.id}" ${g.id === it.chgroup ? 'selected' : ''}>${esc(g.name)} (${tn(g.channels.length, '1 Kanal', '{n} Kanäle')})</option>`).join('')
+    || `<option value="">${t('– noch keine Kanalgruppen –')}</option>`;
+  $('#fdMin').value = it.min ?? 0; $('#fdMax').value = it.max ?? 255; $('#fdInv').checked = !!it.invert; $('#fdRel0').checked = it.release0 !== false;
   $('#fdLabel').value = it.label || '';
   $('#fdAutoColor').checked = !it.color; $('#fdColor').value = it.color || '#ffbe5a'; $('#fdColor').disabled = !it.color;
   $('#fdSize').innerHTML = Object.entries(SIZES).map(([k, v]) => `<option value="${k}">${k === 'w' ? t('breit (waagerecht)') : v}</option>`).join(''); $('#fdSize').value = it.size || 't';
   syncFaderKind();
   $('#dlgFader').showModal();
 }
-function syncFaderKind() { const lvl = $('#fdKind').value === 'level'; $('#fdFnWrap').hidden = lvl; $('#fdFxWrap').hidden = !lvl; }
+function syncFaderKind() { const k = $('#fdKind').value; $('#fdFnWrap').hidden = k !== 'playback'; $('#fdFxWrap').hidden = k !== 'level'; $('#fdCgWrap').hidden = k !== 'channels'; }
 $('#fdKind').addEventListener('change', syncFaderKind);
 $('#fdAutoColor').addEventListener('change', (e) => { $('#fdColor').disabled = e.target.checked; });
 $('#dlgFader').addEventListener('close', () => {
@@ -972,6 +1001,8 @@ $('#dlgFader').addEventListener('close', () => {
   Object.assign(editItem, { kind: $('#fdKind').value, fn: $('#fdFn').value || editItem.fn, fixtures: [...document.querySelectorAll('#fdFx input:checked')].map((i) => i.value),
     groups: [...document.querySelectorAll('#fdGroups input:checked')].map((i) => i.value),
     label: $('#fdLabel').value.trim(), color: $('#fdAutoColor').checked ? '' : $('#fdColor').value, size: $('#fdSize').value });
+  if (editItem.kind === 'channels') Object.assign(editItem, { chgroup: Number($('#fdCg').value) || 0, min: Number($('#fdMin').value) || 0, max: $('#fdMax').value === '' ? 255 : Number($('#fdMax').value),
+    invert: $('#fdInv').checked, release0: $('#fdRel0').checked });
   saveLayouts(); buildPads();
 });
 $('#fdLeft').onclick = () => moveEdit(-1, '#dlgFader'); $('#fdRight').onclick = () => moveEdit(1, '#dlgFader'); $('#fdDel').onclick = () => delEdit('#dlgFader');
@@ -1886,7 +1917,7 @@ api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing || layoutsUnsaved)) { layoutsStale = true; return; } // später nachholen (refreshLayouts)
   if (d.key === 'simulator' && performance.now() - (st.ownExtraSave || 0) < 3000) return; // eigene Raum-Änderung
   if (d.key === 'layoutLive') {   // Tempo/Submaster eines anderen Geräts
-    api.call('project.extra.get', { key: 'layoutLive' }).then((r) => { st.layoutLive = r.value || {}; widgets.refreshLive(); }).catch(() => {});
+    api.call('project.extra.get', { key: 'layoutLive' }).then((r) => { st.layoutLive = r.value || {}; widgets.refreshLive(); updateFaders(); }).catch(() => {});
     return;
   }
   if (d.key === 'layouts') { refreshLayouts(); return; }
@@ -1950,3 +1981,6 @@ window.ldc = { api, st, room: roomArea, stage, alerts, saveLayouts: () => saveLa
     sel.closest('label')?.setAttribute('translate', 'no');
   }
 }
+
+// Kanalgruppen geändert (Einrichten › Gruppen): Fader „Kanäle“ neu zeichnen
+api.on('chgroup.list', (l) => { st.chgroups = l; if (!$('#areaPlay')?.hidden) buildPads(); });

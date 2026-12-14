@@ -844,6 +844,26 @@ await step('Paket A: Alles aus weich (fade), Startfunktion, „Wo benutzt?“, T
   for (const id of fx) await a.call('fixture.remove', { id });
 });
 
+await step('Kanalgruppen: anlegen, ändern, prüfen, Ereignis, löschen (im Projekt gespeichert)', async () => {
+  await a.call('subscribe', { topics: ['fixtures'] });
+  const fx = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'CG', universe: 1, address: 120, channels: 1, quantity: 2 })).result.fixtures.map((f) => f.id);
+  const g = (await a.call('chgroup.create', { name: 'Test-Kanäle', channels: fx.map((id) => ({ fixture: id, channel: 0 })) })).result;
+  assert.deepStrictEqual([g.name, g.channels.length], ['Test-Kanäle', 2]);
+  assert.ok(await a.until((e) => e.event === 'chgroup.list' && e.data.some((x) => x.id === g.id)), 'Ereignis chgroup.list');
+  const u = (await a.call('chgroup.update', { id: g.id, name: 'Umbenannt', channels: [{ fixture: fx[0], channel: 0 }] })).result;
+  assert.deepStrictEqual([u.name, u.channels], ['Umbenannt', [{ fixture: fx[0], channel: 0 }]]);
+  assert.strictEqual((await a.call('chgroup.create', { name: 'x', channels: [{ fixture: fx[0], channel: 5 }] })).error.code, 'invalid', 'Kanal gibt es nicht');
+  assert.strictEqual((await a.call('chgroup.create', { name: 'x', channels: [] })).error.code, 'invalid');
+  assert.strictEqual((await a.call('chgroup.update', { id: 9999, name: 'y' })).error.code, 'notfound');
+  // im Projekt gespeichert (QLC+ ChannelsGroup)
+  const xml = (await a.call('project.export')).result.xml;
+  assert.match(xml, /<ChannelsGroup[^>]*Name="Umbenannt"/);
+  assert.ok((await a.call('chgroup.list')).result.some((x) => x.id === g.id));
+  assert.deepStrictEqual((await a.call('chgroup.delete', { id: g.id })).result, { deleted: true });
+  assert.ok(!(await a.call('chgroup.list')).result.some((x) => x.id === g.id));
+  for (const id of fx) await a.call('fixture.remove', { id });
+});
+
 await step('Gerätedatei hochladen (library.definition.merge): neu anlegen, fehlende Modi ergänzen, gleiche überspringen, Namenskonflikt, Standard-Gerät', async () => {
   const mk = (model, modes) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE FixtureDefinition>

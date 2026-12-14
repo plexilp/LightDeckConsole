@@ -528,7 +528,7 @@ Abgleich mit dem Original (Recherche 14.12.), vom User ausgewählt. Reihenfolge 
 | A | Tempo-Element mit mehr Faktoren | erledigt |
 | A | Regenbogen fließend | erledigt |
 | A | „Wo wird diese Funktion benutzt?“ | erledigt |
-| B | Fader auf beliebige Kanäle + Kanalgruppen | offen |
+| B | Fader auf beliebige Kanäle + Kanalgruppen | erledigt (Einrichten › Gruppen › Kanalgruppen, Fader-Art „Kanäle“) |
 | B | Werte zwischen Lampen kopieren (Szenen) | offen |
 | B | Szenen automatisch aus Programmen/Farb-/Goborädern | offen |
 | B | Mischmodi der RGB-Muster | offen |

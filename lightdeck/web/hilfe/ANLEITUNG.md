@@ -195,6 +195,8 @@ Geräteliste öffnet den Typ einer Lampe.
   Zeitpläne, Licht nach Musik.
 - **RGB-Muster › Weich überblenden:** fließender Übergang zwischen den Schritten (bei Regenbogen und Farbwelle automatisch an).
 - **Tempo-Element:** Faktor ¼ · ½ · 1× · ×2 · ×4 auf das getippte Tempo.
+- **Kanalgruppen** (Einrichten › Gruppen, unten): benannte Kanäle, z. B. „alle Pan“ – Lampen (alle oder eine Gruppe) und Kanalart wählen.
+  Im Layout ein **Fader „Kanäle“** darauf: Bereich von/bis, umkehren, ganz unten freigeben. Er übersteuert die Szenen (wie Gruppen-Farben).
 - **Tasten & Regler:** außerdem nächste/vorige Seite, nächstes Layout, Tempo tippen und Licht nach Musik an/aus per Taste oder MIDI.
 
 ### Gruppen

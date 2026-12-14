@@ -20,6 +20,7 @@ import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
 import { mountVoiceFx } from './voicefx.js';
 import { t, tn, tServer } from './i18n.js';
+import { mountChgroups } from './chgroups.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -519,11 +520,13 @@ export function mountSetup(ctx) {
   $('#setupNavSel').addEventListener('change', (e) => showSub(e.target.value));
 
   // ---------------------------------------------------------------- Gruppen
+  const chgroups = mountChgroups(ctx, $('#chGroups'));   // Kanalgruppen unter den Gruppen
   let groups = [], group = null;
   async function loadGroups(redraw = true) {
     try {
       const [g, fx] = await Promise.all([api.call('group.list'), api.call('fixture.list')]);
       groups = g; fixtures = fx;
+      chgroups.load();
       if (group) group = groups.find((x) => x.id === group.id) || null;
       $('#grList').innerHTML = groups.map((x) => `<li><button data-gid="${x.id}" class="${group?.id === x.id ? 'on' : ''}">${esc(x.name)} <small class="muted">${x.fixtures.length}</small></button></li>`).join('')
         || `<li class="muted small">${t('Noch keine Gruppen.')}</li>`;
