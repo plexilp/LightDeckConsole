@@ -8,7 +8,9 @@
     Ein grüner Stand dort wird als Release „Stabil“ veröffentlicht.
   - `qlcplus-original` = unveränderter Spiegel von `upstream/master` (mcallegari/qlcplus), dort nichts Eigenes committen.
     Neue QLC+-Versionen von dort nach `develop` mergen.
-  - Upstream-PRs aus eigenen Feature-Branches mit minimalem Umfang auf Basis von `upstream/master`.
+  - **Pull Requests nur im eigenen Repo** (`plexilp/LightDeckConsole`), **nie** an das offizielle QLC+ (`mcallegari/qlcplus`) –
+    auch keine kleinen Fehler-Fixes, solange der User das nicht ausdrücklich anders sagt. Bei `gh pr create` immer `-R plexilp/LightDeckConsole`.
+    Gefundene QLC+-Fehler nur in `lightdeck/docs/UPSTREAM-KANDIDATEN.md` sammeln.
 - **Licht immer über QLC+:** Das Pult sendet nie direkt an die Simulation. Steuern nur über API v2 an QLC+, die Live-Ansicht liest nur
   die Ausgabe von QLC+ (`universe.values`). Siehe `lightdeck/KONZEPT.md` 4.1.
 - **Umfang:** nur freigegebene Phasen aus `lightdeck/KONZEPT.md` umsetzen. Nächste Schritte vorher fragen. Oft laufen parallel andere Sessions.
