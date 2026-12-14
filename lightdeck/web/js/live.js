@@ -813,6 +813,7 @@ function newLayout(copyFrom = null) {
   let l;
   if (copyFrom) { l = JSON.parse(JSON.stringify(copyFrom)); l.id = createLayout().id; l.name = name; }
   else l = createLayout(name, confirm(t('Mit allen Szenen, Chasern und Effekten füllen?\n(Abbrechen = leer anfangen)')) ? st.show.functions : []);
+  if (!copyFrom) l.pages[0].name = t('Seite {n}', { n: 1 });   /* sim/layouts.js vergibt „Seite 1“ fest auf Deutsch */
   st.layouts.push(l); saveLayouts();
   chooseLayout(l.id);
   st.editing = true; buildPads();
@@ -1796,7 +1797,8 @@ $('#dlgDemo').addEventListener('click', async (e) => {
     const pick = { church: [ourChurchShow, t('Gottesdienst')], church2: [demoChurch, t('Gottesdienst')], stage: [demoStage, t('Bühne')] }[b.dataset.demo];
     const show = pick[0]();
     banner(t('Beispiel wird geladen …'));
-    const r = await importSimulatorShow(api, { ...show, layouts: [createLayout(pick[1], show.functions)] });
+    const layout = createLayout(pick[1], show.functions); layout.pages[0].name = t('Seite {n}', { n: 1 });
+    const r = await importSimulatorShow(api, { ...show, layouts: [layout] });
     banner(t('Beispiel geladen: {fixtures} Lampen, {functions} Funktionen. Zum Behalten unter ☰ › Projekte speichern.', { fixtures: r.fixtures, functions: r.functions }));
     setTimeout(() => banner(''), 6000);
   } catch (err) { banner(t('Beispiel: {error}', { error: err.message }), 'bad'); }
