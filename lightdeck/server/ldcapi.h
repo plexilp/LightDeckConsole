@@ -187,8 +187,9 @@ private:
     QJsonValue dispatchKeypad(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< Numpad exklusiv
     QJsonValue dispatchPatterns(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< gemalte RGB-Muster
     QJsonArray fixImportModes(QByteArray &xml, const QHash<QString, QString> &embedded);   ///< Hochladen: gleichwertige Modi zuordnen
-    bool addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName);
-    QString installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model);
+    bool addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName, const QString &newName = QString());
+    QString installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model, const QString &suffix = QStringLiteral("aus Projekt"));
+    QJsonValue mergeUploadedDef(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< hochgeladene .qxf: neu anlegen oder fehlende Modi ergänzen
     QHash<QString, QString> m_defUndo;   ///< „Hersteller\nModell“ → XML vor der letzten Änderung (library.definition.undo)
     struct ReplaceUndo
     {

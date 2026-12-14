@@ -1655,11 +1655,19 @@ await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kop
   // Import: die exportierte .qxf wieder einlesen → Gerätetyp ist wieder da (nur eigene)
   const { writeFileSync } = await import('node:fs');
   writeFileSync('/tmp/ldc-import-test.qxf', one.text);
+  await clickNow('#setupTypes [data-impdef]');   // Fenster „Lampentyp hochladen“ mit Ablagefeld
+  await page.waitForSelector('#dlgImpDef[open] [data-drop] [data-pick-file]', { timeout: T(3000) });
   await (await page.$('#setupTypes [data-impfile]')).uploadFile('/tmp/ldc-import-test.qxf');
   await page.waitForFunction(() => window.ldc.api.call('library.search', { q: 'RGBW Testkopie', user: true }).then((r) => r.items.length === 1), { timeout: T(8000), polling: 300 });
-  // nochmal: schon vorhanden → bleibt unverändert, Hinweis
-  await (await page.$('#setupTypes [data-impfile]')).uploadFile('/tmp/ldc-import-test.qxf');
-  await page.waitForFunction(() => /schon vorhanden/.test(document.querySelector('#banner')?.textContent || ''), { timeout: T(8000), polling: 200 });
+  await page.waitForFunction(() => /RGBW Testkopie – übernommen/.test(document.querySelector('#dlgImpDef [data-res]')?.textContent || ''), { timeout: T(5000) });
+  // nochmal, diesmal per Ziehen auf das Ablagefeld: schon vorhanden → bleibt unverändert, Hinweis
+  await page.evaluate((text) => {
+    const dt = new DataTransfer(); dt.items.add(new File([text], 'Generic-RGBW Testkopie.qxf', { type: 'application/xml' }));
+    document.querySelector('#dlgImpDef [data-drop]').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, one.text);
+  await page.waitForFunction(() => /gibt es schon/.test(document.querySelector('#dlgImpDef [data-res]')?.textContent || ''), { timeout: T(8000), polling: 200 });
+  await clickNow('#dlgImpDef [data-close-imp]');
+  await page.waitForFunction(() => !document.querySelector('#dlgImpDef').open, { timeout: T(3000) });
   await page.evaluate(() => window.ldc.api.call('library.definition.delete', { manufacturer: 'Generic', model: 'RGBW Testkopie' }));
   await page.click('#areas button[data-area="play"]');
 });

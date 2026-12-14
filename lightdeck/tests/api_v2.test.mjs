@@ -791,6 +791,59 @@ await step('Externe Eingänge (MIDI/Taster): Zuordnungen im Projekt, Umschalten,
   await a.call('project.extra.set', { key: 'inputs', value: null });
 });
 
+await step('Gerätedatei hochladen (library.definition.merge): neu anlegen, fehlende Modi ergänzen, gleiche überspringen, Namenskonflikt, Standard-Gerät', async () => {
+  const mk = (model, modes) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator><Name>Q Light Controller Plus</Name><Version>5</Version><Author>Test</Author></Creator>
+ <Manufacturer>Upload Test</Manufacturer>
+ <Model>${model}</Model>
+ <Type>Color Changer</Type>
+ <Channel Name="Rot" Preset="IntensityRed"/>
+ <Channel Name="Grün" Preset="IntensityGreen"/>
+ <Channel Name="Blau" Preset="IntensityBlue"/>
+ <Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>
+${modes.map(([n, chs]) => ` <Mode Name="${n}">\n${chs.map((c, i) => `  <Channel Number="${i}">${c}</Channel>`).join('\n')}\n </Mode>`).join('\n')}
+</FixtureDefinition>
+`;
+  const up = (xml) => a.call('library.definition.merge', { xml });
+  const r1 = (await up(mk('Par 1', [['3 Kanal', ['Rot', 'Grün', 'Blau']]]))).result;
+  assert.deepStrictEqual([r1.status, r1.added], ['created', ['3 Kanal']]);
+  // dieselbe Datei nochmal: nichts zu tun
+  assert.strictEqual((await up(mk('Par 1', [['3 Kanal', ['Rot', 'Grün', 'Blau']]]))).result.status, 'same');
+  // andere Datei: gleicher Modus unter anderem Namen (übersprungen), neuer Modus, gleicher Name mit anderen Kanälen
+  const r2 = (await up(mk('Par 1', [['RGB', ['Rot', 'Grün', 'Blau']], ['4 Kanal', ['Dimmer', 'Rot', 'Grün', 'Blau']], ['3 Kanal', ['Blau', 'Grün', 'Rot']]]))).result;
+  assert.strictEqual(r2.status, 'merged');
+  assert.deepStrictEqual(r2.same, ['RGB']);
+  assert.deepStrictEqual(r2.added, ['4 Kanal', '3 Kanal (hochgeladen)']);
+  assert.deepStrictEqual(r2.renamed, { '3 Kanal': '3 Kanal (hochgeladen)' });
+  const modes = (await a.call('library.modes', { manufacturer: 'Upload Test', model: 'Par 1' })).result.modes;
+  assert.deepStrictEqual(modes.map((m) => [m.name, m.channels]), [['3 Kanal', 3], ['4 Kanal', 4], ['3 Kanal (hochgeladen)', 3]]);
+  // Lampe mit dem neuen Modus anlegen geht
+  const fx = (await a.call('fixture.add', { manufacturer: 'Upload Test', model: 'Par 1', mode: '4 Kanal', name: 'Upload', universe: 1, address: 300, force: true })).result;
+  assert.ok(fx.fixtures?.length || fx.id !== undefined, JSON.stringify(fx));
+  for (const f of fx.fixtures || [fx]) await a.call('fixture.remove', { id: f.id });
+  assert.strictEqual((await up('<kaputt/>')).error.code, 'invalid');
+  // Standard-Gerät mit fehlendem Modus → eigenes Gerät „… (eigene Modi)“ (nur mit Systembibliothek)
+  let sysDone = false;
+  for (const sys of (await a.call('library.search', { q: 'stairville par', limit: 50 })).result.items.filter((i) => !i.user)) {
+    const xml = (await a.call('library.definition.get', { manufacturer: sys.manufacturer, model: sys.model })).result?.xml || '';
+    const first = /<Mode[^>]*>([\s\S]*?)<\/Mode>/.exec(xml)?.[1] || '';
+    const chs = [...first.matchAll(/<Channel Number="\d+"[^>]*>([^<]+)<\/Channel>/g)].map((m) => m[1]);
+    if (chs.length < 2) continue;
+    // neuer Modus: die ersten beiden Kanäle vertauscht (gibt es so sicher nicht)
+    const extra = xml.replace(/<\/FixtureDefinition>/, ` <Mode Name="LDC Test Modus">\n  <Channel Number="0">${chs[1]}</Channel>\n  <Channel Number="1">${chs[0]}</Channel>\n </Mode>\n</FixtureDefinition>`);
+    const r3 = await up(extra);
+    assert.ok(r3.result, 'Standard-Gerät: ' + JSON.stringify(r3.error));
+    assert.deepStrictEqual([r3.result.status, r3.result.original, r3.result.model, r3.result.added], ['copy', sys.model, `${sys.model} (eigene Modi)`, ['LDC Test Modus']]);
+    await a.call('library.definition.delete', { manufacturer: sys.manufacturer, model: r3.result.model });
+    sysDone = true;
+    break;
+  }
+  if (!sysDone) console.log('    (keine Systembibliothek – Standard-Gerät übersprungen)');
+  await a.call('library.definition.delete', { manufacturer: 'Upload Test', model: 'Par 1' });
+});
+
 await step('Neue Szenen automatisch ins Layout (autoScenes je Layout), auch Kopien und „addTo“, nicht doppelt', async () => {
   const before = (await a.call('project.extra.get', { key: 'layouts' })).result.value;
   const L = [

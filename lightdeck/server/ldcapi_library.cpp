@@ -257,7 +257,7 @@ QJsonArray LdcApi::fixImportModes(QByteArray &xml, const QHash<QString, QString>
 }
 
 /** fehlenden Modus (samt Kanälen, die es noch nicht gibt) aus einer mitgelieferten Definition in eine eigene Definition einfügen */
-bool LdcApi::addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName)
+bool LdcApi::addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName, const QString &newName)
 {
     const QString path = def->definitionSourceFile();
     QFile in(path);
@@ -275,6 +275,13 @@ bool LdcApi::addModeFromImport(QLCFixtureDef *def, const QString &importXml, con
     }
     if (modeXml.isEmpty())
         return false;
+    // unter anderem Namen einfügen (es gibt schon einen Modus mit diesem Namen, aber mit anderen Kanälen)
+    const QString finalName = newName.isEmpty() ? modeName : newName;
+    if (!newName.isEmpty())
+    {
+        static const QRegularExpression nameAttrRx("^<Mode Name=\"[^\"]*\"");
+        modeXml.replace(nameAttrRx, "<Mode Name=\"" + newName.toHtmlEscaped() + "\"");
+    }
     // Kanäle, die der Modus braucht und die es hier noch nicht gibt, mitnehmen
     static const QRegularExpression chRx("<Channel Name=\"([^\"]*)\"[^>]*?(?:/>|>.*?</Channel>)", QRegularExpression::DotMatchesEverythingOption);
     static const QRegularExpression refRx("<Channel Number=\"\\d+\"[^>]*>([^<]*)</Channel>");
@@ -315,7 +322,7 @@ bool LdcApi::addModeFromImport(QLCFixtureDef *def, const QString &importXml, con
     tmp.write(cur.toUtf8());
     tmp.close();
     std::unique_ptr<QLCFixtureDef> nd(new QLCFixtureDef());
-    if (nd->loadXML(tmp.fileName()) != QFile::NoError || nd->mode(modeName) == nullptr
+    if (nd->loadXML(tmp.fileName()) != QFile::NoError || nd->mode(finalName) == nullptr
         || nd->manufacturer() != def->manufacturer() || nd->model() != def->model())
         return false;
     QFile out(path);
@@ -333,14 +340,14 @@ bool LdcApi::addModeFromImport(QLCFixtureDef *def, const QString &importXml, con
 }
 
 /** mitgelieferte Definition als eigenes Gerät „<Modell> (aus Projekt)“ anlegen (wenn das Standard-Gerät den Modus nicht hat) */
-QString LdcApi::installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model)
+QString LdcApi::installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model, const QString &suffix)
 {
     if (importXml.isEmpty())
         return QString();
     QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
-    QString name = model + " (aus Projekt)";
+    QString name = QString("%1 (%2)").arg(model, suffix);
     for (int n = 2; cache->fixtureDef(manufacturer, name) != nullptr; n++)
-        name = QString("%1 (aus Projekt %2)").arg(model, QString::number(n));
+        name = QString("%1 (%2 %3)").arg(model, suffix, QString::number(n));
     QString xml = importXml;
     static const QRegularExpression modelRx("<Model>[^<]*</Model>");
     xml.replace(modelRx, "<Model>" + name.toHtmlEscaped() + "</Model>");
@@ -349,4 +356,89 @@ QString LdcApi::installImportCopy(const QString &importXml, const QString &manuf
     if (!cache->storeFixtureDef(file, xml) || cache->fixtureDef(manufacturer, name) == nullptr)
         return QString();
     return name;
+}
+
+/*
+ * Hochgeladene Gerätedatei (.qxf, z. B. aus dem Fixture Editor von QLC+): gibt es Hersteller + Modell noch nicht, wird sie
+ * angelegt. Gibt es sie schon, kommen nur die Modi dazu, die es noch nicht gibt (Vergleich über die Kanalnamen in Reihenfolge):
+ * – eigenes Gerät: Modus (samt fehlender Kanäle) einfügen; gleicher Name mit anderen Kanälen → „<Name> (hochgeladen)“
+ * – Standard-Gerät (nicht änderbar): die Datei als eigenes Gerät „<Modell> (eigene Modi)“ anlegen.
+ * Antwort: { status: created|merged|same|copy, model, added: [Modi], same: [Modi], renamed: {alt: neu} }
+ */
+QJsonValue LdcApi::mergeUploadedDef(const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    const QString xml = params.value("xml").toString();
+    if (!xml.contains("<FixtureDefinition") || xml.size() > 1024 * 1024)
+        return fail("invalid", "\"xml\" ist keine Gerätedefinition (FixtureDefinition) oder zu groß");
+    QTemporaryFile tmp(QDir::tempPath() + "/ldc-up-XXXXXX.qxf");
+    if (!tmp.open())
+        return fail("failed", "Zwischenspeichern fehlgeschlagen");
+    tmp.write(xml.toUtf8());
+    tmp.close();
+    QLCFixtureDef up;
+    if (up.loadXML(tmp.fileName()) != QFile::NoError || up.manufacturer().isEmpty() || up.model().isEmpty() || up.modes().isEmpty())
+        return fail("invalid", "Datei ist keine lesbare Gerätedefinition (Hersteller, Modell und mindestens ein Modus nötig)");
+    const QString manu = up.manufacturer(), model = up.model();
+    QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+    auto names = [](const QLCFixtureMode *m) { QStringList l; for (const QLCChannel *c : m->channels()) l.append(c->name()); return l; };
+
+    QLCFixtureDef *def = cache->fixtureDef(manu, model);
+    if (def == nullptr)
+    {
+        QString file = QString(manu + "-" + model).replace(QRegularExpression("[^A-Za-z0-9._ -]+"), "-");
+        file = file.left(80).remove(QRegularExpression("^[^A-Za-z0-9]+")) + ".qxf";
+        if (file == ".qxf")
+            file = "Eigenes-Geraet.qxf";
+        if (!cache->storeFixtureDef(file, xml) || cache->fixtureDef(manu, model) == nullptr)
+            return fail("failed", "Gerätedefinition konnte nicht gespeichert werden");
+        QJsonArray modes;
+        for (const QLCFixtureMode *m : up.modes())
+            modes.append(m->name());
+        return QJsonObject{ { "status", "created" }, { "manufacturer", manu }, { "model", model }, { "added", modes }, { "same", QJsonArray() } };
+    }
+    // welche Modi fehlen?
+    QJsonArray same;
+    QList<QPair<QString, QString>> todo;   // Modus in der Datei → Name hier
+    for (const QLCFixtureMode *m : up.modes())
+    {
+        bool found = false;
+        for (const QLCFixtureMode *have : def->modes())
+            if (names(have) == names(m)) { found = true; break; }
+        if (found) { same.append(m->name()); continue; }
+        QString target = m->name();
+        if (def->mode(target) != nullptr)
+        {
+            target = m->name() + " (hochgeladen)";
+            for (int n = 2; def->mode(target) != nullptr; n++)
+                target = QString("%1 (hochgeladen %2)").arg(m->name()).arg(n);
+        }
+        todo.append({ m->name(), target });
+    }
+    if (todo.isEmpty())
+        return QJsonObject{ { "status", "same" }, { "manufacturer", manu }, { "model", model }, { "added", QJsonArray() }, { "same", same } };
+    if (!def->isUser())
+    {
+        const QString copy = installImportCopy(xml, manu, model, QStringLiteral("eigene Modi"));
+        if (copy.isEmpty())
+            return fail("failed", "Eigene Kopie des Standard-Geräts konnte nicht angelegt werden");
+        QJsonArray added;
+        for (const auto &t : todo)
+            added.append(t.first);
+        return QJsonObject{ { "status", "copy" }, { "manufacturer", manu }, { "model", copy }, { "original", model }, { "added", added }, { "same", same } };
+    }
+    QJsonArray added;
+    QJsonObject renamed;
+    for (const auto &t : todo)
+    {
+        def = cache->fixtureDef(manu, model);   // nach jedem Einfügen ist es eine neue Fassung
+        if (def == nullptr || !addModeFromImport(def, xml, t.first, t.second == t.first ? QString() : t.second))
+            return fail("failed", QString("Modus „%1“ konnte nicht ergänzt werden").arg(t.first));
+        added.append(t.second);
+        if (t.second != t.first)
+            renamed.insert(t.first, t.second);
+    }
+    // Lampen der Show behalten ihre (aufgehobene, unveränderte) Fassung – Kanäle und Modi sind gleich geblieben;
+    // beim nächsten Laden und bei Modus-Wechseln gilt die neue Fassung mit den zusätzlichen Modi
+    return QJsonObject{ { "status", "merged" }, { "manufacturer", manu }, { "model", model }, { "added", added }, { "same", same }, { "renamed", renamed } };
 }

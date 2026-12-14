@@ -107,7 +107,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
       <label class="chk inline"><input type="checkbox" data-used> nur in der Show</label>
       <button type="button" data-newdef>＋ Neues Gerät</button>
       <span class="dtio"><button type="button" data-expall title="Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)">⬇ Eigene exportieren</button>
-      <button type="button" data-impdef title="Gerätetypen aus .qxf-Dateien oder einem ZIP (z. B. aus „Eigene exportieren“) übernehmen">⬆ Importieren</button></span>
+      <button type="button" data-impdef title="Eigenen Lampentyp aus QLC+ (.qxf) oder ein ZIP hochladen – Datei hineinziehen oder auswählen">⬆ Lampentyp hochladen</button></span>
       <input type="file" data-impfile accept=".qxf,.zip,application/zip,application/xml" multiple hidden></div>
     <p class="muted small">Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.
       Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.</p>
@@ -274,24 +274,68 @@ export function mountDeviceTypes(ctx, opts = {}) {
         for (const z of await readZip(buf)) if (/\.qxf$/i.test(z.name)) defs.push({ name: z.name, xml: new TextDecoder().decode(z.data) });
       } else defs.push({ name: f.name, xml: new TextDecoder().decode(buf) });
     }
-    const added = [], skipped = [], bad = [];
+    // Server: neu anlegen oder fehlende Modi ergänzen (library.definition.merge)
+    const added = [], merged = [], skipped = [], bad = [];
     for (const d of defs) {
-      let m;
-      try { m = parseDef(d.xml); } catch { bad.push(d.name); continue; }
-      if (!m.manufacturer || !m.model) { bad.push(d.name); continue; }
-      const have = await api.call('library.definition.get', { manufacturer: m.manufacturer, model: m.model }).catch(() => null);
-      if (have?.xml) { skipped.push(`${m.manufacturer} ${m.model}`); continue; }
-      try { await api.call('library.definition.store', { filename: defFilename(m.manufacturer, m.model), xml: d.xml }); added.push(`${m.manufacturer} ${m.model}`); }
-      catch (err) { bad.push(`${d.name} (${err.message})`); }
+      try {
+        const r = await api.call('library.definition.merge', { xml: d.xml });
+        const nm = `${r.manufacturer} ${r.model}`;
+        if (r.status === 'created') added.push(nm);
+        else if (r.status === 'same') skipped.push(nm);
+        else if (r.status === 'copy') merged.push(`${r.manufacturer} ${r.original}: Standard-Gerät hat ${r.added.length === 1 ? 'den Modus' : 'die Modi'} ${r.added.map((x) => `„${x}“`).join(', ')} nicht – als eigenes Gerät „${r.model}“ angelegt`);
+        else merged.push(`${nm}: Modus ${r.added.map((x) => `„${x}“`).join(', ')} ergänzt${Object.keys(r.renamed || {}).length ? ' (gleicher Name, andere Kanäle → Zusatz „hochgeladen“)' : ''}`);
+      } catch (err) { bad.push(err.code === 'invalid' ? d.name : `${d.name} (${err.message})`); }
     }
     await search();
-    const msg = [added.length ? `${added.length} Gerätetyp${added.length === 1 ? '' : 'en'} übernommen` : 'Nichts übernommen',
-      skipped.length ? `schon vorhanden (unverändert): ${skipped.join(', ')}` : '', bad.length ? `nicht lesbar: ${bad.join(', ')}` : ''].filter(Boolean).join(' · ');
-    banner(msg, added.length && !bad.length ? '' : 'bad', 8000);
+    const msg = [added.length ? `${added.length} Gerätetyp${added.length === 1 ? '' : 'en'} übernommen` : '', merged.length ? `${merged.length}× Modi ergänzt` : '',
+      skipped.length ? `schon vorhanden (alle Modi gleich): ${skipped.join(', ')}` : '', bad.length ? `nicht lesbar: ${bad.join(', ')}` : ''].filter(Boolean).join(' · ') || 'Nichts übernommen';
+    banner(msg, (added.length || merged.length) && !bad.length ? '' : 'bad', 8000);
+    showResult({ added, merged, skipped, bad });
   }
+  // ---- Fenster „Lampentyp hochladen“: Datei hineinziehen oder auswählen, danach Ergebnis
+  const imp = document.createElement('dialog');
+  imp.id = 'dlgImpDef'; imp.className = 'impdef';
+  imp.innerHTML = `<h2>⬆ Lampentyp hochladen</h2>
+    <p class="muted small">Eigene Lampentypen aus QLC+ (<b>.qxf</b>, z. B. mit dem „Fixture Editor“ von QLC+ erstellt) oder ein ZIP mit mehreren .qxf
+      (z. B. aus „⬇ Eigene exportieren“). Sie stehen danach hier unter Gerätetypen und beim Hinzufügen von Lampen zur Auswahl.</p>
+    <div class="dropzone" data-drop tabindex="0" role="button" aria-label="Datei hierher ziehen oder antippen zum Auswählen">
+      <b>Datei hierher ziehen</b><span class="muted small">oder</span><button type="button" class="primary" data-pick-file>📂 Datei auswählen …</button>
+      <span class="muted small">.qxf oder .zip – mehrere auf einmal gehen auch</span></div>
+    <ul class="impres" data-res hidden></ul>
+    <div class="row end"><button type="button" data-close-imp>Schließen</button></div>`;
+  document.body.append(imp);
+  const zone = imp.querySelector('[data-drop]');
+  const pick = () => box.querySelector('[data-impfile]').click();
+  async function run(files) {
+    if (!files.length) return;
+    zone.classList.add('busy'); zone.querySelector('b').textContent = 'Wird übernommen …';
+    try { await importFiles(files); } catch (err) { banner('Import: ' + err.message, 'bad'); showResult({ added: [], skipped: [], bad: [err.message] }); }
+    finally { zone.classList.remove('busy'); zone.querySelector('b').textContent = 'Datei hierher ziehen'; }
+  }
+  function showResult({ added, merged = [], skipped, bad }) {
+    if (!imp.open) imp.showModal();
+    const ul = imp.querySelector('[data-res]');
+    ul.innerHTML = added.map((n) => `<li class="ok">✓ ${esc(n)} – übernommen</li>`).join('')
+      + merged.map((n) => `<li class="ok">＋ ${esc(n)}</li>`).join('')
+      + skipped.map((n) => `<li class="warn">• ${esc(n)} – gibt es schon mit denselben Modi, nichts zu tun</li>`).join('')
+      + bad.map((n) => `<li class="bad">✕ ${esc(n)} – keine lesbare Lampen-Datei</li>`).join('')
+      || '<li class="muted">Keine .qxf-Datei gefunden.</li>';
+    ul.hidden = false;
+  }
+  imp.addEventListener('click', (e) => {
+    if (e.target.closest('[data-close-imp]') || e.target === imp) { imp.close(); return; }
+    if (e.target.closest('[data-pick-file]') || e.target.closest('[data-drop]')) pick();
+  });
+  zone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); pick(); } });
+  for (const ev of ['dragenter', 'dragover']) imp.addEventListener(ev, (e) => { e.preventDefault(); zone.classList.add('over'); });
+  for (const ev of ['dragleave', 'dragend']) imp.addEventListener(ev, (e) => { if (!imp.contains(e.relatedTarget)) zone.classList.remove('over'); });
+  imp.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); run([...(e.dataTransfer?.files || [])]); });
+  // auch direkt auf die Liste der Gerätetypen ziehen
+  box.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
+  box.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); run([...e.dataTransfer.files]); } });
   box.querySelector('[data-impfile]').addEventListener('change', async (e) => {
     const files = [...e.target.files]; e.target.value = '';
-    if (files.length) try { await importFiles(files); } catch (err) { banner('Import: ' + err.message, 'bad'); }
+    run(files);
   });
   /** alle eigenen Gerätetypen als ZIP (je eine .qxf) */
   async function exportAll() {
@@ -314,7 +358,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
       if (t.dataset.pick != null) return open(items[Number(t.dataset.pick)]);
       if (t.matches('[data-newdef]')) return opts.onNew?.();
       if (t.matches('[data-expall]')) return exportAll();
-      if (t.matches('[data-impdef]')) { box.querySelector('[data-impfile]').click(); return; }
+      if (t.matches('[data-impdef]')) { imp.querySelector('[data-res]').hidden = true; imp.showModal(); return; }
       if (!model) return;
       if (t.matches('[data-export]')) {
         if (dirty && !confirm('Ungespeicherte Änderungen sind im Export nicht enthalten (es wird der gespeicherte Stand exportiert). Trotzdem exportieren?')) return;

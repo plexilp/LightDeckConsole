@@ -1486,3 +1486,15 @@ dialog.painter { width: min(760px, 98vw); }
 .pgcells .pfx.first { container-type: inline-size; }
 @container (max-width: 44px) { .pgcells .pfx .rng em { display: none; } .pgcells .pfx .rng { padding: 0 2px; } }
 @container (max-width: 30px) { .pgcells .pfx .rng { padding: 0; margin: 0 -3px; background: none; font-size: 9px; } }
+
+/* LightDeck Console – Lampentyp hochladen (devicetypes.js) */
+dialog.impdef { width: min(560px, 96vw); }
+.impdef .dropzone { display: flex; flex-direction: column; align-items: center; gap: 8px; padding: 28px 14px; margin: 10px 0;
+  border: 2px dashed var(--line); border-radius: 14px; text-align: center; cursor: pointer; background: rgba(255,255,255,.02); }
+.impdef .dropzone b { font-size: 16px; }
+.impdef .dropzone.over { border-color: var(--accent, #4af); background: rgba(70,170,255,.08); }
+.impdef .dropzone.busy { opacity: .6; pointer-events: none; }
+.impdef .dropzone button { min-height: 44px; padding: 0 18px; }
+.impdef .impres { list-style: none; padding: 0; margin: 0 0 10px; max-height: 30vh; overflow: auto; font-size: 14px; }
+.impdef .impres li { padding: 4px 0; }
+.impdef .impres .ok { color: #5fd97a; } .impdef .impres .warn { color: #ffc35a; } .impdef .impres .bad { color: #ff7a7a; }

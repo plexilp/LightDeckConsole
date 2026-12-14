@@ -141,6 +141,12 @@ Geräteliste öffnet den Typ einer Lampe.
 - **Speichern:** Lampen der Show, die den Typ benutzen, bekommen die neue Fassung, ihre Szenenwerte wandern mit dem Kanal mit. **↶ Rückgängig**
   nimmt die letzte gespeicherte Änderung zurück.
 - Beim **Herunterladen eines Projekts** kommen eigene Geräte mit in die Datei und werden beim Hochladen auf einem anderen Gerät zuerst installiert.
+- **⬆ Lampentyp hochladen:** eigene Lampentypen aus QLC+ (**.qxf**, z. B. mit dem Fixture Editor von QLC+ gebaut) oder ein ZIP mit mehreren –
+  im Fenster in das Feld ziehen oder **📂 Datei auswählen** (öffnet den Datei-Explorer, auch am Pi). Man kann die Datei auch direkt auf die Liste
+  ziehen. Gibt es den Typ schon (gleicher Hersteller und Modell), kommen nur **fehlende Modi** dazu (Modi mit denselben Kanälen werden
+  übersprungen; gleicher Name mit anderen Kanälen bekommt den Zusatz „(hochgeladen)“). Bei einem Standard-Gerät, das man nicht ändern kann,
+  entsteht ein eigenes Gerät „… (eigene Modi)“.
+- **⬇ Eigene exportieren** lädt alle eigenen Typen als ZIP, **⬇ Exportieren** beim einzelnen Typ eine .qxf – für QLC+ oder ein anderes LightDeck.
 
 ### Szenen
 
