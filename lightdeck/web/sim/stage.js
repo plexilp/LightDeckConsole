@@ -6,6 +6,7 @@
 import { evaluate, beamDirection, headCount, isMoving } from './fixtures.js';
 import { normalizeVenue } from './venue.js';
 import { DRAG_TYPE } from './roomedit.js';
+import { t } from '../js/i18n.js';
 
 const NEAR = 0.15;
 const sub = (a, b) => [a[0] - b[0], a[1] - b[1], a[2] - b[2]];
@@ -491,8 +492,8 @@ export class StageView {
     ctx.stroke();
     ctx.fillStyle = '#7b8396'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
     const church = v.preset === 'church' || v.preset === 'ourChurch';
-    ctx.fillText(church ? 'Altar / Stirnwand' : 'Bühnenrückwand', (x0 + x1) / 2, y0 - 8);
-    ctx.fillText(church ? 'Eingang' : 'Publikum', (x0 + x1) / 2, y1 + 16);
+    ctx.fillText(church ? t('Altar / Stirnwand') : t('Bühnenrückwand'), (x0 + x1) / 2, y0 - 8);
+    ctx.fillText(church ? t('Eingang@@Tür') : t('Publikum'), (x0 + x1) / 2, y1 + 16);
     for (const o of [...v.objects].sort((a, b) => a.y + a.h - (b.y + b.h))) {
       const [a, b] = this.pp(o.x - o.w / 2, o.z - o.d / 2);
       ctx.fillStyle = this.shade(o.color, 1.1); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1;
@@ -556,7 +557,7 @@ export class StageView {
       const [tx, ty] = this.pp(tg.x, tg.z), [sx, sy] = this.pp(sel.x, sel.z);
       ctx.strokeStyle = '#4aa8ff'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(tx, ty); ctx.stroke();
       ctx.beginPath(); ctx.arc(tx, ty, 9, 0, Math.PI * 2); ctx.moveTo(tx - 13, ty); ctx.lineTo(tx + 13, ty); ctx.moveTo(tx, ty - 13); ctx.lineTo(tx, ty + 13); ctx.stroke();
-      ctx.fillStyle = '#4aa8ff'; ctx.textAlign = 'left'; ctx.fillText('Ziel ' + (tg.y ?? 1).toFixed(1) + ' m', tx + 12, ty - 8);
+      ctx.fillStyle = '#4aa8ff'; ctx.textAlign = 'left'; ctx.fillText(t('Ziel {m} m', { m: (tg.y ?? 1).toFixed(1) }), tx + 12, ty - 8);
       this.targetHit = { x: tx, y: ty, r: 13, id: sel.id };
     } else this.targetHit = null;
     this.drawHighlight();

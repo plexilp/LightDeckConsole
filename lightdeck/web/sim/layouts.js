@@ -9,21 +9,23 @@
 //   playback = Helligkeit einer Szene/eines Chasers/Effekts (startet ab > 0), level = Helligkeit bestimmter Lampen
 //   size: s = normal, w = doppelt breit, t = doppelt hoch, b = groß (2×2)
 
+import { t } from '../js/i18n.js';
+
 export const AUTO_LAYOUT = 'auto';
-export const SIZES = { s: 'normal', w: 'breit', t: 'hoch', b: 'groß' };
-export const ACTIONS = { default: 'wie in der Szene eingestellt', toggle: 'umschalten (an/aus)', flash: 'blitzen (an, solange gedrückt)' };
+export const SIZES = { s: t('normal'), w: t('breit'), t: t('hoch'), b: t('groß') };
+export const ACTIONS = { default: t('wie in der Szene eingestellt'), toggle: t('umschalten (an/aus)'), flash: t('blitzen (an, solange gedrückt)') };
 
 let seq = 1;
 export const uid = (p) => p + Date.now().toString(36) + (seq++).toString(36);
 
 export function createLayout(name, functions = []) {
-  return { id: uid('ly'), name: name || 'Neues Layout', pages: [{ id: uid('pg'), name: 'Seite 1', items: functions.map((f) => fnItem(f.id)) }] };
+  return { id: uid('ly'), name: name || t('Neues Layout'), pages: [{ id: uid('pg'), name: t('Seite 1'), items: functions.map((f) => fnItem(f.id)) }] };
 }
 export const fnItem = (fnId, extra = {}) => ({ id: uid('it'), type: 'fn', fn: fnId, label: '', color: '', size: 's', action: 'default', ...extra });
 export const faderItem = (extra = {}) => ({ id: uid('fa'), type: 'fader', kind: 'playback', fn: '', fixtures: [], groups: [], label: '', color: '', size: 't', ...extra });
-export const FADER_KINDS = { playback: 'Helligkeit einer Szene / eines Chasers / Effekts', level: 'Helligkeit bestimmter Lampen' };
-export const labelItem = (text) => ({ id: uid('it'), type: 'label', text: text || 'Überschrift' });
-export const newPage = (name) => ({ id: uid('pg'), name: name || 'Seite', items: [] });
+export const FADER_KINDS = { playback: t('Helligkeit einer Szene / eines Chasers / Effekts'), level: t('Helligkeit bestimmter Lampen') };
+export const labelItem = (text) => ({ id: uid('it'), type: 'label', text: text || t('Überschrift') });
+export const newPage = (name) => ({ id: uid('pg'), name: name || t('Seite'), items: [] });
 
 /** aufräumen: ungültige Einträge entfernen, fehlende Felder ergänzen */
 export function normalizeLayouts(list) {

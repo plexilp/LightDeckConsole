@@ -1,4 +1,5 @@
 import { parseChannelsValues } from './qlcparse.js';
+import { t } from '../js/i18n.js';
 export { parseChannelsValues };
 
 // DMX-Quellen: Bridge (Art-Net/sACN über server.js), QLC+-Web-API direkt, oder manuell (Fader im Browser)
@@ -30,12 +31,12 @@ export class BridgeSource {
   }
   connect() {
     if (this.closed) return;
-    this.onStatus({ state: 'connecting', text: 'Verbinde mit Bridge …' });
+    this.onStatus({ state: 'connecting', text: t('Verbinde mit Bridge …') });
     let ws;
-    try { ws = new WebSocket(this.url); } catch (e) { this.onStatus({ state: 'error', text: 'Ungültige Bridge-Adresse' }); return; }
+    try { ws = new WebSocket(this.url); } catch (e) { this.onStatus({ state: 'error', text: t('Ungültige Bridge-Adresse') }); return; }
     ws.binaryType = 'arraybuffer';
     this.ws = ws;
-    ws.onopen = () => { this.onStatus({ state: 'ok', text: 'Bridge verbunden – warte auf Daten' }); this.sendUniverses(true); };
+    ws.onopen = () => { this.onStatus({ state: 'ok', text: t('Bridge verbunden – warte auf Daten') }); this.sendUniverses(true); };
     ws.onmessage = (ev) => {
       if (typeof ev.data === 'string') {
         const s = JSON.parse(ev.data);
@@ -44,12 +45,12 @@ export class BridgeSource {
           let text, state;
           if (s.qlc) { // Server-Betrieb: QLC+ läuft daneben
             state = s.qlc.state === 'verbunden' ? 'live' : 'error';
-            text = s.qlc.state === 'verbunden' ? `QLC+ verbunden (Universe ${s.qlc.universes.join(', ')})` : 'QLC+ auf dem Server nicht erreichbar – startet noch?';
+            text = s.qlc.state === 'verbunden' ? t('QLC+ verbunden (Universe {list})', { list: s.qlc.universes.join(', ') }) : t('QLC+ auf dem Server nicht erreichbar – startet noch?');
             const other = s.senders.filter((x) => !x.startsWith('qlc'));
             if (other.length) text += ' · ' + other.join(' · ');
           } else {
             state = s.senders.length ? 'live' : 'ok';
-            text = s.senders.length ? 'Empfange: ' + s.senders.join(' · ') : 'Bridge verbunden – noch keine DMX-Daten von QLC+';
+            text = s.senders.length ? t('Empfange: {list}', { list: s.senders.join(' · ') }) : t('Bridge verbunden – noch keine DMX-Daten von QLC+');
           }
           this.onStatus({ state, text, detail: s });
         }
@@ -61,7 +62,7 @@ export class BridgeSource {
     };
     ws.onclose = () => {
       if (this.closed) return;
-      this.onStatus({ state: 'error', text: 'Bridge nicht erreichbar – läuft „npm start“? Neuer Versuch …' });
+      this.onStatus({ state: 'error', text: t('Bridge nicht erreichbar – läuft „npm start“? Neuer Versuch …') });
       this.timer = setTimeout(() => this.connect(), 2000);
     };
   }
@@ -80,11 +81,11 @@ export class QlcWebSource {
   }
   connect() {
     if (this.closed) return;
-    this.onStatus({ state: 'connecting', text: 'Verbinde mit QLC+ …' });
+    this.onStatus({ state: 'connecting', text: t('Verbinde mit QLC+ …') });
     let ws;
-    try { ws = new WebSocket(this.url); } catch (e) { this.onStatus({ state: 'error', text: 'Ungültige QLC+-Adresse' }); return; }
+    try { ws = new WebSocket(this.url); } catch (e) { this.onStatus({ state: 'error', text: t('Ungültige QLC+-Adresse') }); return; }
     this.ws = ws;
-    ws.onopen = () => { this.onStatus({ state: 'live', text: 'QLC+ Web-API verbunden' }); this.pending = null; this.pump(); };
+    ws.onopen = () => { this.onStatus({ state: 'live', text: t('QLC+ Web-API verbunden') }); this.pending = null; this.pump(); };
     ws.onmessage = (ev) => {
       if (typeof ev.data !== 'string' || !ev.data.startsWith('QLC+API|getChannelsValues|')) return;
       const u = this.pending; this.pending = null;
@@ -94,7 +95,7 @@ export class QlcWebSource {
     };
     ws.onclose = () => {
       if (this.closed) return;
-      this.onStatus({ state: 'error', text: 'QLC+ nicht erreichbar – QLC+ mit Web-Zugriff (-w) gestartet? Neuer Versuch …' });
+      this.onStatus({ state: 'error', text: t('QLC+ nicht erreichbar – QLC+ mit Web-Zugriff (-w) gestartet? Neuer Versuch …') });
       this.timer = setTimeout(() => this.connect(), 2000);
     };
     clearInterval(this.watchdog);

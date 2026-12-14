@@ -6,6 +6,7 @@
 //   t('{n} Lampen', { n: 3 })                 → Platzhalter in geschweiften Klammern
 //   tn(n, '1 Lampe', '{n} Lampen')            → Einzahl/Mehrzahl
 //   locale()                                  → 'de-DE' bzw. 'en-GB' für toLocaleString & Co.
+//   t('Eingang@@Tür')                         → gleiches Wort, andere Bedeutung: deutsch „Eingang“, eigener Schlüssel
 // Statische Texte in index.html (Textknoten, title, placeholder, aria-label, label, alt) übersetzt translateDom() beim Start.
 // Selbst vergebene Namen (Szenen, Lampen, Gruppen …) werden nie übersetzt: sie laufen nicht durch t(), und Bereiche mit
 // translate="no" überspringt translateDom().
@@ -43,7 +44,9 @@ await load();
 const fill = (s, vars) => (vars ? s.replace(/\{(\w+)\}/g, (m, k) => (k in vars ? String(vars[k]) : m)) : s);
 
 /** Text in der gewählten Sprache (Schlüssel = deutscher Text) */
-export function t(s, vars) { return fill(dict.get(s) ?? s, vars); }
+export function t(s, vars) { return fill(dict.get(s) ?? s.replace(CTX, ''), vars); }
+/* gleiche deutsche Wörter mit verschiedener Bedeutung: t('Eingang@@Tür') zeigt deutsch „Eingang“, übersetzt aber eigenständig */
+const CTX = /@@[^@]*$/;
 /** Einzahl/Mehrzahl: tn(3, '1 Lampe', '{n} Lampen') */
 export function tn(n, one, many, vars) { return t(n === 1 ? one : many, { n, ...vars }); }
 /** Gebietsschema für Zahlen, Datum und Uhrzeit */
@@ -75,6 +78,31 @@ export function translateDom(root = document.body) {
     }
   }
 }
-document.documentElement.lang = lang;
-translateDom(document.head);
-translateDom(document.body);
+
+/*
+ * Meldungen vom Server (Fehler, Hinweise) kommen deutsch. Fest: genauer Text als Schlüssel. Mit Namen darin
+ * („Gerät „Par 3“ nicht gefunden“): Vorlagen mit Platzhaltern (aus %1 im Server-Code wird {1}) – der Text wird an der
+ * Vorlage erkannt und mit denselben Werten übersetzt. Die Schlüssel sammelt i18n-check.mjs aus lightdeck/server/*.cpp.
+ */
+let serverRx = null;
+export function tServer(msg) {
+  if (lang === 'de' || typeof msg !== 'string' || !msg) return msg;
+  if (dict.has(msg)) return dict.get(msg);
+  serverRx ??= [...dict.keys()].filter((k) => /\{\w+\}/.test(k)).map((k) => {
+    const parts = k.split(/\{(\w+)\}/), names = [];
+    let src = '^', lit = 0;
+    parts.forEach((p, i) => { if (i % 2) { names.push(p); src += '([\\s\\S]+?)'; } else { lit += p.length; src += p.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'); } });
+    return { k, names, rx: new RegExp(src + '$'), lit };
+  }).filter((x) => x.lit >= 4).sort((a, b) => b.lit - a.lit);
+  for (const { k, names, rx } of serverRx) {
+    const m = rx.exec(msg);
+    if (m) return fill(dict.get(k), Object.fromEntries(names.map((n, i) => [n, dict.get(m[i + 1]) ?? m[i + 1]]))   /* einzelne bekannte Wörter („Lampe“) mit übersetzen */);
+  }
+  return msg;
+}
+
+if (typeof document !== 'undefined') {   // im Browser (Node-Tests laden Module aus sim/ ohne Seite)
+  document.documentElement.lang = lang;
+  translateDom(document.head);
+  translateDom(document.body);
+}

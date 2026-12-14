@@ -73,8 +73,8 @@ jobs:
           curl -sf -u "admin:$LDC_ADMIN_PASSWORD" http://127.0.0.1:9999/ > /tmp/index.html
           grep -qi "<html" /tmp/index.html || { echo "alte Weboberfläche antwortet nicht"; tail -50 /tmp/qlc.log; exit 1; }
           python3 lightdeck/tests/smoke_api_v1.py
-          # Übersetzungen: Bericht (nach Stufe 3 mit --strict – dann fehlende Übersetzungen als Fehler)
-          node lightdeck/tools/i18n-check.mjs
+          # Übersetzungen: jeder Text der Oberfläche (und jede Server-Meldung) braucht eine Übersetzung in jeder Sprache
+          node lightdeck/tools/i18n-check.mjs --strict
           if ! (cd lightdeck/tests && npm ci --no-audit --no-fund && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs); then
             echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
             # hängt der Server? Stapel aller Threads ausgeben

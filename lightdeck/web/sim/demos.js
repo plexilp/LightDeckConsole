@@ -3,10 +3,11 @@ import { createFixture, demoShow, normalizeFixture } from './fixtures.js';
 import { demoFunctions, createScene, createChaser, createStep, colorValues } from './functions.js';
 import { venuePreset, churchLayout, createObject } from './venue.js';
 import { createGroup } from './groups.js';
+import { t } from '../js/i18n.js';   // Namen von Szenen, Abläufen und Gruppen (Lampen- und Objektnamen bleiben: an ihnen hängen die Zuordnungen unten)
 
 export function demoStage() {
   const fixtures = demoShow();
-  const groups = [createGroup('PARs', fixtures.filter((f) => f.type === 'par6').map((f) => f.id)), createGroup('Moving Heads', fixtures.filter((f) => f.type === 'wash' || f.type === 'spot').map((f) => f.id))];
+  const groups = [createGroup(t('PARs'), fixtures.filter((f) => f.type === 'par6').map((f) => f.id)), createGroup(t('Moving Heads'), fixtures.filter((f) => f.type === 'wash' || f.type === 'spot').map((f) => f.id))];
   return { fixtures, functions: demoFunctions(fixtures), groups, venue: venuePreset('stage') };
 }
 
@@ -49,21 +50,21 @@ export function demoChurch() {
   // berechnet: Spot auf 6 m an der Säule (x ±5,1, z 7) zielt auf den Altar (0 / 1,6 / 2,2): Pan ±133,3°, Tilt 57,9°
   const spotL = { pan: 190, panFine: 0, tilt: 182, tiltFine: 0, zoom: 90 }, spotR = { pan: 65, panFine: 0, tilt: 182, tiltFine: 0, zoom: 90 };
   const spots = (color, lvl) => [[by(/Spot Säule L/), color, lvl, spotL], [by(/Spot Säule R/), color, lvl, spotR]];
-  const gottesdienst = scene('Gottesdienst', [[by(/Wandfluter/), '#ffd9a0', 200], [by(/^Altar|Ambo/), '#ffffff', 255], [by(/Langhaus/), '#ffe2b8', 230], [by(/^Säule/), '#ffcf8a', 160], ...spots('#ffffff', 220)]);
-  const andacht = scene('Andacht', [[by(/Wandfluter/), '#ff9a40', 90], [by(/^Altar/), '#ffffff', 140], [by(/Ambo/), '#ffffff', 0], [by(/Langhaus/), '#ffb070', 50], [by(/^Säule/), '#ff8a30', 60], ...spots('#ffffff', 0)]);
-  const lobpreis = scene('Lobpreis', [[by(/Wandfluter/), '#4060ff', 255], [by(/^Altar|Ambo/), '#ffffff', 80], [by(/Langhaus/), '#7030ff', 160], [by(/^Säule/), '#ff30c0', 255], ...spots('#40e0ff', 255)]);
-  const advent = scene('Advent', [[by(/Wandfluter/), '#8020ff', 220], [by(/^Altar/), '#ffffff', 200], [by(/Ambo/), '#ffffff', 160], [by(/Langhaus/), '#ffd090', 120], [by(/^Säule/), '#a040ff', 200], ...spots('#ffffff', 0)]);
-  const wechsel = createChaser('Lobpreis Farbwechsel');
-  const blau = scene('Wand Blau', [[by(/Wandfluter|^Säule/), '#3050ff', 255]]);
-  const lila = scene('Wand Lila', [[by(/Wandfluter|^Säule/), '#b020ff', 255]]);
-  const tuerkis = scene('Wand Türkis', [[by(/Wandfluter|^Säule/), '#00d0d0', 255]]);
+  const gottesdienst = scene(t('Gottesdienst'), [[by(/Wandfluter/), '#ffd9a0', 200], [by(/^Altar|Ambo/), '#ffffff', 255], [by(/Langhaus/), '#ffe2b8', 230], [by(/^Säule/), '#ffcf8a', 160], ...spots('#ffffff', 220)]);
+  const andacht = scene(t('Andacht'), [[by(/Wandfluter/), '#ff9a40', 90], [by(/^Altar/), '#ffffff', 140], [by(/Ambo/), '#ffffff', 0], [by(/Langhaus/), '#ffb070', 50], [by(/^Säule/), '#ff8a30', 60], ...spots('#ffffff', 0)]);
+  const lobpreis = scene(t('Lobpreis'), [[by(/Wandfluter/), '#4060ff', 255], [by(/^Altar|Ambo/), '#ffffff', 80], [by(/Langhaus/), '#7030ff', 160], [by(/^Säule/), '#ff30c0', 255], ...spots('#40e0ff', 255)]);
+  const advent = scene(t('Advent'), [[by(/Wandfluter/), '#8020ff', 220], [by(/^Altar/), '#ffffff', 200], [by(/Ambo/), '#ffffff', 160], [by(/Langhaus/), '#ffd090', 120], [by(/^Säule/), '#a040ff', 200], ...spots('#ffffff', 0)]);
+  const wechsel = createChaser(t('Lobpreis Farbwechsel'));
+  const blau = scene(t('Wand Blau'), [[by(/Wandfluter|^Säule/), '#3050ff', 255]]);
+  const lila = scene(t('Wand Lila'), [[by(/Wandfluter|^Säule/), '#b020ff', 255]]);
+  const tuerkis = scene(t('Wand Türkis'), [[by(/Wandfluter|^Säule/), '#00d0d0', 255]]);
   wechsel.steps = [blau, lila, tuerkis].map((s) => ({ ...createStep(s.id, 3000), fadeIn: 2000 }));
   const groups = [
-    createGroup('Wandfluter', by(/Wandfluter/).map((f) => f.id)),
-    createGroup('Altar', by(/^Altar|Spot Säule/).map((f) => f.id)),
-    createGroup('Langhaus', by(/Langhaus/).map((f) => f.id)),
-    createGroup('Säulen', by(/^Säule/).map((f) => f.id)),
-    createGroup('Moving Heads', by(/Spot Säule/).map((f) => f.id)),
+    createGroup(t('Wandfluter'), by(/Wandfluter/).map((f) => f.id)),
+    createGroup(t('Altar'), by(/^Altar|Spot Säule/).map((f) => f.id)),
+    createGroup(t('Langhaus'), by(/Langhaus/).map((f) => f.id)),
+    createGroup(t('Säulen'), by(/^Säule/).map((f) => f.id)),
+    createGroup(t('Moving Heads'), by(/Spot Säule/).map((f) => f.id)),
   ];
   return { fixtures: fx, functions: [gottesdienst, andacht, lobpreis, advent, blau, lila, tuerkis, wechsel], groups, venue: venuePreset('church') };
 }
@@ -130,24 +131,24 @@ export function ourChurchShow(arc = null) {
     return s;
   };
   const pfeiler = by(/Pfeiler/), ecken = by(/Ecke|Mitte/);
-  const grund = scene('Grundlicht warm', [[arcs, '#ffd9a0', 170], [orgel, '#ffd9a0', 180]]);
-  const gottesdienst = scene('Gottesdienst', [[pfeiler, '#ffe2b8', 230], [ecken, '#ffd9a0', 210], [orgel, '#fff4e8', 255]]);
-  const andacht = scene('Andacht', [[pfeiler, '#ff9a40', 70], [ecken, '#ffb060', 140], [orgel, '#ffc890', 90]]);
-  const advent = scene('Advent (violett)', [[arcs, '#8020ff', 220], [orgel, '#ffd9a0', 150]]);
-  const festlich = scene('Weihnachten / Ostern (gold)', [[arcs, '#ffb040', 255], [orgel, '#ffe2b8', 255]]);
-  const pfingsten = scene('Pfingsten (rot)', [[arcs, '#ff2010', 230], [orgel, '#ffd9a0', 200]]);
-  const blau = scene('Lobpreis Blau', [[arcs, '#3050ff', 255], [orgel, '#e8f0ff', 80]]);
-  const lila = scene('Lobpreis Lila', [[arcs, '#b020ff', 255], [orgel, '#e8f0ff', 80]]);
-  const tuerkis = scene('Lobpreis Türkis', [[arcs, '#00d0d0', 255], [orgel, '#e8f0ff', 80]]);
-  const wechsel = createChaser('Lobpreis Farbwechsel');
+  const grund = scene(t('Grundlicht warm'), [[arcs, '#ffd9a0', 170], [orgel, '#ffd9a0', 180]]);
+  const gottesdienst = scene(t('Gottesdienst'), [[pfeiler, '#ffe2b8', 230], [ecken, '#ffd9a0', 210], [orgel, '#fff4e8', 255]]);
+  const andacht = scene(t('Andacht'), [[pfeiler, '#ff9a40', 70], [ecken, '#ffb060', 140], [orgel, '#ffc890', 90]]);
+  const advent = scene(t('Advent (violett)'), [[arcs, '#8020ff', 220], [orgel, '#ffd9a0', 150]]);
+  const festlich = scene(t('Weihnachten / Ostern (gold)'), [[arcs, '#ffb040', 255], [orgel, '#ffe2b8', 255]]);
+  const pfingsten = scene(t('Pfingsten (rot)'), [[arcs, '#ff2010', 230], [orgel, '#ffd9a0', 200]]);
+  const blau = scene(t('Lobpreis Blau'), [[arcs, '#3050ff', 255], [orgel, '#e8f0ff', 80]]);
+  const lila = scene(t('Lobpreis Lila'), [[arcs, '#b020ff', 255], [orgel, '#e8f0ff', 80]]);
+  const tuerkis = scene(t('Lobpreis Türkis'), [[arcs, '#00d0d0', 255], [orgel, '#e8f0ff', 80]]);
+  const wechsel = createChaser(t('Lobpreis Farbwechsel'));
   wechsel.steps = [blau, lila, tuerkis].map((s) => ({ ...createStep(s.id, 3000), fadeIn: 2000 }));
   const groups = [
-    createGroup('Alle Arc Pro II', arcs.map((f) => f.id)),
-    createGroup('Links', by(/^L\d/).map((f) => f.id)),
-    createGroup('Rechts', by(/^R\d/).map((f) => f.id)),
-    createGroup('Hinter dem Altar', ecken.map((f) => f.id)),
-    createGroup('Pfeiler', pfeiler.map((f) => f.id)),
-    createGroup('Orgel-Scheinwerfer', orgel.map((f) => f.id)),
+    createGroup(t('Alle Arc Pro II'), arcs.map((f) => f.id)),
+    createGroup(t('Links'), by(/^L\d/).map((f) => f.id)),
+    createGroup(t('Rechts'), by(/^R\d/).map((f) => f.id)),
+    createGroup(t('Hinter dem Altar'), ecken.map((f) => f.id)),
+    createGroup(t('Pfeiler'), pfeiler.map((f) => f.id)),
+    createGroup(t('Orgel-Scheinwerfer'), orgel.map((f) => f.id)),
   ];
   return { fixtures: fx, functions: [grund, gottesdienst, andacht, advent, festlich, pfingsten, blau, lila, tuerkis, wechsel], groups, venue };
 }

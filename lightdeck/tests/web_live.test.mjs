@@ -3369,6 +3369,13 @@ await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche),
   await page.click('#areas button[data-area="live"]');
   await page.waitForFunction(() => /fixtures (are lit|lit)|of \d+ fixtures/i.test(document.querySelector('#tsSum')?.textContent || ''), { timeout: T(5000) })
     .catch(async () => assert.fail('Fehlersuche englisch: ' + await page.$eval('#tsSum', (e) => e.textContent)));
+  // Meldungen vom Server kommen deutsch und werden beim Anzeigen übersetzt (fest und mit Namen darin)
+  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('function.get', { id: 987654 }).catch((e) => e.message)), 'Function not found');
+  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('function.get', {}).catch((e) => e.message)), '"id" missing');
+  // Hilfe auf Englisch
+  await page.click('#tMenu'); await clickNow('#menu button[data-m="help"]');
+  await page.waitForFunction(() => /fixture|Operate|Setup/i.test(document.querySelector('#hlBody')?.textContent || ''), { timeout: T(5000) });
+  await page.keyboard.press('Escape');
   // bleibt beim Neuladen englisch (gemerkt), Sprachwahl im Menü
   await page.goto(BASE + '/app/'); await ready();
   assert.strictEqual(await page.$eval('#areas button[data-area="play"]', (b) => b.textContent.trim()), 'Operate');

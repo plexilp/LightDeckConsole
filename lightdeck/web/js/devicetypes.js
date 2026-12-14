@@ -7,7 +7,7 @@
 // Benutzen Lampen der Show den Gerätetyp, ziehen sie beim Speichern mit (Server: wie „Gerät ersetzen“, Szenen umgerechnet).
 import { defFilename } from './fixturedef.js';
 import { makeZip, readZip } from './zip.js';
-import { t, tn } from './i18n.js';
+import { t, tn, tServer } from './i18n.js';
 
 /** Kanal-Funktionen für neue Kanäle: QLC+-Preset bzw. Gruppe */
 const NEW_ROLES = [
@@ -256,7 +256,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
         + (ch.length ? '\n\n' + t('Achtung, andere Kanalzahl – die Lampen belegen dann andere DMX-Kanäle:') + `\n${ch.map((f) => `${f.name}: ${f.channels} → ${f.toChannels}`).join('\n')}` : '')
         + '\n\n' + t('Speichern?'))) return;
       const r = await api.call('library.definition.update', p);
-      if (r.errors?.length) say(t('Nicht umgestellt: {list}', { list: r.errors.map((e) => `${e.name}: ${e.error}`).join('; ') }), 'bad');
+      if (r.errors?.length) say(t('Nicht umgestellt: {list}', { list: r.errors.map((e) => `${e.name}: ${tServer(e.error)}`).join('; ') }), 'bad');
       lastUndo.add(keyOf(cur));
       dirty = false;
       banner(r.fixtures.length ? tn(r.fixtures.length, '„{name}“ gespeichert – 1 Lampe umgestellt.', '„{name}“ gespeichert – {n} Lampen umgestellt.', { name: model.model })

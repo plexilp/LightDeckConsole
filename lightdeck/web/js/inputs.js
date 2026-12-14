@@ -4,7 +4,7 @@
 // auch ohne offenen Browser (lightdeck/server/ldcapi_input.cpp). „Lernen“ über das Ereignis input.value.
 // Numpad: ein gewähltes Eingabegerät übernimmt der Server exklusiv (keypad.get/set, ldcapi_keypad.cpp) – seine Tasten kommen als
 // Universe 0, Kanal = Linux-Tastencode, und schreiben nirgends mehr hinein.
-import { t, tn } from './i18n.js';
+import { t, tn, tServer } from './i18n.js';
 
 export const INPUT_ACTIONS = {
   toggle: { label: t('Taste: an/aus umschalten'), fn: true },
@@ -47,7 +47,7 @@ export function mountInputs(ctx) {
     const devs = [...kp.devices].sort((x, y) => Number(y.keypad && !y.letters) - Number(x.keypad && !x.letters));
     const known = !kp.selected || devs.some((d) => d.id === kp.selected);
     const state = kp.active ? `<span class="ok">${t('✓ aktiv: „{name}“ – Tasten wirken nur noch hier', { name: esc(kp.name) })}</span>`
-      : kp.selected ? `<span class="bad">✕ ${esc(kp.error || t('nicht verbunden'))}</span>` : `<span class="muted">${t('aus – das Numpad tippt wie eine normale Tastatur')}</span>`;
+      : kp.selected ? `<span class="bad">✕ ${esc(tServer(kp.error) || t('nicht verbunden'))}</span>` : `<span class="muted">${t('aus – das Numpad tippt wie eine normale Tastatur')}</span>`;
     kpBox.innerHTML = `<h4>${t('⌨ Numpad nur für LightDeck')}</h4>
       <p class="muted small">${t('Das gewählte Gerät gehört dann ganz LightDeck: Seine Tasten schreiben nirgends mehr hinein (auch nicht am Bildschirm des Pi)\n        und lassen sich unten wie Tasten eines Controllers belegen. Steckt es nicht, übernimmt LightDeck es beim Einstecken.')}</p>
       <div class="row"><select data-kpdev aria-label="${t('Numpad wählen')}"><option value="">${t('– kein Numpad –')}</option>

@@ -1,6 +1,6 @@
 // LightDeck Console – Protokoll (wer hat wann was geändert) und Neustart, nur für Admins.
 // Neue Datei für LightDeck Console (Apache-2.0). API: system.log, system.restart.
-import { t } from './i18n.js';
+import { t, tServer } from './i18n.js';
 
 const WHAT = {
   'auth.login': t('angemeldet'), 'auth.login.failed': t('Anmeldung fehlgeschlagen'), 'auth.password.set': t('Passwort geändert'),
@@ -22,7 +22,8 @@ const WHAT = {
   'engine.blackout.set': t('Blackout'), 'engine.grandMaster.set': t('Master'), 'engine.level.set': t('Helligkeit (Fader)'),
   'engine.override.set': t('Schnellzugriff'), 'engine.override.clear': t('Schnellzugriff freigegeben'), 'system.restart': t('Neustart'),
 };
-const who = (e) => (e.user ? e.user.replace(/^pin:/, 'PIN ') : t('Gast'));
+// vom Server eingetragene Absender (keine Kontonamen) in der Sprache der Oberfläche
+const who = (e) => (e.user === 'Präsentation' ? t('Präsentation') : e.user ? e.user.replace(/^pin:/, 'PIN ') : t('Gast'));
 
 /** @param {{api, $, esc, banner}} ctx */
 export function mountSysLog(ctx) {
@@ -35,8 +36,8 @@ export function mountSysLog(ctx) {
       const d = new Date(e.time);
       return `<tr class="${e.error ? 'bad' : ''}"><td class="nowrap">${d.toLocaleDateString()} ${d.toLocaleTimeString()}</td>
         <td>${esc(who(e))}<br><small class="muted">${esc(e.ip || '')}</small></td>
-        <td><b>${esc(WHAT[e.action] || e.action)}</b>${e.count > 1 ? ` <small class="muted">×${e.count}</small>` : ''}<br><small class="muted">${esc(e.detail || '')}</small>
-        ${e.error ? `<br><small class="bad">${esc(e.error)}</small>` : ''}</td></tr>`;
+        <td><b>${esc(WHAT[e.action] || e.action)}</b>${e.count > 1 ? ` <small class="muted">×${e.count}</small>` : ''}<br><small class="muted">${esc(tServer(e.detail || ''))}</small>
+        ${e.error ? `<br><small class="bad">${esc(tServer(e.error))}</small>` : ''}</td></tr>`;
     }).join('') || `<tr><td colspan="3" class="muted">${t('Keine Einträge.')}</td></tr>`;
   }
   async function load() {

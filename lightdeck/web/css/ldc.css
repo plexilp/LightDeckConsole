@@ -286,7 +286,7 @@ small.bad { color: var(--bad, #e05050); }
 .sched td.days button { min-width: 34px; min-height: 34px; padding: 2px 4px; margin: 1px; border-radius: 8px; border: 1px solid var(--line); background: #0b0d12; color: var(--muted); }
 .sched td.days button.on { background: #2a2210; border-color: var(--accent); color: var(--text); }
 .sched tr.off td { opacity: .55; }
-.sched input[type=time] { width: 7.5em; }
+.sched input[type=time] { width: 9em; }   /* 12-Stunden-Anzeige (AM/PM) braucht mehr Platz */
 b.bad { color: var(--bad, #e05050); }
 .fnall tr.run td:first-child { border-left: 3px solid var(--accent); }
 .fnall td.nowrap button { min-width: 36px; }
@@ -765,8 +765,9 @@ html, body { overscroll-behavior: none; }
   .plrows td, .cueeditor .fxtable td { display: block; padding: 0; border: 0; min-width: 0; }
   .plrows td:first-child, .cueeditor .fxtable td:first-child { grid-row: span 3; align-self: start; padding-top: 18px; color: var(--muted); }
   .plrows td[data-l]::before, .cueeditor .fxtable td[data-l]::before { content: attr(data-l); display: block; font-size: 11px; color: var(--muted); margin-bottom: 2px; }
-  .plrows td[data-l="Titel"], .plrows td[data-l="Stimmung"] { grid-column: 2 / span 2; }
-  .cueeditor .fxtable td[data-l="Stimmung"], .cueeditor .fxtable td[data-l="Licht"], .cueeditor .fxtable td[data-l="Notiz"] { grid-column: 2 / span 2; }
+  /* über die Position statt über data-l: data-l ist übersetzt (Titel, Stimmung bzw. Stimmung/Licht, Notiz) */
+  .plrows tr[data-i] > td:nth-child(2), .plrows tr[data-i] > td:nth-child(4) { grid-column: 2 / span 2; }
+  .cueeditor .fxtable tr[data-i] > td:nth-child(2), .cueeditor .fxtable tr[data-i] > td:nth-child(3) { grid-column: 2 / span 2; }
   .plrows td.mv, .cueeditor .fxtable td.mv { grid-column: 2 / span 2; justify-self: end; }
   .plrows input, .plrows select, .cueeditor .fxtable select, .cueeditor .fxtable input.note { width: 100%; max-width: none; box-sizing: border-box; }
   .cueeditor .fxtable input.num { width: 100%; box-sizing: border-box; }
@@ -849,6 +850,7 @@ body.editing #pads .pad .rsz { touch-action: none; }
 }
 /* RGB-Muster: Farb-Schnellwahl (feste Farben + eigene Farbpaletten) */
 .mxquick { display: flex; flex-direction: column; gap: 6px; }
+.mxquick #mxSlot { width: auto; min-height: 30px; padding: 3px 6px; margin: 0 2px; }   /* „Schnellwahl für [Farbe 1]:“ in einer Zeile */
 .mxquick .mxsw { display: flex; flex-wrap: wrap; gap: 6px; }
 .mxquick .qsw { width: 34px; height: 34px; border-radius: 50%; border: 2px solid #2a2f3a; background: var(--c); padding: 0; cursor: pointer; }
 .mxquick .qsw.pal { width: auto; min-width: 34px; border-radius: 17px; padding: 0 10px 0 30px; position: relative; background: #151a24; color: var(--text); font-size: 12px; }

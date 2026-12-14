@@ -1,7 +1,7 @@
 // LightDeck Console – Hilfe in der App: zeigt die Anleitungen aus web/hilfe/*.md an.
 // Neue Datei für LightDeck Console (Apache-2.0). Kleiner Markdown-Anzeiger für genau das, was die Anleitungen nutzen:
 // Überschriften, Absätze, Listen (auch nummeriert, mit eingerückten Zeilen), Code-Blöcke, Tabellen, Zitate, **fett**, *kursiv*, `Code`, Links.
-import { t } from './i18n.js';
+import { t, lang } from './i18n.js';
 
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -103,7 +103,9 @@ export function mountHelp(ctx) {
   const { $, banner } = ctx;
   async function show(doc = 'ANLEITUNG.md') {
     try {
-      const r = await fetch(`hilfe/${doc}`, { cache: 'no-cache' });
+      // andere Sprache: erst hilfe/<lang>/, fehlt die Übersetzung, die deutsche Fassung
+      let r = lang !== 'de' ? await fetch(`hilfe/${lang}/${doc}`, { cache: 'no-cache' }).catch(() => null) : null;
+      if (!r?.ok) r = await fetch(`hilfe/${doc}`, { cache: 'no-cache' });
       if (!r.ok) throw new Error(t('Hilfe nicht gefunden ({status})', { status: r.status }));
       $('#hlBody').innerHTML = renderMarkdown(await r.text());
       foldSections($('#hlBody'));

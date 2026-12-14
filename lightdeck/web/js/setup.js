@@ -19,7 +19,7 @@ import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
 import { mountVoiceFx } from './voicefx.js';
-import { t, tn } from './i18n.js';
+import { t, tn, tServer } from './i18n.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -319,7 +319,7 @@ export function mountSetup(ctx) {
       <label class="chk inline"><input type="radio" name="frMap" value="index" ${byIndex ? 'checked' : ''}> ${t('nach Kanalnummer (1 → 1)')}</label>`));
     items.push(li('ok', `✓ <b>${t('Übernommen:')}</b> ${r.mapped.length ? r.mapped.map((m) => byIndex ? esc(`${m.fromIndex + 1} → ${m.toIndex + 1} (${de(m.to)})`) : esc(de(m.from) === de(m.to) ? de(m.from) : `${de(m.from)} → ${de(m.to)}`)).join(', ') : t('nichts')}`));
     if (!byIndex && r.manyToOne > 0) items.push(li('warn', '⚠ ' + t('{n} Kanäle landen auf demselben Kanal – ihre Werte würden zusammengelegt. Hat die alte Lampe keine echte Kanalbedeutung (z. B. „Generic“), lieber <b>nach Kanalnummer</b> zuordnen.', { n: r.manyToOne + 1 })));
-    if (r.dropped.length) items.push(li('warn', '⚠ ' + t('<b>Fällt weg</b> (in Szenen benutzt): {list}', { list: r.dropped.map((d) => esc(de(d.name)) + (d.note ? ` <small>(${esc(d.note)})</small>` : '')).join(', ') })));
+    if (r.dropped.length) items.push(li('warn', '⚠ ' + t('<b>Fällt weg</b> (in Szenen benutzt): {list}', { list: r.dropped.map((d) => esc(de(d.name)) + (d.note ? ` <small>(${esc(tServer(d.note))})</small>` : '')).join(', ') })));
     if (r.filled.length) items.push(li('ok', '＋ ' + t('<b>Ergänzt:</b> {list} – in Szenen mit Licht geöffnet, damit die Lampe nicht dunkel bleibt', { list: r.filled.map((x) => esc(de(x.name))).join(', ') })));
     const nFn = r.scenes + r.sequences;
     const scTxt = tn(r.scenes, '1 Szene', '{n} Szenen'), sqTxt = tn(r.sequences, '1 Sequenz', '{n} Sequenzen');

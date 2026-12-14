@@ -3,6 +3,7 @@
 // Aktiv, solange der Tab „Raum“ offen ist (app.js setzt editor.active). Die Bühnenansicht (stage.js) reicht im Grundriss
 // Zeichnen und Maus/Touch hierher weiter; die Seitenleiste (venueui.js) zeigt dieselbe Auswahl.
 import { OBJECT_TYPES, createObject, supportTop, isStanding, snap, rotate90 } from './venue.js';
+import { t } from '../js/i18n.js';
 
 const GRID = 0.1;          // Raster beim Ziehen (m); Alt = ohne Raster
 const HANDLE = 6;          // halbe Kantenlänge der Anfasser (px)
@@ -256,7 +257,8 @@ export class RoomEditor {
         if (s.standing) s.o.y = supportTop(v, s.o, d.skip);
       }
       const o = d.ref;
-      this.info = { x, y, text: d.start.length > 1 ? `${d.start.length} Objekte · ${fmt(dx)} / ${fmt(dz)} m` : `${o.name}: X ${fmt(o.x)} · Z ${fmt(o.z)} m${o.y > 0.005 ? ` · steht auf ${fmt(o.y)} m` : ''}` };
+      this.info = { x, y, text: d.start.length > 1 ? t('{n} Objekte · {dx} / {dz} m', { n: d.start.length, dx: fmt(dx), dz: fmt(dz) })
+        : `${o.name}: X ${fmt(o.x)} · Z ${fmt(o.z)} m` + (o.y > 0.005 ? ' · ' + t('steht auf {y} m', { y: fmt(o.y) }) : '') };
     } else if (d.kind === 'resize') {
       const o = d.o, r = d.rect;
       const g = (val) => (free ? val : snap(val, GRID));
@@ -267,10 +269,10 @@ export class RoomEditor {
       this.info = { x, y, text: `${o.name}: ${fmt(o.w)} × ${fmt(o.d)} m` };
     } else if (d.kind === 'room-width') {
       v.width = Math.max(2, free ? round2(Math.abs(px) * 2) : snap(Math.abs(px) * 2, 0.5));
-      this.info = { x, y, text: `Raum: ${fmt(v.width)} m breit` };
+      this.info = { x, y, text: t('Raum: {m} m breit', { m: fmt(v.width) }) };
     } else if (d.kind === 'room-depth') {
       v.depth = Math.max(2, free ? round2(pz) : snap(pz, 0.5));
-      this.info = { x, y, text: `Raum: ${fmt(v.depth)} m lang` };
+      this.info = { x, y, text: t('Raum: {m} m lang', { m: fmt(v.depth) }) };
     }
     return true;
   }

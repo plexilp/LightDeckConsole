@@ -1,7 +1,7 @@
 // LightDeck Console – Wartung und Warnungen: Hinweis in der Kopfzeile (DMX-Ausgang fehlt, Wartung fällig) und
 // Betriebsstunden je Lampe unter Einrichten › Geräte. Neue Datei für LightDeck Console (Apache-2.0).
 // API: health.get, health.hours.reset, health.service.set; Ereignis health.state (Thema "engine").
-import { t, locale } from './i18n.js';
+import { t, locale, tServer } from './i18n.js';
 
 const DISMISS = 'ldc.health.dismissed';
 const keyOf = (w) => `${w.kind}:${w.universe ?? ''}:${w.fixture ?? ''}`;
@@ -32,14 +32,14 @@ export function mountHealth(ctx, opts) {
     chip.classList.toggle('bad', active.some((w) => w.kind === 'missing'));
     // neu dazugekommen (z. B. Adapter abgesteckt): einmal deutlich melden
     const fresh = active.filter((w) => !seen.has(keyOf(w)) && w.kind === 'missing');
-    if (!first && fresh.length) banner('⚠ ' + fresh.map((w) => w.text).join(' · '), 'bad');
+    if (!first && fresh.length) banner('⚠ ' + fresh.map((w) => tServer(w.text)).join(' · '), 'bad');
     seen = new Set(warnings.map(keyOf)); first = false;
     if (dlg.open) renderDlg();
   }
   function renderDlg() {
     const d = dismissed();
     dlg.innerHTML = `<form method="dialog"><h3>${t('Hinweise')}</h3>
-      ${warnings.length ? `<ul class="healthlist">${warnings.map((w) => `<li class="${w.kind} ${d.has(keyOf(w)) ? 'off' : ''}"><span>${esc(w.text)}</span>
+      ${warnings.length ? `<ul class="healthlist">${warnings.map((w) => `<li class="${w.kind} ${d.has(keyOf(w)) ? 'off' : ''}"><span>${esc(tServer(w.text))}</span>
         ${w.kind !== 'service' ? `<button type="button" data-io>${t('DMX-Ausgang einrichten …')}</button>` : ''}
         <button type="button" data-dismiss="${esc(keyOf(w))}">${d.has(keyOf(w)) ? t('wieder zeigen') : t('ausblenden')}</button></li>`).join('')}</ul>`
         : `<p class="muted">${t('Alles in Ordnung.')}</p>`}

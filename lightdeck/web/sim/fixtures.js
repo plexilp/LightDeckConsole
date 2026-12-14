@@ -1,11 +1,22 @@
 // Lampentypen, Kanalrollen und die Umrechnung DMX-Werte -> Licht (Farbe, Helligkeit, Richtung)
 
+import { t } from '../js/i18n.js';
+
+/** Kanalrollen mit deutschem Namen – so landen sie auch als Kanalnamen in exportierten Gerätedefinitionen (.qxf), daher nicht übersetzt */
 export const ROLES = {
   dimmer: 'Dimmer', red: 'Rot', green: 'Grün', blue: 'Blau', white: 'Weiß', amber: 'Amber',
   uv: 'UV', lime: 'Lime', cyan: 'Cyan', magenta: 'Magenta', yellow: 'Gelb',
   pan: 'Pan', panFine: 'Pan fein', tilt: 'Tilt', tiltFine: 'Tilt fein', ptSpeed: 'P/T-Speed',
   strobe: 'Strobe/Shutter', colorWheel: 'Farbrad', gobo: 'Gobo', prism: 'Prisma',
   zoom: 'Zoom', focus: 'Fokus', cct: 'Farbtemperatur (warm → kalt)', other: 'Sonstiges',
+};
+/** dieselben Rollen zum Anzeigen, in der Sprache der Oberfläche (LightDeck Console) */
+export const ROLE_LABELS = {
+  dimmer: t('Dimmer'), red: t('Rot'), green: t('Grün'), blue: t('Blau'), white: t('Weiß'), amber: t('Amber'),
+  uv: t('UV'), lime: t('Lime'), cyan: t('Cyan'), magenta: t('Magenta'), yellow: t('Gelb'),
+  pan: t('Pan'), panFine: t('Pan fein'), tilt: t('Tilt'), tiltFine: t('Tilt fein'), ptSpeed: t('P/T-Speed'),
+  strobe: t('Strobe/Shutter'), colorWheel: t('Farbrad'), gobo: t('Gobo'), prism: t('Prisma'),
+  zoom: t('Zoom'), focus: t('Fokus'), cct: t('Farbtemperatur (warm → kalt)'), other: t('Sonstiges'),
 };
 
 const SPOT_WHEEL = [
@@ -28,6 +39,13 @@ export const PRESETS = {
   strobe: { label: 'Strobe (2 Kanal: Dimmer, Rate)', layout: 'dimmer,strobe', lampColor: '#eef4ff', beamAngle: 70, strobeFrom: 1 },
   blinder: { label: 'Blinder 2-fach (2 Kanal)', layout: 'dimmer@1,dimmer@2', lampColor: '#ffb560', beamAngle: 60 },
   cctSpot: { label: 'Scheinwerfer: Dimmer + Farbtemperatur (2 Kanal)', layout: 'dimmer,cct', lampColor: '#fff1dc', beamAngle: 25 },
+};
+/** Namen der Vorlagen zum Anzeigen (label oben bleibt deutsch: daraus entsteht der Modellname exportierter Gerätedefinitionen) */
+export const PRESET_LABELS = {
+  dimmer: t('Dimmer / Halogen-PAR (1 Kanal)'), rgb: t('Generic RGB (3 Kanal)'), rgbw: t('Generic RGBW (4 Kanal)'),
+  par6: t('LED-PAR RGBW (6 Kanal)'), par7: t('LED-PAR RGBWA+UV (7 Kanal)'), wash: t('Moving Head Wash RGBW (12 Kanal)'),
+  spot: t('Moving Head Spot (11 Kanal)'), bar4: t('LED-Bar 4×RGB (12 Kanal)'), strobe: t('Strobe (2 Kanal: Dimmer, Rate)'),
+  blinder: t('Blinder 2-fach (2 Kanal)'), cctSpot: t('Scheinwerfer: Dimmer + Farbtemperatur (2 Kanal)'),
 };
 
 /** Farbtemperatur-Kanal: 0 = warm (ca. 2700 K) … 1 = kalt (ca. 6500 K), als Lichtfarbe */

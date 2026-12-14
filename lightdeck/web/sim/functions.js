@@ -8,9 +8,10 @@
 // Zeiten in Millisekunden (wie in QLC+).
 
 import { xmlEscape } from './qlcexport.js';
+import { t } from '../js/i18n.js';
 
-export const DIRECTIONS = { Forward: 'vorwärts', Backward: 'rückwärts' };
-export const RUN_ORDERS = { Loop: 'Schleife', SingleShot: 'einmal', PingPong: 'Ping-Pong', Random: 'zufällig' };
+export const DIRECTIONS = { Forward: t('vorwärts'), Backward: t('rückwärts') };
+export const RUN_ORDERS = { Loop: t('Schleife'), SingleShot: t('einmal'), PingPong: t('Ping-Pong'), Random: t('zufällig') };
 
 let seq = 1;
 const newFnId = () => 'fn' + Date.now().toString(36) + (seq++);
@@ -217,10 +218,10 @@ export function demoFunctions(fixtures) {
     washes.forEach((f, i) => { if (washVals) s.values[f.id] = washVals(i); });
     return s;
   };
-  const warm = scene('Warm', [255, 255, 120, 20, 180, 0], (i) => [i ? 150 : 106, 0, 150, 0, 0, 255, 0, 255, 140, 40, 120, 90]);
-  const red = scene('Rot', [255, 255, 0, 0, 0, 0], (i) => [i ? 160 : 96, 0, 170, 0, 0, 255, 0, 255, 0, 0, 0, 60]);
-  const blue = scene('Blau', [255, 0, 0, 255, 0, 0], (i) => [i ? 96 : 160, 0, 170, 0, 0, 255, 0, 0, 0, 255, 0, 160]);
-  const chase = createChaser('Rot/Blau');
+  const warm = scene(t('Warm'), [255, 255, 120, 20, 180, 0], (i) => [i ? 150 : 106, 0, 150, 0, 0, 255, 0, 255, 140, 40, 120, 90]);
+  const red = scene(t('Rot'), [255, 255, 0, 0, 0, 0], (i) => [i ? 160 : 96, 0, 170, 0, 0, 255, 0, 255, 0, 0, 0, 60]);
+  const blue = scene(t('Blau'), [255, 0, 0, 255, 0, 0], (i) => [i ? 96 : 160, 0, 170, 0, 0, 255, 0, 0, 0, 255, 0, 160]);
+  const chase = createChaser(t('Rot/Blau'));
   chase.steps = [createStep(red.id, 800), createStep(blue.id, 800)];
   chase.steps.forEach((s) => { s.fadeIn = 400; });
   return [warm, red, blue, chase];
@@ -230,10 +231,10 @@ export function demoFunctions(fixtures) {
 // Formeln wie in QLC+ 4.12.6 (engine/src/efx.cpp): Punkt auf der Form, dann gedreht, skaliert (Breite/Höhe 0–127)
 // und verschoben (Mitte 0–255). Ein Durchlauf dauert "duration" Millisekunden.
 export const EFX_ALGORITHMS = {
-  Circle: 'Kreis', Eight: 'Acht', Line: 'Linie', Line2: 'Linie (Sägezahn)', Diamond: 'Raute', Square: 'Quadrat',
-  SquareChoppy: 'Quadrat (Sprünge)', Leaf: 'Blatt', Lissajous: 'Lissajous',
+  Circle: t('Kreis'), Eight: t('Acht'), Line: t('Linie'), Line2: t('Linie (Sägezahn)'), Diamond: t('Raute'), Square: t('Quadrat'),
+  SquareChoppy: t('Quadrat (Sprünge)'), Leaf: t('Blatt'), Lissajous: t('Lissajous'),
 };
-export const PROPAGATION = { Parallel: 'alle gleich', Serial: 'nacheinander', Asymmetric: 'versetzt' };
+export const PROPAGATION = { Parallel: t('alle gleich'), Serial: t('nacheinander'), Asymmetric: t('versetzt') };
 
 export function createEfx(name, fixtureIds = []) {
   return { ...normalizeEfx({ id: newFnId(), fixtures: fixtureIds.map((id) => ({ id })) }), name };
@@ -393,10 +394,10 @@ export function colorValues(f, hex, level = 255) {
 }
 
 export const GENERATORS = {
-  chase: 'Lauflicht (ein Gerät nach dem anderen)',
-  colors: 'Farbwechsel (alle Geräte gemeinsam)',
-  alternate: 'Wechselblinken (gerade/ungerade)',
-  rainbow: 'Regenbogen-Lauf (Farben wandern über die Geräte)',
+  chase: t('Lauflicht (ein Gerät nach dem anderen)'),
+  colors: t('Farbwechsel (alle Geräte gemeinsam)'),
+  alternate: t('Wechselblinken (gerade/ungerade)'),
+  rainbow: t('Regenbogen-Lauf (Farben wandern über die Geräte)'),
 };
 
 /**

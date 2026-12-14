@@ -1,5 +1,7 @@
 // Import von QLC+-Gerätedefinitionen (.qxf) – so passen Kanalbelegung und Modus exakt zu dem, was in QLC+ gepatcht ist.
 
+import { t } from '../js/i18n.js';
+
 const PRESET_ROLE = {
   IntensityMasterDimmer: 'dimmer', IntensityDimmer: 'dimmer',
   IntensityRed: 'red', IntensityGreen: 'green', IntensityBlue: 'blue', IntensityWhite: 'white',
@@ -103,9 +105,9 @@ function strobeFromCaps(caps) {
 /** @returns {{manufacturer, model, modes: {name, channels: string[]}[], build(modeIndex): object}} */
 export function parseQxf(xmlText) {
   const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
-  if (doc.querySelector('parsererror')) throw new Error('Datei ist kein gültiges XML.');
+  if (doc.querySelector('parsererror')) throw new Error(t('Datei ist kein gültiges XML.'));
   const root = doc.documentElement;
-  if (root.tagName !== 'FixtureDefinition') throw new Error('Keine QLC+-Gerätedefinition (FixtureDefinition fehlt).');
+  if (root.tagName !== 'FixtureDefinition') throw new Error(t('Keine QLC+-Gerätedefinition (FixtureDefinition fehlt).'));
   const manufacturer = txt(root, 'Manufacturer'), model = txt(root, 'Model');
   const channels = new Map(kids(root, 'Channel').map((c) => [c.getAttribute('Name'), c]));
   const globalPhys = kid(root, 'Physical');
@@ -114,7 +116,7 @@ export function parseQxf(xmlText) {
     channels: kids(m, 'Channel').sort((a, b) => +a.getAttribute('Number') - +b.getAttribute('Number')).map((c) => c.textContent.trim()),
     heads: kids(m, 'Head').map((h) => kids(h, 'Channel').map((c) => +c.textContent)),
   }));
-  if (!modes.length) throw new Error('Die Definition enthält keinen Modus.');
+  if (!modes.length) throw new Error(t('Die Definition enthält keinen Modus.'));
 
   function build(modeIndex) {
     const mode = modes[modeIndex];

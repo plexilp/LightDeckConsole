@@ -1,6 +1,6 @@
 // LightDeck Console – Bereich „Live“: Hinweise (Diagnose), was gerade läuft, Lampenliste mit Farbe und Helligkeit.
 // Neue Datei für LightDeck Console (Apache-2.0). Die Lichtberechnung kommt aus dem DMX Simulator (sim/fixtures.js).
-import { evaluate, ROLES } from '../sim/fixtures.js';
+import { evaluate, ROLE_LABELS } from '../sim/fixtures.js';
 import { activeFaders, lampSources } from './lampsources.js';
 import { t, tn } from './i18n.js';
 
@@ -81,7 +81,7 @@ export function mountLive(ctx) {
       const buf = st.store.get(f.universe);
       const chans = f.channels.map((c, i) => {
         const v = buf[f.address - 1 + i] ?? 0;
-        const name = (ROLES[c.role] || c.role) + (c.head ? ' ' + c.head : '');
+        const name = (ROLE_LABELS[c.role] || c.role) + (c.head ? ' ' + c.head : '');
         const col = ROLE_COLOR[c.role];
         return `<span class="ch" title="${t('{name} · Adresse {address}', { name: esc(name), address: f.address + i })}"><i style="${col ? `background:${col};opacity:${0.25 + (v / 255) * 0.75}` : ''}">${col ? '' : (ROLE_ICON[c.role] || '·')}</i><small>${v}</small></span>`;
       }).join('');
@@ -214,7 +214,7 @@ export function mountLive(ctx) {
     const f = st.show.fixtures.find((x) => x.id === lampId); if (!f) { dlg.close(); return; }
     const buf = st.store.get(f.universe), from = (lampSources(st).get(f.id) || []).map((x) => x.text);
     const sd = st.overrides?.has('qlc-simpledesk'), dt = st.overrides?.has('dmxtest');
-    const chans = f.channels.map((c, i) => `<tr><td>${f.address + i}</td><td>${esc((ROLES[c.role] || c.role || t('Kanal')) + (c.head ? ' ' + c.head : ''))}</td><td class="v">${buf[f.address - 1 + i] ?? 0}</td></tr>`).join('');
+    const chans = f.channels.map((c, i) => `<tr><td>${f.address + i}</td><td>${esc((ROLE_LABELS[c.role] || c.role || t('Kanal')) + (c.head ? ' ' + c.head : ''))}</td><td class="v">${buf[f.address - 1 + i] ?? 0}</td></tr>`).join('');
     const body = dlg.querySelector('.lampbody');
     const html = `<p class="muted small">${t('U{u} · Adresse {address} · {n} Kanäle', { u: f.universe, address: f.address, n: f.channels.length })}</p>
       <b>${t('Wirkt gerade')}</b><ul class="lampsrc">${from.map((x) => `<li>${esc(x)}</li>`).join('') || `<li class="muted">${t('nichts – die Lampe ist frei')}</li>`}

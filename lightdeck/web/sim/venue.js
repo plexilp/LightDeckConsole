@@ -2,23 +2,25 @@
 // Koordinaten in Metern: x = links/rechts (Mitte 0), y = Höhe (Boden 0), z = Tiefe (0 = Stirnwand: Bühnenrückwand bzw. Altarwand,
 // wächst Richtung Publikum/Eingang).
 
+import { t } from '../js/i18n.js';
+
 export const VENUE_PRESETS = {
-  stage: 'Bühne (Guckkasten)',
-  ourChurch: 'Unsere Kirche (Baukasten nach Fotos: Satteldach, Pfosten, Bänke, Altarinsel)',
-  church: 'Kirche (Langhaus mit Altarraum)',
-  hall: 'Saal / Raum',
+  stage: t('Bühne (Guckkasten)'),
+  ourChurch: t('Unsere Kirche (Baukasten nach Fotos: Satteldach, Pfosten, Bänke, Altarinsel)'),
+  church: t('Kirche (Langhaus mit Altarraum)'),
+  hall: t('Saal / Raum'),
 };
 export const OBJECT_TYPES = {
-  podium: { label: 'Podest', w: 4, d: 3, h: 0.6, color: '#3a3430' },
-  altar: { label: 'Altar', w: 2, d: 1, h: 1, color: '#d8d2c4' },
-  lectern: { label: 'Ambo / Pult', w: 0.7, d: 0.6, h: 1.2, color: '#c9bfa8' },
-  pew: { label: 'Bankreihe', w: 4.5, d: 0.5, h: 0.9, color: '#5a3e2b' },
-  chair: { label: 'Stuhl', w: 0.45, d: 0.45, h: 0.9, color: '#6b5a48' },
-  table: { label: 'Tisch', w: 1.6, d: 0.8, h: 0.75, color: '#7a6248' },
-  piano: { label: 'Klavier / Flügel', w: 1.5, d: 1.4, h: 1.0, color: '#1c1c20' },
-  pillar: { label: 'Säule', w: 0.7, d: 0.7, h: 8, color: '#8a867e' },
-  box: { label: 'Kasten', w: 1, d: 1, h: 1, color: '#555a66' },
-  person: { label: 'Person', w: 0.5, d: 0.3, h: 1.75, color: '#7a6a5a' },
+  podium: { label: t('Podest'), w: 4, d: 3, h: 0.6, color: '#3a3430' },
+  altar: { label: t('Altar'), w: 2, d: 1, h: 1, color: '#d8d2c4' },
+  lectern: { label: t('Ambo / Pult'), w: 0.7, d: 0.6, h: 1.2, color: '#c9bfa8' },
+  pew: { label: t('Bankreihe'), w: 4.5, d: 0.5, h: 0.9, color: '#5a3e2b' },
+  chair: { label: t('Stuhl'), w: 0.45, d: 0.45, h: 0.9, color: '#6b5a48' },
+  table: { label: t('Tisch'), w: 1.6, d: 0.8, h: 0.75, color: '#7a6248' },
+  piano: { label: t('Klavier / Flügel'), w: 1.5, d: 1.4, h: 1.0, color: '#1c1c20' },
+  pillar: { label: t('Säule'), w: 0.7, d: 0.7, h: 8, color: '#8a867e' },
+  box: { label: t('Kasten'), w: 1, d: 1, h: 1, color: '#555a66' },
+  person: { label: t('Person'), w: 0.5, d: 0.3, h: 1.75, color: '#7a6a5a' },
 };
 /** Typen, die auf einem Podest/einer Stufe stehen können (fallen beim Verschieben auf die Fläche darunter) */
 export const STANDING = new Set(['podium', 'altar', 'lectern', 'pew', 'chair', 'table', 'piano', 'box', 'person']);
@@ -189,9 +191,9 @@ export function normalizeVenue(v) {
 export function cameraPresets(v) {
   const D = v.depth, H = v.height;
   return {
-    front: { label: v.preset === 'church' || v.preset === 'ourChurch' ? 'Vom Eingang' : 'Von vorn', cam: { yaw: 0, pitch: 0.1, dist: Math.max(10, D * 0.75), tx: 0, ty: Math.min(3, H / 3), tz: D * 0.3 } },
-    back: { label: v.preset === 'church' || v.preset === 'ourChurch' ? 'Vom Altar' : 'Von hinten', cam: { yaw: Math.PI, pitch: 0.12, dist: Math.max(10, D * 0.7), tx: 0, ty: Math.min(3, H / 3), tz: D * 0.6 } },
-    side: { label: 'Von der Seite', cam: { yaw: Math.PI / 2, pitch: 0.18, dist: Math.max(v.width, D) * 0.9, tx: 0, ty: H / 3, tz: D / 2 } },
-    top: { label: 'Schräg oben', cam: { yaw: 0.5, pitch: 0.75, dist: Math.max(v.width, D) * 1.15, tx: 0, ty: 0, tz: D / 2 } },
+    front: { label: v.preset === 'church' || v.preset === 'ourChurch' ? t('Vom Eingang') : t('Von vorn'), cam: { yaw: 0, pitch: 0.1, dist: Math.max(10, D * 0.75), tx: 0, ty: Math.min(3, H / 3), tz: D * 0.3 } },
+    back: { label: v.preset === 'church' || v.preset === 'ourChurch' ? t('Vom Altar') : t('Von hinten'), cam: { yaw: Math.PI, pitch: 0.12, dist: Math.max(10, D * 0.7), tx: 0, ty: Math.min(3, H / 3), tz: D * 0.6 } },
+    side: { label: t('Von der Seite'), cam: { yaw: Math.PI / 2, pitch: 0.18, dist: Math.max(v.width, D) * 0.9, tx: 0, ty: H / 3, tz: D / 2 } },
+    top: { label: t('Schräg oben'), cam: { yaw: 0.5, pitch: 0.75, dist: Math.max(v.width, D) * 1.15, tx: 0, ty: 0, tz: D / 2 } },
   };
 }

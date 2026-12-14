@@ -5,7 +5,7 @@
 //   api.on('open', (hello) => …); api.on('close', () => …); api.on('function.state', (data) => …);
 //   const list = await api.call('function.list');           // wirft LdcError bei Fehlern
 //   await api.subscribe(['functions', 'engine', 'universe.1']); // wird nach dem Wiederverbinden erneut abonniert
-import { t } from './i18n.js';
+import { t, tServer } from './i18n.js';
 
 export class LdcError extends Error {
   constructor(code, message, data = null) { super(message || code); this.code = code; this.data = data; }
@@ -92,7 +92,7 @@ export class LdcClient {
         const p = this.pending.get(msg.id);
         this.pending.delete(msg.id);
         clearTimeout(p.timer);
-        if (msg.error) p.reject(new LdcError(msg.error.code, msg.error.message, msg.error.data || null));
+        if (msg.error) p.reject(new LdcError(msg.error.code, tServer(msg.error.message), msg.error.data || null));   // Meldung in der Sprache der Oberfläche
         else p.resolve(msg.result);
         return;
       }
@@ -154,7 +154,7 @@ export class LdcClient {
   async login(body) {
     const r = await fetch('/api/v2/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new LdcError(j.error?.code || 'failed', j.error?.message || t('Anmeldung fehlgeschlagen'));
+    if (!r.ok) throw new LdcError(j.error?.code || 'failed', tServer(j.error?.message) || t('Anmeldung fehlgeschlagen'));
     this.reconnect();
     return j;
   }

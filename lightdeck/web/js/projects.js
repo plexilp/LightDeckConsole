@@ -1,6 +1,6 @@
 // LightDeck Console – Projekte: speichern (mit Versionen), öffnen, neu, Start-Projekt.
 // Neue Datei für LightDeck Console (Apache-2.0). API: project.files.list/save/open/new/versions.list/autostart.set.
-import { t, tn, locale } from './i18n.js';
+import { t, tn, locale, tServer } from './i18n.js';
 
 /**
  * @param {{api, $, esc, banner}} ctx
@@ -181,7 +181,7 @@ export function mountProjects(ctx) {
       dlg.close();
       const msg = t('„{name}“ wird geladen …', { name: file.name })
         + (n ? ' ' + tn(n, '{n} eigenes Gerät übernommen: {list}.', '{n} eigene Geräte übernommen: {list}.', { list: r.installedDefinitions.join(', ') }) : '')
-        + (notes.length ? ' ' + notes.join(' · ') : '');
+        + (notes.length ? ' ' + notes.map(tServer).join(' · ') : '');
       banner(msg, notes.some((x) => /Generic/.test(x)) ? 'bad' : '', 20000);
       // was QLC+ beim Laden bemängelt (z. B. Modus nicht gefunden → „Generic“): zusammen mit den Hinweisen oben anzeigen
       setTimeout(async () => {

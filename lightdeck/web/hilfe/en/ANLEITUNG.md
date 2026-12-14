@@ -1,0 +1,394 @@
+# LightDeck Console – Guide
+
+LightDeck Console is a lighting controller for the browser. It runs on a small computer (e.g. a Raspberry Pi) without a screen.
+You operate it from a phone, tablet or PC on the same Wi-Fi. LightDeck Console is a **fork of QLC+** (Q Light Controller Plus).
+The lighting engine underneath is QLC+, with a new, simple interface on top.
+
+Tap a section to expand it, or search for a keyword at the top (e.g. “pause”, “microphone”, “address”).
+
+## Opening in the browser
+
+- `http://<IP-des-Pi>:9999/app/` – the LightDeck interface. The IP is shown e.g. by your router, or on the Pi with `hostname -I`.
+- The name usually works too: `http://<name-des-Pi>.local:9999/app/` (e.g. `raspberrypi.local`). The package announces LightDeck Console on the network via mDNS (Avahi); some older Android phones don't know `.local` – use the IP or the QR code instead.
+- The 🎙 microphone needs HTTPS – see [HTTPS.md](HTTPS.md) (Caddy in front, about 5 minutes). The dictation feature of the phone keyboard works without it.
+- After installation LightDeck is **open**: everyone on the Wi-Fi may do everything, without any password.
+- To protect it: ☰ › “Access & PINs” › **“Protect access”** and set an admin password. After that, others can only watch without logging in
+  (adjustable up to “operate”); admins log in at the top right. PINs for operators and technicians are available as well.
+
+**Opening on a phone:** ☰ › “📱 Open on phone/tablet (QR code)” shows a QR code. Scan it with the phone camera – the phone must be on the same Wi-Fi. For tablets at the desk, ☰ › “Kiosk link for this layout” gives a QR code that shows only the selected layout.
+
+**Assistants** (☰ › “🪄 Assistants”, all optional, with a preview first): a ready-made **layout**, **colour moods** as scenes (warm/cool, church year, complementary colours, gradient left→right, colourful per group), **movement effects** for moving heads (circle, figure eight, wave, fan, ballyhoo) and **cue list templates** (service, devotion, concert, baptism – with suitable moods preset, every step waits for “Next”).
+
+**Back button** (browser or phone): goes back within the app – to the previous section or sub-section in Setup; if a dialogue is open, it closes it.
+
+**New here?** ☰ › “✓ First steps” guides you step by step through the setup (output, fixtures, groups, room, scenes, saving, PIN) and shows what is already done.
+
+**To try it out:** ☰ › “🎁 Load example project” (as admin) – “Our church”, “Church with moving heads” or “Stage” with ready-made fixtures, scenes and chases. Replaces the current project.
+
+## Operate (operator and above)
+
+Blackout, All off and the master are visible on the right in every section (at the bottom on a phone).
+
+### Tiles, master, blackout
+
+Every scene and every chase is a tile: tap to switch it on or off. The **master** controls everything together,
+**Blackout** goes dark immediately (tap again: back on).
+
+### Group quick access (◐)
+
+Tap a group, then choose colour and brightness directly. This **takes priority over scenes** until “Release”.
+Tapping the colour swatch on the far right opens the **large colour picker** with “Recently used” and custom colours (palettes).
+The colour picker has three tabs: **Colours** (presets, recently used, palettes), **Colour field** (drag hue and saturation with your finger,
+brightness below) and **Sliders** (red, green, blue individually, also as numbers; the hex value at the top). Colour field and sliders take effect
+**immediately** – in a scene you see the colour while dragging. This applies wherever there is a colour dot (scenes, groups, RGB patterns, layout).
+
+### Editing your own layouts
+
+✎ **Edit**: add buttons, faders and headings, create pages.
+- **Arrange:** drag elements (the page scrolls at the edge; on a phone hold briefly first, then drag), or use **“⤵ Move to …”** in the menu
+  to move directly below a heading, to the very top or to the bottom.
+- **Menu** (right-click or long press): edit, assign a key, **🎛 Learn key or MIDI** (simply press the button on the controller
+  or the key on the keyboard), open the scene in Setup …
+- **↶ ↷** in the edit bar (or Ctrl+Z / Ctrl+Y) undo changes to the layout.
+- **New scenes here** (under “⋯ Page & layout”): every newly created scene is automatically added to this page as a tile – even if it
+  is created on another device, by voice or as a copy. Works in several layouts at once (one page per layout).
+- **Per page** (under “⋯ Page & layout”): **only one scene on**, **Fade** (e.g. 2 s) and **free arrangement**: elements sit freely with gaps,
+  dragging moves them, the corner changes the size. On a phone they close up in reading order.
+- **Resizing** works in half steps (a tile can be e.g. 1½ wide). Small tiles slip into gaps next to large ones.
+- **Freely arranged, but on a smaller screen** (e.g. built on the PC, used on the Pi): choose under “Smaller screens” –
+  **shrink** (default: everything evenly smaller, arrangement as built), **wrap** (one below the other in reading order) or
+  **scroll sideways** (original size). What counts is the width at which positions were last changed.
+- The cue list and tempo elements adapt to small tiles: first the extras disappear (next, notes), then the buttons turn into symbols.
+- **🪄 Layout assistant:** builds a ready-made layout (service, worship/concert or simple) from what exists in the project.
+
+### Special layout elements (“+ More …”)
+
+- **Solo group:** only one scene on at a time; with a **transition** the new scene fades in while the old one fades out.
+- **Cue list:** Next/Back/⏸ Pause/Stop on the desk. Optionally “Show steps”: scroll through the list, tapping jumps to the step,
+  ⏭ skips the next step, ✎ reorders steps, changes notes or removes steps. With a fixed hold time a countdown runs.
+- **XY pad** (aim moving heads), **RGB pattern** (pattern, colour, brightness live), **Clock** (time of day, stopwatch, countdown),
+  **Blackout/All off**, **Master/submaster**, **Light to music**, **Tempo** (tap along to the beat or set the BPM – linked cue lists,
+  RGB patterns and movements follow).
+- **Fader “Brightness (dimmer) of fixtures/groups”:** controls the dimmer in addition to the scene's colour – so that colours actually light up.
+- **Room view:** the stage (3D view) as a tile – drag width and height at the corner like any tile. If it is on the page, the large room view at the top disappears. In its settings (✎): **View: 3D or floor plan**.
+
+### Kiosk on the Pi's screen
+
+The small screen on the Pi shows only tiles, master, Blackout and All off in full screen – without stage, editing and menu.
+Which layouts: choose a layout, then ☰ › **“🖥 Show on the kiosk”**. If several are shared, you switch between them at the top of the kiosk.
+To switch it on, on the Pi: `lightdeck kiosk an` (see [Raspberry Pi guide](RASPBERRY-PI.md)).
+
+### Room view at the top: height and on/off
+
+Below the room view there is a **handle** (small bar): dragging changes the height, remembered per section (Operate, Cue list, Live …) and device;
+**double-tap** resets it. “▭ Stage” in the toolbar hides it completely. To save space on a tablet: put the room view into the layout as a tile.
+
+## Cue list (operator and above)
+
+A running order for the service: “Now” and “Next” in large type, notes per step, **Next**.
+- Also works with a **presentation remote** (Page ↓ = next).
+- **⏸ Pause** next to Next/Stop pauses the cue list – clearly marked (“⏸ Paused”, purple frame). ▶ resumes,
+  “Next” goes straight to the next step.
+- If a step has a fixed hold time, a **countdown** shows when it moves on.
+- **＋ Sequence:** set the light, “＋ Step” saves it as the next step (without creating scenes first); “📷 capture” replaces the light of a step.
+- 📋 **In the planner** opens the cue list in the service planner.
+
+## Live (everyone)
+
+- **🩺 Troubleshooting** (at the top of Live, also via ☰ › Troubleshooting): how many fixtures are currently receiving a signal, what is running, what is overridden
+  and which faders are not in their default position (brightness faders, playback faders of a scene below 100 %, master, blackout) –
+  reset each one individually with ↺ or use **🧯 Reset everything**: everything off, all releases (including the mixer), all faders back, master 100 %,
+  blackout off. For fixtures, **“only with signal”** shows only those currently receiving a value; tapping shows what is acting on them.
+- Notices (Blackout on? Master down?) and what is currently running (with stop).
+- **Overridden:** quick access, mixer, faders … – “Release” individually or **“Release all”**. Values from the mixing desk of the classic
+  QLC+ interface are listed as “Mixing desk of the QLC+ interface (Simple Desk)”.
+- Every fixture with colour and brightness. **Tap a fixture:** what is currently acting on it, all channels, 💡 make it flash, **“Release only this fixture”**.
+
+## All off and Release
+
+- **Press and hold “All off”** until the bar is full (space bar: immediately): stops all scenes and cue lists and releases everything – group colours,
+  mixer (including the one in the QLC+ interface) and brightness faders.
+- **“Release all”** (Live › Overridden and in the ◐ quick access) only releases; scenes keep running.
+
+## Setup (technician and above)
+
+### Fixtures, DMX plan
+
+- **＋ Add fixture:** search the library, choose mode, quantity and address. Not in the library? “Create custom fixture type” using the
+  DMX table from the user manual (admin only).
+- **🎙 By voice / text:** announce or type fixtures – see “Voice and dictation”.
+- In the table: 💡 makes a fixture flash (to find it in the room), ⚙ opens the channel properties (fade, priority HTP/LTP, curve).
+- **DMX plan:** all 512 channels of a universe as a grid, each fixture a coloured block. **Dragging** a block onto a channel (or tapping it, then
+  tapping the channel) sets the start address – green = free, red = overlap. The selected fixture shows how to set the address on the fixture
+  itself (display d001 or **DIP switches**). “Distribute without gaps” places all fixtures one after the other without gaps.
+
+### Replacing a fixture (⇄)
+
+Give a fixture a different fixture type, e.g. “Generic RGBW” → the correct model. The fixture stays the same (name, groups, position in the room,
+layouts), **scenes are converted** (red → red, dimmer → dimmer).
+- First a **preview** shows what is carried over, what is dropped and whether DMX addresses overlap – with a suggested free address nearby.
+- If only the new fixture has a dimmer, it is opened in scenes with light (otherwise it would stay dark).
+- **↶** in the row undoes the replacement (until the next restart).
+- **Several at once:** under “Also replace other fixtures”, identical fixtures (same type and mode) are already ticked – e.g. all 13
+  “Generic” ones to the correct model in one go. If the old fixture was a “Generic” without channel meanings, map **by channel number** (1 → 1).
+
+### Fixture types
+
+Setup › **Fixture types** shows all models in the library with their modes and channels (search, “custom only”, “only in the show”). ✎ in the
+fixture list opens the type of a fixture.
+- **Standard fixtures** are view only – “⧉ Copy as custom fixture type” makes an editable copy.
+- **Custom fixtures:** create, duplicate, rename and delete modes; move channels by the handle ⠿, add, rename, set the head.
+- **Saving:** fixtures in the show that use the type get the new version; their scene values move along with the channel. **↶ Undo**
+  reverts the last saved change.
+- When **downloading a project**, custom fixtures are included in the file and are installed first when uploading on another device.
+- **⬆ Upload fixture type:** custom fixture types from QLC+ (**.qxf**, e.g. built with the QLC+ Fixture Editor) or a ZIP with several –
+  drag them into the field in the window or use **📂 Choose file** (opens the file explorer, also on the Pi). You can also drag the file directly onto
+  the list. If the type already exists (same manufacturer and model), only **missing modes** are added (modes with the same channels are
+  skipped; the same name with different channels gets the suffix “(uploaded)”). For a standard fixture that can't be changed,
+  a custom fixture “… (custom modes)” is created.
+- **⬇ Export custom** downloads all custom types as a ZIP, **⬇ Export** on a single type a .qxf – for QLC+ or another LightDeck.
+
+### Scenes
+
+- At the top, a **preview bar** with all fixtures (in the arrangement of the groups).
+- **“＋ Fixtures / groups …”** opens a list with tick boxes. Each group is a card with colour, brightness and ✕; its fixtures expand inside it.
+- **Colour gradient** per group: colours (＋ for more), rainbow, direction (left → right, top → bottom … or by DMX address) and brightness
+  (same, brighter, darker …); can be saved as a **💾 template**, “🌈 Apply gradient”.
+- **👁 Preview in the room view** shows the scene without changing the room. **🙈 Blind:** only note changes, “Apply” them later.
+- **⇄ Compare** puts two scenes side by side and tests the transition.
+- **Folders:** “📁 ＋ Folder” creates a folder (e.g. “Advent”); sort scenes into it by **dragging** them onto the folder heading
+  (phone/tablet: hold briefly, then drag); ✎ on the heading renames it. In all selection lists (cue list steps, layout buttons,
+  “+ Buttons”) the scenes then appear under their folder. These are the QLC+ folders – also visible under “All functions”.
+- If something else is currently acting on a fixture, it is shown underneath (e.g. “⚠ Priority: ◐ Altar (colour)”).
+
+### Cue lists, sequences, effects, shows
+
+- **Cue lists and sequences:** edit steps, repeat (once, loop, ping-pong, random), test – they are operated in the “Cue list” section.
+- **Building a sequence without switching back and forth:** tap a step – it lights up immediately (switch “show selected step live”). Below, “Light of
+  step N”: choose a group or fixtures, then colour, brightness, off, shutter, pan/tilt – it goes straight into the step. **🎬 Scene** takes the
+  light of one or more scenes (the sequence adds missing fixtures after asking). **🪄 Generate steps:** chase, build,
+  unbuild, colour change, rainbow run, alternate flashing – order by group or by position in the room. The tick box at the number
+  marks steps so you can set fade-in/hold for all of them. “Δ” shows how many fixtures change compared with the previous step; the total
+  duration is shown at the top.
+- **RGB patterns**, **Movements** (moving heads), **Collections**. LightDeck's own patterns: **Rainbow** (moving, all at once
+  or static), **Colour wave** (between two colours), **Comet** (point of light with a tail), **Sparkle**. Under “More settings” the
+  **direction** (left → right, right → left, top/bottom, centre → outside …) – it follows the arrangement of the group; for “by position in the
+  room”, arrange the group **as in the room**.
+- **🎨 Paint pattern** (in the RGB pattern next to the pattern selection): paint your own pattern frame by frame on the group's grid – brush colours,
+  “Off” to erase and the **pattern colour** (which you then set as usual in the RGB pattern). Copy frames, shift by one column/row
+  or let it run through once with **“⧉ Run →”**; transition hard or soft, ▶ preview. After saving it appears in the
+  selection under **“🎨 Painted”**; **“✏️ Edit frames”** changes or deletes it. It runs in QLC+ like any other pattern.
+  **🧩 Builder** in the same window: choose movement (run, back and forth, centre → outside, fill, alternate flashing, sparkle …), width, repeat
+  and tail, then “Generate” – the frames are created in the brush colour and can then be touched up by hand.
+- **Lists** (scenes, patterns, movements …) have a search at the top and the sorting “Name A–Z”, “Newest first” or “Oldest first”.
+- **Shows:** timeline with scenes, cue lists and patterns on tracks; drag bars, play.
+- **Audio & video:** upload music or videos (played on the device). **Light to music:** with a microphone on the device, bass, mids or
+  volume start scenes or control their brightness.
+- **Scripts:** sequences such as “scene on, wait 10 s, next scene” (starting programs is blocked for security reasons).
+- **Palettes:** saved colours, brightness levels, positions – one tap in scenes and in quick access. When **trying them out** on
+  a fixture, the “Brightness” slider sets the dimmer for it (otherwise a colour would stay dark).
+- **Schedules:** e.g. start “Admission” on Sundays at 09:30 – runs on the device, even without an open browser (the Pi's clock must be correct).
+- **All functions** with folders.
+
+### Groups
+
+“Arrangement for RGB patterns” defines how the fixtures hang next to each other: large fields with name, head and address; drag fixtures to swap them;
+use ＋/✕ on the column and row numbers to insert or delete empty columns/rows. Fixtures added to the group later without a position appear
+at the top under **“Not placed yet”** – drag them onto the grid or use “Place all” (otherwise they get no RGB pattern).
+
+### DMX & inputs, mixer
+
+- **DMX & inputs:** where the light goes; search for **USB DMX adapters** and set their type (e.g. Enttec Pro or Open DMX); Art-Net/sACN via ⚙.
+- **Buttons & faders:** learn MIDI controllers or push buttons and assign them to scenes, cue list “Next”, master or blackout – works even without an open browser.
+- **⌨ Numpad for LightDeck only** (Linux/Raspberry Pi, at the top of “Buttons & faders”): choose a USB or wireless numpad – it then belongs entirely to
+  LightDeck and **no longer types anywhere else** (not even on the Pi's screen). You assign the keys as with a controller
+  (＋ Mapping, press the key) or via **Presets**: Enter = cue list next, − = back, 0 = all off, comma = Blackout, 1–9 = scenes on/off.
+  You can unplug and plug it back in at any time; “– no numpad –” releases it again.
+- **Mixer:** all DMX addresses as faders, shows the output of QLC+ (which fixture responds?), save the values you set with “As scene …”.
+
+## Room (technician and above)
+
+Room, furniture and fixture positions for the room view.
+- **Select several:** Ctrl+click, the “☐ Multiple” switch (phone/tablet) or drag a frame in the floor plan; values in the form then apply to all of them.
+- **One axis only:** toggle “free · X · Height · Depth”. **Arrange** (with two or more selected): together, row, same X/height/depth, centred.
+- **Furniture** can also be tapped and moved in the **3D view** (tab “Furniture & room”, then “3D”).
+- Zoom the floor plan with the mouse wheel or two fingers, pan with one finger on an empty area; “⤢ Fit” shows everything again.
+- **⌂ As start viewpoint** (3D): saves the current viewpoint – the 3D view starts with it when opening or
+  reloading, on all devices. Under “Viewpoint …”, “⌂ Start viewpoint” jumps back to it at any time.
+
+## Voice and dictation
+
+**Voice commands only work in German.** LightDeck understands German commands only, even when the interface is in English – so the
+example commands below are given in German (with an English explanation).
+
+Wherever LightDeck understands speech you can also **type** – and on a phone simply use the **keyboard's dictation feature** (🎤 on the
+keyboard, set to German): the phone writes what you say into the field and LightDeck interprets it.
+
+**LightDeck's 🎙 microphone** uses the browser's speech recognition:
+- **Chrome/Edge** send the speech to Google's or Microsoft's service – this needs **internet**. Without internet: keyboard dictation or typing.
+- The microphone only works over **https** (see [HTTPS.md](HTTPS.md)). Keyboard dictation always works.
+- Firefox has no speech recognition – type or dictate there.
+
+### Commands when operating (🎙 at the top or the command field)
+
+- “**Gottesdienst an**”, “Lobpreis Blau aus”, “Abendmahl-Licht aus” – scenes and cue lists (“… an” = on, “… aus” = off)
+- “**Master 50 Prozent**”, “heller” (brighter), “dunkler” (darker), “**Blackout**”, “Blackout aus”, “**alles aus**” (all off)
+- “**Altar blau**”, “Pfeiler warmweiß 50 Prozent”, “**Orgel Scheinwerfer 80 Prozent**”, “Links aus”, “**Links freigeben**” (release), “alle rot” (all red) – groups
+- “Fader Altar auf 70” (to 70) – a fader from a layout
+- Several at once: “Gottesdienst an und Master 80” (“und” = and)
+
+Names don't have to match exactly: hyphens, words run together (“Orgelscheinwerfer”) and small mishearings are fine.
+If several scenes match (“Lobpreis an”), LightDeck asks.
+
+### Creating fixtures (Setup › Fixtures › 🎙 By voice / text)
+
+Each announcement fills cards (“Lampe 1”, “Lampe 2” …); anything missing is marked yellow. Only “fertig” (done) – or the button – creates the fixtures.
+- “**Neue Lampe** Typ Stairville Par 36, Name Kanzel, Adresse 40” – new fixture with type, name and address
+- “**3 neue Lampen** Typ Eurolite LED Par, Gruppe Altar” – three identical fixtures one after the other, straight into a group
+- “**Lampe 2** Adresse 50”, “Lampe 2 Name Taufbecken”, “Universe 2”, “8 Kanäle” (chooses the mode with 8 channels)
+- “lösche Lampe 3” (delete fixture 3), “von vorne” (start over), “**fertig**” (done)
+
+Without an address, LightDeck takes the next free one.
+
+**Finding a fixture type:** simply say the manufacturer or model, even without “Typ” – e.g. “Lightmaxx”. If several fixtures match, the card shows
+numbered **suggestions**. Being more specific (“Lightmaxx Vega”) narrows them down; if only one remains, it is selected. Otherwise tap it or
+say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard names (“Eurolight”) still find the right one.
+
+## Service: planner, presentation, blind preparation, maintenance
+
+- **Planner** (Setup › Service › Planner): paste a song list (one line per song or agenda item) or fetch it from **ChurchTools**
+  (enter the address and login token once as admin; the token stays on the device). Choose a mood for each song –
+  remembered assignments and scenes whose name appears in the title are suggested. **📷** in each row saves the light that is currently on as a new scene for this item. “Create cue list” creates a cue list
+  (note = song title, “Next” as usual) and remembers the “Song → mood” assignment.
+- **Presentation** (Setup › Service › Presentation): switch on “Light follows the presentation”.
+  - **OpenLP**: enable remote control in OpenLP, enter the IP and port 4316.
+  - **ProPresenter 7.9+**: under Settings › Network, “Enable Network”, enter the IP and port.
+  - **Other programs** (SongBeamer, Companion, scripts): call the displayed address on every change
+    (`/api/v2/present?key=…&song=…&slide=…`). OSC and MIDI work via DMX & inputs › Buttons & faders (learn).
+  - A song change starts the mood from “Song → mood” (with a transition), optionally “Every new slide: cue list next”,
+    plus rules such as “slide contains ‘Blessing’ → start scene”. Runs on the device, even without an open browser.
+- **Blind** (Setup › Scenes, switch “🙈 Blind”): changes are only noted, everything in the room stays as it is –
+  e.g. during the sermon. “Apply” (or “Apply all” for several scenes) sends them to QLC+, “Discard” throws them away.
+- **Maintenance**: Setup › Fixtures › “Maintenance – operating hours per fixture” counts how long each fixture has been lit (reset after replacement,
+  notice after a number of hours). ⚠ in the header reports when a universe with fixtures has no output or the DMX adapter is missing
+  (e.g. unplugged). DMX doesn't report anything back – whether an individual fixture “responds” could only be checked with RDM-capable fixtures and adapters.
+
+## Saving and start project
+
+☰ → **Projects …** → enter a name → **Save as**. After that, ☰ → **Save project** is enough. The previous version is kept each time
+(up to 20). With **as start project**, the project is loaded automatically at start-up.
+
+**Printing:** ☰ › “🖨 Print / PDF” opens a print view with the patch list, groups and cue lists including notes. In the browser's print dialogue it can also be saved as a PDF.
+
+**Backup:** ☰ › Projects › “⬇ Device backup” downloads all projects, the start project, custom fixture definitions and settings into one file. On a new Pi, restore it with “⬆ Restore backup”. Passwords and PINs are not included – set them again afterwards.
+
+**Automatic backup (admin):** ☰ › Projects › “Automatic backup” creates a backup on the device daily (or every 12/6/1 hours) – only if something has changed; the last 10 are kept. There you can also “Back up now” and restore an older backup.
+
+**Autosave:** a project with a name is saved every 5 minutes when there are changes (adjustable under ☰ › Projects, also “off”). If it is the start project, the Pi starts with this state after a power cut.
+
+## Roles, PINs and guest access
+
+- **Guest** (not logged in): view only. Can be switched off.
+- **Operator**: operate (tiles, cue list, master, blackout).
+- **Technician**: additionally set up, save.
+- **Admin**: additionally DMX & inputs, open/replace projects, users and PINs.
+
+For everyday use there is a **PIN per role** (e.g. for the tablet at the altar): as admin ☰ → **Access & PINs …**. Guest access can also be
+switched off there. You change your own password under ☰ → **Change own password …** (please do so right after the first login).
+
+**Log and restart (admin):** ☰ › “Log & restart” shows who changed what and when, plus logins and failed attempts. If LightDeck Console runs as a service or in a Docker container, it can also be restarted there; the browsers reconnect automatically afterwards.
+
+**Without a password:** ☰ › “Access & PINs” › “Without logging in, people may …”: view only (default), operate, operate and set up, or everything. With “everything” nobody needs a password – but then anyone on the Wi-Fi can change everything; only use this on a protected network.
+
+**Warnings:** if LightDeck restarts (e.g. after an update) or a universe with fixtures loses its output (USB DMX adapter unplugged), a notice appears at the top and the phone vibrates. ☰ › “🔔 Warnings as notifications” also shows them as system notifications while the app is open (https only).
+
+## Frequently asked questions
+
+### The fixture doesn't light up although the scene is on
+
+In the **Live** section, tap the fixture: it shows what is acting on it. Common reasons: **Blackout** on, **master** down, a group colour
+at 0 % takes priority (◐ › Release), the fixture has a **dimmer channel** that the scene doesn't set (use the “Brightness (dimmer)” fader or
+raise the dimmer in the scene), or the **output** is missing (⚠ at the top of the header, Setup › DMX & inputs).
+
+### A fixture does something different from the room view
+
+Usually the **DMX address** or the **mode** doesn't match the setting on the fixture. Setup › Fixtures: 💡 makes the fixture flash,
+the DMX plan shows how to set the address on the fixture.
+
+### I created a fixture as “Generic” and now know the model
+
+Setup › Fixtures › **⇄** in the row – the scenes are converted, see “Replacing a fixture”.
+
+### Something was changed by mistake
+
+☰ › **Undo** (for scenes, fixtures, groups …), ↶ in the layout editor. Older states: ☰ › Projects (versions) or the automatic backup.
+
+### Full screen doesn't work on the iPad/iPhone
+
+Apple doesn't allow web pages to go full screen. Instead: share button ⬆︎ › **“Add to Home Screen”** – LightDeck then starts from the new icon
+like an app without an address bar (the ⛶ button explains this too). On Android and on a PC, ⛶ works directly.
+
+### The microphone doesn't work
+
+See “Voice and dictation”: it needs https and usually internet. The phone keyboard's dictation feature always works.
+
+### The cue list doesn't advance
+
+Does it say “⏸ Paused” at the top? Then tap ▶ (Resume) or “Next”. Steps with “until Next” wait for “Next”; only steps with
+a hold time advance by themselves (countdown).
+
+### A value from the classic QLC+ interface is stuck
+
+Live › Overridden › release “Mixing desk of the QLC+ interface (Simple Desk)”, or “Release all”.
+
+## If something doesn't work
+
+- On the Pi (via ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – all commands: `lightdeck hilfe`
+  (see [Raspberry Pi guide](RASPBERRY-PI.md), section 5)
+- Port in use? Is another QLC+ still running (`pgrep -a qlcplus`)?
+- Login blocked after several failed attempts: wait a moment (the lock grows up to 15 minutes).
+
+## Setting the output to the fixtures
+
+Setup → **DMX & inputs**: choose an output for each universe, e.g. the USB DMX adapter or Art-Net. Only admins may do this.
+
+## Importing a show from the DMX Simulator
+
+In the DMX Simulator, “Show speichern” (save show) (file `dmx-show.json`). In LightDeck Console as admin: ☰ → **Import show from DMX Simulator …**.
+Fixtures, scenes, chases, room and layouts are imported. Custom fixture types from the simulator are created as fixture definitions.
+
+## The familiar QLC+ interface
+
+It remains available at `http://<IP-des-Pi>:9999/` (☰ → Classic QLC+ interface). In its top bar, the **“LightDeck Console”** button takes you back to the app. The browser asks for a user name and password there.
+
+## Installing on a Raspberry Pi (64-bit) or Linux PC
+
+Step by step, with memory card, touch display and VNC: **[Raspberry Pi guide](RASPBERRY-PI.md)**.
+For demonstrations on a server with Docker/Portainer: **[Server guide](SERVER.md)**.
+
+**Updating:** ☰ › Update shows whether a new version is available (red dot on the menu). On the Raspberry Pi and the server
+a tap on “Update now” is enough; on Windows you get the new installer there.
+
+In short: install Raspberry Pi OS (64-bit), then on the Pi:
+
+```sh
+curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash
+```
+
+This downloads the ready-made packages (nothing is compiled), sets up the service and shows the first password.
+Update later with `lightdeck update` (all commands: `lightdeck hilfe`). An existing QLC+ 5 is replaced; QLC+ 4 is left untouched.
+
+## Installing on Windows (64-bit)
+
+1. Download the installer: **[LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)** (always the latest tested version, no login needed).
+2. Run the installer. It doesn't need administrator rights and installs to `%LOCALAPPDATA%\Programs\LightDeck Console`.
+   Windows SmartScreen may warn you because the installer isn't signed: “More info” → “Run anyway”.
+3. Start it from the Start menu:
+   - **LightDeck Console**: runs in the background (without a window) and opens the browser.
+   - **LightDeck Console mit QLC+-Fenster**: additionally the familiar QLC+ interface.
+   - **LightDeck Console beenden**: quits it.
+   Optionally the installer also starts it when you log in (tick box “Beim Anmelden automatisch starten”).
+4. On first start the Windows Firewall asks: **Allow access** (private network), otherwise phones and tablets can't reach the PC.
+5. Initially there is no password; everyone may do everything (to protect it, see “Roles, PINs and guest access”). Projects and settings are stored in `%USERPROFILE%\.qlcplus`
+   and are kept when uninstalling.
+6. USB DMX adapters (e.g. Enttec, Eurolite USB-DMX512 Pro) usually need the manufacturer's FTDI driver on Windows.

@@ -11,6 +11,7 @@ import { t, tn, locale } from './i18n.js';      // aus sim/: '../js/i18n.js'
 t('Szene gespeichert')                               // einfacher Text
 t('Szene „{name}“ gespeichert', { name: esc(n) })    // Platzhalter; in HTML die Werte selbst escapen
 tn(count, '1 Lampe', '{n} Lampen')                   // Einzahl/Mehrzahl ({n} = count)
+t('Eingang@@Tür')                                    // gleiches Wort, andere Bedeutung: deutsch „Eingang“, eigener Schlüssel
 x.toLocaleString(locale(), { … })                    // statt 'de-DE'
 ```
 
@@ -21,6 +22,8 @@ Regeln:
 - Steht HTML im Text (`<b>…</b>`), muss die Übersetzung dieselben Tags haben (die Prüfung meldet das).
 - Texte in `confirm()`, `prompt()`, `banner()`, `title=`, `placeholder=`, `aria-label=` gehören dazu.
 - Konstanten auf Modulebene dürfen `t()` benutzen: `i18n.js` lädt die Sprache, bevor andere Module laufen.
+- **Meldungen vom Server** bleiben im Server deutsch; die Oberfläche übersetzt sie beim Anzeigen mit `tServer(msg)` (genauer Text oder
+  Vorlage, `%1` → `{1}`). Die Prüfung sammelt sie aus `lightdeck/server/*.cpp` (Datei `server.json`).
 - Statische Texte in `index.html` brauchen kein `t()` – `translateDom()` übersetzt sie beim Start. Bereiche mit selbst
   vergebenen Namen bekommen `translate="no"`.
 

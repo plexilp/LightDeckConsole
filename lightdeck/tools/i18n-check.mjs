@@ -68,10 +68,37 @@ export function keysFromHtml(html, out) {
   for (const m of html.matchAll(/>([^<]+)</g)) add(m[1]);
   for (const m of html.matchAll(/\s(?:title|placeholder|aria-label|label|alt)="([^"]*)"/g)) add(m[1]);
 }
+/** Meldungen aus dem Server-Code (lightdeck/server/*.cpp): Zeichenketten mit Leerzeichen und deutschem Text; %1 → {1} */
+export function keysFromCpp(src, file, out) {
+  const GER = /[äöüÄÖÜß„“]|\b(der|die|das|und|nicht|ist|eine?[nms]?|mit|für|auf|wird|werden|bitte|noch|alle|keine?|fehlt|gibt|kein|Gerät|Szene|Lampe|Gruppe|Funktion|Datei|Modus|Kanal|ungültig|angeben|gefunden|erlaubt|Projekt)\b/;
+  let i = 0;
+  const n = src.length;
+  while (i < n) {
+    const c = src[i];
+    if (c === '/' && src[i + 1] === '/') { i = src.indexOf('\n', i); if (i < 0) break; continue; }
+    if (c === '/' && src[i + 1] === '*') { i = src.indexOf('*/', i + 2); if (i < 0) break; i += 2; continue; }
+    if (c === "'") { i += src[i + 1] === '\\' ? 4 : 3; continue; }
+    if (c === '"' && src[i - 1] !== 'R') {
+      let s = '', j = i + 1;
+      for (; j < n && src[j] !== '"'; j++) {
+        if (src[j] === '\\') { const e = src[++j]; s += e === 'n' ? '\n' : e === 't' ? '\t' : e; } else s += src[j];
+      }
+      i = j + 1;
+      // „Gerät: “ + … – nur ganze Meldungen mit Leerzeichen und deutschem Wortlaut
+      if (!/\s/.test(s.trim()) || !GER.test(s) || s.length < 6 || /^[a-z]+\.[a-z.]+$/i.test(s)) continue;
+      const k = s.replace(/%(\d)/g, '{$1}').trim();
+      (out.get(k) || out.set(k, new Set()).get(k)).add('server/' + file);
+      continue;
+    }
+    i++;
+  }
+}
 export function collect() {
   const keys = new Map();
   for (const f of jsFiles()) keysFromJs(readFileSync(f, 'utf8'), f, keys);
   keysFromHtml(readFileSync(join(WEB, 'index.html'), 'utf8'), keys);
+  const SRV = join(WEB, '..', 'server');
+  for (const f of readdirSync(SRV)) if (f.endsWith('.cpp')) keysFromCpp(readFileSync(join(SRV, f), 'utf8'), f, keys);
   return keys;
 }
 export function loadLang(code) {

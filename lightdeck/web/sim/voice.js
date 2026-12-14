@@ -7,6 +7,8 @@
 //                 {kind:'fader', id, label, value}], problems: [Text], parts: [Text] }
 // Werte 0–255 (Master, Fader); delta in Prozentpunkten.
 
+import { t } from '../js/i18n.js';   // nur Rückmeldungen – die Befehlswörter bleiben deutsch
+
 /** klein, ohne Umlaute/Satzzeichen, Zahlwörter → Ziffern */
 export function normalize(s) {
   let t = String(s || '').toLowerCase()
@@ -125,18 +127,18 @@ export function parseCommands(text, ctx = {}) {
     // Funktion (Szene, Chaser, Effekt) an/aus
     const fn = best(functions, words, 'name');
     if (fn.hit) { actions.push({ kind: 'fn', id: fn.hit.id, name: fn.hit.name, on: !OFF.test(part) }); continue; }
-    if (fn.ambiguous) { problems.push(`„${part}“: mehrere passen (${fn.ambiguous.join(', ')})`); continue; }
-    problems.push(`„${part}“ nicht verstanden`);
+    if (fn.ambiguous) { problems.push(t('„{part}“: mehrere passen ({list})', { part, list: fn.ambiguous.join(', ') })); continue; }
+    problems.push(t('„{part}“ nicht verstanden', { part }));
   }
   return { actions, problems, parts };
 }
 
 /** kurze Beschreibung für die Rückmeldung */
 export function describe(a) {
-  if (a.kind === 'fn') return `${a.name} ${a.on ? 'an' : 'aus'}`;
+  if (a.kind === 'fn') return `${a.name} ${a.on ? t('an') : t('aus')}`;   // kein Satz-Schlüssel „{name} aus“: der würde in tServer() auf jede Meldung mit „… aus“ passen
   if (a.kind === 'master') return a.value !== undefined ? `Master ${Math.round((a.value / 255) * 100)} %` : `Master ${a.delta > 0 ? '+' : ''}${a.delta} %`;
-  if (a.kind === 'blackout') return `Blackout ${a.on ? 'an' : 'aus'}`;
-  if (a.kind === 'stopAll') return 'alles aus';
+  if (a.kind === 'blackout') return a.on ? t('Blackout an') : t('Blackout aus');
+  if (a.kind === 'stopAll') return t('alles aus');
   if (a.kind === 'fader') return `Fader ${a.label} ${Math.round((a.value / 255) * 100)} %`;
   return a.kind;
 }

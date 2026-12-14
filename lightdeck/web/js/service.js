@@ -1,7 +1,7 @@
 // LightDeck Console – Einrichten › Gottesdienst: Planer (Liedliste/ChurchTools → Ablauf mit Stimmung je Lied) und
 // Kopplung an die Präsentation (OpenLP, ProPresenter, andere per HTTP). Neue Datei für LightDeck Console (Apache-2.0).
 // API: chaser.create, project.extra.get/set ("songMoods", "presentation"), planner.churchtools.*, presentation.*.
-import { t, locale } from './i18n.js';
+import { t, locale, tServer } from './i18n.js';
 
 const MOOD_TYPES = ['Scene', 'Chaser', 'Sequence', 'RGBMatrix', 'EFX', 'Collection', 'Show'];
 const normT = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -323,7 +323,7 @@ export function mountService(ctx) {
     xq('state').className = 'pstate ' + (on ? (s.connected ? 'ok' : 'bad') : 'off');
     const info = `${s.song ? ' · ' + t('Lied „{name}“', { name: esc(s.song) }) : ''}${s.slide ? ' · ' + t('Folie „{text}“', { text: esc(s.slide.slice(0, 60)) }) : ''}${s.mood ? ' · ' + t('Stimmung „{name}“', { name: esc(s.mood) }) : ''}`;
     xq('state').innerHTML = !on ? t('Aus.') + (info ? ` <span class="muted">(${t('zuletzt')}${info})</span>` : '')
-      : s.connected ? `● ${t('verbunden')}${info}` : `○ ${esc(s.error || (cfg.source === 'http' ? t('wartet auf das Programm …') : t('noch keine Verbindung')))}${info ? ` · ${t('zuletzt')}${info}` : ''}`;
+      : s.connected ? `● ${t('verbunden')}${info}` : `○ ${esc(tServer(s.error) || (cfg.source === 'http' ? t('wartet auf das Programm …') : t('noch keine Verbindung')))}${info ? ` · ${t('zuletzt')}${info}` : ''}`;
   }
   const save = (what) => { clearTimeout(saveT); saveT = setTimeout(async () => {
     try {

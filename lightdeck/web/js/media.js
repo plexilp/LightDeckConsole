@@ -3,7 +3,7 @@
 // media.list/delete, audio.create, video.create, function.start/stop. Abgespielt wird von QLC+ auf dem Gerät.
 
 import { mountAudioTrigger } from './audiotrigger.js';
-import { t, tn } from './i18n.js';
+import { t, tn, tServer } from './i18n.js';
 
 const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
@@ -56,7 +56,7 @@ export function mountMedia(ctx) {
       prog.hidden = false; prog.value = 0;
       x.upload.onprogress = (e) => { if (e.lengthComputable) prog.value = e.loaded / e.total; };
       x.onload = () => { prog.hidden = true; let j = {}; try { j = JSON.parse(x.responseText); } catch { /* leer */ }
-        if (x.status === 200) ok(j); else fail(new Error(j.error?.message || t('Hochladen fehlgeschlagen ({status})', { status: x.status }))); };
+        if (x.status === 200) ok(j); else fail(new Error(tServer(j.error?.message) || t('Hochladen fehlgeschlagen ({status})', { status: x.status }))); };
       x.onerror = () => { prog.hidden = true; fail(new Error(t('Hochladen abgebrochen – Datei zu groß oder Verbindung weg'))); };
       x.send(file);
     });

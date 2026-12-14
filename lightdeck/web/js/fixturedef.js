@@ -1,7 +1,7 @@
 // LightDeck Console – eigene Gerätedefinitionen im Browser anlegen (für Lampen, die nicht in der Bibliothek stehen).
 // Neue Datei für LightDeck Console (Apache-2.0). Baut die .qxf mit dem Generator des DMX Simulators (sim/qlcexport.js)
 // und legt sie per library.definition.store in die Benutzerbibliothek.
-import { ROLES, PRESETS, parseLayout } from '../sim/fixtures.js';
+import { ROLE_LABELS, PRESETS, PRESET_LABELS, parseLayout } from '../sim/fixtures.js';
 import { buildCustomQxf } from '../sim/qlcexport.js';
 import { t, tn } from './i18n.js';
 
@@ -56,16 +56,16 @@ export function buildDefinition(d) {
 export function mountFixtureDef(ctx, onStored) {
   const { api, $, esc } = ctx;
   let rows = [];
-  const roleOptions = Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
+  const roleOptions = Object.entries(ROLE_LABELS).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
   $('#fdTemplate').innerHTML = `<option value="">${t('– leer beginnen –')}</option>`
-    + Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('');
+    + Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${esc(PRESET_LABELS[k] || p.label)}</option>`).join('');
 
   function render() {
     const multi = rows.some((r) => r.head);
     $('#fdRows').innerHTML = rows.map((r, i) => `<tr data-i="${i}">
       <td class="num">${i + 1}</td>
       <td><select data-k="role" aria-label="${t('Funktion Kanal {n}', { n: i + 1 })}">${roleOptions}</select></td>
-      <td><input data-k="name" value="${esc(r.name || '')}" placeholder="${esc(ROLES[r.role] || '')}" maxlength="40" aria-label="${t('Name Kanal {n}', { n: i + 1 })}"></td>
+      <td><input data-k="name" value="${esc(r.name || '')}" placeholder="${esc(ROLE_LABELS[r.role] || '')}" maxlength="40" aria-label="${t('Name Kanal {n}', { n: i + 1 })}"></td>
       <td><input data-k="head" type="number" min="0" max="64" value="${r.head || 0}" title="${t('Kopf/Segment (0 = ganzes Gerät)')}" aria-label="${t('Kopf Kanal {n}', { n: i + 1 })}" class="tiny"></td>
       <td class="row nowrap"><button type="button" data-act="up" title="${t('nach oben')}" ${i ? '' : 'disabled'}>↑</button><button type="button" data-act="del" title="${t('Kanal entfernen')}">✕</button></td>
     </tr>`).join('') || `<tr><td colspan="5" class="muted">${t('Noch keine Kanäle – unten „＋ Kanal“ oder eine Vorlage wählen.')}</td></tr>`;
@@ -104,7 +104,7 @@ export function mountFixtureDef(ctx, onStored) {
     if (rows.length && !confirm(t('Die bisherigen Kanäle durch die Vorlage ersetzen?'))) { $('#fdTemplate').value = ''; return; }
     rows = parseLayout(p.layout).map((c) => ({ ...c, name: '' }));
     if (p.beamAngle) $('#fdBeam').value = p.beamAngle;
-    if (!$('#fdModel').value.trim()) $('#fdModel').value = p.label.replace(/\s*\(.*\)$/, '');
+    if (!$('#fdModel').value.trim()) $('#fdModel').value = (PRESET_LABELS[$('#fdTemplate').value] || p.label).replace(/\s*\(.*\)$/, '');
     render();
   });
 

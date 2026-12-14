@@ -5,6 +5,7 @@ import { normalizeFixture, parseLayout, isMoving, newId } from './fixtures.js';
 import { parseQxf } from './qxf.js';
 import { normalizeFunctions, createScene, createChaser, createEfx, EFX_ALGORITHMS } from './functions.js';
 import { createGroup } from './groups.js';
+import { t } from '../js/i18n.js';
 
 const kids = (el, tag) => [...el.children].filter((c) => c.tagName === tag);
 const kid = (el, tag) => kids(el, tag)[0];
@@ -18,11 +19,11 @@ const num = (v, d = 0) => (v === null || v === undefined || v === '' || !Number.
  */
 export async function importQxw(xmlText, { loadDef, venue = null }) {
   const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
-  if (doc.querySelector?.('parsererror')) throw new Error('Die Datei ist kein gültiges XML.');
+  if (doc.querySelector?.('parsererror')) throw new Error(t('Die Datei ist kein gültiges XML.'));
   const root = doc.documentElement;
-  if (root.tagName !== 'Workspace') throw new Error('Keine QLC+-Show (Workspace fehlt).');
+  if (root.tagName !== 'Workspace') throw new Error(t('Keine QLC+-Show (Workspace fehlt).'));
   const engine = kid(root, 'Engine');
-  if (!engine) throw new Error('Die Show enthält keinen Engine-Abschnitt.');
+  if (!engine) throw new Error(t('Die Show enthält keinen Engine-Abschnitt.'));
   const creator = kid(root, 'Creator') ? `${txt(kid(root, 'Creator'), 'Name')} ${txt(kid(root, 'Creator'), 'Version')}`.trim() : '';
   const report = { fixtures: 0, generic: [], missing: [], skipped: {}, steps: 0, creator };
 

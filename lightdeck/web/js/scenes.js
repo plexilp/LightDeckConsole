@@ -1,6 +1,6 @@
 // LightDeck Console – Szenen einrichten: Liste, neue Szene, umbenennen, löschen, Lampen mit Reglern je Kanal, anspielen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
-import { ROLES } from '../sim/fixtures.js';
+import { ROLE_LABELS } from '../sim/fixtures.js';
 import { colorValues } from '../sim/functions.js';
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
@@ -48,7 +48,7 @@ export function mountScenes(ctx) {
     const sf = simFx(fx);
     const c = sf?.channels?.[ch];
     if (!c || c.role === 'other') return t('Kanal {n}', { n: ch + 1 });
-    return (ROLES[c.role] || c.role) + (c.head ? ' ' + c.head : '');
+    return (ROLE_LABELS[c.role] || c.role) + (c.head ? ' ' + c.head : '');
   };
 
   /** Auswahl „Palette anwenden“ (leer, wenn es keine Paletten gibt) */
