@@ -1681,8 +1681,12 @@ await step('Einrichten › Gerätetypen: Bereiche eines Kanals und technische Da
   await subnav('types');
   await setVal('#setupTypes [data-q]', 'Generic RGBW');
   await page.waitForFunction(() => [...document.querySelectorAll('#setupTypes [data-pick]')].some((b) => /Generic RGBW/.test(b.textContent)), { timeout: T(5000) });
-  await page.evaluate(() => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => /Generic RGBW/.test(b.textContent)).click());
-  await page.waitForSelector('#setupTypes .dtmode tbody tr', { timeout: T(5000) });
+  // die Liste wird nach dem Suchen neu gezeichnet – Klick wiederholen, bis der Gerätetyp offen ist
+  for (let k = 0; k < 4; k++) {
+    await page.evaluate(() => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => /Generic RGBW/.test(b.textContent))?.click());
+    if (await page.waitForSelector('#setupTypes .dtmode tbody tr', { timeout: T(3000) }).then(() => true).catch(() => false)) break;
+    if (k === 3) assert.fail('Gerätetyp Generic RGBW öffnet nicht');
+  }
   // Standard-Gerät: Bereiche und technische Daten nur ansehen
   assert.ok(await page.$('#setupTypes details.dtcap'), 'Kanäle und Bereiche sichtbar');
   // (im Testaufbau liegt Generic RGBW auch als eigenes Gerät vor – dann ist es änderbar)
