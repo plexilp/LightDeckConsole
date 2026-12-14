@@ -1,6 +1,7 @@
 // LightDeck Console – Wartung und Warnungen: Hinweis in der Kopfzeile (DMX-Ausgang fehlt, Wartung fällig) und
 // Betriebsstunden je Lampe unter Einrichten › Geräte. Neue Datei für LightDeck Console (Apache-2.0).
 // API: health.get, health.hours.reset, health.service.set; Ereignis health.state (Thema "engine").
+import { t, locale } from './i18n.js';
 
 const DISMISS = 'ldc.health.dismissed';
 const keyOf = (w) => `${w.kind}:${w.universe ?? ''}:${w.fixture ?? ''}`;
@@ -16,7 +17,7 @@ export function mountHealth(ctx, opts) {
 
   // Kopfzeile: ⚠ mit Anzahl, nur wenn es (nicht ausgeblendete) Hinweise gibt
   const chip = document.createElement('button');
-  chip.id = 'tHealth'; chip.className = 'healthchip'; chip.hidden = true; chip.title = 'Hinweise: DMX-Ausgang, Wartung';
+  chip.id = 'tHealth'; chip.className = 'healthchip'; chip.hidden = true; chip.title = t('Hinweise: DMX-Ausgang, Wartung');
   $('#tMenu').before(chip);
   const dlg = document.createElement('dialog');
   dlg.id = 'dlgHealth'; dlg.className = 'wide';
@@ -37,14 +38,14 @@ export function mountHealth(ctx, opts) {
   }
   function renderDlg() {
     const d = dismissed();
-    dlg.innerHTML = `<form method="dialog"><h3>Hinweise</h3>
+    dlg.innerHTML = `<form method="dialog"><h3>${t('Hinweise')}</h3>
       ${warnings.length ? `<ul class="healthlist">${warnings.map((w) => `<li class="${w.kind} ${d.has(keyOf(w)) ? 'off' : ''}"><span>${esc(w.text)}</span>
-        ${w.kind !== 'service' ? '<button type="button" data-io>DMX-Ausgang einrichten …</button>' : ''}
-        <button type="button" data-dismiss="${esc(keyOf(w))}">${d.has(keyOf(w)) ? 'wieder zeigen' : 'ausblenden'}</button></li>`).join('')}</ul>`
-        : '<p class="muted">Alles in Ordnung.</p>'}
-      <p class="small muted">DMX ist eine Einbahnstraße: Lampen melden nicht zurück, ob sie leuchten. Geprüft wird, ob der Ausgang (USB-Adapter, Art-Net …) da ist.
-        „Ausblenden“ merkt sich dieser Browser – z. B. auf einem Testgerät ohne Adapter.</p>
-      <div class="row"><span class="grow"></span><button value="ok" class="primary">Schließen</button></div></form>`;
+        ${w.kind !== 'service' ? `<button type="button" data-io>${t('DMX-Ausgang einrichten …')}</button>` : ''}
+        <button type="button" data-dismiss="${esc(keyOf(w))}">${d.has(keyOf(w)) ? t('wieder zeigen') : t('ausblenden')}</button></li>`).join('')}</ul>`
+        : `<p class="muted">${t('Alles in Ordnung.')}</p>`}
+      <p class="small muted">${t('DMX ist eine Einbahnstraße: Lampen melden nicht zurück, ob sie leuchten. Geprüft wird, ob der Ausgang (USB-Adapter, Art-Net …) da ist.')}
+        ${t('„Ausblenden“ merkt sich dieser Browser – z. B. auf einem Testgerät ohne Adapter.')}</p>
+      <div class="row"><span class="grow"></span><button value="ok" class="primary">${t('Schließen')}</button></div></form>`;
   }
   chip.onclick = () => { renderDlg(); dlg.showModal(); };
   dlg.addEventListener('click', (e) => {
@@ -57,10 +58,10 @@ export function mountHealth(ctx, opts) {
 
   // ---------------------------------------------------------------- Einrichten › Geräte: Betriebsstunden
   function mountHours(box) {
-    box.innerHTML = `<details class="hours"><summary>Wartung – Betriebsstunden je Lampe</summary>
-      <p class="small muted">Gezählt wird, solange eine Lampe leuchtet (Helligkeit oder Farbe über 0). Nach dem Tausch eines Leuchtmittels oder der Lampe „zurücksetzen“.</p>
-      <div class="row"><label>Hinweis „Wartung fällig“ nach <input type="number" data-svc min="0" max="100000" step="50" class="tiny"> Stunden</label><span class="muted small">(0 = kein Hinweis)</span></div>
-      <table class="fxtable"><thead><tr><th>Lampe</th><th>Betriebsstunden</th><th></th></tr></thead><tbody data-rows></tbody></table></details>`;
+    box.innerHTML = `<details class="hours"><summary>${t('Wartung – Betriebsstunden je Lampe')}</summary>
+      <p class="small muted">${t('Gezählt wird, solange eine Lampe leuchtet (Helligkeit oder Farbe über 0). Nach dem Tausch eines Leuchtmittels oder der Lampe „zurücksetzen“.')}</p>
+      <div class="row"><label>${t('Hinweis „Wartung fällig“ nach {input} Stunden', { input: '<input type="number" data-svc min="0" max="100000" step="50" class="tiny">' })}</label><span class="muted small">${t('(0 = kein Hinweis)')}</span></div>
+      <table class="fxtable"><thead><tr><th>${t('Lampe')}</th><th>${t('Betriebsstunden')}</th><th></th></tr></thead><tbody data-rows></tbody></table></details>`;
     const det = box.querySelector('details');
     async function load() {
       try {
@@ -69,9 +70,9 @@ export function mountHealth(ctx, opts) {
         const svc = r.serviceHours;
         box.querySelector('[data-svc]').value = svc;
         box.querySelector('[data-rows]').innerHTML = r.lamps.map((l) => `<tr data-id="${l.id}" class="${svc && l.hours >= svc ? 'due' : ''}"><td>${esc(l.name)}</td>
-          <td>${l.hours.toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h${svc && l.hours >= svc ? ' ⚠' : ''}</td>
-          <td><button type="button" data-reset="${l.id}" title="Zähler auf 0 (nach Tausch)">zurücksetzen</button></td></tr>`).join('')
-          || '<tr><td colspan="3" class="muted">Noch keine Lampen.</td></tr>';
+          <td>${l.hours.toLocaleString(locale(), { minimumFractionDigits: 1, maximumFractionDigits: 1 })} h${svc && l.hours >= svc ? ' ⚠' : ''}</td>
+          <td><button type="button" data-reset="${l.id}" title="${t('Zähler auf 0 (nach Tausch)')}">${t('zurücksetzen')}</button></td></tr>`).join('')
+          || `<tr><td colspan="3" class="muted">${t('Noch keine Lampen.')}</td></tr>`;
       } catch (e) { if (e.code !== 'closed') banner(e.message, 'bad'); }
     }
     det.addEventListener('toggle', () => { if (det.open) load(); });
@@ -82,7 +83,7 @@ export function mountHealth(ctx, opts) {
     box.addEventListener('click', async (e) => {
       const id = e.target.closest('[data-reset]')?.dataset.reset; if (!id) return;
       const name = e.target.closest('tr').firstElementChild.textContent;
-      if (!confirm(`Betriebsstunden von „${name}“ auf 0 setzen?`)) return;
+      if (!confirm(t('Betriebsstunden von „{name}“ auf 0 setzen?', { name }))) return;
       try { await api.call('health.hours.reset', { id: Number(id) }); load(); } catch (err) { banner(err.message, 'bad'); }
     });
     return { refresh() { if (det.open) load(); } };

@@ -65,6 +65,7 @@
       <button data-m="alerts">🔔 Warnungen als Mitteilung</button>
       <button data-m="help">❓ Hilfe / Anleitung …</button>
       <button data-m="news">📰 Neuigkeiten …</button>
+      <label class="mlang" title="Sprache der Oberfläche auf diesem Gerät">🌐 <select id="langSel" aria-label="Sprache"></select></label>
       <small class="mhead" data-role="operator">Gerät &amp; Zugang</small>
       <button data-m="access" data-role="admin">Zugang &amp; PINs …</button>
       <button data-m="password" data-role="operator">Eigenes Passwort ändern …</button>
@@ -406,7 +407,7 @@
     <h2>🎙 Lampen per Sprache / Text anlegen</h2>
     <p class="small muted">Sprechen (🎙) oder tippen – am Handy geht auch das Mikrofon der Tastatur (Diktieren).</p>
     <details class="vfhelp small"><summary>Was kann ich sagen?</summary>
-      <ul><li>„<b>Neue Lampe</b> Typ Stairville Par 36, Name Kanzel, Adresse 40“</li><li>„<b>3 neue Lampen</b> Typ Eurolite LED Par, Gruppe Altar“</li>
+      <ul translate="no"><li>„<b>Neue Lampe</b> Typ Stairville Par 36, Name Kanzel, Adresse 40“</li><li>„<b>3 neue Lampen</b> Typ Eurolite LED Par, Gruppe Altar“</li>
         <li>„<b>Lampe 2</b> Adresse 50“ · „Lampe 2 Name Taufbecken“ · „8 Kanäle“ · „Universe 2“</li><li>„lösche Lampe 3“ · „von vorne“ · „<b>fertig</b>“ (legt alles an)</li></ul>
       Was fehlt, ist gelb markiert – nachsagen oder direkt in der Karte ändern. Ohne Adresse wird die nächste freie genommen.</details>
     <form id="vfForm" class="vfform"><input id="vfText" autocomplete="off" placeholder="Was soll angelegt werden?" aria-label="Sprechen oder tippen"><button type="button" id="vfMic" title="Sprechen (Browser-Spracherkennung, braucht meist Internet)" aria-label="Sprechen">🎙</button><button type="submit" class="primary">➤</button></form>

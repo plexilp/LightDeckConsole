@@ -1498,3 +1498,6 @@ dialog.impdef { width: min(560px, 96vw); }
 .impdef .impres { list-style: none; padding: 0; margin: 0 0 10px; max-height: 30vh; overflow: auto; font-size: 14px; }
 .impdef .impres li { padding: 4px 0; }
 .impdef .impres .ok { color: #5fd97a; } .impdef .impres .warn { color: #ffc35a; } .impdef .impres .bad { color: #ff7a7a; }
+/* Sprache wählen im Menü (i18n.js) */
+#menu .mlang { display: flex; align-items: center; gap: 8px; padding: 6px 12px; }
+#menu .mlang select { flex: 1; min-height: 36px; }

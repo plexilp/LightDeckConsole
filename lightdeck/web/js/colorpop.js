@@ -3,6 +3,7 @@
 // statt der Auswahl des Browsers/Geräts. Drei Reiter: Farben (Vorlagen, zuletzt benutzt, Paletten), Farbfeld (Farbton/Sättigung
 // ziehen + Helligkeit) und Regler (Rot/Grün/Blau, Hex). Farbfeld und Regler wirken live: beim Ziehen kommen input-Ereignisse
 // (gedrosselt), beim Loslassen change – wie bei einer Eingabe, so funktioniert der übrige Code unverändert.
+import { t } from './i18n.js';
 
 const RECENT_KEY = 'ldc.recentColors';
 const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
@@ -43,7 +44,7 @@ export function rememberColor(c) {
  */
 export function mountColorPop({ api, esc, banner, root, canSave = () => true }) {
   const pop = document.createElement('div');
-  pop.className = 'colorpop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', 'Farbe wählen');
+  pop.className = 'colorpop'; pop.hidden = true; pop.setAttribute('role', 'dialog'); pop.setAttribute('aria-label', t('Farbe wählen'));
   document.body.appendChild(pop);
   let target = null, pals = null;
   const loadPals = async () => {
@@ -56,19 +57,19 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   function render() {
     const cur = (target?.value || '#ffffff').toLowerCase(), rec = recentColors();
     const [r, g, b] = toRgb(cur);
-    const tabs = [['farben', 'Farben'], ['feld', 'Farbfeld'], ['regler', 'Regler']];
-    const slider = (k, label, v) => `<label class="cpsl"><span>${label}</span><input type="range" min="0" max="255" value="${v}" data-rgb="${k}" aria-label="${label}"><input type="number" min="0" max="255" value="${v}" data-rgbn="${k}" aria-label="${label} als Zahl"></label>`;
-    pop.innerHTML = `<div class="cphead"><span class="cpcur" style="--c:${cur}"></span><input class="cphex" value="${cur}" maxlength="7" spellcheck="false" aria-label="Farbe als Hex-Wert"><span class="grow"></span><button type="button" class="cpx" data-close aria-label="Schließen">✕</button></div>
-      <div class="cptabs" role="tablist">${tabs.map(([k, t]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}">${t}</button>`).join('')}</div>
-      ${tab === 'feld' ? `<div class="cpfield" data-field aria-label="Farbton (waagerecht) und Sättigung (senkrecht) – ziehen"><span class="cpmark"></span></div>
-        <label class="cpsl"><span>Helligkeit</span><input type="range" min="0" max="100" value="${Math.round(hsv[2] * 100)}" data-v aria-label="Helligkeit der Farbe"><b class="cpv">${Math.round(hsv[2] * 100)} %</b></label>
-        <p class="small muted cphint">Ziehen ändert die Farbe sofort – zum Feinjustieren langsam ziehen.</p>`
-      : tab === 'regler' ? `<div class="cpsliders">${slider(0, 'Rot', r)}${slider(1, 'Grün', g)}${slider(2, 'Blau', b)}</div>
-        <p class="small muted cphint">Weiß, Amber, UV usw. einer Lampe: in der Szene unter „Kanäle“.</p>`
-      : `${rec.length ? `<small class="muted">Zuletzt benutzt</small><div class="cpgrid">${rec.map((c) => sw(c)).join('')}</div>` : ''}
-      <small class="muted">Eigene Farben (Paletten)</small><div class="cpgrid">${(pals || []).map((p) => sw(p.color, p.name)).join('') || '<span class="muted small">noch keine</span>'}
-        ${canSave() ? `<button type="button" class="cpadd" data-save title="Aktuelle Farbe als Palette speichern">＋ In die Palette</button>` : ''}</div>
-      <small class="muted">Farben</small><div class="cpgrid big">${PRESETS.map((c) => sw(c)).join('')}</div>`}`;
+    const tabs = [['farben', t('Farben')], ['feld', t('Farbfeld')], ['regler', t('Regler')]];
+    const slider = (k, label, v) => `<label class="cpsl"><span>${label}</span><input type="range" min="0" max="255" value="${v}" data-rgb="${k}" aria-label="${label}"><input type="number" min="0" max="255" value="${v}" data-rgbn="${k}" aria-label="${t('{label} als Zahl', { label })}"></label>`;
+    pop.innerHTML = `<div class="cphead"><span class="cpcur" style="--c:${cur}"></span><input class="cphex" value="${cur}" maxlength="7" spellcheck="false" aria-label="${t('Farbe als Hex-Wert')}"><span class="grow"></span><button type="button" class="cpx" data-close aria-label="${t('Schließen')}">✕</button></div>
+      <div class="cptabs" role="tablist">${tabs.map(([k, lbl]) => `<button type="button" role="tab" data-tab="${k}" aria-selected="${k === tab}" class="${k === tab ? 'on' : ''}">${lbl}</button>`).join('')}</div>
+      ${tab === 'feld' ? `<div class="cpfield" data-field aria-label="${t('Farbton (waagerecht) und Sättigung (senkrecht) – ziehen')}"><span class="cpmark"></span></div>
+        <label class="cpsl"><span>${t('Helligkeit')}</span><input type="range" min="0" max="100" value="${Math.round(hsv[2] * 100)}" data-v aria-label="${t('Helligkeit der Farbe')}"><b class="cpv">${Math.round(hsv[2] * 100)} %</b></label>
+        <p class="small muted cphint">${t('Ziehen ändert die Farbe sofort – zum Feinjustieren langsam ziehen.')}</p>`
+      : tab === 'regler' ? `<div class="cpsliders">${slider(0, t('Rot'), r)}${slider(1, t('Grün'), g)}${slider(2, t('Blau'), b)}</div>
+        <p class="small muted cphint">${t('Weiß, Amber, UV usw. einer Lampe: in der Szene unter „Kanäle“.')}</p>`
+      : `${rec.length ? `<small class="muted">${t('Zuletzt benutzt')}</small><div class="cpgrid">${rec.map((c) => sw(c)).join('')}</div>` : ''}
+      <small class="muted">${t('Eigene Farben (Paletten)')}</small><div class="cpgrid">${(pals || []).map((p) => sw(p.color, p.name)).join('') || `<span class="muted small">${t('noch keine')}</span>`}
+        ${canSave() ? `<button type="button" class="cpadd" data-save title="${t('Aktuelle Farbe als Palette speichern')}">${t('＋ In die Palette')}</button>` : ''}</div>
+      <small class="muted">${t('Farben')}</small><div class="cpgrid big">${PRESETS.map((c) => sw(c)).join('')}</div>`}`;
     pop.querySelectorAll('.cpsw').forEach((b) => b.classList.toggle('on', b.dataset.c.toLowerCase() === cur));
     syncFine();
   }
@@ -143,16 +144,16 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
     fld.addEventListener('pointermove', mv); fld.addEventListener('pointerup', up); fld.addEventListener('pointercancel', up);
   });
   pop.addEventListener('input', (e) => {
-    const t = e.target;
-    if (t.dataset.v !== undefined) { hsv[2] = Number(t.value) / 100; live(hsv2hex(...hsv), false, 'v'); return; }
-    if (t.dataset.rgb !== undefined || t.dataset.rgbn !== undefined) {
-      const rgb = toRgb(target.value), k = Number(t.dataset.rgb ?? t.dataset.rgbn);
-      rgb[k] = Math.max(0, Math.min(255, Number(t.value) || 0));
+    const el = e.target;
+    if (el.dataset.v !== undefined) { hsv[2] = Number(el.value) / 100; live(hsv2hex(...hsv), false, 'v'); return; }
+    if (el.dataset.rgb !== undefined || el.dataset.rgbn !== undefined) {
+      const rgb = toRgb(target.value), k = Number(el.dataset.rgb ?? el.dataset.rgbn);
+      rgb[k] = Math.max(0, Math.min(255, Number(el.value) || 0));
       const hex = toHex(...rgb); hsv = rgb2hsv(rgb);
-      live(hex, false, t.dataset.rgb !== undefined ? 'rgb' : 'num'); return;
+      live(hex, false, el.dataset.rgb !== undefined ? 'rgb' : 'num'); return;
     }
-    if (t.classList.contains('cphex')) {
-      const v = t.value.trim().replace(/^([0-9a-f]{6})$/i, '#$1');
+    if (el.classList.contains('cphex')) {
+      const v = el.value.trim().replace(/^([0-9a-f]{6})$/i, '#$1');
       if (/^#[0-9a-f]{6}$/i.test(v)) { hsv = rgb2hsv(toRgb(v)); live(v.toLowerCase(), false, 'hex'); }
     }
   });
@@ -200,9 +201,9 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
     if (b.hasAttribute('data-close')) { close(); return; }
     if (b.dataset.tab) { tab = b.dataset.tab; localStorage.setItem(TAB_KEY, tab); render(); place(true); return; }
     if (b.hasAttribute('data-save') && target) {
-      const name = prompt('Name der Farbe (z. B. „Kirchenrot“):', '');
+      const name = prompt(t('Name der Farbe (z. B. „Kirchenrot“):'), '');
       if (!name) return;
-      try { await api.call('palette.create', { type: 'Color', name: name.trim().slice(0, 40), values: [target.value] }); await loadPals(); render(); banner(`„${name}“ in die Palette aufgenommen.`); setTimeout(() => banner(''), 2500); }
+      try { await api.call('palette.create', { type: 'Color', name: name.trim().slice(0, 40), values: [target.value] }); await loadPals(); render(); banner(t('„{name}“ in die Palette aufgenommen.', { name })); setTimeout(() => banner(''), 2500); }
       catch (err) { banner(err.message, 'bad'); }
     }
   });

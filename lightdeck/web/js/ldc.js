@@ -5,6 +5,7 @@
 //   api.on('open', (hello) => …); api.on('close', () => …); api.on('function.state', (data) => …);
 //   const list = await api.call('function.list');           // wirft LdcError bei Fehlern
 //   await api.subscribe(['functions', 'engine', 'universe.1']); // wird nach dem Wiederverbinden erneut abonniert
+import { t } from './i18n.js';
 
 export class LdcError extends Error {
   constructor(code, message, data = null) { super(message || code); this.code = code; this.data = data; }
@@ -55,7 +56,7 @@ export class LdcClient {
   handleClose() {
     const was = this.connected;
     this.connected = false;
-    for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new LdcError('closed', 'Verbindung getrennt')); }
+    for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new LdcError('closed', t('Verbindung getrennt'))); }
     this.pending.clear();
     if (was) this.emit('close');
     if (this.closed) return;
@@ -113,12 +114,12 @@ export class LdcClient {
   /** Befehl senden. Ohne Antwort nach `timeout` ms: Fehler „timeout“ und die Verbindung wird geprüft. */
   call(method, params = {}, timeout = LdcClient.timeoutFor(method)) {
     return new Promise((resolve, reject) => {
-      if (!this.ws || this.ws.readyState !== 1) { reject(new LdcError('closed', 'Nicht verbunden')); return; }
+      if (!this.ws || this.ws.readyState !== 1) { reject(new LdcError('closed', t('Nicht verbunden'))); return; }
       const id = this.nextId++;
       const timer = setTimeout(() => {
         if (!this.pending.has(id)) return;
         this.pending.delete(id);
-        reject(new LdcError('timeout', 'Keine Antwort vom Gerät – Verbindung wird geprüft'));
+        reject(new LdcError('timeout', t('Keine Antwort vom Gerät – Verbindung wird geprüft')));
         if (method !== 'auth.whoami') this.heartbeat(true);
       }, timeout);
       this.pending.set(id, { resolve, reject, timer });
@@ -133,14 +134,14 @@ export class LdcClient {
 
   /** Themen abonnieren – nur neue werden gesendet (nach dem Wiederverbinden abonniert der Client alle einmal neu) */
   async subscribe(topics) {
-    const add = topics.filter((t) => !this.topics.has(t));
-    add.forEach((t) => this.topics.add(t));
+    const add = topics.filter((x) => !this.topics.has(x));
+    add.forEach((x) => this.topics.add(x));
     if (this.connected && add.length) return this.call('subscribe', { topics: add });
     return null;
   }
 
   async unsubscribe(topics) {
-    topics.forEach((t) => this.topics.delete(t));
+    topics.forEach((x) => this.topics.delete(x));
     if (this.connected) return this.call('unsubscribe', { topics });
     return null;
   }
@@ -153,7 +154,7 @@ export class LdcClient {
   async login(body) {
     const r = await fetch('/api/v2/login', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), credentials: 'same-origin' });
     const j = await r.json().catch(() => ({}));
-    if (!r.ok) throw new LdcError(j.error?.code || 'failed', j.error?.message || 'Anmeldung fehlgeschlagen');
+    if (!r.ok) throw new LdcError(j.error?.code || 'failed', j.error?.message || t('Anmeldung fehlgeschlagen'));
     this.reconnect();
     return j;
   }
@@ -169,4 +170,4 @@ export class LdcClient {
   }
 }
 
-export const ROLE_NAMES = { none: 'nicht angemeldet', guest: 'Gast', operator: 'Bediener', technician: 'Techniker', admin: 'Admin' };
+export const ROLE_NAMES = { none: t('nicht angemeldet'), guest: t('Gast'), operator: t('Bediener'), technician: t('Techniker'), admin: t('Admin') };

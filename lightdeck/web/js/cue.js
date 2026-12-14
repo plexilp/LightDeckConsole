@@ -3,6 +3,7 @@
 // Sequenzen (QLC+): Schritte mit eigenen Werten, im Editor „📷 übernehmen“ (sequence.create, chaser.steps.set mit capture).
 import { mountStepEditor } from './stepeditor.js';
 import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
+import { t, locale } from './i18n.js';
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
 
@@ -19,7 +20,7 @@ export function mountCue(ctx) {
   function renderSelect() {
     const list = chasers();
     const sel = $('#cueSel');
-    sel.innerHTML = list.length ? list.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('') : '<option value="">(kein Ablauf im Projekt)</option>';
+    sel.innerHTML = list.length ? list.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('') : `<option value="">${t('(kein Ablauf im Projekt)')}</option>`;
     const id = list.some((f) => String(f.id) === wanted) ? wanted : (list[0] ? String(list[0].id) : '');
     sel.value = id;
     return id;
@@ -44,22 +45,22 @@ export function mountCue(ctx) {
     const info = $('#cueInfo');
     if (!cue) {
       $('#cueCur').textContent = '–'; $('#cueCurNote').textContent = ''; $('#cueNext').textContent = '–'; $('#cueNextNote').textContent = '';
-      $('#cueList').innerHTML = '<li class="empty">Für einen Ablauf ein Lauflicht (Chaser) mit Schritten anlegen. Notizen je Schritt erscheinen hier groß.</li>';
+      $('#cueList').innerHTML = `<li class="empty">${t('Für einen Ablauf ein Lauflicht (Chaser) mit Schritten anlegen. Notizen je Schritt erscheinen hier groß.')}</li>`;
       info.textContent = '';
       return;
     }
     const cur = cue.running ? stepAt(cue.step) : null;
     const nextIndex = cue.running ? cue.step + 1 : 0;
     const next = stepAt(nextIndex);
-    $('#cueCur').textContent = cur ? `${cue.step + 1}. ${cur.name || '(leer)'}` : (cue.running ? '…' : 'noch nicht gestartet');
+    $('#cueCur').textContent = cur ? `${cue.step + 1}. ${cur.name || t('(leer)')}` : (cue.running ? '…' : t('noch nicht gestartet'));
     $('#cueCurNote').textContent = cur?.note || '';
-    $('#cueNext').textContent = next ? `${nextIndex + 1}. ${next.name || '(leer)'}` : (cue.running ? 'Ende des Ablaufs' : '–');
+    $('#cueNext').textContent = next ? `${nextIndex + 1}. ${next.name || t('(leer)')}` : (cue.running ? t('Ende des Ablaufs') : '–');
     $('#cueNextNote').textContent = next?.note || '';
-    info.textContent = `${cue.count} Schritte${cue.running ? ' · läuft' : ''}`;
-    $('#cueGo').textContent = cue.running ? 'Weiter ▶' : 'Start ▶';
+    info.textContent = t('{n} Schritte', { n: cue.count }) + (cue.running ? ' · ' + t('läuft') : '');
+    $('#cueGo').textContent = cue.running ? t('Weiter ▶') : t('Start ▶');
     $('#cueList').innerHTML = cue.steps.map((s) => `<li data-step="${s.index}" class="${cue.running && s.index === cue.step ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''}">
-      <span class="n">${s.index + 1}</span><span><b>${esc(s.name || '(leer)')}</b>${s.note ? `<br><span class="note">${esc(s.note)}</span>` : ''}</span>
-      <span class="t">${s.fadeIn ? 'Einblenden ' + secs(s.fadeIn) + ' · ' : ''}${s.hold >= 4294967294 ? 'bis „Weiter“' : 'Halten ' + secs(s.hold)}</span></li>`).join('');
+      <span class="n">${s.index + 1}</span><span><b>${esc(s.name || t('(leer)'))}</b>${s.note ? `<br><span class="note">${esc(s.note)}</span>` : ''}</span>
+      <span class="t">${s.fadeIn ? t('Einblenden {time}', { time: secs(s.fadeIn) }) + ' · ' : ''}${s.hold >= 4294967294 ? t('bis „Weiter“') : t('Halten {time}', { time: secs(s.hold) })}</span></li>`).join('');
     $('#cueList li.cur')?.scrollIntoView({ block: 'nearest' });
   }
 
@@ -75,7 +76,7 @@ export function mountCue(ctx) {
     try {
       const r = await api.call(method, { id: cue.id, ...extra });
       stateSeq++; cue.running = r.running; cue.step = r.step; if ('paused' in r) cue.paused = r.paused; render();
-    } catch (e) { banner('Ablauf: ' + e.message, 'bad'); }
+    } catch (e) { banner(t('Ablauf: {error}', { error: e.message }), 'bad'); }
   }
   // Countdown für Schritte mit fester Haltezeit (und Pause)
   function renderTimer() {
@@ -86,8 +87,8 @@ export function mountCue(ctx) {
     // Pause immer neben Weiter/Stopp (auch bei Schritten „bis Weiter“), solange der Ablauf läuft
     const pb = $('#cuePause');
     pb.disabled = !cue?.running;
-    pb.innerHTML = paused ? '▶<span class="lbl"> Fortsetzen</span>' : '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg><span class="lbl"> Pause</span>';
-    pb.setAttribute('aria-label', paused ? 'Fortsetzen' : 'Pause');
+    pb.innerHTML = paused ? `▶<span class="lbl"> ${t('Fortsetzen')}</span>` : `<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg><span class="lbl"> ${t('Pause')}</span>`;
+    pb.setAttribute('aria-label', paused ? t('Fortsetzen') : t('Pause'));
     pb.classList.toggle('paused', paused);
     const step = cue && cue.running ? stepAt(cue.step) : null;
     const left = cueRemaining(cue, step);
@@ -95,7 +96,7 @@ export function mountCue(ctx) {
     if (left === null) return;
     const total = (Number(step.fadeIn) || 0) + Number(step.hold);
     $('#cueTimerBar').style.width = (total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0) + '%';
-    $('#cueTimerText').textContent = cue.paused ? `angehalten – noch ${fmtRemaining(left)}` : `noch ${fmtRemaining(left)}`;
+    $('#cueTimerText').textContent = cue.paused ? t('angehalten – noch {time}', { time: fmtRemaining(left) }) : t('noch {time}', { time: fmtRemaining(left) });
     box.classList.toggle('paused', !!cue.paused);
   }
   setInterval(() => { if (!$('#areaCue').hidden) renderTimer(); }, 250);
@@ -131,18 +132,18 @@ export function mountCue(ctx) {
   $('#cueEdit').onclick = () => (editor.isOpen ? endEdit() : startEdit());
   $('#cueDup').onclick = async () => {
     if (!cue) return;
-    const name = prompt('Name der Kopie:', cue.name + ' (Kopie)');
+    const name = prompt(t('Name der Kopie:'), t('{name} (Kopie)', { name: cue.name }));
     if (!name) return;
     try {
       const c = await api.call('function.duplicate', { id: cue.id, name });
       wanted = String(c.id); localStorage.setItem(PREF, wanted);
       st.fnList = await api.call('function.list');
       renderSelect(); await load(wanted);
-      banner(`Kopie „${c.name}“ angelegt.`); setTimeout(() => banner(''), 2500);
+      banner(t('Kopie „{name}“ angelegt.', { name: c.name })); setTimeout(() => banner(''), 2500);
     } catch (e) { banner(e.message, 'bad'); }
   };
   $('#cueNewSeq').onclick = async () => {
-    const name = prompt('Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:', 'Sequenz ' + new Date().toLocaleDateString('de-DE'));
+    const name = prompt(t('Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:'), t('Sequenz {date}', { date: new Date().toLocaleDateString(locale()) }));
     if (!name) return;
     try {
       const c = await api.call('sequence.create', { name });
@@ -150,11 +151,11 @@ export function mountCue(ctx) {
       st.fnList = await api.call('function.list');
       renderSelect(); await load(wanted);
       startEdit();
-      banner('Sequenz angelegt. Licht für den nächsten Schritt einstellen, dann „＋ Schritt“.'); setTimeout(() => banner(''), 5000);
+      banner(t('Sequenz angelegt. Licht für den nächsten Schritt einstellen, dann „＋ Schritt“.')); setTimeout(() => banner(''), 5000);
     } catch (e) { banner(e.message, 'bad'); }
   };
   $('#cueNew').onclick = async () => {
-    const name = prompt('Name des neuen Ablaufs:', 'Gottesdienst ' + new Date().toLocaleDateString('de-DE'));
+    const name = prompt(t('Name des neuen Ablaufs:'), t('Gottesdienst {date}', { date: new Date().toLocaleDateString(locale()) }));
     if (!name) return;
     try {
       const c = await api.call('chaser.create', { name, steps: [] });

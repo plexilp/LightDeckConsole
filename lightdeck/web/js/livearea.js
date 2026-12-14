@@ -2,10 +2,11 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Die Lichtberechnung kommt aus dem DMX Simulator (sim/fixtures.js).
 import { evaluate, ROLES } from '../sim/fixtures.js';
 import { activeFaders, lampSources } from './lampsources.js';
+import { t, tn } from './i18n.js';
 
 /** Funktionsarten von QLC+ in Alltagssprache */
-export const TYPE_NAMES = { Scene: 'Szene', Chaser: 'Lauflicht (Chaser)', Sequence: 'Sequenz', EFX: 'Bewegungseffekt (EFX)', Collection: 'Kollektion',
-  RGBMatrix: 'RGB-Matrix', Show: 'Show', Audio: 'Audio', Video: 'Video', Script: 'Skript' };
+export const TYPE_NAMES = { Scene: t('Szene'), Chaser: t('Lauflicht (Chaser)'), Sequence: t('Sequenz'), EFX: t('Bewegungseffekt (EFX)'), Collection: t('Kollektion'),
+  RGBMatrix: t('RGB-Matrix'), Show: t('Show'), Audio: t('Audio'), Video: t('Video'), Script: t('Skript') };
 
 /** Überschneidende Adressen (gleiches Universe, Kanalbereiche überlappen) */
 export function addressConflicts(fixtures) {
@@ -25,24 +26,26 @@ export function addressConflicts(fixtures) {
 /** Hinweise zum Zustand der Ausgabe: [{ kind: 'ok'|'warn'|'bad', text }] */
 export function diagnose({ fixtures, running, blackout, gm, store, io = null, overrides = 0 }) {
   const out = [];
-  if (blackout) out.push({ kind: 'bad', text: 'Blackout ist an – alle Ausgänge sind dunkel.' });
-  if (gm === 0) out.push({ kind: 'bad', text: 'Der Master steht auf 0 % – alles bleibt dunkel.' });
-  else if (gm < 255) out.push({ kind: 'warn', text: `Der Master steht auf ${Math.round((gm / 255) * 100)} %.` });
+  if (blackout) out.push({ kind: 'bad', text: t('Blackout ist an – alle Ausgänge sind dunkel.') });
+  if (gm === 0) out.push({ kind: 'bad', text: t('Der Master steht auf 0 % – alles bleibt dunkel.') });
+  else if (gm < 255) out.push({ kind: 'warn', text: t('Der Master steht auf {pct} %.', { pct: Math.round((gm / 255) * 100) }) });
   // Universes mit Lampen, aber ohne Ausgang: das Licht kommt nirgends an
   if (io) {
     const used = [...new Set(fixtures.map((f) => f.universe))];
     for (const u of used) {
       const uni = io.universes.find((x) => x.universe === u);
-      if (uni && !uni.outputs.length) out.push({ kind: 'bad', text: `Universe ${u}${uni.name ? ' („' + uni.name + '“)' : ''} hat keinen Ausgang – die Lampen bekommen nichts. Einrichten › DMX & Eingänge.` });
+      if (uni && !uni.outputs.length) out.push({ kind: 'bad', text: uni.name
+        ? t('Universe {u} („{name}“) hat keinen Ausgang – die Lampen bekommen nichts. Einrichten › DMX & Eingänge.', { u, name: uni.name })
+        : t('Universe {u} hat keinen Ausgang – die Lampen bekommen nichts. Einrichten › DMX & Eingänge.', { u }) });
     }
   }
   const active = running.length;
   const lit = fixtures.some((f) => store.get(f.universe).subarray(f.address - 1, f.address - 1 + f.channels.length).some((v) => v > 0));
-  if (active && !lit && !blackout && gm > 0) out.push({ kind: 'bad', text: 'Es läuft etwas, aber alle Lampen-Kanäle stehen auf 0 – Szene ohne Werte für diese Lampen?' });
-  for (const [a, b] of addressConflicts(fixtures).slice(0, 5)) out.push({ kind: 'warn', text: `Adresskonflikt in Universe ${a.universe}: „${a.name}“ (${a.address}) und „${b.name}“ (${b.address}) überschneiden sich.` });
-  if (overrides) out.push({ kind: 'warn', text: `${overrides === 1 ? 'Eine Übersteuerung ist' : overrides + ' Übersteuerungen sind'} aktiv – betroffene Lampen folgen nicht den Szenen (unten „Freigeben“).` });
-  if (!fixtures.length) out.push({ kind: 'warn', text: 'Im Projekt sind noch keine Lampen.' });
-  if (!out.length) out.push({ kind: 'ok', text: active ? 'Alles in Ordnung – die Ausgabe läuft.' : 'Alles in Ordnung. Gerade läuft nichts.' });
+  if (active && !lit && !blackout && gm > 0) out.push({ kind: 'bad', text: t('Es läuft etwas, aber alle Lampen-Kanäle stehen auf 0 – Szene ohne Werte für diese Lampen?') });
+  for (const [a, b] of addressConflicts(fixtures).slice(0, 5)) out.push({ kind: 'warn', text: t('Adresskonflikt in Universe {u}: „{a}“ ({aa}) und „{b}“ ({ba}) überschneiden sich.', { u: a.universe, a: a.name, aa: a.address, b: b.name, ba: b.address }) });
+  if (overrides) out.push({ kind: 'warn', text: tn(overrides, 'Eine Übersteuerung ist aktiv – betroffene Lampen folgen nicht den Szenen (unten „Freigeben“).', '{n} Übersteuerungen sind aktiv – betroffene Lampen folgen nicht den Szenen (unten „Freigeben“).') });
+  if (!fixtures.length) out.push({ kind: 'warn', text: t('Im Projekt sind noch keine Lampen.') });
+  if (!out.length) out.push({ kind: 'ok', text: active ? t('Alles in Ordnung – die Ausgabe läuft.') : t('Alles in Ordnung. Gerade läuft nichts.') });
   return out;
 }
 
@@ -65,7 +68,7 @@ export function mountLive(ctx) {
   function renderGroups() {
     const sel = $('#lampGroup');
     const cur = sel.value;
-    sel.innerHTML = '<option value="">alle</option>' + (st.show.groups || []).map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
+    sel.innerHTML = `<option value="">${t('alle')}</option>` + (st.show.groups || []).map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('');
     if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
   }
 
@@ -80,10 +83,10 @@ export function mountLive(ctx) {
         const v = buf[f.address - 1 + i] ?? 0;
         const name = (ROLES[c.role] || c.role) + (c.head ? ' ' + c.head : '');
         const col = ROLE_COLOR[c.role];
-        return `<span class="ch" title="${esc(name)} · Adresse ${f.address + i}"><i style="${col ? `background:${col};opacity:${0.25 + (v / 255) * 0.75}` : ''}">${col ? '' : (ROLE_ICON[c.role] || '·')}</i><small>${v}</small></span>`;
+        return `<span class="ch" title="${t('{name} · Adresse {address}', { name: esc(name), address: f.address + i })}"><i style="${col ? `background:${col};opacity:${0.25 + (v / 255) * 0.75}` : ''}">${col ? '' : (ROLE_ICON[c.role] || '·')}</i><small>${v}</small></span>`;
       }).join('');
       return `<div class="dmxfx"><b>${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></b><div class="chs">${chans}</div></div>`;
-    }).join('') || '<p class="muted">Keine Lampen.</p>';
+    }).join('') || `<p class="muted">${t('Keine Lampen.')}</p>`;
   }
 
   // ---- Fehlersuche: was bekommt Signal, welche Fader stehen nicht auf Grundstellung, alles auf einmal zurücksetzen
@@ -91,24 +94,26 @@ export function mountLive(ctx) {
   /** Fader, die nicht in Grundstellung sind: Helligkeits-Fader (Lampen/Gruppen), Wiedergabe-Fader (Szene < 100 %), Master, Blackout */
   function changedFaders(faders) {
     const out = [];
-    if (st.blackout) out.push({ kind: 'blackout', text: 'Blackout ist an', btn: 'Aus' });
-    if (st.gm < 255) out.push({ kind: 'master', text: `Master ${Math.round(st.gm / 2.55)} %`, btn: '↺ 100 %' });
+    if (st.blackout) out.push({ kind: 'blackout', text: t('Blackout ist an'), btn: t('Aus') });
+    if (st.gm < 255) out.push({ kind: 'master', text: t('Master {pct} %', { pct: Math.round(st.gm / 2.55) }), btn: '↺ 100 %' });
     const named = new Set(faders.map((fa) => fa.key));
-    for (const fa of faders) out.push({ kind: 'level', key: fa.key, text: `Helligkeits-Fader „${fa.name}“ ${fa.pct} %`, btn: '↺ 0' });
-    for (const [k, v] of Object.entries(st.levels || {})) if (v > 0 && !named.has(k)) out.push({ kind: 'level', key: k, text: `Helligkeits-Fader (${k}) ${Math.round(v / 2.55)} %`, btn: '↺ 0' });
+    for (const fa of faders) out.push({ kind: 'level', key: fa.key, text: t('Helligkeits-Fader „{name}“ {pct} %', { name: fa.name, pct: fa.pct }), btn: '↺ 0' });
+    for (const [k, v] of Object.entries(st.levels || {})) if (v > 0 && !named.has(k)) out.push({ kind: 'level', key: k, text: t('Helligkeits-Fader ({key}) {pct} %', { key: k, pct: Math.round(v / 2.55) }), btn: '↺ 0' });
     for (const f of st.fnList || []) {
       const i = st.intensity?.[f.id] ?? 1;
-      if (i < 0.995) out.push({ kind: 'intensity', id: f.id, text: `Wiedergabe-Fader „${f.name}“ ${Math.round(i * 100)} %`, btn: '↺ 100 %' });
+      if (i < 0.995) out.push({ kind: 'intensity', id: f.id, text: t('Wiedergabe-Fader „{name}“ {pct} %', { name: f.name, pct: Math.round(i * 100) }), btn: '↺ 100 %' });
     }
     return out;
   }
   function renderTrouble(running, faders) {
     const sig = st.show.fixtures.filter((f) => st.store.get(f.universe).subarray(f.address - 1, f.address - 1 + f.channels.length).some((v) => v > 0));
     // leuchten: berechnete Helligkeit (wie in der Lampenliste) – Signal allein kann auch eine Grundstellung sein (z. B. Pan in der Mitte)
-    const t = performance.now() / 1000;
-    const lit = st.blackout ? 0 : sig.filter((f) => Math.max(0, ...evaluate(f, st.store.get(f.universe), t).heads.map((h) => h.intensity)) > 0.01).length;
+    const now = performance.now() / 1000;
+    const lit = st.blackout ? 0 : sig.filter((f) => Math.max(0, ...evaluate(f, st.store.get(f.universe), now).heads.map((h) => h.intensity)) > 0.01).length;
     const ch = changedFaders(faders), ov = st.overrides?.size || 0;
-    const sum = `<b>${lit}</b> von ${st.show.fixtures.length} Lampen leuchten${sig.length > lit ? ` <small class="muted">(${sig.length} bekommen ein Signal)</small>` : ''} · <b>${running.length}</b> läuft · <b>${ov}</b> übersteuert · <b>${ch.length}</b> Fader/Regler verstellt`;
+    const sum = t('<b>{lit}</b> von {total} Lampen leuchten', { lit, total: st.show.fixtures.length })
+      + (sig.length > lit ? ` <small class="muted">${t('({n} bekommen ein Signal)', { n: sig.length })}</small>` : '')
+      + ' · ' + t('<b>{n}</b> läuft', { n: running.length }) + ' · ' + t('<b>{n}</b> übersteuert', { n: ov }) + ' · ' + t('<b>{n}</b> Fader/Regler verstellt', { n: ch.length });
     const html = sum + '|' + ch.map((c) => `<li><span>${esc(c.text)}</span><button data-ts="${c.kind}" data-k="${esc(c.key ?? c.id ?? '')}">${c.btn}</button></li>`).join('');
     if (html === lastTs) return;
     lastTs = html;
@@ -129,13 +134,13 @@ export function mountLive(ctx) {
   });
   $('#tsReset').addEventListener('click', async () => {
     if (!canOperate()) { askLogin(); return; }
-    if (!confirm('Alles zurücksetzen?\n\n• alle Szenen, Abläufe und Effekte aus\n• alle Übersteuerungen und das Mischpult freigeben\n• alle Fader zurück (Helligkeits-Fader 0, Wiedergabe-Fader 100 %)\n• Master 100 %, Blackout aus')) return;
+    if (!confirm(t('Alles zurücksetzen?\n\n• alle Szenen, Abläufe und Effekte aus\n• alle Übersteuerungen und das Mischpult freigeben\n• alle Fader zurück (Helligkeits-Fader 0, Wiedergabe-Fader 100 %)\n• Master 100 %, Blackout aus'))) return;
     try {
       const ch = changedFaders(activeFaders(st)).filter((c) => c.kind === 'intensity');
       await Promise.all([api.call('function.stopAll'), api.call('engine.releaseAll')]);
       await Promise.all([...ch.map((c) => resetOne('intensity', c.id)), resetOne('master'), resetOne('blackout')]);
-      banner('Alles zurückgesetzt – keine Lampe bekommt mehr Signal von LightDeck.'); setTimeout(() => banner(''), 4000);
-    } catch (err) { banner('Zurücksetzen: ' + err.message, 'bad'); }
+      banner(t('Alles zurückgesetzt – keine Lampe bekommt mehr Signal von LightDeck.')); setTimeout(() => banner(''), 4000);
+    } catch (err) { banner(t('Zurücksetzen: {error}', { error: err.message }), 'bad'); }
   });
   $('#lampSignal').checked = localStorage.getItem('ldc.lampSignal') === '1';
   $('#lampSignal').addEventListener('change', (e) => { localStorage.setItem('ldc.lampSignal', e.target.checked ? '1' : '0'); render(); });
@@ -148,40 +153,40 @@ export function mountLive(ctx) {
     // Übersteuerungen mit Namen und „Freigeben“
     const ovKeys = [...(st.overrides || [])].sort();
     const ovName = (k) => {
-      if (k === 'dmxtest') return 'Mischpult (Kanaltest)';
-      if (k === 'qlc-simpledesk') return 'Mischpult der QLC+-Oberfläche (Simple Desk)';
-      if (k === 'palette-preview') return 'Paletten-Vorschau';
-      if (k.startsWith('identify-')) return 'Lampe blinkt: ' + (st.show.fixtures.find((f) => String(f.qlcId) === k.slice(9))?.name || k.slice(9));
-      if (k.startsWith('quick-')) { const gid = k.slice(6); return 'Schnellzugriff: ' + (gid === 'all' ? 'Alle Lampen' : ((st.show.groups || []).find((g) => g.id === gid)?.name || gid)); }
+      if (k === 'dmxtest') return t('Mischpult (Kanaltest)');
+      if (k === 'qlc-simpledesk') return t('Mischpult der QLC+-Oberfläche (Simple Desk)');
+      if (k === 'palette-preview') return t('Paletten-Vorschau');
+      if (k.startsWith('identify-')) return t('Lampe blinkt: {name}', { name: st.show.fixtures.find((f) => String(f.qlcId) === k.slice(9))?.name || k.slice(9) });
+      if (k.startsWith('quick-')) { const gid = k.slice(6); return t('Schnellzugriff: {name}', { name: gid === 'all' ? t('Alle Lampen') : ((st.show.groups || []).find((g) => g.id === gid)?.name || gid) }); }
       return k;
     };
     const faders = activeFaders(st);
-    const ovHtml = ovKeys.map((k) => `<li><span>${esc(ovName(k))}</span><button data-release="${esc(k)}">Freigeben</button></li>`).join('')
-      + faders.map((fa) => `<li><span>Fader: ${esc(fa.name)} <small class="muted">${fa.pct} %</small></span><button data-level="${esc(fa.key)}">Freigeben</button></li>`).join('');
+    const ovHtml = ovKeys.map((k) => `<li><span>${esc(ovName(k))}</span><button data-release="${esc(k)}">${t('Freigeben')}</button></li>`).join('')
+      + faders.map((fa) => `<li><span>${t('Fader: {name}', { name: esc(fa.name) })} <small class="muted">${fa.pct} %</small></span><button data-level="${esc(fa.key)}">${t('Freigeben')}</button></li>`).join('');
     if (ovHtml !== lastOv) { $('#ovList').innerHTML = ovHtml; $('#ovSection').hidden = !ovHtml; lastOv = ovHtml; }
     const src = lampSources(st, faders);
     const runHtml = running.length
-      ? running.map((f) => `<li><span>${esc(f.name)} <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></span><button data-stop="${f.id}">Stopp</button></li>`).join('')
-      : '<li class="muted"><span>nichts</span></li>';
+      ? running.map((f) => `<li><span>${esc(f.name)} <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></span><button data-stop="${f.id}">${t('Stopp')}</button></li>`).join('')
+      : `<li class="muted"><span>${t('nichts')}</span></li>`;
     // nur bei Änderung neu zeichnen, sonst werden die Stopp-Knöpfe ständig ersetzt und Antippen geht ins Leere
     if (runHtml !== lastRun) { $('#runningList').innerHTML = runHtml; lastRun = runHtml; }
     renderTrouble(running, faders);
     const g = (st.show.groups || []).find((x) => x.id === $('#lampGroup').value);
     const sig = (f) => st.store.get(f.universe).subarray(f.address - 1, f.address - 1 + f.channels.length).some((v) => v > 0);
     const fixtures = (g ? st.show.fixtures.filter((f) => g.fixtures.includes(f.id)) : st.show.fixtures).filter((f) => !$('#lampSignal').checked || sig(f));
-    const t = performance.now() / 1000;
+    const now = performance.now() / 1000;
     if (mode === 'dmx') { renderDmx(fixtures); return; }
     $('#lampList').classList.remove('dmxview');
     $('#lampList').innerHTML = fixtures.map((f) => {
-      const s = evaluate(f, st.store.get(f.universe), t);
+      const s = evaluate(f, st.store.get(f.universe), now);
       const level = Math.max(0, ...s.heads.map((h) => h.intensity)) * (st.blackout ? 0 : 1);
       const h = s.heads.reduce((a, b) => (b.intensity > a.intensity ? b : a), s.heads[0] || { rgb: [0, 0, 0], intensity: 0 });
       const m = Math.max(1, ...h.rgb); // Farbe kann über 1 gehen (Weiß + Farbe)
       const rgb = h.rgb.map((c) => Math.round((c / m) * 255 * Math.min(1, 0.25 + level)));
       const sw = level > 0.01 ? `background: rgb(${rgb.join(',')}); box-shadow: 0 0 ${Math.round(4 + level * 12)}px rgba(${rgb.join(',')},.7)` : 'background: #11141b';
       const from = (src.get(f.id) || []).map((x) => x.text);
-      return `<div class="lamp" role="button" tabindex="0" data-fid="${esc(f.id)}" title="${esc(f.name + (from.length ? ' – ' + from.join(', ') : ''))}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : 'aus'}</small>${from.length ? `<small class="src">${esc(from.join(' · '))}</small>` : ''}</div>`;
-    }).join('') || '<p class="muted">Keine Lampen.</p>';
+      return `<div class="lamp" role="button" tabindex="0" data-fid="${esc(f.id)}" title="${esc(f.name + (from.length ? ' – ' + from.join(', ') : ''))}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : t('aus')}</small>${from.length ? `<small class="src">${esc(from.join(' · '))}</small>` : ''}</div>`;
+    }).join('') || `<p class="muted">${t('Keine Lampen.')}</p>`;
   }
 
   $('#runningList').addEventListener('click', async (e) => {
@@ -209,19 +214,19 @@ export function mountLive(ctx) {
     const f = st.show.fixtures.find((x) => x.id === lampId); if (!f) { dlg.close(); return; }
     const buf = st.store.get(f.universe), from = (lampSources(st).get(f.id) || []).map((x) => x.text);
     const sd = st.overrides?.has('qlc-simpledesk'), dt = st.overrides?.has('dmxtest');
-    const chans = f.channels.map((c, i) => `<tr><td>${f.address + i}</td><td>${esc((ROLES[c.role] || c.role || 'Kanal') + (c.head ? ' ' + c.head : ''))}</td><td class="v">${buf[f.address - 1 + i] ?? 0}</td></tr>`).join('');
+    const chans = f.channels.map((c, i) => `<tr><td>${f.address + i}</td><td>${esc((ROLES[c.role] || c.role || t('Kanal')) + (c.head ? ' ' + c.head : ''))}</td><td class="v">${buf[f.address - 1 + i] ?? 0}</td></tr>`).join('');
     const body = dlg.querySelector('.lampbody');
-    const html = `<p class="muted small">U${f.universe} · Adresse ${f.address} · ${f.channels.length} Kanäle</p>
-      <b>Wirkt gerade</b><ul class="lampsrc">${from.map((t) => `<li>${esc(t)}</li>`).join('') || '<li class="muted">nichts – die Lampe ist frei</li>'}
-        ${sd ? '<li class="muted small">Mischpult der QLC+-Oberfläche ist aktiv (evtl. auch auf dieser Lampe)</li>' : ''}${dt ? '<li class="muted small">Kanaltest (Mischpult) ist aktiv</li>' : ''}</ul>
-      <table class="lampch"><thead><tr><th>DMX</th><th>Kanal</th><th>Wert</th></tr></thead><tbody>${chans}</tbody></table>`;
+    const html = `<p class="muted small">${t('U{u} · Adresse {address} · {n} Kanäle', { u: f.universe, address: f.address, n: f.channels.length })}</p>
+      <b>${t('Wirkt gerade')}</b><ul class="lampsrc">${from.map((x) => `<li>${esc(x)}</li>`).join('') || `<li class="muted">${t('nichts – die Lampe ist frei')}</li>`}
+        ${sd ? `<li class="muted small">${t('Mischpult der QLC+-Oberfläche ist aktiv (evtl. auch auf dieser Lampe)')}</li>` : ''}${dt ? `<li class="muted small">${t('Kanaltest (Mischpult) ist aktiv')}</li>` : ''}</ul>
+      <table class="lampch"><thead><tr><th>DMX</th><th>${t('Kanal')}</th><th>${t('Wert')}</th></tr></thead><tbody>${chans}</tbody></table>`;
     if (body.dataset.html !== html) { body.innerHTML = html; body.dataset.html = html; }
   }
   function openLamp(id) {
     const f = st.show.fixtures.find((x) => x.id === id); if (!f) return;
     lampId = id;
     dlg.innerHTML = `<h2>${esc(f.name)}</h2><div class="lampbody"></div>
-      <div class="row end"><button type="button" data-lident>💡 Blinken</button><button type="button" data-lrel class="primary">Nur diese Lampe freigeben</button><button type="button" data-lclose>Schließen</button></div>`;
+      <div class="row end"><button type="button" data-lident>${t('💡 Blinken')}</button><button type="button" data-lrel class="primary">${t('Nur diese Lampe freigeben')}</button><button type="button" data-lclose>${t('Schließen')}</button></div>`;
     renderLamp(); dlg.showModal();
     clearInterval(lampTimer); lampTimer = setInterval(() => { if (dlg.open) renderLamp(); else clearInterval(lampTimer); }, 500);
   }
@@ -234,7 +239,7 @@ export function mountLive(ctx) {
     if (e.target.closest('[data-lident]')) { try { await api.call('fixture.identify', { id: f.qlcId }); } catch (err) { banner(err.message, 'bad'); } }
     if (e.target.closest('[data-lrel]')) {
       if (!canOperate()) { askLogin(); return; }
-      try { await api.call('engine.releaseFixture', { fixture: f.qlcId }); banner(`„${f.name}“ freigegeben – es gelten wieder die Szenen.`); setTimeout(() => banner(''), 2500); }
+      try { await api.call('engine.releaseFixture', { fixture: f.qlcId }); banner(t('„{name}“ freigegeben – es gelten wieder die Szenen.', { name: f.name })); setTimeout(() => banner(''), 2500); }
       catch (err) { banner(err.message, 'bad'); }
     }
   });

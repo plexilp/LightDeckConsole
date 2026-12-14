@@ -9,22 +9,23 @@ import { colorPalettes } from './palettes.js';
 import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 import { rememberColor } from './colorpop.js';
 import { optionsByFolder, folderOf, sortedFor } from './listsort.js';
+import { t, locale } from './i18n.js';
 // Symbole als SVG: ⏸/⏭ fehlen in den Schriften vieler Geräte (z. B. Raspberry Pi) und blieben dort leer
 const ICON_PAUSE = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg>';
 const ICON_SKIP = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M1 2l6 6-6 6zM7 2l6 6-6 6zM13 2h2v12h-2z"/></svg>';
 
 export const WIDGET_TYPES = {
-  solo: { label: 'Solo-Gruppe', hint: 'mehrere Szenen – immer nur eine an (wie ein Solo-Rahmen)', size: 'w' },
-  xy: { label: 'XY-Feld', hint: 'Moving Heads mit dem Finger ausrichten (Pan/Tilt)', size: 'b' },
-  matrix: { label: 'RGB-Muster', hint: 'Muster, Farbe und Helligkeit live (Animation)', size: 'b' },
-  cue: { label: 'Ablauf', hint: 'Cue-Liste mit Weiter/Zurück im Pult', size: 'b' },
-  clock: { label: 'Uhr', hint: 'Uhrzeit, Stoppuhr oder Countdown', size: 'w' },
-  tempo: { label: 'Tempo', hint: 'im Takt tippen – Abläufe, Lauflichter und Muster laufen mit (BPM)', size: 'w' },
-  action: { label: 'Blackout / Alles aus', hint: 'Knopf für Blackout oder „alles aus“ (wie in der Virtuellen Konsole)', size: 's' },
-  master: { label: 'Master-Regler', hint: 'Grand Master als Regler im Layout', size: 't' },
-  submaster: { label: 'Submaster', hint: 'Regler, der alles auf dieser Seite gemeinsam dimmt', size: 't' },
-  audio: { label: 'Licht nach Musik', hint: 'an/aus und Pegelanzeige (Regeln unter Einrichten › Audio & Video)', size: 'w' },
-  stage: { label: 'Raumbild', hint: 'die Bühne (3D-Ansicht) als Element – Breite und Höhe wie bei jeder Kachel; oben verschwindet sie dann', size: 'b' },
+  solo: { label: t('Solo-Gruppe'), hint: t('mehrere Szenen – immer nur eine an (wie ein Solo-Rahmen)'), size: 'w' },
+  xy: { label: t('XY-Feld'), hint: t('Moving Heads mit dem Finger ausrichten (Pan/Tilt)'), size: 'b' },
+  matrix: { label: t('RGB-Muster'), hint: t('Muster, Farbe und Helligkeit live (Animation)'), size: 'b' },
+  cue: { label: t('Ablauf'), hint: t('Cue-Liste mit Weiter/Zurück im Pult'), size: 'b' },
+  clock: { label: t('Uhr'), hint: t('Uhrzeit, Stoppuhr oder Countdown'), size: 'w' },
+  tempo: { label: t('Tempo'), hint: t('im Takt tippen – Abläufe, Lauflichter und Muster laufen mit (BPM)'), size: 'w' },
+  action: { label: t('Blackout / Alles aus'), hint: t('Knopf für Blackout oder „alles aus“ (wie in der Virtuellen Konsole)'), size: 's' },
+  master: { label: t('Master-Regler'), hint: t('Grand Master als Regler im Layout'), size: 't' },
+  submaster: { label: t('Submaster'), hint: t('Regler, der alles auf dieser Seite gemeinsam dimmt'), size: 't' },
+  audio: { label: t('Licht nach Musik'), hint: t('an/aus und Pegelanzeige (Regeln unter Einrichten › Audio & Video)'), size: 'w' },
+  stage: { label: t('Raumbild'), hint: t('die Bühne (3D-Ansicht) als Element – Breite und Höhe wie bei jeder Kachel; oben verschwindet sie dann'), size: 'b' },
 };
 /** Elemente, die eine Taste bekommen können (Knöpfe) */
 export const KEYABLE = ['fn', 'action', 'tempo', 'cue', 'solo'];
@@ -185,7 +186,7 @@ export function mountWidgets(ctx) {
   const pickedFn = (it) => { const id = localStorage.getItem(PICK_PREF + it.id); return id && fn(id) ? id : it.fn; };
   const fnOf = (it) => fn(it.type === 'cue' && it.pick ? pickedFn(it) : it.fn);
   const title = (it, f) => esc(it.label || f?.name || WIDGET_TYPES[it.type].label);
-  const fmt = (ms) => { const t = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(t / 3600), m = Math.floor((t % 3600) / 60), s = t % 60;
+  const fmt = (ms) => { const sec = Math.max(0, Math.round(ms / 1000)); const h = Math.floor(sec / 3600), m = Math.floor((sec % 3600) / 60), s = sec % 60;
     return (h ? h + ':' + String(m).padStart(2, '0') : String(m)) + ':' + String(s).padStart(2, '0'); };
 
   // ------------------------------------------------------------ Darstellung
@@ -199,63 +200,63 @@ export function mountWidgets(ctx) {
         return `<button class="wbtn stile" data-solo="${esc(id)}" ${c ? `style="--padbg:${c.bg};--glow:${c.glow};--edge:${c.edge}"` : ''}><span>${esc(f.name)}</span><i class="sdot"></i></button>`;
       }).join('');
       // Handy: Szenen zweispaltig untereinander – Höhe nach Anzahl (--srows, siehe ldc.css)
-      return `<div class="pad widget solo ${it.size}" data-item="${it.id}" style="--srows:${Math.min(13, 3 + 2 * Math.ceil(Math.max(1, it.fns.length) / 2))}">${head('Solo-Gruppe', esc(it.label || 'nur eine gleichzeitig'), Number.isFinite(it.fade) ? `<span class="wfade" title="Übergang beim Umschalten">⇄ ${it.fade ? String(it.fade).replace('.', ',') + ' s' : 'hart'}</span>` : '')}
-        <div class="wbtns">${btns || '<span class="muted small">Keine Szenen gewählt (✎ Bearbeiten)</span>'}</div></div>`;
+      return `<div class="pad widget solo ${it.size}" data-item="${it.id}" style="--srows:${Math.min(13, 3 + 2 * Math.ceil(Math.max(1, it.fns.length) / 2))}">${head(t('Solo-Gruppe'), esc(it.label || t('nur eine gleichzeitig')), Number.isFinite(it.fade) ? `<span class="wfade" title="${t('Übergang beim Umschalten')}">⇄ ${it.fade ? String(it.fade).replace('.', ',') + ' s' : t('hart')}</span>` : '')}
+        <div class="wbtns">${btns || `<span class="muted small">${t('Keine Szenen gewählt (✎ Bearbeiten)')}</span>`}</div></div>`;
     }
     if (it.type === 'xy') {
       const p = xyPos.get(it.id) || { x: 0.5, y: 0.5 };
-      return `<div class="pad widget xy ${it.size}" data-item="${it.id}">${head('XY-Feld', title(it), '<button class="wmini" data-xyrel title="Freigeben">frei</button>')}
+      return `<div class="pad widget xy ${it.size}" data-item="${it.id}">${head(t('XY-Feld'), title(it), `<button class="wmini" data-xyrel title="${t('Freigeben')}">${t('frei')}</button>`)}
         <div class="xyarea"><span class="xycross"></span><span class="xydot" style="left:${p.x * 100}%;top:${p.y * 100}%"></span></div>
-        <div class="wpresets">${it.presets.map((q, i) => `<button class="wmini" data-xypre="${i}" title="Position ${esc(q.name)}">${esc(q.name)}</button>`).join('')}<button class="wmini" data-xysave title="aktuelle Position merken">＋</button></div></div>`;
+        <div class="wpresets">${it.presets.map((q, i) => `<button class="wmini" data-xypre="${i}" title="${t('Position {name}', { name: esc(q.name) })}">${esc(q.name)}</button>`).join('')}<button class="wmini" data-xysave title="${t('aktuelle Position merken')}">＋</button></div></div>`;
     }
     if (it.type === 'matrix') {
       const f = fnOf(it);
-      return `<div class="pad widget wmatrix ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('RGB-Muster', title(it, f), '<span class="state"></span>')}
+      return `<div class="pad widget wmatrix ${it.size}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head(t('RGB-Muster'), title(it, f), '<span class="state"></span>')}
         <div class="mxbar" aria-hidden="true"></div>
-        <div class="wrow"><button class="wbtn mxplay" data-mxplay>▶ Start</button><select data-mxalgo aria-label="Muster"></select></div>
+        <div class="wrow"><button class="wbtn mxplay" data-mxplay>${t('▶ Start')}</button><select data-mxalgo aria-label="${t('Muster')}"></select></div>
         <div class="mxslots"></div>
         <div class="wcolors"></div>
-        <label class="wlevel">Hell <input type="range" min="0" max="100" data-mxlevel></label></div>`;
+        <label class="wlevel">${t('Hell')} <input type="range" min="0" max="100" data-mxlevel></label></div>`;
     }
     if (it.type === 'cue') {
       const f = fnOf(it);
-      const name = it.pick ? `<select class="wcuepick" data-cuepick aria-label="Ablauf wählen">${st.show.functions.filter((x) => x.type === 'chaser' || x.type === 'sequence')
+      const name = it.pick ? `<select class="wcuepick" data-cuepick aria-label="${t('Ablauf wählen')}">${st.show.functions.filter((x) => x.type === 'chaser' || x.type === 'sequence')
         .map((x) => `<option value="${esc(x.id)}" ${x.id === f?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : title(it, f);
-      return `<div class="pad widget wcue ${it.size}${it.pick ? ' wcuehaspick' : ''}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head('Ablauf', name, it.steps ? '<button class="wmini" data-cueedit title="Schritte bearbeiten (umordnen, Notiz, entfernen)">✎</button>' : '')}
+      return `<div class="pad widget wcue ${it.size}${it.pick ? ' wcuehaspick' : ''}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head(t('Ablauf'), name, it.steps ? `<button class="wmini" data-cueedit title="${t('Schritte bearbeiten (umordnen, Notiz, entfernen)')}">✎</button>` : '')}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
-        <div class="wcuepaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> Angehalten</div>
+        <div class="wcuepaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> ${t('Angehalten')}</div>
         <div class="wcuetimer" hidden><span class="bar"><i></i></span><span class="t"></span></div>
-        ${it.steps ? '<ol class="wcuesteps" data-cuesteps aria-label="Schritte – antippen springt dorthin"></ol>' : ''}
-        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="Zurück" title="Zurück">◀</button><button class="wbtn go" data-cue="go" aria-label="Weiter"><span class="wlbl">Weiter </span>▶</button><button class="wbtn wpause" data-cue="pause" aria-label="Pause" title="Anhalten / fortsetzen">${ICON_PAUSE}</button><button class="wbtn" data-cue="stop" aria-label="Stopp" title="Stopp">■</button></div></div>`;
+        ${it.steps ? `<ol class="wcuesteps" data-cuesteps aria-label="${t('Schritte – antippen springt dorthin')}"></ol>` : ''}
+        <div class="wrow"><button class="wbtn" data-cue="back" aria-label="${t('Zurück')}" title="${t('Zurück')}">◀</button><button class="wbtn go" data-cue="go" aria-label="${t('Weiter')}"><span class="wlbl">${t('Weiter')} </span>▶</button><button class="wbtn wpause" data-cue="pause" aria-label="${t('Pause')}" title="${t('Anhalten / fortsetzen')}">${ICON_PAUSE}</button><button class="wbtn" data-cue="stop" aria-label="${t('Stopp')}" title="${t('Stopp')}">■</button></div></div>`;
     }
     if (it.type === 'tempo') {
       const names = it.fns.map((id) => fn(id)?.name).filter(Boolean);
-      return `<div class="pad widget wtempo ${it.size}" data-item="${it.id}">${head('Tempo', esc(it.label || (names.length ? names.join(', ') : 'nichts verknüpft (✎)')))}
+      return `<div class="pad widget wtempo ${it.size}" data-item="${it.id}">${head(t('Tempo'), esc(it.label || (names.length ? names.join(', ') : t('nichts verknüpft (✎)'))))}
         <div class="wbpm"><span data-bpm>${bpmOf(it)}</span> <small>BPM</small></div>
-        <div class="wrow"><button class="wbtn" data-tempo="half" title="halb so schnell">½</button><button class="wbtn" data-tempo="-" title="langsamer">−</button>
-          <button class="wbtn go wtap" data-tempo="tap" aria-label="Im Takt tippen">Tippen</button>
-          <button class="wbtn" data-tempo="+" title="schneller">+</button><button class="wbtn" data-tempo="double" title="doppelt so schnell">×2</button></div></div>`;
+        <div class="wrow"><button class="wbtn" data-tempo="half" title="${t('halb so schnell')}">½</button><button class="wbtn" data-tempo="-" title="${t('langsamer')}">−</button>
+          <button class="wbtn go wtap" data-tempo="tap" aria-label="${t('Im Takt tippen')}">${t('Tippen')}</button>
+          <button class="wbtn" data-tempo="+" title="${t('schneller')}">+</button><button class="wbtn" data-tempo="double" title="${t('doppelt so schnell')}">×2</button></div></div>`;
     }
     if (it.type === 'action') {
       const bo = it.mode === 'blackout';
-      return `<div class="pad widget waction ${bo ? 'blackout' : 'stopall'} ${it.size}" data-item="${it.id}">${head(bo ? 'Blackout' : 'Alles aus', esc(it.label || (bo ? 'Blackout' : 'Alles aus')))}
+      return `<div class="pad widget waction ${bo ? 'blackout' : 'stopall'} ${it.size}" data-item="${it.id}">${head(bo ? t('Blackout') : t('Alles aus'), esc(it.label || (bo ? t('Blackout') : t('Alles aus'))))}
         <span class="state"></span></div>`;
     }
     if (it.type === 'master' || it.type === 'submaster') {
       const m = it.type === 'master';
-      return `<div class="pad widget wslider ${it.size}" data-item="${it.id}">${head(m ? 'Master' : 'Submaster', esc(it.label || (m ? 'Master' : 'diese Seite')))}
-        <input type="range" class="wvslider" min="0" max="100" value="${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)}" data-wslider aria-label="${m ? 'Master' : 'Submaster'}">
+      return `<div class="pad widget wslider ${it.size}" data-item="${it.id}">${head(m ? t('Master') : t('Submaster'), esc(it.label || (m ? t('Master') : t('diese Seite'))))}
+        <input type="range" class="wvslider" min="0" max="100" value="${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)}" data-wslider aria-label="${m ? t('Master') : t('Submaster')}">
         <span class="wval">${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)} %</span></div>`;
     }
     if (it.type === 'stage') return `<div class="pad widget wstage ${it.size}" data-item="${it.id}"><div class="wstagehost" data-stagehost></div></div>`;
     if (it.type === 'audio') {
-      return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head('Licht nach Musik', esc(it.label || ''))}
+      return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head(t('Licht nach Musik'), esc(it.label || ''))}
         <div class="wmeters">${Array.from({ length: 5 }, (_, i) => `<i data-wm="${i}"></i>`).join('')}</div>
-        <button class="wbtn" data-audio>an/aus</button></div>`;
+        <button class="wbtn" data-audio>${t('an/aus')}</button></div>`;
     }
     if (it.type === 'clock') {
-      const name = { time: 'Uhr', stopwatch: 'Stoppuhr', countdown: 'Countdown' }[it.mode];
-      const ctl = it.mode === 'time' ? '' : '<div class="wrow"><button class="wbtn" data-clk="toggle" aria-label="Start/Pause" title="Start/Pause">▶</button><button class="wbtn" data-clk="reset" aria-label="Zurücksetzen" title="Zurücksetzen">↺</button></div>';
+      const name = { time: t('Uhr'), stopwatch: t('Stoppuhr'), countdown: t('Countdown') }[it.mode];
+      const ctl = it.mode === 'time' ? '' : `<div class="wrow"><button class="wbtn" data-clk="toggle" aria-label="${t('Start/Pause')}" title="${t('Start/Pause')}">▶</button><button class="wbtn" data-clk="reset" aria-label="${t('Zurücksetzen')}" title="${t('Zurücksetzen')}">↺</button></div>`;
       return `<div class="pad widget wclock ${it.size}" data-item="${it.id}">${head(name, esc(it.label || ''))}<div class="wtime">–</div>${ctl}</div>`;
     }
     return '';
@@ -281,7 +282,7 @@ export function mountWidgets(ctx) {
       if (it.type === 'matrix') {
         const f = fnOf(it); if (!f) continue;
         const on = !!st.running[f.qlcFid];
-        el.classList.toggle('on', on); el.querySelector('[data-mxplay]').textContent = on ? '■ Stopp' : '▶ Start';
+        el.classList.toggle('on', on); el.querySelector('[data-mxplay]').textContent = on ? t('■ Stopp') : t('▶ Start');
         const m = matrixCache.get(f.qlcFid);
         if (!m) { loadMatrix(f.qlcFid).then((x) => { if (x) update(); }); } else renderMxColors(it, el, m, on);
         const lv = el.querySelector('[data-mxlevel]'); if (document.activeElement !== lv) lv.value = Math.round((st.intensity[f.qlcFid] ?? 1) * 100);
@@ -294,9 +295,9 @@ export function mountWidgets(ctx) {
         if (!c) { loadCue(f.qlcFid).then(() => update()); continue; }
         const cur = c.running && c.step >= 0 ? c.steps?.[c.step] : null;
         const nxt = c.steps?.[c.running ? (c.step + 1) % Math.max(1, c.count) : 0];
-        el.querySelector('.wcuenow').textContent = cur ? `${c.step + 1}. ${cur.name}${cur.note ? ' – ' + cur.note : ''}` : 'noch nicht gestartet';
-        el.querySelector('.wcuenext').textContent = nxt ? `als Nächstes: ${nxt.name}` : '';
-        { const g = el.querySelector('[data-cue="go"]'), t = c.running ? 'Weiter' : 'Start'; if (g.dataset.t !== t) { g.dataset.t = t; g.innerHTML = `<span class="wlbl">${t} </span>▶`; g.setAttribute('aria-label', t); } }
+        el.querySelector('.wcuenow').textContent = cur ? `${c.step + 1}. ${cur.name}${cur.note ? ' – ' + cur.note : ''}` : t('noch nicht gestartet');
+        el.querySelector('.wcuenext').textContent = nxt ? t('als Nächstes: {name}', { name: nxt.name }) : '';
+        { const g = el.querySelector('[data-cue="go"]'), lbl = c.running ? t('Weiter') : t('Start'); if (g.dataset.t !== lbl) { g.dataset.t = lbl; g.innerHTML = `<span class="wlbl">${lbl} </span>▶`; g.setAttribute('aria-label', lbl); } }
         el.classList.toggle('on', !!c.running);
         trackCue({ ...c, id: f.qlcFid }); tickCue(el, { ...c, id: f.qlcFid });
         // Schrittliste: nur bei Änderung neu zeichnen (sonst springt die Liste beim Durchscrollen), aktuellen Schritt sichtbar halten
@@ -310,9 +311,9 @@ export function mountWidgets(ctx) {
             list.dataset.sig = sig;
             const n = (c.steps || []).length;
             list.innerHTML = (c.steps || []).map((x, i) => editing
-              ? `<li class="ed ${i === curIdx ? 'cur' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b><input data-cuenote="${i}" value="${esc(x.note || '')}" placeholder="Notiz" maxlength="200" aria-label="Notiz Schritt ${i + 1}"></span>
-                <span class="cueedbtns"><button class="wbtn" data-cuemv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="Schritt ${i + 1} nach oben">▲</button><button class="wbtn" data-cuemv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="Schritt ${i + 1} nach unten">▼</button><button class="wbtn" data-cuerm="${i}" aria-label="Schritt ${i + 1} entfernen">✕</button></span></li>`
-              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || '(leer)')}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${i === nextIdx && c.running && i < n - 1 ? '<button class="wbtn wskip" data-cueskip title="Diesen Schritt überspringen">' + ICON_SKIP + '</button>' : ''}</li>`).join('');
+              ? `<li class="ed ${i === curIdx ? 'cur' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || t('(leer)'))}</b><input data-cuenote="${i}" value="${esc(x.note || '')}" placeholder="${t('Notiz')}" maxlength="200" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}"></span>
+                <span class="cueedbtns"><button class="wbtn" data-cuemv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${t('Schritt {n} nach oben', { n: i + 1 })}">▲</button><button class="wbtn" data-cuemv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${t('Schritt {n} nach unten', { n: i + 1 })}">▼</button><button class="wbtn" data-cuerm="${i}" aria-label="${t('Schritt {n} entfernen', { n: i + 1 })}">✕</button></span></li>`
+              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || t('(leer)'))}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${i === nextIdx && c.running && i < n - 1 ? `<button class="wbtn wskip" data-cueskip title="${t('Diesen Schritt überspringen')}">` + ICON_SKIP + '</button>' : ''}</li>`).join('');
             const li = list.querySelector('li.cur') || list.querySelector('li.next');
             if (li && (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = Math.max(0, li.offsetTop - list.clientHeight / 3);
             // nächster Schritt (mit „Überspringen“) ganz sichtbar – auf kleinen Bildschirmen (Pi) wichtiger als Platz über dem aktuellen
@@ -346,14 +347,14 @@ export function mountWidgets(ctx) {
     if (el.dataset.mxsig === sig) return;
     el.dataset.mxsig = sig;
     el.querySelector('.mxslots').innerHTML = n > 1 ? Array.from({ length: n }, (_, i) => `<button type="button" class="mxslot ${i === slot ? 'on' : ''}" data-mxslot="${i}"
-        title="Farbe ${i + 1} wählen">${i + 1}<i style="--c:${cols[i] || 'transparent'}" class="${cols[i] ? '' : 'none'}"></i>${i > 0 && i === slot && cols[i] ? '<b data-mxclear title="Farbe entfernen">✕</b>' : ''}</button>`).join('') : '';
+        title="${t('Farbe {n} wählen', { n: i + 1 })}">${i + 1}<i style="--c:${cols[i] || 'transparent'}" class="${cols[i] ? '' : 'none'}"></i>${i > 0 && i === slot && cols[i] ? `<b data-mxclear title="${t('Farbe entfernen')}">✕</b>` : ''}</button>`).join('') : '';
     const cur = norm(cols[slot]);
     const sw = (c, extra = '', label = '') => `<button type="button" class="wsw ${extra} ${norm(c) === cur ? 'sel' : ''}" data-mxcolor="${c}" style="--c:${c}" title="${esc(label || c)}"></button>`;
     el.querySelector('.wcolors').innerHTML = n === 0
-      ? '<span class="muted small mxfixed">Dieses Muster bringt seine Farben selbst mit (z. B. Regenbogen).</span>'
-      : COLORS.map((c) => sw(c)).join('') + colorPals.map((p) => sw(p.color, 'pal', `Palette „${p.name}“`)).join('')
-        + (cur && !COLORS.includes(cur) && !colorPals.some((p) => p.color === cur) ? sw(cur, 'own', 'eigene Farbe') : '')
-        + `<label class="wsw custom" title="Eigene Farbe wählen">+<input type="color" data-pop data-mxcustom value="${cur || '#ff0000'}"></label>`;
+      ? `<span class="muted small mxfixed">${t('Dieses Muster bringt seine Farben selbst mit (z. B. Regenbogen).')}</span>`
+      : COLORS.map((c) => sw(c)).join('') + colorPals.map((p) => sw(p.color, 'pal', t('Palette „{name}“', { name: p.name }))).join('')
+        + (cur && !COLORS.includes(cur) && !colorPals.some((p) => p.color === cur) ? sw(cur, 'own', t('eigene Farbe')) : '')
+        + `<label class="wsw custom" title="${t('Eigene Farbe wählen')}">+<input type="color" data-pop data-mxcustom value="${cur || '#ff0000'}"></label>`;
   }
   async function setMxColor(it, f, c) {
     const m = matrixCache.get(f.qlcFid) || await loadMatrix(f.qlcFid);
@@ -373,7 +374,7 @@ export function mountWidgets(ctx) {
   function tickClock(it, el) {
     const c = clocks.get(it.id) || { acc: 0, start: 0, running: false };
     let txt;
-    if (it.mode === 'time') txt = new Date().toLocaleTimeString('de-DE');
+    if (it.mode === 'time') txt = new Date().toLocaleTimeString(locale());
     else {
       const ms = c.acc + (c.running ? Date.now() - c.start : 0);
       txt = it.mode === 'stopwatch' ? fmt(ms) : fmt(it.minutes * 60000 - ms);
@@ -415,7 +416,7 @@ export function mountWidgets(ctx) {
     el.classList.toggle('cuepaused', paused);
     const badge = el.querySelector('.wcuepaused'); if (badge) badge.hidden = !paused;
     const pb = el.querySelector('.wpause');
-    if (pb) { pb.innerHTML = paused ? '▶' : ICON_PAUSE; pb.disabled = !c?.running; pb.classList.toggle('paused', paused); pb.setAttribute('aria-label', paused ? 'Fortsetzen' : 'Pause'); }
+    if (pb) { pb.innerHTML = paused ? '▶' : ICON_PAUSE; pb.disabled = !c?.running; pb.classList.toggle('paused', paused); pb.setAttribute('aria-label', paused ? t('Fortsetzen') : t('Pause')); }
     box.hidden = left === null; if (left === null) return;
     const total = (Number(step.fadeIn) || 0) + Number(step.hold);
     box.querySelector('.bar i').style.width = (total > 0 ? Math.max(0, Math.min(100, (left / total) * 100)) : 0) + '%';
@@ -442,10 +443,10 @@ export function mountWidgets(ctx) {
   /** Übergang der Solo-Gruppe: eigener Wert, sonst „Überblenden“ der Seite, sonst wie in der Szene eingestellt */
   const soloFade = (it) => (Number.isFinite(it.fade) ? it.fade : (Number.isFinite(ctx.pageOpts?.()?.fade) ? ctx.pageOpts().fade / 1000 : undefined));
   async function pointerdown(e, el, it) {
-    const t = e.target;
+    const tg = e.target;
     try {
       if (it.type === 'solo') {
-        const b = t.closest('[data-solo]'); if (!b || !need()) return;
+        const b = tg.closest('[data-solo]'); if (!b || !need()) return;
         const f = fn(b.dataset.solo); if (!f) return;
         const fade = soloFade(it);
         if (st.running[f.qlcFid]) { await start(f, false, fade); update(); return; }
@@ -454,97 +455,97 @@ export function mountWidgets(ctx) {
         update(); return;
       }
       if (it.type === 'xy') {
-        if (t.closest('[data-xyrel]')) { if (need()) { await api.call('engine.override.clear', { key: 'xy-' + it.id }); } return; }
-        const pre = t.closest('[data-xypre]');
-        if (pre) { if (!need()) return; const q = it.presets[Number(pre.dataset.xypre)]; if (q) xyGoto(it, t.closest('.widget'), q.x, q.y); return; }
-        if (t.closest('[data-xysave]')) {
+        if (tg.closest('[data-xyrel]')) { if (need()) { await api.call('engine.override.clear', { key: 'xy-' + it.id }); } return; }
+        const pre = tg.closest('[data-xypre]');
+        if (pre) { if (!need()) return; const q = it.presets[Number(pre.dataset.xypre)]; if (q) xyGoto(it, tg.closest('.widget'), q.x, q.y); return; }
+        if (tg.closest('[data-xysave]')) {
           if (!need()) return;
-          const p = xyPos.get(it.id); if (!p) { banner('Erst im Feld eine Position wählen, dann „＋“.', 'bad'); return; }
-          if (it.presets.length >= 12) { banner('Höchstens 12 Positionen – im Bearbeiten-Dialog löschen.', 'bad'); return; }
+          const p = xyPos.get(it.id); if (!p) { banner(t('Erst im Feld eine Position wählen, dann „＋“.'), 'bad'); return; }
+          if (it.presets.length >= 12) { banner(t('Höchstens 12 Positionen – im Bearbeiten-Dialog löschen.'), 'bad'); return; }
           it.presets.push({ name: 'P' + (it.presets.length + 1), x: p.x, y: p.y }); ctx.saveLayouts(); ctx.buildPads(); return;
         }
-        const area = t.closest('.xyarea'); if (!area || !need()) return;
+        const area = tg.closest('.xyarea'); if (!area || !need()) return;
         xyDrag = { it, area }; area.setPointerCapture?.(e.pointerId); xyMove(e); ctx.wake?.(); return;
       }
       if (it.type === 'matrix') {
         const f = fnOf(it); if (!f || !need()) return;
-        if (t.closest('[data-mxplay]')) { await start(f, !st.running[f.qlcFid]); update(); return; }
-        if (t.closest('[data-mxclear]')) {   // optionale Farbe (2, 3 …) entfernen
+        if (tg.closest('[data-mxplay]')) { await start(f, !st.running[f.qlcFid]); update(); return; }
+        if (tg.closest('[data-mxclear]')) {   // optionale Farbe (2, 3 …) entfernen
           const m = matrixCache.get(f.qlcFid); const slot = mxSlot.get(it.id) ?? 0;
           const cols = Array.from({ length: m.acceptColors }, (_, i) => (i === slot ? null : m.colors[i] ?? null));
           matrixCache.set(f.qlcFid, await api.call('matrix.update', { id: f.qlcFid, colors: cols })); update(); return;
         }
-        const sl = t.closest('[data-mxslot]');
+        const sl = tg.closest('[data-mxslot]');
         if (sl) { mxSlot.set(it.id, Number(sl.dataset.mxslot)); update(); return; }
-        const c = t.closest('[data-mxcolor]')?.dataset.mxcolor;
+        const c = tg.closest('[data-mxcolor]')?.dataset.mxcolor;
         if (c) { rememberColor(c); await setMxColor(it, f, c); }   // nur die gewählte Farbe (1, 2, …) – die anderen bleiben
         return;
       }
       if (it.type === 'cue') {
         const f0 = fnOf(it);
-        if (t.closest('[data-cuenote]')) return;   // Notiz tippen, nicht springen
-        if (t.closest('[data-cueedit]')) {
+        if (tg.closest('[data-cuenote]')) return;   // Notiz tippen, nicht springen
+        if (tg.closest('[data-cueedit]')) {
           if (!ctx.canSetup?.()) { ctx.askLogin(); return; }
           if (cueEditing.has(it.id)) cueEditing.delete(it.id); else cueEditing.add(it.id);
           update(); return;
         }
-        const mv = t.closest('[data-cuemv]'), rm = t.closest('[data-cuerm]');
+        const mv = tg.closest('[data-cuemv]'), rm = tg.closest('[data-cuerm]');
         if ((mv || rm) && f0) {
           const c = cueCache.get(f0.qlcFid); if (!c?.steps) return;
           const steps = c.steps.map((x) => ({ function: x.function, note: x.note || '', fadeIn: x.fadeIn, fadeOut: x.fadeOut, hold: x.hold >= 4294967294 ? null : x.hold }));
           if (mv) { const [i, d] = mv.dataset.cuemv.split(':').map(Number); const j = i + d; if (j < 0 || j >= steps.length) return; [steps[i], steps[j]] = [steps[j], steps[i]]; }
-          else { if (steps.length <= 1) { banner('Ein Ablauf braucht mindestens einen Schritt.', 'bad'); return; } steps.splice(Number(rm.dataset.cuerm), 1); }
+          else { if (steps.length <= 1) { banner(t('Ein Ablauf braucht mindestens einen Schritt.'), 'bad'); return; } steps.splice(Number(rm.dataset.cuerm), 1); }
           try { await api.call('chaser.steps.set', { id: f0.qlcFid, steps }); await loadCue(f0.qlcFid); update(); } catch (err) { banner(err.message, 'bad'); }
           return;
         }
-        if (t.closest('[data-cueskip]') && f0) {   // nächsten Schritt überspringen
+        if (tg.closest('[data-cueskip]') && f0) {   // nächsten Schritt überspringen
           if (!need()) return;
           const c = cueCache.get(f0.qlcFid); if (!c?.running) return;
           const r = await api.call('cue.goto', { id: f0.qlcFid, step: Math.min(c.count - 1, c.step + 2) });
           if (r) cueCache.set(f0.qlcFid, { ...c, ...r });
           await loadCue(f0.qlcFid); update(); return;
         }
-        const li = t.closest('[data-cuestep]');
+        const li = tg.closest('[data-cuestep]');
         if (li && f0) {   // Schritt angetippt: dorthin springen (startet den Ablauf, falls er noch nicht läuft)
           if (!need()) return;
           const c = await api.call('cue.goto', { id: f0.qlcFid, step: Number(li.dataset.cuestep) });
           if (c) { const old = cueCache.get(f0.qlcFid); cueCache.set(f0.qlcFid, { ...(old || {}), ...c }); }
           await loadCue(f0.qlcFid); update(); return;
         }
-        const a = t.closest('[data-cue]')?.dataset.cue; const f = fnOf(it); if (!a || !f || !need()) return;
+        const a = tg.closest('[data-cue]')?.dataset.cue; const f = fnOf(it); if (!a || !f || !need()) return;
         // Pause: ausdrücklich anhalten bzw. fortsetzen (nach dem angezeigten Zustand) statt umschalten – ein doppelter Tipp schaltet nicht hin und her
         const c = await api.call('cue.' + a, { id: f.qlcFid, ...(a === 'pause' ? { on: !cueCache.get(f.qlcFid)?.paused } : {}) });
         if (c) { const old = cueCache.get(f.qlcFid); cueCache.set(f.qlcFid, { ...(old || {}), ...c }); }
         await loadCue(f.qlcFid); update(); return;
       }
       if (it.type === 'tempo') {
-        const a = t.closest('[data-tempo]')?.dataset.tempo; if (!a || !need()) return;
+        const a = tg.closest('[data-tempo]')?.dataset.tempo; if (!a || !need()) return;
         let bpm = bpmOf(it);
         if (a === 'tap') {
           // Mittel der letzten Abstände; nach 2 s Pause neu anfangen
           const now = performance.now(); const l = (taps.get(it.id) || []).filter((x) => now - x < 2000 * 4);
           if (l.length && now - l[l.length - 1] > 2000) l.length = 0;
           l.push(now); taps.set(it.id, l.slice(-5));
-          if (l.length < 2) { const w = t.closest('.widget'); w.classList.add('tapping'); clearTimeout(w._tt); w._tt = setTimeout(() => w.classList.remove('tapping'), 300); return; }
+          if (l.length < 2) { const w = tg.closest('.widget'); w.classList.add('tapping'); clearTimeout(w._tt); w._tt = setTimeout(() => w.classList.remove('tapping'), 300); return; }
           const d = (l[l.length - 1] - l[Math.max(0, l.length - 5)]) / (Math.min(l.length, 5) - 1);
           bpm = 60000 / d;
         } else if (a === '+') bpm += 1; else if (a === '-') bpm -= 1; else if (a === 'half') bpm /= 2; else if (a === 'double') bpm *= 2;
         bpm = Math.round(Math.max(5, Math.min(1200, bpm)) * 10) / 10;
         setLive(it, bpm);
-        const el = t.closest('.widget'); el.querySelector('[data-bpm]').textContent = bpm;
+        const el = tg.closest('.widget'); el.querySelector('[data-bpm]').textContent = bpm;
         el.classList.add('tapping'); clearTimeout(el._tt); el._tt = setTimeout(() => el.classList.remove('tapping'), 300);
         await applyTempo(it);
         return;
       }
       if (it.type === 'action') { if (!need()) return; await runAction(it); return; }
       if (it.type === 'audio') {
-        if (!t.closest('[data-audio]') || !need()) return;
-        if (!audioCfg?.bars?.length) { banner('Noch keine Regeln – unter Einrichten › Audio & Video › Licht nach Musik anlegen.', 'bad'); return; }
+        if (!tg.closest('[data-audio]') || !need()) return;
+        if (!audioCfg?.bars?.length) { banner(t('Noch keine Regeln – unter Einrichten › Audio & Video › Licht nach Musik anlegen.'), 'bad'); return; }
         await api.call('project.extra.set', { key: 'audioTriggers', value: { ...audioCfg, enabled: !audioCfg.enabled } });
         return;
       }
       if (it.type === 'clock') {
-        const a = t.closest('[data-clk]')?.dataset.clk; if (!a) return;
+        const a = tg.closest('[data-clk]')?.dataset.clk; if (!a) return;
         const c = clocks.get(it.id) || { acc: 0, start: 0, running: false };
         if (a === 'toggle') { if (c.running) { c.acc += Date.now() - c.start; c.running = false; } else { c.start = Date.now(); c.running = true; } }
         if (a === 'reset') { c.acc = 0; c.start = Date.now(); }
@@ -555,7 +556,7 @@ export function mountWidgets(ctx) {
   // Tempo an QLC+ senden (Schrittzeit = ein Schlag), Layout verzögert speichern
   async function applyTempo(it) {
     const ids = it.fns.map((id) => fn(id)?.qlcFid).filter((x) => Number.isInteger(x));
-    if (!ids.length) { banner('Mit dem Tempo ist nichts verknüpft (✎ Bearbeiten).', 'bad'); return; }
+    if (!ids.length) { banner(t('Mit dem Tempo ist nichts verknüpft (✎ Bearbeiten).'), 'bad'); return; }
     await api.call('function.tempo.set', { ids, ms: Math.round(60000 / bpmOf(it)) });
   }
   // Ablauf-Element: anderen Ablauf gewählt (nur dieses Gerät, das Layout bleibt) – neu zeichnen und Stand holen
@@ -609,7 +610,7 @@ export function mountWidgets(ctx) {
     setLive(it, v);   // Live-Wert (nicht im Layout)
     const ids = new Set();
     for (const x of ctx.curPage()?.items || []) for (const id of [x.fn, ...(x.fns || [])]) { const f = id && fn(id); if (f) ids.add(f.qlcFid); }
-    for (const q of ids) { st.intensity[q] = v / 100; api.call('function.intensity.set', { id: q, value: v / 100 }).catch((e) => { banner('Submaster: ' + e.message, 'bad'); ctx.resync?.(); }); }
+    for (const q of ids) { st.intensity[q] = v / 100; api.call('function.intensity.set', { id: q, value: v / 100 }).catch((e) => { banner(t('Submaster: {error}', { error: e.message }), 'bad'); ctx.resync?.(); }); }
   }
   function xyGoto(it, el, x, y) {
     const area = el.querySelector('.xyarea'); const r = area.getBoundingClientRect();
@@ -655,7 +656,7 @@ export function mountWidgets(ctx) {
         if (c.role === 'panFine' || c.role === 'tiltFine') values.push({ fixture: f.qlcId, channel: ch, value: w & 255 });
       });
     }
-    if (!values.length) { banner('Im XY-Feld sind keine Lampen mit Pan/Tilt gewählt (✎ Bearbeiten).', 'bad'); xyDrag = null; return; }
+    if (!values.length) { banner(t('Im XY-Feld sind keine Lampen mit Pan/Tilt gewählt (✎ Bearbeiten).'), 'bad'); xyDrag = null; return; }
     const key = 'xy-' + xyDrag.it.id;
     clearTimeout(xySend.timer);
     const go = () => { xySend.last = performance.now(); api.call('engine.override.set', { key, values }).catch((err) => banner(err.message, 'bad')); };
@@ -684,33 +685,33 @@ export function mountWidgets(ctx) {
     const opt = (types) => optionsByFolder(sortedFor('steps', st.show.functions.filter((f) => types.includes(f.type))),
       { folder: (f) => folderOf(f, st.fnList), value: (f) => f.id, label: (f) => f.name, selected: (f) => f.id === it.fn });   /* Ordner als Überschrift */
     const checks = (list, sel, attr) => list.map((x) => `<label><input type="checkbox" ${attr} value="${esc(x.id)}" ${sel.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('');
-    let body = `<label>Beschriftung <input data-wf="label" value="${esc(it.label)}" maxlength="40"></label>
-      <label>Größe <select data-wf="size">${[['s', 'normal'], ['w', 'breit'], ['t', 'hoch'], ['b', 'groß']].map(([k, v]) => `<option value="${k}" ${it.size === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
-    if (it.type === 'solo') { soloDraft = [...it.fns]; body += `<p class="small muted">Szenen, Chaser oder Effekte – immer nur eine davon an. Reihenfolge mit ▲▼ ändern.</p>
+    let body = `<label>${t('Beschriftung')} <input data-wf="label" value="${esc(it.label)}" maxlength="40"></label>
+      <label>${t('Größe')} <select data-wf="size">${[['s', t('normal')], ['w', t('breit')], ['t', t('hoch')], ['b', t('groß')]].map(([k, v]) => `<option value="${k}" ${it.size === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
+    if (it.type === 'solo') { soloDraft = [...it.fns]; body += `<p class="small muted">${t('Szenen, Chaser oder Effekte – immer nur eine davon an. Reihenfolge mit ▲▼ ändern.')}</p>
       <ol class="solist" data-solist></ol>
-      <div class="row"><select data-soloadd aria-label="Szene hinzufügen"></select><button type="button" data-soloadd-go>＋ hinzufügen</button></div>
-      <label>Übergang (s) <input type="number" data-wf="fade" min="0" max="60" step="0.5" value="${Number.isFinite(it.fade) ? it.fade : ''}" placeholder="wie die Seite / Szene" class="tiny"></label>
-      <div class="row fadepre">${[0, 1, 2, 3, 5].map((v) => `<button type="button" data-fadepre="${v}">${v ? v + ' s' : 'hart'}</button>`).join('')}<button type="button" data-fadepre="">Standard</button></div>
-      <p class="small muted">Beim Umschalten blendet die neue Szene in dieser Zeit ein und die bisherige gleichzeitig aus. Leer = „Überblenden“ der Seite bzw. die Zeiten der Szene.</p>`; }
-    if (it.type === 'xy') body += `<p class="small muted">Lampen mit Pan/Tilt:</p><div class="pick">${checks(st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'pan' || c.role === 'tilt')), it.fixtures, 'data-wfx')}</div>
-      <p class="small muted">oder Gruppen:</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
-    if (it.type === 'matrix') body += `<label>RGB-Muster <select data-wf="fn">${opt(['matrix']) || '<option value="">(keins im Projekt – erst unter Einrichten anlegen)</option>'}</select></label>`;
-    if (it.type === 'stage') body += `<label>Ansicht <select data-wf="view"><option value="3d" ${it.view !== 'plan' ? 'selected' : ''}>3D</option><option value="plan" ${it.view === 'plan' ? 'selected' : ''}>Grundriss (2D, von oben)</option></select></label>
-      <p class="small muted">Der Blickwinkel beim Öffnen lässt sich unter <b>Raum</b> mit „⌂ Als Start-Blickwinkel“ festlegen.</p>`;
-    if (it.type === 'cue') body += `<label>Ablauf <select data-wf="fn">${opt(['chaser', 'sequence']) || '<option value="">(keiner im Projekt)</option>'}</select></label>
-      <label class="chk"><input type="checkbox" data-wsteps ${it.steps ? 'checked' : ''}> Schritte anzeigen – zum Durchscrollen, Antippen springt zum Schritt</label>
-      <label class="chk"><input type="checkbox" data-wpick ${it.pick ? 'checked' : ''}> Ablauf per Auswahl wechseln – oben im Element ein Dropdown mit allen Abläufen (jedes Gerät merkt sich seine Wahl)</label>`;
-    if (it.type === 'tempo') body += `<p class="small muted">Abläufe, RGB-Muster und Bewegungen, die im Takt laufen sollen (ein Schritt = ein Schlag, eine Bewegung = 4 Schläge; Schritte „bis Weiter“ bleiben):</p>
+      <div class="row"><select data-soloadd aria-label="${t('Szene hinzufügen')}"></select><button type="button" data-soloadd-go>${t('＋ hinzufügen')}</button></div>
+      <label>${t('Übergang (s)')} <input type="number" data-wf="fade" min="0" max="60" step="0.5" value="${Number.isFinite(it.fade) ? it.fade : ''}" placeholder="${t('wie die Seite / Szene')}" class="tiny"></label>
+      <div class="row fadepre">${[0, 1, 2, 3, 5].map((v) => `<button type="button" data-fadepre="${v}">${v ? v + ' s' : t('hart')}</button>`).join('')}<button type="button" data-fadepre="">${t('Standard')}</button></div>
+      <p class="small muted">${t('Beim Umschalten blendet die neue Szene in dieser Zeit ein und die bisherige gleichzeitig aus. Leer = „Überblenden“ der Seite bzw. die Zeiten der Szene.')}</p>`; }
+    if (it.type === 'xy') body += `<p class="small muted">${t('Lampen mit Pan/Tilt:')}</p><div class="pick">${checks(st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'pan' || c.role === 'tilt')), it.fixtures, 'data-wfx')}</div>
+      <p class="small muted">${t('oder Gruppen:')}</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
+    if (it.type === 'matrix') body += `<label>${t('RGB-Muster')} <select data-wf="fn">${opt(['matrix']) || `<option value="">${t('(keins im Projekt – erst unter Einrichten anlegen)')}</option>`}</select></label>`;
+    if (it.type === 'stage') body += `<label>${t('Ansicht')} <select data-wf="view"><option value="3d" ${it.view !== 'plan' ? 'selected' : ''}>3D</option><option value="plan" ${it.view === 'plan' ? 'selected' : ''}>${t('Grundriss (2D, von oben)')}</option></select></label>
+      <p class="small muted">${t('Der Blickwinkel beim Öffnen lässt sich unter <b>Raum</b> mit „⌂ Als Start-Blickwinkel“ festlegen.')}</p>`;
+    if (it.type === 'cue') body += `<label>${t('Ablauf')} <select data-wf="fn">${opt(['chaser', 'sequence']) || `<option value="">${t('(keiner im Projekt)')}</option>`}</select></label>
+      <label class="chk"><input type="checkbox" data-wsteps ${it.steps ? 'checked' : ''}> ${t('Schritte anzeigen – zum Durchscrollen, Antippen springt zum Schritt')}</label>
+      <label class="chk"><input type="checkbox" data-wpick ${it.pick ? 'checked' : ''}> ${t('Ablauf per Auswahl wechseln – oben im Element ein Dropdown mit allen Abläufen (jedes Gerät merkt sich seine Wahl)')}</label>`;
+    if (it.type === 'tempo') body += `<p class="small muted">${t('Abläufe, RGB-Muster und Bewegungen, die im Takt laufen sollen (ein Schritt = ein Schlag, eine Bewegung = 4 Schläge; Schritte „bis Weiter“ bleiben):')}</p>
       <div class="pick">${checks(st.show.functions.filter((f) => TEMPO_TYPES.includes(f.type)), it.fns, 'data-wfns')}</div>
       <label>BPM <input type="number" data-wf="bpm" min="5" max="1200" step="0.1" value="${it.bpm}"></label>`;
-    if (it.type === 'action') body += `<label>Knopf <select data-wf="mode"><option value="blackout" ${it.mode === 'blackout' ? 'selected' : ''}>Blackout (an/aus)</option>
-      <option value="stopall" ${it.mode === 'stopall' ? 'selected' : ''}>Alles aus</option></select></label>`;
-    if (it.type === 'xy' && it.presets.length) body += `<p class="small muted">Gemerkte Positionen (Haken weg = löschen):</p><div class="pick">${it.presets.map((q, i) =>
+    if (it.type === 'action') body += `<label>${t('Knopf')} <select data-wf="mode"><option value="blackout" ${it.mode === 'blackout' ? 'selected' : ''}>${t('Blackout (an/aus)')}</option>
+      <option value="stopall" ${it.mode === 'stopall' ? 'selected' : ''}>${t('Alles aus')}</option></select></label>`;
+    if (it.type === 'xy' && it.presets.length) body += `<p class="small muted">${t('Gemerkte Positionen (Haken weg = löschen):')}</p><div class="pick">${it.presets.map((q, i) =>
       `<label><input type="checkbox" data-wpre="${i}" checked> <input class="tiny" data-wprename="${i}" value="${esc(q.name)}" maxlength="12"></label>`).join('')}</div>`;
-    if (it.type === 'submaster') body += '<p class="small muted">Dimmt alle Funktionen auf dieser Seite gemeinsam (Knöpfe, Fader, Muster, Abläufe).</p>';
-    if (it.type === 'audio') body += '<p class="small muted">Schaltet „Licht nach Musik“ an und aus und zeigt die Pegel. Die Regeln (welches Band welche Szene startet) stehen unter Einrichten › Audio &amp; Video.</p>';
-    if (it.type === 'clock') body += `<label>Art <select data-wf="mode">${[['time', 'Uhrzeit'], ['stopwatch', 'Stoppuhr'], ['countdown', 'Countdown']].map(([k, v]) => `<option value="${k}" ${it.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
-      <label>Countdown-Minuten <input type="number" data-wf="minutes" min="1" max="600" value="${it.minutes}"></label>`;
+    if (it.type === 'submaster') body += `<p class="small muted">${t('Dimmt alle Funktionen auf dieser Seite gemeinsam (Knöpfe, Fader, Muster, Abläufe).')}</p>`;
+    if (it.type === 'audio') body += `<p class="small muted">${t('Schaltet „Licht nach Musik“ an und aus und zeigt die Pegel. Die Regeln (welches Band welche Szene startet) stehen unter Einrichten › Audio &amp; Video.')}</p>`;
+    if (it.type === 'clock') body += `<label>${t('Art')} <select data-wf="mode">${[['time', t('Uhrzeit')], ['stopwatch', t('Stoppuhr')], ['countdown', t('Countdown')]].map(([k, v]) => `<option value="${k}" ${it.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
+      <label>${t('Countdown-Minuten')} <input type="number" data-wf="minutes" min="1" max="600" value="${it.minutes}"></label>`;
     $('#wdTitle').textContent = WIDGET_TYPES[it.type].label;
     $('#wdBody').innerHTML = body;
     if (it.type === 'solo') renderSolo();
@@ -742,11 +743,11 @@ export function mountWidgets(ctx) {
   let soloDraft = [];
   function renderSolo() {
     const box = $('#wdBody');
-    box.querySelector('[data-solist]').innerHTML = soloDraft.map((id, i) => { const f = fn(id); return `<li data-i="${i}"><span>${esc(f?.name || '(gelöscht)')}</span>
-      <button type="button" data-solo-mv="-1" title="nach oben" ${i ? '' : 'disabled'}>▲</button><button type="button" data-solo-mv="1" title="nach unten" ${i < soloDraft.length - 1 ? '' : 'disabled'}>▼</button>
-      <button type="button" data-solo-rm class="danger" title="entfernen">✕</button></li>`; }).join('') || '<li class="muted">Noch keine – unten hinzufügen.</li>';
+    box.querySelector('[data-solist]').innerHTML = soloDraft.map((id, i) => { const f = fn(id); return `<li data-i="${i}"><span>${esc(f?.name || t('(gelöscht)'))}</span>
+      <button type="button" data-solo-mv="-1" title="${t('nach oben')}" ${i ? '' : 'disabled'}>▲</button><button type="button" data-solo-mv="1" title="${t('nach unten')}" ${i < soloDraft.length - 1 ? '' : 'disabled'}>▼</button>
+      <button type="button" data-solo-rm class="danger" title="${t('entfernen')}">✕</button></li>`; }).join('') || `<li class="muted">${t('Noch keine – unten hinzufügen.')}</li>`;
     const free = st.show.functions.filter((f) => !soloDraft.includes(f.id));
-    box.querySelector('[data-soloadd]').innerHTML = free.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('') || '<option value="">(alle schon drin)</option>';
+    box.querySelector('[data-soloadd]').innerHTML = free.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('') || `<option value="">${t('(alle schon drin)')}</option>`;
   }
   $('#wdBody').addEventListener('click', (e) => {
     const pre = e.target.closest('[data-fadepre]');

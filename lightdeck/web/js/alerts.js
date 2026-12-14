@@ -1,6 +1,7 @@
 // LightDeck Console – Warnungen aufs Gerät: Server neu gestartet (z. B. Update) und „Ausgang zu den Lampen fehlt“.
 // Neue Datei für LightDeck Console (Apache-2.0). Hinweis-Leiste und Vibration; auf Wunsch auch als Mitteilung des Systems
 // (Notification), solange die Seite offen ist – auch im Hintergrund-Tab, soweit der Browser sie dort laufen lässt.
+import { t } from './i18n.js';
 
 /** @param {{api, st, banner}} ctx */
 export function mountAlerts({ api, st, banner }) {
@@ -19,7 +20,7 @@ export function mountAlerts({ api, st, banner }) {
     if (!d?.started) return;
     // gemerkter Stand je Gerät: mehrere offene Tabs warnen nur einmal
     const prev = Number(localStorage.getItem('ldc.serverStarted')) || lastStarted;
-    if (prev && d.started !== prev) notify('LightDeck wurde neu gestartet (z. B. nach einem Update) – laufende Szenen sind aus, Master und Blackout zurückgesetzt.');
+    if (prev && d.started !== prev) notify(t('LightDeck wurde neu gestartet (z. B. nach einem Update) – laufende Szenen sind aus, Master und Blackout zurückgesetzt.'));
     lastStarted = d.started; localStorage.setItem('ldc.serverStarted', String(d.started));
   });
   async function checkIo() {
@@ -27,7 +28,7 @@ export function mountAlerts({ api, st, banner }) {
       const list = await api.call('io.status');
       const used = new Set((st.show?.fixtures || []).map((f) => f.universe));
       const missing = new Set(list.filter((x) => used.has(x.universe) && !x.outputs).map((x) => x.universe));
-      if (knownMissing) for (const u of missing) if (!knownMissing.has(u)) notify(`Universe ${u} hat keinen Ausgang mehr – die Lampen bekommen nichts (USB-DMX-Adapter abgezogen?).`);
+      if (knownMissing) for (const u of missing) if (!knownMissing.has(u)) notify(t('Universe {u} hat keinen Ausgang mehr – die Lampen bekommen nichts (USB-DMX-Adapter abgezogen?).', { u }));
       knownMissing = missing;
     } catch { /* ohne Verbindung */ }
   }
@@ -38,10 +39,10 @@ export function mountAlerts({ api, st, banner }) {
     log: () => log,
     /** Mitteilungen des Systems erlauben (fragt den Browser) */
     async enableNotifications() {
-      if (!('Notification' in window)) return 'Dieser Browser kann keine Mitteilungen anzeigen.';
-      if (!window.isSecureContext) return 'Mitteilungen gehen nur über https (z. B. die Adresse mit Domain), nicht über die IP-Adresse.';
+      if (!('Notification' in window)) return t('Dieser Browser kann keine Mitteilungen anzeigen.');
+      if (!window.isSecureContext) return t('Mitteilungen gehen nur über https (z. B. die Adresse mit Domain), nicht über die IP-Adresse.');
       const p = Notification.permission === 'granted' ? 'granted' : await Notification.requestPermission();
-      return p === 'granted' ? 'Mitteilungen sind an – Warnungen kommen auch, wenn die App im Hintergrund ist (solange sie offen ist).' : 'Mitteilungen wurden nicht erlaubt (in den Einstellungen des Browsers änderbar).';
+      return p === 'granted' ? t('Mitteilungen sind an – Warnungen kommen auch, wenn die App im Hintergrund ist (solange sie offen ist).') : t('Mitteilungen wurden nicht erlaubt (in den Einstellungen des Browsers änderbar).');
     },
     check: checkIo,
   };

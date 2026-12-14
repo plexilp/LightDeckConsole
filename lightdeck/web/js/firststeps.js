@@ -1,6 +1,7 @@
 // LightDeck Console – Assistent „Erste Schritte“ (Konzept: Ausgang → Lampen → Raum → Szenen → Speichern → Zugang).
 // Neue Datei für LightDeck Console (Apache-2.0). Jeder Schritt erkennt selbst, ob er erledigt ist, und springt an die richtige Stelle.
 // Nur lesende API-Aufrufe: io.get, fixture.list, group.list, function.list, project.info, project.files.list, project.extra.get, auth.settings.get.
+import { t } from './i18n.js';
 
 /** Stand der Schritte ermitteln (fehlende Rechte → Schritt gilt als unbekannt) */
 export async function checkSteps(api) {
@@ -11,19 +12,19 @@ export async function checkSteps(api) {
     safe(api.call('auth.settings.get'))]);
   const placed = sim?.value?.fixtures ? Object.keys(sim.value.fixtures).length : 0;
   return [
-    { id: 'output', title: 'Ausgang zu den Lampen wählen', hint: 'USB-DMX-Adapter, Art-Net oder sACN – wohin das Licht geht.',
+    { id: 'output', title: t('Ausgang zu den Lampen wählen'), hint: t('USB-DMX-Adapter, Art-Net oder sACN – wohin das Licht geht.'),
       done: io ? io.universes.some((u) => u.outputs?.length) : null, go: { sub: 'io' } },
-    { id: 'fixtures', title: 'Lampen hinzufügen', hint: 'Aus der Bibliothek suchen oder ein eigenes Gerät anlegen; Adresse wie an der Lampe eingestellt.',
+    { id: 'fixtures', title: t('Lampen hinzufügen'), hint: t('Aus der Bibliothek suchen oder ein eigenes Gerät anlegen; Adresse wie an der Lampe eingestellt.'),
       done: fixtures ? fixtures.length > 0 : null, go: { sub: 'patch', click: '#fxAdd' } },
-    { id: 'groups', title: 'Gruppen bilden (z. B. „Altar“, „Wände“)', hint: 'Für Fader, Schnellzugriff und RGB-Muster.',
+    { id: 'groups', title: t('Gruppen bilden (z. B. „Altar“, „Wände“)'), hint: t('Für Fader, Schnellzugriff und RGB-Muster.'),
       done: groups ? groups.length > 0 : null, go: { sub: 'groups' } },
-    { id: 'room', title: 'Raum zeichnen und Lampen platzieren', hint: 'Für das Raumbild – optional, hilft aber beim Bedienen.',
+    { id: 'room', title: t('Raum zeichnen und Lampen platzieren'), hint: t('Für das Raumbild – optional, hilft aber beim Bedienen.'),
       done: fixtures && fixtures.length ? placed >= fixtures.length : (sim ? !!sim.value?.venue : null), go: { area: 'room' } },
-    { id: 'scenes', title: 'Erste Szenen bauen', hint: 'Im Szenen-Editor oder mit dem Generator (✨) aus Farben und Gruppen.',
+    { id: 'scenes', title: t('Erste Szenen bauen'), hint: t('Im Szenen-Editor oder mit dem Generator (✨) aus Farben und Gruppen.'),
       done: fns ? fns.some((f) => f.type === 'Scene') : null, go: { sub: 'scenes' } },
-    { id: 'save', title: 'Projekt speichern und als Start-Projekt setzen', hint: 'Dann startet das Gerät nach dem Einschalten mit dieser Show.',
+    { id: 'save', title: t('Projekt speichern und als Start-Projekt setzen'), hint: t('Dann startet das Gerät nach dem Einschalten mit dieser Show.'),
       done: info && files ? !!info.name && files.files.some((f) => f.autostart && f.name === info.name) : null, go: { menu: 'projects' } },
-    { id: 'access', title: 'Bediener-PIN vergeben', hint: 'Damit Helfer am Tablet bedienen, aber nichts verstellen können.',
+    { id: 'access', title: t('Bediener-PIN vergeben'), hint: t('Damit Helfer am Tablet bedienen, aber nichts verstellen können.'),
       done: auth ? !!auth.pins?.operator : null, go: { menu: 'access' } },
   ];
 }
@@ -37,18 +38,18 @@ export function mountFirstSteps(ctx, nav) {
   async function render(target) {
     const steps = await checkSteps(api);
     const done = steps.filter((s) => s.done).length;
-    target.innerHTML = `<div class="fsprog"><b>${done} von ${steps.length} erledigt</b><span class="bar"><i style="width:${Math.round((done / steps.length) * 100)}%"></i></span></div>
+    target.innerHTML = `<div class="fsprog"><b>${t('{done} von {total} erledigt', { done, total: steps.length })}</b><span class="bar"><i style="width:${Math.round((done / steps.length) * 100)}%"></i></span></div>
       <ol class="firststeps">${steps.map((s, i) => `<li class="${s.done ? 'done' : ''}">
         <span class="n">${s.done ? '✓' : i + 1}</span><span><b>${esc(s.title)}</b><br><small class="muted">${esc(s.hint)}</small></span>
-        <button type="button" data-go="${i}" class="${s.done ? '' : 'primary'}">${s.done ? 'Ansehen' : 'Los'}</button></li>`).join('')}</ol>`;
+        <button type="button" data-go="${i}" class="${s.done ? '' : 'primary'}">${s.done ? t('Ansehen') : t('Los')}</button></li>`).join('')}</ol>`;
     target.steps = steps;
     return { done, total: steps.length };
   }
   function drawCard(el, st) {
-    el.innerHTML = `<b>Erste Schritte</b><span class="muted">${st ? `${st.done} von ${st.total} erledigt` : '…'}</span>
-      <span class="next">${st?.next ? `Nächster Schritt: ${esc(st.next)}` : ''}</span>
-      <button type="button" data-next class="primary" ${st?.next ? '' : 'disabled'}>Los</button>
-      <button type="button" data-all>Alle Schritte</button><button type="button" data-hide class="link">ausblenden</button>`;
+    el.innerHTML = `<b>${t('Erste Schritte')}</b><span class="muted">${st ? t('{done} von {total} erledigt', { done: st.done, total: st.total }) : '…'}</span>
+      <span class="next">${st?.next ? t('Nächster Schritt: {step}', { step: esc(st.next) }) : ''}</span>
+      <button type="button" data-next class="primary" ${st?.next ? '' : 'disabled'}>${t('Los')}</button>
+      <button type="button" data-all>${t('Alle Schritte')}</button><button type="button" data-hide class="link">${t('ausblenden')}</button>`;
   }
   function go(step) {
     $('#dlgFirst').open && $('#dlgFirst').close();

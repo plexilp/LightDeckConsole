@@ -1,6 +1,7 @@
 // LightDeck Console – was wirkt gerade auf welche Lampe? (Bereich Live und Szenen-Editor)
 // Neue Datei für LightDeck Console (Apache-2.0).
 import { resolveFixtures } from '../sim/groups.js';
+import { t } from './i18n.js';
 
 /**
  * Schlüssel eines Helligkeits-Faders (engine.level.set): ergibt sich aus dem Ziel (Gruppen und Lampen), nicht aus dem Element –
@@ -24,7 +25,7 @@ export function activeFaders(st) {
     const key = levelKey(it);
     if (!(st.levels?.[key] > 0) || out.some((x) => x.key === key)) continue;
     const names = (st.show.groups || []).filter((g) => (it.groups || []).includes(g.id)).map((g) => g.name).join(', ');
-    out.push({ it, key, name: it.label || names || 'Lampen', pct: Math.round(st.levels[key] / 2.55), fixtures: resolveFixtures(st.show.groups, it.groups || [], it.fixtures) });
+    out.push({ it, key, name: it.label || names || t('Lampen'), pct: Math.round(st.levels[key] / 2.55), fixtures: resolveFixtures(st.show.groups, it.groups || [], it.fixtures) });
   }
   return out;
 }
@@ -50,8 +51,8 @@ export function lampSources(st, faders = activeFaders(st)) {
   for (const k of st.overrides || []) {
     if (k.startsWith('quick-')) {
       const gid = k.slice(6), g = (st.show.groups || []).find((x) => x.id === gid);
-      for (const f of st.show.fixtures) if (gid === 'all' || g?.fixtures.includes(f.id)) add(f.id, { kind: 'override', text: '◐ ' + (g ? g.name : 'alle') + ' (Farbe)' });
-    } else if (k.startsWith('identify-')) { const f = st.show.fixtures.find((x) => String(x.qlcId) === k.slice(9)); if (f) add(f.id, { kind: 'override', text: '💡 blinkt' }); }
+      for (const f of st.show.fixtures) if (gid === 'all' || g?.fixtures.includes(f.id)) add(f.id, { kind: 'override', text: t('◐ {name} (Farbe)', { name: g ? g.name : t('alle') }) });
+    } else if (k.startsWith('identify-')) { const f = st.show.fixtures.find((x) => String(x.qlcId) === k.slice(9)); if (f) add(f.id, { kind: 'override', text: t('💡 blinkt') }); }
   }
   for (const fa of faders) for (const id of fa.fixtures) add(id, { kind: 'fader', text: `🎚 ${fa.name} ${fa.pct} %` });
   return by;

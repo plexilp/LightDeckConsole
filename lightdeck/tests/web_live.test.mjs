@@ -3360,6 +3360,26 @@ await step('Solo-Gruppe mit vielen Szenen: Kacheln behalten ihre Größe, die Li
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
+  const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
+  await page.goto(BASE + '/app/?lang=en'); await ready();
+  assert.strictEqual(await page.evaluate(() => document.documentElement.lang), 'en');
+  const areas = await page.$$eval('#areas button', (l) => l.map((b) => b.textContent.trim()));
+  assert.deepStrictEqual(areas.slice(0, 5), ['Operate', 'Cue list', 'Live', 'Setup', 'Room'], 'Bereiche: ' + areas);
+  await page.click('#areas button[data-area="live"]');
+  await page.waitForFunction(() => /fixtures (are lit|lit)|of \d+ fixtures/i.test(document.querySelector('#tsSum')?.textContent || ''), { timeout: T(5000) })
+    .catch(async () => assert.fail('Fehlersuche englisch: ' + await page.$eval('#tsSum', (e) => e.textContent)));
+  // bleibt beim Neuladen englisch (gemerkt), Sprachwahl im Menü
+  await page.goto(BASE + '/app/'); await ready();
+  assert.strictEqual(await page.$eval('#areas button[data-area="play"]', (b) => b.textContent.trim()), 'Operate');
+  await page.click('#tMenu');
+  assert.strictEqual(await page.$eval('#langSel', (s) => s.value), 'en');
+  await Promise.all([page.waitForNavigation({ timeout: T(15000) }), page.select('#langSel', 'de')]);
+  await ready();
+  assert.strictEqual(await page.$eval('#areas button[data-area="play"]', (b) => b.textContent.trim()), 'Bedienen');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.lang')), 'de');
+});
+
 await step('keine Fehler im Browser', async () => { assert.deepStrictEqual(errors, []); });
 await browser.close();
 const failed = results.filter((x) => !x).length;

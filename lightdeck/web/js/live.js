@@ -2,6 +2,7 @@
 // Grundlage: DMX Live aus dem DMX Simulator (MIT), umgestellt auf die API v2 von LightDeck Console (Apache-2.0):
 // Pads starten/stoppen Funktionen direkt in der Engine, Master/Blackout/Fader wirken sofort, die Bühne zeigt die echten
 // Ausgangswerte (Ereignis universe.values). Layouts stehen im Projekt (Abschnitt <LightDeck>, Schlüssel "layouts").
+import { t, tn, lang, LANGS, setLang, locale } from './i18n.js';   // zuerst: lädt die Sprache, bevor andere Module Texte bilden
 import { evaluate } from '../sim/fixtures.js';
 import { efxPoint } from '../sim/functions.js';
 import { DmxStore } from '../sim/sources.js';
@@ -37,8 +38,8 @@ import { optionsByFolder, folderOf, byFolder, sortedFor } from './listsort.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const KIND = { scene: 'Szene', chaser: 'Chaser', efx: 'Effekt', collection: 'Kollektion', matrix: 'RGB-Matrix', show: 'Show', audio: 'Audio',
-  video: 'Video', script: 'Skript', sequence: 'Sequenz', other: 'Funktion' };
+const KIND = { scene: t('Szene'), chaser: t('Chaser'), efx: t('Effekt'), collection: t('Kollektion'), matrix: t('RGB-Matrix'), show: t('Show'), audio: t('Audio'),
+  video: t('Video'), script: t('Skript'), sequence: t('Sequenz'), other: t('Funktion') };
 const PREFS = 'ldc.live.v1';
 const LAYOUT_PREF = 'ldc.live.layout';   // gewähltes Layout je Browser
 const AREA_PREF = 'ldc.area';             // zuletzt gewählter Bereich je Browser
@@ -143,7 +144,7 @@ async function reloadShow() {
       liveArea.refresh();
       roomArea.refresh();
     } catch (e) {
-      if (e.code !== 'closed') banner('Show konnte nicht geladen werden: ' + e.message, 'bad');
+      if (e.code !== 'closed') banner(t('Show konnte nicht geladen werden: {error}', { error: e.message }), 'bad');
     }
   })();
   await loading;
@@ -394,7 +395,7 @@ const snapLayouts = () => JSON.stringify(st.layouts);
 function rememberLayouts() { layoutSnap = snapLayouts(); }
 function layoutHistory(dir) {
   const from = dir < 0 ? layoutUndo : layoutRedo, to = dir < 0 ? layoutRedo : layoutUndo;
-  if (!from.length) { banner(dir < 0 ? 'Nichts zum Rückgängigmachen.' : 'Nichts zum Wiederholen.'); setTimeout(() => banner(''), 1500); return; }
+  if (!from.length) { banner(dir < 0 ? t('Nichts zum Rückgängigmachen.') : t('Nichts zum Wiederholen.')); setTimeout(() => banner(''), 1500); return; }
   to.push(snapLayouts());
   st.layouts = JSON.parse(from.pop());
   if (!curLayout() && st.layoutId !== AUTO_LAYOUT) st.layoutId = AUTO_LAYOUT;
@@ -437,11 +438,11 @@ async function doSaveLayouts(attempt = 0) {
       const clash = mergeLayouts(server);
       setLayoutsBase(server, e.data.rev);
       buildPads();
-      if (clash.length) banner(`Auch auf einem anderen Gerät geändert: ${clash.join(', ')} – deine Fassung gilt, die übrigen Änderungen bleiben erhalten.`);
+      if (clash.length) banner(t('Auch auf einem anderen Gerät geändert: {names} – deine Fassung gilt, die übrigen Änderungen bleiben erhalten.', { names: clash.join(', ') }));
       return doSaveLayouts(attempt + 1);
     }
-    if (e.code === 'closed' || e.code === 'timeout') { layoutsUnsaved = true; banner('Layout noch nicht gespeichert – wird gesendet, sobald die Verbindung wieder steht.', 'bad'); }
-    else banner('Layout nicht gespeichert: ' + e.message, 'bad');
+    if (e.code === 'closed' || e.code === 'timeout') { layoutsUnsaved = true; banner(t('Layout noch nicht gespeichert – wird gesendet, sobald die Verbindung wieder steht.'), 'bad'); }
+    else banner(t('Layout nicht gespeichert: {error}', { error: e.message }), 'bad');
   } finally {
     savePending = false;
   }
@@ -472,8 +473,8 @@ function chooseLayout(id) {
 
 function renderLayoutBar() {
   const sel = $('#layoutSel');
-  sel.innerHTML = `<option value="${AUTO_LAYOUT}">Alle Funktionen (automatisch)</option>` +
-    st.layouts.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('') + (canSetup() ? '<option value="__new">+ Neues Layout …</option>' : '');
+  sel.innerHTML = `<option value="${AUTO_LAYOUT}">${t('Alle Funktionen (automatisch)')}</option>` +
+    st.layouts.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('') + (canSetup() ? `<option value="__new">${t('+ Neues Layout …')}</option>` : '');
   sel.value = st.layoutId;
   const l = curLayout();
   $('#filters').hidden = !!l;
@@ -485,7 +486,7 @@ function renderLayoutBar() {
   }
   document.body.classList.toggle('editing', st.editing);
   $('#editBar').hidden = !st.editing;
-  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgAuto').checked = !!l && l.autoScenes === curPage()?.id; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = `gebaut für ${l?.designW || '–'} px · ↔ diese Breite`; }
+  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgAuto').checked = !!l && l.autoScenes === curPage()?.id; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = t('gebaut für {w} px · ↔ diese Breite', { w: l?.designW || '–' }); }
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').hidden = !canSetup();
   $('#tSnap').hidden = !canSetup();
@@ -517,7 +518,7 @@ async function loadPiLayout() {
 function updatePultMenu() {
   const b = document.querySelector('#menu button[data-m="pilayout"]'); if (!b) return;
   const on = (st.pultLayouts || []).includes(st.layoutId);
-  b.textContent = on ? '🖥 Vom Kiosk entfernen' : '🖥 Für den Kiosk freigeben';
+  b.textContent = on ? t('🖥 Vom Kiosk entfernen') : t('🖥 Für den Kiosk freigeben');
   b.classList.toggle('on', on);
 }
 /** Kiosk: Auswahl der freigegebenen Layouts als Dropdown oben neben der Anmeldung (spart auf kleinen Bildschirmen eine Zeile) */
@@ -526,7 +527,7 @@ function renderPultBar() {
   const list = pultList();
   sel.hidden = !PULT || list.length < 2;
   if (sel.hidden) return;
-  const name = (id) => (id === AUTO_LAYOUT ? 'Alle Funktionen' : st.layouts.find((l) => l.id === id)?.name || id);
+  const name = (id) => (id === AUTO_LAYOUT ? t('Alle Funktionen') : st.layouts.find((l) => l.id === id)?.name || id);
   sel.innerHTML = list.map((id) => `<option value="${esc(id)}" ${id === st.layoutId ? 'selected' : ''}>▦ ${esc(name(id))}</option>`).join('');
 }
 function buildPads() {
@@ -539,11 +540,11 @@ function buildPadsInner() {
   if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
   renderLayoutBar();
   const box = $('#pads');
-  if (!online()) { padsSig = ''; box.innerHTML = '<div class="empty">Keine Verbindung zu LightDeck Console …</div>'; return; }
+  if (!online()) { padsSig = ''; box.innerHTML = `<div class="empty">${t('Keine Verbindung zu LightDeck Console …')}</div>`; return; }
   if (!st.show.functions.length && !curLayout()) {
     padsSig = '';
-    box.innerHTML = '<div class="empty">Noch keine Szenen, Chaser oder Effekte im Projekt.' +
-      (api.can('admin') ? '<br>Über ☰ lässt sich eine Show aus dem DMX Simulator importieren.' : '') + '</div>';
+    box.innerHTML = '<div class="empty">' + t('Noch keine Szenen, Chaser oder Effekte im Projekt.') +
+      (api.can('admin') ? '<br>' + t('Über ☰ lässt sich eine Show aus dem DMX Simulator importieren.') : '') + '</div>';
     return;
   }
   let items = visibleItems();
@@ -556,7 +557,7 @@ function buildPadsInner() {
     if (isWidget(it)) return widgets.html(it);
     const f = fnById(it.fn);
     const k = key < 10 ? (++key) % 10 : null;
-    if (!f) return `<button class="pad missing ${it.size || 's'}" data-item="${it.id}"><span class="top"><span class="kind">fehlt</span></span><b>${esc(it.label || '(gelöscht)')}</b><span class="sub">Funktion gibt es nicht mehr</span><span class="state"></span></button>`;
+    if (!f) return `<button class="pad missing ${it.size || 's'}" data-item="${it.id}"><span class="top"><span class="kind">${t('fehlt')}</span></span><b>${esc(it.label || t('(gelöscht)'))}</b><span class="sub">${t('Funktion gibt es nicht mehr')}</span><span class="state"></span></button>`;
     let { c, bg } = padStyle(f);
     if (it.color) { const n = parseInt(it.color.slice(1), 16); c = { rgb: [(n >> 16) & 255, (n >> 8) & 255, n & 255] }; bg = `linear-gradient(160deg, ${css(c, 0.55)}, ${css(c, 0.12)})`; }
     const flash = itemAction(it, f) === 'Flash';
@@ -564,10 +565,10 @@ function buildPadsInner() {
       <span class="top"><span class="kind">${KIND[f.type]}</span>${k !== null ? `<kbd>${k}</kbd>` : ''}</span>
       ${f.type === 'efx' ? efxIcon(f) : ''}
       <b>${esc(it.label || f.name)}</b>
-      <span class="sub">${flash ? '⚡ halten' : f.type === 'chaser' ? `${f.steps.length} Schritte` : f.type === 'efx' ? `${(f.duration / 1000).toFixed(1)} s` : ''}</span>
+      <span class="sub">${flash ? t('⚡ halten') : f.type === 'chaser' ? tn(f.steps.length, '1 Schritt', '{n} Schritte') : f.type === 'efx' ? `${(f.duration / 1000).toFixed(1)} s` : ''}</span>
       <span class="state"></span>
     </button>`;
-  }).join('') || (st.editing ? '<div class="empty">Leere Seite – oben „+ Buttons“ oder „+ Überschrift“.</div>' : '<div class="empty">Diese Seite ist leer. Mit „✎ Bearbeiten“ Buttons hinzufügen.</div>');
+  }).join('') || (st.editing ? `<div class="empty">${t('Leere Seite – oben „+ Buttons“ oder „+ Überschrift“.')}</div>` : `<div class="empty">${t('Diese Seite ist leer. Mit „✎ Bearbeiten“ Buttons hinzufügen.')}</div>`);
   // Live-Werte (BPM, Regler) zählen nicht – die setzt refreshLive/updatePads direkt
   const stable = html.replace(/<span data-bpm>[^<]*<\/span>/g, '').replace(/value="\d+" data-wslider/g, 'data-wslider').replace(/<span class="wval">[^<]*<\/span>/g, '');
   const sig = JSON.stringify([stable, curLayout()?.spans || {}, curLayout()?.keys || {}, !!st.editing, free, free ? curLayout()?.place || {} : 0]);
@@ -594,11 +595,11 @@ function buildPadsInner() {
     if (el) { el.style.gridColumn = `span ${c}`; el.style.gridRow = `span ${r}`; }
   }
   for (const el of box.querySelectorAll('.pad.lfader')) if (free || curLayout()?.spans?.[el.dataset.item]) el.classList.toggle('horiz', el.clientWidth > el.clientHeight * 1.3);
-  if (st.editing && curLayout()) for (const el of box.querySelectorAll(free ? '.pad[data-item], .plabel[data-item]' : '.pad[data-item]')) el.insertAdjacentHTML('beforeend', '<i class="rsz" title="Größe ziehen"></i>');
+  if (st.editing && curLayout()) for (const el of box.querySelectorAll(free ? '.pad[data-item], .plabel[data-item]' : '.pad[data-item]')) el.insertAdjacentHTML('beforeend', `<i class="rsz" title="${t('Größe ziehen')}"></i>`);
   // Tasten (je Layout) als kleines Schild am Element
   for (const [id, k] of Object.entries(curLayout()?.keys || {})) {
     const el = box.querySelector(`[data-item="${CSS.escape(id)}"]`);
-    if (el) el.insertAdjacentHTML('beforeend', `<kbd class="padkey" title="Taste ${esc(k.toUpperCase())}">${esc(k.toUpperCase())}</kbd>`);
+    if (el) el.insertAdjacentHTML('beforeend', `<kbd class="padkey" title="${t('Taste {key}', { key: esc(k.toUpperCase()) })}">${esc(k.toUpperCase())}</kbd>`);
   }
   updatePads();
 }
@@ -609,10 +610,10 @@ function faderInfo(it) {
     const ids = resolveFixtures(st.show.groups, it.groups || [], it.fixtures);
     const fx = st.show.fixtures.filter((f) => ids.includes(f.id));
     const gName = (st.show.groups || []).filter((g) => (it.groups || []).includes(g.id)).map((g) => g.name).join(', ');
-    return { title: it.label || gName || (fx.length === 1 ? fx[0].name : `${fx.length} Lampen`), sub: gName ? 'Gruppe' : 'Lampen', fx, ok: fx.length > 0 };
+    return { title: it.label || gName || (fx.length === 1 ? fx[0].name : tn(fx.length, '1 Lampe', '{n} Lampen')), sub: gName ? t('Gruppe') : t('Lampen'), fx, ok: fx.length > 0 };
   }
   const f = fnById(it.fn);
-  return { title: it.label || f?.name || '(fehlt)', sub: f ? KIND[f.type] : 'fehlt', f, ok: !!f };
+  return { title: it.label || f?.name || t('(fehlt)'), sub: f ? KIND[f.type] : t('fehlt'), f, ok: !!f };
 }
 function faderHtml(it) {
   const info = faderInfo(it);
@@ -620,7 +621,7 @@ function faderHtml(it) {
   if (it.color) { const n = parseInt(it.color.slice(1), 16); c = { rgb: [(n >> 16) & 255, (n >> 8) & 255, n & 255] }; }
   const horiz = it.size === 'w';
   return `<div class="pad lfader ${it.size || 't'} ${horiz ? 'horiz' : ''} ${info.ok ? '' : 'missing'}" data-item="${it.id}" style="--glow:${css(c, 0.35)};--edge:${css(c, 0.95)}">
-    <span class="top"><span class="kind">Fader · ${esc(info.sub)}</span><span class="val">0%</span></span>
+    <span class="top"><span class="kind">${t('Fader · {kind}', { kind: esc(info.sub) })}</span><span class="val">0%</span></span>
     <div class="track"><div class="fill"></div></div>
     <b>${esc(info.title)}</b><span class="hint"></span>
   </div>`;
@@ -658,7 +659,7 @@ function setFaderValue(it, v) {
     st.levels[key] = v; updateFaders();
     const s = faderSend.get(it.id) || { last: 0, timer: null };
     s.value = v; clearTimeout(s.timer);
-    const go = () => { s.last = performance.now(); api.call('engine.level.set', { key, fixtures: ids, value: s.value }).catch((e) => { banner('Fader: ' + e.message, 'bad'); resync(); }); };
+    const go = () => { s.last = performance.now(); api.call('engine.level.set', { key, fixtures: ids, value: s.value }).catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); }); };
     if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
     faderSend.set(it.id, s);
     return;
@@ -672,7 +673,7 @@ function setFaderValue(it, v) {
   const s = faderSend.get(it.id) || { last: 0, timer: null };
   s.value = v;
   clearTimeout(s.timer);
-  const go = () => { s.last = performance.now(); api.call('function.intensity.set', { id: f.qlcFid, value: s.value / 255 }).catch((e) => { banner('Fader: ' + e.message, 'bad'); resync(); }); };
+  const go = () => { s.last = performance.now(); api.call('function.intensity.set', { id: f.qlcFid, value: s.value / 255 }).catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); }); };
   if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
   faderSend.set(it.id, s);
 }
@@ -693,7 +694,7 @@ function updatePads() {
     if (!f) continue;
     const s = padState(f);
     el.classList.toggle('on', s === 'on');
-    el.querySelector('.state').textContent = s === 'on' ? 'AN' : '';
+    el.querySelector('.state').textContent = s === 'on' ? t('AN') : '';
   }
   updateFaders();
   widgets?.update();
@@ -807,11 +808,11 @@ $('#layoutSel').addEventListener('change', (e) => {
 $('#pageBar').addEventListener('click', (e) => { const b = e.target.closest('button[data-page]'); if (b) { st.pageId = b.dataset.page; buildPads(); } });
 function newLayout(copyFrom = null) {
   if (!canSetup()) { askLogin(); renderLayoutBar(); return; }
-  const name = prompt('Name des neuen Layouts:', copyFrom ? copyFrom.name + ' (Kopie)' : 'Gottesdienst');
+  const name = prompt(t('Name des neuen Layouts:'), copyFrom ? t('{name} (Kopie)', { name: copyFrom.name }) : t('Gottesdienst'));
   if (!name) { renderLayoutBar(); return; }
   let l;
   if (copyFrom) { l = JSON.parse(JSON.stringify(copyFrom)); l.id = createLayout().id; l.name = name; }
-  else l = createLayout(name, confirm('Mit allen Szenen, Chasern und Effekten füllen?\n(Abbrechen = leer anfangen)') ? st.show.functions : []);
+  else l = createLayout(name, confirm(t('Mit allen Szenen, Chasern und Effekten füllen?\n(Abbrechen = leer anfangen)')) ? st.show.functions : []);
   st.layouts.push(l); saveLayouts();
   chooseLayout(l.id);
   st.editing = true; buildPads();
@@ -819,7 +820,7 @@ function newLayout(copyFrom = null) {
 $('#tEdit').onclick = () => {
   if (!canSetup()) { askLogin(); return; }
   if (!curLayout()) {
-    if (!confirm('„Alle Funktionen“ wird automatisch erzeugt und lässt sich nicht bearbeiten.\nEin eigenes Layout anlegen?')) return;
+    if (!confirm(t('„Alle Funktionen“ wird automatisch erzeugt und lässt sich nicht bearbeiten.\nEin eigenes Layout anlegen?'))) return;
     newLayout(); return;
   }
   st.editing = !st.editing;
@@ -832,7 +833,7 @@ $('#pgAuto').addEventListener('change', (e) => {
   const l = curLayout(); if (!l) return;
   if (e.target.checked) l.autoScenes = curPage()?.id; else delete l.autoScenes;
   saveLayouts();
-  banner(e.target.checked ? 'Neue Szenen kommen ab jetzt automatisch auf diese Seite.' : 'Neue Szenen kommen nicht mehr automatisch hierher.'); setTimeout(() => banner(''), 3000);
+  banner(e.target.checked ? t('Neue Szenen kommen ab jetzt automatisch auf diese Seite.') : t('Neue Szenen kommen nicht mehr automatisch hierher.')); setTimeout(() => banner(''), 3000);
 });
 $('#pgDesignW').addEventListener('click', () => {   // Bezugsbreite = dieser Bildschirm (z. B. am Rechner mit Browser-Zoom gebaut)
   const l = curLayout(), w = Math.round($('#pads')?.clientWidth || 0); if (!l || w < 320) return;
@@ -867,20 +868,20 @@ $('#editBar').addEventListener('click', (e) => {
   if (a === 'addFn') { openAdd(); return; }
   if (a === 'addFader') { const it = faderItem({ fn: st.show.functions[0]?.id || '' }); pg.items.push(it); saveLayouts(); buildPads(); openItem(it); return; }
   if (a === 'addWidget') { widgets.add(); return; }
-  if (a === 'addLabel') { const t = prompt('Text der Überschrift:', 'Beginn'); if (t) { pg.items.push(labelItem(t)); saveLayouts(); buildPads(); } return; }
-  if (a === 'addPage') { const n = prompt('Name der neuen Seite:', 'Seite ' + (l.pages.length + 1)); if (n) { const p = newPage(n); l.pages.push(p); st.pageId = p.id; saveLayouts(); buildPads(); } return; }
-  if (a === 'renamePage') { const n = prompt('Seite umbenennen:', pg.name); if (n) { pg.name = n; saveLayouts(); buildPads(); } return; }
+  if (a === 'addLabel') { const txt = prompt(t('Text der Überschrift:'), t('Beginn')); if (txt) { pg.items.push(labelItem(txt)); saveLayouts(); buildPads(); } return; }
+  if (a === 'addPage') { const n = prompt(t('Name der neuen Seite:'), t('Seite {n}', { n: l.pages.length + 1 })); if (n) { const p = newPage(n); l.pages.push(p); st.pageId = p.id; saveLayouts(); buildPads(); } return; }
+  if (a === 'renamePage') { const n = prompt(t('Seite umbenennen:'), pg.name); if (n) { pg.name = n; saveLayouts(); buildPads(); } return; }
   if (a === 'delPage') {
-    if (l.pages.length < 2) { alert('Die letzte Seite kann nicht gelöscht werden.'); return; }
-    if (!confirm(`Seite „${pg.name}“ mit ${pg.items.length} Elementen löschen?`)) return;
+    if (l.pages.length < 2) { alert(t('Die letzte Seite kann nicht gelöscht werden.')); return; }
+    if (!confirm(tn(pg.items.length, 'Seite „{name}“ mit 1 Element löschen?', 'Seite „{name}“ mit {n} Elementen löschen?', { name: pg.name }))) return;
     l.pages = l.pages.filter((p) => p !== pg); st.pageId = l.pages[0].id; saveLayouts(); buildPads(); return;
   }
   if (a === 'newLayout') { newLayout(); return; }
   if (a === 'assist') { st.editing = false; buildPads(); assistants.open('layout'); return; }
   if (a === 'copyLayout') { newLayout(l); return; }
-  if (a === 'renameLayout') { const n = prompt('Layout umbenennen:', l.name); if (n) { l.name = n; saveLayouts(); buildPads(); } return; }
+  if (a === 'renameLayout') { const n = prompt(t('Layout umbenennen:'), l.name); if (n) { l.name = n; saveLayouts(); buildPads(); } return; }
   if (a === 'delLayout') {
-    if (!confirm(`Layout „${l.name}“ für alle Geräte löschen?`)) return;
+    if (!confirm(t('Layout „{name}“ für alle Geräte löschen?', { name: l.name }))) return;
     st.layouts = st.layouts.filter((x) => x !== l); saveLayouts(); st.editing = false; chooseLayout(AUTO_LAYOUT);
   }
 });
@@ -889,7 +890,7 @@ $('#editBar').addEventListener('click', (e) => {
 function openAdd() {
   $('#addList').innerHTML = byFolder(sortedFor('steps', st.show.functions), (f) => folderOf(f, st.fnList)).map(([k, list]) => (k ? `<p class="addfolder">📁 ${esc(k)}</p>` : '')
     + list.map((f) => `<label><input type="checkbox" value="${f.id}" data-type="${f.type}"> ${esc(f.name)} <small>${KIND[f.type]}</small></label>`).join('')).join('')
-    || '<p class="muted">Noch keine Szenen im Projekt.</p>';
+    || `<p class="muted">${t('Noch keine Szenen im Projekt.')}</p>`;
   $('#dlgAdd').showModal();
 }
 $('#dlgAdd').addEventListener('click', (e) => {
@@ -913,7 +914,7 @@ function openItem(it) {
   if (it.type === 'fader') { openFader(it); return; }
   if (isWidget(it)) { widgets.open(it); return; }
   $('#itFn').innerHTML = optionsByFolder(sortedFor('steps', st.show.functions), { folder: (f) => folderOf(f, st.fnList), value: (f) => f.id, label: (f) => `${f.name} (${KIND[f.type]})` })
-    + (fnById(it.fn) ? '' : '<option value="" selected>(gelöscht)</option>');
+    + (fnById(it.fn) ? '' : `<option value="" selected>${t('(gelöscht)')}</option>`);
   if (fnById(it.fn)) $('#itFn').value = it.fn;
   $('#itLabel').value = it.label || '';
   $('#itAutoColor').checked = !it.color; $('#itColor').value = it.color || '#ffb000'; $('#itColor').disabled = !it.color;
@@ -935,14 +936,14 @@ $('#itLeft').onclick = () => moveEdit(-1, '#dlgItem'); $('#itRight').onclick = (
 $('#lbLeft').onclick = () => moveEdit(-1, '#dlgLabel'); $('#lbRight').onclick = () => moveEdit(1, '#dlgLabel'); $('#lbDel').onclick = () => delEdit('#dlgLabel');
 // Fader bearbeiten
 function openFader(it) {
-  const kindLabel = { level: 'Helligkeit (Dimmer) von Lampen/Gruppen – z. B. damit Farben sichtbar werden' };
+  const kindLabel = { level: t('Helligkeit (Dimmer) von Lampen/Gruppen – z. B. damit Farben sichtbar werden') };
   $('#fdKind').innerHTML = Object.entries(FADER_KINDS).map(([k, v]) => `<option value="${k}">${kindLabel[k] || v}</option>`).join(''); $('#fdKind').value = it.kind;
   $('#fdFn').innerHTML = st.show.functions.map((f) => `<option value="${f.id}">${esc(f.name)} (${KIND[f.type]})</option>`).join(''); if (fnById(it.fn)) $('#fdFn').value = it.fn;
   $('#fdFx').innerHTML = st.show.fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${it.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small>U${f.universe}·${f.address}</small></label>`).join('');
-  $('#fdGroups').innerHTML = (st.show.groups || []).map((g) => `<label><input type="checkbox" value="${g.id}" ${(it.groups || []).includes(g.id) ? 'checked' : ''}> ${esc(g.name)} <small>${g.fixtures.length} Lampen</small></label>`).join('') || '<p class="muted small">Keine Gruppen im Projekt.</p>';
+  $('#fdGroups').innerHTML = (st.show.groups || []).map((g) => `<label><input type="checkbox" value="${g.id}" ${(it.groups || []).includes(g.id) ? 'checked' : ''}> ${esc(g.name)} <small>${tn(g.fixtures.length, '1 Lampe', '{n} Lampen')}</small></label>`).join('') || `<p class="muted small">${t('Keine Gruppen im Projekt.')}</p>`;
   $('#fdLabel').value = it.label || '';
   $('#fdAutoColor').checked = !it.color; $('#fdColor').value = it.color || '#ffbe5a'; $('#fdColor').disabled = !it.color;
-  $('#fdSize').innerHTML = Object.entries(SIZES).map(([k, v]) => `<option value="${k}">${v === 'breit' ? 'breit (waagerecht)' : v}</option>`).join(''); $('#fdSize').value = it.size || 't';
+  $('#fdSize').innerHTML = Object.entries(SIZES).map(([k, v]) => `<option value="${k}">${k === 'w' ? t('breit (waagerecht)') : v}</option>`).join(''); $('#fdSize').value = it.size || 't';
   syncFaderKind();
   $('#dlgFader').showModal();
 }
@@ -969,12 +970,12 @@ $('#dlgLabel').addEventListener('close', () => {
  *  oder nur eine Gruppe – und legt sie ins geöffnete Layout. */
 async function snapshotScene() {
   if (!canSetup()) { askLogin(); return; }
-  const name = prompt('Name der neuen Szene:', 'Stimmung ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+  const name = prompt(t('Name der neuen Szene:'), t('Stimmung {time}', { time: new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }));
   if (!name) return;
   let fixtures = [];
   const groups = (st.show.groups || []).filter((g) => g.fixtures.length);
-  if (groups.length && confirm('Nur die Lampen einer Gruppe übernehmen?\n(Abbrechen = alle leuchtenden Lampen)')) {
-    const pick = prompt('Gruppe:\n' + groups.map((g, i) => `${i + 1} = ${g.name}`).join('\n'), '1');
+  if (groups.length && confirm(t('Nur die Lampen einer Gruppe übernehmen?\n(Abbrechen = alle leuchtenden Lampen)'))) {
+    const pick = prompt(t('Gruppe:') + '\n' + groups.map((g, i) => `${i + 1} = ${g.name}`).join('\n'), '1');
     const g = groups[+pick - 1];
     if (g) fixtures = st.show.fixtures.filter((f) => g.fixtures.includes(f.id)).map((f) => f.qlcId);
   }
@@ -983,9 +984,11 @@ async function snapshotScene() {
     // der Server legt die Kachel auf diese Seite (wie bei „neue Szenen hierher“) – so gibt es sie nicht doppelt
     const scene = await api.call('scene.create', { name, capture: { fixtures }, ...(page && lay ? { addTo: { layout: lay.id, page: page.id } } : {}) });
     await reloadShow();
-    banner(`Szene „${name}“ gespeichert (${new Set(scene.values.map((v) => v.fixture)).size} Lampen)${page ? ' und ins Layout gelegt' : ''}. Rückgängig über ☰.`);
+    const nFx = new Set(scene.values.map((v) => v.fixture)).size;
+    banner(page ? tn(nFx, 'Szene „{name}“ gespeichert (1 Lampe) und ins Layout gelegt. Rückgängig über ☰.', 'Szene „{name}“ gespeichert ({n} Lampen) und ins Layout gelegt. Rückgängig über ☰.', { name })
+      : tn(nFx, 'Szene „{name}“ gespeichert (1 Lampe). Rückgängig über ☰.', 'Szene „{name}“ gespeichert ({n} Lampen). Rückgängig über ☰.', { name }));
     setTimeout(() => banner(''), 5000);
-  } catch (e) { banner('Speichern fehlgeschlagen: ' + e.message, 'bad'); }
+  } catch (e) { banner(t('Speichern fehlgeschlagen: {error}', { error: e.message }), 'bad'); }
 }
 $('#tSnap').onclick = snapshotScene;
 
@@ -1006,7 +1009,7 @@ function setMaster(v, send = true) {
   if (!canOperate()) { askLogin(); setMaster(st.gm, false); return; }
   // höchstens ~20 Befehle pro Sekunde, der letzte Wert kommt immer an
   clearTimeout(fader.timer);
-  const go = () => { fader.lastSent = performance.now(); api.call('engine.grandMaster.set', { value: fader.value }).catch((e) => { banner('Master: ' + e.message, 'bad'); fader.lastSent = 0; resync(); }); };
+  const go = () => { fader.lastSent = performance.now(); api.call('engine.grandMaster.set', { value: fader.value }).catch((e) => { banner(t('Master: {error}', { error: e.message }), 'bad'); fader.lastSent = 0; resync(); }); };
   if (performance.now() - fader.lastSent > 50) go(); else fader.timer = setTimeout(go, 50);
 }
 function faderFromEvent(e) {
@@ -1027,7 +1030,7 @@ $('#fader').addEventListener('dblclick', () => setMaster(255));
 async function setBlackout(on) {
   if (!canOperate()) { askLogin(); return; }
   st.blackout = on; updatePads();
-  try { await api.call('engine.blackout.set', { on }); } catch (e) { banner('Blackout: ' + e.message, 'bad'); resync(); }
+  try { await api.call('engine.blackout.set', { on }); } catch (e) { banner(t('Blackout: {error}', { error: e.message }), 'bad'); resync(); }
 }
 const toggleBlackout = () => setBlackout(!st.blackout);
 /** Alles freigeben: Gruppen-Farben (Schnellzugriff), Mischpult/Kanaltest, Blinken und Helligkeits-Fader */
@@ -1035,15 +1038,15 @@ async function releaseAll(quiet = false) {
   if (!canOperate()) { askLogin(); return; }
   try {
     const r = await api.call('engine.releaseAll');
-    if (!quiet) { const n = r.overrides.length + r.levels.length; banner(n ? `${n}× freigegeben – es gelten wieder die Szenen.` : 'Es war nichts übersteuert.'); setTimeout(() => banner(''), 2500); }
-  } catch (e) { banner('Freigeben: ' + e.message, 'bad'); }
+    if (!quiet) { const n = r.overrides.length + r.levels.length; banner(n ? t('{n}× freigegeben – es gelten wieder die Szenen.', { n }) : t('Es war nichts übersteuert.')); setTimeout(() => banner(''), 2500); }
+  } catch (e) { banner(t('Freigeben: {error}', { error: e.message }), 'bad'); }
 }
 /** Alles aus: alle Funktionen stoppen und alles freigeben (Gruppen-Farben, Mischpult, Fader) – Blackout bleibt, wie es ist */
 async function stopAll() {
   if (!canOperate()) { askLogin(); return; }
   Object.keys(st.running).forEach((k) => { st.running[k] = false; });
   updatePads();
-  try { await Promise.all([api.call('function.stopAll'), api.call('engine.releaseAll')]); } catch (e) { banner('Alles aus: ' + e.message, 'bad'); resync(); }
+  try { await Promise.all([api.call('function.stopAll'), api.call('engine.releaseAll')]); } catch (e) { banner(t('Alles aus: {error}', { error: e.message }), 'bad'); resync(); }
 }
 $('#bBlackout').onclick = toggleBlackout;
 // „Alles aus“ gedrückt halten (0,8 s, Balken läuft voll) – ein versehentlicher Tipper schaltet nichts aus.
@@ -1066,7 +1069,7 @@ function holdToConfirm(btn, action, hint) {
   btn.addEventListener('contextmenu', (e) => e.preventDefault());   // langes Drücken: kein Menü
   btn.addEventListener('click', (e) => { if (e.detail === 0) action(); });   // Tastatur
 }
-holdToConfirm($('#bStop'), stopAll, 'Zum Ausschalten „Alles aus“ gedrückt halten, bis der Balken voll ist.');
+holdToConfirm($('#bStop'), stopAll, t('Zum Ausschalten „Alles aus“ gedrückt halten, bis der Balken voll ist.'));
 
 // ------------------------------------------------------------------ Sprach- und Textbefehle (sim/voice.js)
 /** alle Fader aus allen Layouts (für „Fader Altar auf 70“) */
@@ -1083,14 +1086,14 @@ async function runCommand(text) {
   if (canOperate()) {
     const done = quick.command(text);
     if (done) {
-      $('#cmdHint').textContent = `„${text}“ → ${done}`;
+      $('#cmdHint').textContent = t('„{text}“ → {result}', { text, result: done });
       banner('✓ ' + done); setTimeout(() => banner(''), 3500);
       return { actions: [{ kind: 'group', text: done }], problems: [] };
     }
   }
   const faders = commandFaders();
   const { actions, problems } = parseCommands(text, { functions: st.show.functions.map((f) => ({ id: f.id, name: f.name })), faders });
-  if (actions.length && !canOperate()) { askLogin(); return { actions: [], problems: ['Zum Bedienen anmelden'] }; }
+  if (actions.length && !canOperate()) { askLogin(); return { actions: [], problems: [t('Zum Bedienen anmelden')] }; }
   for (const a of actions) {
     if (a.kind === 'fn') { const f = fnById(a.id); if (f) await trigger(f, a.on); }
     else if (a.kind === 'master') setMaster(a.value !== undefined ? a.value : fader.value + Math.round((a.delta / 100) * 255));
@@ -1099,8 +1102,8 @@ async function runCommand(text) {
     else if (a.kind === 'fader') { const fd = faders.find((x) => x.id === a.id); if (fd) setFaderValue(fd.item, a.value); }
   }
   const done = actions.map(describe).join(' · ');
-  $('#cmdHint').textContent = `„${text}“ → ${done || '–'}${problems.length ? ' · ' + problems.join(' · ') : ''}`;
-  banner(actions.length ? `✓ ${done}${problems.length ? ' · ' + problems.join(' · ') : ''}` : problems.join(' · ') || 'Nicht verstanden', actions.length ? '' : 'bad');
+  $('#cmdHint').textContent = t('„{text}“ → {result}', { text, result: done || '–' }) + (problems.length ? ' · ' + problems.join(' · ') : '');
+  banner(actions.length ? `✓ ${done}${problems.length ? ' · ' + problems.join(' · ') : ''}` : problems.join(' · ') || t('Nicht verstanden'), actions.length ? '' : 'bad');
   if (actions.length) setTimeout(() => banner(''), 3500);
   return { actions, problems };
 }
@@ -1110,21 +1113,21 @@ function openCmd(focus = true) { $('#cmdBar').hidden = false; if (focus) $('#cmd
 function listen() {
   openCmd(false);
   if (!SpeechRec || !window.isSecureContext) {
-    $('#cmdHint').textContent = !SpeechRec ? 'Spracherkennung gibt es in diesem Browser nicht (Chrome oder Edge nehmen) – Befehl einfach tippen.'
-      : 'Spracherkennung braucht eine sichere Verbindung (https:// oder localhost) – Befehl einfach tippen.';
+    $('#cmdHint').textContent = !SpeechRec ? t('Spracherkennung gibt es in diesem Browser nicht (Chrome oder Edge nehmen) – Befehl einfach tippen.')
+      : t('Spracherkennung braucht eine sichere Verbindung (https:// oder localhost) – Befehl einfach tippen.');
     $('#cmdText').focus(); return;
   }
   if (rec) { rec.stop(); return; }
   rec = new SpeechRec(); rec.lang = 'de-DE'; rec.interimResults = true; rec.maxAlternatives = 1;
   const btns = [$('#tVoice'), $('#cmdMic')];
   btns.forEach((b) => b.classList.add('on'));
-  $('#cmdHint').textContent = 'Ich höre zu …';
+  $('#cmdHint').textContent = t('Ich höre zu …');
   rec.onresult = (e) => {
     const r = e.results[e.results.length - 1];
     $('#cmdText').value = r[0].transcript;
     if (r.isFinal) runCommand(r[0].transcript);
   };
-  rec.onerror = (e) => { $('#cmdHint').textContent = e.error === 'not-allowed' ? 'Mikrofon nicht erlaubt – im Browser freigeben oder Befehl tippen.' : 'Spracherkennung: ' + e.error; };
+  rec.onerror = (e) => { $('#cmdHint').textContent = e.error === 'not-allowed' ? t('Mikrofon nicht erlaubt – im Browser freigeben oder Befehl tippen.') : t('Spracherkennung: {error}', { error: e.error }); };
   rec.onend = () => { rec = null; btns.forEach((b) => b.classList.remove('on')); };
   rec.start();
 }
@@ -1375,9 +1378,9 @@ function learnAction(it) {
 async function learnFor(it) {
   const l = curLayout(), act = learnAction(it); if (!l || !act) return;
   const dlg = document.createElement('dialog'); dlg.className = 'learndlg';
-  dlg.innerHTML = `<h2>🎛 Anlernen</h2><p>Jetzt <b>eine Taste am Controller</b> (MIDI, Taster …) oder <b>eine Taste auf der Tastatur</b> drücken.</p>
-    <p class="muted small">Tastatur: gilt in diesem Layout. Controller: wirkt auch ohne offenen Browser (Einrichten › DMX &amp; Eingänge › Tasten &amp; Regler).</p>
-    <p class="learnstate muted">wartet …</p><div class="row end"><button type="button" data-cancel>Abbrechen</button></div>`;
+  dlg.innerHTML = `<h2>${t('🎛 Anlernen')}</h2><p>${t('Jetzt <b>eine Taste am Controller</b> (MIDI, Taster …) oder <b>eine Taste auf der Tastatur</b> drücken.')}</p>
+    <p class="muted small">${esc(t('Tastatur: gilt in diesem Layout. Controller: wirkt auch ohne offenen Browser (Einrichten › DMX & Eingänge › Tasten & Regler).'))}</p>
+    <p class="learnstate muted">${t('wartet …')}</p><div class="row end"><button type="button" data-cancel>${t('Abbrechen')}</button></div>`;
   document.body.appendChild(dlg); dlg.showModal();
   let done = false;
   const finish = (msg, bad) => { if (done) return; done = true; off(); dlg.close(); dlg.remove(); if (msg) { banner(msg, bad ? 'bad' : ''); setTimeout(() => banner(''), 3500); } };
@@ -1386,21 +1389,21 @@ async function learnFor(it) {
     if (e.ctrlKey || e.metaKey || e.altKey || e.key.length !== 1) return;
     e.preventDefault(); e.stopPropagation();
     const key = e.key.toLowerCase();
-    if (!KEYABLE.includes(it.type)) { dlg.querySelector('.learnstate').textContent = 'Dieses Element lässt sich nur über einen Controller anlernen.'; return; }
-    if (RESERVED_KEYS.includes(key)) { dlg.querySelector('.learnstate').textContent = `„${key.toUpperCase()}“ ist belegt (Leertaste, B, S, V, /, Ziffern) – bitte eine andere.`; return; }
+    if (!KEYABLE.includes(it.type)) { dlg.querySelector('.learnstate').textContent = t('Dieses Element lässt sich nur über einen Controller anlernen.'); return; }
+    if (RESERVED_KEYS.includes(key)) { dlg.querySelector('.learnstate').textContent = t('„{key}“ ist belegt (Leertaste, B, S, V, /, Ziffern) – bitte eine andere.', { key: key.toUpperCase() }); return; }
     l.keys = Object.fromEntries(Object.entries(l.keys || {}).filter(([id, kk]) => id !== it.id && kk !== key));
     l.keys[it.id] = key; saveLayouts(); buildPads();
-    finish(`Taste ${key.toUpperCase()} zugeordnet.`);
+    finish(t('Taste {key} zugeordnet.', { key: key.toUpperCase() }));
   };
   const onInput = async (d) => {
     if (done || !(d.value > 0)) return;
     try {
       const r = await api.call('project.extra.get', { key: 'inputs' });
       const map = Array.isArray(r.value) ? r.value : [];
-      if (map.some((m) => m.universe === d.universe && m.channel === d.channel)) { finish(`Universe ${d.universe}, Kanal ${d.channel} ist schon zugeordnet (Einrichten › Tasten & Regler).`, true); return; }
+      if (map.some((m) => m.universe === d.universe && m.channel === d.channel)) { finish(t('Universe {universe}, Kanal {channel} ist schon zugeordnet (Einrichten › Tasten & Regler).', { universe: d.universe, channel: d.channel }), true); return; }
       map.push({ universe: d.universe, channel: d.channel, ...act });
       await api.call('project.extra.set', { key: 'inputs', value: map });
-      finish(`Controller-Taste (Universe ${d.universe}, Kanal ${d.channel}) zugeordnet.`);
+      finish(t('Controller-Taste (Universe {universe}, Kanal {channel}) zugeordnet.', { universe: d.universe, channel: d.channel }));
     } catch (err) { finish(err.message, true); }
   };
   window.addEventListener('keydown', onKey, true);
@@ -1446,17 +1449,17 @@ function openCtx(it, x, y) {
   const f = it.type === 'fn' ? fnById(it.fn) : (it.fn && fnById(it.fn));
   const key = l?.keys?.[it.id];
   const entries = [];
-  if (it.type === 'fn' && f) entries.push(['play', padState(f) === 'on' ? '■ Ausschalten' : '▶ Einschalten']);
-  if (editable) entries.push(['edit', '✎ Bearbeiten …']);
-  if (f && canSetup()) entries.push(['fn', `⚙ „${f.name}“ in Einrichten öffnen`]);
-  if (editable && KEYABLE.includes(it.type)) entries.push(['key', key ? `⌨ Taste ${key.toUpperCase()} ändern …` : '⌨ Taste zuweisen …']);
-  if (editable && learnAction(it)) entries.push(['learn', '🎛 Taste oder MIDI anlernen …']);
-  if (editable && l?.spans?.[it.id]) entries.push(['unspan', '⤡ Größe zurücksetzen']);
-  if (editable) entries.push(['moveto', '⤵ Verschieben nach …'], ['left', '◀ nach vorn'], ['right', 'nach hinten ▶'], ['dup', '⧉ Element duplizieren'], ['del', '✕ Entfernen']);
-  if (!editable && !l && canSetup()) entries.push(['own', 'Eigenes Layout anlegen, um Elemente zu bearbeiten …']);
+  if (it.type === 'fn' && f) entries.push(['play', padState(f) === 'on' ? t('■ Ausschalten') : t('▶ Einschalten')]);
+  if (editable) entries.push(['edit', t('✎ Bearbeiten …')]);
+  if (f && canSetup()) entries.push(['fn', t('⚙ „{name}“ in Einrichten öffnen', { name: f.name })]);
+  if (editable && KEYABLE.includes(it.type)) entries.push(['key', key ? t('⌨ Taste {key} ändern …', { key: key.toUpperCase() }) : t('⌨ Taste zuweisen …')]);
+  if (editable && learnAction(it)) entries.push(['learn', t('🎛 Taste oder MIDI anlernen …')]);
+  if (editable && l?.spans?.[it.id]) entries.push(['unspan', t('⤡ Größe zurücksetzen')]);
+  if (editable) entries.push(['moveto', t('⤵ Verschieben nach …')], ['left', t('◀ nach vorn')], ['right', t('nach hinten ▶')], ['dup', t('⧉ Element duplizieren')], ['del', t('✕ Entfernen')]);
+  if (!editable && !l && canSetup()) entries.push(['own', t('Eigenes Layout anlegen, um Elemente zu bearbeiten …')]);
   if (KIOSK) entries.splice(0, entries.length, ...entries.filter(([k]) => k === 'play'));   // Kiosk/Pult: nur schalten, nicht bearbeiten
   if (!entries.length) { closeCtx(); return; }
-  ctxMenu.innerHTML = entries.map(([k, t]) => `<button type="button" data-ctx="${k}" class="${k === 'del' ? 'danger' : ''}">${esc(t)}</button>`).join('');
+  ctxMenu.innerHTML = entries.map(([k, label]) => `<button type="button" data-ctx="${k}" class="${k === 'del' ? 'danger' : ''}">${esc(label)}</button>`).join('');
   ctxMenu.hidden = false;
   const r = ctxMenu.getBoundingClientRect();
   ctxMenu.style.left = Math.max(4, Math.min(x, innerWidth - r.width - 4)) + 'px';
@@ -1479,10 +1482,10 @@ ctxMenu.addEventListener('click', async (e) => {
   if (k === 'learn') { learnFor(it); return; }
   if (k === 'key') {
     const cur = l.keys?.[it.id] || '';
-    const v = prompt(`Taste für dieses Element (ein Buchstabe oder Zeichen, leer = keine).\nBelegt von LightDeck: Leertaste, B, S, V, /, Ziffern.`, cur.toUpperCase());
+    const v = prompt(t('Taste für dieses Element (ein Buchstabe oder Zeichen, leer = keine).\nBelegt von LightDeck: Leertaste, B, S, V, /, Ziffern.'), cur.toUpperCase());
     if (v === null) return;
     const key = v.trim().toLowerCase();
-    if (key && (key.length !== 1 || RESERVED_KEYS.includes(key))) { banner('Bitte ein einzelnes Zeichen, nicht Leertaste, B, S, V, / oder eine Ziffer.', 'bad'); return; }
+    if (key && (key.length !== 1 || RESERVED_KEYS.includes(key))) { banner(t('Bitte ein einzelnes Zeichen, nicht Leertaste, B, S, V, / oder eine Ziffer.'), 'bad'); return; }
     l.keys = Object.fromEntries(Object.entries(l.keys || {}).filter(([id, kk]) => id !== it.id && kk !== key));
     if (key) l.keys[it.id] = key;
     saveLayouts(); buildPads(); return;
@@ -1500,8 +1503,8 @@ ctxMenu.addEventListener('click', async (e) => {
     ctxItem = it;
     const order = readingOrder();
     const heads = order.filter((x) => x.type === 'label' && x !== it);
-    const opts = [['mv:top', '⤒ ganz nach oben'], ...heads.map((h) => [`mv:${h.id}`, `⤵ unter „${h.text}“`]), ['mv:end', '⤓ ganz nach unten']];
-    ctxMenu.innerHTML = '<small class="mhead">Verschieben nach</small>' + opts.map(([kk, t]) => `<button type="button" data-ctx="${esc(kk)}">${esc(t)}</button>`).join('');
+    const opts = [['mv:top', t('⤒ ganz nach oben')], ...heads.map((h) => [`mv:${h.id}`, t('⤵ unter „{name}“', { name: h.text })]), ['mv:end', t('⤓ ganz nach unten')]];
+    ctxMenu.innerHTML = `<small class="mhead">${t('Verschieben nach')}</small>` + opts.map(([kk, label]) => `<button type="button" data-ctx="${esc(kk)}">${esc(label)}</button>`).join('');
     ctxMenu.hidden = false;
     ctxMenu.querySelector('button')?.focus();
     return;
@@ -1519,7 +1522,7 @@ ctxMenu.addEventListener('click', async (e) => {
     pg.items.splice(pg.items.indexOf(it) + 1, 0, copy); saveLayouts(); buildPads(); return;
   }
   if (k === 'del') {
-    if (!confirm('Element aus dem Layout entfernen? (Die Szene selbst bleibt erhalten.)')) return;
+    if (!confirm(t('Element aus dem Layout entfernen? (Die Szene selbst bleibt erhalten.)'))) return;
     pg.items = pg.items.filter((x) => x !== it); if (l.keys) delete l.keys[it.id]; saveLayouts(); buildPads(); return;
   }
   if (k === 'own') { $('#tEdit')?.click(); }
@@ -1531,7 +1534,7 @@ $('#tFull').onclick = async () => {
   if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
   const req = de.requestFullscreen || de.webkitRequestFullscreen;
   if (req) { try { await req.call(de); if (document.fullscreenElement || document.webkitFullscreenElement) return; } catch { /* nicht erlaubt */ } }
-  if (navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) { banner('LightDeck läuft schon als App ohne Adressleiste.'); setTimeout(() => banner(''), 3000); return; }
+  if (navigator.standalone || matchMedia('(display-mode: standalone), (display-mode: fullscreen)').matches) { banner(t('LightDeck läuft schon als App ohne Adressleiste.')); setTimeout(() => banner(''), 3000); return; }
   $('#dlgFull').showModal();
 };
 // Drehen (Hoch-/Querformat): Raumbild an die neue Größe anpassen
@@ -1629,11 +1632,11 @@ const health = mountHealth(ctx, { openIo: () => { document.querySelector('#areas
 ctx.health = health;
 let newsShown = false;
 // Versions-Feed und neue Fassung erkennen (lädt neu – außer gerade wird bearbeitet oder ein Fenster ist offen)
-const news = mountNews(ctx, { busy: () => (st.editing ? 'Layout wird bearbeitet'
-  : savePending ? 'Layout wird gespeichert'
-  : document.querySelector('dialog[open]') ? 'ein Fenster ist offen'
-  : document.querySelector('#scList button.draft') ? 'blind vorgemerkte Szenen'
-  : document.querySelector('.cueeditor.dirty') ? 'ungespeicherte Schritte' : '') });
+const news = mountNews(ctx, { busy: () => (st.editing ? t('Layout wird bearbeitet')
+  : savePending ? t('Layout wird gespeichert')
+  : document.querySelector('dialog[open]') ? t('ein Fenster ist offen')
+  : document.querySelector('#scList button.draft') ? t('blind vorgemerkte Szenen')
+  : document.querySelector('.cueeditor.dirty') ? t('ungespeicherte Schritte') : '') });
 const setupArea = mountSetup(ctx);
 const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
@@ -1707,8 +1710,9 @@ $('#pultSel')?.addEventListener('change', (e) => {   // Kiosk: zwischen den frei
 function askLogin() {
   if (!online()) return;
   $('#loginInfo').textContent = api.can('operator')
-    ? `Angemeldet als ${ROLE_NAMES[api.role]}${api.hello?.user ? ' (' + api.hello.user + ')' : ''}. Für mehr Rechte neu anmelden.`
-    : 'Zum Bedienen bitte mit der PIN oder einem Konto anmelden.';
+    ? (api.hello?.user ? t('Angemeldet als {role} ({user}). Für mehr Rechte neu anmelden.', { role: ROLE_NAMES[api.role], user: api.hello.user })
+      : t('Angemeldet als {role}. Für mehr Rechte neu anmelden.', { role: ROLE_NAMES[api.role] }))
+    : t('Zum Bedienen bitte mit der PIN oder einem Konto anmelden.');
   $('#lgError').textContent = '';
   $('#lgPin').value = ''; $('#lgPass').value = '';
   $('#dlgLogin').showModal();
@@ -1721,17 +1725,17 @@ $('#dlgLogin').addEventListener('close', async () => {
     await api.login(pin ? { pin } : { user, password });
     banner('');
   } catch (e) {
-    $('#lgError').textContent = e.code === 'locked' ? e.message : 'Anmeldung fehlgeschlagen.';
+    $('#lgError').textContent = e.code === 'locked' ? e.message : t('Anmeldung fehlgeschlagen.');
     $('#dlgLogin').showModal();
   }
 });
 $('#tUser').onclick = async () => {
-  if (api.can('operator') && confirm(`Angemeldet als ${ROLE_NAMES[api.role]}${api.hello?.user ? ' (' + api.hello.user + ')' : ''}.\nAbmelden?`)) { await api.logout(); return; }
+  if (api.can('operator') && confirm(api.hello?.user ? t('Angemeldet als {role} ({user}).\nAbmelden?', { role: ROLE_NAMES[api.role], user: api.hello.user }) : t('Angemeldet als {role}.\nAbmelden?', { role: ROLE_NAMES[api.role] }))) { await api.logout(); return; }
   if (!api.can('operator')) askLogin();
 };
 function applyRole() {
   const role = api.role;
-  $('#roleName').textContent = online() ? (api.can('operator') ? ROLE_NAMES[role] : 'Anmelden') : '…';
+  $('#roleName').textContent = online() ? (api.can('operator') ? ROLE_NAMES[role] : t('Anmelden')) : '…';
   $('#tUser').classList.toggle('guest', !api.can('operator'));
   document.body.classList.toggle('readonly', !canOperate());
   for (const el of document.querySelectorAll('[data-role]')) el.hidden = !online() || !api.can(el.dataset.role);
@@ -1749,23 +1753,23 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'import') $('#importFile').click();
   if (m === 'demo') $('#dlgDemo').showModal();
   if (m === 'undo' || m === 'redo') {
-    try { await api.call(m === 'undo' ? 'project.undo' : 'project.redo'); banner(m === 'undo' ? 'Rückgängig gemacht.' : 'Wiederholt.'); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+    try { await api.call(m === 'undo' ? 'project.undo' : 'project.redo'); banner(m === 'undo' ? t('Rückgängig gemacht.') : t('Wiederholt.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
   }
   if (m === 'save') projects.save();
   if (m === 'projects') projects.open();
   if (m === 'access') access.openAccess();
   if (m === 'pilayout') {   // dieses Layout fürs Pult am Pi freigeben bzw. wieder entfernen
-    const id = st.layoutId, name = curLayout()?.name || 'Alle Funktionen';
+    const id = st.layoutId, name = curLayout()?.name || t('Alle Funktionen');
     const list = st.pultLayouts || [];
     const on = !list.includes(id);
     const next = on ? [...list.filter(layoutExists), id] : list.filter((x) => x !== id);
     api.call('project.extra.set', { key: 'pultLayouts', value: next })
-      .then(() => { st.pultLayouts = next; updatePultMenu(); banner(on ? `„${name}“ ist für den Kiosk freigegeben (${next.length} freigegeben).` : `„${name}“ ist nicht mehr für den Kiosk freigegeben.`); setTimeout(() => banner(''), 3500); })
+      .then(() => { st.pultLayouts = next; updatePultMenu(); banner(on ? t('„{name}“ ist für den Kiosk freigegeben ({n} freigegeben).', { name, n: next.length }) : t('„{name}“ ist nicht mehr für den Kiosk freigegeben.', { name })); setTimeout(() => banner(''), 3500); })
       .catch((err) => banner(err.message, 'bad'));
   }
   if (m === 'kiosk') {
     const l = curLayout();
-    if (!l) { banner('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.', 'bad'); return; }
+    if (!l) { banner(t('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.'), 'bad'); return; }
     connect.open(l);
   }
   if (m === 'reload') { location.reload(); return; }
@@ -1784,29 +1788,29 @@ $('#menu').addEventListener('click', async (e) => {
 // Beispielprojekte aus dem DMX Simulator (sim/demos.js) – laufen wie jede Show über die API in QLC+
 $('#dlgDemo').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-demo]'); if (!b) return;
-  if (!confirm('Das Beispiel ersetzt das laufende Projekt (Lampen, Szenen, Layouts). Nicht gespeicherte Änderungen gehen verloren. Fortfahren?')) return;
+  if (!confirm(t('Das Beispiel ersetzt das laufende Projekt (Lampen, Szenen, Layouts). Nicht gespeicherte Änderungen gehen verloren. Fortfahren?'))) return;
   $('#dlgDemo').close();
   try {
     const { ourChurchShow, demoChurch, demoStage } = await import('../sim/demos.js');
     const { createLayout } = await import('../sim/layouts.js');
-    const pick = { church: [ourChurchShow, 'Gottesdienst'], church2: [demoChurch, 'Gottesdienst'], stage: [demoStage, 'Bühne'] }[b.dataset.demo];
+    const pick = { church: [ourChurchShow, t('Gottesdienst')], church2: [demoChurch, t('Gottesdienst')], stage: [demoStage, t('Bühne')] }[b.dataset.demo];
     const show = pick[0]();
-    banner('Beispiel wird geladen …');
+    banner(t('Beispiel wird geladen …'));
     const r = await importSimulatorShow(api, { ...show, layouts: [createLayout(pick[1], show.functions)] });
-    banner(`Beispiel geladen: ${r.fixtures} Lampen, ${r.functions} Funktionen. Zum Behalten unter ☰ › Projekte speichern.`);
+    banner(t('Beispiel geladen: {fixtures} Lampen, {functions} Funktionen. Zum Behalten unter ☰ › Projekte speichern.', { fixtures: r.fixtures, functions: r.functions }));
     setTimeout(() => banner(''), 6000);
-  } catch (err) { banner('Beispiel: ' + err.message, 'bad'); }
+  } catch (err) { banner(t('Beispiel: {error}', { error: err.message }), 'bad'); }
 });
 $('#importFile').addEventListener('change', async (e) => {
   const file = e.target.files[0]; e.target.value = '';
   if (!file) return;
   try {
     const json = JSON.parse(await file.text());
-    if (!confirm('Die Show ersetzt das laufende Projekt in LightDeck Console (Lampen, Szenen, Layouts).\nVorher speichern, falls es noch gebraucht wird. Fortfahren?')) return;
-    banner('Show wird importiert …');
+    if (!confirm(t('Die Show ersetzt das laufende Projekt in LightDeck Console (Lampen, Szenen, Layouts).\nVorher speichern, falls es noch gebraucht wird. Fortfahren?'))) return;
+    banner(t('Show wird importiert …'));
     const r = await importSimulatorShow(api, json);
-    banner(`Show importiert: ${r.fixtures} Lampen, ${r.functions} Funktionen, ${r.layouts} Layouts.` + (r.warnings.length ? ' Hinweise: ' + r.warnings.join(' · ') : ''));
-  } catch (err) { banner('Import: ' + err.message, 'bad'); }
+    banner(t('Show importiert: {fixtures} Lampen, {functions} Funktionen, {layouts} Layouts.', { fixtures: r.fixtures, functions: r.functions, layouts: r.layouts }) + (r.warnings.length ? ' ' + t('Hinweise: {list}', { list: r.warnings.join(' · ') }) : ''));
+  } catch (err) { banner(t('Import: {error}', { error: err.message }), 'bad'); }
 });
 
 // ------------------------------------------------------------------ Verbindung und Ereignisse
@@ -1822,7 +1826,7 @@ function banner(text, kind = '', ms) {   // ms: eigene Anzeigedauer (sonst Fehle
 function updateMode() {
   const dot = $('#conn');
   if (online()) { dot.className = 'dot live'; $('#connText').textContent = ''; }
-  else { dot.className = 'dot bad'; $('#connText').textContent = 'getrennt'; }
+  else { dot.className = 'dot bad'; $('#connText').textContent = t('getrennt'); }
   $('.master').classList.toggle('noqlc', !canOperate());
   applyRole();
   updatePads();
@@ -1832,9 +1836,9 @@ api.on('open', async () => {
   health.refresh();
   if (!newsShown) { newsShown = true; setTimeout(() => news.afterLoad(), 2500); }
   updateMode();
-  if (api.role === 'none') { banner('Ansehen ohne Anmeldung ist abgeschaltet.'); buildPads(); askLogin(); return; }
+  if (api.role === 'none') { banner(t('Ansehen ohne Anmeldung ist abgeschaltet.')); buildPads(); askLogin(); return; }
   await api.subscribe(['functions', 'fixtures', 'engine', 'project']);
-  if (!st.info) api.call('system.info').then((i) => { st.info = i; $('#aboutLine').textContent = `${i.name} · API ${i.api} · Basis QLC+ ${i.qlcVersion}`; }).catch(() => {});
+  if (!st.info) api.call('system.info').then((i) => { st.info = i; $('#aboutLine').textContent = t('{name} · API {api} · Basis QLC+ {qlc}', { name: i.name, api: i.api, qlc: i.qlcVersion }); }).catch(() => {});
   await reloadShow();
   updateMode();
 });
@@ -1914,3 +1918,13 @@ function loop(now) {
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
 requestAnimationFrame(loop);
 window.ldc = { api, st, room: roomArea, stage, alerts, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size }) }; // für Experimente in der Konsole und Tests
+
+// Sprache der Oberfläche (je Gerät) – ☰ › 🌐
+{
+  const sel = document.getElementById('langSel');
+  if (sel) {
+    sel.innerHTML = Object.entries(LANGS).map(([k, v]) => `<option value="${k}" ${k === lang ? 'selected' : ''}>${v}</option>`).join('');
+    sel.addEventListener('change', () => setLang(sel.value));
+    sel.closest('label')?.setAttribute('translate', 'no');
+  }
+}

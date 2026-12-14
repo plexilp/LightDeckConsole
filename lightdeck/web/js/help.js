@@ -1,6 +1,7 @@
 // LightDeck Console – Hilfe in der App: zeigt die Anleitungen aus web/hilfe/*.md an.
 // Neue Datei für LightDeck Console (Apache-2.0). Kleiner Markdown-Anzeiger für genau das, was die Anleitungen nutzen:
 // Überschriften, Absätze, Listen (auch nummeriert, mit eingerückten Zeilen), Code-Blöcke, Tabellen, Zitate, **fett**, *kursiv*, `Code`, Links.
+import { t } from './i18n.js';
 
 const escHtml = (s) => String(s).replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
@@ -8,9 +9,9 @@ function inline(text) {
   const codes = [];
   let s = escHtml(text).replace(/`([^`]+)`/g, (_, c) => { codes.push(c); return `\u0000${codes.length - 1}\u0000`; });
   s = s.replace(/\*\*([^*]+)\*\*/g, '<b>$1</b>').replace(/(^|[^*])\*([^*\s][^*]*)\*/g, '$1<i>$2</i>')
-    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, t, href) => {
+    .replace(/\[([^\]]+)\]\(([^)\s]+)\)/g, (_, label, href) => {
       const local = /^[A-Za-z0-9_-]+\.md$/.test(href);
-      return local ? `<a href="#" data-doc="${href}">${t}</a>` : `<a href="${href}" target="_blank" rel="noopener">${t}</a>`;
+      return local ? `<a href="#" data-doc="${href}">${label}</a>` : `<a href="${href}" target="_blank" rel="noopener">${label}</a>`;
     });
   return s.replace(/\u0000(\d+)\u0000/g, (_, i) => `<code>${codes[Number(i)]}</code>`);
 }
@@ -103,10 +104,10 @@ export function mountHelp(ctx) {
   async function show(doc = 'ANLEITUNG.md') {
     try {
       const r = await fetch(`hilfe/${doc}`, { cache: 'no-cache' });
-      if (!r.ok) throw new Error(`Hilfe nicht gefunden (${r.status})`);
+      if (!r.ok) throw new Error(t('Hilfe nicht gefunden ({status})', { status: r.status }));
       $('#hlBody').innerHTML = renderMarkdown(await r.text());
       foldSections($('#hlBody'));
-      $('#hlSearch').value = ''; $('#hlAll').textContent = 'Alle aufklappen';
+      $('#hlSearch').value = ''; $('#hlAll').textContent = t('Alle aufklappen');
       $('#hlBack').hidden = doc === 'ANLEITUNG.md';
       $('#hlBody').scrollTop = 0;
     } catch (e) { banner(e.message, 'bad'); }
@@ -119,7 +120,7 @@ export function mountHelp(ctx) {
   // Suche: Abschnitte mit allen Suchwörtern bleiben sichtbar und klappen auf (bei Unterabschnitten nur die passenden)
   $('#hlSearch').addEventListener('input', () => {
     const words = norm($('#hlSearch').value).split(/\s+/).filter(Boolean);
-    const hit = (el) => { const t = norm(el.textContent); return words.every((w) => t.includes(w)); };
+    const hit = (el) => { const txt = norm(el.textContent); return words.every((w) => txt.includes(w)); };
     let n = 0;
     for (const sec of document.querySelectorAll('#hlBody details.hsec')) {
       const ok = !words.length || hit(sec);
@@ -128,12 +129,12 @@ export function mountHelp(ctx) {
       for (const sub of sec.querySelectorAll('details.hsub')) sub.open = !!words.length && hit(sub);
     }
     $('#hlBody').classList.toggle('searching', !!words.length);
-    $('#hlBody').dataset.empty = words.length && !n ? 'Nichts gefunden – andere Wörter versuchen.' : '';
+    $('#hlBody').dataset.empty = words.length && !n ? t('Nichts gefunden – andere Wörter versuchen.') : '';
   });
   $('#hlAll').onclick = () => {
-    const open = $('#hlAll').textContent === 'Alle aufklappen';
+    const open = $('#hlAll').textContent !== t('Alle zuklappen');   // auch, solange noch der Text aus index.html dasteht
     document.querySelectorAll('#hlBody details').forEach((d) => { if (!d.hidden) d.open = open; });
-    $('#hlAll').textContent = open ? 'Alle zuklappen' : 'Alle aufklappen';
+    $('#hlAll').textContent = open ? t('Alle zuklappen') : t('Alle aufklappen');
   };
   return { open() { $('#dlgHelp').showModal(); show(); } };
 }
