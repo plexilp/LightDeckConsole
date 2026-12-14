@@ -168,5 +168,6 @@ input[type=range], input[type=color], input[type=checkbox], input[type=radio], i
 .tsbox { border: 1px solid #5a3a1a; border-radius: 12px; padding: 8px 10px; background: rgba(255,140,40,.06); }
 .tsbox h3 { margin-top: 0; }
 .tsbox #tsSum { margin: 0 0 6px; line-height: 1.5; }
-.tsbox .tsreset { width: 100%; min-height: 44px; margin-top: 8px; font-weight: 700; }
+.tsbox .tsreset { width: 100%; min-height: 44px; margin-top: 8px; font-weight: 700; background: var(--panel); border: 1px solid #7a3434; border-radius: 10px; }
+.tsbox .tsreset:hover { background: rgba(255,90,90,.1); }
 #tsFaders[hidden] { display: none; }
