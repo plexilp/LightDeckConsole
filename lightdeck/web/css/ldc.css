@@ -1506,3 +1506,7 @@ dialog.impdef { width: min(560px, 96vw); }
 /* Kanal-Fähigkeiten (caps.js): Auswahl unter dem Regler über die ganze Breite */
 .chans label.hascaps { grid-template-rows: auto auto; }
 .chans .capsel { grid-column: 1 / -1; min-height: 32px; font-size: 13px; color: var(--text); }
+/* Alle Funktionen: ★ Startfunktion, „Wo benutzt?“ (functions.js) */
+.fnall button[data-act="startup"].on { color: #ffc35a; border-color: #ffc35a; }
+dialog.usagedlg { width: min(520px, 96vw); }
+dialog.usagedlg .usage { margin: 8px 0 14px; padding-left: 18px; line-height: 1.6; }

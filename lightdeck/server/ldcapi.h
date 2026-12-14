@@ -283,6 +283,7 @@ private:
     QString m_keypadPath, m_keypadName, m_keypadError;
     QPointer<QObject> m_keypadNotifier;
     void keypadTick();
+    QJsonValue functionUsage(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< function.usage (ldcapi_usage.cpp)
     void addSceneToLayouts(quint32 id, const QJsonObject &addTo);   ///< neue Szene als Kachel in Layouts (ldcapi_layouts.cpp)
     void keypadClose(const QString &error = QString());
     void keypadRead();

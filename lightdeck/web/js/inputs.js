@@ -16,6 +16,11 @@ export const INPUT_ACTIONS = {
   master: { label: t('Regler: Master'), fn: false },
   blackout: { label: t('Taste: Blackout an/aus'), fn: false },
   stopAll: { label: t('Taste: alles aus'), fn: false },
+  'page.next': { label: t('Taste: nächste Seite im Layout'), fn: false },
+  'page.prev': { label: t('Taste: vorige Seite im Layout'), fn: false },
+  'layout.next': { label: t('Taste: nächstes Layout'), fn: false },
+  'tempo.tap': { label: t('Taste: Tempo tippen'), fn: false },
+  'audio.toggle': { label: t('Taste: Licht nach Musik an/aus'), fn: false },
 };
 
 /** Linux-Tastencodes (Ziffernblock und ein paar übliche Tasten) → Beschriftung */

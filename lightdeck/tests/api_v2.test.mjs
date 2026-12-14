@@ -791,6 +791,59 @@ await step('Externe Eingänge (MIDI/Taster): Zuordnungen im Projekt, Umschalten,
   await a.call('project.extra.set', { key: 'inputs', value: null });
 });
 
+await step('Paket A: Alles aus weich (fade), Startfunktion, „Wo benutzt?“, Tasten-Aktionen für die Oberfläche, Tempo hält Überblenden', async () => {
+  await a.call('subscribe', { topics: ['engine', 'project'] });
+  const sc = (await a.call('scene.create', { name: 'PA-Szene', values: [{ fixture: 0, channel: 0, value: 200 }] })).result;
+  // Alles aus mit Ausblendzeit: läuft kurz weiter, ist danach aus
+  await a.call('function.start', { id: sc.id }); await sleep(300);
+  assert.strictEqual((await a.call('function.stopAll', { fade: 1200 })).result, true);
+  // QLC+ meldet die Funktion sofort als aus, die Ausgabe blendet aber über die Zeit aus
+  const out0 = async () => (await a.call('universe.values', { universe: 1 })).result.values[0];
+  await sleep(300);
+  const mid = await out0();
+  assert.ok(mid > 0 && mid < 200, 'blendet noch aus: ' + mid);
+  await sleep(1600);
+  assert.strictEqual(await out0(), 0, 'danach dunkel');
+  // Startfunktion
+  assert.strictEqual((await a.call('project.startup.set', { id: sc.id })).result.startupFunction, sc.id);
+  assert.strictEqual((await a.call('project.info')).result.startupFunction, sc.id);
+  assert.strictEqual((await a.call('project.startup.set', { id: 999999 })).error.code, 'invalid');
+  // Wo benutzt: Startfunktion, Ablauf, Kollektion, Layout, Tasten & Regler
+  const ch = (await a.call('chaser.create', { name: 'PA-Ablauf', steps: [{ function: sc.id }] })).result;
+  const co = (await a.call('collection.create', { name: 'PA-Koll', functions: [sc.id] })).result;
+  const before = { layouts: (await a.call('project.extra.get', { key: 'layouts' })).result.value, inputs: (await a.call('project.extra.get', { key: 'inputs' })).result.value };
+  await a.call('project.extra.set', { key: 'layouts', value: [{ id: 'lyU', name: 'Gottesdienst', pages: [{ id: 'pgU', name: 'Beginn', items: [{ id: 'iU', type: 'fn', fn: 'fn' + sc.id, label: 'Kachel' }] }] }] });
+  await a.call('project.extra.set', { key: 'inputs', value: [{ universe: 1, channel: 9, action: 'toggle', function: sc.id }, { universe: 0, channel: 104, action: 'page.next' }, { universe: 0, channel: 109, action: 'audio.toggle' }] });
+  const u = (await a.call('function.usage', { id: sc.id })).result;
+  const kinds = u.map((x) => x.kind === 'function' ? 'fn:' + x.name : x.kind === 'extra' ? x.area + ':' + x.path.join('/') : x.kind);
+  for (const k of ['startup', 'fn:PA-Ablauf', 'fn:PA-Koll', 'layouts:Gottesdienst/Beginn/Kachel', 'inputs:U1/9']) assert.ok(kinds.includes(k), k + ' in ' + JSON.stringify(kinds));
+  assert.deepStrictEqual((await a.call('function.usage', { id: co.id })).result, [], 'Kollektion: nirgends');
+  assert.strictEqual((await a.call('function.usage', { id: 987654 })).error.code, 'notfound');
+  // Tasten-Aktion für die Oberfläche: Ereignis input.action; Licht nach Musik an/aus schaltet im Projekt
+  await a.call('input.simulate', { universe: 0, channel: 104, value: 255 }); await a.call('input.simulate', { universe: 0, channel: 104, value: 0 });
+  assert.ok(await a.until((e) => e.event === 'input.action' && e.data.action === 'page.next'), 'input.action');
+  const at0 = !!(await a.call('project.extra.get', { key: 'audioTriggers' })).result.value?.enabled;
+  await a.call('input.simulate', { universe: 0, channel: 109, value: 255 }); await a.call('input.simulate', { universe: 0, channel: 109, value: 0 });
+  assert.strictEqual(!!(await a.call('project.extra.get', { key: 'audioTriggers' })).result.value?.enabled, !at0, 'Licht nach Musik umgeschaltet');
+  await a.call('input.simulate', { universe: 0, channel: 109, value: 255 }); await a.call('input.simulate', { universe: 0, channel: 109, value: 0 });
+  // Tempo: RGB-Muster mit Überblenden behält Überblenden = Schrittdauer
+  const fx = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'PA', universe: 1, address: 90, channels: 1, quantity: 3 })).result.fixtures.map((f) => f.id);
+  const g = (await a.call('group.create', { name: 'PA', fixtures: fx })).result;
+  const m = (await a.call('matrix.create', { name: 'PA-Muster', group: g.id, algorithm: 'Regenbogen', colors: ['#ff0000', null] })).result;
+  await a.call('function.speed.set', { id: m.id, duration: 500, fadeIn: 500 });
+  await a.call('function.tempo.set', { ids: [m.id], ms: 250 });
+  const mm = (await a.call('matrix.get', { id: m.id })).result;
+  assert.deepStrictEqual([mm.duration, mm.fadeIn], [250, 250], 'Überblenden folgt dem Tempo');
+  // aufräumen
+  await a.call('project.startup.set', { id: null });
+  assert.strictEqual((await a.call('project.info')).result.startupFunction, null);
+  await a.call('project.extra.set', { key: 'layouts', value: before.layouts ?? null });
+  await a.call('project.extra.set', { key: 'inputs', value: before.inputs ?? null });
+  for (const id of [m.id, ch.id, co.id, sc.id]) await a.call('function.delete', { id });
+  await a.call('group.delete', { id: g.id });
+  for (const id of fx) await a.call('fixture.remove', { id });
+});
+
 await step('Gerätedatei hochladen (library.definition.merge): neu anlegen, fehlende Modi ergänzen, gleiche überspringen, Namenskonflikt, Standard-Gerät', async () => {
   const mk = (model, modes) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE FixtureDefinition>

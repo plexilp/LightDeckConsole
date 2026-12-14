@@ -219,6 +219,9 @@
           <div class="row gmrow"><b>Master</b> wirkt auf
             <select id="gmChannel" aria-label="Master wirkt auf"><option value="intensity">nur Helligkeit</option><option value="all">alle Kanäle</option></select>
             und <select id="gmValue" aria-label="Art des Masters"><option value="reduce">verringert anteilig</option><option value="limit">begrenzt auf den Höchstwert</option></select></div>
+          <div class="row gmrow"><b>Alles aus</b> blendet aus in
+            <select id="allOffFade" aria-label="Ausblendzeit für Alles aus"><option value="0">sofort</option><option value="500">0,5 s</option><option value="1000">1 s</option><option value="1500">1,5 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option></select>
+            <span class="muted small">(auch für „Alles aus“ per Taste/MIDI)</span></div>
           <div id="ioInputs"></div>
         </div>
         <div id="setupGroups" class="sub" hidden>

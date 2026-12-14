@@ -64,7 +64,7 @@ const decode = (s) => s.replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/
 /** statische Texte aus index.html – wie translateDom() sie sieht */
 export function keysFromHtml(html, out) {
   html = html.replace(/<script[\s\S]*?<\/script>|<style[\s\S]*?<\/style>|<!--[\s\S]*?-->/g, '');
-  const add = (s) => { const k = decode(s).trim(); if (/\p{L}{2,}/u.test(k)) (out.get(k) || out.set(k, new Set()).get(k)).add('index.html'); };
+  const add = (s) => { const k = decode(s).trim(); if (/\p{L}{2,}/u.test(k) || /^\d+(,\d+)? s$/.test(k)) (out.get(k) || out.set(k, new Set()).get(k)).add('index.html'); };
   for (const m of html.matchAll(/>([^<]+)</g)) add(m[1]);
   for (const m of html.matchAll(/\s(?:title|placeholder|aria-label|label|alt)="([^"]*)"/g)) add(m[1]);
 }

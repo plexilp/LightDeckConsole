@@ -1,5 +1,6 @@
 // LightDeck Console – Einrichten › Alle Funktionen: Übersicht über alles im Projekt (auch Arten ohne eigenen Editor).
-// Neue Datei für LightDeck Console (Apache-2.0). API: function.list/rename/path.set/duplicate/delete/start/stop.
+// Neue Datei für LightDeck Console (Apache-2.0). API: function.list/rename/path.set/duplicate/delete/start/stop/usage,
+// project.info/startup.set (★ Startfunktion: startet beim Laden des Projekts).
 import { t } from './i18n.js';
 
 export const TYPE_NAMES = { Scene: t('Szene'), Chaser: t('Ablauf'), Sequence: t('Sequenz'), RGBMatrix: t('RGB-Muster'), EFX: t('Bewegung'),
@@ -18,12 +19,33 @@ export function mountFunctions(ctx, openEditor) {
       <select data-type aria-label="${t('Art')}"><option value="">${t('alle Arten')}</option>${Object.entries(TYPE_NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
       <select data-folder aria-label="${t('Ordner')}"></select><datalist id="fnFolders"></datalist>
       <span class="grow"></span><span class="muted small" data-info></span></div>
+    <p class="small muted" data-startup></p>
     <table class="fxtable fnall"><thead><tr><th>${t('Art')}</th><th>${t('Name')}</th><th>${t('Ordner')}</th><th></th></tr></thead><tbody data-rows></tbody></table>`;
   const rows = box.querySelector('[data-rows]');
-  let list = [];
+  let list = [], startup = null;
 
   async function load() {
-    try { list = await api.call('function.list'); render(); } catch (e) { banner(e.message, 'bad'); }
+    try {
+      const [l, info] = await Promise.all([api.call('function.list'), api.call('project.info').catch(() => null)]);
+      list = l; startup = info?.startupFunction ?? null; render();
+    } catch (e) { banner(e.message, 'bad'); }
+  }
+  // ---- „Wo wird diese Funktion benutzt?“
+  const AREAS = { layouts: t('Layout'), inputs: t('Tasten & Regler'), schedules: t('Zeitplan'), audioTriggers: t('Licht nach Musik') };
+  const dlg = document.createElement('dialog');
+  dlg.className = 'usagedlg';
+  document.body.append(dlg);
+  dlg.addEventListener('click', (e) => { if (e.target === dlg || e.target.closest('[data-uclose]')) dlg.close(); });
+  async function showUsage(f) {
+    let r = [];
+    try { r = await api.call('function.usage', { id: f.id }); } catch (err) { banner(err.message, 'bad'); return; }
+    const line = (u) => (u.kind === 'startup' ? t('★ Startfunktion – startet beim Laden des Projekts')
+      : u.kind === 'function' ? t('{type} „{name}“', { type: esc(TYPE_NAMES[u.type] || u.type), name: esc(u.name) })
+        : [AREAS[u.area] || esc(u.area), ...u.path.map((p) => `„${esc(p)}“`)].join(' › '));
+    dlg.innerHTML = `<h2>${t('Wo wird „{name}“ benutzt?', { name: esc(f.name) })}</h2>
+      ${r.length ? `<ul class="usage">${r.map((u) => `<li>${line(u)}</li>`).join('')}</ul>` : `<p class="muted">${t('Nirgends – die Funktion wird nur direkt gestartet (Einrichten oder Bedienen).')}</p>`}
+      <div class="row end"><button type="button" data-uclose class="primary">${t('Schließen')}</button></div>`;
+    dlg.showModal();
   }
   function render() {
     // nicht neu zeichnen, während ein Name bearbeitet wird
@@ -43,12 +65,17 @@ export function mountFunctions(ctx, openEditor) {
       <td><input class="name" value="${esc(f.name)}" maxlength="60" aria-label="${t('Name')}"></td>
       <td><input class="path" value="${esc(f.path || '')}" list="fnFolders" maxlength="120" placeholder="–" aria-label="${t('Ordner')}" title="${t('Ordner, Unterordner mit /')}"></td>
       <td class="nowrap"><button data-act="play" title="${f.running ? t('stoppen') : t('anspielen')}">${f.running ? '■' : '▶'}</button>
+        <button data-act="startup" class="${startup === f.id ? 'on' : ''}" title="${startup === f.id ? t('Startfunktion – nicht mehr beim Laden starten') : t('Als Startfunktion: startet beim Laden des Projekts')}" aria-pressed="${startup === f.id}">${startup === f.id ? '★' : '☆'}</button>
+        <button data-act="usage" title="${t('Wo wird diese Funktion benutzt?')}">🔍</button>
         ${EDITOR_OF[f.type] ? `<button data-act="edit" title="${t('im Editor öffnen')}">✎</button>` : ''}
         <button data-act="dup" title="${t('duplizieren')}">⧉</button><button data-act="del" title="${t('löschen')}" class="danger">✕</button></td></tr>`).join('')
       || `<tr><td colspan="4" class="muted">${t('Keine Funktionen gefunden.')}</td></tr>`;
     const counts = Object.entries(list.reduce((m, f) => ({ ...m, [f.type]: (m[f.type] || 0) + 1 }), {}))
       .map(([ty, n]) => `${n} ${TYPE_NAMES[ty] || ty}`).join(' · ');
     box.querySelector('[data-info]').textContent = counts;
+    const sf = list.find((x) => x.id === startup);
+    box.querySelector('[data-startup]').innerHTML = sf ? t('★ Startfunktion: „{name}“ startet beim Laden des Projekts.', { name: esc(sf.name) })
+      : t('☆ antippen, damit eine Funktion beim Laden des Projekts startet (z. B. eine Grundbeleuchtung).');
   }
   box.querySelector('[data-q]').addEventListener('input', render);
   box.querySelector('[data-type]').addEventListener('change', render);
@@ -70,6 +97,8 @@ export function mountFunctions(ctx, openEditor) {
     try {
       if (b.dataset.act === 'play') await api.call(f.running ? 'function.stop' : 'function.start', { id: f.id });
       else if (b.dataset.act === 'edit') { openEditor(f.type, f.id); return; }
+      else if (b.dataset.act === 'usage') { showUsage(f); return; }
+      else if (b.dataset.act === 'startup') { await api.call('project.startup.set', { id: startup === f.id ? null : f.id }); }
       else if (b.dataset.act === 'dup') { const c = await api.call('function.duplicate', { id: f.id }); banner(t('Kopie „{name}“ angelegt.', { name: c.name })); setTimeout(() => banner(''), 2500); }
       else if (b.dataset.act === 'del') {
         if (!confirm(t('{type} „{name}“ löschen? Sie verschwindet auch aus Abläufen, Kollektionen und Layouts (Rückgängig über ☰).', { type: TYPE_NAMES[f.type] || f.type, name: f.name }))) return;

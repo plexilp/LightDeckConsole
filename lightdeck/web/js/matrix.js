@@ -94,6 +94,7 @@ export function mountMatrix(ctx) {
             ${BEATS.some(([v]) => Math.abs(v - current.duration) < 2) ? '' : `<option value="${current.duration}" selected>${t('{n} Schläge', { n: (current.duration / 1000).toLocaleString(locale()) })}</option>`}</select>
           <small class="muted">${t('bei {bpm} BPM = {s} s · Tempo im Layout mit dem Element „Tempo“ (Tippen)', { bpm: current.bpm || 120, s: ((current.duration / 1000) * 60 / (current.bpm || 120)).toLocaleString(locale(), { maximumFractionDigits: 2 }) })}</small></label>`
         : `<label>${t('Dauer je Schritt (s)')} <input id="mxStep" type="number" min="0.02" step="0.05" value="${step}"></label>`}
+        <label class="span2 chk"><span><input type="checkbox" id="mxSmooth" ${current.fadeIn > 0 && current.fadeIn < 4294967294 ? 'checked' : ''}> ${t('Weich überblenden – fließender Übergang zwischen den Schritten (z. B. für Regenbogen)')}</span></label>
         <label class="span2 chk"><span><input type="checkbox" id="mxDim" ${current.dimmerControl ? 'checked' : ''}> ${t('Dimmer der Lampen mitsteuern (sonst bleiben Lampen mit Dimmer-Kanal dunkel)')}</span></label>
         <label>${t('Wirkt auf')} <select id="mxMode">${MODES.map((m, i) => `<option value="${i}" ${i === current.controlMode ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
         ${current.text !== undefined ? `<label class="span2">${t('Text')} <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
@@ -151,19 +152,31 @@ export function mountMatrix(ctx) {
     if (!current) return;
     if (el.id === 'mxName') { try { await api.call('function.rename', { id: current.id, name: el.value.trim() }); await loadList(); } catch (err) { banner(err.message, 'bad'); } return; }
     if (el.id === 'mxGroup' && el.value) update({ group: Number(el.value) });
-    if (el.id === 'mxAlgo') update({ algorithm: el.value });
+    if (el.id === 'mxAlgo') {
+      await update({ algorithm: el.value });
+      // fließende Muster gleich weich überblenden lassen (sonst springt der Regenbogen von Schritt zu Schritt)
+      if (['Regenbogen', 'Farbwelle'].includes(el.value) && !(current.fadeIn > 0 && current.fadeIn < 4294967294)) {
+        try { await api.call('function.speed.set', { id: current.id, fadeIn: current.duration }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }
+      }
+      return;
+    }
     if (el.dataset.color !== undefined) { const cols = current.colors.slice(); cols[Number(el.dataset.color)] = el.value; update({ colors: cols }); }
     if (el.id === 'mxMode') update({ controlMode: Number(el.value) });
     if (el.id === 'mxDim') update({ dimmerControl: el.checked });
+    if (el.id === 'mxSmooth') {   // Einblenden je Schritt = Schrittdauer: QLC+ blendet jeden Schritt in den nächsten über
+      try { await api.call('function.speed.set', { id: current.id, fadeIn: el.checked ? current.duration : 0 }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
     if (el.id === 'mxText') update({ text: el.value });
     if (el.dataset.prop) update({ properties: { [el.dataset.prop]: el.value } });
     if (el.id === 'mxTempo') update({ tempoType: el.value });
     if (el.id === 'mxSlot') { slot = Number(el.value); return; }
     if (el.id === 'mxBeats') {   // nach Takt: Dauer in 1/1000 Schlag
-      try { await api.call('function.speed.set', { id: current.id, duration: Number(el.value) }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }
+      try { await api.call('function.speed.set', { id: current.id, duration: Number(el.value), ...(current.fadeIn > 0 && current.fadeIn < 4294967294 ? { fadeIn: Number(el.value) } : {}) }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }
     }
     if (el.id === 'mxStep' && el.value) {
-      try { await api.call('function.speed.set', { id: current.id, duration: Math.round(Number(el.value) * 1000) }); current = await api.call('matrix.get', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
+      const ms = Math.round(Number(el.value) * 1000);
+      try { await api.call('function.speed.set', { id: current.id, duration: ms, ...(current.fadeIn > 0 && current.fadeIn < 4294967294 ? { fadeIn: ms } : {}) }); current = await api.call('matrix.get', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
     }
   });
   api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f) { f.running = d.running; if (current?.id === d.id && !box.hidden) render(); } });

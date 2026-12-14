@@ -66,7 +66,12 @@ void LdcApi::handleInput(int universe, int channel, int value)
         else if ((action == "cue.go" || action == "cue.back" || action == "cue.stop") && press)
             method = action;
         else if (action == "stopAll" && press)
+        {
+            // wie der Knopf „Alles aus“: mit der Ausblendzeit des Projekts (project.extra "allOffFadeMs", sonst 1,5 s)
             method = "function.stopAll";
+            const QJsonValue f = LdcProjectData::forDoc(m_doc)->value("allOffFadeMs");
+            params = QJsonObject{ { "fade", f.isDouble() ? f.toInt() : 1500 } };
+        }
         else if (action == "master")
         {
             method = "engine.grandMaster.set";
@@ -76,6 +81,21 @@ void LdcApi::handleInput(int universe, int channel, int value)
         {
             method = "engine.blackout.set";
             params = QJsonObject{ { "on", !m_doc->inputOutputMap()->blackout() } };
+        }
+        else if ((action == "page.next" || action == "page.prev" || action == "layout.next" || action == "tempo.tap") && press)
+        {
+            // wirken in der Oberfläche (Seite/Layout umblättern, Tempo tippen): alle offenen Bedien-Ansichten bekommen es
+            broadcast("engine", "input.action", QJsonObject{ { "action", action } });
+            continue;
+        }
+        else if (action == "audio.toggle" && press)
+        {
+            // Licht nach Musik an/aus (Einstellung im Projekt, wie der Schalter unter Audio & Video)
+            LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
+            QJsonObject cfg = pd->value("audioTriggers").toObject();
+            cfg.insert("enabled", !cfg.value("enabled").toBool(false));
+            pd->setValue("audioTriggers", cfg);
+            continue;
         }
         else if (action == "fader")
         {

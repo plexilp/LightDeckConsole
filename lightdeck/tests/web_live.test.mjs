@@ -1502,16 +1502,20 @@ await step('Layout-Elemente: Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr – w
   assert.match(await page.$eval('.widget[data-item="wClk"] .wtime', (e) => e.textContent), /^0:0[1-9]$/);
   // Kacheln flackern nicht: Farbe und Tempo ändern bauen die Kacheln nicht neu auf (nur geänderte Teile)
   await page.evaluate(() => { window.__padRebuilds = 0; window.__padObs = new MutationObserver((l) => { for (const m of l) if (m.target.id === 'pads') window.__padRebuilds++; }); window.__padObs.observe(document.querySelector('#pads'), { childList: true }); });
-  // Tempo: „×2“ von 100 auf 200 BPM → das RGB-Muster schaltet alle 300 ms weiter
-  await clickRetry('.widget[data-item="wTmp"] [data-tempo="double"]');
-  await page.waitForFunction(() => document.querySelector('.widget[data-item="wTmp"] [data-bpm]').textContent === '200', { timeout: T(3000) });
+  // Tempo: Faktor „×2“ (getippt bleibt 100, wirksam 200 BPM) → das RGB-Muster schaltet alle 300 ms weiter
+  await clickRetry('.widget[data-item="wTmp"] [data-tf="2"]');
+  await page.waitForFunction(() => /200 BPM/.test(document.querySelector('.widget[data-item="wTmp"] [data-eff]').textContent), { timeout: T(3000) });
   await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.duration === 300), { timeout: T(5000), polling: 200 }, mq);
   // der neue Wert bleibt – auch nachdem QLC+ die geänderten Muster meldet und die Show neu geladen wird
   await sleep(2500);
-  assert.strictEqual(await page.$eval('.widget[data-item="wTmp"] [data-bpm]', (e) => e.textContent), '200', 'Anzeige bleibt bei 200');
+  assert.strictEqual(await page.$eval('.widget[data-item="wTmp"] [data-bpm]', (e) => e.textContent), '100', 'getipptes Tempo bleibt 100');
+  assert.ok(await page.$eval('.widget[data-item="wTmp"] [data-tf="2"]', (e) => e.classList.contains('on')), 'Faktor ×2 markiert');
   assert.strictEqual(await page.evaluate(() => { window.__padObs.disconnect(); return window.__padRebuilds; }), 0, 'Kacheln nicht neu aufgebaut (kein Flackern)');
   // gespeichert als Live-Wert (nicht im Layout – sonst überschreiben sich Geräte gegenseitig das Layout)
-  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layoutLive' }).then((r) => r.value?.wTmp)), 200, 'Live-Wert gespeichert');
+  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layoutLive' }).then((r) => r.value?.['wTmp:f'])), 2, 'Faktor als Live-Wert gespeichert');
+  // Faktor zurück auf 1× (weitere Schritte erwarten 100 BPM)
+  await clickRetry('.widget[data-item="wTmp"] [data-tf="1"]');
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.duration === 600), { timeout: T(5000), polling: 200 }, mq);
   assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyW').pages[0].items.find((x) => x.id === 'wTmp').bpm)), 100, 'Layout unverändert');
   // Tippen: zweimal im Abstand von ~0,5 s ergibt ungefähr 120 BPM
   // (der echte Abstand wird gemessen – auf einem ausgelasteten Rechner dauert ein Klick länger)
@@ -3358,6 +3362,62 @@ await step('Solo-Gruppe mit vielen Szenen: Kacheln behalten ihre Größe, die Li
   }
   assert.ok(scrolled, 'Mausrad scrollt die Liste');
   await page.select('#layoutSel', 'auto');
+});
+
+await step('Paket A: ☆ Startfunktion und 🔍 „Wo benutzt?“ in Alle Funktionen, Seite per Taste blättern, RGB-Muster weich überblenden', async () => {
+  const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'PA-Web', values: [] }));
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('fn');
+  await page.waitForSelector(`#setupFn tr[data-id="${sc.id}"] [data-act="startup"]`, { timeout: T(5000) });
+  await clickNow(`#setupFn tr[data-id="${sc.id}"] [data-act="startup"]`);
+  await page.waitForFunction((i) => window.ldc.api.call('project.info').then((x) => x.startupFunction === i), { timeout: T(5000), polling: 300 }, sc.id);
+  await page.waitForFunction((i) => document.querySelector(`#setupFn tr[data-id="${i}"] [data-act="startup"]`)?.classList.contains('on'), { timeout: T(5000) }, sc.id);
+  assert.match(await page.$eval('#setupFn [data-startup]', (e) => e.textContent), /PA-Web/);
+  await clickNow(`#setupFn tr[data-id="${sc.id}"] [data-act="usage"]`);
+  await page.waitForSelector('dialog.usagedlg[open] .usage li', { timeout: T(5000) });
+  assert.match(await page.$eval('dialog.usagedlg', (e) => e.textContent), /Startfunktion/);
+  await clickNow('dialog.usagedlg [data-uclose]');
+  await clickNow(`#setupFn tr[data-id="${sc.id}"] [data-act="startup"]`);
+  await page.waitForFunction(() => window.ldc.api.call('project.info').then((x) => x.startupFunction === null), { timeout: T(5000), polling: 300 });
+  // Seite per Taste (Numpad Bild↓ = „nächste Seite“) in Bedienen
+  await page.evaluate(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const l = { id: 'lyPg', name: 'Blättern', pages: [{ id: 'pgA', name: 'Erste', items: [{ id: 'hA', type: 'label', text: 'Erste Seite' }] }, { id: 'pgB', name: 'Zweite', items: [{ id: 'hB', type: 'label', text: 'Zweite Seite' }] }] };
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), l] });
+    const i = await window.ldc.api.call('project.extra.get', { key: 'inputs' });
+    window.__inputsBefore = i.value ?? null;
+    await window.ldc.api.call('project.extra.set', { key: 'inputs', value: [...(i.value || []), { universe: 0, channel: 109, action: 'page.next' }] });
+  });
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lyPg'), { timeout: T(10000) });
+  await page.select('#layoutSel', 'lyPg');
+  await page.waitForFunction(() => /Erste Seite/.test(document.querySelector('#pads')?.textContent || ''), { timeout: T(5000) });
+  await page.evaluate(() => window.ldc.api.call('input.simulate', { universe: 0, channel: 109, value: 255 }).then(() => window.ldc.api.call('input.simulate', { universe: 0, channel: 109, value: 0 })));
+  await page.waitForFunction(() => /Zweite Seite/.test(document.querySelector('#pads')?.textContent || ''), { timeout: T(5000) });
+  await page.evaluate(async () => {
+    await window.ldc.api.call('project.extra.set', { key: 'inputs', value: window.__inputsBefore });
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: r.value.filter((l) => l.id !== 'lyPg') });
+  });
+  await page.select('#layoutSel', 'auto');
+  // RGB-Muster: „weich überblenden“ (Regenbogen schaltet es selbst ein)
+  const mx = await page.evaluate(async () => {
+    const g = (await window.ldc.api.call('group.list'))[0];
+    return window.ldc.api.call('matrix.create', { name: 'PA-Regenbogen', group: g.id, algorithm: 'One By One', colors: ['#ff0000', null] });
+  });
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('matrix');
+  await page.waitForSelector(`#mxList button[data-id="${mx.id}"]`, { timeout: T(5000) });
+  await clickNow(`#mxList button[data-id="${mx.id}"]`);
+  await page.waitForSelector('#mxSmooth', { timeout: T(5000) });
+  assert.strictEqual(await page.$eval('#mxSmooth', (c) => c.checked), false);
+  await page.select('#mxAlgo', 'Regenbogen');
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.algorithm === 'Regenbogen' && m.fadeIn > 0 && m.fadeIn === m.duration), { timeout: T(5000), polling: 300 }, mx.id);
+  await page.waitForFunction(() => document.querySelector('#mxSmooth')?.checked, { timeout: T(3000) });
+  await page.$eval('#mxSmooth', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.fadeIn === 0), { timeout: T(5000), polling: 300 }, mx.id);
+  await page.evaluate(async (ids) => { for (const id of ids) await window.ldc.api.call('function.delete', { id }); }, [mx.id, sc.id]);
+  await page.click('#areas button[data-area="play"]');
 });
 
 await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szenen-Editor setzt den Bereich, Regler führt die Auswahl mit, Live zeigt das Programm', async () => {

@@ -148,13 +148,22 @@ export function mountWidgets(ctx) {
   const liveHold = new Map();      // Element → { v, until } (eigene Änderung gilt, bis sie gespeichert ist)
   const liveOf = (it, fallback) => { const h = liveHold.get(it.id); if (h && performance.now() < h.until) return h.v; const v = st.layoutLive?.[it.id]; return Number.isFinite(v) ? v : fallback; };
   const bpmOf = (it) => liveOf(it, it.bpm);
+  // Faktor des Tempos (wie die Multiplikatoren am Speed Dial von QLC+): wirksames Tempo = getipptes Tempo × Faktor
+  const FACTORS = [[0.25, '¼'], [0.5, '½'], [1, '1×'], [2, '×2'], [4, '×4']];
+  const factorOf = (it) => liveOf({ id: it.id + ':f' }, 1);
+  const effBpm = (it) => Math.round(bpmOf(it) * factorOf(it) * 10) / 10;
+  const effText = (it) => (factorOf(it) === 1 ? '' : t('{factor} → {bpm} BPM', { factor: FACTORS.find(([f]) => f === factorOf(it))?.[1] || '×' + factorOf(it), bpm: effBpm(it) }));
   const subOf = (it) => liveOf(it, it.value);
   const liveSend = new Map();
   /** Live-Werte (Tempo, Submaster) neu anzeigen – ohne das Layout neu zu zeichnen */
   function refreshLive() {
     for (const it of ctx.curPage?.()?.items || []) {
       const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"]`); if (!el) continue;
-      if (it.type === 'tempo') { const b = el.querySelector('[data-bpm]'); if (b) b.textContent = bpmOf(it); }
+      if (it.type === 'tempo') {
+        const b = el.querySelector('[data-bpm]'); if (b) b.textContent = bpmOf(it);
+        const e = el.querySelector('[data-eff]'); if (e) e.textContent = effText(it);
+        el.querySelectorAll('[data-tf]').forEach((x) => x.classList.toggle('on', Number(x.dataset.tf) === factorOf(it)));
+      }
       if (it.type === 'submaster') { const r = el.querySelector('[data-wslider]'); if (r && document.activeElement !== r) { r.value = subOf(it); el.querySelector('.wval').textContent = subOf(it) + ' %'; } }
     }
   }
@@ -232,10 +241,11 @@ export function mountWidgets(ctx) {
     if (it.type === 'tempo') {
       const names = it.fns.map((id) => fn(id)?.name).filter(Boolean);
       return `<div class="pad widget wtempo ${it.size}" data-item="${it.id}">${head(t('Tempo'), esc(it.label || (names.length ? names.join(', ') : t('nichts verknüpft (✎)'))))}
-        <div class="wbpm"><span data-bpm>${bpmOf(it)}</span> <small>BPM</small></div>
-        <div class="wrow"><button class="wbtn" data-tempo="half" title="${t('halb so schnell')}">½</button><button class="wbtn" data-tempo="-" title="${t('langsamer')}">−</button>
+        <div class="wbpm"><span data-bpm>${bpmOf(it)}</span> <small>BPM</small> <small class="weff" data-eff>${effText(it)}</small></div>
+        <div class="wrow"><button class="wbtn" data-tempo="-" title="${t('langsamer')}">−</button>
           <button class="wbtn go wtap" data-tempo="tap" aria-label="${t('Im Takt tippen')}">${t('Tippen')}</button>
-          <button class="wbtn" data-tempo="+" title="${t('schneller')}">+</button><button class="wbtn" data-tempo="double" title="${t('doppelt so schnell')}">×2</button></div></div>`;
+          <button class="wbtn" data-tempo="+" title="${t('schneller')}">+</button></div>
+        <div class="wrow wfactors" role="group" aria-label="${t('Faktor')}">${FACTORS.map(([f, l]) => `<button class="wbtn ${f === factorOf(it) ? 'on' : ''}" data-tf="${f}" title="${f < 1 ? t('langsamer als getippt') : f > 1 ? t('schneller als getippt') : t('wie getippt')}">${l}</button>`).join('')}</div></div>`;
     }
     if (it.type === 'action') {
       const bo = it.mode === 'blackout';
@@ -519,6 +529,10 @@ export function mountWidgets(ctx) {
         await loadCue(f.qlcFid); update(); return;
       }
       if (it.type === 'tempo') {
+        const tf = tg.closest('[data-tf]')?.dataset.tf;
+        if (tf && need()) {   // Faktor wählen (bleibt, bis ein anderer gewählt wird – auch beim Tippen)
+          setLive({ id: it.id + ':f' }, Number(tf)); refreshLive(); await applyTempo(it); return;
+        }
         const a = tg.closest('[data-tempo]')?.dataset.tempo; if (!a || !need()) return;
         let bpm = bpmOf(it);
         if (a === 'tap') {
@@ -532,7 +546,7 @@ export function mountWidgets(ctx) {
         } else if (a === '+') bpm += 1; else if (a === '-') bpm -= 1; else if (a === 'half') bpm /= 2; else if (a === 'double') bpm *= 2;
         bpm = Math.round(Math.max(5, Math.min(1200, bpm)) * 10) / 10;
         setLive(it, bpm);
-        const el = tg.closest('.widget'); el.querySelector('[data-bpm]').textContent = bpm;
+        const el = tg.closest('.widget'); el.querySelector('[data-bpm]').textContent = bpm; el.querySelector('[data-eff]').textContent = effText(it);
         el.classList.add('tapping'); clearTimeout(el._tt); el._tt = setTimeout(() => el.classList.remove('tapping'), 300);
         await applyTempo(it);
         return;
@@ -557,7 +571,7 @@ export function mountWidgets(ctx) {
   async function applyTempo(it) {
     const ids = it.fns.map((id) => fn(id)?.qlcFid).filter((x) => Number.isInteger(x));
     if (!ids.length) { banner(t('Mit dem Tempo ist nichts verknüpft (✎ Bearbeiten).'), 'bad'); return; }
-    await api.call('function.tempo.set', { ids, ms: Math.round(60000 / bpmOf(it)) });
+    await api.call('function.tempo.set', { ids, ms: Math.round(60000 / effBpm(it)) });
   }
   // Ablauf-Element: anderen Ablauf gewählt (nur dieses Gerät, das Layout bleibt) – neu zeichnen und Stand holen
   document.addEventListener('change', (e) => {

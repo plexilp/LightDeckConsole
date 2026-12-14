@@ -108,6 +108,8 @@ A running order for the service: “Now” and “Next” in large type, notes p
 
 - **Press and hold “All off”** until the bar is full (space bar: immediately): stops all scenes and cue lists and releases everything – group colours,
   mixer (including the one in the QLC+ interface) and brightness faders.
+  A short hold is enough (just under half a second). The light **fades out smoothly** – set the time (immediately to 5 s, default 1.5 s) under
+  Setup › DMX & inputs next to “Master”; it also applies to “All off” via key/MIDI.
 - **“Release all”** (Live › Overridden and in the ◐ quick access) only releases; scenes keep running.
 
 ## Setup (technician and above)
@@ -188,7 +190,12 @@ fixture list opens the type of a fixture.
 - **Palettes:** saved colours, brightness levels, positions – one tap in scenes and in quick access. When **trying them out** on
   a fixture, the “Brightness” slider sets the dimmer for it (otherwise a colour would stay dark).
 - **Schedules:** e.g. start “Admission” on Sundays at 09:30 – runs on the device, even without an open browser (the Pi's clock must be correct).
-- **All functions** with folders.
+- **All functions** with folders. **☆ Startup function:** tap it (★) – the function starts when the project is loaded (e.g. basic lighting).
+  **🔍 Where used?** shows where the function appears: cue lists, collections, shows, scripts, layouts (page/tile), buttons & faders,
+  schedules, light to music.
+- **RGB pattern › Smooth crossfade:** flowing transition between the steps (switched on automatically for rainbow and colour wave).
+- **Tempo element:** factor ¼ · ½ · 1× · ×2 · ×4 applied to the tapped tempo.
+- **Buttons & faders:** also next/previous page, next layout, tap tempo and light to music on/off via key or MIDI.
 
 ### Groups
 

@@ -516,6 +516,29 @@ Umsetzung jeweils mit API-v2-Methoden (Grundsatz 4.1: alles über QLC+), Browser
 - Einfaches Mischpult mit eigener Cue-Liste – gesetzte Werte lassen sich als Szene speichern, Sequenzen übernehmen das Licht je Schritt.
 - Mehrseitige Rahmen der Virtuellen Konsole – Layouts haben Seiten.
 
+### 10.3 Phase 10: Lücken zu QLC+ (Auftrag vom 2026-12-14)
+
+Abgleich mit dem Original (Recherche 14.12.), vom User ausgewählt. Reihenfolge in Paketen, jedes getestet einzeln nach develop:
+
+| Paket | Punkt | Stand |
+|---|---|---|
+| A | „Alles aus“: kürzere Haltezeit, weich ausblenden (Zeit einstellbar) | erledigt |
+| A | Startfunktion (startet beim Laden des Projekts) | erledigt |
+| A | Seite/Layout per Taste/MIDI, weitere Eingangs-Aktionen | erledigt |
+| A | Tempo-Element mit mehr Faktoren | erledigt |
+| A | Regenbogen fließend | erledigt |
+| A | „Wo wird diese Funktion benutzt?“ | erledigt |
+| B | Fader auf beliebige Kanäle + Kanalgruppen | offen |
+| B | Werte zwischen Lampen kopieren (Szenen) | offen |
+| B | Szenen automatisch aus Programmen/Farb-/Goborädern | offen |
+| B | Mischmodi der RGB-Muster | offen |
+| B | Programme (Capabilities) im Gerätetyp pflegen | offen |
+| B | Abmessungen/Abstrahlwinkel im Gerätetyp → 3D | offen |
+| C | Projekt zusammenführen (Funktionen/Lampen aus anderer Datei) | offen |
+| C | Eigene 3D-Modelle im Raum | offen |
+| C | Menü aufräumen (erst Vorschlag mit Bild) | offen |
+| C | Sprachen Niederländisch, Französisch, Spanisch, Polnisch | offen |
+
 ## 11. Tests
 
 - **C++:** QLC+-Unit-Tests müssen grün bleiben, neue Tests für API v2.

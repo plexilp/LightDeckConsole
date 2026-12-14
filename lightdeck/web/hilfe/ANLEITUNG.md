@@ -108,6 +108,8 @@ Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ gro�
 
 - **„Alles aus“ gedrückt halten**, bis der Balken voll ist (Leertaste: sofort): stoppt alle Szenen und Abläufe und gibt alles frei – Gruppen-Farben,
   Mischpult (auch das der QLC+-Oberfläche) und Helligkeits-Fader.
+  Kurz halten genügt (knapp eine halbe Sekunde). Das Licht **blendet weich aus** – die Zeit (sofort bis 5 s, Standard 1,5 s) unter
+  Einrichten › DMX & Eingänge bei „Master“; sie gilt auch für „Alles aus“ per Taste/MIDI.
 - **„Alles freigeben“** (Live › Übersteuert und im ◐-Schnellzugriff) gibt nur frei, Szenen laufen weiter.
 
 ## Einrichten (ab Techniker)
@@ -188,7 +190,12 @@ Geräteliste öffnet den Typ einer Lampe.
 - **Paletten:** gespeicherte Farben, Helligkeiten, Positionen – in Szenen und im Schnellzugriff mit einem Tipp. Beim **Ausprobieren** an
   einer Lampe stellt der Regler „Helligkeit“ den Dimmer dafür ein (sonst bliebe eine Farbe dunkel).
 - **Zeitpläne:** z. B. sonntags 09:30 „Einlass“ starten – läuft auf dem Gerät, auch ohne offenen Browser (die Uhr des Pi muss stimmen).
-- **Alle Funktionen** mit Ordnern.
+- **Alle Funktionen** mit Ordnern. **☆ Startfunktion:** antippen (★) – die Funktion startet beim Laden des Projekts (z. B. Grundbeleuchtung).
+  **🔍 Wo benutzt?** zeigt, wo die Funktion vorkommt: Abläufe, Kollektionen, Shows, Skripte, Layouts (Seite/Kachel), Tasten & Regler,
+  Zeitpläne, Licht nach Musik.
+- **RGB-Muster › Weich überblenden:** fließender Übergang zwischen den Schritten (bei Regenbogen und Farbwelle automatisch an).
+- **Tempo-Element:** Faktor ¼ · ½ · 1× · ×2 · ×4 auf das getippte Tempo.
+- **Tasten & Regler:** außerdem nächste/vorige Seite, nächstes Layout, Tempo tippen und Licht nach Musik an/aus per Taste oder MIDI.
 
 ### Gruppen
 

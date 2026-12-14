@@ -806,6 +806,21 @@ $('#layoutSel').addEventListener('change', (e) => {
   chooseLayout(e.target.value);
 });
 $('#pageBar').addEventListener('click', (e) => { const b = e.target.closest('button[data-page]'); if (b) { st.pageId = b.dataset.page; buildPads(); } });
+// Tasten/MIDI aus Einrichten › Tasten & Regler, die in der Oberfläche wirken (Server: Ereignis input.action)
+api.on('input.action', (d) => {
+  if ($('#areaPlay')?.hidden || st.editing) return;   // nur in Bedienen, nicht beim Bearbeiten
+  const l = curLayout();
+  if ((d.action === 'page.next' || d.action === 'page.prev') && l && l.pages.length > 1) {
+    const i = Math.max(0, l.pages.indexOf(curPage())), n = l.pages.length;
+    st.pageId = l.pages[(i + (d.action === 'page.next' ? 1 : n - 1)) % n].id; buildPads();
+  } else if (d.action === 'layout.next') {
+    const opts = [...$('#layoutSel').options].filter((o) => o.value && o.value !== '__new' && !o.disabled);
+    if (opts.length > 1) { const i = opts.findIndex((o) => o.value === $('#layoutSel').value); const v = opts[(i + 1) % opts.length].value; $('#layoutSel').value = v; $('#layoutSel').dispatchEvent(new Event('change')); }
+  } else if (d.action === 'tempo.tap') {
+    const el = document.querySelector('#pads .widget [data-tempo="tap"]');   // erstes Tempo-Element auf der Seite
+    el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
+  }
+});
 function newLayout(copyFrom = null) {
   if (!canSetup()) { askLogin(); renderLayoutBar(); return; }
   const name = prompt(t('Name des neuen Layouts:'), copyFrom ? t('{name} (Kopie)', { name: copyFrom.name }) : t('Gottesdienst'));
@@ -1047,12 +1062,17 @@ async function stopAll() {
   if (!canOperate()) { askLogin(); return; }
   Object.keys(st.running).forEach((k) => { st.running[k] = false; });
   updatePads();
-  try { await Promise.all([api.call('function.stopAll'), api.call('engine.releaseAll')]); } catch (e) { banner(t('Alles aus: {error}', { error: e.message }), 'bad'); resync(); }
+  try {
+    // weich ausblenden mit der Zeit aus Einrichten › DMX & Eingänge (im Projekt, Standard 1,5 s)
+    const af = await api.call('project.extra.get', { key: 'allOffFadeMs' }).catch(() => null);
+    const fade = typeof af?.value === 'number' ? af.value : 1500;
+    await Promise.all([api.call('function.stopAll', { fade }), api.call('engine.releaseAll')]);
+  } catch (e) { banner(t('Alles aus: {error}', { error: e.message }), 'bad'); resync(); }
 }
 $('#bBlackout').onclick = toggleBlackout;
-// „Alles aus“ gedrückt halten (0,8 s, Balken läuft voll) – ein versehentlicher Tipper schaltet nichts aus.
+// „Alles aus“ gedrückt halten (0,4 s, Balken läuft voll) – ein versehentlicher Tipper schaltet nichts aus.
 // Mit der Tastatur (Leertaste bzw. Enter auf dem Knopf) sofort.
-const HOLD_MS = 800;
+const HOLD_MS = 400;
 function holdToConfirm(btn, action, hint) {
   let timer = null, done = false;
   const cancel = () => { clearTimeout(timer); timer = null; btn.classList.remove('holding'); };

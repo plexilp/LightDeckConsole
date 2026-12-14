@@ -616,6 +616,9 @@ export function mountSetup(ctx) {
       <label>${t('Priorität')} <input data-k="priority" type="number" min="0" max="200" value="${esc(p.priority ?? 100)}" ${dis}></label>
       ${mode}</div>`;
   }
+  $('#allOffFade').addEventListener('change', async (e) => {   // Ausblendzeit „Alles aus“ (im Projekt)
+    try { await api.call('project.extra.set', { key: 'allOffFadeMs', value: Number(e.target.value) }); } catch (err) { banner(err.message, 'bad'); }
+  });
   for (const id of ['#gmChannel', '#gmValue']) $(id).addEventListener('change', async () => {
     try { await api.call('engine.grandMaster.mode', { channelMode: $('#gmChannel').value, valueMode: $('#gmValue').value }); } catch (err) { banner(err.message, 'bad'); }
   });
@@ -683,6 +686,9 @@ export function mountSetup(ctx) {
       const eng = await api.call('engine.get');
       $('#gmChannel').value = eng.grandMasterChannelMode; $('#gmValue').value = eng.grandMasterValueMode;
       $('#gmChannel').disabled = $('#gmValue').disabled = !api.can('technician');
+      const af = await api.call('project.extra.get', { key: 'allOffFadeMs' }).catch(() => null);
+      $('#allOffFade').value = String(typeof af?.value === 'number' ? af.value : 1500);
+      $('#allOffFade').disabled = !api.can('technician');
     } catch (e) { if (e.code !== 'closed') banner(t('DMX & Eingänge: {error}', { error: e.message }), 'bad'); }
   }
   $('#ioRows').addEventListener('change', async (e) => {

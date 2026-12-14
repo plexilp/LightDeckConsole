@@ -511,7 +511,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
-        { "function.list", Guest }, { "function.get", Guest },
+        { "function.list", Guest }, { "function.get", Guest }, { "function.usage", Guest },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
         { "function.stopAll", Operator }, { "function.intensity.set", Operator }, { "function.tempo.set", Operator },
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
@@ -526,7 +526,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
-        { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin },
+        { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin }, { "project.startup.set", Technician },
         { "palette.list", Guest }, { "palette.values", Operator }, { "palette.create", Technician }, { "palette.update", Technician }, { "palette.delete", Technician },
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
@@ -546,7 +546,7 @@ QStringList LdcApi::methodNames() const
 {
     return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "system.backups.list", "system.backups.get", "system.backups.create", "system.backups.settings", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
-                        "function.list", "function.get", "function.start", "function.stop", "function.toggle",
+                        "function.list", "function.get", "function.usage", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify", "fixture.replace", "fixture.replace.undo",
                         "group.list", "group.create", "group.update", "group.layout", "group.colors", "group.delete",
@@ -554,7 +554,7 @@ QStringList LdcApi::methodNames() const
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.releaseAll", "engine.releaseFixture", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
                         "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
-                        "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set",
+                        "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set", "project.startup.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "io.status", "keypad.get", "keypad.set", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
@@ -580,7 +580,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "keypad.state", "audio.levels", "system.update" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "keypad.state", "audio.levels", "system.update" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -588,6 +588,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchReplace(method, params, errCode, errMsg);
     if (method == "library.definition.update" || method == "library.definition.undo" || method == "library.definition.delete")
         return dispatchLibrary(method, params, errCode, errMsg);
+    if (method == "function.usage")
+        return functionUsage(params, errCode, errMsg);
     if (method == "library.definition.merge")
         return mergeUploadedDef(params, errCode, errMsg);
     if (method == "system.log")
@@ -783,7 +785,12 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                 }
             }
             else if (f->type() == Function::RGBMatrixType)
+            {
+                // weich überblendend (Einblenden je Schritt > 0): Übergang wächst mit dem Tempo mit
+                if (f->fadeInSpeed() > 0 && f->fadeInSpeed() != Function::infiniteSpeed())
+                    f->setFadeInSpeed(ms);
                 f->setDuration(ms);
+            }
             else if (f->type() == Function::EFXType)
                 f->setDuration(ms * beats);
             else
@@ -799,7 +806,12 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
     if (method == "function.stopAll")
     {
-        m_doc->masterTimer()->stopAllFunctions();
+        // LightDeck Console: optional weich ausblenden ("fade" in ms, wie „Alles aus“ mit Ausblendzeit in QLC+)
+        const int fade = qBound(0, params.value("fade").toInt(0), 60000);
+        if (fade > 0)
+            m_doc->masterTimer()->fadeAndStopAll(fade);
+        else
+            m_doc->masterTimer()->stopAllFunctions();
         return true;
     }
 
@@ -1020,7 +1032,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method.startsWith("presentation.") || method.startsWith("planner."))
         return dispatchPresent(method, params, errCode, errMsg);
     static const QSet<QString> projectMethods = { "project.files.list", "project.save", "project.versions.list", "project.open",
-                                                  "project.new", "project.autostart.set", "project.autosave.set" };
+                                                  "project.new", "project.autostart.set", "project.autosave.set", "project.startup.set" };
     if (projectMethods.contains(method))
         return dispatchProject(client, method, params, errCode, errMsg);
     static const QSet<QString> patchMethods = { "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify",
@@ -1743,6 +1755,17 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
         QSettings().setValue("LightDeckConsole/autosaveMinutes", m_autosaveMinutes);
         broadcast("project", "project.state", projectInfo());
         return QJsonObject{ { "autosaveMinutes", m_autosaveMinutes } };
+    }
+    if (method == "project.startup.set")
+    {
+        // Startfunktion: startet, wenn das Projekt geladen wird (wie „Als Startfunktion setzen“ in QLC+); null = keine
+        const QJsonValue v = params.value("id");
+        if (!params.contains("id") || (!v.isNull() && m_doc->function(quint32(v.toInteger(-1))) == nullptr))
+            return fail("invalid", "\"id\" einer Funktion oder null angeben");
+        m_doc->setStartupFunction(v.isNull() ? Function::invalidId() : quint32(v.toInteger()));
+        m_doc->setModified();
+        broadcast("project", "project.state", projectInfo());
+        return QJsonObject{ { "startupFunction", v.isNull() ? QJsonValue() : QJsonValue(qint64(v.toInteger())) } };
     }
     if (method == "project.autostart.set")
     {
@@ -3337,6 +3360,8 @@ QJsonObject LdcApi::projectInfo() const
                         { "functions", m_doc->functions().count() }, { "fixtures", m_doc->fixtures().count() },
                         { "universes", qint64(m_doc->inputOutputMap()->universesCount()) },
                         { "autosaveMinutes", m_autosaveMinutes },
+                        // Funktion, die beim Laden des Projekts startet (QLC+ „Autostart“), null = keine
+                        { "startupFunction", m_doc->startupFunction() == Function::invalidId() ? QJsonValue() : QJsonValue(qint64(m_doc->startupFunction())) },
                         { "lastAutosave", m_lastAutosave.isValid() ? QJsonValue(m_lastAutosave.toUTC().toString(Qt::ISODate)) : QJsonValue() },
                         // Meldungen von QLC+ beim letzten Laden (z. B. „Fixture mode … not found“) – ohne HTML
                         { "loadErrors", QString(m_doc->errorLog()).remove(QRegularExpression("<[^>]+>")).trimmed() } };

@@ -10,6 +10,7 @@
  "\"fixtures\" fehlt": "\"fixtures\" missing",
  "\"fixtures\" fehlt (mindestens ein Gerät)": "\"fixtures\" missing (at least one fixture)",
  "\"hours\" 0–100000 angeben (0 = aus)": "Specify \"hours\" 0–100000 (0 = off)",
+ "\"id\" einer Funktion oder null angeben": "Give the \"id\" of a function or null",
  "\"id\" fehlt": "\"id\" missing",
  "\"item\" fehlt oder ist ungültig": "\"item\" missing or invalid",
  "\"key\" fehlt oder ist ungültig": "\"key\" missing or invalid",
