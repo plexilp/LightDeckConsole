@@ -96,6 +96,9 @@ export function mountMatrix(ctx) {
         : `<label>${t('Dauer je Schritt (s)')} <input id="mxStep" type="number" min="0.02" step="0.05" value="${step}"></label>`}
         <label class="span2 chk"><span><input type="checkbox" id="mxSmooth" ${current.fadeIn > 0 && current.fadeIn < 4294967294 ? 'checked' : ''}> ${t('Weich überblenden – fließender Übergang zwischen den Schritten (z. B. für Regenbogen)')}</span></label>
         <label class="span2 chk"><span><input type="checkbox" id="mxDim" ${current.dimmerControl ? 'checked' : ''}> ${t('Dimmer der Lampen mitsteuern (sonst bleiben Lampen mit Dimmer-Kanal dunkel)')}</span></label>
+        <label title="${t('Mehrere RGB-Muster gleichzeitig auf denselben Lampen: wie sie zusammenwirken')}">${t('Mischen')} <select id="mxBlend">
+          ${[['normal', t('normal (überdeckt)')], ['add', t('addieren (heller, Farben mischen)')], ['subtract', t('abziehen (nimmt Farbe weg)')], ['mask', t('Maske (nur wo dieses Muster leuchtet)')]]
+            .map(([k, l]) => `<option value="${k}" ${k === (current.blend || 'normal') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
         <label>${t('Wirkt auf')} <select id="mxMode">${MODES.map((m, i) => `<option value="${i}" ${i === current.controlMode ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
         ${current.text !== undefined ? `<label class="span2">${t('Text')} <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
       </div>
@@ -162,6 +165,7 @@ export function mountMatrix(ctx) {
     }
     if (el.dataset.color !== undefined) { const cols = current.colors.slice(); cols[Number(el.dataset.color)] = el.value; update({ colors: cols }); }
     if (el.id === 'mxMode') update({ controlMode: Number(el.value) });
+    if (el.id === 'mxBlend') update({ blend: el.value });
     if (el.id === 'mxDim') update({ dimmerControl: el.checked });
     if (el.id === 'mxSmooth') {   // Einblenden je Schritt = Schrittdauer: QLC+ blendet jeden Schritt in den nächsten über
       try { await api.call('function.speed.set', { id: current.id, fadeIn: el.checked ? current.duration : 0 }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }

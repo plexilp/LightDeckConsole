@@ -140,6 +140,15 @@ Einrichten › **Gerätetypen** zeigt alle Modelle der Bibliothek mit ihren Modi
 Geräteliste öffnet den Typ einer Lampe.
 - **Standard-Geräte** nur ansehen – „⧉ Als eigenes Gerät kopieren“ macht eine änderbare Kopie.
 - **Eigene Geräte:** Modi anlegen, duplizieren, umbenennen, löschen; Kanäle am Griff ⠿ verschieben, hinzufügen, umbenennen, Kopf festlegen.
+- **Kanäle und Bereiche:** je Kanal aufklappen und die Bereiche (Werte von–bis mit Name, z. B. „0–9 Aus, 10–255 Strobe langsam → schnell“)
+  bearbeiten: ＋ Bereich, ✕ löschen, **Aufteilen** in n gleich große Bereiche, dazu eine Art (z. B. Shutter offen/zu, Strobe, Farbe mit Farbwahl).
+  Bereiche liegen zwischen 0 und 255 und dürfen sich nicht überschneiden (Fehler stehen direkt darunter). Ein Kanal gilt für **alle Modi**,
+  die ihn benutzen. Kanäle mit fester QLC+-Funktion (z. B. „Rot“) haben keine eigenen Bereiche – **Bereiche selbst festlegen** wandelt sie um.
+  Standard-Geräte zeigen ihre Bereiche nur an.
+- **Technische Daten:** Maße (mm), Gewicht, Abstrahlwinkel min/max, Pan/Tilt max, Leistung und Farbtemperatur. Der 3D-Raum nutzt den
+  Abstrahlwinkel (Lichtkegel, Zoom), Pan/Tilt max (Bewegungsbereich) und die Maße (Größe der Lampe). Haben einzelne Modi eigene Angaben,
+  werden geänderte Werte dort mit eingetragen. Hat man eine Lampe im Raum selbst anders eingestellt (z. B. Abstrahlwinkel), gilt dort weiter
+  dieser Wert; sonst nach dem Speichern der Wert des Gerätetyps.
 - **Speichern:** Lampen der Show, die den Typ benutzen, bekommen die neue Fassung, ihre Szenenwerte wandern mit dem Kanal mit. **↶ Rückgängig**
   nimmt die letzte gespeicherte Änderung zurück.
 - Beim **Herunterladen eines Projekts** kommen eigene Geräte mit in die Datei und werden beim Hochladen auf einem anderen Gerät zuerst installiert.
@@ -195,6 +204,10 @@ Geräteliste öffnet den Typ einer Lampe.
   Zeitpläne, Licht nach Musik.
 - **RGB-Muster › Weich überblenden:** fließender Übergang zwischen den Schritten (bei Regenbogen und Farbwelle automatisch an).
 - **Tempo-Element:** Faktor ¼ · ½ · 1× · ×2 · ×4 auf das getippte Tempo.
+- **Szenen:** ⧉ bei einer Lampe kopiert ihre Werte, 📋 fügt sie bei einer anderen Lampe oder einer ganzen Gruppe ein (gleiche Lampenart:
+  Kanal für Kanal, sonst nach Bedeutung – Rot auf Rot, Pan auf Pan). **🪄 Aus Programmen …** legt je Programm, Farbe oder Gobo eines Kanals
+  eine Szene an (auf Wunsch in einem Ordner und mit einem Ablauf).
+- **RGB-Muster › Mischen:** normal, addieren, abziehen oder Maske – zum Übereinanderlegen mehrerer Muster.
 - **Kanalgruppen** (Einrichten › Gruppen, unten): benannte Kanäle, z. B. „alle Pan“ – Lampen (alle oder eine Gruppe) und Kanalart wählen.
   Im Layout ein **Fader „Kanäle“** darauf: Bereich von/bis, umkehren, ganz unten freigeben. Er übersteuert die Szenen (wie Gruppen-Farben).
 - **Tasten & Regler:** außerdem nächste/vorige Seite, nächstes Layout, Tempo tippen und Licht nach Musik an/aus per Taste oder MIDI.

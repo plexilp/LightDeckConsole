@@ -1427,6 +1427,12 @@ await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern,
   assert.strictEqual((await a.call('matrix.get', { id: 0 })).error.code, 'notfound');
   // eigene Muster von LightDeck: Regenbogen (Art, Richtung), Komet, Funkeln, Farbwelle – laufen in QLC+
   for (const n of ['Regenbogen', 'Komet', 'Funkeln', 'Farbwelle']) assert.ok(algos.some((x) => x.name === n && x.type === 'script'), 'Muster ' + n);
+  // Mischmodus (Blend): Standard normal, setzen, im Projekt gespeichert, Prüfung
+  assert.strictEqual(m.blend, 'normal');
+  assert.strictEqual((await a.call('matrix.update', { id: m.id, blend: 'add' })).result.blend, 'add');
+  assert.match((await a.call('project.export')).result.xml, /BlendMode[^>]*>?[^<]*Additive|BlendMode="Additive"/);
+  assert.strictEqual((await a.call('matrix.update', { id: m.id, blend: 'quatsch' })).error.code, 'invalid');
+  await a.call('matrix.update', { id: m.id, blend: 'normal' });
   const rb = (await a.call('matrix.update', { id: m.id, algorithm: 'Regenbogen', controlMode: 4 })).result;
   const prop = (mm, nm) => mm.properties.find((p) => p.name === nm);
   assert.deepStrictEqual(prop(rb, 'dir').values.slice(0, 2), ['links → rechts', 'rechts → links']);

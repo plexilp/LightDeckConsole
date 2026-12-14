@@ -529,11 +529,11 @@ Abgleich mit dem Original (Recherche 14.12.), vom User ausgewählt. Reihenfolge 
 | A | Regenbogen fließend | erledigt |
 | A | „Wo wird diese Funktion benutzt?“ | erledigt |
 | B | Fader auf beliebige Kanäle + Kanalgruppen | erledigt (Einrichten › Gruppen › Kanalgruppen, Fader-Art „Kanäle“) |
-| B | Werte zwischen Lampen kopieren (Szenen) | offen |
-| B | Szenen automatisch aus Programmen/Farb-/Goborädern | offen |
-| B | Mischmodi der RGB-Muster | offen |
-| B | Programme (Capabilities) im Gerätetyp pflegen | offen |
-| B | Abmessungen/Abstrahlwinkel im Gerätetyp → 3D | offen |
+| B | Werte zwischen Lampen kopieren (Szenen) | erledigt |
+| B | Szenen automatisch aus Programmen/Farb-/Goborädern | erledigt |
+| B | Mischmodi der RGB-Muster | erledigt |
+| B | Programme (Capabilities) im Gerätetyp pflegen | erledigt |
+| B | Abmessungen/Abstrahlwinkel im Gerätetyp → 3D | erledigt |
 | C | Projekt zusammenführen (Funktionen/Lampen aus anderer Datei) | offen |
 | C | Eigene 3D-Modelle im Raum | offen |
 | C | Menü aufräumen (erst Vorschlag mit Bild) | offen |

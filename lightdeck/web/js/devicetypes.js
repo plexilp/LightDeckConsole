@@ -2,8 +2,9 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: library.search, library.definition.get/store/update/undo/delete, fixture.list.
 // Export: ein Gerätetyp als .qxf (wie QLC+), alle eigenen als ZIP – lassen sich in QLC+ und LightDeck (＋ Neues Gerät › Datei) wieder einlesen.
 // Standard-Geräte (Systembibliothek) nur ansehen und „als eigenes Gerät kopieren“. Eigene Geräte: Modi anlegen, duplizieren,
-// umbenennen, löschen; Kanäle per Ziehen (⠿) umsortieren, hinzufügen, entfernen, umbenennen. Gearbeitet wird direkt auf dem
-// XML der Definition – was hier nicht bearbeitet wird (Fähigkeiten der Kanäle, Maße, Farbräder), bleibt unverändert erhalten.
+// umbenennen, löschen; Kanäle per Ziehen (⠿) umsortieren, hinzufügen, entfernen, umbenennen; Bereiche (Fähigkeiten, <Capability>) der
+// Kanäle und technische Daten (<Physical>: Maße, Abstrahlwinkel, Pan/Tilt, Leistung) ändern. Gearbeitet wird direkt auf dem
+// XML der Definition – was hier nicht bearbeitet wird (Farbräder-Bilder, Aliase, weitere Angaben), bleibt unverändert erhalten.
 // Benutzen Lampen der Show den Gerätetyp, ziehen sie beim Speichern mit (Server: wie „Gerät ersetzen“, Szenen umgerechnet).
 import { defFilename } from './fixturedef.js';
 import { makeZip, readZip } from './zip.js';
@@ -26,6 +27,24 @@ const GROUP_LABEL = { Intensity: t('Helligkeit'), Colour: t('Farbe'), Gobo: 'Gob
 const COLOUR_LABEL = { Red: t('Rot'), Green: t('Grün'), Blue: t('Blau'), White: t('Weiß'), Amber: t('Amber'), UV: 'UV', Cyan: t('Cyan'), Magenta: t('Magenta'),
   Yellow: t('Gelb'), Lime: t('Lime'), Indigo: t('Indigo') };
 const kids = (el, tag) => [...el.children].filter((c) => c.localName === tag);
+/** Art eines Bereichs (QLC+-Preset der Capability) – nur die gängigen; andere vorhandene bleiben erhalten und werden mit angezeigt */
+const CAP_KINDS = [['', t('– normal –')], ['ShutterOpen', t('Shutter offen')], ['ShutterClose', t('Shutter zu (dunkel)')],
+  ['StrobeSlowToFast', t('Strobe langsam → schnell')], ['StrobeFastToSlow', t('Strobe schnell → langsam')], ['StrobeRandom', t('Strobe zufällig')],
+  ['PulseSlowToFast', t('Puls langsam → schnell')], ['ColorMacro', t('Farbe (Makro)')], ['SlowToFast', t('langsam → schnell')], ['FastToSlow', t('schnell → langsam')],
+  ['RotationStop', t('Drehung stopp')], ['RotationClockwiseSlowToFast', t('Drehung rechts, langsam → schnell')],
+  ['RotationCounterClockwiseSlowToFast', t('Drehung links, langsam → schnell')], ['PrismEffectOn', t('Prisma an')], ['PrismEffectOff', t('Prisma aus')],
+  ['LampOn', t('Lampe an')], ['LampOff', t('Lampe aus')], ['ResetAll', t('Reset')]];
+const CAP_LABEL = Object.fromEntries(CAP_KINDS);
+/** technische Daten: Element in <Physical>, Attribut, Beschriftung, Schrittweite, Höchstwert */
+const PHYS = [['Dimensions', 'Width', t('Breite (mm)'), 1, 10000], ['Dimensions', 'Height', t('Höhe (mm)'), 1, 10000], ['Dimensions', 'Depth', t('Tiefe (mm)'), 1, 10000],
+  ['Dimensions', 'Weight', t('Gewicht (kg)'), 0.1, 1000], ['Lens', 'DegreesMin', t('Abstrahlwinkel min (°)'), 0.1, 360], ['Lens', 'DegreesMax', t('Abstrahlwinkel max (°)'), 0.1, 360],
+  ['Focus', 'PanMax', t('Pan max (°)'), 1, 1080], ['Focus', 'TiltMax', t('Tilt max (°)'), 1, 1080], ['Technical', 'PowerConsumption', t('Leistung (W)'), 1, 100000],
+  ['Bulb', 'ColourTemperature', t('Farbtemperatur (K)'), 1, 20000]];
+/** Reihenfolge und Vorgaben der Elemente in <Physical> wie QLC+ sie schreibt */
+const PHYS_DEFAULTS = { Bulb: { Type: 'Other', Lumens: '0', ColourTemperature: '0' }, Dimensions: { Weight: '0', Width: '0', Height: '0', Depth: '0' },
+  Lens: { Name: 'Other', DegreesMin: '0', DegreesMax: '0' }, Focus: { Type: 'Fixed', PanMax: '0', TiltMax: '0' }, Technical: { PowerConsumption: '0', DmxConnector: '5-pin' } };
+/** Text eines Elements ohne Kind-Elemente (z. B. <Alias> in einer Capability) */
+const ownText = (el) => [...el.childNodes].filter((n) => n.nodeType === 3).map((n) => n.textContent).join('').trim();
 const quoted = (list) => list.map((x) => t('„{name}“', { name: x })).join(', ');
 /** Zusatz „(eigen)“ an kopierten Gerätetypen – deutsch und in der gewählten Sprache erkennen */
 const OWN_SUFFIX = new RegExp(`\\s*\\((?:eigen|${t('eigen').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})( \\d+)?\\)$`);
@@ -57,6 +76,76 @@ export function parseDef(xml) {
   return { doc, root, manufacturer: text('Manufacturer'), model: text('Model'), type: text('Type'), channels, modes };
 }
 
+/** Bereiche eines Kanals (bearbeitbare Liste, beim ersten Zugriff aus dem XML gelesen) */
+export function capsOf(m, chEl) {
+  m.caps ??= new Map();
+  if (!m.caps.has(chEl)) {
+    m.caps.set(chEl, kids(chEl, 'Capability').map((el) => {
+      const preset = el.getAttribute('Preset') || '';
+      return { el, min: Number(el.getAttribute('Min')), max: Number(el.getAttribute('Max')), name: ownText(el), preset, orig: preset, res1: el.getAttribute('Res1') || '' };
+    }));
+  }
+  return m.caps.get(chEl);
+}
+
+/** Fehler in den Bereichen eines Kanals (Text) oder '' – Nummern wie in der Anzeige (1 = erste Zeile) */
+export function capsError(list) {
+  const ok = (v) => Number.isInteger(v) && v >= 0 && v <= 255;
+  for (const [i, c] of list.entries()) {
+    if (!ok(c.min) || !ok(c.max)) return t('Bereich {n}: „von“ und „bis“ müssen ganze Zahlen von 0 bis 255 sein.', { n: i + 1 });
+    if (c.min > c.max) return t('Bereich {n}: „von“ ist größer als „bis“.', { n: i + 1 });
+    if (!c.name) return t('Bereich {n}: Name fehlt.', { n: i + 1 });
+  }
+  const order = list.map((c, i) => [c, i]).sort((a, b) => a[0].min - b[0].min);
+  for (let k = 1; k < order.length; k++) {
+    if (order[k][0].min <= order[k - 1][0].max) return t('Bereich {a} und Bereich {b} überschneiden sich.', { a: order[k - 1][1] + 1, b: order[k][1] + 1 });
+  }
+  return '';
+}
+
+/** <Physical>: global (unter FixtureDefinition) und die eigenen der Modi */
+const physEls = (m) => ({ global: kids(m.root, 'Physical')[0] || null, modes: kids(m.root, 'Mode').map((mo) => kids(mo, 'Physical')[0]).filter(Boolean) });
+/** aktueller Wert einer technischen Angabe (geändert, sonst global, sonst erster Modus) */
+export function physVal(m, tag, attr) {
+  const key = `${tag}.${attr}`;
+  if (m.phys?.has(key)) return m.phys.get(key);
+  const { global, modes } = physEls(m);
+  for (const p of [global, ...modes]) { const v = p && kids(p, tag)[0]?.getAttribute(attr); if (v != null) return v; }
+  return '';
+}
+export function physError(m) {
+  for (const [tag, attr, label, step, max] of PHYS) {
+    const raw = physVal(m, tag, attr);
+    if (raw === '') continue;
+    const v = Number(raw);
+    if (!Number.isFinite(v) || v < 0 || v > max || (step === 1 && !Number.isInteger(v))) return t('{name}: bitte eine Zahl von 0 bis {max} eingeben.', { name: label, max });
+  }
+  const dMin = Number(physVal(m, 'Lens', 'DegreesMin')) || 0, dMax = Number(physVal(m, 'Lens', 'DegreesMax')) || 0;
+  if (dMax > 0 && dMin > dMax) return t('Abstrahlwinkel: „min“ ist größer als „max“.');
+  return '';
+}
+
+/** Kanal mit fester Funktion (Preset) in Gruppe + eigene Bereiche umwandeln (QLC+ legt für Preset-Kanäle selbst einen Bereich 0–255 an) */
+function convertPreset(m, el) {
+  const p = el.getAttribute('Preset'); if (!p) return;
+  const label = channelRole(el);
+  const fine = /Fine$/.test(p), b = p.replace(/Fine$/, '');
+  let group = 'Nothing', colour = '';
+  if (/^Intensity/.test(b)) { group = 'Intensity'; if (COLOUR_LABEL[b.slice(9)]) colour = b.slice(9); }
+  else if (/^PositionPan/.test(b)) group = 'Pan';
+  else if (/^PositionTilt/.test(b)) group = 'Tilt';
+  else for (const [re, g] of [[/^Speed/, 'Speed'], [/^Colou?r/, 'Colour'], [/^Gobo/, 'Gobo'], [/^Shutter/, 'Shutter'], [/^Beam/, 'Beam'], [/^Prism/, 'Prism']]) if (re.test(b)) { group = g; break; }
+  const { doc, root } = m, ns = root.namespaceURI;
+  el.removeAttribute('Preset');
+  if (colour) { const c = doc.createElementNS(ns, 'Colour'); c.textContent = colour; el.prepend(c); }
+  const g = doc.createElementNS(ns, 'Group'); g.setAttribute('Byte', fine ? '1' : '0'); g.textContent = group; el.prepend(g);
+  if (!kids(el, 'Capability').length) {
+    const c = doc.createElementNS(ns, 'Capability'); c.setAttribute('Min', '0'); c.setAttribute('Max', '255'); c.textContent = label; el.append(c);
+  }
+  m.caps?.delete(el);
+  (m.capsDirty ??= new Set()).add(el);
+}
+
 /** Modell → XML (Kanäle und Köpfe der Modi neu geschrieben, alles andere wie gelesen) */
 export function serializeDef(m) {
   const { doc, root } = m;
@@ -80,6 +169,43 @@ export function serializeDef(m) {
   // Kanäle, die kein Modus mehr benutzt und die hier neu angelegt wurden, wieder entfernen
   const used = new Set(m.modes.flatMap((mo) => mo.rows.map((r) => r.name)));
   for (const [name, el] of m.channels) if (el.dataset?.ldcNew && !used.has(name)) { el.remove(); m.channels.delete(name); }
+  // geänderte Bereiche (nur diese Kanäle; sortiert nach „von“, vorhandene <Capability> mit allen übrigen Angaben behalten)
+  for (const chEl of m.capsDirty || []) {
+    if (!root.contains(chEl)) continue;
+    const list = [...capsOf(m, chEl)].sort((a, b) => a.min - b.min);
+    for (const el of kids(chEl, 'Capability')) if (!list.some((c) => c.el === el)) el.remove();
+    for (const c of list) {
+      c.el ??= mk('Capability', null);
+      c.el.setAttribute('Min', String(c.min)); c.el.setAttribute('Max', String(c.max));
+      if (c.preset) c.el.setAttribute('Preset', c.preset); else c.el.removeAttribute('Preset');
+      if (c.preset !== c.orig) for (const a of ['Res1', 'Res2', 'Res']) c.el.removeAttribute(a);
+      if (c.preset === 'ColorMacro') c.el.setAttribute('Res1', c.res1 || '#ffffff');
+      for (const n of [...c.el.childNodes]) if (n.nodeType === 3) n.remove();
+      c.el.prepend(doc.createTextNode(c.name));
+      chEl.append(c.el);
+    }
+  }
+  // geänderte technische Daten: global (fehlt sie, als Kopie der Angaben des ersten Modus anlegen), dazu in Modi mit eigenen Angaben
+  if (m.phys?.size) {
+    let { global, modes } = physEls(m);
+    if (!global) {
+      global = modes[0] ? modes[0].cloneNode(true) : mk('Physical', null);
+      if (!modes[0]) for (const [tag, attrs] of Object.entries(PHYS_DEFAULTS)) global.append(mk(tag, null, attrs));
+      root.append(global);
+    }
+    const child = (p, tag) => {
+      let el = kids(p, tag)[0];
+      if (el) return el;
+      el = mk(tag, null, PHYS_DEFAULTS[tag]);
+      const order = Object.keys(PHYS_DEFAULTS), next = [...p.children].find((c) => order.indexOf(c.localName) > order.indexOf(tag));
+      next ? p.insertBefore(el, next) : p.append(el);
+      return el;
+    };
+    for (const [key, v] of m.phys) {
+      const [tag, attr] = key.split('.');
+      for (const p of [global, ...modes]) child(p, tag).setAttribute(attr, v);
+    }
+  }
   return '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE FixtureDefinition>\n' + new XMLSerializer().serializeToString(root).replace(/ data-ldc-new="1"/g, '') + '\n';
 }
 
@@ -116,6 +242,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
     <p class="muted small">${t('Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.\n      Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.')}</p>
     <div class="dtwrap"><ul class="dtlist" data-list aria-label="${t('Gerätetypen')}"></ul><section class="dtdetail" data-detail aria-live="polite"></section></div>`;
   let items = [], usage = new Map(), cur = null, model = null, dirty = false, lastUndo = new Set(), seq = 0;
+  const openCaps = new Set();   // aufgeklappte Kanäle (Name) bei „Kanäle und Bereiche“
   const keyOf = (x) => x.manufacturer + '\n' + x.model;
   const admin = () => api.can?.('admin') ?? true;
 
@@ -189,12 +316,87 @@ export function mountDeviceTypes(ctx, opts = {}) {
             ${[...model.channels.keys()].filter((c) => !mo.rows.some((r) => r.name === c)).map((c) => `<option value="ex:${esc(c)}">${esc(c)} (${esc(channelRole(model.channels.get(c)))})</option>`).join('')}
             <optgroup label="${t('Neuer Kanal')}">${roleOpts}</optgroup></select></div>` : ''}
       </div>`).join('')}
-      ${ed ? `<div class="row wrap"><button type="button" data-mnew>${t('＋ Neuer Modus')}</button><span class="grow"></span>
+      ${ed ? `<div class="row wrap"><button type="button" data-mnew>${t('＋ Neuer Modus')}</button></div>` : ''}
+      ${capsSection(ed)}
+      ${physSection(ed)}
+      ${ed ? `<div class="row wrap"><span class="grow"></span>
         <span class="small ${dirty ? 'warn' : 'muted'}" data-dstate>${dirty ? t('nicht gespeichert') : ''}</span>
         <button type="button" data-revert ${dirty ? '' : 'disabled'}>${t('Verwerfen')}</button><button type="button" data-save class="primary" ${dirty ? '' : 'disabled'}>${t('✓ Speichern')}</button></div>
         <p class="small muted" data-savemsg></p>` : ''}`;
   }
   const changed = () => { dirty = true; render(); };
+  /** geändert, ohne alles neu aufzubauen (Eingabefelder behalten den Fokus) */
+  function markDirty() {
+    dirty = true;
+    const st = box.querySelector('[data-dstate]');
+    if (st) { st.textContent = t('nicht gespeichert'); st.className = 'small warn'; }
+    box.querySelector('[data-save]')?.removeAttribute('disabled');
+    box.querySelector('[data-revert]')?.removeAttribute('disabled');
+  }
+  const chEls = () => kids(model.root, 'Channel');
+
+  /** „Kanäle und Bereiche“: je Kanal aufklappbar die Bereiche (Fähigkeiten); Kanäle gelten für alle Modi */
+  function capsSection(ed) {
+    const list = chEls();
+    if (!list.length) return '';
+    return `<div class="dtcaps card"><b>${t('Kanäle und Bereiche')}</b>
+      <p class="muted small">${t('Ein Kanal gilt für alle Modi, die ihn benutzen – Änderungen an seinen Bereichen wirken in jedem dieser Modi.')}
+        ${ed ? t('Bereiche: Wertebereich 0–255, ohne Überschneidung; gespeichert wird sortiert.') : ''}</p>
+      ${list.map((el, ci) => capBlock(el, ci, ed)).join('')}</div>`;
+  }
+  function capBlock(el, ci, ed) {
+    const name = el.getAttribute('Name'), preset = el.getAttribute('Preset');
+    const caps = capsOf(model, el);
+    if (ed && !preset) caps.sort((a, b) => (a.min - b.min) || 0);
+    const usedIn = model.modes.filter((mo) => mo.rows.some((r) => r.name === name)).map((mo) => mo.name);
+    const err = ed && !preset ? capsError(caps) : '';
+    const kindOpts = (c) => [...CAP_KINDS, ...(c.preset && !CAP_LABEL[c.preset] ? [[c.preset, c.preset]] : [])]
+      .map(([k, v]) => `<option value="${esc(k)}" ${k === c.preset ? 'selected' : ''}>${esc(v)}</option>`).join('');
+    const sw = (c) => (c.preset === 'ColorMacro' && /^#[0-9a-f]{6}$/i.test(c.res1) ? `<span class="dtsw" style="background:${c.res1}"></span>` : '');
+    const editable = ed && !preset;
+    const rows = caps.map((c, i) => `<tr data-cap="${i}">${editable
+      ? `<td><input type="number" min="0" max="255" step="1" class="tiny" data-cmin="${i}" value="${Number.isFinite(c.min) ? c.min : ''}" aria-label="${t('Bereich {n} von', { n: i + 1 })}"></td>
+        <td><input type="number" min="0" max="255" step="1" class="tiny" data-cmax="${i}" value="${Number.isFinite(c.max) ? c.max : ''}" aria-label="${t('Bereich {n} bis', { n: i + 1 })}"></td>
+        <td><input data-cname="${i}" value="${esc(c.name)}" maxlength="80" aria-label="${t('Bereich {n} Name', { n: i + 1 })}"></td>
+        <td class="nowrap"><select data-ckind="${i}" aria-label="${t('Bereich {n} Art', { n: i + 1 })}">${kindOpts(c)}</select>${c.preset === 'ColorMacro'
+          ? ` <input type="color" data-ccol="${i}" value="${/^#[0-9a-f]{6}$/i.test(c.res1) ? c.res1 : '#ffffff'}" aria-label="${t('Bereich {n} Farbe', { n: i + 1 })}">` : ''}</td>
+        <td><button type="button" data-cdel="${i}" title="${t('Bereich löschen')}" aria-label="${t('Bereich löschen')}">✕</button></td>`
+      : `<td class="num">${c.min}</td><td class="num">${c.max}</td><td>${esc(c.name)}</td><td>${sw(c)}${esc(c.preset ? (CAP_LABEL[c.preset] || c.preset) : '–')}</td>`}</tr>`).join('');
+    return `<details class="dtcap" data-ci="${ci}" ${openCaps.has(name) ? 'open' : ''}><summary><b>${esc(name)}</b>
+        <span class="muted small">${esc(channelRole(el))} · ${preset && !caps.length ? t('feste Funktion') : tn(caps.length, '1 Bereich', '{n} Bereiche')}
+        · ${usedIn.length ? t('in: {modes}', { modes: usedIn.map(esc).join(', ') }) : t('in keinem Modus')}</span> <span class="bad" data-caperr>${err ? '⚠' : ''}</span></summary>
+      ${preset ? `<p class="small muted">${t('Feste Funktion „{role}“ (QLC+-Vorgabe): QLC+ legt den Bereich 0–255 selbst an, eigene Bereiche gehen erst nach dem Umwandeln.', { role: esc(channelRole(el)) })}</p>
+        ${ed ? `<button type="button" data-capconv="${ci}">${t('Bereiche selbst festlegen')}</button>` : ''}` : ''}
+      ${caps.length || editable ? `<table class="list dtch dtcapt"><thead><tr><th class="ck">${t('von')}</th><th class="ck">${t('bis')}</th><th>${t('Name')}</th><th>${t('Art')}</th>${editable ? '<th class="cx"></th>' : ''}</tr></thead>
+        <tbody>${rows || `<tr><td colspan="5" class="muted small">${t('Keine Bereiche.')}</td></tr>`}</tbody></table>` : ''}
+      ${editable ? `<div class="row wrap dtcapacts"><button type="button" data-capadd="${ci}">${t('＋ Bereich')}</button>
+        <label class="small">${t('Bereiche gleichmäßig aufteilen:')} <input type="number" min="1" max="64" step="1" class="tiny" data-capn="${ci}" value="${Math.max(2, caps.length)}" aria-label="${t('Anzahl Bereiche')}"></label>
+        <button type="button" data-capsplit="${ci}">${t('Aufteilen')}</button></div>
+        <p class="bad small" data-caperrtext>${esc(err)}</p>` : ''}
+    </details>`;
+  }
+  function capChanged(ci) {
+    markDirty();
+    const d = box.querySelector(`details[data-ci="${ci}"]`);
+    const err = capsError(capsOf(model, chEls()[ci]));
+    if (d) { d.querySelector('[data-caperrtext]').textContent = err; d.querySelector('[data-caperr]').textContent = err ? '⚠' : ''; }
+  }
+
+  /** „Technische Daten“ (<Physical>) */
+  function physSection(ed) {
+    const { global, modes } = physEls(model);
+    if (!ed && !global && !modes.length) return '';
+    const own = modes.length;
+    const err = ed ? physError(model) : '';
+    return `<div class="dtphys card"><b>${t('Technische Daten')}</b>
+      <p class="muted small">${t('Gelten für alle Modi. Der 3D-Raum nutzt Abstrahlwinkel (Lichtkegel und Zoom), Pan/Tilt max (Bewegungsbereich, 0 = 540°/270°) und die Maße (Größe der Lampe).')}
+        ${own ? tn(own, '1 Modus hat eigene Angaben – geänderte Werte werden dort mit eingetragen.', '{n} Modi haben eigene Angaben – geänderte Werte werden dort mit eingetragen.') : ''}</p>
+      <div class="dtphysgrid">${PHYS.map(([tag, attr, label, step, max], i) => {
+        const v = physVal(model, tag, attr);
+        return `<label>${esc(label)} ${ed ? `<input type="number" min="0" max="${max}" step="${step}" class="tiny" data-phys="${i}" value="${esc(v || '0')}">` : `<b>${esc(v || '–')}</b>`}</label>`;
+      }).join('')}</div>
+      ${ed ? `<p class="bad small" data-physerr>${esc(err)}</p>` : ''}</div>`;
+  }
 
   function uniqueChannelName(base) {
     let name = base, k = 2;
@@ -235,9 +437,14 @@ export function mountDeviceTypes(ctx, opts = {}) {
   const uniqueModeNameIn = (m, base) => { let n = base, k = 2; while (m.modes.some((x) => x.name.toLowerCase() === n.toLowerCase())) n = `${base} ${k++}`; return n; };
 
   async function save() {
-    const msg = box.querySelector('[data-savemsg]');
-    const say = (text, cls = 'muted') => { if (msg) { msg.textContent = text; msg.className = 'small ' + cls; } };
+    const say = (text, cls = 'muted') => { const msg = box.querySelector('[data-savemsg]'); if (msg) { msg.textContent = text; msg.className = 'small ' + cls; } };
     if (model.modes.some((m) => !m.rows.length)) return say(t('Jeder Modus braucht mindestens einen Kanal.'), 'bad');
+    for (const el of model.capsDirty || []) {
+      const err = model.root.contains(el) && capsError(capsOf(model, el));
+      if (err) { openCaps.add(el.getAttribute('Name')); render(); return say(t('Kanal „{name}“: {error}', { name: el.getAttribute('Name'), error: err }), 'bad'); }
+    }
+    const perr = model.phys?.size && physError(model);
+    if (perr) return say(t('Technische Daten: {error}', { error: perr }), 'bad');
     const xml = serializeDef(model);
     // umbenannte Modi für die Lampen der Show
     const modes = {};
@@ -390,6 +597,47 @@ export function mountDeviceTypes(ctx, opts = {}) {
         await api.call('library.definition.delete', { manufacturer: model.manufacturer, model: model.model });
         cur = null; model = null; dirty = false; render(); return search();
       }
+      if (btn.dataset.capconv != null) {
+        const el = chEls()[Number(btn.dataset.capconv)];
+        if (!confirm(t('Die feste Funktion von „{name}“ wird in eine Kanalgruppe mit eigenen Bereichen umgewandelt (wie im Fixture Editor von QLC+). Fortfahren?', { name: el.getAttribute('Name') }))) return;
+        convertPreset(model, el); openCaps.add(el.getAttribute('Name')); return changed();
+      }
+      if (btn.dataset.capadd != null) {
+        const el = chEls()[Number(btn.dataset.capadd)], caps = capsOf(model, el);
+        const sorted = [...caps].sort((a, b) => a.min - b.min);
+        let next = 0, range = null;
+        for (const c of sorted) { if (c.min > next) { range = [next, c.min - 1]; break; } next = Math.max(next, c.max + 1); }
+        if (!range && next <= 255) range = [next, 255];
+        if (!range) {   // kein freier Wert: größten Bereich halbieren
+          const big = sorted.filter((c) => c.max > c.min).sort((a, b) => (b.max - b.min) - (a.max - a.min))[0];
+          if (!big) return banner(t('Kein Platz für einen weiteren Bereich.'), 'bad');
+          const mid = Math.floor((big.min + big.max) / 2);
+          range = [mid + 1, big.max]; big.max = mid;
+        }
+        caps.push({ el: null, min: range[0], max: range[1], name: t('Bereich {n}', { n: caps.length + 1 }), preset: '', orig: '', res1: '' });
+        (model.capsDirty ??= new Set()).add(el);
+        return changed();
+      }
+      if (btn.dataset.capsplit != null) {
+        const ci = Number(btn.dataset.capsplit), el = chEls()[ci], caps = capsOf(model, el);
+        const n = Math.max(1, Math.min(64, parseInt(box.querySelector(`[data-capn="${ci}"]`)?.value, 10) || 0));
+        if (caps.length > 1 && !confirm(tn(n, 'Die Bereiche von „{name}“ werden durch 1 Bereich ersetzt (Namen bleiben der Reihe nach erhalten). Fortfahren?',
+          'Die Bereiche von „{name}“ werden durch {n} gleich große ersetzt (Namen bleiben der Reihe nach erhalten). Fortfahren?', { name: el.getAttribute('Name') }))) return;
+        const next = Array.from({ length: n }, (_, i) => {
+          const old = caps[i] || {};
+          return { el: old.el || null, min: Math.round(i * 256 / n), max: Math.round((i + 1) * 256 / n) - 1, name: old.name || t('Bereich {n}', { n: i + 1 }),
+            preset: old.preset || '', orig: old.orig || '', res1: old.res1 || '' };
+        });
+        caps.splice(0, caps.length, ...next);
+        (model.capsDirty ??= new Set()).add(el);
+        return changed();
+      }
+      if (btn.dataset.cdel != null) {
+        const el = chEls()[Number(btn.closest('[data-ci]').dataset.ci)];
+        capsOf(model, el).splice(Number(btn.dataset.cdel), 1);
+        (model.capsDirty ??= new Set()).add(el);
+        return changed();
+      }
       if (btn.dataset.mdup != null) {
         const mi = Number(btn.dataset.mdup);
         if (!model.user) return copyAsOwn(mi);
@@ -424,6 +672,29 @@ export function mountDeviceTypes(ctx, opts = {}) {
     if (el.matches('[data-q]')) return;
     if (el.matches('[data-own], [data-used]')) return search();
     if (!model) return;
+    // Bereiche eines Kanals
+    const capHost = el.closest('details.dtcap');
+    if (capHost && (el.dataset.cmin ?? el.dataset.cmax ?? el.dataset.cname ?? el.dataset.ckind ?? el.dataset.ccol) != null) {
+      const ci = Number(capHost.dataset.ci), chEl = chEls()[ci], caps = capsOf(model, chEl);
+      (model.capsDirty ??= new Set()).add(chEl);
+      const num = (v) => (v.trim() === '' ? NaN : Number(v));
+      if (el.dataset.cmin != null) { caps[Number(el.dataset.cmin)].min = num(el.value); return capChanged(ci); }
+      if (el.dataset.cmax != null) { caps[Number(el.dataset.cmax)].max = num(el.value); return capChanged(ci); }
+      if (el.dataset.cname != null) { caps[Number(el.dataset.cname)].name = el.value.trim(); return capChanged(ci); }
+      if (el.dataset.ccol != null) { caps[Number(el.dataset.ccol)].res1 = el.value; return capChanged(ci); }
+      const c = caps[Number(el.dataset.ckind)];
+      c.preset = el.value;
+      if (c.preset === 'ColorMacro' && !/^#[0-9a-f]{6}$/i.test(c.res1)) c.res1 = '#ffffff';
+      return changed();
+    }
+    // technische Daten
+    if (el.dataset.phys != null) {
+      const [tag, attr] = PHYS[Number(el.dataset.phys)];
+      (model.phys ??= new Map()).set(`${tag}.${attr}`, el.value.trim() === '' ? '0' : el.value.trim());
+      markDirty();
+      const pe = box.querySelector('[data-physerr]'); if (pe) pe.textContent = physError(model);
+      return;
+    }
     const mo = model.modes[Number(el.closest('[data-mode]')?.dataset.mode)];
     if (el.dataset.addsel != null && el.value) {
       if (el.value.startsWith('ex:')) mo.rows.push({ name: el.value.slice(3), head: 0 });
@@ -445,9 +716,16 @@ export function mountDeviceTypes(ctx, opts = {}) {
       chEl.setAttribute('Name', name);
       model.channels.delete(old); model.channels.set(name, chEl);
       for (const m of model.modes) for (const r of m.rows) if (r.name === old) r.name = name;
+      if (openCaps.delete(old)) openCaps.add(name);
       return changed();
     }
   });
+  // aufgeklappte Kanäle merken (Neuaufbau nach Änderungen)
+  box.addEventListener('toggle', (e) => {
+    const d = e.target; if (!model || !d.matches?.('details.dtcap')) return;
+    const name = chEls()[Number(d.dataset.ci)]?.getAttribute('Name'); if (!name) return;
+    if (d.open) openCaps.add(name); else openCaps.delete(name);
+  }, true);
   let qTimer = 0;
   box.querySelector('[data-q]').addEventListener('input', () => { clearTimeout(qTimer); qTimer = setTimeout(search, 200); });
 

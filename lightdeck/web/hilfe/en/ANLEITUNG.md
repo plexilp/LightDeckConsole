@@ -140,6 +140,15 @@ Setup › **Fixture types** shows all models in the library with their modes and
 fixture list opens the type of a fixture.
 - **Standard fixtures** are view only – “⧉ Copy as custom fixture type” makes an editable copy.
 - **Custom fixtures:** create, duplicate, rename and delete modes; move channels by the handle ⠿, add, rename, set the head.
+- **Channels and ranges:** expand a channel and edit its ranges (values from–to with a name, e.g. “0–9 off, 10–255 strobe slow → fast”):
+  ＋ Range, ✕ delete, **Split** into n equal ranges, plus a kind (e.g. shutter open/closed, strobe, colour with colour picker).
+  Ranges lie between 0 and 255 and must not overlap (errors are shown right below). A channel applies to **all modes** that use it.
+  Channels with a fixed QLC+ function (e.g. “Red”) have no own ranges – **Define ranges yourself** converts them.
+  Standard fixtures show their ranges read-only.
+- **Technical data:** dimensions (mm), weight, beam angle min/max, pan/tilt max, power and colour temperature. The 3D room uses the
+  beam angle (light cone, zoom), pan/tilt max (range of movement) and the dimensions (size of the fixture). If individual modes have their own
+  values, changed values are written there too. If you set a fixture differently in the room yourself (e.g. beam angle), that value still applies
+  there; otherwise, after saving, the value of the fixture type applies.
 - **Saving:** fixtures in the show that use the type get the new version; their scene values move along with the channel. **↶ Undo**
   reverts the last saved change.
 - When **downloading a project**, custom fixtures are included in the file and are installed first when uploading on another device.
@@ -195,6 +204,10 @@ fixture list opens the type of a fixture.
   schedules, light to music.
 - **RGB pattern › Smooth crossfade:** flowing transition between the steps (switched on automatically for rainbow and colour wave).
 - **Tempo element:** factor ¼ · ½ · 1× · ×2 · ×4 applied to the tapped tempo.
+- **Scenes:** ⧉ on a fixture copies its values, 📋 pastes them into another fixture or a whole group (same fixture type: channel by
+  channel, otherwise by meaning – red to red, pan to pan). **🪄 From programs …** creates one scene per program, colour or gobo of a channel
+  (optionally in a folder and with a cue list).
+- **RGB pattern › Blend:** normal, add, subtract or mask – for layering several patterns.
 - **Channel groups** (Setup › Groups, at the bottom): named channels, e.g. “all pan” – choose fixtures (all or a group) and the channel type.
   In a layout, a **fader “Channels”** on it: range from/to, invert, release at the bottom. It overrides the scenes (like group colours).
 - **Buttons & faders:** also next/previous page, next layout, tap tempo and light to music on/off via key or MIDI.

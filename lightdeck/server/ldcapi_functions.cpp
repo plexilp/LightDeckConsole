@@ -80,6 +80,7 @@ QJsonObject LdcApi::matrixJson(RGBMatrix *m) const
                    { "fadeIn", qint64(m->fadeInSpeed()) }, { "fadeOut", qint64(m->fadeOutSpeed()) }, { "duration", qint64(m->duration()) },
                    // LightDeck Console: nach Zeit oder nach Takt (Schläge; Zeiten dann in 1/1000 Schlag), aktueller Takt von QLC+
                    { "tempoType", m->tempoType() == Function::Beats ? "beats" : "time" },
+                   { "blend", QStringList{ "normal", "mask", "add", "subtract" }.value(int(m->blendMode()), "normal") },
                    { "bpm", m_doc->inputOutputMap()->bpmNumber() } };
     if (RGBText *t = dynamic_cast<RGBText *>(algo))
         o.insert("text", t->text());
@@ -141,6 +142,15 @@ QJsonValue LdcApi::dispatchMatrix(const QString &method, const QJsonObject &para
             return QJsonValue();
     }
 
+    // Mischmodus (QLC+ Blend mode): normal, Maske, addieren, abziehen – zum Übereinanderlegen mehrerer Muster
+    if (params.contains("blend"))
+    {
+        static const QStringList modes = { "normal", "mask", "add", "subtract" };
+        const int i = modes.indexOf(params.value("blend").toString());
+        if (i < 0)
+            return fail("invalid", "\"blend\": normal, mask, add oder subtract");
+        m->setBlendMode(Universe::BlendMode(i));
+    }
     // Änderungen (bei create und update): Gruppe, Muster, Farben, Skript-Einstellungen, Text, Farbmodus
     if (params.contains("group"))
     {

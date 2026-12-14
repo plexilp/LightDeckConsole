@@ -1676,6 +1676,85 @@ await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kop
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Gerätetypen: Bereiche eines Kanals und technische Daten ändern, speichern, im 3D-Modell übernommen', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('types');
+  await setVal('#setupTypes [data-q]', 'Generic RGBW');
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupTypes [data-pick]')].some((b) => /Generic RGBW/.test(b.textContent)), { timeout: T(5000) });
+  await page.evaluate(() => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => /Generic RGBW/.test(b.textContent)).click());
+  await page.waitForSelector('#setupTypes .dtmode tbody tr', { timeout: T(5000) });
+  // Standard-Gerät: Bereiche und technische Daten nur ansehen
+  assert.ok(await page.$('#setupTypes details.dtcap'), 'Kanäle und Bereiche sichtbar');
+  // (im Testaufbau liegt Generic RGBW auch als eigenes Gerät vor – dann ist es änderbar)
+  if (/Standard-Gerät/.test(await page.$eval('#setupTypes .dthead', (e) => e.textContent))) assert.strictEqual(await page.$('#setupTypes [data-capsplit], #setupTypes [data-phys]'), null, 'Standard-Gerät nicht änderbar');
+  dialogAnswer = { prompt: 'RGBW Bereiche Test' };
+  await clickNow('#setupTypes [data-copy]');
+  await page.waitForFunction(() => document.querySelector('#setupTypes .dthead h3')?.textContent === 'RGBW Bereiche Test' && document.querySelector('#setupTypes [data-phys]'), { timeout: T(8000) });
+  dialogAnswer = {};
+  // neuer Kanal „Farbrad“ (eigene Bereiche) im ersten Modus
+  await setVal('#setupTypes [data-addsel="0"]', 'group:Colour');
+  const ci = await page.waitForFunction(() => [...document.querySelectorAll('#setupTypes details.dtcap')].find((d) => /Farbrad/.test(d.querySelector('summary').textContent))?.dataset.ci, { timeout: T(3000) }).then((h) => h.jsonValue());
+  const cap = (x) => `#setupTypes details.dtcap[data-ci="${ci}"] ${x}`;
+  await page.$eval(`#setupTypes details.dtcap[data-ci="${ci}"]`, (d) => { d.open = true; });
+  // gleichmäßig in 4 Bereiche aufteilen
+  await setVal(cap('[data-capn]'), '4');
+  await clickNow(cap('[data-capsplit]'));
+  await page.waitForFunction((s) => document.querySelectorAll(s).length === 4, { timeout: T(3000) }, cap('[data-cmin]'));
+  assert.deepStrictEqual(await page.$$eval(cap('[data-cmin]'), (l) => l.map((i) => i.value)), ['0', '64', '128', '192']);
+  assert.ok(await page.$eval(`#setupTypes details.dtcap[data-ci="${ci}"]`, (d) => d.open), 'bleibt aufgeklappt');
+  // Überschneidung wird gemeldet
+  await setVal(cap('[data-cmax="0"]'), '70');
+  await page.waitForFunction((s) => /überschneiden/.test(document.querySelector(s).textContent), { timeout: T(3000) }, cap('[data-caperrtext]'));
+  await setVal(cap('[data-cmax="0"]'), '63');
+  await page.waitForFunction((s) => document.querySelector(s).textContent === '', { timeout: T(3000) }, cap('[data-caperrtext]'));
+  // Bereich 2: Name und Art „Farbe (Makro)“ mit Farbe
+  await setVal(cap('[data-cname="1"]'), 'Rot');
+  await setVal(cap('[data-ckind="1"]'), 'ColorMacro');
+  await page.waitForSelector(cap('[data-ccol="1"]'), { timeout: T(3000) });
+  await setVal(cap('[data-ccol="1"]'), '#ff0000');
+  // Bereich 4 löschen, einen neuen anhängen (füllt die Lücke 192–255)
+  await clickNow(cap('[data-cdel="3"]'));
+  await page.waitForFunction((s) => document.querySelectorAll(s).length === 3, { timeout: T(3000) }, cap('[data-cmin]'));
+  await clickNow(cap('[data-capadd]'));
+  await page.waitForFunction((s) => [...document.querySelectorAll(s)].map((i) => i.value).join() === '0,64,128,192', { timeout: T(3000) }, cap('[data-cmin]'));
+  // technische Daten: Abstrahlwinkel max 33°, Pan max 400°, Breite 300 mm
+  const physIdx = (label) => page.$$eval('#setupTypes .dtphysgrid label', (l, x) => l.findIndex((e) => e.textContent.includes(x)), label);
+  await setVal(`#setupTypes [data-phys="${await physIdx('Abstrahlwinkel max')}"]`, '33');
+  await setVal(`#setupTypes [data-phys="${await physIdx('Pan max')}"]`, '400');
+  await setVal(`#setupTypes [data-phys="${await physIdx('Breite')}"]`, '300');
+  await page.waitForSelector('#setupTypes [data-save]:not([disabled])', { timeout: T(3000) });
+  await clickNow('#setupTypes [data-save]');
+  // gespeicherte Definition prüfen (XML aus der Bibliothek)
+  const res = await page.waitForFunction(() => window.ldc.api.call('library.definition.get', { manufacturer: 'Generic', model: 'RGBW Bereiche Test' }).then((r) => {
+    const doc = new DOMParser().parseFromString(r.xml, 'application/xml');
+    const kids = (el, tag) => [...el.children].filter((c) => c.localName === tag);
+    const ch = kids(doc.documentElement, 'Channel').find((c) => c.getAttribute('Name') === 'Farbrad');
+    if (!ch || kids(ch, 'Capability').length !== 4) return false;
+    const gp = kids(doc.documentElement, 'Physical')[0];
+    const mp = kids(doc.documentElement, 'Mode').map((m) => kids(m, 'Physical')[0]).filter(Boolean);
+    return { caps: kids(ch, 'Capability').map((c) => [c.getAttribute('Min'), c.getAttribute('Max'), c.getAttribute('Preset') || '', c.getAttribute('Res1') || '', c.textContent.trim()]),
+      lens: kids(gp, 'Lens')[0].getAttribute('DegreesMax'), pan: kids(gp, 'Focus')[0].getAttribute('PanMax'), width: kids(gp, 'Dimensions')[0].getAttribute('Width'),
+      modesLens: mp.map((p) => kids(p, 'Lens')[0].getAttribute('DegreesMax')), xml: r.xml };
+  }).catch(() => false), { timeout: T(8000), polling: 300 }).then((h) => h.jsonValue());
+  assert.deepStrictEqual(res.caps.map((c) => c.slice(0, 2)), [['0', '63'], ['64', '127'], ['128', '191'], ['192', '255']]);
+  assert.deepStrictEqual(res.caps[1].slice(2), ['ColorMacro', '#ff0000', 'Rot']);
+  assert.strictEqual(res.lens, '33'); assert.strictEqual(res.pan, '400'); assert.strictEqual(res.width, '300');
+  assert.ok(res.modesLens.length && res.modesLens.every((v) => v === '33'), 'auch in Modi mit eigenen Angaben: ' + res.modesLens);
+  assert.match(res.xml, /<Manufacturer>Generic<\/Manufacturer>/, 'Rest unverändert');
+  // 3D: Import der Definition liefert Lichtkegel, Pan-Bereich und Größe
+  const fx = await page.evaluate(async (xml) => {
+    const { parseQxf } = await import(new URL('sim/qxf.js', location.href).href);
+    const f = parseQxf(xml).build(0);
+    return { beamAngle: f.beamAngle, panRange: f.panRange, bodySize: f.bodySize, caps: f.channels.find((c) => c.name === 'Farbrad')?.caps?.length };
+  }, res.xml);
+  assert.strictEqual(fx.beamAngle, 33); assert.strictEqual(fx.panRange, 400); assert.ok(fx.bodySize > 0.2 && fx.bodySize < 0.5, 'Größe ' + fx.bodySize);
+  assert.strictEqual(fx.caps, 4);
+  // nach dem Speichern wieder geladen: Werte stehen im Formular, Bereiche wie gespeichert
+  await page.waitForFunction((i) => document.querySelector(`#setupTypes [data-phys="${i}"]`)?.value === '33', { timeout: T(5000) }, await physIdx('Abstrahlwinkel max'));
+  await page.evaluate(() => window.ldc.api.call('library.definition.delete', { manufacturer: 'Generic', model: 'RGBW Bereiche Test' }));
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Audio & Video: Datei hochladen (wird Funktion), abspielen in QLC+, löschen', async () => {
   const fs = await import('node:fs'); const os = await import('node:os');
   const n = 8000, wav = Buffer.alloc(44 + n);
@@ -3445,13 +3524,21 @@ await step('Kanalgruppe anlegen (Einrichten › Gruppen) und Fader „Kanäle“
   const ch0 = cg.channels[0];
   const fxu = await page.evaluate((fid) => window.ldc.st.show.fixtures.find((f) => f.qlcId === fid), ch0.fixture);
   const out = () => page.evaluate((u, addr) => window.ldc.api.call('universe.values', { universe: u }).then((r) => r.values[addr - 1]), fxu.universe, fxu.address + ch0.channel);
-  // Fader ganz nach oben ziehen → 150
-  const tr = await (await page.$('.pad.lfader[data-item="cfF"] .track')).boundingBox();
-  await page.mouse.move(tr.x + tr.width / 2, tr.y + tr.height - 2); await page.mouse.down();
-  await page.mouse.move(tr.x + tr.width / 2, tr.y - 10, { steps: 6 }); await page.mouse.up();
-  await page.waitForFunction(async (u, addr) => (await window.ldc.api.call('universe.values', { universe: u })).values[addr - 1] === 150, { timeout: T(5000), polling: 300 }, fxu.universe, fxu.address + ch0.channel);
+  // Fader ganz nach oben ziehen → 150 (erst sichtbar scrollen; langsame Rechner: ein zweiter Versuch)
+  let tr;
+  for (let k = 0; k < 2; k++) {
+    await page.$eval('.pad.lfader[data-item="cfF"]', (e) => e.scrollIntoView({ block: 'center' })); await sleep(300);
+    tr = await (await page.$('.pad.lfader[data-item="cfF"] .track')).boundingBox();
+    await page.mouse.move(tr.x + tr.width / 2, tr.y + tr.height - 2); await page.mouse.down();
+    await page.mouse.move(tr.x + tr.width / 2, tr.y - 10, { steps: 6 }); await page.mouse.up();
+    const ok = await page.waitForFunction(async (u, addr) => (await window.ldc.api.call('universe.values', { universe: u })).values[addr - 1] === 150,
+      { timeout: T(5000), polling: 300 }, fxu.universe, fxu.address + ch0.channel).then(() => true).catch(() => false);
+    if (ok) break;
+    if (k === 1) assert.fail('Fader „Kanäle“ setzt nicht 150: ' + await out());
+  }
   assert.ok(await page.evaluate(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('cf-cfF'))), 'Übersteuerung aktiv');
   // ganz nach unten → freigegeben
+  tr = await (await page.$('.pad.lfader[data-item="cfF"] .track')).boundingBox();
   await page.mouse.move(tr.x + tr.width / 2, tr.y + 5); await page.mouse.down();
   await page.mouse.move(tr.x + tr.width / 2, tr.y + tr.height + 20, { steps: 6 }); await page.mouse.up();
   await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('cf-cfF')), { timeout: T(5000), polling: 300 });
@@ -3470,8 +3557,10 @@ await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szen
     const lib = (await a.call('library.search', { q: 'stairville par 36' })).items[0];
     const r = await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '8 Channel', name: 'Programm-Par', universe: 1, address: 480, force: true });
     const fid = (r.fixtures || [r])[0].id;
-    const sc = await a.call('scene.create', { name: 'Programm-Test', values: [{ fixture: fid, channel: 0, value: 0 }] });
-    return { fid, sid: sc.id };
+    const r2 = await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '8 Channel', name: 'Programm-Par 2', universe: 1, address: 490, force: true });
+    const fid2 = (r2.fixtures || [r2])[0].id;
+    const sc = await a.call('scene.create', { name: 'Programm-Test', values: [{ fixture: fid, channel: 0, value: 0 }, { fixture: fid2, channel: 0, value: 0 }] });
+    return { fid, fid2, sid: sc.id };
   });
   // Fähigkeiten kommen aus der Gerätedefinition in das Show-Modell
   await page.waitForFunction((fid) => window.ldc.st.show.fixtures.find((f) => f.qlcId === fid)?.channels?.[6]?.caps?.length === 8, { timeout: T(10000), polling: 300 }, ids.fid);
@@ -3486,9 +3575,32 @@ await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szen
   await page.select(sel, '4');   // Auto-mix effect: 128–159
   await page.waitForFunction((sid) => window.ldc.api.call('scene.get', { id: sid }).then((x) => x.values.some((v) => v.channel === 6 && v.value === 128)), { timeout: T(5000), polling: 300 }, ids.sid);
   assert.strictEqual(await page.$eval(`.scfx[data-fx="${ids.fid}"] input[data-ch="6"]`, (r) => r.value), '128');
-  // Regler in einen anderen Bereich ziehen → Auswahl folgt
+  // Szenen aus Programmen: je Bereich eine Szene, Ordner = Kanalname
+  await clickNow('#scCaps');
+  await page.waitForSelector('dialog.capscenes[open] [data-ch]', { timeout: T(5000) });
+  const chOpt = await page.$$eval('dialog.capscenes [data-ch] option', (l) => l.map((o) => o.value));
+  assert.ok(chOpt.includes('Operating mode selection'), 'Kanal mit Programmen: ' + chOpt);
+  await page.select('dialog.capscenes [data-ch]', 'Operating mode selection');
+  await page.$eval('dialog.capscenes [data-folder]', (i) => { i.value = 'Programme Test'; });
+  await clickNow('dialog.capscenes [data-go]');
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.path === 'Programme Test').length === 8), { timeout: T(10000), polling: 400 });
+  const gen = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.path === 'Programme Test')));
+  const auto = gen.find((f) => /Auto-mix/.test(f.name));
+  assert.ok(await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }).then((x) => x.values.some((v) => v.channel === 6 && v.value === 128)), auto.id), 'Auto-mix = 128');
+  await page.evaluate(async (ids) => { for (const id of ids) await window.ldc.api.call('function.delete', { id }); }, gen.map((f) => f.id));
+  // Regler in einen anderen Bereich ziehen → Auswahl folgt (erst, wenn die Liste nach dem Erzeugen neu geladen ist)
+  await sleep(1500);
+  await page.waitForSelector(sel, { timeout: T(5000) });
   await page.$eval(`.scfx[data-fx="${ids.fid}"] input[data-ch="6"]`, (r) => { r.value = '200'; r.dispatchEvent(new Event('input', { bubbles: true })); });
-  assert.strictEqual(await page.$eval(sel, (s) => s.value), '6', 'Chase (12 colours)');
+  await page.waitForFunction((sid) => window.ldc.api.call('scene.get', { id: sid }).then((x) => x.values.some((v) => v.channel === 6 && v.value === 200)), { timeout: T(5000), polling: 300 }, ids.sid);
+  await page.waitForFunction((x) => document.querySelector(x)?.value === '6', { timeout: T(5000) }, sel)
+    .catch(async () => assert.strictEqual(await page.$eval(sel, (e) => e.value), '6', 'Chase (12 colours)'));
+  // Werte kopieren und in eine zweite gleiche Lampe einfügen (gleiche Art: Kanal für Kanal)
+  const fid2 = ids.fid2;
+  await clickNow(`.scfx[data-fx="${ids.fid}"] [data-cpfx]`);
+  await page.waitForSelector(`.scfx[data-fx="${fid2}"] [data-pafx]`, { timeout: T(5000) });
+  await clickNow(`.scfx[data-fx="${fid2}"] [data-pafx]`);
+  await page.waitForFunction((sid, f2) => window.ldc.api.call('scene.get', { id: sid }).then((x) => x.values.some((v) => v.fixture === f2 && v.channel === 6 && v.value === 200)), { timeout: T(5000), polling: 300 }, ids.sid, fid2);
   // Live: Lampe antippen zeigt das laufende Programm
   await page.evaluate((sid) => window.ldc.api.call('function.start', { id: sid }), ids.sid);
   await page.click('#areas button[data-area="live"]');
@@ -3496,7 +3608,7 @@ await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szen
   await clickNow(`#lampList .lamp[data-fid="fx${ids.fid}"]`);
   await page.waitForFunction(() => /Chase \(12 colours\)/.test(document.querySelector('#dlgLamp .lampch')?.textContent || ''), { timeout: T(5000) });
   await clickNow('#dlgLamp [data-lclose]');
-  await page.evaluate(async (x) => { await window.ldc.api.call('function.stopAll'); await window.ldc.api.call('function.delete', { id: x.sid }); await window.ldc.api.call('fixture.remove', { id: x.fid }); }, ids);
+  await page.evaluate(async (x) => { await window.ldc.api.call('function.stopAll'); await window.ldc.api.call('function.delete', { id: x.sid }); await window.ldc.api.call('fixture.remove', { id: x.fid }); await window.ldc.api.call('fixture.remove', { id: x.fid2 }); }, ids);
   await page.click('#areas button[data-area="play"]');
 });
 

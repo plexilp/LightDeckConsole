@@ -298,7 +298,7 @@ export class StageView {
     ctx.fillStyle = '#23262e'; ctx.strokeStyle = '#4a4f5c'; ctx.lineWidth = 1;
     let r;
     if (isMoving(f)) {
-      const k = s * 0.2;
+      const k = s * (f.bodySize ? f.bodySize / 2 : 0.2);   // LightDeck: Größe aus der Gerätedefinition (<Dimensions>)
       const up = f.mount === 'truss' ? -1 : 1;
       ctx.fillRect(-k * 1.1, up < 0 ? -k * 1.3 : k * 0.9, k * 2.2, k * 0.4);
       ctx.fillRect(-k * 1.1, -k * 0.9, k * 0.3, k * 1.8); ctx.fillRect(k * 0.8, -k * 0.9, k * 0.3, k * 1.8);
@@ -310,7 +310,7 @@ export class StageView {
       roundRect(ctx, -w / 2 - 2, -hgt / 2, w + 4, hgt, 2); ctx.fill(); ctx.stroke();
       r = w / 2;
     } else {
-      const k = s * 0.15;
+      const k = s * (f.bodySize ? f.bodySize / 2 : 0.15);
       ctx.rotate(ang);
       roundRect(ctx, -k * 1.2, -k, k * 2, k * 2, k * 0.35); ctx.fill(); ctx.stroke();
       r = k * 1.3;

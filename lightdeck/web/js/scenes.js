@@ -7,6 +7,7 @@ import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
 import { listTools, sortedFor, byFolder } from './listsort.js';
 import { t, tn } from './i18n.js';
+import { openCapScenes } from './capscenes.js';
 import { capSelect, capValue, syncCapSelect } from './caps.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
@@ -27,7 +28,7 @@ export function mountScenes(ctx) {
   const box = $('#setupScenes');
 
   box.innerHTML = `
-    <div class="row"><button id="scNew" class="primary">＋ ${t('Neue Szene')}</button><button id="scGen">✨ ${t('Generator …')}</button><button id="scFolder" title="${t('Ordner für Szenen anlegen – Szenen dann per Ziehen hineinlegen')}">📁 ＋ ${t('Ordner')}</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
+    <div class="row"><button id="scNew" class="primary">＋ ${t('Neue Szene')}</button><button id="scGen">✨ ${t('Generator …')}</button><button id="scCaps" title="${t('Je Programm, Farbe oder Gobo eines Kanals eine Szene anlegen')}">🪄 ${t('Aus Programmen …')}</button><button id="scFolder" title="${t('Ordner für Szenen anlegen – Szenen dann per Ziehen hineinlegen')}">📁 ＋ ${t('Ordner')}</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
     <div class="scgrid">
       <ul id="scList" class="sclist" aria-label="${t('Szenen')}"></ul>
       <div id="scEdit" class="scedit"><p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p></div>
@@ -128,6 +129,30 @@ export function mountScenes(ctx) {
     });
     return out;
   }
+  // ---- Werte zwischen Lampen kopieren (wie Kopieren/Einfügen im Szenen-Editor von QLC+): gleiche Lampenart nach Kanal,
+  // sonst nach Bedeutung der Kanäle (Rot auf Rot, Dimmer auf Dimmer, Pan auf Pan …, Köpfe einzeln). Bleibt über Szenen hinweg.
+  let clip = null;
+  function copyFrom(fxId) {
+    const fx = fixtures.find((f) => f.id === fxId), sf = simFx(fx || {});
+    const vals = current.values.filter((v) => v.fixture === fxId);
+    if (!fx || !vals.length) { banner(t('Diese Lampe hat in der Szene noch keine Werte.'), 'bad'); return; }
+    const roles = new Map();
+    for (const v of vals) { const c = sf?.channels?.[v.channel]; if (c && c.role !== 'other') roles.set(c.role + '@' + (c.head || 0), v.value); }
+    clip = { name: fx.name, key: `${fx.manufacturer}\n${fx.model}\n${fx.mode}\n${fx.channels}`, vals: vals.map(({ channel, value }) => ({ channel, value })), roles };
+    renderEdit();
+    banner(t('Werte von „{name}“ kopiert – 📋 bei einer anderen Lampe oder Gruppe fügt sie ein.', { name: fx.name })); setTimeout(() => banner(''), 3000);
+  }
+  /** Werte für eine Ziellampe aus der Zwischenablage */
+  function pasteValues(fxId) {
+    const fx = fixtures.find((f) => f.id === fxId); if (!fx || !clip) return [];
+    if (`${fx.manufacturer}\n${fx.model}\n${fx.mode}\n${fx.channels}` === clip.key) return clip.vals.map((v) => ({ fixture: fxId, ...v }));
+    const out = [];
+    (simFx(fx)?.channels || []).forEach((c, ch) => {
+      const v = clip.roles.get(c.role + '@' + (c.head || 0)) ?? clip.roles.get(c.role + '@0') ?? clip.roles.get(c.role + '@1');
+      if (v !== undefined && c.role !== 'other') out.push({ fixture: fxId, channel: ch, value: v });
+    });
+    return out;
+  }
   /** eine Lampe als kompakte Zeile: Farbpunkt, Name, Helligkeit, ✕ – Kanäle und Palette aufklappbar */
   function lampRow(fxId, vals) {
     const fx = fixtures.find((f) => f.id === fxId); if (!fx) return '';
@@ -136,6 +161,7 @@ export function mountScenes(ctx) {
       <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="fxcolor" value="${col.hex}" aria-label="${t('Farbe {name}', { name: esc(fx.name) })}">` : `<span class="nocolor" title="${t('ohne Farbe')}"></span>`}
         <span class="scname"><b>${esc(fx.name)}</b> <small class="muted">U${fx.universe}·${fx.address}</small><small class="scsrc" data-src="${fxId}"></small></span>
         ${quick ? `<label class="lvl" title="${t('Helligkeit')}"><input type="range" class="fxlevel" min="0" max="255" value="${col.level}" aria-label="${t('Helligkeit {name}', { name: esc(fx.name) })}"><b>${Math.round(col.level / 2.55)} %</b></label>` : '<span></span>'}
+        <span class="cpbtns"><button type="button" data-cpfx="${fxId}" title="${t('Werte dieser Lampe kopieren')}" aria-label="${t('Werte von {name} kopieren', { name: esc(fx.name) })}">⧉</button>${clip ? `<button type="button" data-pafx="${fxId}" title="${t('Werte von „{name}“ einfügen', { name: esc(clip.name) })}" aria-label="${t('Werte einfügen in {name}', { name: esc(fx.name) })}">📋</button>` : ''}</span>
         <button type="button" data-rmfx="${fxId}" title="${t('Lampe aus der Szene nehmen')}" aria-label="${t('{name} aus der Szene nehmen', { name: esc(fx.name) })}">✕</button></div>
       <details class="more" ${quick ? '' : 'open'}><summary>${t('Kanäle')}${palettes.length ? ' · ' + t('Palette') : ''}</summary>${palSelect(`data-palfx="${fxId}"`, t('Palette'))}
       <div class="chans">${Array.from({ length: fx.channels }, (_, ch) => {
@@ -177,6 +203,7 @@ export function mountScenes(ctx) {
         <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" aria-label="${t('Farbe Gruppe {name}', { name: esc(g.name) })}">` : '<span class="nocolor"></span>'}
           <button type="button" class="scgtoggle" data-gtoggle="${g.id}" aria-expanded="${open}"><span class="car">${open ? '▾' : '▸'}</span> <b>${esc(g.name)}</b> <small class="muted">${tn(ids.length, '1 Lampe', '{n} Lampen')}</small></button>
           <label class="lvl" title="${t('Helligkeit für alle')}"><input type="range" class="grplevel" min="0" max="255" value="${level}" aria-label="${t('Helligkeit Gruppe {name}', { name: esc(g.name) })}"><b>${Math.round(level / 2.55)} %</b></label>
+          ${clip ? `<button type="button" data-pagrp="${g.id}" title="${t('Werte von „{name}“ in alle Lampen der Gruppe einfügen', { name: esc(clip.name) })}">📋</button>` : ''}
           <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="${t('Alle Lampen dieser Gruppe aus der Szene nehmen')}" aria-label="${t('Gruppe {name} aus der Szene nehmen', { name: esc(g.name) })}">✕</button></div>
         ${cols.some((c) => c.hasColor) && ids.length > 1 ? `<div class="scgrad"><span class="muted small">${t('Farbverlauf über die Gruppe:')}</span>
           <span class="gstops">${(gradUi.get(String(g.id))?.stops || ['#ff0000', '#0040ff']).map((c, i) => stopHtml(c, i)).join('')}<button type="button" data-gadd title="${t('Farbe dazu (höchstens 6)')}" aria-label="${t('Farbe hinzufügen')}">＋</button></span>
@@ -705,6 +732,7 @@ export function mountScenes(ctx) {
       return;
     }
     if (tgt.closest('#scList button[data-id]')) { if (suppressClick) return; await flush(); open(Number(tgt.closest('button').dataset.id)); return; }
+    if (tgt.id === 'scCaps') { openCapScenes(ctx, () => loadList(false)); return; }
     if (tgt.id === 'scFolder') { const n = prompt(t('Name des neuen Ordners (z. B. „Advent“):'))?.trim(); if (n) { newFolders.add(n); renderSceneList(); } return; }
     if (tgt.id === 'scGen') { gen.open(); return; }
     if (tgt.id === 'scNew') {
@@ -746,6 +774,18 @@ export function mountScenes(ctx) {
     if (tgt.id === 'scDel') {
       if (!confirm(t('Szene „{name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).', { name: current.name }))) return;
       try { await api.call('function.delete', { id: current.id }); current = null; wantId = null; await loadList(false); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    const cp = tgt.closest('button[data-cpfx]')?.dataset.cpfx;
+    if (cp !== undefined) { await flush(); copyFrom(Number(cp)); return; }
+    const pa = tgt.closest('button[data-pafx]')?.dataset.pafx, pg = tgt.closest('button[data-pagrp]')?.dataset.pagrp;
+    if (pa !== undefined || pg !== undefined) {
+      const g = pg !== undefined ? groups.find((x) => x.id === Number(pg)) : null;
+      const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
+      const targets = g ? g.fixtures.filter((id) => inScene.has(id)) : [Number(pa)];
+      const values = targets.flatMap(pasteValues);
+      if (!values.length) { banner(t('Keine passenden Kanäle – die Lampen sind zu verschieden.'), 'bad'); return; }
+      try { await flush(); await setVals(values); renderEdit(); banner(tn(targets.length, 'Werte in 1 Lampe eingefügt.', 'Werte in {n} Lampen eingefügt.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     const rg = tgt.closest('button[data-rmgrp]')?.dataset.rmgrp;

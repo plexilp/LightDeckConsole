@@ -145,6 +145,10 @@ export function parseQxf(xmlText) {
       tiltRange: +(focus?.getAttribute('TiltMax') || 270) || 270,
     };
     if (dMax > 0) { fx.beamAngle = dMax; fx.zoomMin = dMin || dMax; fx.zoomMax = dMax; }
+    // LightDeck Console: Größe des Gehäuses (größte Kante aus <Dimensions>, mm → m) für die Darstellung im Raum
+    const dim = phys && kid(phys, 'Dimensions');
+    const edge = Math.max(0, ...['Width', 'Height', 'Depth'].map((k) => +(dim?.getAttribute(k) || 0) || 0));
+    if (edge > 0) fx.bodySize = Math.min(1.2, Math.max(0.08, edge / 1000));
     if (!chans.some((c) => ['red', 'green', 'blue', 'white', 'amber', 'cyan'].includes(c.role)) && !colorWheel) fx.lampColor = '#fff4e0';
     return fx;
   }

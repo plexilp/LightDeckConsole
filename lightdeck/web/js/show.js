@@ -15,6 +15,14 @@ import { normalizeFixture } from '../sim/fixtures.js';
 export const VISUAL_KEYS = ['x', 'y', 'z', 'mount', 'panRange', 'tiltRange', 'invertPan', 'invertTilt', 'aimPan', 'aimTilt', 'lampColor',
   'beamAngle', 'zoomMin', 'zoomMax', 'colorWheel', 'strobeFrom', 'strobeMap', 'cellWidth', 'type', 'channels', 'target', 'standsOn', 'rotation'];
 
+/**
+ * Werte, die aus der Gerätedefinition (<Physical>: Lens, Focus) kommen. Sie werden im Projekt nur gespeichert, wenn sie an der Lampe im Raum
+ * geändert wurden (≠ Definition) – sonst gilt nach dem Neuladen immer der Wert aus der Definition, auch wenn der Gerätetyp unter
+ * Einrichten › Gerätetypen geändert wurde. Ältere Projekte speicherten diese Werte immer mit: Dort gilt der gespeicherte Wert, bis der Raum
+ * das nächste Mal gespeichert wird und er gleich dem Wert der Definition ist.
+ */
+const DEF_KEYS = ['panRange', 'tiltRange', 'beamAngle', 'zoomMin', 'zoomMax'];
+
 export const fixtureKey = (qlcId) => 'fx' + qlcId;
 /** QLC+-Funktionsart → Art in der Oberfläche für Funktionen ohne Simulator-Gegenstück */
 const OTHER_TYPES = { Collection: 'collection', RGBMatrix: 'matrix', Show: 'show', Audio: 'audio', Video: 'video', Script: 'script', Sequence: 'sequence' };
@@ -56,6 +64,8 @@ function stabilize(imp, sim) {
     fxMap.set(f.id, id);
     const saved = sim.fixtures?.[String(f.qlcId)];
     const out = { ...f, id };
+    // Werte der Gerätedefinition merken (Vergleich beim Speichern, siehe DEF_KEYS)
+    if (f.qxf) out.defOptics = Object.fromEntries(DEF_KEYS.filter((k) => f[k] !== undefined).map((k) => [k, f[k]]));
     if (saved) {
       for (const k of VISUAL_KEYS) {
         if (saved[k] === undefined) continue;
@@ -92,7 +102,9 @@ export function applySimulatorExtra(show, sim) {
     if (!saved) continue;
     for (const k of VISUAL_KEYS) {
       if (k === 'channels') continue;
-      if (saved[k] === undefined) delete f[k]; else f[k] = saved[k];
+      if (saved[k] !== undefined) f[k] = saved[k];
+      else if (f.defOptics?.[k] !== undefined) f[k] = f.defOptics[k];   // nicht gespeichert = Wert der Gerätedefinition
+      else delete f[k];
     }
   }
   return show;
@@ -105,7 +117,11 @@ export function simulatorExtra(show) {
     const qlcId = Number.isInteger(f.qlcId) ? f.qlcId : Number(String(f.id).replace(/^fx/, ''));
     if (!Number.isInteger(qlcId)) continue;
     const o = {};
-    for (const k of VISUAL_KEYS) if (f[k] !== undefined) o[k] = f[k];
+    for (const k of VISUAL_KEYS) {
+      if (f[k] === undefined) continue;
+      if (DEF_KEYS.includes(k) && f.defOptics?.[k] === f[k]) continue;   // wie in der Gerätedefinition → nicht festschreiben
+      o[k] = f[k];
+    }
     if (Array.isArray(o.channels)) o.channels = o.channels.map(({ caps, ...c }) => c);   // Fähigkeiten nicht ins Projekt
     fixtures[String(qlcId)] = o;
   }
