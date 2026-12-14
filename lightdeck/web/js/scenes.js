@@ -6,6 +6,7 @@ import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
 import { listTools, sortedFor, byFolder } from './listsort.js';
+import { t, tn } from './i18n.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -25,10 +26,10 @@ export function mountScenes(ctx) {
   const box = $('#setupScenes');
 
   box.innerHTML = `
-    <div class="row"><button id="scNew" class="primary">＋ Neue Szene</button><button id="scGen">✨ Generator …</button><button id="scFolder" title="Ordner für Szenen anlegen – Szenen dann per Ziehen hineinlegen">📁 ＋ Ordner</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
+    <div class="row"><button id="scNew" class="primary">＋ ${t('Neue Szene')}</button><button id="scGen">✨ ${t('Generator …')}</button><button id="scFolder" title="${t('Ordner für Szenen anlegen – Szenen dann per Ziehen hineinlegen')}">📁 ＋ ${t('Ordner')}</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
     <div class="scgrid">
-      <ul id="scList" class="sclist" aria-label="Szenen"></ul>
-      <div id="scEdit" class="scedit"><p class="muted">Links eine Szene wählen oder eine neue anlegen.</p></div>
+      <ul id="scList" class="sclist" aria-label="${t('Szenen')}"></ul>
+      <div id="scEdit" class="scedit"><p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p></div>
     </div>`;
 
   const simFx = (fx) => st.show.fixtures.find((f) => f.qlcId === fx.id);
@@ -46,7 +47,7 @@ export function mountScenes(ctx) {
   const chName = (fx, ch) => {
     const sf = simFx(fx);
     const c = sf?.channels?.[ch];
-    if (!c || c.role === 'other') return `Kanal ${ch + 1}`;
+    if (!c || c.role === 'other') return t('Kanal {n}', { n: ch + 1 });
     return (ROLES[c.role] || c.role) + (c.head ? ' ' + c.head : '');
   };
 
@@ -89,9 +90,9 @@ export function mountScenes(ctx) {
     document.body.classList.toggle('scpreviewing', on);
   }
   // Richtung des Farbverlaufs: nach der Anordnung der Gruppe (Raster für RGB-Muster) oder nach DMX-Adresse
-  const GRAD_BRIGHT = { flat: 'Helligkeit gleich', up: 'heller werdend', down: 'dunkler werdend', edge: 'außen dunkler', center: 'innen dunkler' };
+  const GRAD_BRIGHT = { flat: t('Helligkeit gleich'), up: t('heller werdend'), down: t('dunkler werdend'), edge: t('außen dunkler'), center: t('innen dunkler') };
   let gradTemplates = [];   // Projekt, Schlüssel "gradients": [{ name, stops, dir, bright, rainbow }]
-  const stopHtml = (c, i) => `<span class="gstop"><input type="color" data-pop data-gs value="${c}" aria-label="Farbe ${i + 1}"><button type="button" data-grm title="Farbe entfernen" aria-label="Farbe ${i + 1} entfernen">✕</button></span>`;
+  const stopHtml = (c, i) => `<span class="gstop"><input type="color" data-pop data-gs value="${c}" aria-label="${t('Farbe {n}', { n: i + 1 })}"><button type="button" data-grm title="${t('Farbe entfernen')}" aria-label="${t('Farbe {n} entfernen', { n: i + 1 })}">✕</button></span>`;
   /** Farbe an der Stelle t (0…1) zwischen beliebig vielen Farbstopps */
   function colorAt(stops, t) {
     const rgb = (h) => { const n = parseInt(h.slice(1), 16); return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
@@ -103,7 +104,7 @@ export function mountScenes(ctx) {
   /** Helligkeits-Faktor an der Stelle t */
   const brightAt = (mode, t) => (mode === 'up' ? 0.15 + 0.85 * t : mode === 'down' ? 1 - 0.85 * t : mode === 'edge' ? 0.15 + 0.85 * (1 - Math.abs(2 * t - 1))
     : mode === 'center' ? 0.15 + 0.85 * Math.abs(2 * t - 1) : 1);
-  const GRAD_DIRS = { lr: 'links → rechts', rl: 'rechts → links', tb: 'oben → unten', bt: 'unten → oben', dmxup: 'DMX-Adresse aufsteigend', dmxdown: 'DMX-Adresse absteigend' };
+  const GRAD_DIRS = { lr: t('links → rechts'), rl: t('rechts → links'), tb: t('oben → unten'), bt: t('unten → oben'), dmxup: t('DMX-Adresse aufsteigend'), dmxdown: t('DMX-Adresse absteigend') };
   const gradDir = () => (GRAD_DIRS[localStorage.getItem('ldc.gradDir')] ? localStorage.getItem('ldc.gradDir') : 'lr');
   /** Anteil 0…1 je Lampe für den Verlauf: Raster-Position (gleiche Spalte/Reihe = gleiche Farbe) bzw. Rang der DMX-Adresse */
   function gradPositions(g, ids, dir) {
@@ -131,11 +132,11 @@ export function mountScenes(ctx) {
     const fx = fixtures.find((f) => f.id === fxId); if (!fx) return '';
     const sf = simFx(fx), col = colorOf(sf, vals), quick = sf && (col.hasColor || col.hasDimmer);
     return `<section class="scfx" data-fx="${fxId}">
-      <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="fxcolor" value="${col.hex}" aria-label="Farbe ${esc(fx.name)}">` : '<span class="nocolor" title="ohne Farbe"></span>'}
+      <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="fxcolor" value="${col.hex}" aria-label="${t('Farbe {name}', { name: esc(fx.name) })}">` : `<span class="nocolor" title="${t('ohne Farbe')}"></span>`}
         <span class="scname"><b>${esc(fx.name)}</b> <small class="muted">U${fx.universe}·${fx.address}</small><small class="scsrc" data-src="${fxId}"></small></span>
-        ${quick ? `<label class="lvl" title="Helligkeit"><input type="range" class="fxlevel" min="0" max="255" value="${col.level}" aria-label="Helligkeit ${esc(fx.name)}"><b>${Math.round(col.level / 2.55)} %</b></label>` : '<span></span>'}
-        <button type="button" data-rmfx="${fxId}" title="Lampe aus der Szene nehmen" aria-label="${esc(fx.name)} aus der Szene nehmen">✕</button></div>
-      <details class="more" ${quick ? '' : 'open'}><summary>Kanäle${palettes.length ? ' · Palette' : ''}</summary>${palSelect(`data-palfx="${fxId}"`, 'Palette')}
+        ${quick ? `<label class="lvl" title="${t('Helligkeit')}"><input type="range" class="fxlevel" min="0" max="255" value="${col.level}" aria-label="${t('Helligkeit {name}', { name: esc(fx.name) })}"><b>${Math.round(col.level / 2.55)} %</b></label>` : '<span></span>'}
+        <button type="button" data-rmfx="${fxId}" title="${t('Lampe aus der Szene nehmen')}" aria-label="${t('{name} aus der Szene nehmen', { name: esc(fx.name) })}">✕</button></div>
+      <details class="more" ${quick ? '' : 'open'}><summary>${t('Kanäle')}${palettes.length ? ' · ' + t('Palette') : ''}</summary>${palSelect(`data-palfx="${fxId}"`, t('Palette'))}
       <div class="chans">${Array.from({ length: fx.channels }, (_, ch) => {
         const has = vals.has(ch), v = vals.get(ch) ?? 0;
         return `<label class="${has ? '' : 'unset'}"><span>${esc(chName(fx, ch))}</span><input type="range" min="0" max="255" value="${v}" data-ch="${ch}"><b>${has ? v : '–'}</b></label>`;
@@ -172,22 +173,22 @@ export function mountScenes(ctx) {
       const level = Math.max(0, ...cols.map((c) => Number(c.level) || 0));   // Helligkeit der Gruppe: die hellste Lampe (nach einem Verlauf nicht die erste)
       const open = openGroups.has(g.id);
       cards.push(`<section class="scgrp scgcard" data-grp="${g.id}">
-        <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" aria-label="Farbe Gruppe ${esc(g.name)}">` : '<span class="nocolor"></span>'}
-          <button type="button" class="scgtoggle" data-gtoggle="${g.id}" aria-expanded="${open}"><span class="car">${open ? '▾' : '▸'}</span> <b>${esc(g.name)}</b> <small class="muted">${ids.length} ${ids.length === 1 ? 'Lampe' : 'Lampen'}</small></button>
-          <label class="lvl" title="Helligkeit für alle"><input type="range" class="grplevel" min="0" max="255" value="${level}" aria-label="Helligkeit Gruppe ${esc(g.name)}"><b>${Math.round(level / 2.55)} %</b></label>
-          <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="Alle Lampen dieser Gruppe aus der Szene nehmen" aria-label="Gruppe ${esc(g.name)} aus der Szene nehmen">✕</button></div>
-        ${cols.some((c) => c.hasColor) && ids.length > 1 ? `<div class="scgrad"><span class="muted small">Farbverlauf über die Gruppe:</span>
-          <span class="gstops">${(gradUi.get(String(g.id))?.stops || ['#ff0000', '#0040ff']).map((c, i) => stopHtml(c, i)).join('')}<button type="button" data-gadd title="Farbe dazu (höchstens 6)" aria-label="Farbe hinzufügen">＋</button></span>
-          <select data-gdir aria-label="Richtung des Verlaufs">${Object.entries(GRAD_DIRS).map(([k, v]) => `<option value="${k}" ${k === (gradUi.get(String(g.id))?.dir || gradDir()) ? 'selected' : ''}>${v}</option>`).join('')}</select>
-          <select data-gbr aria-label="Helligkeit im Verlauf">${Object.entries(GRAD_BRIGHT).map(([k, v]) => `<option value="${k}" ${k === gradUi.get(String(g.id))?.bright ? 'selected' : ''}>${v}</option>`).join('')}</select>
-          <label class="chk"><input type="checkbox" data-grain ${gradUi.get(String(g.id))?.rainbow ? 'checked' : ''}> Regenbogen</label><button type="button" data-gapply="${g.id}">🌈 Verlauf anwenden</button>
-          <select data-gtpl aria-label="Vorlage laden"><option value="">Vorlage …</option>${gradTemplates.map((t, i) => `<option value="${i}">${esc(t.name)}</option>`).join('')}</select>
-          <button type="button" data-gsave title="Farben, Richtung und Helligkeit als Vorlage speichern">💾 Vorlage</button></div>` : ''}
+        <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" aria-label="${t('Farbe Gruppe {name}', { name: esc(g.name) })}">` : '<span class="nocolor"></span>'}
+          <button type="button" class="scgtoggle" data-gtoggle="${g.id}" aria-expanded="${open}"><span class="car">${open ? '▾' : '▸'}</span> <b>${esc(g.name)}</b> <small class="muted">${tn(ids.length, '1 Lampe', '{n} Lampen')}</small></button>
+          <label class="lvl" title="${t('Helligkeit für alle')}"><input type="range" class="grplevel" min="0" max="255" value="${level}" aria-label="${t('Helligkeit Gruppe {name}', { name: esc(g.name) })}"><b>${Math.round(level / 2.55)} %</b></label>
+          <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="${t('Alle Lampen dieser Gruppe aus der Szene nehmen')}" aria-label="${t('Gruppe {name} aus der Szene nehmen', { name: esc(g.name) })}">✕</button></div>
+        ${cols.some((c) => c.hasColor) && ids.length > 1 ? `<div class="scgrad"><span class="muted small">${t('Farbverlauf über die Gruppe:')}</span>
+          <span class="gstops">${(gradUi.get(String(g.id))?.stops || ['#ff0000', '#0040ff']).map((c, i) => stopHtml(c, i)).join('')}<button type="button" data-gadd title="${t('Farbe dazu (höchstens 6)')}" aria-label="${t('Farbe hinzufügen')}">＋</button></span>
+          <select data-gdir aria-label="${t('Richtung des Verlaufs')}">${Object.entries(GRAD_DIRS).map(([k, v]) => `<option value="${k}" ${k === (gradUi.get(String(g.id))?.dir || gradDir()) ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          <select data-gbr aria-label="${t('Helligkeit im Verlauf')}">${Object.entries(GRAD_BRIGHT).map(([k, v]) => `<option value="${k}" ${k === gradUi.get(String(g.id))?.bright ? 'selected' : ''}>${v}</option>`).join('')}</select>
+          <label class="chk"><input type="checkbox" data-grain ${gradUi.get(String(g.id))?.rainbow ? 'checked' : ''}> ${t('Regenbogen')}</label><button type="button" data-gapply="${g.id}">🌈 ${t('Verlauf anwenden')}</button>
+          <select data-gtpl aria-label="${t('Vorlage laden')}"><option value="">${t('Vorlage …')}</option>${gradTemplates.map((tp, i) => `<option value="${i}">${esc(tp.name)}</option>`).join('')}</select>
+          <button type="button" data-gsave title="${t('Farben, Richtung und Helligkeit als Vorlage speichern')}">💾 ${t('Vorlage')}</button></div>` : ''}
         <div class="scgbody" ${open ? '' : 'hidden'}>${ids.map((id) => lampRow(id, byFx.get(id))).join('')}</div></section>`);
     }
     const single = [...byFx.keys()].filter((id) => !shown.has(id));
-    return (cards.length ? `<h4 class="schead">Gruppen</h4>${cards.join('')}` : '')
-      + (single.length ? `<h4 class="schead">${cards.length ? 'Einzelne Lampen' : 'Lampen'}</h4>${single.map((id) => lampRow(id, byFx.get(id))).join('')}` : '');
+    return (cards.length ? `<h4 class="schead">${t('Gruppen')}</h4>${cards.join('')}` : '')
+      + (single.length ? `<h4 class="schead">${cards.length ? t('Einzelne Lampen') : t('Lampen')}</h4>${single.map((id) => lampRow(id, byFx.get(id))).join('')}` : '');
   }
   /** Vorschau: Farbe und Helligkeit jeder Lampe der Szene (aus den Reglern im Editor) – je Gruppen-Karte als Matrix in der
    *  Anordnung der Gruppe (Einrichten › Gruppen), übrige Lampen als Reihe */
@@ -210,8 +211,8 @@ export function mountScenes(ctx) {
         cells.map((c) => cell(colorOfSec(secOf(c[2])), `grid-column:${c[0] + 1};grid-row:${c[1] + 1}`)).join('')}</div></div>`);
     }
     const rest = [...box.querySelectorAll('#scEdit .scfx')].filter((sec) => !covered.has(Number(sec.dataset.fx)));
-    if (rest.length) parts.push(`<div class="scpvgrp"><small>${parts.length ? 'weitere' : ''}</small><div class="scpvrow">${rest.map((sec) => cell(colorOfSec(sec))).join('')}</div></div>`);
-    bar.innerHTML = parts.join('') || '<span class="muted small">noch keine Lampen</span>';
+    if (rest.length) parts.push(`<div class="scpvgrp"><small>${parts.length ? t('weitere') : ''}</small><div class="scpvrow">${rest.map((sec) => cell(colorOfSec(sec))).join('')}</div></div>`);
+    bar.innerHTML = parts.join('') || `<span class="muted small">${t('noch keine Lampen')}</span>`;
   }
   /** Vergleich: je Lampe Farbe und Helligkeit in der anderen und in dieser Szene, Unterschiede markiert */
   async function renderCompare() {
@@ -226,11 +227,11 @@ export function mountScenes(ctx) {
       const c = colorOf(simFx(fx), vals); const lv = c.level / 255;
       return `<td><i class="cmpsw" style="background:${c.hex};opacity:${0.25 + 0.75 * lv}"></i> ${Math.round(lv * 100)} %</td>`;
     };
-    tbl.innerHTML = `<table class="cmptable"><thead><tr><th>Lampe</th><th>${esc(other.name)}</th><th>${esc(current.name)}</th></tr></thead><tbody>${ids.map((id) => {
+    tbl.innerHTML = `<table class="cmptable"><thead><tr><th>${t('Lampe')}</th><th>${esc(other.name)}</th><th>${esc(current.name)}</th></tr></thead><tbody>${ids.map((id) => {
       const fx = fixtures.find((f) => f.id === id); if (!fx) return '';
       const same = JSON.stringify([...(a.get(id) || new Map())].sort()) === JSON.stringify([...(b.get(id) || new Map())].sort());
       return `<tr class="${same ? 'same' : 'diff'}"><td>${esc(fx.name)}</td>${cell(fx, a.get(id))}${cell(fx, b.get(id))}</tr>`;
-    }).join('')}</tbody></table><p class="muted small">${ids.filter((id) => JSON.stringify([...(a.get(id) || new Map())].sort()) !== JSON.stringify([...(b.get(id) || new Map())].sort())).length} von ${ids.length} Lampen unterschiedlich.</p>`;
+    }).join('')}</tbody></table><p class="muted small">${t('{n} von {m} Lampen unterschiedlich.', { n: ids.filter((id) => JSON.stringify([...(a.get(id) || new Map())].sort()) !== JSON.stringify([...(b.get(id) || new Map())].sort())).length, m: ids.length })}</p>`;
   }
 
   /** Hinweise: was sonst gerade auf die Lampen wirkt (andere laufende Funktionen, Gruppen-Farbe mit Vorrang, Fader) */
@@ -241,7 +242,7 @@ export function mountScenes(ctx) {
       const fx = fixtures.find((f) => f.id === Number(el.dataset.src)), sf = fx && simFx(fx);
       const list = (sf && src.get(sf.id) || []).filter((x) => !(x.kind === 'run' && x.fn === current.id));
       const ov = list.filter((x) => x.kind === 'override'), other = list.filter((x) => x.kind !== 'override');
-      const txt = (ov.length ? '⚠ Vorrang: ' + ov.map((x) => x.text).join(', ') : '') + (ov.length && other.length ? ' · ' : '') + (other.length ? 'auch: ' + other.map((x) => x.text).join(', ') : '');
+      const txt = (ov.length ? '⚠ ' + t('Vorrang: {list}', { list: ov.map((x) => x.text).join(', ') }) : '') + (ov.length && other.length ? ' · ' : '') + (other.length ? t('auch: {list}', { list: other.map((x) => x.text).join(', ') }) : '');
       if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('warn', !!ov.length); }
     }
   }
@@ -250,10 +251,10 @@ export function mountScenes(ctx) {
   function pickerHtml(inScene) {
     const gState = (g) => { const n = g.fixtures.filter((id) => inScene.has(id)).length; return n === 0 ? '' : n === g.fixtures.length ? 'checked' : 'data-part="1"'; };
     return `<div class="scpicker" id="scPicker">
-      <div class="pkhead"><b>Lampen und Gruppen in der Szene</b><input type="search" id="pkSearch" placeholder="Suchen …" aria-label="Lampen suchen"></div>
+      <div class="pkhead"><b>${t('Lampen und Gruppen in der Szene')}</b><input type="search" id="pkSearch" placeholder="${t('Suchen …')}" aria-label="${t('Lampen suchen')}"></div>
       ${groups.length ? `<div class="pkgroups">${groups.map((g) => `<label class="pkg"><input type="checkbox" data-pkg="${g.id}" ${gState(g)}> ${esc(g.name)} <small class="muted">${g.fixtures.length}</small></label>`).join('')}</div>` : ''}
       <div class="pklamps">${fixtures.map((f) => `<label class="pkl" data-name="${esc(f.name.toLowerCase())}"><input type="checkbox" data-pkf="${f.id}" ${inScene.has(f.id) ? 'checked' : ''}> ${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></label>`).join('')}</div>
-      <div class="row end"><span class="muted small grow" id="pkInfo"></span><button type="button" id="pkCancel">Abbrechen</button><button type="button" id="pkApply" class="primary">Übernehmen</button></div></div>`;
+      <div class="row end"><span class="muted small grow" id="pkInfo"></span><button type="button" id="pkCancel">${t('Abbrechen')}</button><button type="button" id="pkApply" class="primary">${t('Übernehmen')}</button></div></div>`;
   }
   function pickerSync() {
     const pk = box.querySelector('#scPicker'); if (!pk) return;
@@ -262,7 +263,7 @@ export function mountScenes(ctx) {
       const g = groups.find((x) => x.id === Number(c.dataset.pkg)); const n = g ? g.fixtures.filter((id) => on.has(id)).length : 0;
       c.checked = !!g && n === g.fixtures.length && n > 0; c.indeterminate = n > 0 && !c.checked;
     }
-    pk.querySelector('#pkInfo').textContent = `${on.size} ${on.size === 1 ? 'Lampe' : 'Lampen'} gewählt`;
+    pk.querySelector('#pkInfo').textContent = tn(on.size, '1 Lampe gewählt', '{n} Lampen gewählt');
   }
   /** Farbe/Helligkeit einer Gruppe auf alle ihre Lampen in der Szene (und deren Regler) übertragen */
   function applyGroup(row) {
@@ -289,12 +290,12 @@ export function mountScenes(ctx) {
     const groups = byFolder(shown, (x) => x.path || '');
     for (const f of newFolders) if (!groups.some(([k]) => k === f)) groups.push([f, []]);
     if (newFolders.size || groups.some(([k]) => k)) { if (!groups.some(([k]) => k === '')) groups.unshift(['', []]); }
-    const item = (sc) => `<li data-f="${esc(sc.path || '')}"><button data-id="${sc.id}" class="${current?.id === sc.id ? 'on' : ''}">${esc(sc.name)}${isOn(sc.id) ? ' <small>· an</small>' : ''}</button></li>`;
+    const item = (sc) => `<li data-f="${esc(sc.path || '')}"><button data-id="${sc.id}" class="${current?.id === sc.id ? 'on' : ''}">${esc(sc.name)}${isOn(sc.id) ? ` <small>· ${t('an')}</small>` : ''}</button></li>`;
     const withHeads = groups.length > 1 || (groups[0] && groups[0][0]);
-    $('#scList').innerHTML = groups.map(([k, list]) => (withHeads ? `<li class="scfolder" data-folder="${esc(k)}"><span>${k ? '📁 ' + esc(k) : 'Ohne Ordner'}</span>
-        <small class="muted">${list.length}</small>${k ? `<button type="button" data-fren="${esc(k)}" title="Ordner umbenennen" aria-label="Ordner umbenennen">✎</button>` : ''}</li>` : '')
-        + (list.length ? list.map(item).join('') : withHeads ? '<li class="scfolderempty muted small" data-f="' + esc(k) + '">Szene hierher ziehen</li>' : '')).join('')
-      || `<li class="muted small">${scenes.length ? 'Nichts gefunden.' : 'Noch keine Szenen.'}</li>`;
+    $('#scList').innerHTML = groups.map(([k, list]) => (withHeads ? `<li class="scfolder" data-folder="${esc(k)}"><span>${k ? '📁 ' + esc(k) : t('Ohne Ordner')}</span>
+        <small class="muted">${list.length}</small>${k ? `<button type="button" data-fren="${esc(k)}" title="${t('Ordner umbenennen')}" aria-label="${t('Ordner umbenennen')}">✎</button>` : ''}</li>` : '')
+        + (list.length ? list.map(item).join('') : withHeads ? '<li class="scfolderempty muted small" data-f="' + esc(k) + '">' + t('Szene hierher ziehen') + '</li>' : '')).join('')
+      || `<li class="muted small">${scenes.length ? t('Nichts gefunden.') : t('Noch keine Szenen.')}</li>`;
   }
   async function moveToFolder(id, folder) {
     const sc = scenes.find((x) => x.id === id); if (!sc || (sc.path || '') === folder) return;
@@ -334,9 +335,9 @@ export function mountScenes(ctx) {
       fdrag.raf = requestAnimationFrame(step);
     }
     listEl.querySelectorAll('.fdrop').forEach((x) => x.classList.remove('fdrop'));
-    const t = document.elementFromPoint(e.clientX, e.clientY)?.closest('#scList li[data-folder], #scList li[data-f]');
-    if (t) (t.matches('[data-folder]') ? t : listEl.querySelector(`li[data-folder="${CSS.escape(t.dataset.f)}"]`) || t).classList.add('fdrop');
-    fdrag.target = t ? (t.dataset.folder ?? t.dataset.f) : null;
+    const hit = document.elementFromPoint(e.clientX, e.clientY)?.closest('#scList li[data-folder], #scList li[data-f]');
+    if (hit) (hit.matches('[data-folder]') ? hit : listEl.querySelector(`li[data-folder="${CSS.escape(hit.dataset.f)}"]`) || hit).classList.add('fdrop');
+    fdrag.target = hit ? (hit.dataset.folder ?? hit.dataset.f) : null;
   }, { passive: false });
   addEventListener('pointercancel', () => { if (!fdrag) return; clearTimeout(fdrag.timer); cancelAnimationFrame(fdrag.raf); fdrag.b.classList.remove('fdragging'); listEl.querySelectorAll('.fdrop').forEach((x) => x.classList.remove('fdrop')); fdrag = null; });
   addEventListener('pointerup', () => {
@@ -345,8 +346,8 @@ export function mountScenes(ctx) {
     d.b.classList.remove('fdragging'); listEl.querySelectorAll('.fdrop').forEach((x) => x.classList.remove('fdrop'));
     if (!d.on) return;
     if (d.lx !== undefined) {   // nach dem Mitscrollen liegt unter dem Finger evtl. etwas anderes – Ziel neu bestimmen
-      const t = document.elementFromPoint(d.lx, d.ly)?.closest('#scList li[data-folder], #scList li[data-f]');
-      d.target = t ? (t.dataset.folder ?? t.dataset.f) : null;
+      const hit = document.elementFromPoint(d.lx, d.ly)?.closest('#scList li[data-folder], #scList li[data-f]');
+      d.target = hit ? (hit.dataset.folder ?? hit.dataset.f) : null;
     }
     suppressClick = true; setTimeout(() => { suppressClick = false; }, 300);
     if (d.target !== null && d.target !== undefined) moveToFolder(d.id, d.target);
@@ -355,7 +356,7 @@ export function mountScenes(ctx) {
   listEl.addEventListener('click', async (e) => {
     const r = e.target.closest('[data-fren]'); if (!r) return;
     e.stopPropagation();
-    const old = r.dataset.fren, n = prompt('Neuer Name des Ordners:', old)?.trim(); if (!n || n === old) return;
+    const old = r.dataset.fren, n = prompt(t('Neuer Name des Ordners:'), old)?.trim(); if (!n || n === old) return;
     for (const sc of scenes) if ((sc.path || '') === old || (sc.path || '').startsWith(old + '/')) await api.call('function.path.set', { id: sc.id, path: n + (sc.path || '').slice(old.length) }).catch((err) => banner(err.message, 'bad'));
     if (newFolders.delete(old)) newFolders.add(n);
     await loadList(false);
@@ -370,7 +371,7 @@ export function mountScenes(ctx) {
     palettes = pal; groups = grp;
     fixtures = fx;
     renderSceneList();
-    $('#scInfo').textContent = `${scenes.length} Szenen`;
+    $('#scInfo').textContent = tn(scenes.length, '1 Szene', '{n} Szenen');
     updateBlindBar();
     // neu öffnen: die zuletzt angeforderte Szene (nicht die gerade noch angezeigte – sonst gewinnt sie gegen den Klick des Nutzers)
     const want = wantId ?? current?.id;
@@ -396,25 +397,25 @@ export function mountScenes(ctx) {
 
   function renderEdit() {
     const el = $('#scEdit');
-    if (!current) { el.innerHTML = '<p class="muted">Links eine Szene wählen oder eine neue anlegen.</p>'; return; }
+    if (!current) { el.innerHTML = `<p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p>`; return; }
     const running = isOn(current.id);
     const byFx = new Map();
     for (const v of current.values) { if (!byFx.has(v.fixture)) byFx.set(v.fixture, new Map()); byFx.get(v.fixture).set(v.channel, v.value); }
     for (const id of current.fixtures) if (!byFx.has(id)) byFx.set(id, new Map());
     el.innerHTML = `
-      <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="Name der Szene" maxlength="60">
-        <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button>
-        <button id="scCapture" title="Die Werte, die gerade an die Lampen dieser Szene gehen (z. B. nach dem Einstellen mit Fadern), übernehmen">⤓ Jetzigen Stand übernehmen</button>
-        <button id="scDup" title="Kopie unter neuem Namen anlegen">⧉ Duplizieren</button><button id="scCmp" title="Mit einer anderen Szene vergleichen und den Übergang testen">⇄ Vergleichen …</button><button id="scDel" class="danger">Löschen</button>
-        <label class="blindsw" title="Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 Blind</label>
-        <label class="blindsw" title="Raumbild zeigt die Szene, wie sie aussehen wird – im Raum ändert sich dadurch nichts (im Blind-Modus immer an)"><input type="checkbox" id="scPrev" ${previewOn ? 'checked' : ''}> 👁 Vorschau im Raumbild</label></div>
+      <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="${t('Name der Szene')}" maxlength="60">
+        <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button>
+        <button id="scCapture" title="${t('Die Werte, die gerade an die Lampen dieser Szene gehen (z. B. nach dem Einstellen mit Fadern), übernehmen')}">⤓ ${t('Jetzigen Stand übernehmen')}</button>
+        <button id="scDup" title="${t('Kopie unter neuem Namen anlegen')}">⧉ ${t('Duplizieren')}</button><button id="scCmp" title="${t('Mit einer anderen Szene vergleichen und den Übergang testen')}">⇄ ${t('Vergleichen …')}</button><button id="scDel" class="danger">${t('Löschen')}</button>
+        <label class="blindsw" title="${t('Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“')}"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 ${t('Blind')}</label>
+        <label class="blindsw" title="${t('Raumbild zeigt die Szene, wie sie aussehen wird – im Raum ändert sich dadurch nichts (im Blind-Modus immer an)')}"><input type="checkbox" id="scPrev" ${previewOn ? 'checked' : ''}> 👁 ${t('Vorschau im Raumbild')}</label></div>
       <div id="scBlindBar" class="blindbar" hidden></div>
-      <div class="row times"><label>Einblenden <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
-        <label>Ausblenden <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
-      <div class="scpreview" id="scPreview" aria-label="Vorschau der Szene"></div>
-      <div class="row"><button type="button" id="scPick" class="primary">＋ Lampen / Gruppen …</button>
-        ${byFx.size ? palSelect('id="scPalAll"', 'Palette auf alle Lampen') : ''}</div>
-      ${lampsHtml(byFx) || '<p class="muted">Diese Szene hat noch keine Lampen – „＋ Lampen / Gruppen …“.</p>'}`;
+      <div class="row times"><label>${t('Einblenden')} <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
+        <label>${t('Ausblenden')} <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
+      <div class="scpreview" id="scPreview" aria-label="${t('Vorschau der Szene')}"></div>
+      <div class="row"><button type="button" id="scPick" class="primary">＋ ${t('Lampen / Gruppen …')}</button>
+        ${byFx.size ? palSelect('id="scPalAll"', t('Palette auf alle Lampen')) : ''}</div>
+      ${lampsHtml(byFx) || `<p class="muted">${t('Diese Szene hat noch keine Lampen – „＋ Lampen / Gruppen …“.')}</p>`}`;
     updateBlindBar(); renderPreview(); renderSources(); updatePreview();
   }
 
@@ -467,10 +468,10 @@ export function mountScenes(ctx) {
   function updateBlindBar() {
     const bar = $('#scBlindBar'); if (!bar) return;
     const d = current && drafts.get(current.id), n = draftCount();
-    bar.innerHTML = blind || n ? `<span class="bl">🙈 Blind</span><span class="muted small">${d?.size ? `${d.size} Änderungen an dieser Szene vorgemerkt – im Raum unverändert.` : 'Änderungen werden nur vorgemerkt, im Raum bleibt alles, wie es ist.'}</span>
+    bar.innerHTML = blind || n ? `<span class="bl">🙈 ${t('Blind')}</span><span class="muted small">${d?.size ? tn(d.size, '1 Änderung an dieser Szene vorgemerkt – im Raum unverändert.', '{n} Änderungen an dieser Szene vorgemerkt – im Raum unverändert.') : t('Änderungen werden nur vorgemerkt, im Raum bleibt alles, wie es ist.')}</span>
       <span class="grow"></span>
-      ${d?.size ? '<button id="scBlindApply" class="primary">✓ Übernehmen</button><button id="scBlindDrop">✕ Verwerfen</button>' : ''}
-      ${n > 1 || (n === 1 && !d?.size) ? `<button id="scBlindAll" class="primary">✓ Alle übernehmen (${n} Szenen)</button>` : ''}` : '';
+      ${d?.size ? `<button id="scBlindApply" class="primary">✓ ${t('Übernehmen')}</button><button id="scBlindDrop">✕ ${t('Verwerfen')}</button>` : ''}
+      ${n > 1 || (n === 1 && !d?.size) ? `<button id="scBlindAll" class="primary">✓ ${tn(n, 'Alle übernehmen (1 Szene)', 'Alle übernehmen ({n} Szenen)')}</button>` : ''}` : '';
     bar.hidden = !(blind || n);
     for (const b of document.querySelectorAll('#scList button[data-id]')) b.classList.toggle('draft', !!drafts.get(Number(b.dataset.id))?.size);
     $('#scEdit').classList.toggle('blind', blind);
@@ -499,13 +500,13 @@ export function mountScenes(ctx) {
     } catch (e) {
       if (e.code === 'closed' || e.code === 'timeout') {
         for (const v of values) { const k = v.fixture + ':' + v.channel; if (!pending.has(k)) pending.set(k, v); }   // nicht verlieren
-        banner('Szene noch nicht gespeichert – Verbindung wird geprüft.', 'bad');
+        banner(t('Szene noch nicht gespeichert – Verbindung wird geprüft.'), 'bad');
       } else if (e.code === 'conflict') {
         // woanders geändert: neu laden und die eigenen Werte danach erneut senden (sie gingen sonst verloren)
         if (current?.id === sceneId) {
           await open(sceneId);
           for (const v of values) { const k = v.fixture + ':' + v.channel; if (!pending.has(k)) pending.set(k, v); }
-          banner('Die Szene wurde gerade auch woanders geändert – neu geladen, deine Änderungen gelten.'); setTimeout(() => banner(''), 3000);
+          banner(t('Die Szene wurde gerade auch woanders geändert – neu geladen, deine Änderungen gelten.')); setTimeout(() => banner(''), 3000);
         }
       }
       else banner(e.message, 'bad');
@@ -552,7 +553,7 @@ export function mountScenes(ctx) {
     if (e.target.id === 'scBlind') {
       await flush();
       blind = e.target.checked; localStorage.setItem('ldc.blind', blind ? '1' : '0');
-      if (!blind && draftCount()) banner('Blind aus – vorgemerkte Änderungen bleiben vorgemerkt, bis „Übernehmen“ oder „Verwerfen“.');
+      if (!blind && draftCount()) banner(t('Blind aus – vorgemerkte Änderungen bleiben vorgemerkt, bis „Übernehmen“ oder „Verwerfen“.'));
       if (blind) ctx.ensureStage?.();   // blind: das Raumbild zeigt, wie es aussehen wird
       updateBlindBar(); updatePreview(); return;
     }
@@ -571,7 +572,7 @@ export function mountScenes(ctx) {
       try {
         await flush();
         const values = await api.call('palette.values', { id: Number(e.target.value), fixtures: ids });
-        if (!values.length) { banner('Diese Lampen haben keine passenden Kanäle für die Palette.', 'bad'); e.target.value = ''; return; }
+        if (!values.length) { banner(t('Diese Lampen haben keine passenden Kanäle für die Palette.'), 'bad'); e.target.value = ''; return; }
         await setVals(values);
         renderEdit();
       } catch (err) { banner(err.message, 'bad'); }
@@ -588,69 +589,69 @@ export function mountScenes(ctx) {
     if (e.target.id === 'cmpOther') { renderCompare(); return; }
     if (e.target.dataset.gtpl !== undefined && e.target.value !== '') {   // Verlauf-Vorlage in die Zeile laden
       const tpl = gradTemplates[Number(e.target.value)], card = e.target.closest('.scgrad'); if (!tpl) return;
-      card.querySelector('.gstops').innerHTML = tpl.stops.map((c, i) => stopHtml(c, i)).join('') + '<button type="button" data-gadd title="Farbe dazu (höchstens 6)" aria-label="Farbe hinzufügen">＋</button>';
+      card.querySelector('.gstops').innerHTML = tpl.stops.map((c, i) => stopHtml(c, i)).join('') + `<button type="button" data-gadd title="${t('Farbe dazu (höchstens 6)')}" aria-label="${t('Farbe hinzufügen')}">＋</button>`;
       card.querySelector('[data-gdir]').value = tpl.dir; card.querySelector('[data-gbr]').value = tpl.bright || 'flat'; card.querySelector('[data-grain]').checked = !!tpl.rainbow;
       e.target.value = ''; return;
     }
   });
   box.addEventListener('click', async (e) => {
-    const t = e.target;
-    const tg = t.closest('[data-gtoggle]');
+    const tgt = e.target;
+    const tg = tgt.closest('[data-gtoggle]');
     if (tg) {   // Gruppen-Karte auf-/zuklappen
       const id = Number(tg.dataset.gtoggle), body = tg.closest('.scgcard').querySelector('.scgbody'), open = body.hidden;
       body.hidden = !open; tg.setAttribute('aria-expanded', String(open)); tg.querySelector('.car').textContent = open ? '▾' : '▸';
       if (open) openGroups.add(id); else openGroups.delete(id);
       return;
     }
-    if (t.id === 'scPick' && current) {
+    if (tgt.id === 'scPick' && current) {
       const old = box.querySelector('#scPicker'); if (old) { old.remove(); return; }
       pkTouched.clear();
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
-      t.closest('.row').insertAdjacentHTML('afterend', pickerHtml(inScene));
+      tgt.closest('.row').insertAdjacentHTML('afterend', pickerHtml(inScene));
       pickerSync(); box.querySelector('#pkSearch')?.focus(); return;
     }
-    if (t.id === 'pkCancel') { box.querySelector('#scPicker')?.remove(); return; }
-    if (t.id === 'scCmp' && current) {   // Vergleich und Übergang: Bereich auf-/zuklappen
+    if (tgt.id === 'pkCancel') { box.querySelector('#scPicker')?.remove(); return; }
+    if (tgt.id === 'scCmp' && current) {   // Vergleich und Übergang: Bereich auf-/zuklappen
       const old = box.querySelector('#scCmpBox'); if (old) { old.remove(); return; }
       const others = scenes.filter((x) => x.id !== current.id);
-      if (!others.length) { banner('Es gibt keine zweite Szene zum Vergleichen.'); setTimeout(() => banner(''), 2000); return; }
-      t.closest('.row').insertAdjacentHTML('afterend', `<div class="sccmp" id="scCmpBox">
-        <div class="row"><label>Vergleichen mit <select id="cmpOther">${others.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
-          <label>Übergang <input type="number" id="cmpFade" class="num" min="0" max="60" step="0.5" value="2"> s</label>
-          <button type="button" id="cmpAB" class="primary" title="Die andere Szene an, dann in diese überblenden – spielt wirklich im Raum">▶ Übergang testen</button>
-          <button type="button" id="cmpBA" title="Von dieser in die andere überblenden">▶ zurück</button><button type="button" id="cmpStop">■ Stopp</button></div>
-        <p class="muted small">Der Test spielt im Raum ab (nicht blind).</p><div id="cmpTable"></div></div>`);
+      if (!others.length) { banner(t('Es gibt keine zweite Szene zum Vergleichen.')); setTimeout(() => banner(''), 2000); return; }
+      tgt.closest('.row').insertAdjacentHTML('afterend', `<div class="sccmp" id="scCmpBox">
+        <div class="row"><label>${t('Vergleichen mit')} <select id="cmpOther">${others.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+          <label>${t('Übergang')} <input type="number" id="cmpFade" class="num" min="0" max="60" step="0.5" value="2"> s</label>
+          <button type="button" id="cmpAB" class="primary" title="${t('Die andere Szene an, dann in diese überblenden – spielt wirklich im Raum')}">▶ ${t('Übergang testen')}</button>
+          <button type="button" id="cmpBA" title="${t('Von dieser in die andere überblenden')}">▶ ${t('zurück')}</button><button type="button" id="cmpStop">■ ${t('Stopp')}</button></div>
+        <p class="muted small">${t('Der Test spielt im Raum ab (nicht blind).')}</p><div id="cmpTable"></div></div>`);
       renderCompare(); return;
     }
-    if (t.id === 'cmpStop') { const o = Number(box.querySelector('#cmpOther').value); await Promise.all([api.call('function.stop', { id: o }), api.call('function.stop', { id: current.id })]).catch(() => {}); return; }
-    if ((t.id === 'cmpAB' || t.id === 'cmpBA') && current) {
+    if (tgt.id === 'cmpStop') { const o = Number(box.querySelector('#cmpOther').value); await Promise.all([api.call('function.stop', { id: o }), api.call('function.stop', { id: current.id })]).catch(() => {}); return; }
+    if ((tgt.id === 'cmpAB' || tgt.id === 'cmpBA') && current) {
       const other = Number(box.querySelector('#cmpOther').value), ms = Math.round(Math.max(0, Number(box.querySelector('#cmpFade').value) || 0) * 1000);
-      const [from, to] = t.id === 'cmpAB' ? [other, current.id] : [current.id, other];
+      const [from, to] = tgt.id === 'cmpAB' ? [other, current.id] : [current.id, other];
       try {
         await flush();
         await api.call('function.start', { id: from, fadeIn: 0, fadeOut: 0 });
-        banner(`Übergang in ${ms / 1000} s …`);
+        banner(t('Übergang in {s} s …', { s: ms / 1000 }));
         await new Promise((r) => setTimeout(r, 1200));
         await Promise.all([api.call('function.start', { id: to, fadeIn: ms, fadeOut: ms }), api.call('function.stop', { id: from, fadeOut: ms })]);
         setTimeout(() => banner(''), ms + 800);
       } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.closest('[data-gadd]')) {
-      const wrap = t.closest('.gstops'); if (wrap.querySelectorAll('[data-gs]').length >= 6) return;
+    if (tgt.closest('[data-gadd]')) {
+      const wrap = tgt.closest('.gstops'); if (wrap.querySelectorAll('[data-gs]').length >= 6) return;
       const last = [...wrap.querySelectorAll('[data-gs]')].pop()?.value || '#ffffff';
-      t.closest('[data-gadd]').insertAdjacentHTML('beforebegin', stopHtml(last, wrap.querySelectorAll('[data-gs]').length)); return;
+      tgt.closest('[data-gadd]').insertAdjacentHTML('beforebegin', stopHtml(last, wrap.querySelectorAll('[data-gs]').length)); return;
     }
-    if (t.closest('[data-grm]')) { const wrap = t.closest('.gstops'); if (wrap.querySelectorAll('[data-gs]').length > 1) t.closest('.gstop').remove(); return; }
-    if (t.closest('[data-gsave]')) {
-      const card = t.closest('.scgrad'); const name = prompt('Name der Verlauf-Vorlage (z. B. „Sonnenuntergang“):', ''); if (!name) return;
+    if (tgt.closest('[data-grm]')) { const wrap = tgt.closest('.gstops'); if (wrap.querySelectorAll('[data-gs]').length > 1) tgt.closest('.gstop').remove(); return; }
+    if (tgt.closest('[data-gsave]')) {
+      const card = tgt.closest('.scgrad'); const name = prompt(t('Name der Verlauf-Vorlage (z. B. „Sonnenuntergang“):'), ''); if (!name) return;
       const tpl = { name: name.trim().slice(0, 40), stops: [...card.querySelectorAll('[data-gs]')].map((i) => i.value), dir: card.querySelector('[data-gdir]').value,
         bright: card.querySelector('[data-gbr]').value, rainbow: card.querySelector('[data-grain]').checked };
       gradTemplates = [...gradTemplates.filter((x) => x.name !== tpl.name), tpl].slice(-50);
-      try { await api.call('project.extra.set', { key: 'gradients', value: gradTemplates }); renderEdit(); banner(`Vorlage „${tpl.name}“ gespeichert.`); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+      try { await api.call('project.extra.set', { key: 'gradients', value: gradTemplates }); renderEdit(); banner(t('Vorlage „{name}“ gespeichert.', { name: tpl.name })); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    const ga = t.closest('[data-gapply]');
+    const ga = tgt.closest('[data-gapply]');
     if (ga && current) {   // Farbverlauf über die Lampen der Gruppe (Reihenfolge wie in der Gruppe), Helligkeit wie die Karte
       const card = ga.closest('.scgcard'), g = groups.find((x) => x.id === Number(ga.dataset.gapply)); if (!g) return;
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
@@ -674,7 +675,7 @@ export function mountScenes(ctx) {
       renderPreview();
       return;
     }
-    if (t.id === 'pkApply' && current) {
+    if (tgt.id === 'pkApply' && current) {
       const on = new Set([...box.querySelectorAll('#scPicker [data-pkf]:checked')].map((i) => Number(i.dataset.pkf)));
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
       const values = [];
@@ -691,60 +692,60 @@ export function mountScenes(ctx) {
       try { await flush(); await saveScene(values, sameGroups ? undefined : groupList); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.closest('#scList button[data-id]')) { if (suppressClick) return; await flush(); open(Number(t.closest('button').dataset.id)); return; }
-    if (t.id === 'scFolder') { const n = prompt('Name des neuen Ordners (z. B. „Advent“):')?.trim(); if (n) { newFolders.add(n); renderSceneList(); } return; }
-    if (t.id === 'scGen') { gen.open(); return; }
-    if (t.id === 'scNew') {
-      const name = prompt('Name der neuen Szene:', 'Neue Szene');
+    if (tgt.closest('#scList button[data-id]')) { if (suppressClick) return; await flush(); open(Number(tgt.closest('button').dataset.id)); return; }
+    if (tgt.id === 'scFolder') { const n = prompt(t('Name des neuen Ordners (z. B. „Advent“):'))?.trim(); if (n) { newFolders.add(n); renderSceneList(); } return; }
+    if (tgt.id === 'scGen') { gen.open(); return; }
+    if (tgt.id === 'scNew') {
+      const name = prompt(t('Name der neuen Szene:'), t('Neue Szene'));
       if (!name) return;
       try { const s = await api.call('scene.create', { name }); current = s; wantId = s.id; await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.id === 'scBlindAll') {
-      try { await flush(); const n = await applyDrafts([...drafts.keys()]); renderEdit(); await loadList(false); banner(`${n} Szenen übernommen.`); setTimeout(() => banner(''), 2500); }
+    if (tgt.id === 'scBlindAll') {
+      try { await flush(); const n = await applyDrafts([...drafts.keys()]); renderEdit(); await loadList(false); banner(tn(n, '1 Szene übernommen.', '{n} Szenen übernommen.')); setTimeout(() => banner(''), 2500); }
       catch (err) { banner(err.message, 'bad'); }
       return;
     }
     if (!current) return;
-    if (t.id === 'scBlindApply') {
-      try { await applyDrafts([current.id]); renderEdit(); banner('Übernommen – jetzt im Raum sichtbar (wenn die Szene läuft).'); setTimeout(() => banner(''), 2500); }
+    if (tgt.id === 'scBlindApply') {
+      try { await applyDrafts([current.id]); renderEdit(); banner(t('Übernommen – jetzt im Raum sichtbar (wenn die Szene läuft).')); setTimeout(() => banner(''), 2500); }
       catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.id === 'scBlindDrop') {
-      if (!confirm('Vorgemerkte Änderungen an dieser Szene verwerfen?')) return;
+    if (tgt.id === 'scBlindDrop') {
+      if (!confirm(t('Vorgemerkte Änderungen an dieser Szene verwerfen?'))) return;
       drafts.delete(current.id); await open(current.id); return;
     }
-    if (t.id === 'scPlay') {
+    if (tgt.id === 'scPlay') {
       const running = isOn(current.id);
       try { await api.call(running ? 'function.stop' : 'function.start', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.id === 'scCapture' && (blind || drafts.get(current.id)?.size)) { banner('Im Blind-Modus erst übernehmen oder verwerfen – „Jetzigen Stand“ schreibt direkt in die Szene.', 'bad'); return; }
-    if (t.id === 'scCapture') {
-      if (!confirm(`Die aktuellen Werte der ${current.fixtures.length} Lampen in „${current.name}“ übernehmen? (Rückgängig über ☰)`)) return;
-      try { current = await api.call('scene.capture', { id: current.id }); renderEdit(); banner('Stand übernommen.'); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+    if (tgt.id === 'scCapture' && (blind || drafts.get(current.id)?.size)) { banner(t('Im Blind-Modus erst übernehmen oder verwerfen – „Jetzigen Stand“ schreibt direkt in die Szene.'), 'bad'); return; }
+    if (tgt.id === 'scCapture') {
+      if (!confirm(tn(current.fixtures.length, 'Die aktuellen Werte der 1 Lampe in „{name}“ übernehmen? (Rückgängig über ☰)', 'Die aktuellen Werte der {n} Lampen in „{name}“ übernehmen? (Rückgängig über ☰)', { name: current.name }))) return;
+      try { current = await api.call('scene.capture', { id: current.id }); renderEdit(); banner(t('Stand übernommen.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.id === 'scDup') {
-      try { const c = await api.call('function.duplicate', { id: current.id }); await loadList(false); await open(c.id); banner(`Kopie „${c.name}“ angelegt.`); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+    if (tgt.id === 'scDup') {
+      try { const c = await api.call('function.duplicate', { id: current.id }); await loadList(false); await open(c.id); banner(t('Kopie „{name}“ angelegt.', { name: c.name })); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.id === 'scDel') {
-      if (!confirm(`Szene „${current.name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).`)) return;
+    if (tgt.id === 'scDel') {
+      if (!confirm(t('Szene „{name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).', { name: current.name }))) return;
       try { await api.call('function.delete', { id: current.id }); current = null; wantId = null; await loadList(false); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    const rg = t.closest('button[data-rmgrp]')?.dataset.rmgrp;
+    const rg = tgt.closest('button[data-rmgrp]')?.dataset.rmgrp;
     if (rg !== undefined) {   // Gruppe aus der Szene: alle ihre Lampen, die drin sind, herausnehmen
       const g = groups.find((x) => x.id === Number(rg)); if (!g) return;
       const inScene = new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
       const values = [];
       for (const id of g.fixtures) { const fx = fixtures.find((f) => f.id === id); if (fx && inScene.has(id)) for (let ch = 0; ch < fx.channels; ch++) values.push({ fixture: id, channel: ch, value: null }); }
-      try { await flush(); await saveScene(values, (current.groups || []).filter((x) => x !== g.id)); renderEdit(); banner(`Gruppe „${g.name}“ aus der Szene genommen (Rückgängig über ☰).`); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
+      try { await flush(); await saveScene(values, (current.groups || []).filter((x) => x !== g.id)); renderEdit(); banner(t('Gruppe „{name}“ aus der Szene genommen (Rückgängig über ☰).', { name: g.name })); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    const rm = t.closest('button[data-rmfx]')?.dataset.rmfx;
+    const rm = tgt.closest('button[data-rmfx]')?.dataset.rmfx;
     if (rm !== undefined) {
       const fx = fixtures.find((f) => f.id === Number(rm));
       try { await setVals(Array.from({ length: fx.channels }, (_, ch) => ({ fixture: fx.id, channel: ch, value: null }))); renderEdit(); } catch (err) { banner(err.message, 'bad'); }

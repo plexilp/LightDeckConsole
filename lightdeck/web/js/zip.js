@@ -1,7 +1,8 @@
 // LightDeck Console – kleines ZIP ohne Kompression (Methode „stored“) für Downloads mit mehreren Dateien.
 // Neue Datei für LightDeck Console (Apache-2.0). Dateinamen in UTF-8 (Bit 11), ohne Ordner.
+import { t } from './i18n.js';
 
-const CRC = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; t[n] = c >>> 0; } return t; })();
+const CRC = (() => { const tab = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = c & 1 ? 0xedb88320 ^ (c >>> 1) : c >>> 1; tab[n] = c >>> 0; } return tab; })();
 export function crc32(bytes) { let c = 0xffffffff; for (const b of bytes) c = CRC[(c ^ b) & 255] ^ (c >>> 8); return (c ^ 0xffffffff) >>> 0; }
 
 /**
@@ -42,12 +43,12 @@ export async function readZip(buf) {
   const v = new DataView(buf), u8 = new Uint8Array(buf), dec = new TextDecoder();
   let e = -1;
   for (let i = buf.byteLength - 22; i >= Math.max(0, buf.byteLength - 65557); i--) if (v.getUint32(i, true) === 0x06054b50) { e = i; break; }
-  if (e < 0) throw new Error('Keine ZIP-Datei');
+  if (e < 0) throw new Error(t('Keine ZIP-Datei'));
   const count = v.getUint16(e + 10, true);
   let p = v.getUint32(e + 16, true);
   const out = [];
   for (let k = 0; k < count; k++) {
-    if (v.getUint32(p, true) !== 0x02014b50) throw new Error('ZIP-Datei beschädigt');
+    if (v.getUint32(p, true) !== 0x02014b50) throw new Error(t('ZIP-Datei beschädigt'));
     const method = v.getUint16(p + 10, true), csize = v.getUint32(p + 20, true);
     const nlen = v.getUint16(p + 28, true), xlen = v.getUint16(p + 30, true), clen = v.getUint16(p + 32, true), lo = v.getUint32(p + 42, true);
     const name = dec.decode(u8.subarray(p + 46, p + 46 + nlen));
@@ -59,7 +60,7 @@ export async function readZip(buf) {
     if (method === 0) data = raw;
     else if (method === 8 && typeof DecompressionStream !== 'undefined') {
       data = new Uint8Array(await new Response(new Blob([raw]).stream().pipeThrough(new DecompressionStream('deflate-raw'))).arrayBuffer());
-    } else throw new Error(`„${name}“: Packverfahren wird nicht unterstützt`);
+    } else throw new Error(t('„{name}“: Packverfahren wird nicht unterstützt', { name }));
     out.push({ name: name.split('/').pop(), data });
   }
   return out;

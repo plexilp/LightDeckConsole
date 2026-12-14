@@ -3,14 +3,16 @@
 // Kanalwerte aus der Farbe mit colorValues (DMX Simulator). Reihenfolge: Anordnung der Gruppe, Position im Raum oder umgekehrt.
 import { colorValues } from '../sim/functions.js';
 import { recentColors } from './colorpop.js';
+import { t } from './i18n.js';
 
+// Text vor „ – “ wird auch als Notiz der erzeugten Schritte benutzt (Übersetzungen behalten den Trenner „ – “)
 export const KINDS = [
-  ['chase', 'Lauflicht – eine Lampe nach der anderen'],
-  ['build', 'Aufbauen – eine nach der anderen dazu, bis alle an sind'],
-  ['unbuild', 'Abbauen – alle an, dann eine nach der anderen aus'],
-  ['colors', 'Farbwechsel – alle gemeinsam, je Farbe ein Schritt'],
-  ['rainbow', 'Regenbogen-Lauf – Farben wandern über die Lampen'],
-  ['alternate', 'Wechselblinken – gerade/ungerade im Wechsel'],
+  ['chase', t('Lauflicht – eine Lampe nach der anderen')],
+  ['build', t('Aufbauen – eine nach der anderen dazu, bis alle an sind')],
+  ['unbuild', t('Abbauen – alle an, dann eine nach der anderen aus')],
+  ['colors', t('Farbwechsel – alle gemeinsam, je Farbe ein Schritt')],
+  ['rainbow', t('Regenbogen-Lauf – Farben wandern über die Lampen')],
+  ['alternate', t('Wechselblinken – gerade/ungerade im Wechsel')],
 ];
 
 function hsvHex(h) {
@@ -81,24 +83,24 @@ export function mountSeqGen(ctx) {
   function build() {
     dlg = document.createElement('dialog');
     dlg.className = 'seqgen';
-    dlg.innerHTML = `<form method="dialog"><h3>🪄 Schritte erzeugen</h3>
-      <label>Art <select data-gkind>${KINDS.map(([k, t]) => `<option value="${k}">${esc(t)}</option>`).join('')}</select></label>
-      <label>Lampen <select data-ggroup></select></label>
-      <label>Reihenfolge <select data-gorder>
-        <option value="group">wie in der Anordnung der Gruppe</option><option value="rev">Anordnung umgekehrt</option>
-        <option value="room">nach Position im Raum (links → rechts)</option><option value="roomrev">im Raum rechts → links</option></select></label>
-      <div data-gcolwrap><span class="small">Farben</span><div class="row wrap" data-gcolors></div>
-        <button type="button" data-gaddc>＋ Farbe</button></div>
-      <label data-gcountwrap hidden>Schritte <input type="number" data-gcount min="2" max="120" value="12" class="num"></label>
-      <div class="row wrap"><label>Einblenden (s) <input type="number" data-gfade min="0" step="0.5" value="0.5" class="num"></label>
-        <label>Halten (s) <input type="number" data-ghold min="0" step="0.5" value="1" placeholder="bis Weiter" class="num"></label></div>
-      <label class="chk"><input type="checkbox" data-goff checked> übrige Lampen der Sequenz aus</label>
-      <label class="chk"><input type="checkbox" data-greplace> bisherige Schritte ersetzen (sonst hinten anhängen)</label>
+    dlg.innerHTML = `<form method="dialog"><h3>🪄 ${t('Schritte erzeugen')}</h3>
+      <label>${t('Art')} <select data-gkind>${KINDS.map(([k, label]) => `<option value="${k}">${esc(label)}</option>`).join('')}</select></label>
+      <label>${t('Lampen')} <select data-ggroup></select></label>
+      <label>${t('Reihenfolge')} <select data-gorder>
+        <option value="group">${t('wie in der Anordnung der Gruppe')}</option><option value="rev">${t('Anordnung umgekehrt')}</option>
+        <option value="room">${t('nach Position im Raum (links → rechts)')}</option><option value="roomrev">${t('im Raum rechts → links')}</option></select></label>
+      <div data-gcolwrap><span class="small">${t('Farben')}</span><div class="row wrap" data-gcolors></div>
+        <button type="button" data-gaddc>＋ ${t('Farbe')}</button></div>
+      <label data-gcountwrap hidden>${t('Schritte')} <input type="number" data-gcount min="2" max="120" value="12" class="num"></label>
+      <div class="row wrap"><label>${t('Einblenden (s)')} <input type="number" data-gfade min="0" step="0.5" value="0.5" class="num"></label>
+        <label>${t('Halten (s)')} <input type="number" data-ghold min="0" step="0.5" value="1" placeholder="${t('bis Weiter')}" class="num"></label></div>
+      <label class="chk"><input type="checkbox" data-goff checked> ${t('übrige Lampen der Sequenz aus')}</label>
+      <label class="chk"><input type="checkbox" data-greplace> ${t('bisherige Schritte ersetzen (sonst hinten anhängen)')}</label>
       <p class="small muted" data-ginfo></p>
-      <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary">Erzeugen</button></div></form>`;
+      <div class="row end"><button value="cancel">${t('Abbrechen')}</button><button value="ok" class="primary">${t('Erzeugen')}</button></div></form>`;
     document.body.append(dlg);
     const colorsBox = dlg.querySelector('[data-gcolors]');
-    const addColor = (c) => colorsBox.insertAdjacentHTML('beforeend', `<span class="gcol"><input type="color" value="${c}" aria-label="Farbe"><button type="button" data-grm title="Farbe entfernen" aria-label="Farbe entfernen">✕</button></span>`);
+    const addColor = (c) => colorsBox.insertAdjacentHTML('beforeend', `<span class="gcol"><input type="color" value="${c}" aria-label="${t('Farbe')}"><button type="button" data-grm title="${t('Farbe entfernen')}" aria-label="${t('Farbe entfernen')}">✕</button></span>`);
     dlg.querySelector('[data-gaddc]').onclick = () => addColor(recentColors()[0] || '#ffffff');
     colorsBox.addEventListener('click', (e) => { if (e.target.matches('[data-grm]') && colorsBox.children.length > 1) e.target.closest('.gcol').remove(); });
     dlg.addColor = addColor;
@@ -115,11 +117,11 @@ export function mountSeqGen(ctx) {
     if (!dlg) build();
     const inSeq = st.show.fixtures.filter((f) => fixtureIds.includes(f.qlcId));
     const groups = (st.show.groups || []).filter((g) => inSeq.some((f) => g.fixtures.includes(f.id)));
-    dlg.querySelector('[data-ggroup]').innerHTML = `<option value="">alle Lampen der Sequenz (${inSeq.length})</option>`
-      + groups.map((g) => `<option value="${esc(g.id)}">Gruppe: ${esc(g.name)} (${inSeq.filter((f) => g.fixtures.includes(f.id)).length})</option>`).join('');
+    dlg.querySelector('[data-ggroup]').innerHTML = `<option value="">${t('alle Lampen der Sequenz ({n})', { n: inSeq.length })}</option>`
+      + groups.map((g) => `<option value="${esc(g.id)}">${t('Gruppe: {name} ({n})', { name: esc(g.name), n: inSeq.filter((f) => g.fixtures.includes(f.id)).length })}</option>`).join('');
     const box = dlg.querySelector('[data-gcolors]');
     if (!box.children.length) { const r = recentColors(); [r[0] || '#ff0000', r[1] || '#0040ff'].forEach((c) => dlg.addColor(c)); }
-    dlg.querySelector('[data-ginfo]').textContent = 'Die Schritte kommen in den Entwurf – erst „✓ Speichern“ übernimmt sie.';
+    dlg.querySelector('[data-ginfo]').textContent = t('Die Schritte kommen in den Entwurf – erst „✓ Speichern“ übernimmt sie.');
     dlg.sync();
     dlg.returnValue = '';
     dlg.showModal();

@@ -15,7 +15,7 @@
 /** Sprachen, die es gibt (Code → eigener Name der Sprache) */
 export const LANGS = { de: 'Deutsch', en: 'English' };
 /** Sprachdateien je Sprache (web/lang/<code>/<datei>.json) – jede Datei ein Bereich, damit mehrere gleichzeitig wachsen können */
-export const FILES = ['core', 'bedienen', 'einrichten', 'server', 'sim'];
+export const FILES = ['core', 'bedienen', 'einrichten', 'einrichten2', 'server', 'sim'];
 const LOCALES = { de: 'de-DE', en: 'en-GB' };
 
 function pickLang() {

@@ -19,6 +19,7 @@ import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
 import { mountVoiceFx } from './voicefx.js';
+import { t, tn } from './i18n.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -86,7 +87,7 @@ export function mountSetup(ctx) {
       const before = modeCache.size;
       await loadModes();
       if (modeCache.size !== before) render();
-    } catch (e) { if (e.code !== 'closed' && e.code !== 'forbidden') banner('Geräte: ' + e.message, 'bad'); }
+    } catch (e) { if (e.code !== 'closed' && e.code !== 'forbidden') banner(t('Geräte: {error}', { error: e.message }), 'bad'); }
   }
 
   // Modi je Gerätetyp (library.modes), für die Auswahl in der Tabelle
@@ -102,7 +103,7 @@ export function mountSetup(ctx) {
   function modeCell(f) {
     const modes = modeCache.get(modeKey(f)) || [];
     if (modes.length < 2) return f.mode ? ' · ' + esc(f.mode) : '';
-    return ` <select class="mode" aria-label="Modus">${modes.map((m) => `<option value="${esc(m.name)}" ${m.name === f.mode ? 'selected' : ''}>${esc(m.name)} (${m.channels})</option>`).join('')}</select>`;
+    return ` <select class="mode" aria-label="${t('Modus')}">${modes.map((m) => `<option value="${esc(m.name)}" ${m.name === f.mode ? 'selected' : ''}>${esc(m.name)} (${m.channels})</option>`).join('')}</select>`;
   }
 
   function render() {
@@ -114,18 +115,18 @@ export function mountSetup(ctx) {
         style="left:${((f.address - 1) / 512) * 100}%;width:${(Math.max(1, f.channels) / 512) * 100}%">${esc(f.name)}</span>`).join('')}</div></div>`).join('');
     for (const id of [...marked]) if (!fixtures.some((f) => f.id === id)) marked.delete(id);
     $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => `<tr data-id="${f.id}" class="${conflicts.has(f.id) ? 'conflict' : ''} ${marked.has(f.id) ? 'marked' : ''}">
-      <td class="fxmk"><input type="checkbox" class="mk" ${marked.has(f.id) ? 'checked' : ''} aria-label="${esc(f.name)} markieren"></td>
-      <td><input class="name" value="${esc(f.name)}" aria-label="Name"></td>
+      <td class="fxmk"><input type="checkbox" class="mk" ${marked.has(f.id) ? 'checked' : ''} aria-label="${t('{name} markieren', { name: esc(f.name) })}"></td>
+      <td><input class="name" value="${esc(f.name)}" aria-label="${t('Name')}"></td>
       <td class="dev">${esc(f.manufacturer)} ${esc(f.model)}${modeCell(f)}</td>
-      <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="Universe">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
-      <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="Adresse"></td>
+      <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="${t('Universe')}">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
+      <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="${t('Adresse')}"></td>
       <td>${f.channels}</td>
-      <td class="nowrap"><div class="fxacts"><button data-ident="${f.id}" title="Lampe blinken lassen, um sie im Raum zu finden">💡</button><button data-chan="${f.id}" title="Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie">⚙</button><button data-repl="${f.id}" data-role="technician" title="Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet">⇄</button><button data-type="${f.id}" data-role="technician" title="Gerätetyp ansehen/ändern (Modi und Kanäle)">✎</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)">↶</button>` : ''}<button data-del="${f.id}" title="Gerät löschen"><span class="lbl">Löschen</span><span class="ico">✕</span></button></div></td></tr>`).join('')
-      || '<tr><td colspan="7" class="muted">Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.</td></tr>';
+      <td class="nowrap"><div class="fxacts"><button data-ident="${f.id}" title="${t('Lampe blinken lassen, um sie im Raum zu finden')}">💡</button><button data-chan="${f.id}" title="${t('Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie')}">⚙</button><button data-repl="${f.id}" data-role="technician" title="${t('Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet')}">⇄</button><button data-type="${f.id}" data-role="technician" title="${t('Gerätetyp ansehen/ändern (Modi und Kanäle)')}">✎</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="${t('Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)')}">↶</button>` : ''}<button data-del="${f.id}" title="${t('Gerät löschen')}"><span class="lbl">${t('Löschen')}</span><span class="ico">✕</span></button></div></td></tr>`).join('')
+      || `<tr><td colspan="7" class="muted">${t('Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.')}</td></tr>`;
     renderMarks();
     document.querySelector('#setupPatch .fxtable')?.classList.toggle('multiuni', fixtures.some((f) => f.universe > 1));   /* Spalte nur, wenn Lampen außerhalb von Universe 1 */
     pgrid.set(fixtures, universes);
-    $('#fxInfo').textContent = `${fixtures.length} Geräte${conflicts.size ? ` · ${conflicts.size} mit Adresskonflikt` : ''}`;
+    $('#fxInfo').textContent = tn(fixtures.length, '1 Gerät', '{n} Geräte') + (conflicts.size ? ' · ' + t('{n} mit Adresskonflikt', { n: conflicts.size }) : '');
   }
 
   // ---------------------------------------------------------------- Tabelle: Name/Adresse ändern, löschen
@@ -142,12 +143,12 @@ export function mountSetup(ctx) {
     }
     if (e.target.classList.contains('mode')) {
       params.mode = e.target.value;
-      if (!confirm(`„${f.name}“ auf den Modus „${params.mode}“ umstellen? Werte für Kanäle, die es dann nicht mehr gibt, werden aus den Szenen entfernt. Das lässt sich nicht rückgängig machen.`)) { load(); return; }
+      if (!confirm(t('„{name}“ auf den Modus „{mode}“ umstellen? Werte für Kanäle, die es dann nicht mehr gibt, werden aus den Szenen entfernt. Das lässt sich nicht rückgängig machen.', { name: f.name, mode: params.mode }))) { load(); return; }
     }
     try {
       await api.call('fixture.update', params);
     } catch (err) {
-      if (err.code === 'conflict' && confirm(`${err.message}:\n${(err.data?.conflicts || []).map((c) => `„${c.name}“ (${c.address})`).join(', ')}\nTrotzdem ändern?`)) {
+      if (err.code === 'conflict' && confirm(t('{error}:\n{list}\nTrotzdem ändern?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }))) {
         try { await api.call('fixture.update', { ...params, rev: undefined, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
       } else banner(err.message, 'bad');
     }
@@ -159,13 +160,13 @@ export function mountSetup(ctx) {
     try {
       const r = await api.call('fixture.channels.get', { id }); chFx = r;
       const f = fixtures.find((x) => x.id === id);
-      $('#chTitle').textContent = `Kanäle – ${f?.name || ''}`;
+      $('#chTitle').textContent = t('Kanäle – {name}', { name: f?.name || '' });
       const can = api.can('technician') ? '' : 'disabled';
       $('#chRows').innerHTML = r.channels.map((c) => `<tr data-i="${c.index}"><td>${c.index + 1}</td><td>${esc(c.name)}</td>
-        <td><input type="checkbox" data-k="canFade" ${c.canFade ? 'checked' : ''} ${can} aria-label="Überblenden"></td>
-        <td><select data-k="precedence" ${can} aria-label="Vorrang"><option value="auto">automatisch (${c.defaultPrecedence.toUpperCase()})</option>
+        <td><input type="checkbox" data-k="canFade" ${c.canFade ? 'checked' : ''} ${can} aria-label="${t('Überblenden')}"></td>
+        <td><select data-k="precedence" ${can} aria-label="${t('Vorrang')}"><option value="auto">${t('automatisch ({mode})', { mode: c.defaultPrecedence.toUpperCase() })}</option>
           ${c.intensity ? `<option value="ltp" ${c.precedence === 'ltp' ? 'selected' : ''}>LTP</option>` : `<option value="htp" ${c.precedence === 'htp' ? 'selected' : ''}>HTP</option>`}</select></td>
-        <td><select data-k="modifier" ${can} aria-label="Kennlinie"><option value="">–</option>${r.modifiers.map((m) => `<option ${c.modifier === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></td></tr>`).join('');
+        <td><select data-k="modifier" ${can} aria-label="${t('Kennlinie')}"><option value="">–</option>${r.modifiers.map((m) => `<option ${c.modifier === m ? 'selected' : ''}>${esc(m)}</option>`).join('')}</select></td></tr>`).join('');
       if (!$('#dlgChan').open) $('#dlgChan').showModal();
     } catch (err) { banner(err.message, 'bad'); }
   }
@@ -187,13 +188,13 @@ export function mountSetup(ctx) {
     const ru = e.target.closest('button[data-replundo]')?.dataset.replundo;
     if (ru !== undefined) {
       const f = fixtures.find((x) => x.id === Number(ru));
-      if (!confirm(`„${f?.name}“ wieder zum alten Gerätetyp machen? Die Szenenwerte von vor dem Ersetzen kommen zurück.`)) return;
-      try { await api.call('fixture.replace.undo', { id: Number(ru) }); banner(`„${f?.name}“: Ersetzen rückgängig gemacht.`); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
+      if (!confirm(t('„{name}“ wieder zum alten Gerätetyp machen? Die Szenenwerte von vor dem Ersetzen kommen zurück.', { name: f?.name }))) return;
+      try { await api.call('fixture.replace.undo', { id: Number(ru) }); banner(t('„{name}“: Ersetzen rückgängig gemacht.', { name: f?.name })); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
       load(); return;
     }
     const id = e.target.closest('button[data-del]')?.dataset.del; if (id === undefined) return;
     const f = fixtures.find((x) => x.id === Number(id));
-    if (!confirm(`Gerät „${f?.name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).`)) return;
+    if (!confirm(t('Gerät „{name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).', { name: f?.name }))) return;
     try { await api.call('fixture.remove', { id: Number(id) }); } catch (err) { banner(err.message, 'bad'); }
     load();
   });
@@ -202,7 +203,7 @@ export function mountSetup(ctx) {
   const marked = new Set();
   function renderMarks() {
     $('#fxSelBar').hidden = !marked.size;
-    $('#fxSelN').textContent = `${marked.size} markiert:`;
+    $('#fxSelN').textContent = t('{n} markiert:', { n: marked.size });
     $('#fxMarkAll').checked = !!fixtures.length && fixtures.every((f) => marked.has(f.id));
     for (const tr of document.querySelectorAll('#fxRows tr[data-id]')) tr.classList.toggle('marked', marked.has(Number(tr.dataset.id)));
   }
@@ -234,9 +235,9 @@ export function mountSetup(ctx) {
     if (others) others.forEach((id) => repl.others.add(id)); else fixtures.filter(same).forEach((x) => repl.others.add(x.id));   /* markierte bzw. gleiche */
     renderMulti();
     $('#frMultiBox').open = repl.others.size > 0;
-    $('#frTitle').textContent = `Gerät ersetzen – ${f.name}`;
-    $('#frFrom').textContent = `Bisher: ${f.manufacturer} ${f.model}${f.mode ? ' · ' + f.mode : ''} (${f.channels} Kanäle), Universe ${f.universe}, Adresse ${f.address}.`;
-    $('#frSearch').value = ''; $('#frHits').innerHTML = ''; $('#frChosen').textContent = 'Noch kein neues Gerät gewählt.';
+    $('#frTitle').textContent = t('Gerät ersetzen – {name}', { name: f.name });
+    $('#frFrom').textContent = tn(f.channels, 'Bisher: {type} (1 Kanal), Universe {u}, Adresse {address}.', 'Bisher: {type} ({n} Kanäle), Universe {u}, Adresse {address}.', { type: `${f.manufacturer} ${f.model}${f.mode ? ' · ' + f.mode : ''}`, u: f.universe, address: f.address });
+    $('#frSearch').value = ''; $('#frHits').innerHTML = ''; $('#frChosen').textContent = t('Noch kein neues Gerät gewählt.');
     $('#frMode').innerHTML = ''; $('#frChWrap').hidden = true; $('#frPreview').innerHTML = ''; $('#frOk').disabled = true;
     $('#dlgFxRepl').showModal(); $('#frSearch').focus();
     replSearch('');
@@ -249,9 +250,9 @@ export function mountSetup(ctx) {
     const list = fixtures.filter((x) => x.id !== f.id).sort((a, b) => (sameType(b) - sameType(a)) || a.universe - b.universe || a.address - b.address);
     $('#frMulti').innerHTML = list.map((x) => `<label class="chk"><input type="checkbox" value="${x.id}" ${repl.others.has(x.id) ? 'checked' : ''}>
       <span>${esc(x.name)} <small class="muted">${esc(x.manufacturer)} ${esc(x.model)}${x.mode ? ' · ' + esc(x.mode) : ''} · U${x.universe} · ${x.address}</small></span></label>`).join('')
-      || '<p class="muted small">Keine weiteren Lampen.</p>';
-    $('#frMultiSum').textContent = repl.others.size ? `Weitere Lampen mit ersetzen: ${repl.others.size} gewählt` : 'Weitere Lampen mit ersetzen';
-    $('#frTitle').textContent = repl.others.size ? `Gerät ersetzen – ${f.name} und ${repl.others.size} weitere` : `Gerät ersetzen – ${f.name}`;
+      || `<p class="muted small">${t('Keine weiteren Lampen.')}</p>`;
+    $('#frMultiSum').textContent = repl.others.size ? t('Weitere Lampen mit ersetzen: {n} gewählt', { n: repl.others.size }) : t('Weitere Lampen mit ersetzen');
+    $('#frTitle').textContent = repl.others.size ? t('Gerät ersetzen – {name} und {n} weitere', { name: f.name, n: repl.others.size }) : t('Gerät ersetzen – {name}', { name: f.name });
   }
   $('#frMulti').addEventListener('change', (e) => {
     if (!repl || !e.target.matches('input[type="checkbox"]')) return;
@@ -269,9 +270,9 @@ export function mountSetup(ctx) {
   async function replSearch(q) {
     try {
       const r = await api.call('library.search', { q, limit: 60 });
-      const generic = 'generic dimmer'.includes(q.toLowerCase().trim()) ? '<button type="button" data-generic="1"><b>Generic Dimmer</b> <small>einfache Dimmer, Kanalzahl frei</small></button>' : '';
-      $('#frHits').innerHTML = generic + r.items.map((i, n) => `<button type="button" data-hit="${n}"><b>${esc(i.model)}</b> <small>${esc(i.manufacturer)}${i.user ? ' · eigene' : ''}</small></button>`).join('')
-        + (r.total > r.items.length ? `<p class="muted small">${r.total} Treffer – Suche eingrenzen</p>` : '') + (r.total || generic ? '' : '<p class="muted small">Nichts gefunden.</p>');
+      const generic = 'generic dimmer'.includes(q.toLowerCase().trim()) ? `<button type="button" data-generic="1"><b>Generic Dimmer</b> <small>${t('einfache Dimmer, Kanalzahl frei')}</small></button>` : '';
+      $('#frHits').innerHTML = generic + r.items.map((i, n) => `<button type="button" data-hit="${n}"><b>${esc(i.model)}</b> <small>${esc(i.manufacturer)}${i.user ? ' · ' + t('eigene') : ''}</small></button>`).join('')
+        + (r.total > r.items.length ? `<p class="muted small">${t('{n} Treffer – Suche eingrenzen', { n: r.total })}</p>` : '') + (r.total || generic ? '' : `<p class="muted small">${t('Nichts gefunden.')}</p>`);
       $('#frHits').items = r.items;
     } catch (e) { $('#frPreview').textContent = e.message; }
   }
@@ -288,7 +289,7 @@ export function mountSetup(ctx) {
       try {
         const m = await api.call('library.modes', { manufacturer: hit.manufacturer, model: hit.model });
         repl.chosen = { manufacturer: m.manufacturer, model: m.model, modes: m.modes };
-        $('#frMode').innerHTML = m.modes.map((x) => `<option value="${esc(x.name)}">${esc(x.name)} (${x.channels} Kanäle)</option>`).join('');
+        $('#frMode').innerHTML = m.modes.map((x) => `<option value="${esc(x.name)}">${tn(x.channels, '{name} (1 Kanal)', '{name} ({n} Kanäle)', { name: esc(x.name) })}</option>`).join('');
         $('#frChWrap').hidden = true; $('#frChosen').textContent = `${m.manufacturer} ${m.model} · ${m.type}`;
       } catch (err) { $('#frPreview').textContent = err.message; return; }
     }
@@ -302,34 +303,36 @@ export function mountSetup(ctx) {
   async function replPreview() {
     if (!repl?.chosen) return;
     const my = ++repl.seq;
-    $('#frOk').disabled = true; $('#frPreview').innerHTML = '<p class="muted small">Prüfe …</p>';
+    $('#frOk').disabled = true; $('#frPreview').innerHTML = `<p class="muted small">${t('Prüfe …')}</p>`;
     let r;
     try { r = await api.call('fixture.replace', { ...replParams(), dryRun: true }); }
     catch (err) { if (my === repl.seq) $('#frPreview').innerHTML = `<p class="bad small">${esc(err.message)}</p>`; return; }
     if (my !== repl.seq) return;
     repl.report = r;
     const li = (cls, html) => `<li class="${cls}">${html}</li>`;
-    const CH = { red: 'Rot', green: 'Grün', blue: 'Blau', white: 'Weiß', amber: 'Amber', uv: 'UV', dimmer: 'Dimmer', 'master dimmer': 'Dimmer', pan: 'Pan', tilt: 'Tilt',
-      cyan: 'Cyan', magenta: 'Magenta', yellow: 'Gelb', lime: 'Lime', 'warm white': 'Warmweiß', 'cold white': 'Kaltweiß', 'cool white': 'Kaltweiß', strobe: 'Stroboskop', shutter: 'Shutter' };
+    const CH = { red: t('Rot'), green: t('Grün'), blue: t('Blau'), white: t('Weiß'), amber: 'Amber', uv: 'UV', dimmer: 'Dimmer', 'master dimmer': 'Dimmer', pan: 'Pan', tilt: 'Tilt',
+      cyan: 'Cyan', magenta: 'Magenta', yellow: t('Gelb'), lime: 'Lime', 'warm white': t('Warmweiß'), 'cold white': t('Kaltweiß'), 'cool white': t('Kaltweiß'), strobe: t('Stroboskop'), shutter: 'Shutter' };
     const de = (n) => CH[String(n).toLowerCase()] || n;
     const items = [];
     const byIndex = r.mapping === 'index';
-    items.push(li('', `<b>Zuordnung:</b> <label class="chk inline"><input type="radio" name="frMap" value="meaning" ${byIndex ? '' : 'checked'}> nach Bedeutung (Rot → Rot)</label>
-      <label class="chk inline"><input type="radio" name="frMap" value="index" ${byIndex ? 'checked' : ''}> nach Kanalnummer (1 → 1)</label>`));
-    items.push(li('ok', `✓ <b>Übernommen:</b> ${r.mapped.length ? r.mapped.map((m) => byIndex ? esc(`${m.fromIndex + 1} → ${m.toIndex + 1} (${de(m.to)})`) : esc(de(m.from) === de(m.to) ? de(m.from) : `${de(m.from)} → ${de(m.to)}`)).join(', ') : 'nichts'}`));
-    if (!byIndex && r.manyToOne > 0) items.push(li('warn', `⚠ ${r.manyToOne + 1} Kanäle landen auf demselben Kanal – ihre Werte würden zusammengelegt. Hat die alte Lampe keine echte Kanalbedeutung (z. B. „Generic“), lieber <b>nach Kanalnummer</b> zuordnen.`));
-    if (r.dropped.length) items.push(li('warn', `⚠ <b>Fällt weg</b> (in Szenen benutzt): ${r.dropped.map((d) => esc(de(d.name)) + (d.note ? ` <small>(${esc(d.note)})</small>` : '')).join(', ')}`));
-    if (r.filled.length) items.push(li('ok', `＋ <b>Ergänzt:</b> ${r.filled.map((x) => esc(de(x.name))).join(', ')} – in Szenen mit Licht geöffnet, damit die Lampe nicht dunkel bleibt`));
+    items.push(li('', `<b>${t('Zuordnung:')}</b> <label class="chk inline"><input type="radio" name="frMap" value="meaning" ${byIndex ? '' : 'checked'}> ${t('nach Bedeutung (Rot → Rot)')}</label>
+      <label class="chk inline"><input type="radio" name="frMap" value="index" ${byIndex ? 'checked' : ''}> ${t('nach Kanalnummer (1 → 1)')}</label>`));
+    items.push(li('ok', `✓ <b>${t('Übernommen:')}</b> ${r.mapped.length ? r.mapped.map((m) => byIndex ? esc(`${m.fromIndex + 1} → ${m.toIndex + 1} (${de(m.to)})`) : esc(de(m.from) === de(m.to) ? de(m.from) : `${de(m.from)} → ${de(m.to)}`)).join(', ') : t('nichts')}`));
+    if (!byIndex && r.manyToOne > 0) items.push(li('warn', '⚠ ' + t('{n} Kanäle landen auf demselben Kanal – ihre Werte würden zusammengelegt. Hat die alte Lampe keine echte Kanalbedeutung (z. B. „Generic“), lieber <b>nach Kanalnummer</b> zuordnen.', { n: r.manyToOne + 1 })));
+    if (r.dropped.length) items.push(li('warn', '⚠ ' + t('<b>Fällt weg</b> (in Szenen benutzt): {list}', { list: r.dropped.map((d) => esc(de(d.name)) + (d.note ? ` <small>(${esc(d.note)})</small>` : '')).join(', ') })));
+    if (r.filled.length) items.push(li('ok', '＋ ' + t('<b>Ergänzt:</b> {list} – in Szenen mit Licht geöffnet, damit die Lampe nicht dunkel bleibt', { list: r.filled.map((x) => esc(de(x.name))).join(', ') })));
     const nFn = r.scenes + r.sequences;
-    items.push(li('', `${nFn ? `${r.scenes} Szene${r.scenes === 1 ? '' : 'n'}${r.sequences ? ` und ${r.sequences} Sequenz${r.sequences === 1 ? '' : 'en'}` : ''} ${nFn === 1 ? 'wird' : 'werden'} umgerechnet.` : 'In keiner Szene benutzt.'} Kanäle: ${r.from.channels} → ${r.to.channels}.`));
-    if (r.groups.length) items.push(li('warn', `⚠ Gruppe ${r.groups.map(esc).join(', ')}: andere Anzahl Köpfe – Anordnung für RGB-Muster prüfen`));
-    if (r.efx.length) items.push(li('warn', `⚠ Bewegung ${r.efx.map(esc).join(', ')}: bitte prüfen`));
-    if (r.running) items.push(li('warn', '⚠ Laufende Szenen und Abläufe werden dabei gestoppt.'));
+    const scTxt = tn(r.scenes, '1 Szene', '{n} Szenen'), sqTxt = tn(r.sequences, '1 Sequenz', '{n} Sequenzen');
+    items.push(li('', `${nFn ? (r.sequences ? tn(nFn, '{scenes} und {sequences} wird umgerechnet.', '{scenes} und {sequences} werden umgerechnet.', { scenes: scTxt, sequences: sqTxt })
+      : tn(nFn, '{scenes} wird umgerechnet.', '{scenes} werden umgerechnet.', { scenes: scTxt })) : t('In keiner Szene benutzt.')} ${t('Kanäle: {from} → {to}.', { from: r.from.channels, to: r.to.channels })}`));
+    if (r.groups.length) items.push(li('warn', '⚠ ' + t('Gruppe {list}: andere Anzahl Köpfe – Anordnung für RGB-Muster prüfen', { list: r.groups.map(esc).join(', ') })));
+    if (r.efx.length) items.push(li('warn', '⚠ ' + t('Bewegung {list}: bitte prüfen', { list: r.efx.map(esc).join(', ') })));
+    if (r.running) items.push(li('warn', '⚠ ' + t('Laufende Szenen und Abläufe werden dabei gestoppt.')));
     let dmx = '';
     if (r.conflicts.length) {
-      dmx = `<div class="frdmx"><p class="bad small">⚠ <b>DMX-Adressen überschneiden sich</b> mit ${r.conflicts.map((c) => `„${esc(c.name)}“ (${c.address})`).join(', ')} – die neue Lampe hat ${r.to.channels} Kanäle ab Adresse ${r.address}.</p>
-        ${r.suggestAddress > 0 ? `<label class="chk"><input type="radio" name="frAddr" value="${r.suggestAddress}" checked><span>auf die freie Adresse <b>${r.suggestAddress}</b> legen (an der Lampe umstellen!)</span></label>` : ''}
-        <label class="chk"><input type="radio" name="frAddr" value="keep" ${r.suggestAddress > 0 ? '' : 'checked'}><span>Adresse ${r.address} lassen – Überschneidung später im DMX-Plan lösen</span></label></div>`;
+      dmx = `<div class="frdmx"><p class="bad small">⚠ ${t('<b>DMX-Adressen überschneiden sich</b> mit {list} – die neue Lampe hat {n} Kanäle ab Adresse {address}.', { list: r.conflicts.map((c) => t('„{name}“ ({address})', { name: esc(c.name), address: c.address })).join(', '), n: r.to.channels, address: r.address })}</p>
+        ${r.suggestAddress > 0 ? `<label class="chk"><input type="radio" name="frAddr" value="${r.suggestAddress}" checked><span>${t('auf die freie Adresse <b>{address}</b> legen (an der Lampe umstellen!)', { address: r.suggestAddress })}</span></label>` : ''}
+        <label class="chk"><input type="radio" name="frAddr" value="keep" ${r.suggestAddress > 0 ? '' : 'checked'}><span>${t('Adresse {address} lassen – Überschneidung später im DMX-Plan lösen', { address: r.address })}</span></label></div>`;
     }
     // weitere Lampen: je eine Vorschau (gleiche Einstellungen), Konflikte zusammengefasst
     let multi = '';
@@ -339,12 +342,13 @@ export function mountSetup(ctx) {
       const nm = (oid) => esc(fixtures.find((x) => x.id === oid)?.name || '#' + oid);
       const bad = rs.filter((x) => x.err), conf = rs.filter((x) => x.x?.conflicts.length);
       const scenes = rs.reduce((n, x) => n + (x.x ? x.x.scenes + x.x.sequences : 0), 0);
-      multi = `<ul class="frlist"><li class="ok">＋ <b>Außerdem ${rs.length} weitere Lampe${rs.length === 1 ? '' : 'n'}</b> mit denselben Einstellungen${scenes ? ` (${scenes}× Szenen/Sequenzen umgerechnet)` : ''}.</li>
-        ${conf.length ? `<li class="warn">⚠ Adressen überschneiden sich bei ${conf.map((x) => nm(x.oid)).join(', ')} – sie behalten ihre Adresse, bitte danach im DMX-Plan prüfen.</li>` : ''}
-        ${bad.length ? `<li class="warn">⚠ Nicht möglich: ${bad.map((x) => `${nm(x.oid)} (${esc(x.err.message)})`).join(', ')} – wird übersprungen.</li>` : ''}</ul>`;
+      multi = `<ul class="frlist"><li class="ok">＋ ${scenes ? tn(rs.length, '<b>Außerdem 1 weitere Lampe</b> mit denselben Einstellungen ({count}× Szenen/Sequenzen umgerechnet).', '<b>Außerdem {n} weitere Lampen</b> mit denselben Einstellungen ({count}× Szenen/Sequenzen umgerechnet).', { count: scenes })
+        : tn(rs.length, '<b>Außerdem 1 weitere Lampe</b> mit denselben Einstellungen.', '<b>Außerdem {n} weitere Lampen</b> mit denselben Einstellungen.')}</li>
+        ${conf.length ? `<li class="warn">⚠ ${t('Adressen überschneiden sich bei {list} – sie behalten ihre Adresse, bitte danach im DMX-Plan prüfen.', { list: conf.map((x) => nm(x.oid)).join(', ') })}</li>` : ''}
+        ${bad.length ? `<li class="warn">⚠ ${t('Nicht möglich: {list} – wird übersprungen.', { list: bad.map((x) => `${nm(x.oid)} (${esc(x.err.message)})`).join(', ') })}</li>` : ''}</ul>`;
       repl.multi = rs;
     } else repl.multi = [];
-    $('#frPreview').innerHTML = `<ul class="frlist">${items.join('')}</ul>${dmx}${multi}<p class="small muted">Rückgängig: ↶ in der Gerätetabelle (je Lampe).</p>`;
+    $('#frPreview').innerHTML = `<ul class="frlist">${items.join('')}</ul>${dmx}${multi}<p class="small muted">${t('Rückgängig: ↶ in der Gerätetabelle (je Lampe).')}</p>`;
     $('#frOk').disabled = false;
   }
   $('#dlgFxRepl').addEventListener('close', async () => {
@@ -364,10 +368,12 @@ export function mountSetup(ctx) {
         try { await api.call('fixture.replace', { ...rest, id: x.oid, force: true }); ok++; }
         catch (err) { failed.push(`${fixtures.find((f) => f.id === x.oid)?.name || x.oid}: ${err.message}`); }
       }
-      const more = ok ? ` und ${ok} weitere Lampe${ok === 1 ? '' : 'n'}` : '';
-      banner(`„${r.fixture.name}“${more} ${ok ? 'sind' : 'ist'} jetzt ${r.fixture.manufacturer} ${r.fixture.model}${r.scenes ? ` – Szenen umgerechnet` : ''}${r.conflicts.length && p.force ? ' · ⚠ DMX-Adressen prüfen' : ''}${failed.length ? ` · ⚠ nicht ersetzt: ${failed.join('; ')}` : ''}. Rückgängig: ↶ in der Tabelle.`, (r.conflicts.length && p.force) || failed.length ? 'bad' : '');
+      const head = { name: r.fixture.name, type: `${r.fixture.manufacturer} ${r.fixture.model}` };
+      banner((ok ? tn(ok, '„{name}“ und 1 weitere Lampe sind jetzt {type}', '„{name}“ und {n} weitere Lampen sind jetzt {type}', head) : t('„{name}“ ist jetzt {type}', head))
+        + (r.scenes ? ' – ' + t('Szenen umgerechnet') : '') + (r.conflicts.length && p.force ? ' · ⚠ ' + t('DMX-Adressen prüfen') : '') + (failed.length ? ' · ⚠ ' + t('nicht ersetzt: {list}', { list: failed.join('; ') }) : '')
+        + '. ' + t('Rückgängig: ↶ in der Tabelle.'), (r.conflicts.length && p.force) || failed.length ? 'bad' : '');
       setTimeout(() => banner(''), 8000);
-    } catch (err) { banner('Ersetzen: ' + err.message, 'bad'); }
+    } catch (err) { banner(t('Ersetzen: {error}', { error: err.message }), 'bad'); }
     repl = null;
     load();
   });
@@ -377,7 +383,7 @@ export function mountSetup(ctx) {
   let searchTimer = null;
   function openAdd() {
     chosen = null;
-    $('#faSearch').value = ''; $('#faHits').innerHTML = ''; $('#faChosen').textContent = 'Noch kein Gerät gewählt.';
+    $('#faSearch').value = ''; $('#faHits').innerHTML = ''; $('#faChosen').textContent = t('Noch kein Gerät gewählt.');
     $('#faMode').innerHTML = ''; $('#faName').value = ''; $('#faQty').value = 1; $('#faGap').value = 0; $('#faMsg').textContent = '';
     $('#faUni').innerHTML = Array.from({ length: universes }, (_, i) => `<option value="${i + 1}">Universe ${i + 1}</option>`).join('');
     $('#faChWrap').hidden = true;
@@ -388,9 +394,9 @@ export function mountSetup(ctx) {
   async function search(q) {
     try {
       const r = await api.call('library.search', { q, limit: 60 });
-      const generic = 'generic dimmer'.includes(q.toLowerCase().trim()) ? '<button type="button" data-generic="1"><b>Generic Dimmer</b> <small>einfache Dimmer, Kanalzahl frei</small></button>' : '';
-      $('#faHits').innerHTML = generic + r.items.map((i, n) => `<button type="button" data-hit="${n}"><b>${esc(i.model)}</b> <small>${esc(i.manufacturer)}${i.user ? ' · eigene' : ''}</small></button>`).join('')
-        + (r.total > r.items.length ? `<p class="muted small">${r.total} Treffer – Suche eingrenzen</p>` : '') + (r.total || generic ? '' : '<p class="muted small">Nichts gefunden.</p>');
+      const generic = 'generic dimmer'.includes(q.toLowerCase().trim()) ? `<button type="button" data-generic="1"><b>Generic Dimmer</b> <small>${t('einfache Dimmer, Kanalzahl frei')}</small></button>` : '';
+      $('#faHits').innerHTML = generic + r.items.map((i, n) => `<button type="button" data-hit="${n}"><b>${esc(i.model)}</b> <small>${esc(i.manufacturer)}${i.user ? ' · ' + t('eigene') : ''}</small></button>`).join('')
+        + (r.total > r.items.length ? `<p class="muted small">${t('{n} Treffer – Suche eingrenzen', { n: r.total })}</p>` : '') + (r.total || generic ? '' : `<p class="muted small">${t('Nichts gefunden.')}</p>`);
       $('#faHits').items = r.items;
     } catch (e) { $('#faMsg').textContent = e.message; }
   }
@@ -408,7 +414,7 @@ export function mountSetup(ctx) {
       try {
         const m = await api.call('library.modes', { manufacturer: hit.manufacturer, model: hit.model });
         chosen = { manufacturer: m.manufacturer, model: m.model, modes: m.modes };
-        $('#faMode').innerHTML = m.modes.map((x) => `<option value="${esc(x.name)}">${esc(x.name)} (${x.channels} Kanäle)</option>`).join('');
+        $('#faMode').innerHTML = m.modes.map((x) => `<option value="${esc(x.name)}">${tn(x.channels, '{name} (1 Kanal)', '{name} ({n} Kanäle)', { name: esc(x.name) })}</option>`).join('');
         $('#faChWrap').hidden = true;
         $('#faChosen').textContent = `${m.manufacturer} ${m.model} · ${m.type}`;
         if (!$('#faName').value) $('#faName').value = m.model;
@@ -420,23 +426,23 @@ export function mountSetup(ctx) {
   function suggest() {
     if (!chosen) return;
     const a = nextFreeAddress(fixtures, Number($('#faUni').value), channelsOf(), Math.max(1, Number($('#faQty').value) || 1), Math.max(0, Number($('#faGap').value) || 0));
-    if (a) { $('#faAddr').value = a; $('#faMsg').textContent = `Vorschlag: erste freie Adresse ${a}.`; $('#faMsg').className = 'small ok'; }
-    else { $('#faMsg').textContent = 'In diesem Universe ist dafür kein Platz mehr frei.'; $('#faMsg').className = 'small bad'; }
+    if (a) { $('#faAddr').value = a; $('#faMsg').textContent = t('Vorschlag: erste freie Adresse {address}.', { address: a }); $('#faMsg').className = 'small ok'; }
+    else { $('#faMsg').textContent = t('In diesem Universe ist dafür kein Platz mehr frei.'); $('#faMsg').className = 'small bad'; }
   }
   for (const id of ['#faMode', '#faUni', '#faQty', '#faGap', '#faChannels']) $(id).addEventListener('change', suggest);
   $('#dlgFxAdd').addEventListener('close', async () => {
     if ($('#dlgFxAdd').returnValue !== 'ok') return;
-    if (!chosen) { banner('Bitte zuerst ein Gerät aus der Liste wählen.', 'bad'); return; }
+    if (!chosen) { banner(t('Bitte zuerst ein Gerät aus der Liste wählen.'), 'bad'); return; }
     const params = { manufacturer: chosen.manufacturer, model: chosen.model, mode: $('#faMode').value, name: $('#faName').value.trim() || chosen.model,
       universe: Number($('#faUni').value), address: Number($('#faAddr').value), quantity: Number($('#faQty').value) || 1, gap: Number($('#faGap').value) || 0 };
     if (chosen.generic) params.channels = channelsOf();
     try {
       const r = await api.call('fixture.add', params);
-      banner(`${r.fixtures.length} Gerät${r.fixtures.length > 1 ? 'e' : ''} hinzugefügt.`); setTimeout(() => banner(''), 3000);
+      banner(tn(r.fixtures.length, '1 Gerät hinzugefügt.', '{n} Geräte hinzugefügt.')); setTimeout(() => banner(''), 3000);
     } catch (err) {
-      if (err.code === 'conflict' && confirm(`${err.message}:\n${(err.data?.conflicts || []).map((c) => `„${c.name}“ (${c.address})`).join(', ')}\nTrotzdem hinzufügen?`)) {
+      if (err.code === 'conflict' && confirm(t('{error}:\n{list}\nTrotzdem hinzufügen?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }))) {
         try { await api.call('fixture.add', { ...params, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
-      } else banner('Hinzufügen: ' + err.message, 'bad');
+      } else banner(t('Hinzufügen: {error}', { error: err.message }), 'bad');
     }
     load();
   });
@@ -452,7 +458,7 @@ export function mountSetup(ctx) {
     await search(def.model);
     const n = ($('#faHits').items || []).findIndex((i) => i.manufacturer === def.manufacturer && i.model === def.model);
     if (n >= 0) $('#faHits').querySelector(`button[data-hit="${n}"]`)?.click();
-    else $('#faMsg').textContent = 'Gespeichert, aber nicht in der Bibliothek gefunden – bitte Suche nutzen.';
+    else $('#faMsg').textContent = t('Gespeichert, aber nicht in der Bibliothek gefunden – bitte Suche nutzen.');
   });
   $('#faOwn').onclick = () => { $('#dlgFxAdd').close('cancel'); fixtureDef.open(); };
   const types = mountDeviceTypes(ctx, { onNew: () => fixtureDef.open() });
@@ -462,14 +468,14 @@ export function mountSetup(ctx) {
     const groupsOf = new Map();
     for (const g of await api.call('group.list').catch(() => [])) for (const id of g.fixtures) groupsOf.set(id, [...(groupsOf.get(id) || []), g.name]);
     const q = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
-    const rows = [['Universe', 'Adresse', 'bis', 'Kanäle', 'Name', 'Hersteller', 'Modell', 'Modus', 'Gruppen']]
+    const rows = [[t('Universe'), t('Adresse'), t('bis'), t('Kanäle'), t('Name'), t('Hersteller'), t('Modell'), t('Modus'), t('Gruppen')]]
       .concat(list.slice().sort((a, b) => a.universe - b.universe || a.address - b.address)
         .map((f) => [f.universe, f.address, f.address + f.channels - 1, f.channels, f.name, f.manufacturer, f.model, f.mode, (groupsOf.get(f.id) || []).join(', ')]));
     const csv = '\ufeff' + rows.map((r) => r.map(q).join(';')).join('\r\n') + '\r\n';
     const info = await api.call('project.info').catch(() => ({}));
     const a = document.createElement('a');
     a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    a.download = `Patchliste ${info.name || 'Projekt'}.csv`;
+    a.download = t('Patchliste {name}.csv', { name: info.name || t('Projekt') });
     document.body.append(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 2000);
   };
@@ -520,11 +526,11 @@ export function mountSetup(ctx) {
       groups = g; fixtures = fx;
       if (group) group = groups.find((x) => x.id === group.id) || null;
       $('#grList').innerHTML = groups.map((x) => `<li><button data-gid="${x.id}" class="${group?.id === x.id ? 'on' : ''}">${esc(x.name)} <small class="muted">${x.fixtures.length}</small></button></li>`).join('')
-        || '<li class="muted small">Noch keine Gruppen.</li>';
-      $('#grInfo').textContent = `${groups.length} Gruppen`;
+        || `<li class="muted small">${t('Noch keine Gruppen.')}</li>`;
+      $('#grInfo').textContent = tn(groups.length, '1 Gruppe', '{n} Gruppen');
       if (redraw) renderGroup();
       else if (group) grid.set(group, fixtures);   // Raster immer auf dem neuesten Stand (auch ohne Neuzeichnen der Auswahl)
-    } catch (e) { if (e.code !== 'closed') banner('Gruppen: ' + e.message, 'bad'); }
+    } catch (e) { if (e.code !== 'closed') banner(t('Gruppen: {error}', { error: e.message }), 'bad'); }
   }
   let renderedGroup = '';
   // Anordnung (Raster) der Gruppe – gemeinsames Modul, auch im Editor für RGB-Muster
@@ -537,9 +543,9 @@ export function mountSetup(ctx) {
     if (group) grid.set(group, fixtures);   // Raster aktualisiert sich selbst
     if (key && key === renderedGroup && el.querySelector('.grfx')) return;
     renderedGroup = key;
-    if (!group) { el.innerHTML = '<p class="muted">Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.</p>'; return; }
-    el.innerHTML = `<div class="row"><input id="grName" value="${esc(group.name)}" aria-label="Name der Gruppe" maxlength="60"><button id="grDel" class="danger">Löschen</button></div>
-      <p class="muted small">Lampen der Gruppe (antippen zum Hinzufügen/Entfernen):</p>
+    if (!group) { el.innerHTML = `<p class="muted">${t('Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.')}</p>`; return; }
+    el.innerHTML = `<div class="row"><input id="grName" value="${esc(group.name)}" aria-label="${t('Name der Gruppe')}" maxlength="60"><button id="grDel" class="danger">${t('Löschen')}</button></div>
+      <p class="muted small">${t('Lampen der Gruppe (antippen zum Hinzufügen/Entfernen):')}</p>
       <div class="grfx">${fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${group.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></label>`).join('')}</div>
 `;
     el.appendChild(gridBox);   // einmal angelegt, bleibt beim Neuzeichnen erhalten
@@ -553,9 +559,9 @@ export function mountSetup(ctx) {
   });
   $('#grNew').onclick = async () => {
     if (!fixtures.length) fixtures = await api.call('fixture.list').catch(() => []); // Liste evtl. noch nicht geladen
-    if (!fixtures.length) { banner('Erst Geräte anlegen.', 'bad'); return; }
-    const name = prompt('Name der neuen Gruppe:', 'Neue Gruppe'); if (!name) return;
-    try { group = await api.call('group.create', { name, fixtures: [fixtures[0].id] }); await loadGroups(); banner('Gruppe angelegt – jetzt die Lampen auswählen.'); setTimeout(() => banner(''), 3000); } catch (e) { banner(e.message, 'bad'); }
+    if (!fixtures.length) { banner(t('Erst Geräte anlegen.'), 'bad'); return; }
+    const name = prompt(t('Name der neuen Gruppe:'), t('Neue Gruppe')); if (!name) return;
+    try { group = await api.call('group.create', { name, fixtures: [fixtures[0].id] }); await loadGroups(); banner(t('Gruppe angelegt – jetzt die Lampen auswählen.')); setTimeout(() => banner(''), 3000); } catch (e) { banner(e.message, 'bad'); }
   };
   $('#grEdit').addEventListener('change', async (e) => {
     if (!group || e.target.closest('.grgrid')) return;   // Raster hat eigene Bedienung (groupgrid.js)
@@ -563,7 +569,7 @@ export function mountSetup(ctx) {
       if (e.target.id === 'grName') group = await api.call('group.update', { id: group.id, name: e.target.value.trim() });
       else if (e.target.type === 'checkbox' && e.target.closest('.grfx')) {
         const ids = [...document.querySelectorAll('#grEdit .grfx input:checked')].map((i) => Number(i.value));
-        if (!ids.length) { banner('Eine Gruppe braucht mindestens eine Lampe – zum Entfernen „Löschen“.', 'bad'); e.target.checked = true; return; }
+        if (!ids.length) { banner(t('Eine Gruppe braucht mindestens eine Lampe – zum Entfernen „Löschen“.'), 'bad'); e.target.checked = true; return; }
         group = await api.call('group.update', { id: group.id, fixtures: ids });
       }
     } catch (err) { banner(err.message, 'bad'); loadGroups(); return; }
@@ -571,14 +577,14 @@ export function mountSetup(ctx) {
   });
   $('#grEdit').addEventListener('click', async (e) => {
     if (e.target.id !== 'grDel' || !group) return;
-    if (!confirm(`Gruppe „${group.name}“ löschen? Die Lampen bleiben erhalten.`)) return;
+    if (!confirm(t('Gruppe „{name}“ löschen? Die Lampen bleiben erhalten.', { name: group.name }))) return;
     try { await api.call('group.delete', { id: group.id }); group = null; } catch (err) { banner(err.message, 'bad'); }
     loadGroups();
   });
   // ---------------------------------------------------------------- Ein-/Ausgänge
   let io = null;
   const lineOptions = (kind, cur) => {
-    const opts = ['<option value="">– keiner –</option>'];
+    const opts = [`<option value="">${t('– keiner –')}</option>`];
     // Wert = Plugin-Nummer:Leitung (früher mit NUL getrennt – das ersetzt der HTML-Parser, der Server fand das Plugin dann nicht)
     io.plugins.forEach((p, pi) => p[kind].forEach((l) => {
       const v = `${pi}:${l.line}`;
@@ -597,17 +603,17 @@ export function mountSetup(ctx) {
   };
   function netForm(o, admin) {
     const p = o.params || {}; const dis = admin ? '' : 'disabled';
-    const mode = `<label>Senden <select data-k="transmitMode" ${dis}><option value="Full" ${p.transmitMode !== 'Partial' ? 'selected' : ''}>immer alle 512 Kanäle</option><option value="Partial" ${p.transmitMode === 'Partial' ? 'selected' : ''}>nur genutzte Kanäle</option></select></label>`;
+    const mode = `<label>${t('Senden')} <select data-k="transmitMode" ${dis}><option value="Full" ${p.transmitMode !== 'Partial' ? 'selected' : ''}>${t('immer alle 512 Kanäle')}</option><option value="Partial" ${p.transmitMode === 'Partial' ? 'selected' : ''}>${t('nur genutzte Kanäle')}</option></select></label>`;
     if (o.plugin === 'ArtNet') return `<div class="ioNetForm">
-      <label>Ziel-IP <input data-k="outputIP" value="${esc(p.outputIP || '')}" placeholder="z. B. 192.168.1.255" inputmode="decimal" ${dis}></label>
+      <label>${t('Ziel-IP')} <input data-k="outputIP" value="${esc(p.outputIP || '')}" placeholder="${t('z. B. {ip}', { ip: '192.168.1.255' })}" inputmode="decimal" ${dis}></label>
       <label>Art-Net-Universe <input data-k="outputUni" type="number" min="0" max="32767" value="${esc(p.outputUni ?? 0)}" ${dis}></label>
-      ${mode}<p class="muted hint">An alle im Netz (Broadcast): Adresse mit .255 am Ende, z. B. 192.168.1.255. Universe zählt bei Art-Net ab 0.</p></div>`;
+      ${mode}<p class="muted hint">${t('An alle im Netz (Broadcast): Adresse mit .255 am Ende, z. B. 192.168.1.255. Universe zählt bei Art-Net ab 0.')}</p></div>`;
     const mc = Number(p.multicast ?? 1) !== 0;
     return `<div class="ioNetForm">
-      <label>Art <select data-k="multicast" ${dis}><option value="1" ${mc ? 'selected' : ''}>Multicast (an alle)</option><option value="0" ${mc ? '' : 'selected'}>Unicast (an eine IP)</option></select></label>
-      ${mc ? '' : `<label>Ziel-IP <input data-k="ucastIP" value="${esc(p.ucastIP || '')}" placeholder="z. B. 192.168.1.50" inputmode="decimal" ${dis}></label>`}
+      <label>${t('Art')} <select data-k="multicast" ${dis}><option value="1" ${mc ? 'selected' : ''}>${t('Multicast (an alle)')}</option><option value="0" ${mc ? '' : 'selected'}>${t('Unicast (an eine IP)')}</option></select></label>
+      ${mc ? '' : `<label>${t('Ziel-IP')} <input data-k="ucastIP" value="${esc(p.ucastIP || '')}" placeholder="${t('z. B. {ip}', { ip: '192.168.1.50' })}" inputmode="decimal" ${dis}></label>`}
       <label>sACN-Universe <input data-k="universe" type="number" min="1" max="63999" value="${esc(p.universe ?? 1)}" ${dis}></label>
-      <label>Priorität <input data-k="priority" type="number" min="0" max="200" value="${esc(p.priority ?? 100)}" ${dis}></label>
+      <label>${t('Priorität')} <input data-k="priority" type="number" min="0" max="200" value="${esc(p.priority ?? 100)}" ${dis}></label>
       ${mode}</div>`;
   }
   for (const id of ['#gmChannel', '#gmValue']) $(id).addEventListener('change', async () => {
@@ -616,7 +622,7 @@ export function mountSetup(ctx) {
   $('#ioRows').addEventListener('click', async (e) => {
     if (e.target.classList.contains('unirm')) {
       const u = Number(e.target.closest('tr[data-u]').dataset.u);
-      if (!confirm(`Universe ${u} entfernen?`)) return;
+      if (!confirm(t('Universe {u} entfernen?', { u }))) return;
       try { await api.call('io.universe.remove', { universe: u }); } catch (err) { banner(err.message, 'bad'); }
       loadIo(); return;
     }
@@ -625,39 +631,36 @@ export function mountSetup(ctx) {
     ioOpen = ioOpen === u ? null : u; loadIo();
   });
   // USB-DMX-Adapter (Plugin „DMX USB“): Art und Senderate wie im Einstellungsdialog von QLC+
-  const ADAPTER_HINT = 'Enttec DMX USB Pro und DMXKing ultraDMX: „Pro RX/TX“ · Enttec Pro Mk2: „Pro Mk2“ · DMXKing Ultra Pro: „Ultra Pro“ · '
-    + 'Enttec Open DMX und günstige FTDI-Adapter: „Open TX“ · Eurolite USB-DMX512 PRO: „Eurolite“ · DMX4ALL: „DMX4ALL“. '
-    + 'Andere Adapter (uDMX, Peperoni, Velleman …) erkennt QLC+ selbst.';
+  const ADAPTER_HINT = t('Enttec DMX USB Pro und DMXKing ultraDMX: „Pro RX/TX“ · Enttec Pro Mk2: „Pro Mk2“ · DMXKing Ultra Pro: „Ultra Pro“ · Enttec Open DMX und günstige FTDI-Adapter: „Open TX“ · Eurolite USB-DMX512 PRO: „Eurolite“ · DMX4ALL: „DMX4ALL“. Andere Adapter (uDMX, Peperoni, Velleman …) erkennt QLC+ selbst.');
   async function loadDmxUsb() {
     const box = $('#ioDmxUsb');
     try {
       const d = await api.call('io.dmxusb.get');
       const admin = api.can('admin');
-      box.innerHTML = `<h3 class="iostep">1. USB-DMX-Adapter <small class="muted">(z. B. Enttec)</small></h3>
-        ${d.adapters.length ? `<table class="fxtable"><thead><tr><th>Adapter</th><th>Art</th><th>Senderate</th></tr></thead><tbody>
+      box.innerHTML = `<h3 class="iostep">${t('1. USB-DMX-Adapter')} <small class="muted">${t('(z. B. Enttec)')}</small></h3>
+        ${d.adapters.length ? `<table class="fxtable"><thead><tr><th>${t('Adapter')}</th><th>${t('Art')}</th><th>${t('Senderate')}</th></tr></thead><tbody>
           ${d.adapters.map((x) => `<tr data-serial="${esc(x.serial)}"><td>${esc(x.name)}<br><small class="muted">${esc(x.vendor || '')} · ${esc(x.serial)}</small></td>
-            <td><select class="dutype" ${admin ? '' : 'disabled'}>${d.types.map((t) => `<option value="${t.type}" ${t.type === x.type ? 'selected' : ''}>${esc(t.name)}</option>`).join('')}</select></td>
+            <td><select class="dutype" ${admin ? '' : 'disabled'}>${d.types.map((ty) => `<option value="${ty.type}" ${ty.type === x.type ? 'selected' : ''}>${esc(ty.name)}</option>`).join('')}</select></td>
             <td><input class="dufreq tiny" type="number" min="1" max="60" value="${x.frequency}" ${admin ? '' : 'disabled'}> Hz</td></tr>`).join('')}</tbody></table>`
-          : `<p class="muted small">${d.available ? 'Kein USB-DMX-Adapter erkannt – einstecken und „Neu suchen“. (Ein Server ohne USB, z. B. der Docker-Testserver, findet nie einen Adapter.)' : 'Das Plugin für USB-DMX-Adapter ist in diesem Build nicht vorhanden (im Docker-Testserver ohne USB normal – am Pi oder PC mit Adapter erscheint es hier).'}</p>`}
-        <div class="row"><button type="button" id="duRescan" ${admin && d.available ? '' : 'disabled'}>↻ Neu suchen</button></div>
-        <p class="muted small">Nach dem Einstecken „Neu suchen“, danach unten bei „2. Ausgang je Universe“ den Adapter als Ausgang wählen.
-          Leuchtet nichts, die Art des Adapters ändern: ${ADAPTER_HINT}</p>`;
+          : `<p class="muted small">${d.available ? t('Kein USB-DMX-Adapter erkannt – einstecken und „Neu suchen“. (Ein Server ohne USB, z. B. der Docker-Testserver, findet nie einen Adapter.)') : t('Das Plugin für USB-DMX-Adapter ist in diesem Build nicht vorhanden (im Docker-Testserver ohne USB normal – am Pi oder PC mit Adapter erscheint es hier).')}</p>`}
+        <div class="row"><button type="button" id="duRescan" ${admin && d.available ? '' : 'disabled'}>↻ ${t('Neu suchen')}</button></div>
+        <p class="muted small">${t('Nach dem Einstecken „Neu suchen“, danach unten bei „2. Ausgang je Universe“ den Adapter als Ausgang wählen. Leuchtet nichts, die Art des Adapters ändern: {hint}', { hint: ADAPTER_HINT })}</p>`;
     } catch (e) {
-      box.innerHTML = `<h3 class="iostep">1. USB-DMX-Adapter</h3><p class="muted small">${e.code === 'forbidden' ? 'Die Adapter-Einstellungen sieht man ab der Rolle Techniker – bitte anmelden.'
-        : 'Adapter konnten nicht abgefragt werden: ' + esc(e.message)}</p>`;
+      box.innerHTML = `<h3 class="iostep">${t('1. USB-DMX-Adapter')}</h3><p class="muted small">${e.code === 'forbidden' ? t('Die Adapter-Einstellungen sieht man ab der Rolle Techniker – bitte anmelden.')
+        : t('Adapter konnten nicht abgefragt werden: {error}', { error: esc(e.message) })}</p>`;
     }
   }
   $('#ioDmxUsb').addEventListener('change', async (e) => {
     const tr = e.target.closest('tr[data-serial]'); if (!tr) return;
     try {
       const r = await api.call('io.dmxusb.set', { serial: tr.dataset.serial, type: Number(tr.querySelector('.dutype').value), frequency: Number(tr.querySelector('.dufreq').value) || 30 });
-      banner(`Adapter umgestellt${r.reconnected ? ' – Ausgang wieder verbunden' : ''}.`); setTimeout(() => banner(''), 3000);
+      banner(r.reconnected ? t('Adapter umgestellt – Ausgang wieder verbunden.') : t('Adapter umgestellt.')); setTimeout(() => banner(''), 3000);
     } catch (err) { banner(err.message, 'bad'); }
     loadIo();
   });
   $('#ioDmxUsb').addEventListener('click', async (e) => {
     if (e.target.id !== 'duRescan') return;
-    try { const r = await api.call('io.dmxusb.rescan'); banner(`${r.adapters.length} USB-DMX-Adapter gefunden.`); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
+    try { const r = await api.call('io.dmxusb.rescan'); banner(tn(r.adapters.length, '1 USB-DMX-Adapter gefunden.', '{n} USB-DMX-Adapter gefunden.')); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
     loadIo();
   });
   async function loadIo() {
@@ -666,21 +669,21 @@ export function mountSetup(ctx) {
       io = await api.call('io.get');
       const admin = api.can('admin');
       $('#ioRows').innerHTML = io.universes.map((u) => `<tr data-u="${u.universe}">
-        <td class="nowrap">${u.universe}${admin && io.universes.length > 1 && u.universe === io.universes.length ? ' <button class="unirm small" title="Universe entfernen">✕</button>' : ''}</td>
-        <td data-l="Name"><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="Name"></td>
-        <td data-l="Ausgang"><select class="out" ${admin ? '' : 'disabled'} aria-label="Ausgang">${lineOptions('outputs', u.outputs[0])}</select>
-          ${netOut(u.outputs[0]) ? `<button class="ioNet small" title="Netzwerk-Einstellungen (IP, Universe)" aria-expanded="${ioOpen === u.universe}">⚙ ${esc(netSummary(u.outputs[0]))}</button>` : ''}</td>
-        <td data-l="Eingang"><select class="in" ${admin ? '' : 'disabled'} aria-label="Eingang">${lineOptions('inputs', u.input)}</select>
-          ${u.input && io.profiles?.length ? `<select class="prof" ${admin ? '' : 'disabled'} aria-label="Eingangsprofil" title="Eingangsprofil: Namen der Tasten und Regler, Rückmeldung">
-            <option value="">– ohne Profil –</option>${io.profiles.map((p) => `<option ${u.input.profile === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
-          <label class="small nowrap" title="Durchleitung: was am Eingang ankommt, geht unverändert zum Ausgang (z. B. ein zweites Pult davor)">
-            <input type="checkbox" class="pass" ${u.passthrough ? 'checked' : ''} ${admin ? '' : 'disabled'}> durchleiten</label></td></tr>
+        <td class="nowrap">${u.universe}${admin && io.universes.length > 1 && u.universe === io.universes.length ? ` <button class="unirm small" title="${t('Universe entfernen')}">✕</button>` : ''}</td>
+        <td data-l="${t('Name')}"><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="${t('Name')}"></td>
+        <td data-l="${t('Ausgang')}"><select class="out" ${admin ? '' : 'disabled'} aria-label="${t('Ausgang')}">${lineOptions('outputs', u.outputs[0])}</select>
+          ${netOut(u.outputs[0]) ? `<button class="ioNet small" title="${t('Netzwerk-Einstellungen (IP, Universe)')}" aria-expanded="${ioOpen === u.universe}">⚙ ${esc(netSummary(u.outputs[0]))}</button>` : ''}</td>
+        <td data-l="${t('Eingang')}"><select class="in" ${admin ? '' : 'disabled'} aria-label="${t('Eingang')}">${lineOptions('inputs', u.input)}</select>
+          ${u.input && io.profiles?.length ? `<select class="prof" ${admin ? '' : 'disabled'} aria-label="${t('Eingangsprofil')}" title="${t('Eingangsprofil: Namen der Tasten und Regler, Rückmeldung')}">
+            <option value="">${t('– ohne Profil –')}</option>${io.profiles.map((p) => `<option ${u.input.profile === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
+          <label class="small nowrap" title="${t('Durchleitung: was am Eingang ankommt, geht unverändert zum Ausgang (z. B. ein zweites Pult davor)')}">
+            <input type="checkbox" class="pass" ${u.passthrough ? 'checked' : ''} ${admin ? '' : 'disabled'}> ${t('durchleiten')}</label></td></tr>
         ${ioOpen === u.universe && netOut(u.outputs[0]) ? `<tr class="ioNetRow" data-u="${u.universe}"><td></td><td colspan="3">${netForm(u.outputs[0], admin)}</td></tr>` : ''}`).join('');
-      $('#ioInfo').textContent = io.plugins.length ? `${io.plugins.length} Plugins` : 'Keine Ein-/Ausgabe-Plugins gefunden.';
+      $('#ioInfo').textContent = io.plugins.length ? tn(io.plugins.length, '1 Plugin', '{n} Plugins') : t('Keine Ein-/Ausgabe-Plugins gefunden.');
       const eng = await api.call('engine.get');
       $('#gmChannel').value = eng.grandMasterChannelMode; $('#gmValue').value = eng.grandMasterValueMode;
       $('#gmChannel').disabled = $('#gmValue').disabled = !api.can('technician');
-    } catch (e) { if (e.code !== 'closed') banner('DMX & Eingänge: ' + e.message, 'bad'); }
+    } catch (e) { if (e.code !== 'closed') banner(t('DMX & Eingänge: {error}', { error: e.message }), 'bad'); }
   }
   $('#ioRows').addEventListener('change', async (e) => {
     const tr = e.target.closest('tr[data-u]'); if (!tr) return;
@@ -689,7 +692,7 @@ export function mountSetup(ctx) {
     if (k) {
       const v = e.target.value.trim();
       const val = k === 'multicast' ? v === '1' : ['outputUni', 'universe', 'priority', 'ucastPort'].includes(k) ? Number(v) : v;
-      if (k === 'outputIP' && v === '') { banner('Für Broadcast bitte die Broadcast-Adresse eintragen (z. B. 192.168.1.255).', 'bad'); return; }
+      if (k === 'outputIP' && v === '') { banner(t('Für Broadcast bitte die Broadcast-Adresse eintragen (z. B. 192.168.1.255).'), 'bad'); return; }
       try { await api.call('io.output.params.set', { universe, params: { [k]: val } }); } catch (err) { banner(err.message, 'bad'); }
       loadIo(); return;
     }

@@ -1,6 +1,7 @@
 // LightDeck Console – Einrichten › Shows: Zeitleiste mit Spuren (wie der Show-Manager von QLC+).
 // Szenen, Abläufe, Muster und Bewegungen starten zu festen Zeiten; QLC+ spielt die Show ab (Konzept 4.1).
 import { listTools, sortedFor } from './listsort.js';
+import { t, tn } from './i18n.js';
 // Neue Datei für LightDeck Console (Apache-2.0). API: show.get/create/set, function.start/stop.
 
 const SNAP = 500;   // ms
@@ -11,16 +12,15 @@ export function mountShows(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupShow');
   box.innerHTML = `<div class="row">
-      <label>Show <select data-sel aria-label="Show"></select></label>
-      <button type="button" data-new>＋ Neue Show</button>
-      <button type="button" data-sren title="Show umbenennen">✎ Umbenennen</button><button type="button" data-sdup title="Kopie der Show anlegen">⧉ Duplizieren</button><button type="button" data-sdel class="danger" title="Show löschen">🗑 Löschen</button>
+      <label>${t('Show')} <select data-sel aria-label="${t('Show')}"></select></label>
+      <button type="button" data-new>${t('＋ Neue Show')}</button>
+      <button type="button" data-sren title="${t('Show umbenennen')}">${t('✎ Umbenennen')}</button><button type="button" data-sdup title="${t('Kopie der Show anlegen')}">${t('⧉ Duplizieren')}</button><button type="button" data-sdel class="danger" title="${t('Show löschen')}">${t('🗑 Löschen')}</button>
       <span class="grow"></span>
-      <button type="button" data-play class="primary">▶ Abspielen</button><button type="button" data-stop>■ Stopp</button>
+      <button type="button" data-play class="primary">${t('▶ Abspielen')}</button><button type="button" data-stop>${t('■ Stopp')}</button>
       <b data-time class="showtime">0.0 s</b></div>
-    <p class="muted small">Funktionen auf Spuren legen: Spur wählen, unten „＋ Eintrag“. Balken ziehen verschiebt, am rechten Rand ziehen ändert die Länge.
-      Gespeichert wird sofort; abgespielt wird von QLC+ (auch über Layout-Knöpfe, Zeitpläne oder Tasten).</p>
-    <div class="row"><label>Zoom <select data-zoom><option value="10">weit</option><option value="25" selected>mittel</option><option value="60">nah</option></select></label>
-      <span class="grow"></span><button type="button" data-addtrack>＋ Spur</button></div>
+    <p class="muted small">${t('Funktionen auf Spuren legen: Spur wählen, unten „＋ Eintrag“. Balken ziehen verschiebt, am rechten Rand ziehen ändert die Länge.\n      Gespeichert wird sofort; abgespielt wird von QLC+ (auch über Layout-Knöpfe, Zeitpläne oder Tasten).')}</p>
+    <div class="row"><label>${t('Zoom')} <select data-zoom><option value="10">${t('weit')}</option><option value="25" selected>${t('mittel')}</option><option value="60">${t('nah')}</option></select></label>
+      <span class="grow"></span><button type="button" data-addtrack>${t('＋ Spur')}</button></div>
     <div class="timeline" data-tl></div>
     <div class="showedit" data-edit></div>`;
   let saving = 0;   // Speichern läuft: kein Neuladen dazwischen (sonst verschwindet ein eben angelegter Eintrag kurz)
@@ -34,27 +34,27 @@ export function mountShows(ctx) {
       const sel = box.querySelector('[data-sel]');
       const want = keepId ?? (show?.id ?? shows[0]?.id);
       const fresh = shows.some((f) => f.id === want) ? await api.call('show.get', { id: want }) : null;   // erst laden, dann Auswahl umstellen
-      sel.innerHTML = sortedFor('shows', shows).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || '<option value="">(noch keine Show)</option>';
+      sel.innerHTML = sortedFor('shows', shows).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">${t('(noch keine Show)')}</option>`;
       if ((saveTimer || saving) && show && fresh?.id === show.id) return;   // eigene Änderung unterwegs – nicht mit altem Stand überschreiben
       show = fresh;
       if (show && selTrack >= show.tracks.length) selTrack = 0;
       render(); follow();
       for (const b of box.querySelectorAll('[data-sren], [data-sdup], [data-sdel]')) b.disabled = !show;
-    } catch (e) { if (e.code !== 'closed') banner('Shows: ' + e.message, 'bad'); }
+    } catch (e) { if (e.code !== 'closed') banner(t('Shows: {error}', { error: e.message }), 'bad'); }
   }
   function render() {
     const tl = box.querySelector('[data-tl]');
-    if (!show) { tl.innerHTML = '<p class="muted">Noch keine Show – „＋ Neue Show“.</p>'; box.querySelector('[data-edit]').innerHTML = ''; return; }
+    if (!show) { tl.innerHTML = `<p class="muted">${t('Noch keine Show – „＋ Neue Show“.')}</p>`; box.querySelector('[data-edit]').innerHTML = ''; return; }
     const px = pxPerMs();
     const len = Math.max(60000, show.duration + 20000);
     const marks = [];
     const step = px * 1000 >= 40 ? 5000 : 10000;
-    for (let t = 0; t <= len; t += step) marks.push(`<span style="left:${t * px}px">${fmt(t)}</span>`);
+    for (let ms = 0; ms <= len; ms += step) marks.push(`<span style="left:${ms * px}px">${fmt(ms)}</span>`);
     tl.innerHTML = `<div class="tlinner" style="width:${len * px + 140}px">
       <div class="tlscale"><span class="tlhead"></span><div class="tlmarks">${marks.join('')}</div></div>
-      ${show.tracks.map((t, ti) => `<div class="tltrack ${ti === selTrack ? 'sel' : ''} ${t.mute ? 'mute' : ''}" data-t="${ti}">
-        <span class="tlhead">${esc(t.name)}${t.mute ? ' 🔇' : ''}</span>
-        <div class="tllane">${t.items.map((it, ii) => `<div class="tlitem ${it.type} ${selItem && selItem[0] === ti && selItem[1] === ii ? 'sel' : ''}" data-i="${ii}"
+      ${show.tracks.map((trk, ti) => `<div class="tltrack ${ti === selTrack ? 'sel' : ''} ${trk.mute ? 'mute' : ''}" data-t="${ti}">
+        <span class="tlhead">${esc(trk.name)}${trk.mute ? ' 🔇' : ''}</span>
+        <div class="tllane">${trk.items.map((it, ii) => `<div class="tlitem ${it.type} ${selItem && selItem[0] === ti && selItem[1] === ii ? 'sel' : ''}" data-i="${ii}"
           style="left:${it.start * px}px;width:${Math.max(8, it.duration * px)}px" title="${esc(it.name)} · ${fmt(it.start)} – ${fmt(it.start + it.duration)}">
           <span>${esc(it.name)}</span><i class="tlgrip"></i></div>`).join('')}</div></div>`).join('')}
       <div class="tlplay" data-playhead hidden></div></div>`;
@@ -62,19 +62,19 @@ export function mountShows(ctx) {
   }
   function renderEdit() {
     const ed = box.querySelector('[data-edit]');
-    const t = show.tracks[selTrack]; if (!t) { ed.innerHTML = ''; return; }
-    const it = selItem && selItem[0] === selTrack ? t.items[selItem[1]] : null;
+    const trk = show.tracks[selTrack]; if (!trk) { ed.innerHTML = ''; return; }
+    const it = selItem && selItem[0] === selTrack ? trk.items[selItem[1]] : null;
     const usable = fns.filter((f) => f.type !== 'Show' || f.id !== show.id);
-    ed.innerHTML = `<div class="row"><b>Spur</b> <input data-tname value="${esc(t.name)}" maxlength="60" aria-label="Name der Spur">
-        <label><input type="checkbox" data-tmute ${t.mute ? 'checked' : ''}> stumm</label>
-        <button type="button" data-tup title="Spur nach oben">▲</button><button type="button" data-tdown title="Spur nach unten">▼</button>
-        <span class="grow"></span><button type="button" data-additem class="primary">＋ Eintrag</button>
-        <button type="button" data-tdel class="danger" ${show.tracks.length < 2 ? 'disabled' : ''}>Spur löschen</button></div>
-      ${it ? `<div class="row"><b>Eintrag</b>
-        <select data-ifn aria-label="Funktion">${usable.map((f) => `<option value="${f.id}" ${f.id === it.function ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>
-        <label>Start (s) <input data-istart type="number" min="0" step="0.5" value="${it.start / 1000}" class="tiny"></label>
-        <label>Dauer (s) <input data-idur type="number" min="0.5" step="0.5" value="${it.duration / 1000}" class="tiny"></label>
-        <span class="grow"></span><button type="button" data-idel class="danger">Eintrag löschen</button></div>` : '<p class="muted small">Einen Balken antippen, um ihn zu bearbeiten.</p>'}`;
+    ed.innerHTML = `<div class="row"><b>${t('Spur')}</b> <input data-tname value="${esc(trk.name)}" maxlength="60" aria-label="${t('Name der Spur')}">
+        <label><input type="checkbox" data-tmute ${trk.mute ? 'checked' : ''}> ${t('stumm')}</label>
+        <button type="button" data-tup title="${t('Spur nach oben')}">▲</button><button type="button" data-tdown title="${t('Spur nach unten')}">▼</button>
+        <span class="grow"></span><button type="button" data-additem class="primary">${t('＋ Eintrag')}</button>
+        <button type="button" data-tdel class="danger" ${show.tracks.length < 2 ? 'disabled' : ''}>${t('Spur löschen')}</button></div>
+      ${it ? `<div class="row"><b>${t('Eintrag')}</b>
+        <select data-ifn aria-label="${t('Funktion')}">${usable.map((f) => `<option value="${f.id}" ${f.id === it.function ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>
+        <label>${t('Start (s)')} <input data-istart type="number" min="0" step="0.5" value="${it.start / 1000}" class="tiny"></label>
+        <label>${t('Dauer (s)')} <input data-idur type="number" min="0.5" step="0.5" value="${it.duration / 1000}" class="tiny"></label>
+        <span class="grow"></span><button type="button" data-idel class="danger">${t('Eintrag löschen')}</button></div>` : `<p class="muted small">${t('Einen Balken antippen, um ihn zu bearbeiten.')}</p>`}`;
   }
   function save() {
     clearTimeout(saveTimer);
@@ -82,7 +82,7 @@ export function mountShows(ctx) {
       saveTimer = null;
       saving++;
       try {
-        const r = await api.call('show.set', { id: show.id, tracks: show.tracks.map((t) => ({ name: t.name, mute: t.mute, items: t.items.map((i) => ({ function: i.function, start: i.start, duration: i.duration })) })) });
+        const r = await api.call('show.set', { id: show.id, tracks: show.tracks.map((trk) => ({ name: trk.name, mute: trk.mute, items: trk.items.map((i) => ({ function: i.function, start: i.start, duration: i.duration })) })) });
         show = r; render();
       } catch (e) { banner(e.message, 'bad'); load(show.id); }
       finally { saving--; }
@@ -114,55 +114,55 @@ export function mountShows(ctx) {
   box.querySelector('[data-sel]').addEventListener('change', (e) => { selItem = null; selTrack = 0; load(Number(e.target.value)); });
   box.querySelector('[data-zoom]').addEventListener('change', render);
   box.addEventListener('click', async (e) => {
-    const t = e.target;
+    const el = e.target;
     try {
-      if (t.matches('[data-new]')) {
-        const name = prompt('Name der neuen Show:', 'Show ' + (shows.length + 1)); if (!name) return;
+      if (el.matches('[data-new]')) {
+        const name = prompt(t('Name der neuen Show:'), t('Show {n}', { n: shows.length + 1 })); if (!name) return;
         const s = await api.call('show.create', { name: name.trim() }); selTrack = 0; selItem = null; await load(s.id); return;
       }
       if (!show) return;
       // immer die Show, die in der Auswahl steht (nach Duplizieren zeigt sie die Kopie schon, bevor deren Daten geladen sind)
       const curId = Number(box.querySelector('[data-sel]').value) || show.id;
-      const nm = fns.find((f) => f.id === curId)?.name || 'Show';
-      if (t.matches('[data-sren]')) {
-        const n = prompt('Neuer Name der Show:', nm); if (!n?.trim() || n.trim() === nm) return;
+      const nm = fns.find((f) => f.id === curId)?.name || t('Show');
+      if (el.matches('[data-sren]')) {
+        const n = prompt(t('Neuer Name der Show:'), nm); if (!n?.trim() || n.trim() === nm) return;
         await api.call('function.rename', { id: curId, name: n.trim() }); await load(curId); return;
       }
-      if (t.matches('[data-sdup]')) { const c = await api.call('function.duplicate', { id: curId }); selTrack = 0; selItem = null; await load(c.id); return; }
-      if (t.matches('[data-sdel]')) {
-        if (!confirm(`Show „${nm}“ löschen? (Rückgängig über ☰)`)) return;
+      if (el.matches('[data-sdup]')) { const c = await api.call('function.duplicate', { id: curId }); selTrack = 0; selItem = null; await load(c.id); return; }
+      if (el.matches('[data-sdel]')) {
+        if (!confirm(t('Show „{name}“ löschen? (Rückgängig über ☰)', { name: nm }))) return;
         const id = curId; show = null; selTrack = 0; selItem = null;
         await api.call('function.delete', { id }); await load(); return;
       }
-      if (t.matches('[data-play]')) { await api.call('function.start', { id: show.id }); return; }
-      if (t.matches('[data-stop]')) { await api.call('function.stop', { id: show.id }); return; }
-      if (t.matches('[data-addtrack]')) { show.tracks.push({ name: `Spur ${show.tracks.length + 1}`, mute: false, items: [] }); selTrack = show.tracks.length - 1; selItem = null; render(); save(); return; }
+      if (el.matches('[data-play]')) { await api.call('function.start', { id: show.id }); return; }
+      if (el.matches('[data-stop]')) { await api.call('function.stop', { id: show.id }); return; }
+      if (el.matches('[data-addtrack]')) { show.tracks.push({ name: t('Spur {n}', { n: show.tracks.length + 1 }), mute: false, items: [] }); selTrack = show.tracks.length - 1; selItem = null; render(); save(); return; }
       const tr = show.tracks[selTrack];
-      if (t.matches('[data-additem]')) {
+      if (el.matches('[data-additem]')) {
         const end = tr.items.reduce((m, i) => Math.max(m, i.start + i.duration), 0);
         const first = fns.find((f) => f.type === 'Scene') || fns.find((f) => f.id !== show.id);
-        if (!first) { banner('Erst eine Szene oder andere Funktion anlegen.', 'bad'); return; }
+        if (!first) { banner(t('Erst eine Szene oder andere Funktion anlegen.'), 'bad'); return; }
         tr.items.push({ function: first.id, name: first.name, type: first.type, start: end, duration: 5000 });
         selItem = [selTrack, tr.items.length - 1]; render(); save(); return;
       }
-      if (t.matches('[data-idel]') && selItem) { tr.items.splice(selItem[1], 1); selItem = null; render(); save(); return; }
-      if (t.matches('[data-tdel]')) { if (!confirm(`Spur „${tr.name}“ mit ${tr.items.length} Einträgen löschen?`)) return; show.tracks.splice(selTrack, 1); selTrack = 0; selItem = null; render(); save(); return; }
-      if (t.matches('[data-tup], [data-tdown]')) {
-        const j = selTrack + (t.matches('[data-tup]') ? -1 : 1); if (j < 0 || j >= show.tracks.length) return;
+      if (el.matches('[data-idel]') && selItem) { tr.items.splice(selItem[1], 1); selItem = null; render(); save(); return; }
+      if (el.matches('[data-tdel]')) { if (!confirm(tn(tr.items.length, 'Spur „{name}“ mit 1 Eintrag löschen?', 'Spur „{name}“ mit {n} Einträgen löschen?', { name: tr.name }))) return; show.tracks.splice(selTrack, 1); selTrack = 0; selItem = null; render(); save(); return; }
+      if (el.matches('[data-tup], [data-tdown]')) {
+        const j = selTrack + (el.matches('[data-tup]') ? -1 : 1); if (j < 0 || j >= show.tracks.length) return;
         [show.tracks[selTrack], show.tracks[j]] = [show.tracks[j], show.tracks[selTrack]]; selTrack = j; selItem = null; render(); save(); return;
       }
-      const row = t.closest('.tltrack');
-      if (row && !t.closest('.tlitem')) { selTrack = Number(row.dataset.t); selItem = null; render(); }
+      const row = el.closest('.tltrack');
+      if (row && !el.closest('.tlitem')) { selTrack = Number(row.dataset.t); selItem = null; render(); }
     } catch (err) { banner(err.message, 'bad'); }
   });
   box.addEventListener('change', (e) => {
-    const t = e.target; if (!show) return;
+    const el = e.target; if (!show) return;
     const tr = show.tracks[selTrack]; const it = selItem ? tr?.items[selItem[1]] : null;
-    if (t.matches('[data-tname]')) tr.name = t.value.trim() || tr.name;
-    else if (t.matches('[data-tmute]')) tr.mute = t.checked;
-    else if (t.matches('[data-ifn]') && it) { const f = fns.find((x) => x.id === Number(t.value)); Object.assign(it, { function: f.id, name: f.name, type: f.type }); }
-    else if (t.matches('[data-istart]') && it) it.start = Math.max(0, Math.round(Number(t.value) * 1000));
-    else if (t.matches('[data-idur]') && it) it.duration = Math.max(SNAP, Math.round(Number(t.value) * 1000));
+    if (el.matches('[data-tname]')) tr.name = el.value.trim() || tr.name;
+    else if (el.matches('[data-tmute]')) tr.mute = el.checked;
+    else if (el.matches('[data-ifn]') && it) { const f = fns.find((x) => x.id === Number(el.value)); Object.assign(it, { function: f.id, name: f.name, type: f.type }); }
+    else if (el.matches('[data-istart]') && it) it.start = Math.max(0, Math.round(Number(el.value) * 1000));
+    else if (el.matches('[data-idur]') && it) it.duration = Math.max(SNAP, Math.round(Number(el.value) * 1000));
     else return;
     render(); save();
   });

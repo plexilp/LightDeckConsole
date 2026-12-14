@@ -4,36 +4,36 @@
 // auch ohne offenen Browser (lightdeck/server/ldcapi_input.cpp). „Lernen“ über das Ereignis input.value.
 // Numpad: ein gewähltes Eingabegerät übernimmt der Server exklusiv (keypad.get/set, ldcapi_keypad.cpp) – seine Tasten kommen als
 // Universe 0, Kanal = Linux-Tastencode, und schreiben nirgends mehr hinein.
+import { t, tn } from './i18n.js';
 
 export const INPUT_ACTIONS = {
-  toggle: { label: 'Taste: an/aus umschalten', fn: true },
-  flash: { label: 'Taste: an, solange gedrückt', fn: true },
-  fader: { label: 'Regler: Helligkeit einer Funktion', fn: true },
-  'cue.go': { label: 'Ablauf: Weiter', fn: 'cue' },
-  'cue.back': { label: 'Ablauf: Zurück', fn: 'cue' },
-  'cue.stop': { label: 'Ablauf: Stopp', fn: 'cue' },
-  master: { label: 'Regler: Master', fn: false },
-  blackout: { label: 'Taste: Blackout an/aus', fn: false },
-  stopAll: { label: 'Taste: alles aus', fn: false },
+  toggle: { label: t('Taste: an/aus umschalten'), fn: true },
+  flash: { label: t('Taste: an, solange gedrückt'), fn: true },
+  fader: { label: t('Regler: Helligkeit einer Funktion'), fn: true },
+  'cue.go': { label: t('Ablauf: Weiter'), fn: 'cue' },
+  'cue.back': { label: t('Ablauf: Zurück'), fn: 'cue' },
+  'cue.stop': { label: t('Ablauf: Stopp'), fn: 'cue' },
+  master: { label: t('Regler: Master'), fn: false },
+  blackout: { label: t('Taste: Blackout an/aus'), fn: false },
+  stopAll: { label: t('Taste: alles aus'), fn: false },
 };
 
 /** Linux-Tastencodes (Ziffernblock und ein paar übliche Tasten) → Beschriftung */
-export const KEY_NAMES = { 71: '7', 72: '8', 73: '9', 74: '−', 75: '4', 76: '5', 77: '6', 78: '+', 79: '1', 80: '2', 81: '3', 82: '0', 83: ', (Komma)',
-  96: 'Enter', 98: '/', 55: '*', 69: 'Num', 14: '⌫', 15: 'Tab', 117: '=', 121: ',', 28: 'Enter (groß)', 1: 'Esc', 57: 'Leertaste',
-  103: '↑', 108: '↓', 105: '←', 106: '→', 102: 'Pos1', 107: 'Ende', 104: 'Bild ↑', 109: 'Bild ↓', 110: 'Einfg', 111: 'Entf' };
-export const keyName = (code) => KEY_NAMES[code] || `Taste ${code}`;
+export const KEY_NAMES = { 71: '7', 72: '8', 73: '9', 74: '−', 75: '4', 76: '5', 77: '6', 78: '+', 79: '1', 80: '2', 81: '3', 82: '0', 83: t(', (Komma)'),
+  96: 'Enter', 98: '/', 55: '*', 69: 'Num', 14: '⌫', 15: 'Tab', 117: '=', 121: ',', 28: t('Enter (groß)'), 1: 'Esc', 57: t('Leertaste'),
+  103: '↑', 108: '↓', 105: '←', 106: '→', 102: t('Pos1'), 107: t('Ende'), 104: t('Bild ↑'), 109: t('Bild ↓'), 110: t('Einfg'), 111: t('Entf') };
+export const keyName = (code) => KEY_NAMES[code] || t('Taste {code}', { code });
 const DIGITS = [79, 80, 81, 75, 76, 77, 71, 72, 73];   // 1 … 9
 
 /** @param {{api, $, esc, banner}} ctx */
 export function mountInputs(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#ioInputs');
-  box.innerHTML = `<h3>Tasten &amp; Regler <small class="muted">(MIDI-Controller, OSC, Taster)</small></h3>
-    <p class="muted small">Oben bei „Eingang“ das Gerät wählen. Dann „＋ Zuordnung“ und am Gerät eine Taste drücken oder einen Regler bewegen –
-      LightDeck erkennt sie. Die Zuordnungen werden mit dem Projekt gespeichert und wirken auch, wenn kein Browser offen ist.</p>
+  box.innerHTML = `<h3>${t('Tasten &amp; Regler')} <small class="muted">${t('(MIDI-Controller, OSC, Taster)')}</small></h3>
+    <p class="muted small">${t('Oben bei „Eingang“ das Gerät wählen. Dann „＋ Zuordnung“ und am Gerät eine Taste drücken oder einen Regler bewegen –\n      LightDeck erkennt sie. Die Zuordnungen werden mit dem Projekt gespeichert und wirken auch, wenn kein Browser offen ist.')}</p>
     <div class="kpcard" data-kp hidden></div>
-    <table class="fxtable inmap"><thead><tr><th>Eingang</th><th>macht</th><th>Funktion</th><th></th></tr></thead><tbody data-rows></tbody></table>
-    <div class="row"><button type="button" data-learn class="primary">＋ Zuordnung</button><span class="grow"></span><span class="muted small" data-state></span></div>`;
+    <table class="fxtable inmap"><thead><tr><th>${t('Eingang')}</th><th>${t('macht')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
+    <div class="row"><button type="button" data-learn class="primary">${t('＋ Zuordnung')}</button><span class="grow"></span><span class="muted small" data-state></span></div>`;
   const rows = box.querySelector('[data-rows]');
   let map = [], fns = [], learning = false, names = {};
   const leds = new Map();   // "U:K" → zuletzt gemeldete Rückmeldung (bleibt beim Neuzeichnen erhalten)   // names: "U:K" → Name aus dem Eingangsprofil
@@ -46,16 +46,15 @@ export function mountInputs(ctx) {
     kpBox.hidden = false;
     const devs = [...kp.devices].sort((x, y) => Number(y.keypad && !y.letters) - Number(x.keypad && !x.letters));
     const known = !kp.selected || devs.some((d) => d.id === kp.selected);
-    const state = kp.active ? `<span class="ok">✓ aktiv: „${esc(kp.name)}“ – Tasten wirken nur noch hier</span>`
-      : kp.selected ? `<span class="bad">✕ ${esc(kp.error || 'nicht verbunden')}</span>` : '<span class="muted">aus – das Numpad tippt wie eine normale Tastatur</span>';
-    kpBox.innerHTML = `<h4>⌨ Numpad nur für LightDeck</h4>
-      <p class="muted small">Das gewählte Gerät gehört dann ganz LightDeck: Seine Tasten schreiben nirgends mehr hinein (auch nicht am Bildschirm des Pi)
-        und lassen sich unten wie Tasten eines Controllers belegen. Steckt es nicht, übernimmt LightDeck es beim Einstecken.</p>
-      <div class="row"><select data-kpdev aria-label="Numpad wählen"><option value="">– kein Numpad –</option>
-        ${devs.map((d) => `<option value="${esc(d.id)}" ${d.id === kp.selected ? 'selected' : ''}>${esc(d.name)}${d.keypad && !d.letters ? ' (Ziffernblock)' : d.letters ? ' (Tastatur mit Buchstaben!)' : ''}</option>`).join('')}
-        ${known ? '' : `<option value="${esc(kp.selected)}" selected>${esc(kp.selected.replace(/^name:/, '').replace(/\|$/, ''))} (nicht angeschlossen)</option>`}</select>
-        <button type="button" data-kprefresh title="Liste neu einlesen">⟳</button>
-        <button type="button" data-kpdefault title="Vorschlag: Enter = Ablauf weiter, − = zurück, 0 = alles aus, Komma = Blackout, 1–9 = Szenen an/aus">Vorbelegung</button></div>
+    const state = kp.active ? `<span class="ok">${t('✓ aktiv: „{name}“ – Tasten wirken nur noch hier', { name: esc(kp.name) })}</span>`
+      : kp.selected ? `<span class="bad">✕ ${esc(kp.error || t('nicht verbunden'))}</span>` : `<span class="muted">${t('aus – das Numpad tippt wie eine normale Tastatur')}</span>`;
+    kpBox.innerHTML = `<h4>${t('⌨ Numpad nur für LightDeck')}</h4>
+      <p class="muted small">${t('Das gewählte Gerät gehört dann ganz LightDeck: Seine Tasten schreiben nirgends mehr hinein (auch nicht am Bildschirm des Pi)\n        und lassen sich unten wie Tasten eines Controllers belegen. Steckt es nicht, übernimmt LightDeck es beim Einstecken.')}</p>
+      <div class="row"><select data-kpdev aria-label="${t('Numpad wählen')}"><option value="">${t('– kein Numpad –')}</option>
+        ${devs.map((d) => `<option value="${esc(d.id)}" ${d.id === kp.selected ? 'selected' : ''}>${esc(d.name)}${d.keypad && !d.letters ? t(' (Ziffernblock)') : d.letters ? t(' (Tastatur mit Buchstaben!)') : ''}</option>`).join('')}
+        ${known ? '' : `<option value="${esc(kp.selected)}" selected>${t('{name} (nicht angeschlossen)', { name: esc(kp.selected.replace(/^name:/, '').replace(/\|$/, '')) })}</option>`}</select>
+        <button type="button" data-kprefresh title="${t('Liste neu einlesen')}">⟳</button>
+        <button type="button" data-kpdefault title="${t('Vorschlag: Enter = Ablauf weiter, − = zurück, 0 = alles aus, Komma = Blackout, 1–9 = Szenen an/aus')}">${t('Vorbelegung')}</button></div>
       <p class="small" data-kpstate>${state}</p>`;
   }
   async function loadKp() {
@@ -65,7 +64,7 @@ export function mountInputs(ctx) {
   kpBox.addEventListener('change', async (e) => {
     if (!e.target.matches('[data-kpdev]')) return;
     const id = e.target.value, d = kp?.devices.find((x) => x.id === id);
-    if (d?.letters && !confirm(`„${d.name}“ hat Buchstaben-Tasten – ist das wirklich das Numpad? Diese Tastatur tippt danach nirgends mehr, bis du hier „kein Numpad“ wählst.`)) { renderKp(); return; }
+    if (d?.letters && !confirm(t('„{name}“ hat Buchstaben-Tasten – ist das wirklich das Numpad? Diese Tastatur tippt danach nirgends mehr, bis du hier „kein Numpad“ wählst.', { name: d.name }))) { renderKp(); return; }
     try { kp = await api.call('keypad.set', { device: id }); renderKp(); } catch (err) { banner(err.message, 'bad'); renderKp(); }
   });
   kpBox.addEventListener('click', async (e) => {
@@ -84,7 +83,7 @@ export function mountInputs(ctx) {
       map.push(fn === undefined ? { universe: 0, channel: ch, action } : { universe: 0, channel: ch, action, function: fn }); n++;
     }
     render(); save();
-    banner(n ? `${n} Numpad-Tasten belegt – unten anpassen.` : 'Alle vorgeschlagenen Tasten sind schon belegt.');
+    banner(n ? tn(n, '1 Numpad-Taste belegt – unten anpassen.', '{n} Numpad-Tasten belegt – unten anpassen.') : t('Alle vorgeschlagenen Tasten sind schon belegt.'));
   });
   api.on('keypad.state', (d) => { if (kp) { kp = { ...kp, ...d }; renderKp(); } });
 
@@ -94,13 +93,13 @@ export function mountInputs(ctx) {
     rows.innerHTML = map.map((m, i) => {
       const a = INPUT_ACTIONS[m.action] || INPUT_ACTIONS.toggle;
       return `<tr data-i="${i}" data-key="${m.universe}:${m.channel}">
-        <td class="nowrap">${m.universe === 0 ? `<b class="kpkey">⌨ ${esc(keyName(m.channel))}</b> <small class="muted">Numpad</small> <span class="inval muted small"></span>` : `U <input class="tiny" type="number" min="1" max="64" data-k="universe" value="${m.universe}" aria-label="Universe">
-          Kanal <input class="tiny" type="number" min="1" max="512" data-k="channel" value="${m.channel}" aria-label="Kanal">
-          <span class="led ${leds.get(`${m.universe}:${m.channel}`) > 0 ? 'on' : ''}" title="Rückmeldung ans Gerät"></span> <span class="inval muted small"></span>${nameOf(m.universe, m.channel) ? `<br><small class="muted">${esc(nameOf(m.universe, m.channel))}</small>` : ''}`}</td>
-        <td><select data-k="action" aria-label="Aktion">${Object.entries(INPUT_ACTIONS).map(([k, v]) => `<option value="${k}" ${k === m.action ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
-        <td>${a.fn ? `<select data-k="function" aria-label="Funktion">${fnOpts(a.fn, m.function)}</select>` : '<span class="muted">–</span>'}</td>
-        <td class="nowrap"><button type="button" data-test title="ausprobieren (wie Taste drücken)">▶</button><button type="button" data-del class="danger" title="Zuordnung löschen">✕</button></td></tr>`;
-    }).join('') || '<tr><td colspan="4" class="muted">Noch keine Zuordnungen.</td></tr>';
+        <td class="nowrap">${m.universe === 0 ? `<b class="kpkey">⌨ ${esc(keyName(m.channel))}</b> <small class="muted">${t('Numpad')}</small> <span class="inval muted small"></span>` : `U <input class="tiny" type="number" min="1" max="64" data-k="universe" value="${m.universe}" aria-label="Universe">
+          ${t('Kanal')} <input class="tiny" type="number" min="1" max="512" data-k="channel" value="${m.channel}" aria-label="${t('Kanal')}">
+          <span class="led ${leds.get(`${m.universe}:${m.channel}`) > 0 ? 'on' : ''}" title="${t('Rückmeldung ans Gerät')}"></span> <span class="inval muted small"></span>${nameOf(m.universe, m.channel) ? `<br><small class="muted">${esc(nameOf(m.universe, m.channel))}</small>` : ''}`}</td>
+        <td><select data-k="action" aria-label="${t('Aktion')}">${Object.entries(INPUT_ACTIONS).map(([k, v]) => `<option value="${k}" ${k === m.action ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
+        <td>${a.fn ? `<select data-k="function" aria-label="${t('Funktion')}">${fnOpts(a.fn, m.function)}</select>` : '<span class="muted">–</span>'}</td>
+        <td class="nowrap"><button type="button" data-test title="${t('ausprobieren (wie Taste drücken)')}">▶</button><button type="button" data-del class="danger" title="${t('Zuordnung löschen')}">✕</button></td></tr>`;
+    }).join('') || `<tr><td colspan="4" class="muted">${t('Noch keine Zuordnungen.')}</td></tr>`;
   }
   async function load() {
     try {
@@ -111,30 +110,31 @@ export function mountInputs(ctx) {
       await api.subscribe(['input']);
       render();
       loadKp();
-    } catch (e) { if (e.code !== 'closed') banner('Tasten & Regler: ' + e.message, 'bad'); }
+    } catch (e) { if (e.code !== 'closed') banner(t('Tasten & Regler: {error}', { error: e.message }), 'bad'); }
   }
   async function save() {
     try { await api.call('project.extra.set', { key: 'inputs', value: map.length ? map : null }); } catch (e) { banner(e.message, 'bad'); }
   }
-  function stopLearning() { learning = false; box.querySelector('[data-state]').textContent = ''; box.querySelector('[data-learn]').textContent = '＋ Zuordnung'; }
+  function stopLearning() { learning = false; box.querySelector('[data-state]').textContent = ''; box.querySelector('[data-learn]').textContent = t('＋ Zuordnung'); }
 
   box.querySelector('[data-learn]').onclick = () => {
     if (learning) { stopLearning(); return; }
     learning = true;
-    box.querySelector('[data-learn]').textContent = 'Abbrechen';
-    box.querySelector('[data-state]').textContent = 'Jetzt am Gerät eine Taste drücken oder einen Regler bewegen …';
+    box.querySelector('[data-learn]').textContent = t('Abbrechen');
+    box.querySelector('[data-state]').textContent = t('Jetzt am Gerät eine Taste drücken oder einen Regler bewegen …');
   };
   api.on('input.value', (d) => {
     if (box.closest('.sub')?.hidden) return;
-    if (learning) box.querySelector('[data-state]').textContent = d.universe === 0 ? `erkannt: Numpad-Taste ${keyName(d.channel)}`
-      : `erkannt: Universe ${d.universe}, Kanal ${d.channel}${nameOf(d.universe, d.channel) ? ' (' + nameOf(d.universe, d.channel) + ')' : ''}`;
+    if (learning) box.querySelector('[data-state]').textContent = d.universe === 0 ? t('erkannt: Numpad-Taste {key}', { key: keyName(d.channel) })
+      : nameOf(d.universe, d.channel) ? t('erkannt: Universe {universe}, Kanal {channel} ({name})', { universe: d.universe, channel: d.channel, name: nameOf(d.universe, d.channel) })
+        : t('erkannt: Universe {universe}, Kanal {channel}', { universe: d.universe, channel: d.channel });
     for (const tr of rows.querySelectorAll(`tr[data-key="${d.universe}:${d.channel}"]`)) {
       tr.querySelector('.inval').textContent = d.value; tr.classList.add('hit'); clearTimeout(tr._t); tr._t = setTimeout(() => tr.classList.remove('hit'), 400);
     }
     if (!learning || (d.universe === 0 && d.value === 0)) return;   // Numpad: auf das Drücken warten, nicht das Loslassen
     stopLearning();
     const known = map.find((m) => m.universe === d.universe && m.channel === d.channel);
-    if (known) { banner(d.universe === 0 ? `Numpad-Taste ${keyName(d.channel)} ist schon zugeordnet.` : `Universe ${d.universe}, Kanal ${d.channel} ist schon zugeordnet.`, 'bad'); return; }
+    if (known) { banner(d.universe === 0 ? t('Numpad-Taste {key} ist schon zugeordnet.', { key: keyName(d.channel) }) : t('Universe {universe}, Kanal {channel} ist schon zugeordnet.', { universe: d.universe, channel: d.channel }), 'bad'); return; }
     // Regler vermuten, wenn der erste Wert zwischen 0 und voll liegt (Numpad: immer Taste)
     const fader = d.universe !== 0 && d.value > 0 && d.value < 127;
     map.push({ universe: d.universe, channel: d.channel, action: fader ? 'fader' : 'toggle', function: fns[0]?.id ?? 0 });

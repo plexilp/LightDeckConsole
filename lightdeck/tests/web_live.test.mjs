@@ -110,7 +110,7 @@ const clickRetry = async (sel, tries = 5) => {
 // in einem Schritt suchen und setzen (zeichnet die Seite dazwischen neu, ginge die Eingabe sonst ins Leere)
 const setVal = async (sel, v) => { const ok = await page.evaluate((x, val) => { const e = document.querySelector(x); if (!e) return false; e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; }, sel, v); if (!ok) throw new Error('nicht gefunden: ' + sel); };
 const errors = [];
-page.on('pageerror', (e) => errors.push(e.message));
+page.on('pageerror', (e) => { errors.push(e.message); console.log('    JS-Fehler im Browser: ' + (e.stack || e.message).split('\n').slice(0, 4).join(' | ')); });
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
 
 await step('Gast: Seite lädt, verbunden, nur ansehen', async () => {

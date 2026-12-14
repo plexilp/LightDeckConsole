@@ -3,9 +3,10 @@
 // die Live-Ansicht (engine.override.set) übernimmt der Schritt-Editor. Kanalwerte aus der Farbe mit colorValues (DMX Simulator).
 import { colorValues } from '../sim/functions.js';
 import { recentColors, rememberColor } from './colorpop.js';
+import { t, tn } from './i18n.js';
 
-const COLORS = [['#ff0000', 'Rot'], ['#ff7a00', 'Orange'], ['#ffd400', 'Gelb'], ['#00d000', 'Grün'], ['#00e5ff', 'Cyan'],
-  ['#0040ff', 'Blau'], ['#8a2be2', 'Violett'], ['#ff00c8', 'Magenta'], ['#ffc985', 'Warmweiß'], ['#ffffff', 'Weiß']];
+const COLORS = [['#ff0000', t('Rot')], ['#ff7a00', t('Orange')], ['#ffd400', t('Gelb')], ['#00d000', t('Grün')], ['#00e5ff', t('Cyan')],
+  ['#0040ff', t('Blau')], ['#8a2be2', t('Violett')], ['#ff00c8', t('Magenta')], ['#ffc985', t('Warmweiß')], ['#ffffff', t('Weiß')]];
 
 /** Shutter-Werte einer Lampe: offen, zu, Strobe (k = 0 … 1 langsam → schnell) */
 export function shutterValue(f, mode, k = 0.5) {
@@ -75,31 +76,31 @@ export function mountSeqLight(ctx, host, hooks) {
     for (const id of [...sel]) if (!fx.some((f) => f.qlcId === id)) sel.delete(id);
     const groups = (st.show.groups || []).map((g) => ({ ...g, fx: fx.filter((f) => g.fixtures.includes(f.id)) })).filter((g) => g.fx.length);
     const gOn = (g) => g.fx.every((f) => sel.has(f.qlcId));
-    const t = targets(s);
-    const has = (role) => t.some((f) => f.channels.some((c) => c.role === role));
+    const tg = targets(s);
+    const has = (role) => tg.some((f) => f.channels.some((c) => c.role === role));
     const recent = recentColors().filter((c) => !COLORS.some(([x]) => x === c)).slice(0, 6);
-    host.innerHTML = `<h4>Licht von ${esc(hooks.label())} <small class="muted">– Änderungen landen sofort im Schritt</small></h4>
-      <div class="sqgroups row wrap"><span class="muted small">Gruppen:</span>
-        <button type="button" data-sall class="${fx.length && fx.every((f) => sel.has(f.qlcId)) ? 'on' : ''}">Alle Lampen</button>
+    host.innerHTML = `<h4>${t('Licht von {step}', { step: esc(hooks.label()) })} <small class="muted">${t('– Änderungen landen sofort im Schritt')}</small></h4>
+      <div class="sqgroups row wrap"><span class="muted small">${t('Gruppen:')}</span>
+        <button type="button" data-sall class="${fx.length && fx.every((f) => sel.has(f.qlcId)) ? 'on' : ''}">${t('Alle Lampen')}</button>
         ${groups.map((g) => `<button type="button" data-sg="${esc(g.id)}" class="${gOn(g) ? 'on' : ''}">${esc(g.name)}</button>`).join('')}
-        <button type="button" data-snone ${sel.size ? '' : 'disabled'}>keine</button></div>
-      <div class="sqfx">${fx.map((f) => { const c = stepColor(f, valsOf(s, f.qlcId)); const chg = changed(s, f); return `<button type="button" data-sf="${f.qlcId}" class="sqchip ${sel.has(f.qlcId) ? 'on' : ''} ${chg ? 'chg' : ''}" title="${esc(f.name)}${chg ? ' – ändert sich gegenüber dem vorigen Schritt' : ''} – antippen zum Wählen">
+        <button type="button" data-snone ${sel.size ? '' : 'disabled'}>${t('keine')}</button></div>
+      <div class="sqfx">${fx.map((f) => { const c = stepColor(f, valsOf(s, f.qlcId)); const chg = changed(s, f); return `<button type="button" data-sf="${f.qlcId}" class="sqchip ${sel.has(f.qlcId) ? 'on' : ''} ${chg ? 'chg' : ''}" title="${chg ? t('{name} – ändert sich gegenüber dem vorigen Schritt – antippen zum Wählen', { name: esc(f.name) }) : t('{name} – antippen zum Wählen', { name: esc(f.name) })}">
           <i class="sqsw ${c.on ? '' : 'off'}" style="--c:${c.css}"></i>${esc(f.name)}</button>`; }).join('')}</div>
-      <div class="sqctl" ${t.length ? '' : 'data-off'}>
-        <p class="small muted">${t.length ? `${t.length} Lampe${t.length === 1 ? '' : 'n'} gewählt` : 'Oben Gruppen oder Lampen wählen, dann Farbe, Helligkeit oder Shutter setzen.'}</p>
-        <div class="sqcolors">${COLORS.map(([c, n]) => `<button type="button" data-sc="${c}" title="${n}" style="--c:${c}" class="${c === color ? 'on' : ''}" ${t.length ? '' : 'disabled'}></button>`).join('')}
-          ${recent.map((c) => `<button type="button" data-sc="${c}" title="zuletzt benutzt" style="--c:${c}" class="recent ${c === color ? 'on' : ''}" ${t.length ? '' : 'disabled'}></button>`).join('')}
-          <label class="custom" title="eigene Farbe"><input type="color" data-scustom value="${color}" ${t.length ? '' : 'disabled'}></label></div>
-        <label class="sqrange">Helligkeit <input type="range" min="0" max="255" value="${level}" data-slevel ${t.length ? '' : 'disabled'}><b>${Math.round(level / 2.55)} %</b></label>
+      <div class="sqctl" ${tg.length ? '' : 'data-off'}>
+        <p class="small muted">${tg.length ? tn(tg.length, '1 Lampe gewählt', '{n} Lampen gewählt') : t('Oben Gruppen oder Lampen wählen, dann Farbe, Helligkeit oder Shutter setzen.')}</p>
+        <div class="sqcolors">${COLORS.map(([c, n]) => `<button type="button" data-sc="${c}" title="${n}" style="--c:${c}" class="${c === color ? 'on' : ''}" ${tg.length ? '' : 'disabled'}></button>`).join('')}
+          ${recent.map((c) => `<button type="button" data-sc="${c}" title="${t('zuletzt benutzt')}" style="--c:${c}" class="recent ${c === color ? 'on' : ''}" ${tg.length ? '' : 'disabled'}></button>`).join('')}
+          <label class="custom" title="${t('eigene Farbe')}"><input type="color" data-scustom value="${color}" ${tg.length ? '' : 'disabled'}></label></div>
+        <label class="sqrange">${t('Helligkeit')} <input type="range" min="0" max="255" value="${level}" data-slevel ${tg.length ? '' : 'disabled'}><b>${Math.round(level / 2.55)} %</b></label>
         <div class="row wrap">
-          <button type="button" data-soff ${t.length ? '' : 'disabled'} title="Gewählte Lampen in diesem Schritt ganz aus">Aus</button>
+          <button type="button" data-soff ${tg.length ? '' : 'disabled'} title="${t('Gewählte Lampen in diesem Schritt ganz aus')}">${t('Aus')}</button>
           ${has('strobe') ? `<span class="muted small">Shutter:</span>
-            <button type="button" data-sshut="open" ${t.length ? '' : 'disabled'}>offen</button>
-            <button type="button" data-sshut="closed" ${t.length ? '' : 'disabled'}>zu</button>
-            <label class="sqrange">Strobe <input type="range" min="0" max="100" value="${Math.round(strobeK * 100)}" data-sstrobe ${t.length ? '' : 'disabled'}></label>` : ''}
+            <button type="button" data-sshut="open" ${tg.length ? '' : 'disabled'}>${t('offen')}</button>
+            <button type="button" data-sshut="closed" ${tg.length ? '' : 'disabled'}>${t('zu')}</button>
+            <label class="sqrange">Strobe <input type="range" min="0" max="100" value="${Math.round(strobeK * 100)}" data-sstrobe ${tg.length ? '' : 'disabled'}></label>` : ''}
         </div>
-        ${has('pan') || has('tilt') ? `<div class="row wrap">${has('pan') ? `<label class="sqrange">Pan <input type="range" min="0" max="255" data-span value="${avg(s, t, 'pan')}"></label>` : ''}
-          ${has('tilt') ? `<label class="sqrange">Tilt <input type="range" min="0" max="255" data-stilt value="${avg(s, t, 'tilt')}"></label>` : ''}</div>` : ''}
+        ${has('pan') || has('tilt') ? `<div class="row wrap">${has('pan') ? `<label class="sqrange">Pan <input type="range" min="0" max="255" data-span value="${avg(s, tg, 'pan')}"></label>` : ''}
+          ${has('tilt') ? `<label class="sqrange">Tilt <input type="range" min="0" max="255" data-stilt value="${avg(s, tg, 'tilt')}"></label>` : ''}</div>` : ''}
       </div>`;
   }
   function avg(s, t, role) {

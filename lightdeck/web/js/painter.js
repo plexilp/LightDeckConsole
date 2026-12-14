@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: matrix.custom.list/store/delete.
 // Zellen: Farbe als Zahl 0xRRGGBB, -1 = „Musterfarbe“ (später im RGB-Muster wählbar), 0 = aus.
 // Der Server macht daraus ein RGB-Skript für QLC+ – es erscheint danach wie jedes andere Muster in der Auswahl.
+import { t } from './i18n.js';
 
 const BRUSHES = ['#ff0000', '#ff8000', '#ffe600', '#00d000', '#00e5ff', '#0040ff', '#c000ff', '#ff00c8', '#ffffff'];
 const MAX_FRAMES = 200;
@@ -9,8 +10,8 @@ const hex = (n) => '#' + n.toString(16).padStart(6, '0');
 const num = (h) => parseInt(String(h).slice(1), 16) || 0;
 
 // ---------------------------------------------------------------- Baukasten: Bilder aus Bausteinen erzeugen
-export const MOVES = [['lr', 'Lauf links → rechts'], ['rl', 'Lauf rechts → links'], ['pp', 'Hin und her'], ['out', 'Mitte → außen'], ['in', 'außen → Mitte'],
-  ['ud', 'oben → unten'], ['du', 'unten → oben'], ['fill', 'Füllen und leeren'], ['blink', 'Wechselblinken'], ['spark', 'Funkeln (zufällig)']];
+export const MOVES = [['lr', t('Lauf links → rechts')], ['rl', t('Lauf rechts → links')], ['pp', t('Hin und her')], ['out', t('Mitte → außen')], ['in', t('außen → Mitte')],
+  ['ud', t('oben → unten')], ['du', t('unten → oben')], ['fill', t('Füllen und leeren')], ['blink', t('Wechselblinken')], ['spark', t('Funkeln (zufällig)')]];
 
 /**
  * Bilder für ein Raster C × R erzeugen.
@@ -82,45 +83,46 @@ export function openPainter(ctx, opts = {}) {
   let dlg = document.getElementById('dlgPainter');
   if (!dlg) { dlg = document.createElement('dialog'); dlg.id = 'dlgPainter'; dlg.className = 'wide painter'; document.body.append(dlg); }
   dlg.innerHTML = `
-    <h2>🎨 Muster malen</h2>
-    <div class="row"><input id="ptName" maxlength="40" placeholder="Name des Musters" value="${esc(d?.name || '')}" ${d ? 'readonly title="Name eines gespeicherten Musters bleibt fest"' : ''} aria-label="Name"></div>
-    <p class="small muted">Raster ${C} × ${R}${g.name ? ` wie Gruppe „${esc(g.name)}“` : ''} · Felder mit Punkt = dort sitzt eine Lampe. Bild für Bild malen – das Muster spielt die Bilder nacheinander ab.</p>
-    <div class="ptbrush" role="group" aria-label="Pinsel">
-      <button type="button" data-brush="-1" class="ptb pat" title="Musterfarbe: im RGB-Muster frei wählbar">Musterfarbe</button>
+    <h2>🎨 ${t('Muster malen')}</h2>
+    <div class="row"><input id="ptName" maxlength="40" placeholder="${t('Name des Musters')}" value="${esc(d?.name || '')}" ${d ? `readonly title="${t('Name eines gespeicherten Musters bleibt fest')}"` : ''} aria-label="${t('Name')}"></div>
+    <p class="small muted">${g.name ? t('Raster {c} × {r} wie Gruppe „{name}“ · Felder mit Punkt = dort sitzt eine Lampe. Bild für Bild malen – das Muster spielt die Bilder nacheinander ab.', { c: C, r: R, name: esc(g.name) })
+      : t('Raster {c} × {r} · Felder mit Punkt = dort sitzt eine Lampe. Bild für Bild malen – das Muster spielt die Bilder nacheinander ab.', { c: C, r: R })}</p>
+    <div class="ptbrush" role="group" aria-label="${t('Pinsel')}">
+      <button type="button" data-brush="-1" class="ptb pat" title="${t('Musterfarbe: im RGB-Muster frei wählbar')}">${t('Musterfarbe')}</button>
       ${BRUSHES.map((c) => `<button type="button" data-brush="${c}" class="ptb" style="--c:${c}" title="${c}"></button>`).join('')}
-      <label class="ptb pick" title="Eigene Farbe"><input type="color" id="ptColor" value="${color}"></label>
-      <button type="button" data-brush="0" class="ptb off" title="Aus (Radierer)">Aus</button>
+      <label class="ptb pick" title="${t('Eigene Farbe')}"><input type="color" id="ptColor" value="${color}"></label>
+      <button type="button" data-brush="0" class="ptb off" title="${t('Aus (Radierer)')}">${t('Aus')}</button>
     </div>
-<details class="ptkit" ${d ? '' : 'open'}><summary>🧩 Baukasten – Bilder aus Bausteinen erzeugen</summary>
+<details class="ptkit" ${d ? '' : 'open'}><summary>🧩 ${t('Baukasten – Bilder aus Bausteinen erzeugen')}</summary>
       <div class="ptkitrow">
-        <label>Bewegung <select id="kMove">${MOVES.filter(([k]) => R > 1 || (k !== 'ud' && k !== 'du')).map(([k, t]) => `<option value="${k}">${t}</option>`).join('')}</select></label>
-        <label>Breite <select id="kWidth">${Array.from({ length: Math.min(16, Math.max(C, R)) }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></label>
-        <label>Wiederholen alle <select id="kGap"><option value="0">– nicht –</option>${Array.from({ length: Math.max(0, Math.min(32, Math.max(C, R)) - 1) }, (_, i) => `<option value="${i + 2}">${i + 2} Felder</option>`).join('')}</select></label>
-        <label>Schweif <select id="kTail">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}">${n ? n + ' Felder' : 'ohne'}</option>`).join('')}</select></label>
-        <button type="button" id="kBuild" class="primary">Erzeugen</button>
+        <label>${t('Bewegung')} <select id="kMove">${MOVES.filter(([k]) => R > 1 || (k !== 'ud' && k !== 'du')).map(([k, label]) => `<option value="${k}">${label}</option>`).join('')}</select></label>
+        <label>${t('Breite')} <select id="kWidth">${Array.from({ length: Math.min(16, Math.max(C, R)) }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('')}</select></label>
+        <label>${t('Wiederholen alle')} <select id="kGap"><option value="0">${t('– nicht –')}</option>${Array.from({ length: Math.max(0, Math.min(32, Math.max(C, R)) - 1) }, (_, i) => `<option value="${i + 2}">${t('{n} Felder', { n: i + 2 })}</option>`).join('')}</select></label>
+        <label>${t('Schweif')} <select id="kTail">${[0, 1, 2, 3, 4].map((n) => `<option value="${n}">${n ? (n === 1 ? t('1 Feld') : t('{n} Felder', { n })) : t('ohne')}</option>`).join('')}</select></label>
+        <button type="button" id="kBuild" class="primary">${t('Erzeugen')}</button>
       </div>
-      <p class="small muted">Farbe = gewählter Pinsel. Ein Schweif braucht eine feste Farbe (mit „Musterfarbe“ ohne Schweif – dafür „Übergang: weich“ nehmen). Danach lässt sich alles von Hand nachmalen.</p>
+      <p class="small muted">${t('Farbe = gewählter Pinsel. Ein Schweif braucht eine feste Farbe (mit „Musterfarbe“ ohne Schweif – dafür „Übergang: weich“ nehmen). Danach lässt sich alles von Hand nachmalen.')}</p>
     </details>
-    <div class="ptgrid" id="ptGrid" style="--c:${C};--r:${R}" aria-label="Raster zum Malen"></div>
-    <div class="row ptframes-bar"><b class="small">Bild <span id="ptNo"></span></b><span class="grow"></span>
-      <button type="button" data-act="fill" title="ganzes Bild mit dem Pinsel füllen">Füllen</button>
-      <button type="button" data-act="clear" title="Bild leeren">Leeren</button></div>
-    <div class="ptframes" id="ptFrames" aria-label="Bilder"></div>
+    <div class="ptgrid" id="ptGrid" style="--c:${C};--r:${R}" aria-label="${t('Raster zum Malen')}"></div>
+    <div class="row ptframes-bar"><b class="small">${t('Bild')} <span id="ptNo"></span></b><span class="grow"></span>
+      <button type="button" data-act="fill" title="${t('ganzes Bild mit dem Pinsel füllen')}">${t('Füllen')}</button>
+      <button type="button" data-act="clear" title="${t('Bild leeren')}">${t('Leeren')}</button></div>
+    <div class="ptframes" id="ptFrames" aria-label="${t('Bilder')}"></div>
     <div class="row ptacts">
-      <button type="button" data-act="add" title="neues leeres Bild">＋ Leer</button>
-      <button type="button" data-act="copy" title="Bild kopieren">⧉ Kopie</button>
-      <button type="button" data-act="shift" data-dx="1" data-dy="0" title="Kopie, eine Spalte nach rechts geschoben">⧉ →</button>
-      <button type="button" data-act="shift" data-dx="-1" data-dy="0" title="Kopie, eine Spalte nach links geschoben">⧉ ←</button>
-      ${R > 1 ? `<button type="button" data-act="shift" data-dx="0" data-dy="1" title="Kopie, eine Reihe nach unten">⧉ ↓</button>
-      <button type="button" data-act="shift" data-dx="0" data-dy="-1" title="Kopie, eine Reihe nach oben">⧉ ↑</button>` : ''}
-      <button type="button" data-act="run" title="Kopien bis zum Rand: so oft verschieben, bis das Bild einmal durchgelaufen ist">⧉ Lauf →</button>
-      <button type="button" data-act="left" title="Bild nach vorne">◀</button><button type="button" data-act="right" title="Bild nach hinten">▶</button>
-      <button type="button" data-act="del" class="danger" title="Bild löschen">✕ Bild</button>
+      <button type="button" data-act="add" title="${t('neues leeres Bild')}">＋ ${t('Leer')}</button>
+      <button type="button" data-act="copy" title="${t('Bild kopieren')}">⧉ ${t('Kopie')}</button>
+      <button type="button" data-act="shift" data-dx="1" data-dy="0" title="${t('Kopie, eine Spalte nach rechts geschoben')}">⧉ →</button>
+      <button type="button" data-act="shift" data-dx="-1" data-dy="0" title="${t('Kopie, eine Spalte nach links geschoben')}">⧉ ←</button>
+      ${R > 1 ? `<button type="button" data-act="shift" data-dx="0" data-dy="1" title="${t('Kopie, eine Reihe nach unten')}">⧉ ↓</button>
+      <button type="button" data-act="shift" data-dx="0" data-dy="-1" title="${t('Kopie, eine Reihe nach oben')}">⧉ ↑</button>` : ''}
+      <button type="button" data-act="run" title="${t('Kopien bis zum Rand: so oft verschieben, bis das Bild einmal durchgelaufen ist')}">⧉ ${t('Lauf')} →</button>
+      <button type="button" data-act="left" title="${t('Bild nach vorne')}">◀</button><button type="button" data-act="right" title="${t('Bild nach hinten')}">▶</button>
+      <button type="button" data-act="del" class="danger" title="${t('Bild löschen')}">✕ ${t('Bild')}</button>
     </div>
-    <div class="row"><label>Übergang <select id="ptFade">${['hart (sofort)', 'weich ½', 'weich ⅓', 'weich ¼', 'weich ⅕', 'weich ⅙', 'weich ⅐', 'weich ⅛', 'sehr weich'].map((t, i) => `<option value="${i}" ${i === fade ? 'selected' : ''}>${t}</option>`).join('')}</select></label>
-      <button type="button" id="ptPlay">▶ Vorschau</button></div>
-    <div class="row">${d ? '<button type="button" id="ptDel" class="danger">Muster löschen</button>' : ''}<span class="grow"></span>
-      <button type="button" id="ptCancel">Abbrechen</button><button type="button" id="ptSave" class="primary">Speichern</button></div>`;
+    <div class="row"><label>${t('Übergang')} <select id="ptFade">${[t('hart (sofort)'), t('weich ½'), t('weich ⅓'), t('weich ¼'), t('weich ⅕'), t('weich ⅙'), t('weich ⅐'), t('weich ⅛'), t('sehr weich')].map((label, i) => `<option value="${i}" ${i === fade ? 'selected' : ''}>${label}</option>`).join('')}</select></label>
+      <button type="button" id="ptPlay">▶ ${t('Vorschau')}</button></div>
+    <div class="row">${d ? `<button type="button" id="ptDel" class="danger">${t('Muster löschen')}</button>` : ''}<span class="grow"></span>
+      <button type="button" id="ptCancel">${t('Abbrechen')}</button><button type="button" id="ptSave" class="primary">${t('Speichern')}</button></div>`;
 
   const $ = (s) => dlg.querySelector(s);
   const gridEl = $('#ptGrid');
@@ -142,9 +144,9 @@ export function openPainter(ctx, opts = {}) {
     box.innerHTML = '';
     frames.forEach((f, i) => {
       const b = document.createElement('button'); b.type = 'button'; b.dataset.frame = i; b.className = i === cur ? 'on' : '';
-      b.title = `Bild ${i + 1}`; b.append(thumb(f)); box.append(b);
+      b.title = t('Bild {n}', { n: i + 1 }); b.append(thumb(f)); box.append(b);
     });
-    $('#ptNo').textContent = `${cur + 1} von ${frames.length}`;
+    $('#ptNo').textContent = t('{n} von {m}', { n: cur + 1, m: frames.length });
     box.querySelector('.on')?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
   }
   const redraw = () => { drawGrid(); drawFrames(); };
@@ -178,10 +180,10 @@ export function openPainter(ctx, opts = {}) {
     return x >= 0 && x < C && y >= 0 && y < R ? f[y * C + x] : 0;
   });
   const insert = (f) => {
-    if (frames.length >= MAX_FRAMES) { banner(`Höchstens ${MAX_FRAMES} Bilder.`, 'bad'); return false; }
+    if (frames.length >= MAX_FRAMES) { banner(t('Höchstens {n} Bilder.', { n: MAX_FRAMES }), 'bad'); return false; }
     frames.splice(cur + 1, 0, f); cur++; dirty = true; return true;
   };
-  function stop() { if (timer) { clearInterval(timer); timer = null; $('#ptPlay').textContent = '▶ Vorschau'; drawGrid(); } }
+  function stop() { if (timer) { clearInterval(timer); timer = null; $('#ptPlay').textContent = '▶ ' + t('Vorschau'); drawGrid(); } }
   function play() {
     if (timer) { stop(); return; }
     const S = fade + 1; let step = 0;
@@ -190,7 +192,7 @@ export function openPainter(ctx, opts = {}) {
       const ch = (s) => Math.round(((ca >> s) & 255) * (1 - k) + ((cb >> s) & 255) * k) << s;
       return ch(16) | ch(8) | ch(0);
     };
-    $('#ptPlay').textContent = '■ Vorschau aus';
+    $('#ptPlay').textContent = '■ ' + t('Vorschau aus');
     timer = setInterval(() => {
       const f = Math.floor(step / S) % frames.length, k = (step % S) / S, n = (f + 1) % frames.length;
       drawGrid(k > 0 ? frames[f].map((v, i) => mix(v, frames[n][i], k)) : frames[f]);
@@ -200,12 +202,12 @@ export function openPainter(ctx, opts = {}) {
   const close = () => { stop(); dlg.close(); };
 
   dlg.onclick = async (e) => {
-    const t = e.target.closest('button'); if (!t) return;
-    if (t.dataset.brush !== undefined) {
-      brush = brushOf(t); markBrush(); return;
+    const btn = e.target.closest('button'); if (!btn) return;
+    if (btn.dataset.brush !== undefined) {
+      brush = brushOf(btn); markBrush(); return;
     }
-    if (t.dataset.frame !== undefined) { stop(); cur = Number(t.dataset.frame); redraw(); return; }
-    const a = t.dataset.act;
+    if (btn.dataset.frame !== undefined) { stop(); cur = Number(btn.dataset.frame); redraw(); return; }
+    const a = btn.dataset.act;
     if (a) {
       stop();
       const f = frames[cur];
@@ -213,16 +215,16 @@ export function openPainter(ctx, opts = {}) {
       if (a === 'clear') { frames[cur] = f.map(() => 0); dirty = true; }
       if (a === 'add') insert(new Array(C * R).fill(0));
       if (a === 'copy') insert(f.slice());
-      if (a === 'shift') insert(shifted(f, Number(t.dataset.dx), Number(t.dataset.dy)));
+      if (a === 'shift') insert(shifted(f, Number(btn.dataset.dx), Number(btn.dataset.dy)));
       if (a === 'run') { for (let k = 1; k < C && insert(shifted(frames[cur], 1, 0)); k++); }
       if (a === 'left' && cur > 0) { [frames[cur - 1], frames[cur]] = [frames[cur], frames[cur - 1]]; cur--; dirty = true; }
       if (a === 'right' && cur < frames.length - 1) { [frames[cur + 1], frames[cur]] = [frames[cur], frames[cur + 1]]; cur++; dirty = true; }
       if (a === 'del') { if (frames.length > 1) { frames.splice(cur, 1); cur = Math.min(cur, frames.length - 1); } else frames[0] = f.map(() => 0); dirty = true; }
       redraw(); return;
     }
-    if (t.id === 'ptPlay') { play(); return; }
-    if (t.id === 'kBuild') {
-      if (dirty && frames.some((f) => f.some((v) => v !== 0)) && !confirm('Die bisherigen Bilder ersetzen?')) return;
+    if (btn.id === 'ptPlay') { play(); return; }
+    if (btn.id === 'kBuild') {
+      if (dirty && frames.some((f) => f.some((v) => v !== 0)) && !confirm(t('Die bisherigen Bilder ersetzen?'))) return;
       stop();
       const val = (id) => Number($('#' + id).value);
       const move = $('#kMove').value;
@@ -232,19 +234,19 @@ export function openPainter(ctx, opts = {}) {
       if (!nm.readOnly && (!nm.value.trim() || nm.value === nm.dataset.auto)) nm.value = nm.dataset.auto = MOVES.find(([k]) => k === move)[1].replace(/[^\wÄÖÜäöüß →-]/g, '').trim();
       redraw(); return;
     }
-    if (t.id === 'ptCancel') { if (!dirty || confirm('Änderungen verwerfen?')) close(); return; }
-    if (t.id === 'ptDel') {
-      if (!confirm(`Gemaltes Muster „${d.name}“ löschen?`)) return;
-      try { await opts.beforeDelete?.(d.name); await api.call('matrix.custom.delete', { name: d.name }); close(); banner(`„${d.name}“ gelöscht`, 'ok'); opts.onDeleted?.(d.name); } catch (err) { banner(err.message, 'bad'); }
+    if (btn.id === 'ptCancel') { if (!dirty || confirm(t('Änderungen verwerfen?'))) close(); return; }
+    if (btn.id === 'ptDel') {
+      if (!confirm(t('Gemaltes Muster „{name}“ löschen?', { name: d.name }))) return;
+      try { await opts.beforeDelete?.(d.name); await api.call('matrix.custom.delete', { name: d.name }); close(); banner(t('„{name}“ gelöscht', { name: d.name }), 'ok'); opts.onDeleted?.(d.name); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.id === 'ptSave') {
+    if (btn.id === 'ptSave') {
       const name = $('#ptName').value.trim();
-      if (!name) { banner('Bitte einen Namen eingeben.', 'bad'); $('#ptName').focus(); return; }
-      if (!frames.some((f) => f.some((v) => v !== 0))) { banner('Noch nichts gemalt.', 'bad'); return; }
+      if (!name) { banner(t('Bitte einen Namen eingeben.'), 'bad'); $('#ptName').focus(); return; }
+      if (!frames.some((f) => f.some((v) => v !== 0))) { banner(t('Noch nichts gemalt.'), 'bad'); return; }
       try {
         const r = await api.call('matrix.custom.store', { name, cols: C, rows: R, fade, frames });
-        close(); banner(`Muster „${r.name}“ gespeichert`, 'ok'); opts.onSaved?.(r.name);
+        close(); banner(t('Muster „{name}“ gespeichert', { name: r.name }), 'ok'); opts.onSaved?.(r.name);
       } catch (err) { banner(err.message, 'bad'); }
     }
   };
@@ -252,7 +254,7 @@ export function openPainter(ctx, opts = {}) {
     if (e.target.id === 'ptColor') { brush = num(e.target.value) || 1; markBrush(); }
   };
   dlg.onchange = (e) => { if (e.target.id === 'ptFade') { fade = Number(e.target.value); dirty = true; if (timer) { stop(); play(); } } };
-  dlg.oncancel = (e) => { if (dirty && !confirm('Änderungen verwerfen?')) e.preventDefault(); else stop(); };
+  dlg.oncancel = (e) => { if (dirty && !confirm(t('Änderungen verwerfen?'))) e.preventDefault(); else stop(); };
 
   markBrush(); redraw();
   dlg.showModal();

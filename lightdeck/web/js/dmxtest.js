@@ -2,6 +2,7 @@
 // in QLC+), auch ohne Gerät dahinter. Zeigt, was QLC+ gerade ausgibt; gesetzte Werte lassen sich als Szene speichern.
 // Neue Datei für LightDeck Console (Apache-2.0). API: engine.override.set/clear mit { universe, address, value }.
 // Hat Vorrang vor Szenen, bis „Freigeben“ – zum Anschließen neuer Lampen und zur Fehlersuche.
+import { t, tn, locale } from './i18n.js';
 
 const KEY = 'dmxtest';
 const SIZES = [16, 32, 64, 128, 512];
@@ -11,18 +12,16 @@ export function mountDmxTest(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupDmx');
   box.innerHTML = `<div class="row">
-      <label>Universe <select data-uni></select></label>
-      <button type="button" data-page="-1" title="Seite zurück">◀</button>
-      <label>ab Adresse <input type="number" data-start min="1" max="512" value="1" class="tiny"></label>
-      <button type="button" data-page="1" title="Seite weiter">▶</button>
-      <label>je Seite <select data-size>${SIZES.map((n) => `<option ${n === 32 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      <label>${t('Universe')} <select data-uni></select></label>
+      <button type="button" data-page="-1" title="${t('Seite zurück')}">◀</button>
+      <label>${t('ab Adresse')} <input type="number" data-start min="1" max="512" value="1" class="tiny"></label>
+      <button type="button" data-page="1" title="${t('Seite weiter')}">▶</button>
+      <label>${t('je Seite')} <select data-size>${SIZES.map((n) => `<option ${n === 32 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
       <span class="grow"></span>
-      <button type="button" data-all="0" title="alle Regler dieser Seite auf 0">Seite 0</button><button type="button" data-all="255" title="alle Regler dieser Seite voll">Seite voll</button>
-      <button type="button" data-scene title="gesetzte Werte als neue Szene speichern">Als Szene …</button>
-      <button type="button" data-release class="primary">Freigeben</button></div>
-    <p class="muted small">Setzt DMX-Adressen direkt – mit Vorrang vor Szenen, bis „Freigeben“. Gut zum Anschließen neuer Lampen
-      (Adresse hochziehen und schauen, welche Lampe reagiert) und zum schnellen Einleuchten. Graue Zahlen zeigen, was QLC+ gerade ausgibt.
-      Gesetzte Werte bleiben beim Blättern erhalten; beim Verlassen wird alles freigegeben.</p>
+      <button type="button" data-all="0" title="${t('alle Regler dieser Seite auf 0')}">${t('Seite 0')}</button><button type="button" data-all="255" title="${t('alle Regler dieser Seite voll')}">${t('Seite voll')}</button>
+      <button type="button" data-scene title="${t('gesetzte Werte als neue Szene speichern')}">${t('Als Szene …')}</button>
+      <button type="button" data-release class="primary">${t('Freigeben')}</button></div>
+    <p class="muted small">${t('Setzt DMX-Adressen direkt – mit Vorrang vor Szenen, bis „Freigeben“. Gut zum Anschließen neuer Lampen\n      (Adresse hochziehen und schauen, welche Lampe reagiert) und zum schnellen Einleuchten. Graue Zahlen zeigen, was QLC+ gerade ausgibt.\n      Gesetzte Werte bleiben beim Blättern erhalten; beim Verlassen wird alles freigegeben.')}</p>
     <div class="dmxgrid" data-grid></div>`;
   const values = new Map();   // "u:addr" → Wert (gesetzt)
   let fixtures = [], universes = 1;
@@ -56,12 +55,12 @@ export function mountDmxTest(ctx) {
       if (last && last.fx === f) last.addrs.push(a); else groups.push({ fx: f, addrs: [a] });
     }
     box.querySelector('[data-grid]').innerHTML = groups.map((g) => `<div class="dgroup ${g.fx ? '' : 'free'}">
-      <div class="dghead" title="${esc(g.fx ? `${g.fx.name} – Adresse ${g.fx.address}` : 'ohne Lampe')}">${esc(g.fx ? g.fx.name : 'frei')}</div>
+      <div class="dghead" title="${esc(g.fx ? t('{name} – Adresse {address}', { name: g.fx.name, address: g.fx.address }) : t('ohne Lampe'))}">${esc(g.fx ? g.fx.name : t('frei'))}</div>
       <div class="dstrips">${g.addrs.map((a) => {
         const v = values.get(`${u}:${a}`), o = out?.[a - 1] ?? 0;
-        const ch = g.fx ? (chNames.get(g.fx.id)?.[a - g.fx.address] || `Kanal ${a - g.fx.address + 1}`) : '';
-        return `<label class="strip ${v === undefined ? 'unset' : ''}" title="Adresse ${a}${ch ? ' – ' + esc(ch) : ''}">
-          <span class="v">${v ?? o}</span><input type="range" class="vfader" min="0" max="255" value="${v ?? o}" data-addr="${a}" aria-label="Adresse ${a}">
+        const ch = g.fx ? (chNames.get(g.fx.id)?.[a - g.fx.address] || t('Kanal {n}', { n: a - g.fx.address + 1 })) : '';
+        return `<label class="strip ${v === undefined ? 'unset' : ''}" title="${ch ? t('Adresse {address} – {channel}', { address: a, channel: esc(ch) }) : t('Adresse {address}', { address: a })}">
+          <span class="v">${v ?? o}</span><input type="range" class="vfader" min="0" max="255" value="${v ?? o}" data-addr="${a}" aria-label="${t('Adresse {address}', { address: a })}">
           <b>${a}</b><small>${esc(ch)}</small></label>`;
       }).join('')}</div></div>`).join('');
     // Kanalnamen nachladen und dann neu zeichnen (nicht während ein Regler gezogen wird)
@@ -119,7 +118,7 @@ export function mountDmxTest(ctx) {
   box.addEventListener('touchmove', (e) => {
     if (!grab || !e.cancelable) return;
     e.preventDefault();
-    const t = e.touches[0]; const v = valueAt(grab.r, t.clientY - grab.dy);
+    const touch = e.touches[0]; const v = valueAt(grab.r, touch.clientY - grab.dy);
     if (v !== Number(grab.r.value)) { grab.r.value = String(v); grab.r.dispatchEvent(new Event('input', { bubbles: true })); }
   }, { passive: false });
   const release = () => { if (grab) { grab.r.closest('.strip')?.classList.remove('grabbed'); grab.r.dispatchEvent(new Event('change', { bubbles: true })); grab = null; } };
@@ -135,15 +134,15 @@ export function mountDmxTest(ctx) {
     if (e.target.matches('[data-uni], [data-start], [data-size]')) render();
   });
   box.addEventListener('click', (e) => {
-    const t = e.target;
-    if (t.dataset.page) { box.querySelector('[data-start]').value = Math.max(1, Math.min(513 - size(), start() + Number(t.dataset.page) * size())); render(); }
-    if (t.dataset.all !== undefined) {
+    const el = e.target;
+    if (el.dataset.page) { box.querySelector('[data-start]').value = Math.max(1, Math.min(513 - size(), start() + Number(el.dataset.page) * size())); render(); }
+    if (el.dataset.all !== undefined) {
       const u = uni(), s = start();
-      for (let a = s; a < s + size() && a <= 512; a++) values.set(`${u}:${a}`, Number(t.dataset.all));
+      for (let a = s; a < s + size() && a <= 512; a++) values.set(`${u}:${a}`, Number(el.dataset.all));
       render(); send();
     }
-    if (t.hasAttribute('data-scene')) saveScene();
-    if (t.hasAttribute('data-release')) { values.clear(); render(); send(); }
+    if (el.hasAttribute('data-scene')) saveScene();
+    if (el.hasAttribute('data-release')) { values.clear(); render(); send(); }
   });
   // gesetzte Werte als Szene: nur Adressen, hinter denen eine Lampe hängt (Szenen speichern Kanäle von Lampen)
   async function saveScene() {
@@ -153,13 +152,16 @@ export function mountDmxTest(ctx) {
       const f = fixtures.find((x) => x.universe === u && a >= x.address && a < x.address + x.channels);
       if (f) list.push({ fixture: f.id, channel: a - f.address, value });
     }
-    if (!list.length) { banner('Erst Regler bei Adressen mit Lampen setzen – nur die können in eine Szene.', 'bad'); return; }
-    const name = prompt(`Neue Szene mit ${list.length} Kanälen – Name:`, 'Mischpult ' + new Date().toLocaleTimeString('de-DE', { hour: '2-digit', minute: '2-digit' }));
+    if (!list.length) { banner(t('Erst Regler bei Adressen mit Lampen setzen – nur die können in eine Szene.'), 'bad'); return; }
+    const name = prompt(tn(list.length, 'Neue Szene mit 1 Kanal – Name:', 'Neue Szene mit {n} Kanälen – Name:'),
+      t('Mischpult {time}', { time: new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }));
     if (!name) return;
     try {
       const sc = await api.call('scene.create', { name: name.trim() });
       await api.call('scene.values.set', { id: sc.id, values: list });
-      banner(`Szene „${sc.name}“ gespeichert${list.length < values.size ? ` (${values.size - list.length} Adressen ohne Lampe weggelassen)` : ''}.`);
+      banner(list.length < values.size
+        ? tn(values.size - list.length, 'Szene „{name}“ gespeichert (1 Adresse ohne Lampe weggelassen).', 'Szene „{name}“ gespeichert ({n} Adressen ohne Lampe weggelassen).', { name: sc.name })
+        : t('Szene „{name}“ gespeichert.', { name: sc.name }));
       setTimeout(() => banner(''), 3000);
     } catch (e) { banner(e.message, 'bad'); }
   }

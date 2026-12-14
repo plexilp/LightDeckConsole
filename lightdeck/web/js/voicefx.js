@@ -5,6 +5,7 @@
 // der Diktierfunktion der Handy-Tastatur (dann landet der Text im Eingabefeld).
 import { normalize } from '../sim/voice.js';
 import { nextFreeAddress } from './setup.js';
+import { t, tn } from './i18n.js';
 
 // ---------------------------------------------------------------- reine Auswertung (ohne Netz, testbar)
 const KEYS = {
@@ -36,46 +37,46 @@ export function parseSetup(text, drafts = [], cur = -1) {
   drafts = drafts.map((d) => ({ ...d }));
   const said = [];
   let apply = false, clear = false;
-  const t = tokens(text);
-  const ensure = () => { if (cur < 0 || !drafts[cur]) { drafts.push({ quantity: 1 }); cur = drafts.length - 1; said.push(`Lampe ${cur + 1} neu`); } return drafts[cur]; };
+  const tok = tokens(text);
+  const ensure = () => { if (cur < 0 || !drafts[cur]) { drafts.push({ quantity: 1 }); cur = drafts.length - 1; said.push(t('Lampe {n} neu', { n: cur + 1 })); } return drafts[cur]; };
   const isNum = (x) => /^\d+$/.test(x?.n || '');
   let i = 0;
-  while (i < t.length) {
-    const w = t[i].n, nx = t[i + 1]?.n, nx2 = t[i + 2]?.n;
+  while (i < tok.length) {
+    const w = tok[i].n, nx = tok[i + 1]?.n, nx2 = tok[i + 2]?.n;
     // fertig / abbrechen
     if (/^(fertig|uebernehmen|alle anlegen)$/.test(w) || (w === 'alles' && /^(anlegen|uebernehmen)$/.test(nx || ''))) { apply = true; i++; continue; }
     if (w === 'von' && nx === 'vorne') { clear = true; drafts = []; cur = -1; i += 2; continue; }
     // „Lampe 3 löschen“ / „lösche Lampe 3“
-    if ((/^(loesche|entferne)$/.test(w) && LAMP.test(nx || '') && isNum(t[i + 2])) || (LAMP.test(w) && isNum(t[i + 1]) && /^(loeschen|entfernen|weg)$/.test(nx2 || ''))) {
-      const n = Number(/^(loesche|entferne)$/.test(w) ? t[i + 2].n : nx) - 1;
-      if (drafts[n]) { drafts.splice(n, 1); said.push(`Lampe ${n + 1} entfernt`); cur = Math.min(cur, drafts.length - 1); }
+    if ((/^(loesche|entferne)$/.test(w) && LAMP.test(nx || '') && isNum(tok[i + 2])) || (LAMP.test(w) && isNum(tok[i + 1]) && /^(loeschen|entfernen|weg)$/.test(nx2 || ''))) {
+      const n = Number(/^(loesche|entferne)$/.test(w) ? tok[i + 2].n : nx) - 1;
+      if (drafts[n]) { drafts.splice(n, 1); said.push(t('Lampe {n} entfernt', { n: n + 1 })); cur = Math.min(cur, drafts.length - 1); }
       i += 3; continue;
     }
     // neue Lampe(n): „neue Lampe“, „3 neue Lampen“, „noch zwei Scheinwerfer“
-    if ((NEW.test(w) && LAMP.test(nx || '')) || (isNum(t[i]) && (LAMP.test(nx || '') || (NEW.test(nx || '') && LAMP.test(nx2 || ''))))) {
-      const q = isNum(t[i]) ? Number(w) : 1;
+    if ((NEW.test(w) && LAMP.test(nx || '')) || (isNum(tok[i]) && (LAMP.test(nx || '') || (NEW.test(nx || '') && LAMP.test(nx2 || ''))))) {
+      const q = isNum(tok[i]) ? Number(w) : 1;
       drafts.push({ quantity: Math.max(1, Math.min(64, q)) }); cur = drafts.length - 1;
-      said.push(`Lampe ${cur + 1} neu${q > 1 ? ` (${q} Stück)` : ''}`);
-      i += isNum(t[i]) ? (NEW.test(nx || '') ? 3 : 2) : 2; continue;
+      said.push(q > 1 ? t('Lampe {n} neu ({count} Stück)', { n: cur + 1, count: q }) : t('Lampe {n} neu', { n: cur + 1 }));
+      i += isNum(tok[i]) ? (NEW.test(nx || '') ? 3 : 2) : 2; continue;
     }
     // „Lampe 3 …“ / „bei Lampe 3 …“: diese Karte bearbeiten
-    if (LAMP.test(w) && isNum(t[i + 1]) && !KEYWORD.has(t[i - 1]?.n || '')) {
+    if (LAMP.test(w) && isNum(tok[i + 1]) && !KEYWORD.has(tok[i - 1]?.n || '')) {
       const n = Number(nx) - 1;
-      if (drafts[n]) { cur = n; said.push(`Lampe ${n + 1}:`); } else said.push(`Lampe ${n + 1} gibt es nicht`);
+      if (drafts[n]) { cur = n; said.push(t('Lampe {n}:', { n: n + 1 })); } else said.push(t('Lampe {n} gibt es nicht', { n: n + 1 }));
       i += 2; continue;
     }
     // Vorschlag wählen: „Nummer 2“, „nimm 3“, „den zweiten“, „Vorschlag 1“
     const ORD = { erste: 1, ersten: 1, erster: 1, zweite: 2, zweiten: 2, dritte: 3, dritten: 3, vierte: 4, vierten: 4, fuenfte: 5, fuenften: 5, sechste: 6, sechsten: 6, siebte: 7, siebten: 7, achte: 8, achten: 8 };
-    if ((/^(nummer|nr|nimm|wahl|auswahl|vorschlag|treffer)$/.test(w) && isNum(t[i + 1])) || ORD[w]) {
+    if ((/^(nummer|nr|nimm|wahl|auswahl|vorschlag|treffer)$/.test(w) && isNum(tok[i + 1])) || ORD[w]) {
       const n = ORD[w] || Number(nx);
-      const d = ensure(); d.pick = n; if (d.type) { d.model = d.manufacturer = undefined; d.mode = undefined; } said.push(`Vorschlag ${n}`); i += ORD[w] ? 1 : 2; continue;
+      const d = ensure(); d.pick = n; if (d.type) { d.model = d.manufacturer = undefined; d.mode = undefined; } said.push(t('Vorschlag {n}', { n })); i += ORD[w] ? 1 : 2; continue;
     }
     // „8 Kanäle“ / „8 Kanal Modus“ → Modus mit so vielen Kanälen
-    if (isNum(t[i]) && /^(kanal|kanaele|kanaelen|kanalig|ch|channel)$/.test(nx || '')) {
-      const d = ensure(); d.modeChannels = Number(w); d.mode = undefined; said.push(`Modus mit ${w} Kanälen`); i += /^(modus|mode)$/.test(nx2 || '') ? 3 : 2; continue;
+    if (isNum(tok[i]) && /^(kanal|kanaele|kanaelen|kanalig|ch|channel)$/.test(nx || '')) {
+      const d = ensure(); d.modeChannels = Number(w); d.mode = undefined; said.push(tn(Number(w), 'Modus mit 1 Kanal', 'Modus mit {n} Kanälen')); i += /^(modus|mode)$/.test(nx2 || '') ? 3 : 2; continue;
     }
     // „4 Stück“
-    if (isNum(t[i]) && /^(stueck|stk|mal)$/.test(nx || '')) { const d = ensure(); d.quantity = Math.max(1, Math.min(64, Number(w))); said.push(`Anzahl ${d.quantity}`); i += 2; continue; }
+    if (isNum(tok[i]) && /^(stueck|stk|mal)$/.test(nx || '')) { const d = ensure(); d.quantity = Math.max(1, Math.min(64, Number(w))); said.push(t('Anzahl {n}', { n: d.quantity })); i += 2; continue; }
     const key = KEYWORD.get(w);
     // „in“/„zur“ nur mit „Gruppe“ dahinter
     if (key === 'group' && (w === 'in' || w === 'zur')) { if (nx === 'gruppe') { i++; continue; } i++; continue; }
@@ -84,46 +85,46 @@ export function parseSetup(text, drafts = [], cur = -1) {
     const vals = [];
     let j = i + 1;
     const numeric = key === 'address' || key === 'universe' || key === 'quantity';
-    while (j < t.length) {
-      const x = t[j].n;
-      const stopKey = KEYWORD.has(x) && j > i + 1 && !((x === 'in' || x === 'zur') && t[j + 1]?.n !== 'gruppe');
-      if (stopKey || (NEW.test(x) && LAMP.test(t[j + 1]?.n || '')) || (LAMP.test(x) && isNum(t[j + 1]) && key !== 'type' && key !== 'name')) break;
-      if (numeric && !isNum(t[j]) && (FILL.has(x) || x === 'kanal' || x === 'nummer' || x === 'nr')) { j++; continue; }
-      vals.push(t[j]);
+    while (j < tok.length) {
+      const x = tok[j].n;
+      const stopKey = KEYWORD.has(x) && j > i + 1 && !((x === 'in' || x === 'zur') && tok[j + 1]?.n !== 'gruppe');
+      if (stopKey || (NEW.test(x) && LAMP.test(tok[j + 1]?.n || '')) || (LAMP.test(x) && isNum(tok[j + 1]) && key !== 'type' && key !== 'name')) break;
+      if (numeric && !isNum(tok[j]) && (FILL.has(x) || x === 'kanal' || x === 'nummer' || x === 'nr')) { j++; continue; }
+      vals.push(tok[j]);
       j++;
-      if (numeric || t[j - 1].end) break;
+      if (numeric || tok[j - 1].end) break;
     }
     const d = ensure();
     const words = vals.filter((v) => !FILL.has(v.n));
     if (key === 'name') {
       const name = words.map((v) => v.o).join(' ').trim();
-      if (name) { d.name = cap(name); said.push(`Name „${d.name}“`); }
+      if (name) { d.name = cap(name); said.push(t('Name „{name}“', { name: d.name })); }
     } else if (key === 'type') {
       const q = words.map((v) => v.n).join(' ').trim();
-      if (q) { d.type = q; d.manufacturer = d.model = undefined; d.pick = undefined; said.push(`Gerät „${q}“`); }
+      if (q) { d.type = q; d.manufacturer = d.model = undefined; d.pick = undefined; said.push(t('Gerät „{name}“', { name: q })); }
     } else if (key === 'mode') {
       const num = words.find((v) => isNum(v));
-      if (num && words.length <= 2) { d.modeChannels = Number(num.n); d.mode = undefined; said.push(`Modus mit ${num.n} Kanälen`); }
-      else if (words.length) { d.modeWords = words.map((v) => v.n).join(' '); d.mode = undefined; said.push(`Modus „${words.map((v) => v.o).join(' ')}“`); }
+      if (num && words.length <= 2) { d.modeChannels = Number(num.n); d.mode = undefined; said.push(tn(Number(num.n), 'Modus mit 1 Kanal', 'Modus mit {n} Kanälen')); }
+      else if (words.length) { d.modeWords = words.map((v) => v.n).join(' '); d.mode = undefined; said.push(t('Modus „{name}“', { name: words.map((v) => v.o).join(' ') })); }
     } else if (key === 'address' || key === 'universe' || key === 'quantity') {
       const num = words.find((v) => isNum(v));
       if (num) {
         const n = Number(num.n);
-        if (key === 'address' && n >= 1 && n <= 512) { d.address = n; said.push(`Adresse ${n}`); }
-        else if (key === 'universe' && n >= 1) { d.universe = n; said.push(`Universe ${n}`); }
-        else if (key === 'quantity') { d.quantity = Math.max(1, Math.min(64, n)); said.push(`Anzahl ${d.quantity}`); }
+        if (key === 'address' && n >= 1 && n <= 512) { d.address = n; said.push(t('Adresse {address}', { address: n })); }
+        else if (key === 'universe' && n >= 1) { d.universe = n; said.push(t('Universe {n}', { n })); }
+        else if (key === 'quantity') { d.quantity = Math.max(1, Math.min(64, n)); said.push(t('Anzahl {n}', { n: d.quantity })); }
       }
     } else if (key === 'group') {
       const g = words.map((v) => v.o).join(' ').trim();
-      if (g) { d.group = cap(g); said.push(`Gruppe „${d.group}“`); }
+      if (g) { d.group = cap(g); said.push(t('Gruppe „{name}“', { name: d.group })); }
     }
     i = Math.max(j, i + 1);
   }
   // Nichts erkannt, aber Wörter gesagt: als Gerätesuche für die aktuelle Karte nehmen (ohne „Typ“ davor)
   if (!said.length && !apply && !clear) {
-    const q = t.filter((x) => !FILL.has(x.n) && !/^(lampe|lampen|geraet|geraete|scheinwerfer|strahler|leuchte|leuchten)$/.test(x.n)).map((x) => x.n).join(' ').trim();   // „Par“, „Spot“ gehören oft zum Modell
+    const q = tok.filter((x) => !FILL.has(x.n) && !/^(lampe|lampen|geraet|geraete|scheinwerfer|strahler|leuchte|leuchten)$/.test(x.n)).map((x) => x.n).join(' ').trim();   // „Par“, „Spot“ gehören oft zum Modell
     if (q && /[a-z]/.test(q)) {
-      const d = ensure(); d.type = q; d.manufacturer = d.model = undefined; d.pick = undefined; said.push(`Gerät suchen: „${q}“`);
+      const d = ensure(); d.type = q; d.manufacturer = d.model = undefined; d.pick = undefined; said.push(t('Gerät suchen: „{name}“', { name: q }));
     }
   }
   return { drafts, cur, said, apply, clear };
@@ -206,46 +207,46 @@ export function mountVoiceFx(ctx) {
       if (a) for (let k = 0; k < q; k++) taken.push({ universe: u, address: a + k * ch, channels: ch });
     }
   }
-  const missing = (d) => [!d.model && 'Gerät', !(d.address || d.suggest) && 'Adresse'].filter(Boolean);
+  const missing = (d) => [!d.model && t('Gerät'), !(d.address || d.suggest) && t('Adresse')].filter(Boolean);
 
   function render() {
     $('#vfDrafts').innerHTML = drafts.map((d, i) => {
       const miss = missing(d);
       const hits = (d.hits || []).map((h, k) => `<option value="${k}" ${h.model === d.model && h.manufacturer === d.manufacturer ? 'selected' : ''}>${esc(h.model)} – ${esc(h.manufacturer)}</option>`).join('');
       return `<section class="vfcard ${i === cur ? 'cur' : ''} ${miss.length ? 'miss' : ''}" data-i="${i}">
-        <header><b>Lampe ${i + 1}</b>${d.quantity > 1 ? ` <span class="muted small">× ${d.quantity}</span>` : ''}<span class="grow"></span>${miss.length ? `<span class="vfmiss">fehlt: ${miss.join(', ')}</span>` : '<span class="vfok">✓ bereit</span>'}<button type="button" data-vfdel="${i}" aria-label="Lampe ${i + 1} entfernen" title="entfernen">✕</button></header>
+        <header><b>${t('Lampe {n}', { n: i + 1 })}</b>${d.quantity > 1 ? ` <span class="muted small">× ${d.quantity}</span>` : ''}<span class="grow"></span>${miss.length ? `<span class="vfmiss">${t('fehlt: {list}', { list: miss.join(', ') })}</span>` : `<span class="vfok">${t('✓ bereit')}</span>`}<button type="button" data-vfdel="${i}" aria-label="${t('Lampe {n} entfernen', { n: i + 1 })}" title="${t('entfernen')}">✕</button></header>
         <div class="vfgrid">
-          <label>Name <input data-k="name" value="${esc(d.name || '')}" placeholder="${esc(d.model || 'Lampe ' + (i + 1))}"></label>
-          ${d.model ? `<label>Gerät ${d.hits?.length ? `<select data-k="hit">${hits}</select>` : `<input data-k="type" value="${esc(d.type || '')}">`}</label>`
-            : `<div class="vfsugg"><label>Gerät <input data-k="type" value="${esc(d.type || '')}" placeholder="Hersteller oder Modell sagen bzw. tippen" class="need"></label>
-              ${d.hits?.length ? `<p class="small muted">Vorschläge – antippen, „Nummer 2“ sagen oder genauer sagen:</p><ol class="vfhits">${d.hits.map((h, k) =>
+          <label>${t('Name')} <input data-k="name" value="${esc(d.name || '')}" placeholder="${esc(d.model || t('Lampe {n}', { n: i + 1 }))}"></label>
+          ${d.model ? `<label>${t('Gerät')} ${d.hits?.length ? `<select data-k="hit">${hits}</select>` : `<input data-k="type" value="${esc(d.type || '')}">`}</label>`
+            : `<div class="vfsugg"><label>${t('Gerät')} <input data-k="type" value="${esc(d.type || '')}" placeholder="${t('Hersteller oder Modell sagen bzw. tippen')}" class="need"></label>
+              ${d.hits?.length ? `<p class="small muted">${t('Vorschläge – antippen, „Nummer 2“ sagen oder genauer sagen:')}</p><ol class="vfhits">${d.hits.map((h, k) =>
                 `<li><button type="button" data-vfpick="${k}"><b>${k + 1}</b> ${esc(h.model)} <small>${esc(h.manufacturer)}</small></button></li>`).join('')}</ol>`
-                : d.type ? '<p class="small bad">Nichts gefunden – anders sagen (z. B. nur den Hersteller) oder tippen.</p>' : ''}</div>`}
-          ${d.modeList?.length ? `<label>Modus <select data-k="mode">${d.modeList.map((m) => `<option value="${esc(m.name)}" ${m.name === d.mode ? 'selected' : ''}>${esc(m.name)} (${m.channels})</option>`).join('')}</select></label>` : d.generic ? `<label>Kanäle <input data-k="modeChannels" type="number" min="1" max="512" value="${d.channels || 1}"></label>` : ''}
-          <label>Anzahl <input data-k="quantity" type="number" min="1" max="64" value="${d.quantity || 1}"></label>
-          <label>Universe <input data-k="universe" type="number" min="1" max="${Math.max(1, ctx.universes())}" value="${d.universe || 1}"></label>
-          <label>Adresse <input data-k="address" type="number" min="1" max="512" value="${d.address || ''}" placeholder="${d.suggest ? 'frei: ' + d.suggest : ''}" class="${d.address || d.suggest ? '' : 'need'}"></label>
-          <label>Gruppe <input data-k="group" value="${esc(d.group || '')}" placeholder="optional"></label>
+                : d.type ? `<p class="small bad">${t('Nichts gefunden – anders sagen (z. B. nur den Hersteller) oder tippen.')}</p>` : ''}</div>`}
+          ${d.modeList?.length ? `<label>${t('Modus')} <select data-k="mode">${d.modeList.map((m) => `<option value="${esc(m.name)}" ${m.name === d.mode ? 'selected' : ''}>${esc(m.name)} (${m.channels})</option>`).join('')}</select></label>` : d.generic ? `<label>${t('Kanäle')} <input data-k="modeChannels" type="number" min="1" max="512" value="${d.channels || 1}"></label>` : ''}
+          <label>${t('Anzahl')} <input data-k="quantity" type="number" min="1" max="64" value="${d.quantity || 1}"></label>
+          <label>${t('Universe')} <input data-k="universe" type="number" min="1" max="${Math.max(1, ctx.universes())}" value="${d.universe || 1}"></label>
+          <label>${t('Adresse')} <input data-k="address" type="number" min="1" max="512" value="${d.address || ''}" placeholder="${d.suggest ? t('frei: {address}', { address: d.suggest }) : ''}" class="${d.address || d.suggest ? '' : 'need'}"></label>
+          <label>${t('Gruppe')} <input data-k="group" value="${esc(d.group || '')}" placeholder="${t('optional')}"></label>
         </div></section>`;
-    }).join('') || '<p class="muted small">Noch keine Lampe. Sag oder tippe z. B. „Neue Lampe Typ Stairville Par 36, Name Kanzel, Adresse 40“.</p>';
+    }).join('') || `<p class="muted small">${t('Noch keine Lampe. Sag oder tippe z. B. „Neue Lampe Typ Stairville Par 36, Name Kanzel, Adresse 40“.')}</p>`;
     const ready = drafts.length && drafts.every((d) => !missing(d).length);
     const total = drafts.reduce((n, d) => n + (d.quantity || 1), 0);
     $('#vfApply').disabled = !ready || busy;
-    $('#vfApply').textContent = !drafts.length ? '✓ Lampen anlegen' : ready ? `✓ ${total} Lampe${total === 1 ? '' : 'n'} anlegen` : 'Erst Fehlendes ergänzen';
+    $('#vfApply').textContent = !drafts.length ? t('✓ Lampen anlegen') : ready ? tn(total, '✓ 1 Lampe anlegen', '✓ {n} Lampen anlegen') : t('Erst Fehlendes ergänzen');
   }
 
   async function take(text) {
     text = String(text || '').trim(); if (!text) return;
     const r = parseSetup(text, drafts, cur);
     drafts = r.drafts; cur = r.cur;
-    $('#vfLog').textContent = `„${text}“ → ${r.said.join(' · ') || 'nichts erkannt (Beispiele oben)'}`;
+    $('#vfLog').textContent = t('„{text}“ → {result}', { text, result: r.said.join(' · ') || t('nichts erkannt (Beispiele oben)') });
     $('#vfLog').className = 'small ' + (r.said.length ? 'ok' : 'bad');
     await resolve(); render();
     if (r.apply) applyAll();
   }
   async function applyAll() {
     await resolve(); render();
-    if (busy || !drafts.length || drafts.some((d) => missing(d).length)) { if (drafts.length) banner('Erst die markierten Angaben ergänzen (Gerät, Adresse).', 'bad'); return; }
+    if (busy || !drafts.length || drafts.some((d) => missing(d).length)) { if (drafts.length) banner(t('Erst die markierten Angaben ergänzen (Gerät, Adresse).'), 'bad'); return; }
     busy = true; render();
     let made = 0;
     try {
@@ -256,8 +257,9 @@ export function mountVoiceFx(ctx) {
         let r;
         try { r = await api.call('fixture.add', p); }
         catch (err) {
-          if (err.code === 'conflict') { banner(`Lampe „${p.name}“: Adresse ${p.address} überschneidet sich mit ${(err.data?.conflicts || []).map((c) => `„${c.name}“`).join(', ')} – andere Adresse sagen oder eintragen.`, 'bad'); }
-          else banner(`Lampe „${p.name}“: ${err.message}`, 'bad');
+          if (err.code === 'conflict') { banner(t('Lampe „{name}“: Adresse {address} überschneidet sich mit {names} – andere Adresse sagen oder eintragen.',
+            { name: p.name, address: p.address, names: (err.data?.conflicts || []).map((c) => t('„{name}“', { name: c.name })).join(', ') }), 'bad'); }
+          else banner(t('Lampe „{name}“: {error}', { name: p.name, error: err.message }), 'bad');
           break;
         }
         made += r.fixtures.length;
@@ -266,7 +268,7 @@ export function mountVoiceFx(ctx) {
           const groups = await api.call('group.list').catch(() => []);
           const g = groups.find((x) => x.name.toLowerCase() === d.group.toLowerCase());
           await (g ? api.call('group.update', { id: g.id, fixtures: [...new Set([...g.fixtures, ...ids])] }) : api.call('group.create', { name: d.group, fixtures: ids }))
-            .catch((err) => banner(`Gruppe „${d.group}“: ${err.message}`, 'bad'));
+            .catch((err) => banner(t('Gruppe „{name}“: {error}', { name: d.group, error: err.message }), 'bad'));
         }
         drafts.shift();
       }
@@ -274,27 +276,28 @@ export function mountVoiceFx(ctx) {
     cur = drafts.length ? 0 : -1;
     await resolve(); render();
     ctx.reload();
-    if (made) { banner(`${made} Lampe${made === 1 ? '' : 'n'} angelegt.`); setTimeout(() => banner(''), 3500); }
+    if (made) { banner(tn(made, '1 Lampe angelegt.', '{n} Lampen angelegt.')); setTimeout(() => banner(''), 3500); }
     if (!drafts.length && made) $('#dlgVoiceFx').close();
   }
 
   const SpeechRec = window.SpeechRecognition || window.webkitSpeechRecognition;
   function listen() {
     if (!SpeechRec || !window.isSecureContext) {
-      $('#vfLog').textContent = !SpeechRec ? 'Dieser Browser hat keine Spracherkennung – einfach die Diktierfunktion der Tastatur (🎤 auf der Handy-Tastatur) benutzen oder tippen.'
-        : 'Das Mikrofon geht nur über https – die Diktierfunktion der Handy-Tastatur geht immer.';
+      $('#vfLog').textContent = !SpeechRec ? t('Dieser Browser hat keine Spracherkennung – einfach die Diktierfunktion der Tastatur (🎤 auf der Handy-Tastatur) benutzen oder tippen.')
+        : t('Das Mikrofon geht nur über https – die Diktierfunktion der Handy-Tastatur geht immer.');
       $('#vfText').focus(); return;
     }
     if (rec) { rec.stop(); return; }
-    rec = new SpeechRec(); rec.lang = 'de-DE'; rec.interimResults = true; rec.continuous = false;
-    $('#vfMic').classList.add('on'); $('#vfLog').textContent = 'Ich höre zu …';
+    rec = new SpeechRec(); rec.lang = 'de-DE';   /* bewusst Deutsch: parseSetup versteht nur deutsche Befehle */
+    rec.interimResults = true; rec.continuous = false;
+    $('#vfMic').classList.add('on'); $('#vfLog').textContent = t('Ich höre zu …');
     rec.onresult = (e) => { const x = e.results[e.results.length - 1]; $('#vfText').value = x[0].transcript; if (x.isFinal) { take(x[0].transcript); $('#vfText').value = ''; } };
-    rec.onerror = (e) => { $('#vfLog').textContent = e.error === 'not-allowed' ? 'Mikrofon nicht erlaubt – im Browser freigeben, oder die Diktierfunktion der Tastatur benutzen.' : e.error === 'network' ? 'Spracherkennung braucht Internet (der Browser schickt die Sprache an seinen Dienst) – ohne Internet die Diktierfunktion der Tastatur benutzen oder tippen.' : 'Spracherkennung: ' + e.error; };
+    rec.onerror = (e) => { $('#vfLog').textContent = e.error === 'not-allowed' ? t('Mikrofon nicht erlaubt – im Browser freigeben, oder die Diktierfunktion der Tastatur benutzen.') : e.error === 'network' ? t('Spracherkennung braucht Internet (der Browser schickt die Sprache an seinen Dienst) – ohne Internet die Diktierfunktion der Tastatur benutzen oder tippen.') : t('Spracherkennung: {error}', { error: e.error }); };
     rec.onend = () => { rec = null; $('#vfMic').classList.remove('on'); };
     rec.start();
   }
 
-  $('#vfForm').addEventListener('submit', (e) => { e.preventDefault(); const t = $('#vfText').value; $('#vfText').value = ''; take(t); });
+  $('#vfForm').addEventListener('submit', (e) => { e.preventDefault(); const text = $('#vfText').value; $('#vfText').value = ''; take(text); });
   $('#vfMic').onclick = listen;
   $('#vfApply').onclick = () => applyAll();
   $('#vfDrafts').addEventListener('click', (e) => {

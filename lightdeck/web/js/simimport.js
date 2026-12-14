@@ -11,11 +11,15 @@ import { normalizeGroups, ensureGroupIds } from '../sim/groups.js';
 import { normalizeVenue } from '../sim/venue.js';
 import { normalizeLayouts } from '../sim/layouts.js';
 import { simulatorExtra, fixtureKey, functionKey, groupKey } from './show.js';
+// i18n.js braucht den Browser (document); unter Node (tests/web_import.test.mjs) bleiben die Texte deutsch
+const fillDe = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s);
+const { t, tn } = typeof document !== 'undefined' ? await import('./i18n.js')
+  : { t: fillDe, tn: (n, one, many, v) => fillDe(n === 1 ? one : many, { n, ...v }) };
 
 /** Show-Objekt aus der Datei holen: direkt die Show oder { show, layouts } */
 export function readSimulatorFile(json) {
   const src = json && Array.isArray(json.fixtures) ? json : json?.show;
-  if (!src || !Array.isArray(src.fixtures)) throw new Error('Keine Show aus dem DMX Simulator (Lampen fehlen).');
+  if (!src || !Array.isArray(src.fixtures)) throw new Error(t('Keine Show aus dem DMX Simulator (Lampen fehlen).'));
   const show = {
     ...src,
     fixtures: src.fixtures.map(normalizeFixture),
@@ -79,8 +83,8 @@ export function buildImport(json, prepared = null) {
 }
 
 const waitFor = (api, event, ms) => new Promise((resolve, reject) => {
-  const off = api.on(event, (d) => { off(); clearTimeout(t); resolve(d); });
-  const t = setTimeout(() => { off(); reject(new Error('keine Rückmeldung von LightDeck Console')); }, ms);
+  const off = api.on(event, (d) => { off(); clearTimeout(timer); resolve(d); });
+  const timer = setTimeout(() => { off(); reject(new Error(t('keine Rückmeldung von LightDeck Console'))); }, ms);
 });
 
 /**
@@ -99,12 +103,16 @@ export async function importSimulatorShow(api, json) {
   // prüfen, was angekommen ist (fehlende Gerätedefinitionen lässt QLC+ beim Laden weg)
   const [fx, fn] = await Promise.all([api.call('fixture.list'), api.call('function.list')]);
   const warnings = [];
-  if (replaced.length) warnings.push(`${replaced.length} Lampen ohne Gerätedefinition in der Bibliothek – eigene Definition aus dem Simulator angelegt: ${replaced.slice(0, 5).join(', ')}${replaced.length > 5 ? ' …' : ''}`);
+  if (replaced.length) warnings.push(tn(replaced.length, '1 Lampe ohne Gerätedefinition in der Bibliothek – eigene Definition aus dem Simulator angelegt: {names}',
+    '{n} Lampen ohne Gerätedefinition in der Bibliothek – eigene Definition aus dem Simulator angelegt: {names}', { names: replaced.slice(0, 5).join(', ') + (replaced.length > 5 ? ' …' : '') }));
   const have = new Set(fx.map((f) => f.id));
   const missing = show.fixtures.filter((f) => !have.has(f.qlcId));
-  if (missing.length) warnings.push(`${missing.length} Lampen fehlen (Gerätedefinition nicht in der Bibliothek): ${missing.slice(0, 5).map((f) => f.name).join(', ')}${missing.length > 5 ? ' …' : ''}`);
+  if (missing.length) {
+    warnings.push(tn(missing.length, '1 Lampe fehlt (Gerätedefinition nicht in der Bibliothek): {names}', '{n} Lampen fehlen (Gerätedefinition nicht in der Bibliothek): {names}',
+      { names: missing.slice(0, 5).map((f) => f.name).join(', ') + (missing.length > 5 ? ' …' : '') }));
+  }
   const fnHave = new Set(fn.map((f) => f.id));
   const fnMissing = show.functions.filter((f) => !fnHave.has(f.qlcFid));
-  if (fnMissing.length) warnings.push(`${fnMissing.length} Funktionen fehlen`);
+  if (fnMissing.length) warnings.push(tn(fnMissing.length, '1 Funktion fehlt', '{n} Funktionen fehlen'));
   return { fixtures: fx.length, functions: fn.length, layouts: layouts.length, warnings };
 }

@@ -5,13 +5,14 @@ import { colorPalettes } from './palettes.js';
 import { rememberColor } from './colorpop.js';
 import { listTools, sortedFor } from './listsort.js';
 import { openPainter } from './painter.js';
+import { t, locale } from './i18n.js';
 
-const MODES = ['Farbe (RGB)', 'Weiß', 'Amber', 'UV', 'Helligkeit (Dimmer)', 'Shutter'];
-const TYPES = { script: 'Muster', text: 'Text', plain: 'Einfarbig', image: 'Bild', audio: 'Musik' };
+const MODES = [t('Farbe (RGB)'), t('Weiß'), 'Amber', 'UV', t('Helligkeit (Dimmer)'), 'Shutter'];
+const TYPES = { script: t('Muster'), text: t('Text'), plain: t('Einfarbig'), image: t('Bild'), audio: t('Musik') };
 
 /** @param {{api, st, $, esc, banner}} ctx */
 const QUICK = ['#ff0000', '#ff5a00', '#ffb000', '#ffe600', '#7cff00', '#00d000', '#00ffb0', '#00e5ff', '#0080ff', '#0020ff', '#7a2cff', '#c000ff', '#ff00c8', '#ff6080', '#ffc985', '#ffffff'];
-const BEATS = [[250, '¼ Schlag'], [500, '½ Schlag'], [1000, '1 Schlag'], [2000, '2 Schläge'], [4000, '4 Schläge (1 Takt)'], [8000, '8 Schläge (2 Takte)']];
+const BEATS = [[250, t('¼ Schlag')], [500, t('½ Schlag')], [1000, t('1 Schlag')], [2000, t('2 Schläge')], [4000, t('4 Schläge (1 Takt)')], [8000, t('8 Schläge (2 Takte)')]];
 
 export function mountMatrix(ctx) {
   const { api, $, esc, banner } = ctx;
@@ -21,7 +22,7 @@ export function mountMatrix(ctx) {
   // Farbpaletten; welche Farbe die Schnellwahl setzt
   // Anordnung der gewählten Gruppe mit Live-Vorschau (gemeinsames Modul mit Einrichten › Gruppen)
   const gridBox = document.createElement('div');
-  const grid = mountGroupGrid(ctx, gridBox, { preview: true, tint: true, open: true, title: 'Anordnung & Vorschau',
+  const grid = mountGroupGrid(ctx, gridBox, { preview: true, tint: true, open: true, title: 'Anordnung & Vorschau',   /* deutsch lassen: Teil des localStorage-Schlüssels in groupgrid.js */
     onChange: (g) => { groups = groups.map((x) => (x.id === g.id ? g : x)); } });
   const showGrid = () => {
     const g = groups.find((x) => x.id === current?.group) || null;
@@ -30,14 +31,14 @@ export function mountMatrix(ctx) {
   };
 
   box.innerHTML = `
-    <div class="row"><button id="mxNew" class="primary">＋ Neues RGB-Muster</button><span class="grow"></span><span class="muted small">Muster laufen über eine Gruppe (z. B. alle LED-Bars) – erst unter „Gruppen“ anlegen.</span></div>
-    <div class="scgrid"><ul id="mxList" class="sclist" aria-label="RGB-Muster"></ul><div id="mxEdit" class="scedit"></div></div>`;
+    <div class="row"><button id="mxNew" class="primary">＋ ${t('Neues RGB-Muster')}</button><span class="grow"></span><span class="muted small">${t('Muster laufen über eine Gruppe (z. B. alle LED-Bars) – erst unter „Gruppen“ anlegen.')}</span></div>
+    <div class="scgrid"><ul id="mxList" class="sclist" aria-label="${t('RGB-Muster')}"></ul><div id="mxEdit" class="scedit"></div></div>`;
 
   let tools = null;
   function renderList() {
     tools ??= listTools($('#mxList'), 'matrix', renderList);
-    $('#mxList').innerHTML = tools.apply(list).map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ' <small>· an</small>' : ''}</button></li>`).join('')
-      || `<li class="muted small">${list.length ? 'Nichts gefunden.' : 'Noch keine RGB-Muster.'}</li>`;
+    $('#mxList').innerHTML = tools.apply(list).map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ` <small>· ${t('an')}</small>` : ''}</button></li>`).join('')
+      || `<li class="muted small">${list.length ? t('Nichts gefunden.') : t('Noch keine RGB-Muster.')}</li>`;
   }
   async function loadList() {
     const [fns, g] = await Promise.all([api.call('function.list'), api.call('group.list')]);
@@ -55,8 +56,8 @@ export function mountMatrix(ctx) {
   }
 
   const isPainted = (n) => painted.some((p) => p.name === n);
-  const algoOptions = () => [['painted', '🎨 Gemalt'], ...Object.entries(TYPES)].map(([t, label]) => {
-    const items = t === 'painted' ? algos.filter((a) => isPainted(a.name)) : algos.filter((a) => a.type === t && !isPainted(a.name));
+  const algoOptions = () => [['painted', '🎨 ' + t('Gemalt')], ...Object.entries(TYPES)].map(([ty, label]) => {
+    const items = ty === 'painted' ? algos.filter((a) => isPainted(a.name)) : algos.filter((a) => a.type === ty && !isPainted(a.name));
     return items.length ? `<optgroup label="${label}">${items.map((a) => `<option ${a.name === current.algorithm ? 'selected' : ''}>${esc(a.name)}</option>`).join('')}</optgroup>` : '';
   }).join('');
   function propControl(p) {
@@ -68,36 +69,36 @@ export function mountMatrix(ctx) {
   }
   function render() {
     const el = $('#mxEdit');
-    if (!current) { el.innerHTML = '<p class="muted">Links ein RGB-Muster wählen oder ein neues anlegen.</p>'; return; }
+    if (!current) { el.innerHTML = `<p class="muted">${t('Links ein RGB-Muster wählen oder ein neues anlegen.')}</p>`; return; }
     const running = list.find((f) => f.id === current.id)?.running;
     const step = current.duration >= 4294967294 ? '' : current.duration / 1000;
     const beats = current.tempoType === 'beats';
     el.innerHTML = `
-      <div class="row"><input id="mxName" value="${esc(current.name)}" maxlength="60" aria-label="Name">
-        <button id="mxPlay" class="${running ? 'on' : ''}">${running ? '■ Aus' : '▶ Anspielen'}</button><button id="mxDup" title="Kopie anlegen">⧉ Duplizieren</button><button id="mxDel" class="danger">Löschen</button></div>
+      <div class="row"><input id="mxName" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}">
+        <button id="mxPlay" class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button><button id="mxDup" title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button><button id="mxDel" class="danger">${t('Löschen')}</button></div>
       <div class="grid2 mxform">
-        <label>1. Gruppe <select id="mxGroup"><option value="">– wählen –</option>${groups.map((g) => `<option value="${g.id}" ${g.id === current.group ? 'selected' : ''}>${esc(g.name)} (${g.fixtures.length})</option>`).join('')}</select></label>
-        <label>2. Muster <select id="mxAlgo">${algoOptions()}</select>
-          <span class="row mxpaint"><button type="button" id="mxPaint" title="Eigenes Muster Bild für Bild auf dem Raster der Gruppe malen">🎨 Muster malen</button>
-          ${isPainted(current.algorithm) ? '<button type="button" id="mxPaintEdit" title="Bilder dieses gemalten Musters ändern">✏️ Bilder bearbeiten</button>' : ''}</span></label>
-        <div class="span2 mxcolors"><span class="muted small">3. Farben</span>${Array.from({ length: current.acceptColors }, (_, i) => `
+        <label>${t('1. Gruppe')} <select id="mxGroup"><option value="">${t('– wählen –')}</option>${groups.map((g) => `<option value="${g.id}" ${g.id === current.group ? 'selected' : ''}>${esc(g.name)} (${g.fixtures.length})</option>`).join('')}</select></label>
+        <label>${t('2. Muster')} <select id="mxAlgo">${algoOptions()}</select>
+          <span class="row mxpaint"><button type="button" id="mxPaint" title="${t('Eigenes Muster Bild für Bild auf dem Raster der Gruppe malen')}">🎨 ${t('Muster malen')}</button>
+          ${isPainted(current.algorithm) ? `<button type="button" id="mxPaintEdit" title="${t('Bilder dieses gemalten Musters ändern')}">✏️ ${t('Bilder bearbeiten')}</button>` : ''}</span></label>
+        <div class="span2 mxcolors"><span class="muted small">${t('3. Farben')}</span>${Array.from({ length: current.acceptColors }, (_, i) => `
           <label class="mxc"><input type="color" data-pop data-color="${i}" value="${current.colors[i] || '#000000'}" ${current.colors[i] || i === 0 ? '' : 'class="unset"'}>
-          ${i > 0 ? `<button type="button" data-nocolor="${i}" title="Farbe entfernen">✕</button>` : ''}</label>`).join('') || '<span class="muted small">Dieses Muster nutzt keine wählbaren Farben.</span>'}</div>
-        ${current.acceptColors ? `<div class="span2 mxquick"><span class="muted small">Schnellwahl${current.acceptColors > 1 ? ` für <select id="mxSlot" aria-label="Welche Farbe">${Array.from({ length: current.acceptColors }, (_, i) => `<option value="${i}" ${i === slot ? 'selected' : ''}>Farbe ${i + 1}</option>`).join('')}</select>` : ''}:</span>
+          ${i > 0 ? `<button type="button" data-nocolor="${i}" title="${t('Farbe entfernen')}">✕</button>` : ''}</label>`).join('') || `<span class="muted small">${t('Dieses Muster nutzt keine wählbaren Farben.')}</span>`}</div>
+        ${current.acceptColors ? `<div class="span2 mxquick"><span class="muted small">${current.acceptColors > 1 ? t('Schnellwahl für {select}:', { select: `<select id="mxSlot" aria-label="${t('Welche Farbe')}">${Array.from({ length: current.acceptColors }, (_, i) => `<option value="${i}" ${i === slot ? 'selected' : ''}>${t('Farbe {n}', { n: i + 1 })}</option>`).join('')}</select>` }) : t('Schnellwahl:')}</span>
           <span class="mxsw">${QUICK.map((c) => `<button type="button" class="qsw" data-quick="${c}" style="--c:${c}" title="${c}"></button>`).join('')}</span>
-          <span class="mxsw">${pals.length ? pals.map((p) => `<button type="button" class="qsw pal" data-quick="${p.color}" style="--c:${p.color}" title="Palette „${esc(p.name)}“ (${p.color})"><span>${esc(p.name)}</span></button>`).join('')
-            : '<span class="muted small">Eigene Farben: unter Einrichten › Paletten eine Farbpalette anlegen – sie erscheint dann hier und im Layout.</span>'}</span></div>` : ''}
-        <label>4. Geschwindigkeit <select id="mxTempo"><option value="time" ${beats ? '' : 'selected'}>nach Zeit (Sekunden)</option>
-          <option value="beats" ${beats ? 'selected' : ''}>nach Takt (Schläge – folgt dem Tempo)</option></select></label>
-        ${beats ? `<label>Schritt alle <select id="mxBeats">${BEATS.map(([v, t]) => `<option value="${v}" ${Math.abs(v - current.duration) < 2 ? 'selected' : ''}>${t}</option>`).join('')}
-            ${BEATS.some(([v]) => Math.abs(v - current.duration) < 2) ? '' : `<option value="${current.duration}" selected>${(current.duration / 1000).toLocaleString('de-DE')} Schläge</option>`}</select>
-          <small class="muted">bei ${current.bpm || 120} BPM = ${((current.duration / 1000) * 60 / (current.bpm || 120)).toLocaleString('de-DE', { maximumFractionDigits: 2 })} s · Tempo im Layout mit dem Element „Tempo“ (Tippen)</small></label>`
-        : `<label>Dauer je Schritt (s) <input id="mxStep" type="number" min="0.02" step="0.05" value="${step}"></label>`}
-        <label class="span2 chk"><span><input type="checkbox" id="mxDim" ${current.dimmerControl ? 'checked' : ''}> Dimmer der Lampen mitsteuern (sonst bleiben Lampen mit Dimmer-Kanal dunkel)</span></label>
-        <label>Wirkt auf <select id="mxMode">${MODES.map((m, i) => `<option value="${i}" ${i === current.controlMode ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
-        ${current.text !== undefined ? `<label class="span2">Text <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
+          <span class="mxsw">${pals.length ? pals.map((p) => `<button type="button" class="qsw pal" data-quick="${p.color}" style="--c:${p.color}" title="${t('Palette „{name}“ ({color})', { name: esc(p.name), color: p.color })}"><span>${esc(p.name)}</span></button>`).join('')
+            : `<span class="muted small">${t('Eigene Farben: unter Einrichten › Paletten eine Farbpalette anlegen – sie erscheint dann hier und im Layout.')}</span>`}</span></div>` : ''}
+        <label>${t('4. Geschwindigkeit')} <select id="mxTempo"><option value="time" ${beats ? '' : 'selected'}>${t('nach Zeit (Sekunden)')}</option>
+          <option value="beats" ${beats ? 'selected' : ''}>${t('nach Takt (Schläge – folgt dem Tempo)')}</option></select></label>
+        ${beats ? `<label>${t('Schritt alle')} <select id="mxBeats">${BEATS.map(([v, label]) => `<option value="${v}" ${Math.abs(v - current.duration) < 2 ? 'selected' : ''}>${label}</option>`).join('')}
+            ${BEATS.some(([v]) => Math.abs(v - current.duration) < 2) ? '' : `<option value="${current.duration}" selected>${t('{n} Schläge', { n: (current.duration / 1000).toLocaleString(locale()) })}</option>`}</select>
+          <small class="muted">${t('bei {bpm} BPM = {s} s · Tempo im Layout mit dem Element „Tempo“ (Tippen)', { bpm: current.bpm || 120, s: ((current.duration / 1000) * 60 / (current.bpm || 120)).toLocaleString(locale(), { maximumFractionDigits: 2 }) })}</small></label>`
+        : `<label>${t('Dauer je Schritt (s)')} <input id="mxStep" type="number" min="0.02" step="0.05" value="${step}"></label>`}
+        <label class="span2 chk"><span><input type="checkbox" id="mxDim" ${current.dimmerControl ? 'checked' : ''}> ${t('Dimmer der Lampen mitsteuern (sonst bleiben Lampen mit Dimmer-Kanal dunkel)')}</span></label>
+        <label>${t('Wirkt auf')} <select id="mxMode">${MODES.map((m, i) => `<option value="${i}" ${i === current.controlMode ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
+        ${current.text !== undefined ? `<label class="span2">${t('Text')} <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
       </div>
-      ${current.properties.length ? `<details class="more" open><summary>Mehr Einstellungen des Musters</summary><div class="grid2 mxprops">${current.properties.map(propControl).join('')}</div>${current.properties.some((p) => p.name === 'dir') ? '<p class="small muted">Die Richtung folgt der <b>Anordnung der Gruppe</b> (unten). Für „nach der Position im Raum“ dort <b>wie im Raum</b> wählen.</p>' : ''}</details>` : ''}`;
+      ${current.properties.length ? `<details class="more" open><summary>${t('Mehr Einstellungen des Musters')}</summary><div class="grid2 mxprops">${current.properties.map(propControl).join('')}</div>${current.properties.some((p) => p.name === 'dir') ? `<p class="small muted">${t('Die Richtung folgt der <b>Anordnung der Gruppe</b> (unten). Für „nach der Position im Raum“ dort <b>wie im Raum</b> wählen.')}</p>` : ''}</details>` : ''}`;
     el.appendChild(gridBox);   // Raster der Gruppe mit Live-Vorschau, bleibt beim Neuzeichnen erhalten
     showGrid();
   }
@@ -106,35 +107,35 @@ export function mountMatrix(ctx) {
     try { current = await api.call('matrix.update', { id: current.id, ...params }); render(); } catch (e) { banner(e.message, 'bad'); await open(current.id); }
   }
   box.addEventListener('click', async (e) => {
-    const t = e.target;
-    const q = t.closest('[data-quick]');
+    const el = e.target;
+    const q = el.closest('[data-quick]');
     if (q) rememberColor(q.dataset.quick);
     if (q && current) { const cols = current.colors.slice(); cols[Math.min(slot, current.acceptColors - 1)] = q.dataset.quick; update({ colors: cols }); return; }
-    if (t.closest('#mxList button[data-id]')) { open(Number(t.closest('button').dataset.id)); return; }
-    if (t.id === 'mxNew') {
+    if (el.closest('#mxList button[data-id]')) { open(Number(el.closest('button').dataset.id)); return; }
+    if (el.id === 'mxNew') {
       if (!groups.length) groups = await api.call('group.list').catch(() => []);
       if (!algos.length) algos = await api.call('matrix.algorithms').catch(() => []);
-      if (!groups.length) { banner('Erst eine Gruppe anlegen (Einrichten › Gruppen).', 'bad'); return; }
-      const name = prompt('Name des neuen RGB-Musters:', 'Lauflicht'); if (!name) return;
+      if (!groups.length) { banner(t('Erst eine Gruppe anlegen (Einrichten › Gruppen).'), 'bad'); return; }
+      const name = prompt(t('Name des neuen RGB-Musters:'), t('Lauflicht')); if (!name) return;
       const algo = algos.find((a) => a.name === 'One By One') || algos.find((a) => a.type === 'script') || algos[0];
       try { current = await api.call('matrix.create', { name, group: groups[0].id, algorithm: algo.name, colors: ['#ff0000'] }); await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     if (!current) return;
-    if (t.id === 'mxPlay') { const run = list.find((f) => f.id === current.id)?.running; api.call(run ? 'function.stop' : 'function.start', { id: current.id }).catch((err) => banner(err.message, 'bad')); return; }
-    if (t.id === 'mxDup') {
+    if (el.id === 'mxPlay') { const run = list.find((f) => f.id === current.id)?.running; api.call(run ? 'function.stop' : 'function.start', { id: current.id }).catch((err) => banner(err.message, 'bad')); return; }
+    if (el.id === 'mxDup') {
       try { const c = await api.call('function.duplicate', { id: current.id }); current = { id: c.id }; await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.id === 'mxDel') {
-      if (!confirm(`RGB-Muster „${current.name}“ löschen? (Rückgängig über ☰)`)) return;
+    if (el.id === 'mxDel') {
+      if (!confirm(t('RGB-Muster „{name}“ löschen? (Rückgängig über ☰)', { name: current.name }))) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
-    if (t.id === 'mxPaint' || t.id === 'mxPaintEdit') {
+    if (el.id === 'mxPaint' || el.id === 'mxPaintEdit') {
       const group = groups.find((x) => x.id === current.group);
-      if (!group && t.id === 'mxPaint') { banner('Erst eine Gruppe wählen – gemalt wird auf ihrem Raster.', 'bad'); return; }
-      const data = t.id === 'mxPaintEdit' ? painted.find((p) => p.name === current.algorithm) : null;
+      if (!group && el.id === 'mxPaint') { banner(t('Erst eine Gruppe wählen – gemalt wird auf ihrem Raster.'), 'bad'); return; }
+      const data = el.id === 'mxPaintEdit' ? painted.find((p) => p.name === current.algorithm) : null;
       const reload = async () => { algos = await api.call('matrix.algorithms').catch(() => algos); painted = await api.call('matrix.custom.list').catch(() => painted); };
       openPainter(ctx, { group, data, patternColor: current.colors[0],
         onSaved: async (name) => { await reload(); await update({ algorithm: name }); },
@@ -143,26 +144,26 @@ export function mountMatrix(ctx) {
         onDeleted: async () => { await reload(); render(); } });
       return;
     }
-    if (t.dataset.nocolor) { const cols = current.colors.slice(); cols[Number(t.dataset.nocolor)] = null; update({ colors: cols }); }
+    if (el.dataset.nocolor) { const cols = current.colors.slice(); cols[Number(el.dataset.nocolor)] = null; update({ colors: cols }); }
   });
   box.addEventListener('change', async (e) => {
-    const t = e.target;
+    const el = e.target;
     if (!current) return;
-    if (t.id === 'mxName') { try { await api.call('function.rename', { id: current.id, name: t.value.trim() }); await loadList(); } catch (err) { banner(err.message, 'bad'); } return; }
-    if (t.id === 'mxGroup' && t.value) update({ group: Number(t.value) });
-    if (t.id === 'mxAlgo') update({ algorithm: t.value });
-    if (t.dataset.color !== undefined) { const cols = current.colors.slice(); cols[Number(t.dataset.color)] = t.value; update({ colors: cols }); }
-    if (t.id === 'mxMode') update({ controlMode: Number(t.value) });
-    if (t.id === 'mxDim') update({ dimmerControl: t.checked });
-    if (t.id === 'mxText') update({ text: t.value });
-    if (t.dataset.prop) update({ properties: { [t.dataset.prop]: t.value } });
-    if (t.id === 'mxTempo') update({ tempoType: t.value });
-    if (t.id === 'mxSlot') { slot = Number(t.value); return; }
-    if (t.id === 'mxBeats') {   // nach Takt: Dauer in 1/1000 Schlag
-      try { await api.call('function.speed.set', { id: current.id, duration: Number(t.value) }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }
+    if (el.id === 'mxName') { try { await api.call('function.rename', { id: current.id, name: el.value.trim() }); await loadList(); } catch (err) { banner(err.message, 'bad'); } return; }
+    if (el.id === 'mxGroup' && el.value) update({ group: Number(el.value) });
+    if (el.id === 'mxAlgo') update({ algorithm: el.value });
+    if (el.dataset.color !== undefined) { const cols = current.colors.slice(); cols[Number(el.dataset.color)] = el.value; update({ colors: cols }); }
+    if (el.id === 'mxMode') update({ controlMode: Number(el.value) });
+    if (el.id === 'mxDim') update({ dimmerControl: el.checked });
+    if (el.id === 'mxText') update({ text: el.value });
+    if (el.dataset.prop) update({ properties: { [el.dataset.prop]: el.value } });
+    if (el.id === 'mxTempo') update({ tempoType: el.value });
+    if (el.id === 'mxSlot') { slot = Number(el.value); return; }
+    if (el.id === 'mxBeats') {   // nach Takt: Dauer in 1/1000 Schlag
+      try { await api.call('function.speed.set', { id: current.id, duration: Number(el.value) }); current = await api.call('matrix.get', { id: current.id }); render(); } catch (err) { banner(err.message, 'bad'); }
     }
-    if (t.id === 'mxStep' && t.value) {
-      try { await api.call('function.speed.set', { id: current.id, duration: Math.round(Number(t.value) * 1000) }); current = await api.call('matrix.get', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
+    if (el.id === 'mxStep' && el.value) {
+      try { await api.call('function.speed.set', { id: current.id, duration: Math.round(Number(el.value) * 1000) }); current = await api.call('matrix.get', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
     }
   });
   api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f) { f.running = d.running; if (current?.id === d.id && !box.hidden) render(); } });

@@ -3,8 +3,9 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: cue.get, chaser.create/steps.set, sequence.create, function.*.
 import { mountStepEditor, stepsForSave } from './stepeditor.js';
 import { listTools, sortedFor } from './listsort.js';
+import { t, tn, locale } from './i18n.js';
 
-const ORDERS = [['single', 'einmal (bleibt am Ende stehen)'], ['loop', 'immer wieder (Schleife)'], ['pingpong', 'hin und zurück'], ['random', 'zufällig']];
+const ORDERS = [['single', t('einmal (bleibt am Ende stehen)')], ['loop', t('immer wieder (Schleife)')], ['pingpong', t('hin und zurück')], ['random', t('zufällig')]];
 
 /**
  * @param {{api, st, $, esc, banner}} ctx
@@ -14,22 +15,22 @@ const ORDERS = [['single', 'einmal (bleibt am Ende stehen)'], ['loop', 'immer wi
 export function mountChasers(ctx, kind, box) {
   const { api, st, esc, banner } = ctx;
   const seq = kind === 'Sequence';
-  const word = seq ? 'Sequenz' : 'Ablauf';
+  const word = seq ? t('Sequenz') : t('Ablauf');
   box.innerHTML = `<div class="row">
       <label>${word} <select data-sel aria-label="${word}"></select></label>
-      <button type="button" data-new class="primary">＋ ${seq ? 'Neue Sequenz' : 'Neuer Ablauf'}</button>
-      <button type="button" data-ren title="Umbenennen">✎ Umbenennen</button>
-      <button type="button" data-dup title="Kopie anlegen">⧉ Duplizieren</button>
-      <button type="button" data-del class="danger" title="Löschen">🗑 Löschen</button>
+      <button type="button" data-new class="primary">＋ ${seq ? t('Neue Sequenz') : t('Neuer Ablauf')}</button>
+      <button type="button" data-ren title="${t('Umbenennen')}">✎ ${t('Umbenennen')}</button>
+      <button type="button" data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button>
+      <button type="button" data-del class="danger" title="${t('Löschen')}">🗑 ${t('Löschen')}</button>
       <span class="grow"></span>
-      <button type="button" data-play title="Mit QLC+ abspielen">▶ Testen</button>
-      <button type="button" data-cue title="Im Bereich „Ablauf“ Schritt für Schritt bedienen">⇢ Im Ablauf bedienen</button></div>
+      <button type="button" data-play title="${t('Mit QLC+ abspielen')}">▶ ${t('Testen')}</button>
+      <button type="button" data-cue title="${t('Im Bereich „Ablauf“ Schritt für Schritt bedienen')}">⇢ ${t('Im Ablauf bedienen')}</button></div>
     <p class="muted small" data-intro>${seq
-      ? 'Eine Sequenz speichert in jedem Schritt eigenes Licht: Licht einstellen (Bedienen, Gruppen, Mischpult …), dann „＋ Schritt“ oder beim Schritt „📷 übernehmen“.'
-      : 'Ein Ablauf (Chaser) spielt vorhandene Szenen und Funktionen nacheinander ab. Halten leer = wartet auf „Weiter“ (z. B. im Gottesdienst).'}</p>
+      ? t('Eine Sequenz speichert in jedem Schritt eigenes Licht: Licht einstellen (Bedienen, Gruppen, Mischpult …), dann „＋ Schritt“ oder beim Schritt „📷 übernehmen“.')
+      : t('Ein Ablauf (Chaser) spielt vorhandene Szenen und Funktionen nacheinander ab. Halten leer = wartet auf „Weiter“ (z. B. im Gottesdienst).')}</p>
     <div class="row" data-optrow>
-      <label>Wiederholen <select data-order>${ORDERS.map(([v, t]) => `<option value="${v}">${t}</option>`).join('')}</select></label>
-      <label>Richtung <select data-dir><option value="forward">vorwärts</option><option value="backward">rückwärts</option></select></label>
+      <label>${t('Wiederholen')} <select data-order>${ORDERS.map(([v, label]) => `<option value="${v}">${label}</option>`).join('')}</select></label>
+      <label>${t('Richtung')} <select data-dir><option value="forward">${t('vorwärts')}</option><option value="backward">${t('rückwärts')}</option></select></label>
       <span class="muted small" data-info></span></div>
     <div class="cueeditor setupsteps" data-editor></div>
     <p class="muted" data-empty hidden></p>`;
@@ -37,7 +38,7 @@ export function mountChasers(ctx, kind, box) {
   let list = [], cue = null, wanted = null, running = false;
 
   const editor = mountStepEditor(ctx, q('editor'), {
-    cancelLabel: '↺ Verwerfen',
+    cancelLabel: '↺ ' + t('Verwerfen'),
     extra: () => ({ runOrder: q('order').value, direction: q('dir').value }),
     onSaved: () => load(cue.id),
     onClose: () => { if (cue) editor.open(cue); },
@@ -60,7 +61,7 @@ export function mountChasers(ctx, kind, box) {
       if (stale()) return;
       const want = id ?? wanted ?? cue?.id ?? list[0]?.id;
       const sel = q('sel');
-      sel.innerHTML = sortedFor(seq ? 'sequences' : 'chasers', list).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">(noch ${seq ? 'keine Sequenz' : 'kein Ablauf'})</option>`;
+      sel.innerHTML = sortedFor(seq ? 'sequences' : 'chasers', list).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">${seq ? t('(noch keine Sequenz)') : t('(noch kein Ablauf)')}</option>`;
       const f = list.find((x) => x.id === want) || list[0];
       const next = f ? await api.call('cue.get', { id: f.id }) : null;
       if (stale()) return;
@@ -69,7 +70,7 @@ export function mountChasers(ctx, kind, box) {
       wanted = cue?.id ?? null;
       running = !!cue?.running;
       render();
-    } catch (e) { if (e.code !== 'closed') banner(`${word}: ${e.message}`, 'bad'); }
+    } catch (e) { if (e.code !== 'closed') banner(seq ? t('Sequenz: {error}', { error: e.message }) : t('Ablauf: {error}', { error: e.message }), 'bad'); }
     finally { if (!passive) active--; }
   }
   function render() {
@@ -77,13 +78,13 @@ export function mountChasers(ctx, kind, box) {
     for (const k of ['ren', 'dup', 'del', 'play', 'cue']) q(k).disabled = !has;
     q('optrow').hidden = !has;
     q('empty').hidden = has;
-    q('empty').textContent = seq ? 'Noch keine Sequenz – „＋ Neue Sequenz“ speichert als ersten Schritt das Licht, wie es gerade ist.'
-      : 'Noch kein Ablauf – „＋ Neuer Ablauf“.';
+    q('empty').textContent = seq ? t('Noch keine Sequenz – „＋ Neue Sequenz“ speichert als ersten Schritt das Licht, wie es gerade ist.')
+      : t('Noch kein Ablauf – „＋ Neuer Ablauf“.');
     if (!has) { editor.close(); return; }
     q('order').value = cue.runOrder || 'single';
     q('dir').value = cue.direction || 'forward';
-    q('info').textContent = `${cue.count} Schritte`;
-    q('play').textContent = running ? '■ Stopp' : '▶ Testen';
+    q('info').textContent = tn(cue.count, '1 Schritt', '{n} Schritte');
+    q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Testen');
     editor.open(cue);
   }
   // Wiederholen/Richtung: sofort speichern (mit den gespeicherten Schritten, ein offener Entwurf bleibt erhalten)
@@ -107,12 +108,13 @@ export function mountChasers(ctx, kind, box) {
   q('order').onchange = saveOptions;
   q('dir').onchange = saveOptions;
 
-  const leaveDraft = () => !editor.dirty || confirm('Ungespeicherte Schritte verwerfen?');
+  const leaveDraft = () => !editor.dirty || confirm(t('Ungespeicherte Schritte verwerfen?'));
   q('sel').onchange = (e) => { if (!leaveDraft()) { e.target.value = String(cue.id); return; } load(Number(e.target.value)); };
   q('new').onclick = async () => {
     if (!leaveDraft()) return;
-    const name = prompt(seq ? 'Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:' : 'Name des neuen Ablaufs:',
-      (seq ? 'Sequenz ' : 'Ablauf ') + new Date().toLocaleDateString('de-DE'));
+    const date = new Date().toLocaleDateString(locale());
+    const name = prompt(seq ? t('Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:') : t('Name des neuen Ablaufs:'),
+      seq ? t('Sequenz {date}', { date }) : t('Ablauf {date}', { date }));
     if (!name) return;
     try {
       const c = seq ? await api.call('sequence.create', { name }) : await api.call('chaser.create', { name, steps: [] });
@@ -121,18 +123,18 @@ export function mountChasers(ctx, kind, box) {
     } catch (e) { banner(e.message, 'bad'); }
   };
   q('ren').onclick = async () => {
-    const name = prompt('Neuer Name:', cue.name);
+    const name = prompt(t('Neuer Name:'), cue.name);
     if (!name || name === cue.name) return;
     try { await api.call('function.rename', { id: cue.id, name }); await load(cue.id); } catch (e) { banner(e.message, 'bad'); }
   };
   q('dup').onclick = async () => {
-    const name = prompt('Name der Kopie:', cue.name + ' (Kopie)');
+    const name = prompt(t('Name der Kopie:'), t('{name} (Kopie)', { name: cue.name }));
     if (!name) return;
-    try { const c = await api.call('function.duplicate', { id: cue.id, name }); await load(c.id); banner(`Kopie „${c.name}“ angelegt.`); setTimeout(() => banner(''), 2500); }
+    try { const c = await api.call('function.duplicate', { id: cue.id, name }); await load(c.id); banner(t('Kopie „{name}“ angelegt.', { name: c.name })); setTimeout(() => banner(''), 2500); }
     catch (e) { banner(e.message, 'bad'); }
   };
   q('del').onclick = async () => {
-    if (!confirm(`„${cue.name}“ löschen?`)) return;
+    if (!confirm(t('„{name}“ löschen?', { name: cue.name }))) return;
     try {
       await api.call('function.delete', { id: cue.id });   // eine Sequenz nimmt ihre versteckte Werte-Szene mit (Server)
       wanted = null; cue = null; await load();
@@ -151,7 +153,7 @@ export function mountChasers(ctx, kind, box) {
     if (box.hidden || editor.dirty) return;
     clearTimeout(listTimer); listTimer = setTimeout(() => load(undefined, true), 200);
   });
-  api.on('function.state', (d) => { if (cue && d.id === cue.id) { running = d.running; q('play').textContent = running ? '■ Stopp' : '▶ Testen'; } });
+  api.on('function.state', (d) => { if (cue && d.id === cue.id) { running = d.running; q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Testen'); } });
 
   return {
     show() { if (!editor.dirty) load(); },

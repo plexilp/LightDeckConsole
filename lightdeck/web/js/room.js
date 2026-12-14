@@ -6,6 +6,7 @@ import { mountVenue } from '../sim/venueui.js';
 import { normalizeVenue, cameraPresets } from '../sim/venue.js';
 import { isMoving, headCount } from '../sim/fixtures.js';
 import { simulatorExtra } from './show.js';
+import { t } from './i18n.js';
 
 const round = (v) => Math.round(v * 100) / 100;
 
@@ -33,13 +34,13 @@ export function mountRoom(ctx, getStage) {
       try {
         await api.call('project.extra.set', { key: 'simulator', value: simulatorExtra(st.show) });
         if (saveTimer === mine) pending = false; // währenddessen keine neue Änderung
-        $('#roomSaved').textContent = 'gespeichert';
-      } catch (e) { $('#roomSaved').textContent = ''; banner('Raum nicht gespeichert: ' + e.message, 'bad'); }
+        $('#roomSaved').textContent = t('gespeichert');
+      } catch (e) { $('#roomSaved').textContent = ''; banner(t('Raum nicht gespeichert: {error}', { error: e.message }), 'bad'); }
     }, 600);
   }
 
   const editor = new RoomEditor({ venue: () => st.show.venue, save, onChange: () => { venueUi.renderObjects(); updateArrange(); } });
-  const venueUi = mountVenue({ venue: () => st.show.venue, setVenue: (v) => { st.show.venue = normalizeVenue(v); fillCamPresets(); }, save, toast: (t, k) => banner(t, k === 'bad' ? 'bad' : ''), editor });
+  const venueUi = mountVenue({ venue: () => st.show.venue, setVenue: (v) => { st.show.venue = normalizeVenue(v); fillCamPresets(); }, save, toast: (msg, k) => banner(msg, k === 'bad' ? 'bad' : ''), editor });
 
   // ---------------------------------------------------------------- Ansicht und was bearbeitet wird
   function setView(mode) {
@@ -48,10 +49,10 @@ export function mountRoom(ctx, getStage) {
     document.querySelectorAll('#viewMode button').forEach((b) => b.classList.toggle('on', b.dataset.v === mode));
     $('#camPreset').hidden = mode !== '3d'; $('#camHome').hidden = mode !== '3d';
     $('#planFit').hidden = mode !== 'plan';
-    $('#stageHint').textContent = mode === '3d' ? (editor.active ? 'Möbel antippen und ziehen: verschieben · Strg+Klick: mehrere · freie Fläche ziehen: drehen'
-      : 'Ziehen: drehen · Lampe ziehen: verschieben · Strg+Klick: mehrere')
-      : editor.active ? 'Möbel ziehen · Ecken: Größe · Rahmen: mehrere · R: drehen · Entf: löschen · Strg+Z: zurück'
-        : 'Lampe ziehen · Rahmen: mehrere · Umschalt: gerade · Rad/2 Finger: Zoom · rechte Taste/Finger: schieben';
+    $('#stageHint').textContent = mode === '3d' ? (editor.active ? t('Möbel antippen und ziehen: verschieben · Strg+Klick: mehrere · freie Fläche ziehen: drehen')
+      : t('Ziehen: drehen · Lampe ziehen: verschieben · Strg+Klick: mehrere'))
+      : editor.active ? t('Möbel ziehen · Ecken: Größe · Rahmen: mehrere · R: drehen · Entf: löschen · Strg+Z: zurück')
+        : t('Lampe ziehen · Rahmen: mehrere · Umschalt: gerade · Rad/2 Finger: Zoom · rechte Taste/Finger: schieben');
     updateAxisUi();
   }
   function setWhat(what) {
@@ -86,7 +87,7 @@ export function mountRoom(ctx, getStage) {
     let refName = '';
     if (editor.active) { const ids = [...editor.sel]; refName = editor.objects.find((o) => o.id === ids[ids.length - 1])?.name || ''; }
     else refName = fixture()?.name || '';
-    $('#arrangeInfo').textContent = `${n} ${editor.active ? 'Objekte' : 'Lampen'} · Bezug: ${refName}`;
+    $('#arrangeInfo').textContent = editor.active ? t('{n} Objekte · Bezug: {name}', { n, name: refName }) : t('{n} Lampen · Bezug: {name}', { n, name: refName });
     bar.querySelector('[data-arr="aligny"]').hidden = editor.active;
     bar.querySelector('[data-arr="undo"]').disabled = editor.active ? !editor.undoStack.length : !lampUndo.length;
   }
@@ -110,14 +111,14 @@ export function mountRoom(ctx, getStage) {
 
   function fillCamPresets() {
     const p = cameraPresets(st.show.venue);
-    $('#camPreset').innerHTML = '<option value="">Blickwinkel …</option>' + (st.show.venue.homeCamera ? '<option value="home">⌂ Start-Blickwinkel</option>' : '')
+    $('#camPreset').innerHTML = `<option value="">${t('Blickwinkel …')}</option>` + (st.show.venue.homeCamera ? `<option value="home">${t('⌂ Start-Blickwinkel')}</option>` : '')
       + Object.entries(p).map(([k, x]) => `<option value="${k}">${esc(x.label)}</option>`).join('');
   }
   $('#camHome').addEventListener('click', () => {
     const c = st.show.venue.camera; if (!c) return;
     st.show.venue.homeCamera = { yaw: c.yaw, pitch: c.pitch, dist: c.dist, tx: c.tx, ty: c.ty, tz: c.tz };
     save(); fillCamPresets();
-    banner('Start-Blickwinkel gespeichert – mit ihm beginnt die 3D-Ansicht beim Öffnen.'); setTimeout(() => banner(''), 3000);
+    banner(t('Start-Blickwinkel gespeichert – mit ihm beginnt die 3D-Ansicht beim Öffnen.')); setTimeout(() => banner(''), 3000);
   });
   $('#viewMode').addEventListener('click', (e) => { const b = e.target.closest('button[data-v]'); if (b) setView(b.dataset.v); });
   $('#roomWhat').addEventListener('click', (e) => { const b = e.target.closest('button[data-w]'); if (b) setWhat(b.dataset.w); });
@@ -134,7 +135,7 @@ export function mountRoom(ctx, getStage) {
     updateArrange();
     $('#fxEmpty').hidden = !!f; form.hidden = !f;
     if (!f) return;
-    $('#fxTitle').textContent = sel.size > 1 ? `${sel.size} Lampen gewählt – eingegebene Werte gelten für alle` : `${f.name} · U${f.universe}·${f.address}`;
+    $('#fxTitle').textContent = sel.size > 1 ? t('{n} Lampen gewählt – eingegebene Werte gelten für alle', { n: sel.size }) : `${f.name} · U${f.universe}·${f.address}`;
     for (const el of form.elements) if (el.name) fillField(el, f);
     const moving = isMoving(f);
     form.querySelectorAll('.mov').forEach((el) => { el.hidden = !moving; });
@@ -151,7 +152,7 @@ export function mountRoom(ctx, getStage) {
     if (el.type === 'checkbox') { el.indeterminate = mixed; el.checked = !mixed && !!f[el.name]; return; }
     if (el.type === 'color') { el.value = f[el.name] || '#ffffff'; return; }
     if (el.tagName === 'SELECT') { el.value = mixed ? '' : (f[el.name] ?? ''); if (mixed) el.selectedIndex = -1; return; }
-    el.placeholder = mixed ? 'verschieden' : (el.dataset.ph ?? el.placeholder);
+    el.placeholder = mixed ? t('verschieden') : (el.dataset.ph ?? el.placeholder);
     el.value = mixed ? '' : (typeof f[el.name] === 'number' ? round(f[el.name]) : (f[el.name] ?? ''));
   }
   function fillTarget(f) {
@@ -159,7 +160,7 @@ export function mountRoom(ctx, getStage) {
       if (document.activeElement === el) return;
       const k = el.dataset.t, mixed = !same((x) => (x.target ? round(x.target[k] ?? 1) : null)).ok;
       el.value = mixed ? '' : (f.target ? round(f.target[k] ?? 1) : '');
-      el.placeholder = mixed ? 'versch.' : ({ x: 'X', y: 'Höhe', z: 'Z' })[k];
+      el.placeholder = mixed ? t('versch.') : ({ x: 'X', y: t('Höhe'), z: 'Z' })[k];
     });
   }
   form.addEventListener('input', (e) => {

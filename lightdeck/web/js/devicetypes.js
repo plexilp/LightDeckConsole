@@ -7,24 +7,28 @@
 // Benutzen Lampen der Show den Gerätetyp, ziehen sie beim Speichern mit (Server: wie „Gerät ersetzen“, Szenen umgerechnet).
 import { defFilename } from './fixturedef.js';
 import { makeZip, readZip } from './zip.js';
+import { t, tn } from './i18n.js';
 
 /** Kanal-Funktionen für neue Kanäle: QLC+-Preset bzw. Gruppe */
 const NEW_ROLES = [
-  ['IntensityMasterDimmer', 'Dimmer'], ['IntensityRed', 'Rot'], ['IntensityGreen', 'Grün'], ['IntensityBlue', 'Blau'],
-  ['IntensityWhite', 'Weiß'], ['IntensityAmber', 'Amber'], ['IntensityUV', 'UV'], ['IntensityLime', 'Lime'],
-  ['IntensityCyan', 'Cyan'], ['IntensityMagenta', 'Magenta'], ['IntensityYellow', 'Gelb'],
-  ['PositionPan', 'Pan'], ['PositionPanFine', 'Pan fein'], ['PositionTilt', 'Tilt'], ['PositionTiltFine', 'Tilt fein'],
-  ['SpeedPanTiltSlowFast', 'Pan/Tilt-Tempo'], ['ShutterStrobeSlowFast', 'Strobe/Shutter'],
-  ['BeamZoomSmallBig', 'Zoom'], ['BeamFocusNearFar', 'Fokus'],
-  ['group:Colour', 'Farbrad'], ['group:Gobo', 'Gobo'], ['group:Prism', 'Prisma'], ['group:Effect', 'Effekt'],
-  ['group:Maintenance', 'Wartung/Reset'], ['group:Nothing', 'Sonstiges'],
+  ['IntensityMasterDimmer', 'Dimmer'], ['IntensityRed', t('Rot')], ['IntensityGreen', t('Grün')], ['IntensityBlue', t('Blau')],
+  ['IntensityWhite', t('Weiß')], ['IntensityAmber', t('Amber')], ['IntensityUV', 'UV'], ['IntensityLime', t('Lime')],
+  ['IntensityCyan', t('Cyan')], ['IntensityMagenta', t('Magenta')], ['IntensityYellow', t('Gelb')],
+  ['PositionPan', 'Pan'], ['PositionPanFine', t('Pan fein')], ['PositionTilt', 'Tilt'], ['PositionTiltFine', t('Tilt fein')],
+  ['SpeedPanTiltSlowFast', t('Pan/Tilt-Tempo')], ['ShutterStrobeSlowFast', 'Strobe/Shutter'],
+  ['BeamZoomSmallBig', 'Zoom'], ['BeamFocusNearFar', t('Fokus')],
+  ['group:Colour', t('Farbrad')], ['group:Gobo', 'Gobo'], ['group:Prism', t('Prisma')], ['group:Effect', t('Effekt')],
+  ['group:Maintenance', t('Wartung/Reset')], ['group:Nothing', t('Sonstiges')],
 ];
 const PRESET_LABEL = Object.fromEntries(NEW_ROLES.filter(([k]) => !k.startsWith('group:')).map(([k, v]) => [k, v]));
-const GROUP_LABEL = { Intensity: 'Helligkeit', Colour: 'Farbe', Gobo: 'Gobo', Prism: 'Prisma', Beam: 'Strahl', Shutter: 'Shutter', Speed: 'Tempo',
-  Effect: 'Effekt', Maintenance: 'Wartung', Pan: 'Pan', Tilt: 'Tilt', Nothing: 'Sonstiges' };
-const COLOUR_LABEL = { Red: 'Rot', Green: 'Grün', Blue: 'Blau', White: 'Weiß', Amber: 'Amber', UV: 'UV', Cyan: 'Cyan', Magenta: 'Magenta',
-  Yellow: 'Gelb', Lime: 'Lime', Indigo: 'Indigo' };
+const GROUP_LABEL = { Intensity: t('Helligkeit'), Colour: t('Farbe'), Gobo: 'Gobo', Prism: t('Prisma'), Beam: t('Strahl'), Shutter: 'Shutter', Speed: t('Tempo'),
+  Effect: t('Effekt'), Maintenance: t('Wartung'), Pan: 'Pan', Tilt: 'Tilt', Nothing: t('Sonstiges') };
+const COLOUR_LABEL = { Red: t('Rot'), Green: t('Grün'), Blue: t('Blau'), White: t('Weiß'), Amber: t('Amber'), UV: 'UV', Cyan: t('Cyan'), Magenta: t('Magenta'),
+  Yellow: t('Gelb'), Lime: t('Lime'), Indigo: t('Indigo') };
 const kids = (el, tag) => [...el.children].filter((c) => c.localName === tag);
+const quoted = (list) => list.map((x) => t('„{name}“', { name: x })).join(', ');
+/** Zusatz „(eigen)“ an kopierten Gerätetypen – deutsch und in der gewählten Sprache erkennen */
+const OWN_SUFFIX = new RegExp(`\\s*\\((?:eigen|${t('eigen').replace(/[.*+?^${}()|[\]\\]/g, '\\$&')})( \\d+)?\\)$`);
 
 /** Funktion eines Kanals lesbar (Preset oder Gruppe/Farbe) */
 function channelRole(el) {
@@ -34,13 +38,13 @@ function channelRole(el) {
   const g = kids(el, 'Group')[0]?.textContent?.trim();
   const c = kids(el, 'Colour')[0]?.textContent?.trim();
   if (g === 'Intensity' && c) return COLOUR_LABEL[c] || c;
-  return GROUP_LABEL[g] || g || 'Sonstiges';
+  return GROUP_LABEL[g] || g || t('Sonstiges');
 }
 
 /** Definition (XML) → bearbeitbares Modell; das Dokument bleibt erhalten und wird beim Speichern fortgeschrieben */
 export function parseDef(xml) {
   const doc = new DOMParser().parseFromString(xml, 'application/xml');
-  if (doc.getElementsByTagName('parsererror').length) throw new Error('Gerätedefinition nicht lesbar');
+  if (doc.getElementsByTagName('parsererror').length) throw new Error(t('Gerätedefinition nicht lesbar'));
   const root = doc.documentElement;
   const text = (tag) => kids(root, tag)[0]?.textContent?.trim() || '';
   const channels = new Map(kids(root, 'Channel').map((el) => [el.getAttribute('Name'), el]));
@@ -102,16 +106,15 @@ export function mountDeviceTypes(ctx, opts = {}) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupTypes');
   box.innerHTML = `<div class="row wrap">
-      <input type="search" data-q placeholder="Gerätetyp suchen, z. B. „Stairville Par“" aria-label="Gerätetyp suchen" class="grow">
-      <label class="chk inline"><input type="checkbox" data-own> nur eigene</label>
-      <label class="chk inline"><input type="checkbox" data-used> nur in der Show</label>
-      <button type="button" data-newdef>＋ Neues Gerät</button>
-      <span class="dtio"><button type="button" data-expall title="Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)">⬇ Eigene exportieren</button>
-      <button type="button" data-impdef title="Eigenen Lampentyp aus QLC+ (.qxf) oder ein ZIP hochladen – Datei hineinziehen oder auswählen">⬆ Lampentyp hochladen</button></span>
+      <input type="search" data-q placeholder="${t('Gerätetyp suchen, z. B. „Stairville Par“')}" aria-label="${t('Gerätetyp suchen')}" class="grow">
+      <label class="chk inline"><input type="checkbox" data-own> ${t('nur eigene')}</label>
+      <label class="chk inline"><input type="checkbox" data-used> ${t('nur in der Show')}</label>
+      <button type="button" data-newdef>${t('＋ Neues Gerät')}</button>
+      <span class="dtio"><button type="button" data-expall title="${t('Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)')}">${t('⬇ Eigene exportieren')}</button>
+      <button type="button" data-impdef title="${t('Eigenen Lampentyp aus QLC+ (.qxf) oder ein ZIP hochladen – Datei hineinziehen oder auswählen')}">${t('⬆ Lampentyp hochladen')}</button></span>
       <input type="file" data-impfile accept=".qxf,.zip,application/zip,application/xml" multiple hidden></div>
-    <p class="muted small">Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.
-      Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.</p>
-    <div class="dtwrap"><ul class="dtlist" data-list aria-label="Gerätetypen"></ul><section class="dtdetail" data-detail aria-live="polite"></section></div>`;
+    <p class="muted small">${t('Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.\n      Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.')}</p>
+    <div class="dtwrap"><ul class="dtlist" data-list aria-label="${t('Gerätetypen')}"></ul><section class="dtdetail" data-detail aria-live="polite"></section></div>`;
   let items = [], usage = new Map(), cur = null, model = null, dirty = false, lastUndo = new Set(), seq = 0;
   const keyOf = (x) => x.manufacturer + '\n' + x.model;
   const admin = () => api.can?.('admin') ?? true;
@@ -135,21 +138,21 @@ export function mountDeviceTypes(ctx, opts = {}) {
       const ul = box.querySelector('[data-list]');
       ul.innerHTML = items.map((x, i) => `<li><button type="button" data-pick="${i}" class="${cur && keyOf(cur) === keyOf(x) ? 'on' : ''}">
           <span class="dtname"><small>${esc(x.manufacturer)}</small> ${esc(x.model)}</span>
-          <span class="dtbadges">${x.user ? '<span class="badge own">eigen</span>' : ''}${usage.has(keyOf(x)) ? `<span class="badge used" title="so viele Lampen der Show">${usage.get(keyOf(x))}×</span>` : ''}</span></button></li>`).join('')
-        || `<li class="muted small">${q ? 'Nichts gefunden.' : 'Keine Gerätetypen.'}</li>`;
-      if (r.total > 500) ul.insertAdjacentHTML('beforeend', '<li class="muted small">… weitere – bitte genauer suchen</li>');
-    } catch (e) { if (e.code !== 'closed') banner('Gerätetypen: ' + e.message, 'bad'); }
+          <span class="dtbadges">${x.user ? `<span class="badge own">${t('eigen')}</span>` : ''}${usage.has(keyOf(x)) ? `<span class="badge used" title="${t('so viele Lampen der Show')}">${usage.get(keyOf(x))}×</span>` : ''}</span></button></li>`).join('')
+        || `<li class="muted small">${q ? t('Nichts gefunden.') : t('Keine Gerätetypen.')}</li>`;
+      if (r.total > 500) ul.insertAdjacentHTML('beforeend', `<li class="muted small">${t('… weitere – bitte genauer suchen')}</li>`);
+    } catch (e) { if (e.code !== 'closed') banner(t('Gerätetypen: {error}', { error: e.message }), 'bad'); }
   }
 
   async function open(x) {
-    if (dirty && !confirm('Ungespeicherte Änderungen am Gerätetyp verwerfen?')) return;
+    if (dirty && !confirm(t('Ungespeicherte Änderungen am Gerätetyp verwerfen?'))) return;
     cur = x; model = null; dirty = false;
     box.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('on', items[Number(b.dataset.pick)] === x));
     const det = box.querySelector('[data-detail]');
-    det.innerHTML = '<p class="muted">Lädt …</p>';
+    det.innerHTML = `<p class="muted">${t('Lädt …')}</p>`;
     try {
       const r = await api.call('library.definition.get', { manufacturer: x.manufacturer, model: x.model });
-      if (!r.xml) { det.innerHTML = '<p class="muted">Für diesen Gerätetyp gibt es keine Datei zum Ansehen.</p>'; return; }
+      if (!r.xml) { det.innerHTML = `<p class="muted">${t('Für diesen Gerätetyp gibt es keine Datei zum Ansehen.')}</p>`; return; }
       model = parseDef(r.xml);
       model.user = !!r.user; model.savedXml = r.xml;
       render();
@@ -159,36 +162,36 @@ export function mountDeviceTypes(ctx, opts = {}) {
 
   function render() {
     const det = box.querySelector('[data-detail]');
-    if (!model) { det.innerHTML = '<p class="muted">Einen Gerätetyp aus der Liste wählen.</p>'; return; }
+    if (!model) { det.innerHTML = `<p class="muted">${t('Einen Gerätetyp aus der Liste wählen.')}</p>`; return; }
     const ed = model.user && admin();
     const n = usage.get(keyOf(cur)) || 0;
     const roleOpts = NEW_ROLES.map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
     det.innerHTML = `<header class="dthead"><div><small class="muted">${esc(model.manufacturer)}</small><h3>${esc(model.model)}</h3>
-        <span class="muted small">${esc(model.type || '')}${model.user ? ' · eigenes Gerät' : ' · Standard-Gerät (nur ansehen)'}${n ? ` · in der Show: ${n} Lampe${n === 1 ? '' : 'n'}` : ''}</span></div>
+        <span class="muted small">${esc(model.type || '')}${model.user ? t(' · eigenes Gerät') : t(' · Standard-Gerät (nur ansehen)')}${n ? tn(n, ' · in der Show: 1 Lampe', ' · in der Show: {n} Lampen') : ''}</span></div>
         <div class="row wrap dtacts">
-          <button type="button" data-export title="Als .qxf-Datei herunterladen (QLC+-Format)">⬇ Exportieren</button>
-          ${admin() ? `<button type="button" data-copy>⧉ ${model.user ? 'Duplizieren (neues Gerät)' : 'Als eigenes Gerät kopieren'}</button>` : ''}
-          ${ed && !n ? '<button type="button" data-deldef>🗑 Löschen</button>' : ''}
-          ${ed && lastUndo.has(keyOf(cur)) ? '<button type="button" data-undo title="Letzte gespeicherte Änderung zurücknehmen">↶ Rückgängig</button>' : ''}
+          <button type="button" data-export title="${t('Als .qxf-Datei herunterladen (QLC+-Format)')}">${t('⬇ Exportieren')}</button>
+          ${admin() ? `<button type="button" data-copy>⧉ ${model.user ? t('Duplizieren (neues Gerät)') : t('Als eigenes Gerät kopieren')}</button>` : ''}
+          ${ed && !n ? `<button type="button" data-deldef>${t('🗑 Löschen')}</button>` : ''}
+          ${ed && lastUndo.has(keyOf(cur)) ? `<button type="button" data-undo title="${t('Letzte gespeicherte Änderung zurücknehmen')}">${t('↶ Rückgängig')}</button>` : ''}
         </div></header>
       ${model.modes.map((mo, mi) => `<div class="dtmode card" data-mode="${mi}">
-        <div class="row wrap"><b class="grow">${esc(mo.name)}</b><span class="muted small">${mo.rows.length} Kanäle</span>
-          ${admin() ? `<button type="button" data-mdup="${mi}" title="Modus duplizieren">⧉ Duplizieren</button>` : ''}
-          ${ed ? `<button type="button" data-mren="${mi}">✎ Umbenennen</button>${model.modes.length > 1 ? `<button type="button" data-mdel="${mi}" title="Modus löschen">🗑</button>` : ''}` : ''}</div>
-        <table class="list dtch"><thead><tr>${ed ? '<th class="cg"></th>' : ''}<th class="cn">Nr.</th><th>Name</th><th>Funktion</th><th class="ck">Kopf</th>${ed ? '<th class="cx"></th>' : ''}</tr></thead><tbody>
-        ${mo.rows.map((r, ri) => `<tr data-row="${ri}">${ed ? '<td class="dthandle" title="Ziehen zum Verschieben" aria-label="Verschieben">⠿</td>' : ''}<td class="num">${ri + 1}</td>
-          <td>${ed ? `<input data-rname="${ri}" value="${esc(r.name)}" maxlength="60" aria-label="Name Kanal ${ri + 1}">` : esc(r.name)}</td>
+        <div class="row wrap"><b class="grow">${esc(mo.name)}</b><span class="muted small">${tn(mo.rows.length, '1 Kanal', '{n} Kanäle')}</span>
+          ${admin() ? `<button type="button" data-mdup="${mi}" title="${t('Modus duplizieren')}">${t('⧉ Duplizieren')}</button>` : ''}
+          ${ed ? `<button type="button" data-mren="${mi}">${t('✎ Umbenennen')}</button>${model.modes.length > 1 ? `<button type="button" data-mdel="${mi}" title="${t('Modus löschen')}">🗑</button>` : ''}` : ''}</div>
+        <table class="list dtch"><thead><tr>${ed ? '<th class="cg"></th>' : ''}<th class="cn">${t('Nr.')}</th><th>${t('Name')}</th><th>${t('Funktion')}</th><th class="ck">${t('Kopf')}</th>${ed ? '<th class="cx"></th>' : ''}</tr></thead><tbody>
+        ${mo.rows.map((r, ri) => `<tr data-row="${ri}">${ed ? `<td class="dthandle" title="${t('Ziehen zum Verschieben')}" aria-label="${t('Verschieben')}">⠿</td>` : ''}<td class="num">${ri + 1}</td>
+          <td>${ed ? `<input data-rname="${ri}" value="${esc(r.name)}" maxlength="60" aria-label="${t('Name Kanal {n}', { n: ri + 1 })}">` : esc(r.name)}</td>
           <td>${esc(channelRole(model.channels.get(r.name)))}</td>
-          <td>${ed ? `<input data-rhead="${ri}" type="number" min="0" max="64" value="${r.head}" class="tiny" title="Kopf/Segment (0 = ganzes Gerät)" aria-label="Kopf Kanal ${ri + 1}">` : (r.head || '–')}</td>
-          ${ed ? `<td><button type="button" data-rdel="${ri}" title="Kanal aus diesem Modus entfernen" aria-label="Kanal entfernen">✕</button></td>` : ''}</tr>`).join('')}
+          <td>${ed ? `<input data-rhead="${ri}" type="number" min="0" max="64" value="${r.head}" class="tiny" title="${t('Kopf/Segment (0 = ganzes Gerät)')}" aria-label="${t('Kopf Kanal {n}', { n: ri + 1 })}">` : (r.head || '–')}</td>
+          ${ed ? `<td><button type="button" data-rdel="${ri}" title="${t('Kanal aus diesem Modus entfernen')}" aria-label="${t('Kanal entfernen')}">✕</button></td>` : ''}</tr>`).join('')}
         </tbody></table>
-        ${ed ? `<div class="row wrap dtadd"><select data-addsel="${mi}" aria-label="Kanal hinzufügen"><option value="">＋ Kanal hinzufügen …</option>
+        ${ed ? `<div class="row wrap dtadd"><select data-addsel="${mi}" aria-label="${t('Kanal hinzufügen')}"><option value="">${t('＋ Kanal hinzufügen …')}</option>
             ${[...model.channels.keys()].filter((c) => !mo.rows.some((r) => r.name === c)).map((c) => `<option value="ex:${esc(c)}">${esc(c)} (${esc(channelRole(model.channels.get(c)))})</option>`).join('')}
-            <optgroup label="Neuer Kanal">${roleOpts}</optgroup></select></div>` : ''}
+            <optgroup label="${t('Neuer Kanal')}">${roleOpts}</optgroup></select></div>` : ''}
       </div>`).join('')}
-      ${ed ? `<div class="row wrap"><button type="button" data-mnew>＋ Neuer Modus</button><span class="grow"></span>
-        <span class="small ${dirty ? 'warn' : 'muted'}" data-dstate>${dirty ? 'nicht gespeichert' : ''}</span>
-        <button type="button" data-revert ${dirty ? '' : 'disabled'}>Verwerfen</button><button type="button" data-save class="primary" ${dirty ? '' : 'disabled'}>✓ Speichern</button></div>
+      ${ed ? `<div class="row wrap"><button type="button" data-mnew>${t('＋ Neuer Modus')}</button><span class="grow"></span>
+        <span class="small ${dirty ? 'warn' : 'muted'}" data-dstate>${dirty ? t('nicht gespeichert') : ''}</span>
+        <button type="button" data-revert ${dirty ? '' : 'disabled'}>${t('Verwerfen')}</button><button type="button" data-save class="primary" ${dirty ? '' : 'disabled'}>${t('✓ Speichern')}</button></div>
         <p class="small muted" data-savemsg></p>` : ''}`;
   }
   const changed = () => { dirty = true; render(); };
@@ -206,23 +209,23 @@ export function mountDeviceTypes(ctx, opts = {}) {
 
   // als eigenes Gerät kopieren / duplizieren: neues Modell in der Benutzerbibliothek
   async function copyAsOwn(modeIdx) {
-    const base = model.model.replace(/\s*\(eigen( \d+)?\)$/, '');
-    let name = prompt('Name des neuen Geräts (Modell):', `${base} (eigen)`); if (!name?.trim()) return;
+    const base = model.model.replace(OWN_SUFFIX, '');
+    let name = prompt(t('Name des neuen Geräts (Modell):'), t('{name} (eigen)', { name: base })); if (!name?.trim()) return;
     name = name.trim();
     const hits = await api.call('library.search', { q: name, limit: 200 });
     if (hits.items.some((h) => h.manufacturer.toLowerCase() === model.manufacturer.toLowerCase() && h.model.toLowerCase() === name.toLowerCase()))
-      return banner(`„${model.manufacturer} ${name}“ gibt es schon – bitte einen anderen Namen wählen.`, 'bad');
+      return banner(t('„{name}“ gibt es schon – bitte einen anderen Namen wählen.', { name: `${model.manufacturer} ${name}` }), 'bad');
     const copy = parseDef(serializeDef(model));
     const set = (tag, v) => { const el = kids(copy.root, tag)[0]; if (el) el.textContent = v; };
     set('Model', name);
     const cr = kids(copy.root, 'Creator')[0]; const au = cr && kids(cr, 'Author')[0]; if (au) au.textContent = 'LightDeck Console';
     if (modeIdx != null) {   // nur ein Modus dupliziert, aber das Gerät ist ein Standard-Gerät: Kopie mit allen Modi, plus Duplikat
       const src = copy.modes[modeIdx];
-      copy.modes.push({ name: uniqueModeNameIn(copy, src.name + ' (Kopie)'), el: null, rows: src.rows.map((r) => ({ ...r })) });
+      copy.modes.push({ name: uniqueModeNameIn(copy, t('{name} (Kopie)', { name: src.name })), el: null, rows: src.rows.map((r) => ({ ...r })) });
     }
     const xml = serializeDef(copy);
     await api.call('library.definition.store', { filename: defFilename(model.manufacturer, name), xml });
-    banner(`„${name}“ als eigenes Gerät angelegt – jetzt änderbar.`); setTimeout(() => banner(''), 3000);
+    banner(t('„{name}“ als eigenes Gerät angelegt – jetzt änderbar.', { name })); setTimeout(() => banner(''), 3000);
     dirty = false;
     box.querySelector('[data-q]').value = name;
     await search();
@@ -233,8 +236,8 @@ export function mountDeviceTypes(ctx, opts = {}) {
 
   async function save() {
     const msg = box.querySelector('[data-savemsg]');
-    const say = (t, cls = 'muted') => { if (msg) { msg.textContent = t; msg.className = 'small ' + cls; } };
-    if (model.modes.some((m) => !m.rows.length)) return say('Jeder Modus braucht mindestens einen Kanal.', 'bad');
+    const say = (text, cls = 'muted') => { if (msg) { msg.textContent = text; msg.className = 'small ' + cls; } };
+    if (model.modes.some((m) => !m.rows.length)) return say(t('Jeder Modus braucht mindestens einen Kanal.'), 'bad');
     const xml = serializeDef(model);
     // umbenannte Modi für die Lampen der Show
     const modes = {};
@@ -243,20 +246,23 @@ export function mountDeviceTypes(ctx, opts = {}) {
     try {
       const dry = await api.call('library.definition.update', { ...p, dryRun: true });
       if (dry.missing.length) {
-        return say(`Diese Lampen benutzen einen Modus, den es nicht mehr gibt: ${dry.missing.map((x) => `${x.name} („${x.mode}“)`).join(', ')}. Modus behalten oder die Lampen vorher unter Geräte umstellen.`, 'bad');
+        return say(t('Diese Lampen benutzen einen Modus, den es nicht mehr gibt: {list}. Modus behalten oder die Lampen vorher unter Geräte umstellen.',
+          { list: dry.missing.map((x) => t('{name} („{mode}“)', { name: x.name, mode: x.mode })).join(', ') }), 'bad');
       }
       const ch = dry.fixtures.filter((f) => f.channels !== f.toChannels);
-      if (dry.fixtures.length && !confirm(`${dry.fixtures.length} Lampe(n) der Show benutzen diesen Gerätetyp und bekommen die neue Fassung.\n`
-        + 'Szenen und Abläufe werden nach Kanalname umgerechnet, laufende Szenen werden dafür angehalten.'
-        + (ch.length ? `\n\nAchtung, andere Kanalzahl – die Lampen belegen dann andere DMX-Kanäle:\n${ch.map((f) => `${f.name}: ${f.channels} → ${f.toChannels}`).join('\n')}` : '')
-        + '\n\nSpeichern?')) return;
+      if (dry.fixtures.length && !confirm(tn(dry.fixtures.length, '1 Lampe der Show benutzt diesen Gerätetyp und bekommt die neue Fassung.\n',
+        '{n} Lampen der Show benutzen diesen Gerätetyp und bekommen die neue Fassung.\n')
+        + t('Szenen und Abläufe werden nach Kanalname umgerechnet, laufende Szenen werden dafür angehalten.')
+        + (ch.length ? '\n\n' + t('Achtung, andere Kanalzahl – die Lampen belegen dann andere DMX-Kanäle:') + `\n${ch.map((f) => `${f.name}: ${f.channels} → ${f.toChannels}`).join('\n')}` : '')
+        + '\n\n' + t('Speichern?'))) return;
       const r = await api.call('library.definition.update', p);
-      if (r.errors?.length) say('Nicht umgestellt: ' + r.errors.map((e) => `${e.name}: ${e.error}`).join('; '), 'bad');
+      if (r.errors?.length) say(t('Nicht umgestellt: {list}', { list: r.errors.map((e) => `${e.name}: ${e.error}`).join('; ') }), 'bad');
       lastUndo.add(keyOf(cur));
       dirty = false;
-      banner(`„${model.model}“ gespeichert${r.fixtures.length ? ` – ${r.fixtures.length} Lampe(n) umgestellt` : ''}.`); setTimeout(() => banner(''), 3000);
+      banner(r.fixtures.length ? tn(r.fixtures.length, '„{name}“ gespeichert – 1 Lampe umgestellt.', '„{name}“ gespeichert – {n} Lampen umgestellt.', { name: model.model })
+        : t('„{name}“ gespeichert.', { name: model.model })); setTimeout(() => banner(''), 3000);
       await open(cur);
-    } catch (e) { say(e.code === 'forbidden' ? 'Ändern dürfen nur Admins (und nur eigene Geräte).' : e.message, 'bad'); }
+    } catch (e) { say(e.code === 'forbidden' ? t('Ändern dürfen nur Admins (und nur eigene Geräte).') : e.message, 'bad'); }
   }
 
   function download(blob, name) {
@@ -282,44 +288,48 @@ export function mountDeviceTypes(ctx, opts = {}) {
         const nm = `${r.manufacturer} ${r.model}`;
         if (r.status === 'created') added.push(nm);
         else if (r.status === 'same') skipped.push(nm);
-        else if (r.status === 'copy') merged.push(`${r.manufacturer} ${r.original}: Standard-Gerät hat ${r.added.length === 1 ? 'den Modus' : 'die Modi'} ${r.added.map((x) => `„${x}“`).join(', ')} nicht – als eigenes Gerät „${r.model}“ angelegt`);
-        else merged.push(`${nm}: Modus ${r.added.map((x) => `„${x}“`).join(', ')} ergänzt${Object.keys(r.renamed || {}).length ? ' (gleicher Name, andere Kanäle → Zusatz „hochgeladen“)' : ''}`);
+        else if (r.status === 'copy') {
+          merged.push(tn(r.added.length, '{type}: Standard-Gerät hat den Modus {modes} nicht – als eigenes Gerät „{model}“ angelegt',
+            '{type}: Standard-Gerät hat die Modi {modes} nicht – als eigenes Gerät „{model}“ angelegt', { type: `${r.manufacturer} ${r.original}`, modes: quoted(r.added), model: r.model }));
+        } else {
+          merged.push(Object.keys(r.renamed || {}).length ? t('{type}: Modus {modes} ergänzt (gleicher Name, andere Kanäle → Zusatz „hochgeladen“)', { type: nm, modes: quoted(r.added) })
+            : t('{type}: Modus {modes} ergänzt', { type: nm, modes: quoted(r.added) }));
+        }
       } catch (err) { bad.push(err.code === 'invalid' ? d.name : `${d.name} (${err.message})`); }
     }
     await search();
-    const msg = [added.length ? `${added.length} Gerätetyp${added.length === 1 ? '' : 'en'} übernommen` : '', merged.length ? `${merged.length}× Modi ergänzt` : '',
-      skipped.length ? `schon vorhanden (alle Modi gleich): ${skipped.join(', ')}` : '', bad.length ? `nicht lesbar: ${bad.join(', ')}` : ''].filter(Boolean).join(' · ') || 'Nichts übernommen';
+    const msg = [added.length ? tn(added.length, '1 Gerätetyp übernommen', '{n} Gerätetypen übernommen') : '', merged.length ? t('{n}× Modi ergänzt', { n: merged.length }) : '',
+      skipped.length ? t('schon vorhanden (alle Modi gleich): {list}', { list: skipped.join(', ') }) : '', bad.length ? t('nicht lesbar: {list}', { list: bad.join(', ') }) : ''].filter(Boolean).join(' · ') || t('Nichts übernommen');
     banner(msg, (added.length || merged.length) && !bad.length ? '' : 'bad', 8000);
     showResult({ added, merged, skipped, bad });
   }
   // ---- Fenster „Lampentyp hochladen“: Datei hineinziehen oder auswählen, danach Ergebnis
   const imp = document.createElement('dialog');
   imp.id = 'dlgImpDef'; imp.className = 'impdef';
-  imp.innerHTML = `<h2>⬆ Lampentyp hochladen</h2>
-    <p class="muted small">Eigene Lampentypen aus QLC+ (<b>.qxf</b>, z. B. mit dem „Fixture Editor“ von QLC+ erstellt) oder ein ZIP mit mehreren .qxf
-      (z. B. aus „⬇ Eigene exportieren“). Sie stehen danach hier unter Gerätetypen und beim Hinzufügen von Lampen zur Auswahl.</p>
-    <div class="dropzone" data-drop tabindex="0" role="button" aria-label="Datei hierher ziehen oder antippen zum Auswählen">
-      <b>Datei hierher ziehen</b><span class="muted small">oder</span><button type="button" class="primary" data-pick-file>📂 Datei auswählen …</button>
-      <span class="muted small">.qxf oder .zip – mehrere auf einmal gehen auch</span></div>
+  imp.innerHTML = `<h2>${t('⬆ Lampentyp hochladen')}</h2>
+    <p class="muted small">${t('Eigene Lampentypen aus QLC+ (<b>.qxf</b>, z. B. mit dem „Fixture Editor“ von QLC+ erstellt) oder ein ZIP mit mehreren .qxf\n      (z. B. aus „⬇ Eigene exportieren“). Sie stehen danach hier unter Gerätetypen und beim Hinzufügen von Lampen zur Auswahl.')}</p>
+    <div class="dropzone" data-drop tabindex="0" role="button" aria-label="${t('Datei hierher ziehen oder antippen zum Auswählen')}">
+      <b>${t('Datei hierher ziehen')}</b><span class="muted small">${t('oder')}</span><button type="button" class="primary" data-pick-file>${t('📂 Datei auswählen …')}</button>
+      <span class="muted small">${t('.qxf oder .zip – mehrere auf einmal gehen auch')}</span></div>
     <ul class="impres" data-res hidden></ul>
-    <div class="row end"><button type="button" data-close-imp>Schließen</button></div>`;
+    <div class="row end"><button type="button" data-close-imp>${t('Schließen')}</button></div>`;
   document.body.append(imp);
   const zone = imp.querySelector('[data-drop]');
   const pick = () => box.querySelector('[data-impfile]').click();
   async function run(files) {
     if (!files.length) return;
-    zone.classList.add('busy'); zone.querySelector('b').textContent = 'Wird übernommen …';
-    try { await importFiles(files); } catch (err) { banner('Import: ' + err.message, 'bad'); showResult({ added: [], skipped: [], bad: [err.message] }); }
-    finally { zone.classList.remove('busy'); zone.querySelector('b').textContent = 'Datei hierher ziehen'; }
+    zone.classList.add('busy'); zone.querySelector('b').textContent = t('Wird übernommen …');
+    try { await importFiles(files); } catch (err) { banner(t('Import: {error}', { error: err.message }), 'bad'); showResult({ added: [], skipped: [], bad: [err.message] }); }
+    finally { zone.classList.remove('busy'); zone.querySelector('b').textContent = t('Datei hierher ziehen'); }
   }
   function showResult({ added, merged = [], skipped, bad }) {
     if (!imp.open) imp.showModal();
     const ul = imp.querySelector('[data-res]');
-    ul.innerHTML = added.map((n) => `<li class="ok">✓ ${esc(n)} – übernommen</li>`).join('')
+    ul.innerHTML = added.map((n) => `<li class="ok">${t('✓ {name} – übernommen', { name: esc(n) })}</li>`).join('')
       + merged.map((n) => `<li class="ok">＋ ${esc(n)}</li>`).join('')
-      + skipped.map((n) => `<li class="warn">• ${esc(n)} – gibt es schon mit denselben Modi, nichts zu tun</li>`).join('')
-      + bad.map((n) => `<li class="bad">✕ ${esc(n)} – keine lesbare Lampen-Datei</li>`).join('')
-      || '<li class="muted">Keine .qxf-Datei gefunden.</li>';
+      + skipped.map((n) => `<li class="warn">${t('• {name} – gibt es schon mit denselben Modi, nichts zu tun', { name: esc(n) })}</li>`).join('')
+      + bad.map((n) => `<li class="bad">${t('✕ {name} – keine lesbare Lampen-Datei', { name: esc(n) })}</li>`).join('')
+      || `<li class="muted">${t('Keine .qxf-Datei gefunden.')}</li>`;
     ul.hidden = false;
   }
   imp.addEventListener('click', (e) => {
@@ -340,7 +350,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
   /** alle eigenen Gerätetypen als ZIP (je eine .qxf) */
   async function exportAll() {
     const r = await api.call('library.search', { q: '', limit: 500, user: true });
-    if (!r.items.length) { banner('Es gibt noch keine eigenen Gerätetypen.', 'bad'); return; }
+    if (!r.items.length) { banner(t('Es gibt noch keine eigenen Gerätetypen.'), 'bad'); return; }
     const files = [], names = new Set();
     for (const x of r.items) {
       const d = await api.call('library.definition.get', { manufacturer: x.manufacturer, model: x.model }).catch(() => null);
@@ -350,90 +360,90 @@ export function mountDeviceTypes(ctx, opts = {}) {
       names.add(name); files.push({ name, data: d.xml });
     }
     download(makeZip(files), `LightDeck-Geraete-${new Date().toISOString().slice(0, 10)}.zip`);
-    banner(`${files.length} eigene Gerätetyp${files.length === 1 ? '' : 'en'} exportiert.`); setTimeout(() => banner(''), 3000);
+    banner(tn(files.length, '1 eigener Gerätetyp exportiert.', '{n} eigene Gerätetypen exportiert.')); setTimeout(() => banner(''), 3000);
   }
   box.addEventListener('click', async (e) => {
-    const t = e.target.closest('button'); if (!t) return;
+    const btn = e.target.closest('button'); if (!btn) return;
     try {
-      if (t.dataset.pick != null) return open(items[Number(t.dataset.pick)]);
-      if (t.matches('[data-newdef]')) return opts.onNew?.();
-      if (t.matches('[data-expall]')) return exportAll();
-      if (t.matches('[data-impdef]')) { imp.querySelector('[data-res]').hidden = true; imp.showModal(); return; }
+      if (btn.dataset.pick != null) return open(items[Number(btn.dataset.pick)]);
+      if (btn.matches('[data-newdef]')) return opts.onNew?.();
+      if (btn.matches('[data-expall]')) return exportAll();
+      if (btn.matches('[data-impdef]')) { imp.querySelector('[data-res]').hidden = true; imp.showModal(); return; }
       if (!model) return;
-      if (t.matches('[data-export]')) {
-        if (dirty && !confirm('Ungespeicherte Änderungen sind im Export nicht enthalten (es wird der gespeicherte Stand exportiert). Trotzdem exportieren?')) return;
+      if (btn.matches('[data-export]')) {
+        if (dirty && !confirm(t('Ungespeicherte Änderungen sind im Export nicht enthalten (es wird der gespeicherte Stand exportiert). Trotzdem exportieren?'))) return;
         download(new Blob([model.savedXml], { type: 'application/xml' }), defFilename(model.manufacturer, model.model));
         return;
       }
-      if (t.matches('[data-copy]')) return copyAsOwn(null);
-      if (t.matches('[data-save]')) return save();
-      if (t.matches('[data-revert]')) { dirty = false; return open(cur); }
-      if (t.matches('[data-undo]')) {
-        if (!confirm('Die letzte gespeicherte Änderung zurücknehmen? Lampen der Show ziehen wieder mit.')) return;
+      if (btn.matches('[data-copy]')) return copyAsOwn(null);
+      if (btn.matches('[data-save]')) return save();
+      if (btn.matches('[data-revert]')) { dirty = false; return open(cur); }
+      if (btn.matches('[data-undo]')) {
+        if (!confirm(t('Die letzte gespeicherte Änderung zurücknehmen? Lampen der Show ziehen wieder mit.'))) return;
         const modes = {};
         await api.call('library.definition.undo', { manufacturer: model.manufacturer, model: model.model, modes });
-        lastUndo.delete(keyOf(cur)); dirty = false; banner('Zurückgenommen.'); setTimeout(() => banner(''), 2500);
+        lastUndo.delete(keyOf(cur)); dirty = false; banner(t('Zurückgenommen.')); setTimeout(() => banner(''), 2500);
         return open(cur);
       }
-      if (t.matches('[data-deldef]')) {
-        if (!confirm(`Gerätetyp „${model.manufacturer} ${model.model}“ löschen?`)) return;
+      if (btn.matches('[data-deldef]')) {
+        if (!confirm(t('Gerätetyp „{name}“ löschen?', { name: `${model.manufacturer} ${model.model}` }))) return;
         await api.call('library.definition.delete', { manufacturer: model.manufacturer, model: model.model });
         cur = null; model = null; dirty = false; render(); return search();
       }
-      if (t.dataset.mdup != null) {
-        const mi = Number(t.dataset.mdup);
+      if (btn.dataset.mdup != null) {
+        const mi = Number(btn.dataset.mdup);
         if (!model.user) return copyAsOwn(mi);
         const src = model.modes[mi];
-        model.modes.splice(mi + 1, 0, { name: uniqueModeName(src.name + ' (Kopie)'), el: null, rows: src.rows.map((r) => ({ ...r })) });
+        model.modes.splice(mi + 1, 0, { name: uniqueModeName(t('{name} (Kopie)', { name: src.name })), el: null, rows: src.rows.map((r) => ({ ...r })) });
         return changed();
       }
-      if (t.dataset.mren != null) {
-        const mo = model.modes[Number(t.dataset.mren)];
-        const n = prompt('Neuer Name des Modus:', mo.name); if (!n?.trim() || n.trim() === mo.name) return;
-        if (model.modes.some((m) => m !== mo && m.name.toLowerCase() === n.trim().toLowerCase())) return banner('Diesen Modus gibt es schon.', 'bad');
+      if (btn.dataset.mren != null) {
+        const mo = model.modes[Number(btn.dataset.mren)];
+        const n = prompt(t('Neuer Name des Modus:'), mo.name); if (!n?.trim() || n.trim() === mo.name) return;
+        if (model.modes.some((m) => m !== mo && m.name.toLowerCase() === n.trim().toLowerCase())) return banner(t('Diesen Modus gibt es schon.'), 'bad');
         mo.name = n.trim(); return changed();
       }
-      if (t.dataset.mdel != null) {
-        const mo = model.modes[Number(t.dataset.mdel)];
-        if (!confirm(`Modus „${mo.name}“ löschen?`)) return;
-        model.modes.splice(Number(t.dataset.mdel), 1); return changed();
+      if (btn.dataset.mdel != null) {
+        const mo = model.modes[Number(btn.dataset.mdel)];
+        if (!confirm(t('Modus „{name}“ löschen?', { name: mo.name }))) return;
+        model.modes.splice(Number(btn.dataset.mdel), 1); return changed();
       }
-      if (t.matches('[data-mnew]')) {
-        const n = prompt('Name des neuen Modus:', uniqueModeName(`${model.modes[0]?.rows.length || 1} Kanal`)); if (!n?.trim()) return;
-        if (model.modes.some((m) => m.name.toLowerCase() === n.trim().toLowerCase())) return banner('Diesen Modus gibt es schon.', 'bad');
+      if (btn.matches('[data-mnew]')) {
+        const n = prompt(t('Name des neuen Modus:'), uniqueModeName(t('{n} Kanal', { n: model.modes[0]?.rows.length || 1 }))); if (!n?.trim()) return;
+        if (model.modes.some((m) => m.name.toLowerCase() === n.trim().toLowerCase())) return banner(t('Diesen Modus gibt es schon.'), 'bad');
         model.modes.push({ name: n.trim(), el: null, rows: [] }); return changed();
       }
-      if (t.dataset.rdel != null) {
-        const mo = model.modes[Number(t.closest('[data-mode]').dataset.mode)];
-        mo.rows.splice(Number(t.dataset.rdel), 1); return changed();
+      if (btn.dataset.rdel != null) {
+        const mo = model.modes[Number(btn.closest('[data-mode]').dataset.mode)];
+        mo.rows.splice(Number(btn.dataset.rdel), 1); return changed();
       }
     } catch (err) { banner(err.message, 'bad'); }
   });
   box.addEventListener('change', (e) => {
-    const t = e.target;
-    if (t.matches('[data-q]')) return;
-    if (t.matches('[data-own], [data-used]')) return search();
+    const el = e.target;
+    if (el.matches('[data-q]')) return;
+    if (el.matches('[data-own], [data-used]')) return search();
     if (!model) return;
-    const mo = model.modes[Number(t.closest('[data-mode]')?.dataset.mode)];
-    if (t.dataset.addsel != null && t.value) {
-      if (t.value.startsWith('ex:')) mo.rows.push({ name: t.value.slice(3), head: 0 });
+    const mo = model.modes[Number(el.closest('[data-mode]')?.dataset.mode)];
+    if (el.dataset.addsel != null && el.value) {
+      if (el.value.startsWith('ex:')) mo.rows.push({ name: el.value.slice(3), head: 0 });
       else {
-        const label = NEW_ROLES.find(([k]) => k === t.value)?.[1] || 'Kanal';
+        const label = NEW_ROLES.find(([k]) => k === el.value)?.[1] || t('Kanal');
         const name = uniqueChannelName(label);
-        addChannel(model, name, t.value);
+        addChannel(model, name, el.value);
         mo.rows.push({ name, head: 0 });
       }
       return changed();
     }
-    if (t.dataset.rhead != null) { mo.rows[Number(t.dataset.rhead)].head = Math.max(0, Math.min(64, parseInt(t.value, 10) || 0)); return changed(); }
-    if (t.dataset.rname != null) {
+    if (el.dataset.rhead != null) { mo.rows[Number(el.dataset.rhead)].head = Math.max(0, Math.min(64, parseInt(el.value, 10) || 0)); return changed(); }
+    if (el.dataset.rname != null) {
       // Kanal umbenennen: in der Definition und in allen Modi (QLC+ verknüpft über den Namen)
-      const old = mo.rows[Number(t.dataset.rname)].name, name = t.value.trim();
-      if (!name || name === old) { t.value = old; return; }
-      if (model.channels.has(name)) { banner(`Einen Kanal „${name}“ gibt es schon.`, 'bad'); t.value = old; return; }
-      const el = model.channels.get(old);
-      el.setAttribute('Name', name);
-      model.channels.delete(old); model.channels.set(name, el);
+      const old = mo.rows[Number(el.dataset.rname)].name, name = el.value.trim();
+      if (!name || name === old) { el.value = old; return; }
+      if (model.channels.has(name)) { banner(t('Einen Kanal „{name}“ gibt es schon.', { name }), 'bad'); el.value = old; return; }
+      const chEl = model.channels.get(old);
+      chEl.setAttribute('Name', name);
+      model.channels.delete(old); model.channels.set(name, chEl);
       for (const m of model.modes) for (const r of m.rows) if (r.name === old) r.name = name;
       return changed();
     }

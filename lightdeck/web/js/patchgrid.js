@@ -2,6 +2,7 @@
 // Lampe ziehen (Maus oder Finger) oder antippen und dann auf einen Kanal tippen = neue Startadresse.
 // Grün = frei, Rot = überschneidet sich mit einer anderen Lampe. Dazu DIP-Schalter-Hilfe und „Lückenlos verteilen“.
 // Neue Datei für LightDeck Console (Apache-2.0). API: fixture.update (universe/address, force), fixture.identify.
+import { t, tn } from './i18n.js';
 
 const hue = (id) => 30 + (id * 67) % 290;   // ohne Rot – Rot heißt Konflikt
 
@@ -20,11 +21,10 @@ export function mountPatchGrid(ctx, box, opts) {
   let fixtures = [], universes = 1, uni = 1, sel = null, drag = null;
   const OPEN = 'ldc.patchgrid';
   box.innerHTML = `<details class="pgrid" ${localStorage.getItem(OPEN) === 'zu' ? '' : 'open'}>
-      <summary>DMX-Plan – Lampen per Ziehen zuordnen</summary>
-      <p class="muted small">Eine Lampe <b>auf einen Kanal ziehen</b> – oder <b>antippen</b> und dann auf den Kanal tippen, an dem sie beginnen soll.
-        Beim Ziehen zeigt <span class="okc">Grün</span>, dass die Kanäle frei sind, <span class="badc">Rot</span> eine Überschneidung.</p>
+      <summary>${t('DMX-Plan – Lampen per Ziehen zuordnen')}</summary>
+      <p class="muted small">${t('Eine Lampe <b>auf einen Kanal ziehen</b> – oder <b>antippen</b> und dann auf den Kanal tippen, an dem sie beginnen soll.\n        Beim Ziehen zeigt <span class="okc">Grün</span>, dass die Kanäle frei sind, <span class="badc">Rot</span> eine Überschneidung.')}</p>
       <div class="row pgtools"><span data-unis class="seg"></span><span class="grow"></span>
-        <button type="button" data-pack title="Alle Lampen dieses Universes in ihrer Reihenfolge ab Kanal 1 ohne Lücken hintereinander legen">⇤ Lückenlos verteilen</button></div>
+        <button type="button" data-pack title="${t('Alle Lampen dieses Universes in ihrer Reihenfolge ab Kanal 1 ohne Lücken hintereinander legen')}">${t('⇤ Lückenlos verteilen')}</button></div>
       <div class="pgsel" data-sel hidden></div>
       <div class="pgwrap"><div class="pgcells" data-cells></div></div>
     </details>`;
@@ -37,7 +37,7 @@ export function mountPatchGrid(ctx, box, opts) {
   function render() {
     const C = cols(), rows = Math.ceil(512 / C);
     const unis = Math.max(universes, ...fixtures.map((f) => f.universe), 1);
-    q('unis').innerHTML = Array.from({ length: unis }, (_, i) => i + 1).map((u) => `<button type="button" data-u="${u}" class="${u === uni ? 'on' : ''}">Universe ${u}
+    q('unis').innerHTML = Array.from({ length: unis }, (_, i) => i + 1).map((u) => `<button type="button" data-u="${u}" class="${u === uni ? 'on' : ''}">${t('Universe {n}', { n: u })}
       <small>${fixtures.filter((f) => f.universe === u).reduce((n, f) => n + f.channels, 0)}/512</small></button>`).join('');
     let cells = '';
     for (let ch = 1; ch <= 512; ch++) cells += `<i data-ch="${ch}" class="${(ch - 1) % C === 0 ? 'rowstart' : ''}">${ch === 1 || (ch - 1) % C === 0 || ch % 8 === 1 ? ch : ''}</i>`;
@@ -49,7 +49,7 @@ export function mountPatchGrid(ctx, box, opts) {
         const col = (a - 1) % C, row = Math.floor((a - 1) / C), len = Math.min(C - col, f.address + n - a, 513 - a);
         blocks += `<b class="pfx ${sel === f.id ? 'sel' : ''} ${bad ? 'bad' : ''} ${a === f.address ? 'first' : ''}" data-fid="${f.id}" data-off="${a - f.address}"
           style="--h:${hue(f.id)};left:calc(${col} * 100% / ${C});top:calc(${row} * var(--rowh));width:calc(${len} * 100% / ${C} - 2px)"
-          title="${esc(f.name)} · Kanal ${f.address}–${f.address + n - 1}">${a === f.address ? `<small class="rng">${f.address}${n > 1 ? `<em>–${f.address + n - 1}</em>` : ''}</small><span>${esc(f.name)}</span>` : len >= 3 ? `<span class="cont">… ${esc(f.name)}</span>` : ''}</b>`;
+          title="${t('{name} · Kanal {from}–{to}', { name: esc(f.name), from: f.address, to: f.address + n - 1 })}">${a === f.address ? `<small class="rng">${f.address}${n > 1 ? `<em>–${f.address + n - 1}</em>` : ''}</small><span>${esc(f.name)}</span>` : len >= 3 ? `<span class="cont">… ${esc(f.name)}</span>` : ''}</b>`;
         a += len;
       }
     }
@@ -64,19 +64,20 @@ export function mountPatchGrid(ctx, box, opts) {
     if (!f) { el.hidden = true; el.innerHTML = ''; return; }
     const dips = dipSwitches(f.address);
     el.hidden = false;
-    el.innerHTML = `<b>${esc(f.name)}</b> <span class="muted">${esc(f.manufacturer)} ${esc(f.model)} · ${f.channels} Kanäle</span>
-      <span>Universe ${f.universe}, Kanal <b>${f.address}</b>–${f.address + Math.max(1, f.channels) - 1}</span>
-      <span class="muted small">An der Lampe: Anzeige <b>d${String(f.address).padStart(3, '0')}</b> bzw. <b>A${String(f.address).padStart(3, '0')}</b> oder DIP-Schalter:</span>
-      <span class="dip" title="DIP-Schalter: oben = ON">${dips.map((on, i) => `<i class="${on ? 'on' : ''}"><em></em><small>${i + 1}</small></i>`).join('')}</span>
-      <span class="grow"></span><span class="muted small">Jetzt auf einen Kanal tippen, um sie dorthin zu legen.</span>
-      <button type="button" data-ident="${f.id}" title="Lampe blinken lassen">💡</button><button type="button" data-unsel>Fertig</button>`;
+    const addr3 = String(f.address).padStart(3, '0');
+    el.innerHTML = `<b>${esc(f.name)}</b> <span class="muted">${esc(f.manufacturer)} ${esc(f.model)} · ${tn(f.channels, '1 Kanal', '{n} Kanäle')}</span>
+      <span>${t('Universe {universe}, Kanal <b>{from}</b>–{to}', { universe: f.universe, from: f.address, to: f.address + Math.max(1, f.channels) - 1 })}</span>
+      <span class="muted small">${t('An der Lampe: Anzeige <b>d{addr}</b> bzw. <b>A{addr}</b> oder DIP-Schalter:', { addr: addr3 })}</span>
+      <span class="dip" title="${t('DIP-Schalter: oben = ON')}">${dips.map((on, i) => `<i class="${on ? 'on' : ''}"><em></em><small>${i + 1}</small></i>`).join('')}</span>
+      <span class="grow"></span><span class="muted small">${t('Jetzt auf einen Kanal tippen, um sie dorthin zu legen.')}</span>
+      <button type="button" data-ident="${f.id}" title="${t('Lampe blinken lassen')}">💡</button><button type="button" data-unsel>${t('Fertig')}</button>`;
   }
 
   async function move(f, u, a) {
     a = Math.max(1, Math.min(512 - Math.max(1, f.channels) + 1, a));
     if (f.universe === u && f.address === a) return;
     const hit = overlaps(f, u, a);
-    if (hit.length && !confirm(`Kanal ${a}–${a + f.channels - 1} überschneidet sich mit ${hit.map((o) => `„${o.name}“`).join(', ')}. Trotzdem dorthin legen?`)) return;
+    if (hit.length && !confirm(t('Kanal {from}–{to} überschneidet sich mit {names}. Trotzdem dorthin legen?', { from: a, to: a + f.channels - 1, names: hit.map((o) => t('„{name}“', { name: o.name })).join(', ') }))) return;
     try {
       await api.call('fixture.update', hit.length ? { id: f.id, universe: u, address: a, force: true } : { id: f.id, rev: f.rev, universe: u, address: a });
       f.universe = u; f.address = a;   // sofort zeigen, das Neuladen bestätigt
@@ -177,15 +178,16 @@ export function mountPatchGrid(ctx, box, opts) {
     const list = inUni().slice().sort((a, b) => a.address - b.address || a.id - b.id);
     if (!list.length) return;
     const total = list.reduce((n, f) => n + Math.max(1, f.channels), 0);
-    if (total > 512) { banner(`Die Lampen in Universe ${uni} brauchen ${total} Kanäle – mehr als 512.`, 'bad'); return; }
-    if (!confirm(`${list.length} Lampen in Universe ${uni} ab Kanal 1 lückenlos hintereinander legen (Reihenfolge bleibt)? Die Adressen an den Lampen müssen danach neu eingestellt werden.`)) return;
+    if (total > 512) { banner(t('Die Lampen in Universe {universe} brauchen {total} Kanäle – mehr als 512.', { universe: uni, total }), 'bad'); return; }
+    if (!confirm(tn(list.length, '1 Lampe in Universe {universe} ab Kanal 1 lückenlos hintereinander legen (Reihenfolge bleibt)? Die Adressen an den Lampen müssen danach neu eingestellt werden.',
+      '{n} Lampen in Universe {universe} ab Kanal 1 lückenlos hintereinander legen (Reihenfolge bleibt)? Die Adressen an den Lampen müssen danach neu eingestellt werden.', { universe: uni }))) return;
     let a = 1;
     try {
       for (const f of list) {
         if (f.address !== a) await api.call('fixture.update', { id: f.id, universe: uni, address: a, force: true });
         a += Math.max(1, f.channels);
       }
-      banner('Adressen neu verteilt.'); setTimeout(() => banner(''), 2500);
+      banner(t('Adressen neu verteilt.')); setTimeout(() => banner(''), 2500);
     } catch (err) { banner(err.message, 'bad'); }
     opts.reload();
   }

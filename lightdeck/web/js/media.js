@@ -3,6 +3,7 @@
 // media.list/delete, audio.create, video.create, function.start/stop. Abgespielt wird von QLC+ auf dem Gerät.
 
 import { mountAudioTrigger } from './audiotrigger.js';
+import { t, tn } from './i18n.js';
 
 const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
@@ -10,13 +11,11 @@ const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(
 export function mountMedia(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupMedia');
-  box.innerHTML = `<p class="muted small">Musik oder Videos hochladen und als Funktion anlegen – dann lassen sie sich wie Szenen im Ablauf, in Shows,
-      auf Layout-Knöpfen oder per Zeitplan starten. Abgespielt wird auf dem Gerät mit LightDeck (Lautsprecher bzw. Bildschirm dort), nicht im Browser.
-      Audio: mp3, wav, ogg, flac, m4a · Video: mp4, webm, mkv, mov · höchstens 50 MB je Datei.</p>
-    <div class="row"><label class="filebtn primary">⤒ Datei hochladen<input type="file" data-file accept="audio/*,video/*,.mp3,.wav,.ogg,.flac,.m4a,.mp4,.webm,.mkv,.mov" multiple hidden></label>
+  box.innerHTML = `<p class="muted small">${t('Musik oder Videos hochladen und als Funktion anlegen – dann lassen sie sich wie Szenen im Ablauf, in Shows,\n      auf Layout-Knöpfen oder per Zeitplan starten. Abgespielt wird auf dem Gerät mit LightDeck (Lautsprecher bzw. Bildschirm dort), nicht im Browser.\n      Audio: mp3, wav, ogg, flac, m4a · Video: mp4, webm, mkv, mov · höchstens 50 MB je Datei.')}</p>
+    <div class="row"><label class="filebtn primary">${t('⤒ Datei hochladen')}<input type="file" data-file accept="audio/*,video/*,.mp3,.wav,.ogg,.flac,.m4a,.mp4,.webm,.mkv,.mov" multiple hidden></label>
       <progress data-prog max="1" value="0" hidden></progress><span class="grow"></span><span data-info class="muted small"></span>
-      <label>Tonausgang <select data-dev aria-label="Tonausgang des Geräts"></select></label></div>
-    <table class="fxtable"><thead><tr><th>Datei</th><th>Größe</th><th>Funktion</th><th></th></tr></thead><tbody data-rows></tbody></table>
+      <label>${t('Tonausgang')} <select data-dev aria-label="${t('Tonausgang des Geräts')}"></select></label></div>
+    <table class="fxtable"><thead><tr><th>${t('Datei')}</th><th>${t('Größe')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
     <div id="audioTrig" class="audiotrig"></div>`;
   const rows = box.querySelector('[data-rows]');
   const trig = mountAudioTrigger(ctx);
@@ -28,7 +27,7 @@ export function mountMedia(ctx) {
       files = m.files; fns = list.filter((f) => f.type === 'Audio' || f.type === 'Video');
       api.call('audio.devices').then((d) => {
         const outs = d.devices.filter((x) => x.output);
-        box.querySelector('[data-dev]').innerHTML = `<option value="">Standard</option>` + outs.map((x) => `<option value="${esc(x.id)}" ${x.id === d.output ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
+        box.querySelector('[data-dev]').innerHTML = `<option value="">${t('Standard')}</option>` + outs.map((x) => `<option value="${esc(x.id)}" ${x.id === d.output ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
         box.querySelector('[data-dev]').disabled = !api.can('admin');
       }).catch(() => {});
       // erst vollständig sammeln, dann übernehmen (zwei gleichzeitige Ladevorgänge sollen nichts doppelt eintragen)
@@ -36,18 +35,18 @@ export function mountMedia(ctx) {
       await Promise.all(fns.map(async (f) => { const g = await api.call('media.get', { id: f.id }).catch(() => null); if (g) u.set(g.file, [...(u.get(g.file) || []), f]); }));
       used = u;
       render();
-    } catch (e) { if (e.code !== 'closed') banner('Audio & Video: ' + e.message, 'bad'); }
+    } catch (e) { if (e.code !== 'closed') banner(t('Audio & Video: {error}', { error: e.message }), 'bad'); }
   }
   function render() {
     rows.innerHTML = files.map((f) => {
       const fl = used.get(f.name) || [];
       return `<tr data-name="${esc(f.name)}"><td>${f.kind === 'video' ? '🎬' : '🎵'} ${esc(f.name)}</td><td class="muted small">${size(f.size)}</td>
-        <td>${fl.map((x) => `<button type="button" data-play="${x.id}" class="${x.running ? 'on' : ''}" title="${x.running ? 'stoppen' : 'abspielen'}">${x.running ? '■' : '▶'} ${esc(x.name)}</button>`).join(' ')
-          || `<button type="button" data-make>＋ als Funktion</button>`}</td>
-        <td class="nowrap"><a class="btnlink" href="/api/v2/media/${encodeURIComponent(f.name)}" download title="herunterladen (z. B. zum Sichern)">⤓</a>
-          <button type="button" data-del class="danger" title="Datei löschen">✕</button></td></tr>`;
-    }).join('') || '<tr><td colspan="4" class="muted">Noch keine Dateien.</td></tr>';
-    box.querySelector('[data-info]').textContent = files.length ? `${files.length} Dateien` : '';
+        <td>${fl.map((x) => `<button type="button" data-play="${x.id}" class="${x.running ? 'on' : ''}" title="${x.running ? t('stoppen') : t('abspielen')}">${x.running ? '■' : '▶'} ${esc(x.name)}</button>`).join(' ')
+          || `<button type="button" data-make>${t('＋ als Funktion')}</button>`}</td>
+        <td class="nowrap"><a class="btnlink" href="/api/v2/media/${encodeURIComponent(f.name)}" download title="${t('herunterladen (z. B. zum Sichern)')}">⤓</a>
+          <button type="button" data-del class="danger" title="${t('Datei löschen')}">✕</button></td></tr>`;
+    }).join('') || `<tr><td colspan="4" class="muted">${t('Noch keine Dateien.')}</td></tr>`;
+    box.querySelector('[data-info]').textContent = files.length ? tn(files.length, '1 Datei', '{n} Dateien') : '';
   }
   function upload(file) {
     return new Promise((ok, fail) => {
@@ -57,19 +56,19 @@ export function mountMedia(ctx) {
       prog.hidden = false; prog.value = 0;
       x.upload.onprogress = (e) => { if (e.lengthComputable) prog.value = e.loaded / e.total; };
       x.onload = () => { prog.hidden = true; let j = {}; try { j = JSON.parse(x.responseText); } catch { /* leer */ }
-        if (x.status === 200) ok(j); else fail(new Error(j.error?.message || 'Hochladen fehlgeschlagen (' + x.status + ')')); };
-      x.onerror = () => { prog.hidden = true; fail(new Error('Hochladen abgebrochen – Datei zu groß oder Verbindung weg')); };
+        if (x.status === 200) ok(j); else fail(new Error(j.error?.message || t('Hochladen fehlgeschlagen ({status})', { status: x.status }))); };
+      x.onerror = () => { prog.hidden = true; fail(new Error(t('Hochladen abgebrochen – Datei zu groß oder Verbindung weg'))); };
       x.send(file);
     });
   }
   box.querySelector('[data-dev]').addEventListener('change', async (e) => {
-    try { await api.call('audio.device.set', { output: e.target.value }); banner('Tonausgang gespeichert – gilt für die nächste Wiedergabe.'); setTimeout(() => banner(''), 3000); }
+    try { await api.call('audio.device.set', { output: e.target.value }); banner(t('Tonausgang gespeichert – gilt für die nächste Wiedergabe.')); setTimeout(() => banner(''), 3000); }
     catch (err) { banner(err.message, 'bad'); }
   });
   box.querySelector('[data-file]').addEventListener('change', async (e) => {
     for (const f of [...e.target.files]) {
-      if (f.size > 50 * 1048576) { banner(`„${f.name}“ ist größer als 50 MB.`, 'bad'); continue; }
-      try { const r = await upload(f); await api.call(r.kind === 'video' ? 'video.create' : 'audio.create', { file: r.name }).catch(() => {}); banner(`„${r.name}“ hochgeladen und als Funktion angelegt.`); setTimeout(() => banner(''), 3000); }
+      if (f.size > 50 * 1048576) { banner(t('„{name}“ ist größer als 50 MB.', { name: f.name }), 'bad'); continue; }
+      try { const r = await upload(f); await api.call(r.kind === 'video' ? 'video.create' : 'audio.create', { file: r.name }).catch(() => {}); banner(t('„{name}“ hochgeladen und als Funktion angelegt.', { name: r.name })); setTimeout(() => banner(''), 3000); }
       catch (err) { banner(err.message, 'bad'); }
     }
     e.target.value = ''; load();
@@ -83,7 +82,11 @@ export function mountMedia(ctx) {
       if (e.target.matches('[data-make]')) { await api.call(f.kind === 'video' ? 'video.create' : 'audio.create', { file: name }); load(); return; }
       if (e.target.matches('[data-del]')) {
         const fl = used.get(name) || [];
-        if (!confirm(`Datei „${name}“ löschen?${fl.length ? `\nDie Funktion${fl.length > 1 ? 'en' : ''} ${fl.map((x) => '„' + x.name + '“').join(', ')} dazu wird mit gelöscht (auch aus Abläufen und Shows).` : ''}`)) return;
+        const names = fl.map((x) => t('„{name}“', { name: x.name })).join(', ');
+        const ask = !fl.length ? t('Datei „{name}“ löschen?', { name })
+          : tn(fl.length, 'Datei „{name}“ löschen?\nDie Funktion {names} dazu wird mit gelöscht (auch aus Abläufen und Shows).',
+            'Datei „{name}“ löschen?\nDie Funktionen {names} dazu wird mit gelöscht (auch aus Abläufen und Shows).', { name, names });
+        if (!confirm(ask)) return;
         for (const id of new Set(fl.map((x) => x.id))) await api.call('function.delete', { id }).catch((err) => { if (err.code !== 'notfound') throw err; });
         await api.call('media.delete', { name }); load();
       }

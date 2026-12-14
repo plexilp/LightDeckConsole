@@ -4,6 +4,7 @@
 import { mountSeqLight } from './seqlight.js';
 import { mountSeqGen } from './seqgen.js';
 import { sortedFor, optionsByFolder, byFolder } from './listsort.js';
+import { t, tn } from './i18n.js';
 const INF = 4294967294;
 const PREVIEW_KEY = 'seqedit';   // Übersteuerung für „gewählten Schritt live zeigen“
 const sec = (ms) => (ms === null || ms === undefined || ms >= INF ? '' : String(Math.round(ms / 100) / 10));
@@ -24,19 +25,19 @@ export function mountStepEditor(ctx, box, opts = {}) {
   const { api, st, esc, banner } = ctx;
   const id = (n) => (opts.prefix ? `id="${opts.prefix}${n}"` : '');
   if (!box.children.length) {
-    box.innerHTML = `<table class="fxtable"><thead><tr><th>#</th><th ${id('FnHead')} data-fnhead>Stimmung</th><th>Notiz</th><th>Einblenden (s)</th><th>Halten (s)</th><th></th></tr></thead><tbody ${id('Rows')} data-rows></tbody></table>
-      <div class="row"><button type="button" ${id('Add')} data-add>＋ Schritt</button><span class="grow"></span><span class="muted small" ${id('Hint')} data-hint></span>
-        <button type="button" ${id('Cancel')} data-cancel>${opts.cancelLabel || 'Abbrechen'}</button><button type="button" ${id('Save')} data-save class="primary">✓ Speichern</button></div>`;
+    box.innerHTML = `<table class="fxtable"><thead><tr><th>#</th><th ${id('FnHead')} data-fnhead>${t('Stimmung')}</th><th>${t('Notiz')}</th><th>${t('Einblenden (s)')}</th><th>${t('Halten (s)')}</th><th></th></tr></thead><tbody ${id('Rows')} data-rows></tbody></table>
+      <div class="row"><button type="button" ${id('Add')} data-add>＋ ${t('Schritt')}</button><span class="grow"></span><span class="muted small" ${id('Hint')} data-hint></span>
+        <button type="button" ${id('Cancel')} data-cancel>${opts.cancelLabel || t('Abbrechen')}</button><button type="button" ${id('Save')} data-save class="primary">✓ ${t('Speichern')}</button></div>`;
   }
   if (!box.querySelector('[data-seqtools]')) {
-    box.querySelector('[data-add]').insertAdjacentHTML('afterend', '<button type="button" data-gen hidden title="Lauflicht, Aufbauen, Farbwechsel, Regenbogen … als Schritte erzeugen">🪄 Schritte erzeugen</button><span class="muted small" data-total></span>'
-      + '<button type="button" data-addscene hidden title="Neuer Schritt mit dem Licht einer oder mehrerer Szenen">🎬 ＋ Schritt aus Szene</button>'
-      + '<label class="chk inline small" data-livewrap hidden title="Der gewählte Schritt leuchtet auf den Lampen, solange der Editor offen ist"><input type="checkbox" data-live checked> gewählten Schritt live zeigen</label>');
+    box.querySelector('[data-add]').insertAdjacentHTML('afterend', `<button type="button" data-gen hidden title="${t('Lauflicht, Aufbauen, Farbwechsel, Regenbogen … als Schritte erzeugen')}">🪄 ${t('Schritte erzeugen')}</button><span class="muted small" data-total></span>`
+      + `<button type="button" data-addscene hidden title="${t('Neuer Schritt mit dem Licht einer oder mehrerer Szenen')}">🎬 ＋ ${t('Schritt aus Szene')}</button>`
+      + `<label class="chk inline small" data-livewrap hidden title="${t('Der gewählte Schritt leuchtet auf den Lampen, solange der Editor offen ist')}"><input type="checkbox" data-live checked> ${t('gewählten Schritt live zeigen')}</label>`);
     box.insertAdjacentHTML('beforeend', `<div data-seqtools></div>
       <div class="row wrap stepbulk" data-bulk hidden><b data-bulkn></b>
-        <label>Einblenden (s) <input type="number" min="0" step="0.5" class="num" data-bulkfi placeholder="–"></label>
-        <label>Halten (s) <input type="number" min="0" step="0.5" class="num" data-bulkhold placeholder="bis Weiter"></label>
-        <button type="button" data-bulkapply>Für markierte setzen</button><button type="button" data-bulknone>Markierung aufheben</button></div>
+        <label>${t('Einblenden (s)')} <input type="number" min="0" step="0.5" class="num" data-bulkfi placeholder="–"></label>
+        <label>${t('Halten (s)')} <input type="number" min="0" step="0.5" class="num" data-bulkhold placeholder="${t('bis Weiter')}"></label>
+        <button type="button" data-bulkapply>${t('Für markierte setzen')}</button><button type="button" data-bulknone>${t('Markierung aufheben')}</button></div>
       <div class="seqlight card" data-seqlight hidden></div>`);
   }
   const q = (k) => box.querySelector(`[data-${k}]`);
@@ -55,33 +56,33 @@ export function mountStepEditor(ctx, box, opts = {}) {
   const seqCell = (s, i) => {
     const on = (s.values || []).filter((v) => v[2] > 0).length;
     const ch = changedFixtures(s, draft?.[i - 1]);
-    const diff = ch === null ? '' : ch.size ? ` · <span class="stepdiff" title="Lampen, die sich gegenüber Schritt ${i} ändern">Δ ${ch.size} Lampe${ch.size === 1 ? '' : 'n'}</span>` : ' · <span class="stepdiff same" title="gleiches Licht wie der vorige Schritt">= wie vorher</span>';
-    return `<button type="button" class="cap" title="Licht so übernehmen, wie es jetzt ist">📷 übernehmen</button><button type="button" class="fromscene" title="Licht einer oder mehrerer Szenen in diesen Schritt übernehmen">🎬 Szene</button>
-      <span class="muted small">${s.fresh ? (typeof s.fresh === 'string' ? esc(s.fresh) + ' ✓ · ' : 'übernommen ✓ · ') : ''}${on} von ${(s.values || []).length} Kanälen an${diff}</span>`;
+    const diff = ch === null ? '' : ch.size ? ` · <span class="stepdiff" title="${t('Lampen, die sich gegenüber Schritt {n} ändern', { n: i })}">Δ ${tn(ch.size, '1 Lampe', '{n} Lampen')}</span>` : ` · <span class="stepdiff same" title="${t('gleiches Licht wie der vorige Schritt')}">${t('= wie vorher')}</span>`;
+    return `<button type="button" class="cap" title="${t('Licht so übernehmen, wie es jetzt ist')}">📷 ${t('übernehmen')}</button><button type="button" class="fromscene" title="${t('Licht einer oder mehrerer Szenen in diesen Schritt übernehmen')}">🎬 ${t('Szene')}</button>
+      <span class="muted small">${s.fresh ? (typeof s.fresh === 'string' ? esc(s.fresh) + ' ✓ · ' : t('übernommen') + ' ✓ · ') : ''}${t('{on} von {n} Kanälen an', { on, n: (s.values || []).length })}${diff}</span>`;
   };
   const markDirty = () => { dirty = true; box.classList.add('dirty'); };
 
   function render() {
-    q('fnhead').textContent = isSeq() ? 'Licht' : 'Stimmung';
-    q('hint').textContent = isSeq() ? 'Schritt antippen, dann unten das Licht einstellen – oder „🎬 Szene“ / „📷 übernehmen“. Halten leer = bis „Weiter“'
-      : 'Halten leer = bis „Weiter“ gedrückt wird';
+    q('fnhead').textContent = isSeq() ? t('Licht') : t('Stimmung');
+    q('hint').textContent = isSeq() ? t('Schritt antippen, dann unten das Licht einstellen – oder „🎬 Szene“ / „📷 übernehmen“. Halten leer = bis „Weiter“')
+      : t('Halten leer = bis „Weiter“ gedrückt wird');
     q('addscene').hidden = !isSeq(); q('livewrap').hidden = !isSeq(); q('gen').hidden = !isSeq();
     // Gesamtdauer: Einblenden + Halten; Schritte „bis Weiter“ warten auf den Knopf
     const waits = draft.filter((s) => s.hold === null || s.hold === undefined).length;
     const ms = draft.reduce((n, s) => n + (s.fadeIn || 0) + (s.hold ?? 0), 0);
-    const fmt = (t) => { const x = Math.round(t / 100) / 10; return x >= 60 ? `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')} min` : `${x} s`; };
-    q('total').textContent = draft.length ? `Dauer: ${fmt(ms)}${waits ? ` + ${waits}× bis „Weiter“` : ''}` : '';
+    const fmt = (v) => { const x = Math.round(v / 100) / 10; return x >= 60 ? `${Math.floor(x / 60)}:${String(Math.round(x % 60)).padStart(2, '0')} min` : `${x} s`; };
+    q('total').textContent = draft.length ? (waits ? t('Dauer: {time} + {n}× bis „Weiter“', { time: fmt(ms), n: waits }) : t('Dauer: {time}', { time: fmt(ms) })) : '';
     if (selIdx !== null && selIdx >= draft.length) selIdx = draft.length ? draft.length - 1 : null;
     q('rows').innerHTML = draft.map((s, i) => `<tr data-i="${i}" class="${isSeq() && i === selIdx ? 'stepsel' : ''}">
-      <td><label class="stepmk" title="Markieren (mehrere Schritte gemeinsam ändern)"><input type="checkbox" data-mark ${s.mark ? 'checked' : ''} aria-label="Schritt ${i + 1} markieren"> ${i + 1}</label></td>
-      <td data-l="${isSeq() ? 'Licht' : 'Stimmung'}">${isSeq() ? seqCell(s, i) : `<select class="fn" aria-label="Stimmung">${fnOptions(s.function)}</select>`}</td>
-      <td data-l="Notiz"><input class="note" aria-label="Notiz Schritt ${i + 1}" value="${esc(s.note || '')}" placeholder="z. B. Evangelium" maxlength="200"></td>
-      <td data-l="Einblenden (s)"><input class="fi num" aria-label="Einblenden in Sekunden, Schritt ${i + 1}" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
-      <td data-l="Halten (s)"><input class="hold num" aria-label="Halten in Sekunden, Schritt ${i + 1}" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="bis Weiter"></td>
-      <td class="mv"><button type="button" data-mv="-1" title="nach oben" aria-label="Schritt ${i + 1} nach oben">▲</button><button type="button" data-mv="1" title="nach unten" aria-label="Schritt ${i + 1} nach unten">▼</button><button type="button" data-dup title="Schritt doppeln" aria-label="Schritt ${i + 1} doppeln">⧉</button><button type="button" data-rm title="Schritt entfernen" aria-label="Schritt ${i + 1} entfernen">✕</button></td></tr>`).join('')
-      || '<tr><td colspan="6" class="muted">Noch keine Schritte – „＋ Schritt“.</td></tr>';
+      <td><label class="stepmk" title="${t('Markieren (mehrere Schritte gemeinsam ändern)')}"><input type="checkbox" data-mark ${s.mark ? 'checked' : ''} aria-label="${t('Schritt {n} markieren', { n: i + 1 })}"> ${i + 1}</label></td>
+      <td data-cell="fn" data-l="${isSeq() ? t('Licht') : t('Stimmung')}">${isSeq() ? seqCell(s, i) : `<select class="fn" aria-label="${t('Stimmung')}">${fnOptions(s.function)}</select>`}</td>
+      <td data-l="${t('Notiz')}"><input class="note" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}" value="${esc(s.note || '')}" placeholder="${t('z. B. Evangelium')}" maxlength="200"></td>
+      <td data-l="${t('Einblenden (s)')}"><input class="fi num" aria-label="${t('Einblenden in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
+      <td data-l="${t('Halten (s)')}"><input class="hold num" aria-label="${t('Halten in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="${t('bis Weiter')}"></td>
+      <td class="mv"><button type="button" data-mv="-1" title="${t('nach oben')}" aria-label="${t('Schritt {n} nach oben', { n: i + 1 })}">▲</button><button type="button" data-mv="1" title="${t('nach unten')}" aria-label="${t('Schritt {n} nach unten', { n: i + 1 })}">▼</button><button type="button" data-dup title="${t('Schritt doppeln')}" aria-label="${t('Schritt {n} doppeln', { n: i + 1 })}">⧉</button><button type="button" data-rm title="${t('Schritt entfernen')}" aria-label="${t('Schritt {n} entfernen', { n: i + 1 })}">✕</button></td></tr>`).join('')
+      || `<tr><td colspan="6" class="muted">${t('Noch keine Schritte – „＋ Schritt“.')}</td></tr>`;
     const marked = draft.filter((s) => s.mark).length;
-    q('bulk').hidden = !marked; q('bulkn').textContent = `${marked} markiert:`;
+    q('bulk').hidden = !marked; q('bulkn').textContent = t('{n} markiert:', { n: marked });
     light.render();
     preview();
   }
@@ -109,14 +110,14 @@ export function mountStepEditor(ctx, box, opts = {}) {
   const light = mountSeqLight(ctx, q('seqlight'), {
     step: () => (isSeq() && draft && selIdx !== null ? draft[selIdx] : null),
     prev: () => (isSeq() && draft && selIdx ? draft[selIdx - 1] : null),
-    label: () => `Schritt ${selIdx + 1}${draft?.[selIdx]?.note ? ' „' + draft[selIdx].note + '“' : ''}`,
+    label: () => (draft?.[selIdx]?.note ? t('Schritt {n} „{note}“', { n: selIdx + 1, note: draft[selIdx].note }) : t('Schritt {n}', { n: selIdx + 1 })),
     changed: () => {
       markDirty(); preview();
       const s = draft?.[selIdx]; if (!s) return;
-      s.fresh = 'eingestellt';
+      s.fresh = t('eingestellt');
       // nur die Licht-Zelle dieser und der nächsten Zeile neu (Anzahl, Δ) – die ganze Liste neu zu zeichnen störte das Ziehen der Regler
       for (const i of [selIdx, selIdx + 1]) {
-        const td = q('rows').querySelector(`tr[data-i="${i}"] td[data-l="Licht"]`);
+        const td = q('rows').querySelector(`tr[data-i="${i}"] td[data-cell="fn"]`);
         if (td && draft[i]) td.innerHTML = seqCell(draft[i], i);
       }
     },
@@ -142,7 +143,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
   setInterval(() => { if (previewOn && (!box.isConnected || box.hidden || box.closest('[hidden]'))) stopPreview(); }, 700);
   window.addEventListener('pagehide', stopPreview);
   // „▶ Testen“ o. Ä.: die Sequenz läuft wirklich – dann darf die Vorschau sie nicht überdecken
-  api.on('function.state', (d) => { if (cue && d.id === cue.id && d.running && previewOn) { stopPreview(); const l = q('live'); if (l) l.checked = false; banner('Live-Vorschau des Schritts aus, weil die Sequenz jetzt läuft.'); setTimeout(() => banner(''), 3000); } });
+  api.on('function.state', (d) => { if (cue && d.id === cue.id && d.running && previewOn) { stopPreview(); const l = q('live'); if (l) l.checked = false; banner(t('Live-Vorschau des Schritts aus, weil die Sequenz jetzt läuft.')); setTimeout(() => banner(''), 3000); } });
   box.addEventListener('change', (e) => { if (e.target.matches('[data-live]')) { if (e.target.checked) preview(); else stopPreview(); } });
 
   // ---- Szene(n) übernehmen
@@ -151,24 +152,25 @@ export function mountStepEditor(ctx, box, opts = {}) {
     if (!pickDlg) {
       pickDlg = document.createElement('dialog');
       pickDlg.className = 'sqscene';
-      pickDlg.innerHTML = `<form method="dialog"><h3>Szene übernehmen</h3>
-        <p class="small muted" data-pinfo></p><input type="search" data-psearch placeholder="Szene suchen" aria-label="Szene suchen">
+      pickDlg.innerHTML = `<form method="dialog"><h3>${t('Szene übernehmen')}</h3>
+        <p class="small muted" data-pinfo></p><input type="search" data-psearch placeholder="${t('Szene suchen')}" aria-label="${t('Szene suchen')}">
         <div class="pick sqpick" data-plist></div>
-        <label class="chk"><input type="checkbox" data-pothers checked> übrige Lampen in diesem Schritt ausschalten</label>
-        <div class="row end"><button value="cancel">Abbrechen</button><button value="ok" class="primary">Übernehmen</button></div></form>`;
+        <label class="chk"><input type="checkbox" data-pothers checked> ${t('übrige Lampen in diesem Schritt ausschalten')}</label>
+        <div class="row end"><button value="cancel">${t('Abbrechen')}</button><button value="ok" class="primary">${t('Übernehmen')}</button></div></form>`;
       document.body.append(pickDlg);
       pickDlg.querySelector('[data-psearch]').addEventListener('input', (e) => {
-        const t = e.target.value.trim().toLowerCase();
-        for (const l of pickDlg.querySelectorAll('[data-plist] label')) l.hidden = t && !l.textContent.toLowerCase().includes(t);
+        const qs = e.target.value.trim().toLowerCase();
+        for (const l of pickDlg.querySelectorAll('[data-plist] label')) l.hidden = qs && !l.textContent.toLowerCase().includes(qs);
       });
     }
     return pickDlg;
   }
   async function fromScenes(target) {   // target: Index oder 'new'
     const scenes = (st.fnList || []).filter((f) => f.type === 'Scene' && !/ \(Werte\)$/.test(f.name));
-    if (!scenes.length) { banner('Im Projekt gibt es noch keine Szene.', 'bad'); return; }
+    if (!scenes.length) { banner(t('Im Projekt gibt es noch keine Szene.'), 'bad'); return; }
     const dlg = scenePicker();
-    dlg.querySelector('[data-pinfo]').textContent = (target === 'new' ? 'Neuer Schritt' : `Schritt ${target + 1}`) + ' bekommt das Licht der gewählten Szene(n). Bei mehreren gewinnt die spätere.';
+    dlg.querySelector('[data-pinfo]').textContent = target === 'new' ? t('Neuer Schritt bekommt das Licht der gewählten Szene(n). Bei mehreren gewinnt die spätere.')
+      : t('Schritt {n} bekommt das Licht der gewählten Szene(n). Bei mehreren gewinnt die spätere.', { n: target + 1 });
     dlg.querySelector('[data-psearch]').value = '';
     dlg.querySelector('[data-plist]').innerHTML = byFolder(sortedFor('steps', scenes), (f) => f.path || '').map(([k, list]) => (k ? `<p class="sqfolder">📁 ${esc(k)}</p>` : '')
       + list.map((f) => `<label><input type="checkbox" value="${f.id}"> ${esc(f.name)}</label>`).join('')).join('');
@@ -192,7 +194,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
       const missing = [...new Set([...want.keys()].map((k) => Number(k.split(':')[0])))].filter((f) => !have.has(f));
       if (missing.length && draft.length) {
         const nm = missing.map((id) => st.show.fixtures.find((f) => f.qlcId === id)?.name || `#${id}`).join(', ');
-        if (confirm(`Diese Lampen sind noch nicht in der Sequenz: ${nm}.\nMit aufnehmen? (In den anderen Schritten bleiben sie aus.)`)) {
+        if (confirm(t('Diese Lampen sind noch nicht in der Sequenz: {list}.\nMit aufnehmen? (In den anderen Schritten bleiben sie aus.)', { list: nm }))) {
           const r = await api.call('sequence.fixtures.add', { id: cue.id, fixtures: missing });
           const zeros = (r.steps?.[0]?.values || []).filter((v) => missing.includes(v[0])).map(([f, c]) => [f, c, 0]);
           for (const s of draft) { s.values.push(...zeros.map((z) => [...z])); s.values.sort((a, b) => a[0] - b[0] || a[1] - b[1]); }
@@ -210,7 +212,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
         const k = `${v[0]}:${v[1]}`;
         if (want.has(k)) v[2] = want.get(k); else if (others) v[2] = 0;
       }
-      s.fresh = 'aus ' + names.map((n) => '„' + n + '“').join(' + ');
+      s.fresh = t('aus {list}', { list: names.map((n) => t('„{name}“', { name: n })).join(' + ') });
       markDirty(); render();
     } catch (err) { banner(err.message, 'bad'); }
   }
@@ -223,9 +225,9 @@ export function mountStepEditor(ctx, box, opts = {}) {
     if (!base) { const r = await api.call('sequence.capture', { id: cue.id }).catch(() => null); base = r?.values || []; }
     const r = await gen.open({ fixtureIds: [...new Set(base.map((v) => v[0]))], base });
     if (!r || !r.steps.length) return;
-    if (r.replace) { if (draft.length && !confirm(`Die bisherigen ${draft.length} Schritte durch ${r.steps.length} neue ersetzen?`)) return; draft.length = 0; }
+    if (r.replace) { if (draft.length && !confirm(t('Die bisherigen {n} Schritte durch {m} neue ersetzen?', { n: draft.length, m: r.steps.length }))) return; draft.length = 0; }
     const first = draft.length;
-    draft.push(...r.steps.map((x) => ({ ...x, fresh: 'erzeugt' })));
+    draft.push(...r.steps.map((x) => ({ ...x, fresh: t('erzeugt') })));
     selIdx = first; markDirty(); render();
   };
   q('bulkapply').onclick = () => {
@@ -276,7 +278,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
     else if (b.hasAttribute('data-dup')) { draft.splice(i + 1, 0, { ...draft[i], values: (draft[i].values || []).map((v) => [...v]), fresh: false, mark: false }); if (isSeq()) selIdx = i + 1; markDirty(); render(); }
     else if (b.classList.contains('cap')) {
       // nicht aus Versehen (Tipp neben den Text) ein eingestelltes Licht überschreiben
-      if ((draft[i].values || []).some((v) => v[2] > 0) && !confirm(`Schritt ${i + 1}: das Licht von jetzt übernehmen? Das ersetzt das bisherige Licht dieses Schritts.`)) return;
+      if ((draft[i].values || []).some((v) => v[2] > 0) && !confirm(t('Schritt {n}: das Licht von jetzt übernehmen? Das ersetzt das bisherige Licht dieses Schritts.', { n: i + 1 }))) return;
       capture().then((r) => { draft[i].values = r.values.map((v) => [...v]); draft[i].fresh = true; selIdx = i; markDirty(); render(); })
         .catch((err) => banner(err.message, 'bad'));
     }
@@ -289,11 +291,11 @@ export function mountStepEditor(ctx, box, opts = {}) {
       const rev = Number.isInteger(cue.rev) ? cue.rev : (await api.call('function.get', { id: cue.id })).rev;
       const r = await api.call('chaser.steps.set', { id: cue.id, rev, ...(opts.extra ? opts.extra() : {}), steps: draft.map(({ fresh, mark, ...x }) => x) });
       dirty = false; box.classList.remove('dirty');
-      banner('Ablauf gespeichert.'); setTimeout(() => banner(''), 2500);
+      banner(t('Ablauf gespeichert.')); setTimeout(() => banner(''), 2500);
       opts.onSaved?.(r);
     } catch (e) {
-      if (e.code === 'conflict') banner('Dieser Ablauf wurde inzwischen auf einem anderen Gerät geändert. Deine Schritte sind noch hier – „Verwerfen“ lädt den neuen Stand, erneut „Speichern“ überschreibt ihn.', 'bad');
-      else banner('Speichern: ' + e.message, 'bad');
+      if (e.code === 'conflict') banner(t('Dieser Ablauf wurde inzwischen auf einem anderen Gerät geändert. Deine Schritte sind noch hier – „Verwerfen“ lädt den neuen Stand, erneut „Speichern“ überschreibt ihn.'), 'bad');
+      else banner(t('Speichern: {error}', { error: e.message }), 'bad');
       if (e.code === 'conflict' && e.data?.rev !== undefined) cue.rev = e.data.rev;   // bewusst überschreiben: beim nächsten Speichern
       else if (e.code === 'conflict') cue.rev = undefined;
     }

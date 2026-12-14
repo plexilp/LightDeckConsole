@@ -1,6 +1,7 @@
 // LightDeck Console – Einrichten › Skripte: Skript-Funktionen von QLC+ 5 (JavaScript mit Engine.*) schreiben und testen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: script.get/create/set, function.start/stop.
 import { listTools, sortedFor } from './listsort.js';
+import { t } from './i18n.js';
 // Befehle per Knopf einfügen, damit man die Schreibweise nicht kennen muss. Engine.systemCommand ist gesperrt.
 
 /** @param {{api, $, esc, banner}} ctx */
@@ -8,23 +9,22 @@ export function mountScripts(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupScript');
   box.innerHTML = `<div class="row">
-      <label>Skript <select data-sel aria-label="Skript"></select></label>
-      <button type="button" data-new>＋ Neues Skript</button>
-      <button type="button" data-rename title="Skript umbenennen">✎ Umbenennen</button><button type="button" data-dup title="Kopie des Skripts anlegen">⧉ Duplizieren</button><button type="button" data-del title="Skript löschen">🗑 Löschen</button>
+      <label>${t('Skript')} <select data-sel aria-label="${t('Skript')}"></select></label>
+      <button type="button" data-new>${t('＋ Neues Skript')}</button>
+      <button type="button" data-rename title="${t('Skript umbenennen')}">${t('✎ Umbenennen')}</button><button type="button" data-dup title="${t('Kopie des Skripts anlegen')}">${t('⧉ Duplizieren')}</button><button type="button" data-del title="${t('Skript löschen')}">${t('🗑 Löschen')}</button>
       <span class="grow"></span>
-      <button type="button" data-run class="primary">▶ Ausführen</button><button type="button" data-stop>■ Stopp</button></div>
-    <p class="muted small">Ein Skript läuft Zeile für Zeile in QLC+ ab – z. B. Szene an, 10 Sekunden warten, nächste Szene.
-      Befehle über die Knöpfe einfügen; Kenner schreiben JavaScript mit <code>Engine.…</code>.</p>
+      <button type="button" data-run class="primary">${t('▶ Ausführen')}</button><button type="button" data-stop>${t('■ Stopp')}</button></div>
+    <p class="muted small">${t('Ein Skript läuft Zeile für Zeile in QLC+ ab – z. B. Szene an, 10 Sekunden warten, nächste Szene.\n      Befehle über die Knöpfe einfügen; Kenner schreiben JavaScript mit <code>Engine.…</code>.')}</p>
     <div class="row scins">
-      <select data-fn aria-label="Funktion"></select>
-      <button type="button" data-ins="start">＋ starten</button><button type="button" data-ins="stop">＋ stoppen</button>
-      <button type="button" data-ins="waitstop">＋ warten bis fertig</button>
-      <label>Sekunden <input type="number" data-sec min="0.1" step="0.5" value="5" class="tiny"></label><button type="button" data-ins="wait">＋ warten</button>
-      <button type="button" data-ins="bon">＋ Blackout an</button><button type="button" data-ins="boff">＋ Blackout aus</button>
-      <button type="button" data-ins="loop">＋ Schleife</button></div>
-    <textarea data-text class="sctext" spellcheck="false" rows="14" aria-label="Skript"></textarea>
+      <select data-fn aria-label="${t('Funktion')}"></select>
+      <button type="button" data-ins="start">${t('＋ starten')}</button><button type="button" data-ins="stop">${t('＋ stoppen')}</button>
+      <button type="button" data-ins="waitstop">${t('＋ warten bis fertig')}</button>
+      <label>${t('Sekunden')} <input type="number" data-sec min="0.1" step="0.5" value="5" class="tiny"></label><button type="button" data-ins="wait">${t('＋ warten')}</button>
+      <button type="button" data-ins="bon">${t('＋ Blackout an')}</button><button type="button" data-ins="boff">${t('＋ Blackout aus')}</button>
+      <button type="button" data-ins="loop">${t('＋ Schleife')}</button></div>
+    <textarea data-text class="sctext" spellcheck="false" rows="14" aria-label="${t('Skript')}"></textarea>
     <div class="row"><span data-err class="small"></span><span class="grow"></span><span data-state class="muted small"></span>
-      <button type="button" data-save class="primary">✓ Speichern</button></div>`;
+      <button type="button" data-save class="primary">${t('✓ Speichern')}</button></div>`;
   let fns = [], cur = null, dirty = false;
   const ta = box.querySelector('[data-text]');
 
@@ -35,20 +35,20 @@ export function mountScripts(ctx) {
       const want = keepId ?? cur?.id ?? scripts[0]?.id;
       // erst das Skript holen, dann Auswahl und Inhalt zusammen umstellen (sonst zeigte die Auswahl schon das neue, die Knöpfe meinten noch das alte)
       const next = scripts.some((f) => f.id === want) ? await api.call('script.get', { id: want }) : null;
-      box.querySelector('[data-sel]').innerHTML = sortedFor('scripts', scripts).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || '<option value="">(noch kein Skript)</option>';
+      box.querySelector('[data-sel]').innerHTML = sortedFor('scripts', scripts).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">${t('(noch kein Skript)')}</option>`;
       box.querySelector('[data-fn]').innerHTML = fns.filter((f) => f.type !== 'Script' || f.id !== want).map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
       cur = next;
       ta.value = cur?.text ?? ''; ta.disabled = !cur; dirty = false;
       for (const b of box.querySelectorAll('[data-rename], [data-dup], [data-del], [data-run], [data-stop], [data-save]')) b.disabled = !cur;
       showErr(); state();
-    } catch (e) { if (e.code !== 'closed') banner('Skripte: ' + e.message, 'bad'); }
+    } catch (e) { if (e.code !== 'closed') banner(t('Skripte: {error}', { error: e.message }), 'bad'); }
   }
   function showErr() {
     const el = box.querySelector('[data-err]');
     el.className = 'small ' + (cur?.errors?.length ? 'bad' : 'ok');
-    el.textContent = !cur ? '' : cur.errors.length ? '⚠ ' + cur.errors.join(' · ') : '✓ keine Fehler gefunden';
+    el.textContent = !cur ? '' : cur.errors.length ? '⚠ ' + cur.errors.join(' · ') : t('✓ keine Fehler gefunden');
   }
-  const state = () => { box.querySelector('[data-state]').textContent = dirty ? 'nicht gespeichert' : (cur?.running ? 'läuft' : ''); };
+  const state = () => { box.querySelector('[data-state]').textContent = dirty ? t('nicht gespeichert') : (cur?.running ? t('läuft') : ''); };
   async function save() {
     if (!cur) return;
     try { cur = await api.call('script.set', { id: cur.id, text: ta.value }); dirty = false; showErr(); state(); return true; }
@@ -63,42 +63,42 @@ export function mountScripts(ctx) {
     ta.focus(); dirty = true; state();
   }
   box.addEventListener('click', async (e) => {
-    const t = e.target;
+    const el = e.target;
     try {
-      if (t.matches('[data-new]')) {
-        const name = prompt('Name des neuen Skripts:', 'Skript ' + (fns.filter((f) => f.type === 'Script').length + 1)); if (!name) return;
+      if (el.matches('[data-new]')) {
+        const name = prompt(t('Name des neuen Skripts:'), t('Skript {n}', { n: fns.filter((f) => f.type === 'Script').length + 1 })); if (!name) return;
         const s = await api.call('script.create', { name: name.trim(), text: '' }); await load(s.id); ta.focus(); return;
       }
       if (!cur) return;
-      if (t.matches('[data-save]')) { await save(); return; }
-      const name = fns.find((f) => f.id === cur.id)?.name || 'Skript';
-      if (t.matches('[data-rename]')) {
-        const n = prompt('Neuer Name des Skripts:', name); if (!n?.trim() || n.trim() === name) return;
+      if (el.matches('[data-save]')) { await save(); return; }
+      const name = fns.find((f) => f.id === cur.id)?.name || t('Skript');
+      if (el.matches('[data-rename]')) {
+        const n = prompt(t('Neuer Name des Skripts:'), name); if (!n?.trim() || n.trim() === name) return;
         await api.call('function.rename', { id: cur.id, name: n.trim() }); await load(cur.id); return;
       }
-      if (t.matches('[data-dup]')) { if (dirty && !(await save())) return; const c = await api.call('function.duplicate', { id: cur.id }); await load(c.id); return; }
-      if (t.matches('[data-del]')) {
-        if (!confirm(`Skript „${name}“ löschen? (Rückgängig über ☰)`)) return;
+      if (el.matches('[data-dup]')) { if (dirty && !(await save())) return; const c = await api.call('function.duplicate', { id: cur.id }); await load(c.id); return; }
+      if (el.matches('[data-del]')) {
+        if (!confirm(t('Skript „{name}“ löschen? (Rückgängig über ☰)', { name }))) return;
         const id = cur.id; cur = null; dirty = false;
         await api.call('function.delete', { id }); await load(); return;
       }
-      if (t.matches('[data-run]')) { if (dirty && !(await save())) return; await api.call('function.start', { id: cur.id }); return; }
-      if (t.matches('[data-stop]')) { await api.call('function.stop', { id: cur.id }); return; }
-      const k = t.dataset.ins; if (!k) return;
+      if (el.matches('[data-run]')) { if (dirty && !(await save())) return; await api.call('function.start', { id: cur.id }); return; }
+      if (el.matches('[data-stop]')) { await api.call('function.stop', { id: cur.id }); return; }
+      const k = el.dataset.ins; if (!k) return;
       const fid = Number(box.querySelector('[data-fn]').value), fname = fns.find((f) => f.id === fid)?.name || '';
       const sec = Math.max(0.1, Number(box.querySelector('[data-sec]').value) || 1);
       if (k === 'start') insert(`Engine.startFunction(${fid}); // ${fname}`);
       if (k === 'stop') insert(`Engine.stopFunction(${fid}); // ${fname}`);
-      if (k === 'waitstop') insert(`Engine.waitFunctionStop(${fid}); // bis „${fname}“ fertig ist`);
+      if (k === 'waitstop') insert(`Engine.waitFunctionStop(${fid}); // ${t('bis „{name}“ fertig ist', { name: fname })}`);
       if (k === 'wait') insert(`Engine.waitTime(${Math.round(sec * 1000)}); // ${sec} s`);
       if (k === 'bon') insert('Engine.setBlackout(true);');
       if (k === 'boff') insert('Engine.setBlackout(false);');
-      if (k === 'loop') insert('for (let i = 0; i < 3; i++) {\n  // Befehle hier einfügen – sie laufen 3-mal\n}');
+      if (k === 'loop') insert(`for (let i = 0; i < 3; i++) {\n  // ${t('Befehle hier einfügen – sie laufen 3-mal')}\n}`);
     } catch (err) { banner(err.message, 'bad'); }
   });
   ta.addEventListener('input', () => { dirty = true; state(); });
   box.querySelector('[data-sel]').addEventListener('change', async (e) => {
-    if (dirty && !confirm('Änderungen am Skript verwerfen?')) { e.target.value = String(cur.id); return; }
+    if (dirty && !confirm(t('Änderungen am Skript verwerfen?'))) { e.target.value = String(cur.id); return; }
     load(Number(e.target.value));
   });
   api.on('function.state', (d) => { if (cur && d.id === cur.id) { cur.running = d.running; state(); } });

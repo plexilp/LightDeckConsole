@@ -3,6 +3,7 @@
 // und legt sie per library.definition.store in die Benutzerbibliothek.
 import { ROLES, PRESETS, parseLayout } from '../sim/fixtures.js';
 import { buildCustomQxf } from '../sim/qlcexport.js';
+import { t, tn } from './i18n.js';
 
 const MOVING = new Set(['pan', 'tilt', 'panFine', 'tiltFine']);
 
@@ -41,7 +42,7 @@ export function buildDefinition(d) {
     const ref = [...mode.children].find((c) => c.localName === 'Channel' && c.getAttribute('Number') === String(i));
     if (ref) ref.textContent = name;
   });
-  const modeName = (d.mode || '').trim() || `${d.channels.length} Kanal`;
+  const modeName = (d.mode || '').trim() || t('{n} Kanal', { n: d.channels.length });
   mode.setAttribute('Name', modeName);
   const xml = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE FixtureDefinition>\n' + new XMLSerializer().serializeToString(root) + '\n';
   return { manufacturer: d.manufacturer, model: d.model, mode: modeName, filename: defFilename(d.manufacturer, d.model), xml };
@@ -56,22 +57,23 @@ export function mountFixtureDef(ctx, onStored) {
   const { api, $, esc } = ctx;
   let rows = [];
   const roleOptions = Object.entries(ROLES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join('');
-  $('#fdTemplate').innerHTML = '<option value="">– leer beginnen –</option>'
+  $('#fdTemplate').innerHTML = `<option value="">${t('– leer beginnen –')}</option>`
     + Object.entries(PRESETS).map(([k, p]) => `<option value="${k}">${esc(p.label)}</option>`).join('');
 
   function render() {
     const multi = rows.some((r) => r.head);
     $('#fdRows').innerHTML = rows.map((r, i) => `<tr data-i="${i}">
       <td class="num">${i + 1}</td>
-      <td><select data-k="role" aria-label="Funktion Kanal ${i + 1}">${roleOptions}</select></td>
-      <td><input data-k="name" value="${esc(r.name || '')}" placeholder="${esc(ROLES[r.role] || '')}" maxlength="40" aria-label="Name Kanal ${i + 1}"></td>
-      <td><input data-k="head" type="number" min="0" max="64" value="${r.head || 0}" title="Kopf/Segment (0 = ganzes Gerät)" aria-label="Kopf Kanal ${i + 1}" class="tiny"></td>
-      <td class="row nowrap"><button type="button" data-act="up" title="nach oben" ${i ? '' : 'disabled'}>↑</button><button type="button" data-act="del" title="Kanal entfernen">✕</button></td>
-    </tr>`).join('') || '<tr><td colspan="5" class="muted">Noch keine Kanäle – unten „＋ Kanal“ oder eine Vorlage wählen.</td></tr>';
+      <td><select data-k="role" aria-label="${t('Funktion Kanal {n}', { n: i + 1 })}">${roleOptions}</select></td>
+      <td><input data-k="name" value="${esc(r.name || '')}" placeholder="${esc(ROLES[r.role] || '')}" maxlength="40" aria-label="${t('Name Kanal {n}', { n: i + 1 })}"></td>
+      <td><input data-k="head" type="number" min="0" max="64" value="${r.head || 0}" title="${t('Kopf/Segment (0 = ganzes Gerät)')}" aria-label="${t('Kopf Kanal {n}', { n: i + 1 })}" class="tiny"></td>
+      <td class="row nowrap"><button type="button" data-act="up" title="${t('nach oben')}" ${i ? '' : 'disabled'}>↑</button><button type="button" data-act="del" title="${t('Kanal entfernen')}">✕</button></td>
+    </tr>`).join('') || `<tr><td colspan="5" class="muted">${t('Noch keine Kanäle – unten „＋ Kanal“ oder eine Vorlage wählen.')}</td></tr>`;
     [...$('#fdRows').querySelectorAll('select[data-k="role"]')].forEach((s, i) => { s.value = rows[i].role; });
     const moving = rows.some((r) => MOVING.has(r.role));
     $('#fdMoveWrap').hidden = !moving;
-    $('#fdInfo').textContent = `${rows.length} ${rows.length === 1 ? 'Kanal' : 'Kanäle'}${multi ? `, ${Math.max(...rows.map((r) => r.head || 0))} Köpfe/Segmente` : ''}${moving ? ', bewegliches Gerät' : ''}`;
+    $('#fdInfo').textContent = tn(rows.length, '1 Kanal', '{n} Kanäle')
+      + (multi ? tn(Math.max(...rows.map((r) => r.head || 0)), ', 1 Kopf/Segment', ', {n} Köpfe/Segmente') : '') + (moving ? t(', bewegliches Gerät') : '');
   }
 
   $('#fdRows').addEventListener('change', (e) => {
@@ -99,7 +101,7 @@ export function mountFixtureDef(ctx, onStored) {
   $('#fdTemplate').addEventListener('change', () => {
     const p = PRESETS[$('#fdTemplate').value];
     if (!p) return;
-    if (rows.length && !confirm('Die bisherigen Kanäle durch die Vorlage ersetzen?')) { $('#fdTemplate').value = ''; return; }
+    if (rows.length && !confirm(t('Die bisherigen Kanäle durch die Vorlage ersetzen?'))) { $('#fdTemplate').value = ''; return; }
     rows = parseLayout(p.layout).map((c) => ({ ...c, name: '' }));
     if (p.beamAngle) $('#fdBeam').value = p.beamAngle;
     if (!$('#fdModel').value.trim()) $('#fdModel').value = p.label.replace(/\s*\(.*\)$/, '');
@@ -116,23 +118,23 @@ export function mountFixtureDef(ctx, onStored) {
   }
 
   $('#fdSave').onclick = async () => {
-    const msg = (t) => { $('#fdMsg').textContent = t; $('#fdMsg').className = 'small bad'; };
+    const msg = (text) => { $('#fdMsg').textContent = text; $('#fdMsg').className = 'small bad'; };
     const manufacturer = $('#fdManu').value.trim(), model = $('#fdModel').value.trim();
-    if (!manufacturer || !model) return msg('Bitte Hersteller und Modell eintragen.');
-    if (!rows.length) return msg('Bitte mindestens einen Kanal anlegen.');
+    if (!manufacturer || !model) return msg(t('Bitte Hersteller und Modell eintragen.'));
+    if (!rows.length) return msg(t('Bitte mindestens einen Kanal anlegen.'));
     const heads = rows.filter((r) => r.head);
     if (heads.length && heads.length !== rows.length && rows.some((r) => !r.head && r.role !== 'dimmer' && !MOVING.has(r.role) && r.role !== 'ptSpeed' && r.role !== 'strobe'))
-      return msg('Bei Geräten mit Köpfen/Segmenten: Farbkanäle bitte jeweils einem Kopf zuordnen (Spalte „Kopf“).');
+      return msg(t('Bei Geräten mit Köpfen/Segmenten: Farbkanäle bitte jeweils einem Kopf zuordnen (Spalte „Kopf“).'));
     try {
       const hits = await api.call('library.search', { q: model, limit: 200 });
       if (hits.items.some((h) => h.manufacturer.toLowerCase() === manufacturer.toLowerCase() && h.model.toLowerCase() === model.toLowerCase()))
-        return msg(`„${manufacturer} ${model}“ gibt es schon in der Bibliothek. Bitte einen anderen Modellnamen wählen (z. B. mit „v2“).`);
+        return msg(t('„{name}“ gibt es schon in der Bibliothek. Bitte einen anderen Modellnamen wählen (z. B. mit „v2“).', { name: `${manufacturer} ${model}` }));
       const def = buildDefinition({ manufacturer, model, mode: $('#fdMode').value, beamAngle: Number($('#fdBeam').value) || 25,
         panRange: Number($('#fdPan').value) || 540, tiltRange: Number($('#fdTilt').value) || 270, channels: rows });
       await api.call('library.definition.store', { filename: def.filename, xml: def.xml });
       $('#dlgFxDef').close('ok');
       onStored?.(def);
-    } catch (e) { msg(e.code === 'forbidden' ? 'Eigene Geräte anlegen darf nur ein Admin.' : e.message); }
+    } catch (e) { msg(e.code === 'forbidden' ? t('Eigene Geräte anlegen darf nur ein Admin.') : e.message); }
   };
 
   return { open };
