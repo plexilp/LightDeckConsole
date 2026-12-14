@@ -163,3 +163,10 @@ button, select, label, a, summary, [role=button], .big, .pad, td, th, li, canvas
 input, textarea, [contenteditable], [contenteditable] *, .helpdoc, .helpdoc *, .logwrap, .logwrap *, code.sel, .selectable, .selectable * {
   -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 input[type=range], input[type=color], input[type=checkbox], input[type=radio], input[type=button] { -webkit-user-select: none; user-select: none; }
+
+/* LightDeck Console – Fehlersuche im Bereich Live (livearea.js) */
+.tsbox { border: 1px solid #5a3a1a; border-radius: 12px; padding: 8px 10px; background: rgba(255,140,40,.06); }
+.tsbox h3 { margin-top: 0; }
+.tsbox #tsSum { margin: 0 0 6px; line-height: 1.5; }
+.tsbox .tsreset { width: 100%; min-height: 44px; margin-top: 8px; font-weight: 700; }
+#tsFaders[hidden] { display: none; }

@@ -623,6 +623,8 @@ await step('Einrichten › Geräte › DMX-Plan: Lampe auf einen Kanal ziehen, a
   await page.$eval(blk, (e) => e.scrollIntoView({ block: 'center' })); await sleep(300);
   // ziehen: Block am Anfang greifen, auf Kanal 400 loslassen
   const b = await (await page.$(blk)).boundingBox();
+  // Kanalbereich steht vorn auf jeder Lampe (z. B. „1–4“)
+  assert.ok(await page.$$eval('#patchGrid .pfx.first .rng', (l) => l.length > 0 && l.every((e) => /^\d+(–\d+)?$/.test(e.textContent))), 'Kanalbereich auf den Lampen');
   const c = await (await page.$('#patchGrid .pgcells i[data-ch="400"]')).boundingBox();
   await page.mouse.move(b.x + 3, b.y + b.height / 2); await page.mouse.down();
   await page.mouse.move(c.x + 3, c.y + c.height / 2, { steps: 8 });
@@ -868,6 +870,37 @@ await step('Zurück-Taste: innerhalb der App zurück (Bereiche, Unterbereiche, D
   await page.waitForSelector('#dlgConnect[open]', { timeout: T(3000) });
   await page.goBack();
   await page.waitForFunction(() => !document.querySelector('#dlgConnect').open && !document.querySelector('#areaLive').hidden, { timeout: T(3000) });
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Fehlersuche (☰ › Fehlersuche): Signal, verstellte Fader, einzeln zurück, alles zurücksetzen, nur Lampen mit Signal', async () => {
+  const sc = await page.evaluate(async () => {
+    const f = (await window.ldc.api.call('fixture.list'))[0];
+    const s = await window.ldc.api.call('scene.create', { name: 'Fehlersuche-Test', values: [{ fixture: f.id, channel: 0, value: 200 }] });
+    await window.ldc.api.call('function.start', { id: s.id });
+    await window.ldc.api.call('function.intensity.set', { id: s.id, value: 0.5 });
+    await window.ldc.api.call('engine.grandMaster.set', { value: 200 });
+    return s;
+  });
+  await page.click('#tMenu'); await clickNow('#menu button[data-m="trouble"]');
+  await page.waitForFunction(() => !document.querySelector('#areaLive').hidden, { timeout: T(3000) });
+  await page.waitForFunction(() => /Wiedergabe-Fader „Fehlersuche-Test“ 50 %/.test(document.querySelector('#tsFaders').textContent)
+    && /Master 78 %/.test(document.querySelector('#tsFaders').textContent), { timeout: T(5000) });
+  assert.match(await page.$eval('#tsSum', (e) => e.textContent), /\d+ von \d+ Lampen leuchten/);
+  // nur Lampen mit Signal
+  await page.$eval('#lampSignal', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => document.querySelectorAll('#lampList .lamp').length >= 1 && document.querySelectorAll('#lampList .lamp').length < window.ldc.st.show.fixtures.length, { timeout: T(3000) });
+  await page.$eval('#lampSignal', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  // Master einzeln zurück
+  await clickNow('#tsFaders button[data-ts="master"]');
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.grandMaster === 255), { timeout: T(5000), polling: 300 });
+  // alles zurücksetzen
+  dialogAnswer = { confirm: true };
+  await clickNow('#tsReset');
+  await page.waitForFunction((i) => window.ldc.api.call('function.get', { id: i }).then((f) => !f.running && f.intensity > 0.99), { timeout: T(5000), polling: 300 }, sc.id);
+  dialogAnswer = {};
+  await page.waitForFunction(() => / 0 läuft · 0 übersteuert · 0 Fader/.test(document.querySelector('#tsSum').textContent) && document.querySelector('#tsFaders').hidden, { timeout: T(5000) });
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sc.id);
   await page.click('#areas button[data-area="play"]');
 });
 
@@ -1594,12 +1627,40 @@ await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kop
   const xml = await page.evaluate(() => window.ldc.api.call('library.definition.get', { manufacturer: 'Generic', model: 'RGBW Testkopie' }).then((r) => r.xml));
   const first = /<Mode[^>]*>\s*<Channel Number="0">([^<]+)<\/Channel>/.exec(xml)?.[1];
   assert.strictEqual(first, before[1], 'gespeicherte Reihenfolge');
+  // Export: ein Gerätetyp als .qxf, alle eigenen als ZIP (Downloads abfangen)
+  await page.evaluate(() => {
+    window.__dl = []; window.__origURL = URL.createObjectURL; window.__origClick = HTMLAnchorElement.prototype.click;
+    URL.createObjectURL = (b) => { window.__dl.push({ blob: b }); return 'blob:test'; };
+    HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl[window.__dl.length - 1].name = this.download; };
+  });
+  await clickNow('#setupTypes [data-export]');
+  await page.waitForFunction(() => window.__dl.length === 1 && window.__dl[0].name, { timeout: T(3000) });
+  const one = await page.evaluate(async () => ({ name: window.__dl[0].name, text: await window.__dl[0].blob.text() }));
+  assert.strictEqual(one.name, 'Generic-RGBW Testkopie.qxf');
+  assert.match(one.text, /<Model>RGBW Testkopie<\/Model>/);
+  await clickNow('#setupTypes [data-expall]');
+  await page.waitForFunction(() => window.__dl.length === 2 && window.__dl[1].name, { timeout: T(8000) });
+  const zipNames = await page.evaluate(async () => {
+    const { readZip } = await import(new URL('js/zip.js', location.href).href);
+    return (await readZip(await window.__dl[1].blob.arrayBuffer())).map((f) => f.name);
+  });
+  assert.ok(zipNames.includes('Generic-RGBW Testkopie.qxf') && zipNames.every((n) => n.endsWith('.qxf')), 'ZIP: ' + zipNames);
+  await page.evaluate(() => { URL.createObjectURL = window.__origURL; HTMLAnchorElement.prototype.click = window.__origClick; });
   // löschen (keine Lampe benutzt das Gerät)
   dialogAnswer = { confirm: true };
   await page.waitForSelector('#setupTypes [data-deldef]', { timeout: T(5000) });
   await clickNow('#setupTypes [data-deldef]');
   await page.waitForFunction(() => window.ldc.api.call('library.search', { q: 'RGBW Testkopie' }).then((r) => r.items.length === 0), { timeout: T(5000), polling: 300 });
   dialogAnswer = {};
+  // Import: die exportierte .qxf wieder einlesen → Gerätetyp ist wieder da (nur eigene)
+  const { writeFileSync } = await import('node:fs');
+  writeFileSync('/tmp/ldc-import-test.qxf', one.text);
+  await (await page.$('#setupTypes [data-impfile]')).uploadFile('/tmp/ldc-import-test.qxf');
+  await page.waitForFunction(() => window.ldc.api.call('library.search', { q: 'RGBW Testkopie', user: true }).then((r) => r.items.length === 1), { timeout: T(8000), polling: 300 });
+  // nochmal: schon vorhanden → bleibt unverändert, Hinweis
+  await (await page.$('#setupTypes [data-impfile]')).uploadFile('/tmp/ldc-import-test.qxf');
+  await page.waitForFunction(() => /schon vorhanden/.test(document.querySelector('#banner')?.textContent || ''), { timeout: T(8000), polling: 200 });
+  await page.evaluate(() => window.ldc.api.call('library.definition.delete', { manufacturer: 'Generic', model: 'RGBW Testkopie' }));
   await page.click('#areas button[data-area="play"]');
 });
 
@@ -1699,6 +1760,21 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   await page.$eval('#pgSolo', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.select('#pgFade', '500');
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => { const o = r.value.find((l) => l.id === 'lyK').pageOpts?.pgK; return o?.solo === true && o.fade === 500; }), { timeout: T(5000), polling: 300 });
+  // „neue Szenen hierher“: neue Szene (per API, wie von einem anderen Gerät) erscheint als Kachel auf dieser Seite
+  await page.$eval('#pgAuto', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyK').autoScenes === 'pgK'), { timeout: T(5000), polling: 300 });
+  const autoSc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Auto-Kachel', values: [] }));
+  await page.waitForFunction((id) => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => JSON.stringify(r.value.find((l) => l.id === 'lyK').pages[0].items).includes('"fn' + id + '"')), { timeout: T(5000), polling: 300 }, autoSc.id);
+  await page.waitForFunction((n) => [...document.querySelectorAll('#pads .pad')].some((p) => p.textContent.includes(n)), { timeout: T(5000) }, 'Auto-Kachel');
+
+  await page.$eval('#pgAuto', (c) => { c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => !r.value.find((l) => l.id === 'lyK').autoScenes), { timeout: T(5000), polling: 300 });
+  await page.evaluate(async (id) => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    for (const l of r.value) for (const p of l.pages) p.items = p.items.filter((it) => it.fn !== 'fn' + id);
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: r.value });
+    await window.ldc.api.call('function.delete', { id });
+  }, autoSc.id);
   // Größe am Griff ziehen: Blackout-Knopf größer → gespeichert, Schrift wächst mit
   const fs0 = await page.$eval('.pad[data-item="kBo"] b', (b) => parseFloat(getComputedStyle(b).fontSize));
   await page.$eval('.pad[data-item="kBo"]', (el) => el.scrollIntoView({ block: 'center' })); await sleep(200);

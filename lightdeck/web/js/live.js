@@ -485,7 +485,7 @@ function renderLayoutBar() {
   }
   document.body.classList.toggle('editing', st.editing);
   $('#editBar').hidden = !st.editing;
-  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgAuto').checked = !!l && l.autoScenes === st.pageId; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = `gebaut für ${l?.designW || '–'} px · ↔ diese Breite`; }
+  if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgAuto').checked = !!l && l.autoScenes === curPage()?.id; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = `gebaut für ${l?.designW || '–'} px · ↔ diese Breite`; }
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').hidden = !canSetup();
   $('#tSnap').hidden = !canSetup();
@@ -830,7 +830,7 @@ $('#tEdit').onclick = () => {
 // neue Szenen automatisch auf diese Seite (der Server legt sie hinein: ldcapi_layouts.cpp); je Layout eine Seite
 $('#pgAuto').addEventListener('change', (e) => {
   const l = curLayout(); if (!l) return;
-  if (e.target.checked) l.autoScenes = st.pageId; else delete l.autoScenes;
+  if (e.target.checked) l.autoScenes = curPage()?.id; else delete l.autoScenes;
   saveLayouts();
   banner(e.target.checked ? 'Neue Szenen kommen ab jetzt automatisch auf diese Seite.' : 'Neue Szenen kommen nicht mehr automatisch hierher.'); setTimeout(() => banner(''), 3000);
 });
@@ -1770,6 +1770,7 @@ $('#menu').addEventListener('click', async (e) => {
   }
   if (m === 'reload') { location.reload(); return; }
   if (m === 'connect') connect.open();
+  if (m === 'trouble') { showArea('live'); document.getElementById('tsSection')?.scrollIntoView({ block: 'start' }); }
   if (m === 'log') syslog.open();
   if (m === 'first') firstSteps.open();
   if (m === 'assist') assistants.open();

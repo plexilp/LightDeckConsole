@@ -95,6 +95,10 @@ Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ gro�
 
 ## Live (alle)
 
+- **🩺 Fehlersuche** (oben in Live, auch über ☰ › Fehlersuche): wie viele Lampen gerade Signal bekommen, was läuft, was übersteuert ist
+  und welche Fader nicht in Grundstellung stehen (Helligkeits-Fader, Wiedergabe-Fader einer Szene unter 100 %, Master, Blackout) –
+  jeden einzeln mit ↺ zurück oder **🧯 Alles zurücksetzen**: alles aus, alle Freigaben (auch Mischpult), alle Fader zurück, Master 100 %,
+  Blackout aus. Bei den Lampen zeigt **„nur mit Signal“** nur die, die gerade einen Wert bekommen; Antippen zeigt, was auf sie wirkt.
 - Hinweise (Blackout an? Master unten?) und was gerade läuft (mit Stopp).
 - **Übersteuert:** Schnellzugriff, Mischpult, Fader … – einzeln „Freigeben“ oder **„Alles freigeben“**. Werte aus dem Mischpult der klassischen
   QLC+-Oberfläche stehen als „Mischpult der QLC+-Oberfläche (Simple Desk)“ dabei.

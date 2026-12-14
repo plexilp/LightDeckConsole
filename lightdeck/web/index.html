@@ -55,6 +55,7 @@
       <button data-m="import" data-role="admin">Show aus dem DMX Simulator importieren …</button>
       <small class="mhead">Teilen &amp; Hilfe</small>
       <button data-m="reload">⟳ Seite neu laden</button>
+      <button data-m="trouble">🩺 Fehlersuche (was leuchtet, alles zurücksetzen) …</button>
       <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR-Code) …</button>
       <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
       <button data-m="pilayout" data-role="technician" title="Der Kiosk am Bildschirm des Pi (Vollbild) zeigt nur die Kacheln der freigegebenen Layouts – ohne Bühne und Bearbeiten; bei mehreren oben zum Umschalten">🖥 Für den Kiosk freigeben</button>
@@ -327,12 +328,15 @@
       </div>
       <div id="areaLive" class="area live" hidden>
         <div class="liveside">
+          <section id="tsSection" class="tsbox"><h3>🩺 Fehlersuche</h3><p id="tsSum" class="small"></p><ul id="tsFaders" class="runlist"></ul>
+            <button type="button" id="tsReset" class="danger tsreset" title="Alles aus, alle Freigaben, alle Fader zurück, Master 100 %, Blackout aus">🧯 Alles zurücksetzen</button></section>
           <section><h3>Hinweise</h3><ul id="diag" class="diag"></ul></section>
           <section><h3>Was läuft</h3><ul id="runningList" class="runlist"></ul></section>
           <section id="ovSection" hidden><h3>Übersteuert <small class="muted">(hat Vorrang vor Szenen)</small> <button type="button" id="ovAll" class="ovall" title="Gruppen-Farben, Mischpult, Blinken und Helligkeits-Fader freigeben">Alles freigeben</button></h3><ul id="ovList" class="runlist"></ul></section>
         </div>
         <section class="lamps"><h3>Lampen <select id="lampGroup" aria-label="Gruppe"></select>
-          <span class="seg" id="lampMode" role="group" aria-label="Ansicht"><button data-mode="color" class="on">Farben</button><button data-mode="dmx">Kanäle</button></span></h3>
+          <span class="seg" id="lampMode" role="group" aria-label="Ansicht"><button data-mode="color" class="on">Farben</button><button data-mode="dmx">Kanäle</button></span>
+          <label class="chk inline small" title="Nur Lampen zeigen, die gerade irgendeinen Wert über 0 bekommen"><input type="checkbox" id="lampSignal"> nur mit Signal</label></h3>
           <div id="lampList" class="lamplist"></div></section>
       </div>
     </section>

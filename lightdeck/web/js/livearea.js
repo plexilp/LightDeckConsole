@@ -86,6 +86,60 @@ export function mountLive(ctx) {
     }).join('') || '<p class="muted">Keine Lampen.</p>';
   }
 
+  // ---- Fehlersuche: was bekommt Signal, welche Fader stehen nicht auf Grundstellung, alles auf einmal zurücksetzen
+  let lastTs = '';
+  /** Fader, die nicht in Grundstellung sind: Helligkeits-Fader (Lampen/Gruppen), Wiedergabe-Fader (Szene < 100 %), Master, Blackout */
+  function changedFaders(faders) {
+    const out = [];
+    if (st.blackout) out.push({ kind: 'blackout', text: 'Blackout ist an', btn: 'Aus' });
+    if (st.gm < 255) out.push({ kind: 'master', text: `Master ${Math.round(st.gm / 2.55)} %`, btn: '↺ 100 %' });
+    const named = new Set(faders.map((fa) => fa.key));
+    for (const fa of faders) out.push({ kind: 'level', key: fa.key, text: `Helligkeits-Fader „${fa.name}“ ${fa.pct} %`, btn: '↺ 0' });
+    for (const [k, v] of Object.entries(st.levels || {})) if (v > 0 && !named.has(k)) out.push({ kind: 'level', key: k, text: `Helligkeits-Fader (${k}) ${Math.round(v / 2.55)} %`, btn: '↺ 0' });
+    for (const f of st.fnList || []) {
+      const i = st.intensity?.[f.id] ?? 1;
+      if (i < 0.995) out.push({ kind: 'intensity', id: f.id, text: `Wiedergabe-Fader „${f.name}“ ${Math.round(i * 100)} %`, btn: '↺ 100 %' });
+    }
+    return out;
+  }
+  function renderTrouble(running, faders) {
+    const sig = st.show.fixtures.filter((f) => st.store.get(f.universe).subarray(f.address - 1, f.address - 1 + f.channels.length).some((v) => v > 0));
+    // leuchten: berechnete Helligkeit (wie in der Lampenliste) – Signal allein kann auch eine Grundstellung sein (z. B. Pan in der Mitte)
+    const t = performance.now() / 1000;
+    const lit = st.blackout ? 0 : sig.filter((f) => Math.max(0, ...evaluate(f, st.store.get(f.universe), t).heads.map((h) => h.intensity)) > 0.01).length;
+    const ch = changedFaders(faders), ov = st.overrides?.size || 0;
+    const sum = `<b>${lit}</b> von ${st.show.fixtures.length} Lampen leuchten${sig.length > lit ? ` <small class="muted">(${sig.length} bekommen ein Signal)</small>` : ''} · <b>${running.length}</b> läuft · <b>${ov}</b> übersteuert · <b>${ch.length}</b> Fader/Regler verstellt`;
+    const html = sum + '|' + ch.map((c) => `<li><span>${esc(c.text)}</span><button data-ts="${c.kind}" data-k="${esc(c.key ?? c.id ?? '')}">${c.btn}</button></li>`).join('');
+    if (html === lastTs) return;
+    lastTs = html;
+    $('#tsSum').innerHTML = sum;
+    $('#tsFaders').innerHTML = html.slice(sum.length + 1);
+    $('#tsFaders').hidden = !ch.length;
+  }
+  async function resetOne(kind, k) {
+    if (kind === 'blackout') await api.call('engine.blackout.set', { on: false });
+    if (kind === 'master') await api.call('engine.grandMaster.set', { value: 255 });
+    if (kind === 'level') await api.call('engine.level.set', { key: k, value: 0, fixtures: [] });
+    if (kind === 'intensity') await api.call('function.intensity.set', { id: Number(k), value: 1 });
+  }
+  $('#tsFaders').addEventListener('click', async (e) => {
+    const b = e.target.closest('button[data-ts]'); if (!b) return;
+    if (!canOperate()) { askLogin(); return; }
+    try { await resetOne(b.dataset.ts, b.dataset.k); } catch (err) { banner(err.message, 'bad'); }
+  });
+  $('#tsReset').addEventListener('click', async () => {
+    if (!canOperate()) { askLogin(); return; }
+    if (!confirm('Alles zurücksetzen?\n\n• alle Szenen, Abläufe und Effekte aus\n• alle Übersteuerungen und das Mischpult freigeben\n• alle Fader zurück (Helligkeits-Fader 0, Wiedergabe-Fader 100 %)\n• Master 100 %, Blackout aus')) return;
+    try {
+      const ch = changedFaders(activeFaders(st)).filter((c) => c.kind === 'intensity');
+      await Promise.all([api.call('function.stopAll'), api.call('engine.releaseAll')]);
+      await Promise.all([...ch.map((c) => resetOne('intensity', c.id)), resetOne('master'), resetOne('blackout')]);
+      banner('Alles zurückgesetzt – keine Lampe bekommt mehr Signal von LightDeck.'); setTimeout(() => banner(''), 4000);
+    } catch (err) { banner('Zurücksetzen: ' + err.message, 'bad'); }
+  });
+  $('#lampSignal').checked = localStorage.getItem('ldc.lampSignal') === '1';
+  $('#lampSignal').addEventListener('change', (e) => { localStorage.setItem('ldc.lampSignal', e.target.checked ? '1' : '0'); render(); });
+
   function render() {
     const running = (st.fnList || []).filter((f) => st.running[f.id]);
     const diagHtml = diagnose({ fixtures: st.show.fixtures, running, blackout: st.blackout, gm: st.gm, store: st.store, io, overrides: st.overrides?.size || 0 })
@@ -111,8 +165,10 @@ export function mountLive(ctx) {
       : '<li class="muted"><span>nichts</span></li>';
     // nur bei Änderung neu zeichnen, sonst werden die Stopp-Knöpfe ständig ersetzt und Antippen geht ins Leere
     if (runHtml !== lastRun) { $('#runningList').innerHTML = runHtml; lastRun = runHtml; }
+    renderTrouble(running, faders);
     const g = (st.show.groups || []).find((x) => x.id === $('#lampGroup').value);
-    const fixtures = g ? st.show.fixtures.filter((f) => g.fixtures.includes(f.id)) : st.show.fixtures;
+    const sig = (f) => st.store.get(f.universe).subarray(f.address - 1, f.address - 1 + f.channels.length).some((v) => v > 0);
+    const fixtures = (g ? st.show.fixtures.filter((f) => g.fixtures.includes(f.id)) : st.show.fixtures).filter((f) => !$('#lampSignal').checked || sig(f));
     const t = performance.now() / 1000;
     if (mode === 'dmx') { renderDmx(fixtures); return; }
     $('#lampList').classList.remove('dmxview');

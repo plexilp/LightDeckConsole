@@ -1,10 +1,12 @@
 // LightDeck Console – Einrichten › Gerätetypen: alle Gerätetypen der Bibliothek ansehen, eigene ändern.
 // Neue Datei für LightDeck Console (Apache-2.0). API: library.search, library.definition.get/store/update/undo/delete, fixture.list.
+// Export: ein Gerätetyp als .qxf (wie QLC+), alle eigenen als ZIP – lassen sich in QLC+ und LightDeck (＋ Neues Gerät › Datei) wieder einlesen.
 // Standard-Geräte (Systembibliothek) nur ansehen und „als eigenes Gerät kopieren“. Eigene Geräte: Modi anlegen, duplizieren,
 // umbenennen, löschen; Kanäle per Ziehen (⠿) umsortieren, hinzufügen, entfernen, umbenennen. Gearbeitet wird direkt auf dem
 // XML der Definition – was hier nicht bearbeitet wird (Fähigkeiten der Kanäle, Maße, Farbräder), bleibt unverändert erhalten.
 // Benutzen Lampen der Show den Gerätetyp, ziehen sie beim Speichern mit (Server: wie „Gerät ersetzen“, Szenen umgerechnet).
 import { defFilename } from './fixturedef.js';
+import { makeZip, readZip } from './zip.js';
 
 /** Kanal-Funktionen für neue Kanäle: QLC+-Preset bzw. Gruppe */
 const NEW_ROLES = [
@@ -103,7 +105,10 @@ export function mountDeviceTypes(ctx, opts = {}) {
       <input type="search" data-q placeholder="Gerätetyp suchen, z. B. „Stairville Par“" aria-label="Gerätetyp suchen" class="grow">
       <label class="chk inline"><input type="checkbox" data-own> nur eigene</label>
       <label class="chk inline"><input type="checkbox" data-used> nur in der Show</label>
-      <button type="button" data-newdef>＋ Neues Gerät</button></div>
+      <button type="button" data-newdef>＋ Neues Gerät</button>
+      <span class="dtio"><button type="button" data-expall title="Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)">⬇ Eigene exportieren</button>
+      <button type="button" data-impdef title="Gerätetypen aus .qxf-Dateien oder einem ZIP (z. B. aus „Eigene exportieren“) übernehmen">⬆ Importieren</button></span>
+      <input type="file" data-impfile accept=".qxf,.zip,application/zip,application/xml" multiple hidden></div>
     <p class="muted small">Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.
       Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.</p>
     <div class="dtwrap"><ul class="dtlist" data-list aria-label="Gerätetypen"></ul><section class="dtdetail" data-detail aria-live="polite"></section></div>`;
@@ -121,7 +126,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
     const q = box.querySelector('[data-q]').value.trim();
     const own = box.querySelector('[data-own]').checked, used = box.querySelector('[data-used]').checked;
     try {
-      const r = await api.call('library.search', { q, limit: 500 });
+      const r = await api.call('library.search', { q, limit: 500, ...(own ? { user: true } : {}) });
       if (my !== seq) return;
       items = r.items.filter((x) => (!own || x.user) && (!used || usage.has(keyOf(x))));
       // eigene und benutzte zuerst
@@ -146,7 +151,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
       const r = await api.call('library.definition.get', { manufacturer: x.manufacturer, model: x.model });
       if (!r.xml) { det.innerHTML = '<p class="muted">Für diesen Gerätetyp gibt es keine Datei zum Ansehen.</p>'; return; }
       model = parseDef(r.xml);
-      model.user = !!r.user;
+      model.user = !!r.user; model.savedXml = r.xml;
       render();
       det.scrollIntoView?.({ block: 'nearest' });
     } catch (e) { det.innerHTML = `<p class="bad small">${esc(e.message)}</p>`; }
@@ -161,6 +166,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
     det.innerHTML = `<header class="dthead"><div><small class="muted">${esc(model.manufacturer)}</small><h3>${esc(model.model)}</h3>
         <span class="muted small">${esc(model.type || '')}${model.user ? ' · eigenes Gerät' : ' · Standard-Gerät (nur ansehen)'}${n ? ` · in der Show: ${n} Lampe${n === 1 ? '' : 'n'}` : ''}</span></div>
         <div class="row wrap dtacts">
+          <button type="button" data-export title="Als .qxf-Datei herunterladen (QLC+-Format)">⬇ Exportieren</button>
           ${admin() ? `<button type="button" data-copy>⧉ ${model.user ? 'Duplizieren (neues Gerät)' : 'Als eigenes Gerät kopieren'}</button>` : ''}
           ${ed && !n ? '<button type="button" data-deldef>🗑 Löschen</button>' : ''}
           ${ed && lastUndo.has(keyOf(cur)) ? '<button type="button" data-undo title="Letzte gespeicherte Änderung zurücknehmen">↶ Rückgängig</button>' : ''}
@@ -253,12 +259,68 @@ export function mountDeviceTypes(ctx, opts = {}) {
     } catch (e) { say(e.code === 'forbidden' ? 'Ändern dürfen nur Admins (und nur eigene Geräte).' : e.message, 'bad'); }
   }
 
+  function download(blob, name) {
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob); a.download = name;
+    document.body.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(a.href), 10000);
+  }
+  /** .qxf-Dateien bzw. ZIP einlesen: neue Gerätetypen in die Benutzerbibliothek; vorhandene (gleicher Hersteller + Modell) bleiben */
+  async function importFiles(fileList) {
+    const defs = [];
+    for (const f of fileList) {
+      const buf = await f.arrayBuffer();
+      if (/\.zip$/i.test(f.name) || (buf.byteLength > 2 && new Uint8Array(buf, 0, 2).join() === '80,75')) {
+        for (const z of await readZip(buf)) if (/\.qxf$/i.test(z.name)) defs.push({ name: z.name, xml: new TextDecoder().decode(z.data) });
+      } else defs.push({ name: f.name, xml: new TextDecoder().decode(buf) });
+    }
+    const added = [], skipped = [], bad = [];
+    for (const d of defs) {
+      let m;
+      try { m = parseDef(d.xml); } catch { bad.push(d.name); continue; }
+      if (!m.manufacturer || !m.model) { bad.push(d.name); continue; }
+      const have = await api.call('library.definition.get', { manufacturer: m.manufacturer, model: m.model }).catch(() => null);
+      if (have?.xml) { skipped.push(`${m.manufacturer} ${m.model}`); continue; }
+      try { await api.call('library.definition.store', { filename: defFilename(m.manufacturer, m.model), xml: d.xml }); added.push(`${m.manufacturer} ${m.model}`); }
+      catch (err) { bad.push(`${d.name} (${err.message})`); }
+    }
+    await search();
+    const msg = [added.length ? `${added.length} Gerätetyp${added.length === 1 ? '' : 'en'} übernommen` : 'Nichts übernommen',
+      skipped.length ? `schon vorhanden (unverändert): ${skipped.join(', ')}` : '', bad.length ? `nicht lesbar: ${bad.join(', ')}` : ''].filter(Boolean).join(' · ');
+    banner(msg, added.length && !bad.length ? '' : 'bad', 8000);
+  }
+  box.querySelector('[data-impfile]').addEventListener('change', async (e) => {
+    const files = [...e.target.files]; e.target.value = '';
+    if (files.length) try { await importFiles(files); } catch (err) { banner('Import: ' + err.message, 'bad'); }
+  });
+  /** alle eigenen Gerätetypen als ZIP (je eine .qxf) */
+  async function exportAll() {
+    const r = await api.call('library.search', { q: '', limit: 500, user: true });
+    if (!r.items.length) { banner('Es gibt noch keine eigenen Gerätetypen.', 'bad'); return; }
+    const files = [], names = new Set();
+    for (const x of r.items) {
+      const d = await api.call('library.definition.get', { manufacturer: x.manufacturer, model: x.model }).catch(() => null);
+      if (!d?.xml) continue;
+      let name = defFilename(x.manufacturer, x.model);
+      for (let k = 2; names.has(name); k++) name = name.replace(/(?:-\d+)?\.qxf$/, `-${k}.qxf`);
+      names.add(name); files.push({ name, data: d.xml });
+    }
+    download(makeZip(files), `LightDeck-Geraete-${new Date().toISOString().slice(0, 10)}.zip`);
+    banner(`${files.length} eigene Gerätetyp${files.length === 1 ? '' : 'en'} exportiert.`); setTimeout(() => banner(''), 3000);
+  }
   box.addEventListener('click', async (e) => {
     const t = e.target.closest('button'); if (!t) return;
     try {
       if (t.dataset.pick != null) return open(items[Number(t.dataset.pick)]);
       if (t.matches('[data-newdef]')) return opts.onNew?.();
+      if (t.matches('[data-expall]')) return exportAll();
+      if (t.matches('[data-impdef]')) { box.querySelector('[data-impfile]').click(); return; }
       if (!model) return;
+      if (t.matches('[data-export]')) {
+        if (dirty && !confirm('Ungespeicherte Änderungen sind im Export nicht enthalten (es wird der gespeicherte Stand exportiert). Trotzdem exportieren?')) return;
+        download(new Blob([model.savedXml], { type: 'application/xml' }), defFilename(model.manufacturer, model.model));
+        return;
+      }
       if (t.matches('[data-copy]')) return copyAsOwn(null);
       if (t.matches('[data-save]')) return save();
       if (t.matches('[data-revert]')) { dirty = false; return open(cur); }

@@ -49,7 +49,7 @@ export function mountPatchGrid(ctx, box, opts) {
         const col = (a - 1) % C, row = Math.floor((a - 1) / C), len = Math.min(C - col, f.address + n - a, 513 - a);
         blocks += `<b class="pfx ${sel === f.id ? 'sel' : ''} ${bad ? 'bad' : ''} ${a === f.address ? 'first' : ''}" data-fid="${f.id}" data-off="${a - f.address}"
           style="--h:${hue(f.id)};left:calc(${col} * 100% / ${C});top:calc(${row} * var(--rowh));width:calc(${len} * 100% / ${C} - 2px)"
-          title="${esc(f.name)} · Kanal ${f.address}–${f.address + n - 1}">${a === f.address ? `<span>${esc(f.name)}</span>` : len >= 3 ? `<span class="cont">… ${esc(f.name)}</span>` : ''}</b>`;
+          title="${esc(f.name)} · Kanal ${f.address}–${f.address + n - 1}">${a === f.address ? `<small class="rng">${f.address}${n > 1 ? `<em>–${f.address + n - 1}</em>` : ''}</small><span>${esc(f.name)}</span>` : len >= 3 ? `<span class="cont">… ${esc(f.name)}</span>` : ''}</b>`;
         a += len;
       }
     }

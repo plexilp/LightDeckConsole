@@ -562,6 +562,7 @@ body.editing #pads .pad, body.editing #pads .plabel { touch-action: none; }
 #pads .plabel.droptarget.after { box-shadow: inset 0 -3px 0 var(--accent); }
 
 .editbar .pageopt { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; white-space: nowrap; }
+.editbar .pageopt[hidden] { display: none; }   /* sonst überstimmt inline-flex [hidden] (#pgSmallWrap nur bei „frei anordnen“) */
 .editbar .pageopt select { padding: 4px 6px; }
 
 .grtable td[data-fid] { cursor: grab; user-select: none; }
@@ -1474,3 +1475,14 @@ dialog.painter { width: min(760px, 98vw); }
   .inmap tbody tr[data-i] td:nth-child(3) { grid-column: 2 / 4; grid-row: 2; }
   .inmap tbody tr[data-i] select { width: 100%; max-width: none; box-sizing: border-box; }
 }
+/* Gerätetypen: Export/Import bleiben beim Umbrechen zusammen */
+.dtio { display: flex; gap: 10px; flex-wrap: wrap; }
+/* DMX-Plan: Kanalbereich vor dem Namen (bleibt sichtbar, der Name wird gekürzt) */
+.pgcells .pfx { display: flex; align-items: center; gap: 5px; }
+.pgcells .pfx > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.pgcells .pfx .rng { flex: none; font-weight: 700; font-size: 10px; padding: 0 4px; border-radius: 4px; background: rgba(0,0,0,.35); color: #fff; line-height: 1.5; font-variant-numeric: tabular-nums; }
+.pgcells .pfx .rng em { font-style: normal; }
+/* schmale Blöcke (Handy, Lampe am Zeilenende, 1 Kanal): nur die Startadresse, kompakt */
+.pgcells .pfx.first { container-type: inline-size; }
+@container (max-width: 44px) { .pgcells .pfx .rng em { display: none; } .pgcells .pfx .rng { padding: 0 2px; } }
+@container (max-width: 30px) { .pgcells .pfx .rng { padding: 0; margin: 0 -3px; background: none; font-size: 9px; } }

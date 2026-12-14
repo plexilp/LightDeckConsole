@@ -2164,11 +2164,14 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
         const QStringList words = params.value("q").toString().toLower().split(' ', Qt::SkipEmptyParts);
         const int limit = qBound(1, int(params.value("limit").toInt(100)), 500);
         const QMap<QString, QMap<QString, bool>> all = cache->fixtureCache();
+        const bool userOnly = params.value("user").toBool(false);   // LightDeck Console: nur eigene Gerätetypen (Benutzerbibliothek)
         QJsonArray items;
         int total = 0;
         for (auto m = all.constBegin(); m != all.constEnd(); ++m)
             for (auto mo = m.value().constBegin(); mo != m.value().constEnd(); ++mo)
             {
+                if (userOnly && !mo.value())
+                    continue;
                 const QString text = (m.key() + " " + mo.key()).toLower();
                 bool hit = true;
                 for (const QString &w : words)
