@@ -44,6 +44,7 @@ const KIND = { scene: t('Szene'), chaser: t('Chaser'), efx: t('Effekt'), collect
   video: t('Video'), script: t('Skript'), sequence: t('Sequenz'), other: t('Funktion') };
 const PREFS = 'ldc.live.v1';
 const LAYOUT_PREF = 'ldc.live.layout';   // gewähltes Layout je Browser
+let restoringArea = false;              // Bereich nur wegen fehlender Rechte gewechselt: nicht als Wahl merken
 const AREA_PREF = 'ldc.area';             // zuletzt gewählter Bereich je Browser
 // Kiosk-Modus (Tablet an der Wand): /app/?kiosk=<Layout-ID> zeigt nur dieses Layout, ohne Bereiche und Menü
 const KIOSK = new URLSearchParams(location.search).get('kiosk');
@@ -1738,6 +1739,7 @@ addEventListener('popstate', (e) => {
   } finally { navFromHistory = false; }
 });
 function showArea(area) {
+  const wanted = area;
   if (area !== st.area) {
     const a = ((area === 'setup' || area === 'room') && !canSetup()) ? 'play' : area;
     navPush(a === 'setup' ? { area: a, sub: setupArea.sub } : { area: a });   // Einrichten: mit dem Unterbereich, der gleich erscheint
@@ -1745,7 +1747,9 @@ function showArea(area) {
   if (KIOSK) area = 'play';
   if (!['play', 'cue', 'live', 'setup', 'room'].includes(area)) area = 'play';
   if ((area === 'setup' || area === 'room') && !canSetup()) area = 'play';
-  st.area = area; localStorage.setItem(AREA_PREF, area);
+  /* merken, was gewählt wurde – auch wenn die Rechte (z. B. direkt nach dem Neuladen, vor der Anmeldung) erst einen anderen Bereich zeigen */
+  if (!restoringArea && ['play', 'cue', 'live', 'setup', 'room'].includes(wanted)) localStorage.setItem(AREA_PREF, wanted);
+  st.area = area;
   for (const b of document.querySelectorAll('#areas button')) b.classList.toggle('on', b.dataset.area === area);
   $('#areaPlay').hidden = area !== 'play'; $('#areaCue').hidden = area !== 'cue'; $('#areaLive').hidden = area !== 'live';
   $('#areaSetup').hidden = area !== 'setup'; $('#areaRoom').hidden = area !== 'room';
@@ -1799,7 +1803,10 @@ function applyRole() {
   document.body.classList.toggle('readonly', !canOperate());
   for (const el of document.querySelectorAll('[data-role]')) el.hidden = !online() || !api.can(el.dataset.role);
   if (!canSetup() && st.editing) st.editing = false;
-  if ((st.area === 'setup' || st.area === 'room') && !canSetup()) showArea('play');
+  if ((st.area === 'setup' || st.area === 'room') && !canSetup()) { restoringArea = true; try { showArea('play'); } finally { restoringArea = false; } }
+  /* nach dem Neuladen: sobald die Rechte da sind, wieder auf die zuletzt gewählte Seite */
+  const saved = KIOSK ? null : localStorage.getItem(AREA_PREF);
+  if (saved && saved !== st.area && (saved === 'setup' || saved === 'room') && canSetup()) showArea(saved);
 }
 
 // ------------------------------------------------------------------ Menü: Import, Speichern
@@ -1987,7 +1994,7 @@ function loop(now) {
   requestAnimationFrame(loop);
 }
 
-applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
+applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
 window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size }) }; // für Experimente in der Konsole und Tests
 

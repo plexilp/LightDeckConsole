@@ -1266,6 +1266,19 @@ await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szene
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Neuladen: bleibt auf der zuletzt gewählten Seite (Einrichten › Lieder)', async () => {
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('songs');
+    await page.reload();
+    await page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
+    await page.waitForFunction(() => window.ldc.api.role === 'admin' && window.ldc.st.area === 'setup' && !document.querySelector('#setupSongs').hidden
+      && document.querySelector('#setupNav button[data-sub="songs"]').classList.contains('on'), { timeout: T(8000) });
+  } finally {
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click()).catch(() => {});
+  }
+});
+
 await step('Lied-Ansicht (Ablauf › Lied): Teil antippen, Weiter, am Ende stehen bleiben, Springen, Lied wechseln, Sync per Ereignis; Layout-Element „Lied“', async () => {
   const ids = await page.evaluate(async () => {
     const api = window.ldc.api;
@@ -1449,6 +1462,10 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   const algo = opts.includes('Even/Odd') ? 'Even/Odd' : opts[1];
   await page.select('#mxAlgo', algo);
   await page.waitForFunction((x) => document.querySelector('#mxAlgo')?.value === x, { timeout: T(5000) }, algo);
+  // erst wenn QLC+ das Muster übernommen hat, die Farbe ändern (sonst überholen sich die beiden Änderungen)
+  await page.waitForFunction((x) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testmuster')).then((f) => window.ldc.api.call('matrix.get', { id: f.id })).then((m) => m.algorithm === x),
+    { timeout: T(5000), polling: 300 }, algo);
+  await sleep(300);   // Antwort und Neuzeichnen im Editor
   await page.$eval('#mxEdit input[data-color="0"]', (e) => { e.value = '#00ff00'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => document.querySelector('#mxEdit input[data-color="0"]')?.value === '#00ff00', { timeout: T(5000) });
   const id = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testmuster').id));
@@ -2612,12 +2629,17 @@ await step('Kiosk-Modus: nur das gewählte Layout, ohne Bereiche und Menü', asy
   const id = await page.evaluate(() => window.ldc.st.layouts[0].id);
   const p2 = await browser.newPage();
   await p2.setViewport({ width: 1024, height: 700 });
+  const savedArea = await page.evaluate(() => localStorage.getItem('ldc.area'));
+  await page.evaluate(() => localStorage.setItem('ldc.area', 'setup'));   // zuletzt gewählter Bereich gilt im Kiosk nicht
   await p2.goto(BASE + '/app/?kiosk=' + encodeURIComponent(id));
   await p2.waitForFunction(() => window.ldc?.st.show.functions.length > 0 && document.querySelectorAll('.pad[data-id]').length > 0, { timeout: T(15000) });
   assert.strictEqual(await p2.evaluate(() => window.ldc.st.layoutId), id);
   assert.ok(await p2.evaluate(() => getComputedStyle(document.querySelector('#areas')).display === 'none' && getComputedStyle(document.querySelector('#tMenu')).display === 'none'));
   assert.ok(await p2.evaluate(() => getComputedStyle(document.querySelector('#bBlackout')).display !== 'none'), 'Blackout bleibt');
+  await sleep(500);
+  assert.strictEqual(await p2.evaluate(() => window.ldc.st.area), 'play', 'Kiosk zeigt immer Bedienen');
   await p2.close();
+  await page.evaluate((a) => (a === null ? localStorage.removeItem('ldc.area') : localStorage.setItem('ldc.area', a)), savedArea);
 });
 
 await step('Handy mit echtem Finger (Touch): 3D drehen und mit zwei Fingern zoomen, Kacheln wischen scrollt ohne zu schalten, Menü scrollt', async () => {

@@ -56,7 +56,8 @@ export function mountSetup(ctx) {
   const { api, st, $, esc, banner } = ctx;
   let fixtures = [];      // aus fixture.list (QLC+-IDs, 1-basierte Adressen, rev)
   let universes = 1;
-  let sub = 'patch';
+  const SUB_PREF = 'ldc.setup.sub';   // zuletzt gewählter Unterbereich je Browser (nach dem Neuladen wieder dort)
+  let sub = document.querySelector(`#setupNav button[data-sub="${CSS.escape(localStorage.getItem(SUB_PREF) || '')}"]`) ? localStorage.getItem(SUB_PREF) : 'patch';
   const scenes = mountScenes(ctx);
   const matrix = mountMatrix(ctx);
   const efx = mountEfx(ctx), coll = mountCollections(ctx), pal = mountPalettes(ctx), sched = mountSchedules(ctx);
@@ -486,7 +487,7 @@ export function mountSetup(ctx) {
   // ---------------------------------------------------------------- Unterbereiche
   function showSub(name) {
     if (name !== sub) window.ldcNav?.({ area: 'setup', sub: name });   // Zurück-Taste: vorheriger Unterbereich
-    sub = name;
+    sub = name; localStorage.setItem(SUB_PREF, name);
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
     $('#setupNavSel').value = name;
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
