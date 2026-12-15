@@ -1573,3 +1573,19 @@ dialog.capscenes .two select, dialog.capscenes .two input { width: 100%; min-wid
 #fdCgWrap > span.muted { display: block; margin: -4px 0 10px; }
 /* Kanalgruppen am Handy: Beschreibung bricht um, ✎/✕ bleiben in der Zeile */
 .cglist li > small { flex: 1 1 0; min-width: 0; }
+/* Menü: zwei Einträge nebeneinander (z. B. Speichern ↶ ↷, Zugang | Passwort) */
+.menu .mrow { display: flex; gap: 4px; }
+.menu .mrow > button { flex: 1 1 0; min-width: 0; }
+.menu .mrow > button.micon { flex: 0 0 44px; text-align: center; font-size: 18px; padding: 6px 0; }
+.menu .mrow[hidden], .menu .mrow > [hidden] { display: none; }
+/* LightDeck Console: Projekte › Aus anderem Projekt übernehmen (projectmerge.js) */
+dialog.pmerge { width: min(680px, 96vw); }
+.pmerge [data-pv] { max-height: 52vh; overflow: auto; }
+.pmerge .pmsec { border: 1px solid var(--line, #333); border-radius: 8px; margin: 8px 0; padding: 4px 10px 8px; }
+.pmerge .pmsec legend { font-weight: 600; padding: 0 4px; }
+.pmerge .pmsec ul { list-style: none; margin: 0; padding: 0; }
+.pmerge .pmsec li label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; min-height: 36px; }
+.pmerge .pmsec li label.auto { opacity: .8; }
+.pmerge .pmall { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; }
+.pmerge .pmtype { margin-top: 4px; }
+.pmerge small.warn { color: #ffc35a; } .pmerge small.bad { color: #ff7a7a; }

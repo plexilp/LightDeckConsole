@@ -1,0 +1,415 @@
+# LightDeck Console – Handleiding
+
+LightDeck Console is een lichtbesturing voor de browser. Hij draait op een kleine computer (bijv. Raspberry Pi) zonder scherm.
+Bediening gaat vanaf telefoon, tablet of pc in hetzelfde wifi. LightDeck Console is een **fork van QLC+** (Q Light Controller Plus).
+De lichttechniek erachter is QLC+, met een nieuwe, eenvoudige interface eroverheen.
+
+Tik op een onderdeel om het uit te klappen, of zoek bovenin op een trefwoord (bijv. “Pauze”, “Microfoon”, “Adres”).
+
+## Openen in de browser
+
+- `http://<IP-van-de-Pi>:9999/app/` – de LightDeck-interface. Het IP toont bijv. de router, of op de Pi `hostname -I`.
+- Meestal werkt ook de naam: `http://<naam-van-de-Pi>.local:9999/app/` (bijv. `raspberrypi.local`). Het pakket meldt LightDeck Console daarvoor via mDNS (Avahi) aan in het netwerk; sommige oudere Android-telefoons kennen `.local` niet – gebruik dan het IP of de QR-code.
+- De 🎙-microfoon heeft HTTPS nodig – zie [HTTPS.md](HTTPS.md) (Caddy ervoor, ca. 5 minuten). De dicteerfunctie van het toetsenbord van je telefoon werkt ook zonder.
+- Na de installatie is LightDeck **open**: Iedereen in het wifi mag alles, zonder wachtwoord.
+- Beveiligen: ☰ › “Toegang & PIN’s” › **“Toegang beveiligen”**, stel een beheerderswachtwoord in. Daarna mogen anderen zonder aanmelden alleen kijken
+  (instelbaar tot “bedienen”), admins melden zich rechtsboven aan. Daarnaast zijn er PIN’s voor operators en technici.
+
+**Openen op de telefoon:** ☰ › “📱 Openen op telefoon/tablet (QR-code)” toont een QR-code. Scan hem met de telefooncamera – de telefoon moet in hetzelfde wifi zitten. Voor tablets bij het bedieningspaneel is er onder ☰ › “Kiosk-link voor deze layout” een QR-code die alleen de gekozen layout toont.
+
+**Assistenten** (☰ › “🪄 Assistenten”, alles optioneel, eerst voorbeeld): kant-en-klare **layout**, **kleursferen** als scènes (warm/koud, kerkelijk jaar, complementaire kleuren, verloop links→rechts, kleurrijk per groep), **bewegingseffecten** voor moving heads (cirkel, achtvorm, golf, waaier, Ballyhoo) en **cuelijst-sjablonen** (dienst, meditatie, concert, doop – sferen passend voorgevuld, elke stap wacht op “Verder”).
+
+**Terugknop** (browser of telefoon): gaat binnen de app terug – naar het vorige gedeelte of onderdeel in Instellen; is er een dialoog open, dan sluit de knop die.
+
+**Nieuw hier?** ☰ › “✓ Eerste stappen” leidt je stap voor stap door het instellen (uitgang, armaturen, groepen, ruimte, scènes, opslaan, PIN) en toont wat al klaar is.
+
+**Om uit te proberen:** ☰ › “🎁 Voorbeeldproject laden” (als admin) – “Onze kerk”, “Kerk met moving heads” of “Podium” met kant-en-klare armaturen, scènes en looplichten. Vervangt het lopende project.
+
+## Bedienen (vanaf operator)
+
+Blackout, Alles uit en de master zie je in alle gedeelten rechts (op de telefoon onderaan).
+
+### Tegels, master, blackout
+
+Elke scène en elk looplicht is een tegel: aantikken schakelt in resp. uit. De **master** regelt alles samen,
+**Blackout** maakt direct donker (nogmaals tikken: weer aan).
+
+### Snelle toegang tot groepen (◐)
+
+Tik een groep aan en kies direct kleur en helderheid. Dit heeft **voorrang op scènes**, tot “Vrijgeven”.
+Een tik op het kleurvlak helemaal rechts opent de **grote kleurkeuze** met “Laatst gebruikt” en eigen kleuren (paletten).
+De kleurkeuze heeft drie tabbladen: **Kleuren** (sjablonen, laatst gebruikt, paletten), **Kleurvlak** (sleep tint en verzadiging met de vinger,
+daaronder de helderheid) en **Regelaars** (rood, groen, blauw afzonderlijk, ook als getal; bovenaan de hex-waarde). Kleurvlak en regelaars werken
+**direct** – in een scène zie je de kleur al tijdens het slepen. Dat geldt overal waar een kleurpunt staat (scènes, groepen, RGB-patronen, layout).
+
+### Eigen layouts bewerken
+
+✎ **Bewerken**: knoppen, faders en koppen toevoegen, pagina’s aanmaken.
+- **Ordenen:** sleep elementen (aan de rand scrolt de pagina mee; op de telefoon eerst even vasthouden, dan slepen), of kies in het menu **“⤵ Verplaatsen naar …”**
+  direct onder een kop, helemaal bovenaan of onderaan.
+- **Menu** (rechtsklik of lang indrukken): bewerken, toets toewijzen, **🎛 Toets of MIDI aanleren** (druk gewoon op de toets op de controller
+  of het toetsenbord), scène openen in Instellen …
+- **↶ ↷** in de bewerkbalk (of Ctrl+Z / Ctrl+Y) maken wijzigingen aan de layout ongedaan.
+- **Nieuwe scènes hierheen** (onder “⋯ Pagina & layout”): elke nieuw aangemaakte scène komt automatisch als tegel op deze pagina – ook als hij
+  op een ander apparaat, via spraak of als kopie ontstaat. Werkt in meerdere layouts tegelijk (per layout één pagina).
+- **Per pagina** (onder “⋯ Pagina & layout”): **slechts één scène aan**, **crossfade** (bijv. 2 s) en **vrij ordenen**: elementen staan vrij met ruimte ertussen,
+  slepen verplaatst ze, de hoek wijzigt het formaat. Op een telefoon schuiven ze samen in leesrichting.
+- **Formaat slepen** gaat in halve stappen (een tegel kan bijv. 1½ breed zijn). Kleine tegels schuiven in gaten naast grote.
+- **Vrij geordend, maar op een kleiner scherm** (bijv. op de pc gebouwd, op de Pi gebruikt): kies onder “Kleinere schermen” –
+  **verkleinen** (standaard: alles gelijkmatig kleiner, indeling zoals gebouwd), **omslaan** (in leesrichting onder elkaar) of
+  **zijdelings schuiven** (originele grootte). Bepalend is de breedte waarbij de posities het laatst zijn gewijzigd.
+- Cuelijst- en tempo-element passen zich aan kleine tegels aan: eerst verdwijnen bijzaken (hierna, notities), daarna worden de knoppen pictogrammen.
+- **🪄 Layout-assistent:** bouwt een kant-en-klare layout (dienst, lofprijs/concert of eenvoudig) uit wat er in het project is.
+
+### Bijzondere layout-elementen (“+ Meer …”)
+
+- **Solo-groep:** altijd maar één scène aan; met **overgang** fadet de nieuwe scène in terwijl de oude uitfadet.
+- **Cuelijst:** Verder/Terug/⏸ Pauze/Stop op het bedieningspaneel. Optioneel “Stappen tonen”: scroll door de lijst, aantikken springt naar de stap,
+  ⏭ slaat de volgende stap over, ✎ herordent stappen, wijzigt notities of verwijdert stappen. Bij een vaste aanhoudtijd loopt een countdown.
+- **XY-veld** (moving heads richten), **RGB-patroon** (patroon, kleur, helderheid live), **Klok** (tijd, stopwatch, countdown),
+  **Blackout/Alles uit**, **Master/Submaster**, **Licht op muziek**, **Tempo** (in de maat tikken of BPM instellen – gekoppelde cuelijsten,
+  RGB-patronen en bewegingen lopen mee).
+- **Fader “Helderheid (dimmer) van armaturen/groepen”:** regelt de dimmer naast de kleur van de scène – zodat kleuren oplichten.
+- **Ruimtebeeld:** het podium (3D-weergave) als tegel – sleep breedte en hoogte aan de hoek zoals bij elke tegel. Staat het op de pagina, dan verdwijnt het grote ruimtebeeld bovenaan. In de instellingen (✎) **Weergave: 3D of plattegrond**.
+
+### Kiosk op het scherm van de Pi
+
+Het kleine scherm op de Pi toont op volledig scherm alleen tegels, master, blackout en Alles uit – zonder podium, bewerken en menu.
+Welke layouts: kies een layout, dan ☰ › **“🖥 Vrijgeven voor de kiosk”**. Zijn er meerdere vrijgegeven, dan schakel je op de kiosk bovenaan om.
+Inschakelen op de Pi: `lightdeck kiosk an` (zie [handleiding Raspberry Pi](RASPBERRY-PI.md)).
+
+### Ruimtebeeld bovenaan: hoogte en aan/uit
+
+Onder het ruimtebeeld zit een **greep** (kleine balk): slepen wijzigt de hoogte, per gedeelte (Bedienen, Cuelijst, Live …) en apparaat onthouden;
+**dubbeltik** zet hem terug. “▭ Podium” in de werkbalk verbergt het helemaal. Ruimte besparen op de tablet: zet het ruimtebeeld als tegel in de layout.
+
+## Cuelijst (vanaf operator)
+
+Een cuelijst voor de dienst: “Nu” en “Hierna” groot, notities per stap, **Verder**.
+- Werkt ook met een **presentatie-afstandsbediening** (Page Down = verder).
+- **⏸ Pauze** naast Verder/Stop houdt de cuelijst aan – duidelijk gemarkeerd (“⏸ Gepauzeerd”, paars kader). ▶ gaat verder,
+  “Verder” gaat meteen naar de volgende stap.
+- Heeft een stap een vaste aanhoudtijd, dan toont een **countdown** wanneer het verdergaat.
+- **＋ Sequentie:** stel het licht in, “＋ Stap” slaat het op als volgende stap (zonder eerst scènes aan te maken); “📷 overnemen” vervangt het licht van een stap.
+- 📋 **In de planner** opent de cuelijst in de dienstplanner.
+
+## Live (iedereen)
+
+- **🩺 Probleemoplossing** (bovenin Live, ook via ☰ › Probleemoplossing): hoeveel armaturen nu signaal krijgen, wat er draait, wat is overschreven
+  en welke faders niet in de grondstand staan (helderheidsfaders, afspeelfader van een scène onder 100 %, master, blackout) –
+  elk afzonderlijk met ↺ terug of **🧯 Alles resetten**: alles uit, alle vrijgaven (ook mengpaneel), alle faders terug, master 100 %,
+  blackout uit. Bij de armaturen toont **“alleen met signaal”** alleen die die nu een waarde krijgen; aantikken toont wat erop werkt.
+- Tips (blackout aan? master laag?) en wat er nu draait (met Stop).
+- **Overschreven:** snelle toegang, mengpaneel, faders … – afzonderlijk “Vrijgeven” of **“Alles vrijgeven”**. Waarden uit het mengpaneel van de klassieke
+  QLC+-interface staan erbij als “Mengpaneel van de QLC+-interface (Simple Desk)”.
+- Elk armatuur met kleur en helderheid. **Armatuur aantikken:** wat er nu op werkt, alle kanalen, 💡 laten knipperen, **“Alleen dit armatuur vrijgeven”**.
+
+## Alles uit en vrijgeven
+
+- **“Alles uit” ingedrukt houden** tot de balk vol is (spatiebalk: direct): stopt alle scènes en cuelijsten en geeft alles vrij – groepskleuren,
+  mengpaneel (ook dat van de QLC+-interface) en helderheidsfaders.
+  Kort vasthouden volstaat (net een halve seconde). Het licht **fadet zacht uit** – de tijd (direct tot 5 s, standaard 1,5 s) stel je in onder
+  Instellen › DMX & ingangen bij “Master”; hij geldt ook voor “Alles uit” via toets/MIDI.
+- **“Alles vrijgeven”** (Live › Overschreven en in de ◐-snelle toegang) geeft alleen vrij, scènes blijven draaien.
+
+## Instellen (vanaf technicus)
+
+### Apparaten, DMX-plan
+
+- **＋ Apparaat toevoegen:** zoek in de bibliotheek, kies modus, aantal en adres. Niet in de bibliotheek? “Eigen apparaat aanmaken” met de
+  DMX-tabel uit de handleiding van het armatuur (alleen admin).
+- **🎙 Via spraak / tekst:** armaturen aanzeggen of typen – zie “Spraak en dicteren”.
+- In de tabel: 💡 laat een armatuur knipperen (in de ruimte vinden), ⚙ opent de kanaaleigenschappen (crossfade, prioriteit HTP/LTP, curve).
+- **DMX-plan:** alle 512 kanalen van een Universe als raster, elk armatuur een gekleurd blok. **Sleep** een blok naar een kanaal (of tik het aan, dan het
+  kanaal) om het startadres vast te leggen – groen = vrij, rood = overlap. Het gekozen armatuur toont hoe je het adres op het armatuur
+  instelt (weergave d001 resp. **DIP-schakelaars**). “Zonder tussenruimte verdelen” zet alle armaturen zonder gaten achter elkaar.
+
+### Apparaat vervangen (⇄)
+
+Een armatuur een ander armatuurtype geven, bijv. “Generic RGBW” → het juiste model. Het armatuur blijft hetzelfde (naam, groepen, plek in de ruimte,
+layouts), **scènes worden omgerekend** (rood → rood, dimmer → dimmer).
+- Vooraf toont een **voorbeeld** wat wordt overgenomen, wat vervalt en of DMX-adressen overlappen – met een suggestie voor een vrij adres in de buurt.
+- Heeft alleen het nieuwe armatuur een dimmer, dan wordt die in scènes met licht geopend (anders bleef het donker).
+- **↶** in de rij maakt het vervangen ongedaan (tot de volgende herstart).
+- **Meerdere tegelijk:** onder “Andere armaturen ook vervangen” zijn gelijke armaturen (zelfde type en modus) al aangevinkt – bijv. alle 13
+  “Generic” in één keer naar het juiste model. Kwam het oude armatuur als “Generic” zonder kanaalbetekenis, wijs dan **op kanaalnummer** toe (1 → 1).
+
+### Armatuurtypen
+
+Instellen › **Armatuurtypen** toont alle modellen van de bibliotheek met hun modi en kanalen (zoeken, “alleen eigen”, “alleen in de show”). ✎ in de
+apparatenlijst opent het type van een armatuur.
+- **Standaardapparaten** alleen bekijken – “⧉ Kopiëren als eigen apparaat” maakt een wijzigbare kopie.
+- **Eigen apparaten:** modi aanmaken, dupliceren, hernoemen, verwijderen; kanalen aan de greep ⠿ verplaatsen, toevoegen, hernoemen, kop vastleggen.
+- **Kanalen en bereiken:** klap per kanaal uit en bewerk de bereiken (waarden van–tot met naam, bijv. “0–9 Uit, 10–255 Strobe langzaam → snel”):
+  ＋ Bereik, ✕ verwijderen, **Verdelen** in n even grote bereiken, plus een soort (bijv. shutter open/dicht, strobe, kleur met kleurkeuze).
+  Bereiken liggen tussen 0 en 255 en mogen elkaar niet overlappen (fouten staan direct eronder). Een kanaal geldt voor **alle modi**
+  die het gebruiken. Kanalen met een vaste QLC+-functie (bijv. “Rood”) hebben geen eigen bereiken – **Bereiken zelf vastleggen** zet ze om.
+  Standaardapparaten tonen hun bereiken alleen.
+- **Technische gegevens:** afmetingen (mm), gewicht, min/max stralingshoek, Pan/Tilt max, vermogen en kleurtemperatuur. De 3D-ruimte gebruikt de
+  stralingshoek (lichtkegel, zoom), Pan/Tilt max (bewegingsbereik) en de afmetingen (grootte van het armatuur). Hebben afzonderlijke modi eigen gegevens,
+  dan worden gewijzigde waarden daar ook ingevuld. Heb je een armatuur in de ruimte zelf anders ingesteld (bijv. stralingshoek), dan blijft daar
+  die waarde gelden; anders geldt na het opslaan de waarde van het armatuurtype.
+- **Opslaan:** armaturen van de show die het type gebruiken krijgen de nieuwe versie, hun scènewaarden verhuizen mee met het kanaal. **↶ Ongedaan maken**
+  maakt de laatst opgeslagen wijziging ongedaan.
+- Bij het **downloaden van een project** gaan eigen apparaten mee in het bestand en worden ze bij het uploaden op een ander apparaat eerst geïnstalleerd.
+- **⬆ Armatuurtype uploaden:** eigen armatuurtypen uit QLC+ (**.qxf**, bijv. gebouwd met de Fixture Editor van QLC+) of een ZIP met meerdere –
+  sleep ze in het venster op het veld of kies **📂 Bestand kiezen** (opent de bestandsverkenner, ook op de Pi). Je kunt het bestand ook direct op de lijst
+  slepen. Bestaat het type al (zelfde fabrikant en model), dan komen alleen **ontbrekende modi** erbij (modi met dezelfde kanalen worden
+  overgeslagen; dezelfde naam met andere kanalen krijgt de toevoeging “(geüpload)”). Bij een standaardapparaat dat je niet kunt wijzigen,
+  ontstaat een eigen apparaat “… (eigen modi)”.
+- **⬇ Eigen exporteren** downloadt alle eigen typen als ZIP, **⬇ Exporteren** bij een afzonderlijk type een .qxf – voor QLC+ of een ander LightDeck.
+
+### Scènes
+
+- Bovenaan een **voorbeeldbalk** met alle armaturen (in de volgorde van de groepen).
+- **“＋ Armaturen / groepen …”** opent een lijst met vinkjes. Elke groep is een kaart met kleur, helderheid en ✕, haar armaturen klappen erin uit.
+- **Kleurverloop** per groep: kleuren (＋ voor meer), regenboog, richting (links → rechts, boven → onder … of op DMX-adres) en helderheid
+  (gelijk, helderder, donkerder …); op te slaan als **💾 Sjabloon**, “🌈 Verloop toepassen”.
+- **👁 Voorbeeld in het ruimtebeeld** toont de scène zonder de ruimte te wijzigen. **🙈 Blind:** wijzigingen alleen voormerken, later “Toepassen”.
+- **⇄ Vergelijken** zet twee scènes naast elkaar en test de overgang.
+- **Mappen:** “📁 ＋ Map” maakt een map aan (bijv. “Advent”), sorteer scènes door ze te **slepen** naar de mapkop
+  (telefoon/tablet: even vasthouden, dan slepen), ✎ bij de kop hernoemt. In alle keuzevelden (cuelijststappen, layoutknoppen,
+  “+ Knoppen”) staan de scènes dan onder hun map. Het zijn de mappen van QLC+ – ook te zien onder “Alle functies”.
+- Werkt er nu iets anders op een armatuur, dan staat dat eronder (bijv. “⚠ Prioriteit: ◐ Altaar (kleur)”).
+
+### Cuelijsten, sequenties, effecten, shows
+
+- **Cuelijsten en sequenties:** stappen bewerken, herhalen (eenmalig, lus, heen en terug, willekeurig), testen – bediend wordt in het gedeelte “Cuelijst”.
+- **Sequentie bouwen zonder heen en weer:** tik een stap aan – hij brandt direct (schakelaar “gekozen stap live tonen”). Daaronder “Licht van
+  stap N”: kies groep of armaturen, dan kleur, helderheid, uit, shutter, Pan/Tilt – komt direct in de stap terecht. **🎬 Scène** neemt het
+  licht van een of meer scènes over (ontbrekende armaturen neemt de sequentie na bevestiging op). **🪄 Stappen genereren:** looplicht, opbouwen,
+  afbouwen, kleurwissel, regenboogloop, wisselflits – volgorde naar de groep of naar de positie in de ruimte. Het vinkje bij het nummer
+  markeert stappen om infaden/aanhouden voor alle in te stellen. “Δ” toont hoeveel armaturen veranderen ten opzichte van de vorige stap; bovenaan staat
+  de totale duur.
+- **RGB-patronen**, **bewegingen** (moving heads), **collecties**. Eigen patronen van LightDeck: **regenboog** (lopend, alle tegelijk
+  of stilstaand), **kleurgolf** (tussen twee kleuren), **komeet** (lichtpunt met staart), **fonkeling**. Onder “Meer instellingen” de
+  **richting** (links → rechts, rechts → links, boven/onder, midden → buiten …) – die volgt de volgorde van de groep; voor “op positie in de
+  ruimte” zet je de groep op **zoals in de ruimte**.
+- **🎨 Patroon schilderen** (in het RGB-patroon naast de patroonkeuze): schilder een eigen patroon frame voor frame op het raster van de groep – penseelkleuren,
+  “Uit” om te gummen en de **patroonkleur** (die stel je daarna gewoon in het RGB-patroon in). Frames kopiëren, een kolom/rij
+  verschuiven of met **“⧉ Loop →”** één keer laten doorlopen; overgang hard of zacht, ▶ voorbeeld. Na het opslaan staat het in de
+  keuzelijst onder **“🎨 Geschilderd”**; **“✏️ Frames bewerken”** wijzigt of verwijdert het. Het draait in QLC+ als elk ander patroon.
+  **🧩 Bouwpakket** in hetzelfde venster: kies beweging (loop, heen en weer, midden → buiten, vullen, wisselflits, fonkeling …), breedte, herhalen
+  en staart, “Genereren” – de frames ontstaan in de penseelkleur en zijn daarna met de hand bij te schilderen.
+- **Lijsten** (scènes, patronen, bewegingen …) hebben bovenaan een zoekveld en de sortering “Naam A–Z”, “Nieuwste eerst” of “Oudste eerst”.
+- **Shows:** tijdlijn met scènes, cuelijsten en patronen op sporen, balken slepen, afspelen.
+- **Audio & video:** upload muziek of video’s (afgespeeld op het apparaat). **Licht op muziek:** met een microfoon op het apparaat starten bas, middentonen of
+  volume scènes of regelen hun helderheid.
+- **Scripts:** reeksen zoals “scène aan, 10 s wachten, volgende scène” (programma’s starten is om veiligheidsredenen geblokkeerd).
+- **Paletten:** opgeslagen kleuren, helderheden, posities – met één tik in scènes en snelle toegang. Bij **uitproberen** op
+  een armatuur stelt de regelaar “Helderheid” daarvoor de dimmer in (anders bleef een kleur donker).
+- **Planningen:** bijv. zondags 09:30 “Einlass” starten – draait op het apparaat, ook zonder geopende browser (de klok van de Pi moet kloppen).
+- **Alle functies** met mappen. **☆ Startfunctie:** aantikken (★) – de functie start bij het laden van het project (bijv. basisverlichting).
+  **🔍 Waar gebruikt?** toont waar de functie voorkomt: cuelijsten, collecties, shows, scripts, layouts (pagina/tegel), toetsen & regelaars,
+  planningen, licht op muziek.
+- **RGB-patroon › Zacht crossfaden:** vloeiende overgang tussen de stappen (bij regenboog en kleurgolf automatisch aan).
+- **Tempo-element:** factor ¼ · ½ · 1× · ×2 · ×4 op het getikte tempo.
+- **Scènes:** ⧉ bij een armatuur kopieert zijn waarden, 📋 plakt ze bij een ander armatuur of een hele groep (zelfde armatuursoort:
+  kanaal voor kanaal, anders naar betekenis – rood op rood, Pan op Pan). **🪄 Uit programma’s …** maakt per programma, kleur of gobo van een kanaal
+  een scène aan (desgewenst in een map en met een cuelijst).
+- **RGB-patroon › Mengen:** normaal, optellen, aftrekken of masker – om meerdere patronen over elkaar te leggen.
+- **Kanaalgroepen** (Instellen › Groepen, onderaan): benoemde kanalen, bijv. “alle Pan” – kies armaturen (alle of een groep) en kanaalsoort.
+  Zet in de layout een **fader “Kanalen”** erop: bereik van/tot, omkeren, helemaal onderaan vrijgeven. Hij overschrijft de scènes (zoals groepskleuren).
+- **Toetsen & regelaars:** daarnaast volgende/vorige pagina, volgende layout, tempo tikken en licht op muziek aan/uit via toets of MIDI.
+
+### Groepen
+
+“Indeling voor RGB-patronen” legt vast hoe de armaturen naast elkaar hangen: grote velden met naam, kop en adres, armaturen slepen om te wisselen,
+met ＋/✕ bij de kolom- en rijnummers lege kolommen/rijen invoegen of verwijderen. Later aan de groep toegevoegde armaturen zonder plek staan
+bovenaan onder **“Nog niet ingedeeld”** – sleep ze op het raster of kies “Alles indelen” (anders krijgen ze geen RGB-patroon).
+
+### DMX & ingangen, mengpaneel
+
+- **DMX & ingangen:** waarheen het licht gaat; **USB-DMX-adapter** zoeken en type instellen (bijv. Enttec Pro of Open DMX); Art-Net/sACN via ⚙.
+- **Toetsen & regelaars:** MIDI-controller of drukknop aanleren en koppelen aan scènes, cuelijst “Verder”, master of blackout – werkt ook zonder geopende browser.
+- **⌨ Numpad alleen voor LightDeck** (Linux/Raspberry Pi, bovenaan in “Toetsen & regelaars”): kies een usb- of draadloos numpad – dan is het helemaal van
+  LightDeck en typt **nergens meer in** (ook niet op het scherm van de Pi). De toetsen wijs je toe zoals bij een controller
+  (＋ Toewijzing, toets indrukken) of via **voorinstellingen**: Enter = cuelijst verder, − = terug, 0 = alles uit, komma = blackout, 1–9 = scènes aan/uit.
+  Eruit halen en weer insteken kan altijd; “– geen numpad –” geeft het weer vrij.
+- **Mengpaneel:** alle DMX-adressen als regelaars, toont de uitvoer van QLC+ (welk armatuur reageert?), ingestelde waarden opslaan met “Als scène …”.
+
+## Ruimte (vanaf technicus)
+
+Ruimte, meubels en armatuurposities voor het ruimtebeeld.
+- **Meerdere kiezen:** Ctrl+klik, schakelaar “☐ Meerdere” (telefoon/tablet) of trek in de plattegrond een kader op; waarden in het formulier gelden dan voor alle.
+- **Eén as:** schakelaar “vrij · X · Hoogte · Diepte”. **Ordenen** (vanaf twee gekozen): samen, rij, gelijke X/hoogte/diepte, gecentreerd.
+- **Meubels** kun je ook in de **3D-weergave** aantikken en verschuiven (tabblad “Meubilair & ruimte”, dan “3D”).
+- Plattegrond zoomen met muiswiel of twee vingers, verschuiven met één vinger op een leeg vlak; “⤢ Passend maken” toont weer alles.
+- **⌂ Als startkijkhoek** (3D): sla de nu ingestelde kijkhoek op – daarmee begint de 3D-weergave bij het openen of
+  herladen, op alle apparaten. Onder “Kijkhoek …” springt “⌂ Startkijkhoek” altijd daarheen terug.
+
+## Spraak en dicteren
+
+Overal waar LightDeck spraak begrijpt, kun je ook **typen** – en op de telefoon gewoon de **dicteerfunctie van het toetsenbord** (🎤 op het
+toetsenbord) gebruiken: dan schrijft de telefoon het gezegde in het veld en verwerkt LightDeck het.
+
+**De 🎙-microfoon van LightDeck** gebruikt de spraakherkenning van de browser:
+- **Chrome/Edge** sturen de spraak daarvoor naar de dienst van Google resp. Microsoft – daarvoor is **internet** nodig. Zonder internet: dicteerfunctie van het toetsenbord of typen.
+- De microfoon werkt alleen via **https** (zie [HTTPS.md](HTTPS.md)). De dicteerfunctie van het toetsenbord werkt altijd.
+- Firefox heeft geen spraakherkenning – daar typen of dicteren.
+
+> **Let op:** De spraakopdrachten blijven **Duits**. Je spreekt of typt ze dus in het Duits, zoals in de voorbeelden hieronder; alleen de uitleg is vertaald.
+
+### Opdrachten tijdens het bedienen (🎙 bovenaan resp. opdrachtveld)
+
+- “**Gottesdienst an**”, “Lobpreis Blau aus”, “Abendmahl-Licht aus” – scènes en cuelijsten
+- “**Master 50 Prozent**”, “heller”, “dunkler”, “**Blackout**”, “Blackout aus”, “**alles aus**”
+- “**Altar blau**”, “Pfeiler warmweiß 50 Prozent”, “**Orgel Scheinwerfer 80 Prozent**”, “Links aus”, “**Links freigeben**”, “alle rot” – groepen
+- “Fader Altar auf 70” – fader uit een layout
+- Meerdere tegelijk: “Gottesdienst an und Master 80”
+
+Namen hoeven niet precies te kloppen: koppeltekens, aaneengesproken woorden (“Orgelscheinwerfer”) en kleine verhoorfouten gaan goed.
+Passen meerdere scènes (“Lobpreis an”), dan vraagt LightDeck door.
+
+### Armaturen aanmaken (Instellen › Apparaten › 🎙 Via spraak / tekst)
+
+Elke aanzegging vult kaarten (“Lampe 1”, “Lampe 2” …); wat ontbreekt is geel gemarkeerd. Pas “fertig” (of de knop) maakt de armaturen aan.
+- “**Neue Lampe** Typ Stairville Par 36, Name Kanzel, Adresse 40”
+- “**3 neue Lampen** Typ Eurolite LED Par, Gruppe Altar” – drie gelijke armaturen achter elkaar, meteen in een groep
+- “**Lampe 2** Adresse 50”, “Lampe 2 Name Taufbecken”, “Universe 2”, “8 Kanäle” (kiest de modus met 8 kanalen)
+- “lösche Lampe 3”, “von vorne”, “**fertig**”
+
+Zonder adres neemt LightDeck het volgende vrije.
+
+**Apparaat zoeken:** zeg gewoon fabrikant of model, ook zonder “Typ” – bijv. “Lightmaxx”. Passen meerdere apparaten, dan toont de kaart
+genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; past er nog maar één, dan is die gekozen. Anders aantikken of
+“**Nummer 2**” / “den zweiten” zeggen. Onnauwkeurig verstaan (“Eurolight”) vindt toch het juiste.
+
+## Dienst: planner, presentatie, blind voorbereiden, onderhoud
+
+- **Planner** (Instellen › Dienst › Planner): plak een liedlijst (één regel per lied of programmapunt) of haal hem uit **ChurchTools**
+  (vul adres en login-token eenmalig in als admin; de token blijft op het apparaat). Kies per lied een sfeer –
+  onthouden koppelingen en scènes waarvan de naam in de titel staat, worden voorgesteld. **📷** per regel slaat het licht dat nu aan is op als nieuwe scène voor dit punt. “Cuelijst maken” maakt een cuelijst aan
+  (notitie = liedtitel, “Verder” zoals gebruikelijk) en onthoudt de koppeling “Lied → sfeer”.
+- **Presentatie** (Instellen › Dienst › Presentatie): schakel “Licht volgt de presentatie” in.
+  - **OpenLP**: schakel afstandsbediening in OpenLP in, vul IP en poort 4316 in.
+  - **ProPresenter 7.9+**: onder Instellingen › Netwerk “Netwerk activeren”, vul IP en poort in.
+  - **Andere programma’s** (SongBeamer, Companion, scripts): roep bij elke wissel het getoonde adres aan
+    (`/api/v2/present?key=…&song=…&slide=…`). OSC en MIDI gaan via DMX & ingangen › Toetsen & regelaars (aanleren).
+  - Een liedwissel start de sfeer uit “Lied → sfeer” (met overgang), optioneel “elke nieuwe dia: cuelijst verder”,
+    plus regels zoals “dia bevat ‘Segen’ → scène starten”. Draait in het apparaat, ook zonder geopende browser.
+- **Blind** (Instellen › Scènes, schakelaar “🙈 Blind”): wijzigingen worden alleen voorgemerkt, in de ruimte blijft alles zoals het is –
+  bijv. tijdens de preek. “Toepassen” (of “Alles overnemen” voor meerdere scènes) stuurt ze naar QLC+, “Verwerpen” gooit ze weg.
+- **Onderhoud**: Instellen › Apparaten › “Onderhoud – branduren” telt per armatuur hoe lang het heeft gebrand (resetten na vervanging,
+  melding vanaf een aantal uren). ⚠ in de kopregel meldt wanneer een Universe met armaturen geen uitgang heeft of de DMX-adapter ontbreekt
+  (bijv. losgekoppeld). DMX meldt niets terug – of een afzonderlijk armatuur “antwoordt”, is alleen te controleren met RDM-geschikte armaturen en adapters.
+
+## Opslaan en startproject
+
+☰ → **Projecten …** → naam invoeren → **Opslaan als**. Daarna volstaat ☰ → **Project opslaan**. De vorige versie blijft telkens als
+versie bewaard (tot 20). Met **als startproject** wordt het project bij het opstarten automatisch geladen.
+
+**Afdrukken:** ☰ › “🖨 Afdrukken / pdf” opent een afdrukweergave met patchlijst, groepen en cuelijsten inclusief notities. In het afdrukvenster van de browser kun je ook “Opslaan als pdf” kiezen.
+
+**Back-up:** ☰ › Projecten › “⬇ Back-up van het apparaat” downloadt alle projecten, het startproject, eigen apparaatdefinities en instellingen in één bestand. Op een nieuwe Pi terugzetten met “⬆ Back-up terugzetten”. Wachtwoorden en PIN’s zitten er niet in – stel die daarna opnieuw in.
+
+**Automatische back-up (admin):** ☰ › Projecten › “Automatische back-up” maakt dagelijks (of elke 12/6/1 uur) een back-up in het apparaat – alleen als er iets is gewijzigd; de laatste 10 blijven. Daar ook “Nu back-uppen” en een oudere back-up terughalen.
+
+**Automatisch opslaan:** Een project met een naam wordt bij wijzigingen elke 5 minuten opgeslagen (instelbaar onder ☰ › Projecten, ook “uit”). Is het het startproject, dan start de Pi na een stroomuitval met deze stand.
+
+## Rollen, PIN’s en gasttoegang
+
+- **Gast** (zonder aanmelden): alleen kijken. Kan worden uitgeschakeld.
+- **Operator**: bedienen (tegels, cuelijst, master, blackout).
+- **Technicus**: daarnaast instellen, opslaan.
+- **Admin**: daarnaast DMX & ingangen, projecten openen/vervangen, gebruikers en PIN’s.
+
+Voor elke dag is er een **PIN per rol** (bijv. voor de tablet bij het altaar): als admin ☰ → **Toegang & PIN’s …**. Daar kun je ook
+de gasttoegang uitschakelen. Je eigen wachtwoord wijzig je onder ☰ → **Eigen wachtwoord wijzigen …** (doe dat meteen na de eerste aanmelding).
+
+**Logboek en herstart (admin):** ☰ › “Logboek & herstart” toont wie wanneer wat heeft gewijzigd, plus aanmeldingen en mislukte pogingen. Draait LightDeck Console als service of in een Docker-container, dan kun je het daar ook herstarten; de browsers verbinden daarna vanzelf weer.
+
+**Zonder wachtwoord:** ☰ › “Toegang & PIN’s” › “Zonder aanmelden mag je …”: alleen kijken (standaard), bedienen, bedienen en instellen, of alles. Bij “alles” heeft niemand een wachtwoord nodig – dan kan echter iedereen in het wifi alles wijzigen; gebruik dit alleen in een beveiligd netwerk.
+
+**Waarschuwingen:** Herstart LightDeck (bijv. na een update) of verliest een Universe met armaturen zijn uitgang (USB-DMX-adapter losgetrokken), dan verschijnt bovenaan een melding en trilt de telefoon. ☰ › “🔔 Waarschuwingen als melding” toont ze ook als systeemmelding zolang de app open is (alleen via https).
+
+## Veelgestelde vragen
+
+### Het armatuur brandt niet, hoewel de scène aan is
+
+Tik in het gedeelte **Live** het armatuur aan: daar staat wat erop werkt. Veelvoorkomende redenen: **blackout** aan, **master** laag, een groepskleur
+met 0 % heeft voorrang (◐ › Vrijgeven), het armatuur heeft een **dimmerkanaal** dat de scène niet instelt (gebruik de fader “Helderheid (dimmer)” of
+trek de dimmer in de scène open), of de **uitgang** ontbreekt (⚠ bovenaan in de kopregel, Instellen › DMX & ingangen).
+
+### Een armatuur doet iets anders dan in het ruimtebeeld
+
+Meestal klopt het **DMX-adres** of de **modus** niet met de instelling op het armatuur. Instellen › Apparaten: 💡 laat het armatuur knipperen,
+het DMX-plan toont hoe het adres op het armatuur wordt ingesteld.
+
+### Ik heb een armatuur als “Generic” aangemaakt en ken nu het model
+
+Instellen › Apparaten › **⇄** in de rij – de scènes worden omgerekend, zie “Apparaat vervangen”.
+
+### Er is per ongeluk iets gewijzigd
+
+☰ › **Ongedaan maken** (voor scènes, apparaten, groepen …), in de layout-editor ↶. Oudere standen: ☰ › Projecten (versies) of de automatische back-up.
+
+### Volledig scherm werkt niet op iPad/iPhone
+
+Apple staat webpagina’s geen volledig scherm toe. In plaats daarvan: deelknop ⬆︎ › **“Zet op beginscherm”** – dan start LightDeck via het nieuwe pictogram
+als een app zonder adresbalk (de ⛶-knop legt dat ook uit). Op Android en op de pc werkt ⛶ direct.
+
+### De microfoon werkt niet
+
+Zie “Spraak en dicteren”: vereist https en meestal internet. De dicteerfunctie van het toetsenbord van de telefoon werkt altijd.
+
+### De cuelijst gaat niet verder
+
+Staat bovenaan “⏸ Gepauzeerd”? Tik dan ▶ (hervatten) of “Verder”. Stappen met “tot Verder” wachten op “Verder”, alleen stappen met
+aanhoudtijd gaan vanzelf verder (countdown).
+
+### Een waarde uit de klassieke QLC+-interface blijft hangen
+
+Live › Overschreven › “Mengpaneel van de QLC+-interface (Simple Desk)” vrijgeven, of “Alles vrijgeven”.
+
+## Als er iets niet werkt
+
+- Op de Pi (via ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – alle opdrachten: `lightdeck hilfe`
+  (zie [handleiding Raspberry Pi](RASPBERRY-PI.md), onderdeel 5)
+- Poort bezet? Draait er nog een andere QLC+ (`pgrep -a qlcplus`)?
+- Aanmelden geblokkeerd na meerdere mislukte pogingen: even wachten (de blokkade groeit tot 15 minuten).
+
+## De uitgang naar de armaturen instellen
+
+Instellen → **DMX & ingangen**: kies per Universe een uitgang, bijv. de USB-DMX-adapter of Art-Net. Dat mogen alleen admins.
+
+## Een show overnemen uit de DMX Simulator
+
+Kies in de DMX Simulator “Show opslaan” (bestand `dmx-show.json`). In LightDeck Console als admin: ☰ → **Show importeren uit de DMX Simulator …**.
+Armaturen, scènes, looplichten, ruimte en layouts worden overgenomen. Eigen armatuurtypen uit de simulator worden als apparaatdefinities aangemaakt.
+
+## De bekende QLC+-interface
+
+Hij blijft bereikbaar via `http://<IP-van-de-Pi>:9999/` (☰ → Klassieke QLC+-interface). Bovenin hun balk leidt de knop **“LightDeck Console”** terug naar de app. De browser vraagt daar om gebruiker en wachtwoord.
+
+## Installeren op de Raspberry Pi (64 bit) of Linux-pc
+
+Stap voor stap, met geheugenkaart, touchscreen en VNC: **[handleiding Raspberry Pi](RASPBERRY-PI.md)**.
+Voor demonstraties op een server met Docker/Portainer: **[handleiding Server](SERVER.md)**.
+
+**Bijwerken:** ☰ › Update toont of er een nieuwe versie is (rode stip bij het menu). Op de Raspberry Pi en de server
+volstaat een tik op “Nu bijwerken”, onder Windows is daar het nieuwe installatieprogramma.
+
+Kort samengevat: installeer Raspberry Pi OS (64-bit), dan op de Pi:
+
+```sh
+curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash
+```
+
+Dat haalt de kant-en-klare pakketten op (er wordt niets gecompileerd), richt de service in en toont het eerste wachtwoord.
+Later bijwerken met `lightdeck update` (alle opdrachten: `lightdeck hilfe`). Een bestaande QLC+ 5 wordt vervangen, QLC+ 4 blijft onaangeroerd.
+
+## Installeren onder Windows (64 bit)
+
+1. Download het installatieprogramma: **[LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)** (altijd de nieuwste geteste versie, zonder aanmelding).
+2. Start het installatieprogramma. Het heeft geen beheerdersrechten nodig en installeert naar `%LOCALAPPDATA%\Programs\LightDeck Console`.
+   Windows SmartScreen waarschuwt mogelijk, omdat het installatieprogramma niet is ondertekend: “Meer informatie” → “Toch uitvoeren”.
+3. Starten via het startmenu:
+   - **LightDeck Console**: draait op de achtergrond (zonder venster) en opent de browser.
+   - **LightDeck Console met QLC+-venster**: daarnaast de bekende QLC+-interface.
+   - **LightDeck Console afsluiten**.
+   Desgewenst start het installatieprogramma het ook bij het aanmelden (vinkje “Automatisch starten bij het aanmelden”).
+4. Bij de eerste start vraagt de Windows-firewall: **Toegang toestaan** (privénetwerk), anders bereiken telefoons en tablets de pc niet.
+5. Een wachtwoord is er in eerste instantie niet, iedereen mag alles (beveiligen: zie “Rollen, PIN’s en gasttoegang”). Projecten en instellingen staan in `%USERPROFILE%\.qlcplus`
+   en blijven bij het verwijderen behouden.
+6. USB-DMX-adapters (bijv. Enttec, Eurolite USB-DMX512 Pro) hebben onder Windows meestal het FTDI-stuurprogramma van de fabrikant nodig.

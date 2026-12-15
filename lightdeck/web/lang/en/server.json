@@ -242,5 +242,15 @@
  "– wird so weit möglich gelesen": "– read as far as possible",
  "“ nicht gefunden": "” not found",
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "“systemcommand” is blocked – scripts may not start programs here",
- "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "“{1}”: {2} operating hours – maintenance due (every {3} h)."
+ "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "“{1}”: {2} operating hours – maintenance due (every {3} h).",
+ "Die Projektdatei ist zu groß": "The project file is too large",
+ "Die Projektdatei konnte nicht gelesen werden": "The project file could not be read",
+ "Funktion „{1}“ konnte nicht übernommen werden": "Function “{1}” could not be taken over",
+ "Lampe „{1}“ konnte nicht übernommen werden": "Fixture “{1}” could not be taken over",
+ "Nichts zum Übernehmen ausgewählt": "Nothing selected to take over",
+ "{1} Kanalgruppen in Szenen wurden nicht übernommen": "{1} channel groups in scenes were not taken over",
+ "{1} Lampen haben eine neue Adresse bekommen (die alte war belegt)": "{1} fixtures got a new address (the old one was taken)",
+ "{1} Lampen haben einen unbekannten Gerätetyp und wurden als „Generic“ angelegt": "{1} fixtures have an unknown fixture type and were created as “Generic”",
+ "{1} benötigte Einträge wurden automatisch mit übernommen": "{1} required entries were taken over automatically",
+ "{1} gewählte Einträge gibt es in der Datei nicht": "{1} selected entries do not exist in the file"
 }

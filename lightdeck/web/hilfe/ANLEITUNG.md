@@ -23,7 +23,7 @@ Tippe auf einen Abschnitt, um ihn aufzuklappen, oder suche oben nach einem Stich
 
 **Neu hier?** ☰ › „✓ Erste Schritte“ führt Schritt für Schritt durch das Einrichten (Ausgang, Lampen, Gruppen, Raum, Szenen, Speichern, PIN) und zeigt, was schon erledigt ist.
 
-**Zum Ausprobieren:** ☰ › „🎁 Beispielprojekt laden“ (als Admin) – „Unsere Kirche“, „Kirche mit Moving Heads“ oder „Bühne“ mit fertigen Lampen, Szenen und Lauflichtern. Ersetzt das laufende Projekt.
+**Zum Ausprobieren:** ☰ › **Projekte …** › „🎁 Beispielprojekt laden“ (als Admin) – „Unsere Kirche“, „Kirche mit Moving Heads“ oder „Bühne“ mit fertigen Lampen, Szenen und Lauflichtern. Ersetzt das laufende Projekt.
 
 ## Bedienen (ab Bediener)
 
@@ -75,7 +75,7 @@ ziehen, darunter die Helligkeit) und **Regler** (Rot, Grün, Blau einzeln, auch 
 ### Kiosk am Bildschirm des Pi
 
 Der kleine Bildschirm am Pi zeigt im Vollbild nur Kacheln, Master, Blackout und Alles aus – ohne Bühne, Bearbeiten und Menü.
-Welche Layouts: Layout wählen, dann ☰ › **„🖥 Für den Kiosk freigeben“**. Sind mehrere freigegeben, schaltet man am Kiosk oben um.
+Welche Layouts: Layout wählen, dann ☰ › **„🖥 Kiosk …“** › Haken **„Dieses Layout auch am Bildschirm des Pi zeigen“**. Sind mehrere freigegeben, schaltet man am Kiosk oben um.
 Einschalten am Pi: `lightdeck kiosk an` (siehe [Anleitung Raspberry Pi](RASPBERRY-PI.md)).
 
 ### Raumbild oben: Höhe und ein/aus
@@ -294,10 +294,12 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
 
 ## Speichern und Start-Projekt
 
-☰ → **Projekte …** → Namen eingeben → **Speichern unter**. Danach genügt ☰ → **Projekt speichern**. Die vorige Fassung bleibt jeweils als
+☰ → **Projekte …** → Namen eingeben → **Speichern unter**. Danach genügt ☰ → **💾 Speichern**. Die vorige Fassung bleibt jeweils als
 Version erhalten (bis zu 20). Mit **als Start-Projekt** wird das Projekt beim Hochfahren automatisch geladen.
 
 **Ausdrucken:** ☰ › „🖨 Drucken / PDF“ öffnet eine Druckansicht mit Patchliste, Gruppen und Abläufen samt Notizen. Im Druckdialog des Browsers lässt sie sich auch „Als PDF speichern“.
+
+**Aus anderem Projekt übernehmen (Techniker):** ☰ › Projekte › „⊕ Aus anderem Projekt übernehmen …“ holt Teile einer anderen Projektdatei (.qxw, z. B. „⬇ Als .qxw herunterladen“ von einem anderen Gerät) ins laufende Projekt, ohne es zu ersetzen. Datei hineinziehen oder auswählen, dann Lampen, Gruppen, Funktionen und Paletten anhaken. Was eine Funktion braucht (Unterfunktionen, Lampen, Gruppen, Paletten), wird automatisch mit angehakt („wird gebraucht“). Neue Lampen bekommen freie DMX-Adressen (wenn möglich die alten), doppelte Namen den Zusatz „(2)“. Mit „Gleiche Lampen weiterbenutzen“ zeigen übernommene Szenen auf vorhandene Lampen mit gleichem Namen, Typ und Modus, statt sie doppelt anzulegen. Eigene Gerätetypen aus der Datei kommen in die Bibliothek. Nicht übernommen werden Kanalgruppen, Layouts und Raum-Positionen. ☰ › Rückgängig nimmt alles in einem Schritt zurück.
 
 **Sicherung:** ☰ › Projekte › „⬇ Sicherung des Geräts“ lädt alle Projekte, das Start-Projekt, eigene Gerätedefinitionen und Einstellungen in eine Datei. Auf einem neuen Pi mit „⬆ Sicherung einspielen“ zurückholen. Passwörter und PINs sind nicht enthalten – die danach neu setzen.
 
@@ -373,7 +375,7 @@ Einrichten → **DMX & Eingänge**: je Universe einen Ausgang wählen, z. B. den
 
 ## Eine Show aus dem DMX Simulator übernehmen
 
-Im DMX Simulator „Show speichern“ (Datei `dmx-show.json`). In LightDeck Console als Admin: ☰ → **Show aus dem DMX Simulator importieren …**.
+Im DMX Simulator „Show speichern“ (Datei `dmx-show.json`). In LightDeck Console als Admin: ☰ → **Projekte …** → **Show aus dem DMX Simulator importieren …**.
 Lampen, Szenen, Lauflichter, Raum und Layouts werden übernommen. Eigene Lampentypen aus dem Simulator werden als Gerätedefinitionen angelegt.
 
 ## Die bekannte QLC+-Oberfläche

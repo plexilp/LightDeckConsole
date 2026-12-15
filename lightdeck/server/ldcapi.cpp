@@ -525,7 +525,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.releaseAll", Operator }, { "engine.releaseFixture", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator }, { "engine.grandMaster.mode", Technician },
         { "universe.list", Guest }, { "universe.values", Guest },
         { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
-        { "project.import", Admin }, { "project.files.list", Technician }, { "project.versions.list", Technician },
+        { "project.import", Admin }, { "project.merge.preview", Technician }, { "project.merge", Technician }, { "project.files.list", Technician }, { "project.versions.list", Technician },
         { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin }, { "project.startup.set", Technician },
         { "palette.list", Guest }, { "palette.values", Operator }, { "palette.create", Technician }, { "palette.update", Technician }, { "palette.delete", Technician },
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
@@ -553,7 +553,7 @@ QStringList LdcApi::methodNames() const
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture", "sequence.fixtures.add",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.releaseAll", "engine.releaseFixture", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
-                        "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import",
+                        "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import", "project.merge.preview", "project.merge",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set", "project.startup.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
@@ -594,6 +594,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return functionUsage(params, errCode, errMsg);
     if (method == "library.definition.merge")
         return mergeUploadedDef(params, errCode, errMsg);
+    if (method == "project.merge.preview" || method == "project.merge")
+        return dispatchMerge(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_merge.cpp
     if (method == "system.log")
     {
         // Neustart möglich, wenn ein Dienst (systemd/Docker) das Programm danach wieder startet
@@ -1252,32 +1254,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         if (!xml.contains("<Workspace"))
             return invalid("\"xml\" ist kein QLC+-Projekt (Workspace fehlt)");
         // eigene Gerätedefinitionen aus dem Abschnitt <LightDeckFixtureDefs> (von project.export) zuerst in die Bibliothek –
-        // sonst würden die Lampen beim Laden zu „Generic“. Vorhandene Definitionen gleichen Namens bleiben unverändert.
+        // sonst würden die Lampen beim Laden zu „Generic“ (ldcapi_merge.cpp)
         QJsonArray installed;
-        QHash<QString, QString> embedded;   // „Hersteller\nModell“ → Definition aus der Datei
-        const int b0 = xml.indexOf("<LightDeckFixtureDefs"), b1 = xml.indexOf("</LightDeckFixtureDefs>");
-        if (b0 >= 0 && b1 > b0)
-        {
-            QXmlStreamReader r(xml.mid(b0, b1 - b0 + 23));
-            QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
-            static const QRegularExpression nameRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\.qxf$");
-            while (!r.atEnd())
-            {
-                if (r.readNext() != QXmlStreamReader::StartElement || r.name() != QLatin1String("Definition"))
-                    continue;
-                const QString file = r.attributes().value("File").toString();
-                const QString manu = r.attributes().value("Manufacturer").toString(), model = r.attributes().value("Model").toString();
-                const QString data = QString::fromUtf8(QByteArray::fromBase64(r.readElementText().toLatin1()));
-                if (!nameRx.match(file).hasMatch() || file.contains("..") || !data.contains("<FixtureDefinition") || data.size() > 1024 * 1024)
-                    continue;
-                embedded.insert(manu + "\n" + model, data);
-                if (cache->fixtureDef(manu, model) != nullptr)
-                    continue;
-                if (cache->storeFixtureDef(file, data))
-                    installed.append(manu + " " + model);
-            }
-            xml.remove(b0, b1 - b0 + 23);
-        }
+        const QHash<QString, QString> embedded = embeddedFixtureDefs(xml, &installed);
         // Gerätetyp schon da, Modus anders benannt (z. B. „8 Kanal“/„8 Kanäle“): gleichwertigen Modus nehmen statt „Generic“
         const QJsonArray modeNotes = fixImportModes(xml, embedded);
         emit requestProjectLoad(xml);

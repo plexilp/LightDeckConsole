@@ -189,6 +189,9 @@ private:
     QJsonArray fixImportModes(QByteArray &xml, const QHash<QString, QString> &embedded);   ///< Hochladen: gleichwertige Modi zuordnen
     bool addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName, const QString &newName = QString());
     QString installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model, const QString &suffix = QStringLiteral("aus Projekt"));
+    /** Projekt zusammenführen: Teile einer anderen .qxw übernehmen – ldcapi_merge.cpp */
+    QJsonValue dispatchMerge(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QHash<QString, QString> embeddedFixtureDefs(QByteArray &xml, QJsonArray *installed);   ///< <LightDeckFixtureDefs> lesen/installieren
     QJsonValue mergeUploadedDef(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< hochgeladene .qxf: neu anlegen oder fehlende Modi ergänzen
     QHash<QString, QString> m_defUndo;   ///< „Hersteller\nModell“ → XML vor der letzten Änderung (library.definition.undo)
     struct ReplaceUndo

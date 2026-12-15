@@ -1991,6 +1991,110 @@ await step('Projekt herunterladen/hochladen: eigene Geräte kommen mit (sonst w�
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
 
+await step('Projekt zusammenführen: Vorschau, Abhängigkeiten, neue IDs/Adressen, Namen, gleiche Lampen, Rückgängig, eigene Gerätetypen', async () => {
+  // Quelle bauen: Testprojekt + Spot + Gruppe + Palette + Chaser, dann exportieren
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+  const spot = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Spot', universe: 1, address: 10, channels: 2 })).result.fixtures[0];
+  const grp = (await a.call('group.create', { name: 'Alle', fixtures: [0, spot.id] })).result;
+  const pal = (await a.call('palette.create', { type: 'Color', name: 'Warm', values: ['#ff8000'] })).result;
+  const gruen = (await a.call('scene.create', { name: 'Spot hell', values: [{ fixture: spot.id, channel: 0, value: 200 }] })).result;
+  const lauf = (await a.call('chaser.create', { name: 'Lauf', steps: [{ function: 0, hold: 1000 }, { function: gruen.id, hold: 1000 }] })).result;
+  await a.call('scene.create', { name: 'Nicht gewählt', values: [{ fixture: 0, channel: 2, value: 9 }] });
+  const koll = (await a.call('collection.create', { name: 'Koll', functions: [gruen.id, lauf.id] })).result;
+  const skript = (await a.call('script.create', { name: 'Skript', text: `Engine.startFunction(${gruen.id});\nEngine.setFixture(${spot.id}, 0, 100);` })).result;
+  const seq = (await a.call('sequence.create', { name: 'Seq', fixtures: [spot.id] })).result;
+  await a.call('chaser.steps.set', { id: seq.id, steps: [{ values: [[spot.id, 0, 77], [spot.id, 1, 0]] }] });
+  const src = (await a.call('project.export')).result.xml;
+
+  // Ziel: das kleine Testprojekt (Lampe auf DMX 1–3, Szenen „Rot“/„Blau“)
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+  assert.strictEqual((await a.call('project.merge.preview', { xml: 'kein projekt' })).error.code, 'invalid');
+  const g = client(); await g.open;
+  assert.strictEqual((await g.call('project.merge.preview', { xml: src })).error.code, 'forbidden', 'Gast darf nicht');
+  g.ws.close();
+  const pv = (await a.call('project.merge.preview', { xml: src })).result;
+  assert.deepStrictEqual(pv.fixtures.map((f) => [f.id, f.name, f.universe, f.address, f.channels, f.known]), [[0, 'Lampe', 1, 1, 3, true], [spot.id, 'Spot', 1, 10, 2, true]]);
+  assert.strictEqual(pv.fixtures[0].match, 0, 'gleiche Lampe im Ziel erkannt');
+  assert.deepStrictEqual(pv.groups.map((x) => [x.name, x.fixtures]), [['Alle', [0, spot.id]]]);
+  assert.deepStrictEqual(pv.palettes.map((x) => [x.name, x.type]), [['Warm', 'Color']]);
+  const pl = pv.functions.find((f) => f.id === lauf.id);
+  assert.deepStrictEqual([pl.type, pl.uses], ['Chaser', [0, gruen.id]], JSON.stringify(pl));
+  assert.deepStrictEqual(pv.functions.find((f) => f.id === gruen.id).fixtures, [spot.id]);
+  assert.strictEqual((await a.call('project.info')).result.functions, 2, 'Vorschau ändert nichts');
+
+  // nur den Chaser wählen → Szenen und Lampen kommen automatisch mit
+  assert.strictEqual((await a.call('project.merge', { xml: src })).error.code, 'invalid', 'nichts gewählt');
+  const m = (await a.call('project.merge', { xml: src, functions: [lauf.id] })).result;
+  assert.deepStrictEqual(m.autoAdded.functions.sort(), [0, gruen.id].sort(), JSON.stringify(m.autoAdded));
+  assert.deepStrictEqual(m.autoAdded.fixtures.sort(), [0, spot.id].sort());
+  assert.ok(m.notes.some((n) => /automatisch mit übernommen/.test(n)), JSON.stringify(m.notes));
+  const fxl = (await a.call('fixture.list')).result;
+  assert.strictEqual(fxl.length, 3);
+  // keine Überschneidung der Adressen
+  const used = new Set();
+  for (const f of fxl) for (let c = 0; c < f.channels; c++) { const k = f.universe * 1000 + f.address + c; assert.ok(!used.has(k), 'Adresse doppelt: ' + f.name); used.add(k); }
+  const lampe2 = m.fixtures.find((x) => x.from === 0);
+  assert.ok(lampe2.to !== 0 && lampe2.name === 'Lampe (2)' && !lampe2.reused, JSON.stringify(lampe2));
+  assert.strictEqual(m.fixtures.find((x) => x.from === spot.id).address, 10, 'freie alte Adresse bleibt');
+  const rot2 = m.functions.find((x) => x.from === 0), spot2 = m.functions.find((x) => x.from === gruen.id), lauf2 = m.functions.find((x) => x.from === lauf.id);
+  assert.strictEqual(rot2.name, 'Rot (2)', 'Name doppelt → (2)');
+  assert.ok(rot2.to !== 0 && spot2 && lauf2.name === 'Lauf');
+  const rotScene = (await a.call('scene.get', { id: rot2.to })).result;
+  assert.deepStrictEqual([...new Set(rotScene.values.map((v) => v.fixture))], [lampe2.to], 'Szene zeigt auf die neue Lampe');
+  assert.deepStrictEqual(rotScene.values.map((v) => v.value), [255, 0, 0]);
+  assert.deepStrictEqual((await a.call('cue.get', { id: lauf2.to })).result.steps.map((s) => s.function), [rot2.to, spot2.to], 'Chaser-Schritte auf neue Szenen');
+  assert.strictEqual((await a.call('function.list')).result.length, 5, 'nicht gewählte Szene fehlt');
+
+  // Gruppe + Palette, gleiche Lampen weiterbenutzen; danach rückgängig
+  const m2 = (await a.call('project.merge', { xml: src, groups: [grp.id], palettes: [pal.id], matchExisting: true })).result;
+  assert.ok(m2.fixtures.every((x) => x.reused), JSON.stringify(m2.fixtures));
+  assert.deepStrictEqual(m2.fixtures.map((x) => [x.from, x.to]).sort(), [[0, 0], [spot.id, m.fixtures.find((x) => x.from === spot.id).to]].sort());
+  const g2 = (await a.call('group.list')).result.find((x) => x.id === m2.groups[0].to);
+  assert.ok(g2 && g2.name === 'Alle' && g2.fixtures.length === 2, JSON.stringify(g2));
+  assert.ok((await a.call('palette.list')).result.some((p) => p.name === 'Warm'));
+  assert.strictEqual((await a.call('fixture.list')).result.length, 3, 'keine neuen Lampen');
+  await a.call('project.undo'); await sleep(400);
+  assert.ok(!(await a.call('group.list')).result.some((x) => x.name === 'Alle'), 'Gruppe rückgängig');
+  assert.ok(!(await a.call('palette.list')).result.some((p) => p.name === 'Warm'), 'Palette rückgängig');
+  await a.call('project.undo'); await sleep(400);
+  assert.strictEqual((await a.call('fixture.list')).result.length, 1, 'erstes Zusammenführen rückgängig (Lampen)');
+  assert.strictEqual((await a.call('function.list')).result.length, 2, 'erstes Zusammenführen rückgängig (Funktionen)');
+
+  // Sammlung, Skript (JavaScript mit IDs) und Sequenz (Werte je Schritt, Szene dahinter)
+  const m4 = (await a.call('project.merge', { xml: src, functions: [koll.id, skript.id, seq.id] })).result;
+  const to = (id) => m4.functions.find((x) => x.from === id).to;
+  const spotTo = m4.fixtures.find((x) => x.from === spot.id).to;
+  assert.deepStrictEqual((await a.call('collection.get', { id: to(koll.id) })).result.functions, [to(gruen.id), to(lauf.id)]);
+  assert.strictEqual((await a.call('script.get', { id: to(skript.id) })).result.text.trimEnd(), `Engine.startFunction(${to(gruen.id)});\nEngine.setFixture(${spotTo}, 0, 100);`);
+  const seq2 = (await a.call('cue.get', { id: to(seq.id) })).result;
+  assert.deepStrictEqual(seq2.steps[0].values, [[spotTo, 0, 77], [spotTo, 1, 0]], JSON.stringify(seq2.steps));
+  assert.ok(m4.functions.some((x) => x.from === seq.scene), 'Szene hinter der Sequenz mitgenommen');
+  await a.call('project.undo'); await sleep(400);
+
+  // eigener Gerätetyp in der Datei (project.export mit definitions): fehlt hier → wird installiert, Lampe ist kein Generic
+  const def = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator><Name>LightDeck Console</Name><Version>1</Version><Author>Test</Author></Creator>
+ <Manufacturer>LdcTest</Manufacturer><Model>Merge Par</Model><Type>Color Changer</Type>
+ <Channel Name="Rot" Preset="IntensityRed"/><Channel Name="Grün" Preset="IntensityGreen"/>
+ <Mode Name="2 Kanal"><Channel Number="0">Rot</Channel><Channel Number="1">Grün</Channel></Mode>
+</FixtureDefinition>
+`;
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Merge-Par.qxf', xml: def })).result.stored);
+  const mp = (await a.call('fixture.add', { manufacturer: 'LdcTest', model: 'Merge Par', mode: '2 Kanal', name: 'Merge-Par', universe: 1, address: 100 })).result.fixtures[0];
+  const ex = (await a.call('project.export', { definitions: true })).result.xml;
+  await a.call('fixture.remove', { id: mp.id });
+  assert.ok((await a.call('library.definition.delete', { manufacturer: 'LdcTest', model: 'Merge Par' })).result.deleted);
+  const pv2 = (await a.call('project.merge.preview', { xml: ex })).result.fixtures.find((f) => f.name === 'Merge-Par');
+  assert.ok(pv2.known && pv2.embedded && pv2.model === 'Merge Par', JSON.stringify(pv2));
+  const m3 = (await a.call('project.merge', { xml: ex, fixtures: [pv2.id] })).result;
+  assert.deepStrictEqual(m3.installedDefinitions, ['LdcTest Merge Par']);
+  const back = (await a.call('fixture.list')).result.find((f) => f.id === m3.fixtures[0].to);
+  assert.deepStrictEqual([back.manufacturer, back.model, back.mode, back.name], ['LdcTest', 'Merge Par', '2 Kanal', 'Merge-Par']);
+  await a.call('project.import', { xml: qxw }); await sleep(1500);
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;

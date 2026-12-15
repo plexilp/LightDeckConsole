@@ -1,0 +1,797 @@
+/*
+  LightDeck Console – Fork von Q Light Controller Plus (QLC+)
+  ldcapi_merge.cpp – Projekt zusammenführen (project.merge.preview, project.merge)
+
+  Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
+  Licensed under the Apache License, Version 2.0 (the "License");
+  you may not use this file except in compliance with the License.
+  You may obtain a copy of the License at
+
+      http://www.apache.org/licenses/LICENSE-2.0.txt
+
+  Unless required by applicable law or agreed to in writing, software
+  distributed under the License is distributed on an "AS IS" BASIS,
+  WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+  See the License for the specific language governing permissions and
+  limitations under the License.
+*/
+
+// Lampen, Gruppen, Paletten und Funktionen aus einer anderen Projektdatei (.qxw) ins aktuelle Projekt übernehmen, statt es zu
+// ersetzen (project.import). Vorbild ist der ImportManager der QLC+-Oberfläche (qmlui/importmanager.cpp), der an QML hängt;
+// hier dieselbe Idee ohne Oberfläche und mit ein paar Korrekturen:
+//  - die Datei wird in ein eigenes, vorübergehendes Doc geladen (gemeinsame Gerätebibliothek),
+//  - was eine gewählte Funktion braucht (Unterfunktionen, Lampen, Gruppen, Paletten), wird automatisch mitgenommen und gemeldet,
+//  - Lampen werden neu angelegt (freie Adressen, möglichst die alten), auf Wunsch ("matchExisting") werden gleiche Lampen
+//    (gleicher Name, Typ und Modus) im aktuellen Projekt weiterbenutzt,
+//  - alle Verweise werden auf die neuen IDs umgeschrieben (Szenen, Chaser-Schritte, Sequenzen, Sammlungen, EFX, Matrix,
+//    Shows, Skripte); gleiche Namen bekommen „ (2)“ usw.,
+//  - alles ist ein einziger Rückgängig-Schritt (project.undo).
+// Nicht übernommen: Kanalgruppen in Szenen, LightDeck-Zusätze (Layouts, Raum) und die 3D-Positionen.
+
+#include <QXmlStreamReader>
+#include <QXmlStreamWriter>
+#include <QRegularExpression>
+#include <QJsonArray>
+#include <QJsonObject>
+#include <QBuffer>
+#include <QSet>
+#include <memory>
+#include <algorithm>
+#include <functional>
+
+#include "ldcapi.h"
+#include "doc.h"
+#include "fixture.h"
+#include "fixturegroup.h"
+#include "fixtureutils.h"
+#include "grouphead.h"
+#include "qlcfile.h"
+#include "qlcpalette.h"
+#include "qlcfixturedef.h"
+#include "qlcfixturemode.h"
+#include "qlcfixturedefcache.h"
+#include "rgbscriptscache.h"
+#include "inputoutputmap.h"
+#include "scene.h"
+#include "chaser.h"
+#include "chaserstep.h"
+#include "sequence.h"
+#include "collection.h"
+#include "efx.h"
+#include "efxfixture.h"
+#include "rgbmatrix.h"
+#include "script.h"
+#include "show.h"
+#include "track.h"
+#include "showfunction.h"
+#include "tardis.h"
+
+namespace
+{
+const QString kWorkspace = QStringLiteral("Workspace");   // wie KXMLQLCWorkspace (qmlui/app.h)
+
+/** Die hochgeladene Datei in einem eigenen Doc (teilt sich die Gerätebibliothek mit dem Projekt, wie der ImportManager) */
+class MergeSource
+{
+public:
+    explicit MergeSource(Doc *target)
+    {
+        doc = new Doc(nullptr);
+        delete doc->fixtureDefCache();
+        doc->setFixtureDefinitionCache(target->fixtureDefCache());
+        doc->setWorkspacePath(target->workspacePath());
+        doc->rgbScriptsCache()->load(RGBScriptsCache::systemScriptsDirectory());
+        doc->rgbScriptsCache()->load(RGBScriptsCache::userScriptsDirectory());
+    }
+    ~MergeSource()
+    {
+        doc->setFixtureDefinitionCache(nullptr);   // gehört dem Projekt
+        delete doc;
+    }
+    bool load(const QByteArray &xml)
+    {
+        QXmlStreamReader r(xml);
+        if (!r.readNextStartElement() || r.name() != kWorkspace)
+            return false;
+        bool engine = false;
+        while (r.readNextStartElement())
+        {
+            if (r.name() == KXMLQLCEngine)
+                engine = doc->loadXML(r, false);
+            else
+                r.skipCurrentElement();
+        }
+        return engine && !r.hasError();
+    }
+    Doc *doc = nullptr;
+};
+
+struct Deps
+{
+    QList<quint32> functions, fixtures, groups, palettes;
+};
+
+void addOnce(QList<quint32> &list, quint32 id)
+{
+    if (!list.contains(id))
+        list.append(id);
+}
+
+const QRegularExpression &scriptFunctionRx()
+{
+    // QLC+ 5: Engine.startFunction(12) (JavaScript), QLC+ 4: startfunction:12 – nur feste Zahlen, keine Variablen
+    static const QRegularExpression rx("\\b(startfunction|stopfunction|isfunctionrunning|getfunctionattribute|setfunctionattribute|"
+                                       "waitfunctionstart|waitfunctionstop)(\\s*[:(]\\s*)(\\d+)", QRegularExpression::CaseInsensitiveOption);
+    return rx;
+}
+
+const QRegularExpression &scriptFixtureRx()
+{
+    static const QRegularExpression rx("\\b(setfixture)(\\s*[:(]\\s*)(\\d+)", QRegularExpression::CaseInsensitiveOption);
+    return rx;
+}
+
+/** Was eine Funktion aus der Quelle braucht (nur direkte Verweise, die es in der Quelle gibt) */
+Deps dependencies(Doc *src, const Function *f)
+{
+    Deps d;
+    switch (f->type())
+    {
+        case Function::SceneType:
+        {
+            const Scene *s = qobject_cast<const Scene *>(f);
+            for (quint32 id : s->fixtures())
+                addOnce(d.fixtures, id);
+            for (const SceneValue &v : s->values())
+                addOnce(d.fixtures, v.fxi);
+            for (quint32 id : s->fixtureGroups())
+                addOnce(d.groups, id);
+            for (quint32 id : s->palettes())
+                addOnce(d.palettes, id);
+        }
+        break;
+        case Function::ChaserType:
+        case Function::SequenceType:
+        {
+            const Chaser *c = qobject_cast<const Chaser *>(f);
+            for (const ChaserStep &st : c->steps())
+            {
+                addOnce(d.functions, st.fid);
+                for (const SceneValue &v : st.values)
+                    addOnce(d.fixtures, v.fxi);
+            }
+            if (const Sequence *sq = qobject_cast<const Sequence *>(f))
+                addOnce(d.functions, sq->boundSceneID());
+        }
+        break;
+        case Function::CollectionType:
+        case Function::EFXType:
+        {
+            for (quint32 id : f->components())
+                addOnce(f->type() == Function::EFXType ? d.fixtures : d.functions, id);
+        }
+        break;
+        case Function::RGBMatrixType:
+            addOnce(d.groups, qobject_cast<const RGBMatrix *>(f)->fixtureGroup());
+        break;
+        case Function::ShowType:
+        {
+            for (const Track *t : qobject_cast<const Show *>(f)->tracks())
+            {
+                addOnce(d.functions, t->getSceneID());
+                for (const ShowFunction *sf : t->showFunctions())
+                    addOnce(d.functions, sf->functionID());
+            }
+        }
+        break;
+        case Function::ScriptType:
+        {
+            const QString text = qobject_cast<const Script *>(f)->data();
+            for (auto it = scriptFunctionRx().globalMatch(text); it.hasNext();)
+                addOnce(d.functions, it.next().captured(3).toUInt());
+            for (auto it = scriptFixtureRx().globalMatch(text); it.hasNext();)
+                addOnce(d.fixtures, it.next().captured(3).toUInt());
+        }
+        break;
+        default:   // Audio, Video: keine Verweise
+        break;
+    }
+    // nur Verweise, die es in der Datei wirklich gibt (kaputte Verweise fallen weg)
+    auto keep = [](QList<quint32> &list, const std::function<bool(quint32)> &ok) {
+        list.erase(std::remove_if(list.begin(), list.end(), [&](quint32 id) { return !ok(id); }), list.end());
+    };
+    keep(d.functions, [&](quint32 id) { return id != f->id() && src->function(id) != nullptr; });
+    keep(d.fixtures, [&](quint32 id) { return src->fixture(id) != nullptr; });
+    keep(d.groups, [&](quint32 id) { return src->fixtureGroup(id) != nullptr; });
+    keep(d.palettes, [&](quint32 id) { return src->palette(id) != nullptr; });
+    return d;
+}
+
+QString uniqueName(const QString &name, const QSet<QString> &taken)
+{
+    if (!taken.contains(name))
+        return name;
+    for (int n = 2;; n++)
+    {
+        const QString candidate = QString("%1 (%2)").arg(name).arg(n);
+        if (!taken.contains(candidate))
+            return candidate;
+    }
+}
+
+/** Grunddaten der Lampen direkt aus der Datei (Hersteller/Modell/Modus wie gespeichert, auch wenn der Typ hier fehlt) */
+QHash<quint32, QJsonObject> rawFixtures(const QByteArray &xml)
+{
+    QHash<quint32, QJsonObject> out;
+    QXmlStreamReader r(xml);
+    if (!r.readNextStartElement() || r.name() != kWorkspace)
+        return out;
+    while (r.readNextStartElement())
+    {
+        if (r.name() != KXMLQLCEngine)
+        {
+            r.skipCurrentElement();
+            continue;
+        }
+        while (r.readNextStartElement())
+        {
+            if (r.name() != KXMLFixture)
+            {
+                r.skipCurrentElement();
+                continue;
+            }
+            QJsonObject o;
+            quint32 id = Fixture::invalidId();
+            while (r.readNextStartElement())
+            {
+                const QString tag = r.name().toString(), text = r.readElementText();
+                if (tag == KXMLFixtureID)
+                    id = text.toUInt();
+                else if (tag == KXMLQLCFixtureDefManufacturer)
+                    o.insert("manufacturer", text);
+                else if (tag == KXMLQLCFixtureDefModel)
+                    o.insert("model", text);
+                else if (tag == KXMLQLCFixtureMode)
+                    o.insert("mode", text);
+            }
+            if (id != Fixture::invalidId())
+                out.insert(id, o);
+        }
+    }
+    return out;
+}
+
+QList<quint32> idList(const QJsonValue &v)
+{
+    QList<quint32> out;
+    for (const QJsonValue &x : v.toArray())
+        if (x.isDouble() && x.toInteger(-1) >= 0)
+            addOnce(out, quint32(x.toInteger()));
+    return out;
+}
+
+QJsonArray toJson(const QList<quint32> &ids)
+{
+    QJsonArray a;
+    for (quint32 id : ids)
+        a.append(qint64(id));
+    return a;
+}
+} // namespace
+
+/*********************************************************************
+ * Eigene Gerätedefinitionen aus der Datei (Abschnitt <LightDeckFixtureDefs> von project.export)
+ *********************************************************************/
+
+QHash<QString, QString> LdcApi::embeddedFixtureDefs(QByteArray &xml, QJsonArray *installed)
+{
+    // installed == nullptr: nur lesen (Vorschau), sonst fehlende Definitionen in die Bibliothek; der Abschnitt wird entfernt.
+    // Vorhandene Definitionen gleichen Namens bleiben unverändert.
+    QHash<QString, QString> embedded;   // „Hersteller\nModell“ → Definition aus der Datei
+    const int b0 = xml.indexOf("<LightDeckFixtureDefs"), b1 = xml.indexOf("</LightDeckFixtureDefs>");
+    if (b0 < 0 || b1 <= b0)
+        return embedded;
+    QXmlStreamReader r(xml.mid(b0, b1 - b0 + 23));
+    QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+    static const QRegularExpression nameRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\.qxf$");
+    while (!r.atEnd())
+    {
+        if (r.readNext() != QXmlStreamReader::StartElement || r.name() != QLatin1String("Definition"))
+            continue;
+        const QString file = r.attributes().value("File").toString();
+        const QString manu = r.attributes().value("Manufacturer").toString(), model = r.attributes().value("Model").toString();
+        const QString data = QString::fromUtf8(QByteArray::fromBase64(r.readElementText().toLatin1()));
+        if (!nameRx.match(file).hasMatch() || file.contains("..") || !data.contains("<FixtureDefinition") || data.size() > 1024 * 1024)
+            continue;
+        embedded.insert(manu + "\n" + model, data);
+        if (installed == nullptr || cache->fixtureDef(manu, model) != nullptr)
+            continue;
+        if (cache->storeFixtureDef(file, data))
+            installed->append(manu + " " + model);
+    }
+    xml.remove(b0, b1 - b0 + 23);
+    return embedded;
+}
+
+/*********************************************************************
+ * project.merge.preview / project.merge
+ *********************************************************************/
+
+QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    QByteArray xml = params.value("xml").toString().toUtf8();
+    if (!xml.contains("<Workspace"))
+        return fail("invalid", "\"xml\" ist kein QLC+-Projekt (Workspace fehlt)");
+    if (xml.size() > 64 * 1024 * 1024)
+        return fail("invalid", "Die Projektdatei ist zu groß");
+
+    const bool preview = method == "project.merge.preview";
+    QJsonArray installed, modeNotes;
+    const QHash<QString, QString> embedded = embeddedFixtureDefs(xml, preview ? nullptr : &installed);
+    // Lampen so lesen, wie sie in der Datei stehen (vor der Modus-Zuordnung)
+    const QHash<quint32, QJsonObject> raw = rawFixtures(xml);
+    if (!preview)
+        modeNotes = fixImportModes(xml, embedded);
+
+    MergeSource source(m_doc);
+    if (!source.load(xml))
+        return fail("invalid", "Die Projektdatei konnte nicht gelesen werden");
+    Doc *src = source.doc;
+    QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+    const bool matchExisting = params.value("matchExisting").toBool(false);
+
+    // gleiche Lampe im aktuellen Projekt: gleicher Name, Hersteller, Modell und Modus
+    auto existingMatch = [&](const Fixture *fx) -> Fixture * {
+        const QLCFixtureDef *d = fx->fixtureDef();
+        const QLCFixtureMode *m = fx->fixtureMode();
+        for (Fixture *o : m_doc->fixtures())
+        {
+            const QLCFixtureDef *od = o->fixtureDef();
+            const QLCFixtureMode *om = o->fixtureMode();
+            if (o->name() == fx->name() && d && od && m && om && d->manufacturer() == od->manufacturer()
+                && d->model() == od->model() && m->name() == om->name() && o->channels() == fx->channels())
+                return o;
+        }
+        return nullptr;
+    };
+
+    if (preview)
+    {
+        QJsonArray fixtures, groups, functions, palettes;
+        QList<Fixture *> fxs = src->fixtures();
+        std::sort(fxs.begin(), fxs.end(), [](const Fixture *a, const Fixture *b) { return a->id() < b->id(); });
+        for (const Fixture *fx : fxs)
+        {
+            QJsonObject o = raw.value(fx->id());
+            const QString manu = o.value("manufacturer").toString(), model = o.value("model").toString();
+            const bool generic = model == KXMLFixtureGeneric || model == KXMLFixtureRGBPanel;
+            const Fixture *match = existingMatch(fx);
+            o.insert("id", qint64(fx->id()));
+            o.insert("name", fx->name());
+            o.insert("universe", qint64(fx->universe()) + 1);
+            o.insert("address", qint64(fx->address()) + 1);
+            o.insert("channels", qint64(fx->channels()));
+            // known: Gerätetyp ist in der Bibliothek oder in der Datei enthalten (sonst wird die Lampe zu „Generic“)
+            o.insert("known", generic || cache->fixtureDef(manu, model) != nullptr || embedded.contains(manu + "\n" + model));
+            o.insert("embedded", embedded.contains(manu + "\n" + model));
+            o.insert("match", match ? QJsonValue(qint64(match->id())) : QJsonValue());
+            fixtures.append(o);
+        }
+        for (const FixtureGroup *g : src->fixtureGroups())
+            groups.append(QJsonObject{ { "id", qint64(g->id()) }, { "name", g->name() }, { "fixtures", toJson(g->fixtureList()) } });
+        for (const QLCPalette *p : src->palettes())
+            palettes.append(QJsonObject{ { "id", qint64(p->id()) }, { "name", p->name() }, { "type", QLCPalette::typeToString(p->type()) } });
+        QList<Function *> fns = src->functions();
+        std::sort(fns.begin(), fns.end(), [](const Function *a, const Function *b) { return a->id() < b->id(); });
+        for (const Function *f : fns)
+        {
+            const Deps d = dependencies(src, f);
+            QList<quint32> fx = d.fixtures;
+            for (quint32 gid : d.groups)
+                for (quint32 id : src->fixtureGroup(gid)->fixtureList())
+                    addOnce(fx, id);
+            functions.append(QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "type", f->typeString() },
+                                          { "path", f->path(true) }, { "visible", f->isVisible() },
+                                          { "uses", toJson(d.functions) }, { "fixtures", toJson(fx) },
+                                          { "groups", toJson(d.groups) }, { "palettes", toJson(d.palettes) } });
+        }
+        return QJsonObject{ { "fixtures", fixtures }, { "groups", groups }, { "functions", functions }, { "palettes", palettes } };
+    }
+
+    // --- Auswahl vervollständigen: alles, was gewählte Funktionen und Gruppen brauchen
+    QJsonArray notes;
+    QList<quint32> wantFx, wantGroups, wantPal, wantFn;
+    const QList<quint32> reqFx = idList(params.value("fixtures")), reqGroups = idList(params.value("groups")),
+                         reqPal = idList(params.value("palettes")), reqFn = idList(params.value("functions"));
+    int unknown = 0;
+    for (quint32 id : reqFx)
+        src->fixture(id) ? addOnce(wantFx, id) : void(++unknown);
+    for (quint32 id : reqGroups)
+        src->fixtureGroup(id) ? addOnce(wantGroups, id) : void(++unknown);
+    for (quint32 id : reqPal)
+        src->palette(id) ? addOnce(wantPal, id) : void(++unknown);
+    for (quint32 id : reqFn)
+        src->function(id) ? addOnce(wantFn, id) : void(++unknown);
+    if (unknown)
+        notes.append(QString("%1 gewählte Einträge gibt es in der Datei nicht").arg(unknown));
+    for (int i = 0; i < wantFn.size(); i++)   // wächst beim Durchlaufen
+    {
+        const Deps d = dependencies(src, src->function(wantFn.at(i)));
+        for (quint32 id : d.functions)
+            addOnce(wantFn, id);
+        for (quint32 id : d.fixtures)
+            addOnce(wantFx, id);
+        for (quint32 id : d.groups)
+            addOnce(wantGroups, id);
+        for (quint32 id : d.palettes)
+            addOnce(wantPal, id);
+    }
+    for (quint32 gid : wantGroups)
+        for (quint32 id : src->fixtureGroup(gid)->fixtureList())
+            addOnce(wantFx, id);
+    if (wantFx.isEmpty() && wantGroups.isEmpty() && wantPal.isEmpty() && wantFn.isEmpty())
+        return fail("invalid", "Nichts zum Übernehmen ausgewählt");
+
+    auto extra = [](const QList<quint32> &all, const QList<quint32> &req) {
+        QList<quint32> out;
+        for (quint32 id : all)
+            if (!req.contains(id))
+                out.append(id);
+        return out;
+    };
+    const QJsonObject autoAdded{ { "fixtures", toJson(extra(wantFx, reqFx)) }, { "groups", toJson(extra(wantGroups, reqGroups)) },
+                                 { "functions", toJson(extra(wantFn, reqFn)) }, { "palettes", toJson(extra(wantPal, reqPal)) } };
+    const int autoCount = autoAdded.value("fixtures").toArray().size() + autoAdded.value("groups").toArray().size()
+                          + autoAdded.value("functions").toArray().size() + autoAdded.value("palettes").toArray().size();
+    if (autoCount)
+        notes.append(QString("%1 benötigte Einträge wurden automatisch mit übernommen").arg(autoCount));
+
+    Tardis *tardis = Tardis::instance();
+    std::unique_ptr<TardisGroup> undoStep(tardis ? new TardisGroup : nullptr);   // alles ein Rückgängig-Schritt
+
+    // --- Lampen
+    QHash<quint32, quint32> fxMap, groupMap, palMap, fnMap;
+    QJsonArray fxOut, groupOut, palOut, fnOut;
+    QSet<QString> fxNames;
+    for (const Fixture *o : m_doc->fixtures())
+        fxNames.insert(o->name());
+    std::sort(wantFx.begin(), wantFx.end());
+    int generic = 0, moved = 0;
+    for (quint32 fid : wantFx)
+    {
+        Fixture *from = src->fixture(fid);
+        if (matchExisting)
+        {
+            if (Fixture *same = existingMatch(from))
+            {
+                fxMap.insert(fid, same->id());
+                fxOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(same->id()) }, { "name", same->name() },
+                                          { "reused", true }, { "universe", qint64(same->universe()) + 1 },
+                                          { "address", qint64(same->address()) + 1 } });
+                continue;
+            }
+        }
+        // über XML kopieren: Modifikatoren, HTP/LTP, ausgeschlossene Überblendkanäle und Generic-Typen bleiben erhalten
+        QByteArray buf;
+        {
+            QXmlStreamWriter w(&buf);
+            from->saveXML(&w);
+        }
+        QXmlStreamReader r(buf);
+        r.readNextStartElement();
+        Fixture *fx = new Fixture(m_doc);
+        if (!fx->loadXML(r, m_doc, cache))
+        {
+            delete fx;
+            notes.append(QString("Lampe „%1“ konnte nicht übernommen werden").arg(from->name()));
+            continue;
+        }
+        // Gerätetyp fehlt in der Bibliothek: QLC+ hat beim Laden einen Generic-Dimmer daraus gemacht
+        const QString rawModel = raw.value(fid).value("model").toString();
+        if (rawModel != KXMLFixtureGeneric && rawModel != KXMLFixtureRGBPanel
+            && (fx->fixtureDef() == nullptr || fx->fixtureDef()->model() == KXMLFixtureGeneric))
+            generic++;
+        // freie Adresse: möglichst die alte, sonst die erste Lücke (erst im alten Universe, dann in den anderen, sonst ein neues)
+        const quint32 ch = qMax(1u, fx->channels());
+        auto freeAt = [&](quint32 uni, quint32 addr) {
+            if (addr + ch > 512)
+                return false;
+            for (quint32 i = 0; i < ch; i++)
+                if (m_doc->fixtureForAddress((uni << 9) + addr + i) != Fixture::invalidId())
+                    return false;
+            return true;
+        };
+        quint32 uni = from->universe(), addr = from->address();
+        if (!freeAt(uni, addr))
+        {
+            const quint32 count = qMax(m_doc->inputOutputMap()->universesCount(), uni + 1);
+            QList<quint32> order{ uni };
+            for (quint32 u = 0; u < count; u++)
+                if (u != uni)
+                    order.append(u);
+            bool found = false;
+            for (quint32 u : order)
+            {
+                for (quint32 a = 0; a + ch <= 512 && !found; a++)
+                    if (freeAt(u, a))
+                    {
+                        uni = u;
+                        addr = a;
+                        found = true;
+                    }
+                if (found)
+                    break;
+            }
+            if (!found)
+            {
+                uni = count;   // Doc::addFixture legt das Universe an
+                addr = 0;
+            }
+            moved++;
+        }
+        fx->setUniverse(uni);
+        fx->setAddress(addr);
+        fx->setName(uniqueName(from->name(), fxNames));
+        if (!m_doc->addFixture(fx))
+        {
+            delete fx;
+            notes.append(QString("Lampe „%1“ konnte nicht übernommen werden").arg(from->name()));
+            continue;
+        }
+        fxNames.insert(fx->name());
+        fxMap.insert(fid, fx->id());
+        if (tardis)
+            tardis->enqueueAction(Tardis::FixtureCreate, FixtureUtils::fixtureItemID(fx->id(), 0, 0), QVariant(),
+                                  tardis->actionToByteArray(Tardis::FixtureCreate, fx->id()));
+        fxOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(fx->id()) }, { "name", fx->name() }, { "reused", false },
+                                  { "universe", qint64(uni) + 1 }, { "address", qint64(addr) + 1 } });
+    }
+    if (moved)
+        notes.append(QString("%1 Lampen haben eine neue Adresse bekommen (die alte war belegt)").arg(moved));
+    if (generic)
+        notes.append(QString("%1 Lampen haben einen unbekannten Gerätetyp und wurden als „Generic“ angelegt").arg(generic));
+
+    // --- Gruppen (nur Köpfe übernommener Lampen)
+    QSet<QString> groupNames;
+    for (const FixtureGroup *g : m_doc->fixtureGroups())
+        groupNames.insert(g->name());
+    for (quint32 gid : wantGroups)
+    {
+        FixtureGroup *from = src->fixtureGroup(gid);
+        FixtureGroup *g = new FixtureGroup(m_doc);
+        g->setName(uniqueName(from->name(), groupNames));
+        g->setSize(from->size());
+        const QMap<QLCPoint, GroupHead> heads = from->headsMap();
+        for (auto it = heads.constBegin(); it != heads.constEnd(); ++it)
+            if (fxMap.contains(it.value().fxi))
+                g->assignHead(it.key(), GroupHead(fxMap.value(it.value().fxi), it.value().head));
+        if (!m_doc->addFixtureGroup(g))
+        {
+            delete g;
+            continue;
+        }
+        groupNames.insert(g->name());
+        groupMap.insert(gid, g->id());
+        if (tardis)
+            tardis->enqueueAction(Tardis::FixtureGroupCreate, g->id(), QVariant(), tardis->actionToByteArray(Tardis::FixtureGroupCreate, g->id()));
+        groupOut.append(QJsonObject{ { "from", qint64(gid) }, { "to", qint64(g->id()) }, { "name", g->name() } });
+    }
+
+    // --- Paletten
+    QSet<QString> palNames;
+    for (const QLCPalette *p : m_doc->palettes())
+        palNames.insert(p->name());
+    for (quint32 pid : wantPal)
+    {
+        QLCPalette *from = src->palette(pid);
+        QLCPalette *p = new QLCPalette(from->type());
+        p->setName(uniqueName(from->name(), palNames));
+        p->setValues(from->values());
+        p->setFanningType(from->fanningType());
+        p->setFanningLayout(from->fanningLayout());
+        p->setFanningAmount(from->fanningAmount());
+        p->setFanningValue(from->fanningValue());
+        if (!m_doc->addPalette(p))
+        {
+            delete p;
+            continue;
+        }
+        palNames.insert(p->name());
+        palMap.insert(pid, p->id());
+        if (tardis)
+            tardis->enqueueAction(Tardis::PaletteCreate, p->id(), QVariant(), tardis->actionToByteArray(Tardis::PaletteCreate, p->id()));
+        palOut.append(QJsonObject{ { "from", qint64(pid) }, { "to", qint64(p->id()) }, { "name", p->name() } });
+    }
+
+    // --- Funktionen: Unterfunktionen zuerst, dann Kopie mit umgeschriebenen Verweisen
+    QSet<QString> fnNames;
+    for (const Function *f : m_doc->functions())
+        fnNames.insert(f->name());
+    QSet<quint32> visiting;
+    int droppedChGroups = 0;
+    std::function<void(quint32)> importFunction = [&](quint32 fid) {
+        if (fnMap.contains(fid) || visiting.contains(fid) || !wantFn.contains(fid))
+            return;
+        visiting.insert(fid);
+        Function *from = src->function(fid);
+        for (quint32 dep : dependencies(src, from).functions)
+            importFunction(dep);
+
+        Function *copy = nullptr;
+        if (from->type() == Function::ShowType)
+        {
+            // Show::copyFrom würde die Funktionen der Spuren im Ziel-Doc kopieren (falsche IDs) – daher von Hand
+            const Show *fromShow = qobject_cast<const Show *>(from);
+            Show *show = new Show(m_doc);
+            show->Function::copyFrom(from);
+            show->setTimeDivision(fromShow->timeDivisionType(), fromShow->timeDivisionBPM());
+            for (const Track *t : fromShow->tracks())
+            {
+                Track *nt = new Track(fnMap.value(t->getSceneID(), Function::invalidId()), show);
+                nt->setName(t->name());
+                nt->setMute(t->isMute());
+                show->addTrack(nt);
+                for (const ShowFunction *sf : t->showFunctions())
+                {
+                    if (!fnMap.contains(sf->functionID()))
+                        continue;
+                    ShowFunction *nsf = nt->createShowFunction(fnMap.value(sf->functionID()));
+                    nsf->setStartTime(sf->startTime());
+                    nsf->setDuration(sf->duration());
+                    nsf->setColor(sf->color());
+                    nsf->setLocked(sf->isLocked());
+                }
+            }
+            copy = show;
+        }
+        else
+        {
+            copy = from->createCopy(m_doc, false);
+        }
+        if (copy == nullptr)
+        {
+            notes.append(QString("Funktion „%1“ konnte nicht übernommen werden").arg(from->name()));
+            return;
+        }
+
+        switch (copy->type())
+        {
+            case Function::SceneType:
+            {
+                Scene *scene = qobject_cast<Scene *>(copy);
+                const Scene *fromScene = qobject_cast<const Scene *>(from);
+                const QList<quint32> chGroups = scene->channelGroups();
+                droppedChGroups += chGroups.size();
+                for (quint32 id : chGroups)
+                    scene->removeChannelGroup(id);
+                scene->clear();
+                for (quint32 id : fromScene->fixtures())
+                    if (fxMap.contains(id))
+                        scene->addFixture(fxMap.value(id));
+                for (quint32 id : fromScene->fixtureGroups())
+                    if (groupMap.contains(id))
+                        scene->addFixtureGroup(groupMap.value(id));
+                for (quint32 id : fromScene->palettes())
+                    if (palMap.contains(id))
+                        scene->addPalette(palMap.value(id));
+                for (SceneValue v : fromScene->values())
+                    if (fxMap.contains(v.fxi))
+                    {
+                        v.fxi = fxMap.value(v.fxi);
+                        scene->setValue(v);
+                    }
+            }
+            break;
+            case Function::ChaserType:
+            case Function::SequenceType:
+            {
+                Chaser *chaser = qobject_cast<Chaser *>(copy);
+                for (int i = chaser->stepsCount() - 1; i >= 0; i--)
+                {
+                    ChaserStep *st = chaser->stepAt(i);
+                    if (!fnMap.contains(st->fid))
+                    {
+                        chaser->removeStep(i);
+                        continue;
+                    }
+                    st->fid = fnMap.value(st->fid);
+                    QList<SceneValue> values;
+                    for (SceneValue v : st->values)
+                        if (fxMap.contains(v.fxi))
+                        {
+                            v.fxi = fxMap.value(v.fxi);
+                            values.append(v);
+                        }
+                    st->values = values;
+                }
+                if (Sequence *sq = qobject_cast<Sequence *>(copy))
+                    sq->setBoundSceneID(fnMap.value(sq->boundSceneID(), Function::invalidId()));
+            }
+            break;
+            case Function::CollectionType:
+            {
+                Collection *coll = qobject_cast<Collection *>(copy);
+                const QList<quint32> ids = coll->functions();
+                for (quint32 id : ids)
+                    coll->removeFunction(id);
+                for (quint32 id : ids)
+                    if (fnMap.contains(id))
+                        coll->addFunction(fnMap.value(id));
+            }
+            break;
+            case Function::EFXType:
+            {
+                EFX *efx = qobject_cast<EFX *>(copy);
+                for (EFXFixture *ef : efx->fixtures())
+                {
+                    if (!fxMap.contains(ef->head().fxi))
+                    {
+                        efx->removeFixture(ef);
+                        delete ef;
+                        continue;
+                    }
+                    GroupHead head(ef->head());
+                    head.fxi = fxMap.value(head.fxi);
+                    ef->setHead(head);
+                }
+            }
+            break;
+            case Function::RGBMatrixType:
+            {
+                RGBMatrix *m = qobject_cast<RGBMatrix *>(copy);
+                const quint32 gid = qobject_cast<const RGBMatrix *>(from)->fixtureGroup();
+                m->setFixtureGroup(groupMap.value(gid, FixtureGroup::invalidId()));
+            }
+            break;
+            case Function::ScriptType:
+            {
+                Script *sc = qobject_cast<Script *>(copy);
+                QString text = sc->data();
+                auto remap = [&](const QRegularExpression &rx, const QHash<quint32, quint32> &map) {
+                    QString out;
+                    int last = 0;
+                    for (auto it = rx.globalMatch(text); it.hasNext();)
+                    {
+                        const QRegularExpressionMatch m = it.next();
+                        const quint32 id = m.captured(3).toUInt();
+                        out += text.mid(last, m.capturedStart(3) - last);
+                        out += map.contains(id) ? QString::number(map.value(id)) : m.captured(3);
+                        last = m.capturedEnd(3);
+                    }
+                    out += text.mid(last);
+                    text = out;
+                };
+                remap(scriptFunctionRx(), fnMap);
+                remap(scriptFixtureRx(), fxMap);
+                sc->setData(text);
+            }
+            break;
+            default:
+            break;
+        }
+
+        copy->setName(uniqueName(from->name(), fnNames));
+        if (!m_doc->addFunction(copy))
+        {
+            delete copy;
+            notes.append(QString("Funktion „%1“ konnte nicht übernommen werden").arg(from->name()));
+            return;
+        }
+        fnNames.insert(copy->name());
+        fnMap.insert(fid, copy->id());
+        if (tardis)
+            tardis->enqueueAction(Tardis::FunctionCreate, copy->id(), QVariant(), tardis->actionToByteArray(Tardis::FunctionCreate, copy->id()));
+        fnOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(copy->id()) }, { "name", copy->name() }, { "type", copy->typeString() } });
+    };
+    std::sort(wantFn.begin(), wantFn.end());
+    for (quint32 fid : wantFn)
+        importFunction(fid);
+    if (droppedChGroups)
+        notes.append(QString("%1 Kanalgruppen in Szenen wurden nicht übernommen").arg(droppedChGroups));
+
+    m_doc->setModified();
+    return QJsonObject{ { "fixtures", fxOut }, { "groups", groupOut }, { "palettes", palOut }, { "functions", fnOut },
+                        { "autoAdded", autoAdded }, { "notes", notes },
+                        { "installedDefinitions", installed }, { "modeNotes", modeNotes } };
+}

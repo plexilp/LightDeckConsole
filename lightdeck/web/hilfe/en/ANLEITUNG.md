@@ -23,7 +23,7 @@ Tap a section to expand it, or search for a keyword at the top (e.g. “pause”
 
 **New here?** ☰ › “✓ First steps” guides you step by step through the setup (output, fixtures, groups, room, scenes, saving, PIN) and shows what is already done.
 
-**To try it out:** ☰ › “🎁 Load example project” (as admin) – “Our church”, “Church with moving heads” or “Stage” with ready-made fixtures, scenes and chases. Replaces the current project.
+**To try it out:** ☰ › **Projects …** › “🎁 Load example project” (as admin) – “Our church”, “Church with moving heads” or “Stage” with ready-made fixtures, scenes and chases. Replaces the current project.
 
 ## Operate (operator and above)
 
@@ -75,7 +75,7 @@ brightness below) and **Sliders** (red, green, blue individually, also as number
 ### Kiosk on the Pi's screen
 
 The small screen on the Pi shows only tiles, master, Blackout and All off in full screen – without stage, editing and menu.
-Which layouts: choose a layout, then ☰ › **“🖥 Show on the kiosk”**. If several are shared, you switch between them at the top of the kiosk.
+Which layouts: choose a layout, then ☰ › **“🖥 Kiosk …”** › tick **“Also show this layout on the Pi screen”**. If several are shared, you switch between them at the top of the kiosk.
 To switch it on, on the Pi: `lightdeck kiosk an` (see [Raspberry Pi guide](RASPBERRY-PI.md)).
 
 ### Room view at the top: height and on/off
@@ -297,10 +297,12 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
 
 ## Saving and start project
 
-☰ → **Projects …** → enter a name → **Save as**. After that, ☰ → **Save project** is enough. The previous version is kept each time
+☰ → **Projects …** → enter a name → **Save as**. After that, ☰ → **💾 Save** is enough. The previous version is kept each time
 (up to 20). With **as start project**, the project is loaded automatically at start-up.
 
 **Printing:** ☰ › “🖨 Print / PDF” opens a print view with the patch list, groups and cue lists including notes. In the browser's print dialogue it can also be saved as a PDF.
+
+**Take over from another project (technician):** ☰ › Projects › “⊕ Take over from another project …” brings parts of another project file (.qxw, e.g. “⬇ Download as .qxw” from another device) into the current project without replacing it. Drop the file or pick it, then tick fixtures, groups, functions and palettes. Whatever a function needs (sub-functions, fixtures, groups, palettes) is ticked automatically (“needed”). New fixtures get free DMX addresses (the old ones if possible), duplicate names get the suffix “(2)”. With “Reuse identical fixtures”, imported scenes point to existing fixtures with the same name, type and mode instead of creating them twice. Custom fixture types contained in the file are added to the library. Channel groups, layouts and room positions are not taken over. ☰ › Undo reverts everything in one step.
 
 **Backup:** ☰ › Projects › “⬇ Device backup” downloads all projects, the start project, custom fixture definitions and settings into one file. On a new Pi, restore it with “⬆ Restore backup”. Passwords and PINs are not included – set them again afterwards.
 
@@ -376,7 +378,7 @@ Setup → **DMX & inputs**: choose an output for each universe, e.g. the USB DMX
 
 ## Importing a show from the DMX Simulator
 
-In the DMX Simulator, “Show speichern” (save show) (file `dmx-show.json`). In LightDeck Console as admin: ☰ → **Import show from DMX Simulator …**.
+In the DMX Simulator, “Show speichern” (save show) (file `dmx-show.json`). In LightDeck Console as admin: ☰ → **Projects …** → **Import show from DMX Simulator …**.
 Fixtures, scenes, chases, room and layouts are imported. Custom fixture types from the simulator are created as fixture definitions.
 
 ## The familiar QLC+ interface

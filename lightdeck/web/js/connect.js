@@ -47,9 +47,12 @@ export function mountConnect(ctx) {
 
   return {
     /** @param {{id, name}|null} layout  mit Layout: Kiosk-Link (nur dieses Layout, ohne Menü) */
-    async open(layout = null) {
+    async open(layout = null, pi = null) {
       kiosk = layout;
-      $('#cnTitle').textContent = layout ? t('Kiosk-Link für „{name}“', { name: layout.name }) : t('Auf anderen Geräten öffnen');
+      // Kiosk-Fenster: zusätzlich „am Bildschirm des Pi zeigen“ (Liste der freigegebenen Layouts)
+      $('#cnPiWrap').hidden = !pi;
+      if (pi) { $('#cnPi').checked = pi.pi; $('#cnPi').onchange = (e) => pi.setPi(e.target.checked); }
+      $('#cnTitle').textContent = layout ? t('Kiosk für „{name}“', { name: layout.name }) : t('Auf anderen Geräten öffnen');
       $('#cnHint').innerHTML = layout
         ? t('Auf dem Tablet scannen: es zeigt nur dieses Layout, ohne Bereiche und Menü. Zum Bedienen dort einmal mit der <b>Bediener-PIN</b> anmelden.')
         : t('Mit der Handy-Kamera scannen. Das Handy muss im <b>selben WLAN</b> sein wie dieses Gerät.');

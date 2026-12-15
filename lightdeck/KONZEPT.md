@@ -534,10 +534,10 @@ Abgleich mit dem Original (Recherche 14.12.), vom User ausgewählt. Reihenfolge 
 | B | Mischmodi der RGB-Muster | erledigt |
 | B | Programme (Capabilities) im Gerätetyp pflegen | erledigt |
 | B | Abmessungen/Abstrahlwinkel im Gerätetyp → 3D | erledigt |
-| C | Projekt zusammenführen (Funktionen/Lampen aus anderer Datei) | offen |
+| C | Projekt zusammenführen (Funktionen/Lampen aus anderer Datei) | erledigt |
 | C | Eigene 3D-Modelle im Raum | offen |
-| C | Menü aufräumen (erst Vorschlag mit Bild) | offen |
-| C | Sprachen Niederländisch, Französisch, Spanisch, Polnisch | offen |
+| C | Menü aufräumen (erst Vorschlag mit Bild) | erledigt |
+| C | Sprachen Niederländisch, Französisch, Spanisch, Polnisch | Niederländisch erledigt, die anderen folgen |
 
 ## 11. Tests
 

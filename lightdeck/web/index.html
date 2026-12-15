@@ -47,30 +47,25 @@
     </div>
     <div id="menu" class="menu" hidden>
       <small class="mhead" data-role="technician">Projekt</small>
-      <button data-m="save" data-role="technician">💾 Projekt speichern</button>
-      <button data-m="projects" data-role="technician">Projekte …</button>
-      <button data-m="undo" data-role="technician">↶ Rückgängig</button>
-      <button data-m="redo" data-role="technician">↷ Wiederholen</button>
-      <button data-m="demo" data-role="admin">🎁 Beispielprojekt laden …</button>
-      <button data-m="import" data-role="admin">Show aus dem DMX Simulator importieren …</button>
-      <small class="mhead">Teilen &amp; Hilfe</small>
-      <button data-m="reload">⟳ Seite neu laden</button>
-      <button data-m="trouble">🩺 Fehlersuche (was leuchtet, alles zurücksetzen) …</button>
-      <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR-Code) …</button>
-      <button data-m="kiosk" data-role="technician">Kiosk-Link für dieses Layout …</button>
-      <button data-m="pilayout" data-role="technician" title="Der Kiosk am Bildschirm des Pi (Vollbild) zeigt nur die Kacheln der freigegebenen Layouts – ohne Bühne und Bearbeiten; bei mehreren oben zum Umschalten">🖥 Für den Kiosk freigeben</button>
-      <button data-m="print">🖨 Drucken / PDF (Patchliste, Abläufe) …</button>
-      <button data-m="first" data-role="technician">✓ Erste Schritte …</button>
-      <button data-m="assist" data-role="technician">🪄 Assistenten …</button>
-      <button data-m="alerts">🔔 Warnungen als Mitteilung</button>
+      <div class="mrow" data-role="technician"><button data-m="save">💾 Speichern</button>
+        <button data-m="undo" class="micon" title="Rückgängig" aria-label="Rückgängig">↶</button><button data-m="redo" class="micon" title="Wiederholen" aria-label="Wiederholen">↷</button></div>
+      <button data-m="projects" data-role="technician">📁 Projekte …</button>
+      <small class="mhead">Hilfe</small>
+      <button data-m="trouble">🩺 Fehlersuche …</button>
       <button data-m="help">❓ Hilfe / Anleitung …</button>
+      <div class="mrow" data-role="technician"><button data-m="first">✓ Erste Schritte …</button><button data-m="assist">🪄 Assistenten …</button></div>
       <button data-m="news">📰 Neuigkeiten …</button>
+      <small class="mhead">Andere Geräte</small>
+      <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR) …</button>
+      <button data-m="kiosk" data-role="technician" title="Kiosk-Link für dieses Layout und Anzeige am Bildschirm des Pi">🖥 Kiosk …</button>
+      <button data-m="print">🖨 Drucken / PDF …</button>
+      <small class="mhead">Dieses Gerät</small>
       <label class="mlang" title="Sprache der Oberfläche auf diesem Gerät">🌐 <select id="langSel" aria-label="Sprache"></select></label>
-      <small class="mhead" data-role="operator">Gerät &amp; Zugang</small>
-      <button data-m="access" data-role="admin">Zugang &amp; PINs …</button>
-      <button data-m="password" data-role="operator">Eigenes Passwort ändern …</button>
-      <button data-m="update" data-role="technician">⬆ Update …</button>
-      <button data-m="log" data-role="admin">Protokoll &amp; Neustart …</button>
+      <button data-m="alerts">🔔 Warnungen als Mitteilung</button>
+      <button data-m="reload">⟳ Seite neu laden</button>
+      <small class="mhead" data-role="operator">Verwaltung</small>
+      <div class="mrow" data-role="operator"><button data-m="access" data-role="admin">🔐 Zugang &amp; PINs …</button><button data-m="password">🔑 Passwort …</button></div>
+      <div class="mrow" data-role="technician"><button data-m="update">⬆ Update …</button><button data-m="log" data-role="admin">📜 Protokoll &amp; Neustart …</button></div>
       <a href="/" data-role="operator">Klassische QLC+-Oberfläche ↗</a>
       <span class="muted small" id="aboutLine"></span>
     </div>
@@ -499,6 +494,7 @@
       <div id="cnQr" class="qr" aria-label="QR-Code"></div>
       <p class="center"><a id="cnUrl" target="_blank" rel="noopener"></a></p>
       <label id="cnAddrWrap">Adresse <select id="cnAddr"></select></label>
+      <label class="check" id="cnPiWrap" hidden title="Der Kiosk am Bildschirm des Pi (Vollbild) zeigt nur die Kacheln der freigegebenen Layouts – ohne Bühne und Bearbeiten; bei mehreren oben zum Umschalten"><input type="checkbox" id="cnPi"> Dieses Layout auch am Bildschirm des Pi zeigen (Kiosk-Vollbild)</label>
       <div class="row end"><button type="button" id="cnCopy">Link kopieren</button><button value="ok" class="primary">Fertig</button></div>
     </form>
   </dialog>
@@ -598,8 +594,9 @@
         <option value="0">aus</option><option value="2">alle 2 Minuten</option><option value="5">alle 5 Minuten</option>
         <option value="10">alle 10 Minuten</option><option value="30">alle 30 Minuten</option></select></label>
         <small class="muted" id="pjAutosaveInfo"></small></div>
-      <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button>
+      <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button><button type="button" id="pjMerge" data-role="technician" title="Lampen, Gruppen, Funktionen und Paletten aus einer anderen .qxw dazunehmen – das laufende Projekt bleibt">⊕ Aus anderem Projekt übernehmen …</button>
         <input type="file" id="pjFile" accept=".qxw,application/xml,text/xml" hidden></div>
+      <div class="row wrap" data-role="admin"><button type="button" data-m="demo">🎁 Beispielprojekt laden …</button><button type="button" data-m="import">Show aus dem DMX Simulator importieren …</button></div>
       <div class="row" data-role="admin"><button type="button" id="pjBackup" title="Alle Projekte, Start-Projekt, eigene Gerätedefinitionen und Einstellungen in einer Datei">⬇ Sicherung des Geräts</button>
         <button type="button" id="pjRestore">⬆ Sicherung einspielen …</button><input type="file" id="pjRestoreFile" accept=".json,application/json" hidden>
         <small class="muted">ohne Passwörter und PINs; Audio-/Videodateien einzeln unter Einrichten › Audio &amp; Video (⤓) sichern</small></div>

@@ -516,11 +516,8 @@ async function loadPiLayout() {
   } catch { /* ohne Verbindung */ }
   updatePultMenu();
 }
-function updatePultMenu() {
-  const b = document.querySelector('#menu button[data-m="pilayout"]'); if (!b) return;
-  const on = (st.pultLayouts || []).includes(st.layoutId);
-  b.textContent = on ? t('🖥 Vom Kiosk entfernen') : t('🖥 Für den Kiosk freigeben');
-  b.classList.toggle('on', on);
+function updatePultMenu() {   // Kiosk-Fenster offen: Haken „am Bildschirm des Pi“ nachführen
+  const c = document.getElementById('cnPi'); if (c) c.checked = (st.pultLayouts || []).includes(st.layoutId);
 }
 /** Kiosk: Auswahl der freigegebenen Layouts als Dropdown oben neben der Anmeldung (spart auf kleinen Bildschirmen eine Zeile) */
 function renderPultBar() {
@@ -1798,10 +1795,31 @@ function applyRole() {
 // ------------------------------------------------------------------ Menü: Import, Speichern
 $('#tMenu').onclick = (e) => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
 document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) $('#menu').hidden = true; });
-$('#menu').addEventListener('click', async (e) => {
+$('#menu').addEventListener('click', (e) => {
   const m = e.target.closest('button[data-m]')?.dataset.m;
   if (!m) return;
   $('#menu').hidden = true;
+  runMenu(m);
+});
+// selten Gebrauchtes aus dem Menü liegt im Fenster „Projekte“ (Beispielprojekt, Simulator-Import)
+$('#dlgProjects').addEventListener('click', (e) => {
+  const m = e.target.closest('button[data-m]')?.dataset.m;
+  if (!m) return;
+  $('#dlgProjects').close();
+  runMenu(m);
+});
+/** Kiosk-Anzeige am Pi für das aktuelle Layout an/aus (Liste „pultLayouts“ im Projekt) */
+async function setPiLayout(on) {
+  const id = st.layoutId, name = curLayout()?.name || t('Alle Funktionen');
+  const list = st.pultLayouts || [];
+  const next = on ? [...list.filter(layoutExists).filter((x) => x !== id), id] : list.filter((x) => x !== id);
+  try {
+    await api.call('project.extra.set', { key: 'pultLayouts', value: next });
+    st.pultLayouts = next; updatePultMenu();
+    banner(on ? t('„{name}“ ist für den Kiosk freigegeben ({n} freigegeben).', { name, n: next.length }) : t('„{name}“ ist nicht mehr für den Kiosk freigegeben.', { name })); setTimeout(() => banner(''), 3500);
+  } catch (err) { banner(err.message, 'bad'); }
+}
+async function runMenu(m) {
   if (m === 'import') $('#importFile').click();
   if (m === 'demo') $('#dlgDemo').showModal();
   if (m === 'undo' || m === 'redo') {
@@ -1810,19 +1828,10 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'save') projects.save();
   if (m === 'projects') projects.open();
   if (m === 'access') access.openAccess();
-  if (m === 'pilayout') {   // dieses Layout fürs Pult am Pi freigeben bzw. wieder entfernen
-    const id = st.layoutId, name = curLayout()?.name || t('Alle Funktionen');
-    const list = st.pultLayouts || [];
-    const on = !list.includes(id);
-    const next = on ? [...list.filter(layoutExists), id] : list.filter((x) => x !== id);
-    api.call('project.extra.set', { key: 'pultLayouts', value: next })
-      .then(() => { st.pultLayouts = next; updatePultMenu(); banner(on ? t('„{name}“ ist für den Kiosk freigegeben ({n} freigegeben).', { name, n: next.length }) : t('„{name}“ ist nicht mehr für den Kiosk freigegeben.', { name })); setTimeout(() => banner(''), 3500); })
-      .catch((err) => banner(err.message, 'bad'));
-  }
-  if (m === 'kiosk') {
+  if (m === 'kiosk') {   // ein Fenster: Kiosk-Link (Tablets) und Anzeige am Bildschirm des Pi
     const l = curLayout();
     if (!l) { banner(t('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.'), 'bad'); return; }
-    connect.open(l);
+    connect.open(l, { pi: (st.pultLayouts || []).includes(st.layoutId), setPi: setPiLayout });
   }
   if (m === 'reload') { location.reload(); return; }
   if (m === 'connect') connect.open();
@@ -1836,7 +1845,7 @@ $('#menu').addEventListener('click', async (e) => {
   if (m === 'update') update.open();
   if (m === 'print') openPrint(api, banner);
   if (m === 'password') access.openPassword();
-});
+}
 // Beispielprojekte aus dem DMX Simulator (sim/demos.js) – laufen wie jede Show über die API in QLC+
 $('#dlgDemo').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-demo]'); if (!b) return;

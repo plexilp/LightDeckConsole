@@ -1,6 +1,7 @@
 // LightDeck Console – Projekte: speichern (mit Versionen), öffnen, neu, Start-Projekt.
 // Neue Datei für LightDeck Console (Apache-2.0). API: project.files.list/save/open/new/versions.list/autostart.set.
 import { t, tn, locale, tServer } from './i18n.js';
+import { mountProjectMerge } from './projectmerge.js';
 
 /**
  * @param {{api, $, esc, banner}} ctx
@@ -168,6 +169,10 @@ export function mountProjects(ctx) {
       render();
     } catch (err) { banner(err.message, 'bad'); }
   });
+
+  // Teile einer anderen Projektdatei dazunehmen (project.merge), eigenes Fenster über diesem
+  const projectMerge = mountProjectMerge(ctx);
+  $('#pjMerge').onclick = () => projectMerge.open();
 
   $('#pjUpload').onclick = () => $('#pjFile').click();
   $('#pjFile').addEventListener('change', async (e) => {

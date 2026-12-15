@@ -3112,15 +3112,23 @@ await step('Pult am Pi-Bildschirm (?kiosk=pi): nur Kacheln, keine Bühne, kein B
   });
   await page.click('#areas button[data-area="play"]');
   await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyP1'), { timeout: T(8000) });
-  const release = async (id) => {   // Layout wählen und per ☰ „Fürs Pult freigeben“ bzw. „Vom Pult entfernen“
+  const release = async (id) => {   // Layout wählen, ☰ › „Kiosk …“ und dort „am Bildschirm des Pi zeigen“ umschalten
     await page.bringToFront();   // Klicks auf eine Seite im Hintergrund hängen
     await page.select('#layoutSel', id);
-    await clickNow('#tMenu'); await clickNow('#menu button[data-m="pilayout"]');
+    await clickNow('#tMenu'); await clickNow('#menu button[data-m="kiosk"]');
+    await page.waitForSelector('#dlgConnect[open] #cnPi', { timeout: T(5000) });
+    await clickNow('#cnPi');
+    await sleep(300);
+    await page.evaluate(() => document.querySelector('#dlgConnect').close());
   };
   const pultList = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'pultLayouts' }).then((r) => (r.value || []).join()));
   await release('lyP1');
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'pultLayouts' }).then((r) => (r.value || []).join() === 'lyP1'), { timeout: T(5000), polling: 300 });
-  assert.match(await page.$eval('#menu button[data-m="pilayout"]', (b) => b.textContent), /Vom Kiosk entfernen/, 'Menü zeigt den Zustand');
+  // das Kiosk-Fenster zeigt den Zustand
+  await clickNow('#tMenu'); await clickNow('#menu button[data-m="kiosk"]');
+  await page.waitForSelector('#dlgConnect[open] #cnPi', { timeout: T(5000) });
+  assert.ok(await page.$eval('#cnPi', (c) => c.checked), 'Kiosk-Fenster zeigt: am Pi freigegeben');
+  await page.evaluate(() => document.querySelector('#dlgConnect').close());
   // das Pult (eigene Seite, kleiner Bildschirm wie am Pi)
   const pult = await browser.newPage();
   await pult.setViewport({ width: 800, height: 480, deviceScaleFactor: 1 });
@@ -3201,6 +3209,43 @@ await step('Sicherung des Geräts herunterladen und wieder einspielen', async ()
   await page.evaluate(() => document.querySelector('#dlgProjects').close());
 });
 
+await step('Projekte: aus anderem Projekt übernehmen (Datei, Vorschau, Abhängigkeiten anhaken, Übernehmen, Rückgängig)', async () => {
+  // Quelle: das eigene Projekt als Datei – eine Szene daraus übernehmen, ihre Lampen kommen automatisch mit
+  const xml = (await page.evaluate(() => window.ldc.api.call('project.export'))).xml;
+  const file = `/tmp/ldc-merge-${process.pid}.qxw`;
+  fs.writeFileSync(file, xml);
+  const before = await page.evaluate(async () => ({ fx: (await window.ldc.api.call('fixture.list')).length, fn: await window.ldc.api.call('function.list') }));
+  let scene = null;
+  for (const f of before.fn.filter((x) => x.type === 'Scene')) {
+    if ((await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), f.id)).values.length) { scene = f; break; }
+  }
+  assert.ok(scene, 'Szene im Projekt');
+  await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open] #pjMerge');
+  await clickNow('#pjMerge');
+  await page.waitForSelector('#dlgMerge[open]');
+  await (await page.$('#pmFile')).uploadFile(file);
+  const box = `#dlgMerge input[data-kind="functions"][data-id="${scene.id}"]`;
+  await page.waitForSelector(box, { timeout: T(8000) });
+  await page.$eval(box, (b) => b.click());
+  // die gebrauchten Lampen sind jetzt angehakt und gesperrt
+  await page.waitForFunction(() => document.querySelectorAll('#dlgMerge input[data-kind="fixtures"]:checked:disabled').length > 0, { timeout: T(3000) });
+  const autoFx = await page.$$eval('#dlgMerge input[data-kind="fixtures"]:checked', (l) => l.length);
+  assert.match(await page.$eval('#dlgMerge [data-sum]', (e) => e.textContent), /automatisch|automatically/);
+  await clickNow('#dlgMerge [data-go]');
+  await page.waitForFunction(() => !document.querySelector('#dlgMerge [data-res]').hidden, { timeout: T(8000) });
+  const after = await page.evaluate(async () => ({ fx: (await window.ldc.api.call('fixture.list')).length, fn: await window.ldc.api.call('function.list') }));
+  assert.strictEqual(after.fx, before.fx + autoFx, 'Lampen der Szene neu angelegt');
+  assert.ok(after.fn.some((f) => f.name === scene.name + ' (2)'), 'Szene mit Zusatz „(2)“ übernommen');
+  fs.unlinkSync(file);
+  await clickNow('#dlgMerge [data-close]');
+  await page.evaluate(() => document.querySelector('#dlgProjects').close());
+  // alles in einem Schritt rückgängig
+  await page.evaluate(() => window.ldc.api.call('project.undo'));
+  await page.waitForFunction((n) => window.ldc.api.call('fixture.list').then((l) => l.length === n), { timeout: T(5000), polling: 300 }, before.fx);
+  assert.ok(!(await page.evaluate(() => window.ldc.api.call('function.list'))).some((f) => f.name === scene.name + ' (2)'), 'rückgängig');
+});
+
 await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang abschalten', async () => {
   await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
   await page.waitForSelector('#dlgAccess[open]');
@@ -3274,8 +3319,10 @@ if (shot) {
 }
 
 await step('Beispielprojekt über das Menü laden (Kirche mit Moving Heads)', async () => {
-  await page.click('#tMenu');
-  await page.click('#menu button[data-m="demo"]');
+  await page.click('#tMenu');   // Beispielprojekt steckt im Fenster „Projekte“
+  await page.click('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open] button[data-m="demo"]', { timeout: T(5000) });
+  await clickNow('#dlgProjects button[data-m="demo"]');
   await page.waitForSelector('#dlgDemo[open]');
   dialogAnswer = {};
   await page.click('#dlgDemo button[data-demo="church2"]');
