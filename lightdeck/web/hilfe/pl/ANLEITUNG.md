@@ -1,0 +1,433 @@
+# LightDeck Console – Instrukcja
+
+LightDeck Console to sterowanie światłem w przeglądarce. Działa na małym komputerze (np. Raspberry Pi) bez ekranu.
+Obsługujesz je z telefonu, tabletu lub komputera w tej samej sieci Wi-Fi. LightDeck Console jest **forkiem QLC+** (Q Light Controller Plus).
+Technika świetlna pod spodem to QLC+, a na niej nowy, prosty interfejs.
+
+Dotknij sekcji, aby ją rozwinąć, lub wyszukaj u góry hasło (np. „Pauza”, „Mikrofon”, „Adres”).
+
+## Otwieranie w przeglądarce
+
+- `http://<IP-Pi>:9999/app/` – interfejs LightDeck. IP pokazuje np. router lub na Pi `hostname -I`.
+- Zwykle działa też nazwa: `http://<nazwa-Pi>.local:9999/app/` (np. `raspberrypi.local`). Pakiet rejestruje w tym celu LightDeck Console w sieci przez mDNS (Avahi); niektóre starsze telefony z Androidem nie znają `.local` – użyj wtedy IP lub kodu QR.
+- Mikrofon 🎙 wymaga HTTPS – zobacz [HTTPS.md](HTTPS.md) (Caddy przed spodem, ok. 5 minut). Dyktowanie na klawiaturze telefonu działa także bez tego.
+- Po instalacji LightDeck jest **otwarty**: każdy w sieci Wi-Fi może wszystko, bez hasła.
+- Zabezpieczenie: ☰ › „Dostęp i PIN-y” › **„Zabezpiecz dostęp”**, ustaw hasło administratora. Potem inni bez logowania mogą tylko oglądać
+  (do ustawienia aż po „obsługa”), administratorzy logują się u góry po prawej. Dodatkowo są PIN-y dla operatora i technika.
+
+**Otwarcie na telefonie:** ☰ › „📱 Otwórz na telefonie/tablecie (kod QR)” pokazuje kod QR. Zeskanuj go aparatem telefonu – telefon musi być w tej samej sieci Wi-Fi. Dla tabletów przy pulpicie jest w ☰ › „Link Kiosk dla tego layoutu …” kod QR, który pokazuje tylko wybrany layout.
+
+**Kreatory** (☰ › „🪄 Kreatory”, wszystko opcjonalne, najpierw podgląd): gotowy **layout**, **nastroje kolorystyczne** jako sceny (ciepłe/zimne, rok liturgiczny, kolory dopełniające, gradient lewo→prawo, kolorowo wg grup), **efekty ruchu** dla Moving Heads (koło, ósemka, fala, wachlarz, Ballyhoo) i **szablony list cue** (nabożeństwo, nabożeństwo słowa, koncert, chrzest – nastroje odpowiednio wstępnie ustawione, każdy krok czeka na „Dalej”).
+
+**Przycisk Wstecz** (przeglądarka lub telefon): cofa wewnątrz aplikacji – do poprzedniej sekcji lub podsekcji w Konfiguracji; gdy otwarte jest okno dialogowe, zamyka je.
+
+**Jesteś tu nowy?** ☰ › „✓ Pierwsze kroki” prowadzi krok po kroku przez konfigurację (wyjście, oprawy, grupy, sala, sceny, zapis, PIN) i pokazuje, co jest już zrobione.
+
+**Do wypróbowania:** ☰ › **Projekty …** › „🎁 Wczytaj projekt przykładowy” (jako admin) – „Nasz kościół”, „Kościół z Moving Heads” lub „Scena” z gotowymi oprawami, scenami i chase’ami. Zastępuje bieżący projekt.
+
+## Obsługa (od operatora)
+
+Blackout, Wyłącz wszystko i Master widać we wszystkich sekcjach po prawej (na telefonie na dole).
+
+### Kafelki, Master, Blackout
+
+Każda scena i każdy chase to kafelek: dotknięcie włącza lub wyłącza. **Master** reguluje wszystko razem,
+**Blackout** od razu gasi światło (dotknij jeszcze raz: znów włączone).
+
+### Szybki dostęp do grup (◐)
+
+Dotknij grupy, potem wybierz od razu kolor i jasność. To ma **pierwszeństwo przed scenami**, aż do „Zwolnij”.
+Dotknięcie pola koloru po prawej otwiera **dużą paletę wyboru koloru** z „Ostatnio używane” i własnymi kolorami (paletami).
+Wybór koloru ma trzy karty: **Kolory** (szablony, ostatnio używane, palety), **Pole kolorów** (odcień i nasycenie przeciągasz palcem,
+pod spodem jasność) i **Regulatory** (czerwony, zielony, niebieski osobno, także jako liczba; u góry wartość hex). Pole kolorów i regulatory działają
+**od razu** – w scenie widzisz kolor już podczas przeciągania. Dotyczy to każdego miejsca z punktem koloru (sceny, grupy, wzory RGB, layout).
+
+### Edycja własnych layoutów
+
+✎ **Edytuj**: dodawaj przyciski, fadery i nagłówki, twórz strony.
+- **Rozmieszczanie:** przeciągaj elementy (przy krawędzi strona przewija się razem; na telefonie najpierw przytrzymaj chwilę, potem przeciągnij) lub użyj w menu **„⤵ Przenieś do …”**,
+  aby wstawić je bezpośrednio pod nagłówkiem, na samą górę lub dół.
+- **Menu** (prawy przycisk lub długie naciśnięcie): edytuj, przypisz klawisz, **🎛 Naucz klawisz lub MIDI** (po prostu naciśnij klawisz na kontrolerze
+  lub na klawiaturze), otwórz scenę w Konfiguracji …
+- **↶ ↷** na pasku edycji (lub Ctrl+Z / Ctrl+Y) cofają zmiany w layoucie.
+- **Nowe sceny tutaj** (w „⋯ Strona i layout”): każda nowo utworzona scena trafia automatycznie jako kafelek na tę stronę – także gdy powstaje
+  na innym urządzeniu, głosem lub jako kopia. Działa w kilku layoutach jednocześnie (po jednej stronie na layout).
+- **Na stronę** (w „⋯ Strona i layout”): **tylko jedna scena włączona**, **Przenikanie** (np. 2 s) i **rozmieść swobodnie**: elementy stoją swobodnie z odstępami,
+  przeciągnięcie je przestawia, róg zmienia rozmiar. Na telefonie układają się po kolei w kierunku czytania.
+- **Rozmiar** zmieniasz w półkrokach (kafelek może mieć np. szerokość 1½). Małe kafelki wsuwają się w luki obok dużych.
+- **Swobodnie rozmieszczone, ale na mniejszym ekranie** (np. zbudowane na PC, używane na Pi): wybierz w „Mniejsze ekrany” –
+  **pomniejsz** (domyślnie: wszystko równomiernie mniejsze, układ jak zbudowano), **zawiń** (jeden pod drugim zgodnie z kierunkiem czytania) lub
+  **przewijaj poziomo** (oryginalny rozmiar). Miarodajna jest szerokość, przy której ostatnio zmieniano pozycje.
+- Elementy listy cue i tempa dopasowują się do małych kafelków: najpierw znikają dodatki (następny, notatki), potem przyciski zamieniają się w symbole.
+- **🪄 Kreator layoutu:** buduje gotowy layout (nabożeństwo, uwielbienie/koncert lub prosty) z tego, co jest w projekcie.
+
+### Specjalne elementy layoutu („+ Więcej …”)
+
+- **Grupa solo:** zawsze tylko jedna scena włączona; z **Przejściem** nowa scena narasta, gdy stara wygasa.
+- **Lista cue:** Dalej/Wstecz/⏸ Pauza/Stop na pulpicie. Opcjonalnie „Pokaż kroki”: przewijaj listę, dotknięcie przeskakuje do kroku,
+  ⏭ pomija następny krok, ✎ zmienia kolejność kroków, edytuje notatki lub usuwa kroki. Przy stałym czasie trzymania działa odliczanie.
+- **Pole XY** (ustawianie Moving Heads), **Wzory RGB** (wzór, kolor, jasność na żywo), **Zegar** (godzina, stoper, odliczanie),
+  **Blackout/Wyłącz wszystko**, **Master/Submaster**, **Światło do muzyki**, **Tempo** (wystukaj rytm lub ustaw BPM – powiązane listy cue,
+  wzory RGB i ruchy idą w tym tempie).
+- **Fader „Jasność (dimmer) opraw/grup”:** reguluje dimmer dodatkowo do koloru sceny – aby kolory świeciły.
+- **Obraz sali:** scena (widok 3D) jako kafelek – szerokość i wysokość jak każdy kafelek, przeciągnij za róg. Gdy stoi na stronie, duży obraz sali u góry znika. W jego ustawieniach (✎) **Widok: 3D lub rzut**.
+
+### Kiosk na ekranie Pi
+
+Mały ekran przy Pi pokazuje na pełnym ekranie tylko kafelki, Master, Blackout i Wyłącz wszystko – bez sceny, edycji i menu.
+Które layouty: wybierz layout, potem ☰ › **„🖥 Kiosk …”** › zaznacz **„Pokaż ten layout także na ekranie Pi (pełny ekran Kiosk)”**. Gdy udostępniono kilka, przełączasz się między nimi u góry Kiosku.
+Włączenie na Pi: `lightdeck kiosk an` (zobacz [Instrukcja Raspberry Pi](RASPBERRY-PI.md)).
+
+### Obraz sali u góry: wysokość i wł./wył.
+
+Pod obrazem sali jest **uchwyt** (mały pasek): przeciągnięcie zmienia wysokość, zapamiętywaną osobno dla sekcji (Obsługa, Lista cue, Na żywo …) i urządzenia;
+**dwukrotne dotknięcie** resetuje. „▭ Scena” na pasku narzędzi całkowicie go ukrywa. Aby oszczędzić miejsce na tablecie: umieść obraz sali jako kafelek w layoucie.
+
+## Lista cue (od operatora)
+
+Lista cue na nabożeństwo: „Teraz” i „Następny” duże, notatki do każdego kroku, **Dalej**.
+- Działa też z **pilotem do prezentacji** (Page ↓ = dalej).
+- **⏸ Pauza** obok Dalej/Stop wstrzymuje listę cue – wyraźnie oznaczone („⏸ Wstrzymano”, fioletowa ramka). ▶ wznawia,
+  „Dalej” przechodzi od razu do następnego kroku.
+- Jeśli krok ma stały czas trzymania, **odliczanie** pokazuje, kiedy pójdzie dalej.
+- **＋ Sekwencja:** ustaw światło, „＋ Krok” zapisuje je jako następny krok (bez wcześniejszego tworzenia scen); „📷 przejmij” zastępuje światło kroku.
+- 📋 **W Plannerze** otwiera listę cue w Plannerze nabożeństwa.
+
+## Na żywo (wszyscy)
+
+- **🩺 Diagnostyka** (u góry w Na żywo, także przez ☰ › Diagnostyka): ile opraw dostaje teraz sygnał, co działa, co jest nadpisane
+  i które fadery nie stoją w pozycji wyjściowej (fadery jasności, fader odtwarzania sceny poniżej 100 %, Master, Blackout) –
+  każdy osobno z ↺ z powrotem lub **🧯 Zresetuj wszystko**: wszystko wyłączone, wszystkie zwolnienia (także mikser), wszystkie fadery z powrotem, Master 100 %,
+  Blackout wył. Przy oprawach **„tylko z sygnałem”** pokazuje tylko te, które właśnie dostają wartość; dotknięcie pokazuje, co na nie działa.
+- Wskazówki (Blackout włączony? Master na dole?) i to, co właśnie działa (ze Stop).
+- **Nadpisane:** szybki dostęp, mikser, fadery … – osobno „Zwolnij” lub **„Zwolnij wszystko”**. Wartości z miksera klasycznego
+  interfejsu QLC+ są tam jako „Mikser interfejsu QLC+ (Simple Desk)”.
+- Każda oprawa z kolorem i jasnością. **Dotknij oprawy:** co na nią działa, wszystkie kanały, 💡 zamiganie, **„Zwolnij tylko tę oprawę”**.
+
+## Wyłącz wszystko i Zwolnij
+
+- **Przytrzymaj „Wyłącz wszystko”**, aż pasek się wypełni (spacja: natychmiast): zatrzymuje wszystkie sceny i listy cue i zwalnia wszystko – kolory grup,
+  mikser (także ten z interfejsu QLC+) i fadery jasności.
+  Wystarczy krótkie przytrzymanie (niecała pół sekundy). Światło **wygasza się miękko** – czas (od natychmiast do 5 s, domyślnie 1,5 s) w
+  Konfiguracja › DMX i wejścia przy „Master”; obowiązuje też dla „Wyłącz wszystko” przez klawisz/MIDI.
+- **„Zwolnij wszystko”** (Na żywo › Nadpisane i w szybkim dostępie ◐) tylko zwalnia, sceny działają dalej.
+
+## Konfiguracja (od technika)
+
+### Urządzenia, plan DMX
+
+- **＋ Dodaj urządzenie:** wyszukaj w bibliotece, wybierz tryb, liczbę i adres. Nie ma w bibliotece? „Utwórz własne urządzenie” z
+  tabelą DMX z instrukcji oprawy (tylko admin).
+- **🎙 Głosem / tekstem:** powiedz lub wpisz oprawy – zobacz „Mowa i dyktowanie”.
+- W tabeli: 💡 zamiga oprawą (aby znaleźć ją w sali), ⚙ otwiera właściwości kanału (przenikanie, priorytet HTP/LTP, krzywa).
+- **Plan DMX:** wszystkie 512 kanałów Universe jako siatka, każda oprawa to kolorowy blok. **Przeciągnięcie** bloku na kanał (lub dotknięcie, potem
+  dotknięcie kanału) ustawia adres początkowy – zielony = wolne, czerwony = nakładanie. Wybrana oprawa pokazuje, jak ustawić adres na oprawie
+  (wyświetlacz d001 lub **przełączniki DIP**). „Rozłóż bez przerw” układa wszystkie oprawy jedna za drugą bez luk.
+
+### Zamiana urządzenia (⇄)
+
+Nadaj oprawie inny typ oprawy, np. „Generic RGBW” → właściwy model. Oprawa pozostaje ta sama (nazwa, grupy, miejsce w sali,
+layouty), **sceny są przeliczane** (czerwony → czerwony, dimmer → dimmer).
+- Wcześniej **podgląd** pokazuje, co zostanie przejęte, co odpadnie i czy nakładają się adresy DMX – z propozycją wolnego adresu w pobliżu.
+- Jeśli dimmer ma tylko nowa oprawa, jest otwierany w scenach ze światłem (inaczej zostałaby ciemna).
+- **↶** w wierszu cofa zamianę (do następnego restartu).
+- **Kilka naraz:** w „Zamień także pozostałe oprawy” takie same oprawy (ten sam typ i tryb) są już zaznaczone – np. wszystkie 13
+  „Generic” naraz na właściwy model. Jeśli stara oprawa była „Generic” bez znaczenia kanałów, przypisz **wg numeru kanału** (1 → 1).
+
+### Typy opraw
+
+Konfiguracja › **Typy opraw** pokazuje wszystkie modele z biblioteki z ich trybami i kanałami (wyszukiwanie, „tylko własne”, „tylko w show”). ✎ na
+liście urządzeń otwiera typ oprawy.
+- **Urządzenia standardowe** tylko do podglądu – „⧉ Kopiuj jako własne urządzenie” tworzy kopię, którą można zmieniać.
+- **Własne urządzenia:** twórz, duplikuj, zmieniaj nazwę i usuwaj tryby; kanały przesuwaj za uchwyt ⠿, dodawaj, zmieniaj nazwę, ustawiaj głowicę.
+- **Kanały i zakresy:** rozwiń każdy kanał i edytuj zakresy (wartości od–do z nazwą, np. „0–9 Wył., 10–255 Strobo wolno → szybko”):
+  ＋ Zakres, ✕ usuń, **Podziel** na n równych zakresów, do tego rodzaj (np. shutter otwarty/zamknięty, strobo, kolor z wyborem koloru).
+  Zakresy mieszczą się między 0 a 255 i nie mogą się nakładać (błędy są od razu pod spodem). Kanał obowiązuje we **wszystkich trybach**,
+  które go używają. Kanały ze stałą funkcją QLC+ (np. „Czerwony”) nie mają własnych zakresów – **Ustaw zakresy samodzielnie** je zamienia.
+  Urządzenia standardowe pokazują swoje zakresy tylko do podglądu.
+- **Dane techniczne:** wymiary (mm), waga, kąt rozsyłu min/maks., Pan/Tilt maks., moc i temperatura barwowa. Pokój 3D używa
+  kąta rozsyłu (stożek światła, zoom), Pan/Tilt maks. (zakres ruchu) i wymiarów (rozmiar oprawy). Jeśli poszczególne tryby mają własne dane,
+  zmienione wartości są tam także wpisywane. Jeśli oprawę w sali ustawiono samodzielnie inaczej (np. kąt rozsyłu), obowiązuje tam dalej
+  ta wartość; w przeciwnym razie po zapisie wartość typu oprawy.
+- **Zapis:** oprawy w show używające tego typu dostają nową wersję, ich wartości w scenach wędrują razem z kanałem. **↶ Cofnij**
+  cofa ostatnią zapisaną zmianę.
+- Przy **pobieraniu projektu** własne urządzenia trafiają do pliku i przy wczytaniu na innym urządzeniu są najpierw instalowane.
+- **⬆ Wyślij typ oprawy:** własne typy opraw z QLC+ (**.qxf**, np. zbudowane w Fixture Editor QLC+) lub ZIP z kilkoma –
+  przeciągnij w oknie na pole lub **📂 Wybierz plik …** (otwiera eksplorator plików, także na Pi). Plik można też przeciągnąć bezpośrednio na listę.
+  Jeśli typ już istnieje (ten sam producent i model), dochodzą tylko **brakujące tryby** (tryby z tymi samymi kanałami są
+  pomijane; ta sama nazwa z innymi kanałami dostaje dopisek „(hochgeladen)”). Przy urządzeniu standardowym, którego nie można zmienić,
+  powstaje własne urządzenie „… (eigene Modi)”.
+- **⬇ Eksportuj własne** pobiera wszystkie własne typy jako ZIP, **⬇ Eksportuj** przy pojedynczym typie plik .qxf – dla QLC+ lub innego LightDeck.
+
+### Sceny
+
+- U góry **pasek podglądu** ze wszystkimi oprawami (w układzie grup).
+- **„＋ Oprawy / grupy …”** otwiera listę z polami wyboru. Każda grupa to karta z kolorem, jasnością i ✕, jej oprawy rozwijają się w środku.
+- **Gradient** dla grupy: kolory (＋ dla kolejnych), tęcza, kierunek (lewo → prawo, góra → dół … lub wg adresu DMX) i jasność
+  (jednakowa, jaśniejsza, ciemniejsza …); można zapisać jako **💾 Szablon**, „🌈 Zastosuj gradient”.
+- **👁 Podgląd na obrazie sali** pokazuje scenę bez zmiany sali. **🙈 Blind:** zmiany tylko się zapamiętują, później „Zastosuj”.
+- **⇄ Porównaj** zestawia dwie sceny obok siebie i testuje przejście.
+- **Foldery:** „📁 ＋ Folder” tworzy folder (np. „Adwent”), sceny przeciągasz na nagłówek folderu, aby je posortować
+  (telefon/tablet: przytrzymaj chwilę, potem przeciągnij), ✎ przy nagłówku zmienia nazwę. We wszystkich polach wyboru (kroki list cue, przyciski layoutu,
+  „+ Przyciski”) sceny są wtedy pod swoim folderem. To foldery QLC+ – widoczne także w „Wszystkie funkcje”.
+- Jeśli na oprawę działa coś innego, jest to podane pod spodem (np. „⚠ Priorytet: ◐ Ołtarz (kolor)”).
+
+### Listy cue, sekwencje, efekty, show
+
+- **Listy cue i sekwencje:** edytuj kroki, powtarzaj (raz, pętla, tam i z powrotem, losowo), testuj – obsługa odbywa się w sekcji „Lista cue”.
+- **Budowanie sekwencji bez tam i z powrotem:** dotknij kroku – świeci od razu (przełącznik „pokaż wybrany krok na żywo”). Poniżej „Światło z
+  kroku N”: wybierz grupę lub oprawy, potem kolor, jasność, wył., shutter, Pan/Tilt – trafia bezpośrednio do kroku. **🎬 Scena** przejmuje
+  światło jednej lub kilku scen (brakujące oprawy sekwencja dodaje po potwierdzeniu). **🪄 Generuj kroki:** chase, budowanie,
+  rozbieranie, zmiana kolorów, przebieg tęczy, miganie naprzemienne – kolejność wg grupy lub wg pozycji w sali. Pole wyboru przy numerze
+  zaznacza kroki, aby ustawić narastanie/trzymanie dla wszystkich. „Δ” pokazuje, ile opraw zmienia się względem poprzedniego kroku; u góry jest
+  łączny czas.
+- **Wzory RGB**, **ruchy** (Moving Heads), **kolekcje**. Własne wzory LightDeck: **Tęcza** (wędrująca, wszystkie naraz
+  lub stojąca), **Fala kolorów** (między dwoma kolorami), **Kometa** (punkt światła z ogonem), **Iskrzenie**. W „Więcej ustawień”
+  **kierunek** (lewo → prawo, prawo → lewo, góra/dół, środek → na zewnątrz …) – wynika z układu grupy; dla „wg pozycji w
+  sali” ułóż grupę **jak w sali**.
+- **🎨 Maluj wzór** (we wzorze RGB obok wyboru wzoru): maluj własny wzór klatka po klatce na siatce grupy – kolory pędzla,
+  „Wył.” jako gumka i **kolor wzoru** (ustawiasz go potem normalnie we wzorze RGB). Kopiuj klatki, przesuwaj o kolumnę/rząd
+  lub przepuść raz przez **„⧉ Bieg →”**; przejście twarde lub miękkie, ▶ podgląd. Po zapisie jest na liście
+  wyboru w **„🎨 Malowany”**; **„✏️ Edytuj klatki”** zmienia go lub usuwa. W QLC+ działa jak każdy inny wzór.
+  **🧩 Zestaw** w tym samym oknie: wybierz ruch (bieg, tam i z powrotem, środek → na zewnątrz, wypełnianie, miganie naprzemienne, iskrzenie …), szerokość, powtarzanie
+  i ogon, „Utwórz” – klatki powstają w kolorze pędzla i można je potem poprawić ręcznie.
+- **Listy** (sceny, wzory, ruchy …) mają u góry wyszukiwanie i sortowanie „Nazwa A–Z”, „Najnowsze najpierw” lub „Najstarsze najpierw”.
+- **Show:** oś czasu ze scenami, listami cue i wzorami na ścieżkach, przeciągaj słupki, odtwarzaj.
+- **Audio i wideo:** wysyłaj muzykę lub wideo (odtwarzane na urządzeniu). **Światło do muzyki:** przy mikrofonie w urządzeniu bas, środki lub
+  głośność uruchamiają sceny lub regulują ich jasność.
+- **Skrypty:** przebiegi jak „włącz scenę, czekaj 10 s, następna scena” (uruchamianie programów jest zablokowane ze względów bezpieczeństwa).
+- **Palety:** zapisane kolory, jasności, pozycje – w scenach i szybkim dostępie jednym dotknięciem. Przy **wypróbowaniu** na
+  oprawie regulator „Jasność” ustawia do tego dimmer (inaczej kolor pozostałby ciemny).
+- **Harmonogramy:** np. w niedziele o 09:30 uruchom „Einlass” – działa na urządzeniu, także bez otwartej przeglądarki (zegar Pi musi się zgadzać).
+- **Wszystkie funkcje** z folderami. **☆ Funkcja startowa:** dotknij (★) – funkcja uruchamia się przy wczytaniu projektu (np. oświetlenie podstawowe).
+  **🔍 Gdzie używane?** pokazuje, gdzie funkcja występuje: listy cue, kolekcje, show, skrypty, layouty (strona/kafelek), klawisze i regulatory,
+  harmonogramy, światło do muzyki.
+- **Wzory RGB › Miękkie przenikanie:** płynne przejście między krokami (przy tęczy i fali kolorów włączone automatycznie).
+- **Element Tempo:** współczynnik ¼ · ½ · 1× · ×2 · ×4 względem wystukanego tempa.
+- **Sceny:** ⧉ przy oprawie kopiuje jej wartości, 📋 wkleja je do innej oprawy lub całej grupy (ten sam rodzaj oprawy:
+  kanał po kanale, inaczej wg znaczenia – czerwony na czerwony, Pan na Pan). **🪄 Z programów …** tworzy dla każdego programu, koloru lub gobo kanału
+  scenę (na życzenie w folderze i z listą cue).
+- **Wzory RGB › Mieszanie:** normalnie, dodaj, odejmij lub maska – do nakładania kilku wzorów na siebie.
+- **Grupy kanałów** (Konfiguracja › Grupy, na dole): nazwane kanały, np. „wszystkie Pan” – wybierz oprawy (wszystkie lub grupę) i rodzaj kanału.
+  W layoucie **fader „Kanały”** na ich podstawie: zakres od/do, odwróć, na samym dole zwolnij. Nadpisuje sceny (jak kolory grup).
+- **Klawisze i regulatory:** dodatkowo następna/poprzednia strona, następny layout, wystukanie tempa i Światło do muzyki wł./wył. klawiszem lub MIDI.
+
+### Grupy
+
+„Układ dla wzorów RGB” określa, jak oprawy wiszą obok siebie: duże pola z nazwą, głowicą i adresem, przeciąganie opraw w celu zamiany,
+przyciskami ＋/✕ przy numerach kolumn i rzędów wstawiasz lub usuwasz puste kolumny/rzędy. Oprawy dodane później do grupy bez miejsca są
+u góry w **„Jeszcze nieuporządkowane”** – przeciągnij na siatkę lub „Uporządkuj wszystkie” (inaczej nie dostaną wzoru RGB).
+
+### DMX i wejścia, mikser
+
+- **DMX i wejścia:** dokąd idzie światło; szukanie **adapterów USB-DMX** i ustawienie rodzaju (np. Enttec Pro lub Open DMX); Art-Net/sACN przez ⚙.
+- **Klawisze i regulatory:** naucz kontroler MIDI lub przycisk i przypisz do scen, listy cue „Dalej”, Mastera lub Blackoutu – działa też bez otwartej przeglądarki.
+- **⌨ Numpad tylko dla LightDeck** (Linux/Raspberry Pi, u góry w „Klawisze i regulatory”): wybierz numpad USB lub bezprzewodowy – wtedy należy w całości do
+  LightDeck i **nigdzie już nie wpisuje** (także na ekranie Pi). Klawisze przypisujesz jak w kontrolerze
+  (＋ Przypisanie, naciśnij klawisz) lub przez **ustawienie wstępne**: Enter = lista cue dalej, − = wstecz, 0 = wyłącz wszystko, przecinek = Blackout, 1–9 = sceny wł./wył.
+  Odłączanie i ponowne podłączanie jest możliwe w każdej chwili; „– brak Numpada –” zwalnia go z powrotem.
+- **Mikser:** wszystkie adresy DMX jako regulatory, pokazuje wyjście QLC+ (która oprawa reaguje?), ustawione wartości można zapisać „Jako scena …”.
+
+## Sala (od technika)
+
+Sala, meble i pozycje opraw dla obrazu sali.
+- **Wybór kilku:** Ctrl+klik, przełącznik „☐ Kilka” (telefon/tablet) lub przeciągnięcie ramki na rzucie; wartości w formularzu dotyczą wtedy wszystkich.
+- **Tylko jedna oś:** przełącznik „swobodny · X · Wysokość · Głębokość”. **Rozmieść** (od dwóch zaznaczonych): razem, rząd, te same X/wysokość/głębokość, na środku.
+- **Meble** można też dotknąć i przesunąć w **widoku 3D** (karta „Meble i sala”, potem „3D”).
+- Zoom rzutu kółkiem myszy lub dwoma palcami, przesuwanie jednym palcem na wolnej powierzchni; „⤢ Dopasuj” znów pokazuje wszystko.
+- **⌂ Jako kąt startowy** (3D): zapisz aktualnie ustawiony kąt widzenia – od niego zaczyna się widok 3D po otwarciu lub
+  odświeżeniu, na wszystkich urządzeniach. W „Kąt widzenia …” przycisk „⌂ Kąt startowy” w każdej chwili tam wraca.
+
+### Własne modele 3D (ołtarz, organy, ambona, kratownica, scenografia …)
+
+Karta „Meble i sala” › **„＋ Własny model 3D …”** i wybierz **plik Wavefront (.obj)** – lub przeciągnij plik na rzut.
+Takie pliki eksportują np. Blender, SketchUp lub wiele stron z modelami w internecie.
+- Model stoi potem na podłodze (lub na podeście pod nim), pośrodku sali, **najdłuższa krawędź 2 m**. Właściwy rozmiar ustawisz przez
+  **Skalę** lub **Wysokość (m)**; **Obrót (°)** dowolny, <kbd>R</kbd> obraca o 90°. Kolor, nazwa, przesuwanie, duplikowanie,
+  usuwanie jak przy innych meblach. Światło pada na prawdziwy kształt modelu i jest przez niego zatrzymywane.
+- **Model leży na boku?** Wiele eksportów ma „Z do góry”: zaznacz wcześniej „Z jest do góry” lub potem
+  naciśnij „↻ Obróć” (jeszcze raz = z powrotem).
+- Ograniczenia: plik maks. **3 MB**, maks. **5000 trójkątów** – więcej jest przy wczytywaniu automatycznie upraszczane (grubiej);
+  jeśli się nie da, zmniejsz wcześniej w programie 3D (Blender: „Decimate”). Wczytywany jest tylko kształt (v/f), bez tekstur
+  i kolorów materiałów.
+- Model można ustawić wielokrotnie: przycisk z jego nazwą w „Własne modele”. Zapisywany jest kompaktowo w
+  projekcie (zaokrąglony do milimetrów); jeśli nigdzie nie jest już używany, przy zapisie odpada.
+
+## Mowa i dyktowanie
+
+**Polecenia głosowe działają tylko po niemiecku.** LightDeck rozumie wyłącznie polecenia niemieckie, także gdy interfejs jest po polsku – dlatego
+poniższe przykłady poleceń podano po niemiecku (z polskim wyjaśnieniem).
+
+Wszędzie, gdzie LightDeck rozumie mowę, można też **pisać** – a na telefonie po prostu użyć **funkcji dyktowania klawiatury** (🎤 na
+klawiaturze, ustawionej na niemiecki): telefon wpisuje to, co powiedziano, w pole, a LightDeck to interpretuje.
+
+**Mikrofon 🎙 LightDeck** używa rozpoznawania mowy przeglądarki:
+- **Chrome/Edge** wysyłają w tym celu mowę do usługi Google lub Microsoft – to wymaga **internetu**. Bez internetu: dyktowanie na klawiaturze lub wpisywanie.
+- Mikrofon działa tylko przez **https** (zobacz [HTTPS.md](HTTPS.md)). Dyktowanie na klawiaturze działa zawsze.
+- Firefox nie ma rozpoznawania mowy – tam wpisuj lub dyktuj.
+
+### Polecenia przy obsłudze (🎙 u góry lub pole poleceń)
+
+- „**Gottesdienst an**”, „Lobpreis Blau aus”, „Abendmahl-Licht aus” – sceny i listy cue („… an” = włącz, „… aus” = wyłącz)
+- „**Master 50 Prozent**”, „heller” (jaśniej), „dunkler” (ciemniej), „**Blackout**”, „Blackout aus”, „**alles aus**” (wyłącz wszystko)
+- „**Altar blau**”, „Pfeiler warmweiß 50 Prozent”, „**Orgel Scheinwerfer 80 Prozent**”, „Links aus”, „**Links freigeben**” (zwolnij), „alle rot” (wszystkie na czerwono) – grupy
+- „Fader Altar auf 70” (na 70) – fader z layoutu
+- Kilka naraz: „Gottesdienst an und Master 80” („und” = i)
+
+Nazwy nie muszą być dokładne: łączniki, słowa wypowiedziane razem („Orgelscheinwerfer”) i drobne przesłyszenia są w porządku.
+Gdy pasuje kilka scen („Lobpreis an”), LightDeck dopytuje.
+
+### Tworzenie opraw (Konfiguracja › Urządzenia › 🎙 Głosem / tekstem)
+
+Każda wypowiedź wypełnia karty („Lampe 1”, „Lampe 2” …); to, czego brakuje, jest zaznaczone na żółto. Dopiero „fertig” (gotowe) – lub przycisk – tworzy oprawy.
+- „**Neue Lampe** Typ Stairville Par 36, Name Kanzel, Adresse 40” – nowa oprawa z typem, nazwą i adresem
+- „**3 neue Lampen** Typ Eurolite LED Par, Gruppe Altar” – trzy takie same oprawy jedna za drugą, od razu w grupie
+- „**Lampe 2** Adresse 50”, „Lampe 2 Name Taufbecken”, „Universe 2”, „8 Kanäle” (wybiera tryb z 8 kanałami)
+- „lösche Lampe 3” (usuń oprawę 3), „von vorne” (od początku), „**fertig**” (gotowe)
+
+Bez adresu LightDeck bierze następny wolny.
+
+**Wyszukiwanie typu oprawy:** po prostu powiedz producenta lub model, także bez „Typ” – np. „Lightmaxx”. Jeśli pasuje kilka urządzeń, karta pokazuje
+ponumerowane **propozycje**. Dokładniejsze określenie („Lightmaxx Vega”) zawęża je; gdy zostanie tylko jedno, jest wybrane. Inaczej dotknij lub
+powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszone nazwy („Eurolight”) i tak znajdują właściwe.
+
+## Nabożeństwo: Planner, prezentacja, przygotowanie w trybie blind, konserwacja
+
+- **Planner** (Konfiguracja › Nabożeństwo › Planner): wklej listę pieśni (jeden wiersz na pieśń lub punkt programu) lub pobierz ją z **ChurchTools**
+  (adres i token logowania wpisz raz jako admin; token zostaje na urządzeniu). Dla każdej pieśni wybierz nastrój –
+  zapamiętane przypisania i sceny, których nazwa występuje w tytule, są proponowane. **📷** w każdym wierszu zapisuje światło, które jest teraz włączone, jako nową scenę dla tego punktu. „Utwórz listę cue” tworzy listę cue
+  (notatka = tytuł pieśni, „Dalej” jak zwykle) i zapamiętuje przypisanie „Pieśń → nastrój”.
+- **Prezentacja** (Konfiguracja › Nabożeństwo › Prezentacja): włącz „Światło podąża za prezentacją”.
+  - **OpenLP**: włącz zdalne sterowanie w OpenLP, wpisz IP i port 4316.
+  - **ProPresenter 7.9+**: w Ustawienia › Sieć włącz „Włącz sieć”, wpisz IP i port.
+  - **Inne programy** (SongBeamer, Companion, skrypty): przy każdej zmianie wywołaj pokazany adres
+    (`/api/v2/present?key=…&song=…&slide=…`). OSC i MIDI idą przez DMX i wejścia › Klawisze i regulatory (nauka).
+  - Zmiana pieśni uruchamia nastrój z „Pieśń → nastrój” (z przejściem), opcjonalnie „każdy nowy slajd: lista cue dalej”,
+    do tego reguły jak „slajd zawiera ‚Segen’ → uruchom scenę”. Działa w urządzeniu, także bez otwartej przeglądarki.
+- **Blind** (Konfiguracja › Sceny, przełącznik „🙈 Blind”): zmiany są tylko zapamiętywane, w sali wszystko zostaje, jak jest –
+  np. podczas kazania. „Zastosuj” (lub „Przejmij wszystkie” dla kilku scen) wysyła je do QLC+, „Odrzuć” je wyrzuca.
+- **Konserwacja**: Konfiguracja › Urządzenia › „Konserwacja – godziny pracy” liczy dla każdej oprawy, jak długo świeciła (reset po wymianie,
+  powiadomienie po przekroczeniu liczby godzin). ⚠ w nagłówku zgłasza, gdy Universe z oprawami nie ma wyjścia lub brakuje adaptera DMX
+  (np. odłączony). DMX niczego nie odsyła – czy pojedyncza oprawa „odpowiada”, można sprawdzić tylko z oprawami i adapterami obsługującymi RDM.
+
+## Zapis i projekt startowy
+
+☰ → **Projekty …** → wpisz nazwę → **Zapisz jako**. Potem wystarczy ☰ → **💾 Zapisz**. Poprzednia wersja zostaje za każdym razem jako
+wersja (do 20). Z **jako projekt startowy** projekt jest automatycznie wczytywany przy starcie.
+
+**Drukowanie:** ☰ › „🖨 Drukuj / PDF” otwiera widok do druku z listą patchy, grupami i listami cue wraz z notatkami. W oknie drukowania przeglądarki można ją też „Zapisać jako PDF”.
+
+**Przejęcie z innego projektu (technik):** ☰ › Projekty › „⊕ Przejmij z innego projektu …” pobiera części innego pliku projektu (.qxw, np. „⬇ Pobierz jako .qxw” z innego urządzenia) do bieżącego projektu bez jego zastępowania. Przeciągnij plik lub wybierz, potem zaznacz oprawy, grupy, funkcje i palety. To, czego potrzebuje funkcja (podfunkcje, oprawy, grupy, palety), jest automatycznie zaznaczane („jest potrzebne”). Nowe oprawy dostają wolne adresy DMX (jeśli możliwe, dawne), zdublowane nazwy dopisek „(2)”. Z „Używaj dalej takich samych opraw” przejęte sceny wskazują na istniejące oprawy o tej samej nazwie, typie i trybie zamiast tworzyć je podwójnie. Własne typy opraw z pliku trafiają do biblioteki. Nie są przejmowane grupy kanałów, layouty i pozycje w sali. ☰ › Cofnij cofa wszystko jednym krokiem.
+
+**Kopia zapasowa:** ☰ › Projekty › „⬇ Kopia zapasowa urządzenia” pobiera wszystkie projekty, projekt startowy, własne definicje urządzeń i ustawienia do jednego pliku. Na nowym Pi przywrócisz ją przez „⬆ Wczytaj kopię zapasową …”. Hasła i PIN-y nie są w niej zawarte – ustaw je potem od nowa.
+
+**Automatyczna kopia zapasowa (admin):** ☰ › Projekty › „Automatyczna kopia zapasowa” tworzy codziennie (lub co 12/6/1 godzinę) kopię w urządzeniu – tylko gdy coś się zmieniło; ostatnie 10 zostaje. Tam też „Zapisz teraz” i przywrócenie starszej kopii.
+
+**Zapisuj automatycznie:** Projekt z nazwą jest zapisywany przy zmianach co 5 minut (do ustawienia w ☰ › Projekty, także „wył.”). Jeśli to projekt startowy, Pi po awarii zasilania startuje z tym stanem.
+
+## Role, PIN-y i dostęp dla gości
+
+- **Gość** (bez logowania): tylko podgląd. Można wyłączyć.
+- **Operator**: obsługa (kafelki, lista cue, Master, Blackout).
+- **Technik**: dodatkowo konfiguracja, zapis.
+- **Admin**: dodatkowo DMX i wejścia, otwieranie/zastępowanie projektów, użytkownicy i PIN-y.
+
+Na co dzień jest **jeden PIN na rolę** (np. dla tabletu przy ołtarzu): jako admin ☰ → **Dostęp i PIN-y …**. Tam można też
+wyłączyć dostęp dla gości. Własne hasło zmienisz w ☰ → **Zmień własne hasło …** (zrób to od razu po pierwszym logowaniu).
+
+**Dziennik i restart (admin):** ☰ › „Dziennik i restart” pokazuje, kto kiedy co zmienił, a także logowania i nieudane próby. Jeśli LightDeck Console działa jako usługa lub w kontenerze Docker, można go tam też uruchomić ponownie; przeglądarki łączą się potem same.
+
+**Bez hasła:** ☰ › „Dostęp i PIN-y” › „Bez logowania można …”: tylko oglądać (domyślnie), obsługiwać, obsługiwać i konfigurować, lub wszystko. Przy „wszystko” nikt nie potrzebuje hasła – wtedy jednak każdy w sieci Wi-Fi może wszystko zmienić; używaj tylko w chronionej sieci.
+
+**Ostrzeżenia:** Gdy LightDeck uruchamia się ponownie (np. po aktualizacji) lub Universe z oprawami traci wyjście (odłączono adapter USB-DMX), u góry pojawia się komunikat, a telefon wibruje. ☰ › „🔔 Ostrzeżenia jako powiadomienia” pokazuje je także jako powiadomienie systemowe, dopóki aplikacja jest otwarta (tylko przez https).
+
+## Częste pytania
+
+### Oprawa nie świeci, choć scena jest włączona
+
+W sekcji **Na żywo** dotknij oprawy: widać tam, co na nią działa. Częste powody: **Blackout** włączony, **Master** na dole, kolor grupy
+na 0 % ma pierwszeństwo (◐ › Zwolnij), oprawa ma **kanał dimmera**, którego scena nie ustawia (użyj fadera „Jasność (dimmer)” lub
+podnieś dimmer w scenie), albo brakuje **wyjścia** (⚠ u góry w nagłówku, Konfiguracja › DMX i wejścia).
+
+### Oprawa robi co innego niż na obrazie sali
+
+Zwykle **adres DMX** lub **tryb** nie zgadza się z ustawieniem na oprawie. Konfiguracja › Urządzenia: 💡 zamiga oprawą,
+plan DMX pokazuje, jak ustawić adres na oprawie.
+
+### Utworzyłem oprawę jako „Generic”, a teraz znam model
+
+Konfiguracja › Urządzenia › **⇄** w wierszu – sceny zostaną przeliczone, zobacz „Zamiana urządzenia”.
+
+### Coś zostało przypadkiem zmienione
+
+☰ › **Cofnij** (dla scen, urządzeń, grup …), w edytorze layoutu ↶. Starsze stany: ☰ › Projekty (wersje) lub automatyczna kopia zapasowa.
+
+### Pełny ekran nie działa na iPadzie/iPhonie
+
+Apple nie pozwala stronom internetowym na pełny ekran. Zamiast tego: przycisk udostępniania ⬆︎ › **„Do ekranu początkowego”** – wtedy LightDeck startuje z nowej ikony
+jak aplikacja bez paska adresu (wyjaśnia to też przycisk ⛶). Na Androidzie i komputerze ⛶ działa bezpośrednio.
+
+### Mikrofon nie działa
+
+Zobacz „Mowa i dyktowanie”: wymaga https i zwykle internetu. Dyktowanie na klawiaturze telefonu działa zawsze.
+
+### Lista cue nie idzie dalej
+
+Czy u góry jest „⏸ Wstrzymano”? Wtedy dotknij ▶ (Wznów) lub „Dalej”. Kroki z „do Dalej” czekają na „Dalej”, tylko kroki z
+czasem trzymania idą dalej same (odliczanie).
+
+### Wartość z klasycznego interfejsu QLC+ się zawiesiła
+
+Na żywo › Nadpisane › zwolnij „Mikser interfejsu QLC+ (Simple Desk)” lub „Zwolnij wszystko”.
+
+## Gdy coś nie działa
+
+- Na Pi (przez ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – wszystkie polecenia: `lightdeck hilfe`
+  (zobacz [Instrukcja Raspberry Pi](RASPBERRY-PI.md), sekcja 5; podpolecenia `lightdeck …` pozostają po niemiecku)
+- Port zajęty? Czy działa jeszcze inny QLC+ (`pgrep -a qlcplus`)?
+- Logowanie zablokowane po kilku nieudanych próbach: chwilę poczekaj (blokada rośnie do 15 minut).
+
+## Ustawianie wyjścia do opraw
+
+Konfiguracja → **DMX i wejścia**: wybierz dla każdego Universe wyjście, np. adapter USB-DMX lub Art-Net. Mogą to robić tylko administratorzy.
+
+## Przejęcie show z DMX Simulatora
+
+W DMX Simulatorze „Zapisz show” (plik `dmx-show.json`). W LightDeck Console jako admin: ☰ → **Projekty …** → **Importuj show z DMX Simulatora …**.
+Oprawy, sceny, chase’y, sala i layouty zostaną przejęte. Własne typy opraw z symulatora są tworzone jako definicje urządzeń.
+
+## Znany interfejs QLC+
+
+Pozostaje dostępny pod `http://<IP-Pi>:9999/` (☰ → Klasyczny interfejs QLC+). U góry jego paska przycisk **„LightDeck Console”** wraca do aplikacji. Przeglądarka pyta tam o użytkownika i hasło.
+
+## Instalacja na Raspberry Pi (64 bit) lub komputerze z Linuksem
+
+Krok po kroku, z kartą pamięci, ekranem dotykowym i VNC: **[Instrukcja Raspberry Pi](RASPBERRY-PI.md)**.
+Do pokazów na serwerze z Docker/Portainer: **[Instrukcja Server](SERVER.md)**.
+
+**Aktualizacja:** ☰ › Aktualizacja pokazuje, czy jest nowa wersja (czerwona kropka przy menu). Na Raspberry Pi i serwerze
+wystarczy dotknąć „Aktualizuj teraz”, w Windows jest tam nowy instalator.
+
+W skrócie: zainstaluj Raspberry Pi OS (64-bit), potem na Pi:
+
+```sh
+curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash
+```
+
+To pobiera gotowe pakiety (nic nie jest kompilowane), konfiguruje usługę i pokazuje pierwsze hasło.
+Późniejsza aktualizacja przez `lightdeck update` (wszystkie polecenia: `lightdeck hilfe`). Istniejący QLC+ 5 zostanie zastąpiony, QLC+ 4 pozostaje nietknięty.
+
+## Instalacja w Windows (64 bit)
+
+1. Pobierz instalator: **[LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)** (zawsze najnowsza przetestowana wersja, bez logowania).
+2. Uruchom instalator. Nie wymaga uprawnień administratora i instaluje do `%LOCALAPPDATA%\Programs\LightDeck Console`.
+   Windows SmartScreen może ostrzec, bo instalator nie jest podpisany: „Więcej informacji” → „Uruchom mimo to”.
+3. Uruchamianie z menu Start:
+   - **LightDeck Console**: działa w tle (bez okna) i otwiera przeglądarkę.
+   - **LightDeck Console z oknem QLC+**: dodatkowo znany interfejs QLC+.
+   - **Zakończ LightDeck Console**.
+   Opcjonalnie instalator uruchamia je też przy logowaniu (pole „Uruchamiaj automatycznie przy logowaniu”).
+4. Przy pierwszym uruchomieniu zapyta zapora Windows: **Zezwól na dostęp** (sieć prywatna), inaczej telefony i tablety nie dotrą do komputera.
+5. Hasła na początku nie ma, każdy może wszystko (zabezpieczenie: zobacz „Role, PIN-y i dostęp dla gości”). Projekty i ustawienia leżą w `%USERPROFILE%\.qlcplus`
+   i zostają po odinstalowaniu.
+6. Adaptery USB-DMX (np. Enttec, Eurolite USB-DMX512 Pro) wymagają w Windows zwykle sterownika FTDI od producenta.

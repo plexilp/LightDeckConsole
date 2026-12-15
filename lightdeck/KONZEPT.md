@@ -537,7 +537,7 @@ Abgleich mit dem Original (Recherche 14.12.), vom User ausgewählt. Reihenfolge 
 | C | Projekt zusammenführen (Funktionen/Lampen aus anderer Datei) | erledigt |
 | C | Eigene 3D-Modelle im Raum | erledigt (.obj, max. 5000 Dreiecke) |
 | C | Menü aufräumen (erst Vorschlag mit Bild) | erledigt |
-| C | Sprachen Niederländisch, Französisch, Spanisch, Polnisch | nl, fr, es erledigt; pl folgt |
+| C | Sprachen Niederländisch, Französisch, Spanisch, Polnisch | erledigt |
 
 ## 11. Tests
 
