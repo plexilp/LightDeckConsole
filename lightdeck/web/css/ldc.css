@@ -1589,3 +1589,7 @@ dialog.pmerge { width: min(680px, 96vw); }
 .pmerge .pmall { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; }
 .pmerge .pmtype { margin-top: 4px; }
 .pmerge small.warn { color: #ffc35a; } .pmerge small.bad { color: #ff7a7a; }
+/* Farbauswahl: Weiß/Amber/UV-Regler (colorpop.js) */
+.colorpop .cpsl.ext input[type=range] { accent-color: #ffd9a0; }
+.colorpop .cpsl.ext input[data-ext="uv"] { accent-color: #8a4dff; }
+.colorpop .cpsl.ext input[data-ext="a"] { accent-color: #ffb020; }

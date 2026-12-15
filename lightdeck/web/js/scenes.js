@@ -153,12 +153,32 @@ export function mountScenes(ctx) {
     });
     return out;
   }
+  // Farbauswahl: nur die Regler, die die Lampen haben (R/G/B, Weiß, Amber, UV) – data-chans und die aktuellen Werte in data-extra
+  const EXT_ROLE = { w: 'white', a: 'amber', uv: 'uv' };
+  function chanAttrs(sfs, valsList) {
+    const roles = new Set(sfs.flatMap((sf) => (sf?.channels || []).map((c) => c.role)));
+    const ch = [...(['red', 'green', 'blue'].some((r) => roles.has(r)) ? ['r', 'g', 'b'] : []), ...Object.keys(EXT_ROLE).filter((k) => roles.has(EXT_ROLE[k]))];
+    const ex = Object.keys(EXT_ROLE).filter((k) => roles.has(EXT_ROLE[k])).map((k) => {
+      let v = 0;
+      sfs.some((sf, i) => { const idx = (sf?.channels || []).findIndex((c) => c.role === EXT_ROLE[k]); if (idx < 0) return false; v = valsList[i]?.get(idx) ?? 0; return true; });
+      return `${k}:${v}`;
+    });
+    return `data-chans="${ch.join(',')}" data-extra="${ex.join(',')}"`;
+  }
+  /** von Hand gesetzte Weiß/Amber/UV-Werte (Farbauswahl › Regler) auf die Kanäle einer Lampe */
+  function extraValues(sf, input, level) {
+    if (input?.dataset.extraMan !== '1') return new Map();
+    const ex = Object.fromEntries((input.dataset.extra || '').split(',').filter(Boolean).map((x) => x.split(':')));
+    const k = sf.channels.some((c) => c.role === 'dimmer') ? 1 : level / 255, out = new Map();
+    sf.channels.forEach((c, i) => { for (const [key, role] of Object.entries(EXT_ROLE)) if (c.role === role && ex[key] !== undefined) out.set(i, Math.round(Number(ex[key]) * k)); });
+    return out;
+  }
   /** eine Lampe als kompakte Zeile: Farbpunkt, Name, Helligkeit, ✕ – Kanäle und Palette aufklappbar */
   function lampRow(fxId, vals) {
     const fx = fixtures.find((f) => f.id === fxId); if (!fx) return '';
     const sf = simFx(fx), col = colorOf(sf, vals), quick = sf && (col.hasColor || col.hasDimmer);
     return `<section class="scfx" data-fx="${fxId}">
-      <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="fxcolor" value="${col.hex}" aria-label="${t('Farbe {name}', { name: esc(fx.name) })}">` : `<span class="nocolor" title="${t('ohne Farbe')}"></span>`}
+      <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="fxcolor" value="${col.hex}" ${chanAttrs([sf], [vals])} aria-label="${t('Farbe {name}', { name: esc(fx.name) })}">` : `<span class="nocolor" title="${t('ohne Farbe')}"></span>`}
         <span class="scname"><b>${esc(fx.name)}</b> <small class="muted">U${fx.universe}·${fx.address}</small><small class="scsrc" data-src="${fxId}"></small></span>
         ${quick ? `<label class="lvl" title="${t('Helligkeit')}"><input type="range" class="fxlevel" min="0" max="255" value="${col.level}" aria-label="${t('Helligkeit {name}', { name: esc(fx.name) })}"><b>${Math.round(col.level / 2.55)} %</b></label>` : '<span></span>'}
         <span class="cpbtns"><button type="button" data-cpfx="${fxId}" title="${t('Werte dieser Lampe kopieren')}" aria-label="${t('Werte von {name} kopieren', { name: esc(fx.name) })}">⧉</button>${clip ? `<button type="button" data-pafx="${fxId}" title="${t('Werte von „{name}“ einfügen', { name: esc(clip.name) })}" aria-label="${t('Werte einfügen in {name}', { name: esc(fx.name) })}">📋</button>` : ''}</span>
@@ -200,7 +220,7 @@ export function mountScenes(ctx) {
       const level = Math.max(0, ...cols.map((c) => Number(c.level) || 0));   // Helligkeit der Gruppe: die hellste Lampe (nach einem Verlauf nicht die erste)
       const open = openGroups.has(g.id);
       cards.push(`<section class="scgrp scgcard" data-grp="${g.id}">
-        <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" aria-label="${t('Farbe Gruppe {name}', { name: esc(g.name) })}">` : '<span class="nocolor"></span>'}
+        <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" ${chanAttrs(ids.map((id) => simFx(fixtures.find((f) => f.id === id) || {})), ids.map((id) => byFx.get(id) || new Map()))}" aria-label="${t('Farbe Gruppe {name}', { name: esc(g.name) })}">` : '<span class="nocolor"></span>'}
           <button type="button" class="scgtoggle" data-gtoggle="${g.id}" aria-expanded="${open}"><span class="car">${open ? '▾' : '▸'}</span> <b>${esc(g.name)}</b> <small class="muted">${tn(ids.length, '1 Lampe', '{n} Lampen')}</small></button>
           <label class="lvl" title="${t('Helligkeit für alle')}"><input type="range" class="grplevel" min="0" max="255" value="${level}" aria-label="${t('Helligkeit Gruppe {name}', { name: esc(g.name) })}"><b>${Math.round(level / 2.55)} %</b></label>
           ${clip ? `<button type="button" data-pagrp="${g.id}" title="${t('Werte von „{name}“ in alle Lampen der Gruppe einfügen', { name: esc(clip.name) })}">📋</button>` : ''}
@@ -302,6 +322,8 @@ export function mountScenes(ctx) {
       const section = box.querySelector(`.scfx[data-fx="${id}"]`); if (!section) continue;
       const c = section.querySelector('.fxcolor'), l = section.querySelector('.fxlevel');
       if (c && hex) c.value = hex; if (l) l.value = level;
+      const gc = row.querySelector('.grpcolor');   // Weiß/Amber/UV aus der Gruppen-Farbauswahl mitgeben
+      if (c && gc?.dataset.extraMan === '1') { c.dataset.extra = gc.dataset.extra; c.dataset.extraMan = '1'; }
       applyQuick(section);
     }
     renderPreview();
@@ -551,7 +573,9 @@ export function mountScenes(ctx) {
     if (!sf) return;
     const hex = section.querySelector('.fxcolor')?.value || '#ffffff';
     const level = Number(section.querySelector('.fxlevel')?.value ?? 255);
-    colorValues(sf, hex, level).forEach((v, ch) => {
+    const man = extraValues(sf, section.querySelector('.fxcolor'), level);
+    colorValues(sf, hex, level).forEach((v0, ch) => {
+      const v = man.has(ch) ? man.get(ch) : v0;
       if (v === null || v === undefined) return;
       queueValue(fxId, ch, v);
       const r = section.querySelector(`input[type=range][data-ch="${ch}"]`);

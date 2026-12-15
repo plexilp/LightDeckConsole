@@ -415,6 +415,8 @@
  "Wechselblinken – gerade/ungerade im Wechsel": "Clignotement alterné – pair/impair en alternance",
  "Weich überblenden – fließender Übergang zwischen den Schritten (z. B. für Regenbogen)": "Fondu doux – transition fluide entre les étapes (p. ex. pour l’arc-en-ciel)",
  "Weitere Lampen mit ersetzen: {n} gewählt": "Remplacer aussi d’autres projecteurs : {n} choisis",
+ "Weiß {w} · Amber {a} · UV {uv} (in der Farbauswahl unter „Regler“)": "Blanc {w} · Ambre {a} · UV {uv} (dans le sélecteur de couleur, onglet « Curseur »)",
+ "Weiß, Amber und UV stellst du in der Farbauswahl unter „Regler“ ein (für Lampen mit diesen Kanälen).": "Réglez le blanc, l’ambre et l’UV dans le sélecteur de couleur, onglet « Curseur » (pour les projecteurs disposant de ces canaux).",
  "Weiß, Amber, UV (für Lampen mit diesen Kanälen)": "Blanc, ambre, UV (pour les projecteurs avec ces canaux)",
  "Welche Farbe": "Quelle couleur",
  "Werte dieser Lampe kopieren": "Copier les valeurs de ce projecteur",

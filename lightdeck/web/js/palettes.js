@@ -2,6 +2,9 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: palette.list/create/update/delete/values, engine.override.set/clear.
 import { listTools, sortedFor } from './listsort.js';
 import { t } from './i18n.js';
+/** Weiß/Amber/UV einer Farbpalette als kurzer Hinweis neben der Farbe */
+const wauvText = (w) => (w.some(Boolean) ? t('Weiß {w} · Amber {a} · UV {uv} (in der Farbauswahl unter „Regler“)', { w: w[0], a: w[1], uv: w[2] })
+  : t('Weiß, Amber und UV stellst du in der Farbauswahl unter „Regler“ ein (für Lampen mit diesen Kanälen).'));
 // Paletten sind die von QLC+ 5 – sie erscheinen auch dort und lassen sich in Szenen und im Schnellzugriff anwenden.
 
 export const PALETTE_TYPES = {
@@ -76,9 +79,9 @@ export function mountPalettes(ctx) {
       case 'Color': {
         const s = String(v[0] || '#ffffff');
         const wauv = s.length === 13 ? [7, 9, 11].map((o) => parseInt(s.slice(o, o + 2), 16)) : [0, 0, 0];
-        return `<label>${t('Farbe')} <input type="color" data-color value="${esc(s.slice(0, 7))}"></label>
-          <details class="more" ${wauv.some(Boolean) ? 'open' : ''}><summary>${t('Weiß, Amber, UV (für Lampen mit diesen Kanälen)')}</summary><div class="grid2 mxform">
-          ${[t('Weiß'), 'Amber', 'UV'].map((n, i) => `<label>${n} <span class="rng"><input type="range" data-wauv="${i}" min="0" max="255" value="${wauv[i]}"><b>${wauv[i]}</b></span></label>`).join('')}</div></details>`;
+        // Farbe mit der eigenen Farbauswahl: Reiter „Regler“ hat R/G/B und Weiß, Amber, UV (für Lampen mit diesen Kanälen)
+        return `<label>${t('Farbe')} <input type="color" data-pop data-color value="${esc(s.slice(0, 7))}" data-chans="r,g,b,w,a,uv" data-extra="w:${wauv[0]},a:${wauv[1]},uv:${wauv[2]}" data-extra-man="1"></label>
+          <p class="small muted" data-wauvinfo>${wauvText(wauv)}</p>`;
       }
       case 'Dimmer': return `<label>${t('Helligkeit')} <span class="rng"><input type="range" data-v="0" min="0" max="255" value="${v[0] ?? 255}"><b>${Math.round((v[0] ?? 255) / 2.55)} %</b></span></label>`;
       case 'PanTilt': return `<div class="grid2 mxform">${rng(0, 0, 540, 'Pan (°)')}${rng(1, 0, 270, 'Tilt (°)')}</div>`;
@@ -131,8 +134,10 @@ export function mountPalettes(ctx) {
     } catch (e) { banner(e.message, 'bad'); }
   }
   function colorFromUi() {
-    const hex = ui.edit.querySelector('[data-color]').value;
-    const w = [...ui.edit.querySelectorAll('[data-wauv]')].map((r) => Number(r.value));
+    const inp = ui.edit.querySelector('[data-color]'), hex = inp.value;
+    const ex = Object.fromEntries((inp.dataset.extra || '').split(',').filter(Boolean).map((x) => x.split(':')));
+    const w = ['w', 'a', 'uv'].map((k) => Math.max(0, Math.min(255, Number(ex[k]) || 0)));
+    const info = ui.edit.querySelector('[data-wauvinfo]'); if (info) info.textContent = wauvText(w);
     return w.some(Boolean) ? hex + w.map((x) => x.toString(16).padStart(2, '0')).join('') : hex;
   }
 

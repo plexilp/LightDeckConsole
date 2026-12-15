@@ -415,6 +415,8 @@
  "Wechselblinken – gerade/ungerade im Wechsel": "Alternate flashing – even/odd alternating",
  "Weich überblenden – fließender Übergang zwischen den Schritten (z. B. für Regenbogen)": "Smooth crossfade – flowing transition between the steps (e.g. for rainbow)",
  "Weitere Lampen mit ersetzen: {n} gewählt": "Also replace other fixtures: {n} selected",
+ "Weiß {w} · Amber {a} · UV {uv} (in der Farbauswahl unter „Regler“)": "White {w} · Amber {a} · UV {uv} (in the colour picker under “Sliders”)",
+ "Weiß, Amber und UV stellst du in der Farbauswahl unter „Regler“ ein (für Lampen mit diesen Kanälen).": "Set white, amber and UV in the colour picker under “Sliders” (for fixtures with these channels).",
  "Weiß, Amber, UV (für Lampen mit diesen Kanälen)": "White, amber, UV (for fixtures with these channels)",
  "Welche Farbe": "Which colour",
  "Werte dieser Lampe kopieren": "Copy this fixture’s values",

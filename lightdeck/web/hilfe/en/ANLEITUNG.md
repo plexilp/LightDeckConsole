@@ -38,7 +38,7 @@ Every scene and every chase is a tile: tap to switch it on or off. The **master*
 
 Tap a group, then choose colour and brightness directly. This **takes priority over scenes** until “Release”.
 Tapping the colour swatch on the far right opens the **large colour picker** with “Recently used” and custom colours (palettes).
-The colour picker has three tabs: **Colours** (presets, recently used, palettes), **Colour field** (drag hue and saturation with your finger,
+The colour picker has three tabs (the **Sliders** tab shows only the channels the fixture has – including white, amber or UV if present; palettes show all): **Colours** (presets, recently used, palettes), **Colour field** (drag hue and saturation with your finger,
 brightness below) and **Sliders** (red, green, blue individually, also as numbers; the hex value at the top). Colour field and sliders take effect
 **immediately** – in a scene you see the colour while dragging. This applies wherever there is a colour dot (scenes, groups, RGB patterns, layout).
 

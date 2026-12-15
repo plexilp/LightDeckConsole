@@ -53,6 +53,12 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   };
   const sw = (c, title = c) => `<button type="button" class="cpsw" data-c="${c}" style="--c:${c}" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
   let tab = ['farben', 'feld', 'regler'].includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'farben';
+  // Kanäle des Ziels (data-chans="r,g,b,w,a,uv", sonst nur RGB) – nur die zeigen, die die Lampe hat. Weiß/Amber/UV stehen
+  // in data-extra="w:0,a:0,uv:0"; sobald man sie hier ändert, kommt data-extra-man="1" dazu (dann gelten sie statt der Automatik).
+  const EXT = [['w', t('Weiß')], ['a', 'Amber'], ['uv', 'UV']];
+  const chans = () => (target?.dataset.chans || 'r,g,b').split(',');
+  const extra = () => Object.fromEntries((target?.dataset.extra || '').split(',').filter(Boolean).map((x) => { const [k, v] = x.split(':'); return [k, Number(v) || 0]; }));
+  const extSlider = (k, label, v) => `<label class="cpsl ext"><span>${label}</span><input type="range" min="0" max="255" value="${v}" data-ext="${k}" aria-label="${label}"><input type="number" min="0" max="255" value="${v}" data-extn="${k}" aria-label="${t('{label} als Zahl', { label })}"></label>`;
   let hsv = [0, 1, 1];   // Farbfeld: Farbton, Sättigung, Helligkeit (bleibt beim Ziehen erhalten, auch bei Schwarz/Weiß)
   function render() {
     const cur = (target?.value || '#ffffff').toLowerCase(), rec = recentColors();
@@ -64,8 +70,9 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
       ${tab === 'feld' ? `<div class="cpfield" data-field aria-label="${t('Farbton (waagerecht) und Sättigung (senkrecht) – ziehen')}"><span class="cpmark"></span></div>
         <label class="cpsl"><span>${t('Helligkeit')}</span><input type="range" min="0" max="100" value="${Math.round(hsv[2] * 100)}" data-v aria-label="${t('Helligkeit der Farbe')}"><b class="cpv">${Math.round(hsv[2] * 100)} %</b></label>
         <p class="small muted cphint">${t('Ziehen ändert die Farbe sofort – zum Feinjustieren langsam ziehen.')}</p>`
-      : tab === 'regler' ? `<div class="cpsliders">${slider(0, t('Rot'), r)}${slider(1, t('Grün'), g)}${slider(2, t('Blau'), b)}</div>
-        <p class="small muted cphint">${t('Weiß, Amber, UV usw. einer Lampe: in der Szene unter „Kanäle“.')}</p>`
+      : tab === 'regler' ? `<div class="cpsliders">${chans().includes('r') ? slider(0, t('Rot'), r) : ''}${chans().includes('g') ? slider(1, t('Grün'), g) : ''}${chans().includes('b') ? slider(2, t('Blau'), b) : ''}
+          ${EXT.filter(([k]) => chans().includes(k)).map(([k, lbl]) => extSlider(k, lbl, extra()[k] ?? 0)).join('')}</div>
+        ${EXT.some(([k]) => chans().includes(k)) ? '' : `<p class="small muted cphint">${t('Weiß, Amber, UV usw. einer Lampe: in der Szene unter „Kanäle“.')}</p>`}`
       : `${rec.length ? `<small class="muted">${t('Zuletzt benutzt')}</small><div class="cpgrid">${rec.map((c) => sw(c)).join('')}</div>` : ''}
       <small class="muted">${t('Eigene Farben (Paletten)')}</small><div class="cpgrid">${(pals || []).map((p) => sw(p.color, p.name)).join('') || `<span class="muted small">${t('noch keine')}</span>`}
         ${canSave() ? `<button type="button" class="cpadd" data-save title="${t('Aktuelle Farbe als Palette speichern')}">${t('＋ In die Palette')}</button>` : ''}</div>
@@ -105,7 +112,7 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   }
   function selectorOf(inp) {
     if (inp.id) return '#' + CSS.escape(inp.id);
-    const own = 'input[type=color][data-pop]' + [...inp.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-pop' && a.name !== 'data-cp-sel')
+    const own = 'input[type=color][data-pop]' + [...inp.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-pop' && a.name !== 'data-cp-sel' && !/^data-(extra|extra-man|chans)$/.test(a.name))
       .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') + [...inp.classList].map((c) => '.' + CSS.escape(c)).join('');
     const host = inp.closest('[data-fx],[data-grp],[data-id],[data-item]');
     const hs = host ? ['data-fx', 'data-grp', 'data-id', 'data-item'].filter((n) => host.hasAttribute(n)).map((n) => `[${n}="${CSS.escape(host.getAttribute(n))}"]`).join('') : '';
@@ -146,6 +153,14 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   pop.addEventListener('input', (e) => {
     const el = e.target;
     if (el.dataset.v !== undefined) { hsv[2] = Number(el.value) / 100; live(hsv2hex(...hsv), false, 'v'); return; }
+    if (el.dataset.ext !== undefined || el.dataset.extn !== undefined) {   // Weiß/Amber/UV
+      const k = el.dataset.ext ?? el.dataset.extn, v = Math.max(0, Math.min(255, Number(el.value) || 0));
+      target = locate(); if (!target) return;
+      const ex = { ...extra(), [k]: v };
+      target.dataset.extra = Object.entries(ex).map(([a, b]) => `${a}:${b}`).join(','); target.dataset.extraMan = '1';
+      pop.querySelectorAll(`[data-ext="${k}"],[data-extn="${k}"]`).forEach((x) => { if (x !== el) x.value = v; });
+      live(target.value, false, 'ext'); return;
+    }
     if (el.dataset.rgb !== undefined || el.dataset.rgbn !== undefined) {
       const rgb = toRgb(target.value), k = Number(el.dataset.rgb ?? el.dataset.rgbn);
       rgb[k] = Math.max(0, Math.min(255, Number(el.value) || 0));

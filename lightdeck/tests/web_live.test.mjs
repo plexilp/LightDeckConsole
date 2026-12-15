@@ -1059,6 +1059,9 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   await clickNow('.colorpop [data-tab="regler"]');
   await page.waitForSelector('.colorpop [data-rgb="0"]', { timeout: T(3000) });
   const before = await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }).then((x) => JSON.stringify(x.values)), sc.id);
+  // nur die Regler, die die Lampen der Gruppe haben
+  const want = await page.$eval(gsel, (e) => (e.dataset.chans || 'r,g,b').split(',').map((k) => ({ r: '0', g: '1', b: '2' }[k] ?? k)));
+  assert.deepStrictEqual(await page.$$eval('.colorpop [data-rgb], .colorpop [data-ext]', (l) => l.map((e) => e.dataset.rgb ?? e.dataset.ext)), want, 'Regler passend zu den Lampen');
   await page.evaluate(() => { for (const [k, v] of [[0, 10], [1, 200], [2, 30]]) { const r = document.querySelector(`.colorpop [data-rgb="${k}"]`); r.value = v; r.dispatchEvent(new Event('input', { bubbles: true })); } });
   await page.waitForFunction((sel) => document.querySelector(sel).value === '#0ac81e', { timeout: T(3000) }, gsel);
   assert.strictEqual(await page.$eval('.colorpop .cphex', (e) => e.value), '#0ac81e');
@@ -1304,6 +1307,16 @@ await step('Einrichten › Paletten: Farbe anlegen, ändern, ausprobieren, in ei
   dialogAnswer = {};
   await page.$eval('#setupPal [data-color]', (e) => { e.value = '#0000ff'; e.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.waitForFunction(() => window.ldc.api.call('palette.list').then((l) => l.find((p) => p.name === 'Altarblau')?.color === '#0000ff'), { timeout: T(5000), polling: 300 });
+  // eigene Farbauswahl statt der des Browsers: Reiter „Regler“ hat R/G/B und Weiß, Amber, UV – UV setzen wird gespeichert
+  await clickNow('#setupPal [data-color]');
+  await page.waitForSelector('.colorpop:not([hidden]) [data-tab="regler"]', { timeout: T(3000) });
+  await clickNow('.colorpop [data-tab="regler"]');
+  assert.deepStrictEqual(await page.$$eval('.colorpop [data-rgb], .colorpop [data-ext]', (l) => l.map((e) => e.dataset.rgb ?? e.dataset.ext)), ['0', '1', '2', 'w', 'a', 'uv']);
+  await page.$eval('.colorpop [data-ext="uv"]', (r) => { r.value = '200'; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => window.ldc.api.call('palette.list').then((l) => /c8$/i.test(l.find((p) => p.name === 'Altarblau')?.values?.[0] || '')), { timeout: T(5000), polling: 300 })
+    .catch(async () => assert.fail('UV nicht gespeichert: ' + JSON.stringify(await page.evaluate(() => window.ldc.api.call('palette.list').then((l) => l.find((p) => p.name === 'Altarblau'))))));
+  await clickNow('.colorpop [data-tab="farben"]');
+  await page.keyboard.press('Escape');
   // ausprobieren an der ersten Lampe: übersteuert, dann freigeben
   const opt = await page.$eval('#setupPal [data-prev]', (s) => [...s.options].find((o) => o.value.startsWith('f')).value);
   await page.select('#setupPal [data-prev]', opt);
