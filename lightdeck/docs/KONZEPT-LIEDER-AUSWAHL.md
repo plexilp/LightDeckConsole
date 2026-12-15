@@ -1,0 +1,136 @@
+# Konzept: Lieder mit Teilen, klare Gruppen-Auswahl, Lampen im Raum auswählen
+
+Stand 2026-12-15, Auftrag des Users (Gespräch über „Ableton“-Shows: Live-Kirchenband ohne Klick/festes Tempo).
+Leitlinien wie immer: alles über QLC+ (API v2), Handy/Tablet/PC gleichwertig (Handy darf mehr scrollen, aber nichts
+braucht zwingend einen PC), großer Bildschirm wird ausgenutzt, verständlich für Ehrenamtliche.
+
+---
+
+## Teil A – Lieder mit Teilen („Lied-Ansicht“)
+
+### A.1 Problem und Idee
+Eine Zeitachse (Show) passt nicht: die Band spielt ohne Klick, mal schneller, mal langsamer, wiederholt spontan Refrains.
+Deshalb: **Licht folgt dem Lied-Teil, nicht der Uhr.** Jemand tippt „Refrain“, das Licht blendet weich über. Weiter-Knopf für
+die geplante Reihenfolge, freies Springen für Spontanes.
+
+### A.2 Begriffe
+- **Lied**: z. B. „Großer Gott, wir loben dich“. Wird einmal gepflegt und in vielen Gottesdiensten benutzt.
+- **Teil**: Intro, Strophe, Pre-Chorus, Refrain, Bridge, Instrumental, Outro, Schluss (frei benennbar, Art aus einer Liste).
+- **Basis**: die Grundstimmung des Lieds (eine Szene). Damit sieht das ganze Lied zusammenhängend aus.
+- **Variation**: ein Teil = Basis + Änderungen (z. B. Refrain heller und mit Farbwelle, Bridge nur hinten blau).
+- **Reihenfolge**: geplanter Ablauf der Teile im Lied (Strophe 1 → Refrain → Strophe 2 → Refrain → Bridge → Refrain → Schluss).
+  Teile dürfen mehrfach vorkommen; es ist dieselbe Variation.
+- **Gottesdienst-Ablauf**: die Lieder (und andere Punkte) in Reihenfolge – wie heute im Planer/Ablauf.
+
+### A.3 Abbildung auf QLC+ (alles läuft in QLC+, auch ohne Browser)
+- **Teil-Szene** je Variation: eine echte QLC+-Szene „Lied › Refrain“ = Basis-Werte + Änderungen, von LightDeck *berechnet*
+  (materialisiert). Ändert man die Basis, rechnet LightDeck alle Teil-Szenen neu – nur die geänderten Kanäle eines Teils bleiben.
+  (Collection aus Basis + Änderungs-Szene wäre auch denkbar, scheitert aber an HTP: ein Teil könnte nichts dunkler machen.)
+- **Effekte** eines Teils (RGB-Muster, Bewegung, Lauflicht): als Kollektion „Lied › Refrain“ = Teil-Szene + Effekte.
+- **Lied** = QLC+-Ablauf (Chaser) „Lied: Großer Gott“, Schritte = Teile in der Reihenfolge, **Halten ∞** (läuft nicht selbst
+  weiter), Überblendzeit je Teil.
+- **Gottesdienst-Ablauf** = Ablauf, dessen Schritte die Lied-Abläufe sind (QLC+ kann Abläufe in Abläufen). Der Planer legt
+  ihn wie heute an; ein Lied mit Teilen ersetzt dort einfach die bisherige „Stimmung je Lied“ (songMoods → Lied-Ablauf).
+- **Metadaten** (Art der Teile, Basis, Änderungen, Farbe der Kacheln) in `project.extra` „songs“ – die Wiedergabe braucht
+  sie nicht, nur Pflege und Anzeige.
+
+### A.4 Steuerung (Server, damit es auch per Numpad/MIDI ohne Browser geht)
+Neue API `song.*` (Datei `ldcapi_songs.cpp`), Zustand als Ereignis `song.state` an alle Geräte:
+- `song.go { song?, part? }` – Lied/Teil anspringen (startet bei Bedarf den Gottesdienst-Ablauf am passenden Lied).
+- `song.next` – nächster Teil laut Reihenfolge; am Liedende: nächstes Lied (einstellbar: anhalten oder weiter).
+- `song.prev`, `song.nextSong`, `song.prevSong`, `song.stop`.
+- Eingangs-Aktionen (Tasten & Regler, Numpad): Weiter, Zurück, nächstes/voriges Lied, Teil-Art direkt (z. B. Numpad 1 =
+  Strophe, 2 = Refrain, 3 = Bridge – springt zum nächsten Vorkommen dieser Art).
+
+### A.5 Pflege – Einrichten › Lieder
+- **Liste der Lieder** (Suche, Ordner wie bei Szenen). „＋ Lied“, Duplizieren, Löschen. Aus dem Planer: unbekannter Titel →
+  „als Lied anlegen“.
+- **Lied-Editor** (eine Seite, von oben nach unten – passt aufs Handy, am PC zwei Spalten):
+  1. **Basis**: vorhandene Szene wählen · „aktuelles Licht übernehmen“ · „neue Szene“ (öffnet den Szenen-Editor/Teil C).
+  2. **Teile**: Kacheln mit Art + Name + Farbe; „＋ Teil“ mit Vorlagen (Strophe, Refrain, Bridge …). Je Teil:
+     - „wie Basis“ oder Änderungen: **Energie** (dunkler/heller in Stufen), **Farbe für Gruppe/Auswahl** (Teil C),
+       **Effekt dazu** (RGB-Muster/Bewegung/Lauflicht), **Überblendzeit**.
+     - Anzeige, was sich gegenüber der Basis ändert („Refrain: +30 % · Bühne blau · Farbwelle“), ↺ zurück auf Basis.
+     - ▶ Probieren (übersteuert nicht, spielt die Teil-Szene).
+  3. **Reihenfolge**: Teile in eine Zeile ziehen/antippen (Strophe, Refrain, Strophe, Refrain …), Wiederholungen erlaubt.
+- Vorlagen-Lied: „Neues Lied wie …“ übernimmt Teile und Reihenfolge eines anderen Lieds.
+
+### A.6 Bedienen – Lied-Ansicht
+Eigener Platz im Bereich **Ablauf** (Umschalter „Liste | Lied“) und als **Layout-Element „Lied“** (für Kiosk/Pi):
+- Oben: aktuelles Lied groß, links/rechts „◀ voriges Lied / nächstes Lied ▶“, darunter die Lied-Liste des Gottesdienstes
+  (klein, antippbar).
+- Mitte: **Teil-Kacheln** in Reihenfolge (aktueller Teil hervorgehoben, nächster markiert) – große Tippflächen, Farbe je Art.
+  Unter den Kacheln eine Zeile „Springen“ mit den Teil-Arten (Strophe · Refrain · Bridge …) für Spontanes.
+- Unten: großer **Weiter**-Knopf (nächster Teil), Zurück, Anzeige „als Nächstes: Refrain“.
+- Handy hoch: Kacheln zweispaltig, Weiter unten fixiert; Tablet/PC: Kacheln in Reihen, daneben die Lied-Liste.
+
+### A.7 Später (nicht in der ersten Stufe)
+- Folien-Kopplung: Folienname „Refrain 1“ (OpenLP/ProPresenter) → Teil „Refrain“.
+- **Energie-Fader**: ein Regler skaliert Helligkeit/Effekt-Tempo des aktuellen Teils.
+- In der Probe „mittippen“ und die Reihenfolge so übernehmen.
+
+---
+
+## Teil B – Klare Gruppen-Auswahl in Szenen
+
+### B.1 Problem
+Wählt man „Alle RGB“, werden auch „Links“, „Rechts“, „Vorne“, „Hinten“ und alle Lampen mit angehakt. Man sieht nicht, dass
+man nur „Alle RGB“ gewählt hat; in der Szene gilt die zuerst gewählte Gruppe, ohne dass das sichtbar ist.
+
+### B.2 Lösung
+- **Auswahlliste mit drei Zuständen**: ✓ selbst gewählt (kräftig) · ◐ „enthalten über ‚Alle RGB‘“ (grau, mit Hinweis) · ☐.
+  Antippen einer enthaltenen Untergruppe macht sie nicht zur eigenen Karte, sondern öffnet „Untergruppe anders färben?“.
+- **Szene zeigt nur die selbst gewählten Gruppen als Karten.** Untergruppen erscheinen in der Karte als **Chips**
+  (Links · Rechts · Vorne · Hinten): Chip antippen = diese Lampen auswählen und ihnen eine eigene Farbe/Helligkeit geben.
+- **Ausnahmen sichtbar**: Lampen mit eigenen Werten bekommen in der Karte eine Markierung („eigene Farbe“) und „↺ wie Gruppe“.
+- Überschrift der Karte zeigt, wo die Werte herkommen („Alle RGB – 12 Lampen, 2 mit eigener Farbe“).
+
+---
+
+## Teil C – Lampen im Raum auswählen (2D/3D) statt in der Liste
+
+### C.1 Idee
+Im Raumbild (Grundriss oder 3D) Lampen **antippen statt suchen** – auch bei 100 Lampen ohne Namen auswendig zu kennen.
+Im Auswahl-Modus wird **nichts verschoben** (das bleibt der Raumeinrichtung vorbehalten).
+
+### C.2 Bedienung
+- **Antippen** = auswählen/abwählen (Mehrfachauswahl ist der Normalfall). Im **Grundriss** zusätzlich **Rechteck ziehen**.
+- **Schnellwahl-Chips** über dem Bild: Gruppen („Alle RGB“, „Links“ …), „alle“, „keine“, „umkehren“, „gleiche Lampenart“.
+- Ausgewählte Lampen leuchten im Bild mit Rahmen; die Liste darunter markiert dieselben (beides bleibt synchron).
+- **Auswahl-Leiste** (unten fest, auf allen Geräten gleich): „5 Lampen“ · 🎨 Farbe · ☀ Helligkeit · Palette · Kanäle … · ✕.
+  Farbe nutzt die bekannte Farbauswahl (mit nur den Reglern, die die gewählten Lampen haben).
+
+### C.3 Wo es gilt
+1. **Szenen-Editor** (Hauptfall): Werte gehen in die offene Szene (bzw. den offenen Lied-Teil, Teil A).
+2. **Sequenz-Schritt** und **Lied-Teil** (Änderungen eines Teils).
+3. **Schnellzugriff/Gruppen-Farbe** (Übersteuern live).
+4. **Gruppe aus Auswahl anlegen**, **Fader-Ziel** aus Auswahl.
+
+### C.4 Platz auf den Geräten
+- **PC / Tablet quer**: Raumbild links groß, Liste/Editor rechts, Auswahl-Leiste unter dem Editor.
+- **Tablet hoch / Handy**: Raumbild oben (Höhe ziehbar, einklappbar), Liste darunter, Auswahl-Leiste unten fixiert.
+  Auf dem Handy startet der **Grundriss** (Lampen leichter zu treffen), 3D per Umschalter; zwei Finger = zoomen/schieben.
+- Kleine Lampen-Ziele werden beim Antippen großzügig getroffen (nächste Lampe im Umkreis), Doppeltreffer → kleine Auswahlliste.
+
+### C.5 Technik
+- `sim/stage.js` hat schon Treffertest (Raum-Editor) → neuer Modus `select` (kein Ziehen), Rechteck im Grundriss.
+- Gemeinsames Modul `js/lampselect.js`: Auswahl-Zustand, Chips, Auswahl-Leiste; Ereignis „Auswahl geändert“ für Szenen,
+  Sequenzen, Lied-Teile, Schnellzugriff.
+
+---
+
+## Stufen
+
+1. **B** – Gruppen-Auswahl klar machen (klein, sofort spürbar).
+2. **C** – Lampen im Raum auswählen + Auswahl-Leiste im Szenen-Editor (danach in Sequenz/Schnellzugriff).
+3. **A1** – Lieder: Datenmodell, Pflege (Basis, Teile, Reihenfolge), Teil-Szenen berechnen.
+4. **A2** – Lied-Ansicht im Ablauf + Layout-Element + `song.*` im Server + Tasten/Numpad.
+5. **A3** (später, auf Ansage) – Folien-Kopplung, Energie-Fader, Probe-Mitschnitt.
+
+Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI prüft streng), Hilfe, develop.
+
+## Entscheidungen des Users (2026-12-15)
+- Variationen: **Basis + Änderungen** (Basis ändern → Teile ziehen mit, außer ihren eigenen Änderungen).
+- **Lied-Bibliothek**: Lieder einmal pflegen, der Planer nimmt sie für jeden Gottesdienst.
+- „Weiter“ am Liedende: **anhalten**; „nächstes Lied ▶“ wechselt bewusst.
+- Reihenfolge: **B → C → A**.
