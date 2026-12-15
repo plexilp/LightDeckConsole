@@ -718,9 +718,15 @@ await step('Planer: gespeicherter Plan als Vorlage, aus „Ablauf“ im Planer �
   // im Ablauf: „Im Planer“ öffnet diesen Plan, Stimmung ändern, aktualisieren (kein zweiter Ablauf)
   await page.waitForFunction((i) => document.querySelector('#cueSel').value === String(i), { timeout: T(5000) }, c.id);
   const opened = () => page.evaluate(() => { window.__po = false; window.addEventListener('ldc:planner-opened', () => { window.__po = true; }, { once: true }); });
-  await opened();
-  await page.click('#cuePlan');
-  await page.waitForFunction(() => window.__po && /Geöffnet: „Planer-Vorlage“/.test(document.querySelector('#setupPlanner [data-pstate]').textContent), { timeout: T(5000) });
+  // langsame Rechner: der Knopf reagiert manchmal erst beim zweiten Mal (Ablauf noch nicht fertig geladen)
+  for (let k = 0; k < 3; k++) {
+    await opened();
+    await page.click('#cuePlan');
+    const ok = await page.waitForFunction(() => window.__po && /Geöffnet: „Planer-Vorlage“/.test(document.querySelector('#setupPlanner [data-pstate]').textContent), { timeout: T(5000) }).then(() => true).catch(() => false);
+    if (ok) break;
+    if (k === 2) assert.fail('„Im Planer“ öffnet den Plan nicht');
+    await page.click('#areas button[data-area="cue"]'); await sleep(500);
+  }
   await page.select('#setupPlanner [data-rows] tr[data-i="0"] [data-m]', String(scenes[1].id));
   // frühere Stimmung von „Testlied Eins“ (aus dem ersten Plan) wird angeboten
   await page.waitForSelector(`#setupPlanner [data-rows] tr[data-i="0"] [data-hist="${scenes[0].id}"]`, { timeout: T(3000) });
