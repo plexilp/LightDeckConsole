@@ -1,0 +1,419 @@
+# LightDeck Console – Guide
+
+LightDeck Console est une commande lumière pour le navigateur. Elle tourne sur un petit ordinateur (p. ex. Raspberry Pi) sans écran.
+On la commande depuis un mobile, une tablette ou un PC sur le même Wi-Fi. LightDeck Console est un **fork de QLC+** (Q Light Controller Plus).
+La technique d’éclairage en arrière-plan est QLC+, avec par-dessus une nouvelle interface simple.
+
+Touchez une section pour la déplier, ou cherchez un mot-clé en haut (p. ex. « Pause », « Microphone », « Adresse »).
+
+> **Remarque sur les commandes :** les commandes vocales (p. ex. « Gottesdienst an », « Master auf 50 Prozent ») et les sous-commandes en ligne de commande `lightdeck …` (p. ex. `lightdeck hilfe`, `lightdeck neustart`) restent **en allemand**. Les libellés de l’interface, eux, sont dans la langue choisie.
+
+## Ouvrir dans le navigateur
+
+- `http://<IP-du-Pi>:9999/app/` – l’interface LightDeck. L’IP est affichée p. ex. par le routeur ou, sur le Pi, par `hostname -I`.
+- Le nom fonctionne généralement aussi : `http://<nom-du-Pi>.local:9999/app/` (p. ex. `raspberrypi.local`). Le paquet annonce LightDeck Console sur le réseau via mDNS (Avahi) ; certains anciens mobiles Android ne connaissent pas `.local` – utilisez alors l’IP ou le code QR.
+- Le microphone 🎙 nécessite HTTPS – voir [HTTPS.md](HTTPS.md) (Caddy devant, environ 5 minutes). La dictée du clavier du mobile fonctionne aussi sans.
+- Après l’installation, LightDeck est **ouvert** : toute personne sur le Wi-Fi peut tout faire, sans mot de passe.
+- Protéger : ☰ › « Accès & PIN » › **« Protéger l’accès »**, définir un mot de passe admin. Ensuite, les autres ne peuvent que regarder sans connexion
+  (réglable jusqu’à « commander »), les admins se connectent en haut à droite. Des PIN pour opérateur et technicien sont possibles en plus.
+
+**Ouvrir sur le mobile :** ☰ › « 📱 Ouvrir sur mobile/tablette (code QR) » affiche un code QR. Scannez-le avec l’appareil photo du mobile – le mobile doit être sur le même Wi-Fi. Pour les tablettes à la console, ☰ › « Lien Kiosk pour ce Layout » donne un code QR qui n’affiche que le Layout choisi.
+
+**Assistants** (☰ › « 🪄 Assistants », tout est facultatif, aperçu d’abord) : **Layout** prêt à l’emploi, **ambiances de couleur** comme scènes (chaud/froid, année liturgique, couleurs complémentaires, dégradé gauche→droite, multicolore par groupe), **effets de mouvement** pour Moving Heads (cercle, huit, vague, éventail, Ballyhoo) et **modèles de conduite** (culte, recueillement, concert, baptême – ambiances préremplies de façon adaptée, chaque étape attend « Suivant »).
+
+**Touche Retour** (navigateur ou mobile) : revient en arrière dans l’appli – vers la section ou sous-section précédente de Configuration ; si une boîte de dialogue est ouverte, elle la ferme.
+
+**Nouveau ici ?** ☰ › « ✓ Premiers pas » guide pas à pas dans la configuration (sortie, projecteurs, groupes, salle, scènes, enregistrement, PIN) et montre ce qui est déjà fait.
+
+**Pour essayer :** ☰ › **Projets …** › « 🎁 Charger le projet d’exemple » (en admin) – « Notre église », « Église avec Moving Heads » ou « Scène » avec projecteurs, scènes et chenillards prêts à l’emploi. Remplace le projet en cours.
+
+## Commande (à partir d’opérateur)
+
+Blackout, Tout éteindre et le Master sont visibles dans toutes les sections à droite (en bas sur mobile).
+
+### Tuiles, Master, Blackout
+
+Chaque scène et chaque chenillard est une tuile : un toucher l’allume ou l’éteint. Le **Master** règle l’ensemble,
+**Blackout** éteint tout immédiatement (un nouveau toucher : rallume).
+
+### Accès rapide aux groupes (◐)
+
+Touchez un groupe, puis choisissez directement couleur et luminosité. Cela est **prioritaire sur les scènes**, jusqu’à « Libérer ».
+Un toucher sur le champ de couleur tout à droite ouvre le **grand sélecteur de couleur** avec « Dernièrement utilisé » et les couleurs personnalisées (palettes).
+Le sélecteur de couleur a trois onglets : **Couleurs** (modèles, dernièrement utilisées, palettes), **Nuancier** (glisser le doigt pour la teinte et la saturation,
+en dessous la luminosité) et **Curseurs** (rouge, vert, bleu séparément, aussi en nombre ; en haut la valeur hexadécimale). Nuancier et curseurs agissent
+**immédiatement** – dans une scène, vous voyez la couleur dès que vous glissez. Cela vaut partout où il y a un point de couleur (scènes, groupes, motifs RGB, Layout).
+
+### Modifier ses propres Layouts
+
+✎ **Modifier** : ajouter des boutons, faders et titres, créer des pages.
+- **Disposer :** glisser les éléments (la page défile au bord ; sur mobile, maintenir brièvement puis glisser), ou, dans le menu, **« ⤵ Déplacer vers … »**
+  directement sous un titre, tout en haut ou tout en bas.
+- **Menu** (clic droit ou appui long) : modifier, assigner une touche, **🎛 Apprendre une touche ou MIDI** (appuyez simplement sur la touche du contrôleur
+  ou du clavier), ouvrir la scène dans Configuration …
+- **↶ ↷** dans la barre de modification (ou Ctrl+Z / Ctrl+Y) annulent ou rétablissent les modifications du Layout.
+- **Nouvelles scènes ici** (sous « ⋯ Page & Layout ») : chaque scène créée arrive automatiquement comme tuile sur cette page – même si elle est créée
+  sur un autre appareil, par la voix ou comme copie. Possible dans plusieurs Layouts à la fois (une page par Layout).
+- **Par page** (sous « ⋯ Page & Layout ») : **une seule scène allumée**, **fondu enchaîné** (p. ex. 2 s) et **disposition libre** : les éléments se placent librement avec des vides,
+  glisser les déplace, le coin change la taille. Sur mobile, ils se regroupent dans le sens de lecture.
+- **Glisser pour la taille** se fait par demi-pas (une tuile peut p. ex. faire 1½ de large). Les petites tuiles se glissent dans les vides à côté des grandes.
+- **Disposition libre, mais sur un écran plus petit** (p. ex. construite sur PC, utilisée sur le Pi) : choisir sous « Écrans plus petits » –
+  **réduire** (par défaut : tout est réduit uniformément, disposition comme construite), **passer à la ligne** (les uns sous les autres dans le sens de lecture) ou
+  **défilement latéral** (taille d’origine). La largeur de référence est celle à laquelle les positions ont été modifiées en dernier.
+- Les éléments Conduite et Tempo s’adaptent aux petites tuiles : d’abord les détails disparaissent (ensuite, notes), puis les boutons deviennent des symboles.
+- **🪄 Assistant de Layout :** construit un Layout prêt à l’emploi (culte, louange/concert ou simple) à partir de ce qui existe dans le projet.
+
+### Éléments de Layout particuliers (« + Autres … »)
+
+- **Groupe solo :** une seule scène allumée à la fois ; avec **transition**, la nouvelle scène apparaît en fondu pendant que l’ancienne s’éteint.
+- **Conduite :** Suivant/Précédent/⏸ Pause/Stop sur la console. Facultatif « Afficher les étapes » : faire défiler la liste, toucher saute à l’étape,
+  ⏭ saute l’étape suivante, ✎ réordonne les étapes, modifie les notes ou supprime des étapes. Avec une durée de maintien fixe, un compte à rebours s’affiche.
+- **Champ XY** (orienter les Moving Heads), **motif RGB** (motif, couleur, luminosité en direct), **horloge** (heure, chronomètre, compte à rebours),
+  **Blackout/Tout éteindre**, **Master/Submaster**, **Lumière sur la musique**, **Tempo** (taper en rythme ou régler les BPM – les conduites,
+  motifs RGB et mouvements liés suivent).
+- **Fader « Luminosité (Dimmer) des projecteurs/groupes » :** règle le Dimmer en plus de la couleur de la scène – pour que les couleurs brillent.
+- **Vue de la salle :** la scène (vue 3D) comme tuile – largeur et hauteur en glissant le coin comme pour toute tuile. Si elle est sur la page, la grande vue de la salle en haut disparaît. Dans ses réglages (✎), **Vue : 3D ou plan**.
+
+### Kiosk sur l’écran du Pi
+
+Le petit écran du Pi n’affiche en plein écran que les tuiles, le Master, Blackout et Tout éteindre – sans scène, modification ni menu.
+Quels Layouts : choisir un Layout, puis ☰ › **« 🖥 Kiosk … »** › case **« Afficher aussi ce Layout sur l’écran du Pi »**. Si plusieurs sont activés, on bascule en haut du Kiosk.
+Activation sur le Pi : `lightdeck kiosk an` (voir le [guide Raspberry Pi](RASPBERRY-PI.md)).
+
+### Vue de la salle en haut : hauteur et on/off
+
+Sous la vue de la salle se trouve une **poignée** (petite barre) : glisser change la hauteur, mémorisée par section (Commande, Conduite, Live …) et par appareil ;
+un **double toucher** la réinitialise. « ▭ Scène » dans la barre d’outils la masque complètement. Pour gagner de la place sur la tablette : placer la vue de la salle comme tuile dans le Layout.
+
+## Conduite (à partir d’opérateur)
+
+Une liste de déroulement pour le culte : « Maintenant » et « Ensuite » en grand, notes par étape, **Suivant**.
+- Fonctionne aussi avec une **télécommande de présentation** (Page ↓ = suivant).
+- **⏸ Pause** à côté de Suivant/Stop suspend la conduite – clairement signalé (« ⏸ En pause », cadre violet). ▶ reprend,
+  « Suivant » passe tout de suite à l’étape suivante.
+- Si une étape a une durée de maintien fixe, un **compte à rebours** indique quand cela continue.
+- **＋ Séquence :** réglez la lumière, « ＋ Étape » l’enregistre comme étape suivante (sans créer de scènes avant) ; « 📷 reprendre » remplace la lumière d’une étape.
+- 📋 **Dans le Planificateur** ouvre la conduite dans le planificateur de culte.
+
+## Live (tous)
+
+- **🩺 Diagnostic** (en haut de Live, aussi via ☰ › Diagnostic) : combien de projecteurs reçoivent actuellement un signal, ce qui tourne, ce qui est forcé
+  et quels faders ne sont pas en position de base (faders de luminosité, fader de lecture d’une scène sous 100 %, Master, Blackout) –
+  chacun se remet à zéro avec ↺, ou **🧯 Tout réinitialiser** : tout éteindre, tout libérer (table de mixage comprise), tous les faders à zéro, Master 100 %,
+  Blackout désactivé. Pour les projecteurs, **« uniquement avec signal »** n’affiche que ceux qui reçoivent une valeur ; toucher montre ce qui agit sur eux.
+- Remarques (Blackout activé ? Master en bas ?) et ce qui tourne actuellement (avec Stop).
+- **Forcé :** accès rapide, table de mixage, faders … – « Libérer » individuellement ou **« Tout libérer »**. Les valeurs de la table de mixage de l’interface
+  QLC+ classique apparaissent comme « Table de mixage de l’interface QLC+ (Simple Desk) ».
+- Chaque projecteur avec couleur et luminosité. **Toucher un projecteur :** ce qui agit sur lui, tous les canaux, 💡 le faire clignoter, **« Libérer uniquement ce projecteur »**.
+
+## Tout éteindre et Libérer
+
+- **Maintenir « Tout éteindre »** jusqu’à ce que la barre soit pleine (barre d’espace : immédiat) : arrête toutes les scènes et conduites et libère tout – couleurs de groupe,
+  table de mixage (aussi celle de l’interface QLC+) et faders de luminosité.
+  Un court maintien suffit (une demi-seconde environ). La lumière **s’éteint en douceur** – la durée (immédiat à 5 s, 1,5 s par défaut) se règle sous
+  Configuration › DMX & entrées à « Master » ; elle vaut aussi pour « Tout éteindre » par touche/MIDI.
+- **« Tout libérer »** (Live › Forcé et dans l’accès rapide ◐) ne fait que libérer, les scènes continuent.
+
+## Configuration (à partir de technicien)
+
+### Appareils, plan DMX
+
+- **＋ Ajouter un appareil :** chercher dans la bibliothèque, choisir mode, nombre et adresse. Absent de la bibliothèque ? « Créer un appareil personnel » avec le
+  tableau DMX du mode d’emploi (admin uniquement).
+- **🎙 Par la voix / texte :** annoncer ou taper les projecteurs – voir « Voix et dictée ».
+- Dans le tableau : 💡 fait clignoter un projecteur (pour le trouver dans la salle), ⚙ ouvre les propriétés du canal (fondu enchaîné, priorité HTP/LTP, courbe).
+- **Plan DMX :** les 512 canaux d’un Universe en grille, chaque projecteur est un bloc coloré. **Glisser** un bloc sur un canal (ou le toucher, puis toucher le
+  canal) fixe l’adresse de départ – vert = libre, rouge = chevauchement. Le projecteur choisi montre comment régler l’adresse sur le projecteur
+  (affichage d001 ou **commutateurs DIP**). « Répartir sans trou » place tous les projecteurs à la suite sans trou.
+
+### Remplacer l’appareil (⇄)
+
+Donner à un projecteur un autre type d’appareil, p. ex. « Generic RGBW » → le bon modèle. Le projecteur reste le même (nom, groupes, place dans la salle,
+Layouts), les **scènes sont converties** (rouge → rouge, Dimmer → Dimmer).
+- Auparavant, un **aperçu** montre ce qui est repris, ce qui disparaît et si des adresses DMX se chevauchent – avec une suggestion d’adresse libre à proximité.
+- Si seul le nouveau projecteur a un Dimmer, il est ouvert dans les scènes avec lumière (sinon il resterait noir).
+- **↶** dans la ligne annule le remplacement (jusqu’au prochain redémarrage).
+- **Plusieurs à la fois :** sous « Remplacer aussi d’autres projecteurs », les projecteurs identiques (même type et mode) sont déjà cochés – p. ex. les 13
+  « Generic » d’un coup vers le bon modèle. Si l’ancien projecteur était « Generic » sans signification de canaux, associez **selon le numéro de canal** (1 → 1).
+
+### Types d’appareil
+
+Configuration › **Types d’appareil** montre tous les modèles de la bibliothèque avec leurs modes et canaux (recherche, « uniquement les personnels », « uniquement dans le show »). ✎ dans la
+liste des appareils ouvre le type d’un projecteur.
+- **Appareils standard** : consultation seule – « ⧉ Copier comme appareil personnel » crée une copie modifiable.
+- **Appareils personnels :** créer, dupliquer, renommer, supprimer des modes ; déplacer les canaux par la poignée ⠿, en ajouter, les renommer, définir la tête.
+- **Canaux et plages :** déplier chaque canal et modifier les plages (valeurs de–à avec un nom, p. ex. « 0–9 Off, 10–255 Strobe lent → rapide ») :
+  ＋ Plage, ✕ supprimer, **Répartir** en n plages de taille égale, plus un type (p. ex. Shutter ouvert/fermé, Strobe, couleur avec choix de couleur).
+  Les plages vont de 0 à 255 et ne doivent pas se chevaucher (les erreurs s’affichent juste en dessous). Un canal vaut pour **tous les modes**
+  qui l’utilisent. Les canaux avec une fonction QLC+ fixe (p. ex. « Rouge ») n’ont pas de plages propres – **Définir les plages soi-même** les convertit.
+  Les appareils standard n’affichent leurs plages qu’en lecture.
+- **Caractéristiques techniques :** dimensions (mm), poids, angle d’ouverture min/max, Pan/Tilt max, puissance et température de couleur. L’espace 3D utilise
+  l’angle d’ouverture (cône de lumière, zoom), Pan/Tilt max (plage de mouvement) et les dimensions (taille du projecteur). Si certains modes ont leurs propres indications,
+  les valeurs modifiées y sont aussi reportées. Si vous avez réglé autrement un projecteur dans la salle (p. ex. l’angle d’ouverture), cette
+  valeur continue de s’appliquer ; sinon, après l’enregistrement, c’est la valeur du type d’appareil.
+- **Enregistrer :** les projecteurs du show qui utilisent le type reçoivent la nouvelle version, leurs valeurs de scène suivent le canal. **↶ Annuler**
+  annule la dernière modification enregistrée.
+- Lors du **téléchargement d’un projet**, les appareils personnels sont inclus dans le fichier et installés en premier lors du téléversement sur un autre appareil.
+- **⬆ Téléverser un type de projecteur :** types de projecteurs personnels de QLC+ (**.qxf**, p. ex. créés avec le Fixture Editor de QLC+) ou un ZIP en contenant plusieurs –
+  glisser dans la zone de la fenêtre ou **📂 Choisir un fichier** (ouvre l’explorateur de fichiers, aussi sur le Pi). Vous pouvez aussi glisser le fichier directement sur la liste.
+  Si le type existe déjà (même fabricant et modèle), seuls les **modes manquants** sont ajoutés (les modes avec les mêmes canaux sont
+  ignorés ; même nom avec d’autres canaux reçoit le suffixe « (téléversé) »). Pour un appareil standard non modifiable,
+  un appareil personnel « … (modes personnels) » est créé.
+- **⬇ Exporter les miens** télécharge tous les types personnels en ZIP, **⬇ Exporter** sur un type unique un .qxf – pour QLC+ ou un autre LightDeck.
+
+### Scènes
+
+- En haut, une **barre d’aperçu** avec tous les projecteurs (dans la disposition des groupes).
+- **« ＋ Projecteurs / groupes … »** ouvre une liste à cocher. Chaque groupe est une carte avec couleur, luminosité et ✕, ses projecteurs s’y déplient.
+- **Dégradé de couleur** par groupe : couleurs (＋ pour plus), arc-en-ciel, direction (gauche → droite, haut → bas … ou selon l’adresse DMX) et luminosité
+  (identique, plus clair, plus sombre …) ; enregistrable comme **💾 modèle**, « 🌈 Appliquer le dégradé ».
+- **👁 Aperçu dans la vue de la salle** montre la scène sans modifier la salle. **🙈 Aveugle :** mettre les modifications en attente, « Appliquer » plus tard.
+- **⇄ Comparer** met deux scènes côte à côte et teste la transition.
+- **Dossiers :** « 📁 ＋ Dossier » crée un dossier (p. ex. « Avent »), classez les scènes par **glisser** sur le titre du dossier
+  (mobile/tablette : maintenir brièvement, puis glisser), ✎ sur le titre renomme. Dans tous les champs de sélection (étapes de conduite, boutons de Layout,
+  « + Boutons »), les scènes apparaissent alors sous leur dossier. Ce sont les dossiers de QLC+ – visibles aussi sous « Toutes les fonctions ».
+- Si autre chose agit sur un projecteur, c’est indiqué en dessous (p. ex. « ⚠ Priorité : ◐ Autel (couleur) »).
+
+### Conduites, séquences, effets, shows
+
+- **Conduites et séquences :** modifier les étapes, répéter (une fois, boucle, aller-retour, aléatoire), tester – la commande se fait dans la section « Conduite ».
+- **Construire une séquence sans allers-retours :** toucher une étape – elle s’allume immédiatement (interrupteur « afficher l’étape choisie en direct »). En dessous, « Lumière de
+  l’étape N » : choisir un groupe ou des projecteurs, puis couleur, luminosité, Off, Shutter, Pan/Tilt – cela va directement dans l’étape. **🎬 Scène** reprend la
+  lumière d’une ou plusieurs scènes (la séquence intègre les projecteurs manquants après confirmation). **🪄 Générer des étapes :** chenillard, montage,
+  démontage, changement de couleur, course arc-en-ciel, clignotement alterné – ordre selon le groupe ou selon la position dans la salle. La case à cocher sur le numéro
+  marque des étapes pour régler fondu d’entrée/maintien pour toutes. « Δ » indique combien de projecteurs changent par rapport à l’étape précédente ; en haut figure
+  la durée totale.
+- **Motifs RGB**, **mouvements** (Moving Heads), **collections**. Motifs propres de LightDeck : **Arc-en-ciel** (défilant, tous en même temps
+  ou fixe), **Vague de couleur** (entre deux couleurs), **Comète** (point lumineux avec traînée), **Scintillement**. Sous « Plus de réglages », la
+  **direction** (gauche → droite, droite → gauche, haut/bas, centre → extérieur …) – elle suit la disposition du groupe ; pour « selon la position dans la
+  salle », disposez le groupe avec **comme dans la salle**.
+- **🎨 Dessiner un motif** (dans le motif RGB, à côté du choix du motif) : dessiner son propre motif image par image sur la grille du groupe – couleurs de pinceau,
+  « Off » pour gommer et la **couleur du motif** (que vous réglez ensuite normalement dans le motif RGB). Copier des images, décaler d’une colonne/rangée
+  ou faire défiler une fois avec **« ⧉ Course → »** ; transition sèche ou douce, ▶ aperçu. Après l’enregistrement, il figure dans la
+  sélection sous **« 🎨 Dessiné »** ; **« ✏️ Modifier les images »** le modifie ou le supprime. Il tourne dans QLC+ comme tout autre motif.
+  **🧩 Kit** dans la même fenêtre : choisir mouvement (course, va-et-vient, centre → extérieur, remplir, clignotement alterné, scintillement …), largeur, répétition
+  et traînée, « Générer » – les images sont créées avec la couleur du pinceau et peuvent ensuite être retouchées à la main.
+- **Les listes** (scènes, motifs, mouvements …) ont en haut une recherche et le tri « Nom A–Z », « Plus récents d’abord » ou « Plus anciens d’abord ».
+- **Shows :** ligne de temps avec scènes, conduites et motifs sur des pistes, glisser les barres, lire.
+- **Audio & vidéo :** téléverser de la musique ou des vidéos (lues sur l’appareil). **Lumière sur la musique :** avec un microphone sur l’appareil, basses, médiums ou
+  volume lancent des scènes ou règlent leur luminosité.
+- **Scripts :** enchaînements du type « scène allumée, attendre 10 s, scène suivante » (le lancement de programmes est bloqué pour des raisons de sécurité).
+- **Palettes :** couleurs, luminosités, positions enregistrées – à appliquer d’un geste dans les scènes et l’accès rapide. Lors de l’**essai** sur
+  un projecteur, le curseur « Luminosité » règle le Dimmer correspondant (sinon une couleur resterait sombre).
+- **Planifications :** p. ex. le dimanche à 09:30 lancer « Einlass » – tourne sur l’appareil, même sans navigateur ouvert (l’horloge du Pi doit être juste).
+- **Toutes les fonctions** avec dossiers. **☆ Fonction de démarrage :** toucher (★) – la fonction démarre au chargement du projet (p. ex. éclairage de base).
+  **🔍 Où est-ce utilisé ?** montre où la fonction apparaît : conduites, collections, shows, scripts, Layouts (page/tuile), touches & curseurs,
+  planifications, lumière sur la musique.
+- **Motif RGB › Fondu doux :** transition fluide entre les étapes (automatiquement activé pour arc-en-ciel et vague de couleur).
+- **Élément Tempo :** facteur ¼ · ½ · 1× · ×2 · ×4 sur le tempo tapé.
+- **Scènes :** ⧉ sur un projecteur copie ses valeurs, 📋 les colle sur un autre projecteur ou un groupe entier (même type de projecteur :
+  canal par canal, sinon selon la signification – rouge sur rouge, Pan sur Pan). **🪄 Depuis des programmes …** crée une scène par programme, couleur ou gobo d’un canal
+  (sur demande dans un dossier et avec une conduite).
+- **Motif RGB › Mélanger :** normal, additionner, soustraire ou masque – pour superposer plusieurs motifs.
+- **Groupes de canaux** (Configuration › Groupes, en bas) : canaux nommés, p. ex. « tous les Pan » – choisir les projecteurs (tous ou un groupe) et le type de canal.
+  Dans le Layout, un **fader « Canaux »** dessus : plage de/à, inverser, libérer tout en bas. Il force les scènes (comme les couleurs de groupe).
+- **Touches & curseurs :** en plus page suivante/précédente, Layout suivant, taper le tempo et Lumière sur la musique on/off par touche ou MIDI.
+
+### Groupes
+
+« Disposition pour motifs RGB » définit comment les projecteurs sont suspendus côte à côte : grandes cases avec nom, tête et adresse, glisser les projecteurs pour les échanger,
+avec ＋/✕ sur les numéros de colonnes et de rangées, insérer ou supprimer des colonnes/rangées vides. Les projecteurs ajoutés plus tard au groupe sans place figurent
+en haut sous **« Pas encore rangés »** – les glisser sur la grille ou « Tout ranger » (sinon ils ne reçoivent aucun motif RGB).
+
+### DMX & entrées, table de mixage
+
+- **DMX & entrées :** où va la lumière ; rechercher l’**adaptateur USB-DMX** et régler le type (p. ex. Enttec Pro ou Open DMX) ; Art-Net/sACN via ⚙.
+- **Touches & curseurs :** apprendre un contrôleur MIDI ou des boutons et les assigner à des scènes, « Suivant » de la conduite, Master ou Blackout – agit aussi sans navigateur ouvert.
+- **⌨ Pavé numérique réservé à LightDeck** (Linux/Raspberry Pi, en haut de « Touches & curseurs ») : choisir un pavé numérique USB ou radio – il appartient alors entièrement à
+  LightDeck et **ne tape plus nulle part** (pas même sur l’écran du Pi). Vous assignez les touches comme pour un contrôleur
+  (＋ Association, appuyer sur la touche) ou avec le **préréglage** : Entrée = conduite suivante, − = précédent, 0 = tout éteindre, virgule = Blackout, 1–9 = scènes on/off.
+  Débrancher et rebrancher est possible à tout moment ; « – pas de pavé numérique – » le libère à nouveau.
+- **Table de mixage :** toutes les adresses DMX en curseurs, montre la sortie de QLC+ (quel projecteur réagit ?), enregistrer les valeurs réglées « En scène … ».
+
+## Salle (à partir de technicien)
+
+Salle, mobilier et positions des projecteurs pour la vue de la salle.
+- **Sélection multiple :** Ctrl+clic, interrupteur « ☐ Plusieurs » (mobile/tablette) ou tracer un cadre dans le plan ; les valeurs du formulaire valent alors pour tous.
+- **Un seul axe :** sélecteur « libre · X · Hauteur · Profondeur ». **Disposer** (à partir de deux sélectionnés) : ensemble, rangée, même X/hauteur/profondeur, centrer.
+- Le **mobilier** peut aussi être touché et déplacé dans la **vue 3D** (onglet « Mobilier & salle », puis « 3D »).
+- Zoomer le plan avec la molette ou deux doigts, déplacer avec un doigt sur la zone libre ; « ⤢ Ajuster » montre à nouveau tout.
+- **⌂ Comme angle de vue initial** (3D) : enregistrer l’angle de vue actuellement réglé – la vue 3D démarre avec lui à l’ouverture ou au
+  rechargement, sur tous les appareils. Sous « Angle de vue … », « ⌂ Angle de vue initial » y ramène à tout moment.
+
+## Voix et dictée
+
+Partout où LightDeck comprend la parole, on peut aussi **taper** – et sur mobile, utiliser simplement la **dictée du clavier** (🎤 sur le
+clavier) : le mobile écrit alors ce qui est dit dans le champ, et LightDeck l’interprète.
+
+**Le microphone 🎙 de LightDeck** utilise la reconnaissance vocale du navigateur :
+- **Chrome/Edge** envoient pour cela la voix au service de Google ou de Microsoft – cela nécessite **Internet**. Sans Internet : dictée du clavier ou taper.
+- Le microphone ne fonctionne qu’en **https** (voir [HTTPS.md](HTTPS.md)). La dictée du clavier fonctionne toujours.
+- Firefox n’a pas de reconnaissance vocale – y taper ou dicter.
+
+### Commandes pendant la commande (🎙 en haut ou champ de commande)
+
+**Les commandes vocales restent en allemand.** Exemples :
+
+- « **Gottesdienst an** », « Lobpreis Blau aus », « Abendmahl-Licht aus » – scènes et conduites (allumer/éteindre)
+- « **Master 50 Prozent** », « heller » (plus clair), « dunkler » (plus sombre), « **Blackout** », « Blackout aus », « **alles aus** » (tout éteindre)
+- « **Altar blau** », « Pfeiler warmweiß 50 Prozent », « **Orgel Scheinwerfer 80 Prozent** », « Links aus », « **Links freigeben** », « alle rot » – groupes
+- « Fader Altar auf 70 » – fader d’un Layout
+- Plusieurs à la fois : « Gottesdienst an und Master 80 »
+
+Les noms n’ont pas besoin d’être exacts : les traits d’union, les mots prononcés collés (« Orgelscheinwerfer ») et les petites erreurs d’écoute passent.
+Si plusieurs scènes correspondent (« Lobpreis an »), LightDeck demande.
+
+### Créer des projecteurs (Configuration › Appareils › 🎙 Par la voix / texte)
+
+Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui manque est surligné en jaune. Seul « fertig » (ou le bouton) crée les projecteurs.
+- « **Neue Lampe** Typ Stairville Par 36, Name Kanzel, Adresse 40 » (nouveau projecteur, type, nom, adresse)
+- « **3 neue Lampen** Typ Eurolite LED Par, Gruppe Altar » – trois projecteurs identiques à la suite, directement dans un groupe
+- « **Lampe 2** Adresse 50 », « Lampe 2 Name Taufbecken », « Universe 2 », « 8 Kanäle » (choisit le mode à 8 canaux)
+- « lösche Lampe 3 » (supprimer), « von vorne » (depuis le début), « **fertig** » (terminé)
+
+**Les mots-clés restent en allemand.** Sans adresse, LightDeck prend la prochaine libre.
+
+**Rechercher un appareil :** dites simplement le fabricant ou le modèle, même sans « Typ » – p. ex. « Lightmaxx ». Si plusieurs appareils correspondent, la carte affiche des
+**suggestions** numérotées. Être plus précis (« Lightmaxx Vega ») les restreint ; s’il n’en reste qu’un, il est choisi. Sinon, touchez ou dites
+« **Nummer 2** » / « den zweiten ». Un mot mal entendu (« Eurolight ») trouve quand même le bon appareil.
+
+## Culte : Planificateur, présentation, préparation en aveugle, maintenance
+
+- **Planificateur** (Configuration › Culte › Planificateur) : coller une liste de chants (une ligne par chant ou point du programme) ou la récupérer depuis **ChurchTools**
+  (saisir une fois l’adresse et le jeton de connexion en admin ; le jeton reste sur l’appareil). Choisir une ambiance par chant –
+  les associations mémorisées et les scènes dont le nom figure dans le titre sont suggérées. **📷** sur chaque ligne enregistre la lumière actuellement allumée comme nouvelle scène pour ce point. « Créer la conduite » crée une conduite
+  (note = titre du chant, « Suivant » comme d’habitude) et mémorise l’association « Chant → ambiance ».
+- **Présentation** (Configuration › Culte › Présentation) : activer « La lumière suit la présentation ».
+  - **OpenLP** : activer la télécommande dans OpenLP, saisir l’IP et le port 4316.
+  - **ProPresenter 7.9+** : sous Paramètres › Réseau, « Activer le réseau », saisir l’IP et le port.
+  - **Autres programmes** (SongBeamer, Companion, scripts) : appeler l’adresse affichée à chaque changement
+    (`/api/v2/present?key=…&song=…&slide=…`). OSC et MIDI passent par DMX & entrées › Touches & curseurs (apprentissage).
+  - Un changement de chant lance l’ambiance de « Chant → ambiance » (avec transition), en option « chaque nouvelle diapo : conduite suivante »,
+    plus des règles comme « la diapo contient “Segen” → lancer la scène ». Tourne sur l’appareil, même sans navigateur ouvert.
+- **Aveugle** (Configuration › Scènes, interrupteur « 🙈 Aveugle ») : les modifications sont seulement mises en attente, tout reste inchangé dans la salle –
+  p. ex. pendant la prédication. « Appliquer » (ou « Tout reprendre » pour plusieurs scènes) les envoie à QLC+, « Rejeter » les supprime.
+- **Maintenance** : Configuration › Appareils › « Maintenance – heures de fonctionnement » compte pour chaque projecteur depuis combien de temps il a été allumé (réinitialisation après remplacement,
+  avertissement à partir d’un nombre d’heures). ⚠ dans l’en-tête signale quand un Universe avec projecteurs n’a pas de sortie ou que l’adaptateur DMX manque
+  (p. ex. débranché). Le DMX ne renvoie rien – savoir si un projecteur « répond » ne se vérifie qu’avec des projecteurs et adaptateurs compatibles RDM.
+
+## Enregistrer et projet de démarrage
+
+☰ → **Projets …** → saisir un nom → **Enregistrer sous**. Ensuite, ☰ → **💾 Enregistrer** suffit. La version précédente est à chaque fois conservée comme
+version (jusqu’à 20). Avec **comme projet de démarrage**, le projet est chargé automatiquement au démarrage.
+
+**Imprimer :** ☰ › « 🖨 Imprimer / PDF » ouvre un aperçu d’impression avec liste de patch, groupes et conduites avec leurs notes. Dans la boîte de dialogue d’impression du navigateur, on peut aussi « Enregistrer en PDF ».
+
+**Reprendre depuis un autre projet (technicien) :** ☰ › Projets › « ⊕ Reprendre depuis un autre projet … » récupère des parties d’un autre fichier de projet (.qxw, p. ex. « ⬇ Télécharger en .qxw » depuis un autre appareil) dans le projet en cours, sans le remplacer. Glissez le fichier ou choisissez-le, puis cochez projecteurs, groupes, fonctions et palettes. Ce dont une fonction a besoin (sous-fonctions, projecteurs, groupes, palettes) est coché automatiquement (« est nécessaire »). Les nouveaux projecteurs reçoivent des adresses DMX libres (si possible les anciennes), les noms en double le suffixe « (2) ». Avec « Réutiliser les projecteurs identiques », les scènes reprises pointent vers des projecteurs existants de même nom, type et mode, au lieu de les créer en double. Les types d’appareil personnels du fichier vont dans la bibliothèque. Ne sont pas repris : groupes de canaux, Layouts et positions dans la salle. ☰ › Annuler défait tout en une seule étape.
+
+**Sauvegarde :** ☰ › Projets › « ⬇ Sauvegarde de l’appareil » télécharge tous les projets, le projet de démarrage, les définitions d’appareil personnelles et les réglages dans un seul fichier. Sur un nouveau Pi, les récupérer avec « ⬆ Restaurer une sauvegarde ». Les mots de passe et PIN n’y figurent pas – à redéfinir ensuite.
+
+**Sauvegarde automatique (admin) :** ☰ › Projets › « Sauvegarde automatique » crée chaque jour (ou toutes les 12/6/1 heures) une sauvegarde dans l’appareil – seulement si quelque chose a changé ; les 10 dernières sont conservées. Là aussi : « sauvegarder maintenant » et restaurer une sauvegarde plus ancienne.
+
+**Enregistrement automatique :** un projet nommé est enregistré toutes les 5 minutes en cas de modification (réglable sous ☰ › Projets, aussi « off »). S’il s’agit du projet de démarrage, le Pi redémarre avec cet état après une coupure de courant.
+
+## Rôles, PIN et accès invité
+
+- **Invité** (sans connexion) : regarder uniquement. Peut être désactivé.
+- **Opérateur** : commander (tuiles, conduite, Master, Blackout).
+- **Technicien** : en plus configurer, enregistrer.
+- **Admin** : en plus DMX & entrées, ouvrir/remplacer des projets, utilisateurs et PIN.
+
+Pour l’usage courant, il existe un **PIN par rôle** (p. ex. pour la tablette à l’autel) : en admin, ☰ → **Accès & PIN …**. On peut aussi y désactiver
+l’accès invité. On change son propre mot de passe sous ☰ → **Changer mon mot de passe …** (dès la première connexion, s’il vous plaît).
+
+**Journal et redémarrage (admin) :** ☰ › « Journal & redémarrage » montre qui a modifié quoi et quand, ainsi que les connexions et les tentatives échouées. Si LightDeck Console tourne comme service ou dans un conteneur Docker, on peut aussi l’y redémarrer ; les navigateurs se reconnectent ensuite d’eux-mêmes.
+
+**Sans mot de passe :** ☰ › « Accès & PIN » › « Sans connexion, on peut … » : regarder uniquement (par défaut), commander, commander et configurer, ou tout. Avec « tout », personne n’a besoin de mot de passe – mais toute personne sur le Wi-Fi peut alors tout modifier ; à n’utiliser que sur un réseau protégé.
+
+**Avertissements :** si LightDeck redémarre (p. ex. après une mise à jour) ou si un Universe avec projecteurs perd sa sortie (adaptateur USB-DMX débranché), une remarque s’affiche en haut et le mobile vibre. ☰ › « 🔔 Avertissements en notification » les affiche aussi comme notification du système tant que l’appli est ouverte (uniquement en https).
+
+## Questions fréquentes
+
+### Le projecteur ne s’allume pas alors que la scène est active
+
+Dans la section **Live**, touchez le projecteur : on y voit ce qui agit sur lui. Raisons fréquentes : **Blackout** activé, **Master** en bas, une couleur de groupe
+à 0 % est prioritaire (◐ › Libérer), le projecteur a un **canal Dimmer** que la scène ne règle pas (utilisez le fader « Luminosité (Dimmer) » ou
+montez le Dimmer dans la scène), ou la **sortie** manque (⚠ en haut dans l’en-tête, Configuration › DMX & entrées).
+
+### Un projecteur fait autre chose que dans la vue de la salle
+
+Le plus souvent, l’**adresse DMX** ou le **mode** ne correspond pas au réglage sur le projecteur. Configuration › Appareils : 💡 fait clignoter le projecteur,
+le plan DMX montre comment régler l’adresse sur le projecteur.
+
+### J’ai créé un projecteur en « Generic » et je connais maintenant le modèle
+
+Configuration › Appareils › **⇄** dans la ligne – les scènes sont converties, voir « Remplacer l’appareil ».
+
+### Quelque chose a été modifié par erreur
+
+☰ › **Annuler** (pour scènes, appareils, groupes …), dans l’éditeur de Layout ↶. États plus anciens : ☰ › Projets (versions) ou la sauvegarde automatique.
+
+### Le plein écran ne fonctionne pas sur iPad/iPhone
+
+Apple n’autorise pas le plein écran pour les pages web. À la place : bouton Partager ⬆︎ › **« Sur l’écran d’accueil »** – LightDeck démarre alors via la nouvelle icône
+comme une appli sans barre d’adresse (le bouton ⛶ l’explique aussi). Sur Android et sur PC, ⛶ fonctionne directement.
+
+### Le microphone ne fonctionne pas
+
+Voir « Voix et dictée » : nécessite https et en général Internet. La dictée du clavier du mobile fonctionne toujours.
+
+### La conduite n’avance plus
+
+« ⏸ En pause » est-il affiché en haut ? Alors touchez ▶ (Reprendre) ou « Suivant ». Les étapes « jusqu’à Suivant » attendent « Suivant », seules les étapes avec
+durée de maintien avancent d’elles-mêmes (compte à rebours).
+
+### Une valeur de l’interface QLC+ classique reste bloquée
+
+Live › Forcé › libérer « Table de mixage de l’interface QLC+ (Simple Desk) », ou « Tout libérer ».
+
+## En cas de problème
+
+- Sur le Pi (par ssh) : `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – toutes les commandes : `lightdeck hilfe`
+  (voir le [guide Raspberry Pi](RASPBERRY-PI.md), section 5)
+- Port occupé ? Un autre QLC+ tourne-t-il encore (`pgrep -a qlcplus`) ?
+- Connexion bloquée après plusieurs tentatives échouées : attendre un peu (le blocage s’allonge jusqu’à 15 minutes).
+
+## Régler la sortie vers les projecteurs
+
+Configuration → **DMX & entrées** : choisir une sortie par Universe, p. ex. l’adaptateur USB-DMX ou Art-Net. Seuls les admins peuvent le faire.
+
+## Reprendre un show du simulateur DMX
+
+Dans le simulateur DMX, « Enregistrer le show » (fichier `dmx-show.json`). Dans LightDeck Console, en admin : ☰ → **Projets …** → **Importer un show depuis le simulateur DMX …**.
+Projecteurs, scènes, chenillards, salle et Layouts sont repris. Les types de projecteurs personnels du simulateur sont créés comme définitions d’appareil.
+
+## L’interface QLC+ connue
+
+Elle reste accessible sur `http://<IP-du-Pi>:9999/` (☰ → Interface QLC+ classique). En haut de sa barre, le bouton **« LightDeck Console »** ramène à l’appli. Le navigateur y demande un nom d’utilisateur et un mot de passe.
+
+## Installer sur le Raspberry Pi (64 bits) ou un PC Linux
+
+Pas à pas, avec carte mémoire, écran tactile et VNC : **[Guide Raspberry Pi](RASPBERRY-PI.md)**.
+Pour une démonstration sur un serveur avec Docker/Portainer : **[Guide serveur](SERVER.md)**.
+
+**Mise à jour :** ☰ › Mise à jour indique s’il existe une nouvelle version (point rouge sur le menu). Sur le Raspberry Pi et le serveur,
+un toucher sur « Mettre à jour maintenant » suffit ; sous Windows, le nouvel installateur est proposé là.
+
+En bref : installer Raspberry Pi OS (64-bit), puis sur le Pi :
+
+```sh
+curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash
+```
+
+Cela télécharge les paquets prêts à l’emploi (rien n’est compilé), configure le service et affiche le premier mot de passe.
+Mise à jour ultérieure avec `lightdeck update` (toutes les commandes : `lightdeck hilfe`). Un QLC+ 5 existant est remplacé, QLC+ 4 reste intact.
+
+## Installer sous Windows (64 bits)
+
+1. Télécharger l’installateur : **[LightDeck-Console-Windows.exe](https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe)** (toujours la dernière version testée, sans connexion).
+2. Lancer l’installateur. Il n’a pas besoin de droits d’administrateur et s’installe dans `%LOCALAPPDATA%\Programs\LightDeck Console`.
+   Windows SmartScreen peut avertir, car l’installateur n’est pas signé : « Informations complémentaires » → « Exécuter quand même ».
+3. Démarrer via le menu Démarrer :
+   - **LightDeck Console** : tourne en arrière-plan (sans fenêtre) et ouvre le navigateur.
+   - **LightDeck Console avec fenêtre QLC+** : en plus, l’interface QLC+ connue.
+   - **Arrêter LightDeck Console**.
+   Au choix, l’installateur le lance aussi à la connexion (case « Démarrer automatiquement à la connexion »).
+4. Au premier démarrage, le pare-feu Windows demande : **Autoriser l’accès** (réseau privé), sinon les mobiles et tablettes n’atteignent pas le PC.
+5. Il n’y a d’abord pas de mot de passe, tout le monde peut tout faire (protéger : voir « Rôles, PIN et accès invité »). Les projets et réglages se trouvent dans `%USERPROFILE%\.qlcplus`
+   et sont conservés à la désinstallation.
+6. Les adaptateurs USB-DMX (p. ex. Enttec, Eurolite USB-DMX512 Pro) nécessitent généralement sous Windows le pilote FTDI du fabricant.
