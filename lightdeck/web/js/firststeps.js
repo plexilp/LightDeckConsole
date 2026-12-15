@@ -10,22 +10,24 @@ export async function checkSteps(api) {
     safe(api.call('io.get')), safe(api.call('fixture.list')), safe(api.call('group.list')), safe(api.call('function.list')),
     safe(api.call('project.info')), safe(api.call('project.files.list')), safe(api.call('project.extra.get', { key: 'simulator' })),
     safe(api.call('auth.settings.get'))]);
-  const placed = sim?.value?.fixtures ? Object.keys(sim.value.fixtures).length : 0;
+  const placed = sim?.value?.fixtures && typeof sim.value.fixtures === 'object' ? Object.keys(sim.value.fixtures).length : 0;
+  /* jeder Schritt einzeln: unerwartete Daten machen nur diesen Schritt „unbekannt“, nicht die ganze Karte leer */
+  const ok = (f) => { try { return f(); } catch { return null; } };
   return [
     { id: 'output', title: t('Ausgang zu den Lampen wählen'), hint: t('USB-DMX-Adapter, Art-Net oder sACN – wohin das Licht geht.'),
-      done: io ? io.universes.some((u) => u.outputs?.length) : null, go: { sub: 'io' } },
+      done: ok(() => io ? io.universes.some((u) => u.outputs?.length) : null), go: { sub: 'io' } },
     { id: 'fixtures', title: t('Lampen hinzufügen'), hint: t('Aus der Bibliothek suchen oder ein eigenes Gerät anlegen; Adresse wie an der Lampe eingestellt.'),
-      done: fixtures ? fixtures.length > 0 : null, go: { sub: 'patch', click: '#fxAdd' } },
+      done: ok(() => fixtures ? fixtures.length > 0 : null), go: { sub: 'patch', click: '#fxAdd' } },
     { id: 'groups', title: t('Gruppen bilden (z. B. „Altar“, „Wände“)'), hint: t('Für Fader, Schnellzugriff und RGB-Muster.'),
-      done: groups ? groups.length > 0 : null, go: { sub: 'groups' } },
+      done: ok(() => groups ? groups.length > 0 : null), go: { sub: 'groups' } },
     { id: 'room', title: t('Raum zeichnen und Lampen platzieren'), hint: t('Für das Raumbild – optional, hilft aber beim Bedienen.'),
-      done: fixtures && fixtures.length ? placed >= fixtures.length : (sim ? !!sim.value?.venue : null), go: { area: 'room' } },
+      done: ok(() => fixtures && fixtures.length ? placed >= fixtures.length : (sim ? !!sim.value?.venue : null)), go: { area: 'room' } },
     { id: 'scenes', title: t('Erste Szenen bauen'), hint: t('Im Szenen-Editor oder mit dem Generator (✨) aus Farben und Gruppen.'),
-      done: fns ? fns.some((f) => f.type === 'Scene') : null, go: { sub: 'scenes' } },
+      done: ok(() => fns ? fns.some((f) => f.type === 'Scene') : null), go: { sub: 'scenes' } },
     { id: 'save', title: t('Projekt speichern und als Start-Projekt setzen'), hint: t('Dann startet das Gerät nach dem Einschalten mit dieser Show.'),
-      done: info && files ? !!info.name && files.files.some((f) => f.autostart && f.name === info.name) : null, go: { menu: 'projects' } },
+      done: ok(() => info && files ? !!info.name && files.files.some((f) => f.autostart && f.name === info.name) : null), go: { menu: 'projects' } },
     { id: 'access', title: t('Bediener-PIN vergeben'), hint: t('Damit Helfer am Tablet bedienen, aber nichts verstellen können.'),
-      done: auth ? !!auth.pins?.operator : null, go: { menu: 'access' } },
+      done: ok(() => auth ? !!auth.pins?.operator : null), go: { menu: 'access' } },
   ];
 }
 
@@ -76,8 +78,8 @@ export function mountFirstSteps(ctx, nav) {
       if (localStorage.getItem('ldc.firststeps.hidden') === '1') { el.hidden = true; return; }
       const cached = JSON.parse(localStorage.getItem('ldc.firststeps.cache') || 'null');
       if (cached?.complete) { el.hidden = true; } else { drawCard(el, cached); el.hidden = false; }
-      const steps = await checkSteps(api).catch(() => null);
-      if (!steps) return;
+      const steps = await checkSteps(api).catch((e) => { console.warn('Erste Schritte', e); return null; });
+      if (!steps) { if (!cached) { drawCard(el, { done: 0, total: 7, next: '' }); } return; }
       const next = steps.findIndex((x) => x.done === false);
       const state = { done: steps.filter((x) => x.done).length, total: steps.length, next: next >= 0 ? steps[next].title : '', complete: next < 0 };
       localStorage.setItem('ldc.firststeps.cache', JSON.stringify(state));
