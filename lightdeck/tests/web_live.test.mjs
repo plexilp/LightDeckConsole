@@ -1302,6 +1302,7 @@ await step('Lied-Ansicht (Ablauf › Lied): Teil antippen, Weiter, am Ende stehe
   await clickNow('#songView [data-svkind="bridge"]');
   await page.waitForFunction(() => document.querySelector('#songView .svtile.cur')?.dataset.svgo === '3', { timeout: T(5000) });
   assert.strictEqual((await view()).go, true, 'Weiter am Liedende gesperrt');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 3), { timeout: T(3000), polling: 200 }, ids.a);
   await page.evaluate(() => window.ldc.api.call('song.next'));
   await sleep(T(400));
   assert.strictEqual(await cueStep(ids.a), 3, 'Weiter am Ende: bleibt auf dem letzten Teil');

@@ -2133,6 +2133,12 @@ await step('Lieder bedienen (song.*): Weiter bleibt am Liedende, Zurück, Teil-A
   await sleep(150);
   s = await r('song.kind', { kind: 'verse' }); assert.strictEqual(s.index, 0, 'Teil-Art: rundherum im Lied');
   s = await r('song.go', { part: 'p2' }); assert.strictEqual(s.index, 1, 'Teil: erstes Vorkommen');
+  // schnell hintereinander (QLC+ springt erst im nächsten Takt): jeder Befehl rechnet vom eben befohlenen Teil aus
+  s = await r('song.next'); assert.strictEqual(s.index, 2, 'Weiter direkt nach dem Sprung');
+  s = await r('song.next'); assert.strictEqual(s.index, 3, 'und gleich noch einmal');
+  await sleep(300);
+  assert.strictEqual((await cue(chA)).step, 3, 'QLC+ steht auf dem zuletzt befohlenen Teil');
+  s = await r('song.go', { part: 'p2' });
   assert.strictEqual((await a.call('song.kind', { kind: 'outro' })).error.code, 'invalid');
   assert.strictEqual((await a.call('song.go', { song: 'gibtsnicht' })).error.code, 'invalid');
   // nächstes/voriges Lied ohne Gottesdienst: Reihenfolge der Bibliothek, das andere Lied wird beendet

@@ -179,6 +179,20 @@ ChaserAction stepAction(int index)
 }
 }
 
+/// Aktueller Schritt eines laufenden Lied-Ablaufs. Ein eben befohlener Sprung gilt schon, auch wenn QLC+ ihn erst im
+/// nächsten Takt ausführt – sonst würde ein schnelles „Weiter“ vom alten Schritt aus rechnen.
+int LdcApi::songStepIndex(Chaser *ch)
+{
+    const int now = ch->currentStepIndex();
+    auto it = m_songJump.find(ch->id());
+    if (it == m_songJump.end())
+        return now;
+    if (now == it->second)
+        return it->first;
+    m_songJump.erase(it);
+    return now;
+}
+
 /** aktuelles Lied ermitteln: im laufenden Gottesdienst das Lied seines Schritts, sonst ein laufendes Lied, sonst das zuletzt gewählte */
 LdcApi::SongCursor LdcApi::songCursor()
 {
@@ -197,7 +211,7 @@ LdcApi::SongCursor LdcApi::songCursor()
                 // gerade erst angesprungen und von QLC+ noch nicht gestartet: der vorgemerkte Start-Schritt
                 if (s->chaser->isRunning())
                     m_songPending.remove(s->chaser->id());
-                c.index = s->chaser->isRunning() ? s->chaser->currentStepIndex() : m_songPending.value(s->chaser->id(), 0);
+                c.index = s->chaser->isRunning() ? songStepIndex(s->chaser) : m_songPending.value(s->chaser->id(), 0);
             }
     }
     if (c.song.isEmpty())
@@ -210,7 +224,7 @@ LdcApi::SongCursor LdcApi::songCursor()
                 c.running = true;
                 if (s.chaser->isRunning())
                     m_songPending.remove(s.chaser->id());
-                c.index = s.chaser->isRunning() ? s.chaser->currentStepIndex() : m_songPending.value(s.chaser->id(), 0);
+                c.index = s.chaser->isRunning() ? songStepIndex(s.chaser) : m_songPending.value(s.chaser->id(), 0);
             }
     }
     if (c.song.isEmpty() && songById(songs, m_songCurrent) != nullptr)
@@ -317,6 +331,8 @@ QJsonValue LdcApi::dispatchSongs(const QString &method, const QJsonObject &param
             ch->setAction(stepAction(index));   // läuft schon (allein oder im Gottesdienst): nur der Teil
             if (!ch->isRunning())
                 m_songPending.insert(ch->id(), index);
+            else if (ch->currentStepIndex() != index)
+                m_songJump.insert(ch->id(), qMakePair(index, ch->currentStepIndex()));
         }
         else if (service != nullptr && serviceStep >= 0)
         {

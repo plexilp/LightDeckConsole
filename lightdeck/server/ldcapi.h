@@ -301,9 +301,11 @@ private:
     };
     QString m_songCurrent;                    ///< zuletzt gewähltes Lied (bleibt nach dem Stoppen angezeigt)
     QHash<quint32, int> m_songPending;        ///< Lied-Ablauf → Start-Schritt, bis der Gottesdienst-Ablauf ihn startet
+    QHash<quint32, QPair<int, int>> m_songJump; ///< Lied-Ablauf → (Ziel-Schritt, Schritt beim Befehl), bis QLC+ den Sprung im nächsten Takt ausführt
     QByteArray m_songStateSent;
     bool m_songStateQueued = false;
     SongCursor songCursor();
+    int songStepIndex(Chaser *ch);
     QJsonObject songStateJson(const SongCursor &c);
     void songStateLater();
     QJsonValue dispatchSongs(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);

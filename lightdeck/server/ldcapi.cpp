@@ -1500,6 +1500,7 @@ void LdcApi::slotDocCleared()
     m_intensity.clear();
     m_songCurrent.clear();
     m_songPending.clear();
+    m_songJump.clear();
     m_levels->clearFunctionIntensities();
 }
 
