@@ -1,0 +1,579 @@
+// LightDeck Console – Einrichten › Lieder: Lied-Bibliothek mit Teilen (Intro, Strophe, Refrain …), Basis-Stimmung und Reihenfolge.
+// Neue Datei für LightDeck Console (Apache-2.0). Konzept: lightdeck/docs/KONZEPT-LIEDER-AUSWAHL.md, Teil A (Stufe A1).
+//
+// Daten (Projekt, Schlüssel "songs"): [{ id, title, folder, base, chaser, parts: [{ id, kind, name, color, changes, fadeMs,
+//   effects: [Funktions-IDs], scene, coll }], order: [Teil-IDs, Wiederholungen erlaubt] }]
+//   changes = { energy: Stufen (±10 % je Stufe), colors: [{ group | fixtures: [QLC-IDs], hex, level }] }
+// Abbildung auf QLC+ (alles läuft in QLC+, auch ohne Browser): je Teil mit Änderungen eine echte Szene „<Lied> › <Teil>“ =
+// Werte der Basis-Szene mit den Änderungen (berechnet, damit ein Teil auch dunkler sein kann – eine HTP-Kollektion könnte das
+// nicht); mit Effekten eine Kollektion „<Lied> › <Teil> ✦“ = Teil-Szene + Effekte. Das Lied ist ein Ablauf „Lied: <Titel>“ mit
+// den Teilen in der Reihenfolge als Schritte (Halten ∞, Überblendzeit je Teil). Ändert sich die Basis, werden die Teil-Szenen neu
+// berechnet – die eigenen Änderungen eines Teils bleiben.
+// API: project.extra.get/set, function.list/rename/delete/path.set/start/stop, scene.get/create/values.set, collection.create/update,
+// chaser.create/steps.set, group.list, fixture.list.
+import { colorValues } from '../sim/functions.js';
+import { listTools, byFolder, optionsByFolder } from './listsort.js';
+import { t, tn } from './i18n.js';
+
+/** Arten von Teilen (Schlüssel bleibt gleich, Anzeige übersetzt) mit Standardfarbe der Kachel */
+export const KINDS = {
+  intro: { label: t('Intro'), color: '#6b7a99' },
+  verse: { label: t('Strophe'), color: '#3b7bd8' },
+  prechorus: { label: t('Pre-Chorus'), color: '#2aa198' },
+  chorus: { label: t('Refrain'), color: '#e08a1e' },
+  bridge: { label: t('Bridge'), color: '#9b59b6' },
+  instrumental: { label: t('Instrumental'), color: '#3fa34d' },
+  outro: { label: t('Outro'), color: '#7f8c8d' },
+  ending: { label: t('Schluss'), color: '#b8433a' },
+};
+const ENERGY_STEP = 10;   // Prozent je Stufe
+const EFFECT_TYPES = ['RGBMatrix', 'EFX', 'Chaser', 'Sequence'];
+const SCALE_ROLES = ['red', 'green', 'blue', 'white', 'amber', 'uv', 'lime', 'cyan', 'magenta', 'yellow'];
+const uid = (p) => p + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+const normT = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+const rgbOf = (hex) => { const n = parseInt(String(hex).slice(1), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
+
+/** grober Name einer Farbe („blau“) für die Zusammenfassung */
+export function colorName(hex) {
+  const [r, g, b] = rgbOf(hex), mx = Math.max(r, g, b), mn = Math.min(r, g, b);
+  if (mx < 30) return t('dunkel');
+  if ((mx - mn) / mx < 0.2) return t('weiß');
+  let h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
+  h = (h * 60 + 360) % 360;
+  return h < 15 || h >= 335 ? t('rot') : h < 40 ? t('orange') : h < 70 ? t('gelb') : h < 160 ? t('grün') : h < 200 ? t('türkis')
+    : h < 255 ? t('blau') : h < 290 ? t('lila') : t('pink');
+}
+
+/** hat der Teil Änderungen gegenüber der Basis? */
+export const hasChanges = (p) => !!(p.changes?.energy || p.changes?.colors?.length);
+
+/**
+ * Werte einer Teil-Szene berechnen: Basis-Werte + Farben (je Gruppe/Auswahl) + Energie.
+ * @param {{fixture, channel, value}[]} baseValues  Werte der Basis-Szene
+ * @param {object} changes  part.changes
+ * @param {{fixtures: {id, channels}[], groups: {id, fixtures}[], simFx: (qid) => object}} env
+ * @returns {Map<string, number>}  "Lampe:Kanal" → Wert
+ */
+export function computePart(baseValues, changes, env) {
+  const vals = new Map();
+  for (const v of baseValues) if (v.value !== null && v.value !== undefined) vals.set(v.fixture + ':' + v.channel, v.value);
+  const byFx = (qid) => { const m = new Map(); for (const [k, v] of vals) { const [f, c] = k.split(':').map(Number); if (f === qid) m.set(c, v); } return m; };
+  for (const c of changes?.colors || []) {
+    const ids = c.group !== undefined && c.group !== null ? (env.groups.find((g) => g.id === c.group)?.fixtures || []) : (c.fixtures || []);
+    for (const qid of ids) {
+      const sf = env.simFx(qid), fx = env.fixtures.find((f) => f.id === qid);
+      if (!sf || !fx) continue;
+      const have = byFx(qid);
+      // Helligkeit: eigene, sonst die der Lampe in der Basis (Dimmer bzw. stärkster Farbkanal), dunkle Lampen ganz hell
+      let level = c.level;
+      if (level === undefined || level === null) {
+        const di = sf.channels.findIndex((x) => x.role === 'dimmer');
+        level = di >= 0 ? (have.get(di) ?? 0) : Math.max(0, ...sf.channels.map((x, i) => (['red', 'green', 'blue'].includes(x.role) ? have.get(i) ?? 0 : 0)));
+        if (!level) level = 255;
+      }
+      if (!have.size) for (let ch = 0; ch < fx.channels; ch++) vals.set(qid + ':' + ch, 0);
+      colorValues(sf, c.hex || '#ffffff', level).forEach((v, ch) => { if (v !== null && v !== undefined && ch < fx.channels) vals.set(qid + ':' + ch, v); });
+    }
+  }
+  const e = Number(changes?.energy) || 0;
+  if (e) {
+    const k = Math.max(0, 1 + (e * ENERGY_STEP) / 100);
+    const seen = new Set([...vals.keys()].map((key) => Number(key.split(':')[0])));
+    for (const qid of seen) {
+      const sf = env.simFx(qid); if (!sf) continue;
+      const dim = sf.channels.some((x) => x.role === 'dimmer');
+      sf.channels.forEach((x, ch) => {
+        if (dim ? x.role !== 'dimmer' : !SCALE_ROLES.includes(x.role)) return;
+        const key = qid + ':' + ch;
+        if (vals.has(key)) vals.set(key, Math.max(0, Math.min(255, Math.round(vals.get(key) * k))));
+      });
+    }
+  }
+  return vals;
+}
+
+/**
+ * @param {{api, st, $, esc, banner, lampSelect}} ctx
+ * @param {(type: string, id: number) => void} openEditor  Funktion im passenden Editor öffnen (Szenen-Editor)
+ */
+export function mountSongs(ctx, openEditor) {
+  const { api, st, $, esc, banner } = ctx;
+  const box = $('#setupSongs');
+  box.innerHTML = `<div class="row"><button type="button" data-new class="primary">＋ ${t('Lied')}</button>
+      <label>${t('Neues Lied wie …')} <select data-like aria-label="${t('Neues Lied wie …')}"></select></label>
+      <span class="grow"></span><span class="muted small" data-info></span></div>
+    <div class="scgrid sggrid"><ul class="sclist" data-list aria-label="${t('Lieder')}"></ul><div class="sgedit" data-edit></div></div>`;
+  const q = (k) => box.querySelector(`[data-${k}]`);
+  let songs = [], rev = null, cur = null, selPart = null, selOrder = -1;
+  let fns = [], scenes = [], groups = [], fixtures = [];
+  let pick = false;   // Lampen im Raumbild wählen (für Farbe einer Auswahl)
+
+  const simFx = (qid) => st.show?.fixtures?.find((f) => f.qlcId === qid);
+  const env = () => ({ fixtures, groups, simFx });
+  const fnName = (id) => fns.find((f) => f.id === id)?.name;
+  const ownIds = (s) => new Set([s.chaser, ...s.parts.flatMap((p) => [p.scene, p.coll])].filter((x) => x !== null && x !== undefined));
+  const allOwn = () => new Set(songs.flatMap((s) => [...ownIds(s)]));
+
+  // ---------------------------------------------------------------- Laden und Speichern
+  async function loadData() {
+    const r = await api.call('project.extra.get', { key: 'songs' }).catch(() => ({ value: [] }));
+    songs = Array.isArray(r.value) ? r.value : [];
+    rev = r.rev ?? null;
+    for (const s of songs) { s.parts ||= []; s.order ||= []; for (const p of s.parts) { p.changes ||= {}; p.effects ||= []; } }
+  }
+  async function loadFns() {
+    const [f, g, fx] = await Promise.all([api.call('function.list'), api.call('group.list').catch(() => []), api.call('fixture.list').catch(() => [])]);
+    fns = f; groups = g; fixtures = fx;
+    const own = allOwn();
+    scenes = fns.filter((x) => x.type === 'Scene' && !own.has(x.id));
+  }
+  let saveChain = Promise.resolve(), busy = 0;   // busy: eigenes Speichern/Berechnen läuft (Ereignisse davon nicht neu laden)
+  function save() {
+    const value = JSON.parse(JSON.stringify(songs));
+    busy++;
+    saveChain = saveChain.then(async () => {
+      try { const r = await api.call('project.extra.set', { key: 'songs', value }); rev = r.rev; } catch (e) { banner(e.message, 'bad'); }
+      finally { busy--; }
+    });
+    return saveChain;
+  }
+
+  // ---------------------------------------------------------------- QLC+-Funktionen berechnen (Teil-Szenen, Kollektionen, Lied-Ablauf)
+  const folderPath = (s) => (t('Lieder') + '/' + String(s.title || '').replace(/\//g, '-')).slice(0, 110);
+  function uniqueName(want, ownId) {
+    const taken = new Set(fns.filter((f) => f.id !== ownId).map((f) => f.name));
+    let n = want.slice(0, 120);
+    for (let i = 2; taken.has(n); i++) n = `${want.slice(0, 110)} (${i})`;
+    return n;
+  }
+  const exists = (id, type) => fns.some((f) => f.id === id && (!type || f.type === type));
+  async function ensureName(id, want) {
+    const f = fns.find((x) => x.id === id);
+    if (!f || f.name === want || f.name.startsWith(want + ' (')) return;
+    const name = uniqueName(want, id);
+    await api.call('function.rename', { id, name }); f.name = name;
+  }
+  async function ensurePath(id, s) {
+    const f = fns.find((x) => x.id === id), path = folderPath(s);
+    if (f && (f.path || '') !== path) { await api.call('function.path.set', { id, path }).catch(() => {}); f.path = path; }
+  }
+  async function create(method, want, params, s) {
+    const name = uniqueName(want);
+    const r = await api.call(method, { name, ...params });
+    fns.push({ id: r.id, name: r.name || name, type: method === 'scene.create' ? 'Scene' : method === 'collection.create' ? 'Collection' : 'Chaser', path: '' });
+    await ensurePath(r.id, s);
+    return r.id;
+  }
+  /** ein Lied in QLC+ abbilden: Teil-Szenen neu berechnen (nur geänderte Werte schreiben), Kollektionen, Lied-Ablauf */
+  async function materialize(s) {
+    fns = await api.call('function.list');
+    let changed = false;
+    const base = exists(s.base, 'Scene') ? await api.call('scene.get', { id: s.base }) : null;
+    for (const p of s.parts) {
+      const title = `${s.title} › ${p.name}`;
+      // Teil-Szene
+      if (hasChanges(p)) {
+        if (!base) continue;   // ohne Basis nichts berechnen (die Teil-Szene bleibt, wie sie ist)
+        const want = computePart(base.values, p.changes, env());
+        const values = [...want].map(([k, value]) => { const [fixture, channel] = k.split(':').map(Number); return { fixture, channel, value }; });
+        if (exists(p.scene, 'Scene')) {
+          const have = await api.call('scene.get', { id: p.scene });
+          const old = new Map(have.values.map((v) => [v.fixture + ':' + v.channel, v.value]));
+          const diff = values.filter((v) => old.get(v.fixture + ':' + v.channel) !== v.value);
+          for (const k of old.keys()) if (!want.has(k)) { const [fixture, channel] = k.split(':').map(Number); diff.push({ fixture, channel, value: null }); }
+          if (diff.length) await api.call('scene.values.set', { id: p.scene, values: diff });
+          await ensureName(p.scene, title);
+        } else { p.scene = await create('scene.create', title, { values }, s); changed = true; }
+      } else if (p.scene !== null && p.scene !== undefined) {
+        if (exists(p.scene)) await api.call('function.delete', { id: p.scene }).catch(() => {});
+        p.scene = null; changed = true;
+      }
+      // Effekte → Kollektion aus Teil-Szene (bzw. Basis) und Effekten
+      const effects = (p.effects || []).filter((id) => exists(id));
+      const main = p.scene ?? (base ? base.id : null);
+      if (effects.length) {
+        const list = [...(main !== null ? [main] : []), ...effects];
+        if (exists(p.coll, 'Collection')) { await api.call('collection.update', { id: p.coll, functions: list }); await ensureName(p.coll, title + ' ✦'); }
+        else { p.coll = await create('collection.create', title + ' ✦', { functions: list }, s); changed = true; }
+      } else if (p.coll !== null && p.coll !== undefined) {
+        if (exists(p.coll)) await api.call('function.delete', { id: p.coll }).catch(() => {});
+        p.coll = null; changed = true;
+      }
+    }
+    // Lied-Ablauf: Teile in der Reihenfolge, Halten ∞, Überblendzeit je Teil
+    const steps = [];
+    for (const pid of s.order) {
+      const p = s.parts.find((x) => x.id === pid); if (!p) continue;
+      const fn = p.coll ?? p.scene ?? (base ? base.id : null);
+      if (fn !== null && fn !== undefined) steps.push({ function: fn, note: p.name, fadeIn: Math.max(0, Number(p.fadeMs) || 0), hold: null });
+    }
+    const cname = t('Lied: {title}', { title: s.title });
+    if (exists(s.chaser, 'Chaser')) {
+      await api.call('chaser.steps.set', { id: s.chaser, steps, runOrder: 'single' });
+      await ensureName(s.chaser, cname);
+    } else { s.chaser = await create('chaser.create', cname, { steps }, s); changed = true; }
+    for (const id of ownIds(s)) await ensurePath(id, s);
+    if (changed) await save();
+    window.dispatchEvent(new CustomEvent('ldc:song-materialized', { detail: s.id }));
+  }
+  // nacheinander berechnen (sonst legen zwei schnelle Änderungen dieselbe Szene doppelt an)
+  let matChain = Promise.resolve(), commitTimer = null, pendingCommit = null;
+  const runMaterialize = (s) => { busy++; return (matChain = matChain.then(() => materialize(s)).catch((e) => { if (e.code !== 'closed') banner(e.message, 'bad'); }).finally(() => { busy--; })); };
+  /** Änderung am offenen Lied: speichern und (kurz verzögert) in QLC+ abbilden */
+  function commit(now = false) {
+    const s = cur; if (!s) return Promise.resolve();
+    clearTimeout(commitTimer);
+    pendingCommit = s;
+    const go = async () => { pendingCommit = null; await save(); await runMaterialize(s); renderParts(); };
+    if (now) return go();
+    commitTimer = setTimeout(go, 350);
+    return Promise.resolve();
+  }
+  async function flush() { if (pendingCommit) { clearTimeout(commitTimer); const s = pendingCommit; pendingCommit = null; await save(); await runMaterialize(s); } await matChain; }
+
+  // ---------------------------------------------------------------- Liste
+  let tools = null;
+  function renderList() {
+    tools ??= listTools(q('list'), 'songs', renderList);
+    const shown = tools.apply(songs, (s) => s.title, () => 0);
+    const groupsF = byFolder(shown, (s) => s.folder || '');
+    const heads = groupsF.length > 1 || (groupsF[0] && groupsF[0][0]);
+    q('list').innerHTML = groupsF.map(([k, list]) => (heads ? `<li class="scfolder"><span>${k ? '📁 ' + esc(k) : t('Ohne Ordner')}</span><small class="muted">${list.length}</small></li>` : '')
+      + list.map((s) => `<li><button type="button" data-song="${esc(s.id)}" class="${cur?.id === s.id ? 'on' : ''}" translate="no">🎵 ${esc(s.title)} <small class="muted">${tn(s.parts.length, '1 Teil', '{n} Teile')}</small></button></li>`).join('')).join('')
+      || `<li class="muted small">${songs.length ? t('Nichts gefunden.') : t('Noch keine Lieder – „＋ Lied“.')}</li>`;
+    q('like').innerHTML = `<option value="">${t('– Vorlage wählen –')}</option>` + songs.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('');
+    q('like').disabled = !songs.length;
+    q('info').textContent = tn(songs.length, '1 Lied', '{n} Lieder');
+  }
+
+  // ---------------------------------------------------------------- Editor
+  const kindOpts = (sel) => Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v.label}</option>`).join('');
+  const targetName = (c) => (c.group !== undefined && c.group !== null ? (groups.find((g) => g.id === c.group)?.name || t('(fehlt)')) : tn((c.fixtures || []).length, '1 Lampe', '{n} Lampen'));
+  /** Zusammenfassung der Änderungen gegenüber der Basis („+30 % · Bühne blau · Farbwelle“) */
+  function summary(p) {
+    const out = [];
+    const e = Number(p.changes?.energy) || 0;
+    if (e) out.push(`${e > 0 ? '+' : '−'}${Math.abs(e) * ENERGY_STEP} %`);
+    for (const c of p.changes?.colors || []) out.push(`${targetName(c)} ${colorName(c.hex)}`);
+    for (const id of p.effects || []) if (fnName(id)) out.push(fnName(id));
+    return out.length ? out.join(' · ') : t('wie Basis');
+  }
+  function render() {
+    renderList();
+    const ed = q('edit');
+    if (!cur) { ed.innerHTML = `<p class="muted">${songs.length ? t('Links ein Lied wählen oder ein neues anlegen.') : t('Ein Lied wird einmal gepflegt (Basis-Stimmung, Teile wie Strophe und Refrain, Reihenfolge) und im Planer für jeden Gottesdienst benutzt.')}</p>`; return; }
+    const s = cur;
+    ed.innerHTML = `<div class="row sghead"><label class="grow">${t('Titel')} <input data-title value="${esc(s.title)}" maxlength="120" translate="no"></label>
+        <label>${t('Ordner')} <input data-folder value="${esc(s.folder || '')}" maxlength="60" class="sgfolder" list="sgFolders" translate="no"></label>
+        <datalist id="sgFolders">${[...new Set(songs.map((x) => x.folder).filter(Boolean))].map((f) => `<option value="${esc(f)}"></option>`).join('')}</datalist>
+        <button type="button" data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button>
+        <button type="button" data-del class="danger" title="${t('Lied mit seinen Teil-Szenen und dem Lied-Ablauf löschen')}">🗑 ${t('Löschen')}</button></div>
+      <div class="sgcols">
+        <div class="sgcol">
+          <section class="sgsec"><h4>1. ${t('Basis')}</h4>
+            <p class="muted small">${t('Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.')}</p>
+            <div class="row"><select data-base aria-label="${t('Basis-Szene')}"><option value="">${t('– Szene wählen –')}</option>${optionsByFolder(scenes, { folder: (x) => x.path || '', value: (x) => x.id, label: (x) => x.name, selected: (x) => x.id === s.base })}</select></div>
+            <div class="row"><button type="button" data-capture title="${t('Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen')}">📷 ${t('aktuelles Licht übernehmen')}</button>
+              <button type="button" data-newscene title="${t('Neue leere Szene anlegen und im Szenen-Editor öffnen')}">＋ ${t('neue Szene')}</button>
+              <button type="button" data-editbase ${exists(s.base, 'Scene') ? '' : 'disabled'} title="${t('Basis im Szenen-Editor öffnen')}">✎ ${t('Basis bearbeiten')}</button>
+              <button type="button" data-recalc title="${t('Teil-Szenen aus der aktuellen Basis neu berechnen')}">⟳ ${t('neu berechnen')}</button></div>
+          </section>
+          <section class="sgsec"><h4>2. ${t('Teile')}</h4>
+            <div class="sgtiles" data-tiles></div>
+            <div class="row"><label>＋ ${t('Teil')} <select data-addpart aria-label="${t('Teil hinzufügen')}"><option value="">${t('– Vorlage –')}</option>${kindOpts('')}</select></label></div>
+          </section>
+        </div>
+        <div class="sgcol">
+          <section class="sgsec sgpart" data-part></section>
+          <section class="sgsec"><h4>3. ${t('Reihenfolge')}</h4>
+            <p class="muted small">${t('Teile unten antippen, um sie anzuhängen. Wiederholungen sind erlaubt. Ziehen (PC) oder antippen und ◀ ▶ verschiebt.')}</p>
+            <ol class="sgorder" data-order></ol>
+            <div class="row sgordtools"><button type="button" data-omv="-1" aria-label="${t('nach vorne')}">◀</button><button type="button" data-omv="1" aria-label="${t('nach hinten')}">▶</button>
+              <button type="button" data-orm aria-label="${t('aus der Reihenfolge nehmen')}">✕</button><span class="grow"></span><span class="muted small" data-ocount></span></div>
+            <div class="sgadd" data-oadd></div>
+          </section>
+        </div>
+      </div>`;
+    renderParts();
+  }
+  function renderParts() {
+    if (!cur || !q('tiles')) return;
+    const s = cur;
+    if (selPart && !s.parts.some((p) => p.id === selPart)) selPart = null;
+    selPart ??= s.parts[0]?.id ?? null;
+    q('tiles').innerHTML = s.parts.map((p) => `<button type="button" class="sgtile ${p.id === selPart ? 'on' : ''}" data-tile="${esc(p.id)}" style="--c:${esc(p.color || '#888')}">
+        <small>${KINDS[p.kind]?.label || ''}</small><b translate="no">${esc(p.name)}</b><span class="sgsum">${esc(summary(p))}</span></button>`).join('')
+      || `<p class="muted small">${t('Noch keine Teile – „＋ Teil“.')}</p>`;
+    // Reihenfolge
+    if (selOrder >= s.order.length) selOrder = s.order.length - 1;
+    q('order').innerHTML = s.order.map((pid, i) => { const p = s.parts.find((x) => x.id === pid); return p ? `<li draggable="true" data-oi="${i}" class="${i === selOrder ? 'on' : ''}" style="--c:${esc(p.color || '#888')}"><button type="button" data-osel="${i}" translate="no">${i + 1}. ${esc(p.name)}</button></li>` : ''; }).join('')
+      || `<li class="muted small">${t('Noch leer.')}</li>`;
+    q('oadd').innerHTML = s.parts.map((p) => `<button type="button" data-oadd="${esc(p.id)}" style="--c:${esc(p.color || '#888')}" translate="no">＋ ${esc(p.name)}</button>`).join('');
+    for (const k of ['omv', 'orm']) box.querySelectorAll(`[data-${k}]`).forEach((b) => { b.disabled = selOrder < 0; });
+    q('ocount').textContent = tn(s.order.length, '1 Schritt', '{n} Schritte');
+    renderPart();
+  }
+  function renderPart() {
+    const el = q('part'); if (!el) return;
+    const p = cur?.parts.find((x) => x.id === selPart);
+    if (!p) { el.innerHTML = `<h4>${t('Teil')}</h4><p class="muted small">${t('Erst einen Teil anlegen.')}</p>`; return; }
+    const e = Number(p.changes.energy) || 0;
+    const effectFns = fns.filter((f) => EFFECT_TYPES.includes(f.type) && !allOwn().has(f.id) && !(p.effects || []).includes(f.id));
+    el.innerHTML = `<h4 style="--c:${esc(p.color)}" class="sgph">${t('Teil')}: <span translate="no">${esc(p.name)}</span></h4>
+      <div class="row"><label>${t('Name')} <input data-pname value="${esc(p.name)}" maxlength="40" translate="no"></label>
+        <label>${t('Art')} <select data-pkind>${kindOpts(p.kind)}</select></label>
+        <label>${t('Kachelfarbe')} <input type="color" data-pcolor value="${esc(p.color || '#888888')}"></label></div>
+      <div class="row sgsumrow"><span class="sgsum" data-psum>${esc(summary(p))}</span><span class="grow"></span>
+        <button type="button" data-preset ${hasChanges(p) || p.effects.length ? '' : 'disabled'} title="${t('Alle Änderungen dieses Teils verwerfen')}">↺ ${t('wie Basis')}</button></div>
+      <div class="row sgenergy"><b>${t('Energie')}</b><button type="button" data-en="-1" aria-label="${t('dunkler')}">− ${t('dunkler')}</button>
+        <span class="sgev" data-ev>${e ? `${e > 0 ? '+' : '−'}${Math.abs(e) * ENERGY_STEP} %` : '±0'}</span>
+        <button type="button" data-en="1" aria-label="${t('heller')}">＋ ${t('heller')}</button></div>
+      <div class="sgcolors"><b>${t('Farbe')}</b>
+        ${(p.changes.colors || []).map((c, i) => `<div class="row sgcrow" data-ci="${i}"><span class="grow" translate="no">${esc(targetName(c))}</span>
+          <input type="color" data-pop data-ccol value="${esc(c.hex || '#ffffff')}" aria-label="${t('Farbe für {name}', { name: esc(targetName(c)) })}">
+          <button type="button" data-crm aria-label="${t('Farbe entfernen')}">✕</button></div>`).join('')}
+        <div class="row"><select data-cgroup aria-label="${t('Farbe für Gruppe')}"><option value="">＋ ${t('Farbe für Gruppe …')}</option>${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>
+          <button type="button" data-pick class="${pick ? 'on' : ''}" aria-pressed="${pick}" title="${t('Lampen im Raumbild antippen und unten über die Leiste färben')}">🎯 ${t('Lampen im Raumbild')}</button></div></div>
+      <div class="sgfx"><b>${t('Effekte')}</b>
+        ${(p.effects || []).map((id) => `<span class="sgchip" translate="no">${esc(fnName(id) || t('(gelöscht)'))}<button type="button" data-fxrm="${id}" aria-label="${t('Effekt entfernen')}">✕</button></span>`).join('')}
+        <select data-fxadd aria-label="${t('Effekt dazu')}"><option value="">＋ ${t('Effekt dazu …')}</option>${effectFns.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
+      <div class="row"><label>${t('Überblendzeit (s)')} <input type="number" data-pfade min="0" max="60" step="0.5" value="${(Number(p.fadeMs) || 0) / 1000}" class="tiny"></label>
+        <span class="grow"></span>
+        <button type="button" data-ptry class="primary" title="${t('Diesen Teil in QLC+ abspielen')}">${isRunning(p) ? '■ ' + t('Stopp') : '▶ ' + t('Probieren')}</button>
+        <button type="button" data-prm class="danger" aria-label="${t('Teil löschen')}" title="${t('Teil löschen')}">🗑</button></div>`;
+    syncPick();
+  }
+  const partFn = (p) => p.coll ?? p.scene ?? (exists(cur?.base) ? cur.base : null);
+  const isRunning = (p) => { const id = partFn(p); return id !== null && !!(st.running && st.running[id]); };
+  function nextName(s, kind) {
+    const base = KINDS[kind]?.label || t('Teil');
+    const names = new Set(s.parts.map((p) => p.name));
+    if (!names.has(base)) return base;
+    for (let i = 2; ; i++) if (!names.has(`${base} ${i}`)) return `${base} ${i}`;
+  }
+  function newPart(s, kind) {
+    const p = { id: uid('p'), kind, name: nextName(s, kind), color: KINDS[kind]?.color || '#888888', changes: {}, fadeMs: 2000, effects: [], scene: null, coll: null };
+    s.parts.push(p);
+    return p;
+  }
+
+  // ---------------------------------------------------------------- Lampen im Raumbild (lampselect.js): Farbe für eine Auswahl
+  const lsel = ctx.lampSelect;
+  const selQids = () => [...(lsel?.ids || [])].map((id) => st.show?.fixtures?.find((f) => f.id === id)?.qlcId).filter(Number.isInteger);
+  const sameSet = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
+  const curPart = () => cur?.parts.find((x) => x.id === selPart);
+  const pickConsumer = {
+    visible: () => pick && !!curPart() && !box.hidden && !$('#areaSetup').hidden,
+    onChange() {},
+    palettes: () => [],
+    colorInfo(ids) {
+      const qids = [...ids].map((id) => st.show?.fixtures?.find((f) => f.id === id)?.qlcId);
+      const c = curPart()?.changes.colors?.find((x) => x.fixtures && sameSet(x.fixtures, qids));
+      return c ? { hex: c.hex, level: c.level ?? 255 } : {};
+    },
+    apply(o) {
+      const p = curPart(); const qids = selQids(); if (!p || !qids.length || o.kind === 'palette') return;
+      p.changes.colors ||= [];
+      let c = p.changes.colors.find((x) => x.fixtures && sameSet(x.fixtures, qids));
+      if (!c) { c = { fixtures: qids, hex: o.hex || '#ffffff' }; p.changes.colors.push(c); }
+      if (o.kind === 'color') c.hex = o.hex;
+      if (o.kind === 'level') c.level = o.level;
+      const sum = q('psum'); if (sum) sum.textContent = summary(p);
+      commit();
+      clearTimeout(pickRender); pickRender = setTimeout(() => { if (!document.querySelector('.colorpop:not([hidden])')) renderPart(); }, 900);
+    },
+  };
+  let pickRender = null;
+  function syncPick() {
+    if (!lsel) return;
+    const want = pickConsumer.visible();
+    if (want && !lsel.isActive(pickConsumer)) lsel.activate(pickConsumer);
+    else if (!want && lsel.isActive(pickConsumer)) lsel.deactivate(pickConsumer);
+  }
+
+  // ---------------------------------------------------------------- Bedienung
+  async function open(id) {
+    await flush();
+    cur = songs.find((s) => s.id === id) || null;
+    selPart = null; selOrder = -1;
+    render();
+    if (cur) { await runMaterialize(cur); renderParts(); }   // Basis kann sich geändert haben → Teil-Szenen neu berechnen
+  }
+  async function newSong(title, like) {
+    const s = { id: uid('s'), title: title.slice(0, 120), folder: like?.folder || '', base: like?.base ?? null, chaser: null, parts: [], order: [] };
+    if (like) {
+      const map = new Map();
+      for (const p of like.parts) { const np = { ...JSON.parse(JSON.stringify(p)), id: uid('p'), scene: null, coll: null }; map.set(p.id, np.id); s.parts.push(np); }
+      s.order = like.order.map((pid) => map.get(pid)).filter(Boolean);
+    } else {
+      const v = newPart(s, 'verse'), c = newPart(s, 'chorus');
+      s.order = [v.id, c.id, v.id, c.id];
+    }
+    songs.push(s);
+    cur = s; selPart = null; selOrder = -1;
+    render();
+    await commit(true);
+    return s;
+  }
+  async function deleteSong(s) {
+    await flush();
+    fns = await api.call('function.list');
+    for (const id of ownIds(s)) if (exists(id)) await api.call('function.delete', { id }).catch(() => {});
+    songs = songs.filter((x) => x !== s);
+    if (cur === s) cur = null;
+    await save();
+    render();
+  }
+
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('button'); if (!b || b.disabled) return;
+    try {
+      if (b.matches('[data-new]')) { const title = prompt(t('Titel des Lieds:'), ''); if (title?.trim()) await newSong(title.trim()); return; }
+      if (b.dataset.song) { await open(b.dataset.song); return; }
+      const s = cur; if (!s) return;
+      if (b.matches('[data-dup]')) { const title = prompt(t('Titel der Kopie:'), t('{name} (Kopie)', { name: s.title })); if (title?.trim()) await newSong(title.trim(), s); return; }
+      if (b.matches('[data-del]')) { if (confirm(t('Lied „{name}“ mit seinen Teil-Szenen und dem Lied-Ablauf löschen? Die Basis-Szene bleibt.', { name: s.title }))) await deleteSong(s); return; }
+      if (b.matches('[data-capture]')) {
+        await loadFns();
+        const sc = await api.call('scene.create', { name: uniqueName(t('{title} (Basis)', { title: s.title })), capture: {} });
+        s.base = sc.id; await loadFns(); render(); await commit(true);
+        banner(t('Basis „{name}“ aus dem aktuellen Licht angelegt.', { name: sc.name })); setTimeout(() => banner(''), 3000);
+        return;
+      }
+      if (b.matches('[data-newscene]')) {
+        await loadFns();
+        const sc = await api.call('scene.create', { name: uniqueName(t('{title} (Basis)', { title: s.title })) });
+        s.base = sc.id; await save(); openEditor('Scene', sc.id); return;
+      }
+      if (b.matches('[data-editbase]')) { await flush(); openEditor('Scene', s.base); return; }
+      if (b.matches('[data-recalc]')) { await flush(); await runMaterialize(s); renderParts(); banner(t('Teil-Szenen neu berechnet.')); setTimeout(() => banner(''), 2000); return; }
+      if (b.dataset.tile) { selPart = b.dataset.tile; renderParts(); return; }
+      if (b.dataset.oadd) { s.order.push(b.dataset.oadd); selOrder = s.order.length - 1; renderParts(); commit(); return; }
+      if (b.dataset.osel !== undefined) { const i = Number(b.dataset.osel); selOrder = selOrder === i ? -1 : i; renderParts(); return; }
+      if (b.dataset.omv && selOrder >= 0) {
+        const j = selOrder + Number(b.dataset.omv);
+        if (j >= 0 && j < s.order.length) { [s.order[selOrder], s.order[j]] = [s.order[j], s.order[selOrder]]; selOrder = j; renderParts(); commit(); }
+        return;
+      }
+      if (b.matches('[data-orm]') && selOrder >= 0) { s.order.splice(selOrder, 1); selOrder = Math.min(selOrder, s.order.length - 1); renderParts(); commit(); return; }
+      const p = curPart(); if (!p) return;
+      if (b.dataset.en) { p.changes.energy = Math.max(-9, Math.min(10, (Number(p.changes.energy) || 0) + Number(b.dataset.en))); renderParts(); commit(); return; }
+      if (b.matches('[data-preset]')) { p.changes = {}; p.effects = []; renderParts(); commit(); return; }
+      if (b.matches('[data-crm]')) { p.changes.colors.splice(Number(b.closest('[data-ci]').dataset.ci), 1); renderParts(); commit(); return; }
+      if (b.dataset.fxrm) { p.effects = p.effects.filter((id) => id !== Number(b.dataset.fxrm)); renderParts(); commit(); return; }
+      if (b.matches('[data-pick]')) { pick = !pick; renderPart(); return; }
+      if (b.matches('[data-ptry]')) {
+        await flush();
+        const id = partFn(p); if (id === null) { banner(t('Erst eine Basis wählen.'), 'bad'); return; }
+        await api.call(isRunning(p) ? 'function.stop' : 'function.start', { id });
+        return;
+      }
+      if (b.matches('[data-prm]')) {
+        if (!confirm(t('Teil „{name}“ löschen?', { name: p.name }))) return;
+        s.parts = s.parts.filter((x) => x !== p); s.order = s.order.filter((pid) => pid !== p.id);
+        // Szene/Kollektion des Teils gleich mit löschen
+        await flush();
+        for (const id of [p.scene, p.coll]) if (id !== null && id !== undefined && exists(id)) await api.call('function.delete', { id }).catch(() => {});
+        selPart = null; renderParts(); await commit(true); return;
+      }
+    } catch (err) { banner(err.message, 'bad'); }
+  });
+  box.addEventListener('change', async (e) => {
+    const el = e.target, s = cur;
+    try {
+      if (el.matches('[data-like]')) {
+        const like = songs.find((x) => x.id === el.value); el.value = ''; if (!like) return;
+        const title = prompt(t('Titel des neuen Lieds (Teile und Reihenfolge wie „{name}“):', { name: like.title }), '');
+        if (title?.trim()) await newSong(title.trim(), like);
+        return;
+      }
+      if (!s) return;
+      if (el.matches('[data-title]')) { const v = el.value.trim(); if (v) { s.title = v.slice(0, 120); renderList(); commit(); } else el.value = s.title; return; }
+      if (el.matches('[data-folder]')) { s.folder = el.value.trim().slice(0, 60); renderList(); commit(); return; }
+      if (el.matches('[data-base]')) { s.base = el.value === '' ? null : Number(el.value); render(); commit(); return; }
+      if (el.matches('[data-addpart]')) { if (!el.value) return; const p = newPart(s, el.value); selPart = p.id; el.value = ''; renderParts(); commit(); return; }
+      const p = curPart(); if (!p) return;
+      if (el.matches('[data-pname]')) { const v = el.value.trim(); if (v) p.name = v.slice(0, 40); renderParts(); commit(); return; }
+      if (el.matches('[data-pkind]')) {
+        const old = KINDS[p.kind];
+        if (p.color === old?.color) p.color = KINDS[el.value].color;   // Standardfarbe folgt der Art
+        if (p.name === old?.label || p.name.startsWith(old?.label + ' ')) p.name = nextName({ parts: s.parts.filter((x) => x !== p) }, el.value);
+        p.kind = el.value; renderParts(); commit(); return;
+      }
+      if (el.matches('[data-pcolor]')) { p.color = el.value; renderParts(); save(); return; }
+      if (el.matches('[data-ccol]')) { renderParts(); return; }   // Wert kam schon über input
+      if (el.matches('[data-cgroup]')) {
+        if (el.value === '') return;
+        const gid = Number(el.value);
+        p.changes.colors ||= [];
+        if (!p.changes.colors.some((c) => c.group === gid)) p.changes.colors.push({ group: gid, hex: '#0040ff' });
+        renderParts(); commit(); return;
+      }
+      if (el.matches('[data-fxadd]')) { if (el.value === '') return; p.effects.push(Number(el.value)); renderParts(); commit(); return; }
+      if (el.matches('[data-pfade]')) { p.fadeMs = Math.round(Math.max(0, Math.min(60, Number(el.value) || 0)) * 1000); commit(); return; }
+    } catch (err) { banner(err.message, 'bad'); }
+  });
+  box.addEventListener('input', (e) => {
+    const el = e.target;
+    if (!el.matches('[data-ccol]')) return;
+    const p = curPart(); const c = p?.changes.colors?.[Number(el.closest('[data-ci]').dataset.ci)]; if (!c) return;
+    c.hex = el.value;
+    const sum = q('psum'); if (sum) sum.textContent = summary(p);
+    commit();
+  });
+  // Reihenfolge per Ziehen (Maus am PC); auf dem Handy über Antippen + ◀ ▶
+  let dragFrom = -1;
+  box.addEventListener('dragstart', (e) => { const li = e.target.closest?.('[data-oi]'); if (!li) return; dragFrom = Number(li.dataset.oi); e.dataTransfer.effectAllowed = 'move'; e.dataTransfer.setData('text/plain', String(dragFrom)); });
+  box.addEventListener('dragover', (e) => { if (dragFrom >= 0 && e.target.closest?.('[data-oi]')) e.preventDefault(); });
+  box.addEventListener('drop', (e) => {
+    const li = e.target.closest?.('[data-oi]'); if (!li || dragFrom < 0 || !cur) return;
+    e.preventDefault();
+    const to = Number(li.dataset.oi), [x] = cur.order.splice(dragFrom, 1);
+    cur.order.splice(to, 0, x); selOrder = to; dragFrom = -1; renderParts(); commit();
+  });
+  box.addEventListener('dragend', () => { dragFrom = -1; });
+
+  // von außen: anderswo gespeichert, Funktionen geändert, Basis geändert, laufende Funktionen
+  api.on('project.extra', async (d) => {
+    if (box.hidden || (d.key && d.key !== 'songs') || pendingCommit || busy) return;
+    const r = await api.call('project.extra.get', { key: 'songs' }).catch(() => null);
+    if (!r || r.rev === rev || busy || pendingCommit) return;
+    const id = cur?.id; await loadData(); cur = songs.find((s) => s.id === id) || null; render();
+  });
+  let baseTimer = null;
+  api.on('function.changed', (d) => {
+    if (box.hidden || !cur || d.id !== cur.base) return;
+    clearTimeout(baseTimer); baseTimer = setTimeout(() => { if (cur) runMaterialize(cur).then(renderParts); }, 600);
+  });
+  api.on('function.state', () => { if (!box.hidden && cur) { const b = q('part')?.querySelector('[data-ptry]'); const p = curPart(); if (b && p) b.textContent = isRunning(p) ? '■ ' + t('Stopp') : '▶ ' + t('Probieren'); } });
+  setInterval(() => { if (lsel?.isActive(pickConsumer) && !pickConsumer.visible()) lsel.deactivate(pickConsumer); }, 500);
+
+  // aus dem Planer: „als Lied anlegen“
+  window.addEventListener('ldc:song-create', (e) => {
+    const title = String(e.detail || '').trim(); if (!title) return;
+    document.querySelector('#areas button[data-area="setup"]')?.click();
+    document.querySelector('#setupNav button[data-sub="songs"]')?.click();
+    (async () => {
+      await shown;
+      const known = songs.find((s) => normT(s.title) === normT(title));
+      if (known) await open(known.id); else await newSong(title);
+    })().catch((err) => banner(err.message, 'bad'));
+  });
+
+  let shown = Promise.resolve();
+  return {
+    show() {
+      shown = (async () => {
+        try {
+          await flush();
+          await loadData(); await loadFns();
+          const id = cur?.id; cur = songs.find((s) => s.id === id) || null;
+          render();
+          if (cur) { await runMaterialize(cur); renderParts(); }
+        } catch (err) { if (err.code !== 'closed') banner(t('Lieder: {error}', { error: err.message }), 'bad'); }
+      })();
+      return shown;
+    },
+    select(id) { const s = songs.find((x) => x.chaser === id); if (s) open(s.id); },
+  };
+}

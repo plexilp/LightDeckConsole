@@ -1,6 +1,7 @@
 // LightDeck Console – Einrichten › Gottesdienst: Planer (Liedliste/ChurchTools → Ablauf mit Stimmung je Lied) und
 // Kopplung an die Präsentation (OpenLP, ProPresenter, andere per HTTP). Neue Datei für LightDeck Console (Apache-2.0).
-// API: chaser.create, project.extra.get/set ("songMoods", "presentation"), planner.churchtools.*, presentation.*.
+// API: chaser.create, project.extra.get/set ("songMoods", "songs", "presentation"), planner.churchtools.*, presentation.*.
+// Lied-Bibliothek (Einrichten › Lieder, songs.js): ein Lied mit gleichem Titel ersetzt die „Stimmung je Lied“ durch seinen Lied-Ablauf.
 import { t, locale, tServer } from './i18n.js';
 
 const MOOD_TYPES = ['Scene', 'Chaser', 'Sequence', 'RGBMatrix', 'EFX', 'Collection', 'Show'];
@@ -42,7 +43,7 @@ export function parseList(text) {
  */
 export function mountService(ctx) {
   const { api, esc, banner } = ctx;
-  let fns = [], moods = [], rows = [];
+  let fns = [], moods = [], rows = [], library = [];   // library: Lieder aus Einrichten › Lieder (Schlüssel "songs")
 
   // ---------------------------------------------------------------- Planer
   // Gespeicherte Abläufe (Projekt, Schlüssel "servicePlans"): [{ id, name, chaser, date, fade, text, rows: [{ title, type, mood }] }]
@@ -78,6 +79,8 @@ export function mountService(ctx) {
   /** frühere Zuordnungen (neueste zuerst): aus gespeicherten Abläufen */
   const history = () => [...plans].sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .flatMap((p) => (p.rows || []).filter((r) => r.mood !== null && r.mood !== undefined).map((r) => ({ title: r.title, function: r.mood, plan: p.name })));
+  /** Lied aus der Bibliothek zum Titel (mit vorhandenem Lied-Ablauf) */
+  const libSong = (title) => { const nt = normT(title); return nt ? library.find((s) => normT(s.title) === nt && fns.some((f) => f.id === s.chaser)) : null; };
   /** bis zu drei andere Stimmungen, die dieses Lied schon einmal hatte */
   function pastMoods(title, cur) {
     const nt = normT(title); if (!nt) return [];
@@ -100,6 +103,8 @@ export function mountService(ctx) {
       <td data-l="${t('Titel')}"><input data-t value="${esc(r.title)}" maxlength="200" list="plSongs" aria-label="${t('Titel {n}', { n: i + 1 })}"></td>
       <td data-l="${t('Art')}"><select data-ty aria-label="${t('Art {n}', { n: i + 1 })}"><option value="song" ${r.type === 'song' ? 'selected' : ''}>${t('Lied')}</option><option value="item" ${r.type !== 'song' ? 'selected' : ''}>${t('Programmpunkt')}</option></select></td>
       <td data-l="${t('Stimmung')}"><select data-m aria-label="${t('Stimmung {n}', { n: i + 1 })}">${fnOpts(r.mood, t('— kein Lichtwechsel (überspringen) —'))}</select>
+        ${libSong(r.title) && r.mood === libSong(r.title).chaser ? `<span class="plsong small">🎵 ${t('Lied mit Teilen')}</span>` : ''}
+        ${r.type === 'song' && r.title.trim() && !library.some((s) => normT(s.title) === normT(r.title)) ? `<button type="button" data-mksong class="plmk" title="${t('Dieses Lied in Einrichten › Lieder anlegen (Basis, Teile, Reihenfolge)')}">🎵＋ ${t('als Lied anlegen')}</button>` : ''}
         ${past.length ? `<span class="plhist">${t('früher:')} ${past.map((h) => `<button type="button" data-hist="${h.function}" title="${esc(h.plan || '')}">${esc(fns.find((f) => f.id === h.function)?.name || '')}</button>`).join('')}</span>` : ''}</td>
       <td class="mv"><button type="button" data-cap title="${t('Licht, wie es gerade ist, als neue Szene für diesen Punkt speichern (heißt wie der Titel)')}" aria-label="${r.title ? t('Licht jetzt als Szene für {name}', { name: esc(r.title) }) : t('Licht jetzt als Szene für diesen Punkt')}">📷</button><button type="button" data-mv="-1" aria-label="${t('nach oben')}">▲</button><button type="button" data-mv="1" aria-label="${t('nach unten')}">▼</button><button type="button" data-rm aria-label="${t('entfernen')}">✕</button></td></tr>`;
     }).join('') || `<tr><td colspan="5" class="muted">${t('Noch nichts – links eine Liste einfügen, „＋ Lied / Punkt“ oder aus ChurchTools holen.')}</td></tr>`;
@@ -115,7 +120,7 @@ export function mountService(ctx) {
     pq('create').textContent = op ? t('✓ Ablauf aktualisieren') : t('✓ Ablauf erstellen');
     pq('asnew').hidden = !op;
   }
-  const suggest = (it) => suggestMood(it.title, it.type, moods, fns, pq('def').value, history());
+  const suggest = (it) => { const ls = it.type === 'song' ? libSong(it.title) : null; return ls ? ls.chaser : suggestMood(it.title, it.type, moods, fns, pq('def').value, history()); };
   function take(items) {
     rows = items.map((it) => ({ ...it, mood: suggest(it) }));
     renderRows();
@@ -133,6 +138,10 @@ export function mountService(ctx) {
     fns = (await api.call('function.list')).filter((f) => MOOD_TYPES.includes(f.type));
     moods = await extra(api, 'songMoods', []);
     plans = await extra(api, 'servicePlans', []);
+    library = await extra(api, 'songs', []);
+    if (!Array.isArray(library)) library = [];
+    // Lieder aus der Bibliothek: ihr Lied-Ablauf ersetzt die bisherige Stimmung (auch in schon offenen Zeilen, solange nichts Eigenes gewählt ist)
+    for (const r of rows) { const ls = r.type === 'song' && libSong(r.title); if (ls && (r.auto || r.mood === null || r.mood === undefined)) r.mood = ls.chaser; }
     if (!Array.isArray(plans)) plans = [];
     if (transient && !plans.some((p) => p.id === transient.id)) plans.push(transient);
     const keep = pq('def').value;
@@ -176,6 +185,7 @@ export function mountService(ctx) {
     if (tr) {
       const i = Number(tr.dataset.i);
       if (b.dataset.hist) { rows[i].mood = Number(b.dataset.hist); rows[i].auto = false; }
+      if (b.hasAttribute('data-mksong')) { window.dispatchEvent(new CustomEvent('ldc:song-create', { detail: rows[i].title.trim() })); return; }
       if (b.hasAttribute('data-cap')) {   // Licht jetzt als Szene für dieses Lied (Name = Titel, bei Bedarf „(2)“ …)
         const base = (rows[i].title || '').trim() || t('Punkt {n}', { n: i + 1 });
         const taken = new Set((await api.call('function.list')).map((f) => f.name));

@@ -301,6 +301,15 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   (introduce una vez, como admin, la dirección y el token de acceso; el token se queda en el dispositivo). Elige un ambiente para cada canción;
   se sugieren las asignaciones recordadas y las escenas cuyo nombre aparece en el título. **📷** en cada línea guarda la luz que está encendida como escena nueva para ese punto. «Crear lista de cues» crea una lista de cues
   (nota = título de la canción, «Siguiente» como siempre) y recuerda la asignación «Canción → Ambiente».
+- **Canciones** (Configurar › Culto › Canciones): cada canción se prepara una vez y el planificador la usa en cada culto.
+  **Base** = el ambiente básico de la canción (elegir escena, «📷 usar la luz actual» o «＋ nueva escena»). Las **partes** (intro, estrofa,
+  estribillo, puente …) se basan en ella: «como la base» o cambios – **energía** más oscuro/más claro en pasos del 10 %, **color** para un
+  grupo o para los focos que tocas en la vista de la sala (🎯), **efectos** (matriz RGB, movimiento, persecución) y el tiempo de fundido.
+  El botón muestra qué cambia («−50 % · Escenario azul»), ↺ vuelve la parte a la base, ▶ Probar la reproduce.
+  **Orden**: toca las partes para añadirlas (se permiten repeticiones), muévelas arrastrando (PC) o tocando y ◀ ▶.
+  Así se crean en QLC+ escenas reales «Canción › Parte» (con efectos una colección «Canción › Parte ✦») y una secuencia «Canción: título»
+  (un paso por parte, espera a «Siguiente»). Si cambia la base, LightDeck recalcula las partes; sus propios cambios se mantienen.
+  En el **planificador**, una canción con el mismo título recibe automáticamente su secuencia; las desconocidas se crean con «🎵＋ crear como canción».
 - **Presentación** (Configurar › Culto › Presentación): activa «La luz sigue a la presentación».
   - **OpenLP**: activa el control remoto en OpenLP e introduce la IP y el puerto 4316.
   - **ProPresenter 7.9+**: en Ajustes › Red, «Activar red»; introduce IP y puerto.

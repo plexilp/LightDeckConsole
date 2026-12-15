@@ -300,6 +300,15 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   (adres i token logowania wpisz raz jako admin; token zostaje na urządzeniu). Dla każdej pieśni wybierz nastrój –
   zapamiętane przypisania i sceny, których nazwa występuje w tytule, są proponowane. **📷** w każdym wierszu zapisuje światło, które jest teraz włączone, jako nową scenę dla tego punktu. „Utwórz listę cue” tworzy listę cue
   (notatka = tytuł pieśni, „Dalej” jak zwykle) i zapamiętuje przypisanie „Pieśń → nastrój”.
+- **Pieśni** (Konfiguracja › Nabożeństwo › Pieśni): każdą pieśń przygotowuje się raz, Planner używa jej w każdym nabożeństwie.
+  **Baza** = podstawowy nastrój pieśni (wybierz scenę, „📷 przejmij bieżące światło” lub „＋ nowa scena”). **Części** (intro, zwrotka,
+  refren, bridge …) bazują na niej: „jak baza” albo zmiany – **energia** ciemniej/jaśniej w krokach po 10 %, **kolor** dla grupy lub dla
+  lamp dotkniętych w widoku sali (🎯), **efekty** (matryca RGB, ruch, światło biegnące) i czas przenikania.
+  Kafelek pokazuje, co się zmienia („−50 % · Scena niebieski”), ↺ przywraca bazę, ▶ Wypróbuj odtwarza część.
+  **Kolejność**: dotknij części, aby je dodać (powtórzenia dozwolone), przesuwaj przeciągając (PC) lub dotykając i ◀ ▶.
+  W QLC+ powstają prawdziwe sceny „Pieśń › Część” (z efektami kolekcja „Pieśń › Część ✦”) oraz przebieg „Pieśń: tytuł”
+  (jeden krok na część, czeka na „Dalej”). Gdy baza się zmieni, LightDeck przelicza części – ich własne zmiany zostają.
+  W **Plannerze** pieśń o tym samym tytule automatycznie dostaje swój przebieg; nieznane pieśni tworzy „🎵＋ utwórz jako pieśń”.
 - **Prezentacja** (Konfiguracja › Nabożeństwo › Prezentacja): włącz „Światło podąża za prezentacją”.
   - **OpenLP**: włącz zdalne sterowanie w OpenLP, wpisz IP i port 4316.
   - **ProPresenter 7.9+**: w Ustawienia › Sieć włącz „Włącz sieć”, wpisz IP i port.

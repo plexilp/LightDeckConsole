@@ -1653,3 +1653,47 @@ body.lampselecting.area-setup .stagebox { height: 42vh; min-height: 200px; }
   .lsbar select { max-width: 30%; min-width: 0; }
   body.lampselecting.area-setup .stagebox { height: 34vh; }
 }
+
+/* Einrichten › Lieder (songs.js, Konzept Lieder Teil A1): Basis, Teile, Reihenfolge – Handy eine Spalte, breit zwei Spalten */
+.sgedit { container-type: inline-size; min-width: 0; }
+.sgcols { display: grid; grid-template-columns: 1fr; gap: 12px; }
+@container (min-width: 580px) { .sgcols { grid-template-columns: 1fr 1fr; } }
+.sgcol { display: flex; flex-direction: column; gap: 12px; min-width: 0; }
+.sgsec { background: var(--panel); border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; min-width: 0; }
+.sgsec h4 { margin: 0 0 6px; }
+.sgsec .row { flex-wrap: wrap; }
+.sgsec select, .sghead input { max-width: 100%; }
+.sgsec select[data-base] { width: 100%; }
+.sghead { align-items: flex-end; flex-wrap: wrap; }
+.sghead label { display: flex; flex-direction: column; gap: 2px; }
+.sghead label.grow { flex: 1 1 220px; min-width: 0; }
+.sghead .grow input { width: 100%; }
+.sghead input.sgfolder { width: 9em; }
+.sgedit button, .sgedit select, .sgedit input:not([type=color]) { min-height: 40px; }
+.sgtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 8px; }
+.sgtile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 64px; padding: 8px 10px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--c); color: var(--text); min-width: 0; }
+.sgtile.on { border-color: var(--accent); border-left-color: var(--c); background: #2a2210; }
+.sgtile small { color: var(--muted); font-size: 11px; }
+.sgtile b, .sgtile .sgsum { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgsum { font-size: 12px; color: var(--muted); }
+.sgph { border-left: 6px solid var(--c); padding-left: 8px; }
+.sgsumrow .sgsum { font-size: 13px; color: var(--text); min-width: 0; overflow-wrap: anywhere; }
+.sgenergy { align-items: center; }
+.sgev { min-width: 4.5em; text-align: center; font-weight: 700; }
+.sgcolors, .sgfx { display: flex; flex-direction: column; gap: 6px; margin: 8px 0; }
+.sgfx { flex-direction: row; flex-wrap: wrap; align-items: center; }
+.sgfx > b { width: 100%; }
+.sgcrow { align-items: center; }
+.sgcrow input[type=color] { width: 56px; height: 40px; }
+.sgchip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 4px 2px 10px; border: 1px solid var(--line); border-radius: 999px; background: #0b0d12; }
+.sgchip button { min-height: 36px; min-width: 36px; border: 0; background: none; color: var(--text); }
+.sgorder { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; padding: 0; margin: 0 0 8px; }
+.sgorder li button { min-height: 40px; padding: 6px 12px; border-radius: 999px; border: 1px solid var(--line); border-bottom: 4px solid var(--c); background: #0b0d12; color: var(--text); cursor: grab; }
+.sgorder li.on button { border-color: var(--accent); border-bottom-color: var(--c); background: #2a2210; }
+.sgordtools button { min-width: 44px; }
+.sgadd { display: flex; flex-wrap: wrap; gap: 6px; }
+.sgadd button { border-left: 5px solid var(--c); }
+.sgpart input[data-pname] { width: 10em; }
+.plsong { display: inline-block; margin-top: 4px; color: var(--muted); }
+.plmk { margin-top: 4px; font-size: 12px; min-height: 34px; }

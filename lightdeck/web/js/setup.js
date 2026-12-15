@@ -15,6 +15,7 @@ import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
 import { mountService } from './service.js';
+import { mountSongs } from './songs.js';
 import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
@@ -66,6 +67,7 @@ export function mountSetup(ctx) {
   const chasers = mountChasers(ctx, 'Chaser', $('#setupChaser'));
   const seqs = mountChasers(ctx, 'Sequence', $('#setupSeq'));
   const service = mountService(ctx);
+  const songs = mountSongs(ctx, (type, id) => openEditor(type, id));
   const media = mountMedia(ctx);
   // eine Funktion im passenden Editor öffnen (aus „Alle Funktionen“ und aus dem Kontextmenü im Bereich „Bedienen“)
   function openEditor(type, id) {
@@ -492,7 +494,7 @@ export function mountSetup(ctx) {
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
     $('#setupPal').hidden = name !== 'pal'; $('#setupSched').hidden = name !== 'sched'; $('#setupFn').hidden = name !== 'fn'; $('#setupDmx').hidden = name !== 'dmx'; $('#setupShow').hidden = name !== 'show'; $('#setupScript').hidden = name !== 'script'; $('#setupMedia').hidden = name !== 'media';
     $('#setupChaser').hidden = name !== 'chaser'; $('#setupSeq').hidden = name !== 'seq';
-    $('#setupPlanner').hidden = name !== 'planner'; $('#setupPresent').hidden = name !== 'present'; $('#setupTypes').hidden = name !== 'types';
+    $('#setupPlanner').hidden = name !== 'planner'; $('#setupSongs').hidden = name !== 'songs'; $('#setupPresent').hidden = name !== 'present'; $('#setupTypes').hidden = name !== 'types';
     if (name !== 'dmx') dmx.hide();
     if (name !== 'io') inputs.hide();
     if (name !== 'pal') pal.hide();
@@ -507,6 +509,7 @@ export function mountSetup(ctx) {
     else if (name === 'chaser') chasers.show();
     else if (name === 'seq') seqs.show();
     else if (name === 'planner') service.showPlanner();
+    else if (name === 'songs') songs.show();
     else if (name === 'types') types.show();
     else if (name === 'present') service.showPresent();
     else if (name === 'efx') efx.show();

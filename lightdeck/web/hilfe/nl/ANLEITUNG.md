@@ -299,6 +299,15 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   (vul adres en login-token eenmalig in als admin; de token blijft op het apparaat). Kies per lied een sfeer –
   onthouden koppelingen en scènes waarvan de naam in de titel staat, worden voorgesteld. **📷** per regel slaat het licht dat nu aan is op als nieuwe scène voor dit punt. “Cuelijst maken” maakt een cuelijst aan
   (notitie = liedtitel, “Verder” zoals gebruikelijk) en onthoudt de koppeling “Lied → sfeer”.
+- **Liederen** (Instellen › Dienst › Liederen): elk lied één keer instellen, de planner gebruikt het voor elke dienst.
+  **Basis** = de basisstemming van het lied (scène kiezen, „📷 huidig licht overnemen” of „＋ nieuwe scène”). **Delen** (intro, couplet,
+  refrein, bridge …) bouwen op de basis voort: „zoals basis” of wijzigingen – **energie** donkerder/helderder in stappen van 10 %,
+  **kleur** voor een groep of voor lampen die je in het ruimtebeeld aantikt (🎯), **effecten** (RGB-matrix, beweging, looplicht) en de overvloeitijd.
+  De tegel toont wat er verandert („−50 % · Podium blauw”), ↺ zet het deel terug op de basis, ▶ Proberen speelt het af.
+  **Volgorde**: delen aantikken om ze toe te voegen (herhalingen toegestaan), verplaatsen door slepen (pc) of aantikken en ◀ ▶.
+  Zo ontstaan in QLC+ echte scènes „Lied › Deel” (met effecten een collectie „Lied › Deel ✦”) en een verloop „Lied: titel”
+  (één stap per deel, wacht op „Verder”). Verander je de basis, dan rekent LightDeck de delen opnieuw uit – hun eigen wijzigingen blijven.
+  In de **planner** krijgt een lied met dezelfde titel automatisch zijn liedverloop; onbekende liederen maak je aan met „🎵＋ als lied aanmaken”.
 - **Presentatie** (Instellen › Dienst › Presentatie): schakel “Licht volgt de presentatie” in.
   - **OpenLP**: schakel afstandsbediening in OpenLP in, vul IP en poort 4316 in.
   - **ProPresenter 7.9+**: onder Instellingen › Netwerk “Netwerk activeren”, vul IP en poort in.

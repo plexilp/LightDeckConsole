@@ -1165,6 +1165,107 @@ await step('Szenen-Editor: Lampen im Raumbild auswählen (Grundriss antippen, Ra
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szenen berechnet, Lied-Ablauf; Basis ändern → Teil neu, eigene Änderung bleibt; Planer nimmt das Lied', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  // Basis: Lampe A (Farbe, nicht in Gruppe G) rot; G = Gruppe mit einer Farb-Lampe B
+  const env = await page.evaluate(async () => {
+    const api = window.ldc.api, show = window.ldc.st.show;
+    const rgb = show.fixtures.filter((f) => f.channels.some((c) => c.role === 'blue') && f.channels.some((c) => c.role === 'red'));
+    const groups = await api.call('group.list');
+    for (const g of groups) {
+      const b = rgb.find((f) => g.fixtures.includes(f.qlcId)), a = rgb.find((f) => !g.fixtures.includes(f.qlcId));
+      if (a && b) {
+        const role = (f, r) => f.channels.findIndex((c) => c.role === r);
+        const lvl = (f) => (role(f, 'dimmer') >= 0 ? role(f, 'dimmer') : role(f, 'red'));
+        return { g: g.id, a: { q: a.qlcId, n: a.channels.length, lvl: lvl(a), red: role(a, 'red') }, b: { q: b.qlcId, red: role(b, 'red'), blue: role(b, 'blue') } };
+      }
+    }
+    return null;
+  });
+  assert.ok(env, 'Gruppe und Farb-Lampen für den Test');
+  const baseVals = (v) => { const out = []; for (let ch = 0; ch < env.a.n; ch++) out.push({ fixture: env.a.q, channel: ch, value: ch === env.a.lvl || ch === env.a.red ? v : 0 }); return out; };
+  const base = await page.evaluate((vals) => window.ldc.api.call('scene.create', { name: 'Lied-Basis-Test', values: vals }), baseVals(200));
+  await subnav('songs');
+  dialogAnswer = { prompt: 'Testlied A1' };
+  await clickNow('#setupSongs [data-new]');
+  dialogAnswer = {};
+  const song = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (r.value || []).find((s) => s.title === 'Testlied A1')));
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (r.value || []).some((s) => s.title === 'Testlied A1' && s.chaser !== null && s.parts.length === 2)), { timeout: T(8000), polling: 300 });
+  await page.waitForSelector('#setupSongs [data-base]', { timeout: T(3000) });
+  await page.select('#setupSongs [data-base]', String(base.id));
+  // Teil 1 (Strophe): halb so hell
+  await page.waitForSelector('#setupSongs .sgtile.on', { timeout: T(3000) });
+  for (let i = 0; i < 5; i++) await clickNow('#setupSongs [data-en="-1"]');
+  await page.waitForFunction(() => document.querySelector('#setupSongs [data-ev]')?.textContent.includes('50'), { timeout: T(3000) });
+  // Teil 2 (Refrain): Gruppe G blau
+  await page.evaluate(() => document.querySelectorAll('#setupSongs .sgtile')[1].click());
+  await page.waitForFunction(() => document.querySelectorAll('#setupSongs .sgtile')[1].classList.contains('on'), { timeout: T(3000) });
+  await page.select('#setupSongs [data-cgroup]', String(env.g));
+  await page.waitForSelector('#setupSongs [data-ccol]', { timeout: T(3000) });
+  await setVal('#setupSongs [data-ccol]', '#0000ff');
+  assert.match(await page.$eval('#setupSongs [data-psum]', (e) => e.textContent), /blau/, 'Zusammenfassung nennt die Farbe');
+  // Reihenfolge: Standard Strophe, Refrain, Strophe, Refrain → Refrain anhängen, ersten Schritt nach hinten, letzten entfernen
+  await page.waitForSelector('#setupSongs [data-oadd]', { timeout: T(3000) });
+  await page.evaluate(() => document.querySelectorAll('#setupSongs [data-oadd]')[1].click());
+  await page.waitForFunction(() => document.querySelectorAll('#setupSongs [data-osel]').length === 5, { timeout: T(3000) });
+  await clickNow('#setupSongs [data-osel="0"]');
+  await clickNow('#setupSongs [data-omv="1"]');
+  await clickNow('#setupSongs [data-osel="4"]');
+  await clickNow('#setupSongs [data-orm]');
+  await page.waitForFunction(() => document.querySelectorAll('#setupSongs [data-osel]').length === 4, { timeout: T(3000) });
+  // gespeichert und in QLC+ abgebildet: Teil-Szenen, Lied-Ablauf
+  let s = null;
+  await page.waitForFunction(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'songs' }); const x = (r.value || []).find((y) => y.title === 'Testlied A1');
+    if (!x || x.parts.some((p) => p.scene === null) || x.order.length !== 4) return false;
+    const c = await window.ldc.api.call('cue.get', { id: x.chaser });
+    return c.steps.length === 4 && c.steps[0].function === x.parts[1].scene;
+  }, { timeout: T(10000), polling: 400 });
+  s = await song();
+  const [verse, chorus] = s.parts;
+  assert.deepStrictEqual(s.order, [chorus.id, verse.id, verse.id, chorus.id], 'Reihenfolge');
+  const cue = await page.evaluate((id) => window.ldc.api.call('cue.get', { id }), s.chaser);
+  assert.deepStrictEqual(cue.steps.map((x) => x.function), [chorus.scene, verse.scene, verse.scene, chorus.scene], 'Schritte = Teil-Szenen');
+  assert.strictEqual(cue.name, 'Lied: Testlied A1');
+  assert.deepStrictEqual(cue.steps.map((x) => x.note), ['Refrain', 'Strophe', 'Strophe', 'Refrain']);
+  const val = (sc, q, ch) => sc.values.find((v) => v.fixture === q && v.channel === ch)?.value;
+  const get = (id) => page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), id);
+  let vs = await get(verse.scene), cs = await get(chorus.scene);
+  assert.strictEqual(vs.name, 'Testlied A1 › Strophe');
+  assert.strictEqual(val(vs, env.a.q, env.a.lvl), 100, 'Strophe: halbe Helligkeit');
+  assert.strictEqual(val(cs, env.a.q, env.a.lvl), 200, 'Refrain: Lampe A wie Basis');
+  assert.ok(val(cs, env.b.q, env.b.blue) > 0 && !val(cs, env.b.q, env.b.red), 'Refrain: Gruppe blau');
+  // Basis ändern → Teile ziehen mit, eigene Änderungen bleiben
+  await page.evaluate((id, vals) => window.ldc.api.call('scene.values.set', { id, values: vals }), base.id, baseVals(120));
+  await page.waitForFunction(async (id, q, ch) => (await window.ldc.api.call('scene.get', { id })).values.find((v) => v.fixture === q && v.channel === ch)?.value === 60,
+    { timeout: T(8000), polling: 400 }, verse.scene, env.a.q, env.a.lvl);
+  cs = await get(chorus.scene);
+  assert.strictEqual(val(cs, env.a.q, env.a.lvl), 120, 'Refrain folgt der Basis');
+  assert.ok(val(cs, env.b.q, env.b.blue) > 0 && !val(cs, env.b.q, env.b.red), 'Refrain bleibt blau');
+  // Planer: gleicher Titel → Lied-Ablauf; unbekannter Titel → „als Lied anlegen“
+  await subnav('planner');
+  await page.waitForSelector('#setupPlanner [data-list]', { timeout: T(3000) });
+  await setVal('#setupPlanner [data-list]', 'Testlied A1\nGanz neues Lied');
+  await page.waitForFunction((c) => { document.querySelector('#setupPlanner [data-fromtext]').click(); return document.querySelector('#setupPlanner tr[data-i="0"] [data-m]')?.value === String(c); }, { timeout: T(5000), polling: 500 }, s.chaser);
+  assert.ok(await page.$('#setupPlanner tr[data-i="1"] [data-mksong]'), 'unbekanntes Lied: als Lied anlegen');
+  assert.ok(!(await page.$('#setupPlanner tr[data-i="0"] [data-mksong]')), 'bekanntes Lied: kein Anlegen');
+  await clickNow('#setupPlanner tr[data-i="1"] [data-mksong]');
+  await page.waitForFunction(() => document.querySelector('#setupSongs [data-title]')?.value === 'Ganz neues Lied' && !document.querySelector('#setupSongs').hidden, { timeout: T(8000) });
+  // Löschen: Teil-Szenen und Lied-Ablauf weg, Basis bleibt
+  for (const title of ['Ganz neues Lied', 'Testlied A1']) {
+    const id = (await page.evaluate((x) => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => r.value.find((y) => y.title === x)?.id), title));
+    await page.waitForSelector(`#setupSongs [data-song="${id}"]`, { timeout: T(5000) });
+    await clickNow(`#setupSongs [data-song="${id}"]`);
+    await page.waitForFunction((x) => document.querySelector('#setupSongs [data-title]')?.value === x, { timeout: T(5000) }, title);
+    await clickNow('#setupSongs [data-del]');
+    await page.waitForFunction((x) => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => !r.value.some((y) => y.title === x)), { timeout: T(8000), polling: 300 }, title);
+  }
+  const left = await page.evaluate((ids) => window.ldc.api.call('function.list').then((l) => l.filter((f) => ids.includes(f.id)).map((f) => f.name)), [verse.scene, chorus.scene, s.chaser, base.id]);
+  assert.deepStrictEqual(left, ['Lied-Basis-Test'], 'nur die Basis bleibt');
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), base.id);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('groups');

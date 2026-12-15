@@ -139,3 +139,15 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
 - **B** erledigt (2026-12-15): selbst gewählte Gruppen markiert, „über …“, Teile anders färben, „eigene Farbe“ ↺.
 - **C** erledigt für den Szenen-Editor (2026-12-15): `js/lampselect.js`, Auswahl-Modus in `sim/stage.js`, Auswahl-Leiste.
   Offen: „Kanäle …“ in der Leiste, Anbindung Sequenz-Schritt/Schnellzugriff/„Gruppe aus Auswahl“, Raumbild links auf Tablet quer.
+- **A1** erledigt (2026-12-15): Einrichten › Gottesdienst › Lieder (`js/songs.js`), Daten in `project.extra` „songs“.
+  Basis (Szene wählen, „📷 aktuelles Licht übernehmen“ über `scene.create` mit `capture`, „＋ neue Szene“ öffnet den Szenen-Editor),
+  Teile mit Vorlagen (Art, Name, Kachelfarbe), Änderungen: Energie in 10-%-Stufen (Dimmer, ohne Dimmer die Farbkanäle), Farbe je Gruppe
+  oder für eine Auswahl im Raumbild (`lampselect.js`), Effekte (RGB-Muster/Bewegung/Ablauf/Sequenz) → Kollektion „Lied › Teil ✦“,
+  Überblendzeit, Zusammenfassung, ↺ wie Basis, ▶ Probieren. Reihenfolge mit Antippen/◀ ▶/✕ und Ziehen (PC).
+  Berechnung im Browser: Teil-Szene „Lied › Teil“ = Basis + Änderungen (nur geänderte Werte werden geschrieben), Teile ohne Änderungen
+  benutzen direkt die Basis-Szene; Lied = Ablauf „Lied: Titel“ (Halten ∞, Überblendzeit je Teil), alles im Ordner „Lieder/<Titel>“.
+  Neu berechnet beim Öffnen, bei „⟳ neu berechnen“ und wenn sich die Basis-Szene ändert, während das Lied offen ist.
+  Planer: gleicher Titel → Lied-Ablauf statt Stimmung (songMoods bleibt wie bisher), unbekannte Lieder „🎵＋ als Lied anlegen“. Kein neues C++.
+  Offen: Teil-Szenen landen wie jede neue Szene in Layouts mit „Neue Szenen automatisch hierher“ (bräuchte eine kleine Server-Option);
+  die Basis wird nur neu eingerechnet, solange LightDeck das Lied öffnet (Änderung der Basis im QLC+-Editor ohne offenes Lied → beim nächsten
+  Öffnen); A2 (Lied-Ansicht, `song.*`, Tasten/Numpad) folgt.

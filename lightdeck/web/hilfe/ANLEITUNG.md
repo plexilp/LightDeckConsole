@@ -300,6 +300,15 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   (Adresse und Login-Token einmal als Admin eintragen; der Token bleibt auf dem Gerät). Je Lied eine Stimmung wählen –
   gemerkte Zuordnungen und Szenen, deren Name im Titel steckt, werden vorgeschlagen. **📷** je Zeile speichert das Licht, das gerade an ist, als neue Szene für diesen Punkt. „Ablauf erstellen“ legt einen Ablauf an
   (Notiz = Liedtitel, „Weiter“ wie gewohnt) und merkt sich die Zuordnung „Lied → Stimmung“.
+- **Lieder** (Einrichten › Gottesdienst › Lieder): jedes Lied einmal pflegen, der Planer nimmt es für jeden Gottesdienst.
+  **Basis** = Grundstimmung des Lieds (Szene wählen, „📷 aktuelles Licht übernehmen“ oder „＋ neue Szene“). **Teile** (Intro, Strophe,
+  Refrain, Bridge …) bauen auf der Basis auf: „wie Basis“ oder Änderungen – **Energie** dunkler/heller in Stufen von 10 %, **Farbe** für eine
+  Gruppe oder für Lampen, die man im Raumbild antippt (🎯), **Effekte** (RGB-Muster, Bewegung, Lauflicht) und die Überblendzeit.
+  Die Kachel zeigt, was sich ändert („−50 % · Bühne blau“), ↺ setzt den Teil auf die Basis zurück, ▶ Probieren spielt ihn.
+  **Reihenfolge**: Teile antippen, um sie anzuhängen (Wiederholungen erlaubt), verschieben per Ziehen (PC) oder antippen und ◀ ▶.
+  Daraus entstehen in QLC+ echte Szenen „Lied › Teil“ (mit Effekten eine Kollektion „Lied › Teil ✦“) und ein Ablauf „Lied: Titel“
+  (ein Schritt je Teil, wartet auf „Weiter“). Ändert man die Basis, rechnet LightDeck die Teile neu – ihre eigenen Änderungen bleiben.
+  Im **Planer** bekommt ein Lied mit gleichem Titel automatisch seinen Lied-Ablauf; bei unbekannten Liedern legt „🎵＋ als Lied anlegen“ es an.
 - **Präsentation** (Einrichten › Gottesdienst › Präsentation): „Licht folgt der Präsentation“ einschalten.
   - **OpenLP**: Fernsteuerung in OpenLP einschalten, IP und Port 4316 eintragen.
   - **ProPresenter 7.9+**: unter Einstellungen › Netzwerk „Netzwerk aktivieren“, IP und Port eintragen.

@@ -303,6 +303,15 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   (enter the address and login token once as admin; the token stays on the device). Choose a mood for each song –
   remembered assignments and scenes whose name appears in the title are suggested. **📷** in each row saves the light that is currently on as a new scene for this item. “Create cue list” creates a cue list
   (note = song title, “Next” as usual) and remembers the “Song → mood” assignment.
+- **Songs** (Setup › Service › Songs): set up each song once, the planner uses it for every service.
+  **Base** = the basic mood of the song (choose a scene, “📷 use current light” or “＋ new scene”). **Parts** (intro, verse, chorus,
+  bridge …) build on the base: “like base” or changes – **energy** darker/brighter in steps of 10 %, **colour** for a group or for
+  fixtures you tap in the room view (🎯), **effects** (RGB matrix, movement, chaser) and the fade time.
+  The tile shows what changes (“−50 % · Stage blue”), ↺ resets the part to the base, ▶ Try plays it.
+  **Order**: tap parts to append them (repeats allowed), move by dragging (PC) or tap and ◀ ▶.
+  This creates real scenes “Song › Part” in QLC+ (with effects a collection “Song › Part ✦”) and a cue list “Song: title”
+  (one step per part, waits for “Next”). When the base changes, LightDeck recalculates the parts – their own changes stay.
+  In the **planner** a song with the same title automatically gets its song cue list; for unknown songs “🎵＋ create as song” creates it.
 - **Presentation** (Setup › Service › Presentation): switch on “Light follows the presentation”.
   - **OpenLP**: enable remote control in OpenLP, enter the IP and port 4316.
   - **ProPresenter 7.9+**: under Settings › Network, “Enable Network”, enter the IP and port.

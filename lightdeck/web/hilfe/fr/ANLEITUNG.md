@@ -286,6 +286,15 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   (saisir une fois l’adresse et le jeton de connexion en admin ; le jeton reste sur l’appareil). Choisir une ambiance par chant –
   les associations mémorisées et les scènes dont le nom figure dans le titre sont suggérées. **📷** sur chaque ligne enregistre la lumière actuellement allumée comme nouvelle scène pour ce point. « Créer la conduite » crée une conduite
   (note = titre du chant, « Suivant » comme d’habitude) et mémorise l’association « Chant → ambiance ».
+- **Chants** (Configuration › Culte › Chants) : préparer chaque chant une seule fois, le planificateur le reprend pour chaque culte.
+  **Base** = l’ambiance de base du chant (choisir une scène, « 📷 reprendre la lumière actuelle » ou « ＋ nouvelle scène »). Les **parties**
+  (intro, couplet, refrain, pont …) s’appuient sur la base : « comme la base » ou des modifications – **énergie** plus sombre/plus clair par
+  pas de 10 %, **couleur** pour un groupe ou pour les projecteurs touchés dans la vue de la salle (🎯), **effets** (matrice RVB, mouvement,
+  chenillard) et durée du fondu. La tuile montre ce qui change (« −50 % · Scène bleu »), ↺ remet la partie sur la base, ▶ Essayer la joue.
+  **Ordre** : toucher les parties pour les ajouter (répétitions permises), déplacer en glissant (PC) ou en touchant puis ◀ ▶.
+  Il en résulte de vraies scènes « Chant › Partie » dans QLC+ (avec effets une collection « Chant › Partie ✦ ») et une séquence
+  « Chant : titre » (un pas par partie, attend « Suivant »). Si la base change, LightDeck recalcule les parties – leurs propres modifications restent.
+  Dans le **planificateur**, un chant au même titre reçoit automatiquement sa séquence ; pour un chant inconnu, « 🎵＋ créer comme chant » le crée.
 - **Présentation** (Configuration › Culte › Présentation) : activer « La lumière suit la présentation ».
   - **OpenLP** : activer la télécommande dans OpenLP, saisir l’IP et le port 4316.
   - **ProPresenter 7.9+** : sous Paramètres › Réseau, « Activer le réseau », saisir l’IP et le port.
