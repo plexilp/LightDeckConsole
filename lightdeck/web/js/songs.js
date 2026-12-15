@@ -183,7 +183,7 @@ export function mountSongs(ctx, openEditor) {
           for (const k of old.keys()) if (!want.has(k)) { const [fixture, channel] = k.split(':').map(Number); diff.push({ fixture, channel, value: null }); }
           if (diff.length) await api.call('scene.values.set', { id: p.scene, values: diff });
           await ensureName(p.scene, title);
-        } else { p.scene = await create('scene.create', title, { values }, s); changed = true; }
+        } else { p.scene = await create('scene.create', title, { values, autoLayouts: false }, s); changed = true; }   /* berechnet: nicht in Layouts mit „Neue Szenen hierher“ */
       } else if (p.scene !== null && p.scene !== undefined) {
         if (exists(p.scene)) await api.call('function.delete', { id: p.scene }).catch(() => {});
         p.scene = null; changed = true;
@@ -205,7 +205,7 @@ export function mountSongs(ctx, openEditor) {
     for (const pid of s.order) {
       const p = s.parts.find((x) => x.id === pid); if (!p) continue;
       const fn = p.coll ?? p.scene ?? (base ? base.id : null);
-      if (fn !== null && fn !== undefined) steps.push({ function: fn, note: p.name, fadeIn: Math.max(0, Number(p.fadeMs) || 0), hold: null });
+      if (fn !== null && fn !== undefined) { const fade = Math.max(0, Number(p.fadeMs) || 0); steps.push({ function: fn, note: p.name, fadeIn: fade, fadeOut: fade, hold: null }); }   /* Ausblenden (Stopp) wie Einblenden */
     }
     const cname = t('Lied: {title}', { title: s.title });
     if (exists(s.chaser, 'Chaser')) {

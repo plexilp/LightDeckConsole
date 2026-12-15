@@ -129,6 +129,7 @@
       </div>
       <div id="areaCue" class="area cue" hidden>
         <div class="cuehead">
+          <span class="seg cuemode" id="cueMode" role="group" aria-label="Ansicht im Ablauf"><button type="button" data-mode="list" class="on">Liste</button><button type="button" data-mode="song" title="Lied mit Teilen: Strophe, Refrain … antippen, Weiter">Lied</button></span>
           <select id="cueSel" aria-label="Ablauf wählen"></select>
           <span id="cueInfo" class="muted small"></span>
           <span class="grow"></span>
@@ -138,6 +139,7 @@
           <button id="cueDup" data-role="technician" title="Kopie dieses Ablaufs, z. B. für den nächsten Gottesdienst">⧉<span class="lbl"> Duplizieren</span></button>
           <button id="cuePlan" data-role="technician" title="Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren">📋<span class="lbl"> Im Planer</span></button>
         </div>
+        <div id="songView" class="songview" data-songview="full" hidden></div>
         <div class="cuebig">
           <div class="cuecard cur"><span class="lbl">Jetzt</span><span class="cuepausedbadge" id="cuePaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> Angehalten – die Zeit steht. ▶ setzt fort, „Weiter ▶“ geht gleich zum nächsten Schritt.</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span>
             <div class="cuetimer" id="cueTimer" hidden><span class="bar"><i id="cueTimerBar"></i></span><span id="cueTimerText"></span></div></div>

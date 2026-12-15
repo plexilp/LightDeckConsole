@@ -16,6 +16,7 @@ import { LdcClient, ROLE_NAMES } from './ldc.js';
 import { loadShow, simulatorExtra, applySimulatorExtra } from './show.js';
 import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
+import { mountSongView } from './songview.js';
 import { mountHealth } from './health.js';
 import { mountNews } from './news.js';
 import { mountLive } from './livearea.js';
@@ -1259,7 +1260,7 @@ window.addEventListener('pointermove', (e) => {
   const { m } = resize;
   const fp = resize.fp;
   // kleinste sinnvolle Größe (Pixel): Ablauf und Tempo brauchen Platz für ihre Knöpfe
-  const minPx = { cue: [230, 150], tempo: [200, 110], matrix: [200, 150], xy: [150, 150] }[resize.it.type] || [0, 0];
+  const minPx = { cue: [230, 150], song: [240, 200], tempo: [200, 110], matrix: [200, 150], xy: [150, 150] }[resize.it.type] || [0, 0];
   const minC = Math.max(1, Math.ceil((minPx[0] + m.gap) / (m.colW + m.gap))), minR = Math.max(2, Math.ceil((minPx[1] + m.rgap) / (m.rowH + m.rgap)));
   const c = Math.max(minC, Math.min(fp ? FREE_COLS - fp[0] + 1 : m.cols, Math.round((resize.w + e.clientX - resize.x + m.gap) / (m.colW + m.gap))));
   const r = Math.max(minR, Math.min(fp ? 200 : 30, Math.round((resize.h + e.clientY - resize.y + m.rgap) / (m.rowH + m.rgap))));
@@ -1421,6 +1422,7 @@ function learnAction(it) {
   if (it.type === 'fn' && f) return { action: itemAction(it, f) === 'Flash' ? 'flash' : 'toggle', function: f.qlcFid };
   if (it.type === 'fader' && it.kind === 'playback' && f) return { action: 'fader', function: f.qlcFid };
   if (it.type === 'cue' && f) return { action: 'cue.go', function: f.qlcFid };
+  if (it.type === 'song') return { action: 'song.next' };
   if (it.type === 'action') return { action: it.mode === 'stopall' ? 'stopAll' : 'blackout' };
   if (it.type === 'master') return { action: 'master' };
   return null;
@@ -1675,6 +1677,7 @@ const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => a
 ctx.getStage = () => stage;
 ctx.applyStage = () => applyStage();
 ctx.lampSelect = mountLampSelect(ctx);
+ctx.songView = mountSongView(ctx);   // Lied-Ansicht: Bereich „Ablauf“ und Layout-Element „Lied“
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),

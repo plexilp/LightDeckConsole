@@ -28,7 +28,8 @@
 
 /*
  * Zuordnungen stehen im Projekt (Abschnitt <LightDeck>, Schlüssel "inputs"), damit sie ohne offenen Browser wirken:
- *   [{ "universe": 1, "channel": 5, "action": "toggle|flash|fader|cue.go|cue.back|cue.stop|master|blackout|stopAll",
+ *   [{ "universe": 1, "channel": 5, "action": "toggle|flash|fader|cue.go|cue.back|cue.stop|master|blackout|stopAll|song.next|song.prev|
+ *      song.nextSong|song.prevSong|song.stop|song.kind:<Art>",
  *      "function": <QLC-ID>, "name": "…" }]
  * Universe und Kanal zählen ab 1 (wie in der QLC+-Oberfläche).
  */
@@ -65,6 +66,14 @@ void LdcApi::handleInput(int universe, int channel, int value)
             method = press ? "function.start" : "function.stop";
         else if ((action == "cue.go" || action == "cue.back" || action == "cue.stop") && press)
             method = action;
+        else if ((action == "song.next" || action == "song.prev" || action == "song.nextSong" || action == "song.prevSong"
+                  || action == "song.stop") && press)
+            method = action;   // Lieder mit Teilen (ldcapi_songs.cpp)
+        else if (action.startsWith("song.kind:") && press)
+        {
+            method = "song.kind";   // zum nächsten Teil dieser Art springen, z. B. "song.kind:chorus"
+            params = QJsonObject{ { "kind", action.mid(10) } };
+        }
         else if (action == "stopAll" && press)
         {
             // wie der Knopf „Alles aus“: mit der Ausblendzeit des Projekts (project.extra "allOffFadeMs", sonst 1,5 s)

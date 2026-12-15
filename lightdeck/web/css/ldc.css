@@ -1697,3 +1697,73 @@ body.lampselecting.area-setup .stagebox { height: 42vh; min-height: 200px; }
 .sgpart input[data-pname] { width: 10em; }
 .plsong { display: inline-block; margin-top: 4px; color: var(--muted); }
 .plmk { margin-top: 4px; font-size: 12px; min-height: 34px; }
+
+/* Lied-Ansicht (js/songview.js): Bereich „Ablauf“ (Umschalter „Liste | Lied“) und Layout-Element „Lied“ */
+.cuehead .cuemode { margin-left: 0; }
+.cuehead .cuemode button { min-height: 40px; padding: 6px 16px; font-size: 14px; }
+body.cue-song #areaCue > :not(.cuehead):not(#songView) { display: none !important; }
+body.cue-song .cuehead > :not(#cueMode) { display: none; }
+.songview { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.songview button { font: inherit; color: var(--text); cursor: pointer; }
+.songview button:disabled { opacity: .4; cursor: default; }
+.svempty { padding: 16px 4px; }
+.svhead { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 8px; align-items: center; }
+.svhead .svsong { min-height: 48px; min-width: 48px; padding: 6px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); font-size: 16px; white-space: nowrap; }
+.svtitle { display: flex; flex-direction: column; align-items: center; text-align: center; min-width: 0; }
+.svtitle small { color: var(--muted); font-size: 12px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.svtitle b { font-size: clamp(20px, 3.2vw, 32px); line-height: 1.15; overflow-wrap: anywhere; }
+.svbody { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+.svmain { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.svtiles { list-style: none; margin: 0; padding: 0; display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.svtile { width: 100%; min-height: 76px; display: flex; flex-direction: column; justify-content: center; gap: 3px; text-align: left; padding: 8px 12px;
+  border-radius: var(--pad-r, 14px); background: color-mix(in srgb, var(--c) 20%, #0e1118); border: 2px solid color-mix(in srgb, var(--c) 55%, transparent); }
+.svtile small { font-size: 11px; color: rgba(255,255,255,.65); text-transform: uppercase; letter-spacing: .5px; }
+.svtile b { font-size: 18px; line-height: 1.15; overflow-wrap: anywhere; }
+.svtile.cur { background: var(--c); border-color: #fff; box-shadow: 0 0 18px color-mix(in srgb, var(--c) 70%, transparent); }
+.svtile.cur small { color: rgba(255,255,255,.9); }
+.svtile.cur b { text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.svtile.next { border-style: dashed; border-color: var(--accent); }
+.svjump { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.svjump > span { margin-right: 4px; }
+.svjump button { min-height: 42px; padding: 6px 14px; border-radius: 999px; border: 1px solid var(--c); background: color-mix(in srgb, var(--c) 18%, var(--panel)); }
+.svsongs { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 52vh; overflow: auto; overscroll-behavior: contain; }
+.svsongs button { width: 100%; min-height: 40px; display: flex; gap: 8px; align-items: center; text-align: left; padding: 6px 10px; border-radius: 10px;
+  background: var(--panel); border: 1px solid var(--line); font-size: 14px; }
+.svsongs button .n { color: var(--muted); font-size: 12px; min-width: 1.4em; text-align: right; }
+.svsongs button.cur { border-color: var(--accent); background: #2a2210; font-weight: 700; }
+.svfoot { display: grid; grid-template-columns: auto minmax(0, 1fr) auto minmax(0, 2fr); gap: 8px; align-items: center; }
+.svfoot button { min-height: 56px; min-width: 56px; padding: 6px 14px; border-radius: var(--pad-r, 14px); background: var(--panel); border: 1px solid var(--line); font-size: 17px; }
+.svfoot .svgo { min-height: 76px; background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 800; font-size: 24px; }
+.svnext { color: var(--muted); text-align: center; font-size: 15px; min-width: 0; overflow-wrap: anywhere; }
+#songView .svfoot { position: sticky; bottom: 0; z-index: 6; background: var(--bg); padding: 8px 0; }
+@media (min-width: 760px) {
+  .songview:not(.compact) .svbody { grid-template-columns: minmax(0, 1fr) minmax(200px, 26%); align-items: start; }
+}
+@media (max-width: 759px) {
+  /* Handy: Lied-Liste klein unter dem Titel (waagerecht), Teile zweispaltig, Weiter unten fixiert */
+  .songview:not(.compact) .svsongs { order: -1; flex-direction: row; overflow-x: auto; max-height: none; padding-bottom: 2px; }
+  .songview:not(.compact) .svsongs button { width: auto; white-space: nowrap; }
+  .svtiles { grid-template-columns: 1fr 1fr; }
+  .svhead .svsong .lbl { display: none; }
+  .songview:not(.compact) .svfoot { grid-template-columns: 56px 56px minmax(0, 1fr); }
+  .songview:not(.compact) .svfoot .svnext { grid-column: 1 / -1; order: -1; }
+  #songView .svfoot { padding-bottom: max(8px, env(safe-area-inset-bottom)); }
+}
+/* Layout-Element „Lied“ (kompakt) */
+.pad.widget.wsong { padding: 8px; }
+.pad.widget.wsong .songview { width: 100%; height: 100%; gap: 6px; }
+.pad.widget.wsong .svhead .svsong { min-height: 40px; min-width: 40px; padding: 4px 8px; }
+.pad.widget.wsong .lbl { display: none; }
+.pad.widget.wsong .svtitle b { font-size: clamp(15px, 2vw, 22px); margin: 0; }
+.pad.widget.wsong .svbody { flex: 1 1 auto; min-height: 0; overflow-y: auto; overscroll-behavior: contain; }
+.pad.widget.wsong .svtiles { grid-template-columns: repeat(auto-fill, minmax(110px, 1fr)); gap: 6px; }
+.pad.widget.wsong .svtile { min-height: 52px; padding: 6px 8px; }
+.pad.widget.wsong .svtile b { font-size: 15px; margin: 0; }
+.pad.widget.wsong .svfoot { grid-template-columns: 44px minmax(0, 1fr) minmax(0, 1.4fr); gap: 6px; }
+.pad.widget.wsong .svfoot button { min-height: 44px; min-width: 44px; padding: 4px 8px; }
+.pad.widget.wsong .svfoot .svgo { min-height: 56px; font-size: 20px; }
+.pad.widget.wsong .svnext { font-size: 12px; }
+.pad.widget.wsong .svempty { padding: 6px 2px; font-size: 13px; }
+.pad.widget.wsong.s, .pad.widget.wsong.w { grid-row: span 6; }
+.pad.widget.wsong.b, .pad.widget.wsong.t { grid-row: span 8; }
+.svfoot:not(:has([data-sv="prev"])) .svgo { grid-column: 1 / -1; }

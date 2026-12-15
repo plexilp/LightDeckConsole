@@ -113,6 +113,22 @@ export function mountCue(ctx) {
     if (b && b.offsetParent) b.click(); else if (sel) { sel.value = 'planner'; sel.dispatchEvent(new Event('change')); }
     window.dispatchEvent(new CustomEvent('ldc:planner-open', { detail: cue.id }));
   };
+  // Umschalter „Liste | Lied“: Lied-Ansicht (songview.js) statt der Schrittliste; jedes Gerät merkt sich seine Wahl
+  const sv = ctx.songView;
+  let mode = localStorage.getItem('ldc.cue.mode') === 'song' && sv ? 'song' : 'list';
+  function applyMode() {
+    document.body.classList.toggle('cue-song', mode === 'song');
+    $('#songView').hidden = mode !== 'song';
+    for (const b of $('#cueMode').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); }
+    if (mode === 'song') { sv.render($('#songView')); sv.load(); }
+  }
+  $('#cueMode').hidden = !sv;
+  $('#cueMode').addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mode]'); if (!b) return;
+    mode = b.dataset.mode; localStorage.setItem('ldc.cue.mode', mode); applyMode();
+  });
+  $('#songView').addEventListener('click', (e) => sv?.act(e.target));
+  applyMode();
   $('#cueGo').onclick = () => act('cue.go');
   $('#cueBack').onclick = () => act('cue.back');
   $('#cueStop').onclick = () => act('cue.stop');
@@ -174,6 +190,11 @@ export function mountCue(ctx) {
     refresh() { return load(renderSelect()); },
     /** Tasten im Bereich „Ablauf“ (auch Präsentations-Fernbedienungen: Bild ↑/↓) */
     key(e) {
+      if (mode === 'song') {
+        if (['Enter', 'PageDown', 'ArrowRight'].includes(e.key)) { sv.call('song.next'); return true; }
+        if (['PageUp', 'ArrowLeft'].includes(e.key)) { sv.call('song.prev'); return true; }
+        return false;
+      }
       if (['Enter', 'PageDown', 'ArrowRight'].includes(e.key)) { act('cue.go'); return true; }
       if (['PageUp', 'ArrowLeft'].includes(e.key)) { act('cue.back'); return true; }
       return false;

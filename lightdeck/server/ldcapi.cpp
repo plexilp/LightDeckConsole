@@ -113,6 +113,8 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
         ++m_extraSeq;
         if (key.isEmpty()) m_extraEpoch = m_extraSeq; else m_extraKeyRev.insert(key, m_extraSeq);
         broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
+        if (key.isEmpty() || key == "songs")
+            songStateLater();   // Lieder geändert: Teile/Titel neu melden
         if (key.isEmpty() || key == "audioTriggers")
             applyAudioTriggers();
         if (key.isEmpty() || key == "grandMaster")
@@ -538,6 +540,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "health.get", Guest }, { "health.hours.reset", Technician }, { "health.service.set", Technician },
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
         { "planner.churchtools.settings.get", Technician }, { "planner.churchtools.settings.set", Admin }, { "planner.churchtools.events", Technician }, { "planner.churchtools.agenda", Technician },
+        { "song.state", Guest }, { "song.go", Operator }, { "song.next", Operator }, { "song.prev", Operator }, { "song.nextSong", Operator }, { "song.prevSong", Operator }, { "song.stop", Operator }, { "song.kind", Operator },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
 }
@@ -561,7 +564,8 @@ QStringList LdcApi::methodNames() const
                         "fixture.list", "library.definition.get", "library.definition.store", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
-                        "planner.churchtools.events", "planner.churchtools.agenda" };
+                        "planner.churchtools.events", "planner.churchtools.agenda",
+                        "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -580,7 +584,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "keypad.state", "chgroup.list", "audio.levels", "system.update" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -1031,6 +1035,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchIo(method, params, errCode, errMsg);
     if (method.startsWith("keypad."))
         return dispatchKeypad(method, params, errCode, errMsg);
+    if (method.startsWith("song."))
+        return dispatchSongs(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_songs.cpp
     if (method.startsWith("health."))
         return dispatchHealth(method, params, errCode, errMsg);
     if (method.startsWith("presentation.") || method.startsWith("planner."))
@@ -1053,7 +1059,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         if ((method == "scene.create" || method == "function.duplicate") && errCode.isEmpty() && r.isObject())
         {
             const Function *f = m_doc->function(quint32(r.toObject().value("id").toInteger(-1)));
-            if (f != nullptr && f->type() == Function::SceneType)
+            // "autoLayouts": false – z. B. berechnete Teil-Szenen von Liedern nicht in die Layouts legen
+            if (f != nullptr && f->type() == Function::SceneType && params.value("autoLayouts").toBool(true))
                 addSceneToLayouts(f->id(), params.value("addTo").toObject());
         }
         return r;
@@ -1491,6 +1498,8 @@ void LdcApi::slotDocFunctionRemoved(quint32 id)
 void LdcApi::slotDocCleared()
 {
     m_intensity.clear();
+    m_songCurrent.clear();
+    m_songPending.clear();
     m_levels->clearFunctionIntensities();
 }
 
@@ -3324,6 +3333,7 @@ void LdcApi::slotChaserStepChanged(int)
     Chaser *ch = qobject_cast<Chaser *>(sender());
     if (ch != nullptr && m_doc->function(ch->id()) == ch)
         broadcast("functions", "cue.state", cueJson(ch, false));
+    songStateLater();   // Lieder (ldcapi_songs.cpp)
 }
 
 void LdcApi::setFunctionIntensity(Function *f, qreal value)
@@ -3366,12 +3376,14 @@ void LdcApi::slotFunctionStarted(quint32 id)
 {
     broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", true } });
     sendInputFeedback();
+    songStateLater();
 }
 
 void LdcApi::slotFunctionStopped(quint32 id)
 {
     broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", false } });
     sendInputFeedback();
+    songStateLater();
 }
 
 void LdcApi::slotFunctionListChanged()

@@ -295,6 +295,11 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   Il en résulte de vraies scènes « Chant › Partie » dans QLC+ (avec effets une collection « Chant › Partie ✦ ») et une séquence
   « Chant : titre » (un pas par partie, attend « Suivant »). Si la base change, LightDeck recalcule les parties – leurs propres modifications restent.
   Dans le **planificateur**, un chant au même titre reçoit automatiquement sa séquence ; pour un chant inconnu, « 🎵＋ créer comme chant » le crée.
+- **Vue chant** (Conduite › sélecteur « Liste | Chant », aussi comme élément de disposition « Chant » pour kiosque/Pi) : le chant en cours en grand
+  avec ses parties en tuiles dans l’ordre (partie actuelle en clair, suivante en pointillé). Toucher une partie y va, **Suivant** passe à la suivante –
+  à la fin du chant, il s’arrête ; « chant suivant ▶ » change volontairement. « Aller à » mène à la prochaine partie d’un type (p. ex. refrain).
+  Si la conduite du culte du planificateur tourne, LightDeck y saute au chant ; sinon le chant tourne seul. Tous les appareils affichent le même état.
+  Dans Touches & curseurs (aussi pavé numérique) : « Chant : suivant/retour/chant suivant/chant précédent/arrêt » et « Chant : aller à un type de partie ».
 - **Présentation** (Configuration › Culte › Présentation) : activer « La lumière suit la présentation ».
   - **OpenLP** : activer la télécommande dans OpenLP, saisir l’IP et le port 4316.
   - **ProPresenter 7.9+** : sous Paramètres › Réseau, « Activer le réseau », saisir l’IP et le port.

@@ -25,10 +25,11 @@ export const WIDGET_TYPES = {
   master: { label: t('Master-Regler'), hint: t('Grand Master als Regler im Layout'), size: 't' },
   submaster: { label: t('Submaster'), hint: t('Regler, der alles auf dieser Seite gemeinsam dimmt'), size: 't' },
   audio: { label: t('Licht nach Musik'), hint: t('an/aus und Pegelanzeige (Regeln unter Einrichten › Audio & Video)'), size: 'w' },
+  song: { label: t('Lied'), hint: t('aktuelles Lied mit Teilen (Strophe, Refrain …) und Weiter – z. B. für Kiosk/Pi'), size: 'b' },
   stage: { label: t('Raumbild'), hint: t('die Bühne (3D-Ansicht) als Element – Breite und Höhe wie bei jeder Kachel; oben verschwindet sie dann'), size: 'b' },
 };
 /** Elemente, die eine Taste bekommen können (Knöpfe) */
-export const KEYABLE = ['fn', 'action', 'tempo', 'cue', 'solo'];
+export const KEYABLE = ['fn', 'action', 'tempo', 'cue', 'solo', 'song'];
 /** Tasten, die LightDeck selbst belegt (Leertaste = alles aus, B, S, V, /, Ziffern 0–9) */
 export const RESERVED_KEYS = [' ', 'b', 's', 'v', '/', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const TEMPO_TYPES = ['chaser', 'sequence', 'matrix', 'efx'];
@@ -53,7 +54,7 @@ export function normalizeWidget(it) {
       x: Math.max(0, Math.min(1, Number(p?.x) || 0)), y: Math.max(0, Math.min(1, Number(p?.y) || 0)) })) };
   if (it.type === 'action') return { ...base, mode: it.mode === 'stopall' ? 'stopall' : 'blackout' };
   if (it.type === 'stage') return { ...base, ...(it.view === 'plan' ? { view: 'plan' } : {}) };   // view: Grundriss statt 3D
-  if (it.type === 'master' || it.type === 'audio') return base;
+  if (it.type === 'master' || it.type === 'audio' || it.type === 'song') return base;
   if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
   if (it.type === 'matrix') return { ...base, fn: String(it.fn || '') };
   if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}), ...(it.pick ? { pick: true } : {}) };   // pick: Ablauf per Auswahl wechselbar   // steps: Schrittliste im Element
@@ -258,6 +259,7 @@ export function mountWidgets(ctx) {
         <input type="range" class="wvslider" min="0" max="100" value="${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)}" data-wslider aria-label="${m ? t('Master') : t('Submaster')}">
         <span class="wval">${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)} %</span></div>`;
     }
+    if (it.type === 'song') return `<div class="pad widget wsong ${it.size}" data-item="${it.id}">${ctx.songView ? ctx.songView.host(true) : ''}</div>`;   /* Lied-Ansicht (songview.js) */
     if (it.type === 'stage') return `<div class="pad widget wstage ${it.size}" data-item="${it.id}"><div class="wstagehost" data-stagehost></div></div>`;
     if (it.type === 'audio') {
       return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head(t('Licht nach Musik'), esc(it.label || ''))}
@@ -332,6 +334,7 @@ export function mountWidgets(ctx) {
           }
         }
       }
+      if (it.type === 'song') { const h = el.querySelector('[data-songview]'); if (h) ctx.songView?.render(h); }
       if (it.type === 'clock') tickClock(it, el);
       if (it.type === 'action') el.classList.toggle('on', it.mode === 'blackout' && !!st.blackout);
       if (it.type === 'master') {
@@ -551,6 +554,7 @@ export function mountWidgets(ctx) {
         await applyTempo(it);
         return;
       }
+      if (it.type === 'song') { ctx.songView?.act(tg); return; }   // Rechte prüft die Lied-Ansicht
       if (it.type === 'action') { if (!need()) return; await runAction(it); return; }
       if (it.type === 'audio') {
         if (!tg.closest('[data-audio]') || !need()) return;
@@ -636,6 +640,7 @@ export function mountWidgets(ctx) {
     try {
       if (it.type === 'action') { if (need()) await runAction(it); }
       else if (it.type === 'tempo') { const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"] [data-tempo="tap"]`); if (el) await pointerdown({ target: el }, el.closest('.widget'), it); }
+      else if (it.type === 'song') ctx.songView?.call('song.next');
       else if (it.type === 'cue') { const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"] [data-cue="go"]`); if (el) await pointerdown({ target: el }, el.closest('.widget'), it); }
       else if (it.type === 'solo') {
         // Solo-Gruppe: Taste schaltet zur nächsten Szene der Gruppe weiter
@@ -723,6 +728,7 @@ export function mountWidgets(ctx) {
     if (it.type === 'xy' && it.presets.length) body += `<p class="small muted">${t('Gemerkte Positionen (Haken weg = löschen):')}</p><div class="pick">${it.presets.map((q, i) =>
       `<label><input type="checkbox" data-wpre="${i}" checked> <input class="tiny" data-wprename="${i}" value="${esc(q.name)}" maxlength="12"></label>`).join('')}</div>`;
     if (it.type === 'submaster') body += `<p class="small muted">${t('Dimmt alle Funktionen auf dieser Seite gemeinsam (Knöpfe, Fader, Muster, Abläufe).')}</p>`;
+    if (it.type === 'song') body += `<p class="small muted">${t('Zeigt das laufende Lied (im Gottesdienst-Ablauf oder allein) mit seinen Teilen. Antippen springt zum Teil, „Weiter“ geht zum nächsten. Lieder pflegt man unter Einrichten › Lieder.')}</p>`;
     if (it.type === 'audio') body += `<p class="small muted">${t('Schaltet „Licht nach Musik“ an und aus und zeigt die Pegel. Die Regeln (welches Band welche Szene startet) stehen unter Einrichten › Audio &amp; Video.')}</p>`;
     if (it.type === 'clock') body += `<label>${t('Art')} <select data-wf="mode">${[['time', t('Uhrzeit')], ['stopwatch', t('Stoppuhr')], ['countdown', t('Countdown')]].map(([k, v]) => `<option value="${k}" ${it.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
       <label>${t('Countdown-Minuten')} <input type="number" data-wf="minutes" min="1" max="600" value="${it.minutes}"></label>`;

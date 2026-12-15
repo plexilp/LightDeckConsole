@@ -5,6 +5,7 @@
 // Numpad: ein gewähltes Eingabegerät übernimmt der Server exklusiv (keypad.get/set, ldcapi_keypad.cpp) – seine Tasten kommen als
 // Universe 0, Kanal = Linux-Tastencode, und schreiben nirgends mehr hinein.
 import { t, tn, tServer } from './i18n.js';
+import { KINDS } from './songs.js';
 
 export const INPUT_ACTIONS = {
   toggle: { label: t('Taste: an/aus umschalten'), fn: true },
@@ -21,7 +22,16 @@ export const INPUT_ACTIONS = {
   'layout.next': { label: t('Taste: nächstes Layout'), fn: false },
   'tempo.tap': { label: t('Taste: Tempo tippen'), fn: false },
   'audio.toggle': { label: t('Taste: Licht nach Musik an/aus'), fn: false },
+  // Lieder mit Teilen (ldcapi_songs.cpp): wirken auf das laufende Lied, auch im Gottesdienst-Ablauf
+  'song.next': { label: t('Lied: Weiter (nächster Teil)'), fn: false },
+  'song.prev': { label: t('Lied: Zurück (voriger Teil)'), fn: false },
+  'song.nextSong': { label: t('Lied: nächstes Lied'), fn: false },
+  'song.prevSong': { label: t('Lied: voriges Lied'), fn: false },
+  'song.stop': { label: t('Lied: Stopp'), fn: false },
+  'song.kind': { label: t('Lied: zu Teil-Art springen (z. B. Refrain)'), fn: 'kind' },   // gespeichert als "song.kind:<Art>"
 };
+/** Schlüssel in INPUT_ACTIONS zu einer gespeicherten Aktion ("song.kind:chorus" → "song.kind") */
+export const actionKey = (a) => (String(a || '').startsWith('song.kind:') ? 'song.kind' : a);
 
 /** Linux-Tastencodes (Ziffernblock und ein paar übliche Tasten) → Beschriftung */
 export const KEY_NAMES = { 71: '7', 72: '8', 73: '9', 74: '−', 75: '4', 76: '5', 77: '6', 78: '+', 79: '1', 80: '2', 81: '3', 82: '0', 83: t(', (Komma)'),
@@ -96,13 +106,14 @@ export function mountInputs(ctx) {
     .map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
   function render() {
     rows.innerHTML = map.map((m, i) => {
-      const a = INPUT_ACTIONS[m.action] || INPUT_ACTIONS.toggle;
+      const ak = actionKey(m.action), a = INPUT_ACTIONS[ak] || INPUT_ACTIONS.toggle;
       return `<tr data-i="${i}" data-key="${m.universe}:${m.channel}">
         <td class="nowrap">${m.universe === 0 ? `<b class="kpkey">⌨ ${esc(keyName(m.channel))}</b> <small class="muted">${t('Numpad')}</small> <span class="inval muted small"></span>` : `U <input class="tiny" type="number" min="1" max="64" data-k="universe" value="${m.universe}" aria-label="Universe">
           ${t('Kanal')} <input class="tiny" type="number" min="1" max="512" data-k="channel" value="${m.channel}" aria-label="${t('Kanal')}">
           <span class="led ${leds.get(`${m.universe}:${m.channel}`) > 0 ? 'on' : ''}" title="${t('Rückmeldung ans Gerät')}"></span> <span class="inval muted small"></span>${nameOf(m.universe, m.channel) ? `<br><small class="muted">${esc(nameOf(m.universe, m.channel))}</small>` : ''}`}</td>
-        <td><select data-k="action" aria-label="${t('Aktion')}">${Object.entries(INPUT_ACTIONS).map(([k, v]) => `<option value="${k}" ${k === m.action ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
-        <td>${a.fn ? `<select data-k="function" aria-label="${t('Funktion')}">${fnOpts(a.fn, m.function)}</select>` : '<span class="muted">–</span>'}</td>
+        <td><select data-k="action" aria-label="${t('Aktion')}">${Object.entries(INPUT_ACTIONS).map(([k, v]) => `<option value="${k}" ${k === ak ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
+        <td>${a.fn === 'kind' ? `<select data-k="kind" aria-label="${t('Teil-Art')}">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${m.action === 'song.kind:' + k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`
+          : a.fn ? `<select data-k="function" aria-label="${t('Funktion')}">${fnOpts(a.fn, m.function)}</select>` : '<span class="muted">–</span>'}</td>
         <td class="nowrap"><button type="button" data-test title="${t('ausprobieren (wie Taste drücken)')}">▶</button><button type="button" data-del class="danger" title="${t('Zuordnung löschen')}">✕</button></td></tr>`;
     }).join('') || `<tr><td colspan="4" class="muted">${t('Noch keine Zuordnungen.')}</td></tr>`;
   }
@@ -148,10 +159,11 @@ export function mountInputs(ctx) {
   rows.addEventListener('change', (e) => {
     const tr = e.target.closest('tr[data-i]'); const k = e.target.dataset.k; if (!tr || !k) return;
     const m = map[Number(tr.dataset.i)];
-    m[k] = k === 'action' ? e.target.value : Number(e.target.value);
-    const a = INPUT_ACTIONS[m.action];
+    if (k === 'kind') m.action = 'song.kind:' + e.target.value;
+    else m[k] = k === 'action' ? (e.target.value === 'song.kind' ? 'song.kind:chorus' : e.target.value) : Number(e.target.value);
+    const a = INPUT_ACTIONS[actionKey(m.action)];
     if (a.fn === 'cue' && !fns.some((f) => f.id === m.function && ['Chaser', 'Sequence'].includes(f.type))) m.function = fns.find((f) => ['Chaser', 'Sequence'].includes(f.type))?.id ?? 0;
-    if (!a.fn) delete m.function; else if (m.function === undefined) m.function = fns[0]?.id ?? 0;
+    if (!a.fn || a.fn === 'kind') delete m.function; else if (m.function === undefined) m.function = fns[0]?.id ?? 0;
     render(); save();
   });
   rows.addEventListener('click', async (e) => {

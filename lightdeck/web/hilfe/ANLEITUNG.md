@@ -309,6 +309,11 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   Daraus entstehen in QLC+ echte Szenen „Lied › Teil“ (mit Effekten eine Kollektion „Lied › Teil ✦“) und ein Ablauf „Lied: Titel“
   (ein Schritt je Teil, wartet auf „Weiter“). Ändert man die Basis, rechnet LightDeck die Teile neu – ihre eigenen Änderungen bleiben.
   Im **Planer** bekommt ein Lied mit gleichem Titel automatisch seinen Lied-Ablauf; bei unbekannten Liedern legt „🎵＋ als Lied anlegen“ es an.
+- **Lied-Ansicht** (Ablauf › Umschalter „Liste | Lied“, auch als Layout-Element „Lied“ für Kiosk/Pi): das laufende Lied groß mit seinen Teilen
+  als Kacheln in der Reihenfolge (aktueller Teil hell, nächster gestrichelt). Antippen springt zum Teil, **Weiter** geht zum nächsten – am Liedende
+  bleibt es stehen; „nächstes Lied ▶“ wechselt bewusst. „Springen“ geht zum nächsten Teil einer Art (z. B. Refrain). Läuft der Gottesdienst-Ablauf
+  aus dem Planer, springt LightDeck darin zum Lied; sonst läuft das Lied allein. Alle Geräte zeigen denselben Stand. Unter Tasten & Regler
+  (auch Numpad) gibt es dafür „Lied: Weiter/Zurück/nächstes/voriges Lied/Stopp“ und „Lied: zu Teil-Art springen“.
 - **Präsentation** (Einrichten › Gottesdienst › Präsentation): „Licht folgt der Präsentation“ einschalten.
   - **OpenLP**: Fernsteuerung in OpenLP einschalten, IP und Port 4316 eintragen.
   - **ProPresenter 7.9+**: unter Einstellungen › Netzwerk „Netzwerk aktivieren“, IP und Port eintragen.

@@ -309,6 +309,11 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   W QLC+ powstają prawdziwe sceny „Pieśń › Część” (z efektami kolekcja „Pieśń › Część ✦”) oraz przebieg „Pieśń: tytuł”
   (jeden krok na część, czeka na „Dalej”). Gdy baza się zmieni, LightDeck przelicza części – ich własne zmiany zostają.
   W **Plannerze** pieśń o tym samym tytule automatycznie dostaje swój przebieg; nieznane pieśni tworzy „🎵＋ utwórz jako pieśń”.
+- **Widok pieśni** (Lista cue › przełącznik „Lista | Pieśń”, także jako element układu „Pieśń” dla kiosku/Pi): bieżąca pieśń w dużym widoku
+  z częściami jako kafelkami w kolejności (bieżąca jasna, następna przerywana). Dotknięcie przechodzi do części, **Dalej** do następnej – na końcu
+  pieśni zostaje; „następna pieśń ▶” zmienia świadomie. „Przejdź” idzie do następnej części danego rodzaju (np. refren). Gdy działa lista cue
+  nabożeństwa z Plannera, LightDeck przechodzi w niej do pieśni; inaczej pieśń działa osobno. Wszystkie urządzenia pokazują ten sam stan.
+  W Klawisze i regulatory (także numpad) są „Pieśń: dalej/wstecz/następna/poprzednia pieśń/stop” i „Pieśń: przejdź do rodzaju części”.
 - **Prezentacja** (Konfiguracja › Nabożeństwo › Prezentacja): włącz „Światło podąża za prezentacją”.
   - **OpenLP**: włącz zdalne sterowanie w OpenLP, wpisz IP i port 4316.
   - **ProPresenter 7.9+**: w Ustawienia › Sieć włącz „Włącz sieć”, wpisz IP i port.

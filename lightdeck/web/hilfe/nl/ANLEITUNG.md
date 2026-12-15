@@ -308,6 +308,11 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   Zo ontstaan in QLC+ echte scènes „Lied › Deel” (met effecten een collectie „Lied › Deel ✦”) en een verloop „Lied: titel”
   (één stap per deel, wacht op „Verder”). Verander je de basis, dan rekent LightDeck de delen opnieuw uit – hun eigen wijzigingen blijven.
   In de **planner** krijgt een lied met dezelfde titel automatisch zijn liedverloop; onbekende liederen maak je aan met „🎵＋ als lied aanmaken”.
+- **Liedweergave** (Cuelijst › schakelaar „Lijst | Lied”, ook als layout-element „Lied” voor kiosk/Pi): het lopende lied groot met zijn delen
+  als tegels in de volgorde (huidig deel licht, volgend gestippeld). Aantikken springt naar het deel, **Verder** gaat naar het volgende – aan het
+  einde van het lied blijft het staan; „volgend lied ▶” wisselt bewust. „Springen” gaat naar het volgende deel van een soort (bijv. refrein).
+  Loopt de dienst-cuelijst uit de planner, dan springt LightDeck daarin naar het lied; anders loopt het lied los. Alle apparaten tonen dezelfde stand.
+  Onder Toetsen & regelaars (ook numpad) zijn er „Lied: verder/terug/volgend lied/vorig lied/stop” en „Lied: naar soort deel springen”.
 - **Presentatie** (Instellen › Dienst › Presentatie): schakel “Licht volgt de presentatie” in.
   - **OpenLP**: schakel afstandsbediening in OpenLP in, vul IP en poort 4316 in.
   - **ProPresenter 7.9+**: onder Instellingen › Netwerk “Netwerk activeren”, vul IP en poort in.

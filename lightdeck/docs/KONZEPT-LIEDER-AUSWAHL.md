@@ -37,7 +37,7 @@ die geplante Reihenfolge, freies Springen für Spontanes.
 ### A.4 Steuerung (Server, damit es auch per Numpad/MIDI ohne Browser geht)
 Neue API `song.*` (Datei `ldcapi_songs.cpp`), Zustand als Ereignis `song.state` an alle Geräte:
 - `song.go { song?, part? }` – Lied/Teil anspringen (startet bei Bedarf den Gottesdienst-Ablauf am passenden Lied).
-- `song.next` – nächster Teil laut Reihenfolge; am Liedende: nächstes Lied (einstellbar: anhalten oder weiter).
+- `song.next` – nächster Teil laut Reihenfolge; am Liedende: anhalten (Entscheidung des Users).
 - `song.prev`, `song.nextSong`, `song.prevSong`, `song.stop`.
 - Eingangs-Aktionen (Tasten & Regler, Numpad): Weiter, Zurück, nächstes/voriges Lied, Teil-Art direkt (z. B. Numpad 1 =
   Strophe, 2 = Refrain, 3 = Bridge – springt zum nächsten Vorkommen dieser Art).
@@ -151,3 +151,22 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
   Offen: Teil-Szenen landen wie jede neue Szene in Layouts mit „Neue Szenen automatisch hierher“ (bräuchte eine kleine Server-Option);
   die Basis wird nur neu eingerechnet, solange LightDeck das Lied öffnet (Änderung der Basis im QLC+-Editor ohne offenes Lied → beim nächsten
   Öffnen); A2 (Lied-Ansicht, `song.*`, Tasten/Numpad) folgt.
+- **A2** erledigt (2026-12-15): Server `song.*` in `lightdeck/server/ldcapi_songs.cpp` – `song.state` (Gast), `song.go {song?, part? | index?}`,
+  `song.next`, `song.prev`, `song.nextSong`, `song.prevSong`, `song.stop`, `song.kind {kind}` (ab Bediener); Ereignis `song.state`
+  (Thema „functions“, nur bei Änderungen) mit Lied, Teil, Art, nächstem Teil, Teilen, Lied-Liste und Gottesdienst-Stand – auch wenn ein Ablauf
+  anders weiterläuft (Schritt-/Start-/Stopp-Signale, Änderung an „songs“). Index = Schritt im Lied-Ablauf.
+  Entscheidungen: „Weiter“ am Liedende bleibt stehen, „Zurück“ am Anfang auch; `song.kind` sucht das nächste Vorkommen nach dem aktuellen
+  Teil (rundherum im Lied). Aktuelles Lied = Lied im laufenden Gottesdienst-Ablauf (Ablauf mit Lied-Abläufen als Schritte), sonst ein laufendes
+  Lied, sonst das zuletzt gewählte. **Springen im laufenden Gottesdienst:** läuft das Lied schon, bekommt nur der Lied-Ablauf den Schritt;
+  sonst bekommt der Lied-Ablauf den Teil als Start-Schritt (QLC+ übernimmt ihn beim Start) und der Gottesdienst-Ablauf springt auf den Schritt
+  mit dem Lied (ab dem aktuellen, sonst den ersten) – QLC+ beendet dabei das bisherige Lied selbst. Kommt das Lied im laufenden Gottesdienst nicht
+  vor, wird der Gottesdienst-Ablauf gestoppt und das Lied läuft allein. Nächstes/voriges Lied: im Gottesdienst das nächste Lied nach dem
+  aktuellen Schritt (andere Punkte übersprungen), sonst Reihenfolge der Bibliothek; am Ende bleibt es. Weiter auf einem Nicht-Lied-Punkt
+  (z. B. Predigt) = nächstes Lied. Stopp beendet Lied (und Gottesdienst-Ablauf) – Ausblenden mit der Überblendzeit des Teils (`songs.js` setzt
+  sie je Schritt jetzt auch als Ausblendzeit). `scene.create` kennt `autoLayouts: false` (Teil-Szenen landen nicht mehr in Layouts mit
+  „Neue Szenen hierher“). Eingangs-Aktionen `song.next/prev/nextSong/prevSong/stop` und `song.kind:<Art>` (Tasten & Regler, Numpad, mit Auswahl der Art).
+  Oberfläche: `js/songview.js` – Bedienen › Ablauf mit Umschalter „Liste | Lied“ (je Gerät gemerkt; Enter/Bild ↓ = Weiter) und Layout-Element
+  „Lied“ (kompakt, Taste = Weiter). Handy: Lied-Liste als Zeile unter dem Titel, Kacheln zweispaltig, Weiter unten fixiert; Tablet/PC: Kacheln
+  in Reihen, Lied-Liste daneben. Ohne laufenden Gottesdienst zeigt die Liste die Bibliothek.
+  Offen: angehaltener Ablauf (Pause) wird beim Springen nicht fortgesetzt; ein Lied, das zweimal im Gottesdienst vorkommt, springt zum Vorkommen
+  ab dem aktuellen Schritt.

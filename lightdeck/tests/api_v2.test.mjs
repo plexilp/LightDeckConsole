@@ -2095,6 +2095,91 @@ await step('Projekt zusammenführen: Vorschau, Abhängigkeiten, neue IDs/Adresse
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
 
+await step('Lieder bedienen (song.*): Weiter bleibt am Liedende, Zurück, Teil-Art, Lied-Wechsel, im Gottesdienst-Ablauf, Stopp, Ereignis, Tasten', async () => {
+  await a.call('subscribe', { topics: ['functions'] });
+  const fx = (await a.call('fixture.list')).result[0];
+  const sc = async (name, v) => (await a.call('scene.create', { name, values: [{ fixture: fx.id, channel: 0, value: v }], autoLayouts: false })).result.id;
+  // autoLayouts: false – berechnete Teil-Szenen landen nicht in Layouts mit „Neue Szenen automatisch hierher“
+  const lyBefore = (await a.call('project.extra.get', { key: 'layouts' })).result.value;
+  await a.call('project.extra.set', { key: 'layouts', value: [{ id: 'lyS', name: 'S', autoScenes: 'pgS', pages: [{ id: 'pgS', name: 'S', items: [] }] }] });
+  const s1 = await sc('Lied-T › Strophe', 40), s2 = await sc('Lied-T › Refrain', 80), s3 = await sc('Lied-T › Bridge', 120);
+  assert.strictEqual((await a.call('project.extra.get', { key: 'layouts' })).result.value[0].pages[0].items.length, 0, 'autoLayouts: false');
+  await a.call('project.extra.set', { key: 'layouts', value: lyBefore ?? null });
+  const hold = null;
+  const chA = (await a.call('chaser.create', { name: 'Lied: Lied-T', steps: [s1, s2, s1, s2, s3].map((f) => ({ function: f, hold })) })).result.id;
+  const chB = (await a.call('chaser.create', { name: 'Lied: Lied-U', steps: [s2, s1].map((f) => ({ function: f, hold })) })).result.id;
+  const songs = [
+    { id: 'sgT', title: 'Lied-T', base: null, chaser: chA, parts: [{ id: 'p1', kind: 'verse', name: 'Strophe', scene: s1 }, { id: 'p2', kind: 'chorus', name: 'Refrain', scene: s2 }, { id: 'p3', kind: 'bridge', name: 'Bridge', scene: s3 }], order: ['p1', 'p2', 'p1', 'p2', 'p3'] },
+    { id: 'sgU', title: 'Lied-U', base: null, chaser: chB, parts: [{ id: 'q1', kind: 'verse', name: 'Strophe', scene: s2 }, { id: 'q2', kind: 'ending', name: 'Schluss', scene: s1 }], order: ['q1', 'q2'] },
+  ];
+  await a.call('project.extra.set', { key: 'songs', value: songs });
+  const st0 = (await a.call('song.state')).result;
+  assert.strictEqual(st0.songs.length, 2, 'Bibliothek als Liste');
+  assert.strictEqual(st0.service, null);
+  const cue = async (id) => (await a.call('cue.get', { id })).result;
+  const r = async (m, p) => { const x = await a.call(m, p); assert.ok(!x.error, m + ': ' + JSON.stringify(x.error)); return x.result; };
+  const ev = (pred) => a.until((e) => e.event === 'song.state' && pred(e.data), 3000);
+  let s = await r('song.go', { song: 'sgT' });
+  assert.deepStrictEqual([s.song, s.index, s.running, s.part, s.next.kind], ['sgT', 0, true, 'p1', 'chorus']);
+  assert.ok(await ev((d) => d.song === 'sgT' && d.running && d.index === 0), 'Ereignis song.state');
+  assert.strictEqual(s.parts.length, 5);
+  s = await r('song.next'); assert.deepStrictEqual([s.index, s.kind], [1, 'chorus']);
+  s = await r('song.kind', { kind: 'bridge' }); assert.deepStrictEqual([s.index, s.next], [4, null]);
+  await sleep(150);
+  s = await r('song.next'); assert.strictEqual(s.index, 4, 'Weiter am Liedende bleibt stehen');
+  await sleep(300);
+  const c4 = await cue(chA); assert.deepStrictEqual([c4.running, c4.step], [true, 4], 'Lied-Ablauf läuft weiter auf dem letzten Teil');
+  s = await r('song.prev'); assert.strictEqual(s.index, 3);
+  await sleep(150);
+  s = await r('song.kind', { kind: 'verse' }); assert.strictEqual(s.index, 0, 'Teil-Art: rundherum im Lied');
+  s = await r('song.go', { part: 'p2' }); assert.strictEqual(s.index, 1, 'Teil: erstes Vorkommen');
+  assert.strictEqual((await a.call('song.kind', { kind: 'outro' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('song.go', { song: 'gibtsnicht' })).error.code, 'invalid');
+  // nächstes/voriges Lied ohne Gottesdienst: Reihenfolge der Bibliothek, das andere Lied wird beendet
+  s = await r('song.nextSong'); assert.deepStrictEqual([s.song, s.index], ['sgU', 0]);
+  await sleep(300);
+  assert.strictEqual((await cue(chA)).running, false, 'voriges Lied gestoppt');
+  s = await r('song.nextSong'); assert.strictEqual(s.song, 'sgU', 'am Ende der Liste: bleibt');
+  s = await r('song.prevSong'); assert.strictEqual(s.song, 'sgT');
+  await a.call('function.stopAll'); await sleep(300);
+  // Gottesdienst-Ablauf: Predigt (Szene), Lied T, Lied U
+  const gd = (await a.call('chaser.create', { name: 'GD-Lieder', steps: [s3, chA, chB].map((f) => ({ function: f, hold })) })).result.id;
+  await a.call('cue.go', { id: gd });
+  assert.ok(await ev((d) => d.service?.chaser === gd && d.service.step === 0), 'Gottesdienst erkannt');
+  s = (await a.call('song.state')).result;
+  assert.deepStrictEqual([s.service.count, s.service.songIndex, s.running, s.songs.map((x) => x.step)], [2, -1, false, [1, 2]]);
+  s = await r('song.next'); assert.deepStrictEqual([s.song, s.service.step, s.service.songIndex], ['sgT', 1, 0], 'Weiter auf der Predigt: nächstes Lied');
+  assert.ok(await ev((d) => d.song === 'sgT' && d.running && d.service?.step === 1));
+  await sleep(200);
+  s = await r('song.go', { index: 4 });
+  await sleep(300);
+  assert.deepStrictEqual([(await cue(chA)).step, (await cue(gd)).step], [4, 1], 'Teil innerhalb des laufenden Gottesdienstes');
+  s = await r('song.go', { song: 'sgU', index: 1 });
+  assert.deepStrictEqual([s.song, s.index, s.service.step], ['sgU', 1, 2]);
+  await sleep(400);
+  const cb = await cue(chB), cg = await cue(gd);
+  assert.deepStrictEqual([cb.running, cb.step, cg.step, (await cue(chA)).running], [true, 1, 2, false], 'Gottesdienst springt zum Lied, Lied startet beim Teil');
+  assert.ok(await ev((d) => d.song === 'sgU' && d.index === 1 && d.service?.songIndex === 1));
+  s = await r('song.prevSong'); assert.deepStrictEqual([s.song, s.index, s.service.step], ['sgT', 0, 1]);
+  await sleep(300);
+  s = await r('song.stop'); assert.strictEqual(s.running, false);
+  await sleep(300);
+  assert.deepStrictEqual([(await cue(gd)).running, (await cue(chA)).running], [false, false], 'Stopp beendet Lied und Gottesdienst');
+  assert.ok(await ev((d) => d.song === 'sgT' && !d.running && d.service === null));
+  // Tasten & Regler / Numpad: song.next und song.kind:<Art>
+  const inBefore = (await a.call('project.extra.get', { key: 'inputs' })).result.value;
+  await a.call('project.extra.set', { key: 'inputs', value: [{ universe: 0, channel: 30, action: 'song.next' }, { universe: 0, channel: 31, action: 'song.kind:bridge' }] });
+  const press = async (ch) => { await a.call('input.simulate', { universe: 0, channel: ch, value: 255 }); await a.call('input.simulate', { universe: 0, channel: ch, value: 0 }); await sleep(150); };
+  await press(30);
+  assert.ok(await ev((d) => d.song === 'sgT' && d.running && d.index === 0), 'Taste: Weiter startet das gewählte Lied');
+  await press(31);
+  assert.ok(await ev((d) => d.song === 'sgT' && d.index === 4), 'Taste: zur Bridge');
+  await a.call('project.extra.set', { key: 'inputs', value: inBefore ?? null });
+  await a.call('function.stopAll');
+  await a.call('project.extra.set', { key: 'songs', value: null });
+  for (const id of [gd, chA, chB, s1, s2, s3]) await a.call('function.delete', { id });
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;

@@ -290,6 +290,23 @@ private:
     QJsonArray chgroupList() const;
     QJsonValue functionUsage(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< function.usage (ldcapi_usage.cpp)
     void addSceneToLayouts(quint32 id, const QJsonObject &addTo);   ///< neue Szene als Kachel in Layouts (ldcapi_layouts.cpp)
+    // Lieder mit Teilen bedienen (ldcapi_songs.cpp)
+    struct SongCursor
+    {
+        QString song;                 ///< Lied-ID (project.extra "songs")
+        bool running = false;
+        int index = -1;               ///< Schritt im Lied-Ablauf
+        quint32 service = 0xFFFFFFFF; ///< laufender Gottesdienst-Ablauf (Function::invalidId() = keiner)
+        int serviceStep = -1;
+    };
+    QString m_songCurrent;                    ///< zuletzt gewähltes Lied (bleibt nach dem Stoppen angezeigt)
+    QHash<quint32, int> m_songPending;        ///< Lied-Ablauf → Start-Schritt, bis der Gottesdienst-Ablauf ihn startet
+    QByteArray m_songStateSent;
+    bool m_songStateQueued = false;
+    SongCursor songCursor();
+    QJsonObject songStateJson(const SongCursor &c);
+    void songStateLater();
+    QJsonValue dispatchSongs(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     void keypadClose(const QString &error = QString());
     void keypadRead();
     QJsonArray keypadDevices() const;

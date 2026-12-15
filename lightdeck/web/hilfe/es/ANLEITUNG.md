@@ -310,6 +310,12 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   Así se crean en QLC+ escenas reales «Canción › Parte» (con efectos una colección «Canción › Parte ✦») y una secuencia «Canción: título»
   (un paso por parte, espera a «Siguiente»). Si cambia la base, LightDeck recalcula las partes; sus propios cambios se mantienen.
   En el **planificador**, una canción con el mismo título recibe automáticamente su secuencia; las desconocidas se crean con «🎵＋ crear como canción».
+- **Vista de canción** (Lista de cues › selector «Lista | Canción», también como elemento de diseño «Canción» para quiosco/Pi): la canción en curso
+  en grande con sus partes como mosaicos en orden (la actual resaltada, la siguiente con borde discontinuo). Tocar una parte salta a ella, **Siguiente**
+  pasa a la siguiente; al final de la canción se queda; «canción siguiente ▶» cambia a propósito. «Saltar» va a la siguiente parte de un tipo
+  (p. ej. estribillo). Si la lista de cues del culto del planificador está en marcha, LightDeck salta dentro de ella a la canción; si no, la canción
+  va sola. Todos los dispositivos muestran el mismo estado. En Teclas y reguladores (también teclado numérico) hay «Canción: siguiente/atrás/
+  canción siguiente/canción anterior/parar» y «Canción: saltar a un tipo de parte».
 - **Presentación** (Configurar › Culto › Presentación): activa «La luz sigue a la presentación».
   - **OpenLP**: activa el control remoto en OpenLP e introduce la IP y el puerto 4316.
   - **ProPresenter 7.9+**: en Ajustes › Red, «Activar red»; introduce IP y puerto.

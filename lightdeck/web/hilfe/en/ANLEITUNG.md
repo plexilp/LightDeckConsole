@@ -312,6 +312,11 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   This creates real scenes “Song › Part” in QLC+ (with effects a collection “Song › Part ✦”) and a cue list “Song: title”
   (one step per part, waits for “Next”). When the base changes, LightDeck recalculates the parts – their own changes stay.
   In the **planner** a song with the same title automatically gets its song cue list; for unknown songs “🎵＋ create as song” creates it.
+- **Song view** (Cue list › switch “List | Song”, also as layout element “Song” for kiosk/Pi): the running song shown large with its parts
+  as tiles in order (current part bright, next one dashed). Tap a part to jump to it, **Next** goes to the next one – at the end of the song it
+  stays; “next song ▶” changes deliberately. “Jump” goes to the next part of a type (e.g. chorus). If the service cue list from the planner is running,
+  LightDeck jumps to the song inside it; otherwise the song runs on its own. All devices show the same state. Under Buttons & faders
+  (also numpad) there are “Song: next/back/next song/previous song/stop” and “Song: jump to part type”.
 - **Presentation** (Setup › Service › Presentation): switch on “Light follows the presentation”.
   - **OpenLP**: enable remote control in OpenLP, enter the IP and port 4316.
   - **ProPresenter 7.9+**: under Settings › Network, “Enable Network”, enter the IP and port.

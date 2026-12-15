@@ -1266,6 +1266,82 @@ await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szene
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Lied-Ansicht (Ablauf › Lied): Teil antippen, Weiter, am Ende stehen bleiben, Springen, Lied wechseln, Sync per Ereignis; Layout-Element „Lied“', async () => {
+  const ids = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const sc = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 3).map((f) => f.qlcFid);
+    const step = (f) => ({ function: f, hold: null });
+    const a = (await api.call('chaser.create', { name: 'Lied: Web-Lied A', steps: [sc[0], sc[1], sc[0], sc[2]].map(step) })).id;
+    const b = (await api.call('chaser.create', { name: 'Lied: Web-Lied B', steps: [sc[1], sc[2]].map(step) })).id;
+    await api.call('project.extra.set', { key: 'songs', value: [
+      { id: 'wA', title: 'Web-Lied A', base: sc[0], chaser: a, parts: [{ id: 'v', kind: 'verse', name: 'Strophe', scene: sc[0] }, { id: 'c', kind: 'chorus', name: 'Refrain', scene: sc[1] }, { id: 'b', kind: 'bridge', name: 'Bridge', scene: sc[2] }], order: ['v', 'c', 'v', 'b'] },
+      { id: 'wB', title: 'Web-Lied B', base: sc[1], chaser: b, parts: [{ id: 'v', kind: 'verse', name: 'Strophe', scene: sc[1] }, { id: 'e', kind: 'ending', name: 'Schluss', scene: sc[2] }], order: ['v', 'e'] }] });
+    return { a, b };
+  });
+  await page.click('#areas button[data-area="cue"]');
+  await clickNow('#cueMode button[data-mode="song"]');
+  await page.waitForFunction(() => !document.querySelector('#songView').hidden && document.querySelector('#cueList').offsetParent === null, { timeout: T(3000) });
+  // noch kein Lied: Liste der Bibliothek, Lied antippen startet es
+  await page.waitForSelector('#songView [data-svsong="wA"]', { timeout: T(5000) });
+  await clickNow('#songView [data-svsong="wA"]');
+  const view = () => page.evaluate(() => ({ title: document.querySelector('#songView .svtitle b')?.textContent, cur: [...document.querySelectorAll('#songView .svtile')].findIndex((x) => x.classList.contains('cur')),
+    next: document.querySelector('#songView .svnext')?.textContent, go: document.querySelector('#songView [data-sv="next"]')?.disabled }));
+  await page.waitForFunction(() => document.querySelector('#songView .svtile.cur')?.dataset.svgo === '0', { timeout: T(5000) });
+  assert.strictEqual((await view()).title, 'Web-Lied A');
+  assert.match((await view()).next, /Refrain/, 'als Nächstes: Refrain');
+  assert.strictEqual(await page.$$eval('#songView .svjump button', (b) => b.length), 3, 'Springen: Strophe, Refrain, Bridge');
+  const cueStep = (id) => page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running ? c.step : -1), id);
+  // Weiter → Teil 2 (in QLC+)
+  await clickNow('#songView [data-sv="next"]');
+  await page.waitForFunction(() => document.querySelector('#songView .svtile.cur')?.dataset.svgo === '1', { timeout: T(5000) });
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.step === 1), { timeout: T(3000), polling: 200 }, ids.a);
+  // Teil antippen, dann Springen „Bridge“ → letzter Teil, Weiter gesperrt, am Ende bleibt es stehen
+  await clickNow('#songView [data-svgo="2"]');
+  await page.waitForFunction(() => document.querySelector('#songView .svtile.cur')?.dataset.svgo === '2', { timeout: T(5000) });
+  await clickNow('#songView [data-svkind="bridge"]');
+  await page.waitForFunction(() => document.querySelector('#songView .svtile.cur')?.dataset.svgo === '3', { timeout: T(5000) });
+  assert.strictEqual((await view()).go, true, 'Weiter am Liedende gesperrt');
+  await page.evaluate(() => window.ldc.api.call('song.next'));
+  await sleep(T(400));
+  assert.strictEqual(await cueStep(ids.a), 3, 'Weiter am Ende: bleibt auf dem letzten Teil');
+  // anderes Gerät (hier: direkt über die API) wechselt das Lied → Ansicht folgt über song.state
+  await page.evaluate(() => window.ldc.api.call('song.nextSong'));
+  await page.waitForFunction(() => document.querySelector('#songView .svtitle b')?.textContent === 'Web-Lied B' && document.querySelector('#songView .svtile.cur')?.dataset.svgo === '0', { timeout: T(5000) });
+  assert.ok(await page.$eval('#songView .svsongs [data-svsong="wB"]', (e) => e.classList.contains('cur')), 'Lied-Liste markiert das aktuelle Lied');
+  // Tastatur im Bereich: Enter = Weiter
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => document.querySelector('#songView .svtile.cur')?.dataset.svgo === '1', { timeout: T(5000) });
+  // Layout-Element „Lied“: gleiche Anzeige, Weiter und Teil antippen wirken
+  await page.evaluate(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const layouts = (r.value || []).filter((l) => l.id !== 'lySong');
+    layouts.push({ id: 'lySong', name: 'Lied', pages: [{ id: 'pgSong', name: 'Lied', items: [{ id: 'wSong', type: 'song', size: 'b' }] }] });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+  });
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lySong'), { timeout: T(8000) });
+  await page.select('#layoutSel', 'lySong');
+  await page.waitForFunction(() => document.querySelector('.widget[data-item="wSong"] .svtitle b')?.textContent === 'Web-Lied B', { timeout: T(5000) });
+  assert.strictEqual(await page.$eval('.widget[data-item="wSong"] .svtile.cur', (e) => e.dataset.svgo), '1');
+  await clickRetry('.widget[data-item="wSong"] [data-svgo="0"]');
+  await page.waitForFunction(() => document.querySelector('.widget[data-item="wSong"] .svtile.cur')?.dataset.svgo === '0', { timeout: T(5000) });
+  await clickRetry('.widget[data-item="wSong"] [data-sv="next"]');
+  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 1), { timeout: T(5000), polling: 200 }, ids.b);
+  // aufräumen
+  await page.evaluate(async (ids) => {
+    const api = window.ldc.api;
+    await api.call('song.stop');
+    const r = await api.call('project.extra.get', { key: 'layouts' });
+    await api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((l) => l.id !== 'lySong') });
+    await api.call('project.extra.set', { key: 'songs', value: null });
+    for (const id of [ids.a, ids.b]) await api.call('function.delete', { id });
+    localStorage.removeItem('ldc.cue.mode');
+  }, ids);
+  await page.click('#areas button[data-area="cue"]');
+  await clickNow('#cueMode button[data-mode="list"]');
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('groups');
