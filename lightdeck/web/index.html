@@ -277,6 +277,10 @@
           Wände an den blauen Punkten ziehen = Raumgröße · <kbd>R</kbd> drehen · <kbd>Entf</kbd> löschen · <kbd>Strg</kbd>+<kbd>D</kbd> duplizieren ·
           <kbd>Strg</kbd>+<kbd>Z</kbd> rückgängig · Pfeiltasten = 10 cm · <kbd>Alt</kbd> = ohne Raster</p>
         <div id="objPalette" class="palette" title="In den Grundriss ziehen oder anklicken"></div>
+        <div class="row meshrow"><button type="button" id="meshAdd" title="Wavefront-Datei (.obj), höchstens 3 MB – auch in den Grundriss ziehen">＋ Eigenes 3D-Modell …</button>
+          <label class="inline small" title="Viele Exporte (z. B. aus CAD-Programmen) haben Z nach oben – dann liegt das Modell sonst auf der Seite"><input type="checkbox" id="meshZup"> Z zeigt nach oben</label>
+          <input type="file" id="meshFile" accept=".obj" hidden></div>
+        <div id="meshLib" class="chips"></div>
         <div class="row"><button type="button" id="objUndo" title="Strg+Z">↶ Rückgängig</button><button type="button" id="objRedo" title="Strg+Y">↷ Wiederholen</button>
           <span class="spacer"></span><span id="objTypes" class="chips"></span></div>
         <ul id="objList" class="objlist"></ul>

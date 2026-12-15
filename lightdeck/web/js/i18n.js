@@ -14,10 +14,10 @@
 // Prüfung in der CI: lightdeck/tools/i18n-check.mjs (meldet Texte ohne Übersetzung).
 
 /** Sprachen, die es gibt (Code → eigener Name der Sprache) */
-export const LANGS = { de: 'Deutsch', en: 'English', nl: 'Nederlands', fr: 'Français' };
+export const LANGS = { de: 'Deutsch', en: 'English', nl: 'Nederlands', fr: 'Français', es: 'Español' };
 /** Sprachdateien je Sprache (web/lang/<code>/<datei>.json) – jede Datei ein Bereich, damit mehrere gleichzeitig wachsen können */
 export const FILES = ['core', 'bedienen', 'einrichten', 'einrichten2', 'server', 'sim'];
-const LOCALES = { de: 'de-DE', en: 'en-GB', nl: 'nl-NL', fr: 'fr-FR' };
+const LOCALES = { de: 'de-DE', en: 'en-GB', nl: 'nl-NL', fr: 'fr-FR', es: 'es-ES' };
 
 function pickLang() {
   try {

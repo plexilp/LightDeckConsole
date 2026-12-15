@@ -3,6 +3,7 @@
 // wächst Richtung Publikum/Eingang).
 
 import { t } from '../js/i18n.js';
+import { isMesh } from './mesh.js';
 
 export const VENUE_PRESETS = {
   stage: t('Bühne (Guckkasten)'),
@@ -23,7 +24,9 @@ export const OBJECT_TYPES = {
   person: { label: t('Person'), w: 0.5, d: 0.3, h: 1.75, color: '#7a6a5a' },
 };
 /** Typen, die auf einem Podest/einer Stufe stehen können (fallen beim Verschieben auf die Fläche darunter) */
-export const STANDING = new Set(['podium', 'altar', 'lectern', 'pew', 'chair', 'table', 'piano', 'box', 'person']);
+export const STANDING = new Set(['podium', 'altar', 'lectern', 'pew', 'chair', 'table', 'piano', 'box', 'person', 'model']);
+/** LightDeck Console: eigenes 3D-Modell (Typ 'model', zeigt mit „mesh“ auf venue.meshes; siehe mesh.js) – nicht in der Palette */
+export const MODEL_TYPE = { label: t('3D-Modell'), color: '#a89f91' };
 /** Typen, auf die man etwas stellen kann */
 export const SUPPORTS = new Set(['podium']);
 
@@ -41,12 +44,16 @@ export const isStanding = (venue, o, skip) => STANDING.has(o.type) && Math.abs(o
 /** auf ein Raster runden (Meter) */
 export const snap = (v, step = 0.1) => Math.round(v / step) * step;
 /** um 90° drehen (Grundfläche quer stellen) */
-export function rotate90(o) { [o.w, o.d] = [o.d, o.w]; }
+export function rotate90(o) {
+  [o.w, o.d] = [o.d, o.w];
+  if (o.type === 'model') o.rot = ((+o.rot || 0) + 90) % 360;   // Modell dreht sich mit (Außenmaße tauschen genau, siehe fitModel)
+}
 
 let seq = 1;
 export const newObjId = () => 'ob' + Date.now().toString(36) + (seq++);
 
 export function createObject(type, opts = {}) {
+  if (type === 'model') return { id: newObjId(), type, name: MODEL_TYPE.label, x: 0, y: 0, z: 2, w: 1, d: 1, h: 1, color: MODEL_TYPE.color, mesh: '', rot: 0, scale: 1, ...opts };
   const t = OBJECT_TYPES[type] || OBJECT_TYPES.box;
   return { id: newObjId(), type: OBJECT_TYPES[type] ? type : 'box', name: t.label, x: 0, y: 0, z: 2, w: t.w, d: t.d, h: t.h, color: t.color, ...opts };
 }
@@ -184,8 +191,18 @@ export function normalizeVenue(v) {
     walls: { ...base.walls, ...(v.walls || {}) },
     camera: { ...base.camera, ...(v.camera || {}) },
     objects: (Array.isArray(v.objects) ? v.objects : base.objects).filter(Boolean).map((o) => ({ ...createObject(o.type), ...o, id: o.id || newObjId() })),
+    meshes: (Array.isArray(v.meshes) ? v.meshes : []).filter(isMesh),   // LightDeck Console: eigene 3D-Modelle
   };
 }
+
+/** LightDeck Console: Raum zum Speichern – Modelle, die kein Objekt mehr benutzt, fallen weg (im Speicher bleiben sie für Rückgängig) */
+export function venueForSave(v) {
+  if (!v || !Array.isArray(v.meshes)) return v;
+  const used = new Set(v.objects.filter((o) => o.type === 'model').map((o) => o.mesh));
+  return v.meshes.every((m) => used.has(m.id)) ? v : { ...v, meshes: v.meshes.filter((m) => used.has(m.id)) };
+}
+/** LightDeck Console: Modell zu einem Objekt (oder null) */
+export const meshOf = (v, o) => (o?.type === 'model' && v?.meshes?.find((m) => m.id === o.mesh)) || null;
 
 /** Kamera-Blickwinkel für die Knöpfe „Ansicht“ */
 export function cameraPresets(v) {

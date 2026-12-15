@@ -2714,6 +2714,68 @@ await step('Raum in 3D: Möbel antippen, mit Strg mehrere, nur in der Tiefe zieh
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Raum: eigenes 3D-Modell (.obj) einlesen, im Projekt gespeichert, in 3D und Grundriss gezeigt, wieder entfernt', async () => {
+  // Pyramide: viereckige Grundfläche (Vieleck) und Seiten mit negativen Indizes, dazu Normalen/UV, die ignoriert werden
+  const objFile = os.tmpdir() + '/LDC-Pyramide.obj';
+  fs.writeFileSync(objFile, ['# Testpyramide', 'o Pyramide', 'v -1 0 -1', 'v 1 0 -1', 'v 1 0 1', 'v -1 0 1', 'v 0 3 0', 'vn 0 1 0', 'vt 0 0',
+    'usemtl Holz', 'f 1/1/1 2/1/1 3/1/1 4/1/1', 'f -5 -1 -4', 'f -4 -1 -3', 'f -3 -1 -2', 'f -2 -1 -5', ''].join('\n'));
+  const e0 = errors.length;
+  await page.click('#areas button[data-area="room"]');
+  await page.waitForFunction(() => !document.querySelector('#areaRoom').hidden, { timeout: T(3000) });
+  await page.click('#roomWhat button[data-w="room"]');
+  await page.waitForFunction(() => !document.querySelector('#roomRoom').hidden, { timeout: T(3000) });
+  const nObj = await page.evaluate(() => window.ldc.st.show.venue.objects.length);
+  await (await page.$('#meshFile')).uploadFile(objFile);
+  await page.waitForFunction(() => (window.ldc.st.show.venue.meshes || []).length === 1, { timeout: T(5000), polling: 200 });
+  const m = await page.evaluate(() => {
+    const v = window.ldc.st.show.venue, me = v.meshes[0], o = v.objects.find((x) => x.type === 'model');
+    return { t: me.t, n: me.n, size: me.size, name: me.name, o: o && { id: o.id, mesh: o.mesh, w: o.w, h: o.h, sel: window.ldc.stage.app.roomEdit.sel.has(o.id) } };
+  });
+  assert.strictEqual(m.t, 6, 'Vieleck aufgefächert: 2 + 4 Dreiecke: ' + JSON.stringify(m));
+  assert.strictEqual(m.n, 5);
+  assert.ok(Math.abs(m.size[0] - 4 / 3) < 0.002 && m.size[1] === 2 && Math.abs(m.size[2] - 4 / 3) < 0.002, 'größte Kante 2 m: ' + JSON.stringify(m.size));
+  assert.strictEqual(m.name, 'LDC-Pyramide');
+  assert.ok(m.o && m.o.sel && m.o.h === 2, 'Objekt eingesetzt und gewählt: ' + JSON.stringify(m.o));
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.objects.length), nObj + 1);
+  // im Projekt gespeichert (project.extra „simulator“)
+  await page.waitForFunction((id) => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((r) => {
+    const v = r.value?.venue; return !!v && v.meshes?.length === 1 && v.meshes[0].t === 6 && typeof v.meshes[0].v === 'string' && v.objects.some((o) => o.id === id && o.type === 'model');
+  }), { timeout: T(5000), polling: 300 }, m.o.id);
+  // Maßstab im Formular: Höhe 3 m
+  await setVal('#objEdit [data-o="mh"]', '3');
+  assert.strictEqual(await page.evaluate((id) => window.ldc.st.show.venue.objects.find((o) => o.id === id).h, m.o.id), 3, 'Höhe über den Maßstab');
+  // 3D: zeichnen ohne Fehler, Licht trifft die echte Form (Spitze mitten über der Grundfläche, Rand niedriger)
+  await page.click('#viewMode button[data-v="3d"]');
+  await sleep(600);
+  const ray = await page.evaluate((id) => {
+    const s = window.ldc.stage, o = s.venue.objects.find((x) => x.id === id);
+    const top = s.raycast([o.x + 0.02, 20, o.z + 0.01], [0, -1, 0], 40), side = s.raycast([o.x + o.w / 2 - 0.1, 20, o.z], [0, -1, 0], 40);
+    const faces = []; s.setupCamera(); s.modelFaces(o, faces);
+    return { top: top && top.p[1] - o.y, side: side && side.p[1] - o.y, faces: faces.length };
+  }, m.o.id);
+  assert.ok(ray.top > 2.9 && ray.side >= 0 && ray.side < 0.5, 'Strahl trifft die Pyramide: ' + JSON.stringify(ray));
+  await page.click('#viewMode button[data-v="plan"]');
+  await sleep(400);
+  assert.deepStrictEqual(errors.slice(e0), [], 'keine Fehler beim Zeichnen');
+  // Drehen (R) dreht das Modell mit
+  await page.evaluate((id) => window.ldc.stage.app.roomEdit.select([id]), m.o.id);
+  await page.keyboard.press('r');
+  assert.strictEqual(await page.evaluate((id) => window.ldc.st.show.venue.objects.find((o) => o.id === id).rot, m.o.id), 90);
+  // entfernen: Objekt weg, nicht mehr benutztes Modell fällt beim Speichern aus dem Projekt
+  await page.keyboard.press('Delete');
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.objects.filter((o) => o.type === 'model').length), 0);
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((r) => {
+    const v = r.value?.venue; return !!v && !(v.meshes || []).length && !v.objects.some((o) => o.type === 'model');
+  }), { timeout: T(5000), polling: 300 });
+  // ungültige Datei: klare Meldung, nichts eingefügt
+  fs.writeFileSync(objFile, 'v 0 0 0\nv 1 0 0\n');
+  await (await page.$('#meshFile')).uploadFile(objFile);
+  await page.waitForFunction(() => /keine Flächen/.test(document.querySelector('#banner')?.textContent || ''), { timeout: T(3000) });
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.objects.length), nObj);
+  await page.click('#roomWhat button[data-w="lamps"]');
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-Element Schritte bearbeiten/überspringen', async () => {
   const scenes = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Scene').slice(0, 3)));
   // Planer: Licht an, 📷 → Szene „Testlied Kamera“ angelegt und zugeordnet

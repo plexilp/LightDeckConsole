@@ -238,6 +238,21 @@ Raum, Möbel und Lampenpositionen für das Raumbild.
 - **⌂ Als Start-Blickwinkel** (3D): den gerade eingestellten Blickwinkel speichern – damit beginnt die 3D-Ansicht beim Öffnen oder
   Neuladen, auf allen Geräten. Unter „Blickwinkel …“ springt „⌂ Start-Blickwinkel“ jederzeit dorthin zurück.
 
+### Eigene 3D-Modelle (Altar, Orgel, Kanzel, Traverse, Bühnenbild …)
+
+Reiter „Möbel & Raum“ › **„＋ Eigenes 3D-Modell …“** und eine **Wavefront-Datei (.obj)** wählen – oder die Datei in den Grundriss ziehen.
+Solche Dateien exportieren z. B. Blender, SketchUp oder viele Modell-Seiten im Internet.
+- Das Modell steht danach auf dem Boden (bzw. dem Podest darunter), mittig im Raum, **größte Kante 2 m**. Die richtige Größe über
+  **Maßstab** oder **Höhe (m)** einstellen; **Drehung (°)** frei, <kbd>R</kbd> dreht um 90°. Farbe, Name, Verschieben, Duplizieren,
+  Löschen wie bei den anderen Möbeln. Licht fällt auf die echte Form des Modells und wird von ihr aufgehalten.
+- **Liegt das Modell auf der Seite?** Viele Exporte haben „Z nach oben“: vorher „Z zeigt nach oben“ anhaken oder danach
+  „↻ Kippen“ drücken (noch einmal = zurück).
+- Grenzen: Datei höchstens **3 MB**, höchstens **5000 Dreiecke** – mehr wird beim Einlesen automatisch vereinfacht (grober);
+  geht das nicht, vorher im 3D-Programm verkleinern (Blender: „Decimate“). Gelesen werden nur die Form (v/f), keine Texturen
+  oder Materialfarben.
+- Ein Modell lässt sich mehrfach aufstellen: Knopf mit seinem Namen unter „Eigene Modelle“. Gespeichert wird es kompakt im
+  Projekt (auf Millimeter gerundet); wird es nirgends mehr benutzt, fällt es beim Speichern weg.
+
 ## Sprache und Diktieren
 
 Überall, wo LightDeck Sprache versteht, kann man auch **tippen** – und am Handy einfach die **Diktierfunktion der Tastatur** (🎤 auf der

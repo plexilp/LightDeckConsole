@@ -238,6 +238,21 @@ Ruimte, meubels en armatuurposities voor het ruimtebeeld.
 - **⌂ Als startkijkhoek** (3D): sla de nu ingestelde kijkhoek op – daarmee begint de 3D-weergave bij het openen of
   herladen, op alle apparaten. Onder “Kijkhoek …” springt “⌂ Startkijkhoek” altijd daarheen terug.
 
+### Eigen 3D-modellen (altaar, orgel, preekstoel, truss, decor …)
+
+Tabblad “Meubilair & ruimte” › **“＋ Eigen 3D-model …”** en kies een **Wavefront-bestand (.obj)** – of sleep het bestand naar de plattegrond.
+Zulke bestanden exporteren bijv. Blender, SketchUp en veel modelwebsites.
+- Het model staat daarna op de vloer (of het podium eronder), midden in de ruimte, **langste zijde 2 m**. Stel de juiste grootte in
+  via **Schaal** of **Hoogte (m)**; **Rotatie (°)** is vrij, <kbd>R</kbd> draait 90°. Kleur, naam, verschuiven, dupliceren en
+  verwijderen werken zoals bij het andere meubilair. Licht valt op de echte vorm van het model en wordt erdoor tegengehouden.
+- **Ligt het model op zijn kant?** Veel exports hebben “Z omhoog”: vink vooraf “Z wijst omhoog” aan of druk daarna op
+  “↻ Kantelen” (nog een keer = terug).
+- Grenzen: bestand hoogstens **3 MB**, hoogstens **5000 driehoeken** – meer wordt bij het inlezen automatisch vereenvoudigd (grover);
+  lukt dat niet, verklein het dan eerst in je 3D-programma (Blender: “Decimate”). Alleen de vorm (v/f) wordt gelezen, geen texturen
+  of materiaalkleuren.
+- Een model kun je meerdere keren plaatsen: knop met zijn naam onder “Eigen modellen”. Het wordt compact in het project opgeslagen
+  (afgerond op millimeters); wordt het nergens meer gebruikt, dan valt het bij het opslaan weg.
+
 ## Spraak en dicteren
 
 Overal waar LightDeck spraak begrijpt, kun je ook **typen** – en op de telefoon gewoon de **dicteerfunctie van het toetsenbord** (🎤 op het

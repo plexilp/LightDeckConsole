@@ -1,0 +1,419 @@
+# LightDeck Console – Manual
+
+LightDeck Console es un control de luces para el navegador. Se ejecuta en un ordenador pequeño (p. ej. una Raspberry Pi) sin pantalla.
+Se maneja desde el móvil, la tableta o el PC de la misma wifi. LightDeck Console es un **fork de QLC+** (Q Light Controller Plus).
+La técnica de iluminación de fondo es QLC+; encima hay una interfaz nueva y sencilla.
+
+Toca una sección para desplegarla o busca arriba una palabra clave (p. ej. «Pausa», «Micrófono», «Dirección»).
+
+> **Nota sobre los comandos de voz y de consola:** los comandos de voz (p. ej. «Gottesdienst an», «Master 50 Prozent», «alles aus») y los subcomandos del comando `lightdeck` (`lightdeck status`, `lightdeck update` …) están en alemán y se dicen o se escriben tal cual. Aquí se explican en español, pero los ejemplos se dejan en alemán.
+
+## Abrir en el navegador
+
+- `http://<IP-de-la-Pi>:9999/app/`: la interfaz de LightDeck. La IP la muestra, p. ej., el router o, en la Pi, `hostname -I`.
+- Normalmente también funciona el nombre: `http://<nombre-de-la-Pi>.local:9999/app/` (p. ej. `raspberrypi.local`). El paquete anuncia LightDeck Console en la red mediante mDNS (Avahi); algunos móviles Android antiguos no conocen `.local`: en ese caso usa la IP o el código QR.
+- El micrófono 🎙 necesita HTTPS: consulta [HTTPS.md](HTTPS.md) (Caddy delante, unos 5 minutos). El dictado del teclado del móvil funciona también sin él.
+- Tras la instalación, LightDeck está **abierto**: cualquiera en la wifi puede hacerlo todo, sin contraseña.
+- Proteger: ☰ › «Acceso y PIN» › **«Proteger el acceso»**, define una contraseña de admin. Después los demás solo pueden ver sin iniciar sesión
+  (ajustable hasta «manejar»); los admins inician sesión arriba a la derecha. Además hay PIN para operador y técnico.
+
+**Abrir en el móvil:** ☰ › «📱 Abrir en móvil/tableta (código QR)» muestra un código QR. Escanéalo con la cámara del móvil; el móvil debe estar en la misma wifi. Para tabletas junto a la mesa, en ☰ › «Enlace de Kiosk para este layout» hay un código QR que muestra solo el layout elegido.
+
+**Asistentes** (☰ › «🪄 Asistentes», todo opcional, primero vista previa): un **layout** ya hecho, **ambientes de color** como escenas (cálido/frío, año litúrgico, colores complementarios, degradado izquierda→derecha, multicolor por grupo), **efectos de movimiento** para Moving Heads (círculo, ocho, onda, abanico, Ballyhoo) y **plantillas de lista de cues** (culto, devocional, concierto, bautismo; ambientes preasignados, cada paso espera a «Siguiente»).
+
+**Botón Atrás** (navegador o móvil): retrocede dentro de la app, al área anterior o al subárea de Configurar; si hay un diálogo abierto, lo cierra.
+
+**¿Eres nuevo?** ☰ › «✓ Primeros pasos» te guía paso a paso por la configuración (salida, focos, grupos, sala, escenas, guardar, PIN) y muestra qué está ya hecho.
+
+**Para probar:** ☰ › **Proyectos …** › «🎁 Cargar proyecto de ejemplo» (como admin): «Nuestra iglesia», «Iglesia con Moving Heads» o «Escenario» con focos, escenas y secuencias de luces ya preparados. Sustituye al proyecto actual.
+
+## Manejar (desde operador)
+
+Blackout, Apagar todo y el Master se ven en todas las áreas, a la derecha (en el móvil, abajo).
+
+### Botones, Master, Blackout
+
+Cada escena y cada secuencia de luces es un botón: tocarlo lo activa o lo desactiva. El **Master** regula todo a la vez;
+**Blackout** apaga al instante (tócalo de nuevo: vuelve la luz).
+
+### Acceso rápido a grupos (◐)
+
+Toca un grupo y elige directamente el color y la intensidad. Esto tiene **prioridad sobre las escenas**, hasta «Liberar».
+Un toque en el campo de color del extremo derecho abre el **selector de color grande** con «Usados recientemente» y colores propios (paletas).
+El selector de color tiene tres pestañas: **Colores** (plantillas, usados recientemente, paletas), **Campo de color** (arrastra con el dedo
+el tono y la saturación; debajo, la intensidad) y **Reguladores** (rojo, verde, azul por separado, también como número; arriba el valor hex). El campo de color y los reguladores actúan
+**al instante**: en una escena ves el color ya mientras arrastras. Vale en todas partes donde hay un punto de color (escenas, grupos, patrones RGB, layout).
+
+### Editar layouts propios
+
+✎ **Editar**: añade botones, faders y títulos, crea páginas.
+- **Ordenar:** arrastra los elementos (en el borde la página se desplaza; en el móvil, mantén pulsado un momento y luego arrastra) o, en el menú, **«⤵ Mover a …»**
+  directamente debajo de un título, al principio o al final.
+- **Menú** (clic derecho o pulsación larga): editar, asignar tecla, **🎛 Aprender tecla o MIDI** (basta con pulsar la tecla del controlador
+  o del teclado), abrir la escena en Configurar …
+- **↶ ↷** en la barra de edición (o Ctrl+Z / Ctrl+Y) deshacen cambios del layout.
+- **Escenas nuevas aquí** (en «⋯ Página y layout»): cada escena nueva aparece automáticamente como botón en esta página, también si se crea
+  en otro dispositivo, por voz o como copia. Funciona en varios layouts a la vez (una página por layout).
+- **Por página** (en «⋯ Página y layout»): **solo una escena activa**, **Fundido** (p. ej. 2 s) y **colocar libremente**: los elementos se colocan libremente con huecos,
+  arrastrar los recoloca, la esquina cambia el tamaño. En el móvil se agrupan en el orden de lectura.
+- **Arrastrar para cambiar el tamaño** funciona en medios pasos (un botón puede medir, p. ej., 1½ de ancho). Los botones pequeños ocupan los huecos junto a los grandes.
+- **Colocación libre, pero en una pantalla más pequeña** (p. ej. creado en el PC, usado en la Pi): elige en «Pantallas más pequeñas»:
+  **reducir** (por defecto: todo se reduce por igual, con la colocación original), **repartir** (uno debajo de otro en el orden de lectura) o
+  **desplazar lateralmente** (tamaño original). Vale el ancho con el que se cambiaron posiciones por última vez.
+- Los elementos Lista de cues y Tempo se adaptan a botones pequeños: primero desaparece lo secundario (a continuación, notas) y luego los botones pasan a ser iconos.
+- **🪄 Asistente de layout:** crea un layout listo (culto, alabanza/concierto o sencillo) a partir de lo que hay en el proyecto.
+
+### Elementos especiales del layout («+ Más …»)
+
+- **Grupo solo:** solo una escena activa a la vez; con **Transición**, la escena nueva entra en fundido mientras la anterior sale.
+- **Lista de cues:** Siguiente/Anterior/⏸ Pausa/Stop en la mesa. Opcionalmente «Mostrar los pasos»: desplázate por la lista, al tocar se salta al paso,
+  ⏭ salta el paso siguiente, ✎ reordena pasos, cambia notas o quita pasos. Con tiempo de espera fijo corre una cuenta atrás.
+- **Campo XY** (orientar Moving Heads), **patrón RGB** (patrón, color, intensidad en directo), **Reloj** (hora, cronómetro, cuenta atrás),
+  **Blackout/Apagar todo**, **Master/Submaster**, **Luz según la música**, **Tempo** (marca el ritmo o ajusta los BPM: las listas de cues vinculadas,
+  los patrones RGB y los movimientos lo siguen).
+- **Fader «Intensidad (Dimmer) de focos/grupos»:** regula el Dimmer además del color de la escena, para que los colores se vean.
+- **Imagen de la sala:** el escenario (vista 3D) como botón; arrastra la esquina para cambiar ancho y alto como en cualquier botón. Si está en la página, la imagen grande de la sala de arriba desaparece. En sus ajustes (✎): **Vista: 3D o plano**.
+
+### Kiosk en la pantalla de la Pi
+
+La pantalla pequeña de la Pi muestra a pantalla completa solo botones, Master, Blackout y Apagar todo, sin escenario, edición ni menú.
+Qué layouts: elige el layout y luego ☰ › **«🖥 Kiosk …»** › casilla **«Mostrar también este layout en la pantalla de la Pi»**. Si hay varios liberados, en el Kiosk se cambia arriba.
+Se activa en la Pi con `lightdeck kiosk an` (consulta el [manual de la Raspberry Pi](RASPBERRY-PI.md)).
+
+### Imagen de la sala arriba: altura y mostrar/ocultar
+
+Bajo la imagen de la sala hay un **tirador** (una barrita): arrastrarlo cambia la altura, que se recuerda por área (Manejar, Lista de cues, Live …) y dispositivo;
+un **doble toque** la restablece. «▭ Escenario» en la barra de herramientas la oculta por completo. Para ahorrar espacio en la tableta: pon la imagen de la sala como botón en el layout.
+
+## Lista de cues (desde operador)
+
+Una lista para el culto: «Ahora» y «A continuación» en grande, notas por paso, **Siguiente**.
+- Funciona también con un **mando de presentaciones** (AvPág ↓ = siguiente).
+- **⏸ Pausa**, junto a Siguiente/Stop, detiene la lista de cues, claramente señalizada («⏸ En pausa», marco violeta). ▶ reanuda;
+  «Siguiente» pasa enseguida al paso siguiente.
+- Si un paso tiene un tiempo de espera fijo, una **cuenta atrás** indica cuándo continúa.
+- **＋ Secuencia:** ajusta la luz y «＋ Paso» la guarda como paso siguiente (sin crear antes escenas); «📷 importar» sustituye la luz de un paso.
+- 📋 **En el planificador** abre la lista de cues en el planificador del culto.
+
+## Live (todos)
+
+- **🩺 Diagnóstico** (arriba en Live, también en ☰ › Diagnóstico): cuántos focos reciben señal ahora, qué está en marcha, qué está forzado
+  y qué faders no están en su posición inicial (faders de intensidad, fader de reproducción de una escena por debajo del 100 %, Master, Blackout);
+  cada uno se puede devolver con ↺ o usar **🧯 Restablecerlo todo**: todo apagado, todo liberado (también la mesa de mezclas), todos los faders a cero, Master 100 %,
+  Blackout desactivado. En los focos, **«solo con señal»** muestra solo los que reciben ahora un valor; al tocar uno se ve qué actúa sobre él.
+- Avisos (¿Blackout activado? ¿Master abajo?) y qué está en marcha (con Stop).
+- **Forzado:** acceso rápido, mesa de mezclas, faders … se liberan uno a uno con «Liberar» o con **«Liberar todo»**. Los valores de la mesa de mezclas de la interfaz
+  clásica de QLC+ aparecen como «Mesa de mezclas de la interfaz de QLC+ (Simple Desk)».
+- Cada foco con color e intensidad. **Toca un foco:** qué actúa ahora sobre él, todos los canales, 💡 hacer parpadear, **«Liberar solo este foco»**.
+
+## Apagar todo y Liberar
+
+- **Mantén pulsado «Apagar todo»** hasta que se llene la barra (barra espaciadora: al instante): detiene todas las escenas y listas de cues y libera todo: colores de grupo,
+  mesa de mezclas (también la de la interfaz de QLC+) y faders de intensidad.
+  Basta con mantener un momento (algo menos de medio segundo). La luz **se apaga en fundido suave**: el tiempo (de inmediato hasta 5 s, por defecto 1,5 s) está en
+  Configurar › DMX y entradas, en «Master»; vale también para «Apagar todo» con tecla/MIDI.
+- **«Liberar todo»** (Live › Forzado y en el acceso rápido ◐) solo libera; las escenas siguen en marcha.
+
+## Configurar (desde técnico)
+
+### Dispositivos, plan DMX
+
+- **＋ Añadir dispositivo:** busca en la biblioteca y elige modo, cantidad y dirección. ¿No está en la biblioteca? «Crear foco propio» con la
+  tabla DMX del manual del foco (solo admin).
+- **🎙 Por voz / texto:** di o escribe los focos; consulta «Voz y dictado».
+- En la tabla: 💡 hace parpadear un foco (para encontrarlo en la sala), ⚙ abre las propiedades del canal (fundido, prioridad HTP/LTP, curva).
+- **Plan DMX:** los 512 canales de un Universe como cuadrícula, cada foco un bloque de color. **Arrastra** un bloque a un canal (o tócalo y toca después el
+  canal) para fijar la dirección inicial: verde = libre, rojo = solapamiento. El foco elegido muestra cómo se ajusta la dirección en el foco
+  (indicador d001 o **interruptores DIP**). «Distribuir sin huecos» coloca todos los focos seguidos, sin huecos.
+
+### Sustituir dispositivo (⇄)
+
+Dar a un foco otro tipo de foco, p. ej. «Generic RGBW» → el modelo correcto. El foco sigue siendo el mismo (nombre, grupos, sitio en la sala,
+layouts) y las **escenas se recalculan** (Rojo → Rojo, Dimmer → Dimmer).
+- Antes, una **vista previa** muestra qué se importa, qué desaparece y si se solapan direcciones DMX, con una sugerencia de dirección libre cercana.
+- Si solo el foco nuevo tiene Dimmer, se abre en las escenas con luz (si no, se quedaría a oscuras).
+- **↶** en la fila deshace la sustitución (hasta el próximo reinicio).
+- **Varios a la vez:** en «Sustituir también otros focos» ya están marcados los focos iguales (mismo tipo y modo), p. ej. los 13
+  «Generic» de una vez al modelo correcto. Si el foco antiguo era «Generic» sin significado de canales, asigna **por número de canal** (1 → 1).
+
+### Tipos de foco
+
+Configurar › **Tipos de foco** muestra todos los modelos de la biblioteca con sus modos y canales (búsqueda, «solo propios», «solo en la show»). ✎ en la
+lista de dispositivos abre el tipo de un foco.
+- **Focos estándar**: solo se pueden ver; «⧉ Copiar como foco propio» crea una copia modificable.
+- **Focos propios:** crea, duplica, renombra y borra modos; mueve canales con el tirador ⠿, añade, renombra, define la cabeza.
+- **Canales y rangos:** despliega cada canal y edita los rangos (valores de–hasta con nombre, p. ej. «0–9 Off, 10–255 Strobe lento → rápido»):
+  ＋ Rango, ✕ borrar, **Dividir** en n rangos iguales, además un tipo (p. ej. shutter abierto/cerrado, strobe, color con selector de color).
+  Los rangos van de 0 a 255 y no pueden solaparse (los errores aparecen justo debajo). Un canal vale para **todos los modos**
+  que lo usan. Los canales con función fija de QLC+ (p. ej. «Rojo») no tienen rangos propios: **Definir los rangos a mano** los convierte.
+  Los focos estándar solo muestran sus rangos.
+- **Datos técnicos:** medidas (mm), peso, ángulo de apertura mín./máx., Pan/Tilt máx., potencia y temperatura de color. La sala 3D usa el
+  ángulo de apertura (cono de luz, zoom), Pan/Tilt máx. (rango de movimiento) y las medidas (tamaño del foco). Si algunos modos tienen datos propios,
+  los valores cambiados se anotan también allí. Si has ajustado un foco de otra forma en la sala (p. ej. el ángulo de apertura), allí sigue valiendo
+  ese valor; si no, tras guardar vale el del tipo de foco.
+- **Guardar:** los focos de la show que usan el tipo reciben la versión nueva y sus valores de escena acompañan al canal. **↶ Deshacer**
+  revierte el último cambio guardado.
+- Al **descargar un proyecto**, los focos propios van en el archivo y, al subirlo en otro dispositivo, se instalan primero.
+- **⬆ Subir tipo de foco:** tipos de foco propios de QLC+ (**.qxf**, p. ej. creados con el Fixture Editor de QLC+) o un ZIP con varios;
+  arrástralos al campo de la ventana o usa **📂 Elegir archivo …** (abre el explorador de archivos, también en la Pi). También se puede arrastrar el archivo directamente a la lista.
+  Si el tipo ya existe (mismo fabricante y modelo), solo se añaden los **modos que faltan** (los modos con los mismos canales se omiten;
+  el mismo nombre con otros canales recibe el sufijo «(hochgeladen)»). En un foco estándar, que no se puede modificar,
+  se crea un foco propio «… (eigene Modi)».
+- **⬇ Exportar propios** descarga todos los tipos propios como ZIP, **⬇ Exportar** en un tipo concreto descarga un .qxf, para QLC+ u otro LightDeck.
+
+### Escenas
+
+- Arriba, una **barra de vista previa** con todos los focos (en el orden de los grupos).
+- **«＋ Focos / Grupos …»** abre una lista con casillas. Cada grupo es una tarjeta con color, intensidad y ✕; sus focos se despliegan dentro.
+- **Degradado de color** por grupo: colores (＋ para más), arcoíris, dirección (izquierda → derecha, arriba → abajo … o por dirección DMX) e intensidad
+  (igual, cada vez más claro, más oscuro …); se puede guardar como **💾 plantilla**, «🌈 Aplicar degradado».
+- **👁 Vista previa en la imagen de la sala** muestra la escena sin cambiar la sala. **🙈 A ciegas:** los cambios solo quedan en espera y se aplican luego con «Aplicar».
+- **⇄ Comparar** pone dos escenas una junto a otra y prueba la transición.
+- **Carpetas:** «📁 ＋ Carpeta» crea una carpeta (p. ej. «Adviento»); ordena las escenas **arrastrándolas** al título de la carpeta
+  (móvil/tableta: mantén pulsado un momento y arrastra); ✎ en el título la renombra. En todos los campos de selección (pasos de lista de cues, botones de layout,
+  «+ Botones») las escenas aparecen entonces bajo su carpeta. Son las carpetas de QLC+, visibles también en «Todas las funciones».
+- Si otra cosa actúa ahora sobre un foco, aparece debajo (p. ej. «⚠ Prioridad: ◐ Altar (Color)»).
+
+### Listas de cues, secuencias, efectos, shows
+
+- **Listas de cues y secuencias:** edita pasos, repite (una vez, bucle, de ida y vuelta, aleatorio), prueba; se manejan en el área «Lista de cues».
+- **Crear una secuencia sin ir y venir:** toca un paso y se enciende al instante (interruptor «mostrar el paso elegido en vivo»). Debajo, «Luz de
+  paso N»: elige un grupo o focos y luego color, intensidad, Off, shutter, Pan/Tilt; va directamente al paso. **🎬 Escena** importa la
+  luz de una o varias escenas (la secuencia añade los focos que falten tras preguntar). **🪄 Generar pasos:** secuencia de luces, montaje,
+  desmontaje, cambio de color, efecto arcoíris, parpadeo alterno; el orden, según el grupo o según la posición en la sala. La casilla del número
+  marca pasos para ajustar Fundido de entrada/Mantener en todos a la vez. «Δ» muestra cuántos focos cambian respecto al paso anterior; arriba aparece
+  la duración total.
+- **Patrones RGB**, **movimientos** (Moving Heads), **colecciones**. Patrones propios de LightDeck: **Arcoíris** (en movimiento, todos a la vez
+  o fijo), **Onda de color** (entre dos colores), **Cometa** (punto de luz con estela), **Destello**. En «Más ajustes», la
+  **dirección** (izquierda → derecha, derecha → izquierda, arriba/abajo, centro → fuera …) sigue el orden del grupo; para «según la posición en la
+  sala», ordena el grupo con **como en la sala**.
+- **🎨 Dibujar patrón** (en el patrón RGB, junto a la selección de patrón): dibuja un patrón propio fotograma a fotograma en la cuadrícula del grupo: colores de pincel,
+  «Off» para borrar y el **Color del patrón** (que luego ajustas con normalidad en el patrón RGB). Copia fotogramas, desplázalos una columna/fila
+  o haz que pasen una vez con **«⧉ Barrido →»**; transición seca o suave, vista previa ▶. Tras guardar, aparece en la
+  selección bajo **«🎨 Dibujado»**; **«✏️ Editar fotogramas»** lo modifica o lo borra. Funciona en QLC+ como cualquier otro patrón.
+  **🧩 Kit de construcción** en la misma ventana: elige movimiento (barrido, de ida y vuelta, centro → fuera, rellenar, parpadeo alterno, destello …), ancho, repetición
+  y estela, pulsa «Generar»; los fotogramas se crean con el color del pincel y luego se pueden retocar a mano.
+- Las **listas** (escenas, patrones, movimientos …) tienen arriba una búsqueda y el orden «Nombre A–Z», «Más recientes primero» o «Más antiguos primero».
+- **Shows:** línea de tiempo con escenas, listas de cues y patrones en pistas; arrastra barras, reproduce.
+- **Audio y vídeo:** sube música o vídeos (se reproducen en el dispositivo). **Luz según la música:** con un micrófono en el dispositivo, graves, medios o
+  volumen inician escenas o regulan su intensidad.
+- **Scripts:** secuencias como «escena on, esperar 10 s, escena siguiente» (iniciar programas está bloqueado por seguridad).
+- **Paletas:** colores, intensidades y posiciones guardados; se aplican con un toque en escenas y en el acceso rápido. Al **probar** en
+  un foco, el regulador «Intensidad» ajusta el Dimmer (si no, un color se quedaría a oscuras).
+- **Programaciones:** p. ej. los domingos a las 09:30 iniciar «Apertura de puertas»; se ejecuta en el dispositivo, también sin navegador abierto (el reloj de la Pi debe estar en hora).
+- **Todas las funciones** con carpetas. **☆ Función de inicio:** tócala (★): la función arranca al cargar el proyecto (p. ej. una iluminación base).
+  **🔍 ¿Dónde se usa?** muestra dónde aparece la función: listas de cues, colecciones, shows, scripts, layouts (página/botón), teclas y reguladores,
+  programaciones, luz según la música.
+- **Patrón RGB › Fundido suave:** transición fluida entre los pasos (activada automáticamente en arcoíris y onda de color).
+- **Elemento Tempo:** factor ¼ · ½ · 1× · ×2 · ×4 sobre el tempo marcado.
+- **Escenas:** ⧉ en un foco copia sus valores y 📋 los pega en otro foco o en todo un grupo (mismo tipo de foco:
+  canal a canal; si no, por significado: Rojo en Rojo, Pan en Pan). **🪄 Desde programas …** crea una escena por cada programa, color o gobo de un canal
+  (si quieres, en una carpeta y con una lista de cues).
+- **Patrón RGB › Mezclar:** normal, sumar, restar o máscara, para superponer varios patrones.
+- **Grupos de canales** (Configurar › Grupos, abajo): canales con nombre, p. ej. «todos los Pan»; elige focos (todos o un grupo) y tipo de canal.
+  En el layout, un **fader «Canales»** sobre ellos: rango desde/hasta, invertir, liberar abajo del todo. Fuerza las escenas (como los colores de grupo).
+- **Teclas y reguladores:** además, página siguiente/anterior, layout siguiente, marcar tempo y luz según la música on/off con tecla o MIDI.
+
+### Grupos
+
+«Orden para patrones RGB» define cómo están colocados los focos uno junto a otro: celdas grandes con nombre, cabeza y dirección; arrastra focos para intercambiarlos,
+con ＋/✕ en los números de columna y fila inserta o borra columnas/filas vacías. Los focos añadidos más tarde al grupo sin sitio aparecen
+arriba, en **«Aún sin ordenar»**: arrástralos a la cuadrícula o usa «Ordenar todos» (si no, no reciben ningún patrón RGB).
+
+### DMX y entradas, mesa de mezclas
+
+- **DMX y entradas:** adónde va la luz; busca el **adaptador USB-DMX** y ajusta el tipo (p. ej. Enttec Pro u Open DMX); Art-Net/sACN con ⚙.
+- **Teclas y reguladores:** aprende un controlador MIDI o pulsadores y asígnalos a escenas, «Siguiente» de la lista de cues, Master o Blackout; funciona también sin navegador abierto.
+- **⌨ Teclado numérico solo para LightDeck** (Linux/Raspberry Pi, arriba en «Teclas y reguladores»): elige un teclado numérico USB o inalámbrico; entonces pasa a ser por completo de
+  LightDeck y **ya no escribe en ningún sitio** (tampoco en la pantalla de la Pi). Asigna las teclas como en un controlador
+  (＋ Asignación, pulsar tecla) o con el **preajuste**: Intro = lista de cues siguiente, − = anterior, 0 = apagar todo, coma = Blackout, 1–9 = escenas on/off.
+  Se puede desconectar y volver a conectar en cualquier momento; «– sin teclado numérico –» lo libera de nuevo.
+- **Mesa de mezclas:** todas las direcciones DMX como reguladores; muestra la salida de QLC+ (¿qué foco reacciona?) y guarda los valores fijados con «Como escena …».
+
+## Sala (desde técnico)
+
+Sala, mobiliario y posiciones de los focos para la imagen de la sala.
+- **Elegir varios:** Ctrl+clic, el interruptor «☐ Varios» (móvil/tableta) o dibujar un marco en el plano; los valores del formulario valen entonces para todos.
+- **Solo un eje:** selector «libre · X · Altura · Profundidad». **Ordenar** (con dos o más elegidos): juntos, fila, misma X/altura/profundidad, centrar.
+- El **mobiliario** también se puede tocar y mover en la **vista 3D** (pestaña «Mobiliario y sala», luego «3D»).
+- Zoom del plano con la rueda del ratón o dos dedos, desplazamiento con un dedo sobre zona libre; «⤢ Ajustar» vuelve a mostrar todo.
+- **⌂ Como punto de vista inicial** (3D): guarda el punto de vista actual; con él empieza la vista 3D al abrirse o
+  recargarse, en todos los dispositivos. En «Punto de vista …», «⌂ Punto de vista inicial» vuelve a él en cualquier momento.
+
+### Modelos 3D propios (altar, órgano, púlpito, cercha, decorado …)
+
+Pestaña «Mobiliario y sala» › **«＋ Modelo 3D propio …»** y elige un **archivo Wavefront (.obj)**, o arrastra el archivo al plano.
+Exportan estos archivos, p. ej., Blender, SketchUp o muchas webs de modelos.
+- El modelo queda sobre el suelo (o sobre la tarima que haya debajo), en el centro de la sala, con la **arista más larga de 2 m**. Ajusta el tamaño real con
+  **Escala** o **Altura (m)**; **Giro (°)** libre, <kbd>R</kbd> gira 90°. Color, nombre, mover, duplicar y
+  borrar, como en el resto del mobiliario. La luz incide sobre la forma real del modelo y es bloqueada por ella.
+- **¿El modelo está tumbado?** Muchas exportaciones tienen «Z hacia arriba»: marca antes «Z apunta hacia arriba» o pulsa después
+  «↻ Girar» (otra vez = deshacer).
+- Límites: archivo de **3 MB** como máximo, **5000 triángulos** como máximo; si hay más, se simplifica automáticamente al importar (más tosco);
+  si no es posible, redúcelo antes en tu programa 3D (Blender: «Decimate»). Solo se leen la forma (v/f), sin texturas
+  ni colores de material.
+- Un modelo se puede colocar varias veces: botón con su nombre en «Modelos propios». Se guarda de forma compacta en el
+  proyecto (redondeado al milímetro); si ya no se usa en ningún sitio, desaparece al guardar.
+
+## Voz y dictado
+
+Siempre que LightDeck entiende voz, también se puede **escribir**; y en el móvil basta con usar el **dictado del teclado** (🎤 en el
+teclado): el móvil escribe lo dicho en el campo y LightDeck lo interpreta.
+
+**El micrófono 🎙 de LightDeck** usa el reconocimiento de voz del navegador:
+- **Chrome/Edge** envían la voz al servicio de Google o Microsoft, por lo que necesitan **Internet**. Sin Internet: dictado del teclado o escribir.
+- El micrófono solo funciona con **https** (consulta [HTTPS.md](HTTPS.md)). El dictado del teclado funciona siempre.
+- Firefox no tiene reconocimiento de voz: escribe o dicta allí.
+
+**Los comandos de voz están en alemán.** LightDeck entiende los comandos en alemán; los ejemplos de abajo se dejan en alemán y se explican en español.
+
+### Comandos al manejar (🎙 arriba o campo de comandos)
+
+- „**Gottesdienst an**“, „Lobpreis Blau aus“, „Abendmahl-Licht aus“: escenas y listas de cues
+- „**Master 50 Prozent**“, „heller“, „dunkler“, „**Blackout**“, „Blackout aus“, „**alles aus**“
+- „**Altar blau**“, „Pfeiler warmweiß 50 Prozent“, „**Orgel Scheinwerfer 80 Prozent**“, „Links aus“, „**Links freigeben**“, „alle rot“: grupos
+- „Fader Altar auf 70“: fader de un layout
+- Varias cosas a la vez: „Gottesdienst an und Master 80“
+
+Los nombres no tienen que ser exactos: valen guiones, palabras unidas („Orgelscheinwerfer“) y pequeños errores de oído.
+Si coinciden varias escenas („Lobpreis an“), LightDeck pregunta.
+
+### Crear focos (Configurar › Dispositivos › 🎙 Por voz / texto)
+
+Cada indicación rellena tarjetas («Foco 1», «Foco 2» …); lo que falta se marca en amarillo. Solo «fertig» (o el botón) crea los focos.
+- „**Neue Lampe** Typ Stairville Par 36, Name Kanzel, Adresse 40“
+- „**3 neue Lampen** Typ Eurolite LED Par, Gruppe Altar“: tres focos iguales seguidos, directamente en un grupo
+- „**Lampe 2** Adresse 50“, „Lampe 2 Name Taufbecken“, „Universe 2“, „8 Kanäle“ (elige el modo de 8 canales)
+- „lösche Lampe 3“, „von vorne“, „**fertig**“
+
+Sin dirección, LightDeck usa la siguiente libre.
+
+**Buscar dispositivo:** di simplemente el fabricante o el modelo, también sin «Typ»; p. ej. „Lightmaxx“. Si coinciden varios dispositivos, la tarjeta muestra
+**sugerencias** numeradas. Si lo dices con más precisión („Lightmaxx Vega“), se acota; si solo queda uno, queda elegido. Si no, tócalo o
+di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“), encuentra igualmente lo correcto.
+
+## Culto: planificador, presentación, preparar a ciegas, mantenimiento
+
+- **Planificador** (Configurar › Culto › Planificador): pega una lista de canciones (una línea por canción o punto del programa) o cárgala desde **ChurchTools**
+  (introduce una vez, como admin, la dirección y el token de acceso; el token se queda en el dispositivo). Elige un ambiente para cada canción;
+  se sugieren las asignaciones recordadas y las escenas cuyo nombre aparece en el título. **📷** en cada línea guarda la luz que está encendida como escena nueva para ese punto. «Crear lista de cues» crea una lista de cues
+  (nota = título de la canción, «Siguiente» como siempre) y recuerda la asignación «Canción → Ambiente».
+- **Presentación** (Configurar › Culto › Presentación): activa «La luz sigue a la presentación».
+  - **OpenLP**: activa el control remoto en OpenLP e introduce la IP y el puerto 4316.
+  - **ProPresenter 7.9+**: en Ajustes › Red, «Activar red»; introduce IP y puerto.
+  - **Otros programas** (SongBeamer, Companion, scripts): en cada cambio, llama a la dirección mostrada
+    (`/api/v2/present?key=…&song=…&slide=…`). OSC y MIDI se configuran en DMX y entradas › Teclas y reguladores (aprender).
+  - Un cambio de canción inicia el ambiente de «Canción → Ambiente» (con transición); opcionalmente «cada diapositiva nueva: lista de cues siguiente»,
+    además de reglas como «la diapositiva contiene ‹Segen› → iniciar escena». Se ejecuta en el dispositivo, también sin navegador abierto.
+- **A ciegas** (Configurar › Escenas, interruptor «🙈 A ciegas»): los cambios solo quedan en espera y en la sala todo sigue como está,
+  p. ej. durante la predicación. «Aplicar» (o «Importar todas» para varias escenas) los envía a QLC+; «Descartar» los tira.
+- **Mantenimiento**: Configurar › Dispositivos › «Mantenimiento: horas de uso por foco» cuenta cuánto ha estado encendido cada foco (restablecer tras cambiar la lámpara,
+  aviso a partir de un número de horas). ⚠ en la cabecera avisa si un Universe con focos no tiene salida o falta el adaptador DMX
+  (p. ej. desconectado). DMX no devuelve información: saber si un foco concreto «responde» solo sería posible con focos y adaptadores compatibles con RDM.
+
+## Guardar y proyecto de inicio
+
+☰ → **Proyectos …** → escribe un nombre → **Guardar como**. Después basta con ☰ → **💾 Guardar**. La versión anterior se conserva cada vez como
+copia (hasta 20). Con **como proyecto de inicio**, el proyecto se carga automáticamente al arrancar.
+
+**Imprimir:** ☰ › «🖨 Imprimir / PDF» abre una vista de impresión con lista de patch, grupos y listas de cues con sus notas. En el diálogo de impresión del navegador también se puede «Guardar como PDF».
+
+**Importar de otro proyecto (técnico):** ☰ › Proyectos › «⊕ Importar de otro proyecto …» trae partes de otro archivo de proyecto (.qxw, p. ej. «⬇ Descargar como .qxw» de otro dispositivo) al proyecto actual, sin sustituirlo. Arrastra o elige el archivo y marca focos, grupos, funciones y paletas. Lo que necesita una función (subfunciones, focos, grupos, paletas) se marca automáticamente («hace falta»). Los focos nuevos reciben direcciones DMX libres (si es posible, las antiguas); los nombres duplicados reciben el sufijo «(2)». Con «Seguir usando los focos iguales», las escenas importadas apuntan a focos existentes con el mismo nombre, tipo y modo en lugar de crearlos de nuevo. Los tipos de foco propios del archivo pasan a la biblioteca. No se importan grupos de canales, layouts ni posiciones de la sala. ☰ › Deshacer lo revierte todo en un paso.
+
+**Copia de seguridad:** ☰ › Proyectos › «⬇ Copia de seguridad del dispositivo» descarga todos los proyectos, el proyecto de inicio, las definiciones de foco propias y los ajustes en un archivo. En una Pi nueva, se recupera con «⬆ Restaurar copia de seguridad». Las contraseñas y los PIN no se incluyen: vuelve a definirlos después.
+
+**Copia de seguridad automática (admin):** ☰ › Proyectos › «Copia de seguridad automática» crea cada día (o cada 12/6/1 horas) una copia en el dispositivo, solo si algo ha cambiado; se conservan las últimas 10. Allí también están «Guardar ahora» y recuperar una copia anterior.
+
+**Guardar automáticamente:** un proyecto con nombre se guarda cada 5 minutos si hay cambios (ajustable en ☰ › Proyectos, también «off»). Si es el proyecto de inicio, tras un corte de luz la Pi arranca con ese estado.
+
+## Roles, PIN y acceso de invitado
+
+- **Invitado** (sin iniciar sesión): solo ver. Se puede desactivar.
+- **Operador**: manejar (botones, lista de cues, Master, Blackout).
+- **Técnico**: además configurar y guardar.
+- **Admin**: además DMX y entradas, abrir/sustituir proyectos, usuarios y PIN.
+
+Para el día a día hay un **PIN por rol** (p. ej. para la tableta del altar): como admin, ☰ → **Acceso y PIN …**. Allí también se puede
+desactivar el acceso de invitado. La contraseña propia se cambia en ☰ → **Cambiar mi contraseña …** (hazlo nada más iniciar sesión por primera vez).
+
+**Registro y reinicio (admin):** ☰ › «Registro y reinicio» muestra quién ha cambiado qué y cuándo, además de inicios de sesión e intentos fallidos. Si LightDeck Console se ejecuta como servicio o en un contenedor Docker, también se puede reiniciar desde allí; los navegadores se reconectan solos después.
+
+**Sin contraseña:** ☰ › «Acceso y PIN» › «Sin iniciar sesión se puede …»: solo ver (por defecto), manejar, manejar y configurar, o todo. Con «todo» nadie necesita contraseña, pero cualquiera en la wifi puede cambiarlo todo; úsalo solo en una red protegida.
+
+**Avisos:** si LightDeck se reinicia (p. ej. tras una actualización) o un Universe con focos pierde su salida (adaptador USB-DMX desconectado), aparece un aviso arriba y el móvil vibra. ☰ › «🔔 Avisos como notificación» los muestra además como notificación del sistema mientras la app esté abierta (solo con https).
+
+## Preguntas frecuentes
+
+### El foco no se enciende aunque la escena esté activa
+
+En el área **Live**, toca el foco: allí se ve qué actúa sobre él. Motivos habituales: **Blackout** activado, **Master** abajo, un color de grupo
+al 0 % tiene prioridad (◐ › Liberar), el foco tiene un **canal Dimmer** que la escena no ajusta (usa el fader «Intensidad (Dimmer)» o
+sube el Dimmer en la escena), o falta la **salida** (⚠ arriba en la cabecera, Configurar › DMX y entradas).
+
+### Un foco hace algo distinto a lo que muestra la imagen de la sala
+
+Normalmente la **dirección DMX** o el **modo** no coinciden con lo ajustado en el foco. Configurar › Dispositivos: 💡 hace parpadear el foco,
+el plan DMX muestra cómo se ajusta la dirección en el foco.
+
+### Creé un foco como «Generic» y ahora conozco el modelo
+
+Configurar › Dispositivos › **⇄** en la fila: las escenas se recalculan; consulta «Sustituir dispositivo».
+
+### Se cambió algo por error
+
+☰ › **Deshacer** (para escenas, dispositivos, grupos …), en el editor de layouts ↶. Versiones anteriores: ☰ › Proyectos (versiones) o la copia de seguridad automática.
+
+### La pantalla completa no funciona en iPad/iPhone
+
+Apple no permite la pantalla completa en páginas web. En su lugar: botón de compartir ⬆︎ › **«Añadir a pantalla de inicio»**; después LightDeck se inicia desde el nuevo icono
+como una app sin barra de direcciones (el botón ⛶ también lo explica). En Android y en el PC, ⛶ funciona directamente.
+
+### El micrófono no funciona
+
+Consulta «Voz y dictado»: necesita https y normalmente Internet. El dictado del teclado del móvil funciona siempre.
+
+### La lista de cues no avanza
+
+¿Pone arriba «⏸ En pausa»? Entonces toca ▶ (Reanudar) o «Siguiente». Los pasos con «hasta Siguiente» esperan a «Siguiente»; solo los pasos con
+tiempo de espera siguen solos (cuenta atrás).
+
+### Un valor de la interfaz clásica de QLC+ se queda colgado
+
+Live › Forzado › libera «Mesa de mezclas de la interfaz de QLC+ (Simple Desk)», o «Liberar todo».
+
+## Si algo no funciona
+
+- En la Pi (por ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart`; todos los comandos: `lightdeck hilfe`
+  (consulta el [manual de la Raspberry Pi](RASPBERRY-PI.md), apartado 5)
+- ¿Puerto ocupado? ¿Hay otro QLC+ en marcha (`pgrep -a qlcplus`)?
+- Inicio de sesión bloqueado tras varios intentos fallidos: espera un poco (el bloqueo crece hasta 15 minutos).
+
+## Ajustar la salida hacia los focos
+
+Configurar → **DMX y entradas**: elige una salida por Universe, p. ej. el adaptador USB-DMX o Art-Net. Solo pueden hacerlo los admins.
+
+## Importar una show del DMX Simulator
+
+En el DMX Simulator, «Show speichern» (archivo `dmx-show.json`). En LightDeck Console, como admin: ☰ → **Proyectos …** → **Importar show desde el DMX Simulator …**.
+Se importan focos, escenas, secuencias de luces, sala y layouts. Los tipos de foco propios del simulador se crean como definiciones de foco.
+
+## La conocida interfaz de QLC+
+
+Sigue accesible en `http://<IP-de-la-Pi>:9999/` (☰ → Interfaz clásica de QLC+). Arriba, en su barra, el botón **«LightDeck Console»** vuelve a la app. Allí el navegador pide usuario y contraseña.
+
+## Instalar en la Raspberry Pi (64 bits) o en un PC Linux
+
+Paso a paso, con tarjeta de memoria, pantalla táctil y VNC: **[Manual de la Raspberry Pi](RASPBERRY-PI.md)**.
+Para demostraciones en un servidor con Docker/Portainer: **[Manual del servidor](SERVER.md)**.
+
+**Actualizar:** ☰ › Actualizar muestra si hay una versión nueva (punto rojo en el menú). En la Raspberry Pi y en el servidor
+basta con tocar «Actualizar ahora»; en Windows allí está el instalador nuevo.
+
+Resumen: instala Raspberry Pi OS (64-bit) y, en la Pi:
+
+```sh
+curl -fsSL https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/lightdeck-installieren.sh | bash
+```
+
+Esto descarga los paquetes ya hechos (no se compila nada), configura el servicio y muestra la primera contraseña.
+Para actualizar más tarde, `lightdeck update` (todos los comandos: `lightdeck hilfe`). Un QLC+ 5 existente se sustituye; QLC+ 4 queda intacto.

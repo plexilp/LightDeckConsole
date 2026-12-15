@@ -1,0 +1,62 @@
+# LightDeck Console por HTTPS
+
+LightDeck Console solo habla HTTP (puerto 9999). En tu propia wifi suele bastar.
+HTTPS merece la pena en dos casos:
+
+- **Comandos de voz con micrófono** (🎤) y **«Copiar enlace»**. Los navegadores solo permiten ambas cosas por HTTPS
+  (o directamente en el propio dispositivo mediante `localhost`). Sin HTTPS, los comandos se pueden escribir como texto.
+- La wifi **no es de fiar**, p. ej. una wifi abierta para invitados. De lo contrario, contraseñas y PIN viajan sin cifrar por la red.
+
+Lo más sencillo es poner delante **Caddy** como intermediario (reverse proxy). Caddy genera los certificados por sí mismo.
+
+## 1. Instalar Caddy (Raspberry Pi OS / Debian 12)
+
+```sh
+sudo apt install caddy
+```
+
+## 2. `/etc/caddy/Caddyfile`
+
+En lugar de `raspberrypi`, escribe el nombre de tu Pi (`hostname`); en lugar de la IP, su dirección fija en la wifi:
+
+```
+raspberrypi.local, 192.168.1.50 {
+    tls internal
+    reverse_proxy 127.0.0.1:9999
+}
+```
+
+Después: `sudo systemctl reload caddy`. La interfaz queda accesible en `https://raspberrypi.local/app/`.
+
+Notas sobre la configuración:
+
+- `tls internal` significa que Caddy actúa como su propia autoridad de certificación. Para dispositivos que solo están en la red local no hay otra opción,
+  porque los certificados públicos (Let's Encrypt) solo los obtiene un dominio accesible desde Internet.
+- Caddy reenvía correctamente por sí mismo la cabecera `Host` y los WebSockets. Así la comprobación de origen (Origin) de LightDeck Console encaja.
+- ¿Accedes con un **nombre de dominio propio** (p. ej. `luz.miiglesia.es`)? Entonces hay que autorizar ese nombre; si no, LightDeck Console
+  rechaza las conexiones del navegador (protección contra DNS rebinding): en `/etc/default/lightdeck-console`
+  escribe `LDC_ALLOWED_HOSTS=luz.miiglesia.es` (varios, separados por comas). Las direcciones IP, `localhost`, los nombres sin punto
+  y las terminaciones locales como `.local`, `.lan` o `.fritz.box` siempre funcionan.
+
+## 3. Confirmar el certificado una vez en móviles y tabletas
+
+Con `tls internal`, los dispositivos no conocen al principio la autoridad de certificación de Caddy y muestran una advertencia. Hay dos caminos:
+
+- **Sencillo:** confirma la advertencia una vez en el navegador («Continuar de todos modos»). Después el micrófono suele funcionar en
+  Chrome/Android. Safari en el iPhone, en cambio, exige el camino correcto.
+- **Correcto:** instala el certificado raíz en los dispositivos. Está en la Pi, en
+  `/var/lib/caddy/.local/share/caddy/pki/authorities/local/root.crt`.
+  - **Android:** Ajustes › Seguridad › Cifrado › Instalar certificado (CA).
+  - **iPhone/iPad:** abre el archivo, instala el perfil y luego actívalo en Ajustes › General › Información › Ajustes de confianza de certificados.
+
+## 4. Opcional: bloquear HTTP desde fuera
+
+Si quieres solo HTTPS, deja LightDeck Console accesible únicamente en local en el puerto 9999. Por ejemplo, bloquea el puerto desde fuera con el cortafuegos
+(`sudo ufw allow 443/tcp`, `sudo ufw deny 9999/tcp`). Caddy sigue llegando a él mediante `127.0.0.1`.
+Para el código QR del menú, abre entonces la dirección HTTPS: siempre muestra la dirección con la que se ha abierto la página.
+
+## Docker
+
+En el funcionamiento con Docker (consulta `lightdeck/docker/`), el puerto ya está enlazado solo a `127.0.0.1:9060`. Un Caddy (u otro
+reverse proxy) en el host reenvía, p. ej. `reverse_proxy 127.0.0.1:9060`. Con un dominio real, allí también se obtiene
+un certificado público.

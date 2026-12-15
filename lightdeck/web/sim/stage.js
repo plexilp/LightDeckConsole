@@ -4,7 +4,8 @@
 //   „Grundriss“: Blick von oben zum Verteilen der Lampen; feste Lampen bekommen einen Zielpunkt zum Ausrichten
 // Koordinaten: x links/rechts, y Höhe, z Tiefe (0 = Stirnwand/Bühnenrückwand).
 import { evaluate, beamDirection, headCount, isMoving } from './fixtures.js';
-import { normalizeVenue } from './venue.js';
+import { normalizeVenue, meshOf } from './venue.js';
+import { decodeMesh } from './mesh.js';
 import { DRAG_TYPE } from './roomedit.js';
 import { t } from '../js/i18n.js';
 
@@ -147,6 +148,11 @@ export class StageView {
         if (a > t0) { t0 = a; nIn = n; }
         if (b < t1) t1 = b;
       }
+      if (ob.type === 'model' && t0 <= t1 && t1 > 0.05 && t0 < maxT && (!best || t0 < best.t)) {
+        // LightDeck Console: 3D-Modell – innerhalb der Außenmaße die Dreiecke prüfen (Licht fällt auf die echte Form)
+        const W = this.modelWorld(ob);
+        if (W) { const h = rayMesh(W, o, d, Math.min(maxT, best ? best.t : maxT)); if (h) best = { t: h.t, p: add(o, mul(d, h.t)), n: h.n }; continue; }
+      }
       if (t0 <= t1 && t0 > 0.05 && t0 < maxT && (!best || t0 < best.t)) best = { t: t0, p: add(o, mul(d, t0)), n: nIn };
     }
     return best;
@@ -229,6 +235,7 @@ export class StageView {
     const faces = [];
     const c = this.camPos;
     for (const o of this.venue.objects) {
+      if (o.type === 'model' && this.modelFaces(o, faces)) continue;   // LightDeck Console: eigenes 3D-Modell (sonst als Kasten)
       const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, y0 = o.y, y1 = o.y + o.h, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
       const cand = [
         { n: [0, 1, 0], pts: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], k: 1.15, ok: c[1] > y1 },
@@ -244,7 +251,106 @@ export class StageView {
       }
     }
     faces.sort((a, b) => b.depth - a.depth);
-    for (const fc of faces) if (fc.depth > -50) this.fillPoly(fc.pts, this.shade(fc.col, fc.k));
+    // Dreiecke der Modelle: aufeinanderfolgende gleicher Farbe in einem Pfad füllen (schneller, keine feinen Fugen)
+    const { ctx } = this;
+    let open = null;
+    const flush = () => { if (open) { ctx.fill(); ctx.stroke(); open = null; } };
+    for (const fc of faces) {
+      if (fc.depth <= -50) continue;
+      if (fc.tri) {
+        const { sc } = fc.W, i = fc.tri;
+        if (open !== fc.style) { flush(); ctx.fillStyle = ctx.strokeStyle = fc.style; ctx.lineWidth = 0.6; ctx.beginPath(); open = fc.style; }
+        const a = fc.W.idx[i] * 2, b = fc.W.idx[i + 1] * 2, cc = fc.W.idx[i + 2] * 2;
+        ctx.moveTo(sc[a], sc[a + 1]); ctx.lineTo(sc[b], sc[b + 1]); ctx.lineTo(sc[cc], sc[cc + 1]); ctx.closePath();
+        continue;
+      }
+      flush();
+      this.fillPoly(fc.pts, fc.style || this.shade(fc.col, fc.k));
+    }
+    flush();
+  }
+
+  // ------------------------------------------------------------ LightDeck Console: eigene 3D-Modelle
+  /** Eckpunkte und Flächennormalen eines Modell-Objekts in Raumkoordinaten (zwischengespeichert, bis es bewegt wird) */
+  modelWorld(o) {
+    const mesh = meshOf(this.venue, o), d = mesh && decodeMesh(mesh);
+    if (!d) return null;
+    const cache = this._modelCache || (this._modelCache = new WeakMap());
+    const key = `${o.x}|${o.y}|${o.z}|${o.rot}|${o.scale}`;
+    let W = cache.get(o);
+    if (W && W.key === key && W.d === d) return W;
+    const k = Math.max(0.01, +o.scale || 1), a = ((+o.rot || 0) * Math.PI) / 180, cs = Math.cos(a), sn = Math.sin(a);
+    const n = d.pos.length / 3, wp = new Float32Array(d.pos.length);
+    const mn = [Infinity, Infinity, Infinity], mx = [-Infinity, -Infinity, -Infinity];
+    for (let i = 0; i < n; i++) {
+      const lx = d.pos[i * 3] * k, ly = d.pos[i * 3 + 1] * k, lz = d.pos[i * 3 + 2] * k;
+      const p = [o.x + lx * cs + lz * sn, o.y + ly, o.z - lx * sn + lz * cs];
+      for (let q = 0; q < 3; q++) { wp[i * 3 + q] = p[q]; mn[q] = Math.min(mn[q], p[q]); mx[q] = Math.max(mx[q], p[q]); }
+    }
+    const idx = d.idx, nrm = new Float32Array(idx.length);
+    for (let i = 0; i < idx.length; i += 3) {
+      const A = idx[i] * 3, B = idx[i + 1] * 3, C = idx[i + 2] * 3;
+      const e1 = [wp[B] - wp[A], wp[B + 1] - wp[A + 1], wp[B + 2] - wp[A + 2]], e2 = [wp[C] - wp[A], wp[C + 1] - wp[A + 1], wp[C + 2] - wp[A + 2]];
+      const nn = norm(cross(e1, e2));
+      nrm[i] = nn[0]; nrm[i + 1] = nn[1]; nrm[i + 2] = nn[2];
+    }
+    W = { key, d, wp, idx, nrm, mn, mx, cz: new Float32Array(n), sc: new Float32Array(n * 2), hull: null };
+    cache.set(o, W);
+    return W;
+  }
+  /**
+   * Sichtbare Dreiecke eines Modells in die Flächenliste (Maler-Reihenfolge mit dem übrigen Raum).
+   * Rückseiten fallen weg; Helligkeit aus einem festen Licht schräg von oben (wie die Kästen hell oben, dunkler an den Seiten).
+   * @returns {boolean} false = als Kasten zeichnen (kein Modell oder im Bild winzig)
+   */
+  modelFaces(o, faces) {
+    const W = this.modelWorld(o); if (!W) return false;
+    const { wp, idx, nrm, cz, sc } = W, cam = this.camPos, r = this.right, u = this.up, fw = this.fwd;
+    // ganz hinter der Kamera → nichts; im Bild nur wenige Pixel groß → einfacher Kasten
+    const ctr = [(W.mn[0] + W.mx[0]) / 2, (W.mn[1] + W.mx[1]) / 2, (W.mn[2] + W.mx[2]) / 2];
+    const rad = Math.hypot(W.mx[0] - W.mn[0], W.mx[1] - W.mn[1], W.mx[2] - W.mn[2]) / 2;
+    const zc = this.toCam(ctr)[2];
+    if (zc < -rad) return true;
+    if (zc > NEAR + rad && (rad * this.f) / zc < 3) return false;
+    const n = wp.length / 3, hw = this.W / 2, hh = this.H / 2, f = this.f;
+    for (let i = 0; i < n; i++) {
+      const dx = wp[i * 3] - cam[0], dy = wp[i * 3 + 1] - cam[1], dz = wp[i * 3 + 2] - cam[2];
+      const z = dx * fw[0] + dy * fw[1] + dz * fw[2];
+      cz[i] = z;
+      if (z >= NEAR) { sc[i * 2] = hw + (dx * r[0] + dy * r[1] + dz * r[2]) * f / z; sc[i * 2 + 1] = hh - (dx * u[0] + dy * u[1] + dz * u[2]) * f / z; }
+    }
+    const styles = this._modelStyles || (this._modelStyles = new Map());
+    if (this._modelAmb !== this.opts.ambient) { styles.clear(); this._modelAmb = this.opts.ambient; }
+    for (let i = 0; i < idx.length; i += 3) {
+      const A = idx[i], B = idx[i + 1], C = idx[i + 2];
+      // Rückseite (Normale zeigt von der Kamera weg) weglassen
+      if (nrm[i] * (wp[A * 3] - cam[0]) + nrm[i + 1] * (wp[A * 3 + 1] - cam[1]) + nrm[i + 2] * (wp[A * 3 + 2] - cam[2]) >= 0) continue;
+      const za = cz[A], zb = cz[B], zcc = cz[C];
+      if (za < NEAR && zb < NEAR && zcc < NEAR) continue;
+      const lam = Math.max(0, nrm[i] * LIGHT[0] + nrm[i + 1] * LIGHT[1] + nrm[i + 2] * LIGHT[2]);
+      const k = Math.round((0.55 + 0.65 * lam) * 20) / 20, sk = o.color + k;
+      let style = styles.get(sk);
+      if (!style) { style = this.shade(o.color, k); styles.set(sk, style); }
+      const depth = (za + zb + zcc) / 3;
+      if (za < NEAR || zb < NEAR || zcc < NEAR) {   // teilweise hinter der Kamera: abschneiden wie die Wände
+        faces.push({ depth, style, pts: [[wp[A * 3], wp[A * 3 + 1], wp[A * 3 + 2]], [wp[B * 3], wp[B * 3 + 1], wp[B * 3 + 2]], [wp[C * 3], wp[C * 3 + 1], wp[C * 3 + 2]]] });
+      } else faces.push({ depth, style, tri: i, W });
+    }
+    return true;
+  }
+  /** Umriss der Grundfläche (konvexe Hülle in x/z) für den Grundriss */
+  modelHull(o) {
+    const W = this.modelWorld(o); if (!W) return null;
+    if (W.hull) return W.hull;
+    const pts = [];
+    for (let i = 0; i < W.wp.length; i += 3) pts.push([W.wp[i], W.wp[i + 2]]);
+    pts.sort((a, b) => a[0] - b[0] || a[1] - b[1]);
+    const cr = (o2, a, b) => (a[0] - o2[0]) * (b[1] - o2[1]) - (a[1] - o2[1]) * (b[0] - o2[0]);
+    const lo = [], hi = [];
+    for (const p of pts) { while (lo.length >= 2 && cr(lo[lo.length - 2], lo[lo.length - 1], p) <= 0) lo.pop(); lo.push(p); }
+    for (let i = pts.length - 1; i >= 0; i--) { const p = pts[i]; while (hi.length >= 2 && cr(hi[hi.length - 2], hi[hi.length - 1], p) <= 0) hi.pop(); hi.push(p); }
+    W.hull = lo.slice(0, -1).concat(hi.slice(0, -1));
+    return W.hull;
   }
 
   drawTrusses(fixtures) {
@@ -497,6 +603,13 @@ export class StageView {
     for (const o of [...v.objects].sort((a, b) => a.y + a.h - (b.y + b.h))) {
       const [a, b] = this.pp(o.x - o.w / 2, o.z - o.d / 2);
       ctx.fillStyle = this.shade(o.color, 1.1); ctx.strokeStyle = 'rgba(0,0,0,.4)'; ctx.lineWidth = 1;
+      const hull = o.type === 'model' && this.modelHull(o);
+      if (hull && hull.length >= 3) {   // LightDeck Console: 3D-Modell – Umriss der Grundfläche, Außenmaße gestrichelt
+        ctx.beginPath(); hull.forEach(([hx, hz], i) => { const [px, py] = this.pp(hx, hz); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); });
+        ctx.closePath(); ctx.fill(); ctx.strokeStyle = 'rgba(255,255,255,.55)'; ctx.stroke();
+        ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.strokeRect(a, b, o.w * this.ps, o.d * this.ps); ctx.setLineDash([]);
+        continue;
+      }
       ctx.fillRect(a, b, o.w * this.ps, o.d * this.ps); ctx.strokeRect(a, b, o.w * this.ps, o.d * this.ps);
     }
     // Lichtflecken auf dem Boden/Objekten (von oben gesehen)
@@ -857,6 +970,30 @@ export class StageView {
   local(ev) { const r = this.canvas.getBoundingClientRect(), k = r.width ? this.W / r.width : 1; return { x: (ev.clientX - r.left) * k, y: (ev.clientY - r.top) * k }; }   // LightDeck: auch in verkleinerter Seite
 }
 
+/** Richtung des festen Lichts für die Schattierung der Modelle (schräg von oben, etwas von vorn links) */
+const LIGHT = norm([-0.35, 0.85, 0.4]);
+/** Strahl gegen die Dreiecke eines Modells (Möller–Trumbore); nächster Treffer {t, n} mit Normale zum Strahl hin, oder null */
+function rayMesh(W, o, d, maxT) {
+  const { wp, idx, nrm } = W;
+  let best = null, bt = maxT;
+  for (let i = 0; i < idx.length; i += 3) {
+    const A = idx[i] * 3, B = idx[i + 1] * 3, C = idx[i + 2] * 3;
+    const e1x = wp[B] - wp[A], e1y = wp[B + 1] - wp[A + 1], e1z = wp[B + 2] - wp[A + 2];
+    const e2x = wp[C] - wp[A], e2y = wp[C + 1] - wp[A + 1], e2z = wp[C + 2] - wp[A + 2];
+    const px = d[1] * e2z - d[2] * e2y, py = d[2] * e2x - d[0] * e2z, pz = d[0] * e2y - d[1] * e2x;
+    const det = e1x * px + e1y * py + e1z * pz;
+    if (Math.abs(det) < 1e-12) continue;
+    const inv = 1 / det, tx = o[0] - wp[A], ty = o[1] - wp[A + 1], tz = o[2] - wp[A + 2];
+    const uu = (tx * px + ty * py + tz * pz) * inv; if (uu < 0 || uu > 1) continue;
+    const qx = ty * e1z - tz * e1y, qy = tz * e1x - tx * e1z, qz = tx * e1y - ty * e1x;
+    const vv = (d[0] * qx + d[1] * qy + d[2] * qz) * inv; if (vv < 0 || uu + vv > 1) continue;
+    const tt = (e2x * qx + e2y * qy + e2z * qz) * inv;
+    if (tt > 0.05 && tt < bt) { bt = tt; best = i; }
+  }
+  if (best === null) return null;
+  const n = [nrm[best], nrm[best + 1], nrm[best + 2]];
+  return { t: bt, n: dot(n, d) > 0 ? mul(n, -1) : n };
+}
 function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`; }
 function mixWhite(c, k) { return c.map((v) => Math.round(v + (255 - v) * k)); }
 function roundRect(ctx, x, y, w, h, r) {

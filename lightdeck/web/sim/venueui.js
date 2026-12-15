@@ -1,11 +1,16 @@
 // Tab „Raum“: Vorlage, Abmessungen, Wände/Decke, Farben und Objekte (Podest, Altar, Bänke, Säulen …)
-import { VENUE_PRESETS, OBJECT_TYPES, venuePreset, churchLayout, CHURCH_DEFAULTS, supportTop, STANDING } from './venue.js';
+import { VENUE_PRESETS, OBJECT_TYPES, MODEL_TYPE, venuePreset, churchLayout, CHURCH_DEFAULTS, supportTop, STANDING } from './venue.js';
 import { DRAG_TYPE } from './roomedit.js';
+import { meshFromObj, tiltMesh, MAX_BYTES, MAX_TRIS } from './mesh.js';
 import { t } from '../js/i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const r2 = (v) => Math.round(v * 100) / 100;
+/** LightDeck Console: Typname eines Objekts (auch eigene 3D-Modelle) */
+const typeLabel = (o) => (o.type === 'model' ? MODEL_TYPE.label : OBJECT_TYPES[o.type]?.label || '');
+/** LightDeck Console: alle Modelle zusammen höchstens so groß (Base64), damit der Raum unter der Grenze von project.extra bleibt */
+const MAX_MESH_TOTAL = 1.5 * 1024 * 1024;
 
 /** @param {{venue(): object, setVenue(v), save(), toast(t, k), editor: import('./roomedit.js').RoomEditor}} ctx */
 export function mountVenue(ctx) {
@@ -27,7 +32,7 @@ export function mountVenue(ctx) {
     $('#objPalette').innerHTML = Object.entries(OBJECT_TYPES).map(([k, ty]) => `<button type="button" draggable="true" data-type="${k}"><span class="sw" style="background:${ty.color}"></span>${esc(ty.label)}</button>`).join('');
     renderObjects();
   }
-  const PLURAL = { pew: t('Bänke'), pillar: t('Säulen'), podium: t('Podeste'), chair: t('Stühle'), table: t('Tische'), box: t('Kästen'), person: t('Personen'), altar: t('Altäre'), lectern: t('Ambos'), piano: t('Klaviere') };
+  const PLURAL = { model: t('3D-Modelle'), pew: t('Bänke'), pillar: t('Säulen'), podium: t('Podeste'), chair: t('Stühle'), table: t('Tische'), box: t('Kästen'), person: t('Personen'), altar: t('Altäre'), lectern: t('Ambos'), piano: t('Klaviere') };
   function renderObjects() {
     const v = ctx.venue();
     // Room-Maße können sich durch Ziehen an den Wänden geändert haben
@@ -36,8 +41,9 @@ export function mountVenue(ctx) {
     for (const o of v.objects) counts[o.type] = (counts[o.type] || 0) + 1;
     $('#objTypes').innerHTML = Object.entries(counts).filter(([, n]) => n > 1)
       .map(([ty, n]) => `<button type="button" data-seltype="${ty}" title="${t('alle auswählen')}">${t('alle {what} ({n})', { what: PLURAL[ty] || OBJECT_TYPES[ty]?.label || ty, n })}</button>`).join('');
+    renderMeshLib();
     $('#objList').innerHTML = v.objects.map((o) => `<li data-id="${o.id}" class="${ed.sel.has(o.id) ? 'sel' : ''}">
-      <span class="sw" style="background:${esc(o.color)}"></span>${esc(o.name)}<small class="muted">${OBJECT_TYPES[o.type]?.label || ''} · ${r2(o.w)}×${r2(o.d)}×${r2(o.h)} m</small></li>`).join('')
+      <span class="sw" style="background:${esc(o.color)}"></span>${esc(o.name)}<small class="muted">${typeLabel(o)} · ${r2(o.w)}×${r2(o.d)}×${r2(o.h)} m</small></li>`).join('')
       || `<li class="muted empty">${t('Keine Objekte – aus der Palette oben in den Grundriss ziehen.')}</li>`;
     const first = document.querySelector('#objList li.sel');
     if (first) { const list = $('#objList'), top = first.offsetTop - list.offsetTop; if (top < list.scrollTop || top > list.scrollTop + list.clientHeight - 20) list.scrollTop = top - 40; }
@@ -53,6 +59,16 @@ export function mountVenue(ctx) {
       box.innerHTML = `<p class="objsum">${t('<b>{n} Objekte</b> ausgewählt – im Grundriss gemeinsam ziehen', { n: list.length })}</p>
         <div class="grid2"><label>${t('Farbe für alle')} <input data-all="color" type="color" value="${esc(list[0].color)}"></label>
         <label>${t('Höhe für alle (m)')} <input data-all="h" type="number" step="0.1" min="0.05" value="${r2(list[0].h)}"></label></div>${actions}`;
+    } else if (list[0].type === 'model') {
+      // LightDeck Console: eigenes 3D-Modell – Größe über Maßstab oder Höhe, Drehung in Grad
+      const o = list[0], mesh = (ctx.venue().meshes || []).find((m) => m.id === o.mesh);
+      const num = (k, l, step = 0.1, val = r2(o[k])) => `<label>${l} <input data-o="${k}" type="number" step="${step}" value="${val}"></label>`;
+      box.innerHTML = `<div class="grid2">
+        <label class="span2">${t('Name')} <input data-o="name" value="${esc(o.name)}"></label>
+        ${num('x', t('X (m, Mitte 0)'))}${num('z', t('Abstand Stirnwand Z (m)'))}${num('y', t('Unterkante Y (m)'))}<label>${t('Farbe')} <input data-o="color" type="color" value="${esc(o.color)}"></label>
+        ${num('scale', t('Maßstab (1 = größte Kante 2 m)'), 0.05, Math.round((+o.scale || 1) * 1000) / 1000)}${num('mh', t('Höhe (m)'), 0.05, r2(o.h))}
+        ${num('rot', t('Drehung (°)'), 5, Math.round(+o.rot || 0))}<p class="muted small" data-msize>${esc(modelInfo(o, mesh))}</p></div>
+        <div class="row"><button type="button" data-act="tilt" title="${t('Für Modelle, die liegen statt stehen (Export mit Z nach oben)')}">${t('↻ Kippen (Z-oben ↔ Y-oben)')}</button></div>${actions}`;
     } else {
       const o = list[0];
       const num = (k, l, step = 0.1) => `<label>${l} <input data-o="${k}" type="number" step="${step}" value="${r2(o[k])}"></label>`;
@@ -69,16 +85,37 @@ export function mountVenue(ctx) {
       el.oninput = () => {
         if (!marked) { ed.checkpoint(); marked = true; }
         if (el.dataset.all) {
-          for (const o of list) o[el.dataset.all] = el.type === 'number' ? Math.max(0.05, parseFloat(el.value) || 0.05) : el.value;
+          for (const o of list) {
+            if (o.type === 'model' && el.dataset.all === 'h') continue;   // Modelle: Höhe kommt aus dem Maßstab
+            o[el.dataset.all] = el.type === 'number' ? Math.max(0.05, parseFloat(el.value) || 0.05) : el.value;
+          }
         } else {
           const o = list[0], k = el.dataset.o;
-          if (el.type === 'number') { if (el.value === '') return; o[k] = parseFloat(el.value); } else o[k] = el.value;
+          if (o.type === 'model' && ['scale', 'mh', 'rot'].includes(k)) {
+            const n = parseFloat(el.value); if (!Number.isFinite(n)) return;
+            const mesh = (ctx.venue().meshes || []).find((m) => m.id === o.mesh);
+            if (k === 'scale') o.scale = Math.max(0.01, Math.min(100, n));
+            else if (k === 'mh') { if (n <= 0 || !mesh?.size?.[1]) return; o.scale = Math.max(0.01, Math.min(100, n / mesh.size[1])); }
+            else o.rot = ((n % 360) + 360) % 360;
+            ed.refit(o);
+            const other = box.querySelector(k === 'mh' ? '[data-o="scale"]' : '[data-o="mh"]');
+            if (other && k !== 'rot') other.value = k === 'mh' ? Math.round(o.scale * 1000) / 1000 : r2(o.h);
+            const info = box.querySelector('[data-msize]'); if (info) info.textContent = modelInfo(o, mesh);
+          } else if (el.type === 'number') { if (el.value === '') return; o[k] = parseFloat(el.value); } else o[k] = el.value;
         }
         ctx.save(); renderListOnly();
         $('#objUndo').disabled = !ed.undoStack.length;
       };
     });
     box.querySelector('[data-act="rotate"]').onclick = () => ed.rotate();
+    const tiltBtn = box.querySelector('[data-act="tilt"]');
+    if (tiltBtn) tiltBtn.onclick = () => {
+      const o = list[0], v = ctx.venue(), i = (v.meshes || []).findIndex((m) => m.id === o.mesh);
+      if (i < 0) return;
+      v.meshes[i] = tiltMesh(v.meshes[i]);
+      for (const p of v.objects) if (p.type === 'model' && p.mesh === o.mesh) { ed.refit(p); p.y = supportTop(v, p); }
+      ctx.save(); renderEditor(); renderListOnly();
+    };
     box.querySelector('[data-act="dup"]').onclick = () => ed.duplicate();
     box.querySelector('[data-act="del"]').onclick = () => ed.remove();
   }
@@ -86,7 +123,7 @@ export function mountVenue(ctx) {
     const v = ctx.venue();
     for (const li of document.querySelectorAll('#objList li[data-id]')) {
       const o = v.objects.find((x) => x.id === li.dataset.id);
-      if (o) li.querySelector('small').textContent = `${OBJECT_TYPES[o.type]?.label || ''} · ${r2(o.w)}×${r2(o.d)}×${r2(o.h)} m`;
+      if (o) li.querySelector('small').textContent = `${typeLabel(o)} · ${r2(o.w)}×${r2(o.d)}×${r2(o.h)} m`;
     }
   }
 
@@ -131,6 +168,54 @@ export function mountVenue(ctx) {
     if (e.shiftKey || e.ctrlKey || e.metaKey) ed.toggle(li.dataset.id); else ed.select([li.dataset.id]);
   });
   $('#objTypes').addEventListener('click', (e) => { const b = e.target.closest('[data-seltype]'); if (b) ed.selectAll(b.dataset.seltype); });
+  // ---------------------------------------------------------------- LightDeck Console: eigene 3D-Modelle (.obj)
+  function modelInfo(o, mesh) {
+    return t('{w} × {d} × {h} m · {n} Dreiecke', { w: r2(o.w), d: r2(o.d), h: r2(o.h), n: mesh?.t ?? '?' });
+  }
+  /** Modelle im Raum: antippen = noch einmal einsetzen (nicht mehr benutzte fallen beim Speichern weg) */
+  function renderMeshLib() {
+    const el = $('#meshLib'); if (!el) return;
+    const v = ctx.venue(), meshes = v.meshes || [];
+    el.innerHTML = meshes.length ? `<span class="lbl">${t('Eigene Modelle:')}</span>` + meshes.map((m) => {
+      const n = v.objects.filter((o) => o.type === 'model' && o.mesh === m.id).length;
+      return `<button type="button" data-mesh="${esc(m.id)}" title="${t('Noch einmal einsetzen')}">＋ ${esc(m.name || MODEL_TYPE.label)} <small>${n ? '×' + n : t('(nicht benutzt)')}</small></button>`;
+    }).join('') : '';
+  }
+  async function importMeshFile(file) {
+    if (!file) return;
+    if (!/\.obj$/i.test(file.name)) { ctx.toast(t('Bitte eine Wavefront-Datei (.obj) wählen.'), 'bad'); return; }
+    if (file.size > MAX_BYTES) { ctx.toast(t('Die Datei ist zu groß (höchstens {mb} MB).', { mb: MAX_BYTES / 1024 / 1024 }), 'bad'); return; }
+    const v = ctx.venue();
+    let res;
+    try {
+      const name = file.name.replace(/\.obj$/i, '').slice(0, 60);
+      res = meshFromObj(await file.text(), { zUp: $('#meshZup')?.checked, name });
+    } catch (e) { ctx.toast(t('3D-Modell nicht eingelesen: {error}', { error: e.message }), 'bad'); return; }
+    const total = (v.meshes || []).reduce((a, m) => a + m.v.length + m.f.length, 0) + res.mesh.v.length + res.mesh.f.length;
+    if (total > MAX_MESH_TOTAL) { ctx.toast(t('Zu viele oder zu große 3D-Modelle im Raum – bitte erst ein anderes entfernen.'), 'bad'); return; }
+    (v.meshes ||= []).push(res.mesh);
+    ed.addModel(res.mesh.id, 0, Math.min(v.depth / 2, 6));
+    ctx.toast(res.from > res.mesh.t ? t('3D-Modell „{name}“ eingefügt, vereinfacht von {from} auf {n} Dreiecke (höchstens {max}).', { name: res.mesh.name, from: res.from, n: res.mesh.t, max: MAX_TRIS })
+      : t('3D-Modell „{name}“ eingefügt: {n} Dreiecke. Größe unter „Maßstab“ oder „Höhe“ anpassen.', { name: res.mesh.name, n: res.mesh.t }));
+  }
+  $('#meshAdd')?.addEventListener('click', () => $('#meshFile').click());
+  $('#meshFile')?.addEventListener('change', (e) => { const f = e.target.files?.[0]; e.target.value = ''; importMeshFile(f); });
+  $('#meshLib')?.addEventListener('click', (e) => {
+    const b = e.target.closest('button[data-mesh]'); if (!b) return;
+    ed.addModel(b.dataset.mesh, 0, Math.min(ctx.venue().depth / 2, 6));
+  });
+  // .obj in den Bereich „Möbel & Raum“ oder auf den Grundriss/die 3D-Ansicht ziehen
+  const hasFile = (e) => [...(e.dataTransfer?.types || [])].includes('Files');
+  for (const el of [$('#roomRoom'), $('#stage')]) {
+    if (!el) continue;
+    el.addEventListener('dragover', (e) => { if (ed.active && hasFile(e)) { e.preventDefault(); e.dataTransfer.dropEffect = 'copy'; } });
+    el.addEventListener('drop', (e) => {
+      if (!ed.active || !hasFile(e)) return;
+      const f = [...e.dataTransfer.files].find((x) => /\.obj$/i.test(x.name));
+      e.preventDefault();
+      if (f) importMeshFile(f); else ctx.toast(t('Bitte eine Wavefront-Datei (.obj) wählen.'), 'bad');
+    });
+  }
   $('#objUndo').onclick = () => ed.undo();
   $('#objRedo').onclick = () => ed.redo();
 

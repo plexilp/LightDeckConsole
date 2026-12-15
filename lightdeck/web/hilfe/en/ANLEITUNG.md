@@ -238,6 +238,21 @@ Room, furniture and fixture positions for the room view.
 - **⌂ As start viewpoint** (3D): saves the current viewpoint – the 3D view starts with it when opening or
   reloading, on all devices. Under “Viewpoint …”, “⌂ Start viewpoint” jumps back to it at any time.
 
+### Own 3D models (altar, organ, pulpit, truss, stage set …)
+
+Tab “Furniture & room” › **“＋ Own 3D model …”** and choose a **Wavefront file (.obj)** – or drag the file onto the floor plan.
+Blender, SketchUp and many model websites export such files.
+- The model then stands on the floor (or the platform below it), in the middle of the room, **longest edge 2 m**. Set the right size
+  with **Scale** or **Height (m)**; **Rotation (°)** is free, <kbd>R</kbd> rotates by 90°. Colour, name, moving, duplicating and
+  deleting work like for other furniture. Light falls on the real shape of the model and is blocked by it.
+- **Is the model lying on its side?** Many exports use “Z up”: tick “Z points up” beforehand or press “↻ Tip over” afterwards
+  (press again = back).
+- Limits: file at most **3 MB**, at most **5000 triangles** – more are simplified automatically (coarser) when importing;
+  if that is not possible, reduce it in your 3D program first (Blender: “Decimate”). Only the shape (v/f) is read, no textures
+  or material colours.
+- A model can be placed several times: button with its name under “Own models”. It is stored compactly in the project
+  (rounded to millimetres); if it is no longer used anywhere, it is dropped when saving.
+
 ## Voice and dictation
 
 **Voice commands only work in German.** LightDeck understands German commands only, even when the interface is in English – so the

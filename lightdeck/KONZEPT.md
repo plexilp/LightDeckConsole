@@ -535,9 +535,9 @@ Abgleich mit dem Original (Recherche 14.12.), vom User ausgewählt. Reihenfolge 
 | B | Programme (Capabilities) im Gerätetyp pflegen | erledigt |
 | B | Abmessungen/Abstrahlwinkel im Gerätetyp → 3D | erledigt |
 | C | Projekt zusammenführen (Funktionen/Lampen aus anderer Datei) | erledigt |
-| C | Eigene 3D-Modelle im Raum | offen |
+| C | Eigene 3D-Modelle im Raum | erledigt (.obj, max. 5000 Dreiecke) |
 | C | Menü aufräumen (erst Vorschlag mit Bild) | erledigt |
-| C | Sprachen Niederländisch, Französisch, Spanisch, Polnisch | Niederländisch erledigt, die anderen folgen |
+| C | Sprachen Niederländisch, Französisch, Spanisch, Polnisch | nl, fr, es erledigt; pl folgt |
 
 ## 11. Tests
 

@@ -2,7 +2,8 @@
 // aus der Palette hineinziehen, Raumgröße an den Wänden ziehen, Rückgängig/Wiederholen.
 // Aktiv, solange der Tab „Raum“ offen ist (app.js setzt editor.active). Die Bühnenansicht (stage.js) reicht im Grundriss
 // Zeichnen und Maus/Touch hierher weiter; die Seitenleiste (venueui.js) zeigt dieselbe Auswahl.
-import { OBJECT_TYPES, createObject, supportTop, isStanding, snap, rotate90 } from './venue.js';
+import { OBJECT_TYPES, createObject, supportTop, isStanding, snap, rotate90, meshOf } from './venue.js';
+import { fitModel } from './mesh.js';
 import { t } from '../js/i18n.js';
 
 const GRID = 0.1;          // Raster beim Ziehen (m); Alt = ohne Raster
@@ -42,6 +43,7 @@ export class RoomEditor {
   restore(s) {
     const d = JSON.parse(s), v = this.venue();
     v.objects = d.objects; v.width = d.width; v.depth = d.depth;
+    for (const o of v.objects) if (o.type === 'model') this.refit(o);   // LightDeck Console: Modell kann inzwischen gekippt sein
     for (const id of [...this.sel]) if (!v.objects.some((o) => o.id === id)) this.sel.delete(id);
     this.changed();
   }
@@ -60,6 +62,21 @@ export class RoomEditor {
     this.select([o.id]); this.changed();
     return o;
   }
+  /** LightDeck Console: eigenes 3D-Modell (venue.meshes) an die Stelle x/z setzen */
+  addModel(meshId, x, z, opts = {}) {
+    const v = this.venue(), mesh = v.meshes?.find((m) => m.id === meshId);
+    if (!mesh) return null;
+    this.checkpoint();
+    const o = createObject('model', { ...(mesh.name ? { name: mesh.name } : {}), mesh: meshId, x: snap(x), z: snap(z), ...opts });
+    fitModel(o, mesh);
+    clampInRoom(v, o);
+    o.y = supportTop(v, o);
+    v.objects.push(o);
+    this.select([o.id]); this.changed();
+    return o;
+  }
+  /** LightDeck Console: Maßstab oder Drehung eines Modells geändert → Außenmaße neu */
+  refit(o) { const m = meshOf(this.venue(), o); if (m) fitModel(o, m); }
   remove() {
     if (!this.sel.size) return;
     this.checkpoint();
@@ -180,7 +197,7 @@ export class RoomEditor {
   handles(view) {
     const v = this.venue(), out = [];
     const list = this.selected();
-    if (list.length === 1) {
+    if (list.length === 1 && list[0].type !== 'model') {   // Modelle: Größe über den Maßstab
       const o = list[0];
       for (const [sx, sz] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) {
         const [x, y] = view.pp(o.x + sx * o.w / 2, o.z + sz * o.d / 2);

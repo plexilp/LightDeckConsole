@@ -7,7 +7,7 @@
 //   { venue: {…}, fixtures: { "<QLC+-Geräte-ID>": { x, y, z, mount, aimPan, … } } }
 // IDs werden stabil aus den QLC+-IDs gebildet ("fx<ID>", "fn<ID>", "gr<ID>"), damit Layouts sie dauerhaft referenzieren können.
 import { importQxw } from '../sim/qxwimport.js';
-import { normalizeVenue } from '../sim/venue.js';
+import { normalizeVenue, venueForSave } from '../sim/venue.js';
 import { normalizeGroups } from '../sim/groups.js';
 import { normalizeFixture } from '../sim/fixtures.js';
 
@@ -125,5 +125,5 @@ export function simulatorExtra(show) {
     if (Array.isArray(o.channels)) o.channels = o.channels.map(({ caps, ...c }) => c);   // Fähigkeiten nicht ins Projekt
     fixtures[String(qlcId)] = o;
   }
-  return { venue: show.venue, fixtures };
+  return { venue: venueForSave(show.venue), fixtures };   // nicht mehr benutzte 3D-Modelle nicht mitspeichern
 }
