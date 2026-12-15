@@ -203,11 +203,14 @@ LdcApi::SongCursor LdcApi::songCursor()
     if (c.song.isEmpty())
     {
         for (const SongInfo &s : songs)
-            if (s.chaser != nullptr && s.chaser->isRunning() && (c.song.isEmpty() || s.id() == m_songCurrent))
+            if (s.chaser != nullptr && (s.chaser->isRunning() || !s.chaser->stopped()) && (c.song.isEmpty() || s.id() == m_songCurrent))
             {
+                // gerade gestartet, aber von QLC+ noch nicht übernommen (nächster Takt): der vorgemerkte Start-Schritt
                 c.song = s.id();
                 c.running = true;
-                c.index = s.chaser->currentStepIndex();
+                if (s.chaser->isRunning())
+                    m_songPending.remove(s.chaser->id());
+                c.index = s.chaser->isRunning() ? s.chaser->currentStepIndex() : m_songPending.value(s.chaser->id(), 0);
             }
     }
     if (c.song.isEmpty() && songById(songs, m_songCurrent) != nullptr)
@@ -309,8 +312,12 @@ QJsonValue LdcApi::dispatchSongs(const QString &method, const QJsonObject &param
                 if (service->stepAt(i)->fid == ch->id())
                     serviceStep = i;
         }
-        if (cur.song == s.id() && cur.running && ch->isRunning())
+        if (cur.song == s.id() && cur.running && (ch->isRunning() || !ch->stopped()))
+        {
             ch->setAction(stepAction(index));   // läuft schon (allein oder im Gottesdienst): nur der Teil
+            if (!ch->isRunning())
+                m_songPending.insert(ch->id(), index);
+        }
         else if (service != nullptr && serviceStep >= 0)
         {
             // steht der Ablauf noch, gilt der Schritt als Start-Schritt, sobald der Gottesdienst-Ablauf ihn startet
@@ -329,7 +336,10 @@ QJsonValue LdcApi::dispatchSongs(const QString &method, const QJsonObject &param
                     o.chaser->stop(FunctionParent::master());
             ch->setAction(stepAction(index));
             if (!ch->isRunning())
+            {
+                m_songPending.insert(ch->id(), index);
                 ch->start(m_doc->masterTimer(), FunctionParent::master());
+            }
             cur.service = Function::invalidId();
         }
         m_songCurrent = s.id();

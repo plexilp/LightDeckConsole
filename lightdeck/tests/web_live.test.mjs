@@ -1278,6 +1278,7 @@ await step('Lied-Ansicht (Ablauf › Lied): Teil antippen, Weiter, am Ende stehe
       { id: 'wB', title: 'Web-Lied B', base: sc[1], chaser: b, parts: [{ id: 'v', kind: 'verse', name: 'Strophe', scene: sc[1] }, { id: 'e', kind: 'ending', name: 'Schluss', scene: sc[2] }], order: ['v', 'e'] }] });
     return { a, b };
   });
+  try {
   await page.click('#areas button[data-area="cue"]');
   await clickNow('#cueMode button[data-mode="song"]');
   await page.waitForFunction(() => !document.querySelector('#songView').hidden && document.querySelector('#cueList').offsetParent === null, { timeout: T(3000) });
@@ -1327,7 +1328,8 @@ await step('Lied-Ansicht (Ablauf › Lied): Teil antippen, Weiter, am Ende stehe
   await page.waitForFunction(() => document.querySelector('.widget[data-item="wSong"] .svtile.cur')?.dataset.svgo === '0', { timeout: T(5000) });
   await clickRetry('.widget[data-item="wSong"] [data-sv="next"]');
   await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 1), { timeout: T(5000), polling: 200 }, ids.b);
-  // aufräumen
+  } finally {
+  /* aufräumen – auch wenn ein Schritt fehlschlägt, damit die folgenden Tests die Liste sehen */
   await page.evaluate(async (ids) => {
     const api = window.ldc.api;
     await api.call('song.stop');
@@ -1337,9 +1339,10 @@ await step('Lied-Ansicht (Ablauf › Lied): Teil antippen, Weiter, am Ende stehe
     for (const id of [ids.a, ids.b]) await api.call('function.delete', { id });
     localStorage.removeItem('ldc.cue.mode');
   }, ids);
-  await page.click('#areas button[data-area="cue"]');
-  await clickNow('#cueMode button[data-mode="list"]');
-  await page.click('#areas button[data-area="play"]');
+  await page.click('#areas button[data-area="cue"]').catch(() => {});
+  await clickNow('#cueMode button[data-mode="list"]').catch(() => {});
+  await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
 });
 
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
