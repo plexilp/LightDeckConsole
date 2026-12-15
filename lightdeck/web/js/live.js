@@ -7,6 +7,7 @@ import { evaluate } from '../sim/fixtures.js';
 import { efxPoint } from '../sim/functions.js';
 import { DmxStore } from '../sim/sources.js';
 import { StageView } from '../sim/stage.js';
+import { mountLampSelect } from './lampselect.js';
 import { normalizeVenue } from '../sim/venue.js';
 import { resolveFixtures } from '../sim/groups.js';
 import { parseCommands, describe } from '../sim/voice.js';
@@ -1609,7 +1610,8 @@ window.ldcWake = { get held() { return !!wakeLock; }, idleMs: WAKE_IDLE_MS };
 const phone = () => matchMedia('(max-width: 640px)').matches;
 // Einrichten auf schmaleren Bildschirmen (Tablet hochkant): Bühne standardmäßig aus – sonst bleibt für Editoren kaum Platz
 const setupNarrow = () => st.area === 'setup' && !phone() && matchMedia('(max-width: 1099px)').matches;
-const stageOn = () => (st.area === 'room' ? true : phone() ? st.prefs.stagePhone === true : setupNarrow() ? st.prefs.stageSetup === true : st.prefs.stage);
+// Auswahl im Raumbild (lampselect.js, Szenen-Editor): Raumbild immer zeigen, ohne die gemerkte Einstellung zu ändern
+const stageOn = () => (st.area === 'room' || (st.area === 'setup' && document.body.classList.contains('lampselecting')) ? true : phone() ? st.prefs.stagePhone === true : setupNarrow() ? st.prefs.stageSetup === true : st.prefs.stage);
 function toggleStage() {
   if (st.area === 'room') return;
   if (phone()) st.prefs.stagePhone = !stageOn(); else if (setupNarrow()) st.prefs.stageSetup = !stageOn(); else st.prefs.stage = !st.prefs.stage;
@@ -1669,6 +1671,10 @@ $('#tStage').onclick = toggleStage;
 
 // ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live
 const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => askLogin(), canOperate: () => canOperate(), canSetup: () => canSetup(), releaseAll: () => releaseAll(), stopAll: () => stopAll(), ensureStage: () => { if (!stageOn()) toggleStage(); } };
+// Lampen im Raumbild auswählen (Szenen-Editor …): gemeinsamer Auswahl-Zustand, Chips im Raumbild, Leiste unten
+ctx.getStage = () => stage;
+ctx.applyStage = () => applyStage();
+ctx.lampSelect = mountLampSelect(ctx);
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),
@@ -1742,6 +1748,7 @@ function showArea(area) {
   $('#areaSetup').hidden = area !== 'setup'; $('#areaRoom').hidden = area !== 'room';
   document.body.classList.remove('area-play', 'area-cue', 'area-live', 'area-setup', 'area-room'); document.body.classList.add('area-' + area);
   if (area !== 'play' && stageModeBefore) { stage.mode = stageModeBefore; stageModeBefore = null; }   // Ansicht des Raumbild-Elements zurück, bevor der Bereich Raum seine Knöpfe setzt
+  if (area !== 'setup') ctx.lampSelect.deactivate();   // Auswahl im Raumbild (Szenen-Editor) endet, bevor ein anderer Bereich das Raumbild einstellt
   roomArea.show(area === 'room');
   stage.opts.labels = area === 'room'; stage.opts.grid = area === 'room';
   if (area === 'setup') { setupArea.show(); firstSteps.card(); } else setupArea.hide?.();
@@ -1979,7 +1986,7 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(st.area);
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage, alerts, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

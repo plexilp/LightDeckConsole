@@ -539,5 +539,22 @@
  "＋ starten": "＋ start",
  "＋ stoppen": "＋ stop",
  "＋ warten": "＋ wait",
- "＋ warten bis fertig": "＋ wait until finished"
+ "＋ warten bis fertig": "＋ wait until finished",
+ "1 gewählt": "1 selected",
+ "Alle Lampen derselben Art wie die gewählten": "All lamps of the same type as the selected ones",
+ "Auswahl aufheben": "Clear selection",
+ "Auswahl im Raumbild": "Selection in the room view",
+ "Erst eine Lampe antippen – dann wählt „gleiche Lampenart“ alle dieser Art.": "Tap a lamp first – then “same lamp type” selects all of that type.",
+ "Farbe der gewählten Lampen": "Colour of the selected lamps",
+ "Helligkeit der gewählten Lampen": "Brightness of the selected lamps",
+ "Im Raum auswählen": "Select in the room",
+ "Lampen im Raumbild antippen": "Tap lamps in the room view",
+ "Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben": "Tap lamps in the room view (floor plan: drag a frame) and colour them together – nothing is moved",
+ "Palette auf die gewählten Lampen": "Palette on the selected lamps",
+ "Palette …": "Palette …",
+ "Schnellwahl": "Quick select",
+ "Welche Lampe?": "Which lamp?",
+ "alle diese": "all of these",
+ "gleiche Lampenart": "same lamp type",
+ "{n} gewählt": "{n} selected"
 }

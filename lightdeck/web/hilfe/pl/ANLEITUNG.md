@@ -165,6 +165,9 @@ liście urządzeń otwiera typ oprawy.
 - **„＋ Oprawy / grupy …”** otwiera listę z polami wyboru. Każda grupa to karta z kolorem, jasnością i ✕, jej oprawy rozwijają się w środku.
 - **Gradient** dla grupy: kolory (＋ dla kolejnych), tęcza, kierunek (lewo → prawo, góra → dół … lub wg adresu DMX) i jasność
   (jednakowa, jaśniejsza, ciemniejsza …); można zapisać jako **💾 Szablon**, „🌈 Zastosuj gradient”.
+- **👆 Wybierz w sali:** stuknij lampy na obrazie sali zamiast ich szukać (plan: przeciągnij ramkę; nakładające się lampy → mała lista),
+  przyciski wybierają wszystkie, żadne, odwróć, ten sam typ lampy lub grupę. Pasek na dole nadaje wybranym lampom kolor, jasność lub paletę
+  w tej scenie (brakujące zostaną dodane). Nic nie jest przesuwane; dwa palce przybliżają, na telefonie najpierw jest plan.
 - **👁 Podgląd na obrazie sali** pokazuje scenę bez zmiany sali. **🙈 Blind:** zmiany tylko się zapamiętują, później „Zastosuj”.
 - **⇄ Porównaj** zestawia dwie sceny obok siebie i testuje przejście.
 - **Foldery:** „📁 ＋ Folder” tworzy folder (np. „Adwent”), sceny przeciągasz na nagłówek folderu, aby je posortować

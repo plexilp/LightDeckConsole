@@ -539,5 +539,22 @@
  "＋ starten": "＋ starten",
  "＋ stoppen": "＋ stoppen",
  "＋ warten": "＋ wachten",
- "＋ warten bis fertig": "＋ wachten tot klaar"
+ "＋ warten bis fertig": "＋ wachten tot klaar",
+ "1 gewählt": "1 gekozen",
+ "Alle Lampen derselben Art wie die gewählten": "Alle lampen van hetzelfde type als de gekozen",
+ "Auswahl aufheben": "Selectie opheffen",
+ "Auswahl im Raumbild": "Selectie in het ruimtebeeld",
+ "Erst eine Lampe antippen – dann wählt „gleiche Lampenart“ alle dieser Art.": "Tik eerst een lamp aan – dan kiest „zelfde lamptype” alle lampen van dat type.",
+ "Farbe der gewählten Lampen": "Kleur van de gekozen lampen",
+ "Helligkeit der gewählten Lampen": "Helderheid van de gekozen lampen",
+ "Im Raum auswählen": "In de ruimte kiezen",
+ "Lampen im Raumbild antippen": "Tik lampen aan in het ruimtebeeld",
+ "Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben": "Tik lampen aan in het ruimtebeeld (plattegrond: kader trekken) en kleur ze samen – er wordt niets verschoven",
+ "Palette auf die gewählten Lampen": "Palet op de gekozen lampen",
+ "Palette …": "Palet …",
+ "Schnellwahl": "Snelkeuze",
+ "Welche Lampe?": "Welke lamp?",
+ "alle diese": "al deze",
+ "gleiche Lampenart": "zelfde lamptype",
+ "{n} gewählt": "{n} gekozen"
 }

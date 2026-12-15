@@ -168,6 +168,9 @@ Geräteliste öffnet den Typ einer Lampe.
   **„eigene Farbe“** und **↺** (wieder wie die Gruppe).
 - **Farbverlauf** je Gruppe: Farben (＋ für mehr), Regenbogen, Richtung (links → rechts, oben → unten … oder nach DMX-Adresse) und Helligkeit
   (gleich, heller, dunkler …); als **💾 Vorlage** speicherbar, „🌈 Verlauf anwenden“.
+- **👆 Im Raum auswählen:** Lampen im Raumbild antippen statt suchen (Grundriss: Rahmen ziehen; liegen Lampen übereinander, kommt eine kleine Liste),
+  Chips wählen alle, keine, umkehren, gleiche Lampenart oder eine Gruppe. Die Leiste unten gibt den gewählten Lampen Farbe, Helligkeit oder Palette
+  in dieser Szene (fehlende kommen dazu). Dabei wird nichts verschoben; zwei Finger zoomen, am Handy startet der Grundriss.
 - **👁 Vorschau im Raumbild** zeigt die Szene, ohne den Raum zu ändern. **🙈 Blind:** Änderungen nur vormerken, später „Übernehmen“.
 - **⇄ Vergleichen** stellt zwei Szenen nebeneinander und testet den Übergang.
 - **Ordner:** „📁 ＋ Ordner“ legt einen Ordner an (z. B. „Advent“), Szenen per **Ziehen** auf die Ordner-Überschrift einsortieren

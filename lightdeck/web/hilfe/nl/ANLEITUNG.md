@@ -165,6 +165,9 @@ apparatenlijst opent het type van een armatuur.
 - **“＋ Armaturen / groepen …”** opent een lijst met vinkjes. Elke groep is een kaart met kleur, helderheid en ✕, haar armaturen klappen erin uit.
 - **Kleurverloop** per groep: kleuren (＋ voor meer), regenboog, richting (links → rechts, boven → onder … of op DMX-adres) en helderheid
   (gelijk, helderder, donkerder …); op te slaan als **💾 Sjabloon**, “🌈 Verloop toepassen”.
+- **👆 In de ruimte kiezen:** lampen in het ruimtebeeld aantikken in plaats van zoeken (plattegrond: kader trekken; overlappende lampen → kleine lijst),
+  chips kiezen alle, geen, omkeren, zelfde lamptype of een groep. De balk onderaan geeft de gekozen lampen kleur, helderheid of een palet
+  in deze scène (ontbrekende komen erbij). Er wordt niets verschoven; twee vingers zoomen, op de telefoon start de plattegrond.
 - **👁 Voorbeeld in het ruimtebeeld** toont de scène zonder de ruimte te wijzigen. **🙈 Blind:** wijzigingen alleen voormerken, later “Toepassen”.
 - **⇄ Vergelijken** zet twee scènes naast elkaar en test de overgang.
 - **Mappen:** “📁 ＋ Map” maakt een map aan (bijv. “Advent”), sorteer scènes door ze te **slepen** naar de mapkop

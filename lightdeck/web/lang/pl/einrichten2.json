@@ -539,5 +539,22 @@
  "＋ starten": "＋ uruchom",
  "＋ stoppen": "＋ zatrzymaj",
  "＋ warten": "＋ czekaj",
- "＋ warten bis fertig": "＋ czekaj do końca"
+ "＋ warten bis fertig": "＋ czekaj do końca",
+ "1 gewählt": "1 wybrana",
+ "Alle Lampen derselben Art wie die gewählten": "Wszystkie lampy tego samego typu co wybrane",
+ "Auswahl aufheben": "Wyczyść wybór",
+ "Auswahl im Raumbild": "Wybór w widoku sali",
+ "Erst eine Lampe antippen – dann wählt „gleiche Lampenart“ alle dieser Art.": "Najpierw stuknij lampę – wtedy „ten sam typ lampy” wybierze wszystkie tego typu.",
+ "Farbe der gewählten Lampen": "Kolor wybranych lamp",
+ "Helligkeit der gewählten Lampen": "Jasność wybranych lamp",
+ "Im Raum auswählen": "Wybierz w sali",
+ "Lampen im Raumbild antippen": "Stuknij lampy w widoku sali",
+ "Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben": "Stuknij lampy w widoku sali (plan: przeciągnij ramkę) i pokoloruj je razem – nic nie zostanie przesunięte",
+ "Palette auf die gewählten Lampen": "Paleta na wybrane lampy",
+ "Palette …": "Paleta …",
+ "Schnellwahl": "Szybki wybór",
+ "Welche Lampe?": "Która lampa?",
+ "alle diese": "wszystkie te",
+ "gleiche Lampenart": "ten sam typ lampy",
+ "{n} gewählt": "Wybrano: {n}"
 }

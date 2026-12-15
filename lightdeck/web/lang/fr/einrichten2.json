@@ -539,5 +539,22 @@
  "＋ warten": "＋ attendre",
  "＋ warten bis fertig": "＋ attendre la fin",
  "📂 Datei auswählen …": "📂 Choisir un fichier …",
- "🗑 Löschen": "🗑 Supprimer"
+ "🗑 Löschen": "🗑 Supprimer",
+ "1 gewählt": "1 sélectionnée",
+ "Alle Lampen derselben Art wie die gewählten": "Toutes les lampes du même type que celles sélectionnées",
+ "Auswahl aufheben": "Annuler la sélection",
+ "Auswahl im Raumbild": "Sélection dans la vue de la salle",
+ "Erst eine Lampe antippen – dann wählt „gleiche Lampenart“ alle dieser Art.": "Touchez d’abord une lampe – « même type de lampe » sélectionne alors toutes celles de ce type.",
+ "Farbe der gewählten Lampen": "Couleur des lampes sélectionnées",
+ "Helligkeit der gewählten Lampen": "Luminosité des lampes sélectionnées",
+ "Im Raum auswählen": "Sélectionner dans la salle",
+ "Lampen im Raumbild antippen": "Touchez les lampes dans la vue de la salle",
+ "Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben": "Touchez les lampes dans la vue de la salle (plan : tracer un cadre) et colorez-les ensemble – rien n’est déplacé",
+ "Palette auf die gewählten Lampen": "Palette sur les lampes sélectionnées",
+ "Palette …": "Palette …",
+ "Schnellwahl": "Sélection rapide",
+ "Welche Lampe?": "Quelle lampe ?",
+ "alle diese": "toutes celles-ci",
+ "gleiche Lampenart": "même type de lampe",
+ "{n} gewählt": "{n} sélectionnées"
 }

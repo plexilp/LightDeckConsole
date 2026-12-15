@@ -539,5 +539,22 @@
  "＋ starten": "＋ iniciar",
  "＋ stoppen": "＋ detener",
  "＋ warten": "＋ esperar",
- "＋ warten bis fertig": "＋ esperar hasta que termine"
+ "＋ warten bis fertig": "＋ esperar hasta que termine",
+ "1 gewählt": "1 seleccionada",
+ "Alle Lampen derselben Art wie die gewählten": "Todas las lámparas del mismo tipo que las seleccionadas",
+ "Auswahl aufheben": "Quitar selección",
+ "Auswahl im Raumbild": "Selección en la vista de la sala",
+ "Erst eine Lampe antippen – dann wählt „gleiche Lampenart“ alle dieser Art.": "Toca primero una lámpara – después «mismo tipo de lámpara» selecciona todas las de ese tipo.",
+ "Farbe der gewählten Lampen": "Color de las lámparas seleccionadas",
+ "Helligkeit der gewählten Lampen": "Brillo de las lámparas seleccionadas",
+ "Im Raum auswählen": "Seleccionar en la sala",
+ "Lampen im Raumbild antippen": "Toca lámparas en la vista de la sala",
+ "Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben": "Toca lámparas en la vista de la sala (plano: arrastrar un marco) y colóralas juntas – no se mueve nada",
+ "Palette auf die gewählten Lampen": "Paleta en las lámparas seleccionadas",
+ "Palette …": "Paleta …",
+ "Schnellwahl": "Selección rápida",
+ "Welche Lampe?": "¿Qué lámpara?",
+ "alle diese": "todas estas",
+ "gleiche Lampenart": "mismo tipo de lámpara",
+ "{n} gewählt": "{n} seleccionadas"
 }

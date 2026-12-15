@@ -167,6 +167,9 @@ liste des appareils ouvre le type d’un projecteur.
 - **« ＋ Projecteurs / groupes … »** ouvre une liste à cocher. Chaque groupe est une carte avec couleur, luminosité et ✕, ses projecteurs s’y déplient.
 - **Dégradé de couleur** par groupe : couleurs (＋ pour plus), arc-en-ciel, direction (gauche → droite, haut → bas … ou selon l’adresse DMX) et luminosité
   (identique, plus clair, plus sombre …) ; enregistrable comme **💾 modèle**, « 🌈 Appliquer le dégradé ».
+- **👆 Sélectionner dans la salle :** toucher les lampes dans la vue de la salle au lieu de les chercher (plan : tracer un cadre ; lampes superposées → petite liste),
+  les puces choisissent toutes, aucune, inverser, même type de lampe ou un groupe. La barre du bas donne couleur, luminosité ou palette aux lampes choisies
+  dans cette scène (celles qui manquent sont ajoutées). Rien n’est déplacé ; deux doigts zooment, sur téléphone le plan s’affiche d’abord.
 - **👁 Aperçu dans la vue de la salle** montre la scène sans modifier la salle. **🙈 Aveugle :** mettre les modifications en attente, « Appliquer » plus tard.
 - **⇄ Comparer** met deux scènes côte à côte et teste la transition.
 - **Dossiers :** « 📁 ＋ Dossier » crée un dossier (p. ex. « Avent »), classez les scènes par **glisser** sur le titre du dossier

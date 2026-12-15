@@ -168,6 +168,9 @@ fixture list opens the type of a fixture.
   show **“own colour”** and **↺** (back to the group).
 - **Colour gradient** per group: colours (＋ for more), rainbow, direction (left → right, top → bottom … or by DMX address) and brightness
   (same, brighter, darker …); can be saved as a **💾 template**, “🌈 Apply gradient”.
+- **👆 Select in the room:** tap lamps in the room view instead of searching (floor plan: drag a frame; overlapping lamps show a small list),
+  chips select all, none, invert, same lamp type or a group. The bar at the bottom gives the selected lamps colour, brightness or a palette
+  in this scene (missing ones are added). Nothing is moved; two fingers zoom, on phones the floor plan comes first.
 - **👁 Preview in the room view** shows the scene without changing the room. **🙈 Blind:** only note changes, “Apply” them later.
 - **⇄ Compare** puts two scenes side by side and tests the transition.
 - **Folders:** “📁 ＋ Folder” creates a folder (e.g. “Advent”); sort scenes into it by **dragging** them onto the folder heading

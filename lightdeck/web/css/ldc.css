@@ -1603,3 +1603,47 @@ dialog.pmerge { width: min(680px, 96vw); }
 .subchip input[type=color] { width: 26px; height: 26px; border-radius: 50%; padding: 0; border: 1px solid #0006; }
 .ownbadge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(255,195,90,.15); color: #ffc35a; font-size: 11px; }
 .likegrp { margin-left: 4px; min-width: 30px; min-height: 28px; padding: 0 6px; }
+/* LightDeck Console: Lampen im Raumbild auswählen (lampselect.js, Szenen-Editor) – Chips im Bild, Leiste unten, Doppeltreffer-Liste */
+.lschips { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 6; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+  pointer-events: none; }
+.lschips[hidden] { display: none; }
+.lschips > button, .lschips .lsview { pointer-events: auto; flex-shrink: 0; }
+.lschips button { min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid #3a4356; background: rgba(16,18,24,.82); color: var(--text);
+  font-size: 12px; white-space: nowrap; }
+.lschips .lsview { display: inline-flex; margin-right: 4px; }
+.lschips .lsview button { border-radius: 0; } .lschips .lsview button:first-child { border-radius: 999px 0 0 999px; } .lschips .lsview button:last-child { border-radius: 0 999px 999px 0; margin-left: -1px; }
+.lschips .lsview button.on { background: #1e3a46; border-color: #3ee0ff; }
+.lsbar { flex-shrink: 0; display: flex; align-items: center; gap: 8px 12px; flex-wrap: wrap; padding: 8px 12px; border-radius: 14px;
+  background: #121821; border: 1px solid #2a5562; box-shadow: 0 -6px 18px rgba(0,0,0,.35); }
+.lsbar[hidden] { display: none; }
+.lsbar .lscount { color: #3ee0ff; min-width: 6em; }
+.lsbar.empty .lscount { color: var(--muted); font-weight: 400; }
+.lsbar label { display: inline-flex; align-items: center; gap: 6px; }
+.lsbar .lslvl { flex: 1 1 160px; min-width: 140px; }
+.lsbar .lslvl input { flex: 1; accent-color: #3ee0ff; }
+.lsbar .lslvl b { min-width: 3.2em; text-align: right; font-size: 13px; }
+.lsbar input[type=color] { width: 40px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: none; padding: 0 2px; cursor: pointer; }
+.lsbar select, .lsbar button { min-height: 38px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; }
+.lsbar select { max-width: 40%; }
+.lsbar #lsClear { margin-left: auto; min-width: 42px; }
+.lsbar [disabled] { opacity: .45; }
+.lschoose { position: fixed; z-index: 210; display: flex; flex-direction: column; gap: 4px; min-width: 180px; max-width: 80vw; max-height: 60vh; overflow: auto;
+  padding: 8px; border-radius: 12px; background: #151a24; border: 1px solid #2a5562; box-shadow: 0 12px 30px rgba(0,0,0,.6); }
+.lschoose[hidden] { display: none; }
+.lschoose button { text-align: left; min-height: 38px; padding: 0 10px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+.scfx.sel { border-color: #3ee0ff; box-shadow: inset 4px 0 0 #3ee0ff; background: #10202a; }
+body.lampselecting .scfx .scname { cursor: pointer; }
+.scgcard.hassel { border-color: #2a7f94; }
+.scgcard .scgtoggle[data-sel]:not([data-sel=""])::after { content: attr(data-sel); margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #1e3a46; color: #3ee0ff; font-size: 11px; }
+#scRoomPick.on { border-color: #3ee0ff; background: #1e3a46; }
+/* beim Auswählen braucht das Raumbild Platz (gezogene Höhe gilt weiter, steht im style) */
+body.lampselecting.area-setup .stagebox { height: 42vh; min-height: 200px; }
+/* Handy/Tablet hoch: Leiste kompakt in einer Zeile über den Bereichs-Knöpfen (Bild oben, Liste dazwischen scrollt) */
+@media (max-width: 640px) {
+  .lsbar { gap: 6px; padding: 6px 8px; border-radius: 12px; flex-wrap: nowrap; }
+  .lsbar .lscount { min-width: 0; font-size: 13px; white-space: nowrap; }
+  .lsbar .lslvl { min-width: 0; flex: 1 1 auto; }
+  .lsbar .lslvl b { display: none; }
+  .lsbar select { max-width: 30%; min-width: 0; }
+  body.lampselecting.area-setup .stagebox { height: 34vh; }
+}

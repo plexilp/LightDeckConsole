@@ -1,0 +1,193 @@
+// LightDeck Console – Lampen im Raumbild auswählen (Grundriss/3D) statt in Listen suchen.
+// Neue Datei für LightDeck Console (Apache-2.0). Konzept: lightdeck/docs/KONZEPT-LIEDER-AUSWAHL.md, Teil C.
+//
+// Gemeinsamer Auswahl-Zustand (IDs der Show-Lampen „fx<QLC-ID>“) für die ganze App, dazu
+//   - Schnellwahl-Chips im Raumbild (3D | Grundriss, alle, keine, umkehren, gleiche Lampenart, Gruppen),
+//   - Auswahl-Leiste unten: „n Lampen“ · 🎨 Farbe · ☀ Helligkeit · Palette · ✕,
+//   - kleine Liste, wenn mehrere Lampen fast an derselben Stelle liegen.
+// Wer die Auswahl nutzt (z. B. der Szenen-Editor), meldet sich mit activate(consumer) an:
+//   consumer = {
+//     onChange(ids: Set),                         Auswahl geändert (Liste markieren)
+//     apply({ kind: 'color'|'level'|'palette', hex, level, palette, input }),   Werte der Leiste auf die gewählten Lampen
+//     colorInfo(ids) → { hex, level, chans, extra },  Anfangswerte der Leiste und Regler der Farbauswahl (wie data-chans/data-extra)
+//     palettes() → [{ id, label }],
+//     visible() → boolean,                       nicht mehr sichtbar → Auswahl-Modus endet von selbst
+//   }
+// Im Auswahl-Modus wird im Raumbild nie etwas verschoben (das bleibt dem Bereich „Raum“).
+import { t, tn } from './i18n.js';
+
+const phone = () => matchMedia('(max-width: 640px)').matches;
+
+/**
+ * @param {{st, esc, getStage: () => import('../sim/stage.js').StageView}} ctx
+ */
+export function mountLampSelect(ctx) {
+  const { st, esc } = ctx;
+  const ids = new Set();
+  let consumer = null;
+  let modeBefore = null, insetBefore;
+
+  const lamps = () => (st.show?.fixtures || []);
+  const nameOf = (id) => lamps().find((f) => f.id === id)?.name || id;
+  /** Lampenart: Gerätedefinition + Modus, sonst Art und Kanalbelegung */
+  const kindOf = (f) => (f.qxf ? `${f.qxf.manufacturer}\n${f.qxf.model}\n${f.qxf.mode}` : `${f.type}\n${(f.channels || []).map((c) => c.role).join(',')}`);
+
+  // ---------------------------------------------------------------- Leiste unten
+  const bar = document.createElement('div');
+  bar.className = 'lsbar'; bar.id = 'lsBar'; bar.hidden = true;
+  bar.setAttribute('role', 'toolbar'); bar.setAttribute('aria-label', t('Auswahl im Raumbild'));
+  bar.innerHTML = `<b class="lscount" id="lsCount"></b>
+    <label class="lscol" title="${t('Farbe der gewählten Lampen')}">🎨 <input type="color" data-pop id="lsColor" value="#ffffff" aria-label="${t('Farbe der gewählten Lampen')}"></label>
+    <label class="lslvl" title="${t('Helligkeit der gewählten Lampen')}">☀ <input type="range" id="lsLevel" min="0" max="255" value="255" aria-label="${t('Helligkeit der gewählten Lampen')}"><b id="lsLevelVal">100 %</b></label>
+    <select id="lsPal" aria-label="${t('Palette auf die gewählten Lampen')}"></select>
+    <button type="button" id="lsClear" title="${t('Auswahl aufheben')}" aria-label="${t('Auswahl aufheben')}">✕</button>`;
+  const home = document.querySelector('main > .left') || document.body;
+  home.appendChild(bar);
+  const $b = (s) => bar.querySelector(s);
+
+  // ---------------------------------------------------------------- Chips im Raumbild
+  const chips = document.createElement('div');
+  chips.className = 'lschips'; chips.id = 'lsChips'; chips.hidden = true;
+  chips.setAttribute('aria-label', t('Schnellwahl'));
+  function renderChips() {
+    const stage = ctx.getStage?.();
+    const groups = (st.show?.groups || []).filter((g) => (g.fixtures || []).length);
+    chips.innerHTML = `<span class="lsview"><button type="button" data-lsview="3d" class="${stage?.mode === '3d' ? 'on' : ''}">3D</button><button type="button" data-lsview="plan" class="${stage?.mode === 'plan' ? 'on' : ''}">${t('Grundriss')}</button></span>
+      <button type="button" data-lsq="all">${t('alle')}</button><button type="button" data-lsq="none">${t('keine')}</button>
+      <button type="button" data-lsq="invert">${t('umkehren')}</button><button type="button" data-lsq="kind" title="${t('Alle Lampen derselben Art wie die gewählten')}">${t('gleiche Lampenart')}</button>
+      ${groups.map((g) => `<button type="button" data-lsg="${esc(g.id)}" translate="no">${esc(g.name)}</button>`).join('')}`;
+  }
+  chips.addEventListener('click', (e) => {
+    const v = e.target.closest('[data-lsview]');
+    if (v) { const s = ctx.getStage?.(); if (s) { s.mode = v.dataset.lsview; s.resize?.(); } renderChips(); return; }
+    const q = e.target.closest('[data-lsq]')?.dataset.lsq;
+    const all = lamps().map((f) => f.id);
+    if (q === 'all') setIds(all);
+    else if (q === 'none') setIds([]);
+    else if (q === 'invert') setIds(all.filter((id) => !ids.has(id)));
+    else if (q === 'kind') {
+      const kinds = new Set(lamps().filter((f) => ids.has(f.id)).map(kindOf));
+      if (!kinds.size) { ctx.banner?.(t('Erst eine Lampe antippen – dann wählt „gleiche Lampenart“ alle dieser Art.')); setTimeout(() => ctx.banner?.(''), 2500); return; }
+      setIds(lamps().filter((f) => kinds.has(kindOf(f))).map((f) => f.id));
+    }
+    const g = e.target.closest('[data-lsg]')?.dataset.lsg;
+    if (g !== undefined) {
+      const grp = (st.show?.groups || []).find((x) => String(x.id) === g); if (!grp) return;
+      // schon alle gewählt → Gruppe wieder abwählen, sonst dazu
+      const every = grp.fixtures.every((id) => ids.has(id));
+      setIds(every ? [...ids].filter((id) => !grp.fixtures.includes(id)) : [...ids, ...grp.fixtures]);
+    }
+  });
+
+  // ---------------------------------------------------------------- kleine Liste bei Doppeltreffern
+  const chooser = document.createElement('div');
+  chooser.className = 'lschoose'; chooser.hidden = true; chooser.setAttribute('role', 'menu');
+  document.body.appendChild(chooser);
+  function choose(list, x, y) {
+    chooser.innerHTML = `<small class="muted">${t('Welche Lampe?')}</small>${list.map((id) => `<button type="button" role="menuitemcheckbox" aria-checked="${ids.has(id)}" data-lsc="${esc(id)}" translate="no">${ids.has(id) ? '✓ ' : ''}${esc(nameOf(id))}</button>`).join('')}
+      <button type="button" data-lscall="${esc(list.join(' '))}">${t('alle diese')}</button>`;
+    chooser.hidden = false;
+    const r = chooser.getBoundingClientRect();
+    chooser.style.left = Math.max(6, Math.min(innerWidth - r.width - 6, x - r.width / 2)) + 'px';
+    chooser.style.top = Math.max(6, Math.min(innerHeight - r.height - 6, y + 14)) + 'px';
+  }
+  chooser.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-lsc]'); if (b) toggle(b.dataset.lsc);
+    const a = e.target.closest('[data-lscall]'); if (a) setIds([...ids, ...a.dataset.lscall.split(' ')]);
+    chooser.hidden = true;
+  });
+  addEventListener('pointerdown', (e) => { if (!chooser.hidden && !chooser.contains(e.target)) chooser.hidden = true; }, true);
+
+  // ---------------------------------------------------------------- Zustand
+  function changed() {
+    $b('#lsCount').textContent = ids.size ? tn(ids.size, '1 Lampe', '{n} Lampen') : t('Lampen im Raumbild antippen');
+    bar.classList.toggle('empty', !ids.size);
+    for (const el of bar.querySelectorAll('input, select')) el.disabled = !ids.size;
+    $b('#lsClear').hidden = !ids.size;
+    if (consumer && ids.size) {
+      const info = consumer.colorInfo?.(ids) || {};
+      const c = $b('#lsColor');
+      if (info.hex) c.value = info.hex;
+      c.dataset.chans = info.chans || 'r,g,b'; c.dataset.extra = info.extra || ''; delete c.dataset.extraMan;
+      if (info.level !== undefined) { $b('#lsLevel').value = info.level; $b('#lsLevelVal').textContent = Math.round(info.level / 2.55) + ' %'; }
+    }
+    consumer?.onChange?.(ids);
+  }
+  function setIds(list) { ids.clear(); for (const id of list) ids.add(id); changed(); }
+  function toggle(id) { if (ids.has(id)) ids.delete(id); else ids.add(id); changed(); }
+
+  bar.addEventListener('input', (e) => {
+    if (!consumer || !ids.size) return;
+    if (e.target.id === 'lsColor' && Number($b('#lsLevel').value) === 0) { $b('#lsLevel').value = 255; $b('#lsLevelVal').textContent = '100 %'; }   // Farbe wählen = sichtbar
+    if (e.target.id === 'lsColor') consumer.apply({ kind: 'color', hex: e.target.value, level: Number($b('#lsLevel').value), input: e.target });
+    if (e.target.id === 'lsLevel') {
+      $b('#lsLevelVal').textContent = Math.round(Number(e.target.value) / 2.55) + ' %';
+      consumer.apply({ kind: 'level', level: Number(e.target.value), hex: $b('#lsColor').value });
+    }
+  });
+  bar.addEventListener('change', (e) => {
+    if (e.target.id !== 'lsPal' || !e.target.value || !consumer || !ids.size) return;
+    consumer.apply({ kind: 'palette', palette: Number(e.target.value) });
+    e.target.value = '';
+  });
+  $b('#lsClear').addEventListener('click', () => setIds([]));
+
+  const stageSel = {
+    isSel: (id) => ids.has(id),
+    onSelect(list, how) {
+      if (how === 'add') { if (list.length) setIds([...ids, ...list]); }
+      else for (const id of list) toggle(id);
+    },
+    choose,
+  };
+
+  function activate(c) {
+    if (consumer && consumer !== c) deactivate();
+    const first = !consumer;
+    consumer = c;
+    const stage = ctx.getStage?.();
+    if (stage && first) {
+      stage.setSelectMode(stageSel);
+      // Handy: Grundriss (Lampen leichter zu treffen), 3D über den Umschalter
+      modeBefore = stage.mode;   // Ansicht beim Verlassen wiederherstellen (auch wenn hier umgeschaltet wurde)
+      if (phone()) stage.mode = 'plan';
+      insetBefore = stage.opts.bottomInset; stage.opts.bottomInset = 40;   // Platz für die Chips unten im Bild
+      const box = document.getElementById('stageBox');
+      if (box && chips.parentElement !== box) box.appendChild(chips);
+    }
+    const pal = consumer.palettes?.() || [];
+    $b('#lsPal').innerHTML = `<option value="">🎨 ${t('Palette …')}</option>${pal.map((p) => `<option value="${p.id}">${esc(p.label)}</option>`).join('')}`;
+    $b('#lsPal').hidden = !pal.length;
+    renderChips();
+    chips.hidden = false; bar.hidden = false;
+    document.body.classList.add('lampselecting');
+    if (first) ctx.applyStage?.();   // Raumbild einblenden (auch am Handy, wo es sonst aus ist)
+    changed();
+  }
+  function deactivate(c) {
+    if (!consumer || (c && c !== consumer)) return;
+    consumer = null;
+    const stage = ctx.getStage?.();
+    if (stage) {
+      stage.setSelectMode(null);
+      if (modeBefore) { stage.mode = modeBefore; modeBefore = null; stage.resize?.(); }
+      stage.opts.bottomInset = insetBefore;
+    }
+    chips.hidden = true; bar.hidden = true; chooser.hidden = true;
+    document.body.classList.remove('lampselecting');
+    ctx.applyStage?.();
+  }
+  // nicht mehr sichtbar (anderer Bereich, anderer Unterbereich) → Raumbild wieder normal
+  setInterval(() => { if (consumer?.visible && !consumer.visible()) deactivate(); }, 300);
+
+  return {
+    get ids() { return ids; },
+    isActive: (c) => !!consumer && (!c || c === consumer),
+    activate, deactivate,
+    set: setIds, toggle,
+    clear: () => setIds([]),
+    has: (id) => ids.has(id),
+    /** Werte der Leiste neu holen (z. B. nachdem der Editor neu gezeichnet hat) */
+    refresh: () => { if (consumer) changed(); },
+  };
+}

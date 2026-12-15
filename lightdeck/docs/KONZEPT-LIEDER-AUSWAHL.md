@@ -134,3 +134,8 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
 - **Lied-Bibliothek**: Lieder einmal pflegen, der Planer nimmt sie für jeden Gottesdienst.
 - „Weiter“ am Liedende: **anhalten**; „nächstes Lied ▶“ wechselt bewusst.
 - Reihenfolge: **B → C → A**.
+
+## Stand
+- **B** erledigt (2026-12-15): selbst gewählte Gruppen markiert, „über …“, Teile anders färben, „eigene Farbe“ ↺.
+- **C** erledigt für den Szenen-Editor (2026-12-15): `js/lampselect.js`, Auswahl-Modus in `sim/stage.js`, Auswahl-Leiste.
+  Offen: „Kanäle …“ in der Leiste, Anbindung Sequenz-Schritt/Schnellzugriff/„Gruppe aus Auswahl“, Raumbild links auf Tablet quer.

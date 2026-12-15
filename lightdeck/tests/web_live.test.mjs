@@ -1101,6 +1101,70 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Szenen-Editor: Lampen im Raumbild auswählen (Grundriss antippen, Rahmen), Leiste färbt sie in der Szene, nichts verschoben', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Raumwahl-Test' }));
+  await subnav('scenes');
+  await page.waitForFunction((i) => document.querySelector(`#scList button[data-id="${i}"]`), { timeout: T(8000) }, sc.id);
+  await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Raumwahl-Test', { timeout: T(5000) });
+  await clickNow('#scRoomPick');
+  await page.waitForFunction(() => !document.querySelector('#lsBar').hidden && window.ldc.stage.selectMode && !document.querySelector('#stageBox').hidden, { timeout: T(3000) });
+  await clickNow('#lsChips [data-lsview="plan"]');
+  await page.waitForFunction(() => window.ldc.stage.mode === 'plan', { timeout: T(2000) });
+  await sleep(300);   // neu gezeichnet → Trefferliste des Grundrisses
+  // zwei Farb-Lampen, die im Grundriss frei liegen (keine andere Lampe in der Nähe) und nicht unter den Chips
+  const findFree = () => page.evaluate(() => {
+    const s = window.ldc.stage, cr = s.canvas.getBoundingClientRect();
+    const rgb = new Set(window.ldc.st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'blue')).map((f) => f.id));
+    const free = s.hits.filter((h) => rgb.has(h.id) && s.hits.every((o) => o === h || Math.hypot(o.x - h.x, o.y - h.y) > 26))
+      .map((h) => ({ id: h.id, qid: window.ldc.st.show.fixtures.find((f) => f.id === h.id).qlcId, ...s.screenOf(h.id) }))
+      .filter((p) => p.x > cr.left + 20 && p.x < cr.right - 20 && p.y > cr.top + 20 && p.y < cr.bottom - 50);
+    return { free: free.slice(0, 2), cx: cr.left + cr.width / 2, cy: cr.top + cr.height / 2 };
+  });
+  let { free: pick, cx, cy } = await findFree();
+  for (let i = 0; i < 4 && pick.length < 2; i++) {   // zu eng beieinander: wie mit dem Mausrad heranzoomen
+    await page.mouse.move(cx, cy); await page.mouse.wheel({ deltaY: -250 }); await sleep(300);
+    ({ free: pick } = await findFree());
+  }
+  assert.strictEqual(pick.length, 2, 'zwei frei liegende Farb-Lampen im Grundriss');
+  const before = await page.evaluate(() => JSON.stringify(window.ldc.st.show.fixtures.map((f) => [f.id, f.x, f.y, f.z, f.target || null])));
+  // die erste Lampe ist schon in der Szene (Zeile in der Liste), die zweite kommt über die Leiste dazu
+  await addToScene({ fixtures: [pick[0].qid] });
+  await page.waitForSelector(`#scEdit .scfx[data-fx="${pick[0].qid}"]`, { timeout: T(5000) });
+  for (const p of pick) await page.mouse.click(p.x, p.y);
+  await page.waitForFunction((a) => a.every((id) => window.ldc.lampSelect.has(id)) && window.ldc.lampSelect.ids.size === 2, { timeout: T(3000) }, pick.map((p) => p.id));
+  assert.match(await page.$eval('#lsCount', (e) => e.textContent), /2/, 'Leiste: 2 Lampen');
+  assert.ok(await page.$eval(`#scEdit .scfx[data-fx="${pick[0].qid}"]`, (e) => e.classList.contains('sel')), 'Lampe in der Liste markiert');
+  // Farbe über die Leiste: beide Lampen grün in der Szene (die zweite neu dazu)
+  await setVal('#lsColor', '#00ff00');
+  await page.waitForFunction(async (i, ps) => {
+    const scn = await window.ldc.api.call('scene.get', { id: i });
+    return ps.every((p) => {
+      const f = window.ldc.st.show.fixtures.find((x) => x.id === p.id), ch = (role) => f.channels.findIndex((c) => c.role === role);
+      const v = (role) => scn.values.find((x) => x.fixture === p.qid && x.channel === ch(role))?.value;
+      return v('green') > 0 && !v('red');
+    });
+  }, { timeout: T(5000), polling: 300 }, sc.id, pick);
+  await page.waitForFunction((q) => document.querySelector(`#scEdit .scfx[data-fx="${q}"]`)?.classList.contains('sel'), { timeout: T(5000) }, pick[1].qid);
+  // Antippen in der Liste (Name) wählt ab, ✕ hebt alles auf
+  await page.$eval(`#scEdit .scfx[data-fx="${pick[1].qid}"] .scname b`, (e) => e.click());
+  await page.waitForFunction((id) => !window.ldc.lampSelect.has(id) && window.ldc.lampSelect.ids.size === 1, { timeout: T(2000) }, pick[1].id);
+  await clickNow('#lsClear');
+  await page.waitForFunction(() => window.ldc.lampSelect.ids.size === 0 && !document.querySelector('#scEdit .scfx.sel'), { timeout: T(2000) });
+  // Rahmen ziehen im Grundriss wählt beide (und evtl. Lampen dazwischen)
+  const [ax, bx] = [Math.min(pick[0].x, pick[1].x) - 12, Math.max(pick[0].x, pick[1].x) + 12], [ay, by] = [Math.min(pick[0].y, pick[1].y) - 12, Math.max(pick[0].y, pick[1].y) + 12];
+  await page.mouse.move(ax, ay); await page.mouse.down(); await page.mouse.move((ax + bx) / 2, (ay + by) / 2, { steps: 4 }); await page.mouse.move(bx, by, { steps: 4 }); await page.mouse.up();
+  await page.waitForFunction((a) => a.every((id) => window.ldc.lampSelect.has(id)), { timeout: T(2000) }, pick.map((p) => p.id));
+  assert.strictEqual(await page.evaluate(() => JSON.stringify(window.ldc.st.show.fixtures.map((f) => [f.id, f.x, f.y, f.z, f.target || null]))), before, 'keine Lampe verschoben');
+  await clickNow('#lsClear');
+  // Auswahl aus → Raumbild wieder normal, Ansicht wie vorher
+  await clickNow('#scRoomPick');
+  await page.waitForFunction(() => document.querySelector('#lsBar').hidden && !window.ldc.stage.selectMode && window.ldc.stage.mode === '3d', { timeout: T(3000) });
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sc.id);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('groups');

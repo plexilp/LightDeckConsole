@@ -29,6 +29,7 @@ export class StageView {
     this.canvas = canvas; this.ctx = canvas.getContext('2d'); this.app = app;
     this.hits = [];
     this.mode = '3d';
+    this.selectMode = null;   // LightDeck Console: Lampen auswählen (setSelectMode), nichts verschieben
     this.opts = { haze: 0.55, ambient: 0.12, labels: true, grid: true };
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
@@ -185,6 +186,7 @@ export class StageView {
       for (const f of order) this.drawLabel(f);
     }
     this.drawSelection();
+    this.drawPicked();
     return states;
   }
 
@@ -648,7 +650,7 @@ export class StageView {
       ctx.beginPath();
       if (isMoving(f)) ctx.arc(sx, sy, 8, 0, Math.PI * 2); else ctx.rect(sx - 7, sy - 7, 14, 14);
       ctx.fill(); ctx.stroke();
-      if (this.opts.labels) {
+      if (this.opts.labels || this.selectMode) {   // LightDeck Console: beim Auswählen immer mit Namen
         ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left';
         const text = `${f.name} · ${f.y.toFixed(1)} m`;
         const tw = ctx.measureText(text).width;
@@ -678,6 +680,7 @@ export class StageView {
     ctx.strokeStyle = '#4aa8ff'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
     for (const h of this.hits) if (this.isSel(h.id)) { ctx.beginPath(); ctx.arc(h.x, h.y, 15, 0, Math.PI * 2); ctx.stroke(); }
     ctx.setLineDash([]);
+    this.drawPicked();
     // Rahmen zum Auswählen mehrerer Lampen
     if (this.lampBand) {
       const { x0, y0, x1, y1 } = this.lampBand;
@@ -694,6 +697,45 @@ export class StageView {
     const hit = this.raycast([f.x, f.y, f.z], d, 40);
     const p = hit ? hit.p : add([f.x, f.y, f.z], mul(d, 5));
     return { x: p[0], y: Math.max(0, p[1]), z: p[2] };
+  }
+
+  // ------------------------------------------------------------ LightDeck Console: Lampen auswählen (Szenen-Editor)
+  /**
+   * Auswahl-Modus an (Objekt) oder aus (null). Antippen wählt/abwählt, im Grundriss Rahmen ziehen = dazu; es wird nie etwas
+   * verschoben. Ein Finger auf freier Fläche dreht (3D), zwei Finger zoomen/schieben wie sonst.
+   * @param {{isSel: (id) => boolean, onSelect: (ids: string[], how: 'toggle'|'add') => void, choose?: (ids: string[], x: number, y: number) => void}|null} sel
+   *   choose: mehrere Lampen fast an derselben Stelle – kleine Liste anbieten (x/y = Bildschirmpunkt)
+   */
+  setSelectMode(sel) { this.selectMode = sel || null; this.lampBand = null; }
+  /** Bildschirmpunkt (clientX/Y) zu einem Punkt im Raumbild */
+  clientOf(x, y) { const r = this.canvas.getBoundingClientRect(), k = this.W ? r.width / this.W : 1; return { x: r.left + x * k, y: r.top + y * k }; }
+  /** Bildschirmposition einer Lampe im zuletzt gezeichneten Bild (null = nicht zu sehen) – auch für Tests */
+  screenOf(id) { const h = this.hits.find((x) => x.id === id); return h ? this.clientOf(h.x, h.y) : null; }
+  /** Lampen im Umkreis des Punkts (großzügig: Lampe + pad Pixel), nächste zuerst */
+  hitsAt(x, y, pad) {
+    return this.hits.map((h) => ({ id: h.id, d: Math.hypot(h.x - x, h.y - y), r: h.r })).filter((h) => h.d <= h.r + pad).sort((a, b) => a.d - b.d);
+  }
+  /** Antippen im Auswahl-Modus: nächste Lampe umschalten; liegen mehrere fast gleich nah → Auswahlliste */
+  pickAt(x, y, touch) {
+    const sm = this.selectMode; if (!sm) return;
+    const c = this.hitsAt(x, y, touch ? 20 : 8);
+    if (!c.length) return;
+    const close = c.filter((h) => h.d - c[0].d <= 10);
+    if (close.length > 1 && sm.choose) { const p = this.clientOf(x, y); sm.choose(close.slice(0, 10).map((h) => h.id), p.x, p.y); return; }
+    sm.onSelect([c[0].id], 'toggle');
+  }
+  /** gewählte Lampen mit kräftigem Ring (dunkler Rand, damit er auch auf hellem Licht zu sehen ist) */
+  drawPicked() {
+    const sm = this.selectMode; if (!sm) return;
+    const { ctx } = this;
+    for (const h of this.hits) {
+      if (!sm.isSel(h.id)) continue;
+      const r = this.mode === 'plan' ? 14 : h.r + 5;
+      ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+      ctx.lineWidth = 6; ctx.strokeStyle = 'rgba(0,0,0,.65)'; ctx.stroke();
+      ctx.lineWidth = 3; ctx.strokeStyle = '#3ee0ff'; ctx.stroke();
+    }
+    ctx.lineWidth = 1;
   }
 
   /** Raum-Editor (roomedit.js), nur im Grundriss und solange der Tab „Raum“ offen ist */
@@ -789,13 +831,19 @@ export class StageView {
       const { x, y } = this.local(ev);
       if (ev.pointerType === 'touch') {
         touches.set(ev.pointerId, { x, y });
-        if (touches.size === 2 && (this.mode === '3d' || this.mode === 'plan') && (!drag || ['orbit', 'pan', 'band', 'planpan'].includes(drag.kind))) {
+        if (touches.size === 2 && (this.mode === '3d' || this.mode === 'plan') && (!drag || ['orbit', 'pan', 'band', 'planpan', 'pick'].includes(drag.kind))) {
           this.lampBand = null;
           drag = { kind: 'pinch', ...pinchInfo(), moved: !!drag?.moved };
           try { c.setPointerCapture(ev.pointerId); } catch { /* ohne Zeiger */ }
           return;
         }
         if (touches.size > 2 || drag?.kind === 'pinch') return;
+      }
+      if (this.selectMode) {   // LightDeck Console: Auswahl-Modus – antippen wählt, ziehen dreht (3D) bzw. Rahmen (Grundriss), nie verschieben
+        const kind = ev.button === 1 || ev.button === 2 ? (this.mode === 'plan' ? 'planpan' : 'pan') : 'pick';
+        drag = { kind, x, y, x0: x, y0: y, moved: false, touch: ev.pointerType === 'touch' };
+        try { c.setPointerCapture(ev.pointerId); } catch { /* ohne Zeiger */ }
+        return;
       }
       const ro = this.app.readOnly;
       if (!ro && this.mode === 'plan' && this.targetHit && Math.hypot(this.targetHit.x - x, this.targetHit.y - y) <= this.targetHit.r) {
@@ -839,6 +887,7 @@ export class StageView {
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointermove', (ev) => {
       const { x, y } = this.local(ev);
+      if (!drag && this.selectMode) { c.style.cursor = this.hitsAt(x, y, 8).length ? 'pointer' : this.mode === '3d' ? 'move' : 'crosshair'; return; }
       if (!drag) {
         const over = !this.app.readOnly && this.hits.some((h) => Math.hypot(h.x - x, h.y - y) <= h.r + 6);
         const re = this.roomEdit();
@@ -859,6 +908,10 @@ export class StageView {
         return;
       }
       if (ev.pointerType === 'touch' && touches.size > 1) return;
+      if (drag.kind === 'pick') {   // erst nach ein paar Pixeln ist es Ziehen statt Antippen
+        if (Math.hypot(x - drag.x0, y - drag.y0) < (drag.touch ? 10 : 5)) return;
+        if (this.mode === 'plan') { drag.kind = 'band'; this.lampBand = { x0: drag.x0, y0: drag.y0, x1: x, y1: y, add: true }; } else drag.kind = 'orbit';
+      }
       const dx = x - drag.x, dy = y - drag.y;
       drag.x = x; drag.y = y; drag.moved = true;
       const cam = this.venue.camera;
@@ -909,9 +962,10 @@ export class StageView {
         if (b && (Math.abs(b.x1 - b.x0) > 4 || Math.abs(b.y1 - b.y0) > 4)) {
           const [ax, bx, ay, by] = [Math.min(b.x0, b.x1), Math.max(b.x0, b.x1), Math.min(b.y0, b.y1), Math.max(b.y0, b.y1)];
           const ids = this.hits.filter((h) => h.x >= ax && h.x <= bx && h.y >= ay && h.y <= by).map((h) => h.id);
-          this.app.selectMany?.(ids, b.add);
+          if (this.selectMode) this.selectMode.onSelect(ids, 'add'); else this.app.selectMany?.(ids, b.add);
         }
-      } else if (drag?.moved && drag.kind !== 'planpan') this.app.save();
+      } else if (drag?.kind === 'pick') this.pickAt(drag.x0, drag.y0, drag.touch);
+      else if (drag?.moved && drag.kind !== 'planpan') this.app.save();
       drag = null;
     };
     // Möbel aus der Palette (Seitenleiste) in den Grundriss ziehen

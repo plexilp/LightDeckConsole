@@ -76,7 +76,7 @@ export function mountScenes(ctx) {
   };
   function updatePreview() {
     const visible = !!current && !$('#setupScenes').hidden && !$('#areaSetup').hidden;
-    const on = visible && (previewOn || blind);
+    const on = visible && (previewOn || blind || !!lsel?.isActive(roomConsumer));   // beim Auswählen im Raumbild: sehen, was die Leiste tut
     overlay = new Map();
     if (on) {
       const vals = new Map(current.values.map((v) => [v.fixture + ':' + v.channel, v]));
@@ -155,7 +155,8 @@ export function mountScenes(ctx) {
   }
   // Farbauswahl: nur die Regler, die die Lampen haben (R/G/B, Weiß, Amber, UV) – data-chans und die aktuellen Werte in data-extra
   const EXT_ROLE = { w: 'white', a: 'amber', uv: 'uv' };
-  function chanAttrs(sfs, valsList) {
+  function chanAttrs(sfs, valsList) { const i = chanInfo(sfs, valsList); return `data-chans="${i.chans}" data-extra="${i.extra}"`; }
+  function chanInfo(sfs, valsList) {
     const roles = new Set(sfs.flatMap((sf) => (sf?.channels || []).map((c) => c.role)));
     const ch = [...(['red', 'green', 'blue'].some((r) => roles.has(r)) ? ['r', 'g', 'b'] : []), ...Object.keys(EXT_ROLE).filter((k) => roles.has(EXT_ROLE[k]))];
     const ex = Object.keys(EXT_ROLE).filter((k) => roles.has(EXT_ROLE[k])).map((k) => {
@@ -163,7 +164,7 @@ export function mountScenes(ctx) {
       sfs.some((sf, i) => { const idx = (sf?.channels || []).findIndex((c) => c.role === EXT_ROLE[k]); if (idx < 0) return false; v = valsList[i]?.get(idx) ?? 0; return true; });
       return `${k}:${v}`;
     });
-    return `data-chans="${ch.join(',')}" data-extra="${ex.join(',')}"`;
+    return { chans: ch.join(','), extra: ex.join(',') };
   }
   /** von Hand gesetzte Weiß/Amber/UV-Werte (Farbauswahl › Regler) auf die Kanäle einer Lampe */
   function extraValues(sf, input, level) {
@@ -313,7 +314,7 @@ export function mountScenes(ctx) {
       if (el.textContent !== txt) { el.textContent = txt; el.classList.toggle('warn', !!ov.length); }
     }
   }
-  setInterval(() => { renderSources(); updatePreview(); }, 1000);   // auch: Vorschau aus, sobald der Editor nicht mehr sichtbar ist
+  setInterval(() => { renderSources(); updatePreview(); syncRoomPick(); }, 1000);   // auch: Vorschau aus, sobald der Editor nicht mehr sichtbar ist
   // Auswahl „Lampen und Gruppen“ (Häkchen; Gruppe = alle ihre Lampen)
   function pickerHtml(inScene) {
     const gState = (g) => { const n = g.fixtures.filter((id) => inScene.has(id)).length; return n === 0 ? '' : n === g.fixtures.length ? 'checked' : 'data-part="1"'; };
@@ -353,6 +354,88 @@ export function mountScenes(ctx) {
       applyQuick(section);
     }
     renderPreview();
+  }
+
+  // ---------------------------------------------------------------- Lampen im Raumbild auswählen (lampselect.js, Konzept Teil C)
+  // Antippen im Raumbild (Grundriss/3D) wählt Lampen, die Leiste unten gibt ihnen Farbe/Helligkeit/Palette in DIESER Szene
+  // (fehlende Lampen kommen dazu). Die Liste markiert dieselben Lampen (.scfx.sel); Antippen des Namens wählt ebenfalls.
+  const lsel = ctx.lampSelect;
+  let roomPick = localStorage.getItem('ldc.roomPick') === '1';
+  const showIdOf = (qid) => st.show?.fixtures?.find((f) => f.qlcId === qid)?.id;
+  const selQids = () => [...(lsel?.ids || [])].map((id) => st.show?.fixtures?.find((f) => f.id === id)?.qlcId).filter((q) => fixtures.some((f) => f.id === q));
+  const inSceneSet = () => new Set([...current.fixtures, ...current.values.map((v) => v.fixture)]);
+  function markSelection(ids = lsel?.ids) {
+    const on = !!lsel?.isActive(roomConsumer);
+    for (const sec of box.querySelectorAll('#scEdit .scfx[data-fx]')) sec.classList.toggle('sel', on && !!ids?.has(showIdOf(Number(sec.dataset.fx))));
+    for (const card of box.querySelectorAll('#scEdit .scgcard')) {
+      const n = card.querySelectorAll('.scfx.sel').length;
+      card.classList.toggle('hassel', n > 0);
+      card.querySelector('.scgtoggle')?.setAttribute('data-sel', n ? tn(n, '1 gewählt', '{n} gewählt') : '');
+    }
+  }
+  /** gewählte Lampen, die noch nicht in der Szene sind, mit Farbe/Helligkeit der Leiste hinzufügen (immer nur ein Vorgang gleichzeitig) */
+  let ensuring = null;
+  async function ensureInScene(qids, hex, level) {
+    while (ensuring) await ensuring.catch(() => {});
+    const inScene = inSceneSet(), missing = qids.filter((id) => !inScene.has(id));
+    if (!missing.length) return;
+    const values = [];
+    for (const id of missing) {
+      const fx = fixtures.find((f) => f.id === id); if (!fx) continue;
+      const sf = simFx(fx);
+      const vals = new Map(Array.from({ length: fx.channels }, (_, ch) => [ch, 0]));
+      if (sf) colorValues(sf, hex || '#ffffff', level ?? 255).forEach((v, ch) => { if (v !== null && v !== undefined) vals.set(ch, v); });
+      for (const [channel, value] of vals) values.push({ fixture: id, channel, value });
+    }
+    ensuring = (async () => { await flush(); await setVals(values); renderEdit(); })();
+    try { await ensuring; } finally { ensuring = null; }
+  }
+  const roomConsumer = {
+    visible: () => !!current && roomPick && !box.hidden && !$('#areaSetup').hidden,
+    onChange: (ids) => markSelection(ids),
+    palettes: () => palettes.map((p) => ({ id: p.id, label: `${PALETTE_TYPES[p.type]?.icon || ''} ${p.name} (${paletteSummary(p)})` })),
+    colorInfo(ids) {
+      const qids = [...ids].map((id) => st.show?.fixtures?.find((f) => f.id === id)?.qlcId).filter(Number.isInteger);
+      const sfs = qids.map((q) => simFx({ id: q })).filter(Boolean);
+      const byFx = new Map();
+      for (const v of current?.values || []) { if (!byFx.has(v.fixture)) byFx.set(v.fixture, new Map()); byFx.get(v.fixture).set(v.channel, v.value); }
+      const first = sfs.map((sf) => ({ sf, col: colorOf(sf, byFx.get(sf.qlcId) || new Map()), inScene: byFx.has(sf.qlcId) })).find((x) => x.inScene && (x.col.hasColor || x.col.hasDimmer));
+      return { ...chanInfo(sfs, sfs.map((sf) => byFx.get(sf.qlcId) || new Map())), ...(first ? { hex: first.col.hasColor ? first.col.hex : undefined, level: Number(first.col.level) || 0 } : {}) };
+    },
+    async apply(o) {
+      if (!current) return;
+      const qids = selQids(); if (!qids.length) return;
+      try {
+        if (o.kind === 'palette') {
+          await flush();
+          const values = await api.call('palette.values', { id: o.palette, fixtures: qids });
+          if (!values.length) { banner(t('Diese Lampen haben keine passenden Kanäle für die Palette.'), 'bad'); return; }
+          await setVals(values); renderEdit(); return;
+        }
+        await ensureInScene(qids, o.hex, o.level);
+        for (const id of qids) {
+          const sec = box.querySelector(`#scEdit .scfx[data-fx="${id}"]`); if (!sec) continue;
+          const c = sec.querySelector('.fxcolor'), l = sec.querySelector('.fxlevel');
+          if (o.kind === 'color' && c) {
+            c.value = o.hex;
+            if (l && Number(l.value) === 0) l.value = o.level > 0 ? o.level : 255;   // Farbe auf eine dunkle Lampe: mit der Helligkeit der Leiste, sonst sähe man nichts
+            if (o.input?.dataset.extraMan === '1') { c.dataset.extra = o.input.dataset.extra; c.dataset.extraMan = '1'; }
+          }
+          if (o.kind === 'level' && l) l.value = o.level;
+          if ((o.kind === 'color' && c) || (o.kind === 'level' && l)) applyQuick(sec);
+        }
+        renderPreview();
+      } catch (err) { banner(err.message, 'bad'); }
+    },
+  };
+  /** Auswahl-Modus an, solange der Szenen-Editor mit einer Szene sichtbar ist und der Schalter an ist */
+  function syncRoomPick() {
+    if (!lsel) return;
+    const want = roomConsumer.visible();
+    if (want && !lsel.isActive(roomConsumer)) { lsel.activate(roomConsumer); updatePreview(); }
+    else if (!want && lsel.isActive(roomConsumer)) { lsel.deactivate(roomConsumer); markSelection(); updatePreview(); }
+    else if (want) markSelection();
+    const b = box.querySelector('#scRoomPick'); if (b) { b.classList.toggle('on', roomPick); b.setAttribute('aria-pressed', String(roomPick)); }
   }
 
   let listSeq = 0;   // nur der jüngste Ladevorgang zählt (eine ältere Liste ohne die gerade angelegte Szene würde sie „verlieren“)
@@ -490,9 +573,10 @@ export function mountScenes(ctx) {
         <label>${t('Ausblenden')} <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
       <div class="scpreview" id="scPreview" aria-label="${t('Vorschau der Szene')}"></div>
       <div class="row"><button type="button" id="scPick" class="primary">＋ ${t('Lampen / Gruppen …')}</button>
+        <button type="button" id="scRoomPick" class="${roomPick ? 'on' : ''}" aria-pressed="${roomPick}" title="${t('Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben')}">👆 ${t('Im Raum auswählen')}</button>
         ${byFx.size ? palSelect('id="scPalAll"', t('Palette auf alle Lampen')) : ''}</div>
       ${lampsHtml(byFx) || `<p class="muted">${t('Diese Szene hat noch keine Lampen – „＋ Lampen / Gruppen …“.')}</p>`}`;
-    updateBlindBar(); renderPreview(); renderSources(); updatePreview();
+    updateBlindBar(); renderPreview(); renderSources(); updatePreview(); syncRoomPick();
   }
 
   // „Blind“: Änderungen nur vormerken (je Szene), im Raum ändert sich nichts – erst „Übernehmen“ schickt sie an QLC+
@@ -557,7 +641,7 @@ export function mountScenes(ctx) {
   const pending = new Map(); let sendTimer = null;
   function queueValue(fixture, channel, value) {
     pending.set(fixture + ':' + channel, { fixture, channel, value });
-    if (previewOn || blind) updatePreview();
+    if (previewOn || blind || lsel?.isActive(roomConsumer)) updatePreview();
     if (sendTimer) return;
     sendTimer = setTimeout(flush, 100);
   }
@@ -703,6 +787,13 @@ export function mountScenes(ctx) {
       if (open) openGroups.add(id); else openGroups.delete(id);
       return;
     }
+    if (tgt.id === 'scRoomPick') {
+      roomPick = !roomPick; localStorage.setItem('ldc.roomPick', roomPick ? '1' : '0');
+      if (roomPick) ctx.ensureStage?.();
+      syncRoomPick(); return;
+    }
+    const nm = lsel?.isActive(roomConsumer) && !tgt.closest('button, input, select, a') && tgt.closest('#scEdit .scfx .scname');
+    if (nm) { const sid = showIdOf(Number(nm.closest('.scfx').dataset.fx)); if (sid) lsel.toggle(sid); return; }
     if (tgt.id === 'scPick' && current) {
       const old = box.querySelector('#scPicker'); if (old) { old.remove(); return; }
       pkTouched.clear();
