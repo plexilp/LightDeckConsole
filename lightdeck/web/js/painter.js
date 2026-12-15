@@ -90,7 +90,7 @@ export function openPainter(ctx, opts = {}) {
     <div class="ptbrush" role="group" aria-label="${t('Pinsel')}">
       <button type="button" data-brush="-1" class="ptb pat" title="${t('Musterfarbe: im RGB-Muster frei wählbar')}">${t('Musterfarbe')}</button>
       ${BRUSHES.map((c) => `<button type="button" data-brush="${c}" class="ptb" style="--c:${c}" title="${c}"></button>`).join('')}
-      <label class="ptb pick" title="${t('Eigene Farbe')}"><input type="color" id="ptColor" value="${color}"></label>
+      <label class="ptb pick" title="${t('Eigene Farbe')}"><input type="color" data-pop id="ptColor" value="${color}"></label>
       <button type="button" data-brush="0" class="ptb off" title="${t('Aus (Radierer)')}">${t('Aus')}</button>
     </div>
 <details class="ptkit" ${d ? '' : 'open'}><summary>🧩 ${t('Baukasten – Bilder aus Bausteinen erzeugen')}</summary>

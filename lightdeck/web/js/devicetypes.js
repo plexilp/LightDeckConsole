@@ -359,7 +359,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
         <td><input type="number" min="0" max="255" step="1" class="tiny" data-cmax="${i}" value="${Number.isFinite(c.max) ? c.max : ''}" aria-label="${t('Bereich {n} bis', { n: i + 1 })}"></td>
         <td><input data-cname="${i}" value="${esc(c.name)}" maxlength="80" aria-label="${t('Bereich {n} Name', { n: i + 1 })}"></td>
         <td class="nowrap"><select data-ckind="${i}" aria-label="${t('Bereich {n} Art', { n: i + 1 })}">${kindOpts(c)}</select>${c.preset === 'ColorMacro'
-          ? ` <input type="color" data-ccol="${i}" value="${/^#[0-9a-f]{6}$/i.test(c.res1) ? c.res1 : '#ffffff'}" aria-label="${t('Bereich {n} Farbe', { n: i + 1 })}">` : ''}</td>
+          ? ` <input type="color" data-pop data-ccol="${i}" value="${/^#[0-9a-f]{6}$/i.test(c.res1) ? c.res1 : '#ffffff'}" aria-label="${t('Bereich {n} Farbe', { n: i + 1 })}">` : ''}</td>
         <td><button type="button" data-cdel="${i}" title="${t('Bereich löschen')}" aria-label="${t('Bereich löschen')}">✕</button></td>`
       : `<td class="num">${c.min}</td><td class="num">${c.max}</td><td>${esc(c.name)}</td><td>${sw(c)}${esc(c.preset ? (CAP_LABEL[c.preset] || c.preset) : '–')}</td>`}</tr>`).join('');
     return `<details class="dtcap" data-ci="${ci}" ${openCaps.has(name) ? 'open' : ''}><summary><b>${esc(name)}</b>

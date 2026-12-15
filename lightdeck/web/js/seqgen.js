@@ -100,7 +100,7 @@ export function mountSeqGen(ctx) {
       <div class="row end"><button value="cancel">${t('Abbrechen')}</button><button value="ok" class="primary">${t('Erzeugen')}</button></div></form>`;
     document.body.append(dlg);
     const colorsBox = dlg.querySelector('[data-gcolors]');
-    const addColor = (c) => colorsBox.insertAdjacentHTML('beforeend', `<span class="gcol"><input type="color" value="${c}" aria-label="${t('Farbe')}"><button type="button" data-grm title="${t('Farbe entfernen')}" aria-label="${t('Farbe entfernen')}">✕</button></span>`);
+    const addColor = (c) => colorsBox.insertAdjacentHTML('beforeend', `<span class="gcol"><input type="color" data-pop value="${c}" aria-label="${t('Farbe')}"><button type="button" data-grm title="${t('Farbe entfernen')}" aria-label="${t('Farbe entfernen')}">✕</button></span>`);
     dlg.querySelector('[data-gaddc]').onclick = () => addColor(recentColors()[0] || '#ffffff');
     colorsBox.addEventListener('click', (e) => { if (e.target.matches('[data-grm]') && colorsBox.children.length > 1) e.target.closest('.gcol').remove(); });
     dlg.addColor = addColor;

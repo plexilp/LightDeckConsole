@@ -90,7 +90,7 @@ export function mountSeqLight(ctx, host, hooks) {
         <p class="small muted">${tg.length ? tn(tg.length, '1 Lampe gewählt', '{n} Lampen gewählt') : t('Oben Gruppen oder Lampen wählen, dann Farbe, Helligkeit oder Shutter setzen.')}</p>
         <div class="sqcolors">${COLORS.map(([c, n]) => `<button type="button" data-sc="${c}" title="${n}" style="--c:${c}" class="${c === color ? 'on' : ''}" ${tg.length ? '' : 'disabled'}></button>`).join('')}
           ${recent.map((c) => `<button type="button" data-sc="${c}" title="${t('zuletzt benutzt')}" style="--c:${c}" class="recent ${c === color ? 'on' : ''}" ${tg.length ? '' : 'disabled'}></button>`).join('')}
-          <label class="custom" title="${t('eigene Farbe')}"><input type="color" data-scustom value="${color}" ${tg.length ? '' : 'disabled'}></label></div>
+          <label class="custom" title="${t('eigene Farbe')}"><input type="color" data-pop data-scustom value="${color}" ${tg.length ? '' : 'disabled'}></label></div>
         <label class="sqrange">${t('Helligkeit')} <input type="range" min="0" max="255" value="${level}" data-slevel ${tg.length ? '' : 'disabled'}><b>${Math.round(level / 2.55)} %</b></label>
         <div class="row wrap">
           <button type="button" data-soff ${tg.length ? '' : 'disabled'} title="${t('Gewählte Lampen in diesem Schritt ganz aus')}">${t('Aus')}</button>

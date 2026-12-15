@@ -322,7 +322,7 @@ export function mountSongs(ctx, openEditor) {
     el.innerHTML = `<h4 style="--c:${esc(p.color)}" class="sgph">${t('Teil')}: <span translate="no">${esc(p.name)}</span></h4>
       <div class="row"><label>${t('Name')} <input data-pname value="${esc(p.name)}" maxlength="40" translate="no"></label>
         <label>${t('Art')} <select data-pkind>${kindOpts(p.kind)}</select></label>
-        <label>${t('Kachelfarbe')} <input type="color" data-pcolor value="${esc(p.color || '#888888')}"></label></div>
+        <label>${t('Kachelfarbe')} <input type="color" data-pop data-pcolor value="${esc(p.color || '#888888')}"></label></div>
       <div class="row sgsumrow"><span class="sgsum" data-psum>${esc(summary(p))}</span><span class="grow"></span>
         <button type="button" data-preset ${hasChanges(p) || p.effects.length ? '' : 'disabled'} title="${t('Alle Änderungen dieses Teils verwerfen')}">↺ ${t('wie Basis')}</button></div>
       <div class="row sgenergy"><b>${t('Energie')}</b><button type="button" data-en="-1" aria-label="${t('dunkler')}">− ${t('dunkler')}</button>

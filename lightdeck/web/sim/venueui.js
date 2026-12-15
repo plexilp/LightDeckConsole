@@ -57,7 +57,7 @@ export function mountVenue(ctx) {
     const actions = `<div class="row"><button type="button" data-act="rotate" title="R">${t('⟳ Drehen 90°')}</button><button type="button" data-act="dup" title="${t('Strg+D')}">${t('Duplizieren')}</button><button type="button" data-act="del" class="danger" title="${t('Entf')}">${t('Löschen')}</button></div>`;
     if (list.length > 1) {
       box.innerHTML = `<p class="objsum">${t('<b>{n} Objekte</b> ausgewählt – im Grundriss gemeinsam ziehen', { n: list.length })}</p>
-        <div class="grid2"><label>${t('Farbe für alle')} <input data-all="color" type="color" value="${esc(list[0].color)}"></label>
+        <div class="grid2"><label>${t('Farbe für alle')} <input data-all="color" type="color" data-pop value="${esc(list[0].color)}"></label>
         <label>${t('Höhe für alle (m)')} <input data-all="h" type="number" step="0.1" min="0.05" value="${r2(list[0].h)}"></label></div>${actions}`;
     } else if (list[0].type === 'model') {
       // LightDeck Console: eigenes 3D-Modell – Größe über Maßstab oder Höhe, Drehung in Grad
@@ -65,7 +65,7 @@ export function mountVenue(ctx) {
       const num = (k, l, step = 0.1, val = r2(o[k])) => `<label>${l} <input data-o="${k}" type="number" step="${step}" value="${val}"></label>`;
       box.innerHTML = `<div class="grid2">
         <label class="span2">${t('Name')} <input data-o="name" value="${esc(o.name)}"></label>
-        ${num('x', t('X (m, Mitte 0)'))}${num('z', t('Abstand Stirnwand Z (m)'))}${num('y', t('Unterkante Y (m)'))}<label>${t('Farbe')} <input data-o="color" type="color" value="${esc(o.color)}"></label>
+        ${num('x', t('X (m, Mitte 0)'))}${num('z', t('Abstand Stirnwand Z (m)'))}${num('y', t('Unterkante Y (m)'))}<label>${t('Farbe')} <input data-o="color" type="color" data-pop value="${esc(o.color)}"></label>
         ${num('scale', t('Maßstab (1 = größte Kante 2 m)'), 0.05, Math.round((+o.scale || 1) * 1000) / 1000)}${num('mh', t('Höhe (m)'), 0.05, r2(o.h))}
         ${num('rot', t('Drehung (°)'), 5, Math.round(+o.rot || 0))}<p class="muted small" data-msize>${esc(modelInfo(o, mesh))}</p></div>
         <div class="row"><button type="button" data-act="tilt" title="${t('Für Modelle, die liegen statt stehen (Export mit Z nach oben)')}">${t('↻ Kippen (Z-oben ↔ Y-oben)')}</button></div>${actions}`;
@@ -75,7 +75,7 @@ export function mountVenue(ctx) {
       const on = STANDING.has(o.type) && o.y > 0.005 && Math.abs(o.y - supportTop(ctx.venue(), o)) < 0.02;
       box.innerHTML = `<div class="grid2">
         <label class="span2">${t('Name')} <input data-o="name" value="${esc(o.name)}"></label>
-        ${num('x', t('X (m, Mitte 0)'))}${num('z', t('Abstand Stirnwand Z (m)'))}${num('y', on ? t('Unterkante (steht auf Podest)') : t('Unterkante Y (m)'))}<label>${t('Farbe')} <input data-o="color" type="color" value="${esc(o.color)}"></label>
+        ${num('x', t('X (m, Mitte 0)'))}${num('z', t('Abstand Stirnwand Z (m)'))}${num('y', on ? t('Unterkante (steht auf Podest)') : t('Unterkante Y (m)'))}<label>${t('Farbe')} <input data-o="color" type="color" data-pop value="${esc(o.color)}"></label>
         ${num('w', t('Breite (m)'))}${num('d', t('Tiefe (m)'))}${num('h', t('Höhe (m)'))}</div>${actions}`;
     }
     // Eingaben: beim ersten Tippen einen Rückgängig-Punkt setzen

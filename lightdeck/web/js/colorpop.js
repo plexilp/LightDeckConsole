@@ -53,7 +53,7 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   };
   const sw = (c, title = c) => `<button type="button" class="cpsw" data-c="${c}" style="--c:${c}" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
   let tab = ['farben', 'feld', 'regler'].includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'farben';
-  // Kanäle des Ziels (data-chans="r,g,b,w,a,uv", sonst nur RGB) – nur die zeigen, die die Lampe hat. Weiß/Amber/UV stehen
+  // Kanäle des Ziels (data-chans="r,g,b,w,a,uv", sonst nur RGB, z. B. Wand- oder Kachelfarbe – dann auch ohne Hinweis auf Lampen-Kanäle) – nur die zeigen, die die Lampe hat. Weiß/Amber/UV stehen
   // in data-extra="w:0,a:0,uv:0"; sobald man sie hier ändert, kommt data-extra-man="1" dazu (dann gelten sie statt der Automatik).
   const EXT = [['w', t('Weiß')], ['a', 'Amber'], ['uv', 'UV']];
   const chans = () => (target?.dataset.chans || 'r,g,b').split(',');
@@ -72,7 +72,7 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
         <p class="small muted cphint">${t('Ziehen ändert die Farbe sofort – zum Feinjustieren langsam ziehen.')}</p>`
       : tab === 'regler' ? `<div class="cpsliders">${chans().includes('r') ? slider(0, t('Rot'), r) : ''}${chans().includes('g') ? slider(1, t('Grün'), g) : ''}${chans().includes('b') ? slider(2, t('Blau'), b) : ''}
           ${EXT.filter(([k]) => chans().includes(k)).map(([k, lbl]) => extSlider(k, lbl, extra()[k] ?? 0)).join('')}</div>
-        ${EXT.some(([k]) => chans().includes(k)) ? '' : `<p class="small muted cphint">${t('Weiß, Amber, UV usw. einer Lampe: in der Szene unter „Kanäle“.')}</p>`}`
+        ${EXT.some(([k]) => chans().includes(k)) || !target?.hasAttribute('data-chans') ? '' : `<p class="small muted cphint">${t('Weiß, Amber, UV usw. einer Lampe: in der Szene unter „Kanäle“.')}</p>`}`
       : `${rec.length ? `<small class="muted">${t('Zuletzt benutzt')}</small><div class="cpgrid">${rec.map((c) => sw(c)).join('')}</div>` : ''}
       <small class="muted">${t('Eigene Farben (Paletten)')}</small><div class="cpgrid">${(pals || []).map((p) => sw(p.color, p.name)).join('') || `<span class="muted small">${t('noch keine')}</span>`}
         ${canSave() ? `<button type="button" class="cpadd" data-save title="${t('Aktuelle Farbe als Palette speichern')}">${t('＋ In die Palette')}</button>` : ''}</div>
