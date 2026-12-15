@@ -1622,7 +1622,7 @@ dialog.pmerge { width: min(680px, 96vw); }
 .lsbar.empty .lscount { color: var(--muted); font-weight: 400; }
 .lsbar label { display: inline-flex; align-items: center; gap: 6px; }
 .lsbar .lslvl { flex: 1 1 160px; min-width: 140px; }
-.lsbar .lslvl input { flex: 1; accent-color: #3ee0ff; }
+.lsbar .lslvl input { flex: 1; min-width: 0; height: 30px; accent-color: #3ee0ff; }
 .lsbar .lslvl b { min-width: 3.2em; text-align: right; font-size: 13px; }
 .lsbar input[type=color] { width: 40px; height: 36px; border: 1px solid var(--line); border-radius: 10px; background: none; padding: 0 2px; cursor: pointer; }
 .lsbar select, .lsbar button { min-height: 38px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; padding: 0 10px; font: inherit; }
@@ -1639,7 +1639,38 @@ body.lampselecting .scfx .scname { cursor: pointer; }
 .scgcard .scgtoggle[data-sel]:not([data-sel=""])::after { content: attr(data-sel); margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: #1e3a46; color: #3ee0ff; font-size: 11px; }
 #scRoomPick.on { border-color: #3ee0ff; background: #1e3a46; }
 /* beim Auswählen braucht das Raumbild Platz (gezogene Höhe gilt weiter, steht im style) */
-body.lampselecting.area-setup .stagebox { height: 42vh; min-height: 200px; }
+body.lampselecting .stagehome .stagebox { height: 42vh; min-height: 200px; }
+/* „Kanäle …“: Regler je Kanalart der gewählten Lampen, über der Leiste */
+.lspanel { flex-shrink: 0; max-height: 38vh; overflow: auto; padding: 8px 12px; border-radius: 14px; background: #121821; border: 1px solid #2a5562; }
+.lspanel[hidden] { display: none; }
+.lsphead { display: flex; align-items: center; gap: 8px; margin-bottom: 4px; }
+.lsphead button { min-width: 38px; min-height: 38px; background: var(--panel); color: var(--text); border: 1px solid var(--line); border-radius: 10px; }
+.lspchans { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 2px 14px; }
+.lspch { display: grid; grid-template-columns: minmax(5.5em, auto) minmax(0, 1fr) 2.4em; align-items: center; gap: 4px 8px; min-height: 38px; font-size: 13px; }
+.lspch input[type=range] { width: 100%; min-width: 0; accent-color: #3ee0ff; height: 30px; }
+.lspch b { text-align: right; font-size: 12px; }
+.lspch.unset b, .lspch.unset span { color: var(--muted); }
+.lspch .capsel { grid-column: 1 / -1; min-height: 36px; max-width: 100%; }
+.lsbar #lsChans.on { border-color: #3ee0ff; background: #1e3a46; }
+/* Schnellzugriff: Auswahl im Raumbild */
+.qpickrow { align-items: center; gap: 8px; }
+#qPick { min-height: 40px; padding: 0 12px; border-radius: 999px; background: #1a1e28; border: 1px solid var(--line); color: var(--text); }
+#qPick.on, .seqlight [data-sroom].on { border-color: #3ee0ff; background: #1e3a46; }
+.qgroups.dim { opacity: .45; }
+/* PC / Tablet quer (Konzept C.4): beim Auswählen Raumbild links groß (darunter „Kanäle …“), Liste/Editor rechts, Leiste darunter */
+@media (min-width: 1000px) and (min-aspect-ratio: 1/1) {
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) {
+    display: grid; grid-template-columns: minmax(0, 5fr) minmax(0, 6fr); grid-template-rows: minmax(0, 1fr) auto auto; gap: 10px 12px; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagebox { grid-column: 1; grid-row: 1 / -1; height: auto !important; min-height: 0; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])):has(> .lspanel:not([hidden])) > .stagehome > .stagebox { grid-row: 1; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagegrip { display: none; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .area { grid-column: 2; grid-row: 1 / 3; min-width: 0; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .lspanel { grid-column: 1; grid-row: 2 / 4; max-height: 34vh; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .lsbar { grid-column: 2; grid-row: 3; gap: 8px; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .lsbar .lscount { min-width: 0; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .lsbar .lslvl { flex-basis: 110px; min-width: 100px; }
+}
+
 /* Handy/Tablet hoch: Leiste kompakt in einer Zeile über den Bereichs-Knöpfen (Bild oben, Liste dazwischen scrollt) */
 @media (max-width: 640px) {
   .lsbar { gap: 6px; padding: 6px 8px; border-radius: 12px; flex-wrap: nowrap; }
@@ -1649,9 +1680,14 @@ body.lampselecting.area-setup .stagebox { height: 42vh; min-height: 200px; }
   .lsbar .lslvl b { display: none; }
   /* noch nichts gewählt: Hinweis lesbar, die (gesperrten) Regler erst nach dem ersten Antippen */
   .lsbar.empty .lscount { white-space: normal; flex: 1 1 auto; }
-  .lsbar.empty .lslvl, .lsbar.empty select { display: none; }
+  .lsbar.empty .lslvl, .lsbar.empty select, .lsbar.empty #lsChans, .lsbar.empty #lsGroup { display: none; }
   .lsbar select { max-width: 30%; min-width: 0; }
-  body.lampselecting.area-setup .stagebox { height: 34vh; }
+  .lsbar .lbl { display: none; }
+  .lsbar #lsChans, .lsbar #lsGroup { min-width: 38px; padding: 0 6px; flex-shrink: 0; }
+  body.lampselecting .stagehome .stagebox { height: 34vh; }
+  .lspanel { max-height: 24vh; padding: 6px 8px; }
+  body.lampselecting main > .left:has(> .lspanel:not([hidden])) > .stagehome > .stagebox { height: 26vh; min-height: 150px; }
+  .lspchans { grid-template-columns: 1fr; }
 }
 
 /* Einrichten › Lieder (songs.js, Konzept Lieder Teil A1): Basis, Teile, Reihenfolge – Handy eine Spalte, breit zwei Spalten */

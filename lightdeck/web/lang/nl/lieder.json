@@ -112,5 +112,19 @@
  "Teil {1} gibt es in diesem Lied nicht": "Dit lied heeft geen deel {1}",
  "Diesen Teil gibt es im Ablauf des Lieds nicht": "Dit deel zit niet in de volgorde van het lied",
  "\"kind\" fehlt": "\"kind\" ontbreekt",
- "Dieses Lied hat keine Teile dieser Art": "Dit lied heeft geen delen van deze soort"
+ "Dieses Lied hat keine Teile dieser Art": "Dit lied heeft geen delen van deze soort",
+ "1 Lampe gewählt – Farbe und Helligkeit gelten für sie.": "1 lamp gekozen – kleur en helderheid gelden voor deze lamp.",
+ "1 gewählte Lampe ist nicht in dieser Sequenz.": "1 gekozen lamp zit niet in deze sequentie.",
+ "Aus den gewählten Lampen eine neue Gruppe anlegen": "Een nieuwe groep maken van de gekozen lampen",
+ "Diese Lampen haben keine einstellbaren Kanäle.": "Deze lampen hebben geen instelbare kanalen.",
+ "Gruppe aus Auswahl": "Groep uit selectie",
+ "Gruppe „{name}“ mit 1 Lampe angelegt.": "Groep „{name}” met 1 lamp aangemaakt.",
+ "Gruppe „{name}“ mit {n} Lampen angelegt.": "Groep „{name}” met {n} lampen aangemaakt.",
+ "Kanäle der gewählten Lampen": "Kanalen van de gekozen lampen",
+ "Kanäle …": "Kanalen …",
+ "Lampen im Raumbild antippen.": "Tik lampen aan in het ruimtebeeld.",
+ "Name der neuen Gruppe (z. B. „Altar vorne“):": "Naam van de nieuwe groep (bijv. „Altaar voor”):",
+ "Regler für die Kanäle der gewählten Lampen (Dimmer, Farben, Pan/Tilt …)": "Schuiven voor de kanalen van de gekozen lampen (dimmer, kleuren, pan/tilt …)",
+ "{n} Lampen gewählt – Farbe und Helligkeit gelten für sie.": "{n} lampen gekozen – kleur en helderheid gelden voor deze lampen.",
+ "{n} gewählte Lampen sind nicht in dieser Sequenz.": "{n} gekozen lampen zitten niet in deze sequentie."
 }

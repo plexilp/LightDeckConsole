@@ -112,5 +112,19 @@
  "Teil {1} gibt es in diesem Lied nicht": "Esta canción no tiene la parte {1}",
  "Diesen Teil gibt es im Ablauf des Lieds nicht": "Esta parte no está en la secuencia de la canción",
  "\"kind\" fehlt": "falta \"kind\"",
- "Dieses Lied hat keine Teile dieser Art": "Esta canción no tiene partes de este tipo"
+ "Dieses Lied hat keine Teile dieser Art": "Esta canción no tiene partes de este tipo",
+ "1 Lampe gewählt – Farbe und Helligkeit gelten für sie.": "1 foco seleccionado: el color y el brillo se aplican a él.",
+ "1 gewählte Lampe ist nicht in dieser Sequenz.": "1 foco seleccionado no está en esta secuencia.",
+ "Aus den gewählten Lampen eine neue Gruppe anlegen": "Crear un grupo nuevo con los focos seleccionados",
+ "Diese Lampen haben keine einstellbaren Kanäle.": "Estos focos no tienen canales ajustables.",
+ "Gruppe aus Auswahl": "Grupo desde la selección",
+ "Gruppe „{name}“ mit 1 Lampe angelegt.": "Grupo «{name}» con 1 foco creado.",
+ "Gruppe „{name}“ mit {n} Lampen angelegt.": "Grupo «{name}» con {n} focos creado.",
+ "Kanäle der gewählten Lampen": "Canales de los focos seleccionados",
+ "Kanäle …": "Canales …",
+ "Lampen im Raumbild antippen.": "Toca los focos en la vista de la sala.",
+ "Name der neuen Gruppe (z. B. „Altar vorne“):": "Nombre del grupo nuevo (p. ej. «Altar delante»):",
+ "Regler für die Kanäle der gewählten Lampen (Dimmer, Farben, Pan/Tilt …)": "Deslizadores para los canales de los focos seleccionados (dimmer, colores, pan/tilt …)",
+ "{n} Lampen gewählt – Farbe und Helligkeit gelten für sie.": "{n} focos seleccionados: el color y el brillo se aplican a ellos.",
+ "{n} gewählte Lampen sind nicht in dieser Sequenz.": "{n} focos seleccionados no están en esta secuencia."
 }

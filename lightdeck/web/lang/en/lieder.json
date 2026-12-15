@@ -112,5 +112,19 @@
  "Teil {1} gibt es in diesem Lied nicht": "This song has no part {1}",
  "Diesen Teil gibt es im Ablauf des Lieds nicht": "This part is not in the song’s cue list",
  "\"kind\" fehlt": "\"kind\" missing",
- "Dieses Lied hat keine Teile dieser Art": "This song has no parts of this type"
+ "Dieses Lied hat keine Teile dieser Art": "This song has no parts of this type",
+ "1 Lampe gewählt – Farbe und Helligkeit gelten für sie.": "1 lamp selected – colour and brightness apply to it.",
+ "1 gewählte Lampe ist nicht in dieser Sequenz.": "1 selected lamp is not in this sequence.",
+ "Aus den gewählten Lampen eine neue Gruppe anlegen": "Create a new group from the selected lamps",
+ "Diese Lampen haben keine einstellbaren Kanäle.": "These lamps have no adjustable channels.",
+ "Gruppe aus Auswahl": "Group from selection",
+ "Gruppe „{name}“ mit 1 Lampe angelegt.": "Group “{name}” with 1 lamp created.",
+ "Gruppe „{name}“ mit {n} Lampen angelegt.": "Group “{name}” with {n} lamps created.",
+ "Kanäle der gewählten Lampen": "Channels of the selected lamps",
+ "Kanäle …": "Channels …",
+ "Lampen im Raumbild antippen.": "Tap lamps in the room view.",
+ "Name der neuen Gruppe (z. B. „Altar vorne“):": "Name of the new group (e.g. “Altar front”):",
+ "Regler für die Kanäle der gewählten Lampen (Dimmer, Farben, Pan/Tilt …)": "Faders for the channels of the selected lamps (dimmer, colours, pan/tilt …)",
+ "{n} Lampen gewählt – Farbe und Helligkeit gelten für sie.": "{n} lamps selected – colour and brightness apply to them.",
+ "{n} gewählte Lampen sind nicht in dieser Sequenz.": "{n} selected lamps are not in this sequence."
 }

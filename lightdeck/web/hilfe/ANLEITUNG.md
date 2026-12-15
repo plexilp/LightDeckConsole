@@ -171,6 +171,9 @@ Geräteliste öffnet den Typ einer Lampe.
 - **👆 Im Raum auswählen:** Lampen im Raumbild antippen statt suchen (Grundriss: Rahmen ziehen; liegen Lampen übereinander, kommt eine kleine Liste),
   Chips wählen alle, keine, umkehren, gleiche Lampenart oder eine Gruppe. Die Leiste unten gibt den gewählten Lampen Farbe, Helligkeit oder Palette
   in dieser Szene (fehlende kommen dazu). Dabei wird nichts verschoben; zwei Finger zoomen, am Handy startet der Grundriss.
+  **🎚 Kanäle …** öffnet Regler für die Kanäle der gewählten Lampen (Dimmer, Farben, Weiß/Amber/UV, Pan/Tilt …), **＋ Gruppe** legt aus der
+  Auswahl eine neue Gruppe an. Dasselbe gibt es unter „Licht von Schritt …“ einer Sequenz (Werte landen im Schritt) und im ◐-Schnellzugriff
+  (übersteuert die gewählten Lampen live bis „Freigeben“). Am PC und Tablet quer steht das Raumbild dabei links, die Liste rechts.
 - **👁 Vorschau im Raumbild** zeigt die Szene, ohne den Raum zu ändern. **🙈 Blind:** Änderungen nur vormerken, später „Übernehmen“.
 - **⇄ Vergleichen** stellt zwei Szenen nebeneinander und testet den Übergang.
 - **Ordner:** „📁 ＋ Ordner“ legt einen Ordner an (z. B. „Advent“), Szenen per **Ziehen** auf die Ordner-Überschrift einsortieren

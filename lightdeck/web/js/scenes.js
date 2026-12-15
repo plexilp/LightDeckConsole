@@ -402,10 +402,35 @@ export function mountScenes(ctx) {
       const first = sfs.map((sf) => ({ sf, col: colorOf(sf, byFx.get(sf.qlcId) || new Map()), inScene: byFx.has(sf.qlcId) })).find((x) => x.inScene && (x.col.hasColor || x.col.hasDimmer));
       return { ...chanInfo(sfs, sfs.map((sf) => byFx.get(sf.qlcId) || new Map())), ...(first ? { hex: first.col.hasColor ? first.col.hex : undefined, level: Number(first.col.level) || 0 } : {}) };
     },
+    /** „Kanäle …“: aktueller Wert je Kanalart (erste gewählte Lampe in der Szene, die den Kanal hat; Vorgemerktes zählt) */
+    chanValues(ids) {
+      const out = {};
+      const vals = new Map((current?.values || []).map((v) => [v.fixture + ':' + v.channel, v.value]));
+      for (const [k, v] of pending) vals.set(k, v.value);
+      for (const id of ids) {
+        const sf = st.show?.fixtures?.find((f) => f.id === id); if (!sf || !Number.isInteger(sf.qlcId)) continue;
+        (sf.channels || []).forEach((c, ch) => { const v = vals.get(sf.qlcId + ':' + ch); if (v !== undefined && v !== null && out[c.role] === undefined) out[c.role] = v; });
+      }
+      return out;
+    },
     async apply(o) {
       if (!current) return;
       const qids = selQids(); if (!qids.length) return;
       try {
+        if (o.kind === 'chan') {   // alle Kanäle dieser Art der gewählten Lampen (fehlende Lampen kommen mit Farbe/Helligkeit der Leiste dazu)
+          await ensureInScene(qids, o.hex, o.level);
+          for (const id of qids) {
+            const sf = simFx({ id }); if (!sf) continue;
+            const sec = box.querySelector(`#scEdit .scfx[data-fx="${id}"]`);
+            sf.channels.forEach((c, ch) => {
+              if (c.role !== o.role) return;
+              queueValue(id, ch, o.value);
+              const r = sec?.querySelector(`input[type=range][data-ch="${ch}"]`);
+              if (r) { r.value = o.value; r.nextElementSibling.textContent = o.value; r.parentElement.classList.remove('unset'); syncCapSelect(r.parentElement.querySelector('select[data-capch]'), c.caps, o.value); }
+            });
+          }
+          renderPreview(); return;
+        }
         if (o.kind === 'palette') {
           await flush();
           const values = await api.call('palette.values', { id: o.palette, fixtures: qids });

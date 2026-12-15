@@ -138,7 +138,15 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
 ## Stand
 - **B** erledigt (2026-12-15): selbst gewählte Gruppen markiert, „über …“, Teile anders färben, „eigene Farbe“ ↺.
 - **C** erledigt für den Szenen-Editor (2026-12-15): `js/lampselect.js`, Auswahl-Modus in `sim/stage.js`, Auswahl-Leiste.
-  Offen: „Kanäle …“ in der Leiste, Anbindung Sequenz-Schritt/Schnellzugriff/„Gruppe aus Auswahl“, Raumbild links auf Tablet quer.
+  Nachgezogen (2026-12-15): **„🎚 Kanäle …“** in der Leiste – Feld mit einem Regler je Kanalart der gewählten Lampen (Dimmer, Farben, Weiß/Amber/UV,
+  Strobe, Pan/Tilt …, bei gleichen Bereichen auch die Auswahl der Programme; „2/5“ = nur manche Lampen haben den Kanal), nur bei Nutzern mit
+  `chanValues`; **„＋ Gruppe“** legt aus der Auswahl eine Lampengruppe an (`group.create`, Name per Rückfrage, erscheint als Schnellwahl-Chip).
+  **Sequenz-Schritt** (`seqlight.js`, „👆 Im Raum auswählen“ unter „Licht von Schritt …“): Auswahl im Raumbild ↔ Chips der Lampen, Leiste setzt
+  Farbe/Helligkeit/Kanäle im Schritt (Lampen außerhalb der Sequenz werden genannt). **Schnellzugriff** (`quick.js`, „👆 Im Raum auswählen“):
+  Farbknöpfe, Helligkeit, Leiste, Palette und Kanäle übersteuern die gewählten Lampen live (Schlüssel `quick-sel`, gesammelt bis „Freigeben“).
+  **PC/Tablet quer** (ab 1000 px, quer): Raumbild links über die ganze Höhe (bei offenen „Kanälen“ darunter), Liste/Editor rechts, Leiste darunter.
+  Die Auswahl endet beim Wechsel in einen anderen Bereich (`areaChanged`); Ereignis `ldc:lampselect` (window) bei jeder Änderung.
+  Offen: Lied-Teil hat (noch) keine „Kanäle …“ (Änderungen eines Teils kennen nur Farbe/Helligkeit); „Fader-Ziel aus Auswahl“ (C.3.4).
 - **A1** erledigt (2026-12-15): Einrichten › Gottesdienst › Lieder (`js/songs.js`), Daten in `project.extra` „songs“.
   Basis (Szene wählen, „📷 aktuelles Licht übernehmen“ über `scene.create` mit `capture`, „＋ neue Szene“ öffnet den Szenen-Editor),
   Teile mit Vorlagen (Art, Name, Kachelfarbe), Änderungen: Energie in 10-%-Stufen (Dimmer, ohne Dimmer die Farbkanäle), Farbe je Gruppe

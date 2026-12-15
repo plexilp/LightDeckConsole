@@ -170,6 +170,9 @@ lista de dispositivos abre el tipo de un foco.
 - **👆 Seleccionar en la sala:** toca las lámparas en la imagen de la sala en vez de buscarlas (plano: arrastrar un marco; si se solapan, aparece una lista),
   los chips eligen todas, ninguna, invertir, mismo tipo de lámpara o un grupo. La barra de abajo da color, brillo o una paleta a las lámparas elegidas
   en esta escena (las que faltan se añaden). No se mueve nada; dos dedos hacen zoom, en el móvil se empieza con el plano.
+  **🎚 Canales …** abre deslizadores para los canales de las lámparas elegidas (dimmer, colores, blanco/ámbar/UV, pan/tilt …), **＋ Grupo** crea un
+  grupo nuevo con la selección. Lo mismo funciona en «Luz del paso …» de una secuencia (los valores van al paso) y en el acceso rápido ◐
+  (anula las lámparas elegidas en vivo hasta «Liberar»). En el PC o la tableta en horizontal la sala queda a la izquierda y la lista a la derecha.
 - **👁 Vista previa en la imagen de la sala** muestra la escena sin cambiar la sala. **🙈 A ciegas:** los cambios solo quedan en espera y se aplican luego con «Aplicar».
 - **⇄ Comparar** pone dos escenas una junto a otra y prueba la transición.
 - **Carpetas:** «📁 ＋ Carpeta» crea una carpeta (p. ej. «Adviento»); ordena las escenas **arrastrándolas** al título de la carpeta

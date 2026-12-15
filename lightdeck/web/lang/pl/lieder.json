@@ -112,5 +112,19 @@
  "Teil {1} gibt es in diesem Lied nicht": "Ta pieśń nie ma części {1}",
  "Diesen Teil gibt es im Ablauf des Lieds nicht": "Tej części nie ma w przebiegu pieśni",
  "\"kind\" fehlt": "brak \"kind\"",
- "Dieses Lied hat keine Teile dieser Art": "Ta pieśń nie ma części tego rodzaju"
+ "Dieses Lied hat keine Teile dieser Art": "Ta pieśń nie ma części tego rodzaju",
+ "1 Lampe gewählt – Farbe und Helligkeit gelten für sie.": "Wybrano 1 lampę – kolor i jasność dotyczą jej.",
+ "1 gewählte Lampe ist nicht in dieser Sequenz.": "1 wybrana lampa nie należy do tej sekwencji.",
+ "Aus den gewählten Lampen eine neue Gruppe anlegen": "Utwórz nową grupę z wybranych lamp",
+ "Diese Lampen haben keine einstellbaren Kanäle.": "Te lampy nie mają regulowanych kanałów.",
+ "Gruppe aus Auswahl": "Grupa z zaznaczenia",
+ "Gruppe „{name}“ mit 1 Lampe angelegt.": "Utworzono grupę „{name}” z 1 lampą.",
+ "Gruppe „{name}“ mit {n} Lampen angelegt.": "Utworzono grupę „{name}” z {n} lampami.",
+ "Kanäle der gewählten Lampen": "Kanały wybranych lamp",
+ "Kanäle …": "Kanały …",
+ "Lampen im Raumbild antippen.": "Dotknij lamp w widoku sali.",
+ "Name der neuen Gruppe (z. B. „Altar vorne“):": "Nazwa nowej grupy (np. „Ołtarz przód”):",
+ "Regler für die Kanäle der gewählten Lampen (Dimmer, Farben, Pan/Tilt …)": "Suwaki kanałów wybranych lamp (dimmer, kolory, pan/tilt …)",
+ "{n} Lampen gewählt – Farbe und Helligkeit gelten für sie.": "Wybrano lampy: {n} – kolor i jasność dotyczą ich.",
+ "{n} gewählte Lampen sind nicht in dieser Sequenz.": "Wybrane lampy ({n}) nie należą do tej sekwencji."
 }

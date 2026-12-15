@@ -1,6 +1,8 @@
 // LightDeck Console – Licht eines Sequenz-Schritts direkt einstellen (Gruppen, Farbe, Helligkeit, Shutter, Pan/Tilt).
 // Neue Datei für LightDeck Console (Apache-2.0). Ändert nur die Werte des gewählten Schritts im Entwurf des Schritt-Editors;
 // die Live-Ansicht (engine.override.set) übernimmt der Schritt-Editor. Kanalwerte aus der Farbe mit colorValues (DMX Simulator).
+// „👆 Im Raum auswählen“: Lampen im Raumbild antippen (lampselect.js, Konzept Lieder/Auswahl Teil C) – die Auswahl gilt hier wie
+// die Chips, die Leiste unten setzt Farbe, Helligkeit und Kanäle im gewählten Schritt.
 import { colorValues } from '../sim/functions.js';
 import { recentColors, rememberColor } from './colorpop.js';
 import { t, tn } from './i18n.js';
@@ -50,6 +52,9 @@ export function mountSeqLight(ctx, host, hooks) {
   const { st, esc } = ctx;
   const sel = new Set();   // gewählte Lampen (QLC-IDs)
   let color = '#ffffff', level = 255, strobeK = 0.5;
+  const lsel = ctx.lampSelect;
+  let roomPick = localStorage.getItem('ldc.seqRoomPick') === '1';
+  let outside = 0;   // im Raumbild gewählt, aber nicht in dieser Sequenz
 
   const fixturesInStep = (s) => {
     const ids = [...new Set((s?.values || []).map((v) => v[0]))];
@@ -80,6 +85,8 @@ export function mountSeqLight(ctx, host, hooks) {
     const has = (role) => tg.some((f) => f.channels.some((c) => c.role === role));
     const recent = recentColors().filter((c) => !COLORS.some(([x]) => x === c)).slice(0, 6);
     host.innerHTML = `<h4>${t('Licht von {step}', { step: esc(hooks.label()) })} <small class="muted">${t('– Änderungen landen sofort im Schritt')}</small></h4>
+      ${lsel ? `<div class="row wrap"><button type="button" data-sroom class="${roomPick ? 'on' : ''}" aria-pressed="${roomPick}" title="${t('Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben')}">👆 ${t('Im Raum auswählen')}</button>
+        ${roomPick && outside ? `<span class="muted small">${tn(outside, '1 gewählte Lampe ist nicht in dieser Sequenz.', '{n} gewählte Lampen sind nicht in dieser Sequenz.')}</span>` : ''}</div>` : ''}
       <div class="sqgroups row wrap"><span class="muted small">${t('Gruppen:')}</span>
         <button type="button" data-sall class="${fx.length && fx.every((f) => sel.has(f.qlcId)) ? 'on' : ''}">${t('Alle Lampen')}</button>
         ${groups.map((g) => `<button type="button" data-sg="${esc(g.id)}" class="${gOn(g) ? 'on' : ''}">${esc(g.name)}</button>`).join('')}
@@ -102,6 +109,70 @@ export function mountSeqLight(ctx, host, hooks) {
         ${has('pan') || has('tilt') ? `<div class="row wrap">${has('pan') ? `<label class="sqrange">Pan <input type="range" min="0" max="255" data-span value="${avg(s, tg, 'pan')}"></label>` : ''}
           ${has('tilt') ? `<label class="sqrange">Tilt <input type="range" min="0" max="255" data-stilt value="${avg(s, tg, 'tilt')}"></label>` : ''}</div>` : ''}
       </div>`;
+    syncRoom();
+  }
+
+  // ---- Auswahl im Raumbild (lampselect.js)
+  const showIdOf = (qid) => st.show.fixtures.find((f) => f.qlcId === qid)?.id;
+  const EXT_ROLE = { w: 'white', a: 'amber', uv: 'uv' };
+  const room = {
+    visible: () => roomPick && !!hooks.step() && host.isConnected && !host.hidden && !host.closest('[hidden]'),
+    onChange(ids) {
+      const s = hooks.step(); if (!s) return;
+      const inStep = new Set(fixturesInStep(s).map((f) => f.qlcId));
+      const q = [...ids].map((id) => st.show.fixtures.find((f) => f.id === id)?.qlcId);
+      sel.clear(); for (const x of q) if (inStep.has(x)) sel.add(x);
+      outside = q.filter((x) => !inStep.has(x)).length;
+      render();
+    },
+    palettes: () => [],
+    colorInfo() {
+      const s = hooks.step(), tg = s ? targets(s) : [];
+      const roles = new Set(tg.flatMap((f) => f.channels.map((c) => c.role)));
+      const chans = [...(['red', 'green', 'blue'].some((r) => roles.has(r)) ? ['r', 'g', 'b'] : []), ...Object.keys(EXT_ROLE).filter((k) => roles.has(EXT_ROLE[k]))];
+      const extra = Object.keys(EXT_ROLE).filter((k) => roles.has(EXT_ROLE[k])).map((k) => `${k}:${s ? avg(s, tg, EXT_ROLE[k]) : 0}`);
+      return { hex: color, level, chans: chans.join(','), extra: extra.join(',') };
+    },
+    chanValues() {
+      const s = hooks.step(), out = {}; if (!s) return out;
+      for (const f of targets(s)) {
+        const vals = valsOf(s, f.qlcId);
+        f.channels.forEach((c, i) => { if (out[c.role] === undefined && vals.has(i)) out[c.role] = vals.get(i); });
+      }
+      return out;
+    },
+    apply(o) {
+      const s = hooks.step(); if (!s || !targets(s).length) return;
+      if (o.kind === 'chan') { applyRole(o.role, () => o.value, false); return; }
+      if (o.kind === 'color') { color = o.hex; level = o.level; }
+      if (o.kind === 'level') level = o.level;
+      if (o.kind === 'color' || o.kind === 'level') {
+        applyColor(false);
+        if (o.kind === 'color' && o.input?.dataset.extraMan === '1') {   // Weiß/Amber/UV von Hand (Farbauswahl › Regler)
+          const ex = Object.fromEntries((o.input.dataset.extra || '').split(',').filter(Boolean).map((x) => x.split(':')));
+          for (const [k, role] of Object.entries(EXT_ROLE)) if (ex[k] !== undefined) applyRole(role, (f) => Math.round(Number(ex[k]) * (f.channels.some((c) => c.role === 'dimmer') ? 1 : level / 255)), false);
+        }
+        const lv = host.querySelector('[data-slevel]'); if (lv) { lv.value = level; lv.nextElementSibling.textContent = Math.round(level / 2.55) + ' %'; }
+      }
+    },
+  };
+  /** Auswahl-Modus an, solange der Schritt sichtbar ist und der Schalter an ist; Chips hier ↔ Auswahl im Raumbild */
+  function syncRoom() {
+    if (!lsel) return;
+    const want = room.visible();
+    if (want && !lsel.isActive(room)) {
+      // vorhandene Auswahl übernehmen: Raumbild-Auswahl leer → die Chips hier zählen (activate meldet die leere Auswahl zurück)
+      const before = [...sel].map(showIdOf).filter(Boolean);
+      lsel.activate(room);
+      if (!lsel.ids.size && before.length) lsel.set(before);
+    } else if (!want && lsel.isActive(room)) lsel.deactivate(room);
+  }
+  /** Chips hier geändert → Raumbild-Auswahl mitziehen (gewählte Lampen außerhalb der Sequenz bleiben gewählt) */
+  function pushRoom() {
+    if (!lsel?.isActive(room)) return;
+    const s = hooks.step(); if (!s) return;
+    const inStep = new Set(fixturesInStep(s).map((f) => f.id));
+    lsel.set([...[...lsel.ids].filter((id) => !inStep.has(id)), ...[...sel].map(showIdOf).filter(Boolean)]);
   }
   function avg(s, t, role) {
     const vals = [];
@@ -155,15 +226,16 @@ export function mountSeqLight(ctx, host, hooks) {
     const b = e.target.closest('button'); if (!b) return;
     const s = hooks.step(); if (!s) return;
     const fx = fixturesInStep(s);
-    if (b.dataset.sf) { const id = Number(b.dataset.sf); if (sel.has(id)) sel.delete(id); else sel.add(id); return render(); }
-    if (b.hasAttribute('data-sall')) { const all = fx.every((f) => sel.has(f.qlcId)); sel.clear(); if (!all) fx.forEach((f) => sel.add(f.qlcId)); return render(); }
-    if (b.hasAttribute('data-snone')) { sel.clear(); return render(); }
+    if (b.hasAttribute('data-sroom')) { roomPick = !roomPick; localStorage.setItem('ldc.seqRoomPick', roomPick ? '1' : '0'); outside = 0; return render(); }
+    if (b.dataset.sf) { const id = Number(b.dataset.sf); if (sel.has(id)) sel.delete(id); else sel.add(id); render(); return pushRoom(); }
+    if (b.hasAttribute('data-sall')) { const all = fx.every((f) => sel.has(f.qlcId)); sel.clear(); if (!all) fx.forEach((f) => sel.add(f.qlcId)); render(); return pushRoom(); }
+    if (b.hasAttribute('data-snone')) { sel.clear(); render(); return pushRoom(); }
     if (b.dataset.sg) {
       const g = (st.show.groups || []).find((x) => x.id === b.dataset.sg); if (!g) return;
       const gf = fx.filter((f) => g.fixtures.includes(f.id));
       const on = gf.every((f) => sel.has(f.qlcId));
       gf.forEach((f) => (on ? sel.delete(f.qlcId) : sel.add(f.qlcId)));
-      return render();
+      render(); return pushRoom();
     }
     if (b.dataset.sc) { color = b.dataset.sc; rememberColor(color); if (level === 0) level = 255; return applyColor(); }
     if (b.hasAttribute('data-soff')) {

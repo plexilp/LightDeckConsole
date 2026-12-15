@@ -1165,6 +1165,93 @@ await step('Szenen-Editor: Lampen im Raumbild auswählen (Grundriss antippen, Ra
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Auswahl im Raumbild: „Kanäle …“ in der Szene, „＋ Gruppe“ aus der Auswahl, Sequenz-Schritt und Schnellzugriff (live übersteuern)', async () => {
+  const made = { scene: null, seq: null, group: null };
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    const env = await page.evaluate(() => window.ldc.st.show.fixtures.filter((f) => Number.isInteger(f.qlcId) && f.channels.some((c) => c.role === 'blue') && f.channels.some((c) => c.role === 'green')).slice(0, 2)
+      .map((f) => ({ id: f.id, q: f.qlcId, blue: f.channels.findIndex((c) => c.role === 'blue'), green: f.channels.findIndex((c) => c.role === 'green') })));
+    assert.strictEqual(env.length, 2, 'zwei Farb-Lampen');
+    const ids = env.map((e) => e.id);
+    // --- Szene: Kanäle … setzt Blau bei beiden gewählten Lampen (die fehlende kommt dazu)
+    made.scene = (await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Kanäle-Test' }))).id;
+    await subnav('scenes');
+    await page.waitForFunction((i) => document.querySelector(`#scList button[data-id="${i}"]`), { timeout: T(8000) }, made.scene);
+    await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), made.scene);
+    await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Kanäle-Test', { timeout: T(5000) });
+    if (!(await page.$eval('#scRoomPick', (b) => b.classList.contains('on')))) await clickNow('#scRoomPick');
+    await page.waitForFunction(() => !document.querySelector('#lsBar').hidden && !document.querySelector('#lsChans').hidden, { timeout: T(3000) });
+    await page.evaluate((a) => window.ldc.lampSelect.set(a), ids);
+    await page.waitForFunction(() => !document.querySelector('#lsChans').disabled, { timeout: T(2000) });
+    await clickNow('#lsChans');
+    await page.waitForSelector('#lsChanPanel:not([hidden]) [data-lsrole="blue"]', { timeout: T(3000) });
+    assert.ok(await page.$('#lsChanPanel [data-lsrole="dimmer"], #lsChanPanel [data-lsrole="red"]'), 'Regler je Kanalart');
+    await setVal('#lsChanPanel [data-lsrole="blue"]', '77');
+    await page.waitForFunction(async (i, e) => { const s = await window.ldc.api.call('scene.get', { id: i }); return e.every((x) => s.values.find((v) => v.fixture === x.q && v.channel === x.blue)?.value === 77); },
+      { timeout: T(6000), polling: 300 }, made.scene, env);
+    // --- Gruppe aus der Auswahl (Name per Rückfrage), erscheint als Schnellwahl im Raumbild
+    dialogAnswer = { prompt: 'Auswahl-Gruppe Test' };
+    await clickNow('#lsGroup');
+    await page.waitForFunction(() => [...document.querySelectorAll('#lsChips [data-lsg]')].some((b) => b.textContent === 'Auswahl-Gruppe Test'), { timeout: T(8000), polling: 200 });
+    dialogAnswer = {};
+    const g = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((x) => x.name === 'Auswahl-Gruppe Test')));
+    made.group = g.id;
+    assert.deepStrictEqual([...g.fixtures].sort(), env.map((e) => e.q).sort(), 'Gruppe mit den gewählten Lampen');
+    await clickNow('#scRoomPick');
+    await page.waitForFunction(() => document.querySelector('#lsBar').hidden && document.querySelector('#lsChanPanel').hidden, { timeout: T(3000) });
+    // --- Sequenz-Schritt: im Raumbild wählen ↔ Chips, Leiste färbt im Schritt, Kanäle … setzt Grün
+    made.seq = (await page.evaluate((a) => window.ldc.api.call('sequence.create', { name: 'Raum-Seq-Test', fixtures: a }), env.map((e) => e.q))).id;
+    await subnav('seq');
+    await page.waitForFunction((id) => [...document.querySelectorAll('#setupSeq [data-sel] option')].some((o) => o.value === String(id)), { timeout: T(5000) }, made.seq);
+    await page.select('#setupSeq [data-sel]', String(made.seq));
+    await page.waitForSelector('#setupSeq [data-seqlight]:not([hidden]) [data-sroom]', { timeout: T(5000) });
+    if (!(await page.$eval('#setupSeq [data-sroom]', (b) => b.classList.contains('on')))) await clickNow('#setupSeq [data-sroom]');
+    await page.waitForFunction(() => !document.querySelector('#lsBar').hidden && window.ldc.stage.selectMode && !document.querySelector('#stageBox').hidden, { timeout: T(3000) });
+    await page.evaluate((a) => window.ldc.lampSelect.set([a]), ids[0]);
+    await page.waitForFunction((q) => document.querySelector(`#setupSeq [data-sf="${q}"]`)?.classList.contains('on'), { timeout: T(3000) }, env[0].q);
+    await setVal('#lsColor', '#0000ff');
+    await page.waitForFunction((q) => /rgb\(0, ?0, ?255\)/.test(document.querySelector(`#setupSeq [data-sf="${q}"] .sqsw`)?.style.getPropertyValue('--c') || ''), { timeout: T(3000) }, env[0].q);
+    // Chip in der Liste antippen → auch im Raumbild gewählt
+    await clickNow(`#setupSeq [data-sf="${env[1].q}"]`);
+    await page.waitForFunction((id) => window.ldc.lampSelect.has(id) && window.ldc.lampSelect.ids.size === 2, { timeout: T(3000) }, ids[1]);
+    await clickNow('#lsChans');
+    await page.waitForSelector('#lsChanPanel:not([hidden]) [data-lsrole="green"]', { timeout: T(3000) });
+    await setVal('#lsChanPanel [data-lsrole="green"]', '99');
+    await clickNow('#setupSeq [data-editor] [data-save]');
+    await page.waitForFunction((id, e) => window.ldc.api.call('cue.get', { id }).then((c) => e.every((x) => c.steps[0]?.values.some((v) => v[0] === x.q && v[1] === x.green && v[2] === 99))
+      && c.steps[0].values.some((v) => v[0] === e[0].q && v[1] === e[0].blue && v[2] === 255)), { timeout: T(6000), polling: 300 }, made.seq, env);
+    await clickNow('#setupSeq [data-sroom]');
+    await page.waitForFunction(() => document.querySelector('#lsBar').hidden, { timeout: T(3000) });
+    // --- Schnellzugriff: gewählte Lampen live übersteuern, Freigeben
+    await page.click('#areas button[data-area="play"]');
+    const quickWasOpen = !(await page.$eval('#quick', (e) => e.hidden));
+    if (!quickWasOpen) await page.click('#tQuick');
+    await page.waitForSelector('#qPick', { timeout: T(3000) });
+    await clickNow('#qPick');
+    await page.waitForFunction(() => !document.querySelector('#lsBar').hidden && window.ldc.stage.selectMode && !document.querySelector('#stageBox').hidden, { timeout: T(3000) });
+    await page.evaluate((a) => window.ldc.lampSelect.set(a), ids);
+    await page.waitForFunction(() => /2/.test(document.querySelector('#qPickInfo').textContent), { timeout: T(2000) });
+    await clickNow('#qColors button[data-c="#0040ff"]');
+    const addr = await page.evaluate((e) => window.ldc.api.call('fixture.list').then((l) => e.map((x) => { const f = l.find((y) => y.id === x.q); return { u: f.universe, i: f.address - 1 + x.blue }; })), env);
+    await page.waitForFunction((a) => Promise.all(a.map((x) => window.ldc.api.call('universe.values', { universe: x.u }).then((r) => r.values[x.i]))).then((v) => v.every((y) => y === 255)), { timeout: T(6000), polling: 300 }, addr);
+    assert.ok(await page.evaluate(() => window.ldc.api.call('engine.get').then((e) => JSON.stringify(e).includes('quick-sel'))), 'Übersteuerung „quick-sel“ aktiv');
+    await clickNow('#qRelease');
+    await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !JSON.stringify(e).includes('quick-sel')), { timeout: T(5000), polling: 300 });
+    await clickNow('#qPick');
+    await page.waitForFunction(() => document.querySelector('#lsBar').hidden && !window.ldc.stage.selectMode, { timeout: T(3000) });
+    if (!quickWasOpen) await page.click('#tQuick');
+  } finally {
+    dialogAnswer = {};
+    await page.evaluate((m) => {
+      window.ldc.lampSelect.deactivate(); window.ldc.lampSelect.clear();
+      const api = window.ldc.api;
+      return Promise.all([m.scene !== null && api.call('function.delete', { id: m.scene }), m.seq !== null && api.call('function.delete', { id: m.seq }),
+        m.group !== null && api.call('group.delete', { id: m.group }), api.call('engine.override.clear', { key: 'quick-sel' })].map((p) => Promise.resolve(p).catch(() => {})));
+    }, made).catch(() => {});
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click()).catch(() => {});
+  }
+});
+
 await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szenen berechnet, Lied-Ablauf; Basis ändern → Teil neu, eigene Änderung bleibt; Planer nimmt das Lied', async () => {
   await page.click('#areas button[data-area="setup"]');
   // Basis: Lampe A (Farbe, nicht in Gruppe G) rot; G = Gruppe mit einer Farb-Lampe B

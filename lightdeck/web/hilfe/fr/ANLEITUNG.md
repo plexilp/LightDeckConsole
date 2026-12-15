@@ -170,6 +170,9 @@ liste des appareils ouvre le type d’un projecteur.
 - **👆 Sélectionner dans la salle :** toucher les lampes dans la vue de la salle au lieu de les chercher (plan : tracer un cadre ; lampes superposées → petite liste),
   les puces choisissent toutes, aucune, inverser, même type de lampe ou un groupe. La barre du bas donne couleur, luminosité ou palette aux lampes choisies
   dans cette scène (celles qui manquent sont ajoutées). Rien n’est déplacé ; deux doigts zooment, sur téléphone le plan s’affiche d’abord.
+  **🎚 Canaux …** ouvre des curseurs pour les canaux des lampes choisies (gradateur, couleurs, blanc/ambre/UV, pan/tilt …), **＋ Groupe** crée un
+  nouveau groupe à partir de la sélection. Cela fonctionne aussi sous « Lumière de l’étape … » d’une séquence (les valeurs vont dans l’étape) et dans
+  l’accès rapide ◐ (forçage en direct des lampes choisies jusqu’à « Libérer »). Sur PC ou tablette à l’horizontale, la salle est à gauche, la liste à droite.
 - **👁 Aperçu dans la vue de la salle** montre la scène sans modifier la salle. **🙈 Aveugle :** mettre les modifications en attente, « Appliquer » plus tard.
 - **⇄ Comparer** met deux scènes côte à côte et teste la transition.
 - **Dossiers :** « 📁 ＋ Dossier » crée un dossier (p. ex. « Avent »), classez les scènes par **glisser** sur le titre du dossier

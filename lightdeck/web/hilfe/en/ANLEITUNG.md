@@ -171,6 +171,9 @@ fixture list opens the type of a fixture.
 - **👆 Select in the room:** tap lamps in the room view instead of searching (floor plan: drag a frame; overlapping lamps show a small list),
   chips select all, none, invert, same lamp type or a group. The bar at the bottom gives the selected lamps colour, brightness or a palette
   in this scene (missing ones are added). Nothing is moved; two fingers zoom, on phones the floor plan comes first.
+  **🎚 Channels …** opens faders for the channels of the selected lamps (dimmer, colours, white/amber/UV, pan/tilt …), **＋ Group** creates a new
+  group from the selection. The same works under “Light of step …” in a sequence (values go into the step) and in the ◐ quick access
+  (overrides the selected lamps live until “Release”). On a PC or landscape tablet the room view is on the left, the list on the right.
 - **👁 Preview in the room view** shows the scene without changing the room. **🙈 Blind:** only note changes, “Apply” them later.
 - **⇄ Compare** puts two scenes side by side and tests the transition.
 - **Folders:** “📁 ＋ Folder” creates a folder (e.g. “Advent”); sort scenes into it by **dragging** them onto the folder heading

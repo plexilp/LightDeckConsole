@@ -168,6 +168,9 @@ apparatenlijst opent het type van een armatuur.
 - **👆 In de ruimte kiezen:** lampen in het ruimtebeeld aantikken in plaats van zoeken (plattegrond: kader trekken; overlappende lampen → kleine lijst),
   chips kiezen alle, geen, omkeren, zelfde lamptype of een groep. De balk onderaan geeft de gekozen lampen kleur, helderheid of een palet
   in deze scène (ontbrekende komen erbij). Er wordt niets verschoven; twee vingers zoomen, op de telefoon start de plattegrond.
+  **🎚 Kanalen …** opent schuiven voor de kanalen van de gekozen lampen (dimmer, kleuren, wit/amber/UV, pan/tilt …), **＋ Groep** maakt van de
+  selectie een nieuwe groep. Hetzelfde werkt onder „Licht van stap …” in een sequentie (waarden gaan in de stap) en in de ◐-snelkeuze
+  (overschrijft de gekozen lampen live tot „Vrijgeven”). Op de pc en een liggende tablet staat het ruimtebeeld links, de lijst rechts.
 - **👁 Voorbeeld in het ruimtebeeld** toont de scène zonder de ruimte te wijzigen. **🙈 Blind:** wijzigingen alleen voormerken, later “Toepassen”.
 - **⇄ Vergelijken** zet twee scènes naast elkaar en test de overgang.
 - **Mappen:** “📁 ＋ Map” maakt een map aan (bijv. “Advent”), sorteer scènes door ze te **slepen** naar de mapkop

@@ -112,5 +112,19 @@
  "Teil {1} gibt es in diesem Lied nicht": "Ce chant n’a pas de partie {1}",
  "Diesen Teil gibt es im Ablauf des Lieds nicht": "Cette partie ne figure pas dans la conduite du chant",
  "\"kind\" fehlt": "\"kind\" manquant",
- "Dieses Lied hat keine Teile dieser Art": "Ce chant n’a aucune partie de ce type"
+ "Dieses Lied hat keine Teile dieser Art": "Ce chant n’a aucune partie de ce type",
+ "1 Lampe gewählt – Farbe und Helligkeit gelten für sie.": "1 projecteur sélectionné – la couleur et la luminosité s’y appliquent.",
+ "1 gewählte Lampe ist nicht in dieser Sequenz.": "1 projecteur sélectionné n’est pas dans cette séquence.",
+ "Aus den gewählten Lampen eine neue Gruppe anlegen": "Créer un nouveau groupe à partir des projecteurs sélectionnés",
+ "Diese Lampen haben keine einstellbaren Kanäle.": "Ces projecteurs n’ont pas de canaux réglables.",
+ "Gruppe aus Auswahl": "Groupe depuis la sélection",
+ "Gruppe „{name}“ mit 1 Lampe angelegt.": "Groupe « {name} » avec 1 projecteur créé.",
+ "Gruppe „{name}“ mit {n} Lampen angelegt.": "Groupe « {name} » avec {n} projecteurs créé.",
+ "Kanäle der gewählten Lampen": "Canaux des projecteurs sélectionnés",
+ "Kanäle …": "Canaux …",
+ "Lampen im Raumbild antippen.": "Touchez les projecteurs dans la vue de la salle.",
+ "Name der neuen Gruppe (z. B. „Altar vorne“):": "Nom du nouveau groupe (p. ex. « Autel avant ») :",
+ "Regler für die Kanäle der gewählten Lampen (Dimmer, Farben, Pan/Tilt …)": "Curseurs pour les canaux des projecteurs sélectionnés (gradateur, couleurs, pan/tilt …)",
+ "{n} Lampen gewählt – Farbe und Helligkeit gelten für sie.": "{n} projecteurs sélectionnés – la couleur et la luminosité s’y appliquent.",
+ "{n} gewählte Lampen sind nicht in dieser Sequenz.": "{n} projecteurs sélectionnés ne sont pas dans cette séquence."
 }

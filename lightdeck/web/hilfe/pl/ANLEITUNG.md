@@ -168,6 +168,9 @@ liście urządzeń otwiera typ oprawy.
 - **👆 Wybierz w sali:** stuknij lampy na obrazie sali zamiast ich szukać (plan: przeciągnij ramkę; nakładające się lampy → mała lista),
   przyciski wybierają wszystkie, żadne, odwróć, ten sam typ lampy lub grupę. Pasek na dole nadaje wybranym lampom kolor, jasność lub paletę
   w tej scenie (brakujące zostaną dodane). Nic nie jest przesuwane; dwa palce przybliżają, na telefonie najpierw jest plan.
+  **🎚 Kanały …** otwiera suwaki kanałów wybranych lamp (dimmer, kolory, biały/bursztynowy/UV, pan/tilt …), **＋ Grupa** tworzy nową grupę
+  z zaznaczenia. To samo działa w „Światło kroku …” sekwencji (wartości trafiają do kroku) i w szybkim dostępie ◐ (nadpisuje wybrane lampy
+  na żywo aż do „Zwolnij”). Na komputerze i tablecie poziomo obraz sali jest po lewej, lista po prawej.
 - **👁 Podgląd na obrazie sali** pokazuje scenę bez zmiany sali. **🙈 Blind:** zmiany tylko się zapamiętują, później „Zastosuj”.
 - **⇄ Porównaj** zestawia dwie sceny obok siebie i testuje przejście.
 - **Foldery:** „📁 ＋ Folder” tworzy folder (np. „Adwent”), sceny przeciągasz na nagłówek folderu, aby je posortować
