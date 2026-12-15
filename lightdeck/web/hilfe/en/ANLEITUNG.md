@@ -163,6 +163,9 @@ fixture list opens the type of a fixture.
 
 - At the top, a **preview bar** with all fixtures (in the arrangement of the groups).
 - **“＋ Fixtures / groups …”** opens a list with tick boxes. Each group is a card with colour, brightness and ✕; its fixtures expand inside it.
+  Groups you chose yourself are highlighted in the list; sub-groups that are only included are greyed out with “via ‘All RGB’”.
+  In the card, the buttons under **“Colour parts differently”** (e.g. Left, Right) colour only those fixtures; fixtures with their own colour
+  show **“own colour”** and **↺** (back to the group).
 - **Colour gradient** per group: colours (＋ for more), rainbow, direction (left → right, top → bottom … or by DMX address) and brightness
   (same, brighter, darker …); can be saved as a **💾 template**, “🌈 Apply gradient”.
 - **👁 Preview in the room view** shows the scene without changing the room. **🙈 Blind:** only note changes, “Apply” them later.

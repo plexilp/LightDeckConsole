@@ -997,6 +997,21 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   await page.waitForSelector(`#scEdit .scgcard[data-grp="${big.id}"]`, { timeout: T(5000) });
   assert.strictEqual(await page.$$eval('#scEdit .scgcard', (l) => l.length), 1, 'nur die große Gruppe als Karte');
   assert.deepStrictEqual((await page.evaluate((i) => window.ldc.api.call('scene.get', { id: i }), sc.id)).groups, [big.id], 'Gruppe in der Szene gemerkt');
+  // Auswahl zeigt: selbst gewählt (✓) vs. nur „über …“ enthalten
+  const sub = gl.find((o) => o !== big && o.fixtures.length < big.fixtures.length && o.fixtures.every((id) => big.fixtures.includes(id)));
+  await clickNow('#scPick');
+  await page.waitForSelector('#scPicker', { timeout: T(3000) });
+  assert.ok(await page.$eval(`#scPicker [data-pkg="${big.id}"]`, (c) => c.closest('.pkg').classList.contains('own')), 'große Gruppe als selbst gewählt markiert');
+  assert.match(await page.$eval(`#scPicker [data-pkg="${sub.id}"]`, (c) => c.closest('.pkg').querySelector('.pkvia')?.textContent || ''), /über/, 'Untergruppe „über …“');
+  await clickNow('#pkCancel');
+  // Untergruppe in der Karte anders färben → ihre Lampen bekommen die Farbe, danach „eigene Farbe“, ↺ setzt zurück
+  await page.$eval(`.scgcard[data-grp="${big.id}"] .scgbody`, (b) => { b.hidden = false; });
+  await page.$eval(`.scgcard[data-grp="${big.id}"] .subcolor[data-sub="${sub.id}"]`, (c) => { c.value = '#00ff00'; c.dispatchEvent(new Event('input', { bubbles: true })); });
+  assert.ok(await page.evaluate((ids) => ids.every((id) => document.querySelector(`.scfx[data-fx="${id}"] .fxcolor`)?.value === '#00ff00'), sub.fixtures), 'Untergruppe gefärbt');
+  await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);   // neu zeichnen
+  await page.waitForFunction((g) => document.querySelector(`.scgcard[data-grp="${g}"] .likegrp`), { timeout: T(5000) }, big.id);
+  await page.$eval(`.scgcard[data-grp="${big.id}"] .scgbody`, (b) => { b.hidden = false; });
+  await clickNow(`.scgcard[data-grp="${big.id}"] .likegrp`);
   // Farbverlauf rot → blau
   await page.evaluate((g) => { const c = document.querySelector(`.scgcard[data-grp="${g}"]`); const gs = c.querySelectorAll('[data-gs]'); gs[0].value = '#ff0000'; gs[gs.length - 1].value = '#0000ff'; }, big.id);
   await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, 'dmxup');

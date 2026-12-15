@@ -173,13 +173,22 @@ export function mountScenes(ctx) {
     sf.channels.forEach((c, i) => { for (const [key, role] of Object.entries(EXT_ROLE)) if (c.role === role && ex[key] !== undefined) out.set(i, Math.round(Number(ex[key]) * k)); });
     return out;
   }
+  /** Lampe weicht von der Gruppe ab (Farbe oder Helligkeit, mit etwas Toleranz) */
+  function differs(col, grp) {
+    if (Math.abs((Number(col.level) || 0) - (Number(grp.level) || 0)) > 3) return true;
+    if (!col.hasColor || !grp.hasColor) return false;
+    const a = parseInt(col.hex.slice(1), 16), b = parseInt(grp.hex.slice(1), 16);
+    return [16, 8, 0].some((sh) => Math.abs(((a >> sh) & 255) - ((b >> sh) & 255)) > 6);
+  }
   /** eine Lampe als kompakte Zeile: Farbpunkt, Name, Helligkeit, ✕ – Kanäle und Palette aufklappbar */
-  function lampRow(fxId, vals) {
+  function lampRow(fxId, vals, grp = null) {
     const fx = fixtures.find((f) => f.id === fxId); if (!fx) return '';
     const sf = simFx(fx), col = colorOf(sf, vals), quick = sf && (col.hasColor || col.hasDimmer);
+    // in einer Gruppen-Karte: weicht die Lampe von der Gruppe ab? → Hinweis „eigene Farbe“ und ↺ „wie Gruppe“
+    const own = grp && differs(col, grp);
     return `<section class="scfx" data-fx="${fxId}">
       <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="fxcolor" value="${col.hex}" ${chanAttrs([sf], [vals])} aria-label="${t('Farbe {name}', { name: esc(fx.name) })}">` : `<span class="nocolor" title="${t('ohne Farbe')}"></span>`}
-        <span class="scname"><b>${esc(fx.name)}</b> <small class="muted">U${fx.universe}·${fx.address}</small><small class="scsrc" data-src="${fxId}"></small></span>
+        <span class="scname"><b>${esc(fx.name)}</b> <small class="muted">U${fx.universe}·${fx.address}</small>${own ? ` <small class="ownbadge">${t('eigene Farbe')}</small><button type="button" class="likegrp" data-likegrp="${fxId}" title="${t('Wieder wie die Gruppe')}" aria-label="${t('{name} wieder wie die Gruppe', { name: esc(fx.name) })}">↺</button>` : ''}<small class="scsrc" data-src="${fxId}"></small></span>
         ${quick ? `<label class="lvl" title="${t('Helligkeit')}"><input type="range" class="fxlevel" min="0" max="255" value="${col.level}" aria-label="${t('Helligkeit {name}', { name: esc(fx.name) })}"><b>${Math.round(col.level / 2.55)} %</b></label>` : '<span></span>'}
         <span class="cpbtns"><button type="button" data-cpfx="${fxId}" title="${t('Werte dieser Lampe kopieren')}" aria-label="${t('Werte von {name} kopieren', { name: esc(fx.name) })}">⧉</button>${clip ? `<button type="button" data-pafx="${fxId}" title="${t('Werte von „{name}“ einfügen', { name: esc(clip.name) })}" aria-label="${t('Werte einfügen in {name}', { name: esc(fx.name) })}">📋</button>` : ''}</span>
         <button type="button" data-rmfx="${fxId}" title="${t('Lampe aus der Szene nehmen')}" aria-label="${t('{name} aus der Szene nehmen', { name: esc(fx.name) })}">✕</button></div>
@@ -219,9 +228,15 @@ export function mountScenes(ctx) {
       const col = cols.find((c) => c.hasColor) || cols[0];
       const level = Math.max(0, ...cols.map((c) => Number(c.level) || 0));   // Helligkeit der Gruppe: die hellste Lampe (nach einem Verlauf nicht die erste)
       const open = openGroups.has(g.id);
-      cards.push(`<section class="scgrp scgcard" data-grp="${g.id}">
-        <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" ${chanAttrs(ids.map((id) => simFx(fixtures.find((f) => f.id === id) || {})), ids.map((id) => byFx.get(id) || new Map()))}" aria-label="${t('Farbe Gruppe {name}', { name: esc(g.name) })}">` : '<span class="nocolor"></span>'}
-          <button type="button" class="scgtoggle" data-gtoggle="${g.id}" aria-expanded="${open}"><span class="car">${open ? '▾' : '▸'}</span> <b>${esc(g.name)}</b> <small class="muted">${tn(ids.length, '1 Lampe', '{n} Lampen')}</small></button>
+      const grpInfo = { hex: col.hex, level, hasColor: col.hasColor };
+      const nOwn = cols.filter((c) => differs(c, grpInfo)).length;
+      const chosen = added.includes(g);
+      // enthaltene Untergruppen (z. B. Links/Rechts in „Alle RGB“): als Farbknöpfe, um sie anders zu färben
+      const inCard = new Set(ids);
+      const subs = groups.filter((sg) => sg.id !== g.id && sg.fixtures.length < ids.length && sg.fixtures.some((id) => inCard.has(id)) && sg.fixtures.every((id) => inCard.has(id) || !byFx.has(id)));
+      cards.push(`<section class="scgrp scgcard ${chosen ? 'chosen' : ''}" data-grp="${g.id}">
+        <div class="scrow">${col.hasColor ? `<input type="color" data-pop class="grpcolor" value="${col.hex}" ${chanAttrs(ids.map((id) => simFx(fixtures.find((f) => f.id === id) || {})), ids.map((id) => byFx.get(id) || new Map()))} aria-label="${t('Farbe Gruppe {name}', { name: esc(g.name) })}">` : '<span class="nocolor"></span>'}
+          <button type="button" class="scgtoggle" data-gtoggle="${g.id}" aria-expanded="${open}"><span class="car">${open ? '▾' : '▸'}</span> <b>${esc(g.name)}</b> <small class="muted">${tn(ids.length, '1 Lampe', '{n} Lampen')}${nOwn && nOwn < ids.length ? ' · ' + tn(nOwn, '1 mit eigener Farbe', '{n} mit eigener Farbe') : ''}${chosen ? '' : ' · ' + t('automatisch zugeordnet')}</small></button>
           <label class="lvl" title="${t('Helligkeit für alle')}"><input type="range" class="grplevel" min="0" max="255" value="${level}" aria-label="${t('Helligkeit Gruppe {name}', { name: esc(g.name) })}"><b>${Math.round(level / 2.55)} %</b></label>
           ${clip ? `<button type="button" data-pagrp="${g.id}" title="${t('Werte von „{name}“ in alle Lampen der Gruppe einfügen', { name: esc(clip.name) })}">📋</button>` : ''}
           <button type="button" class="rmgrp" data-rmgrp="${g.id}" title="${t('Alle Lampen dieser Gruppe aus der Szene nehmen')}" aria-label="${t('Gruppe {name} aus der Szene nehmen', { name: esc(g.name) })}">✕</button></div>
@@ -232,7 +247,11 @@ export function mountScenes(ctx) {
           <label class="chk"><input type="checkbox" data-grain ${gradUi.get(String(g.id))?.rainbow ? 'checked' : ''}> ${t('Regenbogen')}</label><button type="button" data-gapply="${g.id}">🌈 ${t('Verlauf anwenden')}</button>
           <select data-gtpl aria-label="${t('Vorlage laden')}"><option value="">${t('Vorlage …')}</option>${gradTemplates.map((tp, i) => `<option value="${i}">${esc(tp.name)}</option>`).join('')}</select>
           <button type="button" data-gsave title="${t('Farben, Richtung und Helligkeit als Vorlage speichern')}">💾 ${t('Vorlage')}</button></div>` : ''}
-        <div class="scgbody" ${open ? '' : 'hidden'}>${ids.map((id) => lampRow(id, byFx.get(id))).join('')}</div></section>`);
+        ${subs.length && col.hasColor ? `<div class="subchips"><span class="muted small">${t('Teile anders färben:')}</span>${subs.map((sg) => {
+          const sids = sg.fixtures.filter((id) => inCard.has(id));
+          return `<label class="subchip" title="${t('{name}: {n} Lampen anders färben', { name: esc(sg.name), n: sids.length })}"><input type="color" data-pop class="subcolor" data-sub="${sg.id}" value="${col.hex}" ${chanAttrs(sids.map((id) => simFx(fixtures.find((f) => f.id === id) || {})), sids.map((id) => byFx.get(id) || new Map()))} aria-label="${t('Farbe {name}', { name: esc(sg.name) })}"> ${esc(sg.name)}</label>`;
+        }).join('')}</div>` : ''}
+        <div class="scgbody" ${open ? '' : 'hidden'}>${ids.map((id) => lampRow(id, byFx.get(id), grpInfo)).join('')}</div></section>`);
     }
     const single = [...byFx.keys()].filter((id) => !shown.has(id));
     return (cards.length ? `<h4 class="schead">${t('Gruppen')}</h4>${cards.join('')}` : '')
@@ -307,9 +326,16 @@ export function mountScenes(ctx) {
   function pickerSync() {
     const pk = box.querySelector('#scPicker'); if (!pk) return;
     const on = new Set([...pk.querySelectorAll('[data-pkf]:checked')].map((i) => Number(i.dataset.pkf)));
+    // selbst gewählte Gruppen (in der Szene oder hier angeklickt) – und welche nur „mit drin“ sind (über eine größere gewählte)
+    const chosen = groups.filter((g) => (pkTouched.has(g.id) ? pkTouched.get(g.id) : (current?.groups || []).includes(g.id)));
     for (const c of pk.querySelectorAll('[data-pkg]')) {
       const g = groups.find((x) => x.id === Number(c.dataset.pkg)); const n = g ? g.fixtures.filter((id) => on.has(id)).length : 0;
       c.checked = !!g && n === g.fixtures.length && n > 0; c.indeterminate = n > 0 && !c.checked;
+      const own = chosen.includes(g), via = !own && c.checked && chosen.find((x) => x !== g && g.fixtures.every((id) => x.fixtures.includes(id)));
+      const lab = c.closest('.pkg'); lab.classList.toggle('own', own); lab.classList.toggle('via', !!via);
+      let note = lab.querySelector('.pkvia');
+      if (via) { if (!note) { note = document.createElement('small'); note.className = 'pkvia'; lab.append(note); } note.textContent = t('über „{name}“', { name: via.name }); }
+      else note?.remove();
     }
     pk.querySelector('#pkInfo').textContent = tn(on.size, '1 Lampe gewählt', '{n} Lampen gewählt');
   }
@@ -591,6 +617,17 @@ export function mountScenes(ctx) {
     }
     if (e.target.classList.contains('fxcolor') || e.target.classList.contains('fxlevel')) { if (current) { applyQuick(e.target.closest('.scfx')); renderPreview(); } return; }
     if (e.target.classList.contains('grpcolor') || e.target.classList.contains('grplevel')) { if (current) applyGroup(e.target.closest('.scgrp')); return; }
+    if (e.target.classList.contains('subcolor') && current) {   // Untergruppe (z. B. „Links“) in der Karte anders färben
+      const card = e.target.closest('.scgrp'), sg = groups.find((x) => x.id === Number(e.target.dataset.sub)); if (!sg) return;
+      for (const id of sg.fixtures) {
+        const sec = card.querySelector(`.scfx[data-fx="${id}"]`); if (!sec) continue;
+        const c = sec.querySelector('.fxcolor'); if (!c) continue;
+        c.value = e.target.value;
+        if (e.target.dataset.extraMan === '1') { c.dataset.extra = e.target.dataset.extra; c.dataset.extraMan = '1'; }
+        applyQuick(sec);
+      }
+      renderPreview(); return;
+    }
     const r = e.target.closest('input[type=range]'); if (!r || !current) return;
     const fx = Number(r.closest('.scfx').dataset.fx);
     r.nextElementSibling.textContent = r.value; r.parentElement.classList.remove('unset');
@@ -798,6 +835,16 @@ export function mountScenes(ctx) {
     if (tgt.id === 'scDel') {
       if (!confirm(t('Szene „{name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).', { name: current.name }))) return;
       try { await api.call('function.delete', { id: current.id }); current = null; wantId = null; await loadList(false); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
+      return;
+    }
+    const lg = tgt.closest('button[data-likegrp]');
+    if (lg) {   // Lampe wieder wie ihre Gruppe (Farbe und Helligkeit der Karte)
+      const sec = lg.closest('.scfx'), card = lg.closest('.scgrp');
+      const gc = card?.querySelector('.grpcolor'), gl = card?.querySelector('.grplevel'), c = sec.querySelector('.fxcolor'), l = sec.querySelector('.fxlevel');
+      if (c && gc) { c.value = gc.value; c.dataset.extra = gc.dataset.extra || ''; delete c.dataset.extraMan; }
+      if (l && gl) l.value = gl.value;
+      applyQuick(sec); renderPreview();
+      lg.previousElementSibling?.remove(); lg.remove();
       return;
     }
     const cp = tgt.closest('button[data-cpfx]')?.dataset.cpfx;

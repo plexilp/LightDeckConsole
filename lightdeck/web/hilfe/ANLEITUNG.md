@@ -163,6 +163,9 @@ Geräteliste öffnet den Typ einer Lampe.
 
 - Oben eine **Vorschau-Leiste** mit allen Lampen (in der Anordnung der Gruppen).
 - **„＋ Lampen / Gruppen …“** öffnet eine Liste mit Häkchen. Jede Gruppe ist eine Karte mit Farbe, Helligkeit und ✕, ihre Lampen klappen darin auf.
+  Selbst gewählte Gruppen sind in der Liste kräftig markiert, Untergruppen, die nur mit drin sind, grau mit „über „Alle RGB““.
+  In der Karte färben die Knöpfe unter **„Teile anders färben“** (z. B. Links, Rechts) nur diese Lampen; Lampen mit eigener Farbe zeigen
+  **„eigene Farbe“** und **↺** (wieder wie die Gruppe).
 - **Farbverlauf** je Gruppe: Farben (＋ für mehr), Regenbogen, Richtung (links → rechts, oben → unten … oder nach DMX-Adresse) und Helligkeit
   (gleich, heller, dunkler …); als **💾 Vorlage** speicherbar, „🌈 Verlauf anwenden“.
 - **👁 Vorschau im Raumbild** zeigt die Szene, ohne den Raum zu ändern. **🙈 Blind:** Änderungen nur vormerken, später „Übernehmen“.
