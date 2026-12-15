@@ -2095,6 +2095,62 @@ await step('Projekt zusammenführen: Vorschau, Abhängigkeiten, neue IDs/Adresse
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
 
+await step('Lied weitergeben: project.export.subset (nur Gebrauchtes) → project.merge mit Zuordnung (fixtureMap), gleiche Gruppen, IDs umgeschrieben', async () => {
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+  const spot = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Spot', universe: 1, address: 20, channels: 2 })).result.fixtures[0];
+  const grp = (await a.call('group.create', { name: 'Bühne', fixtures: [0, spot.id] })).result;
+  const base = (await a.call('scene.create', { name: 'Lied-X (Basis)', values: [{ fixture: 0, channel: 0, value: 100 }], autoLayouts: false })).result;
+  const part = (await a.call('scene.create', { name: 'Lied-X › Refrain', values: [{ fixture: spot.id, channel: 0, value: 222 }], autoLayouts: false })).result;
+  const ch = (await a.call('chaser.create', { name: 'Lied: Lied-X', steps: [{ function: base.id, hold: null }, { function: part.id, hold: null }] })).result;
+  await a.call('scene.create', { name: 'Fremd', values: [{ fixture: 0, channel: 2, value: 9 }] });
+  assert.strictEqual((await a.call('project.export.subset', {})).error.code, 'invalid', 'nichts gewählt');
+  const ex = (await a.call('project.export.subset', { functions: [ch.id], groups: [grp.id] })).result;
+  assert.strictEqual(ex.format, 'qxw');
+  assert.deepStrictEqual(ex.functions, [base.id, part.id, ch.id].sort((x, y) => x - y), 'Chaser + Szenen');
+  assert.deepStrictEqual(ex.fixtures, [0, spot.id]);
+  assert.ok(!ex.xml.includes('Fremd') && ex.xml.includes('<Workspace') && ex.xml.includes('Bühne'), 'nur Gebrauchtes');
+  const g = client(); await g.open;   // wie project.export: auch Gäste dürfen exportieren
+  assert.ok((await g.call('project.export.subset', { functions: [ch.id] })).result.xml.includes('Lied: Lied-X'));
+  g.ws.close();
+
+  // Ziel: Testprojekt mit „Lampe“ (gleicher Typ wie in der Datei) – Spot fehlt
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+  const pv = (await a.call('project.merge.preview', { xml: ex.xml })).result;
+  const pl = pv.fixtures.find((f) => f.name === 'Lampe'), ps = pv.fixtures.find((f) => f.name === 'Spot');
+  assert.deepStrictEqual(pl.candidates.map((c) => c.id), [0], 'gleicher Typ im Ziel');
+  assert.strictEqual(pl.free, false, 'alte Adresse belegt');
+  assert.strictEqual(ps.free, true);
+  assert.ok(pl.inLibrary && ps.inLibrary);
+  assert.strictEqual(pv.functions.length, 3);
+  // ohne Zuordnung: alles neu
+  const all = { xml: ex.xml, functions: pv.functions.map((f) => f.id), groups: pv.groups.map((x) => x.id), fixtures: pv.fixtures.map((f) => f.id), reuseGroups: true };
+  const m1 = (await a.call('project.merge', all)).result;
+  assert.ok(m1.fixtures.every((x) => !x.reused) && m1.fixtures.length === 2, JSON.stringify(m1.fixtures));
+  assert.strictEqual((await a.call('fixture.list')).result.length, 3);
+  await a.call('project.undo'); await sleep(400);
+  assert.strictEqual((await a.call('fixture.list')).result.length, 1, 'rückgängig');
+  // „Lampe“ der vorhandenen Lampe zuordnen, Spot neu
+  const m = (await a.call('project.merge', { ...all, fixtureMap: { [pl.id]: 0 } })).result;
+  const fxTo = Object.fromEntries(m.fixtures.map((x) => [x.from, x]));
+  assert.ok(fxTo[pl.id].reused && fxTo[pl.id].to === 0, JSON.stringify(m.fixtures));
+  assert.ok(!fxTo[ps.id].reused && fxTo[ps.id].address === 20);
+  const fnTo = Object.fromEntries(m.functions.map((x) => [x.from, x.to]));
+  assert.deepStrictEqual((await a.call('scene.get', { id: fnTo[base.id] })).result.values.map((v) => [v.fixture, v.channel, v.value]), [[0, 0, 100]]);
+  assert.deepStrictEqual((await a.call('scene.get', { id: fnTo[part.id] })).result.values.map((v) => [v.fixture, v.value]), [[fxTo[ps.id].to, 222]]);
+  assert.deepStrictEqual((await a.call('cue.get', { id: fnTo[ch.id] })).result.steps.map((x) => x.function), [fnTo[base.id], fnTo[part.id]]);
+  const gTo = m.groups[0];
+  assert.ok(!gTo.reused && (await a.call('group.list')).result.find((x) => x.id === gTo.to).fixtures.length === 2);
+  // nochmal übernehmen: Gruppe gleich → weiterbenutzt (reuseGroups), Lampen über matchExisting
+  const m2 = (await a.call('project.merge', { ...all, matchExisting: true })).result;
+  assert.ok(m2.groups[0].reused && m2.groups[0].to === gTo.to, JSON.stringify(m2.groups));
+  assert.ok(m2.fixtures.every((x) => x.reused));
+  assert.ok(m2.functions.find((x) => x.from === ch.id).name === 'Lied: Lied-X (2)');
+  await a.call('project.undo'); await sleep(400);
+  await a.call('project.undo'); await sleep(400);
+  assert.strictEqual((await a.call('function.list')).result.length, 2, 'alles rückgängig');
+  await a.call('project.import', { xml: qxw }); await sleep(1500);
+});
+
 await step('Lieder bedienen (song.*): Weiter bleibt am Liedende, Zurück, Teil-Art, Lied-Wechsel, im Gottesdienst-Ablauf, Stopp, Ereignis, Tasten', async () => {
   await a.call('subscribe', { topics: ['functions'] });
   const fx = (await a.call('fixture.list')).result[0];

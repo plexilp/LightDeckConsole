@@ -311,6 +311,13 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   Zo ontstaan in QLC+ echte scènes „Lied › Deel” (met effecten een collectie „Lied › Deel ✦”) en een verloop „Lied: titel”
   (één stap per deel, wacht op „Verder”). Verander je de basis, dan rekent LightDeck de delen opnieuw uit – hun eigen wijzigingen blijven.
   In de **planner** krijgt een lied met dezelfde titel automatisch zijn liedverloop; onbekende liederen maak je aan met „🎵＋ als lied aanmaken”.
+- **Liederen doorgeven** (Instellen › Dienst › Liederen): „⬇ Exporteren” in een lied (of „⬇ Alles exporteren” boven de lijst) downloadt een bestand
+  `<titel>.ldcsong` – met basis, deelscènes, effecten, liedverloop, de gebruikte armaturen en groepen en eigen armatuurtypen. „⬆ Lied
+  importeren …” op een ander apparaat of in een ander project toont eerst wat er gebeurt: per armatuur „bestaande armatuur gebruiken”
+  (zelfde type; de identieke armatuur is voorgeselecteerd) of „＋ nieuw aanmaken” (met adres; is het bezet, dan het volgende vrije),
+  ontbrekende armatuurtypen uit het bestand opnemen, en bij dezelfde titel „toevoegen als … (2)” of „bestaand lied vervangen”. Pas
+  „Importeren” maakt alles aan. Armaturen en functies zijn in één stap ongedaan te maken via ☰ › Ongedaan maken; de vermelding in de
+  liederenlijst blijft (verwijder dan het lied).
 - **Liedweergave** (Cuelijst › schakelaar „Lijst | Lied”, ook als layout-element „Lied” voor kiosk/Pi): het lopende lied groot met zijn delen
   als tegels in de volgorde (huidig deel licht, volgend gestippeld). Aantikken springt naar het deel, **Verder** gaat naar het volgende – aan het
   einde van het lied blijft het staan; „volgend lied ▶” wisselt bewust. „Springen” gaat naar het volgende deel van een soort (bijv. refrein).

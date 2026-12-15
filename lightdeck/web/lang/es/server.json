@@ -252,5 +252,6 @@
  "– wird so weit möglich gelesen": "– se lee en la medida de lo posible",
  "“ nicht gefunden": "» no encontrado",
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "«systemcommand» está bloqueado: los scripts no pueden iniciar programas aquí",
- "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "«{1}»: {2} horas de uso: mantenimiento pendiente (cada {3} h)."
+ "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "«{1}»: {2} horas de uso: mantenimiento pendiente (cada {3} h).",
+ "Nichts zum Exportieren ausgewählt": "No se ha seleccionado nada para exportar"
 }

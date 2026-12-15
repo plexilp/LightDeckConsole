@@ -10,10 +10,11 @@
 // den Teilen in der Reihenfolge als Schritte (Halten ∞, Überblendzeit je Teil). Ändert sich die Basis, werden die Teil-Szenen neu
 // berechnet – die eigenen Änderungen eines Teils bleiben.
 // API: project.extra.get/set, function.list/rename/delete/path.set/start/stop, scene.get/create/values.set, collection.create/update,
-// chaser.create/steps.set, group.list, fixture.list.
+// chaser.create/steps.set, group.list, fixture.list. Weitergeben (Export/Import als .ldcsong): songtransfer.js.
 import { colorValues } from '../sim/functions.js';
 import { listTools, byFolder, optionsByFolder } from './listsort.js';
 import { t, tn } from './i18n.js';
+import { exportSongs, mountSongImport } from './songtransfer.js';
 
 /** Arten von Teilen (Schlüssel bleibt gleich, Anzeige übersetzt) mit Standardfarbe der Kachel */
 export const KINDS = {
@@ -101,7 +102,9 @@ export function mountSongs(ctx, openEditor) {
   const box = $('#setupSongs');
   box.innerHTML = `<div class="row"><button type="button" data-new class="primary">＋ ${t('Lied')}</button>
       <label>${t('Neues Lied wie …')} <select data-like aria-label="${t('Neues Lied wie …')}"></select></label>
-      <span class="grow"></span><span class="muted small" data-info></span></div>
+      <span class="grow"></span><span class="muted small" data-info></span>
+      <button type="button" data-expall title="${t('Alle angezeigten Lieder mit ihren Szenen, Effekten und Lampen als Datei herunterladen')}">⬇ ${t('Alle exportieren')}</button>
+      <button type="button" data-import title="${t('Lieder aus einer .ldcsong-Datei übernehmen')}">⬆ ${t('Lied importieren …')}</button></div>
     <div class="scgrid sggrid"><ul class="sclist" data-list aria-label="${t('Lieder')}"></ul><div class="sgedit" data-edit></div></div>`;
   const q = (k) => box.querySelector(`[data-${k}]`);
   let songs = [], rev = null, cur = null, selPart = null, selOrder = -1;
@@ -267,6 +270,7 @@ export function mountSongs(ctx, openEditor) {
         <label>${t('Ordner')} <input data-folder value="${esc(s.folder || '')}" maxlength="60" class="sgfolder" list="sgFolders" translate="no"></label>
         <datalist id="sgFolders">${[...new Set(songs.map((x) => x.folder).filter(Boolean))].map((f) => `<option value="${esc(f)}"></option>`).join('')}</datalist>
         <button type="button" data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button>
+        <button type="button" data-export title="${t('Lied mit Szenen, Effekten und Lampen als Datei herunterladen (auf einem anderen Gerät importierbar)')}">⬇ ${t('Exportieren')}</button>
         <button type="button" data-del class="danger" title="${t('Lied mit seinen Teil-Szenen und dem Lied-Ablauf löschen')}">🗑 ${t('Löschen')}</button></div>
       <div class="sgcols">
         <div class="sgcol">
@@ -425,13 +429,50 @@ export function mountSongs(ctx, openEditor) {
     render();
   }
 
+  // ---------------------------------------------------------------- Weitergeben (songtransfer.js)
+  async function doExport(list) {
+    if (!list.length) { banner(t('Keine Lieder zum Exportieren.'), 'bad'); return; }
+    const name = await exportSongs(api, list);
+    banner(t('„{name}“ heruntergeladen.', { name })); setTimeout(() => banner(''), 3000);
+  }
+  /** importierte Lied-Einträge (IDs schon umgeschrieben) anhängen; replaceIds: vorhandene Lieder, die ersetzt werden */
+  async function addImported(entries, replaceIds) {
+    await flush();
+    const curId = cur?.id;
+    await loadData(); await loadFns();
+    cur = songs.find((x) => x.id === curId) || null;
+    for (const id of replaceIds) {
+      const old = songs.find((x) => x.id === id); if (!old) continue;
+      for (const fid of ownIds(old)) if (exists(fid)) await api.call('function.delete', { id: fid }).catch(() => {});
+      songs = songs.filter((x) => x !== old);
+      if (cur === old) cur = null;
+    }
+    songs.push(...entries);
+    await save();
+    fns = await api.call('function.list');
+    for (const s of entries) {
+      for (const id of ownIds(s)) {
+        await ensurePath(id, s);
+        // ersetzt: „ (2)“ der übernommenen Funktionen wieder weg, wenn der Name jetzt frei ist
+        const f = fns.find((x) => x.id === id), want = f?.name.replace(/ \(\d+\)$/, '');
+        if (f && want !== f.name && !fns.some((x) => x.name === want)) { await api.call('function.rename', { id, name: want }).catch(() => {}); f.name = want; }
+      }
+    }
+    await loadFns();
+    render();
+  }
+  const songImport = mountSongImport(ctx, { songs: () => songs, add: addImported });
+
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     try {
       if (b.matches('[data-new]')) { const title = prompt(t('Titel des Lieds:'), ''); if (title?.trim()) await newSong(title.trim()); return; }
       if (b.dataset.song) { await open(b.dataset.song); return; }
+      if (b.matches('[data-import]')) { await flush(); songImport.open(); return; }
+      if (b.matches('[data-expall]')) { await flush(); await doExport(tools ? tools.apply(songs, (x) => x.title, () => 0) : songs); return; }
       const s = cur; if (!s) return;
       if (b.matches('[data-dup]')) { const title = prompt(t('Titel der Kopie:'), t('{name} (Kopie)', { name: s.title })); if (title?.trim()) await newSong(title.trim(), s); return; }
+      if (b.matches('[data-export]')) { await flush(); await doExport([s]); return; }
       if (b.matches('[data-del]')) { if (confirm(t('Lied „{name}“ mit seinen Teil-Szenen und dem Lied-Ablauf löschen? Die Basis-Szene bleibt.', { name: s.title }))) await deleteSong(s); return; }
       if (b.matches('[data-capture]')) {
         await loadFns();

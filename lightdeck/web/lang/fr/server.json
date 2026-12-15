@@ -252,5 +252,6 @@
  "– wird so weit möglich gelesen": "– lu dans la mesure du possible",
  "“ nicht gefunden": "» introuvable",
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "« systemcommand » est bloqué – les scripts ne peuvent pas lancer de programmes ici",
- "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "« {1} » : {2} heures de fonctionnement – maintenance à prévoir (toutes les {3} h)."
+ "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "« {1} » : {2} heures de fonctionnement – maintenance à prévoir (toutes les {3} h).",
+ "Nichts zum Exportieren ausgewählt": "Rien de sélectionné à exporter"
 }

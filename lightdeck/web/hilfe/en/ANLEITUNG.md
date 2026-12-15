@@ -315,6 +315,12 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   This creates real scenes “Song › Part” in QLC+ (with effects a collection “Song › Part ✦”) and a cue list “Song: title”
   (one step per part, waits for “Next”). When the base changes, LightDeck recalculates the parts – their own changes stay.
   In the **planner** a song with the same title automatically gets its song cue list; for unknown songs “🎵＋ create as song” creates it.
+- **Sharing songs** (Setup › Service › Songs): “⬇ Export” in a song (or “⬇ Export all” above the list) downloads a file `<title>.ldcsong` –
+  with base, part scenes, effects, song cue list, the fixtures and groups it uses and custom fixture types. “⬆ Import song …” on another
+  device or in another project first shows what will happen: per fixture “use existing fixture” (same type; the identical fixture is
+  preselected) or “＋ add new” (with address; if it is taken, the next free one), install missing fixture types from the file, and for an
+  existing title “add as … (2)” or “replace the existing song”. Only “Import” creates everything. Fixtures and functions can be undone in one
+  step via ☰ › Undo; the entry in the song list stays (delete the song then).
 - **Song view** (Cue list › switch “List | Song”, also as layout element “Song” for kiosk/Pi): the running song shown large with its parts
   as tiles in order (current part bright, next one dashed). Tap a part to jump to it, **Next** goes to the next one – at the end of the song it
   stays; “next song ▶” changes deliberately. “Jump” goes to the next part of a type (e.g. chorus). If the service cue list from the planner is running,

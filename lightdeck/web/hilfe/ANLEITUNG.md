@@ -312,6 +312,13 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   Daraus entstehen in QLC+ echte Szenen „Lied › Teil“ (mit Effekten eine Kollektion „Lied › Teil ✦“) und ein Ablauf „Lied: Titel“
   (ein Schritt je Teil, wartet auf „Weiter“). Ändert man die Basis, rechnet LightDeck die Teile neu – ihre eigenen Änderungen bleiben.
   Im **Planer** bekommt ein Lied mit gleichem Titel automatisch seinen Lied-Ablauf; bei unbekannten Liedern legt „🎵＋ als Lied anlegen“ es an.
+- **Lieder weitergeben** (Einrichten › Gottesdienst › Lieder): „⬇ Exportieren“ im Lied (bzw. „⬇ Alle exportieren“ über der Liste) lädt eine Datei
+  `<Titel>.ldcsong` herunter – mit Basis, Teil-Szenen, Effekten, Lied-Ablauf, den benutzten Lampen und Gruppen und eigenen Gerätetypen.
+  „⬆ Lied importieren …“ auf einem anderen Gerät oder in einem anderen Projekt zeigt erst, was passiert: je Lampe „vorhandene Lampe
+  benutzen“ (gleicher Typ, gleiche Lampe ist vorgewählt) oder „＋ neu anlegen“ (mit Adresse; ist sie belegt, die nächste freie), fehlende
+  Gerätetypen aus der Datei übernehmen, und bei gleichem Titel „als … (2) dazunehmen“ oder „vorhandenes Lied ersetzen“. Erst „Importieren“
+  legt alles an. Lampen und Funktionen lassen sich in einem Schritt über ☰ › Rückgängig zurücknehmen, der Eintrag in der Liederliste bleibt
+  (dann das Lied löschen).
 - **Lied-Ansicht** (Ablauf › Umschalter „Liste | Lied“, auch als Layout-Element „Lied“ für Kiosk/Pi): das laufende Lied groß mit seinen Teilen
   als Kacheln in der Reihenfolge (aktueller Teil hell, nächster gestrichelt). Antippen springt zum Teil, **Weiter** geht zum nächsten – am Liedende
   bleibt es stehen; „nächstes Lied ▶“ wechselt bewusst. „Springen“ geht zum nächsten Teil einer Art (z. B. Refrain). Läuft der Gottesdienst-Ablauf

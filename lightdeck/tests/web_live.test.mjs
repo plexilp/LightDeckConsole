@@ -1353,6 +1353,92 @@ await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szene
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Lieder: Lied exportieren (.ldcsong), löschen, wieder importieren – Lampe neu anlegen statt weiterbenutzen, Lied-Ablauf und Teil-Szenen stimmen', async () => {
+  const file = `/tmp/ldc-lied-${process.pid}.ldcsong`;
+  let fxBefore = null;
+  const songsNow = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => r.value || []));
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    fxBefore = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.map((f) => f.id)));
+    const env = await page.evaluate(async () => {
+      const api = window.ldc.api, show = window.ldc.st.show;
+      const rgb = show.fixtures.filter((f) => f.channels.some((c) => c.role === 'blue') && f.channels.some((c) => c.role === 'red'));
+      for (const g of await api.call('group.list')) {
+        const b = rgb.find((f) => g.fixtures.includes(f.qlcId)), a = rgb.find((f) => !g.fixtures.includes(f.qlcId));
+        if (!a || !b) continue;
+        const red = a.channels.findIndex((c) => c.role === 'red'), blue = b.channels.findIndex((c) => c.role === 'blue');
+        const base = await api.call('scene.create', { name: 'Export-Basis', values: [{ fixture: a.qlcId, channel: red, value: 180 }], autoLayouts: false });
+        const part = await api.call('scene.create', { name: 'Export-Lied › Refrain', values: [{ fixture: a.qlcId, channel: red, value: 180 }, { fixture: b.qlcId, channel: blue, value: 255 }], autoLayouts: false });
+        const ch = await api.call('chaser.create', { name: 'Lied: Export-Lied', steps: [{ function: base.id, hold: null }, { function: part.id, hold: null }] });
+        const songs = (await api.call('project.extra.get', { key: 'songs' })).value || [];
+        songs.push({ id: 'eX', title: 'Export-Lied', folder: '', base: base.id, chaser: ch.id, order: ['v', 'c'], parts: [
+          { id: 'v', kind: 'verse', name: 'Strophe', color: '#3b7bd8', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null },
+          { id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: { colors: [{ group: g.id, hex: '#0000ff', level: 255 }] }, fadeMs: 0, effects: [], scene: part.id, coll: null }] });
+        await api.call('project.extra.set', { key: 'songs', value: songs });
+        return { a: a.qlcId, b: b.qlcId, red, blue, g: g.id, ids: [base.id, part.id, ch.id], fx: (await api.call('fixture.list')).length };
+      }
+      return null;
+    });
+    assert.ok(env, 'Gruppe und Farb-Lampen für den Test');
+    await subnav('songs');
+    await page.waitForSelector('#setupSongs [data-song="eX"]', { timeout: T(5000) });
+    // Export aus der Liste („Alle exportieren“ nur mit diesem Lied gefiltert wäre umständlich) – im Editor
+    await clickNow('#setupSongs [data-song="eX"]');
+    await page.waitForSelector('#setupSongs [data-export]', { timeout: T(5000) });
+    const json = await page.evaluate(async () => {
+      let blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { blob = b; return orig.call(URL, b); };
+      document.querySelector('#setupSongs [data-export]').click();
+      for (let i = 0; i < 80 && !blob; i++) await new Promise((r) => setTimeout(r, 100));
+      URL.createObjectURL = orig;
+      return blob ? blob.text() : '';
+    });
+    const data = JSON.parse(json);
+    assert.strictEqual(data.format, 'ldcsong');
+    assert.deepStrictEqual(data.songs.map((x) => x.title), ['Export-Lied']);
+    assert.ok(data.qxw.includes('Lied: Export-Lied') && data.qxw.includes('Export-Basis'), 'Funktionen in der Datei');
+    fs.writeFileSync(file, json);
+    // Lied mit allen Funktionen löschen
+    await clickNow('#setupSongs [data-del]');
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => !(r.value || []).some((y) => y.id === 'eX')), { timeout: T(8000), polling: 300 });
+    await page.evaluate((id) => window.ldc.api.call('function.delete', { id }), env.ids[0]);
+    // importieren: Lampe A neu anlegen, Rest weiterbenutzen
+    await clickNow('#setupSongs [data-import]');
+    await page.waitForSelector('#dlgSongImport[open]');
+    await (await page.$('#sgImpFile')).uploadFile(file);
+    await page.waitForSelector(`#dlgSongImport select[data-fx="${env.a}"]`, { timeout: T(8000) });
+    assert.strictEqual(await page.$eval(`#dlgSongImport select[data-fx="${env.a}"]`, (e) => e.value), String(env.a), 'Vorschlag: gleiche Lampe weiterbenutzen');
+    await page.select(`#dlgSongImport select[data-fx="${env.a}"]`, 'new');
+    await page.waitForFunction(() => /1/.test(document.querySelector('#dlgSongImport [data-sum]').textContent) && document.querySelector('#dlgSongImport [data-pv] .warn'), { timeout: T(3000) });
+    await clickNow('#dlgSongImport [data-go]');
+    await page.waitForFunction(() => !document.querySelector('#dlgSongImport [data-res]').hidden, { timeout: T(10000) });
+    await clickNow('#dlgSongImport [data-close]');
+    const s = (await songsNow()).find((x) => x.title === 'Export-Lied');
+    assert.ok(s && s.id !== 'eX', 'Lied wieder da (neue ID)');
+    const fxl = await page.evaluate(() => window.ldc.api.call('fixture.list'));
+    assert.strictEqual(fxl.length, env.fx + 1, 'eine Lampe neu');
+    const newA = Math.max(...fxl.map((f) => f.id));
+    const cue = await page.evaluate((id) => window.ldc.api.call('cue.get', { id }), s.chaser);
+    assert.strictEqual(cue.name, 'Lied: Export-Lied');
+    assert.deepStrictEqual(cue.steps.map((x) => x.function), [s.base, s.parts[1].scene], 'Schritte = neue Basis und Teil-Szene');
+    const base = await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), s.base);
+    assert.deepStrictEqual(base.values.filter((v) => v.value).map((v) => [v.fixture, v.channel, v.value]), [[newA, env.red, 180]], 'Basis zeigt auf die neue Lampe');
+    const part = await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), s.parts[1].scene);
+    assert.strictEqual(part.values.find((v) => v.fixture === env.b && v.channel === env.blue)?.value, 255, 'Teil-Szene: vorhandene Lampe B blau');
+    assert.strictEqual(s.parts[1].changes.colors[0].group, env.g, 'gleiche Gruppe weiterbenutzt');
+  } finally {
+    await page.evaluate(() => document.querySelector('#dlgSongImport')?.open && document.querySelector('#dlgSongImport').close()).catch(() => {});
+    await page.evaluate(async (keep) => {
+      const api = window.ldc.api;
+      const r = await api.call('project.extra.get', { key: 'songs' });
+      await api.call('project.extra.set', { key: 'songs', value: (r.value || []).filter((x) => x.title !== 'Export-Lied') });
+      for (const f of await api.call('function.list')) if (/^(Export-Basis|Export-Lied|Lied: Export-Lied)/.test(f.name)) await api.call('function.delete', { id: f.id }).catch(() => {});
+      if (keep) for (const f of await api.call('fixture.list')) if (!keep.includes(f.id)) await api.call('fixture.remove', { id: f.id }).catch(() => {});
+    }, fxBefore).catch(() => {});
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click()).catch(() => {});
+  }
+});
+
 await step('Neuladen: bleibt auf der zuletzt gewählten Seite (Einrichten › Lieder)', async () => {
   try {
     await page.click('#areas button[data-area="setup"]');

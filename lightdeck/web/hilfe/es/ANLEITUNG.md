@@ -313,6 +313,12 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   Así se crean en QLC+ escenas reales «Canción › Parte» (con efectos una colección «Canción › Parte ✦») y una secuencia «Canción: título»
   (un paso por parte, espera a «Siguiente»). Si cambia la base, LightDeck recalcula las partes; sus propios cambios se mantienen.
   En el **planificador**, una canción con el mismo título recibe automáticamente su secuencia; las desconocidas se crean con «🎵＋ crear como canción».
+- **Compartir canciones** (Configurar › Culto › Canciones): «⬇ Exportar» en una canción (o «⬇ Exportar todas» sobre la lista) descarga un archivo
+  `<título>.ldcsong` – con base, escenas de partes, efectos, lista de cues de la canción, los focos y grupos que usa y tipos de foco propios.
+  «⬆ Importar canción …» en otro dispositivo o en otro proyecto muestra primero qué pasará: para cada foco «usar foco existente» (mismo
+  tipo; el foco idéntico viene preseleccionado) o «＋ crear nuevo» (con dirección; si está ocupada, la siguiente libre), instalar tipos de
+  foco que faltan desde el archivo, y con un título repetido «añadir como … (2)» o «reemplazar la canción existente». Solo «Importar»
+  lo crea todo. Focos y funciones se deshacen en un paso con ☰ › Deshacer; la entrada en la lista de canciones se queda (borrar entonces la canción).
 - **Vista de canción** (Lista de cues › selector «Lista | Canción», también como elemento de diseño «Canción» para quiosco/Pi): la canción en curso
   en grande con sus partes como mosaicos en orden (la actual resaltada, la siguiente con borde discontinuo). Tocar una parte salta a ella, **Siguiente**
   pasa a la siguiente; al final de la canción se queda; «canción siguiente ▶» cambia a propósito. «Saltar» va a la siguiente parte de un tipo

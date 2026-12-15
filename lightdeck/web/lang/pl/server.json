@@ -252,5 +252,6 @@
  "– wird so weit möglich gelesen": "– odczytywane w miarę możliwości",
  "“ nicht gefunden": "” nie znaleziono",
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "„systemcommand” jest zablokowane – skrypty nie mogą tu uruchamiać programów",
- "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "„{1}”: godziny pracy: {2} – zbliża się konserwacja (co {3} h)."
+ "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "„{1}”: godziny pracy: {2} – zbliża się konserwacja (co {3} h).",
+ "Nichts zum Exportieren ausgewählt": "Nie wybrano nic do eksportu"
 }

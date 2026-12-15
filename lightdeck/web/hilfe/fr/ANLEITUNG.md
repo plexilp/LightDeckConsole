@@ -298,6 +298,13 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   Il en résulte de vraies scènes « Chant › Partie » dans QLC+ (avec effets une collection « Chant › Partie ✦ ») et une séquence
   « Chant : titre » (un pas par partie, attend « Suivant »). Si la base change, LightDeck recalcule les parties – leurs propres modifications restent.
   Dans le **planificateur**, un chant au même titre reçoit automatiquement sa séquence ; pour un chant inconnu, « 🎵＋ créer comme chant » le crée.
+- **Partager des chants** (Configuration › Culte › Chants) : « ⬇ Exporter » dans un chant (ou « ⬇ Tout exporter » au-dessus de la liste) télécharge
+  un fichier `<titre>.ldcsong` – avec base, scènes de parties, effets, conduite du chant, les projecteurs et groupes utilisés et les types
+  d’appareil personnels. « ⬆ Importer un chant … » sur un autre appareil ou dans un autre projet montre d’abord ce qui va se passer : pour
+  chaque projecteur « utiliser un projecteur existant » (même type ; le projecteur identique est présélectionné) ou « ＋ créer nouveau »
+  (avec adresse ; si elle est occupée, la prochaine libre), installer les types d’appareil manquants du fichier, et pour un titre existant
+  « ajouter comme … (2) » ou « remplacer le chant existant ». Seul « Importer » crée tout. Projecteurs et fonctions s’annulent en une étape
+  via ☰ › Annuler ; l’entrée dans la liste des chants reste (supprimer alors le chant).
 - **Vue chant** (Conduite › sélecteur « Liste | Chant », aussi comme élément de disposition « Chant » pour kiosque/Pi) : le chant en cours en grand
   avec ses parties en tuiles dans l’ordre (partie actuelle en clair, suivante en pointillé). Toucher une partie y va, **Suivant** passe à la suivante –
   à la fin du chant, il s’arrête ; « chant suivant ▶ » change volontairement. « Aller à » mène à la prochaine partie d’un type (p. ex. refrain).

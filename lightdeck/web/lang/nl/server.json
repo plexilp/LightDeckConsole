@@ -252,5 +252,6 @@
  "– wird so weit möglich gelesen": "– wordt zo ver mogelijk gelezen",
  "“ nicht gefunden": "” niet gevonden",
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "“systemcommand” is geblokkeerd – scripts mogen hier geen programma’s starten",
- "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "“{1}”: {2} branduren – onderhoud nodig (elke {3} h)."
+ "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "“{1}”: {2} branduren – onderhoud nodig (elke {3} h).",
+ "Nichts zum Exportieren ausgewählt": "Niets geselecteerd om te exporteren"
 }

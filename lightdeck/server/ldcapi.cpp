@@ -526,7 +526,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator }, { "cue.pause", Operator },
         { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.releaseAll", Operator }, { "engine.releaseFixture", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator }, { "engine.grandMaster.mode", Technician },
         { "universe.list", Guest }, { "universe.values", Guest },
-        { "project.info", Guest }, { "project.export", Guest }, { "project.save", Technician },
+        { "project.info", Guest }, { "project.export", Guest }, { "project.export.subset", Guest }, { "project.save", Technician },
         { "project.import", Admin }, { "project.merge.preview", Technician }, { "project.merge", Technician }, { "project.files.list", Technician }, { "project.versions.list", Technician },
         { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin }, { "project.startup.set", Technician },
         { "palette.list", Guest }, { "palette.values", Operator }, { "palette.create", Technician }, { "palette.update", Technician }, { "palette.delete", Technician },
@@ -556,7 +556,7 @@ QStringList LdcApi::methodNames() const
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture", "sequence.fixtures.add",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.releaseAll", "engine.releaseFixture", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
-                        "universe.list", "universe.values", "project.info", "project.export", "project.save", "project.import", "project.merge.preview", "project.merge",
+                        "universe.list", "universe.values", "project.info", "project.export", "project.export.subset", "project.save", "project.import", "project.merge.preview", "project.merge",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set", "project.startup.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
@@ -600,6 +600,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return mergeUploadedDef(params, errCode, errMsg);
     if (method == "project.merge.preview" || method == "project.merge")
         return dispatchMerge(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_merge.cpp
+    if (method == "project.export.subset")
+        return exportSubset(params, errCode, errMsg);   // LightDeck Console: ldcapi_merge.cpp
     if (method == "system.log")
     {
         // Neustart möglich, wenn ein Dienst (systemd/Docker) das Programm danach wieder startet
@@ -1283,29 +1285,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         // Gerät wieder hochladbar); QLC+ selbst überspringt den unbekannten Abschnitt
         int defs = 0;
         if (params.value("definitions").toBool())
-        {
-            QSet<const QLCFixtureDef *> seen;
-            QByteArray block("<LightDeckFixtureDefs>\n");
-            for (const Fixture *fx : m_doc->fixtures())
-            {
-                const QLCFixtureDef *d = fx->fixtureDef();
-                if (d == nullptr || !d->isUser() || seen.contains(d) || d->definitionSourceFile().isEmpty())
-                    continue;
-                seen.insert(d);
-                QFile f(d->definitionSourceFile());
-                if (!f.open(QIODevice::ReadOnly))
-                    continue;
-                const QString esc = [](QString t) { return t.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;"); }(d->manufacturer());
-                const QString escM = [](QString t) { return t.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;"); }(d->model());
-                block += QString(" <Definition File=\"%1\" Manufacturer=\"%2\" Model=\"%3\">").arg(QFileInfo(f.fileName()).fileName().toHtmlEscaped(), esc, escM).toUtf8()
-                         + f.readAll().toBase64() + "</Definition>\n";
-                defs++;
-            }
-            block += "</LightDeckFixtureDefs>\n";
-            const int end = xml.lastIndexOf("</Workspace>");
-            if (defs && end > 0)
-                xml.insert(end, block);
-        }
+            insertFixtureDefs(xml, m_doc->fixtures(), defs);   // ldcapi_merge.cpp
         return QJsonObject{ { "format", "qxw" }, { "xml", QString::fromUtf8(xml) }, { "definitions", defs } };
     }
 

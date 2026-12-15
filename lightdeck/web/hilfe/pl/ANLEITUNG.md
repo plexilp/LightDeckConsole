@@ -312,6 +312,12 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   W QLC+ powstają prawdziwe sceny „Pieśń › Część” (z efektami kolekcja „Pieśń › Część ✦”) oraz przebieg „Pieśń: tytuł”
   (jeden krok na część, czeka na „Dalej”). Gdy baza się zmieni, LightDeck przelicza części – ich własne zmiany zostają.
   W **Plannerze** pieśń o tym samym tytule automatycznie dostaje swój przebieg; nieznane pieśni tworzy „🎵＋ utwórz jako pieśń”.
+- **Przekazywanie pieśni** (Konfiguracja › Nabożeństwo › Pieśni): „⬇ Eksportuj” w pieśni (lub „⬇ Eksportuj wszystkie” nad listą) pobiera plik
+  `<tytuł>.ldcsong` – z bazą, scenami części, efektami, listą cue pieśni, używanymi oprawami i grupami oraz własnymi typami opraw.
+  „⬆ Importuj pieśń …” na innym urządzeniu lub w innym projekcie najpierw pokazuje, co się stanie: dla każdej oprawy „użyj istniejącej
+  oprawy” (ten sam typ; identyczna oprawa jest wstępnie wybrana) lub „＋ dodaj nową” (z adresem; jeśli zajęty – następny wolny),
+  instalacja brakujących typów opraw z pliku, a przy istniejącym tytule „dodaj jako … (2)” lub „zastąp istniejącą pieśń”. Dopiero
+  „Importuj” wszystko tworzy. Oprawy i funkcje można cofnąć jednym krokiem przez ☰ › Cofnij; wpis na liście pieśni zostaje (wtedy usuń pieśń).
 - **Widok pieśni** (Lista cue › przełącznik „Lista | Pieśń”, także jako element układu „Pieśń” dla kiosku/Pi): bieżąca pieśń w dużym widoku
   z częściami jako kafelkami w kolejności (bieżąca jasna, następna przerywana). Dotknięcie przechodzi do części, **Dalej** do następnej – na końcu
   pieśni zostaje; „następna pieśń ▶” zmienia świadomie. „Przejdź” idzie do następnej części danego rodzaju (np. refren). Gdy działa lista cue

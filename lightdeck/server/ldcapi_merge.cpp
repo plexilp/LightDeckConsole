@@ -1,6 +1,6 @@
 /*
   LightDeck Console – Fork von Q Light Controller Plus (QLC+)
-  ldcapi_merge.cpp – Projekt zusammenführen (project.merge.preview, project.merge)
+  ldcapi_merge.cpp – Projekt zusammenführen (project.merge.preview, project.merge) und Teil-Export (project.export.subset)
 
   Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -34,6 +34,8 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QBuffer>
+#include <QFile>
+#include <QFileInfo>
 #include <QSet>
 #include <memory>
 #include <algorithm>
@@ -65,6 +67,7 @@
 #include "track.h"
 #include "showfunction.h"
 #include "tardis.h"
+#include "qlcconfig.h"
 
 namespace
 {
@@ -313,6 +316,115 @@ QHash<QString, QString> LdcApi::embeddedFixtureDefs(QByteArray &xml, QJsonArray 
     return embedded;
 }
 
+void LdcApi::insertFixtureDefs(QByteArray &xml, const QList<Fixture *> &fixtures, int &count) const
+{
+    // eigene Gerätedefinitionen der Lampen mitliefern (auf einem anderen Gerät wieder hochladbar); QLC+ selbst überspringt den
+    // unbekannten Abschnitt
+    auto attr = [](QString t) { return t.replace("&", "&amp;").replace("\"", "&quot;").replace("<", "&lt;"); };
+    QSet<const QLCFixtureDef *> seen;
+    QByteArray block("<LightDeckFixtureDefs>\n");
+    for (const Fixture *fx : fixtures)
+    {
+        const QLCFixtureDef *d = fx->fixtureDef();
+        if (d == nullptr || !d->isUser() || seen.contains(d) || d->definitionSourceFile().isEmpty())
+            continue;
+        seen.insert(d);
+        QFile f(d->definitionSourceFile());
+        if (!f.open(QIODevice::ReadOnly))
+            continue;
+        block += QString(" <Definition File=\"%1\" Manufacturer=\"%2\" Model=\"%3\">")
+                     .arg(QFileInfo(f.fileName()).fileName().toHtmlEscaped(), attr(d->manufacturer()), attr(d->model())).toUtf8()
+                 + f.readAll().toBase64() + "</Definition>\n";
+        count++;
+    }
+    block += "</LightDeckFixtureDefs>\n";
+    const int end = xml.lastIndexOf("</Workspace>");
+    if (!seen.isEmpty() && end > 0)
+        xml.insert(end, block);
+}
+
+/*********************************************************************
+ * project.export.subset – nur gewählte Funktionen mit allem, was sie brauchen (z. B. ein Lied zum Weitergeben)
+ *********************************************************************/
+
+QJsonValue LdcApi::exportSubset(const QJsonObject &params, QString &errCode, QString &errMsg)
+{
+    // "functions", "groups", "fixtures": was mit soll; Unterfunktionen, Lampen, Gruppen und Paletten kommen automatisch dazu.
+    // Die Datei ist eine gewöhnliche .qxw (ohne Ein-/Ausgänge und Oberfläche), project.merge kann sie übernehmen.
+    QList<quint32> wantFn, wantFx, wantGroups, wantPal;
+    for (quint32 id : idList(params.value("functions")))
+        if (m_doc->function(id) != nullptr)
+            addOnce(wantFn, id);
+    for (quint32 id : idList(params.value("groups")))
+        if (m_doc->fixtureGroup(id) != nullptr)
+            addOnce(wantGroups, id);
+    for (quint32 id : idList(params.value("fixtures")))
+        if (m_doc->fixture(id) != nullptr)
+            addOnce(wantFx, id);
+    if (wantFn.isEmpty() && wantGroups.isEmpty() && wantFx.isEmpty())
+    {
+        errCode = "invalid";
+        errMsg = "Nichts zum Exportieren ausgewählt";
+        return QJsonValue();
+    }
+    for (int i = 0; i < wantFn.size(); i++)   // wächst beim Durchlaufen
+    {
+        const Deps d = dependencies(m_doc, m_doc->function(wantFn.at(i)));
+        for (quint32 id : d.functions)
+            addOnce(wantFn, id);
+        for (quint32 id : d.fixtures)
+            addOnce(wantFx, id);
+        for (quint32 id : d.groups)
+            addOnce(wantGroups, id);
+        for (quint32 id : d.palettes)
+            addOnce(wantPal, id);
+    }
+    for (quint32 gid : wantGroups)
+        for (quint32 id : m_doc->fixtureGroup(gid)->fixtureList())
+            addOnce(wantFx, id);
+    std::sort(wantFn.begin(), wantFn.end());
+    std::sort(wantFx.begin(), wantFx.end());
+
+    QByteArray xml;
+    QList<Fixture *> fixtures;
+    {
+        QBuffer buf(&xml);
+        buf.open(QIODevice::WriteOnly);
+        QXmlStreamWriter w(&buf);
+        w.setAutoFormatting(true);
+        w.writeStartDocument();
+        w.writeDTD("<!DOCTYPE Workspace>");
+        w.writeStartElement(kWorkspace);
+        w.writeAttribute("xmlns", KXMLQLCplusNamespace + kWorkspace);
+        w.writeStartElement(KXMLQLCCreator);
+        w.writeTextElement(KXMLQLCCreatorName, "LightDeck Console");
+        w.writeTextElement(KXMLQLCCreatorVersion, QStringLiteral(APPVERSION));
+        w.writeEndElement();
+        w.writeStartElement(KXMLQLCEngine);
+        for (quint32 id : wantFx)
+            if (Fixture *fx = m_doc->fixture(id))
+            {
+                fx->saveXML(&w);
+                fixtures.append(fx);
+            }
+        for (quint32 id : wantGroups)
+            m_doc->fixtureGroup(id)->saveXML(&w);
+        for (quint32 id : wantPal)
+            if (QLCPalette *p = m_doc->palette(id))
+                p->saveXML(&w);
+        for (quint32 id : wantFn)
+            m_doc->function(id)->saveXML(&w);
+        w.writeEndElement();   // Engine
+        w.writeEndElement();   // Workspace
+        w.writeEndDocument();
+    }
+    int defs = 0;
+    insertFixtureDefs(xml, fixtures, defs);
+    return QJsonObject{ { "format", "qxw" }, { "xml", QString::fromUtf8(xml) }, { "definitions", defs },
+                        { "functions", toJson(wantFn) }, { "fixtures", toJson(wantFx) }, { "groups", toJson(wantGroups) },
+                        { "palettes", toJson(wantPal) } };
+}
+
 /*********************************************************************
  * project.merge.preview / project.merge
  *********************************************************************/
@@ -328,11 +440,13 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
 
     const bool preview = method == "project.merge.preview";
     QJsonArray installed, modeNotes;
-    const QHash<QString, QString> embedded = embeddedFixtureDefs(xml, preview ? nullptr : &installed);
+    // "installDefinitions": false – Gerätetypen aus der Datei nicht in die Bibliothek übernehmen (Lampen werden dann „Generic“)
+    const bool installDefs = params.value("installDefinitions").toBool(true);
+    const QHash<QString, QString> embedded = embeddedFixtureDefs(xml, preview || !installDefs ? nullptr : &installed);
     // Lampen so lesen, wie sie in der Datei stehen (vor der Modus-Zuordnung)
     const QHash<quint32, QJsonObject> raw = rawFixtures(xml);
     if (!preview)
-        modeNotes = fixImportModes(xml, embedded);
+        modeNotes = fixImportModes(xml, installDefs ? embedded : QHash<QString, QString>());
 
     MergeSource source(m_doc);
     if (!source.load(xml))
@@ -340,6 +454,17 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     Doc *src = source.doc;
     QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
     const bool matchExisting = params.value("matchExisting").toBool(false);
+    // "reuseGroups": gleiche Gruppe (gleicher Name, gleiche Köpfe nach der Zuordnung) weiterbenutzen statt „ (2)“ anzulegen
+    const bool reuseGroups = params.value("reuseGroups").toBool(false);
+    QHash<quint32, quint32> fixtureMap;
+    const QJsonObject fmap = params.value("fixtureMap").toObject();
+    for (auto it = fmap.constBegin(); it != fmap.constEnd(); ++it)
+    {
+        bool ok = false;
+        const quint32 from = it.key().toUInt(&ok);
+        if (ok && it.value().isDouble() && it.value().toInteger(-1) >= 0)
+            fixtureMap.insert(from, quint32(it.value().toInteger()));
+    }
 
     // gleiche Lampe im aktuellen Projekt: gleicher Name, Hersteller, Modell und Modus
     auto existingMatch = [&](const Fixture *fx) -> Fixture * {
@@ -376,6 +501,25 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             o.insert("known", generic || cache->fixtureDef(manu, model) != nullptr || embedded.contains(manu + "\n" + model));
             o.insert("embedded", embedded.contains(manu + "\n" + model));
             o.insert("match", match ? QJsonValue(qint64(match->id())) : QJsonValue());
+            o.insert("inLibrary", generic || cache->fixtureDef(manu, model) != nullptr);
+            // Lampen gleichen Typs und Modus im aktuellen Projekt (zum Zuordnen statt neu anlegen)
+            QJsonArray candidates;
+            for (const Fixture *t : m_doc->fixtures())
+            {
+                const QLCFixtureDef *td = t->fixtureDef();
+                const QLCFixtureMode *tm = t->fixtureMode();
+                if (td == nullptr || tm == nullptr || td->manufacturer() != manu || td->model() != model
+                    || tm->name() != o.value("mode").toString() || t->channels() != fx->channels())
+                    continue;
+                candidates.append(QJsonObject{ { "id", qint64(t->id()) }, { "name", t->name() },
+                                               { "universe", qint64(t->universe()) + 1 }, { "address", qint64(t->address()) + 1 } });
+            }
+            o.insert("candidates", candidates);
+            // alte Adresse im aktuellen Projekt noch frei?
+            bool free = fx->address() + fx->channels() <= 512;
+            for (quint32 i = 0; free && i < fx->channels(); i++)
+                free = m_doc->fixtureForAddress((fx->universe() << 9) + fx->address() + i) == Fixture::invalidId();
+            o.insert("free", free);
             fixtures.append(o);
         }
         for (const FixtureGroup *g : src->fixtureGroups())
@@ -461,6 +605,15 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     for (quint32 fid : wantFx)
     {
         Fixture *from = src->fixture(fid);
+        // ausdrücklich zugeordnet ("fixtureMap": Lampe der Datei → vorhandene Lampe): diese weiterbenutzen
+        if (Fixture *mapped = fixtureMap.contains(fid) ? m_doc->fixture(fixtureMap.value(fid)) : nullptr)
+        {
+            fxMap.insert(fid, mapped->id());
+            fxOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(mapped->id()) }, { "name", mapped->name() },
+                                      { "reused", true }, { "universe", qint64(mapped->universe()) + 1 },
+                                      { "address", qint64(mapped->address()) + 1 } });
+            continue;
+        }
         if (matchExisting)
         {
             if (Fixture *same = existingMatch(from))
@@ -559,6 +712,23 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     for (quint32 gid : wantGroups)
     {
         FixtureGroup *from = src->fixtureGroup(gid);
+        if (reuseGroups)
+        {
+            QList<GroupHead> want;
+            const QMap<QLCPoint, GroupHead> fromHeads = from->headsMap();
+            for (auto it = fromHeads.constBegin(); it != fromHeads.constEnd(); ++it)
+                want.append(GroupHead(fxMap.value(it.value().fxi, Fixture::invalidId()), it.value().head));
+            const FixtureGroup *same = nullptr;
+            for (const FixtureGroup *o : m_doc->fixtureGroups())
+                if (o->name() == from->name() && o->headList() == want)
+                    same = o;
+            if (same != nullptr)
+            {
+                groupMap.insert(gid, same->id());
+                groupOut.append(QJsonObject{ { "from", qint64(gid) }, { "to", qint64(same->id()) }, { "name", same->name() }, { "reused", true } });
+                continue;
+            }
+        }
         FixtureGroup *g = new FixtureGroup(m_doc);
         g->setName(uniqueName(from->name(), groupNames));
         g->setSize(from->size());

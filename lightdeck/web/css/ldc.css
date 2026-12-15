@@ -1591,6 +1591,19 @@ dialog.pmerge { width: min(680px, 96vw); }
 .pmerge .pmall { display: inline-flex; gap: 6px; align-items: center; min-height: 36px; }
 .pmerge .pmtype { margin-top: 4px; }
 .pmerge small.warn { color: #ffc35a; } .pmerge small.bad { color: #ff7a7a; }
+/* Lied importieren (songtransfer.js) */
+.sgimp .pmsec li { padding: 4px 0; border-top: 1px solid var(--line, #333); } .sgimp .pmsec li:first-child { border-top: 0; }
+.sgimp .sgirow { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 10px; min-width: 0; }
+.sgimp .sgirow > span { min-width: 0; overflow-wrap: anywhere; }
+.sgimp .pmsec { min-width: 0; }
+.sgimp .sgirow select { min-height: 40px; width: 100%; min-width: 0; }
+.sgimp .sgisel { flex: 1 1 100%; min-width: 0; }
+.sgimp .sgifile { align-items: center; gap: 8px; } .sgimp .sgifile b { overflow-wrap: anywhere; min-width: 0; } .sgimp .sgifile button { min-height: 40px; }
+.sgimp .sgisel { display: flex; flex-direction: column; gap: 2px; }
+.sgimp small.ok { color: #5fd97a; }
+.sgimp .sgifns { max-height: 22vh; overflow: auto; }
+.sgimp .sgifns li { border: 0; padding: 2px 0; }
+.sgimp .chk { display: flex; align-items: center; gap: 6px; min-height: 36px; }
 /* Farbauswahl: Weiß/Amber/UV-Regler (colorpop.js) */
 .colorpop .cpsl.ext input[type=range] { accent-color: #ffd9a0; }
 .colorpop .cpsl.ext input[data-ext="uv"] { accent-color: #8a4dff; }
@@ -1704,7 +1717,7 @@ body.lampselecting .stagehome .stagebox { height: 42vh; min-height: 200px; }
 .sgsec select[data-base] { width: 100%; }
 .sghead { align-items: flex-end; flex-wrap: wrap; }
 .sghead label { display: flex; flex-direction: column; gap: 2px; }
-.sghead label.grow { flex: 1 1 220px; min-width: 0; }
+.sghead label.grow { flex: 1 1 220px; min-width: min(220px, 100%); }
 .sghead .grow input { width: 100%; }
 .sghead input.sgfolder { width: 9em; }
 .sgedit button, .sgedit select, .sgedit input:not([type=color]) { min-height: 40px; }

@@ -192,6 +192,8 @@ private:
     /** Projekt zusammenführen: Teile einer anderen .qxw übernehmen – ldcapi_merge.cpp */
     QJsonValue dispatchMerge(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QHash<QString, QString> embeddedFixtureDefs(QByteArray &xml, QJsonArray *installed);   ///< <LightDeckFixtureDefs> lesen/installieren
+    void insertFixtureDefs(QByteArray &xml, const QList<Fixture *> &fixtures, int &count) const;   ///< eigene Gerätetypen als <LightDeckFixtureDefs> anhängen
+    QJsonValue exportSubset(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< project.export.subset (Lied-Export)
     QJsonValue mergeUploadedDef(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< hochgeladene .qxf: neu anlegen oder fehlende Modi ergänzen
     QHash<QString, QString> m_defUndo;   ///< „Hersteller\nModell“ → XML vor der letzten Änderung (library.definition.undo)
     struct ReplaceUndo
