@@ -1599,16 +1599,18 @@ dialog.pmerge { width: min(680px, 96vw); }
 .scpicker .pkg .pkvia { display: block; font-size: 11px; color: var(--muted); font-weight: 400; }
 .scgcard.chosen > .scrow .scgtoggle b::before { content: '✓ '; color: var(--accent, #4af); }
 .subchips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0 6px; }
-.subchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; min-height: 34px; cursor: pointer; }
+.subchip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px 3px 4px; border: 1px solid var(--line); border-radius: 999px; font-size: 13px; min-height: 36px; cursor: pointer; }
 .subchip input[type=color] { width: 26px; height: 26px; border-radius: 50%; padding: 0; border: 1px solid #0006; }
 .ownbadge { margin-left: 6px; padding: 1px 6px; border-radius: 6px; background: rgba(255,195,90,.15); color: #ffc35a; font-size: 11px; }
-.likegrp { margin-left: 4px; min-width: 30px; min-height: 28px; padding: 0 6px; }
+.likegrp { margin-left: 4px; min-width: 36px; min-height: 36px; padding: 0 6px; }
+/* im Namensfeld (Spalte) nicht auf volle Breite ziehen */
+.scrow .scname .ownbadge, .scrow .scname .likegrp { align-self: flex-start; margin-left: 0; }
 /* LightDeck Console: Lampen im Raumbild auswählen (lampselect.js, Szenen-Editor) – Chips im Bild, Leiste unten, Doppeltreffer-Liste */
-.lschips { position: absolute; left: 6px; right: 6px; bottom: 6px; z-index: 6; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
+.lschips { position: absolute; left: 6px; right: 6px; bottom: 4px; z-index: 6; display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none;
   pointer-events: none; }
 .lschips[hidden] { display: none; }
 .lschips > button, .lschips .lsview { pointer-events: auto; flex-shrink: 0; }
-.lschips button { min-height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid #3a4356; background: rgba(16,18,24,.82); color: var(--text);
+.lschips button { min-height: 36px; padding: 0 10px; border-radius: 999px; border: 1px solid #3a4356; background: rgba(16,18,24,.82); color: var(--text);
   font-size: 12px; white-space: nowrap; }
 .lschips .lsview { display: inline-flex; margin-right: 4px; }
 .lschips .lsview button { border-radius: 0; } .lschips .lsview button:first-child { border-radius: 999px 0 0 999px; } .lschips .lsview button:last-child { border-radius: 0 999px 999px 0; margin-left: -1px; }
@@ -1643,7 +1645,11 @@ body.lampselecting.area-setup .stagebox { height: 42vh; min-height: 200px; }
   .lsbar { gap: 6px; padding: 6px 8px; border-radius: 12px; flex-wrap: nowrap; }
   .lsbar .lscount { min-width: 0; font-size: 13px; white-space: nowrap; }
   .lsbar .lslvl { min-width: 0; flex: 1 1 auto; }
+  .lsbar .lslvl input { min-width: 0; width: 0; }
   .lsbar .lslvl b { display: none; }
+  /* noch nichts gewählt: Hinweis lesbar, die (gesperrten) Regler erst nach dem ersten Antippen */
+  .lsbar.empty .lscount { white-space: normal; flex: 1 1 auto; }
+  .lsbar.empty .lslvl, .lsbar.empty select { display: none; }
   .lsbar select { max-width: 30%; min-width: 0; }
   body.lampselecting.area-setup .stagebox { height: 34vh; }
 }
