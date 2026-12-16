@@ -188,3 +188,6 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
     das gezeigte, ohne Layout ein neues „Fader“) und Seite → Layout-Fader `kind: 'level'` (wie „Helligkeit bestimmter Lampen“ im Layout-Editor,
     `faderItem` aus `sim/layouts.js`, `ctx.addFader` in `live.js`). Der Level-Fader braucht keine Gruppe: Ziel sind die Lampen; ist die Auswahl genau
     eine Gruppe, zeigt er auf die Gruppe, sonst kann man im Dialog vorher eine Gruppe aus der Auswahl anlegen lassen (folgt dann deren Änderungen).
+  - **Tablet quer / PC beim Auswählen:** ab 1100 px quer wird die Einrichten-Navigation beim Auswählen zum Auswahlfeld (wie am Handy), die Liste
+    (Szenen, Lieder …) steht niedriger über dem Editor – der Editor bekommt die ganze rechte Spalte (1180×820: ~545 statt ~310 px).
+    Am Handy steht der Helligkeits-Regler der Leiste jetzt in einer eigenen Zeile (mit „🎛 Fader“ wäre er sonst zu schmal).

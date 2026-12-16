@@ -1169,6 +1169,38 @@ await step('Szenen-Editor: Lampen im Raumbild auswählen (Grundriss antippen, Ra
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Tablet quer (1180×820): beim Auswählen im Raumbild wird die Einrichten-Navigation zum Auswahlfeld, der Editor hat Platz', async () => {
+  let sc = null;
+  try {
+    await page.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1 });
+    await page.click('#areas button[data-area="setup"]');
+    sc = (await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Tablet-quer-Test', autoLayouts: false }))).id;
+    await subnav('scenes');
+    await page.waitForFunction((i) => document.querySelector(`#scList button[data-id="${i}"]`), { timeout: T(8000) }, sc);
+    await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc);
+    await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Tablet-quer-Test', { timeout: T(5000) });
+    const vis = () => page.evaluate(() => ({ nav: getComputedStyle(document.querySelector('#setupNav')).display !== 'none', sel: getComputedStyle(document.querySelector('#setupNavSel').closest('.subnavsel')).display !== 'none',
+      ed: Math.round(document.querySelector('#scEdit').getBoundingClientRect().width), over: document.documentElement.scrollWidth - innerWidth }));
+    const before = await vis();
+    assert.ok(before.nav && !before.sel, 'ohne Auswahl: Navigation als Spalte ' + JSON.stringify(before));
+    if (!(await page.$eval('#scRoomPick', (b) => b.classList.contains('on')))) await clickNow('#scRoomPick');
+    await page.waitForFunction(() => document.body.classList.contains('lampselecting') && getComputedStyle(document.querySelector('#setupNav')).display === 'none', { timeout: T(3000) });
+    const during = await vis();
+    console.log('    Editor-Breite ohne/mit Auswahl:', before.ed, during.ed);
+    assert.ok(during.sel, 'Auswahlfeld statt Navigation');
+    assert.ok(during.ed >= 420, 'Editor breit genug: ' + JSON.stringify(during));
+    assert.ok(during.over <= 0, 'kein waagrechtes Scrollen');
+    // Auswahlfeld wechselt den Unterbereich (Auswahl endet), danach ist die Navigation wieder da
+    await page.select('#setupNavSel', 'groups');
+    await page.waitForFunction(() => document.querySelector('#setupNav button[data-sub="groups"]').classList.contains('on') && !document.body.classList.contains('lampselecting')
+      && getComputedStyle(document.querySelector('#setupNav')).display !== 'none', { timeout: T(3000) });
+  } finally {
+    await page.evaluate((i) => { window.ldc.lampSelect.deactivate(); return i !== null && window.ldc.api.call('function.delete', { id: i }); }, sc).catch(() => {});
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click()).catch(() => {});
+  }
+});
+
 await step('Auswahl im Raumbild: „Kanäle …“ in der Szene, „＋ Gruppe“ aus der Auswahl, Sequenz-Schritt und Schnellzugriff (live übersteuern)', async () => {
   const made = { scene: null, seq: null, group: null };
   try {

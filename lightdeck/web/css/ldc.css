@@ -1685,6 +1685,17 @@ body.lampselecting .stagehome .stagebox { height: 42vh; min-height: 200px; }
   body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .lsbar .lscount { min-width: 0; }
   body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > .lsbar .lslvl { flex-basis: 110px; min-width: 100px; }
 }
+/* Tablet quer / PC beim Auswählen: Einrichten-Navigation als Auswahlfeld (wie am Handy), damit der Editor neben dem Raumbild Platz hat */
+@media (min-width: 1100px) and (min-aspect-ratio: 1/1) {
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > #areaSetup:not([hidden]) { grid-template-columns: minmax(0, 1fr); }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > #areaSetup > * { grid-column: 1; }
+  /* Liste über dem Editor (wie am Handy, niedriger), damit der Editor die ganze Spalte bekommt */
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > #areaSetup .scgrid { grid-template-columns: minmax(0, 1fr); }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > #areaSetup .sclist { max-height: 18vh; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > #areaSetup > #setupNav { display: none; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > #areaSetup .subnavsel { display: flex; align-items: center; gap: 8px; font-weight: 600; }
+  body.lampselecting main > .left:has(> .stagehome > .stagebox:not([hidden])) > #areaSetup .subnavsel select { flex: 1; min-height: 44px; font-size: 16px; background: #07090d; color: var(--text); border: 1px solid var(--accent); border-radius: 10px; padding: 6px 10px; }
+}
 
 /* Handy/Tablet hoch: Leiste kompakt in einer Zeile über den Bereichs-Knöpfen (Bild oben, Liste dazwischen scrollt) */
 @media (max-width: 640px) {
