@@ -18,6 +18,9 @@
 //   }
 // Ereignis „Auswahl geändert“: zusätzlich zu onChange feuert window ein 'ldc:lampselect' mit detail = { ids: [...] }.
 // „＋ Gruppe“ legt aus der Auswahl eine Lampengruppe an (group.create, fragt nach dem Namen) – für jeden Nutzer der Auswahl gleich.
+// „🎛 Fader“ legt im Layout einen Helligkeits-Fader (kind 'level') für genau diese Lampen an: kleiner Dialog mit Name, Layout und Seite;
+//   ist die Auswahl genau eine Gruppe, zeigt der Fader auf die Gruppe, sonst wahlweise auf eine neue Gruppe aus der Auswahl oder die Lampen.
+//   Braucht ctx.addFader({ layout, page, item }) (live.js) und Einrichte-Rechte.
 // Im Auswahl-Modus wird im Raumbild nie etwas verschoben (das bleibt dem Bereich „Raum“).
 import { t, tn } from './i18n.js';
 import { ROLE_LABELS } from '../sim/fixtures.js';
@@ -51,6 +54,7 @@ export function mountLampSelect(ctx) {
     <select id="lsPal" aria-label="${t('Palette auf die gewählten Lampen')}"></select>
     <button type="button" id="lsChans" aria-expanded="false" aria-controls="lsChanPanel" title="${t('Regler für die Kanäle der gewählten Lampen (Dimmer, Farben, Pan/Tilt …)')}" aria-label="${t('Kanäle …')}">🎚<span class="lbl"> ${t('Kanäle …')}</span></button>
     <button type="button" id="lsGroup" title="${t('Aus den gewählten Lampen eine neue Gruppe anlegen')}" aria-label="${t('Gruppe aus Auswahl')}">＋<span class="lbl"> ${t('Gruppe')}</span></button>
+    <button type="button" id="lsFader" title="${t('Im Layout einen Helligkeits-Fader für genau diese Lampen anlegen')}" aria-label="${t('Fader aus Auswahl')}">🎛<span class="lbl"> ${t('Fader')}</span></button>
     <button type="button" id="lsClear" title="${t('Auswahl aufheben')}" aria-label="${t('Auswahl aufheben')}">✕</button>`;
   const home = document.querySelector('main > .left') || document.body;
   home.appendChild(bar);
@@ -136,6 +140,61 @@ export function mountLampSelect(ctx) {
     } catch (err) { ctx.banner?.(err.message, 'bad'); }
   });
 
+  // ---------------------------------------------------------------- „🎛 Fader“ aus der Auswahl (Layout-Element „Helligkeit bestimmter Lampen“)
+  const fdlg = document.createElement('dialog');
+  fdlg.id = 'dlgSelFader';
+  fdlg.innerHTML = `<form method="dialog"><h2>🎛 ${t('Fader aus Auswahl')}</h2>
+      <p class="muted small" data-fsinfo></p>
+      <label>${t('Beschriftung')} <input data-fsname maxlength="40"></label>
+      <label class="check" data-fsgrpwrap><input type="checkbox" data-fsgrp> ${t('vorher als Gruppe anlegen (der Fader folgt dann späteren Änderungen der Gruppe)')}</label>
+      <label>${t('Layout')} <select data-fslayout></select></label>
+      <label>${t('Layout-Seite')} <select data-fspage></select></label>
+      <div class="row end"><button value="cancel">${t('Abbrechen')}</button><button value="ok" class="primary" data-fsok>${t('Fader anlegen')}</button></div></form>`;
+  document.body.appendChild(fdlg);
+  const $f = (k) => fdlg.querySelector(`[data-${k}]`);
+  /** Gruppe der Show, die genau die gewählten Lampen enthält */
+  const exactGroup = () => (st.show?.groups || []).find((g) => (g.fixtures || []).length === ids.size && g.fixtures.every((id) => ids.has(id)));
+  function fillPages() {
+    const l = (st.layouts || []).find((x) => x.id === $f('fslayout').value);
+    $f('fspage').innerHTML = (l?.pages || []).map((p) => `<option value="${esc(p.id)}" ${l.id === st.layoutId && p.id === st.pageId ? 'selected' : ''}>${esc(p.name)}</option>`).join('');
+    $f('fspage').disabled = !l || l.pages.length < 2;
+  }
+  $f('fslayout').addEventListener('change', fillPages);
+  $b('#lsFader').addEventListener('click', () => {
+    if (!ids.size) return;
+    const g = exactGroup(), layouts = st.layouts || [];
+    $f('fsinfo').textContent = g ? t('Helligkeit der Gruppe „{name}“ ({n} Lampen) als Fader im Layout.', { name: g.name, n: ids.size })
+      : tn(ids.size, 'Helligkeit der gewählten Lampe als Fader im Layout.', 'Helligkeit der {n} gewählten Lampen als Fader im Layout.');
+    $f('fsname').value = g ? g.name : '';
+    $f('fsname').placeholder = g ? g.name : tn(ids.size, '1 Lampe', '{n} Lampen');
+    $f('fsgrp').checked = false; $f('fsgrpwrap').hidden = !!g;
+    // Layout: das gezeigte vorgewählt; keins → ein neues „Fader“
+    $f('fslayout').innerHTML = layouts.map((l) => `<option value="${esc(l.id)}" ${l.id === st.layoutId ? 'selected' : ''}>${esc(l.name)}</option>`).join('')
+      || `<option value="">${t('＋ neues Layout „{name}“', { name: t('Fader') })}</option>`;
+    $f('fslayout').disabled = layouts.length < 2;
+    fillPages();
+    fdlg.showModal();
+  });
+  fdlg.addEventListener('close', async () => {
+    if (fdlg.returnValue !== 'ok' || !ids.size) return;
+    const sel = lamps().filter((f) => ids.has(f.id));
+    let g = exactGroup(), name = $f('fsname').value.trim().slice(0, 40);
+    try {
+      if (!g && $f('fsgrp').checked) {
+        const gname = name || prompt(t('Name der neuen Gruppe (z. B. „Altar vorne“):'), '')?.trim().slice(0, 60);
+        if (!gname) return;
+        await ctx.api.call('group.create', { name: gname, fixtures: sel.map((f) => f.qlcId).filter(Number.isInteger) });
+        for (let i = 0; i < 25 && !(g = (st.show?.groups || []).find((x) => x.name === gname)); i++) await new Promise((r) => setTimeout(r, 200));
+        if (!g) throw new Error(t('Gruppe „{name}“ wurde nicht gefunden.', { name: gname }));
+        if (consumer) renderChips();
+      }
+      const item = { kind: 'level', label: name, size: 't', fixtures: g ? [] : sel.map((f) => f.id), groups: g ? [g.id] : [] };
+      const r = await ctx.addFader({ layout: $f('fslayout').value || null, page: $f('fspage').value || null, item });
+      ctx.banner?.(t('Fader „{name}“ liegt im Layout „{layout}“ › {page}.', { name: name || g?.name || tn(sel.length, '1 Lampe', '{n} Lampen'), layout: r.layout, page: r.page }));
+      setTimeout(() => ctx.banner?.(''), 4000);
+    } catch (err) { ctx.banner?.(err.message, 'bad'); }
+  });
+
   // ---------------------------------------------------------------- Chips im Raumbild
   const chips = document.createElement('div');
   chips.className = 'lschips'; chips.id = 'lsChips'; chips.hidden = true;
@@ -195,9 +254,10 @@ export function mountLampSelect(ctx) {
     bar.classList.toggle('empty', !ids.size);
     for (const el of bar.querySelectorAll('input, select')) el.disabled = !ids.size;
     $b('#lsClear').hidden = !ids.size;
-    for (const b of bar.querySelectorAll('#lsChans, #lsGroup')) b.disabled = !ids.size;
+    for (const b of bar.querySelectorAll('#lsChans, #lsGroup, #lsFader')) b.disabled = !ids.size;
     $b('#lsChans').hidden = !consumer?.chanValues;
     $b('#lsGroup').hidden = !(ctx.canSetup?.() ?? true);
+    $b('#lsFader').hidden = !(ctx.canSetup?.() ?? true) || !ctx.addFader;
     if (consumer && ids.size) {
       const info = consumer.colorInfo?.(ids) || {};
       const c = $b('#lsColor');

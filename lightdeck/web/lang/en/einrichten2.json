@@ -556,5 +556,17 @@
  "Welche Lampe?": "Which lamp?",
  "alle diese": "all of these",
  "gleiche Lampenart": "same lamp type",
- "{n} gewählt": "{n} selected"
+ "{n} gewählt": "{n} selected",
+ "Fader anlegen": "Create fader",
+ "Fader aus Auswahl": "Fader from selection",
+ "Fader „{name}“ liegt im Layout „{layout}“ › {page}.": "Fader “{name}” is in layout “{layout}” › {page}.",
+ "Gruppe „{name}“ wurde nicht gefunden.": "Group “{name}” was not found.",
+ "Helligkeit der Gruppe „{name}“ ({n} Lampen) als Fader im Layout.": "Brightness of group “{name}” ({n} fixtures) as a fader in the layout.",
+ "Helligkeit der gewählten Lampe als Fader im Layout.": "Brightness of the selected fixture as a fader in the layout.",
+ "Helligkeit der {n} gewählten Lampen als Fader im Layout.": "Brightness of the {n} selected fixtures as a fader in the layout.",
+ "Im Layout einen Helligkeits-Fader für genau diese Lampen anlegen": "Create a brightness fader for exactly these fixtures in the layout",
+ "Nur mit Einrichte-Rechten.": "Only with setup rights.",
+ "vorher als Gruppe anlegen (der Fader folgt dann späteren Änderungen der Gruppe)": "create as a group first (the fader then follows later changes to the group)",
+ "＋ neues Layout „{name}“": "＋ new layout “{name}”",
+ "Layout-Seite": "Layout page"
 }

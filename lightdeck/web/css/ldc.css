@@ -1695,10 +1695,15 @@ body.lampselecting .stagehome .stagebox { height: 42vh; min-height: 200px; }
   .lsbar .lslvl b { display: none; }
   /* noch nichts gewählt: Hinweis lesbar, die (gesperrten) Regler erst nach dem ersten Antippen */
   .lsbar.empty .lscount { white-space: normal; flex: 1 1 auto; }
-  .lsbar.empty .lslvl, .lsbar.empty select, .lsbar.empty #lsChans, .lsbar.empty #lsGroup { display: none; }
+  .lsbar.empty .lslvl, .lsbar.empty select, .lsbar.empty #lsChans, .lsbar.empty #lsGroup, .lsbar.empty #lsFader { display: none; }
   .lsbar select { max-width: 30%; min-width: 0; }
   .lsbar .lbl { display: none; }
-  .lsbar #lsChans, .lsbar #lsGroup { min-width: 38px; padding: 0 6px; flex-shrink: 0; }
+  .lsbar #lsChans, .lsbar #lsGroup, .lsbar #lsFader { min-width: 38px; padding: 0 6px; flex-shrink: 0; }
+  /* mit Auswahl: Helligkeit als eigene Zeile unter den Knöpfen (in einer Zeile wäre der Regler zu schmal zum Greifen) */
+  .lsbar:not(.empty) { flex-wrap: wrap; row-gap: 4px; }
+  .lsbar:not(.empty) .lslvl { order: 99; flex: 1 1 100%; }
+  .lsbar:not(.empty) .lslvl input { width: auto; flex: 1; }
+  .lsbar:not(.empty) .lslvl b { display: inline; }
   body.lampselecting .stagehome .stagebox { height: 34vh; }
   .lspanel { max-height: 24vh; padding: 6px 8px; }
   body.lampselecting main > .left:has(> .lspanel:not([hidden])) > .stagehome > .stagebox { height: 26vh; min-height: 150px; }
@@ -1822,3 +1827,9 @@ body.cue-song .cuehead > :not(#cueMode) { display: none; }
 .pad.widget.wsong.s, .pad.widget.wsong.w { grid-row: span 6; }
 .pad.widget.wsong.b, .pad.widget.wsong.t { grid-row: span 8; }
 .svfoot:not(:has([data-sv="prev"])) .svgo { grid-column: 1 / -1; }
+
+/* „🎛 Fader“ aus der Auswahl (lampselect.js): Dialog mit großen Tippflächen */
+#dlgSelFader input:not([type=checkbox]), #dlgSelFader select { min-height: 40px; }
+#dlgSelFader label.check { display: flex; align-items: center; gap: 10px; min-height: 40px; }
+#dlgSelFader label.check input { width: 22px; height: 22px; flex: none; }
+.sgpart input[data-pcolor] { height: 40px; }

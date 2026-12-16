@@ -174,6 +174,8 @@ fixture list opens the type of a fixture.
   **🎚 Channels …** opens faders for the channels of the selected lamps (dimmer, colours, white/amber/UV, pan/tilt …), **＋ Group** creates a new
   group from the selection. The same works under “Light of step …” in a sequence (values go into the step) and in the ◐ quick access
   (overrides the selected lamps live until “Release”). On a PC or landscape tablet the room view is on the left, the list on the right.
+  **🎛 Fader** (with setup rights) adds a brightness fader for exactly the selected lamps to a layout – a small dialog asks for layout and page
+  (preselected: the one shown); optionally a group is created first, then the fader follows later changes to the group.
 - **👁 Preview in the room view** shows the scene without changing the room. **🙈 Blind:** only note changes, “Apply” them later.
 - **⇄ Compare** puts two scenes side by side and tests the transition.
 - **Folders:** “📁 ＋ Folder” creates a folder (e.g. “Advent”); sort scenes into it by **dragging** them onto the folder heading

@@ -556,5 +556,17 @@
  "Welche Lampe?": "Welke lamp?",
  "alle diese": "al deze",
  "gleiche Lampenart": "zelfde lamptype",
- "{n} gewählt": "{n} gekozen"
+ "{n} gewählt": "{n} gekozen",
+ "Fader anlegen": "Fader aanmaken",
+ "Fader aus Auswahl": "Fader uit selectie",
+ "Fader „{name}“ liegt im Layout „{layout}“ › {page}.": "Fader „{name}” staat in lay-out „{layout}” › {page}.",
+ "Gruppe „{name}“ wurde nicht gefunden.": "Groep „{name}” is niet gevonden.",
+ "Helligkeit der Gruppe „{name}“ ({n} Lampen) als Fader im Layout.": "Helderheid van groep „{name}” ({n} lampen) als fader in de lay-out.",
+ "Helligkeit der gewählten Lampe als Fader im Layout.": "Helderheid van de gekozen lamp als fader in de lay-out.",
+ "Helligkeit der {n} gewählten Lampen als Fader im Layout.": "Helderheid van de {n} gekozen lampen als fader in de lay-out.",
+ "Im Layout einen Helligkeits-Fader für genau diese Lampen anlegen": "In de lay-out een helderheidsfader voor precies deze lampen aanmaken",
+ "Nur mit Einrichte-Rechten.": "Alleen met inrichtrechten.",
+ "vorher als Gruppe anlegen (der Fader folgt dann späteren Änderungen der Gruppe)": "eerst als groep aanmaken (de fader volgt dan latere wijzigingen van de groep)",
+ "＋ neues Layout „{name}“": "＋ nieuwe lay-out „{name}”",
+ "Layout-Seite": "Lay-outpagina"
 }

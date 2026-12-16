@@ -173,6 +173,8 @@ lista de dispositivos abre el tipo de un foco.
   **🎚 Canales …** abre deslizadores para los canales de las lámparas elegidas (dimmer, colores, blanco/ámbar/UV, pan/tilt …), **＋ Grupo** crea un
   grupo nuevo con la selección. Lo mismo funciona en «Luz del paso …» de una secuencia (los valores van al paso) y en el acceso rápido ◐
   (anula las lámparas elegidas en vivo hasta «Liberar»). En el PC o la tableta en horizontal la sala queda a la izquierda y la lista a la derecha.
+  **🎛 Fader** (con permisos de configuración) añade al layout un fader de brillo para exactamente las lámparas elegidas – un pequeño diálogo pregunta
+  layout y página (preseleccionado: el que se muestra); opcionalmente se crea antes un grupo y el fader sigue después los cambios del grupo.
 - **👁 Vista previa en la imagen de la sala** muestra la escena sin cambiar la sala. **🙈 A ciegas:** los cambios solo quedan en espera y se aplican luego con «Aplicar».
 - **⇄ Comparar** pone dos escenas una junto a otra y prueba la transición.
 - **Carpetas:** «📁 ＋ Carpeta» crea una carpeta (p. ej. «Adviento»); ordena las escenas **arrastrándolas** al título de la carpeta

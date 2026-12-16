@@ -1677,6 +1677,17 @@ const ctx = { api, st, $, esc, banner: (...a) => banner(...a), askLogin: () => a
 // Lampen im Raumbild auswählen (Szenen-Editor …): gemeinsamer Auswahl-Zustand, Chips im Raumbild, Leiste unten
 ctx.getStage = () => stage;
 ctx.applyStage = () => applyStage();
+/** Fader aus der Auswahl im Raumbild (lampselect.js) ins Layout legen: Layout/Seite wie gewählt, ohne Layout ein neues „Fader“ */
+ctx.addFader = async ({ layout, page, item }) => {
+  if (!canSetup()) throw new Error(t('Nur mit Einrichte-Rechten.'));
+  let l = st.layouts.find((x) => x.id === layout);
+  if (!l) { l = createLayout(t('Fader'), []); st.layouts.push(l); }
+  const pg = l.pages.find((p) => p.id === page) || l.pages[0];
+  const it = faderItem(item);
+  pg.items.push(it);
+  saveLayouts(); renderLayoutBar(); buildPads();
+  return { layout: l.name, page: pg.name, id: it.id };
+};
 ctx.lampSelect = mountLampSelect(ctx);
 ctx.songView = mountSongView(ctx);   // Lied-Ansicht: Bereich „Ablauf“ und Layout-Element „Lied“
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)

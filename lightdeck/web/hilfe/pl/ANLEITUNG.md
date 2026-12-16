@@ -171,6 +171,8 @@ liście urządzeń otwiera typ oprawy.
   **🎚 Kanały …** otwiera suwaki kanałów wybranych lamp (dimmer, kolory, biały/bursztynowy/UV, pan/tilt …), **＋ Grupa** tworzy nową grupę
   z zaznaczenia. To samo działa w „Światło kroku …” sekwencji (wartości trafiają do kroku) i w szybkim dostępie ◐ (nadpisuje wybrane lampy
   na żywo aż do „Zwolnij”). Na komputerze i tablecie poziomo obraz sali jest po lewej, lista po prawej.
+  **🎛 Fader** (z uprawnieniami do konfiguracji) dodaje do layoutu suwak jasności dokładnie dla wybranych lamp – małe okno pyta o layout i stronę
+  (wstępnie: wyświetlane); opcjonalnie najpierw powstaje grupa, wtedy suwak uwzględnia późniejsze zmiany grupy.
 - **👁 Podgląd na obrazie sali** pokazuje scenę bez zmiany sali. **🙈 Blind:** zmiany tylko się zapamiętują, później „Zastosuj”.
 - **⇄ Porównaj** zestawia dwie sceny obok siebie i testuje przejście.
 - **Foldery:** „📁 ＋ Folder” tworzy folder (np. „Adwent”), sceny przeciągasz na nagłówek folderu, aby je posortować

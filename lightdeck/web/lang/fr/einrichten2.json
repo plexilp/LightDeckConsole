@@ -556,5 +556,17 @@
  "Welche Lampe?": "Quelle lampe ?",
  "alle diese": "toutes celles-ci",
  "gleiche Lampenart": "même type de lampe",
- "{n} gewählt": "{n} sélectionnées"
+ "{n} gewählt": "{n} sélectionnées",
+ "Fader anlegen": "Créer le fader",
+ "Fader aus Auswahl": "Fader depuis la sélection",
+ "Fader „{name}“ liegt im Layout „{layout}“ › {page}.": "Le fader « {name} » est dans le layout « {layout} » › {page}.",
+ "Gruppe „{name}“ wurde nicht gefunden.": "Le groupe « {name} » est introuvable.",
+ "Helligkeit der Gruppe „{name}“ ({n} Lampen) als Fader im Layout.": "Luminosité du groupe « {name} » ({n} projecteurs) comme fader dans le layout.",
+ "Helligkeit der gewählten Lampe als Fader im Layout.": "Luminosité du projecteur choisi comme fader dans le layout.",
+ "Helligkeit der {n} gewählten Lampen als Fader im Layout.": "Luminosité des {n} projecteurs choisis comme fader dans le layout.",
+ "Im Layout einen Helligkeits-Fader für genau diese Lampen anlegen": "Créer dans le layout un fader de luminosité pour exactement ces projecteurs",
+ "Nur mit Einrichte-Rechten.": "Uniquement avec les droits de configuration.",
+ "vorher als Gruppe anlegen (der Fader folgt dann späteren Änderungen der Gruppe)": "créer d’abord un groupe (le fader suit alors les modifications ultérieures du groupe)",
+ "＋ neues Layout „{name}“": "＋ nouveau layout « {name} »",
+ "Layout-Seite": "Page du layout"
 }

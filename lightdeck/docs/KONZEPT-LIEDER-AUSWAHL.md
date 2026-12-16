@@ -184,3 +184,7 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
     (Regler je Zeile, ✕). Gemerkt wird die **Kanalart** (role), nicht die Kanalnummer – passt nach Modus-Wechsel, neuer Basis und Export/Import
     (`songtransfer.js` schreibt nur Lampen-/Gruppen-IDs um). Entspricht die Auswahl genau einer Gruppe, wird die Gruppe gemerkt.
     Reihenfolge der Berechnung: Basis → Farben → Energie → Kanäle (Kanäle also genau wie eingestellt). Alte Lieder ohne die Felder bleiben gültig.
+  - **„🎛 Fader“ aus der Auswahl (C.3.4):** Knopf in der Auswahl-Leiste (nur mit Einrichte-Rechten) → Dialog mit Beschriftung, Layout (vorgewählt
+    das gezeigte, ohne Layout ein neues „Fader“) und Seite → Layout-Fader `kind: 'level'` (wie „Helligkeit bestimmter Lampen“ im Layout-Editor,
+    `faderItem` aus `sim/layouts.js`, `ctx.addFader` in `live.js`). Der Level-Fader braucht keine Gruppe: Ziel sind die Lampen; ist die Auswahl genau
+    eine Gruppe, zeigt er auf die Gruppe, sonst kann man im Dialog vorher eine Gruppe aus der Auswahl anlegen lassen (folgt dann deren Änderungen).

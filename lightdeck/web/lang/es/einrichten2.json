@@ -556,5 +556,17 @@
  "Welche Lampe?": "¿Qué lámpara?",
  "alle diese": "todas estas",
  "gleiche Lampenart": "mismo tipo de lámpara",
- "{n} gewählt": "{n} seleccionadas"
+ "{n} gewählt": "{n} seleccionadas",
+ "Fader anlegen": "Crear fader",
+ "Fader aus Auswahl": "Fader de la selección",
+ "Fader „{name}“ liegt im Layout „{layout}“ › {page}.": "El fader «{name}» está en el layout «{layout}» › {page}.",
+ "Gruppe „{name}“ wurde nicht gefunden.": "No se encontró el grupo «{name}».",
+ "Helligkeit der Gruppe „{name}“ ({n} Lampen) als Fader im Layout.": "Brillo del grupo «{name}» ({n} focos) como fader en el layout.",
+ "Helligkeit der gewählten Lampe als Fader im Layout.": "Brillo del foco elegido como fader en el layout.",
+ "Helligkeit der {n} gewählten Lampen als Fader im Layout.": "Brillo de los {n} focos elegidos como fader en el layout.",
+ "Im Layout einen Helligkeits-Fader für genau diese Lampen anlegen": "Crear en el layout un fader de brillo para exactamente estos focos",
+ "Nur mit Einrichte-Rechten.": "Solo con permisos de configuración.",
+ "vorher als Gruppe anlegen (der Fader folgt dann späteren Änderungen der Gruppe)": "crear antes como grupo (el fader sigue luego los cambios del grupo)",
+ "＋ neues Layout „{name}“": "＋ nuevo layout «{name}»",
+ "Layout-Seite": "Página del layout"
 }

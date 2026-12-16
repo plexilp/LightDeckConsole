@@ -173,6 +173,8 @@ liste des appareils ouvre le type d’un projecteur.
   **🎚 Canaux …** ouvre des curseurs pour les canaux des lampes choisies (gradateur, couleurs, blanc/ambre/UV, pan/tilt …), **＋ Groupe** crée un
   nouveau groupe à partir de la sélection. Cela fonctionne aussi sous « Lumière de l’étape … » d’une séquence (les valeurs vont dans l’étape) et dans
   l’accès rapide ◐ (forçage en direct des lampes choisies jusqu’à « Libérer »). Sur PC ou tablette à l’horizontale, la salle est à gauche, la liste à droite.
+  **🎛 Fader** (avec droits de configuration) ajoute au layout un fader de luminosité pour exactement les lampes choisies – un petit dialogue demande
+  le layout et la page (présélectionnés : ceux affichés) ; on peut d’abord en créer un groupe, le fader suit alors les modifications du groupe.
 - **👁 Aperçu dans la vue de la salle** montre la scène sans modifier la salle. **🙈 Aveugle :** mettre les modifications en attente, « Appliquer » plus tard.
 - **⇄ Comparer** met deux scènes côte à côte et teste la transition.
 - **Dossiers :** « 📁 ＋ Dossier » crée un dossier (p. ex. « Avent »), classez les scènes par **glisser** sur le titre du dossier

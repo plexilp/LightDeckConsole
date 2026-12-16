@@ -174,6 +174,8 @@ Geräteliste öffnet den Typ einer Lampe.
   **🎚 Kanäle …** öffnet Regler für die Kanäle der gewählten Lampen (Dimmer, Farben, Weiß/Amber/UV, Pan/Tilt …), **＋ Gruppe** legt aus der
   Auswahl eine neue Gruppe an. Dasselbe gibt es unter „Licht von Schritt …“ einer Sequenz (Werte landen im Schritt) und im ◐-Schnellzugriff
   (übersteuert die gewählten Lampen live bis „Freigeben“). Am PC und Tablet quer steht das Raumbild dabei links, die Liste rechts.
+  **🎛 Fader** (mit Einrichte-Rechten) legt im Layout einen Helligkeits-Fader für genau die gewählten Lampen an – Layout und Seite fragt ein
+  kleiner Dialog (vorgewählt: das gezeigte), wahlweise wird vorher eine Gruppe daraus angelegt, dann folgt der Fader späteren Änderungen der Gruppe.
 - **👁 Vorschau im Raumbild** zeigt die Szene, ohne den Raum zu ändern. **🙈 Blind:** Änderungen nur vormerken, später „Übernehmen“.
 - **⇄ Vergleichen** stellt zwei Szenen nebeneinander und testet den Übergang.
 - **Ordner:** „📁 ＋ Ordner“ legt einen Ordner an (z. B. „Advent“), Szenen per **Ziehen** auf die Ordner-Überschrift einsortieren

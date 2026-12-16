@@ -171,6 +171,8 @@ apparatenlijst opent het type van een armatuur.
   **🎚 Kanalen …** opent schuiven voor de kanalen van de gekozen lampen (dimmer, kleuren, wit/amber/UV, pan/tilt …), **＋ Groep** maakt van de
   selectie een nieuwe groep. Hetzelfde werkt onder „Licht van stap …” in een sequentie (waarden gaan in de stap) en in de ◐-snelkeuze
   (overschrijft de gekozen lampen live tot „Vrijgeven”). Op de pc en een liggende tablet staat het ruimtebeeld links, de lijst rechts.
+  **🎛 Fader** (met inrichtrechten) zet in een lay-out een helderheidsfader voor precies de gekozen lampen – een klein venster vraagt lay-out en pagina
+  (voorgekozen: de getoonde); desgewenst wordt eerst een groep aangemaakt, dan volgt de fader latere wijzigingen van de groep.
 - **👁 Voorbeeld in het ruimtebeeld** toont de scène zonder de ruimte te wijzigen. **🙈 Blind:** wijzigingen alleen voormerken, later “Toepassen”.
 - **⇄ Vergelijken** zet twee scènes naast elkaar en test de overgang.
 - **Mappen:** “📁 ＋ Map” maakt een map aan (bijv. “Advent”), sorteer scènes door ze te **slepen** naar de mapkop

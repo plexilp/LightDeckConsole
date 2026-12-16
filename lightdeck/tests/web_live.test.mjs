@@ -1256,6 +1256,89 @@ await step('Auswahl im Raumbild: „Kanäle …“ in der Szene, „＋ Gruppe�
   }
 });
 
+await step('„🎛 Fader“ aus der Auswahl im Raumbild: Dialog fragt Layout und Seite, Fader für genau diese Lampen bzw. neue Gruppe, regelt in der Engine', async () => {
+  const made = { scene: null, group: null, key: null };
+  try {
+    await page.evaluate(async () => {
+      const mk = (id, name, pages) => ({ id, name, pages: pages.map(([pid, pn]) => ({ id: pid, name: pn, items: [] })) });
+      const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+      await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), mk('lySfA', 'SelFader A', [['pA1', 'Eins']]), mk('lySfB', 'SelFader B', [['pB1', 'Eins'], ['pB2', 'Zwei']])] });
+    });
+    await page.waitForFunction(() => window.ldc.st.layouts.some((l) => l.id === 'lySfB'), { timeout: T(10000) });
+    await page.select('#layoutSel', 'lySfB');
+    await page.waitForSelector('#pageBar button[data-page="pB2"]', { timeout: T(5000) });
+    await clickNow('#pageBar button[data-page="pB2"]');
+    await page.waitForFunction(() => window.ldc.st.pageId === 'pB2', { timeout: T(3000) });
+    // zwei Lampen, die zusammen keine Gruppe sind
+    const env = await page.evaluate(() => {
+      const show = window.ldc.st.show, groups = show.groups || [];
+      const fx = show.fixtures.filter((f) => Number.isInteger(f.qlcId));
+      for (let i = 0; i < fx.length; i++) for (let j = i + 1; j < fx.length; j++) {
+        const pair = [fx[i].id, fx[j].id];
+        if (!groups.some((g) => g.fixtures.length === 2 && pair.every((id) => g.fixtures.includes(id)))) return { ids: pair, q: [fx[i].qlcId, fx[j].qlcId] };
+      }
+      return null;
+    });
+    assert.ok(env, 'zwei Lampen');
+    await page.click('#areas button[data-area="setup"]');
+    made.scene = (await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Fader-Auswahl-Test', autoLayouts: false }))).id;
+    await subnav('scenes');
+    await page.waitForFunction((i) => document.querySelector(`#scList button[data-id="${i}"]`), { timeout: T(8000) }, made.scene);
+    await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), made.scene);
+    await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Fader-Auswahl-Test', { timeout: T(5000) });
+    if (!(await page.$eval('#scRoomPick', (b) => b.classList.contains('on')))) await clickNow('#scRoomPick');
+    await page.waitForFunction(() => !document.querySelector('#lsBar').hidden && !document.querySelector('#lsFader').hidden, { timeout: T(3000) });
+    await page.evaluate((a) => window.ldc.lampSelect.set(a), env.ids);
+    await page.waitForFunction(() => !document.querySelector('#lsFader').disabled, { timeout: T(2000) });
+    // 1. ohne Gruppe: Fader auf die beiden Lampen, im gezeigten Layout auf der gezeigten Seite
+    await clickNow('#lsFader');
+    await page.waitForSelector('#dlgSelFader[open]', { timeout: T(3000) });
+    assert.deepStrictEqual(await page.evaluate(() => { const d = document.querySelector('#dlgSelFader'); return [d.querySelector('[data-fslayout]').value, d.querySelector('[data-fspage]').value, d.querySelector('[data-fslayout]').disabled, d.querySelector('[data-fsgrpwrap]').hidden]; }),
+      ['lySfB', 'pB2', false, false], 'Layout/Seite vorgewählt, wählbar, Gruppe anbietbar');
+    await setVal('#dlgSelFader [data-fsname]', 'Auswahl-Fader');
+    await clickNow('#dlgSelFader [data-fsok]');
+    await page.waitForFunction((a) => { const it = window.ldc.st.layouts.find((l) => l.id === 'lySfB')?.pages[1].items.find((x) => x.label === 'Auswahl-Fader');
+      return it && it.type === 'fader' && it.kind === 'level' && JSON.stringify([...it.fixtures].sort()) === JSON.stringify([...a].sort()) && !it.groups.length; }, { timeout: T(5000) }, env.ids);
+    // 2. mit neuer Gruppe, in Layout A
+    await clickNow('#lsFader');
+    await page.waitForSelector('#dlgSelFader[open]', { timeout: T(3000) });
+    await page.select('#dlgSelFader [data-fslayout]', 'lySfA');
+    assert.strictEqual(await page.$eval('#dlgSelFader [data-fspage]', (e) => e.value), 'pA1');
+    await setVal('#dlgSelFader [data-fsname]', 'Fader-Gruppe Test');
+    await page.$eval('#dlgSelFader [data-fsgrp]', (c) => { c.checked = true; });
+    await clickNow('#dlgSelFader [data-fsok]');
+    await page.waitForFunction(() => (window.ldc.st.show.groups || []).some((g) => g.name === 'Fader-Gruppe Test')
+      && window.ldc.st.layouts.find((l) => l.id === 'lySfA')?.pages[0].items.some((x) => x.label === 'Fader-Gruppe Test' && x.groups.length === 1 && !x.fixtures.length), { timeout: T(8000), polling: 200 });
+    made.group = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((g) => g.name === 'Fader-Gruppe Test')?.id));
+    // gespeichert (Server) und im Bedienen-Bereich: Fader regelt die Helligkeit genau dieser Lampen
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lySfB')?.pages[1].items.some((x) => x.label === 'Auswahl-Fader')), { timeout: T(5000), polling: 300 });
+    await clickNow('#scRoomPick');
+    await page.click('#areas button[data-area="play"]');
+    await page.select('#layoutSel', 'lySfB');
+    await clickNow('#pageBar button[data-page="pB2"]');
+    const id = await page.evaluate(() => window.ldc.st.layouts.find((l) => l.id === 'lySfB').pages[1].items.find((x) => x.label === 'Auswahl-Fader').id);
+    await page.waitForSelector(`.pad.lfader[data-item="${id}"]:not(.missing)`, { timeout: T(5000) });
+    const box = await (await page.$(`.pad.lfader[data-item="${id}"] .track`)).boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height * 0.5);
+    made.key = 'lv:f.' + [...env.ids].sort().join('.');
+    await page.waitForFunction((k) => window.ldc.api.call('engine.get').then((e) => e.levels[k] > 80), { timeout: T(5000), polling: 300 }, made.key)
+      .catch(async (e) => { console.log('    levels', JSON.stringify(await page.evaluate(() => window.ldc.api.call('engine.get').then((x) => x.levels)))); throw e; });
+  } finally {
+    await page.evaluate(async (m) => {
+      const api = window.ldc.api;
+      window.ldc.lampSelect.deactivate(); window.ldc.lampSelect.clear();
+      document.querySelector('#dlgSelFader')?.open && document.querySelector('#dlgSelFader').close();
+      const r = await api.call('project.extra.get', { key: 'layouts' });
+      await api.call('project.extra.set', { key: 'layouts', value: r.value.filter((l) => !['lySfA', 'lySfB'].includes(l.id)) });
+      if (m.key) await api.call('engine.level.set', { key: m.key, fixtures: [], value: 0 }).catch(() => {});
+      if (m.scene !== null) await api.call('function.delete', { id: m.scene }).catch(() => {});
+      if (m.group !== null && m.group !== undefined) await api.call('group.delete', { id: m.group }).catch(() => {});
+    }, made).catch(() => {});
+    await page.select('#layoutSel', 'auto').catch(() => {});
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click()).catch(() => {});
+  }
+});
+
 await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szenen berechnet, Lied-Ablauf; Basis ändern → Teil neu, eigene Änderung bleibt; Planer nimmt das Lied', async () => {
   await page.click('#areas button[data-area="setup"]');
   // Basis: Lampe A (Farbe, nicht in Gruppe G) rot; G = Gruppe mit einer Farb-Lampe B
