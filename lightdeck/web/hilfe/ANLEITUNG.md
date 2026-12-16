@@ -324,6 +324,8 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   Gerätetypen aus der Datei übernehmen, und bei gleichem Titel „als … (2) dazunehmen“ oder „vorhandenes Lied ersetzen“. Erst „Importieren“
   legt alles an. Lampen und Funktionen lassen sich in einem Schritt über ☰ › Rückgängig zurücknehmen, der Eintrag in der Liederliste bleibt
   (dann das Lied löschen).
+  Gibt es Szenen oder Abläufe aus der Datei schon genauso (z. B. erneuter Import ins selbe Projekt), steht „vorhanden – wird benutzt“ dabei: sie werden
+  weiterbenutzt statt als „… (2)“ kopiert. Teil-Szenen und Lied-Ablauf gehören dem Lied – weiterbenutzt nur beim „vorhandenes Lied ersetzen“.
 - **Lied-Ansicht** (Ablauf › Umschalter „Liste | Lied“, auch als Layout-Element „Lied“ für Kiosk/Pi): das laufende Lied groß mit seinen Teilen
   als Kacheln in der Reihenfolge (aktueller Teil hell, nächster gestrichelt). Antippen springt zum Teil, **Weiter** geht zum nächsten – am Liedende
   bleibt es stehen; „nächstes Lied ▶“ wechselt bewusst. „Springen“ geht zum nächsten Teil einer Art (z. B. Refrain). Läuft der Gottesdienst-Ablauf

@@ -493,9 +493,10 @@ export function mountSongs(ctx, openEditor) {
     const curId = cur?.id;
     await loadData(); await loadFns();
     cur = songs.find((x) => x.id === curId) || null;
+    const keep = new Set(entries.flatMap((s) => [s.base, ...ownIds(s)]));   // weiterbenutzte Funktionen (reuseFunctions) nicht mit dem alten Lied löschen
     for (const id of replaceIds) {
       const old = songs.find((x) => x.id === id); if (!old) continue;
-      for (const fid of ownIds(old)) if (exists(fid)) await api.call('function.delete', { id: fid }).catch(() => {});
+      for (const fid of ownIds(old)) if (exists(fid) && !keep.has(fid)) await api.call('function.delete', { id: fid }).catch(() => {});
       songs = songs.filter((x) => x !== old);
       if (cur === old) cur = null;
     }

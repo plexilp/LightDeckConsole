@@ -2151,6 +2151,47 @@ await step('Lied weitergeben: project.export.subset (nur Gebrauchtes) → projec
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
 
+await step('Lied erneut importieren (gleiches Projekt): reuseFunctions benutzt gleiche Funktionen weiter (Vorschau „reuse“), reuseAvoid, geänderter Inhalt → neu', async () => {
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+  const spot = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Spot', universe: 1, address: 20, channels: 2 })).result.fixtures[0];
+  const grp = (await a.call('group.create', { name: 'Bühne', fixtures: [0, spot.id] })).result;
+  const base = (await a.call('scene.create', { name: 'Lied-R (Basis)', values: [{ fixture: 0, channel: 0, value: 100 }, { fixture: spot.id, channel: 1, value: 50 }], autoLayouts: false })).result;
+  const part = (await a.call('scene.create', { name: 'Lied-R › Refrain', values: [{ fixture: spot.id, channel: 0, value: 222 }], autoLayouts: false })).result;
+  const ch = (await a.call('chaser.create', { name: 'Lied: Lied-R', steps: [{ function: base.id, hold: null }, { function: part.id, hold: null }] })).result;
+  const ex = (await a.call('project.export.subset', { functions: [ch.id], groups: [grp.id] })).result;
+  const fixtureMap = { 0: 0, [spot.id]: spot.id };
+  const reuseOf = (pv) => Object.fromEntries(pv.functions.map((f) => [f.name, f.reuse]));
+  // ohne reuseFunctions: keine Angabe
+  assert.ok((await a.call('project.merge.preview', { xml: ex.xml })).result.functions.every((f) => f.reuse === null), 'ohne Wunsch nichts');
+  // alles gleich (Lampen zugeordnet): jede Funktion würde die vorhandene benutzen
+  let pv = (await a.call('project.merge.preview', { xml: ex.xml, fixtureMap, reuseGroups: true, reuseFunctions: true })).result;
+  assert.deepStrictEqual(reuseOf(pv), { 'Lied-R (Basis)': base.id, 'Lied-R › Refrain': part.id, 'Lied: Lied-R': ch.id }, JSON.stringify(pv.functions));
+  // Spot neu angelegt → Szenen mit Spot sind nicht gleich, der Ablauf auch nicht
+  pv = (await a.call('project.merge.preview', { xml: ex.xml, fixtureMap: { 0: 0 }, reuseGroups: true, reuseFunctions: true })).result;
+  assert.deepStrictEqual(reuseOf(pv), { 'Lied-R (Basis)': null, 'Lied-R › Refrain': null, 'Lied: Lied-R': null });
+  // reuseAvoid: Teil-Szene gehört einem anderen Lied → neu, der Ablauf damit auch; Basis weiter benutzt
+  pv = (await a.call('project.merge.preview', { xml: ex.xml, fixtureMap, reuseGroups: true, reuseFunctions: true, reuseAvoid: [part.id] })).result;
+  assert.deepStrictEqual(reuseOf(pv), { 'Lied-R (Basis)': base.id, 'Lied-R › Refrain': null, 'Lied: Lied-R': null });
+  // übernehmen: nur Basis und Teil-Szene dürfen weiterbenutzt werden, der Ablauf kommt neu (zeigt auf die vorhandenen Szenen)
+  const nBefore = (await a.call('function.list')).result.length;
+  const m = (await a.call('project.merge', { xml: ex.xml, functions: pv.functions.map((f) => f.id), groups: pv.groups.map((x) => x.id), fixtures: pv.fixtures.map((f) => f.id),
+    fixtureMap, reuseGroups: true, reuseFunctions: [base.id, part.id] })).result;
+  const to = Object.fromEntries(m.functions.map((x) => [x.from, x]));
+  assert.ok(to[base.id].reused && to[base.id].to === base.id && to[part.id].reused && to[part.id].to === part.id, JSON.stringify(m.functions));
+  assert.ok(!to[ch.id].reused && to[ch.id].name === 'Lied: Lied-R (2)');
+  assert.deepStrictEqual((await a.call('cue.get', { id: to[ch.id].to })).result.steps.map((x) => x.function), [base.id, part.id], 'neuer Ablauf zeigt auf die vorhandenen Szenen');
+  assert.strictEqual((await a.call('function.list')).result.length, nBefore + 1, 'nur der Ablauf kam dazu');
+  assert.ok(m.groups[0].reused && m.fixtures.every((x) => x.reused));
+  await a.call('project.undo'); await sleep(400);
+  assert.strictEqual((await a.call('function.list')).result.length, nBefore, 'rückgängig nimmt nur Neues zurück');
+  assert.ok((await a.call('scene.get', { id: base.id })).result, 'weiterbenutzte Basis bleibt');
+  // Inhalt geändert → nicht mehr gleich
+  await a.call('scene.values.set', { id: base.id, values: [{ fixture: 0, channel: 0, value: 101 }] });
+  pv = (await a.call('project.merge.preview', { xml: ex.xml, fixtureMap, reuseGroups: true, reuseFunctions: true })).result;
+  assert.deepStrictEqual(reuseOf(pv), { 'Lied-R (Basis)': null, 'Lied-R › Refrain': part.id, 'Lied: Lied-R': null });
+  await a.call('project.import', { xml: qxw }); await sleep(1500);
+});
+
 await step('Lieder bedienen (song.*): Weiter bleibt am Liedende, Zurück, Teil-Art, Lied-Wechsel, im Gottesdienst-Ablauf, Stopp, Ereignis, Tasten', async () => {
   await a.call('subscribe', { topics: ['functions'] });
   const fx = (await a.call('fixture.list')).result[0];

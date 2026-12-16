@@ -323,6 +323,8 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   ontbrekende armatuurtypen uit het bestand opnemen, en bij dezelfde titel „toevoegen als … (2)” of „bestaand lied vervangen”. Pas
   „Importeren” maakt alles aan. Armaturen en functies zijn in één stap ongedaan te maken via ☰ › Ongedaan maken; de vermelding in de
   liederenlijst blijft (verwijder dan het lied).
+  Bestaan scènes of verlopen uit het bestand al precies zo (bijv. opnieuw importeren in hetzelfde project), dan staat er „bestaat al – wordt gebruikt”:
+  ze worden hergebruikt in plaats van als „… (2)” gekopieerd. Deelscènes en liedverloop horen bij het lied – alleen hergebruikt bij „bestaand lied vervangen”.
 - **Liedweergave** (Cuelijst › schakelaar „Lijst | Lied”, ook als layout-element „Lied” voor kiosk/Pi): het lopende lied groot met zijn delen
   als tegels in de volgorde (huidig deel licht, volgend gestippeld). Aantikken springt naar het deel, **Verder** gaat naar het volgende – aan het
   einde van het lied blijft het staan; „volgend lied ▶” wisselt bewust. „Springen” gaat naar het volgende deel van een soort (bijv. refrein).

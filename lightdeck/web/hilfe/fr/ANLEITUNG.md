@@ -310,6 +310,8 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   (avec adresse ; si elle est occupée, la prochaine libre), installer les types d’appareil manquants du fichier, et pour un titre existant
   « ajouter comme … (2) » ou « remplacer le chant existant ». Seul « Importer » crée tout. Projecteurs et fonctions s’annulent en une étape
   via ☰ › Annuler ; l’entrée dans la liste des chants reste (supprimer alors le chant).
+  Si des scènes ou conduites du fichier existent déjà à l’identique (p. ex. nouvel import dans le même projet), « existe déjà – sera utilisée » s’affiche :
+  elles sont réutilisées au lieu d’être copiées en « … (2) ». Les scènes de parties et la conduite appartiennent au chant – réutilisées seulement avec « remplacer le chant existant ».
 - **Vue chant** (Conduite › sélecteur « Liste | Chant », aussi comme élément de disposition « Chant » pour kiosque/Pi) : le chant en cours en grand
   avec ses parties en tuiles dans l’ordre (partie actuelle en clair, suivante en pointillé). Toucher une partie y va, **Suivant** passe à la suivante –
   à la fin du chant, il s’arrête ; « chant suivant ▶ » change volontairement. « Aller à » mène à la prochaine partie d’un type (p. ex. refrain).

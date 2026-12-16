@@ -323,6 +323,8 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   oprawy” (ten sam typ; identyczna oprawa jest wstępnie wybrana) lub „＋ dodaj nową” (z adresem; jeśli zajęty – następny wolny),
   instalacja brakujących typów opraw z pliku, a przy istniejącym tytule „dodaj jako … (2)” lub „zastąp istniejącą pieśń”. Dopiero
   „Importuj” wszystko tworzy. Oprawy i funkcje można cofnąć jednym krokiem przez ☰ › Cofnij; wpis na liście pieśni zostaje (wtedy usuń pieśń).
+  Jeśli sceny lub listy cue z pliku już istnieją identycznie (np. ponowny import do tego samego projektu), widać „istnieje – zostanie użyta”: są używane
+  ponownie zamiast kopii „… (2)”. Sceny części i lista cue pieśni należą do pieśni – używane ponownie tylko przy „zastąp istniejącą pieśń”.
 - **Widok pieśni** (Lista cue › przełącznik „Lista | Pieśń”, także jako element układu „Pieśń” dla kiosku/Pi): bieżąca pieśń w dużym widoku
   z częściami jako kafelkami w kolejności (bieżąca jasna, następna przerywana). Dotknięcie przechodzi do części, **Dalej** do następnej – na końcu
   pieśni zostaje; „następna pieśń ▶” zmienia świadomie. „Przejdź” idzie do następnej części danego rodzaju (np. refren). Gdy działa lista cue

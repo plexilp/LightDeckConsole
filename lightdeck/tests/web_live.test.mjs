@@ -1669,6 +1669,86 @@ await step('Einrichten › Lieder: Lied exportieren (.ldcsong), löschen, wieder
   }
 });
 
+await step('Lied erneut ins selbe Projekt importieren: Vorschau „vorhanden – wird benutzt“, ersetzen ohne „ (2)“, als neues Lied nur die Basis weiterbenutzt', async () => {
+  const file = `/tmp/ldc-lied-re-${process.pid}.ldcsong`;
+  const songsNow = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => r.value || []));
+  const fnNames = () => page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.map((f) => f.name).filter((n) => /Re-Lied/.test(n)).sort()));
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    const env = await page.evaluate(async () => {
+      const api = window.ldc.api, show = window.ldc.st.show;
+      const a = show.fixtures.find((f) => Number.isInteger(f.qlcId) && f.channels.some((c) => c.role === 'red'));
+      const red = a.channels.findIndex((c) => c.role === 'red');
+      const base = await api.call('scene.create', { name: 'Re-Lied (Basis)', values: [{ fixture: a.qlcId, channel: red, value: 150 }], autoLayouts: false });
+      const part = await api.call('scene.create', { name: 'Re-Lied › Refrain', values: [{ fixture: a.qlcId, channel: red, value: 60 }], autoLayouts: false });
+      const ch = await api.call('chaser.create', { name: 'Lied: Re-Lied', steps: [{ function: base.id, hold: null }, { function: part.id, hold: null }] });
+      const songs = (await api.call('project.extra.get', { key: 'songs' })).value || [];
+      songs.push({ id: 'rX', title: 'Re-Lied', folder: '', base: base.id, chaser: ch.id, order: ['v', 'c'], parts: [
+        { id: 'v', kind: 'verse', name: 'Strophe', color: '#3b7bd8', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null },
+        { id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: { chans: [{ fixtures: [a.qlcId], role: 'red', value: 60 }] }, fadeMs: 0, effects: [], scene: part.id, coll: null }] });
+      await api.call('project.extra.set', { key: 'songs', value: songs });
+      return { base: base.id, part: part.id, ch: ch.id, nFn: (await api.call('function.list')).length };
+    });
+    await subnav('songs');
+    await page.waitForSelector('#setupSongs [data-song="rX"]', { timeout: T(5000) });
+    await clickNow('#setupSongs [data-song="rX"]');
+    await page.waitForSelector('#setupSongs [data-export]', { timeout: T(5000) });
+    // beim Öffnen rechnet das Lied seine Teil-Szene neu – erst danach exportieren (sonst wäre die Datei älter als das Projekt)
+    await page.waitForFunction((id) => window.ldc.api.call('scene.get', { id }).then((s) => s.values.some((v) => v.value === 60)), { timeout: T(5000), polling: 300 }, env.part);
+    await sleep(800);
+    const json = await page.evaluate(async () => {
+      let blob = null; const orig = URL.createObjectURL; URL.createObjectURL = (b) => { blob = b; return orig.call(URL, b); };
+      document.querySelector('#setupSongs [data-export]').click();
+      for (let i = 0; i < 80 && !blob; i++) await new Promise((r) => setTimeout(r, 100));
+      URL.createObjectURL = orig;
+      return blob ? blob.text() : '';
+    });
+    fs.writeFileSync(file, json);
+    const namesBefore = await fnNames();
+    const openImport = async () => {
+      await clickNow('#setupSongs [data-import]');
+      await page.waitForSelector('#dlgSongImport[open]');
+      await (await page.$('#sgImpFile')).uploadFile(file);
+      await page.waitForSelector('#dlgSongImport select[data-song="0"]', { timeout: T(8000) });
+    };
+    const reusedNames = () => page.$$eval('#dlgSongImport li.sgifn', (l) => l.filter((li) => li.querySelector('[data-reuse]')).map((li) => li.querySelector('span').textContent).sort());
+    // 1. „vorhandenes Lied ersetzen“: alles gleich → alles weiterbenutzt, nichts doppelt
+    await openImport();
+    await page.waitForFunction(() => [...document.querySelectorAll('#dlgSongImport [data-reuse]')].length >= 1, { timeout: T(5000) });
+    assert.deepStrictEqual(await reusedNames(), ['Re-Lied (Basis)'], 'als neues Lied: nur die Basis');
+    assert.match(await page.$eval('#dlgSongImport [data-reuse]', (e) => e.textContent), /vorhanden – wird benutzt/);
+    await page.select('#dlgSongImport select[data-song="0"]', 'replace');
+    await page.waitForFunction(() => document.querySelectorAll('#dlgSongImport [data-reuse]').length === 3, { timeout: T(5000) });
+    assert.match(await page.$eval('#dlgSongImport [data-sum]', (e) => e.textContent), /3 vorhandene Funktionen benutzt/);
+    await clickNow('#dlgSongImport [data-go]');
+    await page.waitForFunction(() => !document.querySelector('#dlgSongImport [data-res]').hidden, { timeout: T(10000) });
+    await clickNow('#dlgSongImport [data-close]');
+    let list = (await songsNow()).filter((x) => x.title.startsWith('Re-Lied'));
+    assert.strictEqual(list.length, 1, 'ein Lied');
+    assert.deepStrictEqual([list[0].base, list[0].chaser, list[0].parts[1].scene], [env.base, env.ch, env.part], 'dieselben Funktionen');
+    assert.deepStrictEqual(await fnNames(), namesBefore, 'keine „ (2)“');
+    // 2. als neues Lied dazunehmen: Basis weiterbenutzt, Teil-Szene und Ablauf gehören dem neuen Lied
+    await openImport();
+    await page.waitForFunction(() => document.querySelectorAll('#dlgSongImport [data-reuse]').length === 1, { timeout: T(5000) });
+    await clickNow('#dlgSongImport [data-go]');
+    await page.waitForFunction(() => !document.querySelector('#dlgSongImport [data-res]').hidden, { timeout: T(10000) });
+    await clickNow('#dlgSongImport [data-close]');
+    list = (await songsNow()).filter((x) => x.title.startsWith('Re-Lied'));
+    const neu = list.find((x) => x.title === 'Re-Lied (2)');
+    assert.ok(neu && neu.base === env.base && neu.chaser !== env.ch && neu.parts[1].scene !== env.part, JSON.stringify(neu));
+    assert.ok(!(await fnNames()).includes('Re-Lied (Basis) (2)'), 'Basis nicht doppelt');
+  } finally {
+    await page.evaluate(() => document.querySelector('#dlgSongImport')?.open && document.querySelector('#dlgSongImport').close()).catch(() => {});
+    await page.evaluate(async () => {
+      const api = window.ldc.api, r = await api.call('project.extra.get', { key: 'songs' });
+      await api.call('project.extra.set', { key: 'songs', value: (r.value || []).filter((x) => !x.title.startsWith('Re-Lied')) });
+      for (const f of await api.call('function.list')) if (/Re-Lied/.test(f.name)) await api.call('function.delete', { id: f.id }).catch(() => {});
+    }).catch(() => {});
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click()).catch(() => {});
+  }
+});
+
 await step('Neuladen: bleibt auf der zuletzt gewählten Seite (Einrichten › Lieder)', async () => {
   try {
     await page.click('#areas button[data-area="setup"]');

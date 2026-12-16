@@ -175,5 +175,8 @@
  "Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.": "Tik eerst lampen aan in de ruimteweergave, dan „＋ Energie voor selectie”.",
  "Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.": "Kies lampen in de ruimteweergave (🎯), dan „🎚 Kanalen …” in de balk – bijv. strobe of wit alleen voor deze lampen.",
  "{name} dunkler": "{name} donkerder",
- "{name} heller": "{name} helderder"
+ "{name} heller": "{name} helderder",
+ "(1 vorhandene Funktion benutzt)": "(1 bestaande functie gebruikt)",
+ "({n} vorhandene Funktionen benutzt)": "({n} bestaande functies gebruikt)",
+ "vorhanden – wird benutzt": "bestaat al – wordt gebruikt"
 }

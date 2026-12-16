@@ -8,6 +8,10 @@
 //          Lied-Ablauf) samt Unterfunktionen, Lampen, Gruppen, Paletten und eigenen Gerätetypen (<LightDeckFixtureDefs>) }
 // Export: project.export.subset. Import: project.merge.preview → Dialog (Lampen zuordnen oder neu anlegen, Gerätetypen,
 // gleiche Titel) → project.merge (ein Rückgängig-Schritt) → IDs der Lied-Einträge über die Zuordnung umschreiben.
+// Gleiche Funktionen weiterbenutzen (reuseFunctions): gibt es eine Funktion im Projekt schon gleich (Art, Name, Inhalt nach der
+// Lampen-Zuordnung, z. B. beim erneuten Import ins selbe Projekt), wird sie benutzt statt „ (2)“ – die Vorschau zeigt das je Funktion.
+// Teil-Szenen, Kollektionen und Lied-Ablauf gehören einem Lied: sie werden nur beim „vorhandenes Lied ersetzen“ weiterbenutzt (und dann
+// nicht mit dem alten Lied gelöscht), nie die eines anderen Lieds im Projekt (reuseAvoid).
 import { t, tn, tServer } from './i18n.js';
 import { TYPE_NAMES } from './functions.js';
 
@@ -30,6 +34,9 @@ export function songRefs(list) {
   }
   return { functions: [...functions], groups: [...groups], fixtures: [...fixtures] };
 }
+
+/** Funktionen, die einem Lied gehören (Lied-Ablauf, Teil-Szenen, Kollektionen) */
+export const songOwnIds = (s) => [s.chaser, ...(s.parts || []).flatMap((p) => [p.scene, p.coll])].filter(isId);
 
 /** Lied-Eintrag aus der Datei auf die neuen IDs umschreiben (Zuordnungen aus project.merge) */
 export function remapSong(s, maps, title) {
@@ -98,6 +105,8 @@ export function mountSongImport(ctx, host) {
   let file = null, pv = null, fileName = '';
   /** Entscheidungen: Lampe der Datei → 'new' | ID einer vorhandenen Lampe; Lied-Index → 'new' | 'replace'; Gerätetypen installieren */
   let fxChoice = new Map(), songChoice = new Map(), installDefs = true;
+  /** Funktion der Datei → vorhandene Funktion, die stattdessen benutzt wird (aus der Vorschau mit reuseFunctions) */
+  let reuse = new Map(), reuseSeq = 0;
   const fxType = (f) => `${f.manufacturer || ''} ${f.model || ''}`.trim() + (f.mode ? ` · ${f.mode}` : '');
   const counts = (songs, fn, fx) => [tn(songs, '1 Lied', '{n} Lieder'), tn(fn, '1 Funktion', '{n} Funktionen'), tn(fx, '1 neue Lampe', '{n} neue Lampen')].join(', ');
   const addr = (u, a) => t('U{u} · DMX {a}', { u, a });
@@ -106,6 +115,28 @@ export function mountSongImport(ctx, host) {
     const taken = new Set([...host.songs().map((s) => s.title), ...extra]);
     if (!taken.has(title)) return title;
     for (let i = 2; ; i++) { const n = `${title.slice(0, 110)} (${i})`; if (!taken.has(n)) return n; }
+  }
+
+  const fixtureMapNow = () => { const m = {}; for (const [id, c] of fxChoice) if (c !== 'new') m[id] = c; return m; };
+  /** was weiterbenutzt werden darf: alles außer den Funktionen von Liedern, die neu dazukommen; nie Funktionen anderer Lieder im Projekt */
+  function reuseParams() {
+    const replaced = new Set(), notAllowed = new Set();
+    file.songs.forEach((s, i) => {
+      const old = existing(s.title);
+      if (old && songChoice.get(i) === 'replace') replaced.add(old.id); else songOwnIds(s).forEach((id) => notAllowed.add(id));
+    });
+    return { reuseFunctions: pv.functions.map((f) => f.id).filter((id) => !notAllowed.has(id)),
+      reuseAvoid: host.songs().filter((s) => !replaced.has(s.id)).flatMap(songOwnIds) };
+  }
+  /** Vorschau mit der aktuellen Lampen-Zuordnung: welche Funktionen gibt es schon gleich? */
+  async function refreshReuse() {
+    const n = ++reuseSeq;
+    try {
+      const r = await api.call('project.merge.preview', { xml: file.qxw, fixtureMap: fixtureMapNow(), reuseGroups: true, ...reuseParams() });
+      if (n !== reuseSeq) return;
+      reuse = new Map(r.functions.filter((f) => isId(f.reuse)).map((f) => [f.id, f.reuse]));
+    } catch { if (n === reuseSeq) reuse = new Map(); }
+    if (n === reuseSeq && file) render();
   }
 
   function render() {
@@ -117,7 +148,7 @@ export function mountSongImport(ctx, host) {
           <option value="new"${songChoice.get(i) !== 'replace' ? ' selected' : ''}>${t('als „{name}“ dazunehmen', { name: esc(freeTitle(s.title)) })}</option>
           <option value="replace"${songChoice.get(i) === 'replace' ? ' selected' : ''}>${t('vorhandenes Lied ersetzen')}</option></select></label>` : ''}</div></li>`;
     }).join('');
-    const fnBody = pv.functions.filter((f) => f.visible !== false).map((f) => `<li class="sgifn"><span translate="no">${esc(f.name)}</span> <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></li>`).join('');
+    const fnBody = pv.functions.filter((f) => f.visible !== false).map((f) => `<li class="sgifn" data-fn="${f.id}"><span translate="no">${esc(f.name)}</span> <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small>${reuse.has(f.id) ? ` <small class="ok" data-reuse>${t('vorhanden – wird benutzt')}</small>` : ''}</li>`).join('');
     const fxBody = pv.fixtures.map((f) => {
       const c = fxChoice.get(f.id);
       const state = c === 'new'
@@ -142,8 +173,9 @@ export function mountSongImport(ctx, host) {
       <fieldset class="pmsec"><legend>${t('Szenen und Effekte')}</legend><ul class="sgifns">${fnBody}</ul></fieldset>`;
     $('[data-pv]').hidden = false;
     const nNew = pv.fixtures.filter((f) => fxChoice.get(f.id) === 'new').length;
-    $('[data-sum]').textContent = t('Wird angelegt: {list}', { list: counts(songs.length, pv.functions.length, nNew) })
-      + (pv.fixtures.length - nNew ? ' ' + tn(pv.fixtures.length - nNew, '(1 vorhandene Lampe benutzt)', '({n} vorhandene Lampen benutzt)') : '');
+    $('[data-sum]').textContent = t('Wird angelegt: {list}', { list: counts(songs.length, pv.functions.length - reuse.size, nNew) })
+      + (pv.fixtures.length - nNew ? ' ' + tn(pv.fixtures.length - nNew, '(1 vorhandene Lampe benutzt)', '({n} vorhandene Lampen benutzt)') : '')
+      + (reuse.size ? ' ' + tn(reuse.size, '(1 vorhandene Funktion benutzt)', '({n} vorhandene Funktionen benutzt)') : '');
     zone.hidden = true;
     $('[data-go]').hidden = false; $('[data-go]').disabled = false;
   }
@@ -161,9 +193,10 @@ export function mountSongImport(ctx, host) {
       pv = await api.call('project.merge.preview', { xml: data.qxw });
       // Vorschlag: gleiche Lampe (Name, Typ, Modus) weiterbenutzen, sonst neu anlegen
       fxChoice = new Map(pv.fixtures.map((x) => [x.id, x.match !== null && x.match !== undefined && x.candidates.some((c) => c.id === x.match) ? x.match : 'new']));
-      songChoice = new Map(); installDefs = true;
+      songChoice = new Map(); installDefs = true; reuse = new Map();
       $('[data-res]').hidden = true;
       render();
+      await refreshReuse();
     } catch (err) { banner(t('Lied lesen: {error}', { error: tServer(err.message) }), 'bad'); }
     finally { zone.classList.remove('busy'); $('[data-droptitle]').textContent = t('Datei hierher ziehen'); }
   }
@@ -175,7 +208,7 @@ export function mountSongImport(ctx, host) {
       for (const [id, c] of fxChoice) if (c !== 'new') fixtureMap[id] = c;
       const r = await api.call('project.merge', {
         xml: file.qxw, functions: pv.functions.map((f) => f.id), groups: pv.groups.map((g) => g.id), fixtures: pv.fixtures.map((f) => f.id),
-        palettes: pv.palettes.map((p) => p.id), fixtureMap, reuseGroups: true, installDefinitions: installDefs,
+        palettes: pv.palettes.map((p) => p.id), fixtureMap, reuseGroups: true, installDefinitions: installDefs, ...reuseParams(),
       });
       const toMap = (list) => new Map(list.map((x) => [x.from, x.to]));
       const maps = { functions: toMap(r.functions), groups: toMap(r.groups), fixtures: toMap(r.fixtures) };
@@ -190,9 +223,9 @@ export function mountSongImport(ctx, host) {
       });
       await host.add(entries, replaceIds);
       const notes = [...(r.installedDefinitions || []).map((d) => t('Gerätetyp „{name}“ in die Bibliothek übernommen', { name: d })), ...(r.modeNotes || []), ...(r.notes || [])];
-      const newFx = r.fixtures.filter((x) => !x.reused);
+      const newFx = r.fixtures.filter((x) => !x.reused), newFn = r.functions.filter((x) => !x.reused);
       const ul = $('[data-res]');
-      const sum = t('Importiert: {list}.', { list: counts(entries.length, r.functions.length, newFx.length) }) + ' '
+      const sum = t('Importiert: {list}.', { list: counts(entries.length, newFn.length, newFx.length) }) + ' '
         + t('Lampen und Funktionen rückgängig über ☰ › Rückgängig.');
       ul.innerHTML = `<li><b>${esc(sum)}</b></li>` + entries.map((s) => `<li class="ok">✓ 🎵 ${esc(s.title)}</li>`).join('')
         + notes.map((n) => `<li class="warn">${esc(tServer(n))}</li>`).join('')
@@ -207,8 +240,8 @@ export function mountSongImport(ctx, host) {
   dlg.addEventListener('change', (e) => {
     const el = e.target;
     if (el.matches('[data-install]')) { installDefs = el.checked; render(); return; }
-    if (el.dataset.fx) { fxChoice.set(Number(el.dataset.fx), el.value === 'new' ? 'new' : Number(el.value)); render(); return; }
-    if (el.dataset.song) { songChoice.set(Number(el.dataset.song), el.value); render(); }
+    if (el.dataset.fx) { fxChoice.set(Number(el.dataset.fx), el.value === 'new' ? 'new' : Number(el.value)); render(); refreshReuse(); return; }
+    if (el.dataset.song) { songChoice.set(Number(el.dataset.song), el.value); render(); refreshReuse(); }
   });
   dlg.addEventListener('click', (e) => {
     if (e.target.closest('[data-close]') || e.target === dlg) { dlg.close(); return; }

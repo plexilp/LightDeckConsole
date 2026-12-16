@@ -175,5 +175,8 @@
  "Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.": "First tap fixtures in the room view, then “＋ Energy for selection”.",
  "Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.": "Select fixtures in the room view (🎯), then “🎚 Channels …” in the bar – e.g. strobe or white only for these fixtures.",
  "{name} dunkler": "{name} darker",
- "{name} heller": "{name} brighter"
+ "{name} heller": "{name} brighter",
+ "(1 vorhandene Funktion benutzt)": "(1 existing function used)",
+ "({n} vorhandene Funktionen benutzt)": "({n} existing functions used)",
+ "vorhanden – wird benutzt": "exists – will be used"
 }

@@ -193,3 +193,11 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
     Am Handy steht der Helligkeits-Regler der Leiste jetzt in einer eigenen Zeile (mit „🎛 Fader“ wäre er sonst zu schmal).
   - **„eigene Farbe“ sofort:** Gruppen-Karte im Szenen-Editor führt „eigene Farbe“, ↺ und „n mit eigener Farbe“ gleich nach jeder Änderung einer
     Lampe nach (Farbe, Helligkeit, Kanal-Regler, Untergruppe, Leiste, ↺) – gleiche Regel wie beim Neuzeichnen (`refreshOwn` in `scenes.js`).
+  - **Lied erneut importieren ohne Doppelte:** `project.merge(.preview)` kennt `reuseFunctions` (true oder Liste von Funktionen der Datei) und
+    `reuseAvoid` (Funktionen des Projekts, die nicht in Frage kommen). Gleich = gleiche Art, gleicher Name, gleicher Inhalt nach der Zuordnung
+    (Szenen über Werte/Lampen/Gruppen/Paletten/Zeiten, sonst über das gespeicherte XML ohne Kopf); Unterfunktionen zuerst, so wird auch ein Ablauf
+    gleich, dessen Szenen weiterbenutzt werden. Die Vorschau spielt das mit `fixtureMap`/`reuseGroups` durch (neue Lampen/Gruppen/Paletten =
+    Platzhalter) und meldet je Funktion `reuse`; der Dialog zeigt „vorhanden – wird benutzt“ und fragt nach jeder Änderung der Zuordnung neu.
+    Teil-Szenen, Kollektionen und Lied-Ablauf gehören einem Lied: weiterbenutzt nur bei „vorhandenes Lied ersetzen“ (und dann nicht mit dem alten
+    Lied gelöscht), nie die eines anderen Lieds im Projekt. Basis und Effekte werden immer weiterbenutzt, wenn gleich.
+    Offen: Paletten werden weiterhin neu angelegt (Szenen mit Paletten sind deshalb nie „gleich“).

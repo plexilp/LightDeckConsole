@@ -175,5 +175,8 @@
  "Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.": "Primero toque focos en la vista de la sala, luego «＋ Energía para la selección».",
  "Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.": "Elija focos en la vista de la sala (🎯), luego «🎚 Canales …» en la barra – p. ej. estrobo o blanco solo para estos focos.",
  "{name} dunkler": "{name} más oscuro",
- "{name} heller": "{name} más claro"
+ "{name} heller": "{name} más claro",
+ "(1 vorhandene Funktion benutzt)": "(1 función existente usada)",
+ "({n} vorhandene Funktionen benutzt)": "({n} funciones existentes usadas)",
+ "vorhanden – wird benutzt": "ya existe – se usará"
 }

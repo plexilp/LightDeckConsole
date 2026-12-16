@@ -175,5 +175,8 @@
  "Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.": "Najpierw dotknij lamp w widoku sali, potem „＋ Energia dla zaznaczenia”.",
  "Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.": "Wybierz lampy w widoku sali (🎯), potem „🎚 Kanały …” na pasku – np. stroboskop lub biel tylko dla tych lamp.",
  "{name} dunkler": "{name} ciemniej",
- "{name} heller": "{name} jaśniej"
+ "{name} heller": "{name} jaśniej",
+ "(1 vorhandene Funktion benutzt)": "(użyto 1 istniejącej funkcji)",
+ "({n} vorhandene Funktionen benutzt)": "(użyto istniejących funkcji: {n})",
+ "vorhanden – wird benutzt": "istnieje – zostanie użyta"
 }

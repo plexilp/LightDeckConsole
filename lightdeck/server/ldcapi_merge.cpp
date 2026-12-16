@@ -25,6 +25,8 @@
 //    (gleicher Name, Typ und Modus) im aktuellen Projekt weiterbenutzt,
 //  - alle Verweise werden auf die neuen IDs umgeschrieben (Szenen, Chaser-Schritte, Sequenzen, Sammlungen, EFX, Matrix,
 //    Shows, Skripte); gleiche Namen bekommen „ (2)“ usw.,
+//  - auf Wunsch ("reuseFunctions") werden Funktionen, die es im Projekt schon gleich gibt (Art, Name, Inhalt nach der Zuordnung),
+//    weiterbenutzt statt als „ (2)“ kopiert – die Vorschau meldet das je Funktion als "reuse" (z. B. Lied erneut importieren),
 //  - alles ist ein einziger Rückgängig-Schritt (project.undo).
 // Nicht übernommen: Kanalgruppen in Szenen, LightDeck-Zusätze (Layouts, Raum) und die 3D-Positionen.
 
@@ -280,6 +282,219 @@ QJsonArray toJson(const QList<quint32> &ids)
         a.append(qint64(id));
     return a;
 }
+/** Zuordnungen Datei → Projekt (Lampen, Gruppen, Paletten, Funktionen) */
+struct MergeMaps
+{
+    QHash<quint32, quint32> fx, group, pal, fn;
+};
+
+/**
+ * Kopie einer Funktion der Datei mit umgeschriebenen Verweisen (noch ohne Namen und nicht im Doc).
+ * droppedChGroups zählt Kanalgruppen in Szenen, die wegfallen. nullptr, wenn die Funktion nicht kopiert werden kann.
+ */
+Function *buildMergeCopy(Doc *doc, Function *from, const MergeMaps &maps, int &droppedChGroups)
+{
+    const QHash<quint32, quint32> &fxMap = maps.fx, &groupMap = maps.group, &palMap = maps.pal, &fnMap = maps.fn;
+    Function *copy = nullptr;
+    if (from->type() == Function::ShowType)
+    {
+        // Show::copyFrom würde die Funktionen der Spuren im Ziel-Doc kopieren (falsche IDs) – daher von Hand
+        const Show *fromShow = qobject_cast<const Show *>(from);
+        Show *show = new Show(doc);
+        show->Function::copyFrom(from);
+        show->setTimeDivision(fromShow->timeDivisionType(), fromShow->timeDivisionBPM());
+        for (const Track *t : fromShow->tracks())
+        {
+            Track *nt = new Track(fnMap.value(t->getSceneID(), Function::invalidId()), show);
+            nt->setName(t->name());
+            nt->setMute(t->isMute());
+            show->addTrack(nt);
+            for (const ShowFunction *sf : t->showFunctions())
+            {
+                if (!fnMap.contains(sf->functionID()))
+                    continue;
+                ShowFunction *nsf = nt->createShowFunction(fnMap.value(sf->functionID()));
+                nsf->setStartTime(sf->startTime());
+                nsf->setDuration(sf->duration());
+                nsf->setColor(sf->color());
+                nsf->setLocked(sf->isLocked());
+            }
+        }
+        copy = show;
+    }
+    else
+    {
+        copy = from->createCopy(doc, false);
+    }
+    if (copy == nullptr)
+        return nullptr;
+
+    switch (copy->type())
+    {
+        case Function::SceneType:
+        {
+            Scene *scene = qobject_cast<Scene *>(copy);
+            const Scene *fromScene = qobject_cast<const Scene *>(from);
+            const QList<quint32> chGroups = scene->channelGroups();
+            droppedChGroups += chGroups.size();
+            for (quint32 id : chGroups)
+                scene->removeChannelGroup(id);
+            scene->clear();
+            for (quint32 id : fromScene->fixtures())
+                if (fxMap.contains(id))
+                    scene->addFixture(fxMap.value(id));
+            for (quint32 id : fromScene->fixtureGroups())
+                if (groupMap.contains(id))
+                    scene->addFixtureGroup(groupMap.value(id));
+            for (quint32 id : fromScene->palettes())
+                if (palMap.contains(id))
+                    scene->addPalette(palMap.value(id));
+            for (SceneValue v : fromScene->values())
+                if (fxMap.contains(v.fxi))
+                {
+                    v.fxi = fxMap.value(v.fxi);
+                    scene->setValue(v);
+                }
+        }
+        break;
+        case Function::ChaserType:
+        case Function::SequenceType:
+        {
+            Chaser *chaser = qobject_cast<Chaser *>(copy);
+            for (int i = chaser->stepsCount() - 1; i >= 0; i--)
+            {
+                ChaserStep *st = chaser->stepAt(i);
+                if (!fnMap.contains(st->fid))
+                {
+                    chaser->removeStep(i);
+                    continue;
+                }
+                st->fid = fnMap.value(st->fid);
+                QList<SceneValue> values;
+                for (SceneValue v : st->values)
+                    if (fxMap.contains(v.fxi))
+                    {
+                        v.fxi = fxMap.value(v.fxi);
+                        values.append(v);
+                    }
+                st->values = values;
+            }
+            if (Sequence *sq = qobject_cast<Sequence *>(copy))
+                sq->setBoundSceneID(fnMap.value(sq->boundSceneID(), Function::invalidId()));
+        }
+        break;
+        case Function::CollectionType:
+        {
+            Collection *coll = qobject_cast<Collection *>(copy);
+            const QList<quint32> ids = coll->functions();
+            for (quint32 id : ids)
+                coll->removeFunction(id);
+            for (quint32 id : ids)
+                if (fnMap.contains(id))
+                    coll->addFunction(fnMap.value(id));
+        }
+        break;
+        case Function::EFXType:
+        {
+            EFX *efx = qobject_cast<EFX *>(copy);
+            for (EFXFixture *ef : efx->fixtures())
+            {
+                if (!fxMap.contains(ef->head().fxi))
+                {
+                    efx->removeFixture(ef);
+                    delete ef;
+                    continue;
+                }
+                GroupHead head(ef->head());
+                head.fxi = fxMap.value(head.fxi);
+                ef->setHead(head);
+            }
+        }
+        break;
+        case Function::RGBMatrixType:
+        {
+            RGBMatrix *m = qobject_cast<RGBMatrix *>(copy);
+            const quint32 gid = qobject_cast<const RGBMatrix *>(from)->fixtureGroup();
+            m->setFixtureGroup(groupMap.value(gid, FixtureGroup::invalidId()));
+        }
+        break;
+        case Function::ScriptType:
+        {
+            Script *sc = qobject_cast<Script *>(copy);
+            QString text = sc->data();
+            auto remap = [&](const QRegularExpression &rx, const QHash<quint32, quint32> &map) {
+                QString out;
+                int last = 0;
+                for (auto it = rx.globalMatch(text); it.hasNext();)
+                {
+                    const QRegularExpressionMatch m = it.next();
+                    const quint32 id = m.captured(3).toUInt();
+                    out += text.mid(last, m.capturedStart(3) - last);
+                    out += map.contains(id) ? QString::number(map.value(id)) : m.captured(3);
+                    last = m.capturedEnd(3);
+                }
+                out += text.mid(last);
+                text = out;
+            };
+            remap(scriptFunctionRx(), fnMap);
+            remap(scriptFixtureRx(), fxMap);
+            sc->setData(text);
+        }
+        break;
+        default:
+        break;
+    }
+    return copy;
+}
+
+/**
+ * Inhalt einer Funktion als vergleichbarer Text (ohne ID, Name und Ordner): Szenen über ihre Werte, Lampen, Gruppen, Paletten und
+ * Zeiten (die Reihenfolge der Lampen zählt nicht), alles andere über das gespeicherte XML.
+ */
+QString functionKey(const Function *f)
+{
+    QString out = QString("%1|%2|%3|").arg(f->typeString()).arg(f->isVisible()).arg(int(f->blendMode()));
+    if (const Scene *sc = qobject_cast<const Scene *>(f))
+    {
+        QStringList vals, ids;
+        for (const SceneValue &v : sc->values())
+            vals.append(QString("%1.%2=%3").arg(v.fxi).arg(v.channel).arg(v.value));
+        vals.sort();
+        QList<quint32> fx = sc->fixtures(), gr = sc->fixtureGroups(), pal = sc->palettes();
+        std::sort(fx.begin(), fx.end()); std::sort(gr.begin(), gr.end()); std::sort(pal.begin(), pal.end());
+        for (const QList<quint32> &l : { fx, gr, pal })
+        {
+            QStringList part;
+            for (quint32 id : l)
+                part.append(QString::number(id));
+            ids.append(part.join(','));
+        }
+        return out + QString("%1|%2|%3|%4|%5|%6|%7").arg(vals.join(';'), ids.join('/'))
+            .arg(sc->fadeInSpeed()).arg(sc->fadeOutSpeed()).arg(sc->duration()).arg(int(sc->tempoType())).arg(const_cast<Scene *>(sc)->channelGroups().size());
+    }
+    QString xml;
+    QXmlStreamWriter w(&xml);
+    f->saveXML(&w);
+    const int tagEnd = xml.indexOf('>');   // Kopf <Function ID=… Name=… Path=…> weglassen
+    return out + (tagEnd >= 0 ? xml.mid(tagEnd + 1) : xml);
+}
+
+/** gleiche Funktion im Projekt (gleiche Art, gleicher Name, gleicher Inhalt), außer den IDs in avoid */
+Function *sameFunction(Doc *doc, const Function *copy, const QString &name, const QSet<quint32> &avoid)
+{
+    QString key;
+    for (Function *o : doc->functions())
+    {
+        if (o->type() != copy->type() || o->name() != name || avoid.contains(o->id()))
+            continue;
+        if (key.isEmpty())
+            key = functionKey(copy);
+        if (functionKey(o) == key)
+            return o;
+    }
+    return nullptr;
+}
+
 } // namespace
 
 /*********************************************************************
@@ -456,6 +671,17 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     const bool matchExisting = params.value("matchExisting").toBool(false);
     // "reuseGroups": gleiche Gruppe (gleicher Name, gleiche Köpfe nach der Zuordnung) weiterbenutzen statt „ (2)“ anzulegen
     const bool reuseGroups = params.value("reuseGroups").toBool(false);
+    // "reuseFunctions": Funktionen der Datei, die durch eine gleiche vorhandene Funktion (Art, Name, Inhalt nach der Zuordnung)
+    // ersetzt werden dürfen (true = alle); "reuseAvoid": Funktionen des Projekts, die dafür nicht in Frage kommen
+    QSet<quint32> reuseFn, reuseAvoid;
+    const bool reuseAll = params.value("reuseFunctions").toBool(false);
+    for (quint32 id : idList(params.value("reuseFunctions")))
+        reuseFn.insert(id);
+    for (quint32 id : idList(params.value("reuseAvoid")))
+        reuseAvoid.insert(id);
+    if (reuseAll)
+        for (const Function *f : src->functions())
+            reuseFn.insert(f->id());
     QHash<quint32, quint32> fixtureMap;
     const QJsonObject fmap = params.value("fixtureMap").toObject();
     for (auto it = fmap.constBegin(); it != fmap.constEnd(); ++it)
@@ -528,6 +754,54 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             palettes.append(QJsonObject{ { "id", qint64(p->id()) }, { "name", p->name() }, { "type", QLCPalette::typeToString(p->type()) } });
         QList<Function *> fns = src->functions();
         std::sort(fns.begin(), fns.end(), [](const Function *a, const Function *b) { return a->id() < b->id(); });
+        // "reuseFunctions": durchspielen, welche Funktionen eine gleiche vorhandene weiterbenutzen würden – mit der Lampen-Zuordnung
+        // "fixtureMap" und "reuseGroups" wie beim Übernehmen; neue Lampen, Gruppen, Paletten und Funktionen bekommen Platzhalter-IDs
+        QHash<quint32, quint32> reuseOf;
+        if (!reuseFn.isEmpty())
+        {
+            MergeMaps sim;
+            quint32 placeholder = 0xF0000000;
+            for (const Fixture *fx : fxs)
+                sim.fx.insert(fx->id(), fixtureMap.contains(fx->id()) && m_doc->fixture(fixtureMap.value(fx->id())) ? fixtureMap.value(fx->id()) : placeholder++);
+            for (const FixtureGroup *g : src->fixtureGroups())
+            {
+                quint32 to = placeholder++;
+                if (reuseGroups)
+                {
+                    QList<GroupHead> want;
+                    const QMap<QLCPoint, GroupHead> heads = g->headsMap();
+                    for (auto it = heads.constBegin(); it != heads.constEnd(); ++it)
+                        want.append(GroupHead(sim.fx.value(it.value().fxi, Fixture::invalidId()), it.value().head));
+                    for (const FixtureGroup *o : m_doc->fixtureGroups())
+                        if (o->name() == g->name() && o->headList() == want)
+                            to = o->id();
+                }
+                sim.group.insert(g->id(), to);
+            }
+            for (const QLCPalette *pal : src->palettes())
+                sim.pal.insert(pal->id(), placeholder++);
+            int dropped = 0;
+            QSet<quint32> visiting;
+            std::function<void(Function *)> simulate = [&](Function *f) {
+                if (sim.fn.contains(f->id()) || visiting.contains(f->id()))
+                    return;
+                visiting.insert(f->id());
+                for (quint32 dep : dependencies(src, f).functions)
+                    if (Function *d = src->function(dep))
+                        simulate(d);
+                quint32 to = placeholder++;
+                if (reuseFn.contains(f->id()))
+                {
+                    std::unique_ptr<Function> copy(buildMergeCopy(m_doc, f, sim, dropped));
+                    if (copy)
+                        if (const Function *same = sameFunction(m_doc, copy.get(), f->name(), reuseAvoid))
+                            reuseOf.insert(f->id(), to = same->id());
+                }
+                sim.fn.insert(f->id(), to);
+            };
+            for (Function *f : fns)
+                simulate(f);
+        }
         for (const Function *f : fns)
         {
             const Deps d = dependencies(src, f);
@@ -538,7 +812,8 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             functions.append(QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "type", f->typeString() },
                                           { "path", f->path(true) }, { "visible", f->isVisible() },
                                           { "uses", toJson(d.functions) }, { "fixtures", toJson(fx) },
-                                          { "groups", toJson(d.groups) }, { "palettes", toJson(d.palettes) } });
+                                          { "groups", toJson(d.groups) }, { "palettes", toJson(d.palettes) },
+                                          { "reuse", reuseOf.contains(f->id()) ? QJsonValue(qint64(reuseOf.value(f->id()))) : QJsonValue() } });
         }
         return QJsonObject{ { "fixtures", fixtures }, { "groups", groups }, { "functions", functions }, { "palettes", palettes } };
     }
@@ -595,7 +870,8 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     std::unique_ptr<TardisGroup> undoStep(tardis ? new TardisGroup : nullptr);   // alles ein Rückgängig-Schritt
 
     // --- Lampen
-    QHash<quint32, quint32> fxMap, groupMap, palMap, fnMap;
+    MergeMaps maps;
+    QHash<quint32, quint32> &fxMap = maps.fx, &groupMap = maps.group, &palMap = maps.pal, &fnMap = maps.fn;
     QJsonArray fxOut, groupOut, palOut, fnOut;
     QSet<QString> fxNames;
     for (const Fixture *o : m_doc->fixtures())
@@ -788,157 +1064,23 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         for (quint32 dep : dependencies(src, from).functions)
             importFunction(dep);
 
-        Function *copy = nullptr;
-        if (from->type() == Function::ShowType)
-        {
-            // Show::copyFrom würde die Funktionen der Spuren im Ziel-Doc kopieren (falsche IDs) – daher von Hand
-            const Show *fromShow = qobject_cast<const Show *>(from);
-            Show *show = new Show(m_doc);
-            show->Function::copyFrom(from);
-            show->setTimeDivision(fromShow->timeDivisionType(), fromShow->timeDivisionBPM());
-            for (const Track *t : fromShow->tracks())
-            {
-                Track *nt = new Track(fnMap.value(t->getSceneID(), Function::invalidId()), show);
-                nt->setName(t->name());
-                nt->setMute(t->isMute());
-                show->addTrack(nt);
-                for (const ShowFunction *sf : t->showFunctions())
-                {
-                    if (!fnMap.contains(sf->functionID()))
-                        continue;
-                    ShowFunction *nsf = nt->createShowFunction(fnMap.value(sf->functionID()));
-                    nsf->setStartTime(sf->startTime());
-                    nsf->setDuration(sf->duration());
-                    nsf->setColor(sf->color());
-                    nsf->setLocked(sf->isLocked());
-                }
-            }
-            copy = show;
-        }
-        else
-        {
-            copy = from->createCopy(m_doc, false);
-        }
+        Function *copy = buildMergeCopy(m_doc, from, maps, droppedChGroups);
         if (copy == nullptr)
         {
             notes.append(QString("Funktion „%1“ konnte nicht übernommen werden").arg(from->name()));
             return;
         }
-
-        switch (copy->type())
+        // "reuseFunctions": gleiche Funktion (Art, Name, Inhalt nach der Zuordnung) weiterbenutzen statt „ (2)“ anzulegen
+        if (reuseFn.contains(fid))
         {
-            case Function::SceneType:
+            if (Function *same = sameFunction(m_doc, copy, from->name(), reuseAvoid))
             {
-                Scene *scene = qobject_cast<Scene *>(copy);
-                const Scene *fromScene = qobject_cast<const Scene *>(from);
-                const QList<quint32> chGroups = scene->channelGroups();
-                droppedChGroups += chGroups.size();
-                for (quint32 id : chGroups)
-                    scene->removeChannelGroup(id);
-                scene->clear();
-                for (quint32 id : fromScene->fixtures())
-                    if (fxMap.contains(id))
-                        scene->addFixture(fxMap.value(id));
-                for (quint32 id : fromScene->fixtureGroups())
-                    if (groupMap.contains(id))
-                        scene->addFixtureGroup(groupMap.value(id));
-                for (quint32 id : fromScene->palettes())
-                    if (palMap.contains(id))
-                        scene->addPalette(palMap.value(id));
-                for (SceneValue v : fromScene->values())
-                    if (fxMap.contains(v.fxi))
-                    {
-                        v.fxi = fxMap.value(v.fxi);
-                        scene->setValue(v);
-                    }
+                delete copy;
+                fnMap.insert(fid, same->id());
+                fnOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(same->id()) }, { "name", same->name() },
+                                          { "type", same->typeString() }, { "reused", true } });
+                return;
             }
-            break;
-            case Function::ChaserType:
-            case Function::SequenceType:
-            {
-                Chaser *chaser = qobject_cast<Chaser *>(copy);
-                for (int i = chaser->stepsCount() - 1; i >= 0; i--)
-                {
-                    ChaserStep *st = chaser->stepAt(i);
-                    if (!fnMap.contains(st->fid))
-                    {
-                        chaser->removeStep(i);
-                        continue;
-                    }
-                    st->fid = fnMap.value(st->fid);
-                    QList<SceneValue> values;
-                    for (SceneValue v : st->values)
-                        if (fxMap.contains(v.fxi))
-                        {
-                            v.fxi = fxMap.value(v.fxi);
-                            values.append(v);
-                        }
-                    st->values = values;
-                }
-                if (Sequence *sq = qobject_cast<Sequence *>(copy))
-                    sq->setBoundSceneID(fnMap.value(sq->boundSceneID(), Function::invalidId()));
-            }
-            break;
-            case Function::CollectionType:
-            {
-                Collection *coll = qobject_cast<Collection *>(copy);
-                const QList<quint32> ids = coll->functions();
-                for (quint32 id : ids)
-                    coll->removeFunction(id);
-                for (quint32 id : ids)
-                    if (fnMap.contains(id))
-                        coll->addFunction(fnMap.value(id));
-            }
-            break;
-            case Function::EFXType:
-            {
-                EFX *efx = qobject_cast<EFX *>(copy);
-                for (EFXFixture *ef : efx->fixtures())
-                {
-                    if (!fxMap.contains(ef->head().fxi))
-                    {
-                        efx->removeFixture(ef);
-                        delete ef;
-                        continue;
-                    }
-                    GroupHead head(ef->head());
-                    head.fxi = fxMap.value(head.fxi);
-                    ef->setHead(head);
-                }
-            }
-            break;
-            case Function::RGBMatrixType:
-            {
-                RGBMatrix *m = qobject_cast<RGBMatrix *>(copy);
-                const quint32 gid = qobject_cast<const RGBMatrix *>(from)->fixtureGroup();
-                m->setFixtureGroup(groupMap.value(gid, FixtureGroup::invalidId()));
-            }
-            break;
-            case Function::ScriptType:
-            {
-                Script *sc = qobject_cast<Script *>(copy);
-                QString text = sc->data();
-                auto remap = [&](const QRegularExpression &rx, const QHash<quint32, quint32> &map) {
-                    QString out;
-                    int last = 0;
-                    for (auto it = rx.globalMatch(text); it.hasNext();)
-                    {
-                        const QRegularExpressionMatch m = it.next();
-                        const quint32 id = m.captured(3).toUInt();
-                        out += text.mid(last, m.capturedStart(3) - last);
-                        out += map.contains(id) ? QString::number(map.value(id)) : m.captured(3);
-                        last = m.capturedEnd(3);
-                    }
-                    out += text.mid(last);
-                    text = out;
-                };
-                remap(scriptFunctionRx(), fnMap);
-                remap(scriptFixtureRx(), fxMap);
-                sc->setData(text);
-            }
-            break;
-            default:
-            break;
         }
 
         copy->setName(uniqueName(from->name(), fnNames));

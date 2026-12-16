@@ -326,6 +326,8 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   preselected) or “＋ add new” (with address; if it is taken, the next free one), install missing fixture types from the file, and for an
   existing title “add as … (2)” or “replace the existing song”. Only “Import” creates everything. Fixtures and functions can be undone in one
   step via ☰ › Undo; the entry in the song list stays (delete the song then).
+  If scenes or cue lists from the file already exist exactly like that (e.g. importing again into the same project), they show “exists – will be used”
+  and are reused instead of being copied as “… (2)”. Part scenes and the song cue list belong to the song – reused only with “replace the existing song”.
 - **Song view** (Cue list › switch “List | Song”, also as layout element “Song” for kiosk/Pi): the running song shown large with its parts
   as tiles in order (current part bright, next one dashed). Tap a part to jump to it, **Next** goes to the next one – at the end of the song it
   stays; “next song ▶” changes deliberately. “Jump” goes to the next part of a type (e.g. chorus). If the service cue list from the planner is running,
