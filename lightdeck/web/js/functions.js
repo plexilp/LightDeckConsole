@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list/rename/path.set/duplicate/delete/start/stop/usage,
 // project.info/startup.set (★ Startfunktion: startet beim Laden des Projekts).
 import { t } from './i18n.js';
+import { songOfChaser, songPartOf, onSongIndex } from './songindex.js';
 
 export const TYPE_NAMES = { Scene: t('Szene'), Chaser: t('Ablauf'), Sequence: t('Sequenz'), RGBMatrix: t('RGB-Muster'), EFX: t('Bewegung'),
   Collection: t('Kollektion'), Show: t('Show'), Audio: t('Audio'), Video: t('Video'), Script: t('Skript'), LineFader: t('Linienfader') };
@@ -54,14 +55,18 @@ export function mountFunctions(ctx, openEditor) {
     // Ordner (wie im Funktions-Manager von QLC+): Auswahl und Vorschläge aus allen vorhandenen Ordnern
     const fsel = box.querySelector('[data-folder]'); const folder = fsel.value;
     const folders = [...new Set(list.map((f) => f.path || '').filter(Boolean))].sort((a, b) => a.localeCompare(b, 'de'));
+    const songFolders = new Set(list.filter((f) => f.path && (songOfChaser(f.id) || songPartOf(f.id))).map((f) => f.path));   /* Ordner eines Lieds (Lieder/…) */
+    const songTag = (f) => { const sg = songOfChaser(f.id), sp = !sg && songPartOf(f.id);
+      return sg ? `<br><small class="fnsong" title="${t('Lied-Ablauf – Teile und Reihenfolge unter Einrichten › Lieder')}">🎵 ${t('Lied')}</small>`
+        : sp ? `<br><small class="fnsong" title="${esc(t('Teil „{part}“ des Lieds „{name}“', { part: sp.part, name: sp.song.title }))}">🎵 ${t('Lied-Teil')}</small>` : ''; };
     fsel.innerHTML = `<option value="">${t('alle Ordner')}</option><option value="\u0000" ${folder === '\u0000' ? 'selected' : ''}>${t('ohne Ordner')}</option>` +
-      folders.map((p) => `<option value="${esc(p)}" ${p === folder ? 'selected' : ''}>📁 ${esc(p)}</option>`).join('');
+      folders.map((p) => `<option value="${esc(p)}" ${p === folder ? 'selected' : ''}>${songFolders.has(p) ? '🎵' : '📁'} ${esc(p)}</option>`).join('');
     box.querySelector('#fnFolders').innerHTML = folders.map((p) => `<option value="${esc(p)}">`).join('');
     const inFolder = (f) => !folder || (folder === '\u0000' ? !f.path : f.path === folder || (f.path || '').startsWith(folder + '/'));
     const shown = list.filter((f) => (!type || f.type === type) && inFolder(f) && (!q || f.name.toLowerCase().includes(q) || (f.path || '').toLowerCase().includes(q)))
       .sort((a, b) => (a.path || '').localeCompare(b.path || '', 'de') || (TYPE_NAMES[a.type] || a.type).localeCompare(TYPE_NAMES[b.type] || b.type) || a.name.localeCompare(b.name, 'de'));
     rows.innerHTML = shown.map((f) => `<tr data-id="${f.id}" class="${f.running ? 'run' : ''}">
-      <td>${esc(TYPE_NAMES[f.type] || f.type)}</td>
+      <td>${esc(TYPE_NAMES[f.type] || f.type)}${songTag(f)}</td>
       <td><input class="name" value="${esc(f.name)}" maxlength="60" aria-label="${t('Name')}"></td>
       <td><input class="path" value="${esc(f.path || '')}" list="fnFolders" maxlength="120" placeholder="–" aria-label="${t('Ordner')}" title="${t('Ordner, Unterordner mit /')}"></td>
       <td class="nowrap"><button data-act="play" title="${f.running ? t('stoppen') : t('anspielen')}">${f.running ? '■' : '▶'}</button>
@@ -109,5 +114,6 @@ export function mountFunctions(ctx, openEditor) {
   });
   api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f && f.running !== d.running) { f.running = d.running; if (!box.hidden) render(); } });
   api.on('function.list', () => { if (!box.hidden) load(); });
+  onSongIndex(() => { if (!box.hidden && list.length) render(); });
   return { show: load };
 }

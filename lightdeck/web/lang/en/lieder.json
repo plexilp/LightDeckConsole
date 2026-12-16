@@ -178,5 +178,20 @@
  "{name} heller": "{name} brighter",
  "(1 vorhandene Funktion benutzt)": "(1 existing function used)",
  "({n} vorhandene Funktionen benutzt)": "({n} existing functions used)",
- "vorhanden – wird benutzt": "exists – will be used"
+ "vorhanden – wird benutzt": "exists – will be used",
+ "Bedienen › Ablauf": "Operate › Cue list",
+ "Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau": "Play this part as a preview in QLC+ – only one preview runs at a time",
+ "Laufendes Lied": "Running song",
+ "Lied-Ablauf von „{name}“ – Teile und Reihenfolge unter Einrichten › Lieder": "Song cue list of “{name}” – parts and order under Setup › Songs",
+ "Lied-Ablauf – Teile und Reihenfolge unter Einrichten › Lieder": "Song cue list – parts and order under Setup › Songs",
+ "Lied-Teil": "Song part",
+ "Läuft live:": "Running live:",
+ "Teil „{part}“ des Lieds „{name}“": "Part “{part}” of the song “{name}”",
+ "Vorschau beenden": "End preview",
+ "Vorschau beendet (Lieder verlassen).": "Preview ended (left Songs).",
+ "Vorschau läuft:": "Preview running:",
+ "Vorschau und Live-Licht mischen sich.": "Preview and live light are mixed.",
+ "Zum Lied in der Liste": "To the song in the list",
+ "noch keine Teile": "no parts yet",
+ "nächster Teil im Lied": "next part of the song"
 }

@@ -295,7 +295,7 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   **Base** = l’ambiance de base du chant (choisir une scène, « 📷 reprendre la lumière actuelle » ou « ＋ nouvelle scène »). Les **parties**
   (intro, couplet, refrain, pont …) s’appuient sur la base : « comme la base » ou des modifications – **énergie** plus sombre/plus clair par
   pas de 10 %, **couleur** pour un groupe ou pour les projecteurs touchés dans la vue de la salle (🎯), **effets** (matrice RVB, mouvement,
-  chenillard) et durée du fondu. La tuile montre ce qui change (« −50 % · Scène bleu »), ↺ remet la partie sur la base, ▶ Essayer la joue.
+  chenillard) et durée du fondu. La tuile montre ce qui change (« −50 % · Scène bleu »), ↺ remet la partie sur la base, ▶ Essayer la joue en **aperçu** – un seul à la fois : une nouvelle partie arrête la précédente. La barre en haut (« Aperçu en cours : chant › partie – ■ Arrêter l’aperçu ») reste visible en défilant et la tuile est marquée ; quitter Chants ou Configuration arrête l’aperçu. Si un chant tourne dans le culte, il est affiché à part en dessous (« En direct : … »).
   **Énergie pour le groupe …** ou **＋ Énergie pour la sélection** rend seulement ces projecteurs plus clairs/sombres (« Scène −30 % »). **Canaux** :
   choisir des projecteurs dans la vue de la salle et les régler dans la barre sous « 🎚 Canaux … » (p. ex. stroboscope ou blanc uniquement pour eux) –
   le type de canal est mémorisé, cela reste donc valable après une nouvelle base ou sur un autre appareil.
@@ -317,6 +317,7 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   à la fin du chant, il s’arrête ; « chant suivant ▶ » change volontairement. « Aller à » mène à la prochaine partie d’un type (p. ex. refrain).
   Si la conduite du culte du planificateur tourne, LightDeck y saute au chant ; sinon le chant tourne seul. Tous les appareils affichent le même état.
   Dans Touches & curseurs (aussi pavé numérique) : « Chant : suivant/retour/chant suivant/chant précédent/arrêt » et « Chant : aller à un type de partie ».
+- **Chants dans la conduite** (Conduite › Liste) : les pas qui sont un chant affichent 🎵, le titre et les parties (« Couplet › Refrain … »). Dans le chant en cours, les parties se touchent (actuelle claire, suivante en pointillés) avec ◀ et Suivant ▶, et une fine barre en haut (« 🎵 Titre · Refrain · ensuite : Couplet », ◀, Suivant ▶) reste visible en défilant – Suivant y passe à la partie suivante, le grand bouton Suivant au point suivant du culte. L’éditeur de pas, Configuration › Conduites et Toutes les fonctions marquent aussi chants et parties de chant avec 🎵.
 - **Présentation** (Configuration › Culte › Présentation) : activer « La lumière suit la présentation ».
   - **OpenLP** : activer la télécommande dans OpenLP, saisir l’IP et le port 4316.
   - **ProPresenter 7.9+** : sous Paramètres › Réseau, « Activer le réseau », saisir l’IP et le port.

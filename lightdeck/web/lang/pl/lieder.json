@@ -178,5 +178,20 @@
  "{name} heller": "{name} jaśniej",
  "(1 vorhandene Funktion benutzt)": "(użyto 1 istniejącej funkcji)",
  "({n} vorhandene Funktionen benutzt)": "(użyto istniejących funkcji: {n})",
- "vorhanden – wird benutzt": "istnieje – zostanie użyta"
+ "vorhanden – wird benutzt": "istnieje – zostanie użyta",
+ "Bedienen › Ablauf": "Obsługa › Lista cue",
+ "Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau": "Odtwórz tę część jako podgląd w QLC+ – zawsze działa tylko jeden podgląd",
+ "Laufendes Lied": "Bieżąca pieśń",
+ "Lied-Ablauf von „{name}“ – Teile und Reihenfolge unter Einrichten › Lieder": "Lista pieśni „{name}” – części i kolejność w Konfiguracja › Pieśni",
+ "Lied-Ablauf – Teile und Reihenfolge unter Einrichten › Lieder": "Lista pieśni – części i kolejność w Konfiguracja › Pieśni",
+ "Lied-Teil": "Część pieśni",
+ "Läuft live:": "Na żywo:",
+ "Teil „{part}“ des Lieds „{name}“": "Część „{part}” pieśni „{name}”",
+ "Vorschau beenden": "Zakończ podgląd",
+ "Vorschau beendet (Lieder verlassen).": "Podgląd zakończony (opuszczono Pieśni).",
+ "Vorschau läuft:": "Trwa podgląd:",
+ "Vorschau und Live-Licht mischen sich.": "Podgląd i światło na żywo się mieszają.",
+ "Zum Lied in der Liste": "Do pieśni na liście",
+ "noch keine Teile": "jeszcze brak części",
+ "nächster Teil im Lied": "następna część pieśni"
 }

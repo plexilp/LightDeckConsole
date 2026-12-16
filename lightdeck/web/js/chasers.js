@@ -4,6 +4,7 @@
 import { mountStepEditor, stepsForSave } from './stepeditor.js';
 import { listTools, sortedFor } from './listsort.js';
 import { t, tn, locale } from './i18n.js';
+import { songMark, songOfChaser, partsLine, onSongIndex } from './songindex.js';
 
 const ORDERS = [['single', t('einmal (bleibt am Ende stehen)')], ['loop', t('immer wieder (Schleife)')], ['pingpong', t('hin und zurück')], ['random', t('zufällig')]];
 
@@ -44,6 +45,7 @@ export function mountChasers(ctx, kind, box) {
     onClose: () => { if (cue) editor.open(cue); },
   });
 
+  if (!seq) onSongIndex(() => { if (!box.closest('[hidden]') && !box.hidden) load(undefined, true); });   /* 🎵 in der Auswahl */
   async function refreshList() {
     st.fnList = await api.call('function.list');
     list = st.fnList.filter((f) => f.type === kind);
@@ -61,7 +63,7 @@ export function mountChasers(ctx, kind, box) {
       if (stale()) return;
       const want = id ?? wanted ?? cue?.id ?? list[0]?.id;
       const sel = q('sel');
-      sel.innerHTML = sortedFor(seq ? 'sequences' : 'chasers', list).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">${seq ? t('(noch keine Sequenz)') : t('(noch kein Ablauf)')}</option>`;
+      sel.innerHTML = sortedFor(seq ? 'sequences' : 'chasers', list).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(songMark(f))}</option>`).join('') || `<option value="">${seq ? t('(noch keine Sequenz)') : t('(noch kein Ablauf)')}</option>`;
       const f = list.find((x) => x.id === want) || list[0];
       const next = f ? await api.call('cue.get', { id: f.id }) : null;
       if (stale()) return;
@@ -83,7 +85,8 @@ export function mountChasers(ctx, kind, box) {
     if (!has) { editor.close(); return; }
     q('order').value = cue.runOrder || 'single';
     q('dir').value = cue.direction || 'forward';
-    q('info').textContent = tn(cue.count, '1 Schritt', '{n} Schritte');
+    const sg = !seq && songOfChaser(cue.id);
+    q('info').textContent = tn(cue.count, '1 Schritt', '{n} Schritte') + (sg ? ' · 🎵 ' + t('Lied-Ablauf von „{name}“ – Teile und Reihenfolge unter Einrichten › Lieder', { name: sg.title }) : '');
     q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Testen');
     editor.open(cue);
   }

@@ -178,5 +178,20 @@
  "{name} heller": "{name} helderder",
  "(1 vorhandene Funktion benutzt)": "(1 bestaande functie gebruikt)",
  "({n} vorhandene Funktionen benutzt)": "({n} bestaande functies gebruikt)",
- "vorhanden – wird benutzt": "bestaat al – wordt gebruikt"
+ "vorhanden – wird benutzt": "bestaat al – wordt gebruikt",
+ "Bedienen › Ablauf": "Bedienen › Cuelijst",
+ "Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau": "Dit deel als voorbeeld in QLC+ afspelen – er loopt altijd maar één voorbeeld",
+ "Laufendes Lied": "Lopend lied",
+ "Lied-Ablauf von „{name}“ – Teile und Reihenfolge unter Einrichten › Lieder": "Liedcuelijst van “{name}” – delen en volgorde onder Instellen › Liederen",
+ "Lied-Ablauf – Teile und Reihenfolge unter Einrichten › Lieder": "Liedcuelijst – delen en volgorde onder Instellen › Liederen",
+ "Lied-Teil": "Lieddeel",
+ "Läuft live:": "Loopt live:",
+ "Teil „{part}“ des Lieds „{name}“": "Deel “{part}” van het lied “{name}”",
+ "Vorschau beenden": "Voorbeeld stoppen",
+ "Vorschau beendet (Lieder verlassen).": "Voorbeeld gestopt (Liederen verlaten).",
+ "Vorschau läuft:": "Voorbeeld loopt:",
+ "Vorschau und Live-Licht mischen sich.": "Voorbeeld en live-licht mengen zich.",
+ "Zum Lied in der Liste": "Naar het lied in de lijst",
+ "noch keine Teile": "nog geen delen",
+ "nächster Teil im Lied": "volgend deel van het lied"
 }

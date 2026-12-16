@@ -808,8 +808,9 @@ html, body { overscroll-behavior: none; }
    nie hinter Bühne oder Kopfzeile, weil er im Bereich selbst klebt */
 #areaCue { overflow-y: auto; overscroll-behavior: contain; }
 #areaCue .cuelist { flex: none; overflow: visible; }
-#areaCue .cuectl { position: sticky; top: 0; z-index: 6; background: var(--bg); padding: 6px 0; margin: -6px 0;
-  box-shadow: 0 8px 12px -10px rgba(0, 0, 0, .8); }
+#areaCue .cuesticky { position: sticky; top: 0; z-index: 6; background: var(--bg); padding: 6px 0; margin: -6px 0;
+  box-shadow: 0 8px 12px -10px rgba(0, 0, 0, .8); display: flex; flex-direction: column; gap: 6px; }
+body.cue-editing #areaCue .cuesticky { display: none; }
 /* Bearbeiten-Leiste: am PC alles in einer Leiste; am Handy nur das Wichtigste, Rest hinter „⋯ Seite & Layout“,
    Bühne beim Bearbeiten ausgeblendet – sonst bleibt für die Elemente kaum Platz */
 .editbar .edmore { display: contents; }
@@ -1844,3 +1845,37 @@ body.cue-song .cuehead > :not(#cueMode) { display: none; }
 #dlgSelFader label.check { display: flex; align-items: center; gap: 10px; min-height: 40px; }
 #dlgSelFader label.check input { width: 22px; height: 22px; flex: none; }
 .sgpart input[data-pcolor] { height: 40px; }
+
+/* Ablauf › Liste: Lieder im Ablauf (cue.js, songindex.js) – 🎵, Teile; laufendes Lied mit Teilen zum Antippen und Leiste oben */
+.cuelist li.song { border-left: 4px solid #e08a1e; }
+.cuesongparts { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin-top: 4px; min-width: 0; }
+.cuesongparts > .small { overflow-wrap: anywhere; }
+.cuesongparts.live button { min-height: 40px; min-width: 40px; padding: 4px 12px; border-radius: 999px; font: inherit; font-size: 14px; color: var(--text); cursor: pointer;
+  background: color-mix(in srgb, var(--c) 18%, var(--panel)); border: 2px solid color-mix(in srgb, var(--c) 60%, transparent); }
+.cuesongparts.live button.cur { background: var(--c); border-color: #fff; font-weight: 700; text-shadow: 0 1px 2px rgba(0,0,0,.6); }
+.cuesongparts.live button.next { border-style: dashed; border-color: var(--accent); }
+.cuesongctl { display: inline-flex; gap: 6px; margin-left: auto; }
+.cuesongctl button, .cuesongbar button { min-height: 44px; min-width: 44px; padding: 4px 12px; border-radius: 12px; background: var(--panel); border: 1px solid var(--line); color: var(--text); font: inherit; cursor: pointer; }
+.cuesongctl button.go, .cuesongbar button.go { background: var(--accent); border-color: var(--accent); color: #1a1300; font-weight: 800; }
+.cuesongctl button:disabled, .cuesongbar button:disabled { opacity: .4; cursor: default; }
+.cuesongbar { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 6px; align-items: stretch; }
+.cuesongbar[hidden] { display: none; }
+.cuesongbar .csbinfo { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: 1px; min-width: 0; text-align: left;
+  border-left: 6px solid var(--c); background: color-mix(in srgb, var(--c) 14%, var(--panel)); }
+.cuesongbar .csbt, .cuesongbar .csbp { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.cuesongbar .csbp small { color: var(--muted); }
+.cuesongbar button.go { min-width: 110px; font-size: 17px; display: flex; flex-direction: column; align-items: center; justify-content: center; line-height: 1.1; }
+.cuesongbar button.go small { font-size: 11px; font-weight: 600; max-width: 9em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+@media (max-width: 480px) { .cuesongbar button.go { min-width: 92px; font-size: 15px; } .cuesongbar .csbinfo { font-size: 14px; } .cuesongbar .csbp small { display: none; } }
+.fnsong { color: #e8a54a; font-size: 11px; white-space: nowrap; }
+.stepsong { display: block; margin-top: 3px; color: #e8a54a; font-size: 12px; overflow-wrap: anywhere; }
+/* Einrichten › Lieder: Vorschau-Leiste (klebt oben beim Scrollen), Kachel mit laufender Vorschau */
+.sgpvbar { position: sticky; top: 0; z-index: 7; display: flex; flex-direction: column; gap: 4px; margin: 0 0 8px; }
+.sgpvbar[hidden] { display: none; }
+.sgpvrow { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; padding: 6px 10px; border-radius: 10px; min-width: 0; }
+.sgpvrow > span { min-width: 0; overflow-wrap: anywhere; }
+.sgpvrow.pv { background: #2a2210; border: 2px solid var(--accent); box-shadow: 0 6px 12px -8px rgba(0,0,0,.8); }
+.sgpvrow.live { background: #12201a; border: 1px solid #2f7a4f; }
+.sgpvrow button { min-height: 40px; }
+.sgtile.pv { box-shadow: 0 0 0 2px var(--accent), 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); }
+.sgpvtag { color: var(--accent); font-weight: 700; }

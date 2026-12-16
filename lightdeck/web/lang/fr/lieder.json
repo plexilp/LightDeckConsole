@@ -178,5 +178,20 @@
  "{name} heller": "{name} plus clair",
  "(1 vorhandene Funktion benutzt)": "(1 fonction existante utilisée)",
  "({n} vorhandene Funktionen benutzt)": "({n} fonctions existantes utilisées)",
- "vorhanden – wird benutzt": "existe déjà – sera utilisée"
+ "vorhanden – wird benutzt": "existe déjà – sera utilisée",
+ "Bedienen › Ablauf": "Commande › Conduite",
+ "Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau": "Lire cette partie en aperçu dans QLC+ – un seul aperçu à la fois",
+ "Laufendes Lied": "Chant en cours",
+ "Lied-Ablauf von „{name}“ – Teile und Reihenfolge unter Einrichten › Lieder": "Conduite du chant « {name} » – parties et ordre sous Configuration › Chants",
+ "Lied-Ablauf – Teile und Reihenfolge unter Einrichten › Lieder": "Conduite d’un chant – parties et ordre sous Configuration › Chants",
+ "Lied-Teil": "Partie de chant",
+ "Läuft live:": "En direct :",
+ "Teil „{part}“ des Lieds „{name}“": "Partie « {part} » du chant « {name} »",
+ "Vorschau beenden": "Arrêter l’aperçu",
+ "Vorschau beendet (Lieder verlassen).": "Aperçu arrêté (Chants quitté).",
+ "Vorschau läuft:": "Aperçu en cours :",
+ "Vorschau und Live-Licht mischen sich.": "L’aperçu et la lumière en direct se mélangent.",
+ "Zum Lied in der Liste": "Aller au chant dans la liste",
+ "noch keine Teile": "pas encore de parties",
+ "nächster Teil im Lied": "partie suivante du chant"
 }

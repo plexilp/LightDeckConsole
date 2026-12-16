@@ -57,8 +57,10 @@ export function mountSongView(ctx) {
       <span class="n">${i + 1}</span>${esc(x.title)}</button></li>`).join('')}</ol>`;
   }
   /** alle Lied-Ansichten auf der Seite neu zeichnen (Bereich „Ablauf“ und Layout-Elemente) */
+  const listeners = new Set();
   function renderAll() {
     for (const el of document.querySelectorAll('[data-songview]')) render(el);
+    for (const fn of listeners) { try { fn(state); } catch (e) { console.error(e); } }   /* Ablauf-Liste, Lied-Leiste, Lieder-Editor */
   }
   function render(el) {
     const compact = el.dataset.songview === 'compact';
@@ -94,6 +96,8 @@ export function mountSongView(ctx) {
 
   return {
     load, act, render, renderAll, call,
+    /** bei jedem neuen Stand (song.state, Antworten) aufrufen */
+    onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     get state() { return state; },
     /** Markup-Hülle für ein Layout-Element (wird beim nächsten renderAll gefüllt) */
     host: (compact) => `<div class="songview${compact ? ' compact' : ''}" data-songview="${compact ? 'compact' : 'full'}">${html(compact)}</div>`,

@@ -308,7 +308,7 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   **Basis** = de basisstemming van het lied (scène kiezen, „📷 huidig licht overnemen” of „＋ nieuwe scène”). **Delen** (intro, couplet,
   refrein, bridge …) bouwen op de basis voort: „zoals basis” of wijzigingen – **energie** donkerder/helderder in stappen van 10 %,
   **kleur** voor een groep of voor lampen die je in het ruimtebeeld aantikt (🎯), **effecten** (RGB-matrix, beweging, looplicht) en de overvloeitijd.
-  De tegel toont wat er verandert („−50 % · Podium blauw”), ↺ zet het deel terug op de basis, ▶ Proberen speelt het af.
+  De tegel toont wat er verandert („−50 % · Podium blauw”), ↺ zet het deel terug op de basis, ▶ Proberen speelt het af als **voorbeeld** – er loopt er altijd maar één: een nieuw deel beëindigt het vorige. De balk bovenaan („Voorbeeld loopt: lied › deel – ■ Voorbeeld stoppen”) blijft zichtbaar bij het scrollen en de tegel is gemarkeerd; wie Liederen of Instellen verlaat, beëindigt het voorbeeld. Loopt er een lied in de dienst, dan staat dat apart eronder („Loopt live: …”).
   **Energie voor groep …** of **＋ Energie voor selectie** maakt alleen deze lampen helderder/donkerder („Podium −30 %”). **Kanalen**: lampen in de
   ruimteweergave kiezen en in de balk onder „🎚 Kanalen …” instellen (bijv. strobe of wit alleen voor deze lampen) – het kanaaltype wordt bewaard,
   zo past het ook na een nieuwe basis of op een ander apparaat.
@@ -330,6 +330,7 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   einde van het lied blijft het staan; „volgend lied ▶” wisselt bewust. „Springen” gaat naar het volgende deel van een soort (bijv. refrein).
   Loopt de dienst-cuelijst uit de planner, dan springt LightDeck daarin naar het lied; anders loopt het lied los. Alle apparaten tonen dezelfde stand.
   Onder Toetsen & regelaars (ook numpad) zijn er „Lied: verder/terug/volgend lied/vorig lied/stop” en „Lied: naar soort deel springen”.
+- **Liederen in de cuelijst** (Cuelijst › Lijst): stappen die een lied zijn tonen 🎵, titel en delen („Couplet › Refrein …”). In het lopende lied zijn de delen aan te tikken (huidig helder, volgend gestreept) met ◀ en Verder ▶, en een smalle balk bovenaan („🎵 Titel · Refrein · volgende: Couplet”, ◀, Verder ▶) blijft zichtbaar bij het scrollen – Verder daar gaat naar het volgende deel, de grote Verder-knop naar het volgende punt van de dienst. Ook de stappeneditor, Instellen › Cuelijsten en Alle functies markeren liederen en liedfragmenten met 🎵.
 - **Presentatie** (Instellen › Dienst › Presentatie): schakel “Licht volgt de presentatie” in.
   - **OpenLP**: schakel afstandsbediening in OpenLP in, vul IP en poort 4316 in.
   - **ProPresenter 7.9+**: onder Instellingen › Netwerk “Netwerk activeren”, vul IP en poort in.

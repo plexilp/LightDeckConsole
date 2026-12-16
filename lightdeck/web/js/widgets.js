@@ -5,6 +5,9 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Alles geht über die API v2 an QLC+ (Konzept 4.1).
 // Die Layouts selbst normalisiert sim/layouts.js (DMX Simulator, unverändert) – es kennt diese Arten nicht. Deshalb werden sie
 // hier vorher herausgenommen, geprüft und an derselben Stelle wieder eingesetzt (normLayouts).
+import { songOfChaser } from './songindex.js';
+/** Schritt-Name im Ablauf-Element: Lied-Abläufe mit 🎵 und Titel */
+const songName = (x) => { const sg = songOfChaser(x?.function); return sg ? '🎵 ' + sg.title : x?.name; };
 import { colorPalettes } from './palettes.js';
 import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 import { rememberColor } from './colorpop.js';
@@ -307,8 +310,8 @@ export function mountWidgets(ctx) {
         if (!c) { loadCue(f.qlcFid).then(() => update()); continue; }
         const cur = c.running && c.step >= 0 ? c.steps?.[c.step] : null;
         const nxt = c.steps?.[c.running ? (c.step + 1) % Math.max(1, c.count) : 0];
-        el.querySelector('.wcuenow').textContent = cur ? `${c.step + 1}. ${cur.name}${cur.note ? ' – ' + cur.note : ''}` : t('noch nicht gestartet');
-        el.querySelector('.wcuenext').textContent = nxt ? t('als Nächstes: {name}', { name: nxt.name }) : '';
+        el.querySelector('.wcuenow').textContent = cur ? `${c.step + 1}. ${songName(cur)}${cur.note ? ' – ' + cur.note : ''}` : t('noch nicht gestartet');
+        el.querySelector('.wcuenext').textContent = nxt ? t('als Nächstes: {name}', { name: songName(nxt) }) : '';
         { const g = el.querySelector('[data-cue="go"]'), lbl = c.running ? t('Weiter') : t('Start'); if (g.dataset.t !== lbl) { g.dataset.t = lbl; g.innerHTML = `<span class="wlbl">${lbl} </span>▶`; g.setAttribute('aria-label', lbl); } }
         el.classList.toggle('on', !!c.running);
         trackCue({ ...c, id: f.qlcFid }); tickCue(el, { ...c, id: f.qlcFid });
@@ -318,14 +321,14 @@ export function mountWidgets(ctx) {
           const curIdx = c.running ? c.step : -1, nextIdx = c.running ? c.step + 1 : 0;
           const editing = cueEditing.has(it.id) && c.type !== 'Sequence';
           el.classList.toggle('cueediting', editing);
-          const sig = JSON.stringify([(c.steps || []).map((x) => [x.name, x.note]), curIdx, editing]);
+          const sig = JSON.stringify([(c.steps || []).map((x) => [songName(x), x.note]), curIdx, editing]);
           if (list.dataset.sig !== sig && !(editing && list.contains(document.activeElement))) {
             list.dataset.sig = sig;
             const n = (c.steps || []).length;
             list.innerHTML = (c.steps || []).map((x, i) => editing
               ? `<li class="ed ${i === curIdx ? 'cur' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || t('(leer)'))}</b><input data-cuenote="${i}" value="${esc(x.note || '')}" placeholder="${t('Notiz')}" maxlength="200" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}"></span>
                 <span class="cueedbtns"><button class="wbtn" data-cuemv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${t('Schritt {n} nach oben', { n: i + 1 })}">▲</button><button class="wbtn" data-cuemv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${t('Schritt {n} nach unten', { n: i + 1 })}">▼</button><button class="wbtn" data-cuerm="${i}" aria-label="${t('Schritt {n} entfernen', { n: i + 1 })}">✕</button></span></li>`
-              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || t('(leer)'))}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${i === nextIdx && c.running && i < n - 1 ? `<button class="wbtn wskip" data-cueskip title="${t('Diesen Schritt überspringen')}">` + ICON_SKIP + '</button>' : ''}</li>`).join('');
+              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(songName(x) || t('(leer)'))}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${i === nextIdx && c.running && i < n - 1 ? `<button class="wbtn wskip" data-cueskip title="${t('Diesen Schritt überspringen')}">` + ICON_SKIP + '</button>' : ''}</li>`).join('');
             const li = list.querySelector('li.cur') || list.querySelector('li.next');
             if (li && (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = Math.max(0, li.offsetTop - list.clientHeight / 3);
             // nächster Schritt (mit „Überspringen“) ganz sichtbar – auf kleinen Bildschirmen (Pi) wichtiger als Platz über dem aktuellen

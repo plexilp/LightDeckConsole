@@ -309,7 +309,7 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   **Baza** = podstawowy nastrój pieśni (wybierz scenę, „📷 przejmij bieżące światło” lub „＋ nowa scena”). **Części** (intro, zwrotka,
   refren, bridge …) bazują na niej: „jak baza” albo zmiany – **energia** ciemniej/jaśniej w krokach po 10 %, **kolor** dla grupy lub dla
   lamp dotkniętych w widoku sali (🎯), **efekty** (matryca RGB, ruch, światło biegnące) i czas przenikania.
-  Kafelek pokazuje, co się zmienia („−50 % · Scena niebieski”), ↺ przywraca bazę, ▶ Wypróbuj odtwarza część.
+  Kafelek pokazuje, co się zmienia („−50 % · Scena niebieski”), ↺ przywraca bazę, ▶ Wypróbuj odtwarza część jako **podgląd** – zawsze tylko jeden: nowa część kończy poprzednią. Pasek u góry („Trwa podgląd: pieśń › część – ■ Zakończ podgląd”) pozostaje widoczny przy przewijaniu, a kafelek jest oznaczony; wyjście z Pieśni lub Konfiguracji kończy podgląd. Jeśli pieśń trwa w nabożeństwie, jest pokazana osobno poniżej („Na żywo: …”).
   **Energia dla grupy …** lub **＋ Energia dla zaznaczenia** rozjaśnia/przyciemnia tylko te lampy („Scena −30 %”). **Kanały**: wybierz lampy w widoku
   sali i ustaw je na pasku w „🎚 Kanały …” (np. stroboskop lub biel tylko dla nich) – zapisywany jest typ kanału, więc pasuje to także po zmianie bazy
   lub na innym urządzeniu.
@@ -330,6 +330,7 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   pieśni zostaje; „następna pieśń ▶” zmienia świadomie. „Przejdź” idzie do następnej części danego rodzaju (np. refren). Gdy działa lista cue
   nabożeństwa z Plannera, LightDeck przechodzi w niej do pieśni; inaczej pieśń działa osobno. Wszystkie urządzenia pokazują ten sam stan.
   W Klawisze i regulatory (także numpad) są „Pieśń: dalej/wstecz/następna/poprzednia pieśń/stop” i „Pieśń: przejdź do rodzaju części”.
+- **Pieśni na liście cue** (Lista cue › Lista): kroki, które są pieśnią, pokazują 🎵, tytuł i części („Zwrotka › Refren …”). W bieżącej pieśni części można stuknąć (bieżąca jasna, następna przerywana) z ◀ i Dalej ▶, a wąski pasek u góry („🎵 Tytuł · Refren · następnie: Zwrotka”, ◀, Dalej ▶) pozostaje widoczny przy przewijaniu – Dalej tam przechodzi do następnej części, duży przycisk Dalej do następnego punktu nabożeństwa. Edytor kroków, Konfiguracja › Listy cue i Wszystkie funkcje też oznaczają pieśni i ich części 🎵.
 - **Prezentacja** (Konfiguracja › Nabożeństwo › Prezentacja): włącz „Światło podąża za prezentacją”.
   - **OpenLP**: włącz zdalne sterowanie w OpenLP, wpisz IP i port 4316.
   - **ProPresenter 7.9+**: w Ustawienia › Sieć włącz „Włącz sieć”, wpisz IP i port.

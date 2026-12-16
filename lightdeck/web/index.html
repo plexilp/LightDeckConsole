@@ -145,11 +145,14 @@
             <div class="cuetimer" id="cueTimer" hidden><span class="bar"><i id="cueTimerBar"></i></span><span id="cueTimerText"></span></div></div>
           <div class="cuecard next"><span class="lbl">Als Nächstes</span><b id="cueNext">–</b><span id="cueNextNote" class="note"></span></div>
         </div>
+        <div class="cuesticky">
         <div class="cuectl">
           <button id="cueBack" title="Zurück (Bild ↑)" aria-label="Zurück">◀<span class="lbl"> Zurück</span></button>
           <button id="cueGo" class="go" title="Weiter (Eingabe, Bild ↓)">Weiter ▶</button>
           <button id="cuePause" title="Ablauf anhalten / fortsetzen (Zeit und Überblenden stehen)" aria-label="Pause" disabled><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg><span class="lbl"> Pause</span></button>
           <button id="cueStop" title="Ablauf stoppen" aria-label="Stopp">■<span class="lbl"> Stopp</span></button>
+        </div>
+        <div id="cueSongBar" class="cuesongbar" role="region" aria-label="Laufendes Lied" hidden></div>
         </div>
         <ol id="cueList" class="cuelist"></ol>
         <div id="cueEditor" class="cueeditor" hidden></div>

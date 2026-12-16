@@ -1518,8 +1518,8 @@ await step('Lied-Teil: Energie je Gruppe und für eine Auswahl, Kanäle aus „K
       return (await window.ldc.api.call('scene.get', { id: p.scene })).values.find((v) => v.fixture === qq && v.channel === cc)?.value ?? null;
     }, q, ch);
     // Energie für Gruppe G: −30 % nur für Lampe B
-    await page.select('#setupSongs [data-egroup]', String(env.g));
-    await page.waitForSelector('#setupSongs [data-ei="0"]', { timeout: T(3000) });
+    // der Editor kann gerade noch neu gezeichnet werden (Öffnen rechnet das Lied neu) – dann erneut wählen
+    await selectRetry('#setupSongs [data-egroup]', String(env.g), () => !!document.querySelector('#setupSongs [data-ei="0"]'));
     await page.waitForFunction(async (q, ch) => {
       const p = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value.find((x) => x.id === 'kX').parts[0];
       return p.scene !== null && (await window.ldc.api.call('scene.get', { id: p.scene })).values.find((v) => v.fixture === q && v.channel === ch)?.value === 140;
@@ -1839,6 +1839,141 @@ await step('Lied-Ansicht (Ablauf › Lied): Teil antippen, Weiter, am Ende stehe
   await page.click('#areas button[data-area="cue"]').catch(() => {});
   await clickNow('#cueMode button[data-mode="list"]').catch(() => {});
   await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
+await step('Ablauf › Liste mit Liedern: 🎵 Titel und Teile je Schritt, laufendes Lied mit Teilen zum Antippen, Lied-Leiste klebt beim Scrollen; 🎵 in Einrichten (Schritt-Editor, Abläufe, Alle Funktionen)', async () => {
+  const ids = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const sc = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 3).map((f) => f.qlcFid);
+    const step = (f) => ({ function: f, hold: null });
+    const a = (await api.call('chaser.create', { name: 'Lied: Liste-Lied A', steps: [sc[0], sc[1], sc[0], sc[2]].map(step) })).id;
+    const b = (await api.call('chaser.create', { name: 'Lied: Liste-Lied B', steps: [sc[1], sc[2]].map(step) })).id;
+    // Gottesdienst: Szene, Lied A, Szene, Lied B und viele weitere Punkte (damit die Liste scrollt)
+    const svc = (await api.call('chaser.create', { name: 'Liste-Gottesdienst', steps: [sc[0], a, sc[1], b, ...Array(14).fill(sc[2])].map(step) })).id;
+    await api.call('project.extra.set', { key: 'songs', value: [
+      { id: 'lA', title: 'Liste-Lied A', base: sc[0], chaser: a, parts: [{ id: 'v', kind: 'verse', name: 'Strophe', scene: sc[0] }, { id: 'c', kind: 'chorus', name: 'Refrain', scene: sc[1] }, { id: 'b', kind: 'bridge', name: 'Bridge', scene: sc[2] }], order: ['v', 'c', 'v', 'b'] },
+      { id: 'lB', title: 'Liste-Lied B', base: sc[1], chaser: b, parts: [{ id: 'v', kind: 'verse', name: 'Strophe', scene: sc[1] }, { id: 'e', kind: 'ending', name: 'Schluss', scene: sc[2] }], order: ['v', 'e'] }] });
+    window.ldc.st.fnList = await api.call('function.list');
+    return { a, b, svc };
+  });
+  try {
+    await page.click('#areas button[data-area="cue"]');
+    await clickNow('#cueMode button[data-mode="list"]');
+    await page.evaluate((id) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })), ids.svc);
+    await page.waitForFunction(() => document.querySelector('#cueList li[data-step="1"]')?.classList.contains('song'), { timeout: T(8000) });
+    const row = await page.$eval('#cueList li[data-step="1"]', (e) => e.textContent);
+    assert.match(row, /🎵 Liste-Lied A/, 'Schritt zeigt 🎵 und Titel');
+    assert.match(row, /Strophe › Refrain › Strophe › Bridge/, 'Teile in der Reihenfolge');
+    assert.ok(!(await page.$eval('#cueList li[data-step="0"]', (e) => e.classList.contains('song'))), 'Szene ist kein Lied');
+    assert.ok(await page.$$eval('#cueSel option', (l, a) => l.some((o) => o.value === String(a) && o.textContent.startsWith('🎵')), ids.a), '🎵 in der Auswahl der Abläufe');
+    assert.ok(await page.$eval('#cueSongBar', (e) => e.hidden), 'Leiste nur, solange ein Lied läuft');
+    // Gottesdienst auf Lied A → Teile im laufenden Eintrag zum Antippen, Leiste oben
+    await clickNow('#cueList li[data-step="1"]');
+    await page.waitForFunction(() => document.querySelector('#cueList li.cur .cuesongparts.live button.cur')?.dataset.cpart === '0', { timeout: T(8000) });
+    await page.waitForFunction(() => !document.querySelector('#cueSongBar').hidden && /Liste-Lied A/.test(document.querySelector('#cueSongBar').textContent), { timeout: T(5000) });
+    assert.match(await page.$eval('#cueSongBar', (e) => e.textContent), /Strophe.*Refrain/s, 'Leiste: Teil und als Nächstes');
+    await clickNow('#cueList li.cur [data-cpart="2"]');
+    await page.waitForFunction(() => document.querySelector('#cueList li.cur .cuesongparts.live button.cur')?.dataset.cpart === '2', { timeout: T(5000) });
+    await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 1), { timeout: T(3000), polling: 200 }, ids.svc);   // Gottesdienst bleibt auf dem Lied
+    // weit nach unten scrollen: Leiste bleibt sichtbar, Weiter wirkt
+    await page.evaluate(() => { const a = document.querySelector('#areaCue'); a.scrollTop = a.scrollHeight; });
+    await page.waitForFunction(() => document.querySelector('#areaCue').scrollTop > 100, { timeout: T(3000) });
+    const vis = await page.evaluate(() => { const r = document.querySelector('#cueSongBar').getBoundingClientRect(), a = document.querySelector('#areaCue').getBoundingClientRect(); return r.height > 0 && r.top >= a.top - 1 && r.bottom <= a.bottom; });
+    assert.ok(vis, 'Lied-Leiste klebt oben im Ablauf');
+    await clickNow('#cueSongBar [data-csong="next"]');
+    await page.waitForFunction(() => /Bridge/.test(document.querySelector('#cueSongBar .csbp')?.textContent) && document.querySelector('#cueSongBar [data-csong="next"]').disabled, { timeout: T(5000) });
+    await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 3), { timeout: T(3000), polling: 200 }, ids.a);
+    // Einrichten: Schritt-Editor (Abläufe) zeigt 🎵 und die Teile, Alle Funktionen markiert Lieder
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('chaser');
+    await selectRetry('#setupChaser [data-sel]', String(ids.svc), () => document.querySelectorAll('#setupChaser .stepsong').length === 2);
+    assert.match(await page.$eval('#setupChaser .stepsong', (e) => e.textContent), /🎵.*Strophe › Refrain/);
+    assert.ok(await page.$$eval('#setupChaser select.fn option', (l) => l.some((o) => o.selected && o.textContent.startsWith('🎵 Lied: Liste-Lied'))), '🎵 in der Auswahl der Stimmung');
+    await selectRetry('#setupChaser [data-sel]', String(ids.a), () => /Lied-Ablauf von/.test(document.querySelector('#setupChaser [data-info]').textContent));
+    await subnav('fn');
+    await page.waitForFunction((a) => /🎵/.test(document.querySelector(`#setupFn tr[data-id="${a}"] .fnsong`)?.textContent || ''), { timeout: T(5000) }, ids.a);
+  } finally {
+    await page.evaluate(async (ids) => {
+      const api = window.ldc.api;
+      await api.call('song.stop').catch(() => {});
+      await api.call('function.stop', { id: ids.svc }).catch(() => {});
+      await api.call('project.extra.set', { key: 'songs', value: null });
+      for (const id of [ids.svc, ids.a, ids.b]) await api.call('function.delete', { id }).catch(() => {});
+      window.ldc.st.fnList = await api.call('function.list');
+    }, ids);
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
+await step('Einrichten › Lieder: nur eine Vorschau (neuer Teil beendet den vorigen), Leiste „Vorschau läuft“ mit Beenden, Kachel markiert, „Läuft live“ getrennt, beim Verlassen aus', async () => {
+  const env = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const fx = window.ldc.st.show.fixtures.find((f) => f.channels.some((c) => c.role === 'dimmer' || c.role === 'red'));
+    const ch = Math.max(0, fx.channels.findIndex((c) => c.role === 'dimmer'));
+    const base = await api.call('scene.create', { name: 'Vorschau-Basis', values: [{ fixture: fx.qlcId, channel: ch, value: 200 }], autoLayouts: false });
+    await api.call('project.extra.set', { key: 'songs', value: [{ id: 'pv1', title: 'Vorschau-Lied', folder: '', base: base.id, chaser: null,
+      parts: [{ id: 'v', kind: 'verse', name: 'Strophe', color: '#3b7bd8', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null },
+        { id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: { energy: -3 }, fadeMs: 0, effects: [], scene: null, coll: null }], order: ['v', 'c'] }] });
+    return { base: base.id };
+  });
+  const running = (id) => page.evaluate((i) => !!window.ldc.st.running[i], id);
+  const partScene = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => r.value?.[0]?.parts?.[1]?.scene ?? null));
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('songs');
+    await clickRetry('#setupSongs [data-song="pv1"]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupSongs .sgtile').length === 2, { timeout: T(5000) });
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => Number.isInteger(r.value?.[0]?.parts?.[1]?.scene)), { timeout: T(8000), polling: 300 });
+    const sc = await partScene();
+    assert.ok(await page.$eval('#setupSongs [data-pvbar]', (e) => e.hidden), 'ohne Vorschau keine Leiste');
+    // Strophe probieren (= Basis)
+    await clickNow('#setupSongs [data-ptry]');
+    await page.waitForFunction(() => !document.querySelector('#setupSongs [data-pvbar]').hidden && /Vorschau-Lied › Strophe/.test(document.querySelector('#setupSongs [data-pvbar]').textContent), { timeout: T(5000) });
+    await page.waitForFunction((i) => window.ldc.st.running[i], { timeout: T(5000) }, env.base);
+    assert.ok(await page.$eval('#setupSongs .sgtile[data-tile="v"]', (e) => e.classList.contains('pv')), 'Kachel zeigt die Vorschau');
+    assert.match(await page.$eval('#setupSongs [data-ptry]', (e) => e.textContent), /Vorschau beenden/);
+    // Refrain probieren → Strophe (Basis) aus, nur noch eine Vorschau
+    await clickNow('#setupSongs .sgtile[data-tile="c"]');
+    await page.waitForFunction(() => /Probieren/.test(document.querySelector('#setupSongs [data-ptry]')?.textContent || ''), { timeout: T(3000) });
+    await clickNow('#setupSongs [data-ptry]');
+    await page.waitForFunction((b, s) => !window.ldc.st.running[b] && window.ldc.st.running[s], { timeout: T(5000) }, env.base, sc);
+    await page.waitForFunction(() => /Vorschau-Lied › Refrain/.test(document.querySelector('#setupSongs [data-pvbar]').textContent)
+      && document.querySelectorAll('#setupSongs .sgtile.pv').length === 1 && document.querySelector('#setupSongs .sgtile.pv').dataset.tile === 'c', { timeout: T(5000) });
+    // weit gescrollt: Leiste bleibt oben sichtbar
+    await page.evaluate(() => { const a = document.querySelector('#areaSetup'), bx = document.querySelector('#setupSongs'); a.scrollTop += bx.getBoundingClientRect().bottom - a.getBoundingClientRect().bottom; });
+    await page.waitForFunction(() => document.querySelector('#areaSetup').scrollTop > 100, { timeout: T(3000) });
+    const vis = await page.evaluate(() => { const r = document.querySelector('#setupSongs [data-pvbar]').getBoundingClientRect(), a = document.querySelector('#areaSetup').getBoundingClientRect(); return r.height > 0 && r.top >= a.top - 1 && r.bottom <= a.bottom; });
+    assert.ok(vis, 'Vorschau-Leiste klebt oben ' + await page.evaluate(() => [...document.querySelector('#areaSetup').children].filter((e) => e.offsetHeight).map((e) => `${e.id}.${e.className}:${e.offsetHeight}`).join(' | ')));
+    // „■ Vorschau beenden“ in der Leiste
+    await clickNow('#setupSongs [data-pvstop]');
+    await page.waitForFunction((s) => !window.ldc.st.running[s] && document.querySelector('#setupSongs [data-pvbar]').hidden, { timeout: T(5000) }, sc);
+    // von außen gestoppt (Live › Stopp, anderes Gerät): Leiste verschwindet
+    await clickNow('#setupSongs [data-ptry]');
+    await page.waitForFunction((s) => window.ldc.st.running[s], { timeout: T(5000) }, sc);
+    await page.evaluate((s) => window.ldc.api.call('function.stop', { id: s }), sc);
+    await page.waitForFunction(() => document.querySelector('#setupSongs [data-pvbar]').hidden && !document.querySelector('#setupSongs .sgtile.pv'), { timeout: T(5000) });
+    // Lied läuft live (Lied-Ablauf) → eigene Zeile „Läuft live“, keine Vorschau
+    await page.evaluate(() => window.ldc.api.call('song.go', { song: 'pv1' }));
+    await page.waitForFunction(() => /Läuft live/.test(document.querySelector('#setupSongs [data-pvbar] .live')?.textContent || '') && !document.querySelector('#setupSongs [data-pvbar] .pv'), { timeout: T(8000) });
+    await page.evaluate(() => window.ldc.api.call('song.stop'));
+    await page.waitForFunction(() => !document.querySelector('#setupSongs [data-pvbar] .live'), { timeout: T(8000) });
+    // Vorschau an, Einrichten verlassen → Vorschau aus
+    await clickNow('#setupSongs [data-ptry]');
+    await page.waitForFunction((s) => window.ldc.st.running[s], { timeout: T(5000) }, sc);
+    await page.click('#areas button[data-area="play"]');
+    await page.waitForFunction((s) => !window.ldc.st.running[s], { timeout: T(5000) }, sc);
+    assert.strictEqual(await running(env.base), false);
+  } finally {
+    await page.evaluate(async (env) => {
+      const api = window.ldc.api;
+      await api.call('song.stop').catch(() => {});
+      const r = await api.call('project.extra.get', { key: 'songs' });
+      const own = (r.value || []).flatMap((s) => [s.chaser, ...s.parts.flatMap((p) => [p.scene, p.coll])]).filter(Number.isInteger);
+      await api.call('project.extra.set', { key: 'songs', value: null });
+      for (const id of [...own, env.base]) await api.call('function.delete', { id }).catch(() => {});
+    }, env);
+    await page.click('#areas button[data-area="play"]').catch(() => {});
   }
 });
 

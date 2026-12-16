@@ -312,7 +312,7 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   **Base** = the basic mood of the song (choose a scene, “📷 use current light” or “＋ new scene”). **Parts** (intro, verse, chorus,
   bridge …) build on the base: “like base” or changes – **energy** darker/brighter in steps of 10 %, **colour** for a group or for
   fixtures you tap in the room view (🎯), **effects** (RGB matrix, movement, chaser) and the fade time.
-  The tile shows what changes (“−50 % · Stage blue”), ↺ resets the part to the base, ▶ Try plays it.
+  The tile shows what changes (“−50 % · Stage blue”), ↺ resets the part to the base, ▶ Try plays it as a **preview** – only one runs at a time: a new part ends the previous one. The bar at the top (“Preview running: song › part – ■ End preview”) stays visible while scrolling and the tile is marked; leaving Songs or Setup ends the preview. If a song is running in the service, it is shown separately below (“Running live: …”).
   **Energy for group …** or **＋ Energy for selection** makes only these fixtures brighter/darker (“Stage −30 %”). **Channels**: select fixtures in
   the room view and set them in the bar under “🎚 Channels …” (e.g. strobe or white only for these fixtures) – the channel type is stored, so it still
   fits after a new base or on another device.
@@ -333,6 +333,7 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   stays; “next song ▶” changes deliberately. “Jump” goes to the next part of a type (e.g. chorus). If the service cue list from the planner is running,
   LightDeck jumps to the song inside it; otherwise the song runs on its own. All devices show the same state. Under Buttons & faders
   (also numpad) there are “Song: next/back/next song/previous song/stop” and “Song: jump to part type”.
+- **Songs in the cue list** (Cue list › List): steps that are a song show 🎵, title and parts (“Verse › Chorus …”). In the running song the parts can be tapped (current one bright, next one dashed) with ◀ and Next ▶, and a slim bar at the top (“🎵 Title · Chorus · next: Verse”, ◀, Next ▶) stays visible while scrolling – Next there goes to the next part, the big Next button to the next item of the service. The step editor, Setup › Cue lists and All functions also mark songs and song parts with 🎵.
 - **Presentation** (Setup › Service › Presentation): switch on “Light follows the presentation”.
   - **OpenLP**: enable remote control in OpenLP, enter the IP and port 4316.
   - **ProPresenter 7.9+**: under Settings › Network, “Enable Network”, enter the IP and port.

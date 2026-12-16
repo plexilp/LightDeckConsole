@@ -309,7 +309,7 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   **Basis** = Grundstimmung des Lieds (Szene wählen, „📷 aktuelles Licht übernehmen“ oder „＋ neue Szene“). **Teile** (Intro, Strophe,
   Refrain, Bridge …) bauen auf der Basis auf: „wie Basis“ oder Änderungen – **Energie** dunkler/heller in Stufen von 10 %, **Farbe** für eine
   Gruppe oder für Lampen, die man im Raumbild antippt (🎯), **Effekte** (RGB-Muster, Bewegung, Lauflicht) und die Überblendzeit.
-  Die Kachel zeigt, was sich ändert („−50 % · Bühne blau“), ↺ setzt den Teil auf die Basis zurück, ▶ Probieren spielt ihn.
+  Die Kachel zeigt, was sich ändert („−50 % · Bühne blau“), ↺ setzt den Teil auf die Basis zurück, ▶ Probieren spielt ihn als **Vorschau** – es läuft immer nur eine: ein neuer Teil beendet die vorige. Die Leiste oben („Vorschau läuft: Lied › Teil – ■ Vorschau beenden“) bleibt beim Scrollen sichtbar, die Kachel ist markiert; wer Lieder oder Einrichten verlässt, beendet die Vorschau. Läuft ein Lied gerade im Gottesdienst, steht das getrennt darunter („Läuft live: …“).
   **Energie für Gruppe …** bzw. **＋ Energie für Auswahl** macht nur diese Lampen heller/dunkler („Bühne −30 %“), **Kanäle**: Lampen im Raumbild
   wählen und in der Leiste „🎚 Kanäle …“ einstellen (z. B. Strobe oder Weiß nur für diese Lampen) – gemerkt wird die Kanalart, so passt es auch
   nach einer neuen Basis oder auf einem anderen Gerät.
@@ -331,6 +331,7 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   bleibt es stehen; „nächstes Lied ▶“ wechselt bewusst. „Springen“ geht zum nächsten Teil einer Art (z. B. Refrain). Läuft der Gottesdienst-Ablauf
   aus dem Planer, springt LightDeck darin zum Lied; sonst läuft das Lied allein. Alle Geräte zeigen denselben Stand. Unter Tasten & Regler
   (auch Numpad) gibt es dafür „Lied: Weiter/Zurück/nächstes/voriges Lied/Stopp“ und „Lied: zu Teil-Art springen“.
+- **Lieder im Ablauf** (Ablauf › Liste): Schritte, die ein Lied sind, zeigen 🎵, Titel und Teile („Strophe › Refrain …“). Im laufenden Lied stehen die Teile zum Antippen (aktueller hell, nächster gestrichelt) mit ◀ und Weiter ▶, und eine schmale Leiste oben („🎵 Titel · Refrain · als Nächstes: Strophe“, ◀, Weiter ▶) bleibt beim Scrollen sichtbar – Weiter dort geht zum nächsten Teil, der große Weiter-Knopf zum nächsten Punkt des Gottesdienstes. Auch im Schritt-Editor, in Einrichten › Abläufe und unter Alle Funktionen sind Lieder und Lied-Teile mit 🎵 markiert.
 - **Präsentation** (Einrichten › Gottesdienst › Präsentation): „Licht folgt der Präsentation“ einschalten.
   - **OpenLP**: Fernsteuerung in OpenLP einschalten, IP und Port 4316 eintragen.
   - **ProPresenter 7.9+**: unter Einstellungen › Netzwerk „Netzwerk aktivieren“, IP und Port eintragen.

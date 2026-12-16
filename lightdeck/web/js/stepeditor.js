@@ -5,6 +5,7 @@ import { mountSeqLight } from './seqlight.js';
 import { mountSeqGen } from './seqgen.js';
 import { sortedFor, optionsByFolder, byFolder } from './listsort.js';
 import { t, tn } from './i18n.js';
+import { songOfChaser, songMark, partsLine } from './songindex.js';
 const INF = 4294967294;
 const PREVIEW_KEY = 'seqedit';   // Übersteuerung für „gewählten Schritt live zeigen“
 const sec = (ms) => (ms === null || ms === undefined || ms >= INF ? '' : String(Math.round(ms / 100) / 10));
@@ -44,7 +45,9 @@ export function mountStepEditor(ctx, box, opts = {}) {
   let cue = null, draft = null, dirty = false, selIdx = null, previewOn = false;
   const isSeq = () => !!cue?.sequence;
   const fnOptions = (sel) => optionsByFolder(sortedFor('steps', (st.fnList || []).filter((f) => f.id !== cue?.id)),
-    { folder: (f) => f.path || '', value: (f) => f.id, label: (f) => f.name, selected: (f) => f.id === sel });   /* Ordner als nicht wählbare Überschrift */
+    { folder: (f) => f.path || '', value: (f) => f.id, label: (f) => songMark(f), selected: (f) => f.id === sel });   /* Lieder mit 🎵 */
+  /** Lied-Ablauf als Schritt: 🎵 mit den Teilen unter der Auswahl */
+  const songHint = (fid) => { const sg = songOfChaser(fid); return sg ? `<small class="stepsong">🎵 ${t('Lied')}: ${esc(partsLine(sg))}</small>` : ''; };   /* Ordner als nicht wählbare Überschrift */
   // Lampen, die sich gegenüber dem vorigen Schritt ändern
   const changedFixtures = (s, prev) => {
     if (!prev) return null;
@@ -75,7 +78,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
     if (selIdx !== null && selIdx >= draft.length) selIdx = draft.length ? draft.length - 1 : null;
     q('rows').innerHTML = draft.map((s, i) => `<tr data-i="${i}" class="${isSeq() && i === selIdx ? 'stepsel' : ''}">
       <td><label class="stepmk" title="${t('Markieren (mehrere Schritte gemeinsam ändern)')}"><input type="checkbox" data-mark ${s.mark ? 'checked' : ''} aria-label="${t('Schritt {n} markieren', { n: i + 1 })}"> ${i + 1}</label></td>
-      <td data-cell="fn" data-l="${isSeq() ? t('Licht') : t('Stimmung')}">${isSeq() ? seqCell(s, i) : `<select class="fn" aria-label="${t('Stimmung')}">${fnOptions(s.function)}</select>`}</td>
+      <td data-cell="fn" data-l="${isSeq() ? t('Licht') : t('Stimmung')}">${isSeq() ? seqCell(s, i) : `<select class="fn" aria-label="${t('Stimmung')}">${fnOptions(s.function)}</select>${songHint(s.function)}`}</td>
       <td data-l="${t('Notiz')}"><input class="note" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}" value="${esc(s.note || '')}" placeholder="${t('z. B. Evangelium')}" maxlength="200"></td>
       <td data-l="${t('Einblenden (s)')}"><input class="fi num" aria-label="${t('Einblenden in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
       <td data-l="${t('Halten (s)')}"><input class="hold num" aria-label="${t('Halten in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="${t('bis Weiter')}"></td>
@@ -261,7 +264,9 @@ export function mountStepEditor(ctx, box, opts = {}) {
   };
   q('cancel').onclick = () => { const c = cue; if (opts.onClose) opts.onClose(c); else close(); };
   q('rows').addEventListener('input', markDirty);
-  q('rows').addEventListener('change', (e) => { markDirty(); if (e.target.matches('.fi, .hold') && draft) { read(); render(); } });
+  q('rows').addEventListener('change', (e) => {
+    if (e.target.matches('select.fn')) { const td = e.target.closest('td'); td.querySelector('.stepsong')?.remove(); e.target.insertAdjacentHTML('afterend', songHint(Number(e.target.value))); }
+    markDirty(); if (e.target.matches('.fi, .hold') && draft) { read(); render(); } });
   q('rows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr || !draft) return;
     const i = Number(tr.dataset.i);

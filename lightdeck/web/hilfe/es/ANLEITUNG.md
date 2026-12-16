@@ -310,7 +310,7 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   **Base** = el ambiente básico de la canción (elegir escena, «📷 usar la luz actual» o «＋ nueva escena»). Las **partes** (intro, estrofa,
   estribillo, puente …) se basan en ella: «como la base» o cambios – **energía** más oscuro/más claro en pasos del 10 %, **color** para un
   grupo o para los focos que tocas en la vista de la sala (🎯), **efectos** (matriz RGB, movimiento, persecución) y el tiempo de fundido.
-  El botón muestra qué cambia («−50 % · Escenario azul»), ↺ vuelve la parte a la base, ▶ Probar la reproduce.
+  El botón muestra qué cambia («−50 % · Escenario azul»), ↺ vuelve la parte a la base, ▶ Probar la reproduce como **vista previa** – solo una a la vez: una parte nueva termina la anterior. La barra superior («Vista previa en curso: canción › parte – ■ Terminar vista previa») queda visible al desplazarse y el botón de la parte se marca; salir de Canciones o Configurar termina la vista previa. Si una canción está en curso en el culto, aparece aparte debajo («En directo: …»).
   **Energía para el grupo …** o **＋ Energía para la selección** solo aclara/oscurece estos focos («Escenario −30 %»). **Canales**: elegir focos en la
   vista de la sala y ajustarlos en la barra en «🎚 Canales …» (p. ej. estrobo o blanco solo para ellos) – se guarda el tipo de canal, así sigue valiendo
   tras una nueva base o en otro equipo.
@@ -332,6 +332,7 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   (p. ej. estribillo). Si la lista de cues del culto del planificador está en marcha, LightDeck salta dentro de ella a la canción; si no, la canción
   va sola. Todos los dispositivos muestran el mismo estado. En Teclas y reguladores (también teclado numérico) hay «Canción: siguiente/atrás/
   canción siguiente/canción anterior/parar» y «Canción: saltar a un tipo de parte».
+- **Canciones en la lista de cues** (Lista de cues › Lista): los pasos que son una canción muestran 🎵, título y partes («Estrofa › Estribillo …»). En la canción en curso las partes se pueden tocar (la actual clara, la siguiente discontinua) con ◀ y Siguiente ▶, y una barra fina arriba («🎵 Título · Estribillo · siguiente: Estrofa», ◀, Siguiente ▶) queda visible al desplazarse – Siguiente allí va a la parte siguiente, el botón grande Siguiente al siguiente punto del culto. El editor de pasos, Configurar › Listas de cues y Todas las funciones también marcan canciones y partes con 🎵.
 - **Presentación** (Configurar › Culto › Presentación): activa «La luz sigue a la presentación».
   - **OpenLP**: activa el control remoto en OpenLP e introduce la IP y el puerto 4316.
   - **ProPresenter 7.9+**: en Ajustes › Red, «Activar red»; introduce IP y puerto.

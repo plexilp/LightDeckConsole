@@ -201,3 +201,18 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
     Teil-Szenen, Kollektionen und Lied-Ablauf gehören einem Lied: weiterbenutzt nur bei „vorhandenes Lied ersetzen“ (und dann nicht mit dem alten
     Lied gelöscht), nie die eines anderen Lieds im Projekt. Basis und Effekte werden immer weiterbenutzt, wenn gleich.
     Offen: Paletten werden weiterhin neu angelegt (Szenen mit Paletten sind deshalb nie „gleich“).
+- **Nachgezogen (2026-12-16, Rückmeldung des Users):**
+  - **Lieder im Ablauf sichtbar:** neues Modul `js/songindex.js` (Lied-Bibliothek aus `project.extra` „songs“, neu bei jeder Änderung, auch von
+    anderen Geräten): Ablauf › Liste zeigt Lied-Schritte mit 🎵, Titel und Teilen („Strophe › Refrain …“, orange Kante), ebenso das Ablauf-Element
+    im Layout, die Auswahl der Abläufe, der Schritt-Editor (🎵 in der Stimmungs-Auswahl, Teile darunter), Einrichten › Abläufe („Lied-Ablauf von …“)
+    und Alle Funktionen (🎵 Lied / 🎵 Lied-Teil, Ordner eines Lieds mit 🎵).
+  - **Liedsteuerung beim Scrollen (Ablauf › Liste):** im laufenden Lied-Eintrag die Teile als Chips zum Antippen (aktueller hell, nächster
+    gestrichelt) mit ◀ / Weiter ▶; dazu eine schmale Leiste unter „Zurück/Weiter/Pause/Stopp“, die mit ihnen oben klebt („🎵 Titel · Refrain ·
+    als Nächstes: Strophe“, ◀, „Weiter ▶“ mit dem nächsten Teil darunter). Alles aus `song.state` (Ereignis, kein Abfragen); `songview.js` meldet
+    jeden Stand über `onChange`. Ein neuer Lied-Teil scrollt die Liste nicht mehr (nur ein neuer Ablauf-Schritt).
+  - **Vorschau im Lied-Editor:** immer nur eine Vorschau (ein Teil); ein neuer Teil beendet die vorige. Leiste oben im Lieder-Bereich (klebt beim
+    Scrollen): „▶ Vorschau läuft: Lied › Teil – ■ Vorschau beenden“, getrennt davon „🎵 Läuft live: Lied › Teil“ (aus `song.state`, mit Hinweis,
+    dass sich beides mischt). Kachel und Knopf zeigen den Teil mit Vorschau. Lieder/Einrichten verlassen oder Seite schließen beendet die Vorschau
+    (Hinweis). Lief die Funktion schon vorher (z. B. als Teil des laufenden Lieds), wird sie beim Beenden nicht gestoppt. Wird die Funktion von außen
+    gestoppt (Live › Stopp, „Alles zurücksetzen“, anderes Gerät, der laufende Lied-Ablauf wechselt den Teil), verschwindet die Leiste.
+    Live › Fehlersuche bleibt unverändert: die Vorschau endet beim Verlassen von Einrichten, auf demselben Gerät taucht sie dort also nie auf.

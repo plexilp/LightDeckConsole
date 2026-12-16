@@ -4,6 +4,8 @@
 import { mountStepEditor } from './stepeditor.js';
 import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 import { t, locale } from './i18n.js';
+import { songOfChaser, onSongIndex, partsLine } from './songindex.js';
+import { KINDS } from './songs.js';
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
 
@@ -20,7 +22,7 @@ export function mountCue(ctx) {
   function renderSelect() {
     const list = chasers();
     const sel = $('#cueSel');
-    sel.innerHTML = list.length ? list.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('') : `<option value="">${t('(kein Ablauf im Projekt)')}</option>`;
+    sel.innerHTML = list.length ? list.map((f) => `<option value="${f.id}">${songOfChaser(f.id) ? '🎵 ' : ''}${esc(f.name)}</option>`).join('') : `<option value="">${t('(kein Ablauf im Projekt)')}</option>`;
     const id = list.some((f) => String(f.id) === wanted) ? wanted : (list[0] ? String(list[0].id) : '');
     sel.value = id;
     return id;
@@ -40,8 +42,46 @@ export function mountCue(ctx) {
   }
 
   const stepAt = (i) => (cue && i >= 0 && i < cue.steps.length ? cue.steps[i] : null);
+  // ---- Lieder im Ablauf: Schritte, die ein Lied-Ablauf sind, zeigen 🎵, Titel und Teile; der laufende zeigt die Teile zum Antippen
+  let song = null;   // letzter song.state (über die Lied-Ansicht, songview.js)
+  const kindLabel = (k) => KINDS[k]?.label || k || '';
+  const partName = (p) => p?.name || kindLabel(p?.kind);
+  /** läuft dieses Lied gerade (song.state), und ist es der Schritt s? */
+  const songLive = (s) => !!(song?.running && song.chaser === s.function);
+  const stepName = (s) => { const sg = songOfChaser(s.function); return sg ? '🎵 ' + sg.title : (s.name || t('(leer)')); };
+  function songParts(s, isCur) {
+    const sg = songOfChaser(s.function); if (!sg) return '';
+    if (isCur && songLive(s)) {
+      const cur = song.index, nxt = song.next ? cur + 1 : -1;
+      return `<div class="cuesongparts live" role="group" aria-label="${t('Teile – antippen springt dorthin')}">${(song.parts || []).map((p, i) => `<button type="button" data-cpart="${i}" class="${i === cur ? 'cur' : ''} ${i === nxt ? 'next' : ''}" style="--c:${esc(p.color || KINDS[p.kind]?.color || '#56607a')}" ${i === cur ? 'aria-current="step"' : ''}>${esc(partName(p))}</button>`).join('')}
+        <span class="cuesongctl"><button type="button" data-csong="prev" aria-label="${t('voriger Teil')}" title="${t('voriger Teil')}" ${cur > 0 ? '' : 'disabled'}>◀</button><button type="button" data-csong="next" class="go" title="${t('nächster Teil im Lied')}" ${song.next ? '' : 'disabled'}>${t('Weiter')} ▶</button></span></div>`;
+    }
+    return `<div class="cuesongparts"><span class="muted small">${t('Lied')}: ${esc(partsLine(sg))}</span></div>`;
+  }
+  /** schmale Leiste oben (klebt beim Scrollen): laufendes Lied, Teil, als Nächstes, Zurück/Weiter */
+  function renderSongBar() {
+    const bar = $('#cueSongBar'); if (!bar) return;
+    const on = !!(song?.running && song.song);
+    bar.hidden = !on;
+    if (!on) { bar._sig = ''; return; }
+    const sig = JSON.stringify([song.title, song.index, song.name, song.kind, song.next, song.parts?.length]);
+    if (bar._sig === sig) return;
+    bar._sig = sig;
+    const cur = (song.parts || [])[song.index];
+    bar.innerHTML = `<button type="button" class="csbinfo" data-csong="show" title="${t('Zum Lied in der Liste')}" style="--c:${esc(cur?.color || KINDS[song.kind]?.color || '#56607a')}">
+        <span class="csbt">🎵 <b>${esc(song.title)}</b></span><span class="csbp">${esc(partName({ name: song.name, kind: song.kind }))}<small> · ${song.next ? esc(t('als Nächstes: {name}', { name: partName(song.next) })) : t('Ende des Lieds')}</small></span></button>
+      <button type="button" data-csong="prev" aria-label="${t('voriger Teil')}" title="${t('voriger Teil')}" ${song.index > 0 ? '' : 'disabled'}>◀</button>
+      <button type="button" data-csong="next" class="go" title="${t('nächster Teil im Lied')}" ${song.next ? '' : 'disabled'}><span>${t('Weiter')} ▶</span>${song.next ? `<small>${esc(partName(song.next))}</small>` : ''}</button>`;
+  }
+  function songAct(b) {
+    const sv = ctx.songView; if (!sv) return;
+    if (b.dataset.cpart !== undefined) sv.call('song.go', { song: song?.song, index: Number(b.dataset.cpart) });
+    else if (b.dataset.csong === 'show') $('#cueList li.cur')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+    else if (b.dataset.csong) sv.call('song.' + b.dataset.csong);
+  }
+  let scrolledTo = null;
   function render() {
-    trackCue(cue); renderTimer();
+    trackCue(cue); renderTimer(); renderSongBar();
     const info = $('#cueInfo');
     if (!cue) {
       $('#cueCur').textContent = '–'; $('#cueCurNote').textContent = ''; $('#cueNext').textContent = '–'; $('#cueNextNote').textContent = '';
@@ -52,16 +92,18 @@ export function mountCue(ctx) {
     const cur = cue.running ? stepAt(cue.step) : null;
     const nextIndex = cue.running ? cue.step + 1 : 0;
     const next = stepAt(nextIndex);
-    $('#cueCur').textContent = cur ? `${cue.step + 1}. ${cur.name || t('(leer)')}` : (cue.running ? '…' : t('noch nicht gestartet'));
+    $('#cueCur').textContent = cur ? `${cue.step + 1}. ${stepName(cur)}${cur && songLive(cur) && song.name ? ' › ' + partName(song) : ''}` : (cue.running ? '…' : t('noch nicht gestartet'));
     $('#cueCurNote').textContent = cur?.note || '';
-    $('#cueNext').textContent = next ? `${nextIndex + 1}. ${next.name || t('(leer)')}` : (cue.running ? t('Ende des Ablaufs') : '–');
+    $('#cueNext').textContent = next ? `${nextIndex + 1}. ${stepName(next)}` : (cue.running ? t('Ende des Ablaufs') : '–');
     $('#cueNextNote').textContent = next?.note || '';
     info.textContent = t('{n} Schritte', { n: cue.count }) + (cue.running ? ' · ' + t('läuft') : '');
     $('#cueGo').textContent = cue.running ? t('Weiter ▶') : t('Start ▶');
-    $('#cueList').innerHTML = cue.steps.map((s) => `<li data-step="${s.index}" class="${cue.running && s.index === cue.step ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''}">
-      <span class="n">${s.index + 1}</span><span><b>${esc(s.name || t('(leer)'))}</b>${s.note ? `<br><span class="note">${esc(s.note)}</span>` : ''}</span>
-      <span class="t">${s.fadeIn ? t('Einblenden {time}', { time: secs(s.fadeIn) }) + ' · ' : ''}${s.hold >= 4294967294 ? t('bis „Weiter“') : t('Halten {time}', { time: secs(s.hold) })}</span></li>`).join('');
-    $('#cueList li.cur')?.scrollIntoView({ block: 'nearest' });
+    $('#cueList').innerHTML = cue.steps.map((s) => { const isCur = cue.running && s.index === cue.step; return `<li data-step="${s.index}" class="${isCur ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''} ${songOfChaser(s.function) ? 'song' : ''}">
+      <span class="n">${s.index + 1}</span><span><b>${esc(stepName(s))}</b>${s.note ? `<br><span class="note">${esc(s.note)}</span>` : ''}${songParts(s, isCur)}</span>
+      <span class="t">${s.fadeIn ? t('Einblenden {time}', { time: secs(s.fadeIn) }) + ' · ' : ''}${s.hold >= 4294967294 ? t('bis „Weiter“') : t('Halten {time}', { time: secs(s.hold) })}</span></li>`; }).join('');
+    // nur bei einem neuen Schritt zur aktuellen Zeile scrollen – ein neuer Lied-Teil soll das Scrollen nicht stören
+    const key = cue.id + ':' + (cue.running ? cue.step : -1);
+    if (key !== scrolledTo) { scrolledTo = key; $('#cueList li.cur')?.scrollIntoView({ block: 'nearest' }); }
   }
 
   async function act(method, extra = {}) {
@@ -128,11 +170,16 @@ export function mountCue(ctx) {
     mode = b.dataset.mode; localStorage.setItem('ldc.cue.mode', mode); applyMode();
   });
   $('#songView').addEventListener('click', (e) => sv?.act(e.target));
+  sv?.onChange((d) => { song = d; render(); });
+  onSongIndex(() => { renderSelect(); render(); });
   applyMode();
   $('#cueGo').onclick = () => act('cue.go');
   $('#cueBack').onclick = () => act('cue.back');
   $('#cueStop').onclick = () => act('cue.stop');
+  $('#cueSongBar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) songAct(b); });
   $('#cueList').addEventListener('click', (e) => {
+    const sb = e.target.closest('button[data-cpart], button[data-csong]');
+    if (sb) { if (!sb.disabled) songAct(sb); return; }
     const li = e.target.closest('li[data-step]');
     if (li) act('cue.goto', { step: Number(li.dataset.step) });
   });

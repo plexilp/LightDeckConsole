@@ -178,5 +178,20 @@
  "{name} heller": "{name} más claro",
  "(1 vorhandene Funktion benutzt)": "(1 función existente usada)",
  "({n} vorhandene Funktionen benutzt)": "({n} funciones existentes usadas)",
- "vorhanden – wird benutzt": "ya existe – se usará"
+ "vorhanden – wird benutzt": "ya existe – se usará",
+ "Bedienen › Ablauf": "Manejar › Lista de cues",
+ "Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau": "Reproducir esta parte como vista previa en QLC+ – solo hay una vista previa a la vez",
+ "Laufendes Lied": "Canción en curso",
+ "Lied-Ablauf von „{name}“ – Teile und Reihenfolge unter Einrichten › Lieder": "Lista de la canción «{name}» – partes y orden en Configurar › Canciones",
+ "Lied-Ablauf – Teile und Reihenfolge unter Einrichten › Lieder": "Lista de una canción – partes y orden en Configurar › Canciones",
+ "Lied-Teil": "Parte de canción",
+ "Läuft live:": "En directo:",
+ "Teil „{part}“ des Lieds „{name}“": "Parte «{part}» de la canción «{name}»",
+ "Vorschau beenden": "Terminar vista previa",
+ "Vorschau beendet (Lieder verlassen).": "Vista previa terminada (se salió de Canciones).",
+ "Vorschau läuft:": "Vista previa en curso:",
+ "Vorschau und Live-Licht mischen sich.": "La vista previa y la luz en directo se mezclan.",
+ "Zum Lied in der Liste": "Ir a la canción en la lista",
+ "noch keine Teile": "aún sin partes",
+ "nächster Teil im Lied": "siguiente parte de la canción"
 }

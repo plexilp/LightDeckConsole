@@ -126,6 +126,7 @@ export function mountSongs(ctx, openEditor) {
       <span class="grow"></span><span class="muted small" data-info></span>
       <button type="button" data-expall title="${t('Alle angezeigten Lieder mit ihren Szenen, Effekten und Lampen als Datei herunterladen')}">⬇ ${t('Alle exportieren')}</button>
       <button type="button" data-import title="${t('Lieder aus einer .ldcsong-Datei übernehmen')}">⬆ ${t('Lied importieren …')}</button></div>
+    <div class="sgpvbar" data-pvbar role="status" aria-live="polite" hidden></div>
     <div class="scgrid sggrid"><ul class="sclist" data-list aria-label="${t('Lieder')}"></ul><div class="sgedit" data-edit></div></div>`;
   const q = (k) => box.querySelector(`[data-${k}]`);
   let songs = [], rev = null, cur = null, selPart = null, selOrder = -1;
@@ -329,8 +330,8 @@ export function mountSongs(ctx, openEditor) {
     const s = cur;
     if (selPart && !s.parts.some((p) => p.id === selPart)) selPart = null;
     selPart ??= s.parts[0]?.id ?? null;
-    q('tiles').innerHTML = s.parts.map((p) => `<button type="button" class="sgtile ${p.id === selPart ? 'on' : ''}" data-tile="${esc(p.id)}" style="--c:${esc(p.color || '#888')}">
-        <small>${KINDS[p.kind]?.label || ''}</small><b translate="no">${esc(p.name)}</b><span class="sgsum">${esc(summary(p))}</span></button>`).join('')
+    q('tiles').innerHTML = s.parts.map((p) => `<button type="button" class="sgtile ${p.id === selPart ? 'on' : ''} ${isPreview(p) ? 'pv' : ''}" data-tile="${esc(p.id)}" style="--c:${esc(p.color || '#888')}">
+        <small>${KINDS[p.kind]?.label || ''}${isPreview(p) ? ` · <span class="sgpvtag">▶ ${t('Vorschau')}</span>` : ''}</small><b translate="no">${esc(p.name)}</b><span class="sgsum">${esc(summary(p))}</span></button>`).join('')
       || `<p class="muted small">${t('Noch keine Teile – „＋ Teil“.')}</p>`;
     // Reihenfolge
     if (selOrder >= s.order.length) selOrder = s.order.length - 1;
@@ -378,12 +379,51 @@ export function mountSongs(ctx, openEditor) {
         <select data-fxadd aria-label="${t('Effekt dazu')}"><option value="">＋ ${t('Effekt dazu …')}</option>${effectFns.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
       <div class="row"><label>${t('Überblendzeit (s)')} <input type="number" data-pfade min="0" max="60" step="0.5" value="${(Number(p.fadeMs) || 0) / 1000}" class="tiny"></label>
         <span class="grow"></span>
-        <button type="button" data-ptry class="primary" title="${t('Diesen Teil in QLC+ abspielen')}">${isRunning(p) ? '■ ' + t('Stopp') : '▶ ' + t('Probieren')}</button>
+        <button type="button" data-ptry class="primary" title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button>
         <button type="button" data-prm class="danger" aria-label="${t('Teil löschen')}" title="${t('Teil löschen')}">🗑</button></div>`;
     syncPick();
   }
   const partFn = (p) => p.coll ?? p.scene ?? (exists(cur?.base) ? cur.base : null);
-  const isRunning = (p) => { const id = partFn(p); return id !== null && !!(st.running && st.running[id]); };
+  // ---------------------------------------------------------------- Vorschau: immer nur eine (ein Teil), sichtbar in der Leiste oben
+  // preview = { id: Funktion, song, part, label, own: von hier gestartet (sonst lief sie schon, z. B. im laufenden Lied – dann nicht stoppen) }
+  let preview = null;
+  const isPreview = (p) => !!(preview && cur && preview.song === cur.id && preview.part === p.id);
+  const tryLabel = (p) => (isPreview(p) ? '■ ' + t('Vorschau beenden') : '▶ ' + t('Probieren'));
+  async function startPreview(s, p) {
+    const id = partFn(p); if (id === null) { banner(t('Erst eine Basis wählen.'), 'bad'); return; }
+    await stopPreview();
+    const own = !(st.running && st.running[id]);
+    if (own) await api.call('function.start', { id });
+    preview = { id, song: s.id, part: p.id, label: `${s.title} › ${p.name}`, own };
+    renderPreview();
+  }
+  /** Vorschau beenden (die Funktion nur stoppen, wenn sie für die Vorschau gestartet wurde) */
+  async function stopPreview(note) {
+    const pv = preview; if (!pv) return;
+    preview = null;
+    renderPreview();
+    if (pv.own) await api.call('function.stop', { id: pv.id }).catch(() => {});
+    if (note) { banner(note); setTimeout(() => banner(''), 3000); }
+  }
+  /** Leiste „Vorschau läuft: …“ / „Läuft live: …“, Kacheln und Knopf des Teils */
+  function renderPreview() {
+    const bar = q('pvbar'); if (!bar) return;
+    const live = ctx.songView?.state;
+    const liveOn = !!(live?.running && live.song);
+    const liveTxt = liveOn ? `${live.title}${live.name ? ' › ' + live.name : ''}` : '';
+    const sig = JSON.stringify([preview?.label, liveTxt]);
+    if (bar._sig !== sig) {
+      bar._sig = sig;
+      bar.hidden = !preview && !liveOn;
+      bar.innerHTML = (preview ? `<div class="sgpvrow pv"><span class="grow">▶ ${t('Vorschau läuft:')} <b translate="no">${esc(preview.label)}</b></span>
+          <button type="button" data-pvstop class="primary">■ ${t('Vorschau beenden')}</button></div>` : '')
+        + (liveOn ? `<div class="sgpvrow live"><span class="grow">🎵 ${t('Läuft live:')} <b translate="no">${esc(liveTxt)}</b></span>
+          <small class="muted">${preview ? t('Vorschau und Live-Licht mischen sich.') : t('Bedienen › Ablauf')}</small></div>` : '');
+    }
+    if ([...box.querySelectorAll('[data-tile]')].some((tile) => { const p = cur?.parts.find((x) => x.id === tile.dataset.tile); return p && tile.classList.contains('pv') !== isPreview(p); })) renderParts();
+    const b = q('part')?.querySelector('[data-ptry]'), p = curPart();
+    if (b && p) b.textContent = tryLabel(p);
+  }
   function nextName(s, kind) {
     const base = KINDS[kind]?.label || t('Teil');
     const names = new Set(s.parts.map((p) => p.name));
@@ -574,8 +614,7 @@ export function mountSongs(ctx, openEditor) {
       if (b.matches('[data-pick]')) { pick = !pick; renderPart(); return; }
       if (b.matches('[data-ptry]')) {
         await flush();
-        const id = partFn(p); if (id === null) { banner(t('Erst eine Basis wählen.'), 'bad'); return; }
-        await api.call(isRunning(p) ? 'function.stop' : 'function.start', { id });
+        if (isPreview(p)) await stopPreview(); else await startPreview(s, p);
         return;
       }
       if (b.matches('[data-prm]')) {
@@ -669,8 +708,16 @@ export function mountSongs(ctx, openEditor) {
     if (box.hidden || !cur || d.id !== cur.base) return;
     clearTimeout(baseTimer); baseTimer = setTimeout(() => { if (cur) runMaterialize(cur).then(renderParts); }, 600);
   });
-  api.on('function.state', () => { if (!box.hidden && cur) { const b = q('part')?.querySelector('[data-ptry]'); const p = curPart(); if (b && p) b.textContent = isRunning(p) ? '■ ' + t('Stopp') : '▶ ' + t('Probieren'); } });
-  setInterval(() => { if (lsel?.isActive(pickConsumer) && !pickConsumer.visible()) lsel.deactivate(pickConsumer); }, 500);
+  // Vorschau von außen beendet (Live › Stopp, „Alles aus“, anderes Gerät): Leiste weg
+  api.on('function.state', (d) => { if (preview && d.id === preview.id && !d.running) { preview = null; renderPreview(); } });
+  ctx.songView?.onChange(() => renderPreview());   /* „Läuft live: …“ */
+  setInterval(() => {
+    if (lsel?.isActive(pickConsumer) && !pickConsumer.visible()) lsel.deactivate(pickConsumer);
+    // Lieder bzw. Einrichten verlassen → Vorschau aus (sonst bliebe sie unbemerkt an)
+    if (preview && (box.hidden || box.closest('[hidden]'))) stopPreview(t('Vorschau beendet (Lieder verlassen).'));
+  }, 500);
+  window.addEventListener('pagehide', () => { stopPreview(); });
+  q('pvbar').addEventListener('click', (e) => { if (e.target.closest('[data-pvstop]')) stopPreview(); });
 
   // aus dem Planer: „als Lied anlegen“
   window.addEventListener('ldc:song-create', (e) => {
@@ -693,6 +740,7 @@ export function mountSongs(ctx, openEditor) {
           await loadData(); await loadFns();
           const id = cur?.id; cur = songs.find((s) => s.id === id) || null;
           render();
+          renderPreview();
           if (cur) { await runMaterialize(cur); renderParts(); }
         } catch (err) { if (err.code !== 'closed') banner(t('Lieder: {error}', { error: err.message }), 'bad'); }
       })();
