@@ -166,5 +166,14 @@
  "Wird angelegt: {list}": "Zostanie utworzone: {list}",
  "{n} Funktionen": "funkcje: {n}",
  "{n} neue Lampen": "nowe oprawy: {n}",
- "📂 andere Datei …": "📂 inny plik …"
+ "📂 andere Datei …": "📂 inny plik …",
+ "Energie entfernen": "Usuń energię",
+ "Energie für Auswahl": "Energia dla zaznaczenia",
+ "Energie für Gruppe": "Energia dla grupy",
+ "Energie für Gruppe …": "Energia dla grupy …",
+ "Energie nur für die im Raumbild gewählten Lampen": "Energia tylko dla lamp wybranych w widoku sali",
+ "Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.": "Najpierw dotknij lamp w widoku sali, potem „＋ Energia dla zaznaczenia”.",
+ "Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.": "Wybierz lampy w widoku sali (🎯), potem „🎚 Kanały …” na pasku – np. stroboskop lub biel tylko dla tych lamp.",
+ "{name} dunkler": "{name} ciemniej",
+ "{name} heller": "{name} jaśniej"
 }

@@ -166,5 +166,14 @@
  "Wird angelegt: {list}": "Will be created: {list}",
  "{n} Funktionen": "{n} functions",
  "{n} neue Lampen": "{n} new fixtures",
- "📂 andere Datei …": "📂 other file …"
+ "📂 andere Datei …": "📂 other file …",
+ "Energie entfernen": "Remove energy",
+ "Energie für Auswahl": "Energy for selection",
+ "Energie für Gruppe": "Energy for group",
+ "Energie für Gruppe …": "Energy for group …",
+ "Energie nur für die im Raumbild gewählten Lampen": "Energy only for the fixtures selected in the room view",
+ "Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.": "First tap fixtures in the room view, then “＋ Energy for selection”.",
+ "Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.": "Select fixtures in the room view (🎯), then “🎚 Channels …” in the bar – e.g. strobe or white only for these fixtures.",
+ "{name} dunkler": "{name} darker",
+ "{name} heller": "{name} brighter"
 }

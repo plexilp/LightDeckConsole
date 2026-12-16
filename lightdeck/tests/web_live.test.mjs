@@ -21,7 +21,11 @@ const ADMIN_PW = process.env.LDC_ADMIN_PASSWORD || 'ldc-test-admin';
 const shot = process.argv[2];
 const results = [];
 let page = null;
+// LDC_ONLY=<Muster>: nur passende Schritte (plus Anmeldung und Import am Anfang) – zum Entwickeln; die CI lässt alle laufen
+const ONLY = process.env.LDC_ONLY ? new RegExp(process.env.LDC_ONLY) : null;
+let stepNo = 0;
 const step = async (name, fn) => {
+  if (ONLY && stepNo++ >= 3 && !ONLY.test(name)) return;
   try { await fn(); results.push(true); console.log('✔', name); } catch (e) {
     results.push(false); console.log('✘', name, '\n   ', e.message.split('\n').filter(Boolean).slice(0, 6).join(' | '));
     const at = (e.stack || '').split('\n').find((l) => l.includes('web_live.test.mjs:'));
@@ -1353,6 +1357,103 @@ await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szene
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Lied-Teil: Energie je Gruppe und für eine Auswahl, Kanäle aus „Kanäle …“ für eine Auswahl – in der Teil-Szene, Zusammenfassung, ↺', async () => {
+  const made = { base: null };
+  const title = 'Teil-Kanäle-Test';
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    const env = await page.evaluate(async () => {
+      const api = window.ldc.api, show = window.ldc.st.show;
+      const rgb = show.fixtures.filter((f) => Number.isInteger(f.qlcId) && f.channels.some((c) => c.role === 'blue') && f.channels.some((c) => c.role === 'red'));
+      for (const g of await api.call('group.list')) {
+        const b = rgb.find((f) => g.fixtures.includes(f.qlcId)), a = rgb.find((f) => !g.fixtures.includes(f.qlcId));
+        if (!a || !b) continue;
+        const info = (f) => { const r = (x) => f.channels.findIndex((c) => c.role === x); return { id: f.id, q: f.qlcId, lvl: r('dimmer') >= 0 ? r('dimmer') : r('red'), red: r('red'), blue: r('blue') }; };
+        return { g: g.id, a: info(a), b: info(b) };
+      }
+      return null;
+    });
+    assert.ok(env, 'Gruppe und Farb-Lampen für den Test');
+    const vals = [env.a, env.b].flatMap((x) => [...new Set([x.lvl, x.red])].map((ch) => ({ fixture: x.q, channel: ch, value: 200 })));
+    made.base = (await page.evaluate((v) => window.ldc.api.call('scene.create', { name: 'Teil-Kanäle-Basis', values: v, autoLayouts: false }), vals)).id;
+    await page.evaluate(async (t, base) => {
+      const api = window.ldc.api, songs = (await api.call('project.extra.get', { key: 'songs' })).value || [];
+      songs.push({ id: 'kX', title: t, folder: '', base, chaser: null, order: ['c'], parts: [{ id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null }] });
+      await api.call('project.extra.set', { key: 'songs', value: songs });
+    }, title, made.base);
+    await subnav('songs');
+    await page.waitForSelector('#setupSongs [data-song="kX"]', { timeout: T(5000) });
+    await clickNow('#setupSongs [data-song="kX"]');
+    await page.waitForSelector('#setupSongs [data-egroup]', { timeout: T(5000) });
+    const part = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => r.value.find((x) => x.id === 'kX').parts[0]));
+    const sceneVal = (q, ch) => page.evaluate(async (qq, cc) => {
+      const p = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value.find((x) => x.id === 'kX').parts[0];
+      if (p.scene === null) return null;
+      return (await window.ldc.api.call('scene.get', { id: p.scene })).values.find((v) => v.fixture === qq && v.channel === cc)?.value ?? null;
+    }, q, ch);
+    // Energie für Gruppe G: −30 % nur für Lampe B
+    await page.select('#setupSongs [data-egroup]', String(env.g));
+    await page.waitForSelector('#setupSongs [data-ei="0"]', { timeout: T(3000) });
+    await page.waitForFunction(async (q, ch) => {
+      const p = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value.find((x) => x.id === 'kX').parts[0];
+      return p.scene !== null && (await window.ldc.api.call('scene.get', { id: p.scene })).values.find((v) => v.fixture === q && v.channel === ch)?.value === 140;
+    }, { timeout: T(8000), polling: 300 }, env.b.q, env.b.lvl);
+    assert.strictEqual(await sceneVal(env.a.q, env.a.lvl), 200, 'Lampe A (nicht in der Gruppe) wie Basis');
+    // eine Stufe heller → −20 %
+    await clickNow('#setupSongs [data-ei="0"] [data-een="1"]');
+    await page.waitForFunction(() => /−20 %/.test(document.querySelector('#setupSongs [data-psum]').textContent), { timeout: T(3000) });
+    // Kanäle für eine Auswahl (Lampe A): Blau 50
+    await clickNow('#setupSongs [data-pick]');
+    await page.waitForFunction(() => !document.querySelector('#lsBar').hidden && !document.querySelector('#lsChans').hidden, { timeout: T(3000) });
+    await page.evaluate((id) => window.ldc.lampSelect.set([id]), env.a.id);
+    await page.waitForFunction(() => !document.querySelector('#lsChans').disabled, { timeout: T(2000) });
+    await clickNow('#lsChans');
+    await page.waitForSelector('#lsChanPanel:not([hidden]) [data-lsrole="blue"]', { timeout: T(3000) });
+    await setVal('#lsChanPanel [data-lsrole="blue"]', '50');
+    await page.waitForFunction(async (q, ch) => {
+      const p = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value.find((x) => x.id === 'kX').parts[0];
+      return p.scene !== null && (await window.ldc.api.call('scene.get', { id: p.scene })).values.find((v) => v.fixture === q && v.channel === ch)?.value === 50;
+    }, { timeout: T(8000), polling: 300 }, env.a.q, env.a.blue);
+    let p = await part();
+    assert.deepStrictEqual(p.changes.chans, [{ fixtures: [env.a.q], role: 'blue', value: 50 }], 'Kanal je Kanalart gemerkt');
+    await page.waitForSelector('#setupSongs [data-hi="0"] [data-hval]', { timeout: T(3000) });
+    assert.match(await page.$eval('#setupSongs [data-psum]', (e) => e.textContent), /1 Lampe Blau 50/, 'Zusammenfassung nennt den Kanal');
+    // Regler im Feld zeigt den gemerkten Wert (Leiste neu)
+    assert.strictEqual(await page.$eval('#lsChanPanel [data-lsrole="blue"]', (e) => e.value), '50');
+    // Energie für die Auswahl
+    await clickNow('#setupSongs [data-esel]');
+    await page.waitForSelector('#setupSongs [data-ei="1"]', { timeout: T(3000) });
+    await page.waitForFunction((q) => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => {
+      const e = r.value.find((x) => x.id === 'kX').parts[0].changes.energies || [];
+      return e.length === 2 && e[1].energy === -3 && e[1].fixtures?.[0] === q;
+    }), { timeout: T(5000), polling: 300 }, env.a.q);
+    await page.waitForFunction(async (q, ch) => {
+      const p = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value.find((x) => x.id === 'kX').parts[0];
+      return p.scene !== null && (await window.ldc.api.call('scene.get', { id: p.scene })).values.find((v) => v.fixture === q && v.channel === ch)?.value === 140;
+    }, { timeout: T(8000), polling: 300 }, env.a.q, env.a.lvl);
+    assert.strictEqual(await sceneVal(env.a.q, env.a.blue), 50, 'Kanal nach der Energie: genau wie eingestellt');
+    // Basis ändern → Kanäle und Energie bleiben
+    await page.evaluate((id, q, ch) => window.ldc.api.call('scene.values.set', { id, values: [{ fixture: q, channel: ch, value: 100 }] }), made.base, env.b.q, env.b.lvl);
+    await page.waitForFunction(async (q, ch) => {
+      const p = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value.find((x) => x.id === 'kX').parts[0];
+      return (await window.ldc.api.call('scene.get', { id: p.scene })).values.find((v) => v.fixture === q && v.channel === ch)?.value === 80;
+    }, { timeout: T(8000), polling: 300 }, env.b.q, env.b.lvl);
+    assert.strictEqual(await sceneVal(env.a.q, env.a.blue), 50, 'Kanal bleibt nach Änderung der Basis');
+    // ↺ wie Basis: alles weg, Teil benutzt die Basis
+    await clickNow('#setupSongs [data-preset]');
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => { const x = r.value.find((y) => y.id === 'kX').parts[0]; return x.scene === null && !x.changes.chans && !x.changes.energies; }), { timeout: T(8000), polling: 300 });
+    assert.ok(!(await page.$('#setupSongs [data-hi]')) && !(await page.$('#setupSongs [data-ei]')), 'keine Zeilen mehr');
+  } finally {
+    await page.evaluate(async (m, t) => {
+      window.ldc.lampSelect.deactivate(); window.ldc.lampSelect.clear();
+      const api = window.ldc.api, r = await api.call('project.extra.get', { key: 'songs' });
+      await api.call('project.extra.set', { key: 'songs', value: (r.value || []).filter((x) => x.id !== 'kX') });
+      for (const f of await api.call('function.list')) if (f.name.startsWith(t) || f.name === 'Lied: ' + t || f.id === m.base) await api.call('function.delete', { id: f.id }).catch(() => {});
+    }, made, title).catch(() => {});
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click()).catch(() => {});
+  }
+});
+
 await step('Einrichten › Lieder: Lied exportieren (.ldcsong), löschen, wieder importieren – Lampe neu anlegen statt weiterbenutzen, Lied-Ablauf und Teil-Szenen stimmen', async () => {
   const file = `/tmp/ldc-lied-${process.pid}.ldcsong`;
   let fxBefore = null;
@@ -1373,7 +1474,8 @@ await step('Einrichten › Lieder: Lied exportieren (.ldcsong), löschen, wieder
         const songs = (await api.call('project.extra.get', { key: 'songs' })).value || [];
         songs.push({ id: 'eX', title: 'Export-Lied', folder: '', base: base.id, chaser: ch.id, order: ['v', 'c'], parts: [
           { id: 'v', kind: 'verse', name: 'Strophe', color: '#3b7bd8', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null },
-          { id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: { colors: [{ group: g.id, hex: '#0000ff', level: 255 }] }, fadeMs: 0, effects: [], scene: part.id, coll: null }] });
+          { id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: { colors: [{ group: g.id, hex: '#0000ff', level: 255 }],
+            energies: [{ group: g.id, energy: 0 }], chans: [{ fixtures: [a.qlcId], role: 'red', value: 180 }] }, fadeMs: 0, effects: [], scene: part.id, coll: null }] });
         await api.call('project.extra.set', { key: 'songs', value: songs });
         return { a: a.qlcId, b: b.qlcId, red, blue, g: g.id, ids: [base.id, part.id, ch.id], fx: (await api.call('fixture.list')).length };
       }
@@ -1425,6 +1527,8 @@ await step('Einrichten › Lieder: Lied exportieren (.ldcsong), löschen, wieder
     const part = await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), s.parts[1].scene);
     assert.strictEqual(part.values.find((v) => v.fixture === env.b && v.channel === env.blue)?.value, 255, 'Teil-Szene: vorhandene Lampe B blau');
     assert.strictEqual(s.parts[1].changes.colors[0].group, env.g, 'gleiche Gruppe weiterbenutzt');
+    assert.deepStrictEqual(s.parts[1].changes.energies, [{ group: env.g, energy: 0 }], 'Energie je Gruppe übernommen');
+    assert.deepStrictEqual(s.parts[1].changes.chans, [{ fixtures: [newA], role: 'red', value: 180 }], 'Kanäle zeigen auf die neue Lampe');
   } finally {
     await page.evaluate(() => document.querySelector('#dlgSongImport')?.open && document.querySelector('#dlgSongImport').close()).catch(() => {});
     await page.evaluate(async (keep) => {

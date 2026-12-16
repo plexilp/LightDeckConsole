@@ -166,5 +166,14 @@
  "Wird angelegt: {list}": "Wordt aangemaakt: {list}",
  "{n} Funktionen": "{n} functies",
  "{n} neue Lampen": "{n} nieuwe armaturen",
- "📂 andere Datei …": "📂 ander bestand …"
+ "📂 andere Datei …": "📂 ander bestand …",
+ "Energie entfernen": "Energie verwijderen",
+ "Energie für Auswahl": "Energie voor selectie",
+ "Energie für Gruppe": "Energie voor groep",
+ "Energie für Gruppe …": "Energie voor groep …",
+ "Energie nur für die im Raumbild gewählten Lampen": "Energie alleen voor de in de ruimteweergave gekozen lampen",
+ "Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.": "Tik eerst lampen aan in de ruimteweergave, dan „＋ Energie voor selectie”.",
+ "Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.": "Kies lampen in de ruimteweergave (🎯), dan „🎚 Kanalen …” in de balk – bijv. strobe of wit alleen voor deze lampen.",
+ "{name} dunkler": "{name} donkerder",
+ "{name} heller": "{name} helderder"
 }

@@ -308,6 +308,9 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   Refrain, Bridge …) bauen auf der Basis auf: „wie Basis“ oder Änderungen – **Energie** dunkler/heller in Stufen von 10 %, **Farbe** für eine
   Gruppe oder für Lampen, die man im Raumbild antippt (🎯), **Effekte** (RGB-Muster, Bewegung, Lauflicht) und die Überblendzeit.
   Die Kachel zeigt, was sich ändert („−50 % · Bühne blau“), ↺ setzt den Teil auf die Basis zurück, ▶ Probieren spielt ihn.
+  **Energie für Gruppe …** bzw. **＋ Energie für Auswahl** macht nur diese Lampen heller/dunkler („Bühne −30 %“), **Kanäle**: Lampen im Raumbild
+  wählen und in der Leiste „🎚 Kanäle …“ einstellen (z. B. Strobe oder Weiß nur für diese Lampen) – gemerkt wird die Kanalart, so passt es auch
+  nach einer neuen Basis oder auf einem anderen Gerät.
   **Reihenfolge**: Teile antippen, um sie anzuhängen (Wiederholungen erlaubt), verschieben per Ziehen (PC) oder antippen und ◀ ▶.
   Daraus entstehen in QLC+ echte Szenen „Lied › Teil“ (mit Effekten eine Kollektion „Lied › Teil ✦“) und ein Ablauf „Lied: Titel“
   (ein Schritt je Teil, wartet auf „Weiter“). Ändert man die Basis, rechnet LightDeck die Teile neu – ihre eigenen Änderungen bleiben.

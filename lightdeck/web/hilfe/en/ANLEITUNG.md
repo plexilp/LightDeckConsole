@@ -311,6 +311,9 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   bridge …) build on the base: “like base” or changes – **energy** darker/brighter in steps of 10 %, **colour** for a group or for
   fixtures you tap in the room view (🎯), **effects** (RGB matrix, movement, chaser) and the fade time.
   The tile shows what changes (“−50 % · Stage blue”), ↺ resets the part to the base, ▶ Try plays it.
+  **Energy for group …** or **＋ Energy for selection** makes only these fixtures brighter/darker (“Stage −30 %”). **Channels**: select fixtures in
+  the room view and set them in the bar under “🎚 Channels …” (e.g. strobe or white only for these fixtures) – the channel type is stored, so it still
+  fits after a new base or on another device.
   **Order**: tap parts to append them (repeats allowed), move by dragging (PC) or tap and ◀ ▶.
   This creates real scenes “Song › Part” in QLC+ (with effects a collection “Song › Part ✦”) and a cue list “Song: title”
   (one step per part, waits for “Next”). When the base changes, LightDeck recalculates the parts – their own changes stay.

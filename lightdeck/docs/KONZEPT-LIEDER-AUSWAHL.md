@@ -178,3 +178,9 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
   in Reihen, Lied-Liste daneben. Ohne laufenden Gottesdienst zeigt die Liste die Bibliothek.
   Offen: angehaltener Ablauf (Pause) wird beim Springen nicht fortgesetzt; ein Lied, das zweimal im Gottesdienst vorkommt, springt zum Vorkommen
   ab dem aktuellen Schritt.
+- **Nachgezogen (2026-12-16):**
+  - **Lied-Teil mehr als Farbe/Helligkeit:** `changes.energies: [{ group | fixtures, energy }]` („Energie für Gruppe …“, „＋ Energie für Auswahl“,
+    Faktor je Lampe = alle × Gruppe/Auswahl) und `changes.chans: [{ group | fixtures, role, value }]` aus „🎚 Kanäle …“ der Auswahl-Leiste
+    (Regler je Zeile, ✕). Gemerkt wird die **Kanalart** (role), nicht die Kanalnummer – passt nach Modus-Wechsel, neuer Basis und Export/Import
+    (`songtransfer.js` schreibt nur Lampen-/Gruppen-IDs um). Entspricht die Auswahl genau einer Gruppe, wird die Gruppe gemerkt.
+    Reihenfolge der Berechnung: Basis → Farben → Energie → Kanäle (Kanäle also genau wie eingestellt). Alte Lieder ohne die Felder bleiben gültig.

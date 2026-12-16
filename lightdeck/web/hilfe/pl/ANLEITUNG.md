@@ -308,6 +308,9 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   refren, bridge …) bazują na niej: „jak baza” albo zmiany – **energia** ciemniej/jaśniej w krokach po 10 %, **kolor** dla grupy lub dla
   lamp dotkniętych w widoku sali (🎯), **efekty** (matryca RGB, ruch, światło biegnące) i czas przenikania.
   Kafelek pokazuje, co się zmienia („−50 % · Scena niebieski”), ↺ przywraca bazę, ▶ Wypróbuj odtwarza część.
+  **Energia dla grupy …** lub **＋ Energia dla zaznaczenia** rozjaśnia/przyciemnia tylko te lampy („Scena −30 %”). **Kanały**: wybierz lampy w widoku
+  sali i ustaw je na pasku w „🎚 Kanały …” (np. stroboskop lub biel tylko dla nich) – zapisywany jest typ kanału, więc pasuje to także po zmianie bazy
+  lub na innym urządzeniu.
   **Kolejność**: dotknij części, aby je dodać (powtórzenia dozwolone), przesuwaj przeciągając (PC) lub dotykając i ◀ ▶.
   W QLC+ powstają prawdziwe sceny „Pieśń › Część” (z efektami kolekcja „Pieśń › Część ✦”) oraz przebieg „Pieśń: tytuł”
   (jeden krok na część, czeka na „Dalej”). Gdy baza się zmieni, LightDeck przelicza części – ich własne zmiany zostają.

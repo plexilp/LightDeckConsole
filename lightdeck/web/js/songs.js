@@ -3,7 +3,11 @@
 //
 // Daten (Projekt, Schlüssel "songs"): [{ id, title, folder, base, chaser, parts: [{ id, kind, name, color, changes, fadeMs,
 //   effects: [Funktions-IDs], scene, coll }], order: [Teil-IDs, Wiederholungen erlaubt] }]
-//   changes = { energy: Stufen (±10 % je Stufe), colors: [{ group | fixtures: [QLC-IDs], hex, level }] }
+//   changes = { energy: Stufen (±10 % je Stufe, alle Lampen), energies: [{ group | fixtures: [QLC-IDs], energy: Stufen }],
+//     colors: [{ group | fixtures: [QLC-IDs], hex, level }], chans: [{ group | fixtures: [QLC-IDs], role: Kanalart, value: 0–255 }] }
+//   „energies“ und „chans“ (Energie bzw. Kanäle je Gruppe/Auswahl) sind optional – ältere Lieder haben sie nicht. Kanäle werden über die
+//   Kanalart (role, z. B. strobe, white) gemerkt, nicht über die Kanalnummer: so passen sie auch nach einem Modus-Wechsel der Lampe,
+//   nach Änderungen der Basis und nach Export/Import (dort werden nur Lampen- und Gruppen-IDs umgeschrieben).
 // Abbildung auf QLC+ (alles läuft in QLC+, auch ohne Browser): je Teil mit Änderungen eine echte Szene „<Lied> › <Teil>“ =
 // Werte der Basis-Szene mit den Änderungen (berechnet, damit ein Teil auch dunkler sein kann – eine HTP-Kollektion könnte das
 // nicht); mit Effekten eine Kollektion „<Lied> › <Teil> ✦“ = Teil-Szene + Effekte. Das Lied ist ein Ablauf „Lied: <Titel>“ mit
@@ -12,6 +16,7 @@
 // API: project.extra.get/set, function.list/rename/delete/path.set/start/stop, scene.get/create/values.set, collection.create/update,
 // chaser.create/steps.set, group.list, fixture.list. Weitergeben (Export/Import als .ldcsong): songtransfer.js.
 import { colorValues } from '../sim/functions.js';
+import { ROLE_LABELS } from '../sim/fixtures.js';
 import { listTools, byFolder, optionsByFolder } from './listsort.js';
 import { t, tn } from './i18n.js';
 import { exportSongs, mountSongImport } from './songtransfer.js';
@@ -46,10 +51,12 @@ export function colorName(hex) {
 }
 
 /** hat der Teil Änderungen gegenüber der Basis? */
-export const hasChanges = (p) => !!(p.changes?.energy || p.changes?.colors?.length);
+export const hasChanges = (p) => !!(p.changes?.energy || p.changes?.colors?.length || p.changes?.energies?.some((e) => Number(e.energy)) || p.changes?.chans?.length);
+/** Lampen (QLC-IDs) eines Ziels { group } bzw. { fixtures } */
+const targetIds = (c, groups) => (c.group !== undefined && c.group !== null ? (groups.find((g) => g.id === c.group)?.fixtures || []) : (c.fixtures || []));
 
 /**
- * Werte einer Teil-Szene berechnen: Basis-Werte + Farben (je Gruppe/Auswahl) + Energie.
+ * Werte einer Teil-Szene berechnen: Basis-Werte + Farben (je Gruppe/Auswahl) + Energie (alle und je Gruppe/Auswahl) + Kanäle.
  * @param {{fixture, channel, value}[]} baseValues  Werte der Basis-Szene
  * @param {object} changes  part.changes
  * @param {{fixtures: {id, channels}[], groups: {id, fixtures}[], simFx: (qid) => object}} env
@@ -60,8 +67,7 @@ export function computePart(baseValues, changes, env) {
   for (const v of baseValues) if (v.value !== null && v.value !== undefined) vals.set(v.fixture + ':' + v.channel, v.value);
   const byFx = (qid) => { const m = new Map(); for (const [k, v] of vals) { const [f, c] = k.split(':').map(Number); if (f === qid) m.set(c, v); } return m; };
   for (const c of changes?.colors || []) {
-    const ids = c.group !== undefined && c.group !== null ? (env.groups.find((g) => g.id === c.group)?.fixtures || []) : (c.fixtures || []);
-    for (const qid of ids) {
+    for (const qid of targetIds(c, env.groups)) {
       const sf = env.simFx(qid), fx = env.fixtures.find((f) => f.id === qid);
       if (!sf || !fx) continue;
       const have = byFx(qid);
@@ -76,18 +82,33 @@ export function computePart(baseValues, changes, env) {
       colorValues(sf, c.hex || '#ffffff', level).forEach((v, ch) => { if (v !== null && v !== undefined && ch < fx.channels) vals.set(qid + ':' + ch, v); });
     }
   }
-  const e = Number(changes?.energy) || 0;
-  if (e) {
-    const k = Math.max(0, 1 + (e * ENERGY_STEP) / 100);
-    const seen = new Set([...vals.keys()].map((key) => Number(key.split(':')[0])));
-    for (const qid of seen) {
-      const sf = env.simFx(qid); if (!sf) continue;
-      const dim = sf.channels.some((x) => x.role === 'dimmer');
-      sf.channels.forEach((x, ch) => {
-        if (dim ? x.role !== 'dimmer' : !SCALE_ROLES.includes(x.role)) return;
-        const key = qid + ':' + ch;
-        if (vals.has(key)) vals.set(key, Math.max(0, Math.min(255, Math.round(vals.get(key) * k))));
-      });
+  // Energie: Faktor je Lampe = alle × Gruppe/Auswahl (mehrere Einträge für dieselbe Lampe multiplizieren sich)
+  const factor = (steps) => Math.max(0, 1 + ((Number(steps) || 0) * ENERGY_STEP) / 100);
+  const seen = new Set([...vals.keys()].map((key) => Number(key.split(':')[0])));
+  const kOf = new Map();
+  if (Number(changes?.energy)) for (const qid of seen) kOf.set(qid, factor(changes.energy));
+  for (const en of changes?.energies || []) {
+    if (!Number(en.energy)) continue;
+    for (const qid of targetIds(en, env.groups)) if (seen.has(qid)) kOf.set(qid, (kOf.get(qid) ?? 1) * factor(en.energy));
+  }
+  for (const [qid, k] of kOf) {
+    if (k === 1) continue;
+    const sf = env.simFx(qid); if (!sf) continue;
+    const dim = sf.channels.some((x) => x.role === 'dimmer');
+    sf.channels.forEach((x, ch) => {
+      if (dim ? x.role !== 'dimmer' : !SCALE_ROLES.includes(x.role)) return;
+      const key = qid + ':' + ch;
+      if (vals.has(key)) vals.set(key, Math.max(0, Math.min(255, Math.round(vals.get(key) * k))));
+    });
+  }
+  // Kanäle (Feld „Kanäle …“ der Auswahl-Leiste): genaue Werte je Kanalart, nach der Energie (so, wie eingestellt)
+  for (const c of changes?.chans || []) {
+    const v = Math.max(0, Math.min(255, Math.round(Number(c.value) || 0)));
+    for (const qid of targetIds(c, env.groups)) {
+      const sf = env.simFx(qid), fx = env.fixtures.find((f) => f.id === qid);
+      if (!sf || !fx || !sf.channels.some((x) => x.role === c.role)) continue;
+      if (![...vals.keys()].some((k) => k.startsWith(qid + ':'))) for (let ch = 0; ch < fx.channels; ch++) vals.set(qid + ':' + ch, 0);
+      sf.channels.forEach((x, ch) => { if (x.role === c.role && ch < fx.channels) vals.set(qid + ':' + ch, v); });
     }
   }
   return vals;
@@ -252,12 +273,15 @@ export function mountSongs(ctx, openEditor) {
   // ---------------------------------------------------------------- Editor
   const kindOpts = (sel) => Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${k === sel ? 'selected' : ''}>${v.label}</option>`).join('');
   const targetName = (c) => (c.group !== undefined && c.group !== null ? (groups.find((g) => g.id === c.group)?.name || t('(fehlt)')) : tn((c.fixtures || []).length, '1 Lampe', '{n} Lampen'));
-  /** Zusammenfassung der Änderungen gegenüber der Basis („+30 % · Bühne blau · Farbwelle“) */
+  const fmtE = (e) => (e ? `${e > 0 ? '+' : '−'}${Math.abs(e) * ENERGY_STEP} %` : '±0');
+  /** Zusammenfassung der Änderungen gegenüber der Basis („+30 % · Bühne blau · Bühne −30 % · 3 Lampen Strobe 200 · Farbwelle“) */
   function summary(p) {
     const out = [];
     const e = Number(p.changes?.energy) || 0;
-    if (e) out.push(`${e > 0 ? '+' : '−'}${Math.abs(e) * ENERGY_STEP} %`);
+    if (e) out.push(fmtE(e));
     for (const c of p.changes?.colors || []) out.push(`${targetName(c)} ${colorName(c.hex)}`);
+    for (const c of p.changes?.energies || []) if (Number(c.energy)) out.push(`${targetName(c)} ${fmtE(Number(c.energy))}`);
+    for (const c of p.changes?.chans || []) out.push(`${targetName(c)} ${ROLE_LABELS[c.role] || c.role} ${c.value}`);
     for (const id of p.effects || []) if (fnName(id)) out.push(fnName(id));
     return out.length ? out.join(' · ') : t('wie Basis');
   }
@@ -330,14 +354,25 @@ export function mountSongs(ctx, openEditor) {
       <div class="row sgsumrow"><span class="sgsum" data-psum>${esc(summary(p))}</span><span class="grow"></span>
         <button type="button" data-preset ${hasChanges(p) || p.effects.length ? '' : 'disabled'} title="${t('Alle Änderungen dieses Teils verwerfen')}">↺ ${t('wie Basis')}</button></div>
       <div class="row sgenergy"><b>${t('Energie')}</b><button type="button" data-en="-1" aria-label="${t('dunkler')}">− ${t('dunkler')}</button>
-        <span class="sgev" data-ev>${e ? `${e > 0 ? '+' : '−'}${Math.abs(e) * ENERGY_STEP} %` : '±0'}</span>
+        <span class="sgev" data-ev>${fmtE(e)}</span>
         <button type="button" data-en="1" aria-label="${t('heller')}">＋ ${t('heller')}</button></div>
+      ${(p.changes.energies || []).map((c, i) => `<div class="row sgerow" data-ei="${i}"><span class="grow" translate="no">${esc(targetName(c))}</span>
+        <button type="button" data-een="-1" aria-label="${t('{name} dunkler', { name: esc(targetName(c)) })}">−</button><span class="sgev">${fmtE(Number(c.energy) || 0)}</span>
+        <button type="button" data-een="1" aria-label="${t('{name} heller', { name: esc(targetName(c)) })}">＋</button>
+        <button type="button" data-erm aria-label="${t('Energie entfernen')}">✕</button></div>`).join('')}
+      <div class="row"><select data-egroup aria-label="${t('Energie für Gruppe')}"><option value="">＋ ${t('Energie für Gruppe …')}</option>${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>
+        <button type="button" data-esel title="${t('Energie nur für die im Raumbild gewählten Lampen')}">＋ ${t('Energie für Auswahl')}</button></div>
       <div class="sgcolors"><b>${t('Farbe')}</b>
         ${(p.changes.colors || []).map((c, i) => `<div class="row sgcrow" data-ci="${i}"><span class="grow" translate="no">${esc(targetName(c))}</span>
           <input type="color" data-pop data-ccol value="${esc(c.hex || '#ffffff')}" aria-label="${t('Farbe für {name}', { name: esc(targetName(c)) })}">
           <button type="button" data-crm aria-label="${t('Farbe entfernen')}">✕</button></div>`).join('')}
         <div class="row"><select data-cgroup aria-label="${t('Farbe für Gruppe')}"><option value="">＋ ${t('Farbe für Gruppe …')}</option>${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>
           <button type="button" data-pick class="${pick ? 'on' : ''}" aria-pressed="${pick}" title="${t('Lampen im Raumbild antippen und unten über die Leiste färben')}">🎯 ${t('Lampen im Raumbild')}</button></div></div>
+      <div class="sgcolors sgchans"><b>${t('Kanäle')}</b>
+        ${(p.changes.chans || []).map((c, i) => `<div class="row sgcrow" data-hi="${i}"><span class="grow" translate="no">${esc(targetName(c))} · ${esc(ROLE_LABELS[c.role] || c.role)}</span>
+          <input type="range" min="0" max="255" value="${Number(c.value) || 0}" data-hval aria-label="${esc(targetName(c))} · ${esc(ROLE_LABELS[c.role] || c.role)}"><b class="sgev">${Number(c.value) || 0}</b>
+          <button type="button" data-hrm aria-label="${t('Kanal entfernen')}">✕</button></div>`).join('')}
+        <p class="muted small">${t('Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.')}</p></div>
       <div class="sgfx"><b>${t('Effekte')}</b>
         ${(p.effects || []).map((id) => `<span class="sgchip" translate="no">${esc(fnName(id) || t('(gelöscht)'))}<button type="button" data-fxrm="${id}" aria-label="${t('Effekt entfernen')}">✕</button></span>`).join('')}
         <select data-fxadd aria-label="${t('Effekt dazu')}"><option value="">＋ ${t('Effekt dazu …')}</option>${effectFns.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
@@ -366,6 +401,8 @@ export function mountSongs(ctx, openEditor) {
   const selQids = () => [...(lsel?.ids || [])].map((id) => st.show?.fixtures?.find((f) => f.id === id)?.qlcId).filter(Number.isInteger);
   const sameSet = (a, b) => a.length === b.length && [...a].sort().join() === [...b].sort().join();
   const curPart = () => cur?.parts.find((x) => x.id === selPart);
+  /** Ziel für die gewählten Lampen: genau eine Gruppe → die Gruppe (folgt späteren Änderungen der Gruppe), sonst die Lampen */
+  const targetFor = (qids) => { const g = groups.find((x) => sameSet(x.fixtures || [], qids)); return g ? { group: g.id } : { fixtures: [...qids] }; };
   const pickConsumer = {
     visible: () => pick && !!curPart() && !box.hidden && !$('#areaSetup').hidden,
     onChange() {},
@@ -375,8 +412,23 @@ export function mountSongs(ctx, openEditor) {
       const c = curPart()?.changes.colors?.find((x) => x.fixtures && sameSet(x.fixtures, qids));
       return c ? { hex: c.hex, level: c.level ?? 255 } : {};
     },
+    /** „Kanäle …“: Werte dieses Teils für genau diese Lampen */
+    chanValues(ids) {
+      const qids = [...ids].map((id) => st.show?.fixtures?.find((f) => f.id === id)?.qlcId).filter(Number.isInteger), out = {};
+      for (const c of curPart()?.changes.chans || []) if (sameSet(targetIds(c, groups), qids)) out[c.role] = c.value;
+      return out;
+    },
     apply(o) {
       const p = curPart(); const qids = selQids(); if (!p || !qids.length || o.kind === 'palette') return;
+      if (o.kind === 'chan') {
+        p.changes.chans ||= [];
+        const c = p.changes.chans.find((x) => x.role === o.role && sameSet(targetIds(x, groups), qids));
+        if (c) c.value = o.value; else p.changes.chans.push({ ...targetFor(qids), role: o.role, value: o.value });
+        const sum = q('psum'); if (sum) sum.textContent = summary(p);
+        commit();
+        clearTimeout(pickRender); pickRender = setTimeout(() => { if (!document.querySelector('.colorpop:not([hidden])')) renderPart(); }, 900);
+        return;
+      }
       p.changes.colors ||= [];
       let c = p.changes.colors.find((x) => x.fixtures && sameSet(x.fixtures, qids));
       if (!c) { c = { fixtures: qids, hex: o.hex || '#ffffff' }; p.changes.colors.push(c); }
@@ -500,6 +552,22 @@ export function mountSongs(ctx, openEditor) {
       const p = curPart(); if (!p) return;
       if (b.dataset.en) { p.changes.energy = Math.max(-9, Math.min(10, (Number(p.changes.energy) || 0) + Number(b.dataset.en))); renderParts(); commit(); return; }
       if (b.matches('[data-preset]')) { p.changes = {}; p.effects = []; renderParts(); commit(); return; }
+      if (b.dataset.een) {
+        const c = p.changes.energies?.[Number(b.closest('[data-ei]').dataset.ei)]; if (!c) return;
+        c.energy = Math.max(-10, Math.min(10, (Number(c.energy) || 0) + Number(b.dataset.een))); renderParts(); commit(); return;
+      }
+      if (b.matches('[data-erm]')) { p.changes.energies.splice(Number(b.closest('[data-ei]').dataset.ei), 1); renderParts(); commit(); return; }
+      if (b.matches('[data-hrm]')) { p.changes.chans.splice(Number(b.closest('[data-hi]').dataset.hi), 1); renderParts(); commit(); lsel?.refresh(); return; }
+      if (b.matches('[data-esel]')) {
+        const qids = selQids();
+        if (!pick || !qids.length) {
+          if (!pick) { pick = true; renderPart(); }
+          banner(t('Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.')); setTimeout(() => banner(''), 3000); return;
+        }
+        p.changes.energies ||= [];
+        if (!p.changes.energies.some((x) => sameSet(targetIds(x, groups), qids))) p.changes.energies.push({ ...targetFor(qids), energy: -3 });
+        renderParts(); commit(); return;
+      }
       if (b.matches('[data-crm]')) { p.changes.colors.splice(Number(b.closest('[data-ci]').dataset.ci), 1); renderParts(); commit(); return; }
       if (b.dataset.fxrm) { p.effects = p.effects.filter((id) => id !== Number(b.dataset.fxrm)); renderParts(); commit(); return; }
       if (b.matches('[data-pick]')) { pick = !pick; renderPart(); return; }
@@ -550,12 +618,26 @@ export function mountSongs(ctx, openEditor) {
         if (!p.changes.colors.some((c) => c.group === gid)) p.changes.colors.push({ group: gid, hex: '#0040ff' });
         renderParts(); commit(); return;
       }
+      if (el.matches('[data-egroup]')) {
+        if (el.value === '') return;
+        const gid = Number(el.value);
+        p.changes.energies ||= [];
+        if (!p.changes.energies.some((c) => c.group === gid)) p.changes.energies.push({ group: gid, energy: -3 });
+        renderParts(); commit(); return;
+      }
+      if (el.matches('[data-hval]')) { renderParts(); lsel?.refresh(); return; }   // Wert kam schon über input
       if (el.matches('[data-fxadd]')) { if (el.value === '') return; p.effects.push(Number(el.value)); renderParts(); commit(); return; }
       if (el.matches('[data-pfade]')) { p.fadeMs = Math.round(Math.max(0, Math.min(60, Number(el.value) || 0)) * 1000); commit(); return; }
     } catch (err) { banner(err.message, 'bad'); }
   });
   box.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.matches('[data-hval]')) {
+      const p = curPart(); const c = p?.changes.chans?.[Number(el.closest('[data-hi]').dataset.hi)]; if (!c) return;
+      c.value = Number(el.value); el.nextElementSibling.textContent = el.value;
+      const sum = q('psum'); if (sum) sum.textContent = summary(p);
+      commit(); return;
+    }
     if (!el.matches('[data-ccol]')) return;
     const p = curPart(); const c = p?.changes.colors?.[Number(el.closest('[data-ci]').dataset.ci)]; if (!c) return;
     c.hex = el.value;

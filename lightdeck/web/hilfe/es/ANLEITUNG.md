@@ -309,6 +309,9 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   estribillo, puente …) se basan en ella: «como la base» o cambios – **energía** más oscuro/más claro en pasos del 10 %, **color** para un
   grupo o para los focos que tocas en la vista de la sala (🎯), **efectos** (matriz RGB, movimiento, persecución) y el tiempo de fundido.
   El botón muestra qué cambia («−50 % · Escenario azul»), ↺ vuelve la parte a la base, ▶ Probar la reproduce.
+  **Energía para el grupo …** o **＋ Energía para la selección** solo aclara/oscurece estos focos («Escenario −30 %»). **Canales**: elegir focos en la
+  vista de la sala y ajustarlos en la barra en «🎚 Canales …» (p. ej. estrobo o blanco solo para ellos) – se guarda el tipo de canal, así sigue valiendo
+  tras una nueva base o en otro equipo.
   **Orden**: toca las partes para añadirlas (se permiten repeticiones), muévelas arrastrando (PC) o tocando y ◀ ▶.
   Así se crean en QLC+ escenas reales «Canción › Parte» (con efectos una colección «Canción › Parte ✦») y una secuencia «Canción: título»
   (un paso por parte, espera a «Siguiente»). Si cambia la base, LightDeck recalcula las partes; sus propios cambios se mantienen.

@@ -307,6 +307,9 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   refrein, bridge …) bouwen op de basis voort: „zoals basis” of wijzigingen – **energie** donkerder/helderder in stappen van 10 %,
   **kleur** voor een groep of voor lampen die je in het ruimtebeeld aantikt (🎯), **effecten** (RGB-matrix, beweging, looplicht) en de overvloeitijd.
   De tegel toont wat er verandert („−50 % · Podium blauw”), ↺ zet het deel terug op de basis, ▶ Proberen speelt het af.
+  **Energie voor groep …** of **＋ Energie voor selectie** maakt alleen deze lampen helderder/donkerder („Podium −30 %”). **Kanalen**: lampen in de
+  ruimteweergave kiezen en in de balk onder „🎚 Kanalen …” instellen (bijv. strobe of wit alleen voor deze lampen) – het kanaaltype wordt bewaard,
+  zo past het ook na een nieuwe basis of op een ander apparaat.
   **Volgorde**: delen aantikken om ze toe te voegen (herhalingen toegestaan), verplaatsen door slepen (pc) of aantikken en ◀ ▶.
   Zo ontstaan in QLC+ echte scènes „Lied › Deel” (met effecten een collectie „Lied › Deel ✦”) en een verloop „Lied: titel”
   (één stap per deel, wacht op „Verder”). Verander je de basis, dan rekent LightDeck de delen opnieuw uit – hun eigen wijzigingen blijven.

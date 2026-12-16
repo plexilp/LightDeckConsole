@@ -22,7 +22,7 @@ export function songRefs(list) {
     for (const id of [s.base, s.chaser]) if (isId(id)) functions.add(id);
     for (const p of s.parts || []) {
       for (const id of [p.scene, p.coll, ...(p.effects || [])]) if (isId(id)) functions.add(id);
-      for (const c of p.changes?.colors || []) {
+      for (const c of [...(p.changes?.colors || []), ...(p.changes?.energies || []), ...(p.changes?.chans || [])]) {
         if (isId(c.group)) groups.add(c.group);
         for (const id of c.fixtures || []) fixtures.add(id);
       }
@@ -41,8 +41,10 @@ export function remapSong(s, maps, title) {
     p.scene = fn(p.scene); p.coll = fn(p.coll);
     p.effects = (p.effects || []).map(fn).filter(isId);
     p.changes ||= {};
-    if (p.changes.colors) {
-      p.changes.colors = p.changes.colors.map((c) => {
+    // Ziele (Gruppe oder Lampen) von Farben, Energie und Kanälen; Kanäle zählen über die Kanalart, nicht die Kanalnummer
+    for (const k of ['colors', 'energies', 'chans']) {
+      if (!Array.isArray(p.changes[k])) continue;
+      p.changes[k] = p.changes[k].map((c) => {
         if (isId(c.group)) { const g = maps.groups.get(c.group); return isId(g) ? { ...c, group: g } : null; }
         const fx = (c.fixtures || []).map((id) => maps.fixtures.get(id)).filter(isId);
         return fx.length ? { ...c, fixtures: fx } : null;

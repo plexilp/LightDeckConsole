@@ -294,6 +294,9 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   (intro, couplet, refrain, pont …) s’appuient sur la base : « comme la base » ou des modifications – **énergie** plus sombre/plus clair par
   pas de 10 %, **couleur** pour un groupe ou pour les projecteurs touchés dans la vue de la salle (🎯), **effets** (matrice RVB, mouvement,
   chenillard) et durée du fondu. La tuile montre ce qui change (« −50 % · Scène bleu »), ↺ remet la partie sur la base, ▶ Essayer la joue.
+  **Énergie pour le groupe …** ou **＋ Énergie pour la sélection** rend seulement ces projecteurs plus clairs/sombres (« Scène −30 % »). **Canaux** :
+  choisir des projecteurs dans la vue de la salle et les régler dans la barre sous « 🎚 Canaux … » (p. ex. stroboscope ou blanc uniquement pour eux) –
+  le type de canal est mémorisé, cela reste donc valable après une nouvelle base ou sur un autre appareil.
   **Ordre** : toucher les parties pour les ajouter (répétitions permises), déplacer en glissant (PC) ou en touchant puis ◀ ▶.
   Il en résulte de vraies scènes « Chant › Partie » dans QLC+ (avec effets une collection « Chant › Partie ✦ ») et une séquence
   « Chant : titre » (un pas par partie, attend « Suivant »). Si la base change, LightDeck recalcule les parties – leurs propres modifications restent.

@@ -166,5 +166,14 @@
  "Wird angelegt: {list}": "Sera créé : {list}",
  "{n} Funktionen": "{n} fonctions",
  "{n} neue Lampen": "{n} nouveaux projecteurs",
- "📂 andere Datei …": "📂 autre fichier …"
+ "📂 andere Datei …": "📂 autre fichier …",
+ "Energie entfernen": "Supprimer l’énergie",
+ "Energie für Auswahl": "Énergie pour la sélection",
+ "Energie für Gruppe": "Énergie pour le groupe",
+ "Energie für Gruppe …": "Énergie pour le groupe …",
+ "Energie nur für die im Raumbild gewählten Lampen": "Énergie uniquement pour les projecteurs choisis dans la vue de la salle",
+ "Erst Lampen im Raumbild antippen, dann „＋ Energie für Auswahl“.": "Touchez d’abord des projecteurs dans la vue de la salle, puis « ＋ Énergie pour la sélection ».",
+ "Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.": "Choisissez des projecteurs dans la vue de la salle (🎯), puis « 🎚 Canaux … » dans la barre – p. ex. stroboscope ou blanc uniquement pour ces projecteurs.",
+ "{name} dunkler": "{name} plus sombre",
+ "{name} heller": "{name} plus clair"
 }
