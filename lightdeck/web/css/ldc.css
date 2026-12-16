@@ -905,7 +905,9 @@ body.editing #pads .pad .rsz { touch-action: none; }
   #areaSetup:not([hidden]) { display: grid; grid-template-columns: 190px minmax(0, 1fr); grid-auto-rows: min-content; column-gap: 18px; align-content: start; }
   #areaSetup > * { grid-column: 2; min-width: 0; }
   #areaSetup > #setupNav { grid-column: 1; grid-row: 1 / span 60; align-self: start; position: sticky; top: 0;
-    display: flex; flex-direction: column; flex-wrap: nowrap; gap: 14px; padding-right: 4px; }
+    display: flex; flex-direction: column; flex-wrap: nowrap; gap: 14px; padding-right: 4px;
+    /* eigene Scrollleiste: so hoch wie der sichtbare Bereich (--setupH setzt setup.js), nicht die ganze Seite scrollen */
+    max-height: var(--setupH, 70vh); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; box-sizing: border-box; padding-bottom: 8px; }
   #setupNav .navgrp { flex-direction: column; align-items: stretch; flex-wrap: nowrap; }
   #setupNav .navgrp button { text-align: left; border-radius: 10px; }
   body.area-setup .stagebox { height: 20vh; min-height: 120px; }

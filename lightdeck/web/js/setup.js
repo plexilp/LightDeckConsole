@@ -489,6 +489,12 @@ export function mountSetup(ctx) {
     if (name !== sub) window.ldcNav?.({ area: 'setup', sub: name });   // Zurück-Taste: vorheriger Unterbereich
     sub = name; localStorage.setItem(SUB_PREF, name);
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
+    { /* gewählten Eintrag in der Navigation sichtbar halten (nur die Navigation scrollt, nicht die Seite) */
+      const nav = $('#setupNav'), on = nav.querySelector('button.on');
+      if (on && nav.scrollHeight > nav.clientHeight) {
+        const top = on.getBoundingClientRect().top - nav.getBoundingClientRect().top + nav.scrollTop, bottom = top + on.offsetHeight;
+        if (top < nav.scrollTop) nav.scrollTop = top - 8; else if (bottom > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom - nav.clientHeight + 8;
+      } }
     $('#setupNavSel').value = name;
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
     $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
@@ -517,6 +523,11 @@ export function mountSetup(ctx) {
     else if (name === 'coll') coll.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); } else load();
   }
+  /* breite Bildschirme: die Navigation links scrollt für sich – so hoch wie der sichtbare Einrichten-Bereich */
+  const areaEl = $('#areaSetup');
+  const fitNav = () => { if (areaEl.clientHeight) areaEl.style.setProperty('--setupH', areaEl.clientHeight + 'px'); };
+  if (window.ResizeObserver) new ResizeObserver(fitNav).observe(areaEl);
+  addEventListener('resize', fitNav);
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
   // Handy: dieselbe Navigation als Auswahlfeld (Gruppen als optgroup)
   $('#setupNavSel').innerHTML = [...document.querySelectorAll('#setupNav .navgrp')].map((g) => `<optgroup label="${esc(g.querySelector('small').textContent)}">${
