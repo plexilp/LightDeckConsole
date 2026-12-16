@@ -191,3 +191,5 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
   - **Tablet quer / PC beim Auswählen:** ab 1100 px quer wird die Einrichten-Navigation beim Auswählen zum Auswahlfeld (wie am Handy), die Liste
     (Szenen, Lieder …) steht niedriger über dem Editor – der Editor bekommt die ganze rechte Spalte (1180×820: ~545 statt ~310 px).
     Am Handy steht der Helligkeits-Regler der Leiste jetzt in einer eigenen Zeile (mit „🎛 Fader“ wäre er sonst zu schmal).
+  - **„eigene Farbe“ sofort:** Gruppen-Karte im Szenen-Editor führt „eigene Farbe“, ↺ und „n mit eigener Farbe“ gleich nach jeder Änderung einer
+    Lampe nach (Farbe, Helligkeit, Kanal-Regler, Untergruppe, Leiste, ↺) – gleiche Regel wie beim Neuzeichnen (`refreshOwn` in `scenes.js`).

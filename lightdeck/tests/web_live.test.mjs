@@ -1010,8 +1010,19 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   await clickNow('#pkCancel');
   // Untergruppe in der Karte anders färben → ihre Lampen bekommen die Farbe, danach „eigene Farbe“, ↺ setzt zurück
   await page.$eval(`.scgcard[data-grp="${big.id}"] .scgbody`, (b) => { b.hidden = false; });
+  // eine einzelne Lampe (die letzte der Karte) umfärben: „eigene Farbe“ und ↺ sofort, Karte zählt mit; ↺ nimmt beides sofort weg
+  const lone = await page.$eval(`.scgcard[data-grp="${big.id}"]`, (c) => { const r = [...c.querySelectorAll('.scgbody > .scfx')].filter((x) => x.querySelector('.fxcolor')); return Number(r[r.length - 1].dataset.fx); });
+  assert.ok(!(await page.$(`.scgcard[data-grp="${big.id}"] .ownbadge`)), 'vorher keine eigene Farbe');
+  await page.$eval(`.scfx[data-fx="${lone}"] .fxcolor`, (c) => { c.value = '#ff00ff'; c.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.waitForFunction((id, g) => document.querySelector(`.scfx[data-fx="${id}"] .ownbadge`) && document.querySelector(`.scfx[data-fx="${id}"] .likegrp`)
+    && /1 mit eigener Farbe/.test(document.querySelector(`.scgcard[data-grp="${g}"] .scgtoggle small`).textContent), { timeout: T(2000) }, lone, big.id);
+  assert.strictEqual(await page.$$eval(`.scgcard[data-grp="${big.id}"] .ownbadge`, (l) => l.length), 1, 'nur diese Lampe');
+  await clickNow(`.scfx[data-fx="${lone}"] .likegrp`);
+  await page.waitForFunction((id, g) => !document.querySelector(`.scfx[data-fx="${id}"] .ownbadge`) && !/eigener Farbe/.test(document.querySelector(`.scgcard[data-grp="${g}"] .scgtoggle small`).textContent), { timeout: T(2000) }, lone, big.id);
   await page.$eval(`.scgcard[data-grp="${big.id}"] .subcolor[data-sub="${sub.id}"]`, (c) => { c.value = '#00ff00'; c.dispatchEvent(new Event('input', { bubbles: true })); });
   assert.ok(await page.evaluate((ids) => ids.every((id) => document.querySelector(`.scfx[data-fx="${id}"] .fxcolor`)?.value === '#00ff00'), sub.fixtures), 'Untergruppe gefärbt');
+  await page.waitForFunction((g) => document.querySelector(`.scgcard[data-grp="${g}"] .likegrp`) && /mit eigener Farbe/.test(document.querySelector(`.scgcard[data-grp="${g}"] .scgtoggle small`).textContent),
+    { timeout: T(2000) }, big.id);   // „eigene Farbe“ und ↺ sofort, ohne Neuzeichnen
   await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);   // neu zeichnen
   await page.waitForFunction((g) => document.querySelector(`.scgcard[data-grp="${g}"] .likegrp`), { timeout: T(5000) }, big.id);
   await page.$eval(`.scgcard[data-grp="${big.id}"] .scgbody`, (b) => { b.hidden = false; });
