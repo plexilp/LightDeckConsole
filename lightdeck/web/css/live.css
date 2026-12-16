@@ -163,6 +163,11 @@ button, select, label, a, summary, [role=button], .big, .pad, td, th, li, canvas
 input, textarea, [contenteditable], [contenteditable] *, .helpdoc, .helpdoc *, .logwrap, .logwrap *, code.sel, .selectable, .selectable * {
   -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
 input[type=range], input[type=color], input[type=checkbox], input[type=radio], input[type=button] { -webkit-user-select: none; user-select: none; }
+/* Android Chrome: auch Kinder ausdrücklich (manche Fassungen werten „auto“ unter none nicht aus), Bilder/Links nicht ziehen, kein Markier-Rahmen */
+body *:not(input):not(textarea):not([contenteditable]):not([contenteditable] *):not(.helpdoc):not(.helpdoc *):not(.logwrap):not(.logwrap *):not(code.sel):not(.selectable):not(.selectable *) {
+  -webkit-user-select: none; user-select: none; }
+img, a, svg { -webkit-user-drag: none; }
+:is(button, [role=button], .pad, li, td)::selection { background: transparent; }
 
 /* LightDeck Console – Fehlersuche im Bereich Live (livearea.js) */
 .tsbox { border: 1px solid #5a3a1a; border-radius: 12px; padding: 8px 10px; background: rgba(255,140,40,.06); }

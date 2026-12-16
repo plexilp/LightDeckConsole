@@ -1977,6 +1977,52 @@ await step('Einrichten › Lieder: nur eine Vorschau (neuer Teil beendet den vor
   }
 });
 
+await step('Android-Tablet: langes Drücken markiert keinen Text und öffnet kein Browser-Menü (Eingabefelder bleiben markierbar)', async () => {
+  const p2 = await browser.newPage();
+  try {
+    await p2.setUserAgent('Mozilla/5.0 (Linux; Android 14; SM-X710) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36');
+    await p2.setViewport({ width: 1180, height: 820, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await p2.goto(BASE + '/app/', { waitUntil: 'domcontentloaded' });
+    await p2.waitForFunction(() => window.ldc?.st && document.querySelector('#areas button[data-area="cue"]'), { timeout: T(10000) });
+    await p2.evaluate(() => {
+      const p = document.createElement('p'); p.id = 'lpText'; p.textContent = 'Langer Text zum Markieren beim langen Drücken';
+      p.style.cssText = 'position:fixed;left:20px;top:300px;font-size:28px;z-index:9999;background:#000;color:#fff';
+      const i = document.createElement('input'); i.id = 'lpInput'; i.value = 'Eingabe bleibt markierbar';
+      i.style.cssText = 'position:fixed;left:20px;top:400px;font-size:28px;z-index:9999';
+      document.body.append(p, i);
+    });
+    const cdp = await p2.createCDPSession();
+    const longPress = async (x, y) => {
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] });
+      await sleep(1200);
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    };
+    // headless Chromium markiert bei langem Drücken selbst nichts und zeigt kein Menü – geprüft wird, was die App dagegen tut:
+    // nach einer Berührung wird „contextmenu“ außerhalb von Eingaben verhindert, vorhandene Markierung beim Antippen aufgehoben
+    const lp = await p2.$eval('#lpText', (e) => { const r = e.getBoundingClientRect(); return { x: r.x + 60, y: r.y + r.height / 2 }; });
+    await longPress(lp.x, lp.y);
+    assert.strictEqual(await p2.evaluate(() => window.getSelection().toString()), '', 'kein markierter Text');
+    const ctxm = await p2.evaluate(() => ['#lpText', '#lpInput'].map((sel) => { const e = new MouseEvent('contextmenu', { bubbles: true, cancelable: true }); document.querySelector(sel).dispatchEvent(e); return e.defaultPrevented; }));
+    assert.deepStrictEqual(ctxm, [true, false], 'Browser-Menü nur außerhalb von Eingaben verhindert');
+    await p2.evaluate(() => { document.querySelector('#lpText').style.userSelect = 'text'; const r = document.createRange(); r.selectNodeContents(document.querySelector('#lpText')); window.getSelection().removeAllRanges(); window.getSelection().addRange(r); });
+    assert.ok(await p2.evaluate(() => window.getSelection().toString().length > 0));
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x: lp.x, y: lp.y }] });
+    await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] });
+    await p2.waitForFunction(() => window.getSelection().toString() === '', { timeout: T(3000) });
+    await p2.evaluate(() => { document.querySelector('#lpText').style.userSelect = ''; });
+    // Markieren per Programm/Ziehen außerhalb von Eingaben wird verhindert, in Eingaben nicht
+    const ev = await p2.evaluate(() => {
+      const fire = (el) => { const e = new Event('selectstart', { bubbles: true, cancelable: true }); el.dispatchEvent(e); return e.defaultPrevented; };
+      return { text: fire(document.querySelector('#lpText')), input: fire(document.querySelector('#lpInput')),
+        css: getComputedStyle(document.querySelector('#lpText')).userSelect, inCss: getComputedStyle(document.querySelector('#lpInput')).userSelect };
+    });
+    assert.deepStrictEqual(ev, { text: true, input: false, css: 'none', inCss: 'text' });
+    await p2.focus('#lpInput');
+    await p2.evaluate(() => document.querySelector('#lpInput').select());
+    assert.strictEqual(await p2.evaluate(() => { const i = document.querySelector('#lpInput'); return i.value.slice(i.selectionStart, i.selectionEnd); }), 'Eingabe bleibt markierbar');
+  } finally { await p2.close().catch(() => {}); }
+});
+
 await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('groups');

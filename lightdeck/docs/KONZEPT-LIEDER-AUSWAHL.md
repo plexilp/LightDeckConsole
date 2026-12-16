@@ -216,3 +216,7 @@ Jede Stufe: API-/Browser-Tests, Gerätecheck Handy/Tablet/PC, alle Sprachen (CI 
     (Hinweis). Lief die Funktion schon vorher (z. B. als Teil des laufenden Lieds), wird sie beim Beenden nicht gestoppt. Wird die Funktion von außen
     gestoppt (Live › Stopp, „Alles zurücksetzen“, anderes Gerät, der laufende Lied-Ablauf wechselt den Teil), verschwindet die Leiste.
     Live › Fehlersuche bleibt unverändert: die Vorschau endet beim Verlassen von Einrichten, auf demselben Gerät taucht sie dort also nie auf.
+  - **Android: langes Drücken** (`js/touchguard.js` + `css/live.css`): `selectstart` außerhalb von Eingaben verhindert, Browser-Kontextmenü nach
+    Berührung verhindert (Maus-Rechtsklick am PC bleibt, App-eigene Menüs bekommen das Ereignis weiter), vorhandene Markierung beim nächsten
+    Antippen aufgehoben, `user-select: none` auch ausdrücklich für alle Kinder (außer Eingaben, contenteditable, Hilfe, Protokoll, `.selectable`),
+    Bilder/Links nicht ziehbar. Headless Chromium markiert bei langem Drücken selbst nichts – der Test prüft deshalb die Abwehr (Ereignisse).

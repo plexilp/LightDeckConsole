@@ -18,6 +18,7 @@ import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
 import { mountSongView } from './songview.js';
 import { mountSongIndex } from './songindex.js';
+import { mountTouchGuard } from './touchguard.js';
 import { mountHealth } from './health.js';
 import { mountNews } from './news.js';
 import { mountLive } from './livearea.js';
@@ -1690,6 +1691,7 @@ ctx.addFader = async ({ layout, page, item }) => {
   return { layout: l.name, page: pg.name, id: it.id };
 };
 ctx.lampSelect = mountLampSelect(ctx);
+mountTouchGuard();   // Android: langes Drücken markiert nichts, kein Browser-Menü (Eingaben ausgenommen)
 mountSongIndex(api);   // welche Abläufe/Funktionen Lieder sind (🎵 in Listen)
 ctx.songView = mountSongView(ctx);   // Lied-Ansicht: Bereich „Ablauf“ und Layout-Element „Lied“
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
