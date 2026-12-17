@@ -4439,6 +4439,38 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   await page.waitForFunction((n) => window.ldc.st.show.fixtures.length === n, { timeout: T(8000) }, nFx);
 });
 
+await step('Projekte: Hinweis „wird überschrieben“ beim Namen eines anderen Projekts, „💾 Hierher speichern“ mit Rückfrage', async () => {
+  await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Unsere Kirche'), { timeout: T(5000) });
+  // zweites Projekt „Kirche Kopie“ (neu: Hinweis ohne Warnung)
+  await setVal('#pjName', 'Kirche Kopie');
+  assert.deepStrictEqual(await page.evaluate(() => [document.querySelector('#pjNameHint').hidden, document.querySelector('#pjNameHint').classList.contains('warn'), document.querySelector('#pjSaveAs').textContent]), [false, false, 'Speichern unter'], 'neuer Name');
+  await page.click('#pjSaveAs');
+  await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Kirche Kopie'), { timeout: T(5000) });
+  await page.waitForFunction(() => window.ldc.api.call('project.info').then((i) => i.name === 'Kirche Kopie'), { timeout: T(5000), polling: 300 });
+  // Name eines anderen gespeicherten Projekts → Warnung, Knopf „Überschreiben“
+  await setVal('#pjName', 'unsere kirche');
+  await page.waitForFunction(() => document.querySelector('#pjNameHint').classList.contains('warn') && !document.querySelector('#pjNameHint').hidden && document.querySelector('#pjSaveAs').textContent === 'Überschreiben', { timeout: T(3000) });
+  assert.match(await page.$eval('#pjNameHint', (e) => e.textContent), /Unsere Kirche.*überschrieben/);
+  await setVal('#pjName', 'Kirche Kopie');   // das geöffnete: „Speichern“, keine Warnung
+  assert.deepStrictEqual(await page.evaluate(() => [document.querySelector('#pjNameHint').classList.contains('warn'), document.querySelector('#pjSaveAs').textContent]), [false, 'Speichern']);
+  // „💾 Hierher speichern“ beim anderen Projekt: Rückfrage (bestätigen) → gespeichert unter „Unsere Kirche“
+  const t0 = await page.evaluate(() => window.ldc.api.call('project.files.list').then((l) => l.files.find((f) => f.name === 'Unsere Kirche').modified));
+  let asked = '';
+  const onDlg = (d) => { if (d.type() === 'confirm') asked = d.message(); };
+  page.on('dialog', onDlg);
+  dialogAnswer = {};
+  await clickRetry('#pjList button[data-saveto="Unsere Kirche"]');
+  await page.waitForFunction(() => window.ldc.api.call('project.info').then((i) => i.name === 'Unsere Kirche'), { timeout: T(5000), polling: 300 });
+  page.off('dialog', onDlg);
+  assert.match(asked, /Unsere Kirche.*überschreiben/, 'Rückfrage: ' + asked);
+  const t1 = await page.evaluate(() => window.ldc.api.call('project.files.list').then((l) => l.files.find((f) => f.name === 'Unsere Kirche').modified));
+  assert.ok(t1 !== t0, 'neu gespeichert');
+  await page.waitForFunction(() => !document.querySelector('#pjList button[data-saveto="Unsere Kirche"]') && document.querySelector('#pjList button[data-saveto="Kirche Kopie"]'), { timeout: T(5000) });
+  await page.evaluate(() => document.querySelector('#dlgProjects').close());
+});
+
 await step('Sicherung des Geräts herunterladen und wieder einspielen', async () => {
   await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
   await page.waitForSelector('#dlgProjects[open] #pjBackup');
