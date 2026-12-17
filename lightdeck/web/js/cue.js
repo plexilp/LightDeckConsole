@@ -145,7 +145,8 @@ export function mountCue(ctx) {
       const area = $('#areaCue'), big = area?.querySelector('.cuebig');
       if (!first && area && big && big.offsetParent !== null) {
         const top = big.getBoundingClientRect().top - area.getBoundingClientRect().top;
-        if (top < 0 || top > area.clientHeight * 0.5) area.scrollTo({ top: Math.max(0, area.scrollTop + top - 6), behavior: 'smooth' });
+        /* auch wenn die Kopfzeile (Liste/Lied, Auswahl, Knöpfe) noch zu sehen ist: sie darf wegscrollen, die Karten kommen ganz nach oben */
+        if (Math.abs(top - 6) > 4) area.scrollTo({ top: Math.max(0, area.scrollTop + top - 6), behavior: 'smooth' });
       } else if (first) $('#cueList li.cur')?.scrollIntoView({ block: 'nearest' });
     }
   }
