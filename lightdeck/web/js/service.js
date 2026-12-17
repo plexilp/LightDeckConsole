@@ -2,7 +2,7 @@
 // Kopplung an die Präsentation (OpenLP, ProPresenter, andere per HTTP). Neue Datei für LightDeck Console (Apache-2.0).
 // API: chaser.create, project.extra.get/set ("songMoods", "songs", "presentation"), planner.churchtools.*, presentation.*.
 // Lied-Bibliothek (Einrichten › Lieder, songs.js): ein Lied mit gleichem Titel ersetzt die „Stimmung je Lied“ durch seinen Lied-Ablauf.
-import { t, locale, tServer } from './i18n.js';
+import { t, tn, locale, tServer } from './i18n.js';
 import { fnOptions, byName } from './fnselect.js';
 
 const MOOD_TYPES = ['Scene', 'Chaser', 'Sequence', 'RGBMatrix', 'EFX', 'Collection', 'Show'];
@@ -45,8 +45,22 @@ export function parseList(text) {
     }).filter((r) => r.title);
 }
 
+/** Liedname aus einem Titel: Nummern vorne weg („1.“, „2)“, „EG 123:“, „Nr. 4 –“, „#5“, Spiegelstriche), Leerraum zusammenfassen */
+export function cleanTitle(title) {
+  let s = String(title || '').replace(/\s+/g, ' ').trim();
+  for (let i = 0; i < 3; i++) {
+    const before = s;
+    s = s.replace(/^[-*•–—]\s+/, '')
+      .replace(/^(?:EG|GL|KAA|FJ|Nr\.?|No\.?|#)\s*\d{1,4}[a-z]?\s*[.):]?\s*(?:[-–—]\s+)?/i, '')
+      .replace(/^\d{1,3}[a-z]?(?:[.)](?!\d)\s*|:(?!\d)\s*|\s+[-–—]\s+)/i, '')
+      .trim();
+    if (s === before) break;
+  }
+  return s || String(title || '').trim();
+}
+
 /**
- * @param {{api, st, $, esc, banner}} ctx
+ * @param {{api, st, $, esc, banner, songs}} ctx  ctx.songs (songs.js): Lieder anlegen, ohne den Planer zu verlassen
  */
 export function mountService(ctx) {
   const { api, esc, banner } = ctx;
@@ -91,7 +105,8 @@ Predigt</pre></details>
     <div class="row"><label>${t('Standard-Stimmung für Lieder')} <select data-def></select></label><label>${t('Übergang je Schritt (s)')} <input type="number" data-fade min="0" max="60" step="0.5" value="2" class="tiny"></label></div>
     <datalist id="plSongs"></datalist>
     <table class="fxtable plrows"><thead><tr><th>#</th><th>${t('Titel')}</th><th>${t('Art')}</th><th>${t('Stimmung')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
-    <div class="row"><button type="button" data-add>${t('＋ Lied / Punkt')}</button></div>
+    <div class="row"><button type="button" data-add>${t('＋ Lied / Punkt')}</button>
+      <button type="button" data-mkall hidden title="${t('Für alle Lied-Zeilen ohne Lied in Einrichten › Lieder ein Lied mit dem Liednamen anlegen (Strophe, Refrain, Reihenfolge; Basis = gewählte Szene) und als Stimmung nehmen')}"></button></div>
     <div class="row"><label>${t('Name des Ablaufs')} <input data-name></label><span class="grow"></span>
       <button type="button" data-asnew hidden title="${t('Den geöffneten Plan als zusätzlichen Ablauf speichern')}">${t('Als neuen Ablauf speichern')}</button>
       <button type="button" data-create class="primary">${t('✓ Ablauf erstellen')}</button></div>`;
@@ -104,6 +119,18 @@ Predigt</pre></details>
     .flatMap((p) => (p.rows || []).filter((r) => r.mood !== null && r.mood !== undefined).map((r) => ({ title: r.title, function: r.mood, plan: p.name })));
   /** Lied aus der Bibliothek zum Titel (mit vorhandenem Lied-Ablauf) */
   const libSong = (title) => { const nt = normT(title); return nt ? library.find((s) => normT(s.title) === nt && fns.some((f) => f.id === s.chaser)) : null; };
+  /** Liedname einer Zeile (Ziel in Einrichten › Lieder): selbst eingetragen, sonst der Titel ohne Nummern vorne */
+  const target = (r) => (r.song !== undefined && r.song !== null && String(r.song).trim() ? String(r.song).replace(/\s+/g, ' ').trim() : cleanTitle(r.title));
+  /** Lied der Zeile: über den Liednamen, sonst über den Titel (wie bisher) */
+  const rowSong = (r) => (r.type === 'song' ? libSong(target(r)) || libSong(r.title) : null);
+  /** Zeile, für die es noch kein Lied gibt (und kein gleichnamiges in der Bibliothek) */
+  const needsSong = (r) => r.type === 'song' && !!r.title.trim() && !!target(r) && !rowSong(r) && !library.some((x) => normT(x.title) === normT(target(r)));
+  /** neue Lieder je Liedname (gleiche Namen nur einmal), Basis = gewählte Stimmung, wenn sie eine Szene ist */
+  const newSongs = () => {
+    const m = new Map();
+    for (const r of rows) if (needsSong(r)) { const k = normT(target(r)); if (!m.has(k)) m.set(k, { title: target(r), base: fns.some((f) => f.id === r.mood && f.type === 'Scene') ? r.mood : null }); }
+    return [...m.values()];
+  };
   /** bis zu drei andere Stimmungen, die dieses Lied schon einmal hatte */
   function pastMoods(title, cur) {
     const nt = normT(title); if (!nt) return [];
@@ -119,15 +146,28 @@ Predigt</pre></details>
     for (const h of [...moods, ...history()]) { const k = normT(h.title); if (k && !titles.has(k)) titles.set(k, h.title); }
     pbox.querySelector('#plSongs').innerHTML = [...titles.values()].slice(0, 400).sort(byName).map((x) => `<option value="${esc(x)}"></option>`).join('');
   }
+  /* Lied-Zeile: Liedname (Ziel in Einrichten › Lieder) – „🎵 vorhanden“ oder „🎵＋ als Lied anlegen“; „✎ bearbeiten“ öffnet das Lied */
+  function songCell(r, i) {
+    if (r.type !== 'song' || !r.title.trim()) return '';
+    const ls = rowSong(r), known = ls || library.find((x) => normT(x.title) === normT(target(r)));
+    const field = !known || (r.song !== undefined && r.song !== null) ? `<label class="plsn small">${t('Liedname')} <input data-sn value="${esc(target(r))}" maxlength="120" translate="no"
+        aria-label="${t('Liedname {n}', { n: i + 1 })}" title="${t('So heißt das Lied in Einrichten › Lieder – z. B. ohne Nummer vorne')}"></label>` : '';
+    if (known) return `<span class="plsongrow">${field}<span class="plsong small">${ls && r.mood === ls.chaser ? `🎵 ${t('Lied mit Teilen')}` : `🎵 ${t('vorhanden')}`}</span>
+        ${ls && r.mood !== ls.chaser ? `<button type="button" data-usesong class="plmk">${t('verwenden')}</button>` : ''}
+        <button type="button" data-edsong class="plmk" title="${t('Dieses Lied in Einrichten › Lieder öffnen')}">✎ ${t('bearbeiten')}</button></span>`;
+    return `<span class="plsongrow">${field}<button type="button" data-mksong class="plmk" title="${t('Dieses Lied in Einrichten › Lieder anlegen (Strophe, Refrain, Reihenfolge) – Basis ist die gewählte Szene')}">🎵＋ ${t('als Lied anlegen')}</button></span>`;
+  }
   function renderRows() {
+    const n = newSongs().length;
+    pq('mkall').hidden = !n;
+    pq('mkall').textContent = `🎵＋ ${t('Alle neuen Lieder anlegen ({n})', { n })}`;
     pq('rows').innerHTML = rows.map((r, i) => {
       const past = pastMoods(r.title, r.mood);
       return `<tr data-i="${i}" class="${r.mood === null ? 'skip' : ''}"><td>${i + 1}</td>
       <td data-l="${t('Titel')}"><input data-t value="${esc(r.title)}" maxlength="200" list="plSongs" aria-label="${t('Titel {n}', { n: i + 1 })}"></td>
       <td data-l="${t('Art')}"><select data-ty aria-label="${t('Art {n}', { n: i + 1 })}"><option value="song" ${r.type === 'song' ? 'selected' : ''}>${t('Lied')}</option><option value="item" ${r.type !== 'song' ? 'selected' : ''}>${t('Programmpunkt')}</option></select></td>
       <td data-l="${t('Stimmung')}"><select data-m aria-label="${t('Stimmung {n}', { n: i + 1 })}">${fnOpts(r.mood, t('— kein Lichtwechsel (überspringen) —'))}</select>
-        ${libSong(r.title) && r.mood === libSong(r.title).chaser ? `<span class="plsong small">🎵 ${t('Lied mit Teilen')}</span>` : ''}
-        ${r.type === 'song' && r.title.trim() && !library.some((s) => normT(s.title) === normT(r.title)) ? `<button type="button" data-mksong class="plmk" title="${t('Dieses Lied in Einrichten › Lieder anlegen (Basis, Teile, Reihenfolge)')}">🎵＋ ${t('als Lied anlegen')}</button>` : ''}
+        ${songCell(r, i)}
         ${past.length ? `<span class="plhist">${t('früher:')} ${past.map((h) => `<button type="button" data-hist="${h.function}" title="${esc(h.plan || '')}">${esc(fns.find((f) => f.id === h.function)?.name || '')}</button>`).join('')}</span>` : ''}</td>
       <td class="mv"><button type="button" data-cap title="${t('Licht, wie es gerade ist, als neue Szene für diesen Punkt speichern (heißt wie der Titel)')}" aria-label="${r.title ? t('Licht jetzt als Szene für {name}', { name: esc(r.title) }) : t('Licht jetzt als Szene für diesen Punkt')}">📷</button><button type="button" data-mv="-1" aria-label="${t('nach oben')}">▲</button><button type="button" data-mv="1" aria-label="${t('nach unten')}">▼</button><button type="button" data-rm aria-label="${t('entfernen')}">✕</button></td></tr>`;
     }).join('') || `<tr><td colspan="5" class="muted">${t('Noch nichts – links eine Liste einfügen, „＋ Lied / Punkt“ oder aus ChurchTools holen.')}</td></tr>`;
@@ -150,14 +190,14 @@ Predigt</pre></details>
   }
   /* Lied-Abläufe („Lied: …“) nur über den genauen Titel, nicht über ähnliche Wörter (sonst bekäme jedes „… Lied“ irgendein Lied) */
   const suggest = (it) => {
-    const ls = it.type === 'song' ? libSong(it.title) : null; if (ls) return ls.chaser;
+    const ls = rowSong(it); if (ls) return ls.chaser;
     const songCh = new Set(library.map((x) => x.chaser));
     return suggestMood(it.title, it.type, moods, fns.filter((f) => !songCh.has(f.id)), pq('def').value, history());
   };
   function take(items) {
     /* Zeilen, die es schon gibt (gleicher Titel), behalten ihre gewählte Stimmung – Text bearbeiten und neu übernehmen verliert nichts */
     const before = new Map(); for (const r of rows) { const k = normT(r.title) + '|' + r.type; if (r.title.trim() && !before.has(k)) before.set(k, r); }
-    rows = items.map((it) => { const old = before.get(normT(it.title) + '|' + it.type); return old ? { ...it, mood: old.mood, auto: old.auto } : { ...it, mood: suggest(it) }; });
+    rows = items.map((it) => { const old = before.get(normT(it.title) + '|' + it.type); return old ? { ...it, mood: old.mood, auto: old.auto, song: old.song } : { ...it, mood: suggest(it) }; });
     renderRows();
   }
   /* als Text: „Lied:“/„Punkt:“ nur dort davor, wo die Art sonst falsch erkannt würde – so kommt beim Übernehmen dasselbe heraus */
@@ -166,7 +206,8 @@ Predigt</pre></details>
     return auto === want ? title : (want === 'song' ? 'Lied: ' : 'Punkt: ') + title;
   }).join('\n');
   function openFrom(p, asCopy) {
-    rows = (p.rows || []).map((r) => ({ title: r.title, type: r.type || 'song', mood: fns.some((f) => f.id === r.mood) ? r.mood : (r.mood === null ? null : suggest(r)) }));
+    rows = (p.rows || []).map((r) => ({ title: r.title, type: r.type || 'song', song: r.song && normT(r.song) !== normT(cleanTitle(r.title)) ? r.song : undefined,
+      mood: fns.some((f) => f.id === r.mood) ? r.mood : (r.mood === null ? null : suggest(r)) }));
     pq('list').value = p.text || rowsText();
     if (p.fade !== undefined) pq('fade').value = p.fade;
     openPlan = asCopy ? null : p.id;
@@ -180,7 +221,7 @@ Predigt</pre></details>
     library = await extra(api, 'songs', []);
     if (!Array.isArray(library)) library = [];
     // Lieder aus der Bibliothek: ihr Lied-Ablauf ersetzt die bisherige Stimmung (auch in schon offenen Zeilen, solange nichts Eigenes gewählt ist)
-    for (const r of rows) { const ls = r.type === 'song' && libSong(r.title); if (ls && (r.auto || r.mood === null || r.mood === undefined)) r.mood = ls.chaser; }
+    for (const r of rows) { const ls = rowSong(r); if (ls && (r.auto || r.mood === null || r.mood === undefined)) r.mood = ls.chaser; }
     if (!Array.isArray(plans)) plans = [];
     if (transient && !plans.some((p) => p.id === transient.id)) plans.push(transient);
     const keep = pq('def').value;
@@ -212,7 +253,7 @@ Predigt</pre></details>
     if (saved) {
       const lit = (saved.rows || []).filter((r) => r.mood !== null && r.mood !== undefined && String(r.title || '').trim());
       const same = lit.length === plan.rows.length && lit.every((r, i) => normT(r.title) === normT(plan.rows[i].title) && r.mood === plan.rows[i].mood);
-      if (same) plan.rows = saved.rows.map((r) => ({ title: r.title, type: r.type || 'song', mood: r.mood === undefined ? null : r.mood }));
+      if (same) plan.rows = saved.rows.map((r) => ({ title: r.title, type: r.type || 'song', song: r.song, mood: r.mood === undefined ? null : r.mood }));
       plans = plans.map((x) => (x.id === saved.id ? plan : x));
     } else { transient = plan; plans.push(plan); }
     openFrom(plan, false);
@@ -223,12 +264,15 @@ Predigt</pre></details>
   pbox.addEventListener('input', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;
     if (e.target.matches('[data-t]')) rows[Number(tr.dataset.i)].title = e.target.value;
+    if (e.target.matches('[data-sn]')) rows[Number(tr.dataset.i)].song = e.target.value;
   });
   pbox.addEventListener('change', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;
     const r = rows[Number(tr.dataset.i)];
     if (e.target.matches('[data-m]')) { r.mood = e.target.value === '' ? null : Number(e.target.value); tr.classList.toggle('skip', r.mood === null); renderRows(); }
-    if (e.target.matches('[data-ty]')) r.type = e.target.value;
+    if (e.target.matches('[data-ty]')) { r.type = e.target.value; renderRows(); }
+    /* Liedname fertig: gibt es das Lied schon, gleich nehmen */
+    if (e.target.matches('[data-sn]')) { r.song = e.target.value.replace(/\s+/g, ' ').trim() || undefined; const ls = rowSong(r); if (ls) { r.mood = ls.chaser; r.auto = false; } renderRows(); }
     // Titel fertig eingegeben (auch aus der Vorschlagsliste): Stimmung vorschlagen, solange noch keine gewählt ist
     if (e.target.matches('[data-t]')) { if (r.mood === null || r.auto) { r.mood = suggest(r); r.auto = true; } renderRows(); }
   });
@@ -238,7 +282,9 @@ Predigt</pre></details>
     if (tr) {
       const i = Number(tr.dataset.i);
       if (b.dataset.hist) { rows[i].mood = Number(b.dataset.hist); rows[i].auto = false; }
-      if (b.hasAttribute('data-mksong')) { window.dispatchEvent(new CustomEvent('ldc:song-create', { detail: rows[i].title.trim() })); return; }
+      if (b.hasAttribute('data-mksong')) { await makeSongs([rows[i]]); return; }
+      if (b.hasAttribute('data-edsong')) { window.dispatchEvent(new CustomEvent('ldc:song-create', { detail: (rowSong(rows[i]) || {}).title || target(rows[i]) })); return; }
+      if (b.hasAttribute('data-usesong')) { const ls = rowSong(rows[i]); if (ls) { rows[i].mood = ls.chaser; rows[i].auto = false; } }
       if (b.hasAttribute('data-cap')) {   // Licht jetzt als Szene für dieses Lied (Name = Titel, bei Bedarf „(2)“ …)
         const base = (rows[i].title || '').trim() || t('Punkt {n}', { n: i + 1 });
         const taken = new Set((await api.call('function.list')).map((f) => f.name));
@@ -258,6 +304,7 @@ Predigt</pre></details>
     }
     try {
       if (b.matches('[data-fromtext]')) take(parseList(pq('list').value));
+      if (b.matches('[data-mkall]')) await makeSongs(rows);
       if (b.matches('[data-totext]')) {
         pq('list').value = rowsText();
         pq('list').select();
@@ -300,6 +347,24 @@ Predigt</pre></details>
       if (b.matches('[data-asnew]')) await saveChaser(true);
     } catch (err) { banner(err.message, 'bad'); }
   });
+  /** Lieder für diese Zeilen anlegen (nur die ohne Lied), im Planer bleiben, danach den Lied-Ablauf als Stimmung nehmen */
+  async function makeSongs(list) {
+    if (!ctx.songs) return;
+    const want = new Set(list.filter(needsSong).map((r) => normT(target(r))));
+    const todo = newSongs().filter((x) => want.has(normT(x.title)));
+    if (!todo.length) return;
+    pq('mkall').disabled = true;
+    try {
+      const made = await ctx.songs.createMany(todo);
+      library = await extra(api, 'songs', []); if (!Array.isArray(library)) library = [];
+      fns = (await api.call('function.list')).filter((f) => MOOD_TYPES.includes(f.type));
+      for (const r of rows) { if (r.type !== 'song' || !want.has(normT(target(r)))) continue; const ls = rowSong(r); if (ls) { r.mood = ls.chaser; r.auto = false; } }
+      pq('def').innerHTML = fnOpts(pq('def').value === '' ? null : Number(pq('def').value), t('— keine —'));
+      renderRows(); renderPlans();
+      banner(tn(made.length, '1 Lied angelegt (Einrichten › Lieder) und zugeordnet.', '{n} Lieder angelegt (Einrichten › Lieder) und zugeordnet.')); setTimeout(() => banner(''), 3500);
+      window.dispatchEvent(new CustomEvent('ldc:planner-songs-made', { detail: made.map((x) => x.id) }));   // fertig (für Tests)
+    } finally { pq('mkall').disabled = false; }
+  }
   async function saveChaser(asNew) {
     const used = rows.filter((r) => r.mood !== null && r.title.trim());
     if (!used.length) { banner(t('Keinem Punkt ist eine Stimmung zugeordnet.'), 'bad'); return; }
@@ -316,7 +381,7 @@ Predigt</pre></details>
     } else c = await api.call('chaser.create', { name, steps });
     // Plan merken (wieder öffnen, als Vorlage, Gedächtnis für Vorschläge)
     const plan = { id: op ? op.id : 'pl' + Date.now().toString(36), name: c.name || name, chaser: c.id, date: new Date().toISOString(), fade: fadeS,
-      text: pq('list').value.slice(0, 20000), rows: rows.filter((r) => r.title.trim()).map((r) => ({ title: r.title.trim(), type: r.type, mood: r.mood })) };
+      text: pq('list').value.slice(0, 20000), rows: rows.filter((r) => r.title.trim()).map((r) => ({ title: r.title.trim(), type: r.type, mood: r.mood, ...(r.type === 'song' ? { song: target(r) } : {}) })) };
     plans = [...plans.filter((p) => p.id !== plan.id), plan].slice(-200);
     openPlan = plan.id;
     // Zuordnung Lied → Stimmung merken (für das nächste Mal und die Kopplung an die Präsentation)

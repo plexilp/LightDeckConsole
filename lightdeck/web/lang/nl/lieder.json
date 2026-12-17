@@ -11,7 +11,6 @@
  "Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen": "Het licht zoals het nu is als nieuwe scène opslaan en als basis nemen",
  "Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.": "De basisstemming van het lied. Alle delen bouwen erop voort – verander je haar, dan gaan de delen mee.",
  "Diesen Teil in QLC+ abspielen": "Dit deel in QLC+ afspelen",
- "Dieses Lied in Einrichten › Lieder anlegen (Basis, Teile, Reihenfolge)": "Dit lied aanmaken in Instellen › Liederen (basis, delen, volgorde)",
  "Effekt dazu": "Effect toevoegen",
  "Effekt dazu …": "Effect toevoegen …",
  "Effekt entfernen": "Effect verwijderen",
@@ -194,5 +193,17 @@
  "Zum Lied in der Liste": "Naar het lied in de lijst",
  "noch keine Teile": "nog geen delen",
  "nächster Teil im Lied": "volgend deel van het lied",
- "Lied-Teile": "Liedonderdelen"
+ "1 Lied angelegt (Einrichten › Lieder) und zugeordnet.": "1 lied aangemaakt (Instellen › Liederen) en toegewezen.",
+ "{n} Lieder angelegt (Einrichten › Lieder) und zugeordnet.": "{n} liederen aangemaakt (Instellen › Liederen) en toegewezen.",
+ "Alle neuen Lieder anlegen ({n})": "Alle nieuwe liederen aanmaken ({n})",
+ "Dieses Lied in Einrichten › Lieder anlegen (Strophe, Refrain, Reihenfolge) – Basis ist die gewählte Szene": "Dit lied aanmaken in Instellen › Liederen (couplet, refrein, volgorde) – basis is de gekozen scène",
+ "Dieses Lied in Einrichten › Lieder öffnen": "Dit lied openen in Instellen › Liederen",
+ "Für alle Lied-Zeilen ohne Lied in Einrichten › Lieder ein Lied mit dem Liednamen anlegen (Strophe, Refrain, Reihenfolge; Basis = gewählte Szene) und als Stimmung nehmen": "Voor elke liedregel zonder lied in Instellen › Liederen een lied met de liednaam aanmaken (couplet, refrein, volgorde; basis = gekozen scène) en als sfeer gebruiken",
+ "Lied-Teile": "Liedonderdelen",
+ "Liedname": "Liednaam",
+ "Liedname {n}": "Liednaam {n}",
+ "So heißt das Lied in Einrichten › Lieder – z. B. ohne Nummer vorne": "Zo heet het lied in Instellen › Liederen – bijv. zonder nummer vooraan",
+ "bearbeiten": "bewerken",
+ "verwenden": "gebruiken",
+ "vorhanden": "bestaat al"
 }

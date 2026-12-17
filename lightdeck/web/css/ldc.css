@@ -1770,7 +1770,12 @@ body.lampselecting .stagehome .stagebox { height: 42vh; min-height: 200px; }
 .sgadd button { border-left: 5px solid var(--c); }
 .sgpart input[data-pname] { width: 10em; }
 .plsong { display: inline-block; margin-top: 4px; color: var(--muted); }
-.plmk { margin-top: 4px; font-size: 12px; min-height: 34px; }
+.plmk { margin-top: 4px; font-size: 12px; min-height: 36px; }
+/* Planer: Liedname (Ziel in Einrichten › Lieder) unter der Stimmung */
+.plsongrow { display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: end; margin-top: 4px; min-width: 0; }
+.plsongrow .plsong { margin-top: 0; align-self: center; }
+.plsn { display: flex; flex-direction: column; gap: 2px; flex: 1 1 12em; min-width: 0; color: var(--muted); }
+.plsn input { width: 100%; min-width: 0; box-sizing: border-box; min-height: 36px; }
 
 /* Lied-Ansicht (js/songview.js): Bereich „Ablauf“ (Umschalter „Liste | Lied“) und Layout-Element „Lied“ */
 .cuehead .cuemode { margin-left: 0; }

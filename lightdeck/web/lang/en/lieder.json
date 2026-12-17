@@ -11,7 +11,6 @@
  "Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen": "Save the light as it is now as a new scene and use it as the base",
  "Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.": "The basic mood of the song. All parts build on it – change it and the parts follow.",
  "Diesen Teil in QLC+ abspielen": "Play this part in QLC+",
- "Dieses Lied in Einrichten › Lieder anlegen (Basis, Teile, Reihenfolge)": "Create this song in Setup › Songs (base, parts, order)",
  "Effekt dazu": "Add effect",
  "Effekt dazu …": "Add effect …",
  "Effekt entfernen": "Remove effect",
@@ -194,5 +193,17 @@
  "Zum Lied in der Liste": "To the song in the list",
  "noch keine Teile": "no parts yet",
  "nächster Teil im Lied": "next part of the song",
- "Lied-Teile": "Song parts"
+ "1 Lied angelegt (Einrichten › Lieder) und zugeordnet.": "1 song created (Setup › Songs) and assigned.",
+ "{n} Lieder angelegt (Einrichten › Lieder) und zugeordnet.": "{n} songs created (Setup › Songs) and assigned.",
+ "Alle neuen Lieder anlegen ({n})": "Create all new songs ({n})",
+ "Dieses Lied in Einrichten › Lieder anlegen (Strophe, Refrain, Reihenfolge) – Basis ist die gewählte Szene": "Create this song in Setup › Songs (verse, chorus, order) – the base is the chosen scene",
+ "Dieses Lied in Einrichten › Lieder öffnen": "Open this song in Setup › Songs",
+ "Für alle Lied-Zeilen ohne Lied in Einrichten › Lieder ein Lied mit dem Liednamen anlegen (Strophe, Refrain, Reihenfolge; Basis = gewählte Szene) und als Stimmung nehmen": "For every song row without a song in Setup › Songs, create a song with the song name (verse, chorus, order; base = chosen scene) and use it as the mood",
+ "Lied-Teile": "Song parts",
+ "Liedname": "Song name",
+ "Liedname {n}": "Song name {n}",
+ "So heißt das Lied in Einrichten › Lieder – z. B. ohne Nummer vorne": "The song’s name in Setup › Songs – e.g. without the leading number",
+ "bearbeiten": "edit",
+ "verwenden": "use",
+ "vorhanden": "exists"
 }

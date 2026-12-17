@@ -11,7 +11,6 @@
  "Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen": "Guardar la luz actual como nueva escena y usarla como base",
  "Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.": "El ambiente básico de la canción. Todas las partes se basan en él: si lo cambias, las partes lo siguen.",
  "Diesen Teil in QLC+ abspielen": "Reproducir esta parte en QLC+",
- "Dieses Lied in Einrichten › Lieder anlegen (Basis, Teile, Reihenfolge)": "Crear esta canción en Configurar › Canciones (base, partes, orden)",
  "Effekt dazu": "Añadir efecto",
  "Effekt dazu …": "Añadir efecto …",
  "Effekt entfernen": "Quitar efecto",
@@ -194,5 +193,17 @@
  "Zum Lied in der Liste": "Ir a la canción en la lista",
  "noch keine Teile": "aún sin partes",
  "nächster Teil im Lied": "siguiente parte de la canción",
- "Lied-Teile": "Partes de canción"
+ "1 Lied angelegt (Einrichten › Lieder) und zugeordnet.": "1 canción creada (Configurar › Canciones) y asignada.",
+ "{n} Lieder angelegt (Einrichten › Lieder) und zugeordnet.": "{n} canciones creadas (Configurar › Canciones) y asignadas.",
+ "Alle neuen Lieder anlegen ({n})": "Crear todas las canciones nuevas ({n})",
+ "Dieses Lied in Einrichten › Lieder anlegen (Strophe, Refrain, Reihenfolge) – Basis ist die gewählte Szene": "Crear esta canción en Configurar › Canciones (estrofa, estribillo, orden) – la base es la escena elegida",
+ "Dieses Lied in Einrichten › Lieder öffnen": "Abrir esta canción en Configurar › Canciones",
+ "Für alle Lied-Zeilen ohne Lied in Einrichten › Lieder ein Lied mit dem Liednamen anlegen (Strophe, Refrain, Reihenfolge; Basis = gewählte Szene) und als Stimmung nehmen": "Para cada fila de canción sin canción en Configurar › Canciones, crear una canción con ese nombre (estrofa, estribillo, orden; base = escena elegida) y usarla como ambiente",
+ "Lied-Teile": "Partes de canción",
+ "Liedname": "Nombre de la canción",
+ "Liedname {n}": "Nombre de la canción {n}",
+ "So heißt das Lied in Einrichten › Lieder – z. B. ohne Nummer vorne": "Así se llama la canción en Configurar › Canciones – p. ej. sin el número delante",
+ "bearbeiten": "editar",
+ "verwenden": "usar",
+ "vorhanden": "existe"
 }

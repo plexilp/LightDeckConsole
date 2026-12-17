@@ -11,7 +11,6 @@
  "Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen": "Zapisz bieżące światło jako nową scenę i użyj jako bazy",
  "Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.": "Podstawowy nastrój pieśni. Wszystkie części na nim bazują – gdy go zmienisz, części się dostosują.",
  "Diesen Teil in QLC+ abspielen": "Odtwórz tę część w QLC+",
- "Dieses Lied in Einrichten › Lieder anlegen (Basis, Teile, Reihenfolge)": "Utwórz tę pieśń w Konfiguracja › Pieśni (baza, części, kolejność)",
  "Effekt dazu": "Dodaj efekt",
  "Effekt dazu …": "Dodaj efekt …",
  "Effekt entfernen": "Usuń efekt",
@@ -194,5 +193,17 @@
  "Zum Lied in der Liste": "Do pieśni na liście",
  "noch keine Teile": "jeszcze brak części",
  "nächster Teil im Lied": "następna część pieśni",
- "Lied-Teile": "Części pieśni"
+ "1 Lied angelegt (Einrichten › Lieder) und zugeordnet.": "Utworzono 1 pieśń (Konfiguracja › Pieśni) i przypisano.",
+ "{n} Lieder angelegt (Einrichten › Lieder) und zugeordnet.": "Utworzono pieśni: {n} (Konfiguracja › Pieśni) i przypisano.",
+ "Alle neuen Lieder anlegen ({n})": "Utwórz wszystkie nowe pieśni ({n})",
+ "Dieses Lied in Einrichten › Lieder anlegen (Strophe, Refrain, Reihenfolge) – Basis ist die gewählte Szene": "Utwórz tę pieśń w Konfiguracja › Pieśni (zwrotka, refren, kolejność) – bazą jest wybrana scena",
+ "Dieses Lied in Einrichten › Lieder öffnen": "Otwórz tę pieśń w Konfiguracja › Pieśni",
+ "Für alle Lied-Zeilen ohne Lied in Einrichten › Lieder ein Lied mit dem Liednamen anlegen (Strophe, Refrain, Reihenfolge; Basis = gewählte Szene) und als Stimmung nehmen": "Dla każdego wiersza pieśni bez pieśni w Konfiguracja › Pieśni utwórz pieśń o tej nazwie (zwrotka, refren, kolejność; baza = wybrana scena) i użyj jej jako nastroju",
+ "Lied-Teile": "Części pieśni",
+ "Liedname": "Nazwa pieśni",
+ "Liedname {n}": "Nazwa pieśni {n}",
+ "So heißt das Lied in Einrichten › Lieder – z. B. ohne Nummer vorne": "Tak nazywa się pieśń w Konfiguracja › Pieśni – np. bez numeru na początku",
+ "bearbeiten": "edytuj",
+ "verwenden": "użyj",
+ "vorhanden": "istnieje"
 }

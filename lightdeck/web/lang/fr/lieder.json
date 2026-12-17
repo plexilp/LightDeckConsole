@@ -11,7 +11,6 @@
  "Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen": "Enregistrer la lumière actuelle comme nouvelle scène et l’utiliser comme base",
  "Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.": "L’ambiance de base du chant. Toutes les parties s’appuient dessus – si on la modifie, les parties suivent.",
  "Diesen Teil in QLC+ abspielen": "Lire cette partie dans QLC+",
- "Dieses Lied in Einrichten › Lieder anlegen (Basis, Teile, Reihenfolge)": "Créer ce chant dans Configuration › Chants (base, parties, ordre)",
  "Effekt dazu": "Ajouter un effet",
  "Effekt dazu …": "Ajouter un effet …",
  "Effekt entfernen": "Retirer l’effet",
@@ -194,5 +193,17 @@
  "Zum Lied in der Liste": "Aller au chant dans la liste",
  "noch keine Teile": "pas encore de parties",
  "nächster Teil im Lied": "partie suivante du chant",
- "Lied-Teile": "Parties de chant"
+ "1 Lied angelegt (Einrichten › Lieder) und zugeordnet.": "1 chant créé (Configuration › Chants) et attribué.",
+ "{n} Lieder angelegt (Einrichten › Lieder) und zugeordnet.": "{n} chants créés (Configuration › Chants) et attribués.",
+ "Alle neuen Lieder anlegen ({n})": "Créer tous les nouveaux chants ({n})",
+ "Dieses Lied in Einrichten › Lieder anlegen (Strophe, Refrain, Reihenfolge) – Basis ist die gewählte Szene": "Créer ce chant dans Configuration › Chants (couplet, refrain, ordre) – la base est la scène choisie",
+ "Dieses Lied in Einrichten › Lieder öffnen": "Ouvrir ce chant dans Configuration › Chants",
+ "Für alle Lied-Zeilen ohne Lied in Einrichten › Lieder ein Lied mit dem Liednamen anlegen (Strophe, Refrain, Reihenfolge; Basis = gewählte Szene) und als Stimmung nehmen": "Pour chaque ligne de chant sans chant dans Configuration › Chants, créer un chant avec ce nom (couplet, refrain, ordre ; base = scène choisie) et l’utiliser comme ambiance",
+ "Lied-Teile": "Parties de chant",
+ "Liedname": "Nom du chant",
+ "Liedname {n}": "Nom du chant {n}",
+ "So heißt das Lied in Einrichten › Lieder – z. B. ohne Nummer vorne": "Nom du chant dans Configuration › Chants – p. ex. sans le numéro au début",
+ "bearbeiten": "modifier",
+ "verwenden": "utiliser",
+ "vorhanden": "existe"
 }

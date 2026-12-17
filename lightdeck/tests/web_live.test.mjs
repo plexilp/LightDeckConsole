@@ -1467,6 +1467,9 @@ await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szene
   assert.ok(await page.$('#setupPlanner tr[data-i="1"] [data-mksong]'), 'unbekanntes Lied: als Lied anlegen');
   assert.ok(!(await page.$('#setupPlanner tr[data-i="0"] [data-mksong]')), 'bekanntes Lied: kein Anlegen');
   await clickNow('#setupPlanner tr[data-i="1"] [data-mksong]');
+  /* legt das Lied an, ohne den Planer zu verlassen; „✎ bearbeiten“ öffnet es in Einrichten › Lieder */
+  await page.waitForFunction(() => document.querySelector('#setupPlanner tr[data-i="1"] [data-edsong]') && !document.querySelector('#setupPlanner').hidden, { timeout: T(10000) });
+  await clickNow('#setupPlanner tr[data-i="1"] [data-edsong]');
   await page.waitForFunction(() => document.querySelector('#setupSongs [data-title]')?.value === 'Ganz neues Lied' && !document.querySelector('#setupSongs').hidden, { timeout: T(8000) });
   // Löschen: Teil-Szenen und Lied-Ablauf weg, Basis bleibt
   for (const title of ['Ganz neues Lied', 'Testlied A1']) {
@@ -4790,6 +4793,72 @@ await step('Auswahlfelder gruppiert: Bedienen › Ablauf, Einrichten › Abläuf
       const a = window.ldc.api;
       await a.call('project.extra.set', { key: 'songs', value: Array.isArray(x.before) ? x.before : null });
       for (const id of [x.c1, x.c2, x.song, x.sc2, x.b]) await a.call('function.delete', { id }).catch(() => {});
+    }, ids).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
+await step('Planer: Liedname je Lied-Zeile (Nummer vorne weg, änderbar), „🎵 vorhanden“, „🎵＋ Alle neuen Lieder anlegen“ ohne den Planer zu verlassen', async () => {
+  const ids = await page.evaluate(async () => {
+    const a = window.ldc.api;
+    const sc = (await a.call('scene.create', { name: 'PB Warm', values: [] })).id;
+    const before = (await a.call('project.extra.get', { key: 'songs' })).value;
+    const plans = (await a.call('project.extra.get', { key: 'servicePlans' })).value;
+    return { sc, before, plans };
+  });
+  const songs = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (Array.isArray(r.value) ? r.value : [])));
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('planner');
+    await page.waitForSelector('#setupPlanner [data-list]', { timeout: T(3000) });
+    await clickNow('#setupPlanner [data-pnew]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupPlanner tr[data-i]').length === 0, { timeout: T(3000) });
+    await clickNow('#setupPlanner [data-add]'); await clickNow('#setupPlanner [data-add]'); await clickNow('#setupPlanner [data-add]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupPlanner tr[data-i]').length === 3, { timeout: T(3000) });
+    await setVal('#setupPlanner tr[data-i="0"] [data-t]', '1. PB Erstes Lied');
+    await setVal('#setupPlanner tr[data-i="1"] [data-t]', 'EG 123: PB Zweites Lied');
+    await setVal('#setupPlanner tr[data-i="2"] [data-t]', 'Nr. 4 – PB Drittes');
+    await page.waitForFunction(() => document.querySelector('#setupPlanner tr[data-i="2"] [data-sn]')?.value === 'PB Drittes', { timeout: T(3000) });
+    assert.strictEqual(await page.$eval('#setupPlanner tr[data-i="0"] [data-sn]', (e) => e.value), 'PB Erstes Lied', 'Nummer vorne weg');
+    assert.strictEqual(await page.$eval('#setupPlanner tr[data-i="1"] [data-sn]', (e) => e.value), 'PB Zweites Lied');
+    // Liedname ändern, Stimmung (Szene) als Basis
+    await setVal('#setupPlanner tr[data-i="1"] [data-sn]', 'PB Zweites');
+    await page.select('#setupPlanner tr[data-i="0"] [data-m]', String(ids.sc));
+    for (const i of [1, 2]) await page.select(`#setupPlanner tr[data-i="${i}"] [data-m]`, '');
+    await page.waitForFunction(() => /\(3\)/.test(document.querySelector('#setupPlanner [data-mkall]')?.textContent || '') && !document.querySelector('#setupPlanner [data-mkall]').hidden, { timeout: T(3000) });
+    await clickNow('#setupPlanner [data-mkall]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupPlanner [data-edsong]').length === 3, { timeout: T(20000), polling: 300 });
+    assert.ok(!(await page.$eval('#setupPlanner', (e) => e.hidden)), 'Planer bleibt offen');
+    assert.ok(await page.$eval('#setupPlanner [data-mkall]', (e) => e.hidden), 'nichts mehr anzulegen');
+    const list = await songs();
+    const by = (t) => list.find((x) => x.title === t);
+    for (const t of ['PB Erstes Lied', 'PB Zweites', 'PB Drittes']) assert.ok(by(t)?.chaser, 'angelegt: ' + t);
+    assert.ok(!by('PB Zweites Lied'), 'Liedname statt Titel');
+    assert.strictEqual(by('PB Erstes Lied').base, ids.sc, 'Basis = gewählte Szene');
+    assert.strictEqual(by('PB Drittes').base, null);
+    assert.deepStrictEqual(by('PB Zweites').parts.map((p) => p.kind), ['verse', 'chorus'], 'wie „＋ Lied“');
+    const moods = await page.$$eval('#setupPlanner tr[data-i] [data-m]', (l) => l.map((s) => s.value));
+    assert.deepStrictEqual(moods, ['PB Erstes Lied', 'PB Zweites', 'PB Drittes'].map((t) => String(by(t).chaser)), 'Lied-Abläufe zugeordnet');
+    assert.deepStrictEqual(await page.$$eval('#setupPlanner tr[data-i] [data-t]', (l) => l.map((e) => e.value)), ['1. PB Erstes Lied', 'EG 123: PB Zweites Lied', 'Nr. 4 – PB Drittes'], 'Titel bleibt');
+    // speichern: Liedname im Plan, Notiz = Titel
+    await setVal('#setupPlanner [data-name]', 'PB Plan');
+    await clickNow('#setupPlanner [data-create]');
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'servicePlans' }).then((r) => (r.value || []).some((p) => p.name === 'PB Plan')), { timeout: T(8000), polling: 300 });
+    const plan = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'servicePlans' }).then((r) => r.value.find((p) => p.name === 'PB Plan')));
+    assert.deepStrictEqual(plan.rows.map((r) => r.song), ['PB Erstes Lied', 'PB Zweites', 'PB Drittes']);
+    ids.cue = plan.chaser;
+    const cue = await page.evaluate((c) => window.ldc.api.call('cue.get', { id: c }), plan.chaser);
+    assert.strictEqual(cue.steps[1].note, 'EG 123: PB Zweites Lied');
+  } finally {
+    await page.evaluate(async (x) => {
+      const a = window.ldc.api;
+      const now = (await a.call('project.extra.get', { key: 'songs' })).value || [];
+      const keep = new Set((Array.isArray(x.before) ? x.before : []).map((s) => s.id));
+      const fl = await a.call('function.list');
+      for (const s of now) if (!keep.has(s.id)) for (const f of fl) if ((f.path || '') === 'Lieder/' + s.title) await a.call('function.delete', { id: f.id }).catch(() => {});
+      await a.call('project.extra.set', { key: 'songs', value: Array.isArray(x.before) ? x.before : null });
+      await a.call('project.extra.set', { key: 'servicePlans', value: Array.isArray(x.plans) ? x.plans : null });
+      for (const id of [x.cue, x.sc]) if (id !== undefined) await a.call('function.delete', { id }).catch(() => {});
     }, ids).catch(() => {});
     await page.click('#areas button[data-area="play"]').catch(() => {});
   }

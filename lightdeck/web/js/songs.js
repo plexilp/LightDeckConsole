@@ -496,8 +496,9 @@ export function mountSongs(ctx, openEditor) {
     render();
     if (cur) { await runMaterialize(cur); renderParts(); }   // Basis kann sich geändert haben → Teil-Szenen neu berechnen
   }
-  async function newSong(title, like) {
-    const s = { id: uid('s'), title: title.slice(0, 120), folder: like?.folder || '', base: like?.base ?? null, chaser: null, parts: [], order: [] };
+  /** neues Lied (noch nicht gespeichert): wie „like“ oder mit Strophe + Refrain in der Reihenfolge S R S R */
+  function buildSong(title, like, base) {
+    const s = { id: uid('s'), title: title.slice(0, 120), folder: like?.folder || '', base: like?.base ?? base ?? null, chaser: null, parts: [], order: [] };
     if (like) {
       const map = new Map();
       for (const p of like.parts) { const np = { ...JSON.parse(JSON.stringify(p)), id: uid('p'), scene: null, coll: null }; map.set(p.id, np.id); s.parts.push(np); }
@@ -506,6 +507,36 @@ export function mountSongs(ctx, openEditor) {
       const v = newPart(s, 'verse'), c = newPart(s, 'chorus');
       s.order = [v.id, c.id, v.id, c.id];
     }
+    return s;
+  }
+  /**
+   * Lieder anlegen, ohne den Lied-Editor zu öffnen (für den Planer: „🎵＋ Alle neuen Lieder anlegen“). Gleiche Vorgaben wie „＋ Lied“.
+   * @param {{title: string, base?: number|null}[]} list  base: Szene als Basis (sonst keine)
+   * @returns {Promise<object[]>} die Lieder (vorhandene mit gleichem Titel werden nicht doppelt angelegt) – mit Lied-Ablauf (chaser)
+   */
+  async function createSongs(list) {
+    await flush();
+    await loadData(); await loadFns();
+    const out = [], made = [];
+    for (const it of list || []) {
+      const title = String(it?.title || '').replace(/\s+/g, ' ').trim().slice(0, 120); if (!title) continue;
+      const known = songs.find((x) => normT(x.title) === normT(title)) || made.find((x) => normT(x.title) === normT(title));
+      if (known) { out.push(known); continue; }
+      const base = Number.isInteger(it.base) && exists(it.base, 'Scene') ? it.base : null;
+      const s = buildSong(title, null, base);
+      songs.push(s); made.push(s); out.push(s);
+    }
+    if (made.length) {
+      await save();
+      for (const s of made) await runMaterialize(s);
+      await loadFns();
+      if (!box.hidden) render();
+    }
+    return out;
+  }
+  ctx.songs = { create: (o) => createSongs([o]).then((r) => r[0] || null), createMany: createSongs };
+  async function newSong(title, like) {
+    const s = buildSong(title, like);
     songs.push(s);
     cur = s; selPart = null; selOrder = -1;
     render();
