@@ -668,5 +668,12 @@
  "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "Pour choisir vous-même : commencez la ligne par « Lied: … » (ou « Song: … ») ou « Punkt: … » (ou « Item: … »).",
  "(noch keine Abläufe)": "(pas encore de conduites)",
  "Aus einem Ablauf füllen": "Remplir depuis une conduite",
- "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Charger les pas de cette conduite comme liste dans le planificateur – « ✓ Créer la conduite » modifie alors exactement cette conduite"
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Charger les pas de cette conduite comme liste dans le planificateur – « ✓ Créer la conduite » modifie alors exactement cette conduite",
+ "Das geöffnete Projekt unter diesem Namen speichern (überschreibt es, die vorige Fassung bleibt als Version)": "Enregistrer le projet ouvert sous ce nom (l’écrase, la version précédente est conservée)",
+ "Hierher speichern": "Enregistrer ici",
+ "Speichert das geöffnete Projekt „{name}“ – die vorige Fassung bleibt als Version.": "Enregistre le projet ouvert « {name} » – la version précédente est conservée.",
+ "Wird als neues Projekt „{name}“ gespeichert.": "Sera enregistré comme nouveau projet « {name} ».",
+ "Überschreiben": "Écraser",
+ "„{name}“ überschreiben?\nDas geöffnete Projekt wird unter diesem Namen gespeichert. Die bisherige Fassung von „{name}“ bleibt als Version erhalten.": "Écraser « {name} » ?\nLe projet ouvert sera enregistré sous ce nom. La version précédente de « {name} » est conservée.",
+ "⚠ „{name}“ gibt es schon und wird überschrieben – die vorige Fassung bleibt als Version.": "⚠ « {name} » existe déjà et sera écrasé – la version précédente est conservée."
 }

@@ -668,5 +668,12 @@
  "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "To decide yourself, start the line with “Lied: …” (or “Song: …”) or “Punkt: …” (or “Item: …”).",
  "(noch keine Abläufe)": "(no cue lists yet)",
  "Aus einem Ablauf füllen": "Fill from a cue list",
- "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Load the steps of this cue list into the planner as a list – “✓ Create cue list” then changes exactly this cue list"
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Load the steps of this cue list into the planner as a list – “✓ Create cue list” then changes exactly this cue list",
+ "Das geöffnete Projekt unter diesem Namen speichern (überschreibt es, die vorige Fassung bleibt als Version)": "Save the open project under this name (overwrites it, the previous version is kept)",
+ "Hierher speichern": "Save here",
+ "Speichert das geöffnete Projekt „{name}“ – die vorige Fassung bleibt als Version.": "Saves the open project “{name}” – the previous version is kept.",
+ "Wird als neues Projekt „{name}“ gespeichert.": "Will be saved as new project “{name}”.",
+ "Überschreiben": "Overwrite",
+ "„{name}“ überschreiben?\nDas geöffnete Projekt wird unter diesem Namen gespeichert. Die bisherige Fassung von „{name}“ bleibt als Version erhalten.": "Overwrite “{name}”?\nThe open project will be saved under this name. The previous version of “{name}” is kept.",
+ "⚠ „{name}“ gibt es schon und wird überschrieben – die vorige Fassung bleibt als Version.": "⚠ “{name}” already exists and will be overwritten – the previous version is kept."
 }

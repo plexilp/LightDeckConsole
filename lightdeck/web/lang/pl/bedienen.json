@@ -668,5 +668,12 @@
  "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "Aby samemu ustalić: zacznij linię od „Lied: …” (lub „Song: …”) albo „Punkt: …” (lub „Item: …”).",
  "(noch keine Abläufe)": "(brak list cue)",
  "Aus einem Ablauf füllen": "Wypełnij z listy cue",
- "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Wczytaj kroki tej listy cue do Plannera – „✓ Utwórz listę cue” zmieni wtedy dokładnie tę listę"
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Wczytaj kroki tej listy cue do Plannera – „✓ Utwórz listę cue” zmieni wtedy dokładnie tę listę",
+ "Das geöffnete Projekt unter diesem Namen speichern (überschreibt es, die vorige Fassung bleibt als Version)": "Zapisz otwarty projekt pod tą nazwą (nadpisuje go, poprzednia wersja zostaje zachowana)",
+ "Hierher speichern": "Zapisz tutaj",
+ "Speichert das geöffnete Projekt „{name}“ – die vorige Fassung bleibt als Version.": "Zapisuje otwarty projekt „{name}” – poprzednia wersja zostaje zachowana.",
+ "Wird als neues Projekt „{name}“ gespeichert.": "Zostanie zapisany jako nowy projekt „{name}”.",
+ "Überschreiben": "Nadpisz",
+ "„{name}“ überschreiben?\nDas geöffnete Projekt wird unter diesem Namen gespeichert. Die bisherige Fassung von „{name}“ bleibt als Version erhalten.": "Nadpisać „{name}”?\nOtwarty projekt zostanie zapisany pod tą nazwą. Poprzednia wersja „{name}” zostaje zachowana.",
+ "⚠ „{name}“ gibt es schon und wird überschrieben – die vorige Fassung bleibt als Version.": "⚠ „{name}” już istnieje i zostanie nadpisany – poprzednia wersja zostaje zachowana."
 }

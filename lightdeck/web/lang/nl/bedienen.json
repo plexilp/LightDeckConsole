@@ -668,5 +668,12 @@
  "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "Zelf bepalen: zet „Lied: …” (of „Song: …”) of „Punkt: …” (of „Item: …”) vooraan de regel.",
  "(noch keine Abläufe)": "(nog geen cuelijsten)",
  "Aus einem Ablauf füllen": "Vullen uit een cuelijst",
- "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "De stappen van deze cuelijst als lijst in de planner laden – „✓ Cuelijst maken” wijzigt dan precies deze cuelijst"
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "De stappen van deze cuelijst als lijst in de planner laden – „✓ Cuelijst maken” wijzigt dan precies deze cuelijst",
+ "Das geöffnete Projekt unter diesem Namen speichern (überschreibt es, die vorige Fassung bleibt als Version)": "Het geopende project onder deze naam opslaan (overschrijft het, de vorige versie blijft bewaard)",
+ "Hierher speichern": "Hier opslaan",
+ "Speichert das geöffnete Projekt „{name}“ – die vorige Fassung bleibt als Version.": "Slaat het geopende project „{name}” op – de vorige versie blijft bewaard.",
+ "Wird als neues Projekt „{name}“ gespeichert.": "Wordt opgeslagen als nieuw project „{name}”.",
+ "Überschreiben": "Overschrijven",
+ "„{name}“ überschreiben?\nDas geöffnete Projekt wird unter diesem Namen gespeichert. Die bisherige Fassung von „{name}“ bleibt als Version erhalten.": "„{name}” overschrijven?\nHet geopende project wordt onder deze naam opgeslagen. De vorige versie van „{name}” blijft bewaard.",
+ "⚠ „{name}“ gibt es schon und wird überschrieben – die vorige Fassung bleibt als Version.": "⚠ „{name}” bestaat al en wordt overschreven – de vorige versie blijft bewaard."
 }

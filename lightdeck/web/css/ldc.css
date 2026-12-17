@@ -1975,3 +1975,7 @@ dialog label.sgitem { display: flex; flex-direction: row; align-items: center; g
 .aimarkrow { align-items: center; flex-wrap: wrap; gap: 6px; }
 .aimark { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #3a2f6b; color: #e8e2ff; font-size: 12px; }
 .aiaccept { min-height: 36px; }
+
+/* Projekte: Hinweis unter dem Namen (neu / geöffnetes / wird überschrieben) */
+.pjnamehint { margin: -4px 0 6px; color: var(--muted, #9aa3b2); }
+.pjnamehint.warn { color: #ffb84d; font-weight: 600; }

@@ -602,7 +602,9 @@
   <dialog id="dlgProjects" class="wide">
     <form method="dialog">
       <h2>Projekte <small class="muted" id="pjCurrent"></small></h2>
-      <div class="row"><input id="pjName" placeholder="Name, z. B. „Gottesdienst Sonntag“" maxlength="60"><button type="button" id="pjSaveAs" class="primary">Speichern unter</button></div>
+      <div class="row"><input id="pjName" placeholder="Name, z. B. „Gottesdienst Sonntag“" maxlength="60" list="pjNames" autocomplete="off"><button type="button" id="pjSaveAs" class="primary">Speichern unter</button></div>
+      <datalist id="pjNames"></datalist>
+      <p class="small pjnamehint" id="pjNameHint" hidden></p>
       <ul id="pjList" class="pjlist"></ul>
       <p class="muted small" id="pjHint">Gespeichert wird auf dem Gerät (<span id="pjDir"></span>). Beim Speichern bleibt die vorige Fassung als Version erhalten.
         Das <b>Start-Projekt</b> wird geladen, wenn LightDeck Console startet.</p>

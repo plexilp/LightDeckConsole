@@ -13,6 +13,20 @@ export function mountProjects(ctx) {
   const { api, $, esc, banner } = ctx;
   const dlg = $('#dlgProjects');
   let openVersions = null;
+  let files = [], current = '';   /* gespeicherte Projekte und das geöffnete (für „wird überschrieben“) */
+  const norm = (n) => String(n || '').trim().toLowerCase();
+  const existing = (n) => files.find((f) => norm(f.name) === norm(n));
+  /** unter dem Namensfeld: neu / speichert das geöffnete / überschreibt ein anderes gespeichertes Projekt */
+  function nameHint() {
+    const name = $('#pjName').value.trim(), f = name ? existing(name) : null, hint = $('#pjNameHint'), btn = $('#pjSaveAs');
+    hint.classList.remove('warn');
+    if (!name) { hint.hidden = true; btn.textContent = t('Speichern unter'); return; }
+    if (f && norm(f.name) === norm(current)) { hint.textContent = t('Speichert das geöffnete Projekt „{name}“ – die vorige Fassung bleibt als Version.', { name: f.name }); btn.textContent = t('Speichern'); }
+    else if (f) { hint.textContent = t('⚠ „{name}“ gibt es schon und wird überschrieben – die vorige Fassung bleibt als Version.', { name: f.name }); hint.classList.add('warn'); btn.textContent = t('Überschreiben'); }
+    else { hint.textContent = t('Wird als neues Projekt „{name}“ gespeichert.', { name }); btn.textContent = t('Speichern unter'); }
+    hint.hidden = false;
+  }
+  $('#pjName').addEventListener('input', nameHint);
 
   /** Autospeichern: nur benannte Projekte; einstellen dürfen Admins */
   function showAutosave(info, admin = api.can('admin')) {
@@ -29,13 +43,17 @@ export function mountProjects(ctx) {
       $('#pjDir').textContent = list.dir;
       $('#pjCurrent').textContent = info.name ? (info.modified ? t('· geöffnet: {name} (geändert)', { name: info.name }) : t('· geöffnet: {name}', { name: info.name })) : t('· noch nicht gespeichert');
       if (!$('#pjName').value) $('#pjName').value = info.name || '';
-      const admin = api.can('admin');
+      files = list.files; current = info.name || '';
+      $('#pjNames').innerHTML = files.map((f) => `<option value="${esc(f.name)}"></option>`).join('');
+      nameHint();
+      const admin = api.can('admin'), canSave = api.can('technician');
       showAutosave(info, admin);
       const items = await Promise.all(list.files.map(async (f) => {
         const versions = openVersions === f.name ? await api.call('project.versions.list', { name: f.name }).catch(() => []) : null;
         return `<li class="${f.current ? 'cur' : ''}"><div class="pjrow"><b>${esc(f.name)}</b>
           <small class="muted">${new Date(f.modified).toLocaleString(locale())}${f.autostart ? ` · <span class="ok">${t('Start-Projekt')}</span>` : ''}</small>
           <span class="grow"></span>
+          ${canSave && !f.current ? `<button type="button" data-saveto="${esc(f.name)}" title="${t('Das geöffnete Projekt unter diesem Namen speichern (überschreibt es, die vorige Fassung bleibt als Version)')}">💾 ${t('Hierher speichern')}</button>` : ''}
           ${admin ? `<button type="button" data-open="${esc(f.name)}">${t('Öffnen')}</button>` : ''}
           ${admin ? `<button type="button" data-start="${esc(f.name)}">${f.autostart ? t('kein Start-Projekt') : t('als Start-Projekt')}</button>` : ''}
           ${f.versions ? `<button type="button" data-versions="${esc(f.name)}">${t('{n} Versionen', { n: f.versions })}</button>` : ''}</div>
@@ -64,14 +82,27 @@ export function mountProjects(ctx) {
 
   function open() { openVersions = null; $('#pjName').value = ''; dlg.showModal(); render(); }
 
+  /** unter einem vorhandenen Namen speichern: nachfragen, wenn es nicht das geöffnete Projekt ist */
+  const confirmOverwrite = (name) => {
+    const f = existing(name);
+    return !f || norm(f.name) === norm(current)
+      || confirm(t('„{name}“ überschreiben?\nDas geöffnete Projekt wird unter diesem Namen gespeichert. Die bisherige Fassung von „{name}“ bleibt als Version erhalten.', { name: f.name }));
+  };
   $('#pjSaveAs').onclick = async () => {
     const name = $('#pjName').value.trim();
     if (!name) { $('#pjName').focus(); return; }
-    if (await save(name)) render();
+    if (!confirmOverwrite(name)) return;
+    if (await save(existing(name)?.name || name)) render();
   };
   $('#pjList').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     try {
+      if (b.dataset.saveto) {
+        if (!confirmOverwrite(b.dataset.saveto)) return;
+        $('#pjName').value = b.dataset.saveto;
+        if (await save(b.dataset.saveto)) render();
+        return;
+      }
       if (b.dataset.open) {
         const ask = b.dataset.version
           ? t('die Fassung vom {date} von „{name}“ öffnen?\nDas laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.', { date: b.closest('li').firstChild.textContent.trim(), name: b.dataset.open })

@@ -668,5 +668,12 @@
  "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "Para decidirlo tú: empieza la línea con «Lied: …» (o «Song: …») o «Punkt: …» (o «Item: …»).",
  "(noch keine Abläufe)": "(aún no hay listas de cues)",
  "Aus einem Ablauf füllen": "Rellenar desde una lista de cues",
- "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Cargar los pasos de esta lista de cues en el planificador – «✓ Crear lista de cues» cambia entonces exactamente esta lista"
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Cargar los pasos de esta lista de cues en el planificador – «✓ Crear lista de cues» cambia entonces exactamente esta lista",
+ "Das geöffnete Projekt unter diesem Namen speichern (überschreibt es, die vorige Fassung bleibt als Version)": "Guardar el proyecto abierto con este nombre (lo sobrescribe, la versión anterior se conserva)",
+ "Hierher speichern": "Guardar aquí",
+ "Speichert das geöffnete Projekt „{name}“ – die vorige Fassung bleibt als Version.": "Guarda el proyecto abierto «{name}»; la versión anterior se conserva.",
+ "Wird als neues Projekt „{name}“ gespeichert.": "Se guardará como proyecto nuevo «{name}».",
+ "Überschreiben": "Sobrescribir",
+ "„{name}“ überschreiben?\nDas geöffnete Projekt wird unter diesem Namen gespeichert. Die bisherige Fassung von „{name}“ bleibt als Version erhalten.": "¿Sobrescribir «{name}»?\nEl proyecto abierto se guardará con este nombre. La versión anterior de «{name}» se conserva.",
+ "⚠ „{name}“ gibt es schon und wird überschrieben – die vorige Fassung bleibt als Version.": "⚠ «{name}» ya existe y se sobrescribirá; la versión anterior se conserva."
 }
