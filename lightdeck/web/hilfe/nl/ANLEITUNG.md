@@ -190,7 +190,7 @@ apparatenlijst opent het type van een armatuur.
   markeert stappen om infaden/aanhouden voor alle in te stellen. “Δ” toont hoeveel armaturen veranderen ten opzichte van de vorige stap; bovenaan staat
   de totale duur.
 - **RGB-patronen**, **bewegingen** (moving heads), **collecties**. Eigen patronen van LightDeck: **regenboog** (lopend, alle tegelijk
-  of stilstaand), **kleurgolf** (tussen twee kleuren), **komeet** (lichtpunt met staart), **fonkeling**. Onder “Meer instellingen” de
+  of stilstaand), **kleurgolf** (tussen twee kleuren), **komeet** (lichtpunt met staart), **fonkeling** (met „Stärke in Prozent” = sterkte: hoeveel kleur een vonk heeft – met de mengmodus „aftrekken” dus hoeveel hij wegneemt). Onder “Meer instellingen” de
   **richting** (links → rechts, rechts → links, boven/onder, midden → buiten …) – die volgt de volgorde van de groep; voor “op positie in de
   ruimte” zet je de groep op **zoals in de ruimte**.
 - **🎨 Patroon schilderen** (in het RGB-patroon naast de patroonkeuze): schilder een eigen patroon frame voor frame op het raster van de groep – penseelkleuren,
@@ -319,9 +319,11 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   ruimteweergave kiezen en in de balk onder „🎚 Kanalen …” instellen (bijv. strobe of wit alleen voor deze lampen) – het kanaaltype wordt bewaard,
   zo past het ook na een nieuwe basis of op een ander apparaat.
   **Volgorde**: delen aantikken om ze toe te voegen (herhalingen toegestaan), verplaatsen door slepen (pc) of aantikken en ◀ ▶.
+  **Onderdeel verwijderen** (bijv. pre-chorus, bridge, slot): „✕” rechtsboven op de tegel of „✕ Onderdeel verwijderen” in het onderdeel – na bevestiging verdwijnt het uit de volgorde, de onderdeelscène wordt verwijderd en het liedverloop opnieuw opgebouwd. Naam en soort van een onderdeel wijzig je in het onderdeel (velden „Naam” en „Soort”).
   Zo ontstaan in QLC+ echte scènes „Lied › Deel” (met effecten een collectie „Lied › Deel ✦”) en een verloop „Lied: titel”
   (één stap per deel, wacht op „Verder”). Verander je de basis, dan rekent LightDeck de delen opnieuw uit – hun eigen wijzigingen blijven.
-  In de **planner** krijgt een lied met dezelfde titel automatisch zijn liedverloop; onbekende liederen maak je aan met „🎵＋ als lied aanmaken”.
+  In de **planner** krijgt een lied met dezelfde titel automatisch zijn liedverloop. Elke liedregel zonder lied toont het veld **Liednaam** – vooraf ingevuld met de titel zonder nummer vooraan („1.”, „EG 123:”, „Nr. 4 –”), aanpasbaar. Bestaat er al een lied met die naam, dan staat er „🎵 bestaat al” en wordt het gebruikt. „**🎵＋ Alle nieuwe liederen aanmaken (n)**” maakt alle ontbrekende liederen in één keer aan (couplet + refrein, basis = gekozen scène) zonder de planner te verlaten en gebruikt ze als sfeer; „🎵＋ als lied aanmaken” doet dat voor één regel, „✎ bewerken” opent het lied. De titel van de regel (notitie in het verloop) blijft zoals hij is.
+- **Keuzelijsten met functies** (Bedienen › Verloop, Instellen › Verlopen, stappeneditor, layoutelementen, planner, schema’s, toetsen & regelaars, presentatie, liederen …) zijn overal gegroepeerd en alfabetisch: „🎵 Liederen (› map)” apart van echte verlopen („Verlopen › map”), daarna scènes, sequenties, RGB-patronen, bewegingen, collecties, shows … telkens per map.
 - **Liederen doorgeven** (Instellen › Dienst › Liederen): „⬇ Exporteren” in een lied (of „⬇ Alles exporteren” boven de lijst) downloadt een bestand
   `<titel>.ldcsong` – met basis, deelscènes, effecten, liedverloop, de gebruikte armaturen en groepen en eigen armatuurtypen. „⬆ Lied
   importeren …” op een ander apparaat of in een ander project toont eerst wat er gebeurt: per armatuur „bestaande armatuur gebruiken”

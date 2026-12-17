@@ -192,7 +192,7 @@ lista de dispositivos abre el tipo de un foco.
   marca pasos para ajustar Fundido de entrada/Mantener en todos a la vez. «Δ» muestra cuántos focos cambian respecto al paso anterior; arriba aparece
   la duración total.
 - **Patrones RGB**, **movimientos** (Moving Heads), **colecciones**. Patrones propios de LightDeck: **Arcoíris** (en movimiento, todos a la vez
-  o fijo), **Onda de color** (entre dos colores), **Cometa** (punto de luz con estela), **Destello**. En «Más ajustes», la
+  o fijo), **Onda de color** (entre dos colores), **Cometa** (punto de luz con estela), **Destello** (con «Stärke in Prozent» = intensidad: cuánto color tiene un destello – con el modo de mezcla «Restar», cuánto quita). En «Más ajustes», la
   **dirección** (izquierda → derecha, derecha → izquierda, arriba/abajo, centro → fuera …) sigue el orden del grupo; para «según la posición en la
   sala», ordena el grupo con **como en la sala**.
 - **🎨 Dibujar patrón** (en el patrón RGB, junto a la selección de patrón): dibuja un patrón propio fotograma a fotograma en la cuadrícula del grupo: colores de pincel,
@@ -321,9 +321,11 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   vista de la sala y ajustarlos en la barra en «🎚 Canales …» (p. ej. estrobo o blanco solo para ellos) – se guarda el tipo de canal, así sigue valiendo
   tras una nueva base o en otro equipo.
   **Orden**: toca las partes para añadirlas (se permiten repeticiones), muévelas arrastrando (PC) o tocando y ◀ ▶.
+  **Quitar una parte** (p. ej. pre-estribillo, puente, final): «✕» arriba a la derecha en el mosaico o «✕ Quitar parte» en la parte – tras confirmar, desaparece del orden, su escena de parte se borra y la secuencia de la canción se reconstruye. El nombre y el tipo de una parte se cambian en la parte (campos «Nombre» y «Tipo»).
   Así se crean en QLC+ escenas reales «Canción › Parte» (con efectos una colección «Canción › Parte ✦») y una secuencia «Canción: título»
   (un paso por parte, espera a «Siguiente»). Si cambia la base, LightDeck recalcula las partes; sus propios cambios se mantienen.
-  En el **planificador**, una canción con el mismo título recibe automáticamente su secuencia; las desconocidas se crean con «🎵＋ crear como canción».
+  En el **planificador**, una canción con el mismo título recibe automáticamente su secuencia. Cada fila de canción sin canción muestra el campo **Nombre de la canción** – rellenado con el título sin el número delante («1.», «EG 123:», «Nr. 4 –»), editable. Si ya existe una canción con ese nombre, aparece «🎵 existe» y se usa. «**🎵＋ Crear todas las canciones nuevas (n)**» crea todas las que faltan de una vez (estrofa + estribillo, base = escena elegida) sin salir del planificador y las usa como ambiente; «🎵＋ crear como canción» lo hace para una fila, «✎ editar» abre la canción. El título de la fila (nota en la secuencia) se queda como está.
+- **Listas de selección de funciones** (Manejar › Secuencia, Configurar › Secuencias, editor de pasos, elementos de layout, planificador, horarios, teclas y faders, presentación, canciones …) están agrupadas y en orden alfabético en todas partes: «🎵 Canciones (› carpeta)» aparte de las secuencias reales («Secuencias › carpeta»), luego escenas, secuencias de pasos, patrones RGB, movimientos, colecciones, shows … cada uno por carpeta.
 - **Compartir canciones** (Configurar › Culto › Canciones): «⬇ Exportar» en una canción (o «⬇ Exportar todas» sobre la lista) descarga un archivo
   `<título>.ldcsong` – con base, escenas de partes, efectos, lista de cues de la canción, los focos y grupos que usa y tipos de foco propios.
   «⬆ Importar canción …» en otro dispositivo o en otro proyecto muestra primero qué pasará: para cada foco «usar foco existente» (mismo

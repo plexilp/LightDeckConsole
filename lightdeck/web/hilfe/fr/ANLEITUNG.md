@@ -192,7 +192,7 @@ liste des appareils ouvre le type d’un projecteur.
   marque des étapes pour régler fondu d’entrée/maintien pour toutes. « Δ » indique combien de projecteurs changent par rapport à l’étape précédente ; en haut figure
   la durée totale.
 - **Motifs RGB**, **mouvements** (Moving Heads), **collections**. Motifs propres de LightDeck : **Arc-en-ciel** (défilant, tous en même temps
-  ou fixe), **Vague de couleur** (entre deux couleurs), **Comète** (point lumineux avec traînée), **Scintillement**. Sous « Plus de réglages », la
+  ou fixe), **Vague de couleur** (entre deux couleurs), **Comète** (point lumineux avec traînée), **Scintillement** (avec « Stärke in Prozent » = intensité : quelle quantité de couleur a une étincelle – avec le mode de mélange « Soustraire », combien elle retire). Sous « Plus de réglages », la
   **direction** (gauche → droite, droite → gauche, haut/bas, centre → extérieur …) – elle suit la disposition du groupe ; pour « selon la position dans la
   salle », disposez le groupe avec **comme dans la salle**.
 - **🎨 Dessiner un motif** (dans le motif RGB, à côté du choix du motif) : dessiner son propre motif image par image sur la grille du groupe – couleurs de pinceau,
@@ -306,9 +306,11 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   choisir des projecteurs dans la vue de la salle et les régler dans la barre sous « 🎚 Canaux … » (p. ex. stroboscope ou blanc uniquement pour eux) –
   le type de canal est mémorisé, cela reste donc valable après une nouvelle base ou sur un autre appareil.
   **Ordre** : toucher les parties pour les ajouter (répétitions permises), déplacer en glissant (PC) ou en touchant puis ◀ ▶.
+  **Retirer une partie** (p. ex. pré-refrain, pont, fin) : « ✕ » en haut à droite de la tuile ou « ✕ Retirer la partie » dans la partie – après confirmation, elle disparaît de l’ordre, sa scène de partie est supprimée et la séquence du chant est reconstruite. Le nom et le type d’une partie se changent dans la partie (champs « Nom » et « Type »).
   Il en résulte de vraies scènes « Chant › Partie » dans QLC+ (avec effets une collection « Chant › Partie ✦ ») et une séquence
   « Chant : titre » (un pas par partie, attend « Suivant »). Si la base change, LightDeck recalcule les parties – leurs propres modifications restent.
-  Dans le **planificateur**, un chant au même titre reçoit automatiquement sa séquence ; pour un chant inconnu, « 🎵＋ créer comme chant » le crée.
+  Dans le **planificateur**, un chant au même titre reçoit automatiquement sa séquence. Chaque ligne de chant sans chant affiche le champ **Nom du chant** – prérempli avec le titre sans numéro au début (« 1. », « EG 123: », « N° 4 – »), modifiable. Si un chant de ce nom existe déjà, « 🎵 existe » s’affiche et il est utilisé. « **🎵＋ Créer tous les nouveaux chants (n)** » crée tous les chants manquants d’un coup (couplet + refrain, base = scène choisie) sans quitter le planificateur et les utilise comme ambiance ; « 🎵＋ créer comme chant » le fait pour une ligne, « ✎ modifier » ouvre le chant. Le titre de la ligne (note dans la séquence) reste tel quel.
+- **Listes de choix de fonctions** (Utiliser › Séquence, Configuration › Séquences, éditeur de pas, éléments de layout, planificateur, programmations, touches et faders, présentation, chants …) sont partout groupées et alphabétiques : « 🎵 Chants (› dossier) » séparés des vraies séquences (« Séquences › dossier »), puis scènes, séquences pas à pas, motifs RVB, mouvements, collections, shows … chacun par dossier.
 - **Partager des chants** (Configuration › Culte › Chants) : « ⬇ Exporter » dans un chant (ou « ⬇ Tout exporter » au-dessus de la liste) télécharge
   un fichier `<titre>.ldcsong` – avec base, scènes de parties, effets, conduite du chant, les projecteurs et groupes utilisés et les types
   d’appareil personnels. « ⬆ Importer un chant … » sur un autre appareil ou dans un autre projet montre d’abord ce qui va se passer : pour

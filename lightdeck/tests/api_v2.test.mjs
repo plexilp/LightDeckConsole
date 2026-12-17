@@ -1444,6 +1444,9 @@ await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern,
   assert.ok(uvs.some((v) => v > 0), 'Regenbogen gibt Licht aus: ' + uvs);
   await a.call('function.stopAll');
   for (const n of ['Komet', 'Funkeln', 'Farbwelle']) assert.ok((await a.call('matrix.update', { id: m.id, algorithm: n })).result.properties.some((p) => p.name === 'dir' || p.name === 'farbe'), n);
+  // Funkeln: Stärke (wie viel Farbe ein Funke hat – auch fürs Abziehen), einstellbar und gespeichert
+  const fk = (await a.call('matrix.update', { id: m.id, algorithm: 'Funkeln', properties: { staerke: '40' } })).result;
+  assert.strictEqual(String(fk.properties.find((p) => p.name === 'staerke')?.value), '40', 'Funkeln: Stärke 40 %');
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 

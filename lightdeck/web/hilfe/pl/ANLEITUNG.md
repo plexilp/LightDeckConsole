@@ -190,7 +190,7 @@ liście urządzeń otwiera typ oprawy.
   zaznacza kroki, aby ustawić narastanie/trzymanie dla wszystkich. „Δ” pokazuje, ile opraw zmienia się względem poprzedniego kroku; u góry jest
   łączny czas.
 - **Wzory RGB**, **ruchy** (Moving Heads), **kolekcje**. Własne wzory LightDeck: **Tęcza** (wędrująca, wszystkie naraz
-  lub stojąca), **Fala kolorów** (między dwoma kolorami), **Kometa** (punkt światła z ogonem), **Iskrzenie**. W „Więcej ustawień”
+  lub stojąca), **Fala kolorów** (między dwoma kolorami), **Kometa** (punkt światła z ogonem), **Iskrzenie** (z „Stärke in Prozent” = siła: ile koloru ma iskra – z trybem mieszania „Odejmij”, ile odejmuje). W „Więcej ustawień”
   **kierunek** (lewo → prawo, prawo → lewo, góra/dół, środek → na zewnątrz …) – wynika z układu grupy; dla „wg pozycji w
   sali” ułóż grupę **jak w sali**.
 - **🎨 Maluj wzór** (we wzorze RGB obok wyboru wzoru): maluj własny wzór klatka po klatce na siatce grupy – kolory pędzla,
@@ -320,9 +320,11 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   sali i ustaw je na pasku w „🎚 Kanały …” (np. stroboskop lub biel tylko dla nich) – zapisywany jest typ kanału, więc pasuje to także po zmianie bazy
   lub na innym urządzeniu.
   **Kolejność**: dotknij części, aby je dodać (powtórzenia dozwolone), przesuwaj przeciągając (PC) lub dotykając i ◀ ▶.
+  **Usuń część** (np. pre-chorus, bridge, zakończenie): „✕” w prawym górnym rogu kafelka albo „✕ Usuń część” w części – po potwierdzeniu znika z kolejności, jej scena części jest usuwana, a przebieg pieśni budowany na nowo. Nazwę i rodzaj części zmienia się w części (pola „Nazwa” i „Rodzaj”).
   W QLC+ powstają prawdziwe sceny „Pieśń › Część” (z efektami kolekcja „Pieśń › Część ✦”) oraz przebieg „Pieśń: tytuł”
   (jeden krok na część, czeka na „Dalej”). Gdy baza się zmieni, LightDeck przelicza części – ich własne zmiany zostają.
-  W **Plannerze** pieśń o tym samym tytule automatycznie dostaje swój przebieg; nieznane pieśni tworzy „🎵＋ utwórz jako pieśń”.
+  W **Plannerze** pieśń o tym samym tytule automatycznie dostaje swój przebieg. Każdy wiersz pieśni bez pieśni pokazuje pole **Nazwa pieśni** – wypełnione tytułem bez numeru na początku („1.”, „EG 123:”, „Nr 4 –”), do zmiany. Jeśli pieśń o tej nazwie już istnieje, widać „🎵 istnieje” i zostaje użyta. „**🎵＋ Utwórz wszystkie nowe pieśni (n)**” tworzy naraz wszystkie brakujące pieśni (zwrotka + refren, baza = wybrana scena) bez opuszczania Plannera i używa ich jako nastroju; „🎵＋ utwórz jako pieśń” robi to dla jednego wiersza, „✎ edytuj” otwiera pieśń. Tytuł wiersza (notatka w przebiegu) zostaje bez zmian.
+- **Listy wyboru funkcji** (Obsługa › Przebieg, Konfiguracja › Przebiegi, edytor kroków, elementy układu, Planner, harmonogramy, klawisze i suwaki, prezentacja, pieśni …) są wszędzie pogrupowane i alfabetyczne: „🎵 Pieśni (› folder)” osobno od prawdziwych przebiegów („Przebiegi › folder”), potem sceny, sekwencje, wzory RGB, ruchy, kolekcje, pokazy … każde według folderów.
 - **Przekazywanie pieśni** (Konfiguracja › Nabożeństwo › Pieśni): „⬇ Eksportuj” w pieśni (lub „⬇ Eksportuj wszystkie” nad listą) pobiera plik
   `<tytuł>.ldcsong` – z bazą, scenami części, efektami, listą cue pieśni, używanymi oprawami i grupami oraz własnymi typami opraw.
   „⬆ Importuj pieśń …” na innym urządzeniu lub w innym projekcie najpierw pokazuje, co się stanie: dla każdej oprawy „użyj istniejącej

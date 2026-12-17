@@ -193,7 +193,7 @@ Geräteliste öffnet den Typ einer Lampe.
   markiert Schritte, um Einblenden/Halten für alle zu setzen. „Δ“ zeigt, wie viele Lampen sich gegenüber dem vorigen Schritt ändern; oben steht
   die Gesamtdauer.
 - **RGB-Muster**, **Bewegungen** (Moving Heads), **Kollektionen**. Eigene Muster von LightDeck: **Regenbogen** (wandernd, alle gleichzeitig
-  oder stehend), **Farbwelle** (zwischen zwei Farben), **Komet** (Lichtpunkt mit Schweif), **Funkeln**. Unter „Mehr Einstellungen“ die
+  oder stehend), **Farbwelle** (zwischen zwei Farben), **Komet** (Lichtpunkt mit Schweif), **Funkeln** (mit „Stärke in Prozent“: wie viel Farbe ein Funke hat – mit der Mischart „Abziehen“ also, wie viel er wegnimmt). Unter „Mehr Einstellungen“ die
   **Richtung** (links → rechts, rechts → links, oben/unten, Mitte → außen …) – sie folgt der Anordnung der Gruppe; für „nach der Position im
   Raum“ die Gruppe mit **wie im Raum** anordnen.
 - **🎨 Muster malen** (im RGB-Muster neben der Musterauswahl): ein eigenes Muster Bild für Bild auf dem Raster der Gruppe malen – Pinselfarben,
@@ -320,9 +320,11 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   wählen und in der Leiste „🎚 Kanäle …“ einstellen (z. B. Strobe oder Weiß nur für diese Lampen) – gemerkt wird die Kanalart, so passt es auch
   nach einer neuen Basis oder auf einem anderen Gerät.
   **Reihenfolge**: Teile antippen, um sie anzuhängen (Wiederholungen erlaubt), verschieben per Ziehen (PC) oder antippen und ◀ ▶.
+  **Teil entfernen** (z. B. Pre-Chorus, Bridge, Schluss): „✕“ oben rechts auf der Kachel oder „✕ Teil entfernen“ im Teil – nach der Rückfrage verschwindet er aus der Reihenfolge, seine Teil-Szene wird gelöscht und der Lied-Ablauf neu gebaut. Name und Art eines Teils ändert man im Teil (Felder „Name“ und „Art“).
   Daraus entstehen in QLC+ echte Szenen „Lied › Teil“ (mit Effekten eine Kollektion „Lied › Teil ✦“) und ein Ablauf „Lied: Titel“
   (ein Schritt je Teil, wartet auf „Weiter“). Ändert man die Basis, rechnet LightDeck die Teile neu – ihre eigenen Änderungen bleiben.
-  Im **Planer** bekommt ein Lied mit gleichem Titel automatisch seinen Lied-Ablauf; bei unbekannten Liedern legt „🎵＋ als Lied anlegen“ es an.
+  Im **Planer** bekommt ein Lied mit gleichem Titel automatisch seinen Lied-Ablauf. Jede Lied-Zeile ohne Lied zeigt das Feld **Liedname** – vorbelegt mit dem Titel ohne Nummer vorne („1.“, „EG 123:“, „Nr. 4 –“), änderbar. Gibt es ein Lied mit diesem Namen schon, steht dort „🎵 vorhanden“ und es wird genommen. „**🎵＋ Alle neuen Lieder anlegen (n)**“ legt alle fehlenden Lieder auf einmal an (Strophe + Refrain, Basis = gewählte Szene), ohne den Planer zu verlassen, und nimmt sie als Stimmung; „🎵＋ als Lied anlegen“ macht das für eine Zeile, „✎ bearbeiten“ öffnet das Lied. Der Titel der Zeile (Notiz im Ablauf) bleibt, wie er ist.
+- **Auswahlfelder mit Funktionen** (Bedienen › Ablauf, Einrichten › Abläufe, Schritt-Editor, Layout-Elemente, Planer, Zeitpläne, Tasten & Regler, Präsentation, Lieder …) sind überall gleich gruppiert und alphabetisch: „🎵 Lieder (› Ordner)“ getrennt von echten Abläufen („Abläufe › Ordner“), dann Szenen, Sequenzen, RGB-Muster, Bewegungen, Kollektionen, Shows … jeweils nach Ordnern.
 - **Lieder weitergeben** (Einrichten › Gottesdienst › Lieder): „⬇ Exportieren“ im Lied (bzw. „⬇ Alle exportieren“ über der Liste) lädt eine Datei
   `<Titel>.ldcsong` herunter – mit Basis, Teil-Szenen, Effekten, Lied-Ablauf, den benutzten Lampen und Gruppen und eigenen Gerätetypen.
   „⬆ Lied importieren …“ auf einem anderen Gerät oder in einem anderen Projekt zeigt erst, was passiert: je Lampe „vorhandene Lampe

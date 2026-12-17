@@ -84,6 +84,8 @@ var testAlgo;
   listProp("farbe", "Farben", ["gewählte Farbe", "Regenbogen", "Weiß"], 1);
   rangeProp("dichte", "Dichte in Prozent", 1, 100, 15);
   rangeProp("nachleuchten", "Nachleuchten (Schritte)", 0, 20, 6);
+  // wie stark ein Funke ist: 100 = volle Farbe; weniger = schwächer (auch mit Mischart „Abziehen“: so viel wird weggenommen)
+  rangeProp("staerke", "Stärke in Prozent", 1, 100, 100);
   var lvl = [], col = [];
 
   algo.rgbMap = function(width, height, rgb, step) {
@@ -102,7 +104,7 @@ var testAlgo;
         lvl[y][x] = 1;
         col[y][x] = algo.farbe === 1 ? hsv(Math.random(), 1, 1) : (algo.farbe === 2 ? 0xffffff : (rgb || 0xffffff));
       }
-      return scale(col[y][x], lvl[y][x]);
+      return scale(col[y][x], lvl[y][x] * algo.staerke / 100);
     });
   };
   algo.rgbMapStepCount = function(width, height) { return 64; };

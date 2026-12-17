@@ -193,7 +193,7 @@ fixture list opens the type of a fixture.
   marks steps so you can set fade-in/hold for all of them. “Δ” shows how many fixtures change compared with the previous step; the total
   duration is shown at the top.
 - **RGB patterns**, **Movements** (moving heads), **Collections**. LightDeck's own patterns: **Rainbow** (moving, all at once
-  or static), **Colour wave** (between two colours), **Comet** (point of light with a tail), **Sparkle**. Under “More settings” the
+  or static), **Colour wave** (between two colours), **Comet** (point of light with a tail), **Sparkle** (with “Stärke in Prozent” = strength: how much colour a spark has – with the blend mode “Subtract”, how much it takes away). Under “More settings” the
   **direction** (left → right, right → left, top/bottom, centre → outside …) – it follows the arrangement of the group; for “by position in the
   room”, arrange the group **as in the room**.
 - **🎨 Paint pattern** (in the RGB pattern next to the pattern selection): paint your own pattern frame by frame on the group's grid – brush colours,
@@ -323,9 +323,11 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   the room view and set them in the bar under “🎚 Channels …” (e.g. strobe or white only for these fixtures) – the channel type is stored, so it still
   fits after a new base or on another device.
   **Order**: tap parts to append them (repeats allowed), move by dragging (PC) or tap and ◀ ▶.
+  **Remove a part** (e.g. pre-chorus, bridge, ending): “✕” at the top right of the tile or “✕ Remove part” in the part – after confirming, it disappears from the order, its part scene is deleted and the song cue list is rebuilt. Change a part’s name and kind in the part (fields “Name” and “Kind”).
   This creates real scenes “Song › Part” in QLC+ (with effects a collection “Song › Part ✦”) and a cue list “Song: title”
   (one step per part, waits for “Next”). When the base changes, LightDeck recalculates the parts – their own changes stay.
-  In the **planner** a song with the same title automatically gets its song cue list; for unknown songs “🎵＋ create as song” creates it.
+  In the **planner** a song with the same title automatically gets its song cue list. Every song row without a song shows the field **Song name** – prefilled with the title without the leading number (“1.”, “EG 123:”, “No. 4 –”), editable. If a song with this name already exists, it shows “🎵 exists” and is used. “**🎵＋ Create all new songs (n)**” creates all missing songs at once (verse + chorus, base = chosen scene) without leaving the planner and uses them as the mood; “🎵＋ create as song” does this for one row, “✎ edit” opens the song. The row’s title (note in the cue list) stays as it is.
+- **Function selections** (Operate › Cue list, Setup › Cue lists, step editor, layout elements, planner, schedules, keys & faders, presentation, songs …) are grouped and alphabetical everywhere: “🎵 Songs (› folder)” separate from real cue lists (“Cue lists › folder”), then scenes, sequences, RGB patterns, movements, collections, shows … each by folder.
 - **Sharing songs** (Setup › Service › Songs): “⬇ Export” in a song (or “⬇ Export all” above the list) downloads a file `<title>.ldcsong` –
   with base, part scenes, effects, song cue list, the fixtures and groups it uses and custom fixture types. “⬆ Import song …” on another
   device or in another project first shows what will happen: per fixture “use existing fixture” (same type; the identical fixture is
