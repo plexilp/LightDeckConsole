@@ -71,10 +71,18 @@ export const rowTarget = (r) => (r.song !== undefined && r.song !== null && Stri
 export const rowSong = (ctx, r) => (r.type === 'song' ? libSong(ctx, rowTarget(r)) || libSong(ctx, r.title) : null);
 /** Zeile, für die es noch kein Lied gibt (und kein gleichnamiges in der Bibliothek) */
 export const needsSong = (ctx, r) => r.type === 'song' && !!r.title.trim() && !!rowTarget(r) && !rowSong(ctx, r) && !ctx.library.some((x) => normT(x.title) === normT(rowTarget(r)));
-/** neue Lieder je Liedname (gleiche Namen nur einmal), Basis = gewählte Stimmung, wenn sie eine Szene ist */
+/** neue Lieder je Liedname (gleiche Namen nur einmal). Die gewählte Stimmung geht nicht verloren: eine Szene wird die Basis,
+    jede andere Stimmung (Ablauf, RGB-Muster, Bewegung, Kollektion …) wird Effekt in allen Teilen (look) – sonst bekäme das Lied
+    kein Licht und die Zeile verlöre ihre Stimmung, sobald der (leere) Lied-Ablauf sie ersetzt. */
 export function newSongsFor(ctx, rows) {
   const m = new Map();
-  for (const r of rows) if (needsSong(ctx, r)) { const k = normT(rowTarget(r)); if (!m.has(k)) m.set(k, { title: rowTarget(r), base: ctx.fns.some((f) => f.id === r.mood && f.type === 'Scene') ? r.mood : null }); }
+  const songCh = new Set(ctx.library.map((x) => x.chaser));
+  for (const r of rows) if (needsSong(ctx, r)) {
+    const k = normT(rowTarget(r)); if (m.has(k)) continue;
+    const f = ctx.fns.find((x) => x.id === r.mood);
+    const scene = f && f.type === 'Scene';
+    m.set(k, { title: rowTarget(r), base: scene ? r.mood : null, look: f && !scene && !songCh.has(f.id) ? r.mood : null });
+  }
   return [...m.values()];
 }
 /** frühere Zuordnungen (neueste zuerst): aus gespeicherten Abläufen */

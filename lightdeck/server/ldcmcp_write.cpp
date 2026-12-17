@@ -1794,6 +1794,13 @@ QJsonObject LdcMcp::toolPlanService(const QJsonObject &args, QString &error)
             QJsonObject song = coreCall("songcore", "buildSongSpec", QJsonArray{ t.value("title").toString().left(120), t.value("base"), QJsonArray() }, error).toObject();
             if (!error.isEmpty())
                 return QJsonObject();
+            // gewählte Stimmung, die keine Szene ist (Ablauf, RGB-Muster …), als Effekt in alle Teile – wie im Planer
+            if (t.value("look").isDouble() && m_doc->function(quint32(t.value("look").toInteger())) != nullptr)
+            {
+                song = coreCall("songcore", "applyLook", QJsonArray{ song, t.value("look") }, error).toObject();
+                if (!error.isEmpty())
+                    return QJsonObject();
+            }
             QJsonArray songs = pd->value("songs").toArray();
             songs.append(song);
             pd->setValue("songs", songs);

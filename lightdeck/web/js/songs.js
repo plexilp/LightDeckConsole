@@ -15,7 +15,7 @@
 // berechnet – die eigenen Änderungen eines Teils bleiben.
 // API: project.extra.get/set, function.list/rename/delete/path.set/start/stop, scene.get/create/values.set, collection.create/update,
 // chaser.create/steps.set, group.list, fixture.list. Weitergeben (Export/Import als .ldcsong): songtransfer.js.
-import { KIND_DEFS, ENERGY_STEP, normT, hasChanges, targetIds, computePart, newPart as coreNewPart, nextPartName, buildSong as coreBuildSong, ownIds, materializeSteps } from './core/songcore.js';   // gemeinsamer Kern (auch im Server, MCP)
+import { KIND_DEFS, ENERGY_STEP, normT, hasChanges, targetIds, computePart, newPart as coreNewPart, nextPartName, buildSong as coreBuildSong, ownIds, materializeSteps, applyLook } from './core/songcore.js';   // gemeinsamer Kern (auch im Server, MCP)
 import { ROLE_LABELS } from '../sim/fixtures.js';
 import { listTools, byFolder } from './listsort.js';
 import { fnOptions, byName } from './fnselect.js';
@@ -403,6 +403,7 @@ export function mountSongs(ctx, openEditor) {
       if (known) { out.push(known); continue; }
       const base = Number.isInteger(it.base) && exists(it.base, 'Scene') ? it.base : null;
       const s = buildSong(title, null, base);
+      if (Number.isInteger(it.look) && exists(it.look)) applyLook(s, it.look);   /* gewählte Stimmung, die keine Szene ist, als Effekt */
       songs.push(s); made.push(s); out.push(s);
     }
     if (made.length) {

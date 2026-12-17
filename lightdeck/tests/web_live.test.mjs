@@ -5051,9 +5051,10 @@ await step('Planer: Liedname je Lied-Zeile (Nummer vorne weg, änderbar), „�
   const ids = await page.evaluate(async () => {
     const a = window.ldc.api;
     const sc = (await a.call('scene.create', { name: 'PB Warm', values: [] })).id;
+    const lauf = (await a.call('chaser.create', { name: 'PB Lauf', steps: [{ function: sc, hold: null }] })).id;   /* Stimmung, die keine Szene ist */
     const before = (await a.call('project.extra.get', { key: 'songs' })).value;
     const plans = (await a.call('project.extra.get', { key: 'servicePlans' })).value;
-    return { sc, before, plans };
+    return { sc, lauf, before, plans };
   });
   const songs = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (Array.isArray(r.value) ? r.value : [])));
   try {
@@ -5073,7 +5074,8 @@ await step('Planer: Liedname je Lied-Zeile (Nummer vorne weg, änderbar), „�
     // Liedname ändern, Stimmung (Szene) als Basis
     await setVal('#setupPlanner tr[data-i="1"] [data-sn]', 'PB Zweites');
     await page.select('#setupPlanner tr[data-i="0"] [data-m]', String(ids.sc));
-    for (const i of [1, 2]) await page.select(`#setupPlanner tr[data-i="${i}"] [data-m]`, '');
+    await page.select('#setupPlanner tr[data-i="1"] [data-m]', '');
+    await page.select('#setupPlanner tr[data-i="2"] [data-m]', String(ids.lauf));   /* Ablauf als Stimmung → wird Effekt im Lied */
     await page.waitForFunction(() => /\(3\)/.test(document.querySelector('#setupPlanner [data-mkall]')?.textContent || '') && !document.querySelector('#setupPlanner [data-mkall]').hidden, { timeout: T(3000) });
     await clickNow('#setupPlanner [data-mkall]');
     await page.waitForFunction(() => document.querySelectorAll('#setupPlanner [data-edsong]').length === 3, { timeout: T(20000), polling: 300 });
@@ -5085,6 +5087,8 @@ await step('Planer: Liedname je Lied-Zeile (Nummer vorne weg, änderbar), „�
     assert.ok(!by('PB Zweites Lied'), 'Liedname statt Titel');
     assert.strictEqual(by('PB Erstes Lied').base, ids.sc, 'Basis = gewählte Szene');
     assert.strictEqual(by('PB Drittes').base, null);
+    assert.ok(by('PB Drittes').parts.every((p) => (p.effects || []).includes(ids.lauf)), 'Ablauf-Stimmung als Effekt in allen Teilen (Lied hat Licht)');
+    assert.ok(by('PB Zweites').parts.every((p) => !(p.effects || []).length), 'ohne Stimmung: keine Effekte');
     assert.deepStrictEqual(by('PB Zweites').parts.map((p) => p.kind), ['verse', 'chorus'], 'wie „＋ Lied“');
     const moods = await page.$$eval('#setupPlanner tr[data-i] [data-m]', (l) => l.map((s) => s.value));
     assert.deepStrictEqual(moods, ['PB Erstes Lied', 'PB Zweites', 'PB Drittes'].map((t) => String(by(t).chaser)), 'Lied-Abläufe zugeordnet');
@@ -5107,7 +5111,7 @@ await step('Planer: Liedname je Lied-Zeile (Nummer vorne weg, änderbar), „�
       for (const s of now) if (!keep.has(s.id)) for (const f of fl) if ((f.path || '') === 'Lieder/' + s.title) await a.call('function.delete', { id: f.id }).catch(() => {});
       await a.call('project.extra.set', { key: 'songs', value: Array.isArray(x.before) ? x.before : null });
       await a.call('project.extra.set', { key: 'servicePlans', value: Array.isArray(x.plans) ? x.plans : null });
-      for (const id of [x.cue, x.sc]) if (id !== undefined) await a.call('function.delete', { id }).catch(() => {});
+      for (const id of [x.cue, x.lauf, x.sc]) if (id !== undefined) await a.call('function.delete', { id }).catch(() => {});
     }, ids).catch(() => {});
     await page.click('#areas button[data-area="play"]').catch(() => {});
   }

@@ -120,6 +120,12 @@ export function buildSong(title, like, base, kindLabel) {
   }
   return s;
 }
+/** Stimmung, die keine Szene ist (Ablauf, RGB-Muster, Bewegung …), als Effekt in alle Teile eines neuen Lieds übernehmen */
+export function applyLook(s, look) {
+  if (look === null || look === undefined || !Number.isInteger(look)) return s;
+  for (const p of s.parts) if ((p.effects || []).indexOf(look) < 0) p.effects = (p.effects || []).concat([look]);
+  return s;
+}
 /** Funktionen, die zu einem Lied gehören (Lied-Ablauf, Teil-Szenen, Kollektionen – nicht die Basis) */
 export const ownIds = (s) => new Set([s.chaser].concat(...s.parts.map((p) => [p.scene, p.coll])).filter((x) => x !== null && x !== undefined));
 
