@@ -20,7 +20,8 @@ for i in $(seq 1 60); do
   node -e "fetch('http://127.0.0.1:9999/app/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break
   sleep 1
 done
-cd "$REPO/lightdeck/tests" && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
+# MCP (KI-Assistent) zuerst: api_v2.test.mjs endet mit einer Sperre nach Fehlversuchen
+cd "$REPO/lightdeck/tests" && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp.test.mjs && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
 rc=$?
 sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
 [ -n "$RM_BUILD" ] && rm -f "$REPO/lightdeck/web/build.json"

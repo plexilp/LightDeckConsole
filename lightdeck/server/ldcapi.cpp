@@ -36,6 +36,7 @@
 #include "ldcapi.h"
 #include "ldcprojectdata.h"
 #include "ldclevels.h"
+#include "ldcmcp.h"
 #include "qhttpserver/qhttpconnection.h"
 #include "qhttpserver/qhttpresponse.h"
 #include "qlcfile.h"
@@ -505,6 +506,27 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
     send(conn, resp);
 }
 
+QJsonValue LdcApi::callInternal(Role role, const QString &user, const QString &method, const QJsonObject &params,
+                                 QString &errCode, QString &errMsg)
+{
+    if (role < requiredRole(method))
+    {
+        errCode = "forbidden";
+        errMsg = QString("Keine Berechtigung für %1 (Rolle %2)").arg(method, roleName(role));
+        return QJsonValue();
+    }
+    Client internal;
+    internal.role = role;
+    internal.user = user;
+    return dispatch(internal, method, params, errCode, errMsg);
+}
+
+void LdcApi::addLog(const QString &user, const QString &role, const QString &ip, const QString &action,
+                    const QString &detail, const QString &error)
+{
+    m_log.add(user, role, ip, action, detail, error);
+}
+
 LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
@@ -512,6 +534,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "system.backups.list", Admin }, { "system.backups.get", Admin }, { "system.backups.create", Admin }, { "system.backups.settings", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
+        { "mcp.settings.get", Admin }, { "mcp.settings.set", Admin }, { "mcp.key.create", Admin }, { "mcp.key.revoke", Admin }, { "mcp.changes.get", Admin },
         { "subscribe", Guest }, { "unsubscribe", Guest },
         { "function.list", Guest }, { "function.get", Guest }, { "function.usage", Guest }, { "chgroup.list", Guest }, { "chgroup.create", Technician }, { "chgroup.update", Technician }, { "chgroup.delete", Technician },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
@@ -550,7 +573,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 QStringList LdcApi::methodNames() const
 {
     return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "system.backups.list", "system.backups.get", "system.backups.create", "system.backups.settings", "auth.whoami", "auth.login", "auth.logout",
-                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "subscribe", "unsubscribe",
+                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "mcp.settings.get", "mcp.settings.set", "mcp.key.create", "mcp.key.revoke", "mcp.changes.get", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.usage", "chgroup.list", "chgroup.create", "chgroup.update", "chgroup.delete", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify", "fixture.replace", "fixture.replace.undo",
@@ -671,6 +694,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
     if (method.startsWith("auth."))
         return dispatchAuth(client, method, params, errCode, errMsg);
+    if (method.startsWith("mcp.") && m_mcp)
+        return m_mcp->dispatchApi(method, params, errCode, errMsg);   // LightDeck Console: KI-Assistent (ldcmcp.cpp)
 
     // --- Abos: functions, engine, project, universe.<n> (n ab 1)
     if (method == "subscribe" || method == "unsubscribe")

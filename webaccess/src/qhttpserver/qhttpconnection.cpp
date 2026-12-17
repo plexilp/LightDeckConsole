@@ -364,9 +364,10 @@ int QHttpConnection::Body(http_parser *parser, const char *at, size_t length)
 
     // LightDeck Console: Grenzen für den Inhalt von Anfragen. Der Inhalt wird im Speicher gesammelt, auch vor der
     // Anmeldung – ohne Grenze könnte ein Client im Netz den Speicher füllen. Je Anfrage 8 MB (Projekte), nur das
-    // Hochladen von Audio/Video bis 64 MB; alle Verbindungen zusammen höchstens 160 MB.
-    const bool media = theConnection->m_request->url().path() == QLatin1String("/api/v2/media");
-    const qint64 limit = (media ? 64LL : 8LL) * 1024 * 1024;
+    // Hochladen von Audio/Video bis 64 MB, KI-Assistent (/mcp) bis 1 MB; alle Verbindungen zusammen höchstens 160 MB.
+    const QString path = theConnection->m_request->url().path();
+    const bool media = path == QLatin1String("/api/v2/media");
+    const qint64 limit = path == QLatin1String("/mcp") ? 1024LL * 1024 : (media ? 64LL : 8LL) * 1024 * 1024;
     if (theConnection->m_request->m_body.size() + qint64(length) > limit
         || QHttpRequest::s_bufferedTotal.load() + qint64(length) > 160LL * 1024 * 1024)
     {

@@ -58,6 +58,7 @@ class SimpleDesk;
 class QHttpConnection;
 class QHttpResponse;
 class QHttpRequest;
+class LdcMcp;
 
 /**
  * API v2 von LightDeck Console (siehe lightdeck/KONZEPT.md, Abschnitt 4.2).
@@ -107,6 +108,15 @@ public:
     /** GET /api/v2/present?key=…&song=…&slide=… (Präsentationsprogramme melden Lied/Folie; ldcapi_present.cpp) */
     bool handlePresentHttp(QHttpRequest *req, QHttpResponse *resp);
     static QString appDirectory();
+
+    /** LightDeck Console: MCP-Schnittstelle (ldcmcp.cpp) – Methoden mcp.* der API v2 gehen dorthin */
+    void setMcp(LdcMcp *mcp) { m_mcp = mcp; }
+    /** interner Aufruf einer Methode mit gegebener Rolle (für MCP): gleiche Logik und Rechteprüfung wie über den WebSocket */
+    QJsonValue callInternal(Role role, const QString &user, const QString &method, const QJsonObject &params,
+                            QString &errCode, QString &errMsg);
+    /** Eintrag im Protokoll für Admins (system.log) */
+    void addLog(const QString &user, const QString &role, const QString &ip, const QString &action,
+                const QString &detail, const QString &error = QString());
 
 signals:
     /** Projekt als QLC+-XML anfordern (direkt verbunden; der Empfänger füllt xml, leer = Fehler) */
@@ -246,6 +256,7 @@ private:
     /** Universes (ab 0), in denen das Mischpult der QLC+-Oberfläche (Simple Desk) gerade Kanäle setzt */
     QList<int> simpleDeskUniverses() const;
     LdcAuth *m_auth = nullptr;
+    LdcMcp *m_mcp = nullptr;               ///< LightDeck Console: MCP (ldcmcp.cpp)
     LdcLevels *m_levels = nullptr;
     LdcLog m_log;                          ///< Protokoll für Admins (system.log)
     bool logged(const QString &method) const;

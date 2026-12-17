@@ -46,6 +46,7 @@ class QHttpConnection;
 class QJsonObject;
 class LdcApi;  // LightDeck Console
 class LdcAuth; // LightDeck Console
+class LdcMcp;  // LightDeck Console
 
 class WebAccessQml final : public WebAccessBase
 {
@@ -122,6 +123,7 @@ protected:
     QSet<quint32> m_connectedWidgets;
     LdcApi *m_ldcApi;               ///< LightDeck Console: API v2
     LdcAuth *m_ldcAuth = nullptr; ///< LightDeck Console: Anmeldung ohne -wa
+    LdcMcp *m_ldcMcp = nullptr;   ///< LightDeck Console: KI-Assistent (MCP, /mcp)
 };
 
 #endif // WEBACCESS_QML_H

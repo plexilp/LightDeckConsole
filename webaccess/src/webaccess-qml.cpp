@@ -29,6 +29,7 @@
 
 #include "webaccess-qml.h"
 #include "ldcapi.h" // LightDeck Console
+#include "ldcmcp.h" // LightDeck Console
 #include "webaccessauth.h"
 #include "webaccesssimpledesk.h"
 #include "webaccessnetwork.h"
@@ -437,6 +438,8 @@ WebAccessQml::WebAccessQml(Doc *doc, VirtualConsole *vcInstance, SimpleDesk *sdI
         m_ldcAuthActive = true;
         m_ldcApi->setAuth(m_ldcAuth);
     }
+    m_ldcMcp = new LdcMcp(m_doc, m_ldcApi, this);   // LightDeck Console: /mcp (Standard aus)
+    m_ldcApi->setMcp(m_ldcMcp);
     connect(m_ldcApi, &LdcApi::requestProjectLoad, this, [this](const QByteArray &xml)
     {
         m_pendingProjectLoaded = false;
@@ -455,6 +458,10 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     QString content;
 
     qDebug() << Q_FUNC_INFO << req->methodString() << req->url();
+
+    // LightDeck Console: KI-Assistent (MCP) mit eigenem Schlüssel, eigener Herkunftsprüfung und Begrenzung; aus = 404
+    if (m_ldcMcp && m_ldcMcp->handleHttp(req, resp))
+        return;
 
     // LightDeck Console: Anmeldung. Mit -wa wie bisher, sonst über LdcAuth (Rollen, Gast, Sitzungen)
     LdcAuth::Identity ldcIdentity;
