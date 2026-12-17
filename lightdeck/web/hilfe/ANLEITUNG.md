@@ -437,6 +437,14 @@ sofort – abgesichert so:
   dann „Wurde danach geändert – nicht zurückgesetzt“. Ist die Sicherung einer Sitzung inzwischen gelöscht, geht nur noch das
   einzelne Zurücknehmen.
 
+**Ansehen:** Die KI kann sich das Licht ansehen, ohne etwas einzuschalten: ein **Bild vom Raum von oben** (zeichnet LightDeck selbst,
+für die aktuelle Ausgabe oder eine Szene bzw. einen Lied-Teil), eine **Beschreibung in Worten** (vorne/hinten, links/rechts, je
+Gruppe) und – wenn LightDeck gerade in einem Browser offen ist – ein **3D-Bild** wie in der Ansicht Raum (das Gerät zeichnet es
+unsichtbar, die Anzeige ändert sich nicht; ein PC antwortet vor Handy und Tablet). Mit dem Schalter **„KI darf zum Ansehen Licht
+einschalten“** (Standard aus) darf sie eine Szene kurz auf den **echten Lampen** zeigen: oben erscheint auf allen Geräten
+„🤖 KI zeigt gerade: …“ mit **■ Stopp**; nach höchstens 5 Minuten geht es von selbst aus, und nie, während ein Gottesdienst-Ablauf
+oder ein Lied läuft.
+
 ## Häufige Fragen
 
 ### Die Lampe leuchtet nicht, obwohl die Szene an ist

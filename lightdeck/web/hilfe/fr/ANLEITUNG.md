@@ -423,6 +423,13 @@ palettes. Les modifications s’appliquent tout de suite – avec ces garanties 
 - **↺ annuler** ne rétablit rien de ce qui a été modifié ensuite (par toi ou une modification IA ultérieure) – le journal indique
   alors « Modifié ensuite – non rétabli ». Si la sauvegarde d’une session a été supprimée entre-temps, seule l’annulation une à une reste possible.
 
+**Visualiser :** l’IA peut regarder la lumière sans rien allumer : une **image de la salle vue d’en haut** (dessinée par LightDeck
+lui-même, pour la sortie actuelle ou une scène ou partie de chant), une **description en mots** (devant/derrière, gauche/droite, par
+groupe) et – si LightDeck est ouvert dans un navigateur – une **image 3D** comme la vue Salle (l’appareil la dessine de façon invisible,
+l’affichage ne change pas ; un PC répond avant téléphone et tablette). Avec l’interrupteur **« L’IA peut allumer la lumière pour
+visualiser »** (désactivé par défaut), elle peut montrer brièvement une scène sur les **vrais projecteurs** : tous les appareils affichent
+en haut « 🤖 L’IA montre : … » avec **■ Stop** ; cela s’arrête seul après 5 minutes au plus, et jamais pendant le déroulement d’un culte ou un chant.
+
 ## Questions fréquentes
 
 ### Le projecteur ne s’allume pas alors que la scène est active

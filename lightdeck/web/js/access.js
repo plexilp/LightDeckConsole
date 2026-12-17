@@ -108,6 +108,7 @@ export function mountAccess(ctx) {
     $('#acMcpOn').checked = !!s.enabled; $('#acMcpOn').disabled = !!s.disabledByServer;
     $('#acMcpRole').value = s.role || 'read';
     $('#acMcpHuman').checked = !!s.allowEditHuman; $('#acMcpHuman').disabled = s.role !== 'prepare';
+    $('#acMcpPreview').checked = !!s.allowPreview; $('#acMcpPreview').disabled = s.role !== 'prepare';
     $('#acMcpRevoke').disabled = !s.hasKey;
     $('#acMcpKey').textContent = '🔑 ' + (s.hasKey ? t('Neuen Schlüssel erzeugen') : t('Schlüssel erzeugen'));
     const st = s.disabledByServer ? t('Auf diesem Gerät abgeschaltet (vom Betreiber).')
@@ -135,6 +136,10 @@ export function mountAccess(ctx) {
   });
   $('#acMcpHuman').addEventListener('change', async (e) => {
     try { await api.call('mcp.settings.set', { allowEditHuman: e.target.checked }); } catch (err) { banner(err.message, 'bad'); }
+    renderMcp();
+  });
+  $('#acMcpPreview').addEventListener('change', async (e) => {
+    try { await api.call('mcp.settings.set', { allowPreview: e.target.checked }); } catch (err) { banner(err.message, 'bad'); }
     renderMcp();
   });
   $('#acMcpKey').onclick = async () => {
@@ -176,7 +181,7 @@ export function mountAccess(ctx) {
             : `<button type="button" class="danger" data-mcprevert="${esc(sid)}" ${open ? '' : 'disabled'}>⟲ ${t('Sitzung zurücknehmen')}</button>`) : ''}</div>
         <ul>${list.map((e) => `<li class="mcpentry ${e.undone ? 'undone' : ''}"><span class="mcptime">${esc(fmtShort(e.time))}</span>
           <span class="mcptext" translate="no">${esc(tServer(e.summary))}${e.note ? `<small class="muted"> · ${esc(noteText(e.note))}</small>` : ''}</span>
-          ${e.undone ? `<small class="muted">${t('zurückgenommen')}</small>` : e.undoable ? `<button type="button" data-mcpundo="${e.id}">↺ ${t('rückgängig')}</button>` : `<small class="muted">${t('nur mit der ganzen Sitzung')}</small>`}</li>`).join('')}</ul></li>`;
+          ${e.undone ? `<small class="muted">${t('zurückgenommen')}</small>` : e.undoable ? `<button type="button" data-mcpundo="${e.id}">↺ ${t('rückgängig')}</button>` : e.tool === 'preview_live' ? '' : `<small class="muted">${t('nur mit der ganzen Sitzung')}</small>`}</li>`).join('')}</ul></li>`;
     }).join('') || `<li class="muted small">${t('Noch keine Änderungen durch die KI.')}</li>`;
   }
   $('#acMcpReload').onclick = () => renderChanges();

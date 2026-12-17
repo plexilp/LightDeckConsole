@@ -116,7 +116,14 @@ Zusätzlich prüft der Server: Werte an Gruppen, deren Lampen den Kanal nicht ha
   `confirm` des Modells zählt nicht mehr; Schreiben nur in von `initialize` vergebenen Sitzungen; eindeutige Sicherungsnamen, vom
   Protokoll benutzte Sicherungen bleiben beim Aufräumen; Rückgängig überspringt danach Geändertes; Begrenzung erst nach dem
   Schlüssel (vorher nur Fehlversuche); Obergrenzen für angelegte Objekte, Teile je Lied, innere Listen, Rechenzeit des JS-Kerns.
-- M3 offen (Ansehen: 2D-Bild, Text-Beschreibung, 3D über offenen Browser, Licht zum Ansehen mit Schalter).
+- **M3 Ansehen: umgesetzt** – `render_plan` (2D-Grundriss als PNG vom Server, QPainter, auch für Szene/Lied-Teil ohne Starten),
+  `describe_look` (Text je Bereich und Gruppe), `render_3d` (3D-Bild über einen offenen Browser: Ereignis an alle Geräte, das erste
+  sichtbare antwortet, Handys warten; ohne Browser/nach 8 s Fehler mit Hinweis auf `render_plan`), `preview_live`/`stop_preview`
+  (nur mit Schalter „KI darf zum Ansehen Licht einschalten“, Standard aus; nie während Gottesdienst-Ablauf oder Lied; endet von
+  selbst; Protokoll; Hinweis mit Stopp auf allen Geräten). Beschreibung: `MCP.md`. Tests: `mcp_view.test.mjs`, Browser-Schritt,
+  SDK-Gegenprobe mit Bild.
+  Grenzen: Bilder zeigen den statischen Zustand (Effekte eines Lied-Teils nur als Hinweis); Moving Heads im Grundriss ohne
+  berechneten Strahl (Text nennt Pan/Tilt); 3D-Bild nur, solange LightDeck in einem Browser offen ist.
 
 ## Entscheidungen des Users (2026-12-17)
 1. Programm: **Claude Code** (Heimnetz, HTTP + Schlüssel). Claude Desktop/claude.ai später, falls gewünscht.

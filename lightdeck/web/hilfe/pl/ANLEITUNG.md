@@ -434,6 +434,13 @@ zabezpieczone tak:
 - **↺ cofnij** nie przywraca niczego, co zmieniono później (ty lub późniejsza zmiana AI) – w dzienniku jest wtedy „Zmienione później
   – nie przywrócono”. Jeśli kopia zapasowa sesji została w międzyczasie usunięta, można cofać już tylko pojedynczo.
 
+**Podgląd:** AI może obejrzeć światło bez włączania czegokolwiek: **obraz sali z góry** (rysuje go sam LightDeck, dla bieżącego
+wyjścia albo sceny lub części pieśni), **opis słowami** (przód/tył, lewo/prawo, według grup) oraz – jeśli LightDeck jest otwarty w
+przeglądarce – **obraz 3D** jak w widoku Sala (urządzenie rysuje go niewidocznie, ekran się nie zmienia; komputer odpowiada przed
+telefonem i tabletem). Z przełącznikiem **„AI może włączać światło do podglądu”** (domyślnie wyłączony) może krótko pokazać scenę na
+**prawdziwych lampach**: u góry na wszystkich urządzeniach pojawia się „🤖 AI pokazuje teraz: …” z **■ Stop**; wyłącza się samo
+najpóźniej po 5 minutach i nigdy podczas przebiegu nabożeństwa ani pieśni.
+
 ## Częste pytania
 
 ### Oprawa nie świeci, choć scena jest włączona

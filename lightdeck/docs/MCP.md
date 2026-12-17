@@ -2,7 +2,8 @@
 
 LightDeck Console bietet eine Schnittstelle nach dem **Model Context Protocol (MCP)**. Damit kann ein KI-Programm (z. B. Claude Code)
 das Projekt lesen, beim Vorbereiten beraten und – mit der Rolle „vorbereiten“ – selbst Szenen, Lieder, Effekte, Abläufe, Gottesdienst-Pläne,
-Gruppen und Paletten anlegen. Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umgesetzt sind **Stufe M1 (Lesen)** und **M2 (Anlegen)**.
+Gruppen und Paletten anlegen und sich das Licht **ansehen** (Bild vom Raum, Text-Beschreibung, 3D-Bild, auf Wunsch kurz auf den echten
+Lampen). Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umgesetzt sind **Stufe M1 (Lesen)**, **M2 (Anlegen)** und **M3 (Ansehen)**.
 
 ## Endpunkt
 - `POST http://<gerät>:9999/mcp` – MCP-Transport „Streamable HTTP“, JSON-RPC 2.0, Antworten immer als `application/json` (kein SSE).
@@ -18,7 +19,8 @@ Gruppen und Paletten anlegen. Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umge
 - Ab Version 2025-06-18 enthält jedes Werkzeug-Ergebnis zusätzlich `structuredContent` (gleiche Daten wie der Text).
 - Server-Code: `lightdeck/server/ldcmcp.cpp` (HTTP, JSON-RPC, Schlüssel), `ldcmcp_tools.cpp` (Lese-Werkzeuge, Umrechnung DMX →
   Farbe/%/Grad), `ldcmcp_write.cpp` (Werkzeuge zum Anlegen), `ldcmcp_core.cpp` (gemeinsamer JS-Kern über QJSEngine),
-  `ldcmcp_changes.cpp` (Sicherung, Protokoll, Rückgängig, Markierung).
+  `ldcmcp_changes.cpp` (Sicherung, Protokoll, Rückgängig, Markierung), `ldcmcp_view.cpp` (Ansehen: Bilder, Beschreibung, Licht
+  zum Ansehen); im Browser `web/js/aiview.js` (3D-Bild, Hinweis „KI zeigt gerade …“).
   Die Werkzeuge lesen über die API v2 (`LdcApi::callInternal`, Rechte eines Gastes) bzw. direkt aus dem Projekt; Schreib-Werkzeuge
   rufen die API v2 mit **Techniker-Rechten** (nie Admin).
 
@@ -31,12 +33,16 @@ Gruppen und Paletten anlegen. Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umge
   `tools/list`, sonst lehnt `tools/call` sie ab (`-32602`).
 - Einstellungen liegen in `~/.qlcplus/lightdeck-mcp.json` (neben der Anmeldedatei, Rechte 0600, anderer Ort: `LDC_MCP_FILE`) –
   **nie im Projekt**, also auch nicht in Export oder Sicherung des Projekts. `LDC_MCP_DISABLED=1` schaltet MCP fest ab (Demo-Server).
+- **Licht zum Ansehen** (`allowPreview`, Standard aus): Schalter „KI darf zum Ansehen Licht einschalten“ – siehe Stufe M3.
 - **Vorhandenes ändern** (`allowEditHuman`, Standard aus): Schalter „KI darf auch vorhandene (von Menschen angelegte) Szenen und
   Lieder ändern“ – siehe „Eigentum“ unten.
-- API v2 (nur Admin): `mcp.settings.get`, `mcp.settings.set { enabled?, role?, allowEditHuman? }`, `mcp.key.create` (Antwort enthält einmal `key`),
+- API v2 (nur Admin): `mcp.settings.get`, `mcp.settings.set { enabled?, role?, allowEditHuman?, allowPreview? }`, `mcp.key.create` (Antwort enthält einmal `key`),
   `mcp.key.revoke`, `mcp.changes.get` (Änderungsprotokoll: `entries` neueste zuerst, `sessions` mit Sicherung),
   `mcp.changes.undo { id }`, `mcp.session.revert { session }`; ab Techniker: `mcp.marks.accept { functions?, songs?, all? }`.
   Ereignis `mcp.change` (Thema `project`) an alle Geräte bei jeder KI-Änderung bzw. Rücknahme.
+  Stufe M3: `mcp.snapshot.reply { id, png }` (ab Gast; nur für eine offene Anfrage, PNG geprüft, höchstens 6 MB, große Bilder werden
+  verkleinert), `mcp.preview.get` (ab Gast), `mcp.preview.stop` (ab Bediener); Ereignisse `mcp.snapshot.request`,
+  `mcp.snapshot.done`, `mcp.preview` (Thema `project`).
 
 ## Schutz
 - **Herkunft:** Browser-Anfragen (mit `Origin`) nur von derselben, lokalen Adresse (wie die Oberfläche, Schutz vor DNS-Rebinding);
@@ -144,6 +150,19 @@ Server auf Deutsch („Lied: …“, „Lieder/…“), wie die Oberfläche in d
 - **Oberfläche:** ☰ › Zugang & PINs › 🤖 KI-Assistent › „Änderungen durch die KI“ (je Sitzung, neueste zuerst, ↺ je Eintrag,
   ⟲ Sitzung zurücknehmen); Hinweis oben auf allen Geräten bei jeder KI-Änderung.
 
+## Werkzeuge zum Ansehen (Stufe M3)
+| Werkzeug | Inhalt |
+|---|---|
+| `render_plan` (`scene` \| `song` + `part`, `labels`) | **2D-Grundriss als PNG** (1024 px breit, meist 30–100 KB), vom Server gezeichnet (QPainter in ein QImage, geht offscreen auf dem Pi): Raum und Objekte aus `project.extra` „simulator“ (Bühne oben, Publikum unten, links/rechts vom Publikum aus), Lampen an ihrem Platz in Farbe/Helligkeit, Lichtfleck am Zielpunkt bzw. unter der Lampe, Kegel angedeutet (Farben addieren sich), Legende mit Gruppen, Hinweise, Maßstab; Lampen ohne Platz in einer Reihe unter dem Raum. Ohne `scene`/`song`: aktuelle Ausgabe. Antwort: MCP-Bild-Inhalt `{ type: "image", data, mimeType: "image/png" }` + Text (Titel, Größe, `positions` je Lampe in Pixeln, Hinweise). |
+| `describe_look` (gleiche Angaben) | Text: je Bereich (vorne/Mitte/hinten × links/Mitte/rechts, wie `fixturePlace`) und je Gruppe Farbe in Worten + Helligkeit (`red 50 %`, `warm white 80 %`, `off`, „2 of 4 on“), wohin Moving Heads zeigen; zusätzlich als Liste (`areas`, `groups` mit Farbe hex). |
+| `render_3d` (gleiche Angaben, `camera`: `front`/`top`/`side`) | **3D-Bild über einen offenen Browser**: Ereignis `mcp.snapshot.request { id, camera, live, universes }` an alle Geräte; ein sichtbares Gerät (kein Kiosk, Seite im Vordergrund; Handys warten 1,5 s, Tablets 0,5 s, damit ein PC zuerst antwortet) zeichnet die 3D-Ansicht (`sim/stage.js`) mit den Werten unsichtbar in einen eigenen Canvas 1024 × 640 – die Live-Ansicht bleibt, nichts wird gestartet – und antwortet mit `mcp.snapshot.reply`. Das erste Bild gilt, `mcp.snapshot.done` beendet die Anfrage überall. Die MCP-Antwort wartet ohne den Server anzuhalten; ohne Browser sofort, nach 8 s ohne Antwort mit Fehler und Hinweis auf `render_plan`. |
+| `preview_live` (Rolle „vorbereiten“, `scene` \| `song` + `part`, `seconds` 10–300, Standard 120) | Szene bzw. Lied-Teil (mit Effekten: dessen Kollektion) **auf den echten Lampen** einschalten – nur mit dem Schalter `allowPreview` („KI darf zum Ansehen Licht einschalten“, Standard aus), **nie während ein Gottesdienst-Ablauf oder ein Lied live läuft** (Lied-Ablauf läuft, oder ein Ablauf aus dem Planer bzw. mit Liedern). Endet von selbst nach `seconds`, sofort, wenn ein Gottesdienst/Lied startet, der Schalter oder MCP ausgeht oder jemand die Funktion stoppt. Steht im Protokoll (nicht rückgängig, ändert nichts am Projekt), Hinweis „🤖 KI zeigt gerade: …“ mit ■ Stopp auf allen Geräten. Eine neue Vorschau ersetzt die alte. |
+| `stop_preview` (Rolle „vorbereiten“) | schaltet die Vorschau wieder aus. |
+
+Bilder und Beschreibung rechnen aus den Werten (gleiche Umrechnung DMX → Farbe/% wie `get_scene`); ein Lied-Teil ohne eigene
+Änderungen zeigt die Basis, Effekte eines Teils sind im Bild nicht zu sehen (Hinweis). Hat eine Lampe einen Dimmer, den die Szene
+nicht setzt, ist sie dunkel (wie auf den echten Lampen, Hinweis).
+
 ## Beispiele
 Claude Code verbinden (Befehl steht fertig in der Oberfläche):
 ```
@@ -172,8 +191,11 @@ Anlegen (Rolle „vorbereiten“):
   in `lightdeck/dev/test-api.sh` und in der CI vor `api_v2.test.mjs`.
 - Browser-Schritte „Zugang › KI-Assistent (MCP)“ und „KI-Assistent (MCP Stufe 2)“ (Hinweis, 🤖, „✓ übernehmen“, Protokoll mit ↺)
   in `web_live.test.mjs`.
+- `lightdeck/tests/mcp_view.test.mjs` (Ansehen: PNG gültig und 1024 px breit, rote Szene → rote Pixel an den Lampen, Lichtfleck am
+  Zielpunkt, aus = dunkel, aktuelle Ausgabe; Text mit Bereichen/Gruppen/Lied-Teil; `render_3d` ohne Browser, mit „Browser“ über die
+  API v2, Wartezeit; `preview_live` Schalter aus/an, nie während ein Lied läuft, Stopp, endet von selbst), in `test-api.sh` und CI.
+- Browser-Schritt „KI-Assistent (MCP Stufe 3)“ in `web_live.test.mjs`: `render_3d` mit der echten 3D-Ansicht der offenen Seite,
+  Hinweis „KI zeigt gerade …“ mit Stopp, Schalter in ☰ › Zugang & PINs.
 - Gegenprobe mit dem offiziellen SDK-Client: `node lightdeck/dev/mcp-sdk-check.mjs` (lädt `@modelcontextprotocol/sdk` nach
-  `/tmp/ldc-mcp-sdk`, keine Abhängigkeit des Projekts; ohne eigenen Schlüssel auch ein Schreib-Aufruf mit Rücknahme).
-
-## Nächste Stufen
-- **M3 (ansehen):** 2D-Bild vom Server, Text-Beschreibung, 3D-Bild über einen offenen Browser, Licht zum Ansehen (nur mit Schalter).
+  `/tmp/ldc-mcp-sdk`, keine Abhängigkeit des Projekts; Bild-Werkzeug `render_plan` und `describe_look`; ohne eigenen Schlüssel auch
+  ein Schreib-Aufruf mit Rücknahme).

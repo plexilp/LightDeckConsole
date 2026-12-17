@@ -66,6 +66,18 @@ try {
     console.log(r.isError ? '✘' : '✔', 'get_scene', scene.name, JSON.stringify(r.structuredContent?.groups ?? r.content[0].text).slice(0, 200));
     ok = ok && !r.isError;
   }
+  // Bild-Werkzeug (Stufe M3): 2D-Grundriss als MCP-Bild-Inhalt (image/png) + Text
+  if (tools.some((t) => t.name === 'render_plan')) {
+    const r = await client.callTool({ name: 'render_plan', arguments: scene ? { scene: scene.id } : {} });
+    const img = r.content?.find((c) => c.type === 'image');
+    const png = img ? Buffer.from(img.data, 'base64') : Buffer.alloc(0);
+    const good = !r.isError && img?.mimeType === 'image/png' && png.subarray(1, 4).toString() === 'PNG';
+    console.log(good ? '✔' : '✘', 'render_plan', good ? `${png.readUInt32BE(16)}×${png.readUInt32BE(20)} px, ${png.length} Bytes` : (r.content?.[0]?.text || 'kein Bild'));
+    ok = ok && good;
+    const d = await client.callTool({ name: 'describe_look', arguments: scene ? { scene: scene.id } : {} });
+    console.log(d.isError ? '✘' : '✔', 'describe_look', (d.structuredContent?.description || d.content[0].text).slice(0, 160));
+    ok = ok && !d.isError;
+  }
   // Schreib-Werkzeug (nur mit Rolle „vorbereiten“): Szene je Gruppe anlegen, im Protokoll wieder zurücknehmen
   if (apiCall && tools.some((t) => t.name === 'create_scene')) {
     const groups = (await client.callTool({ name: 'list_groups', arguments: {} })).structuredContent.groups || [];

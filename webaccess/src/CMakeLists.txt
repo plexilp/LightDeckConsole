@@ -53,6 +53,7 @@ if(qmlui)
         ../../lightdeck/server/ldclevels.cpp ../../lightdeck/server/ldclevels.h
         ../../lightdeck/server/ldcmcp.cpp ../../lightdeck/server/ldcmcp_tools.cpp ../../lightdeck/server/ldcmcp.h
         ../../lightdeck/server/ldcmcp_core.cpp ../../lightdeck/server/ldcmcp_write.cpp ../../lightdeck/server/ldcmcp_changes.cpp
+        ../../lightdeck/server/ldcmcp_view.cpp
     )
 else()
     list(APPEND WEBACCESS_SOURCES

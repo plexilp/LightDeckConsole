@@ -67,6 +67,7 @@ LdcMcp::LdcMcp(Doc *doc, LdcApi *api, QObject *parent)
     load();
     registerTools();
     registerWriteTools();
+    registerViewTools();
     connect(m_doc, SIGNAL(functionRemoved(quint32)), this, SLOT(slotFunctionRemoved(quint32)));
 }
 
@@ -98,6 +99,7 @@ void LdcMcp::load()
     m_enabled = o.value("enabled").toBool(false);
     m_role = o.value("role").toString() == "prepare" ? Role::Prepare : Role::Read;
     m_allowEditHuman = o.value("allowEditHuman").toBool(false);
+    m_allowPreview = o.value("allowPreview").toBool(false);
     m_keyHash = o.value("keyHash").toString();
     if (m_keyHash.size() != 64)
         m_keyHash.clear();
@@ -121,7 +123,7 @@ bool LdcMcp::save()
                          { "keyHash", m_keyHash }, { "keyHint", m_keyHint },
                          { "keyCreated", m_keyCreated.isValid() ? m_keyCreated.toUTC().toString(Qt::ISODate) : QString() },
                          { "lastUsed", m_lastUsed.isValid() ? m_lastUsed.toUTC().toString(Qt::ISODate) : QString() },
-                         { "lastClient", m_lastClient }, { "allowEditHuman", m_allowEditHuman } };
+                         { "lastClient", m_lastClient }, { "allowEditHuman", m_allowEditHuman }, { "allowPreview", m_allowPreview } };
     f.write(QJsonDocument(o).toJson());
     f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     return f.commit();
@@ -138,6 +140,7 @@ QJsonObject LdcMcp::settingsJson() const
         tools.append(t.name);
     return QJsonObject{ { "enabled", m_enabled && !hardDisabled() }, { "disabledByServer", hardDisabled() },
                         { "role", m_role == Role::Prepare ? "prepare" : "read" }, { "allowEditHuman", m_allowEditHuman },
+                        { "allowPreview", m_allowPreview }, { "preview", previewJson() },
                         { "hasKey", !m_keyHash.isEmpty() }, { "keyHint", m_keyHint },
                         { "keyCreated", m_keyCreated.isValid() ? QJsonValue(m_keyCreated.toUTC().toString(Qt::ISODate)) : QJsonValue() },
                         { "lastUsed", m_lastUsed.isValid() ? QJsonValue(m_lastUsed.toUTC().toString(Qt::ISODate)) : QJsonValue() },
@@ -170,6 +173,17 @@ QJsonValue LdcMcp::dispatchApi(const QString &method, const QJsonObject &params,
             }
             m_allowEditHuman = params.value("allowEditHuman").toBool();
         }
+        if (params.contains("allowPreview"))
+        {
+            if (!params.value("allowPreview").isBool())
+            {
+                errCode = "invalid"; errMsg = "\"allowPreview\" (true/false) fehlt";
+                return QJsonValue();
+            }
+            m_allowPreview = params.value("allowPreview").toBool();
+            if (!m_allowPreview)
+                stopPreview("off");
+        }
         if (params.contains("enabled"))
         {
             if (!params.value("enabled").isBool())
@@ -184,7 +198,10 @@ QJsonValue LdcMcp::dispatchApi(const QString &method, const QJsonObject &params,
             }
             m_enabled = params.value("enabled").toBool();
             if (!m_enabled)
+            {
                 m_sessions.clear();
+                stopPreview("off");
+            }
         }
         save();
         return settingsJson();
@@ -232,6 +249,16 @@ QJsonValue LdcMcp::dispatchApi(const QString &method, const QJsonObject &params,
                                          { "started", it.value().started.toUTC().toString(Qt::ISODate) }, { "reverted", it.value().reverted },
                                          { "backupExists", !it.value().backup.isEmpty() && m_api->backupExists(it.value().backup) } });
         return QJsonObject{ { "entries", out }, { "sessions", sessions } };
+    }
+    if (method == "mcp.snapshot.reply")
+        return snapshotReply(params, errCode, errMsg);
+    if (method == "mcp.preview.get")
+        return previewJson();
+    if (method == "mcp.preview.stop")
+    {
+        const bool was = m_preview.function >= 0;
+        stopPreview("user");
+        return QJsonObject{ { "stopped", was } };
     }
     if (method == "mcp.changes.undo")
         return undoEntry(params.value("id").toInt(-1), errCode, errMsg);
@@ -473,6 +500,14 @@ bool LdcMcp::handleHttp(QHttpRequest *req, QHttpResponse *resp)
     int status = 200;
     const QJsonObject answer = handleRpc(msg, sessionId, protocol, addr, newSession, status);
     m_lastUsed = QDateTime::currentDateTime();
+    if (!m_deferred.isEmpty())
+    {
+        // render_3d: die Antwort kommt, wenn ein Browser das Bild schickt (oder nach der Wartezeit) – finish3d
+        if (m_pending3d.contains(m_deferred))
+            m_pending3d[m_deferred].resp = resp;
+        m_deferred.clear();
+        return true;
+    }
     QHash<QString, QString> headers;
     if (!newSession.isEmpty())
         headers.insert("Mcp-Session-Id", newSession);
@@ -596,6 +631,16 @@ QJsonObject LdcMcp::handleRpc(const QJsonObject &msg, const QString &sessionId, 
         m_curTool = name;
         const QJsonObject result = callTool(name, params.value("arguments").toObject(), protocolIn, client);
         m_curSession.clear();
+        if (!m_deferred.isEmpty() && m_pending3d.contains(m_deferred))
+        {
+            Pending3d &pd = m_pending3d[m_deferred];
+            pd.rpcId = id;
+            pd.protocol = protocolIn;
+            pd.client = client;
+            pd.addr = remoteAddr;
+            pd.started.start();
+            return QJsonObject();
+        }
         const bool failed = result.value("isError").toBool();
         const QString err = failed ? result.value("content").toArray().at(0).toObject().value("text").toString().left(160) : QString();
         m_api->addLog("KI: " + client, "mcp", remoteAddr, "mcp." + name, QString("%1 ms").arg(timer.elapsed()), err);
@@ -695,11 +740,16 @@ QJsonObject LdcMcp::callTool(const QString &name, const QJsonObject &args, const
         const QJsonObject out = checkLimits(args, t.inputSchema, QString(), error) ? t.run(args, error) : QJsonObject();
         if (!error.isEmpty())
             return QJsonObject{ { "content", QJsonArray{ QJsonObject{ { "type", "text" }, { "text", error } } } }, { "isError", true } };
-        QJsonObject result{ { "content", QJsonArray{ QJsonObject{ { "type", "text" },
-                                                                  { "text", QString::fromUtf8(QJsonDocument(out).toJson(QJsonDocument::Compact)) } } } },
-                            { "isError", false } };
+        // Bilder (Stufe M3): "_image" = PNG als Base64 → MCP-Bild-Inhalt, der Rest als Text/structuredContent
+        QJsonObject data = out;
+        const QString image = data.take("_image").toString();
+        QJsonArray content;
+        if (!image.isEmpty())
+            content.append(QJsonObject{ { "type", "image" }, { "data", image }, { "mimeType", "image/png" } });
+        content.append(QJsonObject{ { "type", "text" }, { "text", QString::fromUtf8(QJsonDocument(data).toJson(QJsonDocument::Compact)) } });
+        QJsonObject result{ { "content", content }, { "isError", false } };
         if (protocol != "2025-03-26")
-            result.insert("structuredContent", out);
+            result.insert("structuredContent", data);
         return result;
     }
     return QJsonObject{ { "content", QJsonArray{ QJsonObject{ { "type", "text" }, { "text", "Unknown tool" } } } }, { "isError", true } };

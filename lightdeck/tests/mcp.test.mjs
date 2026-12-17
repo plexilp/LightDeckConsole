@@ -177,7 +177,7 @@ await step('MCP: tools/list – alle Werkzeuge mit Beschreibung, Schema und read
   for (const n of ['get_overview', 'list_fixtures', 'get_fixture', 'list_groups', 'list_palettes', 'list_functions', 'get_scene', 'get_cuelist',
     'get_effect', 'list_songs', 'get_song', 'list_service_plans', 'list_layouts', 'get_live_output', 'find']) assert.ok(names.includes(n), 'fehlt: ' + n);
   for (const t of tools) {
-    assert.match(t.name, /^[a-z_]+$/);
+    assert.match(t.name, /^[a-z0-9_]+$/);
     assert.ok(t.description.length > 40, 'Beschreibung zu kurz: ' + t.name);
     assert.strictEqual(t.inputSchema.type, 'object', t.name);
     for (const [p, s] of Object.entries(t.inputSchema.properties || {})) assert.ok(s.description, `${t.name}.${p} ohne Beschreibung`);

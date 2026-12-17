@@ -80,5 +80,14 @@
  "Kopie „{1}“ von „{2}“ angelegt": "Utworzono kopię „{1}” z „{2}”",
  "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "Kopii zapasowej już nie ma – cofaj tylko pojedynczo",
  "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "AI może też zmieniać istniejące (utworzone przez ludzi) sceny i pieśni",
- "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "W przeciwnym razie AI zmienia tylko to, co sama utworzyła (🤖), a przy twoich scenach i pieśniach pracuje na kopii „… (KI)”."
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "W przeciwnym razie AI zmienia tylko to, co sama utworzyła (🤖), a przy twoich scenach i pieśniach pracuje na kopii „… (KI)”.",
+ "KI zeigt gerade: {name} (noch {s} s)": "AI pokazuje teraz: {name} (jeszcze {s} s)",
+ "KI darf zum Ansehen Licht einschalten": "AI może włączać światło do podglądu",
+ "Dann kann die KI eine Szene oder einen Lied-Teil kurz auf den echten Lampen zeigen (endet nach höchstens 5 Minuten von selbst, Hinweis mit Stopp auf allen Geräten) – nie während ein Gottesdienst-Ablauf oder ein Lied läuft. Bilder (Grundriss, 3D) gehen auch ohne.": "Wtedy AI może krótko pokazać scenę lub część pieśni na prawdziwych lampach (wyłącza się sama najpóźniej po 5 minutach, komunikat z przyciskiem stop na wszystkich urządzeniach) – nigdy podczas przebiegu nabożeństwa ani pieśni. Obrazy (rzut, 3D) działają także bez tego.",
+ "\"allowPreview\" (true/false) fehlt": "Brak \"allowPreview\" (true/false)",
+ "Anfrage nicht (mehr) offen": "Żądanie nie jest (już) otwarte",
+ "Bild zu groß": "Obraz za duży",
+ "Kein gültiges PNG-Bild": "Nieprawidłowy obraz PNG",
+ "Ändert nichts am Projekt – endet von selbst oder mit „Stopp“": "Nie zmienia projektu – kończy się samo lub przyciskiem „Stop”",
+ "Zum Ansehen eingeschaltet: „{1}“": "Włączono do podglądu: „{1}”"
 }

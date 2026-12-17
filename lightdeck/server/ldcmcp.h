@@ -30,6 +30,9 @@
 #include <QJsonValue>
 #include <QStringList>
 #include <QJSValue>
+#include <QColor>
+#include <QPointer>
+#include <QElapsedTimer>
 
 class Doc;
 class QJSEngine;
@@ -37,6 +40,7 @@ class LdcApi;
 class Fixture;
 class QHttpRequest;
 class QHttpResponse;
+class QTimer;
 
 /**
  * MCP-Endpunkt POST /mcp („Streamable HTTP“ der MCP-Spezifikation, Antworten als JSON, kein SSE).
@@ -96,6 +100,8 @@ public:
 private slots:
     /** gelöschte Funktion: Markierung „von KI“ entfernen (sonst bekäme eine neue Funktion mit derselben Nummer sie) */
     void slotFunctionRemoved(quint32 id);
+    /** Licht zum Ansehen: Zeit um, Gottesdienst gestartet, Schalter aus → beenden (ldcmcp_view.cpp) */
+    void previewTick();
 
 private:
     struct Tool
@@ -124,6 +130,42 @@ private:
         int objects = 0;           ///< angelegte Objekte (Funktionen, Lieder) in dieser Sitzung (Obergrenze)
         QSet<QString> humanEdits;  ///< von Menschen angelegte Funktionen/Lieder, die diese Sitzung geändert hat (Obergrenze)
         bool reverted = false;
+    };
+    /** Stufe M3 (ldcmcp_view.cpp): was angesehen wird – Werte je Lampe (Kanal → DMX) */
+    struct Look
+    {
+        QString title;
+        bool live = false;          ///< aktuelle Ausgabe
+        qint64 function = -1;       ///< Funktion zum Einschalten (Szene bzw. Kollektion eines Lied-Teils)
+        QHash<quint32, QHash<quint32, uchar>> values;
+        QStringList notes;
+    };
+    /** eine Lampe im Bild: Platz im Raum, Farbe, Helligkeit 0…1 */
+    struct Lamp
+    {
+        quint32 id = 0;
+        QString name;
+        bool placed = false, hasTarget = false;
+        double x = 0, y = 0, z = 0, tx = 0, tz = 0;
+        QColor color;
+        double level = 0;
+        QJsonObject decoded;
+    };
+    /** render_3d wartet auf einen Browser: die MCP-Antwort kommt später */
+    struct Pending3d
+    {
+        QPointer<QHttpResponse> resp;
+        QJsonValue rpcId;
+        QString protocol, client, addr, title, camera;
+        QStringList notes;
+        QElapsedTimer started;
+    };
+    /** Licht zum Ansehen (preview_live) */
+    struct Preview
+    {
+        qint64 function = -1;
+        QString name, client, session;
+        QDateTime until;
     };
     struct Rate
     {
@@ -161,6 +203,21 @@ private:
                  std::function<QJsonObject(const QJsonObject &, QString &)> run, Role role = Role::Read,
                  bool destructive = false, bool idempotent = false);
     void registerWriteTools();   ///< Stufe M2 (ldcmcp_write.cpp)
+    void registerViewTools();    ///< Stufe M3 (ldcmcp_view.cpp)
+    // Ansehen (Stufe M3, ldcmcp_view.cpp)
+    bool resolveLook(const QJsonObject &args, Look &look, QString &error);
+    QList<Lamp> lampsOf(const Look &look, QStringList &notes) const;
+    QJsonObject toolRenderPlan(const QJsonObject &args, QString &error);
+    QJsonObject toolDescribeLook(const QJsonObject &args, QString &error);
+    QJsonObject toolRender3d(const QJsonObject &args, QString &error);
+    QJsonObject toolPreviewLive(const QJsonObject &args, QString &error);
+    QJsonObject toolStopPreview(const QJsonObject &args, QString &error);
+    void finish3d(const QString &id, const QByteArray &png, const QString &error);
+    QJsonValue snapshotReply(const QJsonObject &params, QString &errCode, QString &errMsg);
+    /** läuft gerade ein Gottesdienst-Ablauf oder ein Lied live? Name, sonst leer */
+    QString liveShowRunning() const;
+    QJsonObject previewJson() const;
+    void stopPreview(const QString &why);
     QJsonValue api(const QString &method, const QJsonObject &params = QJsonObject()) const;
     QJsonObject toolOverview(const QJsonObject &args, QString &error);
     QJsonObject toolListFixtures(const QJsonObject &args, QString &error);
@@ -263,6 +320,7 @@ private:
     bool m_enabled = false;
     Role m_role = Role::Read;
     bool m_allowEditHuman = false;   ///< KI darf auch von Menschen angelegte Szenen/Lieder ändern (Standard aus)
+    bool m_allowPreview = false;     ///< KI darf zum Ansehen Licht einschalten (Standard aus)
     QString m_keyHash;        ///< hex SHA-256 des Schlüssels
     QString m_keyHint;        ///< letzte 4 Zeichen (zum Wiedererkennen)
     QDateTime m_keyCreated, m_lastUsed, m_lastSaved;
@@ -276,6 +334,10 @@ private:
     QString m_curSession, m_curClient, m_curTool;   ///< Sitzung/Programm/Werkzeug des gerade laufenden Aufrufs
     QJSEngine *m_js = nullptr;
     QHash<QString, QJSValue> m_modules;  ///< geladene Kern-Module (songcore, scenecore, plancore)
+    QHash<QString, Pending3d> m_pending3d;   ///< offene 3D-Bilder (ID der Anfrage an die Browser)
+    QString m_deferred;                  ///< gerade aufgeschobener Werkzeug-Aufruf (render_3d) – Antwort kommt später
+    Preview m_preview;
+    QTimer *m_previewTimer = nullptr;
 };
 
 #endif // LDCMCP_H

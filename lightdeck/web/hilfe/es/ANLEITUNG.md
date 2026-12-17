@@ -436,6 +436,13 @@ se aplican al momento, con estas garantías:
 - **↺ deshacer** no restablece nada que se haya cambiado después (por ti o por un cambio posterior de la IA) – el registro dice
   entonces «Modificado después – no restablecido». Si la copia de seguridad de una sesión ya se borró, solo se puede deshacer uno a uno.
 
+**Ver:** la IA puede ver la luz sin encender nada: una **imagen de la sala desde arriba** (la dibuja LightDeck mismo, para la salida
+actual o una escena o parte de canción), una **descripción en palabras** (delante/detrás, izquierda/derecha, por grupo) y – si LightDeck está
+abierto en un navegador – una **imagen 3D** como la vista Sala (el dispositivo la dibuja de forma invisible, la pantalla no cambia; un PC
+responde antes que móvil y tableta). Con el interruptor **«La IA puede encender la luz para ver»** (desactivado por defecto) puede mostrar
+brevemente una escena en las **luces reales**: arriba aparece en todos los dispositivos «🤖 La IA está mostrando: …» con **■ Stop**; se
+apaga sola tras 5 minutos como máximo, y nunca mientras se ejecuta un orden de culto o una canción.
+
 ## Preguntas frecuentes
 
 ### El foco no se enciende aunque la escena esté activa

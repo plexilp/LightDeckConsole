@@ -80,5 +80,14 @@
  "Kopie „{1}“ von „{2}“ angelegt": "Copie « {1} » de « {2} » créée",
  "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "Sauvegarde plus disponible – annuler seulement une à une",
  "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "L’IA peut aussi modifier les scènes et chants existants (créés par des personnes)",
- "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Sinon l’IA ne modifie que ce qu’elle a créé elle-même (🤖) et travaille sur une copie « … (KI) » de tes scènes et chants."
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Sinon l’IA ne modifie que ce qu’elle a créé elle-même (🤖) et travaille sur une copie « … (KI) » de tes scènes et chants.",
+ "KI zeigt gerade: {name} (noch {s} s)": "L’IA montre : {name} (encore {s} s)",
+ "KI darf zum Ansehen Licht einschalten": "L’IA peut allumer la lumière pour visualiser",
+ "Dann kann die KI eine Szene oder einen Lied-Teil kurz auf den echten Lampen zeigen (endet nach höchstens 5 Minuten von selbst, Hinweis mit Stopp auf allen Geräten) – nie während ein Gottesdienst-Ablauf oder ein Lied läuft. Bilder (Grundriss, 3D) gehen auch ohne.": "L’IA peut alors montrer brièvement une scène ou une partie de chant sur les vrais projecteurs (s’arrête seule après 5 minutes au plus, avis avec arrêt sur tous les appareils) – jamais pendant le déroulement d’un culte ou un chant. Les images (plan, 3D) fonctionnent aussi sans.",
+ "\"allowPreview\" (true/false) fehlt": "\"allowPreview\" (true/false) manquant",
+ "Anfrage nicht (mehr) offen": "Demande non (plus) ouverte",
+ "Bild zu groß": "Image trop grande",
+ "Kein gültiges PNG-Bild": "Image PNG non valide",
+ "Ändert nichts am Projekt – endet von selbst oder mit „Stopp“": "Ne modifie pas le projet – s’arrête seul ou avec « Arrêt »",
+ "Zum Ansehen eingeschaltet: „{1}“": "Allumé pour visualiser : « {1} »"
 }

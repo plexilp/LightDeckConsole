@@ -79,6 +79,7 @@
   </form>
 
   <div id="banner" class="banner" hidden></div>
+  <div id="aiPreview" class="banner aipreview" hidden role="status"><span class="aiprevtext"></span><button type="button">■ Stopp</button></div>
   <div id="editBar" class="editbar" hidden>
     <b>Bearbeiten</b>
     <button data-e="addFn">+ Buttons</button>
@@ -659,6 +660,8 @@
           <option value="prepare">vorbereiten (Szenen, Lieder, Effekte, Abläufe anlegen)</option></select></label>
         <label class="check"><input type="checkbox" id="acMcpHuman"> KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern</label>
         <p class="small muted">Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.</p>
+        <label class="check"><input type="checkbox" id="acMcpPreview"> KI darf zum Ansehen Licht einschalten</label>
+        <p class="small muted">Dann kann die KI eine Szene oder einen Lied-Teil kurz auf den echten Lampen zeigen (endet nach höchstens 5 Minuten von selbst, Hinweis mit Stopp auf allen Geräten) – nie während ein Gottesdienst-Ablauf oder ein Lied läuft. Bilder (Grundriss, 3D) gehen auch ohne.</p>
         <p class="small muted" id="acMcpState"></p>
         <div class="row wrap"><button type="button" id="acMcpKey">🔑 Schlüssel erzeugen</button><button type="button" id="acMcpRevoke">Schlüssel widerrufen</button></div>
         <div id="acMcpNew" class="protect" hidden>

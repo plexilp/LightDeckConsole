@@ -29,7 +29,7 @@ Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDID
 ## 2. Anschlüsse für LightDeck (ohne geändertes Verhalten von QLC+)
 - **`webaccess/src/webaccess-qml.cpp`, `webaccessbase.cpp`, `CMakeLists.txt`:** hängen die API v2 (`lightdeck/server`) und die
   Oberfläche unter `/app/` an den eingebauten Webserver; eigene Anmeldung mit Rollen/PINs (ohne `-wa`), Schutz gegen fremde
-  Webseiten (nur gleiche Herkunft für WebSocket/POST), Upload von Audio/Video, KI-Assistent `/mcp` (`lightdeck/server/ldcmcp*.cpp`, Standard aus; rechnet Lieder/Szenen/Planer mit den Modulen `lightdeck/web/js/core/` über QJSEngine). Die alte Weboberfläche und API v1 bleiben unverändert.
+  Webseiten (nur gleiche Herkunft für WebSocket/POST), Upload von Audio/Video, KI-Assistent `/mcp` (`lightdeck/server/ldcmcp*.cpp`, Standard aus; rechnet Lieder/Szenen/Planer mit den Modulen `lightdeck/web/js/core/` über QJSEngine, zeichnet Bilder vom Raum mit QPainter; `CMakeLists.txt` nimmt dafür `ldcmcp_view.cpp` auf). Die alte Weboberfläche und API v1 bleiben unverändert.
 - **`qmlui/app.{h,cpp}`:** Aktionen der API v2 laufen über die Manager der QLC+-Oberfläche (Funktion/Lampe/Gruppe anlegen, löschen,
   umbenennen, verschieben, Ordner, Projekt öffnen/neu/speichern) – so bleiben Rückgängig, Verweise und Funktionsbaum stimmig.
   Eigener Abschnitt `<LightDeck>` in der Projektdatei (Layouts, Raum, Lieder …), Projekt als XML für Export/Sicherung.

@@ -80,5 +80,14 @@
  "Kopie „{1}“ von „{2}“ angelegt": "Kopie “{1}” van “{2}” aangemaakt",
  "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "Back-up niet meer aanwezig – alleen afzonderlijk terugdraaien",
  "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "AI mag ook bestaande (door mensen gemaakte) scènes en liederen wijzigen",
- "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Anders wijzigt de AI alleen wat ze zelf heeft gemaakt (🤖) en werkt ze bij jouw scènes en liederen met een kopie “… (KI)”."
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Anders wijzigt de AI alleen wat ze zelf heeft gemaakt (🤖) en werkt ze bij jouw scènes en liederen met een kopie “… (KI)”.",
+ "KI zeigt gerade: {name} (noch {s} s)": "AI toont nu: {name} (nog {s} s)",
+ "KI darf zum Ansehen Licht einschalten": "AI mag licht aanzetten om te bekijken",
+ "Dann kann die KI eine Szene oder einen Lied-Teil kurz auf den echten Lampen zeigen (endet nach höchstens 5 Minuten von selbst, Hinweis mit Stopp auf allen Geräten) – nie während ein Gottesdienst-Ablauf oder ein Lied läuft. Bilder (Grundriss, 3D) gehen auch ohne.": "Dan kan de AI een scène of liedonderdeel kort op de echte lampen tonen (stopt vanzelf na hooguit 5 minuten, melding met stop op alle apparaten) – nooit terwijl een dienstverloop of lied loopt. Afbeeldingen (plattegrond, 3D) werken ook zonder.",
+ "\"allowPreview\" (true/false) fehlt": "\"allowPreview\" (true/false) ontbreekt",
+ "Anfrage nicht (mehr) offen": "Verzoek niet (meer) open",
+ "Bild zu groß": "Afbeelding te groot",
+ "Kein gültiges PNG-Bild": "Geen geldige PNG-afbeelding",
+ "Ändert nichts am Projekt – endet von selbst oder mit „Stopp“": "Wijzigt niets aan het project – stopt vanzelf of met “Stop”",
+ "Zum Ansehen eingeschaltet: „{1}“": "Aangezet om te bekijken: “{1}”"
 }

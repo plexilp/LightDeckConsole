@@ -436,6 +436,13 @@ RGB patterns and movements, cue lists, service plans (like the planner), groups 
 - **↺ undo** does not reset anything that was changed afterwards (by you or a later AI change) – the log then says “Changed
   afterwards – not reset”. If the backup of a session has been deleted meanwhile, only single undo is possible.
 
+**Looking at it:** the AI can look at the light without switching anything on: a **picture of the room from above** (drawn by
+LightDeck itself, for the current output or a scene or song part), a **description in words** (front/back, left/right, per group) and –
+if LightDeck is open in a browser – a **3D picture** like the Room view (the device draws it invisibly, the display does not change; a PC
+answers before phones and tablets). With the switch **“AI may switch on lights for viewing”** (default off) it may briefly show a scene on
+the **real lights**: all devices show “🤖 AI is showing: …” with **■ Stop** at the top; it switches off by itself after 5 minutes at most,
+and never while a service cue list or a song is running.
+
 ## Frequently asked questions
 
 ### The fixture doesn't light up although the scene is on

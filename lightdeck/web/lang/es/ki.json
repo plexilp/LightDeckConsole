@@ -80,5 +80,14 @@
  "Kopie „{1}“ von „{2}“ angelegt": "Copia «{1}» de «{2}» creada",
  "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "La copia de seguridad ya no existe – solo deshacer una a una",
  "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "La IA también puede cambiar escenas y canciones existentes (hechas por personas)",
- "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Si no, la IA solo cambia lo que ella misma creó (🤖) y trabaja con una copia «… (KI)» de tus escenas y canciones."
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Si no, la IA solo cambia lo que ella misma creó (🤖) y trabaja con una copia «… (KI)» de tus escenas y canciones.",
+ "KI zeigt gerade: {name} (noch {s} s)": "La IA está mostrando: {name} (quedan {s} s)",
+ "KI darf zum Ansehen Licht einschalten": "La IA puede encender la luz para ver",
+ "Dann kann die KI eine Szene oder einen Lied-Teil kurz auf den echten Lampen zeigen (endet nach höchstens 5 Minuten von selbst, Hinweis mit Stopp auf allen Geräten) – nie während ein Gottesdienst-Ablauf oder ein Lied läuft. Bilder (Grundriss, 3D) gehen auch ohne.": "Entonces la IA puede mostrar brevemente una escena o parte de canción en las luces reales (se apaga sola tras 5 minutos como máximo, aviso con parada en todos los dispositivos) – nunca mientras se ejecuta un orden de culto o una canción. Las imágenes (plano, 3D) funcionan también sin esto.",
+ "\"allowPreview\" (true/false) fehlt": "Falta \"allowPreview\" (true/false)",
+ "Anfrage nicht (mehr) offen": "Solicitud no abierta (o ya cerrada)",
+ "Bild zu groß": "Imagen demasiado grande",
+ "Kein gültiges PNG-Bild": "No es una imagen PNG válida",
+ "Ändert nichts am Projekt – endet von selbst oder mit „Stopp“": "No cambia el proyecto – termina sola o con «Parar»",
+ "Zum Ansehen eingeschaltet: „{1}“": "Encendido para ver: «{1}»"
 }

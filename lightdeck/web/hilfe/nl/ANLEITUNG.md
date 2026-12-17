@@ -433,6 +433,13 @@ meteen – zo beveiligd:
 - **↺ ongedaan maken** zet niets terug wat daarna (door jou of een latere AI-wijziging) is gewijzigd – in het logboek staat dan
   “Daarna gewijzigd – niet teruggezet”. Is de back-up van een sessie intussen verwijderd, dan kan alleen nog per wijziging worden teruggedraaid.
 
+**Bekijken:** de AI kan het licht bekijken zonder iets aan te zetten: een **afbeelding van de ruimte van bovenaf** (tekent LightDeck
+zelf, voor de huidige uitvoer of een scène of liedonderdeel), een **beschrijving in woorden** (voor/achter, links/rechts, per groep) en –
+als LightDeck in een browser open is – een **3D-afbeelding** zoals in de weergave Ruimte (het apparaat tekent die onzichtbaar, de weergave
+verandert niet; een pc antwoordt vóór telefoon en tablet). Met de schakelaar **“AI mag licht aanzetten om te bekijken”** (standaard uit)
+mag hij een scène kort op de **echte lampen** tonen: bovenaan verschijnt op alle apparaten “🤖 AI toont nu: …” met **■ Stop**; na hooguit
+5 minuten gaat het vanzelf uit, en nooit terwijl een dienstverloop of lied loopt.
+
 ## Veelgestelde vragen
 
 ### Het armatuur brandt niet, hoewel de scène aan is

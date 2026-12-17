@@ -116,6 +116,14 @@ public:
                             QString &errCode, QString &errMsg);
     /** LightDeck Console (MCP): Ereignis an alle Clients mit diesem Thema (z. B. "project", "mcp.change") */
     void notify(const QString &topic, const QString &event, const QJsonValue &data) const { broadcast(topic, event, data); }
+    /** LightDeck Console (MCP): wie viele Geräte ein Thema abonniert haben */
+    int subscribers(const QString &topic) const
+    {
+        int n = 0;
+        for (auto it = m_clients.constBegin(); it != m_clients.constEnd(); ++it)
+            n += it.value().topics.contains(topic) ? 1 : 0;
+        return n;
+    }
     /** LightDeck Console (MCP): Sicherung wie „Jetzt sichern“ mit eigener Art (Dateiname <prefix>-<Zeit>.json); leer = Fehler */
     QString createBackup(const QString &prefix) { return writeBackupFile(prefix, false); }
     /** LightDeck Console (MCP): gibt es die Sicherung noch? */

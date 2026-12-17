@@ -4526,6 +4526,52 @@ await step('KI-Assistent (MCP Stufe 2): Hinweis bei KI-Änderung, 🤖 in Listen
   await clickNow('#areas button[data-area="play"]');
 });
 
+await step('KI-Assistent (MCP Stufe 3): 3D-Bild über den offenen Browser, Licht zum Ansehen mit Hinweis und Stopp, Schalter', async () => {
+  const key = await page.evaluate(async () => {
+    await window.ldc.api.call('mcp.settings.set', { enabled: true, role: 'prepare', allowPreview: true });
+    return (await window.ldc.api.call('mcp.key.create')).key;
+  });
+  const H = { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'MCP-Protocol-Version': '2025-06-18' };
+  const init = await fetch(BASE + '/mcp', { method: 'POST', headers: H,
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name: 'web-m3', version: '1' } } }) });
+  H['Mcp-Session-Id'] = init.headers.get('mcp-session-id');
+  const mcpCall = async (name, args) => {
+    const r = await fetch(BASE + '/mcp', { method: 'POST', headers: H, body: JSON.stringify({ jsonrpc: '2.0', id: 2, method: 'tools/call', params: { name, arguments: args } }) });
+    const j = await r.json();
+    assert.ok(j.result && !j.result.isError, JSON.stringify(j).slice(0, 400));
+    return j.result;
+  };
+  // 3D-Bild: die offene Seite zeichnet die 3D-Ansicht unsichtbar mit den Werten der Szene und schickt es
+  const r3 = await mcpCall('render_3d', { scene: 'Rot', camera: 'front' });
+  const img = r3.content.find((c) => c.type === 'image');
+  const png = Buffer.from(img.data, 'base64');
+  assert.ok(png.subarray(1, 4).toString() === 'PNG', 'PNG');
+  assert.strictEqual(png.readUInt32BE(16), 1024, 'Breite');
+  assert.strictEqual(r3.structuredContent.camera, 'front');
+  fs.writeFileSync('/tmp/m3-3d.png', png);
+  assert.ok(!(await page.evaluate(() => window.ldc.api.call('function.list'))).some((f) => f.running), 'nichts gestartet');
+  // Licht zum Ansehen: Hinweis mit Stopp auf allen Geräten
+  await mcpCall('preview_live', { scene: 'Rot', seconds: 60 });
+  await page.waitForFunction(() => !document.querySelector('#aiPreview').hidden && /Rot/.test(document.querySelector('#aiPreview').textContent), { timeout: T(5000) });
+  assert.match(await page.$eval('#aiPreview', (e) => e.textContent), /🤖/);
+  await clickNow('#aiPreview button');
+  await page.waitForFunction(() => document.querySelector('#aiPreview').hidden, { timeout: T(5000) });
+  await page.waitForFunction(() => window.ldc.api.call('mcp.preview.get').then((p) => !p.active), { timeout: T(5000), polling: 300 });
+  // Schalter in ☰ › Zugang & PINs
+  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
+  await page.waitForSelector('#dlgAccess[open]');
+  await page.waitForFunction(() => document.querySelector('#acMcpPreview').checked && !document.querySelector('#acMcpHuman').checked, { timeout: T(5000) });
+  await page.click('#acMcpHuman');
+  await page.waitForFunction(() => window.ldc.api.call('mcp.settings.get').then((s) => s.allowEditHuman), { timeout: T(5000), polling: 300 });
+  await page.click('#acMcpPreview');
+  await page.waitForFunction(() => window.ldc.api.call('mcp.settings.get').then((s) => !s.allowPreview), { timeout: T(5000), polling: 300 });
+  await page.click('#dlgAccess button[value="cancel"]');
+  await page.evaluate(async () => {
+    await window.ldc.api.call('mcp.key.revoke');
+    await window.ldc.api.call('mcp.settings.set', { enabled: false, role: 'read', allowEditHuman: false, allowPreview: false });
+  });
+});
+
 await step('Import mit Bibliotheksgerät (andere Schreibweise) und fehlender Definition', async () => {
   const r = await page.evaluate(async () => {
     const { importSimulatorShow } = await import('./js/simimport.js');

@@ -21,7 +21,7 @@ for i in $(seq 1 60); do
   sleep 1
 done
 # MCP (KI-Assistent) zuerst: api_v2.test.mjs endet mit einer Sperre nach Fehlversuchen
-cd "$REPO/lightdeck/tests" && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_write.test.mjs && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
+cd "$REPO/lightdeck/tests" && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_write.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_view.test.mjs && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
 rc=$?
 sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
 [ -n "$RM_BUILD" ] && rm -f "$REPO/lightdeck/web/build.json"

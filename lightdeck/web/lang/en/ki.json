@@ -80,5 +80,14 @@
  "Kopie „{1}“ von „{2}“ angelegt": "Copy “{1}” of “{2}” created",
  "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "Backup no longer available – undo single changes only",
  "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "AI may also change existing (human-made) scenes and songs",
- "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Otherwise the AI only changes what it created itself (🤖) and works on a copy “… (KI)” of your scenes and songs."
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Otherwise the AI only changes what it created itself (🤖) and works on a copy “… (KI)” of your scenes and songs.",
+ "KI zeigt gerade: {name} (noch {s} s)": "AI is showing: {name} ({s} s left)",
+ "KI darf zum Ansehen Licht einschalten": "AI may switch on lights for viewing",
+ "Dann kann die KI eine Szene oder einen Lied-Teil kurz auf den echten Lampen zeigen (endet nach höchstens 5 Minuten von selbst, Hinweis mit Stopp auf allen Geräten) – nie während ein Gottesdienst-Ablauf oder ein Lied läuft. Bilder (Grundriss, 3D) gehen auch ohne.": "Then the AI can briefly show a scene or song part on the real lights (switches off by itself after 5 minutes at most, notice with stop on all devices) – never while a service cue list or a song is running. Pictures (floor plan, 3D) work without it.",
+ "\"allowPreview\" (true/false) fehlt": "\"allowPreview\" (true/false) missing",
+ "Anfrage nicht (mehr) offen": "Request not (or no longer) open",
+ "Bild zu groß": "Image too large",
+ "Kein gültiges PNG-Bild": "Not a valid PNG image",
+ "Ändert nichts am Projekt – endet von selbst oder mit „Stopp“": "Does not change the project – ends by itself or with “Stop”",
+ "Zum Ansehen eingeschaltet: „{1}“": "Switched on for viewing: “{1}”"
 }
