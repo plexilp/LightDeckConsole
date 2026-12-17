@@ -12,6 +12,7 @@ import { mountFunctions, EDITOR_OF } from './functions.js';
 import { mountDmxTest } from './dmxtest.js';
 import { mountInputs } from './inputs.js';
 import { mountEmergencySettings } from './emergency.js';
+import { openSuggest } from './suggest.js';
 import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
@@ -583,6 +584,7 @@ export function mountSetup(ctx) {
     const name = prompt(t('Name der neuen Gruppe:'), t('Neue Gruppe')); if (!name) return;
     try { group = await api.call('group.create', { name, fixtures: [fixtures[0].id] }); await loadGroups(); banner(t('Gruppe angelegt – jetzt die Lampen auswählen.')); setTimeout(() => banner(''), 3000); } catch (e) { banner(e.message, 'bad'); }
   };
+  $('#grSuggest').onclick = () => openSuggest(ctx, () => loadGroups());   // ✨ Gruppen & Paletten vorschlagen (suggest.js)
   $('#grEdit').addEventListener('change', async (e) => {
     if (!group || e.target.closest('.grgrid')) return;   // Raster hat eigene Bedienung (groupgrid.js)
     try {

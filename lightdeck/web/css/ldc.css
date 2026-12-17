@@ -1934,3 +1934,14 @@ body.cue-song .cuehead > :not(#cueMode) { display: none; }
 .inlogtable td.num { font-variant-numeric: tabular-nums; }
 .inlogtable tr.did td:last-child { color: var(--ok); }
 @media (max-width: 640px) { .inlogtable th:nth-child(1) { width: 4.8em; } .inlogtable td:first-child small { display: block; } .inlogtable td, .inlogtable th { padding: 4px 4px; font-size: 12px; } }
+/* ✨ Gruppen & Paletten vorschlagen (suggest.js) */
+.suggest h3 { margin: 12px 0 6px; font-size: 14px; }
+.suggest .sgbody { max-height: 62vh; overflow-y: auto; overscroll-behavior: contain; }
+.sglist { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 4px 10px; }
+dialog label.sgitem { display: flex; flex-direction: row; align-items: center; gap: 8px; min-height: 36px; padding: 2px 4px; margin: 0; border-radius: 8px; color: var(--text); font-size: 14px; text-align: left; }
+.sgitem input { width: 20px; height: 20px; flex: none; }
+.sgitem.exists { opacity: .55; }
+.sgitem span { min-width: 0; overflow-wrap: anywhere; }
+.sgitem .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; background: var(--c); border: 1px solid #0008; margin-right: 6px; vertical-align: -2px; }
+.suggest .row { flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.suggest .row button { min-height: 40px; }

@@ -233,6 +233,12 @@ Geräteliste öffnet den Typ einer Lampe.
 mit ＋/✕ an den Spalten- und Reihennummern leere Spalten/Reihen einfügen oder löschen. Später zur Gruppe hinzugefügte Lampen ohne Platz stehen
 oben unter **„Noch nicht eingeordnet“** – aufs Raster ziehen oder „Alle einordnen“ (sonst bekommen sie kein RGB-Muster).
 
+**✨ Gruppen & Paletten vorschlagen** (auch unter Paletten und in „Erste Schritte“): LightDeck schlägt aus den Lampen Gruppen je Lampentyp,
+„Alle RGB“, „Alle Dimmer“, „Alle Moving Heads“ und – wenn die Lampen im Raum platziert sind – Links/Rechts/Vorne/Hinten vor, dazu Paletten für
+Farben (Grundfarben, Weiß, Warm- und Kaltweiß je nach Kanälen), Helligkeit 25/50/75/100 % und grobe Positionen für Moving Heads (Mitte,
+Publikum, Bühne, Decke – danach anpassen). Farbrad-Farben aus der Gerätedatei werden kleine Szenen im Ordner „Farbrad“. Nur Angehaktes wird
+angelegt; was es schon gibt (gleicher Name oder Inhalt), ist ausgegraut.
+
 ### DMX & Eingänge, Mischpult
 
 - **DMX & Eingänge:** wohin das Licht geht; **USB-DMX-Adapter** suchen und Art einstellen (z. B. Enttec Pro oder Open DMX); Art-Net/sACN über ⚙.

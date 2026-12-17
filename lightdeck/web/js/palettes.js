@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: palette.list/create/update/delete/values, engine.override.set/clear.
 import { listTools, sortedFor } from './listsort.js';
 import { t } from './i18n.js';
+import { openSuggest } from './suggest.js';
 /** Weiß/Amber/UV einer Farbpalette als kurzer Hinweis neben der Farbe */
 const wauvText = (w) => (w.some(Boolean) ? t('Weiß {w} · Amber {a} · UV {uv} (in der Farbauswahl unter „Regler“)', { w: w[0], a: w[1], uv: w[2] })
   : t('Weiß, Amber und UV stellst du in der Farbauswahl unter „Regler“ ein (für Lampen mit diesen Kanälen).'));
@@ -46,7 +47,7 @@ export function mountPalettes(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupPal');
   box.innerHTML = `<div class="row"><select data-newtype aria-label="${t('Art der neuen Palette')}">${Object.entries(PALETTE_TYPES).map(([k, pt]) => `<option value="${k}">${pt.icon} ${pt.label}</option>`).join('')}</select>
-      <button class="primary" data-new>＋ ${t('Neue Palette')}</button><span class="grow"></span>
+      <button class="primary" data-new>＋ ${t('Neue Palette')}</button><button type="button" data-suggest title="${t('Paletten für Farben, Helligkeit und Positionen aus deinen Lampen vorschlagen – mit Haken auswählen')}">${t('✨ Gruppen & Paletten vorschlagen')}</button><span class="grow"></span>
       <span class="muted small">${t('Gespeicherte Farben, Helligkeiten und Positionen – in Szenen und im Schnellzugriff mit einem Tipp anwenden.')}</span></div>
     <div class="scgrid"><ul class="sclist" data-list></ul><div class="scedit" data-edit></div></div>`;
   const ui = { list: box.querySelector('[data-list]'), edit: box.querySelector('[data-edit]') };
@@ -144,6 +145,7 @@ export function mountPalettes(ctx) {
   box.addEventListener('click', async (e) => {
     const el = e.target;
     const li = el.closest('button[data-id]');
+    if (el.closest('[data-suggest]')) { openSuggest(ctx, () => loadList().catch(() => {})); return; }
     if (li) { current = list.find((p) => p.id === Number(li.dataset.id)) || null; renderList(); render(); if (preview) showPreview(); return; }
     if (el.closest('[data-new]')) {
       const type = box.querySelector('[data-newtype]').value;

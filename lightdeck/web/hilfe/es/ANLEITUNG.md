@@ -232,6 +232,12 @@ lista de dispositivos abre el tipo de un foco.
 con ＋/✕ en los números de columna y fila inserta o borra columnas/filas vacías. Los focos añadidos más tarde al grupo sin sitio aparecen
 arriba, en **«Aún sin ordenar»**: arrástralos a la cuadrícula o usa «Ordenar todos» (si no, no reciben ningún patrón RGB).
 
+**✨ Proponer grupos y paletas** (también en Paletas y en «Primeros pasos»): LightDeck propone grupos por tipo de foco, «Todos los RGB»,
+«Todos los dimmers», «Todas las cabezas móviles» y, si los focos están colocados en la sala, Izquierda/Derecha/Delante/Detrás; además paletas de
+colores (básicos, blanco, blanco cálido y frío según los canales), intensidad 25/50/75/100 % y posiciones aproximadas para cabezas móviles (centro,
+público, escenario, techo; ajústalas luego). Los colores de la rueda del archivo del foco se convierten en pequeñas escenas en la carpeta «Rueda de
+color». Solo se crea lo marcado; lo que ya existe (mismo nombre o contenido) aparece en gris.
+
 ### DMX y entradas, mesa de mezclas
 
 - **DMX y entradas:** adónde va la luz; busca el **adaptador USB-DMX** y ajusta el tipo (p. ej. Enttec Pro u Open DMX); Art-Net/sACN con ⚙.

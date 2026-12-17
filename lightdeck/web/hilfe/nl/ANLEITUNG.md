@@ -230,6 +230,12 @@ apparatenlijst opent het type van een armatuur.
 met ＋/✕ bij de kolom- en rijnummers lege kolommen/rijen invoegen of verwijderen. Later aan de groep toegevoegde armaturen zonder plek staan
 bovenaan onder **“Nog niet ingedeeld”** – sleep ze op het raster of kies “Alles indelen” (anders krijgen ze geen RGB-patroon).
 
+**✨ Groepen & paletten voorstellen** (ook onder Paletten en in ‘Eerste stappen’): LightDeck stelt groepen per armatuurtype voor, ‘Alle RGB’,
+‘Alle dimmers’, ‘Alle moving heads’ en – als de armaturen in de ruimte geplaatst zijn – Links/Rechts/Voor/Achter, plus paletten voor kleuren
+(basiskleuren, wit, warm- en koudwit afhankelijk van de kanalen), helderheid 25/50/75/100 % en grove posities voor moving heads (midden, publiek,
+podium, plafond – daarna aanpassen). Kleurenwielkleuren uit het armatuurbestand worden kleine scènes in de map ‘Kleurenwiel’. Alleen aangevinkte
+worden aangemaakt; wat al bestaat (zelfde naam of inhoud) is grijs.
+
 ### DMX & ingangen, mengpaneel
 
 - **DMX & ingangen:** waarheen het licht gaat; **USB-DMX-adapter** zoeken en type instellen (bijv. Enttec Pro of Open DMX); Art-Net/sACN via ⚙.

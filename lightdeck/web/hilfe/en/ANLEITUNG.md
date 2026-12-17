@@ -233,6 +233,12 @@ fixture list opens the type of a fixture.
 use ＋/✕ on the column and row numbers to insert or delete empty columns/rows. Fixtures added to the group later without a position appear
 at the top under **“Not placed yet”** – drag them onto the grid or use “Place all” (otherwise they get no RGB pattern).
 
+**✨ Suggest groups & palettes** (also under Palettes and in “First steps”): LightDeck suggests groups per fixture type, “All RGB”, “All dimmers”,
+“All moving heads” and – if the fixtures are placed in the room – Left/Right/Front/Back, plus palettes for colours (basic colours, white, warm and
+cold white depending on the channels), intensity 25/50/75/100 % and rough positions for moving heads (centre, audience, stage, ceiling – adjust
+afterwards). Colour wheel colours from the fixture file become small scenes in the folder “Colour wheel”. Only ticked items are created; anything
+that already exists (same name or content) is greyed out.
+
 ### DMX & inputs, mixer
 
 - **DMX & inputs:** where the light goes; search for **USB DMX adapters** and set their type (e.g. Enttec Pro or Open DMX); Art-Net/sACN via ⚙.

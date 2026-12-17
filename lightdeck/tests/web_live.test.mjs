@@ -3090,6 +3090,46 @@ await step('Eingangs-Protokoll: aufklappen zeigt Signale mit Auslöser bzw. „n
   }
 });
 
+await step('Gruppen & Paletten vorschlagen: Liste mit Haken, nur Angehaktes wird angelegt, danach als vorhanden ausgegraut', async () => {
+  const api = (m, p) => page.evaluate((mm, pp) => window.ldc.api.call(mm, pp), m, p);
+  const g0 = await api('group.list'), p0 = await api('palette.list'), f0 = await api('function.list');
+  let pick = null;
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('groups');
+    await clickNow('#grSuggest');
+    await page.waitForSelector('#dlgSuggest[open] [data-create]', { timeout: T(8000) });
+    pick = await page.evaluate(() => {
+      const d = document.querySelector('#dlgSuggest');
+      d.querySelector('[data-none]').click();
+      const g = [...d.querySelectorAll('input[data-key]:not(:disabled)')].find((b) => /^(type:|rgb|moving|dimmer|left|right|front|back)/.test(b.dataset.key));
+      const p = d.querySelector('input[data-key="col:red"]:not(:disabled)') || d.querySelector('input[data-key^="dim:"]:not(:disabled)');
+      for (const b of [g, p]) { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); }
+      return { group: g.closest('label').querySelector('span').firstChild.textContent.trim(), palette: p.closest('label').textContent.trim(), n: d.querySelector('[data-create]').textContent };
+    });
+    assert.match(pick.n, /2/, 'Knopf zählt die Haken');
+    await clickNow('#dlgSuggest [data-create]');
+    await page.waitForFunction((g, p) => Promise.all([window.ldc.api.call('group.list'), window.ldc.api.call('palette.list')]).then(([gl, pl]) => gl.length === g + 1 && pl.length === p + 1),
+      { timeout: T(8000), polling: 300 }, g0.length, p0.length);
+    await sleep(T(500));
+    assert.strictEqual((await api('group.list')).length, g0.length + 1, 'nur eine Gruppe');
+    assert.strictEqual((await api('palette.list')).length, p0.length + 1, 'nur eine Palette');
+    assert.strictEqual((await api('function.list')).length, f0.length, 'keine Farbrad-Szenen ohne Haken');
+    // nochmal öffnen: die angelegten sind ausgegraut
+    await page.waitForFunction(() => !document.querySelector('#dlgSuggest'), { timeout: T(3000) });
+    await clickNow('#grSuggest');
+    await page.waitForSelector('#dlgSuggest[open] [data-create]', { timeout: T(8000) });
+    const ex = await page.$$eval('#dlgSuggest label.exists', (l) => l.map((x) => x.textContent));
+    assert.ok(ex.some((x) => x.includes(pick.group)) && ex.some((x) => x.includes(pick.palette)), 'als vorhanden markiert: ' + ex.join(' | '));
+    await clickNow('#dlgSuggest [data-cancel]');
+  } finally {
+    await page.evaluate(() => document.querySelector('#dlgSuggest')?.close()).catch(() => {});
+    for (const g of await api('group.list')) if (!g0.some((x) => x.id === g.id)) await api('group.delete', { id: g.id });
+    for (const p of await api('palette.list')) if (!p0.some((x) => x.id === p.id)) await api('palette.delete', { id: p.id });
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Menü: QR-Code zum Öffnen auf dem Handy', async () => {
   await page.click('#tMenu');
   await page.click('#menu button[data-m="connect"]');
@@ -3161,10 +3201,10 @@ await step('Einrichten › Mischpult (Kanaltest): Seitengröße, Ausgabe von QLC
 await step('Erste Schritte: Stand wird erkannt, „Los“ springt an die richtige Stelle, Karte ausblenden', async () => {
   await page.click('#tMenu');
   await page.click('#menu button[data-m="first"]');
-  await page.waitForFunction(() => document.querySelectorAll('#fsList li').length === 7, { timeout: T(5000) });
+  await page.waitForFunction(() => document.querySelectorAll('#fsList li').length === 8, { timeout: T(5000) });
   const done = await page.$$eval('#fsList li', (l) => l.map((li) => li.classList.contains('done')));
   assert.strictEqual(done[1], true, 'Lampen sind da');
-  assert.strictEqual(done[4], true, 'Szenen sind da');
+  assert.strictEqual(done[5], true, 'Szenen sind da');
   await page.click('#fsList li:nth-child(3) button[data-go]'); // Gruppen
   await page.waitForFunction(() => !document.querySelector('#areaSetup').hidden && !document.querySelector('#setupGroups').hidden && !document.querySelector('#dlgFirst').open, { timeout: T(5000) });
   // Karte in „Einrichten“ (nicht alles erledigt: z. B. kein Ausgang im Test) – ausblenden bleibt

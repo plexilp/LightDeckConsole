@@ -1,15 +1,16 @@
 // LightDeck Console – Assistent „Erste Schritte“ (Konzept: Ausgang → Lampen → Raum → Szenen → Speichern → Zugang).
 // Neue Datei für LightDeck Console (Apache-2.0). Jeder Schritt erkennt selbst, ob er erledigt ist, und springt an die richtige Stelle.
-// Nur lesende API-Aufrufe: io.get, fixture.list, group.list, function.list, project.info, project.files.list, project.extra.get, auth.settings.get.
+// Nur lesende API-Aufrufe: io.get, fixture.list, group.list, palette.list, function.list, project.info, project.files.list, project.extra.get,
+// auth.settings.get. Schritt „Vorschläge“ öffnet „✨ Gruppen & Paletten vorschlagen“ (suggest.js) unter Einrichten › Gruppen.
 import { t } from './i18n.js';
 
 /** Stand der Schritte ermitteln (fehlende Rechte → Schritt gilt als unbekannt) */
 export async function checkSteps(api) {
   const safe = (p) => p.catch(() => null);
-  const [io, fixtures, groups, fns, info, files, sim, auth] = await Promise.all([
+  const [io, fixtures, groups, fns, info, files, sim, auth, palettes] = await Promise.all([
     safe(api.call('io.get')), safe(api.call('fixture.list')), safe(api.call('group.list')), safe(api.call('function.list')),
     safe(api.call('project.info')), safe(api.call('project.files.list')), safe(api.call('project.extra.get', { key: 'simulator' })),
-    safe(api.call('auth.settings.get'))]);
+    safe(api.call('auth.settings.get')), safe(api.call('palette.list'))]);
   const placed = sim?.value?.fixtures && typeof sim.value.fixtures === 'object' ? Object.keys(sim.value.fixtures).length : 0;
   /* jeder Schritt einzeln: unerwartete Daten machen nur diesen Schritt „unbekannt“, nicht die ganze Karte leer */
   const ok = (f) => { try { return f(); } catch { return null; } };
@@ -22,6 +23,8 @@ export async function checkSteps(api) {
       done: ok(() => groups ? groups.length > 0 : null), go: { sub: 'groups' } },
     { id: 'room', title: t('Raum zeichnen und Lampen platzieren'), hint: t('Für das Raumbild – optional, hilft aber beim Bedienen.'),
       done: ok(() => fixtures && fixtures.length ? placed >= fixtures.length : (sim ? !!sim.value?.venue : null)), go: { area: 'room' } },
+    { id: 'suggest', title: t('Gruppen & Paletten vorschlagen lassen (✨)'), hint: t('Gruppen je Lampentyp, links/rechts, Farben, Helligkeit und Positionen – mit Haken auswählen.'),
+      done: ok(() => palettes && groups ? palettes.length > 0 && groups.length > 0 : null), go: { sub: 'groups', click: '#grSuggest' } },
     { id: 'scenes', title: t('Erste Szenen bauen'), hint: t('Im Szenen-Editor oder mit dem Generator (✨) aus Farben und Gruppen.'),
       done: ok(() => fns ? fns.some((f) => f.type === 'Scene') : null), go: { sub: 'scenes' } },
     { id: 'save', title: t('Projekt speichern und als Start-Projekt setzen'), hint: t('Dann startet das Gerät nach dem Einschalten mit dieser Show.'),
@@ -79,7 +82,7 @@ export function mountFirstSteps(ctx, nav) {
       const cached = JSON.parse(localStorage.getItem('ldc.firststeps.cache') || 'null');
       if (cached?.complete) { el.hidden = true; } else { drawCard(el, cached); el.hidden = false; }
       const steps = await checkSteps(api).catch((e) => { console.warn('Erste Schritte', e); return null; });
-      if (!steps) { if (!cached) { drawCard(el, { done: 0, total: 7, next: '' }); } return; }
+      if (!steps) { if (!cached) { drawCard(el, { done: 0, total: 8, next: '' }); } return; }
       const next = steps.findIndex((x) => x.done === false);
       const state = { done: steps.filter((x) => x.done).length, total: steps.length, next: next >= 0 ? steps[next].title : '', complete: next < 0 };
       localStorage.setItem('ldc.firststeps.cache', JSON.stringify(state));

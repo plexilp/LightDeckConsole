@@ -232,6 +232,12 @@ liste des appareils ouvre le type d’un projecteur.
 avec ＋/✕ sur les numéros de colonnes et de rangées, insérer ou supprimer des colonnes/rangées vides. Les projecteurs ajoutés plus tard au groupe sans place figurent
 en haut sous **« Pas encore rangés »** – les glisser sur la grille ou « Tout ranger » (sinon ils ne reçoivent aucun motif RGB).
 
+**✨ Proposer groupes & palettes** (aussi sous Palettes et dans « Premiers pas ») : LightDeck propose des groupes par type de projecteur, « Tous les RVB »,
+« Tous les gradateurs », « Toutes les lyres » et – si les projecteurs sont placés dans la salle – Gauche/Droite/Avant/Arrière, ainsi que des palettes de
+couleurs (couleurs de base, blanc, blanc chaud et froid selon les canaux), d’intensité 25/50/75/100 % et des positions approximatives pour les lyres
+(centre, public, scène, plafond – à ajuster ensuite). Les couleurs de la roue du fichier de l’appareil deviennent de petites scènes dans le dossier
+« Roue de couleurs ». Seuls les éléments cochés sont créés ; ce qui existe déjà (même nom ou contenu) est grisé.
+
 ### DMX & entrées, table de mixage
 
 - **DMX & entrées :** où va la lumière ; rechercher l’**adaptateur USB-DMX** et régler le type (p. ex. Enttec Pro ou Open DMX) ; Art-Net/sACN via ⚙.

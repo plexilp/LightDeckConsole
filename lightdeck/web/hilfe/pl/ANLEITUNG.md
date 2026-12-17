@@ -230,6 +230,12 @@ liście urządzeń otwiera typ oprawy.
 przyciskami ＋/✕ przy numerach kolumn i rzędów wstawiasz lub usuwasz puste kolumny/rzędy. Oprawy dodane później do grupy bez miejsca są
 u góry w **„Jeszcze nieuporządkowane”** – przeciągnij na siatkę lub „Uporządkuj wszystkie” (inaczej nie dostaną wzoru RGB).
 
+**✨ Zaproponuj grupy i palety** (także w Paletach i w „Pierwszych krokach”): LightDeck proponuje grupy wg typu oprawy, „Wszystkie RGB”,
+„Wszystkie ściemniacze”, „Wszystkie głowy ruchome” oraz – gdy oprawy są rozmieszczone w sali – Lewo/Prawo/Przód/Tył, do tego palety kolorów
+(podstawowe, biały, ciepły i zimny biały zależnie od kanałów), jasności 25/50/75/100 % i przybliżone pozycje dla głów ruchomych (środek, publiczność,
+scena, sufit – potem dopasuj). Kolory koła z pliku oprawy stają się małymi scenami w folderze „Koło kolorów”. Tworzone jest tylko zaznaczone;
+to, co już istnieje (ta sama nazwa lub zawartość), jest wyszarzone.
+
 ### DMX i wejścia, mikser
 
 - **DMX i wejścia:** dokąd idzie światło; szukanie **adapterów USB-DMX** i ustawienie rodzaju (np. Enttec Pro lub Open DMX); Art-Net/sACN przez ⚙.
