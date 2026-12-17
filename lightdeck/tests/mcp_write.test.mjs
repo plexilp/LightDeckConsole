@@ -371,6 +371,47 @@ await step('M2: rename/move nur für KI-Angelegtes (confirm vom Modell zählt ni
   assert.strictEqual(log.entries.find((e) => e.id === del.change).undoable, false);
 });
 
+await step('Notizen: Lied (notes, Teil-Notizen, Besetzung) über create_song/update_song, Schritt-Notiz (Titel + notes), Notiz je Funktion in get_*', async () => {
+  const d = await data('create_song', { title: 'KI Notizlied', base: 'Blau warm', notes: 'Schluss a cappella\nleise enden',
+    parts: [{ kind: 'verse', name: 'Strophe' }, { kind: 'chorus', name: 'Refrain', energy: 1, notes: 'Chor hoch, mehr Hall' }],
+    lineup: [{ name: 'Anna', role: 'Gesang', place: 'vorne Mitte', note: 'Mikro 4' }, { name: 'Ben', role: 'Gitarre' }, { name: '' }] });
+  const sid = d.created.song;
+  let entry = (await api('project.extra.get', { key: 'songs' })).value.find((x) => x.id === sid);
+  assert.strictEqual(entry.notes, 'Schluss a cappella\nleise enden');
+  assert.deepStrictEqual(entry.lineup, [{ name: 'Anna', role: 'Gesang', place: 'vorne Mitte', note: 'Mikro 4' }, { name: 'Ben', role: 'Gitarre', place: '', note: '' }], 'leere Zeile weg');
+  assert.strictEqual(entry.parts.find((p) => p.name === 'Refrain').notes, 'Chor hoch, mehr Hall');
+  const g = await data('get_song', { id: sid });
+  assert.strictEqual(g.notes, 'Schluss a cappella\nleise enden');
+  assert.strictEqual(g.lineup.length, 2);
+  assert.strictEqual(g.parts.find((p) => p.name === 'Refrain').notes, 'Chor hoch, mehr Hall');
+  assert.ok(!('notes' in g.parts.find((p) => p.name === 'Strophe')));
+  const l = await data('list_songs', { text: 'Notizlied' });
+  assert.strictEqual(l.songs[0].notes, 'Schluss a cappella\nleise enden');
+  assert.strictEqual(l.songs[0].lineup[0].name, 'Anna');
+  // ändern: nur Notizen (kein Licht) – Besetzung leeren, Teil-Notiz ändern
+  await data('update_song', { id: sid, notes: 'neu', lineup: [], parts: [{ name: 'Refrain', notes: 'Hall weg' }] });
+  entry = (await api('project.extra.get', { key: 'songs' })).value.find((x) => x.id === sid);
+  assert.strictEqual(entry.notes, 'neu');
+  assert.ok(!('lineup' in entry), 'Besetzung gelöscht');
+  assert.strictEqual(entry.parts.find((p) => p.name === 'Refrain').notes, 'Hall weg');
+  await data('update_song', { id: sid, notes: '' });
+  entry = (await api('project.extra.get', { key: 'songs' })).value.find((x) => x.id === sid);
+  assert.ok(!('notes' in entry), 'leere Notiz löscht');
+  // Schritt-Notiz: erste Zeile Titel, weitere Zeilen Notiz – in QLC+ ein Feld
+  const c = await data('create_cuelist', { name: 'KI Notizablauf', steps: [{ function: 'Blau warm', note: 'Begrüßung', notes: 'Mikro 1 an\nKerzen' }, { function: 'Blau warm', note: 'Segen' }] });
+  const cue = await api('cue.get', { id: c.created.id });
+  assert.deepStrictEqual(cue.steps.map((x) => x.note), ['Begrüßung\nMikro 1 an\nKerzen', 'Segen']);
+  // Notiz je Funktion (project.extra „fnNotes“, im Browser „📝 Notiz“)
+  const blau = await fnByName('Blau warm');
+  await api('project.extra.set', { key: 'fnNotes', value: { [String(blau.id)]: 'Nebel vorher an', [String(c.created.id)]: 'für den Ton' } });
+  const gc = await data('get_cuelist', { id: c.created.id });
+  assert.deepStrictEqual([gc.steps[0].note, gc.steps[0].notes, gc.steps[1].note, 'notes' in gc.steps[1]], ['Begrüßung', 'Mikro 1 an\nKerzen', 'Segen', false]);
+  assert.strictEqual(gc.notes, 'für den Ton');
+  assert.strictEqual((await data('get_scene', { name: 'Blau warm' })).notes, 'Nebel vorher an');
+  await api('project.extra.set', { key: 'fnNotes', value: null });
+  assert.ok(!('notes' in (await data('get_scene', { name: 'Blau warm' }))));
+});
+
 await step('Sicherheit: Schreiben nur mit einer von initialize vergebenen Sitzung (Lesen geht ohne)', async () => {
   const none = await call('create_scene', { name: 'KI Ohne', groups: [{ group: 'Links', color: '#ffffff' }] }, { key, headers: { 'MCP-Protocol-Version': '2025-06-18' } });
   assert.ok(none.rpcError && /initialize/.test(none.text), JSON.stringify(none));

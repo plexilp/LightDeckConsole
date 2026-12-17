@@ -105,15 +105,16 @@ SongInfo songInfo(Doc *doc, const QJsonObject &s)
     for (int i = 0; i < count; i++)
     {
         const ChaserStep *cs = info.chaser->stepAt(i);
+        const QString title = cs->note.section('\n', 0, 0).trimmed();   // erste Zeile = Titel, weitere Zeilen = Notiz
         SongPart sp;
         for (int k = 0; k < order.size(); k++)
-            if (fids.at(k) == cs->fid || order.at(k).name == cs->note)
+            if (fids.at(k) == cs->fid || order.at(k).name == title)
             {
                 sp = order.at(k);
                 break;
             }
         if (sp.id.isEmpty())
-            sp.name = cs->note;
+            sp.name = title;
         info.steps.append(sp);
     }
     return info;

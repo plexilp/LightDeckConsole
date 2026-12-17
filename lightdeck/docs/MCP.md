@@ -74,10 +74,10 @@ Lampen). Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umgesetzt sind **Stufe M1
 | `list_groups` | Gruppen mit Lampen, Untergruppen, übergeordneten Gruppen, gemeinsamen Fähigkeiten |
 | `list_palettes` (`type`) | Paletten (Farbe hex, Dimmer, Pan/Tilt in Grad …) |
 | `list_functions` (`type`, `folder`, `text`, `includeSongParts`, `limit`) | Lieder, Abläufe, übrige Funktionen (wie die Auswahl in der Oberfläche), Lied-Teile gekennzeichnet |
-| `get_scene` (`id`/`name`, `detail`) | Werte **je Gruppe** (wo alle Lampen gleich sind: Farbe hex + Helligkeit %, Weiß/Amber/UV %, Pan/Tilt Grad, Farbrad, Gobo, Programme), Abweichungen je Lampe |
-| `get_cuelist` (`id`/`name`) | Schritte mit Funktion, Notiz, Ein-/Ausblenden und Halten in s (`null` = wartet auf Weiter), Lied-Ablauf, Planer |
-| `get_effect` (`id`/`name`) | RGB-Matrix (Muster, Farben, Eigenschaften, Gruppe, Tempo), EFX (Form, Größe, Lampen), Sammlung |
-| `list_songs` (`folder`, `text`) / `get_song` (`id`/`title`) | Lieder: Basis, Teile mit Änderungen (Energie %, Farben je Gruppe, Kanäle, Effekte, Überblendzeit), Reihenfolge |
+| `get_scene` (`id`/`name`, `detail`) | Werte **je Gruppe** (wo alle Lampen gleich sind: Farbe hex + Helligkeit %, Weiß/Amber/UV %, Pan/Tilt Grad, Farbrad, Gobo, Programme), Abweichungen je Lampe; `notes` = „📝 Notiz“ der Szene |
+| `get_cuelist` (`id`/`name`) | Schritte mit Funktion, Titel (`note` = erste Zeile der Schritt-Notiz) und Notiz (`notes` = weitere Zeilen, für Ton/Licht), Ein-/Ausblenden und Halten in s (`null` = wartet auf Weiter), Lied-Ablauf, Planer, `notes` = Notiz des Ablaufs |
+| `get_effect` (`id`/`name`) | RGB-Matrix (Muster, Farben, Eigenschaften, Gruppe, Tempo), EFX (Form, Größe, Lampen), Sammlung; `notes` = Notiz |
+| `list_songs` (`folder`, `text`) / `get_song` (`id`/`title`) | Lieder: Basis, Teile mit Änderungen (Energie %, Farben je Gruppe, Kanäle, Effekte, Überblendzeit), Reihenfolge; `notes` (Lied), `parts[].notes` (Teil), `lineup` = Besetzung `[{ name, role, place, note }]` |
 | `list_service_plans` | Gottesdienst-Pläne mit Punkten und Lichtstimmung |
 | `list_layouts` | Layouts mit Seiten, Knöpfen, Reglern, Elementen |
 | `get_live_output` | was gerade läuft, Lied, Blackout/Master, Farben je Gruppe/Lampe aus der DMX-Ausgabe |
@@ -96,10 +96,10 @@ hat einen Dimmer, die Szene setzt ihn aber nicht. Raum: `x` Meter von der Mitte 
 |---|---|
 | `create_scene` | Name, Ordner, **Werte je Gruppe** (`color` hex, `intensity` %, `white`/`amber`/`uv` %, `palette`, `pan`/`tilt` Grad, `program` = benannter Bereich), Ausnahmen je Lampe, Ein-/Ausblenden. Gruppen werden als Karten der Szene gesetzt. |
 | `update_scene` (destruktiv, idempotent) | Gruppen-/Lampenwerte setzen, `clearGroups`/`clearFixtures`, `removeExceptions` (Lampe wieder wie ihre Gruppe), umbenennen, Ordner, Zeiten. Teil-Szenen von Liedern abgelehnt (→ `update_song`); ist die Szene Basis eines Lieds, werden dessen Teile neu berechnet. `copy: true` = Kopie „<Name> (KI)“ anlegen und diese ändern (nötig für Szenen von Menschen). |
-| `create_song` | Titel, Lied-Ordner, Basis (vorhandene Szene oder `baseValues` je Gruppe → „<Titel> (Basis)“), Teile (`kind`, `name`, `energy` in Stufen à 10 %, `groupEnergy`, `colors`, `channels` nach Rolle, `effects`, `fade`), Reihenfolge. |
-| `update_song` (destruktiv) | Titel, Ordner, Basis, Teile ändern/anhängen (`parts`, nach Name/ID), `removeParts`, `order`; höchstens 30 Teile je Lied (auch über mehrere Änderungen). `copy: true` = Kopie „<Titel> (KI)“ (gleiche Teile/Reihenfolge/Basis, eigene Teil-Szenen und eigener Lied-Ablauf) anlegen und diese ändern. |
+| `create_song` | Titel, Lied-Ordner, Basis (vorhandene Szene oder `baseValues` je Gruppe → „<Titel> (Basis)“), Teile (`kind`, `name`, `energy` in Stufen à 10 %, `groupEnergy`, `colors`, `channels` nach Rolle, `effects`, `fade`, `notes`), Reihenfolge, `notes` (Notizen für Ton und Licht), `lineup` (Besetzung: `name`, `role`, `place`, `note`). |
+| `update_song` (destruktiv) | Titel, Ordner, Basis, Teile ändern/anhängen (`parts`, nach Name/ID, auch `notes` je Teil), `removeParts`, `order`, `notes` (leer = löschen), `lineup` (ersetzt die ganze Liste, `[]` = löschen); höchstens 30 Teile je Lied (auch über mehrere Änderungen). `copy: true` = Kopie „<Titel> (KI)“ (gleiche Teile/Reihenfolge/Basis, eigene Teil-Szenen und eigener Lied-Ablauf) anlegen und diese ändern. |
 | `create_effect` | `matrix`: RGB-Muster auf eine Gruppe (Muster nach Name, auch Regenbogen/Farbwelle/Komet/Funkeln), Farben, `stepSeconds`, Eigenschaften, Mischmodus; `movement`: EFX für Moving Heads (Form, `size` %, `cycleSeconds`). |
-| `create_cuelist` | Ablauf aus vorhandenen Funktionen mit Notiz, Ein-/Ausblenden, Halten (`null` = wartet auf Weiter). |
+| `create_cuelist` | Ablauf aus vorhandenen Funktionen mit Titel (`note`) und optionaler Notiz (`notes`, steht ab der zweiten Zeile der Schritt-Notiz), Ein-/Ausblenden, Halten (`null` = wartet auf Weiter). |
 | `plan_service` | Liedliste (Text) → Gottesdienst-Ablauf wie der Planer (Lieder aus der Bibliothek, Vorschläge, gespeicherter Plan, gemerkte Stimmungen), optional fehlende Lieder anlegen. |
 | `create_group` / `create_palette` | nur wenn nötig; gleiche Lampen bzw. gleiche Werte oder gleicher Name → Fehler mit dem vorhandenen Namen. |
 | `rename_function` / `move_to_folder` (idempotent) | nur für KI-Angelegtes (bzw. mit der Einstellung `allowEditHuman`); Lied-Funktionen → `update_song`. |
@@ -199,3 +199,12 @@ Anlegen (Rolle „vorbereiten“):
 - Gegenprobe mit dem offiziellen SDK-Client: `node lightdeck/dev/mcp-sdk-check.mjs` (lädt `@modelcontextprotocol/sdk` nach
   `/tmp/ldc-mcp-sdk`, keine Abhängigkeit des Projekts; Bild-Werkzeug `render_plan` und `describe_look`; ohne eigenen Schlüssel auch
   ein Schreib-Aufruf mit Rücknahme).
+
+## Notizen (Ton, Licht, Besetzung)
+
+- **Schritt eines Ablaufs:** QLC+ kennt je Schritt nur ein Notizfeld. LightDeck nutzt: erste Zeile = Titel (z. B. „Evangelium“, der Planer
+  schreibt den Liedtitel hinein), alle weiteren Zeilen = Notiz. `get_cuelist` liefert beides getrennt (`note`, `notes`), `create_cuelist`
+  nimmt beides an.
+- **Lied:** `notes` (Text), `parts[].notes` (Text je Teil), `lineup` = `[{ name, role, place, note }]` – im Projekt unter „songs“.
+- **Funktion:** `notes` in `get_scene`, `get_cuelist`, `get_effect` – im Projekt unter „fnNotes“ (`{ "<Funktions-ID>": "Text" }`),
+  im Browser „📝 Notiz“ im jeweiligen Editor. Schreiben über MCP gibt es dafür (noch) nicht.

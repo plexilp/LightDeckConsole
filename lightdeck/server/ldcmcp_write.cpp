@@ -125,6 +125,7 @@ QJsonObject partSchema(bool update)
         { "effects", sArr(sRef("Effect function (RGB matrix, EFX, sequence, cue list) name or id"), "Effects that run during this part (sparingly)", 8) },
         { "fade", sNum("Fade time into this part in seconds (default 2)", 0, 60) },
         { "tileColor", sStr("Tile colour hex in the song editor (default: by kind)") },
+        { "notes", sStr("Notes for this part for sound and light, shown while it runs (e.g. \"Chor hoch, mehr Hall\"); empty string removes") },
     };
     if (update)
     {
@@ -511,13 +512,18 @@ void LdcMcp::registerWriteTools()
         { "baseValues", sObj(baseValues) },
         { "parts", sArr(partSchema(false), "Parts in the order they are defined (default: Strophe + Refrain)", LDC_MCP_MAX_PARTS) },
         { "order", sArr(sRef("Part name, part id or index (0-based); repeats allowed"),
-                        "Play order (default: parts as listed), e.g. [\"Intro\",\"Strophe\",\"Refrain\",\"Strophe\",\"Refrain\",\"Outro\"]", LDC_MCP_MAX_ORDER) } };
+                        "Play order (default: parts as listed), e.g. [\"Intro\",\"Strophe\",\"Refrain\",\"Strophe\",\"Refrain\",\"Outro\"]", LDC_MCP_MAX_ORDER) },
+        { "notes", sStr("Notes on the song for sound and light (Notizen), shown while it runs; empty string removes") },
+        { "lineup", sArr(sObj(QJsonObject{ { "name", sStr("Person") }, { "role", sStr("Instrument or role, e.g. Gesang, Gitarre") },
+                                           { "place", sStr("Place on stage (optional), e.g. vorne Mitte") }, { "note", sStr("Short note, e.g. Mikro 4, Spot") } }),
+                         "Line-up (Besetzung): who plays what and where. Replaces the whole list; [] removes it", 40) } };
     addTool("create_song", "Create song",
             "Create a song (Lied) in the song library exactly like Einrichten > Lieder: a calm base scene (existing scene, or new one from "
             "baseValues per group, named \"<title> (Basis)\") + parts (intro, verse, chorus, bridge, outro …) that only hold changes "
             "relative to the base: energy steps (10 % each), colours per group, channel values by role, effects, fade. LightDeck computes "
             "the part scenes \"<title> > <part>\", collections with effects, the song cue list \"Lied: <title>\" in folder "
-            "\"Lieder/<title>\"." + reuse + " Use list_songs/get_song to copy the style of existing songs.",
+            "\"Lieder/<title>\"." + reuse + " Use list_songs/get_song to copy the style of existing songs. Optional: notes (for sound and "
+            "light), notes per part and the line-up (who plays what, where) - shown to the team while the song runs.",
             sObj(songProps, { "title" }), std::bind(&LdcMcp::toolCreateSong, this, _1, _2), Role::Prepare);
 
     QJsonObject songUpd = songProps;
@@ -529,7 +535,7 @@ void LdcMcp::registerWriteTools()
     songUpd.insert("copy", sBool("Work on a copy \"<title> (KI)\" of the song instead of the song itself (needed for songs made by a person)"));
     addTool("update_song", "Update song",
             "Change a song: title, folder, base scene, parts (change energy/colours/channels/effects/fade, rename, add new parts), remove "
-            "parts, set the order. Same result as editing in Einrichten > Lieder; part scenes and the song cue list are recomputed. "
+            "parts, set the order, notes (song and per part) and the line-up. Same result as editing in Einrichten > Lieder; part scenes and the song cue list are recomputed. "
             "New parts are appended to the order unless you give \"order\". At most 30 parts per song." + ownRule,
             sObj(songUpd), std::bind(&LdcMcp::toolUpdateSong, this, _1, _2), Role::Prepare, true, false);
 
@@ -556,7 +562,8 @@ void LdcMcp::registerWriteTools()
             "Create a cue list (Ablauf): steps from existing functions with a note, fade in/out and hold (null = wait for Go, typical "
             "in services). For a whole service from a song list prefer plan_service." + reuse,
             sObj(QJsonObject{ { "name", sStr("Cue list name") }, { "folder", sStr("Folder") },
-                              { "steps", sArr(sObj(QJsonObject{ { "function", sRef("Function name or id") }, { "note", sStr("Note shown to the operator") },
+                              { "steps", sArr(sObj(QJsonObject{ { "function", sRef("Function name or id") }, { "note", sStr("Step title shown to the operator (one line), e.g. \"Evangelium\"") },
+                                                                  { "notes", sStr("Extra notes for sound/light shown under the title while the step runs (optional, multi-line)") },
                                                                 { "fadeIn", sNum("seconds (default 2)", 0, 600) }, { "fadeOut", sNum("seconds (default 0)", 0, 600) },
                                                                 { "hold", QJsonObject{ { "type", QJsonArray{ "number", "null" } }, { "description", "seconds, null = wait for Go (default)" } } } },
                                                    { "function" }), "Steps", LDC_MCP_MAX_STEPS) } },
@@ -935,6 +942,40 @@ static bool songTarget(LdcMcp *self, const QJsonObject &o, QJsonObject &out, QSt
 }
 
 /** Felder eines Teils aus den Werkzeug-Angaben übernehmen (nur angegebene Felder) */
+/** Notizen und Besetzung eines Lieds aus den Argumenten übernehmen (wie Einrichten › Lieder, Abschnitt 4) */
+static void applySongNotes(const QJsonObject &args, QJsonObject &song)
+{
+    if (args.contains("notes"))
+    {
+        const QString n = args.value("notes").toString().trimmed().left(2000);
+        if (n.isEmpty())
+            song.remove("notes");
+        else
+            song.insert("notes", n);
+    }
+    if (args.contains("lineup"))
+    {
+        QJsonArray out;
+        for (const QJsonValue &v : args.value("lineup").toArray())
+        {
+            const QJsonObject r = v.toObject();
+            const QJsonObject row{ { "name", r.value("name").toString().simplified().left(60) }, { "role", r.value("role").toString().simplified().left(60) },
+                                   { "place", r.value("place").toString().simplified().left(60) }, { "note", r.value("note").toString().simplified().left(120) } };
+            bool any = false;
+            for (const QJsonValue &x : row)
+                any = any || !x.toString().isEmpty();
+            if (any)
+                out.append(row);
+            if (out.size() >= 40)
+                break;
+        }
+        if (out.isEmpty())
+            song.remove("lineup");
+        else
+            song.insert("lineup", out);
+    }
+}
+
 static bool applyPartSpec(LdcMcp *self, Doc *doc, const QJsonObject &spec, QJsonObject &p, QStringList &warnings, QString &error,
                           const std::function<qint64(const QJsonValue &, QString &)> &grp,
                           const std::function<qint64(const QJsonValue &, QString &)> &fix,
@@ -950,6 +991,14 @@ static bool applyPartSpec(LdcMcp *self, Doc *doc, const QJsonObject &spec, QJson
     {
         error = QString("Part \"%1\": at most 8 effects.").arg(p.value("name").toString());
         return false;
+    }
+    if (spec.contains("notes"))
+    {
+        const QString n = spec.value("notes").toString().trimmed().left(500);
+        if (n.isEmpty())
+            p.remove("notes");
+        else
+            p.insert("notes", n);
     }
     QJsonObject ch = p.value("changes").toObject();
     if (spec.contains("energy"))
@@ -1175,6 +1224,7 @@ QJsonObject LdcMcp::toolCreateSong(const QJsonObject &args, QString &error)
     if (!error.isEmpty())
         return QJsonObject();
     song.insert("folder", args.value("folder").toString().simplified());
+    applySongNotes(args, song);
     auto grp = [this](const QJsonValue &v, QString &e) { return resolveGroup(v, e); };
     auto fix = [this](const QJsonValue &v, QString &e) { return resolveFixture(v, e); };
     auto fn = [this](const QJsonValue &v, QString &e) {
@@ -1332,6 +1382,7 @@ QJsonObject LdcMcp::toolUpdateSong(const QJsonObject &args, QString &error)
     }
     if (args.contains("folder"))
         song.insert("folder", args.value("folder").toString().simplified().left(60));
+    applySongNotes(args, song);
     QList<quint32> baseGroups;
     QJsonArray baseTargets;
     if (args.contains("base"))
@@ -1713,7 +1764,12 @@ QJsonObject LdcMcp::toolCreateCuelist(const QJsonObject &args, QString &error)
         if (fid < 0)
             return QJsonObject();
         auto ms = [&](const char *k, double def) { return qint64(std::lround(qBound(0.0, s.contains(k) ? s.value(k).toDouble() : def, 600.0) * 1000)); };
-        steps.append(QJsonObject{ { "function", fid }, { "note", s.value("note").toString().left(200) }, { "fadeIn", ms("fadeIn", 2) },
+        // Schritt-Notiz: erste Zeile = Titel (note), weitere Zeilen = Notiz für Technik/Ton (notes)
+        QString note = s.value("note").toString().simplified().left(200);
+        const QString more = s.value("notes").toString().trimmed().left(290);
+        if (!more.isEmpty())
+            note += "\n" + more;
+        steps.append(QJsonObject{ { "function", fid }, { "note", note }, { "fadeIn", ms("fadeIn", 2) },
                                   { "fadeOut", ms("fadeOut", 0) },
                                   { "hold", s.value("hold").isDouble() ? QJsonValue(ms("hold", 0)) : QJsonValue() } });
     }

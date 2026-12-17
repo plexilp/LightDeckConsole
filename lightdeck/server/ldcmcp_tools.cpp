@@ -1005,6 +1005,12 @@ QJsonObject LdcMcp::toolListFunctions(const QJsonObject &args, QString &error)
     return out;
 }
 
+/** Notiz einer Funktion (project.extra „fnNotes“, im Browser „📝 Notiz“ in den Editoren) */
+static QString functionNotes(Doc *doc, qint64 id)
+{
+    return LdcProjectData::forDoc(doc)->value("fnNotes").toObject().value(QString::number(id)).toString();
+}
+
 QJsonObject LdcMcp::toolGetScene(const QJsonObject &args, QString &error)
 {
     const qint64 id = resolveFunction(args, { "Scene" }, error);
@@ -1042,6 +1048,8 @@ QJsonObject LdcMcp::toolGetScene(const QJsonObject &args, QString &error)
         o.insert("note", QString("%1 fixtures are fully described by their group values (detail=full lists all)").arg(covered.size()));
     if (!addedGroups.isEmpty())
         o.insert("groupsInEditor", addedGroups);
+    if (!functionNotes(m_doc, id).isEmpty())
+        o.insert("notes", functionNotes(m_doc, id));
     const QJsonObject idx = songIndex();
     if (idx.value("bases").toObject().contains(fid(quint32(id))))
         o.insert("songBase", idx.value("bases").toObject().value(fid(quint32(id))));
@@ -1069,8 +1077,13 @@ QJsonObject LdcMcp::toolGetCuelist(const QJsonObject &args, QString &error)
         const QJsonObject s = sv.toObject();
         QJsonObject o{ { "step", s.value("index").toInt() + 1 }, { "fadeIn", secs(s.value("fadeIn")) }, { "hold", secs(s.value("hold")) },
                        { "fadeOut", secs(s.value("fadeOut")) } };
-        if (!s.value("note").toString().isEmpty())
-            o.insert("note", s.value("note"));
+        // Schritt-Notiz: erste Zeile = Titel (note), weitere Zeilen = Notiz für Technik/Ton (notes)
+        const QString full = s.value("note").toString();
+        const QString title = full.section('\n', 0, 0).trimmed(), more = full.section('\n', 1).trimmed();
+        if (!title.isEmpty())
+            o.insert("note", title);
+        if (!more.isEmpty())
+            o.insert("notes", more);
         if (sequence)
         {
             QHash<quint32, QHash<quint32, uchar>> byFx;
@@ -1103,6 +1116,8 @@ QJsonObject LdcMcp::toolGetCuelist(const QJsonObject &args, QString &error)
     for (const QJsonValue &pv : LdcProjectData::forDoc(m_doc)->value("servicePlans").toArray())
         if (pv.toObject().value("chaser").toInteger(-1) == id)
             o.insert("servicePlan", pv.toObject().value("name"));
+    if (!functionNotes(m_doc, id).isEmpty())
+        o.insert("notes", functionNotes(m_doc, id));
     return o;
 }
 
@@ -1113,6 +1128,8 @@ QJsonObject LdcMcp::toolGetEffect(const QJsonObject &args, QString &error)
         return QJsonObject();
     const Function *f = m_doc->function(quint32(id));
     QJsonObject o{ { "id", id }, { "name", f->name() }, { "type", f->typeString() }, { "folder", f->path(true) }, { "running", f->isRunning() } };
+    if (!functionNotes(m_doc, id).isEmpty())
+        o.insert("notes", functionNotes(m_doc, id));
     if (f->type() == Function::RGBMatrixType)
     {
         const QJsonObject m = api("matrix.get", QJsonObject{ { "id", id } }).toObject();
@@ -1216,10 +1233,15 @@ QJsonObject LdcMcp::toolListSongs(const QJsonObject &args, QString &error)
         QJsonArray order;
         for (const QJsonValue &o : s.value("order").toArray())
             order.append(partNames.value(o.toString(), "?"));
-        out.append(QJsonObject{ { "id", s.value("id") }, { "title", s.value("title") }, { "folder", s.value("folder") },
-                                { "parts", s.value("parts").toArray().size() }, { "order", order },
-                                { "base", s.value("base").isDouble() ? functionRef(quint32(s.value("base").toInteger())) : QJsonValue() },
-                                { "cuelist", s.value("chaser").isDouble() ? functionRef(quint32(s.value("chaser").toInteger())) : QJsonValue() } });
+        QJsonObject so{ { "id", s.value("id") }, { "title", s.value("title") }, { "folder", s.value("folder") },
+                        { "parts", s.value("parts").toArray().size() }, { "order", order },
+                        { "base", s.value("base").isDouble() ? functionRef(quint32(s.value("base").toInteger())) : QJsonValue() },
+                        { "cuelist", s.value("chaser").isDouble() ? functionRef(quint32(s.value("chaser").toInteger())) : QJsonValue() } };
+        if (!s.value("notes").toString().isEmpty())
+            so.insert("notes", s.value("notes"));
+        if (!s.value("lineup").toArray().isEmpty())
+            so.insert("lineup", s.value("lineup"));
+        out.append(so);
     }
     return QJsonObject{ { "songs", out } };
 }
@@ -1257,17 +1279,24 @@ QJsonObject LdcMcp::toolGetSong(const QJsonObject &args, QString &error)
                         { "fadeSeconds", p.value("fadeMs").toDouble(2000) / 1000.0 }, { "changes", changesJson(m_doc, p.value("changes").toObject()) } };
         if (!effects.isEmpty()) po.insert("effects", effects);
         if (p.value("scene").isDouble()) po.insert("scene", functionRef(quint32(p.value("scene").toInteger())));
+        if (!p.value("notes").toString().isEmpty()) po.insert("notes", p.value("notes"));
         parts.append(po);
     }
     QJsonArray order;
     for (const QJsonValue &o : song.value("order").toArray())
         order.append(partNames.value(o.toString(), "?"));
-    return QJsonObject{ { "id", song.value("id") }, { "title", song.value("title") }, { "folder", song.value("folder") },
-                        { "base", song.value("base").isDouble() ? functionRef(quint32(song.value("base").toInteger())) : QJsonValue() },
-                        { "cuelist", song.value("chaser").isDouble() ? functionRef(quint32(song.value("chaser").toInteger())) : QJsonValue() },
-                        { "parts", parts }, { "order", order },
-                        { "howItWorks", "Each part scene = base scene + the changes of the part (energy steps of 10 %, colours per group, channel values); "
-                                        "effects run together with the part. The cue list plays the parts in order." } };
+    QJsonObject out{ { "id", song.value("id") }, { "title", song.value("title") }, { "folder", song.value("folder") },
+                     { "base", song.value("base").isDouble() ? functionRef(quint32(song.value("base").toInteger())) : QJsonValue() },
+                     { "cuelist", song.value("chaser").isDouble() ? functionRef(quint32(song.value("chaser").toInteger())) : QJsonValue() },
+                     { "parts", parts }, { "order", order },
+                     { "howItWorks", "Each part scene = base scene + the changes of the part (energy steps of 10 %, colours per group, channel values); "
+                                     "effects run together with the part. The cue list plays the parts in order. notes/lineup are for the team "
+                                     "(sound and light) and are shown while the song runs." } };
+    if (!song.value("notes").toString().isEmpty())
+        out.insert("notes", song.value("notes"));
+    if (!song.value("lineup").toArray().isEmpty())
+        out.insert("lineup", song.value("lineup"));
+    return out;
 }
 
 QJsonObject LdcMcp::toolListServicePlans(const QJsonObject &args, QString &error)
