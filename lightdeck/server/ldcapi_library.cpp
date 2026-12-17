@@ -28,6 +28,7 @@
 #include <QJsonArray>
 #include <QJsonObject>
 #include <QTemporaryFile>
+#include <QTemporaryDir>
 #include "ldcapi.h"
 #include "avolitesd4parser.h"
 #include "doc.h"
@@ -373,16 +374,16 @@ QString LdcApi::d4ToQxf(const QString &d4, QString &error) const
         error = QStringLiteral("Keine Avolites-Gerätedatei (.d4) oder zu groß");
         return QString();
     }
-    QTemporaryFile in(QDir::tempPath() + "/ldc-d4-XXXXXX.d4");
-    QTemporaryFile out(QDir::tempPath() + "/ldc-d4-XXXXXX.qxf");
-    if (!in.open() || !out.open())
+    // eigener Temp-Ordner statt QTemporaryFile: unter Windows bleibt eine QTemporaryFile reserviert, saveXML() konnte nicht hineinschreiben
+    QTemporaryDir dir;
+    QFile in(dir.filePath(QStringLiteral("in.d4"))), out(dir.filePath(QStringLiteral("out.qxf")));
+    if (!dir.isValid() || !in.open(QIODevice::WriteOnly))
     {
         error = QStringLiteral("Zwischenspeichern fehlgeschlagen");
         return QString();
     }
     in.write(d4.toUtf8());
     in.close();
-    out.close();
     QLCFixtureDef def;
     AvolitesD4Parser parser;
     if (!parser.loadXML(in.fileName(), &def) || def.manufacturer().isEmpty() || def.model().isEmpty())
