@@ -30,6 +30,7 @@
 #include <QJsonDocument>
 
 #include "ldcapi.h"
+#include "ldcmcp.h"
 #include "doc.h"
 #include "qlcconfig.h"
 #include "qlcfixturedefcache.h"
@@ -47,7 +48,13 @@ static const QRegularExpression backupDefRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\
 
 // ---- automatische Sicherung: Dateien „auto-<Zeit>.json“ bzw. „manuell-<Zeit>.json“ im Ordner lightdeck-sicherungen,
 // LightDeck Console (MCP): „ki-<Zeit>.json“ = Sicherung vor der ersten Änderung einer KI-Sitzung (ldcmcp_changes.cpp)
-static const QRegularExpression backupFileRx("^(auto|manuell|ki)-\\d{8}-\\d{6}\\.json$");
+// (KI: mit Millisekunden und bei Gleichstand einer Nummer, damit zwei Sitzungen nie dieselbe Datei bekommen)
+static const QRegularExpression backupFileRx("^(auto|manuell|ki)-\\d{8}-\\d{6}(-\\d{3})?(-\\d{1,3})?\\.json$");
+
+bool LdcApi::backupExists(const QString &name) const
+{
+    return backupFileRx.match(name).hasMatch() && QFileInfo::exists(QDir(backupsDir()).absoluteFilePath(name));
+}
 
 QString LdcApi::backupsDir() const
 {
@@ -81,7 +88,9 @@ QString LdcApi::writeBackupFile(const QString &prefix, bool onlyIfChanged)
     if (onlyIfChanged && st.value("LightDeckConsole/autoBackupHash").toString() == hash)
         return QString();
     b.insert("kind", prefix);
-    const QString name = prefix + "-" + QDateTime::currentDateTime().toString("yyyyMMdd-HHmmss") + ".json";
+    QString name = prefix + "-" + QDateTime::currentDateTime().toString(prefix == "ki" ? "yyyyMMdd-HHmmss-zzz" : "yyyyMMdd-HHmmss") + ".json";
+    for (int i = 2; prefix == "ki" && d.exists(name) && i < 1000; i++)
+        name = name.section('.', 0, 0).section('-', 0, 3) + QString("-%1.json").arg(i);
     QFile f(d.absoluteFilePath(name));
     if (!f.open(QIODevice::WriteOnly))
         return QString();
@@ -91,8 +100,22 @@ QString LdcApi::writeBackupFile(const QString &prefix, bool onlyIfChanged)
     // aufräumen: je Art die neuesten „keep“ behalten
     const int keep = qBound(1, st.value("LightDeckConsole/autoBackupKeep", 10).toInt(), 100);
     QFileInfoList list = d.entryInfoList(QStringList{ prefix + "-*.json" }, QDir::Files, QDir::Name);
-    while (list.size() > keep)
-        QFile::remove(list.takeFirst().absoluteFilePath());
+    // LightDeck Console (MCP): Sicherungen, auf die das KI-Protokoll noch verweist („Sitzung zurücknehmen“), bleiben
+    const QSet<QString> keepAlso = (prefix == "ki" && m_mcp) ? m_mcp->referencedBackups() : QSet<QString>();
+    int extra = 0;
+    for (const QFileInfo &fi : list)
+        if (keepAlso.contains(fi.fileName()))
+            extra++;
+    while (list.size() > keep + extra && !list.isEmpty())
+    {
+        const QFileInfo fi = list.takeFirst();
+        if (keepAlso.contains(fi.fileName()))
+        {
+            extra--;
+            continue;
+        }
+        QFile::remove(fi.absoluteFilePath());
+    }
     return name;
 }
 

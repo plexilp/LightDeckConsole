@@ -26,6 +26,11 @@
  */
 
 #include <QJSEngine>
+#include <atomic>
+#include <chrono>
+#include <condition_variable>
+#include <mutex>
+#include <thread>
 #include <QJsonDocument>
 #include <QFileInfo>
 #include <QDebug>
@@ -41,6 +46,51 @@
 
 // aus ldcmcp_tools.cpp (Rollen wie web/sim/qxf.js)
 QString ldcMcpChanRole(const QLCChannel *ch);
+
+#define LDC_MCP_JS_BUDGET_MS 5000        ///< Zeit für einen Aufruf des Kerns (Teil-Szenen, Planer …)
+#define LDC_MCP_JS_SONG_BUDGET_MS 20000  ///< Zeit für das Abbilden eines Lieds (mit den API-Aufrufen dazwischen)
+
+namespace
+{
+/** Zeitbudget für den JS-Kern: nach Ablauf bricht QJSEngine::setInterrupted das Skript ab (wie ScriptRunner) – eine Endlosschleife
+    im Kern (oder durch seltsame Eingaben) hält den Server sonst an. setInterrupted ist thread-sicher. */
+class JsWatchdog
+{
+public:
+    JsWatchdog(QJSEngine *engine, int ms) : m_engine(engine)
+    {
+        m_thread = std::thread([this, ms]() {
+            std::unique_lock<std::mutex> lock(m_mutex);
+            if (!m_cv.wait_for(lock, std::chrono::milliseconds(ms), [this]() { return m_done; }))
+            {
+                m_fired = true;
+                m_engine->setInterrupted(true);
+            }
+        });
+    }
+    ~JsWatchdog()
+    {
+        {
+            std::lock_guard<std::mutex> lock(m_mutex);
+            m_done = true;
+        }
+        m_cv.notify_all();
+        m_thread.join();
+        if (m_fired)
+            m_engine->setInterrupted(false);
+    }
+    bool fired() const { return m_fired; }
+
+private:
+    QJSEngine *m_engine;
+    std::thread m_thread;
+    std::mutex m_mutex;
+    std::condition_variable m_cv;
+    bool m_done = false;
+    std::atomic<bool> m_fired{ false };
+};
+const char *kTooLong = "LightDeck core: the computation took too long and was stopped. Try a smaller change.";
+}
 
 bool LdcMcp::loadCore(QString &error)
 {
@@ -103,7 +153,15 @@ QJsonValue LdcMcp::coreCall(const QString &module, const QString &fn, const QJso
     QJSValueList list;
     for (const QJsonValue &a : args)
         list.append(jsFromJson(a));
+    JsWatchdog dog(m_js, LDC_MCP_JS_BUDGET_MS);
     const QJSValue r = f.call(list);
+    if (dog.fired())
+    {
+        if (m_js->hasError())
+            m_js->catchError();
+        error = kTooLong;
+        return QJsonValue();
+    }
     if (r.isError() || m_js->hasError())
     {
         const QJSValue e = m_js->hasError() ? m_js->catchError() : r;
@@ -178,6 +236,7 @@ bool LdcMcp::materializeSong(QJsonObject &song, bool &changed, QString &error)
     if (!loadCore(error))
         return false;
     const QJSValue mod = m_modules.value("songcore");
+    JsWatchdog dog(m_js, LDC_MCP_JS_SONG_BUDGET_MS);
     QJSValue songVal = jsFromJson(song);
     const QJSValue ctx = mod.property("serverContext").call({ jsFromJson(coreEnvData()) });
     QJSValue gen = mod.property("materializeSteps").call({ songVal, ctx });
@@ -189,6 +248,13 @@ bool LdcMcp::materializeSong(QJsonObject &song, bool &changed, QString &error)
     QJSValue r = gen.property("next").callWithInstance(gen);
     for (int guard = 0; guard < 5000; guard++)
     {
+        if (dog.fired())
+        {
+            if (m_js->hasError())
+                m_js->catchError();
+            error = kTooLong;
+            return false;
+        }
         if (r.isError() || m_js->hasError())
         {
             error = (m_js->hasError() ? m_js->catchError() : r).toString();

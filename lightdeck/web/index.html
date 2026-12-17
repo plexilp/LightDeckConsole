@@ -657,6 +657,8 @@
         <label>Die KI darf <select id="acMcpRole">
           <option value="read">nur lesen</option>
           <option value="prepare">vorbereiten (Szenen, Lieder, Effekte, Abläufe anlegen)</option></select></label>
+        <label class="check"><input type="checkbox" id="acMcpHuman"> KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern</label>
+        <p class="small muted">Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.</p>
         <p class="small muted" id="acMcpState"></p>
         <div class="row wrap"><button type="button" id="acMcpKey">🔑 Schlüssel erzeugen</button><button type="button" id="acMcpRevoke">Schlüssel widerrufen</button></div>
         <div id="acMcpNew" class="protect" hidden>

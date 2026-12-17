@@ -8,8 +8,11 @@ Gruppen und Paletten anlegen. Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umge
 - `POST http://<gerät>:9999/mcp` – MCP-Transport „Streamable HTTP“, JSON-RPC 2.0, Antworten immer als `application/json` (kein SSE).
 - `GET /mcp` → 405 (kein Ereignis-Strom), `DELETE /mcp` mit `Mcp-Session-Id` beendet die Sitzung (204).
 - Protokoll-Versionen: `2025-11-25`, `2025-06-18`, `2025-03-26` (bei `initialize` ausgehandelt; unbekannte Version → neueste).
-  Kopfzeile `MCP-Protocol-Version` wird geprüft (unbekannt → 400). `initialize` vergibt eine `Mcp-Session-Id`; unbekannte
-  Sitzungen werden toleriert (z. B. nach einem Neustart).
+  Kopfzeile `MCP-Protocol-Version` wird geprüft (unbekannt → 400). `initialize` vergibt eine `Mcp-Session-Id` (128 Bit Zufall).
+  **Lese-Werkzeuge** gehen auch ohne bzw. mit unbekannter Sitzung. **Schreib-Werkzeuge** nur mit einer Sitzung, die `initialize`
+  vergeben hat und die noch gilt: ohne Kopfzeile → HTTP 400, unbekannte/abgelaufene Sitzung (z. B. nach einem Neustart, nach
+  „Schlüssel widerrufen“ oder Ausschalten) → HTTP 404, beide mit JSON-RPC-Fehler `-32600` „initialize again“ (nach der Spezifikation
+  beginnt der Client bei 404 eine neue Sitzung). Es gibt keinen gemeinsamen Schreib-Zustand ohne Sitzung.
 - Methoden: `initialize`, `ping`, `tools/list`, `tools/call`, `resources/list`, `resources/read`, `prompts/list`, `prompts/get`;
   Benachrichtigungen (`notifications/initialized` …) → 202 ohne Inhalt. Stapel (Batches) werden nicht unterstützt.
 - Ab Version 2025-06-18 enthält jedes Werkzeug-Ergebnis zusätzlich `structuredContent` (gleiche Daten wie der Text).
@@ -20,7 +23,7 @@ Gruppen und Paletten anlegen. Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umge
   rufen die API v2 mit **Techniker-Rechten** (nie Admin).
 
 ## Einschalten, Schlüssel, Rolle
-- Standard **aus**: dann antwortet `/mcp` mit 404. Einschalten in ☰ › „Zugang & PINs“ › „🤖 KI-Assistent (MCP)“ (nur Admin).
+- Standard **aus**: dann antwortet `/mcp` mit einem leeren 404 (verrät nicht, dass es den Endpunkt gibt). Einschalten in ☰ › „Zugang & PINs“ › „🤖 KI-Assistent (MCP)“ (nur Admin).
 - **Schlüssel:** „Schlüssel erzeugen“ zeigt ihn **einmal** an (`ldc_…`, 256 Bit Zufall). Gespeichert wird nur sein SHA-256,
   der Vergleich läuft in konstanter Zeit. „Widerrufen“ sperrt sofort. Anmeldung: `Authorization: Bearer <schlüssel>`; fehlt er
   oder ist er falsch → HTTP 401 mit JSON-RPC-Fehler `-32001`.
@@ -28,7 +31,9 @@ Gruppen und Paletten anlegen. Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umge
   `tools/list`, sonst lehnt `tools/call` sie ab (`-32602`).
 - Einstellungen liegen in `~/.qlcplus/lightdeck-mcp.json` (neben der Anmeldedatei, Rechte 0600, anderer Ort: `LDC_MCP_FILE`) –
   **nie im Projekt**, also auch nicht in Export oder Sicherung des Projekts. `LDC_MCP_DISABLED=1` schaltet MCP fest ab (Demo-Server).
-- API v2 (nur Admin): `mcp.settings.get`, `mcp.settings.set { enabled?, role? }`, `mcp.key.create` (Antwort enthält einmal `key`),
+- **Vorhandenes ändern** (`allowEditHuman`, Standard aus): Schalter „KI darf auch vorhandene (von Menschen angelegte) Szenen und
+  Lieder ändern“ – siehe „Eigentum“ unten.
+- API v2 (nur Admin): `mcp.settings.get`, `mcp.settings.set { enabled?, role?, allowEditHuman? }`, `mcp.key.create` (Antwort enthält einmal `key`),
   `mcp.key.revoke`, `mcp.changes.get` (Änderungsprotokoll: `entries` neueste zuerst, `sessions` mit Sicherung),
   `mcp.changes.undo { id }`, `mcp.session.revert { session }`; ab Techniker: `mcp.marks.accept { functions?, songs?, all? }`.
   Ereignis `mcp.change` (Thema `project`) an alle Geräte bei jeder KI-Änderung bzw. Rücknahme.
@@ -36,12 +41,21 @@ Gruppen und Paletten anlegen. Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umge
 ## Schutz
 - **Herkunft:** Browser-Anfragen (mit `Origin`) nur von derselben, lokalen Adresse (wie die Oberfläche, Schutz vor DNS-Rebinding);
   Programme ohne `Origin` sind erlaubt.
-- **Größe:** Anfragen bis 1 MB (die HTTP-Schicht bricht größere ab).
-- **Begrenzung je Adresse:** 600 Anfragen/Minute; nach 10 falschen Schlüsseln in einer Minute werden weitere falsche Versuche bis zum
-  Ende der Minute mit 429 (`Retry-After`) abgewiesen – der richtige Schlüssel geht weiter (sonst könnte jemand hinter demselben
-  Proxy/NAT den Assistenten aussperren). Der Schlüssel (256 Bit) ist ohnehin nicht zu erraten.
-- **Unverschlüsselt:** im Heimnetz läuft `/mcp` über http – der Schlüssel geht im Klartext durchs Netz. Nur im eigenen Netz
-  verwenden; über das Internet nur hinter HTTPS (siehe `HTTPS.md`).
+- **Größe:** Anfragen bis 1 MB (die HTTP-Schicht bricht größere ab). Zusätzlich prüft der Server die Grenzen aus dem Schema selbst
+  (`maxItems` auch in verschachtelten Listen: Farben, Kanäle, `groupEnergy`, Effekte, Ziele …; freie Objekte höchstens 32 Einträge,
+  Texte höchstens 20 000 Zeichen) – die Fehlermeldung nennt Feld und Grenze („Too many entries in "parts[0].colors" (at most 16)“).
+- **Begrenzung:** vor der Prüfung des Schlüssels zählen nur **falsche** Schlüssel je Adresse: nach 10 in einer Minute werden weitere
+  falsche Versuche bis zum Ende der Minute mit 429 (`Retry-After`) abgewiesen – der richtige Schlüssel geht weiter (sonst könnte
+  jemand hinter demselben Proxy/NAT den Assistenten aussperren). Erst **nach** der Anmeldung gilt die allgemeine Grenze von
+  600 Anfragen/Minute je Sitzung (ohne Sitzung: je Schlüssel). Der Schlüssel (256 Bit) ist ohnehin nicht zu erraten.
+- **Unverschlüsselt (Risiko im LAN):** im Heimnetz läuft `/mcp` über http – der Schlüssel und alle Projektdaten gehen im Klartext
+  durchs Netz. Wer im selben (WLAN-)Netz mitliest, kann den Schlüssel abgreifen und damit lesen bzw. – mit Rolle „vorbereiten“ –
+  anlegen. Darum nur im eigenen, vertrauten Netz verwenden (nicht im Gäste- oder Gemeinde-WLAN mit fremden Geräten), den Schlüssel
+  nach der Vorbereitung widerrufen oder MCP ausschalten; über das Internet nur hinter HTTPS (siehe `HTTPS.md`).
+- **Einstellungsdatei** wird nicht bei jedem `initialize` geschrieben (SD-Karte): beim ersten Programm, danach höchstens einmal je
+  Minute und nur bei neuem Programmnamen bzw. nach einer Stunde.
+- **Rechenzeit:** Aufrufe des JS-Kerns haben ein Zeitbudget (5 s, Lied abbilden 20 s); danach bricht `QJSEngine::setInterrupted`
+  ab (wie bei Skripten) und das Werkzeug meldet einen Fehler.
 - **Programmname** aus `initialize` wird von Steuerzeichen befreit (landet im Protokoll).
 - **Protokoll:** jeder Werkzeug-Aufruf steht in ☰ › „Protokoll & Neustart“ (`mcp.<werkzeug>`, Programm, Dauer, Fehler) – ohne Schlüssel.
 
@@ -75,20 +89,29 @@ hat einen Dimmer, die Szene setzt ihn aber nicht. Raum: `x` Meter von der Mitte 
 | Werkzeug | Inhalt |
 |---|---|
 | `create_scene` | Name, Ordner, **Werte je Gruppe** (`color` hex, `intensity` %, `white`/`amber`/`uv` %, `palette`, `pan`/`tilt` Grad, `program` = benannter Bereich), Ausnahmen je Lampe, Ein-/Ausblenden. Gruppen werden als Karten der Szene gesetzt. |
-| `update_scene` (destruktiv, idempotent) | Gruppen-/Lampenwerte setzen, `clearGroups`/`clearFixtures`, `removeExceptions` (Lampe wieder wie ihre Gruppe), umbenennen, Ordner, Zeiten. Teil-Szenen von Liedern abgelehnt (→ `update_song`); ist die Szene Basis eines Lieds, werden dessen Teile neu berechnet. |
+| `update_scene` (destruktiv, idempotent) | Gruppen-/Lampenwerte setzen, `clearGroups`/`clearFixtures`, `removeExceptions` (Lampe wieder wie ihre Gruppe), umbenennen, Ordner, Zeiten. Teil-Szenen von Liedern abgelehnt (→ `update_song`); ist die Szene Basis eines Lieds, werden dessen Teile neu berechnet. `copy: true` = Kopie „<Name> (KI)“ anlegen und diese ändern (nötig für Szenen von Menschen). |
 | `create_song` | Titel, Lied-Ordner, Basis (vorhandene Szene oder `baseValues` je Gruppe → „<Titel> (Basis)“), Teile (`kind`, `name`, `energy` in Stufen à 10 %, `groupEnergy`, `colors`, `channels` nach Rolle, `effects`, `fade`), Reihenfolge. |
-| `update_song` (destruktiv) | Titel, Ordner, Basis, Teile ändern/anhängen (`parts`, nach Name/ID), `removeParts`, `order`. |
+| `update_song` (destruktiv) | Titel, Ordner, Basis, Teile ändern/anhängen (`parts`, nach Name/ID), `removeParts`, `order`; höchstens 30 Teile je Lied (auch über mehrere Änderungen). `copy: true` = Kopie „<Titel> (KI)“ (gleiche Teile/Reihenfolge/Basis, eigene Teil-Szenen und eigener Lied-Ablauf) anlegen und diese ändern. |
 | `create_effect` | `matrix`: RGB-Muster auf eine Gruppe (Muster nach Name, auch Regenbogen/Farbwelle/Komet/Funkeln), Farben, `stepSeconds`, Eigenschaften, Mischmodus; `movement`: EFX für Moving Heads (Form, `size` %, `cycleSeconds`). |
 | `create_cuelist` | Ablauf aus vorhandenen Funktionen mit Notiz, Ein-/Ausblenden, Halten (`null` = wartet auf Weiter). |
 | `plan_service` | Liedliste (Text) → Gottesdienst-Ablauf wie der Planer (Lieder aus der Bibliothek, Vorschläge, gespeicherter Plan, gemerkte Stimmungen), optional fehlende Lieder anlegen. |
 | `create_group` / `create_palette` | nur wenn nötig; gleiche Lampen bzw. gleiche Werte oder gleicher Name → Fehler mit dem vorhandenen Namen. |
-| `rename_function` / `move_to_folder` (idempotent) | nur für KI-Angelegtes, sonst nur mit `confirm: true` (nach Zustimmung des Users); Lied-Funktionen → `update_song`. |
-| `delete_function` (destruktiv) | nur, was **diese** Sitzung selbst angelegt hat (und noch markiert ist); sonst Fehler „nur der User kann löschen“. |
+| `rename_function` / `move_to_folder` (idempotent) | nur für KI-Angelegtes (bzw. mit der Einstellung `allowEditHuman`); Lied-Funktionen → `update_song`. |
+| `delete_function` (destruktiv) | nur, was eine KI angelegt hat und noch markiert ist (aus jeder Sitzung); sonst Fehler „nur der User kann löschen“. Nie Vorhandenes von Menschen – auch nicht mit der Einstellung. |
 
 Nicht erlaubt (kein Werkzeug): Lampen anlegen/löschen/umadressieren, Zugänge, Updates, Netzwerk, System, Projekt öffnen/ersetzen.
 Jede Antwort nennt, was angelegt/geändert wurde (IDs, Namen), `warnings` (z. B. „UV – keine Lampe der Gruppe hat UV“), die
-Protokoll-Nummer `change` und `seeIt` (wo man es in LightDeck sieht). Grenzen: 64 Gruppen/Lampen je Szene, 30 Teile, 100 Schritte
-Reihenfolge, 200 Ablauf-Schritte, Namen 80 Zeichen, Liedliste 20 000 Zeichen.
+Protokoll-Nummer `change` und `seeIt` (wo man es in LightDeck sieht). Grenzen: 64 Gruppen/Lampen je Szene, 30 Teile je Lied,
+100 Schritte Reihenfolge, 200 Ablauf-Schritte, je Teil 16 Farben/Energien/Kanäle und 8 Effekte, Namen 80 Zeichen, Liedliste
+20 000 Zeichen; je Sitzung höchstens 300 Änderungen und 300 neue Objekte (Szenen, Abläufe, Effekte, Lieder …); im Projekt höchstens
+500 von der KI angelegte, noch nicht übernommene Dinge (dann erst prüfen/übernehmen lassen).
+
+**Eigentum (Standard):** Die KI ändert, benennt um, verschiebt und löscht nur, was eine KI angelegt hat (Markierung `aiCreated`,
+aus jeder Sitzung). Für Szenen und Lieder von Menschen lehnen `update_scene`/`update_song` mit einem klaren Hinweis ab und schlagen
+`copy: true` vor: dann entsteht eine Kopie „<Name> (KI)“ (🤖) und nur diese wird geändert. Ein `confirm: true` des Modells zählt
+nicht (das Modell bestätigt sich das selbst) – auch nicht bei `rename_function`/`move_to_folder`. Mit der Admin-Einstellung
+`allowEditHuman` („KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern“, Standard aus) darf die KI sie direkt
+ändern – höchstens 20 verschiedene je Sitzung; löschen nie.
 
 **Gemeinsamer Kern (keine zweite Umsetzung):** Die Rechnungen liegen als ES-Module ohne DOM in `web/js/core/`:
 `colorcore.js` (Farbe ↔ Kanäle, Farbrad, Weiß/Amber/UV, Bereiche), `scenecore.js` (Werte je Gruppe → Szene wie der Szenen-Editor),
@@ -99,14 +122,19 @@ Darum: Sprachumfang von Qt 6.4 (kein Objekt-Spread, kein `||=`, kein `flatMap` �
 Server auf Deutsch („Lied: …“, „Lieder/…“), wie die Oberfläche in der Grundsprache.
 
 ## Sicherung, Protokoll, Rückgängig, Markierung
-- **Sicherung:** vor der ersten Änderung einer MCP-Sitzung `ki-<Zeit>.json` (wie ☰ › Projekte › Sicherungen, mit dem offenen
-  Projekt; in der Liste „🤖 vor KI-Änderung“). Schlägt sie fehl, ändert die KI nichts.
+- **Sicherung:** vor der ersten Änderung einer MCP-Sitzung `ki-<Datum>-<Zeit>-<ms>.json` (bei Gleichstand mit Nummer, also je
+  Sitzung eine eigene Datei; wie ☰ › Projekte › Sicherungen, mit dem offenen Projekt; in der Liste „🤖 vor KI-Änderung“). Schlägt
+  sie fehl, ändert die KI nichts. Beim Aufräumen (je Art die neuesten 10) bleiben `ki-…`-Sicherungen, auf die das Protokoll einer
+  Sitzung noch verweist. Fehlt eine trotzdem (von Hand gelöscht), zeigt das Protokoll statt „⟲ Sitzung zurücknehmen“ einen Hinweis
+  (`backupExists: false`).
 - **Protokoll** (`mcp.changes.get`, im Speicher, höchstens 500 Einträge): Zeit, Sitzung, Programm, Werkzeug, deutsche Kurzbeschreibung
   (die Oberfläche übersetzt sie), angelegte/geänderte Funktionen und Lieder, Notiz. Zusätzlich im Admin-Protokoll (`mcp.change`).
 - **Rückgängig je Eintrag** (`mcp.changes.undo`, Admin): Szenen auf die alten Werte/Namen/Ordner/Gruppen, Lied-Einträge auf den alten
   Stand (danach neu berechnet), Plan entfernen und gemerkte Stimmungen zurück, Umbenennen/Verschieben zurück; Angelegtes löschen –
   **nur**, wenn es noch die Markierung genau dieses Eintrags (bzw. bei Lied-Funktionen derselben Sitzung) trägt und die Art stimmt.
   Was ein Mensch übernommen oder geändert hat (oder eine inzwischen neu vergebene Nummer), bleibt und steht in der Notiz.
+  Geändertes (Szene, Name, Ordner, Lied-Eintrag) wird nur zurückgesetzt, wenn es noch genau so ist wie nach der KI-Änderung
+  (Fingerabdruck beim Schreiben gemerkt); sonst bleibt es und die Notiz sagt „Wurde danach geändert – nicht zurückgesetzt: …“.
   `delete_function` ist nicht einzeln rücknehmbar (nur über die Sitzung).
 - **Ganze Sitzung** (`mcp.session.revert`, Admin, Rückfrage in der Oberfläche): lädt das Projekt aus der Sitzungs-Sicherung.
 - **Markierung** `project.extra` „aiCreated“ `{ functions: { "<id>": { session, client, time, entry } }, songs: { … } }`; 🤖 in

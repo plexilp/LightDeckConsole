@@ -73,5 +73,12 @@
  "„{1}“ gelöscht": "“{1}” verwijderd",
  "„{1}“ umbenannt in „{2}“": "“{1}” hernoemd naar “{2}”",
  "✓ Alles übernehmen": "✓ Alles overnemen",
- "vor KI-Änderung": "vóór AI-wijziging"
+ "vor KI-Änderung": "vóór AI-wijziging",
+ "\"allowEditHuman\" (true/false) fehlt": "\"allowEditHuman\" (true/false) ontbreekt",
+ "Wurde danach geändert – nicht zurückgesetzt: {1}": "Daarna gewijzigd – niet teruggezet: {1}",
+ "Die Sicherung dieser Sitzung gibt es nicht mehr": "De back-up van deze sessie bestaat niet meer",
+ "Kopie „{1}“ von „{2}“ angelegt": "Kopie “{1}” van “{2}” aangemaakt",
+ "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "Back-up niet meer aanwezig – alleen afzonderlijk terugdraaien",
+ "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "AI mag ook bestaande (door mensen gemaakte) scènes en liederen wijzigen",
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Anders wijzigt de AI alleen wat ze zelf heeft gemaakt (🤖) en werkt ze bij jouw scènes en liederen met een kopie “… (KI)”."
 }

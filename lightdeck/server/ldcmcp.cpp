@@ -40,6 +40,7 @@
 #define LDC_MCP_MAX_REQUESTS 600           ///< Anfragen je Adresse und Minute
 #define LDC_MCP_MAX_FAILURES 10            ///< falsche Schlüssel je Adresse und Minute, danach 429
 #define LDC_MCP_MAX_SESSIONS 64
+#define LDC_MCP_RATE_TABLE 10000           ///< höchstens so viele Adressen/Sitzungen in der Begrenzungs-Tabelle
 
 static const QStringList kProtocols = { "2025-11-25", "2025-06-18", "2025-03-26" };   ///< neueste zuerst
 
@@ -96,6 +97,7 @@ void LdcMcp::load()
     const QJsonObject o = QJsonDocument::fromJson(f.readAll()).object();
     m_enabled = o.value("enabled").toBool(false);
     m_role = o.value("role").toString() == "prepare" ? Role::Prepare : Role::Read;
+    m_allowEditHuman = o.value("allowEditHuman").toBool(false);
     m_keyHash = o.value("keyHash").toString();
     if (m_keyHash.size() != 64)
         m_keyHash.clear();
@@ -105,8 +107,9 @@ void LdcMcp::load()
     m_lastClient = o.value("lastClient").toString().left(80);
 }
 
-bool LdcMcp::save() const
+bool LdcMcp::save()
 {
+    m_lastSaved = QDateTime::currentDateTime();
     QDir().mkpath(QFileInfo(m_file).absolutePath());
     QSaveFile f(m_file);
     if (!f.open(QIODevice::WriteOnly))
@@ -118,7 +121,7 @@ bool LdcMcp::save() const
                          { "keyHash", m_keyHash }, { "keyHint", m_keyHint },
                          { "keyCreated", m_keyCreated.isValid() ? m_keyCreated.toUTC().toString(Qt::ISODate) : QString() },
                          { "lastUsed", m_lastUsed.isValid() ? m_lastUsed.toUTC().toString(Qt::ISODate) : QString() },
-                         { "lastClient", m_lastClient } };
+                         { "lastClient", m_lastClient }, { "allowEditHuman", m_allowEditHuman } };
     f.write(QJsonDocument(o).toJson());
     f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
     return f.commit();
@@ -134,7 +137,7 @@ QJsonObject LdcMcp::settingsJson() const
     for (const Tool &t : m_tools)
         tools.append(t.name);
     return QJsonObject{ { "enabled", m_enabled && !hardDisabled() }, { "disabledByServer", hardDisabled() },
-                        { "role", m_role == Role::Prepare ? "prepare" : "read" },
+                        { "role", m_role == Role::Prepare ? "prepare" : "read" }, { "allowEditHuman", m_allowEditHuman },
                         { "hasKey", !m_keyHash.isEmpty() }, { "keyHint", m_keyHint },
                         { "keyCreated", m_keyCreated.isValid() ? QJsonValue(m_keyCreated.toUTC().toString(Qt::ISODate)) : QJsonValue() },
                         { "lastUsed", m_lastUsed.isValid() ? QJsonValue(m_lastUsed.toUTC().toString(Qt::ISODate)) : QJsonValue() },
@@ -157,6 +160,15 @@ QJsonValue LdcMcp::dispatchApi(const QString &method, const QJsonObject &params,
                 return QJsonValue();
             }
             m_role = r == "prepare" ? Role::Prepare : Role::Read;
+        }
+        if (params.contains("allowEditHuman"))
+        {
+            if (!params.value("allowEditHuman").isBool())
+            {
+                errCode = "invalid"; errMsg = "\"allowEditHuman\" (true/false) fehlt";
+                return QJsonValue();
+            }
+            m_allowEditHuman = params.value("allowEditHuman").toBool();
         }
         if (params.contains("enabled"))
         {
@@ -217,7 +229,8 @@ QJsonValue LdcMcp::dispatchApi(const QString &method, const QJsonObject &params,
         QJsonArray sessions;
         for (auto it = m_writeSessions.constBegin(); it != m_writeSessions.constEnd(); ++it)
             sessions.append(QJsonObject{ { "session", it.key() }, { "client", it.value().client }, { "backup", it.value().backup },
-                                         { "started", it.value().started.toUTC().toString(Qt::ISODate) }, { "reverted", it.value().reverted } });
+                                         { "started", it.value().started.toUTC().toString(Qt::ISODate) }, { "reverted", it.value().reverted },
+                                         { "backupExists", !it.value().backup.isEmpty() && m_api->backupExists(it.value().backup) } });
         return QJsonObject{ { "entries", out }, { "sessions", sessions } };
     }
     if (method == "mcp.changes.undo")
@@ -302,31 +315,54 @@ QJsonObject LdcMcp::rpcResult(const QJsonValue &id, const QJsonValue &result)
     return QJsonObject{ { "jsonrpc", "2.0" }, { "id", id }, { "result", result } };
 }
 
-bool LdcMcp::rateLimited(const QString &addr, bool failure, int &retryAfter)
+LdcMcp::Rate &LdcMcp::rateFor(const QString &key, qint64 now, bool &full)
 {
-    const qint64 now = QDateTime::currentMSecsSinceEpoch();
-    if (m_rates.size() > 1000 && !m_rates.contains(addr))
+    full = false;
+    if (m_rates.size() > 1000 && !m_rates.contains(key))
     {
         for (auto it = m_rates.begin(); it != m_rates.end();)
             it = now - it.value().windowStart > 60000 ? m_rates.erase(it) : std::next(it);
         // sehr viele Adressen in einer Minute (z. B. IPv6): neue abweisen statt die Tabelle wachsen zu lassen
-        if (m_rates.size() > 10000)
-        {
-            retryAfter = 60;
-            return true;
-        }
+        full = m_rates.size() > LDC_MCP_RATE_TABLE;
     }
-    Rate &r = m_rates[addr];
+    static Rate dummy;
+    if (full)
+        return dummy;
+    Rate &r = m_rates[key];
     if (now - r.windowStart > 60000)
         r = Rate{ now, 0, 0 };
-    retryAfter = int(qMax<qint64>(1, (r.windowStart + 60000 - now) / 1000));
-    if (failure)
-        r.failures++;
-    else
-        r.requests++;
-    // falsche Schlüssel sperren nur weitere falsche Versuche – wer den richtigen Schlüssel hat, kommt weiter durch
+    return r;
+}
+
+bool LdcMcp::authBlocked(const QString &addr, int &retryAfter)
+{
+    // vor der Prüfung des Schlüssels zählen nur FALSCHE Versuche: wer den richtigen Schlüssel hat, kommt weiter durch
     // (sonst könnte jeder hinter demselben Proxy/NAT den Assistenten aussperren)
-    return r.requests > LDC_MCP_MAX_REQUESTS || (failure && r.failures > LDC_MCP_MAX_FAILURES);
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    bool full = false;
+    Rate &r = rateFor("a:" + addr, now, full);
+    retryAfter = full ? 60 : int(qMax<qint64>(1, (r.windowStart + 60000 - now) / 1000));
+    return full || r.failures >= LDC_MCP_MAX_FAILURES;
+}
+
+void LdcMcp::authFailed(const QString &addr)
+{
+    bool full = false;
+    Rate &r = rateFor("a:" + addr, QDateTime::currentMSecsSinceEpoch(), full);
+    if (!full)
+        r.failures++;
+}
+
+bool LdcMcp::requestLimited(const QString &bucket, int &retryAfter)
+{
+    // nach erfolgreicher Anmeldung: Anfragen je Sitzung bzw. je Schlüssel (ohne Sitzung)
+    const qint64 now = QDateTime::currentMSecsSinceEpoch();
+    bool full = false;
+    Rate &r = rateFor(bucket, now, full);
+    retryAfter = full ? 60 : int(qMax<qint64>(1, (r.windowStart + 60000 - now) / 1000));
+    if (full)
+        return true;
+    return ++r.requests > LDC_MCP_MAX_REQUESTS;
 }
 
 bool LdcMcp::handleHttp(QHttpRequest *req, QHttpResponse *resp)
@@ -337,7 +373,8 @@ bool LdcMcp::handleHttp(QHttpRequest *req, QHttpResponse *resp)
     // aus (Standard) oder vom Server abgeschaltet: als gäbe es den Endpunkt nicht
     if (!m_enabled || hardDisabled())
     {
-        sendJson(resp, 404, rpcError(QJsonValue(), -32601, "MCP is switched off on this device"));
+        // ohne Inhalt: verrät nicht, dass es hier einen (abgeschalteten) KI-Zugang gibt
+        sendStatus(resp, 404);
         return true;
     }
     // Browser dürfen nur von derselben, lokalen Herkunft kommen (DNS-Rebinding, fremde Webseiten); Programme senden kein Origin
@@ -356,19 +393,15 @@ bool LdcMcp::handleHttp(QHttpRequest *req, QHttpResponse *resp)
     }
     const QString addr = req->remoteAddress();
     int retry = 0;
-    if (rateLimited(addr, false, retry))
-    {
-        sendJson(resp, 429, rpcError(QJsonValue(), -32000, "Too many requests, try again later"),
-                 { { "Retry-After", QString::number(retry) } });
-        return true;
-    }
 
-    // Anmeldung: Bearer-Schlüssel
+    // Anmeldung: Bearer-Schlüssel (vorher wird nichts gezählt außer falschen Versuchen)
     const QString auth = req->header("Authorization").trimmed();
     const QString key = auth.left(7).compare("Bearer ", Qt::CaseInsensitive) == 0 ? auth.mid(7).trimmed() : QString();
     if (!keyMatches(key))
     {
-        const bool limited = rateLimited(addr, true, retry);
+        const bool limited = authBlocked(addr, retry);
+        if (!limited)
+            authFailed(addr);
         qWarning().noquote() << "LightDeck MCP: Anmeldung abgelehnt von" << addr;
         if (limited)
             sendJson(resp, 429, rpcError(QJsonValue(), -32001, "Too many failed attempts, try again later"),
@@ -380,6 +413,13 @@ bool LdcMcp::handleHttp(QHttpRequest *req, QHttpResponse *resp)
     }
 
     const QString sessionId = req->header("Mcp-Session-Id").trimmed().left(128);
+    // allgemeine Begrenzung erst nach dem Schlüssel: je Sitzung, ohne (gültige) Sitzung je Schlüssel
+    if (requestLimited(m_sessions.contains(sessionId) ? "s:" + sessionId : QStringLiteral("k:"), retry))
+    {
+        sendJson(resp, 429, rpcError(QJsonValue(), -32000, "Too many requests, try again later"),
+                 { { "Retry-After", QString::number(retry) } });
+        return true;
+    }
     if (method == "HTTP_DELETE")
     {
         m_sessions.remove(sessionId);
@@ -430,12 +470,13 @@ bool LdcMcp::handleHttp(QHttpRequest *req, QHttpResponse *resp)
     if (m_sessions.contains(sessionId))
         m_sessions[sessionId].lastSeen = QDateTime::currentDateTime();
     QString newSession;
-    const QJsonObject answer = handleRpc(msg, sessionId, protocol, addr, newSession);
+    int status = 200;
+    const QJsonObject answer = handleRpc(msg, sessionId, protocol, addr, newSession, status);
     m_lastUsed = QDateTime::currentDateTime();
     QHash<QString, QString> headers;
     if (!newSession.isEmpty())
         headers.insert("Mcp-Session-Id", newSession);
-    sendJson(resp, 200, answer, headers);
+    sendJson(resp, status, answer, headers);
     return true;
 }
 
@@ -444,7 +485,7 @@ bool LdcMcp::handleHttp(QHttpRequest *req, QHttpResponse *resp)
  *********************************************************************/
 
 QJsonObject LdcMcp::handleRpc(const QJsonObject &msg, const QString &sessionId, const QString &protocolIn,
-                              const QString &remoteAddr, QString &newSessionId)
+                              const QString &remoteAddr, QString &newSessionId, int &httpStatus)
 {
     // JSON-RPC: id ist Zahl oder Text
     const QJsonValue rawId = msg.value("id");
@@ -485,11 +526,16 @@ QJsonObject LdcMcp::handleRpc(const QJsonObject &msg, const QString &sessionId, 
                                            + QByteArray::number(QRandomGenerator::system()->generate64(), 16));
         m_sessions.insert(newSessionId, s);
         const QString last = s.client + (s.clientVersion.isEmpty() ? QString() : " " + s.clientVersion);
-        if (last != m_lastClient || !m_lastUsed.isValid() || m_lastUsed.secsTo(QDateTime::currentDateTime()) > 3600)
+        // nicht bei jedem initialize schreiben (SD-Karte): beim ersten Mal, sonst höchstens einmal je Minute (auch bei
+        // abwechselnden Programmnamen) und nur, wenn sich etwas geändert hat oder eine Stunde vorbei ist
+        const QDateTime now = QDateTime::currentDateTime();
+        const bool first = m_lastClient.isEmpty() || !m_lastSaved.isValid();
+        const bool due = !m_lastSaved.isValid() || m_lastSaved.secsTo(now) >= 60;
+        if (first || (due && (last != m_lastClient || !m_lastUsed.isValid() || m_lastUsed.secsTo(now) > 3600)))
         {
             m_lastClient = last;
             m_lastUsed = QDateTime::currentDateTime();
-            save();   // nicht bei jedem initialize schreiben (SD-Karte)
+            save();
         }
         m_api->addLog("KI: " + s.client, "mcp", remoteAddr, "mcp.initialize", "protocol " + version);
         return rpcResult(id, QJsonObject{
@@ -531,9 +577,21 @@ QJsonObject LdcMcp::handleRpc(const QJsonObject &msg, const QString &sessionId, 
             return rpcError(id, -32602, "Unknown tool: " + name.left(80));
         if (params.contains("arguments") && !params.value("arguments").isObject())
             return rpcError(id, -32602, "\"arguments\" must be an object");
+        // Schreib-Werkzeuge nur in einer Sitzung, die initialize vergeben hat (kein gemeinsamer Schreib-Zustand ohne Sitzung,
+        // keine selbst ausgedachten Sitzungs-IDs). 404 = Sitzung unbekannt (z. B. nach einem Neustart): der Client beginnt neu.
+        bool writes = false;
+        for (const Tool &t : m_tools)
+            writes = writes || (t.name == name && t.role == Role::Prepare);
+        if (writes && !m_sessions.contains(sessionId))
+        {
+            httpStatus = sessionId.isEmpty() ? 400 : 404;
+            return rpcError(id, -32600, sessionId.isEmpty()
+                ? "This tool changes the project and needs an MCP session: send \"initialize\" first and pass the returned Mcp-Session-Id header."
+                : "Unknown or expired MCP session (e.g. after a restart of LightDeck): send \"initialize\" again and use the new Mcp-Session-Id.");
+        }
         QElapsedTimer timer;
         timer.start();
-        m_curSession = sessionId.isEmpty() ? QStringLiteral("-") : sessionId;
+        m_curSession = sessionId;
         m_curClient = client;
         m_curTool = name;
         const QJsonObject result = callTool(name, params.value("arguments").toObject(), protocolIn, client);
@@ -634,7 +692,7 @@ QJsonObject LdcMcp::callTool(const QString &name, const QJsonObject &args, const
         if (t.name != name)
             continue;
         QString error;
-        const QJsonObject out = t.run(args, error);
+        const QJsonObject out = checkLimits(args, t.inputSchema, QString(), error) ? t.run(args, error) : QJsonObject();
         if (!error.isEmpty())
             return QJsonObject{ { "content", QJsonArray{ QJsonObject{ { "type", "text" }, { "text", error } } } }, { "isError", true } };
         QJsonObject result{ { "content", QJsonArray{ QJsonObject{ { "type", "text" },
@@ -645,6 +703,46 @@ QJsonObject LdcMcp::callTool(const QString &name, const QJsonObject &args, const
         return result;
     }
     return QJsonObject{ { "content", QJsonArray{ QJsonObject{ { "type", "text" }, { "text", "Unknown tool" } } } }, { "isError", true } };
+}
+
+bool LdcMcp::checkLimits(const QJsonValue &v, const QJsonObject &schema, const QString &path, QString &error)
+{
+    // Grenzen aus dem Schema auch im Server durchsetzen (das Modell muss sich nicht an das Schema halten)
+    if (v.isArray())
+    {
+        const QJsonArray a = v.toArray();
+        const int max = schema.contains("maxItems") ? schema.value("maxItems").toInt() : 200;
+        if (a.size() > max)
+        {
+            error = QString("Too many entries in \"%1\" (at most %2).").arg(path.isEmpty() ? QStringLiteral("arguments") : path).arg(max);
+            return false;
+        }
+        const QJsonObject items = schema.value("items").toObject();
+        for (int i = 0; i < a.size(); i++)
+            if (!checkLimits(a.at(i), items, QString("%1[%2]").arg(path).arg(i), error))
+                return false;
+        return true;
+    }
+    if (v.isObject())
+    {
+        const QJsonObject o = v.toObject();
+        const QJsonObject props = schema.value("properties").toObject();
+        if (props.isEmpty() && o.size() > 32)
+        {
+            error = QString("Too many entries in \"%1\" (at most 32).").arg(path.isEmpty() ? QStringLiteral("arguments") : path);
+            return false;
+        }
+        for (auto it = o.constBegin(); it != o.constEnd(); ++it)
+            if (!checkLimits(it.value(), props.value(it.key()).toObject(), path.isEmpty() ? it.key() : path + "." + it.key(), error))
+                return false;
+        return true;
+    }
+    if (v.isString() && v.toString().size() > 20000)
+    {
+        error = QString("\"%1\" is too long (at most 20000 characters).").arg(path);
+        return false;
+    }
+    return true;
 }
 
 void LdcMcp::addTool(const QString &name, const QString &title, const QString &description, const QJsonObject &schema,

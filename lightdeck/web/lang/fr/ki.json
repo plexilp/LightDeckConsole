@@ -73,5 +73,12 @@
  "„{1}“ gelöscht": "« {1} » supprimé",
  "„{1}“ umbenannt in „{2}“": "« {1} » renommé en « {2} »",
  "✓ Alles übernehmen": "✓ Tout accepter",
- "vor KI-Änderung": "avant modification IA"
+ "vor KI-Änderung": "avant modification IA",
+ "\"allowEditHuman\" (true/false) fehlt": "\"allowEditHuman\" (true/false) manquant",
+ "Wurde danach geändert – nicht zurückgesetzt: {1}": "Modifié ensuite – non rétabli : {1}",
+ "Die Sicherung dieser Sitzung gibt es nicht mehr": "La sauvegarde de cette session n’existe plus",
+ "Kopie „{1}“ von „{2}“ angelegt": "Copie « {1} » de « {2} » créée",
+ "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "Sauvegarde plus disponible – annuler seulement une à une",
+ "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "L’IA peut aussi modifier les scènes et chants existants (créés par des personnes)",
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Sinon l’IA ne modifie que ce qu’elle a créé elle-même (🤖) et travaille sur une copie « … (KI) » de tes scènes et chants."
 }

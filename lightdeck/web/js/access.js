@@ -107,6 +107,7 @@ export function mountAccess(ctx) {
     $('#acMcp').hidden = false;
     $('#acMcpOn').checked = !!s.enabled; $('#acMcpOn').disabled = !!s.disabledByServer;
     $('#acMcpRole').value = s.role || 'read';
+    $('#acMcpHuman').checked = !!s.allowEditHuman; $('#acMcpHuman').disabled = s.role !== 'prepare';
     $('#acMcpRevoke').disabled = !s.hasKey;
     $('#acMcpKey').textContent = '🔑 ' + (s.hasKey ? t('Neuen Schlüssel erzeugen') : t('Schlüssel erzeugen'));
     const st = s.disabledByServer ? t('Auf diesem Gerät abgeschaltet (vom Betreiber).')
@@ -132,6 +133,10 @@ export function mountAccess(ctx) {
     try { await api.call('mcp.settings.set', { role: e.target.value }); } catch (err) { banner(err.message, 'bad'); }
     renderMcp();
   });
+  $('#acMcpHuman').addEventListener('change', async (e) => {
+    try { await api.call('mcp.settings.set', { allowEditHuman: e.target.checked }); } catch (err) { banner(err.message, 'bad'); }
+    renderMcp();
+  });
   $('#acMcpKey').onclick = async () => {
     if (!$('#acMcpRevoke').disabled && !confirm(t('Neuen Schlüssel erzeugen? Der bisherige gilt dann nicht mehr – verbundene KI-Programme müssen neu eingerichtet werden.'))) return;
     try {
@@ -153,6 +158,7 @@ export function mountAccess(ctx) {
 
   // ---- Änderungen durch die KI: Protokoll (neueste zuerst, je Sitzung), ↺ je Eintrag, „Sitzung zurücknehmen“, „✓ Alles übernehmen“
   const fmtShort = (iso) => (iso ? new Date(iso).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+  const noteText = (n) => String(n).split(' · ').map((x) => tServer(x)).join(' · ');   /* Server hängt mehrere Notizen mit „ · “ an */
   async function renderChanges() {
     let r;
     try { r = await api.call('mcp.changes.get'); } catch (_) { $('#acMcpLog').hidden = true; return; }
@@ -166,9 +172,10 @@ export function mountAccess(ctx) {
       const open = list.some((e) => !e.undone);
       return `<li class="mcpses"><div class="mcpseshead"><b>🤖 ${esc(ses.client || list[0]?.client || 'KI')}</b>
           <small class="muted">${t('Sitzung ab {time}', { time: fmtShort(ses.started || list[list.length - 1]?.time) })}${ses.reverted ? ' · ' + t('zurückgenommen') : ''}</small>
-          <span class="grow"></span>${ses.backup && !ses.reverted ? `<button type="button" class="danger" data-mcprevert="${esc(sid)}" ${open ? '' : 'disabled'}>⟲ ${t('Sitzung zurücknehmen')}</button>` : ''}</div>
+          <span class="grow"></span>${ses.backup && !ses.reverted ? (ses.backupExists === false ? `<small class="muted">${t('Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen')}</small>`
+            : `<button type="button" class="danger" data-mcprevert="${esc(sid)}" ${open ? '' : 'disabled'}>⟲ ${t('Sitzung zurücknehmen')}</button>`) : ''}</div>
         <ul>${list.map((e) => `<li class="mcpentry ${e.undone ? 'undone' : ''}"><span class="mcptime">${esc(fmtShort(e.time))}</span>
-          <span class="mcptext" translate="no">${esc(tServer(e.summary))}${e.note ? `<small class="muted"> · ${esc(tServer(e.note))}</small>` : ''}</span>
+          <span class="mcptext" translate="no">${esc(tServer(e.summary))}${e.note ? `<small class="muted"> · ${esc(noteText(e.note))}</small>` : ''}</span>
           ${e.undone ? `<small class="muted">${t('zurückgenommen')}</small>` : e.undoable ? `<button type="button" data-mcpundo="${e.id}">↺ ${t('rückgängig')}</button>` : `<small class="muted">${t('nur mit der ganzen Sitzung')}</small>`}</li>`).join('')}</ul></li>`;
     }).join('') || `<li class="muted small">${t('Noch keine Änderungen durch die KI.')}</li>`;
   }
@@ -182,7 +189,7 @@ export function mountAccess(ctx) {
       if (u) {
         u.disabled = true;
         const r = await api.call('mcp.changes.undo', { id: Number(u.dataset.mcpundo) });
-        banner(t('Zurückgenommen: {text}', { text: tServer(r.summary) }) + (r.note ? ' – ' + tServer(r.note) : '')); setTimeout(() => banner(''), 4000);
+        banner(t('Zurückgenommen: {text}', { text: tServer(r.summary) }) + (r.note ? ' – ' + noteText(r.note) : '')); setTimeout(() => banner(''), 4000);
       }
       if (rv) {
         if (!confirm(t('Alle Änderungen dieser KI-Sitzung zurücknehmen?\nDas Projekt wird aus der Sicherung von vor der ersten Änderung geladen – auch Änderungen, die Menschen seitdem gemacht haben, gehen dabei verloren.'))) return;

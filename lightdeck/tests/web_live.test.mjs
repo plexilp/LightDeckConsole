@@ -4474,8 +4474,12 @@ await step('Kollektion aus einem QLC+-Projekt erscheint als Kachel und startet i
 
 await step('KI-Assistent (MCP Stufe 2): Hinweis bei KI-Änderung, 🤖 in Listen, „✓ übernehmen“, Protokoll mit ↺ rückgängig', async () => {
   const key = await page.evaluate(async () => { await window.ldc.api.call('mcp.settings.set', { enabled: true, role: 'prepare' }); return (await window.ldc.api.call('mcp.key.create')).key; });
+  // Schreib-Werkzeuge nur in einer von initialize vergebenen Sitzung
+  const init = await fetch(BASE + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'initialize', params: { protocolVersion: '2025-03-26', capabilities: {}, clientInfo: { name: 'web-test', version: '1' } } }) });
+  const mcpSession = init.headers.get('mcp-session-id');
   const mcpCall = async (name, args) => {
-    const r = await fetch(BASE + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+    const r = await fetch(BASE + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key, 'Mcp-Session-Id': mcpSession },
       body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
     const j = await r.json();
     assert.ok(j.result && !j.result.isError, JSON.stringify(j));

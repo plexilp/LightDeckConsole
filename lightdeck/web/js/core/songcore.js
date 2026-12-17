@@ -252,5 +252,7 @@ export function buildSongSpec(title, base, kinds) {
   }
   return s;
 }
+/** Kopie eines Lieds im Server (wie „Lied kopieren“): gleiche Teile/Reihenfolge/Basis/Ordner, neue IDs, ohne Funktionen */
+export function copySongSpec(like, title) { return buildSong(title, like, null, kindLabelDe); }
 /** Teil anhängen im Server, gibt das ganze Lied zurück (JSON hin und zurück) */
 export function songAddPart(s, kind) { addPartDe(s, kind); return s; }

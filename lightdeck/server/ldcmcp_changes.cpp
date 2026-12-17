@@ -29,6 +29,7 @@
  */
 
 #include <QJsonDocument>
+#include <QCryptographicHash>
 #include <QDebug>
 
 #include "ldcmcp.h"
@@ -42,11 +43,17 @@
 
 #define LDC_MCP_MAX_CHANGES 500
 #define LDC_MCP_MAX_SESSION_CHANGES 300   ///< Änderungen je KI-Sitzung (gegen ein Fluten des Projekts)
+#define LDC_MCP_MAX_SESSION_OBJECTS 300   ///< angelegte Objekte (Szenen, Abläufe, Lieder …) je KI-Sitzung
+#define LDC_MCP_MAX_PENDING 500           ///< von der KI angelegt und noch nicht übernommen (je Projekt)
 
-bool LdcMcp::ensureBackup(QString &error)
+bool LdcMcp::ensureBackup(QString &error, int newObjects)
 {
-    const QString key = m_curSession.isEmpty() ? QStringLiteral("-") : m_curSession;
-    WriteSession &ws = m_writeSessions[key];
+    if (m_curSession.isEmpty())
+    {
+        error = "This tool needs an MCP session: send \"initialize\" first.";
+        return false;
+    }
+    WriteSession &ws = m_writeSessions[m_curSession];
     if (!ws.started.isValid())
     {
         ws.started = QDateTime::currentDateTime();
@@ -57,12 +64,27 @@ bool LdcMcp::ensureBackup(QString &error)
         error = "This AI session was undone by the user. Start a new session (initialize) before changing anything again.";
         return false;
     }
-    if (++ws.changes > LDC_MCP_MAX_SESSION_CHANGES)
+    if (ws.changes >= LDC_MCP_MAX_SESSION_CHANGES)
     {
         error = QString("Too many changes in one session (max %1). Ask the user to check the result first, then start a new session.")
                     .arg(LDC_MCP_MAX_SESSION_CHANGES);
         return false;
     }
+    if (newObjects > 0 && ws.objects + newObjects > LDC_MCP_MAX_SESSION_OBJECTS)
+    {
+        error = QString("Too many new objects in one session (max %1 scenes, cue lists, songs … - already %2). Ask the user to check "
+                        "the result first, then start a new session.").arg(LDC_MCP_MAX_SESSION_OBJECTS).arg(ws.objects);
+        return false;
+    }
+    const QJsonObject marks = LdcProjectData::forDoc(m_doc)->value("aiCreated").toObject();
+    const int pending = marks.value("functions").toObject().size() + marks.value("songs").toObject().size();
+    if (newObjects > 0 && pending + newObjects > LDC_MCP_MAX_PENDING)
+    {
+        error = QString("There are already %1 things made by the AI that the user has not accepted yet (max %2). Ask the user to "
+                        "check and accept them (or undo) first.").arg(pending).arg(LDC_MCP_MAX_PENDING);
+        return false;
+    }
+    ws.changes++;
     if (!ws.backup.isEmpty())
         return true;
     const QString name = m_api->createBackup(QStringLiteral("ki"));
@@ -91,7 +113,7 @@ LdcMcp::ChangeEntry &LdcMcp::addChange(const QString &summary)
     ChangeEntry e;
     e.id = m_nextChange++;
     e.time = QDateTime::currentDateTime();
-    e.session = m_curSession.isEmpty() ? QStringLiteral("-") : m_curSession;
+    e.session = m_curSession;
     e.client = m_curClient;
     e.tool = m_curTool;
     e.summary = summary;
@@ -116,14 +138,17 @@ void LdcMcp::markCreated(const QList<quint32> &functions, const QStringList &son
     LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
     QJsonObject marks = pd->value("aiCreated").toObject();
     QJsonObject fm = marks.value("functions").toObject(), sm = marks.value("songs").toObject();
-    const QJsonObject info{ { "session", m_curSession.isEmpty() ? QStringLiteral("-") : m_curSession }, { "client", m_curClient },
+    const QJsonObject info{ { "session", m_curSession }, { "client", m_curClient },
                             { "time", QDateTime::currentDateTimeUtc().toString(Qt::ISODate) }, { "entry", entry } };
-    const QString key = m_curSession.isEmpty() ? QStringLiteral("-") : m_curSession;
+    WriteSession &ws = m_writeSessions[m_curSession];
     for (quint32 id : functions)
     {
         fm.insert(QString::number(id), info);
-        m_writeSessions[key].created.insert(id);
+        if (!ws.created.contains(id))
+            ws.objects++;
+        ws.created.insert(id);
     }
+    ws.objects += songs.size();
     for (const QString &s : songs)
         sm.insert(s, info);
     marks.insert("functions", fm);
@@ -154,6 +179,56 @@ void LdcMcp::unmark(const QList<quint32> &functions, const QStringList &songs)
     marks.insert("functions", fm);
     marks.insert("songs", sm);
     pd->setValue("aiCreated", (fm.isEmpty() && sm.isEmpty()) ? QJsonValue() : QJsonValue(marks));
+}
+
+QSet<QString> LdcMcp::referencedBackups() const
+{
+    QSet<QString> out;
+    for (auto it = m_writeSessions.constBegin(); it != m_writeSessions.constEnd(); ++it)
+        if (!it.value().backup.isEmpty() && !it.value().reverted)
+            out.insert(it.value().backup);
+    return out;
+}
+
+QString LdcMcp::jsonStamp(const QJsonValue &v)
+{
+    const QByteArray text = QJsonDocument(QJsonArray{ v }).toJson(QJsonDocument::Compact);
+    return QString::fromLatin1(QCryptographicHash::hash(text, QCryptographicHash::Sha1).toHex());
+}
+
+QString LdcMcp::songStamp(const QJsonObject &song)
+{
+    QJsonObject s = song;
+    s.remove("chaser");
+    QJsonArray parts;
+    for (const QJsonValue &pv : song.value("parts").toArray())
+    {
+        QJsonObject p = pv.toObject();
+        p.remove("scene");
+        p.remove("coll");
+        parts.append(p);
+    }
+    s.insert("parts", parts);
+    return jsonStamp(s);
+}
+
+QString LdcMcp::sceneStamp(quint32 id) const
+{
+    const Function *f = m_doc->function(id);
+    if (f == nullptr)
+        return QString();
+    const QJsonObject sc = api("scene.get", QJsonObject{ { "id", qint64(id) } }).toObject();
+    QStringList vals;
+    for (const QJsonValue &v : sc.value("values").toArray())
+        if (!v.toObject().value("value").isNull())
+            vals << QString("%1:%2=%3").arg(v.toObject().value("fixture").toInteger()).arg(v.toObject().value("channel").toInteger())
+                        .arg(v.toObject().value("value").toInt());
+    vals.sort();
+    QStringList groups;
+    for (const QJsonValue &g : sc.value("groups").toArray())
+        groups << QString::number(g.toInteger());
+    groups.sort();
+    return jsonStamp(QJsonArray{ f->name(), f->path(true), vals.join(','), groups.join(','), qint64(f->fadeInSpeed()), qint64(f->fadeOutSpeed()) });
 }
 
 bool LdcMcp::isAiCreated(quint32 function) const
@@ -237,6 +312,8 @@ QJsonObject LdcMcp::undoEntry(int id, QString &errCode, QString &errMsg)
         return out;
     };
     QList<quint32> songOwned;   // Funktionen angelegter Lieder, die jetzt wegfallen (auch später neu berechnete Teile)
+    QStringList changedSince;   // danach (von Hand oder durch eine spätere Änderung) geändert – nicht zurückgesetzt
+    QStringList songsKept;
     for (const QJsonValue &v : u.value("songs").toArray())
     {
         const QString sid = v.toObject().value("id").toString();
@@ -245,6 +322,12 @@ QJsonObject LdcMcp::undoEntry(int id, QString &errCode, QString &errMsg)
         for (int i = 0; i < songs.size(); i++)
             if (songs.at(i).toObject().value("id").toString() == sid)
                 at = i;
+        if (at >= 0 && v.toObject().contains("after") && songStamp(songs.at(at).toObject()) != v.toObject().value("after").toString())
+        {
+            changedSince << songs.at(at).toObject().value("title").toString();
+            songsKept << sid;
+            continue;
+        }
         if (before.isObject())
         {
             if (at >= 0) songs.replace(at, before); else songs.append(before);
@@ -284,13 +367,20 @@ QJsonObject LdcMcp::undoEntry(int id, QString &errCode, QString &errMsg)
     m_curSession = savedSession;
     m_curClient = savedClient;
 
-    // 2. Szenen: Werte, Name, Ordner wie vorher
+    // 2. Szenen: Werte, Name, Ordner wie vorher – nur, wenn die Szene seit der KI-Änderung niemand geändert hat
+    QList<qint64> scenesReset;
     for (const QJsonValue &v : u.value("scenes").toArray())
     {
         const QJsonObject b = v.toObject();
         const quint32 sid = quint32(b.value("id").toInteger(-1));
         if (m_doc->function(sid) == nullptr)
             continue;
+        if (b.contains("after") && sceneStamp(sid) != b.value("after").toString())
+        {
+            changedSince << m_doc->function(sid)->name();
+            continue;
+        }
+        scenesReset << qint64(sid);
         const QJsonObject now = call("scene.get", QJsonObject{ { "id", qint64(sid) } }).toObject();
         QHash<QString, int> want;
         for (const QJsonValue &x : b.value("values").toArray())
@@ -325,7 +415,7 @@ QJsonObject LdcMcp::undoEntry(int id, QString &errCode, QString &errMsg)
             call("function.speed.set", QJsonObject{ { "id", qint64(sid) }, { "fadeIn", b.value("fadeIn") }, { "fadeOut", b.value("fadeOut") } });
     }
     // Lieder, deren Basis zurückgesetzt wurde: Teile neu berechnen
-    for (const QJsonValue &v : u.value("rebase").toArray())
+    for (const QJsonValue &v : (scenesReset.isEmpty() ? QJsonArray() : u.value("rebase").toArray()))
     {
         QJsonArray list = pd->value("songs").toArray();
         for (int i = 0; i < list.size(); i++)
@@ -347,14 +437,27 @@ QJsonObject LdcMcp::undoEntry(int id, QString &errCode, QString &errMsg)
     for (const QJsonValue &v : u.value("renamed").toArray())
     {
         const quint32 fid = quint32(v.toObject().value("id").toInteger(-1));
-        if (m_doc->function(fid) != nullptr && m_doc->function(fid)->name() != v.toObject().value("name").toString())
+        if (m_doc->function(fid) == nullptr)
+            continue;
+        if (v.toObject().contains("after") && m_doc->function(fid)->name() != v.toObject().value("after").toString())
+        {
+            changedSince << m_doc->function(fid)->name();
+            continue;
+        }
+        if (m_doc->function(fid)->name() != v.toObject().value("name").toString())
             call("function.rename", QJsonObject{ { "id", qint64(fid) }, { "name", v.toObject().value("name") } });
     }
     for (const QJsonValue &v : u.value("moved").toArray())
     {
         const quint32 fid = quint32(v.toObject().value("id").toInteger(-1));
-        if (m_doc->function(fid) != nullptr)
-            call("function.path.set", QJsonObject{ { "id", qint64(fid) }, { "path", v.toObject().value("path") } });
+        if (m_doc->function(fid) == nullptr)
+            continue;
+        if (v.toObject().contains("after") && m_doc->function(fid)->path(true) != v.toObject().value("after").toString())
+        {
+            changedSince << m_doc->function(fid)->name();
+            continue;
+        }
+        call("function.path.set", QJsonObject{ { "id", qint64(fid) }, { "path", v.toObject().value("path") } });
     }
 
     // 4. Planer: Plan vergessen, gemerkte Zuordnungen wie vorher
@@ -427,13 +530,17 @@ QJsonObject LdcMcp::undoEntry(int id, QString &errCode, QString &errMsg)
     }
     QStringList songIds;
     for (const QJsonValue &v : u.value("songs").toArray())
-        if (!v.toObject().value("before").isObject())
+        if (!v.toObject().value("before").isObject() && !songsKept.contains(v.toObject().value("id").toString()))
             songIds.append(v.toObject().value("id").toString());
     unmark(removedMarks, songIds);
 
     e.undone = true;
+    QStringList notes;
     if (!kept.isEmpty())
-        e.note = QString("Behalten (inzwischen von Hand geändert oder übernommen): %1").arg(kept.join(", "));
+        notes << QString("Behalten (inzwischen von Hand geändert oder übernommen): %1").arg(kept.join(", "));
+    if (!changedSince.isEmpty())
+        notes << QString("Wurde danach geändert – nicht zurückgesetzt: %1").arg(changedSince.join(", "));
+    e.note = notes.join(" · ");
     m_api->addLog(QStringLiteral("KI rückgängig"), "mcp", QString(), "mcp.changes.undo", e.summary);
     notifyChange(e, "undo");
     return e.json();
@@ -447,6 +554,11 @@ QJsonObject LdcMcp::revertSession(const QString &session, QString &errCode, QStr
         return QJsonObject();
     }
     WriteSession &ws = m_writeSessions[session];
+    if (!m_api->backupExists(ws.backup))
+    {
+        errCode = "notfound"; errMsg = "Die Sicherung dieser Sitzung gibt es nicht mehr";
+        return QJsonObject();
+    }
     QString ec, em;
     const QJsonObject b = m_api->callInternal(LdcAuth::Admin, QStringLiteral("KI rückgängig"), "system.backups.get",
                                               QJsonObject{ { "name", ws.backup } }, ec, em).toObject();

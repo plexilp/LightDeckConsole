@@ -67,6 +67,8 @@ public:
     QJsonValue dispatchApi(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     /** ein Mensch hat über die API v2 eine Funktion geändert: deren Markierung „von KI“ entfällt (ldcmcp_changes.cpp) */
     void humanEdited(const QString &method, const QJsonObject &params);
+    /** Sicherungen „ki-…“, auf die das Protokoll noch verweist (nicht beim Aufräumen löschen) */
+    QSet<QString> referencedBackups() const;
 
     /** Rollen des MCP-Schlüssels */
     enum class Role { Read = 0, Prepare = 1 };
@@ -117,8 +119,10 @@ private:
         QString client;
         QString backup;            ///< Sicherung vor der ersten Änderung („vor KI-Änderung …“)
         QDateTime started;
-        QSet<quint32> created;     ///< in dieser Sitzung angelegte Funktionen (nur diese darf delete_function löschen)
+        QSet<quint32> created;     ///< in dieser Sitzung angelegte Funktionen
         int changes = 0;           ///< Änderungen in dieser Sitzung (Obergrenze gegen Fluten des Projekts)
+        int objects = 0;           ///< angelegte Objekte (Funktionen, Lieder) in dieser Sitzung (Obergrenze)
+        QSet<QString> humanEdits;  ///< von Menschen angelegte Funktionen/Lieder, die diese Sitzung geändert hat (Obergrenze)
         bool reverted = false;
     };
     struct Rate
@@ -129,7 +133,7 @@ private:
 
     // Einstellungen
     void load();
-    bool save() const;
+    bool save();
     QJsonObject settingsJson() const;
     bool hardDisabled() const;
     bool keyMatches(const QString &presented) const;
@@ -139,10 +143,17 @@ private:
     void sendStatus(QHttpResponse *resp, int status) const;
     static QJsonObject rpcError(const QJsonValue &id, int code, const QString &message);
     static QJsonObject rpcResult(const QJsonValue &id, const QJsonValue &result);
-    bool rateLimited(const QString &addr, bool failure, int &retryAfter);
+    /** vor der Anmeldung: nur zu viele FALSCHE Schlüssel je Adresse sperren */
+    bool authBlocked(const QString &addr, int &retryAfter);
+    void authFailed(const QString &addr);
+    /** nach der Anmeldung: Anfragen je Sitzung (bzw. je Schlüssel ohne Sitzung) */
+    bool requestLimited(const QString &bucket, int &retryAfter);
+    Rate &rateFor(const QString &key, qint64 now, bool &full);
     QJsonObject handleRpc(const QJsonObject &msg, const QString &sessionId, const QString &protocol,
-                          const QString &remoteAddr, QString &newSessionId);
+                          const QString &remoteAddr, QString &newSessionId, int &httpStatus);
     QJsonObject callTool(const QString &name, const QJsonObject &args, const QString &protocol, const QString &client);
+    /** Grenzen aus dem Schema (maxItems, freie Objekte) prüfen – auch in verschachtelten Listen */
+    static bool checkLimits(const QJsonValue &v, const QJsonObject &schema, const QString &path, QString &error);
 
     // Werkzeuge
     void registerTools();
@@ -194,6 +205,17 @@ private:
     /** ein Lied in QLC+ abbilden (songcore.materializeSteps), song wird fortgeschrieben; changed = Lied-Eintrag geändert */
     bool materializeSong(QJsonObject &song, bool &changed, QString &error);
     QString uniqueFunctionName(const QString &want) const;
+    /** darf die KI dieses Ding ändern? aiOwned = von einer KI angelegt; sonst nur mit der Einstellung (und höchstens
+        LDC_MCP_MAX_HUMAN_EDITS je Sitzung). key z. B. "f:12" / "s:<id>", hint = Zusatz für die Fehlermeldung */
+    bool mayModify(const QString &what, const QString &key, bool aiOwned, const QString &hint, QString &error);
+    bool isAiSong(const QString &songId) const;
+    /** Kopie einer Szene „<Name> (KI)“ (Werte, Gruppen, Ordner, Zeiten); neue ID oder -1 */
+    qint64 copyScene(quint32 id, QString &error);
+    /** Fingerabdruck einer Szene (Name, Ordner, Werte, Gruppen, Zeiten) bzw. eines Lied-Eintrags – „danach geändert?“ */
+    QString sceneStamp(quint32 id) const;
+    static QString jsonStamp(const QJsonValue &v);
+    /** Lied-Eintrag ohne die von LightDeck vergebenen Funktionsnummern (Teil-Szenen werden beim Neuberechnen neu angelegt) */
+    static QString songStamp(const QJsonObject &song);
     /** Text für die Antwort: wo man es in LightDeck sieht */
     static QString whereToSee(const QString &type);
 
@@ -209,7 +231,8 @@ private:
 
     // Sicherung, Protokoll, Rückgängig, Markierung (ldcmcp_changes.cpp)
     /** vor der ersten Änderung einer Sitzung sichern; false = Sicherung fehlgeschlagen (dann nichts ändern) */
-    bool ensureBackup(QString &error);
+    /** newObjects = so viele Objekte will der Aufruf anlegen (Obergrenzen je Sitzung und für nicht übernommenes KI-Angelegtes) */
+    bool ensureBackup(QString &error, int newObjects = 0);
     ChangeEntry &addChange(const QString &summary);
     void markCreated(const QList<quint32> &functions, const QStringList &songs, int entry);
     void unmark(const QList<quint32> &functions, const QStringList &songs);
@@ -239,9 +262,10 @@ private:
     QString m_file;
     bool m_enabled = false;
     Role m_role = Role::Read;
+    bool m_allowEditHuman = false;   ///< KI darf auch von Menschen angelegte Szenen/Lieder ändern (Standard aus)
     QString m_keyHash;        ///< hex SHA-256 des Schlüssels
     QString m_keyHint;        ///< letzte 4 Zeichen (zum Wiedererkennen)
-    QDateTime m_keyCreated, m_lastUsed;
+    QDateTime m_keyCreated, m_lastUsed, m_lastSaved;
     QString m_lastClient;
     QList<Tool> m_tools;
     QHash<QString, Session> m_sessions;

@@ -429,7 +429,13 @@ sofort – abgesichert so:
 - Bei jeder KI-Änderung erscheint oben ein Hinweis. In ☰ › Zugang & PINs › **Änderungen durch die KI** steht jede Änderung
   (neueste zuerst) mit **↺ rückgängig**; **⟲ Sitzung zurücknehmen** lädt das Projekt aus der Sicherung (nach Rückfrage – auch
   spätere Änderungen von Menschen gehen dabei verloren). Rückgängig löscht nie, was ein Mensch übernommen oder geändert hat.
-- Löschen darf die KI nur, was sie in derselben Sitzung selbst angelegt hat.
+- **Vorhandenes bleibt geschützt:** Die KI ändert, benennt um, verschiebt oder löscht nur, was eine KI angelegt hat (🤖). Bei deinen
+  Szenen und Liedern legt sie eine Kopie „… (KI)“ an und ändert diese. Der Schalter **„KI darf auch vorhandene (von Menschen
+  angelegte) Szenen und Lieder ändern“** (Standard aus) erlaubt es direkt – höchstens 20 Dinge je Sitzung. Löschen darf sie
+  Vorhandenes nie. Eine „Zusage“ der KI selbst zählt dabei nicht.
+- **↺ rückgängig** setzt nichts zurück, was danach (von dir oder einer späteren KI-Änderung) geändert wurde – im Protokoll steht
+  dann „Wurde danach geändert – nicht zurückgesetzt“. Ist die Sicherung einer Sitzung inzwischen gelöscht, geht nur noch das
+  einzelne Zurücknehmen.
 
 ## Häufige Fragen
 

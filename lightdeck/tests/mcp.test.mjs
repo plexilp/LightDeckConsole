@@ -89,7 +89,9 @@ await step('MCP: Standard aus – /mcp antwortet 404, Einstellungen nur für Adm
   const s = await api('mcp.settings.get');
   assert.strictEqual(s.enabled, false);
   assert.strictEqual(s.hasKey, false);
-  assert.strictEqual((await mcp(req('ping'))).status, 404);
+  const off = await mcp(req('ping'));
+  assert.strictEqual(off.status, 404);
+  assert.strictEqual(off.json, null, 'aus: 404 ohne Inhalt (verrät nichts)');
   const guest = client(); await guest.open;
   const g = await guest.call('mcp.settings.get');
   assert.strictEqual(g.error?.code, 'forbidden', JSON.stringify(g));

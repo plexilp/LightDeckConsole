@@ -429,7 +429,12 @@ RGB patterns and movements, cue lists, service plans (like the planner), groups 
 - Every AI change shows a notice at the top. ☰ › Access & PINs › **Changes by the AI** lists every change (newest first) with
   **↺ undo**; **⟲ Undo session** loads the project from the backup (after asking – later changes by people are lost as well).
   Undo never deletes what a person accepted or changed.
-- The AI may only delete what it created itself in the same session.
+- **Existing work stays protected:** the AI only changes, renames, moves or deletes what an AI created (🤖). For your scenes and
+  songs it creates a copy “… (KI)” and changes that. The switch **“AI may also change existing (human-made) scenes and songs”**
+  (default off) allows it directly – at most 20 things per session. It never deletes existing things. A “confirmation” by the AI
+  itself does not count.
+- **↺ undo** does not reset anything that was changed afterwards (by you or a later AI change) – the log then says “Changed
+  afterwards – not reset”. If the backup of a session has been deleted meanwhile, only single undo is possible.
 
 ## Frequently asked questions
 

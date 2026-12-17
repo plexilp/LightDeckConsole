@@ -50,6 +50,7 @@ QString ldcMcpChanRole(const QLCChannel *ch);
 #define LDC_MCP_MAX_ORDER 100        ///< Schritte der Reihenfolge
 #define LDC_MCP_MAX_STEPS 200        ///< Schritte eines Ablaufs
 #define LDC_MCP_MAX_NAME 80
+#define LDC_MCP_MAX_HUMAN_EDITS 20   ///< von Menschen angelegte Szenen/Lieder, die eine Sitzung ändern darf (nur mit Einstellung)
 
 namespace
 {
@@ -204,6 +205,66 @@ QString LdcMcp::uniqueFunctionName(const QString &want) const
     for (int i = 2; m_doc->functionByName(n) != nullptr; i++)
         n = QString("%1 (%2)").arg(want.left(110)).arg(i);
     return n;
+}
+
+bool LdcMcp::isAiSong(const QString &songId) const
+{
+    return LdcProjectData::forDoc(m_doc)->value("aiCreated").toObject().value("songs").toObject().contains(songId);
+}
+
+bool LdcMcp::mayModify(const QString &what, const QString &key, bool aiOwned, const QString &hint, QString &error)
+{
+    // Standard: die KI ändert nur, was eine KI angelegt hat (Markierung „von KI“, egal aus welcher Sitzung). Von Menschen
+    // Angelegtes nur mit der Einstellung des Admins – und dann höchstens LDC_MCP_MAX_HUMAN_EDITS Dinge je Sitzung.
+    // Eine Zusage des Modells („confirm“) zählt nicht: das Modell bestätigt sich das selbst.
+    if (aiOwned)
+        return true;
+    if (!m_allowEditHuman)
+    {
+        error = QString("%1 was made by a person. By default the AI may only change what an AI created.%2 Changing existing scenes and "
+                        "songs must be allowed by an admin in LightDeck (Zugang & PINs > KI-Assistent).").arg(what, hint);
+        return false;
+    }
+    WriteSession &ws = m_writeSessions[m_curSession];
+    if (!ws.humanEdits.contains(key) && ws.humanEdits.size() >= LDC_MCP_MAX_HUMAN_EDITS)
+    {
+        error = QString("This session already changed %1 things made by people (max %1). Ask the user to check the result first, then "
+                        "start a new session.%2").arg(LDC_MCP_MAX_HUMAN_EDITS).arg(hint);
+        return false;
+    }
+    ws.humanEdits.insert(key);
+    return true;
+}
+
+qint64 LdcMcp::copyScene(quint32 id, QString &error)
+{
+    const Function *f = m_doc->function(id);
+    const Scene *scene = qobject_cast<const Scene *>(f);
+    if (scene == nullptr)
+    {
+        error = "Scene not found.";
+        return -1;
+    }
+    const QJsonObject sc = api("scene.get", QJsonObject{ { "id", qint64(id) } }).toObject();
+    QJsonArray values;
+    for (const QJsonValue &v : sc.value("values").toArray())
+        if (!v.toObject().value("value").isNull())
+            values.append(QJsonObject{ { "fixture", v.toObject().value("fixture") }, { "channel", v.toObject().value("channel") },
+                                       { "value", v.toObject().value("value") } });
+    const QString name = uniqueFunctionName(QString("%1 (KI)").arg(f->name().left(LDC_MCP_MAX_NAME - 5)));
+    const qint64 nid = apiWrite("scene.create", QJsonObject{ { "name", name }, { "values", values } }, error).toObject().value("id").toInteger(-1);
+    if (!error.isEmpty() || nid < 0)
+        return -1;
+    QJsonArray grp;
+    for (quint32 g : scene->fixtureGroups())
+        grp.append(qint64(g));
+    if (!grp.isEmpty())
+        apiWrite("scene.values.set", QJsonObject{ { "id", nid }, { "values", QJsonArray() }, { "groups", grp } }, error);
+    if (!f->path(true).isEmpty())
+        apiWrite("function.path.set", QJsonObject{ { "id", nid }, { "path", f->path(true) } }, error);
+    apiWrite("function.speed.set", QJsonObject{ { "id", nid }, { "fadeIn", qint64(f->fadeInSpeed()) }, { "fadeOut", qint64(f->fadeOutSpeed()) } }, error);
+    error.clear();
+    return nid;
 }
 
 QString LdcMcp::whereToSee(const QString &type)
@@ -430,12 +491,15 @@ void LdcMcp::registerWriteTools()
                                    { "removeExceptions", sArr(sObj(QJsonObject{ { "fixture", sRef("Fixture name or id") },
                                                                                 { "group", sRef("Its group (default: a group of the scene containing it)") } }, { "fixture" }),
                                                               "Make these fixtures look like their group again (like the scene editor's reset-to-group button)", 64) },
-                                   { "fadeIn", sNum("Fade in seconds", 0, 600) }, { "fadeOut", sNum("Fade out seconds", 0, 600) } };
+                                   { "fadeIn", sNum("Fade in seconds", 0, 600) }, { "fadeOut", sNum("Fade out seconds", 0, 600) },
+                                   { "copy", sBool("Work on a copy \"<name> (KI)\" instead of the scene itself (needed for scenes made by a person)") } };
+    const QString ownRule = " You may change only what an AI created (marked with the robot); scenes and songs made by a person are "
+                            "refused unless an admin allowed it in LightDeck - use copy: true to work on a copy instead.";
     addTool("update_scene", "Update scene",
             "Change an existing scene: set or change group values (same fields as create_scene), single-fixture exceptions, remove "
             "groups/fixtures, make fixtures look like their group again, rename or move. Song part scenes are computed - change the "
             "song with update_song instead. Changing a song's base scene recomputes that song's parts. Every change can be undone by "
-            "the user.",
+            "the user." + ownRule,
             sObj(upd), std::bind(&LdcMcp::toolUpdateScene, this, _1, _2), Role::Prepare, true, true);
 
     QJsonObject baseValues{ { "groups", groupsArr }, { "fixtures", fixturesArr } };
@@ -461,10 +525,11 @@ void LdcMcp::registerWriteTools()
     songUpd.insert("rename", sStr("New title"));
     songUpd.insert("parts", sArr(partSchema(true), "Parts to change (matched by id or name; given fields replace the part's ones) or add", LDC_MCP_MAX_PARTS));
     songUpd.insert("removeParts", sArr(sStr("Part name or id"), "Parts to remove (also from the order)", LDC_MCP_MAX_PARTS));
+    songUpd.insert("copy", sBool("Work on a copy \"<title> (KI)\" of the song instead of the song itself (needed for songs made by a person)"));
     addTool("update_song", "Update song",
             "Change a song: title, folder, base scene, parts (change energy/colours/channels/effects/fade, rename, add new parts), remove "
             "parts, set the order. Same result as editing in Einrichten > Lieder; part scenes and the song cue list are recomputed. "
-            "New parts are appended to the order unless you give \"order\".",
+            "New parts are appended to the order unless you give \"order\". At most 30 parts per song." + ownRule,
             sObj(songUpd), std::bind(&LdcMcp::toolUpdateSong, this, _1, _2), Role::Prepare, true, false);
 
     addTool("create_effect", "Create effect",
@@ -529,24 +594,24 @@ void LdcMcp::registerWriteTools()
             std::bind(&LdcMcp::toolCreatePalette, this, _1, _2), Role::Prepare);
 
     addTool("rename_function", "Rename function",
-            "Rename a scene, cue list or effect. Allowed for things the AI created; for anything else only with confirm: true after the "
-            "user explicitly agreed. Song parts and song cue lists are named by their song (use update_song).",
+            "Rename a scene, cue list or effect. Allowed for things an AI created; things made by a person only if an admin allowed "
+            "it in LightDeck (otherwise ask the user to rename it). Song parts and song cue lists are named by their song (use update_song).",
             sObj(QJsonObject{ { "id", sInt("Function id", 0, 1 << 30) }, { "name", sStr("Current name (if no id)") },
-                              { "newName", sStr("New name") }, { "confirm", sBool("The user explicitly agreed to rename a function not made by the AI") } },
+                              { "newName", sStr("New name") } },
                  { "newName" }),
             std::bind(&LdcMcp::toolRenameFunction, this, _1, _2), Role::Prepare, false, true);
 
     addTool("move_to_folder", "Move to folder",
-            "Put functions into a folder (\"\" = no folder). Allowed for things the AI created; others only with confirm: true after the "
-            "user explicitly agreed.",
+            "Put functions into a folder (\"\" = no folder). Allowed for things an AI created; things made by a person only if an admin "
+            "allowed it in LightDeck (otherwise ask the user to move them).",
             sObj(QJsonObject{ { "ids", sArr(sInt("Function id", 0, 1 << 30), "Function ids", 100) }, { "name", sStr("Function name (instead of ids)") },
-                              { "folder", sStr("Folder, e.g. \"Szenen/Advent\"") }, { "confirm", sBool("The user explicitly agreed (for functions not made by the AI)") } },
+                              { "folder", sStr("Folder, e.g. \"Szenen/Advent\"") } },
                  { "folder" }),
             std::bind(&LdcMcp::toolMoveToFolder, this, _1, _2), Role::Prepare, false, true);
 
     addTool("delete_function", "Delete function",
-            "Delete a function that YOU created in this session (e.g. a mistake). Anything else can only be deleted by the user in "
-            "LightDeck. Song parts: use update_song.",
+            "Delete a function an AI created and nobody has accepted yet (e.g. a mistake). Anything else can only be deleted by the "
+            "user in LightDeck. Song parts: use update_song.",
             sObj(QJsonObject{ { "id", sInt("Function id", 0, 1 << 30) }, { "name", sStr("Name (if no id)") } }),
             std::bind(&LdcMcp::toolDeleteFunction, this, _1, _2), Role::Prepare, true, false);
 }
@@ -598,7 +663,7 @@ QJsonObject LdcMcp::toolCreateScene(const QJsonObject &args, QString &error)
         error = "Nothing to set - none of the given fixtures has the requested channels. " + warnings.join(" ");
         return QJsonObject();
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, 1))
         return QJsonObject();
     const QJsonObject sc = apiWrite("scene.create", QJsonObject{ { "name", name }, { "values", values } }, error).toObject();
     if (!error.isEmpty())
@@ -633,7 +698,7 @@ QJsonObject LdcMcp::toolCreateScene(const QJsonObject &args, QString &error)
 
 QJsonObject LdcMcp::toolUpdateScene(const QJsonObject &args, QString &error)
 {
-    const qint64 id = resolveFunction(args, { "Scene" }, error);
+    qint64 id = resolveFunction(args, { "Scene" }, error);
     if (id < 0)
         return QJsonObject();
     const QJsonObject idx = songIndex();
@@ -645,13 +710,17 @@ QJsonObject LdcMcp::toolUpdateScene(const QJsonObject &args, QString &error)
     }
     if (!checkFolder(args, error))
         return QJsonObject();
+    const bool copy = args.value("copy").toBool();
+    if (!copy && !mayModify(QString("The scene \"%1\"").arg(functionName(quint32(id))), "f:" + QString::number(id), isAiCreated(quint32(id)),
+                            " Call update_scene again with copy: true to work on a copy (\"<name> (KI)\") instead.", error))
+        return QJsonObject();
     const QString rename = args.value("rename").toString().simplified();
     if (args.contains("rename"))
     {
         if (!checkName(rename, error))
             return QJsonObject();
         const Function *other = m_doc->functionByName(rename);
-        if (other != nullptr && other->id() != quint32(id))
+        if (other != nullptr && (copy || other->id() != quint32(id)))
         {
             error = QString("A function named \"%1\" already exists (id %2).").arg(rename).arg(other->id());
             return QJsonObject();
@@ -733,8 +802,18 @@ QJsonObject LdcMcp::toolUpdateScene(const QJsonObject &args, QString &error)
                 diff.append(o);
         }
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, copy ? 1 : 0))
         return QJsonObject();
+    // Kopie „<Name> (KI)“: gleiche Werte, Gruppen, Ordner, Zeiten – die Änderung trifft dann die Kopie (das Original bleibt)
+    const QString original = functionName(quint32(id));
+    if (copy)
+    {
+        const qint64 copyId = copyScene(quint32(id), error);
+        if (copyId < 0)
+            return QJsonObject();
+        id = copyId;
+        scene = qobject_cast<const Scene *>(m_doc->function(quint32(id)));
+    }
     QJsonObject undoScene{ { "id", id }, { "name", before.value("name") }, { "values", onlyValues(before.value("values").toArray()) },
                            { "path", m_doc->function(quint32(id))->path(true) } };
     QJsonArray oldGroups;
@@ -795,14 +874,26 @@ QJsonObject LdcMcp::toolUpdateScene(const QJsonObject &args, QString &error)
     }
     if (songsChanged)
         pd->setValue("songs", songs);
-    ChangeEntry &e = addChange(QString("Szene „%1“ geändert").arg(functionName(quint32(id))));
+    ChangeEntry &e = addChange(copy ? QString("Kopie „%1“ von „%2“ angelegt").arg(functionName(quint32(id)), original)
+                                    : QString("Szene „%1“ geändert").arg(functionName(quint32(id))));
     e.functions = { quint32(id) };
-    e.undo.insert("scenes", QJsonArray{ undoScene });
+    if (copy)
+    {
+        e.created = { quint32(id) };
+        e.undo.insert("created", QJsonArray{ QJsonObject{ { "id", id }, { "type", "Scene" } } });
+        markCreated({ quint32(id) }, {}, e.id);
+    }
+    else
+    {
+        undoScene.insert("after", sceneStamp(quint32(id)));   // „danach geändert?“ beim Zurücknehmen
+        e.undo.insert("scenes", QJsonArray{ undoScene });
+    }
     if (!rebased.isEmpty())
         e.undo.insert("rebase", rebased);
     notifyChange(e, "update");
     QString ignore;
-    return QJsonObject{ { "changed", QJsonObject{ { "id", id }, { "name", functionName(quint32(id)) }, { "values", qint64(diff.size()) } } },
+    return QJsonObject{ { "changed", QJsonObject{ { "id", id }, { "name", functionName(quint32(id)) }, { "values", qint64(diff.size()) },
+                                                  { "copyOf", copy ? QJsonValue(original) : QJsonValue() } } },
                         { "scene", toolGetScene(QJsonObject{ { "id", id } }, ignore) }, { "songsRecomputed", rebased },
                         { "warnings", QJsonArray::fromStringList(warnings) }, { "change", e.id }, { "seeIt", whereToSee("Scene") } };
 }
@@ -1124,7 +1215,7 @@ QJsonObject LdcMcp::toolCreateSong(const QJsonObject &args, QString &error)
             return QJsonObject();
         song.insert("order", order);
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, partSpecs.size() * 2 + 3))
         return QJsonObject();
     QList<quint32> created;
     QJsonArray undoCreated;
@@ -1176,7 +1267,7 @@ QJsonObject LdcMcp::toolCreateSong(const QJsonObject &args, QString &error)
     e.functions = created;
     e.created = created;
     e.songs = { sid };
-    e.undo.insert("songs", QJsonArray{ QJsonObject{ { "id", sid }, { "before", QJsonValue() } } });
+    e.undo.insert("songs", QJsonArray{ QJsonObject{ { "id", sid }, { "before", QJsonValue() }, { "after", songStamp(song) } } });
     e.undo.insert("created", undoCreated);
     markCreated(created, { sid }, e.id);
     notifyChange(e, "create");
@@ -1191,12 +1282,37 @@ QJsonObject LdcMcp::toolUpdateSong(const QJsonObject &args, QString &error)
 {
     LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
     QJsonArray songs = pd->value("songs").toArray();
-    const int at = findSong(songs, args, error);
+    int at = findSong(songs, args, error);
     if (at < 0)
         return QJsonObject();
-    const QJsonObject before = songs.at(at).toObject();
+    const QJsonObject original = songs.at(at).toObject();
+    const bool copy = args.value("copy").toBool();
+    if (!copy && !mayModify(QString("The song \"%1\"").arg(original.value("title").toString()), "s:" + original.value("id").toString(),
+                            isAiSong(original.value("id").toString()),
+                            " Call update_song again with copy: true to work on a copy (\"<title> (KI)\") instead.", error))
+        return QJsonObject();
+    QJsonObject before = original;
     QJsonObject song = before;
     QStringList warnings;
+    if (copy)
+    {
+        // Kopie wie „Lied kopieren“: gleiche Teile und Reihenfolge, neue IDs, Teil-Szenen und Ablauf werden neu angelegt
+        QString title = QString("%1 (KI)").arg(original.value("title").toString().left(110));
+        for (int n = 2; n < 1000; n++)
+        {
+            bool taken = false;
+            for (const QJsonValue &v : songs)
+                taken = taken || fold(v.toObject().value("title").toString()) == fold(title);
+            if (!taken)
+                break;
+            title = QString("%1 (KI %2)").arg(original.value("title").toString().left(105)).arg(n);
+        }
+        song = coreCall("songcore", "copySongSpec", QJsonArray{ original, title }, error).toObject();
+        if (!error.isEmpty())
+            return QJsonObject();
+        before = QJsonObject();
+        at = -1;
+    }
     if (args.contains("rename"))
     {
         const QString t = args.value("rename").toString().simplified().left(120);
@@ -1340,12 +1456,17 @@ QJsonObject LdcMcp::toolUpdateSong(const QJsonObject &args, QString &error)
         for (const QString &pid : added)
             order.append(pid);
     song.insert("order", order);
-    if (song == before && baseTargets.isEmpty())
+    if (parts.size() > LDC_MCP_MAX_PARTS)
+    {
+        error = QString("A song can have at most %1 parts (this change would make %2). Remove parts first.").arg(LDC_MCP_MAX_PARTS).arg(parts.size());
+        return QJsonObject();
+    }
+    if (!copy && song == before && baseTargets.isEmpty())
     {
         error = "Nothing to change.";
         return QJsonObject();
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, int(added.size()) * 2 + (baseTargets.isEmpty() ? 0 : 1) + (copy ? int(parts.size()) * 2 + 2 : 0)))
         return QJsonObject();
     QList<quint32> created;
     QJsonArray undoCreated;
@@ -1366,7 +1487,10 @@ QJsonObject LdcMcp::toolUpdateSong(const QJsonObject &args, QString &error)
     }
     const QList<quint32> oldFns = songFunctions(before);
     const QJsonValue songsBefore = pd->value("songs");
-    songs.replace(at, song);
+    if (copy)
+        songs.append(song);
+    else
+        songs.replace(at, song);
     pd->setValue("songs", songs);
     bool changed = false;
     if (!materializeSong(song, changed, error))
@@ -1402,16 +1526,18 @@ QJsonObject LdcMcp::toolUpdateSong(const QJsonObject &args, QString &error)
                 undoCreated.append(QJsonObject{ { "id", qint64(id) }, { "type", f->typeString() } });
         }
     const QString sid = song.value("id").toString();
-    ChangeEntry &e = addChange(QString("Lied „%1“ geändert").arg(song.value("title").toString()));
+    ChangeEntry &e = addChange(copy ? QString("Kopie „%1“ von „%2“ angelegt").arg(song.value("title").toString(), original.value("title").toString())
+                                    : QString("Lied „%1“ geändert").arg(song.value("title").toString()));
     e.functions = songFunctions(song);
     e.created = created;
     e.songs = { sid };
-    e.undo.insert("songs", QJsonArray{ QJsonObject{ { "id", sid }, { "before", before } } });
+    e.undo.insert("songs", QJsonArray{ QJsonObject{ { "id", sid }, { "before", copy ? QJsonValue() : QJsonValue(before) }, { "after", songStamp(song) } } });
     e.undo.insert("created", undoCreated);
-    markCreated(created, {}, e.id);
+    markCreated(created, copy ? QStringList{ sid } : QStringList(), e.id);
     notifyChange(e, "update");
     QString ignore;
-    return QJsonObject{ { "changed", QJsonObject{ { "song", sid }, { "title", song.value("title") } } },
+    return QJsonObject{ { "changed", QJsonObject{ { "song", sid }, { "title", song.value("title") },
+                                                  { "copyOf", copy ? original.value("title") : QJsonValue() } } },
                         { "song", toolGetSong(QJsonObject{ { "id", sid } }, ignore) },
                         { "warnings", QJsonArray::fromStringList(warnings) }, { "change", e.id }, { "seeIt", whereToSee("song") } };
 }
@@ -1535,7 +1661,7 @@ QJsonObject LdcMcp::toolCreateEffect(const QJsonObject &args, QString &error)
         error = "\"kind\" must be \"matrix\" or \"movement\".";
         return QJsonObject();
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, 1))
         return QJsonObject();
     const QJsonObject r = apiWrite(method, params, error).toObject();
     if (!error.isEmpty())
@@ -1590,7 +1716,7 @@ QJsonObject LdcMcp::toolCreateCuelist(const QJsonObject &args, QString &error)
                                   { "fadeOut", ms("fadeOut", 0) },
                                   { "hold", s.value("hold").isDouble() ? QJsonValue(ms("hold", 0)) : QJsonValue() } });
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, 1))
         return QJsonObject();
     const qint64 id = apiWrite("chaser.create", QJsonObject{ { "name", name }, { "steps", steps } }, error).toObject().value("id").toInteger();
     if (!error.isEmpty())
@@ -1650,7 +1776,7 @@ QJsonObject LdcMcp::toolPlanService(const QJsonObject &args, QString &error)
         error = "The list has no lines.";
         return QJsonObject();
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, args.value("createMissingSongs").toBool() ? qMin(int(rows.size()), 50) * 7 + 1 : 1))
         return QJsonObject();
     // neue Lieder (wie „🎵＋ Alle neuen Lieder anlegen“): Strophe + Refrain, Basis = vorgeschlagene Szene
     QList<quint32> created;
@@ -1790,7 +1916,7 @@ QJsonObject LdcMcp::toolCreateGroup(const QJsonObject &args, QString &error)
             return QJsonObject();
         }
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, 1))
         return QJsonObject();
     QJsonArray fx;
     for (quint32 id : ids)
@@ -1867,7 +1993,7 @@ QJsonObject LdcMcp::toolCreatePalette(const QJsonObject &args, QString &error)
             return QJsonObject();
         }
     }
-    if (!ensureBackup(error))
+    if (!ensureBackup(error, 1))
         return QJsonObject();
     const QJsonObject p = apiWrite("palette.create", QJsonObject{ { "name", name }, { "type", type }, { "values", values } }, error).toObject();
     if (!error.isEmpty())
@@ -1908,11 +2034,6 @@ QJsonObject LdcMcp::toolRenameFunction(const QJsonObject &args, QString &error)
         error = QString("\"%1\" belongs to the song \"%2\" and is named by it - use update_song (rename).").arg(functionName(quint32(id)), song);
         return QJsonObject();
     }
-    if (!isAiCreated(quint32(id)) && !args.value("confirm").toBool())
-    {
-        error = QString("\"%1\" was not created by the AI. Rename it only after the user explicitly agreed, then call again with confirm: true.").arg(functionName(quint32(id)));
-        return QJsonObject();
-    }
     const Function *other = m_doc->functionByName(newName);
     if (other != nullptr && other->id() != quint32(id))
     {
@@ -1922,6 +2043,8 @@ QJsonObject LdcMcp::toolRenameFunction(const QJsonObject &args, QString &error)
     const QString old = functionName(quint32(id));
     if (old == newName)
         return QJsonObject{ { "unchanged", true }, { "id", id }, { "name", old } };
+    if (!mayModify(QString("\"%1\"").arg(old), "f:" + QString::number(id), isAiCreated(quint32(id)), " Ask the user to rename it in LightDeck.", error))
+        return QJsonObject();
     if (!ensureBackup(error))
         return QJsonObject();
     apiWrite("function.rename", QJsonObject{ { "id", id }, { "name", newName } }, error);
@@ -1929,7 +2052,7 @@ QJsonObject LdcMcp::toolRenameFunction(const QJsonObject &args, QString &error)
         return QJsonObject();
     ChangeEntry &e = addChange(QString("„%1“ umbenannt in „%2“").arg(old, newName));
     e.functions = { quint32(id) };
-    e.undo.insert("renamed", QJsonArray{ QJsonObject{ { "id", id }, { "name", old } } });
+    e.undo.insert("renamed", QJsonArray{ QJsonObject{ { "id", id }, { "name", old }, { "after", newName } } });
     notifyChange(e, "update");
     return QJsonObject{ { "renamed", QJsonObject{ { "id", id }, { "from", old }, { "to", newName } } }, { "change", e.id } };
 }
@@ -1975,21 +2098,19 @@ QJsonObject LdcMcp::toolMoveToFolder(const QJsonObject &args, QString &error)
             error = QString("\"%1\" belongs to the song \"%2\"; its folder is managed by the song.").arg(functionName(id), songOwned(idx, id));
             return QJsonObject();
         }
-        if (!isAiCreated(id) && !args.value("confirm").toBool())
-        {
-            error = QString("\"%1\" was not created by the AI. Move it only after the user explicitly agreed, then call again with confirm: true.").arg(functionName(id));
+        if (!mayModify(QString("\"%1\"").arg(functionName(id)), "f:" + QString::number(id), isAiCreated(id), " Ask the user to move it in LightDeck.", error))
             return QJsonObject();
-        }
     }
     if (!ensureBackup(error))
         return QJsonObject();
     QJsonArray moved, undo;
     for (quint32 id : ids)
     {
-        undo.append(QJsonObject{ { "id", qint64(id) }, { "path", m_doc->function(id)->path(true) } });
+        const QString was = m_doc->function(id)->path(true);
         apiWrite("function.path.set", QJsonObject{ { "id", qint64(id) }, { "path", args.value("folder").toString() } }, error);
         if (!error.isEmpty())
             return QJsonObject();
+        undo.append(QJsonObject{ { "id", qint64(id) }, { "path", was }, { "after", m_doc->function(id)->path(true) } });
         moved.append(functionRef(id));
     }
     ChangeEntry &e = addChange(QString("%1 Funktion(en) in den Ordner „%2“ gelegt").arg(ids.size()).arg(args.value("folder").toString()));
@@ -2004,11 +2125,9 @@ QJsonObject LdcMcp::toolDeleteFunction(const QJsonObject &args, QString &error)
     const qint64 id = resolveFunction(args, {}, error);
     if (id < 0)
         return QJsonObject();
-    const QString key = m_curSession.isEmpty() ? QStringLiteral("-") : m_curSession;
-    const QJsonObject mark = LdcProjectData::forDoc(m_doc)->value("aiCreated").toObject().value("functions").toObject().value(QString::number(id)).toObject();
-    if (!m_writeSessions.value(key).created.contains(quint32(id)) || mark.value("session").toString() != key)
+    if (!isAiCreated(quint32(id)))
     {
-        error = QString("\"%1\" was not created by you in this session (or a person has accepted/changed it since). Only the user can delete "
+        error = QString("\"%1\" was not created by an AI (or a person has accepted/changed it since). Only the user can delete "
                         "it in LightDeck (Einrichten > Alle Funktionen).").arg(functionName(quint32(id)));
         return QJsonObject();
     }
@@ -2018,11 +2137,14 @@ QJsonObject LdcMcp::toolDeleteFunction(const QJsonObject &args, QString &error)
         error = QString("\"%1\" is part of the song \"%2\" - use update_song (removeParts) instead.").arg(functionName(quint32(id)), song);
         return QJsonObject();
     }
+    if (!ensureBackup(error))
+        return QJsonObject();
     const QString name = functionName(quint32(id));
     apiWrite("function.delete", QJsonObject{ { "id", id } }, error);
     if (!error.isEmpty())
         return QJsonObject();
-    m_writeSessions[key].created.remove(quint32(id));
+    for (auto it = m_writeSessions.begin(); it != m_writeSessions.end(); ++it)
+        it.value().created.remove(quint32(id));
     unmark({ quint32(id) }, {});
     ChangeEntry &e = addChange(QString("„%1“ gelöscht").arg(name));
     e.undoable = false;

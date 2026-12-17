@@ -73,5 +73,12 @@
  "„{1}“ gelöscht": "«{1}» eliminado",
  "„{1}“ umbenannt in „{2}“": "«{1}» renombrado a «{2}»",
  "✓ Alles übernehmen": "✓ Aceptar todo",
- "vor KI-Änderung": "antes de cambio de IA"
+ "vor KI-Änderung": "antes de cambio de IA",
+ "\"allowEditHuman\" (true/false) fehlt": "Falta \"allowEditHuman\" (true/false)",
+ "Wurde danach geändert – nicht zurückgesetzt: {1}": "Modificado después – no restablecido: {1}",
+ "Die Sicherung dieser Sitzung gibt es nicht mehr": "La copia de seguridad de esta sesión ya no existe",
+ "Kopie „{1}“ von „{2}“ angelegt": "Copia «{1}» de «{2}» creada",
+ "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "La copia de seguridad ya no existe – solo deshacer una a una",
+ "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "La IA también puede cambiar escenas y canciones existentes (hechas por personas)",
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Si no, la IA solo cambia lo que ella misma creó (🤖) y trabaja con una copia «… (KI)» de tus escenas y canciones."
 }

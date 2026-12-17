@@ -427,7 +427,12 @@ zabezpieczone tak:
 - Przy każdej zmianie AI u góry pojawia się komunikat. ☰ › Dostęp i PIN-y › **Zmiany wprowadzone przez AI** pokazuje każdą zmianę
   (najnowsze najpierw) z **↺ cofnij**; **⟲ Cofnij sesję** wczytuje projekt z kopii (po potwierdzeniu – późniejsze zmiany ludzi też
   przepadną). Cofanie nigdy nie usuwa tego, co człowiek przyjął lub zmienił.
-- AI może usuwać tylko to, co sama utworzyła w tej samej sesji.
+- **Istniejące rzeczy są chronione:** AI zmienia, przemianowuje, przenosi lub usuwa tylko to, co utworzyła AI (🤖). Przy twoich
+  scenach i pieśniach tworzy kopię „… (KI)” i zmienia ją. Przełącznik **„AI może też zmieniać istniejące (utworzone przez ludzi)
+  sceny i pieśni”** (domyślnie wyłączony) pozwala na to bezpośrednio – najwyżej 20 rzeczy na sesję. Istniejących rzeczy nigdy nie
+  usuwa. „Potwierdzenie” samej AI się nie liczy.
+- **↺ cofnij** nie przywraca niczego, co zmieniono później (ty lub późniejsza zmiana AI) – w dzienniku jest wtedy „Zmienione później
+  – nie przywrócono”. Jeśli kopia zapasowa sesji została w międzyczasie usunięta, można cofać już tylko pojedynczo.
 
 ## Częste pytania
 

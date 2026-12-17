@@ -429,7 +429,12 @@ se aplican al momento, con estas garantías:
 - Cada cambio de la IA muestra un aviso arriba. ☰ › Acceso y PIN › **Cambios de la IA** lista cada cambio (el más reciente primero)
   con **↺ deshacer**; **⟲ Deshacer sesión** carga el proyecto desde la copia (tras confirmar; también se pierden los cambios
   posteriores de personas). Deshacer nunca borra lo que una persona aceptó o modificó.
-- La IA solo puede borrar lo que creó ella misma en la misma sesión.
+- **Lo existente queda protegido:** la IA solo cambia, renombra, mueve o borra lo que creó una IA (🤖). Con tus escenas y
+  canciones crea una copia «… (KI)» y cambia esa. El interruptor **«La IA también puede cambiar escenas y canciones existentes
+  (hechas por personas)»** (desactivado por defecto) lo permite directamente – como máximo 20 cosas por sesión. Nunca borra lo
+  existente. Una «confirmación» de la propia IA no cuenta.
+- **↺ deshacer** no restablece nada que se haya cambiado después (por ti o por un cambio posterior de la IA) – el registro dice
+  entonces «Modificado después – no restablecido». Si la copia de seguridad de una sesión ya se borró, solo se puede deshacer uno a uno.
 
 ## Preguntas frecuentes
 

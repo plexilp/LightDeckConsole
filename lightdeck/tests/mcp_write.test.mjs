@@ -88,9 +88,9 @@ const initialize = async (name = 'm2-test') => {
   const r = await mcp(req('initialize', { protocolVersion: '2025-06-18', capabilities: {}, clientInfo: { name, version: '1' } }), { key });
   return r.headers.get('mcp-session-id');
 };
-const call = async (name, args = {}) => {
-  const r = await mcp(req('tools/call', { name, arguments: args }), H());
-  assert.strictEqual(r.status, 200);
+const call = async (name, args = {}, h = H()) => {
+  const r = await mcp(req('tools/call', { name, arguments: args }), h);
+  assert.ok(r.status === 200 || r.json?.error, 'HTTP ' + r.status);
   if (r.json.error) return { isError: true, rpcError: r.json.error, text: r.json.error.message };
   const res = r.json.result;
   return { isError: res.isError, text: res.content[0].text, data: res.structuredContent };
@@ -333,26 +333,120 @@ await step('M2: create_group/create_palette – Duplikate mit Hinweis abgelehnt,
   await fails('create_palette', { name: 'ki warmweiß', type: 'Dimmer', intensity: 50 }, /already exists/);
 });
 
-await step('M2: rename/move nur für KI-Angelegtes (sonst confirm), delete_function nur Eigenes dieser Sitzung', async () => {
-  await fails('rename_function', { name: 'Blau warm', newName: 'Blau kalt' }, /not created by the AI/);
-  await data('rename_function', { name: 'Blau warm', newName: 'Blau kalt', confirm: true });
-  await data('rename_function', { name: 'Blau kalt', newName: 'Blau warm', confirm: true });
+await step('M2: rename/move nur für KI-Angelegtes (confirm vom Modell zählt nicht), delete_function nur KI-Angelegtes', async () => {
+  await fails('rename_function', { name: 'Blau warm', newName: 'Blau kalt' }, /made by a person/);
+  await fails('rename_function', { name: 'Blau warm', newName: 'Blau kalt', confirm: true }, /made by a person/);
   await data('rename_function', { name: 'KI Spot', newName: 'KI Spot Mitte' });
   await fails('rename_function', { name: 'Lied: KI Lied', newName: 'X' }, /update_song/);
-  await fails('move_to_folder', { name: 'Blau warm', folder: 'X' }, /not created by the AI/);
+  await fails('move_to_folder', { name: 'Blau warm', folder: 'X', confirm: true }, /made by a person/);
   const mv = await data('move_to_folder', { name: 'KI Spot Mitte', folder: 'Szenen/KI-Test' });
   assert.strictEqual(mv.moved.length, 1);
   await fails('delete_function', { name: 'Blau warm' }, /only the user can delete|Only the user/i);
   await fails('delete_function', { name: 'KI Lied › Strophe' }, /update_song/);
-  // andere Sitzung: darf nichts aus der ersten löschen
+  // andere Sitzung: Menschen-Angelegtes bleibt tabu
   const first = session;
   session = await initialize('m2-zweite');
-  await fails('delete_function', { name: 'KI Spot Mitte' }, /not created by you in this session/);
+  await fails('delete_function', { name: 'Blau warm' }, /Only the user/i);
   session = first;
   const del = await data('delete_function', { name: 'KI Spot Mitte' });
   assert.ok(!(await fnByName('KI Spot Mitte')));
   const log = await api('mcp.changes.get');
   assert.strictEqual(log.entries.find((e) => e.id === del.change).undoable, false);
+});
+
+await step('Sicherheit: Schreiben nur mit einer von initialize vergebenen Sitzung (Lesen geht ohne)', async () => {
+  const none = await call('create_scene', { name: 'KI Ohne', groups: [{ group: 'Links', color: '#ffffff' }] }, { key, headers: { 'MCP-Protocol-Version': '2025-06-18' } });
+  assert.ok(none.rpcError && /initialize/.test(none.text), JSON.stringify(none));
+  const raw = await mcp(req('tools/call', { name: 'create_scene', arguments: { name: 'KI Erfunden', groups: [{ group: 'Links', color: '#ffffff' }] } }),
+    { key, headers: { 'Mcp-Session-Id': 'abc123selbstausgedacht', 'MCP-Protocol-Version': '2025-06-18' } });
+  assert.strictEqual(raw.status, 404, 'unbekannte Sitzung → 404 (Client beginnt neu)');
+  assert.match(raw.json.error.message, /initialize/);
+  assert.ok(!(await fnByName('KI Ohne')) && !(await fnByName('KI Erfunden')));
+  const rd = await call('list_groups', {}, { key, headers: { 'MCP-Protocol-Version': '2025-06-18' } });
+  assert.ok(!rd.isError, 'Lesen ohne Sitzung: ' + rd.text);
+});
+
+await step('Sicherheit: von Menschen angelegte Szene/Lied nur als Kopie „(KI)“, Einstellung erlaubt es, höchstens 20 je Sitzung', async () => {
+  const blau = await valuesOf(10);
+  await fails('update_scene', { name: 'Blau warm', groups: [{ group: 'Links', color: '#ff0000' }] }, /made by a person.*copy: true/s);
+  await fails('update_scene', { name: 'Blau warm', groups: [{ group: 'Links', color: '#ff0000' }], confirm: true }, /made by a person/);
+  const c = await data('update_scene', { name: 'Blau warm', copy: true, groups: [{ group: 'Links', color: '#ff0000', intensity: 100 }] });
+  assert.strictEqual(c.changed.name, 'Blau warm (KI)');
+  assert.strictEqual(c.changed.copyOf, 'Blau warm');
+  assert.deepStrictEqual(await valuesOf(10), blau, 'Original unverändert');
+  const copyVals = await valuesOf(c.changed.id);
+  assert.ok(copyVals.includes('0:0=255') && copyVals.includes('2:1=64'), 'Kopie: Links rot, Rest wie das Original: ' + copyVals);
+  assert.strictEqual((await api('function.list')).find((f) => f.id === c.changed.id).path, 'Szenen/Gottesdienst', 'Ordner wie das Original');
+  let marks = (await api('project.extra.get', { key: 'aiCreated' })).value;
+  assert.ok(marks.functions[String(c.changed.id)], 'Kopie 🤖');
+  // Lied eines Menschen (KI-Lied übernommen) → nur Kopie
+  const s = await data('create_song', { title: 'Menschen Lied', base: 'Blau warm', parts: [{ kind: 'verse', name: 'Strophe' }, { kind: 'chorus', name: 'Refrain', energy: 2 }] });
+  await api('mcp.marks.accept', { songs: [s.created.song] });
+  const before = (await api('project.extra.get', { key: 'songs' })).value.find((x) => x.id === s.created.song);
+  await fails('update_song', { id: s.created.song, parts: [{ name: 'Refrain', energy: 4 }] }, /made by a person.*copy: true/s);
+  await fails('update_song', { id: s.created.song, removeParts: ['Strophe'] }, /made by a person/);
+  const sc = await data('update_song', { id: s.created.song, copy: true, parts: [{ name: 'Refrain', energy: 4 }] });
+  assert.strictEqual(sc.changed.title, 'Menschen Lied (KI)');
+  const songs = (await api('project.extra.get', { key: 'songs' })).value;
+  assert.deepStrictEqual(songs.find((x) => x.id === s.created.song), before, 'Original-Lied unverändert');
+  const cp = songs.find((x) => x.id === sc.changed.song);
+  assert.deepStrictEqual(cp.parts.map((p) => [p.name, p.changes.energy]), [['Strophe', undefined], ['Refrain', 4]]);
+  assert.ok(cp.parts.every((p) => p.scene === null || !before.parts.some((q) => q.scene === p.scene)), 'eigene Teil-Szenen');
+  assert.ok(cp.parts.find((p) => p.name === 'Refrain').scene !== null);
+  assert.ok(await fnByName('Lied: Menschen Lied (KI)'));
+  marks = (await api('project.extra.get', { key: 'aiCreated' })).value;
+  assert.ok(marks.songs[sc.changed.song], 'Kopie 🤖');
+  // Einstellung „KI darf vorhandene ändern“: dann geht es direkt, höchstens 20 verschiedene je Sitzung
+  await api('mcp.settings.set', { allowEditHuman: true });
+  assert.strictEqual((await api('mcp.settings.get')).allowEditHuman, true);
+  await data('update_song', { id: s.created.song, parts: [{ name: 'Refrain', energy: 3 }] });
+  await data('rename_function', { name: 'Blau warm', newName: 'Blau kalt' });
+  await data('rename_function', { name: 'Blau kalt', newName: 'Blau warm' });
+  for (let i = 0; i < 19; i++) await api('scene.create', { name: 'Hand ' + i, values: [{ fixture: 0, channel: 0, value: i }] });
+  for (let i = 0; i < 18; i++) await data('rename_function', { name: 'Hand ' + i, newName: 'Hand ' + i + 'x' });
+  await fails('rename_function', { name: 'Hand 18', newName: 'Hand 18x' }, /max 20/);
+  await api('mcp.settings.set', { allowEditHuman: false });
+  for (let i = 0; i < 19; i++) await api('function.delete', { id: (await fnByName('Hand ' + i + (i < 18 ? 'x' : ''))).id });
+});
+
+await step('Sicherheit: Rückgängig überschreibt keine spätere Handänderung („wurde danach geändert“)', async () => {
+  const k = await data('create_scene', { name: 'KI Undo-Probe', groups: [{ group: 'Alle RGB', color: '#00ff00', intensity: 50 }] });
+  const u = await data('update_scene', { id: k.created.id, groups: [{ group: 'Links', color: '#0000ff' }] });
+  const r = await data('rename_function', { id: k.created.id, newName: 'KI Undo-Probe 2' });
+  await api('scene.values.set', { id: k.created.id, values: [{ fixture: 3, channel: 3, value: 99 }] });   // Mensch
+  await api('function.rename', { id: k.created.id, name: 'Von Hand' });
+  const hand = await valuesOf(k.created.id);
+  const a = await api('mcp.changes.undo', { id: u.change });
+  assert.match(a.note, /Wurde danach geändert – nicht zurückgesetzt: Von Hand/);
+  assert.deepStrictEqual(await valuesOf(k.created.id), hand, 'Handänderung bleibt');
+  const b = await api('mcp.changes.undo', { id: r.change });
+  assert.match(b.note, /danach geändert/);
+  assert.ok(await fnByName('Von Hand'));
+  await api('function.delete', { id: k.created.id });
+});
+
+await step('Sicherheit: Grenzen (Teile je Lied über mehrere Änderungen, innere Listen, Sitzungs-Sicherung eindeutig)', async () => {
+  const s = await data('create_song', { title: 'KI Viele Teile', parts: Array.from({ length: 28 }, (_, i) => ({ kind: 'verse', name: 'T' + i })) });
+  await data('update_song', { id: s.created.song, parts: [{ name: 'T28', kind: 'verse' }, { name: 'T29', kind: 'verse' }] });
+  await fails('update_song', { id: s.created.song, parts: [{ name: 'T30', kind: 'verse' }] }, /at most 30 parts/);
+  await fails('create_song', { title: 'KI Zu viele Energien', parts: [{ kind: 'verse', groupEnergy: Array.from({ length: 17 }, () => ({ group: 'Links', energy: 1 })) }] }, /groupEnergy.*at most 16/);
+  await fails('create_effect', { kind: 'matrix', name: 'KI Farben', group: 'Alle RGB', algorithm: 'Fill', colors: Array(6).fill('#ff0000') }, /colors.*at most 5/);
+  await fails('create_scene', { name: 'KI Ausnahmen', groups: [{ group: 'Links', color: '#ffffff' }], fixtures: Array(65).fill({ fixture: 'PAR 1', color: '#ff0000' }) }, /fixtures.*at most 64/);
+  await fails('update_scene', { name: 'KI Warm', clearFixtures: Array(65).fill('PAR 1') }, /clearFixtures.*at most 64/);
+  // zwei Sitzungen in derselben Sekunde: zwei verschiedene Sicherungen
+  const first = session;
+  const s1 = await initialize('m2-a'), s2 = await initialize('m2-b');
+  session = s1; const n1 = (await kiBackups()).length;
+  const [x, y] = await Promise.all([call('create_palette', { name: 'KI P1', type: 'Dimmer', intensity: 11 }, H()),
+    (session = s2, call('create_palette', { name: 'KI P2', type: 'Dimmer', intensity: 12 }, H()))]);
+  assert.ok(!x.isError && !y.isError, x.text + y.text);
+  const sess = (await api('mcp.changes.get')).sessions;
+  const b1 = sess.find((z) => z.session === s1).backup, b2 = sess.find((z) => z.session === s2).backup;
+  assert.notStrictEqual(b1, b2);
+  assert.match(b1, /^ki-\d{8}-\d{6}-\d{3}(-\d+)?\.json$/);
+  assert.ok(sess.find((z) => z.session === s1).backupExists);
+  assert.strictEqual((await kiBackups()).length, n1 + 2);
+  session = first;
 });
 
 await step('M2: Markierung – Änderung durch einen Menschen und „✓ übernehmen“ entfernen sie; Rückgängig lässt Übernommenes stehen', async () => {

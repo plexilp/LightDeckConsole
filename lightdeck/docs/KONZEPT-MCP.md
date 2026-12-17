@@ -110,8 +110,12 @@ Zusätzlich prüft der Server: Werte an Gruppen, deren Lampen den Kanal nicht ha
   „✓ übernehmen“, Hinweis auf allen Geräten. Beschreibung: `MCP.md`. Tests: `mcp_write.test.mjs`, Browser-Schritt, SDK-Gegenprobe
   mit Schreib-Aufruf.
   Abweichungen/Grenzen: Protokoll nur im Speicher (nach einem Neustart weg – die Sicherungen bleiben); vom Server angelegte Namen
-  sind deutsch („Lied: …“); Gelöschtes (`delete_function`) kommt nur über die Sitzung zurück; Rückgängig einer Szenen-Änderung
-  überschreibt spätere Handänderungen an derselben Szene.
+  sind deutsch („Lied: …“); Gelöschtes (`delete_function`) kommt nur über die Sitzung zurück.
+- **Nachbesserung nach Sicherheitsprüfung (2026-12-17):** die KI ändert nur KI-Angelegtes; Szenen/Lieder von Menschen nur als Kopie
+  „(KI)“ (`copy: true`) oder mit der Admin-Einstellung „KI darf auch vorhandene … ändern“ (Standard aus, höchstens 20 je Sitzung),
+  `confirm` des Modells zählt nicht mehr; Schreiben nur in von `initialize` vergebenen Sitzungen; eindeutige Sicherungsnamen, vom
+  Protokoll benutzte Sicherungen bleiben beim Aufräumen; Rückgängig überspringt danach Geändertes; Begrenzung erst nach dem
+  Schlüssel (vorher nur Fehlversuche); Obergrenzen für angelegte Objekte, Teile je Lied, innere Listen, Rechenzeit des JS-Kerns.
 - M3 offen (Ansehen: 2D-Bild, Text-Beschreibung, 3D über offenen Browser, Licht zum Ansehen mit Schalter).
 
 ## Entscheidungen des Users (2026-12-17)

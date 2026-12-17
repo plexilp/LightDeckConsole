@@ -73,5 +73,12 @@
  "„{1}“ gelöscht": "“{1}” deleted",
  "„{1}“ umbenannt in „{2}“": "“{1}” renamed to “{2}”",
  "✓ Alles übernehmen": "✓ Accept all",
- "vor KI-Änderung": "before AI change"
+ "vor KI-Änderung": "before AI change",
+ "\"allowEditHuman\" (true/false) fehlt": "\"allowEditHuman\" (true/false) missing",
+ "Wurde danach geändert – nicht zurückgesetzt: {1}": "Changed afterwards – not reset: {1}",
+ "Die Sicherung dieser Sitzung gibt es nicht mehr": "The backup of this session no longer exists",
+ "Kopie „{1}“ von „{2}“ angelegt": "Copy “{1}” of “{2}” created",
+ "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "Backup no longer available – undo single changes only",
+ "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "AI may also change existing (human-made) scenes and songs",
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "Otherwise the AI only changes what it created itself (🤖) and works on a copy “… (KI)” of your scenes and songs."
 }

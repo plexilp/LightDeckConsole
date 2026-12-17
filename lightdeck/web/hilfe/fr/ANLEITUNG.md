@@ -416,7 +416,12 @@ palettes. Les modifications s’appliquent tout de suite – avec ces garanties 
 - Chaque modification de l’IA affiche un avis en haut. ☰ › Accès & PIN › **Modifications par l’IA** liste chaque modification
   (la plus récente d’abord) avec **↺ annuler** ; **⟲ Annuler la session** recharge le projet depuis la sauvegarde (après confirmation –
   les modifications faites ensuite par des personnes sont aussi perdues). Annuler ne supprime jamais ce qu’une personne a accepté ou modifié.
-- L’IA ne peut supprimer que ce qu’elle a créé elle-même dans la même session.
+- **L’existant reste protégé :** l’IA ne modifie, renomme, déplace ou supprime que ce qu’une IA a créé (🤖). Pour tes scènes et
+  chants, elle crée une copie « … (KI) » et modifie celle-ci. L’interrupteur **« L’IA peut aussi modifier les scènes et chants
+  existants (créés par des personnes) »** (désactivé par défaut) le permet directement – 20 éléments au plus par session. Elle ne
+  supprime jamais l’existant. Une « confirmation » de l’IA elle-même ne compte pas.
+- **↺ annuler** ne rétablit rien de ce qui a été modifié ensuite (par toi ou une modification IA ultérieure) – le journal indique
+  alors « Modifié ensuite – non rétabli ». Si la sauvegarde d’une session a été supprimée entre-temps, seule l’annulation une à une reste possible.
 
 ## Questions fréquentes
 

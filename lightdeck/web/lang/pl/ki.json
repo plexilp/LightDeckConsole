@@ -73,5 +73,12 @@
  "„{1}“ gelöscht": "Usunięto „{1}”",
  "„{1}“ umbenannt in „{2}“": "Zmieniono nazwę „{1}” na „{2}”",
  "✓ Alles übernehmen": "✓ Przyjmij wszystko",
- "vor KI-Änderung": "przed zmianą AI"
+ "vor KI-Änderung": "przed zmianą AI",
+ "\"allowEditHuman\" (true/false) fehlt": "Brak \"allowEditHuman\" (true/false)",
+ "Wurde danach geändert – nicht zurückgesetzt: {1}": "Zmienione później – nie przywrócono: {1}",
+ "Die Sicherung dieser Sitzung gibt es nicht mehr": "Kopia zapasowa tej sesji już nie istnieje",
+ "Kopie „{1}“ von „{2}“ angelegt": "Utworzono kopię „{1}” z „{2}”",
+ "Sicherung nicht mehr vorhanden – nur einzeln zurücknehmen": "Kopii zapasowej już nie ma – cofaj tylko pojedynczo",
+ "KI darf auch vorhandene (von Menschen angelegte) Szenen und Lieder ändern": "AI może też zmieniać istniejące (utworzone przez ludzi) sceny i pieśni",
+ "Sonst ändert die KI nur, was sie selbst angelegt hat (🤖), und arbeitet bei deinen Szenen und Liedern an einer Kopie „… (KI)“.": "W przeciwnym razie AI zmienia tylko to, co sama utworzyła (🤖), a przy twoich scenach i pieśniach pracuje na kopii „… (KI)”."
 }

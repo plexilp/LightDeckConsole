@@ -118,6 +118,8 @@ public:
     void notify(const QString &topic, const QString &event, const QJsonValue &data) const { broadcast(topic, event, data); }
     /** LightDeck Console (MCP): Sicherung wie „Jetzt sichern“ mit eigener Art (Dateiname <prefix>-<Zeit>.json); leer = Fehler */
     QString createBackup(const QString &prefix) { return writeBackupFile(prefix, false); }
+    /** LightDeck Console (MCP): gibt es die Sicherung noch? */
+    bool backupExists(const QString &name) const;
     /** Eintrag im Protokoll für Admins (system.log) */
     void addLog(const QString &user, const QString &role, const QString &ip, const QString &action,
                 const QString &detail, const QString &error = QString());

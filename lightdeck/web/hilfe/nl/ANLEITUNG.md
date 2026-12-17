@@ -426,7 +426,12 @@ meteen – zo beveiligd:
 - Bij elke AI-wijziging verschijnt bovenaan een melding. ☰ › Toegang & PIN’s › **Wijzigingen door de AI** toont elke wijziging
   (nieuwste eerst) met **↺ terugdraaien**; **⟲ Sessie terugdraaien** laadt het project uit de back-up (na bevestiging – ook latere
   wijzigingen van mensen gaan verloren). Terugdraaien verwijdert nooit wat een mens heeft overgenomen of gewijzigd.
-- De AI mag alleen verwijderen wat hij in dezelfde sessie zelf heeft aangemaakt.
+- **Bestaand werk blijft beschermd:** de AI wijzigt, hernoemt, verplaatst of verwijdert alleen wat een AI heeft aangemaakt (🤖).
+  Bij jouw scènes en liederen maakt hij een kopie “… (KI)” en wijzigt die. De schakelaar **“AI mag ook bestaande (door mensen
+  gemaakte) scènes en liederen wijzigen”** (standaard uit) staat het direct toe – maximaal 20 dingen per sessie. Bestaande dingen
+  verwijdert hij nooit. Een “bevestiging” door de AI zelf telt niet.
+- **↺ ongedaan maken** zet niets terug wat daarna (door jou of een latere AI-wijziging) is gewijzigd – in het logboek staat dan
+  “Daarna gewijzigd – niet teruggezet”. Is de back-up van een sessie intussen verwijderd, dan kan alleen nog per wijziging worden teruggedraaid.
 
 ## Veelgestelde vragen
 
