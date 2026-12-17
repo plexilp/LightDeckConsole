@@ -114,6 +114,10 @@ public:
     /** interner Aufruf einer Methode mit gegebener Rolle (für MCP): gleiche Logik und Rechteprüfung wie über den WebSocket */
     QJsonValue callInternal(Role role, const QString &user, const QString &method, const QJsonObject &params,
                             QString &errCode, QString &errMsg);
+    /** LightDeck Console (MCP): Ereignis an alle Clients mit diesem Thema (z. B. "project", "mcp.change") */
+    void notify(const QString &topic, const QString &event, const QJsonValue &data) const { broadcast(topic, event, data); }
+    /** LightDeck Console (MCP): Sicherung wie „Jetzt sichern“ mit eigener Art (Dateiname <prefix>-<Zeit>.json); leer = Fehler */
+    QString createBackup(const QString &prefix) { return writeBackupFile(prefix, false); }
     /** Eintrag im Protokoll für Admins (system.log) */
     void addLog(const QString &user, const QString &role, const QString &ip, const QString &action,
                 const QString &detail, const QString &error = QString());

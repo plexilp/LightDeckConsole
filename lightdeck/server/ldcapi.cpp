@@ -482,6 +482,9 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
         if (startAsync(conn, id, method, params))
             return;
         result = dispatch(it.value(), method, params, errCode, errMsg);
+        // LightDeck Console: ein Mensch ändert eine Funktion – deren Markierung „von KI“ entfällt (ldcmcp_changes.cpp)
+        if (errCode.isEmpty() && m_mcp)
+            m_mcp->humanEdited(method, params);
         if (logged(method) && method != "auth.login")
             m_log.add(it.value().user, roleName(it.value().role), it.value().remoteAddr, method, detail, errMsg);
         // Abo: sofort den aktuellen Stand der Universes schicken
@@ -534,7 +537,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "system.backups.list", Admin }, { "system.backups.get", Admin }, { "system.backups.create", Admin }, { "system.backups.settings", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin },
-        { "mcp.settings.get", Admin }, { "mcp.settings.set", Admin }, { "mcp.key.create", Admin }, { "mcp.key.revoke", Admin }, { "mcp.changes.get", Admin },
+        { "mcp.settings.get", Admin }, { "mcp.settings.set", Admin }, { "mcp.key.create", Admin }, { "mcp.key.revoke", Admin }, { "mcp.changes.get", Admin }, { "mcp.changes.undo", Admin }, { "mcp.session.revert", Admin }, { "mcp.marks.accept", Technician },
         { "subscribe", Guest }, { "unsubscribe", Guest },
         { "function.list", Guest }, { "function.get", Guest }, { "function.usage", Guest }, { "chgroup.list", Guest }, { "chgroup.create", Technician }, { "chgroup.update", Technician }, { "chgroup.delete", Technician },
         { "function.start", Operator }, { "function.stop", Operator }, { "function.toggle", Operator },
@@ -573,7 +576,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 QStringList LdcApi::methodNames() const
 {
     return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "system.backups.list", "system.backups.get", "system.backups.create", "system.backups.settings", "auth.whoami", "auth.login", "auth.logout",
-                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "mcp.settings.get", "mcp.settings.set", "mcp.key.create", "mcp.key.revoke", "mcp.changes.get", "subscribe", "unsubscribe",
+                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "mcp.settings.get", "mcp.settings.set", "mcp.key.create", "mcp.key.revoke", "mcp.changes.get", "mcp.changes.undo", "mcp.session.revert", "mcp.marks.accept", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.usage", "chgroup.list", "chgroup.create", "chgroup.update", "chgroup.delete", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify", "fixture.replace", "fixture.replace.undo",
@@ -610,7 +613,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);

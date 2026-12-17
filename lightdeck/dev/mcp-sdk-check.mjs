@@ -1,7 +1,8 @@
 // Gegenprobe der MCP-Schnittstelle mit dem offiziellen SDK-Client (@modelcontextprotocol/sdk, StreamableHTTPClientTransport).
 // Das SDK ist keine Abhängigkeit des Projekts: es wird bei Bedarf in einen eigenen Ordner außerhalb des Repos geladen.
 //   LDC_MCP_KEY=ldc_… node lightdeck/dev/mcp-sdk-check.mjs [http://127.0.0.1:9999/mcp]
-//   ohne LDC_MCP_KEY: meldet sich mit LDC_ADMIN_PASSWORD an, schaltet MCP ein, erzeugt einen Schlüssel und widerruft ihn am Ende.
+//   ohne LDC_MCP_KEY: meldet sich mit LDC_ADMIN_PASSWORD an, schaltet MCP ein (Rolle „vorbereiten“), erzeugt einen Schlüssel,
+//   probiert ein Schreib-Werkzeug (create_scene, danach über das Protokoll zurückgenommen) und widerruft den Schlüssel am Ende.
 // Neue Datei für LightDeck Console (Apache-2.0).
 import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync } from 'node:fs';
@@ -20,7 +21,7 @@ const { Client } = await sdk('client/index.js');
 const { StreamableHTTPClientTransport } = await sdk('client/streamableHttp.js');
 
 // Schlüssel besorgen (über API v2 als Admin), wenn keiner angegeben ist
-let key = process.env.LDC_MCP_KEY, cleanup = null;
+let key = process.env.LDC_MCP_KEY, cleanup = null, apiCall = null;
 if (!key) {
   const base = new URL(URL_MCP);
   const login = await fetch(new URL('/api/v2/login', base), { method: 'POST', headers: { 'Content-Type': 'application/json' },
@@ -37,9 +38,10 @@ if (!key) {
     ws.send(JSON.stringify({ id, method, params }));
   });
   const before = await call('mcp.settings.get');
-  await call('mcp.settings.set', { enabled: true });
+  await call('mcp.settings.set', { enabled: true, role: 'prepare' });
   key = (await call('mcp.key.create')).key;
-  cleanup = async () => { await call('mcp.key.revoke'); await call('mcp.settings.set', { enabled: before.enabled }); ws.close(); };
+  apiCall = call;
+  cleanup = async () => { await call('mcp.key.revoke'); await call('mcp.settings.set', { enabled: before.enabled, role: before.role }); ws.close(); };
 }
 
 const client = new Client({ name: 'ldc-sdk-check', version: '1.0.0' });
@@ -63,6 +65,21 @@ try {
     const r = await client.callTool({ name: 'get_scene', arguments: { id: scene.id } });
     console.log(r.isError ? '✘' : '✔', 'get_scene', scene.name, JSON.stringify(r.structuredContent?.groups ?? r.content[0].text).slice(0, 200));
     ok = ok && !r.isError;
+  }
+  // Schreib-Werkzeug (nur mit Rolle „vorbereiten“): Szene je Gruppe anlegen, im Protokoll wieder zurücknehmen
+  if (apiCall && tools.some((t) => t.name === 'create_scene')) {
+    const groups = (await client.callTool({ name: 'list_groups', arguments: {} })).structuredContent.groups || [];
+    const fixtures = (await client.callTool({ name: 'list_fixtures', arguments: {} })).structuredContent.fixtures || [];
+    const args = { name: 'SDK-Probe ' + Date.now().toString(36), folder: 'Test' };
+    if (groups[0]) args.groups = [{ group: groups[0].name, color: '#ffa040', intensity: 60 }];
+    else if (fixtures[0]) args.fixtures = [{ fixture: fixtures[0].id, intensity: 60 }];
+    if (args.groups || args.fixtures) {
+      const r = await client.callTool({ name: 'create_scene', arguments: args });
+      const c = r.structuredContent;
+      console.log(r.isError ? '✘' : '✔', 'create_scene', r.isError ? r.content[0].text : `${c.created.name} (id ${c.created.id}), Warnungen: ${c.warnings.length}, Protokoll-Eintrag ${c.change}`);
+      ok = ok && !r.isError;
+      if (!r.isError) { const u = await apiCall('mcp.changes.undo', { id: c.change }); console.log('✔ zurückgenommen:', u.summary); }
+    } else console.log('– keine Lampen im Projekt, Schreib-Werkzeug übersprungen');
   }
   const { resources } = await client.listResources();
   const { prompts } = await client.listPrompts();

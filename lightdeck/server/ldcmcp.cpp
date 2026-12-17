@@ -30,6 +30,8 @@
 #include "ldcmcp.h"
 #include "ldcapi.h"
 #include "ldcauth.h"
+#include "ldcprojectdata.h"
+#include "doc.h"
 #include "qlcconfig.h"
 #include "qhttpserver/qhttprequest.h"
 #include "qhttpserver/qhttpresponse.h"
@@ -43,11 +45,16 @@ static const QStringList kProtocols = { "2025-11-25", "2025-06-18", "2025-03-26"
 
 QJsonObject LdcMcp::ChangeEntry::json() const
 {
-    QJsonArray fns;
-    for (quint32 id : functions)
-        fns.append(qint64(id));
-    return QJsonObject{ { "time", time.toUTC().toString(Qt::ISODate) }, { "session", session }, { "client", client },
-                        { "tool", tool }, { "summary", summary }, { "functions", fns }, { "backup", backup } };
+    auto ids = [](const QList<quint32> &l) {
+        QJsonArray a;
+        for (quint32 id : l)
+            a.append(qint64(id));
+        return a;
+    };
+    return QJsonObject{ { "id", id }, { "time", time.toUTC().toString(Qt::ISODate) }, { "session", session }, { "client", client },
+                        { "tool", tool }, { "summary", summary }, { "functions", ids(functions) }, { "created", ids(created) },
+                        { "songs", QJsonArray::fromStringList(songs) }, { "backup", backup }, { "undoable", undoable && !undone },
+                        { "undone", undone }, { "note", note } };
 }
 
 LdcMcp::LdcMcp(Doc *doc, LdcApi *api, QObject *parent)
@@ -58,6 +65,8 @@ LdcMcp::LdcMcp(Doc *doc, LdcApi *api, QObject *parent)
 {
     load();
     registerTools();
+    registerWriteTools();
+    connect(m_doc, SIGNAL(functionRemoved(quint32)), this, SLOT(slotFunctionRemoved(quint32)));
 }
 
 QString LdcMcp::defaultFilePath()
@@ -205,7 +214,39 @@ QJsonValue LdcMcp::dispatchApi(const QString &method, const QJsonObject &params,
         QJsonArray out;
         for (int i = m_changes.size() - 1; i >= 0; i--)
             out.append(m_changes.at(i).json());
-        return QJsonObject{ { "entries", out } };
+        QJsonArray sessions;
+        for (auto it = m_writeSessions.constBegin(); it != m_writeSessions.constEnd(); ++it)
+            sessions.append(QJsonObject{ { "session", it.key() }, { "client", it.value().client }, { "backup", it.value().backup },
+                                         { "started", it.value().started.toUTC().toString(Qt::ISODate) }, { "reverted", it.value().reverted } });
+        return QJsonObject{ { "entries", out }, { "sessions", sessions } };
+    }
+    if (method == "mcp.changes.undo")
+        return undoEntry(params.value("id").toInt(-1), errCode, errMsg);
+    if (method == "mcp.session.revert")
+        return revertSession(params.value("session").toString().left(128), errCode, errMsg);
+    if (method == "mcp.marks.accept")
+    {
+        // „✓ übernehmen“: Markierung „von KI“ entfernen (Funktionen und/oder Lieder, all = alles)
+        QList<quint32> fns;
+        QStringList songs;
+        const QJsonObject marks = LdcProjectData::forDoc(m_doc)->value("aiCreated").toObject();
+        if (params.value("all").toBool())
+        {
+            for (const QString &k : marks.value("functions").toObject().keys())
+                fns.append(k.toUInt());
+            songs = marks.value("songs").toObject().keys();
+        }
+        for (const QJsonValue &v : params.value("functions").toArray())
+            fns.append(quint32(v.toInteger(-1)));
+        for (const QJsonValue &v : params.value("songs").toArray())
+            songs.append(v.toString().left(64));
+        if (fns.isEmpty() && songs.isEmpty())
+        {
+            errCode = "invalid"; errMsg = "\"functions\", \"songs\" oder \"all\" angeben";
+            return QJsonValue();
+        }
+        unmark(fns, songs);
+        return QJsonObject{ { "accepted", qint64(fns.size() + songs.size()) } };
     }
     errCode = "unknown";
     errMsg = "Unbekannte Methode: " + method;
@@ -472,7 +513,7 @@ QJsonObject LdcMcp::handleRpc(const QJsonObject &msg, const QString &sessionId, 
                 continue;
             QJsonObject o{ { "name", t.name }, { "description", t.description }, { "inputSchema", t.inputSchema },
                            { "annotations", QJsonObject{ { "title", t.title }, { "readOnlyHint", t.readOnly },
-                                                         { "destructiveHint", false }, { "idempotentHint", t.readOnly },
+                                                         { "destructiveHint", t.destructive }, { "idempotentHint", t.idempotent },
                                                          { "openWorldHint", false } } } };
             if (modern)
                 o.insert("title", t.title);
@@ -492,7 +533,11 @@ QJsonObject LdcMcp::handleRpc(const QJsonObject &msg, const QString &sessionId, 
             return rpcError(id, -32602, "\"arguments\" must be an object");
         QElapsedTimer timer;
         timer.start();
+        m_curSession = sessionId.isEmpty() ? QStringLiteral("-") : sessionId;
+        m_curClient = client;
+        m_curTool = name;
         const QJsonObject result = callTool(name, params.value("arguments").toObject(), protocolIn, client);
+        m_curSession.clear();
         const bool failed = result.value("isError").toBool();
         const QString err = failed ? result.value("content").toArray().at(0).toObject().value("text").toString().left(160) : QString();
         m_api->addLog("KI: " + client, "mcp", remoteAddr, "mcp." + name, QString("%1 ms").arg(timer.elapsed()), err);
@@ -603,7 +648,7 @@ QJsonObject LdcMcp::callTool(const QString &name, const QJsonObject &args, const
 }
 
 void LdcMcp::addTool(const QString &name, const QString &title, const QString &description, const QJsonObject &schema,
-                     std::function<QJsonObject(const QJsonObject &, QString &)> run, Role role)
+                     std::function<QJsonObject(const QJsonObject &, QString &)> run, Role role, bool destructive, bool idempotent)
 {
     Tool t;
     t.name = name;
@@ -612,6 +657,8 @@ void LdcMcp::addTool(const QString &name, const QString &title, const QString &d
     t.inputSchema = schema;
     t.role = role;
     t.readOnly = role == Role::Read;
+    t.destructive = destructive;
+    t.idempotent = t.readOnly || idempotent;
     t.run = std::move(run);
     m_tools.append(t);
 }

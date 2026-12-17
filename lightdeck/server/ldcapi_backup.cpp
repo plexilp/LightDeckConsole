@@ -45,8 +45,9 @@
 static const QRegularExpression backupNameRx("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._()-]{0,59}$");
 static const QRegularExpression backupDefRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\.qxf$");
 
-// ---- automatische Sicherung: Dateien „auto-<Zeit>.json“ bzw. „manuell-<Zeit>.json“ im Ordner lightdeck-sicherungen
-static const QRegularExpression backupFileRx("^(auto|manuell)-\\d{8}-\\d{6}\\.json$");
+// ---- automatische Sicherung: Dateien „auto-<Zeit>.json“ bzw. „manuell-<Zeit>.json“ im Ordner lightdeck-sicherungen,
+// LightDeck Console (MCP): „ki-<Zeit>.json“ = Sicherung vor der ersten Änderung einer KI-Sitzung (ldcmcp_changes.cpp)
+static const QRegularExpression backupFileRx("^(auto|manuell|ki)-\\d{8}-\\d{6}\\.json$");
 
 QString LdcApi::backupsDir() const
 {

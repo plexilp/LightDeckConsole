@@ -29,8 +29,10 @@
 #include <QJsonObject>
 #include <QJsonValue>
 #include <QStringList>
+#include <QJSValue>
 
 class Doc;
+class QJSEngine;
 class LdcApi;
 class Fixture;
 class QHttpRequest;
@@ -46,6 +48,10 @@ class QHttpResponse;
  * - Rolle „read“ (nur lesen) oder „prepare“ (vorbereiten, ab Stufe M2). Werkzeuge tragen ihre nötige Rolle.
  * - Werkzeuge rufen intern die API v2 (LdcApi::callInternal) und rechnen DMX-Werte in verständliche Werte um.
  * - Einstellungen für die Oberfläche (nur Admin) über API v2: mcp.settings.get/set, mcp.key.create/revoke (dispatchApi).
+ * - Stufe M2 (Rolle „prepare“): Werkzeuge zum Anlegen (ldcmcp_write.cpp) mit Techniker-Rechten über die API v2; Lieder, Szenen und
+ *   Planer rechnen mit dem gemeinsamen JS-Kern der Oberfläche (web/js/core/…js über QJSEngine, ldcmcp_core.cpp).
+ *   Vor der ersten Änderung einer Sitzung eine Sicherung, jede Änderung im Protokoll mit Rückgängig, Markierung „von KI“
+ *   (project.extra "aiCreated") – ldcmcp_changes.cpp.
  */
 class LdcMcp : public QObject
 {
@@ -57,24 +63,37 @@ public:
     static QString defaultFilePath();
     /** Pfad /mcp bearbeiten; false = nicht zuständig */
     bool handleHttp(QHttpRequest *req, QHttpResponse *resp);
-    /** API-v2-Methoden mcp.* (Rechte prüft LdcApi: nur Admin) */
+    /** API-v2-Methoden mcp.* (Rechte prüft LdcApi) */
     QJsonValue dispatchApi(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    /** ein Mensch hat über die API v2 eine Funktion geändert: deren Markierung „von KI“ entfällt (ldcmcp_changes.cpp) */
+    void humanEdited(const QString &method, const QJsonObject &params);
 
     /** Rollen des MCP-Schlüssels */
     enum class Role { Read = 0, Prepare = 1 };
 
-    /** Eintrag im Änderungsprotokoll (ab Stufe M2: jede Änderung durch die KI, mit Rückgängig) */
+    /** Eintrag im Änderungsprotokoll: jede Änderung durch die KI, mit Rückgängig (ldcmcp_changes.cpp) */
     struct ChangeEntry
     {
+        int id = 0;
         QDateTime time;
         QString session;       ///< MCP-Sitzung (Mcp-Session-Id)
         QString client;        ///< Name des Programms (clientInfo.name)
         QString tool;
-        QString summary;       ///< Kurzbeschreibung
+        QString summary;       ///< Kurzbeschreibung (deutsch, Vorlage mit Namen – die Oberfläche übersetzt per tServer)
         QList<quint32> functions;   ///< angelegte/geänderte Funktionen
+        QList<quint32> created;     ///< davon neu angelegt
+        QStringList songs;     ///< angelegte/geänderte Lieder (IDs in project.extra "songs")
         QString backup;        ///< Sicherung vor der ersten Änderung der Sitzung
+        QJsonObject undo;      ///< Stand vorher (zum Zurücknehmen), nur im Speicher
+        bool undoable = true;
+        bool undone = false;
+        QString note;          ///< z. B. warum etwas beim Zurücknehmen bleiben musste
         QJsonObject json() const;
     };
+
+private slots:
+    /** gelöschte Funktion: Markierung „von KI“ entfernen (sonst bekäme eine neue Funktion mit derselben Nummer sie) */
+    void slotFunctionRemoved(quint32 id);
 
 private:
     struct Tool
@@ -83,12 +102,24 @@ private:
         QJsonObject inputSchema;
         Role role = Role::Read;
         bool readOnly = true;
+        bool destructive = false;
+        bool idempotent = true;
         std::function<QJsonObject(const QJsonObject &args, QString &error)> run;
     };
     struct Session
     {
         QString client, clientVersion, protocol;
         QDateTime created, lastSeen;
+    };
+    /** Schreib-Zustand einer MCP-Sitzung (bleibt, auch wenn die Sitzung selbst verworfen wird) */
+    struct WriteSession
+    {
+        QString client;
+        QString backup;            ///< Sicherung vor der ersten Änderung („vor KI-Änderung …“)
+        QDateTime started;
+        QSet<quint32> created;     ///< in dieser Sitzung angelegte Funktionen (nur diese darf delete_function löschen)
+        int changes = 0;           ///< Änderungen in dieser Sitzung (Obergrenze gegen Fluten des Projekts)
+        bool reverted = false;
     };
     struct Rate
     {
@@ -116,7 +147,9 @@ private:
     // Werkzeuge
     void registerTools();
     void addTool(const QString &name, const QString &title, const QString &description, const QJsonObject &schema,
-                 std::function<QJsonObject(const QJsonObject &, QString &)> run, Role role = Role::Read);
+                 std::function<QJsonObject(const QJsonObject &, QString &)> run, Role role = Role::Read,
+                 bool destructive = false, bool idempotent = false);
+    void registerWriteTools();   ///< Stufe M2 (ldcmcp_write.cpp)
     QJsonValue api(const QString &method, const QJsonObject &params = QJsonObject()) const;
     QJsonObject toolOverview(const QJsonObject &args, QString &error);
     QJsonObject toolListFixtures(const QJsonObject &args, QString &error);
@@ -133,6 +166,57 @@ private:
     QJsonObject toolListLayouts(const QJsonObject &args, QString &error);
     QJsonObject toolLiveOutput(const QJsonObject &args, QString &error);
     QJsonObject toolFind(const QJsonObject &args, QString &error);
+
+    // Werkzeuge zum Anlegen (Stufe M2, ldcmcp_write.cpp)
+    QJsonObject toolCreateScene(const QJsonObject &args, QString &error);
+    QJsonObject toolUpdateScene(const QJsonObject &args, QString &error);
+    QJsonObject toolCreateSong(const QJsonObject &args, QString &error);
+    QJsonObject toolUpdateSong(const QJsonObject &args, QString &error);
+    QJsonObject toolCreateEffect(const QJsonObject &args, QString &error);
+    QJsonObject toolCreateCuelist(const QJsonObject &args, QString &error);
+    QJsonObject toolPlanService(const QJsonObject &args, QString &error);
+    QJsonObject toolCreateGroup(const QJsonObject &args, QString &error);
+    QJsonObject toolCreatePalette(const QJsonObject &args, QString &error);
+    QJsonObject toolRenameFunction(const QJsonObject &args, QString &error);
+    QJsonObject toolMoveToFolder(const QJsonObject &args, QString &error);
+    QJsonObject toolDeleteFunction(const QJsonObject &args, QString &error);
+    // Hilfen zum Anlegen
+    /** API v2 mit Techniker-Rechten (Rolle „vorbereiten“); Fehlertext in error */
+    QJsonValue apiWrite(const QString &method, const QJsonObject &params, QString &error);
+    /** Gruppe per Name/ID (genau, sonst eindeutiger Teil des Namens) */
+    qint64 resolveGroup(const QJsonValue &v, QString &error) const;
+    /** Lampe per Name/ID */
+    qint64 resolveFixture(const QJsonValue &v, QString &error) const;
+    /** Werte-Angaben (groups/fixtures mit color, intensity …) in Ziele für scenecore.applySceneSpec umsetzen */
+    QJsonArray sceneTargets(const QJsonObject &args, QList<quint32> &usedGroups, QStringList &warnings, QString &error);
+    /** Werte einer Szene anwenden (neu oder vorhanden) über den gemeinsamen Kern; Ergebnis { values, warnings } */
+    QJsonObject computeScene(const QJsonArray &current, const QJsonArray &targets, QString &error);
+    /** ein Lied in QLC+ abbilden (songcore.materializeSteps), song wird fortgeschrieben; changed = Lied-Eintrag geändert */
+    bool materializeSong(QJsonObject &song, bool &changed, QString &error);
+    QString uniqueFunctionName(const QString &want) const;
+    /** Text für die Antwort: wo man es in LightDeck sieht */
+    static QString whereToSee(const QString &type);
+
+    // gemeinsamer JS-Kern (ldcmcp_core.cpp)
+    bool loadCore(QString &error);
+    QJSValue jsFromJson(const QJsonValue &v);
+    QJsonValue jsToJson(const QJSValue &v);
+    /** Funktion eines Kern-Moduls aufrufen; Argumente/Ergebnis als JSON */
+    QJsonValue coreCall(const QString &module, const QString &fn, const QJsonArray &args, QString &error);
+    /** Daten für die Umrechnung: { fixtures (fixture.list), groups (group.list), sim: { QLC-ID: { channels, wheelCaps } } } */
+    QJsonObject coreEnvData() const;
+    QJsonObject simFixture(const Fixture *fx) const;
+
+    // Sicherung, Protokoll, Rückgängig, Markierung (ldcmcp_changes.cpp)
+    /** vor der ersten Änderung einer Sitzung sichern; false = Sicherung fehlgeschlagen (dann nichts ändern) */
+    bool ensureBackup(QString &error);
+    ChangeEntry &addChange(const QString &summary);
+    void markCreated(const QList<quint32> &functions, const QStringList &songs, int entry);
+    void unmark(const QList<quint32> &functions, const QStringList &songs);
+    bool isAiCreated(quint32 function) const;
+    QJsonObject undoEntry(int id, QString &errCode, QString &errMsg);
+    QJsonObject revertSession(const QString &session, QString &errCode, QString &errMsg);
+    void notifyChange(const ChangeEntry &e, const QString &what);
 
     // Hilfen zum Umrechnen
     QJsonObject fixtureCaps(const Fixture *fx) const;
@@ -162,7 +246,12 @@ private:
     QList<Tool> m_tools;
     QHash<QString, Session> m_sessions;
     QHash<QString, Rate> m_rates;
-    QList<ChangeEntry> m_changes;   ///< Stufe M2: Änderungsprotokoll (in M1 leer)
+    QList<ChangeEntry> m_changes;   ///< Änderungsprotokoll (nur im Speicher, höchstens LDC_MCP_MAX_CHANGES)
+    int m_nextChange = 1;
+    QHash<QString, WriteSession> m_writeSessions;
+    QString m_curSession, m_curClient, m_curTool;   ///< Sitzung/Programm/Werkzeug des gerade laufenden Aufrufs
+    QJSEngine *m_js = nullptr;
+    QHash<QString, QJSValue> m_modules;  ///< geladene Kern-Module (songcore, scenecore, plancore)
 };
 
 #endif // LDCMCP_H

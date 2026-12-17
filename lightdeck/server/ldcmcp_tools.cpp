@@ -125,6 +125,9 @@ static QString chanRole(const QLCChannel *ch)
     return "other";
 }
 
+/** für ldcmcp_core.cpp (Lampen für den gemeinsamen JS-Kern) */
+QString ldcMcpChanRole(const QLCChannel *ch) { return chanRole(ch); }
+
 /** Kanal → Kopf (1…n) bei Lampen mit mehreren Köpfen, sonst 0 */
 static QHash<quint32, int> headOf(const Fixture *fx)
 {
@@ -660,9 +663,23 @@ QString LdcMcp::guideText() const
         "Colours as hex (#ff8800) without brightness, intensity in % (0-100), white/amber/UV in %, pan/tilt in degrees, "
         "times in seconds. Room: x = metres from the centre line (+ = right as seen from the audience), "
         "z = metres from the front wall (stage/altar) towards the audience, y = height.\n\n"
-        "## This connection\n"
-        "Read-only (stage M1): you can look at everything but not change it yet. Present suggestions as clear lists "
-        "the user can build in Einrichten (Szenen, Lieder, Ablauf). Never ask for or reveal keys or passwords.\n");
+        "## This connection\n")
+        + (m_role == Role::Prepare
+           ? QStringLiteral(
+               "Role \"prepare\": you can create and change scenes, songs, effects, cue lists, service plans, groups and palettes. "
+               "Changes apply immediately; LightDeck makes a backup before your first change, logs every change and the user can undo "
+               "each one (or the whole session) and sees a robot mark on everything you created until they accept it. Still:\n"
+               "- Always call find / list_* first and reuse what exists; create only what is missing. Never create near-duplicates.\n"
+               "- Set values per group (colour, intensity, white/amber/UV, palette, pan/tilt, program); fixtures only as exceptions.\n"
+               "- Songs: one base scene + parts that only hold the changes (energy steps, colours per group, channels, effects).\n"
+               "- Read the warnings in each result (e.g. UV on fixtures without UV) and fix the request instead of ignoring them.\n"
+               "- Tell the user in simple German what you created and where to see it (each result has a hint).\n"
+               "- You cannot add/remove/readdress fixtures, change access, network, updates or open projects - ask the user.\n"
+               "- You may only delete what you created in this session (delete_function).\n")
+           : QStringLiteral(
+               "Read-only: you can look at everything but not change it. Present suggestions as clear lists "
+               "the user can build in Einrichten (Szenen, Lieder, Ablauf).\n"))
+        + QStringLiteral("Never ask for or reveal keys or passwords.\n");
 }
 
 QJsonObject LdcMcp::toolOverview(const QJsonObject &args, QString &error)
