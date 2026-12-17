@@ -195,6 +195,7 @@ private:
     void insertFixtureDefs(QByteArray &xml, const QList<Fixture *> &fixtures, int &count) const;   ///< eigene Gerätetypen als <LightDeckFixtureDefs> anhängen
     QJsonValue exportSubset(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< project.export.subset (Lied-Export)
     QJsonValue mergeUploadedDef(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< hochgeladene .qxf: neu anlegen oder fehlende Modi ergänzen
+    QString d4ToQxf(const QString &d4, QString &error) const;   ///< Avolites .d4 → .qxf-XML (leer = Fehler)
     QHash<QString, QString> m_defUndo;   ///< „Hersteller\nModell“ → XML vor der letzten Änderung (library.definition.undo)
     struct ReplaceUndo
     {

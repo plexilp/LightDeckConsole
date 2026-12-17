@@ -164,6 +164,8 @@ liste des appareils ouvre le type d’un projecteur.
   ignorés ; même nom avec d’autres canaux reçoit le suffixe « (téléversé) »). Pour un appareil standard non modifiable,
   un appareil personnel « … (modes personnels) » est créé.
 - **⬇ Exporter les miens** télécharge tous les types personnels en ZIP, **⬇ Exporter** sur un type unique un .qxf – pour QLC+ ou un autre LightDeck.
+- Les fichiers **Avolites (.d4)** passent par la même fenêtre : LightDeck les convertit (vérifiez ensuite rapidement canaux et modes). S’il manque
+  un projecteur : l’[Open Fixture Library](https://open-fixture-library.org) les a presque tous – choisir « Download » › « QLC+ (.qxf) » et importer le fichier ici.
 
 ### Scènes
 

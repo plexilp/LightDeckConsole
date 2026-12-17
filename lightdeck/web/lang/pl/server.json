@@ -254,9 +254,11 @@
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "„systemcommand” jest zablokowane – skrypty nie mogą tu uruchamiać programów",
  "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "„{1}”: godziny pracy: {2} – zbliża się konserwacja (co {3} h).",
  "Nichts zum Exportieren ausgewählt": "Nie wybrano nic do eksportu",
+ "Avolites-Datei nicht lesbar: {1}": "Nie można odczytać pliku Avolites: {1}",
  "Das Eingangs-Protokoll sehen nur Techniker und Admins": "Dziennik wejść widzą tylko technicy i administratorzy",
  "Die Funktion des Notfall-Looks {1} gibt es nicht mehr": "Funkcja looku awaryjnego {1} już nie istnieje",
  "Höchstens {1} Notfall-Looks": "Najwyżej {1} looki awaryjne",
+ "Keine Avolites-Gerätedatei (.d4) oder zu groß": "To nie plik oprawy Avolites (.d4) lub jest za duży",
  "Name zu lang (höchstens 40 Zeichen)": "Nazwa za długa (najwyżej 40 znaków)",
  "Notfall-Look {1} ist nicht eingerichtet": "Look awaryjny {1} nie jest ustawiony"
 }

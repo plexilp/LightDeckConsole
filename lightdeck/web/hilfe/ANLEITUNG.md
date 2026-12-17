@@ -162,6 +162,8 @@ Geräteliste öffnet den Typ einer Lampe.
   übersprungen; gleicher Name mit anderen Kanälen bekommt den Zusatz „(hochgeladen)“). Bei einem Standard-Gerät, das man nicht ändern kann,
   entsteht ein eigenes Gerät „… (eigene Modi)“.
 - **⬇ Eigene exportieren** lädt alle eigenen Typen als ZIP, **⬇ Exportieren** beim einzelnen Typ eine .qxf – für QLC+ oder ein anderes LightDeck.
+- **Avolites (.d4)** gehen im selben Fenster: LightDeck wandelt sie um (danach Kanäle und Modi kurz prüfen). Fehlt eine Lampe ganz: In der
+  [Open Fixture Library](https://open-fixture-library.org) gibt es fast jede – dort „Download“ › „QLC+ (.qxf)“ und die Datei hier hochladen.
 
 ### Szenen
 

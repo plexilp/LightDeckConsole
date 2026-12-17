@@ -2386,6 +2386,25 @@ await step('Eingangs-Protokoll (input.log.*): nur für Abonnenten ab Techniker, 
   }
 });
 
+await step('Avolites-Gerätedatei (.d4) hochladen: umgewandelt und wie .qxf übernommen, zweites Mal „same“, kaputte Datei abgewiesen', async () => {
+  const { readFileSync } = await import('node:fs');
+  const d4 = readFileSync(new URL('./fixtures/LightDeck-Test-Spot.d4', import.meta.url), 'utf8');
+  try {
+    const r = (await a.call('library.definition.merge', { d4 })).result;
+    assert.deepStrictEqual([r.status, r.manufacturer, r.model], ['created', 'LightDeck Test', 'D4 Test Spot']);
+    const m = (await a.call('library.modes', { manufacturer: 'LightDeck Test', model: 'D4 Test Spot' })).result;
+    assert.deepStrictEqual(m.modes.map((x) => [x.name, x.channels]).sort(), [['7 Kanal', 7], ['Basis', 3]], 'Modi mit 16-Bit-Pan');
+    const def = (await a.call('library.definition.get', { manufacturer: 'LightDeck Test', model: 'D4 Test Spot' })).result;
+    assert.match(def.xml, /Moving Head/, 'Art erkannt');
+    assert.match(def.xml, /Colour Wheel/);
+    assert.strictEqual((await a.call('library.definition.merge', { d4 })).result.status, 'same', 'nochmal: nichts zu tun');
+    assert.strictEqual((await a.call('library.definition.merge', { d4: '<Fixture Name="x"></Fixture>' })).error.code, 'invalid', 'ohne Hersteller');
+    assert.strictEqual((await a.call('library.definition.merge', { d4: 'kein xml' })).error.code, 'invalid');
+  } finally {
+    await a.call('library.definition.delete', { manufacturer: 'LightDeck Test', model: 'D4 Test Spot' });
+  }
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;

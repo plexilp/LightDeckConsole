@@ -162,6 +162,8 @@ apparatenlijst opent het type van een armatuur.
   overgeslagen; dezelfde naam met andere kanalen krijgt de toevoeging “(geüpload)”). Bij een standaardapparaat dat je niet kunt wijzigen,
   ontstaat een eigen apparaat “… (eigen modi)”.
 - **⬇ Eigen exporteren** downloadt alle eigen typen als ZIP, **⬇ Exporteren** bij een afzonderlijk type een .qxf – voor QLC+ of een ander LightDeck.
+- **Avolites (.d4)**-bestanden gaan in hetzelfde venster: LightDeck zet ze om (controleer daarna even kanalen en modi). Ontbreekt een armatuur
+  helemaal: de [Open Fixture Library](https://open-fixture-library.org) heeft er bijna elke – kies daar ‘Download’ › ‘QLC+ (.qxf)’ en upload het bestand hier.
 
 ### Scènes
 

@@ -254,9 +254,11 @@
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "« systemcommand » est bloqué – les scripts ne peuvent pas lancer de programmes ici",
  "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "« {1} » : {2} heures de fonctionnement – maintenance à prévoir (toutes les {3} h).",
  "Nichts zum Exportieren ausgewählt": "Rien de sélectionné à exporter",
+ "Avolites-Datei nicht lesbar: {1}": "Fichier Avolites illisible : {1}",
  "Das Eingangs-Protokoll sehen nur Techniker und Admins": "Seuls les techniciens et les admins voient le journal des entrées",
  "Die Funktion des Notfall-Looks {1} gibt es nicht mehr": "La fonction du look d’urgence {1} n’existe plus",
  "Höchstens {1} Notfall-Looks": "{1} looks d’urgence au maximum",
+ "Keine Avolites-Gerätedatei (.d4) oder zu groß": "Pas un fichier de projecteur Avolites (.d4) ou trop grand",
  "Name zu lang (höchstens 40 Zeichen)": "Nom trop long (40 caractères au maximum)",
  "Notfall-Look {1} ist nicht eingerichtet": "Le look d’urgence {1} n’est pas configuré"
 }

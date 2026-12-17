@@ -237,8 +237,8 @@ export function mountDeviceTypes(ctx, opts = {}) {
       <label class="chk inline"><input type="checkbox" data-used> ${t('nur in der Show')}</label>
       <button type="button" data-newdef>${t('＋ Neues Gerät')}</button>
       <span class="dtio"><button type="button" data-expall title="${t('Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)')}">${t('⬇ Eigene exportieren')}</button>
-      <button type="button" data-impdef title="${t('Eigenen Lampentyp aus QLC+ (.qxf) oder ein ZIP hochladen – Datei hineinziehen oder auswählen')}">${t('⬆ Lampentyp hochladen')}</button></span>
-      <input type="file" data-impfile accept=".qxf,.zip,application/zip,application/xml" multiple hidden></div>
+      <button type="button" data-impdef title="${t('Eigenen Lampentyp aus QLC+ (.qxf), Avolites (.d4) oder ein ZIP hochladen – Datei hineinziehen oder auswählen')}">${t('⬆ Lampentyp hochladen')}</button></span>
+      <input type="file" data-impfile accept=".qxf,.d4,.zip,application/zip,application/xml" multiple hidden></div>
     <p class="muted small">${t('Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.\n      Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.')}</p>
     <div class="dtwrap"><ul class="dtlist" data-list aria-label="${t('Gerätetypen')}"></ul><section class="dtdetail" data-detail aria-live="polite"></section></div>`;
   let items = [], usage = new Map(), cur = null, model = null, dirty = false, lastUndo = new Set(), seq = 0;
@@ -484,14 +484,18 @@ export function mountDeviceTypes(ctx, opts = {}) {
     for (const f of fileList) {
       const buf = await f.arrayBuffer();
       if (/\.zip$/i.test(f.name) || (buf.byteLength > 2 && new Uint8Array(buf, 0, 2).join() === '80,75')) {
-        for (const z of await readZip(buf)) if (/\.qxf$/i.test(z.name)) defs.push({ name: z.name, xml: new TextDecoder().decode(z.data) });
-      } else defs.push({ name: f.name, xml: new TextDecoder().decode(buf) });
+        for (const z of await readZip(buf)) {
+          if (/\.qxf$/i.test(z.name)) defs.push({ name: z.name, xml: new TextDecoder().decode(z.data) });
+          else if (/\.d4$/i.test(z.name)) defs.push({ name: z.name, d4: new TextDecoder().decode(z.data) });
+        }
+      } else if (/\.d4$/i.test(f.name)) defs.push({ name: f.name, d4: new TextDecoder().decode(buf) });   // Avolites: der Server wandelt um
+      else defs.push({ name: f.name, xml: new TextDecoder().decode(buf) });
     }
     // Server: neu anlegen oder fehlende Modi ergänzen (library.definition.merge)
     const added = [], merged = [], skipped = [], bad = [];
     for (const d of defs) {
       try {
-        const r = await api.call('library.definition.merge', { xml: d.xml });
+        const r = await api.call('library.definition.merge', d.d4 !== undefined ? { d4: d.d4 } : { xml: d.xml });
         const nm = `${r.manufacturer} ${r.model}`;
         if (r.status === 'created') added.push(nm);
         else if (r.status === 'same') skipped.push(nm);
@@ -515,9 +519,11 @@ export function mountDeviceTypes(ctx, opts = {}) {
   imp.id = 'dlgImpDef'; imp.className = 'impdef';
   imp.innerHTML = `<h2>${t('⬆ Lampentyp hochladen')}</h2>
     <p class="muted small">${t('Eigene Lampentypen aus QLC+ (<b>.qxf</b>, z. B. mit dem „Fixture Editor“ von QLC+ erstellt) oder ein ZIP mit mehreren .qxf\n      (z. B. aus „⬇ Eigene exportieren“). Sie stehen danach hier unter Gerätetypen und beim Hinzufügen von Lampen zur Auswahl.')}</p>
+    <p class="muted small">${t('Auch Avolites-Dateien (<b>.d4</b>) gehen – sie werden umgewandelt; bitte danach Kanäle und Modi kurz prüfen.')}</p>
+    <p class="small oflhint">${t('Lampe nicht dabei? In der {link} gibt es fast jede Lampe: dort suchen, „Download“ › „QLC+ (.qxf)“ wählen und die Datei hier hineinziehen.', { link: '<a href="https://open-fixture-library.org" target="_blank" rel="noopener">Open Fixture Library ↗</a>' })}</p>
     <div class="dropzone" data-drop tabindex="0" role="button" aria-label="${t('Datei hierher ziehen oder antippen zum Auswählen')}">
       <b>${t('Datei hierher ziehen')}</b><span class="muted small">${t('oder')}</span><button type="button" class="primary" data-pick-file>${t('📂 Datei auswählen …')}</button>
-      <span class="muted small">${t('.qxf oder .zip – mehrere auf einmal gehen auch')}</span></div>
+      <span class="muted small">${t('.qxf, .d4 oder .zip – mehrere auf einmal gehen auch')}</span></div>
     <ul class="impres" data-res hidden></ul>
     <div class="row end"><button type="button" data-close-imp>${t('Schließen')}</button></div>`;
   document.body.append(imp);
@@ -536,7 +542,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
       + merged.map((n) => `<li class="ok">＋ ${esc(n)}</li>`).join('')
       + skipped.map((n) => `<li class="warn">${t('• {name} – gibt es schon mit denselben Modi, nichts zu tun', { name: esc(n) })}</li>`).join('')
       + bad.map((n) => `<li class="bad">${t('✕ {name} – keine lesbare Lampen-Datei', { name: esc(n) })}</li>`).join('')
-      || `<li class="muted">${t('Keine .qxf-Datei gefunden.')}</li>`;
+      || `<li class="muted">${t('Keine .qxf- oder .d4-Datei gefunden.')}</li>`;
     ul.hidden = false;
   }
   imp.addEventListener('click', (e) => {

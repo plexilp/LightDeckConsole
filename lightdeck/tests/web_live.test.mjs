@@ -2633,6 +2633,15 @@ await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kop
     document.querySelector('#dlgImpDef [data-drop]').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
   }, one.text);
   await page.waitForFunction(() => /gibt es schon/.test(document.querySelector('#dlgImpDef [data-res]')?.textContent || ''), { timeout: T(8000), polling: 200 });
+  // Avolites (.d4): wird auf dem Server umgewandelt; Hinweis auf die Open Fixture Library im Fenster
+  assert.ok(await page.$('#dlgImpDef a[href="https://open-fixture-library.org"]'), 'Link zur Open Fixture Library');
+  const d4 = fs.readFileSync(new URL('./fixtures/LightDeck-Test-Spot.d4', import.meta.url), 'utf8');
+  await page.evaluate((text) => {
+    const dt = new DataTransfer(); dt.items.add(new File([text], 'LightDeck-Test-Spot.d4', { type: 'application/xml' }));
+    document.querySelector('#dlgImpDef [data-drop]').dispatchEvent(new DragEvent('drop', { dataTransfer: dt, bubbles: true, cancelable: true }));
+  }, d4);
+  await page.waitForFunction(() => /D4 Test Spot – übernommen/.test(document.querySelector('#dlgImpDef [data-res]')?.textContent || ''), { timeout: T(8000), polling: 200 });
+  await page.evaluate(() => window.ldc.api.call('library.definition.delete', { manufacturer: 'LightDeck Test', model: 'D4 Test Spot' }));
   await clickNow('#dlgImpDef [data-close-imp]');
   await page.waitForFunction(() => !document.querySelector('#dlgImpDef').open, { timeout: T(3000) });
   await page.evaluate(() => window.ldc.api.call('library.definition.delete', { manufacturer: 'Generic', model: 'RGBW Testkopie' }));

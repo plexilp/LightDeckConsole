@@ -29,6 +29,7 @@
 #include <QJsonObject>
 #include <QTemporaryFile>
 #include "ldcapi.h"
+#include "avolitesd4parser.h"
 #include "doc.h"
 #include "fixture.h"
 #include "qlcfixturedef.h"
@@ -365,10 +366,74 @@ QString LdcApi::installImportCopy(const QString &importXml, const QString &manuf
  * – Standard-Gerät (nicht änderbar): die Datei als eigenes Gerät „<Modell> (eigene Modi)“ anlegen.
  * Antwort: { status: created|merged|same|copy, model, added: [Modi], same: [Modi], renamed: {alt: neu} }
  */
+QString LdcApi::d4ToQxf(const QString &d4, QString &error) const
+{
+    if (!d4.contains("<Fixture") || d4.size() > 1024 * 1024)
+    {
+        error = QStringLiteral("Keine Avolites-Gerätedatei (.d4) oder zu groß");
+        return QString();
+    }
+    QTemporaryFile in(QDir::tempPath() + "/ldc-d4-XXXXXX.d4");
+    QTemporaryFile out(QDir::tempPath() + "/ldc-d4-XXXXXX.qxf");
+    if (!in.open() || !out.open())
+    {
+        error = QStringLiteral("Zwischenspeichern fehlgeschlagen");
+        return QString();
+    }
+    in.write(d4.toUtf8());
+    in.close();
+    out.close();
+    QLCFixtureDef def;
+    AvolitesD4Parser parser;
+    if (!parser.loadXML(in.fileName(), &def) || def.manufacturer().isEmpty() || def.model().isEmpty())
+    {
+        error = QStringLiteral("Avolites-Datei nicht lesbar: %1").arg(parser.lastError());
+        return QString();
+    }
+    // Art: der Einleser von QLC+ erkennt Moving Heads nur bei Pan und Tilt mit je 16 Bit (Upstream-Kandidat) – mit Pan und Tilt ist es
+    // auf jeden Fall ein bewegter Kopf (oder Scanner)
+    bool pan = false, tilt = false;
+    for (const QLCChannel *ch : def.channels())
+    {
+        pan = pan || ch->group() == QLCChannel::Pan;
+        tilt = tilt || ch->group() == QLCChannel::Tilt;
+    }
+    if (pan && tilt && def.type() != QLCFixtureDef::MovingHead && def.type() != QLCFixtureDef::Scanner)
+        def.setType(QLCFixtureDef::MovingHead);
+    if (def.modes().isEmpty())
+    {
+        // Datei ohne <Mode>: alle Kanäle in einem Modus (wie der Fixture Editor von QLC+ es anbietet)
+        QLCFixtureMode *mode = new QLCFixtureMode(&def);
+        mode->setName(QStringLiteral("Standard"));
+        for (QLCChannel *ch : def.channels())
+            mode->insertChannel(ch, mode->channels().size());
+        def.addMode(mode);
+    }
+    if (def.saveXML(out.fileName()) != QFile::NoError)
+    {
+        error = QStringLiteral("Umwandeln fehlgeschlagen");
+        return QString();
+    }
+    QFile f(out.fileName());
+    if (!f.open(QIODevice::ReadOnly))
+    {
+        error = QStringLiteral("Umwandeln fehlgeschlagen");
+        return QString();
+    }
+    return QString::fromUtf8(f.readAll());
+}
+
 QJsonValue LdcApi::mergeUploadedDef(const QJsonObject &params, QString &errCode, QString &errMsg)
 {
     auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
-    const QString xml = params.value("xml").toString();
+    QString xml = params.value("xml").toString();
+    if (params.contains("d4"))
+    {
+        // LightDeck Console: Avolites-Gerätedatei (.d4) mit dem Einleser von QLC+ in eine .qxf umwandeln, dann wie gewohnt
+        xml = d4ToQxf(params.value("d4").toString(), errMsg);
+        if (xml.isEmpty())
+            return fail("invalid", errMsg);
+    }
     if (!xml.contains("<FixtureDefinition") || xml.size() > 1024 * 1024)
         return fail("invalid", "\"xml\" ist keine Gerätedefinition (FixtureDefinition) oder zu groß");
     QTemporaryFile tmp(QDir::tempPath() + "/ldc-up-XXXXXX.qxf");

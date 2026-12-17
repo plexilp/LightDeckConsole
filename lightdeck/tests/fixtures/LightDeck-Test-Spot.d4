@@ -1,0 +1,63 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- LightDeck Console: kleine, von Hand geschriebene Avolites-Gerätedatei (.d4) für die Tests des Imports (Apache-2.0).
+     Aufbau wie ihn der Einleser von QLC+ erwartet (engine/src/avolitesd4parser.cpp). -->
+<Fixture Name="D4 Test Spot" ShortName="D4Spot" Company="LightDeck Test">
+  <Control ID="Intensity">
+    <Attribute ID="Dimmer" Name="Dimmer" Group="I">
+      <Function Name="Dimmer" Dmx="0~255"/>
+    </Attribute>
+    <Attribute ID="Shutter" Name="Shutter" Group="I">
+      <Function Name="Closed" Dmx="0~7"/>
+      <Function Name="Open" Dmx="8~15"/>
+      <Function Name="Strobe slow to fast" Dmx="16~255"/>
+    </Attribute>
+  </Control>
+  <Control ID="PanTilt">
+    <Attribute ID="Pan" Name="Pan" Group="P">
+      <Function Name="Pan" Dmx="0~65535"/>
+    </Attribute>
+    <Attribute ID="Tilt" Name="Tilt" Group="P">
+      <Function Name="Tilt" Dmx="0~255"/>
+    </Attribute>
+  </Control>
+  <Control ID="Colour">
+    <Attribute ID="ColourWheel" Name="Colour Wheel" Group="C">
+      <Function Name="White" Dmx="0~15"/>
+      <Function Name="Red" Dmx="16~31"/>
+      <Function Name="Green" Dmx="32~47"/>
+      <Function Name="Blue" Dmx="48~63"/>
+      <Function Name="Rotation" Dmx="64~255"/>
+    </Attribute>
+  </Control>
+  <Control ID="Gobo">
+    <Attribute ID="Gobo" Name="Gobo" Group="G">
+      <Function Name="Open" Dmx="0~9"/>
+      <Function Name="Gobo 1" Dmx="10~19"/>
+      <Function Name="Gobo 2" Dmx="20~29"/>
+    </Attribute>
+  </Control>
+  <Mode Name="7 Kanal">
+    <Include>
+      <Attribute ID="Pan" ChannelOffset="0,1"/>
+      <Attribute ID="Tilt" ChannelOffset="2"/>
+      <Attribute ID="ColourWheel" ChannelOffset="3"/>
+      <Attribute ID="Gobo" ChannelOffset="4"/>
+      <Attribute ID="Shutter" ChannelOffset="5"/>
+      <Attribute ID="Dimmer" ChannelOffset="6"/>
+    </Include>
+    <Physical>
+      <Bulb Type="LED" Lumens="3000" ColourTemp="7000"/>
+      <Lens Name="Fixed" Degrees="16"/>
+      <Weight Kg="6.5"/>
+      <Size Height="0.4" Width="0.3" Depth="0.2"/>
+      <Focus Type="Head" PanMax="540" TiltMax="270"/>
+    </Physical>
+  </Mode>
+  <Mode Name="Basis">
+    <Include>
+      <Attribute ID="Dimmer" ChannelOffset="0"/>
+      <Attribute ID="Pan" ChannelOffset="1"/>
+      <Attribute ID="Tilt" ChannelOffset="2"/>
+    </Include>
+  </Mode>
+</Fixture>

@@ -162,6 +162,8 @@ liście urządzeń otwiera typ oprawy.
   pomijane; ta sama nazwa z innymi kanałami dostaje dopisek „(hochgeladen)”). Przy urządzeniu standardowym, którego nie można zmienić,
   powstaje własne urządzenie „… (eigene Modi)”.
 - **⬇ Eksportuj własne** pobiera wszystkie własne typy jako ZIP, **⬇ Eksportuj** przy pojedynczym typie plik .qxf – dla QLC+ lub innego LightDeck.
+- Pliki **Avolites (.d4)** działają w tym samym oknie: LightDeck je konwertuje (potem krótko sprawdź kanały i tryby). Gdy oprawy w ogóle brak:
+  w [Open Fixture Library](https://open-fixture-library.org) jest prawie każda – wybierz tam „Download” › „QLC+ (.qxf)” i prześlij plik tutaj.
 
 ### Sceny
 

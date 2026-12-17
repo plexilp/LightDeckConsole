@@ -95,3 +95,29 @@ Position/Farbe für den nächsten Schritt, in dem sie wieder leuchtet – so sie
 - Ableton Link: **erstmal weglassen** (Lizenz); MIDI-Clock und BPM aus dem Ton reichen vorerst.
 - Live-Regler: wirken auf **alles Laufende**.
 - Reihenfolge wie vorgeschlagen (Stufe I → IV). QR-Code zum Verbinden gibt es schon. Aussehen bleibt vorerst (vielleicht später ein Redesign).
+
+## Stand
+**Stufe I umgesetzt (2026-12-17, develop):**
+- **6 Notfall-Looks:** Server `lightdeck/server/ldcapi_emergency.cpp` (`emergency.list`/`set`/`go`, im Projekt unter `project.extra "emergency"`,
+  höchstens 4). `emergency.go` macht „Alles aus“ (Ausblendzeit `allOffFadeMs`, sonst 1,5 s) samt Freigeben, **hebt einen Blackout auf** (ein
+  Rettungs-Look soll sichtbar sein) und startet dann den Look; Ereignis `emergency.fired`. Knopf „🆘“ unter „Alles aus“ (Handy/Tablet hochkant
+  daneben, nur als Symbol), in allen Bereichen und im Kiosk; ohne eingerichtete Looks nur für Techniker sichtbar. Einstellung in
+  Einrichten › DMX & Eingänge direkt unter „Alles aus blendet aus in“ (gruppierte Funktionsauswahl). Tasten & Regler: Aktion
+  „Taste: Notfall-Look 🆘“ (gespeichert als `emergency:<1–4>`), wirkt ohne Browser. (`web/js/emergency.js`)
+- **9b Eingangs-Protokoll:** `lightdeck/server/ldcapi_inputlog.cpp` – Ringpuffer der letzten 200 Signale (immer, ohne JSON), `input.log.get`
+  (`after` = nur neuere) / `input.log.clear`; Ereignis `input.log` (gebündelt alle 120 ms) nur an Abonnenten des Themas `inputlog`, das erst ab
+  Techniker abonniert werden darf. Je Signal: Zeit, Universe/Kanal, Wert, Quelle (Plugin: Eingang bzw. Numpad, „▶ ausprobiert“), Name aus dem
+  Eingangsprofil, ausgelöste Aktionen (mit Funktion, ggf. Fehler) bzw. „nicht zugeordnet“ / „zugeordnet – hier nichts“ (Loslassen).
+  Oberfläche: aufklappbar unten in „Tasten & Regler“ (abonniert nur, solange offen), Anhalten/Weiter, Leeren.
+- **2 Auto-Gruppen/-Paletten:** `web/js/suggest.js`, Knopf „✨ Gruppen & Paletten vorschlagen“ in Gruppen und Paletten, neuer Schritt in
+  „Erste Schritte“. Gruppen je Lampentyp, „Alle RGB“, „Alle Dimmer“ (reine Dimmer), „Alle Moving Heads“, Links/Rechts/Vorne/Hinten (nur mit
+  mind. 4 im Raum platzierten Lampen; X < −0,3 m = links vom Saal aus, vorne = nahe der Stirnwand); Paletten: 8 Grundfarben, Weiß/Warmweiß/
+  Kaltweiß (mit Weiß-/Amber-Kanal, wenn vorhanden), Helligkeit 25/50/75/100 %, Positionen Mitte/Publikum/Bühne/Decke (grob, für hängende Köpfe).
+  **Farbrad-Farben werden Szenen** im Ordner „Farbrad“ – QLC+-Paletten können keine Farbrad-Stellung speichern. Vorhandenes (gleicher Name
+  oder gleicher Inhalt) ist ausgegraut; nur Angehaktes wird angelegt.
+- **8a Avolites .d4:** `library.definition.merge` nimmt `d4` statt `xml` (Einleser von QLC+, dann wie eine hochgeladene .qxf inkl. Modi-
+  Zusammenführung); Datei ohne Modus bekommt „Standard“ mit allen Kanälen; mit Pan und Tilt immer Moving Head (QLC+-Erkennung schwach,
+  Upstream-Kandidat 16). Import-Fenster unter Gerätetypen nimmt .d4 (auch im ZIP) und verweist auf die Open Fixture Library (.qxf).
+  Beispieldatei für Tests: `lightdeck/tests/fixtures/LightDeck-Test-Spot.d4` (von Hand nach dem Format des Einlesers).
+- Tests: API (`api_v2.test.mjs`: Notfall-Looks, Eingangs-Protokoll, .d4) und Browser (`web_live.test.mjs`: 🆘-Dialog, Protokoll, Vorschläge,
+  .d4 per Ziehen). Hilfe in allen 6 Sprachen.

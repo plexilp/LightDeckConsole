@@ -162,6 +162,8 @@ fixture list opens the type of a fixture.
   skipped; the same name with different channels gets the suffix “(uploaded)”). For a standard fixture that can't be changed,
   a custom fixture “… (custom modes)” is created.
 - **⬇ Export custom** downloads all custom types as a ZIP, **⬇ Export** on a single type a .qxf – for QLC+ or another LightDeck.
+- **Avolites (.d4)** files work in the same window: LightDeck converts them (check channels and modes briefly afterwards). If a fixture is missing
+  entirely: the [Open Fixture Library](https://open-fixture-library.org) has almost every one – choose “Download” › “QLC+ (.qxf)” there and upload the file here.
 
 ### Scenes
 

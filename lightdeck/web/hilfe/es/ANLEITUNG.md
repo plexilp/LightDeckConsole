@@ -164,6 +164,8 @@ lista de dispositivos abre el tipo de un foco.
   el mismo nombre con otros canales recibe el sufijo «(hochgeladen)»). En un foco estándar, que no se puede modificar,
   se crea un foco propio «… (eigene Modi)».
 - **⬇ Exportar propios** descarga todos los tipos propios como ZIP, **⬇ Exportar** en un tipo concreto descarga un .qxf, para QLC+ u otro LightDeck.
+- Los archivos de **Avolites (.d4)** van en la misma ventana: LightDeck los convierte (revisa luego brevemente canales y modos). Si falta un foco:
+  en la [Open Fixture Library](https://open-fixture-library.org) hay casi todos; elige allí «Download» › «QLC+ (.qxf)» y sube el archivo aquí.
 
 ### Escenas
 
