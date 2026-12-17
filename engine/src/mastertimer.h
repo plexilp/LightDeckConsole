@@ -113,8 +113,11 @@ public:
      * LightDeck Console: vor dem Löschen sicherstellen, dass der MasterTimer-Thread
      * $function nicht mehr benutzt: aus der Startwarteschlange nehmen und, falls sie
      * läuft, stoppen und warten, bis postRun aufgerufen und sie entfernt wurde.
+     * Eine blitzende Szene (DMX-Quelle) wird beendet und abgemeldet.
+     * Gibt false zurück, wenn der MasterTimer-Thread sie nicht rechtzeitig freigegeben
+     * hat: dann darf $function nicht gelöscht werden.
      */
-    void releaseFunction(Function* function);
+    bool releaseFunction(Function* function);
 
 signals:
     /** Tells that the list of running functions has changed */

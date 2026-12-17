@@ -26,6 +26,7 @@
 #include <QList>
 #include <QFile>
 #include <QMap>
+#include <QMutex>
 
 #include "qlcfixturedefcache.h"
 #include "qlcmodifierscache.h"
@@ -625,6 +626,10 @@ signals:
 protected:
     /** Functions */
     QMap <quint32,Function*> m_functions;
+
+    /** LightDeck Console: schützt Änderungen an m_functions, der MasterTimer-Thread liest
+     *  sie in jedem Takt über function() (ChaserRunner, ShowRunner, Scene). Nichts darunter aufrufen */
+    mutable QMutex m_functionsMutex;
 
     /** Latest assigned function ID */
     quint32 m_latestFunctionId;

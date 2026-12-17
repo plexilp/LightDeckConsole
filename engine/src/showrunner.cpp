@@ -143,8 +143,10 @@ void ShowRunner::setPause(bool enable)
 {
     for (int i = 0; i < m_runningQueue.count(); i++)
     {
-        Function *f = m_runningQueue.at(i).first;
-        f->setPause(enable);
+        // LightDeck Console: siehe m_runningQueue
+        Function *f = m_doc->function(m_runningQueue.at(i).first);
+        if (f != NULL)
+            f->setPause(enable);
     }
 }
 
@@ -157,8 +159,10 @@ void ShowRunner::stop()
 
     for (int i = 0; i < m_runningQueue.count(); i++)
     {
-        Function *f = m_runningQueue.at(i).first;
-        f->stop(functionParent());
+        // LightDeck Console: siehe m_runningQueue
+        Function *f = m_doc->function(m_runningQueue.at(i).first);
+        if (f != NULL)
+            f->stop(functionParent());
     }
 
     m_runningQueue.clear();
@@ -170,11 +174,11 @@ FunctionParent ShowRunner::functionParent() const
     return FunctionParent(FunctionParent::Function, m_show->id());
 }
 
-bool ShowRunner::isQueued(Function *function) const
+bool ShowRunner::isQueued(quint32 fid) const
 {
     for (int i = 0; i < m_runningQueue.count(); i++)
     {
-        if (m_runningQueue.at(i).first == function)
+        if (m_runningQueue.at(i).first == fid)
             return true;
     }
 
@@ -187,7 +191,7 @@ void ShowRunner::startShowFunction(ShowFunction *sf, Function *f, quint32 startT
     // overlapping items on different tracks. A Function can run only once,
     // so if it is already running for another item it just keeps running,
     // and it will be stopped when the last of its items ends
-    if (isQueued(f) == false)
+    if (isQueued(f->id()) == false)
     {
         foreach (Track *track, m_show->tracks())
         {
@@ -203,7 +207,7 @@ void ShowRunner::startShowFunction(ShowFunction *sf, Function *f, quint32 startT
         f->start(m_doc->masterTimer(), functionParent(), startTime);
     }
 
-    m_runningQueue.append(QPair<Function *, quint32>(f, sf->startTime() + sf->duration(m_doc)));
+    m_runningQueue.append(QPair<quint32, quint32>(f->id(), sf->startTime() + sf->duration(m_doc)));
 }
 
 void ShowRunner::write(MasterTimer *timer)
@@ -243,7 +247,15 @@ void ShowRunner::write(MasterTimer *timer)
     // 2- to avoid messing up with indices when an entry is removed
     for (int i = m_runningQueue.count() - 1; i >= 0; i--)
     {
-        Function *func = m_runningQueue.at(i).first;
+        // LightDeck Console: siehe m_runningQueue. Gelöscht: nur aus der Liste nehmen
+        // (Doc::deleteFunction() hat sie schon gestoppt)
+        quint32 fid = m_runningQueue.at(i).first;
+        Function *func = m_doc->function(fid);
+        if (func == NULL)
+        {
+            m_runningQueue.removeAt(i);
+            continue;
+        }
         quint32 stopTime = m_runningQueue.at(i).second;
         quint32 currTime = func->tempoType() == Function::Time ? m_elapsedTime : m_elapsedBeats;
 
@@ -253,7 +265,7 @@ void ShowRunner::write(MasterTimer *timer)
             // remove it from the running queue
             m_runningQueue.removeAt(i);
             // and stop it, unless another item still needs it running
-            if (isQueued(func) == false)
+            if (isQueued(fid) == false)
                 func->stop(functionParent());
         }
     }
@@ -394,8 +406,8 @@ void ShowRunner::adjustIntensity(qreal fraction, const Track *track)
 
         for (int i = 0; i < m_runningQueue.count(); i++)
         {
-            Function *rf = m_runningQueue.at(i).first;
-            if (f == rf)
+            // LightDeck Console: siehe m_runningQueue
+            if (f->id() == m_runningQueue.at(i).first)
                 f->adjustAttribute(fraction, sf->intensityOverrideId());
         }
     }

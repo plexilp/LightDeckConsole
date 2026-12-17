@@ -96,14 +96,16 @@ private:
      *  runner has to run, computed from m_beatFunctions */
     quint32 m_totalRunBeats;
 
-    /** List of the currently running Functions and their stop time */
-    QList < QPair<Function *, quint32> > m_runningQueue;
+    /** List of the currently running Functions (IDs) and their stop time.
+     *  LightDeck Console: IDs statt Zeigern, eine gelöschte Funktion blieb hier als
+     *  ungültiger Zeiger zurück. Sie wird in jedem Takt über Doc::function() gesucht */
+    QList < QPair<quint32, quint32> > m_runningQueue;
 
 private:
     FunctionParent functionParent() const;
 
-    /** Return true if $function is in the running queue for any item */
-    bool isQueued(Function *function) const;
+    /** Return true if the Function with ID $fid is in the running queue for any item */
+    bool isQueued(quint32 fid) const;
 
     /** Start the Function of $sf with the given $startTime offset and add it
      *  to the running queue. Does not restart an already running Function */

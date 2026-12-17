@@ -77,7 +77,8 @@ void ShowRunner_Test::stopRunner()
 {
     ShowRunner runner(m_doc, m_show->id());
     runner.m_elapsedTime = 500;
-    runner.m_runningQueue.append(QPair<Function*,quint32>(m_scene,1000));
+    // LightDeck Console: m_runningQueue hält IDs statt Zeigern
+    runner.m_runningQueue.append(QPair<quint32,quint32>(m_scene->id(),1000));
     runner.stop();
     QCOMPARE(runner.m_elapsedTime, quint32(0));
     QCOMPARE(runner.m_runningQueue.count(), 0);

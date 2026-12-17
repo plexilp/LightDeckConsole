@@ -36,7 +36,9 @@ done
 LDC_STRESS_SECONDS=$SECS node "$REPO/lightdeck/dev/stress-undo.mjs"
 rc=$?
 sleep 1
-grep -n "malloc\|corrupt\|double free\|SIGSEGV\|SIGABRT\|Program received\|free():" "$H.log" | head -20 && rc=1
+# Exit-Status von grep (nicht von head): sonst galt jeder Lauf als Fehler
+PAT="malloc\|corrupt\|double free\|SIGSEGV\|SIGABRT\|Program received\|free():"
+grep -q "$PAT" "$H.log" && { grep -n "$PAT" "$H.log" | head -20; rc=1; }
 sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
 sleep 2
 echo "Protokoll: $H.log"

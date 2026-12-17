@@ -71,6 +71,11 @@ Chaser::Chaser(Doc *doc)
 
 Chaser::~Chaser()
 {
+    // LightDeck Console: einen noch vorhandenen Runner löschen, solange dies noch ein Chaser ist.
+    // Als Kind-Objekt löschte ihn erst ~QObject, dann ruft ~ChaserRunner() über m_chaser
+    // Methoden eines schon zerstörten Chasers auf
+    delete m_runner;
+    m_runner = NULL;
 }
 
 QIcon Chaser::getIcon() const
@@ -108,7 +113,11 @@ bool Chaser::copyFrom(const Function* function)
         return false;
 
     // Copy chaser stuff
-    m_steps = chaser->m_steps;
+    {
+        // LightDeck Console: unter der Sperre der Schrittliste, der MasterTimer-Thread liest sie in write()
+        QMutexLocker stepListLocker(&m_stepListMutex);
+        m_steps = chaser->m_steps;
+    }
     m_fadeInMode = chaser->m_fadeInMode;
     m_fadeOutMode = chaser->m_fadeOutMode;
     m_holdMode = chaser->m_holdMode;

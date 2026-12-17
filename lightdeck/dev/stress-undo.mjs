@@ -1,6 +1,8 @@
 // Belastungstest: Abläufe/Sequenzen anlegen, laufen lassen, Schritte ändern, Rückgängig/Wiederholen, löschen – in einer
 // engen Schleife, während der MasterTimer die Abläufe abspielt. Sucht Wettläufe zwischen Web-API (Haupt-Thread) und
 // MasterTimer-Thread (Absturz „malloc_consolidate(): invalid chunk size“ bei project.undo).
+// Dazu: blitzende Szene löschen (VC-Knopf „Flash“ über API v1), Funktion einer laufenden Show löschen,
+// viele Szenen/Paletten anlegen und löschen, während Abläufe laufen.
 // Aufruf über lightdeck/dev/stress-undo.sh (startet den Server, optional unter gdb), direkt:
 //   LDC=http://127.0.0.1:9999 LDC_STRESS_SECONDS=600 node lightdeck/dev/stress-undo.mjs
 // Server mit offenem Zugang (ohne LDC_ADMIN_PASSWORD) starten.
@@ -42,8 +44,11 @@ const qxw = `<?xml version="1.0" encoding="UTF-8"?>
   <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic</Model><Mode>3 Channel</Mode><ID>0</ID><Name>L1</Name><Universe>0</Universe><Address>0</Address><Channels>3</Channels></Fixture>
   <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic</Model><Mode>3 Channel</Mode><ID>1</ID><Name>L2</Name><Universe>0</Universe><Address>3</Address><Channels>3</Channels></Fixture>
   ${scene(0, 'Rot', [255, 0, 0])}${scene(1, 'Gruen', [0, 255, 0])}${scene(2, 'Blau', [0, 0, 255])}${scene(3, 'Weiss', [200, 200, 200])}
+  ${scene(4, 'Blitz', [255, 255, 255])}
  </Engine>
- <VirtualConsole><Frame Caption=""/></VirtualConsole>
+ <VirtualConsole><Frame Caption="">
+  <Button Caption="Blitz" ID="10"><Function ID="4"/><Action>Flash</Action><WindowState Width="70" X="10" Y="10" Height="50" Visible="True"/></Button>
+ </Frame></VirtualConsole>
 </Workspace>
 `;
 
@@ -54,6 +59,11 @@ const randSeqSteps = () => Array.from({ length: 1 + rnd(5) }, () => ({ values: [
 const a = client(); await a.open;
 const b = client(); await b.open;   // zweite Verbindung: Abläufe weiterschalten, während a ändert
 await a.call('project.import', { xml: qxw }); await sleep(2000);
+// API v1 (VC-Knöpfe): „10|255“ drücken, „|0“ loslassen
+const v1 = new WebSocket(HTTP.replace(/^http/, 'ws') + '/qlcplusWS', { headers: { Origin: HTTP } });
+await new Promise((r, j) => { v1.on('open', r); v1.on('error', j); });
+const flash = (on) => v1.send(`10|${on ? 255 : 0}`);
+let flashes = 0, showDeletes = 0, churn = 0;
 
 const t0 = Date.now();
 let it = 0, calls = 0;
@@ -99,16 +109,57 @@ try {
       const outer = await c(a, 'chaser.create', { name: 'Aussen' + it, loop: true, steps: [{ function: ids[0], hold: 30 }, { function: rnd(4), hold: 30 }] });
       if (outer.result) { c(a, 'function.start', { id: outer.result.id }); ids.push(outer.result.id); await c(b, 'function.delete', { id: ids[0] }); c(a, 'project.undo'); }
     }
+    // blitzende Szene löschen: Knopf drücken, Szene 4 löschen, Löschen rückgängig (gleiche ID), Knopf loslassen
+    if (rnd(2) === 0) {
+      flash(true); await sleep(rnd(40));
+      await c(a, 'function.delete', { id: 4 });
+      if (rnd(3) === 0) await sleep(rnd(30));
+      await c(a, 'project.undo');
+      flash(false); flashes++;
+    }
+    // Funktion löschen, die eine laufende Show gestartet hat (ShowRunner hielt einen Zeiger darauf)
+    if (rnd(3) === 0) {
+      const sc = await c(a, 'scene.create', { name: 'ShowSz' + it, values: [{ fixture: 0, channel: rnd(3), value: 1 + rnd(255) }] });
+      const ch = await c(a, 'chaser.create', { name: 'ShowAbl' + it, loop: true, steps: randSteps() });
+      const sh = await c(a, 'show.create', { name: 'Show' + it });
+      if (sc.result && ch.result && sh.result) {
+        const items = [{ function: sc.result.id, start: 0, duration: 3000 }, { function: ch.result.id, start: rnd(20), duration: 3000 },
+          { function: rnd(4), start: 0, duration: 3000 }];
+        await c(a, 'show.set', { id: sh.result.id, tracks: [{ items: items.slice(0, 2) }, { items: items.slice(2) }] });
+        await c(a, 'function.start', { id: sh.result.id });
+        await sleep(20 + rnd(60));
+        await c(a, 'function.delete', { id: sc.result.id });
+        await c(b, 'function.delete', { id: ch.result.id });
+        if (rnd(2)) { await c(a, 'project.undo'); await sleep(rnd(40)); await c(a, 'project.redo'); }
+        await sleep(rnd(40));
+        await c(a, 'function.delete', { id: sh.result.id });
+        showDeletes++;
+      }
+    }
+    // viele Szenen und Paletten anlegen und löschen, während Abläufe laufen
+    for (let k = 0; k < 6; k++) {
+      const sc = await c(a, 'scene.create', { name: `Wirbel${it}_${k}`, values: [{ fixture: rnd(2), channel: rnd(3), value: rnd(256) }] });
+      if (sc.result) {
+        if (rnd(2)) c(b, 'function.start', { id: sc.result.id });
+        c(a, 'scene.values.set', { id: sc.result.id, values: [{ fixture: rnd(2), channel: rnd(3), value: rnd(256) }] });
+        await c(rnd(2) ? a : b, 'function.delete', { id: sc.result.id });
+      }
+      const pal = await c(a, 'palette.create', { type: 'Dimmer', name: `P${it}_${k}`, values: [rnd(256)] });
+      if (pal.result) await c(a, 'palette.delete', { id: pal.result.id });
+      churn++;
+    }
     await Promise.all(p.splice(0));
     if (it % 20 === 0) {
       c(a, 'function.stopAll', {});
-      console.log(`${Math.round((Date.now() - t0) / 1000)} s: ${it} Runden, ${calls} Aufrufe`);
+      console.log(`${Math.round((Date.now() - t0) / 1000)} s: ${it} Runden, ${calls} Aufrufe, ${flashes} Blitze, ${showDeletes} Shows, ${churn} Anlegen/Löschen`);
     }
   }
 } catch (e) {
   console.log(`FEHLER nach ${Math.round((Date.now() - t0) / 1000)} s, Runde ${it}, ${calls} Aufrufe: ${e.message}`);
   process.exit(1);
 }
-console.log(`OK: ${it} Runden, ${calls} Aufrufe in ${Math.round((Date.now() - t0) / 1000)} s`);
-a.ws.close(); b.ws.close();
+const st = await a.call('function.get', { id: 4 });
+if (!st.result) { console.log('FEHLER: Szene 4 nach Löschen + Rückgängig nicht wieder da (Blitz-Test unwirksam)'); process.exit(1); }
+console.log(`OK: ${it} Runden, ${calls} Aufrufe, ${flashes} Blitze, ${showDeletes} Shows, ${churn} Anlegen/Löschen in ${Math.round((Date.now() - t0) / 1000)} s`);
+a.ws.close(); b.ws.close(); v1.close();
 process.exit(0);

@@ -94,20 +94,18 @@ bool Scene::copyFrom(const Function* function)
         return false;
 
     {
-        // LightDeck Console: unter der Sperre der Werteliste, der MasterTimer-Thread liest sie in write()
+        // LightDeck Console: unter der Sperre der Werteliste, der MasterTimer-Thread liest sie
+        // (auch Geräte, Gerätegruppen und Paletten) in write()
         QMutexLocker locker(&m_valueListMutex);
         m_values = scene->m_values;
+        m_fixtures = scene->m_fixtures;
+        m_fixtureGroups = scene->m_fixtureGroups;
+        m_palettes = scene->m_palettes;
     }
-    m_fixtures.clear();
-    m_fixtures = scene->m_fixtures;
     m_channelGroups.clear();
     m_channelGroups = scene->m_channelGroups;
     m_channelGroupsLevels.clear();
     m_channelGroupsLevels = scene->m_channelGroupsLevels;
-    m_fixtureGroups.clear();
-    m_fixtureGroups = scene->m_fixtureGroups;
-    m_palettes.clear();
-    m_palettes = scene->m_palettes;
 
     return Function::copyFrom(function);
 }
@@ -123,6 +121,8 @@ void Scene::setValue(const SceneValue& scv, bool blind, bool checkHTP)
     if (!m_fixtures.contains(scv.fxi))
     {
         qWarning() << Q_FUNC_INFO << "Setting value for unknown fixture" << scv.fxi << ". Adding it.";
+        // LightDeck Console: unter der Sperre der Werteliste (siehe addFixture)
+        QMutexLocker locker(&m_valueListMutex);
         m_fixtures.append(scv.fxi);
     }
 
@@ -299,10 +299,10 @@ void Scene::clear()
         // LightDeck Console: unter der Sperre der Werteliste (siehe setValue)
         QMutexLocker locker(&m_valueListMutex);
         m_values.clear();
+        m_fixtures.clear();
+        m_fixtureGroups.clear();
+        m_palettes.clear();
     }
-    m_fixtures.clear();
-    m_fixtureGroups.clear();
-    m_palettes.clear();
 }
 
 /*********************************************************************
@@ -377,12 +377,17 @@ void Scene::slotFixtureRemoved(quint32 fxi_id)
 
 void Scene::addFixture(quint32 fixtureId)
 {
+    // LightDeck Console: Geräte, Gerätegruppen und Paletten nur unter der Sperre der Werteliste ändern,
+    // der MasterTimer-Thread liest sie in write() und writeDMX()
+    QMutexLocker locker(&m_valueListMutex);
     if (m_fixtures.contains(fixtureId) == false)
         m_fixtures.append(fixtureId);
 }
 
 bool Scene::removeFixture(quint32 fixtureId)
 {
+    // LightDeck Console: siehe addFixture()
+    QMutexLocker locker(&m_valueListMutex);
     return m_fixtures.removeOne(fixtureId);
 }
 
@@ -397,12 +402,16 @@ QList<quint32> Scene::fixtures() const
 
 void Scene::addFixtureGroup(quint32 id)
 {
+    // LightDeck Console: siehe addFixture()
+    QMutexLocker locker(&m_valueListMutex);
     if (m_fixtureGroups.contains(id) == false)
         m_fixtureGroups.append(id);
 }
 
 bool Scene::removeFixtureGroup(quint32 id)
 {
+    // LightDeck Console: siehe addFixture()
+    QMutexLocker locker(&m_valueListMutex);
     return m_fixtureGroups.removeOne(id);
 }
 
@@ -417,12 +426,16 @@ QList<quint32> Scene::fixtureGroups() const
 
 void Scene::addPalette(quint32 id)
 {
+    // LightDeck Console: siehe addFixture()
+    QMutexLocker locker(&m_valueListMutex);
     if (m_palettes.contains(id) == false)
         m_palettes.append(id);
 }
 
 bool Scene::removePalette(quint32 id)
 {
+    // LightDeck Console: siehe addFixture()
+    QMutexLocker locker(&m_valueListMutex);
     return m_palettes.removeOne(id);
 }
 

@@ -70,7 +70,11 @@ bool Sequence::copyFrom(const Function *function)
         return false;
 
     // Copy sequence stuff
-    m_steps = sequence->m_steps;
+    {
+        // LightDeck Console: unter der Sperre der Schrittliste, der MasterTimer-Thread liest sie in write()
+        QMutexLocker stepListLocker(&m_stepListMutex);
+        m_steps = sequence->m_steps;
+    }
     m_fadeInMode = sequence->m_fadeInMode;
     m_fadeOutMode = sequence->m_fadeOutMode;
     m_holdMode = sequence->m_holdMode;
@@ -152,6 +156,8 @@ void Sequence::applyDumpValues(const QList<SceneValue> &dumpedValues, int target
 
 void Sequence::slotFixtureRemoved(quint32 fxID)
 {
+    // LightDeck Console: unter der Sperre der Schrittliste (siehe Chaser::stepAt)
+    QMutexLocker stepListLocker(&m_stepListMutex);
     for (ChaserStep& step : m_steps)
     {
         QMutableListIterator<SceneValue> it(step.values);

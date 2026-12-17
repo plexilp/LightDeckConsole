@@ -145,7 +145,12 @@ void Doc::clearContents()
     QListIterator <quint32> funcit(m_functions.keys());
     while (funcit.hasNext() == true)
     {
-        Function* func = m_functions.take(funcit.next());
+        Function* func = NULL;
+        {
+            // LightDeck Console: siehe m_functionsMutex
+            QMutexLocker functionsLocker(&m_functionsMutex);
+            func = m_functions.take(funcit.next());
+        }
         if (func == NULL)
             continue;
         emit functionRemoved(func->id());
@@ -1157,8 +1162,12 @@ bool Doc::addFunction(Function* func, quint32 id)
                 func, SLOT(slotFixtureRemoved(quint32)));
 
         // Place the function in the map and assign it the new ID
-        m_functions[id] = func;
         func->setID(id);
+        {
+            // LightDeck Console: siehe m_functionsMutex
+            QMutexLocker functionsLocker(&m_functionsMutex);
+            m_functions[id] = func;
+        }
         emit functionAdded(id);
         setModified();
 
@@ -1168,6 +1177,8 @@ bool Doc::addFunction(Function* func, quint32 id)
 
 QList <Function*> Doc::functions() const
 {
+    // LightDeck Console: siehe m_functionsMutex
+    QMutexLocker functionsLocker(&m_functionsMutex);
     return m_functions.values();
 }
 
@@ -1196,7 +1207,12 @@ bool Doc::deleteFunction(quint32 id)
 {
     if (m_functions.contains(id) == true)
     {
-        Function* func = m_functions.take(id);
+        Function* func = NULL;
+        {
+            // LightDeck Console: siehe m_functionsMutex
+            QMutexLocker functionsLocker(&m_functionsMutex);
+            func = m_functions.take(id);
+        }
         Q_ASSERT(func != NULL);
 
         if (m_startupFunctionId == id)
@@ -1205,8 +1221,13 @@ bool Doc::deleteFunction(quint32 id)
         emit functionRemoved(id);
         setModified();
         // LightDeck Console: der MasterTimer-Thread darf sie nicht mehr benutzen (Warteschlange, laufende Liste)
-        if (m_masterTimer != NULL)
-            m_masterTimer->releaseFunction(func);
+        // Gibt er sie nicht frei, läuft sie im MasterTimer-Thread noch: dann lieber nicht löschen (Speicherleck)
+        // als auf freiem Speicher weiterlaufen lassen
+        if (m_masterTimer != NULL && m_masterTimer->releaseFunction(func) == false)
+        {
+            qWarning() << Q_FUNC_INFO << "function" << id << "is still running, not deleting it";
+            return true;
+        }
         delete func;
 
         return true;
@@ -1220,6 +1241,8 @@ bool Doc::deleteFunction(quint32 id)
 
 Function* Doc::function(quint32 id) const
 {
+    // LightDeck Console: siehe m_functionsMutex
+    QMutexLocker functionsLocker(&m_functionsMutex);
     return m_functions.value(id, NULL);
 }
 

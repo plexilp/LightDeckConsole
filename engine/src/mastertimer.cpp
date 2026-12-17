@@ -225,46 +225,101 @@ int MasterTimer::runningFunctions() const
     return m_functionList.size();
 }
 
-void MasterTimer::releaseFunction(Function *function)
+bool MasterTimer::releaseFunction(Function *function)
 {
     // LightDeck Console: eine gelöschte Funktion, die der MasterTimer gleich starten wollte
     // (Warteschlange) oder noch ausführte, blieb dort als ungültiger Zeiger zurück
     if (function == NULL)
-        return;
+        return true;
 
     {
         QMutexLocker locker(&m_functionListMutex);
         m_startQueue.removeAll(function);
     }
 
-    QMutexLocker tickLocker(&m_tickMutex);
-    if (m_functionList.contains(function) == false)
-        return;
+    // eine blitzende Szene bleibt sonst als DMX-Quelle angemeldet (writeDMX() auf freiem Speicher).
+    // Nach unFlash() beendet writeDMX() ihre Fader und meldet sie selbst ab
+    DMXSource *source = dynamic_cast<DMXSource *>(function);
+    if (function->flashing())
+        function->unFlash(this);
 
-    function->stop(FunctionParent::master());
-
-    // kein MasterTimer-Thread (z. B. Unit-Tests, die timerTick() selbst aufrufen)
+    // kein MasterTimer-Thread (z. B. Unit-Tests, die timerTick() selbst aufrufen):
+    // postRun bzw. writeDMX hier aufrufen, sonst bleiben Fader und Ablauf-Schritte zurück.
+    // Reihenfolge der Sperren wie in timerTick(): Universen, dann m_tickMutex
     if (m_tickThread == nullptr || m_tickThread == QThread::currentThread())
     {
-        m_functionList.removeAll(function);
-        return;
+        Doc *doc = qobject_cast<Doc*> (parent());
+        Q_ASSERT(doc != NULL);
+
+        QList<Universe *> universes = doc->inputOutputMap()->claimUniverses();
+        {
+            QMutexLocker tickLocker(&m_tickMutex);
+            if (m_functionList.contains(function))
+            {
+                function->stop(FunctionParent::master());
+                function->postRun(this, universes);
+                m_functionList.removeAll(function);
+                emit functionStopped(function->id());
+                emit functionListChanged();
+            }
+        }
+        if (source != NULL)
+        {
+            QMutexLocker lock(&m_dmxSourceListMutex);
+            if (m_dmxSourceList.contains(source))
+                source->writeDMX(this, universes);
+            m_dmxSourceList.removeAll(source);
+        }
+        doc->inputOutputMap()->releaseUniverses();
+        return true;
     }
 
-    // warten, bis der MasterTimer-Thread postRun aufgerufen und sie entfernt hat
+    // m_tickMutex auch für nicht laufende Funktionen nehmen: danach benutzt der MasterTimer-Thread
+    // keinen Zeiger mehr, den er in diesem Takt über Doc::function() geholt hat (z. B. ShowRunner)
     QElapsedTimer watchdog;
     watchdog.start();
-    while (m_functionList.contains(function))
     {
-        if (watchdog.elapsed() > 2000)
+        QMutexLocker tickLocker(&m_tickMutex);
+        if (m_functionList.contains(function))
         {
-            qWarning() << "[MasterTimer] function" << function->id() << "didn't stop in time";
-            m_functionList.removeAll(function);
-            break;
+            function->stop(FunctionParent::master());
+
+            // warten, bis der MasterTimer-Thread postRun aufgerufen und sie entfernt hat
+            while (m_functionList.contains(function))
+            {
+                // nicht einfach aus der Liste nehmen: ohne postRun liefe z. B. ein Ablauf
+                // nach dem Löschen weiter (ChaserRunner auf zerstörtem Chaser)
+                if (watchdog.elapsed() > 2000)
+                {
+                    qWarning() << "[MasterTimer] function" << function->id() << "didn't stop in time";
+                    return false;
+                }
+                tickLocker.unlock();
+                QThread::msleep(2);
+                tickLocker.relock();
+            }
         }
-        tickLocker.unlock();
-        QThread::msleep(2);
-        tickLocker.relock();
     }
+
+    if (source != NULL)
+    {
+        QMutexLocker lock(&m_dmxSourceListMutex);
+        while (m_dmxSourceList.contains(source))
+        {
+            if (watchdog.elapsed() > 2000)
+            {
+                // unter m_dmxSourceListMutex ist writeDMX() nicht aktiv: abmelden genügt
+                qWarning() << "[MasterTimer] DMX source of function" << function->id() << "didn't stop in time";
+                m_dmxSourceList.removeAll(source);
+                break;
+            }
+            lock.unlock();
+            QThread::msleep(2);
+            lock.relock();
+        }
+    }
+
+    return true;
 }
 
 void MasterTimer::timerTickFunctions(QList<Universe *> universes)
