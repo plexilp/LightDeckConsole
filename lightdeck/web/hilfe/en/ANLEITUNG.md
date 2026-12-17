@@ -233,7 +233,21 @@ fixture list opens the type of a fixture.
   **🧩 Builder** in the same window: choose movement (run, back and forth, centre → outside, fill, alternate flashing, sparkle …), width, repeat
   and tail, then “Generate” – the frames are created in the brush colour and can then be touched up by hand.
 - **Lists** (scenes, patterns, movements …) have a search at the top and the sorting “Name A–Z”, “Newest first” or “Oldest first”.
-- **Shows:** timeline with scenes, cue lists and patterns on tracks; drag bars, play.
+- **Shows:** timeline with scenes, cue lists, patterns and music on tracks – QLC+ plays it (also via layout buttons, schedules, keys).
+  - **♪ Music:** puts a file from Setup › Audio & Video on its own track, with a **waveform** (computed and remembered in the browser).
+    The show length follows the music (red line “End”).
+  - **Playhead:** tap the ruler or an empty track. **▶** plays from there, again = **⏸ Pause**, **■** stops and jumps back to the start.
+    **A**/**B** set the range, **⟲ Loop** repeats it (rehearsals; without A/B: the selected items or up to the next marker). Tapping while
+    playing jumps there – all devices see the same position.
+  - **Markers** (name, colour): **＋ Marker** at the playhead, tap to rename/delete, drag to move.
+  - **Grid:** BPM, time signature and start (first beat); **👆 Tap** along or **♪ Estimate from music**. **Snap** to beat, bar, markers and
+    edges of other items (toggle buttons).
+  - **Editing:** dragging a bar moves it (also to another track), the handles at the edges change the length. Select several with
+    Ctrl/Shift, a box (mouse) or a long press (touch); move, copy or delete them together. Side/bottom panel: function, start, length,
+    **fade in/out** (empty = times of the function), colour, lock. Tracks: name, colour, **M** mute, **S** solo, order. **↶ ↷** undo/redo
+    changes to the show. Zoom: −/＋, Ctrl+mouse wheel or two fingers.
+  - **Keys:** Space ▶/⏸, arrows nudge (Shift: one bar), Del deletes, Ctrl+C/V/D copy/paste at playhead/duplicate, Ctrl+Z/Y, M sets a
+    marker. Editing while playing: the show stops briefly, saves and continues at the same position.
 - **Audio & video:** upload music or videos (played on the device). **Light to music:** with a microphone on the device, bass, mids or
   volume start scenes or control their brightness.
 - **Scripts:** sequences such as “scene on, wait 10 s, next scene” (starting programs is blocked for security reasons).

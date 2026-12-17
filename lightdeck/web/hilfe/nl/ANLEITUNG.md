@@ -230,7 +230,21 @@ apparatenlijst opent het type van een armatuur.
   **🧩 Bouwpakket** in hetzelfde venster: kies beweging (loop, heen en weer, midden → buiten, vullen, wisselflits, fonkeling …), breedte, herhalen
   en staart, “Genereren” – de frames ontstaan in de penseelkleur en zijn daarna met de hand bij te schilderen.
 - **Lijsten** (scènes, patronen, bewegingen …) hebben bovenaan een zoekveld en de sortering “Naam A–Z”, “Nieuwste eerst” of “Oudste eerst”.
-- **Shows:** tijdlijn met scènes, cuelijsten en patronen op sporen, balken slepen, afspelen.
+- **Shows:** tijdlijn met scènes, cuelijsten, patronen en muziek op sporen – QLC+ speelt ze af (ook via layoutknoppen, planningen, toetsen).
+  - **♪ Muziek:** zet een bestand uit Instellen › Audio & video op een eigen spoor, met **golfvorm** (in de browser berekend en onthouden).
+    De lengte van de show volgt de muziek (rode lijn “Einde”).
+  - **Afspeelkop:** tik op de liniaal of een leeg spoor. **▶** speelt vanaf daar, nogmaals = **⏸ Pauze**, **■** stopt en springt terug naar
+    de start. **A**/**B** zetten het bereik, **⟲ Lus** herhaalt het (repetities; zonder A/B: gekozen items of tot de volgende marker).
+    Tikken tijdens het afspelen springt daarheen – alle apparaten zien dezelfde positie.
+  - **Markers** (naam, kleur): **＋ Marker** bij de afspeelkop, aantikken om te hernoemen/verwijderen, slepen om te verplaatsen.
+  - **Raster:** BPM, maatsoort en start (eerste tel); **👆 Tikken** in de maat of **♪ Schatten uit muziek**. **Uitlijnen** op tel, maat,
+    markers en randen van andere items (knoppen aan/uit).
+  - **Bewerken:** balk slepen verplaatst (ook naar een ander spoor), de grepen aan de rand veranderen de lengte. Meerdere kiezen met
+    Ctrl/Shift, een kader (muis) of lang drukken (touch); samen verplaatsen, kopiëren, verwijderen. Paneel: functie, start, duur,
+    **in-/uitfaden** (leeg = tijden van de functie), kleur, vergrendeling. Sporen: naam, kleur, **M** dempen, **S** solo, volgorde.
+    **↶ ↷** maakt wijzigingen aan de show ongedaan. Zoom: −/＋, Ctrl+muiswiel of twee vingers.
+  - **Toetsen:** spatie ▶/⏸, pijlen verschuiven (Shift: maat), Del verwijdert, Ctrl+C/V/D kopiëren/plakken bij afspeelkop/dupliceren,
+    Ctrl+Z/Y, M zet een marker. Wijzigen tijdens het afspelen: de show stopt even, slaat op en speelt verder op dezelfde plek.
 - **Audio & video:** upload muziek of video’s (afgespeeld op het apparaat). **Licht op muziek:** met een microfoon op het apparaat starten bas, middentonen of
   volume scènes of regelen hun helderheid.
 - **Scripts:** reeksen zoals “scène aan, 10 s wachten, volgende scène” (programma’s starten is om veiligheidsredenen geblokkeerd).

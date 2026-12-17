@@ -232,7 +232,21 @@ lista de dispositivos abre el tipo de un foco.
   **🧩 Kit de construcción** en la misma ventana: elige movimiento (barrido, de ida y vuelta, centro → fuera, rellenar, parpadeo alterno, destello …), ancho, repetición
   y estela, pulsa «Generar»; los fotogramas se crean con el color del pincel y luego se pueden retocar a mano.
 - Las **listas** (escenas, patrones, movimientos …) tienen arriba una búsqueda y el orden «Nombre A–Z», «Más recientes primero» o «Más antiguos primero».
-- **Shows:** línea de tiempo con escenas, listas de cues y patrones en pistas; arrastra barras, reproduce.
+- **Shows:** línea de tiempo con escenas, listas de cues, patrones y música en pistas – QLC+ la reproduce (también con botones de layout, programaciones, teclas).
+  - **♪ Música:** pone un archivo de Configurar › Audio y vídeo en su propia pista, con **forma de onda** (calculada y guardada en el
+    navegador). La duración del show sigue a la música (línea roja «Fin»).
+  - **Cabezal:** toca la regla o una pista vacía. **▶** reproduce desde ahí, otra vez = **⏸ Pausa**, **■** para y vuelve al inicio.
+    **A**/**B** fijan el rango, **⟲ Bucle** lo repite (ensayos; sin A/B: elementos seleccionados o hasta el siguiente marcador). Tocar
+    durante la reproducción salta ahí – todos los dispositivos ven la misma posición.
+  - **Marcadores** (nombre, color): **＋ Marcador** en el cabezal, tocar para renombrar/eliminar, arrastrar para mover.
+  - **Rejilla:** BPM, compás e inicio (primer pulso); **👆 Marcar** el ritmo o **♪ Estimar desde la música**. **Ajustar** a pulso, compás,
+    marcadores y bordes de otros elementos (botones).
+  - **Editar:** arrastrar una barra la mueve (también a otra pista), los tiradores de los bordes cambian la duración. Varios con
+    Ctrl/Mayús, un recuadro (ratón) o pulsación larga (táctil); moverlos, copiarlos o borrarlos juntos. Panel: función, inicio, duración,
+    **fundidos** (vacío = tiempos de la función), color, bloqueo. Pistas: nombre, color, **M** silencio, **S** solo, orden. **↶ ↷**
+    deshace/rehace cambios del show. Zoom: −/＋, Ctrl+rueda o dos dedos.
+  - **Teclas:** Espacio ▶/⏸, flechas desplazan (Mayús: un compás), Supr borra, Ctrl+C/V/D copiar/pegar en el cabezal/duplicar,
+    Ctrl+Z/Y, M pone un marcador. Editar durante la reproducción: el show se detiene un momento, guarda y sigue en el mismo punto.
 - **Audio y vídeo:** sube música o vídeos (se reproducen en el dispositivo). **Luz según la música:** con un micrófono en el dispositivo, graves, medios o
   volumen inician escenas o regulan su intensidad.
 - **Scripts:** secuencias como «escena on, esperar 10 s, escena siguiente» (iniciar programas está bloqueado por seguridad).

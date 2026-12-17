@@ -233,7 +233,21 @@ liste des appareils ouvre le type d’un projecteur.
   **🧩 Kit** dans la même fenêtre : choisir mouvement (course, va-et-vient, centre → extérieur, remplir, clignotement alterné, scintillement …), largeur, répétition
   et traînée, « Générer » – les images sont créées avec la couleur du pinceau et peuvent ensuite être retouchées à la main.
 - **Les listes** (scènes, motifs, mouvements …) ont en haut une recherche et le tri « Nom A–Z », « Plus récents d’abord » ou « Plus anciens d’abord ».
-- **Shows :** ligne de temps avec scènes, conduites et motifs sur des pistes, glisser les barres, lire.
+- **Shows :** ligne de temps avec scènes, conduites, motifs et musique sur des pistes – QLC+ la joue (aussi via boutons de layout, planifications, touches).
+  - **♪ Musique :** place un fichier de Configurer › Audio et vidéo sur sa propre piste, avec **forme d’onde** (calculée et mémorisée dans le
+    navigateur). La durée du show suit la musique (ligne rouge « Fin »).
+  - **Tête de lecture :** toucher la règle ou une piste vide. **▶** lit à partir de là, encore = **⏸ Pause**, **■** arrête et revient au
+    départ. **A**/**B** définissent la zone, **⟲ Boucle** la répète (répétitions ; sans A/B : éléments sélectionnés ou jusqu’au repère
+    suivant). Toucher pendant la lecture y saute – tous les appareils voient la même position.
+  - **Repères** (nom, couleur) : **＋ Repère** à la tête de lecture, toucher pour renommer/supprimer, glisser pour déplacer.
+  - **Grille :** BPM, signature rythmique et début (premier temps) ; **👆 Taper** en rythme ou **♪ Estimer depuis la musique**.
+    **Magnétisme** sur temps, mesure, repères et bords des autres éléments (boutons).
+  - **Édition :** glisser une barre la déplace (aussi vers une autre piste), les poignées aux bords changent la durée. Plusieurs avec
+    Ctrl/Maj, un cadre (souris) ou un appui long (tactile) ; les déplacer, copier, supprimer ensemble. Panneau : fonction, début, durée,
+    **fondus** (vide = durées de la fonction), couleur, verrou. Pistes : nom, couleur, **M** muet, **S** solo, ordre. **↶ ↷** annule/rétablit
+    les modifications du show. Zoom : −/＋, Ctrl+molette ou deux doigts.
+  - **Touches :** Espace ▶/⏸, flèches décalent (Maj : une mesure), Suppr supprime, Ctrl+C/V/D copier/coller à la tête/dupliquer,
+    Ctrl+Z/Y, M pose un repère. Modifier pendant la lecture : le show s’arrête brièvement, enregistre et reprend au même endroit.
 - **Audio & vidéo :** téléverser de la musique ou des vidéos (lues sur l’appareil). **Lumière sur la musique :** avec un microphone sur l’appareil, basses, médiums ou
   volume lancent des scènes ou règlent leur luminosité.
 - **Scripts :** enchaînements du type « scène allumée, attendre 10 s, scène suivante » (le lancement de programmes est bloqué pour des raisons de sécurité).

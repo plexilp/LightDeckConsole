@@ -231,7 +231,21 @@ liście urządzeń otwiera typ oprawy.
   **🧩 Zestaw** w tym samym oknie: wybierz ruch (bieg, tam i z powrotem, środek → na zewnątrz, wypełnianie, miganie naprzemienne, iskrzenie …), szerokość, powtarzanie
   i ogon, „Utwórz” – klatki powstają w kolorze pędzla i można je potem poprawić ręcznie.
 - **Listy** (sceny, wzory, ruchy …) mają u góry wyszukiwanie i sortowanie „Nazwa A–Z”, „Najnowsze najpierw” lub „Najstarsze najpierw”.
-- **Show:** oś czasu ze scenami, listami cue i wzorami na ścieżkach, przeciągaj słupki, odtwarzaj.
+- **Show:** oś czasu ze scenami, listami cue, wzorami i muzyką na ścieżkach – QLC+ je odtwarza (także przyciskami layoutu, harmonogramami, klawiszami).
+  - **♪ Muzyka:** umieszcza plik z Ustawienia › Audio i wideo na własnej ścieżce, z **przebiegiem fali** (liczonym i zapamiętanym w
+    przeglądarce). Długość pokazu podąża za muzyką (czerwona linia „Koniec”).
+  - **Głowica:** dotknij linijki lub pustej ścieżki. **▶** odtwarza od tego miejsca, ponownie = **⏸ Pauza**, **■** zatrzymuje i wraca na
+    start. **A**/**B** ustawiają zakres, **⟲ Pętla** go powtarza (próby; bez A/B: zaznaczone elementy lub do następnego znacznika).
+    Dotknięcie podczas odtwarzania przeskakuje tam – wszystkie urządzenia widzą tę samą pozycję.
+  - **Znaczniki** (nazwa, kolor): **＋ Znacznik** przy głowicy, dotknij, by zmienić nazwę/usunąć, przeciągnij, by przesunąć.
+  - **Siatka:** BPM, metrum i start (pierwsze uderzenie); **👆 Wystukaj** rytm lub **♪ Oszacuj z muzyki**. **Przyciąganie** do uderzeń,
+    taktów, znaczników i krawędzi innych elementów (przyciski).
+  - **Edycja:** przeciąganie paska przesuwa go (także na inną ścieżkę), uchwyty na krawędziach zmieniają długość. Kilka naraz: Ctrl/Shift,
+    ramka (mysz) lub długie przytrzymanie (dotyk); przesuwaj, kopiuj, usuwaj razem. Panel: funkcja, start, długość, **rozjaśnianie/
+    wygaszanie** (puste = czasy funkcji), kolor, blokada. Ścieżki: nazwa, kolor, **M** wycisz, **S** solo, kolejność. **↶ ↷** cofa/ponawia
+    zmiany pokazu. Powiększenie: −/＋, Ctrl+kółko myszy lub dwa palce.
+  - **Klawisze:** spacja ▶/⏸, strzałki przesuwają (Shift: takt), Del usuwa, Ctrl+C/V/D kopiuj/wklej przy głowicy/duplikuj, Ctrl+Z/Y,
+    M ustawia znacznik. Zmiany podczas odtwarzania: pokaz na chwilę się zatrzymuje, zapisuje i gra dalej w tym samym miejscu.
 - **Audio i wideo:** wysyłaj muzykę lub wideo (odtwarzane na urządzeniu). **Światło do muzyki:** przy mikrofonie w urządzeniu bas, środki lub
   głośność uruchamiają sceny lub regulują ich jasność.
 - **Skrypty:** przebiegi jak „włącz scenę, czekaj 10 s, następna scena” (uruchamianie programów jest zablokowane ze względów bezpieczeństwa).

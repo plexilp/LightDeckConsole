@@ -233,7 +233,21 @@ Geräteliste öffnet den Typ einer Lampe.
   **🧩 Baukasten** im selben Fenster: Bewegung (Lauf, hin und her, Mitte → außen, Füllen, Wechselblinken, Funkeln …), Breite, Wiederholen
   und Schweif wählen, „Erzeugen“ – die Bilder entstehen in der Pinselfarbe und lassen sich danach von Hand nachmalen.
 - **Listen** (Szenen, Muster, Bewegungen …) haben oben eine Suche und die Sortierung „Name A–Z“, „Neueste zuerst“ oder „Älteste zuerst“.
-- **Shows:** Zeitleiste mit Szenen, Abläufen und Mustern auf Spuren, Balken ziehen, abspielen.
+- **Shows:** Zeitleiste mit Szenen, Abläufen, Mustern und Musik auf Spuren – QLC+ spielt sie ab (auch über Layout-Knöpfe, Zeitpläne, Tasten).
+  - **♪ Musik:** legt eine Datei aus Einrichten › Audio & Video auf eine eigene Spur, mit **Wellenform** (im Browser berechnet und gemerkt).
+    Die Länge der Show folgt der Musik (rote Linie „Ende“).
+  - **Abspielkopf:** in das Lineal oder eine leere Spur tippen. **▶** spielt ab dort, noch einmal = **⏸ Pause**, **■** stoppt und springt
+    zurück zum Start. **A**/**B** setzen den Bereich, **⟲ Schleife** wiederholt ihn (Proben; ohne A/B: gewählte Einträge oder bis zum
+    nächsten Marker). Tippen während des Abspielens springt dorthin – alle Geräte sehen dieselbe Stelle.
+  - **Marker** (Name, Farbe): **＋ Marker** am Abspielkopf, antippen zum Umbenennen/Löschen, ziehen zum Verschieben.
+  - **Raster:** BPM, Taktart und Start (erster Schlag); **👆 Tippen** im Takt oder **♪ Aus der Musik schätzen**. **Einrasten** an
+    Schlag, Takt, Marker und Kanten anderer Einträge (Knöpfe ein/aus).
+  - **Bearbeiten:** Balken ziehen verschiebt (auch auf eine andere Spur), die Griffe am Rand ändern die Länge. Mehrere wählen mit
+    Strg/Umschalt, Rahmen aufziehen (Maus) oder langem Drücken (Touch); gewählte zusammen verschieben, kopieren, löschen. Rechts bzw.
+    unten: Funktion, Start, Dauer, **Ein-/Ausblenden** (leer = Zeiten der Funktion), Farbe, Sperre. Spuren: Name, Farbe, **M** stumm,
+    **S** solo, Reihenfolge. **↶ ↷** macht Änderungen an der Show rückgängig. Zoom: −/＋, Strg+Mausrad oder zwei Finger.
+  - **Tasten:** Leertaste ▶/⏸, Pfeile verschieben (Umschalt: Takt), Entf löscht, Strg+C/V/D kopieren/einfügen am Abspielkopf/duplizieren,
+    Strg+Z/Y, M setzt einen Marker. Ändern während des Abspielens: die Show hält kurz an, speichert und spielt an derselben Stelle weiter.
 - **Audio & Video:** Musik oder Videos hochladen (abgespielt auf dem Gerät). **Licht nach Musik:** mit Mikrofon am Gerät starten Bass, Mitten oder
   Lautstärke Szenen oder regeln ihre Helligkeit.
 - **Skripte:** Abfolgen wie „Szene an, 10 s warten, nächste Szene“ (Programme starten ist aus Sicherheitsgründen gesperrt).

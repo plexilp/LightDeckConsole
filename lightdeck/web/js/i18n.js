@@ -16,7 +16,7 @@
 /** Sprachen, die es gibt (Code → eigener Name der Sprache) */
 export const LANGS = { de: 'Deutsch', en: 'English', nl: 'Nederlands', fr: 'Français', es: 'Español', pl: 'Polski' };
 /** Sprachdateien je Sprache (web/lang/<code>/<datei>.json) – jede Datei ein Bereich, damit mehrere gleichzeitig wachsen können */
-export const FILES = ['core', 'bedienen', 'einrichten', 'einrichten2', 'server', 'sim', 'lieder', 'ki'];
+export const FILES = ['core', 'bedienen', 'einrichten', 'einrichten2', 'server', 'sim', 'lieder', 'ki', 'shows'];
 const LOCALES = { de: 'de-DE', en: 'en-GB', nl: 'nl-NL', fr: 'fr-FR', es: 'es-ES', pl: 'pl-PL' };
 
 function pickLang() {

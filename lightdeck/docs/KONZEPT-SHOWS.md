@@ -4,6 +4,28 @@ Stand 2026-12-18, Auftrag des Users. Heute: Einrichten › Shows = einfache Zeit
 Abspielen/Stopp, 3 Zoom-Stufen; QLC+-Show-Funktion spielt ab). Leitlinien wie immer: alles über QLC+ (Show/Track/ShowFunction,
 Audio-Funktionen), Handy/Tablet/PC gleichwertig, verständlich für Ehrenamtliche, Tests, alle Sprachen.
 
+## Stand
+- **S1 umgesetzt (2026-12-18, develop):** Editor `web/js/shows.js` (+ `showgrid.js` Raster/Einrasten, `showwave.js` Wellenform/Tempo),
+  Server `server/ldcapi_showplay.cpp` (`show.play {id, from?}`, `show.pause`, `show.stop`, `show.seek {id, to}`, `show.loop {id, from, to}`,
+  `show.state {id?}`, Ereignis `show.state` {id, running, paused, elapsed, duration, loop} bei jeder Änderung und ~1×/s – Grundlage für S3).
+  - **In QLC+ (Projektdatei):** Spuren (Name, stumm, Reihenfolge), Einträge (Funktion, Start, Dauer, Farbe, Sperre), Audio-Funktion auf
+    einer Spur; **Ein-/Ausblenden je Eintrag** ist eine kleine Ergänzung an `ShowFunction`/`ShowRunner` (Attribute `FadeIn`/`FadeOut`,
+    siehe AENDERUNGEN-AN-QLCPLUS.md). Abspielen ab Stelle = `Function::start(…, startTime)` (Audio springt mit), Pause = `setPause`,
+    Springen = stoppen + ab neuer Stelle starten (wie der Show-Manager von QLC+), Schleife A–B im Server (nur im Speicher).
+  - **project.extra:** `showMarkers` {Show-ID: [{id, name, t, color}]}, `showGrid` {Show-ID: {bpm, num, den, offset}},
+    `showTracks` {Show-ID: [{color, solo, mute}]} (Spurfarbe; Solo schaltet die anderen Spuren in QLC+ stumm, „mute“ merkt das eigene Stumm).
+  - **Rückgängig:** eigener Verlauf im Editor (100 Schritte, Spuren/Einträge/Marker/Raster) – `show.set` ersetzt alle Spuren und ist
+    kein Tardis-Schritt; Show löschen bleibt über ☰ › Rückgängig (QLC+).
+  - Wellenform/Tempo im Browser (`decodeAudioData`, Spitzen je 10 ms, Tempo per Onset-Autokorrelation), gemerkt in IndexedDB
+    (Name + Größe). Die Länge eines Musik-Eintrags kommt aus der Datei (ohne Audio-Plugin kennt QLC+ sie nicht).
+  - Ändern während des Abspielens: Editor stoppt kurz, speichert, spielt an derselben Stelle weiter (QLC+ nimmt `show.set` nur im Stillstand).
+  - MCP: `get_effect` liest Shows (Spuren, Einträge in Sekunden, Marker, Raster).
+- **Offen für S3/S2:** Show-Ansicht unter Bedienen und Layout-Element (nutzen `show.state`/`show.seek`), Sprung zu Marker n/nächster
+  Marker als Server-Methode und Eingangs-Aktion (heute: Marker nur in project.extra, Sprung über `show.seek`), Show im Ablauf;
+  Stumm/Solo von außen (nicht im Editor) wirkt erst beim nächsten Start (ShowRunner liest stumme Spuren beim Start); Ausblenden läuft nach dem Ende des Eintrags
+  (Fade-out der Funktion beim Stoppen); Schleife nur im Speicher des Servers; Raster je Show gilt nur für den Editor (nicht für
+  Funktionen „nach Takt“ von QLC+).
+
 ## Einsatz (Antworten des Users – alle drei)
 - **Licht zu Musik (Playback):** Audio-Datei läuft in LightDeck, Licht ist darauf getaktet.
 - **Feste Abläufe mit Zeiten:** Krippenspiel/Theater/Countdown, ohne Musik.

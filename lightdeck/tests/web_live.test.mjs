@@ -2777,9 +2777,10 @@ await step('Einrichten › Shows: Show anlegen, Eintrag hinzufügen, Zeit änder
   await setVal('#setupShow [data-idur]', '2');
   await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[0].items[0]?.duration === 2000), { timeout: T(5000), polling: 300 }, sid);
   // Balken um ~1 s nach rechts ziehen (Zoom „mittel“ = 25 px je Sekunde)
+  await page.$eval('#setupShow [data-tl]', (e) => e.scrollIntoView({ block: 'center' }));
   const bb = await (await page.$('#setupShow .tlitem')).boundingBox();
-  await page.mouse.move(bb.x + 10, bb.y + bb.height / 2); await page.mouse.down();
-  await page.mouse.move(bb.x + 36, bb.y + bb.height / 2, { steps: 4 }); await page.mouse.up();
+  await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.down();   // Mitte (an den Rändern liegen die Griffe für die Länge)
+  await page.mouse.move(bb.x + bb.width / 2 + 26, bb.y + bb.height / 2, { steps: 4 }); await page.mouse.up();
   await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[0].items[0]?.start === 1000), { timeout: T(5000), polling: 300 }, sid);
   const fid = await page.evaluate((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[0].items[0].function), sid);
   await page.click('#setupShow [data-play]');
@@ -2799,6 +2800,147 @@ await step('Einrichten › Shows: Show anlegen, Eintrag hinzufügen, Zeit änder
   await page.waitForFunction((i) => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.id === i)), { timeout: T(5000), polling: 300 }, dupId);
   dialogAnswer = {};
   await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sid);
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Show-Editor (S1): Musik mit Wellenform, Tempo schätzen, Marker, Einrasten, Mehrfachauswahl, Kopieren/Einfügen/Löschen, Rückgängig, Abspielen ab Stelle/Pause/Schleife', async () => {
+  // kleine WAV-Datei (6 s, Klicks im Takt von 120 BPM) erzeugen und hochladen
+  const up = await page.evaluate(async () => {
+    const rate = 8000, n = rate * 6, buf = new ArrayBuffer(44 + n * 2), v = new DataView(buf);
+    const str = (o, x) => { for (let i = 0; i < x.length; i++) v.setUint8(o + i, x.charCodeAt(i)); };
+    str(0, 'RIFF'); v.setUint32(4, 36 + n * 2, true); str(8, 'WAVEfmt '); v.setUint32(16, 16, true); v.setUint16(20, 1, true); v.setUint16(22, 1, true);
+    v.setUint32(24, rate, true); v.setUint32(28, rate * 2, true); v.setUint16(32, 2, true); v.setUint16(34, 16, true); str(36, 'data'); v.setUint32(40, n * 2, true);
+    for (let i = 0; i < n; i++) { const tb = (i % (rate / 2)) / rate; const s = tb < 0.04 ? Math.sin(i * 0.9) * Math.exp(-tb * 60) * 0.9 : (Math.random() - 0.5) * 0.01; v.setInt16(44 + i * 2, Math.round(s * 32000), true); }
+    const r = await fetch('/api/v2/media?name=' + encodeURIComponent('S1 Test.wav'), { method: 'POST', body: buf, credentials: 'same-origin' });
+    return r.status;
+  });
+  assert.strictEqual(up, 200, 'WAV hochgeladen');
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('show');
+  dialogAnswer = { prompt: 'S1-Show' };
+  await clickNow('#setupShow [data-new]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupShow [data-sel] option')].some((o) => o.textContent === 'S1-Show' && o.selected), { timeout: T(5000) });
+  dialogAnswer = {};
+  const sid = await page.evaluate(() => Number(document.querySelector('#setupShow [data-sel]').value));
+  const sget = () => page.evaluate((i) => window.ldc.api.call('show.get', { id: i }), sid);
+  const extra = (key) => page.evaluate((k, i) => window.ldc.api.call('project.extra.get', { key: k }).then((r) => r.value?.[String(i)] ?? null), key, sid);
+  // Musik hinzufügen: eigene Spur, Länge aus der Datei, Wellenform gezeichnet
+  await clickRetry('#setupShow [data-addaudio]');
+  await page.waitForFunction(() => [...document.querySelectorAll('#setupShow [data-afile] option')].some((o) => o.value === 'S1 Test.wav'), { timeout: T(5000) });
+  await page.select('#setupShow [data-afile]', 'S1 Test.wav');
+  await clickNow('#setupShow [data-aadd]');
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks.some((t) => t.items.some((x) => x.type === 'Audio' && Math.abs(x.duration - 6000) < 100))), { timeout: T(8000), polling: 300 }, sid);
+  await page.waitForFunction(() => { const c = document.querySelector('#setupShow .tlitem.Audio canvas.tlwave[data-drawn]'); if (!c || !c.width) return false;
+    const d = c.getContext('2d').getImageData(0, 0, c.width, c.height).data; let a = 0; for (let i = 3; i < d.length; i += 4) a += d[i]; return a > 1000; }, { timeout: T(8000), polling: 200 });
+  // Tempo aus der Musik schätzen (Klicks alle 0,5 s = 120 BPM)
+  await setVal('#setupShow [data-bpm]', '90');
+  await page.waitForFunction((i) => window.ldc.api.call('project.extra.get', { key: 'showGrid' }).then((r) => r.value?.[String(i)]?.bpm === 90), { timeout: T(5000), polling: 300 }, sid);
+  await clickNow('#setupShow [data-estimate]');
+  await page.waitForFunction((i) => window.ldc.api.call('project.extra.get', { key: 'showGrid' }).then((r) => r.value?.[String(i)]?.bpm !== 90), { timeout: T(8000), polling: 300 }, sid);
+  const g = await extra('showGrid');
+  assert.ok(Math.abs(g.bpm - 120) < 4 && g.offset < 100, 'geschätzt: ' + JSON.stringify(g));
+  await setVal('#setupShow [data-bpm]', '120'); await setVal('#setupShow [data-offset]', '0');
+  // Abspielkopf per Klick in die Zeitleiste (rastet auf Schläge: 2,04 s → 2,0 s), Marker dort setzen und umbenennen
+  const lane = async () => page.evaluate(() => { document.querySelector('#setupShow [data-tl]').scrollIntoView({ block: 'center' }); const r = document.querySelector('#setupShow .tlmarks').getBoundingClientRect(); return { x: r.left, y: r.top + r.height / 2, px: Number(localStorage.getItem('ldc.show.zoom') || 25) / 1000 }; });
+  let L = await lane();
+  await page.mouse.click(L.x + 2040 * L.px, L.y);
+  await page.waitForFunction(() => /^2\.0 s$/.test(document.querySelector('#setupShow [data-time]').textContent), { timeout: T(3000) });
+  await clickNow('#setupShow [data-addmarker]');
+  await page.waitForSelector('#setupShow [data-mname]', { timeout: T(3000) });
+  await setVal('#setupShow [data-mname]', 'Refrain');
+  await page.waitForFunction((i) => window.ldc.api.call('project.extra.get', { key: 'showMarkers' }).then((r) => r.value?.[String(i)]?.[0]?.name === 'Refrain'), { timeout: T(5000), polling: 300 }, sid);
+  assert.strictEqual((await extra('showMarkers'))[0].t, 2000, 'Marker bei 2 s');
+  assert.ok(await page.$('#setupShow .tlmktick'), 'Marker auch im Lineal');
+  // Szene auf eine neue Spur, ziehen: rastet auf den Schlag (≈0,9 s → 1,0 s), ohne Schlag-Raster am Marker (≈1,96 s → 2,0 s)
+  await clickNow('#setupShow [data-addtrack]');
+  await clickRetry('#setupShow [data-additem]');
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks.length === 2 && s.tracks[1].items.length === 1), { timeout: T(5000), polling: 300 }, sid);
+  const dragItem = async (sel, dx) => {
+    await page.$eval(sel, (e) => e.scrollIntoView({ block: 'center', inline: 'nearest' }));
+    const bb = await (await page.$(sel)).boundingBox();
+    await page.mouse.move(bb.x + bb.width / 2, bb.y + bb.height / 2); await page.mouse.down();
+    await page.mouse.move(bb.x + bb.width / 2 + dx, bb.y + bb.height / 2, { steps: 5 }); await page.mouse.up();
+  };
+  L = await lane();
+  await dragItem('#setupShow .tltrack[data-t="1"] .tlitem', 900 * L.px);
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[1].items[0].start === 1000), { timeout: T(5000), polling: 300 }, sid);
+  await clickNow('#setupShow [data-snap="beat"]');
+  await dragItem('#setupShow .tltrack[data-t="1"] .tlitem', 960 * L.px);
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[1].items[0].start === 2000), { timeout: T(5000), polling: 300 }, sid);
+  await clickNow('#setupShow [data-snap="beat"]');
+  // Mehrfachauswahl, Duplizieren (Strg+D), Kopieren/Einfügen am Abspielkopf, Löschen, Rückgängig/Wiederholen
+  const count = () => sget().then((s) => s.tracks.reduce((n, t) => n + t.items.length, 0));
+  const waitCount = (n) => page.waitForFunction((i, c) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks.reduce((m, t) => m + t.items.length, 0) === c), { timeout: T(5000), polling: 300 }, sid, n);
+  await page.click('#setupShow .tltrack[data-t="1"] .tlitem');
+  await page.keyboard.down('Control'); await page.keyboard.press('KeyD'); await page.keyboard.up('Control');
+  await waitCount(3);
+  const s3 = await sget();
+  assert.deepStrictEqual(s3.tracks[1].items.map((x) => x.start), [2000, 7000], 'Kopie direkt dahinter');
+  // Rahmen aufziehen (Maus auf leerer Spur) wählt beide Szenen
+  L = await lane();
+  await sleep(300);
+  const row = await (await page.$('#setupShow .tltrack[data-t="1"] .tllane')).boundingBox();
+  await page.mouse.move(L.x + 14500 * L.px, row.y + row.height / 2); await page.mouse.down();
+  await page.mouse.move(L.x + 1500 * L.px, row.y + row.height / 2, { steps: 6 }); await page.mouse.up();
+  assert.strictEqual(await page.$$eval('#setupShow .tlitem.sel', (l) => l.length), 2, 'Rahmen wählt 2 Einträge');
+  await page.keyboard.down('Control'); await page.keyboard.press('KeyC'); await page.keyboard.up('Control');
+  L = await lane();
+  await page.mouse.click(L.x + 13000 * L.px, L.y);   // Abspielkopf auf 13 s
+  await page.waitForFunction(() => /^13\.0 s$/.test(document.querySelector('#setupShow [data-time]').textContent), { timeout: T(3000) });
+  await page.click('#setupShow .tltrack[data-t="1"] .tlname');
+  await page.keyboard.down('Control'); await page.keyboard.press('KeyV'); await page.keyboard.up('Control');
+  await waitCount(5);
+  assert.deepStrictEqual((await sget()).tracks[1].items.map((x) => x.start).sort((a, b) => a - b), [2000, 7000, 13000, 18000], 'eingefügt am Abspielkopf');
+  assert.strictEqual(await page.$$eval('#setupShow .tlitem.sel', (l) => l.length), 2, 'Eingefügtes ist gewählt');
+  await page.keyboard.press('Delete');
+  await waitCount(3);
+  await page.keyboard.down('Control'); await page.keyboard.press('KeyZ'); await page.keyboard.up('Control');
+  await waitCount(5);
+  await clickNow('#setupShow [data-redo]');
+  await waitCount(3);
+  // Ein-/Ausblenden und Farbe je Eintrag (in QLC+ gespeichert)
+  await page.click('#setupShow .tltrack[data-t="1"] .tlitem');
+  await page.waitForSelector('#setupShow [data-ifi]', { timeout: T(3000) });
+  await setVal('#setupShow [data-ifi]', '0.5');
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[1].items.some((x) => x.fadeIn === 500)), { timeout: T(5000), polling: 300 }, sid);
+  // Spur stumm/solo per Knopf im Kopf
+  await clickNow('#setupShow .tltrack[data-t="1"] [data-ts]');
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[0].mute && !s.tracks[1].mute), { timeout: T(5000), polling: 300 }, sid);
+  await clickNow('#setupShow .tltrack[data-t="1"] [data-ts]');
+  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => !s.tracks[0].mute && !s.tracks[1].mute), { timeout: T(5000), polling: 300 }, sid);
+  // Abspielen ab Stelle (1 s), Pause (Leertaste), Fortsetzen, Schleife 1–3 s, Stopp
+  await page.keyboard.press('Escape');
+  L = await lane();
+  await page.mouse.click(L.x + 1000 * L.px, L.y);
+  await page.waitForFunction(() => /^1\.0 s$/.test(document.querySelector('#setupShow [data-time]').textContent), { timeout: T(3000) });
+  const sst = () => page.evaluate((i) => window.ldc.api.call('show.state', { id: i }), sid);
+  await page.click('#setupShow [data-play]');
+  await page.waitForFunction((i) => window.ldc.api.call('show.state', { id: i }).then((s) => s.running && !s.paused && s.elapsed >= 1000), { timeout: T(5000), polling: 100 }, sid);
+  const scene = s3.tracks[1].items[0].function;
+  await page.waitForFunction((f) => window.ldc.api.call('function.get', { id: f }).then((x) => x.running), { timeout: T(5000), polling: 100 }, scene);
+  await page.focus('#setupShow [data-tl]');
+  await page.keyboard.press('Space');
+  await page.waitForFunction((i) => window.ldc.api.call('show.state', { id: i }).then((s) => s.paused), { timeout: T(5000), polling: 100 }, sid);
+  await page.waitForFunction(() => /Weiter/.test(document.querySelector('#setupShow [data-play]').textContent) || /Resume|▶/.test(document.querySelector('#setupShow [data-play]').textContent), { timeout: T(3000) });
+  const p1 = (await sst()).elapsed; await sleep(400);
+  assert.strictEqual((await sst()).elapsed, p1, 'Pause hält die Zeit an');
+  L = await lane();
+  await page.mouse.click(L.x + 1000 * L.px, L.y); await clickNow('#setupShow [data-loopa]');
+  await page.mouse.click(L.x + 3000 * L.px, L.y); await clickNow('#setupShow [data-loopb]');
+  await clickNow('#setupShow [data-loop]');
+  await page.waitForFunction((i) => window.ldc.api.call('show.state', { id: i }).then((s) => s.loop?.from === 1000 && s.loop?.to === 3000), { timeout: T(5000), polling: 100 }, sid);
+  assert.ok(await page.$('#setupShow .tlloop.on'), 'Schleife im Lineal');
+  await page.keyboard.press('Space');
+  await page.waitForFunction((i) => window.ldc.api.call('show.state', { id: i }).then((s) => s.running && !s.paused), { timeout: T(5000), polling: 100 }, sid);
+  let maxE = 0, wrapped = false, last = 0;
+  for (let i = 0; i < 30; i++) { await sleep(120); const s = await sst(); if (s.elapsed < last - 500) wrapped = true; last = s.elapsed; maxE = Math.max(maxE, s.elapsed); }
+  assert.ok(wrapped && maxE <= 3000, `Schleife 1–3 s (max ${maxE})`);
+  await clickNow('#setupShow [data-loop]');
+  await clickNow('#setupShow [data-stop]');
+  await page.waitForFunction((i) => window.ldc.api.call('show.state', { id: i }).then((s) => !s.running && !s.loop), { timeout: T(5000), polling: 100 }, sid);
+  // aufräumen
+  const audioFn = (await sget()).tracks[0].items[0].function;
+  await page.evaluate(async (ids) => { for (const id of ids) await window.ldc.api.call('function.delete', { id }); await window.ldc.api.call('media.delete', { name: 'S1 Test.wav' }); }, [sid, audioFn]);
   await page.click('#areas button[data-area="play"]');
 });
 
