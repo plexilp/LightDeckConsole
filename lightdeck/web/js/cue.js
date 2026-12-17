@@ -138,7 +138,16 @@ export function mountCue(ctx) {
       <span class="t">${s.fadeIn ? t('Einblenden {time}', { time: secs(s.fadeIn) }) + ' · ' : ''}${s.hold >= 4294967294 ? t('bis „Weiter“') : t('Halten {time}', { time: secs(s.hold) })}</span></li>`; }).join('');
     // nur bei einem neuen Schritt zur aktuellen Zeile scrollen – ein neuer Lied-Teil soll das Scrollen nicht stören
     const key = cue.id + ':' + (cue.running ? cue.step : -1);
-    if (key !== scrolledTo) { scrolledTo = key; $('#cueList li.cur')?.scrollIntoView({ block: 'nearest' }); }
+    if (key !== scrolledTo) {
+      const first = scrolledTo === null; scrolledTo = key;
+      /* neuer Schritt: nach oben zu „Jetzt / Als Nächstes“ (mit Notizen) scrollen, damit man sieht, was jetzt dran ist –
+         nur wenn die Karten nicht schon ganz zu sehen sind; beim ersten Anzeigen nicht springen */
+      const area = $('#areaCue'), big = area?.querySelector('.cuebig');
+      if (!first && area && big && big.offsetParent !== null) {
+        const top = big.getBoundingClientRect().top - area.getBoundingClientRect().top;
+        if (top < 0 || top > area.clientHeight * 0.5) area.scrollTo({ top: Math.max(0, area.scrollTop + top - 6), behavior: 'smooth' });
+      } else if (first) $('#cueList li.cur')?.scrollIntoView({ block: 'nearest' });
+    }
   }
 
   async function act(method, extra = {}) {

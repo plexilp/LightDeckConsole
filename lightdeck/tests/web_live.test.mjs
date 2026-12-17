@@ -5241,6 +5241,33 @@ await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szen
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Ablauf: nach „Weiter“ wieder zu „Jetzt / Als Nächstes“ (mit Notizen) gescrollt, wenn man in der Liste weit unten war', async () => {
+  const ids = await page.evaluate(async () => {
+    const a = window.ldc.api, sc = [];
+    for (let i = 0; i < 20; i++) sc.push((await a.call('scene.create', { name: 'Scroll ' + i, values: [] })).id);
+    const cue = (await a.call('chaser.create', { name: 'Scroll-Ablauf', steps: sc.map((f, i) => ({ function: f, note: 'Punkt ' + (i + 1) + (i === 2 ? '\nNotiz drei' : ''), hold: null })) })).id;
+    return { sc, cue };
+  });
+  try {
+    await page.click('#areas button[data-area="cue"]');
+    await page.evaluate((i) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: i })), ids.cue);
+    await page.waitForFunction((n) => (document.querySelector('#cueSel')?.selectedOptions[0]?.textContent || '').includes(n), { timeout: T(5000) }, 'Scroll-Ablauf');
+    await clickNow('#cueGo');
+    await page.waitForFunction(() => /^1\./.test(document.querySelector('#cueCur').textContent), { timeout: T(5000) });
+    await clickNow('#cueGo');
+    await page.waitForFunction(() => /^2\./.test(document.querySelector('#cueCur').textContent), { timeout: T(5000) });
+    await page.evaluate(() => { const a = document.querySelector('#areaCue'); a.scrollTop = a.scrollHeight; });
+    await page.waitForFunction(() => { const a = document.querySelector('#areaCue'); return a.querySelector('.cuebig').getBoundingClientRect().bottom < a.getBoundingClientRect().top; }, { timeout: T(3000) });
+    await clickNow('#cueGo');
+    await page.waitForFunction(() => /^3\./.test(document.querySelector('#cueCur').textContent), { timeout: T(5000) });
+    await page.waitForFunction(() => { const a = document.querySelector('#areaCue').getBoundingClientRect(), b = document.querySelector('#areaCue .cuebig').getBoundingClientRect(); return b.top >= a.top - 1 && b.top < a.top + 40; }, { timeout: T(4000) });
+    assert.match(await page.$eval('#cueCurNotes', (e) => e.textContent), /Notiz drei/, 'Notiz des aktuellen Schritts zu sehen');
+  } finally {
+    await page.evaluate(async (x) => { const a = window.ldc.api; await a.call('function.stop', { id: x.cue }).catch(() => {}); for (const id of [x.cue, ...x.sc]) await a.call('function.delete', { id }).catch(() => {}); }, ids).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Planer aus einem Ablauf füllen: Ablauf-Editor „📋 Im Planer“, Text = aktuelle Schritte, Text ändern behält Stimmungen, speichern ändert denselben Ablauf; „Lied:“/„Punkt:“; Stimmungen gruppiert', async () => {
   const ids = await page.evaluate(async () => {
     const a = window.ldc.api;
