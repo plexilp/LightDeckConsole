@@ -30,6 +30,9 @@
 #define KXMLShowFunctionDuration QStringLiteral("Duration")
 #define KXMLShowFunctionColor QStringLiteral("Color")
 #define KXMLShowFunctionLocked QStringLiteral("Locked")
+/* LightDeck Console: Ein-/Ausblendzeit je Eintrag */
+#define KXMLShowFunctionFadeIn QStringLiteral("FadeIn")
+#define KXMLShowFunctionFadeOut QStringLiteral("FadeOut")
 
 ShowFunction::ShowFunction(quint32 id, QObject *parent)
     : QObject(parent)
@@ -40,6 +43,8 @@ ShowFunction::ShowFunction(quint32 id, QObject *parent)
     , m_color(QColor())
     , m_locked(false)
     , m_intensityOverrideId(-1)
+    , m_fadeIn(Function::defaultSpeed())
+    , m_fadeOut(Function::defaultSpeed())
 {
 }
 
@@ -160,6 +165,27 @@ void ShowFunction::setIntensityOverrideId(int id)
  * Load & Save
  ***********************************************************************/
 
+/* LightDeck Console: Ein-/Ausblendzeit je Eintrag */
+void ShowFunction::setFadeIn(uint ms)
+{
+    m_fadeIn = ms;
+}
+
+uint ShowFunction::fadeIn() const
+{
+    return m_fadeIn;
+}
+
+void ShowFunction::setFadeOut(uint ms)
+{
+    m_fadeOut = ms;
+}
+
+uint ShowFunction::fadeOut() const
+{
+    return m_fadeOut;
+}
+
 bool ShowFunction::loadXML(QXmlStreamReader &root)
 {
     if (root.name() != KXMLShowFunction)
@@ -180,6 +206,11 @@ bool ShowFunction::loadXML(QXmlStreamReader &root)
         setColor(QColor(attrs.value(KXMLShowFunctionColor).toString()));
     if (attrs.hasAttribute(KXMLShowFunctionLocked))
         setLocked(true);
+    // LightDeck Console: Ein-/Ausblendzeit je Eintrag (fehlt im originalen QLC+, wird dort ignoriert)
+    if (attrs.hasAttribute(KXMLShowFunctionFadeIn))
+        setFadeIn(attrs.value(KXMLShowFunctionFadeIn).toString().toUInt());
+    if (attrs.hasAttribute(KXMLShowFunctionFadeOut))
+        setFadeOut(attrs.value(KXMLShowFunctionFadeOut).toString().toUInt());
 
     root.skipCurrentElement();
 
@@ -207,6 +238,11 @@ bool ShowFunction::saveXML(QXmlStreamWriter *doc, quint32 trackId) const
         doc->writeAttribute(KXMLShowFunctionColor, color().name());
     if (isLocked())
         doc->writeAttribute(KXMLShowFunctionLocked, QString::number(m_locked));
+    // LightDeck Console: nur wenn gesetzt
+    if (m_fadeIn != Function::defaultSpeed())
+        doc->writeAttribute(KXMLShowFunctionFadeIn, QString::number(m_fadeIn));
+    if (m_fadeOut != Function::defaultSpeed())
+        doc->writeAttribute(KXMLShowFunctionFadeOut, QString::number(m_fadeOut));
 
     doc->writeEndElement();
 

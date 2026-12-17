@@ -1021,6 +1021,70 @@ await step('Show (Zeitleiste): anlegen, Spuren setzen, läuft zeitgenau in QLC+,
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 
+await step('Show abspielen: ab Stelle, Pause/Fortsetzen, Springen, Schleife A–B, Stopp, Ereignis show.state, Eintrag-Eigenschaften', async () => {
+  const sh = (await a.call('show.create', { name: 'Show Abspielen' })).result;
+  const r = (await a.call('show.set', { id: sh.id, tracks: [{ name: 'Licht', items: [
+    { function: 0, start: 0, duration: 1000, color: '#ff8800', locked: true, fadeIn: 300, fadeOut: null },
+    { function: 1, start: 2000, duration: 2000, fadeOut: 500 }] }] })).result;
+  const i0 = r.tracks[0].items[0], i1 = r.tracks[0].items[1];
+  assert.deepStrictEqual([i0.color, i0.locked, i0.fadeIn, i0.fadeOut, i1.locked, i1.fadeIn, i1.fadeOut], ['#ff8800', true, 300, null, false, null, 500]);
+  assert.match((await a.call('project.export')).result.xml, /<ShowFunction[^>]*FadeIn="300"/, 'Einblendzeit im Projekt (QLC+-Format)');
+  assert.strictEqual((await a.call('show.set', { id: sh.id, tracks: [{ items: [{ function: 0, start: 0, fadeIn: -1 }] }] })).error.code, 'invalid');
+  const run = async (id) => (await a.call('function.get', { id })).result.running;
+  const st0 = (await a.call('show.state', { id: sh.id })).result;
+  assert.deepStrictEqual([st0.running, st0.paused, st0.elapsed, st0.duration, st0.loop], [false, false, 0, 4000, null]);
+  a.events.length = 0;
+  // ab 2,5 s: die zweite Szene läuft sofort, die erste nicht
+  const p = (await a.call('show.play', { id: sh.id, from: 2500 })).result;
+  assert.ok(p.running && !p.paused && p.elapsed >= 2500, JSON.stringify(p));
+  const ev = await a.until((e) => e.event === 'show.state' && e.data.id === sh.id && e.data.running);
+  assert.ok(ev && ev.data.elapsed >= 2500, 'Ereignis show.state: ' + JSON.stringify(ev?.data));
+  await sleep(300);
+  assert.deepStrictEqual([await run(0), await run(1)], [false, true], 'ab 2,5 s: zweite Szene');
+  // Pause hält an (auch die Zeit), Fortsetzen geht weiter
+  const pa = (await a.call('show.pause', { id: sh.id })).result;
+  assert.ok(pa.running && pa.paused, JSON.stringify(pa));
+  await sleep(300);
+  const e1 = (await a.call('show.state', { id: sh.id })).result.elapsed; await sleep(500);
+  const e2 = (await a.call('show.state', { id: sh.id })).result.elapsed;
+  assert.ok(e2 === e1 && e1 >= 2500 && e1 < 3400, `Zeit steht in der Pause (${e1} → ${e2})`);
+  // in der Pause springen: Position gemerkt, erst ▶ spielt dort
+  const sk = (await a.call('show.seek', { id: sh.id, to: 200 })).result;
+  assert.ok(sk.paused && sk.elapsed === 200, JSON.stringify(sk));
+  await a.call('show.play', { id: sh.id }); await sleep(250);
+  assert.deepStrictEqual([await run(0), await run(1)], [true, false], 'nach Sprung auf 0,2 s: erste Szene');
+  // laufend springen
+  await a.call('show.seek', { id: sh.id, to: 3000 }); await sleep(250);
+  assert.deepStrictEqual([await run(0), await run(1)], [false, true], 'nach Sprung auf 3 s: zweite Szene');
+  // Schleife 2,0–2,8 s: läuft über 2,8 s nicht hinaus
+  assert.strictEqual((await a.call('show.loop', { id: sh.id, from: 2000, to: 2100 })).error.code, 'invalid', 'zu kurz');
+  const lp = (await a.call('show.loop', { id: sh.id, from: 2000, to: 2800 })).result;
+  assert.deepStrictEqual(lp.loop, { from: 2000, to: 2800 });
+  await a.call('show.seek', { id: sh.id, to: 2000 });
+  let maxSeen = 0, wrapped = false, last = 0;
+  for (let i = 0; i < 25; i++) {
+    await sleep(80);
+    const s = (await a.call('show.state', { id: sh.id })).result;
+    assert.ok(s.running, 'läuft in der Schleife weiter');
+    if (s.elapsed < last - 300) wrapped = true;
+    last = s.elapsed; maxSeen = Math.max(maxSeen, s.elapsed);
+  }
+  assert.ok(wrapped && maxSeen <= 2800, `Schleife springt zurück (max ${maxSeen})`);
+  assert.strictEqual((await a.call('show.loop', { id: sh.id, from: null, to: null })).result.loop, null);
+  // Stopp
+  const so = (await a.call('show.stop', { id: sh.id })).result;
+  assert.deepStrictEqual([so.running, so.elapsed], [false, 0]);
+  await sleep(300);
+  assert.deepStrictEqual([await run(sh.id), await run(1)], [false, false]);
+  assert.ok(await a.until((e) => e.event === 'show.state' && e.data.id === sh.id && !e.data.running), 'Ereignis nach Stopp');
+  // ohne id: Liste der laufenden Shows; Fehler
+  assert.deepStrictEqual((await a.call('show.state')).result, []);
+  assert.strictEqual((await a.call('show.seek', { id: sh.id, to: 100 })).error.code, 'notrunning');
+  assert.strictEqual((await a.call('show.play', { id: sh.id, from: -5 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('show.play', { id: 0 })).error.code, 'notfound', 'Szene ist keine Show');
+  await a.call('function.delete', { id: sh.id });
+});
+
 await step('Skript: anlegen, Syntax prüfen ohne Ausführen, läuft in QLC+, systemCommand gesperrt', async () => {
   const sc = (await a.call('script.create', { name: 'Skript Test', text: 'Engine.startFunction(0);\nEngine.waitTime(500);\nEngine.stopFunction(0);' })).result;
   assert.deepStrictEqual([sc.name, sc.errors], ['Skript Test', []]);

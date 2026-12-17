@@ -30,6 +30,7 @@ private slots:
     void defaults();
     void load();
     void save();
+    void fades();   // LightDeck Console
 };
 
 #endif

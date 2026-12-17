@@ -238,6 +238,18 @@ private:
     QList<QLCFixtureDef *> m_retiredDefs;        ///< beim Ersetzen abgelöste Generic-Definitionen (nicht löschen, s. ldcapi_replace.cpp)
     QJsonValue dispatchShow(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject showJson(Show *show) const;
+    // Show abspielen (ldcapi_showplay.cpp): ab Stelle, Pause, Springen, Schleife A–B, Ereignis show.state
+    QJsonValue dispatchShowPlay(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonObject showState(Show *show) const;
+    void showStateLater(quint32 id);
+    void showRestart(Show *show, quint32 at, bool paused);
+    void showTimeTick(quint32 id, quint32 ms);
+    void showStoppedByEngine(quint32 id);
+    QHash<quint32, QPair<quint32, quint32>> m_showLoop;   ///< Show-ID → Schleife (von, bis) in ms
+    QHash<quint32, quint32> m_showSeek;                   ///< Show-ID → Position, angesprungen während Pause
+    QSet<quint32> m_showStopRequested;                    ///< Show wurde absichtlich gestoppt (Schleife nicht neu starten)
+    QSet<quint32> m_showStatePending;                     ///< show.state gebündelt je Hauptschleifen-Durchlauf
+    QHash<quint32, qint64> m_showStateSent;               ///< Show-ID → Zeitpunkt des letzten Abgleichs (ms)
     QJsonValue dispatchMedia(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchScript(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject scriptJson(Script *sc) const;

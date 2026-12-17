@@ -616,7 +616,7 @@ void LdcMcp::registerTools()
             idOrName("cue list"), std::bind(&LdcMcp::toolGetCuelist, this, _1, _2));
     addTool("get_effect", "Effect details",
             "An effect: RGB matrix (algorithm, colours, properties, group, speed) or EFX movement (shape, size, speed, fixtures), "
-            "or a collection (which functions start together).",
+            "a collection (which functions start together) or a show (timeline: tracks with items in seconds, markers, BPM grid).",
             idOrName("effect"), std::bind(&LdcMcp::toolGetEffect, this, _1, _2));
     addTool("list_songs", "List songs",
             "Songs (Lieder) from Einrichten > Lieder: title, folder, number of parts, part order and the song cue list.",
@@ -1123,7 +1123,7 @@ QJsonObject LdcMcp::toolGetCuelist(const QJsonObject &args, QString &error)
 
 QJsonObject LdcMcp::toolGetEffect(const QJsonObject &args, QString &error)
 {
-    const qint64 id = resolveFunction(args, { "RGBMatrix", "EFX", "Collection" }, error);
+    const qint64 id = resolveFunction(args, { "RGBMatrix", "EFX", "Collection", "Show" }, error);
     if (id < 0)
         return QJsonObject();
     const Function *f = m_doc->function(quint32(id));
@@ -1165,6 +1165,41 @@ QJsonObject LdcMcp::toolGetEffect(const QJsonObject &args, QString &error)
             o.insert(k, e.value(k));
         o.insert("cycleSeconds", e.value("duration").toDouble() / 1000.0);
         o.insert("fixtures", fx);
+    }
+    else if (f->type() == Function::ShowType)
+    {
+        // LightDeck Console: Show (Zeitleiste) mit Spuren, Einträgen in Sekunden, Markern und Raster (project.extra)
+        const QJsonObject sh = api("show.get", QJsonObject{ { "id", id } }).toObject();
+        const LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
+        const QString key = QString::number(id);
+        QJsonArray tracks;
+        for (const QJsonValue &tv : sh.value("tracks").toArray())
+        {
+            QJsonArray items;
+            for (const QJsonValue &iv : tv.toObject().value("items").toArray())
+            {
+                const QJsonObject io = iv.toObject();
+                QJsonObject it{ { "function", io.value("name") }, { "type", io.value("type") },
+                                { "startSeconds", io.value("start").toDouble() / 1000.0 },
+                                { "durationSeconds", io.value("duration").toDouble() / 1000.0 } };
+                if (io.value("fadeIn").isDouble()) it.insert("fadeInSeconds", io.value("fadeIn").toDouble() / 1000.0);
+                if (io.value("fadeOut").isDouble()) it.insert("fadeOutSeconds", io.value("fadeOut").toDouble() / 1000.0);
+                if (io.value("locked").toBool()) it.insert("locked", true);
+                items.append(it);
+            }
+            tracks.append(QJsonObject{ { "name", tv.toObject().value("name") }, { "mute", tv.toObject().value("mute") }, { "items", items } });
+        }
+        QJsonArray markers;
+        for (const QJsonValue &mv : pd->value("showMarkers").toObject().value(key).toArray())
+            markers.append(QJsonObject{ { "name", mv.toObject().value("name") }, { "seconds", mv.toObject().value("t").toDouble() / 1000.0 } });
+        o.insert("effect", "Show (timeline: functions start at fixed times on tracks, optionally with music)");
+        o.insert("durationSeconds", sh.value("duration").toDouble() / 1000.0);
+        o.insert("tracks", tracks);
+        o.insert("markers", markers);
+        const QJsonObject g = pd->value("showGrid").toObject().value(key).toObject();
+        if (!g.isEmpty())
+            o.insert("grid", QJsonObject{ { "bpm", g.value("bpm") }, { "timeSignature", QString("%1/%2").arg(g.value("num").toInt(4)).arg(g.value("den").toInt(4)) },
+                                          { "firstBeatSeconds", g.value("offset").toDouble() / 1000.0 } });
     }
     else
     {

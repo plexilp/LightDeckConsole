@@ -124,4 +124,39 @@ void ShowFunction_Test::save()
     QVERIFY(xmlReader.attributes().value("Locked").toString() == "1");
 }
 
+/* LightDeck Console: Ein-/Ausblendzeit je Eintrag – nur gesetzt gespeichert, wieder geladen */
+void ShowFunction_Test::fades()
+{
+    ShowFunction sf(1);
+    QCOMPARE(sf.fadeIn(), Function::defaultSpeed());
+    QCOMPARE(sf.fadeOut(), Function::defaultSpeed());
+    sf.setFunctionID(5);
+    sf.setStartTime(0);
+
+    QBuffer buffer;
+    buffer.open(QIODevice::WriteOnly | QIODevice::Text);
+    QXmlStreamWriter w1(&buffer);
+    QVERIFY(sf.saveXML(&w1) == true);
+    w1.setDevice(NULL);
+    buffer.close();
+    QVERIFY(buffer.data().contains("FadeIn") == false);
+
+    sf.setFadeIn(1500);
+    sf.setFadeOut(0);
+    QBuffer buf2;
+    buf2.open(QIODevice::WriteOnly | QIODevice::Text);
+    QXmlStreamWriter w2(&buf2);
+    QVERIFY(sf.saveXML(&w2) == true);
+    w2.setDevice(NULL);
+    buf2.close();
+
+    buf2.open(QIODevice::ReadOnly | QIODevice::Text);
+    QXmlStreamReader r(&buf2);
+    r.readNextStartElement();
+    ShowFunction loaded(2);
+    QVERIFY(loaded.loadXML(r) == true);
+    QCOMPARE(loaded.fadeIn(), uint(1500));
+    QCOMPARE(loaded.fadeOut(), uint(0));
+}
+
 QTEST_APPLESS_MAIN(ShowFunction_Test)

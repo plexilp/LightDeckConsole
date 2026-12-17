@@ -78,6 +78,13 @@ public:
     void setLocked(bool locked);
     bool isLocked() const;
 
+    /** LightDeck Console: Ein-/Ausblendzeit (ms) dieses Eintrags beim Starten/Stoppen
+     *  der Funktion durch die Show. Function::defaultSpeed() = Zeiten der Funktion */
+    void setFadeIn(uint ms);
+    uint fadeIn() const;
+    void setFadeOut(uint ms);
+    uint fadeOut() const;
+
     /** Get/Set the intensity attribute override ID to
      *  control a Function intensity */
     int intensityOverrideId() const;
@@ -112,6 +119,10 @@ private:
 
     /** Intensity attribute override ID */
     int m_intensityOverrideId;
+
+    /** LightDeck Console: Ein-/Ausblendzeit dieses Eintrags (siehe setFadeIn) */
+    uint m_fadeIn;
+    uint m_fadeOut;
 
     /************************************************************************
      * Load & Save

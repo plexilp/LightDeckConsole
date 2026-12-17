@@ -308,6 +308,17 @@ await step('MCP-Werkzeug get_cuelist/get_effect: Schritte mit Notizen und Zeiten
   assert.strictEqual(song.song, 'Großer Gott');
   const e = await data('get_effect', { id: 30 });
   assert.deepStrictEqual(e.functions.map((f) => f.name), ['Blau warm', 'Spot Kanzel']);
+  // Show: Spuren, Einträge in Sekunden, Marker und Raster
+  const sh = await api('show.create', { name: 'MCP-Show' });
+  await api('show.set', { id: sh.id, tracks: [{ name: 'Licht', items: [{ function: 10, start: 1500, duration: 2000, fadeIn: 500 }] }] });
+  await api('project.extra.set', { key: 'showMarkers', value: { [sh.id]: [{ id: 'm1', name: 'Refrain', t: 3000, color: '#ffb020' }] } });
+  await api('project.extra.set', { key: 'showGrid', value: { [sh.id]: { bpm: 96, num: 3, den: 4, offset: 250 } } });
+  const se = await data('get_effect', { id: sh.id });
+  assert.deepStrictEqual(se.tracks[0].items[0], { function: 'Blau warm', type: 'Scene', startSeconds: 1.5, durationSeconds: 2, fadeInSeconds: 0.5 });
+  assert.deepStrictEqual(se.markers, [{ name: 'Refrain', seconds: 3 }]);
+  assert.deepStrictEqual(se.grid, { bpm: 96, timeSignature: '3/4', firstBeatSeconds: 0.25 });
+  await api('project.extra.set', { key: 'showMarkers', value: null }); await api('project.extra.set', { key: 'showGrid', value: null });
+  await api('function.delete', { id: sh.id });
 });
 
 await step('MCP-Werkzeug list_songs/get_song/list_service_plans/list_layouts', async () => {

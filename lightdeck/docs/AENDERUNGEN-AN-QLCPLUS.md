@@ -1,6 +1,6 @@
 # Was LightDeck Console am originalen QLC+ ändert
 
-Stand 2026-12-17, verglichen mit `qlcplus-original` (Spiegel von mcallegari/qlcplus, Stand 70af838b5).
+Stand 2026-12-18, verglichen mit `qlcplus-original` (Spiegel von mcallegari/qlcplus, Stand 70af838b5).
 Erzeugen: `git diff --stat $(git merge-base develop origin/qlcplus-original) develop -- . ':!lightdeck'`
 
 **Grundsatz:** Fast alles Eigene liegt im Ordner `lightdeck/` (Server-Erweiterung, Weboberfläche, Tests, Pakete – rund 69 000 Zeilen,
@@ -37,6 +37,10 @@ Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDID
 - **`plugins/dmxusb/src/dmxusb.{h,cpp}`:** USB-DMX-Adapter auflisten, Art/Senderate setzen, neu suchen – für die Weboberfläche
   (vorher nur über den Qt-Dialog der Desktop-Oberfläche).
 - **`engine/src/rgbscriptscache.{h,cpp}`:** Skript aus dem Cache entfernen (für gelöschte gemalte Muster).
+- **`engine/src/showfunction.{h,cpp}`, `showrunner.cpp`** (Test `showfunction_test.cpp`): Ein-/Ausblendzeit je Show-Eintrag
+  (`ShowFunction::setFadeIn/setFadeOut`, im Projekt als Attribute `FadeIn`/`FadeOut` – nur wenn gesetzt, das originale QLC+ ignoriert
+  sie). Der ShowRunner übergibt sie beim Start der Funktion (`Function::start(…, fadeIn, fadeOut)`); ohne Angabe gelten wie bisher
+  die Zeiten der Funktion. Für den Show-Editor (Stufe S1, `lightdeck/docs/KONZEPT-SHOWS.md`).
 - **`webaccess/res/webaccess-v5.{html,css}`:** Link „LightDeck Console“ in der alten Weboberfläche.
 - **`CMakeLists.txt`:** baut den Ordner `lightdeck/` mit.
 

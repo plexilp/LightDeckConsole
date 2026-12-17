@@ -558,7 +558,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "palette.list", Guest }, { "palette.values", Operator }, { "palette.create", Technician }, { "palette.update", Technician }, { "palette.delete", Technician },
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
-        { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
+        { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "show.state", Guest }, { "show.play", Operator }, { "show.pause", Operator }, { "show.stop", Operator }, { "show.seek", Operator }, { "show.loop", Operator }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
         { "io.get", Technician }, { "keypad.get", Technician }, { "keypad.set", Admin }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin }, { "library.definition.merge", Admin }, { "library.definition.update", Admin }, { "library.definition.undo", Admin }, { "library.definition.delete", Admin },
@@ -587,7 +587,7 @@ QStringList LdcApi::methodNames() const
                         "universe.list", "universe.values", "project.info", "project.export", "project.export.subset", "project.save", "project.import", "project.merge.preview", "project.merge",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set", "project.startup.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
-                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
+                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "show.state", "show.play", "show.pause", "show.stop", "show.seek", "show.loop", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "io.status", "keypad.get", "keypad.set", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
@@ -613,7 +613,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change", "mcp.snapshot.request", "mcp.snapshot.done", "mcp.preview" } },
+                                                    "universe.values", "project.state", "project.extra", "show.state", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change", "mcp.snapshot.request", "mcp.snapshot.done", "mcp.preview" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -1067,6 +1067,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchUpdate(method, params, errCode, errMsg);
     if (method.startsWith("script."))
         return dispatchScript(method, params, errCode, errMsg);
+    if (method == "show.play" || method == "show.pause" || method == "show.stop" || method == "show.seek"
+        || method == "show.state" || method == "show.loop")
+        return dispatchShowPlay(method, params, errCode, errMsg);
     if (method.startsWith("show."))
         return dispatchShow(method, params, errCode, errMsg);
     if (method.startsWith("matrix."))
@@ -1566,7 +1569,10 @@ void LdcApi::applyGrandMasterMode()
 void LdcApi::slotShowTime(quint32 ms)
 {
     if (const Function *f = qobject_cast<const Function *>(sender()))
+    {
         m_showTime.insert(f->id(), ms);
+        showTimeTick(f->id(), ms);   // Schleife A–B, regelmäßiger Abgleich (ldcapi_showplay.cpp)
+    }
 }
 
 void LdcApi::watchChaser(Function *f)
@@ -3398,6 +3404,7 @@ QByteArray LdcApi::currentUniverse(quint32 index) const
 void LdcApi::slotFunctionStarted(quint32 id)
 {
     broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", true } });
+    showStateLater(id);
     sendInputFeedback();
     songStateLater();
 }
@@ -3405,6 +3412,7 @@ void LdcApi::slotFunctionStarted(quint32 id)
 void LdcApi::slotFunctionStopped(quint32 id)
 {
     broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", false } });
+    showStoppedByEngine(id);
     sendInputFeedback();
     songStateLater();
 }

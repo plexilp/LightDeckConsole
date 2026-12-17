@@ -204,7 +204,8 @@ void ShowRunner::startShowFunction(ShowFunction *sf, Function *f, quint32 startT
             }
         }
 
-        f->start(m_doc->masterTimer(), functionParent(), startTime);
+        // LightDeck Console: Ein-/Ausblendzeit des Eintrags (Standard: die der Funktion)
+        f->start(m_doc->masterTimer(), functionParent(), startTime, sf->fadeIn(), sf->fadeOut());
     }
 
     m_runningQueue.append(QPair<quint32, quint32>(f->id(), sf->startTime() + sf->duration(m_doc)));

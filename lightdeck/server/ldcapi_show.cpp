@@ -18,6 +18,7 @@
 
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QColor>
 
 #include "ldcapi.h"
 #include "doc.h"
@@ -32,6 +33,8 @@
  * show.get    {id}                      → { id, name, running, elapsed, duration, tracks: [{ id, name, mute, items: [{ function, name, type, start, duration }] }] }
  * show.create {name}                    → wie show.get (eine leere Spur)
  * show.set    {id, rev?, tracks: [...]} → alle Spuren ersetzen (Zeiten in ms; duration 0 = Länge der Funktion). Nicht während die Show läuft.
+ *             Eintrag zusätzlich: color ("#rrggbb", leer = Standard der Art), locked, fadeIn/fadeOut (ms, null = Zeiten der Funktion)
+ *             – alles in QLC+ (ShowFunction) gespeichert; Ein-/Ausblenden je Eintrag ist eine Ergänzung von LightDeck Console.
  */
 QJsonObject LdcApi::showJson(Show *show) const
 {
@@ -47,7 +50,10 @@ QJsonObject LdcApi::showJson(Show *show) const
             total = qMax(total, sf->startTime() + d);
             items.append(QJsonObject{ { "function", qint64(sf->functionID()) }, { "name", f ? f->name() : QString() },
                                       { "type", f ? f->typeString() : QString() }, { "start", qint64(sf->startTime()) },
-                                      { "duration", qint64(d) } });
+                                      { "duration", qint64(d) }, { "color", sf->color().isValid() ? sf->color().name() : QString() },
+                                      { "locked", sf->isLocked() },
+                                      { "fadeIn", sf->fadeIn() == Function::defaultSpeed() ? QJsonValue() : QJsonValue(qint64(sf->fadeIn())) },
+                                      { "fadeOut", sf->fadeOut() == Function::defaultSpeed() ? QJsonValue() : QJsonValue(qint64(sf->fadeOut())) } });
         }
         tracks.append(QJsonObject{ { "id", qint64(t->id()) }, { "name", t->name() }, { "mute", t->isMute() }, { "items", items } });
     }
@@ -111,6 +117,12 @@ QJsonValue LdcApi::dispatchShow(const QString &method, const QJsonObject &params
                 const double st = io.value("start").toDouble(-1), du = io.value("duration").toDouble(0);
                 if (st < 0 || st > 24 * 3600 * 1000.0 || du < 0 || du > 24 * 3600 * 1000.0)
                     return fail("invalid", "\"start\"/\"duration\" in ms (0 bis 24 h)");
+                for (const char *k : { "fadeIn", "fadeOut" })
+                    if (!io.value(k).isNull() && !io.value(k).isUndefined()
+                        && (!io.value(k).isDouble() || io.value(k).toDouble() < 0 || io.value(k).toDouble() > 600000))
+                        return fail("invalid", QString("\"%1\" in ms (0 bis 600000) oder null").arg(k));
+                if (io.contains("color") && !io.value("color").toString().isEmpty() && !QColor::isValidColorName(io.value("color").toString()))
+                    return fail("invalid", "\"color\" als #rrggbb");
             }
         }
         for (Track *t : show->tracks())
@@ -135,8 +147,16 @@ QJsonValue LdcApi::dispatchShow(const QString &method, const QJsonObject &params
                 sf->setDuration(du > 0 ? du : (f && f->type() != Function::ScriptType ? f->totalDuration() : 0));
                 if (sf->duration() == 0 || sf->duration() == Function::infiniteSpeed())
                     sf->setDuration(5000);   // Szenen ohne feste Länge: 5 s
-                if (f)
+                const QString col = io.value("color").toString();
+                if (!col.isEmpty())
+                    sf->setColor(QColor(col));
+                else if (f)
                     sf->setColor(ShowFunction::defaultColor(f->type()));
+                sf->setLocked(io.value("locked").toBool(false));
+                if (io.value("fadeIn").isDouble())
+                    sf->setFadeIn(uint(io.value("fadeIn").toDouble()));
+                if (io.value("fadeOut").isDouble())
+                    sf->setFadeOut(uint(io.value("fadeOut").toDouble()));
             }
         }
         m_doc->setModified();
