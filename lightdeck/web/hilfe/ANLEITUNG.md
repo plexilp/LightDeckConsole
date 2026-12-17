@@ -305,6 +305,12 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   (Adresse und Login-Token einmal als Admin eintragen; der Token bleibt auf dem Gerät). Je Lied eine Stimmung wählen –
   gemerkte Zuordnungen und Szenen, deren Name im Titel steckt, werden vorgeschlagen. **📷** je Zeile speichert das Licht, das gerade an ist, als neue Szene für diesen Punkt. „Ablauf erstellen“ legt einen Ablauf an
   (Notiz = Liedtitel, „Weiter“ wie gewohnt) und merkt sich die Zuordnung „Lied → Stimmung“.
+  - **So wird erkannt:** Zeilen, die mit Predigt, Gebet, Lesung, Begrüßung, Abkündigung, Segen, Kollekte, Andacht, Abendmahl, Taufe,
+    Anspiel, Pause, Moderation, Vorspiel oder Nachspiel anfangen, sind Programmpunkte; alles andere ist ein Lied. Selbst festlegen:
+    „Lied: …“ oder „Punkt: …“ vorne an die Zeile. Ein Titel wie in Einrichten › Lieder (Groß-/Kleinschreibung egal) nimmt das Lied mit Teilen.
+    „So schreibst du die Liste“ unter dem Textfeld zeigt das mit Beispiel.
+  - Die **Stimmungs-Auswahl** ist gruppiert und alphabetisch: zuerst 🎵 Lieder (nach ihren Ordnern), dann Szenen, Abläufe, Muster …
+    jeweils nach Ordnern. Lieder bekommen einen Ordner im Lied-Editor (Feld „Ordner“), z. B. für Themen wie „Advent“.
 - **Lieder** (Einrichten › Gottesdienst › Lieder): jedes Lied einmal pflegen, der Planer nimmt es für jeden Gottesdienst.
   **Basis** = Grundstimmung des Lieds (Szene wählen, „📷 aktuelles Licht übernehmen“ oder „＋ neue Szene“). **Teile** (Intro, Strophe,
   Refrain, Bridge …) bauen auf der Basis auf: „wie Basis“ oder Änderungen – **Energie** dunkler/heller in Stufen von 10 %, **Farbe** für eine

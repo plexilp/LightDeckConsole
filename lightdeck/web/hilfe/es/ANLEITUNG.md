@@ -306,6 +306,12 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   (introduce una vez, como admin, la dirección y el token de acceso; el token se queda en el dispositivo). Elige un ambiente para cada canción;
   se sugieren las asignaciones recordadas y las escenas cuyo nombre aparece en el título. **📷** en cada línea guarda la luz que está encendida como escena nueva para ese punto. «Crear lista de cues» crea una lista de cues
   (nota = título de la canción, «Siguiente» como siempre) y recuerda la asignación «Canción → Ambiente».
+  - **Cómo se reconoce:** las líneas que empiezan por Predigt, Gebet, Lesung, Begrüßung, Abkündigung, Segen, Kollekte, Andacht, Abendmahl,
+    Taufe, Anspiel, Pause, Moderation, Vorspiel o Nachspiel son puntos del programa; todo lo demás es una canción. Para decidirlo tú:
+    «Song: …» o «Item: …» (o en alemán «Lied:» / «Punkt:») al principio de la línea. Un título igual que en Configurar › Canciones
+    (sin importar mayúsculas) usa esa canción con sus partes. «Cómo escribir la lista» bajo el campo de texto lo muestra con un ejemplo.
+  - La **selección de ambiente** está agrupada y en orden alfabético: primero 🎵 Canciones (por carpetas), luego escenas, listas de cues, patrones …
+    cada uno por carpeta. Las canciones tienen carpeta en el editor de canciones (campo «Carpeta»), p. ej. para temas como «Adviento».
 - **Canciones** (Configurar › Culto › Canciones): cada canción se prepara una vez y el planificador la usa en cada culto.
   **Base** = el ambiente básico de la canción (elegir escena, «📷 usar la luz actual» o «＋ nueva escena»). Las **partes** (intro, estrofa,
   estribillo, puente …) se basan en ella: «como la base» o cambios – **energía** más oscuro/más claro en pasos del 10 %, **color** para un

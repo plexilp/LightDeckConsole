@@ -660,5 +660,13 @@
  "💡 blinkt": "💡 knippert",
  "📋 Als Text": "📋 Als tekst",
  "🖨 Drucken / als PDF speichern": "🖨 Afdrukken / opslaan als pdf",
- "🪄 Assistenten": "🪄 Assistenten"
+ "🪄 Assistenten": "🪄 Assistenten",
+ "So schreibst du die Liste": "Zo schrijf je de lijst",
+ "Eine Zeile je Lied oder Programmpunkt. Nummern („1.“), Spiegelstriche und „EG 123:“ vorne werden weggelassen.": "Eén regel per lied of programmapunt. Nummers („1.”), streepjes en „EG 123:” vooraan worden weggelaten.",
+ "Als Programmpunkt (ohne Lied-Licht) gelten Zeilen, die so anfangen: {words}.": "Regels die zo beginnen gelden als programmapunt (zonder liedlicht): {words}.",
+ "Alles andere ist ein Lied. Steht der Titel genauso in Einrichten › Lieder (Groß-/Kleinschreibung egal), wird das Lied mit seinen Teilen genommen.": "Al het andere is een lied. Staat de titel precies zo in Instellen › Liederen (hoofdletters maken niet uit), dan wordt dat lied met zijn delen gebruikt.",
+ "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "Zelf bepalen: zet „Lied: …” (of „Song: …”) of „Punkt: …” (of „Item: …”) vooraan de regel.",
+ "(noch keine Abläufe)": "(nog geen cuelijsten)",
+ "Aus einem Ablauf füllen": "Vullen uit een cuelijst",
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "De stappen van deze cuelijst als lijst in de planner laden – „✓ Cuelijst maken” wijzigt dan precies deze cuelijst"
 }

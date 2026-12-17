@@ -4690,6 +4690,60 @@ await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szen
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Planer aus einem Ablauf füllen: Ablauf-Editor „📋 Im Planer“, Text = aktuelle Schritte, Text ändern behält Stimmungen, speichern ändert denselben Ablauf; „Lied:“/„Punkt:“; Stimmungen gruppiert', async () => {
+  const ids = await page.evaluate(async () => {
+    const a = window.ldc.api;
+    const sc = async (name, path) => { const r = await a.call('scene.create', { name, values: [] }); if (path) await a.call('function.path.set', { id: r.id, path }); return r.id; };
+    const s1 = await sc('PL Altar warm', 'PL Ordner'), s2 = await sc('PL Predigtlicht'), b = await sc('PL Basis');
+    const song = (await a.call('chaser.create', { name: 'Lied: PL Großer Gott', steps: [{ function: b, hold: null }] })).id;
+    const before = (await a.call('project.extra.get', { key: 'songs' })).value;
+    await a.call('project.extra.set', { key: 'songs', value: [...(Array.isArray(before) ? before : []), { id: 'plS', title: 'PL Großer Gott', folder: 'PL Themen', base: b, chaser: song, parts: [], order: [] }] });
+    const cue = (await a.call('chaser.create', { name: 'PL Gottesdienst', steps: [
+      { function: s1, note: 'Begrüßung', hold: null }, { function: song, hold: null }, { function: s2, note: 'Predigt', hold: null }] })).id;
+    return { s1, s2, b, song, cue, before };
+  });
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('chaser');
+    await page.waitForFunction((c) => [...document.querySelectorAll('#setupChaser [data-sel] option')].some((o) => o.value === String(c)), { timeout: T(5000) }, ids.cue);
+    await page.select('#setupChaser [data-sel]', String(ids.cue));
+    await page.waitForFunction((c) => document.querySelector('#setupChaser [data-sel]').value === String(c), { timeout: T(3000) }, ids.cue);
+    await clickNow('#setupChaser [data-plan]');
+    await page.waitForFunction(() => !document.querySelector('#setupPlanner').hidden && document.querySelectorAll('#setupPlanner tr[data-i]').length === 3, { timeout: T(8000) });
+    assert.strictEqual(await page.$eval('#setupPlanner [data-list]', (e) => e.value), 'Begrüßung\nPL Großer Gott\nPredigt', 'Text = aktuelle Schritte (Lied mit seinem Titel)');
+    assert.strictEqual(await page.$eval('#setupPlanner [data-name]', (e) => e.value), 'PL Gottesdienst');
+    // Stimmungen gruppiert: Lieder nach Ordnern vorn, Szenen nach Ordnern
+    const groups = await page.$$eval('#setupPlanner tr[data-i="0"] [data-m] optgroup', (g) => g.map((x) => x.label));
+    assert.ok(groups.indexOf('🎵 Lieder › PL Themen') >= 0 && groups.indexOf('🎵 Lieder › PL Themen') < groups.indexOf('Szenen › PL Ordner'), 'Lieder vor Szenen, nach Ordnern: ' + groups.join(' | '));
+    // Text ändern (umstellen, „Punkt:“, „Lied:“ ohne Stimmung): vorhandene Zeilen behalten ihre Stimmung
+    await setVal('#setupPlanner [data-list]', 'Predigt\nBegrüßung\nPL Großer Gott\nLied: Predigtlied\nPunkt: Kinder');
+    await clickNow('#setupPlanner [data-fromtext]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupPlanner tr[data-i]').length === 5, { timeout: T(3000) });
+    const rows = await page.$$eval('#setupPlanner tr[data-i]', (l) => l.map((tr) => [tr.querySelector('[data-t]').value, tr.querySelector('[data-ty]').value, tr.querySelector('[data-m]').value]));
+    assert.deepStrictEqual(rows, [['Predigt', 'item', String(ids.s2)], ['Begrüßung', 'item', String(ids.s1)], ['PL Großer Gott', 'song', String(ids.song)], ['Predigtlied', 'song', ''], ['Kinder', 'item', '']]);
+    const nChasers = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Chaser').length));
+    await clickNow('#setupPlanner [data-create]');
+    await page.waitForFunction((c) => window.ldc.api.call('cue.get', { id: c }).then((x) => x.steps.map((s) => s.note).join('|') === 'Predigt|Begrüßung|PL Großer Gott'), { timeout: T(8000), polling: 300 }, ids.cue);
+    assert.strictEqual(await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Chaser').length)), nChasers, 'kein neuer Ablauf – derselbe geändert');
+    // „Aus einem Ablauf füllen“: Punkte ohne Licht kommen aus dem gespeicherten Plan zurück; „Als Text“ schreibt „Lied:“/„Punkt:“
+    await clickNow('#setupPlanner [data-pnew]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupPlanner tr[data-i]').length === 0, { timeout: T(3000) });
+    await page.select('#setupPlanner [data-fromcue]', String(ids.cue));
+    await clickNow('#setupPlanner [data-loadcue]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupPlanner tr[data-i]').length === 5, { timeout: T(8000) });
+    assert.strictEqual(await page.$eval('#setupPlanner [data-list]', (e) => e.value), 'Predigt\nBegrüßung\nPL Großer Gott\nLied: Predigtlied\nPunkt: Kinder');
+  } finally {
+    await page.evaluate(async (x) => {
+      const a = window.ldc.api;
+      const plans = (await a.call('project.extra.get', { key: 'servicePlans' })).value;
+      if (Array.isArray(plans)) await a.call('project.extra.set', { key: 'servicePlans', value: plans.filter((p) => p.chaser !== x.cue) });
+      await a.call('project.extra.set', { key: 'songs', value: Array.isArray(x.before) ? x.before : null });
+      for (const id of [x.cue, x.song, x.s1, x.s2, x.b]) await a.call('function.delete', { id }).catch(() => {});
+    }, ids).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

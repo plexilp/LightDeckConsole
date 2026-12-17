@@ -34,8 +34,14 @@ export function suggestMood(title, type, moods, fns, def, history = []) {
 /** Liedliste aus Text: eine Zeile je Punkt; „Predigt“, „Gebet“ … als Programmpunkt, sonst Lied. Nummern/Spiegelstriche weg. */
 export function parseList(text) {
   const items = ['predigt', 'gebet', 'lesung', 'begrüßung', 'abkündigung', 'segen', 'kollekte', 'andacht', 'abendmahl', 'taufe', 'anspiel', 'pause', 'moderation', 'vorspiel', 'nachspiel'];
+  /* ausdrücklich: „Lied: …“ bzw. „Punkt: …“ / „Programmpunkt: …“ (auch englisch „Song:“ / „Item:“) vorne an der Zeile */
+  const FORCE = /^(lied|song|punkt|programmpunkt|item)\s*:\s*/i;
   return String(text).split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]\s*|\d{1,3}[.)]\s+|EG\s*\d+:?\s*)/i, '').trim()).filter(Boolean).slice(0, 80)
-    .map((title) => ({ title: title.slice(0, 200), type: items.some((w) => normT(title).startsWith(w)) ? 'item' : 'song', note: '' }));
+    .map((line) => {
+      const m = line.match(FORCE), title = (m ? line.slice(m[0].length) : line).trim();
+      const type = m ? (/^(lied|song)$/i.test(m[1]) ? 'song' : 'item') : items.some((w) => normT(title).startsWith(w)) ? 'item' : 'song';
+      return { title: title.slice(0, 200), type, note: '' };
+    }).filter((r) => r.title);
 }
 
 /**
@@ -56,9 +62,23 @@ export function mountService(ctx) {
       <button type="button" data-pcopy title="${t('Als Vorlage für einen neuen Gottesdienst übernehmen')}">${t('⧉ Als Vorlage')}</button>
       <button type="button" data-pdel class="danger" title="${t('Nur den Plan vergessen – der Ablauf selbst bleibt')}">✕</button>
       <span class="grow"></span><button type="button" data-pnew>${t('＋ Neuer Plan')}</button></div>
+    <div class="row plfrom"><label>${t('Aus einem Ablauf füllen')} <select data-fromcue aria-label="${t('Aus einem Ablauf füllen')}"></select></label>
+      <button type="button" data-loadcue title="${t('Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf')}">${t('Laden')}</button></div>
     <p class="plstate small" data-pstate hidden></p>
     <div class="grid2 plsrc">
       <label>${t('Liedliste (eine Zeile je Lied oder Programmpunkt)')}<textarea data-list rows="7" placeholder="Großer Gott, wir loben dich&#10;Begrüßung&#10;10.000 Reasons&#10;Predigt&#10;Segen"></textarea>
+        <details class="plhelp small"><summary>${t('So schreibst du die Liste')}</summary>
+          <ul>
+            <li>${t('Eine Zeile je Lied oder Programmpunkt. Nummern („1.“), Spiegelstriche und „EG 123:“ vorne werden weggelassen.')}</li>
+            <li>${t('Als Programmpunkt (ohne Lied-Licht) gelten Zeilen, die so anfangen: {words}.', { words: 'Predigt, Gebet, Lesung, Begrüßung, Abkündigung, Segen, Kollekte, Andacht, Abendmahl, Taufe, Anspiel, Pause, Moderation, Vorspiel, Nachspiel' })}</li>
+            <li>${t('Alles andere ist ein Lied. Steht der Titel genauso in Einrichten › Lieder (Groß-/Kleinschreibung egal), wird das Lied mit seinen Teilen genommen.')}</li>
+            <li>${t('Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.')}</li>
+          </ul>
+          <pre translate="no">1. Großer Gott, wir loben dich
+Begrüßung
+Lied: Segne uns, o Herr
+Punkt: Kinder-Abschied
+Predigt</pre></details>
         <span class="row"><button type="button" data-fromtext>${t('Liste übernehmen')}</button><button type="button" data-totext title="${t('Die Punkte unten als Text ausgeben (zum Kopieren)')}">${t('📋 Als Text')}</button></span></label>
       <div class="ctbox"><b>${t('Aus ChurchTools')}</b>
         <div class="row"><select data-ctevent aria-label="${t('Gottesdienst in ChurchTools')}"><option value="">${t('– erst laden –')}</option></select><button type="button" data-ctload>${t('Termine laden')}</button><button type="button" data-ctagenda>${t('Ablauf holen')}</button></div>
@@ -75,7 +95,29 @@ export function mountService(ctx) {
       <button type="button" data-asnew hidden title="${t('Den geöffneten Plan als zusätzlichen Ablauf speichern')}">${t('Als neuen Ablauf speichern')}</button>
       <button type="button" data-create class="primary">${t('✓ Ablauf erstellen')}</button></div>`;
   const pq = (k) => pbox.querySelector(`[data-${k}]`);
-  const fnOpts = (sel, empty) => `<option value="">${empty}</option>` + fns.map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+  /* Stimmungs-Auswahl gruppiert und alphabetisch: zuerst die Lieder (nach ihren Ordnern), dann je Art (Szenen, Abläufe …)
+     nach den Ordnern der Funktionen. Teil-Szenen der Lieder stehen nicht einzeln da (die gehören zum Lied). */
+  const TYPE_LABEL = { Scene: 'Szenen', Chaser: 'Abläufe', Sequence: 'Sequenzen', RGBMatrix: 'RGB-Muster', EFX: 'Bewegungen', Collection: 'Kollektionen', Show: 'Shows' };
+  const byName = (a, b) => String(a).localeCompare(String(b), locale(), { numeric: true, sensitivity: 'base' });
+  function fnOpts(sel, empty) {
+    const opt = (id, name) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(name)}</option>`;
+    const groups = new Map();   /* Beschriftung → [{ id, name }] */
+    const add = (label, id, name) => { if (!groups.has(label)) groups.set(label, []); groups.get(label).push({ id, name }); };
+    const songChasers = new Set(), partFns = new Set();
+    for (const s of library) {
+      if (!fns.some((f) => f.id === s.chaser)) continue;
+      songChasers.add(s.chaser);
+      for (const p of s.parts || []) { if (p.scene !== s.base) partFns.add(p.scene); partFns.add(p.coll); }
+    }
+    const songs = library.filter((s) => songChasers.has(s.chaser)).sort((a, b) => byName(a.folder || '', b.folder || '') || byName(a.title, b.title));
+    for (const s of songs) add('🎵 ' + t('Lieder') + (s.folder ? ' › ' + s.folder : ''), s.chaser, s.title);
+    const order = Object.keys(TYPE_LABEL);
+    const rest = fns.filter((f) => !songChasers.has(f.id) && (!partFns.has(f.id) || f.id === sel))
+      .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || byName(a.path || '', b.path || '') || byName(a.name, b.name));
+    for (const f of rest) add(t(TYPE_LABEL[f.type] || f.type) + (f.path ? ' › ' + f.path : ''), f.id, f.name);
+    return `<option value="">${empty}</option>` + [...groups].map(([label, list]) =>
+      `<optgroup label="${esc(label)}">${list.sort((a, b) => byName(a.name, b.name)).map((x) => opt(x.id, x.name)).join('')}</optgroup>`).join('');
+  }
   /** frühere Zuordnungen (neueste zuerst): aus gespeicherten Abläufen */
   const history = () => [...plans].sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .flatMap((p) => (p.rows || []).filter((r) => r.mood !== null && r.mood !== undefined).map((r) => ({ title: r.title, function: r.mood, plan: p.name })));
@@ -110,6 +152,15 @@ export function mountService(ctx) {
     }).join('') || `<tr><td colspan="5" class="muted">${t('Noch nichts – links eine Liste einfügen, „＋ Lied / Punkt“ oder aus ChurchTools holen.')}</td></tr>`;
   }
   function renderPlans() {
+    { /* alle Abläufe (ohne die Lied-Abläufe), nach Ordnern und alphabetisch */
+      const songCh = new Set(library.map((x) => x.chaser));
+      const cues = fns.filter((f) => f.type === 'Chaser' && !songCh.has(f.id)).sort((a, b) => byName(a.path || '', b.path || '') || byName(a.name, b.name));
+      const keepCue = pq('fromcue').value;
+      const byPath = new Map(); for (const f of cues) { const k = f.path || ''; if (!byPath.has(k)) byPath.set(k, []); byPath.get(k).push(f); }
+      pq('fromcue').innerHTML = cues.length ? [...byPath].map(([k, l]) => { const o = l.map((f) => `<option value="${f.id}" ${String(f.id) === keepCue ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+        return k ? `<optgroup label="${esc(k)}">${o}</optgroup>` : o; }).join('') : `<option value="">${t('(noch keine Abläufe)')}</option>`;
+      pq('loadcue').disabled = !cues.length;
+    }
     const sorted = [...plans].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     pq('plans').innerHTML = sorted.length ? sorted.map((p) => `<option value="${esc(p.id)}" ${p.id === openPlan ? 'selected' : ''}>${esc(p.name)} · ${new Date(p.date).toLocaleDateString(locale())} · ${t('{n} Punkte', { n: (p.rows || []).length })}</option>`).join('')
       : `<option value="">${t('(noch keine – „✓ Ablauf erstellen“ speichert den Plan)')}</option>`;
@@ -120,12 +171,23 @@ export function mountService(ctx) {
     pq('create').textContent = op ? t('✓ Ablauf aktualisieren') : t('✓ Ablauf erstellen');
     pq('asnew').hidden = !op;
   }
-  const suggest = (it) => { const ls = it.type === 'song' ? libSong(it.title) : null; return ls ? ls.chaser : suggestMood(it.title, it.type, moods, fns, pq('def').value, history()); };
+  /* Lied-Abläufe („Lied: …“) nur über den genauen Titel, nicht über ähnliche Wörter (sonst bekäme jedes „… Lied“ irgendein Lied) */
+  const suggest = (it) => {
+    const ls = it.type === 'song' ? libSong(it.title) : null; if (ls) return ls.chaser;
+    const songCh = new Set(library.map((x) => x.chaser));
+    return suggestMood(it.title, it.type, moods, fns.filter((f) => !songCh.has(f.id)), pq('def').value, history());
+  };
   function take(items) {
-    rows = items.map((it) => ({ ...it, mood: suggest(it) }));
+    /* Zeilen, die es schon gibt (gleicher Titel), behalten ihre gewählte Stimmung – Text bearbeiten und neu übernehmen verliert nichts */
+    const before = new Map(); for (const r of rows) { const k = normT(r.title) + '|' + r.type; if (r.title.trim() && !before.has(k)) before.set(k, r); }
+    rows = items.map((it) => { const old = before.get(normT(it.title) + '|' + it.type); return old ? { ...it, mood: old.mood, auto: old.auto } : { ...it, mood: suggest(it) }; });
     renderRows();
   }
-  const rowsText = () => rows.map((r) => r.title.trim()).filter(Boolean).join('\n');
+  /* als Text: „Lied:“/„Punkt:“ nur dort davor, wo die Art sonst falsch erkannt würde – so kommt beim Übernehmen dasselbe heraus */
+  const rowsText = () => rows.filter((r) => r.title.trim()).map((r) => {
+    const title = r.title.trim(), auto = parseList(title)[0]?.type, want = r.type === 'item' ? 'item' : 'song';
+    return auto === want ? title : (want === 'song' ? 'Lied: ' : 'Punkt: ') + title;
+  }).join('\n');
   function openFrom(p, asCopy) {
     rows = (p.rows || []).map((r) => ({ title: r.title, type: r.type || 'song', mood: fns.some((f) => f.id === r.mood) ? r.mood : (r.mood === null ? null : suggest(r)) }));
     pq('list').value = p.text || rowsText();
@@ -150,18 +212,32 @@ export function mountService(ctx) {
     renderSongs(); renderRows(); renderPlans();
     try { const s = await api.call('planner.churchtools.settings.get'); pq('cturl').value = s.url || ''; pq('ctcfg').open = !s.url || !s.hasToken; pq('cttoken').placeholder = s.hasToken ? t('(gespeichert – nur zum Ändern ausfüllen)') : t('Login-Token einfügen'); } catch { /* Rolle */ }
   }
-  /** aus dem Bereich „Ablauf“: diesen Ablauf im Planer öffnen (gespeicherter Plan, sonst aus den Schritten) */
+  /** einen vorhandenen Ablauf in den Planer holen: Zeilen immer aus den aktuellen Schritten (auch wenn er inzwischen anderswo
+      geändert wurde), Art aus dem gespeicherten Plan bzw. der Lied-Bibliothek; das Textfeld zeigt die Liste gleich als Text.
+      „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf. */
   async function openChaser(id) {
     await loadPlanner();
-    const p = plans.filter((x) => x.chaser === id).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
+    const saved = plans.filter((x) => x.chaser === id).sort((a, b) => String(b.date).localeCompare(String(a.date)))[0];
     const done = () => window.dispatchEvent(new CustomEvent('ldc:planner-opened', { detail: id }));   // fertig (für Tests und andere Teile)
-    if (p) { openFrom(p, false); done(); return; }
     const c = await api.call('cue.get', { id });
     const known = new Set(fns.map((f) => f.id));
-    const plan = { id: 'pl' + Date.now().toString(36), name: c.name, chaser: id, date: new Date().toISOString(),
+    const savedType = new Map((saved?.rows || []).map((r) => [normT(r.title), r.type]));
+    const plan = { id: saved?.id || 'pl' + Date.now().toString(36), name: c.name, chaser: id, date: saved?.date || new Date().toISOString(),
       fade: Math.round(((c.steps[0]?.fadeIn) || 0) / 100) / 10,
-      rows: c.steps.map((s) => ({ title: s.note || s.name, type: parseList(s.note || s.name)[0]?.type || 'song', mood: known.has(s.function) ? s.function : null })) };
-    transient = plan; plans.push(plan);
+      rows: c.steps.map((s) => {
+        const song = library.find((x) => x.chaser === s.function);
+        const title = s.note || (song ? song.title : s.name);
+        const type = song ? 'song' : savedType.get(normT(title)) || parseList(title)[0]?.type || 'song';
+        return { title, type, mood: known.has(s.function) ? s.function : null };
+      }) };
+    /* passt der gespeicherte Plan noch zum Ablauf (gleiche Punkte mit Licht in derselben Reihenfolge), seine Zeilen nehmen –
+       dann bleiben auch Punkte ohne Lichtwechsel stehen, die im Ablauf selbst fehlen */
+    if (saved) {
+      const lit = (saved.rows || []).filter((r) => r.mood !== null && r.mood !== undefined && String(r.title || '').trim());
+      const same = lit.length === plan.rows.length && lit.every((r, i) => normT(r.title) === normT(plan.rows[i].title) && r.mood === plan.rows[i].mood);
+      if (same) plan.rows = saved.rows.map((r) => ({ title: r.title, type: r.type || 'song', mood: r.mood === undefined ? null : r.mood }));
+      plans = plans.map((x) => (x.id === saved.id ? plan : x));
+    } else { transient = plan; plans.push(plan); }
     openFrom(plan, false);
     done();
   }
@@ -217,7 +293,8 @@ export function mountService(ctx) {
       }
       if (b.matches('[data-pnew]')) { rows = []; openPlan = null; pq('list').value = ''; pq('name').value = t('Gottesdienst {date}', { date: new Date().toLocaleDateString(locale()) }); renderRows(); renderPlans(); }
       const sel = plans.find((p) => p.id === pq('plans').value);
-      if (b.matches('[data-popen]') && sel) openFrom(sel, false);
+      if (b.matches('[data-popen]') && sel) { if (sel.chaser && fns.some((f) => f.id === sel.chaser)) await openChaser(sel.chaser); else openFrom(sel, false); }
+      if (b.matches('[data-loadcue]') && pq('fromcue').value) await openChaser(Number(pq('fromcue').value));
       if (b.matches('[data-pcopy]') && sel) openFrom(sel, true);
       if (b.matches('[data-pdel]') && sel && confirm(t('Plan „{name}“ vergessen? Der Ablauf selbst bleibt erhalten.', { name: sel.name }))) {
         plans = plans.filter((p) => p !== sel); if (openPlan === sel.id) openPlan = null;

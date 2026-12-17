@@ -291,6 +291,12 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   (saisir une fois l’adresse et le jeton de connexion en admin ; le jeton reste sur l’appareil). Choisir une ambiance par chant –
   les associations mémorisées et les scènes dont le nom figure dans le titre sont suggérées. **📷** sur chaque ligne enregistre la lumière actuellement allumée comme nouvelle scène pour ce point. « Créer la conduite » crée une conduite
   (note = titre du chant, « Suivant » comme d’habitude) et mémorise l’association « Chant → ambiance ».
+  - **Reconnaissance :** les lignes commençant par Predigt, Gebet, Lesung, Begrüßung, Abkündigung, Segen, Kollekte, Andacht, Abendmahl,
+    Taufe, Anspiel, Pause, Moderation, Vorspiel ou Nachspiel sont des points du programme ; tout le reste est un chant. Pour choisir vous-même :
+    « Song: … » ou « Item: … » (ou en allemand « Lied: » / « Punkt: ») en début de ligne. Un titre identique à Configuration › Chants
+    (majuscules indifférentes) utilise ce chant avec ses parties. « Comment écrire la liste » sous le champ de texte le montre avec un exemple.
+  - Le **choix d’ambiance** est groupé et alphabétique : d’abord 🎵 Chants (par dossiers), puis scènes, conduites, motifs … chacun par dossier.
+    Les chants reçoivent un dossier dans l’éditeur de chant (champ « Dossier »), p. ex. pour des thèmes comme « Avent ».
 - **Chants** (Configuration › Culte › Chants) : préparer chaque chant une seule fois, le planificateur le reprend pour chaque culte.
   **Base** = l’ambiance de base du chant (choisir une scène, « 📷 reprendre la lumière actuelle » ou « ＋ nouvelle scène »). Les **parties**
   (intro, couplet, refrain, pont …) s’appuient sur la base : « comme la base » ou des modifications – **énergie** plus sombre/plus clair par

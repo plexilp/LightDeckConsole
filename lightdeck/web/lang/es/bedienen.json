@@ -660,5 +660,13 @@
  "＋ Lied / Punkt": "＋ Canción / Punto",
  "＋ Neuer Plan": "＋ Plan nuevo",
  "＋ Regel": "＋ Regla",
- "＋ hinzufügen": "＋ añadir"
+ "＋ hinzufügen": "＋ añadir",
+ "So schreibst du die Liste": "Cómo escribir la lista",
+ "Eine Zeile je Lied oder Programmpunkt. Nummern („1.“), Spiegelstriche und „EG 123:“ vorne werden weggelassen.": "Una línea por canción o punto del programa. Los números («1.»), guiones y «EG 123:» al principio se eliminan.",
+ "Als Programmpunkt (ohne Lied-Licht) gelten Zeilen, die so anfangen: {words}.": "Las líneas que empiezan así cuentan como punto del programa (sin luz de canción): {words}.",
+ "Alles andere ist ein Lied. Steht der Titel genauso in Einrichten › Lieder (Groß-/Kleinschreibung egal), wird das Lied mit seinen Teilen genommen.": "Todo lo demás es una canción. Si el título coincide con uno de Configurar › Canciones (sin importar mayúsculas), se usa esa canción con sus partes.",
+ "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "Para decidirlo tú: empieza la línea con «Lied: …» (o «Song: …») o «Punkt: …» (o «Item: …»).",
+ "(noch keine Abläufe)": "(aún no hay listas de cues)",
+ "Aus einem Ablauf füllen": "Rellenar desde una lista de cues",
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Cargar los pasos de esta lista de cues en el planificador – «✓ Crear lista de cues» cambia entonces exactamente esta lista"
 }

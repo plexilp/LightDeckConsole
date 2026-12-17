@@ -660,5 +660,13 @@
  "⊕ Aus anderem Projekt übernehmen": "⊕ Take over from another project",
  "⊕ Aus anderem Projekt übernehmen …": "⊕ Take over from another project …",
  "✓ {from} → „{to}“": "✓ {from} → “{to}”",
- "✓ {name}": "✓ {name}"
+ "✓ {name}": "✓ {name}",
+ "So schreibst du die Liste": "How to write the list",
+ "Eine Zeile je Lied oder Programmpunkt. Nummern („1.“), Spiegelstriche und „EG 123:“ vorne werden weggelassen.": "One line per song or programme item. Leading numbers (“1.”), dashes and “EG 123:” are removed.",
+ "Als Programmpunkt (ohne Lied-Licht) gelten Zeilen, die so anfangen: {words}.": "Lines starting like this count as programme items (no song light): {words}.",
+ "Alles andere ist ein Lied. Steht der Titel genauso in Einrichten › Lieder (Groß-/Kleinschreibung egal), wird das Lied mit seinen Teilen genommen.": "Everything else is a song. If the title matches one in Setup › Songs (case does not matter), that song with its parts is used.",
+ "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "To decide yourself, start the line with “Lied: …” (or “Song: …”) or “Punkt: …” (or “Item: …”).",
+ "(noch keine Abläufe)": "(no cue lists yet)",
+ "Aus einem Ablauf füllen": "Fill from a cue list",
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Load the steps of this cue list into the planner as a list – “✓ Create cue list” then changes exactly this cue list"
 }

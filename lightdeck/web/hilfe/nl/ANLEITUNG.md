@@ -304,6 +304,12 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   (vul adres en login-token eenmalig in als admin; de token blijft op het apparaat). Kies per lied een sfeer –
   onthouden koppelingen en scènes waarvan de naam in de titel staat, worden voorgesteld. **📷** per regel slaat het licht dat nu aan is op als nieuwe scène voor dit punt. “Cuelijst maken” maakt een cuelijst aan
   (notitie = liedtitel, “Verder” zoals gebruikelijk) en onthoudt de koppeling “Lied → sfeer”.
+  - **Zo wordt herkend:** regels die beginnen met Predigt, Gebet, Lesung, Begrüßung, Abkündigung, Segen, Kollekte, Andacht, Abendmahl,
+    Taufe, Anspiel, Pause, Moderation, Vorspiel of Nachspiel zijn programmapunten; al het andere is een lied. Zelf bepalen: „Song: …” of
+    „Item: …” (of Duits „Lied:” / „Punkt:”) vooraan de regel. Een titel zoals in Instellen › Liederen (hoofdletters maken niet uit) neemt dat lied met delen.
+    „Zo schrijf je de lijst” onder het tekstveld laat het zien met een voorbeeld.
+  - De **sfeerkeuze** is gegroepeerd en alfabetisch: eerst 🎵 Liederen (per map), dan scènes, cuelijsten, patronen … telkens per map.
+    Liederen krijgen een map in de liededitor (veld „Map”), bijv. voor thema’s zoals „Advent”.
 - **Liederen** (Instellen › Dienst › Liederen): elk lied één keer instellen, de planner gebruikt het voor elke dienst.
   **Basis** = de basisstemming van het lied (scène kiezen, „📷 huidig licht overnemen” of „＋ nieuwe scène”). **Delen** (intro, couplet,
   refrein, bridge …) bouwen op de basis voort: „zoals basis” of wijzigingen – **energie** donkerder/helderder in stappen van 10 %,

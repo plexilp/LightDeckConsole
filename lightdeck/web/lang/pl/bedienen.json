@@ -660,5 +660,13 @@
  "＋ Lied / Punkt": "＋ Pieśń / punkt",
  "＋ Neuer Plan": "＋ Nowy plan",
  "＋ Regel": "＋ Reguła",
- "＋ hinzufügen": "＋ dodaj"
+ "＋ hinzufügen": "＋ dodaj",
+ "So schreibst du die Liste": "Jak pisać listę",
+ "Eine Zeile je Lied oder Programmpunkt. Nummern („1.“), Spiegelstriche und „EG 123:“ vorne werden weggelassen.": "Jedna linia na pieśń lub punkt programu. Numery („1.”), myślniki i „EG 123:” na początku są pomijane.",
+ "Als Programmpunkt (ohne Lied-Licht) gelten Zeilen, die so anfangen: {words}.": "Linie zaczynające się tak są punktami programu (bez światła pieśni): {words}.",
+ "Alles andere ist ein Lied. Steht der Titel genauso in Einrichten › Lieder (Groß-/Kleinschreibung egal), wird das Lied mit seinen Teilen genommen.": "Wszystko inne to pieśń. Jeśli tytuł jest taki sam jak w Konfiguracja › Pieśni (wielkość liter bez znaczenia), używana jest ta pieśń z jej częściami.",
+ "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "Aby samemu ustalić: zacznij linię od „Lied: …” (lub „Song: …”) albo „Punkt: …” (lub „Item: …”).",
+ "(noch keine Abläufe)": "(brak list cue)",
+ "Aus einem Ablauf füllen": "Wypełnij z listy cue",
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Wczytaj kroki tej listy cue do Plannera – „✓ Utwórz listę cue” zmieni wtedy dokładnie tę listę"
 }

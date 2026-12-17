@@ -305,6 +305,12 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   (adres i token logowania wpisz raz jako admin; token zostaje na urządzeniu). Dla każdej pieśni wybierz nastrój –
   zapamiętane przypisania i sceny, których nazwa występuje w tytule, są proponowane. **📷** w każdym wierszu zapisuje światło, które jest teraz włączone, jako nową scenę dla tego punktu. „Utwórz listę cue” tworzy listę cue
   (notatka = tytuł pieśni, „Dalej” jak zwykle) i zapamiętuje przypisanie „Pieśń → nastrój”.
+  - **Rozpoznawanie:** linie zaczynające się od Predigt, Gebet, Lesung, Begrüßung, Abkündigung, Segen, Kollekte, Andacht, Abendmahl,
+    Taufe, Anspiel, Pause, Moderation, Vorspiel lub Nachspiel to punkty programu; wszystko inne to pieśń. Aby samemu ustalić: „Song: …” lub
+    „Item: …” (albo po niemiecku „Lied:” / „Punkt:”) na początku linii. Tytuł taki jak w Konfiguracja › Pieśni (wielkość liter bez znaczenia)
+    używa tej pieśni z częściami. „Jak pisać listę” pod polem tekstowym pokazuje to na przykładzie.
+  - **Wybór nastroju** jest pogrupowany i alfabetyczny: najpierw 🎵 Pieśni (według folderów), potem sceny, listy cue, wzory … każde według folderów.
+    Pieśni dostają folder w edytorze pieśni (pole „Folder”), np. dla tematów jak „Adwent”.
 - **Pieśni** (Konfiguracja › Nabożeństwo › Pieśni): każdą pieśń przygotowuje się raz, Planner używa jej w każdym nabożeństwie.
   **Baza** = podstawowy nastrój pieśni (wybierz scenę, „📷 przejmij bieżące światło” lub „＋ nowa scena”). **Części** (intro, zwrotka,
   refren, bridge …) bazują na niej: „jak baza” albo zmiany – **energia** ciemniej/jaśniej w krokach po 10 %, **kolor** dla grupy lub dla

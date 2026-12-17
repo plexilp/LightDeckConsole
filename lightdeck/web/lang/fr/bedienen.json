@@ -660,5 +660,13 @@
  "＋ Lied / Punkt": "＋ Chant / point",
  "＋ Neuer Plan": "＋ Nouveau plan",
  "＋ Regel": "＋ Règle",
- "＋ hinzufügen": "＋ ajouter"
+ "＋ hinzufügen": "＋ ajouter",
+ "So schreibst du die Liste": "Comment écrire la liste",
+ "Eine Zeile je Lied oder Programmpunkt. Nummern („1.“), Spiegelstriche und „EG 123:“ vorne werden weggelassen.": "Une ligne par chant ou élément du programme. Les numéros (« 1. »), tirets et « EG 123: » en début de ligne sont retirés.",
+ "Als Programmpunkt (ohne Lied-Licht) gelten Zeilen, die so anfangen: {words}.": "Les lignes commençant ainsi sont des éléments du programme (sans lumière de chant) : {words}.",
+ "Alles andere ist ein Lied. Steht der Titel genauso in Einrichten › Lieder (Groß-/Kleinschreibung egal), wird das Lied mit seinen Teilen genommen.": "Tout le reste est un chant. Si le titre figure tel quel dans Configuration › Chants (majuscules indifférentes), ce chant avec ses parties est utilisé.",
+ "Selbst festlegen: „Lied: …“ oder „Punkt: …“ vorne an die Zeile schreiben.": "Pour choisir vous-même : commencez la ligne par « Lied: … » (ou « Song: … ») ou « Punkt: … » (ou « Item: … »).",
+ "(noch keine Abläufe)": "(pas encore de conduites)",
+ "Aus einem Ablauf füllen": "Remplir depuis une conduite",
+ "Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf": "Charger les pas de cette conduite comme liste dans le planificateur – « ✓ Créer la conduite » modifie alors exactement cette conduite"
 }

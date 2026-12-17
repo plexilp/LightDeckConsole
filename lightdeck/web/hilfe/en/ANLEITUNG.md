@@ -308,6 +308,12 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   (enter the address and login token once as admin; the token stays on the device). Choose a mood for each song –
   remembered assignments and scenes whose name appears in the title are suggested. **📷** in each row saves the light that is currently on as a new scene for this item. “Create cue list” creates a cue list
   (note = song title, “Next” as usual) and remembers the “Song → mood” assignment.
+  - **How lines are recognised:** lines starting with Predigt, Gebet, Lesung, Begrüßung, Abkündigung, Segen, Kollekte, Andacht, Abendmahl,
+    Taufe, Anspiel, Pause, Moderation, Vorspiel or Nachspiel are agenda items; everything else is a song. To decide yourself, start the line
+    with “Song: …” or “Item: …” (German “Lied:” / “Punkt:” works too). A title as in Setup › Songs (case does not matter) uses that song with its parts.
+    “How to write the list” below the text field shows this with an example.
+  - The **mood selection** is grouped and alphabetical: first 🎵 Songs (by their folders), then scenes, cue lists, patterns … each by folder.
+    Songs get a folder in the song editor (field “Folder”), e.g. for themes like “Advent”.
 - **Songs** (Setup › Service › Songs): set up each song once, the planner uses it for every service.
   **Base** = the basic mood of the song (choose a scene, “📷 use current light” or “＋ new scene”). **Parts** (intro, verse, chorus,
   bridge …) build on the base: “like base” or changes – **energy** darker/brighter in steps of 10 %, **colour** for a group or for

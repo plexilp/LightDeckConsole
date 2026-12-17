@@ -25,7 +25,8 @@ export function mountChasers(ctx, kind, box) {
       <button type="button" data-del class="danger" title="${t('Löschen')}">🗑 ${t('Löschen')}</button>
       <span class="grow"></span>
       <button type="button" data-play title="${t('Mit QLC+ abspielen')}">▶ ${t('Testen')}</button>
-      <button type="button" data-cue title="${t('Im Bereich „Ablauf“ Schritt für Schritt bedienen')}">⇢ ${t('Im Ablauf bedienen')}</button></div>
+      <button type="button" data-cue title="${t('Im Bereich „Ablauf“ Schritt für Schritt bedienen')}">⇢ ${t('Im Ablauf bedienen')}</button>
+      ${seq ? '' : `<button type="button" data-plan title="${t('Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren')}">📋 ${t('Im Planer')}</button>`}</div>
     <p class="muted small" data-intro>${seq
       ? t('Eine Sequenz speichert in jedem Schritt eigenes Licht: Licht einstellen (Bedienen, Gruppen, Mischpult …), dann „＋ Schritt“ oder beim Schritt „📷 übernehmen“.')
       : t('Ein Ablauf (Chaser) spielt vorhandene Szenen und Funktionen nacheinander ab. Halten leer = wartet auf „Weiter“ (z. B. im Gottesdienst).')}</p>
@@ -145,6 +146,12 @@ export function mountChasers(ctx, kind, box) {
   };
   q('play').onclick = async () => {
     try { await api.call(running ? 'function.stop' : 'function.start', { id: cue.id }); } catch (e) { banner(e.message, 'bad'); }
+  };
+  if (q('plan')) q('plan').onclick = () => {   /* Liste dieses Ablaufs im Planer bearbeiten – „✓ Ablauf erstellen“ ändert ihn dann */
+    if (!cue) return;
+    const b = document.querySelector('#setupNav button[data-sub="planner"]'), sel = document.querySelector('#setupNavSel');
+    if (b && b.offsetParent) b.click(); else if (sel) { sel.value = 'planner'; sel.dispatchEvent(new Event('change')); }
+    window.dispatchEvent(new CustomEvent('ldc:planner-open', { detail: cue.id }));
   };
   q('cue').onclick = () => {
     window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: cue.id }));
