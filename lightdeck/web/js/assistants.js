@@ -9,6 +9,8 @@ import { colorValues } from '../sim/functions.js';
 import { isMoving } from '../sim/fixtures.js';
 import { createLayout, fnItem, faderItem, labelItem, uid } from '../sim/layouts.js';
 import { t } from './i18n.js';
+import { fnOptions } from './fnselect.js';
+import { folderOf } from './listsort.js';
 
 const FREE = 24;   // Spalten im freien Raster (wie FREE_COLS in widgets.js)
 
@@ -221,7 +223,7 @@ export function mountAssistants(ctx, hooks) {
       const used = new Map();
       cueRows = CUE_TEMPLATES[val('tpl')].steps.map(([note, words]) => ({ note, fn: matchScene(words, scenes, used)?.id || '' }));
       box.innerHTML = scenes.length ? `<table class="astable"><tbody>${cueRows.map((r, i) => `<tr><td>${i + 1}</td><td><input data-cn="${i}" value="${esc(r.note)}" maxlength="200" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}"></td>
-        <td><select data-cf="${i}" aria-label="${t('Stimmung Schritt {n}', { n: i + 1 })}">${scenes.map((s) => `<option value="${s.id}" ${s.id === r.fn ? 'selected' : ''}>${esc(s.name)}</option>`).join('')}</select></td></tr>`).join('')}</tbody></table>`
+        <td><select data-cf="${i}" aria-label="${t('Stimmung Schritt {n}', { n: i + 1 })}">${fnOptions(scenes, { selected: r.fn, folder: (s) => folderOf(s, st.fnList) })}</select></td></tr>`).join('')}</tbody></table>`
         : `<span class="muted">${t('Es gibt noch keine Szenen – erst Stimmungen anlegen (z. B. mit „Farbstimmungen“).')}</span>`;
       q('#asGo').disabled = !scenes.length;
     }

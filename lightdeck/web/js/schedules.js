@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Gespeichert im Projekt (project.extra "schedules"), ausgeführt vom Server.
 // API: project.extra.get/set, function.list, system.time; Ereignis schedule.fired.
 import { t } from './i18n.js';
+import { fnOptions as fnSelectOptions } from './fnselect.js';
 
 const DAYS = [t('Mo'), t('Di'), t('Mi'), t('Do'), t('Fr'), t('Sa'), t('So')];
 const ACTIONS = { start: t('starten'), stop: t('stoppen'), cue: t('Ablauf: weiter'), stopAll: t('alles aus'), blackoutOn: t('Blackout an'), blackoutOff: t('Blackout aus') };
@@ -44,7 +45,7 @@ export function mountSchedules(ctx) {
   }
   function fnOptions(s) {
     const pick = s.action === 'cue' ? fns.filter((f) => f.type === 'Chaser' || f.type === 'Sequence') : fns;
-    return `<option value="">–</option>` + pick.map((f) => `<option value="${f.id}" ${f.id === s.function ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+    return fnSelectOptions(pick, { selected: s.function, empty: '–' });
   }
   function render() {
     rows.innerHTML = list.map((s, i) => `<tr data-i="${i}" class="${s.enabled === false ? 'off' : ''}">

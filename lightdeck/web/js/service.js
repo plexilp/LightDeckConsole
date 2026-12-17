@@ -3,6 +3,7 @@
 // API: chaser.create, project.extra.get/set ("songMoods", "songs", "presentation"), planner.churchtools.*, presentation.*.
 // Lied-Bibliothek (Einrichten › Lieder, songs.js): ein Lied mit gleichem Titel ersetzt die „Stimmung je Lied“ durch seinen Lied-Ablauf.
 import { t, locale, tServer } from './i18n.js';
+import { fnOptions, byName } from './fnselect.js';
 
 const MOOD_TYPES = ['Scene', 'Chaser', 'Sequence', 'RGBMatrix', 'EFX', 'Collection', 'Show'];
 const normT = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
@@ -95,29 +96,9 @@ Predigt</pre></details>
       <button type="button" data-asnew hidden title="${t('Den geöffneten Plan als zusätzlichen Ablauf speichern')}">${t('Als neuen Ablauf speichern')}</button>
       <button type="button" data-create class="primary">${t('✓ Ablauf erstellen')}</button></div>`;
   const pq = (k) => pbox.querySelector(`[data-${k}]`);
-  /* Stimmungs-Auswahl gruppiert und alphabetisch: zuerst die Lieder (nach ihren Ordnern), dann je Art (Szenen, Abläufe …)
+  /* Stimmungs-Auswahl gruppiert und alphabetisch (fnselect.js): zuerst die Lieder (nach ihren Ordnern), dann je Art (Szenen, Abläufe …)
      nach den Ordnern der Funktionen. Teil-Szenen der Lieder stehen nicht einzeln da (die gehören zum Lied). */
-  const TYPE_LABEL = { Scene: 'Szenen', Chaser: 'Abläufe', Sequence: 'Sequenzen', RGBMatrix: 'RGB-Muster', EFX: 'Bewegungen', Collection: 'Kollektionen', Show: 'Shows' };
-  const byName = (a, b) => String(a).localeCompare(String(b), locale(), { numeric: true, sensitivity: 'base' });
-  function fnOpts(sel, empty) {
-    const opt = (id, name) => `<option value="${id}" ${id === sel ? 'selected' : ''}>${esc(name)}</option>`;
-    const groups = new Map();   /* Beschriftung → [{ id, name }] */
-    const add = (label, id, name) => { if (!groups.has(label)) groups.set(label, []); groups.get(label).push({ id, name }); };
-    const songChasers = new Set(), partFns = new Set();
-    for (const s of library) {
-      if (!fns.some((f) => f.id === s.chaser)) continue;
-      songChasers.add(s.chaser);
-      for (const p of s.parts || []) { if (p.scene !== s.base) partFns.add(p.scene); partFns.add(p.coll); }
-    }
-    const songs = library.filter((s) => songChasers.has(s.chaser)).sort((a, b) => byName(a.folder || '', b.folder || '') || byName(a.title, b.title));
-    for (const s of songs) add('🎵 ' + t('Lieder') + (s.folder ? ' › ' + s.folder : ''), s.chaser, s.title);
-    const order = Object.keys(TYPE_LABEL);
-    const rest = fns.filter((f) => !songChasers.has(f.id) && (!partFns.has(f.id) || f.id === sel))
-      .sort((a, b) => order.indexOf(a.type) - order.indexOf(b.type) || byName(a.path || '', b.path || '') || byName(a.name, b.name));
-    for (const f of rest) add(t(TYPE_LABEL[f.type] || f.type) + (f.path ? ' › ' + f.path : ''), f.id, f.name);
-    return `<option value="">${empty}</option>` + [...groups].map(([label, list]) =>
-      `<optgroup label="${esc(label)}">${list.sort((a, b) => byName(a.name, b.name)).map((x) => opt(x.id, x.name)).join('')}</optgroup>`).join('');
-  }
+  const fnOpts = (sel, empty) => fnOptions(fns, { selected: sel, empty, hideSongParts: true, songs: library });
   /** frühere Zuordnungen (neueste zuerst): aus gespeicherten Abläufen */
   const history = () => [...plans].sort((a, b) => String(b.date).localeCompare(String(a.date)))
     .flatMap((p) => (p.rows || []).filter((r) => r.mood !== null && r.mood !== undefined).map((r) => ({ title: r.title, function: r.mood, plan: p.name })));
@@ -136,7 +117,7 @@ Predigt</pre></details>
   function renderSongs() {
     const titles = new Map();
     for (const h of [...moods, ...history()]) { const k = normT(h.title); if (k && !titles.has(k)) titles.set(k, h.title); }
-    pbox.querySelector('#plSongs').innerHTML = [...titles.values()].slice(0, 400).map((x) => `<option value="${esc(x)}"></option>`).join('');
+    pbox.querySelector('#plSongs').innerHTML = [...titles.values()].slice(0, 400).sort(byName).map((x) => `<option value="${esc(x)}"></option>`).join('');
   }
   function renderRows() {
     pq('rows').innerHTML = rows.map((r, i) => {
@@ -390,17 +371,17 @@ Predigt</pre></details>
     for (const el of xbox.querySelectorAll('[data-c]')) {
       const k = el.dataset.c, v = cfg[k];
       if (el.type === 'checkbox') el.checked = !!v;
-      else if (k === 'slideCue') el.innerHTML = `<option value="">${t('nichts (nur Lied und Regeln)')}</option>` + fns.filter((f) => f.type === 'Chaser' || f.type === 'Sequence')
-        .map((f) => `<option value="${f.id}" ${f.id === v ? 'selected' : ''}>${t('„{name}“ weiter', { name: esc(f.name) })}</option>`).join('');
+      else if (k === 'slideCue') el.innerHTML = fnOptions(fns, { types: ['Chaser', 'Sequence'], selected: v, empty: t('nichts (nur Lied und Regeln)'),
+        label: (f) => t('„{name}“ weiter', { name: f.name }) });
       else el.value = v ?? '';
     }
     xq('rules').innerHTML = (cfg.rules || []).map((r, i) => `<tr data-r="${i}"><td><select data-rk="when"><option value="song" ${r.when === 'song' ? 'selected' : ''}>${t('Liedtitel')}</option><option value="slide" ${r.when !== 'song' ? 'selected' : ''}>${t('Folie')}</option></select></td>
       <td>${t('enthält')} <input data-rk="text" value="${esc(r.text || '')}" maxlength="80" placeholder="${t('z. B. Segen')}"></td>
       <td><select data-rk="action"><option value="start" ${r.action === 'start' ? 'selected' : ''}>${t('starten')}</option><option value="stop" ${r.action === 'stop' ? 'selected' : ''}>${t('stoppen')}</option><option value="cue" ${r.action === 'cue' ? 'selected' : ''}>${t('Ablauf weiter')}</option></select></td>
-      <td><select data-rk="function">${fns.map((f) => `<option value="${f.id}" ${f.id === r.function ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></td><td><button type="button" data-rmrule>✕</button></td></tr>`).join('')
+      <td><select data-rk="function">${fnOptions(fns, { selected: r.function })}</select></td><td><button type="button" data-rmrule>✕</button></td></tr>`).join('')
       || `<tr><td class="muted">${t('Keine Regeln.')}</td></tr>`;
     xq('moods').innerHTML = moods.map((m, i) => `<tr data-mo="${i}"><td><input data-mk="title" value="${esc(m.title)}" maxlength="200"></td>
-      <td><select data-mk="function">${fns.map((f) => `<option value="${f.id}" ${f.id === m.function ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></td><td><button type="button" data-rmmood>✕</button></td></tr>`).join('')
+      <td><select data-mk="function">${fnOptions(fns, { selected: m.function })}</select></td><td><button type="button" data-rmmood>✕</button></td></tr>`).join('')
       || `<tr><td class="muted">${t('Noch keine – im Planer einen Ablauf erstellen oder „＋ Lied“.')}</td></tr>`;
     hint();
   }

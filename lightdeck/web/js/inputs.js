@@ -6,6 +6,7 @@
 // Universe 0, Kanal = Linux-Tastencode, und schreiben nirgends mehr hinein.
 import { t, tn, tServer } from './i18n.js';
 import { KINDS } from './songs.js';
+import { fnOptions } from './fnselect.js';
 
 export const INPUT_ACTIONS = {
   toggle: { label: t('Taste: an/aus umschalten'), fn: true },
@@ -102,8 +103,7 @@ export function mountInputs(ctx) {
   });
   api.on('keypad.state', (d) => { if (kp) { kp = { ...kp, ...d }; renderKp(); } });
 
-  const fnOpts = (kind, sel) => fns.filter((f) => kind === 'cue' ? ['Chaser', 'Sequence'].includes(f.type) : true)
-    .map((f) => `<option value="${f.id}" ${f.id === sel ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
+  const fnOpts = (kind, sel) => fnOptions(fns, { types: kind === 'cue' ? ['Chaser', 'Sequence'] : null, selected: sel });
   function render() {
     rows.innerHTML = map.map((m, i) => {
       const ak = actionKey(m.action), a = INPUT_ACTIONS[ak] || INPUT_ACTIONS.toggle;

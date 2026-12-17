@@ -954,11 +954,11 @@ await step('Listen in Einrichten: Name A–Z mit Zahlenfolge, neueste/älteste z
   // Auswahl der Szene im Schritt eines Ablaufs: Ordner als nicht wählbare Überschrift
   await page.evaluate(() => window.ldc.api.call('function.list').then((l) => { window.ldc.st.fnList = l; }));
   const og = await page.evaluate(async () => {
-    const { optionsByFolder } = await import('/app/js/listsort.js');
-    const html = optionsByFolder(window.ldc.st.fnList.filter((f) => f.type === 'Scene'), { folder: (f) => f.path || '', value: (f) => f.id, label: (f) => f.name });
+    const { fnOptions } = await import('/app/js/fnselect.js');
+    const html = fnOptions(window.ldc.st.fnList, { types: ['Scene'] });
     const s = document.createElement('select'); s.innerHTML = html; return [...s.querySelectorAll('optgroup')].map((g) => [g.label, g.querySelectorAll('option').length]);
   });
-  assert.ok(og.some(([l, n]) => l === '📁 Zz Advent 2' && n === 1), JSON.stringify(og));
+  assert.ok(og.some(([l, n]) => l === 'Szenen › Zz Advent 2' && n === 1), JSON.stringify(og));
   await setVal('#setupScenes .listtools [data-lq]', '');
   await page.evaluate((l) => Promise.all(l.map((id) => window.ldc.api.call('function.delete', { id }))), ids);
   await page.click('#areas button[data-area="play"]');
@@ -1889,7 +1889,7 @@ await step('Ablauf › Liste mit Liedern: 🎵 Titel und Teile je Schritt, laufe
     await subnav('chaser');
     await selectRetry('#setupChaser [data-sel]', String(ids.svc), () => document.querySelectorAll('#setupChaser .stepsong').length === 2);
     assert.match(await page.$eval('#setupChaser .stepsong', (e) => e.textContent), /🎵.*Strophe › Refrain/);
-    assert.ok(await page.$$eval('#setupChaser select.fn option', (l) => l.some((o) => o.selected && o.textContent.startsWith('🎵 Lied: Liste-Lied'))), '🎵 in der Auswahl der Stimmung');
+    assert.ok(await page.$$eval('#setupChaser select.fn option', (l) => l.some((o) => o.selected && o.textContent.startsWith('🎵 Liste-Lied'))), '🎵 in der Auswahl der Stimmung');
     await selectRetry('#setupChaser [data-sel]', String(ids.a), () => /Lied-Ablauf von/.test(document.querySelector('#setupChaser [data-info]').textContent));
     await subnav('fn');
     await page.waitForFunction((a) => /🎵/.test(document.querySelector(`#setupFn tr[data-id="${a}"] .fnsong`)?.textContent || ''), { timeout: T(5000) }, ids.a);

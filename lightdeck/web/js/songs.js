@@ -17,7 +17,8 @@
 // chaser.create/steps.set, group.list, fixture.list. Weitergeben (Export/Import als .ldcsong): songtransfer.js.
 import { colorValues } from '../sim/functions.js';
 import { ROLE_LABELS } from '../sim/fixtures.js';
-import { listTools, byFolder, optionsByFolder } from './listsort.js';
+import { listTools, byFolder } from './listsort.js';
+import { fnOptions, byName } from './fnselect.js';
 import { t, tn } from './i18n.js';
 import { exportSongs, mountSongImport } from './songtransfer.js';
 
@@ -266,7 +267,7 @@ export function mountSongs(ctx, openEditor) {
     q('list').innerHTML = groupsF.map(([k, list]) => (heads ? `<li class="scfolder"><span>${k ? '📁 ' + esc(k) : t('Ohne Ordner')}</span><small class="muted">${list.length}</small></li>` : '')
       + list.map((s) => `<li><button type="button" data-song="${esc(s.id)}" class="${cur?.id === s.id ? 'on' : ''}" translate="no">🎵 ${esc(s.title)} <small class="muted">${tn(s.parts.length, '1 Teil', '{n} Teile')}</small></button></li>`).join('')).join('')
       || `<li class="muted small">${songs.length ? t('Nichts gefunden.') : t('Noch keine Lieder – „＋ Lied“.')}</li>`;
-    q('like').innerHTML = `<option value="">${t('– Vorlage wählen –')}</option>` + songs.map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('');
+    q('like').innerHTML = `<option value="">${t('– Vorlage wählen –')}</option>` + [...songs].sort((a, b) => byName(a.title, b.title)).map((s) => `<option value="${esc(s.id)}">${esc(s.title)}</option>`).join('');
     q('like').disabled = !songs.length;
     q('info').textContent = tn(songs.length, '1 Lied', '{n} Lieder');
   }
@@ -293,7 +294,7 @@ export function mountSongs(ctx, openEditor) {
     const s = cur;
     ed.innerHTML = `<div class="row sghead"><label class="grow">${t('Titel')} <input data-title value="${esc(s.title)}" maxlength="120" translate="no"></label>
         <label>${t('Ordner')} <input data-folder value="${esc(s.folder || '')}" maxlength="60" class="sgfolder" list="sgFolders" translate="no"></label>
-        <datalist id="sgFolders">${[...new Set(songs.map((x) => x.folder).filter(Boolean))].map((f) => `<option value="${esc(f)}"></option>`).join('')}</datalist>
+        <datalist id="sgFolders">${[...new Set(songs.map((x) => x.folder).filter(Boolean))].sort(byName).map((f) => `<option value="${esc(f)}"></option>`).join('')}</datalist>
         <button type="button" data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button>
         <button type="button" data-export title="${t('Lied mit Szenen, Effekten und Lampen als Datei herunterladen (auf einem anderen Gerät importierbar)')}">⬇ ${t('Exportieren')}</button>
         <button type="button" data-del class="danger" title="${t('Lied mit seinen Teil-Szenen und dem Lied-Ablauf löschen')}">🗑 ${t('Löschen')}</button></div>
@@ -301,7 +302,7 @@ export function mountSongs(ctx, openEditor) {
         <div class="sgcol">
           <section class="sgsec"><h4>1. ${t('Basis')}</h4>
             <p class="muted small">${t('Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.')}</p>
-            <div class="row"><select data-base aria-label="${t('Basis-Szene')}"><option value="">${t('– Szene wählen –')}</option>${optionsByFolder(scenes, { folder: (x) => x.path || '', value: (x) => x.id, label: (x) => x.name, selected: (x) => x.id === s.base })}</select></div>
+            <div class="row"><select data-base aria-label="${t('Basis-Szene')}">${fnOptions(scenes, { selected: s.base, empty: t('– Szene wählen –') })}</select></div>
             <div class="row"><button type="button" data-capture title="${t('Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen')}">📷 ${t('aktuelles Licht übernehmen')}</button>
               <button type="button" data-newscene title="${t('Neue leere Szene anlegen und im Szenen-Editor öffnen')}">＋ ${t('neue Szene')}</button>
               <button type="button" data-editbase ${exists(s.base, 'Scene') ? '' : 'disabled'} title="${t('Basis im Szenen-Editor öffnen')}">✎ ${t('Basis bearbeiten')}</button>
@@ -376,7 +377,7 @@ export function mountSongs(ctx, openEditor) {
         <p class="muted small">${t('Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.')}</p></div>
       <div class="sgfx"><b>${t('Effekte')}</b>
         ${(p.effects || []).map((id) => `<span class="sgchip" translate="no">${esc(fnName(id) || t('(gelöscht)'))}<button type="button" data-fxrm="${id}" aria-label="${t('Effekt entfernen')}">✕</button></span>`).join('')}
-        <select data-fxadd aria-label="${t('Effekt dazu')}"><option value="">＋ ${t('Effekt dazu …')}</option>${effectFns.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>
+        <select data-fxadd aria-label="${t('Effekt dazu')}">${fnOptions(effectFns, { empty: '＋ ' + t('Effekt dazu …') })}</select></div>
       <div class="row"><label>${t('Überblendzeit (s)')} <input type="number" data-pfade min="0" max="60" step="0.5" value="${(Number(p.fadeMs) || 0) / 1000}" class="tiny"></label>
         <span class="grow"></span>
         <button type="button" data-ptry class="primary" title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button>

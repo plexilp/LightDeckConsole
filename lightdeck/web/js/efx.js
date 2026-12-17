@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: efx.*, collection.*, function.speed.set/rename/delete/start/stop.
 import { listTools, sortedFor } from './listsort.js';
 import { t } from './i18n.js';
+import { fnOptions } from './fnselect.js';
 const FORMS = { Circle: t('Kreis'), Eight: t('Acht'), Line: t('Linie'), Line2: t('Linie (hin und her)'), Diamond: t('Raute'), Square: t('Quadrat'),
   SquareChoppy: t('Quadrat (Sprünge)'), SquareTrue: t('Quadrat (Ecken)'), Leaf: t('Blatt'), Lissajous: 'Lissajous' };
 const SPREAD = { parallel: t('alle gleich'), serial: t('nacheinander'), asymmetric: t('versetzt') };
@@ -121,7 +122,7 @@ export function mountCollections(ctx) {
       <div class="row"><input data-name class="nameinput" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}">
         <button data-play class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button><button data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button><button data-del class="danger">${t('Löschen')}</button></div>
       <ol class="cuelist">${current.functions.map((id, i) => `<li><span class="n">${i + 1}</span><span><b>${esc(nameOf(id))}</b></span><span><button data-rm="${id}" title="${t('entfernen')}">✕</button></span></li>`).join('') || `<li class="muted">${t('Noch leer.')}</li>`}</ol>
-      <div class="row"><select data-add><option value="">＋ ${t('Funktion hinzufügen …')}</option>${free.map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('')}</select></div>`;
+      <div class="row"><select data-add>${fnOptions(free, { empty: '＋ ' + t('Funktion hinzufügen …') })}</select></div>`;
   }
   async function set(functions) { try { current = await api.call('collection.update', { id: current.id, functions }); render(); } catch (e) { banner(e.message, 'bad'); } }
   box.addEventListener('click', async (e) => {

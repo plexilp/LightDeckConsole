@@ -1,7 +1,8 @@
 // LightDeck Console – Einrichten › Shows: Zeitleiste mit Spuren (wie der Show-Manager von QLC+).
 // Szenen, Abläufe, Muster und Bewegungen starten zu festen Zeiten; QLC+ spielt die Show ab (Konzept 4.1).
-import { listTools, sortedFor } from './listsort.js';
+import { listTools } from './listsort.js';
 import { t, tn } from './i18n.js';
+import { fnOptions } from './fnselect.js';
 // Neue Datei für LightDeck Console (Apache-2.0). API: show.get/create/set, function.start/stop.
 
 const SNAP = 500;   // ms
@@ -34,7 +35,7 @@ export function mountShows(ctx) {
       const sel = box.querySelector('[data-sel]');
       const want = keepId ?? (show?.id ?? shows[0]?.id);
       const fresh = shows.some((f) => f.id === want) ? await api.call('show.get', { id: want }) : null;   // erst laden, dann Auswahl umstellen
-      sel.innerHTML = sortedFor('shows', shows).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">${t('(noch keine Show)')}</option>`;
+      sel.innerHTML = fnOptions(shows, { selected: want, none: t('(noch keine Show)') });   /* nach Ordnern, alphabetisch */
       if ((saveTimer || saving) && show && fresh?.id === show.id) return;   // eigene Änderung unterwegs – nicht mit altem Stand überschreiben
       show = fresh;
       if (show && selTrack >= show.tracks.length) selTrack = 0;
@@ -71,7 +72,7 @@ export function mountShows(ctx) {
         <span class="grow"></span><button type="button" data-additem class="primary">${t('＋ Eintrag')}</button>
         <button type="button" data-tdel class="danger" ${show.tracks.length < 2 ? 'disabled' : ''}>${t('Spur löschen')}</button></div>
       ${it ? `<div class="row"><b>${t('Eintrag')}</b>
-        <select data-ifn aria-label="${t('Funktion')}">${usable.map((f) => `<option value="${f.id}" ${f.id === it.function ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select>
+        <select data-ifn aria-label="${t('Funktion')}">${fnOptions(usable, { selected: it.function })}</select>
         <label>${t('Start (s)')} <input data-istart type="number" min="0" step="0.5" value="${it.start / 1000}" class="tiny"></label>
         <label>${t('Dauer (s)')} <input data-idur type="number" min="0.5" step="0.5" value="${it.duration / 1000}" class="tiny"></label>
         <span class="grow"></span><button type="button" data-idel class="danger">${t('Eintrag löschen')}</button></div>` : `<p class="muted small">${t('Einen Balken antippen, um ihn zu bearbeiten.')}</p>`}`;

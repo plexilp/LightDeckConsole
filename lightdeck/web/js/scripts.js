@@ -1,7 +1,8 @@
 // LightDeck Console – Einrichten › Skripte: Skript-Funktionen von QLC+ 5 (JavaScript mit Engine.*) schreiben und testen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: script.get/create/set, function.start/stop.
-import { listTools, sortedFor } from './listsort.js';
+import { listTools } from './listsort.js';
 import { t } from './i18n.js';
+import { fnOptions } from './fnselect.js';
 // Befehle per Knopf einfügen, damit man die Schreibweise nicht kennen muss. Engine.systemCommand ist gesperrt.
 
 /** @param {{api, $, esc, banner}} ctx */
@@ -35,8 +36,8 @@ export function mountScripts(ctx) {
       const want = keepId ?? cur?.id ?? scripts[0]?.id;
       // erst das Skript holen, dann Auswahl und Inhalt zusammen umstellen (sonst zeigte die Auswahl schon das neue, die Knöpfe meinten noch das alte)
       const next = scripts.some((f) => f.id === want) ? await api.call('script.get', { id: want }) : null;
-      box.querySelector('[data-sel]').innerHTML = sortedFor('scripts', scripts).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(f.name)}</option>`).join('') || `<option value="">${t('(noch kein Skript)')}</option>`;
-      box.querySelector('[data-fn]').innerHTML = fns.filter((f) => f.type !== 'Script' || f.id !== want).map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
+      box.querySelector('[data-sel]').innerHTML = fnOptions(scripts, { selected: want }) || `<option value="">${t('(noch kein Skript)')}</option>`;
+      box.querySelector('[data-fn]').innerHTML = fnOptions(fns.filter((f) => f.type !== 'Script' || f.id !== want));
       cur = next;
       ta.value = cur?.text ?? ''; ta.disabled = !cur; dirty = false;
       for (const b of box.querySelectorAll('[data-rename], [data-dup], [data-del], [data-run], [data-stop], [data-save]')) b.disabled = !cur;

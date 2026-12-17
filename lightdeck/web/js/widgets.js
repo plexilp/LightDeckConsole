@@ -11,7 +11,8 @@ const songName = (x) => { const sg = songOfChaser(x?.function); return sg ? '�
 import { colorPalettes } from './palettes.js';
 import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 import { rememberColor } from './colorpop.js';
-import { optionsByFolder, folderOf, sortedFor } from './listsort.js';
+import { folderOf } from './listsort.js';
+import { fnOptions } from './fnselect.js';
 import { t, locale } from './i18n.js';
 // Symbole als SVG: ⏸/⏭ fehlen in den Schriften vieler Geräte (z. B. Raspberry Pi) und blieben dort leer
 const ICON_PAUSE = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg>';
@@ -233,8 +234,7 @@ export function mountWidgets(ctx) {
     }
     if (it.type === 'cue') {
       const f = fnOf(it);
-      const name = it.pick ? `<select class="wcuepick" data-cuepick aria-label="${t('Ablauf wählen')}">${st.show.functions.filter((x) => x.type === 'chaser' || x.type === 'sequence')
-        .map((x) => `<option value="${esc(x.id)}" ${x.id === f?.id ? 'selected' : ''}>${esc(x.name)}</option>`).join('')}</select>` : title(it, f);
+      const name = it.pick ? `<select class="wcuepick" data-cuepick aria-label="${t('Ablauf wählen')}">${fnOptions(st.show.functions, { types: ['chaser', 'sequence'], selected: f?.id, folder: (x) => folderOf(x, st.fnList) })}</select>` : title(it, f);
       return `<div class="pad widget wcue ${it.size}${it.pick ? ' wcuehaspick' : ''}" data-item="${it.id}" data-qid="${f?.qlcFid ?? ''}">${head(t('Ablauf'), name, it.steps ? `<button class="wmini" data-cueedit title="${t('Schritte bearbeiten (umordnen, Notiz, entfernen)')}">✎</button>` : '')}
         <div class="wcuenow">–</div><div class="wcuenext muted small"></div>
         <div class="wcuepaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> ${t('Angehalten')}</div>
@@ -704,8 +704,7 @@ export function mountWidgets(ctx) {
   });
   function open(it) {
     edit = it;
-    const opt = (types) => optionsByFolder(sortedFor('steps', st.show.functions.filter((f) => types.includes(f.type))),
-      { folder: (f) => folderOf(f, st.fnList), value: (f) => f.id, label: (f) => f.name, selected: (f) => f.id === it.fn });   /* Ordner als Überschrift */
+    const opt = (types) => fnOptions(st.show.functions, { types, selected: it.fn, folder: (f) => folderOf(f, st.fnList) });   /* gruppiert, alphabetisch (fnselect.js) */
     const checks = (list, sel, attr) => list.map((x) => `<label><input type="checkbox" ${attr} value="${esc(x.id)}" ${sel.includes(x.id) ? 'checked' : ''}> ${esc(x.name)}</label>`).join('');
     let body = `<label>${t('Beschriftung')} <input data-wf="label" value="${esc(it.label)}" maxlength="40"></label>
       <label>${t('Größe')} <select data-wf="size">${[['s', t('normal')], ['w', t('breit')], ['t', t('hoch')], ['b', t('groß')]].map(([k, v]) => `<option value="${k}" ${it.size === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>`;
@@ -770,7 +769,7 @@ export function mountWidgets(ctx) {
       <button type="button" data-solo-mv="-1" title="${t('nach oben')}" ${i ? '' : 'disabled'}>▲</button><button type="button" data-solo-mv="1" title="${t('nach unten')}" ${i < soloDraft.length - 1 ? '' : 'disabled'}>▼</button>
       <button type="button" data-solo-rm class="danger" title="${t('entfernen')}">✕</button></li>`; }).join('') || `<li class="muted">${t('Noch keine – unten hinzufügen.')}</li>`;
     const free = st.show.functions.filter((f) => !soloDraft.includes(f.id));
-    box.querySelector('[data-soloadd]').innerHTML = free.map((f) => `<option value="${esc(f.id)}">${esc(f.name)}</option>`).join('') || `<option value="">${t('(alle schon drin)')}</option>`;
+    box.querySelector('[data-soloadd]').innerHTML = fnOptions(free, { folder: (f) => folderOf(f, st.fnList), none: t('(alle schon drin)') });
   }
   $('#wdBody').addEventListener('click', (e) => {
     const pre = e.target.closest('[data-fadepre]');

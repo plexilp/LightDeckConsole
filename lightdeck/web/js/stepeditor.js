@@ -3,9 +3,10 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: chaser.steps.set, sequence.capture, function.get.
 import { mountSeqLight } from './seqlight.js';
 import { mountSeqGen } from './seqgen.js';
-import { sortedFor, optionsByFolder, byFolder } from './listsort.js';
+import { sortedFor, byFolder } from './listsort.js';
+import { fnOptions as fnSelectOptions } from './fnselect.js';
 import { t, tn } from './i18n.js';
-import { songOfChaser, songMark, partsLine } from './songindex.js';
+import { songOfChaser, partsLine } from './songindex.js';
 const INF = 4294967294;
 const PREVIEW_KEY = 'seqedit';   // Übersteuerung für „gewählten Schritt live zeigen“
 const sec = (ms) => (ms === null || ms === undefined || ms >= INF ? '' : String(Math.round(ms / 100) / 10));
@@ -44,8 +45,8 @@ export function mountStepEditor(ctx, box, opts = {}) {
   const q = (k) => box.querySelector(`[data-${k}]`);
   let cue = null, draft = null, dirty = false, selIdx = null, previewOn = false;
   const isSeq = () => !!cue?.sequence;
-  const fnOptions = (sel) => optionsByFolder(sortedFor('steps', (st.fnList || []).filter((f) => f.id !== cue?.id)),
-    { folder: (f) => f.path || '', value: (f) => f.id, label: (f) => songMark(f), selected: (f) => f.id === sel });   /* Lieder mit 🎵 */
+  /* gruppiert und alphabetisch (fnselect.js): „🎵 Lieder“, „Szenen › Ordner“, „Abläufe“ …, Lied-Teile unter „🎵 Lied-Teile“ */
+  const fnOptions = (sel) => fnSelectOptions((st.fnList || []).filter((f) => f.id !== cue?.id), { selected: sel });
   /** Lied-Ablauf als Schritt: 🎵 mit den Teilen unter der Auswahl */
   const songHint = (fid) => { const sg = songOfChaser(fid); return sg ? `<small class="stepsong">🎵 ${t('Lied')}: ${esc(partsLine(sg))}</small>` : ''; };   /* Ordner als nicht wählbare Überschrift */
   // Lampen, die sich gegenüber dem vorigen Schritt ändern

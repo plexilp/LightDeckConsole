@@ -4,6 +4,7 @@
 // (lightdeck/server/ldcapi_audiotrigger.cpp), auch ohne offenen Browser. Pegel live über das Ereignis audio.levels.
 
 import { t } from './i18n.js';
+import { fnOptions } from './fnselect.js';
 
 const BAND_HINT = { 1: [t('alles')], 2: [t('Bass'), t('Höhen')], 3: [t('Bass'), t('Mitten'), t('Höhen')], 4: [t('Bass'), t('tiefe Mitten'), t('hohe Mitten'), t('Höhen')] };
 const barName = (i, bands) => (i === 0 ? t('Lautstärke') : BAND_HINT[bands]?.[i - 1] ? t('Band {n} ({hint})', { n: i, hint: BAND_HINT[bands][i - 1] }) : t('Band {n}', { n: i }));
@@ -43,7 +44,7 @@ export function mountAudioTrigger(ctx) {
     const barOpts = (sel) => Array.from({ length: cfg.bands + 1 }, (_, i) => `<option value="${i}" ${i === sel ? 'selected' : ''}>${barName(i, cfg.bands)}</option>`).join('');
     rows.innerHTML = cfg.bars.map((b, i) => `<tr data-i="${i}">
       <td><select data-k="bar" aria-label="${t('Pegel')}">${barOpts(b.bar)}</select></td>
-      <td><select data-k="function" aria-label="${t('Funktion')}">${fns.map((f) => `<option value="${f.id}" ${f.id === b.function ? 'selected' : ''}>${esc(f.name)}</option>`).join('')}</select></td>
+      <td><select data-k="function" aria-label="${t('Funktion')}">${fnOptions(fns, { selected: b.function })}</select></td>
       <td><select data-k="action"><option value="trigger" ${b.action !== 'fader' ? 'selected' : ''}>${t('an ab Schwelle')}</option><option value="fader" ${b.action === 'fader' ? 'selected' : ''}>${t('Helligkeit')}</option></select></td>
       <td class="nowrap">${b.action === 'fader' ? '<span class="muted">–</span>' : t('unter {min} aus,\n        ab {max} an', { min: `<input type="number" class="tiny" data-k="min" min="0" max="255" value="${b.min ?? 120}">`,
           max: `<input type="number" class="tiny" data-k="max" min="1" max="255" value="${b.max ?? 180}">` })}</td>

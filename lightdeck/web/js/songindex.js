@@ -7,6 +7,7 @@ import { t } from './i18n.js';
 
 let byChaser = new Map();   // Ablauf-ID → { id, title, chaser, parts: [{ name, kind, color }] in der Reihenfolge }
 let byFn = new Map();       // Teil-Szene/-Kollektion → { song, part }
+let raw = [];               // Lied-Liste, wie sie in project.extra „songs“ steht (für die gruppierten Auswahlfelder, fnselect.js)
 const subs = new Set();
 
 /** Lied, dessen Lied-Ablauf diese Funktion ist (oder null) */
@@ -25,6 +26,8 @@ export const partsLine = (song, max = 8) => {
   const names = song.parts.map((p) => p.name || KINDS[p.kind]?.label || '');
   return names.length ? names.slice(0, max).join(' › ') + (names.length > max ? ' …' : '') : t('noch keine Teile');
 };
+/** die Lied-Liste (project.extra „songs“) zuletzt geladen */
+export const songList = () => raw;
 /** bei jeder Änderung der Lied-Bibliothek aufrufen */
 export function onSongIndex(fn) { subs.add(fn); return () => subs.delete(fn); }
 
@@ -34,12 +37,12 @@ export function setSongs(list) {
   for (const s of Array.isArray(list) ? list : []) {
     if (!s || typeof s !== 'object') continue;
     const parts = new Map((s.parts || []).map((p) => [p.id, p]));
-    const song = { id: s.id, title: s.title || '', chaser: s.chaser,
+    const song = { id: s.id, title: s.title || '', folder: s.folder || '', base: s.base ?? null, chaser: s.chaser,
       parts: (s.order || []).map((pid) => parts.get(pid)).filter(Boolean).map((p) => ({ name: p.name, kind: p.kind, color: p.color || KINDS[p.kind]?.color || '#56607a' })) };
     if (Number.isInteger(s.chaser)) bc.set(s.chaser, song);
     for (const p of s.parts || []) for (const id of [p.scene, p.coll]) if (Number.isInteger(id)) bf.set(id, { song, part: p.name });
   }
-  byChaser = bc; byFn = bf;
+  byChaser = bc; byFn = bf; raw = Array.isArray(list) ? list : [];
   for (const fn of subs) { try { fn(); } catch (e) { console.error(e); } }
 }
 

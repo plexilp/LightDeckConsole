@@ -38,7 +38,8 @@ import { levelKey } from './lampsources.js';
 import { mountHelp } from './help.js';
 import { mountUpdate } from './update.js';
 import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS } from './widgets.js';
-import { optionsByFolder, folderOf, byFolder, sortedFor } from './listsort.js';
+import { folderOf, byFolder, sortedFor } from './listsort.js';
+import { fnOptions } from './fnselect.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -957,7 +958,7 @@ function openItem(it) {
   if (it.type === 'label') { $('#lbText').value = it.text; $('#dlgLabel').showModal(); return; }
   if (it.type === 'fader') { openFader(it); return; }
   if (isWidget(it)) { widgets.open(it); return; }
-  $('#itFn').innerHTML = optionsByFolder(sortedFor('steps', st.show.functions), { folder: (f) => folderOf(f, st.fnList), value: (f) => f.id, label: (f) => `${f.name} (${KIND[f.type]})` })
+  $('#itFn').innerHTML = fnOptions(st.show.functions, { folder: (f) => folderOf(f, st.fnList) })   /* gruppiert nach Art und Ordner, alphabetisch */
     + (fnById(it.fn) ? '' : `<option value="" selected>${t('(gelöscht)')}</option>`);
   if (fnById(it.fn)) $('#itFn').value = it.fn;
   $('#itLabel').value = it.label || '';
@@ -982,7 +983,7 @@ $('#lbLeft').onclick = () => moveEdit(-1, '#dlgLabel'); $('#lbRight').onclick = 
 function openFader(it) {
   const kindLabel = { level: t('Helligkeit (Dimmer) von Lampen/Gruppen – z. B. damit Farben sichtbar werden') };
   $('#fdKind').innerHTML = Object.entries(FADER_KINDS).map(([k, v]) => `<option value="${k}">${kindLabel[k] || v}</option>`).join(''); $('#fdKind').value = it.kind;
-  $('#fdFn').innerHTML = st.show.functions.map((f) => `<option value="${f.id}">${esc(f.name)} (${KIND[f.type]})</option>`).join(''); if (fnById(it.fn)) $('#fdFn').value = it.fn;
+  $('#fdFn').innerHTML = fnOptions(st.show.functions, { folder: (f) => folderOf(f, st.fnList) }); if (fnById(it.fn)) $('#fdFn').value = it.fn;
   $('#fdFx').innerHTML = st.show.fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${it.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small>U${f.universe}·${f.address}</small></label>`).join('');
   $('#fdGroups').innerHTML = (st.show.groups || []).map((g) => `<label><input type="checkbox" value="${g.id}" ${(it.groups || []).includes(g.id) ? 'checked' : ''}> ${esc(g.name)} <small>${tn(g.fixtures.length, '1 Lampe', '{n} Lampen')}</small></label>`).join('') || `<p class="muted small">${t('Keine Gruppen im Projekt.')}</p>`;
   $('#fdCg').innerHTML = (st.chgroups || []).map((g) => `<option value="${g.id}" ${g.id === it.chgroup ? 'selected' : ''}>${esc(g.name)} (${tn(g.channels.length, '1 Kanal', '{n} Kanäle')})</option>`).join('')

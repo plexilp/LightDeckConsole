@@ -9,6 +9,7 @@ import { listTools, sortedFor, byFolder } from './listsort.js';
 import { t, tn } from './i18n.js';
 import { openCapScenes } from './capscenes.js';
 import { capSelect, capValue, syncCapSelect } from './caps.js';
+import { fnOptions } from './fnselect.js';
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
@@ -869,7 +870,7 @@ export function mountScenes(ctx) {
       const others = scenes.filter((x) => x.id !== current.id);
       if (!others.length) { banner(t('Es gibt keine zweite Szene zum Vergleichen.')); setTimeout(() => banner(''), 2000); return; }
       tgt.closest('.row').insertAdjacentHTML('afterend', `<div class="sccmp" id="scCmpBox">
-        <div class="row"><label>${t('Vergleichen mit')} <select id="cmpOther">${others.map((x) => `<option value="${x.id}">${esc(x.name)}</option>`).join('')}</select></label>
+        <div class="row"><label>${t('Vergleichen mit')} <select id="cmpOther">${fnOptions(others)}</select></label>
           <label>${t('Übergang')} <input type="number" id="cmpFade" class="num" min="0" max="60" step="0.5" value="2"> s</label>
           <button type="button" id="cmpAB" class="primary" title="${t('Die andere Szene an, dann in diese überblenden – spielt wirklich im Raum')}">▶ ${t('Übergang testen')}</button>
           <button type="button" id="cmpBA" title="${t('Von dieser in die andere überblenden')}">▶ ${t('zurück')}</button><button type="button" id="cmpStop">■ ${t('Stopp')}</button></div>
