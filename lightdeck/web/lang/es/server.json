@@ -254,6 +254,7 @@
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "«systemcommand» está bloqueado: los scripts no pueden iniciar programas aquí",
  "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "«{1}»: {2} horas de uso: mantenimiento pendiente (cada {3} h).",
  "Nichts zum Exportieren ausgewählt": "No se ha seleccionado nada para exportar",
+ "Das Eingangs-Protokoll sehen nur Techniker und Admins": "Solo técnicos y administradores ven el registro de entradas",
  "Die Funktion des Notfall-Looks {1} gibt es nicht mehr": "La función del look de emergencia {1} ya no existe",
  "Höchstens {1} Notfall-Looks": "Como máximo {1} looks de emergencia",
  "Name zu lang (höchstens 40 Zeichen)": "Nombre demasiado largo (máximo 40 caracteres)",

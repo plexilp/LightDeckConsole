@@ -51,7 +51,12 @@ export function mountInputs(ctx) {
     <p class="muted small">${t('Oben bei „Eingang“ das Gerät wählen. Dann „＋ Zuordnung“ und am Gerät eine Taste drücken oder einen Regler bewegen –\n      LightDeck erkennt sie. Die Zuordnungen werden mit dem Projekt gespeichert und wirken auch, wenn kein Browser offen ist.')}</p>
     <div class="kpcard" data-kp hidden></div>
     <table class="fxtable inmap"><thead><tr><th>${t('Eingang')}</th><th>${t('macht')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
-    <div class="row"><button type="button" data-learn class="primary">${t('＋ Zuordnung')}</button><span class="grow"></span><span class="muted small" data-state></span></div>`;
+    <div class="row"><button type="button" data-learn class="primary">${t('＋ Zuordnung')}</button><span class="grow"></span><span class="muted small" data-state></span></div>
+    <details class="inlog" data-log><summary><b>${t('📋 Eingangs-Protokoll')}</b> <small class="muted">${t('alle eingehenden Signale live – zum Prüfen, ob eine Taste ankommt')}</small></summary>
+      <div class="row"><button type="button" data-logpause>${t('⏸ Anhalten')}</button><button type="button" data-logclear>${t('🗑 Leeren')}</button>
+        <span class="grow"></span><span class="muted small" data-loginfo></span></div>
+      <table class="fxtable inlogtable"><thead><tr><th>${t('Zeit')}</th><th>${t('Eingang')}</th><th>${t('Wert')}</th><th>${t('hat ausgelöst')}</th></tr></thead><tbody data-logrows></tbody></table>
+    </details>`;
   const rows = box.querySelector('[data-rows]');
   let map = [], fns = [], learning = false, names = {}, sosNames = {};
   const leds = new Map();   // "U:K" → zuletzt gemeldete Rückmeldung (bleibt beim Neuzeichnen erhalten)   // names: "U:K" → Name aus dem Eingangsprofil
@@ -190,5 +195,76 @@ export function mountInputs(ctx) {
   });
   api.on('io.changed', () => { if (!box.closest('.sub')?.hidden) load(); });
   api.on('project.extra', (d) => { if ((d.key === 'inputs' || d.key === 'emergency' || !d.key) && !box.closest('.sub')?.hidden) load(); });
-  return { show: load, hide: stopLearning };
+
+  // ---- Eingangs-Protokoll (ldcapi_inputlog.cpp): nur solange es aufgeklappt ist, schickt der Server die Signale (Thema "inputlog")
+  const log = box.querySelector('[data-log]'), logRows = log.querySelector('[data-logrows]');
+  let logEntries = [], logSeq = 0, logPaused = false, logOn = false;
+  const pad = (n, w = 2) => String(n).padStart(w, '0');
+  const timeOf = (ms) => { const d = new Date(ms); return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}<small class="muted">.${pad(d.getMilliseconds(), 3)}</small>`; };
+  function actionText(a) {
+    const k = actionKey(a.action), def = INPUT_ACTIONS[k];
+    let s = def ? def.label : a.action;
+    if (k === 'song.kind') s += ` (${KINDS[a.action.slice(10)]?.label || a.action.slice(10)})`;
+    if (k === 'emergency') { const n = Number(a.action.slice(10)); s += ` ${n}${sosNames[n] ? ' – ' + sosNames[n] : ''}`; }
+    if (a.function) s += ` – „${a.function}“`;
+    return esc(s) + (a.error ? ` <span class="bad">⚠ ${esc(tServer(a.error))}</span>` : '');
+  }
+  function logRow(e) {
+    const src = e.universe === 0 ? `⌨ ${t('Numpad')}` : e.source ? esc(e.source) : t('Universe {u}', { u: e.universe });
+    const ch = e.universe === 0 ? t('Taste {key}', { key: esc(keyName(e.channel)) }) : t('U{u} · Kanal {ch}', { u: e.universe, ch: e.channel }) + (e.name ? ` (${esc(e.name)})` : '');
+    const did = e.actions?.length ? e.actions.map(actionText).join('<br>')
+      : e.mapped ? `<span class="muted">${t('zugeordnet – hier nichts (z. B. beim Loslassen)')}</span>` : `<span class="muted">${t('nicht zugeordnet')}</span>`;
+    return `<tr class="${e.actions?.length ? 'did' : ''}"><td class="nowrap small">${timeOf(e.time)}</td>
+      <td class="small">${src}${e.via === 'test' ? ` <small class="muted">${t('(▶ ausprobiert)')}</small>` : ''}<br><small class="muted">${ch}</small></td>
+      <td class="num">${e.value}</td><td class="small">${did}</td></tr>`;
+  }
+  function renderLog() {
+    logRows.innerHTML = logEntries.map(logRow).join('') || `<tr><td colspan="4" class="muted small">${t('Noch keine Signale – am Gerät eine Taste drücken oder einen Regler bewegen.')}</td></tr>`;
+    log.querySelector('[data-loginfo]').textContent = logPaused ? t('angehalten') : tn(logEntries.length, '1 Signal', '{n} Signale');
+    log.querySelector('[data-logpause]').textContent = logPaused ? t('▶ Weiter') : t('⏸ Anhalten');
+  }
+  function addLog(list) {
+    for (const e of list) if (e.seq > logSeq) { logEntries.unshift(e); logSeq = e.seq; }
+    logEntries.length = Math.min(logEntries.length, 200);
+  }
+  async function logStart() {
+    if (logOn) return;
+    logOn = true;
+    try {
+      await api.subscribe(['inputlog']);
+      const r = await api.call('input.log.get', { after: logSeq });
+      addLog(r.entries); renderLog();
+    } catch (e) { logOn = false; api.unsubscribe(['inputlog']).catch(() => {}); if (e.code !== 'closed') banner(t('Eingangs-Protokoll: {error}', { error: tServer(e.message) }), 'bad'); }
+  }
+  function logStop() {
+    if (!logOn) return;
+    logOn = false;
+    api.unsubscribe(['inputlog']).catch(() => {});
+  }
+  log.addEventListener('toggle', () => { if (log.open && !logPaused) logStart(); else logStop(); if (log.open) renderLog(); });
+  log.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-logpause]')) {
+      logPaused = !logPaused;
+      if (logPaused) logStop(); else await logStart();
+      renderLog();
+    }
+    if (e.target.closest('[data-logclear]')) {
+      try { await api.call('input.log.clear'); logEntries = []; renderLog(); } catch (err) { banner(tServer(err.message), 'bad'); }
+    }
+  });
+  api.on('input.log', (d) => {
+    if (d.cleared) { logEntries = []; } else if (logOn && !logPaused) addLog(d.entries || []); else return;
+    renderLog();
+  });
+  // nach dem Wiederverbinden (abonniert ldc.js selbst neu): Verpasstes nachholen; nach einem Neustart des Servers neu beginnen
+  api.on('open', async () => {
+    if (!logOn) return;
+    try {
+      const r = await api.call('input.log.get', { after: 0 });
+      if (r.seq < logSeq) { logEntries = []; logSeq = 0; }
+      addLog(r.entries); renderLog();
+    } catch { /* später erneut */ }
+  });
+
+  return { show: () => { load(); if (log.open && !logPaused) logStart(); }, hide: () => { stopLearning(); logStop(); } };
 }

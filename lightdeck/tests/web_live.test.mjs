@@ -3055,6 +3055,41 @@ await step('Notfall-Looks: in Einrichten › DMX & Eingänge einrichten, Knopf �
   }
 });
 
+await step('Eingangs-Protokoll: aufklappen zeigt Signale mit Auslöser bzw. „nicht zugeordnet“, Anhalten, Leeren', async () => {
+  const api = (m, p) => page.evaluate((mm, pp) => window.ldc.api.call(mm, pp), m, p);
+  const fn = (await api('function.list')).find((f) => f.type === 'Scene');
+  try {
+    await api('project.extra.set', { key: 'inputs', value: [{ universe: 0, channel: 50, action: 'toggle', function: fn.id }] });
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('io');
+    await page.waitForSelector('#ioInputs [data-log] > summary', { timeout: T(5000) });
+    await page.evaluate(() => { const d = document.querySelector('#ioInputs [data-log]'); if (!d.open) d.querySelector('summary').click(); });
+    await page.waitForFunction(() => /Noch keine Signale|Signal/.test(document.querySelector('#ioInputs [data-loginfo]')?.textContent + document.querySelector('#ioInputs [data-logrows]')?.textContent), { timeout: T(5000) });
+    await clickNow('#ioInputs [data-logclear]');
+    await page.waitForFunction(() => /Noch keine Signale/.test(document.querySelector('#ioInputs [data-logrows]').textContent), { timeout: T(5000), polling: 200 });
+    await api('input.simulate', { universe: 0, channel: 50, value: 255 });
+    await api('input.simulate', { universe: 0, channel: 51, value: 9 });
+    await page.waitForFunction((name) => {
+      const rows = [...document.querySelectorAll('#ioInputs [data-logrows] tr')].map((r) => r.textContent);
+      return rows.length === 2 && /nicht zugeordnet/.test(rows[0]) && rows[1].includes(name) && /an\/aus/.test(rows[1]);
+    }, { timeout: T(5000), polling: 200 }, fn.name);
+    // Anhalten: neue Signale erscheinen erst nach „Weiter“
+    await clickNow('#ioInputs [data-logpause]');
+    await api('input.simulate', { universe: 0, channel: 52, value: 3 });
+    await sleep(T(600));
+    assert.strictEqual(await page.$$eval('#ioInputs [data-logrows] tr', (r) => r.length), 2, 'angehalten');
+    await clickNow('#ioInputs [data-logpause]');
+    await page.waitForFunction(() => document.querySelectorAll('#ioInputs [data-logrows] tr').length === 3, { timeout: T(5000), polling: 200 });
+    await clickNow('#ioInputs [data-logclear]');
+    await page.waitForFunction(() => /Noch keine Signale/.test(document.querySelector('#ioInputs [data-logrows]').textContent), { timeout: T(5000), polling: 200 });
+  } finally {
+    await page.evaluate(() => { const d = document.querySelector('#ioInputs [data-log]'); if (d?.open) d.querySelector('summary').click(); }).catch(() => {});
+    await api('project.extra.set', { key: 'inputs', value: null }).catch(() => {});
+    await api('function.stopAll').catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Menü: QR-Code zum Öffnen auf dem Handy', async () => {
   await page.click('#tMenu');
   await page.click('#menu button[data-m="connect"]');

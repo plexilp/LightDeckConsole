@@ -39,10 +39,21 @@ void LdcApi::slotInputValue(quint32 universe, quint32 channel, uchar value, cons
     handleInput(int(universe) + 1, int(channel) + 1, value);
 }
 
-void LdcApi::handleInput(int universe, int channel, int value)
+void LdcApi::handleInput(int universe, int channel, int value, const QString &via)
 {
     // für „Lernen“ in der Oberfläche
     broadcast("input", "input.value", QJsonObject{ { "universe", universe }, { "channel", channel }, { "value", value } });
+    // Eingangs-Protokoll (ldcapi_inputlog.cpp): was hat dieses Signal ausgelöst?
+    bool mapped = false;
+    QJsonArray done;
+    auto hit = [&](const QString &action, qint64 fid, const QString &error = QString()) {
+        QJsonObject o{ { "action", action } };
+        if (const Function *f = fid >= 0 ? m_doc->function(quint32(fid)) : nullptr)
+            o.insert("function", f->name());
+        if (!error.isEmpty())
+            o.insert("error", error);
+        done.append(o);
+    };
 
     const QString k = QStringLiteral("%1:%2").arg(universe).arg(channel);
     const int prev = m_inputLast.value(k, 0);
@@ -56,6 +67,7 @@ void LdcApi::handleInput(int universe, int channel, int value)
         const QJsonObject m = mv.toObject();
         if (m.value("universe").toInt() != universe || m.value("channel").toInt() != channel)
             continue;
+        mapped = true;
         const QString action = m.value("action").toString();
         const qint64 fid = m.value("function").toInteger(-1);
         QString method;
@@ -101,6 +113,7 @@ void LdcApi::handleInput(int universe, int channel, int value)
         {
             // wirken in der Oberfläche (Seite/Layout umblättern, Tempo tippen): alle offenen Bedien-Ansichten bekommen es
             broadcast("engine", "input.action", QJsonObject{ { "action", action } });
+            hit(action, -1);
             continue;
         }
         else if (action == "audio.toggle" && press)
@@ -110,6 +123,7 @@ void LdcApi::handleInput(int universe, int channel, int value)
             QJsonObject cfg = pd->value("audioTriggers").toObject();
             cfg.insert("enabled", !cfg.value("enabled").toBool(false));
             pd->setValue("audioTriggers", cfg);
+            hit(action, -1);
             continue;
         }
         else if (action == "fader")
@@ -123,6 +137,7 @@ void LdcApi::handleInput(int universe, int channel, int value)
                 f->start(m_doc->masterTimer(), FunctionParent::master());
             else if (value == 0 && f->isRunning())
                 f->stop(FunctionParent::master());
+            hit(action, fid);
             continue;
         }
         if (method.isEmpty())
@@ -132,7 +147,9 @@ void LdcApi::handleInput(int universe, int channel, int value)
         internal.user = QStringLiteral("Eingang");
         QString errCode, errMsg;
         dispatch(internal, method, params, errCode, errMsg);
+        hit(action, params.contains("id") ? fid : -1, errMsg);
     }
+    logInput(universe, channel, value, via, mapped, done);
 }
 
 /*

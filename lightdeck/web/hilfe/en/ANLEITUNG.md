@@ -243,6 +243,9 @@ at the top under **“Not placed yet”** – drag them onto the grid or use “
   You can unplug and plug it back in at any time; “– no numpad –” releases it again.
 - **Mixer:** all DMX addresses as faders, shows the output of QLC+ (which fixture responds?), save the values you set with “As scene …”.
 - **🆘 Emergency looks** (below “All off fades out in”): up to 4 scenes or cue lists with names – see “All off and Release”.
+- **📋 Input log** (at the bottom of “Buttons & faders”, expand it): shows all incoming signals live – MIDI, OSC, DMX input, buttons, numpad – with
+  time, source, channel, value and what they triggered (or “not assigned”). Handy to check whether a key arrives at all.
+  **⏸ Pause** freezes the list, **🗑 Clear** empties it. The server only sends the signals while the log is open.
 
 ## Room (technician and above)
 

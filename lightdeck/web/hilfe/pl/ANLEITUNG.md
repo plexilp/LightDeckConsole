@@ -240,6 +240,9 @@ u góry w **„Jeszcze nieuporządkowane”** – przeciągnij na siatkę lub �
   Odłączanie i ponowne podłączanie jest możliwe w każdej chwili; „– brak Numpada –” zwalnia go z powrotem.
 - **Mikser:** wszystkie adresy DMX jako regulatory, pokazuje wyjście QLC+ (która oprawa reaguje?), ustawione wartości można zapisać „Jako scena …”.
 - **🆘 Looki awaryjne** (pod „Wyłącz wszystko wygasza w”): do 4 scen lub list cue z nazwą – zob. „Wyłącz wszystko i Zwolnij”.
+- **📋 Dziennik wejść** (na dole „Klawisze & regulatory”, rozwiń): pokazuje na żywo wszystkie przychodzące sygnały – MIDI, OSC, wejście DMX,
+  przyciski, numpad – z czasem, źródłem, kanałem, wartością i tym, co wyzwoliły (lub „nieprzypisany”). Przydatne, by sprawdzić, czy klawisz w ogóle dociera.
+  **⏸ Wstrzymaj** zamraża listę, **🗑 Wyczyść** ją czyści. Serwer wysyła sygnały tylko wtedy, gdy dziennik jest otwarty.
 
 ## Sala (od technika)
 

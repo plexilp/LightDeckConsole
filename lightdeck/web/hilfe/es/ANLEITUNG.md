@@ -242,6 +242,9 @@ arriba, en **«Aún sin ordenar»**: arrástralos a la cuadrícula o usa «Orden
   Se puede desconectar y volver a conectar en cualquier momento; «– sin teclado numérico –» lo libera de nuevo.
 - **Mesa de mezclas:** todas las direcciones DMX como reguladores; muestra la salida de QLC+ (¿qué foco reacciona?) y guarda los valores fijados con «Como escena …».
 - **🆘 Looks de emergencia** (debajo de «Apagar todo funde en»): hasta 4 escenas o listas de cues con nombre; ver «Apagar todo y Liberar».
+- **📋 Registro de entradas** (abajo en «Teclas y reguladores», desplegar): muestra en directo todas las señales entrantes (MIDI, OSC, entrada DMX,
+  pulsadores, teclado numérico) con hora, origen, canal, valor y lo que han activado (o «sin asignar»). Útil para comprobar si llega una tecla.
+  **⏸ Pausar** congela la lista, **🗑 Vaciar** la vacía. El servidor solo envía las señales mientras el registro está abierto.
 
 ## Sala (desde técnico)
 

@@ -243,6 +243,9 @@ oben unter **„Noch nicht eingeordnet“** – aufs Raster ziehen oder „Alle 
   Abziehen und wieder einstecken geht jederzeit; „– kein Numpad –“ gibt es wieder frei.
 - **Mischpult:** alle DMX-Adressen als Regler, zeigt die Ausgabe von QLC+ (welche Lampe reagiert?), gesetzte Werte „Als Szene …“ speichern.
 - **🆘 Notfall-Looks** (unter „Alles aus blendet aus in“): bis zu 4 Szenen oder Abläufe mit Namen – siehe „Alles aus und Freigeben“.
+- **📋 Eingangs-Protokoll** (unten in „Tasten & Regler“, aufklappen): zeigt live alle ankommenden Signale – MIDI, OSC, DMX-Eingang, Taster,
+  Numpad – mit Uhrzeit, Quelle, Kanal, Wert und was sie ausgelöst haben (oder „nicht zugeordnet“). Gut zum Prüfen, ob eine Taste überhaupt ankommt.
+  **⏸ Anhalten** friert die Liste ein, **🗑 Leeren** leert sie. Der Server schickt die Signale nur, solange das Protokoll offen ist.
 
 ## Raum (ab Techniker)
 

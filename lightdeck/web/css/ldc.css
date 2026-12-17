@@ -1923,3 +1923,14 @@ body.cue-song .cuehead > :not(#cueMode) { display: none; }
 .soslooks li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
 .soslooks select, .soslooks input { min-width: 0; width: 100%; min-height: 36px; }
 .soslooks button { min-height: 36px; min-width: 36px; }
+/* Eingangs-Protokoll (inputs.js) */
+.inlog { margin-top: 14px; border: 1px solid var(--line); border-radius: 12px; padding: 8px 12px; background: var(--panel); }
+.inlog > summary { cursor: pointer; min-height: 36px; display: flex; flex-wrap: wrap; align-items: center; gap: 2px 8px; }
+.inlog .row { flex-wrap: wrap; gap: 6px; margin: 6px 0; }
+.inlog .row button { min-height: 36px; }
+.inlogtable { width: 100%; table-layout: fixed; }
+.inlogtable th:nth-child(1) { width: 7.4em; } .inlogtable th:nth-child(3) { width: 3.6em; }
+.inlogtable td { vertical-align: top; overflow-wrap: anywhere; }
+.inlogtable td.num { font-variant-numeric: tabular-nums; }
+.inlogtable tr.did td:last-child { color: var(--ok); }
+@media (max-width: 640px) { .inlogtable th:nth-child(1) { width: 4.8em; } .inlogtable td:first-child small { display: block; } .inlogtable td, .inlogtable th { padding: 4px 4px; font-size: 12px; } }

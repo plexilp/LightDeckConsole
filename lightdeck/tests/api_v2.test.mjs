@@ -2334,6 +2334,58 @@ await step('Notfall-Looks (emergency.*): einrichten, prüfen, Look stoppt alles 
   }
 });
 
+await step('Eingangs-Protokoll (input.log.*): nur für Abonnenten ab Techniker, mit ausgelöster Aktion bzw. „nicht zugeordnet“, Leeren', async () => {
+  const fx = (await a.call('fixture.list')).result[0];
+  const scn = (await a.call('scene.create', { name: 'Protokoll-Szene', values: [{ fixture: fx.id, channel: 0, value: 90 }], autoLayouts: false })).result.id;
+  const inBefore = (await a.call('project.extra.get', { key: 'inputs' })).result.value;
+  const g = client(); await g.open;
+  const quiet = client({ Cookie: adminCookie }); await quiet.open;
+  try {
+    assert.strictEqual((await g.call('subscribe', { topics: ['inputlog'] })).error?.code, 'forbidden', 'Gast darf nicht mitlesen');
+    assert.strictEqual((await g.call('input.log.get')).error?.code, 'forbidden');
+    assert.ok(!(await a.call('subscribe', { topics: ['inputlog'] })).error);
+    await a.call('input.log.clear');
+    await a.call('project.extra.set', { key: 'inputs', value: [{ universe: 0, channel: 41, action: 'toggle', function: scn }] });
+    a.events.length = 0; quiet.events.length = 0;
+    await a.call('input.simulate', { universe: 0, channel: 41, value: 255 });
+    await a.call('input.simulate', { universe: 0, channel: 41, value: 0 });
+    await a.call('input.simulate', { universe: 0, channel: 42, value: 7 });
+    const all = [];
+    const t0 = Date.now();
+    while (Date.now() - t0 < 4000 && all.length < 3) {
+      await sleep(50);
+      for (const e of a.events.splice(0)) if (e.event === 'input.log') all.push(...e.data.entries);
+    }
+    assert.strictEqual(all.length, 3, 'drei Signale gebündelt als input.log: ' + JSON.stringify(all));
+    const [p, rel, un] = all;
+    assert.deepStrictEqual([p.universe, p.channel, p.value, p.source, p.via, p.mapped], [0, 41, 255, 'Numpad', 'test', true]);
+    assert.deepStrictEqual(p.actions, [{ action: 'toggle', function: 'Protokoll-Szene' }], 'Taste hat die Szene umgeschaltet');
+    assert.ok(typeof p.time === 'number' && p.seq < rel.seq && rel.seq < un.seq, 'Zeit und Reihenfolge');
+    assert.deepStrictEqual([rel.mapped, rel.actions.length], [true, 0], 'Loslassen: zugeordnet, löst nichts aus');
+    assert.deepStrictEqual([un.channel, un.value, un.mapped, un.actions.length], [42, 7, false, 0], 'nicht zugeordnet');
+    assert.ok(!quiet.events.some((e) => e.event === 'input.log'), 'ohne Abo keine Ereignisse');
+    const got = (await a.call('input.log.get')).result;
+    assert.deepStrictEqual(got.entries.map((e) => e.channel), [41, 41, 42], 'Ringpuffer');
+    assert.deepStrictEqual((await a.call('input.log.get', { after: p.seq })).result.entries.length, 2, 'nur neuere');
+    // Ringpuffer hält höchstens 200
+    for (let i = 0; i < 205; i++) await a.call('input.simulate', { universe: 0, channel: 43, value: i % 2 });
+    assert.strictEqual((await a.call('input.log.get')).result.entries.length, 200);
+    await a.call('input.log.clear');
+    assert.strictEqual((await a.call('input.log.get')).result.entries.length, 0, 'geleert');
+    await a.call('unsubscribe', { topics: ['inputlog'] });
+    await sleep(200); a.events.length = 0;
+    await a.call('input.simulate', { universe: 0, channel: 42, value: 1 });
+    await sleep(400);
+    assert.ok(!a.events.some((e) => e.event === 'input.log'), 'nach dem Abbestellen keine Ereignisse mehr');
+  } finally {
+    g.ws.close(); quiet.ws.close();
+    await a.call('unsubscribe', { topics: ['inputlog'] });
+    await a.call('project.extra.set', { key: 'inputs', value: inBefore ?? null });
+    await a.call('function.stopAll');
+    await a.call('function.delete', { id: scn });
+  }
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;

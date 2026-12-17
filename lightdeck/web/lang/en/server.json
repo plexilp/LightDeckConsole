@@ -254,6 +254,7 @@
  "{1} benötigte Einträge wurden automatisch mit übernommen": "{1} required entries were taken over automatically",
  "{1} gewählte Einträge gibt es in der Datei nicht": "{1} selected entries do not exist in the file",
  "Nichts zum Exportieren ausgewählt": "Nothing selected to export",
+ "Das Eingangs-Protokoll sehen nur Techniker und Admins": "Only technicians and admins can see the input log",
  "Die Funktion des Notfall-Looks {1} gibt es nicht mehr": "The function of emergency look {1} no longer exists",
  "Höchstens {1} Notfall-Looks": "At most {1} emergency looks",
  "Name zu lang (höchstens 40 Zeichen)": "Name too long (at most 40 characters)",

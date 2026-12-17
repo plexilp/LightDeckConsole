@@ -242,6 +242,9 @@ en haut sous **« Pas encore rangés »** – les glisser sur la grille ou « To
   Débrancher et rebrancher est possible à tout moment ; « – pas de pavé numérique – » le libère à nouveau.
 - **Table de mixage :** toutes les adresses DMX en curseurs, montre la sortie de QLC+ (quel projecteur réagit ?), enregistrer les valeurs réglées « En scène … ».
 - **🆘 Looks d’urgence** (sous « Tout éteindre s’éteint en ») : jusqu’à 4 scènes ou conduites avec un nom – voir « Tout éteindre et Libérer ».
+- **📋 Journal des entrées** (en bas de « Touches & curseurs », à déplier) : affiche en direct tous les signaux entrants – MIDI, OSC, entrée DMX,
+  boutons, pavé numérique – avec l’heure, la source, le canal, la valeur et ce qu’ils ont déclenché (ou « non affecté »). Pratique pour vérifier
+  qu’une touche arrive. **⏸ Pause** fige la liste, **🗑 Vider** la vide. Le serveur n’envoie les signaux que tant que le journal est ouvert.
 
 ## Salle (à partir de technicien)
 

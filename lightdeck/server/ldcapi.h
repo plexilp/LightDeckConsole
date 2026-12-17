@@ -279,7 +279,24 @@ private:
     // externe Eingänge (ldcapi_input.cpp)
     QHash<quint32, quint32> m_showTime;       ///< Show-ID → aktuelle Zeitposition (ms)
     QHash<QString, int> m_inputLast;          ///< "Universe:Kanal" → letzter Wert (für Drücken/Loslassen)
-    void handleInput(int universe, int channel, int value);
+    void handleInput(int universe, int channel, int value, const QString &via = QString());
+    // Eingangs-Protokoll (ldcapi_inputlog.cpp): letzte Signale mit dem, was sie ausgelöst haben
+    struct InputLogEntry
+    {
+        quint64 seq = 0;
+        qint64 ms = 0;
+        int universe = 0, channel = 0, value = 0;
+        QString via;              ///< "test" = über input.simulate (▶ ausprobieren)
+        bool mapped = false;      ///< eine Zuordnung passt (auch wenn z. B. beim Loslassen nichts passiert)
+        QJsonArray actions;       ///< ausgelöst: [{ action, function?, error? }]
+    };
+    QList<InputLogEntry> m_inputLog;
+    quint64 m_inputLogSeq = 0;
+    QJsonArray m_inputLogPending;             ///< noch nicht gesendet (gebündelt, nur an Abonnenten von "inputlog")
+    bool m_inputLogQueued = false;
+    void logInput(int universe, int channel, int value, const QString &via, bool mapped, const QJsonArray &actions);
+    QJsonObject inputLogJson(const InputLogEntry &e) const;
+    QJsonValue dispatchInputLog(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     // Notfall-Looks (ldcapi_emergency.cpp): project.extra "emergency" = [{ function, name }], höchstens 4
     QJsonValue dispatchEmergency(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QHash<QString, int> m_feedbackLast;       ///< "Universe:Kanal" → zuletzt gesendete Rückmeldung

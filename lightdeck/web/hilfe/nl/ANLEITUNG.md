@@ -240,6 +240,9 @@ bovenaan onder **“Nog niet ingedeeld”** – sleep ze op het raster of kies �
   Eruit halen en weer insteken kan altijd; “– geen numpad –” geeft het weer vrij.
 - **Mengpaneel:** alle DMX-adressen als regelaars, toont de uitvoer van QLC+ (welk armatuur reageert?), ingestelde waarden opslaan met “Als scène …”.
 - **🆘 Noodlooks** (onder ‘Alles uit faadt uit in’): tot 4 scènes of cuelijsten met naam – zie ‘Alles uit en vrijgeven’.
+- **📋 Ingangslogboek** (onderaan ‘Toetsen & regelaars’, openklappen): toont live alle binnenkomende signalen – MIDI, OSC, DMX-ingang, toetsen,
+  numpad – met tijd, bron, kanaal, waarde en wat ze hebben geactiveerd (of ‘niet toegewezen’). Handig om te zien of een toets überhaupt aankomt.
+  **⏸ Pauzeren** bevriest de lijst, **🗑 Leegmaken** maakt haar leeg. De server stuurt de signalen alleen zolang het logboek open is.
 
 ## Ruimte (vanaf technicus)
 

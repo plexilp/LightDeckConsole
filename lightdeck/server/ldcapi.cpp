@@ -541,6 +541,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
         { "planner.churchtools.settings.get", Technician }, { "planner.churchtools.settings.set", Admin }, { "planner.churchtools.events", Technician }, { "planner.churchtools.agenda", Technician },
         { "emergency.list", Guest }, { "emergency.set", Technician }, { "emergency.go", Operator },
+        { "input.log.get", Technician }, { "input.log.clear", Technician },
         { "song.state", Guest }, { "song.go", Operator }, { "song.next", Operator }, { "song.prev", Operator }, { "song.nextSong", Operator }, { "song.prevSong", Operator }, { "song.stop", Operator }, { "song.kind", Operator },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
@@ -567,7 +568,7 @@ QStringList LdcApi::methodNames() const
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
                         "planner.churchtools.events", "planner.churchtools.agenda",
                         "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind",
-                        "emergency.list", "emergency.set", "emergency.go" };
+                        "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -586,7 +587,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -681,10 +682,17 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         {
             const QString topic = t.toString();
             const bool valid = topic == "functions" || topic == "fixtures" || topic == "engine" || topic == "project" || topic == "input" || topic == "audio"
+                || topic == "inputlog"
                 || (topic.startsWith("universe.") && topic.mid(9).toUInt() >= 1
                     && topic.mid(9).toUInt() <= m_doc->inputOutputMap()->universesCount());
             if (!valid)
                 return invalid("Unbekanntes Thema: " + topic);
+            // LightDeck Console: Eingangs-Protokoll wie input.log.get erst ab Techniker
+            if (method == "subscribe" && topic == "inputlog" && client.role < Technician)
+            {
+                errCode = "forbidden"; errMsg = "Das Eingangs-Protokoll sehen nur Techniker und Admins";
+                return QJsonValue();
+            }
             if (method == "subscribe")
                 client.topics.insert(topic);
             else
@@ -1043,6 +1051,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchSongs(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_songs.cpp
     if (method.startsWith("emergency."))
         return dispatchEmergency(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_emergency.cpp
+    if (method.startsWith("input.log."))
+        return dispatchInputLog(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_inputlog.cpp
     if (method.startsWith("health."))
         return dispatchHealth(method, params, errCode, errMsg);
     if (method.startsWith("presentation.") || method.startsWith("planner."))
@@ -1991,7 +2001,7 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         const int u = params.value("universe").toInt(0), ch = params.value("channel").toInt(0), v = params.value("value").toInt(-1);
         if (u < 0 || ch < 1 || ch > 512 || v < 0 || v > 255)   // Universe 0 = Numpad (Kanal = Tastencode)
             return fail("invalid", "\"universe\" ab 0 (0 = Numpad), \"channel\" 1–512 und \"value\" 0–255 angeben");
-        handleInput(u, ch, v);
+        handleInput(u, ch, v, QStringLiteral("test"));
         return QJsonObject{ { "universe", u }, { "channel", ch }, { "value", v } };
     }
     if (method == "io.output.params.set")
