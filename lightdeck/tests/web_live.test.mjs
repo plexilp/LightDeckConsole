@@ -4613,7 +4613,9 @@ await step('Projekte: Hinweis „wird überschrieben“ beim Namen eines anderen
   await setVal('#pjName', 'Kirche Kopie');   // das geöffnete: „Speichern“, keine Warnung
   assert.deepStrictEqual(await page.evaluate(() => [document.querySelector('#pjNameHint').classList.contains('warn'), document.querySelector('#pjSaveAs').textContent]), [false, 'Speichern']);
   // „💾 Hierher speichern“ beim anderen Projekt: Rückfrage (bestätigen) → gespeichert unter „Unsere Kirche“
-  const t0 = await page.evaluate(() => window.ldc.api.call('project.files.list').then((l) => l.files.find((f) => f.name === 'Unsere Kirche').modified));
+  /* Zeitstempel haben nur Sekunden – gespeichert kann es eben erst worden sein: daran erkennen, dass eine Version mehr da ist */
+  const info0 = await page.evaluate(() => window.ldc.api.call('project.files.list').then((l) => l.files.find((f) => f.name === 'Unsere Kirche')));
+  const t0 = info0.modified, v0 = info0.versions || 0;
   let asked = '';
   const onDlg = (d) => { if (d.type() === 'confirm') asked = d.message(); };
   page.on('dialog', onDlg);
@@ -4622,8 +4624,8 @@ await step('Projekte: Hinweis „wird überschrieben“ beim Namen eines anderen
   await page.waitForFunction(() => window.ldc.api.call('project.info').then((i) => i.name === 'Unsere Kirche'), { timeout: T(5000), polling: 300 });
   page.off('dialog', onDlg);
   assert.match(asked, /Unsere Kirche.*überschreiben/, 'Rückfrage: ' + asked);
-  const t1 = await page.evaluate(() => window.ldc.api.call('project.files.list').then((l) => l.files.find((f) => f.name === 'Unsere Kirche').modified));
-  assert.ok(t1 !== t0, 'neu gespeichert');
+  const info1 = await page.evaluate(() => window.ldc.api.call('project.files.list').then((l) => l.files.find((f) => f.name === 'Unsere Kirche')));
+  assert.ok(info1.modified !== t0 || (info1.versions || 0) > v0, 'neu gespeichert: ' + JSON.stringify([info0, info1]));
   await page.waitForFunction(() => !document.querySelector('#pjList button[data-saveto="Unsere Kirche"]') && document.querySelector('#pjList button[data-saveto="Kirche Kopie"]'), { timeout: T(5000) });
   await page.evaluate(() => document.querySelector('#dlgProjects').close());
 });
