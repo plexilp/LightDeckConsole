@@ -58,6 +58,7 @@ MasterTimer::MasterTimer(Doc* doc)
     : QObject(doc)
     , d_ptr(new MasterTimerPrivate(this))
     , m_stopAllFunctions(false)
+    , m_tickThread(nullptr)
 #if QT_VERSION < QT_VERSION_CHECK(5, 14, 0)
     , m_dmxSourceListMutex(QMutex::Recursive)
 #endif
@@ -224,8 +225,54 @@ int MasterTimer::runningFunctions() const
     return m_functionList.size();
 }
 
+void MasterTimer::releaseFunction(Function *function)
+{
+    // LightDeck Console: eine gelöschte Funktion, die der MasterTimer gleich starten wollte
+    // (Warteschlange) oder noch ausführte, blieb dort als ungültiger Zeiger zurück
+    if (function == NULL)
+        return;
+
+    {
+        QMutexLocker locker(&m_functionListMutex);
+        m_startQueue.removeAll(function);
+    }
+
+    QMutexLocker tickLocker(&m_tickMutex);
+    if (m_functionList.contains(function) == false)
+        return;
+
+    function->stop(FunctionParent::master());
+
+    // kein MasterTimer-Thread (z. B. Unit-Tests, die timerTick() selbst aufrufen)
+    if (m_tickThread == nullptr || m_tickThread == QThread::currentThread())
+    {
+        m_functionList.removeAll(function);
+        return;
+    }
+
+    // warten, bis der MasterTimer-Thread postRun aufgerufen und sie entfernt hat
+    QElapsedTimer watchdog;
+    watchdog.start();
+    while (m_functionList.contains(function))
+    {
+        if (watchdog.elapsed() > 2000)
+        {
+            qWarning() << "[MasterTimer] function" << function->id() << "didn't stop in time";
+            m_functionList.removeAll(function);
+            break;
+        }
+        tickLocker.unlock();
+        QThread::msleep(2);
+        tickLocker.relock();
+    }
+}
+
 void MasterTimer::timerTickFunctions(QList<Universe *> universes)
 {
+    // LightDeck Console: siehe releaseFunction()
+    m_tickThread = QThread::currentThread();
+    QMutexLocker tickLocker(&m_tickMutex);
+
     // List of m_functionList indices that should be removed at the end of this
     // function. The functions at the indices have been stopped.
     QList<int> removeList;

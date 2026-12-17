@@ -59,6 +59,8 @@ Chaser::Chaser(Doc *doc)
     // Listen to member Function removals
     connect(doc, SIGNAL(functionRemoved(quint32)),
             this, SLOT(slotFunctionRemoved(quint32)));
+    // LightDeck Console: siehe slotUpdateRunner()
+    connect(this, SIGNAL(changed(quint32)), this, SLOT(slotUpdateRunner()));
 
     m_startupAction.m_action = ChaserNoAction;
     m_startupAction.m_masterIntensity = 1.0;
@@ -235,6 +237,8 @@ void Chaser::setTotalDuration(quint32 msec)
         // scale all the Chaser steps to resize
         // to the desired duration
         double dtDuration = (double)totalDuration();
+        // LightDeck Console: unter der Sperre der Schrittliste, der MasterTimer-Thread liest die Schritte in write()
+        QMutexLocker stepListLocker(&m_stepListMutex);
         for (int i = 0; i < m_steps.count(); i++)
         {
             uint origDuration = m_steps[i].duration;
@@ -620,6 +624,14 @@ QList<quint32> Chaser::components() const
  * Running
  *****************************************************************************/
 
+void Chaser::slotUpdateRunner()
+{
+    QMutexLocker runnerLocker(&m_runnerMutex);
+    QMutexLocker stepListLocker(&m_stepListMutex);
+    if (m_runner != NULL)
+        QMetaObject::invokeMethod(m_runner, "slotChaserChanged", Qt::DirectConnection);
+}
+
 void Chaser::createRunner(quint32 startTime)
 {
     Q_ASSERT(m_runner == NULL);
@@ -627,6 +639,11 @@ void Chaser::createRunner(quint32 startTime)
     {
         QMutexLocker stepListLocker(&m_stepListMutex);
         m_runner = new ChaserRunner(doc(), this, startTime);
+        // LightDeck Console: der Runner bekommt changed() nicht direkt. Sein Slot läuft im Hauptthread und ändert
+        // m_runnerSteps, während der MasterTimer-Thread sie in write() durchläuft, oder der MasterTimer löscht den
+        // Runner in postRun(), während der Slot gerade aufgerufen wird (zerstörter Heap, z. B. Rückgängig bei
+        // laufendem Ablauf). slotUpdateRunner() ruft ihn unter denselben Sperren wie write() auf
+        disconnect(this, SIGNAL(changed(quint32)), m_runner, SLOT(slotChaserChanged()));
     }
     m_runner->moveToThread(QCoreApplication::instance()->thread());
     m_runner->setParent(this);

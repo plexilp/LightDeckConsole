@@ -26,6 +26,7 @@
 #include <QObject>
 #include <QMutex>
 #include <QList>
+#include <QThread>
 #include <atomic>
 
 class MasterTimerPrivate;
@@ -108,6 +109,13 @@ public:
     /** Get the number of currently running functions */
     int runningFunctions() const;
 
+    /**
+     * LightDeck Console: vor dem Löschen sicherstellen, dass der MasterTimer-Thread
+     * $function nicht mehr benutzt: aus der Startwarteschlange nehmen und, falls sie
+     * läuft, stoppen und warten, bis postRun aufgerufen und sie entfernt wurde.
+     */
+    void releaseFunction(Function* function);
+
 signals:
     /** Tells that the list of running functions has changed */
     void functionListChanged();
@@ -132,6 +140,11 @@ private:
 
     /** Flag for stopping all functions */
     std::atomic<bool> m_stopAllFunctions;
+
+    /** LightDeck Console: hält der MasterTimer-Thread, während er die Funktionen
+     *  eines Takts ausführt (m_functionList), siehe releaseFunction() */
+    QMutex m_tickMutex;
+    std::atomic<QThread *> m_tickThread;
 
     /*************************************************************************
      * DMX Sources

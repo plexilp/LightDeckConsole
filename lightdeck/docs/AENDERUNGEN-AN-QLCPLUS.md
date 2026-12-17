@@ -11,6 +11,9 @@ eigene RGB-Skripte. Jede geänderte Stelle ist mit „LightDeck Console“ marki
 | Datei | Was | Warum |
 |---|---|---|
 | `engine/src/chaser.cpp` | `Chaser::stepAt` sperrt die Schrittliste | Absturz, wenn ein Ablauf läuft/endet und gleichzeitig Schritte geändert oder rückgängig gemacht werden. **Inzwischen auch im offiziellen QLC+.** |
+| `engine/src/chaser.{h,cpp}` | Der laufende Ablauf erfährt Schrittänderungen nur noch unter den Sperren von `write()` (`slotUpdateRunner`) | Absturz/zerstörter Speicher, wenn Schritte eines laufenden Ablaufs geändert oder rückgängig gemacht werden. |
+| `engine/src/scene.cpp` | Fader-Liste der Szene nur unter Sperre | Absturz, wenn eine laufende Szene geändert wird, während sie startet/endet. |
+| `engine/src/mastertimer.{h,cpp}`, `doc.cpp` | Löschen wartet, bis der MasterTimer die Funktion nicht mehr benutzt | Absturz beim Löschen einer gerade gestarteten oder laufenden Funktion. |
 | `engine/src/universe.{h,cpp}` | Sperre um die Liste der Ausgänge | Absturz/Hänger, wenn man im Betrieb den Ausgang (z. B. Art-Net) umstellt, während gerade gesendet wird. |
 | `engine/src/fixture.{h,cpp}`, `qlcfixturedefcache.{h,cpp}` | Gerätedefinition tauschen, ohne die alte sofort zu löschen | Beim Ersetzen/Neuladen eines Gerätetyps zeigten Lampen, Szenen und Oberfläche noch auf die gelöschte Definition → Absturz. |
 | `engine/src/scriptrunner.{h,cpp}` | Skripte sehen nur noch die Skript-Befehle (nicht den Thread selbst); Prüfung bricht Endlosschleifen nach 500 ms ab; `systemCommand` nur mit `LDC_SCRIPT_SYSTEM=1` | Ein Skript konnte QLC+ anhalten/abstürzen lassen; ein fremdes Projekt hätte über den Browser Programme auf dem Gerät starten können. |

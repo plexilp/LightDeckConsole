@@ -93,8 +93,11 @@ bool Scene::copyFrom(const Function* function)
     if (scene == NULL)
         return false;
 
-    m_values.clear();
-    m_values = scene->m_values;
+    {
+        // LightDeck Console: unter der Sperre der Werteliste, der MasterTimer-Thread liest sie in write()
+        QMutexLocker locker(&m_valueListMutex);
+        m_values = scene->m_values;
+    }
     m_fixtures.clear();
     m_fixtures = scene->m_fixtures;
     m_channelGroups.clear();
@@ -154,12 +157,15 @@ void Scene::setValue(const SceneValue& scv, bool blind, bool checkHTP)
                 fc.setCurrent(scv.value);
                 fc.setFadeTime(0);
 
-                if (m_fadersMap.contains(universe))
+                // LightDeck Console: nur lesen (value() statt operator[]): operator[] legt einen leeren Eintrag an,
+                // wenn der MasterTimer-Thread die Fader gerade freigegeben hat (Absturz in GenericFader::replace)
+                QSharedPointer<GenericFader> fader = m_fadersMap.value(universe);
+                if (!fader.isNull())
                 {
                     if (checkHTP == false)
-                        m_fadersMap[universe]->replace(fc);
+                        fader->replace(fc);
                     else
-                        m_fadersMap[universe]->add(fc);
+                        fader->add(fc);
                 }
             }
         }
@@ -289,7 +295,11 @@ QColor Scene::colorValue(quint32 fxi) const
 
 void Scene::clear()
 {
-    m_values.clear();
+    {
+        // LightDeck Console: unter der Sperre der Werteliste (siehe setValue)
+        QMutexLocker locker(&m_valueListMutex);
+        m_values.clear();
+    }
     m_fixtures.clear();
     m_fixtureGroups.clear();
     m_palettes.clear();
@@ -343,14 +353,18 @@ void Scene::slotFixtureRemoved(quint32 fxi_id)
 {
     bool hasChanged = false;
 
-    QMutableMapIterator <SceneValue, uchar> it(m_values);
-    while (it.hasNext() == true)
     {
-        SceneValue value(it.next().key());
-        if (value.fxi == fxi_id)
+        // LightDeck Console: unter der Sperre der Werteliste (siehe setValue)
+        QMutexLocker locker(&m_valueListMutex);
+        QMutableMapIterator <SceneValue, uchar> it(m_values);
+        while (it.hasNext() == true)
         {
-            it.remove();
-            hasChanged = true;
+            SceneValue value(it.next().key());
+            if (value.fxi == fxi_id)
+            {
+                it.remove();
+                hasChanged = true;
+            }
         }
     }
 
@@ -683,6 +697,9 @@ void Scene::writeDMX(MasterTimer *timer, QList<Universe *> ua)
 
     if (flashing() == true)
     {
+        // LightDeck Console: m_fadersMap und m_values nur unter der Sperre der Werteliste ändern bzw. lesen,
+        // der Haupt-Thread greift in setValue(), setPause() usw. darauf zu
+        QMutexLocker locker(&m_valueListMutex);
         if (m_fadersMap.isEmpty())
         {
             // Keep HTP and LTP channels up. Flash is more or less a forceful intervention
@@ -820,23 +837,27 @@ void Scene::handleFadersEnd(MasterTimer *timer)
     /* If no fade out is needed, dismiss all the requested faders.
      * Otherwise, set all the faders to fade out and let Universe dismiss them
      * when done */
-    if (fadeout == 0)
     {
-        dismissAllFaders();
-    }
-    else
-    {
-        if (tempoType() == Beats)
-            fadeout = beatsToTime(fadeout, timer->beatTimeDuration());
-
-        foreach (QSharedPointer<GenericFader> fader, m_fadersMap)
+        // LightDeck Console: unter der Sperre der Werteliste, der Haupt-Thread liest m_fadersMap in setValue() usw.
+        QMutexLocker locker(&m_valueListMutex);
+        if (fadeout == 0)
         {
-            if (!fader.isNull())
-                fader->setFadeOut(true, fadeout);
+            dismissAllFaders();
         }
-    }
+        else
+        {
+            if (tempoType() == Beats)
+                fadeout = beatsToTime(fadeout, timer->beatTimeDuration());
 
-    m_fadersMap.clear();
+            foreach (QSharedPointer<GenericFader> fader, m_fadersMap)
+            {
+                if (!fader.isNull())
+                    fader->setFadeOut(true, fadeout);
+            }
+        }
+
+        m_fadersMap.clear();
+    }
 
     // autonomously reset a blend function if set
     setBlendFunctionID(Function::invalidId());
@@ -852,6 +873,8 @@ void Scene::write(MasterTimer *timer, QList<Universe*> ua)
         return;
     }
 
+    // LightDeck Console: die ganze Prüfung unter der Sperre (auch die Paletten fügen in m_fadersMap ein)
+    QMutexLocker locker(&m_valueListMutex);
     if (m_fadersMap.isEmpty())
     {
         uint fadeIn = overrideFadeInSpeed() == defaultSpeed() ? fadeInSpeed() : overrideFadeInSpeed();
@@ -869,7 +892,6 @@ void Scene::write(MasterTimer *timer, QList<Universe*> ua)
                 processValue(timer, ua, fadeIn, scv);
         }
 
-        QMutexLocker locker(&m_valueListMutex);
         QMapIterator <SceneValue, uchar> it(m_values);
         while (it.hasNext() == true)
         {
@@ -898,10 +920,14 @@ void Scene::setPause(bool enable)
     if (!isRunning())
         return;
 
-    foreach (QSharedPointer<GenericFader> fader, m_fadersMap)
     {
-        if (!fader.isNull())
-            fader->setPaused(enable);
+        // LightDeck Console: m_fadersMap nur unter der Sperre lesen (der MasterTimer-Thread ändert sie)
+        QMutexLocker locker(&m_valueListMutex);
+        foreach (QSharedPointer<GenericFader> fader, m_fadersMap)
+        {
+            if (!fader.isNull())
+                fader->setPaused(enable);
+        }
     }
     Function::setPause(enable);
 }
@@ -914,6 +940,8 @@ int Scene::adjustAttribute(qreal fraction, int attributeId)
 {
     int attrIndex = Function::adjustAttribute(fraction, attributeId);
 
+    // LightDeck Console: m_fadersMap nur unter der Sperre lesen (der MasterTimer-Thread ändert sie)
+    QMutexLocker locker(&m_valueListMutex);
     if (attrIndex == Intensity)
     {
         foreach (QSharedPointer<GenericFader> fader, m_fadersMap)
@@ -945,10 +973,14 @@ void Scene::setBlendMode(Universe::BlendMode mode)
 
     qDebug() << "Scene" << name() << "blend mode set to" << Universe::blendModeToString(mode);
 
-    foreach (QSharedPointer<GenericFader> fader, m_fadersMap)
     {
-        if (!fader.isNull())
-            fader->setBlendMode(mode);
+        // LightDeck Console: m_fadersMap nur unter der Sperre lesen (der MasterTimer-Thread ändert sie)
+        QMutexLocker locker(&m_valueListMutex);
+        foreach (QSharedPointer<GenericFader> fader, m_fadersMap)
+        {
+            if (!fader.isNull())
+                fader->setBlendMode(mode);
+        }
     }
 
     Function::setBlendMode(mode);
@@ -964,6 +996,8 @@ void Scene::setBlendFunctionID(quint32 fid)
     m_blendFunctionID = fid;
     if (isRunning() && fid == Function::invalidId())
     {
+        // LightDeck Console: m_fadersMap nur unter der Sperre lesen (der MasterTimer-Thread ändert sie)
+        QMutexLocker locker(&m_valueListMutex);
         foreach (QSharedPointer<GenericFader> fader, m_fadersMap)
         {
             if (!fader.isNull())

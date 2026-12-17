@@ -155,6 +155,11 @@ public slots:
      */
     void slotFunctionRemoved(quint32 fid);
 
+private slots:
+    /** LightDeck Console: gibt changed() unter den Sperren von Runner und Schrittliste
+     *  an den laufenden ChaserRunner weiter (siehe Chaser::createRunner) */
+    void slotUpdateRunner();
+
 signals:
     void stepChanged(int index);
     void stepsListChanged(quint32 fid);

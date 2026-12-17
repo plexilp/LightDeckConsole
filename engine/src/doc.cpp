@@ -1204,6 +1204,9 @@ bool Doc::deleteFunction(quint32 id)
 
         emit functionRemoved(id);
         setModified();
+        // LightDeck Console: der MasterTimer-Thread darf sie nicht mehr benutzen (Warteschlange, laufende Liste)
+        if (m_masterTimer != NULL)
+            m_masterTimer->releaseFunction(func);
         delete func;
 
         return true;

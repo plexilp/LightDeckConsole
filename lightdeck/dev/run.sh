@@ -18,4 +18,5 @@ for p in /proc/[0-9]*; do
   case "$(readlink "$p/exe" 2>/dev/null)" in "$BUILD/qmlui/qlcplus5"*) echo "läuft schon (PID ${p#/proc/}) – erst lightdeck/dev/stop.sh" >&2; exit 1;; esac
 done
 echo $$ > "$HOME/ldc.pid"   # exec behält die PID, stop.sh beendet darüber
-cd "$HOME" && exec "$BUILD/qmlui/qlcplus5" --no3d "$@"
+# LDC_WRAP: Programm davor setzen, z. B. gdb (siehe lightdeck/dev/stress-undo.sh)
+cd "$HOME" && exec $LDC_WRAP "$BUILD/qmlui/qlcplus5" --no3d "$@"
