@@ -398,7 +398,18 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
 ☰ → **Projekty …** → wpisz nazwę → **Zapisz jako**. Potem wystarczy ☰ → **💾 Zapisz**. Poprzednia wersja zostaje za każdym razem jako
 wersja (do 20). Z **jako projekt startowy** projekt jest automatycznie wczytywany przy starcie.
 
-**Drukowanie:** ☰ › „🖨 Drukuj / PDF” otwiera widok do druku z listą patchy, grupami i listami cue wraz z notatkami. W oknie drukowania przeglądarki można ją też „Zapisać jako PDF”.
+**Drukowanie:** ☰ › „🖨 Drukuj / PDF …” otwiera okno z podglądem. Na górze wybierz, co drukować:
+- **Lista cue** – jedna lista krok po kroku (wstępnie wybrana ta z Obsługa › Lista cue): numer, tytuł, notatka kroku, funkcja i notatka funkcji.
+  Jeśli krok jest pieśnią, widać też scenę bazową z kolorami według grup („Lewo: ciepła biel 67 %”), części po kolei z ich zmianami
+  („Refren – +20 % · Lewo żółty”) i czasem przenikania, notatki pieśni i części oraz skład.
+- **Pieśń(i)** – jedna pieśń lub wszystkie z biblioteki, część po części.
+- **Przegląd projektu** – lista patchy, grupy, listy cue, sceny, palety (każde można wyłączyć).
+
+Poniżej, co ma się znaleźć na stronie: notatki, skład, scena bazowa, części pieśni, czasy (wejście/trzymanie), próbki kolorów lub
+**przyjazne dla druku czarno-białego** (tylko nazwy kolorów), **miejsce na własne notatki** przy każdym kroku (brak/mało/średnio/dużo, jako linie lub
+pusta ramka; w poziomie po prawej stronie kroku), opcjonalnie cała strona notatek na końcu, każda pieśń na nowej stronie, pionowo lub poziomo,
+duża czcionka i dodatkowy tekst w nagłówku (np. „Nabożeństwo 24.12., godz. 16”). Urządzenie zapamiętuje ustawienia. „🖨 Drukuj / Zapisz jako PDF”
+otwiera dokument i okno drukowania przeglądarki – tam można też „Zapisać jako PDF”. Konfiguracja › Urządzenia › „🖨 Drukuj / PDF” zaczyna od przeglądu projektu.
 
 **Przejęcie z innego projektu (technik):** ☰ › Projekty › „⊕ Przejmij z innego projektu …” pobiera części innego pliku projektu (.qxw, np. „⬇ Pobierz jako .qxw” z innego urządzenia) do bieżącego projektu bez jego zastępowania. Przeciągnij plik lub wybierz, potem zaznacz oprawy, grupy, funkcje i palety. To, czego potrzebuje funkcja (podfunkcje, oprawy, grupy, palety), jest automatycznie zaznaczane („jest potrzebne”). Nowe oprawy dostają wolne adresy DMX (jeśli możliwe, dawne), zdublowane nazwy dopisek „(2)”. Z „Używaj dalej takich samych opraw” przejęte sceny wskazują na istniejące oprawy o tej samej nazwie, typie i trybie zamiast tworzyć je podwójnie. Własne typy opraw z pliku trafiają do biblioteki. Nie są przejmowane grupy kanałów, layouty i pozycje w sali. ☰ › Cofnij cofa wszystko jednym krokiem.
 

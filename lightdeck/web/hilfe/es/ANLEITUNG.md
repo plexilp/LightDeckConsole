@@ -399,7 +399,18 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
 ☰ → **Proyectos …** → escribe un nombre → **Guardar como**. Después basta con ☰ → **💾 Guardar**. La versión anterior se conserva cada vez como
 copia (hasta 20). Con **como proyecto de inicio**, el proyecto se carga automáticamente al arrancar.
 
-**Imprimir:** ☰ › «🖨 Imprimir / PDF» abre una vista de impresión con lista de patch, grupos y listas de cues con sus notas. En el diálogo de impresión del navegador también se puede «Guardar como PDF».
+**Imprimir:** ☰ › «🖨 Imprimir / PDF …» abre un diálogo con vista previa. Arriba se elige qué imprimir:
+- **Lista de cues** – una lista de cues paso a paso (preseleccionada: la elegida en Manejar › Lista de cues): número, título, nota del paso, función y
+  nota de la función. Si un paso es una canción, se muestran además la escena base con sus colores por grupo («Izquierda: blanco cálido 67 %»),
+  las partes en orden con sus cambios («Estribillo – +20 % · Izquierda amarillo») y el tiempo de fundido, las notas de la canción y de las partes y la formación.
+- **Canción(es)** – una canción o todas las de la biblioteca, parte por parte.
+- **Resumen del proyecto** – lista de patch, grupos, secuencias, escenas, paletas (cada una desactivable).
+
+Debajo, qué aparece: notas, formación, escena base, partes, tiempos (entrada/mantener), muestras de color o **apto para blanco y negro**
+(solo nombres de color), **espacio para notas propias** por paso (ninguno/poco/medio/mucho, como líneas o recuadro vacío; en horizontal a la derecha del paso),
+opcionalmente una página entera de notas al final, cada canción en una página nueva, vertical u horizontal, letra grande y un texto adicional en el
+encabezado (p. ej. «Culto 24/12, 16 h»). El dispositivo recuerda los ajustes. «🖨 Imprimir / Guardar como PDF» abre el documento y el diálogo de
+impresión del navegador, donde también se puede «Guardar como PDF». Configurar › Dispositivos › «🖨 Imprimir / PDF» empieza con el resumen del proyecto.
 
 **Importar de otro proyecto (técnico):** ☰ › Proyectos › «⊕ Importar de otro proyecto …» trae partes de otro archivo de proyecto (.qxw, p. ej. «⬇ Descargar como .qxw» de otro dispositivo) al proyecto actual, sin sustituirlo. Arrastra o elige el archivo y marca focos, grupos, funciones y paletas. Lo que necesita una función (subfunciones, focos, grupos, paletas) se marca automáticamente («hace falta»). Los focos nuevos reciben direcciones DMX libres (si es posible, las antiguas); los nombres duplicados reciben el sufijo «(2)». Con «Seguir usando los focos iguales», las escenas importadas apuntan a focos existentes con el mismo nombre, tipo y modo en lugar de crearlos de nuevo. Los tipos de foco propios del archivo pasan a la biblioteca. No se importan grupos de canales, layouts ni posiciones de la sala. ☰ › Deshacer lo revierte todo en un paso.
 

@@ -458,7 +458,7 @@ export function mountSetup(ctx) {
   const voiceFx = mountVoiceFx({ api, $, esc, banner, getFixtures: () => fixtures, universes: () => universes, reload: () => load() });
   $('#fxVoice').onclick = () => voiceFx.open();
   window.ldcVoiceFx = voiceFx;   // für Tests
-  $('#fxPrint').onclick = () => openPrint(api, banner);
+  $('#fxPrint').onclick = () => openPrint(api, banner, { st, what: 'project' });
   // eigenes Gerät: Definition speichern, dann im Hinzufügen-Dialog direkt auswählen
   const fixtureDef = mountFixtureDef(ctx, async (def) => {
     openAdd();

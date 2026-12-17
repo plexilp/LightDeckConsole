@@ -400,7 +400,18 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
 ☰ → **Projects …** → enter a name → **Save as**. After that, ☰ → **💾 Save** is enough. The previous version is kept each time
 (up to 20). With **as start project**, the project is loaded automatically at start-up.
 
-**Printing:** ☰ › “🖨 Print / PDF” opens a print view with the patch list, groups and cue lists including notes. In the browser's print dialogue it can also be saved as a PDF.
+**Printing:** ☰ › “🖨 Print / PDF …” opens a dialogue with a preview. At the top choose what to print:
+- **Cue list** – one cue list step by step (preselected: the one chosen under Operate › Cue list): number, title, step note, function and
+  function note. If a step is a song, it also shows the base scene with its colours per group (“Left: warm white 67 %”), the parts in order with
+  their changes (“Chorus – +20 % · Left yellow”) and crossfade time, the song and part notes and the line-up.
+- **Song(s)** – one song or all songs of the library, part by part.
+- **Project overview** – patch list, groups, cue lists, scenes, palettes (each can be switched off).
+
+Below, what goes on the page: notes, line-up, base scene, song parts, times (fade in/hold), colour swatches or **black-and-white friendly**
+(colour names only), **space for your own notes** per step (none/little/medium/a lot, as lines or an empty box; in landscape to the right of the step),
+optionally a full page of notes at the end, each song on a new page, portrait or landscape, large font and extra text in the header
+(e.g. “Service 24 Dec, 4 pm”). The device remembers the settings. “🖨 Print / Save as PDF” opens the document and the browser's print dialogue –
+where it can also be saved as a PDF. Setup › Fixtures › “🖨 Print / PDF” starts with the project overview.
 
 **Take over from another project (technician):** ☰ › Projects › “⊕ Take over from another project …” brings parts of another project file (.qxw, e.g. “⬇ Download as .qxw” from another device) into the current project without replacing it. Drop the file or pick it, then tick fixtures, groups, functions and palettes. Whatever a function needs (sub-functions, fixtures, groups, palettes) is ticked automatically (“needed”). New fixtures get free DMX addresses (the old ones if possible), duplicate names get the suffix “(2)”. With “Reuse identical fixtures”, imported scenes point to existing fixtures with the same name, type and mode instead of creating them twice. Custom fixture types contained in the file are added to the library. Channel groups, layouts and room positions are not taken over. ☰ › Undo reverts everything in one step.
 

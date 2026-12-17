@@ -398,7 +398,18 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
 ☰ → **Projekte …** → Namen eingeben → **Speichern unter**. Danach genügt ☰ → **💾 Speichern**. Die vorige Fassung bleibt jeweils als
 Version erhalten (bis zu 20). Mit **als Start-Projekt** wird das Projekt beim Hochfahren automatisch geladen.
 
-**Ausdrucken:** ☰ › „🖨 Drucken / PDF“ öffnet eine Druckansicht mit Patchliste, Gruppen und Abläufen samt Notizen. Im Druckdialog des Browsers lässt sie sich auch „Als PDF speichern“.
+**Ausdrucken:** ☰ › „🖨 Drucken / PDF …“ öffnet einen Dialog mit Vorschau. Oben wählen, was gedruckt wird:
+- **Ablauf** – ein Ablauf Schritt für Schritt (vorgewählt ist der unter Bedienen › Ablauf gewählte): Nummer, Titel, Schritt-Notiz, Funktion
+  und Notiz der Funktion. Ist ein Schritt ein Lied, stehen darunter die Basis-Szene mit ihren Farben je Gruppe („Links: Warmweiß 67 %“),
+  die Teile in ihrer Reihenfolge mit den Änderungen („Refrain – +20 % · Links gelb“) und Überblendzeit, die Lied- und Teil-Notizen und die Besetzung.
+- **Lied(er)** – ein Lied oder alle Lieder der Bibliothek, Teil für Teil.
+- **Projekt-Übersicht** – Patchliste, Gruppen, Abläufe, Szenen, Paletten (einzeln abwählbar).
+
+Darunter, was draufsteht: Notizen, Besetzung, Basis-Szene, Lied-Teile, Zeiten (Einblenden/Halten), Farbfelder oder **schwarz-weiß-freundlich**
+(nur Farbnamen), **Platz für eigene Notizen** je Schritt (kein/wenig/mittel/viel, als Linien oder leerer Kasten; im Querformat rechts neben dem Schritt),
+auf Wunsch eine ganze Seite Notizen am Ende, jedes Lied auf neuer Seite, Hoch- oder Querformat, große Schrift und ein Zusatz in der Kopfzeile
+(z. B. „Gottesdienst 24.12., 16 Uhr“). Das Gerät merkt sich die Einstellungen. „🖨 Drucken / Als PDF speichern“ öffnet das Dokument und den Druckdialog
+des Browsers – dort lässt es sich auch „Als PDF speichern“. Einrichten › Geräte › „🖨 Drucken / PDF“ startet mit der Projekt-Übersicht.
 
 **Aus anderem Projekt übernehmen (Techniker):** ☰ › Projekte › „⊕ Aus anderem Projekt übernehmen …“ holt Teile einer anderen Projektdatei (.qxw, z. B. „⬇ Als .qxw herunterladen“ von einem anderen Gerät) ins laufende Projekt, ohne es zu ersetzen. Datei hineinziehen oder auswählen, dann Lampen, Gruppen, Funktionen und Paletten anhaken. Was eine Funktion braucht (Unterfunktionen, Lampen, Gruppen, Paletten), wird automatisch mit angehakt („wird gebraucht“). Neue Lampen bekommen freie DMX-Adressen (wenn möglich die alten), doppelte Namen den Zusatz „(2)“. Mit „Gleiche Lampen weiterbenutzen“ zeigen übernommene Szenen auf vorhandene Lampen mit gleichem Namen, Typ und Modus, statt sie doppelt anzulegen. Eigene Gerätetypen aus der Datei kommen in die Bibliothek. Nicht übernommen werden Kanalgruppen, Layouts und Raum-Positionen. ☰ › Rückgängig nimmt alles in einem Schritt zurück.
 

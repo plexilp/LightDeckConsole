@@ -1888,7 +1888,7 @@ async function runMenu(m) {
   if (m === 'help') help.open();
   if (m === 'news') news.open();
   if (m === 'update') update.open();
-  if (m === 'print') openPrint(api, banner);
+  if (m === 'print') openPrint(api, banner, { st });
   if (m === 'password') access.openPassword();
 }
 // Beispielprojekte aus dem DMX Simulator (sim/demos.js) – laufen wie jede Show über die API in QLC+

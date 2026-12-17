@@ -2030,3 +2030,35 @@ dialog label.sgitem { display: flex; flex-direction: row; align-items: center; g
   .songview .svnotes { max-height: 22vh; font-size: 15px; padding: 6px 10px; }
   .cuecard .cuenotes { font-size: 16px; }
 }
+/* Drucken / PDF (printdlg.js): Einstellungen links, Vorschau rechts (schmal: untereinander) */
+dialog.prdlg { width: min(1180px, 97vw); max-height: 96vh; }
+.prdlg [hidden] { display: none !important; }
+.prdlg .prgrid { display: grid; grid-template-columns: minmax(280px, 380px) 1fr; gap: 14px; align-items: start; }
+.prdlg .propts { max-height: calc(96vh - 150px); overflow: auto; padding-right: 4px; outline: none; }
+.prdlg fieldset { border: 1px solid var(--line); border-radius: 10px; margin: 0 0 10px; padding: 4px 10px 6px; min-width: 0; }
+.prdlg legend { color: var(--muted); font-size: 12px; padding: 0 4px; }
+.prdlg label.prchk { flex-direction: row; align-items: center; gap: 10px; min-height: 40px; margin: 0; color: var(--text); font-size: 14px; cursor: pointer; }
+.prdlg label.prchk input { width: 22px; height: 22px; flex: none; margin: 0; }
+.prdlg label.prfield { margin: 6px 0 10px; }
+.prdlg select, .prdlg input:not([type=checkbox]) { min-height: 40px; max-width: 100%; min-width: 0; }
+.prdlg .prrow { display: flex; flex-wrap: wrap; gap: 8px; margin: 6px 0; }
+.prdlg .prrow select { flex: 1 1 140px; }
+.prdlg .prseg { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; margin-bottom: 10px; }
+.prdlg .prseg button { min-height: 44px; padding: 6px; font-size: 13px; white-space: normal; overflow-wrap: anywhere; }
+.prdlg .prseg button.on { border-color: var(--accent); color: var(--accent); background: #1d1708; }
+.prdlg .prbtns button { min-height: 44px; }
+.prdlg .prframe { height: min(70vh, 760px); overflow: hidden; border: 1px solid var(--line); border-radius: 8px; background: #fff; }
+.prdlg .prframe iframe { border: 0; transform-origin: 0 0; display: block; background: #fff; }
+@media (max-width: 860px) {
+  .prdlg .prgrid { grid-template-columns: minmax(0, 1fr); }
+  .prdlg .propts { max-height: none; overflow: visible; }
+  .prdlg .prframe { height: 60vh; }
+  dialog.prdlg { overflow: auto; }
+}
+
+/* Ablauf kompakter: „Jetzt / Als Nächstes“ und Knöpfe nehmen nur so viel Platz wie nötig (Kopfzeile darüber scrollt weg) */
+.cuecard { min-height: 0; padding: 10px 14px; gap: 4px; }
+.cuecard b { font-size: 24px; }
+.cuecard.next b { font-size: 18px; }
+.cuecard .cuenotes { margin-top: 2px; padding: 6px 10px; }
+.cuectl button { min-height: 54px; }

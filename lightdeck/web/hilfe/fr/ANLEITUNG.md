@@ -385,7 +385,19 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
 ☰ → **Projets …** → saisir un nom → **Enregistrer sous**. Ensuite, ☰ → **💾 Enregistrer** suffit. La version précédente est à chaque fois conservée comme
 version (jusqu’à 20). Avec **comme projet de démarrage**, le projet est chargé automatiquement au démarrage.
 
-**Imprimer :** ☰ › « 🖨 Imprimer / PDF » ouvre un aperçu d’impression avec liste de patch, groupes et conduites avec leurs notes. Dans la boîte de dialogue d’impression du navigateur, on peut aussi « Enregistrer en PDF ».
+**Imprimer :** ☰ › « 🖨 Imprimer / PDF … » ouvre une fenêtre avec aperçu. En haut, choisir ce qui est imprimé :
+- **Conduite** – une conduite pas à pas (présélectionnée : celle choisie sous Commande › Conduite) : numéro, titre, note du pas, fonction et
+  note de la fonction. Si un pas est un chant, on voit aussi la scène de base avec ses couleurs par groupe (« Gauche : blanc chaud 67 % »),
+  les parties dans l’ordre avec leurs changements (« Refrain – +20 % · Gauche jaune ») et le temps de fondu, les notes du chant et des parties et la distribution.
+- **Chant(s)** – un chant ou tous les chants de la bibliothèque, partie par partie.
+- **Vue d’ensemble du projet** – liste de patch, groupes, séquences, scènes, palettes (chacun désactivable).
+
+En dessous, ce qui figure sur la page : notes, distribution, scène de base, parties, durées (entrée/maintien), pastilles de couleur ou
+**adapté au noir et blanc** (noms de couleur seulement), **espace pour vos notes** par pas (aucun/peu/moyen/beaucoup, en lignes ou cadre vide ;
+en paysage à droite du pas), en option une page entière de notes à la fin, chaque chant sur une nouvelle page, portrait ou paysage, grande police
+et un texte supplémentaire dans l’en-tête (p. ex. « Culte du 24/12, 16 h »). L’appareil retient les réglages. « 🖨 Imprimer / Enregistrer en PDF »
+ouvre le document et la boîte de dialogue d’impression du navigateur – où l’on peut aussi « Enregistrer en PDF ». Configuration › Appareils ›
+« 🖨 Imprimer / PDF » démarre avec la vue d’ensemble du projet.
 
 **Reprendre depuis un autre projet (technicien) :** ☰ › Projets › « ⊕ Reprendre depuis un autre projet … » récupère des parties d’un autre fichier de projet (.qxw, p. ex. « ⬇ Télécharger en .qxw » depuis un autre appareil) dans le projet en cours, sans le remplacer. Glissez le fichier ou choisissez-le, puis cochez projecteurs, groupes, fonctions et palettes. Ce dont une fonction a besoin (sous-fonctions, projecteurs, groupes, palettes) est coché automatiquement (« est nécessaire »). Les nouveaux projecteurs reçoivent des adresses DMX libres (si possible les anciennes), les noms en double le suffixe « (2) ». Avec « Réutiliser les projecteurs identiques », les scènes reprises pointent vers des projecteurs existants de même nom, type et mode, au lieu de les créer en double. Les types d’appareil personnels du fichier vont dans la bibliothèque. Ne sont pas repris : groupes de canaux, Layouts et positions dans la salle. ☰ › Annuler défait tout en une seule étape.
 

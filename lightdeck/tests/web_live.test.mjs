@@ -776,8 +776,12 @@ await step('Wartung: Betriebsstunden unter Geräte, Hinweis in der Kopfzeile (ke
 });
 
 await step('Druckansicht: Patchliste je Universe, Abläufe mit Notizen (als PDF speicherbar)', async () => {
-  const popupP = new Promise((r) => page.once('popup', r));
   await page.click('#fxPrint');
+  // Dialog mit Vorschau, startet mit der Projekt-Übersicht
+  await page.waitForFunction(() => document.querySelector('#dlgPrint')?.open && document.querySelector('#dlgPrint [data-what="project"]').classList.contains('on')
+    && /Patchliste/.test(document.querySelector('#dlgPrint iframe')?.contentDocument?.body?.textContent || ''), { timeout: T(10000) });
+  const popupP = new Promise((r) => page.once('popup', r));
+  await page.click('#dlgPrint [data-print]');
   const popup = await popupP;
   await popup.waitForFunction(() => /Patchliste/.test(document.body?.textContent || ''), { timeout: T(10000) });
   const text = await popup.evaluate(() => document.body.textContent);
@@ -785,6 +789,7 @@ await step('Druckansicht: Patchliste je Universe, Abläufe mit Notizen (als PDF 
   assert.match(text, /Abläufe/);
   assert.ok(await popup.$('button[onclick="print()"]'), 'Knopf Drucken');
   await popup.close();
+  await page.evaluate(() => { document.querySelector('#dlgPrint').close(); localStorage.removeItem('ldc.print.opts'); });
 });
 
 await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert die Szene in der Engine', async () => {
@@ -5516,6 +5521,113 @@ await step('Lied: Teil entfernen (✕ auf der Kachel und „✕ Teil entfernen�
       await a.call('function.delete', { id: x.base }).catch(() => {});
     }, ids).catch(() => {});
     await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
+await step('Drucken: Dialog mit Vorschau – Ablauf mit Lied (Basis-Szene, Teile, Notizen, Besetzung), Platz für Notizen, Optionen, Lieder, Projekt-Übersicht', async () => {
+  const ids = {};
+  // Vorschau (iframe im Dialog) erfüllt die Bedingung src (Ausdruck mit d = Dokument der Vorschau)
+  const pv = (src) => page.waitForFunction(`(() => { const d = document.querySelector('#dlgPrint iframe')?.contentDocument; return !!d?.body && (${src}); })()`, { timeout: T(6000), polling: 150 })
+    .catch((e) => page.evaluate(() => (document.querySelector('#dlgPrint iframe')?.contentDocument?.body?.textContent || '-').replace(/\s+/g, ' ').slice(0, 600)).then((x) => { throw new Error(e.message + ' | ' + src + ' | ' + x); }));
+  try {
+    Object.assign(ids, await page.evaluate(async () => {
+      const api = window.ldc.api;
+      const fl = await api.call('function.list'), groups = await api.call('group.list');
+      const sc = fl.filter((f) => f.type === 'Scene');
+      const songs = (await api.call('project.extra.get', { key: 'songs' })).value;
+      const fnNotes = (await api.call('project.extra.get', { key: 'fnNotes' })).value;
+      const ch = await api.call('chaser.create', { name: 'Lied: PR Drucklied', steps: [{ function: sc[0].id, hold: null }] });
+      const g = groups[0];
+      const song = { id: 'prsong1', title: 'PR Drucklied', base: sc[0].id, chaser: ch.id,
+        parts: [{ id: 'q1', kind: 'verse', name: 'PR Strophe', color: '#6aa84f', changes: {}, fadeMs: 2000, effects: [], notes: 'PR Teilnotiz leise' },
+          { id: 'q2', kind: 'chorus', name: 'PR Refrain', color: '#e69138', changes: { energy: 2, ...(g ? { colors: [{ group: g.id, hex: '#0040ff', level: 255 }] } : {}) }, fadeMs: 1500, effects: [] }],
+        order: ['q1', 'q2', 'q1', 'q2'], notes: 'PR Liednotiz a cappella', lineup: [{ name: 'PR Anna', role: 'Gesang', place: 'vorne Mitte', note: 'Headset 2' }] };
+      await api.call('project.extra.set', { key: 'songs', value: [...(Array.isArray(songs) ? songs : []), song] });
+      await api.call('project.extra.set', { key: 'fnNotes', value: { ...(fnNotes || {}), [sc[1].id]: 'PR Funktionsnotiz Nebel' } });
+      const cue = await api.call('chaser.create', { name: 'PR Druckablauf', steps: [{ function: sc[1].id, note: 'PR Begrüßung\nPR Mikro 1 an', hold: null }, { function: ch.id, note: 'PR Drucklied', hold: null }] });
+      localStorage.removeItem('ldc.print.opts');
+      localStorage.setItem('ldc.cue.id', String(cue.id));
+      window.ldc.st.fnList = await api.call('function.list');
+      return { songs, fnNotes, songChaser: ch.id, cue: cue.id, base: sc[0].name, group: g?.name || '' };
+    }));
+    // ☰ › Drucken öffnet den Dialog, vorgewählt: der Ablauf aus Bedienen › Ablauf
+    await clickNow('#tMenu');
+    await clickNow('[data-m="print"]');
+    await page.waitForFunction(() => document.querySelector('#dlgPrint')?.open, { timeout: T(5000) });
+    await page.waitForFunction((c) => document.querySelector('#dlgPrint [data-sel="cue"]').value === String(c), { timeout: T(8000) }, ids.cue)
+      .catch((e) => page.evaluate(() => [document.querySelector('#dlgPrint [data-sel="cue"]').value, document.querySelector('#dlgPrint [data-state]').textContent]).then((v) => { throw new Error(e.message + ' ' + JSON.stringify(v) + ' ' + ids.cue); }));
+    assert.ok(await page.$eval('#dlgPrint [data-what="cue"]', (b) => b.classList.contains('on')), 'Ablauf gewählt');
+    await pv(`/PR Begrüßung/.test(d.body.textContent) && /PR Drucklied/.test(d.body.textContent)`);
+    const text = await page.$eval('#dlgPrint iframe', (f) => f.contentDocument.body.textContent);
+    for (const s of ['PR Mikro 1 an', 'PR Funktionsnotiz Nebel', ids.base, 'PR Strophe', 'PR Refrain', 'PR Teilnotiz leise', 'PR Liednotiz a cappella', 'PR Anna', 'vorne Mitte', 'Headset 2', '+20 %']) assert.ok(text.includes(s), 'fehlt: ' + s);
+    if (ids.group) assert.ok(text.includes(`${ids.group} blau`), 'Änderung des Refrains mit Gruppe und Farbe');
+    // Teile in Reihenfolge (4 Einträge, Wiederholungen markiert), Platz für Notizen: 2 Schritte × 4 Linien
+    assert.strictEqual(await page.$eval('#dlgPrint iframe', (f) => f.contentDocument.querySelectorAll('ol.parts li').length), 4);
+    assert.strictEqual(await page.$eval('#dlgPrint iframe', (f) => f.contentDocument.querySelectorAll('.step .space .ln').length), 8);
+    // Optionen schalten den Inhalt
+    await clickNow('#dlgPrint input[data-o="lineup"]');
+    await pv(`!/PR Anna/.test(d.body.textContent)`);
+    await setVal('#dlgPrint select[data-o="space"]', 'l');
+    await pv(`d.querySelectorAll('.step .space .ln').length === 14`);
+    await setVal('#dlgPrint select[data-o="spaceStyle"]', 'box');
+    await pv(`d.querySelectorAll('.step .space.box').length === 2 && !d.querySelector('.step .ln')`);
+    await setVal('#dlgPrint select[data-o="space"]', 'none');
+    await pv(`!d.querySelector('.step .space')`);
+    await clickNow('#dlgPrint input[data-o="notePage"]');
+    await pv(`!!d.querySelector('.notepage .ln')`);
+    await clickNow('#dlgPrint input[data-o="bw"]');
+    await pv(`!d.querySelector('.sw, .pk')`);
+    await clickNow('#dlgPrint input[data-o="songParts"]');
+    await pv(`!d.querySelector('ol.parts') && !/PR Teilnotiz/.test(d.body.textContent)`);
+    await clickNow('#dlgPrint input[data-o="notes"]');
+    await pv(`!/PR Mikro 1 an/.test(d.body.textContent) && /PR Begrüßung/.test(d.body.textContent)`);
+    await setVal('#dlgPrint select[data-o="orient"]', 'landscape');
+    await setVal('#dlgPrint input[data-o="header"]', 'PR Gottesdienst 24.12.');
+    await pv(`/A4 landscape/.test(d.head.textContent) && /PR Gottesdienst 24\\.12\\./.test(d.querySelector('header.doc').textContent)`);
+    const saved = await page.evaluate(() => JSON.parse(localStorage.getItem('ldc.print.opts')));
+    assert.ok(saved.lineup === false && saved.space === 'none' && saved.bw === true && saved.orient === 'landscape', 'gemerkt: ' + JSON.stringify(saved));
+    // zurück auf alles an: Einstellungen vergessen, Dialog neu öffnen
+    await page.evaluate(() => { document.querySelector('#dlgPrint').close(); localStorage.removeItem('ldc.print.opts'); });
+    await clickNow('#tMenu');
+    await clickNow('[data-m="print"]');
+    await pv(`/PR Mikro 1 an/.test(d.body.textContent) && d.querySelectorAll('ol.parts li').length === 4`);
+    // Lied(er): ein Lied, Teil für Teil
+    await clickNow('#dlgPrint [data-what="song"]');
+    await setVal('#dlgPrint select[data-sel="song"]', 'prsong1');
+    await pv(`/PR Drucklied/.test(d.querySelector('.songsheet h2')?.textContent || '') && d.querySelectorAll('.songsheet .step').length === 4`);
+    // Projekt-Übersicht (Abschnitte wie bisher)
+    await clickNow('#dlgPrint [data-what="project"]');
+    await pv(`/Patchliste/.test(d.body.textContent) && /PR Druckablauf/.test(d.body.textContent)`);
+    await clickNow('#dlgPrint input[data-p="patch"]');
+    await pv(`!/Patchliste/.test(d.body.textContent)`);
+    await clickNow('#dlgPrint input[data-p="patch"]');
+    // Drucken: eigenes Fenster mit dem Dokument
+    await clickNow('#dlgPrint [data-what="cue"]');
+    const popupP = new Promise((r) => page.once('popup', r));
+    await clickNow('#dlgPrint [data-print]');
+    const popup = await popupP;
+    await popup.waitForFunction(() => /PR Begrüßung/.test(document.body?.textContent || ''), { timeout: T(8000) });
+    assert.ok(await popup.$('button[onclick="print()"]'), 'Knopf Drucken im Fenster');
+    await popup.close();
+    // Handy: Dialog läuft nicht über den Rand, Knöpfe groß genug
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+    await sleep(300);
+    const bad = await page.evaluate(() => { const w = document.documentElement.clientWidth; return [...document.querySelectorAll('#dlgPrint *')].filter((e) => { const r = e.getBoundingClientRect(); return r.width && r.right > w + 1 && !e.closest('.prframe'); }).length; });
+    assert.strictEqual(bad, 0, 'nichts über den Rand');
+    const small = await page.$$eval('#dlgPrint button, #dlgPrint select, #dlgPrint label.prchk', (l) => l.filter((e) => e.offsetParent && e.getBoundingClientRect().height < 36).length);
+    assert.strictEqual(small, 0, 'Ziele mindestens 36 px');
+  } finally {
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 }).catch(() => {});
+    await page.evaluate(async (x) => {
+      document.querySelector('#dlgPrint')?.close();
+      const api = window.ldc.api;
+      if (x.cue) await api.call('function.delete', { id: x.cue }).catch(() => {});
+      if (x.songChaser) await api.call('function.delete', { id: x.songChaser }).catch(() => {});
+      if ('songs' in x) await api.call('project.extra.set', { key: 'songs', value: Array.isArray(x.songs) ? x.songs : null });
+      if ('fnNotes' in x) await api.call('project.extra.set', { key: 'fnNotes', value: x.fnNotes || null });
+      localStorage.removeItem('ldc.print.opts'); localStorage.removeItem('ldc.cue.id');
+      window.ldc.st.fnList = await api.call('function.list');
+    }, ids).catch(() => {});
   }
 });
 

@@ -397,7 +397,18 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
 ☰ → **Projecten …** → naam invoeren → **Opslaan als**. Daarna volstaat ☰ → **Project opslaan**. De vorige versie blijft telkens als
 versie bewaard (tot 20). Met **als startproject** wordt het project bij het opstarten automatisch geladen.
 
-**Afdrukken:** ☰ › “🖨 Afdrukken / pdf” opent een afdrukweergave met patchlijst, groepen en cuelijsten inclusief notities. In het afdrukvenster van de browser kun je ook “Opslaan als pdf” kiezen.
+**Afdrukken:** ☰ › “🖨 Afdrukken / pdf …” opent een venster met voorbeeld. Kies bovenaan wat je afdrukt:
+- **Cuelijst** – één cuelijst stap voor stap (vooraf gekozen: die onder Bedienen › Cuelijst): nummer, titel, stapnotitie, functie en
+  functienotitie. Is een stap een lied, dan volgen de basisscène met kleuren per groep (“Links: warm wit 67 %”), de delen in volgorde met
+  hun wijzigingen (“Refrein – +20 % · Links geel”) en overvloeitijd, de lied- en deelnotities en de bezetting.
+- **Lied(eren)** – één lied of alle liederen uit de bibliotheek, deel voor deel.
+- **Projectoverzicht** – patchlijst, groepen, cuelijsten, scènes, paletten (elk uit te zetten).
+
+Daaronder wat erop komt: notities, bezetting, basisscène, liedonderdelen, tijden (infaden/vasthouden), kleurvlakken of **zwart-wit-vriendelijk**
+(alleen kleurnamen), **ruimte voor eigen notities** per stap (geen/weinig/gemiddeld/veel, als lijnen of lege kader; liggend rechts naast de stap),
+eventueel een hele pagina notities aan het eind, elk lied op een nieuwe pagina, staand of liggend, grote letters en extra tekst in de kopregel
+(bijv. “Kerkdienst 24-12, 16 uur”). Het apparaat onthoudt de instellingen. “🖨 Afdrukken / Als PDF opslaan” opent het document en het afdrukvenster
+van de browser – daar kun je ook “Opslaan als pdf” kiezen. Instellen › Apparaten › “🖨 Afdrukken / pdf” begint met het projectoverzicht.
 
 **Back-up:** ☰ › Projecten › “⬇ Back-up van het apparaat” downloadt alle projecten, het startproject, eigen apparaatdefinities en instellingen in één bestand. Op een nieuwe Pi terugzetten met “⬆ Back-up terugzetten”. Wachtwoorden en PIN’s zitten er niet in – stel die daarna opnieuw in.
 
