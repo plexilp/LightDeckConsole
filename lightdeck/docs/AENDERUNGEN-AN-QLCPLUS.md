@@ -1,0 +1,44 @@
+# Was LightDeck Console am originalen QLC+ ändert
+
+Stand 2026-12-17, verglichen mit `qlcplus-original` (Spiegel von mcallegari/qlcplus, Stand 70af838b5).
+Erzeugen: `git diff --stat $(git merge-base develop origin/qlcplus-original) develop -- . ':!lightdeck'`
+
+**Grundsatz:** Fast alles Eigene liegt im Ordner `lightdeck/` (Server-Erweiterung, Weboberfläche, Tests, Pakete – rund 69 000 Zeilen,
+27 C++-Dateien, 65 JS-Module). Am QLC+-Kern selbst sind es **42 Dateien, ca. 1 700 Zeilen** – davon ein Großteil CI/README und vier
+eigene RGB-Skripte. Jede geänderte Stelle ist mit „LightDeck Console“ markiert.
+
+## 1. Fehler in QLC+ behoben (Absturz/Sicherheit)
+| Datei | Was | Warum |
+|---|---|---|
+| `engine/src/chaser.cpp` | `Chaser::stepAt` sperrt die Schrittliste | Absturz, wenn ein Ablauf läuft/endet und gleichzeitig Schritte geändert oder rückgängig gemacht werden. **Inzwischen auch im offiziellen QLC+.** |
+| `engine/src/universe.{h,cpp}` | Sperre um die Liste der Ausgänge | Absturz/Hänger, wenn man im Betrieb den Ausgang (z. B. Art-Net) umstellt, während gerade gesendet wird. |
+| `engine/src/fixture.{h,cpp}`, `qlcfixturedefcache.{h,cpp}` | Gerätedefinition tauschen, ohne die alte sofort zu löschen | Beim Ersetzen/Neuladen eines Gerätetyps zeigten Lampen, Szenen und Oberfläche noch auf die gelöschte Definition → Absturz. |
+| `engine/src/scriptrunner.{h,cpp}` | Skripte sehen nur noch die Skript-Befehle (nicht den Thread selbst); Prüfung bricht Endlosschleifen nach 500 ms ab; `systemCommand` nur mit `LDC_SCRIPT_SYSTEM=1` | Ein Skript konnte QLC+ anhalten/abstürzen lassen; ein fremdes Projekt hätte über den Browser Programme auf dem Gerät starten können. |
+| `engine/src/rgbmatrix.cpp` | „Dimmer mitsteuern“ wirkt auch im RGB-Modus | Lampen mit eigenem Dimmerkanal blieben bei RGB-Mustern dunkel. |
+| `qmlui/fixturemanager.cpp` | Baum der Oberfläche nur anfassen, wenn es ihn gibt | Absturz ohne Bildschirm (Pi) bzw. wenn Lampen über die Web-API geändert werden. |
+| `webaccess/src/qhttpserver/*` | Größenbegrenzung für Anfragen (8 MB, Upload 64 MB, gesamt 160 MB) und WebSocket-Nachrichten (4 MB); tote Verbindungen nach ~25 s ohne Antwort schließen | Ein Gerät im Netz konnte den Speicher füllen; gesperrte Handys hielten Verbindungen minutenlang offen, Ereignisse stauten sich. |
+
+Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDIDATEN.md` (PRs ans Original nur auf Ansage).
+
+## 2. Anschlüsse für LightDeck (ohne geändertes Verhalten von QLC+)
+- **`webaccess/src/webaccess-qml.cpp`, `webaccessbase.cpp`, `CMakeLists.txt`:** hängen die API v2 (`lightdeck/server`) und die
+  Oberfläche unter `/app/` an den eingebauten Webserver; eigene Anmeldung mit Rollen/PINs (ohne `-wa`), Schutz gegen fremde
+  Webseiten (nur gleiche Herkunft für WebSocket/POST), Upload von Audio/Video. Die alte Weboberfläche und API v1 bleiben unverändert.
+- **`qmlui/app.{h,cpp}`:** Aktionen der API v2 laufen über die Manager der QLC+-Oberfläche (Funktion/Lampe/Gruppe anlegen, löschen,
+  umbenennen, verschieben, Ordner, Projekt öffnen/neu/speichern) – so bleiben Rückgängig, Verweise und Funktionsbaum stimmig.
+  Eigener Abschnitt `<LightDeck>` in der Projektdatei (Layouts, Raum, Lieder …), Projekt als XML für Export/Sicherung.
+- **`qmlui/tardis/networkmanager.{h,cpp}`:** Export/Speichern aus der API v2 direkt über App.
+- **`plugins/dmxusb/src/dmxusb.{h,cpp}`:** USB-DMX-Adapter auflisten, Art/Senderate setzen, neu suchen – für die Weboberfläche
+  (vorher nur über den Qt-Dialog der Desktop-Oberfläche).
+- **`engine/src/rgbscriptscache.{h,cpp}`:** Skript aus dem Cache entfernen (für gelöschte gemalte Muster).
+- **`webaccess/res/webaccess-v5.{html,css}`:** Link „LightDeck Console“ in der alten Weboberfläche.
+- **`CMakeLists.txt`:** baut den Ordner `lightdeck/` mit.
+
+## 3. Zusätzliche Dateien (neu, ändern nichts Vorhandenes)
+- `resources/rgbscripts/ldcrainbow.js`, `ldcwave.js`, `ldccomet.js`, `ldcsparkle.js`: eigene RGB-Muster Regenbogen, Farbwelle, Komet, Funkeln.
+- `.github/workflows/lightdeck-*.yml`: CI (Pakete, Tests, Windows, Docker); `README.md`, `CLAUDE.md`, `.gitignore`, `.dockerignore`.
+
+## 4. Was nicht geändert ist
+Lichtberechnung (MasterTimer, Szenen, Abläufe, Effekte, Ausgabe), Plugins außer DMX-USB, Gerätebibliothek, Projektformat (nur der
+eigene Abschnitt kommt dazu – das originale QLC+ ignoriert ihn), die QML-Desktop-Oberfläche (bis auf die Absturz-Korrektur oben).
+Neue QLC+-Versionen werden aus `qlcplus-original` nach `develop` gemergt.
