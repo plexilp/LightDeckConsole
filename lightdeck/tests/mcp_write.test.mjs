@@ -174,6 +174,23 @@ await step('M2: create_scene – Werte je Gruppe wie der Szenen-Editor (gemeinsa
   assert.ok(ws.events.some((e) => e.event === 'mcp.change' && /KI Warm/.test(e.data.summary)), 'Ereignis an alle Geräte');
 });
 
+await step('M2: Warmweiß auf RGBW nutzt den Weiß-Kanal (Weiß und Amber automatisch), get_scene zeigt Warmweiß; Option aus = nur RGB', async () => {
+  const d = await data('create_scene', { name: 'KI Warmweiß', groups: [{ group: 'Alle RGB', color: '#ffd9a8', intensity: 100 }] });
+  const v = await valuesOf(d.created.id);
+  assert.ok(v.includes('0:3=255') && v.includes('0:2=0'), 'Weiß voll, kein Blau: ' + v.join(' '));
+  const g = (await data('get_scene', { id: d.created.id })).groups[0].values;
+  const [r, gg, b] = [1, 3, 5].map((o) => parseInt(g.color.slice(o, o + 2), 16));
+  assert.ok(r === 255 && Math.abs(gg - 0xd9) <= 3 && Math.abs(b - 0xa8) <= 3, 'Farbe Warmweiß, nicht orange: ' + g.color);
+  await api('project.extra.set', { key: 'colorMix', value: { auto: false } });
+  try {
+    const o = await data('create_scene', { name: 'KI Warmweiß alt', groups: [{ group: 'Alle RGB', color: '#ffd9a8', intensity: 100 }] });
+    const vo = await valuesOf(o.created.id);
+    assert.ok(vo.includes('0:3=0') && vo.includes('0:2=168'), 'Option aus: nur RGB ' + vo.join(' '));
+  } finally { await api('project.extra.set', { key: 'colorMix', value: null }); }
+  for (const id of [d.created.id]) await api('function.delete', { id }).catch(() => {});
+  const alt = await fnByName('KI Warmweiß alt'); if (alt) await api('function.delete', { id: alt.id }).catch(() => {});
+});
+
 await step('M2: Warnung für Farbe ohne Farbkanäle, Pan/Tilt in Grad, Duplikat abgelehnt, nur eine Sicherung je Sitzung', async () => {
   const d = await data('create_scene', { name: 'KI Spot', fixtures: [{ fixture: 'Spot Mitte', color: '#ff0000', pan: 270, tilt: 135 }] });
   assert.ok(d.warnings.some((w) => /colour/.test(w)), JSON.stringify(d.warnings));

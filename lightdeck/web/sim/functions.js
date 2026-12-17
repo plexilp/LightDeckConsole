@@ -9,7 +9,8 @@
 
 import { xmlEscape } from './qlcexport.js';
 import { t } from '../js/i18n.js';
-import { colorValues } from '../js/core/colorcore.js';
+import { colorValues as coreColorValues } from '../js/core/colorcore.js';
+import { colorMix } from '../js/colormix.js';
 
 export const DIRECTIONS = { Forward: t('vorwärts'), Backward: t('rückwärts') };
 export const RUN_ORDERS = { Loop: t('Schleife'), SingleShot: t('einmal'), PingPong: t('Ping-Pong'), Random: t('zufällig') };
@@ -355,8 +356,9 @@ function efxXml(e, fixById) {
 }
 
 // ===================================================================== Generator: Lauflicht / Farbwechsel
-/** Kanalwerte für eine Farbe – gemeinsamer Kern (js/core/colorcore.js, auch im Server) */
-export { colorValues };
+/** Kanalwerte für eine Farbe – gemeinsamer Kern (js/core/colorcore.js, auch im Server); ohne Angabe mit der Projekt-Option
+ * „Weiß und Amber automatisch mitmischen“ (colormix.js) */
+export const colorValues = (f, hex, level = 255, mix = colorMix()) => coreColorValues(f, hex, level, mix);
 
 export const GENERATORS = {
   chase: t('Lauflicht (ein Gerät nach dem anderen)'),

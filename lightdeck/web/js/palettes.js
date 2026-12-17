@@ -81,7 +81,7 @@ export function mountPalettes(ctx) {
         const s = String(v[0] || '#ffffff');
         const wauv = s.length === 13 ? [7, 9, 11].map((o) => parseInt(s.slice(o, o + 2), 16)) : [0, 0, 0];
         // Farbe mit der eigenen Farbauswahl: Reiter „Regler“ hat R/G/B und Weiß, Amber, UV (für Lampen mit diesen Kanälen)
-        return `<label>${t('Farbe')} <input type="color" data-pop data-color value="${esc(s.slice(0, 7))}" data-chans="r,g,b,w,a,uv" data-extra="w:${wauv[0]},a:${wauv[1]},uv:${wauv[2]}" data-extra-man="1"></label>
+        return `<label>${t('Farbe')} <input type="color" data-pop data-color value="${esc(s.slice(0, 7))}" data-chans="r,g,b,w,a,uv" data-extra="w:${wauv[0]},a:${wauv[1]},uv:${wauv[2]}" data-extra-man="1" data-noauto></label>
           <p class="small muted" data-wauvinfo>${wauvText(wauv)}</p>`;
       }
       case 'Dimmer': return `<label>${t('Helligkeit')} <span class="rng"><input type="range" data-v="0" min="0" max="255" value="${v[0] ?? 255}"><b>${Math.round((v[0] ?? 255) / 2.55)} %</b></span></label>`;

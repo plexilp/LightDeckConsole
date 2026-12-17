@@ -24,6 +24,7 @@ import { mountPatchGrid } from './patchgrid.js';
 import { mountVoiceFx } from './voicefx.js';
 import { t, tn, tServer } from './i18n.js';
 import { mountChgroups } from './chgroups.js';
+import { setColorMix } from './colormix.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -641,6 +642,10 @@ export function mountSetup(ctx) {
   $('#allOffFade').addEventListener('change', async (e) => {   // Ausblendzeit „Alles aus“ (im Projekt)
     try { await api.call('project.extra.set', { key: 'allOffFadeMs', value: Number(e.target.value) }); } catch (err) { banner(err.message, 'bad'); }
   });
+  $('#colorMixAuto').addEventListener('change', async (e) => {   // Weiß und Amber automatisch mitmischen (im Projekt, colormix.js)
+    const value = { auto: e.target.checked };
+    try { await api.call('project.extra.set', { key: 'colorMix', value }); setColorMix(value); } catch (err) { banner(err.message, 'bad'); e.target.checked = !e.target.checked; }
+  });
   for (const id of ['#gmChannel', '#gmValue']) $(id).addEventListener('change', async () => {
     try { await api.call('engine.grandMaster.mode', { channelMode: $('#gmChannel').value, valueMode: $('#gmValue').value }); } catch (err) { banner(err.message, 'bad'); }
   });
@@ -711,6 +716,9 @@ export function mountSetup(ctx) {
       const af = await api.call('project.extra.get', { key: 'allOffFadeMs' }).catch(() => null);
       $('#allOffFade').value = String(typeof af?.value === 'number' ? af.value : 1500);
       $('#allOffFade').disabled = !api.can('technician');
+      const cm = await api.call('project.extra.get', { key: 'colorMix' }).catch(() => null);
+      $('#colorMixAuto').checked = cm?.value?.auto !== false;
+      $('#colorMixAuto').disabled = !api.can('technician');
     } catch (e) { if (e.code !== 'closed') banner(t('DMX & Eingänge: {error}', { error: e.message }), 'bad'); }
   }
   $('#ioRows').addEventListener('change', async (e) => {

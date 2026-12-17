@@ -44,6 +44,15 @@ El selector de color tiene tres pestañas: **Colores** (plantillas, usados recie
 el tono y la saturación; debajo, la intensidad) y **Reguladores** (rojo, verde, azul por separado, también como número; arriba el valor hex). El campo de color y los reguladores actúan
 **al instante**: en una escena ves el color ya mientras arrastras. Vale en todas partes donde hay un punto de color (escenas, grupos, patrones RGB, layout).
 
+**Blanco y ámbar automáticos:** los focos con canal blanco y/o ámbar usan estos LED por sí solos cuando eliges un color. La parte blanca
+del color (el menor de rojo/verde/azul) va al LED blanco, el resto cálido (rojo con algo de verde) al ámbar, y solo lo que queda sigue en
+rojo/verde/azul: así «blanco cálido» luce con blanco y algo de ámbar, «dorado» con ámbar, «blanco frío» con blanco y un poco de azul. El canal más
+fuerte queda tan alto como con la mezcla RGB pura. El **UV** nunca se mezcla automáticamente (apenas visible, hace brillar lo blanco): UV solo a
+mano. En la pestaña **Reguladores**, blanco y ámbar aparecen entonces en gris con «automático»; si mueves uno, vale tu valor («a mano»),
+**↺ automático** lo deshace. Desactivar (para todo el proyecto): **Configurar › DMX y entradas › Mezclar blanco y ámbar automáticamente**; entonces
+solo mezclan rojo/verde/azul como antes. Las escenas existentes conservan sus valores hasta que vuelvas a fijar el color; las partes de canción se
+recalculan al editarlas. Las paletas de color guardan blanco/ámbar/UV como valores fijos: las aplica QLC+ por sí mismo, sin automatismo.
+
 ### Editar layouts propios
 
 ✎ **Editar**: añade botones, faders y títulos, crea páginas.

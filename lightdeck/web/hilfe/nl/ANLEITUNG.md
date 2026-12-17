@@ -42,6 +42,15 @@ De kleurkeuze heeft drie tabbladen: **Kleuren** (sjablonen, laatst gebruikt, pal
 daaronder de helderheid) en **Regelaars** (rood, groen, blauw afzonderlijk, ook als getal; bovenaan de hex-waarde). Kleurvlak en regelaars werken
 **direct** – in een scène zie je de kleur al tijdens het slepen. Dat geldt overal waar een kleurpunt staat (scènes, groepen, RGB-patronen, layout).
 
+**Wit en amber automatisch:** lampen met een wit- en/of amberkanaal gebruiken deze leds vanzelf als je een kleur kiest. Het witaandeel van
+de kleur (de kleinste van rood/groen/blauw) gaat naar de witte led, de warme rest (rood met wat groen) naar amber, alleen de rest blijft in
+rood/groen/blauw – zo brandt „warmwit” met wit en wat amber, „goud” met amber, „koudwit” met wit en een beetje blauw. Het sterkste kanaal staat
+even hoog als bij gewone RGB-menging. **UV** mengt de automatiek nooit mee (nauwelijks zichtbaar, laat witte dingen oplichten) – UV alleen met de
+hand. In het tabblad **Regelaars** staan wit en amber dan grijs met „automatisch”; sleep je er een, dan geldt jouw waarde („met de hand”),
+**↺ automatisch** zet dat terug. Uitschakelen (voor het hele project): **Instellen › DMX & ingangen › Wit en amber automatisch meemengen** – dan
+mengen alleen rood/groen/blauw zoals vroeger. Bestaande scènes houden hun waarden tot je de kleur opnieuw instelt; songdelen worden bij het
+bewerken opnieuw berekend. Kleurpaletten slaan wit/amber/UV vast op – QLC+ past ze zelf toe, zonder automatiek.
+
 ### Eigen layouts bewerken
 
 ✎ **Bewerken**: knoppen, faders en koppen toevoegen, pagina’s aanmaken.

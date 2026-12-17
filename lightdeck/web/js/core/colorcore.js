@@ -9,14 +9,56 @@
 // Lampe („sim fixture“) = { channels: [{ role, head, name, caps? }], colorWheel: [{ min, max, color, macro?, keep? }] | null }
 // (Rollen wie sim/qxf.js: red, green, blue, white, amber, uv, dimmer, pan, tilt, colorWheel, strobe, cct, other …)
 
-/** Kanalwerte für eine Farbe (nur Helligkeits- und Farbkanäle, Rest null = nicht Teil der Szene) */
-export function colorValues(f, hex, level = 255) {
+/** Farbe der Amber-LED im Modell (Rot 255, Grün ≈ 191 = 0,75) – zum Zerlegen und zum Zurückrechnen (colorOf, MCP decodeValues) */
+export const AMBER_G = 0.75;
+
+/** Weiß/Amber automatisch mitmischen? mix = { auto: true|false } (project.extra „colorMix“) bzw. true/false; ohne Angabe: an */
+export const autoMix = (mix) => !(mix === false || (mix && mix.auto === false));
+
+/**
+ * Farbe in Rot/Grün/Blau + Weiß + Amber zerlegen (für Lampen mit Weiß- und/oder Amber-Kanal, „Weiß und Amber automatisch
+ * mitmischen“). Alle Werte 0–255, Modell: Weiß-LED = (1,1,1), Amber-LED = (1, 0,75, 0), Licht addiert sich.
+ *   1. Weißanteil   w = min(R, G, B); R, G, B jeweils − w           (nur mit Weiß-Kanal; ohne bleibt er in R/G/B)
+ *   2. Amberanteil  a = min(R', G' / 0,75) des Rests; R' − a, G' − 0,75·a (nur mit Amber-Kanal)
+ *   3. Helligkeit:  alles mit p = max(R, G, B) / max(aller Ausgänge) hochskalieren – der stärkste Kanal steht so hoch wie bei
+ *      reiner RGB-Mischung (gleiche Helligkeit am Regler, Farbton bleibt gleich, weil alle Teile im selben Verhältnis wachsen).
+ * Rückweg (colorOf): R + w + a, G + w + 0,75·a, B + w, auf den stärksten Wert normiert → ungefähr die Ausgangsfarbe.
+ * UV mischt die Automatik nie (kaum sichtbar, lässt Weißes leuchten) – nur von Hand (extraChannelValues).
+ * @returns {{r, g, b, w, a}}  (nicht gerundet)
+ */
+export function splitColor(rgb, hasWhite, hasAmber) {
+  let r = rgb[0], g = rgb[1], b = rgb[2], w = 0, a = 0;
+  const peak = Math.max(r, g, b);
+  const wp = Math.min(r, g, b);
+  if (hasWhite) { w = wp; r -= wp; g -= wp; b -= wp; }
+  if (hasAmber) {
+    const base = hasWhite ? 0 : wp;   // ohne Weiß-Kanal: neutrales Weiß bleibt in R/G/B, Amber nur für den warmen Teil
+    a = Math.max(0, Math.min(r - base, (g - base) / AMBER_G));
+    r -= a; g -= a * AMBER_G;
+  }
+  const top = Math.max(r, g, b, w, a);
+  const p = top > 0 ? peak / top : 0;
+  return { r: r * p, g: g * p, b: b * p, w: w * p, a: a * p };
+}
+
+/**
+ * Kanalwerte für eine Farbe (nur Helligkeits- und Farbkanäle, Rest null = nicht Teil der Szene)
+ * @param {object} [mix]  { auto } – Weiß/Amber automatisch mitmischen (Standard an); aus = altes Verhalten (Weiß nur bei
+ *   reinem Weiß, Amber 0). manual: ['w', 'a'] = diese Kanäle stellt jemand von Hand (extraChannelValues), die Automatik lässt
+ *   ihren Anteil dann in R/G/B.
+ */
+export function colorValues(f, hex, level = 255, mix) {
   const n = parseInt(String(hex).replace('#', ''), 16) || 0;
   const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
   const hasRgb = f.channels.some((c) => ['red', 'green', 'blue'].includes(c.role));
   const white = Math.min(...rgb);
   const hasDimmer = f.channels.some((c) => c.role === 'dimmer');
   const k = level / 255;
+  const man = (mix && mix.manual) || [];
+  const auto = hasRgb && autoMix(mix);
+  const sp = auto ? splitColor(rgb, f.channels.some((c) => c.role === 'white') && !man.includes('w'),
+    f.channels.some((c) => c.role === 'amber') && !man.includes('a')) : null;
+  const sc = (v) => Math.round(v * (hasDimmer ? 1 : k));
   let wheelVal = null;
   const macroWheel = f.colorWheel?.some((s) => s.macro || s.keep);
   if (f.colorWheel && macroWheel && hasRgb) {
@@ -34,11 +76,12 @@ export function colorValues(f, hex, level = 255) {
   return f.channels.map((c) => {
     switch (c.role) {
       case 'dimmer': return level;
-      case 'red': return Math.round(rgb[0] * (hasDimmer ? 1 : k));
-      case 'green': return Math.round(rgb[1] * (hasDimmer ? 1 : k));
-      case 'blue': return Math.round(rgb[2] * (hasDimmer ? 1 : k));
-      case 'white': return hasRgb ? (white > 240 ? Math.round(255 * (hasDimmer ? 1 : k)) : 0) : level;
-      case 'amber': case 'uv': case 'lime': return 0;
+      case 'red': return sc(sp ? sp.r : rgb[0]);
+      case 'green': return sc(sp ? sp.g : rgb[1]);
+      case 'blue': return sc(sp ? sp.b : rgb[2]);
+      case 'white': return hasRgb ? (sp ? sc(sp.w) : (white > 240 ? sc(255) : 0)) : level;
+      case 'amber': return sp ? sc(sp.a) : 0;
+      case 'uv': case 'lime': return 0;
       case 'cyan': return 255 - rgb[0]; case 'magenta': return 255 - rgb[1]; case 'yellow': return 255 - rgb[2];
       case 'strobe': return 0;
       case 'colorWheel': return wheelVal;
@@ -58,15 +101,20 @@ const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '
 export function colorOf(sf, vals) {
   const idx = (role) => sf?.channels.findIndex((c) => c.role === role) ?? -1;
   const v = (role) => { const i = idx(role); return i >= 0 ? (vals.get(i) ?? 0) : null; };
-  const r = v('red'), g = v('green'), b = v('blue'), d = v('dimmer');
+  const r = v('red'), g = v('green'), b = v('blue'), d = v('dimmer'), w = v('white') ?? 0, a = v('amber') ?? 0;
   const rgb = r !== null && g !== null && b !== null ? [r, g, b] : null;
-  const peak = rgb ? Math.max(...rgb, 1) : 255;
-  return { hex: rgb ? '#' + rgb.map((x) => hex2(Math.round((x / peak) * 255))).join('') : '#ffffff', level: d ?? (rgb ? Math.max(...rgb) : 0),
+  // Weiß und Amber leuchten mit: Weiß = (1,1,1), Amber = (1, 0,75, 0) – sonst sähe ein warmes Weiß orange aus (splitColor rückwärts)
+  const mixed = rgb ? [r + w + a, g + w + a * AMBER_G, b + w] : null;
+  const peak = mixed ? Math.max(...mixed, 1) : 255;
+  return { hex: mixed ? '#' + mixed.map((x) => hex2(Math.round((x / peak) * 255))).join('') : '#ffffff', level: d ?? (rgb ? Math.max(...rgb, w, a) : 0),
     hasColor: !!rgb, hasDimmer: d !== null };
 }
 
 /** Kürzel der Zusatzfarben in der Farbauswahl (colorpop.js) → Kanal-Rolle */
 export const EXT_ROLE = { w: 'white', a: 'amber', uv: 'uv' };
+
+/** Einstellung für colorValues: Projekt-Option (mix) und von Hand gesetzte Zusatzfarben ex ({ w, a, uv }, nur gesetzte zählen) */
+export const mixWith = (mix, ex) => ({ auto: autoMix(mix), manual: ex ? Object.keys(ex).filter((k) => ex[k] !== undefined && ex[k] !== null) : [] });
 
 /**
  * von Hand gesetzte Weiß/Amber/UV-Werte (Farbauswahl › Regler, 0–255) auf die Kanäle einer Lampe: ohne Dimmer mit der
@@ -124,7 +172,8 @@ export const capValue = (caps, k) => caps[k]?.min ?? 0;
 
 /**
  * Umgebung für die Rechnungen aus Server-Daten (MCP, ldcmcp_core.cpp): { fixtures (fixture.list), groups (group.list),
- * sim: { QLC-ID: { channels, wheelCaps } } } → { fixtures, groups, simFx(qid) } wie in der Oberfläche (st.show.fixtures).
+ * sim: { QLC-ID: { channels, wheelCaps } }, colorMix (project.extra „colorMix“) } → { fixtures, groups, simFx(qid), colorMix } wie in der
+ * Oberfläche (st.show.fixtures).
  */
 export function simEnv(data) {
   const sim = new Map();
@@ -132,5 +181,5 @@ export function simEnv(data) {
     const d = data.sim[k];
     sim.set(Number(k), { qlcId: Number(k), channels: d.channels, colorWheel: d.wheelCaps ? wheelFromCaps(d.wheelCaps) : null });
   }
-  return { fixtures: data.fixtures || [], groups: data.groups || [], simFx: (qid) => sim.get(qid) || null };
+  return { fixtures: data.fixtures || [], groups: data.groups || [], simFx: (qid) => sim.get(qid) || null, colorMix: data.colorMix };
 }

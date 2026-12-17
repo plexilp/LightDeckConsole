@@ -44,6 +44,16 @@ Le sélecteur de couleur a trois onglets : **Couleurs** (modèles, dernièrement
 en dessous la luminosité) et **Curseurs** (rouge, vert, bleu séparément, aussi en nombre ; en haut la valeur hexadécimale). Nuancier et curseurs agissent
 **immédiatement** – dans une scène, vous voyez la couleur dès que vous glissez. Cela vaut partout où il y a un point de couleur (scènes, groupes, motifs RGB, Layout).
 
+**Blanc et ambre automatiques :** les projecteurs avec canal blanc et/ou ambre utilisent ces LED d’eux-mêmes quand vous choisissez une
+couleur. La part de blanc de la couleur (la plus petite des valeurs rouge/vert/bleu) va sur la LED blanche, le reste chaud (rouge avec un peu de
+vert) sur l’ambre, seul le reste demeure en rouge/vert/bleu – ainsi « blanc chaud » éclaire en blanc avec un peu d’ambre, « or » en ambre,
+« blanc froid » en blanc avec un peu de bleu. Le canal le plus fort est aussi haut qu’avec un simple mélange RGB. L’automatisme n’ajoute jamais
+d’**UV** (à peine visible, fait briller ce qui est blanc) – l’UV uniquement à la main. Dans l’onglet **Curseurs**, blanc et ambre apparaissent alors
+en gris avec « automatique » ; si vous en déplacez un, votre valeur s’applique (« à la main »), **↺ automatique** l’annule. Désactiver (pour tout
+le projet) : **Configuration › DMX & entrées › Mélanger automatiquement le blanc et l’ambre** – seuls rouge/vert/bleu mélangent alors comme avant.
+Les scènes existantes gardent leurs valeurs jusqu’à ce que vous redéfinissiez la couleur ; les parties de chant sont recalculées à l’édition.
+Les palettes de couleur enregistrent blanc/ambre/UV en valeurs fixes – QLC+ les applique lui-même, sans automatisme.
+
 ### Modifier ses propres Layouts
 
 ✎ **Modifier** : ajouter des boutons, faders et titres, créer des pages.

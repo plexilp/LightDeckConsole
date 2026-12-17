@@ -586,5 +586,9 @@
  "„{name}“: Ersetzen rückgängig gemacht.": "«{name}»: sustitución deshecha.",
  "★ Startfunktion – startet beim Laden des Projekts": "★ Función de inicio: arranca al cargar el proyecto",
  "★ Startfunktion: „{name}“ startet beim Laden des Projekts.": "★ Función de inicio: «{name}» arranca al cargar el proyecto.",
- "☆ antippen, damit eine Funktion beim Laden des Projekts startet (z. B. eine Grundbeleuchtung).": "☆ toca para que una función arranque al cargar el proyecto (p. ej. una iluminación base)."
+ "☆ antippen, damit eine Funktion beim Laden des Projekts startet (z. B. eine Grundbeleuchtung).": "☆ toca para que una función arranque al cargar el proyecto (p. ej. una iluminación base).",
+ "Lampen mit Weiß- oder Amber-Kanal nutzen diese LEDs, wenn du eine Farbe wählst (z. B. Warmweiß, Gold). UV nur von Hand. Gilt fürs ganze Projekt; vorhandene Szenen bleiben, bis du die Farbe neu setzt.": "Los focos con canal blanco o ámbar usan estos LED cuando eliges un color (p. ej. blanco cálido, dorado). UV solo a mano. Se aplica a todo el proyecto; las escenas existentes se quedan como están hasta que vuelvas a fijar el color.",
+ "Von Hand gestellt.": "Ajustado a mano.",
+ "Weiß und Amber automatisch mitmischen": "Mezclar blanco y ámbar automáticamente",
+ "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck añade blanco y ámbar automáticamente a partir del color – al mover un control se ajustan a mano."
 }

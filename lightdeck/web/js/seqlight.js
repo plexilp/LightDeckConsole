@@ -4,6 +4,8 @@
 // „👆 Im Raum auswählen“: Lampen im Raumbild antippen (lampselect.js, Konzept Lieder/Auswahl Teil C) – die Auswahl gilt hier wie
 // die Chips, die Leiste unten setzt Farbe, Helligkeit und Kanäle im gewählten Schritt.
 import { colorValues } from '../sim/functions.js';
+import { colorMix, manualExtra } from './colormix.js';
+import { mixWith, AMBER_G } from './core/colorcore.js';
 import { recentColors, rememberColor } from './colorpop.js';
 import { t, tn } from './i18n.js';
 
@@ -32,14 +34,15 @@ export function shutterValue(f, mode, k = 0.5) {
 /** Farbe der Lampe in einem Schritt (für die Anzeige), aus Rot/Grün/Blau bzw. Dimmer */
 export function stepColor(f, vals) {
   const v = (role) => { const i = f.channels.findIndex((c) => c.role === role); return i < 0 ? null : vals.get(i) ?? 0; };
-  const d = v('dimmer'), r = v('red'), g = v('green'), b = v('blue'), w = v('white');
+  const d = v('dimmer'), r = v('red'), g = v('green'), b = v('blue'), w = v('white'), a = v('amber') || 0;
   const k = d === null ? 1 : d / 255;
   if (r === null && g === null && b === null) {
     const lvl = Math.round(255 * k * (w === null ? 1 : w / 255));
     return { css: `rgb(${lvl},${Math.round(lvl * 0.85)},${Math.round(lvl * 0.6)})`, on: lvl > 8 };
   }
-  const add = w ? w * 0.8 : 0;
-  const c = [r || 0, g || 0, b || 0].map((x) => Math.min(255, Math.round((x + add) * k)));
+  // Weiß (1,1,1) und Amber (1; 0,75; 0) leuchten mit (wie colorOf in js/core/colorcore.js), zu hell → auf 255 begrenzt, Farbton bleibt
+  const mix = [(r || 0) + (w || 0) + a, (g || 0) + (w || 0) + a * AMBER_G, (b || 0) + (w || 0)], top = Math.max(255, ...mix);
+  const c = mix.map((x) => Math.round(x * 255 / top * k));
   return { css: `rgb(${c.join(',')})`, on: Math.max(...c) > 8 };
 }
 
@@ -147,9 +150,9 @@ export function mountSeqLight(ctx, host, hooks) {
       if (o.kind === 'color') { color = o.hex; level = o.level; }
       if (o.kind === 'level') level = o.level;
       if (o.kind === 'color' || o.kind === 'level') {
-        applyColor(false);
-        if (o.kind === 'color' && o.input?.dataset.extraMan === '1') {   // Weiß/Amber/UV von Hand (Farbauswahl › Regler)
-          const ex = Object.fromEntries((o.input.dataset.extra || '').split(',').filter(Boolean).map((x) => x.split(':')));
+        const ex = o.kind === 'color' ? manualExtra(o.input) : null;
+        applyColor(false, ex);
+        if (ex) {   // Weiß/Amber/UV von Hand (Farbauswahl › Regler), nur die von Hand gestellten
           for (const [k, role] of Object.entries(EXT_ROLE)) if (ex[k] !== undefined) applyRole(role, (f) => Math.round(Number(ex[k]) * (f.channels.some((c) => c.role === 'dimmer') ? 1 : level / 255)), false);
         }
         const lv = host.querySelector('[data-slevel]'); if (lv) { lv.value = level; lv.nextElementSibling.textContent = Math.round(level / 2.55) + ' %'; }
@@ -189,11 +192,12 @@ export function mountSeqLight(ctx, host, hooks) {
       i.style.setProperty('--c', c.css); i.classList.toggle('off', !c.on);
     }
   }
-  function applyColor(full = true) {
+  /** man: von Hand gestellte Weiß/Amber/UV ({ w, a, uv }) – deren Anteil lässt die Automatik in R/G/B */
+  function applyColor(full = true, man = null) {
     const s = hooks.step(); if (!s) return;
     for (const f of targets(s)) {
       const per = new Map();
-      colorValues(f, color, level).forEach((v, ch) => { if (v !== null && v !== undefined && f.channels[ch]?.role !== 'strobe') per.set(ch, v); });
+      colorValues(f, color, level, mixWith(colorMix(), man)).forEach((v, ch) => { if (v !== null && v !== undefined && f.channels[ch]?.role !== 'strobe') per.set(ch, v); });
       // Shutter zu? Dann bei Farbe öffnen, sonst bleibt die Lampe dunkel
       const si = f.channels.findIndex((c) => c.role === 'strobe');
       if (si >= 0 && f.strobeMap?.length) {

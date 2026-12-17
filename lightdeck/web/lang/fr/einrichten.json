@@ -586,5 +586,9 @@
  "„{name}“: Ersetzen rückgängig gemacht.": "« {name} » : remplacement annulé.",
  "★ Startfunktion – startet beim Laden des Projekts": "★ Fonction de démarrage – démarre au chargement du projet",
  "★ Startfunktion: „{name}“ startet beim Laden des Projekts.": "★ Fonction de démarrage : « {name} » démarre au chargement du projet.",
- "☆ antippen, damit eine Funktion beim Laden des Projekts startet (z. B. eine Grundbeleuchtung).": "☆ toucher pour qu’une fonction démarre au chargement du projet (p. ex. un éclairage de base)."
+ "☆ antippen, damit eine Funktion beim Laden des Projekts startet (z. B. eine Grundbeleuchtung).": "☆ toucher pour qu’une fonction démarre au chargement du projet (p. ex. un éclairage de base).",
+ "Lampen mit Weiß- oder Amber-Kanal nutzen diese LEDs, wenn du eine Farbe wählst (z. B. Warmweiß, Gold). UV nur von Hand. Gilt fürs ganze Projekt; vorhandene Szenen bleiben, bis du die Farbe neu setzt.": "Les projecteurs avec un canal blanc ou ambre utilisent ces LED quand tu choisis une couleur (p. ex. blanc chaud, or). UV uniquement à la main. S’applique à tout le projet ; les scènes existantes restent inchangées jusqu’à ce que tu redéfinisses la couleur.",
+ "Von Hand gestellt.": "Réglé à la main.",
+ "Weiß und Amber automatisch mitmischen": "Mélanger automatiquement le blanc et l’ambre",
+ "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck ajoute automatiquement le blanc et l’ambre à partir de la couleur – déplacer un curseur les règle à la main."
 }

@@ -16,6 +16,7 @@
 // API: project.extra.get/set, function.list/rename/delete/path.set/start/stop, scene.get/create/values.set, collection.create/update,
 // chaser.create/steps.set, group.list, fixture.list. Weitergeben (Export/Import als .ldcsong): songtransfer.js.
 import { KIND_DEFS, ENERGY_STEP, normT, hasChanges, targetIds, computePart, newPart as coreNewPart, nextPartName, buildSong as coreBuildSong, ownIds, materializeSteps, applyLook } from './core/songcore.js';   // gemeinsamer Kern (auch im Server, MCP)
+import { colorMix } from './colormix.js';
 import { ROLE_LABELS } from '../sim/fixtures.js';
 import { listTools, byFolder } from './listsort.js';
 import { fnOptions, byName } from './fnselect.js';
@@ -70,7 +71,7 @@ export function mountSongs(ctx, openEditor) {
   let pick = false;   // Lampen im Raumbild wählen (für Farbe einer Auswahl)
 
   const simFx = (qid) => st.show?.fixtures?.find((f) => f.qlcId === qid);
-  const env = () => ({ fixtures, groups, simFx });
+  const env = () => ({ fixtures, groups, simFx, colorMix: colorMix() });
   const fnName = (id) => fns.find((f) => f.id === id)?.name;
   const allOwn = () => new Set(songs.flatMap((s) => [...ownIds(s)]));
 

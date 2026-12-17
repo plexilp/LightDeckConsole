@@ -586,5 +586,9 @@
  "„{name}“: Ersetzen rückgängig gemacht.": "„{name}”: cofnięto zamianę.",
  "★ Startfunktion – startet beim Laden des Projekts": "★ Funkcja startowa – uruchamia się przy wczytaniu projektu",
  "★ Startfunktion: „{name}“ startet beim Laden des Projekts.": "★ Funkcja startowa: „{name}” uruchamia się przy wczytaniu projektu.",
- "☆ antippen, damit eine Funktion beim Laden des Projekts startet (z. B. eine Grundbeleuchtung).": "☆ dotknij, aby funkcja uruchamiała się przy wczytaniu projektu (np. oświetlenie podstawowe)."
+ "☆ antippen, damit eine Funktion beim Laden des Projekts startet (z. B. eine Grundbeleuchtung).": "☆ dotknij, aby funkcja uruchamiała się przy wczytaniu projektu (np. oświetlenie podstawowe).",
+ "Lampen mit Weiß- oder Amber-Kanal nutzen diese LEDs, wenn du eine Farbe wählst (z. B. Warmweiß, Gold). UV nur von Hand. Gilt fürs ganze Projekt; vorhandene Szenen bleiben, bis du die Farbe neu setzt.": "Lampy z kanałem białym lub bursztynowym używają tych diod, gdy wybierasz kolor (np. ciepła biel, złoty). UV tylko ręcznie. Dotyczy całego projektu; istniejące sceny pozostają bez zmian, dopóki ponownie nie ustawisz koloru.",
+ "Von Hand gestellt.": "Ustawione ręcznie.",
+ "Weiß und Amber automatisch mitmischen": "Automatycznie domieszaj biel i bursztyn",
+ "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck automatycznie domiesza biel i bursztyn z koloru – przesunięcie suwaka ustawia je ręcznie."
 }

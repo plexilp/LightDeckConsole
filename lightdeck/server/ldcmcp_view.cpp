@@ -272,14 +272,7 @@ QList<LdcMcp::Lamp> LdcMcp::lampsOf(const Look &look, QStringList &notes) const
                     level = w;
                 hex = d.value("amber").toInt(0) > d.value("white").toInt(0) ? "#ffb060" : "#ffe6c0";
             }
-            else if (d.value("white").toInt(0) > 0)
-            {
-                // Weiß-Kanal hellt die Farbe auf
-                QColor c(hex);
-                const double k = d.value("white").toInt() / 100.0 * 0.6;
-                hex = QColor(int(c.red() + (255 - c.red()) * k), int(c.green() + (255 - c.green()) * k), int(c.blue() + (255 - c.blue()) * k)).name();
-                level = qMax(level, d.value("white").toInt());
-            }
+            // Weiß/Amber eines RGB-Kopfs stecken schon in der Farbe (decodeValues mischt sie mit hinein)
             if (d.value("dimmerNotSet").toBool())
             {
                 dimmerNotSet++;

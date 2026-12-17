@@ -4,6 +4,8 @@
 // ziehen + Helligkeit) und Regler (Rot/Grün/Blau, Hex). Farbfeld und Regler wirken live: beim Ziehen kommen input-Ereignisse
 // (gedrosselt), beim Loslassen change – wie bei einer Eingabe, so funktioniert der übrige Code unverändert.
 import { t } from './i18n.js';
+import { colorMix } from './colormix.js';
+import { splitColor } from './core/colorcore.js';
 
 const RECENT_KEY = 'ldc.recentColors';
 const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
@@ -54,11 +56,28 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   const sw = (c, title = c) => `<button type="button" class="cpsw" data-c="${c}" style="--c:${c}" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
   let tab = ['farben', 'feld', 'regler'].includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'farben';
   // Kanäle des Ziels (data-chans="r,g,b,w,a,uv", sonst nur RGB, z. B. Wand- oder Kachelfarbe – dann auch ohne Hinweis auf Lampen-Kanäle) – nur die zeigen, die die Lampe hat. Weiß/Amber/UV stehen
-  // in data-extra="w:0,a:0,uv:0"; sobald man sie hier ändert, kommt data-extra-man="1" dazu (dann gelten sie statt der Automatik).
+  // in data-extra="w:0,a:0,uv:0"; sobald man einen hier ändert, steht er in data-extra-man (Liste „w,uv“, „1“ = alle) und gilt
+  // statt der Automatik. Automatik (Projekt-Option „Weiß und Amber automatisch mitmischen“, colormix.js): Weiß/Amber zeigen den
+  // Wert, den colorValues aus der Farbe rechnet (splitColor), grau mit „automatisch“; „↺ automatisch“ nimmt die Hand-Werte zurück.
+  // data-noauto: Ziel ohne Automatik (z. B. Paletten – dort gelten nur die gespeicherten Werte).
   const EXT = [['w', t('Weiß')], ['a', 'Amber'], ['uv', 'UV']];
   const chans = () => (target?.dataset.chans || 'r,g,b').split(',');
   const extra = () => Object.fromEntries((target?.dataset.extra || '').split(',').filter(Boolean).map((x) => { const [k, v] = x.split(':'); return [k, Number(v) || 0]; }));
-  const extSlider = (k, label, v) => `<label class="cpsl ext"><span>${label}</span><input type="range" min="0" max="255" value="${v}" data-ext="${k}" aria-label="${label}"><input type="number" min="0" max="255" value="${v}" data-extn="${k}" aria-label="${t('{label} als Zahl', { label })}"></label>`;
+  const manKeys = () => { const m = target?.dataset.extraMan || ''; return m === '1' ? EXT.map(([k]) => k) : m.split(',').filter(Boolean); };
+  const autoOn = () => !!target && colorMix().auto && !target.hasAttribute('data-noauto') && chans().includes('r') && (chans().includes('w') || chans().includes('a'));
+  const isAuto = (k) => (k === 'w' || k === 'a') && autoOn() && chans().includes(k) && !manKeys().includes(k);
+  const autoVals = () => {
+    const man = manKeys(), sp = splitColor(toRgb(target?.value || '#ffffff'), chans().includes('w') && !man.includes('w'), chans().includes('a') && !man.includes('a'));
+    return { w: Math.round(sp.w), a: Math.round(sp.a) };
+  };
+  const extVal = (k) => (isAuto(k) ? autoVals()[k] : extra()[k] ?? 0);
+  const extSlider = (k, label, v) => `<label class="cpsl ext${isAuto(k) ? ' auto' : ''}" data-extrow="${k}"><span>${label}<small class="cpauto">${t('automatisch')}</small></span><input type="range" min="0" max="255" value="${v}" data-ext="${k}" aria-label="${label}"><input type="number" min="0" max="255" value="${v}" data-extn="${k}" aria-label="${t('{label} als Zahl', { label })}"></label>`;
+  const autoRow = () => {
+    if (!autoOn()) return '';
+    const man = EXT.filter(([k]) => (k === 'w' || k === 'a') && chans().includes(k) && manKeys().includes(k));
+    return man.length ? `<div class="cpautorow"><span class="small muted">${t('Von Hand gestellt.')}</span><button type="button" class="cpreauto" data-reauto>↺ ${t('automatisch')}</button></div>`
+      : `<p class="small muted cphint">${t('Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.')}</p>`;
+  };
   let hsv = [0, 1, 1];   // Farbfeld: Farbton, Sättigung, Helligkeit (bleibt beim Ziehen erhalten, auch bei Schwarz/Weiß)
   function render() {
     const cur = (target?.value || '#ffffff').toLowerCase(), rec = recentColors();
@@ -71,7 +90,7 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
         <label class="cpsl"><span>${t('Helligkeit')}</span><input type="range" min="0" max="100" value="${Math.round(hsv[2] * 100)}" data-v aria-label="${t('Helligkeit der Farbe')}"><b class="cpv">${Math.round(hsv[2] * 100)} %</b></label>
         <p class="small muted cphint">${t('Ziehen ändert die Farbe sofort – zum Feinjustieren langsam ziehen.')}</p>`
       : tab === 'regler' ? `<div class="cpsliders">${chans().includes('r') ? slider(0, t('Rot'), r) : ''}${chans().includes('g') ? slider(1, t('Grün'), g) : ''}${chans().includes('b') ? slider(2, t('Blau'), b) : ''}
-          ${EXT.filter(([k]) => chans().includes(k)).map(([k, lbl]) => extSlider(k, lbl, extra()[k] ?? 0)).join('')}</div>
+          ${EXT.filter(([k]) => chans().includes(k)).map(([k, lbl]) => extSlider(k, lbl, extVal(k))).join('')}</div>${autoRow()}
         ${EXT.some(([k]) => chans().includes(k)) || !target?.hasAttribute('data-chans') ? '' : `<p class="small muted cphint">${t('Weiß, Amber, UV usw. einer Lampe: in der Szene unter „Kanäle“.')}</p>`}`
       : `${rec.length ? `<small class="muted">${t('Zuletzt benutzt')}</small><div class="cpgrid">${rec.map((c) => sw(c)).join('')}</div>` : ''}
       <small class="muted">${t('Eigene Farben (Paletten)')}</small><div class="cpgrid">${(pals || []).map((p) => sw(p.color, p.name)).join('') || `<span class="muted small">${t('noch keine')}</span>`}
@@ -101,6 +120,14 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
       el.style.setProperty('--lo', toHex(...lo)); el.style.setProperty('--hi', toHex(...hi));
     });
     pop.querySelectorAll('[data-rgbn]').forEach((el) => { if (document.activeElement !== el) el.value = rgb[Number(el.dataset.rgbn)]; });
+    if (target && autoOn()) {   // automatische Weiß/Amber-Werte zur Farbe mitführen
+      const av = autoVals();
+      pop.querySelectorAll('[data-extrow]').forEach((row) => {
+        const k = row.dataset.extrow, on = isAuto(k);
+        row.classList.toggle('auto', on);
+        if (on) row.querySelectorAll('input').forEach((el) => { if (document.activeElement !== el) el.value = av[k]; });
+      });
+    }
   }
   // ---- live: Farbe setzen, input gedrosselt, change beim Loslassen
   let lastInput = 0, pendingInput = null, dirtyLive = false;
@@ -157,7 +184,11 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
       const k = el.dataset.ext ?? el.dataset.extn, v = Math.max(0, Math.min(255, Number(el.value) || 0));
       target = locate(); if (!target) return;
       const ex = { ...extra(), [k]: v };
-      target.dataset.extra = Object.entries(ex).map(([a, b]) => `${a}:${b}`).join(','); target.dataset.extraMan = '1';
+      target.dataset.extra = Object.entries(ex).map(([a, b]) => `${a}:${b}`).join(',');
+      const man = manKeys(); if (!man.includes(k)) man.push(k);
+      target.dataset.extraMan = target.dataset.extraMan === '1' ? '1' : man.join(',');   // nur dieser Kanal jetzt von Hand
+      el.closest('.cpsl')?.classList.remove('auto');
+      if (autoOn() && !pop.querySelector('[data-reauto]') && (k === 'w' || k === 'a')) { const h = pop.querySelector('.cpsliders + .cphint'); if (h) h.outerHTML = autoRow(); }
       pop.querySelectorAll(`[data-ext="${k}"],[data-extn="${k}"]`).forEach((x) => { if (x !== el) x.value = v; });
       live(target.value, false, 'ext'); return;
     }
@@ -214,6 +245,12 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.c) { choose(b.dataset.c); return; }
     if (b.hasAttribute('data-close')) { close(); return; }
+    if (b.hasAttribute('data-reauto') && target) {   // Weiß/Amber wieder automatisch (UV bleibt, wie es ist)
+      target = locate();
+      const man = manKeys().filter((k) => k !== 'w' && k !== 'a');
+      if (man.length) target.dataset.extraMan = man.join(','); else delete target.dataset.extraMan;
+      render(); live(target.value, true, 'ext'); return;
+    }
     if (b.dataset.tab) { tab = b.dataset.tab; localStorage.setItem(TAB_KEY, tab); render(); place(true); return; }
     if (b.hasAttribute('data-save') && target) {
       const name = prompt(t('Name der Farbe (z. B. „Kirchenrot“):'), '');

@@ -76,8 +76,9 @@ QJsonObject sObj(const QJsonObject &props, const QStringList &required = {})
 QJsonObject valueProps()
 {
     return QJsonObject{
-        { "color", sStr("Colour as hex #rrggbb, without brightness (e.g. #ff8800 warm orange, #ffffff white). On fixtures with a white "
-                        "channel, pure white uses it automatically.") },
+        { "color", sStr("Colour as hex #rrggbb, without brightness (e.g. #ff8800 warm orange, #ffd9a8 warm white). Fixtures with white "
+                        "and/or amber channels use them automatically for the white/warm part of the colour (project option, on by default); "
+                        "white/amber given here override that. UV is never mixed in automatically.") },
         { "intensity", sNum("Brightness in % (0-100). Default: keeps the current brightness, or 100 % for a fixture that was dark.", 0, 100) },
         { "white", sNum("White channel in % (only fixtures with a white channel)", 0, 100) },
         { "amber", sNum("Amber channel in % (only fixtures with amber)", 0, 100) },

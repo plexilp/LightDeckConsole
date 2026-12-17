@@ -2,7 +2,7 @@
 // Szene, genau wie der Szenen-Editor rechnet (scenes.js: ensureInScene, applyQuick, extraValues, Bereichs-Auswahl caps.js).
 // Neue Datei für LightDeck Console (Apache-2.0). Genutzt vom Server (MCP-Werkzeuge create_scene/update_scene/create_song über
 // QJSEngine) und von den Tests (erwartete Werte). Regeln für js/core/ (Sprachumfang von QJSEngine/Qt 6.4): siehe colorcore.js.
-import { colorValues, colorOf, extraChannelValues, capValue, simEnv } from './colorcore.js';
+import { colorValues, colorOf, extraChannelValues, capValue, simEnv, mixWith } from './colorcore.js';
 
 const COLOR_ROLES = ['red', 'green', 'blue', 'cyan', 'magenta', 'yellow', 'colorWheel'];
 const has = (sf, role) => sf.channels.some((c) => c.role === role);
@@ -13,7 +13,7 @@ const has = (sf, role) => sf.channels.some((c) => c.role === role);
  * @param {object[]} targets  [{ label, fixtures: [QLC-IDs], hex?, level? (0–255), ex?: { w, a, uv } (0–255), caps?: [{ name }],
  *   chans?: [{ fixture, channel, value }] (schon umgerechnet, z. B. Paletten, Pan/Tilt), clear?: true (Lampen aus der Szene nehmen),
  *   likeGroup?: [QLC-IDs der übrigen Gruppe] (Lampe wieder wie ihre Gruppe) }]
- * @param {{fixtures: {id, name, channels}[], simFx: (qid) => object}} env  fixtures = fixture.list
+ * @param {{fixtures: {id, name, channels}[], simFx: (qid) => object, colorMix?}} env  fixtures = fixture.list, colorMix = Projekt-Option
  * @returns {{values: {fixture, channel, value}[], warnings: string[]}}  values = vollständige neue Werte (value null = entfernt)
  */
 export function applySceneSpec(current, targets, env) {
@@ -53,7 +53,7 @@ export function applySceneSpec(current, targets, env) {
         let lv = level;
         if (lv === undefined) { lv = Number(cur.level) || 0; if (hex !== undefined && lv === 0) lv = 255; }   // Farbe auf eine dunkle Lampe: ganz hell
         const h = hex !== undefined ? hex : (cur.hasColor ? cur.hex : '#ffffff');
-        colorValues(sf, h, lv).forEach((v, ch) => { if (v !== null && v !== undefined && ch < fx.channels) vals.set(qid + ':' + ch, v); });
+        colorValues(sf, h, lv, mixWith(env.colorMix, ex)).forEach((v, ch) => { if (v !== null && v !== undefined && ch < fx.channels) vals.set(qid + ':' + ch, v); });
         if (ex) {
           if (ex.w !== undefined && !has(sf, 'white')) noW.push(qid);
           if (ex.a !== undefined && !has(sf, 'amber')) noA.push(qid);

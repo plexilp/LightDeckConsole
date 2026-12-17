@@ -42,6 +42,15 @@ The colour picker has three tabs (the **Sliders** tab shows only the channels th
 brightness below) and **Sliders** (red, green, blue individually, also as numbers; the hex value at the top). Colour field and sliders take effect
 **immediately** – in a scene you see the colour while dragging. This applies wherever there is a colour dot (scenes, groups, RGB patterns, layout).
 
+**White and amber automatically:** fixtures with white and/or amber channels use these LEDs on their own when you pick a colour. The white
+part of the colour (the smallest of red/green/blue) goes to the white LED, the warm rest (red with some green) to amber, only the remainder stays
+in red/green/blue – so “warm white” lights with white and some amber, “gold” with amber, “cold white” with white and a little blue. The strongest
+channel is as high as with plain RGB mixing. **UV** is never mixed in automatically (barely visible, makes white things glow) – UV only by hand.
+In the **Sliders** tab white and amber are then shown grey with “automatic”; drag one and your value applies (“by hand”), **↺ automatic** undoes
+that. To switch off (for the whole project): **Setup › DMX & inputs › Mix in white and amber automatically** – then only red/green/blue mix as
+before. Existing scenes keep their values until you set the colour again; song parts are recalculated when edited. Colour palettes store
+white/amber/UV as fixed values – QLC+ applies them itself, without the automatic mixing.
+
 ### Editing your own layouts
 
 ✎ **Edit**: add buttons, faders and headings, create pages.

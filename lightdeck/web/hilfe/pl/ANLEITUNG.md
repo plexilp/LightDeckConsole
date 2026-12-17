@@ -42,6 +42,16 @@ Wybór koloru ma trzy karty: **Kolory** (szablony, ostatnio używane, palety), *
 pod spodem jasność) i **Regulatory** (czerwony, zielony, niebieski osobno, także jako liczba; u góry wartość hex). Pole kolorów i regulatory działają
 **od razu** – w scenie widzisz kolor już podczas przeciągania. Dotyczy to każdego miejsca z punktem koloru (sceny, grupy, wzory RGB, layout).
 
+**Biel i bursztyn automatycznie:** lampy z kanałem białym i/lub bursztynowym same używają tych diod, gdy wybierasz kolor. Biała część
+koloru (najmniejsza z wartości czerwony/zielony/niebieski) trafia na białą diodę, ciepła reszta (czerwony z odrobiną zielonego) na bursztyn,
+a w czerwonym/zielonym/niebieskim zostaje tylko reszta – dzięki temu „ciepła biel” świeci bielą z odrobiną bursztynu, „złoty” bursztynem,
+„zimna biel” bielą z odrobiną niebieskiego. Najmocniejszy kanał stoi tak wysoko jak przy zwykłym mieszaniu RGB. **UV** automatyka nigdy nie
+domiesza (prawie niewidoczne, sprawia, że białe rzeczy świecą) – UV tylko ręcznie. W karcie **Regulatory** biel i bursztyn są wtedy szare
+z napisem „automatycznie”; przesuń jeden, a obowiązuje twoja wartość („ręcznie”), **↺ automatycznie** to cofa. Wyłączenie (dla całego projektu):
+**Konfiguracja › DMX i wejścia › Automatycznie domieszaj biel i bursztyn** – wtedy mieszają tylko czerwony/zielony/niebieski jak dawniej.
+Istniejące sceny zachowują swoje wartości, dopóki ponownie nie ustawisz koloru; części pieśni są przeliczane przy edycji. Palety kolorów zapisują
+biel/bursztyn/UV na stałe – QLC+ stosuje je sam, bez automatyki.
+
 ### Edycja własnych layoutów
 
 ✎ **Edytuj**: dodawaj przyciski, fadery i nagłówki, twórz strony.

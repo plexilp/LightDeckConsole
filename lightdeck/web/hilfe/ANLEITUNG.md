@@ -42,6 +42,15 @@ Die Farbauswahl hat drei Reiter (im Reiter **Regler** nur die Kanäle, die die L
 ziehen, darunter die Helligkeit) und **Regler** (Rot, Grün, Blau einzeln, auch als Zahl; oben der Hex-Wert). Farbfeld und Regler wirken
 **sofort** – in einer Szene siehst du die Farbe schon beim Ziehen. Das gilt überall, wo ein Farbpunkt ist (Szenen, Gruppen, RGB-Muster, Layout).
 
+**Weiß und Amber automatisch:** Lampen mit Weiß- und/oder Amber-Kanal nutzen diese LEDs von selbst, wenn du eine Farbe wählst. Der Weißanteil
+der Farbe (der kleinste der drei Werte Rot/Grün/Blau) kommt auf die Weiß-LED, der warme Rest (Rot mit etwas Grün) auf Amber, nur der Rest bleibt
+in Rot/Grün/Blau – so leuchtet „Warmweiß“ mit Weiß und etwas Amber, „Gold“ mit Amber, „Kaltweiß“ mit Weiß und etwas Blau. Der stärkste Kanal
+steht dabei so hoch wie bei reiner RGB-Mischung. **UV** mischt die Automatik nie dazu (kaum sichtbar, lässt Weißes leuchten) – UV nur von Hand.
+Im Reiter **Regler** stehen Weiß und Amber dann grau mit „automatisch“; ziehst du einen davon, gilt dein Wert („von Hand“), **↺ automatisch**
+nimmt das zurück. Ausschalten (für das ganze Projekt): **Einrichten › DMX & Eingänge › Weiß und Amber automatisch mitmischen** – dann mischt
+nur Rot/Grün/Blau wie früher. Vorhandene Szenen behalten ihre Werte, bis du die Farbe neu setzt; Liedteile werden beim Bearbeiten neu berechnet.
+Paletten (Farbe) speichern Weiß/Amber/UV fest – sie wendet QLC+ selbst an, ohne Automatik.
+
 ### Eigene Layouts bearbeiten
 
 ✎ **Bearbeiten**: Buttons, Fader und Überschriften hinzufügen, Seiten anlegen.

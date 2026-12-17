@@ -36,6 +36,7 @@
 #include <QDebug>
 
 #include "ldcmcp.h"
+#include "ldcprojectdata.h"
 #include "ldcapi.h"
 #include "doc.h"
 #include "fixture.h"
@@ -228,7 +229,10 @@ QJsonObject LdcMcp::coreEnvData() const
     QJsonObject sim;
     for (const Fixture *fx : m_doc->fixtures())
         sim.insert(QString::number(fx->id()), simFixture(fx));
-    return QJsonObject{ { "fixtures", api("fixture.list") }, { "groups", api("group.list") }, { "sim", sim } };
+    // colorMix: Projekt-Option „Weiß und Amber automatisch mitmischen“ (project.extra, ohne Eintrag an) – colorValues in colorcore.js
+    const QJsonValue mix = LdcProjectData::forDoc(m_doc)->value("colorMix");
+    return QJsonObject{ { "fixtures", api("fixture.list") }, { "groups", api("group.list") }, { "sim", sim },
+                        { "colorMix", mix.isObject() ? mix : QJsonValue(QJsonObject{ { "auto", true } }) } };
 }
 
 bool LdcMcp::materializeSong(QJsonObject &song, bool &changed, QString &error)

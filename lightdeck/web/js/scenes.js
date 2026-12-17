@@ -1,7 +1,8 @@
 // LightDeck Console – Szenen einrichten: Liste, neue Szene, umbenennen, löschen, Lampen mit Reglern je Kanal, anspielen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
 import { ROLE_LABELS } from '../sim/fixtures.js';
-import { colorValues, colorOf as coreColorOf, extraChannelValues, EXT_ROLE } from './core/colorcore.js';
+import { colorValues, colorOf as coreColorOf, extraChannelValues, EXT_ROLE, mixWith } from './core/colorcore.js';
+import { colorMix, manualExtra, copyExtra } from './colormix.js';
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
@@ -159,9 +160,8 @@ export function mountScenes(ctx) {
   }
   /** von Hand gesetzte Weiß/Amber/UV-Werte (Farbauswahl › Regler) auf die Kanäle einer Lampe */
   function extraValues(sf, input, level) {
-    if (input?.dataset.extraMan !== '1') return new Map();
-    const ex = Object.fromEntries((input.dataset.extra || '').split(',').filter(Boolean).map((x) => x.split(':')));
-    return extraChannelValues(sf, ex, level);   // gemeinsamer Kern (auch im Server)
+    const ex = manualExtra(input);   // nur die von Hand gestellten (data-extra-man), der Rest kommt aus der Automatik
+    return ex ? extraChannelValues(sf, ex, level) : new Map();   // gemeinsamer Kern (auch im Server)
   }
   /** Lampe weicht von der Gruppe ab (Farbe oder Helligkeit, mit etwas Toleranz) */
   function differs(col, grp) {
@@ -373,7 +373,7 @@ export function mountScenes(ctx) {
       const c = section.querySelector('.fxcolor'), l = section.querySelector('.fxlevel');
       if (c && hex) c.value = hex; if (l) l.value = level;
       const gc = row.querySelector('.grpcolor');   // Weiß/Amber/UV aus der Gruppen-Farbauswahl mitgeben
-      if (c && gc?.dataset.extraMan === '1') { c.dataset.extra = gc.dataset.extra; c.dataset.extraMan = '1'; }
+      if (c && gc?.dataset.extraMan) copyExtra(gc, c); else if (c) delete c.dataset.extraMan;
       applyQuick(section);
     }
     renderPreview();
@@ -407,7 +407,7 @@ export function mountScenes(ctx) {
       const fx = fixtures.find((f) => f.id === id); if (!fx) continue;
       const sf = simFx(fx);
       const vals = new Map(Array.from({ length: fx.channels }, (_, ch) => [ch, 0]));
-      if (sf) colorValues(sf, hex || '#ffffff', level ?? 255).forEach((v, ch) => { if (v !== null && v !== undefined) vals.set(ch, v); });
+      if (sf) colorValues(sf, hex || '#ffffff', level ?? 255, colorMix()).forEach((v, ch) => { if (v !== null && v !== undefined) vals.set(ch, v); });
       for (const [channel, value] of vals) values.push({ fixture: id, channel, value });
     }
     ensuring = (async () => { await flush(); await setVals(values); renderEdit(); })();
@@ -468,7 +468,7 @@ export function mountScenes(ctx) {
           if (o.kind === 'color' && c) {
             c.value = o.hex;
             if (l && Number(l.value) === 0) l.value = o.level > 0 ? o.level : 255;   // Farbe auf eine dunkle Lampe: mit der Helligkeit der Leiste, sonst sähe man nichts
-            if (o.input?.dataset.extraMan === '1') { c.dataset.extra = o.input.dataset.extra; c.dataset.extraMan = '1'; }
+            if (o.input?.dataset.extraMan) copyExtra(o.input, c); else delete c.dataset.extraMan;
           }
           if (o.kind === 'level' && l) l.value = o.level;
           if ((o.kind === 'color' && c) || (o.kind === 'level' && l)) applyQuick(sec);
@@ -746,7 +746,7 @@ export function mountScenes(ctx) {
     const hex = section.querySelector('.fxcolor')?.value || '#ffffff';
     const level = Number(section.querySelector('.fxlevel')?.value ?? 255);
     const man = extraValues(sf, section.querySelector('.fxcolor'), level);
-    colorValues(sf, hex, level).forEach((v0, ch) => {
+    colorValues(sf, hex, level, mixWith(colorMix(), manualExtra(section.querySelector('.fxcolor')))).forEach((v0, ch) => {
       const v = man.has(ch) ? man.get(ch) : v0;
       if (v === null || v === undefined) return;
       queueValue(fxId, ch, v);
@@ -770,7 +770,7 @@ export function mountScenes(ctx) {
         const sec = card.querySelector(`.scfx[data-fx="${id}"]`); if (!sec) continue;
         const c = sec.querySelector('.fxcolor'); if (!c) continue;
         c.value = e.target.value;
-        if (e.target.dataset.extraMan === '1') { c.dataset.extra = e.target.dataset.extra; c.dataset.extraMan = '1'; }
+        if (e.target.dataset.extraMan) copyExtra(e.target, c); else delete c.dataset.extraMan;
         applyQuick(sec);
       }
       renderPreview(); return;

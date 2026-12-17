@@ -247,7 +247,7 @@ QJsonObject LdcMcp::fixtureCaps(const Fixture *fx) const
 
 QJsonObject LdcMcp::decodeValues(const Fixture *fx, const QHash<quint32, uchar> &vals) const
 {
-    struct Head { int r = -1, g = -1, b = -1, c = -1, m = -1, y = -1, dim = -1; };
+    struct Head { int r = -1, g = -1, b = -1, c = -1, m = -1, y = -1, dim = -1, w = -1, a = -1; };
     QMap<int, Head> heads;
     QHash<QString, int> extra;   // white, amber, uv, lime (höchster Wert über die Köpfe)
     int master = -1, pan = -1, panFine = -1, tilt = -1, tiltFine = -1;
@@ -274,7 +274,12 @@ QJsonObject LdcMcp::decodeValues(const Fixture *fx, const QHash<quint32, uchar> 
         else if (r == "magenta") hd.m = v;
         else if (r == "yellow") hd.y = v;
         else if (r == "dimmer") { if (h == 0) master = v; else hd.dim = v; }
-        else if (r == "white" || r == "amber" || r == "uv" || r == "lime") extra[r] = qMax(extra.value(r, -1), v);
+        else if (r == "white" || r == "amber" || r == "uv" || r == "lime")
+        {
+            extra[r] = qMax(extra.value(r, -1), v);
+            if (r == "white") hd.w = v;
+            else if (r == "amber") hd.a = v;
+        }
         else if (r == "pan") pan = v;
         else if (r == "panFine") panFine = v;
         else if (r == "tilt") tilt = v;
@@ -298,23 +303,32 @@ QJsonObject LdcMcp::decodeValues(const Fixture *fx, const QHash<quint32, uchar> 
         }
     }
 
-    // Farbe und Helligkeit je Kopf (wie colorOf in scenes.js: Farbe ohne Helligkeit, Helligkeit über Dimmer bzw. stärksten Farbkanal)
+    // Farbe und Helligkeit je Kopf (wie colorOf in js/core/colorcore.js: Farbe ohne Helligkeit, Helligkeit über Dimmer bzw.
+    // stärksten Farbkanal). Weiß (1,1,1) und Amber (1; 0,75; 0) eines RGB-Kopfs leuchten mit – sonst sähe Warmweiß orange aus.
+    // Weiß/Amber am Kopf 0 (für die ganze Lampe) zählen für jeden Kopf ohne eigenen.
+    const Head h0 = heads.value(0);
     QJsonArray headOut;
     for (auto it = heads.constBegin(); it != heads.constEnd(); ++it)
     {
         const Head &hd = it.value();
-        int r = -1, g = -1, b = -1;
-        if (hd.r >= 0 || hd.g >= 0 || hd.b >= 0) { r = qMax(0, hd.r); g = qMax(0, hd.g); b = qMax(0, hd.b); }
+        int r = -1, g = -1, b = -1, w = 0, a = 0;
+        if (hd.r >= 0 || hd.g >= 0 || hd.b >= 0)
+        {
+            r = qMax(0, hd.r); g = qMax(0, hd.g); b = qMax(0, hd.b);
+            w = qMax(0, hd.w >= 0 ? hd.w : h0.w);
+            a = qMax(0, hd.a >= 0 ? hd.a : h0.a);
+        }
         else if (hd.c >= 0 || hd.m >= 0 || hd.y >= 0) { r = 255 - qMax(0, hd.c); g = 255 - qMax(0, hd.m); b = 255 - qMax(0, hd.y); }
         if (r < 0 && hd.dim < 0)
             continue;
         QJsonObject ho;
         if (r >= 0)
         {
-            const int peak = qMax(1, qMax(r, qMax(g, b)));
-            ho.insert("color", hex2(r * 255 / peak, g * 255 / peak, b * 255 / peak));
+            const double mr = r + w + a, mg = g + w + a * 0.75, mb = b + w;
+            const double peak = qMax(1.0, qMax(mr, qMax(mg, mb)));
+            ho.insert("color", hex2(int(std::lround(mr * 255 / peak)), int(std::lround(mg * 255 / peak)), int(std::lround(mb * 255 / peak))));
         }
-        const int level = hd.dim >= 0 ? hd.dim : (r >= 0 ? qMax(r, qMax(g, b)) : -1);
+        const int level = hd.dim >= 0 ? hd.dim : (r >= 0 ? qMax(qMax(r, qMax(g, b)), qMax(w, a)) : -1);
         if (level >= 0)
             ho.insert("intensity", pct(level));
         headOut.append(ho);

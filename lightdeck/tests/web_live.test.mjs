@@ -1116,6 +1116,83 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Farbe: Weiß und Amber automatisch – Warmweiß auf RGBW-Lampen setzt Weiß, Regler zeigen „automatisch“, Hand-Wert bleibt, Option aus = nur RGB', async () => {
+  await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'colorMix', value: null }));
+  // Gruppe, deren Lampen alle Rot und Weiß haben (Arc Pro II: Dimmer, RGB, Weiß, Amber, UV)
+  const g = await page.evaluate(async () => {
+    const ok = new Set(window.ldc.st.show.fixtures.filter((f) => ['red', 'white'].every((r) => f.channels.some((c) => c.role === r))).map((f) => f.qlcId));
+    return (await window.ldc.api.call('group.list')).filter((x) => x.fixtures.length && x.fixtures.every((id) => ok.has(id))).sort((a, b) => a.fixtures.length - b.fixtures.length)[0];
+  });
+  assert.ok(g, 'Gruppe mit Weiß-Lampen');
+  const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'WA-Test' }));
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('scenes');
+  await page.waitForFunction((n) => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith(n)), { timeout: T(8000) }, 'WA-Test');
+  await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
+  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'WA-Test', { timeout: T(5000) });
+  await addToScene({ group: g.id });
+  const gsel = `#scEdit .scgcard[data-grp="${g.id}"] .grpcolor`;
+  await page.waitForSelector(gsel, { timeout: T(5000) });
+  /** Wert einer Kanalart der ersten Lampe der Gruppe in der Szene (Server) */
+  const roleVal = (role) => page.evaluate(async (i, q, r) => {
+    const f = window.ldc.st.show.fixtures.find((x) => x.qlcId === q), ch = f.channels.findIndex((c) => c.role === r);
+    return (await window.ldc.api.call('scene.get', { id: i })).values.find((v) => v.fixture === q && v.channel === ch)?.value;
+  }, sc.id, g.fixtures[0], role);
+  const waitRole = async (role, want, msg) => {
+    for (let i = 0; i < 40; i++) { const v = await roleVal(role); if (want(v)) return v; await sleep(T(150)); }
+    assert.fail(`${msg}: ${role} = ${await roleVal(role)}`);
+  };
+  const pickWarm = async () => {
+    await clickNow(gsel);
+    await page.waitForSelector('.colorpop:not([hidden]) [data-tab="farben"]', { timeout: T(3000) });
+    await clickNow('.colorpop [data-tab="farben"]');
+    await page.waitForSelector('.colorpop .cpsw[data-c="#ffd9a8"]', { timeout: T(3000) });
+    await clickNow('.colorpop .cpsw[data-c="#ffd9a8"]');
+  };
+  await pickWarm();
+  await waitRole('white', (v) => v === 255, 'Warmweiß: Weiß voll');
+  assert.strictEqual(await roleVal('blue'), 0, 'Warmweiß: kein Blau');
+  assert.ok((await roleVal('amber')) > 0, 'Warmweiß: etwas Amber');
+  assert.strictEqual(await roleVal('uv'), 0, 'UV nie automatisch');
+  // Regler: Weiß/Amber grau „automatisch“ mit den gerechneten Werten
+  await clickNow(gsel);
+  await page.waitForSelector('.colorpop:not([hidden]) [data-tab="regler"]', { timeout: T(3000) });
+  await clickNow('.colorpop [data-tab="regler"]');
+  await page.waitForSelector('.colorpop [data-extrow="w"]', { timeout: T(3000) });
+  const rows = await page.$$eval('.colorpop [data-extrow]', (l) => Object.fromEntries(l.map((r) => [r.dataset.extrow, { auto: r.classList.contains('auto'), v: Number(r.querySelector('[data-ext]').value) }])));
+  assert.deepStrictEqual([rows.w.auto, rows.w.v, rows.a.auto, rows.uv.auto], [true, 255, true, false], JSON.stringify(rows));
+  assert.ok(rows.a.v > 0, 'Amber automatisch > 0');
+  // von Hand: Weiß 100 → gilt, Amber bleibt automatisch, ↺ erscheint
+  await page.$eval('.colorpop [data-ext="w"]', (r) => { r.value = '100'; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
+  await waitRole('white', (v) => v === 100, 'Weiß von Hand');
+  assert.ok(await page.$('.colorpop [data-reauto]'), '↺ automatisch');
+  assert.ok(await page.$eval('.colorpop [data-extrow="a"]', (r) => r.classList.contains('auto')), 'Amber bleibt automatisch');
+  await page.keyboard.press('Escape');
+  await clickNow(gsel);   // wieder öffnen: Hand-Wert bleibt
+  await page.waitForSelector('.colorpop:not([hidden]) [data-extrow="w"]', { timeout: T(3000) });
+  assert.deepStrictEqual(await page.$eval('.colorpop [data-extrow="w"]', (r) => [r.classList.contains('auto'), r.querySelector('[data-ext]').value]), [false, '100'], 'Hand-Wert bleibt');
+  await clickNow('.colorpop [data-reauto]');
+  await waitRole('white', (v) => v === 255, '↺ automatisch');
+  await page.keyboard.press('Escape');
+  // Option aus (Einrichten › DMX & Eingänge) → wie früher nur RGB
+  await subnav('io');
+  await page.waitForFunction(() => { const c = document.querySelector('#colorMixAuto'); return c && c.checked && !c.disabled; }, { timeout: T(5000) });
+  await clickNow('#colorMixAuto');
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'colorMix' }).then((r) => r.value?.auto === false), { timeout: T(5000), polling: 300 });
+  await subnav('scenes');
+  await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
+  await page.waitForSelector(gsel, { timeout: T(5000) });
+  await pickWarm();
+  await waitRole('white', (v) => v === 0, 'Option aus: kein Weiß');
+  assert.strictEqual(await roleVal('blue'), 168, 'Option aus: Blau wie die Farbe');
+  await subnav('io');
+  await page.waitForSelector('#colorMixAuto', { timeout: T(3000) });
+  await clickNow('#colorMixAuto');
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'colorMix' }).then((r) => r.value?.auto === true), { timeout: T(5000), polling: 300 });
+  await page.evaluate((i) => window.ldc.api.call('function.delete', { id: i }), sc.id);
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Szenen-Editor: Lampen im Raumbild auswählen (Grundriss antippen, Rahmen), Leiste färbt sie in der Szene, nichts verschoben', async () => {
   await page.click('#areas button[data-area="setup"]');
   const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Raumwahl-Test' }));

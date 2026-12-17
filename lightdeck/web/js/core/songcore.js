@@ -36,7 +36,7 @@ export const targetIds = (c, groups) => (c.group !== undefined && c.group !== nu
  * Werte einer Teil-Szene berechnen: Basis-Werte + Farben (je Gruppe/Auswahl) + Energie (alle und je Gruppe/Auswahl) + Kanäle.
  * @param {{fixture, channel, value}[]} baseValues  Werte der Basis-Szene
  * @param {object} changes  part.changes
- * @param {{fixtures: {id, channels}[], groups: {id, fixtures}[], simFx: (qid) => object}} env
+ * @param {{fixtures: {id, channels}[], groups: {id, fixtures}[], simFx: (qid) => object, colorMix?}} env  colorMix = Projekt-Option „Weiß und Amber automatisch“
  * @returns {Map<string, number>}  "Lampe:Kanal" → Wert
  */
 export function computePart(baseValues, changes, env) {
@@ -52,11 +52,11 @@ export function computePart(baseValues, changes, env) {
       let level = c.level;
       if (level === undefined || level === null) {
         const di = sf.channels.findIndex((x) => x.role === 'dimmer');
-        level = di >= 0 ? (have.get(di) ?? 0) : Math.max(0, ...sf.channels.map((x, i) => (['red', 'green', 'blue'].includes(x.role) ? have.get(i) ?? 0 : 0)));
+        level = di >= 0 ? (have.get(di) ?? 0) : Math.max(0, ...sf.channels.map((x, i) => (['red', 'green', 'blue', 'white', 'amber'].includes(x.role) ? have.get(i) ?? 0 : 0)));
         if (!level) level = 255;
       }
       if (!have.size) for (let ch = 0; ch < fx.channels; ch++) vals.set(qid + ':' + ch, 0);
-      colorValues(sf, c.hex || '#ffffff', level).forEach((v, ch) => { if (v !== null && v !== undefined && ch < fx.channels) vals.set(qid + ':' + ch, v); });
+      colorValues(sf, c.hex || '#ffffff', level, env.colorMix).forEach((v, ch) => { if (v !== null && v !== undefined && ch < fx.channels) vals.set(qid + ':' + ch, v); });
     }
   }
   // Energie: Faktor je Lampe = alle × Gruppe/Auswahl (mehrere Einträge für dieselbe Lampe multiplizieren sich)
