@@ -111,6 +111,10 @@ Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ gro�
   Kurz halten genügt (knapp eine halbe Sekunde). Das Licht **blendet weich aus** – die Zeit (sofort bis 5 s, Standard 1,5 s) unter
   Einrichten › DMX & Eingänge bei „Master“; sie gilt auch für „Alles aus“ per Taste/MIDI.
 - **„Alles freigeben“** (Live › Übersteuert und im ◐-Schnellzugriff) gibt nur frei, Szenen laufen weiter.
+- **🆘 Notfall-Look** (unter „Alles aus“, am Handy daneben): großer Auswahl-Dialog mit bis zu 4 Rettungs-Stimmungen, z. B. „Saallicht“.
+  Ein Tipp stoppt alles andere (wie „Alles aus“, mit derselben Ausblendzeit), hebt einen Blackout auf und startet den Look – auch im Kiosk.
+  Einrichten unter Einrichten › DMX & Eingänge › „🆘 Notfall-Looks“; per Taste, Numpad oder MIDI unter „Tasten & Regler“ („Taste: Notfall-Look 🆘“).
+  Der Knopf erscheint für Bediener erst, wenn mindestens ein Look eingerichtet ist.
 
 ## Einrichten (ab Techniker)
 
@@ -238,6 +242,7 @@ oben unter **„Noch nicht eingeordnet“** – aufs Raster ziehen oder „Alle 
   (＋ Zuordnung, Taste drücken) oder per **Vorbelegung**: Enter = Ablauf weiter, − = zurück, 0 = alles aus, Komma = Blackout, 1–9 = Szenen an/aus.
   Abziehen und wieder einstecken geht jederzeit; „– kein Numpad –“ gibt es wieder frei.
 - **Mischpult:** alle DMX-Adressen als Regler, zeigt die Ausgabe von QLC+ (welche Lampe reagiert?), gesetzte Werte „Als Szene …“ speichern.
+- **🆘 Notfall-Looks** (unter „Alles aus blendet aus in“): bis zu 4 Szenen oder Abläufe mit Namen – siehe „Alles aus und Freigeben“.
 
 ## Raum (ab Techniker)
 

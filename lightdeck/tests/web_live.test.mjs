@@ -3023,6 +3023,38 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Notfall-Looks: in Einrichten › DMX & Eingänge einrichten, Knopf 🆘 öffnet die Auswahl, Look stoppt alles andere', async () => {
+  const api = (m, p) => page.evaluate((mm, pp) => window.ldc.api.call(mm, pp), m, p);
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('io');
+    await page.waitForSelector('#ioEmergency [data-add]:not([disabled])', { timeout: T(5000) });
+    await clickNow('#ioEmergency [data-add]');
+    await page.waitForFunction(() => window.ldc.api.call('emergency.list').then((r) => r.looks.length === 1), { timeout: T(5000), polling: 200 });
+    await page.waitForSelector('#ioEmergency li[data-i="0"] input[data-k="name"]', { timeout: T(3000) });
+    await setVal('#ioEmergency li[data-i="0"] input[data-k="name"]', 'Saallicht Test');
+    await page.waitForFunction(() => window.ldc.api.call('emergency.list').then((r) => r.looks[0]?.name === 'Saallicht Test'), { timeout: T(5000), polling: 200 });
+    const look = (await api('emergency.list')).looks[0].function;
+    const other = (await api('function.list')).find((f) => f.type === 'Scene' && f.id !== look).id;
+    await api('function.start', { id: other });
+    await page.waitForFunction((o) => window.ldc.api.call('function.get', { id: o }).then((x) => x.running), { timeout: T(5000), polling: 200 }, other);
+    await page.click('#areas button[data-area="play"]');
+    await page.waitForSelector('#bSos:not([hidden])', { timeout: T(5000) });
+    await clickNow('#bSos');
+    await page.waitForSelector('#dlgSos[open] .sosgo[data-i="1"]', { timeout: T(5000) });
+    assert.match(await page.$eval('#dlgSos .sosgo[data-i="1"]', (e) => e.textContent), /Saallicht Test/);
+    await clickNow('#dlgSos .sosgo[data-i="1"]');
+    await page.waitForFunction((l) => window.ldc.api.call('function.get', { id: l }).then((x) => x.running), { timeout: T(5000), polling: 200 }, look);
+    await page.waitForFunction((o) => window.ldc.api.call('function.get', { id: o }).then((x) => !x.running), { timeout: T(5000), polling: 200 }, other);
+    await page.waitForFunction(() => !document.querySelector('#dlgSos').open, { timeout: T(3000) });
+  } finally {
+    await api('project.extra.set', { key: 'emergency', value: null }).catch(() => {});
+    await api('function.stopAll').catch(() => {});
+    await page.evaluate(() => document.querySelector('#dlgSos')?.open && document.querySelector('#dlgSos').close()).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Menü: QR-Code zum Öffnen auf dem Handy', async () => {
   await page.click('#tMenu');
   await page.click('#menu button[data-m="connect"]');

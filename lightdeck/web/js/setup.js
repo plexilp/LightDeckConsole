@@ -11,6 +11,7 @@ import { mountSchedules } from './schedules.js';
 import { mountFunctions, EDITOR_OF } from './functions.js';
 import { mountDmxTest } from './dmxtest.js';
 import { mountInputs } from './inputs.js';
+import { mountEmergencySettings } from './emergency.js';
 import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
@@ -63,6 +64,7 @@ export function mountSetup(ctx) {
   const efx = mountEfx(ctx), coll = mountCollections(ctx), pal = mountPalettes(ctx), sched = mountSchedules(ctx);
   const dmx = mountDmxTest(ctx);
   const inputs = mountInputs(ctx);
+  const emergency = mountEmergencySettings(ctx);   // Notfall-Looks (neben „Alles aus“)
   const shows = mountShows(ctx);
   const scripts = mountScripts(ctx);
   const chasers = mountChasers(ctx, 'Chaser', $('#setupChaser'));
@@ -521,7 +523,7 @@ export function mountSetup(ctx) {
     else if (name === 'present') service.showPresent();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
-    else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); } else load();
+    else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); emergency.show(); } else load();
   }
   /* breite Bildschirme: die Navigation links scrollt für sich – so hoch wie der sichtbare Einrichten-Bereich */
   const areaEl = $('#areaSetup');

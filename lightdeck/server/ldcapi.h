@@ -280,6 +280,8 @@ private:
     QHash<quint32, quint32> m_showTime;       ///< Show-ID → aktuelle Zeitposition (ms)
     QHash<QString, int> m_inputLast;          ///< "Universe:Kanal" → letzter Wert (für Drücken/Loslassen)
     void handleInput(int universe, int channel, int value);
+    // Notfall-Looks (ldcapi_emergency.cpp): project.extra "emergency" = [{ function, name }], höchstens 4
+    QJsonValue dispatchEmergency(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QHash<QString, int> m_feedbackLast;       ///< "Universe:Kanal" → zuletzt gesendete Rückmeldung
     void sendInputFeedback();
     // Numpad/Tastatur exklusiv für LightDeck (ldcapi_keypad.cpp): Tasten kommen als Eingang „Universe 0“, Kanal = Tastencode

@@ -30,9 +30,11 @@ export const INPUT_ACTIONS = {
   'song.prevSong': { label: t('Lied: voriges Lied'), fn: false },
   'song.stop': { label: t('Lied: Stopp'), fn: false },
   'song.kind': { label: t('Lied: zu Teil-Art springen (z. B. Refrain)'), fn: 'kind' },   // gespeichert als "song.kind:<Art>"
+  // Notfall-Look 1–4 (emergency.js, ldcapi_emergency.cpp): stoppt alles andere und startet den Look
+  emergency: { label: t('Taste: Notfall-Look 🆘'), fn: 'emergency' },   // gespeichert als "emergency:<1–4>"
 };
 /** Schlüssel in INPUT_ACTIONS zu einer gespeicherten Aktion ("song.kind:chorus" → "song.kind") */
-export const actionKey = (a) => (String(a || '').startsWith('song.kind:') ? 'song.kind' : a);
+export const actionKey = (a) => (String(a || '').startsWith('song.kind:') ? 'song.kind' : String(a || '').startsWith('emergency:') ? 'emergency' : a);
 
 /** Linux-Tastencodes (Ziffernblock und ein paar übliche Tasten) → Beschriftung */
 export const KEY_NAMES = { 71: '7', 72: '8', 73: '9', 74: '−', 75: '4', 76: '5', 77: '6', 78: '+', 79: '1', 80: '2', 81: '3', 82: '0', 83: t(', (Komma)'),
@@ -51,7 +53,7 @@ export function mountInputs(ctx) {
     <table class="fxtable inmap"><thead><tr><th>${t('Eingang')}</th><th>${t('macht')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
     <div class="row"><button type="button" data-learn class="primary">${t('＋ Zuordnung')}</button><span class="grow"></span><span class="muted small" data-state></span></div>`;
   const rows = box.querySelector('[data-rows]');
-  let map = [], fns = [], learning = false, names = {};
+  let map = [], fns = [], learning = false, names = {}, sosNames = {};
   const leds = new Map();   // "U:K" → zuletzt gemeldete Rückmeldung (bleibt beim Neuzeichnen erhalten)   // names: "U:K" → Name aus dem Eingangsprofil
   const nameOf = (u, ch) => names[`${u}:${ch}`] || '';
   // ---- Numpad: Gerät wählen (exklusiv für LightDeck)
@@ -112,15 +114,18 @@ export function mountInputs(ctx) {
           ${t('Kanal')} <input class="tiny" type="number" min="1" max="512" data-k="channel" value="${m.channel}" aria-label="${t('Kanal')}">
           <span class="led ${leds.get(`${m.universe}:${m.channel}`) > 0 ? 'on' : ''}" title="${t('Rückmeldung ans Gerät')}"></span> <span class="inval muted small"></span>${nameOf(m.universe, m.channel) ? `<br><small class="muted">${esc(nameOf(m.universe, m.channel))}</small>` : ''}`}</td>
         <td><select data-k="action" aria-label="${t('Aktion')}">${Object.entries(INPUT_ACTIONS).map(([k, v]) => `<option value="${k}" ${k === ak ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
-        <td>${a.fn === 'kind' ? `<select data-k="kind" aria-label="${t('Teil-Art')}">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${m.action === 'song.kind:' + k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`
+        <td>${a.fn === 'emergency' ? `<select data-k="sos" aria-label="${t('Notfall-Look')}">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${m.action === 'emergency:' + n ? 'selected' : ''}>${n}${sosNames[n] ? ' – ' + esc(sosNames[n]) : ''}</option>`).join('')}</select>`
+          : a.fn === 'kind' ? `<select data-k="kind" aria-label="${t('Teil-Art')}">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${m.action === 'song.kind:' + k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`
           : a.fn ? `<select data-k="function" aria-label="${t('Funktion')}">${fnOpts(a.fn, m.function)}</select>` : '<span class="muted">–</span>'}</td>
         <td class="nowrap"><button type="button" data-test title="${t('ausprobieren (wie Taste drücken)')}">▶</button><button type="button" data-del class="danger" title="${t('Zuordnung löschen')}">✕</button></td></tr>`;
     }).join('') || `<tr><td colspan="4" class="muted">${t('Noch keine Zuordnungen.')}</td></tr>`;
   }
   async function load() {
     try {
-      const [r, list, io] = await Promise.all([api.call('project.extra.get', { key: 'inputs' }), api.call('function.list'), api.call('io.get').catch(() => null)]);
+      const [r, list, io, sos] = await Promise.all([api.call('project.extra.get', { key: 'inputs' }), api.call('function.list'), api.call('io.get').catch(() => null),
+        api.call('emergency.list').catch(() => null)]);
       map = Array.isArray(r.value) ? r.value : []; fns = list;
+      sosNames = Object.fromEntries((sos?.looks || []).map((l) => [l.index, l.name]));
       names = {};
       for (const u of io?.universes || []) for (const [ch, n] of Object.entries(u.input?.channels || {})) names[`${u.universe}:${ch}`] = n;
       await api.subscribe(['input']);
@@ -160,10 +165,11 @@ export function mountInputs(ctx) {
     const tr = e.target.closest('tr[data-i]'); const k = e.target.dataset.k; if (!tr || !k) return;
     const m = map[Number(tr.dataset.i)];
     if (k === 'kind') m.action = 'song.kind:' + e.target.value;
-    else m[k] = k === 'action' ? (e.target.value === 'song.kind' ? 'song.kind:chorus' : e.target.value) : Number(e.target.value);
+    else if (k === 'sos') m.action = 'emergency:' + e.target.value;
+    else m[k] = k === 'action' ? (e.target.value === 'song.kind' ? 'song.kind:chorus' : e.target.value === 'emergency' ? 'emergency:1' : e.target.value) : Number(e.target.value);
     const a = INPUT_ACTIONS[actionKey(m.action)];
     if (a.fn === 'cue' && !fns.some((f) => f.id === m.function && ['Chaser', 'Sequence'].includes(f.type))) m.function = fns.find((f) => ['Chaser', 'Sequence'].includes(f.type))?.id ?? 0;
-    if (!a.fn || a.fn === 'kind') delete m.function; else if (m.function === undefined) m.function = fns[0]?.id ?? 0;
+    if (!a.fn || a.fn === 'kind' || a.fn === 'emergency') delete m.function; else if (m.function === undefined) m.function = fns[0]?.id ?? 0;
     render(); save();
   });
   rows.addEventListener('click', async (e) => {
@@ -183,6 +189,6 @@ export function mountInputs(ctx) {
     for (const tr of rows.querySelectorAll(`tr[data-key="${d.universe}:${d.channel}"]`)) tr.querySelector('.led')?.classList.toggle('on', d.value > 0);
   });
   api.on('io.changed', () => { if (!box.closest('.sub')?.hidden) load(); });
-  api.on('project.extra', (d) => { if ((d.key === 'inputs' || !d.key) && !box.closest('.sub')?.hidden) load(); });
+  api.on('project.extra', (d) => { if ((d.key === 'inputs' || d.key === 'emergency' || !d.key) && !box.closest('.sub')?.hidden) load(); });
   return { show: load, hide: stopLearning };
 }

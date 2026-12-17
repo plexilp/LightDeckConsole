@@ -1894,3 +1894,32 @@ body.cue-song .cuehead > :not(#cueMode) { display: none; }
 .sgpvrow button { min-height: 40px; }
 .sgtile.pv { box-shadow: 0 0 0 2px var(--accent), 0 0 14px color-mix(in srgb, var(--c) 60%, transparent); }
 .sgpvtag { color: var(--accent); font-weight: 700; }
+/* Notfall-Looks (emergency.js): Knopf 🆘 unter „Alles aus“, großer Auswahl-Dialog */
+.master .big.sos { min-height: 44px; color: #ffd0d0; border-color: #7a2a2a; background: #1d1012; font-size: 15px; }
+.master .big.sos.empty { opacity: .6; }
+.master .big.sos .lbl { font-size: 13px; }
+@media (max-width: 640px) {
+  .master:has(#bSos:not([hidden])) { grid-template-columns: 1fr auto auto auto; }
+  .master .big.sos { min-height: 50px; min-width: 46px; padding: 0 6px; }
+  .master .big.sos .lbl { display: none; }
+}
+@media (max-aspect-ratio: 1/1) and (min-width: 641px) {
+  .master:has(#bSos:not([hidden])) { grid-template-columns: 1fr auto auto auto; }
+  .master .big.sos { min-height: 60px; min-width: 76px; }
+  .master .big.sos .lbl { display: none; }
+}
+.sosdlg { width: min(560px, 94vw); }
+.soslist { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap: 10px; margin: 10px 0 14px; }
+.sosgo { min-height: 84px; display: flex; align-items: center; gap: 12px; padding: 10px 16px; border-radius: var(--pad-r); border: 2px solid #8a3030;
+  background: #241316; color: var(--text); font-size: 19px; font-weight: 700; text-align: left; }
+.sosgo:active { transform: scale(.98); }
+.sosgo:disabled { opacity: .5; }
+.sosgo .sosn { display: inline-grid; place-items: center; min-width: 36px; height: 36px; border-radius: 50%; background: #8a3030; color: #fff; font-size: 17px; }
+.sosgo .sosname { flex: 1; overflow-wrap: anywhere; }
+.sosgo small { font-size: 12px; font-weight: 400; }
+.ioemergency { margin-top: 18px; }
+.ioemergency h3 { margin: 0 0 4px; font-size: 15px; }
+.soslooks { margin: 6px 0; padding-left: 1.6em; display: grid; gap: 6px; }
+.soslooks li { display: grid; grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 6px; align-items: center; }
+.soslooks select, .soslooks input { min-width: 0; width: 100%; min-height: 36px; }
+.soslooks button { min-height: 36px; min-width: 36px; }

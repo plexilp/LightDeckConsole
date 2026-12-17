@@ -113,6 +113,10 @@ Une liste de déroulement pour le culte : « Maintenant » et « Ensuite » en g
   Un court maintien suffit (une demi-seconde environ). La lumière **s’éteint en douceur** – la durée (immédiat à 5 s, 1,5 s par défaut) se règle sous
   Configuration › DMX & entrées à « Master » ; elle vaut aussi pour « Tout éteindre » par touche/MIDI.
 - **« Tout libérer »** (Live › Forcé et dans l’accès rapide ◐) ne fait que libérer, les scènes continuent.
+- **🆘 Look d’urgence** (sous « Tout éteindre », à côté sur un téléphone) : grande fenêtre de choix avec jusqu’à 4 ambiances de secours, p. ex. « Lumière de salle ».
+  Un appui arrête tout le reste (comme « Tout éteindre », avec le même temps de fondu), lève un blackout et démarre le look – aussi en mode kiosque.
+  À configurer sous Configuration › DMX & entrées › « 🆘 Looks d’urgence » ; à affecter à une touche, au pavé numérique ou au MIDI sous « Touches & curseurs » (« Touche : look d’urgence 🆘 »).
+  Pour les opérateurs, le bouton n’apparaît qu’une fois au moins un look configuré.
 
 ## Configuration (à partir de technicien)
 
@@ -237,6 +241,7 @@ en haut sous **« Pas encore rangés »** – les glisser sur la grille ou « To
   (＋ Association, appuyer sur la touche) ou avec le **préréglage** : Entrée = conduite suivante, − = précédent, 0 = tout éteindre, virgule = Blackout, 1–9 = scènes on/off.
   Débrancher et rebrancher est possible à tout moment ; « – pas de pavé numérique – » le libère à nouveau.
 - **Table de mixage :** toutes les adresses DMX en curseurs, montre la sortie de QLC+ (quel projecteur réagit ?), enregistrer les valeurs réglées « En scène … ».
+- **🆘 Looks d’urgence** (sous « Tout éteindre s’éteint en ») : jusqu’à 4 scènes ou conduites avec un nom – voir « Tout éteindre et Libérer ».
 
 ## Salle (à partir de technicien)
 

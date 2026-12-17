@@ -111,6 +111,10 @@ Een cuelijst voor de dienst: “Nu” en “Hierna” groot, notities per stap, 
   Kort vasthouden volstaat (net een halve seconde). Het licht **fadet zacht uit** – de tijd (direct tot 5 s, standaard 1,5 s) stel je in onder
   Instellen › DMX & ingangen bij “Master”; hij geldt ook voor “Alles uit” via toets/MIDI.
 - **“Alles vrijgeven”** (Live › Overschreven en in de ◐-snelle toegang) geeft alleen vrij, scènes blijven draaien.
+- **🆘 Noodlook** (onder ‘Alles uit’, op de telefoon ernaast): groot keuzevenster met tot 4 noodstemmingen, bijv. ‘Zaallicht’.
+  Eén tik stopt al het andere (zoals ‘Alles uit’, met dezelfde uitfadetijd), heft een blackout op en start de look – ook in kioskmodus.
+  Instellen onder Instellen › DMX & ingangen › ‘🆘 Noodlooks’; op een toets, numpad of MIDI leggen onder ‘Toetsen & regelaars’ (‘Toets: noodlook 🆘’).
+  Voor bedieners verschijnt de knop pas als er minstens één look is ingesteld.
 
 ## Instellen (vanaf technicus)
 
@@ -235,6 +239,7 @@ bovenaan onder **“Nog niet ingedeeld”** – sleep ze op het raster of kies �
   (＋ Toewijzing, toets indrukken) of via **voorinstellingen**: Enter = cuelijst verder, − = terug, 0 = alles uit, komma = blackout, 1–9 = scènes aan/uit.
   Eruit halen en weer insteken kan altijd; “– geen numpad –” geeft het weer vrij.
 - **Mengpaneel:** alle DMX-adressen als regelaars, toont de uitvoer van QLC+ (welk armatuur reageert?), ingestelde waarden opslaan met “Als scène …”.
+- **🆘 Noodlooks** (onder ‘Alles uit faadt uit in’): tot 4 scènes of cuelijsten met naam – zie ‘Alles uit en vrijgeven’.
 
 ## Ruimte (vanaf technicus)
 

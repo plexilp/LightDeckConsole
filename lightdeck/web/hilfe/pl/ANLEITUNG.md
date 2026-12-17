@@ -111,6 +111,10 @@ Lista cue na nabożeństwo: „Teraz” i „Następny” duże, notatki do każ
   Wystarczy krótkie przytrzymanie (niecała pół sekundy). Światło **wygasza się miękko** – czas (od natychmiast do 5 s, domyślnie 1,5 s) w
   Konfiguracja › DMX i wejścia przy „Master”; obowiązuje też dla „Wyłącz wszystko” przez klawisz/MIDI.
 - **„Zwolnij wszystko”** (Na żywo › Nadpisane i w szybkim dostępie ◐) tylko zwalnia, sceny działają dalej.
+- **🆘 Look awaryjny** (pod „Wyłącz wszystko”, na telefonie obok): duże okno wyboru z maks. 4 nastrojami ratunkowymi, np. „Światło sali”.
+  Jedno dotknięcie zatrzymuje wszystko inne (jak „Wyłącz wszystko”, z tym samym czasem wygaszania), wyłącza blackout i uruchamia look – także w kiosku.
+  Ustawia się je w Konfiguracja › DMX i wejścia › „🆘 Looki awaryjne”; na klawisz, numpad lub MIDI w „Klawisze & regulatory” („Klawisz: look awaryjny 🆘”).
+  Operatorzy widzą przycisk dopiero, gdy ustawiono co najmniej jeden look.
 
 ## Konfiguracja (od technika)
 
@@ -235,6 +239,7 @@ u góry w **„Jeszcze nieuporządkowane”** – przeciągnij na siatkę lub �
   (＋ Przypisanie, naciśnij klawisz) lub przez **ustawienie wstępne**: Enter = lista cue dalej, − = wstecz, 0 = wyłącz wszystko, przecinek = Blackout, 1–9 = sceny wł./wył.
   Odłączanie i ponowne podłączanie jest możliwe w każdej chwili; „– brak Numpada –” zwalnia go z powrotem.
 - **Mikser:** wszystkie adresy DMX jako regulatory, pokazuje wyjście QLC+ (która oprawa reaguje?), ustawione wartości można zapisać „Jako scena …”.
+- **🆘 Looki awaryjne** (pod „Wyłącz wszystko wygasza w”): do 4 scen lub list cue z nazwą – zob. „Wyłącz wszystko i Zwolnij”.
 
 ## Sala (od technika)
 

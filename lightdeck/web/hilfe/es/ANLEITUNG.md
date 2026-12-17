@@ -113,6 +113,10 @@ Una lista para el culto: «Ahora» y «A continuación» en grande, notas por pa
   Basta con mantener un momento (algo menos de medio segundo). La luz **se apaga en fundido suave**: el tiempo (de inmediato hasta 5 s, por defecto 1,5 s) está en
   Configurar › DMX y entradas, en «Master»; vale también para «Apagar todo» con tecla/MIDI.
 - **«Liberar todo»** (Live › Forzado y en el acceso rápido ◐) solo libera; las escenas siguen en marcha.
+- **🆘 Look de emergencia** (debajo de «Apagar todo», al lado en el móvil): gran ventana de elección con hasta 4 ambientes de rescate, p. ej. «Luz de sala».
+  Un toque detiene todo lo demás (como «Apagar todo», con el mismo tiempo de fundido), quita el blackout y arranca el look, también en modo quiosco.
+  Se configuran en Configurar › DMX y entradas › «🆘 Looks de emergencia»; se asignan a una tecla, teclado numérico o MIDI en «Teclas y reguladores» («Tecla: look de emergencia 🆘»).
+  Para operadores el botón solo aparece cuando hay al menos un look configurado.
 
 ## Configurar (desde técnico)
 
@@ -237,6 +241,7 @@ arriba, en **«Aún sin ordenar»**: arrástralos a la cuadrícula o usa «Orden
   (＋ Asignación, pulsar tecla) o con el **preajuste**: Intro = lista de cues siguiente, − = anterior, 0 = apagar todo, coma = Blackout, 1–9 = escenas on/off.
   Se puede desconectar y volver a conectar en cualquier momento; «– sin teclado numérico –» lo libera de nuevo.
 - **Mesa de mezclas:** todas las direcciones DMX como reguladores; muestra la salida de QLC+ (¿qué foco reacciona?) y guarda los valores fijados con «Como escena …».
+- **🆘 Looks de emergencia** (debajo de «Apagar todo funde en»): hasta 4 escenas o listas de cues con nombre; ver «Apagar todo y Liberar».
 
 ## Sala (desde técnico)
 

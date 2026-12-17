@@ -253,5 +253,9 @@
  "{1} Lampen haben einen unbekannten Gerätetyp und wurden als „Generic“ angelegt": "{1} fixtures have an unknown fixture type and were created as “Generic”",
  "{1} benötigte Einträge wurden automatisch mit übernommen": "{1} required entries were taken over automatically",
  "{1} gewählte Einträge gibt es in der Datei nicht": "{1} selected entries do not exist in the file",
- "Nichts zum Exportieren ausgewählt": "Nothing selected to export"
+ "Nichts zum Exportieren ausgewählt": "Nothing selected to export",
+ "Die Funktion des Notfall-Looks {1} gibt es nicht mehr": "The function of emergency look {1} no longer exists",
+ "Höchstens {1} Notfall-Looks": "At most {1} emergency looks",
+ "Name zu lang (höchstens 40 Zeichen)": "Name too long (at most 40 characters)",
+ "Notfall-Look {1} ist nicht eingerichtet": "Emergency look {1} is not set up"
 }

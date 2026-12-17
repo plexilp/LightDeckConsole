@@ -540,6 +540,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "health.get", Guest }, { "health.hours.reset", Technician }, { "health.service.set", Technician },
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
         { "planner.churchtools.settings.get", Technician }, { "planner.churchtools.settings.set", Admin }, { "planner.churchtools.events", Technician }, { "planner.churchtools.agenda", Technician },
+        { "emergency.list", Guest }, { "emergency.set", Technician }, { "emergency.go", Operator },
         { "song.state", Guest }, { "song.go", Operator }, { "song.next", Operator }, { "song.prev", Operator }, { "song.nextSong", Operator }, { "song.prevSong", Operator }, { "song.stop", Operator }, { "song.kind", Operator },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
@@ -565,7 +566,8 @@ QStringList LdcApi::methodNames() const
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
                         "planner.churchtools.events", "planner.churchtools.agenda",
-                        "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind" };
+                        "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind",
+                        "emergency.list", "emergency.set", "emergency.go" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -584,7 +586,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state" } },
+                                                    "universe.values", "project.state", "project.extra", "schedule.fired", "input.value", "input.feedback", "input.action", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -1039,6 +1041,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchKeypad(method, params, errCode, errMsg);
     if (method.startsWith("song."))
         return dispatchSongs(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_songs.cpp
+    if (method.startsWith("emergency."))
+        return dispatchEmergency(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_emergency.cpp
     if (method.startsWith("health."))
         return dispatchHealth(method, params, errCode, errMsg);
     if (method.startsWith("presentation.") || method.startsWith("planner."))

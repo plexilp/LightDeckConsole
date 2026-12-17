@@ -253,5 +253,9 @@
  "“ nicht gefunden": "” niet gevonden",
  "„systemcommand“ ist gesperrt – Skripte dürfen hier keine Programme starten": "“systemcommand” is geblokkeerd – scripts mogen hier geen programma’s starten",
  "„{1}“: {2} Betriebsstunden – Wartung fällig (alle {3} h).": "“{1}”: {2} branduren – onderhoud nodig (elke {3} h).",
- "Nichts zum Exportieren ausgewählt": "Niets geselecteerd om te exporteren"
+ "Nichts zum Exportieren ausgewählt": "Niets geselecteerd om te exporteren",
+ "Die Funktion des Notfall-Looks {1} gibt es nicht mehr": "De functie van noodlook {1} bestaat niet meer",
+ "Höchstens {1} Notfall-Looks": "Hoogstens {1} noodlooks",
+ "Name zu lang (höchstens 40 Zeichen)": "Naam te lang (hoogstens 40 tekens)",
+ "Notfall-Look {1} ist nicht eingerichtet": "Noodlook {1} is niet ingesteld"
 }

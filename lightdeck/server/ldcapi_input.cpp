@@ -29,7 +29,7 @@
 /*
  * Zuordnungen stehen im Projekt (Abschnitt <LightDeck>, Schlüssel "inputs"), damit sie ohne offenen Browser wirken:
  *   [{ "universe": 1, "channel": 5, "action": "toggle|flash|fader|cue.go|cue.back|cue.stop|master|blackout|stopAll|song.next|song.prev|
- *      song.nextSong|song.prevSong|song.stop|song.kind:<Art>",
+ *      song.nextSong|song.prevSong|song.stop|song.kind:<Art>|emergency:<1–4>",
  *      "function": <QLC-ID>, "name": "…" }]
  * Universe und Kanal zählen ab 1 (wie in der QLC+-Oberfläche).
  */
@@ -73,6 +73,12 @@ void LdcApi::handleInput(int universe, int channel, int value)
         {
             method = "song.kind";   // zum nächsten Teil dieser Art springen, z. B. "song.kind:chorus"
             params = QJsonObject{ { "kind", action.mid(10) } };
+        }
+        else if (action.startsWith("emergency:") && press)
+        {
+            // Notfall-Look 1–4 (ldcapi_emergency.cpp): stoppt alles andere und startet den Look
+            method = "emergency.go";
+            params = QJsonObject{ { "index", action.mid(10).toInt() } };
         }
         else if (action == "stopAll" && press)
         {

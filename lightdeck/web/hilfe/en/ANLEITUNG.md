@@ -111,6 +111,10 @@ A running order for the service: “Now” and “Next” in large type, notes p
   A short hold is enough (just under half a second). The light **fades out smoothly** – set the time (immediately to 5 s, default 1.5 s) under
   Setup › DMX & inputs next to “Master”; it also applies to “All off” via key/MIDI.
 - **“Release all”** (Live › Overridden and in the ◐ quick access) only releases; scenes keep running.
+- **🆘 Emergency look** (below “All off”, next to it on a phone): large chooser with up to 4 rescue looks, e.g. “House lights”.
+  One tap stops everything else (like “All off”, with the same fade time), lifts a blackout and starts the look – also in kiosk mode.
+  Set them up under Setup › DMX & inputs › “🆘 Emergency looks”; put one on a key, numpad or MIDI under “Buttons & faders” (“Key: emergency look 🆘”).
+  For operators the button only appears once at least one look is set up.
 
 ## Setup (technician and above)
 
@@ -238,6 +242,7 @@ at the top under **“Not placed yet”** – drag them onto the grid or use “
   (＋ Mapping, press the key) or via **Presets**: Enter = cue list next, − = back, 0 = all off, comma = Blackout, 1–9 = scenes on/off.
   You can unplug and plug it back in at any time; “– no numpad –” releases it again.
 - **Mixer:** all DMX addresses as faders, shows the output of QLC+ (which fixture responds?), save the values you set with “As scene …”.
+- **🆘 Emergency looks** (below “All off fades out in”): up to 4 scenes or cue lists with names – see “All off and Release”.
 
 ## Room (technician and above)
 

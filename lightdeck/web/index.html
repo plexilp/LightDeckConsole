@@ -224,6 +224,7 @@
           <div class="row gmrow"><b>Alles aus</b> blendet aus in
             <select id="allOffFade" aria-label="Ausblendzeit für Alles aus"><option value="0">sofort</option><option value="500">0,5 s</option><option value="1000">1 s</option><option value="1500">1,5 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option></select>
             <span class="muted small">(auch für „Alles aus“ per Taste/MIDI)</span></div>
+          <div id="ioEmergency" class="ioemergency"></div>
           <div id="ioInputs"></div>
         </div>
         <div id="setupGroups" class="sub" hidden>
@@ -362,6 +363,7 @@
       </div>
       <button id="bBlackout" class="big blackout" title="Blackout (B)">Blackout</button>
       <button id="bStop" class="big stop" title="Gedrückt halten: alles aus – alle Funktionen stoppen und alles freigeben (Leertaste: sofort)">■ Alles aus</button>
+      <button id="bSos" class="big sos" hidden title="Notfall-Look: alles andere aus, dann eine Rettungs-Stimmung" aria-label="Notfall-Look">🆘<span class="lbl"> Notfall</span></button>
     </aside>
   </main>
 

@@ -40,6 +40,7 @@ import { mountUpdate } from './update.js';
 import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS } from './widgets.js';
 import { folderOf, byFolder, sortedFor } from './listsort.js';
 import { fnOptions } from './fnselect.js';
+import { mountEmergency } from './emergency.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1713,6 +1714,8 @@ const news = mountNews(ctx, { busy: () => (st.editing ? t('Layout wird bearbeite
   : document.querySelector('#scList button.draft') ? t('blind vorgemerkte Szenen')
   : document.querySelector('.cueeditor.dirty') ? t('ungespeicherte Schritte') : '') });
 const setupArea = mountSetup(ctx);
+// Notfall-Looks: Knopf 🆘 neben „Alles aus“ (emergency.js)
+var sos = mountEmergency(ctx, { openSetup: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('io'); setTimeout(() => $('#ioEmergency')?.scrollIntoView({ block: 'center' }), 300); } });
 const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
@@ -1818,6 +1821,7 @@ function applyRole() {
   $('#tUser').classList.toggle('guest', !api.can('operator'));
   document.body.classList.toggle('readonly', !canOperate());
   for (const el of document.querySelectorAll('[data-role]')) el.hidden = !online() || !api.can(el.dataset.role);
+  sos?.update();   // Knopf 🆘: ohne Looks nur für Techniker
   if (!canSetup() && st.editing) st.editing = false;
   if ((st.area === 'setup' || st.area === 'room') && !canSetup()) { restoringArea = true; try { showArea('play'); } finally { restoringArea = false; } }
   /* nach dem Neuladen: sobald die Rechte da sind, wieder auf die zuletzt gewählte Seite */
@@ -1963,6 +1967,7 @@ api.on('project.extra', (d) => {
     return;
   }
   if (d.key === 'layouts') { refreshLayouts(); return; }
+  if (d.key === 'emergency') return;   // lädt emergency.js selbst
   if (d.key === 'pultLayouts' || d.key === 'piLayout') { loadPiLayout().then(() => { if (PULT) { st.pageId = null; buildPads(); } }); return; }
   scheduleReload();
 });

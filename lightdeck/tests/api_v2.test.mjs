@@ -2286,6 +2286,54 @@ await step('Lieder bedienen (song.*): Weiter bleibt am Liedende, Zurück, Teil-A
   for (const id of [gd, chA, chB, s1, s2, s3]) await a.call('function.delete', { id });
 });
 
+await step('Notfall-Looks (emergency.*): einrichten, prüfen, Look stoppt alles andere und hebt Blackout auf, per Taste', async () => {
+  await a.call('subscribe', { topics: ['functions', 'engine'] });
+  const fx = (await a.call('fixture.list')).result[0];
+  const sc = async (name, v) => (await a.call('scene.create', { name, values: [{ fixture: fx.id, channel: 0, value: v }], autoLayouts: false })).result.id;
+  const other = await sc('NL-Andere', 50), look1 = await sc('NL-Saallicht', 200), look2 = await sc('NL-Bühne', 150);
+  const running = async (id) => (await a.call('function.get', { id })).result.running;
+  const waitRun = async (id, want, ms = 4000) => { const t0 = Date.now(); while (Date.now() - t0 < ms) { if (await running(id) === want) return true; await sleep(50); } return false; };
+  const inBefore = (await a.call('project.extra.get', { key: 'inputs' })).result.value;
+  try {
+    assert.strictEqual((await a.call('emergency.list')).result.looks.length, 0, 'anfangs keine');
+    assert.strictEqual((await a.call('emergency.set', { looks: [{ function: 999999 }] })).error.code, 'invalid', 'unbekannte Funktion');
+    assert.strictEqual((await a.call('emergency.set', { looks: Array(5).fill({ function: look1 }) })).error.code, 'invalid', 'höchstens 4');
+    const set = (await a.call('emergency.set', { looks: [{ function: look1, name: 'Saallicht' }, { function: look2 }] })).result;
+    assert.deepStrictEqual(set.looks.map((l) => [l.index, l.name, l.valid]), [[1, 'Saallicht', true], [2, 'NL-Bühne', true]], 'Name aus der Funktion');
+    assert.deepStrictEqual((await a.call('project.extra.get', { key: 'emergency' })).result.value.map((l) => l.function), [look1, look2], 'im Projekt');
+    assert.strictEqual((await a.call('emergency.go', { index: 3 })).error.code, 'notfound');
+    // läuft etwas anderes und ist Blackout an: Look 1 stoppt es, hebt Blackout auf und startet
+    await a.call('project.extra.set', { key: 'allOffFadeMs', value: 200 });
+    await a.call('function.start', { id: other });
+    assert.ok(await waitRun(other, true), 'andere Szene läuft');
+    await a.call('engine.blackout.set', { on: true });
+    a.events.length = 0;
+    const r = (await a.call('emergency.go', { index: 1 })).result;
+    assert.deepStrictEqual([r.index, r.name, r.function, r.fade], [1, 'Saallicht', look1, 200]);
+    assert.ok(await waitRun(look1, true), 'Look läuft');
+    assert.strictEqual(await running(other), false, 'das andere ist gestoppt');
+    assert.strictEqual((await a.call('engine.get')).result.blackout, false, 'Blackout aufgehoben');
+    assert.ok(await a.until((e) => e.event === 'emergency.fired' && e.data.index === 1), 'Ereignis emergency.fired');
+    // Taste (Numpad) auf Notfall-Look 2
+    await a.call('project.extra.set', { key: 'inputs', value: [{ universe: 0, channel: 40, action: 'emergency:2' }] });
+    await a.call('input.simulate', { universe: 0, channel: 40, value: 255 }); await a.call('input.simulate', { universe: 0, channel: 40, value: 0 });
+    assert.ok(await waitRun(look2, true), 'Taste startet Look 2');
+    assert.ok(await waitRun(look1, false), 'Look 1 gestoppt');
+    // gelöschte Funktion: Look ungültig
+    await a.call('function.delete', { id: look2 });
+    assert.strictEqual((await a.call('emergency.list')).result.looks[1].valid, false);
+    assert.strictEqual((await a.call('emergency.go', { index: 2 })).error.code, 'notfound');
+    assert.strictEqual((await a.call('emergency.set', { looks: [] })).result.looks.length, 0, 'leeren');
+  } finally {
+    await a.call('engine.blackout.set', { on: false });
+    await a.call('project.extra.set', { key: 'inputs', value: inBefore ?? null });
+    await a.call('project.extra.set', { key: 'emergency', value: null });
+    await a.call('project.extra.set', { key: 'allOffFadeMs', value: null });
+    await a.call('function.stopAll'); await sleep(200);
+    for (const id of [other, look1, look2]) await a.call('function.delete', { id });
+  }
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;
