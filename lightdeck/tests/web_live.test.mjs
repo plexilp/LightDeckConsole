@@ -4864,6 +4864,82 @@ await step('Planer: Liedname je Lied-Zeile (Nummer vorne weg, änderbar), „�
   }
 });
 
+await step('Lied: Teil entfernen (✕ auf der Kachel und „✕ Teil entfernen“), Art/Name ändern – Reihenfolge, Teil-Szene und Lied-Ablauf folgen', async () => {
+  const ids = await page.evaluate(async () => {
+    const a = window.ldc.api;
+    const before = (await a.call('project.extra.get', { key: 'songs' })).value;
+    const base = (await a.call('scene.create', { name: 'TE Basis', values: [] })).id;
+    return { before, base };
+  });
+  const song = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (r.value || []).find((x) => x.title === 'TE Lied')));
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('songs');
+    dialogAnswer = { prompt: 'TE Lied' };
+    await clickNow('#setupSongs [data-new]');
+    await page.waitForFunction(() => document.querySelector('#setupSongs [data-title]')?.value === 'TE Lied', { timeout: T(8000) });
+    dialogAnswer = {};
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (r.value || []).some((x) => x.title === 'TE Lied' && x.chaser)), { timeout: T(8000), polling: 300 });
+    await selectRetry('#setupSongs [data-base]', String(ids.base), () => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (r.value || []).some((x) => x.title === 'TE Lied' && x.base !== null)));
+    // Teile dazu: Bridge (mit Änderung → eigene Teil-Szene) und Schluss
+    for (const k of ['bridge', 'ending']) { await page.select('#setupSongs [data-addpart]', k); await page.waitForFunction((n) => document.querySelectorAll('#setupSongs [data-tile]').length === n, { timeout: T(5000) }, k === 'bridge' ? 3 : 4); }
+    const tiles = () => page.$$eval('#setupSongs [data-tile]', (l) => l.map((b) => b.dataset.tile));
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (r.value || []).find((y) => y.title === 'TE Lied')?.parts.length === 4), { timeout: T(8000), polling: 300 });
+    let s = await song();
+    const bridge = s.parts.find((p) => p.kind === 'bridge'), ending = s.parts.find((p) => p.kind === 'ending');
+    await clickNow(`#setupSongs [data-tile="${bridge.id}"]`);
+    await clickNow('#setupSongs [data-en="1"]');
+    await clickNow(`#setupSongs [data-oadd="${bridge.id}"]`); await clickNow(`#setupSongs [data-oadd="${ending.id}"]`); await clickNow(`#setupSongs [data-oadd="${bridge.id}"]`);
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => { const x = (r.value || []).find((y) => y.title === 'TE Lied'); return x && x.order.length === 7 && x.parts.find((p) => p.kind === 'bridge').scene; }), { timeout: T(10000), polling: 300 });
+    s = await song();
+    const bscene = s.parts.find((p) => p.kind === 'bridge').scene;
+    // Art und Name eines Teils ändern (Schluss → Outro, Name „Ausklang“)
+    await clickNow(`#setupSongs [data-tile="${ending.id}"]`);
+    await page.waitForFunction(() => /Schluss/.test(document.querySelector('#setupSongs .sgph')?.textContent || ''), { timeout: T(3000) });
+    await page.select('#setupSongs [data-pkind]', 'outro');
+    await page.waitForFunction(() => /Outro/.test(document.querySelector('#setupSongs .sgph')?.textContent || ''), { timeout: T(3000) });
+    await setVal('#setupSongs [data-pname]', 'Ausklang');
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => { const p = (r.value || []).find((y) => y.title === 'TE Lied')?.parts.find((q) => q.name === 'Ausklang'); return p && p.kind === 'outro'; }), { timeout: T(8000), polling: 300 });
+    // Bridge über das ✕ auf der Kachel entfernen (Rückfrage bestätigen)
+    dialogAnswer = { confirm: true };
+    await clickNow(`#setupSongs [data-tilerm="${bridge.id}"]`);
+    await page.waitForFunction((id) => ![...document.querySelectorAll('#setupSongs [data-tile]')].some((b) => b.dataset.tile === id), { timeout: T(5000) }, bridge.id);
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => { const x = (r.value || []).find((y) => y.title === 'TE Lied'); return x && x.parts.length === 3 && x.order.length === 5; }), { timeout: T(8000), polling: 300 });
+    await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.id === id)), { timeout: T(8000), polling: 300 }, bscene);
+    s = await song();
+    const cue = await page.evaluate((c) => window.ldc.api.call('cue.get', { id: c }), s.chaser);
+    assert.deepStrictEqual(cue.steps.map((x) => x.note), ['Strophe', 'Refrain', 'Strophe', 'Refrain', 'Ausklang'], 'Lied-Ablauf ohne Bridge');
+    // „✕ Teil entfernen“ im Teil-Editor (abbrechen lässt ihn stehen)
+    const out = s.parts.find((p) => p.name === 'Ausklang');
+    await clickNow(`#setupSongs [data-tile="${out.id}"]`);
+    await page.waitForFunction(() => /Ausklang/.test(document.querySelector('#setupSongs .sgph')?.textContent || ''), { timeout: T(3000) });
+    dialogAnswer = { confirm: false };
+    await clickNow('#setupSongs [data-part] [data-prm]');
+    await sleep(500);
+    assert.strictEqual((await tiles()).length, 3, 'Abbrechen: bleibt');
+    dialogAnswer = { confirm: true };
+    await clickNow('#setupSongs [data-part] [data-prm]');
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => { const x = (r.value || []).find((y) => y.title === 'TE Lied'); return x && x.parts.length === 2 && x.order.length === 4; }), { timeout: T(8000), polling: 300 });
+    dialogAnswer = {};
+    // auf dem Handy sichtbar: ✕ auf der Kachel mindestens 36 px
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });
+    await page.waitForFunction(() => { const r = document.querySelector('#setupSongs [data-tilerm]')?.getBoundingClientRect(); return r && r.width >= 36 && r.height >= 36; }, { timeout: T(3000) });
+  } finally {
+    dialogAnswer = {};
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 }).catch(() => {});
+    await page.evaluate(async (x) => {
+      const a = window.ldc.api;
+      const now = (await a.call('project.extra.get', { key: 'songs' })).value || [];
+      const s = now.find((y) => y.title === 'TE Lied');
+      const fl = await a.call('function.list');
+      if (s) for (const f of fl) if ((f.path || '') === 'Lieder/TE Lied') await a.call('function.delete', { id: f.id }).catch(() => {});
+      await a.call('project.extra.set', { key: 'songs', value: Array.isArray(x.before) ? x.before : null });
+      await a.call('function.delete', { id: x.base }).catch(() => {});
+    }, ids).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

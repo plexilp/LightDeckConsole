@@ -331,8 +331,10 @@ export function mountSongs(ctx, openEditor) {
     const s = cur;
     if (selPart && !s.parts.some((p) => p.id === selPart)) selPart = null;
     selPart ??= s.parts[0]?.id ?? null;
-    q('tiles').innerHTML = s.parts.map((p) => `<button type="button" class="sgtile ${p.id === selPart ? 'on' : ''} ${isPreview(p) ? 'pv' : ''}" data-tile="${esc(p.id)}" style="--c:${esc(p.color || '#888')}">
-        <small>${KINDS[p.kind]?.label || ''}${isPreview(p) ? ` · <span class="sgpvtag">▶ ${t('Vorschau')}</span>` : ''}</small><b translate="no">${esc(p.name)}</b><span class="sgsum">${esc(summary(p))}</span></button>`).join('')
+    /* jede Kachel mit eigenem „✕“ zum Entfernen (auch auf dem Handy sichtbar, nicht erst im Teil-Editor) */
+    q('tiles').innerHTML = s.parts.map((p) => `<div class="sgtilew"><button type="button" class="sgtile ${p.id === selPart ? 'on' : ''} ${isPreview(p) ? 'pv' : ''}" data-tile="${esc(p.id)}" style="--c:${esc(p.color || '#888')}">
+        <small>${KINDS[p.kind]?.label || ''}${isPreview(p) ? ` · <span class="sgpvtag">▶ ${t('Vorschau')}</span>` : ''}</small><b translate="no">${esc(p.name)}</b><span class="sgsum">${esc(summary(p))}</span></button>
+        <button type="button" class="sgtilerm" data-tilerm="${esc(p.id)}" aria-label="${t('Teil „{name}“ entfernen', { name: esc(p.name) })}" title="${t('Teil „{name}“ entfernen', { name: esc(p.name) })}">✕</button></div>`).join('')
       || `<p class="muted small">${t('Noch keine Teile – „＋ Teil“.')}</p>`;
     // Reihenfolge
     if (selOrder >= s.order.length) selOrder = s.order.length - 1;
@@ -349,7 +351,8 @@ export function mountSongs(ctx, openEditor) {
     if (!p) { el.innerHTML = `<h4>${t('Teil')}</h4><p class="muted small">${t('Erst einen Teil anlegen.')}</p>`; return; }
     const e = Number(p.changes.energy) || 0;
     const effectFns = fns.filter((f) => EFFECT_TYPES.includes(f.type) && !allOwn().has(f.id) && !(p.effects || []).includes(f.id));
-    el.innerHTML = `<h4 style="--c:${esc(p.color)}" class="sgph">${t('Teil')}: <span translate="no">${esc(p.name)}</span></h4>
+    el.innerHTML = `<div class="row sgphrow"><h4 style="--c:${esc(p.color)}" class="sgph">${t('Teil')}: <span translate="no">${esc(p.name)}</span></h4><span class="grow"></span>
+        <button type="button" data-prm class="danger" title="${t('Teil aus dem Lied entfernen – auch aus der Reihenfolge')}">✕ ${t('Teil entfernen')}</button></div>
       <div class="row"><label>${t('Name')} <input data-pname value="${esc(p.name)}" maxlength="40" translate="no"></label>
         <label>${t('Art')} <select data-pkind>${kindOpts(p.kind)}</select></label>
         <label>${t('Kachelfarbe')} <input type="color" data-pop data-pcolor value="${esc(p.color || '#888888')}"></label></div>
@@ -380,8 +383,7 @@ export function mountSongs(ctx, openEditor) {
         <select data-fxadd aria-label="${t('Effekt dazu')}">${fnOptions(effectFns, { empty: '＋ ' + t('Effekt dazu …') })}</select></div>
       <div class="row"><label>${t('Überblendzeit (s)')} <input type="number" data-pfade min="0" max="60" step="0.5" value="${(Number(p.fadeMs) || 0) / 1000}" class="tiny"></label>
         <span class="grow"></span>
-        <button type="button" data-ptry class="primary" title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button>
-        <button type="button" data-prm class="danger" aria-label="${t('Teil löschen')}" title="${t('Teil löschen')}">🗑</button></div>`;
+        <button type="button" data-ptry class="primary" title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button></div>`;
     syncPick();
   }
   const partFn = (p) => p.coll ?? p.scene ?? (exists(cur?.base) ? cur.base : null);
@@ -543,6 +545,28 @@ export function mountSongs(ctx, openEditor) {
     await commit(true);
     return s;
   }
+  /**
+   * Teil aus dem Lied entfernen (nach Rückfrage): aus parts und überall aus der Reihenfolge, Lied-Ablauf neu bauen, dann die
+   * Teil-Szene/-Kollektion löschen (nicht die Basis und nichts, was ein anderer Teil oder ein anderes Lied noch benutzt).
+   */
+  async function removePart(s, p) {
+    const n = s.order.filter((pid) => pid === p.id).length;
+    if (!confirm(n ? tn(n, 'Teil „{name}“ entfernen? Er steht 1-mal in der Reihenfolge und wird dort auch entfernt.', 'Teil „{name}“ entfernen? Er steht {n}-mal in der Reihenfolge und wird dort auch entfernt.', { name: p.name })
+      : t('Teil „{name}“ entfernen?', { name: p.name }))) return;
+    if (preview && preview.song === s.id && preview.part === p.id) await stopPreview();
+    await flush();
+    s.parts = s.parts.filter((x) => x !== p);
+    s.order = s.order.filter((pid) => pid !== p.id);
+    if (selPart === p.id) selPart = null;
+    selOrder = -1;
+    renderParts();
+    await commit(true);   // speichern und Lied-Ablauf ohne den Teil neu bauen
+    const used = new Set(songs.flatMap((x) => [x.base, ...x.parts.flatMap((y) => [y.scene, y.coll])]));
+    for (const id of [p.scene, p.coll]) if (Number.isInteger(id) && !used.has(id) && exists(id)) await api.call('function.delete', { id }).catch(() => {});
+    await loadFns();
+    renderParts();
+    banner(t('Teil „{name}“ entfernt.', { name: p.name })); setTimeout(() => banner(''), 2500);
+  }
   async function deleteSong(s) {
     await flush();
     fns = await api.call('function.list');
@@ -613,6 +637,7 @@ export function mountSongs(ctx, openEditor) {
       }
       if (b.matches('[data-editbase]')) { await flush(); openEditor('Scene', s.base); return; }
       if (b.matches('[data-recalc]')) { await flush(); await runMaterialize(s); renderParts(); banner(t('Teil-Szenen neu berechnet.')); setTimeout(() => banner(''), 2000); return; }
+      if (b.dataset.tilerm) { const p = s.parts.find((x) => x.id === b.dataset.tilerm); if (p) await removePart(s, p); return; }
       if (b.dataset.tile) { selPart = b.dataset.tile; renderParts(); return; }
       if (b.dataset.oadd) { s.order.push(b.dataset.oadd); selOrder = s.order.length - 1; renderParts(); commit(); return; }
       if (b.dataset.osel !== undefined) { const i = Number(b.dataset.osel); selOrder = selOrder === i ? -1 : i; renderParts(); return; }
@@ -649,14 +674,7 @@ export function mountSongs(ctx, openEditor) {
         if (isPreview(p)) await stopPreview(); else await startPreview(s, p);
         return;
       }
-      if (b.matches('[data-prm]')) {
-        if (!confirm(t('Teil „{name}“ löschen?', { name: p.name }))) return;
-        s.parts = s.parts.filter((x) => x !== p); s.order = s.order.filter((pid) => pid !== p.id);
-        // Szene/Kollektion des Teils gleich mit löschen
-        await flush();
-        for (const id of [p.scene, p.coll]) if (id !== null && id !== undefined && exists(id)) await api.call('function.delete', { id }).catch(() => {});
-        selPart = null; renderParts(); await commit(true); return;
-      }
+      if (b.matches('[data-prm]')) { await removePart(s, p); return; }
     } catch (err) { banner(err.message, 'bad'); }
   });
   box.addEventListener('change', async (e) => {

@@ -1743,6 +1743,14 @@ body.lampselecting .stagehome .stagebox { height: 42vh; min-height: 200px; }
 .sgtiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin-bottom: 8px; }
 .sgtile { display: flex; flex-direction: column; align-items: flex-start; gap: 2px; text-align: left; min-height: 64px; padding: 8px 10px; border-radius: 10px;
   background: var(--panel); border: 1px solid var(--line); border-left: 6px solid var(--c); color: var(--text); min-width: 0; }
+.sgtilew { position: relative; min-width: 0; display: flex; }
+.sgtilew .sgtile { flex: 1 1 auto; padding-right: 42px; }
+/* „✕“ je Kachel: Teil entfernen (Tippfläche 36 px) */
+.sgedit .sgtilew .sgtilerm { position: absolute; top: 4px; right: 4px; width: 36px; height: 36px; min-height: 36px; padding: 0; border-radius: 8px;
+  border: 1px solid var(--line); background: #0b0d12; color: var(--muted); font-size: 14px; line-height: 1; }
+.sgedit .sgtilew .sgtilerm:hover, .sgedit .sgtilew .sgtilerm:focus-visible { color: #fff; border-color: var(--bad, #c0392b); background: #3a1512; }
+.sgphrow { align-items: center; flex-wrap: wrap; gap: 6px 8px; }
+.sgphrow h4 { margin: 0; min-width: 0; overflow-wrap: anywhere; }
 .sgtile.on { border-color: var(--accent); border-left-color: var(--c); background: #2a2210; }
 .sgtile small { color: var(--muted); font-size: 11px; }
 .sgtile b, .sgtile .sgsum { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
