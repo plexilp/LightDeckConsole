@@ -2038,7 +2038,9 @@ await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor;
     await clickNow('#setupSongs [data-new]');
     dialogAnswer = {};
     await page.waitForSelector('#setupSongs [data-snotes]', { timeout: T(8000) });
-    await page.select('#setupSongs [data-base]', String(ids.sc[0]));
+    /* der Lied-Editor kann direkt nach dem Anlegen noch einmal neu gezeichnet werden: Basis wählen, bis sie wirklich gesetzt ist */
+    await page.waitForFunction((v) => { const e = document.querySelector('#setupSongs [data-base]'); if (!e) return false;
+      if (e.value !== v) { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } return e.value === v; }, { timeout: T(8000), polling: 300 }, String(ids.sc[0]));
     await setVal('#setupSongs [data-snotes]', 'Schluss a cappella');
     await page.waitForSelector('#setupSongs .sgtile.on', { timeout: T(3000) });
     await setVal('#setupSongs [data-pnotes]', 'Leise beginnen');
