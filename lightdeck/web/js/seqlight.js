@@ -147,7 +147,7 @@ export function mountSeqLight(ctx, host, hooks) {
     apply(o) {
       const s = hooks.step(); if (!s || !targets(s).length) return;
       if (o.kind === 'chan') { applyRole(o.role, () => o.value, false); return; }
-      if (o.kind === 'color') { color = o.hex; level = o.level; }
+      if (o.kind === 'color') { color = o.input?.dataset.extraRgb || o.hex; level = o.level; }   // Vorlage mit Zusatz-LEDs: Rot/Grün/Blau-Rest
       if (o.kind === 'level') level = o.level;
       if (o.kind === 'color' || o.kind === 'level') {
         const ex = o.kind === 'color' ? manualExtra(o.input) : null;

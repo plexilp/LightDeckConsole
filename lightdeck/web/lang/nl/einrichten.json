@@ -590,5 +590,22 @@
  "Lampen mit Weiß- oder Amber-Kanal nutzen diese LEDs, wenn du eine Farbe wählst (z. B. Warmweiß, Gold). UV nur von Hand. Gilt fürs ganze Projekt; vorhandene Szenen bleiben, bis du die Farbe neu setzt.": "Lampen met een wit- of amberkanaal gebruiken deze leds als je een kleur kiest (bijv. warmwit, goud). UV alleen met de hand. Geldt voor het hele project; bestaande scènes blijven zoals ze zijn tot je de kleur opnieuw instelt.",
  "Von Hand gestellt.": "Met de hand ingesteld.",
  "Weiß und Amber automatisch mitmischen": "Wit en amber automatisch meemengen",
- "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck mengt wit en amber automatisch uit de kleur erbij – een schuifregelaar slepen stelt ze met de hand in."
+ "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck mengt wit en amber automatisch uit de kleur erbij – een schuifregelaar slepen stelt ze met de hand in.",
+ "Amber (LED)": "Amber (led)",
+ "Bernstein": "Barnsteen",
+ "Gelbgrün": "Geelgroen",
+ "Gold": "Goud",
+ "Himmelblau": "Hemelsblauw",
+ "Kaltweiß (LED)": "Koudwit (led)",
+ "Kerzenlicht": "Kaarslicht",
+ "Kongoblau": "Congoblauw",
+ "Lila": "Paars",
+ "Mit den Zusatz-LEDs der Lampen": "Met de extra leds van de lampen",
+ "Neutralweiß": "Neutraalwit",
+ "Orangerot": "Oranjerood",
+ "Pink": "Roze",
+ "Türkis": "Turquoise",
+ "UV + Blau": "UV + blauw",
+ "Warmweiß (LED)": "Warmwit (led)",
+ "Weiß (LED)": "Wit (led)"
 }

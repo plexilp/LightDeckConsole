@@ -49,7 +49,7 @@ steht dabei so hoch wie bei reiner RGB-Mischung. **UV** mischt die Automatik nie
 Im Reiter **Regler** stehen Weiß und Amber dann grau mit „automatisch“; ziehst du einen davon, gilt dein Wert („von Hand“), **↺ automatisch**
 nimmt das zurück. Ausschalten (für das ganze Projekt): **Einrichten › DMX & Eingänge › Weiß und Amber automatisch mitmischen** – dann mischt
 nur Rot/Grün/Blau wie früher. Vorhandene Szenen behalten ihre Werte, bis du die Farbe neu setzt; Liedteile werden beim Bearbeiten neu berechnet.
-Paletten (Farbe) speichern Weiß/Amber/UV fest – sie wendet QLC+ selbst an, ohne Automatik.
+Paletten (Farbe) speichern Weiß/Amber/UV fest – sie wendet QLC+ selbst an, ohne Automatik. Im Reiter **Farben** stehen kräftige Bühnenfarben im Farbkreis und vier Weißtöne (Kerzenlicht bis Kaltweiß); darunter, nur wenn die Lampen den Kanal haben, Vorlagen **mit den Zusatz-LEDs**: W, WW, KW (Weiß-LED pur, warm, kalt), A (Amber-LED) und UV bzw. UV+B (UV voll mit einem dunklen Violett bzw. Blau).
 
 ### Eigene Layouts bearbeiten
 

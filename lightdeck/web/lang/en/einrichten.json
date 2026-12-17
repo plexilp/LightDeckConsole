@@ -590,5 +590,22 @@
  "Lampen mit Weiß- oder Amber-Kanal nutzen diese LEDs, wenn du eine Farbe wählst (z. B. Warmweiß, Gold). UV nur von Hand. Gilt fürs ganze Projekt; vorhandene Szenen bleiben, bis du die Farbe neu setzt.": "Fixtures with a white or amber channel use these LEDs when you pick a colour (e.g. warm white, gold). UV only by hand. Applies to the whole project; existing scenes stay as they are until you set the colour again.",
  "Von Hand gestellt.": "Set by hand.",
  "Weiß und Amber automatisch mitmischen": "Mix in white and amber automatically",
- "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck mixes white and amber in automatically from the colour – dragging a slider sets it by hand."
+ "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck mixes white and amber in automatically from the colour – dragging a slider sets it by hand.",
+ "Amber (LED)": "Amber (LED)",
+ "Bernstein": "Amber",
+ "Gelbgrün": "Yellow-green",
+ "Gold": "Gold",
+ "Himmelblau": "Sky blue",
+ "Kaltweiß (LED)": "Cold white (LED)",
+ "Kerzenlicht": "Candlelight",
+ "Kongoblau": "Congo blue",
+ "Lila": "Purple",
+ "Mit den Zusatz-LEDs der Lampen": "With the fixtures’ extra LEDs",
+ "Neutralweiß": "Neutral white",
+ "Orangerot": "Orange-red",
+ "Pink": "Pink",
+ "Türkis": "Turquoise",
+ "UV + Blau": "UV + blue",
+ "Warmweiß (LED)": "Warm white (LED)",
+ "Weiß (LED)": "White (LED)"
 }

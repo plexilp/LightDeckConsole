@@ -49,7 +49,7 @@ even hoog als bij gewone RGB-menging. **UV** mengt de automatiek nooit mee (nauw
 hand. In het tabblad **Regelaars** staan wit en amber dan grijs met „automatisch”; sleep je er een, dan geldt jouw waarde („met de hand”),
 **↺ automatisch** zet dat terug. Uitschakelen (voor het hele project): **Instellen › DMX & ingangen › Wit en amber automatisch meemengen** – dan
 mengen alleen rood/groen/blauw zoals vroeger. Bestaande scènes houden hun waarden tot je de kleur opnieuw instelt; songdelen worden bij het
-bewerken opnieuw berekend. Kleurpaletten slaan wit/amber/UV vast op – QLC+ past ze zelf toe, zonder automatiek.
+bewerken opnieuw berekend. Kleurpaletten slaan wit/amber/UV vast op – QLC+ past ze zelf toe, zonder automatiek. Het tabblad **Kleuren** biedt krachtige podiumkleuren rond de kleurencirkel en vier wittinten (kaarslicht tot koudwit); daaronder, alleen als de lampen het kanaal hebben, sjablonen **met de extra leds**: W, WW, KW (pure witte led, warm, koud), A (amber-led) en UV of UV+B (UV vol met een donker violet of blauw).
 
 ### Eigen layouts bewerken
 

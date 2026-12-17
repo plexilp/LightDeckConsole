@@ -2,7 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
 import { ROLE_LABELS } from '../sim/fixtures.js';
 import { colorValues, colorOf as coreColorOf, extraChannelValues, EXT_ROLE, mixWith } from './core/colorcore.js';
-import { colorMix, manualExtra, copyExtra } from './colormix.js';
+import { colorMix, manualExtra, syncExtra, rgbFor } from './colormix.js';
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
@@ -373,7 +373,7 @@ export function mountScenes(ctx) {
       const c = section.querySelector('.fxcolor'), l = section.querySelector('.fxlevel');
       if (c && hex) c.value = hex; if (l) l.value = level;
       const gc = row.querySelector('.grpcolor');   // Weiß/Amber/UV aus der Gruppen-Farbauswahl mitgeben
-      if (c && gc?.dataset.extraMan) copyExtra(gc, c); else if (c) delete c.dataset.extraMan;
+      if (c) syncExtra(gc, c);
       applyQuick(section);
     }
     renderPreview();
@@ -468,7 +468,7 @@ export function mountScenes(ctx) {
           if (o.kind === 'color' && c) {
             c.value = o.hex;
             if (l && Number(l.value) === 0) l.value = o.level > 0 ? o.level : 255;   // Farbe auf eine dunkle Lampe: mit der Helligkeit der Leiste, sonst sähe man nichts
-            if (o.input?.dataset.extraMan) copyExtra(o.input, c); else delete c.dataset.extraMan;
+            syncExtra(o.input, c);
           }
           if (o.kind === 'level' && l) l.value = o.level;
           if ((o.kind === 'color' && c) || (o.kind === 'level' && l)) applyQuick(sec);
@@ -743,7 +743,7 @@ export function mountScenes(ctx) {
     const fxId = Number(section.dataset.fx);
     const fx = fixtures.find((f) => f.id === fxId), sf = fx && simFx(fx);
     if (!sf) return;
-    const hex = section.querySelector('.fxcolor')?.value || '#ffffff';
+    const hex = rgbFor(section.querySelector('.fxcolor'));   // bei einer Vorlage mit Zusatz-LEDs der Rot/Grün/Blau-Rest
     const level = Number(section.querySelector('.fxlevel')?.value ?? 255);
     const man = extraValues(sf, section.querySelector('.fxcolor'), level);
     colorValues(sf, hex, level, mixWith(colorMix(), manualExtra(section.querySelector('.fxcolor')))).forEach((v0, ch) => {
@@ -770,7 +770,7 @@ export function mountScenes(ctx) {
         const sec = card.querySelector(`.scfx[data-fx="${id}"]`); if (!sec) continue;
         const c = sec.querySelector('.fxcolor'); if (!c) continue;
         c.value = e.target.value;
-        if (e.target.dataset.extraMan) copyExtra(e.target, c); else delete c.dataset.extraMan;
+        syncExtra(e.target, c);
         applyQuick(sec);
       }
       renderPreview(); return;
@@ -921,7 +921,7 @@ export function mountScenes(ctx) {
       ids.forEach((id, i) => {
         const t2 = tOf.get(id) ?? 0;
         const c = rainbow ? hsl(Math.round(t2 * 300)) : colorAt(stops, t2);
-        const sec = box.querySelector(`.scfx[data-fx="${id}"]`); sec.querySelector('.fxcolor').value = c;
+        const sec = box.querySelector(`.scfx[data-fx="${id}"]`); sec.querySelector('.fxcolor').value = c; syncExtra(null, sec.querySelector('.fxcolor'));
         const l = sec.querySelector('.fxlevel'), gl = card.querySelector('.grplevel');
         const baseLevel = gl && Number(gl.value) > 0 ? Number(gl.value) : 255;
         if (l) l.value = Math.round(baseLevel * brightAt(bright, t2));
@@ -996,7 +996,7 @@ export function mountScenes(ctx) {
     if (lg) {   // Lampe wieder wie ihre Gruppe (Farbe und Helligkeit der Karte)
       const sec = lg.closest('.scfx'), card = lg.closest('.scgrp');
       const gc = card?.querySelector('.grpcolor'), gl = card?.querySelector('.grplevel'), c = sec.querySelector('.fxcolor'), l = sec.querySelector('.fxlevel');
-      if (c && gc) { c.value = gc.value; c.dataset.extra = gc.dataset.extra || ''; delete c.dataset.extraMan; }
+      if (c && gc) { c.value = gc.value; c.dataset.extra = gc.dataset.extra || ''; syncExtra(gc, c); }
       if (l && gl) l.value = gl.value;
       applyQuick(sec); renderPreview();   // „eigene Farbe“ und ↺ verschwinden über markOwn
       return;

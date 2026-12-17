@@ -51,7 +51,7 @@ fuerte queda tan alto como con la mezcla RGB pura. El **UV** nunca se mezcla aut
 mano. En la pestaña **Reguladores**, blanco y ámbar aparecen entonces en gris con «automático»; si mueves uno, vale tu valor («a mano»),
 **↺ automático** lo deshace. Desactivar (para todo el proyecto): **Configurar › DMX y entradas › Mezclar blanco y ámbar automáticamente**; entonces
 solo mezclan rojo/verde/azul como antes. Las escenas existentes conservan sus valores hasta que vuelvas a fijar el color; las partes de canción se
-recalculan al editarlas. Las paletas de color guardan blanco/ámbar/UV como valores fijos: las aplica QLC+ por sí mismo, sin automatismo.
+recalculan al editarlas. Las paletas de color guardan blanco/ámbar/UV como valores fijos: las aplica QLC+ por sí mismo, sin automatismo. La pestaña **Colores** ofrece colores de escenario intensos en el orden del círculo cromático y cuatro blancos (luz de vela a blanco frío); debajo, solo si los focos tienen el canal, plantillas **con los LED adicionales**: W, WW, KW (LED blanco puro, cálido, frío), A (LED ámbar) y UV o UV+B (UV al máximo con un violeta o azul oscuro).
 
 ### Editar layouts propios
 

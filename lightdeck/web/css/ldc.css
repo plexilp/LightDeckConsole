@@ -1106,16 +1106,18 @@ body.scpreviewing .stagebox::after { content: '👁 Vorschau der Szene – im Ra
 .colorpop .cphead { display: flex; align-items: center; gap: 8px; }
 .colorpop .cpcur { width: 28px; height: 28px; border-radius: 50%; background: var(--c); border: 1px solid #0006; }
 .colorpop .cpx { background: none; border: 1px solid var(--line); border-radius: 10px; min-width: 36px; min-height: 36px; color: var(--muted); }
-.colorpop .cpgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(30px, 1fr)); gap: 5px; align-items: center; }
-.colorpop .cpgrid.big { grid-template-columns: repeat(12, 1fr); gap: 3px; }
-.colorpop .cpsw { aspect-ratio: 1; min-height: 26px; border-radius: 8px; border: 1px solid rgba(0,0,0,.4); background: var(--c); padding: 0; cursor: pointer; }
-.colorpop .cpgrid.big .cpsw { border-radius: 5px; min-height: 22px; }
+.colorpop .cpgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(36px, 1fr)); gap: 5px; align-items: center; }
+.colorpop .cpgrid.big { grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.colorpop .cpsw { aspect-ratio: 1; min-height: 36px; border-radius: 8px; border: 1px solid rgba(0,0,0,.4); background: var(--c); padding: 0; cursor: pointer; }
+.colorpop .cpgrid.big .cpsw { border-radius: 8px; min-height: 36px; }
 .colorpop .cpsw.on { outline: 2px solid #fff; outline-offset: 1px; }
-.colorpop .cpadd { grid-column: span 4; min-height: 30px; border-radius: 8px; border: 1px dashed var(--line); background: transparent; color: var(--text); font-size: 12px; }
+.colorpop .cpadd { grid-column: span 4; min-height: 36px; border-radius: 8px; border: 1px dashed var(--line); background: transparent; color: var(--text); font-size: 12px; }
 .colorpop .cpfoot button { width: 100%; min-height: 38px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
-@media (pointer: coarse) { .colorpop .cpgrid.big .cpsw { min-height: 26px; } }
+/* Vorlagen mit Zusatz-LEDs (W, A, UV …): Kürzel auf dem Farbfeld */
+.colorpop .cpsw.sp { display: grid; place-items: center; font: 700 11px system-ui, sans-serif; color: #000; }
+.colorpop .cpsw.sp span { background: rgba(255,255,255,.75); border-radius: 4px; padding: 0 3px; }
 .colorpop .cpsw { min-width: 0; padding: 0; }
-.colorpop .cpgrid.big { grid-template-columns: repeat(12, minmax(0, 1fr)); }
+.colorpop .cpgrid.big { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .colorpop .cphead .grow { flex: 1; }
 .colorpop .cpgrid > .muted { grid-column: span 3; }
 /* Projekte: automatische Sicherung */

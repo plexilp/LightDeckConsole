@@ -5,16 +5,10 @@
 // (gedrosselt), beim Loslassen change – wie bei einer Eingabe, so funktioniert der übrige Code unverändert.
 import { t } from './i18n.js';
 import { colorMix } from './colormix.js';
-import { splitColor } from './core/colorcore.js';
+import { splitColor, lightHex } from './core/colorcore.js';
 
 const RECENT_KEY = 'ldc.recentColors';
 const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
-function hsl(h, s, l) {
-  s /= 100; l /= 100;
-  const k = (n) => (n + h / 30) % 12, a = s * Math.min(l, 1 - l);
-  const f = (n) => l - a * Math.max(-1, Math.min(k(n) - 3, 9 - k(n), 1));
-  return '#' + [f(0), f(8), f(4)].map((x) => hex2(x * 255)).join('');
-}
 const TAB_KEY = 'ldc.cpTab';
 const toRgb = (h) => { const n = parseInt(String(h).slice(1), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 const toHex = (r, g, b) => '#' + [r, g, b].map(hex2).join('');
@@ -29,11 +23,33 @@ function hsv2hex(h, s, v) {
   const f = (n) => { const k = (n + h / 60) % 6; return v - v * s * Math.max(0, Math.min(k, 4 - k, 1)); };
   return toHex(f(5) * 255, f(3) * 255, f(1) * 255);
 }
-/** 12 Farbtöne × 5 Helligkeiten, dazu Weißtöne (warm bis kalt) */
-export const PRESETS = [
-  ...[30, 45, 60, 75, 88].flatMap((l) => Array.from({ length: 12 }, (_, i) => hsl(i * 30, 100, l))),
-  '#ffffff', '#fff4dc', '#ffe2b8', '#ffd9a8', '#ffb46b', '#ff9f40', '#dce8ff', '#c7dcff', '#ffbf00', '#7f00ff', '#ff00aa', '#00ffaa',
+/**
+ * Bühnenfarben im Farbkreis, dazu vier Weißtöne. Ausgewählt nach Bildern der 3D-Ansicht (Kirche, alle Farb-Lampen): nur Farben,
+ * die auf der Bühne klar verschieden aussehen – keine Pastell-/Weißlich-Stufen und keine dunklen Varianten (wirken wie dieselbe
+ * Farbe mit weniger Helligkeit, dafür gibt es den Helligkeitsregler).
+ */
+const SWATCHES = [
+  ['#ff0000', t('Rot')], ['#ff3000', t('Orangerot')], ['#ff6000', t('Orange')], ['#ff9000', t('Bernstein')], ['#ffbf00', t('Gold')],
+  ['#ffff00', t('Gelb')], ['#a0ff00', t('Gelbgrün')], ['#00ff00', t('Grün')], ['#00ffb0', t('Türkis')], ['#00ffff', t('Cyan')],
+  ['#00a0ff', t('Himmelblau')], ['#0040ff', t('Blau')], ['#2000ff', t('Kongoblau')], ['#6000ff', t('Violett')], ['#a000ff', t('Lila')],
+  ['#ff00ff', t('Magenta')], ['#ff0080', t('Pink')],
+  ['#ffb46b', t('Kerzenlicht')], ['#ffd9a8', t('Warmweiß')], ['#ffffff', t('Neutralweiß')], ['#dce8ff', t('Kaltweiß')],
 ];
+export const PRESETS = SWATCHES.map(([c]) => c);
+/**
+ * Vorlagen mit den Zusatz-LEDs – nur, wenn die Lampen des Ziels den Kanal haben (data-chans). rgb = was Rot/Grün/Blau dazu
+ * leuchten (data-extra-rgb), ex = Weiß/Amber/UV von Hand (data-extra-man). Angezeigt wird die Mischfarbe (lightHex wie colorOf).
+ * amber: ob die Lampen auch Amber haben (Warmweiß dann mit Amber statt Rot/Grün).
+ */
+const specials = (amber) => [
+  { k: 'w', need: 'w', label: 'W', name: t('Weiß (LED)'), rgb: '#000000', ex: { w: 255 } },
+  { k: 'ww', need: 'w', label: 'WW', name: t('Warmweiß (LED)'), rgb: amber ? '#000000' : '#602000', ex: amber ? { w: 255, a: 90 } : { w: 255 } },
+  { k: 'cw', need: 'w', label: 'KW', name: t('Kaltweiß (LED)'), rgb: '#00103c', ex: { w: 255 } },
+  { k: 'a', need: 'a', label: 'A', name: t('Amber (LED)'), rgb: '#000000', ex: { a: 255 } },
+  { k: 'uv', need: 'uv', label: 'UV', name: t('UV'), rgb: '#200040', ex: { uv: 255 } },
+  { k: 'uvb', need: 'uv', label: 'UV+B', name: t('UV + Blau'), rgb: '#0000ff', ex: { uv: 255 } },
+];
+const specialHex = (sp) => { const [r, g, b] = toRgb(sp.rgb); return lightHex(r, g, b, sp.ex.w || 0, sp.ex.a || 0); };
 export const recentColors = () => { try { return JSON.parse(localStorage.getItem(RECENT_KEY) || '[]').filter((c) => /^#[0-9a-f]{6}$/i.test(c)); } catch { return []; } };
 export function rememberColor(c) {
   if (!/^#[0-9a-f]{6}$/i.test(c || '')) return;
@@ -54,6 +70,12 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
     catch { pals = []; }
   };
   const sw = (c, title = c) => `<button type="button" class="cpsw" data-c="${c}" style="--c:${c}" title="${esc(title)}" aria-label="${esc(title)}"></button>`;
+  /** Vorlagen mit Zusatz-LEDs, die zum Ziel passen (nicht bei Paletten – data-noauto –, dort gelten die eigenen Regler) */
+  const specialList = () => {
+    if (!target?.hasAttribute('data-chans') || target.hasAttribute('data-noauto')) return [];
+    const ch = chans();
+    return specials(ch.includes('a')).filter((sp) => ch.includes(sp.need));
+  };
   let tab = ['farben', 'feld', 'regler'].includes(localStorage.getItem(TAB_KEY)) ? localStorage.getItem(TAB_KEY) : 'farben';
   // Kanäle des Ziels (data-chans="r,g,b,w,a,uv", sonst nur RGB, z. B. Wand- oder Kachelfarbe – dann auch ohne Hinweis auf Lampen-Kanäle) – nur die zeigen, die die Lampe hat. Weiß/Amber/UV stehen
   // in data-extra="w:0,a:0,uv:0"; sobald man einen hier ändert, steht er in data-extra-man (Liste „w,uv“, „1“ = alle) und gilt
@@ -95,8 +117,12 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
       : `${rec.length ? `<small class="muted">${t('Zuletzt benutzt')}</small><div class="cpgrid">${rec.map((c) => sw(c)).join('')}</div>` : ''}
       <small class="muted">${t('Eigene Farben (Paletten)')}</small><div class="cpgrid">${(pals || []).map((p) => sw(p.color, p.name)).join('') || `<span class="muted small">${t('noch keine')}</span>`}
         ${canSave() ? `<button type="button" class="cpadd" data-save title="${t('Aktuelle Farbe als Palette speichern')}">${t('＋ In die Palette')}</button>` : ''}</div>
-      <small class="muted">${t('Farben')}</small><div class="cpgrid big">${PRESETS.map((c) => sw(c)).join('')}</div>`}`;
-    pop.querySelectorAll('.cpsw').forEach((b) => b.classList.toggle('on', b.dataset.c.toLowerCase() === cur));
+      <small class="muted">${t('Farben')}</small><div class="cpgrid big">${SWATCHES.map(([c, n]) => sw(c, n)).join('')}</div>
+      ${specialList().length ? `<small class="muted">${t('Mit den Zusatz-LEDs der Lampen')}</small><div class="cpgrid big cpspecial">${specialList().map((sp) => {
+        const c = specialHex(sp);
+        return `<button type="button" class="cpsw sp" data-special="${sp.k}" style="--c:${c}" title="${esc(sp.name)}" aria-label="${esc(sp.name)}"><span>${sp.label}</span></button>`;
+      }).join('')}</div>` : ''}`}`;
+    pop.querySelectorAll('.cpsw').forEach((b) => b.classList.toggle('on', b.dataset.special ? b.dataset.special === target?.dataset.special : !target?.dataset.special && b.dataset.c.toLowerCase() === cur));
     syncFine();
   }
   /** Anzeige von Farbfeld/Reglern an die aktuelle Farbe anpassen (ohne neu zu zeichnen) */
@@ -139,7 +165,7 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   }
   function selectorOf(inp) {
     if (inp.id) return '#' + CSS.escape(inp.id);
-    const own = 'input[type=color][data-pop]' + [...inp.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-pop' && a.name !== 'data-cp-sel' && !/^data-(extra|extra-man|chans)$/.test(a.name))
+    const own = 'input[type=color][data-pop]' + [...inp.attributes].filter((a) => a.name.startsWith('data-') && a.name !== 'data-pop' && a.name !== 'data-cp-sel' && !/^data-(extra|extra-man|extra-rgb|special|chans)$/.test(a.name))
       .map((a) => `[${a.name}="${CSS.escape(a.value)}"]`).join('') + [...inp.classList].map((c) => '.' + CSS.escape(c)).join('');
     const host = inp.closest('[data-fx],[data-grp],[data-id],[data-item]');
     const hs = host ? ['data-fx', 'data-grp', 'data-id', 'data-item'].filter((n) => host.hasAttribute(n)).map((n) => `[${n}="${CSS.escape(host.getAttribute(n))}"]`).join('') : '';
@@ -147,6 +173,7 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   }
   function live(hex, final, from) {
     target = locate(); if (!target) return;
+    if (from !== 'ext') dropSpecial();
     target.value = hex; dirtyLive = true;
     syncFine(from);
     const fire = () => { pendingInput = null; lastInput = performance.now(); target = locate(); target?.dispatchEvent(new Event('input', { bubbles: true })); };
@@ -224,10 +251,29 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
     if (!pals) { await loadPals(); if (target === input && !pop.hidden) { render(); place(true); } }
   }
   const close = () => { if (pendingInput) { clearTimeout(pendingInput); pendingInput = null; target = locate(); target?.dispatchEvent(new Event('input', { bubbles: true })); } commit(); pop.hidden = true; target = null; };
+  /** Vorlage mit Zusatz-LEDs zurücknehmen (andere Farbe gewählt): Hand-Werte und Rot/Grün/Blau-Rest weg */
+  function dropSpecial() {
+    if (!target?.dataset.special) return;
+    delete target.dataset.special; delete target.dataset.extraRgb; delete target.dataset.extraMan;
+  }
+  function chooseSpecial(k) {
+    if (!target) return;
+    target = locate();
+    const sp = specialList().find((x) => x.k === k); if (!sp) return;
+    const ex = { ...extra(), ...sp.ex };
+    target.dataset.extra = Object.entries(ex).map(([a, b]) => `${a}:${b}`).join(',');
+    target.dataset.extraMan = Object.keys(sp.ex).join(',');
+    target.dataset.extraRgb = sp.rgb; target.dataset.special = sp.k;
+    target.value = specialHex(sp); dirtyLive = false;
+    target.dispatchEvent(new Event('input', { bubbles: true }));
+    target.dispatchEvent(new Event('change', { bubbles: true }));
+    close();
+  }
   function choose(c) {
     if (!target) return;
     // inzwischen neu gezeichnet (z. B. Schnellzugriff aktualisiert): das neue Feld mit derselben ID nehmen
     target = locate();
+    dropSpecial();
     target.value = c; dirtyLive = false;
     target.dispatchEvent(new Event('input', { bubbles: true }));
     target.dispatchEvent(new Event('change', { bubbles: true }));
@@ -244,10 +290,12 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
   pop.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     if (b.dataset.c) { choose(b.dataset.c); return; }
+    if (b.dataset.special) { chooseSpecial(b.dataset.special); return; }
     if (b.hasAttribute('data-close')) { close(); return; }
     if (b.hasAttribute('data-reauto') && target) {   // Weiß/Amber wieder automatisch (UV bleibt, wie es ist)
       target = locate();
       const man = manKeys().filter((k) => k !== 'w' && k !== 'a');
+      delete target.dataset.special; delete target.dataset.extraRgb;   // Vorlage mit Zusatz-LEDs: wieder aus der angezeigten Farbe rechnen
       if (man.length) target.dataset.extraMan = man.join(','); else delete target.dataset.extraMan;
       render(); live(target.value, true, 'ext'); return;
     }

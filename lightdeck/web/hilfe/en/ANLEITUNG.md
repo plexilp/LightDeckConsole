@@ -49,7 +49,7 @@ channel is as high as with plain RGB mixing. **UV** is never mixed in automatica
 In the **Sliders** tab white and amber are then shown grey with “automatic”; drag one and your value applies (“by hand”), **↺ automatic** undoes
 that. To switch off (for the whole project): **Setup › DMX & inputs › Mix in white and amber automatically** – then only red/green/blue mix as
 before. Existing scenes keep their values until you set the colour again; song parts are recalculated when edited. Colour palettes store
-white/amber/UV as fixed values – QLC+ applies them itself, without the automatic mixing.
+white/amber/UV as fixed values – QLC+ applies them itself, without the automatic mixing. The **Colours** tab offers strong stage colours around the colour wheel and four whites (candlelight to cold white); below, only if the fixtures have the channel, presets **with the extra LEDs**: W, WW, KW (pure white LED, warm, cold), A (amber LED) and UV or UV+B (UV full with a dark violet or blue).
 
 ### Editing your own layouts
 

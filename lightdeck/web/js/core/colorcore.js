@@ -93,6 +93,13 @@ export function colorValues(f, hex, level = 255, mix) {
 
 const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
+/** sichtbare Farbe aus Rot/Grün/Blau + Weiß (1,1,1) + Amber (1; 0,75; 0), auf den stärksten Anteil normiert (ohne Helligkeit) */
+export function lightHex(r, g, b, w, a) {
+  const mixed = [r + w + a, g + w + a * AMBER_G, b + w];
+  const peak = Math.max(...mixed, 1);
+  return '#' + mixed.map((x) => hex2(Math.round((x / peak) * 255))).join('');
+}
+
 /**
  * aktuelle Farbe und Helligkeit einer Lampe in einer Szene (aus Rot/Grün/Blau bzw. Dimmer) – wie der Szenen-Editor sie zeigt:
  * Farbe ohne Helligkeit (heller Ton), Helligkeit über Dimmer bzw. stärksten Farbkanal.
@@ -103,10 +110,8 @@ export function colorOf(sf, vals) {
   const v = (role) => { const i = idx(role); return i >= 0 ? (vals.get(i) ?? 0) : null; };
   const r = v('red'), g = v('green'), b = v('blue'), d = v('dimmer'), w = v('white') ?? 0, a = v('amber') ?? 0;
   const rgb = r !== null && g !== null && b !== null ? [r, g, b] : null;
-  // Weiß und Amber leuchten mit: Weiß = (1,1,1), Amber = (1, 0,75, 0) – sonst sähe ein warmes Weiß orange aus (splitColor rückwärts)
-  const mixed = rgb ? [r + w + a, g + w + a * AMBER_G, b + w] : null;
-  const peak = mixed ? Math.max(...mixed, 1) : 255;
-  return { hex: mixed ? '#' + mixed.map((x) => hex2(Math.round((x / peak) * 255))).join('') : '#ffffff', level: d ?? (rgb ? Math.max(...rgb, w, a) : 0),
+  // Weiß und Amber leuchten mit (lightHex) – sonst sähe ein warmes Weiß orange aus (splitColor rückwärts)
+  return { hex: rgb ? lightHex(r, g, b, w, a) : '#ffffff', level: d ?? (rgb ? Math.max(...rgb, w, a) : 0),
     hasColor: !!rgb, hasDimmer: d !== null };
 }
 

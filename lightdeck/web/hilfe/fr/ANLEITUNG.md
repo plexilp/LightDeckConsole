@@ -52,7 +52,7 @@ d’**UV** (à peine visible, fait briller ce qui est blanc) – l’UV uniqueme
 en gris avec « automatique » ; si vous en déplacez un, votre valeur s’applique (« à la main »), **↺ automatique** l’annule. Désactiver (pour tout
 le projet) : **Configuration › DMX & entrées › Mélanger automatiquement le blanc et l’ambre** – seuls rouge/vert/bleu mélangent alors comme avant.
 Les scènes existantes gardent leurs valeurs jusqu’à ce que vous redéfinissiez la couleur ; les parties de chant sont recalculées à l’édition.
-Les palettes de couleur enregistrent blanc/ambre/UV en valeurs fixes – QLC+ les applique lui-même, sans automatisme.
+Les palettes de couleur enregistrent blanc/ambre/UV en valeurs fixes – QLC+ les applique lui-même, sans automatisme. L’onglet **Couleurs** propose des couleurs de scène franches autour du cercle chromatique et quatre blancs (bougie à blanc froid) ; en dessous, seulement si les projecteurs ont le canal, des modèles **avec les LED supplémentaires** : W, WW, KW (LED blanche pure, chaude, froide), A (LED ambre) et UV ou UV+B (UV à fond avec un violet ou un bleu sombre).
 
 ### Modifier ses propres Layouts
 

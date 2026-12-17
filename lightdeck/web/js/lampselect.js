@@ -262,7 +262,7 @@ export function mountLampSelect(ctx) {
       const info = consumer.colorInfo?.(ids) || {};
       const c = $b('#lsColor');
       if (info.hex) c.value = info.hex;
-      c.dataset.chans = info.chans || 'r,g,b'; c.dataset.extra = info.extra || ''; delete c.dataset.extraMan;
+      c.dataset.chans = info.chans || 'r,g,b'; c.dataset.extra = info.extra || ''; delete c.dataset.extraMan; delete c.dataset.extraRgb; delete c.dataset.special;
       if (info.level !== undefined) { $b('#lsLevel').value = info.level; $b('#lsLevelVal').textContent = Math.round(info.level / 2.55) + ' %'; }
     }
     consumer?.onChange?.(ids);

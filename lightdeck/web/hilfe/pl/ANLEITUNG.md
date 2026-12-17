@@ -50,7 +50,7 @@ domiesza (prawie niewidoczne, sprawia, że białe rzeczy świecą) – UV tylko 
 z napisem „automatycznie”; przesuń jeden, a obowiązuje twoja wartość („ręcznie”), **↺ automatycznie** to cofa. Wyłączenie (dla całego projektu):
 **Konfiguracja › DMX i wejścia › Automatycznie domieszaj biel i bursztyn** – wtedy mieszają tylko czerwony/zielony/niebieski jak dawniej.
 Istniejące sceny zachowują swoje wartości, dopóki ponownie nie ustawisz koloru; części pieśni są przeliczane przy edycji. Palety kolorów zapisują
-biel/bursztyn/UV na stałe – QLC+ stosuje je sam, bez automatyki.
+biel/bursztyn/UV na stałe – QLC+ stosuje je sam, bez automatyki. Karta **Kolory** zawiera wyraziste kolory sceniczne w kolejności koła barw i cztery odcienie bieli (od światła świecy do zimnej bieli); pod nimi, tylko gdy lampy mają dany kanał, szablony **z dodatkowymi diodami**: W, WW, KW (czysta biała dioda, ciepła, zimna), A (dioda bursztynowa) oraz UV lub UV+B (pełne UV z ciemnym fioletem lub niebieskim).
 
 ### Edycja własnych layoutów
 

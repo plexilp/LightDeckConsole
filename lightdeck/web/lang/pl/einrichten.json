@@ -590,5 +590,22 @@
  "Lampen mit Weiß- oder Amber-Kanal nutzen diese LEDs, wenn du eine Farbe wählst (z. B. Warmweiß, Gold). UV nur von Hand. Gilt fürs ganze Projekt; vorhandene Szenen bleiben, bis du die Farbe neu setzt.": "Lampy z kanałem białym lub bursztynowym używają tych diod, gdy wybierasz kolor (np. ciepła biel, złoty). UV tylko ręcznie. Dotyczy całego projektu; istniejące sceny pozostają bez zmian, dopóki ponownie nie ustawisz koloru.",
  "Von Hand gestellt.": "Ustawione ręcznie.",
  "Weiß und Amber automatisch mitmischen": "Automatycznie domieszaj biel i bursztyn",
- "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck automatycznie domiesza biel i bursztyn z koloru – przesunięcie suwaka ustawia je ręcznie."
+ "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck automatycznie domiesza biel i bursztyn z koloru – przesunięcie suwaka ustawia je ręcznie.",
+ "Amber (LED)": "Bursztyn (LED)",
+ "Bernstein": "Bursztynowy",
+ "Gelbgrün": "Żółtozielony",
+ "Gold": "Złoty",
+ "Himmelblau": "Błękitny",
+ "Kaltweiß (LED)": "Zimna biel (LED)",
+ "Kerzenlicht": "Światło świecy",
+ "Kongoblau": "Błękit kongo",
+ "Lila": "Fioletowy",
+ "Mit den Zusatz-LEDs der Lampen": "Z dodatkowymi diodami lamp",
+ "Neutralweiß": "Neutralna biel",
+ "Orangerot": "Czerwonopomarańczowy",
+ "Pink": "Różowy",
+ "Türkis": "Turkusowy",
+ "UV + Blau": "UV + niebieski",
+ "Warmweiß (LED)": "Ciepła biel (LED)",
+ "Weiß (LED)": "Biel (LED)"
 }

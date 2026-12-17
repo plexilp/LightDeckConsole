@@ -590,5 +590,22 @@
  "Lampen mit Weiß- oder Amber-Kanal nutzen diese LEDs, wenn du eine Farbe wählst (z. B. Warmweiß, Gold). UV nur von Hand. Gilt fürs ganze Projekt; vorhandene Szenen bleiben, bis du die Farbe neu setzt.": "Les projecteurs avec un canal blanc ou ambre utilisent ces LED quand tu choisis une couleur (p. ex. blanc chaud, or). UV uniquement à la main. S’applique à tout le projet ; les scènes existantes restent inchangées jusqu’à ce que tu redéfinisses la couleur.",
  "Von Hand gestellt.": "Réglé à la main.",
  "Weiß und Amber automatisch mitmischen": "Mélanger automatiquement le blanc et l’ambre",
- "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck ajoute automatiquement le blanc et l’ambre à partir de la couleur – déplacer un curseur les règle à la main."
+ "Weiß und Amber mischt LightDeck aus der Farbe automatisch dazu – Regler ziehen stellt sie von Hand.": "LightDeck ajoute automatiquement le blanc et l’ambre à partir de la couleur – déplacer un curseur les règle à la main.",
+ "Amber (LED)": "Ambre (LED)",
+ "Bernstein": "Ambre",
+ "Gelbgrün": "Jaune-vert",
+ "Gold": "Or",
+ "Himmelblau": "Bleu ciel",
+ "Kaltweiß (LED)": "Blanc froid (LED)",
+ "Kerzenlicht": "Lumière de bougie",
+ "Kongoblau": "Bleu congo",
+ "Lila": "Pourpre",
+ "Mit den Zusatz-LEDs der Lampen": "Avec les LED supplémentaires des projecteurs",
+ "Neutralweiß": "Blanc neutre",
+ "Orangerot": "Rouge orangé",
+ "Pink": "Rose",
+ "Türkis": "Turquoise",
+ "UV + Blau": "UV + bleu",
+ "Warmweiß (LED)": "Blanc chaud (LED)",
+ "Weiß (LED)": "Blanc (LED)"
 }

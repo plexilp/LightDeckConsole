@@ -38,8 +38,13 @@ export function manualExtra(input) {
   for (const k of keys) if (ex[k] !== undefined) out[k] = ex[k];
   return Object.keys(out).length ? out : null;
 }
-/** Weiß/Amber/UV (Werte und Hand-Markierung) von einem Farbfeld auf ein anderes übertragen */
-export function copyExtra(from, to) {
-  if (!from?.dataset.extraMan || !to) return;
-  to.dataset.extra = from.dataset.extra || ''; to.dataset.extraMan = from.dataset.extraMan;
+/** Rot/Grün/Blau, die eine Lampe zu einem Farbfeld leuchten soll: bei einer Vorlage mit Zusatz-LEDs (Farbauswahl, z. B. „UV“,
+ * „Weiß (LED)“) der Rest in data-extra-rgb, sonst die Farbe selbst */
+export const rgbFor = (input) => input?.dataset?.extraRgb || input?.value || '#ffffff';
+/** Weiß/Amber/UV (Werte, Hand-Markierung, Vorlage mit Zusatz-LEDs) von einem Farbfeld auf ein anderes übertragen bzw. dort löschen */
+export function syncExtra(from, to) {
+  if (!to) return;
+  if (from?.dataset.extraMan) { to.dataset.extra = from.dataset.extra || ''; to.dataset.extraMan = from.dataset.extraMan; }
+  else delete to.dataset.extraMan;
+  for (const k of ['extraRgb', 'special']) { if (from?.dataset[k]) to.dataset[k] = from.dataset[k]; else delete to.dataset[k]; }
 }

@@ -1068,7 +1068,7 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   // große Farbauswahl: Farbpunkt antippen → Auswahl, Farbe wählen
   await clickNow(`#scEdit .scgcard[data-grp="${big.id}"] .grpcolor`);
   await page.waitForSelector('.colorpop:not([hidden]) .cpgrid.big .cpsw', { timeout: T(3000) });
-  assert.ok(await page.$$eval('.colorpop .cpgrid.big .cpsw', (l) => l.length) >= 60, 'große Palette');
+  assert.ok(await page.$$eval('.colorpop .cpgrid.big .cpsw[data-c]', (l) => l.length) >= 20, 'Bühnenfarben');
   const pick = await page.$eval('.colorpop .cpgrid.big .cpsw:nth-child(5)', (b) => b.dataset.c);
   await clickNow('.colorpop .cpgrid.big .cpsw:nth-child(5)');
   assert.strictEqual(await page.$eval(`.scgcard[data-grp="${big.id}"] .grpcolor`, (e) => e.value), pick);
@@ -1119,19 +1119,30 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
 await step('Farbe: Weiß und Amber automatisch – Warmweiß auf RGBW-Lampen setzt Weiß, Regler zeigen „automatisch“, Hand-Wert bleibt, Option aus = nur RGB', async () => {
   await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'colorMix', value: null }));
   // Gruppe, deren Lampen alle Rot und Weiß haben (Arc Pro II: Dimmer, RGB, Weiß, Amber, UV)
-  const g = await page.evaluate(async () => {
+  const gs = await page.evaluate(async () => {
     const ok = new Set(window.ldc.st.show.fixtures.filter((f) => ['red', 'white'].every((r) => f.channels.some((c) => c.role === r))).map((f) => f.qlcId));
-    return (await window.ldc.api.call('group.list')).filter((x) => x.fixtures.length && x.fixtures.every((id) => ok.has(id))).sort((a, b) => a.fixtures.length - b.fixtures.length)[0];
+    return (await window.ldc.api.call('group.list')).filter((x) => x.fixtures.length && x.fixtures.every((id) => ok.has(id))).sort((a, b) => a.fixtures.length - b.fixtures.length);
   });
-  assert.ok(g, 'Gruppe mit Weiß-Lampen');
-  const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'WA-Test' }));
+  assert.ok(gs.length, 'Gruppe mit Weiß-Lampen');
+  // Szene mit der Gruppe über die API anlegen (alle Kanäle 0, Gruppen-Karte), dann im Editor öffnen
+  const g = gs[0];
+  const sc = await page.evaluate(async (gr) => {
+    const s = await window.ldc.api.call('scene.create', { name: 'WA-Test' });
+    const fl = await window.ldc.api.call('fixture.list');
+    const values = fl.filter((f) => gr.fixtures.includes(f.id)).flatMap((f) => Array.from({ length: f.channels }, (_, ch) => ({ fixture: f.id, channel: ch, value: 0 })));
+    await window.ldc.api.call('scene.values.set', { id: s.id, values, groups: [gr.id] });
+    return s;
+  }, g);
   await page.click('#areas button[data-area="setup"]');
   await subnav('scenes');
-  await page.waitForFunction((n) => [...document.querySelectorAll('#scList button')].some((b) => b.textContent.startsWith(n)), { timeout: T(8000) }, 'WA-Test');
-  await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
-  await page.waitForFunction(() => document.querySelector('#scName')?.value === 'WA-Test', { timeout: T(5000) });
-  await addToScene({ group: g.id });
   const gsel = `#scEdit .scgcard[data-grp="${g.id}"] .grpcolor`;
+  for (let k = 0; ; k++) {   // Editor kann kurz noch eine andere Szene neu zeichnen (vorige Schritte): öffnen, bis WA-Test mit der Gruppe steht
+    await page.waitForFunction((i) => document.querySelector(`#scList button[data-id="${i}"]`), { timeout: T(8000) }, sc.id);
+    await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
+    const ok = await page.waitForFunction((sel) => document.querySelector('#scName')?.value === 'WA-Test' && document.querySelector(sel), { timeout: T(3000) }, gsel).then(() => true, () => false);
+    if (ok) { await sleep(T(300)); if (await page.evaluate((sel) => document.querySelector('#scName')?.value === 'WA-Test' && !!document.querySelector(sel), gsel)) break; }
+    if (k >= 5) assert.fail('Szene WA-Test mit Gruppe im Editor');
+  }
   await page.waitForSelector(gsel, { timeout: T(5000) });
   /** Wert einer Kanalart der ersten Lampe der Gruppe in der Szene (Server) */
   const roleVal = (role) => page.evaluate(async (i, q, r) => {
@@ -1174,6 +1185,26 @@ await step('Farbe: Weiß und Amber automatisch – Warmweiß auf RGBW-Lampen set
   await clickNow('.colorpop [data-reauto]');
   await waitRole('white', (v) => v === 255, '↺ automatisch');
   await page.keyboard.press('Escape');
+  // Vorlagen mit Zusatz-LEDs: nur, was die Lampen haben (UV nicht bei RGBW), „UV“ setzt den UV-Kanal
+  const specialsShown = async () => {
+    await clickNow(gsel);
+    await page.waitForSelector('.colorpop:not([hidden]) [data-tab="farben"]', { timeout: T(3000) });
+    await clickNow('.colorpop [data-tab="farben"]');
+    await page.waitForSelector('.colorpop .cpgrid.big .cpsw[data-c]', { timeout: T(3000) });
+    return page.$$eval('.colorpop [data-special]', (l) => l.map((b) => b.dataset.special));
+  };
+  const chOrig = await page.$eval(gsel, (e) => e.dataset.chans);
+  await page.$eval(gsel, (e) => { e.dataset.chans = 'r,g,b,w'; });
+  assert.deepStrictEqual(await specialsShown(), ['w', 'ww', 'cw'], 'RGBW: Weiß-Vorlagen, kein UV/Amber');
+  await page.keyboard.press('Escape');
+  await page.$eval(gsel, (e, c) => { e.dataset.chans = c; }, chOrig);
+  const sp = await specialsShown();
+  assert.ok(sp.includes('uv') && sp.includes('a'), 'RGBWA+UV: ' + sp);
+  await clickNow('.colorpop [data-special="uv"]');
+  await waitRole('uv', (v) => v === 255, 'Vorlage UV');
+  assert.deepStrictEqual([await roleVal('white'), await roleVal('red'), await roleVal('blue')], [0, 32, 64], 'UV: dazu ein dunkles Violett aus RGB');
+  await pickWarm();
+  await waitRole('uv', (v) => v === 0, 'andere Farbe nimmt UV zurück');
   // Option aus (Einrichten › DMX & Eingänge) → wie früher nur RGB
   await subnav('io');
   await page.waitForFunction(() => { const c = document.querySelector('#colorMixAuto'); return c && c.checked && !c.disabled; }, { timeout: T(5000) });
