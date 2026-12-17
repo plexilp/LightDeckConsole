@@ -401,8 +401,8 @@ de gasttoegang uitschakelen. Je eigen wachtwoord wijzig je onder ☰ → **Eigen
 
 Een AI-programma zoals **Claude Code** kan je project lezen en je adviseren bij het voorbereiden: welke groepen en paletten er
 zijn, wat een scène toont (kleuren en helderheid per groep), hoe een lied is opgebouwd, wat er nu brandt. Het volgt de regels van
-LightDeck (groepen in plaats van losse lampen, bestaande dingen hergebruiken, liederen = basis + wijzigingen). In deze fase
-**leest** de AI alleen – wijzigen kan nog niet.
+LightDeck (groepen in plaats van losse lampen, bestaande dingen hergebruiken, liederen = basis + wijzigingen). Met de rol
+**“voorbereiden”** maakt hij op verzoek ook zelf dingen aan (zie hieronder).
 
 **Instellen (Admin):** ☰ › **Toegang & PIN’s …** › onderdeel **🤖 AI-assistent (MCP)**:
 1. Zet **AI-toegang toestaan** aan (standaard uit – dan bestaat de interface helemaal niet).
@@ -415,7 +415,18 @@ LightDeck (groepen in plaats van losse lampen, bestaande dingen hergebruiken, li
 **Veiligheid:** alleen in je eigen netwerk gebruiken (bijv. thuis). Behandel de sleutel als een wachtwoord, deel hem niet en plak
 hem niet in projecten of chats – hij wordt nooit met het project opgeslagen of geëxporteerd. **Sleutel intrekken** sluit alle
 verbonden programma’s meteen uit; uitzetten verbergt de interface. Elke toegang staat in ☰ › „Logboek & herstart”. Te veel
-verkeerde sleutels blokkeren het adres een minuut. De rol „voorbereiden” is voor de volgende fase (scènes en liederen aanmaken).
+verkeerde sleutels blokkeren het adres een minuut. De rol „voorbereiden” laat de AI dingen aanmaken (zie hieronder) – nooit toegang, netwerk, updates, projecten openen of lampen patchen.
+
+**Laten voorbereiden (rol “voorbereiden”):** De AI maakt scènes (waarden per groep), liederen (basis + delen, precies zoals
+Inrichten › Liederen), RGB-patronen en bewegingen, draaiboeken, dienstplannen (zoals de planner), groepen en paletten aan. Dat geldt
+meteen – zo beveiligd:
+- Vóór de **eerste wijziging** van een AI-sessie maakt LightDeck een back-up van het project (“🤖 vóór AI-wijziging”).
+- Alles wat is aangemaakt draagt een **🤖** (in lijsten en keuzevelden). **“✓ overnemen”** in de scène- of liededitor verwijdert het;
+  het verdwijnt ook als een mens de scène wijzigt.
+- Bij elke AI-wijziging verschijnt bovenaan een melding. ☰ › Toegang & PIN’s › **Wijzigingen door de AI** toont elke wijziging
+  (nieuwste eerst) met **↺ terugdraaien**; **⟲ Sessie terugdraaien** laadt het project uit de back-up (na bevestiging – ook latere
+  wijzigingen van mensen gaan verloren). Terugdraaien verwijdert nooit wat een mens heeft overgenomen of gewijzigd.
+- De AI mag alleen verwijderen wat hij in dezelfde sessie zelf heeft aangemaakt.
 
 ## Veelgestelde vragen
 

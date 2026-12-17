@@ -18,6 +18,7 @@ import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
 import { mountSongView } from './songview.js';
 import { mountSongIndex } from './songindex.js';
+import { mountAiIndex } from './aiindex.js';
 import { mountTouchGuard } from './touchguard.js';
 import { mountHealth } from './health.js';
 import { mountNews } from './news.js';
@@ -1695,6 +1696,7 @@ ctx.addFader = async ({ layout, page, item }) => {
 ctx.lampSelect = mountLampSelect(ctx);
 mountTouchGuard();   // Android: langes Drücken markiert nichts, kein Browser-Menü (Eingaben ausgenommen)
 mountSongIndex(api);   // welche Abläufe/Funktionen Lieder sind (🎵 in Listen)
+mountAiIndex(api);     // was der KI-Assistent angelegt hat (🤖 in Listen, bis „✓ übernehmen“)
 ctx.songView = mountSongView(ctx);   // Lied-Ansicht: Bereich „Ablauf“ und Layout-Element „Lied“
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),

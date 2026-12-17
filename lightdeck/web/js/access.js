@@ -1,7 +1,8 @@
 // LightDeck Console – Zugang: Gastzugang, PIN je Rolle (Admin), eigenes Passwort ändern.
 // Neue Datei für LightDeck Console (Apache-2.0). API: auth.settings.get, auth.guest.set, auth.pin.set, auth.password.set.
 // KI-Assistent (MCP): mcp.settings.get/set, mcp.key.create/revoke – der Schlüssel wird nur einmal angezeigt.
-import { t } from './i18n.js';
+// Änderungen durch die KI (Stufe M2): mcp.changes.get/undo, mcp.session.revert, mcp.marks.accept; Hinweis bei Ereignis mcp.change.
+import { t, tServer, locale } from './i18n.js';
 
 const ROLE = { operator: t('Bediener'), technician: t('Techniker'), admin: t('Admin') };
 
@@ -150,6 +151,53 @@ export function mountAccess(ctx) {
   $('#acMcpCopyCmd').onclick = () => copyText($('#acMcpCmd').value, $('#acMcpCopyCmd'));
   $('#dlgAccess').addEventListener('close', () => { mcpKey = ''; $('#acMcpKeyVal').value = ''; $('#acMcpNew').hidden = true; $('#acMcpCmd').value = mcpCmd(location.host); });
 
+  // ---- Änderungen durch die KI: Protokoll (neueste zuerst, je Sitzung), ↺ je Eintrag, „Sitzung zurücknehmen“, „✓ Alles übernehmen“
+  const fmtShort = (iso) => (iso ? new Date(iso).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
+  async function renderChanges() {
+    let r;
+    try { r = await api.call('mcp.changes.get'); } catch (_) { $('#acMcpLog').hidden = true; return; }
+    $('#acMcpLog').hidden = false;
+    const sessions = new Map((r.sessions || []).map((x) => [x.session, x]));
+    const order = [];
+    for (const e of r.entries) if (!order.includes(e.session)) order.push(e.session);
+    $('#acMcpChanges').innerHTML = order.map((sid) => {
+      const ses = sessions.get(sid) || {};
+      const list = r.entries.filter((e) => e.session === sid);
+      const open = list.some((e) => !e.undone);
+      return `<li class="mcpses"><div class="mcpseshead"><b>🤖 ${esc(ses.client || list[0]?.client || 'KI')}</b>
+          <small class="muted">${t('Sitzung ab {time}', { time: fmtShort(ses.started || list[list.length - 1]?.time) })}${ses.reverted ? ' · ' + t('zurückgenommen') : ''}</small>
+          <span class="grow"></span>${ses.backup && !ses.reverted ? `<button type="button" class="danger" data-mcprevert="${esc(sid)}" ${open ? '' : 'disabled'}>⟲ ${t('Sitzung zurücknehmen')}</button>` : ''}</div>
+        <ul>${list.map((e) => `<li class="mcpentry ${e.undone ? 'undone' : ''}"><span class="mcptime">${esc(fmtShort(e.time))}</span>
+          <span class="mcptext" translate="no">${esc(tServer(e.summary))}${e.note ? `<small class="muted"> · ${esc(tServer(e.note))}</small>` : ''}</span>
+          ${e.undone ? `<small class="muted">${t('zurückgenommen')}</small>` : e.undoable ? `<button type="button" data-mcpundo="${e.id}">↺ ${t('rückgängig')}</button>` : `<small class="muted">${t('nur mit der ganzen Sitzung')}</small>`}</li>`).join('')}</ul></li>`;
+    }).join('') || `<li class="muted small">${t('Noch keine Änderungen durch die KI.')}</li>`;
+  }
+  $('#acMcpReload').onclick = () => renderChanges();
+  $('#acMcpAcceptAll').onclick = async () => {
+    try { await api.call('mcp.marks.accept', { all: true }); banner(t('Alles von der KI Angelegte übernommen (🤖 entfernt).')); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
+  };
+  $('#acMcpChanges').addEventListener('click', async (e) => {
+    const u = e.target.closest('[data-mcpundo]'), rv = e.target.closest('[data-mcprevert]');
+    try {
+      if (u) {
+        u.disabled = true;
+        const r = await api.call('mcp.changes.undo', { id: Number(u.dataset.mcpundo) });
+        banner(t('Zurückgenommen: {text}', { text: tServer(r.summary) }) + (r.note ? ' – ' + tServer(r.note) : '')); setTimeout(() => banner(''), 4000);
+      }
+      if (rv) {
+        if (!confirm(t('Alle Änderungen dieser KI-Sitzung zurücknehmen?\nDas Projekt wird aus der Sicherung von vor der ersten Änderung geladen – auch Änderungen, die Menschen seitdem gemacht haben, gehen dabei verloren.'))) return;
+        await api.call('mcp.session.revert', { session: rv.dataset.mcprevert });
+        banner(t('Sitzung zurückgenommen – das Projekt wird aus der Sicherung geladen …')); setTimeout(() => banner(''), 5000);
+      }
+    } catch (err) { banner(err.message, 'bad'); }
+    renderChanges();
+  });
+  // Hinweis auf allen Geräten, wenn die KI etwas geändert hat; offenes Protokoll nachführen
+  api.on('mcp.change', (d) => {
+    if (d.what !== 'undo' && d.what !== 'revert') banner('🤖 ' + t('Die KI hat etwas geändert: {text}', { text: tServer(d.summary) }), '', 6000);
+    if ($('#dlgAccess').open) renderChanges();
+  });
+
   $('#dlgPassword').addEventListener('close', async () => {
     if ($('#dlgPassword').returnValue !== 'ok') return;
     try {
@@ -163,7 +211,7 @@ export function mountAccess(ctx) {
 
   return {
     openAccess() {
-      $('#acPinOp').value = ''; $('#acPinTech').value = ''; $('#dlgAccess').showModal(); render(); renderMcp();
+      $('#acPinOp').value = ''; $('#acPinTech').value = ''; $('#dlgAccess').showModal(); render(); renderMcp(); renderChanges();
       api.call('system.network').then((n) => { mcpIps = (n.addresses || []).map((a) => a.ip); renderMcp(); }).catch(() => {});
     },
     openPassword() { $('#pwOld').value = ''; $('#pwNew').value = ''; $('#pwError').textContent = ''; $('#dlgPassword').showModal(); },

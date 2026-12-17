@@ -16,7 +16,7 @@ const args = process.argv.slice(2);
 
 function jsFiles() {
   const out = [];
-  for (const d of ['js', 'sim']) for (const f of readdirSync(join(WEB, d))) if (f.endsWith('.js') && f !== 'i18n.js') out.push(join(WEB, d, f));
+  for (const d of ['js', 'js/core', 'sim']) for (const f of readdirSync(join(WEB, d))) if (f.endsWith('.js') && f !== 'i18n.js') out.push(join(WEB, d, f));
   return out;
 }
 /** JS-Zeichenkette ab Position i (', " oder `) lesen; gibt [Text, Ende] oder null (Vorlage mit ${…}) */

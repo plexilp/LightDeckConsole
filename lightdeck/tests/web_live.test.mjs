@@ -4472,6 +4472,56 @@ await step('Kollektion aus einem QLC+-Projekt erscheint als Kachel und startet i
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
 
+await step('KI-Assistent (MCP Stufe 2): Hinweis bei KI-Änderung, 🤖 in Listen, „✓ übernehmen“, Protokoll mit ↺ rückgängig', async () => {
+  const key = await page.evaluate(async () => { await window.ldc.api.call('mcp.settings.set', { enabled: true, role: 'prepare' }); return (await window.ldc.api.call('mcp.key.create')).key; });
+  const mcpCall = async (name, args) => {
+    const r = await fetch(BASE + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key },
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call', params: { name, arguments: args } }) });
+    const j = await r.json();
+    assert.ok(j.result && !j.result.isError, JSON.stringify(j));
+    return JSON.parse(j.result.content[0].text);   // ohne MCP-Protocol-Version (2025-03-26) gibt es kein structuredContent
+  };
+  const sc = await mcpCall('create_scene', { name: 'KI Abend', fixtures: [{ fixture: 'Lampe', color: '#ff8800', intensity: 60 }] });
+  // Hinweis auf allen Geräten
+  await page.waitForFunction(() => /🤖/.test(document.querySelector('#banner').textContent) && /KI Abend/.test(document.querySelector('#banner').textContent), { timeout: T(5000) });
+  const song = await mcpCall('create_song', { title: 'KI Abendlied', base: 'Rot' });
+  // 🤖 in den Auswahlfeldern (fnselect.js) und in der Szenen-Liste
+  await page.waitForFunction(async (id) => { const { fnOptions } = await import('./js/fnselect.js'); const fns = await window.ldc.api.call('function.list'); return /🤖 KI Abend</.test(fnOptions(fns, { selected: id })); },
+    { timeout: T(5000), polling: 300 }, sc.created.id);
+  await clickNow('#areas button[data-area="setup"]');
+  await subnav('scenes');
+  await page.waitForFunction((id) => /🤖/.test(document.querySelector(`#scList button[data-id="${id}"]`)?.textContent || ''), { timeout: T(5000) }, sc.created.id);
+  // Lied: 🤖 in der Liste, im Editor „✓ übernehmen“ → Markierung weg (Lied und seine Funktionen)
+  await subnav('songs');
+  const sid = song.created.song;
+  await page.waitForFunction((x) => /🤖/.test(document.querySelector(`#setupSongs [data-song="${x}"]`)?.textContent || ''), { timeout: T(5000) }, sid);
+  await clickNow(`#setupSongs [data-song="${sid}"]`);
+  await page.waitForSelector('#setupSongs [data-aimark]:not([hidden]) .aiaccept', { timeout: T(5000) });
+  await clickNow('#setupSongs [data-aimark] .aiaccept');
+  await page.waitForFunction((x, c) => window.ldc.api.call('project.extra.get', { key: 'aiCreated' }).then((r) => !r.value?.songs?.[x] && !r.value?.functions?.[String(c)]),
+    { timeout: T(5000), polling: 300 }, sid, song.created.cuelist.id);
+  await page.waitForFunction((x) => !/🤖/.test(document.querySelector(`#setupSongs [data-song="${x}"]`)?.textContent || '🤖'), { timeout: T(5000) }, sid);
+  // Protokoll in ☰ › Zugang & PINs: neueste zuerst, Szene zurücknehmen
+  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
+  await page.waitForSelector('#dlgAccess[open]');
+  await page.waitForFunction(() => document.querySelectorAll('#acMcpChanges .mcpentry').length >= 2, { timeout: T(5000) });
+  const texts = await page.$$eval('#acMcpChanges .mcpentry .mcptext', (l) => l.map((e) => e.textContent));
+  assert.match(texts[0], /KI Abendlied/, 'neueste zuerst: ' + texts.join(' | '));
+  const undoId = await page.evaluate(() => window.ldc.api.call('mcp.changes.get').then((r) => r.entries.find((e) => /KI Abend“/.test(e.summary)).id));
+  await clickNow(`#acMcpChanges [data-mcpundo="${undoId}"]`);
+  await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.id === id)), { timeout: T(5000), polling: 300 }, sc.created.id);
+  await page.waitForFunction(() => document.querySelector('#acMcpChanges .mcpentry.undone'), { timeout: T(5000) });
+  assert.ok(await page.$('#acMcpChanges [data-mcprevert]'), 'Knopf „Sitzung zurücknehmen“');
+  await page.click('#dlgAccess button[value="cancel"]');
+  await page.evaluate(async (x) => {
+    const songs = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value.filter((s) => s.id !== x.sid);
+    await window.ldc.api.call('project.extra.set', { key: 'songs', value: songs });
+    await window.ldc.api.call('function.delete', { id: x.chaser });
+    await window.ldc.api.call('mcp.key.revoke'); await window.ldc.api.call('mcp.settings.set', { enabled: false, role: 'read' });
+  }, { sid, chaser: song.created.cuelist.id });
+  await clickNow('#areas button[data-area="play"]');
+});
+
 await step('Import mit Bibliotheksgerät (andere Schreibweise) und fehlender Definition', async () => {
   const r = await page.evaluate(async () => {
     const { importSimulatorShow } = await import('./js/simimport.js');

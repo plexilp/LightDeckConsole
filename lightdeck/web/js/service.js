@@ -4,60 +4,12 @@
 // Lied-Bibliothek (Einrichten › Lieder, songs.js): ein Lied mit gleichem Titel ersetzt die „Stimmung je Lied“ durch seinen Lied-Ablauf.
 import { t, tn, locale, tServer } from './i18n.js';
 import { fnOptions, byName } from './fnselect.js';
-
-const MOOD_TYPES = ['Scene', 'Chaser', 'Sequence', 'RGBMatrix', 'EFX', 'Collection', 'Show'];
-const normT = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
+import { MOOD_TYPES, normT, suggestMood, parseList, cleanTitle, planHistory, rowTarget, rowSong as coreRowSong,
+  needsSong as coreNeedsSong, newSongsFor, suggestFor, planRecord, planSteps } from './core/plancore.js';   // gemeinsamer Kern (auch im Server, MCP plan_service)
 
 async function extra(api, key, fallback) { try { const r = await api.call('project.extra.get', { key }); return r.value ?? fallback; } catch { return fallback; } }
 
-const words = (s) => normT(s).replace(/[^a-z0-9äöüß ]/g, ' ').split(' ').filter((w) => w.length >= 4);
-/**
- * passende Stimmung zu einem Titel: zuletzt gewählt (gemerkt oder aus früheren Abläufen) → Funktion mit dem Namen im Titel
- * bzw. gemeinsamen Wörtern → Standard (nur bei Liedern). history: [{ title, function }] neueste zuerst.
- */
-export function suggestMood(title, type, moods, fns, def, history = []) {
-  const nt = normT(title);
-  const ok = (id) => fns.some((f) => f.id === id);
-  const exact = moods.find((m) => normT(m.title) === nt && ok(m.function)) || history.find((h) => normT(h.title) === nt && ok(h.function));
-  if (exact) return exact.function;
-  const near = moods.find((m) => normT(m.title).length >= 4 && (nt.includes(normT(m.title)) || normT(m.title).includes(nt)) && ok(m.function));
-  if (near) return near.function;
-  const byName = fns.filter((f) => f.name.length >= 4).find((f) => nt.includes(normT(f.name)) || (type !== 'song' && normT(f.name).includes(nt) && nt.length >= 4));
-  if (byName) return byName.id;
-  // gemeinsame Wörter zwischen Titel und Szenen-Name (z. B. „Großer Gott, wir loben dich“ ↔ „Großer Gott festlich“)
-  const tw = words(title);
-  let best = null, score = 0;
-  for (const f of fns) { const n = words(f.name).filter((w) => tw.includes(w)).length; if (n > score) { score = n; best = f; } }
-  if (best && score >= 1 && tw.length) return best.id;
-  return type === 'song' && def !== '' && def !== undefined ? Number(def) : null;
-}
-
-/** Liedliste aus Text: eine Zeile je Punkt; „Predigt“, „Gebet“ … als Programmpunkt, sonst Lied. Nummern/Spiegelstriche weg. */
-export function parseList(text) {
-  const items = ['predigt', 'gebet', 'lesung', 'begrüßung', 'abkündigung', 'segen', 'kollekte', 'andacht', 'abendmahl', 'taufe', 'anspiel', 'pause', 'moderation', 'vorspiel', 'nachspiel'];
-  /* ausdrücklich: „Lied: …“ bzw. „Punkt: …“ / „Programmpunkt: …“ (auch englisch „Song:“ / „Item:“) vorne an der Zeile */
-  const FORCE = /^(lied|song|punkt|programmpunkt|item)\s*:\s*/i;
-  return String(text).split(/\r?\n/).map((l) => l.replace(/^\s*(?:[-*•]\s*|\d{1,3}[.)]\s+|EG\s*\d+:?\s*)/i, '').trim()).filter(Boolean).slice(0, 80)
-    .map((line) => {
-      const m = line.match(FORCE), title = (m ? line.slice(m[0].length) : line).trim();
-      const type = m ? (/^(lied|song)$/i.test(m[1]) ? 'song' : 'item') : items.some((w) => normT(title).startsWith(w)) ? 'item' : 'song';
-      return { title: title.slice(0, 200), type, note: '' };
-    }).filter((r) => r.title);
-}
-
-/** Liedname aus einem Titel: Nummern vorne weg („1.“, „2)“, „EG 123:“, „Nr. 4 –“, „#5“, Spiegelstriche), Leerraum zusammenfassen */
-export function cleanTitle(title) {
-  let s = String(title || '').replace(/\s+/g, ' ').trim();
-  for (let i = 0; i < 3; i++) {
-    const before = s;
-    s = s.replace(/^[-*•–—]\s+/, '')
-      .replace(/^(?:EG|GL|KAA|FJ|Nr\.?|No\.?|#)\s*\d{1,4}[a-z]?\s*[.):]?\s*(?:[-–—]\s+)?/i, '')
-      .replace(/^\d{1,3}[a-z]?(?:[.)](?!\d)\s*|:(?!\d)\s*|\s+[-–—]\s+)/i, '')
-      .trim();
-    if (s === before) break;
-  }
-  return s || String(title || '').trim();
-}
+export { suggestMood, parseList, cleanTitle };   // aus dem gemeinsamen Kern (js/core/plancore.js, auch im Server)
 
 /**
  * @param {{api, st, $, esc, banner, songs}} ctx  ctx.songs (songs.js): Lieder anlegen, ohne den Planer zu verlassen
@@ -115,22 +67,17 @@ Predigt</pre></details>
      nach den Ordnern der Funktionen. Teil-Szenen der Lieder stehen nicht einzeln da (die gehören zum Lied). */
   const fnOpts = (sel, empty) => fnOptions(fns, { selected: sel, empty, hideSongParts: true, songs: library });
   /** frühere Zuordnungen (neueste zuerst): aus gespeicherten Abläufen */
-  const history = () => [...plans].sort((a, b) => String(b.date).localeCompare(String(a.date)))
-    .flatMap((p) => (p.rows || []).filter((r) => r.mood !== null && r.mood !== undefined).map((r) => ({ title: r.title, function: r.mood, plan: p.name })));
-  /** Lied aus der Bibliothek zum Titel (mit vorhandenem Lied-Ablauf) */
-  const libSong = (title) => { const nt = normT(title); return nt ? library.find((s) => normT(s.title) === nt && fns.some((f) => f.id === s.chaser)) : null; };
+  const history = () => planHistory(plans);
+  /** Zustand für den gemeinsamen Kern (plancore.js) */
+  const pctx = () => ({ library, fns, moods, plans, def: pq('def').value });
   /** Liedname einer Zeile (Ziel in Einrichten › Lieder): selbst eingetragen, sonst der Titel ohne Nummern vorne */
-  const target = (r) => (r.song !== undefined && r.song !== null && String(r.song).trim() ? String(r.song).replace(/\s+/g, ' ').trim() : cleanTitle(r.title));
+  const target = rowTarget;
   /** Lied der Zeile: über den Liednamen, sonst über den Titel (wie bisher) */
-  const rowSong = (r) => (r.type === 'song' ? libSong(target(r)) || libSong(r.title) : null);
+  const rowSong = (r) => coreRowSong(pctx(), r);
   /** Zeile, für die es noch kein Lied gibt (und kein gleichnamiges in der Bibliothek) */
-  const needsSong = (r) => r.type === 'song' && !!r.title.trim() && !!target(r) && !rowSong(r) && !library.some((x) => normT(x.title) === normT(target(r)));
+  const needsSong = (r) => coreNeedsSong(pctx(), r);
   /** neue Lieder je Liedname (gleiche Namen nur einmal), Basis = gewählte Stimmung, wenn sie eine Szene ist */
-  const newSongs = () => {
-    const m = new Map();
-    for (const r of rows) if (needsSong(r)) { const k = normT(target(r)); if (!m.has(k)) m.set(k, { title: target(r), base: fns.some((f) => f.id === r.mood && f.type === 'Scene') ? r.mood : null }); }
-    return [...m.values()];
-  };
+  const newSongs = () => newSongsFor(pctx(), rows);
   /** bis zu drei andere Stimmungen, die dieses Lied schon einmal hatte */
   function pastMoods(title, cur) {
     const nt = normT(title); if (!nt) return [];
@@ -189,11 +136,7 @@ Predigt</pre></details>
     pq('asnew').hidden = !op;
   }
   /* Lied-Abläufe („Lied: …“) nur über den genauen Titel, nicht über ähnliche Wörter (sonst bekäme jedes „… Lied“ irgendein Lied) */
-  const suggest = (it) => {
-    const ls = rowSong(it); if (ls) return ls.chaser;
-    const songCh = new Set(library.map((x) => x.chaser));
-    return suggestMood(it.title, it.type, moods, fns.filter((f) => !songCh.has(f.id)), pq('def').value, history());
-  };
+  const suggest = (it) => suggestFor(pctx(), it);
   function take(items) {
     /* Zeilen, die es schon gibt (gleicher Titel), behalten ihre gewählte Stimmung – Text bearbeiten und neu übernehmen verliert nichts */
     const before = new Map(); for (const r of rows) { const k = normT(r.title) + '|' + r.type; if (r.title.trim() && !before.has(k)) before.set(k, r); }
@@ -368,9 +311,9 @@ Predigt</pre></details>
   async function saveChaser(asNew) {
     const used = rows.filter((r) => r.mood !== null && r.title.trim());
     if (!used.length) { banner(t('Keinem Punkt ist eine Stimmung zugeordnet.'), 'bad'); return; }
-    const fadeS = Math.max(0, Number(pq('fade').value) || 0), fade = fadeS * 1000;
+    const fadeS = Math.max(0, Number(pq('fade').value) || 0);
     const name = pq('name').value.trim() || t('Gottesdienst');
-    const steps = used.map((r) => ({ function: r.mood, note: r.title.trim(), fadeIn: fade, hold: null }));
+    const steps = planSteps(rows, fadeS);
     const op = !asNew && plans.find((p) => p.id === openPlan);
     let c = null;
     if (op && (await api.call('function.list')).some((f) => f.id === op.chaser)) {
@@ -379,15 +322,11 @@ Predigt</pre></details>
       if (c.name !== name) c = { ...c, ...(await api.call('function.rename', { id: op.chaser, name }).catch(() => ({}))), name };
       c.id = op.chaser;
     } else c = await api.call('chaser.create', { name, steps });
-    // Plan merken (wieder öffnen, als Vorlage, Gedächtnis für Vorschläge)
-    const plan = { id: op ? op.id : 'pl' + Date.now().toString(36), name: c.name || name, chaser: c.id, date: new Date().toISOString(), fade: fadeS,
-      text: pq('list').value.slice(0, 20000), rows: rows.filter((r) => r.title.trim()).map((r) => ({ title: r.title.trim(), type: r.type, mood: r.mood, ...(r.type === 'song' ? { song: target(r) } : {}) })) };
-    plans = [...plans.filter((p) => p.id !== plan.id), plan].slice(-200);
+    // Plan merken (wieder öffnen, als Vorlage, Gedächtnis für Vorschläge) und Zuordnung Lied → Stimmung (gemeinsamer Kern)
+    const rec = planRecord({ rows, name, fadeS, text: pq('list').value, plans, moods, chaser: c.id, chaserName: c.name, planId: op ? op.id : null });
+    const plan = rec.plan;
+    plans = rec.plans; moods = rec.moods;
     openPlan = plan.id;
-    // Zuordnung Lied → Stimmung merken (für das nächste Mal und die Kopplung an die Präsentation)
-    const next = moods.filter((m) => !used.some((r) => r.type === 'song' && normT(r.title) === normT(m.title)));
-    for (const r of used) if (r.type === 'song') next.push({ title: r.title.trim(), function: r.mood });
-    moods = next.slice(-500);
     await api.call('project.extra.set', { key: 'songMoods', value: moods });
     await api.call('project.extra.set', { key: 'servicePlans', value: plans });
     renderPlans(); renderSongs();

@@ -1,7 +1,7 @@
 // LightDeck Console – Szenen einrichten: Liste, neue Szene, umbenennen, löschen, Lampen mit Reglern je Kanal, anspielen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
 import { ROLE_LABELS } from '../sim/fixtures.js';
-import { colorValues } from '../sim/functions.js';
+import { colorValues, colorOf as coreColorOf, extraChannelValues, EXT_ROLE } from './core/colorcore.js';
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
@@ -10,8 +10,8 @@ import { t, tn } from './i18n.js';
 import { openCapScenes } from './capscenes.js';
 import { capSelect, capValue, syncCapSelect } from './caps.js';
 import { fnOptions } from './fnselect.js';
+import { isAiFn, onAiIndex, acceptButton, acceptAi } from './aiindex.js';
 
-const hex2 = (v) => Math.max(0, Math.min(255, v | 0)).toString(16).padStart(2, '0');
 
 /**
  * @param {{api, st, $, esc, banner}} ctx
@@ -36,17 +36,8 @@ export function mountScenes(ctx) {
     </div>`;
 
   const simFx = (fx) => st.show.fixtures.find((f) => f.qlcId === fx.id);
-  /** aktuelle Farbe und Helligkeit einer Lampe in der Szene (aus Rot/Grün/Blau bzw. Dimmer) */
-  function colorOf(sf, vals) {
-    const idx = (role) => sf?.channels.findIndex((c) => c.role === role) ?? -1;
-    const v = (role) => { const i = idx(role); return i >= 0 ? (vals.get(i) ?? 0) : null; };
-    const r = v('red'), g = v('green'), b = v('blue'), d = v('dimmer');
-    const rgb = r !== null && g !== null && b !== null ? [r, g, b] : null;
-    const peak = rgb ? Math.max(...rgb, 1) : 255;
-    // Farbe ohne Helligkeit anzeigen (heller Ton), Helligkeit über Dimmer bzw. stärksten Farbkanal
-    return { hex: rgb ? '#' + rgb.map((x) => hex2(Math.round((x / peak) * 255))).join('') : '#ffffff', level: d ?? (rgb ? Math.max(...rgb) : 0),
-      hasColor: !!rgb, hasDimmer: d !== null };
-  }
+  /** aktuelle Farbe und Helligkeit einer Lampe in der Szene (gemeinsamer Kern, js/core/colorcore.js) */
+  const colorOf = (sf, vals) => coreColorOf(sf, vals);
   const chName = (fx, ch) => {
     const sf = simFx(fx);
     const c = sf?.channels?.[ch];
@@ -155,7 +146,6 @@ export function mountScenes(ctx) {
     return out;
   }
   // Farbauswahl: nur die Regler, die die Lampen haben (R/G/B, Weiß, Amber, UV) – data-chans und die aktuellen Werte in data-extra
-  const EXT_ROLE = { w: 'white', a: 'amber', uv: 'uv' };
   function chanAttrs(sfs, valsList) { const i = chanInfo(sfs, valsList); return `data-chans="${i.chans}" data-extra="${i.extra}"`; }
   function chanInfo(sfs, valsList) {
     const roles = new Set(sfs.flatMap((sf) => (sf?.channels || []).map((c) => c.role)));
@@ -171,9 +161,7 @@ export function mountScenes(ctx) {
   function extraValues(sf, input, level) {
     if (input?.dataset.extraMan !== '1') return new Map();
     const ex = Object.fromEntries((input.dataset.extra || '').split(',').filter(Boolean).map((x) => x.split(':')));
-    const k = sf.channels.some((c) => c.role === 'dimmer') ? 1 : level / 255, out = new Map();
-    sf.channels.forEach((c, i) => { for (const [key, role] of Object.entries(EXT_ROLE)) if (c.role === role && ex[key] !== undefined) out.set(i, Math.round(Number(ex[key]) * k)); });
-    return out;
+    return extraChannelValues(sf, ex, level);   // gemeinsamer Kern (auch im Server)
   }
   /** Lampe weicht von der Gruppe ab (Farbe oder Helligkeit, mit etwas Toleranz) */
   function differs(col, grp) {
@@ -510,7 +498,7 @@ export function mountScenes(ctx) {
     const groups = byFolder(shown, (x) => x.path || '');
     for (const f of newFolders) if (!groups.some(([k]) => k === f)) groups.push([f, []]);
     if (newFolders.size || groups.some(([k]) => k)) { if (!groups.some(([k]) => k === '')) groups.unshift(['', []]); }
-    const item = (sc) => `<li data-f="${esc(sc.path || '')}"><button data-id="${sc.id}" class="${current?.id === sc.id ? 'on' : ''}">${esc(sc.name)}${isOn(sc.id) ? ` <small>· ${t('an')}</small>` : ''}</button></li>`;
+    const item = (sc) => `<li data-f="${esc(sc.path || '')}"><button data-id="${sc.id}" class="${current?.id === sc.id ? 'on' : ''}">${isAiFn(sc.id) ? '🤖 ' : ''}${esc(sc.name)}${isOn(sc.id) ? ` <small>· ${t('an')}</small>` : ''}</button></li>`;
     const withHeads = groups.length > 1 || (groups[0] && groups[0][0]);
     $('#scList').innerHTML = groups.map(([k, list]) => (withHeads ? `<li class="scfolder" data-folder="${esc(k)}"><span>${k ? '📁 ' + esc(k) : t('Ohne Ordner')}</span>
         <small class="muted">${list.length}</small>${k ? `<button type="button" data-fren="${esc(k)}" title="${t('Ordner umbenennen')}" aria-label="${t('Ordner umbenennen')}">✎</button>` : ''}</li>` : '')
@@ -630,6 +618,7 @@ export function mountScenes(ctx) {
         <label class="blindsw" title="${t('Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“')}"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 ${t('Blind')}</label>
         <label class="blindsw" title="${t('Raumbild zeigt die Szene, wie sie aussehen wird – im Raum ändert sich dadurch nichts (im Blind-Modus immer an)')}"><input type="checkbox" id="scPrev" ${previewOn ? 'checked' : ''}> 👁 ${t('Vorschau im Raumbild')}</label></div>
       <div id="scBlindBar" class="blindbar" hidden></div>
+      <div class="row aimarkrow" id="scAi" hidden></div>
       <div class="row times"><label>${t('Einblenden')} <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>${t('Ausblenden')} <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
       <div class="scpreview" id="scPreview" aria-label="${t('Vorschau der Szene')}"></div>
@@ -637,8 +626,20 @@ export function mountScenes(ctx) {
         <button type="button" id="scRoomPick" class="${roomPick ? 'on' : ''}" aria-pressed="${roomPick}" title="${t('Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben')}">👆 ${t('Im Raum auswählen')}</button>
         ${byFx.size ? palSelect('id="scPalAll"', t('Palette auf alle Lampen')) : ''}</div>
       ${lampsHtml(byFx) || `<p class="muted">${t('Diese Szene hat noch keine Lampen – „＋ Lampen / Gruppen …“.')}</p>`}`;
-    updateBlindBar(); renderPreview(); renderSources(); updatePreview(); syncRoomPick();
+    updateBlindBar(); renderPreview(); renderSources(); updatePreview(); syncRoomPick(); renderAiMark();
   }
+  /** „🤖 von KI ✓ übernehmen“ über dem Editor, solange die Szene die Markierung trägt */
+  function renderAiMark() {
+    const el = $('#scAi'); if (!el) return;
+    const on = !!current && isAiFn(current.id);
+    el.hidden = !on;
+    el.innerHTML = on ? acceptButton(`data-aiaccept="${current.id}"`) + `<span class="muted small">${t('Die KI hat diese Szene angelegt. Prüfen und übernehmen – oder einfach ändern.')}</span>` : '';
+  }
+  onAiIndex(() => { if (!box.hidden) { renderSceneList(); renderAiMark(); } });
+  box.addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-aiaccept]'); if (!b) return;
+    try { await acceptAi(api, { functions: [Number(b.dataset.aiaccept)] }); } catch (err) { banner(err.message, 'bad'); }
+  });
 
   // „Blind“: Änderungen nur vormerken (je Szene), im Raum ändert sich nichts – erst „Übernehmen“ schickt sie an QLC+
   let blind = localStorage.getItem('ldc.blind') === '1';

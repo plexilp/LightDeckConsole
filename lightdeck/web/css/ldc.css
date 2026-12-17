@@ -1953,3 +1953,19 @@ dialog label.sgitem { display: flex; flex-direction: row; align-items: center; g
 .acmcp .mcpcmd { width: 100%; box-sizing: border-box; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
   padding: 8px; font: 12px/1.4 ui-monospace, monospace; resize: vertical; margin-bottom: 8px; word-break: break-all; }
 .acmcp input[readonly] { font-family: ui-monospace, monospace; min-width: 0; }
+/* LightDeck Console: Änderungen durch die KI (Protokoll, Rückgängig) und Markierung „🤖 von KI“ */
+.mcplog { border-top: 1px solid var(--line); margin-top: 10px; padding-top: 4px; }
+.mcplog h4 { margin: 6px 0; }
+.mcpchanges { list-style: none; margin: 6px 0 0; padding: 0; max-height: 50vh; overflow: auto; }
+.mcpchanges > li.mcpses { border: 1px solid var(--line); border-radius: 10px; padding: 6px 8px; margin-bottom: 8px; }
+.mcpseshead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.mcpseshead button { min-height: 36px; }
+.mcpses ul { list-style: none; margin: 4px 0 0; padding: 0; }
+.mcpentry { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; padding: 4px 0; border-top: 1px solid var(--line); min-width: 0; }
+.mcpentry .mcptime { color: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.mcpentry .mcptext { flex: 1 1 160px; min-width: 0; overflow-wrap: anywhere; }
+.mcpentry button { min-height: 36px; margin-left: auto; }
+.mcpentry.undone .mcptext { text-decoration: line-through; color: var(--muted); }
+.aimarkrow { align-items: center; flex-wrap: wrap; gap: 6px; }
+.aimark { display: inline-block; padding: 2px 8px; border-radius: 999px; background: #3a2f6b; color: #e8e2ff; font-size: 12px; }
+.aiaccept { min-height: 36px; }

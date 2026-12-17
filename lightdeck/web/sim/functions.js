@@ -9,6 +9,7 @@
 
 import { xmlEscape } from './qlcexport.js';
 import { t } from '../js/i18n.js';
+import { colorValues } from '../js/core/colorcore.js';
 
 export const DIRECTIONS = { Forward: t('vorwärts'), Backward: t('rückwärts') };
 export const RUN_ORDERS = { Loop: t('Schleife'), SingleShot: t('einmal'), PingPong: t('Ping-Pong'), Random: t('zufällig') };
@@ -354,44 +355,8 @@ function efxXml(e, fixById) {
 }
 
 // ===================================================================== Generator: Lauflicht / Farbwechsel
-/** Kanalwerte für eine Farbe (nur Helligkeits- und Farbkanäle, Rest null = nicht Teil der Szene) */
-export function colorValues(f, hex, level = 255) {
-  const n = parseInt(String(hex).replace('#', ''), 16) || 0;
-  const rgb = [(n >> 16) & 255, (n >> 8) & 255, n & 255];
-  const hasRgb = f.channels.some((c) => ['red', 'green', 'blue'].includes(c.role));
-  const white = Math.min(...rgb);
-  const hasDimmer = f.channels.some((c) => c.role === 'dimmer');
-  const k = level / 255;
-  let wheelVal = null;
-  const macroWheel = f.colorWheel?.some((s) => s.macro || s.keep);
-  if (f.colorWheel && macroWheel && hasRgb) {
-    // LED-Lampe mit Farbmakro: Farbe über die Farbkanäle mischen, Makro aus („Nothing“)
-    const keep = f.colorWheel.find((s) => s.keep);
-    wheelVal = keep ? keep.min : 0;
-  } else if (f.colorWheel && f.channels.some((c) => c.role === 'colorWheel')) {
-    let best = Infinity;
-    for (const slot of f.colorWheel) {
-      const m = parseInt(String(slot.color).replace('#', ''), 16) || 0;
-      const d = Math.abs(((m >> 16) & 255) - rgb[0]) + Math.abs(((m >> 8) & 255) - rgb[1]) + Math.abs((m & 255) - rgb[2]);
-      if (d < best) { best = d; wheelVal = Math.round((slot.min + slot.max) / 2); }
-    }
-  }
-  return f.channels.map((c) => {
-    switch (c.role) {
-      case 'dimmer': return level;
-      case 'red': return Math.round(rgb[0] * (hasDimmer ? 1 : k));
-      case 'green': return Math.round(rgb[1] * (hasDimmer ? 1 : k));
-      case 'blue': return Math.round(rgb[2] * (hasDimmer ? 1 : k));
-      case 'white': return hasRgb ? (white > 240 ? Math.round(255 * (hasDimmer ? 1 : k)) : 0) : level;
-      case 'amber': case 'uv': case 'lime': return 0;
-      case 'cyan': return 255 - rgb[0]; case 'magenta': return 255 - rgb[1]; case 'yellow': return 255 - rgb[2];
-      case 'strobe': return 0;
-      case 'colorWheel': return wheelVal;
-      case 'cct': return Math.round(255 * Math.max(0, Math.min(1, (rgb[2] - rgb[0]) / 255 * 0.5 + 0.5))); // warm (0) … kalt (255)
-      default: return null;
-    }
-  });
-}
+/** Kanalwerte für eine Farbe – gemeinsamer Kern (js/core/colorcore.js, auch im Server) */
+export { colorValues };
 
 export const GENERATORS = {
   chase: t('Lauflicht (ein Gerät nach dem anderen)'),

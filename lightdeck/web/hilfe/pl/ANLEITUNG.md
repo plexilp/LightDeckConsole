@@ -403,7 +403,7 @@ wyłączyć dostęp dla gości. Własne hasło zmienisz w ☰ → **Zmień włas
 
 Program AI, taki jak **Claude Code**, może czytać Twój projekt i doradzać przy przygotowaniach: jakie są grupy i palety, co
 pokazuje scena (kolory i jasność na grupę), jak zbudowana jest pieśń, co teraz świeci. Stosuje zasady LightDeck (grupy zamiast
-pojedynczych lamp, ponowne użycie tego, co istnieje, pieśni = baza + zmiany). Na tym etapie AI tylko **czyta** – niczego jeszcze nie zmienia.
+pojedynczych lamp, ponowne użycie tego, co istnieje, pieśni = baza + zmiany). Z rolą **„przygotowywać”** na życzenie także sama tworzy (zob. niżej).
 
 **Konfiguracja (Admin):** ☰ › **Dostęp i PIN-y …** › sekcja **🤖 Asystent AI (MCP)**:
 1. Włącz **Zezwól na dostęp AI** (domyślnie wyłączone – wtedy interfejs w ogóle nie istnieje).
@@ -416,7 +416,18 @@ pojedynczych lamp, ponowne użycie tego, co istnieje, pieśni = baza + zmiany). 
 **Bezpieczeństwo:** używaj tylko we własnej sieci (np. w domu). Traktuj klucz jak hasło, nie udostępniaj go i nie wklejaj do
 projektów ani czatów – nigdy nie jest zapisywany ani eksportowany z projektem. **Unieważnij klucz** natychmiast blokuje wszystkie
 połączone programy; wyłączenie ukrywa interfejs. Każdy dostęp widać w ☰ › „Dziennik i restart”. Zbyt wiele błędnych kluczy blokuje
-adres na minutę. Rola „przygotowywać” jest przewidziana na kolejny etap (tworzenie scen i pieśni).
+adres na minutę. Rola „przygotowywać” pozwala AI tworzyć (zob. niżej) – nigdy dostępów, sieci, aktualizacji, otwierania projektów ani patchowania lamp.
+
+**Przygotowanie przez AI (rola „przygotowywać”):** AI tworzy sceny (wartości dla grup), pieśni (baza + części, dokładnie jak
+Konfiguracja › Pieśni), wzory RGB i ruchy, przebiegi, plany nabożeństw (jak planer), grupy i palety. Zmiany obowiązują od razu –
+zabezpieczone tak:
+- Przed **pierwszą zmianą** sesji AI LightDeck zapisuje kopię zapasową projektu („🤖 przed zmianą AI”).
+- Wszystko, co utworzono, ma znak **🤖** (na listach i w polach wyboru). **„✓ przyjmij”** w edytorze sceny lub pieśni go usuwa;
+  znika też, gdy człowiek zmieni scenę.
+- Przy każdej zmianie AI u góry pojawia się komunikat. ☰ › Dostęp i PIN-y › **Zmiany wprowadzone przez AI** pokazuje każdą zmianę
+  (najnowsze najpierw) z **↺ cofnij**; **⟲ Cofnij sesję** wczytuje projekt z kopii (po potwierdzeniu – późniejsze zmiany ludzi też
+  przepadną). Cofanie nigdy nie usuwa tego, co człowiek przyjął lub zmienił.
+- AI może usuwać tylko to, co sama utworzyła w tej samej sesji.
 
 ## Częste pytania
 

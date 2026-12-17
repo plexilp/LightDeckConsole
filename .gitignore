@@ -40,6 +40,8 @@ hotplugmonitor/test/test
 qmlui/qlcplus5
 *.qm
 core
+# LightDeck Console: gemeinsamer JS-Kern der Weboberfläche (kein Speicherabbild)
+!lightdeck/web/js/core/
 
 # coverage
 coverage/

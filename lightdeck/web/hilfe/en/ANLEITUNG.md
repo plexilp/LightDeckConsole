@@ -406,7 +406,7 @@ switched off there. You change your own password under ☰ → **Change own pass
 
 An AI program such as **Claude Code** can read your project and advise you while preparing: which groups and palettes exist,
 what a scene shows (colours and intensity per group), how a song is built, what is lit right now. It follows the LightDeck rules
-(groups instead of single fixtures, reuse what exists, songs = base + changes). At this stage the AI only **reads** – it cannot change anything yet.
+(groups instead of single fixtures, reuse what exists, songs = base + changes). With the role **“prepare”** it can also create things on request (see below).
 
 **Setup (Admin):** ☰ › **Access & PINs …** › section **🤖 AI assistant (MCP)**:
 1. Switch on **Allow AI access** (default: off – then the interface does not exist at all).
@@ -419,7 +419,17 @@ what a scene shows (colours and intensity per group), how a song is built, what 
 **Safety:** Only use it in your own network (e.g. at home). Treat the key like a password, do not share it and do not paste it
 into projects or chats – it is never saved or exported with the project. **Revoke key** locks out all connected programs at once;
 switching off hides the interface. Every access is listed in ☰ › “Log & restart”. Too many wrong keys block the address for one
-minute. The role “prepare” is for the next stage (creating scenes and songs).
+minute. The role “prepare” lets the AI create things (see below) – never access, network, updates, opening projects or patching fixtures.
+
+**Let it prepare (role “prepare”):** The AI creates scenes (values per group), songs (base + parts, exactly like Setup › Songs),
+RGB patterns and movements, cue lists, service plans (like the planner), groups and palettes. Changes apply immediately – secured like this:
+- Before the **first change** of an AI session LightDeck backs up the project (☰ › Projects › Backups, “🤖 before AI change”).
+- Everything created carries a **🤖** (in lists and selection fields). **“✓ accept”** in the scene or song editor removes it;
+  it also disappears when a person changes the scene.
+- Every AI change shows a notice at the top. ☰ › Access & PINs › **Changes by the AI** lists every change (newest first) with
+  **↺ undo**; **⟲ Undo session** loads the project from the backup (after asking – later changes by people are lost as well).
+  Undo never deletes what a person accepted or changed.
+- The AI may only delete what it created itself in the same session.
 
 ## Frequently asked questions
 

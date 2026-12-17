@@ -405,7 +405,7 @@ desactivar el acceso de invitado. La contraseña propia se cambia en ☰ → **C
 
 Un programa de IA como **Claude Code** puede leer tu proyecto y aconsejarte al preparar: qué grupos y paletas hay, qué muestra
 una escena (colores e intensidad por grupo), cómo está montada una canción, qué está encendido ahora. Sigue las reglas de LightDeck
-(grupos en lugar de focos sueltos, reutilizar lo que existe, canciones = base + cambios). En esta fase la IA solo **lee**: todavía no puede cambiar nada.
+(grupos en lugar de focos sueltos, reutilizar lo que existe, canciones = base + cambios). Con el rol **«preparar»** también crea cosas cuando se le pide (ver abajo).
 
 **Configurar (Admin):** ☰ › **Acceso y PIN …** › sección **🤖 Asistente de IA (MCP)**:
 1. Activa **Permitir acceso de IA** (por defecto desactivado: entonces la interfaz no existe).
@@ -418,7 +418,18 @@ una escena (colores e intensidad por grupo), cómo está montada una canción, q
 **Seguridad:** úsalo solo en tu propia red (p. ej. en casa). Trata la clave como una contraseña, no la compartas ni la pegues en
 proyectos o chats: nunca se guarda ni se exporta con el proyecto. **Revocar clave** bloquea al instante todos los programas
 conectados; al desactivarlo la interfaz desaparece. Cada acceso aparece en ☰ › «Registro y reinicio». Demasiadas claves erróneas
-bloquean la dirección durante un minuto. El rol «preparar» es para la siguiente fase (crear escenas y canciones).
+bloquean la dirección durante un minuto. El rol «preparar» permite a la IA crear (ver abajo), nunca accesos, red, actualizaciones, abrir proyectos ni patchear focos.
+
+**Dejar que prepare (rol «preparar»):** La IA crea escenas (valores por grupo), canciones (base + partes, igual que
+Configurar › Canciones), patrones RGB y movimientos, secuencias, planes de culto (como el planificador), grupos y paletas. Los cambios
+se aplican al momento, con estas garantías:
+- Antes del **primer cambio** de una sesión de IA, LightDeck hace una copia de seguridad del proyecto («🤖 antes de cambio de IA»).
+- Todo lo creado lleva un **🤖** (en listas y campos de selección). **«✓ aceptar»** en el editor de escena o canción lo quita;
+  también desaparece cuando una persona modifica la escena.
+- Cada cambio de la IA muestra un aviso arriba. ☰ › Acceso y PIN › **Cambios de la IA** lista cada cambio (el más reciente primero)
+  con **↺ deshacer**; **⟲ Deshacer sesión** carga el proyecto desde la copia (tras confirmar; también se pierden los cambios
+  posteriores de personas). Deshacer nunca borra lo que una persona aceptó o modificó.
+- La IA solo puede borrar lo que creó ella misma en la misma sesión.
 
 ## Preguntas frecuentes
 

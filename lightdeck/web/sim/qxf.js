@@ -1,6 +1,7 @@
 // Import von QLC+-Gerätedefinitionen (.qxf) – so passen Kanalbelegung und Modus exakt zu dem, was in QLC+ gepatcht ist.
 
 import { t } from '../js/i18n.js';
+import { wheelFromCaps } from '../js/core/colorcore.js';   // Farbrad aus den Fähigkeiten (gemeinsam mit dem Server)
 
 const PRESET_ROLE = {
   IntensityMasterDimmer: 'dimmer', IntensityDimmer: 'dimmer',
@@ -17,13 +18,6 @@ const PRESET_ROLE = {
   ColorCTCMixer: 'cct', ColorCTOMixer: 'cct', ColorCTBMixer: 'cct',
 };
 const COLOUR_ROLE = { red: 'red', green: 'green', blue: 'blue', white: 'white', amber: 'amber', uv: 'uv', lime: 'lime', cyan: 'cyan', magenta: 'magenta', yellow: 'yellow', indigo: 'uv' };
-const COLOR_NAMES = {
-  white: '#ffffff', weiss: '#ffffff', weiß: '#ffffff', red: '#ff2020', rot: '#ff2020', orange: '#ff8a00',
-  yellow: '#ffe600', gelb: '#ffe600', green: '#20ff40', grün: '#20ff40', gruen: '#20ff40', blue: '#2040ff', blau: '#2040ff',
-  cyan: '#20e0ff', magenta: '#ff30d0', pink: '#ff60b0', purple: '#9030ff', violet: '#9030ff', lila: '#9030ff',
-  amber: '#ffb000', uv: '#6a20ff', lime: '#a0ff20', ctb: '#cfe0ff', cto: '#ffcf90', 'light blue': '#80c0ff',
-};
-
 const kids = (el, tag) => [...el.children].filter((c) => c.tagName === tag);
 const kid = (el, tag) => kids(el, tag)[0];
 const txt = (el, tag) => kid(el, tag)?.textContent.trim() || '';
@@ -66,26 +60,6 @@ function capabilities(ch) {
     min: +c.getAttribute('Min'), max: +c.getAttribute('Max'), preset: c.getAttribute('Preset') || '',
     color: c.getAttribute('Res1') || c.getAttribute('Res') || c.getAttribute('Color') || '', name: c.textContent.trim(),
   }));
-}
-
-function wheelFromCaps(caps) {
-  const out = [];
-  for (const c of caps) {
-    let color = /^#[0-9a-f]{6}$/i.test(c.color) ? c.color : null;
-    const macro = c.preset === 'ColorMacro'; // Farbmakro einer LED-Lampe: setzt die Farbe direkt
-    const n0 = c.name.toLowerCase();
-    // „Nothing“, „kein Makro“, „aus“: Farbe aus den Farbkanälen bleibt unverändert
-    if (!color && /^(nothing|no function|none|off|kein|aus|ohne)\b|^no (macro|effect)/.test(n0)) { out.push({ min: c.min, max: c.max, color: null, keep: true, name: c.name }); continue; }
-    if (!color) {
-      const n = n0;
-      if (/rotat|scroll|rainbow|random|auto|sound/.test(n)) continue;
-      const hit = Object.keys(COLOR_NAMES).sort((a, b) => b.length - a.length).find((k) => n.includes(k));
-      if (hit) color = COLOR_NAMES[hit];
-      else if (/open|no colou?r/.test(n)) color = '#ffffff';
-    }
-    if (color) out.push({ min: c.min, max: c.max, color, name: c.name, ...(macro ? { macro: true } : {}) });
-  }
-  return out.some((s) => s.color) ? out : null;
 }
 
 function strobeFromCaps(caps) {

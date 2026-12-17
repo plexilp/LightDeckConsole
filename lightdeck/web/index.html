@@ -651,12 +651,12 @@
         <button type="button" id="acAddUser">Anlegen</button></div>
       <section id="acMcp" class="acmcp">
         <h3 class="small">🤖 KI-Assistent (MCP)</h3>
-        <p class="muted small">Ein KI-Programm wie Claude Code kann dein Projekt lesen und beim Einrichten beraten (Szenen, Lieder, Gruppen).
+        <p class="muted small">Ein KI-Programm wie Claude Code kann dein Projekt lesen, beim Einrichten beraten und – wenn du es erlaubst – Szenen, Lieder, Effekte und Abläufe vorbereiten.
           Es meldet sich mit einem eigenen Schlüssel an. Nur im eigenen Netz verwenden, z. B. zu Hause beim Vorbereiten.</p>
         <label class="check"><input type="checkbox" id="acMcpOn"> KI-Zugang erlauben</label>
         <label>Die KI darf <select id="acMcpRole">
           <option value="read">nur lesen</option>
-          <option value="prepare">vorbereiten (Szenen und Lieder anlegen, sobald verfügbar)</option></select></label>
+          <option value="prepare">vorbereiten (Szenen, Lieder, Effekte, Abläufe anlegen)</option></select></label>
         <p class="small muted" id="acMcpState"></p>
         <div class="row wrap"><button type="button" id="acMcpKey">🔑 Schlüssel erzeugen</button><button type="button" id="acMcpRevoke">Schlüssel widerrufen</button></div>
         <div id="acMcpNew" class="protect" hidden>
@@ -668,6 +668,13 @@
         <textarea id="acMcpCmd" class="mcpcmd" readonly rows="4" aria-label="Befehl für Claude Code"></textarea>
         <div class="row"><button type="button" id="acMcpCopyCmd">📋 Befehl kopieren</button><span class="grow"></span></div>
         <p class="small muted" id="acMcpIps"></p>
+        <div id="acMcpLog" class="mcplog" hidden>
+          <h4 class="small">Änderungen durch die KI</h4>
+          <p class="muted small">Vor der ersten Änderung jeder KI-Sitzung wird das Projekt gesichert. Einzelne Änderungen lassen sich zurücknehmen, ebenso eine ganze Sitzung (lädt das Projekt aus der Sicherung). Was die KI angelegt hat, ist mit 🤖 markiert, bis es übernommen wird.</p>
+          <div class="row wrap"><button type="button" id="acMcpAcceptAll">✓ Alles übernehmen</button><span class="grow"></span>
+            <button type="button" id="acMcpReload" aria-label="Liste neu laden">⟳</button></div>
+          <ul id="acMcpChanges" class="mcpchanges"></ul>
+        </div>
       </section>
       <div class="row end"><button value="cancel">Schließen</button></div>
     </form>

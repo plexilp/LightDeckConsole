@@ -121,7 +121,7 @@ export function mountProjects(ctx) {
       $('#pjAutoOn').checked = r.enabled; $('#pjAutoHours').value = String(r.hours);
       $('#pjAutoInfo').textContent = r.backups.length ? t('– zuletzt {date}', { date: new Date(r.backups[0].created).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) }) : t('– noch keine');
       $('#pjAutoList').innerHTML = r.backups.map((b) => `<li><span>${esc(new Date(b.created).toLocaleString(locale(), { weekday: 'short', day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }))}
-        <small class="muted">${b.kind === 'auto' ? t('automatisch') : t('von Hand')} · ${Math.max(1, Math.round(b.size / 1024))} KB</small></span>
+        <small class="muted">${b.kind === 'auto' ? t('automatisch') : b.kind === 'ki' ? '🤖 ' + t('vor KI-Änderung') : t('von Hand')} · ${Math.max(1, Math.round(b.size / 1024))} KB</small></span>
         <button type="button" data-autorestore="${esc(b.name)}">${t('Zurückholen …')}</button></li>`).join('') || `<li class="muted small">${t('Noch keine Sicherung – „Jetzt sichern“ oder warten, bis die erste automatisch entsteht.')}</li>`;
     } catch (e) { $('#pjAutoInfo').textContent = '– ' + e.message; }
   }

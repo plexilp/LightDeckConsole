@@ -391,7 +391,7 @@ l’accès invité. On change son propre mot de passe sous ☰ → **Changer mon
 Un programme d’IA comme **Claude Code** peut lire votre projet et vous conseiller pendant la préparation : quels groupes et
 palettes existent, ce que montre une scène (couleurs et intensité par groupe), comment un chant est construit, ce qui est allumé
 en ce moment. Il suit les règles de LightDeck (groupes plutôt que projecteurs isolés, réutiliser l’existant, chants = base + changements).
-À ce stade, l’IA **lit** seulement – elle ne peut encore rien modifier.
+Avec le rôle **« préparer »**, elle crée aussi des éléments sur demande (voir ci-dessous).
 
 **Configuration (Admin) :** ☰ › **Accès & PIN …** › section **🤖 Assistant IA (MCP)** :
 1. Activer **Autoriser l’accès IA** (par défaut désactivé – l’interface n’existe alors pas).
@@ -404,8 +404,19 @@ en ce moment. Il suit les règles de LightDeck (groupes plutôt que projecteurs 
 **Sécurité :** à utiliser uniquement sur votre propre réseau (p. ex. à la maison). Traitez la clé comme un mot de passe, ne la
 partagez pas et ne la collez pas dans des projets ou des discussions – elle n’est jamais enregistrée ni exportée avec le projet.
 **Révoquer la clé** bloque immédiatement tous les programmes connectés ; désactiver masque l’interface. Chaque accès figure dans
-☰ › « Journal & redémarrage ». Trop de clés erronées bloquent l’adresse pendant une minute. Le rôle « préparer » est prévu pour
-l’étape suivante (créer des scènes et des chants).
+☰ › « Journal & redémarrage ». Trop de clés erronées bloquent l’adresse pendant une minute. Le rôle « préparer » permet à
+l’IA de créer (voir ci-dessous) – jamais accès, réseau, mises à jour, ouverture de projets ni patch des projecteurs.
+
+**Le laisser préparer (rôle « préparer ») :** L’IA crée des scènes (valeurs par groupe), des chants (base + parties, exactement
+comme Configuration › Chants), des motifs RVB et mouvements, des déroulés, des plans de culte (comme le planificateur), des groupes et
+palettes. Les modifications s’appliquent tout de suite – avec ces garanties :
+- Avant la **première modification** d’une session IA, LightDeck sauvegarde le projet (« 🤖 avant modification IA »).
+- Tout ce qui est créé porte un **🤖** (listes et champs de sélection). **« ✓ accepter »** dans l’éditeur de scène ou de chant le retire ;
+  il disparaît aussi quand une personne modifie la scène.
+- Chaque modification de l’IA affiche un avis en haut. ☰ › Accès & PIN › **Modifications par l’IA** liste chaque modification
+  (la plus récente d’abord) avec **↺ annuler** ; **⟲ Annuler la session** recharge le projet depuis la sauvegarde (après confirmation –
+  les modifications faites ensuite par des personnes sont aussi perdues). Annuler ne supprime jamais ce qu’une personne a accepté ou modifié.
+- L’IA ne peut supprimer que ce qu’elle a créé elle-même dans la même session.
 
 ## Questions fréquentes
 

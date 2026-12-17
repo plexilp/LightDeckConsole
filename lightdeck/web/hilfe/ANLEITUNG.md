@@ -404,8 +404,8 @@ der Gastzugang abschalten. Das eigene Passwort ändert man unter ☰ → **Eigen
 
 Ein KI-Programm wie **Claude Code** kann dein Projekt lesen und beim Vorbereiten beraten: welche Gruppen und Paletten es gibt,
 was eine Szene zeigt (Farben und Helligkeit je Gruppe), wie ein Lied aufgebaut ist, was gerade leuchtet. Es arbeitet nach den
-Regeln von LightDeck (Gruppen statt einzelner Lampen, Vorhandenes wiederverwenden, Lieder = Basis + Änderungen). In dieser
-Stufe **liest** die KI nur – ändern kann sie noch nichts.
+Regeln von LightDeck (Gruppen statt einzelner Lampen, Vorhandenes wiederverwenden, Lieder = Basis + Änderungen). Mit der Rolle
+**„vorbereiten“** legt sie auf Wunsch auch selbst an (siehe unten).
 
 **Einrichten (Admin):** ☰ › **Zugang & PINs …** › Abschnitt **🤖 KI-Assistent (MCP)**:
 1. **KI-Zugang erlauben** einschalten (Standard: aus – dann gibt es die Schnittstelle gar nicht).
@@ -418,7 +418,18 @@ Stufe **liest** die KI nur – ändern kann sie noch nichts.
 **Sicherheit:** Nur im eigenen Netz verwenden (z. B. zu Hause). Den Schlüssel wie ein Passwort behandeln, nicht weitergeben und
 nicht in Projekte oder Chats kopieren – er wird nie mit dem Projekt gespeichert oder exportiert. **Schlüssel widerrufen** sperrt
 sofort alle verbundenen Programme; Ausschalten macht die Schnittstelle unsichtbar. Jeder Zugriff steht in ☰ › „Protokoll & Neustart“.
-Zu viele falsche Schlüssel sperren die Adresse für eine Minute. Die Rolle „vorbereiten“ ist für die nächste Stufe (Szenen und Lieder anlegen).
+Zu viele falsche Schlüssel sperren die Adresse für eine Minute. Die Rolle „vorbereiten“ erlaubt der KI das Anlegen (siehe unten), nie aber Zugänge, Netzwerk, Updates, Projekte öffnen oder Lampen patchen.
+
+**Vorbereiten lassen (Rolle „vorbereiten“):** Die KI legt Szenen (Werte je Gruppe), Lieder (Basis + Teile, genau wie in
+Einrichten › Lieder), RGB-Muster und Bewegungen, Abläufe, Gottesdienst-Pläne (wie der Planer), Gruppen und Paletten an. Das gilt
+sofort – abgesichert so:
+- Vor der **ersten Änderung** einer KI-Sitzung sichert LightDeck das Projekt (☰ › Projekte › Sicherungen, „🤖 vor KI-Änderung“).
+- Alles Angelegte trägt ein **🤖** (in Listen und Auswahlfeldern). Im Szenen- bzw. Lied-Editor **„✓ übernehmen“** entfernt es;
+  ändert ein Mensch die Szene, verschwindet es ebenfalls.
+- Bei jeder KI-Änderung erscheint oben ein Hinweis. In ☰ › Zugang & PINs › **Änderungen durch die KI** steht jede Änderung
+  (neueste zuerst) mit **↺ rückgängig**; **⟲ Sitzung zurücknehmen** lädt das Projekt aus der Sicherung (nach Rückfrage – auch
+  spätere Änderungen von Menschen gehen dabei verloren). Rückgängig löscht nie, was ein Mensch übernommen oder geändert hat.
+- Löschen darf die KI nur, was sie in derselben Sitzung selbst angelegt hat.
 
 ## Häufige Fragen
 

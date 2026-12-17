@@ -8,6 +8,7 @@
 // gehen beide; Lieder kommen aus songindex.js (oder ausdrücklich über opts.songs, z. B. gerade frisch geladen).
 import { t, locale } from './i18n.js';
 import { songList } from './songindex.js';
+import { isAiFn, isAiSong } from './aiindex.js';   // „🤖“ vor allem, was der KI-Assistent angelegt hat
 
 const esc = (s) => String(s ?? '').replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 /** Art in der Schreibweise von QLC+ (function.list); die Show des Pults schreibt sie klein („matrix“ = RGBMatrix) */
@@ -73,13 +74,13 @@ export function fnGroups(fns, o = {}) {
     const part = !song && partSong.get(id);
     if (song) {
       const k = song.folder || '';
-      add('s|' + k, [0, 0, k], '🎵 ' + t('Lieder') + (k ? ' › ' + k : ''), 'song', f, o.label ? o.label(f, song) : '🎵 ' + (song.title || f.name));
+      add('s|' + k, [0, 0, k], '🎵 ' + t('Lieder') + (k ? ' › ' + k : ''), 'song', f, o.label ? o.label(f, song) : (isAiSong(song.id) ? '🤖 ' : '') + '🎵 ' + (song.title || f.name));
     } else if (part) {
       if (o.hideSongParts && !isSel(f)) continue;
-      add('p|' + part.id, [2, 0, part.title || ''], '🎵 ' + t('Lied-Teile') + ' › ' + (part.title || ''), 'part', f, o.label ? o.label(f, null) : '🎵 ' + f.name);
+      add('p|' + part.id, [2, 0, part.title || ''], '🎵 ' + t('Lied-Teile') + ' › ' + (part.title || ''), 'part', f, o.label ? o.label(f, null) : (isAiFn(id) ? '🤖 ' : '') + '🎵 ' + f.name);
     } else {
       const k = folder(f) || '', ti = TYPE_ORDER.indexOf(type);
-      add('t|' + type + '|' + k, [1, ti < 0 ? 99 : ti, k], typeLabel(type) + (k ? ' › ' + k : ''), 'type', f, o.label ? o.label(f, null) : f.name);
+      add('t|' + type + '|' + k, [1, ti < 0 ? 99 : ti, k], typeLabel(type) + (k ? ' › ' + k : ''), 'type', f, o.label ? o.label(f, null) : (isAiFn(id) ? '🤖 ' : '') + f.name);
     }
   }
   const out = [...groups.values()].sort((a, b) => a.sort[0] - b.sort[0] || a.sort[1] - b.sort[1]
