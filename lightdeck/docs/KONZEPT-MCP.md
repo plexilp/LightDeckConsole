@@ -95,6 +95,14 @@ Zusätzlich prüft der Server: Werte an Gruppen, deren Lampen den Kanal nicht ha
 3. Darf die KI zum Ansehen Licht einschalten (zu Hause), oder nur Daten und Bilder?
 4. Bilder: reicht der 2D-Grundriss vom Server, oder soll auch das 3D-Bild über einen offenen Browser kommen?
 
+## Stand (2026-12-17)
+- **M1 Lesen: umgesetzt** – `POST /mcp` (Streamable HTTP, JSON), Schalter (Standard aus), Schlüssel (einmal sichtbar, nur Hash
+  gespeichert, widerrufbar), Rolle gespeichert, 15 Lese-Werkzeuge, Leitfaden (`instructions`, `get_overview`, Ressource),
+  Vorlagen `plan_song`/`review_project`, Oberfläche in ☰ › Zugang & PINs, Tests (`mcp.test.mjs`, Browser-Schritt, SDK-Gegenprobe).
+  Beschreibung: `MCP.md`. Abweichung von 7.: die Werkzeuge rufen die API v2 intern (`LdcApi::callInternal`) bzw. lesen direkt;
+  Einstellungen in `lightdeck-mcp.json` statt in der Anmeldedatei.
+- M2/M3 offen (Vorbereitung im Code: Rollen je Werkzeug, `ChangeEntry`/`mcp.changes.get`).
+
 ## Entscheidungen des Users (2026-12-17)
 1. Programm: **Claude Code** (Heimnetz, HTTP + Schlüssel). Claude Desktop/claude.ai später, falls gewünscht.
 2. Änderungen gelten **sofort** – mit automatischer Sicherung, Protokoll, Rückgängig (einzeln/ganze Sitzung) und Markierung „🤖 von KI“.

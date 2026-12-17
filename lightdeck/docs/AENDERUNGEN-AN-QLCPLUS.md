@@ -22,14 +22,14 @@ eigene RGB-Skripte. Jede geänderte Stelle ist mit „LightDeck Console“ marki
 | `engine/src/scriptrunner.{h,cpp}` | Skripte sehen nur noch die Skript-Befehle (nicht den Thread selbst); Prüfung bricht Endlosschleifen nach 500 ms ab; `systemCommand` nur mit `LDC_SCRIPT_SYSTEM=1` | Ein Skript konnte QLC+ anhalten/abstürzen lassen; ein fremdes Projekt hätte über den Browser Programme auf dem Gerät starten können. |
 | `engine/src/rgbmatrix.cpp` | „Dimmer mitsteuern“ wirkt auch im RGB-Modus | Lampen mit eigenem Dimmerkanal blieben bei RGB-Mustern dunkel. |
 | `qmlui/fixturemanager.cpp` | Baum der Oberfläche nur anfassen, wenn es ihn gibt | Absturz ohne Bildschirm (Pi) bzw. wenn Lampen über die Web-API geändert werden. |
-| `webaccess/src/qhttpserver/*` | Größenbegrenzung für Anfragen (8 MB, Upload 64 MB, gesamt 160 MB) und WebSocket-Nachrichten (4 MB); tote Verbindungen nach ~25 s ohne Antwort schließen | Ein Gerät im Netz konnte den Speicher füllen; gesperrte Handys hielten Verbindungen minutenlang offen, Ereignisse stauten sich. |
+| `webaccess/src/qhttpserver/*` | Größenbegrenzung für Anfragen (8 MB, Upload 64 MB, `/mcp` 1 MB, gesamt 160 MB) und WebSocket-Nachrichten (4 MB); tote Verbindungen nach ~25 s ohne Antwort schließen | Ein Gerät im Netz konnte den Speicher füllen; gesperrte Handys hielten Verbindungen minutenlang offen, Ereignisse stauten sich. |
 
 Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDIDATEN.md` (PRs ans Original nur auf Ansage).
 
 ## 2. Anschlüsse für LightDeck (ohne geändertes Verhalten von QLC+)
 - **`webaccess/src/webaccess-qml.cpp`, `webaccessbase.cpp`, `CMakeLists.txt`:** hängen die API v2 (`lightdeck/server`) und die
   Oberfläche unter `/app/` an den eingebauten Webserver; eigene Anmeldung mit Rollen/PINs (ohne `-wa`), Schutz gegen fremde
-  Webseiten (nur gleiche Herkunft für WebSocket/POST), Upload von Audio/Video. Die alte Weboberfläche und API v1 bleiben unverändert.
+  Webseiten (nur gleiche Herkunft für WebSocket/POST), Upload von Audio/Video, KI-Assistent `/mcp` (`lightdeck/server/ldcmcp*.cpp`, Standard aus). Die alte Weboberfläche und API v1 bleiben unverändert.
 - **`qmlui/app.{h,cpp}`:** Aktionen der API v2 laufen über die Manager der QLC+-Oberfläche (Funktion/Lampe/Gruppe anlegen, löschen,
   umbenennen, verschieben, Ordner, Projekt öffnen/neu/speichern) – so bleiben Rückgängig, Verweise und Funktionsbaum stimmig.
   Eigener Abschnitt `<LightDeck>` in der Projektdatei (Layouts, Raum, Lieder …), Projekt als XML für Export/Sicherung.
