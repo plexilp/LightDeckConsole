@@ -101,7 +101,18 @@ Zusätzlich prüft der Server: Werte an Gruppen, deren Lampen den Kanal nicht ha
   Vorlagen `plan_song`/`review_project`, Oberfläche in ☰ › Zugang & PINs, Tests (`mcp.test.mjs`, Browser-Schritt, SDK-Gegenprobe).
   Beschreibung: `MCP.md`. Abweichung von 7.: die Werkzeuge rufen die API v2 intern (`LdcApi::callInternal`) bzw. lesen direkt;
   Einstellungen in `lightdeck-mcp.json` statt in der Anmeldedatei.
-- M2/M3 offen (Vorbereitung im Code: Rollen je Werkzeug, `ChangeEntry`/`mcp.changes.get`).
+- **M2 Anlegen: umgesetzt** – 12 Schreib-Werkzeuge (nur Rolle „vorbereiten“, API v2 mit Techniker-Rechten): `create_scene`,
+  `update_scene`, `create_song`, `update_song`, `create_effect`, `create_cuelist`, `plan_service`, `create_group`, `create_palette`,
+  `rename_function`, `move_to_folder`, `delete_function`. **Gemeinsame Logik** wie in 7. vorgesehen: `web/js/core/` (`colorcore`,
+  `scenecore`, `songcore`, `plancore`) – die Oberfläche importiert die Module, der Server lädt sie mit QJSEngine; das Abbilden eines
+  Lieds ist ein Generator, der API-Aufrufe liefert (Browser: `await api.call`, Server: API v2 direkt). Sicherung „ki-…“ vor der ersten
+  Änderung je Sitzung, Protokoll mit Rückgängig je Eintrag und „Sitzung zurücknehmen“, Markierung `aiCreated` mit 🤖 und
+  „✓ übernehmen“, Hinweis auf allen Geräten. Beschreibung: `MCP.md`. Tests: `mcp_write.test.mjs`, Browser-Schritt, SDK-Gegenprobe
+  mit Schreib-Aufruf.
+  Abweichungen/Grenzen: Protokoll nur im Speicher (nach einem Neustart weg – die Sicherungen bleiben); vom Server angelegte Namen
+  sind deutsch („Lied: …“); Gelöschtes (`delete_function`) kommt nur über die Sitzung zurück; Rückgängig einer Szenen-Änderung
+  überschreibt spätere Handänderungen an derselben Szene.
+- M3 offen (Ansehen: 2D-Bild, Text-Beschreibung, 3D über offenen Browser, Licht zum Ansehen mit Schalter).
 
 ## Entscheidungen des Users (2026-12-17)
 1. Programm: **Claude Code** (Heimnetz, HTTP + Schlüssel). Claude Desktop/claude.ai später, falls gewünscht.
