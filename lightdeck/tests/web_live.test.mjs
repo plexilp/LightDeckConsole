@@ -4744,6 +4744,57 @@ await step('Planer aus einem Ablauf füllen: Ablauf-Editor „📋 Im Planer“,
   }
 });
 
+await step('Auswahlfelder gruppiert: Bedienen › Ablauf, Einrichten › Abläufe, Schritt-Editor, Zeitplan – „🎵 Lieder › Ordner“ getrennt von „Abläufe › Ordner“, alphabetisch', async () => {
+  const ids = await page.evaluate(async () => {
+    const a = window.ldc.api;
+    const b = (await a.call('scene.create', { name: 'GS Basis', values: [] })).id;
+    const sc2 = (await a.call('scene.create', { name: 'GS Zweite', values: [] })).id;
+    await a.call('function.path.set', { id: sc2, path: 'GS Ordner' });
+    const song = (await a.call('chaser.create', { name: 'Lied: GS Lied', steps: [{ function: b, hold: null }] })).id;
+    const c2 = (await a.call('chaser.create', { name: 'GS Ablauf 10', steps: [{ function: b, hold: null }] })).id;
+    const c1 = (await a.call('chaser.create', { name: 'GS Ablauf 9', steps: [{ function: b, hold: null }] })).id;
+    await a.call('function.path.set', { id: c1, path: 'GS Abl' }); await a.call('function.path.set', { id: c2, path: 'GS Abl' });
+    const before = (await a.call('project.extra.get', { key: 'songs' })).value;
+    await a.call('project.extra.set', { key: 'songs', value: [...(Array.isArray(before) ? before : []), { id: 'gsS', title: 'GS Lied', folder: 'GS Themen', base: b, chaser: song, parts: [], order: [] }] });
+    window.ldc.st.fnList = await a.call('function.list');
+    return { b, sc2, song, c1, c2, before };
+  });
+  const groups = (sel) => page.$$eval(sel + ' optgroup', (l) => l.map((g) => [g.label, [...g.querySelectorAll('option')].map((o) => o.textContent)]));
+  try {
+    // Bedienen › Ablauf
+    await page.click('#areas button[data-area="cue"]');
+    await page.waitForFunction((s, c) => { const o = [...document.querySelectorAll('#cueSel option')].map((x) => x.value); return o.includes(String(s)) && o.includes(String(c)); }, { timeout: T(8000) }, ids.song, ids.c1);
+    let g = await groups('#cueSel');
+    const labels = g.map((x) => x[0]);
+    assert.ok(labels.indexOf('🎵 Lieder › GS Themen') >= 0 && labels.indexOf('🎵 Lieder › GS Themen') < labels.indexOf('Abläufe › GS Abl'), 'Lieder vor Abläufen: ' + labels.join(' | '));
+    assert.deepStrictEqual(g.find((x) => x[0] === 'Abläufe › GS Abl')[1], ['GS Ablauf 9', 'GS Ablauf 10'], 'alphabetisch mit Zahlenfolge');
+    assert.deepStrictEqual(g.find((x) => x[0] === '🎵 Lieder › GS Themen')[1], ['🎵 GS Lied']);
+    // Einrichten › Abläufe
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('chaser');
+    await page.waitForFunction((c) => [...document.querySelectorAll('#setupChaser [data-sel] option')].some((o) => o.value === String(c)), { timeout: T(8000) }, ids.c1);
+    g = await groups('#setupChaser [data-sel]');
+    assert.ok(g.some((x) => x[0] === '🎵 Lieder › GS Themen') && g.some((x) => x[0] === 'Abläufe › GS Abl'), g.map((x) => x[0]).join(' | '));
+    // Schritt-Editor: Szenen nach Ordnern
+    await selectRetry('#setupChaser [data-sel]', String(ids.c1), () => document.querySelectorAll('#setupChaser select.fn').length === 1);
+    g = await groups('#setupChaser select.fn');
+    assert.ok(g.some((x) => x[0] === 'Szenen › GS Ordner' && x[1].includes('GS Zweite')), 'Schritt-Editor: ' + g.map((x) => x[0]).join(' | '));
+    // dieselbe Hilfsfunktion: Arten-Filter und Lied-Teile
+    const h = await page.evaluate(async (x) => {
+      const { fnGroups } = await import('/app/js/fnselect.js');
+      return fnGroups(window.ldc.st.fnList, { types: ['Chaser'] }).map((gr) => gr.label + ':' + gr.items.map((i) => i.value).join(','));
+    }, ids);
+    assert.ok(h.every((l) => !l.includes(String(ids.b))), 'nur Abläufe: ' + h.join(' | '));
+  } finally {
+    await page.evaluate(async (x) => {
+      const a = window.ldc.api;
+      await a.call('project.extra.set', { key: 'songs', value: Array.isArray(x.before) ? x.before : null });
+      for (const id of [x.c1, x.c2, x.song, x.sc2, x.b]) await a.call('function.delete', { id }).catch(() => {});
+    }, ids).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

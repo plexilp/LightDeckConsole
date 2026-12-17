@@ -133,14 +133,10 @@ Predigt</pre></details>
     }).join('') || `<tr><td colspan="5" class="muted">${t('Noch nichts – links eine Liste einfügen, „＋ Lied / Punkt“ oder aus ChurchTools holen.')}</td></tr>`;
   }
   function renderPlans() {
-    { /* alle Abläufe (ohne die Lied-Abläufe), nach Ordnern und alphabetisch */
-      const songCh = new Set(library.map((x) => x.chaser));
-      const cues = fns.filter((f) => f.type === 'Chaser' && !songCh.has(f.id)).sort((a, b) => byName(a.path || '', b.path || '') || byName(a.name, b.name));
+    { /* alle Abläufe, gruppiert: „🎵 Lieder (› Ordner)“ und „Abläufe (› Ordner)“, alphabetisch */
       const keepCue = pq('fromcue').value;
-      const byPath = new Map(); for (const f of cues) { const k = f.path || ''; if (!byPath.has(k)) byPath.set(k, []); byPath.get(k).push(f); }
-      pq('fromcue').innerHTML = cues.length ? [...byPath].map(([k, l]) => { const o = l.map((f) => `<option value="${f.id}" ${String(f.id) === keepCue ? 'selected' : ''}>${esc(f.name)}</option>`).join('');
-        return k ? `<optgroup label="${esc(k)}">${o}</optgroup>` : o; }).join('') : `<option value="">${t('(noch keine Abläufe)')}</option>`;
-      pq('loadcue').disabled = !cues.length;
+      pq('fromcue').innerHTML = fnOptions(fns, { types: ['Chaser'], selected: keepCue, songs: library, none: t('(noch keine Abläufe)') });
+      pq('loadcue').disabled = !fns.some((f) => f.type === 'Chaser');
     }
     const sorted = [...plans].sort((a, b) => String(b.date).localeCompare(String(a.date)));
     pq('plans').innerHTML = sorted.length ? sorted.map((p) => `<option value="${esc(p.id)}" ${p.id === openPlan ? 'selected' : ''}>${esc(p.name)} · ${new Date(p.date).toLocaleDateString(locale())} · ${t('{n} Punkte', { n: (p.rows || []).length })}</option>`).join('')

@@ -2,9 +2,10 @@
 // Anlegen, umbenennen, duplizieren, löschen, Schritte bearbeiten, Wiederholen und Richtung, anspielen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: cue.get, chaser.create/steps.set, sequence.create, function.*.
 import { mountStepEditor, stepsForSave } from './stepeditor.js';
-import { listTools, sortedFor } from './listsort.js';
+import { listTools } from './listsort.js';
+import { fnOptions } from './fnselect.js';
 import { t, tn, locale } from './i18n.js';
-import { songMark, songOfChaser, partsLine, onSongIndex } from './songindex.js';
+import { songOfChaser, partsLine, onSongIndex } from './songindex.js';
 
 const ORDERS = [['single', t('einmal (bleibt am Ende stehen)')], ['loop', t('immer wieder (Schleife)')], ['pingpong', t('hin und zurück')], ['random', t('zufällig')]];
 
@@ -64,7 +65,8 @@ export function mountChasers(ctx, kind, box) {
       if (stale()) return;
       const want = id ?? wanted ?? cue?.id ?? list[0]?.id;
       const sel = q('sel');
-      sel.innerHTML = sortedFor(seq ? 'sequences' : 'chasers', list).map((f) => `<option value="${f.id}" ${f.id === want ? 'selected' : ''}>${esc(songMark(f))}</option>`).join('') || `<option value="">${seq ? t('(noch keine Sequenz)') : t('(noch kein Ablauf)')}</option>`;
+      /* gruppiert: „🎵 Lieder (› Ordner)“ und „Abläufe (› Ordner)“ bzw. „Sequenzen (› Ordner)“, alphabetisch (fnselect.js) */
+      sel.innerHTML = fnOptions(list, { selected: want, none: seq ? t('(noch keine Sequenz)') : t('(noch kein Ablauf)') });
       const f = list.find((x) => x.id === want) || list[0];
       const next = f ? await api.call('cue.get', { id: f.id }) : null;
       if (stale()) return;

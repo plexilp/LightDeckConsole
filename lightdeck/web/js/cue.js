@@ -6,6 +6,7 @@ import { trackCue, cueRemaining, fmtRemaining } from './cuetimer.js';
 import { t, locale } from './i18n.js';
 import { songOfChaser, onSongIndex, partsLine } from './songindex.js';
 import { KINDS } from './songs.js';
+import { fnOptions } from './fnselect.js';
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
 
@@ -22,8 +23,9 @@ export function mountCue(ctx) {
   function renderSelect() {
     const list = chasers();
     const sel = $('#cueSel');
-    sel.innerHTML = list.length ? list.map((f) => `<option value="${f.id}">${songOfChaser(f.id) ? '🎵 ' : ''}${esc(f.name)}</option>`).join('') : `<option value="">${t('(kein Ablauf im Projekt)')}</option>`;
     const id = list.some((f) => String(f.id) === wanted) ? wanted : (list[0] ? String(list[0].id) : '');
+    /* gruppiert: „🎵 Lieder (› Ordner)“, „Abläufe (› Ordner)“, „Sequenzen“ – alphabetisch (fnselect.js) */
+    sel.innerHTML = fnOptions(list, { selected: id, none: t('(kein Ablauf im Projekt)') });
     sel.value = id;
     return id;
   }
