@@ -179,6 +179,8 @@ await step('M3: render_plan – „Nur Links“ (rechts aus), aktuelle Ausgabe o
   assert.match(live.data.title, /Live output/);
   assert.strictEqual(live.data.fixturesOn, 4);
   await api('function.stop', { id: 10 });
+  /* Stoppen wirkt erst im nächsten Takt (auf langsamen CI-Maschinen auch später): warten, bis wirklich nichts mehr läuft */
+  for (let i = 0; i < 50 && (await api('function.list')).some((f) => f.running); i++) await sleep(100);
   await fails('render_plan', { scene: 'Gibtsnicht' }, /No Scene named/);
 });
 
@@ -201,7 +203,7 @@ await step('M3: describe_look – Bereiche (vorne/hinten, links/rechts), Gruppen
   assert.match(v.title, /> Strophe/);
   assert.match(v.description, /Rechts: off/);
   const running = (await api('function.list')).filter((f) => f.running);
-  assert.strictEqual(running.length, 0, 'nichts gestartet');
+  assert.strictEqual(running.length, 0, 'nichts gestartet: ' + running.map((f) => f.name).join(', '));
   await fails('describe_look', { song: 'Ansehen Lied', part: 'Gibtsnicht' }, /Strophe, Refrain/);
 });
 
