@@ -399,6 +399,25 @@ wyłączyć dostęp dla gości. Własne hasło zmienisz w ☰ → **Zmień włas
 
 **Ostrzeżenia:** Gdy LightDeck uruchamia się ponownie (np. po aktualizacji) lub Universe z oprawami traci wyjście (odłączono adapter USB-DMX), u góry pojawia się komunikat, a telefon wibruje. ☰ › „🔔 Ostrzeżenia jako powiadomienia” pokazuje je także jako powiadomienie systemowe, dopóki aplikacja jest otwarta (tylko przez https).
 
+## Asystent AI (MCP)
+
+Program AI, taki jak **Claude Code**, może czytać Twój projekt i doradzać przy przygotowaniach: jakie są grupy i palety, co
+pokazuje scena (kolory i jasność na grupę), jak zbudowana jest pieśń, co teraz świeci. Stosuje zasady LightDeck (grupy zamiast
+pojedynczych lamp, ponowne użycie tego, co istnieje, pieśni = baza + zmiany). Na tym etapie AI tylko **czyta** – niczego jeszcze nie zmienia.
+
+**Konfiguracja (Admin):** ☰ › **Dostęp i PIN-y …** › sekcja **🤖 Asystent AI (MCP)**:
+1. Włącz **Zezwól na dostęp AI** (domyślnie wyłączone – wtedy interfejs w ogóle nie istnieje).
+2. **🔑 Utwórz klucz**. Klucz jest pokazywany **tylko raz** – od razu go skopiuj. Później można tylko utworzyć nowy.
+3. Skopiuj gotowe **polecenie dla Claude Code** i uruchom je w terminalu komputera, na którym działa Claude Code:
+   `claude mcp add --transport http lightdeck http://<urządzenie>:9999/mcp --header "Authorization: Bearer <klucz>"`.
+   Jeśli w poleceniu jest `127.0.0.1` lub `localhost`, dla innego komputera użyj jednego z adresów pokazanych poniżej.
+4. Zapytaj Claude Code np.: „Przejrzyj mój projekt oświetlenia i zaproponuj spokojny nastrój do pieśni ‚Ciebie, Boga, wysławiamy’.”
+
+**Bezpieczeństwo:** używaj tylko we własnej sieci (np. w domu). Traktuj klucz jak hasło, nie udostępniaj go i nie wklejaj do
+projektów ani czatów – nigdy nie jest zapisywany ani eksportowany z projektem. **Unieważnij klucz** natychmiast blokuje wszystkie
+połączone programy; wyłączenie ukrywa interfejs. Każdy dostęp widać w ☰ › „Dziennik i restart”. Zbyt wiele błędnych kluczy blokuje
+adres na minutę. Rola „przygotowywać” jest przewidziana na kolejny etap (tworzenie scen i pieśni).
+
 ## Częste pytania
 
 ### Oprawa nie świeci, choć scena jest włączona

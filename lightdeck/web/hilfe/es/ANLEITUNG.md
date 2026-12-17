@@ -401,6 +401,25 @@ desactivar el acceso de invitado. La contraseña propia se cambia en ☰ → **C
 
 **Avisos:** si LightDeck se reinicia (p. ej. tras una actualización) o un Universe con focos pierde su salida (adaptador USB-DMX desconectado), aparece un aviso arriba y el móvil vibra. ☰ › «🔔 Avisos como notificación» los muestra además como notificación del sistema mientras la app esté abierta (solo con https).
 
+## Asistente de IA (MCP)
+
+Un programa de IA como **Claude Code** puede leer tu proyecto y aconsejarte al preparar: qué grupos y paletas hay, qué muestra
+una escena (colores e intensidad por grupo), cómo está montada una canción, qué está encendido ahora. Sigue las reglas de LightDeck
+(grupos en lugar de focos sueltos, reutilizar lo que existe, canciones = base + cambios). En esta fase la IA solo **lee**: todavía no puede cambiar nada.
+
+**Configurar (Admin):** ☰ › **Acceso y PIN …** › sección **🤖 Asistente de IA (MCP)**:
+1. Activa **Permitir acceso de IA** (por defecto desactivado: entonces la interfaz no existe).
+2. **🔑 Crear clave**. La clave se muestra **solo una vez**: cópiala enseguida. Después solo se puede crear una nueva.
+3. Copia el **comando para Claude Code** y ejecútalo en la terminal del ordenador donde corre Claude Code:
+   `claude mcp add --transport http lightdeck http://<dispositivo>:9999/mcp --header "Authorization: Bearer <clave>"`.
+   Si el comando contiene `127.0.0.1` o `localhost`, usa para otro ordenador una de las direcciones que aparecen debajo.
+4. Pregunta a Claude Code, p. ej.: «Mira mi proyecto de luces y propón un ambiente tranquilo para la canción ‹Cuán grande es Él›».
+
+**Seguridad:** úsalo solo en tu propia red (p. ej. en casa). Trata la clave como una contraseña, no la compartas ni la pegues en
+proyectos o chats: nunca se guarda ni se exporta con el proyecto. **Revocar clave** bloquea al instante todos los programas
+conectados; al desactivarlo la interfaz desaparece. Cada acceso aparece en ☰ › «Registro y reinicio». Demasiadas claves erróneas
+bloquean la dirección durante un minuto. El rol «preparar» es para la siguiente fase (crear escenas y canciones).
+
 ## Preguntas frecuentes
 
 ### El foco no se enciende aunque la escena esté activa

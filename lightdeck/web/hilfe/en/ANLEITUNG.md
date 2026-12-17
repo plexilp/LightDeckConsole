@@ -402,6 +402,25 @@ switched off there. You change your own password under ☰ → **Change own pass
 
 **Warnings:** if LightDeck restarts (e.g. after an update) or a universe with fixtures loses its output (USB DMX adapter unplugged), a notice appears at the top and the phone vibrates. ☰ › “🔔 Warnings as notifications” also shows them as system notifications while the app is open (https only).
 
+## AI assistant (MCP)
+
+An AI program such as **Claude Code** can read your project and advise you while preparing: which groups and palettes exist,
+what a scene shows (colours and intensity per group), how a song is built, what is lit right now. It follows the LightDeck rules
+(groups instead of single fixtures, reuse what exists, songs = base + changes). At this stage the AI only **reads** – it cannot change anything yet.
+
+**Setup (Admin):** ☰ › **Access & PINs …** › section **🤖 AI assistant (MCP)**:
+1. Switch on **Allow AI access** (default: off – then the interface does not exist at all).
+2. **🔑 Create key**. The key is shown **only once** – copy it right away. Later you can only create a new one.
+3. Copy the ready-made **command for Claude Code** and run it in the terminal of the computer running Claude Code:
+   `claude mcp add --transport http lightdeck http://<device>:9999/mcp --header "Authorization: Bearer <key>"`.
+   If the command contains `127.0.0.1` or `localhost`, use one of the addresses shown below it for another computer.
+4. Then ask Claude Code, e.g.: “Look at my lighting project and suggest a calm song mood for ‘Amazing Grace’.”
+
+**Safety:** Only use it in your own network (e.g. at home). Treat the key like a password, do not share it and do not paste it
+into projects or chats – it is never saved or exported with the project. **Revoke key** locks out all connected programs at once;
+switching off hides the interface. Every access is listed in ☰ › “Log & restart”. Too many wrong keys block the address for one
+minute. The role “prepare” is for the next stage (creating scenes and songs).
+
 ## Frequently asked questions
 
 ### The fixture doesn't light up although the scene is on

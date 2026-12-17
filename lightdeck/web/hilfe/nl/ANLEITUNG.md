@@ -397,6 +397,26 @@ de gasttoegang uitschakelen. Je eigen wachtwoord wijzig je onder ☰ → **Eigen
 
 **Waarschuwingen:** Herstart LightDeck (bijv. na een update) of verliest een Universe met armaturen zijn uitgang (USB-DMX-adapter losgetrokken), dan verschijnt bovenaan een melding en trilt de telefoon. ☰ › “🔔 Waarschuwingen als melding” toont ze ook als systeemmelding zolang de app open is (alleen via https).
 
+## AI-assistent (MCP)
+
+Een AI-programma zoals **Claude Code** kan je project lezen en je adviseren bij het voorbereiden: welke groepen en paletten er
+zijn, wat een scène toont (kleuren en helderheid per groep), hoe een lied is opgebouwd, wat er nu brandt. Het volgt de regels van
+LightDeck (groepen in plaats van losse lampen, bestaande dingen hergebruiken, liederen = basis + wijzigingen). In deze fase
+**leest** de AI alleen – wijzigen kan nog niet.
+
+**Instellen (Admin):** ☰ › **Toegang & PIN’s …** › onderdeel **🤖 AI-assistent (MCP)**:
+1. Zet **AI-toegang toestaan** aan (standaard uit – dan bestaat de interface helemaal niet).
+2. **🔑 Sleutel maken**. De sleutel wordt **maar één keer** getoond – meteen kopiëren. Later kun je alleen een nieuwe maken.
+3. Kopieer de kant-en-klare **opdracht voor Claude Code** en voer die uit in de terminal van de computer waarop Claude Code draait:
+   `claude mcp add --transport http lightdeck http://<apparaat>:9999/mcp --header "Authorization: Bearer <sleutel>"`.
+   Staat er `127.0.0.1` of `localhost` in de opdracht, gebruik dan voor een andere computer een van de adressen die eronder staan.
+4. Vraag Claude Code bijv.: „Bekijk mijn lichtproject en stel een rustige sfeer voor bij het lied ‚Grote God, wij loven U‘ voor.”
+
+**Veiligheid:** alleen in je eigen netwerk gebruiken (bijv. thuis). Behandel de sleutel als een wachtwoord, deel hem niet en plak
+hem niet in projecten of chats – hij wordt nooit met het project opgeslagen of geëxporteerd. **Sleutel intrekken** sluit alle
+verbonden programma’s meteen uit; uitzetten verbergt de interface. Elke toegang staat in ☰ › „Logboek & herstart”. Te veel
+verkeerde sleutels blokkeren het adres een minuut. De rol „voorbereiden” is voor de volgende fase (scènes en liederen aanmaken).
+
 ## Veelgestelde vragen
 
 ### Het armatuur brandt niet, hoewel de scène aan is

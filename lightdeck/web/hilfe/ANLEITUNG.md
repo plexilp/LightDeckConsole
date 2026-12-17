@@ -400,6 +400,26 @@ der Gastzugang abschalten. Das eigene Passwort ändert man unter ☰ → **Eigen
 
 **Warnungen:** Startet LightDeck neu (z. B. nach einem Update) oder verliert ein Universe mit Lampen seinen Ausgang (USB-DMX-Adapter abgezogen), erscheint oben ein Hinweis und das Handy vibriert. ☰ › „🔔 Warnungen als Mitteilung“ zeigt sie auch als Mitteilung des Systems, solange die App offen ist (nur über https).
 
+## KI-Assistent (MCP)
+
+Ein KI-Programm wie **Claude Code** kann dein Projekt lesen und beim Vorbereiten beraten: welche Gruppen und Paletten es gibt,
+was eine Szene zeigt (Farben und Helligkeit je Gruppe), wie ein Lied aufgebaut ist, was gerade leuchtet. Es arbeitet nach den
+Regeln von LightDeck (Gruppen statt einzelner Lampen, Vorhandenes wiederverwenden, Lieder = Basis + Änderungen). In dieser
+Stufe **liest** die KI nur – ändern kann sie noch nichts.
+
+**Einrichten (Admin):** ☰ › **Zugang & PINs …** › Abschnitt **🤖 KI-Assistent (MCP)**:
+1. **KI-Zugang erlauben** einschalten (Standard: aus – dann gibt es die Schnittstelle gar nicht).
+2. **🔑 Schlüssel erzeugen**. Der Schlüssel wird **nur einmal** angezeigt – gleich kopieren. Später lässt sich nur ein neuer erzeugen.
+3. Den fertigen **Befehl für Claude Code** kopieren und auf dem Rechner, auf dem Claude Code läuft, im Terminal ausführen:
+   `claude mcp add --transport http lightdeck http://<gerät>:9999/mcp --header "Authorization: Bearer <schlüssel>"`.
+   Steht im Befehl `127.0.0.1` oder `localhost`, für einen anderen Rechner eine der darunter angezeigten Adressen nehmen.
+4. In Claude Code z. B. fragen: „Schau dir mein Licht-Projekt an und schlag mir für ‚Großer Gott‘ eine ruhige Lied-Stimmung vor.“
+
+**Sicherheit:** Nur im eigenen Netz verwenden (z. B. zu Hause). Den Schlüssel wie ein Passwort behandeln, nicht weitergeben und
+nicht in Projekte oder Chats kopieren – er wird nie mit dem Projekt gespeichert oder exportiert. **Schlüssel widerrufen** sperrt
+sofort alle verbundenen Programme; Ausschalten macht die Schnittstelle unsichtbar. Jeder Zugriff steht in ☰ › „Protokoll & Neustart“.
+Zu viele falsche Schlüssel sperren die Adresse für eine Minute. Die Rolle „vorbereiten“ ist für die nächste Stufe (Szenen und Lieder anlegen).
+
 ## Häufige Fragen
 
 ### Die Lampe leuchtet nicht, obwohl die Szene an ist

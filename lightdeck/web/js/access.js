@@ -1,5 +1,6 @@
 // LightDeck Console – Zugang: Gastzugang, PIN je Rolle (Admin), eigenes Passwort ändern.
 // Neue Datei für LightDeck Console (Apache-2.0). API: auth.settings.get, auth.guest.set, auth.pin.set, auth.password.set.
+// KI-Assistent (MCP): mcp.settings.get/set, mcp.key.create/revoke – der Schlüssel wird nur einmal angezeigt.
 import { t } from './i18n.js';
 
 const ROLE = { operator: t('Bediener'), technician: t('Techniker'), admin: t('Admin') };
@@ -88,6 +89,67 @@ export function mountAccess(ctx) {
     render();
   });
 
+  // ---- KI-Assistent (MCP): Schalter, Rolle, Schlüssel (nur einmal sichtbar), Befehl für Claude Code
+  let mcpKey = '';   // gerade erzeugter Schlüssel – nur bis das Fenster geschlossen wird
+  let mcpIps = [];
+  const fmtTime = (iso) => (iso ? new Date(iso).toLocaleString() : '');
+  const mcpUrl = (host) => `${location.protocol}//${host}/mcp`;
+  const mcpCmd = (host) => `claude mcp add --transport http lightdeck ${mcpUrl(host)} --header "Authorization: Bearer ${mcpKey || t('DEIN-SCHLÜSSEL')}"`;
+  async function copyText(text, btn) {
+    const old = btn.textContent;
+    try { await navigator.clipboard.writeText(text); btn.textContent = t('✓ Kopiert'); } catch (_) { prompt(t('Zum Kopieren:'), text); }
+    setTimeout(() => { btn.textContent = old; }, 2000);
+  }
+  async function renderMcp() {
+    let s;
+    try { s = await api.call('mcp.settings.get'); } catch (e) { $('#acMcp').hidden = true; return; }
+    $('#acMcp').hidden = false;
+    $('#acMcpOn').checked = !!s.enabled; $('#acMcpOn').disabled = !!s.disabledByServer;
+    $('#acMcpRole').value = s.role || 'read';
+    $('#acMcpRevoke').disabled = !s.hasKey;
+    $('#acMcpKey').textContent = '🔑 ' + (s.hasKey ? t('Neuen Schlüssel erzeugen') : t('Schlüssel erzeugen'));
+    const st = s.disabledByServer ? t('Auf diesem Gerät abgeschaltet (vom Betreiber).')
+      : !s.enabled ? t('Aus – die KI kann nicht zugreifen.')
+        : !s.hasKey ? t('An, aber noch kein Schlüssel – erst einen erzeugen.')
+          : t('An. Schlüssel endet auf „…{hint}“, erzeugt {time}.', { hint: s.keyHint, time: fmtTime(s.keyCreated) })
+            + (s.lastUsed ? ' ' + t('Zuletzt benutzt {time} von {client}.', { time: fmtTime(s.lastUsed), client: s.lastClient || '?' }) : '');
+    $('#acMcpState').textContent = st;
+    $('#acMcpNew').hidden = !mcpKey; $('#acMcpKeyVal').value = mcpKey;
+    $('#acMcpCmd').value = mcpCmd(location.host);
+    const port = location.port ? ':' + location.port : '';
+    const local = /^(localhost|127\.|\[::1\])/.test(location.hostname);
+    $('#acMcpIps').textContent = mcpIps.length
+      ? (local ? t('Von einem anderen Rechner im Netz statt {host} eine dieser Adressen verwenden:', { host: location.host }) : t('Adressen dieses Geräts im Netz:'))
+        + ' ' + mcpIps.map((ip) => mcpUrl(ip + port)).join(' · ')
+      : '';
+  }
+  $('#acMcpOn').addEventListener('change', async (e) => {
+    try { await api.call('mcp.settings.set', { enabled: e.target.checked }); } catch (err) { banner(err.message, 'bad'); }
+    renderMcp();
+  });
+  $('#acMcpRole').addEventListener('change', async (e) => {
+    try { await api.call('mcp.settings.set', { role: e.target.value }); } catch (err) { banner(err.message, 'bad'); }
+    renderMcp();
+  });
+  $('#acMcpKey').onclick = async () => {
+    if (!$('#acMcpRevoke').disabled && !confirm(t('Neuen Schlüssel erzeugen? Der bisherige gilt dann nicht mehr – verbundene KI-Programme müssen neu eingerichtet werden.'))) return;
+    try {
+      const r = await api.call('mcp.key.create');
+      mcpKey = r.key || '';
+      if (!r.enabled && !r.disabledByServer) await api.call('mcp.settings.set', { enabled: true });
+      banner(t('Schlüssel erzeugt. Er wird nur jetzt angezeigt – gleich kopieren.')); setTimeout(() => banner(''), 4000);
+    } catch (err) { banner(err.message, 'bad'); }
+    renderMcp();
+  };
+  $('#acMcpRevoke').onclick = async () => {
+    if (!confirm(t('Schlüssel widerrufen? Verbundene KI-Programme haben dann keinen Zugriff mehr.'))) return;
+    try { await api.call('mcp.key.revoke'); mcpKey = ''; banner(t('Schlüssel widerrufen.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+    renderMcp();
+  };
+  $('#acMcpCopyKey').onclick = () => copyText(mcpKey, $('#acMcpCopyKey'));
+  $('#acMcpCopyCmd').onclick = () => copyText($('#acMcpCmd').value, $('#acMcpCopyCmd'));
+  $('#dlgAccess').addEventListener('close', () => { mcpKey = ''; $('#acMcpKeyVal').value = ''; $('#acMcpNew').hidden = true; $('#acMcpCmd').value = mcpCmd(location.host); });
+
   $('#dlgPassword').addEventListener('close', async () => {
     if ($('#dlgPassword').returnValue !== 'ok') return;
     try {
@@ -100,7 +162,10 @@ export function mountAccess(ctx) {
   });
 
   return {
-    openAccess() { $('#acPinOp').value = ''; $('#acPinTech').value = ''; $('#dlgAccess').showModal(); render(); },
+    openAccess() {
+      $('#acPinOp').value = ''; $('#acPinTech').value = ''; $('#dlgAccess').showModal(); render(); renderMcp();
+      api.call('system.network').then((n) => { mcpIps = (n.addresses || []).map((a) => a.ip); renderMcp(); }).catch(() => {});
+    },
     openPassword() { $('#pwOld').value = ''; $('#pwNew').value = ''; $('#pwError').textContent = ''; $('#dlgPassword').showModal(); },
   };
 }

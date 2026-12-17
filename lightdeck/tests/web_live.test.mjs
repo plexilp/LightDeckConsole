@@ -4421,6 +4421,39 @@ await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang absch
   await page.click('#dlgAccess button[value="cancel"]');
 });
 
+await step('Zugang › KI-Assistent (MCP): einschalten, Schlüssel nur einmal sichtbar, Befehl mit Adresse, widerrufen', async () => {
+  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
+  await page.waitForSelector('#dlgAccess[open]');
+  await page.waitForFunction(() => !document.querySelector('#acMcp').hidden && document.querySelector('#acMcpState').textContent, { timeout: T(5000) });
+  assert.strictEqual(await page.$eval('#acMcpOn', (e) => e.checked), false, 'Standard aus');
+  assert.strictEqual(await page.$eval('#acMcpNew', (e) => e.hidden), true);
+  await page.click('#acMcpOn');
+  await page.waitForFunction(() => window.ldc.api.call('mcp.settings.get').then((s) => s.enabled), { timeout: T(5000), polling: 300 });
+  await page.click('#acMcpKey');
+  await page.waitForFunction(() => !document.querySelector('#acMcpNew').hidden && document.querySelector('#acMcpKeyVal').value.startsWith('ldc_'), { timeout: T(5000) });
+  const key = await page.$eval('#acMcpKeyVal', (e) => e.value);
+  const cmd = await page.$eval('#acMcpCmd', (e) => e.value);
+  const host = new URL(BASE).host;
+  assert.strictEqual(cmd, `claude mcp add --transport http lightdeck http://${host}/mcp --header "Authorization: Bearer ${key}"`);
+  // der Schlüssel funktioniert an /mcp
+  const r = await fetch(BASE + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) });
+  assert.strictEqual(r.status, 200);
+  // Fenster schließen und neu öffnen: Schlüssel nicht mehr sichtbar, Befehl mit Platzhalter
+  await page.click('#dlgAccess button[value="cancel"]');
+  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
+  await page.waitForSelector('#dlgAccess[open]');
+  await page.waitForFunction(() => /…/.test(document.querySelector('#acMcpState').textContent), { timeout: T(5000) });
+  assert.strictEqual(await page.$eval('#acMcpNew', (e) => e.hidden), true);
+  assert.ok(!(await page.$eval('#acMcpCmd', (e) => e.value)).includes(key), 'Schlüssel nach dem Schließen nicht mehr sichtbar');
+  assert.ok(!(await page.content()).includes(key));
+  await page.click('#acMcpRevoke');   // Rückfrage bestätigt der Dialog-Handler
+  await page.waitForFunction(() => window.ldc.api.call('mcp.settings.get').then((s) => !s.hasKey), { timeout: T(5000), polling: 300 });
+  await page.click('#acMcpOn');
+  await page.waitForFunction(() => window.ldc.api.call('mcp.settings.get').then((s) => !s.enabled), { timeout: T(5000), polling: 300 });
+  assert.strictEqual((await fetch(BASE + '/mcp', { method: 'POST', body: '{}' })).status, 404);
+  await page.click('#dlgAccess button[value="cancel"]');
+});
+
 await step('Kollektion aus einem QLC+-Projekt erscheint als Kachel und startet ihre Funktionen', async () => {
   const xml = `<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE Workspace>\n<Workspace xmlns="http://www.qlcplus.org/Workspace" CurrentWindow="VirtualConsole">
  <Creator><Name>Q Light Controller Plus</Name><Version>5.4.0</Version><Author>Test</Author></Creator>

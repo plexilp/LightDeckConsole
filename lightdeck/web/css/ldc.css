@@ -1945,3 +1945,11 @@ dialog label.sgitem { display: flex; flex-direction: row; align-items: center; g
 .sgitem .sw { display: inline-block; width: 14px; height: 14px; border-radius: 4px; background: var(--c); border: 1px solid #0008; margin-right: 6px; vertical-align: -2px; }
 .suggest .row { flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .suggest .row button { min-height: 40px; }
+/* LightDeck Console: KI-Assistent (MCP) in Zugang & PINs */
+.acmcp { border-top: 1px solid var(--line); margin-top: 12px; padding-top: 4px; }
+.acmcp .row.wrap { flex-wrap: wrap; }
+.acmcp button { min-height: 36px; }
+.acmcp label.check { min-height: 36px; }
+.acmcp .mcpcmd { width: 100%; box-sizing: border-box; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px;
+  padding: 8px; font: 12px/1.4 ui-monospace, monospace; resize: vertical; margin-bottom: 8px; word-break: break-all; }
+.acmcp input[readonly] { font-family: ui-monospace, monospace; min-width: 0; }

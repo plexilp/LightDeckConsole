@@ -386,6 +386,27 @@ l’accès invité. On change son propre mot de passe sous ☰ → **Changer mon
 
 **Avertissements :** si LightDeck redémarre (p. ex. après une mise à jour) ou si un Universe avec projecteurs perd sa sortie (adaptateur USB-DMX débranché), une remarque s’affiche en haut et le mobile vibre. ☰ › « 🔔 Avertissements en notification » les affiche aussi comme notification du système tant que l’appli est ouverte (uniquement en https).
 
+## Assistant IA (MCP)
+
+Un programme d’IA comme **Claude Code** peut lire votre projet et vous conseiller pendant la préparation : quels groupes et
+palettes existent, ce que montre une scène (couleurs et intensité par groupe), comment un chant est construit, ce qui est allumé
+en ce moment. Il suit les règles de LightDeck (groupes plutôt que projecteurs isolés, réutiliser l’existant, chants = base + changements).
+À ce stade, l’IA **lit** seulement – elle ne peut encore rien modifier.
+
+**Configuration (Admin) :** ☰ › **Accès & PIN …** › section **🤖 Assistant IA (MCP)** :
+1. Activer **Autoriser l’accès IA** (par défaut désactivé – l’interface n’existe alors pas).
+2. **🔑 Créer une clé**. La clé n’est affichée **qu’une seule fois** – copiez-la tout de suite. Ensuite, on ne peut qu’en créer une nouvelle.
+3. Copier la **commande pour Claude Code** et l’exécuter dans le terminal de l’ordinateur où tourne Claude Code :
+   `claude mcp add --transport http lightdeck http://<appareil>:9999/mcp --header "Authorization: Bearer <clé>"`.
+   Si la commande contient `127.0.0.1` ou `localhost`, utilisez pour un autre ordinateur l’une des adresses affichées en dessous.
+4. Demandez ensuite à Claude Code, p. ex. : « Regarde mon projet lumière et propose-moi une ambiance calme pour le chant “Grand Dieu”. »
+
+**Sécurité :** à utiliser uniquement sur votre propre réseau (p. ex. à la maison). Traitez la clé comme un mot de passe, ne la
+partagez pas et ne la collez pas dans des projets ou des discussions – elle n’est jamais enregistrée ni exportée avec le projet.
+**Révoquer la clé** bloque immédiatement tous les programmes connectés ; désactiver masque l’interface. Chaque accès figure dans
+☰ › « Journal & redémarrage ». Trop de clés erronées bloquent l’adresse pendant une minute. Le rôle « préparer » est prévu pour
+l’étape suivante (créer des scènes et des chants).
+
 ## Questions fréquentes
 
 ### Le projecteur ne s’allume pas alors que la scène est active

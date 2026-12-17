@@ -649,6 +649,26 @@
       <div class="row"><input id="acNewUser" placeholder="Name" maxlength="40"><input id="acNewPw" type="password" placeholder="Passwort (mind. 8)" autocomplete="new-password">
         <select id="acNewRole"><option value="operator">Bediener</option><option value="technician" selected>Techniker</option><option value="admin">Admin</option></select>
         <button type="button" id="acAddUser">Anlegen</button></div>
+      <section id="acMcp" class="acmcp">
+        <h3 class="small">🤖 KI-Assistent (MCP)</h3>
+        <p class="muted small">Ein KI-Programm wie Claude Code kann dein Projekt lesen und beim Einrichten beraten (Szenen, Lieder, Gruppen).
+          Es meldet sich mit einem eigenen Schlüssel an. Nur im eigenen Netz verwenden, z. B. zu Hause beim Vorbereiten.</p>
+        <label class="check"><input type="checkbox" id="acMcpOn"> KI-Zugang erlauben</label>
+        <label>Die KI darf <select id="acMcpRole">
+          <option value="read">nur lesen</option>
+          <option value="prepare">vorbereiten (Szenen und Lieder anlegen, sobald verfügbar)</option></select></label>
+        <p class="small muted" id="acMcpState"></p>
+        <div class="row wrap"><button type="button" id="acMcpKey">🔑 Schlüssel erzeugen</button><button type="button" id="acMcpRevoke">Schlüssel widerrufen</button></div>
+        <div id="acMcpNew" class="protect" hidden>
+          <b>Neuer Schlüssel – nur jetzt sichtbar.</b>
+          <p class="small muted">Gleich kopieren oder unten den ganzen Befehl übernehmen. Später lässt er sich nicht mehr anzeigen, nur neu erzeugen.</p>
+          <div class="row"><input id="acMcpKeyVal" readonly aria-label="MCP-Schlüssel"><button type="button" id="acMcpCopyKey">📋 Kopieren</button></div>
+        </div>
+        <p class="small">Befehl für Claude Code (im Terminal des Rechners, auf dem Claude Code läuft):</p>
+        <textarea id="acMcpCmd" class="mcpcmd" readonly rows="4" aria-label="Befehl für Claude Code"></textarea>
+        <div class="row"><button type="button" id="acMcpCopyCmd">📋 Befehl kopieren</button><span class="grow"></span></div>
+        <p class="small muted" id="acMcpIps"></p>
+      </section>
       <div class="row end"><button value="cancel">Schließen</button></div>
     </form>
   </dialog>
