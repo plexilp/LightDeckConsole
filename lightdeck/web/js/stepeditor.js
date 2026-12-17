@@ -7,6 +7,7 @@ import { sortedFor, byFolder } from './listsort.js';
 import { fnOptions as fnSelectOptions } from './fnselect.js';
 import { t, tn } from './i18n.js';
 import { songOfChaser, partsLine } from './songindex.js';
+import { splitNote, joinNote } from './core/notecore.js';
 const INF = 4294967294;
 const PREVIEW_KEY = 'seqedit';   // Übersteuerung für „gewählten Schritt live zeigen“
 const sec = (ms) => (ms === null || ms === undefined || ms >= INF ? '' : String(Math.round(ms / 100) / 10));
@@ -27,7 +28,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
   const { api, st, esc, banner } = ctx;
   const id = (n) => (opts.prefix ? `id="${opts.prefix}${n}"` : '');
   if (!box.children.length) {
-    box.innerHTML = `<table class="fxtable"><thead><tr><th>#</th><th ${id('FnHead')} data-fnhead>${t('Stimmung')}</th><th>${t('Notiz')}</th><th>${t('Einblenden (s)')}</th><th>${t('Halten (s)')}</th><th></th></tr></thead><tbody ${id('Rows')} data-rows></tbody></table>
+    box.innerHTML = `<table class="fxtable"><thead><tr><th>#</th><th ${id('FnHead')} data-fnhead>${t('Stimmung')}</th><th>${t('Titel / Notiz')}</th><th>${t('Einblenden (s)')}</th><th>${t('Halten (s)')}</th><th></th></tr></thead><tbody ${id('Rows')} data-rows></tbody></table>
       <div class="row"><button type="button" ${id('Add')} data-add>＋ ${t('Schritt')}</button><span class="grow"></span><span class="muted small" ${id('Hint')} data-hint></span>
         <button type="button" ${id('Cancel')} data-cancel>${opts.cancelLabel || t('Abbrechen')}</button><button type="button" ${id('Save')} data-save class="primary">✓ ${t('Speichern')}</button></div>`;
   }
@@ -80,7 +81,8 @@ export function mountStepEditor(ctx, box, opts = {}) {
     q('rows').innerHTML = draft.map((s, i) => `<tr data-i="${i}" class="${isSeq() && i === selIdx ? 'stepsel' : ''}">
       <td><label class="stepmk" title="${t('Markieren (mehrere Schritte gemeinsam ändern)')}"><input type="checkbox" data-mark ${s.mark ? 'checked' : ''} aria-label="${t('Schritt {n} markieren', { n: i + 1 })}"> ${i + 1}</label></td>
       <td data-cell="fn" data-l="${isSeq() ? t('Licht') : t('Stimmung')}">${isSeq() ? seqCell(s, i) : `<select class="fn" aria-label="${t('Stimmung')}">${fnOptions(s.function)}</select>${songHint(s.function)}`}</td>
-      <td data-l="${t('Notiz')}"><input class="note" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}" value="${esc(s.note || '')}" placeholder="${t('z. B. Evangelium')}" maxlength="200"></td>
+      <td data-l="${t('Titel / Notiz')}" class="stepnotecell"><input class="note" aria-label="${t('Titel Schritt {n}', { n: i + 1 })}" value="${esc(splitNote(s.note).title)}" placeholder="${t('z. B. Evangelium')}" maxlength="200">
+        <textarea class="ntext" rows="${Math.min(4, Math.max(1, splitNote(s.note).text.split('\n').length))}" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}" placeholder="📝 ${t('Notiz (z. B. Ton: Mikro 3 an)')}" maxlength="400">${esc(splitNote(s.note).text)}</textarea></td>
       <td data-l="${t('Einblenden (s)')}"><input class="fi num" aria-label="${t('Einblenden in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
       <td data-l="${t('Halten (s)')}"><input class="hold num" aria-label="${t('Halten in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="${t('bis Weiter')}"></td>
       <td class="mv"><button type="button" data-mv="-1" title="${t('nach oben')}" aria-label="${t('Schritt {n} nach oben', { n: i + 1 })}">▲</button><button type="button" data-mv="1" title="${t('nach unten')}" aria-label="${t('Schritt {n} nach unten', { n: i + 1 })}">▼</button><button type="button" data-dup title="${t('Schritt doppeln')}" aria-label="${t('Schritt {n} doppeln', { n: i + 1 })}">⧉</button><button type="button" data-rm title="${t('Schritt entfernen')}" aria-label="${t('Schritt {n} entfernen', { n: i + 1 })}">✕</button></td></tr>`).join('')
@@ -94,7 +96,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
     for (const tr of q('rows').querySelectorAll('tr[data-i]')) {
       const s = draft[Number(tr.dataset.i)];
       if (!isSeq()) s.function = Number(tr.querySelector('.fn').value);
-      s.note = tr.querySelector('.note').value.trim();
+      s.note = joinNote(tr.querySelector('.note').value, tr.querySelector('.ntext')?.value);   /* erste Zeile Titel, dann die Notiz (core/notecore.js) */
       const fi = tr.querySelector('.fi').value, h = tr.querySelector('.hold').value;
       s.fadeIn = fi === '' ? 0 : Math.round(Number(fi) * 1000);
       s.hold = h === '' ? null : Math.round(Number(h) * 1000);
@@ -114,7 +116,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
   const light = mountSeqLight(ctx, q('seqlight'), {
     step: () => (isSeq() && draft && selIdx !== null ? draft[selIdx] : null),
     prev: () => (isSeq() && draft && selIdx ? draft[selIdx - 1] : null),
-    label: () => (draft?.[selIdx]?.note ? t('Schritt {n} „{note}“', { n: selIdx + 1, note: draft[selIdx].note }) : t('Schritt {n}', { n: selIdx + 1 })),
+    label: () => (splitNote(draft?.[selIdx]?.note).title ? t('Schritt {n} „{note}“', { n: selIdx + 1, note: splitNote(draft[selIdx].note).title }) : t('Schritt {n}', { n: selIdx + 1 })),
     changed: () => {
       markDirty(); preview();
       const s = draft?.[selIdx]; if (!s) return;
@@ -264,7 +266,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
     render();
   };
   q('cancel').onclick = () => { const c = cue; if (opts.onClose) opts.onClose(c); else close(); };
-  q('rows').addEventListener('input', markDirty);
+  q('rows').addEventListener('input', (e) => { markDirty(); if (e.target.matches('.ntext')) e.target.rows = Math.min(4, Math.max(1, e.target.value.split('\n').length)); });
   q('rows').addEventListener('change', (e) => {
     if (e.target.matches('select.fn')) { const td = e.target.closest('td'); td.querySelector('.stepsong')?.remove(); e.target.insertAdjacentHTML('afterend', songHint(Number(e.target.value))); }
     markDirty(); if (e.target.matches('.fi, .hold') && draft) { read(); render(); } });

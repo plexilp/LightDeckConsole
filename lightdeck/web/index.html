@@ -134,6 +134,7 @@
           <select id="cueSel" aria-label="Ablauf wählen"></select>
           <span id="cueInfo" class="muted small"></span>
           <span class="grow"></span>
+          <button id="cueNotes" class="cuentgl on" aria-pressed="true" title="Notizen (Ton, Licht, Besetzung) auf diesem Gerät anzeigen oder ausblenden">📝<span class="lbl"> Notizen</span></button>
           <button id="cueNew" data-role="technician" title="Neuer Ablauf aus Szenen">＋<span class="lbl"> Neuer Ablauf</span></button>
           <button id="cueNewSeq" data-role="technician" title="Neue Sequenz: jeder Schritt speichert das Licht, wie es gerade ist">＋<span class="lbl"> Sequenz</span></button>
           <button id="cueEdit" data-role="technician" title="Ablauf bearbeiten">✎<span class="lbl"> Bearbeiten</span></button>
@@ -142,9 +143,9 @@
         </div>
         <div id="songView" class="songview" data-songview="full" hidden></div>
         <div class="cuebig">
-          <div class="cuecard cur"><span class="lbl">Jetzt</span><span class="cuepausedbadge" id="cuePaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> Angehalten – die Zeit steht. ▶ setzt fort, „Weiter ▶“ geht gleich zum nächsten Schritt.</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span>
+          <div class="cuecard cur"><span class="lbl">Jetzt</span><span class="cuepausedbadge" id="cuePaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> Angehalten – die Zeit steht. ▶ setzt fort, „Weiter ▶“ geht gleich zum nächsten Schritt.</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span><div id="cueCurNotes" class="notesblk cuenotes" aria-live="polite" hidden></div>
             <div class="cuetimer" id="cueTimer" hidden><span class="bar"><i id="cueTimerBar"></i></span><span id="cueTimerText"></span></div></div>
-          <div class="cuecard next"><span class="lbl">Als Nächstes</span><b id="cueNext">–</b><span id="cueNextNote" class="note"></span></div>
+          <div class="cuecard next"><span class="lbl">Als Nächstes</span><b id="cueNext">–</b><span id="cueNextNote" class="note"></span><span id="cueNextNotes" class="ntshort" hidden></span></div>
         </div>
         <div class="cuesticky">
         <div class="cuectl">

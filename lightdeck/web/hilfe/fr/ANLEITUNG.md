@@ -105,6 +105,21 @@ Une liste de déroulement pour le culte : « Maintenant » et « Ensuite » en g
 - **＋ Séquence :** réglez la lumière, « ＋ Étape » l’enregistre comme étape suivante (sans créer de scènes avant) ; « 📷 reprendre » remplace la lumière d’une étape.
 - 📋 **Dans le Planificateur** ouvre la conduite dans le planificateur de culte.
 
+### 📝 Notes et formation (pour le son et la lumière)
+
+Si l’équipe fait aussi le son, il faut pour chaque chant et chaque étape quelque chose à relire – et qui joue (micros, poursuites sur les solistes).
+- **Chant** (Configuration › Chants, section « 4. Notes & formation ») : notes sur le chant et une **formation** – par personne nom,
+  instrument/rôle, place (facultatif) et une courte note (« micro 4 »). Les noms et rôles sont proposés ; « ⧉ Formation de … » reprend
+  la formation d’un autre chant. Les **notes par partie** (« Refrain : chœur plus fort, plus de réverbe ») sont avec la partie.
+- **Étape d’une conduite** (éditeur d’étapes, planificateur) : titre (une ligne, p. ex. « Évangile ») et en dessous une **note** (📝).
+- **Scènes, conduites, motifs RGB, mouvements, collections :** « 📝 Note » dans l’éditeur correspondant.
+- **En exploitation :** Jouer › Conduite affiche en grand toutes les notes de l’étape en cours (étape, chant et partie en cours, formation,
+  note de l’ambiance), un court aperçu pour la suivante ; les entrées avec notes portent 📝. Dans la barre du chant, 📝 déplie les notes
+  du chant. La vue chant les montre sous le titre, la formation sous forme de pastilles (« Anna · Chant · devant centre »).
+- **📝 Notes** en haut de la conduite active ou désactive l’affichage **par appareil** (p. ex. actif sur la tablette son, désactivé à la
+  régie lumière). Dans l’élément de layout « Chant » : case « 📝 Afficher les notes » dans les réglages de l’élément.
+- La vue d’impression contient les notes et la formation ; elles suivent l’export/import d’un chant.
+
 ## Live (tous)
 
 - **🩺 Diagnostic** (en haut de Live, aussi via ☰ › Diagnostic) : combien de projecteurs reçoivent actuellement un signal, ce qui tourne, ce qui est forcé

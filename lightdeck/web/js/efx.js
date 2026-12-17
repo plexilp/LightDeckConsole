@@ -1,5 +1,6 @@
 // LightDeck Console – Bewegungen (EFX von QLC+) für Moving Heads und Kollektionen (mehrere Funktionen zusammen).
 // Neue Datei für LightDeck Console (Apache-2.0). API: efx.*, collection.*, function.speed.set/rename/delete/start/stop.
+import { fnNoteField, keepNoteFocus } from './notes.js';
 import { listTools, sortedFor } from './listsort.js';
 import { t } from './i18n.js';
 import { fnOptions } from './fnselect.js';
@@ -34,7 +35,8 @@ export function mountEfx(ctx) {
   }
   async function open(id) { try { current = await api.call('efx.get', { id }); } catch (e) { banner(e.message, 'bad'); current = null; } ui.list.querySelectorAll('button').forEach((b) => b.classList.toggle('on', Number(b.dataset.id) === id)); render(); }
   const slider = (key, label, min, max) => `<label>${label} <span class="rng"><input type="range" data-k="${key}" min="${min}" max="${max}" value="${current[key]}"><b>${current[key]}</b></span></label>`;
-  function render() {
+  function render() { keepNoteFocus(renderInner); }   /* 📝 Notiz: Tippen nicht unterbrechen */
+  function renderInner() {
     if (!current) { ui.edit.innerHTML = `<p class="muted">${t('Links eine Bewegung wählen oder eine neue anlegen.')}</p>`; return; }
     const running = list.find((f) => f.id === current.id)?.running;
     const inEfx = new Set(current.fixtures.map((f) => f.fixture));
@@ -42,6 +44,7 @@ export function mountEfx(ctx) {
     ui.edit.innerHTML = `
       <div class="row"><input data-name class="nameinput" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}">
         <button data-play class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button><button data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button><button data-del class="danger">${t('Löschen')}</button></div>
+      ${fnNoteField(current.id)}
       <div class="grid2 mxform">
         <label>${t('Form')} <select data-k="algorithm">${current.algorithms.map((a) => `<option value="${a}" ${a === current.algorithm ? 'selected' : ''}>${FORMS[a] || a}</option>`).join('')}</select></label>
         <label>${t('Dauer einer Runde (s)')} <input data-speed type="number" min="0.1" step="0.1" value="${step}"></label>
@@ -114,13 +117,15 @@ export function mountCollections(ctx) {
   }
   async function open(id) { try { current = await api.call('collection.get', { id }); } catch (e) { banner(e.message, 'bad'); current = null; } render(); }
   const nameOf = (id) => all.find((f) => f.id === id)?.name || `#${id}`;
-  function render() {
+  function render() { keepNoteFocus(renderInner); }   /* 📝 Notiz: Tippen nicht unterbrechen */
+  function renderInner() {
     if (!current) { ui.edit.innerHTML = `<p class="muted">${t('Links eine Kollektion wählen oder eine neue anlegen.')}</p>`; return; }
     const running = list.find((f) => f.id === current.id)?.running;
     const free = all.filter((f) => f.id !== current.id && !current.functions.includes(f.id));
     ui.edit.innerHTML = `
       <div class="row"><input data-name class="nameinput" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}">
         <button data-play class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button><button data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button><button data-del class="danger">${t('Löschen')}</button></div>
+      ${fnNoteField(current.id)}
       <ol class="cuelist">${current.functions.map((id, i) => `<li><span class="n">${i + 1}</span><span><b>${esc(nameOf(id))}</b></span><span><button data-rm="${id}" title="${t('entfernen')}">✕</button></span></li>`).join('') || `<li class="muted">${t('Noch leer.')}</li>`}</ol>
       <div class="row"><select data-add>${fnOptions(free, { empty: '＋ ' + t('Funktion hinzufügen …') })}</select></div>`;
   }

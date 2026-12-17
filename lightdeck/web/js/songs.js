@@ -2,7 +2,9 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Konzept: lightdeck/docs/KONZEPT-LIEDER-AUSWAHL.md, Teil A (Stufe A1).
 //
 // Daten (Projekt, Schlüssel "songs"): [{ id, title, folder, base, chaser, parts: [{ id, kind, name, color, changes, fadeMs,
-//   effects: [Funktions-IDs], scene, coll }], order: [Teil-IDs, Wiederholungen erlaubt] }]
+//   effects: [Funktions-IDs], scene, coll, notes? }], order: [Teil-IDs, Wiederholungen erlaubt], notes?, lineup? }]
+//   notes (Lied) / parts[].notes (Teil) = Notizen für Ton und Licht, im Betrieb im Ablauf und in der Lied-Ansicht zu sehen;
+//   lineup = Besetzung [{ name, role, place, note }] (wer spielt was, wo – z. B. für Mikros und Spots auf Solisten). Optional.
 //   changes = { energy: Stufen (±10 % je Stufe, alle Lampen), energies: [{ group | fixtures: [QLC-IDs], energy: Stufen }],
 //     colors: [{ group | fixtures: [QLC-IDs], hex, level }], chans: [{ group | fixtures: [QLC-IDs], role: Kanalart, value: 0–255 }] }
 //   „energies“ und „chans“ (Energie bzw. Kanäle je Gruppe/Auswahl) sind optional – ältere Lieder haben sie nicht. Kanäle werden über die
@@ -21,6 +23,7 @@ import { ROLE_LABELS } from '../sim/fixtures.js';
 import { listTools, byFolder } from './listsort.js';
 import { fnOptions, byName } from './fnselect.js';
 import { t, tn } from './i18n.js';
+import { cleanLineup, cleanText, SONG_NOTES_MAX, PART_NOTES_MAX, LINEUP_MAX } from './core/notecore.js';
 import { exportSongs, mountSongImport } from './songtransfer.js';
 import { isAiSong, onAiIndex, acceptButton, acceptAi } from './aiindex.js';
 
@@ -91,6 +94,7 @@ export function mountSongs(ctx, openEditor) {
   let saveChain = Promise.resolve(), busy = 0;   // busy: eigenes Speichern/Berechnen läuft (Ereignisse davon nicht neu laden)
   function save() {
     const value = JSON.parse(JSON.stringify(songs));
+    for (const x of value) { if (x.lineup) { x.lineup = cleanLineup(x.lineup); if (!x.lineup.length) delete x.lineup; } if (typeof x.notes === 'string') { x.notes = cleanText(x.notes, SONG_NOTES_MAX); if (!x.notes) delete x.notes; } }
     busy++;
     saveChain = saveChain.then(async () => {
       try { const r = await api.call('project.extra.set', { key: 'songs', value }); rev = r.rev; } catch (e) { banner(e.message, 'bad'); }
@@ -138,7 +142,7 @@ export function mountSongs(ctx, openEditor) {
     commitTimer = setTimeout(go, 350);
     return Promise.resolve();
   }
-  async function flush() { if (pendingCommit) { clearTimeout(commitTimer); const s = pendingCommit; pendingCommit = null; await save(); await runMaterialize(s); } await matChain; }
+  async function flush() { if (noteTimer) await noteSave(true); if (pendingCommit) { clearTimeout(commitTimer); const s = pendingCommit; pendingCommit = null; await save(); await runMaterialize(s); } await matChain; }
 
   // ---------------------------------------------------------------- Liste
   let tools = null;
@@ -207,10 +211,55 @@ export function mountSongs(ctx, openEditor) {
             <div class="sgadd" data-oadd></div>
           </section>
         </div>
-      </div>`;
+      </div>
+      <section class="sgsec sgnotes"><h4>4. ${t('Notizen & Besetzung')}</h4>
+        <p class="muted small">${t('Für Ton und Licht: erscheint im Betrieb im Ablauf und in der Lied-Ansicht. Notizen je Teil stehen beim Teil.')}</p>
+        <label class="sgnotelbl">📝 ${t('Notizen zum Lied')}<textarea data-snotes rows="3" maxlength="${SONG_NOTES_MAX}" placeholder="${t('z. B. Gitarre steigt erst im 2. Refrain ein, Schluss a cappella')}">${esc(s.notes || '')}</textarea></label>
+        <h5 class="sgluh">🎤 ${t('Besetzung')} <small class="muted" data-lucount></small></h5>
+        <div class="sglineup" data-lineup></div>
+        <div class="row"><button type="button" data-luadd>＋ ${t('Person')}</button>
+          <button type="button" data-lucopy title="${t('Besetzung eines anderen Lieds übernehmen')}" ${songs.some((x) => x !== s && (x.lineup || []).length) ? '' : 'hidden'}>⧉ ${t('Besetzung von …')}</button>
+          <select data-lufrom hidden aria-label="${t('Besetzung von …')}"></select></div>
+        <datalist id="sgLuNames"></datalist><datalist id="sgLuRoles"></datalist><datalist id="sgLuPlaces"></datalist>
+      </section>`;
     renderParts();
+    renderLineup();
     renderAiMark();
   }
+  // ---------------------------------------------------------------- Besetzung (wer spielt was, wo)
+  const ROLE_SUGGEST = () => [t('Gesang'), t('Chor'), t('Gitarre'), t('E-Gitarre'), t('Bass'), t('Schlagzeug'), t('Cajon'), t('Klavier'), t('Keyboard'), t('Orgel'), t('Geige'), t('Flöte'), t('Saxofon'), t('Trompete'), t('Moderation')];
+  const PLACE_SUGGEST = () => [t('vorne Mitte'), t('vorne links'), t('vorne rechts'), t('hinten links'), t('hinten rechts'), t('Empore'), t('am Flügel')];
+  function luOptions(key, extra) {
+    const set = new Set();
+    for (const x of songs) for (const r of x.lineup || []) if (r[key]) set.add(r[key]);
+    for (const v of extra) set.add(v);
+    return [...set].sort(byName).slice(0, 300).map((v) => `<option value="${esc(v)}"></option>`).join('');
+  }
+  function renderLineup() {
+    const el = q('lineup'); if (!el || !cur) return;
+    const s = cur, list = s.lineup || [];
+    el.innerHTML = list.map((r, i) => `<div class="sglurow" data-li="${i}">
+        <input data-lu="name" value="${esc(r.name || '')}" maxlength="60" list="sgLuNames" placeholder="${t('Name')}" aria-label="${t('Name, Person {n}', { n: i + 1 })}" translate="no">
+        <input data-lu="role" value="${esc(r.role || '')}" maxlength="60" list="sgLuRoles" placeholder="${t('Instrument / Rolle')}" aria-label="${t('Instrument / Rolle, Person {n}', { n: i + 1 })}" translate="no">
+        <input data-lu="place" value="${esc(r.place || '')}" maxlength="60" list="sgLuPlaces" placeholder="${t('Platz (optional)')}" aria-label="${t('Platz, Person {n}', { n: i + 1 })}" translate="no">
+        <input data-lu="note" value="${esc(r.note || '')}" maxlength="120" placeholder="${t('Notiz (z. B. Mikro 4, Spot)')}" aria-label="${t('Notiz, Person {n}', { n: i + 1 })}" translate="no">
+        <span class="sglubtn"><button type="button" data-lumv="-1" ${i ? '' : 'disabled'} aria-label="${t('Person {n} nach oben', { n: i + 1 })}">▲</button><button type="button" data-lumv="1" ${i < list.length - 1 ? '' : 'disabled'} aria-label="${t('Person {n} nach unten', { n: i + 1 })}">▼</button><button type="button" data-lurm aria-label="${t('Person {n} entfernen', { n: i + 1 })}">✕</button></span></div>`).join('')
+      || `<p class="muted small">${t('Noch niemand eingetragen – „＋ Person“.')}</p>`;
+    q('lucount').textContent = list.length ? `(${list.length})` : '';
+    q('luadd').disabled = list.length >= LINEUP_MAX;
+    box.querySelector('#sgLuNames').innerHTML = luOptions('name', []);
+    box.querySelector('#sgLuRoles').innerHTML = luOptions('role', ROLE_SUGGEST());
+    box.querySelector('#sgLuPlaces').innerHTML = luOptions('place', PLACE_SUGGEST());
+  }
+  // Notizen und Besetzung ändern das Licht nicht: nur speichern (kurz verzögert beim Tippen), nicht neu berechnen
+  let noteTimer = null;
+  function noteSave(now) {
+    clearTimeout(noteTimer); noteTimer = null;
+    if (now) return save();
+    noteTimer = setTimeout(() => { noteTimer = null; save(); }, 600);
+    return Promise.resolve();
+  }
+  const tidyLineup = (s) => { s.lineup = cleanLineup(s.lineup); if (!s.lineup.length) delete s.lineup; };
   /** „🤖 von KI ✓ übernehmen“ im Lied-Editor (übernimmt das Lied und seine Teil-Szenen/Abläufe) */
   function renderAiMark() {
     const el = q('aimark'); if (!el) return;
@@ -245,6 +294,12 @@ export function mountSongs(ctx, openEditor) {
   }
   function renderPart() {
     const el = q('part'); if (!el) return;
+    /* tippt man gerade in den Teil-Notizen, bleibt das Feld nach dem Neuzeichnen im Fokus */
+    const ae = document.activeElement, keep = ae && ae.matches?.('[data-pnotes]') && el.contains(ae) ? { a: ae.selectionStart, b: ae.selectionEnd, part: selPart } : null;
+    renderPartInner(el);
+    if (keep && keep.part === selPart) { const ta = el.querySelector('[data-pnotes]'); if (ta) { ta.focus(); try { ta.setSelectionRange(keep.a, keep.b); } catch { /* egal */ } } }
+  }
+  function renderPartInner(el) {
     const p = cur?.parts.find((x) => x.id === selPart);
     if (!p) { el.innerHTML = `<h4>${t('Teil')}</h4><p class="muted small">${t('Erst einen Teil anlegen.')}</p>`; return; }
     const e = Number(p.changes.energy) || 0;
@@ -254,6 +309,7 @@ export function mountSongs(ctx, openEditor) {
       <div class="row"><label>${t('Name')} <input data-pname value="${esc(p.name)}" maxlength="40" translate="no"></label>
         <label>${t('Art')} <select data-pkind>${kindOpts(p.kind)}</select></label>
         <label>${t('Kachelfarbe')} <input type="color" data-pop data-pcolor value="${esc(p.color || '#888888')}"></label></div>
+      <label class="sgnotelbl">📝 ${t('Notizen zu diesem Teil')}<textarea data-pnotes rows="2" maxlength="${PART_NOTES_MAX}" placeholder="${t('z. B. Chor hoch, mehr Hall')}">${esc(p.notes || '')}</textarea></label>
       <div class="row sgsumrow"><span class="sgsum" data-psum>${esc(summary(p))}</span><span class="grow"></span>
         <button type="button" data-preset ${hasChanges(p) || p.effects.length ? '' : 'disabled'} title="${t('Alle Änderungen dieses Teils verwerfen')}">↺ ${t('wie Basis')}</button></div>
       <div class="row sgenergy"><b>${t('Energie')}</b><button type="button" data-en="-1" aria-label="${t('dunkler')}">− ${t('dunkler')}</button>
@@ -526,6 +582,21 @@ export function mountSongs(ctx, openEditor) {
         return;
       }
       if (b.matches('[data-orm]') && selOrder >= 0) { s.order.splice(selOrder, 1); selOrder = Math.min(selOrder, s.order.length - 1); renderParts(); commit(); return; }
+      if (b.matches('[data-luadd]')) {
+        s.lineup = (s.lineup || []).concat([{ name: '', role: '', place: '', note: '' }]).slice(0, LINEUP_MAX);
+        renderLineup(); q('lineup').querySelector('.sglurow:last-child [data-lu="name"]')?.focus(); return;
+      }
+      if (b.dataset.lumv || b.matches('[data-lurm]')) {
+        const i = Number(b.closest('[data-li]').dataset.li), list = s.lineup || [];
+        if (b.dataset.lumv) { const j = i + Number(b.dataset.lumv); if (j >= 0 && j < list.length) [list[i], list[j]] = [list[j], list[i]]; }
+        else list.splice(i, 1);
+        tidyLineup(s); renderLineup(); noteSave(true); return;
+      }
+      if (b.matches('[data-lucopy]')) {
+        const sel = q('lufrom');
+        sel.innerHTML = `<option value="">${t('– Lied wählen –')}</option>` + songs.filter((x) => x !== s && (x.lineup || []).length).sort((a, c) => byName(a.title, c.title)).map((x) => `<option value="${esc(x.id)}">${esc(x.title)} (${(x.lineup || []).length})</option>`).join('');
+        sel.hidden = false; sel.focus(); return;
+      }
       const p = curPart(); if (!p) return;
       if (b.dataset.en) { p.changes.energy = Math.max(-9, Math.min(10, (Number(p.changes.energy) || 0) + Number(b.dataset.en))); renderParts(); commit(); return; }
       if (b.matches('[data-preset]')) { p.changes = {}; p.effects = []; renderParts(); commit(); return; }
@@ -569,8 +640,17 @@ export function mountSongs(ctx, openEditor) {
       if (el.matches('[data-title]')) { const v = el.value.trim(); if (v) { s.title = v.slice(0, 120); renderList(); commit(); } else el.value = s.title; return; }
       if (el.matches('[data-folder]')) { s.folder = el.value.trim().slice(0, 60); renderList(); commit(); return; }
       if (el.matches('[data-base]')) { s.base = el.value === '' ? null : Number(el.value); render(); commit(); return; }
+      if (el.matches('[data-snotes]')) { s.notes = cleanText(el.value, SONG_NOTES_MAX); if (!s.notes) delete s.notes; noteSave(true); return; }
+      if (el.matches('[data-lu]')) { noteSave(true); return; }   /* bereinigt wird beim Speichern (save) – die Zeilen hier behalten ihre Nummern */
+      if (el.matches('[data-lufrom]')) {
+        const from = songs.find((x) => x.id === el.value); el.hidden = true; if (!from) return;
+        const have = new Set((s.lineup || []).map((r) => (r.name + '|' + r.role).toLowerCase()));
+        s.lineup = (s.lineup || []).concat((from.lineup || []).filter((r) => !have.has((r.name + '|' + r.role).toLowerCase())).map((r) => ({ ...r })));
+        tidyLineup(s); renderLineup(); noteSave(true); return;
+      }
       if (el.matches('[data-addpart]')) { if (!el.value) return; const p = newPart(s, el.value); selPart = p.id; el.value = ''; renderParts(); commit(); return; }
       const p = curPart(); if (!p) return;
+      if (el.matches('[data-pnotes]')) { p.notes = cleanText(el.value, PART_NOTES_MAX); if (!p.notes) delete p.notes; noteSave(true); return; }
       if (el.matches('[data-pname]')) { const v = el.value.trim(); if (v) p.name = v.slice(0, 40); renderParts(); commit(); return; }
       if (el.matches('[data-pkind]')) {
         const old = KINDS[p.kind];
@@ -601,6 +681,12 @@ export function mountSongs(ctx, openEditor) {
   });
   box.addEventListener('input', (e) => {
     const el = e.target;
+    if (el.matches('[data-snotes]') && cur) { cur.notes = el.value.slice(0, SONG_NOTES_MAX); noteSave(); return; }
+    if (el.matches('[data-pnotes]')) { const p = curPart(); if (p) { p.notes = el.value.slice(0, PART_NOTES_MAX); noteSave(); } return; }
+    if (el.matches('[data-lu]') && cur) {
+      const r = cur.lineup?.[Number(el.closest('[data-li]').dataset.li)]; if (!r) return;
+      r[el.dataset.lu] = el.value; noteSave(); return;
+    }
     if (el.matches('[data-hval]')) {
       const p = curPart(); const c = p?.changes.chans?.[Number(el.closest('[data-hi]').dataset.hi)]; if (!c) return;
       c.value = Number(el.value); el.nextElementSibling.textContent = el.value;
@@ -627,9 +713,10 @@ export function mountSongs(ctx, openEditor) {
 
   // von außen: anderswo gespeichert, Funktionen geändert, Basis geändert, laufende Funktionen
   api.on('project.extra', async (d) => {
-    if (box.hidden || (d.key && d.key !== 'songs') || pendingCommit || busy) return;
+    if (box.hidden || (d.key && d.key !== 'songs') || pendingCommit || busy || noteTimer) return;
     const r = await api.call('project.extra.get', { key: 'songs' }).catch(() => null);
-    if (!r || r.rev === rev || busy || pendingCommit) return;
+    if (!r || r.rev === rev || busy || pendingCommit || noteTimer) return;
+    if (box.contains(document.activeElement) && document.activeElement.matches('textarea, input[data-lu]')) return;   /* nicht mitten im Tippen neu zeichnen */
     const id = cur?.id; await loadData(); cur = songs.find((s) => s.id === id) || null; render();
   });
   let baseTimer = null;

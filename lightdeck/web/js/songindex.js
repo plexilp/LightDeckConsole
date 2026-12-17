@@ -5,7 +5,7 @@
 import { KINDS } from './songs.js';
 import { t } from './i18n.js';
 
-let byChaser = new Map();   // Ablauf-ID → { id, title, chaser, parts: [{ name, kind, color }] in der Reihenfolge }
+let byChaser = new Map();   // Ablauf-ID → { id, title, chaser, notes, lineup, parts: [{ id, name, kind, color, notes }] in der Reihenfolge }
 let byFn = new Map();       // Teil-Szene/-Kollektion → { song, part }
 let raw = [];               // Lied-Liste, wie sie in project.extra „songs“ steht (für die gruppierten Auswahlfelder, fnselect.js)
 const subs = new Set();
@@ -38,7 +38,8 @@ export function setSongs(list) {
     if (!s || typeof s !== 'object') continue;
     const parts = new Map((s.parts || []).map((p) => [p.id, p]));
     const song = { id: s.id, title: s.title || '', folder: s.folder || '', base: s.base ?? null, chaser: s.chaser,
-      parts: (s.order || []).map((pid) => parts.get(pid)).filter(Boolean).map((p) => ({ name: p.name, kind: p.kind, color: p.color || KINDS[p.kind]?.color || '#56607a' })) };
+      notes: typeof s.notes === 'string' ? s.notes : '', lineup: Array.isArray(s.lineup) ? s.lineup : [],   /* Notizen und Besetzung (notes.js) */
+      parts: (s.order || []).map((pid) => parts.get(pid)).filter(Boolean).map((p) => ({ id: p.id, name: p.name, kind: p.kind, color: p.color || KINDS[p.kind]?.color || '#56607a', notes: typeof p.notes === 'string' ? p.notes : '' })) };
     if (Number.isInteger(s.chaser)) bc.set(s.chaser, song);
     for (const p of s.parts || []) for (const id of [p.scene, p.coll]) if (Number.isInteger(id)) bf.set(id, { song, part: p.name });
   }

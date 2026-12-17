@@ -103,6 +103,21 @@ Lista cue na nabożeństwo: „Teraz” i „Następny” duże, notatki do każ
 - **＋ Sekwencja:** ustaw światło, „＋ Krok” zapisuje je jako następny krok (bez wcześniejszego tworzenia scen); „📷 przejmij” zastępuje światło kroku.
 - 📋 **W Plannerze** otwiera listę cue w Plannerze nabożeństwa.
 
+### 📝 Notatki i skład (dla dźwięku i światła)
+
+Kto robi też dźwięk, potrzebuje przy każdej pieśni i każdym kroku czegoś do przeczytania – i kto gra (mikrofony, spoty na solistów).
+- **Pieśń** (Ustawienia › Pieśni, sekcja „4. Notatki i skład”): notatki do pieśni i **skład** – dla każdej osoby imię, instrument/rola,
+  miejsce (opcjonalnie) i krótka notatka („mikrofon 4”). Imiona i role są podpowiadane; „⧉ Skład z …” przejmuje skład innej pieśni.
+  **Notatki do części** („Refren: chór głośniej, więcej pogłosu”) są przy części.
+- **Krok przebiegu** (edytor kroków, planer): tytuł (jedna linia, np. „Ewangelia”) i pod nim **notatka** (📝).
+- **Sceny, przebiegi, wzory RGB, ruchy, kolekcje:** „📝 Notatka” w odpowiednim edytorze.
+- **Podczas pracy:** Obsługa › Przebieg pokazuje duże wszystkie notatki bieżącego kroku (krok, pieśń i bieżąca część, skład, notatka
+  nastroju), dla następnego krótki podgląd; pozycje z notatkami mają 📝. Na pasku pieśni 📝 rozwija notatki pieśni. Widok pieśni pokazuje
+  je pod tytułem, skład jako kafelki („Anna · Śpiew · z przodu na środku”).
+- **📝 Notatki** u góry przebiegu włącza lub wyłącza wyświetlanie **na danym urządzeniu** (np. włączone na tablecie dźwięku, wyłączone
+  przy pulpicie światła). W elemencie układu „Pieśń”: zaznacz „📝 Pokaż notatki” w ustawieniach elementu.
+- Widok wydruku zawiera notatki i skład; przy eksporcie/imporcie pieśni są przenoszone.
+
 ## Na żywo (wszyscy)
 
 - **🩺 Diagnostyka** (u góry w Na żywo, także przez ☰ › Diagnostyka): ile opraw dostaje teraz sygnał, co działa, co jest nadpisane

@@ -2,6 +2,7 @@
 // Stimmung vorschlagen, Lieder aus der Bibliothek zuordnen, Ablauf-Schritte und gespeicherten Plan bauen.
 // Neue Datei für LightDeck Console (Apache-2.0). Genutzt von service.js (Browser) UND vom Server (MCP-Werkzeug plan_service
 // über QJSEngine). Regeln für js/core/ (Sprachumfang von QJSEngine/Qt 6.4): siehe colorcore.js.
+import { joinNote } from './notecore.js';
 
 export const normT = (s) => String(s || '').replace(/\s+/g, ' ').trim().toLowerCase();
 const words = (s) => normT(s).replace(/[^a-z0-9äöüß ]/g, ' ').split(' ').filter((w) => w.length >= 4);
@@ -110,6 +111,7 @@ export function planRecord(o) {
     text: String(o.text || '').slice(0, 20000), rows: o.rows.filter((r) => r.title.trim()).map((r) => {
       const row = { title: r.title.trim(), type: r.type, mood: r.mood };
       if (r.type === 'song') row.song = rowTarget(r);
+      if (r.note && String(r.note).trim()) row.note = String(r.note).trim().slice(0, 400);   /* Notiz der Zeile (geht als weitere Zeilen in die Schritt-Notiz) */
       return row;
     }) };
   const plans = o.plans.filter((p) => p.id !== plan.id).concat([plan]).slice(-200);
@@ -118,9 +120,9 @@ export function planRecord(o) {
   for (const r of used) if (r.type === 'song') next.push({ title: r.title.trim(), function: r.mood });
   return { plan, plans, moods: next.slice(-500) };
 }
-/** Schritte des Ablaufs aus den Zeilen (nur Punkte mit Stimmung) */
+/** Schritte des Ablaufs aus den Zeilen (nur Punkte mit Stimmung); Schritt-Notiz = Titel + (ab Zeile 2) Notiz der Zeile */
 export const planSteps = (rows, fadeS) => rows.filter((r) => r.mood !== null && r.title.trim())
-  .map((r) => ({ function: r.mood, note: r.title.trim(), fadeIn: Math.max(0, Number(fadeS) || 0) * 1000, hold: null }));
+  .map((r) => ({ function: r.mood, note: joinNote(r.title, r.note), fadeIn: Math.max(0, Number(fadeS) || 0) * 1000, hold: null }));
 
 /** „Liste übernehmen“ in einen leeren Planer: Zeilen mit vorgeschlagener Stimmung */
 export const planRows = (ctx, text) => parseList(text).map((it) => Object.assign({}, it, { mood: suggestFor(ctx, it) }));

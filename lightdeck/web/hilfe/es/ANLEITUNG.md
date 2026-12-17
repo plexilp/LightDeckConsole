@@ -104,6 +104,21 @@ Una lista para el culto: «Ahora» y «A continuación» en grande, notas por pa
 - **＋ Secuencia:** ajusta la luz y «＋ Paso» la guarda como paso siguiente (sin crear antes escenas); «📷 importar» sustituye la luz de un paso.
 - 📋 **En el planificador** abre la lista de cues en el planificador del culto.
 
+### 📝 Notas y formación (para sonido y luz)
+
+Si el equipo también lleva el sonido, necesita algo que leer para cada canción y cada paso – y quién toca (micros, focos a solistas).
+- **Canción** (Configurar › Canciones, sección «4. Notas y formación»): notas de la canción y una **formación** – por persona nombre,
+  instrumento/rol, lugar (opcional) y una nota corta («micro 4»). Se sugieren nombres y roles; «⧉ Formación de …» toma la formación de
+  otra canción. Las **notas por parte** («Estribillo: coro más alto, más reverb») están en la parte.
+- **Paso de un desarrollo** (editor de pasos, planificador): título (una línea, p. ej. «Evangelio») y debajo una **nota** (📝).
+- **Escenas, desarrollos, patrones RGB, movimientos, colecciones:** «📝 Nota» en el editor correspondiente.
+- **Durante el uso:** Operar › Desarrollo muestra en grande todas las notas del paso actual (paso, canción y parte actual, formación,
+  nota del ambiente), una vista corta del siguiente; las entradas con notas llevan 📝. En la barra de la canción 📝 despliega las notas.
+  La vista de canción las muestra bajo el título, la formación como fichas («Anna · Voz · delante centro»).
+- **📝 Notas** arriba en el desarrollo activa o desactiva la vista **por dispositivo** (p. ej. activa en la tableta de sonido, desactivada
+  en la mesa de luz). En el elemento de layout «Canción»: casilla «📝 Mostrar notas» en los ajustes del elemento.
+- La vista de impresión incluye las notas y la formación; al exportar/importar una canción se conservan.
+
 ## Live (todos)
 
 - **🩺 Diagnóstico** (arriba en Live, también en ☰ › Diagnóstico): cuántos focos reciben señal ahora, qué está en marcha, qué está forzado

@@ -5,6 +5,8 @@
 // Geräte – so bleiben mehrere Geräte gleich, und Numpad/MIDI-Tasten wirken auch hier sichtbar.
 import { KINDS } from './songs.js';
 import { t } from './i18n.js';
+import { songById, songNotesHtml, notesShown } from './notes.js';
+import { onSongIndex } from './songindex.js';
 
 const kindLabel = (k) => KINDS[k]?.label || k || '';
 const kindColor = (p) => p.color || KINDS[p.kind]?.color || '#56607a';
@@ -14,7 +16,7 @@ export function mountSongView(ctx) {
   const { api, esc, banner } = ctx;
   let state = null;
 
-  function html(compact) {
+  function html(compact, notes = '') {
     const s = state;
     if (!s || !s.song) {
       const list = s?.songs || [];
@@ -36,6 +38,7 @@ export function mountSongView(ctx) {
         <div class="svtitle"><small>${esc(svc ? svc.name : t('Lied'))}${pos}${s.running ? '' : ' · ' + t('gestoppt')}</small><b>${esc(s.title)}</b></div>
         <button type="button" class="svsong" data-sv="nextSong" title="${t('nächstes Lied')}" aria-label="${t('nächstes Lied')}"><span class="lbl">${t('nächstes Lied')} </span>▶</button>
       </div>
+      ${notes ? `<div class="svnotes notesblk${compact ? ' compact' : ''}">${notes}</div>` : ''}
       <div class="svbody">
         <div class="svmain">
           <ol class="svtiles" aria-label="${t('Teile – antippen springt dorthin')}">${tiles}</ol>
@@ -62,12 +65,20 @@ export function mountSongView(ctx) {
     for (const el of document.querySelectorAll('[data-songview]')) render(el);
     for (const fn of listeners) { try { fn(state); } catch (e) { console.error(e); } }   /* Ablauf-Liste, Lied-Leiste, Lieder-Editor */
   }
+  /** Notizen des Lieds (Lied, aktueller Teil, Besetzung) – im Bereich „Ablauf“ nach dem Schalter „📝 Notizen“ des Geräts,
+      im Layout-Element nach seiner Einstellung (data-svnotes) */
+  function notesOf(el, compact) {
+    const on = compact ? el.dataset.svnotes === '1' : notesShown('cue');
+    if (!on || !state?.song) return '';
+    return songNotesHtml(songById(state.song), state.running ? state.part : null, { esc, bare: true });
+  }
   function render(el) {
     const compact = el.dataset.songview === 'compact';
-    const sig = JSON.stringify(state) + compact;
+    const notes = notesOf(el, compact);
+    const sig = JSON.stringify(state) + compact + notes;
     if (el._sig === sig) return;
     el._sig = sig;
-    el.innerHTML = html(compact);
+    el.innerHTML = html(compact, notes);
     el.classList.toggle('running', !!state?.running);
     el.closest('.widget')?.classList.toggle('on', !!state?.running);   /* Layout-Element leuchtet, solange ein Lied läuft */
     el.querySelector('.svtile.cur')?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' });
@@ -92,6 +103,7 @@ export function mountSongView(ctx) {
     try { state = await api.call('song.state'); renderAll(); } catch { /* ältere Version ohne song.* */ }
   }
   api.on('song.state', (d) => { state = d; renderAll(); });
+  onSongIndex(() => { for (const el of document.querySelectorAll('[data-songview]')) render(el); });   /* Notizen geändert */
   api.on('hello', load);
 
   return {
@@ -100,6 +112,6 @@ export function mountSongView(ctx) {
     onChange: (fn) => { listeners.add(fn); return () => listeners.delete(fn); },
     get state() { return state; },
     /** Markup-Hülle für ein Layout-Element (wird beim nächsten renderAll gefüllt) */
-    host: (compact) => `<div class="songview${compact ? ' compact' : ''}" data-songview="${compact ? 'compact' : 'full'}">${html(compact)}</div>`,
+    host: (compact, notes) => `<div class="songview${compact ? ' compact' : ''}" data-songview="${compact ? 'compact' : 'full'}" ${notes ? 'data-svnotes="1"' : ''}>${html(compact)}</div>`,
   };
 }

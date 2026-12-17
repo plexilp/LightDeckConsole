@@ -6,6 +6,7 @@ import { listTools } from './listsort.js';
 import { fnOptions } from './fnselect.js';
 import { t, tn, locale } from './i18n.js';
 import { songOfChaser, partsLine, onSongIndex } from './songindex.js';
+import { fnNoteField } from './notes.js';
 
 const ORDERS = [['single', t('einmal (bleibt am Ende stehen)')], ['loop', t('immer wieder (Schleife)')], ['pingpong', t('hin und zurück')], ['random', t('zufällig')]];
 
@@ -35,6 +36,7 @@ export function mountChasers(ctx, kind, box) {
       <label>${t('Wiederholen')} <select data-order>${ORDERS.map(([v, label]) => `<option value="${v}">${label}</option>`).join('')}</select></label>
       <label>${t('Richtung')} <select data-dir><option value="forward">${t('vorwärts')}</option><option value="backward">${t('rückwärts')}</option></select></label>
       <span class="muted small" data-info></span></div>
+    <div data-fnnotebox></div>
     <div class="cueeditor setupsteps" data-editor></div>
     <p class="muted" data-empty hidden></p>`;
   const q = (k) => box.querySelector(`[data-${k}]`);
@@ -85,12 +87,13 @@ export function mountChasers(ctx, kind, box) {
     q('empty').hidden = has;
     q('empty').textContent = seq ? t('Noch keine Sequenz – „＋ Neue Sequenz“ speichert als ersten Schritt das Licht, wie es gerade ist.')
       : t('Noch kein Ablauf – „＋ Neuer Ablauf“.');
-    if (!has) { editor.close(); return; }
+    if (!has) { editor.close(); q('fnnotebox').innerHTML = ''; delete q('fnnotebox').dataset.id; return; }
     q('order').value = cue.runOrder || 'single';
     q('dir').value = cue.direction || 'forward';
     const sg = !seq && songOfChaser(cue.id);
     q('info').textContent = tn(cue.count, '1 Schritt', '{n} Schritte') + (sg ? ' · 🎵 ' + t('Lied-Ablauf von „{name}“ – Teile und Reihenfolge unter Einrichten › Lieder', { name: sg.title }) : '');
     q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Testen');
+    { const nb = q('fnnotebox'); if (nb.dataset.id !== String(cue.id)) { nb.dataset.id = String(cue.id); nb.innerHTML = fnNoteField(cue.id); } }   /* 📝 Notiz zum Ablauf (notes.js) */
     editor.open(cue);
   }
   // Wiederholen/Richtung: sofort speichern (mit den gespeicherten Schritten, ein offener Entwurf bleibt erhalten)

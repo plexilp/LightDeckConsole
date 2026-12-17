@@ -7,6 +7,7 @@ import { t, locale } from './i18n.js';
 import { songOfChaser, onSongIndex, partsLine } from './songindex.js';
 import { KINDS } from './songs.js';
 import { fnOptions } from './fnselect.js';
+import { stepTitle, stepText, fnNote, onFnNotes, songByChaser, songHasNotes, songNotesHtml, lineupSummary, notesShown, setNotesShown, onNotesToggle } from './notes.js';
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
 
@@ -51,6 +52,28 @@ export function mountCue(ctx) {
   /** läuft dieses Lied gerade (song.state), und ist es der Schritt s? */
   const songLive = (s) => !!(song?.running && song.chaser === s.function);
   const stepName = (s) => { const sg = songOfChaser(s.function); return sg ? '🎵 ' + sg.title : (s.name || t('(leer)')); };
+  // ---- Notizen (notes.js): Schritt-Notiz (ab Zeile 2), Lied-Notizen mit Teil und Besetzung, Notiz der Funktion
+  const showNotes = () => notesShown('cue');
+  const hasNotes = (s) => !!(s && (stepText(s.note) || songHasNotes(songByChaser(s.function)) || fnNote(s.function)));
+  /** ausführlicher Notiz-Block (aktueller Schritt) */
+  function notesFor(s, isCur) {
+    if (!s) return '';
+    const out = [];
+    const tx = stepText(s.note);
+    if (tx) out.push(`<div class="nt-step nt-text">${esc(tx)}</div>`);
+    const sg = songByChaser(s.function);
+    if (sg) out.push(songNotesHtml(sg, isCur && songLive(s) ? song.part : null, { esc, bare: true }));
+    const fn = fnNote(s.function);
+    if (fn) out.push(`<div class="nt-fn"><small class="muted" translate="no">${esc(s.name || '')}:</small> <span class="nt-text">${esc(fn)}</span></div>`);
+    return out.join('');
+  }
+  /** kurze Vorschau (nächster Schritt): eine Zeile Text */
+  function notesShort(s) {
+    if (!s) return '';
+    const sg = songByChaser(s.function);
+    return [stepText(s.note), sg?.notes, sg ? lineupSummary(sg.lineup) : '', fnNote(s.function)].filter((x) => x && String(x).trim())
+      .map((x) => String(x).trim().replace(/\s*\n\s*/g, ' / ')).join(' · ');
+  }
   function songParts(s, isCur) {
     const sg = songOfChaser(s.function); if (!sg) return '';
     if (isCur && songLive(s)) {
@@ -66,18 +89,24 @@ export function mountCue(ctx) {
     const on = !!(song?.running && song.song);
     bar.hidden = !on;
     if (!on) { bar._sig = ''; return; }
-    const sig = JSON.stringify([song.title, song.index, song.name, song.kind, song.next, song.parts?.length]);
+    const sg = songByChaser(song.chaser), nOpen = localStorage.getItem('ldc.cue.songnotes') === '1';
+    const nHtml = songHasNotes(sg) ? songNotesHtml(sg, song.part, { esc, bare: true }) : '';
+    const sig = JSON.stringify([song.title, song.index, song.name, song.kind, song.next, song.parts?.length, nHtml, nOpen]);
     if (bar._sig === sig) return;
     bar._sig = sig;
+    bar.classList.toggle('hasnotes', !!nHtml);
     const cur = (song.parts || [])[song.index];
     bar.innerHTML = `<button type="button" class="csbinfo" data-csong="show" title="${t('Zum Lied in der Liste')}" style="--c:${esc(cur?.color || KINDS[song.kind]?.color || '#56607a')}">
         <span class="csbt">🎵 <b>${esc(song.title)}</b></span><span class="csbp">${esc(partName({ name: song.name, kind: song.kind }))}<small> · ${song.next ? esc(t('als Nächstes: {name}', { name: partName(song.next) })) : t('Ende des Lieds')}</small></span></button>
       <button type="button" data-csong="prev" aria-label="${t('voriger Teil')}" title="${t('voriger Teil')}" ${song.index > 0 ? '' : 'disabled'}>◀</button>
-      <button type="button" data-csong="next" class="go" title="${t('nächster Teil im Lied')}" ${song.next ? '' : 'disabled'}><span>${t('Weiter')} ▶</span>${song.next ? `<small>${esc(partName(song.next))}</small>` : ''}</button>`;
+      <button type="button" data-csong="next" class="go" title="${t('nächster Teil im Lied')}" ${song.next ? '' : 'disabled'}><span>${t('Weiter')} ▶</span>${song.next ? `<small>${esc(partName(song.next))}</small>` : ''}</button>`
+      + (nHtml ? `<button type="button" data-csong="notes" class="csbnbtn ${nOpen ? 'on' : ''}" aria-expanded="${nOpen}" aria-controls="cueSongNotes" title="${t('Notizen zum Lied ein-/ausklappen')}" aria-label="${t('Notizen zum Lied')}">📝</button>
+        <div class="csbnotes notesblk" id="cueSongNotes" ${nOpen ? '' : 'hidden'}>${nHtml}</div>` : '');
   }
   function songAct(b) {
     const sv = ctx.songView; if (!sv) return;
     if (b.dataset.cpart !== undefined) sv.call('song.go', { song: song?.song, index: Number(b.dataset.cpart) });
+    else if (b.dataset.csong === 'notes') { localStorage.setItem('ldc.cue.songnotes', localStorage.getItem('ldc.cue.songnotes') === '1' ? '0' : '1'); renderSongBar(); }
     else if (b.dataset.csong === 'show') $('#cueList li.cur')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     else if (b.dataset.csong) sv.call('song.' + b.dataset.csong);
   }
@@ -87,6 +116,7 @@ export function mountCue(ctx) {
     const info = $('#cueInfo');
     if (!cue) {
       $('#cueCur').textContent = '–'; $('#cueCurNote').textContent = ''; $('#cueNext').textContent = '–'; $('#cueNextNote').textContent = '';
+      $('#cueCurNotes').innerHTML = ''; $('#cueNextNotes').textContent = '';
       $('#cueList').innerHTML = `<li class="empty">${t('Für einen Ablauf ein Lauflicht (Chaser) mit Schritten anlegen. Notizen je Schritt erscheinen hier groß.')}</li>`;
       info.textContent = '';
       return;
@@ -95,13 +125,16 @@ export function mountCue(ctx) {
     const nextIndex = cue.running ? cue.step + 1 : 0;
     const next = stepAt(nextIndex);
     $('#cueCur').textContent = cur ? `${cue.step + 1}. ${stepName(cur)}${cur && songLive(cur) && song.name ? ' › ' + partName(song) : ''}` : (cue.running ? '…' : t('noch nicht gestartet'));
-    $('#cueCurNote').textContent = cur?.note || '';
+    $('#cueCurNote').textContent = cur ? stepTitle(cur.note) : '';
+    { const h = showNotes() && cur ? notesFor(cur, true) : ''; const el = $('#cueCurNotes'); if (el._h !== h) { el._h = h; el.innerHTML = h; } el.hidden = !h; }
     $('#cueNext').textContent = next ? `${nextIndex + 1}. ${stepName(next)}` : (cue.running ? t('Ende des Ablaufs') : '–');
-    $('#cueNextNote').textContent = next?.note || '';
+    $('#cueNextNote').textContent = next ? stepTitle(next.note) : '';
+    { const tx = showNotes() ? notesShort(next) : ''; $('#cueNextNotes').textContent = tx ? '📝 ' + tx : ''; $('#cueNextNotes').hidden = !tx; }
+    renderNotesToggle();
     info.textContent = t('{n} Schritte', { n: cue.count }) + (cue.running ? ' · ' + t('läuft') : '');
     $('#cueGo').textContent = cue.running ? t('Weiter ▶') : t('Start ▶');
     $('#cueList').innerHTML = cue.steps.map((s) => { const isCur = cue.running && s.index === cue.step; return `<li data-step="${s.index}" class="${isCur ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''} ${songOfChaser(s.function) ? 'song' : ''}">
-      <span class="n">${s.index + 1}</span><span><b>${esc(stepName(s))}</b>${s.note ? `<br><span class="note">${esc(s.note)}</span>` : ''}${songParts(s, isCur)}</span>
+      <span class="n">${s.index + 1}</span><span><b>${esc(stepName(s))}</b>${hasNotes(s) ? ` <span class="ntmark" title="${t('hat Notizen')}" aria-label="${t('hat Notizen')}">📝</span>` : ''}${stepTitle(s.note) ? `<br><span class="note">${esc(stepTitle(s.note))}</span>` : ''}${showNotes() && stepText(s.note) ? `<span class="ntline">${esc(stepText(s.note))}</span>` : ''}${songParts(s, isCur)}</span>
       <span class="t">${s.fadeIn ? t('Einblenden {time}', { time: secs(s.fadeIn) }) + ' · ' : ''}${s.hold >= 4294967294 ? t('bis „Weiter“') : t('Halten {time}', { time: secs(s.hold) })}</span></li>`; }).join('');
     // nur bei einem neuen Schritt zur aktuellen Zeile scrollen – ein neuer Lied-Teil soll das Scrollen nicht stören
     const key = cue.id + ':' + (cue.running ? cue.step : -1);
@@ -174,6 +207,16 @@ export function mountCue(ctx) {
   $('#songView').addEventListener('click', (e) => sv?.act(e.target));
   sv?.onChange((d) => { song = d; render(); });
   onSongIndex(() => { renderSelect(); render(); });
+  onFnNotes(() => render());
+  // „📝 Notizen“ je Gerät (Ton-Pult zeigt sie, Licht-Pult kann sie ausblenden); gilt auch für die Lied-Ansicht
+  function renderNotesToggle() {
+    const b = $('#cueNotes'); if (!b) return;
+    const on = showNotes();
+    b.classList.toggle('on', on); b.setAttribute('aria-pressed', String(on));
+  }
+  $('#cueNotes').addEventListener('click', () => setNotesShown('cue', !showNotes()));
+  onNotesToggle(() => { render(); sv?.renderAll(); });
+  renderNotesToggle();
   applyMode();
   $('#cueGo').onclick = () => act('cue.go');
   $('#cueBack').onclick = () => act('cue.back');

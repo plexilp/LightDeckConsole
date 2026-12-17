@@ -2017,6 +2017,163 @@ await step('Ablauf › Liste mit Liedern: 🎵 Titel und Teile je Schritt, laufe
   }
 });
 
+await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor; Notiz der Szene; Ablauf zeigt sie (aktuell groß, nächster kurz, 📝, Lied-Leiste), Schalter je Gerät; Lied-Ansicht und Layout-Element; Schritt-Notiz Titel/Notiz übersteht Speichern, Neuladen und den Planer', async () => {
+  const ids = await page.evaluate(async () => {
+    const sc = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 2).map((f) => f.qlcFid);
+    const before = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value;
+    localStorage.removeItem('ldc.notes.cue'); localStorage.removeItem('ldc.cue.songnotes');
+    return { sc, before: Array.isArray(before) ? before : null, svc: null, song: null };
+  });
+  const songOf = () => page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (r.value || []).find((s) => s.title === 'Notizlied') || null));
+  try {
+    // ---- Lied-Editor: Notizen, Teil-Notiz, Besetzung
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('songs');
+    dialogAnswer = { prompt: 'Notizlied' };
+    await clickNow('#setupSongs [data-new]');
+    dialogAnswer = {};
+    await page.waitForSelector('#setupSongs [data-snotes]', { timeout: T(8000) });
+    await page.select('#setupSongs [data-base]', String(ids.sc[0]));
+    await setVal('#setupSongs [data-snotes]', 'Schluss a cappella');
+    await page.waitForSelector('#setupSongs .sgtile.on', { timeout: T(3000) });
+    await setVal('#setupSongs [data-pnotes]', 'Leise beginnen');
+    await clickNow('#setupSongs [data-luadd]');
+    await setVal('#setupSongs [data-li="0"] [data-lu="name"]', 'Anna');
+    await setVal('#setupSongs [data-li="0"] [data-lu="role"]', 'Gesang');
+    await setVal('#setupSongs [data-li="0"] [data-lu="place"]', 'vorne Mitte');
+    await setVal('#setupSongs [data-li="0"] [data-lu="note"]', 'Mikro 4');
+    await clickNow('#setupSongs [data-luadd]');
+    assert.ok(await page.$('#setupSongs #sgLuNames option[value="Anna"]'), 'benutzte Namen werden vorgeschlagen');
+    assert.ok(await page.$('#setupSongs #sgLuRoles option[value="Gitarre"]'), 'Rollen werden vorgeschlagen');
+    await setVal('#setupSongs [data-li="1"] [data-lu="name"]', 'Ben');
+    await setVal('#setupSongs [data-li="1"] [data-lu="role"]', 'Gitarre');
+    await clickNow('#setupSongs [data-li="1"] [data-lumv="-1"]');
+    await page.waitForFunction(() => document.querySelector('#setupSongs [data-li="0"] [data-lu="name"]')?.value === 'Ben', { timeout: T(3000) });
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => { const s = (r.value || []).find((x) => x.title === 'Notizlied');
+      return s && s.notes === 'Schluss a cappella' && s.parts[0].notes === 'Leise beginnen' && JSON.stringify((s.lineup || []).map((r) => [r.name, r.role, r.place, r.note])) === JSON.stringify([['Ben', 'Gitarre', '', ''], ['Anna', 'Gesang', 'vorne Mitte', 'Mikro 4']])
+        && Number.isInteger(s.chaser); }), { timeout: T(8000), polling: 300 });
+    const song = await songOf();
+    ids.song = song.chaser;
+    await page.waitForFunction((c) => window.ldc.api.call('cue.get', { id: c }).then((x) => x.steps.length === 4), { timeout: T(8000), polling: 300 }, song.chaser);
+    // Ablauf: Szene mit Schritt-Notiz (Titel + Notiz), das Lied, Szene ohne Notiz
+    ids.svc = await page.evaluate(async (x) => {
+      const api = window.ldc.api;
+      const c = await api.call('chaser.create', { name: 'Notiz-Gottesdienst', steps: [{ function: x.sc[0], note: 'Begrüßung\nMikro 1 an', hold: null }, { function: x.song, hold: null }, { function: x.sc[1], note: 'Segen', hold: null }] });
+      window.ldc.st.fnList = await api.call('function.list');
+      return c.id;
+    }, ids);
+    // ---- Notiz der Szene im Szenen-Editor
+    await subnav('scenes');
+    await page.waitForSelector(`#scList button[data-id="${ids.sc[0]}"]`, { timeout: T(5000) });
+    await clickNow(`#scList button[data-id="${ids.sc[0]}"]`);
+    await page.waitForSelector(`#scEdit textarea[data-fnnote="${ids.sc[0]}"]`, { timeout: T(5000) });
+    await page.evaluate((id) => { const d = document.querySelector('#scEdit details.fnnote'); d.open = true; const ta = d.querySelector('textarea'); ta.focus(); ta.value = 'Nebel vorher an'; ta.dispatchEvent(new Event('input', { bubbles: true })); }, ids.sc[0]);
+    await page.waitForFunction((id) => window.ldc.api.call('project.extra.get', { key: 'fnNotes' }).then((r) => r.value?.[String(id)] === 'Nebel vorher an'), { timeout: T(6000), polling: 300 }, ids.sc[0]);
+    // ---- Bedienen › Ablauf
+    await page.click('#areas button[data-area="cue"]');
+    await clickNow('#cueMode button[data-mode="list"]');
+    await page.evaluate((id) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })), ids.svc);
+    await page.waitForFunction(() => document.querySelector('#cueList li[data-step="0"] .ntline')?.textContent === 'Mikro 1 an', { timeout: T(8000) });
+    assert.ok(await page.$('#cueList li[data-step="1"] .ntmark'), 'Lied mit Notizen: 📝');
+    assert.ok(!(await page.$('#cueList li[data-step="2"] .ntmark')), 'Schritt ohne Notizen: kein 📝');
+    assert.strictEqual(await page.$eval('#cueList li[data-step="0"] .note', (e) => e.textContent), 'Begrüßung', 'Liste zeigt nur die erste Zeile als Titel');
+    assert.ok(await page.$eval('#cueNotes', (b) => b.classList.contains('on')), 'Notizen standardmäßig an');
+    await clickNow('#cueList li[data-step="0"]');
+    await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Begrüßung' && /Mikro 1 an/.test(document.querySelector('#cueCurNotes').textContent)
+      && /Nebel vorher an/.test(document.querySelector('#cueCurNotes').textContent), { timeout: T(6000) });
+    const nxt = await page.$eval('#cueNextNotes', (e) => e.textContent);
+    assert.match(nxt, /Schluss a cappella/); assert.match(nxt, /Ben \(Gitarre\)/);
+    await clickNow('#cueList li[data-step="1"]');
+    await page.waitForFunction(() => /Leise beginnen/.test(document.querySelector('#cueCurNotes').textContent)
+      && [...document.querySelectorAll('#cueCurNotes .lineupchips li')].map((l) => l.textContent.trim()).some((x) => x.startsWith('Anna · Gesang · vorne Mitte')), { timeout: T(8000) });
+    await page.waitForSelector('#cueSongBar [data-csong="notes"]', { timeout: T(5000) });
+    assert.ok(await page.$eval('#cueSongNotes', (e) => e.hidden), 'Lied-Leiste: Notizen erst zugeklappt');
+    await clickNow('#cueSongBar [data-csong="notes"]');
+    await page.waitForFunction(() => { const e = document.querySelector('#cueSongNotes'); return e && !e.hidden && /Schluss a cappella/.test(e.textContent); }, { timeout: T(3000) });
+    // nächster Teil: Notiz des Teils verschwindet (Refrain hat keine)
+    await clickNow('#cueSongBar [data-csong="next"]');
+    await page.waitForFunction(() => !/Leise beginnen/.test(document.querySelector('#cueCurNotes').textContent) && /Schluss a cappella/.test(document.querySelector('#cueCurNotes').textContent), { timeout: T(6000) });
+    // Schalter je Gerät: aus → keine Notizen, an → wieder da
+    await clickNow('#cueNotes');
+    await page.waitForFunction(() => document.querySelector('#cueCurNotes').hidden && !document.querySelector('#cueList .ntline') && localStorage.getItem('ldc.notes.cue') === '0', { timeout: T(3000) });
+    await clickNow('#cueNotes');
+    await page.waitForFunction(() => !document.querySelector('#cueCurNotes').hidden && document.querySelector('#cueList .ntline'), { timeout: T(3000) });
+    // Lied-Ansicht: Notizen unter dem Titel, Besetzung als Kärtchen
+    await clickNow('#cueSongBar [data-csong="prev"]');
+    await clickNow('#cueMode button[data-mode="song"]');
+    await page.waitForFunction(() => /Leise beginnen/.test(document.querySelector('#songView .svnotes')?.textContent || '') && document.querySelectorAll('#songView .svnotes .lineupchips li').length === 2, { timeout: T(6000) });
+    await clickNow('#cueNotes');
+    await page.waitForFunction(() => !document.querySelector('#songView .svnotes'), { timeout: T(3000) });
+    await clickNow('#cueNotes');
+    await clickNow('#cueMode button[data-mode="list"]');
+    // Layout-Element „Lied“ mit Einstellung „📝 Notizen anzeigen“
+    await page.evaluate(async () => {
+      const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+      const layouts = (r.value || []).filter((l) => l.id !== 'lyNotes');
+      layouts.push({ id: 'lyNotes', name: 'Notizen', pages: [{ id: 'pgN', name: 'N', items: [{ id: 'wSongN', type: 'song', size: 'b', notes: true }, { id: 'wSongP', type: 'song', size: 'b' }] }] });
+      await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+    });
+    await page.click('#areas button[data-area="play"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyNotes'), { timeout: T(8000) });
+    await page.select('#layoutSel', 'lyNotes');
+    await page.waitForFunction(() => /Leise beginnen/.test(document.querySelector('.widget[data-item="wSongN"] .svnotes')?.textContent || '')
+      && document.querySelector('.widget[data-item="wSongP"] .svtitle') && !document.querySelector('.widget[data-item="wSongP"] .svnotes'), { timeout: T(6000) });
+    // ---- Schritt-Editor: Titel und Notiz getrennt, gespeichert als eine Schritt-Notiz
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('chaser');
+    await selectRetry('#setupChaser [data-sel]', String(ids.svc), () => document.querySelector('#setupChaser [data-rows] tr[data-i="0"] input.note')?.value === 'Begrüßung');
+    assert.strictEqual(await page.$eval('#setupChaser [data-rows] tr[data-i="0"] textarea.ntext', (e) => e.value), 'Mikro 1 an');
+    await setVal('#setupChaser [data-rows] tr[data-i="0"] input.note', 'Willkommen');
+    await setVal('#setupChaser [data-rows] tr[data-i="0"] textarea.ntext', 'Kerze an\nGlocke');
+    await clickNow('#setupChaser [data-save]');
+    await page.waitForFunction((c) => window.ldc.api.call('cue.get', { id: c }).then((x) => x.steps[0].note === 'Willkommen\nKerze an\nGlocke'), { timeout: T(6000), polling: 300 }, ids.svc);
+    // im gespeicherten Projekt (QLC+-XML) bleibt der Zeilenumbruch erhalten
+    const fromXml = await page.evaluate(async (c) => {
+      const r = await window.ldc.api.call('project.export');
+      const doc = new DOMParser().parseFromString(r.xml, 'application/xml');
+      const fn = [...doc.getElementsByTagName('Function')].find((f) => f.getAttribute('ID') === String(c));
+      return fn ? [...fn.getElementsByTagName('Step')].map((s) => s.getAttribute('Note')) : null;
+    }, ids.svc);
+    assert.strictEqual(fromXml?.[0], 'Willkommen\nKerze an\nGlocke', 'XML: ' + JSON.stringify(fromXml));
+    // Neuladen: Editor zeigt wieder Titel und Notiz getrennt
+    await page.reload();
+    await page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading && window.ldc.api.role === 'admin', { timeout: T(15000) });
+    await page.evaluate(() => document.querySelector('#areas button[data-area="setup"]').click());
+    await subnav('chaser');
+    await selectRetry('#setupChaser [data-sel]', String(ids.svc), () => document.querySelector('#setupChaser [data-rows] tr[data-i="0"] input.note')?.value === 'Willkommen');
+    assert.strictEqual(await page.$eval('#setupChaser [data-rows] tr[data-i="0"] textarea.ntext', (e) => e.value), 'Kerze an\nGlocke');
+    // Planer: Zeile hat Titel und Notiz getrennt; Notiz ändern und speichern schreibt sie in den Schritt zurück
+    await clickNow('#setupChaser [data-plan]');
+    await page.waitForFunction(() => !document.querySelector('#setupPlanner').hidden && document.querySelectorAll('#setupPlanner tr[data-i]').length === 3, { timeout: T(8000) });
+    assert.deepStrictEqual(await page.$$eval('#setupPlanner tr[data-i]', (l) => l.map((tr) => [tr.querySelector('[data-t]').value, tr.querySelector('[data-nt]').value])),
+      [['Willkommen', 'Kerze an\nGlocke'], ['Notizlied', ''], ['Segen', '']]);
+    await setVal('#setupPlanner tr[data-i="2"] [data-nt]', 'Licht langsam aus');
+    await clickNow('#setupPlanner [data-create]');
+    await page.waitForFunction((c) => window.ldc.api.call('cue.get', { id: c }).then((x) => x.steps.map((s) => s.note).join('|') === 'Willkommen\nKerze an\nGlocke|Notizlied|Segen\nLicht langsam aus'), { timeout: T(8000), polling: 300 }, ids.svc);
+    // Druckansicht: Schritt-Notiz, Lied-Notizen und Besetzung, Notiz der Szene
+    const printed = await page.evaluate(async () => { const m = await import('./js/print.js'); const d = document.createElement('div'); d.innerHTML = m.printHtml(await m.collectPrintData(window.ldc.api)); return d.textContent; });
+    for (const rx of [/Kerze an/, /Schluss a cappella/, /Leise beginnen/, /vorne Mitte/, /Nebel vorher an/]) assert.match(printed, rx);
+  } finally {
+    await page.evaluate(async (x) => {
+      const api = window.ldc.api;
+      await api.call('song.stop').catch(() => {});
+      if (x.svc) await api.call('function.stop', { id: x.svc }).catch(() => {});
+      const plans = (await api.call('project.extra.get', { key: 'servicePlans' })).value;
+      if (Array.isArray(plans)) await api.call('project.extra.set', { key: 'servicePlans', value: plans.filter((p) => p.chaser !== x.svc) });
+      const r = await api.call('project.extra.get', { key: 'layouts' });
+      await api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((l) => l.id !== 'lyNotes') });
+      const songs = (await api.call('project.extra.get', { key: 'songs' })).value || [];
+      for (const s of songs.filter((y) => y.title === 'Notizlied')) for (const id of [s.chaser, ...s.parts.flatMap((p) => [p.scene, p.coll])]) if (Number.isInteger(id)) await api.call('function.delete', { id }).catch(() => {});
+      await api.call('project.extra.set', { key: 'songs', value: x.before });
+      await api.call('project.extra.set', { key: 'fnNotes', value: null });
+      if (x.svc) await api.call('function.delete', { id: x.svc }).catch(() => {});
+      localStorage.removeItem('ldc.notes.cue'); localStorage.removeItem('ldc.cue.songnotes'); localStorage.removeItem('ldc.cue.mode');
+      window.ldc.st.fnList = await api.call('function.list');
+    }, ids).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Einrichten › Lieder: nur eine Vorschau (neuer Teil beendet den vorigen), Leiste „Vorschau läuft“ mit Beenden, Kachel markiert, „Läuft live“ getrennt, beim Verlassen aus', async () => {
   const env = await page.evaluate(async () => {
     const api = window.ldc.api;

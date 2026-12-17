@@ -102,6 +102,21 @@ Een cuelijst voor de dienst: “Nu” en “Hierna” groot, notities per stap, 
 - **＋ Sequentie:** stel het licht in, “＋ Stap” slaat het op als volgende stap (zonder eerst scènes aan te maken); “📷 overnemen” vervangt het licht van een stap.
 - 📋 **In de planner** opent de cuelijst in de dienstplanner.
 
+### 📝 Notities en bezetting (voor geluid en licht)
+
+Wie ook het geluid doet, heeft per lied en per stap iets nodig om na te lezen – en wie er meespeelt (microfoons, spots op solisten).
+- **Lied** (Inrichten › Liederen, sectie „4. Notities & bezetting”): notities bij het lied en een **bezetting** – per persoon naam,
+  instrument/rol, plaats (optioneel) en een korte notitie („microfoon 4”). Namen en rollen worden voorgesteld; „⧉ Bezetting van …”
+  neemt de bezetting van een ander lied over. **Notities per deel** („Refrein: koor harder, meer galm”) staan bij het deel.
+- **Stap van een verloop** (stappeneditor, planner): titel (één regel, bijv. „Evangelie”) en daaronder een **notitie** (📝).
+- **Scènes, verlopen, RGB-patronen, bewegingen, collecties:** „📝 Notitie” in de betreffende editor.
+- **Tijdens gebruik:** Bedienen › Verloop toont bij de huidige stap alle notities groot (stap, lied en huidig deel, bezetting, notitie van
+  de stemming), bij de volgende een korte preview; items met notities hebben 📝. In de liedbalk klapt 📝 de liednotities uit. De
+  liedweergave toont ze onder de titel, de bezetting als kaartjes („Anna · Zang · voor midden”).
+- **📝 Notities** bovenaan het verloop zet de weergave **per apparaat** aan of uit (bijv. aan op de geluidstablet, uit op de lichttafel).
+  In het layout-element „Lied”: vinkje „📝 Notities tonen” in de instellingen van het element.
+- De afdrukweergave bevat de notities en de bezetting; bij export/import van een lied gaan ze mee.
+
 ## Live (iedereen)
 
 - **🩺 Probleemoplossing** (bovenin Live, ook via ☰ › Probleemoplossing): hoeveel armaturen nu signaal krijgen, wat er draait, wat is overschreven

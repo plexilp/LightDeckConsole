@@ -6,6 +6,7 @@
 // Die Layouts selbst normalisiert sim/layouts.js (DMX Simulator, unverändert) – es kennt diese Arten nicht. Deshalb werden sie
 // hier vorher herausgenommen, geprüft und an derselben Stelle wieder eingesetzt (normLayouts).
 import { songOfChaser } from './songindex.js';
+import { stepTitle, stepText, joinNote } from './core/notecore.js';
 /** Schritt-Name im Ablauf-Element: Lied-Abläufe mit 🎵 und Titel */
 const songName = (x) => { const sg = songOfChaser(x?.function); return sg ? '🎵 ' + sg.title : x?.name; };
 import { colorPalettes } from './palettes.js';
@@ -58,7 +59,8 @@ export function normalizeWidget(it) {
       x: Math.max(0, Math.min(1, Number(p?.x) || 0)), y: Math.max(0, Math.min(1, Number(p?.y) || 0)) })) };
   if (it.type === 'action') return { ...base, mode: it.mode === 'stopall' ? 'stopall' : 'blackout' };
   if (it.type === 'stage') return { ...base, ...(it.view === 'plan' ? { view: 'plan' } : {}) };   // view: Grundriss statt 3D
-  if (it.type === 'master' || it.type === 'audio' || it.type === 'song') return base;
+  if (it.type === 'master' || it.type === 'audio') return base;
+  if (it.type === 'song') return { ...base, ...(it.notes ? { notes: true } : {}) };   // notes: Notizen und Besetzung des Lieds im Element zeigen
   if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
   if (it.type === 'matrix') return { ...base, fn: String(it.fn || '') };
   if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}), ...(it.pick ? { pick: true } : {}) };   // pick: Ablauf per Auswahl wechselbar   // steps: Schrittliste im Element
@@ -262,7 +264,7 @@ export function mountWidgets(ctx) {
         <input type="range" class="wvslider" min="0" max="100" value="${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)}" data-wslider aria-label="${m ? t('Master') : t('Submaster')}">
         <span class="wval">${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)} %</span></div>`;
     }
-    if (it.type === 'song') return `<div class="pad widget wsong ${it.size}" data-item="${it.id}">${ctx.songView ? ctx.songView.host(true) : ''}</div>`;   /* Lied-Ansicht (songview.js) */
+    if (it.type === 'song') return `<div class="pad widget wsong ${it.size}" data-item="${it.id}">${ctx.songView ? ctx.songView.host(true, !!it.notes) : ''}</div>`;   /* Lied-Ansicht (songview.js) */
     if (it.type === 'stage') return `<div class="pad widget wstage ${it.size}" data-item="${it.id}"><div class="wstagehost" data-stagehost></div></div>`;
     if (it.type === 'audio') {
       return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head(t('Licht nach Musik'), esc(it.label || ''))}
@@ -310,7 +312,7 @@ export function mountWidgets(ctx) {
         if (!c) { loadCue(f.qlcFid).then(() => update()); continue; }
         const cur = c.running && c.step >= 0 ? c.steps?.[c.step] : null;
         const nxt = c.steps?.[c.running ? (c.step + 1) % Math.max(1, c.count) : 0];
-        el.querySelector('.wcuenow').textContent = cur ? `${c.step + 1}. ${songName(cur)}${cur.note ? ' – ' + cur.note : ''}` : t('noch nicht gestartet');
+        el.querySelector('.wcuenow').textContent = cur ? `${c.step + 1}. ${songName(cur)}${stepTitle(cur.note) ? ' – ' + stepTitle(cur.note) : ''}` : t('noch nicht gestartet');
         el.querySelector('.wcuenext').textContent = nxt ? t('als Nächstes: {name}', { name: songName(nxt) }) : '';
         { const g = el.querySelector('[data-cue="go"]'), lbl = c.running ? t('Weiter') : t('Start'); if (g.dataset.t !== lbl) { g.dataset.t = lbl; g.innerHTML = `<span class="wlbl">${lbl} </span>▶`; g.setAttribute('aria-label', lbl); } }
         el.classList.toggle('on', !!c.running);
@@ -326,9 +328,9 @@ export function mountWidgets(ctx) {
             list.dataset.sig = sig;
             const n = (c.steps || []).length;
             list.innerHTML = (c.steps || []).map((x, i) => editing
-              ? `<li class="ed ${i === curIdx ? 'cur' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || t('(leer)'))}</b><input data-cuenote="${i}" value="${esc(x.note || '')}" placeholder="${t('Notiz')}" maxlength="200" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}"></span>
+              ? `<li class="ed ${i === curIdx ? 'cur' : ''}"><span class="n">${i + 1}</span><span><b>${esc(x.name || t('(leer)'))}</b><input data-cuenote="${i}" value="${esc(stepTitle(x.note))}" placeholder="${t('Titel')}" maxlength="200" aria-label="${t('Titel Schritt {n}', { n: i + 1 })}"></span>
                 <span class="cueedbtns"><button class="wbtn" data-cuemv="${i}:-1" ${i === 0 ? 'disabled' : ''} aria-label="${t('Schritt {n} nach oben', { n: i + 1 })}">▲</button><button class="wbtn" data-cuemv="${i}:1" ${i === n - 1 ? 'disabled' : ''} aria-label="${t('Schritt {n} nach unten', { n: i + 1 })}">▼</button><button class="wbtn" data-cuerm="${i}" aria-label="${t('Schritt {n} entfernen', { n: i + 1 })}">✕</button></span></li>`
-              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(songName(x) || t('(leer)'))}</b>${x.note ? `<small>${esc(x.note)}</small>` : ''}</span>${i === nextIdx && c.running && i < n - 1 ? `<button class="wbtn wskip" data-cueskip title="${t('Diesen Schritt überspringen')}">` + ICON_SKIP + '</button>' : ''}</li>`).join('');
+              : `<li data-cuestep="${i}" class="${i === curIdx ? 'cur' : ''} ${i === nextIdx ? 'next' : ''}"><span class="n">${i + 1}</span><span><b>${esc(songName(x) || t('(leer)'))}</b>${stepTitle(x.note) ? `<small>${esc(stepTitle(x.note))}</small>` : ''}${stepText(x.note) ? ' <small class="ntmark" title="' + esc(stepText(x.note)) + '">📝</small>' : ''}</span>${i === nextIdx && c.running && i < n - 1 ? `<button class="wbtn wskip" data-cueskip title="${t('Diesen Schritt überspringen')}">` + ICON_SKIP + '</button>' : ''}</li>`).join('');
             const li = list.querySelector('li.cur') || list.querySelector('li.next');
             if (li && (li.offsetTop < list.scrollTop || li.offsetTop + li.offsetHeight > list.scrollTop + list.clientHeight)) list.scrollTop = Math.max(0, li.offsetTop - list.clientHeight / 3);
             // nächster Schritt (mit „Überspringen“) ganz sichtbar – auf kleinen Bildschirmen (Pi) wichtiger als Platz über dem aktuellen
@@ -421,7 +423,7 @@ export function mountWidgets(ctx) {
     const inp = e.target.closest?.('.widget.wcue [data-cuenote]'); if (!inp) return;
     const el = inp.closest('.widget'), it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item), f = it && fnOf(it); if (!f) return;
     const c = cueCache.get(f.qlcFid); if (!c?.steps) return;
-    const steps = c.steps.map((x, i) => ({ function: x.function, note: i === Number(inp.dataset.cuenote) ? inp.value.trim() : (x.note || ''), fadeIn: x.fadeIn, fadeOut: x.fadeOut, hold: x.hold >= 4294967294 ? null : x.hold }));
+    const steps = c.steps.map((x, i) => ({ function: x.function, note: i === Number(inp.dataset.cuenote) ? joinNote(inp.value, stepText(x.note)) : (x.note || ''), fadeIn: x.fadeIn, fadeOut: x.fadeOut, hold: x.hold >= 4294967294 ? null : x.hold }));
     try { await api.call('chaser.steps.set', { id: f.qlcFid, steps }); await loadCue(f.qlcFid); update(); } catch (err) { banner(err.message, 'bad'); }
   });
   // Countdown im Ablauf-Element (Schritte mit fester Haltezeit), 4× je Sekunde
@@ -699,7 +701,7 @@ export function mountWidgets(ctx) {
     const firstOf = (types) => st.show.functions.find((f) => types.includes(f.type))?.id || '';
     const it = normalizeWidget({ type: k, id: uid(), fn: k === 'matrix' ? firstOf(['matrix']) : k === 'cue' ? firstOf(['chaser', 'sequence']) : '',
       fns: k === 'solo' ? st.show.functions.filter((f) => f.type === 'scene').slice(0, 4).map((f) => f.id)
-        : k === 'tempo' ? st.show.functions.filter((f) => ['chaser', 'matrix'].includes(f.type)).slice(0, 2).map((f) => f.id) : [], mode: 'time' });
+        : k === 'tempo' ? st.show.functions.filter((f) => ['chaser', 'matrix'].includes(f.type)).slice(0, 2).map((f) => f.id) : [], mode: 'time', notes: k === 'song' });   /* neues Lied-Element: Notizen an */
     pg.items.push(it); ctx.saveLayouts(); ctx.buildPads(); open(it);
   });
   function open(it) {
@@ -730,6 +732,7 @@ export function mountWidgets(ctx) {
     if (it.type === 'xy' && it.presets.length) body += `<p class="small muted">${t('Gemerkte Positionen (Haken weg = löschen):')}</p><div class="pick">${it.presets.map((q, i) =>
       `<label><input type="checkbox" data-wpre="${i}" checked> <input class="tiny" data-wprename="${i}" value="${esc(q.name)}" maxlength="12"></label>`).join('')}</div>`;
     if (it.type === 'submaster') body += `<p class="small muted">${t('Dimmt alle Funktionen auf dieser Seite gemeinsam (Knöpfe, Fader, Muster, Abläufe).')}</p>`;
+    if (it.type === 'song') body += `<label class="chk"><input type="checkbox" data-wnotes ${it.notes ? 'checked' : ''}> 📝 ${t('Notizen anzeigen – Notizen zum Lied und zum Teil, Besetzung (z. B. für das Ton-Pult)')}</label>`;
     if (it.type === 'song') body += `<p class="small muted">${t('Zeigt das laufende Lied (im Gottesdienst-Ablauf oder allein) mit seinen Teilen. Antippen springt zum Teil, „Weiter“ geht zum nächsten. Lieder pflegt man unter Einrichten › Lieder.')}</p>`;
     if (it.type === 'audio') body += `<p class="small muted">${t('Schaltet „Licht nach Musik“ an und aus und zeigt die Pegel. Die Regeln (welches Band welche Szene startet) stehen unter Einrichten › Audio &amp; Video.')}</p>`;
     if (it.type === 'clock') body += `<label>${t('Art')} <select data-wf="mode">${[['time', t('Uhrzeit')], ['stopwatch', t('Stoppuhr')], ['countdown', t('Countdown')]].map(([k, v]) => `<option value="${k}" ${it.mode === k ? 'selected' : ''}>${v}</option>`).join('')}</select></label>
@@ -750,6 +753,7 @@ export function mountWidgets(ctx) {
       if (box.querySelector('[data-wsteps]')?.checked) edit.steps = true; else delete edit.steps;
       if (box.querySelector('[data-wpick]')?.checked) edit.pick = true; else delete edit.pick;
     }
+    else if (edit.type === 'song') { if (box.querySelector('[data-wnotes]')?.checked) edit.notes = true; else delete edit.notes; }
     else if (edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
     if (edit.type === 'xy') {
       edit.fixtures = [...box.querySelectorAll('[data-wfx]:checked')].map((i) => i.value); edit.groups = [...box.querySelectorAll('[data-wgr]:checked')].map((i) => i.value);

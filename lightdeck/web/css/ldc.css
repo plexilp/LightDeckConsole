@@ -1981,3 +1981,52 @@ dialog label.sgitem { display: flex; flex-direction: row; align-items: center; g
 /* Projekte: Hinweis unter dem Namen (neu / geöffnetes / wird überschrieben) */
 .pjnamehint { margin: -4px 0 6px; color: var(--muted, #9aa3b2); }
 .pjnamehint.warn { color: #ffb84d; font-weight: 600; }
+
+/* Notizen (notes.js): Schritt-, Lied- und Teil-Notizen, Besetzung, Notiz je Funktion */
+.notesblk { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.notesblk .nt-text { white-space: pre-line; overflow-wrap: anywhere; }
+.cuecard .cuenotes { margin-top: 4px; padding: 8px 10px; border-radius: 10px; background: #1d1a10; border: 1px solid #5a4a1c; font-size: 18px; line-height: 1.35;
+  max-height: 38vh; overflow: auto; }
+.cuecard .cuenotes .nt-step { color: #ffe6a8; }
+.notesblk .nt-part { color: #fff; } .notesblk .nt-part b { color: #ffd98a; }
+.cuecard .notesblk b, .songview .svnotes b { font-size: inherit; line-height: inherit; }
+.notesblk .nt-song { color: #e6e9f0; }
+.notesblk .nt-fn { color: #d6dae4; }
+.cuecard .ntshort { color: #c9a95a; font-size: 14px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; overflow-wrap: anywhere; }
+.lineupchips { display: flex; flex-wrap: wrap; gap: 6px; margin: 0; padding: 0; list-style: none; }
+.lineupchips li { padding: 3px 10px; border-radius: 999px; background: #20283a; border: 1px solid #34405a; font-size: .85em; line-height: 1.4; overflow-wrap: anywhere; }
+.lineupchips .lu-n { font-weight: 700; } .lineupchips .lu-x { color: var(--muted); }
+.cuelist li .ntmark { font-size: 13px; }
+.cuelist li .ntline { display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; white-space: pre-line; color: #e0c98f; font-size: 13px; }
+.cuentgl { min-height: 40px; }
+.cuentgl:not(.on) { opacity: .6; }
+.cuentgl.on { border-color: var(--accent); }
+.cuesongbar.hasnotes { grid-template-columns: minmax(0, 1fr) auto auto auto; }
+.cuesongbar .csbnbtn.on { border-color: var(--accent); }
+.cuesongbar .csbnotes { grid-column: 1 / -1; padding: 8px 10px; border-radius: 10px; background: #1d1a10; border: 1px solid #5a4a1c; font-size: 16px; max-height: 30vh; overflow: auto; }
+.songview .svnotes { padding: 8px 12px; border-radius: 12px; background: #1d1a10; border: 1px solid #5a4a1c; font-size: 17px; line-height: 1.35; max-height: 30vh; overflow: auto; }
+.pad.widget.wsong .svnotes { font-size: 14px; padding: 4px 8px; max-height: 28%; flex: none; }
+/* Lied-Editor: Notizen und Besetzung */
+.sgnotes { margin-top: 12px; }
+.sgnotelbl { display: flex; flex-direction: column; gap: 4px; margin: 6px 0; }
+.sgnotelbl textarea, .fnnote textarea, .stepnotecell textarea, .plrows textarea.plnote { width: 100%; box-sizing: border-box; min-height: 40px; resize: vertical; font: inherit;
+  background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; }
+.sgluh { margin: 10px 0 6px; }
+.sglineup { display: flex; flex-direction: column; gap: 6px; }
+.sglurow { display: grid; grid-template-columns: minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.3fr) auto; gap: 6px; align-items: center; }
+.sglurow input { min-width: 0; width: 100%; box-sizing: border-box; min-height: 40px; }
+.sglubtn { display: flex; gap: 4px; }
+.sglubtn button { min-height: 40px; min-width: 40px; }
+@media (max-width: 900px) {
+  .sglurow { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); padding: 6px; border: 1px solid var(--line); border-radius: 10px; }
+  .sglurow .sglubtn { grid-column: 1 / -1; justify-content: flex-end; }
+}
+.stepnotecell { min-width: 160px; }
+.stepnotecell textarea { margin-top: 4px; }
+.plrows textarea.plnote { margin-top: 4px; }
+.fnnote { margin: 4px 0; }
+.fnnote summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; gap: 6px; }
+@media (max-width: 640px) {
+  .songview .svnotes { max-height: 22vh; font-size: 15px; padding: 6px 10px; }
+  .cuecard .cuenotes { font-size: 16px; }
+}

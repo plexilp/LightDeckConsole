@@ -1,5 +1,6 @@
 // LightDeck Console – Szenen einrichten: Liste, neue Szene, umbenennen, löschen, Lampen mit Reglern je Kanal, anspielen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
+import { fnNoteField, keepNoteFocus } from './notes.js';
 import { ROLE_LABELS } from '../sim/fixtures.js';
 import { colorValues, colorOf as coreColorOf, extraChannelValues, EXT_ROLE, mixWith } from './core/colorcore.js';
 import { colorMix, manualExtra, syncExtra, rgbFor } from './colormix.js';
@@ -603,7 +604,8 @@ export function mountScenes(ctx) {
     renderEdit();
   }
 
-  function renderEdit() {
+  function renderEdit() { keepNoteFocus(renderEditInner); }   /* 📝 Notiz: Tippen nicht unterbrechen */
+  function renderEditInner() {
     const el = $('#scEdit');
     if (!current) { el.innerHTML = `<p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p>`; return; }
     const running = isOn(current.id);
@@ -621,6 +623,7 @@ export function mountScenes(ctx) {
       <div class="row aimarkrow" id="scAi" hidden></div>
       <div class="row times"><label>${t('Einblenden')} <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>${t('Ausblenden')} <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
+      ${fnNoteField(current.id)}
       <div class="scpreview" id="scPreview" aria-label="${t('Vorschau der Szene')}"></div>
       <div class="row"><button type="button" id="scPick" class="primary">＋ ${t('Lampen / Gruppen …')}</button>
         <button type="button" id="scRoomPick" class="${roomPick ? 'on' : ''}" aria-pressed="${roomPick}" title="${t('Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben')}">👆 ${t('Im Raum auswählen')}</button>

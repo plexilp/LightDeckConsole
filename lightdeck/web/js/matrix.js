@@ -1,5 +1,6 @@
 // LightDeck Console – RGB-Muster (RGB-Matrix von QLC+): Muster auf einer Gruppe, z. B. Lauflicht über LED-Bars.
 // Neue Datei für LightDeck Console (Apache-2.0). API: matrix.algorithms/get/create/update, matrix.custom.list (gemalte Muster), function.speed.set/rename/delete/start/stop.
+import { fnNoteField, keepNoteFocus } from './notes.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { colorPalettes } from './palettes.js';
 import { rememberColor } from './colorpop.js';
@@ -67,7 +68,8 @@ export function mountMatrix(ctx) {
     if (p.type === 'float') return `<label>${esc(p.label || p.name)} <input data-prop="${n}" type="number" step="0.1" value="${esc(p.value)}"></label>`;
     return `<label>${esc(p.label || p.name)} <input data-prop="${n}" value="${esc(p.value)}"></label>`;
   }
-  function render() {
+  function render() { keepNoteFocus(renderInner); }   /* 📝 Notiz: Tippen nicht unterbrechen */
+  function renderInner() {
     const el = $('#mxEdit');
     if (!current) { el.innerHTML = `<p class="muted">${t('Links ein RGB-Muster wählen oder ein neues anlegen.')}</p>`; return; }
     const running = list.find((f) => f.id === current.id)?.running;
@@ -76,6 +78,7 @@ export function mountMatrix(ctx) {
     el.innerHTML = `
       <div class="row"><input id="mxName" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}">
         <button id="mxPlay" class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button><button id="mxDup" title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button><button id="mxDel" class="danger">${t('Löschen')}</button></div>
+      ${fnNoteField(current.id)}
       <div class="grid2 mxform">
         <label>${t('1. Gruppe')} <select id="mxGroup"><option value="">${t('– wählen –')}</option>${groups.map((g) => `<option value="${g.id}" ${g.id === current.group ? 'selected' : ''}>${esc(g.name)} (${g.fixtures.length})</option>`).join('')}</select></label>
         <label>${t('2. Muster')} <select id="mxAlgo">${algoOptions()}</select>

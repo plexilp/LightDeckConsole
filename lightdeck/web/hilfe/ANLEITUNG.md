@@ -102,6 +102,21 @@ Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ gro�
 - **＋ Sequenz:** Licht einstellen, „＋ Schritt“ speichert es als nächsten Schritt (ohne vorher Szenen anzulegen); „📷 übernehmen“ ersetzt das Licht eines Schritts.
 - 📋 **Im Planer** öffnet den Ablauf im Gottesdienst-Planer.
 
+### 📝 Notizen und Besetzung (für Ton und Licht)
+
+Wer auch den Ton macht, braucht je Lied und je Schritt etwas zum Nachlesen – und wer mitspielt (Mikros, Spots auf Solisten).
+- **Lied** (Einrichten › Lieder, Abschnitt „4. Notizen & Besetzung“): Notizen zum Lied und eine **Besetzung** – je Person Name,
+  Instrument/Rolle, Platz (optional) und eine kurze Notiz („Mikro 4“). Namen und Rollen werden vorgeschlagen; „⧉ Besetzung von …“
+  übernimmt die Besetzung eines anderen Lieds. **Notizen je Teil** („Refrain: Chor hoch, mehr Hall“) stehen beim Teil.
+- **Schritt eines Ablaufs** (Schritt-Editor, Planer): Titel (eine Zeile, z. B. „Evangelium“) und darunter eine **Notiz** (📝).
+- **Szenen, Abläufe, RGB-Muster, Bewegungen, Kollektionen:** „📝 Notiz“ im jeweiligen Editor.
+- **Im Betrieb:** Bedienen › Ablauf zeigt beim aktuellen Schritt alle Notizen groß (Schritt, Lied und aktueller Teil, Besetzung,
+  Notiz der Stimmung), beim nächsten eine kurze Vorschau; Einträge mit Notizen haben 📝. In der Lied-Leiste klappt 📝 die
+  Lied-Notizen auf. Die Lied-Ansicht zeigt sie unter dem Titel, die Besetzung als Kärtchen („Anna · Gesang · vorne Mitte“).
+- **📝 Notizen** oben im Ablauf schaltet die Anzeige **je Gerät** ein oder aus (z. B. am Ton-Tablet an, am Licht-Pult aus).
+  Im Layout-Element „Lied“: Haken „📝 Notizen anzeigen“ in den Einstellungen des Elements.
+- Die Druckansicht enthält die Notizen und die Besetzung; beim Export/Import eines Lieds gehen sie mit.
+
 ## Live (alle)
 
 - **🩺 Fehlersuche** (oben in Live, auch über ☰ › Fehlersuche): wie viele Lampen gerade Signal bekommen, was läuft, was übersteuert ist

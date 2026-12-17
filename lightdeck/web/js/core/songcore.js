@@ -114,6 +114,9 @@ export function buildSong(title, like, base, kindLabel) {
     const map = new Map();
     for (const p of like.parts) { const np = Object.assign(JSON.parse(JSON.stringify(p)), { id: uid('p'), scene: null, coll: null }); map.set(p.id, np.id); s.parts.push(np); }
     s.order = like.order.map((pid) => map.get(pid)).filter(Boolean);
+    /* Notizen und Besetzung gehen mit (Teil-Notizen stecken schon in den kopierten Teilen) */
+    if (typeof like.notes === 'string' && like.notes) s.notes = like.notes;
+    if (Array.isArray(like.lineup) && like.lineup.length) s.lineup = JSON.parse(JSON.stringify(like.lineup));
   } else {
     const v = newPart(s, 'verse', kindLabel('verse')), c = newPart(s, 'chorus', kindLabel('chorus'));
     s.order = [v.id, c.id, v.id, c.id];

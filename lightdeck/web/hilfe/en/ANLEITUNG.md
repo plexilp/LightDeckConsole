@@ -102,6 +102,21 @@ A running order for the service: “Now” and “Next” in large type, notes p
 - **＋ Sequence:** set the light, “＋ Step” saves it as the next step (without creating scenes first); “📷 capture” replaces the light of a step.
 - 📋 **In the planner** opens the cue list in the service planner.
 
+### 📝 Notes and line-up (for sound and light)
+
+If the team also does the sound, each song and step needs something to read – and who plays along (mics, spots on soloists).
+- **Song** (Setup › Songs, section “4. Notes & line-up”): notes on the song and a **line-up** – per person name, instrument/role,
+  place (optional) and a short note (“mic 4”). Names and roles are suggested; “⧉ Line-up from …” takes over the line-up of another
+  song. **Notes per part** (“Chorus: choir up, more reverb”) are with the part.
+- **Step of a cue list** (step editor, planner): title (one line, e.g. “Gospel”) and below it a **note** (📝).
+- **Scenes, cue lists, RGB matrices, movements, collections:** “📝 Note” in the respective editor.
+- **While running:** Operate › Cue list shows all notes large for the current step (step, song and current part, line-up, note of the
+  look), a short preview for the next one; entries with notes show 📝. In the song bar 📝 expands the song notes. The song view shows
+  them under the title, the line-up as chips (“Anna · Vocals · front centre”).
+- **📝 Notes** at the top of the cue list turns the display on or off **per device** (e.g. on at the sound tablet, off at the light desk).
+  In the layout element “Song”: tick “📝 Show notes” in the element settings.
+- The print view contains the notes and the line-up; exporting/importing a song keeps them.
+
 ## Live (everyone)
 
 - **🩺 Troubleshooting** (at the top of Live, also via ☰ › Troubleshooting): how many fixtures are currently receiving a signal, what is running, what is overridden

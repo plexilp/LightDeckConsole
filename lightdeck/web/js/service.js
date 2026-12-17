@@ -5,7 +5,8 @@
 import { t, tn, locale, tServer } from './i18n.js';
 import { fnOptions, byName } from './fnselect.js';
 import { MOOD_TYPES, normT, suggestMood, parseList, cleanTitle, planHistory, rowTarget, rowSong as coreRowSong,
-  needsSong as coreNeedsSong, newSongsFor, suggestFor, planRecord, planSteps } from './core/plancore.js';   // gemeinsamer Kern (auch im Server, MCP plan_service)
+  needsSong as coreNeedsSong, newSongsFor, suggestFor, planRecord, planSteps } from './core/plancore.js';
+import { splitNote } from './core/notecore.js';   // gemeinsamer Kern (auch im Server, MCP plan_service)
 
 async function extra(api, key, fallback) { try { const r = await api.call('project.extra.get', { key }); return r.value ?? fallback; } catch { return fallback; } }
 
@@ -19,7 +20,8 @@ export function mountService(ctx) {
   let fns = [], moods = [], rows = [], library = [];   // library: Lieder aus Einrichten › Lieder (Schlüssel "songs")
 
   // ---------------------------------------------------------------- Planer
-  // Gespeicherte Abläufe (Projekt, Schlüssel "servicePlans"): [{ id, name, chaser, date, fade, text, rows: [{ title, type, mood }] }]
+  // Gespeicherte Abläufe (Projekt, Schlüssel "servicePlans"): [{ id, name, chaser, date, fade, text, rows: [{ title, type, mood, song?, note? }] }]
+  // note = Notiz der Zeile: steht im Ablauf-Schritt ab der zweiten Zeile (erste Zeile = Titel, core/notecore.js)
   // – zum Wiederöffnen, Kopieren als Vorlage und als Gedächtnis „welches Lied hatte welche Stimmung“.
   let plans = [], openPlan = null, transient = null;   // transient: aus einem Ablauf gebaut, noch nicht gespeichert
   const pbox = document.querySelector('#setupPlanner');
@@ -111,7 +113,8 @@ Predigt</pre></details>
     pq('rows').innerHTML = rows.map((r, i) => {
       const past = pastMoods(r.title, r.mood);
       return `<tr data-i="${i}" class="${r.mood === null ? 'skip' : ''}"><td>${i + 1}</td>
-      <td data-l="${t('Titel')}"><input data-t value="${esc(r.title)}" maxlength="200" list="plSongs" aria-label="${t('Titel {n}', { n: i + 1 })}"></td>
+      <td data-l="${t('Titel')}"><input data-t value="${esc(r.title)}" maxlength="200" list="plSongs" aria-label="${t('Titel {n}', { n: i + 1 })}">
+        <textarea data-nt class="plnote" rows="${Math.min(3, Math.max(1, String(r.note || '').split('\n').length))}" maxlength="400" placeholder="📝 ${t('Notiz (optional)')}" aria-label="${t('Notiz {n}', { n: i + 1 })}">${esc(r.note || '')}</textarea></td>
       <td data-l="${t('Art')}"><select data-ty aria-label="${t('Art {n}', { n: i + 1 })}"><option value="song" ${r.type === 'song' ? 'selected' : ''}>${t('Lied')}</option><option value="item" ${r.type !== 'song' ? 'selected' : ''}>${t('Programmpunkt')}</option></select></td>
       <td data-l="${t('Stimmung')}"><select data-m aria-label="${t('Stimmung {n}', { n: i + 1 })}">${fnOpts(r.mood, t('— kein Lichtwechsel (überspringen) —'))}</select>
         ${songCell(r, i)}
@@ -140,7 +143,7 @@ Predigt</pre></details>
   function take(items) {
     /* Zeilen, die es schon gibt (gleicher Titel), behalten ihre gewählte Stimmung – Text bearbeiten und neu übernehmen verliert nichts */
     const before = new Map(); for (const r of rows) { const k = normT(r.title) + '|' + r.type; if (r.title.trim() && !before.has(k)) before.set(k, r); }
-    rows = items.map((it) => { const old = before.get(normT(it.title) + '|' + it.type); return old ? { ...it, mood: old.mood, auto: old.auto, song: old.song } : { ...it, mood: suggest(it) }; });
+    rows = items.map((it) => { const old = before.get(normT(it.title) + '|' + it.type); return old ? { ...it, mood: old.mood, auto: old.auto, song: old.song, note: old.note || it.note } : { ...it, mood: suggest(it) }; });
     renderRows();
   }
   /* als Text: „Lied:“/„Punkt:“ nur dort davor, wo die Art sonst falsch erkannt würde – so kommt beim Übernehmen dasselbe heraus */
@@ -149,7 +152,7 @@ Predigt</pre></details>
     return auto === want ? title : (want === 'song' ? 'Lied: ' : 'Punkt: ') + title;
   }).join('\n');
   function openFrom(p, asCopy) {
-    rows = (p.rows || []).map((r) => ({ title: r.title, type: r.type || 'song', song: r.song && normT(r.song) !== normT(cleanTitle(r.title)) ? r.song : undefined,
+    rows = (p.rows || []).map((r) => ({ title: r.title, type: r.type || 'song', note: r.note || '', song: r.song && normT(r.song) !== normT(cleanTitle(r.title)) ? r.song : undefined,
       mood: fns.some((f) => f.id === r.mood) ? r.mood : (r.mood === null ? null : suggest(r)) }));
     pq('list').value = p.text || rowsText();
     if (p.fade !== undefined) pq('fade').value = p.fade;
@@ -187,16 +190,19 @@ Predigt</pre></details>
       fade: Math.round(((c.steps[0]?.fadeIn) || 0) / 100) / 10,
       rows: c.steps.map((s) => {
         const song = library.find((x) => x.chaser === s.function);
-        const title = s.note || (song ? song.title : s.name);
+        const sn = splitNote(s.note);   /* erste Zeile = Titel, weitere Zeilen = Notiz */
+        const title = sn.title || (song ? song.title : s.name);
         const type = song ? 'song' : savedType.get(normT(title)) || parseList(title)[0]?.type || 'song';
-        return { title, type, mood: known.has(s.function) ? s.function : null };
+        return { title, type, note: sn.text, mood: known.has(s.function) ? s.function : null };
       }) };
     /* passt der gespeicherte Plan noch zum Ablauf (gleiche Punkte mit Licht in derselben Reihenfolge), seine Zeilen nehmen –
        dann bleiben auch Punkte ohne Lichtwechsel stehen, die im Ablauf selbst fehlen */
     if (saved) {
       const lit = (saved.rows || []).filter((r) => r.mood !== null && r.mood !== undefined && String(r.title || '').trim());
       const same = lit.length === plan.rows.length && lit.every((r, i) => normT(r.title) === normT(plan.rows[i].title) && r.mood === plan.rows[i].mood);
-      if (same) plan.rows = saved.rows.map((r) => ({ title: r.title, type: r.type || 'song', song: r.song, mood: r.mood === undefined ? null : r.mood }));
+      /* Notizen kommen aus dem Ablauf selbst (dort kann sie jemand im Schritt-Editor geändert haben) */
+      const noteOf = new Map(plan.rows.map((r) => [normT(r.title), r.note]));
+      if (same) plan.rows = saved.rows.map((r) => ({ title: r.title, type: r.type || 'song', song: r.song, note: r.mood !== null && r.mood !== undefined ? noteOf.get(normT(r.title)) || '' : r.note || '', mood: r.mood === undefined ? null : r.mood }));
       plans = plans.map((x) => (x.id === saved.id ? plan : x));
     } else { transient = plan; plans.push(plan); }
     openFrom(plan, false);
@@ -208,6 +214,7 @@ Predigt</pre></details>
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;
     if (e.target.matches('[data-t]')) rows[Number(tr.dataset.i)].title = e.target.value;
     if (e.target.matches('[data-sn]')) rows[Number(tr.dataset.i)].song = e.target.value;
+    if (e.target.matches('[data-nt]')) { rows[Number(tr.dataset.i)].note = e.target.value; e.target.rows = Math.min(3, Math.max(1, e.target.value.split('\n').length)); }
   });
   pbox.addEventListener('change', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr) return;

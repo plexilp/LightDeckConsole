@@ -18,6 +18,7 @@ import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
 import { mountSongView } from './songview.js';
 import { mountSongIndex } from './songindex.js';
+import { mountFnNotes } from './notes.js';
 import { mountColorMix } from './colormix.js';
 import { mountAiIndex } from './aiindex.js';
 import { mountAiView } from './aiview.js';
@@ -1697,6 +1698,7 @@ ctx.addFader = async ({ layout, page, item }) => {
 };
 ctx.lampSelect = mountLampSelect(ctx);
 mountTouchGuard();   // Android: langes Drücken markiert nichts, kein Browser-Menü (Eingaben ausgenommen)
+mountFnNotes(api, banner);   // Notizen je Funktion (📝 in den Editoren, im Ablauf angezeigt)
 mountSongIndex(api);   // welche Abläufe/Funktionen Lieder sind (🎵 in Listen)
 mountColorMix(api);   // Projekt-Option „Weiß und Amber automatisch mitmischen“
 mountAiView({ api, st, kiosk: !!KIOSK });   // KI-Assistent: 3D-Bild für render_3d, Hinweis „KI zeigt gerade …“ mit Stopp

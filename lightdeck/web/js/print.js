@@ -2,6 +2,7 @@
 // Patchliste je Universe, Gruppen, Abläufe mit Notizen, Szenen, Paletten.
 // Neue Datei für LightDeck Console (Apache-2.0). Nur lesende API-Aufrufe.
 import { t, locale, lang } from './i18n.js';
+import { splitNote, lineupLine } from './core/notecore.js';
 
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const secs = (ms) => (ms >= 4294967294 ? '∞' : `${Math.round(ms / 100) / 10} s`);
@@ -13,7 +14,8 @@ export async function collectPrintData(api) {
     api.call('function.list'), api.call('palette.list').catch(() => []), api.call('io.get').catch(() => null)]);
   const chasers = await Promise.all(functions.filter((f) => f.type === 'Chaser' || f.type === 'Sequence')
     .map((f) => api.call('cue.get', { id: f.id }).catch(() => null)));
-  return { info, fixtures, groups, functions, palettes, io, chasers: chasers.filter(Boolean) };
+  const [songs, fnNotes] = await Promise.all(['songs', 'fnNotes'].map((key) => api.call('project.extra.get', { key }).then((r) => r.value).catch(() => null)));
+  return { info, fixtures, groups, functions, palettes, io, chasers: chasers.filter(Boolean), songs: Array.isArray(songs) ? songs : [], fnNotes: fnNotes && typeof fnNotes === 'object' ? fnNotes : {} };
 }
 
 /** HTML-Dokument zum Drucken */
@@ -33,13 +35,23 @@ export function printHtml(d, parts = { patch: true, groups: true, cues: true, sc
   }
   if (parts.cues && d.chasers.length) {
     sec.push(`<h2>${t('Abläufe')}</h2>` + d.chasers.map((c) => `<h3>${esc(c.name)}</h3><table><thead><tr>${t('<th>#</th><th>Schritt</th><th>Notiz</th><th>Ein</th><th>Halten</th><th>Aus</th>')}</tr></thead><tbody>${
-      (c.steps || []).map((s) => `<tr><td class="n">${s.index + 1}</td><td><b>${esc(s.name)}</b></td><td>${esc(s.note)}</td><td class="n">${secs(s.fadeIn)}</td><td class="n">${secs(s.hold)}</td><td class="n">${secs(s.fadeOut)}</td></tr>`).join('')}</tbody></table>`).join(''));
+      (c.steps || []).map((s) => { const sn = splitNote(s.note), fnn = (d.fnNotes || {})[String(s.function)];
+        return `<tr><td class="n">${s.index + 1}</td><td><b>${esc(s.name)}</b></td><td>${sn.title ? `<b>${esc(sn.title)}</b>` : ''}${sn.text ? `<div class="pre">${esc(sn.text)}</div>` : ''}${fnn ? `<div class="pre fnn">📝 ${esc(fnn)}</div>` : ''}</td><td class="n">${secs(s.fadeIn)}</td><td class="n">${secs(s.hold)}</td><td class="n">${secs(s.fadeOut)}</td></tr>`; }).join('')}</tbody></table>`).join(''));
+    // Lieder mit Notizen und Besetzung (für Ton und Licht)
+    const withNotes = (d.songs || []).filter((x) => (x.notes || '').trim() || (x.lineup || []).length || (x.parts || []).some((p) => (p.notes || '').trim()));
+    if (withNotes.length) {
+      sec.push(`<h2>${t('Lieder: Notizen und Besetzung')}</h2>` + withNotes.map((x) => `<h3>🎵 ${esc(x.title)}</h3>${(x.notes || '').trim() ? `<p class="pre">${esc(x.notes.trim())}</p>` : ''}
+        ${(x.parts || []).filter((p) => (p.notes || '').trim()).map((p) => `<p class="pre"><b>${esc(p.name)}:</b> ${esc(p.notes.trim())}</p>`).join('')}
+        ${(x.lineup || []).length ? `<table><thead><tr><th>${t('Name')}</th><th>${t('Instrument / Rolle')}</th><th>${t('Platz')}</th><th>${t('Notiz')}</th></tr></thead><tbody>${x.lineup.filter((r) => lineupLine(r) || r.note).map((r) => `<tr><td>${esc(r.name)}</td><td>${esc(r.role)}</td><td>${esc(r.place)}</td><td>${esc(r.note)}</td></tr>`).join('')}</tbody></table>` : ''}`).join(''));
+    }
   }
   if (parts.scenes) {
     const byType = new Map();
     for (const f of d.functions) byType.set(f.type, [...(byType.get(f.type) || []), f.name]);
     const TYPES = { Scene: t('Szenen'), Chaser: t('Abläufe'), Sequence: t('Sequenzen'), RGBMatrix: t('RGB-Muster'), EFX: t('Bewegungen'), Collection: t('Kollektionen'), Show: t('Shows'), Audio: t('Audio'), Video: t('Video'), Script: t('Skripte') };
     sec.push(`<h2>${t('Funktionen')}</h2><table><tbody>` + [...byType].map(([ty, names]) => `<tr><td><b>${esc(TYPES[ty] || ty)}</b> (${names.length})</td><td>${names.map(esc).join(', ')}</td></tr>`).join('') + '</tbody></table>');
+    const fnNotes = Object.entries(d.fnNotes || {}).map(([id, text]) => [d.functions.find((f) => String(f.id) === id), text]).filter(([f, text]) => f && String(text).trim());
+    if (fnNotes.length) sec.push(`<h2>${t('Notizen zu Funktionen')}</h2><table><tbody>` + fnNotes.map(([f, text]) => `<tr><td><b>${esc(f.name)}</b></td><td class="pre">${esc(text)}</td></tr>`).join('') + '</tbody></table>');
     if (d.palettes.length) sec.push(`<h2>${t('Paletten')}</h2><p>` + d.palettes.map((p) => `${p.color ? `<span class="sw" style="background:${esc(p.color)}"></span>` : ''}${esc(p.name)}`).join(' · ') + '</p>');
   }
   return `<!doctype html><html lang="${lang}"><head><meta charset="utf-8"><title>${esc(title)} – LightDeck Console</title><style>
@@ -48,6 +60,7 @@ export function printHtml(d, parts = { patch: true, groups: true, cues: true, sc
     table { border-collapse: collapse; width: 100%; page-break-inside: auto; } tr { page-break-inside: avoid; }
     th, td { border: 1px solid #999; padding: 3px 6px; text-align: left; vertical-align: top; } th { background: #eee; }
     td.n { text-align: right; white-space: nowrap; width: 1%; } .meta { color: #444; margin-bottom: 8px; }
+    .pre { white-space: pre-line; margin: 2px 0; } .fnn { color: #444; }
     .sw { display: inline-block; width: 10px; height: 10px; border: 1px solid #000; margin-right: 3px; }
     .noprint { margin: 0 0 12px; } @media print { .noprint { display: none; } body { margin: 0; } }
   </style></head><body>
