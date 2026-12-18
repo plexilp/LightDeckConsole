@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator>
+  <Name>LightDeck Console</Name>
+  <Version>1</Version>
+  <Author>LightDeck Console</Author>
+ </Creator>
+ <Manufacturer>Thomann</Manufacturer>
+ <Model>Bi-Color PAR WW/CW (00131472)</Model>
+ <Type>Color Changer</Type>
+ <Channel Name="Master-Dimmer" Preset="IntensityMasterDimmer"/>
+ <Channel Name="Strobe">
+  <Group Byte="0">Shutter</Group>
+  <Capability Min="0" Max="9" Preset="ShutterOpen">Keine Funktion</Capability>
+  <Capability Min="10" Max="255" Preset="StrobeSlowToFast">Strobe, langsam bis schnell</Capability>
+ </Channel>
+ <Channel Name="Warmweiß">
+  <Group Byte="0">Intensity</Group>
+  <Colour>Amber</Colour>
+  <Capability Min="0" Max="255">Warmweiß 0–100 %</Capability>
+ </Channel>
+ <Channel Name="Kaltweiß" Preset="IntensityWhite"/>
+ <Channel Name="Farbtemperatur">
+  <Group Byte="0">Colour</Group>
+  <Capability Min="0" Max="9">Keine Funktion</Capability>
+  <Capability Min="10" Max="39">2500 K</Capability>
+  <Capability Min="40" Max="69">2700 K</Capability>
+  <Capability Min="70" Max="99">3200 K</Capability>
+  <Capability Min="100" Max="129">3800 K</Capability>
+  <Capability Min="130" Max="159">4300 K</Capability>
+  <Capability Min="160" Max="189">5000 K</Capability>
+  <Capability Min="190" Max="255">5700 K</Capability>
+ </Channel>
+ <Channel Name="Interne Programme">
+  <Group Byte="0">Effect</Group>
+  <Capability Min="0" Max="9">Keine Funktion</Capability>
+  <Capability Min="10" Max="19">Auto-Programm 1</Capability>
+  <Capability Min="20" Max="29">Auto-Programm 2</Capability>
+  <Capability Min="30" Max="39">Auto-Programm 3</Capability>
+  <Capability Min="40" Max="49">Auto-Programm 4</Capability>
+  <Capability Min="50" Max="59">Musikgesteuertes Programm 1</Capability>
+  <Capability Min="60" Max="69">Musikgesteuertes Programm 2</Capability>
+  <Capability Min="70" Max="79">Musikgesteuertes Programm 3</Capability>
+  <Capability Min="80" Max="255">Musikgesteuertes Programm 4</Capability>
+ </Channel>
+ <Channel Name="Programm-Geschwindigkeit">
+  <Group Byte="0">Speed</Group>
+  <Capability Min="0" Max="255">Geschwindigkeit interne Programme, zunehmend</Capability>
+ </Channel>
+ <Mode Name="7 Kanal">
+  <Physical>
+   <Bulb Type="LED" Lumens="0" ColourTemperature="0"/>
+   <Dimensions Weight="0" Width="0" Height="0" Depth="0"/>
+   <Lens Name="Other" DegreesMin="25" DegreesMax="25"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Technical PowerConsumption="0" DmxConnector="3-pin"/>
+  </Physical>
+  <Channel Number="0">Master-Dimmer</Channel>
+  <Channel Number="1">Strobe</Channel>
+  <Channel Number="2">Warmweiß</Channel>
+  <Channel Number="3">Kaltweiß</Channel>
+  <Channel Number="4">Farbtemperatur</Channel>
+  <Channel Number="5">Interne Programme</Channel>
+  <Channel Number="6">Programm-Geschwindigkeit</Channel>
+ </Mode>
+</FixtureDefinition>
