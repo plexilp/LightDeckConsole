@@ -2042,7 +2042,8 @@ await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor;
     dialogAnswer = { prompt: 'Notizlied' };
     await clickNow('#setupSongs [data-new]');
     dialogAnswer = {};
-    await page.waitForSelector('#setupSongs [data-snotes]', { timeout: T(8000) });
+    /* Anlegen berechnet Teil-Szenen und Lied-Ablauf – auf CI kann das dauern; dann den Editor des neuen Lieds abwarten */
+    await page.waitForFunction(() => document.querySelector('#setupSongs [data-title]')?.value === 'Notizlied' && document.querySelector('#setupSongs [data-snotes]'), { timeout: T(25000), polling: 300 });
     /* der Lied-Editor kann direkt nach dem Anlegen noch einmal neu gezeichnet werden: Basis wählen, bis sie wirklich gesetzt ist */
     await page.waitForFunction((v) => { const e = document.querySelector('#setupSongs [data-base]'); if (!e) return false;
       if (e.value !== v) { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } return e.value === v; }, { timeout: T(8000), polling: 300 }, String(ids.sc[0]));
