@@ -2043,7 +2043,10 @@ await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor;
     await clickNow('#setupSongs [data-new]');
     dialogAnswer = {};
     /* Anlegen berechnet Teil-Szenen und Lied-Ablauf – auf CI kann das dauern; dann den Editor des neuen Lieds abwarten */
-    await page.waitForFunction(() => document.querySelector('#setupSongs [data-title]')?.value === 'Notizlied' && document.querySelector('#setupSongs [data-snotes]'), { timeout: T(25000), polling: 300 });
+    await page.waitForFunction(() => document.querySelector('#setupSongs [data-title]')?.value === 'Notizlied' && document.querySelector('#setupSongs [data-snotes]'), { timeout: T(25000), polling: 300 })
+      .catch(async (e) => { throw new Error(e.message + ' – ' + JSON.stringify(await page.evaluate(() => ({ title: document.querySelector('#setupSongs [data-title]')?.value ?? null,
+        snotes: !!document.querySelector('#setupSongs [data-snotes]'), hidden: document.querySelector('#setupSongs')?.hidden, sub: document.querySelector('#setupNav button.on')?.dataset.sub,
+        songs: [...document.querySelectorAll('#setupSongs [data-song]')].map((x) => x.textContent.trim().slice(0, 30)), dlg: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), banner: document.querySelector('#banner')?.textContent })))); });
     /* der Lied-Editor kann direkt nach dem Anlegen noch einmal neu gezeichnet werden: Basis wählen, bis sie wirklich gesetzt ist */
     await page.waitForFunction((v) => { const e = document.querySelector('#setupSongs [data-base]'); if (!e) return false;
       if (e.value !== v) { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } return e.value === v; }, { timeout: T(8000), polling: 300 }, String(ids.sc[0]));
