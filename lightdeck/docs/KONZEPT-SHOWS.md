@@ -70,7 +70,7 @@ Audio-Funktionen), Handy/Tablet/PC gleichwertig, verständlich für Ehrenamtlich
 - **Abspielen ab Stelle:** in die Zeitleiste tippen setzt den Abspielkopf; ▶ ab Kopf, Pause/Fortsetzen, Bereich in Schleife
   (für Proben), Tastenkürzel (Leertaste, Pfeile).
 
-## S2 – Mitschneiden live
+## S2 – Mitschneiden live (zurückgestellt, 2026-12-18: erst auf Ansage des Users)
 - „⏺ Mitschneiden“: Show (mit Musik) läuft; Tippen auf große Knöpfe setzt **Marker** oder legt die gewählte Funktion/Szene ab
   dem Tipp auf eine Spur (vorige endet dort). Nachher feinjustieren (einrasten an Schlägen). Auch per Taste/Numpad/MIDI.
 
