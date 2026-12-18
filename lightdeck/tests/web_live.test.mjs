@@ -1045,8 +1045,13 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   await clickNow(`#scEdit [data-gapply="${big.id}"]`);
   assert.deepStrictEqual([await colOf(byAddr[byAddr.length - 1]), await colOf(byAddr[0])], ['#ff0000', '#0000ff'], 'DMX absteigend');
   // rechts → links ist genau umgekehrt zu links → rechts
-  const run = async (dir) => { await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, dir); await clickNow(`#scEdit [data-gapply="${big.id}"]`); return Promise.all(byAddr.map(colOf)); };
-  const lr = await run('lr'), rl = await run('rl');
+  /* Verlauf anwenden und warten, bis die Liste die neuen Farben zeigt (wird nach dem Anwenden neu gezeichnet – auf CI langsamer) */
+  const run = async (dir, prev) => {
+    await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, dir); await clickNow(`#scEdit [data-gapply="${big.id}"]`);
+    if (prev) await page.waitForFunction((id, c) => document.querySelector(`.scfx[data-fx="${id}"] .fxcolor`)?.value !== c, { timeout: T(5000), polling: 100 }, byAddr[0], prev[0]).catch(() => {});
+    return Promise.all(byAddr.map(colOf));
+  };
+  const lr = await run('lr'), rl = await run('rl', lr);
   const inv = (c) => c === '#ff0000' ? '#0000ff' : c === '#0000ff' ? '#ff0000' : null;
   assert.ok(lr.some((c, i) => inv(c) && rl[i] === inv(c)), 'links/rechts gespiegelt: ' + lr.join(' ') + ' | ' + rl.join(' '));
   // Vorschau oben: die Gruppe als Matrix in ihrer Anordnung (eine Zelle je Kopf an ihrer Stelle)
@@ -3014,6 +3019,7 @@ await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kop
     URL.createObjectURL = (b) => { window.__dl.push({ blob: b }); return 'blob:test'; };
     HTMLAnchorElement.prototype.click = function () { if (this.download) window.__dl[window.__dl.length - 1].name = this.download; };
   });
+  await page.waitForSelector('#setupTypes [data-export]', { timeout: T(8000) });
   await clickNow('#setupTypes [data-export]');
   await page.waitForFunction(() => window.__dl.length === 1 && window.__dl[0].name, { timeout: T(3000) });
   const one = await page.evaluate(async () => ({ name: window.__dl[0].name, text: await window.__dl[0].blob.text() }));
