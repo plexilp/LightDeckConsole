@@ -31,10 +31,11 @@ export const WIDGET_TYPES = {
   submaster: { label: t('Submaster'), hint: t('Regler, der alles auf dieser Seite gemeinsam dimmt'), size: 't' },
   audio: { label: t('Licht nach Musik'), hint: t('an/aus und Pegelanzeige (Regeln unter Einrichten › Audio & Video)'), size: 'w' },
   song: { label: t('Lied'), hint: t('aktuelles Lied mit Teilen (Strophe, Refrain …) und Weiter – z. B. für Kiosk/Pi'), size: 'b' },
+  show: { label: t('Show'), hint: t('Show abspielen: Play/Pause, Zeit, als Nächstes, Marker zum Springen – z. B. für Kiosk/Pi'), size: 'b' },
   stage: { label: t('Raumbild'), hint: t('die Bühne (3D-Ansicht) als Element – Breite und Höhe wie bei jeder Kachel; oben verschwindet sie dann'), size: 'b' },
 };
 /** Elemente, die eine Taste bekommen können (Knöpfe) */
-export const KEYABLE = ['fn', 'action', 'tempo', 'cue', 'solo', 'song'];
+export const KEYABLE = ['fn', 'action', 'tempo', 'cue', 'solo', 'song', 'show'];
 /** Tasten, die LightDeck selbst belegt (Leertaste = alles aus, B, S, V, /, Ziffern 0–9) */
 export const RESERVED_KEYS = [' ', 'b', 's', 'v', '/', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
 const TEMPO_TYPES = ['chaser', 'sequence', 'matrix', 'efx'];
@@ -63,6 +64,7 @@ export function normalizeWidget(it) {
   if (it.type === 'song') return { ...base, ...(it.notes ? { notes: true } : {}) };   // notes: Notizen und Besetzung des Lieds im Element zeigen
   if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
   if (it.type === 'matrix') return { ...base, fn: String(it.fn || '') };
+  if (it.type === 'show') return { ...base, fn: String(it.fn || ''), ...(it.notes ? { notes: true } : {}) };   // notes: Notizen der Show und der laufenden Funktionen
   if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}), ...(it.pick ? { pick: true } : {}) };   // pick: Ablauf per Auswahl wechselbar   // steps: Schrittliste im Element
   if (it.type === 'tempo') return { ...base, fns: ids(it.fns), bpm: Math.round(Math.max(1, Math.min(1200, Number(it.bpm) || 120)) * 10) / 10 };
   if (it.type === 'clock') return { ...base, mode: ['time', 'stopwatch', 'countdown'].includes(it.mode) ? it.mode : 'time', minutes: Math.max(1, Math.min(600, Number(it.minutes) || 5)) };
@@ -265,6 +267,7 @@ export function mountWidgets(ctx) {
         <span class="wval">${m ? Math.round((st.gm ?? 255) / 2.55) : subOf(it)} %</span></div>`;
     }
     if (it.type === 'song') return `<div class="pad widget wsong ${it.size}" data-item="${it.id}">${ctx.songView ? ctx.songView.host(true, !!it.notes) : ''}</div>`;   /* Lied-Ansicht (songview.js) */
+    if (it.type === 'show') { const f = fnOf(it); return `<div class="pad widget wshow ${it.size}" data-item="${it.id}">${ctx.showView && f ? ctx.showView.host('compact', f.qlcFid, !!it.notes) : `<span class="muted small">${t('Keine Show gewählt (✎ Bearbeiten).')}</span>`}</div>`; }   /* Show-Ansicht (showview.js) */
     if (it.type === 'stage') return `<div class="pad widget wstage ${it.size}" data-item="${it.id}"><div class="wstagehost" data-stagehost></div></div>`;
     if (it.type === 'audio') {
       return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head(t('Licht nach Musik'), esc(it.label || ''))}
@@ -340,6 +343,7 @@ export function mountWidgets(ctx) {
         }
       }
       if (it.type === 'song') { const h = el.querySelector('[data-songview]'); if (h) ctx.songView?.render(h); }
+      if (it.type === 'show') { const h = el.querySelector('[data-showview]'); if (h) ctx.showView?.render(h); }
       if (it.type === 'clock') tickClock(it, el);
       if (it.type === 'action') el.classList.toggle('on', it.mode === 'blackout' && !!st.blackout);
       if (it.type === 'master') {
@@ -560,6 +564,7 @@ export function mountWidgets(ctx) {
         return;
       }
       if (it.type === 'song') { ctx.songView?.act(tg); return; }   // Rechte prüft die Lied-Ansicht
+      if (it.type === 'show') { ctx.showView?.act(tg, e); return; }   // Rechte prüft die Show-Ansicht
       if (it.type === 'action') { if (!need()) return; await runAction(it); return; }
       if (it.type === 'audio') {
         if (!tg.closest('[data-audio]') || !need()) return;
@@ -646,6 +651,7 @@ export function mountWidgets(ctx) {
       if (it.type === 'action') { if (need()) await runAction(it); }
       else if (it.type === 'tempo') { const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"] [data-tempo="tap"]`); if (el) await pointerdown({ target: el }, el.closest('.widget'), it); }
       else if (it.type === 'song') ctx.songView?.call('song.next');
+      else if (it.type === 'show') { const f = fnOf(it); const s = f && ctx.showView?.state(f.qlcFid); if (f) ctx.showView?.call(s?.running && !s.paused ? 'show.pause' : 'show.play', { id: f.qlcFid }); }   /* Taste: Abspielen/Pause */
       else if (it.type === 'cue') { const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"] [data-cue="go"]`); if (el) await pointerdown({ target: el }, el.closest('.widget'), it); }
       else if (it.type === 'solo') {
         // Solo-Gruppe: Taste schaltet zur nächsten Szene der Gruppe weiter
@@ -699,7 +705,7 @@ export function mountWidgets(ctx) {
     $('#dlgWidgetAdd').close();
     const pg = ctx.curPage(); if (!pg) return;
     const firstOf = (types) => st.show.functions.find((f) => types.includes(f.type))?.id || '';
-    const it = normalizeWidget({ type: k, id: uid(), fn: k === 'matrix' ? firstOf(['matrix']) : k === 'cue' ? firstOf(['chaser', 'sequence']) : '',
+    const it = normalizeWidget({ type: k, id: uid(), fn: k === 'matrix' ? firstOf(['matrix']) : k === 'cue' ? firstOf(['chaser', 'sequence']) : k === 'show' ? firstOf(['show']) : '',
       fns: k === 'solo' ? st.show.functions.filter((f) => f.type === 'scene').slice(0, 4).map((f) => f.id)
         : k === 'tempo' ? st.show.functions.filter((f) => ['chaser', 'matrix'].includes(f.type)).slice(0, 2).map((f) => f.id) : [], mode: 'time', notes: k === 'song' });   /* neues Lied-Element: Notizen an */
     pg.items.push(it); ctx.saveLayouts(); ctx.buildPads(); open(it);
@@ -732,6 +738,9 @@ export function mountWidgets(ctx) {
     if (it.type === 'xy' && it.presets.length) body += `<p class="small muted">${t('Gemerkte Positionen (Haken weg = löschen):')}</p><div class="pick">${it.presets.map((q, i) =>
       `<label><input type="checkbox" data-wpre="${i}" checked> <input class="tiny" data-wprename="${i}" value="${esc(q.name)}" maxlength="12"></label>`).join('')}</div>`;
     if (it.type === 'submaster') body += `<p class="small muted">${t('Dimmt alle Funktionen auf dieser Seite gemeinsam (Knöpfe, Fader, Muster, Abläufe).')}</p>`;
+    if (it.type === 'show') body += `<label>${t('Show')} <select data-wf="fn">${opt(['show']) || `<option value="">${t('(keine Show im Projekt)')}</option>`}</select></label>
+      <label class="chk"><input type="checkbox" data-wnotes ${it.notes ? 'checked' : ''}> 📝 ${t('Notizen anzeigen – Notizen der Show und der gerade laufenden Szenen')}</label>
+      <p class="small muted">${t('Zeigt Zeit, Fortschritt (antippen springt), was als Nächstes kommt und die Marker zum Springen. Shows legt man unter Einrichten › Shows an.')}</p>`;
     if (it.type === 'song') body += `<label class="chk"><input type="checkbox" data-wnotes ${it.notes ? 'checked' : ''}> 📝 ${t('Notizen anzeigen – Notizen zum Lied und zum Teil, Besetzung (z. B. für das Ton-Pult)')}</label>`;
     if (it.type === 'song') body += `<p class="small muted">${t('Zeigt das laufende Lied (im Gottesdienst-Ablauf oder allein) mit seinen Teilen. Antippen springt zum Teil, „Weiter“ geht zum nächsten. Lieder pflegt man unter Einrichten › Lieder.')}</p>`;
     if (it.type === 'audio') body += `<p class="small muted">${t('Schaltet „Licht nach Musik“ an und aus und zeigt die Pegel. Die Regeln (welches Band welche Szene startet) stehen unter Einrichten › Audio &amp; Video.')}</p>`;
@@ -753,7 +762,7 @@ export function mountWidgets(ctx) {
       if (box.querySelector('[data-wsteps]')?.checked) edit.steps = true; else delete edit.steps;
       if (box.querySelector('[data-wpick]')?.checked) edit.pick = true; else delete edit.pick;
     }
-    else if (edit.type === 'song') { if (box.querySelector('[data-wnotes]')?.checked) edit.notes = true; else delete edit.notes; }
+    else if (edit.type === 'song' || edit.type === 'show') { if (box.querySelector('[data-wnotes]')?.checked) edit.notes = true; else delete edit.notes; }
     else if (edit.type === 'tempo') edit.fns = [...box.querySelectorAll('[data-wfns]:checked')].map((i) => i.value);
     if (edit.type === 'xy') {
       edit.fixtures = [...box.querySelectorAll('[data-wfx]:checked')].map((i) => i.value); edit.groups = [...box.querySelectorAll('[data-wgr]:checked')].map((i) => i.value);

@@ -51,7 +51,11 @@ export function mountCue(ctx) {
   const partName = (p) => p?.name || kindLabel(p?.kind);
   /** läuft dieses Lied gerade (song.state), und ist es der Schritt s? */
   const songLive = (s) => !!(song?.running && song.chaser === s.function);
-  const stepName = (s) => { const sg = songOfChaser(s.function); return sg ? '🎵 ' + sg.title : (s.name || t('(leer)')); };
+  const stepName = (s) => { const sg = songOfChaser(s.function); return sg ? '🎵 ' + sg.title : isShow(s) ? '🎬 ' + (s.name || t('(leer)')) : (s.name || t('(leer)')); };
+  // ---- Shows im Ablauf (showview.js): der laufende Show-Schritt zeigt Fortschritt, Zeit und Marker zum Springen
+  const isShow = (s) => 'showAuto' in s || (st.fnList || []).some((f) => f.id === s.function && f.type === 'Show');
+  const showPart = (s, isCur) => (isCur && isShow(s) && ctx.showView ? ctx.showView.host('inline', s.function) : '');
+  const holdText = (s) => (isShow(s) && s.hold >= 4294967294 ? (s.showAuto ? t('nach Ende der Show weiter') : t('bis „Weiter“ (Show)')) : s.hold >= 4294967294 ? t('bis „Weiter“') : t('Halten {time}', { time: secs(s.hold) }));
   // ---- Notizen (notes.js): Schritt-Notiz (ab Zeile 2), Lied-Notizen mit Teil und Besetzung, Notiz der Funktion
   const showNotes = () => notesShown('cue');
   const hasNotes = (s) => !!(s && (stepText(s.note) || songHasNotes(songByChaser(s.function)) || fnNote(s.function)));
@@ -133,9 +137,9 @@ export function mountCue(ctx) {
     renderNotesToggle();
     info.textContent = t('{n} Schritte', { n: cue.count }) + (cue.running ? ' · ' + t('läuft') : '');
     $('#cueGo').textContent = cue.running ? t('Weiter ▶') : t('Start ▶');
-    $('#cueList').innerHTML = cue.steps.map((s) => { const isCur = cue.running && s.index === cue.step; return `<li data-step="${s.index}" class="${isCur ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''} ${songOfChaser(s.function) ? 'song' : ''}">
-      <span class="n">${s.index + 1}</span><span><b>${esc(stepName(s))}</b>${hasNotes(s) ? ` <span class="ntmark" title="${t('hat Notizen')}" aria-label="${t('hat Notizen')}">📝</span>` : ''}${stepTitle(s.note) ? `<br><span class="note">${esc(stepTitle(s.note))}</span>` : ''}${showNotes() && stepText(s.note) ? `<span class="ntline">${esc(stepText(s.note))}</span>` : ''}${songParts(s, isCur)}</span>
-      <span class="t">${s.fadeIn ? t('Einblenden {time}', { time: secs(s.fadeIn) }) + ' · ' : ''}${s.hold >= 4294967294 ? t('bis „Weiter“') : t('Halten {time}', { time: secs(s.hold) })}</span></li>`; }).join('');
+    $('#cueList').innerHTML = cue.steps.map((s) => { const isCur = cue.running && s.index === cue.step; return `<li data-step="${s.index}" class="${isCur ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''} ${songOfChaser(s.function) ? 'song' : ''} ${isShow(s) ? 'showstep' : ''}">
+      <span class="n">${s.index + 1}</span><span><b>${esc(stepName(s))}</b>${hasNotes(s) ? ` <span class="ntmark" title="${t('hat Notizen')}" aria-label="${t('hat Notizen')}">📝</span>` : ''}${stepTitle(s.note) ? `<br><span class="note">${esc(stepTitle(s.note))}</span>` : ''}${showNotes() && stepText(s.note) ? `<span class="ntline">${esc(stepText(s.note))}</span>` : ''}${songParts(s, isCur)}${showPart(s, isCur)}</span>
+      <span class="t">${s.fadeIn ? t('Einblenden {time}', { time: secs(s.fadeIn) }) + ' · ' : ''}${holdText(s)}</span></li>`; }).join('');
     // nur bei einem neuen Schritt zur aktuellen Zeile scrollen – ein neuer Lied-Teil soll das Scrollen nicht stören
     const key = cue.id + ':' + (cue.running ? cue.step : -1);
     if (key !== scrolledTo) {
@@ -200,14 +204,19 @@ export function mountCue(ctx) {
     if (b && b.offsetParent) b.click(); else if (sel) { sel.value = 'planner'; sel.dispatchEvent(new Event('change')); }
     window.dispatchEvent(new CustomEvent('ldc:planner-open', { detail: cue.id }));
   };
-  // Umschalter „Liste | Lied“: Lied-Ansicht (songview.js) statt der Schrittliste; jedes Gerät merkt sich seine Wahl
-  const sv = ctx.songView;
-  let mode = localStorage.getItem('ldc.cue.mode') === 'song' && sv ? 'song' : 'list';
+  // Umschalter „Liste | Lied | Show“: Lied-Ansicht (songview.js) bzw. Show-Ansicht (showview.js) statt der Schrittliste;
+  // jedes Gerät merkt sich seine Wahl
+  const sv = ctx.songView, shv = ctx.showView;
+  const savedMode = localStorage.getItem('ldc.cue.mode');
+  let mode = savedMode === 'song' && sv ? 'song' : savedMode === 'show' && shv ? 'show' : 'list';
   function applyMode() {
     document.body.classList.toggle('cue-song', mode === 'song');
+    document.body.classList.toggle('cue-show', mode === 'show');
     $('#songView').hidden = mode !== 'song';
+    $('#showView').hidden = mode !== 'show';
     for (const b of $('#cueMode').querySelectorAll('button')) { b.classList.toggle('on', b.dataset.mode === mode); b.setAttribute('aria-pressed', String(b.dataset.mode === mode)); }
     if (mode === 'song') { sv.render($('#songView')); sv.load(); }
+    if (mode === 'show') shv.render($('#showView'));
   }
   $('#cueMode').hidden = !sv;
   $('#cueMode').addEventListener('click', (e) => {
@@ -215,6 +224,7 @@ export function mountCue(ctx) {
     mode = b.dataset.mode; localStorage.setItem('ldc.cue.mode', mode); applyMode();
   });
   $('#songView').addEventListener('click', (e) => sv?.act(e.target));
+  $('#showView').addEventListener('click', (e) => shv?.act(e.target, e));
   sv?.onChange((d) => { song = d; render(); });
   onSongIndex(() => { renderSelect(); render(); });
   onFnNotes(() => render());
@@ -233,6 +243,7 @@ export function mountCue(ctx) {
   $('#cueStop').onclick = () => act('cue.stop');
   $('#cueSongBar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) songAct(b); });
   $('#cueList').addEventListener('click', (e) => {
+    if (e.target.closest('[data-showview]')) { shv?.act(e.target, e); return; }   // Show-Schritt: Abspielen, Marker, Balken
     const sb = e.target.closest('button[data-cpart], button[data-csong]');
     if (sb) { if (!sb.disabled) songAct(sb); return; }
     const li = e.target.closest('li[data-step]');
@@ -289,9 +300,10 @@ export function mountCue(ctx) {
 
   return {
     /** nach dem Laden der Show: Auswahl und Schritte neu holen */
-    refresh() { return load(renderSelect()); },
+    refresh() { shv?.renderAll(); return load(renderSelect()); },
     /** Tasten im Bereich „Ablauf“ (auch Präsentations-Fernbedienungen: Bild ↑/↓) */
     key(e) {
+      if (mode === 'show') return shv.key(e);
       if (mode === 'song') {
         if (['Enter', 'PageDown', 'ArrowRight'].includes(e.key)) { sv.call('song.next'); return true; }
         if (['PageUp', 'ArrowLeft'].includes(e.key)) { sv.call('song.prev'); return true; }

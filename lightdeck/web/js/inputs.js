@@ -32,9 +32,18 @@ export const INPUT_ACTIONS = {
   'song.kind': { label: t('Lied: zu Teil-Art springen (z. B. Refrain)'), fn: 'kind' },   // gespeichert als "song.kind:<Art>"
   // Notfall-Look 1–4 (emergency.js, ldcapi_emergency.cpp): stoppt alles andere und startet den Look
   emergency: { label: t('Taste: Notfall-Look 🆘'), fn: 'emergency' },   // gespeichert als "emergency:<1–4>"
+  // Shows abspielen (ldcapi_showplay.cpp): ohne Show-Wahl wirken sie auf die aktuelle Show (zuletzt gestartet)
+  'show.play': { label: t('Show: Abspielen'), fn: 'show' },
+  'show.pause': { label: t('Show: Pause/Fortsetzen'), fn: false },
+  'show.stop': { label: t('Show: Stopp'), fn: false },
+  'show.marker.next': { label: t('Show: nächster Marker'), fn: false },
+  'show.marker.prev': { label: t('Show: voriger Marker'), fn: false },
+  'show.marker': { label: t('Show: zu Marker Nr. … springen'), fn: 'marker' },   // gespeichert als "show.marker:<n>" (n ab 1)
 };
+const MARKER_MAX = 16;
 /** Schlüssel in INPUT_ACTIONS zu einer gespeicherten Aktion ("song.kind:chorus" → "song.kind") */
-export const actionKey = (a) => (String(a || '').startsWith('song.kind:') ? 'song.kind' : String(a || '').startsWith('emergency:') ? 'emergency' : a);
+export const actionKey = (a) => (String(a || '').startsWith('song.kind:') ? 'song.kind' : String(a || '').startsWith('emergency:') ? 'emergency'
+  : String(a || '').startsWith('show.marker:') ? 'show.marker' : String(a || '').startsWith('show.play:') ? 'show.play' : a);
 
 /** Linux-Tastencodes (Ziffernblock und ein paar übliche Tasten) → Beschriftung */
 export const KEY_NAMES = { 71: '7', 72: '8', 73: '9', 74: '−', 75: '4', 76: '5', 77: '6', 78: '+', 79: '1', 80: '2', 81: '3', 82: '0', 83: t(', (Komma)'),
@@ -110,7 +119,7 @@ export function mountInputs(ctx) {
   });
   api.on('keypad.state', (d) => { if (kp) { kp = { ...kp, ...d }; renderKp(); } });
 
-  const fnOpts = (kind, sel) => fnOptions(fns, { types: kind === 'cue' ? ['Chaser', 'Sequence'] : null, selected: sel });
+  const fnOpts = (kind, sel) => fnOptions(fns, { types: kind === 'cue' ? ['Chaser', 'Sequence'] : kind === 'show' ? ['Show'] : null, selected: sel, none: kind === 'show' ? t('(keine Show im Projekt)') : undefined });
   function render() {
     rows.innerHTML = map.map((m, i) => {
       const ak = actionKey(m.action), a = INPUT_ACTIONS[ak] || INPUT_ACTIONS.toggle;
@@ -120,6 +129,7 @@ export function mountInputs(ctx) {
           <span class="led ${leds.get(`${m.universe}:${m.channel}`) > 0 ? 'on' : ''}" title="${t('Rückmeldung ans Gerät')}"></span> <span class="inval muted small"></span>${nameOf(m.universe, m.channel) ? `<br><small class="muted">${esc(nameOf(m.universe, m.channel))}</small>` : ''}`}</td>
         <td><select data-k="action" aria-label="${t('Aktion')}">${Object.entries(INPUT_ACTIONS).map(([k, v]) => `<option value="${k}" ${k === ak ? 'selected' : ''}>${v.label}</option>`).join('')}</select></td>
         <td>${a.fn === 'emergency' ? `<select data-k="sos" aria-label="${t('Notfall-Look')}">${[1, 2, 3, 4].map((n) => `<option value="${n}" ${m.action === 'emergency:' + n ? 'selected' : ''}>${n}${sosNames[n] ? ' – ' + esc(sosNames[n]) : ''}</option>`).join('')}</select>`
+          : a.fn === 'marker' ? `<select data-k="marker" aria-label="${t('Marker Nr.')}">${Array.from({ length: MARKER_MAX }, (_, k) => k + 1).map((n) => `<option value="${n}" ${m.action === 'show.marker:' + n ? 'selected' : ''}>${t('Marker {n}', { n })}</option>`).join('')}</select>`
           : a.fn === 'kind' ? `<select data-k="kind" aria-label="${t('Teil-Art')}">${Object.entries(KINDS).map(([k, v]) => `<option value="${k}" ${m.action === 'song.kind:' + k ? 'selected' : ''}>${v.label}</option>`).join('')}</select>`
           : a.fn ? `<select data-k="function" aria-label="${t('Funktion')}">${fnOpts(a.fn, m.function)}</select>` : '<span class="muted">–</span>'}</td>
         <td class="nowrap"><button type="button" data-test title="${t('ausprobieren (wie Taste drücken)')}">▶</button><button type="button" data-del class="danger" title="${t('Zuordnung löschen')}">✕</button></td></tr>`;
@@ -171,10 +181,12 @@ export function mountInputs(ctx) {
     const m = map[Number(tr.dataset.i)];
     if (k === 'kind') m.action = 'song.kind:' + e.target.value;
     else if (k === 'sos') m.action = 'emergency:' + e.target.value;
-    else m[k] = k === 'action' ? (e.target.value === 'song.kind' ? 'song.kind:chorus' : e.target.value === 'emergency' ? 'emergency:1' : e.target.value) : Number(e.target.value);
+    else if (k === 'marker') m.action = 'show.marker:' + e.target.value;
+    else m[k] = k === 'action' ? (e.target.value === 'song.kind' ? 'song.kind:chorus' : e.target.value === 'emergency' ? 'emergency:1' : e.target.value === 'show.marker' ? 'show.marker:1' : e.target.value) : Number(e.target.value);
     const a = INPUT_ACTIONS[actionKey(m.action)];
     if (a.fn === 'cue' && !fns.some((f) => f.id === m.function && ['Chaser', 'Sequence'].includes(f.type))) m.function = fns.find((f) => ['Chaser', 'Sequence'].includes(f.type))?.id ?? 0;
-    if (!a.fn || a.fn === 'kind' || a.fn === 'emergency') delete m.function; else if (m.function === undefined) m.function = fns[0]?.id ?? 0;
+    if (a.fn === 'show' && !fns.some((f) => f.id === m.function && f.type === 'Show')) m.function = fns.find((f) => f.type === 'Show')?.id ?? 0;
+    if (!a.fn || a.fn === 'kind' || a.fn === 'emergency' || a.fn === 'marker') delete m.function; else if (m.function === undefined) m.function = fns[0]?.id ?? 0;
     render(); save();
   });
   rows.addEventListener('click', async (e) => {
@@ -206,6 +218,7 @@ export function mountInputs(ctx) {
     let s = def ? def.label : a.action;
     if (k === 'song.kind') s += ` (${KINDS[a.action.slice(10)]?.label || a.action.slice(10)})`;
     if (k === 'emergency') { const n = Number(a.action.slice(10)); s += ` ${n}${sosNames[n] ? ' – ' + sosNames[n] : ''}`; }
+    if (k === 'show.marker') s += ` ${Number(a.action.slice(12))}`;
     if (a.function) s += ` – „${a.function}“`;
     return esc(s) + (a.error ? ` <span class="bad">⚠ ${esc(tServer(a.error))}</span>` : '');
   }

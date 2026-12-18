@@ -14,7 +14,7 @@ const sec = (ms) => (ms === null || ms === undefined || ms >= INF ? '' : String(
 
 /** Schritte aus cue.get so umformen, wie chaser.steps.set sie erwartet */
 export function stepsForSave(steps) {
-  return steps.map((s) => ({ function: s.function, note: s.note, fadeIn: s.fadeIn, hold: s.hold === null || s.hold >= INF ? null : s.hold, values: s.values }));
+  return steps.map((s) => ({ function: s.function, note: s.note, fadeIn: s.fadeIn, hold: s.hold === null || s.hold >= INF ? null : s.hold, values: s.values, ...('showAuto' in s ? { showAuto: !!s.showAuto } : {}) }));
 }
 
 /**
@@ -66,6 +66,9 @@ export function mountStepEditor(ctx, box, opts = {}) {
       <span class="muted small">${s.fresh ? (typeof s.fresh === 'string' ? esc(s.fresh) + ' ✓ · ' : t('übernommen') + ' ✓ · ') : ''}${t('{on} von {n} Kanälen an', { on, n: (s.values || []).length })}${diff}</span>`;
   };
   const markDirty = () => { dirty = true; box.classList.add('dirty'); };
+  /** Show als Schritt: „nach Ende der Show weiter“ statt Haltezeit (der Server schickt am Ende der Show „Weiter“) */
+  const isShowFn = (fid) => (st.fnList || []).some((f) => f.id === Number(fid) && f.type === 'Show');
+  const showAutoCell = (s, i) => (!isSeq() && isShowFn(s.function) ? `<label class="chk small stepshowauto" title="${t('Am Ende der Show geht der Ablauf von selbst zum nächsten Schritt – auch nach Pause oder Springen in der Show. Aus = warten auf „Weiter“.')}"><input type="checkbox" class="showauto" ${s.showAuto ? 'checked' : ''} aria-label="${t('Nach Ende der Show weiter, Schritt {n}', { n: i + 1 })}"> ⏭ ${t('nach Ende der Show weiter')}</label>` : '');
 
   function render() {
     q('fnhead').textContent = isSeq() ? t('Licht') : t('Stimmung');
@@ -84,7 +87,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
       <td data-l="${t('Titel / Notiz')}" class="stepnotecell"><input class="note" aria-label="${t('Titel Schritt {n}', { n: i + 1 })}" value="${esc(splitNote(s.note).title)}" placeholder="${t('z. B. Evangelium')}" maxlength="200">
         <textarea class="ntext" rows="${Math.min(4, Math.max(1, splitNote(s.note).text.split('\n').length))}" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}" placeholder="📝 ${t('Notiz (z. B. Ton: Mikro 3 an)')}" maxlength="400">${esc(splitNote(s.note).text)}</textarea></td>
       <td data-l="${t('Einblenden (s)')}"><input class="fi num" aria-label="${t('Einblenden in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>
-      <td data-l="${t('Halten (s)')}"><input class="hold num" aria-label="${t('Halten in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="${t('bis Weiter')}"></td>
+      <td data-l="${t('Halten (s)')}"><input class="hold num" aria-label="${t('Halten in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.hold)}" placeholder="${t('bis Weiter')}" ${s.showAuto && isShowFn(s.function) ? 'disabled' : ''}>${showAutoCell(s, i)}</td>
       <td class="mv"><button type="button" data-mv="-1" title="${t('nach oben')}" aria-label="${t('Schritt {n} nach oben', { n: i + 1 })}">▲</button><button type="button" data-mv="1" title="${t('nach unten')}" aria-label="${t('Schritt {n} nach unten', { n: i + 1 })}">▼</button><button type="button" data-dup title="${t('Schritt doppeln')}" aria-label="${t('Schritt {n} doppeln', { n: i + 1 })}">⧉</button><button type="button" data-rm title="${t('Schritt entfernen')}" aria-label="${t('Schritt {n} entfernen', { n: i + 1 })}">✕</button></td></tr>`).join('')
       || `<tr><td colspan="6" class="muted">${t('Noch keine Schritte – „＋ Schritt“.')}</td></tr>`;
     const marked = draft.filter((s) => s.mark).length;
@@ -100,11 +103,13 @@ export function mountStepEditor(ctx, box, opts = {}) {
       const fi = tr.querySelector('.fi').value, h = tr.querySelector('.hold').value;
       s.fadeIn = fi === '' ? 0 : Math.round(Number(fi) * 1000);
       s.hold = h === '' ? null : Math.round(Number(h) * 1000);
+      const sa = tr.querySelector('.showauto');
+      if (sa) { s.showAuto = sa.checked; if (sa.checked) s.hold = null; } else if ('showAuto' in s) s.showAuto = false;
     }
   }
   function open(c) {
     cue = c;
-    draft = c.steps.map((s) => ({ function: s.function, note: s.note, fadeIn: s.fadeIn, hold: s.hold >= INF ? null : s.hold, values: (s.values || []).map((v) => [...v]) }));
+    draft = c.steps.map((s) => ({ function: s.function, note: s.note, fadeIn: s.fadeIn, hold: s.hold >= INF ? null : s.hold, values: (s.values || []).map((v) => [...v]), ...('showAuto' in s ? { showAuto: !!s.showAuto } : {}) }));
     dirty = false; box.classList.remove('dirty');
     selIdx = c.sequence && draft.length ? 0 : null;
     box.hidden = false;
@@ -269,7 +274,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
   q('rows').addEventListener('input', (e) => { markDirty(); if (e.target.matches('.ntext')) e.target.rows = Math.min(4, Math.max(1, e.target.value.split('\n').length)); });
   q('rows').addEventListener('change', (e) => {
     if (e.target.matches('select.fn')) { const td = e.target.closest('td'); td.querySelector('.stepsong')?.remove(); e.target.insertAdjacentHTML('afterend', songHint(Number(e.target.value))); }
-    markDirty(); if (e.target.matches('.fi, .hold') && draft) { read(); render(); } });
+    markDirty(); if (e.target.matches('.fi, .hold, .showauto, select.fn') && draft && !isSeq()) { read(); render(); } else if (e.target.matches('.fi, .hold') && draft) { read(); render(); } });
   q('rows').addEventListener('click', (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr || !draft) return;
     const i = Number(tr.dataset.i);

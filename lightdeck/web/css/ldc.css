@@ -1925,6 +1925,89 @@ body.cue-song .cuehead > :not(#cueMode) { display: none; }
 .pad.widget.wsong.b, .pad.widget.wsong.t { grid-row: span 8; }
 .svfoot:not(:has([data-sv="prev"])) .svgo { grid-column: 1 / -1; }
 
+/* Show-Ansicht (js/showview.js, S3): Bereich „Ablauf“ (Umschalter „Show“), Layout-Element „Show“, laufender Show-Schritt im Ablauf */
+body.cue-show #areaCue > :not(.cuehead):not(#showView) { display: none !important; }
+body.cue-show .cuehead > :not(#cueMode) { display: none; }
+.showview { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.showview button { font: inherit; color: var(--text); cursor: pointer; }
+.showview button:disabled { opacity: .4; cursor: default; }
+.shvhead { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.shvhead select { min-height: 44px; font-size: 17px; flex: 1 1 14em; min-width: 0; max-width: 28em; }
+.shvstat { padding: 4px 12px; border-radius: 999px; background: var(--panel); border: 1px solid var(--line); color: var(--muted); font-size: 14px; }
+.shvstat.on { background: #12351c; border-color: #2fae5a; color: #bff5cf; }
+.shvstat.paused { background: #3a2c0c; border-color: var(--accent); color: #ffe2a6; }
+.shvempty { padding: 16px 4px; }
+.shvtime { display: flex; align-items: baseline; justify-content: center; gap: 18px; flex-wrap: wrap; font-variant-numeric: tabular-nums; }
+.shvtime > b { font-size: clamp(56px, 13vw, 120px); line-height: 1; letter-spacing: -1px; }
+.shvrest { font-size: clamp(22px, 4vw, 36px); color: var(--muted); }
+.shvrest small { font-size: .6em; }
+.shvbar { position: relative; height: 44px; cursor: pointer; touch-action: manipulation; flex: none; }
+.shvtrack { position: absolute; left: 0; right: 0; top: 14px; height: 16px; border-radius: 8px; background: #23262f; border: 1px solid var(--line); overflow: hidden; }
+.shvtrack i { display: block; height: 100%; background: var(--accent); }
+.showview.running .shvtrack i { background: #2fae5a; }
+.shvtick { position: absolute; top: 4px; bottom: 4px; width: 4px; margin-left: -2px; border-radius: 2px; background: var(--mk); box-shadow: 0 0 0 1px rgba(0,0,0,.5); pointer-events: none; }
+.shvctl { display: grid; grid-template-columns: 1fr 2fr 1fr 1fr; gap: 8px; }
+.shvctl button { min-height: 64px; border-radius: var(--pad-r, 14px); background: var(--panel); border: 1px solid var(--line); font-size: 18px; padding: 6px 10px; }
+.shvctl .shvplay { background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 800; font-size: 24px; min-height: 76px; }
+.shvctl .shvplay.playing { background: #2a2210; color: var(--text); }
+.shvmarks { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+.showview .shvmk { min-height: 64px; padding: 8px 12px; border-radius: 12px; border: 2px solid var(--mk); background: color-mix(in srgb, var(--mk) 16%, var(--panel)); font-size: 19px; font-weight: 700;
+  text-align: left; display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.shvmk span { min-width: 0; overflow-wrap: anywhere; }
+.shvmk.cur { background: var(--mk); color: #111; border-color: #fff; box-shadow: 0 0 16px color-mix(in srgb, var(--mk) 70%, transparent); }
+.shvcols { display: grid; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); gap: 10px; }
+.shvcard { padding: 10px 14px; border-radius: 14px; background: var(--panel); border: 1px solid var(--line); display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.shvcard > .lbl { color: var(--muted); font-size: 12px; text-transform: uppercase; letter-spacing: .5px; }
+.shvnext b { font-size: 22px; overflow-wrap: anywhere; }
+.shvin { font-size: 28px; font-variant-numeric: tabular-nums; color: var(--accent); font-weight: 700; }
+.shvnowlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px; }
+.shvnowlist li { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 18px; }
+.shvnowlist li > span { min-width: 0; overflow-wrap: anywhere; }
+.shvnowlist small { color: var(--muted); }
+.shvrem { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.showview .shvnotes { padding: 8px 12px; border-radius: 12px; background: #1d1a10; border: 1px solid #5a4a1c; font-size: 17px; line-height: 1.35; max-height: 30vh; overflow: auto; }
+@media (max-width: 640px) {
+  .shvctl { grid-template-columns: 1fr 1fr 1fr; }
+  .shvctl .shvplay { grid-column: 1 / -1; order: -1; }
+  .shvctl .lbl { display: none; }
+  .shvctl .shvplay .lbl { display: inline; }
+  .shvmarks { grid-template-columns: 1fr 1fr; }
+  .shvcols { grid-template-columns: 1fr; }
+  .showview .shvmk { font-size: 17px; min-height: 56px; }
+}
+/* laufender Show-Schritt in der Ablauf-Liste und Layout-Element (kompakt) */
+.shvline { display: flex; align-items: center; gap: 8px; min-width: 0; }
+.shvline > button { min-height: 44px; min-width: 44px; border-radius: 10px; background: var(--panel); border: 1px solid var(--line); flex: none; }
+.shvline > .shvplay { background: var(--accent); color: #1a1300; border-color: var(--accent); }
+.shvline > .shvplay.playing { background: #2a2210; color: var(--text); }
+.shvline .shvbar { flex: 1 1 auto; min-width: 60px; }
+.shvt { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.shvt small { color: var(--muted); }
+.showview.inline { margin-top: 6px; gap: 6px; }
+.shvmarks.small, .shvmarks.compact { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior: contain; padding-bottom: 2px; }
+.shvmarks.small .shvmk, .shvmarks.compact .shvmk { min-height: 40px; font-size: 15px; padding: 4px 10px; flex: none; max-width: 14em; }
+.pad.widget.wshow { padding: 8px; }
+.pad.widget.wshow .showview { width: 100%; height: 100%; gap: 6px; }
+.pad.widget.wshow.s, .pad.widget.wshow.w { grid-row: span 6; }
+.pad.widget.wshow.b, .pad.widget.wshow.t { grid-row: span 8; }
+.shvchead { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; min-width: 0; }
+.shvchead .shvname { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 15px; }
+.shvchead .shvt b { font-size: clamp(20px, 3vw, 30px); }
+.shvline > .grow { flex: 1 1 auto; }
+.showview .shvcnext { min-width: 0; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: none; }
+.showview .shvcnext b { font-size: 13px; font-weight: 700; color: var(--text); }
+.showview .shvcnext .shvin { font-size: 13px; margin-left: 6px; }
+.cuelist li.showstep { grid-template-columns: 34px minmax(0, 1fr) auto; }
+@media (max-width: 640px) {
+  .cuelist li.showstep { grid-template-columns: 34px minmax(0, 1fr); }
+  .cuelist li.showstep .t { grid-column: 2; }
+}
+.pad.widget.wshow.s .shvline [data-sh="stop"] { display: none; }
+#pads .pad.widget.wshow b { font-size: 15px; }   /* nicht die große Kachel-Schrift */
+#pads .pad.widget.wshow .shvchead .shvt b { font-size: clamp(18px, 3vw, 28px); }
+#pads .pad.widget.wshow .shvcnext b { font-size: 13px; }
+.pad.widget.wshow .shvnotes { font-size: 14px; padding: 4px 8px; max-height: 28%; flex: none; }
+
 /* „🎛 Fader“ aus der Auswahl (lampselect.js): Dialog mit großen Tippflächen */
 #dlgSelFader input:not([type=checkbox]), #dlgSelFader select { min-height: 40px; }
 #dlgSelFader label.check { display: flex; align-items: center; gap: 10px; min-height: 40px; }

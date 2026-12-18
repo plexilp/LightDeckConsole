@@ -17,6 +17,7 @@ import { loadShow, simulatorExtra, applySimulatorExtra } from './show.js';
 import { importSimulatorShow } from './simimport.js';
 import { mountCue } from './cue.js';
 import { mountSongView } from './songview.js';
+import { mountShowView } from './showview.js';
 import { mountSongIndex } from './songindex.js';
 import { mountFnNotes } from './notes.js';
 import { mountColorMix } from './colormix.js';
@@ -1704,6 +1705,7 @@ mountColorMix(api);   // Projekt-Option „Weiß und Amber automatisch mitmische
 mountAiView({ api, st, kiosk: !!KIOSK });   // KI-Assistent: 3D-Bild für render_3d, Hinweis „KI zeigt gerade …“ mit Stopp
 mountAiIndex(api);     // was der KI-Assistent angelegt hat (🤖 in Listen, bis „✓ übernehmen“)
 ctx.songView = mountSongView(ctx);   // Lied-Ansicht: Bereich „Ablauf“ und Layout-Element „Lied“
+ctx.showView = mountShowView(ctx);   // Show abspielen: Bereich „Ablauf“ (Show), Layout-Element „Show“, Show-Schritt im Ablauf
 // weitere Layout-Elemente (Solo-Gruppe, XY-Feld, RGB-Muster, Ablauf, Uhr)
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),

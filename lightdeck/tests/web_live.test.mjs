@@ -5792,6 +5792,133 @@ await step('Drucken: Dialog mit Vorschau – Ablauf mit Lied (Basis-Szene, Teile
   }
 });
 
+await step('Show abspielen (S3): Bedienen › Ablauf › Show (Abspielen/Pause, Balken, Marker, Tasten, Abgleich per Ereignis), Show-Schritt im Ablauf mit „nach Ende weiter“, Layout-Element „Show“', async () => {
+  const ids = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const sc = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 2).map((f) => f.qlcFid);
+    const sh = (await api.call('show.create', { name: 'S3 Web-Show' })).id;
+    await api.call('show.set', { id: sh, tracks: [{ name: 'Licht', items: [{ function: sc[0], start: 0, duration: 2500 }, { function: sc[1], start: 2500, duration: 2500 }] }] });
+    await api.call('project.extra.set', { key: 'showMarkers', value: { [sh]: [{ id: 'm1', name: 'Strophe', t: 1000, color: '#33cc66' }, { id: 'm2', name: 'Refrain', t: 3000, color: '#ff5533' }] } });
+    const cue = (await api.call('chaser.create', { name: 'S3 Ablauf mit Show', steps: [{ function: sh, hold: null }, { function: sc[0], hold: null }] })).id;
+    return { sh, cue, sc, names: sc.map((id) => window.ldc.st.fnList.find((f) => f.id === id).name) };
+  });
+  const state = () => page.evaluate((i) => window.ldc.api.call('show.state', { id: i }), ids.sh);
+  const waitState = (fnSrc, ms = 6000) => page.waitForFunction(new Function('i', `return window.ldc.api.call('show.state', { id: i }).then((s) => (${fnSrc})(s))`), { timeout: T(ms), polling: 200 }, ids.sh);
+  /* Knopf drücken, bis die Wirkung da ist (ein Klick direkt nach einem Wechsel kann auf CI verloren gehen) */
+  const pressUntil = async (sel, fnSrc, tries = 4) => {
+    for (let k = 0; ; k++) {
+      await clickNow(sel);
+      if (await waitState(fnSrc, 2500).then(() => true, () => false)) return;
+      if (k >= tries) throw new Error(sel + ': ' + JSON.stringify(await state()));
+    }
+  };
+  try {
+    // ---- große Show-Ansicht im Bereich „Ablauf“
+    await page.click('#areas button[data-area="cue"]');
+    await clickNow('#cueMode button[data-mode="show"]');
+    await page.waitForSelector('#showView:not([hidden]) [data-shsel]', { timeout: T(5000) });
+    await selectRetry('#showView [data-shsel]', String(ids.sh), () => document.querySelectorAll('#showView .shvmk').length === 2);
+    assert.deepStrictEqual(await page.$$eval('#showView .shvmk span', (l) => l.map((e) => e.textContent)), ['Strophe', 'Refrain'], 'Marker-Knöpfe in Reihenfolge');
+    assert.ok(await page.$eval('#areaCue #cueList', (e) => e.offsetParent === null), 'Schrittliste ausgeblendet');
+    await pressUntil('#showView [data-sh="play"]', '(s) => s.running && !s.paused');
+    await page.waitForSelector('#showView .shvstat.on', { timeout: T(5000) });
+    await pressUntil('#showView [data-sh="play"]', '(s) => s.paused');
+    await page.waitForSelector('#showView .shvstat.paused', { timeout: T(5000) });
+    // Fortschrittsbalken antippen (bei 80 %): springt in der Pause dorthin
+    for (let k = 0; ; k++) {
+      const r = await page.$eval('#showView [data-shbar]', (e) => { const b = e.getBoundingClientRect(); return { x: b.left + b.width * 0.8, y: b.top + b.height / 2 }; });
+      await page.mouse.click(r.x, r.y);
+      if (await waitState('(s) => s.paused && s.elapsed > 3700 && s.elapsed < 4300', 2500).then(() => true, () => false)) break;
+      if (k >= 3) throw new Error('Balken: ' + JSON.stringify(await state()));
+    }
+    await page.waitForFunction(() => /^0:0[34]$/.test(document.querySelector('#showView [data-shtime]')?.textContent), { timeout: T(5000) });
+    // Marker-Knopf: springt (bleibt angehalten), aktueller Marker leuchtet
+    await pressUntil('#showView .shvmk[data-shmk="m1"]', '(s) => s.paused && s.elapsed === 1000');
+    await page.waitForSelector('#showView .shvmk.cur[data-shmk="m1"]', { timeout: T(5000) });
+    // anderes Gerät startet ab 3 s → Ansicht folgt über show.state (Refrain aktuell, „Jetzt läuft“ = zweite Szene)
+    await page.evaluate((i) => window.ldc.api.call('show.play', { id: i, from: 3000 }), ids.sh);
+    await page.waitForSelector('#showView .shvstat.on', { timeout: T(5000) });
+    await page.waitForSelector('#showView .shvmk.cur[data-shmk="m2"]', { timeout: T(5000) });
+    await page.waitForFunction((n) => document.querySelector('#showView .shvnow')?.textContent.includes(n) && /Ende der Show/.test(document.querySelector('#showView .shvnext').textContent), { timeout: T(5000) }, ids.names[1]);
+    // Tasten: ← voriger Marker (weniger als 2 s im Refrain → Strophe), Leertaste = Pause
+    await page.evaluate(() => document.activeElement?.blur());
+    await page.keyboard.press('ArrowLeft');
+    await waitState('(s) => s.running && s.elapsed < 2600');
+    await page.keyboard.press(' ');
+    await waitState('(s) => s.paused');
+    await page.waitForFunction(() => document.querySelector('#showView .shvnow')?.textContent.length > 0, { timeout: T(3000) });
+    await page.evaluate((i) => window.ldc.api.call('show.stop', { id: i }), ids.sh);
+    await page.waitForFunction(() => !document.querySelector('#showView .shvstat.on, #showView .shvstat.paused'), { timeout: T(5000) });
+
+    // ---- Show als Schritt im Ablauf: im Schritt-Editor „nach Ende der Show weiter“ anhaken
+    await clickNow('#cueMode button[data-mode="list"]');
+    await page.evaluate((i) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: i })), ids.cue);
+    await page.waitForFunction((n) => (document.querySelector('#cueSel')?.selectedOptions[0]?.textContent || '').includes(n), { timeout: T(5000) }, 'S3 Ablauf mit Show');
+    await page.waitForFunction(() => /🎬/.test(document.querySelector('#cueList li[data-step="0"]')?.textContent || ''), { timeout: T(5000) });
+    await clickNow('#cueEdit');
+    await page.waitForSelector('#cueEditor tr[data-i="0"] .showauto', { timeout: T(5000) });
+    assert.strictEqual(await page.$('#cueEditor tr[data-i="1"] .showauto'), null, 'nur bei Show-Schritten');
+    await page.evaluate(() => { const c = document.querySelector('#cueEditor tr[data-i="0"] .showauto'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForFunction(() => document.querySelector('#cueEditor tr[data-i="0"] .hold')?.disabled, { timeout: T(3000) });
+    await clickNow('#ceSave');
+    await page.waitForFunction((c, s) => window.ldc.api.call('project.extra.get', { key: 'showStepAuto' }).then((r) => JSON.stringify(r.value?.[c]) === JSON.stringify([s])), { timeout: T(5000), polling: 200 }, ids.cue, ids.sh);
+    await page.waitForFunction(() => /nach Ende der Show weiter/.test(document.querySelector('#cueList li[data-step="0"] .t')?.textContent || ''), { timeout: T(5000) });
+    // starten: der laufende Show-Schritt zeigt Zeit, Balken und Marker; Marker antippen springt
+    for (let k = 0; ; k++) {
+      await clickNow('#cueGo');
+      if (await page.waitForFunction(() => document.querySelectorAll('#cueList li.cur .showview.inline .shvmk').length === 2, { timeout: T(3000) }).then(() => true, () => false)) break;
+      if (k >= 3) throw new Error('Show-Schritt startet nicht: ' + await page.$eval('#cueCur', (e) => e.textContent));
+    }
+    await waitState('(s) => s.running');
+    for (let k = 0; ; k++) {
+      await clickNow('#cueList li.cur .shvmk[data-shmk="m2"]');
+      if (await waitState('(s) => s.running && s.elapsed >= 3000', 2500).then(() => true, () => false)) break;
+      if (k >= 3) throw new Error('Marker im Ablauf: ' + JSON.stringify(await state()));
+    }
+    // am Ende der Show geht der Ablauf von selbst weiter
+    await page.waitForFunction(() => /^2\./.test(document.querySelector('#cueCur').textContent), { timeout: T(8000) });
+    await waitState('(s) => !s.running');
+    await clickNow('#cueStop');
+
+    // ---- Layout-Element „Show“: Zeit, Abspielen/Pause, Marker
+    await page.evaluate(async (sh) => {
+      const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+      const layouts = (r.value || []).filter((l) => l.id !== 'lyShow');
+      layouts.push({ id: 'lyShow', name: 'Show', pages: [{ id: 'pgShow', name: 'Show', items: [{ id: 'wShow', type: 'show', size: 'b', fn: 'fn' + sh }] }] });
+      await window.ldc.api.call('project.extra.set', { key: 'layouts', value: layouts });
+    }, ids.sh);
+    await page.click('#areas button[data-area="play"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyShow'), { timeout: T(8000) });
+    await page.select('#layoutSel', 'lyShow');
+    await page.waitForFunction(() => document.querySelector('.widget[data-item="wShow"] .shvname')?.textContent === 'S3 Web-Show' && document.querySelectorAll('.widget[data-item="wShow"] .shvmk').length === 2, { timeout: T(5000) });
+    for (let k = 0; ; k++) {
+      await tapNow('.widget[data-item="wShow"] [data-sh="play"]');
+      if (await waitState('(s) => s.running && !s.paused', 2500).then(() => true, () => false)) break;
+      if (k >= 3) throw new Error('Element: Abspielen');
+    }
+    await page.waitForFunction(() => document.querySelector('.widget[data-item="wShow"]')?.classList.contains('on'), { timeout: T(5000) });
+    for (let k = 0; ; k++) {
+      await tapNow('.widget[data-item="wShow"] .shvmk[data-shmk="m2"]');
+      if (await waitState('(s) => s.elapsed >= 3000', 2500).then(() => true, () => false)) break;
+      if (k >= 3) throw new Error('Element: Marker');
+    }
+    await page.waitForSelector('.widget[data-item="wShow"] .shvmk.cur[data-shmk="m2"]', { timeout: T(5000) });
+  } finally {
+    await page.evaluate(async (x) => {
+      const api = window.ldc.api;
+      await api.call('cue.stop', { id: x.cue }).catch(() => {}); await api.call('show.stop', { id: x.sh }).catch(() => {});
+      const r = await api.call('project.extra.get', { key: 'layouts' });
+      await api.call('project.extra.set', { key: 'layouts', value: (r.value || []).filter((l) => l.id !== 'lyShow') });
+      await api.call('project.extra.set', { key: 'showMarkers', value: null });
+      for (const id of [x.cue, x.sh]) await api.call('function.delete', { id }).catch(() => {});
+      localStorage.removeItem('ldc.cue.mode');
+    }, ids).catch(() => {});
+    await page.click('#areas button[data-area="cue"]').catch(() => {});
+    await clickNow('#cueMode button[data-mode="list"]').catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();
