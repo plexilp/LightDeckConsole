@@ -81,6 +81,8 @@ recalculan al editarlas. Las paletas de color guardan blanco/ámbar/UV como valo
   **Blackout/Apagar todo**, **Master/Submaster**, **Luz según la música**, **Tempo** (marca el ritmo o ajusta los BPM: las listas de cues vinculadas,
   los patrones RGB y los movimientos lo siguen).
 - **Fader «Intensidad (Dimmer) de focos/grupos»:** regula el Dimmer además del color de la escena, para que los colores se vean.
+- **Show:** el show elegido con ▶/⏸, ■, tiempo, progreso (tocar salta), «a continuación» y pequeños botones de marcador; notas opcionales.
+  Una tecla en el elemento alterna reproducir/pausa.
 - **Imagen de la sala:** el escenario (vista 3D) como botón; arrastra la esquina para cambiar ancho y alto como en cualquier botón. Si está en la página, la imagen grande de la sala de arriba desaparece. En sus ajustes (✎): **Vista: 3D o plano**.
 
 ### Kiosk en la pantalla de la Pi
@@ -103,6 +105,14 @@ Una lista para el culto: «Ahora» y «A continuación» en grande, notas por pa
 - Si un paso tiene un tiempo de espera fijo, una **cuenta atrás** indica cuándo continúa.
 - **＋ Secuencia:** ajusta la luz y «＋ Paso» la guarda como paso siguiente (sin crear antes escenas); «📷 importar» sustituye la luz de un paso.
 - 📋 **En el planificador** abre la lista de cues en el planificador del culto.
+- **Vista de show** (selector arriba «Lista | Canción | **Show**»): elige un show, tiempo grande (transcurrido y restante), **▶ Reproducir / ⏸ Pausa**,
+  **■ Parar**, barra de progreso con las marcas de los marcadores (tocar salta allí), grandes **botones de marcador** en su orden
+  («Estribillo ▶» – el actual se ilumina; para la banda en vivo: saltar en lugar de tiempos fijos), **Ahora suena** (pista · escena, cuánto queda)
+  y **A continuación** con cuenta atrás hasta el siguiente elemento o marcador, además de las 📝 notas del show y de las escenas en curso.
+  Todos los dispositivos muestran el mismo estado. Teclas: espacio ▶/⏸, ←/→ marcador anterior/siguiente (anterior: más de 2 s en la sección = a su inicio).
+- **Show como paso de un desarrollo:** elige simplemente un show como paso (🎬). Mientras suena, la lista muestra allí tiempo, progreso (tocar
+  salta) y los botones de marcador. En el editor de pasos, en el show: **«⏭ seguir al terminar el show»** – al final el desarrollo pasa solo
+  al siguiente paso (también tras pausar o saltar en el show); sin la marca espera a «Siguiente».
 
 ### 📝 Notas y formación (para sonido y luz)
 
@@ -247,6 +257,8 @@ lista de dispositivos abre el tipo de un foco.
     deshace/rehace cambios del show. Zoom: −/＋, Ctrl+rueda o dos dedos.
   - **Teclas:** Espacio ▶/⏸, flechas desplazan (Mayús: un compás), Supr borra, Ctrl+C/V/D copiar/pegar en el cabezal/duplicar,
     Ctrl+Z/Y, M pone un marcador. Editar durante la reproducción: el show se detiene un momento, guarda y sigue en el mismo punto.
+  - **Teclas y reguladores** (también teclado numérico, MIDI, OSC): «Show: reproducir» (elegir el show), «pausa/continuar», «parar»,
+    «marcador siguiente/anterior» y «saltar al marcador n.º …» – sin show elegido actúan sobre el último show iniciado. Ver la reproducción: Manejar › Desarrollo › Show.
 - **Audio y vídeo:** sube música o vídeos (se reproducen en el dispositivo). **Luz según la música:** con un micrófono en el dispositivo, graves, medios o
   volumen inician escenas o regulan su intensidad.
 - **Scripts:** secuencias como «escena on, esperar 10 s, escena siguiente» (iniciar programas está bloqueado por seguridad).

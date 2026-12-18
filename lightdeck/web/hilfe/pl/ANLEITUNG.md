@@ -80,6 +80,8 @@ biel/bursztyn/UV na stałe – QLC+ stosuje je sam, bez automatyki. Karta **Kolo
   **Blackout/Wyłącz wszystko**, **Master/Submaster**, **Światło do muzyki**, **Tempo** (wystukaj rytm lub ustaw BPM – powiązane listy cue,
   wzory RGB i ruchy idą w tym tempie).
 - **Fader „Jasność (dimmer) opraw/grup”:** reguluje dimmer dodatkowo do koloru sceny – aby kolory świeciły.
+- **Pokaz:** wybrany pokaz z ▶/⏸, ■, czasem, postępem (dotknięcie skacze), „następnie” i małymi przyciskami znaczników; notatki opcjonalnie.
+  Klawisz na elemencie przełącza odtwarzanie/pauzę.
 - **Obraz sali:** scena (widok 3D) jako kafelek – szerokość i wysokość jak każdy kafelek, przeciągnij za róg. Gdy stoi na stronie, duży obraz sali u góry znika. W jego ustawieniach (✎) **Widok: 3D lub rzut**.
 
 ### Kiosk na ekranie Pi
@@ -102,6 +104,14 @@ Lista cue na nabożeństwo: „Teraz” i „Następny” duże, notatki do każ
 - Jeśli krok ma stały czas trzymania, **odliczanie** pokazuje, kiedy pójdzie dalej.
 - **＋ Sekwencja:** ustaw światło, „＋ Krok” zapisuje je jako następny krok (bez wcześniejszego tworzenia scen); „📷 przejmij” zastępuje światło kroku.
 - 📋 **W Plannerze** otwiera listę cue w Plannerze nabożeństwa.
+- **Widok pokazu** (przełącznik u góry „Lista | Pieśń | **Show**”): wybierz pokaz, duży czas (upłynęło i zostało), **▶ Odtwórz / ⏸ Pauza**,
+  **■ Stop**, pasek postępu z kreskami znaczników (dotknięcie skacze tam), duże **przyciski znaczników** w ich kolejności
+  („Refren ▶” – bieżący świeci; dla zespołu na żywo: skakanie zamiast stałych czasów), **Teraz gra** (ścieżka · scena, ile jeszcze)
+  i **Następnie** z odliczaniem do następnego wpisu lub znacznika, do tego 📝 notatki pokazu i grających scen.
+  Wszystkie urządzenia pokazują ten sam stan. Klawisze: spacja ▶/⏸, ←/→ poprzedni/następny znacznik (poprzedni: ponad 2 s w części = na jej początek).
+- **Pokaz jako krok przebiegu:** po prostu wybierz pokaz jako krok (🎬). Gdy gra, lista pokazuje tam czas, postęp (dotknięcie skacze)
+  i przyciski znaczników. W edytorze kroków przy pokazie: **„⏭ dalej po końcu pokazu”** – na końcu przebieg sam przechodzi do następnego
+  kroku (także po pauzie lub skoku w pokazie); bez zaznaczenia czeka na „Dalej”.
 
 ### 📝 Notatki i skład (dla dźwięku i światła)
 
@@ -246,6 +256,8 @@ liście urządzeń otwiera typ oprawy.
     zmiany pokazu. Powiększenie: −/＋, Ctrl+kółko myszy lub dwa palce.
   - **Klawisze:** spacja ▶/⏸, strzałki przesuwają (Shift: takt), Del usuwa, Ctrl+C/V/D kopiuj/wklej przy głowicy/duplikuj, Ctrl+Z/Y,
     M ustawia znacznik. Zmiany podczas odtwarzania: pokaz na chwilę się zatrzymuje, zapisuje i gra dalej w tym samym miejscu.
+  - **Klawisze i suwaki** (także klawiatura numeryczna, MIDI, OSC): „Pokaz: odtwórz” (wybierz pokaz), „pauza/wznów”, „stop”,
+    „następny/poprzedni znacznik” i „skocz do znacznika nr …” – bez wybranego pokazu działają na ostatnio uruchomiony pokaz. Podgląd: Obsługa › Przebieg › Show.
 - **Audio i wideo:** wysyłaj muzykę lub wideo (odtwarzane na urządzeniu). **Światło do muzyki:** przy mikrofonie w urządzeniu bas, środki lub
   głośność uruchamiają sceny lub regulują ich jasność.
 - **Skrypty:** przebiegi jak „włącz scenę, czekaj 10 s, następna scena” (uruchamianie programów jest zablokowane ze względów bezpieczeństwa).

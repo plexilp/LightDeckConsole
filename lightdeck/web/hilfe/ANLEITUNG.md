@@ -79,6 +79,8 @@ Paletten (Farbe) speichern Weiß/Amber/UV fest – sie wendet QLC+ selbst an, oh
   **Blackout/Alles aus**, **Master/Submaster**, **Licht nach Musik**, **Tempo** (im Takt tippen oder BPM einstellen – verknüpfte Abläufe,
   RGB-Muster und Bewegungen laufen mit).
 - **Fader „Helligkeit (Dimmer) von Lampen/Gruppen“:** regelt den Dimmer zusätzlich zur Farbe der Szene – damit Farben leuchten.
+- **Show:** gewählte Show mit ▶/⏸, ■, Zeit, Fortschritt (antippen springt), „als Nächstes“ und kleinen Marker-Knöpfen; Notizen optional.
+  Eine Taste am Element schaltet Abspielen/Pause.
 - **Raumbild:** die Bühne (3D-Ansicht) als Kachel – Breite und Höhe wie bei jeder Kachel an der Ecke ziehen. Steht es auf der Seite, verschwindet das große Raumbild oben. In seinen Einstellungen (✎) **Ansicht: 3D oder Grundriss**.
 
 ### Kiosk am Bildschirm des Pi
@@ -101,6 +103,14 @@ Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ gro�
 - Hat ein Schritt eine feste Haltezeit, zeigt ein **Countdown**, wann es weitergeht.
 - **＋ Sequenz:** Licht einstellen, „＋ Schritt“ speichert es als nächsten Schritt (ohne vorher Szenen anzulegen); „📷 übernehmen“ ersetzt das Licht eines Schritts.
 - 📋 **Im Planer** öffnet den Ablauf im Gottesdienst-Planer.
+- **Show-Ansicht** (Umschalter oben „Liste | Lied | **Show**“): Show wählen, große Zeit (verstrichen und Rest), **▶ Abspielen / ⏸ Pause**,
+  **■ Stopp**, Fortschrittsbalken mit Marker-Strichen (antippen springt dorthin), große **Marker-Knöpfe** in ihrer Reihenfolge
+  („Refrain ▶“ – der aktuelle leuchtet; für die Live-Band: springen statt fester Zeiten), **Jetzt läuft** (Spur · Szene, wie lange noch)
+  und **Als Nächstes** mit Countdown bis zum nächsten Eintrag oder Marker, dazu die 📝 Notizen der Show und der laufenden Szenen.
+  Alle Geräte zeigen denselben Stand. Tasten: Leertaste ▶/⏸, ←/→ voriger/nächster Marker (voriger: mehr als 2 s im Abschnitt = an seinen Anfang).
+- **Show als Schritt im Ablauf:** eine Show einfach als Schritt wählen (🎬). Läuft sie, zeigt die Liste dort Zeit, Fortschritt (antippen
+  springt) und die Marker-Knöpfe. Im Schritt-Editor bei der Show: **„⏭ nach Ende der Show weiter“** – am Ende geht der Ablauf von selbst zum
+  nächsten Schritt (auch nach Pause oder Springen in der Show); ohne Haken wartet er auf „Weiter“.
 
 ### 📝 Notizen und Besetzung (für Ton und Licht)
 
@@ -248,6 +258,8 @@ Geräteliste öffnet den Typ einer Lampe.
     **S** solo, Reihenfolge. **↶ ↷** macht Änderungen an der Show rückgängig. Zoom: −/＋, Strg+Mausrad oder zwei Finger.
   - **Tasten:** Leertaste ▶/⏸, Pfeile verschieben (Umschalt: Takt), Entf löscht, Strg+C/V/D kopieren/einfügen am Abspielkopf/duplizieren,
     Strg+Z/Y, M setzt einen Marker. Ändern während des Abspielens: die Show hält kurz an, speichert und spielt an derselben Stelle weiter.
+  - **Tasten & Regler** (auch Numpad, MIDI, OSC): „Show: Abspielen“ (Show wählen), „Pause/Fortsetzen“, „Stopp“, „nächster/voriger Marker“
+    und „zu Marker Nr. … springen“ – ohne Show-Wahl wirken sie auf die zuletzt gestartete Show. Abspielen zeigen: Bedienen › Ablauf › Show.
 - **Audio & Video:** Musik oder Videos hochladen (abgespielt auf dem Gerät). **Licht nach Musik:** mit Mikrofon am Gerät starten Bass, Mitten oder
   Lautstärke Szenen oder regeln ihre Helligkeit.
 - **Skripte:** Abfolgen wie „Szene an, 10 s warten, nächste Szene“ (Programme starten ist aus Sicherheitsgründen gesperrt).

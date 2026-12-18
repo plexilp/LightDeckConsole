@@ -79,6 +79,8 @@ bewerken opnieuw berekend. Kleurpaletten slaan wit/amber/UV vast op – QLC+ pas
   **Blackout/Alles uit**, **Master/Submaster**, **Licht op muziek**, **Tempo** (in de maat tikken of BPM instellen – gekoppelde cuelijsten,
   RGB-patronen en bewegingen lopen mee).
 - **Fader “Helderheid (dimmer) van armaturen/groepen”:** regelt de dimmer naast de kleur van de scène – zodat kleuren oplichten.
+- **Show:** gekozen show met ▶/⏸, ■, tijd, voortgang (aantikken springt), „hierna” en kleine markerknoppen; notities optioneel.
+  Een toets op het element schakelt afspelen/pauze.
 - **Ruimtebeeld:** het podium (3D-weergave) als tegel – sleep breedte en hoogte aan de hoek zoals bij elke tegel. Staat het op de pagina, dan verdwijnt het grote ruimtebeeld bovenaan. In de instellingen (✎) **Weergave: 3D of plattegrond**.
 
 ### Kiosk op het scherm van de Pi
@@ -101,6 +103,14 @@ Een cuelijst voor de dienst: “Nu” en “Hierna” groot, notities per stap, 
 - Heeft een stap een vaste aanhoudtijd, dan toont een **countdown** wanneer het verdergaat.
 - **＋ Sequentie:** stel het licht in, “＋ Stap” slaat het op als volgende stap (zonder eerst scènes aan te maken); “📷 overnemen” vervangt het licht van een stap.
 - 📋 **In de planner** opent de cuelijst in de dienstplanner.
+- **Show-weergave** (schakelaar bovenaan „Lijst | Lied | **Show**”): show kiezen, grote tijd (verstreken en resterend), **▶ Afspelen / ⏸ Pauze**,
+  **■ Stop**, voortgangsbalk met markerstreepjes (aantikken springt daarheen), grote **markerknoppen** in hun volgorde
+  („Refrein ▶” – de huidige licht op; voor de liveband: springen in plaats van vaste tijden), **Nu bezig** (spoor · scène, hoe lang nog)
+  en **Hierna** met aftelling tot het volgende item of de volgende marker, plus de 📝 notities van de show en van de lopende scènes.
+  Alle apparaten tonen dezelfde stand. Toetsen: spatie ▶/⏸, ←/→ vorige/volgende marker (vorige: meer dan 2 s in het deel = naar het begin ervan).
+- **Show als stap in een verloop:** kies gewoon een show als stap (🎬). Loopt hij, dan toont de lijst daar tijd, voortgang (aantikken
+  springt) en de markerknoppen. In de stappeneditor bij de show: **„⏭ verder na einde van de show”** – aan het einde gaat het verloop vanzelf
+  naar de volgende stap (ook na pauze of springen in de show); zonder vinkje wacht het op „Verder”.
 
 ### 📝 Notities en bezetting (voor geluid en licht)
 
@@ -245,6 +255,8 @@ apparatenlijst opent het type van een armatuur.
     **↶ ↷** maakt wijzigingen aan de show ongedaan. Zoom: −/＋, Ctrl+muiswiel of twee vingers.
   - **Toetsen:** spatie ▶/⏸, pijlen verschuiven (Shift: maat), Del verwijdert, Ctrl+C/V/D kopiëren/plakken bij afspeelkop/dupliceren,
     Ctrl+Z/Y, M zet een marker. Wijzigen tijdens het afspelen: de show stopt even, slaat op en speelt verder op dezelfde plek.
+  - **Toetsen & regelaars** (ook numpad, MIDI, OSC): „Show: afspelen” (show kiezen), „pauze/hervatten”, „stop”, „volgende/vorige marker”
+    en „naar marker nr. … springen” – zonder gekozen show werken ze op de laatst gestarte show. Afspelen volgen: Bedienen › Verloop › Show.
 - **Audio & video:** upload muziek of video’s (afgespeeld op het apparaat). **Licht op muziek:** met een microfoon op het apparaat starten bas, middentonen of
   volume scènes of regelen hun helderheid.
 - **Scripts:** reeksen zoals “scène aan, 10 s wachten, volgende scène” (programma’s starten is om veiligheidsredenen geblokkeerd).

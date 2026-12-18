@@ -20,9 +20,35 @@ Audio-Funktionen), Handy/Tablet/PC gleichwertig, verständlich für Ehrenamtlich
     (Name + Größe). Die Länge eines Musik-Eintrags kommt aus der Datei (ohne Audio-Plugin kennt QLC+ sie nicht).
   - Ändern während des Abspielens: Editor stoppt kurz, speichert, spielt an derselben Stelle weiter (QLC+ nimmt `show.set` nur im Stillstand).
   - MCP: `get_effect` liest Shows (Spuren, Einträge in Sekunden, Marker, Raster).
-- **Offen für S3/S2:** Show-Ansicht unter Bedienen und Layout-Element (nutzen `show.state`/`show.seek`), Sprung zu Marker n/nächster
-  Marker als Server-Methode und Eingangs-Aktion (heute: Marker nur in project.extra, Sprung über `show.seek`), Show im Ablauf;
-  Stumm/Solo von außen (nicht im Editor) wirkt erst beim nächsten Start (ShowRunner liest stumme Spuren beim Start); Ausblenden läuft nach dem Ende des Eintrags
+- **S3 umgesetzt (2026-12-18, develop):**
+  - **Server** (`server/ldcapi_showplay.cpp`): `show.marker {id?, marker? | index? (ab 0) | next | prev}` springt zum Marker – laufend
+    sofort, pausiert nur die Position (▶ spielt dort), gestoppt: spielt ab dem Marker; „voriger“ mehr als 2 s im Abschnitt = an dessen
+    Anfang, „nächster“ nach dem letzten tut nichts. Ohne `id` wirken `show.pause/stop/marker` auf die aktuelle Show (zuletzt gestartet,
+    bevorzugt eine laufende); `show.pause {toggle}` setzt fort. `show.state` zusätzlich: `name`, `markers` [{id, name, time, color}]
+    (sortiert), `marker` (aktueller Index), `current` [{track, function, name, type, start, end, remaining, note?}], `next` {kind:
+    item|marker|end, name, at, in}, `note` (fnNotes der Show); gemeldet auch sofort an jedem Wechsel (Eintrag beginnt/endet, Marker),
+    nicht nur im Sekundentakt. Ein Sprung in einer Show, die als Schritt eines Ablaufs läuft, startet sie wieder mit dem Ablauf als
+    Auslöser (sonst hielte „Weiter“ sie nicht an). Der Server merkt sich nur IDs (aktuelle Show, nächster Wechsel), keine Zeiger.
+  - **Eingangs-Aktionen** (`ldcapi_input.cpp`, `inputs.js`, auch Numpad/MIDI/OSC): `show.play` (Show im Feld „function“, auch
+    `show.play:<id>`), `show.pause` (Pause/Fortsetzen), `show.stop`, `show.marker.next`, `show.marker.prev`, `show.marker:<n>` (n ab 1);
+    LED-Rückmeldung bei `show.play`.
+  - **Show-Ansicht** (`web/js/showview.js`): dritter Modus im Bereich Ablauf („Liste | Lied | Show“) – passt zur Lied-Ansicht (gleicher
+    Umschalter, gleiches Muster full/compact, jedes Gerät merkt sich die Wahl), kein eigener Reiter nötig. Show-Auswahl gruppiert
+    (fnselect.js), große Zeit, ▶/⏸/■, Fortschritt mit Marker-Strichen (antippen = `show.seek` bzw. Start ab Stelle), große Marker-Knöpfe
+    (aktueller hell), „Jetzt läuft“ (Spur · Funktion, Rest) und „Als Nächstes“ mit Countdown, Notizen (Schalter 📝 Notizen des Geräts).
+    Nur über `show.state` gesteuert (alle Geräte gleich), die Zeit läuft zwischen den Meldungen im Browser weiter. Tasten: Leertaste
+    ▶/⏸, ←/→ voriger/nächster Marker. Startet anderswo eine Show, während die gewählte steht, folgt die Ansicht ihr.
+  - **Show im Ablauf:** Show-Schritt mit 🎬; läuft er, zeigt die Liste Zeit, Balken und Marker-Knöpfe (inline). Einstellung je Schritt
+    im Schritt-Editor „⏭ nach Ende der Show weiter“ → project.extra `showStepAuto` {Ablauf-ID: [Show-IDs]} (über `chaser.steps.set`
+    Schritt-Feld `showAuto`, `cue.get` meldet es; Aufrufer ohne das Feld – Planer, KI, Layout-Element – lassen es stehen).
+    **Umsetzung:** der Server hört auf das Signal `showFinished` von QLC+ (natürliches Ende, nicht Stopp) und schickt `cue.go`, wenn die
+    Show der aktuelle Schritt „bis Weiter“ ist. Bewusst nicht über die Haltezeit des Schritts (= Show-Länge): die liefe in QLC+ unabhängig
+    weiter und passte nach Pause oder Springen in der Show nicht mehr. Schritte mit fester Haltezeit macht QLC+ wie bisher.
+  - **Layout-Element „Show“** (`widgets.js`): gewählte Show, ▶/⏸, ■, Zeit/Rest, Balken, als Nächstes, kleine Marker-Knöpfe, Notizen
+    optional; Taste = Abspielen/Pause.
+  - **MCP:** `get_effect` für Shows liefert zusätzlich `playback` (läuft/pausiert, Position, was läuft, nächster Wechsel) – kein eigenes
+    Werkzeug nötig.
+- **Offen für S2 und später:** Mitschneiden (S2); Stumm/Solo von außen (nicht im Editor) wirkt erst beim nächsten Start (ShowRunner liest stumme Spuren beim Start); Ausblenden läuft nach dem Ende des Eintrags
   (Fade-out der Funktion beim Stoppen); Schleife nur im Speicher des Servers; Raster je Show gilt nur für den Editor (nicht für
   Funktionen „nach Takt“ von QLC+).
 

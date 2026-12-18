@@ -79,6 +79,8 @@ white/amber/UV as fixed values – QLC+ applies them itself, without the automat
   **Blackout/All off**, **Master/submaster**, **Light to music**, **Tempo** (tap along to the beat or set the BPM – linked cue lists,
   RGB patterns and movements follow).
 - **Fader “Brightness (dimmer) of fixtures/groups”:** controls the dimmer in addition to the scene's colour – so that colours actually light up.
+- **Show:** the chosen show with ▶/⏸, ■, time, progress (tap to jump), “up next” and small marker buttons; notes optional.
+  A key on the element toggles play/pause.
 - **Room view:** the stage (3D view) as a tile – drag width and height at the corner like any tile. If it is on the page, the large room view at the top disappears. In its settings (✎): **View: 3D or floor plan**.
 
 ### Kiosk on the Pi's screen
@@ -101,6 +103,14 @@ A running order for the service: “Now” and “Next” in large type, notes p
 - If a step has a fixed hold time, a **countdown** shows when it moves on.
 - **＋ Sequence:** set the light, “＋ Step” saves it as the next step (without creating scenes first); “📷 capture” replaces the light of a step.
 - 📋 **In the planner** opens the cue list in the service planner.
+- **Show view** (switch at the top “List | Song | **Show**”): choose a show, large time (elapsed and remaining), **▶ Play / ⏸ Pause**,
+  **■ Stop**, progress bar with marker ticks (tap to jump there), large **marker buttons** in their order
+  (“Chorus ▶” – the current one lights up; for a live band: jump instead of fixed times), **Now playing** (track · scene, time left)
+  and **Up next** with a countdown to the next item or marker, plus the 📝 notes of the show and of the running scenes.
+  All devices show the same state. Keys: Space ▶/⏸, ←/→ previous/next marker (previous: more than 2 s into the section = to its start).
+- **Show as a step in a cue list:** simply choose a show as a step (🎬). While it runs, the list shows time, progress (tap to jump)
+  and the marker buttons there. In the step editor at the show: **“⏭ continue when the show ends”** – at the end the cue list moves to the
+  next step by itself (also after pausing or jumping in the show); without the tick it waits for “Go”.
 
 ### 📝 Notes and line-up (for sound and light)
 
@@ -248,6 +258,8 @@ fixture list opens the type of a fixture.
     changes to the show. Zoom: −/＋, Ctrl+mouse wheel or two fingers.
   - **Keys:** Space ▶/⏸, arrows nudge (Shift: one bar), Del deletes, Ctrl+C/V/D copy/paste at playhead/duplicate, Ctrl+Z/Y, M sets a
     marker. Editing while playing: the show stops briefly, saves and continues at the same position.
+  - **Keys & faders** (also numpad, MIDI, OSC): “Show: play” (choose the show), “pause/resume”, “stop”, “next/previous marker”
+    and “jump to marker no. …” – without a chosen show they act on the show started last. Watching playback: Operate › Cue list › Show.
 - **Audio & video:** upload music or videos (played on the device). **Light to music:** with a microphone on the device, bass, mids or
   volume start scenes or control their brightness.
 - **Scripts:** sequences such as “scene on, wait 10 s, next scene” (starting programs is blocked for security reasons).

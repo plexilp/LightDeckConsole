@@ -82,6 +82,8 @@ Les palettes de couleur enregistrent blanc/ambre/UV en valeurs fixes – QLC+ le
   **Blackout/Tout éteindre**, **Master/Submaster**, **Lumière sur la musique**, **Tempo** (taper en rythme ou régler les BPM – les conduites,
   motifs RGB et mouvements liés suivent).
 - **Fader « Luminosité (Dimmer) des projecteurs/groupes » :** règle le Dimmer en plus de la couleur de la scène – pour que les couleurs brillent.
+- **Show :** le show choisi avec ▶/⏸, ■, temps, progression (toucher saute), « ensuite » et petits boutons de repère ; notes en option.
+  Une touche sur l’élément bascule lecture/pause.
 - **Vue de la salle :** la scène (vue 3D) comme tuile – largeur et hauteur en glissant le coin comme pour toute tuile. Si elle est sur la page, la grande vue de la salle en haut disparaît. Dans ses réglages (✎), **Vue : 3D ou plan**.
 
 ### Kiosk sur l’écran du Pi
@@ -104,6 +106,14 @@ Une liste de déroulement pour le culte : « Maintenant » et « Ensuite » en g
 - Si une étape a une durée de maintien fixe, un **compte à rebours** indique quand cela continue.
 - **＋ Séquence :** réglez la lumière, « ＋ Étape » l’enregistre comme étape suivante (sans créer de scènes avant) ; « 📷 reprendre » remplace la lumière d’une étape.
 - 📋 **Dans le Planificateur** ouvre la conduite dans le planificateur de culte.
+- **Vue show** (sélecteur en haut « Liste | Chant | **Show** ») : choisir un show, grand temps (écoulé et restant), **▶ Lire / ⏸ Pause**,
+  **■ Stop**, barre de progression avec les traits des repères (toucher y saute), grands **boutons de repère** dans leur ordre
+  (« Refrain ▶ » – l’actuel s’allume ; pour un groupe live : sauter au lieu de temps fixes), **En cours** (piste · scène, temps restant)
+  et **Ensuite** avec compte à rebours jusqu’à l’élément ou au repère suivant, ainsi que les 📝 notes du show et des scènes en cours.
+  Tous les appareils montrent le même état. Touches : Espace ▶/⏸, ←/→ repère précédent/suivant (précédent : plus de 2 s dans la section = à son début).
+- **Show comme pas d’une conduite :** choisir simplement un show comme pas (🎬). Pendant qu’il joue, la liste y montre le temps, la progression
+  (toucher saute) et les boutons de repère. Dans l’éditeur de pas, au show : **« ⏭ continuer à la fin du show »** – à la fin, la conduite passe
+  seule au pas suivant (même après une pause ou un saut dans le show) ; sans la coche, elle attend « Suivant ».
 
 ### 📝 Notes et formation (pour le son et la lumière)
 
@@ -248,6 +258,8 @@ liste des appareils ouvre le type d’un projecteur.
     les modifications du show. Zoom : −/＋, Ctrl+molette ou deux doigts.
   - **Touches :** Espace ▶/⏸, flèches décalent (Maj : une mesure), Suppr supprime, Ctrl+C/V/D copier/coller à la tête/dupliquer,
     Ctrl+Z/Y, M pose un repère. Modifier pendant la lecture : le show s’arrête brièvement, enregistre et reprend au même endroit.
+  - **Touches & faders** (aussi pavé numérique, MIDI, OSC) : « Show : lire » (choisir le show), « pause/reprendre », « stop », « repère suivant/précédent »
+    et « sauter au repère n° … » – sans show choisi, elles agissent sur le dernier show lancé. Suivre la lecture : Utiliser › Conduite › Show.
 - **Audio & vidéo :** téléverser de la musique ou des vidéos (lues sur l’appareil). **Lumière sur la musique :** avec un microphone sur l’appareil, basses, médiums ou
   volume lancent des scènes ou règlent leur luminosité.
 - **Scripts :** enchaînements du type « scène allumée, attendre 10 s, scène suivante » (le lancement de programmes est bloqué pour des raisons de sécurité).
