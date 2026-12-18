@@ -1171,23 +1171,43 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             send(action);
         };
         int target = -1;
+        // LightDeck Console: eben befohlene Sprünge zählen schon (QLC+ führt sie erst im nächsten Takt aus) – sonst ginge ein
+        // schnelles zweites „Weiter“ verloren bzw. rechnete vom alten Schritt aus
+        bool live = false;
+        const int curIdx = cueStepIndex(ch, live);
+        const int fromIdx = ch->isRunning() ? ch->currentStepIndex() : -1;
+        // Sprung noch unterwegs (bzw. Ablauf startet gerade): vom befohlenen Schritt aus rechnen und genau dorthin springen;
+        // sonst wie bisher die Befehle von QLC+ (Weiter/Zurück beachten Reihenfolge und Ende des Ablaufs)
+        const bool pending = live && (!ch->isRunning() || curIdx != fromIdx);
         if (method == "cue.go")
         {
             // „Weiter“: steht der Ablauf, beginnt er beim ersten Schritt
-            if (!ch->isRunning())
+            if (!live)
                 setIndex(target = 0);
+            else if (pending)
+            {
+                // computeNextStep() liefert ohne laufenden Runner nur den Start-Schritt – daher selbst rechnen (Richtung, Reihenfolge)
+                const bool back = ch->direction() == Function::Backward;
+                int n = curIdx + (back ? -1 : 1);
+                if (n < 0 || n >= count)
+                    n = ch->runOrder() == Function::SingleShot ? curIdx : (back ? count - 1 : 0);
+                setIndex(target = n);
+            }
             else
             {
-                target = ch->computeNextStep(ch->currentStepIndex());
+                target = ch->computeNextStep(curIdx);
                 step(ChaserNextStep);
             }
         }
         else if (method == "cue.back")
         {
-            if (!ch->isRunning())
+            if (!live)
                 return invalid("Der Ablauf läuft nicht");
-            target = qMax(0, ch->currentStepIndex() - 1);
-            step(ChaserPreviousStep);
+            target = qMax(0, curIdx - 1);
+            if (pending)
+                setIndex(target);
+            else
+                step(ChaserPreviousStep);
         }
         else if (method == "cue.goto")
         {
@@ -1226,6 +1246,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             errMsg = "Unbekannte Methode: " + method;
             return QJsonValue();
         }
+        if (target >= 0 && target != fromIdx)
+            m_cueJump.insert(ch->id(), qMakePair(target, fromIdx));
         if (resume)
             broadcast("functions", "cue.state", cueJson(ch, false));   // nicht mehr angehalten
         return QJsonObject{ { "id", qint64(ch->id()) }, { "running", true }, { "step", target }, { "paused", false } };
@@ -3619,4 +3641,28 @@ void LdcApi::autosaveTick()
         m_log.add(internal.user, QString(), QString(), QStringLiteral("project.autosave"), QString());
         broadcast("project", "project.state", projectInfo());
     }
+}
+
+/*
+ * LightDeck Console: aktueller Schritt eines Ablaufs für cue.go/back – ein eben befohlener Sprung gilt schon (QLC+ führt ihn erst im
+ * nächsten Takt aus), auch wenn der Ablauf gerade erst gestartet wird (running = läuft oder startet gerade).
+ */
+int LdcApi::cueStepIndex(Chaser *ch, bool &running)
+{
+    const bool starting = !ch->isRunning() && !ch->stopped();
+    running = ch->isRunning() || starting;
+    auto it = m_cueJump.find(ch->id());
+    if (!running)
+    {
+        if (it != m_cueJump.end())
+            m_cueJump.erase(it);
+        return -1;
+    }
+    const int now = ch->isRunning() ? ch->currentStepIndex() : -1;
+    if (it == m_cueJump.end())
+        return qMax(0, now);
+    if (now == it->second)
+        return it->first;
+    m_cueJump.erase(it);
+    return qMax(0, now);
 }

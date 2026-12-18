@@ -398,6 +398,18 @@ await step('Ablauf (Cue-Liste): Weiter, Zurück, Sprung, Notizen, Ereignis cue.s
   assert.strictEqual((await a.call('cue.goto', { id: 2, step: 9 })).error.code, 'invalid');
   assert.strictEqual((await a.call('cue.stop', { id: 2 })).result.running, false);
   assert.ok(await a.until((e) => e.event === 'function.state' && e.data.id === 2 && !e.data.running), 'gestoppt');
+  // schnell hintereinander (QLC+ springt erst im nächsten Takt): jedes „Weiter“ zählt, auch direkt nach dem Start
+  await sleep(200);
+  const quick = [];
+  for (let i = 0; i < 3; i++) quick.push((await a.call('cue.go', { id: 2 })).result.step);
+  assert.deepStrictEqual(quick, [0, 1, 2], 'drei schnelle „Weiter“: ' + quick);
+  await sleep(300);
+  assert.strictEqual((await a.call('cue.get', { id: 2 })).result.step, 2, 'QLC+ steht auf Schritt 2');
+  assert.strictEqual((await a.call('cue.back', { id: 2 })).result.step, 1);
+  assert.strictEqual((await a.call('cue.back', { id: 2 })).result.step, 0, 'zweimal schnell zurück');
+  await sleep(300);
+  assert.strictEqual((await a.call('cue.get', { id: 2 })).result.step, 0);
+  await a.call('cue.stop', { id: 2 }); await sleep(200);
   const g = client(); await g.open;
   assert.strictEqual((await g.call('cue.go', { id: 2 })).error.code, 'forbidden', 'Gast darf nicht weiterschalten');
   assert.strictEqual((await g.call('cue.get', { id: 2 })).result.count, 3, 'Gast darf ansehen');
