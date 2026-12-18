@@ -1097,6 +1097,115 @@ await step('Show abspielen: ab Stelle, Pause/Fortsetzen, Springen, Schleife A–
   await a.call('function.delete', { id: sh.id });
 });
 
+await step('Show abspielen (S3): Marker springen (nächster/voriger/Nr./ID, auch in der Pause), Zustand mit Markern/Jetzt/Als Nächstes/Notizen, Tasten, Show als Ablauf-Schritt mit „nach Ende weiter“', async () => {
+  const sh = (await a.call('show.create', { name: 'Show S3' })).result;
+  const fns = (await a.call('function.list')).result;
+  const nm = (id) => fns.find((f) => f.id === id).name;
+  await a.call('show.set', { id: sh.id, tracks: [{ name: 'Licht', items: [{ function: 0, start: 0, duration: 1500 }, { function: 1, start: 1500, duration: 1500 }] }] });
+  const notesBefore = (await a.call('project.extra.get', { key: 'fnNotes' })).result.value;
+  await a.call('project.extra.set', { key: 'showMarkers', value: { [sh.id]: [{ id: 'm2', name: 'Refrain', t: 2000, color: '#ff0000' }, { id: 'm1', name: 'Strophe', t: 500, color: '#00ff00' }] } });
+  await a.call('project.extra.set', { key: 'fnNotes', value: { ...(notesBefore || {}), [sh.id]: 'Show-Notiz', 1: 'Notiz B' } });
+  const state = async () => (await a.call('show.state', { id: sh.id })).result;
+  let s = await state();
+  assert.deepStrictEqual([s.name, s.markers.map((m) => [m.id, m.name, m.time, m.color]), s.marker, s.current, s.next, s.note],
+    ['Show S3', [['m1', 'Strophe', 500, '#00ff00'], ['m2', 'Refrain', 2000, '#ff0000']], -1, [], null, 'Show-Notiz'], 'gestoppt: Marker sortiert, nichts läuft');
+  // gestoppt + „nächster Marker“: spielt ab dem ersten Marker
+  s = (await a.call('show.marker', { id: sh.id, next: true })).result;
+  assert.ok(s.running && s.elapsed >= 500 && s.elapsed < 1200, JSON.stringify(s));
+  await sleep(150);
+  s = await state();
+  assert.deepStrictEqual([s.marker, s.current.map((c) => [c.track, c.function, c.name, c.end]), s.next.kind, s.next.function, s.next.at],
+    [0, [['Licht', 0, nm(0), 1500]], 'item', 1, 1500], 'Jetzt läuft / als Nächstes: ' + JSON.stringify(s));
+  assert.ok(s.current[0].remaining > 0 && s.current[0].remaining <= 1000 && s.next.in > 0 && s.next.in <= 1000);
+  // nächster Marker: Refrain; als Nächstes das Ende, die Notiz der laufenden Funktion kommt mit
+  s = (await a.call('show.marker', { id: sh.id, next: true })).result;
+  assert.ok(s.elapsed >= 2000 && s.elapsed < 2600 && s.marker === 1, JSON.stringify(s));
+  assert.deepStrictEqual([s.current.map((c) => [c.function, c.note]), s.next.kind, s.next.at], [[[1, 'Notiz B']], 'end', 3000]);
+  // nach dem letzten Marker: „nächster“ tut nichts
+  s = (await a.call('show.marker', { id: sh.id, next: true })).result;
+  assert.ok(s.running && s.elapsed >= 2000, 'bleibt');
+  // voriger Marker (weniger als 2 s nach Refrain): Strophe
+  s = (await a.call('show.marker', { id: sh.id, prev: true })).result;
+  assert.ok(s.elapsed >= 500 && s.elapsed < 1100 && s.marker === 0, JSON.stringify(s));
+  // Nr. (ab 0) und ID, Fehler
+  s = (await a.call('show.marker', { id: sh.id, index: 1 })).result;
+  assert.ok(s.elapsed >= 2000 && s.elapsed < 2600, JSON.stringify(s));
+  assert.strictEqual((await a.call('show.marker', { id: sh.id, index: 5 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('show.marker', { id: sh.id, marker: 'gibts-nicht' })).error.code, 'notfound');
+  assert.strictEqual((await a.call('show.marker', { id: sh.id })).error.code, 'invalid');
+  // in der Pause: Position gemerkt, bleibt angehalten; ▶ spielt dort weiter
+  await a.call('show.pause', { id: sh.id });
+  s = (await a.call('show.marker', { id: sh.id, marker: 'm1' })).result;
+  assert.deepStrictEqual([s.running, s.paused, s.elapsed, s.marker], [true, true, 500, 0]);
+  // ohne id: die aktuelle Show; Pause umschalten (Taste)
+  s = (await a.call('show.pause', { toggle: true })).result;
+  assert.ok(s.running && !s.paused && s.elapsed >= 500 && s.elapsed < 1100, 'fortgesetzt am Marker: ' + JSON.stringify(s));
+  // Wechsel zum nächsten Eintrag (1,5 s) wird sofort gemeldet, nicht erst im Sekundentakt
+  a.events.length = 0;
+  const chg = await a.until((e) => e.event === 'show.state' && e.data.id === sh.id && e.data.current?.[0]?.function === 1, 4000);
+  assert.ok(chg && chg.data.elapsed < 2400, 'Wechsel gemeldet: ' + JSON.stringify(chg?.data));
+  s = (await a.call('show.pause', {})).result;
+  assert.ok(s.paused, 'Pause ohne id');
+  s = (await a.call('show.stop', {})).result;
+  assert.strictEqual(s.running, false);
+  await sleep(200);
+  assert.strictEqual((await a.call('show.marker', { next: true })).result.id, sh.id, 'ohne id: zuletzt gespielte Show');
+  await a.call('show.stop', { id: sh.id }); await sleep(200);
+
+  // Tasten & Regler / Numpad: show.play (Funktion), show.pause (Pause/Fortsetzen), show.marker.next/prev, show.marker:<n>, show.stop
+  const inBefore = (await a.call('project.extra.get', { key: 'inputs' })).result.value;
+  await a.call('project.extra.set', { key: 'inputs', value: [{ universe: 0, channel: 40, action: 'show.play', function: sh.id }, { universe: 0, channel: 41, action: 'show.pause' },
+    { universe: 0, channel: 42, action: 'show.marker.next' }, { universe: 0, channel: 43, action: 'show.marker.prev' }, { universe: 0, channel: 44, action: 'show.marker:2' },
+    { universe: 0, channel: 45, action: 'show.stop' }] });
+  const press = async (ch) => { await a.call('input.simulate', { universe: 0, channel: ch, value: 255 }); await a.call('input.simulate', { universe: 0, channel: ch, value: 0 }); await sleep(200); };
+  await press(40);
+  s = await state(); assert.ok(s.running && !s.paused, 'Taste: Abspielen');
+  await press(44);
+  s = await state(); assert.ok(s.elapsed >= 2000 && s.marker === 1, 'Taste: Marker 2 ' + JSON.stringify(s));
+  await press(43);
+  s = await state(); assert.ok(s.elapsed >= 500 && s.elapsed < 1300, 'Taste: voriger Marker ' + s.elapsed);
+  await press(41);
+  s = await state(); assert.ok(s.paused, 'Taste: Pause');
+  await press(42);
+  s = await state(); assert.deepStrictEqual([s.paused, s.elapsed], [true, 2000], 'Taste: nächster Marker in der Pause');
+  await press(41);
+  s = await state(); assert.ok(s.running && !s.paused && s.elapsed >= 2000, 'Taste: Fortsetzen');
+  await press(45);
+  s = await state(); assert.strictEqual(s.running, false, 'Taste: Stopp');
+  const log = (await a.call('input.log.get', { after: 0 })).result.entries.filter((e) => e.universe === 0 && e.channel === 40 && e.actions?.length);
+  assert.ok(log.some((e) => e.actions[0].action === 'show.play' && e.actions[0].function === 'Show S3'), 'Protokoll nennt die Show');
+  await a.call('project.extra.set', { key: 'inputs', value: inBefore ?? null });
+
+  // Show als Schritt im Ablauf: „nach Ende weiter“ (Server schickt am Ende der Show cue.go), auch nach Springen in der Show
+  const ch = (await a.call('chaser.create', { name: 'Ablauf mit Show', steps: [{ function: sh.id, hold: null, showAuto: true }, { function: 0, hold: null }] })).result;
+  assert.deepStrictEqual(ch.steps.map((x) => x.showAuto), [true, undefined], 'cue.get meldet die Einstellung je Show-Schritt');
+  assert.deepStrictEqual((await a.call('project.extra.get', { key: 'showStepAuto' })).result.value, { [ch.id]: [sh.id] });
+  await a.call('cue.go', { id: ch.id }); await sleep(300);
+  assert.ok((await state()).running, 'Weiter startet die Show');
+  s = (await a.call('show.marker', { id: sh.id, index: 1 })).result;   // springen: die Show läuft weiter als Schritt des Ablaufs
+  assert.ok(s.running && s.elapsed >= 2000);
+  a.events.length = 0;
+  assert.ok(await a.until((e) => e.event === 'cue.state' && e.data.id === ch.id && e.data.step === 1, 5000), 'am Ende der Show: weiter zu Schritt 2');
+  await sleep(300);
+  assert.strictEqual((await state()).running, false, 'Show ist aus');
+  // „warten“: Einstellung aus (andere Aufrufer ohne showAuto lassen sie stehen)
+  await a.call('chaser.steps.set', { id: ch.id, steps: [{ function: sh.id, hold: null }, { function: 0, hold: null }] });
+  assert.ok((await a.call('cue.get', { id: ch.id })).result.steps[0].showAuto, 'ohne Feld: bleibt');
+  await a.call('chaser.steps.set', { id: ch.id, steps: [{ function: sh.id, hold: null, showAuto: false }, { function: 0, hold: null }] });
+  assert.strictEqual((await a.call('project.extra.get', { key: 'showStepAuto' })).result.value, undefined, 'aus: Eintrag weg');
+  await a.call('cue.goto', { id: ch.id, step: 0 }); await sleep(300);
+  await a.call('show.seek', { id: sh.id, to: 2700 });
+  await sleep(1500);
+  const c = (await a.call('cue.get', { id: ch.id })).result;
+  assert.deepStrictEqual([c.running, c.step, (await state()).running], [true, 0, false], 'wartet auf Weiter');
+  await a.call('cue.stop', { id: ch.id });
+  // MCP-Lesen: get_effect zeigt den Abspielzustand (in mcp.test.mjs); hier nur: show.state ohne id listet laufende
+  await a.call('project.extra.set', { key: 'fnNotes', value: notesBefore ?? null });
+  await a.call('project.extra.set', { key: 'showMarkers', value: null });
+  await a.call('function.delete', { id: ch.id });
+  await a.call('function.delete', { id: sh.id });
+});
+
 await step('Skript: anlegen, Syntax prüfen ohne Ausführen, läuft in QLC+, systemCommand gesperrt', async () => {
   const sc = (await a.call('script.create', { name: 'Skript Test', text: 'Engine.startFunction(0);\nEngine.waitTime(500);\nEngine.stopFunction(0);' })).result;
   assert.deepStrictEqual([sc.name, sc.errors], ['Skript Test', []]);

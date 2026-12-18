@@ -29,7 +29,8 @@
 /*
  * Zuordnungen stehen im Projekt (Abschnitt <LightDeck>, Schlüssel "inputs"), damit sie ohne offenen Browser wirken:
  *   [{ "universe": 1, "channel": 5, "action": "toggle|flash|fader|cue.go|cue.back|cue.stop|master|blackout|stopAll|song.next|song.prev|
- *      song.nextSong|song.prevSong|song.stop|song.kind:<Art>|emergency:<1–4>",
+ *      song.nextSong|song.prevSong|song.stop|song.kind:<Art>|emergency:<1–4>|show.play|show.play:<ID>|show.pause|show.stop|
+ *      show.marker.next|show.marker.prev|show.marker:<n ab 1>",
  *      "function": <QLC-ID>, "name": "…" }]
  * Universe und Kanal zählen ab 1 (wie in der QLC+-Oberfläche).
  */
@@ -92,6 +93,12 @@ void LdcApi::handleInput(int universe, int channel, int value, const QString &vi
             method = "emergency.go";
             params = QJsonObject{ { "index", action.mid(10).toInt() } };
         }
+        else if (action.startsWith("show.") && press)
+        {
+            // Show abspielen (ldcapi_showplay.cpp): ohne Show-ID wirkt es auf die aktuelle Show
+            if (!showInputAction(action, fid, method, params))
+                continue;
+        }
         else if (action == "stopAll" && press)
         {
             // wie der Knopf „Alles aus“: mit der Ausblendzeit des Projekts (project.extra "allOffFadeMs", sonst 1,5 s)
@@ -147,7 +154,7 @@ void LdcApi::handleInput(int universe, int channel, int value, const QString &vi
         internal.user = QStringLiteral("Eingang");
         QString errCode, errMsg;
         dispatch(internal, method, params, errCode, errMsg);
-        hit(action, params.contains("id") ? fid : -1, errMsg);
+        hit(action, params.contains("id") ? params.value("id").toInteger(-1) : -1, errMsg);
     }
     logInput(universe, channel, value, via, mapped, done);
 }
@@ -172,7 +179,7 @@ void LdcApi::sendInputFeedback()
         const QString action = m.value("action").toString();
         const Function *f = m_doc->function(quint32(m.value("function").toInteger(-1)));
         int value = -1;
-        if ((action == "toggle" || action == "flash" || action == "cue.go") && f)
+        if ((action == "toggle" || action == "flash" || action == "cue.go" || action == "show.play") && f)
             value = f->isRunning() ? 255 : 0;
         else if (action == "fader" && f)
             value = f->isRunning() ? qRound(m_intensity.value(f->id(), 1.0) * 255) : 0;

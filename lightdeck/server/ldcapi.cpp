@@ -116,6 +116,10 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
         broadcast("project", "project.extra", QJsonObject{ { "key", key.isEmpty() ? QJsonValue() : QJsonValue(key) } });
         if (key.isEmpty() || key == "songs")
             songStateLater();   // Lieder geändert: Teile/Titel neu melden
+        if (key == "showMarkers" || key == "fnNotes")
+            for (Function *f : m_doc->functions())   // Marker/Notizen stehen in show.state
+                if (f->type() == Function::ShowType && (key == "showMarkers" || f->isRunning()))
+                    showStateLater(f->id());
         if (key.isEmpty() || key == "audioTriggers")
             applyAudioTriggers();
         if (key.isEmpty() || key == "grandMaster")
@@ -558,7 +562,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "palette.list", Guest }, { "palette.values", Operator }, { "palette.create", Technician }, { "palette.update", Technician }, { "palette.delete", Technician },
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
-        { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "show.state", Guest }, { "show.play", Operator }, { "show.pause", Operator }, { "show.stop", Operator }, { "show.seek", Operator }, { "show.loop", Operator }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
+        { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "show.state", Guest }, { "show.play", Operator }, { "show.pause", Operator }, { "show.stop", Operator }, { "show.seek", Operator }, { "show.loop", Operator }, { "show.marker", Operator }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
         { "io.get", Technician }, { "keypad.get", Technician }, { "keypad.set", Admin }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin }, { "library.definition.merge", Admin }, { "library.definition.update", Admin }, { "library.definition.undo", Admin }, { "library.definition.delete", Admin },
@@ -587,7 +591,7 @@ QStringList LdcApi::methodNames() const
                         "universe.list", "universe.values", "project.info", "project.export", "project.export.subset", "project.save", "project.import", "project.merge.preview", "project.merge",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set", "project.startup.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
-                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "show.state", "show.play", "show.pause", "show.stop", "show.seek", "show.loop", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
+                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "show.state", "show.play", "show.pause", "show.stop", "show.seek", "show.loop", "show.marker", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "io.status", "keypad.get", "keypad.set", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
                         "fixture.list", "library.definition.get", "library.definition.store", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
@@ -1068,7 +1072,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method.startsWith("script."))
         return dispatchScript(method, params, errCode, errMsg);
     if (method == "show.play" || method == "show.pause" || method == "show.stop" || method == "show.seek"
-        || method == "show.state" || method == "show.loop")
+        || method == "show.state" || method == "show.loop" || method == "show.marker")
         return dispatchShowPlay(method, params, errCode, errMsg);
     if (method.startsWith("show."))
         return dispatchShow(method, params, errCode, errMsg);
@@ -1500,6 +1504,8 @@ QJsonObject LdcApi::cueJson(Chaser *ch, bool withSteps) const
             QJsonObject so{ { "index", i }, { "function", qint64(cs->fid) }, { "name", f ? f->name() : QString() },
                             { "note", cs->note }, { "fadeIn", qint64(cs->fadeIn) }, { "hold", qint64(cs->hold) },
                             { "fadeOut", qint64(cs->fadeOut) }, { "duration", qint64(cs->duration) } };
+            if (f != nullptr && f->type() == Function::ShowType)
+                so.insert("showAuto", showStepAuto(ch->id(), cs->fid));   // LightDeck Console: nach Ende der Show weiter
             if (ch->type() == Function::SequenceType)
             {
                 // Sequenz: jeder Schritt hat eigene Werte für die Lampen der (versteckten) Szene
@@ -1604,7 +1610,11 @@ void LdcApi::watchChaser(Function *f)
     connect(f, SIGNAL(changed(quint32)), this, SLOT(slotFunctionChanged(quint32)), Qt::UniqueConnection);
     // Show: Zeitposition (kommt aus dem MasterTimer-Thread)
     if (f->type() == Function::ShowType)
+    {
         connect(f, SIGNAL(timeChanged(quint32)), this, SLOT(slotShowTime(quint32)), Qt::ConnectionType(Qt::QueuedConnection | Qt::UniqueConnection));
+        // Ende erreicht (nicht gestoppt): Show als Schritt im Ablauf mit „nach Ende weiter“ (ldcapi_showplay.cpp)
+        connect(f, SIGNAL(showFinished()), this, SLOT(slotShowFinished()), Qt::ConnectionType(Qt::QueuedConnection | Qt::UniqueConnection));
+    }
     Chaser *ch = qobject_cast<Chaser *>(f);
     if (ch == nullptr)
         return;
@@ -3361,6 +3371,7 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
             ch->setDirection(d);
         }
         m_doc->setModified();
+        showStepAutoStore(ch->id(), params.value("steps").toArray());   // Show-Schritte: nach Ende weiter (ldcapi_showplay.cpp)
         QJsonObject out = cueJson(ch, true);
         out.insert("rev", qint64(m_rev.value(ch->id())));
         return out;
@@ -3426,6 +3437,9 @@ QByteArray LdcApi::currentUniverse(quint32 index) const
 void LdcApi::slotFunctionStarted(quint32 id)
 {
     broadcast("functions", "function.state", QJsonObject{ { "id", qint64(id) }, { "running", true } });
+    if (const Function *f = m_doc->function(id))
+        if (f->type() == Function::ShowType)
+            m_showLast = id;   // aktuelle Show für Tasten ohne Show-ID (ldcapi_showplay.cpp)
     showStateLater(id);
     sendInputFeedback();
     songStateLater();

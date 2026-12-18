@@ -146,6 +146,7 @@ signals:
 private slots:
     void slotAudioData(double *spectrum, int size, double maxMagnitude, quint32 power);
     void slotShowTime(quint32 ms);
+    void slotShowFinished();
     void slotInputValue(quint32 universe, quint32 channel, uchar value, const QString &key);
     void slotFunctionStarted(quint32 id);
     void slotFunctionStopped(quint32 id);
@@ -245,6 +246,16 @@ private:
     void showRestart(Show *show, quint32 at, bool paused);
     void showTimeTick(quint32 id, quint32 ms);
     void showStoppedByEngine(quint32 id);
+    // S3 – Abspielen: aktuelle Show (für Tasten ohne Show-ID), Marker, Show als Schritt im Ablauf
+    Show *currentShow() const;
+    quint32 showPosition(Show *show) const;
+    QJsonArray showMarkers(quint32 id) const;
+    bool showInputAction(const QString &action, qint64 fid, QString &method, QJsonObject &params) const;
+    bool showStepAuto(quint32 chaserId, quint32 fid) const;
+    void showStepAutoStore(quint32 chaserId, const QJsonArray &steps);
+    void showAutoContinue(quint32 id);
+    quint32 m_showLast = 0xFFFFFFFFu;                       ///< zuletzt gestartete Show (Tasten ohne Show-ID)
+    QHash<quint32, quint32> m_showNextAt;                 ///< Show-ID → nächster Wechsel (ms): dann sofort show.state
     QHash<quint32, QPair<quint32, quint32>> m_showLoop;   ///< Show-ID → Schleife (von, bis) in ms
     QHash<quint32, quint32> m_showSeek;                   ///< Show-ID → Position, angesprungen während Pause
     QSet<quint32> m_showStopRequested;                    ///< Show wurde absichtlich gestoppt (Schleife nicht neu starten)

@@ -76,7 +76,7 @@ Lampen). Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umgesetzt sind **Stufe M1
 | `list_functions` (`type`, `folder`, `text`, `includeSongParts`, `limit`) | Lieder, Abläufe, übrige Funktionen (wie die Auswahl in der Oberfläche), Lied-Teile gekennzeichnet |
 | `get_scene` (`id`/`name`, `detail`) | Werte **je Gruppe** (wo alle Lampen gleich sind: Farbe hex + Helligkeit %, Weiß/Amber/UV %, Pan/Tilt Grad, Farbrad, Gobo, Programme), Abweichungen je Lampe; `notes` = „📝 Notiz“ der Szene |
 | `get_cuelist` (`id`/`name`) | Schritte mit Funktion, Titel (`note` = erste Zeile der Schritt-Notiz) und Notiz (`notes` = weitere Zeilen, für Ton/Licht), Ein-/Ausblenden und Halten in s (`null` = wartet auf Weiter), Lied-Ablauf, Planer, `notes` = Notiz des Ablaufs |
-| `get_effect` (`id`/`name`) | RGB-Matrix (Muster, Farben, Eigenschaften, Gruppe, Tempo), EFX (Form, Größe, Lampen), Sammlung; `notes` = Notiz |
+| `get_effect` (`id`/`name`) | RGB-Matrix (Muster, Farben, Eigenschaften, Gruppe, Tempo), EFX (Form, Größe, Lampen), Sammlung, Show (Spuren, Einträge, Marker, Raster und `playback`: läuft/pausiert, Position, was gerade läuft, nächster Wechsel); `notes` = Notiz |
 | `list_songs` (`folder`, `text`) / `get_song` (`id`/`title`) | Lieder: Basis, Teile mit Änderungen (Energie %, Farben je Gruppe, Kanäle, Effekte, Überblendzeit), Reihenfolge; `notes` (Lied), `parts[].notes` (Teil), `lineup` = Besetzung `[{ name, role, place, note }]` |
 | `list_service_plans` | Gottesdienst-Pläne mit Punkten und Lichtstimmung |
 | `list_layouts` | Layouts mit Seiten, Knöpfen, Reglern, Elementen |

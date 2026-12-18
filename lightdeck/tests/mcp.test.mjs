@@ -317,6 +317,12 @@ await step('MCP-Werkzeug get_cuelist/get_effect: Schritte mit Notizen und Zeiten
   assert.deepStrictEqual(se.tracks[0].items[0], { function: 'Blau warm', type: 'Scene', startSeconds: 1.5, durationSeconds: 2, fadeInSeconds: 0.5 });
   assert.deepStrictEqual(se.markers, [{ name: 'Refrain', seconds: 3 }]);
   assert.deepStrictEqual(se.grid, { bpm: 96, timeSignature: '3/4', firstBeatSeconds: 0.25 });
+  assert.deepStrictEqual(se.playback, { running: false, paused: false, elapsedSeconds: 0 }, 'Abspielzustand (gestoppt)');
+  await api('show.play', { id: sh.id, from: 2000 }); await new Promise((r) => setTimeout(r, 200));
+  const sp = (await data('get_effect', { id: sh.id })).playback;
+  assert.ok(sp.running && sp.elapsedSeconds >= 2 && sp.now[0].function === 'Blau warm' && sp.now[0].track === 'Licht' && sp.next.kind === 'marker' && sp.next.name === 'Refrain',
+    'Abspielzustand (läuft): ' + JSON.stringify(sp));
+  await api('show.stop', { id: sh.id });
   await api('project.extra.set', { key: 'showMarkers', value: null }); await api('project.extra.set', { key: 'showGrid', value: null });
   await api('function.delete', { id: sh.id });
 });

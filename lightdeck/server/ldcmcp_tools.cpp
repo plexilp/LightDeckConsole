@@ -616,7 +616,8 @@ void LdcMcp::registerTools()
             idOrName("cue list"), std::bind(&LdcMcp::toolGetCuelist, this, _1, _2));
     addTool("get_effect", "Effect details",
             "An effect: RGB matrix (algorithm, colours, properties, group, speed) or EFX movement (shape, size, speed, fixtures), "
-            "a collection (which functions start together) or a show (timeline: tracks with items in seconds, markers, BPM grid).",
+            "a collection (which functions start together) or a show (timeline: tracks with items in seconds, markers, BPM grid, "
+            "and playback: running/paused, position, what runs now, next change).",
             idOrName("effect"), std::bind(&LdcMcp::toolGetEffect, this, _1, _2));
     addTool("list_songs", "List songs",
             "Songs (Lieder) from Einrichten > Lieder: title, folder, number of parts, part order and the song cue list.",
@@ -1196,6 +1197,26 @@ QJsonObject LdcMcp::toolGetEffect(const QJsonObject &args, QString &error)
         o.insert("durationSeconds", sh.value("duration").toDouble() / 1000.0);
         o.insert("tracks", tracks);
         o.insert("markers", markers);
+        // Abspielzustand (show.state): läuft, Position, was gerade läuft, nächster Wechsel – nur lesen
+        const QJsonObject ps = api("show.state", QJsonObject{ { "id", id } }).toObject();
+        QJsonObject play{ { "running", ps.value("running") }, { "paused", ps.value("paused") },
+                          { "elapsedSeconds", ps.value("elapsed").toDouble() / 1000.0 } };
+        if (ps.value("running").toBool())
+        {
+            QJsonArray now;
+            for (const QJsonValue &cv : ps.value("current").toArray())
+                now.append(QJsonObject{ { "track", cv.toObject().value("track") }, { "function", cv.toObject().value("name") },
+                                        { "remainingSeconds", cv.toObject().value("remaining").toDouble() / 1000.0 } });
+            play.insert("now", now);
+            const int mi = ps.value("marker").toInt(-1);
+            if (mi >= 0)
+                play.insert("marker", ps.value("markers").toArray().at(mi).toObject().value("name"));
+            const QJsonObject nx = ps.value("next").toObject();
+            if (!nx.isEmpty())
+                play.insert("next", QJsonObject{ { "kind", nx.value("kind") }, { "name", nx.value("name") },
+                                                 { "inSeconds", nx.value("in").toDouble() / 1000.0 } });
+        }
+        o.insert("playback", play);
         const QJsonObject g = pd->value("showGrid").toObject().value(key).toObject();
         if (!g.isEmpty())
             o.insert("grid", QJsonObject{ { "bpm", g.value("bpm") }, { "timeSignature", QString("%1/%2").arg(g.value("num").toInt(4)).arg(g.value("den").toInt(4)) },
