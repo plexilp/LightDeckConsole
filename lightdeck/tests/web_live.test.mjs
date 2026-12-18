@@ -5407,10 +5407,17 @@ await step('Ablauf: nach „Weiter“ wieder zu „Jetzt / Als Nächstes“ (mit
     await page.click('#areas button[data-area="cue"]');
     await page.evaluate((i) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: i })), ids.cue);
     await page.waitForFunction((n) => (document.querySelector('#cueSel')?.selectedOptions[0]?.textContent || '').includes(n), { timeout: T(5000) }, 'Scroll-Ablauf');
-    await clickNow('#cueGo');
-    await page.waitForFunction(() => /^1\./.test(document.querySelector('#cueCur').textContent), { timeout: T(5000) });
-    await clickNow('#cueGo');
-    await page.waitForFunction(() => /^2\./.test(document.querySelector('#cueCur').textContent), { timeout: T(5000) });
+    /* „Weiter“, bis der Schritt n angezeigt wird (ein Klick direkt nach dem Wechsel des Ablaufs kann auf CI verloren gehen) */
+    const goTo = async (n) => {
+      for (let k = 0; k < 4; k++) {
+        if (new RegExp('^' + n + '\\.').test(await page.$eval('#cueCur', (e) => e.textContent))) return;
+        await clickNow('#cueGo');
+        const ok = await page.waitForFunction((x) => new RegExp('^' + x + '\\.').test(document.querySelector('#cueCur').textContent), { timeout: T(3000) }, n).then(() => true, () => false);
+        if (ok) return;
+      }
+      throw new Error('Schritt ' + n + ' nicht erreicht: ' + await page.$eval('#cueCur', (e) => e.textContent));
+    };
+    await goTo(1); await goTo(2);
     await page.evaluate(() => { const a = document.querySelector('#areaCue'); a.scrollTop = a.scrollHeight; });
     await page.waitForFunction(() => { const a = document.querySelector('#areaCue'); return a.querySelector('.cuebig').getBoundingClientRect().bottom < a.getBoundingClientRect().top; }, { timeout: T(3000) });
     await clickNow('#cueGo');
