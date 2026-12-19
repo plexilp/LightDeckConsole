@@ -55,6 +55,9 @@ export class LdcClient {
 
   static get IDLE_MS() { return 5000; }
   static get PROBE_MS() { return 4000; }
+  /** Frist der Prüfung: im langsamen WLAN (hohe Antwortzeiten) großzügiger, damit keine lebende Verbindung grundlos neu aufgebaut
+   *  wird (das kostet dort ein komplettes Neuladen) – 4 bis 8 s */
+  probeTimeout(base = LdcClient.PROBE_MS) { return Math.round(Math.min(8000, Math.max(base, 2000 + 3 * (this.rtt || 0)))); }
   /** Zustand für die Anzeige: 'open' | 'connecting' | 'offline' */
   get state() { return this.connected ? 'open' : (this.ws && this.ws.readyState <= 1 ? 'connecting' : 'offline'); }
   /** Millisekunden seit dem letzten Lebenszeichen (verbunden) bzw. seit dem Verbindungsverlust */
@@ -66,7 +69,7 @@ export class LdcClient {
     if (!this.ws || this.ws.readyState >= 2) { this.connectNow(); return; }
     if (this.ws.readyState === 0) return;   // Verbindungsaufbau läuft (hat eine eigene Frist)
     // lange nichts gehört (Handy war gesperrt, Zeitgeber im Hintergrund gedrosselt): kurz prüfen, tote Leitung schnell aufgeben
-    this.heartbeat(true, Date.now() - this.lastMsg > 20000 ? 2500 : LdcClient.PROBE_MS);
+    this.heartbeat(true, Date.now() - this.lastMsg > 20000 ? this.probeTimeout(2500) : this.probeTimeout());
   }
 
   /** sofort neu verbinden (geplanten Versuch vorziehen) */
@@ -78,7 +81,7 @@ export class LdcClient {
   }
 
   /** prüft, ob die Verbindung noch lebt; sonst sofort neu verbinden (force: auch wenn gerade Nachrichten kamen) */
-  heartbeat(force = false, probeMs = LdcClient.PROBE_MS) {
+  heartbeat(force = false, probeMs = this.probeTimeout()) {
     if (this.closed || !this.connected || !this.ws || this.ws.readyState !== 1) return;
     if (this.probe) return;
     if (!force && Date.now() - this.lastMsg < LdcClient.IDLE_MS) return;   // es kamen gerade Nachrichten – lebt
@@ -170,6 +173,7 @@ export class LdcClient {
         const p = this.pending.get(msg.id);
         this.pending.delete(msg.id);
         clearTimeout(p.timer);
+        if (!p.heavy) { const ms = Date.now() - p.sent; this.rtt = this.rtt ? this.rtt * 0.8 + ms * 0.2 : ms; }   // mittlere Antwortzeit
         if (msg.error) p.reject(new LdcError(msg.error.code, tServer(msg.error.message), msg.error.data || null));   // Meldung in der Sprache der Oberfläche
         else p.resolve(msg.result);
         return;
@@ -224,7 +228,7 @@ export class LdcClient {
         reject(new LdcError('timeout', t('Keine Antwort vom Gerät – Verbindung wird geprüft')));
         if (method !== 'auth.whoami') this.heartbeat(true);
       }, timeout);
-      this.pending.set(id, { resolve, reject, timer, heavy: LdcClient.HEAVY.test(method) });
+      this.pending.set(id, { resolve, reject, timer, heavy: LdcClient.HEAVY.test(method), sent: Date.now() });
       try { this.ws.send(JSON.stringify({ id, method, params })); } catch (e) {
         clearTimeout(timer); this.pending.delete(id);
         reject(new LdcError('closed', t('Nicht verbunden')));

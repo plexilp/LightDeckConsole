@@ -561,7 +561,8 @@ function buildPadsInner() {
   if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; }
   renderLayoutBar();
   const box = $('#pads');
-  if (!online()) { padsSig = ''; box.innerHTML = `<div class="empty">${t('Keine Verbindung zu LightDeck Console …')}</div>`; return; }
+  // ohne Verbindung: den zuletzt bekannten Stand grau und gesperrt stehen lassen (body.offline), nur ohne jeden Stand den Hinweis
+  if (!online() && !(api.hello && st.show.functions.length)) { padsSig = ''; box.innerHTML = `<div class="empty">${t('Keine Verbindung zu LightDeck Console …')}</div>`; return; }
   if (!st.show.functions.length && !curLayout()) {
     padsSig = '';
     box.innerHTML = '<div class="empty">' + t('Noch keine Szenen, Chaser oder Effekte im Projekt.') +

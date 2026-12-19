@@ -198,3 +198,9 @@ body.offline #tUser, body.offline #areas { opacity: .5; }
 .offlinecard p { margin: 8px 0; }
 .offlinebtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
 .offlinebtns button { flex: 1 1 auto; min-height: 44px; }
+/* Handy: Verbindungstext hat oben keinen Platz – als Leiste unter dem Kopf */
+@media (max-aspect-ratio: 1/1), (max-width: 640px) {
+  .brand #connText.connwarn { display: block; position: fixed; left: 8px; right: 8px; top: calc(env(safe-area-inset-top, 0px) + 4px); z-index: 850;
+    margin: 0; padding: 6px 10px; border-radius: 10px; background: #2a1212; border: 1px solid #5a1f1f; text-align: center;
+    white-space: normal; pointer-events: none; }
+}
