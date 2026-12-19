@@ -169,6 +169,25 @@ Bijwerken kan ook in de app: ☰ › Update. De oudere opdracht `lightdeck-updat
    - Verschijnt de adapter helemaal niet: probeer een andere USB-poort, herstart de Pi (menu › Herstart).
 5. **Art-Net/sACN** (netwerkknooppunt in plaats van USB): ook onder Instellen › DMX & ingangen, stel via ⚙ doel-IP en Universe in.
 
+## 7. Wifi in volle ruimtes
+
+Veel mensen in de ruimte betekent veel telefoons op 2,4 GHz – de verbinding met tablet en telefoon wordt dan traag of valt weg.
+LightDeck toont dat linksboven („Verbinding weg … stand van …”) en verbindt zelf opnieuw. Beter is het niet zo ver te laten komen:
+
+- **Energiebesparing van de wifi op de Pi uitzetten.** Raspberry Pi OS zet die standaard aan; de Pi antwoordt dan vertraagd en
+  verbindingen vallen weg. Eenmalig op de Pi (via ssh):
+  ```
+  printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
+  sudo iw dev wlan0 set power_save off
+  ```
+  Controleren: `iw dev wlan0 get power_save` toont `Power save: off`.
+- **Een eigen wifi-router/access point in plaats van de hotspot van de Pi.** De ingebouwde radio van de Pi is zwak. Beter: een kleine router
+  alleen voor de techniek, de Pi met een **netwerkkabel** eraan.
+- Gebruik **5 GHz** (eigen naam voor het 5-GHz-netwerk, tablet en telefoon daar aanmelden). Kies op 2,4 GHz een vast kanaal
+  (1, 6 of 11).
+- **Plaatsing:** router of Pi hoog en met zichtlijn naar de tafel, niet in een metalen behuizing, niet achter het rack of onder de tafel.
+- In de interface bespaart het **verbergen van het ruimtebeeld** data als je het niet nodig hebt – LightDeck stuurt dat apparaat dan geen lopende lichtwaarden.
+
 ## Als er iets niet werkt
 
 - Draait LightDeck? `lightdeck status`

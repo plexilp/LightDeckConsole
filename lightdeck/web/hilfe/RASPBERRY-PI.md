@@ -167,6 +167,26 @@ Aktualisieren geht auch in der App: ☰ › Update. Der ältere Befehl `lightdec
    - Taucht der Adapter gar nicht auf: anderen USB-Anschluss probieren, Pi neu starten (Menü › Neustart).
 5. **Art-Net/sACN** (Netzwerk-Knoten statt USB): ebenfalls unter Einrichten › DMX & Eingänge, über ⚙ Ziel-IP und Universe einstellen.
 
+## 7. WLAN in vollen Räumen
+
+Viele Menschen im Raum heißt viele Handys im 2,4-GHz-Funk – die Verbindung zu Tablet und Handy wird dann langsam oder reißt ab.
+LightDeck zeigt das oben links an („Verbindung weg … Stand vor …“) und verbindet sich selbst neu. Besser ist, es gar nicht so weit kommen zu lassen:
+
+- **Stromsparen des WLAN am Pi ausschalten.** Raspberry Pi OS schaltet es ab Werk ein; der Pi antwortet dann verzögert und
+  Verbindungen reißen ab. Einmal am Pi (per ssh):
+  ```
+  printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
+  sudo iw dev wlan0 set power_save off
+  ```
+  Prüfen: `iw dev wlan0 get power_save` zeigt `Power save: off`.
+- **Eigener WLAN-Router/Access Point statt Hotspot des Pi.** Der eingebaute Funk des Pi ist schwach. Besser: ein kleiner Router
+  nur für die Technik, der Pi per **Netzwerkkabel** daran.
+- **5 GHz** verwenden (eigener Name für das 5-GHz-Netz, Tablet und Handy dort anmelden). Im 2,4-GHz-Band einen festen Kanal
+  (1, 6 oder 11) wählen.
+- **Aufstellung:** Router bzw. Pi erhöht und mit Sichtverbindung zum Pult, nicht im Metallgehäuse, nicht hinter dem Rack oder unter dem Tisch.
+- In der Oberfläche spart es Daten, das **Raumbild auszublenden**, wenn es nicht gebraucht wird – dann schickt LightDeck dem Gerät
+  keine laufenden Lichtwerte.
+
 ## Wenn etwas nicht geht
 
 - Läuft LightDeck? `lightdeck status`

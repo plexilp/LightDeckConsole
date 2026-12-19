@@ -169,6 +169,25 @@ You can also update in the app: ☰ › Update. The older command `lightdeck-upd
    - If the adapter doesn't appear at all: try another USB port, restart the Pi (menu › Restart).
 5. **Art-Net/sACN** (network nodes instead of USB): also under Setup › DMX & inputs; set the target IP and universe via ⚙.
 
+## 7. Wi-Fi in crowded rooms
+
+Many people in the room means many phones on 2.4 GHz – the connection to tablet and phone then becomes slow or drops.
+LightDeck shows this at the top left (“Connection lost … as of …”) and reconnects by itself. Better not to let it get that far:
+
+- **Turn off Wi-Fi power saving on the Pi.** Raspberry Pi OS enables it by default; the Pi then answers late and
+  connections drop. Once on the Pi (via ssh):
+  ```
+  printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
+  sudo iw dev wlan0 set power_save off
+  ```
+  Check: `iw dev wlan0 get power_save` shows `Power save: off`.
+- **A dedicated Wi-Fi router/access point instead of the Pi's hotspot.** The Pi's built-in radio is weak. Better: a small router
+  just for the tech, with the Pi connected by **network cable**.
+- Use **5 GHz** (separate name for the 5 GHz network, connect tablet and phone there). On 2.4 GHz pick a fixed channel
+  (1, 6 or 11).
+- **Placement:** router or Pi raised and with line of sight to the desk, not in a metal case, not behind the rack or under the table.
+- In the interface, **hiding the room view** when you don't need it saves data – LightDeck then doesn't send live light values to that device.
+
 ## If something doesn't work
 
 - Is LightDeck running? `lightdeck status`

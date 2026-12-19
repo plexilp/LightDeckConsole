@@ -169,6 +169,25 @@ Aktualizować można też w aplikacji: ☰ › Aktualizacja. Starsze polecenie `
    - Adapter w ogóle się nie pojawia: spróbuj innego portu USB, uruchom Pi ponownie (Menu › Restart).
 5. **Art-Net/sACN** (węzeł sieciowy zamiast USB): także w Konfiguracja › DMX i wejścia, przez ⚙ ustaw docelowy IP i Universe.
 
+## 7. Wi-Fi w pełnej sali
+
+Dużo ludzi w sali to dużo telefonów w paśmie 2,4 GHz – połączenie z tabletem i telefonem staje się wolne albo się zrywa.
+LightDeck pokazuje to w lewym górnym rogu („Brak połączenia … stan sprzed …”) i sam łączy się ponownie. Lepiej jednak do tego nie dopuścić:
+
+- **Wyłącz oszczędzanie energii Wi-Fi na Pi.** Raspberry Pi OS włącza je domyślnie; Pi odpowiada wtedy z opóźnieniem,
+  a połączenia się zrywają. Jednorazowo na Pi (przez ssh):
+  ```
+  printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
+  sudo iw dev wlan0 set power_save off
+  ```
+  Sprawdzenie: `iw dev wlan0 get power_save` pokazuje `Power save: off`.
+- **Osobny router/punkt dostępowy Wi-Fi zamiast hotspotu Pi.** Wbudowane radio Pi jest słabe. Lepiej: mały router
+  tylko dla techniki, a Pi podłączone **kablem sieciowym**.
+- Używaj **5 GHz** (osobna nazwa sieci 5 GHz, tam podłącz tablet i telefon). W paśmie 2,4 GHz wybierz stały kanał
+  (1, 6 lub 11).
+- **Ustawienie:** router lub Pi wysoko i w linii wzroku do stołu, nie w metalowej obudowie, nie za rackiem ani pod stołem.
+- W interfejsie **ukrycie widoku sali**, gdy nie jest potrzebny, oszczędza dane – LightDeck nie wysyła wtedy temu urządzeniu bieżących wartości światła.
+
 ## Gdy coś nie działa
 
 - Czy LightDeck działa? `lightdeck status`

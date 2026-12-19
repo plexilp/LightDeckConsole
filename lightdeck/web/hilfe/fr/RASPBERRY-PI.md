@@ -169,6 +169,25 @@ La mise à jour est aussi possible dans l’appli : ☰ › Mise à jour. L’an
    - Si l’adaptateur n’apparaît pas du tout : essayer un autre port USB, redémarrer le Pi (menu › Redémarrage).
 5. **Art-Net/sACN** (nœud réseau au lieu d’USB) : également sous Configuration › DMX & entrées, régler IP cible et Universe via ⚙.
 
+## 7. Wi-Fi dans une salle pleine
+
+Beaucoup de monde dans la salle signifie beaucoup de téléphones sur 2,4 GHz – la connexion avec la tablette et le téléphone devient lente ou se coupe.
+LightDeck l'indique en haut à gauche (« Connexion perdue … état d'il y a … ») et se reconnecte tout seul. Mieux vaut ne pas en arriver là :
+
+- **Désactiver l'économie d'énergie du Wi-Fi sur le Pi.** Raspberry Pi OS l'active par défaut ; le Pi répond alors en retard et
+  les connexions se coupent. Une fois sur le Pi (via ssh) :
+  ```
+  printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
+  sudo iw dev wlan0 set power_save off
+  ```
+  Vérifier : `iw dev wlan0 get power_save` affiche `Power save: off`.
+- **Un routeur/point d'accès Wi-Fi dédié plutôt que le hotspot du Pi.** La radio intégrée du Pi est faible. Mieux : un petit routeur
+  réservé à la technique, le Pi relié par **câble réseau**.
+- Utiliser le **5 GHz** (nom distinct pour le réseau 5 GHz, y connecter la tablette et le téléphone). En 2,4 GHz, choisir un canal fixe
+  (1, 6 ou 11).
+- **Emplacement :** routeur ou Pi en hauteur, en vue directe de la régie, pas dans un boîtier métallique, ni derrière le rack ou sous la table.
+- Dans l'interface, **masquer la vue de la salle** quand elle n'est pas utile économise des données – LightDeck n'envoie alors pas les valeurs d'éclairage en direct à cet appareil.
+
 ## En cas de problème
 
 - LightDeck tourne-t-il ? `lightdeck status`
