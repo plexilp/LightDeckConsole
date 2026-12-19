@@ -167,6 +167,23 @@ await step('Abo mit encoding base64: ganzes Universe kompakt als b64, nur neu ab
   c.ws.close();
 });
 
+await step('Oberfläche: Dateien komprimiert (deflate) mit Prüfwert, unverändert nur 304 ohne Inhalt, keine Speicherung ungeprüft', async () => {
+  const r = await fetch(HTTP + '/app/js/live.js', { headers: { 'Accept-Encoding': 'deflate' } });
+  assert.strictEqual(r.status, 200);
+  assert.strictEqual(r.headers.get('content-encoding'), 'deflate');
+  assert.strictEqual(r.headers.get('cache-control'), 'no-cache');
+  const etag = r.headers.get('etag');
+  assert.ok(etag, 'ETag');
+  const text = await r.text();
+  assert.ok(text.includes('LightDeck Console'), 'entpackt lesbar');
+  assert.ok(Number(r.headers.get('content-length')) < text.length / 2, 'deutlich kleiner');
+  const r2 = await fetch(HTTP + '/app/js/live.js', { headers: { 'If-None-Match': etag } });
+  assert.strictEqual(r2.status, 304);
+  const r3 = await fetch(HTTP + '/app/js/live.js', { headers: { 'Accept-Encoding': 'identity' } });
+  assert.strictEqual(r3.headers.get('content-encoding'), null);
+  assert.strictEqual((await r3.text()), text);
+});
+
 await step('Blackout und Grand Master mit Ereignissen', async () => {
   a.events.length = 0;
   let r = await a.call('engine.blackout.set', { on: true });

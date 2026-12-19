@@ -39,6 +39,7 @@
 #include "ldcmcp.h"
 #include "qhttpserver/qhttpconnection.h"
 #include "qhttpserver/qhttpresponse.h"
+#include "qhttpserver/qhttprequest.h"
 #include "qlcfile.h"
 #include "inputoutputmap.h"
 #include "outputpatch.h"
@@ -346,7 +347,7 @@ QString LdcApi::appDirectory()
     return QDir(QLCFile::systemDirectory(WEBFILESDIR).path()).absoluteFilePath("lightdeck");
 }
 
-bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl) const
+bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl, const QHttpRequest *req) const
 {
     if (resp == nullptr)
         return false;
@@ -369,11 +370,37 @@ bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl) const
     // nur Dateien innerhalb des App-Ordners
     if (path.isEmpty() || !path.startsWith(QFileInfo(base.absolutePath()).canonicalFilePath() + "/"))
         return false;
+    // Prüfwert aus Größe und Änderungszeit: der Browser fragt bei jedem Laden nach (nach einem Update kommt sofort die neue
+    // Fassung), unveränderte Dateien kosten aber nur eine kurze Antwort 304 statt der ganzen Datei (~1,8 MB je Seitenaufruf –
+    // im vollen WLAN bei Neuladen/Wiederverbinden sonst über eine Minute)
+    const QFileInfo fi(path);
+    const QString etag = QString("\"%1-%2\"").arg(fi.size()).arg(fi.lastModified().toMSecsSinceEpoch());
+    if (req != nullptr && req->header("If-None-Match") == etag)
+    {
+        resp->setHeader("ETag", etag);
+        resp->setHeader("Cache-Control", "no-cache");
+        resp->setHeader("Content-Length", "0");
+        resp->writeHead(304);
+        resp->end();
+        return true;
+    }
     QFile file(path);
     if (!file.open(QIODevice::ReadOnly))
         return false;
-    const QByteArray content = file.readAll();
+    QByteArray content = file.readAll();
     const QString ext = QFileInfo(path).suffix().toLower();
+    // Text komprimiert (deflate = zlib-Format), je Datei und Fassung nur einmal gepackt
+    static const QSet<QString> packable = { "html", "js", "mjs", "css", "json", "svg", "md", "webmanifest", "qxf" };
+    bool packed = false;
+    if (req != nullptr && content.size() > 1024 && packable.contains(ext) && req->header("Accept-Encoding").contains("deflate"))
+    {
+        static QHash<QString, QPair<QString, QByteArray>> cache;
+        auto hit = cache.constFind(path);
+        if (hit == cache.constEnd() || hit->first != etag)
+            hit = cache.insert(path, qMakePair(etag, qCompress(content, 6).mid(4)));   // ohne Qts Längenvorsatz
+        content = hit->second;
+        packed = true;
+    }
     static const QHash<QString, QString> types = {
         { "html", "text/html; charset=utf-8" }, { "js", "text/javascript; charset=utf-8" },
         { "mjs", "text/javascript; charset=utf-8" }, { "css", "text/css; charset=utf-8" },
@@ -382,9 +409,20 @@ bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl) const
         { "qxf", "application/xml" }, { "woff2", "font/woff2" } };
     resp->setHeader("Content-Type", types.value(ext, "application/octet-stream"));
     resp->setHeader("Content-Length", QString::number(content.size()));
-    // LightDeck Console: Oberfläche nie aus dem Browser-Cache (sonst läuft nach einem Update die alte Fassung weiter)
-    resp->setHeader("Cache-Control", "no-store, must-revalidate");
-    resp->setHeader("Pragma", "no-cache");
+    if (packed)
+        resp->setHeader("Content-Encoding", "deflate");
+    if (req != nullptr)
+    {
+        // Oberfläche nie ungeprüft aus dem Browser-Cache (sonst liefe nach einem Update die alte Fassung weiter): immer nachfragen
+        resp->setHeader("ETag", etag);
+        resp->setHeader("Cache-Control", "no-cache");
+        resp->setHeader("Vary", "Accept-Encoding");
+    }
+    else
+    {
+        resp->setHeader("Cache-Control", "no-store, must-revalidate");
+        resp->setHeader("Pragma", "no-cache");
+    }
     resp->writeHead(200);
     resp->end(content);
     return true;

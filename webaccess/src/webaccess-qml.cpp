@@ -528,7 +528,7 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     }
     if (reqUrl.startsWith("/app/"))
     {
-        if (!m_ldcApi->serveAppFile(resp, reqUrl))
+        if (!m_ldcApi->serveAppFile(resp, reqUrl, req))
             sendNotFound(resp);
         return;
     }

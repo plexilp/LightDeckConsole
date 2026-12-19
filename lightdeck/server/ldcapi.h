@@ -102,7 +102,8 @@ public:
     void handleMessage(QHttpConnection *conn, const QString &data);
 
     /** Weboberfläche /app/… ausliefern (Ordner lightdeck aus den QLC+-Web-Dateien, zum Entwickeln LDC_WEB_DIR) */
-    bool serveAppFile(QHttpResponse *resp, const QString &reqUrl) const;
+    /** Datei der Oberfläche; mit req: Prüfwert (ETag, Antwort 304) und komprimiert (deflate), wenn der Browser es kann */
+    bool serveAppFile(QHttpResponse *resp, const QString &reqUrl, const QHttpRequest *req = nullptr) const;
     /** POST /api/v2/media (Audio/Video hochladen); false = nicht zuständig (ldcapi_media.cpp) */
     bool handleMediaHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who);
     /** GET /api/v2/present?key=…&song=…&slide=… (Präsentationsprogramme melden Lied/Folie; ldcapi_present.cpp) */
