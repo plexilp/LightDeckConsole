@@ -51,6 +51,8 @@ Met `redir / /app/` in het blok leidt ook `https://dmx.plexdev.de/` direct daarh
 - De naam `dmx.plexdev.de` is vrijgegeven in het stackbestand (`LDC_ALLOWED_HOSTS`). Een andere naam moet daar
   worden ingevuld, anders weigert LightDeck browserverbindingen (bescherming tegen DNS-rebinding).
 - Om uit te proberen: ☰ › Voorbeeldproject laden.
+- **WebSocket achter Caddy:** Caddy geeft de verbinding zonder tijdslimiet door en LightDeck stuurt elke 5 s een levensteken (ping) – dat past ook bij proxy's met een inactiviteitsgrens van 60 s. Een `reload` van Caddy verbreekt echter alle open verbindingen (apparaten verbinden na 1–2 s opnieuw). Wil je dat vermijden, voeg dan in het blok `reverse_proxy … { }` de regel `stream_close_delay 5m` toe (Caddy vanaf 2.7).
+  Met `import proxy …` gaat dat niet; gebruik dan `reverse_proxy 127.0.0.1:{$PORT_LIGHTDECK} { stream_close_delay 5m }`.
 
 ## 5. Bijwerken
 

@@ -540,6 +540,20 @@ aanhoudtijd gaan vanzelf verder (countdown).
 
 Live › Overschreven › “Mengpaneel van de QLC+-interface (Simple Desk)” vrijgeven, of “Alles vrijgeven”.
 
+## Verbinding
+
+Linksboven toont een stip of het apparaat met LightDeck verbonden is: **groen** = verbonden, **knipperend geel** = bezig met verbinden,
+**rood** = geen verbinding. Ernaast staat dan bijv. „Verbinding weg – opnieuw verbinden … · stand van 40 s geleden”.
+
+- Zonder verbinding zijn tegels, faders en knoppen **grijs en vergrendeld** – je ziet de laatst bekende stand, het licht kan inmiddels anders zijn.
+  Opdrachten worden **niet** bewaard en later verstuurd (een te late lichtopdracht zou gevaarlijker zijn dan geen).
+- LightDeck verbindt vanzelf opnieuw – meteen als de telefoon ontgrendeld wordt, het tabblad weer vooraan staat of de wifi terugkomt,
+  anders met groeiende tussenpozen (tot 10 s). Daarna wordt alles opnieuw geladen en kort „Weer verbonden” getoond.
+- Duurt het langer, dan verschijnt een paneel met **„Opnieuw verbinden”** en **„Pagina herladen”**. Achter een aanmeldpagina (bijv. Authelia)
+  helpt na een lange pauze meestal „Pagina herladen”.
+- Is LightDeck intussen opnieuw gestart, dan verschijnt een melding; is de aanmelding verlopen, dan opent het aanmeldvenster.
+- Een dode verbinding (telefoon zonder bereik) wordt na ongeveer 10 seconden herkend.
+
 ## Als er iets niet werkt
 
 - Op de Pi (via ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – alle opdrachten: `lightdeck hilfe`

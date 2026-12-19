@@ -542,6 +542,20 @@ czasem trzymania idą dalej same (odliczanie).
 
 Na żywo › Nadpisane › zwolnij „Mikser interfejsu QLC+ (Simple Desk)” lub „Zwolnij wszystko”.
 
+## Połączenie
+
+Kropka w lewym górnym rogu pokazuje, czy urządzenie jest połączone z LightDeck: **zielona** = połączono, **migająca żółta** = trwa łączenie,
+**czerwona** = brak połączenia. Obok widać wtedy np. „Brak połączenia – łączę ponownie … · stan sprzed 40 s”.
+
+- Bez połączenia kafelki, suwaki i przyciski są **szare i zablokowane** – widać ostatni znany stan, światło mogło się już zmienić.
+  Polecenia **nie** są przechowywane i wysyłane później (spóźnione polecenie światła byłoby groźniejsze niż żadne).
+- LightDeck łączy się ponownie sam – od razu po odblokowaniu telefonu, powrocie karty na wierzch lub powrocie Wi-Fi,
+  w innym razie w rosnących odstępach (do 10 s). Potem wszystko jest wczytywane od nowa i na chwilę pojawia się „Połączono ponownie”.
+- Jeśli trwa to dłużej, pojawia się panel z **„Połącz ponownie”** i **„Odśwież stronę”**. Za stroną logowania (np. Authelia)
+  po dłuższej przerwie zwykle pomaga „Odśwież stronę”.
+- Jeśli LightDeck został w międzyczasie uruchomiony ponownie, pojawia się komunikat; jeśli logowanie wygasło, otwiera się okno logowania.
+- Martwe połączenie (telefon bez zasięgu) jest wykrywane po około 10 sekundach.
+
 ## Gdy coś nie działa
 
 - Na Pi (przez ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – wszystkie polecenia: `lightdeck hilfe`

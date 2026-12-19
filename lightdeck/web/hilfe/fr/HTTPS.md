@@ -33,6 +33,7 @@ Remarques sur la configuration :
 - `tls internal` signifie : Caddy est sa propre autorité de certification. Pour des appareils uniquement sur le réseau local, il n’y a pas d’autre solution,
   car les certificats publics (Let's Encrypt) ne sont délivrés qu’à un domaine joignable depuis Internet.
 - Caddy transmet correctement de lui-même l’en-tête `Host` et les WebSockets. La vérification d’origine de LightDeck Console (Origin) est donc satisfaite.
+- **WebSocket derrière Caddy :** Caddy transmet la connexion sans limite de temps et LightDeck envoie un signe de vie (ping) toutes les 5 s – cela convient aussi aux proxys avec une limite d'inactivité de 60 s. Un `reload` de Caddy ferme cependant toutes les connexions ouvertes (les appareils se reconnectent après 1–2 s). Pour l'éviter, ajoutez la ligne `stream_close_delay 5m` dans le bloc `reverse_proxy … { }` (Caddy 2.7 ou plus récent).
 - Accessible sous un **nom de domaine personnel** (p. ex. `licht.meinekirche.de`) ? Alors autorisez ce nom, sinon
   LightDeck Console refuse les connexions du navigateur (protection contre le DNS rebinding) : dans `/etc/default/lightdeck-console`,
   indiquez `LDC_ALLOWED_HOSTS=licht.meinekirche.de` (plusieurs séparés par une virgule). Les adresses IP, `localhost`, les noms sans point

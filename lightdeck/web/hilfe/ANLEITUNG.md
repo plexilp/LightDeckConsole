@@ -545,6 +545,20 @@ Haltezeit laufen von selbst weiter (Countdown).
 
 Live › Übersteuert › „Mischpult der QLC+-Oberfläche (Simple Desk)“ freigeben, oder „Alles freigeben“.
 
+## Verbindung
+
+Oben links zeigt ein Punkt, ob das Gerät mit LightDeck verbunden ist: **grün** = verbunden, **gelb blinkend** = verbindet gerade,
+**rot** = keine Verbindung. Daneben steht dann z. B. „Verbindung weg – verbinde neu … · Stand vor 40 s“.
+
+- Ohne Verbindung sind Kacheln, Fader und Knöpfe **grau und gesperrt** – angezeigt wird der zuletzt bekannte Stand, das Licht kann inzwischen anders sein.
+  Befehle werden **nicht** aufgehoben und später nachgeschickt (ein verspäteter Lichtbefehl wäre gefährlicher als keiner).
+- LightDeck verbindet sich von selbst neu – sofort, wenn das Handy entsperrt wird, der Tab wieder vorn ist oder das WLAN zurückkommt,
+  sonst in wachsenden Abständen (bis 10 s). Danach wird alles neu geladen und kurz „Wieder verbunden“ gezeigt.
+- Dauert es länger, erscheint eine Tafel mit **„Neu verbinden“** und **„Seite neu laden“**. Hinter einer Anmeldeseite (z. B. Authelia)
+  hilft nach langer Pause meist „Seite neu laden“.
+- Wurde LightDeck inzwischen neu gestartet, erscheint ein Hinweis; ist die Anmeldung abgelaufen, öffnet sich die Anmeldung.
+- Eine tote Verbindung (Handy im Funkloch) wird nach etwa 10 Sekunden erkannt.
+
 ## Wenn etwas nicht geht
 
 - Am Pi (per ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – alle Befehle: `lightdeck hilfe`

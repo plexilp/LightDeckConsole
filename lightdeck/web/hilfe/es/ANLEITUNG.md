@@ -543,6 +543,20 @@ tiempo de espera siguen solos (cuenta atrás).
 
 Live › Forzado › libera «Mesa de mezclas de la interfaz de QLC+ (Simple Desk)», o «Liberar todo».
 
+## Conexión
+
+Un punto arriba a la izquierda indica si el dispositivo está conectado a LightDeck: **verde** = conectado, **amarillo parpadeando** = conectando,
+**rojo** = sin conexión. Al lado aparece entonces, p. ej., «Conexión perdida: reconectando … · estado de hace 40 s».
+
+- Sin conexión, los mosaicos, faders y botones están **grises y bloqueados**: se muestra el último estado conocido; la luz puede haber cambiado.
+  Las órdenes **no** se guardan para enviarlas después (una orden de luz con retraso sería más peligrosa que ninguna).
+- LightDeck se reconecta solo: de inmediato al desbloquear el móvil, al volver la pestaña al frente o al volver el wifi;
+  si no, con intervalos crecientes (hasta 10 s). Después se recarga todo y aparece brevemente «Conectado de nuevo».
+- Si tarda más, aparece un panel con **«Reconectar»** y **«Recargar página»**. Detrás de una página de inicio de sesión (p. ej. Authelia),
+  tras una pausa larga suele ayudar «Recargar página».
+- Si LightDeck se reinició mientras tanto, aparece un aviso; si la sesión caducó, se abre el inicio de sesión.
+- Una conexión muerta (móvil sin cobertura) se detecta en unos 10 segundos.
+
 ## Si algo no funciona
 
 - En la Pi (por ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart`; todos los comandos: `lightdeck hilfe`

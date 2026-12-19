@@ -543,6 +543,20 @@ a hold time advance by themselves (countdown).
 
 Live › Overridden › release “Mixing desk of the QLC+ interface (Simple Desk)”, or “Release all”.
 
+## Connection
+
+A dot at the top left shows whether the device is connected to LightDeck: **green** = connected, **blinking yellow** = connecting,
+**red** = no connection. Next to it you then see e.g. “Connection lost – reconnecting … · as of 40 s ago”.
+
+- Without a connection, tiles, faders and buttons are **grey and locked** – you see the last known state; the lights may have changed since.
+  Commands are **not** kept and sent later (a late lighting command would be more dangerous than none).
+- LightDeck reconnects by itself – immediately when the phone is unlocked, the tab comes back to the front or Wi-Fi returns,
+  otherwise at growing intervals (up to 10 s). Afterwards everything is reloaded and “Connected again” is shown briefly.
+- If it takes longer, a panel with **“Reconnect”** and **“Reload page”** appears. Behind a login page (e.g. Authelia),
+  “Reload page” usually helps after a long break.
+- If LightDeck was restarted in the meantime, a notice appears; if your login has expired, the login opens.
+- A dead connection (phone without signal) is detected after about 10 seconds.
+
 ## If something doesn't work
 
 - On the Pi (via ssh): `lightdeck status`, `lightdeck protokoll`, `lightdeck neustart` – all commands: `lightdeck hilfe`
