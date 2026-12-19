@@ -2044,7 +2044,10 @@ await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor;
     dialogAnswer = {};
     /* Anlegen berechnet Teil-Szenen und Lied-Ablauf – auf CI kann das dauern; dann den Editor des neuen Lieds abwarten */
     await page.waitForFunction(() => document.querySelector('#setupSongs [data-title]')?.value === 'Notizlied' && document.querySelector('#setupSongs [data-snotes]'), { timeout: T(25000), polling: 300 })
-      .catch(async (e) => { throw new Error(e.message + ' – ' + JSON.stringify(await page.evaluate(() => ({ title: document.querySelector('#setupSongs [data-title]')?.value ?? null,
+      .catch(async (e) => { await page.screenshot({ path: '/tmp/ldc-fail-notizen.png' }).catch(() => {});
+        const extra = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => (r.value || []).map((x) => x.title), (er) => 'ERR ' + er.message)).catch(() => '?');
+        const html = await page.evaluate(() => (document.querySelector('#setupSongs')?.innerHTML || '').replace(/\s+/g, ' ').slice(0, 600)).catch(() => '?');
+        throw new Error(e.message + ' – songs=' + JSON.stringify(extra) + ' html=' + html + ' – ' + JSON.stringify(await page.evaluate(() => ({ title: document.querySelector('#setupSongs [data-title]')?.value ?? null,
         snotes: !!document.querySelector('#setupSongs [data-snotes]'), hidden: document.querySelector('#setupSongs')?.hidden, sub: document.querySelector('#setupNav button.on')?.dataset.sub,
         songs: [...document.querySelectorAll('#setupSongs [data-song]')].map((x) => x.textContent.trim().slice(0, 30)), dlg: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), banner: document.querySelector('#banner')?.textContent })))); });
     /* der Lied-Editor kann direkt nach dem Anlegen noch einmal neu gezeichnet werden: Basis wählen, bis sie wirklich gesetzt ist */
