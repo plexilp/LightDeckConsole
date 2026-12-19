@@ -73,7 +73,7 @@
 #include "doc.h"
 
 #define LDC_API_VERSION "2.0"
-#define LDC_FLUSH_MS 33                 ///< Universe-Ereignisse höchstens ca. 30 Mal pro Sekunde
+#define LDC_FLUSH_MS 66                 ///< Universe-Ereignisse höchstens ca. 15 Mal pro Sekunde (WLAN in vollen Räumen)
 #define LDC_MAX_PENDING_BYTES (256 * 1024) ///< Sendepuffer je Browser, darüber werden Universe-Stände übersprungen
 #define LDC_MAX_DIFF 96                 ///< mehr Änderungen → ganzes Universe senden
 #define LDC_MAX_EXTRA_BYTES (2 * 1024 * 1024) ///< Obergrenze für einen Wert in project.extra
@@ -485,17 +485,18 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
         // Antworten, die erst später kommen (Abfrage bei ChurchTools)
         if (startAsync(conn, id, method, params))
             return;
+        const QSet<QString> topicsBefore = method == "subscribe" ? it.value().topics : QSet<QString>();
         result = dispatch(it.value(), method, params, errCode, errMsg);
         // LightDeck Console: ein Mensch ändert eine Funktion – deren Markierung „von KI“ entfällt (ldcmcp_changes.cpp)
         if (errCode.isEmpty() && m_mcp)
             m_mcp->humanEdited(method, params);
         if (logged(method) && method != "auth.login")
             m_log.add(it.value().user, roleName(it.value().role), it.value().remoteAddr, method, detail, errMsg);
-        // Abo: sofort den aktuellen Stand der Universes schicken
+        // Abo: sofort den aktuellen Stand der neu abonnierten Universes schicken
         if (errCode.isEmpty() && method == "subscribe")
         {
             for (const QString &t : it.value().topics)
-                if (t.startsWith("universe."))
+                if (t.startsWith("universe.") && !topicsBefore.contains(t))
                     sendUniverse(conn, it.value(), t.mid(9).toUInt() - 1, true);
         }
     }
@@ -708,6 +709,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method == "subscribe" || method == "unsubscribe")
     {
         const QJsonArray topics = params.value("topics").toArray();
+        // ganze Universes kompakt als Base64 (512 Byte → 684 Zeichen statt ~1,5–2 KB Zahlenliste)
+        if (method == "subscribe" && params.contains("encoding"))
+            client.base64 = params.value("encoding").toString() == "base64";
         if (topics.isEmpty())
             return invalid("\"topics\" fehlt (z. B. [\"functions\", \"engine\", \"universe.1\"])");
         for (const QJsonValue &t : topics)
@@ -3542,16 +3546,21 @@ void LdcApi::sendUniverse(QHttpConnection *conn, Client &client, quint32 index, 
     const QByteArray last = client.sent.value(index);
     QJsonObject ev{ { "universe", qint64(index + 1) } };
 
+    // Base64: ein ganzes Universe ist kaum größer als ~60 Einzeländerungen – früher umschalten
+    const int maxDiff = client.base64 ? 60 : LDC_MAX_DIFF;
     QJsonArray changes;
     if (!full && last.size() == data.size())
     {
-        for (int i = 0; i < data.size() && changes.size() <= LDC_MAX_DIFF; i++)
+        for (int i = 0; i < data.size() && changes.size() <= maxDiff; i++)
             if (data.at(i) != last.at(i))
                 changes.append(QJsonArray{ i + 1, int(uchar(data.at(i))) });
         if (changes.isEmpty())
             return;
     }
-    if (full || last.size() != data.size() || changes.size() > LDC_MAX_DIFF)
+    const bool whole = full || last.size() != data.size() || changes.size() > maxDiff;
+    if (whole && client.base64)
+        ev.insert("b64", QString::fromLatin1(data.toBase64()));
+    else if (whole)
     {
         QJsonArray values;
         for (int i = 0; i < data.size(); i++)

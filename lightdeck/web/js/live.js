@@ -119,6 +119,7 @@ window.addEventListener('pointercancel', pointerEnd, true);
 // Ohne Aufräumen bliebe das Neuladen (auch nach dem Wiederverbinden) liegen, bis wieder jemand tippt.
 const pointersLost = () => { if (!pointersDown.size && !afterPointer.size) return; pointersDown.clear(); flushAfterPointer(); };
 document.addEventListener('visibilitychange', () => { if (document.hidden) pointersLost(); });
+document.addEventListener('freeze', pointersLost);   // Android-Chrome: Tab eingefroren
 window.addEventListener('blur', pointersLost);
 /** true = aufgeschoben (läuft nach dem Loslassen, spätestens nach 8 s) */
 function deferWhilePointer(fn) {
@@ -160,11 +161,8 @@ async function reloadShow() {
       await loadPiLayout();
       if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
       await refreshState();
-      const unis = [...new Set(st.show.fixtures.map((f) => f.universe))];
-      const want = unis.map((u) => 'universe.' + u);
-      const drop = [...api.topics].filter((t) => t.startsWith('universe.') && !want.includes(t));
-      if (drop.length) await api.unsubscribe(drop);
-      if (want.length) await api.subscribe(want);
+      liveUnis = [...new Set(st.show.fixtures.map((f) => f.universe))];
+      syncLiveSubs();
       buildPads();
       await cueArea.refresh();
       liveArea.refresh();
@@ -1642,7 +1640,7 @@ function toggleStage() {
   if (phone()) st.prefs.stagePhone = !stageOn(); else if (setupNarrow()) st.prefs.stageSetup = !stageOn(); else st.prefs.stage = !st.prefs.stage;
   localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage();
 }
-function applyStage() { $('#tStage').classList.toggle('on', stageOn()); placeStage(); }
+function applyStage() { $('#tStage').classList.toggle('on', stageOn()); placeStage(); syncLiveSubs(); }
 // Raumbild: oben (Höhe am Griff ziehbar, je Bereich gemerkt) oder als Element „Raumbild“ im Layout (Größe wie jede Kachel)
 function resizeStage() { try { stage.resize?.(); } catch { /* Raumbild noch nicht angelegt */ } }
 function parkStage() {
@@ -2025,7 +2023,8 @@ api.on('engine.state', (d) => {
 });
 api.on('engine.level', (d) => { if (d.value > 0) st.levels[d.key] = d.value; else delete st.levels[d.key]; updateFaders(); });
 api.on('universe.values', (d) => {
-  if (d.values) st.store.set(d.universe, Uint8Array.from(d.values));
+  if (d.b64) { const s = atob(d.b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); st.store.set(d.universe, b); }
+  else if (d.values) st.store.set(d.universe, Uint8Array.from(d.values));
   else if (d.changes) { const b = st.store.get(d.universe); for (const [ch, v] of d.changes) if (ch >= 1 && ch <= 512) b[ch - 1] = v; st.store.lastUpdate = performance.now(); }
 });
 
@@ -2062,12 +2061,39 @@ stage.opts.labels = false; stage.opts.grid = false; stage.opts.haze = 0.6;
 // Strobe, Bereich „Raum“), sonst 4 Bilder je Sekunde; Handys/Tablets höchstens 30 Bilder je Sekunde.
 const COARSE = matchMedia('(pointer: coarse)').matches;
 const FRAME_MS = COARSE ? 1000 / 30 - 2 : 0, IDLE_FRAME_MS = 250;
-let stageFrames = 0, lastDraw = 0, lastStoreUpd = -1, lastShowRef = null, stageActiveUntil = 0, stageInView = true;
+let stageFrames = 0, lastDraw = 0, lastStoreUpd = -1, lastShowRef = null, stageActiveUntil = 0;
+var stageInView = true;
 if ('IntersectionObserver' in window) new IntersectionObserver((es) => { stageInView = es[es.length - 1].isIntersecting; }).observe($('#stageBox'));
 for (const ev of ['pointerdown', 'pointermove', 'wheel', 'touchmove']) $('#stage').addEventListener(ev, () => { stageActiveUntil = performance.now() + 1500; }, { passive: true });
+// Ausgabewerte (universe.values, der größte Teil des Datenverkehrs) nur abonnieren, solange sie jemand sieht: Raumbild sichtbar,
+// Bereich „Live“ oder Szenen-Vorschau. Sonst nach 15 s abbestellen – spart im vollen WLAN die meisten Daten je Gerät.
+var liveUnis = [], liveIdleSince = 0;
+const LIVE_KEEP_MS = 15000;
+function needLive() {
+  if (document.hidden) return false;
+  if (st.area === 'live' || st.preview) return true;
+  return !$('#stageBox').hidden && stageInView;
+}
+function syncLiveSubs() {
+  const now = performance.now();
+  if (needLive()) liveIdleSince = 0; else if (!liveIdleSince) liveIdleSince = now;
+  const keep = !liveIdleSince || now - liveIdleSince < LIVE_KEEP_MS;
+  const want = keep ? liveUnis.map((u) => 'universe.' + u) : [];
+  const have = [...api.topics].filter((x) => x.startsWith('universe.'));
+  const drop = have.filter((x) => !want.includes(x)), add = want.filter((x) => !have.includes(x));
+  if (drop.length) api.unsubscribe(drop).catch(() => {});
+  if (add.length) api.subscribe(add).catch(() => {});
+}
+setInterval(syncLiveSubs, 1000);
+document.addEventListener('visibilitychange', () => syncLiveSubs());
 function loop(now) {
   requestAnimationFrame(loop);
-  if (document.hidden || $('#stageBox').hidden || !stageInView) return;   // sichtbar: oben (eingeschaltet) oder als Element „Raumbild“ im Layout
+  if (document.hidden || $('#stageBox').hidden || !stageInView) {   // sichtbar: oben (eingeschaltet) oder als Element „Raumbild“ im Layout
+    // lange nicht gezeigt: Zeichenfläche freigeben (Android-Chrome beendet Tabs mit viel Speicher zuerst); beim Zeigen neu
+    if (!stage.released && now - lastDraw > 30000) { stage.canvas.width = 1; stage.canvas.height = 1; stage.released = true; }
+    return;
+  }
+  if (stage.released) { stage.released = false; stage.resize(); }
   const store = st.preview || st.store;
   if (store.lastUpdate !== lastStoreUpd || st.show !== lastShowRef || stage.dirty || st.preview) stageActiveUntil = Math.max(stageActiveUntil, now + 1000);
   const active = now < stageActiveUntil || stage.animating || st.area === 'room';

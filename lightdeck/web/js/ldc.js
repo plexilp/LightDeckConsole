@@ -39,7 +39,11 @@ export class LdcClient {
     // (tote Verbindung nach spätestens ~10 s erkannt). Der Server sendet selbst alle 5 s einen Ping (Steuerrahmen, im Browser unsichtbar).
     this.beatTimer = setInterval(() => this.heartbeat(), 2000);
     // Tab wieder vorn, Seite aus dem Browser-Speicher, Netz wieder da, Fenster wieder aktiv: sofort prüfen bzw. sofort verbinden
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
+    if (typeof document !== 'undefined') {
+      document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
+      // Android-Chrome friert Hintergrund-Tabs ein (Page Lifecycle): beim Auftauen sofort prüfen/verbinden
+      document.addEventListener('resume', () => this.wake());
+    }
     if (typeof window !== 'undefined') {
       window.addEventListener('pageshow', (e) => { if (e.persisted) this.wake(); });
       window.addEventListener('online', () => this.wake());
@@ -188,7 +192,7 @@ export class LdcClient {
       this.connected = true;
       this.attempts = 0;
       this.lastOpen = Date.now();
-      if (this.topics.size) this.call('subscribe', { topics: [...this.topics] }).catch(() => {});
+      if (this.topics.size) this.call('subscribe', { topics: [...this.topics], encoding: 'base64' }).catch(() => {});
     }
     const info = {
       ...d,
@@ -239,7 +243,7 @@ export class LdcClient {
   async subscribe(topics) {
     const add = topics.filter((x) => !this.topics.has(x));
     add.forEach((x) => this.topics.add(x));
-    if (this.connected && add.length) return this.call('subscribe', { topics: add });
+    if (this.connected && add.length) return this.call('subscribe', { topics: add, encoding: 'base64' });   // ganze Universes kompakt
     return null;
   }
 

@@ -147,6 +147,26 @@ await step('Funktion starten/stoppen mit Ereignis, Kanalwerte als Änderungen', 
   assert.ok(await a.until((e) => e.event === 'function.state' && e.data.id === 0 && !e.data.running), 'gestoppt');
 });
 
+await step('Abo mit encoding base64: ganzes Universe kompakt als b64, nur neu abonnierte Universes werden voll geschickt', async () => {
+  const c = client(); await c.open;
+  await c.until((e) => e.event === 'hello');
+  await c.call('function.start', { id: 0 }).catch(() => {});
+  await c.call('subscribe', { topics: ['universe.1'], encoding: 'base64' });
+  const full = await c.until((e) => e.event === 'universe.values' && e.data.universe === 1 && e.data.b64);
+  assert.ok(full, 'b64 kommt: ' + JSON.stringify(c.events.slice(-2)));
+  const bytes = Buffer.from(full.data.b64, 'base64');
+  assert.strictEqual(bytes.length, 512);
+  const vals = (await c.call('universe.values', { universe: 1 })).result.values;
+  assert.deepStrictEqual([...bytes.subarray(0, 3)], vals.slice(0, 3));
+  // erneutes Abo (anderes Thema) schickt das Universe nicht noch einmal voll
+  c.events.length = 0;
+  await c.call('subscribe', { topics: ['engine'] });
+  await sleep(300);
+  assert.ok(!c.events.some((e) => e.event === 'universe.values' && (e.data.b64 || e.data.values)), 'kein erneuter Voll-Stand');
+  await a.call('function.stop', { id: 0 });
+  c.ws.close();
+});
+
 await step('Blackout und Grand Master mit Ereignissen', async () => {
   a.events.length = 0;
   let r = await a.call('engine.blackout.set', { on: true });

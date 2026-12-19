@@ -180,6 +180,7 @@ private:
         QString remoteAddr;                    ///< für die Begrenzung von Fehlversuchen
         QSet<QString> topics;                  ///< abonnierte Themen
         QHash<quint32, QByteArray> sent;       ///< zuletzt gesendete Universe-Werte (für Unterschiede)
+        bool base64 = false;                   ///< ganze Universes als Base64 statt Zahlenliste (subscribe "encoding")
     };
 
     QJsonValue dispatch(Client &client, const QString &method, const QJsonObject &params,

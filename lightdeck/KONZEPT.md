@@ -178,7 +178,8 @@ QLC+-Desktopoberfläche, Cloud-Zugriff von außerhalb des WLANs.
 - Anfrage: `{ "id": 17, "method": "function.list", "params": {…} }`
 - Antwort: `{ "id": 17, "result": … }` oder `{ "id": 17, "error": { "code": …, "message": … } }`
 - Ereignis: `{ "event": "function.state", "data": {…} }`
-- Abo: `subscribe { topics: ["universe.1", "functions", "project"] }`
+- Abo: `subscribe { topics: ["universe.1", "functions", "project"] }`; mit `"encoding": "base64"` kommen ganze Universes kompakt als
+  `{ universe, b64 }` statt `{ universe, values }` (die Weboberfläche nutzt das, Änderungen weiter als `changes`)
 - HTTP für Dateien: `GET /api/v2/project.qxw` (Download), `POST /api/v2/project` (Upload), Gerätedateien, Medien.
 
 **Bereiche und Methoden (Auswahl, je mit Rolle):**
@@ -197,7 +198,7 @@ QLC+-Desktopoberfläche, Cloud-Zugriff von außerhalb des WLANs.
 | `cue` | Ablauflisten/Cue-Stacks: `go`, `back`, `goto`, `stop`, Liste bearbeiten | `cue.state` |
 | `vc` | Virtual Console lesen und bedienen (wie v1, aber strukturiert), später bearbeiten | `vc.widget` |
 | `engine` | `blackout.get/set`, `grandmaster.get/set`, `tempo`, `simpleDesk.set/reset` | `engine.state` |
-| `universe` | `list`, `values` (Momentaufnahme), Abo auf Änderungen (nur geänderte Kanäle, max. ~30/s) | `universe.values` |
+| `universe` | `list`, `values` (Momentaufnahme), Abo auf Änderungen (nur geänderte Kanäle, max. ~15/s) | `universe.values` |
 | `io` | Plugins, Ein-/Ausgänge je Universe, Art-Net/sACN/USB-Adapter, Passthrough | `io.changed` |
 | `monitor` | Raum/Bühne: Positionen, Objekte, Bühnentyp, Kamera | `monitor.changed` |
 | `ui` | Layouts der Weboberfläche (im Projekt), Benutzer-Einstellungen | `ui.changed` |
