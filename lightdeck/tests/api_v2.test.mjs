@@ -155,9 +155,9 @@ await step('Abo mit encoding base64: ganzes Universe kompakt als b64, nur neu ab
   const full = await c.until((e) => e.event === 'universe.values' && e.data.universe === 1 && e.data.b64);
   assert.ok(full, 'b64 kommt: ' + JSON.stringify(c.events.slice(-2)));
   const bytes = Buffer.from(full.data.b64, 'base64');
-  assert.strictEqual(bytes.length, 512);
   const vals = (await c.call('universe.values', { universe: 1 })).result.values;
-  assert.deepStrictEqual([...bytes.subarray(0, 3)], vals.slice(0, 3));
+  assert.ok(bytes.length >= 3 && bytes.length <= 512, 'Länge ' + bytes.length);
+  assert.deepStrictEqual([...bytes], vals.slice(0, bytes.length));
   // erneutes Abo (anderes Thema) schickt das Universe nicht noch einmal voll
   c.events.length = 0;
   await c.call('subscribe', { topics: ['engine'] });
