@@ -669,5 +669,20 @@
  "＋ Gerät hinzufügen": "＋ Apparaat toevoegen",
  "＋ Kanal": "＋ Kanaal",
  "＋ Neue Gruppe": "＋ Nieuwe groep",
- "＋ Universe": "＋ Universe"
+ "＋ Universe": "＋ Universe",
+ "Anmeldung abgelaufen – bitte neu anmelden.": "Aanmelding verlopen – meld je opnieuw aan.",
+ "Bedienen ist gesperrt, bis die Verbindung wieder steht. Angezeigt wird der zuletzt bekannte Stand – das Licht kann inzwischen anders sein.": "Bediening is vergrendeld tot de verbinding terug is. Je ziet de laatst bekende stand – het licht kan inmiddels anders zijn.",
+ "Interner Fehler: {error} – die Oberfläche läuft weiter. Falls etwas hängt: ☰ › Seite neu laden.": "Interne fout: {error} – de interface blijft werken. Als iets vastloopt: ☰ › Pagina herladen.",
+ "Keine Verbindung zum Pult": "Geen verbinding met de lichttafel",
+ "Neu verbinden": "Opnieuw verbinden",
+ "Seite neu laden": "Pagina herladen",
+ "Stand vor {n} h": "stand van {n} u geleden",
+ "Stand vor {n} min": "stand van {n} min geleden",
+ "Stand vor {n} s": "stand van {n} s geleden",
+ "Verbindung weg – neuer Versuch in {n} s": "Verbinding weg – nieuwe poging over {n} s",
+ "Verbindung weg – verbinde neu …": "Verbinding weg – opnieuw verbinden …",
+ "Wieder verbunden – alles aktualisiert.": "Weer verbonden – alles bijgewerkt.",
+ "keine Antwort – prüfe Verbindung …": "geen antwoord – verbinding controleren …",
+ "verbinde …": "verbinden …",
+ "{n} Versuche": "{n} pogingen"
 }

@@ -19,49 +19,103 @@ export class LdcClient {
     this.pending = new Map();
     this.handlers = new Map();
     this.topics = new Set();
-    this.hello = null;       // { api, role, user, login }
+    this.hello = null;       // { api, role, user, login, started }
     this.connected = false;
-    this.retry = 500;
     this.closed = false;
-    this.lastMsg = 0;
+    this.lastMsg = 0;        // letzte Nachricht vom Server (Lebenszeichen)
+    this.lastOpen = 0;       // seit wann die aktuelle Verbindung steht
+    this.offlineSince = Date.now();   // seit wann keine Verbindung (für „Stand vor … s“)
+    this.attempts = 0;       // Verbindungsversuche seit der letzten stehenden Verbindung (für den Abstand)
+    this.retryAt = 0;        // nächster Versuch (ms seit 1970), 0 = keiner geplant
+    this.retryTimer = null;
+    this.connectTimer = null;
+    this.probe = null;       // laufende Prüfung „lebt die Verbindung?“
+    this.wantLogout = false; // selbst abgemeldet: kein Hinweis „Sitzung abgelaufen“
+    this.intentional = false; // selbst neu verbunden (Anmelden/Abmelden): kein Hinweis „wieder verbunden“
+    this.stats = { connects: 0, drops: 0, timeouts: 0 };
     this.connect();
-    // Herzschlag: eine halb offene Verbindung (Handy gesperrt, WLAN kurz weg) zeigt sonst weiter „verbunden“,
-    // und Befehle kommen nie an. Alle 10 s eine kleine Anfrage; ohne Antwort wird neu verbunden.
-    this.beatTimer = setInterval(() => this.heartbeat(), 10000);
-    // Tab wieder vorn, Seite aus dem Browser-Speicher, Netz wieder da: sofort prüfen statt auf den Takt zu warten
-    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) this.heartbeat(true); });
+    // Herzschlag: eine halb offene Verbindung (Handy gesperrt, WLAN kurz weg, Proxy hängt) zeigt sonst weiter „verbunden“,
+    // und Befehle kommen nie an. Kam IDLE_MS nichts, eine kleine Anfrage; ohne Antwort nach PROBE_MS wird neu verbunden
+    // (tote Verbindung nach spätestens ~10 s erkannt). Der Server sendet selbst alle 5 s einen Ping (Steuerrahmen, im Browser unsichtbar).
+    this.beatTimer = setInterval(() => this.heartbeat(), 2000);
+    // Tab wieder vorn, Seite aus dem Browser-Speicher, Netz wieder da, Fenster wieder aktiv: sofort prüfen bzw. sofort verbinden
+    if (typeof document !== 'undefined') document.addEventListener('visibilitychange', () => { if (!document.hidden) this.wake(); });
     if (typeof window !== 'undefined') {
-      window.addEventListener('pageshow', (e) => { if (e.persisted) this.heartbeat(true); });
-      window.addEventListener('online', () => this.heartbeat(true));
+      window.addEventListener('pageshow', (e) => { if (e.persisted) this.wake(); });
+      window.addEventListener('online', () => this.wake());
+      window.addEventListener('focus', () => this.wake());
+      // Gerät meldet „kein Netz“ (WLAN aus, Flugmodus): die Verbindung ist sicher weg – nicht erst auf die Prüfung warten
+      window.addEventListener('offline', () => { if (this.ws) this.drop(); });
     }
   }
 
-  /** prüft, ob die Verbindung noch lebt; sonst sofort neu verbinden (force: auch wenn gerade Nachrichten kamen) */
-  heartbeat(force = false) {
+  static get IDLE_MS() { return 5000; }
+  static get PROBE_MS() { return 4000; }
+  /** Zustand für die Anzeige: 'open' | 'connecting' | 'offline' */
+  get state() { return this.connected ? 'open' : (this.ws && this.ws.readyState <= 1 ? 'connecting' : 'offline'); }
+  /** Millisekunden seit dem letzten Lebenszeichen (verbunden) bzw. seit dem Verbindungsverlust */
+  get staleMs() { return this.connected ? Date.now() - this.lastMsg : Date.now() - this.offlineSince; }
+
+  /** Seite wieder sichtbar/aktiv, Netz wieder da: getrennt → sofort verbinden; verbunden → sofort prüfen */
+  wake() {
     if (this.closed) return;
-    if (!this.ws || this.ws.readyState === 3) return;   // getrennt: Wiederverbinden läuft schon
-    if (this.ws.readyState === 0) return;
-    if (!force && Date.now() - this.lastMsg < 8000) return;   // es kamen gerade Nachrichten – lebt
-    this.call('auth.whoami', {}, 4000).catch((e) => { if (e.code === 'timeout') this.drop(); });
+    if (!this.ws || this.ws.readyState >= 2) { this.connectNow(); return; }
+    if (this.ws.readyState === 0) return;   // Verbindungsaufbau läuft (hat eine eigene Frist)
+    // lange nichts gehört (Handy war gesperrt, Zeitgeber im Hintergrund gedrosselt): kurz prüfen, tote Leitung schnell aufgeben
+    this.heartbeat(true, Date.now() - this.lastMsg > 20000 ? 2500 : LdcClient.PROBE_MS);
+  }
+
+  /** sofort neu verbinden (geplanten Versuch vorziehen) */
+  connectNow() {
+    if (this.closed) return;
+    if (this.ws && this.ws.readyState <= 1) return;   // nie mehr als eine Verbindung
+    this.attempts = Math.min(this.attempts, 1);
+    this.connect();
+  }
+
+  /** prüft, ob die Verbindung noch lebt; sonst sofort neu verbinden (force: auch wenn gerade Nachrichten kamen) */
+  heartbeat(force = false, probeMs = LdcClient.PROBE_MS) {
+    if (this.closed || !this.connected || !this.ws || this.ws.readyState !== 1) return;
+    if (this.probe) return;
+    if (!force && Date.now() - this.lastMsg < LdcClient.IDLE_MS) return;   // es kamen gerade Nachrichten – lebt
+    // läuft ein großer Vorgang (Projekt öffnen, Sicherung), antwortet der Server evtl. länger nicht – dann großzügiger prüfen
+    const long = [...this.pending.values()].some((p) => p.heavy);
+    const ws = this.ws;
+    this.probe = this.call('auth.whoami', {}, long ? 15000 : probeMs)
+      .catch((e) => { if (e.code === 'timeout' && this.ws === ws) { this.stats.timeouts++; this.drop(); } })
+      .finally(() => { this.probe = null; });
   }
 
   /** Verbindung sofort aufgeben (ohne auf das Schließen zu warten, das bei toter Leitung Minuten dauern kann) */
   drop() {
     const ws = this.ws; if (!ws) return;
-    ws.onclose = null; ws.onmessage = null; ws.onerror = null;
+    ws.onclose = null; ws.onmessage = null; ws.onerror = null; ws.onopen = null;
     try { ws.close(); } catch (_) { /* egal */ }
+    this.stats.drops++;
     this.handleClose();
   }
 
   handleClose() {
     const was = this.connected;
     this.connected = false;
+    this.ws = null;
+    clearTimeout(this.connectTimer); this.connectTimer = null;
+    if (was) this.offlineSince = Math.max(this.lastMsg, this.lastOpen) || Date.now();
     for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new LdcError('closed', t('Verbindung getrennt'))); }
     this.pending.clear();
     if (was) this.emit('close');
     if (this.closed) return;
-    setTimeout(() => this.connect(), this.retry);
-    this.retry = Math.min(this.retry * 2, 5000);
+    this.scheduleRetry();
+    this.emit('state', this.state);
+  }
+
+  /** nächster Versuch mit wachsendem Abstand (0,5 s … 10 s) und Zufall, damit nach einem Neustart nicht alle Geräte gleichzeitig kommen */
+  scheduleRetry() {
+    clearTimeout(this.retryTimer);
+    const base = Math.min(10000, 500 * 2 ** Math.min(this.attempts, 5));
+    const delay = this.attempts === 0 ? 150 + Math.random() * 350 : base * (0.5 + Math.random() * 0.5);
+    this.retryAt = Date.now() + delay;
+    this.retryTimer = setTimeout(() => { this.retryTimer = null; this.connect(); }, delay);
   }
 
   static defaultUrl() {
@@ -75,16 +129,36 @@ export class LdcClient {
   }
 
   emit(event, data) {
-    for (const fn of this.handlers.get(event) || []) {
-      try { fn(data); } catch (e) { console.error(event, e); }
+    // ein fehlerhafter Empfänger darf die anderen nicht aufhalten; auch asynchrone Fehler landen beim Fehlerfänger
+    for (const fn of [...(this.handlers.get(event) || [])]) {
+      try {
+        const r = fn(data);
+        if (r && typeof r.catch === 'function') r.catch((e) => this.reportError(e, event));
+      } catch (e) { this.reportError(e, event); }
     }
+  }
+
+  /** Fehler eines Ereignis-Empfängers (die Oberfläche setzt hier ihren Fehlerfänger ein) */
+  reportError(e, where) {
+    if (e instanceof LdcError && (e.code === 'closed' || e.code === 'timeout')) return;   // Verbindung: zeigt die Verbindungsanzeige
+    if (typeof this.onError === 'function') this.onError(e, where); else console.error(where, e);
   }
 
   connect() {
     if (this.closed) return;
-    const ws = new WebSocket(this.url);
+    clearTimeout(this.retryTimer); this.retryTimer = null; this.retryAt = 0;
+    if (this.ws && this.ws.readyState <= 1) return;   // nie mehr als eine Verbindung
+    let ws;
+    try { ws = new WebSocket(this.url); } catch (_) { this.attempts++; this.scheduleRetry(); return; }
     this.ws = ws;
+    this.attempts++;
+    this.stats.connects++;
+    // Verbindungsaufbau hängt (Handy im Funkloch, Proxy antwortet nicht): nach 8 s aufgeben und neu versuchen,
+    // statt auf das TCP-Zeitlimit des Systems (oft über eine Minute) zu warten
+    clearTimeout(this.connectTimer);
+    this.connectTimer = setTimeout(() => { if (this.ws === ws && !this.connected) this.drop(); }, 8000);
     ws.onmessage = (m) => {
+      if (this.ws !== ws) return;
       this.lastMsg = Date.now();
       let msg;
       try { msg = JSON.parse(m.data); } catch (_) { return; }
@@ -96,22 +170,46 @@ export class LdcClient {
         else p.resolve(msg.result);
         return;
       }
-      if (msg.event === 'hello') {
-        this.hello = msg.data;
-        this.connected = true;
-        this.retry = 500;
-        if (this.topics.size) this.call('subscribe', { topics: [...this.topics] }).catch(() => {});
-        this.emit('hello', msg.data);
-        this.emit('open', msg.data);
-        return;
-      }
+      if (msg.event === 'hello') { this.onHello(msg.data || {}); return; }
       if (msg.event) this.emit(msg.event, msg.data);
     };
-    ws.onclose = () => this.handleClose();
+    ws.onclose = () => { if (this.ws === ws) this.handleClose(); };
     ws.onerror = () => { /* onclose folgt */ };
+    this.emit('state', this.state);
+  }
+
+  /** Begrüßung: Verbindung steht (bzw. Rolle geändert). Meldet Neustart des Servers und abgelaufene Anmeldung. */
+  onHello(d) {
+    const prev = this.hello;
+    const first = !this.connected;
+    this.hello = d;
+    if (first) {
+      clearTimeout(this.connectTimer); this.connectTimer = null;
+      this.connected = true;
+      this.attempts = 0;
+      this.lastOpen = Date.now();
+      if (this.topics.size) this.call('subscribe', { topics: [...this.topics] }).catch(() => {});
+    }
+    const info = {
+      ...d,
+      reconnect: first && !!prev,                                         // nicht die erste Verbindung dieser Seite
+      relogin: first && this.intentional,                                 // selbst neu verbunden (Anmelden/Abmelden)
+      restarted: !!(prev && prev.started && d.started && prev.started !== d.started),   // Server neu gestartet → alles neu laden
+      offlineMs: first && prev ? Date.now() - this.offlineSince : 0,
+    };
+    // vorher angemeldet, jetzt weniger Rechte, ohne sich abzumelden: Sitzung abgelaufen (oder Server neu gestartet)
+    const lost = prev && !this.wantLogout && LdcClient.rank(prev.role) >= LdcClient.rank('operator') && LdcClient.rank(d.role) < LdcClient.rank(prev.role);
+    this.wantLogout = false;
+    if (first) this.intentional = false;
+    this.emit('hello', d);
+    if (first) this.emit('open', info);
+    if (lost) this.emit('session-lost', { before: prev.role, now: d.role });
+    this.emit('state', this.state);
   }
 
   /** Befehl senden. Ohne Antwort nach `timeout` ms: Fehler „timeout“ und die Verbindung wird geprüft. */
+  // Ohne Verbindung schlägt jeder Befehl sofort fehl (Code „closed“) – nichts wird für später aufgehoben:
+  // ein Lichtbefehl, der Sekunden später ankommt, wäre gefährlicher als einer, der gar nicht ankommt.
   call(method, params = {}, timeout = LdcClient.timeoutFor(method)) {
     return new Promise((resolve, reject) => {
       if (!this.ws || this.ws.readyState !== 1) { reject(new LdcError('closed', t('Nicht verbunden'))); return; }
@@ -122,11 +220,16 @@ export class LdcClient {
         reject(new LdcError('timeout', t('Keine Antwort vom Gerät – Verbindung wird geprüft')));
         if (method !== 'auth.whoami') this.heartbeat(true);
       }, timeout);
-      this.pending.set(id, { resolve, reject, timer });
-      this.ws.send(JSON.stringify({ id, method, params }));
+      this.pending.set(id, { resolve, reject, timer, heavy: LdcClient.HEAVY.test(method) });
+      try { this.ws.send(JSON.stringify({ id, method, params })); } catch (e) {
+        clearTimeout(timer); this.pending.delete(id);
+        reject(new LdcError('closed', t('Nicht verbunden')));
+      }
     });
   }
 
+  /** Vorgänge, während derer der Server einige Sekunden gar nicht antworten kann (Herzschlag wartet dann länger) */
+  static get HEAVY() { return /^(project\.(import|open|new|merge|save)|system\.(backup|restore|update))/; }
   /** große Vorgänge dürfen länger dauern */
   static timeoutFor(method) {
     return /^(project\.(import|export|open|new|save)|system\.(backup|restore|update)|planner\.|library\.|media\.|audio\.create|video\.create)/.test(method) ? 120000 : 6000;
@@ -160,13 +263,17 @@ export class LdcClient {
   }
 
   async logout() {
+    this.wantLogout = true;
     await fetch('/api/v2/logout', { method: 'POST', credentials: 'same-origin' }).catch(() => {});
     this.reconnect();
   }
 
+  /** neu verbinden (z. B. nach dem Anmelden, damit die Verbindung die neue Rolle bekommt) */
   reconnect() {
-    this.retry = 100;
-    try { this.ws?.close(); } catch (_) { /* egal */ }
+    this.attempts = 0;
+    this.intentional = true;
+    if (this.ws && this.ws.readyState <= 1) { this.drop(); return; }
+    this.connectNow();
   }
 }
 

@@ -669,5 +669,20 @@
  "＋ Gerät hinzufügen": "＋ Dodaj urządzenie",
  "＋ Kanal": "＋ Kanał",
  "＋ Neue Gruppe": "＋ Nowa grupa",
- "＋ Universe": "＋ Universe"
+ "＋ Universe": "＋ Universe",
+ "Anmeldung abgelaufen – bitte neu anmelden.": "Logowanie wygasło – zaloguj się ponownie.",
+ "Bedienen ist gesperrt, bis die Verbindung wieder steht. Angezeigt wird der zuletzt bekannte Stand – das Licht kann inzwischen anders sein.": "Sterowanie jest zablokowane do czasu przywrócenia połączenia. Widać ostatni znany stan – światło mogło się już zmienić.",
+ "Interner Fehler: {error} – die Oberfläche läuft weiter. Falls etwas hängt: ☰ › Seite neu laden.": "Błąd wewnętrzny: {error} – interfejs działa dalej. Jeśli coś się zawiesi: ☰ › Odśwież stronę.",
+ "Keine Verbindung zum Pult": "Brak połączenia z konsolą",
+ "Neu verbinden": "Połącz ponownie",
+ "Seite neu laden": "Odśwież stronę",
+ "Stand vor {n} h": "stan sprzed {n} godz.",
+ "Stand vor {n} min": "stan sprzed {n} min",
+ "Stand vor {n} s": "stan sprzed {n} s",
+ "Verbindung weg – neuer Versuch in {n} s": "Brak połączenia – kolejna próba za {n} s",
+ "Verbindung weg – verbinde neu …": "Brak połączenia – łączę ponownie …",
+ "Wieder verbunden – alles aktualisiert.": "Połączono ponownie – wszystko zaktualizowane.",
+ "keine Antwort – prüfe Verbindung …": "brak odpowiedzi – sprawdzam połączenie …",
+ "verbinde …": "łączenie …",
+ "{n} Versuche": "{n} prób"
 }

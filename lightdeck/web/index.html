@@ -79,6 +79,14 @@
   </form>
 
   <div id="banner" class="banner" hidden></div>
+  <div id="offlineBox" class="offlinebox" role="alertdialog" aria-live="assertive" aria-labelledby="offlineTitle" hidden>
+    <div class="offlinecard">
+      <b id="offlineTitle">Keine Verbindung zum Pult</b>
+      <p id="offlineText" class="muted"></p>
+      <p class="small">Bedienen ist gesperrt, bis die Verbindung wieder steht. Angezeigt wird der zuletzt bekannte Stand – das Licht kann inzwischen anders sein.</p>
+      <div class="offlinebtns"><button type="button" id="offRetry" class="primary">Neu verbinden</button><button type="button" id="offReload">Seite neu laden</button><button type="button" id="offHide">Ausblenden</button></div>
+    </div>
+  </div>
   <div id="aiPreview" class="banner aipreview" hidden role="status"><span class="aiprevtext"></span><button type="button">■ Stopp</button></div>
   <div id="editBar" class="editbar" hidden>
     <b>Bearbeiten</b>

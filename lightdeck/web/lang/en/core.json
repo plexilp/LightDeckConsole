@@ -669,5 +669,20 @@
  "🩺 Fehlersuche (was leuchtet, alles zurücksetzen) …": "🩺 Troubleshooting (what's lit, reset everything) …",
  "🩺 Fehlersuche …": "🩺 Troubleshooting …",
  "🪄 Assistenten …": "🪄 Assistants …",
- "🪄 Layout-Assistent": "🪄 Layout assistant"
+ "🪄 Layout-Assistent": "🪄 Layout assistant",
+ "Anmeldung abgelaufen – bitte neu anmelden.": "Login expired – please log in again.",
+ "Bedienen ist gesperrt, bis die Verbindung wieder steht. Angezeigt wird der zuletzt bekannte Stand – das Licht kann inzwischen anders sein.": "Operation is locked until the connection is back. You are seeing the last known state – the lights may have changed since.",
+ "Interner Fehler: {error} – die Oberfläche läuft weiter. Falls etwas hängt: ☰ › Seite neu laden.": "Internal error: {error} – the interface keeps running. If something hangs: ☰ › Reload page.",
+ "Keine Verbindung zum Pult": "No connection to the console",
+ "Neu verbinden": "Reconnect",
+ "Seite neu laden": "Reload page",
+ "Stand vor {n} h": "as of {n} h ago",
+ "Stand vor {n} min": "as of {n} min ago",
+ "Stand vor {n} s": "as of {n} s ago",
+ "Verbindung weg – neuer Versuch in {n} s": "Connection lost – retrying in {n} s",
+ "Verbindung weg – verbinde neu …": "Connection lost – reconnecting …",
+ "Wieder verbunden – alles aktualisiert.": "Connected again – everything updated.",
+ "keine Antwort – prüfe Verbindung …": "no response – checking connection …",
+ "verbinde …": "connecting …",
+ "{n} Versuche": "{n} attempts"
 }

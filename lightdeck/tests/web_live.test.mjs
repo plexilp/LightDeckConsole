@@ -5919,6 +5919,92 @@ await step('Show abspielen (S3): Bedienen › Ablauf › Show (Abspielen/Pause, 
   }
 });
 
+// ---- Verbindung: Abbruch, Anzeige, Sperre, schnelle Fehler, Neuladen nach dem Wiederverbinden (Handy im Funkloch, Server neu gestartet)
+/** Verbindungsfehler, die der Browser selbst ins Protokoll schreibt (offline), aus der Fehlerliste nehmen */
+const dropNetErrors = (from) => { for (let i = errors.length - 1; i >= from; i--) if (/ERR_INTERNET_DISCONNECTED|WebSocket connection|Failed to load resource/.test(errors[i])) errors.splice(i, 1); };
+/** zweiter Zugang (eigene Verbindung, gleiches Anmelde-Cookie) – ändert etwas, während die Seite offline ist */
+async function sideCall(method, params) {
+  const p2 = await browser.newPage();
+  try {
+    await p2.goto(BASE + '/app/icon.svg');
+    return await p2.evaluate((m, pr, pw) => new Promise((ok, fail) => {
+      const ws = new WebSocket((location.protocol === 'https:' ? 'wss://' : 'ws://') + location.host + '/api/v2');
+      const tm = setTimeout(() => fail(new Error('keine Antwort')), 10000);
+      ws.onmessage = (e) => {
+        const d = JSON.parse(e.data);
+        if (d.event === 'hello') ws.send(JSON.stringify({ id: 1, method: 'auth.login', params: { user: 'admin', password: pw } }));
+        else if (d.id === 1) ws.send(JSON.stringify({ id: 2, method: m, params: pr }));
+        else if (d.id === 2) { clearTimeout(tm); ws.close(); d.error ? fail(new Error(d.error.message)) : ok(d.result); }
+      };
+    }), method, params, ADMIN_PW);
+  } finally { await p2.close(); }
+}
+
+await step('Verbindung weg: Anzeige „Verbindung weg – Stand vor …“, Bedienung gesperrt, Befehle scheitern sofort; Tafel nach 12 s; wieder online → alles neu geladen (offline angelegte Funktion erscheint)', async () => {
+  const e0 = errors.length;
+  let fnId = null;
+  try {
+    await page.click('#areas button[data-area="play"]');
+    await page.waitForFunction(() => window.ldc.api.connected && !window.ldc.dbg().loading, { timeout: T(10000) });
+    const r0 = await page.evaluate(() => window.ldc.dbg().resyncs);
+    await page.setOfflineMode(true);
+    await page.waitForFunction(() => !window.ldc.api.connected, { timeout: T(15000), polling: 200 });
+    await page.waitForFunction(() => document.body.classList.contains('offline') && /Verbindung weg/.test(document.querySelector('#connText').textContent), { timeout: T(5000), polling: 200 });
+    const s = await page.evaluate(async () => {
+      const t0 = performance.now(); let code = '';
+      try { await window.ldc.api.call('engine.blackout.set', { on: true }); } catch (e) { code = e.code; }
+      return { code, ms: performance.now() - t0, pe: getComputedStyle(document.querySelector('main')).pointerEvents, dot: document.querySelector('#conn').className, text: document.querySelector('#connText').textContent };
+    });
+    assert.strictEqual(s.code, 'closed', 'Befehl ohne Verbindung');
+    assert.ok(s.ms < 200, 'scheitert sofort: ' + s.ms);
+    assert.strictEqual(s.pe, 'none', 'Bedienung gesperrt');
+    assert.ok(/bad|warn/.test(s.dot), 'Punkt: ' + s.dot);
+    assert.match(s.text, /Stand vor \d+ s/);
+    // anderes Gerät legt inzwischen eine Funktion an
+    fnId = (await sideCall('scene.create', { name: 'Offline-Neu', values: [] })).id;
+    await page.waitForFunction(() => !document.querySelector('#offlineBox').hidden, { timeout: T(20000), polling: 300 });
+    assert.match(await page.$eval('#offlineText', (e) => e.textContent), /Stand vor \d+ s/);
+    await page.setOfflineMode(false);
+    await page.waitForFunction(() => window.ldc.api.connected, { timeout: T(15000), polling: 200 });
+    await page.waitForFunction((r) => window.ldc.dbg().resyncs > r && window.ldc.st.fnList.some((f) => f.name === 'Offline-Neu'), { timeout: T(15000), polling: 200 }, r0);
+    await page.waitForFunction(() => !document.body.classList.contains('offline') && document.querySelector('#offlineBox').hidden && document.querySelector('#conn').classList.contains('live'), { timeout: T(5000) });
+    assert.match(await page.$eval('#banner', (e) => e.textContent), /Wieder verbunden/);
+  } finally {
+    await page.setOfflineMode(false).catch(() => {});
+    await page.waitForFunction(() => window.ldc.api.connected, { timeout: T(15000) }).catch(() => {});
+    if (fnId !== null) await page.evaluate((id) => window.ldc.api.call('function.delete', { id }), fnId).catch(() => {});
+    dropNetErrors(e0);
+  }
+});
+
+await step('Verbindung hängt (Server antwortet nicht mehr): Befehl endet mit Zeitüberschreitung, tote Verbindung wird erkannt und neu aufgebaut', async () => {
+  const e0 = errors.length;
+  try {
+    const before = await page.evaluate(() => window.ldc.api.stats.drops);
+    const r = await page.evaluate(async () => {
+      const api = window.ldc.api; api.ws.send = () => {};   // alles, was gesendet wird, verschwindet (halb offene Leitung)
+      const t0 = performance.now(); let code = '';
+      try { await api.call('function.list', {}, 1500); } catch (e) { code = e.code; }
+      return { code, ms: performance.now() - t0 };
+    });
+    assert.strictEqual(r.code, 'timeout');
+    assert.ok(r.ms >= 1400 && r.ms < 4000, 'Zeit: ' + r.ms);
+    // Prüfung bekommt keine Antwort → Verbindung aufgegeben und neu aufgebaut
+    await page.waitForFunction((b) => window.ldc.api.stats.drops > b && window.ldc.api.connected, { timeout: T(20000), polling: 250 }, before);
+    assert.ok(Array.isArray(await page.evaluate(() => window.ldc.api.call('function.list'))));
+  } finally { dropNetErrors(e0); }
+});
+
+await step('Server neu gestartet (andere Startzeit in der Begrüßung): neu verbinden, Hinweis, alles neu geladen', async () => {
+  const r0 = await page.evaluate(() => window.ldc.dbg().resyncs);
+  await page.evaluate(() => { localStorage.setItem('ldc.serverStarted', '1'); window.ldc.api.hello.started = 1; window.ldc.st.info = { stale: true }; window.ldc.api.drop(); });
+  await page.waitForFunction((r) => window.ldc.api.connected && window.ldc.dbg().resyncs > r, { timeout: T(15000), polling: 200 }, r0);
+  assert.ok(await page.evaluate(() => window.ldc.dbg().lastOpen?.restarted === true), 'als Neustart erkannt');
+  await page.waitForFunction(() => window.ldc.st.info && !window.ldc.st.info.stale && window.ldc.st.info.api, { timeout: T(5000) });
+  await page.waitForFunction(() => /neu gestartet/.test(document.querySelector('#banner').textContent), { timeout: T(5000) });
+  await page.evaluate(() => { document.querySelector('#banner').hidden = true; });
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

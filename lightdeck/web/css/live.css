@@ -181,3 +181,20 @@ img, a, svg { -webkit-user-drag: none; }
 .tsbox .tsreset { width: 100%; min-height: 44px; margin-top: 8px; font-weight: 700; background: var(--panel); border: 1px solid #7a3434; border-radius: 10px; }
 .tsbox .tsreset:hover { background: rgba(255,90,90,.1); }
 #tsFaders[hidden] { display: none; }
+
+/* LightDeck Console: Verbindungsanzeige – ohne Verbindung ist die Bedienung gesperrt und grau (nichts soll bedienbar aussehen) */
+.dot.blink { animation: dotblink 1s ease-in-out infinite; }
+@keyframes dotblink { 50% { opacity: .35; } }
+#connText.connwarn { color: #ffb4b4; font-weight: 600; font-size: 12px; }
+.banner.ok { background: #10261a; border-color: #1f5a35; color: #b4ffd0; }
+body.offline main { pointer-events: none; filter: grayscale(.85); opacity: .5; transition: opacity .3s, filter .3s; }
+body.offline #tUser, body.offline #areas { opacity: .5; }
+.offlinebox { position: fixed; inset: 0; z-index: 900; display: flex; align-items: center; justify-content: center; padding: 16px;
+  background: rgba(5, 6, 8, .55); }
+.offlinebox[hidden] { display: none; }
+.offlinecard { max-width: 420px; width: 100%; background: #1a1012; border: 1px solid #5a1f1f; border-radius: 14px; padding: 18px;
+  box-shadow: 0 10px 40px rgba(0,0,0,.6); color: var(--text); }
+.offlinecard b { font-size: 18px; color: #ffb4b4; }
+.offlinecard p { margin: 8px 0; }
+.offlinebtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.offlinebtns button { flex: 1 1 auto; min-height: 44px; }

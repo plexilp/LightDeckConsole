@@ -46,6 +46,7 @@ import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS 
 import { folderOf, byFolder, sortedFor } from './listsort.js';
 import { fnOptions } from './fnselect.js';
 import { mountEmergency } from './emergency.js';
+import { mountConnState } from './connstate.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -99,20 +100,32 @@ function rememberCamera() { const c = st.show?.venue?.camera; if (c) localStorag
 // Gruppen-Raster, Layout) oder ein Tipp geht ins Leere. Nach dem Loslassen wird nachgeholt; hält jemand länger als 8 s, trotzdem.
 const pointersDown = new Map();   // pointerId → seit wann
 const afterPointer = new Set();
+let afterPointerTimer = null;
 window.addEventListener('pointerdown', (e) => { pointersDown.set(e.pointerId, performance.now()); }, true);
-const pointerEnd = (e) => {
-  pointersDown.delete(e.pointerId);
-  if (pointersDown.size || !afterPointer.size) return;
+function flushAfterPointer() {
+  clearTimeout(afterPointerTimer); afterPointerTimer = null;
+  if (!afterPointer.size) return;
   const todo = [...afterPointer]; afterPointer.clear();
   setTimeout(() => todo.forEach((f) => f()), 30);
+}
+const pointerEnd = (e) => {
+  pointersDown.delete(e.pointerId);
+  if (pointersDown.size) return;
+  flushAfterPointer();
 };
 window.addEventListener('pointerup', pointerEnd, true);
 window.addEventListener('pointercancel', pointerEnd, true);
-/** true = aufgeschoben (läuft nach dem Loslassen) */
+// Handy: App gewechselt, Bildschirm gesperrt, Fenster verlässt den Fokus – das Loslassen kommt dann oft nie an.
+// Ohne Aufräumen bliebe das Neuladen (auch nach dem Wiederverbinden) liegen, bis wieder jemand tippt.
+const pointersLost = () => { if (!pointersDown.size && !afterPointer.size) return; pointersDown.clear(); flushAfterPointer(); };
+document.addEventListener('visibilitychange', () => { if (document.hidden) pointersLost(); });
+window.addEventListener('blur', pointersLost);
+/** true = aufgeschoben (läuft nach dem Loslassen, spätestens nach 8 s) */
 function deferWhilePointer(fn) {
   if (!pointersDown.size) return false;
   if (performance.now() - Math.min(...pointersDown.values()) > 8000) { pointersDown.clear(); return false; }
   afterPointer.add(fn);
+  if (!afterPointerTimer) afterPointerTimer = setTimeout(() => { pointersDown.clear(); flushAfterPointer(); }, 8000);
   return true;
 }
 
@@ -1718,11 +1731,7 @@ const health = mountHealth(ctx, { openIo: () => { document.querySelector('#areas
 ctx.health = health;
 let newsShown = false;
 // Versions-Feed und neue Fassung erkennen (lädt neu – außer gerade wird bearbeitet oder ein Fenster ist offen)
-const news = mountNews(ctx, { busy: () => (st.editing ? t('Layout wird bearbeitet')
-  : savePending ? t('Layout wird gespeichert')
-  : document.querySelector('dialog[open]') ? t('ein Fenster ist offen')
-  : document.querySelector('#scList button.draft') ? t('blind vorgemerkte Szenen')
-  : document.querySelector('.cueeditor.dirty') ? t('ungespeicherte Schritte') : '') });
+const news = mountNews(ctx, { busy: () => busyReason() });
 const setupArea = mountSetup(ctx);
 // Notfall-Looks: Knopf 🆘 neben „Alles aus“ (emergency.js)
 var sos = mountEmergency(ctx, { openSetup: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('io'); setTimeout(() => $('#ioEmergency')?.scrollIntoView({ block: 'center' }), 300); } });
@@ -1932,26 +1941,54 @@ function banner(text, kind = '', ms) {   // ms: eigene Anzeigedauer (sonst Fehle
   const t = ms ?? (kind === 'bad' ? 6000 : null);
   if (t) bannerTimer = setTimeout(() => { b.hidden = true; updateMode(); }, t);
 }
+// Verbindungsanzeige (Punkt, „Verbindung weg – Stand vor … s“, Sperre der Bedienung, Hinweistafel) und Fehlerfänger
+const conn = mountConnState({ api, $, banner });
 function updateMode() {
-  const dot = $('#conn');
-  if (online()) { dot.className = 'dot live'; $('#connText').textContent = ''; }
-  else { dot.className = 'dot bad'; $('#connText').textContent = t('getrennt'); }
+  conn.update();
   $('.master').classList.toggle('noqlc', !canOperate());
   applyRole();
   updatePads();
 }
 
-api.on('open', async () => {
+// was gerade nicht neu geladen werden darf (Bearbeitung offen) – auch für den Hinweis auf eine neue Fassung
+function busyReason() {
+  return st.editing ? t('Layout wird bearbeitet')
+    : savePending ? t('Layout wird gespeichert')
+    : document.querySelector('dialog[open]') ? t('ein Fenster ist offen')
+    : document.querySelector('#scList button.draft') ? t('blind vorgemerkte Szenen')
+    : document.querySelector('.cueeditor.dirty') ? t('ungespeicherte Schritte') : '';
+}
+let resyncs = 0, lastOpen = null;
+function loadInfo() {
+  return api.call('system.info').then((i) => { st.info = i; $('#aboutLine').textContent = t('{name} · API {api} · Basis QLC+ {qlc}', { name: i.name, api: i.api, qlc: i.qlcVersion }); }).catch(() => {});
+}
+/** nach dem Wiederverbinden: alles, was die Oberfläche zwischengespeichert hat, ist neu geladen (reloadShow) – hier der Rest */
+function afterReconnect(info) {
+  resyncs++;
+  if (!busyReason()) setupArea.refresh?.();   // offener Unterbereich in „Einrichten“ (nicht mitten in einer Bearbeitung)
+  widgets?.refreshLive?.(); updateFaders(); updatePads();
+  api.emit('resync', info);
+  // Server-Neustart meldet alerts.js; sonst kurz bestätigen
+  if (!info.restarted && !info.relogin && info.offlineMs > 1500) banner(t('Wieder verbunden – alles aktualisiert.'), 'ok', 2500);
+}
+api.on('session-lost', () => {
+  if (KIOSK && !api.hello?.login) return;
+  banner(t('Anmeldung abgelaufen – bitte neu anmelden.'), 'bad', 8000);
+  askLogin();
+});
+api.on('open', async (info) => {
+  lastOpen = { reconnect: !!info?.reconnect, restarted: !!info?.restarted, relogin: !!info?.relogin, offlineMs: info?.offlineMs || 0 };
   health.refresh();
   if (!newsShown) { newsShown = true; setTimeout(() => news.afterLoad(), 2500); }
   updateMode();
   if (api.role === 'none') { banner(t('Ansehen ohne Anmeldung ist abgeschaltet.')); buildPads(); askLogin(); return; }
   await api.subscribe(['functions', 'fixtures', 'engine', 'project']);
-  if (!st.info) api.call('system.info').then((i) => { st.info = i; $('#aboutLine').textContent = t('{name} · API {api} · Basis QLC+ {qlc}', { name: i.name, api: i.api, qlc: i.qlcVersion }); }).catch(() => {});
+  if (!st.info || info?.restarted) loadInfo();
   await reloadShow();
   updateMode();
+  if (info?.reconnect) afterReconnect(info);
 });
-api.on('close', () => { updateMode(); buildPads(); });
+api.on('close', () => { faderHold.clear(); updateMode(); buildPads(); });
 api.on('function.state', (d) => { st.running[d.id] = d.running; updatePads(); });
 api.on('function.list', () => api.call('function.list').then((l) => { st.fnList = l; }).catch(() => {}));
 api.on('function.intensity', (d) => { st.intensity[d.id] = d.intensity; updateFaders(); });
@@ -2020,14 +2057,28 @@ const stage = new StageView($('#stage'), {
 });
 stage.opts.labels = false; stage.opts.grid = false; stage.opts.haze = 0.6;
 
+// Raumbild sparsam zeichnen (Handy: Akku, Wärme, Speicher – ein Tab, der dauernd mit voller Bildrate zeichnet, wird eher beendet):
+// nur sichtbar (Tab vorn, Raumbild eingeschaltet und im Bild), flüssig nur während sich etwas tut (neue Werte, Ziehen/Drehen,
+// Strobe, Bereich „Raum“), sonst 4 Bilder je Sekunde; Handys/Tablets höchstens 30 Bilder je Sekunde.
+const COARSE = matchMedia('(pointer: coarse)').matches;
+const FRAME_MS = COARSE ? 1000 / 30 - 2 : 0, IDLE_FRAME_MS = 250;
+let stageFrames = 0, lastDraw = 0, lastStoreUpd = -1, lastShowRef = null, stageActiveUntil = 0, stageInView = true;
+if ('IntersectionObserver' in window) new IntersectionObserver((es) => { stageInView = es[es.length - 1].isIntersecting; }).observe($('#stageBox'));
+for (const ev of ['pointerdown', 'pointermove', 'wheel', 'touchmove']) $('#stage').addEventListener(ev, () => { stageActiveUntil = performance.now() + 1500; }, { passive: true });
 function loop(now) {
-  if (!$('#stageBox').hidden) stage.draw(now / 1000);   // sichtbar: oben (eingeschaltet) oder als Element „Raumbild“ im Layout
   requestAnimationFrame(loop);
+  if (document.hidden || $('#stageBox').hidden || !stageInView) return;   // sichtbar: oben (eingeschaltet) oder als Element „Raumbild“ im Layout
+  const store = st.preview || st.store;
+  if (store.lastUpdate !== lastStoreUpd || st.show !== lastShowRef || stage.dirty || st.preview) stageActiveUntil = Math.max(stageActiveUntil, now + 1000);
+  const active = now < stageActiveUntil || stage.animating || st.area === 'room';
+  if (now - lastDraw < (active ? FRAME_MS : IDLE_FRAME_MS)) return;
+  lastDraw = now; lastStoreUpd = store.lastUpdate; lastShowRef = st.show; stage.dirty = false;
+  stage.draw(now / 1000); stageFrames++;
 }
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

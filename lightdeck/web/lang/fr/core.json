@@ -669,5 +669,20 @@
  "＋ Gerät hinzufügen": "＋ Ajouter un appareil",
  "＋ Kanal": "＋ Canal",
  "＋ Neue Gruppe": "＋ Nouveau groupe",
- "＋ Universe": "＋ Universe"
+ "＋ Universe": "＋ Universe",
+ "Anmeldung abgelaufen – bitte neu anmelden.": "Connexion expirée – veuillez vous reconnecter.",
+ "Bedienen ist gesperrt, bis die Verbindung wieder steht. Angezeigt wird der zuletzt bekannte Stand – das Licht kann inzwischen anders sein.": "Les commandes sont verrouillées jusqu'au retour de la connexion. Vous voyez le dernier état connu – l'éclairage a pu changer depuis.",
+ "Interner Fehler: {error} – die Oberfläche läuft weiter. Falls etwas hängt: ☰ › Seite neu laden.": "Erreur interne : {error} – l'interface continue de fonctionner. Si quelque chose bloque : ☰ › Recharger la page.",
+ "Keine Verbindung zum Pult": "Pas de connexion à la console",
+ "Neu verbinden": "Reconnecter",
+ "Seite neu laden": "Recharger la page",
+ "Stand vor {n} h": "état d'il y a {n} h",
+ "Stand vor {n} min": "état d'il y a {n} min",
+ "Stand vor {n} s": "état d'il y a {n} s",
+ "Verbindung weg – neuer Versuch in {n} s": "Connexion perdue – nouvel essai dans {n} s",
+ "Verbindung weg – verbinde neu …": "Connexion perdue – reconnexion …",
+ "Wieder verbunden – alles aktualisiert.": "Reconnecté – tout est à jour.",
+ "keine Antwort – prüfe Verbindung …": "pas de réponse – vérification de la connexion …",
+ "verbinde …": "connexion …",
+ "{n} Versuche": "{n} tentatives"
 }

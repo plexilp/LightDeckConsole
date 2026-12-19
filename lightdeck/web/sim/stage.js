@@ -31,10 +31,24 @@ export class StageView {
     this.mode = '3d';
     this.selectMode = null;   // LightDeck Console: Lampen auswählen (setSelectMode), nichts verschieben
     this.opts = { haze: 0.55, ambient: 0.12, labels: true, grid: true };
+    this.animating = false;   // LightDeck Console: Bild ändert sich auch ohne neue Werte (Strobe, Farbrad) – öfter zeichnen
+    this.dirty = true;        // neu zeichnen nötig (Größe, Kontext wieder da)
+    this.lost = false;
     this.resize();
     new ResizeObserver(() => this.resize()).observe(canvas.parentElement);
+    // LightDeck Console: bei Speichermangel (Handy) kann der Browser den Zeichenkontext wegnehmen – nicht abstürzen,
+    // pausieren und nach der Rückgabe neu einrichten
+    canvas.addEventListener('contextlost', (e) => { e.preventDefault?.(); this.lost = true; });
+    canvas.addEventListener('contextrestored', () => { this.lost = false; this.resize(); });
     this.bindPointer();
   }
+  /** LightDeck Console: höchste Pixeldichte – Handys/Tablets (Finger) zeichnen mit höchstens 1,5, sonst 2 (spart Speicher und Akku) */
+  static maxDpr() {
+    const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
+    return coarse ? 1.5 : 2;
+  }
+  get mode() { return this._mode; }
+  set mode(m) { if (m !== this._mode) { this._mode = m; this.dirty = true; } }   // LightDeck Console: sofort neu zeichnen
   get venue() {
     if (this.app.show.venue) return this.app.show.venue;
     return (this._defVenue ||= normalizeVenue(null));
@@ -43,7 +57,8 @@ export class StageView {
     // LightDeck Console: Größe in den eigenen CSS-Pixeln des Behälters (offsetWidth) – steckt das Raumbild in einer verkleinerten
     // Seite (CSS zoom), ist die Bildschirmgröße kleiner; die Auflösung richtet sich nach der Bildschirmgröße (scharf, nicht doppelt klein)
     const p = this.canvas.parentElement, r = p.getBoundingClientRect();
-    const dpr = window.devicePixelRatio || 1;
+    const dpr = Math.min(window.devicePixelRatio || 1, StageView.maxDpr());
+    this.dirty = true;
     this.W = Math.max(200, p.offsetWidth || r.width); this.H = Math.max(150, p.offsetHeight || r.height);
     const z = this.W ? Math.max(0.1, Math.min(1, r.width / this.W)) : 1;   // Verkleinerung der Seite
     this.canvas.width = Math.round(this.W * dpr * z); this.canvas.height = Math.round(this.H * dpr * z);
@@ -162,11 +177,18 @@ export class StageView {
   // ------------------------------------------------------------ Zeichnen
   draw(t) {
     const { ctx, W, H } = this;
+    if (this.lost || (ctx.isContextLost && ctx.isContextLost())) return new Map();
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#050608'; ctx.fillRect(0, 0, W, H);
     const fixtures = this.app.show.fixtures;
     const states = new Map();
     for (const f of fixtures) states.set(f.id, evaluate(f, this.app.store.get(f.universe), t));
+    // LightDeck Console: ändert sich das Bild ohne neue Werte (Strobe, Farbrad-Rotation), muss flüssig gezeichnet werden
+    let sig = 0;
+    for (const s of states.values()) for (const h of s.heads) sig += h.intensity * 7 + h.rgb[0] * 3 + h.rgb[1] * 5 + h.rgb[2];
+    const upd = this.app.store.lastUpdate;
+    if (upd === this._lastUpd) this.animating = Math.abs(sig - (this._lastSig ?? sig)) > 1e-6;
+    this._lastUpd = upd; this._lastSig = sig;
     this.hits = [];
     if (this.mode === 'plan') { this.drawPlan(fixtures, states); return states; }
     this.setupCamera();

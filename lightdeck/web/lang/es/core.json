@@ -669,5 +669,20 @@
  "＋ Gerät hinzufügen": "＋ Añadir dispositivo",
  "＋ Kanal": "＋ Canal",
  "＋ Neue Gruppe": "＋ Grupo nuevo",
- "＋ Universe": "＋ Universe"
+ "＋ Universe": "＋ Universe",
+ "Anmeldung abgelaufen – bitte neu anmelden.": "La sesión ha caducado: vuelve a iniciar sesión.",
+ "Bedienen ist gesperrt, bis die Verbindung wieder steht. Angezeigt wird der zuletzt bekannte Stand – das Licht kann inzwischen anders sein.": "El control está bloqueado hasta que vuelva la conexión. Se muestra el último estado conocido; la luz puede haber cambiado.",
+ "Interner Fehler: {error} – die Oberfläche läuft weiter. Falls etwas hängt: ☰ › Seite neu laden.": "Error interno: {error}; la interfaz sigue funcionando. Si algo se bloquea: ☰ › Recargar página.",
+ "Keine Verbindung zum Pult": "Sin conexión con la consola",
+ "Neu verbinden": "Reconectar",
+ "Seite neu laden": "Recargar página",
+ "Stand vor {n} h": "estado de hace {n} h",
+ "Stand vor {n} min": "estado de hace {n} min",
+ "Stand vor {n} s": "estado de hace {n} s",
+ "Verbindung weg – neuer Versuch in {n} s": "Conexión perdida: nuevo intento en {n} s",
+ "Verbindung weg – verbinde neu …": "Conexión perdida: reconectando …",
+ "Wieder verbunden – alles aktualisiert.": "Conectado de nuevo: todo actualizado.",
+ "keine Antwort – prüfe Verbindung …": "sin respuesta: comprobando la conexión …",
+ "verbinde …": "conectando …",
+ "{n} Versuche": "{n} intentos"
 }
