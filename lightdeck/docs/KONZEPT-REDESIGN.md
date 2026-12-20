@@ -105,3 +105,14 @@ Jede Stufe: Screenshots Handy/Tablet/PC **vorher/nachher** für den User, Tests,
   Versionsliste nach Uhrzeit sortiert, beide Arten wiederherstellbar – so kommt man immer zu seinem letzten eigenen Stand zurück.
 - **Status:** Farbe (grün/gelb/rot/blau) + Details beim Antippen; Ping-Zahl nur, wenn in den Einstellungen eingeschaltet.
 - **Reihenfolge:** R1 → R2 → R3 → R4 → R5; nach jeder Stufe Vorher/Nachher-Bilder (im Branch unter `lightdeck/docs/redesign/`).
+
+## Nachträge des Users (2026-12-20)
+- **R2 – Zugang überarbeiten und in die Einstellungen:** „Zugang & PINs“ wird ein Reiter im ⚙-Dialog: Übersicht der Rollen
+  (Gast · Bediener · Techniker · Admin) mit „darf …“ und gültigem PIN/Passwort, PINs setzen/ändern/entfernen mit Erklärung,
+  „ohne Anmeldung erlaubt“ klar schaltbar, angemeldete Geräte (Rolle, seit wann, abmelden), KI-Assistent (MCP) mit Protokoll,
+  Admin-Protokoll.
+- **R4 – Vorschau folgt der Basis:** Läuft im Lied-Editor eine Vorschau (Basis oder Teil) und man ändert die Basis-Szene,
+  wechselt das Licht sofort: alte Szene aus, neue an (keine Überlappung); ein Teil wird mit der neuen Basis neu berechnet und
+  direkt wieder gezeigt.
+- **Vorschau auf dem Server:** jede Stufe wird auf `feature/redesign` gepusht; CI baut das Image `redesign` und setzt den Branch
+  `server-redesign` (Portainer-Stack mit `LIGHTDECK_IMAGE_TAG=redesign`, Reference `refs/heads/server-redesign`).
