@@ -95,6 +95,16 @@ Raum), Absprung-Chips (`js/jumpchip.js`: Lied → Basis/Teil-Szene/Effekte/Lied-
 Szene „Benutzt von“, Gruppe → Szenen), Rückweg-Chip mit Stapel, Suche/Befehlspalette Strg+K bzw. 🧰 › 🔍 (`js/orient.js`);
 Bilder in `lightdeck/docs/redesign/r3/README.md`. Nebenbei geprüft: „Ablauf sprang 20 Schritte“ (gedrosselter Testlauf) war ein Klick
 des Test-Browsers auf die Zeile unter dem klebenden „Weiter“, kein Fehler im Pult (Belastungstest `dev/stress-cuego.sh`).
+R4 umgesetzt (2026-12-20): Lied-Editor mit „▶ Basis anspielen“, „▶ Teil „…“ anspielen“ und ■ Stopp oben (dieselbe eine Vorschau wie
+▶ Probieren im Teil); **Vorschau folgt der Basis** – andere Szene, Kopie oder geänderte Werte schalten sofort sauber um (alte Funktion
+ohne Ausblenden aus, neue an; Teil neu berechnet und neu gestartet). „Szene im Lied“ (`js/songbase.js`): Basis als kompakte Karte je
+Gruppe (Farbe mit W/A/UV, Helligkeit, „Ausnahmen je Lampe“ mit Kanälen) – gleiche Bausteine wie der Szenen-Editor, dafür aus
+`scenes.js` nach `js/scenegroups.js` herausgelöst; „von N Liedern benutzt“, geteilte Basis gesperrt mit „ändert auch: …“ und
+„⧉ Kopie für dieses Lied“ („<Lied> – Basis“ im Ordner des Lieds, zugeordnet, Teile neu berechnet, ↶ Rückgängig) bzw. „Trotzdem hier
+ändern“. Großer Szenen-Editor als **Schublade** (`js/drawer.js`, allgemein: hängt ein vorhandenes Editor-Element hinein und zurück –
+für R5 wiederverwendbar; Tablet/PC rechts ~60 %, Handy von unten), „✓ Fertig“ zurück ins Lied beim selben Teil. Lied-Editor nach der
+Leitidee: Wichtiges sichtbar, „Mehr“ (Energie je Gruppe, Kanäle, Effekte, Teil-Notiz; Notizen & Besetzung) je Gerät gemerkt
+(`js/morefold.js`), Duplizieren/Exportieren/Neu berechnen/Löschen im „⋯“; Bilder in `lightdeck/docs/redesign/r4/README.md`.
 R1 Farb-System + Knopf-Stufen + Kopfzeile aufräumen + Status-Punkt (sichtbarste Wirkung, wenig Risiko)
 R2 Einstellungs-Dialog + Autosave „bei jeder Änderung“
 R3 Orientierung: Einrichten-Startseite, Brotkrumen, Absprünge + Rückweg

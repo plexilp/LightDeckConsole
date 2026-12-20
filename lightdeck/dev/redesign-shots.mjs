@@ -15,6 +15,7 @@ const PREFIX = process.argv[3] || 'vorher';
 const EXTRA = process.argv.includes('--extra');   // zusätzlich: Werkzeug-Menü, Bearbeiten-Modus
 const R2 = process.argv.includes('--r2');         // Stufe R2: Menü, Einstellungen (alle Reiter), Zugang, Projekte/Versionen, Speicher-Anzeige
 const R3 = process.argv.includes('--r3');         // Stufe R3: Einrichten-Start, Suche, Brotkrumen, Absprung Lied → Basis mit Rückweg, Befehlspalette
+const R4 = process.argv.includes('--r4');         // Stufe R4: Lied-Editor oben (Anspielen), Basis-Karte, geteilte Basis, Szenen-Editor als Schublade
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.LDC || 'http://127.0.0.1:9999';
 const browser = await puppeteer.launch({ executablePath: process.env.LDC_CHROME || fileURLToPath(new URL('./chromium-reap.sh', import.meta.url)), headless: true,
@@ -40,7 +41,8 @@ try {
     await page.evaluate((pw) => window.ldc.api.login({ user: 'admin', password: pw }).catch(() => {}), process.env.LDC_ADMIN_PASSWORD || 'ldc-test-admin');
     await page.waitForFunction(() => window.ldc.api.role === 'admin', { timeout: 8000 }).catch(() => {});
     if (!prepared) {
-      if (R3) await page.evaluate(() => { window.ldcShotsR3 = true; });
+      if (R3 || R4) await page.evaluate(() => { window.ldcShotsR3 = true; });
+      if (R4) await page.evaluate(() => { window.ldcShotsR4 = true; });
       await page.evaluate(async () => {
         if ((await window.ldc.api.call('fixture.list')).length) return;
         const { ourChurchShow } = await import('./sim/demos.js'); const { createLayout } = await import('./sim/layouts.js'); const { importSimulatorShow } = await import('./js/simimport.js');
@@ -67,6 +69,10 @@ try {
             order: steps.length > 2 ? ['v', 'c', 'v', 'c'] : ['v', 'c'] });
         }
         if (window.ldcShotsR3) for (const x of value) for (const p of x.parts) p.scene = null;   /* R3: Teil-Szenen rechnet der Lied-Editor aus der Basis */
+        if (window.ldcShotsR4) {   /* R4: „Laudato si“ teilt sich die Basis mit „Großer Gott“; Refrain etwas heller */
+          value[1].base = value[0].base;
+          for (const x of value) x.parts[1].changes = { energy: 2 };
+        }
         await api.call('project.extra.set', { key: 'songs', value });
         await api.call('chaser.create', { name: 'Gottesdienst 4. Advent', steps: [
           { function: s(0), hold: null, note: 'Einzug' }, { function: s(1), hold: null, note: 'Begrüßung' }, { function: s(2), hold: null, note: 'Lesung' },
@@ -144,6 +150,38 @@ try {
         await shot('suche-palette');
         await page.keyboard.press('Escape'); await sleep(300);
       }
+      await area('play');
+      await page.close();
+      continue;
+    }
+    if (R4) {
+      if (phase === 2) { await page.close(); continue; }
+      const top = () => page.evaluate(() => document.querySelector('#areaSetup').scrollTo(0, 0));
+      const into = (sel) => page.evaluate((x) => { const e = document.querySelector(x); if (!e) return false; const a = document.querySelector('#areaSetup'); a.scrollTop += e.getBoundingClientRect().top - a.getBoundingClientRect().top - 60; return true; }, sel);
+      await sub('songs');
+      // Lied mit eigener Basis, Teil „Refrain“, Basis angespielt (vorher: Teil probiert)
+      await page.evaluate(() => document.querySelector('#setupSongs [data-song="k3"]')?.click()); await sleep(1500);
+      await page.evaluate(() => document.querySelector('#setupSongs [data-tile="c"]')?.click()); await sleep(800);
+      await page.evaluate(() => (document.querySelector('#setupSongs [data-playbase]') || document.querySelector('#setupSongs [data-ptry]'))?.click()); await sleep(1200);
+      await top();
+      await shot('lied-oben');
+      // Basis im Lied (Karte) – vorher: nur die Auswahl
+      await page.evaluate(() => document.querySelector('#setupSongs [data-basecard] .sgbcex')?.setAttribute('open', ''));
+      await sleep(600);
+      await into('#setupSongs .sgbase, #setupSongs [data-base]');
+      await shot('lied-basis');
+      await page.evaluate(() => (document.querySelector('#setupSongs [data-pvoff]') || document.querySelector('#setupSongs [data-pvstop]'))?.click()); await sleep(600);
+      // geteilte Basis: „Großer Gott“ und „Laudato si“
+      await page.evaluate(() => document.querySelector('#setupSongs [data-song="k1"]')?.click()); await sleep(1800);
+      await into('#setupSongs .sgbase, #setupSongs [data-base]');
+      await shot('lied-geteilt');
+      // großer Szenen-Editor: nachher als Schublade über dem Lied, vorher Absprung auf die Seite Szenen
+      await page.evaluate(() => (document.querySelector('#setupSongs [data-basedrawer]') || document.querySelector('#setupSongs [data-basechip] .jchip'))?.click());
+      await sleep(2200);
+      await top();
+      await shot('schublade');
+      await page.evaluate(() => document.querySelector('.drawer [data-drawerdone]')?.click()); await sleep(800);
+      await page.evaluate(() => window.ldc.api.call('function.stopAll').catch(() => {}));
       await area('play');
       await page.close();
       continue;
