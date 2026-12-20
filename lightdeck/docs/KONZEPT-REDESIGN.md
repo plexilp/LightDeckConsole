@@ -89,6 +89,12 @@ R2 umgesetzt (2026-12-20): ⚙ Einstellungen (`js/settings.js`, Reiter Gerät ·
 Deep-Link `#einstellungen/<reiter>`), ☰ gekürzt; Zugang überarbeitet (Rollen-Übersicht, angemeldete Geräte, `js/access.js`);
 Autospeichern „bei jeder Änderung“ als Standard mit Versionen „Autosave“/„von Hand“ (`server/ldcapi_autosave.cpp`), Anzeige oben
 (`js/savestate.js`); verbundene Geräte und Sitzungen (`server/ldcapi_sessions.cpp`); Bilder in `lightdeck/docs/redesign/r2/README.md`.
+R3 umgesetzt (2026-12-20): Einrichten-Startseite „⌂ Übersicht“ (ohne gemerkten Unterbereich, Kacheln je Gruppe in Bereichsfarbe mit
+Zahl, Kurztext und Warnungen, Suche „Was möchtest du einrichten?“ für Kacheln und Einträge), Brotkrumen-Zeile mit ← (nur Einrichten und
+Raum), Absprung-Chips (`js/jumpchip.js`: Lied → Basis/Teil-Szene/Effekte/Lied-Ablauf, Ablauf-Schritt ↗, Layout-Element → Funktion,
+Szene „Benutzt von“, Gruppe → Szenen), Rückweg-Chip mit Stapel, Suche/Befehlspalette Strg+K bzw. 🧰 › 🔍 (`js/orient.js`);
+Bilder in `lightdeck/docs/redesign/r3/README.md`. Nebenbei geprüft: „Ablauf sprang 20 Schritte“ (gedrosselter Testlauf) war ein Klick
+des Test-Browsers auf die Zeile unter dem klebenden „Weiter“, kein Fehler im Pult (Belastungstest `dev/stress-cuego.sh`).
 R1 Farb-System + Knopf-Stufen + Kopfzeile aufräumen + Status-Punkt (sichtbarste Wirkung, wenig Risiko)
 R2 Einstellungs-Dialog + Autosave „bei jeder Änderung“
 R3 Orientierung: Einrichten-Startseite, Brotkrumen, Absprünge + Rückweg
