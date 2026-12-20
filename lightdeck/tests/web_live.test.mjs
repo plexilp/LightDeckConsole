@@ -451,10 +451,19 @@ await step('Ablauf: lange Liste scrollen – „Zurück / Weiter / Stopp“ blei
     return { scrolled: a.scrollTop, goTop: g.top, areaTop: a.getBoundingClientRect().top, bottom: g.bottom, h: innerHeight }; });
   assert.ok(r.scrolled > 100, 'Liste lang genug zum Scrollen: ' + JSON.stringify(r));
   assert.ok(r.goTop >= r.areaTop - 2 && r.bottom <= r.h, '„Weiter“ bleibt sichtbar: ' + JSON.stringify(r));
-  await page.click('#cueGo');   // und lässt sich drücken
-  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 0), { timeout: T(5000), polling: 200 }, id);
-  await page.evaluate((i) => Promise.all([window.ldc.api.call('cue.stop', { id: i })]).then(() => window.ldc.api.call('function.delete', { id: i })), id);
-  await page.$eval('#areaCue', (a) => { a.scrollTop = 0; });
+  try {
+    // und lässt sich drücken: an seiner Stelle liegt „Weiter“ obenauf (nicht die Zeile darunter). Ausgelöst wird per DOM-Klick –
+    // ein Mausklick von Puppeteer auf ein klebendes Element in einem gescrollten Bereich traf bei gedrosselter CPU (4×) einmal die
+    // Zeile 20 darunter (Server-Protokoll: „Starting from step 19“ = cue.goto), weil Lage-Berechnung und Klick auseinanderliefen
+    const top = await page.evaluate(() => { const g = document.querySelector('#cueGo').getBoundingClientRect(); return document.elementFromPoint(g.x + g.width / 2, g.y + g.height / 2)?.id; });
+    assert.strictEqual(top, 'cueGo', '„Weiter“ liegt über der Liste');
+    await clickNow('#cueGo');
+    await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.running && c.step === 0), { timeout: T(5000), polling: 200 }, id);
+  } finally {
+    // aufräumen auch bei einem Fehler – sonst stört der weiterlaufende Ablauf die folgenden Schritte (Ausgabe, Auswahl)
+    await page.evaluate((i) => window.ldc.api.call('cue.stop', { id: i }).then(() => window.ldc.api.call('function.delete', { id: i })), id).catch(() => {});
+    await page.$eval('#areaCue', (a) => { a.scrollTop = 0; }).catch(() => {});
+  }
   await page.click('#areas button[data-area="play"]');
 });
 
