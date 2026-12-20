@@ -78,10 +78,12 @@ export function mountSettings(ctx) {
     const next = list[(i + (e.key === 'ArrowRight' ? 1 : list.length - 1)) % list.length];
     showTab(next); tabBtn(next)?.focus(); e.preventDefault();
   });
-  dlg.addEventListener('close', () => {
-    restoreProjOpts();
-    if (HASH.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search);
-  });
+  const clearHash = () => { if (HASH.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search); };
+  dlg.addEventListener('close', () => { restoreProjOpts(); clearHash(); });
+  /* „Fertig“ (Formular method=dialog) und Escape: Adresse sofort zurücksetzen – das close-Ereignis kommt erst später (eigene Aufgabe),
+     auf einem langsamen Gerät stand die Adresse sonst noch kurz auf dem Reiter (und ein Neuladen in dem Moment öffnete ihn wieder) */
+  dlg.addEventListener('submit', clearHash);
+  dlg.addEventListener('cancel', clearHash);
   // Menü-Aktionen im Dialog (Projekte, QR-Code, Update, Protokoll, Passwort …) – die Fenster öffnen sich über den Einstellungen
   dlg.addEventListener('click', (e) => {
     const m = e.target.closest('[data-m]')?.dataset.m;

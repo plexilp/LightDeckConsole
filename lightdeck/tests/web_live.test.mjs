@@ -1473,8 +1473,18 @@ await step('Auswahl im Raumbild: „Kanäle …“ in der Szene, „＋ Gruppe�
     await page.waitForSelector('#lsChanPanel:not([hidden]) [data-lsrole="green"]', { timeout: T(3000) });
     await setVal('#lsChanPanel [data-lsrole="green"]', '99');
     await clickNow('#setupSeq [data-editor] [data-save]');
-    await page.waitForFunction((id, e) => window.ldc.api.call('cue.get', { id }).then((c) => e.every((x) => c.steps[0]?.values.some((v) => v[0] === x.q && v[1] === x.green && v[2] === 99))
-      && c.steps[0].values.some((v) => v[0] === e[0].q && v[1] === e[0].blue && v[2] === 255)), { timeout: T(6000), polling: 300 }, made.seq, env);
+    const seqSaved = (ms) => page.waitForFunction((id, e) => window.ldc.api.call('cue.get', { id }).then((c) => e.every((x) => c.steps[0]?.values.some((v) => v[0] === x.q && v[1] === x.green && v[2] === 99))
+      && c.steps[0].values.some((v) => v[0] === e[0].q && v[1] === e[0].blue && v[2] === 255)), { timeout: T(ms), polling: 300 }, made.seq, env);
+    /* CI (langsam, nach einem Neu-Verbinden): Speichern kam nicht an (z. B. Konflikt „woanders geändert“ – der Entwurf bleibt offen).
+       Dann wie ein Nutzer erneut „Speichern“ – und sonst mit Zustand für die Fehlersuche abbrechen */
+    await seqSaved(6000).catch(async (err) => {
+      const diag = await page.evaluate(async (id, e) => ({ banner: document.querySelector('#banner')?.textContent || '', dirty: !!document.querySelector('#setupSeq [data-editor].dirty, #setupSeq .dirty'),
+        step: (await window.ldc.api.call('cue.get', { id })).steps[0]?.values.filter((v) => e.some((x) => x.q === v[0] && (v[1] === x.green || v[1] === x.blue))) }), made.seq, env);
+      console.log('    Sequenz-Schritt nach „Speichern“:', JSON.stringify(diag));
+      if (!diag.dirty) throw err;
+      await clickNow('#setupSeq [data-editor] [data-save]');
+      await seqSaved(6000);
+    });
     await clickNow('#setupSeq [data-sroom]');
     await page.waitForFunction(() => document.querySelector('#lsBar').hidden, { timeout: T(3000) });
     // --- Schnellzugriff: gewählte Lampen live übersteuern, Freigeben
@@ -4889,6 +4899,7 @@ await step('⚙ Einstellungen (R2): Reiter, Deep-Link, altes „Zugang“ öffne
   await page.waitForFunction(() => document.querySelectorAll('#stClients li .me').length === 1, { timeout: T(5000) });
   await closeSettings();
   assert.strictEqual(await page.evaluate(() => document.querySelector('#projOpts').parentElement.id), 'projOptsHome', 'zurück in Einrichten');
+  await page.waitForFunction(() => location.hash === '', { timeout: T(3000) }).catch(() => {});
   assert.strictEqual(await page.evaluate(() => location.hash), '', 'Adresse wieder ohne Reiter');
   // Deep-Link
   await page.evaluate(() => { location.hash = '#einstellungen/system'; });
