@@ -276,3 +276,5 @@ html.bigfont body { zoom: 1.15; height: calc(100% / 1.15); }
 dialog.settings .sthead .grow { flex: 1; }
 dialog.settings summary { display: flex; align-items: center; min-height: 40px; }
 dialog.settings .row input:not([type="checkbox"]), dialog.settings select { min-height: 40px; }
+dialog .projopts label.colormixrow { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 14px; min-height: 40px; margin: 0; }
+dialog .projopts .gmrow { flex-wrap: wrap; }
