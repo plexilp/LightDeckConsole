@@ -1,0 +1,105 @@
+# Konzept: Redesign – aufgeräumt, sinnvoll bunt, für Einsteiger und Profis
+
+Stand 2026-12-20, Branch `feature/redesign` (develop bleibt, wie er ist; Merge nach develop erst auf Ansage).
+Auftrag des Users (sinngemäß): Es ist inzwischen überladen. Kein getrennter „Einsteiger-Modus“, der Funktionen wegnimmt –
+stattdessen: klare Wörter, klare Absprünge, sinnvolle Farben, Vorschau überall gleich, Einstellungen gebündelt,
+Verbindungs-/Lade-Zustand sichtbar. Theme bleibt Schwarz/Orange, darf aber **sinnvoll bunt** werden.
+
+---
+
+## Leitidee: ein Gerüst, drei Tiefen (statt Modi)
+Jede Seite hat dieselbe Gliederung:
+1. **Das Wichtigste** (sofort sichtbar, große Knöpfe, 1–3 Hauptaktionen) – reicht Einsteigern.
+2. **Mehr** (aufklappbar „Mehr Optionen“, merkt sich je Gerät, ob offen) – für Fortgeschrittene.
+3. **Profi** (selten Gebrauchtes hinter „⋯“-Menü je Element) – nichts geht verloren, es liegt nur nicht im Weg.
+Kein Schalter „Einfach/Experte“ nötig; wer viel braucht, klappt einmal auf, und es bleibt offen.
+
+## 1. Farben mit Bedeutung (Farb-System)
+Grundton bleibt Schwarz + Orange (Marke, Hauptaktion). Dazu je **Bereich eine Akzentfarbe**, gleich überall
+(Navigation, Überschriften, Chips, Kacheln, Absprung-Links):
+| Bereich | Farbe | Beispiel |
+|---|---|---|
+| Szenen / Farben | Orange (Marke) | Szenen-Editor, Paletten |
+| Lieder | Violett | Lieder, Lied-Ansicht, 🎵-Chips |
+| Abläufe / Gottesdienst / Planer | Blau | Ablauf-Liste, Planer |
+| Effekte / Muster / Bewegung | Türkis | RGB-Muster, EFX |
+| Shows / Zeitleiste | Pink/Magenta | Show-Editor, Show-Ansicht |
+| Raum / Geräte | Grün | Raum, Geräte, Gruppen |
+| System / Einstellungen | Grau | Einstellungen, Updates |
+| Gefahr / Live-Eingriff | Rot | Blackout, Löschen, Notfall |
+**Knopf-Stufen** (überall gleich): *Haupt* (gefüllt, Bereichsfarbe/Orange) · *Neben* (Rahmen) · *leise* (nur Text/Icon) ·
+*gefährlich* (rot) · *Umschalter* (Pille mit an/aus). Höchstens **ein** Hauptknopf je Bereich sichtbar.
+**Bearbeiten-Modus** im Bedienen: großer, farbiger Umschalter „✎ Bearbeiten“ (immer an derselben Stelle);
+im Bearbeiten-Modus farbiger Rahmen um die ganze Fläche + Leiste „Bearbeiten – fertig ✓“, damit man nie vergisst, wo man ist.
+
+## 2. Orientierung und Absprünge
+- **Brotkrumen-Zeile** (nur Einrichten/Raum, schmal, eine Zeile): „Einrichten › Lieder › Großer Gott › Refrain“ –
+  jedes Glied antippbar; links „←“ zurück (zusätzlich zur Browser-Zurück-Taste). Im Bedienen/Layout **keine** Zeile.
+- **Absprung-Chips** an jedem verknüpften Ding: „Szene ‚Warm‘ ↗“ öffnet den passenden Editor.
+- **Rückweg-Chip**: nach einem Absprung oben „← zurück zu ‚Großer Gott › Refrain‘“ (Kontext-Stapel), auch nach mehreren Sprüngen.
+- **Einrichten-Startseite** (statt nur Liste/Dropdown): Kacheln in Bereichsfarben, gruppiert (Aufbau · Licht · Gottesdienst ·
+  Übersicht), je Kachel Zahl + Kurzbeschreibung („Lieder – 27, 11 ohne Licht ⚠“). Handy: Kacheln statt Dropdown,
+  oben Suche „Was möchtest du einrichten?“. PC/Tablet quer: Navigation links bleibt, Startseite als Übersicht.
+- **Globale Suche/Befehlspalette** (Profi, Strg+K / 🔍): Szenen, Lieder, Abläufe, Einstellungen direkt anspringen.
+
+## 3. Lieder: Szene direkt im Lied gestalten
+- **Anspielen einheitlich oben**: Kopf des Lied-Editors: „▶ Basis anspielen“ und „▶ Teil ‚Refrain‘ anspielen“ (gewählter Teil),
+  plus Vorschau-Leiste (gibt es schon); unten im Teil bleibt ▶ zusätzlich.
+- **Basis direkt hier bearbeiten** („Szene im Lied“): Gruppen-Farben/Helligkeit der Basis als kompakte Karte im Lied-Editor
+  (gleiche Bausteine wie der Szenen-Editor, eingebettet) – kein Seitenwechsel nötig.
+- **„⧉ Kopie für dieses Lied“**: wenn die Basis-Szene von mehreren Liedern benutzt wird: mit einem Tipp eine Kopie
+  „<Lied> – Basis“ anlegen, zuordnen und direkt bearbeiten (statt: springen, duplizieren, ändern, zurück, austauschen).
+- **Großer Editor als Schublade**: „Im Szenen-Editor öffnen“ öffnet ihn als **Overlay/Seitenleiste** über dem Lied
+  (Tablet/PC rechts, Handy von unten); „Fertig“ schließt und man ist wieder im Lied.
+- Hinweis-Chips: „von 3 Liedern benutzt“, „Lied hat kein Licht ⚠“.
+
+## 4. Einstellungen bündeln (⚙-Dialog mit Reitern)
+☰ › **⚙ Einstellungen** (Menü wird kürzer). Reiter:
+- **Dieses Gerät**: Sprache, Notizen anzeigen, Raumbild-Qualität, Ton/Vibration bei Tippen, Statusanzeige (Ping zeigen),
+  Bildschirm wach halten, Schriftgröße.
+- **Projekt**: Automatisch speichern, „Alles aus“-Ausblendzeit, Weiß/Amber mischen, Start-Funktion, Notfall-Looks.
+- **Verbindung & Geräte**: QR-Code/Link für Tablets, verbundene Geräte, (Profi) Verbindungsprüfung-Zeiten.
+- **Zugang**: PINs, Rollen, KI-Assistent (MCP).
+- **System** (Admin): Updates, Sicherungen, Neustart, Protokoll.
+Hilfe, Projekte und Schnellzugriff bleiben im Menü.
+
+## 5. Automatisch speichern bei Änderungen
+- Neuer Modus „**bei jeder Änderung**“ (zusätzlich zu „alle N Minuten“): wenige Sekunden nach der letzten Änderung wird
+  gespeichert (gebündelt, nicht bei jedem Regler-Ruck), vorige Fassung bleibt als Version.
+- Anzeige oben: „✓ gespeichert“ / „● ungespeichert“ / „⟳ speichert …“ (statt nur „ungespeichert – speichern“).
+- Nur für benannte Projekte; unbenannt → einmal nach Namen fragen.
+
+## 6. Status oben: Verbindung, Laden, Reaktion
+- Punkt neben „LightDeck“: **grün** gut · **gelb** langsam/holprig (Antwortzeit hoch, Aussetzer, App hängt kurz) ·
+  **rot** getrennt · **blau pulsierend** lädt/speichert. Antippen → kleines Feld: Ping (ms), letzte Aussetzer, verbunden seit,
+  Gerätezahl, „Neu verbinden“.
+- Optional (Einstellung „Ping anzeigen“): Zahl „42 ms“ neben dem Punkt.
+- **Hänger-Erkennung**: misst, ob die App selbst stockt (Event-Loop-Verzögerung); dann gelb + Hinweis.
+
+## 7. Aufräumen der Knopf-Leisten
+- Kopfzeile: links Bereiche, rechts nur **Status · ✎ Bearbeiten · ☰**; Sprechen, Gruppen, Stimmung speichern, Bühne, Vollbild,
+  Neuladen wandern in ein Werkzeug-Menü bzw. in die Bereiche, wo sie gebraucht werden (Frage 3).
+- Lange Knopfreihen (z. B. Ablauf-Kopf: Notizen, Neuer Ablauf, Sequenz, Bearbeiten, Duplizieren, Im Planer) → **Hauptaktion +
+  „⋯ Mehr“**; seltene Aktionen ins Menü.
+
+## Stufen (Vorschlag)
+R1 Farb-System + Knopf-Stufen + Kopfzeile aufräumen + Status-Punkt (sichtbarste Wirkung, wenig Risiko)
+R2 Einstellungs-Dialog + Autosave „bei jeder Änderung“
+R3 Orientierung: Einrichten-Startseite, Brotkrumen, Absprünge + Rückweg
+R4 Lieder: Anspielen oben, Basis im Lied bearbeiten, Kopie für dieses Lied, Editor als Schublade
+R5 Durchgang alle Seiten: „Das Wichtigste / Mehr / ⋯“, leere Zustände mit Anleitung, ⓘ-Hinweise
+Jede Stufe: Screenshots Handy/Tablet/PC **vorher/nachher** für den User, Tests, alle Sprachen.
+
+## Entscheidungen des Users (2026-12-20)
+- **Farben:** ja, Akzentfarbe je Bereich wie in der Tabelle (Schwarz/Orange bleibt Grundton).
+- **Navigation Einrichten:** **beides** – Startseite mit farbigen Kacheln + Suche **und** das Auswahlfeld oben zum schnellen
+  Springen; dazu die Brotkrumen-Zeile mit ←.
+- **Lieder:** alles vier – Basis direkt im Lied bearbeiten, „⧉ Kopie für dieses Lied“, großer Editor als Schublade,
+  Anspielen immer oben (unten zusätzlich).
+- **Kopfzeile:** nur das Nötigste (Bereiche, Status, großer farbiger „✎ Bearbeiten“, ☰); Rest ins Werkzeug-Menü bzw. dorthin,
+  wo es gebraucht wird.
+- **Autosave:** standardmäßig **an**, wenige Sekunden nach der letzten Änderung. Diese Stände sind **Versionen mit Kennzeichen
+  „Autosave“**; ein Speichern von Hand (Projekte › Speichern) ist ein **eigener Stand ohne dieses Kennzeichen**. In der
+  Versionsliste nach Uhrzeit sortiert, beide Arten wiederherstellbar – so kommt man immer zu seinem letzten eigenen Stand zurück.
+- **Status:** Farbe (grün/gelb/rot/blau) + Details beim Antippen; Ping-Zahl nur, wenn in den Einstellungen eingeschaltet.
+- **Reihenfolge:** R1 → R2 → R3 → R4 → R5; nach jeder Stufe Vorher/Nachher-Bilder (im Branch unter `lightdeck/docs/redesign/`).
