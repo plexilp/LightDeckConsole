@@ -182,6 +182,30 @@ Si el equipo también lleva el sonido, necesita algo que leer para cada canción
 - **Buscar y saltar (Ctrl+K** o 🧰 › 🔍 Buscar): encontrar escenas, canciones, secuencias, shows, grupos, aparatos, pestañas de ajustes y
   temas de ayuda; ↑ ↓ elegir, Intro salta, Esc cierra.
 
+### Estructura de cada página: lo esencial, Más, ⋯
+
+Todas las páginas de Configurar (y Sala, Live, Lista de cues) siguen la misma estructura – no se ha quitado nada, lo poco usado solo
+ya no estorba:
+
+- **Lo esencial** está arriba: un **botón principal** relleno (p. ej. «＋ Escena nueva», «▶ Reproducir»), al lado como mucho uno o
+  dos botones más (p. ej. «✨ Generador …», «🎙 Por voz / texto»).
+- **ⓘ** junto al botón principal y en campos poco evidentes: al tocarlo aparece una breve explicación, «? Leer en la ayuda» abre esta
+  guía en la sección adecuada.
+- **⋯** está siempre **arriba a la derecha** – en la cabecera de la página y en la del editor: duplicar, renombrar, exportar,
+  eliminar y otras acciones poco frecuentes. Ejemplos: Escenas › ⋯ «Importar el estado actual», «Comparar …»; Listas de cues › ⋯
+  «Manejar en la lista de cues», «Abrir en el planificador»; Dispositivos › ⋯ «Lista de patch (CSV)», «Imprimir / PDF»;
+  Tipos de dispositivo › ⋯ «Subir tipo de foco», «Exportar los propios»; Planificador › ⋯ «Como plantilla», «Como texto»,
+  «Olvidar el plan»; Sala › ⋯ «Como vista inicial»; Todas las funciones: ⋯ por fila («¿Dónde se usa?», duplicar, eliminar).
+- **Más …** (desplegable, se recuerda por dispositivo) para opciones avanzadas: p. ej. fundidos y nota de una escena,
+  repetición/dirección de una lista de cues, mezcla/actúa sobre/dimmer de un patrón RGB, rejilla y ajuste de un show, «rellenar
+  desde una lista de cues» y ChurchTools en el planificador, reglas de la presentación, salida de audio en Audio y vídeo.
+- **Las páginas vacías se explican solas:** mientras no haya nada, una tarjeta muestra qué es, uno o dos botones para empezar
+  («＋ Crear la primera escena», «✨ Sugerir …», «📄 Cargar ejemplo») y el camino a la ayuda.
+- **La vista previa se llama siempre «▶ Reproducir»** (escena, patrón, movimiento, lista de cues, parte de canción).
+- **Cajón:** en un paso de una lista de cues, **✎** junto a la selección abre la escena, el patrón RGB, el movimiento o la colección
+  como cajón sobre la lista (tableta/PC a la derecha, móvil desde abajo); «✓ Listo» te devuelve. En una parte de canción, los chips de
+  efecto («Luz corrida ✎») se abren igual. **↗** sigue saltando a la página del editor.
+
 ### Dispositivos, plan DMX
 
 - **＋ Añadir dispositivo:** busca en la biblioteca y elige modo, cantidad y dirección. ¿No está en la biblioteca? «Crear foco propio» con la
@@ -416,8 +440,8 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   **Base** = el ambiente básico de la canción (elegir escena, «📷 usar la luz actual» o «＋ nueva escena»). Las **partes** (intro, estrofa,
   estribillo, puente …) se basan en ella: «como la base» o cambios – **energía** más oscuro/más claro en pasos del 10 %, **color** para un
   grupo o para los focos que tocas en la vista de la sala (🎯), **efectos** (matriz RGB, movimiento, persecución) y el tiempo de fundido.
-  El botón muestra qué cambia («−50 % · Escenario azul»), ↺ vuelve la parte a la base, ▶ Probar la reproduce como **vista previa** – solo una a la vez: una parte nueva termina la anterior. La barra superior («Vista previa en curso: canción › parte – ■ Terminar vista previa») queda visible al desplazarse y el botón de la parte se marca; salir de Canciones o Configurar termina la vista previa. Si una canción está en curso en el culto, aparece aparte debajo («En directo: …»).
-  **Reproducir arriba:** en la cabecera de la canción, «▶ Reproducir base» y «▶ Reproducir parte «Estribillo»» (la parte elegida) y ■ Stop – la misma única vista previa que ▶ Probar en la parte. Si cambias la base durante la vista previa (otra escena, una copia, valores), la luz cambia al instante y limpiamente: la escena anterior se apaga, la nueva se enciende; una parte se recalcula con la nueva base y se vuelve a mostrar enseguida.
+  El botón muestra qué cambia («−50 % · Escenario azul»), ↺ vuelve la parte a la base, ▶ Reproducir la reproduce como **vista previa** – solo una a la vez: una parte nueva termina la anterior. La barra superior («Vista previa en curso: canción › parte – ■ Terminar vista previa») queda visible al desplazarse y el botón de la parte se marca; salir de Canciones o Configurar termina la vista previa. Si una canción está en curso en el culto, aparece aparte debajo («En directo: …»).
+  **Reproducir arriba:** en la cabecera de la canción, «▶ Reproducir base» y «▶ Reproducir parte «Estribillo»» (la parte elegida) y ■ Stop – la misma única vista previa que ▶ Reproducir en la parte. Si cambias la base durante la vista previa (otra escena, una copia, valores), la luz cambia al instante y limpiamente: la escena anterior se apaga, la nueva se enciende; una parte se recalcula con la nueva base y se vuelve a mostrar enseguida.
   **Escena en la canción:** bajo la base está su tarjeta – color por grupo (con blanco/ámbar/UV en el selector de color) e intensidad, «Excepciones por foco» plegables (color, intensidad, canales). Los cambios van directamente a la escena base y las partes la siguen. Si varias canciones usan la misma base («usada por 3 canciones»), la tarjeta está bloqueada y nombra las otras canciones: **«⧉ Copia para esta canción»** crea con un toque una copia «Canción – Base» en la carpeta de la canción, la toma como base y desbloquea la tarjeta (↶ Deshacer vuelve a la base anterior y borra la copia); «Editar aquí de todos modos» cambia la escena compartida.
   **«⤢ Abrir en el editor de escenas»** abre el editor de escenas grande como cajón sobre la canción (tableta/PC a la derecha, móvil desde abajo); «✓ Listo» lo cierra y vuelves a la canción en la misma parte. Lo menos usado está en «Más» (energía por grupo, canales, efectos, nota de la parte; notas y reparto de la canción) – una vez abierto, sigue abierto en este dispositivo. Duplicar, Exportar, Recalcular y Borrar están en el «⋯» junto al título.
   **Energía para el grupo …** o **＋ Energía para la selección** solo aclara/oscurece estos focos («Escenario −30 %»). **Canales**: elegir focos en la

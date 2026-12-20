@@ -181,6 +181,30 @@ Kto robi też dźwięk, potrzebuje przy każdej pieśni i każdym kroku czegoś 
 - **Szukaj i przejdź (Ctrl+K** lub 🧰 › 🔍 Szukaj): znajdź sceny, pieśni, przebiegi, show, grupy, urządzenia, zakładki ustawień i tematy
   pomocy; ↑ ↓ wybierz, Enter przechodzi, Esc zamyka.
 
+### Układ każdej strony: najważniejsze, Więcej, ⋯
+
+Wszystkie strony w Konfiguracji (oraz Sala, Live, Lista cue) mają ten sam układ – nic nie zniknęło, rzadko używane rzeczy po prostu
+już nie przeszkadzają:
+
+- **Najważniejsze** jest na górze: jeden wypełniony **przycisk główny** (np. „＋ Nowa scena”, „▶ Odtwórz”), obok najwyżej jeden lub
+  dwa inne przyciski (np. „✨ Generator …”, „🎙 Głosem / tekstem”).
+- **ⓘ** obok przycisku głównego i przy polach, które nie są oczywiste: dotknięcie pokazuje krótkie wyjaśnienie, „? Przeczytaj
+  w pomocy” otwiera tę instrukcję w odpowiednim miejscu.
+- **⋯** jest zawsze **w prawym górnym rogu** – w nagłówku strony i w nagłówku edytora: duplikuj, zmień nazwę, eksportuj, usuń
+  i inne rzadkie działania. Przykłady: Sceny › ⋯ „Przejmij bieżący stan”, „Porównaj …”; Listy cue › ⋯ „Obsługuj w liście cue”,
+  „Otwórz w plannerze”; Urządzenia › ⋯ „Lista patch (CSV)”, „Drukuj / PDF”; Typy urządzeń › ⋯ „Prześlij typ lampy”,
+  „Eksportuj własne”; Planner › ⋯ „Jako szablon”, „Jako tekst”, „Zapomnij plan”; Sala › ⋯ „Jako widok startowy”;
+  Wszystkie funkcje: ⋯ w każdym wierszu („Gdzie użyto?”, duplikuj, usuń).
+- **Więcej …** (rozwijane, zapamiętywane na urządzeniu) dla zaawansowanych: np. rozjaśnianie/wygaszanie i notatka sceny,
+  powtarzanie/kierunek listy cue, mieszanie/działa na/ściemniacz wzoru RGB, siatka i przyciąganie pokazu, „wypełnij z listy cue”
+  i ChurchTools w plannerze, reguły prezentacji, wyjście audio w Audio i wideo.
+- **Puste strony same się tłumaczą:** dopóki nic nie ma, karta pokazuje, co to jest, jeden lub dwa przyciski na start
+  („＋ Utwórz pierwszą scenę”, „✨ Zaproponuj …”, „📄 Wczytaj przykład”) i drogę do pomocy.
+- **Podgląd wszędzie nazywa się „▶ Odtwórz”** (scena, wzór, ruch, lista cue, część pieśni).
+- **Szuflada:** w kroku listy cue **✎** obok wyboru otwiera scenę, wzór RGB, ruch lub kolekcję jako szufladę nad listą (tablet/PC po
+  prawej, telefon od dołu); „✓ Gotowe” prowadzi z powrotem. W części pieśni chipy efektów („Światło biegnące ✎”) otwierają się tak
+  samo. **↗** jak dotąd przeskakuje na stronę edytora.
+
 ### Urządzenia, plan DMX
 
 - **＋ Dodaj urządzenie:** wyszukaj w bibliotece, wybierz tryb, liczbę i adres. Nie ma w bibliotece? „Utwórz własne urządzenie” z
@@ -415,8 +439,8 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   **Baza** = podstawowy nastrój pieśni (wybierz scenę, „📷 przejmij bieżące światło” lub „＋ nowa scena”). **Części** (intro, zwrotka,
   refren, bridge …) bazują na niej: „jak baza” albo zmiany – **energia** ciemniej/jaśniej w krokach po 10 %, **kolor** dla grupy lub dla
   lamp dotkniętych w widoku sali (🎯), **efekty** (matryca RGB, ruch, światło biegnące) i czas przenikania.
-  Kafelek pokazuje, co się zmienia („−50 % · Scena niebieski”), ↺ przywraca bazę, ▶ Wypróbuj odtwarza część jako **podgląd** – zawsze tylko jeden: nowa część kończy poprzednią. Pasek u góry („Trwa podgląd: pieśń › część – ■ Zakończ podgląd”) pozostaje widoczny przy przewijaniu, a kafelek jest oznaczony; wyjście z Pieśni lub Konfiguracji kończy podgląd. Jeśli pieśń trwa w nabożeństwie, jest pokazana osobno poniżej („Na żywo: …”).
-  **Odtwarzanie u góry:** w nagłówku pieśni „▶ Odtwórz bazę” i „▶ Odtwórz część „Refren”” (wybrana część) oraz ■ Stop – ten sam jeden podgląd co ▶ Wypróbuj w części. Jeśli podczas podglądu zmienisz bazę (inna scena, kopia, wartości), światło od razu czysto się przełącza: stara scena gaśnie, nowa się zapala; część jest przeliczana z nową bazą i od razu znów pokazywana.
+  Kafelek pokazuje, co się zmienia („−50 % · Scena niebieski”), ↺ przywraca bazę, ▶ Odtwórz odtwarza część jako **podgląd** – zawsze tylko jeden: nowa część kończy poprzednią. Pasek u góry („Trwa podgląd: pieśń › część – ■ Zakończ podgląd”) pozostaje widoczny przy przewijaniu, a kafelek jest oznaczony; wyjście z Pieśni lub Konfiguracji kończy podgląd. Jeśli pieśń trwa w nabożeństwie, jest pokazana osobno poniżej („Na żywo: …”).
+  **Odtwarzanie u góry:** w nagłówku pieśni „▶ Odtwórz bazę” i „▶ Odtwórz część „Refren”” (wybrana część) oraz ■ Stop – ten sam jeden podgląd co ▶ Odtwórz w części. Jeśli podczas podglądu zmienisz bazę (inna scena, kopia, wartości), światło od razu czysto się przełącza: stara scena gaśnie, nowa się zapala; część jest przeliczana z nową bazą i od razu znów pokazywana.
   **Scena w pieśni:** pod bazą jest jej karta – kolor dla grupy (z bielą/bursztynem/UV w wyborze koloru) i jasność, „Wyjątki dla lamp” do rozwinięcia (kolor, jasność, kanały). Zmiany trafiają prosto do sceny bazowej, części idą za nią. Jeśli kilka pieśni używa tej samej bazy („używana przez 3 pieśni”), karta jest zablokowana i podaje pozostałe pieśni: **„⧉ Kopia dla tej pieśni”** jednym dotknięciem tworzy kopię „Pieśń – Baza” w folderze pieśni, ustawia ją jako bazę i odblokowuje kartę (↶ Cofnij wraca do starej bazy i usuwa kopię); „Mimo to zmień tutaj” zmienia wspólną scenę.
   **„⤢ Otwórz w edytorze scen”** otwiera duży edytor scen jako szufladę nad pieśnią (tablet/PC z prawej, telefon od dołu); „✓ Gotowe” ją zamyka i wracasz do pieśni przy tej samej części. Rzadziej używane rzeczy są pod „Więcej” (energia na grupę, kanały, efekty, notatka części; notatki i obsada pieśni) – raz rozwinięte zostaje otwarte na tym urządzeniu. Duplikuj, Eksportuj, Przelicz i Usuń są w „⋯” obok tytułu.
   **Energia dla grupy …** lub **＋ Energia dla zaznaczenia** rozjaśnia/przyciemnia tylko te lampy („Scena −30 %”). **Kanały**: wybierz lampy w widoku

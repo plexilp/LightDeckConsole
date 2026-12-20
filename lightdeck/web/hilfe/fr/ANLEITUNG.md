@@ -183,6 +183,31 @@ Si l’équipe fait aussi le son, il faut pour chaque chant et chaque étape que
 - **Rechercher et aller (Ctrl+K** ou 🧰 › 🔍 Rechercher) : trouver scènes, chants, conduites, shows, groupes, appareils, onglets de réglages
   et sujets d’aide ; ↑ ↓ choisir, Entrée y va, Échap ferme.
 
+### Structure de chaque page : l’essentiel, Plus, ⋯
+
+Toutes les pages de Configuration (ainsi que Salle, Live, Conduite) ont la même structure – rien n’a disparu, ce qui sert rarement
+n’encombre simplement plus :
+
+- **L’essentiel** est en haut : un **bouton principal** plein (p. ex. « ＋ Nouvelle scène », « ▶ Essayer »), à côté au plus un ou
+  deux autres boutons (p. ex. « ✨ Générateur … », « 🎙 À la voix / par texte »).
+- **ⓘ** à côté du bouton principal et près des champs peu évidents : le toucher affiche une courte explication, « ? Lire dans
+  l’aide » ouvre ce guide à la bonne section.
+- **⋯** est toujours **en haut à droite** – dans l’en-tête de la page et dans celui de l’éditeur : dupliquer, renommer, exporter,
+  supprimer et autres actions rares. Exemples : Scènes › ⋯ « Reprendre l’état actuel », « Comparer … » ; Conduites › ⋯
+  « Commander dans la conduite », « Ouvrir dans le planificateur » ; Appareils › ⋯ « Liste de patch (CSV) », « Imprimer / PDF » ;
+  Types d’appareils › ⋯ « Téléverser un type de projecteur », « Exporter les miens » ; Planificateur › ⋯ « Comme modèle »,
+  « En texte », « Oublier le plan » ; Salle › ⋯ « Comme vue de départ » ; Toutes les fonctions : ⋯ par ligne (« Où est-ce
+  utilisé ? », dupliquer, supprimer).
+- **Plus …** (dépliable, mémorisé par appareil) pour les options avancées : p. ex. fondus et note d’une scène, répétition/sens d’une
+  conduite, mélange/agit sur/gradateur d’un motif RGB, grille et magnétisme d’un show, « remplir depuis une conduite » et
+  ChurchTools dans le planificateur, règles de la présentation, sortie audio dans Audio & vidéo.
+- **Les pages vides s’expliquent :** tant qu’il n’y a rien, une carte indique ce que c’est, un ou deux boutons pour commencer
+  (« ＋ Créer la première scène », « ✨ Proposer … », « 📄 Charger un exemple ») et le chemin vers l’aide.
+- **L’aperçu s’appelle partout « ▶ Essayer »** (scène, motif, mouvement, conduite, partie de chant).
+- **Tiroir :** dans un pas de conduite, **✎** à côté du choix ouvre la scène, le motif RGB, le mouvement ou la collection en tiroir
+  au-dessus de la conduite (tablette/PC à droite, téléphone par le bas) ; « ✓ Terminé » ramène en arrière. Dans une partie de chant,
+  les puces d’effet (« Chenillard ✎ ») s’ouvrent de la même façon. **↗** saute comme avant vers la page de l’éditeur.
+
 ### Appareils, plan DMX
 
 - **＋ Ajouter un appareil :** chercher dans la bibliothèque, choisir mode, nombre et adresse. Absent de la bibliothèque ? « Créer un appareil personnel » avec le

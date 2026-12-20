@@ -180,6 +180,29 @@ If the team also does the sound, each song and step needs something to read – 
 - **Search and jump (Ctrl+K** or 🧰 › 🔍 Search): find scenes, songs, cue lists, shows, groups, fixtures, settings tabs and help topics;
   ↑ ↓ select, Enter jumps there, Esc closes.
 
+### Layout of every page: the essentials, More, ⋯
+
+All pages in Setup (and Room, Live, Cue list) follow the same layout – nothing was removed, rarely used things are just out of the way:
+
+- **The essentials** are at the top: one filled **main button** (e.g. “＋ New scene”, “▶ Play”), next to it at most one or two
+  more buttons (e.g. “✨ Generator …”, “🎙 By voice / text”).
+- **ⓘ** next to the main button and at fields that are not self-explanatory: tap it for a short explanation, “? Read in the help”
+  opens this guide at the matching section.
+- **⋯** is always **at the top right** – in the page header and in the editor header: duplicate, rename, export, delete and other
+  rare actions. Examples: Scenes › ⋯ “Capture current state”, “Compare …”; Cue lists › ⋯ “Operate in Cue list”, “Open in the
+  planner”; Fixtures › ⋯ “Patch list (CSV)”, “Print / PDF”; Fixture types › ⋯ “Upload fixture type”, “Export own types”;
+  Planner › ⋯ “As template”, “As text”, “Forget plan”; Room › ⋯ “As start view”; All functions: ⋯ per row (“Where used?”,
+  duplicate, delete).
+- **More …** (expandable, remembered per device) for advanced options: e.g. fade in/out and note of a scene, repeat/direction of a
+  cue list, blend/affects/dimmer of an RGB pattern, grid and snapping of a show, “fill from a cue list” and ChurchTools in the
+  planner, presentation rules, audio output in Audio & Video.
+- **Empty pages explain themselves:** as long as there is nothing yet, a card shows what it is, one or two buttons to get started
+  (“＋ Create first scene”, “✨ Suggest …”, “📄 Load example”) and the way into the help.
+- **Preview is called “▶ Play” everywhere** (scene, pattern, movement, cue list, song part).
+- **Drawer:** in a cue list step, **✎** next to the selection opens the scene, RGB pattern, movement or collection as a drawer over
+  the cue list (tablet/PC on the right, phone from the bottom); “✓ Done” takes you back. In a song part, the effect chips
+  (“Chaser ✎”) open the same way. **↗** still jumps to the editor’s page.
+
 ### Fixtures, DMX plan
 
 - **＋ Add fixture:** search the library, choose mode, quantity and address. Not in the library? “Create custom fixture type” using the
@@ -418,8 +441,8 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   **Base** = the basic mood of the song (choose a scene, “📷 use current light” or “＋ new scene”). **Parts** (intro, verse, chorus,
   bridge …) build on the base: “like base” or changes – **energy** darker/brighter in steps of 10 %, **colour** for a group or for
   fixtures you tap in the room view (🎯), **effects** (RGB matrix, movement, chaser) and the fade time.
-  The tile shows what changes (“−50 % · Stage blue”), ↺ resets the part to the base, ▶ Try plays it as a **preview** – only one runs at a time: a new part ends the previous one. The bar at the top (“Preview running: song › part – ■ End preview”) stays visible while scrolling and the tile is marked; leaving Songs or Setup ends the preview. If a song is running in the service, it is shown separately below (“Running live: …”).
-  **Play at the top:** the song header has “▶ Play base” and “▶ Play part “Chorus”” (the selected part) and ■ Stop – the same single preview as ▶ Try in the part. If you change the base while a preview runs (another scene, a copy, values), the light switches cleanly at once: the old scene goes off, the new one on; a part is recalculated with the new base and shown again right away.
+  The tile shows what changes (“−50 % · Stage blue”), ↺ resets the part to the base, ▶ Play plays it as a **preview** – only one runs at a time: a new part ends the previous one. The bar at the top (“Preview running: song › part – ■ End preview”) stays visible while scrolling and the tile is marked; leaving Songs or Setup ends the preview. If a song is running in the service, it is shown separately below (“Running live: …”).
+  **Play at the top:** the song header has “▶ Play base” and “▶ Play part “Chorus”” (the selected part) and ■ Stop – the same single preview as ▶ Play in the part. If you change the base while a preview runs (another scene, a copy, values), the light switches cleanly at once: the old scene goes off, the new one on; a part is recalculated with the new base and shown again right away.
   **Scene in the song:** below the base you find its card – colour per group (with white/amber/UV in the colour picker) and brightness, “Exceptions per fixture” collapsible (colour, brightness, channels). Changes go straight into the base scene and the parts follow. If several songs use the same base (“used by 3 songs”), the card is locked and names the other songs: **“⧉ Copy for this song”** creates a copy “Song – Base” in the song’s folder with one tap, makes it the base and unlocks the card (↶ Undo takes the old base again and deletes the copy); “Edit here anyway” changes the shared scene.
   **“⤢ Open in scene editor”** opens the full scene editor as a drawer over the song (tablet/PC on the right, phone from the bottom); “✓ Done” closes it and you are back in the song at the same part. Less frequent things are under “More” (energy per group, channels, effects, part note; notes & line-up of the song) – once opened it stays open on this device. Duplicate, Export, Recalculate and Delete are in the “⋯” next to the title.
   **Energy for group …** or **＋ Energy for selection** makes only these fixtures brighter/darker (“Stage −30 %”). **Channels**: select fixtures in
