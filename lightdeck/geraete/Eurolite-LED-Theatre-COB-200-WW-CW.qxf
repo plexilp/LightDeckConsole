@@ -6,8 +6,8 @@
   <Version>1</Version>
   <Author>LightDeck Console</Author>
  </Creator>
- <Manufacturer>Thomann</Manufacturer>
- <Model>Bi-Color PAR WW/CW (00131472)</Model>
+ <Manufacturer>Eurolite</Manufacturer>
+ <Model>LED Theatre COB 200 WW/CW</Model>
  <Type>Color Changer</Type>
  <Channel Name="Master-Dimmer" Preset="IntensityMasterDimmer"/>
  <Channel Name="Strobe">
