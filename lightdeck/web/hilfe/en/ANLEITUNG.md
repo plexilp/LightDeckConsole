@@ -217,6 +217,12 @@ fixture list opens the type of a fixture.
   there; otherwise, after saving, the value of the fixture type applies.
 - **Saving:** fixtures in the show that use the type get the new version; their scene values move along with the channel. **↶ Undo**
   reverts the last saved change.
+- **✎ Rename** (custom fixtures, technician and up): change manufacturer and model, e.g. an imported “Thomann – Bi-Color PAR WW/CW” →
+  “Eurolite – LED Theatre COB 200 WW/CW”. Fixtures of the show keep address, mode, scenes, groups and position. With “also rename in the other
+  saved projects” (default) the other projects in the projects folder are rewritten too – otherwise they would no longer find the type and their
+  fixtures would become “Generic”; the previous state of every project is kept as a version. If the new name already exists, you can switch the
+  fixtures to the existing type (modes by name) and remove the old one. To go back, simply rename again. Copy standard fixtures as a custom
+  fixture first.
 - When **downloading a project**, custom fixtures are included in the file and are installed first when uploading on another device.
 - **⬆ Upload fixture type:** custom fixture types from QLC+ (**.qxf**, e.g. built with the QLC+ Fixture Editor) or a ZIP with several –
   drag them into the field in the window or use **📂 Choose file** (opens the file explorer, also on the Pi). You can also drag the file directly onto

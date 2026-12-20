@@ -220,6 +220,12 @@ liste des appareils ouvre le type d’un projecteur.
   valeur continue de s’appliquer ; sinon, après l’enregistrement, c’est la valeur du type d’appareil.
 - **Enregistrer :** les projecteurs du show qui utilisent le type reçoivent la nouvelle version, leurs valeurs de scène suivent le canal. **↶ Annuler**
   annule la dernière modification enregistrée.
+- **✎ Renommer** (appareils personnels, à partir de technicien) : changer le fabricant et le modèle, p. ex. un « Thomann – Bi-Color PAR WW/CW »
+  importé → « Eurolite – LED Theatre COB 200 WW/CW ». Les projecteurs du show gardent adresse, mode, scènes, groupes et place. Avec « renommer
+  aussi dans les autres projets enregistrés » (par défaut), les autres projets du dossier des projets sont aussi réécrits – sinon ils ne
+  trouveraient plus le type et leurs projecteurs deviendraient « Generic » ; l’état précédent de chaque projet est conservé comme version. Si le
+  nouveau nom existe déjà, on peut passer les projecteurs au type existant (modes par nom) et supprimer l’ancien. Pour revenir en arrière, il
+  suffit de renommer à nouveau. Copier d’abord les appareils standard en appareil personnel.
 - Lors du **téléchargement d’un projet**, les appareils personnels sont inclus dans le fichier et installés en premier lors du téléversement sur un autre appareil.
 - **⬆ Téléverser un type de projecteur :** types de projecteurs personnels de QLC+ (**.qxf**, p. ex. créés avec le Fixture Editor de QLC+) ou un ZIP en contenant plusieurs –
   glisser dans la zone de la fenêtre ou **📂 Choisir un fichier** (ouvre l’explorateur de fichiers, aussi sur le Pi). Vous pouvez aussi glisser le fichier directement sur la liste.

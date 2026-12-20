@@ -5,6 +5,7 @@
 // unbekannte Methode/ungültige Anfrage, und dass die alte API v1 weiter antwortet.
 import WebSocket from 'ws';
 import assert from 'node:assert';
+import { readFileSync as readFileRen, writeFileSync as writeFileRen, rmSync as rmRen, existsSync as existsRen } from 'node:fs';
 
 const BASE = process.env.LDC || 'ws://127.0.0.1:9999';
 const HTTP = BASE.replace(/^ws/, 'http');
@@ -2268,6 +2269,83 @@ ${modes.map(([name, chs]) => ` <Mode Name="${name}">\n${chs.map((c, i) => `  <Ch
   await a.call('function.delete', { id: sc.id }); await a.call('fixture.remove', { id: fx.id });
   assert.ok((await a.call('library.definition.delete', { manufacturer: M, model: MO })).result.deleted);
   assert.ok(!(await a.call('library.search', { q: 'LdcTest' })).result.items.length, 'aus der Bibliothek entfernt');
+});
+
+await step('Eigenen Gerätetyp umbenennen: Lampen und Szenen bleiben, andere Projekte umgeschrieben (mit Version), Konflikt + Zusammenführen, Standard geschützt, Export', async () => {
+  const qxf = (manu, model, modes) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator><Name>LightDeck Console</Name><Version>1</Version><Author>Test</Author></Creator>
+ <Manufacturer>${manu}</Manufacturer>
+ <Model>${model}</Model>
+ <Type>Color Changer</Type>
+ <Channel Name="Rot" Preset="IntensityRed"/>
+ <Channel Name="Grün" Preset="IntensityGreen"/>
+ <Channel Name="Blau" Preset="IntensityBlue"/>
+ <Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>
+${modes.map(([name, chs]) => ` <Mode Name="${name}">\n${chs.map((c, i) => `  <Channel Number="${i}">${c}</Channel>`).join('\n')}\n </Mode>`).join('\n')}
+</FixtureDefinition>
+`;
+  const M = 'LdcTest Thomann', MO = 'Bi-Color PAR WW/CW (00131472)', NM = 'LdcTest Eurolite', NMO = 'LED Theatre COB 200 WW/CW';
+  const four = ['4 Kanal', ['Rot', 'Grün', 'Blau', 'Dimmer']];
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Thomann-BiColor.qxf', xml: qxf(M, MO, [four]) })).result.stored);
+  const fx = (await a.call('fixture.add', { manufacturer: M, model: MO, mode: '4 Kanal', name: 'Bi-Color', universe: 1, address: 470 })).result.fixtures[0];
+  const sc = (await a.call('scene.create', { name: 'Bi-Color-Szene', values: [11, 22, 33, 44].map((v, c) => ({ fixture: fx.id, channel: c, value: v })) })).result;
+  const vals = async () => (await a.call('scene.get', { id: sc.id })).result.values.filter((v) => v.fixture === fx.id).map((v) => [v.channel, v.value]);
+  const fxNow = async () => (await a.call('fixture.list')).result.find((f) => f.id === fx.id);
+  // ein anderes gespeichertes Projekt, das den Typ benutzt
+  const dir = (await a.call('project.files.list')).result.dir;
+  const other = `${dir}/Umbenennen Andere.qxw`;
+  writeFileRen(other, (await a.call('project.export')).result.xml);
+  assert.ok(readFileRen(other, 'utf8').includes('<Model>Bi-Color PAR WW/CW (00131472)</Model>'));
+  // Standard-Geräte sind geschützt, leere/ungültige Namen nicht erlaubt, Gast darf nicht
+  const sys = (await a.call('library.search', { q: '', limit: 500 })).result.items.find((x) => !x.user);
+  if (sys) assert.strictEqual((await a.call('library.definition.rename', { ...sys, newManufacturer: 'X', newModel: 'Y' })).error.code, 'forbidden');
+  assert.strictEqual((await a.call('library.definition.rename', { manufacturer: M, model: MO, newManufacturer: M, newModel: '' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.definition.rename', { manufacturer: M, model: MO, newManufacturer: M, newModel: '<b>' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.definition.rename', { manufacturer: M, model: MO, newManufacturer: M, newModel: MO })).error.code, 'invalid', 'unverändert');
+  // umbenennen
+  const r = (await a.call('library.definition.rename', { manufacturer: M, model: MO, newManufacturer: NM, newModel: NMO, projects: true })).result;
+  assert.ok(r.renamed && r.fixtures.includes(fx.id), JSON.stringify(r));
+  assert.deepStrictEqual(r.projects.find((p) => p.name === 'Umbenennen Andere'), { name: 'Umbenennen Andere', fixtures: 1 });
+  assert.ok(/^[A-Za-z0-9][A-Za-z0-9._ -]*\.qxf$/.test(r.filename) && !r.filename.includes('/'), r.filename);
+  const f1 = await fxNow();
+  assert.deepStrictEqual([f1.manufacturer, f1.model, f1.mode, f1.address, f1.channels], [NM, NMO, '4 Kanal', 470, 4]);
+  assert.deepStrictEqual(await vals(), [[0, 11], [1, 22], [2, 33], [3, 44]], 'Szenenwerte unverändert');
+  assert.strictEqual((await a.call('library.definition.get', { manufacturer: M, model: MO })).error.code, 'notfound', 'alter Name weg');
+  const got = (await a.call('library.definition.get', { manufacturer: NM, model: NMO })).result;
+  assert.ok(got.user && got.xml.includes(`<Model>${NMO}</Model>`) && got.xml.includes(`<Manufacturer>${NM}</Manufacturer>`));
+  // anderes Projekt umgeschrieben, bisheriger Stand als Version
+  const otherText = readFileRen(other, 'utf8');
+  assert.ok(otherText.includes(`<Manufacturer>${NM}</Manufacturer>`) && otherText.includes(`<Model>${NMO}</Model>`) && !otherText.includes('00131472'));
+  assert.strictEqual((await a.call('project.versions.list', { name: 'Umbenennen Andere' })).result.length, 1, 'Version behalten');
+  // Export enthält die Definition unter dem neuen Namen
+  const ex = (await a.call('project.export', { definitions: true })).result;
+  assert.ok(ex.xml.includes(`Model="${NMO}"`) && ex.xml.includes(`Manufacturer="${NM}"`) && !ex.xml.includes('00131472'), 'Export');
+  // Konflikt: Name gibt es schon
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Ohne-Modus.qxf', xml: qxf(NM, 'Ohne Modus', [['Anders', ['Dimmer']]]) })).result.stored);
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Ziel.qxf', xml: qxf(NM, 'Ziel Par', [['4 Kanal', ['Dimmer', 'Rot', 'Grün', 'Blau']]]) })).result.stored);
+  const c1 = await a.call('library.definition.rename', { manufacturer: NM, model: NMO, newManufacturer: NM, newModel: 'ziel par' });
+  assert.strictEqual(c1.error.code, 'conflict');
+  assert.deepStrictEqual([c1.error.data.existing.model, c1.error.data.fixtures], ['Ziel Par', 1]);
+  // zusammenführen: Modus fehlt → abgelehnt, nichts geändert
+  const c2 = await a.call('library.definition.rename', { manufacturer: NM, model: NMO, newManufacturer: NM, newModel: 'Ohne Modus', merge: true });
+  assert.strictEqual(c2.error.code, 'invalid');
+  assert.match(c2.error.message, /4 Kanal/);
+  assert.strictEqual((await fxNow()).model, NMO);
+  // zusammenführen: Lampen auf den vorhandenen Typ (Werte wandern mit ihrem Kanal), alter Typ entfernt
+  const mg = (await a.call('library.definition.rename', { manufacturer: NM, model: NMO, newManufacturer: NM, newModel: 'Ziel Par', merge: true, projects: true })).result;
+  assert.ok(mg.merged && mg.fixtures.includes(fx.id), JSON.stringify(mg));
+  assert.strictEqual((await fxNow()).model, 'Ziel Par');
+  assert.deepStrictEqual(await vals(), [[0, 44], [1, 11], [2, 22], [3, 33]], 'Werte nach Kanal umgerechnet');
+  assert.strictEqual((await a.call('library.definition.get', { manufacturer: NM, model: NMO })).error.code, 'notfound', 'alter Typ entfernt');
+  assert.ok(readFileRen(other, 'utf8').includes('<Model>Ziel Par</Model>'));
+  assert.strictEqual((await a.call('project.versions.list', { name: 'Umbenennen Andere' })).result.length >= 1, true);
+  // aufräumen
+  await a.call('function.delete', { id: sc.id }); await a.call('fixture.remove', { id: fx.id });
+  for (const mo of ['Ziel Par', 'Ohne Modus']) assert.ok((await a.call('library.definition.delete', { manufacturer: NM, model: mo })).result.deleted);
+  rmRen(other, { force: true }); rmRen(`${dir}/.versions/Umbenennen Andere`, { recursive: true, force: true });
+  assert.ok(!existsRen(other));
 });
 
 await step('Projekt herunterladen/hochladen: eigene Geräte kommen mit (sonst würden die Lampen „Generic“)', async () => {

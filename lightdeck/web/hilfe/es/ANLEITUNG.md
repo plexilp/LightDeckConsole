@@ -219,6 +219,12 @@ lista de dispositivos abre el tipo de un foco.
   ese valor; si no, tras guardar vale el del tipo de foco.
 - **Guardar:** los focos de la show que usan el tipo reciben la versión nueva y sus valores de escena acompañan al canal. **↶ Deshacer**
   revierte el último cambio guardado.
+- **✎ Renombrar** (focos propios, desde técnico): cambiar fabricante y modelo, p. ej. un «Thomann – Bi-Color PAR WW/CW» importado →
+  «Eurolite – LED Theatre COB 200 WW/CW». Los focos del show conservan dirección, modo, escenas, grupos y posición. Con «renombrar también en
+  los demás proyectos guardados» (por defecto) también se reescriben los demás proyectos de la carpeta de proyectos; si no, ya no encontrarían
+  el tipo y sus focos pasarían a «Generic». El estado anterior de cada proyecto se guarda como versión. Si el nombre nuevo ya existe, puedes pasar
+  los focos al tipo existente (modos por nombre) y eliminar el antiguo. Para volver atrás, basta con renombrar de nuevo. Los focos estándar
+  hay que copiarlos antes como foco propio.
 - Al **descargar un proyecto**, los focos propios van en el archivo y, al subirlo en otro dispositivo, se instalan primero.
 - **⬆ Subir tipo de foco:** tipos de foco propios de QLC+ (**.qxf**, p. ej. creados con el Fixture Editor de QLC+) o un ZIP con varios;
   arrástralos al campo de la ventana o usa **📂 Elegir archivo …** (abre el explorador de archivos, también en la Pi). También se puede arrastrar el archivo directamente a la lista.

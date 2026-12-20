@@ -260,5 +260,18 @@
  "Höchstens {1} Notfall-Looks": "Como máximo {1} looks de emergencia",
  "Keine Avolites-Gerätedatei (.d4) oder zu groß": "No es un archivo de foco de Avolites (.d4) o es demasiado grande",
  "Name zu lang (höchstens 40 Zeichen)": "Nombre demasiado largo (máximo 40 caracteres)",
- "Notfall-Look {1} ist nicht eingerichtet": "El look de emergencia {1} no está configurado"
+ "Notfall-Look {1} ist nicht eingerichtet": "El look de emergencia {1} no está configurado",
+ "Den Gerätetyp „{1} {2}“ gibt es schon": "El tipo de foco «{1} {2}» ya existe",
+ "Der Name ist unverändert": "El nombre no ha cambiado",
+ "Die Gerätedefinition hat keinen Hersteller-Eintrag": "La definición del foco no tiene fabricante",
+ "Die Gerätedefinition hat keinen Modell-Eintrag": "La definición del foco no tiene modelo",
+ "Die umbenannte Gerätedefinition ist nicht lesbar": "La definición del foco renombrada no se puede leer",
+ "Dieser Name ist für eingebaute Geräte reserviert": "Este nombre está reservado para equipos integrados",
+ "Gerätedefinition konnte nicht gelesen werden": "No se pudo leer la definición del foco",
+ "Im vorhandenen Gerätetyp fehlt der Modus „{1}“ – Lampen nicht umgestellt": "En el tipo de foco existente falta el modo «{1}»: focos no cambiados",
+ "Name zu lang oder mit ungültigen Zeichen (höchstens 100 Zeichen, keine < >)": "Nombre demasiado largo o con caracteres no válidos (máximo 100 caracteres, sin < >)",
+ "Neuer Hersteller und neues Modell dürfen nicht leer sein": "El nuevo fabricante y el nuevo modelo no pueden estar vacíos",
+ "Nicht alle Lampen ließen sich umstellen – der alte Gerätetyp bleibt erhalten": "No se pudieron cambiar todos los focos: se conserva el tipo de foco antiguo",
+ "Standard-Geräte lassen sich nicht umbenennen – bitte als eigenes Gerät kopieren und die Kopie umbenennen": "Los focos estándar no se pueden renombrar: cópialo como foco propio y renombra la copia",
+ "Ungültiger Dateiname": "Nombre de archivo no válido"
 }

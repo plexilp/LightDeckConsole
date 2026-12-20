@@ -6656,6 +6656,70 @@ await step('Redesign R4: Basis direkt im Lied (Karte je Gruppe), geteilte Basis 
   }
 });
 
+await step('Einrichten › Gerätetypen: eigenen Typ umbenennen (Lampen ziehen mit, Geräte-Liste zeigt den neuen Namen), Konflikt → zusammenführen', async () => {
+  const qxf = (manu, model) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator><Name>LightDeck Console</Name><Version>1</Version><Author>Test</Author></Creator>
+ <Manufacturer>${manu}</Manufacturer><Model>${model}</Model><Type>Color Changer</Type>
+ <Channel Name="Warmweiß" Preset="IntensityAmber"/><Channel Name="Kaltweiß" Preset="IntensityWhite"/>
+ <Mode Name="2 Kanal"><Channel Number="0">Warmweiß</Channel><Channel Number="1">Kaltweiß</Channel></Mode>
+</FixtureDefinition>
+`;
+  const made = { fx: null };
+  try {
+    await page.evaluate(async (a, b) => {
+      await window.ldc.api.call('library.definition.store', { filename: 'Webtest-BiColor.qxf', xml: a });
+      await window.ldc.api.call('library.definition.store', { filename: 'Webtest-Ziel.qxf', xml: b });
+    }, qxf('Webtest Thomann', 'Bi-Color PAR'), qxf('Webtest Eurolite', 'Ziel COB'));
+    made.fx = await page.evaluate(() => window.ldc.api.call('fixture.add', { manufacturer: 'Webtest Thomann', model: 'Bi-Color PAR', mode: '2 Kanal', name: 'Umbenennen-Test', universe: 1, address: 505 }).then((r) => r.fixtures[0].id));
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('types');
+    await setVal('#setupTypes [data-q]', 'Bi-Color PAR');
+    await page.waitForFunction(() => [...document.querySelectorAll('#setupTypes [data-pick]')].some((b) => /Bi-Color PAR/.test(b.textContent)), { timeout: T(5000) });
+    await page.evaluate(() => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => /Bi-Color PAR/.test(b.textContent)).click());
+    await page.waitForSelector('#setupTypes [data-rename]', { timeout: T(5000) });
+    await clickNow('#setupTypes [data-rename]');
+    await page.waitForSelector('#dlgRenDef[open] [data-rmodel]', { timeout: T(3000) });
+    assert.ok(await page.$eval('#dlgRenDef [data-rprojects]', (e) => e.checked), 'andere Projekte: Vorgabe an');
+    await setVal('#dlgRenDef [data-rmanu]', 'Webtest Eurolite');
+    await setVal('#dlgRenDef [data-rmodel]', 'LED Theatre COB 200');
+    await clickNow('#dlgRenDef [data-rgo]');
+    await page.waitForFunction(() => /Umbenannt in „Webtest Eurolite LED Theatre COB 200“[\s\S]*1 Lampe der Show umgestellt/.test(document.querySelector('#dlgRenDef [data-rmsg]')?.textContent || ''), { timeout: T(8000) });
+    await page.waitForFunction(() => document.querySelector('#setupTypes .dthead h3')?.textContent === 'LED Theatre COB 200', { timeout: T(8000) });
+    const f = await page.evaluate((id) => window.ldc.api.call('fixture.list').then((l) => l.find((x) => x.id === id)), made.fx);
+    assert.deepStrictEqual([f.manufacturer, f.model, f.mode, f.address], ['Webtest Eurolite', 'LED Theatre COB 200', '2 Kanal', 505]);
+    await clickNow('#dlgRenDef [data-rclose]');
+    await page.waitForFunction(() => !document.querySelector('#dlgRenDef').open, { timeout: T(3000) });
+    // Geräte-Liste zeigt den neuen Typ
+    await subnav('patch');
+    await page.waitForFunction((id) => /Webtest Eurolite LED Theatre COB 200/.test(document.querySelector(`#fxRows tr[data-id="${id}"] .dev`)?.textContent || ''), { timeout: T(8000) }, made.fx);
+    // Konflikt: Name gibt es schon → zusammenführen
+    await subnav('types');
+    await page.waitForSelector('#setupTypes [data-rename]', { timeout: T(5000) });
+    await clickNow('#setupTypes [data-rename]');
+    await page.waitForSelector('#dlgRenDef[open] [data-rmodel]', { timeout: T(3000) });
+    await setVal('#dlgRenDef [data-rmodel]', 'Ziel COB');
+    await clickNow('#dlgRenDef [data-rgo]');
+    await page.waitForSelector('#dlgRenDef [data-rconflict]:not([hidden]) [data-rmerge]', { timeout: T(8000) });
+    assert.match(await page.$eval('#dlgRenDef [data-rconflict]', (e) => e.textContent), /„Webtest Eurolite Ziel COB“ gibt es schon/);
+    await clickNow('#dlgRenDef [data-rmerge]');
+    await page.waitForFunction(() => /Lampen auf „Webtest Eurolite Ziel COB“ umgestellt/.test(document.querySelector('#dlgRenDef [data-rmsg]')?.textContent || ''), { timeout: T(8000) });
+    assert.strictEqual(await page.evaluate((id) => window.ldc.api.call('fixture.list').then((l) => l.find((x) => x.id === id).model), made.fx), 'Ziel COB');
+    assert.ok(await page.evaluate(() => window.ldc.api.call('library.definition.get', { manufacturer: 'Webtest Eurolite', model: 'LED Theatre COB 200' }).then(() => false).catch((e) => e.code === 'notfound')), 'alter Typ entfernt');
+    await clickNow('#dlgRenDef [data-rclose]');
+  } finally {
+    await page.evaluate(async (id) => {
+      const api = window.ldc.api;
+      if (id != null) await api.call('fixture.remove', { id }).catch(() => {});
+      for (const [m, mo] of [['Webtest Thomann', 'Bi-Color PAR'], ['Webtest Eurolite', 'LED Theatre COB 200'], ['Webtest Eurolite', 'Ziel COB']])
+        await api.call('library.definition.delete', { manufacturer: m, model: mo }).catch(() => {});
+      document.querySelector('#dlgRenDef')?.close();
+    }, made.fx).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

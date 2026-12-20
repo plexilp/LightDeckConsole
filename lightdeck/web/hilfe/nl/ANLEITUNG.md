@@ -217,6 +217,12 @@ apparatenlijst opent het type van een armatuur.
   die waarde gelden; anders geldt na het opslaan de waarde van het armatuurtype.
 - **Opslaan:** armaturen van de show die het type gebruiken krijgen de nieuwe versie, hun scènewaarden verhuizen mee met het kanaal. **↶ Ongedaan maken**
   maakt de laatst opgeslagen wijziging ongedaan.
+- **✎ Hernoemen** (eigen apparaten, vanaf technicus): fabrikant en model wijzigen, bijv. een geïmporteerde “Thomann – Bi-Color PAR WW/CW” →
+  “Eurolite – LED Theatre COB 200 WW/CW”. Armaturen van de show behouden adres, modus, scènes, groepen en plaats. Met “ook in de andere
+  opgeslagen projecten hernoemen” (standaard) worden de andere projecten in de projectmap mee aangepast – anders zouden ze het type niet meer
+  vinden en zouden hun armaturen “Generic” worden; de vorige stand van elk project blijft als versie bewaard. Bestaat de nieuwe naam al, dan kun
+  je de armaturen naar het bestaande type omzetten (modi op naam) en het oude verwijderen. Terug gaat door opnieuw te hernoemen. Standaardapparaten
+  eerst als eigen apparaat kopiëren.
 - Bij het **downloaden van een project** gaan eigen apparaten mee in het bestand en worden ze bij het uploaden op een ander apparaat eerst geïnstalleerd.
 - **⬆ Armatuurtype uploaden:** eigen armatuurtypen uit QLC+ (**.qxf**, bijv. gebouwd met de Fixture Editor van QLC+) of een ZIP met meerdere –
   sleep ze in het venster op het veld of kies **📂 Bestand kiezen** (opent de bestandsverkenner, ook op de Pi). Je kunt het bestand ook direct op de lijst

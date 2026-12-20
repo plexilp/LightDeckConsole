@@ -1,5 +1,6 @@
 // LightDeck Console – Einrichten › Gerätetypen: alle Gerätetypen der Bibliothek ansehen, eigene ändern.
 // Neue Datei für LightDeck Console (Apache-2.0). API: library.search, library.definition.get/store/update/undo/delete, fixture.list.
+// Umbenennen (Hersteller/Modell, library.definition.rename): Lampen der Show und auf Wunsch andere gespeicherte Projekte ziehen mit.
 // Export: ein Gerätetyp als .qxf (wie QLC+), alle eigenen als ZIP – lassen sich in QLC+ und LightDeck (＋ Neues Gerät › Datei) wieder einlesen.
 // Standard-Geräte (Systembibliothek) nur ansehen und „als eigenes Gerät kopieren“. Eigene Geräte: Modi anlegen, duplizieren,
 // umbenennen, löschen; Kanäle per Ziehen (⠿) umsortieren, hinzufügen, entfernen, umbenennen; Bereiche (Fähigkeiten, <Capability>) der
@@ -245,6 +246,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
   const openCaps = new Set();   // aufgeklappte Kanäle (Name) bei „Kanäle und Bereiche“
   const keyOf = (x) => x.manufacturer + '\n' + x.model;
   const admin = () => api.can?.('admin') ?? true;
+  const tech = () => api.can?.('technician') ?? true;
 
   async function loadUsage() {
     usage = new Map();
@@ -298,6 +300,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
         <div class="row wrap dtacts">
           <button type="button" data-export title="${t('Als .qxf-Datei herunterladen (QLC+-Format)')}">${t('⬇ Exportieren')}</button>
           ${admin() ? `<button type="button" data-copy>⧉ ${model.user ? t('Duplizieren (neues Gerät)') : t('Als eigenes Gerät kopieren')}</button>` : ''}
+          ${model.user && tech() ? `<button type="button" data-rename title="${t('Hersteller und Modell ändern – Lampen und gespeicherte Projekte ziehen mit')}">${t('✎ Umbenennen')}</button>` : ''}
           ${ed && !n ? `<button type="button" data-deldef>${t('🗑 Löschen')}</button>` : ''}
           ${ed && lastUndo.has(keyOf(cur)) ? `<button type="button" data-undo title="${t('Letzte gespeicherte Änderung zurücknehmen')}">${t('↶ Rückgängig')}</button>` : ''}
         </div></header>
@@ -560,6 +563,68 @@ export function mountDeviceTypes(ctx, opts = {}) {
     const files = [...e.target.files]; e.target.value = '';
     run(files);
   });
+  // ---- Fenster „Gerätetyp umbenennen“ (library.definition.rename): Hersteller und Modell, Lampen und Projekte ziehen mit
+  const ren = document.createElement('dialog');
+  ren.id = 'dlgRenDef'; ren.className = 'rendef';
+  document.body.append(ren);
+  function openRename() {
+    if (dirty) return banner(t('Bitte die Änderungen am Gerätetyp zuerst speichern oder verwerfen.'), 'bad');
+    const from = { manufacturer: model.manufacturer, model: model.model };
+    ren.innerHTML = `<h2>${t('✎ Gerätetyp umbenennen')}</h2>
+      <p class="muted small">${t('Bisher: {name}', { name: `<b>${esc(from.manufacturer)} – ${esc(from.model)}</b>` })}</p>
+      <div class="two"><label>${t('Hersteller')} <input data-rmanu maxlength="100" value="${esc(from.manufacturer)}"></label>
+        <label>${t('Modell')} <input data-rmodel maxlength="100" value="${esc(from.model)}"></label></div>
+      <label class="check"><input type="checkbox" data-rprojects checked> ${t('auch in den anderen gespeicherten Projekten umbenennen')}</label>
+      <p class="muted small">${t('Lampen der Show behalten Adresse, Modus, Szenen, Gruppen und Platz – nur der Name des Gerätetyps ändert sich. Andere Projekte, die den Typ benutzen, fänden ihn unter dem alten Namen nicht mehr (ihre Lampen würden „Generic“); deshalb werden sie mit umbenannt. Der bisherige Stand jedes geänderten Projekts bleibt als Version erhalten.')}</p>
+      <div class="rconflict" data-rconflict hidden></div>
+      <p class="small" data-rmsg></p>
+      <div class="row end"><button type="button" data-rclose>${t('Abbrechen')}</button><button type="button" class="primary" data-rgo>${t('✓ Umbenennen')}</button></div>`;
+    const msg = (text, cls = 'muted') => { const el = ren.querySelector('[data-rmsg]'); el.textContent = text; el.className = 'small ' + cls; };
+    async function go(merge) {
+      const newManufacturer = ren.querySelector('[data-rmanu]').value.trim(), newModel = ren.querySelector('[data-rmodel]').value.trim();
+      if (!newManufacturer || !newModel) return msg(t('Hersteller und Modell dürfen nicht leer sein.'), 'bad');
+      const p = { ...from, newManufacturer, newModel, projects: ren.querySelector('[data-rprojects]').checked, ...(merge ? { merge: true } : {}) };
+      ren.querySelectorAll('button').forEach((b) => { b.disabled = true; });
+      msg(t('Wird umbenannt …'));
+      try {
+        const r = await api.call('library.definition.rename', p);
+        const nFx = r.fixtures.length, nPr = r.projects.length;
+        const text = (r.merged ? t('Lampen auf „{name}“ umgestellt, der alte Gerätetyp ist entfernt.', { name: `${r.newManufacturer} ${r.newModel}` })
+          : t('Umbenannt in „{name}“.', { name: `${r.newManufacturer} ${r.newModel}` }))
+          + ' ' + tn(nFx, '1 Lampe der Show umgestellt.', '{n} Lampen der Show umgestellt.')
+          + ' ' + (p.projects ? tn(nPr, '1 weiteres Projekt angepasst.', '{n} weitere Projekte angepasst.') : t('Andere Projekte unverändert.'));
+        ren.querySelector('[data-rconflict]').hidden = true;
+        msg(text, 'ok');
+        ren.querySelector('.row.end').innerHTML = `<button type="button" class="primary" data-rclose>${t('Schließen')}</button>`;
+        banner(text); setTimeout(() => banner(''), 4000);
+        dirty = false; lastUndo.delete(keyOf(from));
+        await loadUsage();
+        box.querySelector('[data-q]').value = r.newModel;
+        await search();
+        const it = items.find((x) => x.manufacturer === r.newManufacturer && x.model === r.newModel) || { manufacturer: r.newManufacturer, model: r.newModel, user: !r.merged };
+        await open(it);
+      } catch (e) {
+        ren.querySelectorAll('button').forEach((b) => { b.disabled = false; });
+        if (e.code === 'conflict' && e.data?.existing) {
+          const ex = e.data.existing;
+          const c = ren.querySelector('[data-rconflict]');
+          c.innerHTML = `<p class="warn small">${t('„{name}“ gibt es schon.', { name: esc(`${ex.manufacturer} ${ex.model}`) })} ${e.data.fixtures
+            ? tn(e.data.fixtures, '1 Lampe der Show kann auf den vorhandenen Typ umgestellt werden (Modi nach Namen, Szenen werden umgerechnet).', '{n} Lampen der Show können auf den vorhandenen Typ umgestellt werden (Modi nach Namen, Szenen werden umgerechnet).') : ''}</p>
+            <div class="row wrap"><button type="button" data-rmerge>${t('Lampen auf den vorhandenen Typ umstellen und den alten entfernen')}</button></div>`;
+          c.hidden = false;
+          msg(t('Bitte einen anderen Namen wählen oder zusammenführen.'), 'bad');
+        } else msg(e.message, 'bad');
+      }
+    }
+    ren.onclick = (e) => {
+      if (e.target.closest('[data-rclose]') || e.target === ren) { ren.close(); return; }
+      if (e.target.closest('[data-rgo]')) go(false);
+      if (e.target.closest('[data-rmerge]')) go(true);
+    };
+    ren.onkeydown = (e) => { if (e.key === 'Enter' && e.target.matches('input[data-rmanu], input[data-rmodel]')) { e.preventDefault(); go(false); } };
+    ren.showModal();
+    ren.querySelector('[data-rmodel]').select();
+  }
   /** alle eigenen Gerätetypen als ZIP (je eine .qxf) */
   async function exportAll() {
     const r = await api.call('library.search', { q: '', limit: 500, user: true });
@@ -589,6 +654,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
         return;
       }
       if (btn.matches('[data-copy]')) return copyAsOwn(null);
+      if (btn.matches('[data-rename]')) return openRename();
       if (btn.matches('[data-save]')) return save();
       if (btn.matches('[data-revert]')) { dirty = false; return open(cur); }
       if (btn.matches('[data-undo]')) {

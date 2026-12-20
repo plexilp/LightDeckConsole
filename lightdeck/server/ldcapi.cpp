@@ -605,7 +605,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "show.state", Guest }, { "show.play", Operator }, { "show.pause", Operator }, { "show.stop", Operator }, { "show.seek", Operator }, { "show.loop", Operator }, { "show.marker", Operator }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
         { "io.get", Technician }, { "keypad.get", Technician }, { "keypad.set", Admin }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
-        { "library.definition.store", Admin }, { "library.definition.merge", Admin }, { "library.definition.update", Admin }, { "library.definition.undo", Admin }, { "library.definition.delete", Admin },
+        { "library.definition.store", Admin }, { "library.definition.merge", Admin }, { "library.definition.update", Admin }, { "library.definition.undo", Admin }, { "library.definition.delete", Admin }, { "library.definition.rename", Technician },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician }, { "project.live.set", Operator },
         { "health.get", Guest }, { "health.hours.reset", Technician }, { "health.service.set", Technician },
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
@@ -633,7 +633,7 @@ QStringList LdcApi::methodNames() const
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "show.state", "show.play", "show.pause", "show.stop", "show.seek", "show.loop", "show.marker", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "io.status", "keypad.get", "keypad.set", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
-                        "fixture.list", "library.definition.get", "library.definition.store", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete",
+                        "fixture.list", "library.definition.get", "library.definition.store", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete", "library.definition.rename",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
                         "planner.churchtools.events", "planner.churchtools.agenda",
@@ -667,6 +667,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchReplace(method, params, errCode, errMsg);
     if (method == "library.definition.update" || method == "library.definition.undo" || method == "library.definition.delete")
         return dispatchLibrary(method, params, errCode, errMsg);
+    if (method == "library.definition.rename")
+        return renameDefinition(params, errCode, errMsg);   // LightDeck Console: ldcapi_defrename.cpp
     if (method.startsWith("chgroup."))
         return dispatchChgroups(method, params, errCode, errMsg);
     if (method == "function.usage")

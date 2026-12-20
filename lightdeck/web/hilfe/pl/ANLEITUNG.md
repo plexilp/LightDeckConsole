@@ -218,6 +218,11 @@ liście urządzeń otwiera typ oprawy.
   ta wartość; w przeciwnym razie po zapisie wartość typu oprawy.
 - **Zapis:** oprawy w show używające tego typu dostają nową wersję, ich wartości w scenach wędrują razem z kanałem. **↶ Cofnij**
   cofa ostatnią zapisaną zmianę.
+- **✎ Zmień nazwę** (własne urządzenia, od technika): zmiana producenta i modelu, np. zaimportowany „Thomann – Bi-Color PAR WW/CW” →
+  „Eurolite – LED Theatre COB 200 WW/CW”. Oprawy z show zachowują adres, tryb, sceny, grupy i miejsce. Z opcją „zmień nazwę także w innych
+  zapisanych projektach” (domyślnie) pozostałe projekty w folderze projektów też zostaną przepisane – inaczej nie znalazłyby typu, a ich oprawy
+  stałyby się „Generic”; poprzedni stan każdego projektu zostaje zachowany jako wersja. Jeśli nowa nazwa już istnieje, można przestawić oprawy
+  na istniejący typ (tryby według nazwy) i usunąć stary. Powrót: ponowna zmiana nazwy. Urządzenia standardowe najpierw skopiuj jako własne.
 - Przy **pobieraniu projektu** własne urządzenia trafiają do pliku i przy wczytaniu na innym urządzeniu są najpierw instalowane.
 - **⬆ Wyślij typ oprawy:** własne typy opraw z QLC+ (**.qxf**, np. zbudowane w Fixture Editor QLC+) lub ZIP z kilkoma –
   przeciągnij w oknie na pole lub **📂 Wybierz plik …** (otwiera eksplorator plików, także na Pi). Plik można też przeciągnąć bezpośrednio na listę.

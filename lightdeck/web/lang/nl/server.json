@@ -260,5 +260,18 @@
  "Höchstens {1} Notfall-Looks": "Hoogstens {1} noodlooks",
  "Keine Avolites-Gerätedatei (.d4) oder zu groß": "Geen Avolites-armatuurbestand (.d4) of te groot",
  "Name zu lang (höchstens 40 Zeichen)": "Naam te lang (hoogstens 40 tekens)",
- "Notfall-Look {1} ist nicht eingerichtet": "Noodlook {1} is niet ingesteld"
+ "Notfall-Look {1} ist nicht eingerichtet": "Noodlook {1} is niet ingesteld",
+ "Den Gerätetyp „{1} {2}“ gibt es schon": "Het armatuurtype “{1} {2}” bestaat al",
+ "Der Name ist unverändert": "De naam is ongewijzigd",
+ "Die Gerätedefinition hat keinen Hersteller-Eintrag": "De armatuurdefinitie heeft geen fabrikant",
+ "Die Gerätedefinition hat keinen Modell-Eintrag": "De armatuurdefinitie heeft geen model",
+ "Die umbenannte Gerätedefinition ist nicht lesbar": "De hernoemde armatuurdefinitie is niet leesbaar",
+ "Dieser Name ist für eingebaute Geräte reserviert": "Deze naam is gereserveerd voor ingebouwde apparaten",
+ "Gerätedefinition konnte nicht gelesen werden": "Armatuurdefinitie kon niet worden gelezen",
+ "Im vorhandenen Gerätetyp fehlt der Modus „{1}“ – Lampen nicht umgestellt": "In het bestaande armatuurtype ontbreekt de modus “{1}” – armaturen niet omgezet",
+ "Name zu lang oder mit ungültigen Zeichen (höchstens 100 Zeichen, keine < >)": "Naam te lang of met ongeldige tekens (maximaal 100 tekens, geen < >)",
+ "Neuer Hersteller und neues Modell dürfen nicht leer sein": "Nieuwe fabrikant en nieuw model mogen niet leeg zijn",
+ "Nicht alle Lampen ließen sich umstellen – der alte Gerätetyp bleibt erhalten": "Niet alle armaturen konden worden omgezet – het oude armatuurtype blijft behouden",
+ "Standard-Geräte lassen sich nicht umbenennen – bitte als eigenes Gerät kopieren und die Kopie umbenennen": "Standaardapparaten kunnen niet worden hernoemd – kopieer ze als eigen apparaat en hernoem de kopie",
+ "Ungültiger Dateiname": "Ongeldige bestandsnaam"
 }

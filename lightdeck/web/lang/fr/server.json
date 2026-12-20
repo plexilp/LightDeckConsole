@@ -260,5 +260,18 @@
  "Höchstens {1} Notfall-Looks": "{1} looks d’urgence au maximum",
  "Keine Avolites-Gerätedatei (.d4) oder zu groß": "Pas un fichier de projecteur Avolites (.d4) ou trop grand",
  "Name zu lang (höchstens 40 Zeichen)": "Nom trop long (40 caractères au maximum)",
- "Notfall-Look {1} ist nicht eingerichtet": "Le look d’urgence {1} n’est pas configuré"
+ "Notfall-Look {1} ist nicht eingerichtet": "Le look d’urgence {1} n’est pas configuré",
+ "Den Gerätetyp „{1} {2}“ gibt es schon": "Le type d’appareil « {1} {2} » existe déjà",
+ "Der Name ist unverändert": "Le nom n’a pas changé",
+ "Die Gerätedefinition hat keinen Hersteller-Eintrag": "La définition d’appareil n’a pas de fabricant",
+ "Die Gerätedefinition hat keinen Modell-Eintrag": "La définition d’appareil n’a pas de modèle",
+ "Die umbenannte Gerätedefinition ist nicht lesbar": "La définition d’appareil renommée n’est pas lisible",
+ "Dieser Name ist für eingebaute Geräte reserviert": "Ce nom est réservé aux appareils intégrés",
+ "Gerätedefinition konnte nicht gelesen werden": "Impossible de lire la définition d’appareil",
+ "Im vorhandenen Gerätetyp fehlt der Modus „{1}“ – Lampen nicht umgestellt": "Le mode « {1} » manque dans le type d’appareil existant – projecteurs non convertis",
+ "Name zu lang oder mit ungültigen Zeichen (höchstens 100 Zeichen, keine < >)": "Nom trop long ou avec des caractères invalides (100 caractères au plus, pas de < >)",
+ "Neuer Hersteller und neues Modell dürfen nicht leer sein": "Le nouveau fabricant et le nouveau modèle ne doivent pas être vides",
+ "Nicht alle Lampen ließen sich umstellen – der alte Gerätetyp bleibt erhalten": "Tous les projecteurs n’ont pas pu être convertis – l’ancien type d’appareil est conservé",
+ "Standard-Geräte lassen sich nicht umbenennen – bitte als eigenes Gerät kopieren und die Kopie umbenennen": "Les appareils standard ne peuvent pas être renommés – copiez-les en appareil personnel et renommez la copie",
+ "Ungültiger Dateiname": "Nom de fichier invalide"
 }

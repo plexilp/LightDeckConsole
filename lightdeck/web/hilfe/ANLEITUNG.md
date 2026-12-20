@@ -217,6 +217,12 @@ Geräteliste öffnet den Typ einer Lampe.
   dieser Wert; sonst nach dem Speichern der Wert des Gerätetyps.
 - **Speichern:** Lampen der Show, die den Typ benutzen, bekommen die neue Fassung, ihre Szenenwerte wandern mit dem Kanal mit. **↶ Rückgängig**
   nimmt die letzte gespeicherte Änderung zurück.
+- **✎ Umbenennen** (eigene Geräte, ab Techniker): Hersteller und Modell ändern, z. B. ein importiertes „Thomann – Bi-Color PAR WW/CW“ →
+  „Eurolite – LED Theatre COB 200 WW/CW“. Lampen der Show behalten Adresse, Modus, Szenen, Gruppen und Platz. Mit „auch in den anderen
+  gespeicherten Projekten umbenennen“ (Vorgabe) werden die anderen Projekte im Projektordner mit umgeschrieben – sonst fänden sie den Typ
+  nicht mehr und ihre Lampen würden „Generic“; der bisherige Stand jedes Projekts bleibt als Version erhalten. Gibt es den neuen Namen schon,
+  kann man die Lampen auf den vorhandenen Typ umstellen (Modi nach Namen) und den alten entfernen. Zurück geht es durch erneutes Umbenennen.
+  Standard-Geräte erst als eigenes Gerät kopieren.
 - Beim **Herunterladen eines Projekts** kommen eigene Geräte mit in die Datei und werden beim Hochladen auf einem anderen Gerät zuerst installiert.
 - **⬆ Lampentyp hochladen:** eigene Lampentypen aus QLC+ (**.qxf**, z. B. mit dem Fixture Editor von QLC+ gebaut) oder ein ZIP mit mehreren –
   im Fenster in das Feld ziehen oder **📂 Datei auswählen** (öffnet den Datei-Explorer, auch am Pi). Man kann die Datei auch direkt auf die Liste
