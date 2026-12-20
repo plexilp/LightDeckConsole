@@ -48,6 +48,7 @@ import { fnOptions } from './fnselect.js';
 import { mountEmergency } from './emergency.js';
 import { mountConnState } from './connstate.js';
 import { mountOverflow, closeOverflow } from './overflow.js';
+import { emptyCard } from './pagekit.js';   /* ⓘ-Hinweise, leere Zustände (Redesign R5) */
 import { mountSettings, stageQuality } from './settings.js';
 import { mountSaveState } from './savestate.js';
 import { mountOrient } from './orient.js';
@@ -589,8 +590,10 @@ function buildPadsInner() {
   if (!online() && !(api.hello && st.show.functions.length)) { padsSig = ''; box.innerHTML = `<div class="empty">${t('Keine Verbindung zu LightDeck Console …')}</div>`; return; }
   if (!st.show.functions.length && !curLayout()) {
     padsSig = '';
-    box.innerHTML = '<div class="empty">' + t('Noch keine Szenen, Chaser oder Effekte im Projekt.') +
-      (api.can('admin') ? '<br>' + t('Über ☰ lässt sich eine Show aus dem DMX Simulator importieren.') : '') + '</div>';
+    box.innerHTML = `<div class="empty">${emptyCard({ icon: '🎛', title: t('Noch nichts zum Bedienen'),
+      text: t('Noch keine Szenen, Chaser oder Effekte im Projekt.') + ' ' + t('„Erste Schritte“ führt durch Lampen, Gruppen und die ersten Szenen – oder lade ein Beispielprojekt zum Ausprobieren.'),
+      actions: [{ attrs: 'data-proxy="#menu button[data-m=first]"', role: 'technician', label: '✓ ' + t('Erste Schritte'), primary: true },
+        { attrs: 'data-proxy="#dlgProjects button[data-m=demo]"', role: 'admin', label: '🎁 ' + t('Beispiel laden') }], topic: 'Erste Schritte' })}</div>`;
     return;
   }
   let items = visibleItems();
@@ -1770,6 +1773,7 @@ const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
 const help = mountHelp(ctx);
+window.ldcHelp = (topic) => help.open(topic);   /* ⓘ-Hinweise und leere Zustände: „In der Hilfe lesen“ (js/pagekit.js) */
 const update = mountUpdate(ctx);
 // große Farbauswahl (zuletzt benutzt, eigene Farben, ＋ in die Palette) für alle Farbfelder mit data-pop – überall in der App
 mountColorPop({ api, esc, banner: (...a) => banner(...a), root: document.body, canSave: () => canSetup() });
