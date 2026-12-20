@@ -83,6 +83,8 @@ Hilfe, Projekte und Schnellzugriff bleiben im Menü.
   „⋯ Mehr“**; seltene Aktionen ins Menü.
 
 ## Stufen (Vorschlag)
+**Stand:** R1 umgesetzt (2026-12-20, Branch `feature/redesign`) – Farb-Tokens und Knopf-Stufen in `lightdeck/web/css/ui.css`,
+„⋯ Mehr“/🧰 in `js/overflow.js`, Status-Punkt in `js/connstate.js`; Vorher/Nachher-Bilder in `lightdeck/docs/redesign/r1/README.md`.
 R1 Farb-System + Knopf-Stufen + Kopfzeile aufräumen + Status-Punkt (sichtbarste Wirkung, wenig Risiko)
 R2 Einstellungs-Dialog + Autosave „bei jeder Änderung“
 R3 Orientierung: Einrichten-Startseite, Brotkrumen, Absprünge + Rückweg
