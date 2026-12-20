@@ -6251,7 +6251,7 @@ await step('Redesign R1: Kopfzeile (✎ Bearbeiten, 🧰 Werkzeuge), „⋯ Mehr
   assert.deepStrictEqual(await lv(), { level: 'ok', why: '', cls: 'dot live' });
   await page.evaluate(() => { window.ldc.api.rtt = 900; });
   assert.deepStrictEqual(await lv(), { level: 'slow', why: 'rtt', cls: 'dot warn' });
-  await page.evaluate(() => { window.ldc.api.rtt = 10; const t0 = performance.now(); while (performance.now() - t0 < 700) { /* App hängt */ } });
+  await page.evaluate(() => { window.ldc.api.rtt = 10; const t0 = performance.now(); while (performance.now() - t0 < 1300) { /* App hängt – länger als Takt (500 ms) + Schwelle, sonst hängt das Ergebnis davon ab, wann der Takt fällig war */ } });
   await page.waitForFunction(() => window.ldc.conn.lag.lastAt > 0, { timeout: T(3000) });
   assert.deepStrictEqual(await lv(), { level: 'slow', why: 'lag', cls: 'dot warn' });
   await page.evaluate(() => { window.ldc.conn.lag.lastAt = 0; window.ldc.api.pending.set(-77, { heavy: true, timer: 0, resolve() {}, reject() {}, sent: Date.now() }); });
