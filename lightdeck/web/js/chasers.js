@@ -68,6 +68,9 @@ export function mountChasers(ctx, kind, box) {
       const f = list.find((x) => x.id === want) || list[0];
       const next = f ? await api.call('cue.get', { id: f.id }) : null;
       if (stale()) return;
+      /* derselbe Ablauf ist offen und hat inzwischen ungespeicherte Änderungen (das Laden war schon unterwegs, z. B. Auffrischen nach dem
+         Wiederverbinden oder Unterbereich erneut angetippt): Entwurf und Revision vom Öffnen behalten, sonst gingen die Änderungen verloren */
+      if (next && cue && next.id === cue.id && editor.dirty) { running = !!next.running; q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Anspielen'); return; }
       if (next && localOpts && localOpts.id === next.id) { next.runOrder = localOpts.runOrder; next.direction = localOpts.direction; }
       cue = next;
       wanted = cue?.id ?? null;

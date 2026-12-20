@@ -1490,6 +1490,9 @@ await step('Auswahl im Raumbild: „Kanäle …“ in der Szene, „＋ Gruppe�
     await page.waitForFunction(() => !document.querySelector('#lsBar').hidden && window.ldc.stage.selectMode && !document.querySelector('#stageBox').hidden, { timeout: T(3000) });
     await page.evaluate((a) => window.ldc.lampSelect.set([a]), ids[0]);
     await page.waitForFunction((q) => document.querySelector(`#setupSeq [data-sf="${q}"]`)?.classList.contains('on'), { timeout: T(3000) }, env[0].q);
+    /* CI: ein Neuladen der Sequenz (z. B. das verschobene Auffrischen nach dem Anmelden, hier: „Sequenzen“ erneut antippen) war noch unterwegs,
+       als die Farbe kam – es überschrieb den Entwurf (Blau weg). Die Farbe kommt hier absichtlich, während das Neuladen läuft. */
+    await page.evaluate(() => { document.querySelector('#setupNav button[data-sub="seq"]').click(); const e = document.querySelector('#lsColor'); e.value = '#0000ff'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
     await setVal('#lsColor', '#0000ff');
     await page.waitForFunction((q) => /rgb\(0, ?0, ?255\)/.test(document.querySelector(`#setupSeq [data-sf="${q}"] .sqsw`)?.style.getPropertyValue('--c') || ''), { timeout: T(3000) }, env[0].q);
     // Chip in der Liste antippen → auch im Raumbild gewählt
@@ -1881,8 +1884,8 @@ await step('Einrichten › Lieder: Lied exportieren (.ldcsong), löschen, wieder
     await (await page.$('#sgImpFile')).uploadFile(file);
     await page.waitForSelector(`#dlgSongImport select[data-fx="${env.a}"]`, { timeout: T(8000) });
     assert.strictEqual(await page.$eval(`#dlgSongImport select[data-fx="${env.a}"]`, (e) => e.value), String(env.a), 'Vorschlag: gleiche Lampe weiterbenutzen');
-    await page.select(`#dlgSongImport select[data-fx="${env.a}"]`, 'new');
-    await page.waitForFunction(() => /1/.test(document.querySelector('#dlgSongImport [data-sum]').textContent) && document.querySelector('#dlgSongImport [data-pv] .warn'), { timeout: T(3000) });
+    /* die Vorschau zeichnet nach dem Laden noch einmal neu (vorhandene Funktionen) – page.select auf die alte Auswahl ginge verloren (CI) */
+    await selectRetry(`#dlgSongImport select[data-fx="${env.a}"]`, 'new', () => /1 neue Lampe/.test(document.querySelector('#dlgSongImport [data-sum]').textContent) && document.querySelector('#dlgSongImport [data-pv] .warn'));
     await clickNow('#dlgSongImport [data-go]');
     await page.waitForFunction(() => !document.querySelector('#dlgSongImport [data-res]').hidden, { timeout: T(10000) });
     await clickNow('#dlgSongImport [data-close]');
