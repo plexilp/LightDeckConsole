@@ -79,10 +79,13 @@ export function mountSongs(ctx, openEditor) {
   const allOwn = () => new Set(songs.flatMap((s) => [...ownIds(s)]));
 
   // ---------------------------------------------------------------- Laden und Speichern
-  async function loadData() {
-    const r = await api.call('project.extra.get', { key: 'songs' }).catch(() => ({ value: [] }));
-    songs = Array.isArray(r.value) ? r.value : [];
-    rev = r.rev ?? null;
+  // Fehler beim Laden (Verbindung weg) werfen, statt mit einer leeren Liste weiterzumachen: sonst überschriebe das nächste Speichern
+  // (neues Lied, Import) alle Lieder im Server mit der leeren bzw. kleinen Liste
+  async function loadData() { applyData(await api.call('project.extra.get', { key: 'songs' })); }
+  function applyData(r) {
+    songs = Array.isArray(r?.value) ? r.value : [];
+    rev = r?.rev ?? null;
+    unsaved = false;
     for (const s of songs) { s.parts ||= []; s.order ||= []; for (const p of s.parts) { p.changes ||= {}; p.effects ||= []; } }
   }
   async function loadFns() {
@@ -92,12 +95,25 @@ export function mountSongs(ctx, openEditor) {
     scenes = fns.filter((x) => x.type === 'Scene' && !own.has(x.id));
   }
   let saveChain = Promise.resolve(), busy = 0;   // busy: eigenes Speichern/Berechnen läuft (Ereignisse davon nicht neu laden)
+  let unsaved = false;   // letztes Speichern ist gescheitert (Verbindung weg): beim nächsten Öffnen erst die eigenen Änderungen senden
+  // gen: zählt eigene Änderungen. Ein Neuladen vom Server (Öffnen, Ereignis eines anderen Geräts) übernimmt seinen Stand nur, wenn
+  // während des Holens nichts geändert wurde – sonst überschriebe der ältere Stand die eben gemachte Änderung (langsames WLAN, Pi)
+  let gen = 0;
+  const dbg = { applies: 0, renders: 0, skipped: 0 };
+  window.ldcSongsDbg = () => ({ ...dbg, gen, busy, unsaved, pendingCommit: !!pendingCommit, noteTimer: !!noteTimer, cur: cur?.title ?? null, selPart });
+  /** Stand vom Server übernehmen, wenn seit g0 nichts Eigenes dazukam; true = übernommen */
+  function adopt(r, g0) {
+    if (gen !== g0 || busy || pendingCommit || noteTimer || unsaved) { dbg.skipped++; return false; }
+    const id = cur?.id; applyData(r); cur = songs.find((x) => x.id === id) || null; dbg.applies++;
+    return true;
+  }
   function save() {
+    gen++;
     const value = JSON.parse(JSON.stringify(songs));
     for (const x of value) { if (x.lineup) { x.lineup = cleanLineup(x.lineup); if (!x.lineup.length) delete x.lineup; } if (typeof x.notes === 'string') { x.notes = cleanText(x.notes, SONG_NOTES_MAX); if (!x.notes) delete x.notes; } }
     busy++;
     saveChain = saveChain.then(async () => {
-      try { const r = await api.call('project.extra.set', { key: 'songs', value }); rev = r.rev; } catch (e) { banner(e.message, 'bad'); }
+      try { const r = await api.call('project.extra.set', { key: 'songs', value }); rev = r.rev; unsaved = false; } catch (e) { unsaved = true; banner(e.message, 'bad'); }
       finally { busy--; }
     });
     return saveChain;
@@ -135,9 +151,10 @@ export function mountSongs(ctx, openEditor) {
   /** Änderung am offenen Lied: speichern und (kurz verzögert) in QLC+ abbilden */
   function commit(now = false) {
     const s = cur; if (!s) return Promise.resolve();
+    gen++;
     clearTimeout(commitTimer);
     pendingCommit = s;
-    const go = async () => { pendingCommit = null; await save(); await runMaterialize(s); renderParts(); };
+    const go = async () => { pendingCommit = null; await save(); await runMaterialize(s); renderPartsQuiet(); };
     if (now) return go();
     commitTimer = setTimeout(go, 350);
     return Promise.resolve();
@@ -175,6 +192,7 @@ export function mountSongs(ctx, openEditor) {
     return out.length ? out.join(' · ') : t('wie Basis');
   }
   function render() {
+    dbg.renders++;
     renderList();
     const ed = q('edit');
     if (!cur) { ed.innerHTML = `<p class="muted">${songs.length ? t('Links ein Lied wählen oder ein neues anlegen.') : t('Ein Lied wird einmal gepflegt (Basis-Stimmung, Teile wie Strophe und Refrain, Reihenfolge) und im Planer für jeden Gottesdienst benutzt.')}</p>`; return; }
@@ -254,6 +272,7 @@ export function mountSongs(ctx, openEditor) {
   // Notizen und Besetzung ändern das Licht nicht: nur speichern (kurz verzögert beim Tippen), nicht neu berechnen
   let noteTimer = null;
   function noteSave(now) {
+    gen++;
     clearTimeout(noteTimer); noteTimer = null;
     if (now) return save();
     noteTimer = setTimeout(() => { noteTimer = null; save(); }, 600);
@@ -273,21 +292,26 @@ export function mountSongs(ctx, openEditor) {
     const s = songs.find((x) => x.id === b.dataset.aiaccept); if (!s) return;
     try { await acceptAi(api, { songs: [s.id], functions: [...ownIds(s)] }); } catch (err) { banner(err.message, 'bad'); }
   });
+  /* Neuzeichnen im Hintergrund (nach dem Berechnen, beim Öffnen): unveränderte Bereiche bleiben stehen – sonst ginge eine Auswahl
+     oder ein Klick, der gerade in diesem Moment passiert, auf dem ersetzten Element verloren (langsamer Pi, volles WLAN) */
+  let quietRender = false;
+  const setHtml = (el, html) => { if (quietRender && el._ldcHtml === html) return; el._ldcHtml = html; el.innerHTML = html; };
+  function renderPartsQuiet() { quietRender = true; try { renderParts(); } finally { quietRender = false; } }
   function renderParts() {
     if (!cur || !q('tiles')) return;
     const s = cur;
     if (selPart && !s.parts.some((p) => p.id === selPart)) selPart = null;
     selPart ??= s.parts[0]?.id ?? null;
     /* jede Kachel mit eigenem „✕“ zum Entfernen (auch auf dem Handy sichtbar, nicht erst im Teil-Editor) */
-    q('tiles').innerHTML = s.parts.map((p) => `<div class="sgtilew"><button type="button" class="sgtile ${p.id === selPart ? 'on' : ''} ${isPreview(p) ? 'pv' : ''}" data-tile="${esc(p.id)}" style="--c:${esc(p.color || '#888')}">
+    setHtml(q('tiles'), s.parts.map((p) => `<div class="sgtilew"><button type="button" class="sgtile ${p.id === selPart ? 'on' : ''} ${isPreview(p) ? 'pv' : ''}" data-tile="${esc(p.id)}" style="--c:${esc(p.color || '#888')}">
         <small>${KINDS[p.kind]?.label || ''}${isPreview(p) ? ` · <span class="sgpvtag">▶ ${t('Vorschau')}</span>` : ''}</small><b translate="no">${esc(p.name)}</b><span class="sgsum">${esc(summary(p))}</span></button>
         <button type="button" class="sgtilerm" data-tilerm="${esc(p.id)}" aria-label="${t('Teil „{name}“ entfernen', { name: esc(p.name) })}" title="${t('Teil „{name}“ entfernen', { name: esc(p.name) })}">✕</button></div>`).join('')
-      || `<p class="muted small">${t('Noch keine Teile – „＋ Teil“.')}</p>`;
+      || `<p class="muted small">${t('Noch keine Teile – „＋ Teil“.')}</p>`);
     // Reihenfolge
     if (selOrder >= s.order.length) selOrder = s.order.length - 1;
-    q('order').innerHTML = s.order.map((pid, i) => { const p = s.parts.find((x) => x.id === pid); return p ? `<li draggable="true" data-oi="${i}" class="${i === selOrder ? 'on' : ''}" style="--c:${esc(p.color || '#888')}"><button type="button" data-osel="${i}" translate="no">${i + 1}. ${esc(p.name)}</button></li>` : ''; }).join('')
-      || `<li class="muted small">${t('Noch leer.')}</li>`;
-    q('oadd').innerHTML = s.parts.map((p) => `<button type="button" data-oadd="${esc(p.id)}" style="--c:${esc(p.color || '#888')}" translate="no">＋ ${esc(p.name)}</button>`).join('');
+    setHtml(q('order'), s.order.map((pid, i) => { const p = s.parts.find((x) => x.id === pid); return p ? `<li draggable="true" data-oi="${i}" class="${i === selOrder ? 'on' : ''}" style="--c:${esc(p.color || '#888')}"><button type="button" data-osel="${i}" translate="no">${i + 1}. ${esc(p.name)}</button></li>` : ''; }).join('')
+      || `<li class="muted small">${t('Noch leer.')}</li>`);
+    setHtml(q('oadd'), s.parts.map((p) => `<button type="button" data-oadd="${esc(p.id)}" style="--c:${esc(p.color || '#888')}" translate="no">＋ ${esc(p.name)}</button>`).join(''));
     for (const k of ['omv', 'orm']) box.querySelectorAll(`[data-${k}]`).forEach((b) => { b.disabled = selOrder < 0; });
     q('ocount').textContent = tn(s.order.length, '1 Schritt', '{n} Schritte');
     renderPart();
@@ -301,10 +325,10 @@ export function mountSongs(ctx, openEditor) {
   }
   function renderPartInner(el) {
     const p = cur?.parts.find((x) => x.id === selPart);
-    if (!p) { el.innerHTML = `<h4>${t('Teil')}</h4><p class="muted small">${t('Erst einen Teil anlegen.')}</p>`; return; }
+    if (!p) { setHtml(el, `<h4>${t('Teil')}</h4><p class="muted small">${t('Erst einen Teil anlegen.')}</p>`); return; }
     const e = Number(p.changes.energy) || 0;
     const effectFns = fns.filter((f) => EFFECT_TYPES.includes(f.type) && !allOwn().has(f.id) && !(p.effects || []).includes(f.id));
-    el.innerHTML = `<div class="row sgphrow"><h4 style="--c:${esc(p.color)}" class="sgph">${t('Teil')}: <span translate="no">${esc(p.name)}</span></h4><span class="grow"></span>
+    setHtml(el, `<div class="row sgphrow"><h4 style="--c:${esc(p.color)}" class="sgph">${t('Teil')}: <span translate="no">${esc(p.name)}</span></h4><span class="grow"></span>
         <button type="button" data-prm class="danger" title="${t('Teil aus dem Lied entfernen – auch aus der Reihenfolge')}">✕ ${t('Teil entfernen')}</button></div>
       <div class="row"><label>${t('Name')} <input data-pname value="${esc(p.name)}" maxlength="40" translate="no"></label>
         <label>${t('Art')} <select data-pkind>${kindOpts(p.kind)}</select></label>
@@ -337,7 +361,7 @@ export function mountSongs(ctx, openEditor) {
         <select data-fxadd aria-label="${t('Effekt dazu')}">${fnOptions(effectFns, { empty: '＋ ' + t('Effekt dazu …') })}</select></div>
       <div class="row"><label>${t('Überblendzeit (s)')} <input type="number" data-pfade min="0" max="60" step="0.5" value="${(Number(p.fadeMs) || 0) / 1000}" class="tiny"></label>
         <span class="grow"></span>
-        <button type="button" data-ptry class="primary" title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button></div>`;
+        <button type="button" data-ptry class="primary" title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button></div>`);
     syncPick();
   }
   const partFn = (p) => p.coll ?? p.scene ?? (exists(cur?.base) ? cur.base : null);
@@ -714,27 +738,37 @@ export function mountSongs(ctx, openEditor) {
   // von außen: anderswo gespeichert, Funktionen geändert, Basis geändert, laufende Funktionen
   api.on('project.extra', async (d) => {
     if (box.hidden || (d.key && d.key !== 'songs') || pendingCommit || busy || noteTimer) return;
+    const g0 = gen;
     const r = await api.call('project.extra.get', { key: 'songs' }).catch(() => null);
-    if (!r || r.rev === rev || busy || pendingCommit || noteTimer) return;
-    if (box.contains(document.activeElement) && document.activeElement.matches('textarea, input[data-lu]')) return;   /* nicht mitten im Tippen neu zeichnen */
-    const id = cur?.id; await loadData(); cur = songs.find((s) => s.id === id) || null; render();
+    if (!r || r.rev === rev) return;
+    if (box.contains(document.activeElement) && document.activeElement.matches('textarea, select, input')) return;   /* nicht mitten im Tippen/Auswählen neu zeichnen */
+    /* während des Ladens geändert (Klick, Eingabe) oder eigene Änderung noch nicht gespeichert: nichts überschreiben */
+    if (adopt(r, g0)) render();
   });
   /* anderswo Funktionen angelegt/gelöscht/umbenannt (anderes Gerät, Szenen-Editor, KI): Auswahllisten (Basis, Effekte) auffrischen –
      sonst fehlte eine eben angelegte Szene in der Basis-Auswahl, bis man die Seite neu öffnet */
   let listTimer = null;
+  /* was die Auswahllisten zeigen (Basis-Szenen, Effekte, Gruppen) – neu gezeichnet wird nur, wenn sich daran etwas geändert hat:
+     eigene Teil-Szenen/Abläufe (Berechnen) ändern nichts Sichtbares, und ein Neuzeichnen mitten im Klicken/Auswählen ginge verloren */
+  const listSig = () => { const own = allOwn(); return JSON.stringify([fns.filter((f) => !own.has(f.id) && (f.type === 'Scene' || EFFECT_TYPES.includes(f.type))).map((f) => [f.id, f.name, f.type, f.path || '']),
+    groups.map((g) => [g.id, g.name])]); };
   api.on('function.list', () => {
     if (box.hidden) return;
     clearTimeout(listTimer);
     listTimer = setTimeout(async () => {
       if (box.hidden || busy || pendingCommit || noteTimer) return;
-      if (box.contains(document.activeElement) && document.activeElement.matches('textarea, input')) return;   /* nicht mitten im Tippen */
-      await loadFns().catch(() => {}); render();
+      if (box.contains(document.activeElement) && document.activeElement.matches('textarea, select, input')) return;   /* nicht mitten im Tippen */
+      const before = listSig();
+      await loadFns().catch(() => {});
+      if (box.hidden || listSig() === before) return;
+      if (busy || pendingCommit || noteTimer) { listTimer = setTimeout(() => { if (!box.hidden && !busy && !pendingCommit && !noteTimer) render(); }, 600); return; }
+      render();
     }, 300);
   });
   let baseTimer = null;
   api.on('function.changed', (d) => {
     if (box.hidden || !cur || d.id !== cur.base) return;
-    clearTimeout(baseTimer); baseTimer = setTimeout(() => { if (cur) runMaterialize(cur).then(renderParts); }, 600);
+    clearTimeout(baseTimer); baseTimer = setTimeout(() => { if (cur) runMaterialize(cur).then(renderPartsQuiet); }, 600);
   });
   // Vorschau von außen beendet (Live › Stopp, „Alles aus“, anderes Gerät): Leiste weg
   api.on('function.state', (d) => { if (preview && d.id === preview.id && !d.running) { preview = null; renderPreview(); } });
@@ -765,11 +799,14 @@ export function mountSongs(ctx, openEditor) {
       shown = (async () => {
         try {
           await flush();
-          await loadData(); await loadFns();
-          const id = cur?.id; cur = songs.find((s) => s.id === id) || null;
+          if (unsaved) await save();   /* Speichern scheiterte (Verbindung weg): eigene Änderungen nicht mit dem alten Stand überschreiben */
+          const g0 = gen;
+          const r = await api.call('project.extra.get', { key: 'songs' });
+          await loadFns();
+          adopt(r, g0);   /* inzwischen geklickt (neues Lied, Teil …): der eigene Stand ist neuer */
           render();
           renderPreview();
-          if (cur) { await runMaterialize(cur); renderParts(); }
+          if (cur) { await runMaterialize(cur); renderPartsQuiet(); }
         } catch (err) { if (err.code !== 'closed') banner(t('Lieder: {error}', { error: err.message }), 'bad'); }
       })();
       return shown;

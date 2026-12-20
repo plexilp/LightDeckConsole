@@ -399,9 +399,12 @@ export function mountSetup(ctx) {
     $('#faSearch').focus();
     search('');
   }
+  let searchSeq = 0;
   async function search(q) {
+    const n = ++searchSeq;
     try {
       const r = await api.call('library.search', { q, limit: 60 });
+      if (n !== searchSeq) return;   // inzwischen weitergetippt: eine ältere (langsamere) Antwort überschreibt die Treffer nicht
       const generic = 'generic dimmer'.includes(q.toLowerCase().trim()) ? `<button type="button" data-generic="1"><b>Generic Dimmer</b> <small>${t('einfache Dimmer, Kanalzahl frei')}</small></button>` : '';
       $('#faHits').innerHTML = generic + r.items.map((i, n) => `<button type="button" data-hit="${n}"><b>${esc(i.model)}</b> <small>${esc(i.manufacturer)}${i.user ? ' · ' + t('eigene') : ''}</small></button>`).join('')
         + (r.total > r.items.length ? `<p class="muted small">${t('{n} Treffer – Suche eingrenzen', { n: r.total })}</p>` : '') + (r.total || generic ? '' : `<p class="muted small">${t('Nichts gefunden.')}</p>`);
