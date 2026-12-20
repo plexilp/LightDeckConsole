@@ -7,6 +7,7 @@ import { t, locale } from './i18n.js';
 import { songOfChaser, onSongIndex, partsLine } from './songindex.js';
 import { KINDS } from './songs.js';
 import { fnOptions } from './fnselect.js';
+import { emptyCard } from './pagekit.js';
 import { stepTitle, stepText, fnNote, onFnNotes, songByChaser, songHasNotes, songNotesHtml, lineupSummary, notesShown, setNotesShown, onNotesToggle } from './notes.js';
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
@@ -121,7 +122,9 @@ export function mountCue(ctx) {
     if (!cue) {
       $('#cueCur').textContent = '–'; $('#cueCurNote').textContent = ''; $('#cueNext').textContent = '–'; $('#cueNextNote').textContent = '';
       $('#cueCurNotes').innerHTML = ''; $('#cueNextNotes').textContent = '';
-      $('#cueList').innerHTML = `<li class="empty">${t('Für einen Ablauf ein Lauflicht (Chaser) mit Schritten anlegen. Notizen je Schritt erscheinen hier groß.')}</li>`;
+      $('#cueList').innerHTML = `<li class="emptyli">${emptyCard({ icon: '📋', title: t('Noch kein Ablauf'),
+        text: t('Für einen Ablauf ein Lauflicht (Chaser) mit Schritten anlegen. Notizen je Schritt erscheinen hier groß.') + ' ' + t('Am schnellsten baust du ihn im Planer aus der Liedliste des Gottesdienstes.'),
+        actions: [{ attrs: 'data-proxy="#cueNew"', role: 'technician', label: '＋ ' + t('Neuer Ablauf'), primary: true }, { attrs: 'data-planner', role: 'technician', label: '📋 ' + t('Im Planer bauen') }], topic: 'Ablauf' })}</li>`;
       info.textContent = '';
       return;
     }
@@ -243,6 +246,10 @@ export function mountCue(ctx) {
   $('#cueStop').onclick = () => act('cue.stop');
   $('#cueSongBar').addEventListener('click', (e) => { const b = e.target.closest('button'); if (b && !b.disabled) songAct(b); });
   $('#cueList').addEventListener('click', (e) => {
+    if (e.target.closest('[data-planner]')) {   /* leerer Ablauf: zum Planer (Einrichten) */
+      document.querySelector('#areas button[data-area="setup"]')?.click();
+      const b = document.querySelector('#setupNav button[data-sub="planner"]'); b?.click(); return;
+    }
     if (e.target.closest('[data-showview]')) { shv?.act(e.target, e); return; }   // Show-Schritt: Abspielen, Marker, Balken
     const sb = e.target.closest('button[data-cpart], button[data-csong]');
     if (sb) { if (!sb.disabled) songAct(sb); return; }

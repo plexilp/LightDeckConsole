@@ -2,6 +2,8 @@
 // Marker, Raster (BPM/Taktart), Einrasten, Mehrfachauswahl, Kopieren/Einfügen, Rückgängig, Abspielen ab Stelle, Schleife.
 // QLC+ spielt die Show ab (Konzept 4.1, KONZEPT-SHOWS.md Stufe S1).
 import { t, tn } from './i18n.js';
+import { pageHead, moreMenu, mi, emptyCard } from './pagekit.js';
+import { foldOpen } from './morefold.js';
 import { fnOptions } from './fnselect.js';
 import { normGrid, beatMs, barMs, gridLines, snapTime, magnetTime, fmtTime, barBeat, labelStep, tapBpm, SIGNATURES } from './showgrid.js';
 import { wave, waveNow, drawWave } from './showwave.js';
@@ -33,10 +35,10 @@ export function mountShows(ctx) {
   const snap = Object.assign({ beat: true, bar: false, marker: true, edge: true }, pref('snap', {}));
   let follow = pref('follow', true) !== false;
 
-  box.innerHTML = `<div class="row">
-      <label>${t('Show')} <select data-sel aria-label="${t('Show')}"></select></label>
-      <button type="button" data-new>${t('＋ Neue Show')}</button>
-      <button type="button" data-sren title="${t('Show umbenennen')}">${t('✎ Umbenennen')}</button><button type="button" data-sdup title="${t('Kopie der Show anlegen')}">${t('⧉ Duplizieren')}</button><button type="button" data-sdel class="danger" title="${t('Show löschen')}">${t('🗑 Löschen')}</button></div>
+  box.innerHTML = `${pageHead({ primary: `<label>${t('Show')} <select data-sel aria-label="${t('Show')}" translate="no"></select></label>
+      <button type="button" data-new>${t('＋ Neue Show')}</button>`,
+      tip: t('Eine Show ist eine Zeitleiste: Szenen, Effekte und Musik liegen auf Spuren und laufen auf die Sekunde genau ab – z. B. für ein Krippenspiel oder ein Lied mit festem Licht. Tippen auf die Zeitleiste setzt den Abspielkopf. Balken ziehen verschiebt (am Rand: Länge), Strg/Umschalt oder langes Drücken wählt mehrere. Zoom: Strg+Mausrad oder zwei Finger.'), topic: 'Shows',
+      more: moreMenu([mi('data-sren', '✎', t('Umbenennen'), t('Show umbenennen')), mi('data-sdup', '⧉', t('Duplizieren'), t('Kopie der Show anlegen')), mi('data-sdel', '🗑', t('Löschen'), t('Show löschen'), 'danger')], t('Weitere Aktionen für diese Show')) })}
     <div class="shbar" data-transport>
       <button type="button" data-home title="${t('Abspielkopf an den Anfang')}" aria-label="${t('Abspielkopf an den Anfang')}">⏮</button>
       <button type="button" data-play class="primary" title="${t('Abspielen ab Abspielkopf (Leertaste)')}">${t('▶ Abspielen')}</button><button type="button" data-stop title="${t('Stopp – Abspielkopf zurück zum Start')}">${t('■ Stopp')}</button>
@@ -49,12 +51,12 @@ export function mountShows(ctx) {
     <div class="shbar">
       <button type="button" data-addtrack>${t('＋ Spur')}</button><button type="button" data-additem title="${t('Eintrag auf der gewählten Spur ans Ende setzen')}">${t('＋ Eintrag')}</button><button type="button" data-addaudio title="${t('Musik aus „Audio & Video“ auf eine Spur legen')}">${t('♪ Musik')}</button>
       <span class="shgap"></span>
-      <span class="shsnap" role="group" aria-label="${t('Einrasten')}">${t('Einrasten:')}
-        <button type="button" data-snap="beat">${t('Schlag')}</button><button type="button" data-snap="bar">${t('Takt')}</button><button type="button" data-snap="marker">${t('Marker')}</button><button type="button" data-snap="edge">${t('Kanten')}</button></span>
-      <span class="shgap"></span>
       <span class="shzoom"><button type="button" data-zout aria-label="${t('Verkleinern')}">−</button><input type="range" data-zoom min="0" max="1000" aria-label="${t('Zoom')}"><button type="button" data-zin aria-label="${t('Vergrößern')}">＋</button></span>
       <button type="button" data-follow title="${t('Zeitleiste folgt beim Abspielen')}">${t('⇥ Folgen')}</button></div>
-    <details class="shgrid" data-gridbox><summary data-gridsum></summary><div class="shbar">
+    <details class="shgrid morefold" data-gridbox data-more="show.grid"><summary data-gridsum></summary><div class="shbar">      
+      <span class="shsnap" role="group" aria-label="${t('Einrasten')}">${t('Einrasten:')}
+        <button type="button" data-snap="beat">${t('Schlag')}</button><button type="button" data-snap="bar">${t('Takt')}</button><button type="button" data-snap="marker">${t('Marker')}</button><button type="button" data-snap="edge">${t('Kanten')}</button></span>
+      </div><div class="shbar">
       <label>${t('BPM')} <input type="number" data-bpm min="20" max="400" step="0.1" class="tiny"></label>
       <button type="button" data-tap title="${t('Im Takt tippen')}">${t('👆 Tippen')}</button>
       <button type="button" data-estimate title="${t('Tempo und ersten Schlag aus der Musik der Show schätzen')}">${t('♪ Aus der Musik schätzen')}</button>
@@ -65,9 +67,9 @@ export function mountShows(ctx) {
       <div class="timeline" data-tl tabindex="0"></div>
       <div class="showedit shside" data-edit></div>
     </div>
-    <p class="muted small">${t('Tippen auf die Zeitleiste setzt den Abspielkopf. Balken ziehen verschiebt (am Rand: Länge), Strg/Umschalt oder langes Drücken wählt mehrere. Zoom: Strg+Mausrad oder zwei Finger.')}</p>`;
+`;
   const tl = box.querySelector('[data-tl]');
-  box.querySelector('[data-gridbox]').open = window.innerWidth > 640;   // Handy: Raster zugeklappt (spart Platz über der Zeitleiste)
+  box.querySelector('[data-gridbox]').open = foldOpen('show.grid');   // „Mehr“: Raster und Einrasten, je Gerät gemerkt (anfangs zu – spart Platz über der Zeitleiste)
   const ed = box.querySelector('[data-edit]');
 
   // ---------- Zustand
@@ -240,7 +242,9 @@ export function mountShows(ctx) {
   // ---------- Zeichnen
   function render() {
     renderBars();
-    if (!show) { tl.innerHTML = `<p class="muted">${t('Noch keine Show – „＋ Neue Show“.')}</p>`; ed.innerHTML = ''; return; }
+    if (!show) { tl.innerHTML = emptyCard({ icon: '🎬', title: t('Noch keine Show'),
+      text: t('Eine Show ist eine Zeitleiste mit Spuren: Szenen, Effekte und Musik laufen auf die Sekunde genau ab – z. B. ein Krippenspiel oder ein Lied mit festem Licht zur Musik.'),
+      actions: [{ attrs: 'data-proxy="#setupShow [data-new]"', label: '＋ ' + t('Erste Show anlegen'), primary: true }], topic: 'Shows' }); ed.innerHTML = ''; return; }
     const p = px();
     const end = showLen();
     const len = Math.max(60000, end + 20000, head + 10000);
@@ -285,7 +289,7 @@ export function mountShows(ctx) {
     const s = `${grid.num}/${grid.den}`;
     if (![...sig.options].some((o) => o.value === s)) sig.insertAdjacentHTML('beforeend', `<option>${s}</option>`);
     sig.value = s;
-    box.querySelector('[data-gridsum]').textContent = t('Raster: {bpm} BPM · {sig}', { bpm: grid.bpm, sig: s });
+    box.querySelector('[data-gridsum]').textContent = t('Mehr: Raster ({bpm} BPM · {sig}) und Einrasten', { bpm: grid.bpm, sig: s });
     box.querySelector('[data-undo]').disabled = !hist.undo.length;
     box.querySelector('[data-redo]').disabled = !hist.redo.length;
     const lb = box.querySelector('[data-loop]');

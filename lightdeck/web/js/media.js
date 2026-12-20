@@ -4,6 +4,8 @@
 
 import { mountAudioTrigger } from './audiotrigger.js';
 import { t, tn, tServer } from './i18n.js';
+import { pageHead, emptyCard } from './pagekit.js';
+import { foldHtml } from './morefold.js';
 
 const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
@@ -11,10 +13,11 @@ const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(
 export function mountMedia(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupMedia');
-  box.innerHTML = `<p class="muted small">${t('Musik oder Videos hochladen und als Funktion anlegen – dann lassen sie sich wie Szenen im Ablauf, in Shows,\n      auf Layout-Knöpfen oder per Zeitplan starten. Abgespielt wird auf dem Gerät mit LightDeck (Lautsprecher bzw. Bildschirm dort), nicht im Browser.\n      Audio: mp3, wav, ogg, flac, m4a · Video: mp4, webm, mkv, mov · höchstens 50 MB je Datei.')}</p>
-    <div class="row"><label class="filebtn primary">${t('⤒ Datei hochladen')}<input type="file" data-file accept="audio/*,video/*,.mp3,.wav,.ogg,.flac,.m4a,.mp4,.webm,.mkv,.mov" multiple hidden></label>
-      <progress data-prog max="1" value="0" hidden></progress><span class="grow"></span><span data-info class="muted small"></span>
-      <label>${t('Tonausgang')} <select data-dev aria-label="${t('Tonausgang des Geräts')}"></select></label></div>
+  box.innerHTML = `${pageHead({ primary: `<label class="filebtn primary">${t('⤒ Datei hochladen')}<input type="file" data-file accept="audio/*,video/*,.mp3,.wav,.ogg,.flac,.m4a,.mp4,.webm,.mkv,.mov" multiple hidden></label>
+      <progress data-prog max="1" value="0" hidden></progress>`,
+      tip: t('Musik oder Videos hochladen und als Funktion anlegen – dann lassen sie sich wie Szenen im Ablauf, in Shows,\n      auf Layout-Knöpfen oder per Zeitplan starten. Abgespielt wird auf dem Gerät mit LightDeck (Lautsprecher bzw. Bildschirm dort), nicht im Browser.\n      Audio: mp3, wav, ogg, flac, m4a · Video: mp4, webm, mkv, mov · höchstens 50 MB je Datei.'), topic: 'Audio',
+      info: '<span data-info class="muted small"></span>' })}
+    ${foldHtml('media.more', t('Mehr: Tonausgang'), `<div class="row"><label>${t('Tonausgang')} <select data-dev aria-label="${t('Tonausgang des Geräts')}"></select></label></div>`)}
     <table class="fxtable"><thead><tr><th>${t('Datei')}</th><th>${t('Größe')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
     <div id="audioTrig" class="audiotrig"></div>`;
   const rows = box.querySelector('[data-rows]');
@@ -45,7 +48,9 @@ export function mountMedia(ctx) {
           || `<button type="button" data-make>${t('＋ als Funktion')}</button>`}</td>
         <td class="nowrap"><a class="btnlink" href="/api/v2/media/${encodeURIComponent(f.name)}" download title="${t('herunterladen (z. B. zum Sichern)')}">⤓</a>
           <button type="button" data-del class="danger" title="${t('Datei löschen')}">✕</button></td></tr>`;
-    }).join('') || `<tr><td colspan="4" class="muted">${t('Noch keine Dateien.')}</td></tr>`;
+    }).join('') || `<tr><td colspan="4">${emptyCard({ icon: '🎵', title: t('Noch keine Dateien.'),
+      text: t('Lade Musik oder ein Video hoch und mach daraus eine Funktion – dann startet sie wie eine Szene im Ablauf, in einer Show oder per Knopf. Abgespielt wird am Gerät mit LightDeck.'),
+      actions: [{ attrs: 'data-proxy="#setupMedia [data-file]"', label: '⤒ ' + t('Erste Datei hochladen'), primary: true }], topic: 'Audio' })}</td></tr>`;
     box.querySelector('[data-info]').textContent = files.length ? tn(files.length, '1 Datei', '{n} Dateien') : '';
   }
   function upload(file) {

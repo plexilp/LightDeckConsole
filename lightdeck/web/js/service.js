@@ -3,6 +3,8 @@
 // API: chaser.create, project.extra.get/set ("songMoods", "songs", "presentation"), planner.churchtools.*, presentation.*.
 // Lied-Bibliothek (Einrichten › Lieder, songs.js): ein Lied mit gleichem Titel ersetzt die „Stimmung je Lied“ durch seinen Lied-Ablauf.
 import { t, tn, locale, tServer } from './i18n.js';
+import { pageHead, moreMenu, mi, infoTip } from './pagekit.js';
+import { foldHtml } from './morefold.js';
 import { fnOptions, byName } from './fnselect.js';
 import { MOOD_TYPES, normT, suggestMood, parseList, cleanTitle, planHistory, rowTarget, rowSong as coreRowSong,
   needsSong as coreNeedsSong, newSongsFor, suggestFor, planRecord, planSteps } from './core/plancore.js';
@@ -25,14 +27,13 @@ export function mountService(ctx) {
   // – zum Wiederöffnen, Kopieren als Vorlage und als Gedächtnis „welches Lied hatte welche Stimmung“.
   let plans = [], openPlan = null, transient = null;   // transient: aus einem Ablauf gebaut, noch nicht gespeichert
   const pbox = document.querySelector('#setupPlanner');
-  pbox.innerHTML = `<p class="muted small">${t('Aus der Liedliste einen Ablauf bauen – mit passender Stimmung je Lied. Vorschläge kommen aus früheren Abläufen, gemerkten Liedern und den Namen der Szenen.')}</p>
-    <div class="row plplans"><label>${t('Gespeicherte Abläufe')} <select data-plans aria-label="${t('Gespeicherte Abläufe')}"></select></label>
-      <button type="button" data-popen title="${t('Diesen Ablauf im Planer öffnen und ändern')}">${t('Öffnen')}</button>
-      <button type="button" data-pcopy title="${t('Als Vorlage für einen neuen Gottesdienst übernehmen')}">${t('⧉ Als Vorlage')}</button>
-      <button type="button" data-pdel class="danger" title="${t('Nur den Plan vergessen – der Ablauf selbst bleibt')}">✕</button>
-      <span class="grow"></span><button type="button" data-pnew>${t('＋ Neuer Plan')}</button></div>
-    <div class="row plfrom"><label>${t('Aus einem Ablauf füllen')} <select data-fromcue aria-label="${t('Aus einem Ablauf füllen')}"></select></label>
-      <button type="button" data-loadcue title="${t('Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf')}">${t('Laden')}</button></div>
+  pbox.innerHTML = `${pageHead({ primary: `<label>${t('Gespeicherte Abläufe')} <select data-plans aria-label="${t('Gespeicherte Abläufe')}" translate="no"></select></label>
+      <button type="button" data-popen title="${t('Diesen Ablauf im Planer öffnen und ändern')}">${t('Öffnen')}</button>`,
+      tip: t('Aus der Liedliste einen Ablauf bauen – mit passender Stimmung je Lied. Vorschläge kommen aus früheren Abläufen, gemerkten Liedern und den Namen der Szenen.'), topic: 'Planer',
+      info: `<button type="button" data-pnew>${t('＋ Neuer Plan')}</button>`,
+      more: moreMenu([mi('data-pcopy', '⧉', t('Als Vorlage'), t('Als Vorlage für einen neuen Gottesdienst übernehmen')),
+        mi('data-totext', '📋', t('Als Text'), t('Die Punkte unten als Text ausgeben (zum Kopieren)')),
+        mi('data-pdel', '🗑', t('Plan vergessen'), t('Nur den Plan vergessen – der Ablauf selbst bleibt'), 'danger')], t('Weitere Aktionen für diesen Plan')), cls: 'plplans' })}
     <p class="plstate small" data-pstate hidden></p>
     <div class="grid2 plsrc">
       <label>${t('Liedliste (eine Zeile je Lied oder Programmpunkt)')}<textarea data-list rows="7" placeholder="Großer Gott, wir loben dich&#10;Begrüßung&#10;10.000 Reasons&#10;Predigt&#10;Segen"></textarea>
@@ -48,15 +49,18 @@ Begrüßung
 Lied: Segne uns, o Herr
 Punkt: Kinder-Abschied
 Predigt</pre></details>
-        <span class="row"><button type="button" data-fromtext>${t('Liste übernehmen')}</button><button type="button" data-totext title="${t('Die Punkte unten als Text ausgeben (zum Kopieren)')}">${t('📋 Als Text')}</button></span></label>
-      <div class="ctbox"><b>${t('Aus ChurchTools')}</b>
+        <span class="row"><button type="button" data-fromtext>${t('Liste übernehmen')}</button></span></label></div>
+    ${foldHtml('planner.more', t('Mehr: aus einem Ablauf füllen, ChurchTools'), `<div class="row plfrom"><label>${t('Aus einem Ablauf füllen')} <select data-fromcue aria-label="${t('Aus einem Ablauf füllen')}"></select></label>
+      <button type="button" data-loadcue title="${t('Die Schritte dieses Ablaufs als Liste in den Planer holen – „✓ Ablauf erstellen“ ändert dann genau diesen Ablauf')}">${t('Laden')}</button></div>
+    <div class="ctbox"><b>${t('Aus ChurchTools')}</b>
         <div class="row"><select data-ctevent aria-label="${t('Gottesdienst in ChurchTools')}"><option value="">${t('– erst laden –')}</option></select><button type="button" data-ctload>${t('Termine laden')}</button><button type="button" data-ctagenda>${t('Ablauf holen')}</button></div>
         <details data-ctcfg><summary class="small">${t('ChurchTools einrichten (Admin)')}</summary>
           <label>${t('Adresse')} <input data-cturl placeholder="https://gemeinde.church.tools"></label>
           <label>${t('Login-Token')} <input data-cttoken type="password" placeholder="${t('Login-Token einfügen')}" autocomplete="off"></label>
           <p class="small muted">${t('Den Login-Token gibt es in ChurchTools unter dem eigenen Profil (Berechtigungen › Login-Token). Er bleibt auf diesem Gerät und geht nie an den Browser.')}</p>
-          <button type="button" data-ctsave>${t('Speichern')}</button></details></div></div>
-    <div class="row"><label>${t('Standard-Stimmung für Lieder')} <select data-def></select></label><label>${t('Übergang je Schritt (s)')} <input type="number" data-fade min="0" max="60" step="0.5" value="2" class="tiny"></label></div>
+          <button type="button" data-ctsave>${t('Speichern')}</button></details></div>`)}
+    <div class="row"><label>${t('Standard-Stimmung für Lieder')} <select data-def></select></label><label>${t('Übergang je Schritt (s)')} <input type="number" data-fade min="0" max="60" step="0.5" value="2" class="tiny"></label>
+      ${infoTip(t('Standard-Stimmung: diese Szene bekommen Lieder, für die es noch keinen Vorschlag gibt. Übergang: so lange blendet der Ablauf von einem Schritt in den nächsten.'))}</div>
     <datalist id="plSongs"></datalist>
     <table class="fxtable plrows"><thead><tr><th>#</th><th>${t('Titel')}</th><th>${t('Art')}</th><th>${t('Stimmung')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
     <div class="row"><button type="button" data-add>${t('＋ Lied / Punkt')}</button>
@@ -345,7 +349,8 @@ Predigt</pre></details>
 
   // ---------------------------------------------------------------- Präsentation
   const xbox = document.querySelector('#setupPresent');
-  xbox.innerHTML = `<label class="bigsw"><input type="checkbox" data-c="enabled"> ${t('Licht folgt der Präsentation')}</label>
+  xbox.innerHTML = `${pageHead({ primary: `<label class="bigsw"><input type="checkbox" data-c="enabled"> ${t('Licht folgt der Präsentation')}</label>`,
+      tip: t('Das Licht folgt dem Liedtext-Programm (OpenLP, ProPresenter …): ein neues Lied startet seine Stimmung, eine neue Folie kann den Ablauf weiterschalten, Regeln reagieren auf Wörter im Titel oder auf der Folie.'), topic: 'Präsentation' })}
     <div class="row"><label>${t('Programm')} <select data-c="source"><option value="openlp">OpenLP</option><option value="propresenter">${t('ProPresenter 7 (ab 7.9)')}</option>
       <option value="http">${t('anderes Programm über das Netzwerk (z. B. SongBeamer, Companion, Skript)')}</option></select></label>
       <label data-hostrow>${t('Rechner (IP)')} <input data-c="host" placeholder="192.168.1.20" class="mid"></label><label data-hostrow>${t('Port')} <input data-c="port" type="number" min="1" max="65535" class="port"></label></div>
@@ -354,8 +359,7 @@ Predigt</pre></details>
     <div class="row"><label><input type="checkbox" data-c="songMoods"> ${t('Liedwechsel → Stimmung aus „Lied → Stimmung“')}</label>
       <label>${t('Übergang (s)')} <input data-c="fade" type="number" min="0" max="60" step="0.5" class="tiny"></label></div>
     <div class="row"><label>${t('Jede neue Folie:')} <select data-c="slideCue"></select></label></div>
-    <h4>${t('Regeln')} <small class="muted">${t('– wenn der Liedtitel oder die Folie einen Text enthält')}</small></h4>
-    <table class="fxtable"><tbody data-rules></tbody></table><button type="button" data-addrule>${t('＋ Regel')}</button>
+    ${foldHtml('present.rules', `${t('Mehr: Regeln')} <small class="muted">${t('– wenn der Liedtitel oder die Folie einen Text enthält')}</small>`, `<table class="fxtable"><tbody data-rules></tbody></table><div class="row"><button type="button" data-addrule>${t('＋ Regel')}</button></div>`)}
     <h4>${t('Lied → Stimmung')} <small class="muted">${t('– füllt auch der Planer')}</small></h4>
     <table class="fxtable"><tbody data-moods></tbody></table><button type="button" data-addmood>${t('＋ Lied')}</button>
     <h4>${t('Ausprobieren')}</h4>
