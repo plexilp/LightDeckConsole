@@ -3,6 +3,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: engine.override.set/clear mit { universe, address, value }.
 // Hat Vorrang vor Szenen, bis „Freigeben“ – zum Anschließen neuer Lampen und zur Fehlersuche.
 import { t, tn, locale } from './i18n.js';
+import { moreMenu, mi, infoTip } from './pagekit.js';
 
 const KEY = 'dmxtest';
 const SIZES = [16, 32, 64, 128, 512];
@@ -11,17 +12,17 @@ const SIZES = [16, 32, 64, 128, 512];
 export function mountDmxTest(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupDmx');
-  box.innerHTML = `<div class="row">
+  box.innerHTML = `<div class="row pghead">
       <label>${t('Universe')} <select data-uni></select></label>
       <button type="button" data-page="-1" title="${t('Seite zurück')}">◀</button>
       <label>${t('ab Adresse')} <input type="number" data-start min="1" max="512" value="1" class="tiny"></label>
       <button type="button" data-page="1" title="${t('Seite weiter')}">▶</button>
       <label>${t('je Seite')} <select data-size>${SIZES.map((n) => `<option ${n === 32 ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+      ${infoTip(t('Setzt DMX-Adressen direkt – mit Vorrang vor Szenen, bis „Freigeben“. Gut zum Anschließen neuer Lampen\n      (Adresse hochziehen und schauen, welche Lampe reagiert) und zum schnellen Einleuchten. Graue Zahlen zeigen, was QLC+ gerade ausgibt.\n      Gesetzte Werte bleiben beim Blättern erhalten; beim Verlassen wird alles freigegeben.'), 'Mischpult')}
       <span class="grow"></span>
-      <button type="button" data-all="0" title="${t('alle Regler dieser Seite auf 0')}">${t('Seite 0')}</button><button type="button" data-all="255" title="${t('alle Regler dieser Seite voll')}">${t('Seite voll')}</button>
       <button type="button" data-scene title="${t('gesetzte Werte als neue Szene speichern')}">${t('Als Szene …')}</button>
-      <button type="button" data-release class="primary">${t('Freigeben')}</button></div>
-    <p class="muted small">${t('Setzt DMX-Adressen direkt – mit Vorrang vor Szenen, bis „Freigeben“. Gut zum Anschließen neuer Lampen\n      (Adresse hochziehen und schauen, welche Lampe reagiert) und zum schnellen Einleuchten. Graue Zahlen zeigen, was QLC+ gerade ausgibt.\n      Gesetzte Werte bleiben beim Blättern erhalten; beim Verlassen wird alles freigegeben.')}</p>
+      <button type="button" data-release class="primary">${t('Freigeben')}</button>
+      ${moreMenu([mi('data-all="0"', '⤓', t('Seite 0'), t('alle Regler dieser Seite auf 0')), mi('data-all="255"', '⤒', t('Seite voll'), t('alle Regler dieser Seite voll'))], t('Weitere Aktionen'))}</div>
     <div class="dmxgrid" data-grid></div>`;
   const values = new Map();   // "u:addr" → Wert (gesetzt)
   let fixtures = [], universes = 1;
@@ -134,7 +135,7 @@ export function mountDmxTest(ctx) {
     if (e.target.matches('[data-uni], [data-start], [data-size]')) render();
   });
   box.addEventListener('click', (e) => {
-    const el = e.target;
+    const el = e.target.closest?.('.ovfmenu button') || e.target;   /* ⋯-Eintrag: Klick auf Symbol/Text zählt */
     if (el.dataset.page) { box.querySelector('[data-start]').value = Math.max(1, Math.min(513 - size(), start() + Number(el.dataset.page) * size())); render(); }
     if (el.dataset.all !== undefined) {
       const u = uni(), s = start();

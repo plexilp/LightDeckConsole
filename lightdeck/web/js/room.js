@@ -7,6 +7,7 @@ import { normalizeVenue, cameraPresets } from '../sim/venue.js';
 import { isMoving, headCount } from '../sim/fixtures.js';
 import { simulatorExtra } from './show.js';
 import { t } from './i18n.js';
+import { infoTip } from './pagekit.js';
 
 const round = (v) => Math.round(v * 100) / 100;
 
@@ -42,6 +43,8 @@ export function mountRoom(ctx, getStage) {
   const editor = new RoomEditor({ venue: () => st.show.venue, save, onChange: () => { venueUi.renderObjects(); updateArrange(); } });
   const venueUi = mountVenue({ venue: () => st.show.venue, setVenue: (v) => { st.show.venue = normalizeVenue(v); fillCamPresets(); }, save, toast: (msg, k) => banner(msg, k === 'bad' ? 'bad' : ''), editor });
 
+  // ⓘ: was „Lampen“ und „Möbel & Raum“ bedeuten (Redesign R5)
+  $('#roomWhat').insertAdjacentHTML('afterend', infoTip(t('Lampen: Lampen im Raum antippen, ziehen und einstellen (Position, Ausrichtung, Name). Möbel & Raum: Altar, Orgel, Wände, Bühne und eigene 3D-Modelle setzen – das Raumbild zeigt dann, wie das Licht im echten Raum wirkt.'), 'Raum'));
   // ---------------------------------------------------------------- Ansicht und was bearbeitet wird
   function setView(mode) {
     const stage = getStage();
