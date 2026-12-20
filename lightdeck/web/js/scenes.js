@@ -1,9 +1,10 @@
 // LightDeck Console – Szenen einrichten: Liste, neue Szene, umbenennen, löschen, Lampen mit Reglern je Kanal, anspielen.
 // Neue Datei für LightDeck Console (Apache-2.0). API: function.list, scene.get/create/values.set, function.rename/delete/start/stop.
+// Redesign R4: Bausteine der Gruppen-Karten in scenegroups.js (auch für die Basis-Karte im Lied); läuft auch in der Schublade (drawer.js).
 import { fnNoteField, keepNoteFocus } from './notes.js';
-import { ROLE_LABELS } from '../sim/fixtures.js';
-import { colorValues, colorOf as coreColorOf, extraChannelValues, EXT_ROLE, mixWith } from './core/colorcore.js';
-import { colorMix, manualExtra, syncExtra, rgbFor } from './colormix.js';
+import { colorValues, colorOf as coreColorOf } from './core/colorcore.js';
+import { colorMix, syncExtra } from './colormix.js';
+import { sceneByFx, channelName, chanAttrs, chanInfo, differs, grpSub, groupLayout, groupInfo, quickValues } from './scenegroups.js';   // gemeinsam mit der Basis-Karte im Lied
 import { mountGenerator } from './generator.js';
 import { PALETTE_TYPES, paletteSummary } from './palettes.js';
 import { lampSources } from './lampsources.js';
@@ -13,6 +14,8 @@ import { openCapScenes } from './capscenes.js';
 import { capSelect, capValue, syncCapSelect } from './caps.js';
 import { fnOptions } from './fnselect.js';
 import { isAiFn, onAiIndex, acceptButton, acceptAi } from './aiindex.js';
+import { jumpChip } from './jumpchip.js';
+import { songList } from './songindex.js';
 
 
 /**
@@ -40,12 +43,7 @@ export function mountScenes(ctx) {
   const simFx = (fx) => st.show.fixtures.find((f) => f.qlcId === fx.id);
   /** aktuelle Farbe und Helligkeit einer Lampe in der Szene (gemeinsamer Kern, js/core/colorcore.js) */
   const colorOf = (sf, vals) => coreColorOf(sf, vals);
-  const chName = (fx, ch) => {
-    const sf = simFx(fx);
-    const c = sf?.channels?.[ch];
-    if (!c || c.role === 'other') return t('Kanal {n}', { n: ch + 1 });
-    return (ROLE_LABELS[c.role] || c.role) + (c.head ? ' ' + c.head : '');
-  };
+  const chName = (fx, ch) => channelName(simFx(fx), ch);
 
   /** Auswahl „Palette anwenden“ (leer, wenn es keine Paletten gibt) */
   const palSelect = (attr, label) => (palettes.length ? `<select ${attr} class="palsel" aria-label="${label}"><option value="">🎨 ${label} …</option>${
@@ -147,33 +145,8 @@ export function mountScenes(ctx) {
     });
     return out;
   }
-  // Farbauswahl: nur die Regler, die die Lampen haben (R/G/B, Weiß, Amber, UV) – data-chans und die aktuellen Werte in data-extra
-  function chanAttrs(sfs, valsList) { const i = chanInfo(sfs, valsList); return `data-chans="${i.chans}" data-extra="${i.extra}"`; }
-  function chanInfo(sfs, valsList) {
-    const roles = new Set(sfs.flatMap((sf) => (sf?.channels || []).map((c) => c.role)));
-    const ch = [...(['red', 'green', 'blue'].some((r) => roles.has(r)) ? ['r', 'g', 'b'] : []), ...Object.keys(EXT_ROLE).filter((k) => roles.has(EXT_ROLE[k]))];
-    const ex = Object.keys(EXT_ROLE).filter((k) => roles.has(EXT_ROLE[k])).map((k) => {
-      let v = 0;
-      sfs.some((sf, i) => { const idx = (sf?.channels || []).findIndex((c) => c.role === EXT_ROLE[k]); if (idx < 0) return false; v = valsList[i]?.get(idx) ?? 0; return true; });
-      return `${k}:${v}`;
-    });
-    return { chans: ch.join(','), extra: ex.join(',') };
-  }
-  /** von Hand gesetzte Weiß/Amber/UV-Werte (Farbauswahl › Regler) auf die Kanäle einer Lampe */
-  function extraValues(sf, input, level) {
-    const ex = manualExtra(input);   // nur die von Hand gestellten (data-extra-man), der Rest kommt aus der Automatik
-    return ex ? extraChannelValues(sf, ex, level) : new Map();   // gemeinsamer Kern (auch im Server)
-  }
-  /** Lampe weicht von der Gruppe ab (Farbe oder Helligkeit, mit etwas Toleranz) */
-  function differs(col, grp) {
-    if (Math.abs((Number(col.level) || 0) - (Number(grp.level) || 0)) > 3) return true;
-    if (!col.hasColor || !grp.hasColor) return false;
-    const a = parseInt(col.hex.slice(1), 16), b = parseInt(grp.hex.slice(1), 16);
-    return [16, 8, 0].some((sh) => Math.abs(((a >> sh) & 255) - ((b >> sh) & 255)) > 6);
-  }
+  // Farbauswahl (nur die Regler, die die Lampen haben), „eigene Farbe“: scenegroups.js
   const ownHtml = (fx) => ` <small class="ownbadge">${t('eigene Farbe')}</small><button type="button" class="likegrp" data-likegrp="${fx.id}" title="${t('Wieder wie die Gruppe')}" aria-label="${t('{name} wieder wie die Gruppe', { name: esc(fx.name) })}">↺</button>`;
-  /** Text unter dem Gruppennamen („3 Lampen · 1 mit eigener Farbe · automatisch zugeordnet“) */
-  const grpSub = (n, nOwn, chosen) => tn(n, '1 Lampe', '{n} Lampen') + (nOwn && nOwn < n ? ' · ' + tn(nOwn, '1 mit eigener Farbe', '{n} mit eigener Farbe') : '') + (chosen ? '' : ' · ' + t('automatisch zugeordnet'));
   /**
    * „eigene Farbe“ und ↺ einer Gruppen-Karte sofort nachführen (sonst erst beim nächsten Neuzeichnen): Farbe/Helligkeit jeder Lampe aus
    * ihren Kanal-Reglern, Gruppe wie in lampsHtml (erste Lampe mit Farbe, hellste Lampe).
@@ -236,26 +209,14 @@ export function mountScenes(ctx) {
   }
   function lampsHtml(byFx) {
     captureGrad();
-    // Gruppen, die der Szene hinzugefügt wurden, zuerst – ihre Lampen bleiben bei ihnen (auch wenn kleinere Gruppen sie
-    // ebenfalls enthalten); übrige Lampen in die kleinste (genaueste) Gruppe, die sie enthält
-    const added = (current.groups || []).map((id) => groups.find((g) => g.id === id)).filter(Boolean);
-    const home = new Map();
-    for (const id of byFx.keys()) {
-      const g = added.find((x) => x.fixtures.includes(id)) || groups.filter((x) => x.fixtures.includes(id)).sort((a, b) => a.fixtures.length - b.fixtures.length)[0];
-      if (g) home.set(id, g.id);
-    }
-    const shown = new Set(), cards = [];
-    for (const g of [...added, ...groups.filter((x) => !added.includes(x))]) {
-      const ids = g.fixtures.filter((id) => byFx.has(id) && home.get(id) === g.id); if (!ids.length) continue;
-      ids.forEach((id) => shown.add(id));
-      // Farbe/Helligkeit der Gruppe: von der ersten Lampe, die Farbe kann (sonst der ersten)
-      const cols = ids.map((id) => colorOf(simFx(fixtures.find((f) => f.id === id) || {}), byFx.get(id) || new Map()));
-      const col = cols.find((c) => c.hasColor) || cols[0];
-      const level = Math.max(0, ...cols.map((c) => Number(c.level) || 0));   // Helligkeit der Gruppe: die hellste Lampe (nach einem Verlauf nicht die erste)
+    // Gruppen, die der Szene hinzugefügt wurden, zuerst – ihre Lampen bleiben bei ihnen; übrige Lampen in die kleinste Gruppe (scenegroups.js)
+    const layout = groupLayout(byFx, groups, current.groups), cards = [];
+    const sfOf = (id) => simFx(fixtures.find((f) => f.id === id) || {});
+    for (const { g, ids, chosen } of layout.cards) {
+      // Farbe/Helligkeit der Gruppe: erste Lampe mit Farbe, hellste Lampe (nach einem Verlauf nicht die erste)
+      const { cols, grp: grpInfo, nOwn } = groupInfo(ids, byFx, sfOf);
+      const col = grpInfo, level = grpInfo.level;
       const open = openGroups.has(g.id);
-      const grpInfo = { hex: col.hex, level, hasColor: col.hasColor };
-      const nOwn = cols.filter((c) => differs(c, grpInfo)).length;
-      const chosen = added.includes(g);
       // enthaltene Untergruppen (z. B. Links/Rechts in „Alle RGB“): als Farbknöpfe, um sie anders zu färben
       const inCard = new Set(ids);
       const subs = groups.filter((sg) => sg.id !== g.id && sg.fixtures.length < ids.length && sg.fixtures.some((id) => inCard.has(id)) && sg.fixtures.every((id) => inCard.has(id) || !byFx.has(id)));
@@ -278,7 +239,7 @@ export function mountScenes(ctx) {
         }).join('')}</div>` : ''}
         <div class="scgbody" ${open ? '' : 'hidden'}>${ids.map((id) => lampRow(id, byFx.get(id), grpInfo)).join('')}</div></section>`);
     }
-    const single = [...byFx.keys()].filter((id) => !shown.has(id));
+    const single = layout.single;
     return (cards.length ? `<h4 class="schead">${t('Gruppen')}</h4>${cards.join('')}` : '')
       + (single.length ? `<h4 class="schead">${cards.length ? t('Einzelne Lampen') : t('Lampen')}</h4>${single.map((id) => lampRow(id, byFx.get(id))).join('')}` : '');
   }
@@ -602,6 +563,27 @@ export function mountScenes(ctx) {
     } catch (e) { banner(e.message, 'bad'); current = null; }
     for (const b of document.querySelectorAll('#scList button')) b.classList.toggle('on', Number(b.dataset.id) === id);
     renderEdit();
+    window.dispatchEvent(new Event('ldc:where'));   /* Brotkrumen (orient.js) */
+    loadUsedBy(id);
+  }
+  // „Benutzt von“ (Redesign R3): Absprung-Chips zu Abläufen, Kollektionen, Shows und Liedern, die diese Szene verwenden
+  let usedBy = { id: null, html: '' };
+  async function loadUsedBy(id) {
+    let r = [];
+    try { r = await api.call('function.usage', { id }); } catch { r = []; }
+    if (current?.id !== id) return;
+    const seen = new Set(), chips = [];
+    for (const s of songList()) {
+      const part = (s.parts || []).find((p) => p.scene === id || p.coll === id);
+      if (s.base === id || part) { seen.add(s.chaser); chips.push(jumpChip(part ? { song: s.id, part: part.id } : { song: s.id }, part ? `${s.title} › ${part.name}` : s.title, 'song')); }
+    }
+    for (const u of r) {
+      if (u.kind !== 'function' || seen.has(u.id)) continue;
+      seen.add(u.id); chips.push(jumpChip({ fn: u.id }, u.name, u.type));
+    }
+    const other = r.filter((u) => u.kind !== 'function').length;
+    usedBy = { id, html: chips.length || other ? `<span class="muted small">${t('Benutzt von:')}</span>${chips.slice(0, 12).join('')}${chips.length > 12 ? `<span class="muted small">+${chips.length - 12}</span>` : ''}${other ? `<span class="muted small">${tn(other, '+ 1 Stelle in Layouts/Tasten', '+ {n} Stellen in Layouts/Tasten')}</span>` : ''}` : '' };
+    const el = $('#scUsedBy'); if (el) { el.innerHTML = usedBy.html; el.hidden = !usedBy.html; }
   }
 
   function renderEdit() { keepNoteFocus(renderEditInner); }   /* 📝 Notiz: Tippen nicht unterbrechen */
@@ -609,9 +591,7 @@ export function mountScenes(ctx) {
     const el = $('#scEdit');
     if (!current) { el.innerHTML = `<p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p>`; return; }
     const running = isOn(current.id);
-    const byFx = new Map();
-    for (const v of current.values) { if (!byFx.has(v.fixture)) byFx.set(v.fixture, new Map()); byFx.get(v.fixture).set(v.channel, v.value); }
-    for (const id of current.fixtures) if (!byFx.has(id)) byFx.set(id, new Map());
+    const byFx = sceneByFx(current);
     el.innerHTML = `
       <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="${t('Name der Szene')}" maxlength="60">
         <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button>
@@ -624,6 +604,7 @@ export function mountScenes(ctx) {
       <div class="row times"><label>${t('Einblenden')} <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>${t('Ausblenden')} <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
       ${fnNoteField(current.id)}
+      <div id="scUsedBy" class="jchips usedby" ${usedBy.id === current.id && usedBy.html ? '' : 'hidden'}>${usedBy.id === current.id ? usedBy.html : ''}</div>
       <div class="scpreview" id="scPreview" aria-label="${t('Vorschau der Szene')}"></div>
       <div class="row"><button type="button" id="scPick" class="primary">＋ ${t('Lampen / Gruppen …')}</button>
         <button type="button" id="scRoomPick" class="${roomPick ? 'on' : ''}" aria-pressed="${roomPick}" title="${t('Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben')}">👆 ${t('Im Raum auswählen')}</button>
@@ -746,12 +727,9 @@ export function mountScenes(ctx) {
     const fxId = Number(section.dataset.fx);
     const fx = fixtures.find((f) => f.id === fxId), sf = fx && simFx(fx);
     if (!sf) return;
-    const hex = rgbFor(section.querySelector('.fxcolor'));   // bei einer Vorlage mit Zusatz-LEDs der Rot/Grün/Blau-Rest
     const level = Number(section.querySelector('.fxlevel')?.value ?? 255);
-    const man = extraValues(sf, section.querySelector('.fxcolor'), level);
-    colorValues(sf, hex, level, mixWith(colorMix(), manualExtra(section.querySelector('.fxcolor')))).forEach((v0, ch) => {
-      const v = man.has(ch) ? man.get(ch) : v0;
-      if (v === null || v === undefined) return;
+    /* Rot/Grün/Blau (bei einer Vorlage mit Zusatz-LEDs der Rest), W/A/UV von Hand: scenegroups.js */
+    quickValues(sf, section.querySelector('.fxcolor'), level).forEach((v, ch) => {
       queueValue(fxId, ch, v);
       const r = section.querySelector(`input[type=range][data-ch="${ch}"]`);
       if (r) { r.value = v; r.nextElementSibling.textContent = v; r.parentElement.classList.remove('unset'); }
@@ -1045,5 +1023,9 @@ export function mountScenes(ctx) {
     show() { loadList().catch((e) => banner(e.message, 'bad')); },
     /** beim nächsten show() diese Szene öffnen */
     select(id) { current = { id }; wantId = id; },
+    /** vorgemerkte Regler-Werte senden (vor dem Schließen der Schublade) */
+    flush: () => flush(),
+    /** Brotkrumen (orient.js): gewählte Szene */
+    where() { return current?.name ? [{ label: current.name, go: { fn: current.id, raw: true } }] : []; },
   };
 }

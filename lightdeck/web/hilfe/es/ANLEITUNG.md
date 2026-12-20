@@ -14,7 +14,7 @@ Toca una sección para desplegarla o busca arriba una palabra clave (p. ej. «Pa
 - Normalmente también funciona el nombre: `http://<nombre-de-la-Pi>.local:9999/app/` (p. ej. `raspberrypi.local`). El paquete anuncia LightDeck Console en la red mediante mDNS (Avahi); algunos móviles Android antiguos no conocen `.local`: en ese caso usa la IP o el código QR.
 - El micrófono 🎙 necesita HTTPS: consulta [HTTPS.md](HTTPS.md) (Caddy delante, unos 5 minutos). El dictado del teclado del móvil funciona también sin él.
 - Tras la instalación, LightDeck está **abierto**: cualquiera en la wifi puede hacerlo todo, sin contraseña.
-- Proteger: ☰ › «Acceso y PIN» › **«Proteger el acceso»**, define una contraseña de admin. Después los demás solo pueden ver sin iniciar sesión
+- Proteger: ⚙ Ajustes › «Acceso» › **«Proteger el acceso»**, define una contraseña de admin. Después los demás solo pueden ver sin iniciar sesión
   (ajustable hasta «manejar»); los admins inician sesión arriba a la derecha. Además hay PIN para operador y técnico.
 
 **Abrir en el móvil:** ☰ › «📱 Abrir en móvil/tableta (código QR)» muestra un código QR. Escanéalo con la cámara del móvil; el móvil debe estar en la misma wifi. Para tabletas junto a la mesa, en ☰ › «Enlace de Kiosk para este layout» hay un código QR que muestra solo el layout elegido.
@@ -30,6 +30,18 @@ Toca una sección para desplegarla o busca arriba una palabra clave (p. ej. «Pa
 ## Manejar (desde operador)
 
 Blackout, Apagar todo y el Master se ven en todas las áreas, a la derecha (en el móvil, abajo).
+
+### Cabecera, herramientas y colores
+
+Arriba solo quedan: el **punto de estado** con «LightDeck», las áreas (Manejar, Lista de cues, Live, Configurar, Sala), en Manejar el gran
+**✎ Editar**, **🧰 Herramientas** y **☰**. En 🧰 están 👤 iniciar/cerrar sesión, 🎤 Hablar (tecla V), ▭ Escenario (tecla S), pantalla completa
+y recargar. Sin sesión, **🔑 Iniciar sesión** aparece directamente arriba. Elegir layout, **◐ Grupos** y **＋ Guardar ambiente** están en
+Manejar encima de los botones. Las filas largas de botones muestran las acciones principales; lo poco usado está en **⋯ Más** (tocar abre,
+tocar fuera o Escape cierra). En modo edición toda la superficie tiene un **marco naranja** y arriba la barra «✎ Editar … ✓ Listo».
+
+Cada área tiene un color, igual en pestañas, navegación, títulos y enlaces: **naranja** escenas, colores, Manejar (y todos los botones
+principales) · **violeta** canciones · **azul** listas de cues, secuencias, planificador · **turquesa** efectos, movimientos, Live ·
+**rosa** shows, audio y vídeo · **verde** sala, focos, grupos · **gris** sistema · **rojo** peligro (borrar, blackout, emergencia).
 
 ### Botones, Master, Blackout
 
@@ -94,7 +106,7 @@ Se activa en la Pi con `lightdeck kiosk an` (consulta el [manual de la Raspberry
 ### Imagen de la sala arriba: altura y mostrar/ocultar
 
 Bajo la imagen de la sala hay un **tirador** (una barrita): arrastrarlo cambia la altura, que se recuerda por área (Manejar, Lista de cues, Live …) y dispositivo;
-un **doble toque** la restablece. «▭ Escenario» en la barra de herramientas la oculta por completo. Para ahorrar espacio en la tableta: pon la imagen de la sala como botón en el layout.
+un **doble toque** la restablece. 🧰 Herramientas › «▭ Escenario» (o tecla S) la oculta por completo. Para ahorrar espacio en la tableta: pon la imagen de la sala como botón en el layout.
 
 ## Lista de cues (desde operador)
 
@@ -104,7 +116,7 @@ Una lista para el culto: «Ahora» y «A continuación» en grande, notas por pa
   «Siguiente» pasa enseguida al paso siguiente.
 - Si un paso tiene un tiempo de espera fijo, una **cuenta atrás** indica cuándo continúa.
 - **＋ Secuencia:** ajusta la luz y «＋ Paso» la guarda como paso siguiente (sin crear antes escenas); «📷 importar» sustituye la luz de un paso.
-- 📋 **En el planificador** abre la lista de cues en el planificador del culto.
+- **⋯ Más** › 📋 **En el planificador** abre la lista de cues en el planificador del culto. En **⋯ Más** están también ＋ Lista de cues nueva, ＋ Secuencia y ⧉ Duplicar.
 - **Vista de show** (selector arriba «Lista | Canción | **Show**»): elige un show, tiempo grande (transcurrido y restante), **▶ Reproducir / ⏸ Pausa**,
   **■ Parar**, barra de progreso con las marcas de los marcadores (tocar salta allí), grandes **botones de marcador** en su orden
   («Estribillo ▶» – el actual se ilumina; para la banda en vivo: saltar en lugar de tiempos fijos), **Ahora suena** (pista · escena, cuánto queda)
@@ -154,6 +166,22 @@ Si el equipo también lleva el sonido, necesita algo que leer para cada canción
 
 ## Configurar (desde técnico)
 
+### Orientación: resumen, migas de pan, saltos, búsqueda
+
+- **⌂ Resumen:** la primera vez (y mediante «⌂ Resumen» arriba en la navegación o en el campo de selección) Configurar abre una página de
+  inicio con mosaicos de colores, agrupados por montaje · luz · culto · resumen. Cada mosaico muestra el número y avisos, p. ej.
+  «Canciones 27 · 11 sin luz ⚠» o «Aparatos 13 · 2 sin sitio en la sala». El campo **«¿Qué quieres configurar?»** filtra los mosaicos y
+  también encuentra escenas, canciones, secuencias, grupos y aparatos – al tocarlos se abren.
+- **Migas de pan** (solo en Configurar y Sala): «Configurar › Canciones › Gran Dios › Estribillo» – cada parte se puede tocar, **←**
+  retrocede un paso (como el botón atrás del móvil o del navegador).
+- **Chips de salto** «Escena «Cálida» ↗»: donde algo remite a otra cosa (canción → base, escena de parte, efectos, secuencia de la canción;
+  paso → escena/canción/show; elemento del diseño → función; escena → «Usado por»; grupo → escenas con sus focos). Al tocarlo se abre el
+  editor adecuado con exactamente ese elemento.
+- **Chip de regreso:** tras un salto aparece arriba «← volver a «Gran Dios › Estribillo»» – lleva exactamente de vuelta, incluso tras
+  varios saltos. Si cambias tú mismo de sección, desaparece.
+- **Buscar y saltar (Ctrl+K** o 🧰 › 🔍 Buscar): encontrar escenas, canciones, secuencias, shows, grupos, aparatos, pestañas de ajustes y
+  temas de ayuda; ↑ ↓ elegir, Intro salta, Esc cierra.
+
 ### Dispositivos, plan DMX
 
 - **＋ Añadir dispositivo:** busca en la biblioteca y elige modo, cantidad y dirección. ¿No está en la biblioteca? «Crear foco propio» con la
@@ -191,6 +219,12 @@ lista de dispositivos abre el tipo de un foco.
   ese valor; si no, tras guardar vale el del tipo de foco.
 - **Guardar:** los focos de la show que usan el tipo reciben la versión nueva y sus valores de escena acompañan al canal. **↶ Deshacer**
   revierte el último cambio guardado.
+- **✎ Renombrar** (focos propios, desde técnico): cambiar fabricante y modelo, p. ej. un «Thomann – Bi-Color PAR WW/CW» importado →
+  «Eurolite – LED Theatre COB 200 WW/CW». Los focos del show conservan dirección, modo, escenas, grupos y posición. Con «renombrar también en
+  los demás proyectos guardados» (por defecto) también se reescriben los demás proyectos de la carpeta de proyectos; si no, ya no encontrarían
+  el tipo y sus focos pasarían a «Generic». El estado anterior de cada proyecto se guarda como versión. Si el nombre nuevo ya existe, puedes pasar
+  los focos al tipo existente (modos por nombre) y eliminar el antiguo. Para volver atrás, basta con renombrar de nuevo. Los focos estándar
+  hay que copiarlos antes como foco propio.
 - Al **descargar un proyecto**, los focos propios van en el archivo y, al subirlo en otro dispositivo, se instalan primero.
 - **⬆ Subir tipo de foco:** tipos de foco propios de QLC+ (**.qxf**, p. ej. creados con el Fixture Editor de QLC+) o un ZIP con varios;
   arrástralos al campo de la ventana o usa **📂 Elegir archivo …** (abre el explorador de archivos, también en la Pi). También se puede arrastrar el archivo directamente a la lista.
@@ -383,6 +417,9 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   estribillo, puente …) se basan en ella: «como la base» o cambios – **energía** más oscuro/más claro en pasos del 10 %, **color** para un
   grupo o para los focos que tocas en la vista de la sala (🎯), **efectos** (matriz RGB, movimiento, persecución) y el tiempo de fundido.
   El botón muestra qué cambia («−50 % · Escenario azul»), ↺ vuelve la parte a la base, ▶ Probar la reproduce como **vista previa** – solo una a la vez: una parte nueva termina la anterior. La barra superior («Vista previa en curso: canción › parte – ■ Terminar vista previa») queda visible al desplazarse y el botón de la parte se marca; salir de Canciones o Configurar termina la vista previa. Si una canción está en curso en el culto, aparece aparte debajo («En directo: …»).
+  **Reproducir arriba:** en la cabecera de la canción, «▶ Reproducir base» y «▶ Reproducir parte «Estribillo»» (la parte elegida) y ■ Stop – la misma única vista previa que ▶ Probar en la parte. Si cambias la base durante la vista previa (otra escena, una copia, valores), la luz cambia al instante y limpiamente: la escena anterior se apaga, la nueva se enciende; una parte se recalcula con la nueva base y se vuelve a mostrar enseguida.
+  **Escena en la canción:** bajo la base está su tarjeta – color por grupo (con blanco/ámbar/UV en el selector de color) e intensidad, «Excepciones por foco» plegables (color, intensidad, canales). Los cambios van directamente a la escena base y las partes la siguen. Si varias canciones usan la misma base («usada por 3 canciones»), la tarjeta está bloqueada y nombra las otras canciones: **«⧉ Copia para esta canción»** crea con un toque una copia «Canción – Base» en la carpeta de la canción, la toma como base y desbloquea la tarjeta (↶ Deshacer vuelve a la base anterior y borra la copia); «Editar aquí de todos modos» cambia la escena compartida.
+  **«⤢ Abrir en el editor de escenas»** abre el editor de escenas grande como cajón sobre la canción (tableta/PC a la derecha, móvil desde abajo); «✓ Listo» lo cierra y vuelves a la canción en la misma parte. Lo menos usado está en «Más» (energía por grupo, canales, efectos, nota de la parte; notas y reparto de la canción) – una vez abierto, sigue abierto en este dispositivo. Duplicar, Exportar, Recalcular y Borrar están en el «⋯» junto al título.
   **Energía para el grupo …** o **＋ Energía para la selección** solo aclara/oscurece estos focos («Escenario −30 %»). **Canales**: elegir focos en la
   vista de la sala y ajustarlos en la barra en «🎚 Canales …» (p. ej. estrobo o blanco solo para ellos) – se guarda el tipo de canal, así sigue valiendo
   tras una nueva base o en otro equipo.
@@ -444,23 +481,35 @@ impresión del navegador, donde también se puede «Guardar como PDF». Configur
 
 **Copia de seguridad automática (admin):** ☰ › Proyectos › «Copia de seguridad automática» crea cada día (o cada 12/6/1 horas) una copia en el dispositivo, solo si algo ha cambiado; se conservan las últimas 10. Allí también están «Guardar ahora» y recuperar una copia anterior.
 
-**Guardar automáticamente:** un proyecto con nombre se guarda cada 5 minutos si hay cambios (ajustable en ☰ › Proyectos, también «off»). Si es el proyecto de inicio, tras un corte de luz la Pi arranca con ese estado.
+**Guardar automáticamente:** por defecto **«con cada cambio»**: unos segundos después del último cambio (con cambios continuos, como máximo tras 30 s) se guarda un proyecto con nombre. Arriba aparece entonces **«✓ guardado»**, mientras se guarda **«⟳ guardando …»** (el punto de estado pulsa en azul), con cambios pendientes **«● sin guardar – guardar»**. Cada estado automático queda en ☰ › Proyectos › Versiones como versión marcada **«Autoguardado»**; guardar a mano (💾 Guardar o «sin guardar – guardar») crea un estado propio **«a mano»**. Ambos se pueden abrir: así siempre vuelves a tu último estado propio. Se conservan los últimos 20 autoguardados y los últimos 20 estados a mano. Un proyecto sin nombre no se guarda automáticamente; aparece una vez el aviso «Poner nombre …». Se cambia (admin) en ⚙ Ajustes › Proyecto: «con cada cambio», «cada N minutos» o «desactivado». Si es el proyecto de inicio, tras un corte de luz la Pi arranca con el último estado guardado.
+
+## ⚙ Ajustes
+
+☰ › **⚙ Ajustes …** reúne en pestañas todo lo que se cambia poco (en el móvil a pantalla completa). También se abre directamente con la dirección, p. ej. `…/app/#einstellungen/zugang`.
+
+- **📱 Este dispositivo** (solo este navegador): idioma, 📝 mostrar notas, calidad de la vista de la sala (automática, alta, ahorro – ahorro cuida la batería y las tabletas antiguas), ping junto al punto de estado, mantener la pantalla encendida (si el navegador lo permite, normalmente solo con https), tamaño de letra (normal/grande), vibrar al tocar (Android), 🔔 avisos como notificación.
+- **📁 Proyecto** (desde técnico): guardar automáticamente, función de inicio, tiempo de fundido de «Apagar todo», mezclar blanco/ámbar y los looks de emergencia. Los tres últimos están también en Configurar › DMX y entradas: son los mismos ajustes.
+- **📶 Conexión y dispositivos:** código QR y enlace para tabletas, enlace de quiosco, lista de dispositivos conectados (desde técnico; rol, quién, desde cuándo – la IP solo la ve el admin), estado de esta conexión y «Reconectar»; en «Pro», los tiempos de la comprobación de conexión.
+- **🔐 Acceso:** quién ha iniciado sesión (cambiar la contraseña propia, cerrar sesión) y la vista **«¿Quién puede hacer qué?»** – ver abajo.
+- **🛠 Sistema:** actualización, copias de seguridad, registro, reiniciar, interfaz clásica de QLC+.
 
 ## Roles, PIN y acceso de invitado
+
+**Acceso en los ajustes (admin):** ⚙ Ajustes › Acceso muestra arriba una tabla **«¿Quién puede hacer qué?»**: invitado (mirar), operador (manejar), técnico (además configurar), admin (todo) – para cada rol, si hay un PIN o una cuenta con contraseña. Debajo: «**Permitido sin iniciar sesión**» como interruptor (y qué se permite sin sesión), establecer/cambiar/borrar PIN, cuentas con contraseña, **dispositivos con sesión** (rol, desde cuándo; «Cerrar sesión» termina al instante la sesión de ese dispositivo), el asistente de IA y el registro de admin.
 
 - **Invitado** (sin iniciar sesión): solo ver. Se puede desactivar.
 - **Operador**: manejar (botones, lista de cues, Master, Blackout).
 - **Técnico**: además configurar y guardar.
 - **Admin**: además DMX y entradas, abrir/sustituir proyectos, usuarios y PIN.
 
-Para el día a día hay un **PIN por rol** (p. ej. para la tableta del altar): como admin, ☰ → **Acceso y PIN …**. Allí también se puede
+Para el día a día hay un **PIN por rol** (p. ej. para la tableta del altar): como admin, **⚙ Ajustes › Acceso**. Allí también se puede
 desactivar el acceso de invitado. La contraseña propia se cambia en ☰ → **Cambiar mi contraseña …** (hazlo nada más iniciar sesión por primera vez).
 
-**Registro y reinicio (admin):** ☰ › «Registro y reinicio» muestra quién ha cambiado qué y cuándo, además de inicios de sesión e intentos fallidos. Si LightDeck Console se ejecuta como servicio o en un contenedor Docker, también se puede reiniciar desde allí; los navegadores se reconectan solos después.
+**Registro y reinicio (admin):** ⚙ Ajustes › Sistema › «Registro» muestra quién ha cambiado qué y cuándo, además de inicios de sesión e intentos fallidos. Si LightDeck Console se ejecuta como servicio o en un contenedor Docker, también se puede reiniciar desde allí; los navegadores se reconectan solos después.
 
-**Sin contraseña:** ☰ › «Acceso y PIN» › «Sin iniciar sesión se puede …»: solo ver (por defecto), manejar, manejar y configurar, o todo. Con «todo» nadie necesita contraseña, pero cualquiera en la wifi puede cambiarlo todo; úsalo solo en una red protegida.
+**Sin contraseña:** ⚙ Ajustes › «Acceso» › «Sin iniciar sesión se puede …»: solo ver (por defecto), manejar, manejar y configurar, o todo. Con «todo» nadie necesita contraseña, pero cualquiera en la wifi puede cambiarlo todo; úsalo solo en una red protegida.
 
-**Avisos:** si LightDeck se reinicia (p. ej. tras una actualización) o un Universe con focos pierde su salida (adaptador USB-DMX desconectado), aparece un aviso arriba y el móvil vibra. ☰ › «🔔 Avisos como notificación» los muestra además como notificación del sistema mientras la app esté abierta (solo con https).
+**Avisos:** si LightDeck se reinicia (p. ej. tras una actualización) o un Universe con focos pierde su salida (adaptador USB-DMX desconectado), aparece un aviso arriba y el móvil vibra. ⚙ Ajustes › Este dispositivo › «🔔 Avisos como notificación» los muestra además como notificación del sistema mientras la app esté abierta (solo con https).
 
 ## Asistente de IA (MCP)
 
@@ -468,7 +517,7 @@ Un programa de IA como **Claude Code** puede leer tu proyecto y aconsejarte al p
 una escena (colores e intensidad por grupo), cómo está montada una canción, qué está encendido ahora. Sigue las reglas de LightDeck
 (grupos en lugar de focos sueltos, reutilizar lo que existe, canciones = base + cambios). Con el rol **«preparar»** también crea cosas cuando se le pide (ver abajo).
 
-**Configurar (Admin):** ☰ › **Acceso y PIN …** › sección **🤖 Asistente de IA (MCP)**:
+**Configurar (Admin):** **⚙ Ajustes › Acceso** › sección **🤖 Asistente de IA (MCP)**:
 1. Activa **Permitir acceso de IA** (por defecto desactivado: entonces la interfaz no existe).
 2. **🔑 Crear clave**. La clave se muestra **solo una vez**: cópiala enseguida. Después solo se puede crear una nueva.
 3. Copia el **comando para Claude Code** y ejecútalo en la terminal del ordenador donde corre Claude Code:
@@ -478,7 +527,7 @@ una escena (colores e intensidad por grupo), cómo está montada una canción, q
 
 **Seguridad:** úsalo solo en tu propia red (p. ej. en casa). Trata la clave como una contraseña, no la compartas ni la pegues en
 proyectos o chats: nunca se guarda ni se exporta con el proyecto. **Revocar clave** bloquea al instante todos los programas
-conectados; al desactivarlo la interfaz desaparece. Cada acceso aparece en ☰ › «Registro y reinicio». Demasiadas claves erróneas
+conectados; al desactivarlo la interfaz desaparece. Cada acceso aparece en ⚙ Ajustes › Sistema › «Registro». Demasiadas claves erróneas
 bloquean la dirección durante un minuto. El rol «preparar» permite a la IA crear (ver abajo), nunca accesos, red, actualizaciones, abrir proyectos ni patchear focos.
 
 **Dejar que prepare (rol «preparar»):** La IA crea escenas (valores por grupo), canciones (base + partes, igual que
@@ -487,7 +536,7 @@ se aplican al momento, con estas garantías:
 - Antes del **primer cambio** de una sesión de IA, LightDeck hace una copia de seguridad del proyecto («🤖 antes de cambio de IA»).
 - Todo lo creado lleva un **🤖** (en listas y campos de selección). **«✓ aceptar»** en el editor de escena o canción lo quita;
   también desaparece cuando una persona modifica la escena.
-- Cada cambio de la IA muestra un aviso arriba. ☰ › Acceso y PIN › **Cambios de la IA** lista cada cambio (el más reciente primero)
+- Cada cambio de la IA muestra un aviso arriba. ⚙ Ajustes › Acceso › **Cambios de la IA** lista cada cambio (el más reciente primero)
   con **↺ deshacer**; **⟲ Deshacer sesión** carga el proyecto desde la copia (tras confirmar; también se pierden los cambios
   posteriores de personas). Deshacer nunca borra lo que una persona aceptó o modificó.
 - **Lo existente queda protegido:** la IA solo cambia, renombra, mueve o borra lo que creó una IA (🤖). Con tus escenas y
@@ -545,8 +594,12 @@ Live › Forzado › libera «Mesa de mezclas de la interfaz de QLC+ (Simple Des
 
 ## Conexión
 
-Un punto arriba a la izquierda indica si el dispositivo está conectado a LightDeck: **verde** = conectado, **amarillo parpadeando** = conectando,
-**rojo** = sin conexión. Al lado aparece entonces, p. ej., «Conexión perdida: reconectando … · estado de hace 40 s».
+El **punto de estado** arriba a la izquierda: **verde** = todo bien · **amarillo** = lento o inestable (tiempo de respuesta alto,
+un corte hace un momento, o el propio dispositivo se atasca) · **rojo** = sin conexión · **azul pulsante** = cargando o guardando.
+**Tócalo** para ver un panel con tiempo de respuesta (ms), respuesta de la app, «conectado desde», último corte y su motivo, contadores y
+**⟳ Reconectar**. Ahí se activa por dispositivo **«Mostrar ping junto al punto»** (p. ej. aparece «42 ms» al lado).
+
+Sin conexión, el punto parpadea en rojo mientras LightDeck se reconecta y al lado aparece, p. ej., «Conexión perdida: reconectando … · estado de hace 40 s».
 
 - Sin conexión, los mosaicos, faders y botones están **grises y bloqueados**: se muestra el último estado conocido; la luz puede haber cambiado.
   Las órdenes **no** se guardan para enviarlas después (una orden de luz con retraso sería más peligrosa que ninguna).
@@ -582,7 +635,7 @@ Sigue accesible en `http://<IP-de-la-Pi>:9999/` (☰ → Interfaz clásica de QL
 Paso a paso, con tarjeta de memoria, pantalla táctil y VNC: **[Manual de la Raspberry Pi](RASPBERRY-PI.md)**.
 Para demostraciones en un servidor con Docker/Portainer: **[Manual del servidor](SERVER.md)**.
 
-**Actualizar:** ☰ › Actualizar muestra si hay una versión nueva (punto rojo en el menú). En la Raspberry Pi y en el servidor
+**Actualizar:** ⚙ Ajustes › Sistema › Actualizar muestra si hay una versión nueva (punto rojo en el menú). En la Raspberry Pi y en el servidor
 basta con tocar «Actualizar ahora»; en Windows allí está el instalador nuevo.
 
 Resumen: instala Raspberry Pi OS (64-bit) y, en la Pi:

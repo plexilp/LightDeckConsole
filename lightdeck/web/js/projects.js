@@ -28,13 +28,12 @@ export function mountProjects(ctx) {
   }
   $('#pjName').addEventListener('input', nameHint);
 
-  /** Autospeichern: nur benannte Projekte; einstellen dürfen Admins */
-  function showAutosave(info, admin = api.can('admin')) {
-    const sel = $('#pjAutosave');
-    if (![...sel.options].some((o) => Number(o.value) === info.autosaveMinutes)) sel.add(new Option(t('alle {n} Minuten', { n: info.autosaveMinutes }), info.autosaveMinutes));
-    sel.value = String(info.autosaveMinutes ?? 0); sel.disabled = !admin;
-    $('#pjAutosaveInfo').textContent = !info.autosaveMinutes ? '' : (!info.name ? t('greift, sobald das Projekt einen Namen hat')
-      : info.lastAutosave ? t('zuletzt {time}', { time: new Date(info.lastAutosave).toLocaleTimeString(locale()) }) : t('bei Änderungen'));
+  /** Autospeichern: Art und letzter Stand (einstellen unter ⚙ Einstellungen › Projekt) */
+  function showAutosave(info) {
+    const mode = info.autosaveMode || (info.autosaveMinutes ? 'minutes' : 'off');
+    $('#pjAutosaveMode').textContent = mode === 'change' ? t('bei jeder Änderung') : mode === 'minutes' ? t('alle {n} Minuten', { n: info.autosaveMinutes }) : t('aus');
+    $('#pjAutosaveInfo').textContent = mode === 'off' ? '' : (!info.name ? t('greift, sobald das Projekt einen Namen hat')
+      : info.lastAutosave ? t('zuletzt {time}', { time: new Date(info.lastAutosave).toLocaleTimeString(locale()) }) : '');
   }
 
   async function render() {
@@ -47,7 +46,7 @@ export function mountProjects(ctx) {
       $('#pjNames').innerHTML = files.map((f) => `<option value="${esc(f.name)}"></option>`).join('');
       nameHint();
       const admin = api.can('admin'), canSave = api.can('technician');
-      showAutosave(info, admin);
+      showAutosave(info);
       const items = await Promise.all(list.files.map(async (f) => {
         const versions = openVersions === f.name ? await api.call('project.versions.list', { name: f.name }).catch(() => []) : null;
         return `<li class="${f.current ? 'cur' : ''}"><div class="pjrow"><b>${esc(f.name)}</b>
@@ -57,7 +56,8 @@ export function mountProjects(ctx) {
           ${admin ? `<button type="button" data-open="${esc(f.name)}">${t('Öffnen')}</button>` : ''}
           ${admin ? `<button type="button" data-start="${esc(f.name)}">${f.autostart ? t('kein Start-Projekt') : t('als Start-Projekt')}</button>` : ''}
           ${f.versions ? `<button type="button" data-versions="${esc(f.name)}">${t('{n} Versionen', { n: f.versions })}</button>` : ''}</div>
-          ${versions ? `<ul class="pjversions">${versions.map((v) => `<li>${esc(v.version.replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d)$/, '$3.$2.$1 $4:$5:$6 UTC'))}
+          ${versions ? `<ul class="pjversions">${versions.map((v) => `<li><span class="pjvtime">${esc(verTime(v))}</span>${v.kind === 'auto'
+            ? `<span class="vbadge auto" title="${t('automatisch gespeichert')}">${t('Autosave')}</span>` : `<span class="vbadge manual" title="${t('von Hand gespeichert')}">${t('von Hand')}</span>`}
             ${admin ? `<button type="button" data-open="${esc(f.name)}" data-version="${esc(v.version)}">${t('diese Fassung öffnen')}</button>` : ''}</li>`).join('')}</ul>` : ''}</li>`;
       }));
       $('#pjList').innerHTML = items.join('') || `<li class="muted">${t('Noch keine Projekte gespeichert.')}</li>`;
@@ -65,9 +65,9 @@ export function mountProjects(ctx) {
     } catch (e) { banner(t('Projekte: {error}', { error: e.message }), 'bad'); }
   }
 
-  $('#pjAutosave').addEventListener('change', async (e) => {
-    try { await api.call('project.autosave.set', { minutes: Number(e.target.value) }); showAutosave(await api.call('project.info')); } catch (err) { banner(err.message, 'bad'); }
-  });
+  /** Zeit einer Version in Ortszeit (ältere Server ohne „time“: aus dem Namen, UTC) */
+  const verTime = (v) => (v.time ? new Date(v.time).toLocaleString(locale(), { weekday: 'short', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    : v.version.replace(/^(\d{4})(\d\d)(\d\d)-(\d\d)(\d\d)(\d\d).*$/, '$3.$2.$1 $4:$5:$6 UTC'));
 
   async function save(name) {
     try {
@@ -105,7 +105,7 @@ export function mountProjects(ctx) {
       }
       if (b.dataset.open) {
         const ask = b.dataset.version
-          ? t('die Fassung vom {date} von „{name}“ öffnen?\nDas laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.', { date: b.closest('li').firstChild.textContent.trim(), name: b.dataset.open })
+          ? t('die Fassung vom {date} von „{name}“ öffnen?\nDas laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.', { date: b.closest('li').querySelector('.pjvtime')?.textContent.trim() || b.dataset.version, name: b.dataset.open })
           : t('„{name}“ öffnen?\nDas laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.', { name: b.dataset.open });
         if (!confirm(ask)) return;
         await api.call('project.open', { name: b.dataset.open, ...(b.dataset.version ? { version: b.dataset.version } : {}) });

@@ -5,6 +5,7 @@
 // unbekannte Methode/ungültige Anfrage, und dass die alte API v1 weiter antwortet.
 import WebSocket from 'ws';
 import assert from 'node:assert';
+import { readFileSync as readFileRen, writeFileSync as writeFileRen, rmSync as rmRen, existsSync as existsRen } from 'node:fs';
 
 const BASE = process.env.LDC || 'ws://127.0.0.1:9999';
 const HTTP = BASE.replace(/^ws/, 'http');
@@ -118,10 +119,15 @@ await step('Anmeldung als Admin (HTTP → Cookie), falsches Passwort, alte Oberf
 });
 
 const a = client({ Cookie: adminCookie }); await a.open;
+let autosaveBefore = 'change';
 await step('Admin-Verbindung per Cookie', async () => {
   assert.strictEqual((await a.until((e) => e.event === 'hello')).data.role, 'admin');
   assert.deepStrictEqual((await a.call('auth.whoami')).result, { role: 'admin', user: 'admin', login: true });
-  // Autospeichern während der Tests aus (eigener Schritt unten; Takt im Test per LDC_AUTOSAVE_TICK_MS verkürzt)
+  // frisches Pult: Autospeichern standardmäßig „bei jeder Änderung“ (Redesign R2)
+  autosaveBefore = (await a.call('project.info')).result.autosaveMode;
+  assert.strictEqual(autosaveBefore, 'change', 'Standard: bei jeder Änderung');
+  // Autospeichern während der Tests aus (eigener Schritt unten; Takt im Test per LDC_AUTOSAVE_TICK_MS verkürzt) – am Ende wieder wie vorher,
+  // denn die Einstellung bleibt im Pult gespeichert (die CI startet danach die Browser-Tests gegen denselben Server)
   assert.strictEqual((await a.call('project.autosave.set', { minutes: 0 })).result.autosaveMinutes, 0);
 });
 
@@ -1834,6 +1840,121 @@ await step('Autospeichern: benanntes Projekt wird nach der eingestellten Zeit ge
   await a.call('project.import', { xml: qxw }); await sleep(2000); // Testprojekt für die folgenden Schritte
 });
 
+await step('Autospeichern bei jeder Änderung (R2): Autosave-Versionen gekennzeichnet, von Hand getrennt, Höchstabstand, Grenzen, wiederherstellen', async () => {
+  // Ruhezeit/Höchstabstand im Test per LDC_AUTOSAVE_QUIET_MS / LDC_AUTOSAVE_MAX_MS verkürzt (test-api.sh)
+  assert.strictEqual((await a.call('project.autosave.set', { mode: 'bogus' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('project.autosave.set', {})).error.code, 'invalid');
+  assert.strictEqual((await a.call('project.save', { name: 'Autosave R2' })).result.saved, true);   // erster Stand: von Hand
+  const r = (await a.call('project.autosave.set', { mode: 'change' })).result;
+  assert.strictEqual(r.autosaveMode, 'change');
+  let info = (await a.call('project.info')).result;
+  assert.strictEqual(info.autosaveMode, 'change'); assert.strictEqual(info.named, true); assert.strictEqual(info.lastSaveKind, 'manual');
+  const saved = async (ms = 8000) => { let i = null; const t0 = Date.now(); while (Date.now() - t0 < ms) { await sleep(150); i = (await a.call('project.info')).result; if (!i.modified) return i; } return i; };
+  const versions = async () => (await a.call('project.versions.list', { name: 'Autosave R2' })).result;
+  await sleep(1100);
+  await a.call('scene.create', { name: 'Auto 1' });
+  const saving = a.until((e) => e.event === 'project.saving' && e.data.kind === 'auto', 8000);
+  info = await saved();
+  assert.strictEqual(info.modified, false, 'nach der Ruhezeit automatisch gespeichert');
+  assert.strictEqual(info.lastSaveKind, 'auto');
+  assert.ok(await saving, 'Ereignis project.saving');
+  let v = await versions();
+  assert.deepStrictEqual(v.map((x) => x.kind), ['manual'], 'vorheriger Stand (von Hand) als Version');
+  assert.ok(/^\d{8}-\d{6}$/.test(v[0].version) && /^\d{4}-\d\d-\d\dT/.test(v[0].time), JSON.stringify(v[0]));
+  await sleep(1100);
+  await a.call('scene.create', { name: 'Auto 2' });
+  await saved();
+  v = await versions();
+  assert.deepStrictEqual(v.map((x) => x.kind), ['auto', 'manual'], 'Autosave-Stand gekennzeichnet');
+  assert.ok(v[0].version.endsWith('-auto'));
+  // von Hand speichern: eigener Stand ohne Kennzeichen
+  await sleep(1100);
+  await a.call('scene.create', { name: 'Hand 1' });
+  assert.strictEqual((await a.call('project.save')).result.saved, true);
+  assert.strictEqual((await a.call('project.info')).result.lastSaveKind, 'manual');
+  await sleep(1100);
+  await a.call('scene.create', { name: 'Auto 3' });
+  await saved();
+  v = await versions();
+  assert.deepStrictEqual(v.map((x) => x.kind), ['manual', 'auto', 'auto', 'manual'], JSON.stringify(v));
+  // Dauer-Änderungen: spätestens nach dem Höchstabstand gespeichert
+  const before = (await a.call('project.info')).result.lastAutosave;
+  let changedWhileBusy = false;
+  for (let i = 0; i < 14; i++) {
+    await a.call('scene.create', { name: 'Dauer ' + i }); await sleep(450);
+    if ((await a.call('project.info')).result.lastAutosave !== before) { changedWhileBusy = true; break; }
+  }
+  assert.ok(changedWhileBusy, 'Höchstabstand: gespeichert, obwohl weiter geändert wurde');
+  await saved();
+  // Wiederherstellen: letzter Stand von Hand (mit „Hand 1“, ohne „Auto 3“)
+  await a.call('project.autosave.set', { mode: 'off' });
+  v = await versions();
+  const hand = v.find((x) => x.kind === 'manual');
+  await a.call('project.open', { name: 'Autosave R2', version: hand.version }); await sleep(1500);
+  let names = (await a.call('function.list')).result.map((f) => f.name);
+  assert.ok(names.includes('Hand 1') && !names.includes('Auto 3'), 'Stand von Hand wiederhergestellt');
+  const auto = v.filter((x) => x.kind === 'auto').pop();   // ältester Autosave-Stand: nach „Auto 1“
+  await a.call('project.open', { name: 'Autosave R2', version: auto.version }); await sleep(1500);
+  names = (await a.call('function.list')).result.map((f) => f.name);
+  assert.ok(names.includes('Auto 1') && !names.includes('Auto 2') && !names.includes('Hand 1'), 'Autosave-Stand wiederhergestellt: ' + auto.version);
+  assert.strictEqual((await a.call('project.open', { name: 'Autosave R2', version: '20260101-000000-x' })).error.code, 'invalid');
+  // Grenze: höchstens 20 Autosave-Versionen, die von Hand bleiben
+  const manualBefore = (await versions()).filter((x) => x.kind === 'manual').length;
+  for (let i = 0; i < 22; i++) {
+    await a.call('scene.create', { name: 'Grenze ' + i });
+    await a.call('project.save', { autosave: true });
+    await sleep(1020);   // Versionen tragen die Sekunde im Namen
+  }
+  v = await versions();
+  assert.ok(v.filter((x) => x.kind === 'auto').length === 20, 'höchstens 20 Autosave-Versionen: ' + v.filter((x) => x.kind === 'auto').length);
+  assert.ok(v.filter((x) => x.kind === 'manual').length >= manualBefore, 'Versionen von Hand bleiben');
+  // Rechte: einstellen nur Admin
+  await a.call('auth.pin.set', { role: 'technician', pin: '7777' });
+  const t = client(); await t.open; await t.call('auth.login', { pin: '7777' });
+  assert.strictEqual((await t.call('project.autosave.set', { mode: 'change' })).error.code, 'forbidden');
+  t.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+  assert.strictEqual((await a.call('project.info')).result.named, false, 'importiert = ohne Namen');
+});
+
+await step('Verbundene Geräte und Sitzungen (R2): Liste ohne Token, IP nur für Admin, Sitzung beenden meldet das Gerät ab', async () => {
+  await a.call('auth.pin.set', { role: 'operator', pin: '4321' });
+  await a.call('auth.pin.set', { role: 'technician', pin: '8765' });
+  const op = client(); await op.open; await op.until((e) => e.event === 'hello');
+  assert.strictEqual((await op.call('auth.login', { pin: '4321' })).result.role, 'operator');
+  const tech = client(); await tech.open; await tech.call('auth.login', { pin: '8765' });
+  // verbundene Geräte: ab Techniker, IP nur Admin
+  assert.strictEqual((await op.call('system.clients')).error.code, 'forbidden');
+  const ct = (await tech.call('system.clients')).result;
+  assert.ok(ct.count >= 3 && ct.clients.every((c) => !('ip' in c) && !('token' in c)), JSON.stringify(ct));
+  assert.ok(ct.clients.some((c) => c.self && c.role === 'technician' && c.user === 'pin:technician'));
+  const ca = (await a.call('system.clients')).result;
+  assert.ok(ca.clients.every((c) => typeof c.ip === 'string' && /^\d{4}-/.test(c.since)), JSON.stringify(ca.clients[0]));
+  // Sitzungen: nur Admin, ohne Token
+  assert.strictEqual((await tech.call('auth.sessions.list')).error.code, 'forbidden');
+  assert.strictEqual((await tech.call('auth.sessions.revoke', { session: 'x' })).error.code, 'forbidden');
+  const list = (await a.call('auth.sessions.list')).result.sessions;
+  const json = JSON.stringify(list);
+  assert.ok(!json.includes('token') && !json.includes(ADMIN_PW), 'keine Geheimnisse');
+  const mine = list.find((s) => s.current);
+  assert.ok(mine && mine.user === 'admin' && mine.id.length === 16 && mine.created, json);
+  const opSes = list.find((s) => s.user === 'pin:operator' && s.connected >= 1);
+  assert.ok(opSes && opSes.role === 'operator', json);
+  assert.strictEqual((await a.call('auth.sessions.revoke', { session: mine.id })).error.code, 'invalid', 'eigene Sitzung über Abmelden');
+  assert.strictEqual((await a.call('auth.sessions.revoke', { session: '0123456789abcdef' })).error.code, 'notfound');
+  assert.strictEqual((await a.call('auth.sessions.revoke', {})).error.code, 'invalid');
+  const n0 = op.events.length;
+  const r = (await a.call('auth.sessions.revoke', { session: opSes.id })).result;
+  assert.ok(r.revoked && r.disconnected >= 1, JSON.stringify(r));
+  assert.ok(await op.until((e, i) => e.event === 'hello' && op.events.indexOf(e) >= n0 && e.data.role !== 'operator', 3000), 'Gerät bekommt neue Rolle');
+  assert.notStrictEqual((await op.call('auth.whoami')).result.role, 'operator');
+  assert.ok(!(await a.call('auth.sessions.list')).result.sessions.some((s) => s.id === opSes.id), 'Sitzung weg');
+  assert.ok((await a.call('system.log')).result.entries.some((e) => e.action === 'auth.sessions.revoke'), 'im Protokoll');
+  op.ws.close(); tech.ws.close();
+  await a.call('auth.pin.set', { role: 'operator', pin: null });
+  await a.call('auth.pin.set', { role: 'technician', pin: null });
+});
+
 await step('Zeitpläne: zur Uhrzeit des Geräts starten, anderer Wochentag nicht, einmal pro Tag, Protokoll', async () => {
   await a.call('function.stopAll');
   const t = (await a.call('system.time')).result;
@@ -2148,6 +2269,83 @@ ${modes.map(([name, chs]) => ` <Mode Name="${name}">\n${chs.map((c, i) => `  <Ch
   await a.call('function.delete', { id: sc.id }); await a.call('fixture.remove', { id: fx.id });
   assert.ok((await a.call('library.definition.delete', { manufacturer: M, model: MO })).result.deleted);
   assert.ok(!(await a.call('library.search', { q: 'LdcTest' })).result.items.length, 'aus der Bibliothek entfernt');
+});
+
+await step('Eigenen Gerätetyp umbenennen: Lampen und Szenen bleiben, andere Projekte umgeschrieben (mit Version), Konflikt + Zusammenführen, Standard geschützt, Export', async () => {
+  const qxf = (manu, model, modes) => `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator><Name>LightDeck Console</Name><Version>1</Version><Author>Test</Author></Creator>
+ <Manufacturer>${manu}</Manufacturer>
+ <Model>${model}</Model>
+ <Type>Color Changer</Type>
+ <Channel Name="Rot" Preset="IntensityRed"/>
+ <Channel Name="Grün" Preset="IntensityGreen"/>
+ <Channel Name="Blau" Preset="IntensityBlue"/>
+ <Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>
+${modes.map(([name, chs]) => ` <Mode Name="${name}">\n${chs.map((c, i) => `  <Channel Number="${i}">${c}</Channel>`).join('\n')}\n </Mode>`).join('\n')}
+</FixtureDefinition>
+`;
+  const M = 'LdcTest Thomann', MO = 'Bi-Color PAR WW/CW (00131472)', NM = 'LdcTest Eurolite', NMO = 'LED Theatre COB 200 WW/CW';
+  const four = ['4 Kanal', ['Rot', 'Grün', 'Blau', 'Dimmer']];
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Thomann-BiColor.qxf', xml: qxf(M, MO, [four]) })).result.stored);
+  const fx = (await a.call('fixture.add', { manufacturer: M, model: MO, mode: '4 Kanal', name: 'Bi-Color', universe: 1, address: 470 })).result.fixtures[0];
+  const sc = (await a.call('scene.create', { name: 'Bi-Color-Szene', values: [11, 22, 33, 44].map((v, c) => ({ fixture: fx.id, channel: c, value: v })) })).result;
+  const vals = async () => (await a.call('scene.get', { id: sc.id })).result.values.filter((v) => v.fixture === fx.id).map((v) => [v.channel, v.value]);
+  const fxNow = async () => (await a.call('fixture.list')).result.find((f) => f.id === fx.id);
+  // ein anderes gespeichertes Projekt, das den Typ benutzt
+  const dir = (await a.call('project.files.list')).result.dir;
+  const other = `${dir}/Umbenennen Andere.qxw`;
+  writeFileRen(other, (await a.call('project.export')).result.xml);
+  assert.ok(readFileRen(other, 'utf8').includes('<Model>Bi-Color PAR WW/CW (00131472)</Model>'));
+  // Standard-Geräte sind geschützt, leere/ungültige Namen nicht erlaubt, Gast darf nicht
+  const sys = (await a.call('library.search', { q: '', limit: 500 })).result.items.find((x) => !x.user);
+  if (sys) assert.strictEqual((await a.call('library.definition.rename', { ...sys, newManufacturer: 'X', newModel: 'Y' })).error.code, 'forbidden');
+  assert.strictEqual((await a.call('library.definition.rename', { manufacturer: M, model: MO, newManufacturer: M, newModel: '' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.definition.rename', { manufacturer: M, model: MO, newManufacturer: M, newModel: '<b>' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.definition.rename', { manufacturer: M, model: MO, newManufacturer: M, newModel: MO })).error.code, 'invalid', 'unverändert');
+  // umbenennen
+  const r = (await a.call('library.definition.rename', { manufacturer: M, model: MO, newManufacturer: NM, newModel: NMO, projects: true })).result;
+  assert.ok(r.renamed && r.fixtures.includes(fx.id), JSON.stringify(r));
+  assert.deepStrictEqual(r.projects.find((p) => p.name === 'Umbenennen Andere'), { name: 'Umbenennen Andere', fixtures: 1 });
+  assert.ok(/^[A-Za-z0-9][A-Za-z0-9._ -]*\.qxf$/.test(r.filename) && !r.filename.includes('/'), r.filename);
+  const f1 = await fxNow();
+  assert.deepStrictEqual([f1.manufacturer, f1.model, f1.mode, f1.address, f1.channels], [NM, NMO, '4 Kanal', 470, 4]);
+  assert.deepStrictEqual(await vals(), [[0, 11], [1, 22], [2, 33], [3, 44]], 'Szenenwerte unverändert');
+  assert.strictEqual((await a.call('library.definition.get', { manufacturer: M, model: MO })).error.code, 'notfound', 'alter Name weg');
+  const got = (await a.call('library.definition.get', { manufacturer: NM, model: NMO })).result;
+  assert.ok(got.user && got.xml.includes(`<Model>${NMO}</Model>`) && got.xml.includes(`<Manufacturer>${NM}</Manufacturer>`));
+  // anderes Projekt umgeschrieben, bisheriger Stand als Version
+  const otherText = readFileRen(other, 'utf8');
+  assert.ok(otherText.includes(`<Manufacturer>${NM}</Manufacturer>`) && otherText.includes(`<Model>${NMO}</Model>`) && !otherText.includes('00131472'));
+  assert.strictEqual((await a.call('project.versions.list', { name: 'Umbenennen Andere' })).result.length, 1, 'Version behalten');
+  // Export enthält die Definition unter dem neuen Namen
+  const ex = (await a.call('project.export', { definitions: true })).result;
+  assert.ok(ex.xml.includes(`Model="${NMO}"`) && ex.xml.includes(`Manufacturer="${NM}"`) && !ex.xml.includes('00131472'), 'Export');
+  // Konflikt: Name gibt es schon
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Ohne-Modus.qxf', xml: qxf(NM, 'Ohne Modus', [['Anders', ['Dimmer']]]) })).result.stored);
+  assert.ok((await a.call('library.definition.store', { filename: 'LdcTest-Ziel.qxf', xml: qxf(NM, 'Ziel Par', [['4 Kanal', ['Dimmer', 'Rot', 'Grün', 'Blau']]]) })).result.stored);
+  const c1 = await a.call('library.definition.rename', { manufacturer: NM, model: NMO, newManufacturer: NM, newModel: 'ziel par' });
+  assert.strictEqual(c1.error.code, 'conflict');
+  assert.deepStrictEqual([c1.error.data.existing.model, c1.error.data.fixtures], ['Ziel Par', 1]);
+  // zusammenführen: Modus fehlt → abgelehnt, nichts geändert
+  const c2 = await a.call('library.definition.rename', { manufacturer: NM, model: NMO, newManufacturer: NM, newModel: 'Ohne Modus', merge: true });
+  assert.strictEqual(c2.error.code, 'invalid');
+  assert.match(c2.error.message, /4 Kanal/);
+  assert.strictEqual((await fxNow()).model, NMO);
+  // zusammenführen: Lampen auf den vorhandenen Typ (Werte wandern mit ihrem Kanal), alter Typ entfernt
+  const mg = (await a.call('library.definition.rename', { manufacturer: NM, model: NMO, newManufacturer: NM, newModel: 'Ziel Par', merge: true, projects: true })).result;
+  assert.ok(mg.merged && mg.fixtures.includes(fx.id), JSON.stringify(mg));
+  assert.strictEqual((await fxNow()).model, 'Ziel Par');
+  assert.deepStrictEqual(await vals(), [[0, 44], [1, 11], [2, 22], [3, 33]], 'Werte nach Kanal umgerechnet');
+  assert.strictEqual((await a.call('library.definition.get', { manufacturer: NM, model: NMO })).error.code, 'notfound', 'alter Typ entfernt');
+  assert.ok(readFileRen(other, 'utf8').includes('<Model>Ziel Par</Model>'));
+  assert.strictEqual((await a.call('project.versions.list', { name: 'Umbenennen Andere' })).result.length >= 1, true);
+  // aufräumen
+  await a.call('function.delete', { id: sc.id }); await a.call('fixture.remove', { id: fx.id });
+  for (const mo of ['Ziel Par', 'Ohne Modus']) assert.ok((await a.call('library.definition.delete', { manufacturer: NM, model: mo })).result.deleted);
+  rmRen(other, { force: true }); rmRen(`${dir}/.versions/Umbenennen Andere`, { recursive: true, force: true });
+  assert.ok(!existsRen(other));
 });
 
 await step('Projekt herunterladen/hochladen: eigene Geräte kommen mit (sonst würden die Lampen „Generic“)', async () => {
@@ -2679,6 +2877,11 @@ await step('Passwort ändern (mind. 8 Zeichen) und zurück', async () => {
   const b = client({ Cookie: r.cookie }); await b.open;
   assert.strictEqual((await b.call('auth.password.set', { old: 'neues-passwort-1', new: ADMIN_PW })).result.changed, true);
   b.ws.close();
+});
+
+await step('Autospeichern wieder wie vor den Tests (bleibt im Pult gespeichert)', async () => {
+  assert.strictEqual((await a.call('project.autosave.set', { mode: autosaveBefore || 'change' })).result.autosaveMode, autosaveBefore || 'change');
+  assert.strictEqual((await a.call('project.info')).result.autosaveMode, autosaveBefore || 'change');
 });
 
 // zuletzt, weil es 127.0.0.1 kurz sperrt

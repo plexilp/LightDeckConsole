@@ -14,7 +14,7 @@ Touchez une section pour la déplier, ou cherchez un mot-clé en haut (p. ex. «
 - Le nom fonctionne généralement aussi : `http://<nom-du-Pi>.local:9999/app/` (p. ex. `raspberrypi.local`). Le paquet annonce LightDeck Console sur le réseau via mDNS (Avahi) ; certains anciens mobiles Android ne connaissent pas `.local` – utilisez alors l’IP ou le code QR.
 - Le microphone 🎙 nécessite HTTPS – voir [HTTPS.md](HTTPS.md) (Caddy devant, environ 5 minutes). La dictée du clavier du mobile fonctionne aussi sans.
 - Après l’installation, LightDeck est **ouvert** : toute personne sur le Wi-Fi peut tout faire, sans mot de passe.
-- Protéger : ☰ › « Accès & PIN » › **« Protéger l’accès »**, définir un mot de passe admin. Ensuite, les autres ne peuvent que regarder sans connexion
+- Protéger : ⚙ Réglages › « Accès » › **« Protéger l’accès »**, définir un mot de passe admin. Ensuite, les autres ne peuvent que regarder sans connexion
   (réglable jusqu’à « commander »), les admins se connectent en haut à droite. Des PIN pour opérateur et technicien sont possibles en plus.
 
 **Ouvrir sur le mobile :** ☰ › « 📱 Ouvrir sur mobile/tablette (code QR) » affiche un code QR. Scannez-le avec l’appareil photo du mobile – le mobile doit être sur le même Wi-Fi. Pour les tablettes à la console, ☰ › « Lien Kiosk pour ce Layout » donne un code QR qui n’affiche que le Layout choisi.
@@ -30,6 +30,18 @@ Touchez une section pour la déplier, ou cherchez un mot-clé en haut (p. ex. «
 ## Commande (à partir d’opérateur)
 
 Blackout, Tout éteindre et le Master sont visibles dans toutes les sections à droite (en bas sur mobile).
+
+### En-tête, outils et couleurs
+
+En haut ne restent que : le **point d’état** avec « LightDeck », les zones (Commande, Conduite, Live, Configuration, Salle), en Commande le grand
+**✎ Modifier**, **🧰 Outils** et **☰**. Sous 🧰 : 👤 se connecter/déconnecter, 🎤 Parler (touche V), ▭ Scène (touche S), plein écran et
+recharger. Non connecté, **🔑 Se connecter** est directement en haut. Choix du Layout, **◐ Groupes** et **＋ Enregistrer l’ambiance** sont en
+Commande au-dessus des tuiles. Les longues rangées de boutons montrent les actions principales, le reste est sous **⋯ Plus** (toucher ouvre,
+toucher à côté ou Échap ferme). En mode modification, toute la surface a un **cadre orange** et en haut la barre « ✎ Modifier … ✓ Terminé ».
+
+Chaque zone a une couleur – la même dans les onglets, la navigation, les titres et les renvois : **orange** scènes, couleurs, Commande (et
+tous les boutons principaux) · **violet** chants · **bleu** conduites, séquences, Planificateur · **turquoise** effets, mouvements, Live ·
+**rose** shows, audio & vidéo · **vert** salle, appareils, groupes · **gris** système · **rouge** danger (supprimer, blackout, urgence).
 
 ### Tuiles, Master, Blackout
 
@@ -95,7 +107,7 @@ Activation sur le Pi : `lightdeck kiosk an` (voir le [guide Raspberry Pi](RASPBE
 ### Vue de la salle en haut : hauteur et on/off
 
 Sous la vue de la salle se trouve une **poignée** (petite barre) : glisser change la hauteur, mémorisée par section (Commande, Conduite, Live …) et par appareil ;
-un **double toucher** la réinitialise. « ▭ Scène » dans la barre d’outils la masque complètement. Pour gagner de la place sur la tablette : placer la vue de la salle comme tuile dans le Layout.
+un **double toucher** la réinitialise. 🧰 Outils › « ▭ Scène » (ou touche S) la masque complètement. Pour gagner de la place sur la tablette : placer la vue de la salle comme tuile dans le Layout.
 
 ## Conduite (à partir d’opérateur)
 
@@ -105,7 +117,7 @@ Une liste de déroulement pour le culte : « Maintenant » et « Ensuite » en g
   « Suivant » passe tout de suite à l’étape suivante.
 - Si une étape a une durée de maintien fixe, un **compte à rebours** indique quand cela continue.
 - **＋ Séquence :** réglez la lumière, « ＋ Étape » l’enregistre comme étape suivante (sans créer de scènes avant) ; « 📷 reprendre » remplace la lumière d’une étape.
-- 📋 **Dans le Planificateur** ouvre la conduite dans le planificateur de culte.
+- **⋯ Plus** › 📋 **Dans le Planificateur** ouvre la conduite dans le planificateur de culte. **⋯ Plus** contient aussi ＋ Nouvelle conduite, ＋ Séquence et ⧉ Dupliquer.
 - **Vue show** (sélecteur en haut « Liste | Chant | **Show** ») : choisir un show, grand temps (écoulé et restant), **▶ Lire / ⏸ Pause**,
   **■ Stop**, barre de progression avec les traits des repères (toucher y saute), grands **boutons de repère** dans leur ordre
   (« Refrain ▶ » – l’actuel s’allume ; pour un groupe live : sauter au lieu de temps fixes), **En cours** (piste · scène, temps restant)
@@ -155,6 +167,22 @@ Si l’équipe fait aussi le son, il faut pour chaque chant et chaque étape que
 
 ## Configuration (à partir de technicien)
 
+### Orientation : vue d’ensemble, fil d’Ariane, sauts, recherche
+
+- **⌂ Vue d’ensemble :** la première fois (et via « ⌂ Vue d’ensemble » en haut de la navigation ou du champ de sélection), Configuration
+  ouvre une page d’accueil avec des tuiles colorées, groupées par installation · lumière · office · vue d’ensemble. Chaque tuile montre le
+  nombre et des avertissements, p. ex. « Chants 27 · 11 sans lumière ⚠ » ou « Appareils 13 · 2 non placés dans la salle ». Le champ
+  **« Que veux-tu paramétrer ? »** filtre les tuiles et trouve aussi scènes, chants, conduites, groupes et appareils – toucher les ouvre.
+- **Fil d’Ariane** (seulement dans Configuration et Salle) : « Configuration › Chants › Grand Dieu › Refrain » – chaque élément se touche,
+  **←** revient d’un pas (comme le bouton retour du téléphone ou du navigateur).
+- **Puces de saut** « Scène « Chaud » ↗ » : partout où un élément renvoie à un autre (chant → base, scène de partie, effets, conduite du
+  chant ; pas → scène/chant/show ; élément de disposition → fonction ; scène → « Utilisé par » ; groupe → scènes avec ses projecteurs).
+  Toucher ouvre l’éditeur adapté avec exactement cet élément.
+- **Puce de retour :** après un saut, « ← retour à « Grand Dieu › Refrain » » apparaît en haut – elle ramène exactement là, même après
+  plusieurs sauts. Si tu changes toi-même de section, elle disparaît.
+- **Rechercher et aller (Ctrl+K** ou 🧰 › 🔍 Rechercher) : trouver scènes, chants, conduites, shows, groupes, appareils, onglets de réglages
+  et sujets d’aide ; ↑ ↓ choisir, Entrée y va, Échap ferme.
+
 ### Appareils, plan DMX
 
 - **＋ Ajouter un appareil :** chercher dans la bibliothèque, choisir mode, nombre et adresse. Absent de la bibliothèque ? « Créer un appareil personnel » avec le
@@ -192,6 +220,12 @@ liste des appareils ouvre le type d’un projecteur.
   valeur continue de s’appliquer ; sinon, après l’enregistrement, c’est la valeur du type d’appareil.
 - **Enregistrer :** les projecteurs du show qui utilisent le type reçoivent la nouvelle version, leurs valeurs de scène suivent le canal. **↶ Annuler**
   annule la dernière modification enregistrée.
+- **✎ Renommer** (appareils personnels, à partir de technicien) : changer le fabricant et le modèle, p. ex. un « Thomann – Bi-Color PAR WW/CW »
+  importé → « Eurolite – LED Theatre COB 200 WW/CW ». Les projecteurs du show gardent adresse, mode, scènes, groupes et place. Avec « renommer
+  aussi dans les autres projets enregistrés » (par défaut), les autres projets du dossier des projets sont aussi réécrits – sinon ils ne
+  trouveraient plus le type et leurs projecteurs deviendraient « Generic » ; l’état précédent de chaque projet est conservé comme version. Si le
+  nouveau nom existe déjà, on peut passer les projecteurs au type existant (modes par nom) et supprimer l’ancien. Pour revenir en arrière, il
+  suffit de renommer à nouveau. Copier d’abord les appareils standard en appareil personnel.
 - Lors du **téléchargement d’un projet**, les appareils personnels sont inclus dans le fichier et installés en premier lors du téléversement sur un autre appareil.
 - **⬆ Téléverser un type de projecteur :** types de projecteurs personnels de QLC+ (**.qxf**, p. ex. créés avec le Fixture Editor de QLC+) ou un ZIP en contenant plusieurs –
   glisser dans la zone de la fenêtre ou **📂 Choisir un fichier** (ouvre l’explorateur de fichiers, aussi sur le Pi). Vous pouvez aussi glisser le fichier directement sur la liste.
@@ -369,6 +403,9 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   (intro, couplet, refrain, pont …) s’appuient sur la base : « comme la base » ou des modifications – **énergie** plus sombre/plus clair par
   pas de 10 %, **couleur** pour un groupe ou pour les projecteurs touchés dans la vue de la salle (🎯), **effets** (matrice RVB, mouvement,
   chenillard) et durée du fondu. La tuile montre ce qui change (« −50 % · Scène bleu »), ↺ remet la partie sur la base, ▶ Essayer la joue en **aperçu** – un seul à la fois : une nouvelle partie arrête la précédente. La barre en haut (« Aperçu en cours : chant › partie – ■ Arrêter l’aperçu ») reste visible en défilant et la tuile est marquée ; quitter Chants ou Configuration arrête l’aperçu. Si un chant tourne dans le culte, il est affiché à part en dessous (« En direct : … »).
+  **Jouer en haut :** l’en-tête du chant propose « ▶ Jouer la base » et « ▶ Jouer la partie « Refrain » » (la partie choisie) et ■ Stop – le même aperçu unique que ▶ Essayer dans la partie. Si l’on change la base pendant l’aperçu (autre scène, copie, valeurs), la lumière bascule aussitôt proprement : l’ancienne scène s’éteint, la nouvelle s’allume ; une partie est recalculée avec la nouvelle base et montrée tout de suite.
+  **Scène dans le chant :** sous la base se trouve sa carte – couleur par groupe (avec blanc/ambre/UV dans le sélecteur de couleur) et intensité, « Exceptions par projecteur » repliables (couleur, intensité, canaux). Les modifications vont directement dans la scène de base, les parties suivent. Si plusieurs chants utilisent la même base (« utilisée par 3 chants »), la carte est verrouillée et nomme les autres chants : **« ⧉ Copie pour ce chant »** crée d’un geste une copie « Chant – Base » dans le dossier du chant, la prend comme base et déverrouille la carte (↶ Annuler reprend l’ancienne base et supprime la copie) ; « Modifier ici quand même » change la scène partagée.
+  **« ⤢ Ouvrir dans l’éditeur de scène »** ouvre le grand éditeur de scène en tiroir par-dessus le chant (tablette/PC à droite, téléphone par le bas) ; « ✓ Terminé » le ferme et l’on revient au chant, sur la même partie. Le moins courant est sous « Plus » (énergie par groupe, canaux, effets, note de la partie ; notes & distribution du chant) – une fois ouvert, il reste ouvert sur cet appareil. Dupliquer, Exporter, Recalculer et Supprimer sont dans le « ⋯ » à côté du titre.
   **Énergie pour le groupe …** ou **＋ Énergie pour la sélection** rend seulement ces projecteurs plus clairs/sombres (« Scène −30 % »). **Canaux** :
   choisir des projecteurs dans la vue de la salle et les régler dans la barre sous « 🎚 Canaux … » (p. ex. stroboscope ou blanc uniquement pour eux) –
   le type de canal est mémorisé, cela reste donc valable après une nouvelle base ou sur un autre appareil.
@@ -431,23 +468,35 @@ ouvre le document et la boîte de dialogue d’impression du navigateur – où 
 
 **Sauvegarde automatique (admin) :** ☰ › Projets › « Sauvegarde automatique » crée chaque jour (ou toutes les 12/6/1 heures) une sauvegarde dans l’appareil – seulement si quelque chose a changé ; les 10 dernières sont conservées. Là aussi : « sauvegarder maintenant » et restaurer une sauvegarde plus ancienne.
 
-**Enregistrement automatique :** un projet nommé est enregistré toutes les 5 minutes en cas de modification (réglable sous ☰ › Projets, aussi « off »). S’il s’agit du projet de démarrage, le Pi redémarre avec cet état après une coupure de courant.
+**Enregistrement automatique :** par défaut **« à chaque modification »** : quelques secondes après la dernière modification (au plus tard après 30 s en cas de modifications continues), un projet nommé est enregistré. En haut s’affiche alors **« ✓ enregistré »**, pendant l’enregistrement **« ⟳ enregistrement … »** (le point d’état pulse en bleu), avec des modifications en attente **« ● non enregistré – enregistrer »**. Chaque état automatique reste sous ☰ › Projets › Versions comme version marquée **« Autosave »** ; l’enregistrement manuel (💾 Enregistrer ou « non enregistré – enregistrer ») crée son propre état **« manuel »**. Les deux peuvent être ouverts – on revient ainsi toujours à son dernier état. Les 20 derniers états automatiques et les 20 derniers manuels sont conservés. Un projet sans nom n’est pas enregistré automatiquement ; un avis « Donner un nom … » s’affiche une fois. À modifier (admin) sous ⚙ Réglages › Projet : « à chaque modification », « toutes les N minutes » ou « désactivé ». S’il s’agit du projet de démarrage, le Pi redémarre après une coupure avec le dernier état enregistré.
+
+## ⚙ Réglages
+
+☰ › **⚙ Réglages …** regroupe tout ce que l’on modifie rarement dans des onglets (plein écran sur un téléphone). On peut aussi l’ouvrir directement par l’adresse, p. ex. `…/app/#einstellungen/zugang`.
+
+- **📱 Cet appareil** (uniquement ce navigateur) : langue, 📝 afficher les notes, qualité de la vue de la salle (automatique, élevée, économe – économe ménage la batterie et les tablettes anciennes), ping à côté du point d’état, garder l’écran allumé (si le navigateur le permet, généralement seulement en https), taille du texte (normale/grande), vibrer au toucher (Android), 🔔 avertissements en notification.
+- **📁 Projet** (à partir de technicien) : enregistrement automatique, fonction de démarrage, durée de fondu « Tout éteindre », mélange blanc/ambre et looks d’urgence. Les trois derniers se trouvent aussi sous Configuration › DMX & entrées – ce sont les mêmes réglages.
+- **📶 Connexion & appareils :** QR code et lien pour tablettes, lien kiosque, liste des appareils connectés (à partir de technicien ; rôle, qui, depuis quand – seul l’admin voit l’adresse IP), état de cette connexion et « Reconnecter » ; sous « Pro », les délais de vérification de la connexion.
+- **🔐 Accès :** qui est connecté (changer son mot de passe, se déconnecter) et l’aperçu **« Qui peut faire quoi ? »** – voir ci-dessous.
+- **🛠 Système :** mise à jour, sauvegardes, journal, redémarrage, interface QLC+ classique.
 
 ## Rôles, PIN et accès invité
+
+**Accès dans les réglages (admin) :** ⚙ Réglages › Accès affiche en haut un tableau **« Qui peut faire quoi ? »** : invité (regarder), opérateur (commander), technicien (configurer en plus), admin (tout) – pour chaque rôle, si un PIN ou un compte avec mot de passe est défini. En dessous : « **Autorisé sans connexion** » comme interrupteur (et ce qui est permis sans connexion), définir/modifier/supprimer les PIN, comptes avec mot de passe, **appareils connectés** (rôle, depuis quand ; « Se déconnecter » met fin immédiatement à la connexion de cet appareil), l’assistant IA et le journal admin.
 
 - **Invité** (sans connexion) : regarder uniquement. Peut être désactivé.
 - **Opérateur** : commander (tuiles, conduite, Master, Blackout).
 - **Technicien** : en plus configurer, enregistrer.
 - **Admin** : en plus DMX & entrées, ouvrir/remplacer des projets, utilisateurs et PIN.
 
-Pour l’usage courant, il existe un **PIN par rôle** (p. ex. pour la tablette à l’autel) : en admin, ☰ → **Accès & PIN …**. On peut aussi y désactiver
+Pour l’usage courant, il existe un **PIN par rôle** (p. ex. pour la tablette à l’autel) : en admin, **⚙ Réglages › Accès**. On peut aussi y désactiver
 l’accès invité. On change son propre mot de passe sous ☰ → **Changer mon mot de passe …** (dès la première connexion, s’il vous plaît).
 
-**Journal et redémarrage (admin) :** ☰ › « Journal & redémarrage » montre qui a modifié quoi et quand, ainsi que les connexions et les tentatives échouées. Si LightDeck Console tourne comme service ou dans un conteneur Docker, on peut aussi l’y redémarrer ; les navigateurs se reconnectent ensuite d’eux-mêmes.
+**Journal et redémarrage (admin) :** ⚙ Réglages › Système › « Journal » montre qui a modifié quoi et quand, ainsi que les connexions et les tentatives échouées. Si LightDeck Console tourne comme service ou dans un conteneur Docker, on peut aussi l’y redémarrer ; les navigateurs se reconnectent ensuite d’eux-mêmes.
 
-**Sans mot de passe :** ☰ › « Accès & PIN » › « Sans connexion, on peut … » : regarder uniquement (par défaut), commander, commander et configurer, ou tout. Avec « tout », personne n’a besoin de mot de passe – mais toute personne sur le Wi-Fi peut alors tout modifier ; à n’utiliser que sur un réseau protégé.
+**Sans mot de passe :** ⚙ Réglages › « Accès » › « Sans connexion, on peut … » : regarder uniquement (par défaut), commander, commander et configurer, ou tout. Avec « tout », personne n’a besoin de mot de passe – mais toute personne sur le Wi-Fi peut alors tout modifier ; à n’utiliser que sur un réseau protégé.
 
-**Avertissements :** si LightDeck redémarre (p. ex. après une mise à jour) ou si un Universe avec projecteurs perd sa sortie (adaptateur USB-DMX débranché), une remarque s’affiche en haut et le mobile vibre. ☰ › « 🔔 Avertissements en notification » les affiche aussi comme notification du système tant que l’appli est ouverte (uniquement en https).
+**Avertissements :** si LightDeck redémarre (p. ex. après une mise à jour) ou si un Universe avec projecteurs perd sa sortie (adaptateur USB-DMX débranché), une remarque s’affiche en haut et le mobile vibre. ⚙ Réglages › Cet appareil › « 🔔 Avertissements en notification » les affiche aussi comme notification du système tant que l’appli est ouverte (uniquement en https).
 
 ## Assistant IA (MCP)
 
@@ -456,7 +505,7 @@ palettes existent, ce que montre une scène (couleurs et intensité par groupe),
 en ce moment. Il suit les règles de LightDeck (groupes plutôt que projecteurs isolés, réutiliser l’existant, chants = base + changements).
 Avec le rôle **« préparer »**, elle crée aussi des éléments sur demande (voir ci-dessous).
 
-**Configuration (Admin) :** ☰ › **Accès & PIN …** › section **🤖 Assistant IA (MCP)** :
+**Configuration (Admin) :** **⚙ Réglages › Accès** › section **🤖 Assistant IA (MCP)** :
 1. Activer **Autoriser l’accès IA** (par défaut désactivé – l’interface n’existe alors pas).
 2. **🔑 Créer une clé**. La clé n’est affichée **qu’une seule fois** – copiez-la tout de suite. Ensuite, on ne peut qu’en créer une nouvelle.
 3. Copier la **commande pour Claude Code** et l’exécuter dans le terminal de l’ordinateur où tourne Claude Code :
@@ -467,7 +516,7 @@ Avec le rôle **« préparer »**, elle crée aussi des éléments sur demande (
 **Sécurité :** à utiliser uniquement sur votre propre réseau (p. ex. à la maison). Traitez la clé comme un mot de passe, ne la
 partagez pas et ne la collez pas dans des projets ou des discussions – elle n’est jamais enregistrée ni exportée avec le projet.
 **Révoquer la clé** bloque immédiatement tous les programmes connectés ; désactiver masque l’interface. Chaque accès figure dans
-☰ › « Journal & redémarrage ». Trop de clés erronées bloquent l’adresse pendant une minute. Le rôle « préparer » permet à
+⚙ Réglages › Système › « Journal ». Trop de clés erronées bloquent l’adresse pendant une minute. Le rôle « préparer » permet à
 l’IA de créer (voir ci-dessous) – jamais accès, réseau, mises à jour, ouverture de projets ni patch des projecteurs.
 
 **Le laisser préparer (rôle « préparer ») :** L’IA crée des scènes (valeurs par groupe), des chants (base + parties, exactement
@@ -476,7 +525,7 @@ palettes. Les modifications s’appliquent tout de suite – avec ces garanties 
 - Avant la **première modification** d’une session IA, LightDeck sauvegarde le projet (« 🤖 avant modification IA »).
 - Tout ce qui est créé porte un **🤖** (listes et champs de sélection). **« ✓ accepter »** dans l’éditeur de scène ou de chant le retire ;
   il disparaît aussi quand une personne modifie la scène.
-- Chaque modification de l’IA affiche un avis en haut. ☰ › Accès & PIN › **Modifications par l’IA** liste chaque modification
+- Chaque modification de l’IA affiche un avis en haut. ⚙ Réglages › Accès › **Modifications par l’IA** liste chaque modification
   (la plus récente d’abord) avec **↺ annuler** ; **⟲ Annuler la session** recharge le projet depuis la sauvegarde (après confirmation –
   les modifications faites ensuite par des personnes sont aussi perdues). Annuler ne supprime jamais ce qu’une personne a accepté ou modifié.
 - **L’existant reste protégé :** l’IA ne modifie, renomme, déplace ou supprime que ce qu’une IA a créé (🤖). Pour tes scènes et
@@ -534,8 +583,12 @@ Live › Forcé › libérer « Table de mixage de l’interface QLC+ (Simple De
 
 ## Connexion
 
-Un point en haut à gauche indique si l'appareil est connecté à LightDeck : **vert** = connecté, **jaune clignotant** = connexion en cours,
-**rouge** = pas de connexion. À côté s'affiche alors p. ex. « Connexion perdue – reconnexion … · état d'il y a 40 s ».
+Le **point d’état** en haut à gauche : **vert** = tout va bien · **jaune** = lent ou instable (temps de réponse élevé, coupure à
+l’instant, ou l’appareil lui-même rame) · **rouge** = pas de connexion · **bleu pulsant** = chargement ou enregistrement. **Le toucher**
+ouvre un panneau : temps de réponse (ms), réactivité de l’app, « connecté depuis », dernière coupure et sa raison, compteurs et
+**⟳ Reconnecter**. On y active par appareil **« Afficher le ping à côté du point »** (p. ex. « 42 ms » à côté).
+
+Sans connexion, le point clignote en rouge pendant que LightDeck se reconnecte, et à côté s'affiche p. ex. « Connexion perdue – reconnexion … · état d'il y a 40 s ».
 
 - Sans connexion, les tuiles, faders et boutons sont **gris et verrouillés** – vous voyez le dernier état connu ; l'éclairage a pu changer depuis.
   Les commandes ne sont **pas** conservées pour être envoyées plus tard (une commande d'éclairage en retard serait plus dangereuse qu'aucune).
@@ -571,7 +624,7 @@ Elle reste accessible sur `http://<IP-du-Pi>:9999/` (☰ → Interface QLC+ clas
 Pas à pas, avec carte mémoire, écran tactile et VNC : **[Guide Raspberry Pi](RASPBERRY-PI.md)**.
 Pour une démonstration sur un serveur avec Docker/Portainer : **[Guide serveur](SERVER.md)**.
 
-**Mise à jour :** ☰ › Mise à jour indique s’il existe une nouvelle version (point rouge sur le menu). Sur le Raspberry Pi et le serveur,
+**Mise à jour :** ⚙ Réglages › Système › Mise à jour indique s’il existe une nouvelle version (point rouge sur le menu). Sur le Raspberry Pi et le serveur,
 un toucher sur « Mettre à jour maintenant » suffit ; sous Windows, le nouvel installateur est proposé là.
 
 En bref : installer Raspberry Pi OS (64-bit), puis sur le Pi :

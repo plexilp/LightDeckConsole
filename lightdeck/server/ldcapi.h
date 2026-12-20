@@ -182,6 +182,7 @@ private:
         QSet<QString> topics;                  ///< abonnierte Themen
         QHash<quint32, QByteArray> sent;       ///< zuletzt gesendete Universe-Werte (für Unterschiede)
         bool base64 = false;                   ///< ganze Universes als Base64 statt Zahlenliste (subscribe "encoding")
+        QDateTime since = QDateTime::currentDateTimeUtc();   ///< verbunden seit (system.clients)
     };
 
     QJsonValue dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -211,6 +212,7 @@ private:
     /** Gerät ersetzen (anderer Gerätetyp, Szenen umgerechnet) und rückgängig machen – ldcapi_replace.cpp */
     QJsonValue dispatchReplace(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchLibrary(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonValue renameDefinition(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< library.definition.rename – ldcapi_defrename.cpp
     QJsonValue dispatchKeypad(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< Numpad exklusiv
     QJsonValue dispatchPatterns(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< gemalte RGB-Muster
     QJsonArray fixImportModes(QByteArray &xml, const QHash<QString, QString> &embedded);   ///< Hochladen: gleichwertige Modi zuordnen
@@ -283,6 +285,9 @@ private:
     QByteArray currentUniverse(quint32 index) const;
 
     static QString roleName(Role role) { return LdcAuth::roleName(role); }
+    /** verbundene Geräte (system.clients) und angemeldete Sitzungen (auth.sessions.*) – ldcapi_sessions.cpp */
+    QJsonValue dispatchSessions(Client &client, const QString &method, const QJsonObject &params,
+                                QString &errCode, QString &errMsg);
     QJsonValue dispatchAuth(Client &client, const QString &method, const QJsonObject &params,
                             QString &errCode, QString &errMsg);
 
@@ -316,6 +321,18 @@ private:
     int m_dirtyTicks = 0;                  ///< Takte (je 1 Minute) mit ungespeicherten Änderungen
     QDateTime m_lastAutosave;
     void autosaveTick();
+    // Autospeichern „bei jeder Änderung“ (ldcapi_autosave.cpp): Modus off/change/minutes, Ruhezeit und Höchstabstand
+    QString m_autosaveMode = QStringLiteral("change");
+    QTimer m_autosaveQuiet;                ///< einige Sekunden nach der letzten Änderung
+    QTimer m_autosaveMax;                  ///< spätestens nach dieser Zeit bei Dauer-Änderungen
+    QDateTime m_lastSaved;                 ///< letztes Speichern (von Hand oder automatisch)
+    QString m_lastSaveKind;                ///< "manual" oder "auto"
+    void initChangeAutosave();
+    void autosaveChanged();                ///< Dokument geändert: Zeitgeber für „bei jeder Änderung“ stellen
+    bool autosaveNow();                    ///< benanntes Projekt jetzt als Autosave-Version speichern
+    /** vorigen Stand der Projektdatei als Version aufheben (gekennzeichnet nach der Art, wie er gespeichert wurde), Grenzen einhalten */
+    static void keepProjectVersion(const QString &projectsPath, const QString &name, const QString &path, const QString &newKind);
+    static QJsonArray projectVersions(const QString &projectsPath, const QString &name);
     /** LightDeck Console: automatische Sicherung (je Minute geprüft, schreibt nach Intervall und nur bei Änderungen) */
     void autoBackupTick();
     QString backupsDir() const;

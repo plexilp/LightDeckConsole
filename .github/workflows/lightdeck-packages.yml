@@ -4,7 +4,8 @@ name: LightDeck – Pakete und Tests
 
 on:
   push:
-    branches: [develop, master]
+    # feature/redesign: Vorschau-Stand für den Server (Image „redesign“, Branch server-redesign), ohne Release
+    branches: [develop, master, feature/redesign]
   workflow_dispatch:
 
 # ein laufender Durchlauf wird zu Ende geführt; von mehreren wartenden Pushes läuft danach nur der neueste
@@ -59,6 +60,7 @@ jobs:
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 HOME=/tmp/qlc XDG_RUNTIME_DIR=/tmp/qlc/run
           export LDC_ADMIN_PASSWORD=ci-test-admin-pw
           export LDC_AUTOSAVE_TICK_MS=500   # Autospeichern-Test: ein Takt = 0,5 s statt 1 Minute
+          export LDC_AUTOSAVE_QUIET_MS=1500 LDC_AUTOSAVE_MAX_MS=3500   # „bei jeder Änderung“: Ruhezeit/Höchstabstand verkürzt (wie test-api.sh)
           export LDC_SCHEDULE_TICK_MS=500   # Zeitpläne alle 0,5 s prüfen
           export LDC_HEALTH_TICK_MS=300     # Betriebsstunden/Warnungen alle 0,3 s
           # Update-Test: Ersatz für GitHub/Portainer startet der API-Test auf Port 9988
@@ -144,10 +146,10 @@ jobs:
   image:
     name: Docker-Image veröffentlichen (ghcr.io)
     needs: [deb, unittests]
-    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master'
+    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/redesign'
     runs-on: ubuntu-24.04
     permissions:
-      contents: read
+      contents: write   # feature/redesign: Branch server-redesign nachziehen
       packages: write
     steps:
       - uses: actions/checkout@v4
@@ -171,10 +173,21 @@ jobs:
           password: ${{ github.token }}
       - name: Bauen und hochladen
         run: |
-          TAG=$([ "$GITHUB_REF_NAME" = master ] && echo stabil || echo entwicklungsstand)
+          case "$GITHUB_REF_NAME" in master) TAG=stabil ;; feature/redesign) TAG=redesign ;; *) TAG=entwicklungsstand ;; esac
           IMG=ghcr.io/$(echo "$GITHUB_REPOSITORY" | tr 'A-Z' 'a-z')
           docker buildx build ctx --platform linux/amd64,linux/arm64 --push -t "$IMG:$TAG" -t "$IMG:$TAG-${GITHUB_SHA::8}"
           echo "Image: $IMG:$TAG"
+      # Vorschau des Redesigns: Branch server-redesign erst JETZT auf diesen Stand setzen (Image ist veröffentlicht) –
+      # Portainer-Stack mit Reference refs/heads/server-redesign und LIGHTDECK_IMAGE_TAG=redesign holt ihn dann
+      - name: Server-Branch für die Redesign-Vorschau nachziehen
+        if: github.ref == 'refs/heads/feature/redesign'
+        run: |
+          B=server-redesign
+          if git fetch -q origin "$B" 2>/dev/null && git merge-base --is-ancestor HEAD FETCH_HEAD 2>/dev/null; then
+            echo "$B ist schon auf diesem oder einem neueren Stand"; exit 0
+          fi
+          git push --force origin "HEAD:refs/heads/$B"
+          echo "$B → $(git rev-parse --short HEAD)"
 
   # nach grünen Tests (beide Architekturen und Unit-Tests): Pakete im Release „Entwicklungsstand“ bzw. „Stabil“ mit festen Namen veröffentlichen
   release:

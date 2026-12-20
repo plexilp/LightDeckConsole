@@ -138,5 +138,25 @@ export function mountHelp(ctx) {
     document.querySelectorAll('#hlBody details').forEach((d) => { if (!d.hidden) d.open = open; });
     $('#hlAll').textContent = open ? t('Alle zuklappen') : t('Alle aufklappen');
   };
-  return { open() { $('#dlgHelp').showModal(); show(); } };
+  // Abschnitte der Anleitung (für die Suche/Befehlspalette, Redesign R3): Überschriften ## und ###
+  let topicList = null;
+  async function topics() {
+    if (topicList) return topicList;
+    try {
+      let r = lang !== 'de' ? await fetch(`hilfe/${lang}/ANLEITUNG.md`, { cache: 'no-cache' }).catch(() => null) : null;
+      if (!r?.ok) r = await fetch('hilfe/ANLEITUNG.md', { cache: 'no-cache' });
+      const md = r.ok ? await r.text() : '';
+      topicList = [...md.matchAll(/^#{2,3}\s+(.+)$/gm)].map((m) => m[1].replace(/[*`]/g, '').trim()).filter(Boolean);
+    } catch { topicList = []; }
+    return topicList;
+  }
+  return {
+    /** Hilfe öffnen; mit Thema: gleich danach suchen (Abschnitt klappt auf) */
+    async open(topic) {
+      if (!$('#dlgHelp').open) $('#dlgHelp').showModal();
+      await show();
+      if (topic) { $('#hlSearch').value = topic; $('#hlSearch').dispatchEvent(new Event('input')); }
+    },
+    topics,
+  };
 }

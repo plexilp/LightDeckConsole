@@ -110,6 +110,6 @@ export function mountEmergencySettings(ctx) {
     } else if (e.target.dataset.k === 'name') l.name = e.target.value.trim();
     save();
   });
-  api.on('project.extra', (d) => { if (d?.key === 'emergency' && !box.closest('.sub')?.hidden) load(); });
+  api.on('project.extra', (d) => { if (d?.key === 'emergency' && (!box.closest('.sub')?.hidden || box.closest('dialog')?.open)) load(); });   /* auch in ⚙ Einstellungen › Projekt */
   return { show: load };
 }

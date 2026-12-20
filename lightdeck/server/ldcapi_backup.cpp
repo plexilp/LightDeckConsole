@@ -238,9 +238,7 @@ QJsonValue LdcApi::dispatchBackup(Client &client, const QString &method, const Q
                     continue;
                 }
                 // bisherigen Stand als Version aufheben
-                QDir vdir(dir.absoluteFilePath(".versions/" + name));
-                vdir.mkpath(".");
-                QFile::copy(path, vdir.absoluteFilePath(QFileInfo(path).lastModified().toUTC().toString("yyyyMMdd-HHmmss") + ".qxw"));
+                keepProjectVersion(dir.absolutePath(), name, path, QStringLiteral("manual"));   // ldcapi_autosave.cpp
                 QFile::remove(path);
             }
             QFile f(path);

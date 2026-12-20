@@ -12,7 +12,7 @@ Dotknij sekcji, aby ją rozwinąć, lub wyszukaj u góry hasło (np. „Pauza”
 - Zwykle działa też nazwa: `http://<nazwa-Pi>.local:9999/app/` (np. `raspberrypi.local`). Pakiet rejestruje w tym celu LightDeck Console w sieci przez mDNS (Avahi); niektóre starsze telefony z Androidem nie znają `.local` – użyj wtedy IP lub kodu QR.
 - Mikrofon 🎙 wymaga HTTPS – zobacz [HTTPS.md](HTTPS.md) (Caddy przed spodem, ok. 5 minut). Dyktowanie na klawiaturze telefonu działa także bez tego.
 - Po instalacji LightDeck jest **otwarty**: każdy w sieci Wi-Fi może wszystko, bez hasła.
-- Zabezpieczenie: ☰ › „Dostęp i PIN-y” › **„Zabezpiecz dostęp”**, ustaw hasło administratora. Potem inni bez logowania mogą tylko oglądać
+- Zabezpieczenie: ⚙ Ustawienia › „Dostęp” › **„Zabezpiecz dostęp”**, ustaw hasło administratora. Potem inni bez logowania mogą tylko oglądać
   (do ustawienia aż po „obsługa”), administratorzy logują się u góry po prawej. Dodatkowo są PIN-y dla operatora i technika.
 
 **Otwarcie na telefonie:** ☰ › „📱 Otwórz na telefonie/tablecie (kod QR)” pokazuje kod QR. Zeskanuj go aparatem telefonu – telefon musi być w tej samej sieci Wi-Fi. Dla tabletów przy pulpicie jest w ☰ › „Link Kiosk dla tego layoutu …” kod QR, który pokazuje tylko wybrany layout.
@@ -28,6 +28,18 @@ Dotknij sekcji, aby ją rozwinąć, lub wyszukaj u góry hasło (np. „Pauza”
 ## Obsługa (od operatora)
 
 Blackout, Wyłącz wszystko i Master widać we wszystkich sekcjach po prawej (na telefonie na dole).
+
+### Nagłówek, narzędzia i kolory
+
+Na górze zostają tylko: **kropka stanu** z „LightDeck”, obszary (Obsługa, Lista cue, Live, Konfiguracja, Sala), w Obsłudze duży
+**✎ Edytuj**, **🧰 Narzędzia** i **☰**. W 🧰 są 👤 zaloguj/wyloguj, 🎤 Mów (klawisz V), ▭ Scena (klawisz S), pełny ekran i ponowne
+załadowanie. Bez logowania **🔑 Zaloguj** jest od razu na górze. Wybór layoutu, **◐ Grupy** i **＋ Zapisz nastrój** są w Obsłudze nad
+kafelkami. Długie rzędy przycisków pokazują główne akcje, rzadziej używane są pod **⋯ Więcej** (dotknięcie otwiera, dotknięcie obok lub
+Escape zamyka). W trybie edycji cała powierzchnia ma **pomarańczową ramkę**, a u góry pasek „✎ Edytuj … ✓ Gotowe”.
+
+Każdy obszar ma kolor – taki sam w zakładkach, nawigacji, nagłówkach i odnośnikach: **pomarańczowy** sceny, kolory, Obsługa (i wszystkie
+główne przyciski) · **fioletowy** pieśni · **niebieski** listy cue, sekwencje, Planner · **turkusowy** efekty, ruchy, Live · **różowy** show,
+audio i wideo · **zielony** sala, oprawy, grupy · **szary** system · **czerwony** zagrożenie (usuwanie, blackout, awaria).
 
 ### Kafelki, Master, Blackout
 
@@ -93,7 +105,7 @@ Włączenie na Pi: `lightdeck kiosk an` (zobacz [Instrukcja Raspberry Pi](RASPBE
 ### Obraz sali u góry: wysokość i wł./wył.
 
 Pod obrazem sali jest **uchwyt** (mały pasek): przeciągnięcie zmienia wysokość, zapamiętywaną osobno dla sekcji (Obsługa, Lista cue, Na żywo …) i urządzenia;
-**dwukrotne dotknięcie** resetuje. „▭ Scena” na pasku narzędzi całkowicie go ukrywa. Aby oszczędzić miejsce na tablecie: umieść obraz sali jako kafelek w layoucie.
+**dwukrotne dotknięcie** resetuje. 🧰 Narzędzia › „▭ Scena” (lub klawisz S) całkowicie go ukrywa. Aby oszczędzić miejsce na tablecie: umieść obraz sali jako kafelek w layoucie.
 
 ## Lista cue (od operatora)
 
@@ -103,7 +115,7 @@ Lista cue na nabożeństwo: „Teraz” i „Następny” duże, notatki do każ
   „Dalej” przechodzi od razu do następnego kroku.
 - Jeśli krok ma stały czas trzymania, **odliczanie** pokazuje, kiedy pójdzie dalej.
 - **＋ Sekwencja:** ustaw światło, „＋ Krok” zapisuje je jako następny krok (bez wcześniejszego tworzenia scen); „📷 przejmij” zastępuje światło kroku.
-- 📋 **W Plannerze** otwiera listę cue w Plannerze nabożeństwa.
+- **⋯ Więcej** › 📋 **W Plannerze** otwiera listę cue w Plannerze nabożeństwa. W **⋯ Więcej** są też ＋ Nowa lista cue, ＋ Sekwencja i ⧉ Duplikuj.
 - **Widok pokazu** (przełącznik u góry „Lista | Pieśń | **Show**”): wybierz pokaz, duży czas (upłynęło i zostało), **▶ Odtwórz / ⏸ Pauza**,
   **■ Stop**, pasek postępu z kreskami znaczników (dotknięcie skacze tam), duże **przyciski znaczników** w ich kolejności
   („Refren ▶” – bieżący świeci; dla zespołu na żywo: skakanie zamiast stałych czasów), **Teraz gra** (ścieżka · scena, ile jeszcze)
@@ -153,6 +165,22 @@ Kto robi też dźwięk, potrzebuje przy każdej pieśni i każdym kroku czegoś 
 
 ## Konfiguracja (od technika)
 
+### Orientacja: przegląd, okruszki, skoki, wyszukiwanie
+
+- **⌂ Przegląd:** za pierwszym razem (oraz przez „⌂ Przegląd” na górze nawigacji lub pola wyboru) Konfiguracja otwiera stronę startową
+  z kolorowymi kafelkami, pogrupowanymi: budowa · światło · nabożeństwo · przegląd. Każdy kafelek pokazuje liczbę i ostrzeżenia, np.
+  „Pieśni 27 · 11 bez światła ⚠” lub „Urządzenia 13 · 2 bez miejsca w pomieszczeniu”. Pole **„Co chcesz ustawić?”** filtruje kafelki
+  i znajduje też sceny, pieśni, przebiegi, grupy i urządzenia – dotknięcie je otwiera.
+- **Okruszki** (tylko w Konfiguracji i Sali): „Konfiguracja › Pieśni › Wielki Boże › Refren” – każdy element można dotknąć, **←** cofa
+  o krok (jak przycisk wstecz telefonu lub przeglądarki).
+- **Chipy skoku** „Scena „Ciepła” ↗”: wszędzie, gdzie coś wskazuje na coś innego (pieśń → baza, scena części, efekty, przebieg pieśni;
+  krok → scena/pieśń/show; element układu → funkcja; scena → „Używane przez”; grupa → sceny z jej lampami). Dotknięcie otwiera właściwy
+  edytor z dokładnie tym elementem.
+- **Chip powrotu:** po skoku na górze pojawia się „← wróć do „Wielki Boże › Refren”” – prowadzi dokładnie z powrotem, także przez kilka
+  skoków. Gdy sam przejdziesz do innej sekcji, znika.
+- **Szukaj i przejdź (Ctrl+K** lub 🧰 › 🔍 Szukaj): znajdź sceny, pieśni, przebiegi, show, grupy, urządzenia, zakładki ustawień i tematy
+  pomocy; ↑ ↓ wybierz, Enter przechodzi, Esc zamyka.
+
 ### Urządzenia, plan DMX
 
 - **＋ Dodaj urządzenie:** wyszukaj w bibliotece, wybierz tryb, liczbę i adres. Nie ma w bibliotece? „Utwórz własne urządzenie” z
@@ -190,6 +218,11 @@ liście urządzeń otwiera typ oprawy.
   ta wartość; w przeciwnym razie po zapisie wartość typu oprawy.
 - **Zapis:** oprawy w show używające tego typu dostają nową wersję, ich wartości w scenach wędrują razem z kanałem. **↶ Cofnij**
   cofa ostatnią zapisaną zmianę.
+- **✎ Zmień nazwę** (własne urządzenia, od technika): zmiana producenta i modelu, np. zaimportowany „Thomann – Bi-Color PAR WW/CW” →
+  „Eurolite – LED Theatre COB 200 WW/CW”. Oprawy z show zachowują adres, tryb, sceny, grupy i miejsce. Z opcją „zmień nazwę także w innych
+  zapisanych projektach” (domyślnie) pozostałe projekty w folderze projektów też zostaną przepisane – inaczej nie znalazłyby typu, a ich oprawy
+  stałyby się „Generic”; poprzedni stan każdego projektu zostaje zachowany jako wersja. Jeśli nowa nazwa już istnieje, można przestawić oprawy
+  na istniejący typ (tryby według nazwy) i usunąć stary. Powrót: ponowna zmiana nazwy. Urządzenia standardowe najpierw skopiuj jako własne.
 - Przy **pobieraniu projektu** własne urządzenia trafiają do pliku i przy wczytaniu na innym urządzeniu są najpierw instalowane.
 - **⬆ Wyślij typ oprawy:** własne typy opraw z QLC+ (**.qxf**, np. zbudowane w Fixture Editor QLC+) lub ZIP z kilkoma –
   przeciągnij w oknie na pole lub **📂 Wybierz plik …** (otwiera eksplorator plików, także na Pi). Plik można też przeciągnąć bezpośrednio na listę.
@@ -383,6 +416,9 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   refren, bridge …) bazują na niej: „jak baza” albo zmiany – **energia** ciemniej/jaśniej w krokach po 10 %, **kolor** dla grupy lub dla
   lamp dotkniętych w widoku sali (🎯), **efekty** (matryca RGB, ruch, światło biegnące) i czas przenikania.
   Kafelek pokazuje, co się zmienia („−50 % · Scena niebieski”), ↺ przywraca bazę, ▶ Wypróbuj odtwarza część jako **podgląd** – zawsze tylko jeden: nowa część kończy poprzednią. Pasek u góry („Trwa podgląd: pieśń › część – ■ Zakończ podgląd”) pozostaje widoczny przy przewijaniu, a kafelek jest oznaczony; wyjście z Pieśni lub Konfiguracji kończy podgląd. Jeśli pieśń trwa w nabożeństwie, jest pokazana osobno poniżej („Na żywo: …”).
+  **Odtwarzanie u góry:** w nagłówku pieśni „▶ Odtwórz bazę” i „▶ Odtwórz część „Refren”” (wybrana część) oraz ■ Stop – ten sam jeden podgląd co ▶ Wypróbuj w części. Jeśli podczas podglądu zmienisz bazę (inna scena, kopia, wartości), światło od razu czysto się przełącza: stara scena gaśnie, nowa się zapala; część jest przeliczana z nową bazą i od razu znów pokazywana.
+  **Scena w pieśni:** pod bazą jest jej karta – kolor dla grupy (z bielą/bursztynem/UV w wyborze koloru) i jasność, „Wyjątki dla lamp” do rozwinięcia (kolor, jasność, kanały). Zmiany trafiają prosto do sceny bazowej, części idą za nią. Jeśli kilka pieśni używa tej samej bazy („używana przez 3 pieśni”), karta jest zablokowana i podaje pozostałe pieśni: **„⧉ Kopia dla tej pieśni”** jednym dotknięciem tworzy kopię „Pieśń – Baza” w folderze pieśni, ustawia ją jako bazę i odblokowuje kartę (↶ Cofnij wraca do starej bazy i usuwa kopię); „Mimo to zmień tutaj” zmienia wspólną scenę.
+  **„⤢ Otwórz w edytorze scen”** otwiera duży edytor scen jako szufladę nad pieśnią (tablet/PC z prawej, telefon od dołu); „✓ Gotowe” ją zamyka i wracasz do pieśni przy tej samej części. Rzadziej używane rzeczy są pod „Więcej” (energia na grupę, kanały, efekty, notatka części; notatki i obsada pieśni) – raz rozwinięte zostaje otwarte na tym urządzeniu. Duplikuj, Eksportuj, Przelicz i Usuń są w „⋯” obok tytułu.
   **Energia dla grupy …** lub **＋ Energia dla zaznaczenia** rozjaśnia/przyciemnia tylko te lampy („Scena −30 %”). **Kanały**: wybierz lampy w widoku
   sali i ustaw je na pasku w „🎚 Kanały …” (np. stroboskop lub biel tylko dla nich) – zapisywany jest typ kanału, więc pasuje to także po zmianie bazy
   lub na innym urządzeniu.
@@ -443,23 +479,35 @@ otwiera dokument i okno drukowania przeglądarki – tam można też „Zapisać
 
 **Automatyczna kopia zapasowa (admin):** ☰ › Projekty › „Automatyczna kopia zapasowa” tworzy codziennie (lub co 12/6/1 godzinę) kopię w urządzeniu – tylko gdy coś się zmieniło; ostatnie 10 zostaje. Tam też „Zapisz teraz” i przywrócenie starszej kopii.
 
-**Zapisuj automatycznie:** Projekt z nazwą jest zapisywany przy zmianach co 5 minut (do ustawienia w ☰ › Projekty, także „wył.”). Jeśli to projekt startowy, Pi po awarii zasilania startuje z tym stanem.
+**Zapisuj automatycznie:** domyślnie **„przy każdej zmianie”**: kilka sekund po ostatniej zmianie (przy ciągłych zmianach najpóźniej po 30 s) projekt z nazwą jest zapisywany. U góry widać wtedy **„✓ zapisano”**, podczas zapisu **„⟳ zapisywanie …”** (kropka stanu pulsuje na niebiesko), przy niezapisanych zmianach **„● niezapisane – zapisz”**. Każdy automatyczny stan zostaje w ☰ › Projekty › Wersje jako wersja oznaczona **„Autozapis”**; zapis ręczny (💾 Zapisz lub „niezapisane – zapisz”) tworzy własny stan **„ręcznie”**. Oba można otworzyć – zawsze wrócisz do swojego ostatniego stanu. Zostaje 20 ostatnich autozapisów i 20 ostatnich stanów ręcznych. Projekt bez nazwy nie jest zapisywany automatycznie; raz pojawia się wskazówka „Nadaj nazwę …”. Zmiana (admin) w ⚙ Ustawienia › Projekt: „przy każdej zmianie”, „co N minut” lub „wył.”. Jeśli to projekt startowy, Pi po awarii zasilania startuje z ostatnio zapisanym stanem.
+
+## ⚙ Ustawienia
+
+☰ › **⚙ Ustawienia …** zbiera w zakładkach wszystko, co zmienia się rzadko (na telefonie na całym ekranie). Można je też otworzyć bezpośrednio adresem, np. `…/app/#einstellungen/zugang`.
+
+- **📱 To urządzenie** (tylko ta przeglądarka): język, 📝 pokaż notatki, jakość widoku sali (automatyczna, wysoka, oszczędna – oszczędna chroni baterię i starsze tablety), ping obok kropki stanu, nie wygaszaj ekranu (jeśli przeglądarka to potrafi, zwykle tylko przez https), rozmiar czcionki (normalny/duży), wibracja przy dotknięciu (Android), 🔔 ostrzeżenia jako powiadomienia.
+- **📁 Projekt** (od technika): zapis automatyczny, funkcja startowa, czas wygaszania „Wyłącz wszystko”, domieszka bieli/bursztynu i looki awaryjne. Trzy ostatnie są też w Konfiguracja › DMX i wejścia – to te same ustawienia.
+- **📶 Połączenie i urządzenia:** kod QR i link dla tabletów, link kiosku, lista połączonych urządzeń (od technika; rola, kto, od kiedy – adres IP widzi tylko admin), stan tego połączenia i „Połącz ponownie”; w „Pro” czasy sprawdzania połączenia.
+- **🔐 Dostęp:** kto jest zalogowany (zmiana własnego hasła, wylogowanie) i przegląd **„Kto może co?”** – zobacz niżej.
+- **🛠 System:** aktualizacja, kopie zapasowe, dziennik, ponowne uruchomienie, klasyczny interfejs QLC+.
 
 ## Role, PIN-y i dostęp dla gości
+
+**Dostęp w ustawieniach (admin):** ⚙ Ustawienia › Dostęp pokazuje u góry tabelę **„Kto może co?”**: gość (oglądanie), operator (obsługa), technik (dodatkowo konfiguracja), admin (wszystko) – dla każdej roli, czy jest PIN lub konto z hasłem. Poniżej: „**Dozwolone bez logowania**” jako przełącznik (i co wolno bez logowania), ustawianie/zmiana/usuwanie PIN-ów, konta z hasłem, **zalogowane urządzenia** (rola, od kiedy; „Wyloguj” natychmiast kończy logowanie tego urządzenia), asystent AI i dziennik admina.
 
 - **Gość** (bez logowania): tylko podgląd. Można wyłączyć.
 - **Operator**: obsługa (kafelki, lista cue, Master, Blackout).
 - **Technik**: dodatkowo konfiguracja, zapis.
 - **Admin**: dodatkowo DMX i wejścia, otwieranie/zastępowanie projektów, użytkownicy i PIN-y.
 
-Na co dzień jest **jeden PIN na rolę** (np. dla tabletu przy ołtarzu): jako admin ☰ → **Dostęp i PIN-y …**. Tam można też
+Na co dzień jest **jeden PIN na rolę** (np. dla tabletu przy ołtarzu): jako admin **⚙ Ustawienia › Dostęp**. Tam można też
 wyłączyć dostęp dla gości. Własne hasło zmienisz w ☰ → **Zmień własne hasło …** (zrób to od razu po pierwszym logowaniu).
 
-**Dziennik i restart (admin):** ☰ › „Dziennik i restart” pokazuje, kto kiedy co zmienił, a także logowania i nieudane próby. Jeśli LightDeck Console działa jako usługa lub w kontenerze Docker, można go tam też uruchomić ponownie; przeglądarki łączą się potem same.
+**Dziennik i restart (admin):** ⚙ Ustawienia › System › „Dziennik” pokazuje, kto kiedy co zmienił, a także logowania i nieudane próby. Jeśli LightDeck Console działa jako usługa lub w kontenerze Docker, można go tam też uruchomić ponownie; przeglądarki łączą się potem same.
 
-**Bez hasła:** ☰ › „Dostęp i PIN-y” › „Bez logowania można …”: tylko oglądać (domyślnie), obsługiwać, obsługiwać i konfigurować, lub wszystko. Przy „wszystko” nikt nie potrzebuje hasła – wtedy jednak każdy w sieci Wi-Fi może wszystko zmienić; używaj tylko w chronionej sieci.
+**Bez hasła:** ⚙ Ustawienia › „Dostęp” › „Bez logowania można …”: tylko oglądać (domyślnie), obsługiwać, obsługiwać i konfigurować, lub wszystko. Przy „wszystko” nikt nie potrzebuje hasła – wtedy jednak każdy w sieci Wi-Fi może wszystko zmienić; używaj tylko w chronionej sieci.
 
-**Ostrzeżenia:** Gdy LightDeck uruchamia się ponownie (np. po aktualizacji) lub Universe z oprawami traci wyjście (odłączono adapter USB-DMX), u góry pojawia się komunikat, a telefon wibruje. ☰ › „🔔 Ostrzeżenia jako powiadomienia” pokazuje je także jako powiadomienie systemowe, dopóki aplikacja jest otwarta (tylko przez https).
+**Ostrzeżenia:** Gdy LightDeck uruchamia się ponownie (np. po aktualizacji) lub Universe z oprawami traci wyjście (odłączono adapter USB-DMX), u góry pojawia się komunikat, a telefon wibruje. ⚙ Ustawienia › To urządzenie › „🔔 Ostrzeżenia jako powiadomienia” pokazuje je także jako powiadomienie systemowe, dopóki aplikacja jest otwarta (tylko przez https).
 
 ## Asystent AI (MCP)
 
@@ -467,7 +515,7 @@ Program AI, taki jak **Claude Code**, może czytać Twój projekt i doradzać pr
 pokazuje scena (kolory i jasność na grupę), jak zbudowana jest pieśń, co teraz świeci. Stosuje zasady LightDeck (grupy zamiast
 pojedynczych lamp, ponowne użycie tego, co istnieje, pieśni = baza + zmiany). Z rolą **„przygotowywać”** na życzenie także sama tworzy (zob. niżej).
 
-**Konfiguracja (Admin):** ☰ › **Dostęp i PIN-y …** › sekcja **🤖 Asystent AI (MCP)**:
+**Konfiguracja (Admin):** **⚙ Ustawienia › Dostęp** › sekcja **🤖 Asystent AI (MCP)**:
 1. Włącz **Zezwól na dostęp AI** (domyślnie wyłączone – wtedy interfejs w ogóle nie istnieje).
 2. **🔑 Utwórz klucz**. Klucz jest pokazywany **tylko raz** – od razu go skopiuj. Później można tylko utworzyć nowy.
 3. Skopiuj gotowe **polecenie dla Claude Code** i uruchom je w terminalu komputera, na którym działa Claude Code:
@@ -477,7 +525,7 @@ pojedynczych lamp, ponowne użycie tego, co istnieje, pieśni = baza + zmiany). 
 
 **Bezpieczeństwo:** używaj tylko we własnej sieci (np. w domu). Traktuj klucz jak hasło, nie udostępniaj go i nie wklejaj do
 projektów ani czatów – nigdy nie jest zapisywany ani eksportowany z projektem. **Unieważnij klucz** natychmiast blokuje wszystkie
-połączone programy; wyłączenie ukrywa interfejs. Każdy dostęp widać w ☰ › „Dziennik i restart”. Zbyt wiele błędnych kluczy blokuje
+połączone programy; wyłączenie ukrywa interfejs. Każdy dostęp widać w ⚙ Ustawienia › System › „Dziennik”. Zbyt wiele błędnych kluczy blokuje
 adres na minutę. Rola „przygotowywać” pozwala AI tworzyć (zob. niżej) – nigdy dostępów, sieci, aktualizacji, otwierania projektów ani patchowania lamp.
 
 **Przygotowanie przez AI (rola „przygotowywać”):** AI tworzy sceny (wartości dla grup), pieśni (baza + części, dokładnie jak
@@ -486,7 +534,7 @@ zabezpieczone tak:
 - Przed **pierwszą zmianą** sesji AI LightDeck zapisuje kopię zapasową projektu („🤖 przed zmianą AI”).
 - Wszystko, co utworzono, ma znak **🤖** (na listach i w polach wyboru). **„✓ przyjmij”** w edytorze sceny lub pieśni go usuwa;
   znika też, gdy człowiek zmieni scenę.
-- Przy każdej zmianie AI u góry pojawia się komunikat. ☰ › Dostęp i PIN-y › **Zmiany wprowadzone przez AI** pokazuje każdą zmianę
+- Przy każdej zmianie AI u góry pojawia się komunikat. ⚙ Ustawienia › Dostęp › **Zmiany wprowadzone przez AI** pokazuje każdą zmianę
   (najnowsze najpierw) z **↺ cofnij**; **⟲ Cofnij sesję** wczytuje projekt z kopii (po potwierdzeniu – późniejsze zmiany ludzi też
   przepadną). Cofanie nigdy nie usuwa tego, co człowiek przyjął lub zmienił.
 - **Istniejące rzeczy są chronione:** AI zmienia, przemianowuje, przenosi lub usuwa tylko to, co utworzyła AI (🤖). Przy twoich
@@ -544,8 +592,12 @@ Na żywo › Nadpisane › zwolnij „Mikser interfejsu QLC+ (Simple Desk)” lu
 
 ## Połączenie
 
-Kropka w lewym górnym rogu pokazuje, czy urządzenie jest połączone z LightDeck: **zielona** = połączono, **migająca żółta** = trwa łączenie,
-**czerwona** = brak połączenia. Obok widać wtedy np. „Brak połączenia – łączę ponownie … · stan sprzed 40 s”.
+**Kropka stanu** w lewym górnym rogu: **zielona** = wszystko dobrze · **żółta** = wolno lub niestabilnie (długi czas odpowiedzi,
+przed chwilą przerwa albo samo urządzenie się zacina) · **czerwona** = brak połączenia · **pulsująca niebieska** = wczytywanie lub
+zapisywanie. **Dotknięcie** otwiera panel: czas odpowiedzi (ms), reakcja aplikacji, „połączono od”, ostatnia przerwa z przyczyną, liczniki
+i **⟳ Połącz ponownie**. Tam dla każdego urządzenia włącza się **„Pokaż ping obok kropki”** (np. obok pojawia się „42 ms”).
+
+Bez połączenia kropka miga na czerwono, dopóki LightDeck łączy się ponownie, a obok widać np. „Brak połączenia – łączę ponownie … · stan sprzed 40 s”.
 
 - Bez połączenia kafelki, suwaki i przyciski są **szare i zablokowane** – widać ostatni znany stan, światło mogło się już zmienić.
   Polecenia **nie** są przechowywane i wysyłane później (spóźnione polecenie światła byłoby groźniejsze niż żadne).
@@ -581,7 +633,7 @@ Pozostaje dostępny pod `http://<IP-Pi>:9999/` (☰ → Klasyczny interfejs QLC+
 Krok po kroku, z kartą pamięci, ekranem dotykowym i VNC: **[Instrukcja Raspberry Pi](RASPBERRY-PI.md)**.
 Do pokazów na serwerze z Docker/Portainer: **[Instrukcja Server](SERVER.md)**.
 
-**Aktualizacja:** ☰ › Aktualizacja pokazuje, czy jest nowa wersja (czerwona kropka przy menu). Na Raspberry Pi i serwerze
+**Aktualizacja:** ⚙ Ustawienia › System › Aktualizacja pokazuje, czy jest nowa wersja (czerwona kropka przy menu). Na Raspberry Pi i serwerze
 wystarczy dotknąć „Aktualizuj teraz”, w Windows jest tam nowy instalator.
 
 W skrócie: zainstaluj Raspberry Pi OS (64-bit), potem na Pi:

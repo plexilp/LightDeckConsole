@@ -150,6 +150,9 @@ void LdcAuth::load()
         ses.user = s.value("user").toString();
         ses.role = roleFromName(s.value("role").toString());
         ses.lastSeen = QDateTime::fromString(s.value("lastSeen").toString(), Qt::ISODate);
+        ses.created = QDateTime::fromString(s.value("created").toString(), Qt::ISODate);
+        if (!ses.created.isValid())
+            ses.created = ses.lastSeen;
         if (ses.role >= Operator && ses.lastSeen.isValid() && ses.lastSeen.daysTo(now) <= LDC_SESSION_IDLE_DAYS)
             m_sessions.insert(it.key(), ses);
     }
@@ -172,7 +175,8 @@ bool LdcAuth::save() const
     QJsonObject sessions;
     for (auto it = m_sessions.constBegin(); it != m_sessions.constEnd(); ++it)
         sessions.insert(it.key(), QJsonObject{ { "user", it.value().user }, { "role", roleName(it.value().role) },
-                                               { "lastSeen", it.value().lastSeen.toString(Qt::ISODate) } });
+                                               { "lastSeen", it.value().lastSeen.toString(Qt::ISODate) },
+                                               { "created", it.value().created.toString(Qt::ISODate) } });
     const QJsonObject o{ { "version", LDC_AUTH_VERSION }, { "guest", m_guestEnabled }, { "guestRole", roleName(m_guestRole) }, { "users", users },
                          { "pins", pins }, { "sessions", sessions } };
 
@@ -358,6 +362,7 @@ LdcAuth::Identity LdcAuth::createSession(const QString &user, Role role)
     s.user = user;
     s.role = role;
     s.lastSeen = QDateTime::currentDateTimeUtc();
+    s.created = s.lastSeen;
     m_sessions.insert(tokenHash(id.token), s);
     save();
     return id;
@@ -751,4 +756,39 @@ QJsonObject LdcAuth::settings() const
     return QJsonObject{ { "guest", m_guestEnabled }, { "guestRole", roleName(m_guestRole) }, { "hasAdmin", hasAdminAccount() }, { "users", users },
                         { "pins", QJsonObject{ { "operator", m_pins.contains(Operator) },
                                                { "technician", m_pins.contains(Technician) } } } };
+}
+
+/*********************************************************************
+ * LightDeck Console R2: Sitzungen anzeigen und beenden (Einstellungen › Zugang)
+ *********************************************************************/
+
+QString LdcAuth::sessionId(const QString &token)
+{
+    return token.isEmpty() ? QString() : tokenHash(token).left(16);
+}
+
+QJsonArray LdcAuth::sessionList() const
+{
+    QJsonArray out;
+    for (auto it = m_sessions.constBegin(); it != m_sessions.constEnd(); ++it)
+        out.append(QJsonObject{ { "id", it.key().left(16) }, { "user", it.value().user }, { "role", roleName(it.value().role) },
+                                { "created", it.value().created.toString(Qt::ISODate) },
+                                { "lastSeen", it.value().lastSeen.toString(Qt::ISODate) } });
+    return out;
+}
+
+bool LdcAuth::revokeSession(const QString &id)
+{
+    if (id.size() != 16)
+        return false;
+    for (auto it = m_sessions.begin(); it != m_sessions.end(); ++it)
+    {
+        if (!it.key().startsWith(id))
+            continue;
+        m_sessions.erase(it);
+        m_basicCache.clear();
+        save();
+        return true;
+    }
+    return false;
 }

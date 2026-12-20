@@ -18,7 +18,7 @@ export function mountHealth(ctx, opts) {
   // Kopfzeile: ⚠ mit Anzahl, nur wenn es (nicht ausgeblendete) Hinweise gibt
   const chip = document.createElement('button');
   chip.id = 'tHealth'; chip.className = 'healthchip'; chip.hidden = true; chip.title = t('Hinweise: DMX-Ausgang, Wartung');
-  $('#tMenu').before(chip);
+  ($('#tEdit') || $('#tMenu')).before(chip);   /* Kopfzeile: ⚠ vor ✎ Bearbeiten, 🧰 und ☰ */
   const dlg = document.createElement('dialog');
   dlg.id = 'dlgHealth'; dlg.className = 'wide';
   document.body.append(dlg);

@@ -12,7 +12,7 @@ Tap a section to expand it, or search for a keyword at the top (e.g. “pause”
 - The name usually works too: `http://<name-des-Pi>.local:9999/app/` (e.g. `raspberrypi.local`). The package announces LightDeck Console on the network via mDNS (Avahi); some older Android phones don't know `.local` – use the IP or the QR code instead.
 - The 🎙 microphone needs HTTPS – see [HTTPS.md](HTTPS.md) (Caddy in front, about 5 minutes). The dictation feature of the phone keyboard works without it.
 - After installation LightDeck is **open**: everyone on the Wi-Fi may do everything, without any password.
-- To protect it: ☰ › “Access & PINs” › **“Protect access”** and set an admin password. After that, others can only watch without logging in
+- To protect it: ⚙ Settings › “Access” › **“Protect access”** and set an admin password. After that, others can only watch without logging in
   (adjustable up to “operate”); admins log in at the top right. PINs for operators and technicians are available as well.
 
 **Opening on a phone:** ☰ › “📱 Open on phone/tablet (QR code)” shows a QR code. Scan it with the phone camera – the phone must be on the same Wi-Fi. For tablets at the desk, ☰ › “Kiosk link for this layout” gives a QR code that shows only the selected layout.
@@ -28,6 +28,18 @@ Tap a section to expand it, or search for a keyword at the top (e.g. “pause”
 ## Operate (operator and above)
 
 Blackout, All off and the master are visible on the right in every section (at the bottom on a phone).
+
+### Header, tools and colours
+
+The header only holds: the **status dot** with “LightDeck”, the areas (Operate, Cue list, Live, Setup, Room), in Operate the large
+**✎ Edit**, **🧰 Tools** and **☰**. 🧰 holds 👤 log in/out, 🎤 Speak (key V), ▭ Stage (key S), full screen and reload. When not logged in,
+**🔑 Log in** is shown directly at the top. Layout selection, **◐ Groups** and **＋ Save snapshot** sit in Operate above the tiles.
+Long button rows show the main actions; rarely used ones are under **⋯ More** (tap opens, tap elsewhere or Escape closes).
+In edit mode the whole area gets an **orange frame** and the bar “✎ Edit … ✓ Done” at the top.
+
+Every area has a colour – the same in tabs, navigation, headings and links: **orange** scenes, colours, Operate (and all main
+buttons) · **violet** songs · **blue** cue lists, sequences, planner · **teal** effects, movements, Live · **pink** shows, audio & video ·
+**green** room, fixtures, groups · **grey** system · **red** danger (delete, blackout, emergency).
 
 ### Tiles, master, blackout
 
@@ -92,7 +104,7 @@ To switch it on, on the Pi: `lightdeck kiosk an` (see [Raspberry Pi guide](RASPB
 ### Room view at the top: height and on/off
 
 Below the room view there is a **handle** (small bar): dragging changes the height, remembered per section (Operate, Cue list, Live …) and device;
-**double-tap** resets it. “▭ Stage” in the toolbar hides it completely. To save space on a tablet: put the room view into the layout as a tile.
+**double-tap** resets it. 🧰 Tools › “▭ Stage” (or key S) hides it completely. To save space on a tablet: put the room view into the layout as a tile.
 
 ## Cue list (operator and above)
 
@@ -102,7 +114,7 @@ A running order for the service: “Now” and “Next” in large type, notes p
   “Next” goes straight to the next step.
 - If a step has a fixed hold time, a **countdown** shows when it moves on.
 - **＋ Sequence:** set the light, “＋ Step” saves it as the next step (without creating scenes first); “📷 capture” replaces the light of a step.
-- 📋 **In the planner** opens the cue list in the service planner.
+- **⋯ More** › 📋 **In the planner** opens the cue list in the service planner. **⋯ More** also holds ＋ New cue list, ＋ Sequence and ⧉ Duplicate.
 - **Show view** (switch at the top “List | Song | **Show**”): choose a show, large time (elapsed and remaining), **▶ Play / ⏸ Pause**,
   **■ Stop**, progress bar with marker ticks (tap to jump there), large **marker buttons** in their order
   (“Chorus ▶” – the current one lights up; for a live band: jump instead of fixed times), **Now playing** (track · scene, time left)
@@ -152,6 +164,22 @@ If the team also does the sound, each song and step needs something to read – 
 
 ## Setup (technician and above)
 
+### Orientation: overview, breadcrumbs, jumps, search
+
+- **⌂ Overview:** the first time (and via “⌂ Overview” at the top of the navigation or the selection field) Setup opens a start page with
+  coloured tiles, grouped by Rig · Light · Service · Overview. Each tile shows the number and hints, e.g. “Songs 27 · 11 without light ⚠”
+  or “Fixtures 13 · 2 not placed in the room”. The search field **“What do you want to set up?”** filters the tiles and also finds scenes,
+  songs, cue lists, groups and fixtures – tap to open them.
+- **Breadcrumb line** (only in Setup and Room): “Setup › Songs › Holy God › Chorus” – every part can be tapped, **←** goes one step back
+  (like the back button of the phone or browser).
+- **Jump chips** “Scene “Warm” ↗”: wherever something refers to something else (song → base, part scene, effects, song cue list;
+  cue step → scene/song/show; layout element → function; scene → “Used by”; group → scenes with its fixtures). Tap to open the matching
+  editor with exactly this item.
+- **Return chip:** after a jump, “← back to “Holy God › Chorus”” appears at the top – it takes you exactly back, even across several jumps.
+  If you switch to another area yourself, it disappears.
+- **Search and jump (Ctrl+K** or 🧰 › 🔍 Search): find scenes, songs, cue lists, shows, groups, fixtures, settings tabs and help topics;
+  ↑ ↓ select, Enter jumps there, Esc closes.
+
 ### Fixtures, DMX plan
 
 - **＋ Add fixture:** search the library, choose mode, quantity and address. Not in the library? “Create custom fixture type” using the
@@ -189,6 +217,12 @@ fixture list opens the type of a fixture.
   there; otherwise, after saving, the value of the fixture type applies.
 - **Saving:** fixtures in the show that use the type get the new version; their scene values move along with the channel. **↶ Undo**
   reverts the last saved change.
+- **✎ Rename** (custom fixtures, technician and up): change manufacturer and model, e.g. an imported “Thomann – Bi-Color PAR WW/CW” →
+  “Eurolite – LED Theatre COB 200 WW/CW”. Fixtures of the show keep address, mode, scenes, groups and position. With “also rename in the other
+  saved projects” (default) the other projects in the projects folder are rewritten too – otherwise they would no longer find the type and their
+  fixtures would become “Generic”; the previous state of every project is kept as a version. If the new name already exists, you can switch the
+  fixtures to the existing type (modes by name) and remove the old one. To go back, simply rename again. Copy standard fixtures as a custom
+  fixture first.
 - When **downloading a project**, custom fixtures are included in the file and are installed first when uploading on another device.
 - **⬆ Upload fixture type:** custom fixture types from QLC+ (**.qxf**, e.g. built with the QLC+ Fixture Editor) or a ZIP with several –
   drag them into the field in the window or use **📂 Choose file** (opens the file explorer, also on the Pi). You can also drag the file directly onto
@@ -385,6 +419,9 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   bridge …) build on the base: “like base” or changes – **energy** darker/brighter in steps of 10 %, **colour** for a group or for
   fixtures you tap in the room view (🎯), **effects** (RGB matrix, movement, chaser) and the fade time.
   The tile shows what changes (“−50 % · Stage blue”), ↺ resets the part to the base, ▶ Try plays it as a **preview** – only one runs at a time: a new part ends the previous one. The bar at the top (“Preview running: song › part – ■ End preview”) stays visible while scrolling and the tile is marked; leaving Songs or Setup ends the preview. If a song is running in the service, it is shown separately below (“Running live: …”).
+  **Play at the top:** the song header has “▶ Play base” and “▶ Play part “Chorus”” (the selected part) and ■ Stop – the same single preview as ▶ Try in the part. If you change the base while a preview runs (another scene, a copy, values), the light switches cleanly at once: the old scene goes off, the new one on; a part is recalculated with the new base and shown again right away.
+  **Scene in the song:** below the base you find its card – colour per group (with white/amber/UV in the colour picker) and brightness, “Exceptions per fixture” collapsible (colour, brightness, channels). Changes go straight into the base scene and the parts follow. If several songs use the same base (“used by 3 songs”), the card is locked and names the other songs: **“⧉ Copy for this song”** creates a copy “Song – Base” in the song’s folder with one tap, makes it the base and unlocks the card (↶ Undo takes the old base again and deletes the copy); “Edit here anyway” changes the shared scene.
+  **“⤢ Open in scene editor”** opens the full scene editor as a drawer over the song (tablet/PC on the right, phone from the bottom); “✓ Done” closes it and you are back in the song at the same part. Less frequent things are under “More” (energy per group, channels, effects, part note; notes & line-up of the song) – once opened it stays open on this device. Duplicate, Export, Recalculate and Delete are in the “⋯” next to the title.
   **Energy for group …** or **＋ Energy for selection** makes only these fixtures brighter/darker (“Stage −30 %”). **Channels**: select fixtures in
   the room view and set them in the bar under “🎚 Channels …” (e.g. strobe or white only for these fixtures) – the channel type is stored, so it still
   fits after a new base or on another device.
@@ -445,23 +482,35 @@ where it can also be saved as a PDF. Setup › Fixtures › “🖨 Print / PDF�
 
 **Automatic backup (admin):** ☰ › Projects › “Automatic backup” creates a backup on the device daily (or every 12/6/1 hours) – only if something has changed; the last 10 are kept. There you can also “Back up now” and restore an older backup.
 
-**Autosave:** a project with a name is saved every 5 minutes when there are changes (adjustable under ☰ › Projects, also “off”). If it is the start project, the Pi starts with this state after a power cut.
+**Autosave:** the default is **“on every change”**: a few seconds after the last change (at the latest after 30 s during continuous changes) a project with a name is saved. The top bar then shows **“✓ saved”**, while saving **“⟳ saving …”** (the status dot pulses blue), with open changes **“● unsaved – save”**. Each automatic state stays under ☰ › Projects › Versions as a version marked **“Autosave”**; saving by hand (💾 Save or “unsaved – save”) creates its own **“manual”** state. Both can be opened – so you can always get back to your last own state. The last 20 autosave and the last 20 manual states are kept. A project without a name is not saved automatically; a hint “Give it a name …” appears once. Change it (admin) under ⚙ Settings › Project: “on every change”, “every N minutes” or “off”. If it is the start project, the Pi starts with the last saved state after a power cut.
+
+## ⚙ Settings
+
+☰ › **⚙ Settings …** bundles everything you rarely change in tabs (full screen on a phone). You can also open it directly via the address, e.g. `…/app/#einstellungen/zugang`.
+
+- **📱 This device** (only this browser): language, 📝 show notes, room view quality (automatic, high, economical – economical saves battery and older tablets), ping next to the status dot, keep screen on (if the browser supports it, usually only via https), font size (normal/large), vibrate on tap (Android), 🔔 warnings as notifications.
+- **📁 Project** (technician and above): autosave, startup function, “All off” fade time, mix in white/amber and the emergency looks. The last three are also under Setup › DMX & inputs – they are the same settings.
+- **📶 Connection & devices:** QR code and link for tablets, kiosk link, list of connected devices (technician and above; role, who, since when – only the admin sees the IP address), state of this connection and “Reconnect”; under “Pro” the connection check timings.
+- **🔐 Access:** who is signed in (change own password, sign out) and the overview **“Who may do what?”** – see below.
+- **🛠 System:** update, backups, log, restart, classic QLC+ interface.
 
 ## Roles, PINs and guest access
+
+**Access in the settings (admin):** ⚙ Settings › Access shows a table **“Who may do what?”** at the top: guest (watch), operator (operate), technician (also set up), admin (everything) – for each role whether a PIN or an account with password is set up. Below: “**Allowed without sign-in**” as a switch (and what is allowed without sign-in), set/change/delete PINs, accounts with password, **signed-in devices** (role, since when; “Sign out” ends the sign-in of that device immediately), the AI assistant and the admin log.
 
 - **Guest** (not logged in): view only. Can be switched off.
 - **Operator**: operate (tiles, cue list, master, blackout).
 - **Technician**: additionally set up, save.
 - **Admin**: additionally DMX & inputs, open/replace projects, users and PINs.
 
-For everyday use there is a **PIN per role** (e.g. for the tablet at the altar): as admin ☰ → **Access & PINs …**. Guest access can also be
+For everyday use there is a **PIN per role** (e.g. for the tablet at the altar): as admin **⚙ Settings › Access**. Guest access can also be
 switched off there. You change your own password under ☰ → **Change own password …** (please do so right after the first login).
 
-**Log and restart (admin):** ☰ › “Log & restart” shows who changed what and when, plus logins and failed attempts. If LightDeck Console runs as a service or in a Docker container, it can also be restarted there; the browsers reconnect automatically afterwards.
+**Log and restart (admin):** ⚙ Settings › System › “Log” shows who changed what and when, plus logins and failed attempts. If LightDeck Console runs as a service or in a Docker container, it can also be restarted there; the browsers reconnect automatically afterwards.
 
-**Without a password:** ☰ › “Access & PINs” › “Without logging in, people may …”: view only (default), operate, operate and set up, or everything. With “everything” nobody needs a password – but then anyone on the Wi-Fi can change everything; only use this on a protected network.
+**Without a password:** ⚙ Settings › “Access” › “Without logging in, people may …”: view only (default), operate, operate and set up, or everything. With “everything” nobody needs a password – but then anyone on the Wi-Fi can change everything; only use this on a protected network.
 
-**Warnings:** if LightDeck restarts (e.g. after an update) or a universe with fixtures loses its output (USB DMX adapter unplugged), a notice appears at the top and the phone vibrates. ☰ › “🔔 Warnings as notifications” also shows them as system notifications while the app is open (https only).
+**Warnings:** if LightDeck restarts (e.g. after an update) or a universe with fixtures loses its output (USB DMX adapter unplugged), a notice appears at the top and the phone vibrates. ⚙ Settings › This device › “🔔 Warnings as notifications” also shows them as system notifications while the app is open (https only).
 
 ## AI assistant (MCP)
 
@@ -469,7 +518,7 @@ An AI program such as **Claude Code** can read your project and advise you while
 what a scene shows (colours and intensity per group), how a song is built, what is lit right now. It follows the LightDeck rules
 (groups instead of single fixtures, reuse what exists, songs = base + changes). With the role **“prepare”** it can also create things on request (see below).
 
-**Setup (Admin):** ☰ › **Access & PINs …** › section **🤖 AI assistant (MCP)**:
+**Setup (Admin):** **⚙ Settings › Access** › section **🤖 AI assistant (MCP)**:
 1. Switch on **Allow AI access** (default: off – then the interface does not exist at all).
 2. **🔑 Create key**. The key is shown **only once** – copy it right away. Later you can only create a new one.
 3. Copy the ready-made **command for Claude Code** and run it in the terminal of the computer running Claude Code:
@@ -479,7 +528,7 @@ what a scene shows (colours and intensity per group), how a song is built, what 
 
 **Safety:** Only use it in your own network (e.g. at home). Treat the key like a password, do not share it and do not paste it
 into projects or chats – it is never saved or exported with the project. **Revoke key** locks out all connected programs at once;
-switching off hides the interface. Every access is listed in ☰ › “Log & restart”. Too many wrong keys block the address for one
+switching off hides the interface. Every access is listed in ⚙ Settings › System › “Log”. Too many wrong keys block the address for one
 minute. The role “prepare” lets the AI create things (see below) – never access, network, updates, opening projects or patching fixtures.
 
 **Let it prepare (role “prepare”):** The AI creates scenes (values per group), songs (base + parts, exactly like Setup › Songs),
@@ -487,7 +536,7 @@ RGB patterns and movements, cue lists, service plans (like the planner), groups 
 - Before the **first change** of an AI session LightDeck backs up the project (☰ › Projects › Backups, “🤖 before AI change”).
 - Everything created carries a **🤖** (in lists and selection fields). **“✓ accept”** in the scene or song editor removes it;
   it also disappears when a person changes the scene.
-- Every AI change shows a notice at the top. ☰ › Access & PINs › **Changes by the AI** lists every change (newest first) with
+- Every AI change shows a notice at the top. ⚙ Settings › Access › **Changes by the AI** lists every change (newest first) with
   **↺ undo**; **⟲ Undo session** loads the project from the backup (after asking – later changes by people are lost as well).
   Undo never deletes what a person accepted or changed.
 - **Existing work stays protected:** the AI only changes, renames, moves or deletes what an AI created (🤖). For your scenes and
@@ -545,8 +594,12 @@ Live › Overridden › release “Mixing desk of the QLC+ interface (Simple Des
 
 ## Connection
 
-A dot at the top left shows whether the device is connected to LightDeck: **green** = connected, **blinking yellow** = connecting,
-**red** = no connection. Next to it you then see e.g. “Connection lost – reconnecting … · as of 40 s ago”.
+The **status dot** at the top left: **green** = all good · **yellow** = slow or bumpy (high response time, a dropout just now, or
+the device itself is stalling) · **red** = not connected · **pulsing blue** = loading or saving. **Tap** it for a panel with response
+time (ms), app responsiveness, “connected since”, the last dropout and its reason, counters and **⟳ Reconnect**. There you can turn on
+**“Show ping next to the dot”** per device (e.g. “42 ms” appears next to it).
+
+Without a connection the dot blinks red while LightDeck reconnects, and next to it you see e.g. “Connection lost – reconnecting … · as of 40 s ago”.
 
 - Without a connection, tiles, faders and buttons are **grey and locked** – you see the last known state; the lights may have changed since.
   Commands are **not** kept and sent later (a late lighting command would be more dangerous than none).
@@ -582,7 +635,7 @@ It remains available at `http://<IP-des-Pi>:9999/` (☰ → Classic QLC+ interfa
 Step by step, with memory card, touch display and VNC: **[Raspberry Pi guide](RASPBERRY-PI.md)**.
 For demonstrations on a server with Docker/Portainer: **[Server guide](SERVER.md)**.
 
-**Updating:** ☰ › Update shows whether a new version is available (red dot on the menu). On the Raspberry Pi and the server
+**Updating:** ⚙ Settings › System › Update shows whether a new version is available (red dot on the menu). On the Raspberry Pi and the server
 a tap on “Update now” is enough; on Windows you get the new installer there.
 
 In short: install Raspberry Pi OS (64-bit), then on the Pi:

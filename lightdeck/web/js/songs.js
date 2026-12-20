@@ -17,6 +17,8 @@
 // berechnet – die eigenen Änderungen eines Teils bleiben.
 // API: project.extra.get/set, function.list/rename/delete/path.set/start/stop, scene.get/create/values.set, collection.create/update,
 // chaser.create/steps.set, group.list, fixture.list. Weitergeben (Export/Import als .ldcsong): songtransfer.js.
+// Redesign R4: Anspielen oben (Basis/Teil, eine Vorschau, folgt der Basis), Basis direkt im Lied (songbase.js), „⧉ Kopie für dieses
+// Lied“, Szenen-Editor als Schublade (ctx.openSceneDrawer, drawer.js), „Mehr“-Abschnitte je Gerät gemerkt (morefold.js).
 import { KIND_DEFS, ENERGY_STEP, normT, hasChanges, targetIds, computePart, newPart as coreNewPart, nextPartName, buildSong as coreBuildSong, ownIds, materializeSteps, applyLook } from './core/songcore.js';   // gemeinsamer Kern (auch im Server, MCP)
 import { colorMix } from './colormix.js';
 import { ROLE_LABELS } from '../sim/fixtures.js';
@@ -26,6 +28,10 @@ import { t, tn } from './i18n.js';
 import { cleanLineup, cleanText, SONG_NOTES_MAX, PART_NOTES_MAX, LINEUP_MAX } from './core/notecore.js';
 import { exportSongs, mountSongImport } from './songtransfer.js';
 import { isAiSong, onAiIndex, acceptButton, acceptAi } from './aiindex.js';
+import { jumpChip } from './jumpchip.js';
+import { mountBaseCard } from './songbase.js';
+import { foldHtml } from './morefold.js';
+import { drawerOpen } from './drawer.js';
 
 /** Arten von Teilen (Schlüssel bleibt gleich, Anzeige übersetzt) mit Standardfarbe der Kachel */
 export const KINDS = {
@@ -157,7 +163,7 @@ export function mountSongs(ctx, openEditor) {
     gen++;
     clearTimeout(commitTimer);
     pendingCommit = s;
-    const go = async () => { pendingCommit = null; await save(); await runMaterialize(s); renderPartsQuiet(); };
+    const go = async () => { pendingCommit = null; await save(); await runMaterialize(s); renderPartsQuiet(); await followPreview(); };
     if (now) return go();
     commitTimer = setTimeout(go, 350);
     return Promise.resolve();
@@ -200,32 +206,41 @@ export function mountSongs(ctx, openEditor) {
     const ed = q('edit');
     if (!cur) { ed.innerHTML = `<p class="muted">${songs.length ? t('Links ein Lied wählen oder ein neues anlegen.') : t('Ein Lied wird einmal gepflegt (Basis-Stimmung, Teile wie Strophe und Refrain, Reihenfolge) und im Planer für jeden Gottesdienst benutzt.')}</p>`; return; }
     const s = cur;
+    const nLu = (s.lineup || []).length, hasNotes = !!(s.notes || '').trim();
     ed.innerHTML = `<div class="row sghead"><label class="grow">${t('Titel')} <input data-title value="${esc(s.title)}" maxlength="120" translate="no"></label>
         <label>${t('Ordner')} <input data-folder value="${esc(s.folder || '')}" maxlength="60" class="sgfolder" list="sgFolders" translate="no"></label>
         <datalist id="sgFolders">${[...new Set(songs.map((x) => x.folder).filter(Boolean))].sort(byName).map((f) => `<option value="${esc(f)}"></option>`).join('')}</datalist>
-        <button type="button" data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button>
-        <button type="button" data-export title="${t('Lied mit Szenen, Effekten und Lampen als Datei herunterladen (auf einem anderen Gerät importierbar)')}">⬇ ${t('Exportieren')}</button>
-        <button type="button" data-del class="danger" title="${t('Lied mit seinen Teil-Szenen und dem Lied-Ablauf löschen')}">🗑 ${t('Löschen')}</button></div>
+        <span class="ovf"><button type="button" class="ovfbtn" aria-haspopup="menu" aria-expanded="false" title="${t('Weitere Aktionen für dieses Lied')}" aria-label="${t('Weitere Aktionen für dieses Lied')}">⋯</button>
+          <div class="ovfmenu" role="menu">
+            <button type="button" role="menuitem" data-dup title="${t('Kopie anlegen')}">⧉ <span class="lbl">${t('Duplizieren')}</span></button>
+            <button type="button" role="menuitem" data-export title="${t('Lied mit Szenen, Effekten und Lampen als Datei herunterladen (auf einem anderen Gerät importierbar)')}">⬇ <span class="lbl">${t('Exportieren')}</span></button>
+            <button type="button" role="menuitem" data-recalc title="${t('Teil-Szenen aus der aktuellen Basis neu berechnen')}">⟳ <span class="lbl">${t('neu berechnen')}</span></button>
+            <button type="button" role="menuitem" data-del class="danger" title="${t('Lied mit seinen Teil-Szenen und dem Lied-Ablauf löschen')}">🗑 <span class="lbl">${t('Löschen')}</span></button></div></span></div>
+      <div class="row sgplay" data-playrow role="group" aria-label="${t('Anspielen')}"></div>
       <div class="row aimarkrow" data-aimark hidden></div>
       <div class="sgcols">
         <div class="sgcol">
-          <section class="sgsec"><h4>1. ${t('Basis')}</h4>
-            <p class="muted small">${t('Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.')}</p>
-            <div class="row"><select data-base aria-label="${t('Basis-Szene')}">${fnOptions(scenes, { selected: s.base, empty: t('– Szene wählen –') })}</select></div>
-            <div class="row"><button type="button" data-capture title="${t('Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen')}">📷 ${t('aktuelles Licht übernehmen')}</button>
-              <button type="button" data-newscene title="${t('Neue leere Szene anlegen und im Szenen-Editor öffnen')}">＋ ${t('neue Szene')}</button>
-              <button type="button" data-editbase ${exists(s.base, 'Scene') ? '' : 'disabled'} title="${t('Basis im Szenen-Editor öffnen')}">✎ ${t('Basis bearbeiten')}</button>
-              <button type="button" data-recalc title="${t('Teil-Szenen aus der aktuellen Basis neu berechnen')}">⟳ ${t('neu berechnen')}</button></div>
+          <section class="sgsec sgbase" data-ac="scene"><h4>1. ${t('Basis')} <span class="jchips inl" data-basechip></span></h4>
+            <p class="muted small sghint">ⓘ ${t('Die Grundstimmung des Lieds. Alle Teile bauen darauf auf – ändert man sie, ziehen die Teile mit.')}</p>
+            <div class="row sgbaserow"><select data-base aria-label="${t('Basis-Szene')}">${fnOptions(scenes, { selected: s.base, empty: t('– Szene wählen –') })}</select>
+              <span class="ovf"><button type="button" class="ovfbtn" aria-haspopup="menu" aria-expanded="false" title="${t('Neue Basis anlegen')}" aria-label="${t('Neue Basis anlegen')}">＋</button>
+                <div class="ovfmenu" role="menu">
+                  <button type="button" role="menuitem" data-capture title="${t('Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen')}">📷 <span class="lbl">${t('aktuelles Licht übernehmen')}</span></button>
+                  <button type="button" role="menuitem" data-newscene title="${t('Neue leere Szene anlegen und im Szenen-Editor öffnen')}">＋ <span class="lbl">${t('neue Szene')}</span></button></div></span></div>
+            <div class="jchips" data-baseinfo></div>
+            <div class="row sgbasebtns" data-basebtns></div>
+            <div data-copynote></div>
+            <div data-basecardhost></div>
           </section>
-          <section class="sgsec"><h4>2. ${t('Teile')}</h4>
+          <section class="sgsec" data-ac="song"><h4>2. ${t('Teile')}</h4>
             <div class="sgtiles" data-tiles></div>
             <div class="row"><label>＋ ${t('Teil')} <select data-addpart aria-label="${t('Teil hinzufügen')}"><option value="">${t('– Vorlage –')}</option>${kindOpts('')}</select></label></div>
           </section>
         </div>
         <div class="sgcol">
           <section class="sgsec sgpart" data-part></section>
-          <section class="sgsec"><h4>3. ${t('Reihenfolge')}</h4>
-            <p class="muted small">${t('Teile unten antippen, um sie anzuhängen. Wiederholungen sind erlaubt. Ziehen (PC) oder antippen und ◀ ▶ verschiebt.')}</p>
+          <section class="sgsec"><h4>3. ${t('Reihenfolge')}</h4><div class="jchips" data-chaserchip></div>
+            <p class="muted small">ⓘ ${t('Teile unten antippen, um sie anzuhängen. Wiederholungen sind erlaubt. Ziehen (PC) oder antippen und ◀ ▶ verschiebt.')}</p>
             <ol class="sgorder" data-order></ol>
             <div class="row sgordtools"><button type="button" data-omv="-1" aria-label="${t('nach vorne')}">◀</button><button type="button" data-omv="1" aria-label="${t('nach hinten')}">▶</button>
               <button type="button" data-orm aria-label="${t('aus der Reihenfolge nehmen')}">✕</button><span class="grow"></span><span class="muted small" data-ocount></span></div>
@@ -233,16 +248,17 @@ export function mountSongs(ctx, openEditor) {
           </section>
         </div>
       </div>
-      <section class="sgsec sgnotes"><h4>4. ${t('Notizen & Besetzung')}</h4>
-        <p class="muted small">${t('Für Ton und Licht: erscheint im Betrieb im Ablauf und in der Lied-Ansicht. Notizen je Teil stehen beim Teil.')}</p>
+      ${foldHtml('song.notes', `<b>4. ${t('Notizen & Besetzung')}</b> <small class="muted">${[hasNotes ? '📝' : '', nLu ? tn(nLu, '1 Person', '{n} Personen') : ''].filter(Boolean).join(' · ')}</small>`, `
+        <p class="muted small">ⓘ ${t('Für Ton und Licht: erscheint im Betrieb im Ablauf und in der Lied-Ansicht. Notizen je Teil stehen beim Teil.')}</p>
         <label class="sgnotelbl">📝 ${t('Notizen zum Lied')}<textarea data-snotes rows="3" maxlength="${SONG_NOTES_MAX}" placeholder="${t('z. B. Gitarre steigt erst im 2. Refrain ein, Schluss a cappella')}">${esc(s.notes || '')}</textarea></label>
         <h5 class="sgluh">🎤 ${t('Besetzung')} <small class="muted" data-lucount></small></h5>
         <div class="sglineup" data-lineup></div>
         <div class="row"><button type="button" data-luadd>＋ ${t('Person')}</button>
           <button type="button" data-lucopy title="${t('Besetzung eines anderen Lieds übernehmen')}" ${songs.some((x) => x !== s && (x.lineup || []).length) ? '' : 'hidden'}>⧉ ${t('Besetzung von …')}</button>
           <select data-lufrom hidden aria-label="${t('Besetzung von …')}"></select></div>
-        <datalist id="sgLuNames"></datalist><datalist id="sgLuRoles"></datalist><datalist id="sgLuPlaces"></datalist>
-      </section>`;
+        <datalist id="sgLuNames"></datalist><datalist id="sgLuRoles"></datalist><datalist id="sgLuPlaces"></datalist>`, 'sgsec sgnotes')}`;
+    q('basecardhost').append(baseCard.el);
+    renderBase();
     renderParts();
     renderLineup();
     renderAiMark();
@@ -317,7 +333,33 @@ export function mountSongs(ctx, openEditor) {
     setHtml(q('oadd'), s.parts.map((p) => `<button type="button" data-oadd="${esc(p.id)}" style="--c:${esc(p.color || '#888')}" translate="no">＋ ${esc(p.name)}</button>`).join(''));
     for (const k of ['omv', 'orm']) box.querySelectorAll(`[data-${k}]`).forEach((b) => { b.disabled = selOrder < 0; });
     q('ocount').textContent = tn(s.order.length, '1 Schritt', '{n} Schritte');
+    renderChips();
     renderPart();
+    renderBase();
+    renderPlay();
+  }
+  /** Absprung-Chips (Redesign R3): Basis-Szene und Lied-Ablauf */
+  function renderChips() {
+    const s = cur; if (!s) return;
+    const fnOf = (id) => fns.find((f) => f.id === id);
+    const base = exists(s.base, 'Scene') ? fnOf(s.base) : null;
+    setHtml(q('basechip'), base ? jumpChip({ fn: base.id, raw: true }, base.name, 'Scene', { attrs: 'data-editbase' }) : '');
+    const ch = Number.isInteger(s.chaser) ? fnOf(s.chaser) : null;
+    setHtml(q('chaserchip'), ch ? jumpChip({ fn: ch.id, raw: true }, ch.name, ch.type) : '');
+  }
+  /** Brotkrumen (Redesign R3, orient.js): Lied › Teil */
+  function where() {
+    if (!cur) return [];
+    const p = curPart();
+    return [{ label: cur.title, go: { song: cur.id } }, ...(p ? [{ label: p.name, go: { song: cur.id, part: p.id } }] : [])];
+  }
+  let want = null;   // per Absprung gewünschtes Lied/Teil – gilt, sobald die Lieder geladen sind
+  function applyWant() {
+    if (!want) return false;
+    const s = songs.find((x) => x.id === want.id);
+    if (s) { cur = s; selPart = want.part || null; selOrder = -1; }
+    want = null;
+    return !!s;
   }
   function renderPart() {
     const el = q('part'); if (!el) return;
@@ -331,63 +373,183 @@ export function mountSongs(ctx, openEditor) {
     if (!p) { setHtml(el, `<h4>${t('Teil')}</h4><p class="muted small">${t('Erst einen Teil anlegen.')}</p>`); return; }
     const e = Number(p.changes.energy) || 0;
     const effectFns = fns.filter((f) => EFFECT_TYPES.includes(f.type) && !allOwn().has(f.id) && !(p.effects || []).includes(f.id));
-    setHtml(el, `<div class="row sgphrow"><h4 style="--c:${esc(p.color)}" class="sgph">${t('Teil')}: <span translate="no">${esc(p.name)}</span></h4><span class="grow"></span>
-        <button type="button" data-prm class="danger" title="${t('Teil aus dem Lied entfernen – auch aus der Reihenfolge')}">✕ ${t('Teil entfernen')}</button></div>
-      <div class="row"><label>${t('Name')} <input data-pname value="${esc(p.name)}" maxlength="40" translate="no"></label>
-        <label>${t('Art')} <select data-pkind>${kindOpts(p.kind)}</select></label>
-        <label>${t('Kachelfarbe')} <input type="color" data-pop data-pcolor value="${esc(p.color || '#888888')}"></label></div>
-      <label class="sgnotelbl">📝 ${t('Notizen zu diesem Teil')}<textarea data-pnotes rows="2" maxlength="${PART_NOTES_MAX}" placeholder="${t('z. B. Chor hoch, mehr Hall')}">${esc(p.notes || '')}</textarea></label>
-      <div class="row sgsumrow"><span class="sgsum" data-psum>${esc(summary(p))}</span><span class="grow"></span>
-        <button type="button" data-preset ${hasChanges(p) || p.effects.length ? '' : 'disabled'} title="${t('Alle Änderungen dieses Teils verwerfen')}">↺ ${t('wie Basis')}</button></div>
-      <div class="row sgenergy"><b>${t('Energie')}</b><button type="button" data-en="-1" aria-label="${t('dunkler')}">− ${t('dunkler')}</button>
-        <span class="sgev" data-ev>${fmtE(e)}</span>
-        <button type="button" data-en="1" aria-label="${t('heller')}">＋ ${t('heller')}</button></div>
+    const nMore = (p.changes.energies || []).length + (p.changes.chans || []).length + (p.effects || []).length + (p.notes ? 1 : 0);
+    const more = `
+      <div class="sgmoregrp"><b>${t('Energie je Gruppe')}</b>
       ${(p.changes.energies || []).map((c, i) => `<div class="row sgerow" data-ei="${i}"><span class="grow" translate="no">${esc(targetName(c))}</span>
         <button type="button" data-een="-1" aria-label="${t('{name} dunkler', { name: esc(targetName(c)) })}">−</button><span class="sgev">${fmtE(Number(c.energy) || 0)}</span>
         <button type="button" data-een="1" aria-label="${t('{name} heller', { name: esc(targetName(c)) })}">＋</button>
         <button type="button" data-erm aria-label="${t('Energie entfernen')}">✕</button></div>`).join('')}
       <div class="row"><select data-egroup aria-label="${t('Energie für Gruppe')}"><option value="">＋ ${t('Energie für Gruppe …')}</option>${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>
-        <button type="button" data-esel title="${t('Energie nur für die im Raumbild gewählten Lampen')}">＋ ${t('Energie für Auswahl')}</button></div>
+        <button type="button" data-esel title="${t('Energie nur für die im Raumbild gewählten Lampen')}">＋ ${t('Energie für Auswahl')}</button></div></div>
+      <div class="sgcolors sgchans"><b>${t('Kanäle')}</b>
+        ${(p.changes.chans || []).map((c, i) => `<div class="row sgcrow" data-hi="${i}"><span class="grow" translate="no">${esc(targetName(c))} · ${esc(ROLE_LABELS[c.role] || c.role)}</span>
+          <input type="range" min="0" max="255" value="${Number(c.value) || 0}" data-hval aria-label="${esc(targetName(c))} · ${esc(ROLE_LABELS[c.role] || c.role)}"><b class="sgev">${Number(c.value) || 0}</b>
+          <button type="button" data-hrm aria-label="${t('Kanal entfernen')}">✕</button></div>`).join('')}
+        <p class="muted small">ⓘ ${t('Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.')}</p></div>
+      <div class="sgfx"><b>${t('Effekte')}</b>
+        ${(p.effects || []).map((id) => `<span class="sgchip" translate="no">${esc(fnName(id) || t('(gelöscht)'))}<button type="button" data-fxrm="${id}" aria-label="${t('Effekt entfernen')}">✕</button></span>`).join('')}
+        <select data-fxadd aria-label="${t('Effekt dazu')}">${fnOptions(effectFns, { empty: '＋ ' + t('Effekt dazu …') })}</select></div>
+      <label class="sgnotelbl">📝 ${t('Notizen zu diesem Teil')}<textarea data-pnotes rows="2" maxlength="${PART_NOTES_MAX}" placeholder="${t('z. B. Chor hoch, mehr Hall')}">${esc(p.notes || '')}</textarea></label>`;
+    setHtml(el, `<div class="row sgphrow"><h4 style="--c:${esc(p.color)}" class="sgph">${t('Teil')}: <span translate="no">${esc(p.name)}</span></h4><span class="grow"></span>
+        <button type="button" data-prm class="danger" title="${t('Teil aus dem Lied entfernen – auch aus der Reihenfolge')}">✕ ${t('Teil entfernen')}</button></div>
+      <div class="row"><label>${t('Name')} <input data-pname value="${esc(p.name)}" maxlength="40" translate="no"></label>
+        <label>${t('Art')} <select data-pkind>${kindOpts(p.kind)}</select></label>
+        <label>${t('Kachelfarbe')} <input type="color" data-pop data-pcolor value="${esc(p.color || '#888888')}"></label></div>
+      ${partChips(p)}
+      <div class="row sgsumrow"><span class="sgsum" data-psum>${esc(summary(p))}</span><span class="grow"></span>
+        <button type="button" data-preset ${hasChanges(p) || p.effects.length ? '' : 'disabled'} title="${t('Alle Änderungen dieses Teils verwerfen')}">↺ ${t('wie Basis')}</button></div>
+      <p class="muted small sghint">ⓘ ${t('Ein Teil ist die Basis mit Änderungen: heller/dunkler, andere Farben. Die Basis selbst bleibt, wie sie ist.')}</p>
+      <div class="row sgenergy"><b>${t('Energie')}</b><button type="button" data-en="-1" aria-label="${t('dunkler')}">− ${t('dunkler')}</button>
+        <span class="sgev" data-ev>${fmtE(e)}</span>
+        <button type="button" data-en="1" aria-label="${t('heller')}">＋ ${t('heller')}</button></div>
       <div class="sgcolors"><b>${t('Farbe')}</b>
         ${(p.changes.colors || []).map((c, i) => `<div class="row sgcrow" data-ci="${i}"><span class="grow" translate="no">${esc(targetName(c))}</span>
           <input type="color" data-pop data-ccol value="${esc(c.hex || '#ffffff')}" aria-label="${t('Farbe für {name}', { name: esc(targetName(c)) })}">
           <button type="button" data-crm aria-label="${t('Farbe entfernen')}">✕</button></div>`).join('')}
         <div class="row"><select data-cgroup aria-label="${t('Farbe für Gruppe')}"><option value="">＋ ${t('Farbe für Gruppe …')}</option>${groups.map((g) => `<option value="${g.id}">${esc(g.name)}</option>`).join('')}</select>
           <button type="button" data-pick class="${pick ? 'on' : ''}" aria-pressed="${pick}" title="${t('Lampen im Raumbild antippen und unten über die Leiste färben')}">🎯 ${t('Lampen im Raumbild')}</button></div></div>
-      <div class="sgcolors sgchans"><b>${t('Kanäle')}</b>
-        ${(p.changes.chans || []).map((c, i) => `<div class="row sgcrow" data-hi="${i}"><span class="grow" translate="no">${esc(targetName(c))} · ${esc(ROLE_LABELS[c.role] || c.role)}</span>
-          <input type="range" min="0" max="255" value="${Number(c.value) || 0}" data-hval aria-label="${esc(targetName(c))} · ${esc(ROLE_LABELS[c.role] || c.role)}"><b class="sgev">${Number(c.value) || 0}</b>
-          <button type="button" data-hrm aria-label="${t('Kanal entfernen')}">✕</button></div>`).join('')}
-        <p class="muted small">${t('Lampen im Raumbild wählen (🎯), dann in der Leiste „🎚 Kanäle …“ – z. B. Strobe oder Weiß nur für diese Lampen.')}</p></div>
-      <div class="sgfx"><b>${t('Effekte')}</b>
-        ${(p.effects || []).map((id) => `<span class="sgchip" translate="no">${esc(fnName(id) || t('(gelöscht)'))}<button type="button" data-fxrm="${id}" aria-label="${t('Effekt entfernen')}">✕</button></span>`).join('')}
-        <select data-fxadd aria-label="${t('Effekt dazu')}">${fnOptions(effectFns, { empty: '＋ ' + t('Effekt dazu …') })}</select></div>
+      ${foldHtml('song.partmore', `${t('Mehr: Energie je Gruppe, Kanäle, Effekte, Notiz')}${nMore ? ` <span class="chip" data-ac="song">${nMore}</span>` : ''}`, more)}
       <div class="row"><label>${t('Überblendzeit (s)')} <input type="number" data-pfade min="0" max="60" step="0.5" value="${(Number(p.fadeMs) || 0) / 1000}" class="tiny"></label>
         <span class="grow"></span>
-        <button type="button" data-ptry class="primary" title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button></div>`);
+        <button type="button" data-ptry title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button></div>`);
     syncPick();
   }
+  /** Licht dieses Teils als Absprung-Chips: Teil-Szene und Effekte */
+  function partChips(p) {
+    const fnOf = (id) => fns.find((f) => f.id === id);
+    const list = [p.scene, ...(p.effects || [])].map(fnOf).filter(Boolean);
+    return list.length ? `<div class="jchips" data-partchips><span class="muted small">${t('Licht dieses Teils:')}</span>${list.map((f) => jumpChip({ fn: f.id, raw: true }, f.name, f.type)).join('')}</div>` : '';
+  }
   const partFn = (p) => p.coll ?? p.scene ?? (exists(cur?.base) ? cur.base : null);
-  // ---------------------------------------------------------------- Vorschau: immer nur eine (ein Teil), sichtbar in der Leiste oben
-  // preview = { id: Funktion, song, part, label, own: von hier gestartet (sonst lief sie schon, z. B. im laufenden Lied – dann nicht stoppen) }
-  let preview = null;
-  const isPreview = (p) => !!(preview && cur && preview.song === cur.id && preview.part === p.id);
+  // ---------------------------------------------------------------- Basis: Chip, „von N Liedern benutzt“, Karte „Szene im Lied“, Kopie
+  const usersOf = (id) => songs.filter((x) => x.base === id);
+  let lastCopy = null;   // { song, from, to, name, fromName } – „⧉ Kopie für dieses Lied“ rückgängig machen
+  const baseCard = mountBaseCard(ctx, { fixtures: () => fixtures, groups: () => groups, onEdited: () => scheduleBaseRecalc(300) });
+  function renderBase() {
+    const s = cur; if (!s || !q('basebtns')) return;
+    const has = exists(s.base, 'Scene');
+    const others = has ? usersOf(s.base).filter((x) => x !== s) : [];
+    setHtml(q('baseinfo'), has ? (others.length ? `<span class="chip" data-ac="song" data-baseusers title="${esc(others.map((x) => x.title).join(', '))}">🎵 ${tn(others.length + 1, 'von 1 Lied benutzt', 'von {n} Liedern benutzt')}</span>` : '')
+      : `<span class="chip" data-ac="danger">⚠ ${t('Lied hat kein Licht – Basis wählen')}</span>`);
+    setHtml(q('basebtns'), has ? `<button type="button" data-basedrawer title="${t('Den großen Szenen-Editor über dem Lied öffnen – „Fertig“ führt zurück')}">⤢ ${t('Im Szenen-Editor öffnen')}</button>
+      ${others.length ? '' : `<button type="button" data-basecopy title="${t('Eine eigene Kopie der Basis nur für dieses Lied anlegen, zuordnen und hier bearbeiten')}">⧉ ${t('Kopie für dieses Lied')}</button>`}` : '');   /* geteilt: im Hinweis der Karte */
+    const lc = lastCopy && lastCopy.song === s.id && s.base === lastCopy.to ? lastCopy : null;
+    setHtml(q('copynote'), lc ? `<div class="sgcopynote" role="status">✓ ${t('Kopie „{name}“ angelegt – nur dieses Lied benutzt sie.', { name: `<b translate="no">${esc(lc.name)}</b>` })}
+      <button type="button" data-copyundo title="${t('Wieder die vorige Basis nehmen und die Kopie löschen')}">↶ ${t('Rückgängig')}</button></div>` : '');
+    baseCard.show(has ? s.base : null, { shared: others.map((x) => x.title), key: `${s.id}:${s.base}` });
+  }
+  /** Basis geändert (Karte, anderes Gerät, Szenen-Editor): Teil-Szenen neu berechnen, Vorschau nachführen */
+  let baseTimer = null;
+  function scheduleBaseRecalc(ms = 600) {
+    clearTimeout(baseTimer);
+    baseTimer = setTimeout(() => { const s = cur; if (s) runMaterialize(s).then(() => { renderPartsQuiet(); return followPreview(); }); }, ms);
+  }
+  /** „⧉ Kopie für dieses Lied“: Basis duplizieren als „<Lied> – Basis“ (Ordner des Lieds), zuordnen, Teile neu berechnen, Karte frei */
+  async function copyBase(s) {
+    await flush(); await baseCard.flush();
+    if (!exists(s.base, 'Scene')) return;
+    await loadFns();
+    const from = s.base, fromName = fnName(from);
+    const c = await api.call('function.duplicate', { id: from, name: uniqueName(t('{title} – Basis', { title: s.title })) });
+    await api.call('function.path.set', { id: c.id, path: folderPath(s) }).catch(() => {});
+    s.base = c.id;
+    lastCopy = { song: s.id, from, to: c.id, name: c.name, fromName };
+    await loadFns();
+    render();
+    await commit(true);   // speichern, Teil-Szenen aus der Kopie berechnen, Vorschau folgt
+    banner(t('Kopie „{name}“ ist jetzt die Basis dieses Lieds.', { name: c.name })); setTimeout(() => banner(''), 3000);
+  }
+  async function undoCopy(s) {
+    const lc = lastCopy; if (!lc || lc.song !== s.id) return;
+    await flush(); await baseCard.flush();
+    lastCopy = null;
+    if (s.base === lc.to) s.base = exists(lc.from, 'Scene') ? lc.from : null;
+    render();
+    await commit(true);
+    if (!songs.some((x) => x.base === lc.to) && exists(lc.to)) await api.call('function.delete', { id: lc.to }).catch(() => {});
+    await loadFns(); render();
+    banner(t('Wieder „{name}“ als Basis.', { name: lc.fromName || '' })); setTimeout(() => banner(''), 2500);
+  }
+  /** großer Szenen-Editor als Schublade über dem Lied (setup.js → drawer.js); „Fertig“ → Karte und Teile frisch */
+  async function openBaseDrawer(s) {
+    if (!exists(s.base, 'Scene') || !ctx.openSceneDrawer) { openEditor('Scene', s.base); return; }
+    await flush(); await baseCard.flush();
+    syncPick();
+    ctx.openSceneDrawer(s.base, {
+      title: t('Basis von „{title}“', { title: s.title }),
+      hint: usersOf(s.base).length > 1 ? t('ändert auch: {list}', { list: usersOf(s.base).filter((x) => x !== s).map((x) => x.title).join(', ') }) : '',
+      onDone: async () => { await loadFns().catch(() => {}); if (cur) { renderPartsQuiet(); baseCard.reload(); scheduleBaseRecalc(50); } },
+    });
+  }
+  // ---------------------------------------------------------------- Vorschau: immer nur eine (Basis oder ein Teil), sichtbar in der Leiste oben
+  // preview = { id: Funktion, song, kind: 'base' | 'part', part, base: Basis beim Start, label, own: von hier gestartet (sonst lief sie
+  //   schon, z. B. im laufenden Lied – dann nicht stoppen) }
+  let preview = null, switching = 0;
+  const isPreview = (p) => !!(preview && cur && preview.kind === 'part' && preview.song === cur.id && preview.part === p.id);
+  const isBasePreview = () => !!(preview && cur && preview.kind === 'base' && preview.song === cur.id);
   const tryLabel = (p) => (isPreview(p) ? '■ ' + t('Vorschau beenden') : '▶ ' + t('Probieren'));
-  async function startPreview(s, p) {
-    const id = partFn(p); if (id === null) { banner(t('Erst eine Basis wählen.'), 'bad'); return; }
-    await stopPreview();
-    const own = !(st.running && st.running[id]);
+  const running = (id) => !!(st.running && st.running[id]);
+  /** warten, bis eine gestoppte Funktion wirklich aus ist (QLC+ stoppt im nächsten Takt) – sonst startet ein sofortiger Neustart nicht */
+  async function waitStopped(id) {
+    for (let i = 0; i < 40; i++) {
+      const f = await api.call('function.get', { id }).catch(() => null);
+      if (!f || !f.running) return;
+      await new Promise((r) => setTimeout(r, 50));
+    }
+  }
+  async function startPreview(s, p, kind = 'part') {
+    const id = kind === 'base' ? (exists(s.base, 'Scene') ? s.base : null) : partFn(p);
+    if (id === null) { banner(t('Erst eine Basis wählen.'), 'bad'); return; }
+    const was = await stopPreview(null, true);
+    if (was === id) await waitStopped(id);
+    const own = was === id || !running(id);
     if (own) await api.call('function.start', { id });
-    preview = { id, song: s.id, part: p.id, label: `${s.title} › ${p.name}`, own };
+    preview = { id, song: s.id, kind, part: kind === 'part' ? p.id : null, base: s.base, label: kind === 'base' ? `${s.title} › ${t('Basis')}` : `${s.title} › ${p.name}`, own };
     renderPreview();
   }
-  /** Vorschau beenden (die Funktion nur stoppen, wenn sie für die Vorschau gestartet wurde) */
-  async function stopPreview(note) {
-    const pv = preview; if (!pv) return;
+  /** Vorschau beenden (die Funktion nur stoppen, wenn sie für die Vorschau gestartet wurde); gibt die gestoppte Funktion zurück */
+  async function stopPreview(note, quick) {
+    const pv = preview; if (!pv) return null;
     preview = null;
     renderPreview();
-    if (pv.own) await api.call('function.stop', { id: pv.id }).catch(() => {});
+    if (pv.own) await api.call('function.stop', quick ? { id: pv.id, fadeOut: 0 } : { id: pv.id }).catch(() => {});
     if (note) { banner(note); setTimeout(() => banner(''), 3000); }
+    return pv.own ? pv.id : null;
+  }
+  /**
+   * Vorschau folgt der Basis (Redesign R4, Nachtrag): läuft eine Vorschau dieses Lieds und hat sich die Basis geändert (andere Szene
+   * gewählt, Kopie, Teil-Szene neu berechnet), sauber umschalten – alte Funktion sofort aus, neue an (kein Mischen über HTP).
+   * Gleiche Funktion mit neuer Basis (Teil-Szene neu berechnet): neu starten.
+   */
+  let following = Promise.resolve();
+  const followPreview = () => (following = following.then(doFollow).catch((e) => { if (e.code !== 'closed') banner(e.message, 'bad'); }));
+  async function doFollow() {
+    const pv = preview, s = cur;
+    if (!pv || !s || pv.song !== s.id) return;
+    let want = null;
+    if (pv.kind === 'base') want = exists(s.base, 'Scene') ? s.base : null;
+    else { const p = s.parts.find((x) => x.id === pv.part); want = p ? partFn(p) : null; }
+    if (want === pv.id && pv.base === s.base) return;
+    if (want === null) { await stopPreview(); return; }
+    switching++;
+    try {
+      if (pv.own) await api.call('function.stop', { id: pv.id, fadeOut: 0 }).catch(() => {});
+      let own;
+      if (want === pv.id) { own = pv.own; if (own) { await waitStopped(want); await api.call('function.start', { id: want, fadeIn: 0 }); } }
+      else { own = !running(want); if (own) await api.call('function.start', { id: want, fadeIn: 0 }); }
+      if (preview === pv) preview = { ...pv, id: want, base: s.base, own };
+    } finally { switching--; }
+    renderPreview();
+  }
+  /** Kopf des Lied-Editors: „▶ Basis anspielen“, „▶ Teil „…“ anspielen“, ■ Stopp */
+  function renderPlay() {
+    const el = q('playrow'), s = cur; if (!el || !s) return;
+    const p = curPart(), hasBase = exists(s.base, 'Scene'), baseOn = isBasePreview(), partOn = !!p && isPreview(p);
+    setHtml(el, `<button type="button" data-playbase class="toggle ${baseOn ? 'on' : ''}" aria-pressed="${baseOn}" ${hasBase ? '' : 'disabled'} title="${t('Nur die Basis-Szene als Vorschau in QLC+ abspielen')}">▶ ${t('Basis anspielen')}</button>
+      <button type="button" data-playpart class="toggle ${partOn ? 'on' : ''}" aria-pressed="${partOn}" ${p && partFn(p) !== null ? '' : 'disabled'} title="${t('Den gewählten Teil als Vorschau in QLC+ abspielen')}" translate="no">▶ ${p ? t('Teil „{name}“ anspielen', { name: esc(p.name) }) : t('Teil anspielen')}</button>
+      <button type="button" data-pvoff ${preview ? '' : 'disabled'} aria-label="${t('Vorschau beenden')}" title="${t('Vorschau beenden')}">■ ${t('Stopp')}</button>
+      <span class="muted small sghint">ⓘ ${t('Es läuft immer nur eine Vorschau.')}</span>`);
   }
   /** Leiste „Vorschau läuft: …“ / „Läuft live: …“, Kacheln und Knopf des Teils */
   function renderPreview() {
@@ -407,6 +569,7 @@ export function mountSongs(ctx, openEditor) {
     if ([...box.querySelectorAll('[data-tile]')].some((tile) => { const p = cur?.parts.find((x) => x.id === tile.dataset.tile); return p && tile.classList.contains('pv') !== isPreview(p); })) renderParts();
     const b = q('part')?.querySelector('[data-ptry]'), p = curPart();
     if (b && p) b.textContent = tryLabel(p);
+    renderPlay();
   }
   const kindLabel = (kind) => KINDS[kind]?.label || t('Teil');
   const newPart = (s, kind) => coreNewPart(s, kind, kindLabel(kind));
@@ -419,7 +582,7 @@ export function mountSongs(ctx, openEditor) {
   /** Ziel für die gewählten Lampen: genau eine Gruppe → die Gruppe (folgt späteren Änderungen der Gruppe), sonst die Lampen */
   const targetFor = (qids) => { const g = groups.find((x) => sameSet(x.fixtures || [], qids)); return g ? { group: g.id } : { fixtures: [...qids] }; };
   const pickConsumer = {
-    visible: () => pick && !!curPart() && !box.hidden && !$('#areaSetup').hidden,
+    visible: () => pick && !!curPart() && !box.hidden && !$('#areaSetup').hidden && !drawerOpen(),   /* Schublade: der Szenen-Editor wählt */
     onChange() {},
     palettes: () => [],
     colorInfo(ids) {
@@ -464,10 +627,11 @@ export function mountSongs(ctx, openEditor) {
 
   // ---------------------------------------------------------------- Bedienung
   async function open(id) {
-    await flush();
+    await flush(); await baseCard.flush();
     cur = songs.find((s) => s.id === id) || null;
     selPart = null; selOrder = -1;
     render();
+    window.dispatchEvent(new Event('ldc:where'));
     if (cur) { await runMaterialize(cur); renderParts(); }   // Basis kann sich geändert haben → Teil-Szenen neu berechnen
   }
   /** neues Lied (noch nicht gespeichert): wie „like“ oder mit Strophe + Refrain in der Reihenfolge S R S R (gemeinsamer Kern) */
@@ -585,6 +749,13 @@ export function mountSongs(ctx, openEditor) {
       if (b.matches('[data-import]')) { await flush(); songImport.open(); return; }
       if (b.matches('[data-expall]')) { await flush(); await doExport(tools ? tools.apply(songs, (x) => x.title, () => 0) : songs); return; }
       const s = cur; if (!s) return;
+      // Anspielen oben (Redesign R4): Basis bzw. gewählter Teil, immer nur eine Vorschau
+      if (b.matches('[data-playbase]')) { await flush(); await baseCard.flush(); if (isBasePreview()) await stopPreview(); else await startPreview(s, null, 'base'); return; }
+      if (b.matches('[data-playpart]')) { const p = curPart(); if (!p) return; await flush(); if (isPreview(p)) await stopPreview(); else await startPreview(s, p); return; }
+      if (b.matches('[data-pvoff]')) { await stopPreview(); return; }
+      if (b.matches('[data-basecopy]')) { await copyBase(s); return; }
+      if (b.matches('[data-copyundo]')) { await undoCopy(s); return; }
+      if (b.matches('[data-basedrawer]')) { await openBaseDrawer(s); return; }
       if (b.matches('[data-dup]')) { const title = prompt(t('Titel der Kopie:'), t('{name} (Kopie)', { name: s.title })); if (title?.trim()) await newSong(title.trim(), s); return; }
       if (b.matches('[data-export]')) { await flush(); await doExport([s]); return; }
       if (b.matches('[data-del]')) { if (confirm(t('Lied „{name}“ mit seinen Teil-Szenen und dem Lied-Ablauf löschen? Die Basis-Szene bleibt.', { name: s.title }))) await deleteSong(s); return; }
@@ -600,10 +771,9 @@ export function mountSongs(ctx, openEditor) {
         const sc = await api.call('scene.create', { name: uniqueName(t('{title} (Basis)', { title: s.title })) });
         s.base = sc.id; await save(); openEditor('Scene', sc.id); return;
       }
-      if (b.matches('[data-editbase]')) { await flush(); openEditor('Scene', s.base); return; }
       if (b.matches('[data-recalc]')) { await flush(); await runMaterialize(s); renderParts(); banner(t('Teil-Szenen neu berechnet.')); setTimeout(() => banner(''), 2000); return; }
       if (b.dataset.tilerm) { const p = s.parts.find((x) => x.id === b.dataset.tilerm); if (p) await removePart(s, p); return; }
-      if (b.dataset.tile) { selPart = b.dataset.tile; renderParts(); return; }
+      if (b.dataset.tile) { selPart = b.dataset.tile; renderParts(); window.dispatchEvent(new Event('ldc:where')); return; }
       if (b.dataset.oadd) { s.order.push(b.dataset.oadd); selOrder = s.order.length - 1; renderParts(); commit(); return; }
       if (b.dataset.osel !== undefined) { const i = Number(b.dataset.osel); selOrder = selOrder === i ? -1 : i; renderParts(); return; }
       if (b.dataset.omv && selOrder >= 0) {
@@ -772,13 +942,19 @@ export function mountSongs(ctx, openEditor) {
       render();
     }, 300);
   });
-  let baseTimer = null;
+  /* Basis geändert (hier in der Karte, im Szenen-Editor, auf einem anderen Gerät): Karte frisch, Teile neu berechnen, Vorschau folgt */
   api.on('function.changed', (d) => {
     if (box.hidden || !cur || d.id !== cur.base) return;
-    clearTimeout(baseTimer); baseTimer = setTimeout(() => { if (cur) runMaterialize(cur).then(renderPartsQuiet); }, 600);
+    baseCard.external(d);
+    scheduleBaseRecalc(600);
   });
-  // Vorschau von außen beendet (Live › Stopp, „Alles aus“, anderes Gerät): Leiste weg
-  api.on('function.state', (d) => { if (preview && d.id === preview.id && !d.running) { preview = null; renderPreview(); } });
+  /* Vorschau von außen beendet (Live › Stopp, „Alles aus“, anderes Gerät): Leiste weg – nicht beim eigenen Umschalten (Vorschau folgt
+     der Basis: alte Funktion aus, neue an); kurz warten, ob sie gleich wieder läuft (Neustart derselben Funktion) */
+  api.on('function.state', (d) => {
+    if (!preview || d.id !== preview.id || d.running || switching) return;
+    const pv = preview;
+    setTimeout(() => { if (preview === pv && !switching && !running(pv.id)) { preview = null; renderPreview(); } }, 400);
+  });
   ctx.songView?.onChange(() => renderPreview());   /* „Läuft live: …“ */
   setInterval(() => {
     if (lsel?.isActive(pickConsumer) && !pickConsumer.visible()) lsel.deactivate(pickConsumer);
@@ -814,7 +990,9 @@ export function mountSongs(ctx, openEditor) {
           const r = await api.call('project.extra.get', { key: 'songs' });
           await loadFns();
           adopt(r, g0);   /* inzwischen geklickt (neues Lied, Teil …): der eigene Stand ist neuer */
+          applyWant();
           render();
+          window.dispatchEvent(new Event('ldc:where'));   /* Brotkrumen (orient.js) */
           renderPreview();
           ready();
           if (cur) { await runMaterialize(cur); renderPartsQuiet(); }
@@ -824,5 +1002,11 @@ export function mountSongs(ctx, openEditor) {
       return shown;
     },
     select(id) { const s = songs.find((x) => x.chaser === id); if (s) open(s.id); },
+    /** Lied (und Teil) öffnen – auch bevor die Lieder geladen sind (Absprung, Rückweg, Suche); show() folgt */
+    openAt(id, part) {
+      want = { id, part };
+      if (songs.some((x) => x.id === id) && !box.closest('[hidden]')) { applyWant(); render(); window.dispatchEvent(new Event('ldc:where')); }
+    },
+    where,
   };
 }

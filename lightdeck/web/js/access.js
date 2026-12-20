@@ -1,4 +1,5 @@
-// LightDeck Console – Zugang: Gastzugang, PIN je Rolle (Admin), eigenes Passwort ändern.
+// LightDeck Console – Zugang: Gastzugang, PIN je Rolle (Admin), eigenes Passwort ändern, angemeldete Geräte (Sitzungen).
+// Seit Redesign R2 ein Reiter in ⚙ Einstellungen (#dlgSettings, Bereich „zugang“); settings.js ruft render() beim Öffnen des Reiters.
 // Neue Datei für LightDeck Console (Apache-2.0). API: auth.settings.get, auth.guest.set, auth.pin.set, auth.password.set.
 // KI-Assistent (MCP): mcp.settings.get/set, mcp.key.create/revoke – der Schlüssel wird nur einmal angezeigt.
 // Änderungen durch die KI (Stufe M2): mcp.changes.get/undo, mcp.session.revert, mcp.marks.accept; Hinweis bei Ereignis mcp.change.
@@ -18,6 +19,7 @@ export function mountAccess(ctx) {
       $('#acGuest').disabled = !s.hasAdmin;
       $('#acProtect').hidden = !!s.hasAdmin;
       showGuestWarn();
+      $('#acGuestState').textContent = !s.hasAdmin ? t('(erst Zugang schützen)') : s.guest ? t('an') : t('aus – nur mit PIN oder Konto');
       // Eingaben nicht leeren: die Antwort kann kommen, während schon getippt wird (leeren beim Öffnen/nach dem Setzen)
       $('#acPinOp').placeholder = s.pins.operator ? t('gesetzt – neue eingeben zum Ändern') : t('nicht gesetzt');
       $('#acPinTech').placeholder = s.pins.technician ? t('gesetzt – neue eingeben zum Ändern') : t('nicht gesetzt');
@@ -76,7 +78,7 @@ export function mountAccess(ctx) {
     try { await api.call('auth.users.remove', { user: u }); } catch (err) { banner(err.message, 'bad'); }
     render();
   });
-  $('#dlgAccess').addEventListener('click', async (e) => {
+  $('#dlgSettings').addEventListener('click', async (e) => {
     const set = e.target.dataset.pin, del = e.target.dataset.pindel;
     if (!set && !del) return;
     const role = set || del;
@@ -159,7 +161,7 @@ export function mountAccess(ctx) {
   };
   $('#acMcpCopyKey').onclick = () => copyText(mcpKey, $('#acMcpCopyKey'));
   $('#acMcpCopyCmd').onclick = () => copyText($('#acMcpCmd').value, $('#acMcpCopyCmd'));
-  $('#dlgAccess').addEventListener('close', () => { mcpKey = ''; $('#acMcpKeyVal').value = ''; $('#acMcpNew').hidden = true; $('#acMcpCmd').value = mcpCmd(location.host); });
+  $('#dlgSettings').addEventListener('close', () => { mcpKey = ''; $('#acMcpKeyVal').value = ''; $('#acMcpNew').hidden = true; $('#acMcpCmd').value = mcpCmd(location.host); });
 
   // ---- Änderungen durch die KI: Protokoll (neueste zuerst, je Sitzung), ↺ je Eintrag, „Sitzung zurücknehmen“, „✓ Alles übernehmen“
   const fmtShort = (iso) => (iso ? new Date(iso).toLocaleString(locale(), { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '');
@@ -207,7 +209,7 @@ export function mountAccess(ctx) {
   // Hinweis auf allen Geräten, wenn die KI etwas geändert hat; offenes Protokoll nachführen
   api.on('mcp.change', (d) => {
     if (d.what !== 'undo' && d.what !== 'revert') banner('🤖 ' + t('Die KI hat etwas geändert: {text}', { text: tServer(d.summary) }), '', 6000);
-    if ($('#dlgAccess').open) renderChanges();
+    if ($('#dlgSettings').open && !$('#dlgSettings [data-panel="zugang"]').hidden) renderChanges();
   });
 
   $('#dlgPassword').addEventListener('close', async () => {
@@ -221,9 +223,33 @@ export function mountAccess(ctx) {
     }
   });
 
+  // ---- angemeldete Geräte (Sitzungen): Rolle, seit wann, zuletzt aktiv, beenden (auth.sessions.list/revoke, nur Admin)
+  const ROLE_ALL = { ...ROLE, guest: t('Gast') };
+  async function renderSessions() {
+    const box = $('#acSessions');
+    try {
+      const r = await api.call('auth.sessions.list');
+      const list = r.sessions.sort((a, b) => (b.current - a.current) || String(b.lastSeen).localeCompare(String(a.lastSeen)));
+      box.innerHTML = list.map((x) => `<li><b class="${x.current ? 'me' : ''}">${esc(ROLE_ALL[x.role] || x.role)}</b>
+        <small class="muted">${x.user.startsWith('pin:') ? t('mit PIN') : esc(x.user)}${x.current ? ' · ' + t('dieses Gerät') : ''}${x.connected ? ' · ' + t('{n} verbunden', { n: x.connected }) : ''}</small>
+        <span class="grow"></span><small class="muted">${t('angemeldet {time}', { time: fmtShort(x.created) })}</small>
+        ${x.current ? '' : `<button type="button" class="danger" data-revoke="${esc(x.id)}">${t('Abmelden')}</button>`}</li>`).join('')
+        || `<li class="muted small">${t('Niemand mit PIN oder Konto angemeldet.')}</li>`;
+    } catch (e) { box.innerHTML = `<li class="muted small">${esc(e.message)}</li>`; }
+  }
+  $('#acSessReload').onclick = () => renderSessions();
+  $('#acSessions').addEventListener('click', async (e) => {
+    const b = e.target.closest('[data-revoke]'); if (!b) return;
+    if (!confirm(t('Dieses Gerät abmelden? Es kann danach nur noch, was ohne Anmeldung erlaubt ist.'))) return;
+    try { await api.call('auth.sessions.revoke', { session: b.dataset.revoke }); banner(t('Abgemeldet.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
+    renderSessions();
+  });
+
   return {
-    openAccess() {
-      $('#acPinOp').value = ''; $('#acPinTech').value = ''; $('#dlgAccess').showModal(); render(); renderMcp(); renderChanges();
+    /** Reiter „Zugang“ in ⚙ Einstellungen (nur Admin) neu füllen */
+    render() {
+      if (!api.can('admin')) return;
+      $('#acPinOp').value = ''; $('#acPinTech').value = ''; render(); renderMcp(); renderChanges(); renderSessions();
       api.call('system.network').then((n) => { mcpIps = (n.addresses || []).map((a) => a.ip); renderMcp(); }).catch(() => {});
     },
     openPassword() { $('#pwOld').value = ''; $('#pwNew').value = ''; $('#pwError').textContent = ''; $('#dlgPassword').showModal(); },

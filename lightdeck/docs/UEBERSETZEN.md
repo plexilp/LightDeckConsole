@@ -1,7 +1,7 @@
 # Übersetzen (Weboberfläche)
 
 Deutsch ist die Grundsprache. Weitere Sprachen liegen als JSON unter `lightdeck/web/lang/<code>/` (je Bereich eine Datei:
-`core`, `bedienen`, `einrichten`, `einrichten2`, `server`, `sim`). Der **deutsche Text ist der Schlüssel**; fehlt eine Übersetzung, erscheint Deutsch.
+`core`, `bedienen`, `einrichten`, `einrichten2`, `server`, `sim`, `lieder`, `ki`, `shows`, `einstellungen`). Der **deutsche Text ist der Schlüssel**; fehlt eine Übersetzung, erscheint Deutsch.
 
 ## Im Code
 

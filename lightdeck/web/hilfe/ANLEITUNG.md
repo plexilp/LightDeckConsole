@@ -12,7 +12,7 @@ Tippe auf einen Abschnitt, um ihn aufzuklappen, oder suche oben nach einem Stich
 - Meist geht auch der Name: `http://<name-des-Pi>.local:9999/app/` (z. B. `raspberrypi.local`). Das Paket meldet LightDeck Console dazu per mDNS (Avahi) im Netz an; manche ältere Android-Handys kennen `.local` nicht – dann die IP oder den QR-Code nehmen.
 - Das 🎙-Mikrofon braucht HTTPS – siehe [HTTPS.md](HTTPS.md) (Caddy davor, ca. 5 Minuten). Die Diktierfunktion der Handy-Tastatur geht auch ohne.
 - Nach der Installation ist LightDeck **offen**: Jeder im WLAN darf alles, ganz ohne Passwort.
-- Schützen: ☰ › „Zugang & PINs“ › **„Zugang schützen“**, ein Admin-Passwort festlegen. Danach dürfen andere ohne Anmeldung nur zusehen
+- Schützen: ⚙ Einstellungen › „Zugang“ › **„Zugang schützen“**, ein Admin-Passwort festlegen. Danach dürfen andere ohne Anmeldung nur zusehen
   (einstellbar bis „bedienen“), Admins melden sich oben rechts an. PINs für Bediener und Techniker gibt es zusätzlich.
 
 **Auf dem Handy öffnen:** ☰ › „📱 Auf Handy/Tablet öffnen (QR-Code)“ zeigt einen QR-Code. Mit der Handy-Kamera scannen – das Handy muss im selben WLAN sein. Für Tablets am Pult gibt es unter ☰ › „Kiosk-Link für dieses Layout“ einen QR-Code, der nur das gewählte Layout zeigt.
@@ -28,6 +28,18 @@ Tippe auf einen Abschnitt, um ihn aufzuklappen, oder suche oben nach einem Stich
 ## Bedienen (ab Bediener)
 
 Blackout, Alles aus und der Master sind in allen Bereichen rechts (am Handy unten) zu sehen.
+
+### Kopfzeile, Werkzeuge und Farben
+
+Oben stehen nur: der **Status-Punkt** mit „LightDeck“, die Bereiche (Bedienen, Ablauf, Live, Einrichten, Raum), im Bedienen der große
+**✎ Bearbeiten**, **🧰 Werkzeuge** und **☰**. Unter 🧰 liegen 👤 Anmelden/Abmelden, 🎤 Sprechen (Taste V), ▭ Bühne (Taste S), Vollbild und
+Neu laden. Nicht angemeldet steht **🔑 Anmelden** direkt oben. Layout-Auswahl, **◐ Gruppen** und **＋ Stimmung speichern** stehen im Bedienen
+über den Kacheln. Lange Knopfreihen zeigen die Hauptaktionen, Seltenes liegt unter **⋯ Mehr** (antippen öffnet, daneben tippen oder Escape schließt).
+Im Bearbeiten-Modus hat die ganze Fläche einen **orangen Rahmen** und oben die Leiste „✎ Bearbeiten … ✓ Fertig“.
+
+Jeder Bereich hat eine Farbe – in Reitern, Navigation, Überschriften und Verweisen gleich: **Orange** Szenen, Farben, Bedienen (und alle
+Hauptknöpfe) · **Violett** Lieder · **Blau** Abläufe, Sequenzen, Planer · **Türkis** Effekte, Bewegungen, Live · **Pink** Shows, Audio & Video ·
+**Grün** Raum, Geräte, Gruppen · **Grau** System · **Rot** Gefahr (Löschen, Blackout, Notfall).
 
 ### Kacheln, Master, Blackout
 
@@ -92,7 +104,7 @@ Einschalten am Pi: `lightdeck kiosk an` (siehe [Anleitung Raspberry Pi](RASPBERR
 ### Raumbild oben: Höhe und ein/aus
 
 Unter dem Raumbild ist ein **Griff** (kleiner Balken): ziehen ändert die Höhe, je Bereich (Bedienen, Ablauf, Live …) und Gerät gemerkt;
-**Doppeltipp** setzt sie zurück. „▭ Bühne“ in der Werkzeugleiste blendet es ganz aus. Platz sparen am Tablet: Raumbild als Kachel ins Layout setzen.
+**Doppeltipp** setzt sie zurück. 🧰 Werkzeuge › „▭ Bühne“ (oder Taste S) blendet es ganz aus. Platz sparen am Tablet: Raumbild als Kachel ins Layout setzen.
 
 ## Ablauf (ab Bediener)
 
@@ -102,7 +114,7 @@ Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ gro�
   „Weiter“ geht gleich zum nächsten Schritt.
 - Hat ein Schritt eine feste Haltezeit, zeigt ein **Countdown**, wann es weitergeht.
 - **＋ Sequenz:** Licht einstellen, „＋ Schritt“ speichert es als nächsten Schritt (ohne vorher Szenen anzulegen); „📷 übernehmen“ ersetzt das Licht eines Schritts.
-- 📋 **Im Planer** öffnet den Ablauf im Gottesdienst-Planer.
+- **⋯ Mehr** › 📋 **Im Planer** öffnet den Ablauf im Gottesdienst-Planer. Unter **⋯ Mehr** stehen auch ＋ Neuer Ablauf, ＋ Sequenz und ⧉ Duplizieren.
 - **Show-Ansicht** (Umschalter oben „Liste | Lied | **Show**“): Show wählen, große Zeit (verstrichen und Rest), **▶ Abspielen / ⏸ Pause**,
   **■ Stopp**, Fortschrittsbalken mit Marker-Strichen (antippen springt dorthin), große **Marker-Knöpfe** in ihrer Reihenfolge
   („Refrain ▶“ – der aktuelle leuchtet; für die Live-Band: springen statt fester Zeiten), **Jetzt läuft** (Spur · Szene, wie lange noch)
@@ -152,6 +164,22 @@ Wer auch den Ton macht, braucht je Lied und je Schritt etwas zum Nachlesen – u
 
 ## Einrichten (ab Techniker)
 
+### Orientierung: Übersicht, Brotkrumen, Absprünge, Suche
+
+- **⌂ Übersicht:** Einrichten öffnet beim ersten Mal (und über „⌂ Übersicht“ oben in der Navigation bzw. im Auswahlfeld) eine Startseite mit
+  farbigen Kacheln, gruppiert nach Aufbau · Licht · Gottesdienst · Übersicht. Jede Kachel zeigt die Anzahl und Hinweise, z. B.
+  „Lieder 27 · 11 ohne Licht ⚠“ oder „Geräte 13 · 2 ohne Platz im Raum“. Das Suchfeld **„Was möchtest du einrichten?“** filtert die
+  Kacheln und findet auch Szenen, Lieder, Abläufe, Gruppen und Geräte – antippen öffnet sie.
+- **Brotkrumen-Zeile** (nur in Einrichten und Raum): „Einrichten › Lieder › Großer Gott › Refrain“ – jedes Glied lässt sich antippen,
+  **←** geht einen Schritt zurück (wie die Zurück-Taste des Handys oder Browsers).
+- **Absprung-Chips** „Szene „Warm“ ↗“: überall, wo etwas auf etwas anderes verweist (Lied → Basis, Teil-Szene, Effekte, Lied-Ablauf;
+  Ablauf-Schritt → Szene/Lied/Show; Element im Layout → Funktion; Szene → „Benutzt von“; Gruppe → Szenen mit ihren Lampen).
+  Antippen öffnet den passenden Editor mit genau diesem Eintrag.
+- **Rückweg-Chip:** nach einem Absprung steht oben „← zurück zu „Großer Gott › Refrain““ – er führt genau dorthin zurück, auch über
+  mehrere Absprünge. Wechselt man selbst in einen anderen Bereich, verschwindet er.
+- **Suchen und springen (Strg+K** oder 🧰 › 🔍 Suchen): Szenen, Lieder, Abläufe, Shows, Gruppen, Geräte, Einstellungs-Reiter und
+  Hilfe-Themen finden; ↑ ↓ wählen, Enter springt hin, Esc schließt.
+
 ### Geräte, DMX-Plan
 
 - **＋ Gerät hinzufügen:** aus der Bibliothek suchen, Modus, Anzahl und Adresse wählen. Nicht in der Bibliothek? „Eigenes Gerät anlegen“ mit der
@@ -189,6 +217,12 @@ Geräteliste öffnet den Typ einer Lampe.
   dieser Wert; sonst nach dem Speichern der Wert des Gerätetyps.
 - **Speichern:** Lampen der Show, die den Typ benutzen, bekommen die neue Fassung, ihre Szenenwerte wandern mit dem Kanal mit. **↶ Rückgängig**
   nimmt die letzte gespeicherte Änderung zurück.
+- **✎ Umbenennen** (eigene Geräte, ab Techniker): Hersteller und Modell ändern, z. B. ein importiertes „Thomann – Bi-Color PAR WW/CW“ →
+  „Eurolite – LED Theatre COB 200 WW/CW“. Lampen der Show behalten Adresse, Modus, Szenen, Gruppen und Platz. Mit „auch in den anderen
+  gespeicherten Projekten umbenennen“ (Vorgabe) werden die anderen Projekte im Projektordner mit umgeschrieben – sonst fänden sie den Typ
+  nicht mehr und ihre Lampen würden „Generic“; der bisherige Stand jedes Projekts bleibt als Version erhalten. Gibt es den neuen Namen schon,
+  kann man die Lampen auf den vorhandenen Typ umstellen (Modi nach Namen) und den alten entfernen. Zurück geht es durch erneutes Umbenennen.
+  Standard-Geräte erst als eigenes Gerät kopieren.
 - Beim **Herunterladen eines Projekts** kommen eigene Geräte mit in die Datei und werden beim Hochladen auf einem anderen Gerät zuerst installiert.
 - **⬆ Lampentyp hochladen:** eigene Lampentypen aus QLC+ (**.qxf**, z. B. mit dem Fixture Editor von QLC+ gebaut) oder ein ZIP mit mehreren –
   im Fenster in das Feld ziehen oder **📂 Datei auswählen** (öffnet den Datei-Explorer, auch am Pi). Man kann die Datei auch direkt auf die Liste
@@ -382,6 +416,9 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   Refrain, Bridge …) bauen auf der Basis auf: „wie Basis“ oder Änderungen – **Energie** dunkler/heller in Stufen von 10 %, **Farbe** für eine
   Gruppe oder für Lampen, die man im Raumbild antippt (🎯), **Effekte** (RGB-Muster, Bewegung, Lauflicht) und die Überblendzeit.
   Die Kachel zeigt, was sich ändert („−50 % · Bühne blau“), ↺ setzt den Teil auf die Basis zurück, ▶ Probieren spielt ihn als **Vorschau** – es läuft immer nur eine: ein neuer Teil beendet die vorige. Die Leiste oben („Vorschau läuft: Lied › Teil – ■ Vorschau beenden“) bleibt beim Scrollen sichtbar, die Kachel ist markiert; wer Lieder oder Einrichten verlässt, beendet die Vorschau. Läuft ein Lied gerade im Gottesdienst, steht das getrennt darunter („Läuft live: …“).
+  **Anspielen oben:** im Kopf des Lieds „▶ Basis anspielen“ und „▶ Teil „Refrain“ anspielen“ (der gewählte Teil) und ■ Stopp – dieselbe eine Vorschau wie ▶ Probieren unten im Teil. Ändert man während der Vorschau die Basis (andere Szene, Kopie, Werte), wechselt das Licht sofort sauber: die alte Szene geht aus, die neue an; ein Teil wird mit der neuen Basis neu berechnet und gleich wieder gezeigt.
+  **Szene im Lied:** unter der Basis steht ihre Karte – je Gruppe Farbe (mit Weiß/Amber/UV in der Farbauswahl) und Helligkeit, „Ausnahmen je Lampe“ aufklappbar (Farbe, Helligkeit, Kanäle). Änderungen gehen direkt in die Basis-Szene, die Teile ziehen mit. Benutzen mehrere Lieder dieselbe Basis („von 3 Liedern benutzt“), ist die Karte gesperrt und nennt die anderen Lieder: **„⧉ Kopie für dieses Lied“** legt mit einem Tipp eine Kopie „Lied – Basis“ im Ordner des Lieds an, nimmt sie als Basis und gibt die Karte frei (↶ Rückgängig nimmt wieder die alte Basis und löscht die Kopie); „Trotzdem hier ändern“ ändert die gemeinsame Szene.
+  **„⤢ Im Szenen-Editor öffnen“** öffnet den großen Szenen-Editor als Schublade über dem Lied (Tablet/PC rechts, Handy von unten); „✓ Fertig“ schließt sie, man ist wieder im Lied beim selben Teil. Selten Gebrauchtes liegt unter „Mehr“ (Energie je Gruppe, Kanäle, Effekte, Notiz im Teil; Notizen & Besetzung des Lieds) – aufgeklappt bleibt es auf diesem Gerät offen. Duplizieren, Exportieren, Neu berechnen und Löschen stehen im „⋯“ neben dem Titel.
   **Energie für Gruppe …** bzw. **＋ Energie für Auswahl** macht nur diese Lampen heller/dunkler („Bühne −30 %“), **Kanäle**: Lampen im Raumbild
   wählen und in der Leiste „🎚 Kanäle …“ einstellen (z. B. Strobe oder Weiß nur für diese Lampen) – gemerkt wird die Kanalart, so passt es auch
   nach einer neuen Basis oder auf einem anderen Gerät.
@@ -443,23 +480,35 @@ des Browsers – dort lässt es sich auch „Als PDF speichern“. Einrichten �
 
 **Automatische Sicherung (Admin):** ☰ › Projekte › „Automatische Sicherung“ legt täglich (oder alle 12/6/1 Stunden) eine Sicherung im Gerät an – nur, wenn sich etwas geändert hat; die letzten 10 bleiben. Dort auch „jetzt sichern“ und eine ältere Sicherung zurückholen.
 
-**Automatisch speichern:** Ein Projekt mit Namen wird bei Änderungen alle 5 Minuten gespeichert (einstellbar unter ☰ › Projekte, auch „aus“). Ist es das Start-Projekt, startet der Pi nach einem Stromausfall mit diesem Stand.
+**Automatisch speichern:** Standard ist **„bei jeder Änderung“**: wenige Sekunden nach der letzten Änderung (bei Dauer-Änderungen spätestens nach 30 s) wird ein Projekt mit Namen gespeichert. Oben steht dann **„✓ gespeichert“**, während des Speicherns **„⟳ speichert …“** (der Status-Punkt pulsiert blau), bei offenen Änderungen **„● ungespeichert – speichern“**. Jeder automatische Stand bleibt unter ☰ › Projekte › Versionen als Version mit dem Kennzeichen **„Autosave“**; Speichern von Hand (💾 Speichern oder „ungespeichert – speichern“) legt einen eigenen Stand **„von Hand“** an. Beide lassen sich öffnen – so kommt man immer zu seinem letzten eigenen Stand zurück. Es bleiben die letzten 20 Autosave- und die letzten 20 Stände von Hand. Ein Projekt ohne Namen wird nicht automatisch gespeichert; dann erscheint einmal der Hinweis „Namen geben …“. Umstellen (Admin) unter ⚙ Einstellungen › Projekt: „bei jeder Änderung“, „alle N Minuten“ oder „aus“. Ist es das Start-Projekt, startet der Pi nach einem Stromausfall mit dem zuletzt gespeicherten Stand.
+
+## ⚙ Einstellungen
+
+☰ › **⚙ Einstellungen …** bündelt alles, was man selten ändert, in Reitern (auf dem Handy als ganzer Bildschirm). Direkt aufrufen geht auch mit der Adresse, z. B. `…/app/#einstellungen/zugang`.
+
+- **📱 Dieses Gerät** (gilt nur für diesen Browser): Sprache, 📝 Notizen anzeigen, Raumbild-Qualität (automatisch, hoch, sparsam – sparsam schont Akku und ältere Tablets), Ping neben dem Status-Punkt, Bildschirm wach halten (wenn der Browser das kann, meist nur über https), Schriftgröße (normal/groß), Vibration beim Tippen (Android), 🔔 Warnungen als Mitteilung.
+- **📁 Projekt** (ab Techniker): Automatisch speichern, Start-Funktion, „Alles aus“-Ausblendzeit, Weiß/Amber mitmischen und die Notfall-Looks. Die letzten drei gibt es auch unter Einrichten › DMX & Eingänge – es sind dieselben Einstellungen.
+- **📶 Verbindung & Geräte:** QR-Code und Link für Tablets, Kiosk-Link, Liste der verbundenen Geräte (ab Techniker; Rolle, wer, seit wann – die IP-Adresse sieht nur der Admin), Zustand dieser Verbindung und „Neu verbinden“; unter „Profi“ die Zeiten der Verbindungsprüfung.
+- **🔐 Zugang:** wer gerade angemeldet ist (eigenes Passwort ändern, Abmelden) und die Übersicht **„Wer darf was?“** – siehe unten.
+- **🛠 System:** Update, Sicherungen, Protokoll, Neu starten, klassische QLC+-Oberfläche.
 
 ## Rollen, PINs und Gastzugang
+
+**Zugang in den Einstellungen (Admin):** ⚙ Einstellungen › Zugang zeigt oben eine Tabelle **„Wer darf was?“**: Gast (zusehen), Bediener (bedienen), Techniker (zusätzlich einrichten), Admin (alles) – je Rolle, ob eine PIN oder ein Konto mit Passwort eingerichtet ist. Darunter: „**Ohne Anmeldung erlaubt**“ als Schalter (und was man ohne Anmeldung darf), PINs setzen/ändern/löschen, Konten mit Passwort, **Angemeldete Geräte** (Rolle, seit wann, „Abmelden“ beendet die Anmeldung dieses Geräts sofort), der KI-Assistent und das Admin-Protokoll.
 
 - **Gast** (ohne Anmeldung): nur ansehen. Lässt sich abschalten.
 - **Bediener**: bedienen (Kacheln, Ablauf, Master, Blackout).
 - **Techniker**: zusätzlich einrichten, speichern.
 - **Admin**: zusätzlich DMX & Eingänge, Projekte öffnen/ersetzen, Benutzer und PINs.
 
-Für den Alltag gibt es eine **PIN je Rolle** (z. B. für das Tablet am Altar): als Admin ☰ → **Zugang & PINs …**. Dort lässt sich auch
+Für den Alltag gibt es eine **PIN je Rolle** (z. B. für das Tablet am Altar): als Admin **⚙ Einstellungen › Zugang**. Dort lässt sich auch
 der Gastzugang abschalten. Das eigene Passwort ändert man unter ☰ → **Eigenes Passwort ändern …** (bitte gleich nach der ersten Anmeldung).
 
-**Protokoll und Neustart (Admin):** ☰ › „Protokoll & Neustart“ zeigt, wer wann was geändert hat, dazu Anmeldungen und Fehlversuche. Läuft LightDeck Console als Dienst oder im Docker-Container, lässt es sich dort auch neu starten; die Browser verbinden sich danach von selbst wieder.
+**Protokoll und Neustart (Admin):** ⚙ Einstellungen › System › „Protokoll“ zeigt, wer wann was geändert hat, dazu Anmeldungen und Fehlversuche. Läuft LightDeck Console als Dienst oder im Docker-Container, lässt es sich dort auch neu starten; die Browser verbinden sich danach von selbst wieder.
 
-**Ohne Passwort:** ☰ › „Zugang & PINs“ › „Ohne Anmeldung darf man …“: nur zusehen (Standard), bedienen, bedienen und einrichten, oder alles. Bei „alles“ braucht niemand ein Passwort – dann kann aber jeder im WLAN alles ändern; nur in einem geschützten Netz verwenden.
+**Ohne Passwort:** ⚙ Einstellungen › „Zugang“ › „Ohne Anmeldung darf man …“: nur zusehen (Standard), bedienen, bedienen und einrichten, oder alles. Bei „alles“ braucht niemand ein Passwort – dann kann aber jeder im WLAN alles ändern; nur in einem geschützten Netz verwenden.
 
-**Warnungen:** Startet LightDeck neu (z. B. nach einem Update) oder verliert ein Universe mit Lampen seinen Ausgang (USB-DMX-Adapter abgezogen), erscheint oben ein Hinweis und das Handy vibriert. ☰ › „🔔 Warnungen als Mitteilung“ zeigt sie auch als Mitteilung des Systems, solange die App offen ist (nur über https).
+**Warnungen:** Startet LightDeck neu (z. B. nach einem Update) oder verliert ein Universe mit Lampen seinen Ausgang (USB-DMX-Adapter abgezogen), erscheint oben ein Hinweis und das Handy vibriert. ⚙ Einstellungen › Dieses Gerät › „🔔 Warnungen als Mitteilung“ zeigt sie auch als Mitteilung des Systems, solange die App offen ist (nur über https).
 
 ## KI-Assistent (MCP)
 
@@ -468,7 +517,7 @@ was eine Szene zeigt (Farben und Helligkeit je Gruppe), wie ein Lied aufgebaut i
 Regeln von LightDeck (Gruppen statt einzelner Lampen, Vorhandenes wiederverwenden, Lieder = Basis + Änderungen). Mit der Rolle
 **„vorbereiten“** legt sie auf Wunsch auch selbst an (siehe unten).
 
-**Einrichten (Admin):** ☰ › **Zugang & PINs …** › Abschnitt **🤖 KI-Assistent (MCP)**:
+**Einrichten (Admin):** **⚙ Einstellungen › Zugang** › Abschnitt **🤖 KI-Assistent (MCP)**:
 1. **KI-Zugang erlauben** einschalten (Standard: aus – dann gibt es die Schnittstelle gar nicht).
 2. **🔑 Schlüssel erzeugen**. Der Schlüssel wird **nur einmal** angezeigt – gleich kopieren. Später lässt sich nur ein neuer erzeugen.
 3. Den fertigen **Befehl für Claude Code** kopieren und auf dem Rechner, auf dem Claude Code läuft, im Terminal ausführen:
@@ -478,7 +527,7 @@ Regeln von LightDeck (Gruppen statt einzelner Lampen, Vorhandenes wiederverwende
 
 **Sicherheit:** Nur im eigenen Netz verwenden (z. B. zu Hause). Den Schlüssel wie ein Passwort behandeln, nicht weitergeben und
 nicht in Projekte oder Chats kopieren – er wird nie mit dem Projekt gespeichert oder exportiert. **Schlüssel widerrufen** sperrt
-sofort alle verbundenen Programme; Ausschalten macht die Schnittstelle unsichtbar. Jeder Zugriff steht in ☰ › „Protokoll & Neustart“.
+sofort alle verbundenen Programme; Ausschalten macht die Schnittstelle unsichtbar. Jeder Zugriff steht in ⚙ Einstellungen › System › „Protokoll“.
 Zu viele falsche Schlüssel sperren die Adresse für eine Minute. Die Rolle „vorbereiten“ erlaubt der KI das Anlegen (siehe unten), nie aber Zugänge, Netzwerk, Updates, Projekte öffnen oder Lampen patchen.
 
 **Vorbereiten lassen (Rolle „vorbereiten“):** Die KI legt Szenen (Werte je Gruppe), Lieder (Basis + Teile, genau wie in
@@ -487,7 +536,7 @@ sofort – abgesichert so:
 - Vor der **ersten Änderung** einer KI-Sitzung sichert LightDeck das Projekt (☰ › Projekte › Sicherungen, „🤖 vor KI-Änderung“).
 - Alles Angelegte trägt ein **🤖** (in Listen und Auswahlfeldern). Im Szenen- bzw. Lied-Editor **„✓ übernehmen“** entfernt es;
   ändert ein Mensch die Szene, verschwindet es ebenfalls.
-- Bei jeder KI-Änderung erscheint oben ein Hinweis. In ☰ › Zugang & PINs › **Änderungen durch die KI** steht jede Änderung
+- Bei jeder KI-Änderung erscheint oben ein Hinweis. In ⚙ Einstellungen › Zugang › **Änderungen durch die KI** steht jede Änderung
   (neueste zuerst) mit **↺ rückgängig**; **⟲ Sitzung zurücknehmen** lädt das Projekt aus der Sicherung (nach Rückfrage – auch
   spätere Änderungen von Menschen gehen dabei verloren). Rückgängig löscht nie, was ein Mensch übernommen oder geändert hat.
 - **Vorhandenes bleibt geschützt:** Die KI ändert, benennt um, verschiebt oder löscht nur, was eine KI angelegt hat (🤖). Bei deinen
@@ -547,8 +596,12 @@ Live › Übersteuert › „Mischpult der QLC+-Oberfläche (Simple Desk)“ fre
 
 ## Verbindung
 
-Oben links zeigt ein Punkt, ob das Gerät mit LightDeck verbunden ist: **grün** = verbunden, **gelb blinkend** = verbindet gerade,
-**rot** = keine Verbindung. Daneben steht dann z. B. „Verbindung weg – verbinde neu … · Stand vor 40 s“.
+Der **Status-Punkt** oben links: **grün** = alles gut · **gelb** = langsam oder holprig (Antwortzeit hoch, eben ein Aussetzer, oder
+das Gerät selbst stockt) · **rot** = keine Verbindung · **blau pulsierend** = lädt oder speichert. **Antippen** öffnet ein Feld mit
+Antwortzeit (ms), App-Reaktion, „verbunden seit“, letztem Aussetzer mit Grund, Zählern und **⟳ Neu verbinden**. Dort lässt sich je Gerät
+**„Ping neben dem Punkt anzeigen“** einschalten (dann steht z. B. „42 ms“ daneben).
+
+Ohne Verbindung blinkt der Punkt rot, solange LightDeck neu verbindet, und daneben steht z. B. „Verbindung weg – verbinde neu … · Stand vor 40 s“.
 
 - Ohne Verbindung sind Kacheln, Fader und Knöpfe **grau und gesperrt** – angezeigt wird der zuletzt bekannte Stand, das Licht kann inzwischen anders sein.
   Befehle werden **nicht** aufgehoben und später nachgeschickt (ein verspäteter Lichtbefehl wäre gefährlicher als keiner).
@@ -584,7 +637,7 @@ Sie bleibt erreichbar unter `http://<IP-des-Pi>:9999/` (☰ → Klassische QLC+-
 Schritt für Schritt, mit Speicherkarte, Touch-Display und VNC: **[Anleitung Raspberry Pi](RASPBERRY-PI.md)**.
 Zum Vorführen auf einem Server mit Docker/Portainer: **[Anleitung Server](SERVER.md)**.
 
-**Aktualisieren:** ☰ › Update zeigt, ob es eine neue Fassung gibt (roter Punkt am Menü). Auf dem Raspberry Pi und dem Server
+**Aktualisieren:** ⚙ Einstellungen › System › Update zeigt, ob es eine neue Fassung gibt (roter Punkt am Menü). Auf dem Raspberry Pi und dem Server
 reicht ein Tipp auf „Jetzt aktualisieren“, unter Windows gibt es dort den neuen Installer.
 
 Kurzfassung: Raspberry Pi OS (64-bit) installieren, dann am Pi:

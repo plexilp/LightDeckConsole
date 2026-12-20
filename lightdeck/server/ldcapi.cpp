@@ -147,6 +147,7 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     m_autosaveTimer.setInterval(qEnvironmentVariableIsSet("LDC_AUTOSAVE_TICK_MS") ? qEnvironmentVariableIntValue("LDC_AUTOSAVE_TICK_MS") : 60000);
     connect(&m_autosaveTimer, &QTimer::timeout, this, &LdcApi::autosaveTick);
     m_autosaveTimer.start();
+    initChangeAutosave();   // „bei jeder Änderung“ (ldcapi_autosave.cpp)
     // Wartung: Betriebsstunden und Warnungen alle 2 s (LDC_HEALTH_TICK_MS für Tests)
     loadLampHours();
     m_healthTimer.setInterval(qEnvironmentVariableIsSet("LDC_HEALTH_TICK_MS") ? qEnvironmentVariableIntValue("LDC_HEALTH_TICK_MS") : 2000);
@@ -579,7 +580,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
         { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "system.backups.list", Admin }, { "system.backups.get", Admin }, { "system.backups.create", Admin }, { "system.backups.settings", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
-        { "auth.users.add", Admin }, { "auth.users.remove", Admin },
+        { "auth.users.add", Admin }, { "auth.users.remove", Admin }, { "auth.sessions.list", Admin }, { "auth.sessions.revoke", Admin }, { "system.clients", Technician },
         { "mcp.settings.get", Admin }, { "mcp.settings.set", Admin }, { "mcp.key.create", Admin }, { "mcp.key.revoke", Admin }, { "mcp.changes.get", Admin }, { "mcp.changes.undo", Admin }, { "mcp.session.revert", Admin }, { "mcp.marks.accept", Technician }, { "mcp.snapshot.reply", Guest }, { "mcp.preview.get", Guest }, { "mcp.preview.stop", Operator },
         { "subscribe", Guest }, { "unsubscribe", Guest },
         { "function.list", Guest }, { "function.get", Guest }, { "function.usage", Guest }, { "chgroup.list", Guest }, { "chgroup.create", Technician }, { "chgroup.update", Technician }, { "chgroup.delete", Technician },
@@ -604,7 +605,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "show.state", Guest }, { "show.play", Operator }, { "show.pause", Operator }, { "show.stop", Operator }, { "show.seek", Operator }, { "show.loop", Operator }, { "show.marker", Operator }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
         { "io.get", Technician }, { "keypad.get", Technician }, { "keypad.set", Admin }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
-        { "library.definition.store", Admin }, { "library.definition.merge", Admin }, { "library.definition.update", Admin }, { "library.definition.undo", Admin }, { "library.definition.delete", Admin },
+        { "library.definition.store", Admin }, { "library.definition.merge", Admin }, { "library.definition.update", Admin }, { "library.definition.undo", Admin }, { "library.definition.delete", Admin }, { "library.definition.rename", Technician },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician }, { "project.live.set", Operator },
         { "health.get", Guest }, { "health.hours.reset", Technician }, { "health.service.set", Technician },
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
@@ -619,7 +620,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 QStringList LdcApi::methodNames() const
 {
     return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "system.backups.list", "system.backups.get", "system.backups.create", "system.backups.settings", "auth.whoami", "auth.login", "auth.logout",
-                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "mcp.settings.get", "mcp.settings.set", "mcp.key.create", "mcp.key.revoke", "mcp.changes.get", "mcp.changes.undo", "mcp.session.revert", "mcp.marks.accept", "mcp.snapshot.reply", "mcp.preview.get", "mcp.preview.stop", "subscribe", "unsubscribe",
+                        "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "auth.sessions.list", "auth.sessions.revoke", "system.clients", "mcp.settings.get", "mcp.settings.set", "mcp.key.create", "mcp.key.revoke", "mcp.changes.get", "mcp.changes.undo", "mcp.session.revert", "mcp.marks.accept", "mcp.snapshot.reply", "mcp.preview.get", "mcp.preview.stop", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.usage", "chgroup.list", "chgroup.create", "chgroup.update", "chgroup.delete", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
                         "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify", "fixture.replace", "fixture.replace.undo",
@@ -632,7 +633,7 @@ QStringList LdcApi::methodNames() const
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
                         "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "show.state", "show.play", "show.pause", "show.stop", "show.seek", "show.loop", "show.marker", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
                         "io.get", "io.status", "keypad.get", "keypad.set", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
-                        "fixture.list", "library.definition.get", "library.definition.store", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete",
+                        "fixture.list", "library.definition.get", "library.definition.store", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete", "library.definition.rename",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
                         "planner.churchtools.events", "planner.churchtools.agenda",
@@ -656,14 +657,18 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.extra", "show.state", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change", "mcp.snapshot.request", "mcp.snapshot.done", "mcp.preview" } },
+                                                    "universe.values", "project.state", "project.saving", "project.extra", "show.state", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change", "mcp.snapshot.request", "mcp.snapshot.done", "mcp.preview" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
+    if (method == "system.clients" || method.startsWith("auth.sessions."))
+        return dispatchSessions(client, method, params, errCode, errMsg);   // LightDeck Console: ldcapi_sessions.cpp
     if (method == "fixture.replace" || method == "fixture.replace.undo")
         return dispatchReplace(method, params, errCode, errMsg);
     if (method == "library.definition.update" || method == "library.definition.undo" || method == "library.definition.delete")
         return dispatchLibrary(method, params, errCode, errMsg);
+    if (method == "library.definition.rename")
+        return renameDefinition(params, errCode, errMsg);   // LightDeck Console: ldcapi_defrename.cpp
     if (method.startsWith("chgroup."))
         return dispatchChgroups(method, params, errCode, errMsg);
     if (method == "function.usage")
@@ -1685,7 +1690,6 @@ void LdcApi::slotFunctionChanged(quint32 id)
  * Projekte: Ordner, Speichern mit Versionen, Öffnen, Neu, Start-Projekt (Konzept 4.1, Phase 5)
  *********************************************************************/
 
-#define LDC_MAX_VERSIONS 20
 
 QString LdcApi::projectsDir()
 {
@@ -1770,29 +1774,18 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
                 return fail("invalid", "Ungültiger Name (Buchstaben, Zahlen, Leerzeichen, . _ ( ) -; höchstens 60 Zeichen)");
             path = pathFor(name);
         }
-        // vorherigen Stand als Version aufheben (höchstens LDC_MAX_VERSIONS je Projekt);
-        // beim Autospeichern nur, wenn die letzte Version älter als eine Stunde ist
-        bool keepVersion = true;
-        if (params.value("autosave").toBool())
-        {
-            const QFileInfoList last = QDir(dir.absoluteFilePath(".versions/" + name))
-                    .entryInfoList(QStringList{ "*.qxw" }, QDir::Files, QDir::Time);
-            keepVersion = last.isEmpty() || last.first().lastModified().secsTo(QDateTime::currentDateTime()) > 3600;
-        }
-        if (keepVersion && QFile::exists(path) && QFileInfo(path).absolutePath() == dir.absolutePath())
-        {
-            QDir vdir(dir.absoluteFilePath(".versions/" + name));
-            vdir.mkpath(".");
-            const QString stamp = QFileInfo(path).lastModified().toUTC().toString("yyyyMMdd-HHmmss");
-            QFile::copy(path, vdir.absoluteFilePath(stamp + ".qxw"));
-            const QFileInfoList old = vdir.entryInfoList(QStringList{ "*.qxw" }, QDir::Files, QDir::Name | QDir::Reversed);
-            for (int i = LDC_MAX_VERSIONS; i < old.size(); i++)
-                QFile::remove(old.at(i).absoluteFilePath());
-        }
+        // vorherigen Stand als Version aufheben, gekennzeichnet „Autosave“ oder „von Hand“ (ldcapi_autosave.cpp)
+        const QString kind = params.value("autosave").toBool() ? QStringLiteral("auto") : QStringLiteral("manual");
+        if (QFile::exists(path) && QFileInfo(path).absolutePath() == dir.absolutePath())
+            keepProjectVersion(dir.absolutePath(), name, path, kind);
+        // Anzeige „⟳ speichert …“ auf allen Geräten (das Speichern selbst läuft im Hauptthread)
+        broadcast("project", "project.saving", QJsonObject{ { "name", name }, { "kind", kind } });
         bool ok = false;
         emit requestProjectSave(path, ok);
         if (!ok)
             return fail("failed", "Speichern fehlgeschlagen");
+        m_lastSaved = QDateTime::currentDateTime();
+        m_lastSaveKind = kind;
         // Start-Projekt mit aktualisieren, wenn es dieses Projekt ist
         if (name == autostartName)
         {
@@ -1806,16 +1799,13 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
         const QString name = params.value("name").toString();
         if (!nameOk(name))
             return fail("invalid", "Ungültiger Name");
-        QJsonArray versions;
-        for (const QFileInfo &fi : QDir(dir.absoluteFilePath(".versions/" + name)).entryInfoList(QStringList{ "*.qxw" }, QDir::Files, QDir::Name | QDir::Reversed))
-            versions.append(QJsonObject{ { "version", fi.completeBaseName() }, { "size", qint64(fi.size()) } });
-        return versions;
+        return projectVersions(dir.absolutePath(), name);
     }
     if (method == "project.open")
     {
         const QString name = params.value("name").toString();
         const QString version = params.value("version").toString();
-        static const QRegularExpression verRx("^\\d{8}-\\d{6}$");
+        static const QRegularExpression verRx("^\\d{8}-\\d{6}(-auto)?$");   // „-auto“: Autosave-Version
         if (!nameOk(name) || (!version.isEmpty() && !verRx.match(version).hasMatch()))
             return fail("invalid", "Ungültiger Name oder Version");
         const QString path = version.isEmpty() ? pathFor(name) : dir.absoluteFilePath(".versions/" + name + "/" + version + ".qxw");
@@ -1841,13 +1831,33 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
     }
     if (method == "project.autosave.set")
     {
-        const qint64 minutes = params.value("minutes").toInteger(-1);
-        if (minutes < 0 || minutes > 120)
-            return fail("invalid", "\"minutes\" 0 (aus) bis 120");
-        m_autosaveMinutes = int(minutes);
+        // mode: "off" | "change" (einige Sekunden nach der letzten Änderung) | "minutes" (alle N Minuten);
+        // nur "minutes" (alte Form): 0 = aus, sonst alle N Minuten
+        const QString mode = params.value("mode").toString();
+        if (params.contains("mode") && mode != "off" && mode != "change" && mode != "minutes")
+            return fail("invalid", "\"mode\": off, change oder minutes");
+        if (params.contains("minutes"))
+        {
+            const qint64 minutes = params.value("minutes").toInteger(-1);
+            if (minutes < 0 || minutes > 120 || (minutes == 0 && mode == "minutes"))
+                return fail("invalid", "\"minutes\" 0 (aus) bis 120");
+            if (minutes > 0)
+                m_autosaveMinutes = int(minutes);
+            if (!params.contains("mode"))
+                m_autosaveMode = minutes == 0 ? QStringLiteral("off") : QStringLiteral("minutes");
+        }
+        else if (!params.contains("mode"))
+            return fail("invalid", "\"mode\" oder \"minutes\" angeben");
+        if (params.contains("mode"))
+            m_autosaveMode = mode;
         QSettings().setValue("LightDeckConsole/autosaveMinutes", m_autosaveMinutes);
+        QSettings().setValue("LightDeckConsole/autosaveMode", m_autosaveMode);
+        m_autosaveQuiet.stop();
+        m_autosaveMax.stop();
+        if (m_autosaveMode == "change" && m_doc->isModified())
+            autosaveChanged();
         broadcast("project", "project.state", projectInfo());
-        return QJsonObject{ { "autosaveMinutes", m_autosaveMinutes } };
+        return QJsonObject{ { "autosaveMode", m_autosaveMode }, { "autosaveMinutes", m_autosaveMode == "off" ? 0 : m_autosaveMinutes } };
     }
     if (method == "project.startup.set")
     {
@@ -3454,7 +3464,12 @@ QJsonObject LdcApi::projectInfo() const
                         { "workspacePath", m_doc->workspacePath() },
                         { "functions", m_doc->functions().count() }, { "fixtures", m_doc->fixtures().count() },
                         { "universes", qint64(m_doc->inputOutputMap()->universesCount()) },
-                        { "autosaveMinutes", m_autosaveMinutes },
+                        { "autosaveMinutes", m_autosaveMode == "off" ? 0 : m_autosaveMinutes },
+                        // LightDeck Console R2: Autospeichern bei jeder Änderung, letztes Speichern, Projekt mit Namen?
+                        { "autosaveMode", m_autosaveMode },
+                        { "lastSaved", m_lastSaved.isValid() ? QJsonValue(m_lastSaved.toUTC().toString(Qt::ISODate)) : QJsonValue() },
+                        { "lastSaveKind", m_lastSaveKind.isEmpty() ? QJsonValue() : QJsonValue(m_lastSaveKind) },
+                        { "named", QFileInfo(const_cast<LdcApi *>(this)->currentProjectPath()).absolutePath() == QDir(projectsDir()).absolutePath() },
                         // Funktion, die beim Laden des Projekts startet (QLC+ „Autostart“), null = keine
                         { "startupFunction", m_doc->startupFunction() == Function::invalidId() ? QJsonValue() : QJsonValue(qint64(m_doc->startupFunction())) },
                         { "lastAutosave", m_lastAutosave.isValid() ? QJsonValue(m_lastAutosave.toUTC().toString(Qt::ISODate)) : QJsonValue() },
@@ -3512,8 +3527,10 @@ void LdcApi::slotGrandMasterChanged(uchar)
     sendInputFeedback();
 }
 
-void LdcApi::slotDocModified(bool)
+void LdcApi::slotDocModified(bool state)
 {
+    if (state)
+        autosaveChanged();   // Autospeichern „bei jeder Änderung“ (ldcapi_autosave.cpp)
     broadcast("project", "project.state", projectInfo());
 }
 
@@ -3621,7 +3638,7 @@ bool LdcApi::logged(const QString &method) const
     // nur Änderungen und Anmeldungen; Lesen, Abos und Status nicht
     static const QStringList readOnly = { ".get", ".list", ".values", ".info", ".whoami", ".capabilities", ".network", ".time",
                                           ".search", ".modes", ".algorithms", ".export", "files.list", "versions.list",
-                                          "system.log", "subscribe", "unsubscribe" };
+                                          "system.log", "system.clients", "subscribe", "unsubscribe" };
     if (method == "subscribe" || method == "unsubscribe" || method == "auth.logout")
         return false;
     for (const QString &r : readOnly)
@@ -3687,21 +3704,11 @@ void LdcApi::autosaveTick()
         return;
     }
     // ein Takt = eine Minute (LDC_AUTOSAVE_TICK_MS verkürzt ihn für Tests)
-    if (m_autosaveMinutes <= 0 || ++m_dirtyTicks < m_autosaveMinutes)
+    if (m_autosaveMode != "minutes" || m_autosaveMinutes <= 0 || ++m_dirtyTicks < m_autosaveMinutes)
         return;
     // nur benannte Projekte im Projektordner (ohne Namen weiß niemand, wohin)
-    Client internal;
-    internal.role = Admin;
-    internal.user = QStringLiteral("Autospeichern");
-    QString errCode, errMsg;
-    dispatchProject(internal, "project.save", QJsonObject{ { "autosave", true } }, errCode, errMsg);
-    if (errCode.isEmpty())
-    {
-        m_lastAutosave = QDateTime::currentDateTime();
+    if (autosaveNow())
         m_dirtyTicks = 0;
-        m_log.add(internal.user, QString(), QString(), QStringLiteral("project.autosave"), QString());
-        broadcast("project", "project.state", projectInfo());
-    }
 }
 
 /*

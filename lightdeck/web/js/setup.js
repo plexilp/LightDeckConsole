@@ -18,6 +18,7 @@ import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
 import { mountService } from './service.js';
 import { mountSongs } from './songs.js';
+import { openDrawer, closeDrawer, drawerOpen } from './drawer.js';
 import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
@@ -25,6 +26,7 @@ import { mountVoiceFx } from './voicefx.js';
 import { t, tn, tServer } from './i18n.js';
 import { mountChgroups } from './chgroups.js';
 import { setColorMix } from './colormix.js';
+import { jumpChip } from './jumpchip.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -60,7 +62,8 @@ export function mountSetup(ctx) {
   let fixtures = [];      // aus fixture.list (QLC+-IDs, 1-basierte Adressen, rev)
   let universes = 1;
   const SUB_PREF = 'ldc.setup.sub';   // zuletzt gewählter Unterbereich je Browser (nach dem Neuladen wieder dort)
-  let sub = document.querySelector(`#setupNav button[data-sub="${CSS.escape(localStorage.getItem(SUB_PREF) || '')}"]`) ? localStorage.getItem(SUB_PREF) : 'patch';
+  // ohne gemerkten Unterbereich: die Einrichten-Startseite (Kacheln, Suche – orient.js, Redesign R3)
+  let sub = document.querySelector(`#setupNav button[data-sub="${CSS.escape(localStorage.getItem(SUB_PREF) || '')}"]`) ? localStorage.getItem(SUB_PREF) : 'home';
   const scenes = mountScenes(ctx);
   const matrix = mountMatrix(ctx);
   const efx = mountEfx(ctx), coll = mountCollections(ctx), pal = mountPalettes(ctx), sched = mountSchedules(ctx);
@@ -72,6 +75,21 @@ export function mountSetup(ctx) {
   const chasers = mountChasers(ctx, 'Chaser', $('#setupChaser'));
   const seqs = mountChasers(ctx, 'Sequence', $('#setupSeq'));
   const service = mountService(ctx);
+  /**
+   * Szenen-Editor als Schublade über der aktuellen Seite (Redesign R4: „Im Szenen-Editor öffnen“ im Lied). Derselbe Editor wie
+   * Einrichten › Szenen (das Element #setupScenes wandert in die Schublade und zurück); „Fertig“ → onDone.
+   * @param {number} id  Szene
+   * @param {{title?: string, hint?: string, onDone?: () => void}} [o]
+   */
+  ctx.openSceneDrawer = (id, o = {}) => {
+    const el = $('#setupScenes');
+    scenes.select(id);
+    el.hidden = false;
+    openDrawer({ el, title: o.title || t('Szenen-Editor'), hint: o.hint, ac: 'scene',
+      beforeClose: () => scenes.flush(),
+      onClose: (how) => { el.hidden = sub !== 'scenes'; window.dispatchEvent(new Event('ldc:where')); if (how === 'done' || how === 'away') o.onDone?.(how); } });
+    scenes.show();
+  };
   const songs = mountSongs(ctx, (type, id) => openEditor(type, id));
   const media = mountMedia(ctx);
   // eine Funktion im passenden Editor öffnen (aus „Alle Funktionen“ und aus dem Kontextmenü im Bereich „Bedienen“)
@@ -493,9 +511,11 @@ export function mountSetup(ctx) {
 
   // ---------------------------------------------------------------- Unterbereiche
   function showSub(name) {
+    if (drawerOpen()) closeDrawer('away');   /* Schublade (Szenen-Editor über dem Lied) beim Wechsel der Unterseite schließen */
     if (name !== sub) window.ldcNav?.({ area: 'setup', sub: name });   // Zurück-Taste: vorheriger Unterbereich
     sub = name; localStorage.setItem(SUB_PREF, name);
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
+    $('#areaSetup').dataset.ac = document.querySelector(`#setupNav button[data-sub="${CSS.escape(name)}"]`)?.dataset.ac || 'sys';   /* Bereichsfarbe der Unterseite */
     { /* gewählten Eintrag in der Navigation sichtbar halten (nur die Navigation scrollt, nicht die Seite) */
       const nav = $('#setupNav'), on = nav.querySelector('button.on');
       if (on && nav.scrollHeight > nav.clientHeight) {
@@ -503,6 +523,7 @@ export function mountSetup(ctx) {
         if (top < nav.scrollTop) nav.scrollTop = top - 8; else if (bottom > nav.scrollTop + nav.clientHeight) nav.scrollTop = bottom - nav.clientHeight + 8;
       } }
     $('#setupNavSel').value = name;
+    $('#setupHome').hidden = name !== 'home';
     $('#setupPatch').hidden = name !== 'patch'; $('#setupScenes').hidden = name !== 'scenes'; $('#setupGroups').hidden = name !== 'groups';
     $('#setupIo').hidden = name !== 'io'; $('#setupMatrix').hidden = name !== 'matrix';
     $('#setupEfx').hidden = name !== 'efx'; $('#setupColl').hidden = name !== 'coll';
@@ -528,8 +549,28 @@ export function mountSetup(ctx) {
     else if (name === 'present') service.showPresent();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
-    else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); emergency.show(); } else load();
+    else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); emergency.show(); }
+    else if (name !== 'home') load();   /* Startseite zeichnet orient.js (Ereignis ldc:place) */
+    window.dispatchEvent(new Event('ldc:place'));
   }
+  // ---------------------------------------------------------------- Orientierung (Redesign R3, orient.js): wo bin ich, Absprünge
+  const navLabel = (n) => document.querySelector(`#setupNav button[data-sub="${CSS.escape(n)}"]`)?.textContent.replace(/^⌂\s*/, '').trim() || n;
+  const FN_SUBS = { scenes: '#scList', matrix: '#mxList', efx: null, coll: null, chaser: null, seq: null, show: null, script: null };
+  /** gewählter Eintrag im Unterbereich als Brotkrumen [{label, go}] */
+  function where(n = sub) {
+    if (n === 'songs') return songs.where();
+    if (n === 'scenes') return scenes.where();
+    const panel = document.querySelector('#areaSetup > .sub:not([hidden])');
+    if (!panel) return [];
+    if (n === 'groups') return group ? [{ label: group.name, go: { group: group.id } }] : [];
+    if (n === 'types') { const b = panel.querySelector('[data-pick].on'); return b ? [{ label: b.textContent.trim().split('\n')[0].trim().slice(0, 60), go: { sub: 'types' } }] : []; }
+    if (!(n in FN_SUBS)) return [];
+    const sel = panel.querySelector(':scope > .row [data-sel], [data-sel]');
+    const id = sel?.tagName === 'SELECT' ? Number(sel.value) : Number(panel.querySelector('button.on[data-id]')?.dataset.id);
+    const f = Number.isInteger(id) && id >= 0 ? (st.fnList || []).find((x) => x.id === id) : null;
+    return f ? [{ label: f.name, go: { fn: f.id, raw: true } }] : [];
+  }
+  let wantGroup = null;
   /* breite Bildschirme: die Navigation links scrollt für sich – so hoch wie der sichtbare Einrichten-Bereich */
   const areaEl = $('#areaSetup');
   const fitNav = () => { if (areaEl.clientHeight) areaEl.style.setProperty('--setupH', areaEl.clientHeight + 'px'); };
@@ -537,7 +578,7 @@ export function mountSetup(ctx) {
   addEventListener('resize', fitNav);
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
   // Handy: dieselbe Navigation als Auswahlfeld (Gruppen als optgroup)
-  $('#setupNavSel').innerHTML = [...document.querySelectorAll('#setupNav .navgrp')].map((g) => `<optgroup label="${esc(g.querySelector('small').textContent)}">${
+  $('#setupNavSel').innerHTML = `<option value="home">${esc(document.querySelector('#setupNav button[data-sub="home"]').textContent)}</option>` + [...document.querySelectorAll('#setupNav .navgrp')].map((g) => `<optgroup label="${esc(g.querySelector('small').textContent)}">${
     [...g.querySelectorAll('button[data-sub]')].map((b) => `<option value="${b.dataset.sub}">${esc(b.textContent)}</option>`).join('')}</optgroup>`).join('');
   $('#setupNavSel').addEventListener('change', (e) => showSub(e.target.value));
 
@@ -549,6 +590,7 @@ export function mountSetup(ctx) {
       const [g, fx] = await Promise.all([api.call('group.list'), api.call('fixture.list')]);
       groups = g; fixtures = fx;
       chgroups.load();
+      if (wantGroup !== null) { group = groups.find((x) => x.id === wantGroup) || group; wantGroup = null; }
       if (group) group = groups.find((x) => x.id === group.id) || null;
       $('#grList').innerHTML = groups.map((x) => `<li><button data-gid="${x.id}" class="${group?.id === x.id ? 'on' : ''}">${esc(x.name)} <small class="muted">${x.fixtures.length}</small></button></li>`).join('')
         || `<li class="muted small">${t('Noch keine Gruppen.')}</li>`;
@@ -561,6 +603,14 @@ export function mountSetup(ctx) {
   // Anordnung (Raster) der Gruppe – gemeinsames Modul, auch im Editor für RGB-Muster
   const gridBox = document.createElement('div');
   const grid = mountGroupGrid(ctx, gridBox, { preview: true, onChange: (g) => { group = g; } });
+  /** Szenen mit Lampen dieser Gruppe als Absprung-Chips (Redesign R3) */
+  function groupScenes(g) {
+    const keys = new Set(g.fixtures.map((id) => 'fx' + id));
+    const list = (st.show?.functions || []).filter((f) => f.type === 'scene' && Number.isInteger(f.qlcFid) && Object.keys(f.values || {}).some((k) => keys.has(k)))
+      .map((f) => (st.fnList || []).find((x) => x.id === f.qlcFid)).filter((f) => f && f.type === 'Scene');
+    if (!list.length) return '';
+    return `<div class="jchips usedby" id="grUsedBy"><span class="muted small">${t('Szenen mit Lampen dieser Gruppe:')}</span>${list.slice(0, 12).map((f) => jumpChip({ fn: f.id }, f.name, 'Scene')).join('')}${list.length > 12 ? `<span class="muted small">+${list.length - 12}</span>` : ''}</div>`;
+  }
   function renderGroup() {
     const el = $('#grEdit');
     // nur neu zeichnen, wenn sich Gruppe, Name oder Mitglieder geändert haben (sonst gehen schnelle Klicks verloren)
@@ -572,7 +622,7 @@ export function mountSetup(ctx) {
     el.innerHTML = `<div class="row"><input id="grName" value="${esc(group.name)}" aria-label="${t('Name der Gruppe')}" maxlength="60"><button id="grDel" class="danger">${t('Löschen')}</button></div>
       <p class="muted small">${t('Lampen der Gruppe (antippen zum Hinzufügen/Entfernen):')}</p>
       <div class="grfx">${fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${group.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></label>`).join('')}</div>
-`;
+      ${groupScenes(group)}`;
     el.appendChild(gridBox);   // einmal angelegt, bleibt beim Neuzeichnen erhalten
     grid.set(group, fixtures);
   }
@@ -581,6 +631,7 @@ export function mountSetup(ctx) {
     group = groups.find((x) => x.id === Number(b.dataset.gid)) || null;
     document.querySelectorAll('#grList button').forEach((x) => x.classList.toggle('on', x === b));
     renderGroup();
+    window.dispatchEvent(new Event('ldc:where'));
   });
   $('#grNew').onclick = async () => {
     if (!fixtures.length) fixtures = await api.call('fixture.list').catch(() => []); // Liste evtl. noch nicht geladen
@@ -716,13 +767,18 @@ export function mountSetup(ctx) {
       const eng = await api.call('engine.get');
       $('#gmChannel').value = eng.grandMasterChannelMode; $('#gmValue').value = eng.grandMasterValueMode;
       $('#gmChannel').disabled = $('#gmValue').disabled = !api.can('technician');
-      const af = await api.call('project.extra.get', { key: 'allOffFadeMs' }).catch(() => null);
-      $('#allOffFade').value = String(typeof af?.value === 'number' ? af.value : 1500);
-      $('#allOffFade').disabled = !api.can('technician');
-      const cm = await api.call('project.extra.get', { key: 'colorMix' }).catch(() => null);
-      $('#colorMixAuto').checked = cm?.value?.auto !== false;
-      $('#colorMixAuto').disabled = !api.can('technician');
+      await loadProjectOpts(false);
     } catch (e) { if (e.code !== 'closed') banner(t('DMX & Eingänge: {error}', { error: e.message }), 'bad'); }
+  }
+  /** Projekt-Einstellungen (Block #projOpts): „Alles aus“-Ausblendzeit, Weiß/Amber mischen, Notfall-Looks – hier und in ⚙ Einstellungen › Projekt */
+  async function loadProjectOpts(withEmergency = true) {
+    const af = await api.call('project.extra.get', { key: 'allOffFadeMs' }).catch(() => null);
+    $('#allOffFade').value = String(typeof af?.value === 'number' ? af.value : 1500);
+    $('#allOffFade').disabled = !api.can('technician');
+    const cm = await api.call('project.extra.get', { key: 'colorMix' }).catch(() => null);
+    $('#colorMixAuto').checked = cm?.value?.auto !== false;
+    $('#colorMixAuto').disabled = !api.can('technician');
+    if (withEmergency) emergency.show();
   }
   $('#ioRows').addEventListener('change', async (e) => {
     const tr = e.target.closest('tr[data-u]'); if (!tr) return;
@@ -760,10 +816,27 @@ export function mountSetup(ctx) {
     get sub() { return sub; },
     /** Unterbereich wählen (z. B. aus „Erste Schritte“) */
     showSub,
+    loadProjectOpts,
     /** Funktion (QLC+-Typ und -ID) im passenden Editor öffnen */
     openEditor,
     /** Bereich verlassen: Kanaltest und Paletten-Vorschau freigeben */
-    hide() { dmx.hide(); pal.hide(); },
+    hide() { dmx.hide(); pal.hide(); if (drawerOpen()) closeDrawer('away'); },
     refresh() { if (!$('#areaSetup').hidden) showSub(sub); },
+    /** Orientierung (orient.js): Name eines Unterbereichs, gewählter Eintrag als Brotkrumen */
+    navLabel,
+    where,
+    /** Lied (und Teil) öffnen */
+    openSong(id, part) { songs.openAt(id, part); showSub('songs'); },
+    /** Gruppe öffnen */
+    openGroup(id) { wantGroup = id; group = groups.find((x) => x.id === id) || group; showSub('groups'); },
+    /** Gerät in der Geräte-Tabelle zeigen (kurz hervorgehoben) */
+    async openFixture(id) {
+      showSub('patch');
+      for (let i = 0; i < 40; i++) {
+        const tr = document.querySelector(`#fxRows tr[data-id="${id}"]`);
+        if (tr) { tr.scrollIntoView({ block: 'center' }); tr.classList.add('jflash'); setTimeout(() => tr.classList.remove('jflash'), 2000); return; }
+        await new Promise((r) => setTimeout(r, 100));
+      }
+    },
   };
 }
