@@ -6048,7 +6048,7 @@ await step('Verbindung weg: Anzeige „Verbindung weg – Stand vor …“, Bedi
 await step('Verbindung hängt (Server antwortet nicht mehr): Befehl endet mit Zeitüberschreitung, tote Verbindung wird erkannt und neu aufgebaut', async () => {
   const e0 = errors.length;
   try {
-    const before = await page.evaluate(() => window.ldc.api.stats.drops);
+    const before = await page.evaluate(() => window.ldc.api.stats.drops), r0 = await page.evaluate(() => window.ldc.dbg().resyncs);
     const r = await page.evaluate(async () => {
       const api = window.ldc.api; api.ws.send = () => {};   // alles, was gesendet wird, verschwindet (halb offene Leitung)
       const t0 = performance.now(); let code = '';
@@ -6060,11 +6060,14 @@ await step('Verbindung hängt (Server antwortet nicht mehr): Befehl endet mit Ze
     // Prüfung bekommt keine Antwort → Verbindung aufgegeben und neu aufgebaut (kommt gar nichts mehr: erst nach 12 s Stille, der Server
     // könnte auch nur beschäftigt sein)
     await page.waitForFunction((b) => window.ldc.api.stats.drops > b && window.ldc.api.connected, { timeout: T(30000), polling: 250 }, before);
+    await page.waitForFunction((r) => window.ldc.dbg().resyncs > r && !window.ldc.dbg().loading, { timeout: T(15000), polling: 250 }, r0);   // fertig neu geladen
     assert.ok(Array.isArray(await page.evaluate(() => window.ldc.api.call('function.list'))));
   } finally { dropNetErrors(e0); }
 });
 
 await step('Server kurz beschäftigt (9 s gar keine Nachricht, danach alles auf einmal – Pi speichert/rechnet): Verbindung bleibt, nichts wird neu geladen', async () => {
+  await page.waitForFunction(() => window.ldc.api.connected && !window.ldc.dbg().loading, { timeout: T(15000) });
+  await sleep(1000);
   const r = await page.evaluate(async () => {
     const api = window.ldc.api, ws = api.ws, orig = ws.onmessage, held = [];
     const d0 = api.stats.drops, r0 = window.ldc.dbg().resyncs;

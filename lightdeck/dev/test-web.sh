@@ -1,6 +1,8 @@
 #!/bin/sh
 # Browser-Test der Weboberfläche gegen den lokalen Build: frisches Test-Home (mit einer Gerätedatei in der Benutzerbibliothek),
 # starten, warten, testen, beenden. Aufruf: sh lightdeck/dev/test-web.sh [bild.png]
+# Langsamen Rechner (CI, alter Pi/Tablet) nachstellen – dort zeigen sich Wettläufe:
+#   LDC_SLOW=3 LDC_CPU_THROTTLE=4 taskset -c 0 sh lightdeck/dev/test-web.sh   (dazu evtl. Last auf Kern 0: taskset -c 0 sh -c 'while :; do :; done' &)
 cd "$(dirname "$0")/../.."
 REPO=$PWD
 sh lightdeck/dev/stop.sh >/dev/null
