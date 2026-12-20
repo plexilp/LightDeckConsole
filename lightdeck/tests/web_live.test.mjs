@@ -133,14 +133,24 @@ const tapNow = async (sel) => {
 };
 /** Knopf in einem „⋯ Mehr“- oder 🧰-Werkzeug-Menü (Redesign R1): Menü mit echtem Klick öffnen (falls zu), dann den Eintrag anklicken */
 const menuClick = async (sel, p = page) => {
-  const btn = await p.evaluate((x) => {
-    const e = document.querySelector(x); if (!e) return null;
-    const w = e.closest('.ovf'); if (!w || e.offsetParent !== null) return '';   /* sichtbar (Menü offen, Kiosk): direkt */
-    const b = w.querySelector('.ovfbtn'); if (!b.id) b.id = 'ovfb' + Math.random().toString(36).slice(2, 8); return '#' + b.id;
-  }, sel);
-  if (btn === null) throw new Error('nicht gefunden: ' + sel);
-  if (btn) { await p.click(btn); await p.waitForFunction((x) => document.querySelector(x)?.offsetParent !== null, { timeout: T(3000) }, sel); }
-  await p.click(sel);
+  /* Editoren zeichnen sich bei Ereignissen neu (gedrosselte CPU: gern genau zwischen Öffnen und Antippen) – dann noch einmal */
+  for (let i = 1; ; i++) {
+    try {
+      const btn = await p.evaluate((x) => {
+        const e = document.querySelector(x); if (!e) return null;
+        const w = e.closest('.ovf'); if (!w || e.offsetParent !== null) return '';   /* sichtbar (Menü offen, Kiosk): direkt */
+        const b = w.querySelector('.ovfbtn'); if (!b.id) b.id = 'ovfb' + Math.random().toString(36).slice(2, 8); return '#' + b.id;
+      }, sel);
+      if (btn === null) throw new Error('nicht gefunden: ' + sel);
+      if (btn) { await p.click(btn); await p.waitForFunction((x) => document.querySelector(x)?.offsetParent !== null, { timeout: T(3000) }, sel); }
+      await p.click(sel);
+      return;
+    } catch (e) {
+      if (i >= 4 || !/nicht gefunden|No element found|detached|not clickable|Node is|Waiting failed|exceeded/i.test(e.message)) throw e;
+      await p.evaluate(() => document.querySelectorAll('.ovf.open').forEach((w) => w.classList.remove('open'))).catch(() => {});
+      await sleep(400);
+    }
+  }
 };
 /** Einrichten › Gerätetypen: suchen und einen Typ öffnen – die Liste zeichnet nach dem Suchen (und nach dem Laden der Benutzung) neu,
  *  ein Klick kann ins Leere gehen; wiederholen, bis die Kopfzeile genau diesen Typ zeigt (gedrosselte CPU) */
