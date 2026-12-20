@@ -164,6 +164,22 @@ Wie ook het geluid doet, heeft per lied en per stap iets nodig om na te lezen �
 
 ## Instellen (vanaf technicus)
 
+### Oriëntatie: overzicht, kruimelpad, sprongen, zoeken
+
+- **⌂ Overzicht:** de eerste keer (en via „⌂ Overzicht” bovenaan de navigatie of het keuzeveld) opent Instellen een startpagina met
+  gekleurde tegels, gegroepeerd per opbouw · licht · dienst · overzicht. Elke tegel toont het aantal en hints, bijv. „Liederen 27 · 11 zonder
+  licht ⚠” of „Apparaten 13 · 2 zonder plek in de ruimte”. Het zoekveld **„Wat wil je instellen?”** filtert de tegels en vindt ook scènes,
+  liederen, draaiboeken, groepen en apparaten – tikken opent ze.
+- **Kruimelpad** (alleen in Instellen en Ruimte): „Instellen › Liederen › Grote God › Refrein” – elk deel is aan te tikken, **←** gaat
+  een stap terug (zoals de terugknop van telefoon of browser).
+- **Spring-chips** „Scène „Warm” ↗”: overal waar iets naar iets anders verwijst (lied → basis, deelscène, effecten, lied-draaiboek;
+  stap → scène/lied/show; lay-outelement → functie; scène → „Gebruikt door”; groep → scènes met haar lampen). Tikken opent de passende
+  editor met precies dit item.
+- **Terug-chip:** na een sprong staat bovenaan „← terug naar „Grote God › Refrein”” – hij brengt je precies terug, ook over meerdere
+  sprongen. Ga je zelf naar een ander gedeelte, dan verdwijnt hij.
+- **Zoeken en springen (Ctrl+K** of 🧰 › 🔍 Zoeken): scènes, liederen, draaiboeken, shows, groepen, apparaten, instellingstabbladen en
+  helponderwerpen vinden; ↑ ↓ kiezen, Enter springt erheen, Esc sluit.
+
 ### Apparaten, DMX-plan
 
 - **＋ Apparaat toevoegen:** zoek in de bibliotheek, kies modus, aantal en adres. Niet in de bibliotheek? “Eigen apparaat aanmaken” met de

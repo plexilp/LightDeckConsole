@@ -26,6 +26,7 @@ import { t, tn } from './i18n.js';
 import { cleanLineup, cleanText, SONG_NOTES_MAX, PART_NOTES_MAX, LINEUP_MAX } from './core/notecore.js';
 import { exportSongs, mountSongImport } from './songtransfer.js';
 import { isAiSong, onAiIndex, acceptButton, acceptAi } from './aiindex.js';
+import { jumpChip } from './jumpchip.js';
 
 /** Arten von Teilen (Schlüssel bleibt gleich, Anzeige übersetzt) mit Standardfarbe der Kachel */
 export const KINDS = {
@@ -214,7 +215,7 @@ export function mountSongs(ctx, openEditor) {
             <div class="row"><select data-base aria-label="${t('Basis-Szene')}">${fnOptions(scenes, { selected: s.base, empty: t('– Szene wählen –') })}</select></div>
             <div class="row"><button type="button" data-capture title="${t('Das Licht, wie es gerade ist, als neue Szene speichern und als Basis nehmen')}">📷 ${t('aktuelles Licht übernehmen')}</button>
               <button type="button" data-newscene title="${t('Neue leere Szene anlegen und im Szenen-Editor öffnen')}">＋ ${t('neue Szene')}</button>
-              <button type="button" data-editbase ${exists(s.base, 'Scene') ? '' : 'disabled'} title="${t('Basis im Szenen-Editor öffnen')}">✎ ${t('Basis bearbeiten')}</button>
+              <span class="jchips" data-basechip></span>
               <button type="button" data-recalc title="${t('Teil-Szenen aus der aktuellen Basis neu berechnen')}">⟳ ${t('neu berechnen')}</button></div>
           </section>
           <section class="sgsec"><h4>2. ${t('Teile')}</h4>
@@ -224,7 +225,7 @@ export function mountSongs(ctx, openEditor) {
         </div>
         <div class="sgcol">
           <section class="sgsec sgpart" data-part></section>
-          <section class="sgsec"><h4>3. ${t('Reihenfolge')}</h4>
+          <section class="sgsec"><h4>3. ${t('Reihenfolge')}</h4><div class="jchips" data-chaserchip></div>
             <p class="muted small">${t('Teile unten antippen, um sie anzuhängen. Wiederholungen sind erlaubt. Ziehen (PC) oder antippen und ◀ ▶ verschiebt.')}</p>
             <ol class="sgorder" data-order></ol>
             <div class="row sgordtools"><button type="button" data-omv="-1" aria-label="${t('nach vorne')}">◀</button><button type="button" data-omv="1" aria-label="${t('nach hinten')}">▶</button>
@@ -317,7 +318,31 @@ export function mountSongs(ctx, openEditor) {
     setHtml(q('oadd'), s.parts.map((p) => `<button type="button" data-oadd="${esc(p.id)}" style="--c:${esc(p.color || '#888')}" translate="no">＋ ${esc(p.name)}</button>`).join(''));
     for (const k of ['omv', 'orm']) box.querySelectorAll(`[data-${k}]`).forEach((b) => { b.disabled = selOrder < 0; });
     q('ocount').textContent = tn(s.order.length, '1 Schritt', '{n} Schritte');
+    renderChips();
     renderPart();
+  }
+  /** Absprung-Chips (Redesign R3): Basis-Szene und Lied-Ablauf */
+  function renderChips() {
+    const s = cur; if (!s) return;
+    const fnOf = (id) => fns.find((f) => f.id === id);
+    const base = exists(s.base, 'Scene') ? fnOf(s.base) : null;
+    setHtml(q('basechip'), base ? jumpChip({ fn: base.id, raw: true }, base.name, 'Scene', { attrs: 'data-editbase' }) : '');
+    const ch = Number.isInteger(s.chaser) ? fnOf(s.chaser) : null;
+    setHtml(q('chaserchip'), ch ? jumpChip({ fn: ch.id, raw: true }, ch.name, ch.type) : '');
+  }
+  /** Brotkrumen (Redesign R3, orient.js): Lied › Teil */
+  function where() {
+    if (!cur) return [];
+    const p = curPart();
+    return [{ label: cur.title, go: { song: cur.id } }, ...(p ? [{ label: p.name, go: { song: cur.id, part: p.id } }] : [])];
+  }
+  let want = null;   // per Absprung gewünschtes Lied/Teil – gilt, sobald die Lieder geladen sind
+  function applyWant() {
+    if (!want) return false;
+    const s = songs.find((x) => x.id === want.id);
+    if (s) { cur = s; selPart = want.part || null; selOrder = -1; }
+    want = null;
+    return !!s;
   }
   function renderPart() {
     const el = q('part'); if (!el) return;
@@ -337,6 +362,7 @@ export function mountSongs(ctx, openEditor) {
         <label>${t('Art')} <select data-pkind>${kindOpts(p.kind)}</select></label>
         <label>${t('Kachelfarbe')} <input type="color" data-pop data-pcolor value="${esc(p.color || '#888888')}"></label></div>
       <label class="sgnotelbl">📝 ${t('Notizen zu diesem Teil')}<textarea data-pnotes rows="2" maxlength="${PART_NOTES_MAX}" placeholder="${t('z. B. Chor hoch, mehr Hall')}">${esc(p.notes || '')}</textarea></label>
+      ${partChips(p)}
       <div class="row sgsumrow"><span class="sgsum" data-psum>${esc(summary(p))}</span><span class="grow"></span>
         <button type="button" data-preset ${hasChanges(p) || p.effects.length ? '' : 'disabled'} title="${t('Alle Änderungen dieses Teils verwerfen')}">↺ ${t('wie Basis')}</button></div>
       <div class="row sgenergy"><b>${t('Energie')}</b><button type="button" data-en="-1" aria-label="${t('dunkler')}">− ${t('dunkler')}</button>
@@ -366,6 +392,12 @@ export function mountSongs(ctx, openEditor) {
         <span class="grow"></span>
         <button type="button" data-ptry title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button></div>`);
     syncPick();
+  }
+  /** Licht dieses Teils als Absprung-Chips: Teil-Szene und Effekte */
+  function partChips(p) {
+    const fnOf = (id) => fns.find((f) => f.id === id);
+    const list = [p.scene, ...(p.effects || [])].map(fnOf).filter(Boolean);
+    return list.length ? `<div class="jchips" data-partchips><span class="muted small">${t('Licht dieses Teils:')}</span>${list.map((f) => jumpChip({ fn: f.id, raw: true }, f.name, f.type)).join('')}</div>` : '';
   }
   const partFn = (p) => p.coll ?? p.scene ?? (exists(cur?.base) ? cur.base : null);
   // ---------------------------------------------------------------- Vorschau: immer nur eine (ein Teil), sichtbar in der Leiste oben
@@ -468,6 +500,7 @@ export function mountSongs(ctx, openEditor) {
     cur = songs.find((s) => s.id === id) || null;
     selPart = null; selOrder = -1;
     render();
+    window.dispatchEvent(new Event('ldc:where'));
     if (cur) { await runMaterialize(cur); renderParts(); }   // Basis kann sich geändert haben → Teil-Szenen neu berechnen
   }
   /** neues Lied (noch nicht gespeichert): wie „like“ oder mit Strophe + Refrain in der Reihenfolge S R S R (gemeinsamer Kern) */
@@ -600,10 +633,9 @@ export function mountSongs(ctx, openEditor) {
         const sc = await api.call('scene.create', { name: uniqueName(t('{title} (Basis)', { title: s.title })) });
         s.base = sc.id; await save(); openEditor('Scene', sc.id); return;
       }
-      if (b.matches('[data-editbase]')) { await flush(); openEditor('Scene', s.base); return; }
       if (b.matches('[data-recalc]')) { await flush(); await runMaterialize(s); renderParts(); banner(t('Teil-Szenen neu berechnet.')); setTimeout(() => banner(''), 2000); return; }
       if (b.dataset.tilerm) { const p = s.parts.find((x) => x.id === b.dataset.tilerm); if (p) await removePart(s, p); return; }
-      if (b.dataset.tile) { selPart = b.dataset.tile; renderParts(); return; }
+      if (b.dataset.tile) { selPart = b.dataset.tile; renderParts(); window.dispatchEvent(new Event('ldc:where')); return; }
       if (b.dataset.oadd) { s.order.push(b.dataset.oadd); selOrder = s.order.length - 1; renderParts(); commit(); return; }
       if (b.dataset.osel !== undefined) { const i = Number(b.dataset.osel); selOrder = selOrder === i ? -1 : i; renderParts(); return; }
       if (b.dataset.omv && selOrder >= 0) {
@@ -814,7 +846,9 @@ export function mountSongs(ctx, openEditor) {
           const r = await api.call('project.extra.get', { key: 'songs' });
           await loadFns();
           adopt(r, g0);   /* inzwischen geklickt (neues Lied, Teil …): der eigene Stand ist neuer */
+          applyWant();
           render();
+          window.dispatchEvent(new Event('ldc:where'));   /* Brotkrumen (orient.js) */
           renderPreview();
           ready();
           if (cur) { await runMaterialize(cur); renderPartsQuiet(); }
@@ -824,5 +858,11 @@ export function mountSongs(ctx, openEditor) {
       return shown;
     },
     select(id) { const s = songs.find((x) => x.chaser === id); if (s) open(s.id); },
+    /** Lied (und Teil) öffnen – auch bevor die Lieder geladen sind (Absprung, Rückweg, Suche); show() folgt */
+    openAt(id, part) {
+      want = { id, part };
+      if (songs.some((x) => x.id === id) && !box.closest('[hidden]')) { applyWant(); render(); window.dispatchEvent(new Event('ldc:where')); }
+    },
+    where,
   };
 }

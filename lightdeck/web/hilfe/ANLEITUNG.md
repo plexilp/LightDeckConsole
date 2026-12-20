@@ -164,6 +164,22 @@ Wer auch den Ton macht, braucht je Lied und je Schritt etwas zum Nachlesen – u
 
 ## Einrichten (ab Techniker)
 
+### Orientierung: Übersicht, Brotkrumen, Absprünge, Suche
+
+- **⌂ Übersicht:** Einrichten öffnet beim ersten Mal (und über „⌂ Übersicht“ oben in der Navigation bzw. im Auswahlfeld) eine Startseite mit
+  farbigen Kacheln, gruppiert nach Aufbau · Licht · Gottesdienst · Übersicht. Jede Kachel zeigt die Anzahl und Hinweise, z. B.
+  „Lieder 27 · 11 ohne Licht ⚠“ oder „Geräte 13 · 2 ohne Platz im Raum“. Das Suchfeld **„Was möchtest du einrichten?“** filtert die
+  Kacheln und findet auch Szenen, Lieder, Abläufe, Gruppen und Geräte – antippen öffnet sie.
+- **Brotkrumen-Zeile** (nur in Einrichten und Raum): „Einrichten › Lieder › Großer Gott › Refrain“ – jedes Glied lässt sich antippen,
+  **←** geht einen Schritt zurück (wie die Zurück-Taste des Handys oder Browsers).
+- **Absprung-Chips** „Szene „Warm“ ↗“: überall, wo etwas auf etwas anderes verweist (Lied → Basis, Teil-Szene, Effekte, Lied-Ablauf;
+  Ablauf-Schritt → Szene/Lied/Show; Element im Layout → Funktion; Szene → „Benutzt von“; Gruppe → Szenen mit ihren Lampen).
+  Antippen öffnet den passenden Editor mit genau diesem Eintrag.
+- **Rückweg-Chip:** nach einem Absprung steht oben „← zurück zu „Großer Gott › Refrain““ – er führt genau dorthin zurück, auch über
+  mehrere Absprünge. Wechselt man selbst in einen anderen Bereich, verschwindet er.
+- **Suchen und springen (Strg+K** oder 🧰 › 🔍 Suchen): Szenen, Lieder, Abläufe, Shows, Gruppen, Geräte, Einstellungs-Reiter und
+  Hilfe-Themen finden; ↑ ↓ wählen, Enter springt hin, Esc schließt.
+
 ### Geräte, DMX-Plan
 
 - **＋ Gerät hinzufügen:** aus der Bibliothek suchen, Modus, Anzahl und Adresse wählen. Nicht in der Bibliothek? „Eigenes Gerät anlegen“ mit der

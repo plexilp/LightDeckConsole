@@ -37,6 +37,7 @@
           <button type="button" id="tVoice" role="menuitem" title="Sprachbefehl, z. B. „Gottesdienst an“, „Master 50 Prozent“ (V) – oder tippen">🎤<span class="lbl"> Sprechen</span><kbd>V</kbd></button>
           <button type="button" id="tStage" role="menuitem" title="Bühne ein-/ausblenden (S)">▭<span class="lbl"> Bühne</span><kbd>S</kbd></button>
           <button type="button" id="tFull" role="menuitem" title="Vollbild"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg><span class="lbl"> Vollbild</span></button>
+          <button type="button" id="tSearch" role="menuitem" title="Suchen und springen: Szenen, Lieder, Abläufe, Gruppen, Geräte, Einstellungen, Hilfe (Strg+K)">🔍<span class="lbl"> Suchen</span><kbd>Strg+K</kbd></button>
           <button type="button" id="tReload" role="menuitem" title="Seite neu laden (falls etwas hängt)"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.5v3h-3"/></svg><span class="lbl"> Neu laden</span></button>
         </div>
       </span>
@@ -188,9 +189,11 @@
         <div id="cueEditor" class="cueeditor" hidden></div>
       </div>
       <div id="areaSetup" class="area setup" data-ac="sys" hidden>
+        <nav id="crumbBar" class="crumbbar" aria-label="Wo bin ich?" hidden><button type="button" id="crumbBack" class="quiet crumbback" title="Zurück" aria-label="Zurück">←</button><ol id="crumbs" class="crumbs"></ol><button type="button" id="crumbReturn" class="rtchip" hidden></button></nav>
         <div id="setupFirst" class="firstcard" hidden></div>
         <label class="subnavsel">Einrichten: <select id="setupNavSel" aria-label="Bereich in Einrichten"></select></label>
         <nav class="subnav grouped" id="setupNav" aria-label="Einrichten">
+          <button data-sub="home" data-ac="sys" class="navhome">⌂ Übersicht</button>
           <span class="navgrp"><small>Aufbau</small>
             <button data-sub="patch" data-ac="room" class="on">Geräte</button>
             <button data-sub="types" data-ac="room">Gerätetypen</button>
@@ -224,6 +227,7 @@
           <table class="fxtable"><thead><tr><th class="fxmk"><input type="checkbox" id="fxMarkAll" aria-label="alle markieren" title="alle markieren"></th><th>Name</th><th>Gerät</th><th>Universe</th><th>Adresse</th><th>Kanäle</th><th></th></tr></thead><tbody id="fxRows"></tbody></table>
           <div id="fxHours"></div>
         </div>
+        <div id="setupHome" class="sub setuphome" hidden></div>
         <div id="setupTypes" class="sub" hidden></div>
         <div id="setupScenes" class="sub" hidden></div>
         <div id="setupMatrix" class="sub" hidden></div>
@@ -406,6 +410,7 @@
     <form method="dialog">
       <h2>Button</h2>
       <label>Szene / Chaser / Effekt <select id="itFn"></select></label>
+      <div class="jchips"><button type="button" id="itFnJump" class="jchip" hidden></button></div>
       <label>Beschriftung <input id="itLabel" placeholder="automatisch (Name der Funktion)" maxlength="40"></label>
       <div class="two">
         <label>Farbe <span class="inline"><input type="checkbox" id="itAutoColor"> automatisch <input type="color" data-pop id="itColor"></span></label>
@@ -429,6 +434,7 @@
       <h2>Fader</h2>
       <label>Art <select id="fdKind"></select></label>
       <label id="fdFnWrap">Szene / Chaser / Effekt <select id="fdFn"></select></label>
+      <div class="jchips"><button type="button" id="fdFnJump" class="jchip" hidden></button></div>
       <div id="fdFxWrap"><span class="muted small">Gruppen (neue Lampen einer Gruppe sind automatisch dabei)</span><div id="fdGroups" class="addlist"></div>
         <span class="muted small">einzelne Lampen (Dimmer; ohne Dimmer die Farbkanäle)</span><div id="fdFx" class="addlist"></div></div>
       <div id="fdCgWrap" hidden><label>Kanalgruppe <select id="fdCg"></select></label>
@@ -570,6 +576,14 @@
     <form method="dialog">
       <div class="row hltools"><button type="button" id="hlBack" hidden>◀ Zur Anleitung</button><input id="hlSearch" type="search" placeholder="🔍 In der Hilfe suchen …" aria-label="In der Hilfe suchen" autocomplete="off"><button type="button" id="hlAll" title="Alle Abschnitte auf- bzw. zuklappen">Alle aufklappen</button><button value="ok" class="primary">Schließen</button></div>
       <div id="hlBody" class="helpdoc"></div>
+    </form>
+  </dialog>
+
+  <dialog id="dlgPalette" class="cmdpal" aria-label="Suchen und springen">
+    <form method="dialog">
+      <input id="palQ" type="search" placeholder="🔍 Suchen: Szene, Lied, Ablauf, Gruppe, Gerät, Einstellung, Hilfe …" aria-label="Suchen und springen" autocomplete="off" spellcheck="false">
+      <ul id="palList" class="pallist" role="listbox" aria-label="Treffer"></ul>
+      <p class="muted small palhint">↑ ↓ wählen · Enter springen · Esc schließen</p>
     </form>
   </dialog>
 

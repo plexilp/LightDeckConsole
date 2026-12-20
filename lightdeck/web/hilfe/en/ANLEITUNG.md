@@ -164,6 +164,22 @@ If the team also does the sound, each song and step needs something to read – 
 
 ## Setup (technician and above)
 
+### Orientation: overview, breadcrumbs, jumps, search
+
+- **⌂ Overview:** the first time (and via “⌂ Overview” at the top of the navigation or the selection field) Setup opens a start page with
+  coloured tiles, grouped by Rig · Light · Service · Overview. Each tile shows the number and hints, e.g. “Songs 27 · 11 without light ⚠”
+  or “Fixtures 13 · 2 not placed in the room”. The search field **“What do you want to set up?”** filters the tiles and also finds scenes,
+  songs, cue lists, groups and fixtures – tap to open them.
+- **Breadcrumb line** (only in Setup and Room): “Setup › Songs › Holy God › Chorus” – every part can be tapped, **←** goes one step back
+  (like the back button of the phone or browser).
+- **Jump chips** “Scene “Warm” ↗”: wherever something refers to something else (song → base, part scene, effects, song cue list;
+  cue step → scene/song/show; layout element → function; scene → “Used by”; group → scenes with its fixtures). Tap to open the matching
+  editor with exactly this item.
+- **Return chip:** after a jump, “← back to “Holy God › Chorus”” appears at the top – it takes you exactly back, even across several jumps.
+  If you switch to another area yourself, it disappears.
+- **Search and jump (Ctrl+K** or 🧰 › 🔍 Search): find scenes, songs, cue lists, shows, groups, fixtures, settings tabs and help topics;
+  ↑ ↓ select, Enter jumps there, Esc closes.
+
 ### Fixtures, DMX plan
 
 - **＋ Add fixture:** search the library, choose mode, quantity and address. Not in the library? “Create custom fixture type” using the

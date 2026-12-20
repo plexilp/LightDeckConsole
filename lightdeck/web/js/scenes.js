@@ -13,6 +13,8 @@ import { openCapScenes } from './capscenes.js';
 import { capSelect, capValue, syncCapSelect } from './caps.js';
 import { fnOptions } from './fnselect.js';
 import { isAiFn, onAiIndex, acceptButton, acceptAi } from './aiindex.js';
+import { jumpChip } from './jumpchip.js';
+import { songList } from './songindex.js';
 
 
 /**
@@ -602,6 +604,27 @@ export function mountScenes(ctx) {
     } catch (e) { banner(e.message, 'bad'); current = null; }
     for (const b of document.querySelectorAll('#scList button')) b.classList.toggle('on', Number(b.dataset.id) === id);
     renderEdit();
+    window.dispatchEvent(new Event('ldc:where'));   /* Brotkrumen (orient.js) */
+    loadUsedBy(id);
+  }
+  // „Benutzt von“ (Redesign R3): Absprung-Chips zu Abläufen, Kollektionen, Shows und Liedern, die diese Szene verwenden
+  let usedBy = { id: null, html: '' };
+  async function loadUsedBy(id) {
+    let r = [];
+    try { r = await api.call('function.usage', { id }); } catch { r = []; }
+    if (current?.id !== id) return;
+    const seen = new Set(), chips = [];
+    for (const s of songList()) {
+      const part = (s.parts || []).find((p) => p.scene === id || p.coll === id);
+      if (s.base === id || part) { seen.add(s.chaser); chips.push(jumpChip(part ? { song: s.id, part: part.id } : { song: s.id }, part ? `${s.title} › ${part.name}` : s.title, 'song')); }
+    }
+    for (const u of r) {
+      if (u.kind !== 'function' || seen.has(u.id)) continue;
+      seen.add(u.id); chips.push(jumpChip({ fn: u.id }, u.name, u.type));
+    }
+    const other = r.filter((u) => u.kind !== 'function').length;
+    usedBy = { id, html: chips.length || other ? `<span class="muted small">${t('Benutzt von:')}</span>${chips.slice(0, 12).join('')}${chips.length > 12 ? `<span class="muted small">+${chips.length - 12}</span>` : ''}${other ? `<span class="muted small">${tn(other, '+ 1 Stelle in Layouts/Tasten', '+ {n} Stellen in Layouts/Tasten')}</span>` : ''}` : '' };
+    const el = $('#scUsedBy'); if (el) { el.innerHTML = usedBy.html; el.hidden = !usedBy.html; }
   }
 
   function renderEdit() { keepNoteFocus(renderEditInner); }   /* 📝 Notiz: Tippen nicht unterbrechen */
@@ -624,6 +647,7 @@ export function mountScenes(ctx) {
       <div class="row times"><label>${t('Einblenden')} <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
         <label>${t('Ausblenden')} <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
       ${fnNoteField(current.id)}
+      <div id="scUsedBy" class="jchips usedby" ${usedBy.id === current.id && usedBy.html ? '' : 'hidden'}>${usedBy.id === current.id ? usedBy.html : ''}</div>
       <div class="scpreview" id="scPreview" aria-label="${t('Vorschau der Szene')}"></div>
       <div class="row"><button type="button" id="scPick" class="primary">＋ ${t('Lampen / Gruppen …')}</button>
         <button type="button" id="scRoomPick" class="${roomPick ? 'on' : ''}" aria-pressed="${roomPick}" title="${t('Lampen im Raumbild antippen (Grundriss: Rahmen ziehen) und gemeinsam färben – nichts wird verschoben')}">👆 ${t('Im Raum auswählen')}</button>
@@ -1045,5 +1069,7 @@ export function mountScenes(ctx) {
     show() { loadList().catch((e) => banner(e.message, 'bad')); },
     /** beim nächsten show() diese Szene öffnen */
     select(id) { current = { id }; wantId = id; },
+    /** Brotkrumen (orient.js): gewählte Szene */
+    where() { return current?.name ? [{ label: current.name, go: { fn: current.id, raw: true } }] : []; },
   };
 }

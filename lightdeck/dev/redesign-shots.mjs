@@ -14,6 +14,7 @@ const OUT = process.argv[2] || '/tmp/ldc-redesign';
 const PREFIX = process.argv[3] || 'vorher';
 const EXTRA = process.argv.includes('--extra');   // zusätzlich: Werkzeug-Menü, Bearbeiten-Modus
 const R2 = process.argv.includes('--r2');         // Stufe R2: Menü, Einstellungen (alle Reiter), Zugang, Projekte/Versionen, Speicher-Anzeige
+const R3 = process.argv.includes('--r3');         // Stufe R3: Einrichten-Start, Suche, Brotkrumen, Absprung Lied → Basis mit Rückweg, Befehlspalette
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.LDC || 'http://127.0.0.1:9999';
 const browser = await puppeteer.launch({ executablePath: process.env.LDC_CHROME || fileURLToPath(new URL('./chromium-reap.sh', import.meta.url)), headless: true,
@@ -39,6 +40,7 @@ try {
     await page.evaluate((pw) => window.ldc.api.login({ user: 'admin', password: pw }).catch(() => {}), process.env.LDC_ADMIN_PASSWORD || 'ldc-test-admin');
     await page.waitForFunction(() => window.ldc.api.role === 'admin', { timeout: 8000 }).catch(() => {});
     if (!prepared) {
+      if (R3) await page.evaluate(() => { window.ldcShotsR3 = true; });
       await page.evaluate(async () => {
         if ((await window.ldc.api.call('fixture.list')).length) return;
         const { ourChurchShow } = await import('./sim/demos.js'); const { createLayout } = await import('./sim/layouts.js'); const { importSimulatorShow } = await import('./js/simimport.js');
@@ -64,6 +66,7 @@ try {
               { id: 'c', kind: 'chorus', name: 'Refrain', scene: steps[1], color: '#e08a1e', changes: {}, fadeMs: 0, effects: [], coll: null }],
             order: steps.length > 2 ? ['v', 'c', 'v', 'c'] : ['v', 'c'] });
         }
+        if (window.ldcShotsR3) for (const x of value) for (const p of x.parts) p.scene = null;   /* R3: Teil-Szenen rechnet der Lied-Editor aus der Basis */
         await api.call('project.extra.set', { key: 'songs', value });
         await api.call('chaser.create', { name: 'Gottesdienst 4. Advent', steps: [
           { function: s(0), hold: null, note: 'Einzug' }, { function: s(1), hold: null, note: 'Begrüßung' }, { function: s(2), hold: null, note: 'Lesung' },
@@ -106,6 +109,45 @@ try {
       console.log(file, Math.round(fs.statSync(file).size / 1024) + ' KB');
     };
     const closeMenus = () => page.evaluate(() => { document.body.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    if (R3) {
+      if (phase === 2) { await page.close(); continue; }
+      // Einrichten öffnen wie beim ersten Mal (kein gemerkter Unterbereich)
+      await area('play');
+      await page.evaluate(() => localStorage.removeItem('ldc.setup.sub'));
+      await page.reload();
+      await page.waitForFunction(() => window.ldc?.api.connected && window.ldc.st.show.functions.length > 0, { timeout: 20000 });
+      await page.waitForFunction(() => window.ldc.api.role === 'admin', { timeout: 8000 }).catch(() => {});
+      await sleep(1200);
+      await area('setup'); await sleep(1500);
+      await shot('einrichten-start');
+      if (await page.$('#homeQ')) {   // nachher: Suche auf der Startseite
+        await page.focus('#homeQ'); await page.keyboard.type('gro', { delay: 40 }); await sleep(800);
+        await shot('einrichten-suche');
+        await page.evaluate(() => { const q = document.querySelector('#homeQ'); q.value = ''; q.dispatchEvent(new Event('input')); });
+      }
+      // Lied „Großer Gott“, Teil „Refrain“ (Brotkrumen-Zeile)
+      await sub('songs');
+      await page.evaluate(() => document.querySelector('#setupSongs [data-song="k1"]')?.click()); await sleep(1500);
+      await page.evaluate(() => document.querySelector('#setupSongs [data-tile="c"]')?.click()); await sleep(1000);
+      await page.evaluate(() => document.querySelector('#areaSetup').scrollTo(0, 0));
+      await shot('lied');
+      // Absprung zur Basis-Szene (vorher: „✎ Basis bearbeiten“), nachher mit Rückweg-Chip
+      await page.evaluate(() => (document.querySelector('#setupSongs [data-basechip] .jchip') || document.querySelector('#setupSongs [data-editbase]'))?.click());
+      await sleep(1800);
+      await page.evaluate(() => document.querySelector('#areaSetup').scrollTo(0, 0));
+      await shot('sprung-basis');
+      if (await page.$('#crumbReturn:not([hidden])')) { await click('#crumbReturn'); await sleep(1500); await shot('rueckweg'); }
+      // Befehlspalette (Strg+K)
+      if (await page.$('#dlgPalette')) {
+        await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control'); await sleep(600);
+        await page.keyboard.type('lau', { delay: 40 }); await sleep(800);
+        await shot('suche-palette');
+        await page.keyboard.press('Escape'); await sleep(300);
+      }
+      await area('play');
+      await page.close();
+      continue;
+    }
     if (R2) {
       if (phase === 2) { await page.close(); continue; }
       await area('play');

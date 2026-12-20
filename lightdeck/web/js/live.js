@@ -50,6 +50,8 @@ import { mountConnState } from './connstate.js';
 import { mountOverflow, closeOverflow } from './overflow.js';
 import { mountSettings, stageQuality } from './settings.js';
 import { mountSaveState } from './savestate.js';
+import { mountOrient } from './orient.js';
+import { setJumpChip } from './jumpchip.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1005,8 +1007,16 @@ function openItem(it) {
   $('#itAutoColor').checked = !it.color; $('#itColor').value = it.color || '#ffb000'; $('#itColor').disabled = !it.color;
   $('#itSize').innerHTML = Object.entries(SIZES).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); $('#itSize').value = it.size || 's';
   $('#itAction').innerHTML = Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}">${v}</option>`).join(''); $('#itAction').value = it.action || 'default';
+  fnJumpChip('#itFn', '#itFnJump');
   $('#dlgItem').showModal();
 }
+/** Absprung-Chip unter der Funktionsauswahl (Redesign R3): „Szene „Warm“ ↗“ öffnet sie in Einrichten */
+function fnJumpChip(sel, chip) {
+  const f = fnById($(sel).value), q = f && Number.isInteger(f.qlcFid) ? (st.fnList || []).find((x) => x.id === f.qlcFid) : null;
+  setJumpChip($(chip), q && canSetup() ? { fn: q.id } : null, q?.name, q?.type);
+}
+$('#itFn').addEventListener('change', () => fnJumpChip('#itFn', '#itFnJump'));
+$('#fdFn').addEventListener('change', () => fnJumpChip('#fdFn', '#fdFnJump'));
 $('#itAutoColor').addEventListener('change', (e) => { $('#itColor').disabled = e.target.checked; });
 $('#dlgItem').addEventListener('close', () => {
   if ($('#dlgItem').returnValue !== 'ok' || !editItem) return;
@@ -1035,7 +1045,7 @@ function openFader(it) {
   syncFaderKind();
   $('#dlgFader').showModal();
 }
-function syncFaderKind() { const k = $('#fdKind').value; $('#fdFnWrap').hidden = k !== 'playback'; $('#fdFxWrap').hidden = k !== 'level'; $('#fdCgWrap').hidden = k !== 'channels'; $('#fdLvlHint').hidden = k !== 'level'; }
+function syncFaderKind() { const k = $('#fdKind').value; $('#fdFnWrap').hidden = k !== 'playback'; fnJumpChip('#fdFn', '#fdFnJump'); if (k !== 'playback') $('#fdFnJump').hidden = true; $('#fdFxWrap').hidden = k !== 'level'; $('#fdCgWrap').hidden = k !== 'channels'; $('#fdLvlHint').hidden = k !== 'level'; }
 $('#fdKind').addEventListener('change', syncFaderKind);
 $('#fdAutoColor').addEventListener('change', (e) => { $('#fdColor').disabled = e.target.checked; });
 $('#dlgFader').addEventListener('close', () => {
@@ -1572,7 +1582,7 @@ ctxMenu.addEventListener('click', async (e) => {
   if (k === 'edit') { openItem(it); return; }
   if (k === 'fn') {
     const f = fnById(it.fn) || fnById(it.fns?.[0]);
-    try { const g = await api.call('function.get', { id: f.qlcFid }); setupArea.openEditor(g.type, g.id); } catch (err) { banner(err.message, 'bad'); }
+    if (f && Number.isInteger(f.qlcFid)) orient.jump({ fn: f.qlcFid });   /* mit Rückweg-Chip (orient.js) */
     return;
   }
   if (k === 'learn') { learnFor(it); return; }
@@ -1782,9 +1792,12 @@ function navPush(state) {
   if (navFromHistory || KIOSK) return;
   const cur = navCur || history.state || {};
   if (cur.area === state.area && (cur.sub || '') === (state.sub || '')) return;
-  if (!history.state) history.replaceState(navCur || { area: st.area }, '');
+  if (!history.state) history.replaceState(navCur || { area: st.area, depth: 0 }, '');
+  /* depth: wie viele Schritte innerhalb der App zurück möglich sind (← in der Brotkrumen-Zeile, orient.js) */
+  state = { ...state, depth: (cur.depth || 0) + 1 };
   history.pushState(state, ''); navCur = state;
 }
+window.ldcNavDepth = () => (navCur || history.state || {}).depth || 0;
 window.ldcNav = navPush;
 addEventListener('popstate', (e) => {
   if (/^#einstellungen/.test(location.hash)) return;   /* Deep-Link #einstellungen/<reiter> öffnet settings.js (hashchange) */
@@ -1823,6 +1836,7 @@ function showArea(area) {
   liveArea.show(area === 'live');
   applyStage();
   stage.resize?.();
+  window.dispatchEvent(new Event('ldc:place'));   /* Brotkrumen, Rückweg-Chip (orient.js) */
 }
 $('#areas').addEventListener('click', (e) => { const b = e.target.closest('button[data-area]'); if (b) showArea(b.dataset.area); });
 $('#pultSel')?.addEventListener('change', (e) => {   // Kiosk: zwischen den freigegebenen Layouts umschalten
@@ -1974,6 +1988,8 @@ const conn = mountConnState({ api, $, banner, isBusy: () => !!loading || saveSta
 // ⚙ Einstellungen (Reiter Gerät, Projekt, Verbindung, Zugang, System); #einstellungen/<reiter> öffnet direkt
 var settings = mountSettings({ ...ctx, conn, access, setupArea, runMenu: (m) => runMenu(m), stageChanged: () => { stage.resize?.(); stage.dirty = true; } });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-settings]'); if (b) { e.preventDefault(); settings.open(b.dataset.settings); } });
+// Orientierung (Redesign R3): Einrichten-Startseite, Brotkrumen, Absprung- und Rückweg-Chips, Suche (Strg+K / 🔍)
+var orient = mountOrient({ ...ctx, kiosk: !!KIOSK, setupArea, roomArea, help, settings, showArea: (a) => showArea(a) });
 function updateMode() {
   conn.update();
   $('.master').classList.toggle('noqlc', !canOperate());

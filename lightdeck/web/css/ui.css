@@ -278,3 +278,80 @@ dialog.settings summary { display: flex; align-items: center; min-height: 40px; 
 dialog.settings .row input:not([type="checkbox"]), dialog.settings select { min-height: 40px; }
 dialog .projopts label.colormixrow { flex-direction: row; align-items: center; gap: 8px; color: var(--text); font-size: 14px; min-height: 40px; margin: 0; }
 dialog .projopts .gmrow { flex-wrap: wrap; }
+
+/* ------------------------------------------------------------------ R3 Orientierung (orient.js, jumpchip.js)
+   Brotkrumen-Zeile (Einrichten, Raum), Absprung-Chips, Rückweg-Chip, Einrichten-Startseite, Suche/Befehlspalette */
+.crumbbar { display: flex; align-items: center; gap: 6px; min-height: 38px; flex-shrink: 0; margin: 0 0 8px; flex-wrap: nowrap; min-width: 0; }
+#areaSetup > .crumbbar { grid-column: 2; }
+.crumbbar[hidden] { display: none; }
+.crumbback { flex: none; min-width: 38px; min-height: 38px; font-size: 18px; padding: 0 8px; }
+.crumbs { display: flex; align-items: center; gap: 0; list-style: none; margin: 0; padding: 0; min-width: 0; flex: 1 1 auto; overflow: hidden; white-space: nowrap; font-size: 14px; }
+.crumbs li { display: flex; align-items: center; min-width: 0; flex: 0 1 auto; }
+.crumbs li:last-child { flex-shrink: 0; max-width: 60%; }
+.crumbs li + li::before { content: "›"; color: var(--muted); padding: 0 6px; flex: none; }
+.crumbs li > * { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+.crumbs button { background: none; border: 0; color: var(--muted); padding: 0 4px; min-height: 36px; min-width: 36px; border-radius: 8px; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.crumbs button:hover { color: var(--text); background: rgba(255,255,255,.05); }
+.crumbs .cur { color: var(--text); font-weight: 600; padding: 0 4px; }
+.rtchip { flex: 0 1 auto; min-width: 0; max-width: 50%; min-height: 36px; border-radius: 999px; padding: 0 14px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  background: color-mix(in srgb, var(--c-brand) 14%, #0b0d12); border: 1px solid color-mix(in srgb, var(--c-brand) 55%, #0b0d12); color: var(--text); font-weight: 600; }
+.rtchip small { color: var(--muted); font-weight: 400; }
+@media (max-width: 640px) {
+  .crumbbar { flex-wrap: wrap; row-gap: 4px; }
+  /* Handy: nur die letzten zwei Glieder (Bereich steht im Auswahlfeld darunter) */
+  .crumbs li:not(:nth-last-child(-n+2)) { display: none; }
+  .crumbs li:nth-last-child(2)::before { content: none; }
+  .crumbs { flex-basis: calc(100% - 50px); }
+  .rtchip { max-width: 100%; order: 3; flex-basis: 100%; }
+}
+/* Absprung-Chips: klein, in der Farbe des Ziels */
+.jchips { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 4px 0; }
+.jchips.inl { display: inline-flex; margin: 0 0 0 8px; vertical-align: middle; font-weight: 400; }
+.jchips[hidden], .jchips:empty { display: none; }
+button.jchip:not([data-ac]) { --ac: var(--c-sys); }
+button.jchip { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 12px; border-radius: 999px; font-size: 13px; max-width: 100%;
+  background: color-mix(in srgb, var(--ac) 12%, #0b0d12); border: 1px solid color-mix(in srgb, var(--ac) 50%, #0b0d12); color: var(--text); }
+button.jchip > span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; min-width: 0; }
+button.jchip:hover:not(:disabled) { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 20%, #0b0d12); }
+button.jchip.short { min-width: 36px; justify-content: center; padding: 0 8px; flex: none; }
+button.jchip[hidden] { display: none; }
+.stepfn { display: flex; align-items: center; gap: 6px; min-width: 0; }
+.stepfn select { flex: 1 1 auto; min-width: 0; }
+.usedby { margin: 6px 0 10px; }
+#fxRows tr.jflash td { animation: jflash 2s ease-out; }
+@keyframes jflash { 0%, 40% { background: color-mix(in srgb, var(--c-room) 25%, transparent); } 100% { background: transparent; } }
+/* Einrichten-Startseite */
+@media (min-width: 1100px) { #setupNav > .navhome { text-align: left; border-radius: 10px; align-self: stretch; } }
+.setuphome .homesearch { margin: 0 0 10px; }
+.setuphome .homesearch input { width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; border-radius: 12px; }
+.homehits { margin: 0 0 12px; }
+.hgrp { margin: 0 0 14px; }
+.hgrp h3 { font-size: 13px; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin: 0 0 6px; font-weight: 600; }
+.hgrp[hidden] { display: none; }
+.htiles { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; }
+button.htile { display: flex; flex-direction: column; align-items: stretch; gap: 3px; text-align: left; min-height: 72px; padding: 10px 12px; border-radius: 12px;
+  background: color-mix(in srgb, var(--ac) 9%, #0b0d12); border: 1px solid color-mix(in srgb, var(--ac) 35%, #0b0d12); box-shadow: inset 3px 0 0 var(--ac); color: var(--text); min-width: 0; }
+button.htile:hover { border-color: var(--ac); background: color-mix(in srgb, var(--ac) 15%, #0b0d12); }
+button.htile[hidden] { display: none; }
+.htile .htop { display: flex; align-items: baseline; gap: 8px; }
+.htile .htop b { flex: 1; font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.htile .hcount { font-size: 20px; font-weight: 700; color: var(--ac); font-variant-numeric: tabular-nums; }
+.htile small { color: var(--muted); font-size: 12px; line-height: 1.3; }
+.htile .hwarn { color: var(--c-warn); font-size: 12px; }
+@media (max-width: 640px) { .htiles { grid-template-columns: repeat(2, minmax(0, 1fr)); } button.htile { min-height: 64px; padding: 8px 10px; } }
+/* Suche / Befehlspalette (Strg+K) */
+dialog.cmdpal { width: min(640px, 94vw); max-height: min(70vh, 640px); padding: 12px; margin-top: 10vh; }
+dialog.cmdpal form { display: flex; flex-direction: column; gap: 8px; min-height: 0; }
+dialog.cmdpal #palQ { width: 100%; box-sizing: border-box; min-height: 46px; font-size: 17px; border-radius: 12px; }
+.pallist { list-style: none; margin: 0; padding: 0; overflow-y: auto; max-height: min(52vh, 480px); display: flex; flex-direction: column; gap: 3px; }
+.pallist button:not([data-ac]) { --ac: var(--c-sys); }
+.pallist button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; text-align: left; padding: 4px 10px; border-radius: 10px;
+  background: transparent; border: 1px solid transparent; color: var(--text); box-shadow: inset 3px 0 0 var(--ac); }
+.pallist button:hover, .pallist button.sel { background: color-mix(in srgb, var(--ac) 14%, #0b0d12); border-color: color-mix(in srgb, var(--ac) 45%, #0b0d12); }
+.pallist .pl-kind { flex: none; width: 92px; font-size: 12px; color: var(--ac); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pallist .pl-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pallist .pl-arr { color: var(--muted); }
+.palnone { padding: 8px; }
+.palhint { margin: 0; }
+@media (max-width: 640px) { dialog.cmdpal { margin-top: 4vh; } .pallist .pl-kind { width: 72px; } .palhint { display: none; } }
+#toolsMenu kbd { margin-left: auto; }

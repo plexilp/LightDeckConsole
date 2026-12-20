@@ -165,6 +165,22 @@ Kto robi też dźwięk, potrzebuje przy każdej pieśni i każdym kroku czegoś 
 
 ## Konfiguracja (od technika)
 
+### Orientacja: przegląd, okruszki, skoki, wyszukiwanie
+
+- **⌂ Przegląd:** za pierwszym razem (oraz przez „⌂ Przegląd” na górze nawigacji lub pola wyboru) Konfiguracja otwiera stronę startową
+  z kolorowymi kafelkami, pogrupowanymi: budowa · światło · nabożeństwo · przegląd. Każdy kafelek pokazuje liczbę i ostrzeżenia, np.
+  „Pieśni 27 · 11 bez światła ⚠” lub „Urządzenia 13 · 2 bez miejsca w pomieszczeniu”. Pole **„Co chcesz ustawić?”** filtruje kafelki
+  i znajduje też sceny, pieśni, przebiegi, grupy i urządzenia – dotknięcie je otwiera.
+- **Okruszki** (tylko w Konfiguracji i Sali): „Konfiguracja › Pieśni › Wielki Boże › Refren” – każdy element można dotknąć, **←** cofa
+  o krok (jak przycisk wstecz telefonu lub przeglądarki).
+- **Chipy skoku** „Scena „Ciepła” ↗”: wszędzie, gdzie coś wskazuje na coś innego (pieśń → baza, scena części, efekty, przebieg pieśni;
+  krok → scena/pieśń/show; element układu → funkcja; scena → „Używane przez”; grupa → sceny z jej lampami). Dotknięcie otwiera właściwy
+  edytor z dokładnie tym elementem.
+- **Chip powrotu:** po skoku na górze pojawia się „← wróć do „Wielki Boże › Refren”” – prowadzi dokładnie z powrotem, także przez kilka
+  skoków. Gdy sam przejdziesz do innej sekcji, znika.
+- **Szukaj i przejdź (Ctrl+K** lub 🧰 › 🔍 Szukaj): znajdź sceny, pieśni, przebiegi, show, grupy, urządzenia, zakładki ustawień i tematy
+  pomocy; ↑ ↓ wybierz, Enter przechodzi, Esc zamyka.
+
 ### Urządzenia, plan DMX
 
 - **＋ Dodaj urządzenie:** wyszukaj w bibliotece, wybierz tryb, liczbę i adres. Nie ma w bibliotece? „Utwórz własne urządzenie” z

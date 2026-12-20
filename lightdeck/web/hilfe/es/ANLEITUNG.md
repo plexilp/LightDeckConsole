@@ -166,6 +166,22 @@ Si el equipo también lleva el sonido, necesita algo que leer para cada canción
 
 ## Configurar (desde técnico)
 
+### Orientación: resumen, migas de pan, saltos, búsqueda
+
+- **⌂ Resumen:** la primera vez (y mediante «⌂ Resumen» arriba en la navegación o en el campo de selección) Configurar abre una página de
+  inicio con mosaicos de colores, agrupados por montaje · luz · culto · resumen. Cada mosaico muestra el número y avisos, p. ej.
+  «Canciones 27 · 11 sin luz ⚠» o «Aparatos 13 · 2 sin sitio en la sala». El campo **«¿Qué quieres configurar?»** filtra los mosaicos y
+  también encuentra escenas, canciones, secuencias, grupos y aparatos – al tocarlos se abren.
+- **Migas de pan** (solo en Configurar y Sala): «Configurar › Canciones › Gran Dios › Estribillo» – cada parte se puede tocar, **←**
+  retrocede un paso (como el botón atrás del móvil o del navegador).
+- **Chips de salto** «Escena «Cálida» ↗»: donde algo remite a otra cosa (canción → base, escena de parte, efectos, secuencia de la canción;
+  paso → escena/canción/show; elemento del diseño → función; escena → «Usado por»; grupo → escenas con sus focos). Al tocarlo se abre el
+  editor adecuado con exactamente ese elemento.
+- **Chip de regreso:** tras un salto aparece arriba «← volver a «Gran Dios › Estribillo»» – lleva exactamente de vuelta, incluso tras
+  varios saltos. Si cambias tú mismo de sección, desaparece.
+- **Buscar y saltar (Ctrl+K** o 🧰 › 🔍 Buscar): encontrar escenas, canciones, secuencias, shows, grupos, aparatos, pestañas de ajustes y
+  temas de ayuda; ↑ ↓ elegir, Intro salta, Esc cierra.
+
 ### Dispositivos, plan DMX
 
 - **＋ Añadir dispositivo:** busca en la biblioteca y elige modo, cantidad y dirección. ¿No está en la biblioteca? «Crear foco propio» con la

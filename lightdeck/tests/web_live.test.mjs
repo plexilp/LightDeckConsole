@@ -3306,6 +3306,9 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   await rightClickRetry('.pad[data-item="kFn"]');
   await clickNow('#ctxMenu button[data-ctx="edit"]');
   await page.waitForSelector('#dlgItem[open]', { timeout: T(3000) });
+  // Absprung-Chip unter der Funktion (Redesign R3): „Szene „…“ ↗“ zeigt auf die Funktion des Elements
+  const chip = await page.$eval('#itFnJump', (b) => ({ hidden: b.hidden, go: JSON.parse(b.dataset.jump || 'null'), txt: b.textContent }));
+  assert.ok(!chip.hidden && chip.go?.fn === q0 && chip.txt.includes('↗'), 'Chip zur Funktion: ' + JSON.stringify(chip));
   await clickNow('#dlgItem button[value="cancel"]');
   // Escape schließt das Menü
   await rightClickRetry('.pad[data-item="kFn2"]');
@@ -6266,6 +6269,174 @@ await step('Redesign R1: Kopfzeile (✎ Bearbeiten, 🧰 Werkzeuge), „⋯ Mehr
   assert.deepStrictEqual(await lv(), { level: 'slow', why: 'drop', cls: 'dot warn' });
   await page.evaluate(() => { localStorage.removeItem('ldc.showPing'); window.ldc.api.lastDrop = null; window.ldc.conn.update(); });
   assert.ok(await page.evaluate(() => document.querySelector('#connPing').hidden), 'Ping wieder aus');
+});
+
+// ---------------------------------------------------------------- Redesign R3: Orientierung (orient.js, jumpchip.js)
+let r3 = null;
+const r3Crumbs = () => page.evaluate(() => [...document.querySelectorAll('#crumbs li')].map((li) => li.textContent.trim()).join(' › '));
+/** warten, bis die Brotkrumen so lauten (Editoren laden ihren Eintrag nach) */
+const r3WaitCrumbs = async (want) => {
+  await page.waitForFunction((w) => [...document.querySelectorAll('#crumbs li')].map((li) => li.textContent.trim()).join(' › ') === w, { timeout: T(8000), polling: 100 }, want)
+    .catch(async () => assert.strictEqual(await r3Crumbs(), want));
+};
+await step('Redesign R3: Einrichten-Startseite ohne gemerkten Unterbereich – Kacheln mit Zahlen und Warnungen, Suche filtert Kacheln und findet Einträge', async () => {
+  const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading && window.ldc.api.role === 'admin', { timeout: T(15000) });
+  // Testdaten: Szene mit Licht, Lied mit dieser Basis (Teile Strophe/Refrain), Lied ohne Licht, Gruppe, Ablauf mit der Szene als Schritt
+  r3 = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const fx = (await api.call('fixture.list'))[0];
+    const scene = (await api.call('scene.create', { name: 'R3 Basis', values: [{ fixture: fx.id, channel: 0, value: 200 }] })).id;
+    const songs = (await api.call('project.extra.get', { key: 'songs' })).value || [];
+    songs.push({ id: 'r3lied', title: 'R3 Lied', folder: '', base: scene, chaser: null, order: ['v', 'c', 'v'],
+      parts: [{ id: 'v', kind: 'verse', name: 'Strophe', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null },
+        { id: 'c', kind: 'chorus', name: 'Refrain', changes: { energy: 1 }, fadeMs: 0, effects: [], scene: null, coll: null }] },
+      { id: 'r3leer', title: 'R3 ohne Licht', folder: '', base: null, chaser: null, order: [], parts: [] });
+    await api.call('project.extra.set', { key: 'songs', value: songs });
+    const group = (await api.call('group.create', { name: 'R3 Gruppe', fixtures: [fx.id] })).id;
+    const chaser = (await api.call('chaser.create', { name: 'R3 Ablauf', steps: [{ function: scene, hold: null, note: 'Eins' }] })).id;
+    return { scene, group, chaser, fx: fx.id, nSongs: songs.length };
+  });
+  // ohne gemerkten Unterbereich (wie beim ersten Mal) zeigt Einrichten die Startseite
+  await page.evaluate(() => localStorage.removeItem('ldc.setup.sub'));
+  await page.reload(); await ready();
+  await page.click('#areas button[data-area="setup"]');
+  await page.waitForFunction(() => !document.querySelector('#setupHome').hidden && document.querySelectorAll('#setupHome .htile').length >= 18, { timeout: T(8000) });
+  assert.strictEqual(await page.$eval('#setupNav button.on', (b) => b.dataset.sub), 'home', '⌂ Übersicht gewählt');
+  assert.strictEqual(await page.$eval('#setupNavSel', (s) => s.value), 'home', 'Auswahlfeld (Handy) steht auf Übersicht');
+  assert.deepStrictEqual(await page.$$eval('#setupHome .hgrp h3', (l) => l.map((h) => h.textContent.trim())), ['Aufbau', 'Licht', 'Gottesdienst', 'Übersicht']);
+  // Zahlen = Stand in QLC+ (nach dem Laden der Zahlen)
+  const want = await page.evaluate(async () => {
+    const api = window.ldc.api, fns = await api.call('function.list'), songs = (await api.call('project.extra.get', { key: 'songs' })).value;
+    const part = new Set(songs.flatMap((x) => x.parts.flatMap((p) => [p.scene, p.coll]))), own = new Set(songs.map((x) => x.chaser));
+    return { patch: (await api.call('fixture.list')).length, scenes: fns.filter((f) => f.type === 'Scene' && !part.has(f.id)).length, chaser: fns.filter((f) => f.type === 'Chaser' && !own.has(f.id)).length,
+      songs: songs.length, noLight: songs.filter((x) => !(Number.isInteger(x.base) && fns.some((f) => f.id === x.base))).length };
+  });
+  const tileTxt = (sub) => page.$eval(`#setupHome .htile[data-hsub="${sub}"]`, (b) => ({ n: b.querySelector('.hcount')?.textContent, warn: b.querySelector('.hwarn')?.textContent || '', ac: b.dataset.ac }));
+  await page.waitForFunction((n) => document.querySelector('#setupHome .htile[data-hsub="songs"] .hcount')?.textContent === String(n), { timeout: T(8000) }, want.songs);
+  const pt = await tileTxt('patch');
+  assert.ok(pt.n === String(want.patch) && pt.ac === 'room', 'Geräte: ' + JSON.stringify(pt));
+  assert.strictEqual((await tileTxt('scenes')).n, String(want.scenes), 'Szenen');
+  assert.strictEqual((await tileTxt('chaser')).n, String(want.chaser), 'Abläufe (ohne Lied-Abläufe)');
+  const songsTile = await tileTxt('songs');
+  assert.ok(want.noLight >= 1 && songsTile.warn.includes(`${want.noLight} ohne Licht`) && songsTile.ac === 'song', 'Lieder ohne Licht: ' + JSON.stringify(songsTile));
+  // Suche: filtert die Kacheln …
+  await page.focus('#homeQ'); await page.keyboard.type('lied');
+  await page.waitForFunction(() => !document.querySelector('#setupHome .htile[data-hsub="songs"]').hidden && document.querySelector('#setupHome .htile[data-hsub="patch"]').hidden, { timeout: T(3000) });
+  // … und findet Einträge: Szene antippen öffnet sie im Szenen-Editor
+  await setVal('#homeQ', 'R3 Bas');
+  await page.waitForFunction(() => [...document.querySelectorAll('#homeHits button')].some((b) => b.textContent.includes('R3 Basis')), { timeout: T(3000) });
+  await page.evaluate(() => [...document.querySelectorAll('#homeHits button')].find((b) => b.textContent.includes('R3 Basis')).click());
+  await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden && document.querySelector('#scName')?.value === 'R3 Basis', { timeout: T(8000) });
+  // ⌂ Übersicht in der Navigation führt zurück zur Startseite
+  await subnav('home');
+  await page.waitForFunction(() => !document.querySelector('#setupHome').hidden && document.querySelector('#setupScenes').hidden, { timeout: T(3000) });
+  // Touch-Ziele der Kacheln ≥ 36 px, nichts ragt über den Rand
+  const geo = await page.evaluate(() => ({ minH: Math.min(...[...document.querySelectorAll('#setupHome .htile:not([hidden])')].map((b) => b.getBoundingClientRect().height)), over: document.querySelector('#areaSetup').scrollWidth - document.querySelector('#areaSetup').clientWidth }));
+  assert.ok(geo.minH >= 36 && geo.over <= 1, JSON.stringify(geo));
+});
+
+await step('Redesign R3: Brotkrumen „Einrichten › Lieder › Lied › Teil“, Absprung Lied → Basis-Szene → Lied (zwei Ebenen) mit Rückweg-Chip, ← zurück, Ablauf-Schritt und Gruppe springen', async () => {
+  assert.ok(r3, 'Testdaten aus dem vorigen Schritt');
+  await subnav('songs');
+  await page.waitForFunction(() => document.querySelector('#setupSongs [data-song="r3lied"]'), { timeout: T(8000) });
+  await clickNow('#setupSongs [data-song="r3lied"]');
+  await page.waitForFunction(() => document.querySelector('#setupSongs [data-tile="c"]') && document.querySelector('#setupSongs [data-title]')?.value === 'R3 Lied', { timeout: T(8000) });
+  await clickNow('#setupSongs [data-tile="c"]');
+  await page.waitForFunction(() => document.querySelector('#crumbs')?.textContent.includes('Refrain'), { timeout: T(5000) });
+  await r3WaitCrumbs('Einrichten › Lieder › R3 Lied › Refrain');
+  assert.ok(await page.evaluate(() => !document.querySelector('#crumbBar').hidden && document.querySelector('#crumbReturn').hidden), 'Zeile da, noch kein Rückweg');
+  // Teil-Szene als Chip (Licht dieses Teils), Basis als Chip
+  await page.waitForFunction(() => document.querySelector('#setupSongs [data-basechip] .jchip')?.textContent.includes('R3 Basis'), { timeout: T(8000) });
+  // Absprung 1: Lied › Refrain → Basis-Szene
+  await clickNow('#setupSongs [data-basechip] .jchip');
+  await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden && document.querySelector('#scName')?.value === 'R3 Basis' && !document.querySelector('#crumbReturn').hidden, { timeout: T(8000) });
+  assert.match(await page.$eval('#crumbReturn', (b) => b.textContent), /zurück zu „R3 Lied › Refrain“/);
+  await page.waitForFunction(() => document.querySelector('#crumbs').textContent.includes('R3 Basis'), { timeout: T(5000) });
+  await r3WaitCrumbs('Einrichten › Szenen › R3 Basis');
+  // „Benutzt von“: das Lied und der Ablauf; Absprung 2: Szene → Lied
+  await page.waitForFunction(() => [...document.querySelectorAll('#scUsedBy .jchip')].some((b) => b.textContent.includes('R3 Lied')) && [...document.querySelectorAll('#scUsedBy .jchip')].some((b) => b.textContent.includes('R3 Ablauf')), { timeout: T(8000) });
+  await page.evaluate(() => [...document.querySelectorAll('#scUsedBy .jchip')].find((b) => b.textContent.includes('R3 Lied')).click());
+  await page.waitForFunction(() => !document.querySelector('#setupSongs').hidden && document.querySelector('#setupSongs [data-title]')?.value === 'R3 Lied' && /R3 Basis/.test(document.querySelector('#crumbReturn').textContent), { timeout: T(8000) });
+  assert.match(await page.$eval('#crumbReturn', (b) => b.textContent), /\(2\)/, 'zwei Ebenen');
+  // Rückweg: erst zur Szene, dann genau zum Teil „Refrain“
+  await clickNow('#crumbReturn');
+  await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden && document.querySelector('#scName')?.value === 'R3 Basis' && /R3 Lied › Refrain/.test(document.querySelector('#crumbReturn').textContent), { timeout: T(8000) });
+  await clickNow('#crumbReturn');
+  await page.waitForFunction(() => !document.querySelector('#setupSongs').hidden && document.querySelector('#setupSongs .sgtile.on')?.dataset.tile === 'c' && document.querySelector('#crumbReturn').hidden, { timeout: T(8000) });
+  await r3WaitCrumbs('Einrichten › Lieder › R3 Lied › Refrain');
+  // selbst woandershin: der Rückweg-Chip verschwindet
+  await clickNow('#setupSongs [data-basechip] .jchip');
+  await page.waitForFunction(() => !document.querySelector('#crumbReturn').hidden && !document.querySelector('#setupScenes').hidden, { timeout: T(8000) });
+  await subnav('patch');
+  await page.waitForFunction(() => document.querySelector('#crumbReturn').hidden, { timeout: T(3000) });
+  // ← zurück (wie die Zurück-Taste): wieder bei den Szenen
+  await clickNow('#crumbBack');
+  await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden, { timeout: T(5000) });
+  // Brotkrumen antippen: „Einrichten“ → Startseite
+  await page.evaluate(() => document.querySelector('#crumbs button[data-ci="0"]').click());
+  await page.waitForFunction(() => !document.querySelector('#setupHome').hidden, { timeout: T(5000) });
+  // Ablauf-Schritt → Szene (↗ neben der Auswahl)
+  await subnav('chaser');
+  await selectRetry('#setupChaser [data-sel]', String(r3.chaser), () => document.querySelector('#setupChaser [data-rows] tr[data-i="0"] [data-jumpsel]'));
+  await clickNow('#setupChaser [data-rows] tr[data-i="0"] [data-jumpsel]');
+  await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden && document.querySelector('#scName')?.value === 'R3 Basis' && /R3 Ablauf/.test(document.querySelector('#crumbReturn').textContent), { timeout: T(8000) });
+  // Gruppe: Szenen mit ihren Lampen als Chips
+  await subnav('groups');
+  await page.waitForFunction((g) => document.querySelector(`#grList button[data-gid="${g}"]`), { timeout: T(5000) }, r3.group);
+  await clickNow(`#grList button[data-gid="${r3.group}"]`);
+  await page.waitForFunction(() => [...document.querySelectorAll('#grUsedBy .jchip')].some((b) => b.textContent.includes('R3 Basis')), { timeout: T(5000) });
+  await r3WaitCrumbs('Einrichten › Gruppen › R3 Gruppe');
+  // nicht in Bedienen/Ablauf: keine Brotkrumen-Zeile
+  await page.click('#areas button[data-area="cue"]');
+  assert.ok(await page.evaluate(() => document.querySelector('#crumbBar').hidden || document.querySelector('#crumbBar').offsetParent === null), 'keine Zeile im Ablauf');
+  await page.click('#areas button[data-area="room"]');
+  await page.waitForFunction(() => !document.querySelector('#crumbBar').hidden && document.querySelector('#areaRoom').contains(document.querySelector('#crumbBar')) && document.querySelector('#crumbs').textContent.startsWith('Raum'), { timeout: T(5000) });
+  await page.click('#areas button[data-area="play"]');
+});
+
+await step('Redesign R3: Suche/Befehlspalette – Strg+K und 🧰 › 🔍: Lied, Gruppe, Einstellungs-Reiter, Pfeiltasten und Enter springen dorthin', async () => {
+  assert.ok(r3, 'Testdaten');
+  const pal = async (q) => {
+    await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.querySelector('#dlgPalette').open && document.activeElement?.id === 'palQ', { timeout: T(3000) });
+    await page.keyboard.type(q);
+    await page.waitForFunction(() => document.querySelectorAll('#palList button[data-pi]').length > 0, { timeout: T(3000) });
+  };
+  // Lied aus Bedienen heraus: Enter springt in den Lied-Editor, Rückweg führt nach Bedienen
+  await pal('R3 Lied');
+  assert.match(await page.$eval('#palList button.sel', (b) => b.textContent), /Lied\s*R3 Lied/, 'erster Treffer: das Lied');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => !document.querySelector('#dlgPalette').open && !document.querySelector('#setupSongs').hidden && document.querySelector('#setupSongs [data-title]')?.value === 'R3 Lied', { timeout: T(8000) });
+  assert.match(await page.$eval('#crumbReturn', (b) => b.textContent), /zurück zu „Bedienen“/);
+  // Gruppe mit Pfeiltaste: Treffer wählen
+  await pal('R3 Gru');
+  const items = await page.$$eval('#palList button[data-pi]', (l) => l.map((b) => b.textContent.replace(/\s+/g, ' ').trim()));
+  const gi = items.findIndex((x) => /^Gruppe\s*R3 Gruppe/.test(x));
+  assert.ok(gi >= 0, 'Gruppe gefunden: ' + items);
+  for (let i = 0; i < gi; i++) await page.keyboard.press('ArrowDown');
+  await page.keyboard.press('Enter');
+  await page.waitForFunction((g) => !document.querySelector('#setupGroups').hidden && document.querySelector('#grList button.on')?.dataset.gid === String(g) && document.querySelector('#grName')?.value === 'R3 Gruppe', { timeout: T(8000) }, r3.group);
+  // Einstellungs-Reiter über 🧰 › 🔍
+  await menuClick('#tSearch');
+  await page.waitForFunction(() => document.querySelector('#dlgPalette').open, { timeout: T(3000) });
+  await page.keyboard.type('Zugang');
+  await page.waitForFunction(() => [...document.querySelectorAll('#palList button')].some((b) => /Einstellungen/.test(b.textContent) && /Zugang/.test(b.textContent)), { timeout: T(3000) });
+  await page.evaluate(() => [...document.querySelectorAll('#palList button')].find((b) => /Einstellungen/.test(b.textContent) && /Zugang/.test(b.textContent)).click());
+  await page.waitForFunction(() => document.querySelector('#dlgSettings').open && document.querySelector('#dlgSettings .sttabs [data-tab="zugang"]').getAttribute('aria-selected') === 'true', { timeout: T(5000) });
+  await page.evaluate(() => document.querySelector('#dlgSettings').close());
+  // Escape schließt die Palette
+  await pal('Szenen');
+  await page.keyboard.press('Escape');
+  await page.waitForFunction(() => !document.querySelector('#dlgPalette').open, { timeout: T(3000) });
+  await page.evaluate(async (x) => {
+    const api = window.ldc.api;
+    const all = (await api.call('project.extra.get', { key: 'songs' })).value, mine = all.filter((s) => s.id.startsWith('r3'));
+    await api.call('project.extra.set', { key: 'songs', value: all.filter((s) => !s.id.startsWith('r3')) });
+    const own = mine.flatMap((s) => [s.chaser, ...s.parts.flatMap((p) => [p.scene, p.coll])]).filter(Number.isInteger);
+    for (const id of [...own, x.chaser, x.scene]) await api.call('function.delete', { id }).catch(() => {});
+    await api.call('group.delete', { id: x.group }).catch(() => {});
+  }, r3);
+  await page.click('#areas button[data-area="play"]');
 });
 
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {

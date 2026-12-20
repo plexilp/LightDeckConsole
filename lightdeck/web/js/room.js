@@ -133,6 +133,7 @@ export function mountRoom(ctx, getStage) {
   function renderForm() {
     const f = fixture();
     updateArrange();
+    window.dispatchEvent(new Event('ldc:where'));   /* Brotkrumen „Raum › Lampen › …“ (orient.js) */
     $('#fxEmpty').hidden = !!f; form.hidden = !f;
     if (!f) return;
     $('#fxTitle').textContent = sel.size > 1 ? t('{n} Lampen gewählt – eingegebene Werte gelten für alle', { n: sel.size }) : `${f.name} · U${f.universe}·${f.address}`;

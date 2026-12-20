@@ -167,6 +167,22 @@ Si l’équipe fait aussi le son, il faut pour chaque chant et chaque étape que
 
 ## Configuration (à partir de technicien)
 
+### Orientation : vue d’ensemble, fil d’Ariane, sauts, recherche
+
+- **⌂ Vue d’ensemble :** la première fois (et via « ⌂ Vue d’ensemble » en haut de la navigation ou du champ de sélection), Configuration
+  ouvre une page d’accueil avec des tuiles colorées, groupées par installation · lumière · office · vue d’ensemble. Chaque tuile montre le
+  nombre et des avertissements, p. ex. « Chants 27 · 11 sans lumière ⚠ » ou « Appareils 13 · 2 non placés dans la salle ». Le champ
+  **« Que veux-tu paramétrer ? »** filtre les tuiles et trouve aussi scènes, chants, conduites, groupes et appareils – toucher les ouvre.
+- **Fil d’Ariane** (seulement dans Configuration et Salle) : « Configuration › Chants › Grand Dieu › Refrain » – chaque élément se touche,
+  **←** revient d’un pas (comme le bouton retour du téléphone ou du navigateur).
+- **Puces de saut** « Scène « Chaud » ↗ » : partout où un élément renvoie à un autre (chant → base, scène de partie, effets, conduite du
+  chant ; pas → scène/chant/show ; élément de disposition → fonction ; scène → « Utilisé par » ; groupe → scènes avec ses projecteurs).
+  Toucher ouvre l’éditeur adapté avec exactement cet élément.
+- **Puce de retour :** après un saut, « ← retour à « Grand Dieu › Refrain » » apparaît en haut – elle ramène exactement là, même après
+  plusieurs sauts. Si tu changes toi-même de section, elle disparaît.
+- **Rechercher et aller (Ctrl+K** ou 🧰 › 🔍 Rechercher) : trouver scènes, chants, conduites, shows, groupes, appareils, onglets de réglages
+  et sujets d’aide ; ↑ ↓ choisir, Entrée y va, Échap ferme.
+
 ### Appareils, plan DMX
 
 - **＋ Ajouter un appareil :** chercher dans la bibliothèque, choisir mode, nombre et adresse. Absent de la bibliothèque ? « Créer un appareil personnel » avec le
