@@ -13,6 +13,7 @@ const R = os.homedir() + '/chromeroot/root';
 const OUT = process.argv[2] || '/tmp/ldc-redesign';
 const PREFIX = process.argv[3] || 'vorher';
 const EXTRA = process.argv.includes('--extra');   // zusätzlich: Werkzeug-Menü, Bearbeiten-Modus
+const R2 = process.argv.includes('--r2');         // Stufe R2: Menü, Einstellungen (alle Reiter), Zugang, Projekte/Versionen, Speicher-Anzeige
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.LDC || 'http://127.0.0.1:9999';
 const browser = await puppeteer.launch({ executablePath: process.env.LDC_CHROME || fileURLToPath(new URL('./chromium-reap.sh', import.meta.url)), headless: true,
@@ -68,6 +69,19 @@ try {
           { function: s(0), hold: null, note: 'Einzug' }, { function: s(1), hold: null, note: 'Begrüßung' }, { function: s(2), hold: null, note: 'Lesung' },
           { function: s(3), hold: null, note: 'Predigt' }, { function: s(4), hold: null, note: 'Fürbitten' }, { function: s(0), hold: null, note: 'Segen' }] });
       });
+      if (R2) {   // benanntes Projekt mit Versionen von Hand und automatisch
+        await page.evaluate(async () => {
+          const api = window.ldc.api, wait = (t) => new Promise((r) => setTimeout(r, t));
+          await api.call('project.autosave.set', { minutes: 0 });
+          await api.call('project.save', { name: 'Unsere Kirche' });
+          for (let i = 0; i < 4; i++) {
+            await wait(1100);
+            await api.call('scene.create', { name: 'Version ' + i });
+            await api.call('project.save', i === 1 ? { name: 'Unsere Kirche' } : { autosave: true });
+          }
+          await api.call('project.autosave.set', { mode: 'change' }).catch(() => api.call('project.autosave.set', { minutes: 5 }));
+        });
+      }
       await sleep(1500);
       prepared = true;
       await page.reload();
@@ -92,6 +106,36 @@ try {
       console.log(file, Math.round(fs.statSync(file).size / 1024) + ' KB');
     };
     const closeMenus = () => page.evaluate(() => { document.body.click(); document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); });
+    if (R2) {
+      if (phase === 2) { await page.close(); continue; }
+      await area('play');
+      await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Ungespeichert ' + Date.now() }));   // Kopfzeile: ungespeichert
+      await sleep(900);
+      await shot('kopfzeile');
+      await click('#tMenu'); await shot('menue'); await closeMenus();
+      const settings = await page.evaluate(() => !!document.querySelector('#dlgSettings'));
+      if (settings) {
+        for (const tab of ['geraet', 'projekt', 'verbindung', 'zugang', 'system']) {
+          await page.evaluate((x) => { location.hash = '#einstellungen/' + x; }, tab);
+          await sleep(1300);
+          await shot('einstellungen-' + tab);
+        }
+        await page.evaluate(() => document.querySelector('#dlgSettings').close());
+        await page.evaluate(() => { history.replaceState(history.state, '', location.pathname + location.search); });
+        await sleep(6500);   // Autosave nach der Änderung
+        await shot('kopfzeile-gespeichert');
+      } else {
+        await click('#tMenu'); await click('#menu button[data-m="access"]'); await sleep(1300); await shot('zugang');
+        await page.evaluate(() => document.querySelector('#dlgAccess').close());
+      }
+      await click('#tMenu'); await click('#menu button[data-m="projects"]'); await sleep(1200);
+      await page.evaluate(() => document.querySelector('#pjList [data-versions]')?.click()); await sleep(1200);
+      await page.evaluate(() => document.querySelector('#pjList .pjversions')?.scrollIntoView({ block: 'center' }));
+      await shot('projekte-versionen');
+      await page.evaluate(() => document.querySelector('#dlgProjects').close());
+      await page.close();
+      continue;
+    }
     if (phase === 1) {
     // Bedienen (Layout)
     await area('play');
