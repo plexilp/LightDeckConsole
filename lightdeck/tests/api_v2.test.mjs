@@ -1834,6 +1834,121 @@ await step('Autospeichern: benanntes Projekt wird nach der eingestellten Zeit ge
   await a.call('project.import', { xml: qxw }); await sleep(2000); // Testprojekt für die folgenden Schritte
 });
 
+await step('Autospeichern bei jeder Änderung (R2): Autosave-Versionen gekennzeichnet, von Hand getrennt, Höchstabstand, Grenzen, wiederherstellen', async () => {
+  // Ruhezeit/Höchstabstand im Test per LDC_AUTOSAVE_QUIET_MS / LDC_AUTOSAVE_MAX_MS verkürzt (test-api.sh)
+  assert.strictEqual((await a.call('project.autosave.set', { mode: 'bogus' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('project.autosave.set', {})).error.code, 'invalid');
+  assert.strictEqual((await a.call('project.save', { name: 'Autosave R2' })).result.saved, true);   // erster Stand: von Hand
+  const r = (await a.call('project.autosave.set', { mode: 'change' })).result;
+  assert.strictEqual(r.autosaveMode, 'change');
+  let info = (await a.call('project.info')).result;
+  assert.strictEqual(info.autosaveMode, 'change'); assert.strictEqual(info.named, true); assert.strictEqual(info.lastSaveKind, 'manual');
+  const saved = async (ms = 8000) => { let i = null; const t0 = Date.now(); while (Date.now() - t0 < ms) { await sleep(150); i = (await a.call('project.info')).result; if (!i.modified) return i; } return i; };
+  const versions = async () => (await a.call('project.versions.list', { name: 'Autosave R2' })).result;
+  await sleep(1100);
+  await a.call('scene.create', { name: 'Auto 1' });
+  const saving = a.until((e) => e.event === 'project.saving' && e.data.kind === 'auto', 8000);
+  info = await saved();
+  assert.strictEqual(info.modified, false, 'nach der Ruhezeit automatisch gespeichert');
+  assert.strictEqual(info.lastSaveKind, 'auto');
+  assert.ok(await saving, 'Ereignis project.saving');
+  let v = await versions();
+  assert.deepStrictEqual(v.map((x) => x.kind), ['manual'], 'vorheriger Stand (von Hand) als Version');
+  assert.ok(/^\d{8}-\d{6}$/.test(v[0].version) && /^\d{4}-\d\d-\d\dT/.test(v[0].time), JSON.stringify(v[0]));
+  await sleep(1100);
+  await a.call('scene.create', { name: 'Auto 2' });
+  await saved();
+  v = await versions();
+  assert.deepStrictEqual(v.map((x) => x.kind), ['auto', 'manual'], 'Autosave-Stand gekennzeichnet');
+  assert.ok(v[0].version.endsWith('-auto'));
+  // von Hand speichern: eigener Stand ohne Kennzeichen
+  await sleep(1100);
+  await a.call('scene.create', { name: 'Hand 1' });
+  assert.strictEqual((await a.call('project.save')).result.saved, true);
+  assert.strictEqual((await a.call('project.info')).result.lastSaveKind, 'manual');
+  await sleep(1100);
+  await a.call('scene.create', { name: 'Auto 3' });
+  await saved();
+  v = await versions();
+  assert.deepStrictEqual(v.map((x) => x.kind), ['manual', 'auto', 'auto', 'manual'], JSON.stringify(v));
+  // Dauer-Änderungen: spätestens nach dem Höchstabstand gespeichert
+  const before = (await a.call('project.info')).result.lastAutosave;
+  let changedWhileBusy = false;
+  for (let i = 0; i < 14; i++) {
+    await a.call('scene.create', { name: 'Dauer ' + i }); await sleep(450);
+    if ((await a.call('project.info')).result.lastAutosave !== before) { changedWhileBusy = true; break; }
+  }
+  assert.ok(changedWhileBusy, 'Höchstabstand: gespeichert, obwohl weiter geändert wurde');
+  await saved();
+  // Wiederherstellen: letzter Stand von Hand (mit „Hand 1“, ohne „Auto 3“)
+  await a.call('project.autosave.set', { mode: 'off' });
+  v = await versions();
+  const hand = v.find((x) => x.kind === 'manual');
+  await a.call('project.open', { name: 'Autosave R2', version: hand.version }); await sleep(1500);
+  let names = (await a.call('function.list')).result.map((f) => f.name);
+  assert.ok(names.includes('Hand 1') && !names.includes('Auto 3'), 'Stand von Hand wiederhergestellt');
+  const auto = v.filter((x) => x.kind === 'auto').pop();   // ältester Autosave-Stand: nach „Auto 1“
+  await a.call('project.open', { name: 'Autosave R2', version: auto.version }); await sleep(1500);
+  names = (await a.call('function.list')).result.map((f) => f.name);
+  assert.ok(names.includes('Auto 1') && !names.includes('Auto 2') && !names.includes('Hand 1'), 'Autosave-Stand wiederhergestellt: ' + auto.version);
+  assert.strictEqual((await a.call('project.open', { name: 'Autosave R2', version: '20260101-000000-x' })).error.code, 'invalid');
+  // Grenze: höchstens 20 Autosave-Versionen, die von Hand bleiben
+  const manualBefore = (await versions()).filter((x) => x.kind === 'manual').length;
+  for (let i = 0; i < 22; i++) {
+    await a.call('scene.create', { name: 'Grenze ' + i });
+    await a.call('project.save', { autosave: true });
+    await sleep(1020);   // Versionen tragen die Sekunde im Namen
+  }
+  v = await versions();
+  assert.ok(v.filter((x) => x.kind === 'auto').length === 20, 'höchstens 20 Autosave-Versionen: ' + v.filter((x) => x.kind === 'auto').length);
+  assert.ok(v.filter((x) => x.kind === 'manual').length >= manualBefore, 'Versionen von Hand bleiben');
+  // Rechte: einstellen nur Admin
+  await a.call('auth.pin.set', { role: 'technician', pin: '7777' });
+  const t = client(); await t.open; await t.call('auth.login', { pin: '7777' });
+  assert.strictEqual((await t.call('project.autosave.set', { mode: 'change' })).error.code, 'forbidden');
+  t.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+  assert.strictEqual((await a.call('project.info')).result.named, false, 'importiert = ohne Namen');
+});
+
+await step('Verbundene Geräte und Sitzungen (R2): Liste ohne Token, IP nur für Admin, Sitzung beenden meldet das Gerät ab', async () => {
+  await a.call('auth.pin.set', { role: 'operator', pin: '4321' });
+  await a.call('auth.pin.set', { role: 'technician', pin: '8765' });
+  const op = client(); await op.open; await op.until((e) => e.event === 'hello');
+  assert.strictEqual((await op.call('auth.login', { pin: '4321' })).result.role, 'operator');
+  const tech = client(); await tech.open; await tech.call('auth.login', { pin: '8765' });
+  // verbundene Geräte: ab Techniker, IP nur Admin
+  assert.strictEqual((await op.call('system.clients')).error.code, 'forbidden');
+  const ct = (await tech.call('system.clients')).result;
+  assert.ok(ct.count >= 3 && ct.clients.every((c) => !('ip' in c) && !('token' in c)), JSON.stringify(ct));
+  assert.ok(ct.clients.some((c) => c.self && c.role === 'technician' && c.user === 'pin:technician'));
+  const ca = (await a.call('system.clients')).result;
+  assert.ok(ca.clients.every((c) => typeof c.ip === 'string' && /^\d{4}-/.test(c.since)), JSON.stringify(ca.clients[0]));
+  // Sitzungen: nur Admin, ohne Token
+  assert.strictEqual((await tech.call('auth.sessions.list')).error.code, 'forbidden');
+  assert.strictEqual((await tech.call('auth.sessions.revoke', { session: 'x' })).error.code, 'forbidden');
+  const list = (await a.call('auth.sessions.list')).result.sessions;
+  const json = JSON.stringify(list);
+  assert.ok(!json.includes('token') && !json.includes(ADMIN_PW), 'keine Geheimnisse');
+  const mine = list.find((s) => s.current);
+  assert.ok(mine && mine.user === 'admin' && mine.id.length === 16 && mine.created, json);
+  const opSes = list.find((s) => s.user === 'pin:operator' && s.connected >= 1);
+  assert.ok(opSes && opSes.role === 'operator', json);
+  assert.strictEqual((await a.call('auth.sessions.revoke', { session: mine.id })).error.code, 'invalid', 'eigene Sitzung über Abmelden');
+  assert.strictEqual((await a.call('auth.sessions.revoke', { session: '0123456789abcdef' })).error.code, 'notfound');
+  assert.strictEqual((await a.call('auth.sessions.revoke', {})).error.code, 'invalid');
+  const n0 = op.events.length;
+  const r = (await a.call('auth.sessions.revoke', { session: opSes.id })).result;
+  assert.ok(r.revoked && r.disconnected >= 1, JSON.stringify(r));
+  assert.ok(await op.until((e, i) => e.event === 'hello' && op.events.indexOf(e) >= n0 && e.data.role !== 'operator', 3000), 'Gerät bekommt neue Rolle');
+  assert.notStrictEqual((await op.call('auth.whoami')).result.role, 'operator');
+  assert.ok(!(await a.call('auth.sessions.list')).result.sessions.some((s) => s.id === opSes.id), 'Sitzung weg');
+  assert.ok((await a.call('system.log')).result.entries.some((e) => e.action === 'auth.sessions.revoke'), 'im Protokoll');
+  op.ws.close(); tech.ws.close();
+  await a.call('auth.pin.set', { role: 'operator', pin: null });
+  await a.call('auth.pin.set', { role: 'technician', pin: null });
+});
+
 await step('Zeitpläne: zur Uhrzeit des Geräts starten, anderer Wochentag nicht, einmal pro Tag, Protokoll', async () => {
   await a.call('function.stopAll');
   const t = (await a.call('system.time')).result;

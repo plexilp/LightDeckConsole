@@ -23,6 +23,7 @@
 #include <QHash>
 #include <QDateTime>
 #include <QJsonObject>
+#include <QJsonArray>
 
 class QHttpRequest;
 class QHttpResponse;
@@ -95,6 +96,12 @@ public:
     /** Konto löschen (nicht das letzte Admin-Konto); Fehlertext oder leer */
     QString removeUser(const QString &user);
     QJsonObject settings() const;
+    /** LightDeck Console R2: angemeldete Sitzungen (ohne Token): id, user, role, created, lastSeen */
+    QJsonArray sessionList() const;
+    /** Sitzung beenden; id aus sessionList. false = nicht gefunden */
+    bool revokeSession(const QString &id);
+    /** Kennung einer Sitzung zum Token (Anfang des Token-Hashes, lässt keinen Rückschluss auf das Token zu) */
+    static QString sessionId(const QString &token);
 
 signals:
     void settingsChanged();
@@ -103,7 +110,7 @@ signals:
 
 private:
     struct Account { QString hash; Role role = Operator; };
-    struct Session { QString user; Role role = Guest; QDateTime lastSeen; };
+    struct Session { QString user; Role role = Guest; QDateTime lastSeen; QDateTime created; };
     struct Failures { int count = 0; QDateTime lockedUntil; QDateTime last; };
 
     void load();

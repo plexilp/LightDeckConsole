@@ -47,6 +47,7 @@ if(qmlui)
         ../../lightdeck/server/ldcapi_functions.cpp
         ../../lightdeck/server/ldcapi_palettes.cpp ../../lightdeck/server/ldcapi_schedule.cpp ../../lightdeck/server/ldcapi_input.cpp ../../lightdeck/server/ldcapi_show.cpp ../../lightdeck/server/ldcapi_showplay.cpp ../../lightdeck/server/ldcapi_media.cpp ../../lightdeck/server/ldcapi_audiotrigger.cpp ../../lightdeck/server/ldcapi_update.cpp ../../lightdeck/server/ldcapi_backup.cpp ../../lightdeck/server/ldcapi_replace.cpp ../../lightdeck/server/ldcapi_library.cpp ../../lightdeck/server/ldcapi_patterns.cpp ../../lightdeck/server/ldcapi_keypad.cpp ../../lightdeck/server/ldcapi_layouts.cpp ../../lightdeck/server/ldcapi_usage.cpp ../../lightdeck/server/ldcapi_chgroups.cpp ../../lightdeck/server/ldcapi_merge.cpp
         ../../lightdeck/server/ldcapi_health.cpp ../../lightdeck/server/ldcapi_present.cpp ../../lightdeck/server/ldcapi_songs.cpp ../../lightdeck/server/ldcapi_emergency.cpp ../../lightdeck/server/ldcapi_inputlog.cpp
+        ../../lightdeck/server/ldcapi_autosave.cpp ../../lightdeck/server/ldcapi_sessions.cpp
         ../../lightdeck/server/ldclog.cpp ../../lightdeck/server/ldclog.h
         ../../lightdeck/server/ldcprojectdata.cpp ../../lightdeck/server/ldcprojectdata.h
         ../../lightdeck/server/ldcauth.cpp ../../lightdeck/server/ldcauth.h
