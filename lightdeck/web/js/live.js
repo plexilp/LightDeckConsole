@@ -153,8 +153,12 @@ async function reloadShow() {
       if (v === layoutsVersion && !savePending && !layoutsUnsaved) {
         // Stand mit Revision holen (Grundlage für das Speichern mit Konfliktschutz)
         const r = await api.call('project.extra.get', { key: 'layouts' }).catch(() => null);
-        st.layouts = normLayouts((r ? r.value : extra.layouts) || [], normalizeLayouts);
-        setLayoutsBase(st.layouts, r?.rev ?? null);
+        // während des Holens geändert (Antippen, Bearbeiten – im langsamen WLAN dauert das): die eigene Änderung gewinnt,
+        // das Speichern mit Konfliktschutz führt sie mit dem Stand des Servers zusammen
+        if (v === layoutsVersion && !savePending && !layoutsUnsaved) {
+          st.layouts = normLayouts((r ? r.value : extra.layouts) || [], normalizeLayouts);
+          setLayoutsBase(st.layouts, r?.rev ?? null);
+        }
       } else if (layoutsUnsaved && !savePending) {
         layoutsVersion++; doSaveLayouts();   // nach Verbindungsabbruch: eigene Änderung jetzt senden (wird ggf. zusammengeführt)
       }
@@ -452,6 +456,16 @@ function saveLayouts(fromHistory = false) {
 async function doSaveLayouts(attempt = 0) {
   savePending = true;
   try {
+    // Stand ohne Revision (Laden mit Revision scheiterte, z. B. als Gast geladen und dann angemeldet): erst den Stand des Servers holen
+    // und die eigenen Änderungen darauf anwenden – sonst überschriebe dieses Speichern ohne Konfliktschutz die Änderung eines anderen Geräts
+    if (layoutsRev === null) {
+      const r0 = await api.call('project.extra.get', { key: 'layouts' }).catch(() => null);
+      if (r0 && r0.rev !== undefined && r0.rev !== null) {
+        const server = normLayouts(r0.value || [], normalizeLayouts);
+        mergeLayouts(server);
+        setLayoutsBase(server, r0.rev);
+      }
+    }
     const sent = st.layouts;
     const r = await api.call('project.extra.set', { key: 'layouts', value: sent, ...(layoutsRev !== null ? { ifRev: layoutsRev } : {}) });
     setLayoutsBase(sent, r.rev);
@@ -486,7 +500,11 @@ async function refreshLayouts() {
     else { st.layouts = server; setLayoutsBase(server, r.rev); }
     if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
     buildPads();
-  } catch { layoutsStale = true; }
+  } catch {
+    // Zeitüberschreitung (Server beschäftigt): später erneut, sonst zeigte dieses Gerät die Änderung des anderen nie
+    layoutsStale = true;
+    setTimeout(() => { if (layoutsStale && api.connected && !savePending && !st.editing) refreshLayouts(); }, 3000);
+  }
 }
 function chooseLayout(id) {
   if (KIOSK) return; // im Kiosk-Modus fest
@@ -1955,16 +1973,34 @@ function busyReason() {
     : savePending ? t('Layout wird gespeichert')
     : document.querySelector('dialog[open]') ? t('ein Fenster ist offen')
     : document.querySelector('#scList button.draft') ? t('blind vorgemerkte Szenen')
-    : document.querySelector('.cueeditor.dirty') ? t('ungespeicherte Schritte') : '';
+    : document.querySelector('.cueeditor.dirty') ? t('ungespeicherte Schritte')
+    : typing() ? t('Eingabe läuft') : '';
+}
+/** Eingabefeld mit dem Fokus (Text, Zahl, Auswahl) – beim Neuzeichnen ginge die Eingabe verloren */
+function typing() {
+  const a = document.activeElement;
+  return !!a && a !== document.body && a.matches('textarea, select, [contenteditable="true"], input:not([type="button"]):not([type="checkbox"]):not([type="radio"]):not([type="range"]):not([type="color"]):not([type="file"])')
+    && !!a.closest('main');
 }
 let resyncs = 0, lastOpen = null;
 function loadInfo() {
   return api.call('system.info').then((i) => { st.info = i; $('#aboutLine').textContent = t('{name} · API {api} · Basis QLC+ {qlc}', { name: i.name, api: i.api, qlc: i.qlcVersion }); }).catch(() => {});
 }
 /** nach dem Wiederverbinden: alles, was die Oberfläche zwischengespeichert hat, ist neu geladen (reloadShow) – hier der Rest */
+let refreshLater = null;
 function afterReconnect(info) {
   resyncs++;
-  if (!busyReason()) setupArea.refresh?.();   // offener Unterbereich in „Einrichten“ (nicht mitten in einer Bearbeitung)
+  // offener Unterbereich in „Einrichten“ neu laden – nicht mitten in einer Bearbeitung oder Eingabe, dann sobald sie vorbei ist
+  clearInterval(refreshLater); refreshLater = null;
+  if (!busyReason()) setupArea.refresh?.();
+  else {
+    const t0 = Date.now();
+    refreshLater = setInterval(() => {
+      if (!api.connected || Date.now() - t0 > 120000) { clearInterval(refreshLater); refreshLater = null; return; }
+      if (busyReason()) return;
+      clearInterval(refreshLater); refreshLater = null; setupArea.refresh?.();
+    }, 1500);
+  }
   widgets?.refreshLive?.(); updateFaders(); updatePads();
   api.emit('resync', info);
   // Server-Neustart meldet alerts.js; sonst kurz bestätigen
@@ -2105,7 +2141,7 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

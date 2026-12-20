@@ -33,10 +33,14 @@ export class LdcClient {
     this.wantLogout = false; // selbst abgemeldet: kein Hinweis „Sitzung abgelaufen“
     this.intentional = false; // selbst neu verbunden (Anmelden/Abmelden): kein Hinweis „wieder verbunden“
     this.stats = { connects: 0, drops: 0, timeouts: 0 };
+    this.lastDrop = null;    // letzter Abbruch { why, at } – zur Fehlersuche (dbg)
+    this.strikes = 0;        // Prüfungen ohne Antwort hintereinander
     this.connect();
     // Herzschlag: eine halb offene Verbindung (Handy gesperrt, WLAN kurz weg, Proxy hängt) zeigt sonst weiter „verbunden“,
-    // und Befehle kommen nie an. Kam IDLE_MS nichts, eine kleine Anfrage; ohne Antwort nach PROBE_MS wird neu verbunden
-    // (tote Verbindung nach spätestens ~10 s erkannt). Der Server sendet selbst alle 5 s einen Ping (Steuerrahmen, im Browser unsichtbar).
+    // und Befehle kommen nie an. Kam IDLE_MS nichts, eine kleine Anfrage; ohne Antwort nach PROBE_MS wird geprüft, ob überhaupt noch
+    // etwas ankommt: kamen Ereignisse, aber keine Antwort → Senden geht nicht mehr, neu verbinden. Kam gar nichts, kann auch der Server
+    // nur beschäftigt sein (Pi speichert, rechnet Lieder) – dann erst nach DEAD_MS Stille aufgeben (tote Verbindung nach ~13–16 s erkannt,
+    // nach dem Aufwachen des Handys sofort). Der Server sendet selbst alle 5 s einen Ping (Steuerrahmen, im Browser unsichtbar).
     this.beatTimer = setInterval(() => this.heartbeat(), 2000);
     // Tab wieder vorn, Seite aus dem Browser-Speicher, Netz wieder da, Fenster wieder aktiv: sofort prüfen bzw. sofort verbinden
     if (typeof document !== 'undefined') {
@@ -49,12 +53,14 @@ export class LdcClient {
       window.addEventListener('online', () => this.wake());
       window.addEventListener('focus', () => this.wake());
       // Gerät meldet „kein Netz“ (WLAN aus, Flugmodus): die Verbindung ist sicher weg – nicht erst auf die Prüfung warten
-      window.addEventListener('offline', () => { if (this.ws) this.drop(); });
+      window.addEventListener('offline', () => { if (this.ws) this.drop('offline'); });
     }
   }
 
   static get IDLE_MS() { return 5000; }
   static get PROBE_MS() { return 4000; }
+  /** so lange darf gar nichts kommen, bevor eine Verbindung ohne Antwort auf die Prüfung als tot gilt */
+  static get DEAD_MS() { return 12000; }
   /** Frist der Prüfung: im langsamen WLAN (hohe Antwortzeiten) großzügiger, damit keine lebende Verbindung grundlos neu aufgebaut
    *  wird (das kostet dort ein komplettes Neuladen) – 4 bis 8 s */
   probeTimeout(base = LdcClient.PROBE_MS) { return Math.round(Math.min(8000, Math.max(base, 2000 + 3 * (this.rtt || 0)))); }
@@ -87,15 +93,27 @@ export class LdcClient {
     if (!force && Date.now() - this.lastMsg < LdcClient.IDLE_MS) return;   // es kamen gerade Nachrichten – lebt
     // läuft ein großer Vorgang (Projekt öffnen, Sicherung), antwortet der Server evtl. länger nicht – dann großzügiger prüfen
     const long = [...this.pending.values()].some((p) => p.heavy);
-    const ws = this.ws;
+    const ws = this.ws, sent = Date.now();
+    let again = false;
     this.probe = this.call('auth.whoami', {}, long ? 15000 : probeMs)
-      .catch((e) => { if (e.code === 'timeout' && this.ws === ws) { this.stats.timeouts++; this.drop(); } })
-      .finally(() => { this.probe = null; });
+      .then(() => { this.strikes = 0; })
+      .catch((e) => {
+        if (e.code !== 'timeout' || this.ws !== ws) return;
+        this.stats.timeouts++;
+        const heard = this.lastMsg >= sent, silent = Date.now() - this.lastMsg;
+        // gar nichts kam: Server evtl. nur beschäftigt (eine Anfrage nach der anderen) – erst nach langer Stille aufgeben
+        if (!heard && silent < LdcClient.DEAD_MS) { again = true; return; }
+        // eben kam etwas (z. B. die späte Antwort auf einen langen Befehl): die Antwort auf die Prüfung steht vermutlich dahinter – einmal nachfragen
+        if (heard && silent < 1500 && this.strikes++ < 1) { again = true; return; }
+        this.drop(heard ? 'probe-unanswered' : 'probe-silent');
+      })
+      .finally(() => { this.probe = null; if (again && this.ws === ws) this.heartbeat(true); });
   }
 
   /** Verbindung sofort aufgeben (ohne auf das Schließen zu warten, das bei toter Leitung Minuten dauern kann) */
-  drop() {
+  drop(why = 'drop') {
     const ws = this.ws; if (!ws) return;
+    this.lastDrop = { why, at: Date.now() };
     ws.onclose = null; ws.onmessage = null; ws.onerror = null; ws.onopen = null;
     try { ws.close(); } catch (_) { /* egal */ }
     this.stats.drops++;
@@ -106,6 +124,7 @@ export class LdcClient {
     const was = this.connected;
     this.connected = false;
     this.ws = null;
+    this.strikes = 0;
     clearTimeout(this.connectTimer); this.connectTimer = null;
     if (was) this.offlineSince = Math.max(this.lastMsg, this.lastOpen) || Date.now();
     for (const p of this.pending.values()) { clearTimeout(p.timer); p.reject(new LdcError('closed', t('Verbindung getrennt'))); }
@@ -161,9 +180,16 @@ export class LdcClient {
     this.attempts++;
     this.stats.connects++;
     // Verbindungsaufbau hängt (Handy im Funkloch, Proxy antwortet nicht): nach 8 s aufgeben und neu versuchen,
-    // statt auf das TCP-Zeitlimit des Systems (oft über eine Minute) zu warten
+    // statt auf das TCP-Zeitlimit des Systems (oft über eine Minute) zu warten. Steht die Leitung schon (onopen) und nur die
+    // Begrüßung fehlt, ist der Server erreichbar, aber beschäftigt (Pi lädt ein Projekt, alle Geräte melden sich gleichzeitig):
+    // dann länger warten, statt immer wieder neu anzufangen.
     clearTimeout(this.connectTimer);
-    this.connectTimer = setTimeout(() => { if (this.ws === ws && !this.connected) this.drop(); }, 8000);
+    this.connectTimer = setTimeout(() => { if (this.ws === ws && !this.connected) this.drop('connect-timeout'); }, 8000);
+    ws.onopen = () => {
+      if (this.ws !== ws || this.connected) return;
+      clearTimeout(this.connectTimer);
+      this.connectTimer = setTimeout(() => { if (this.ws === ws && !this.connected) this.drop('hello-timeout'); }, 25000);
+    };
     ws.onmessage = (m) => {
       if (this.ws !== ws) return;
       this.lastMsg = Date.now();
@@ -280,7 +306,7 @@ export class LdcClient {
   reconnect() {
     this.attempts = 0;
     this.intentional = true;
-    if (this.ws && this.ws.readyState <= 1) { this.drop(); return; }
+    if (this.ws && this.ws.readyState <= 1) { this.drop('relogin'); return; }
     this.connectNow();
   }
 }
