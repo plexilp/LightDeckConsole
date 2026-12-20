@@ -334,6 +334,9 @@ fixture list opens the type of a fixture.
 - **RGB pattern › Blend:** normal, add, subtract or mask – for layering several patterns.
 - **Channel groups** (Setup › Groups, at the bottom): named channels, e.g. “all pan” – choose fixtures (all or a group) and the channel type.
   In a layout, a **fader “Channels”** on it: range from/to, invert, release at the bottom. It overrides the scenes (like group colours).
+  **⚙ per channel:** “follows the fader” (0–100 %) or “fixed” with a value 0–255 – the fixed value applies as soon as the fader is above 0;
+  at the bottom everything is released (running scenes apply again). Example Eurolite LED Theatre COB 200 WW/CW: dimmer follows, warm white
+  fixed 255, cold white fixed 0 – so the lamp lights up at 1 %. **＋ Dimmer + white full** creates such a channel group from the chosen fixtures.
 - **Buttons & faders:** also next/previous page, next layout, tap tempo and light to music on/off via key or MIDI.
 
 ### Groups

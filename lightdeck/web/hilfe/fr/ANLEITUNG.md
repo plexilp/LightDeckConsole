@@ -336,6 +336,9 @@ liste des appareils ouvre le type d’un projecteur.
 - **Motif RGB › Mélanger :** normal, additionner, soustraire ou masque – pour superposer plusieurs motifs.
 - **Groupes de canaux** (Configuration › Groupes, en bas) : canaux nommés, p. ex. « tous les Pan » – choisir les projecteurs (tous ou un groupe) et le type de canal.
   Dans le Layout, un **fader « Canaux »** dessus : plage de/à, inverser, libérer tout en bas. Il force les scènes (comme les couleurs de groupe).
+  **⚙ par canal :** « suit le fader » (0–100 %) ou « fixe » avec une valeur 0–255 – la valeur fixe s’applique dès que le fader est au-dessus
+  de 0 ; tout en bas, tout est relâché (les scènes en cours s’appliquent à nouveau). Exemple Eurolite LED Theatre COB 200 WW/CW : gradateur suit,
+  blanc chaud fixe 255, blanc froid fixe 0 – le projecteur s’allume dès 1 %. **＋ Gradateur + blanc plein** crée un tel groupe à partir des projecteurs choisis.
 - **Touches & curseurs :** en plus page suivante/précédente, Layout suivant, taper le tempo et Lumière sur la musique on/off par touche ou MIDI.
 
 ### Groupes

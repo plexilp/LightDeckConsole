@@ -703,6 +703,10 @@ function updateFaders() {
   }
 }
 const faderSend = new Map();
+/** Werte einer Kanalgruppe: „folgt dem Fader“ = out, „fest“ = eigener Wert, sobald der Fader über 0 steht (sonst 0) */
+function chgroupValues(g, pos, out) {
+  return g.channels.map((c) => ({ fixture: c.fixture, channel: c.channel, value: c.mode === 'fixed' ? (pos > 0 ? c.value : 0) : out }));
+}
 function setFaderValue(it, v) {
   v = Math.max(0, Math.min(255, Math.round(v)));
   if (!canOperate()) return;
@@ -718,7 +722,7 @@ function setFaderValue(it, v) {
       const k = (it.invert ? 255 - s.value : s.value) / 255, lo = it.min ?? 0, hi = it.max ?? 255;
       const out = Math.round(lo + (hi - lo) * k), key = 'cf-' + it.id;
       const call = s.value === 0 && it.release0 !== false ? api.call('engine.override.clear', { key })
-        : api.call('engine.override.set', { key, values: g.channels.map((c) => ({ fixture: c.fixture, channel: c.channel, value: out })) });
+        : api.call('engine.override.set', { key, values: chgroupValues(g, s.value, out) });
       call.catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); });
       clearTimeout(s.live); s.live = setTimeout(() => api.call('project.live.set', { item: it.id, value: s.value }).catch(() => {}), 300);
     };

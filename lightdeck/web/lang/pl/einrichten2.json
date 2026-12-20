@@ -654,5 +654,16 @@
  "{n} weitere Projekte angepasst.": "Dostosowano inne projekty: {n}.",
  "„{name}“ gibt es schon.": "„{name}” już istnieje.",
  "✎ Gerätetyp umbenennen": "✎ Zmień nazwę typu oprawy",
- "✓ Umbenennen": "✓ Zmień nazwę"
+ "✓ Umbenennen": "✓ Zmień nazwę",
+ "\"value\" 0–255 für feste Kanäle angeben": "Podaj \"value\" 0–255 dla stałych kanałów",
+ "Diese Lampen haben keine Dimmer- oder Weiß-Kanäle.": "Te lampy nie mają kanałów ściemniacza ani bieli.",
+ "Dimmer + Weiß": "Ściemniacz + biel",
+ "Dimmer folgen dem Fader, Weiß/Warmweiß fest 255, Kaltweiß fest 0 – für Lampen, die nur mit Dimmer dunkel bleiben": "Ściemniacze podążają za suwakiem, biel/ciepła biel stała 255, zimna biel stała 0 – dla lamp, które z samym ściemniaczem pozostają ciemne",
+ "Fester Wert (0–255)": "Stała wartość (0–255)",
+ "Je Kanal: „folgt dem Fader“ (0–100 %) oder „fest“ – der feste Wert gilt, sobald der Fader über 0 steht. Ganz unten wird alles freigegeben. Beispiel Eurolite LED Theatre COB 200 WW/CW: Dimmer folgt, Warmweiß fest 255, Kaltweiß fest 0.": "Dla każdego kanału: „podąża za suwakiem” (0–100 %) lub „stała” – stała wartość działa, gdy tylko suwak jest powyżej 0. Na samym dole wszystko jest zwalniane. Przykład Eurolite LED Theatre COB 200 WW/CW: ściemniacz podąża, ciepła biel stała 255, zimna biel stała 0.",
+ "Kanäle: folgen dem Fader oder fester Wert": "Kanały: podążają za suwakiem lub stała wartość",
+ "Verhalten des Kanals": "Zachowanie kanału",
+ "fest": "stała",
+ "folgt dem Fader": "podąża za suwakiem",
+ "＋ Dimmer + Weiß voll": "＋ Ściemniacz + pełna biel"
 }

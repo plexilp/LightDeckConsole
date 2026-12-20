@@ -332,6 +332,9 @@ liście urządzeń otwiera typ oprawy.
 - **Wzory RGB › Mieszanie:** normalnie, dodaj, odejmij lub maska – do nakładania kilku wzorów na siebie.
 - **Grupy kanałów** (Konfiguracja › Grupy, na dole): nazwane kanały, np. „wszystkie Pan” – wybierz oprawy (wszystkie lub grupę) i rodzaj kanału.
   W layoucie **fader „Kanały”** na ich podstawie: zakres od/do, odwróć, na samym dole zwolnij. Nadpisuje sceny (jak kolory grup).
+  **⚙ dla każdego kanału:** „podąża za suwakiem” (0–100 %) lub „stała” z wartością 0–255 – stała wartość działa, gdy tylko suwak jest powyżej 0;
+  na samym dole wszystko jest zwalniane (działające sceny znów obowiązują). Przykład Eurolite LED Theatre COB 200 WW/CW: ściemniacz podąża,
+  ciepła biel stała 255, zimna biel stała 0 – lampa świeci już przy 1 %. **＋ Ściemniacz + pełna biel** tworzy taką grupę z wybranych opraw.
 - **Klawisze i regulatory:** dodatkowo następna/poprzednia strona, następny layout, wystukanie tempa i Światło do muzyki wł./wył. klawiszem lub MIDI.
 
 ### Grupy
