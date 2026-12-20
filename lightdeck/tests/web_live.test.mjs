@@ -6712,6 +6712,109 @@ await step('Redesign R4: Basis direkt im Lied (Karte je Gruppe), geteilte Basis 
   }
 });
 
+await step('Schublade: „Im Raum auswählen“ im Szenen-Editor über dem Lied – Raumbild und Leiste in der Schublade, Lampe antippen und färben, „Fertig“ → alles wieder an seinem Platz (PC und Handy mit Touch)', async () => {
+  const env = await page.evaluate(() => {
+    const f = window.ldc.st.show.fixtures.find((x) => x.channels.some((c) => c.role === 'blue') && x.channels.some((c) => c.role === 'green'));
+    return f ? { q: f.qlcId, n: f.channels.length } : null;
+  });
+  assert.ok(env, 'Farb-Lampe');
+  const made = { songs: ['r4dz'], fns: [] };
+  let scId = null;
+  const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
+  const homeOk = () => page.evaluate(() => {
+    const h = document.querySelector('#stageHome'), box = document.querySelector('#stageBox'), bar = document.querySelector('#lsBar');
+    return !document.querySelector('.drawer') && h.parentElement === document.querySelector('main > .left') && box.parentElement === h
+      && bar.parentElement === document.querySelector('main > .left') && bar.hidden && !document.body.classList.contains('lampselecting')
+      && !document.body.classList.contains('lampselect-drawer') && !window.ldc.stage.selectMode && document.querySelectorAll('#stageBox').length === 1 && document.querySelectorAll('#lsBar').length === 1;
+  });
+  /** eine Farb-Lampe, die im Grundriss frei liegt (nicht unter den Chips) */
+  const findFree = () => page.evaluate(() => {
+    const s = window.ldc.stage, cr = s.canvas.getBoundingClientRect();
+    const rgb = new Set(window.ldc.st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'blue')).map((f) => f.id));
+    const free = s.hits.filter((h) => rgb.has(h.id) && s.hits.every((o) => o === h || Math.hypot(o.x - h.x, o.y - h.y) > 26))
+      .map((h) => ({ id: h.id, qid: window.ldc.st.show.fixtures.find((f) => f.id === h.id).qlcId, ...s.screenOf(h.id) }))
+      .filter((p) => p.x > cr.left + 20 && p.x < cr.right - 20 && p.y > cr.top + 20 && p.y < cr.bottom - 50);
+    return free[0] || null;
+  });
+  const flow = async (touch, shotName) => {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('songs');
+    await clickRetry('#setupSongs [data-song="r4dz"]');
+    await page.waitForSelector('#setupSongs [data-basedrawer]', { timeout: T(8000) });
+    await clickNow('#setupSongs [data-basedrawer]');
+    await page.waitForFunction(() => document.querySelector('.drawer.shown #setupScenes.indrawer') && document.querySelector('#scName')?.value === 'R4 Raumwahl'
+      && document.querySelector('.drawer #scRoomPick'), { timeout: T(8000) });
+    if (!(await page.$eval('#scRoomPick', (b) => b.classList.contains('on')))) await clickNow('#scRoomPick');
+    // Raumbild oben in der Schublade, Leiste unten in der Schublade (nicht dahinter)
+    await page.waitForFunction(() => document.querySelector('.drawer [data-drawerstage] #stageBox:not([hidden])') && document.querySelector('.drawer [data-drawerfoot] #lsBar:not([hidden])')
+      && window.ldc.stage.selectMode && document.querySelector('#stageBox').getBoundingClientRect().height > 120, { timeout: T(3000) });
+    const geo = await page.evaluate(() => {
+      const r = (s) => document.querySelector(s).getBoundingClientRect(), p = r('.drawer .drawerpanel'), b = r('#stageBox'), bar = r('#lsBar'), body = r('.drawer .drawerbody');
+      return { inPanel: b.left >= p.left - 1 && b.right <= p.right + 1 && bar.left >= p.left - 1 && bar.bottom <= p.bottom + 1, barBelow: bar.top >= body.bottom - 1, stageAbove: b.bottom <= body.top + 1, h: b.height, vh: innerHeight };
+    });
+    assert.ok(geo.inPanel && geo.barBelow && geo.stageAbove, 'Raumbild oben, Leiste unten in der Schublade ' + JSON.stringify(geo));
+    if (page.viewport().width <= 640) await page.waitForFunction(() => window.ldc.stage.mode === 'plan', { timeout: T(2000) });   // Handy: Grundriss
+    else { await clickNow('#lsChips [data-lsview="plan"]'); await page.waitForFunction(() => window.ldc.stage.mode === 'plan', { timeout: T(2000) }); }
+    await sleep(300);
+    let p = await findFree();
+    for (let i = 0; i < 4 && !p; i++) { const c = await page.evaluate(() => { const r = window.ldc.stage.canvas.getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 }; }); await page.mouse.move(c.x, c.y); await page.mouse.wheel({ deltaY: -250 }); await sleep(300); p = await findFree(); }
+    assert.ok(p, 'frei liegende Farb-Lampe im Grundriss');
+    await page.evaluate(() => window.ldc.lampSelect.clear());   // Auswahl bleibt über Ein-/Ausschalten erhalten – hier frisch anfangen
+    if (touch) await page.touchscreen.tap(p.x, p.y); else await page.mouse.click(p.x, p.y);
+    await page.waitForFunction((id) => window.ldc.lampSelect.has(id) && window.ldc.lampSelect.ids.size === 1, { timeout: T(3000) }, p.id);
+    await setVal('#lsColor', '#00ff00');
+    await page.waitForFunction(async (q, id) => {
+      const v = await window.ldc.api.call('scene.get', { id });
+      const f = window.ldc.st.show.fixtures.find((x) => x.qlcId === q), ch = (role) => f.channels.findIndex((c) => c.role === role);
+      const val = (role) => v.values.find((x) => x.fixture === q && x.channel === ch(role))?.value;
+      return val('green') > 0 && !val('red');
+    }, { timeout: T(6000), polling: 300 }, p.qid, scId);
+    if (shotName) await page.screenshot({ path: shotName });
+    await clickNow('.drawer [data-drawerdone]');
+    await page.waitForFunction(() => !document.querySelector('.drawer') && !document.querySelector('#setupSongs').hidden, { timeout: T(5000) });
+    assert.ok(await homeOk(), 'Raumbild und Leiste wieder an ihrem Platz, Auswahl aus');
+    return p;
+  };
+  try {
+    const sc = await page.evaluate(async (e) => {
+      const api = window.ldc.api;
+      const s = await api.call('scene.create', { name: 'R4 Raumwahl', values: [{ fixture: e.q, channel: 0, value: 0 }], autoLayouts: false });
+      const r = await api.call('project.extra.get', { key: 'songs' });
+      await api.call('project.extra.set', { key: 'songs', value: [...(r.value || []), { id: 'r4dz', title: 'R4 Raumwahl', folder: '', base: s.id, chaser: null,
+        parts: [{ id: 'v', kind: 'verse', name: 'Strophe', color: '#3b7bd8', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null }], order: ['v'] }] });
+      return s.id;
+    }, env);
+    made.fns.push(sc); scId = sc;
+    const hBefore = await page.evaluate(() => document.querySelector('#stageBox').style.height);
+    await flow(false, process.env.LDC_DZ_SHOTS ? '/tmp/dz-1280x800.png' : null);
+    assert.strictEqual(await page.evaluate(() => document.querySelector('#stageBox').style.height), hBefore, 'Höhe wie vorher');
+    // erneut öffnen (Auswahl ist noch eingeschaltet → Raumbild gleich in der Schublade), dann ausschalten: Raumbild zurück, Schublade bleibt
+    await clickNow('#setupSongs [data-basedrawer]');
+    await page.waitForFunction(() => document.querySelector('.drawer [data-drawerstage] #stageBox:not([hidden])') && document.querySelector('.drawer [data-drawerfoot] #lsBar'), { timeout: T(8000) });
+    await clickNow('#scRoomPick');
+    await page.waitForFunction(() => document.querySelector('.drawer.shown') && !document.querySelector('.drawer [data-drawerstage] #stageBox') && !document.querySelector('.drawer #lsBar')
+      && document.querySelector('#stageBox').parentElement.id === 'stageHome' && document.querySelector('#stageHome').parentElement === document.querySelector('main > .left'), { timeout: T(3000) });
+    await clickNow('.drawer [data-drawerdone]');
+    await page.waitForFunction(() => !document.querySelector('.drawer'), { timeout: T(5000) });
+    // Handy (390×844, Touch): Schublade von unten, Raumbild oben im Grundriss, Antippen wählt
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1, isMobile: true, hasTouch: true });
+    await ready();
+    await flow(true, process.env.LDC_DZ_SHOTS ? '/tmp/dz-390x844.png' : null);
+    // LDC_DZ_SHOTS=1: Bilder für die Geräteprüfung auch von Tablet hochkant und PC breit
+    for (const [w, h, touch] of process.env.LDC_DZ_SHOTS ? [[820, 1180, true], [1340, 800, false]] : []) {
+      await page.setViewport({ width: w, height: h, deviceScaleFactor: 1, isMobile: touch, hasTouch: touch });
+      await ready();
+      await flow(touch, `/tmp/dz-${w}x${h}.png`);
+    }
+  } finally {
+    await page.evaluate(() => localStorage.removeItem('ldc.roomPick'));
+    if (page.viewport().width !== 1280) { await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 }); await ready(); }
+    else if (await page.$('#scRoomPick.on')) await clickNow('#scRoomPick').catch(() => {});
+    await r4Cleanup(made);
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Einrichten › Gerätetypen: eigenen Typ umbenennen (Lampen ziehen mit, Geräte-Liste zeigt den neuen Namen), Konflikt → zusammenführen', async () => {
   const qxf = (manu, model) => `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE FixtureDefinition>
