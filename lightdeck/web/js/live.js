@@ -53,6 +53,7 @@ import { mountSettings, stageQuality } from './settings.js';
 import { mountSaveState } from './savestate.js';
 import { mountOrient } from './orient.js';
 import { setJumpChip } from './jumpchip.js';
+import { drawerSlots } from './drawer.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -97,6 +98,7 @@ const canSetup = () => online() && api.can('technician');
 let loading = null, reloadAgain = false;
 let layoutsVersion = 0;   // steigt bei jeder Layout-Änderung über Ereignisse; ein älterer Ladevorgang überschreibt sie nicht
 // Blickwinkel der 3D-Ansicht je Browser (localStorage), damit er auch nach dem Neuladen der Seite bleibt
+let stageHomeMark = null;   // Platz des Raumbilds (#stageHome) – beim Auswählen in der Schublade wandert es dorthin (s. placeStage)
 let stageModeBefore = null;   // Ansicht vor dem Einsetzen in ein Raumbild-Element mit eigener Ansicht (s. placeStage)
 let showLoadedOnce = false;    // erstes Laden der Show: Blickwinkel aus dem Projekt bzw. Browser, danach den aktuellen behalten
 const CAMERA_PREF = 'ldc.camera';
@@ -1683,9 +1685,17 @@ function parkStage() {
   const box = $('#stageBox');
   if (box && box.parentElement !== $('#stageHome')) $('#stageHome').insertBefore(box, $('#stageGrip'));
 }
+/** Platz oben in der Schublade, wenn ein Editor darin Lampen im Raumbild auswählt (lampselect.js setzt body.lampselect-drawer) */
+const drawerStageSlot = () => (document.body.classList.contains('lampselect-drawer') ? drawerSlots()?.stage || null : null);
+/** Schlüssel der gemerkten Höhe: je Bereich, in der Schublade eigener */
+const stageHKey = () => (drawerStageSlot() ? 'drawer' : st.area);
 function placeStage() {
   const box = $('#stageBox'); if (!box) return;
-  const host = st.area === 'play' && !KIOSK ? document.querySelector('#pads [data-stagehost]') : null;   // Kiosk/Pult: keine Bühne
+  const home = $('#stageHome'), dslot = drawerStageSlot();
+  if (!stageHomeMark) { stageHomeMark = document.createComment('stageHome'); home.before(stageHomeMark); }
+  if (dslot) { if (home.parentElement !== dslot) dslot.appendChild(home); }
+  else if (home.previousSibling !== stageHomeMark) stageHomeMark.after(home);
+  const host = !dslot && st.area === 'play' && !KIOSK ? document.querySelector('#pads [data-stagehost]') : null;   // Kiosk/Pult: keine Bühne
   // Raumbild-Element: eigene Ansicht (3D oder Grundriss); oben bzw. im Bereich Raum wieder die vorige
   const want = host ? (itemById(host.closest('[data-item]')?.dataset.item)?.view === 'plan' ? 'plan' : '3d') : null;
   if (want && stage.mode !== want) { stageModeBefore ??= stage.mode; stage.mode = want; }
@@ -1698,8 +1708,8 @@ function placeStage() {
     parkStage();
     box.classList.remove('inwidget');
     box.hidden = !stageOn();
-    const h = st.prefs.stageH?.[st.area];
-    box.style.height = h ? Math.max(80, Math.min(Math.round(innerHeight * 0.8), h)) + 'px' : '';
+    const h = st.prefs.stageH?.[stageHKey()];
+    box.style.height = h ? Math.max(80, Math.min(Math.round(innerHeight * (dslot ? 0.6 : 0.8)), h)) + 'px' : '';
     $('#stageGrip').hidden = box.hidden;
   }
   resizeStage();
@@ -1715,16 +1725,16 @@ function placeStage() {
   });
   grip.addEventListener('pointermove', (e) => {
     if (!drag) return;
-    const h = Math.max(80, Math.min(Math.round(innerHeight * 0.8), Math.round(drag.h + e.clientY - drag.y)));
+    const h = Math.max(80, Math.min(Math.round(innerHeight * (drawerStageSlot() ? 0.6 : 0.8)), Math.round(drag.h + e.clientY - drag.y)));
     $('#stageBox').style.height = h + 'px'; drag.cur = h; resizeStage();
   });
   const end = () => {
     if (!drag) return;
-    if (drag.cur) { st.prefs.stageH = { ...(st.prefs.stageH || {}), [st.area]: drag.cur }; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); }
+    if (drag.cur) { st.prefs.stageH = { ...(st.prefs.stageH || {}), [stageHKey()]: drag.cur }; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); }
     drag = null; grip.classList.remove('on');
   };
   grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
-  grip.addEventListener('dblclick', () => { if (st.prefs.stageH) { delete st.prefs.stageH[st.area]; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); } placeStage(); });
+  grip.addEventListener('dblclick', () => { if (st.prefs.stageH) { delete st.prefs.stageH[stageHKey()]; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); } placeStage(); });
 }
 $('#tStage').onclick = toggleStage;
 

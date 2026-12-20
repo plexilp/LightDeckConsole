@@ -4,6 +4,8 @@
 //
 // Allgemein gehalten: openDrawer({ el }) hängt ein beliebiges Element (z. B. #setupScenes, den Szenen-Editor) in die Schublade und beim
 // Schließen wieder an seinen Platz zurück – der Editor selbst bleibt derselbe (keine zweite Kopie, gleiche Ereignisse und IDs).
+// Auswahl im Raumbild aus einem Editor in der Schublade: Raumbild oben (drawerSlots().stage), Leiste unten (drawerSlots().foot);
+// Ereignisse 'ldc:draweropen' / 'ldc:drawerclose' (window) melden Öffnen und Schließen.
 import { t } from './i18n.js';
 
 let open = null;   // { wrap, el, mark, onClose, prevFocus }
@@ -28,7 +30,9 @@ export function openDrawer(o) {
     <section class="drawerpanel" aria-labelledby="drawerTitle">
       <div class="drawerhead"><div class="drawertitle"><b id="drawerTitle" translate="no">${escHtml(o.title)}</b>${o.hint ? `<small class="muted">${escHtml(o.hint)}</small>` : ''}</div>
         <button type="button" class="primary drawerdone" data-drawerdone>✓ ${t('Fertig')}</button></div>
-      <div class="drawerbody" data-drawerbody></div></section>`;
+      <div class="drawerstage" data-drawerstage></div>
+      <div class="drawerbody" data-drawerbody></div>
+      <div class="drawerfoot" data-drawerfoot></div></section>`;
   const mark = document.createComment('drawer');
   o.el.before(mark);
   wrap.querySelector('[data-drawerbody]').append(o.el);
@@ -38,6 +42,7 @@ export function openDrawer(o) {
   const st = { wrap, el: o.el, mark, onClose: o.onClose, beforeClose: o.beforeClose, prevFocus: document.activeElement };
   open = st;
   wrap.addEventListener('click', (e) => { if (e.target.closest('[data-drawerdone]') || e.target.matches('[data-drawerbg]')) closeDrawer('done'); });
+  window.dispatchEvent(new Event('ldc:draweropen'));
   requestAnimationFrame(() => { wrap.classList.add('shown'); wrap.querySelector('[data-drawerdone]')?.focus({ preventScroll: true }); });
   return { close: (how) => closeDrawer(how || 'done'), body: wrap.querySelector('[data-drawerbody]') };
 }
@@ -46,6 +51,8 @@ export function openDrawer(o) {
 export async function closeDrawer(how = 'done') {
   const st = open; if (!st) return;
   open = null;
+  // zuerst (synchron) melden: z. B. holt lampselect.js Raumbild und Auswahl-Leiste aus der Schublade zurück, bevor sie verschwindet
+  window.dispatchEvent(new CustomEvent('ldc:drawerclose', { detail: { how, wrap: st.wrap } }));
   try { await st.beforeClose?.(); } catch { /* Senden scheiterte: Editor meldet es selbst */ }
   st.el.classList.remove('indrawer');
   st.mark.replaceWith(st.el);
@@ -56,6 +63,11 @@ export async function closeDrawer(how = 'done') {
 }
 
 export const drawerOpen = () => !!open;
+/**
+ * Plätze in der offenen Schublade (oder null): stage = oben über dem Editor (Raumbild beim Auswählen, live.js placeStage),
+ * foot = unten fest unter dem scrollenden Inhalt (Auswahl-Leiste und „Kanäle …“, lampselect.js)
+ */
+export const drawerSlots = () => (open ? { stage: open.wrap.querySelector('[data-drawerstage]'), foot: open.wrap.querySelector('[data-drawerfoot]') } : null);
 
 // Escape schließt (Farbauswahl, Menüs und Dialoge fangen Escape vorher selbst ab)
 window.addEventListener('keydown', (e) => {

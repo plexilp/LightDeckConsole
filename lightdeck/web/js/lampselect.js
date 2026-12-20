@@ -22,9 +22,12 @@
 //   ist die Auswahl genau eine Gruppe, zeigt der Fader auf die Gruppe, sonst wahlweise auf eine neue Gruppe aus der Auswahl oder die Lampen.
 //   Braucht ctx.addFader({ layout, page, item }) (live.js) und Einrichte-Rechte.
 // Im Auswahl-Modus wird im Raumbild nie etwas verschoben (das bleibt dem Bereich „Raum“).
+// Editor in der Schublade (drawer.js, z. B. Basis-Szene eines Lieds): Raumbild oben in der Schublade (live.js placeStage, Klasse
+//   body.lampselect-drawer), Leiste und „Kanäle …“ unten in der Schublade; Schließen der Schublade beendet die Auswahl, alles zurück.
 import { t, tn } from './i18n.js';
 import { ROLE_LABELS } from '../sim/fixtures.js';
 import { capSelect, capValue, syncCapSelect } from './caps.js';
+import { drawerSlots } from './drawer.js';
 
 const phone = () => matchMedia('(max-width: 640px)').matches;
 /** Kanalarten im Feld „Kanäle …“ (Reihenfolge); feine Pan/Tilt-Kanäle und unbekannte Kanäle bleiben weg */
@@ -65,6 +68,17 @@ export function mountLampSelect(ctx) {
   panel.className = 'lspanel'; panel.id = 'lsChanPanel'; panel.hidden = true;
   panel.setAttribute('role', 'group'); panel.setAttribute('aria-label', t('Kanäle der gewählten Lampen'));
   home.insertBefore(panel, bar);
+  const homeMark = document.createComment('lsbar');   // Platz von Feld und Leiste (nach der Schublade wieder genau hierhin)
+  home.insertBefore(homeMark, panel);
+  let inDrawer = false;
+  /** Feld und Leiste dorthin, wo der Editor ist: unten in die offene Schublade oder an ihren Platz */
+  function placeUi() {
+    const slots = consumer ? drawerSlots() : null;
+    inDrawer = !!slots;
+    if (slots) { if (bar.parentElement !== slots.foot) slots.foot.append(panel, bar); }
+    else if (bar.parentElement !== home || panel.nextSibling !== bar) homeMark.after(panel, bar);
+    document.body.classList.toggle('lampselect-drawer', inDrawer);
+  }
   /** Kanalarten der gewählten Lampen: Anzahl Lampen mit dieser Art und gemeinsame Bereiche (nur wenn bei allen gleich) */
   function chanRoles() {
     const sel = lamps().filter((f) => ids.has(f.id)), out = new Map();
@@ -318,7 +332,9 @@ export function mountLampSelect(ctx) {
     renderChips();
     chips.hidden = false; bar.hidden = false;
     document.body.classList.add('lampselecting');
-    if (first) ctx.applyStage?.();   // Raumbild einblenden (auch am Handy, wo es sonst aus ist)
+    const wasInDrawer = inDrawer;
+    placeUi();
+    if (first || wasInDrawer !== inDrawer) ctx.applyStage?.();   // Raumbild einblenden (auch am Handy, wo es sonst aus ist)
     changed();
   }
   function deactivate(c) {
@@ -333,8 +349,17 @@ export function mountLampSelect(ctx) {
     chips.hidden = true; bar.hidden = true; chooser.hidden = true; activeArea = null;
     togglePanel(false);
     document.body.classList.remove('lampselecting');
+    placeUi();
     ctx.applyStage?.();
   }
+  // Schublade: geht sie auf, während gewählt wird, wandern Raumbild und Leiste hinein; geht sie zu, endet die Auswahl (alles zurück)
+  // (wer hinter der Schublade wählte, z. B. ein Lied-Teil, ist dann nicht mehr sichtbar → endet gleich, statt kurz in die Schublade zu wandern)
+  addEventListener('ldc:draweropen', () => {
+    if (!consumer) return;
+    if (consumer.visible && !consumer.visible()) { deactivate(); return; }
+    placeUi(); ctx.applyStage?.();
+  });
+  addEventListener('ldc:drawerclose', () => { if (consumer && inDrawer) deactivate(); });
   // nicht mehr sichtbar (anderer Bereich, anderer Unterbereich) → Raumbild wieder normal
   setInterval(() => { if (consumer?.visible && !consumer.visible()) deactivate(); }, 300);
 

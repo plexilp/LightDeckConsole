@@ -420,12 +420,31 @@ details.morefold.sgsec > summary { color: var(--text); }
 .drawerbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px calc(16px + env(safe-area-inset-bottom)); }
 .drawerbody > .indrawer { display: block !important; }
 .indrawer > .row:first-child, .indrawer .sclist { display: none !important; }
+.indrawer .listwrap:has(> .sclist) { display: none !important; }   /* Suche/Sortierung der (verborgenen) Liste */
 .indrawer .scgrid { grid-template-columns: 1fr; }
 @media (prefers-reduced-motion: reduce) { .drawerpanel, .drawerbg { transition: none; } }
 @media (max-width: 700px) {
   .drawerpanel { top: 0; left: 0; width: 100vw; border-left: 0; border-top: 2px solid var(--ac); border-radius: 0; transform: translateY(40px); box-shadow: 0 -18px 40px rgba(0,0,0,.6); }
 }
 body.drawer-open { overflow: hidden; }
+/* Lampen im Raumbild auswählen aus einem Editor in der Schublade (lampselect.js, live.js placeStage): Raumbild oben (Höhe am Griff,
+   eigene gemerkte Höhe), Editor darunter scrollt, „Kanäle …“ und Auswahl-Leiste fest unten in der Schublade */
+.drawerstage { flex: none; display: flex; flex-direction: column; padding: 8px 14px 0; }
+.drawerfoot { flex: none; display: flex; flex-direction: column; gap: 6px; padding: 6px 14px calc(8px + env(safe-area-inset-bottom));
+  border-top: 1px solid var(--line); background: color-mix(in srgb, var(--ac) 6%, #0b0d12); }
+.drawerstage:empty, .drawerfoot:empty { display: none; }
+body.lampselecting .drawerstage .stagehome .stagebox { height: 40vh; min-height: 160px; }
+body.lampselecting .drawerstage .stagegrip { margin: 0; }
+body.lampselect-drawer .drawerbody { padding-bottom: 12px; }
+.drawerfoot .lspanel { max-height: 24vh; }
+.drawerfoot .lsbar { box-shadow: none; }
+@media (max-width: 700px) {
+  .drawerstage { padding: 6px 8px 0; }
+  .drawerfoot { padding: 6px 8px calc(6px + env(safe-area-inset-bottom)); }
+  body.lampselecting .drawerstage .stagehome .stagebox { height: 36vh; min-height: 150px; }
+  body.lampselecting .drawerstage:has(~ .drawerfoot .lspanel:not([hidden])) .stagehome .stagebox { height: 26vh; }
+  body.lampselect-drawer .drawerbody { padding: 8px 10px; }
+}
 
 /* ------------------------------------------------------------------ R5 Durchgang alle Seiten (pagekit.js)
    Seitenkopf (Hauptknopf · ⓘ · … · ⋯), Editor-Kopf (Name · Hauptaktion · ⓘ · ⋯ rechts oben), ⓘ-Erklärung, leere Zustände */
