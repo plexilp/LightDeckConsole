@@ -719,6 +719,18 @@ export function mountSongs(ctx, openEditor) {
     if (box.contains(document.activeElement) && document.activeElement.matches('textarea, input[data-lu]')) return;   /* nicht mitten im Tippen neu zeichnen */
     const id = cur?.id; await loadData(); cur = songs.find((s) => s.id === id) || null; render();
   });
+  /* anderswo Funktionen angelegt/gelöscht/umbenannt (anderes Gerät, Szenen-Editor, KI): Auswahllisten (Basis, Effekte) auffrischen –
+     sonst fehlte eine eben angelegte Szene in der Basis-Auswahl, bis man die Seite neu öffnet */
+  let listTimer = null;
+  api.on('function.list', () => {
+    if (box.hidden) return;
+    clearTimeout(listTimer);
+    listTimer = setTimeout(async () => {
+      if (box.hidden || busy || pendingCommit || noteTimer) return;
+      if (box.contains(document.activeElement) && document.activeElement.matches('textarea, input')) return;   /* nicht mitten im Tippen */
+      await loadFns().catch(() => {}); render();
+    }, 300);
+  });
   let baseTimer = null;
   api.on('function.changed', (d) => {
     if (box.hidden || !cur || d.id !== cur.base) return;
