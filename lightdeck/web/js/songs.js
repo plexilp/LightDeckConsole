@@ -87,20 +87,23 @@ export function mountSongs(ctx, openEditor) {
     rev = r?.rev ?? null;
     unsaved = false;
     for (const s of songs) { s.parts ||= []; s.order ||= []; for (const p of s.parts) { p.changes ||= {}; p.effects ||= []; } }
+    calcScenes();
   }
   async function loadFns() {
     const [f, g, fx] = await Promise.all([api.call('function.list'), api.call('group.list').catch(() => []), api.call('fixture.list').catch(() => [])]);
     fns = f; groups = g; fixtures = fx;
-    const own = allOwn();
-    scenes = fns.filter((x) => x.type === 'Scene' && !own.has(x.id));
+    calcScenes();
   }
+  /* Basis-Auswahl: Szenen, die keinem Lied als Teil gehören – nach jedem Laden der Lieder neu (sonst fehlten Szenen, die nur ein
+     inzwischen gelöschtes Lied als Teil benutzt hatte) */
+  function calcScenes() { const own = allOwn(); scenes = fns.filter((x) => x.type === 'Scene' && !own.has(x.id)); }
   let saveChain = Promise.resolve(), busy = 0;   // busy: eigenes Speichern/Berechnen läuft (Ereignisse davon nicht neu laden)
   let unsaved = false;   // letztes Speichern ist gescheitert (Verbindung weg): beim nächsten Öffnen erst die eigenen Änderungen senden
   // gen: zählt eigene Änderungen. Ein Neuladen vom Server (Öffnen, Ereignis eines anderen Geräts) übernimmt seinen Stand nur, wenn
   // während des Holens nichts geändert wurde – sonst überschriebe der ältere Stand die eben gemachte Änderung (langsames WLAN, Pi)
   let gen = 0;
   const dbg = { applies: 0, renders: 0, skipped: 0 };
-  window.ldcSongsDbg = () => ({ ...dbg, gen, busy, unsaved, pendingCommit: !!pendingCommit, noteTimer: !!noteTimer, cur: cur?.title ?? null, selPart });
+  window.ldcSongsDbg = () => ({ ...dbg, scenes: scenes.map((f) => f.id).slice(0, 40), own: [...allOwn()].slice(0, 40), gen, busy, unsaved, pendingCommit: !!pendingCommit, noteTimer: !!noteTimer, cur: cur?.title ?? null, selPart });
   /** Stand vom Server übernehmen, wenn seit g0 nichts Eigenes dazukam; true = übernommen */
   function adopt(r, g0) {
     if (gen !== g0 || busy || pendingCommit || noteTimer || unsaved) { dbg.skipped++; return false; }
@@ -574,7 +577,10 @@ export function mountSongs(ctx, openEditor) {
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     try {
-      if (b.matches('[data-new]')) { const title = prompt(t('Titel des Lieds:'), ''); if (title?.trim()) await newSong(title.trim()); return; }
+      if (b.matches('[data-new]')) { const title = prompt(t('Titel des Lieds:'), ''); if (title?.trim()) { await loaded; await newSong(title.trim()); } return; }
+      /* Öffnen lädt noch (langsames WLAN): erst den frischen Stand abwarten – sonst änderte bzw. speicherte man den alten
+         (z. B. inzwischen anderswo gelöschte Lieder kämen mit dem nächsten Speichern zurück) */
+      if (showing) await loaded;
       if (b.dataset.song) { await open(b.dataset.song); return; }
       if (b.matches('[data-import]')) { await flush(); songImport.open(); return; }
       if (b.matches('[data-expall]')) { await flush(); await doExport(tools ? tools.apply(songs, (x) => x.title, () => 0) : songs); return; }
@@ -652,6 +658,7 @@ export function mountSongs(ctx, openEditor) {
     } catch (err) { banner(err.message, 'bad'); }
   });
   box.addEventListener('change', async (e) => {
+    if (showing) await loaded;   /* siehe oben: erst den frischen Stand */
     const el = e.target, s = cur;
     try {
       if (el.matches('[data-like]')) {
@@ -793,9 +800,12 @@ export function mountSongs(ctx, openEditor) {
     })().catch((err) => banner(err.message, 'bad'));
   });
 
-  let shown = Promise.resolve();
+  let shown = Promise.resolve(), loaded = Promise.resolve(), showing = false;   // loaded: Stand geholt und gezeichnet (shown: auch berechnet)
   return {
     show() {
+      showing = true;
+      let done; loaded = new Promise((r) => { done = r; });
+      const ready = () => { showing = false; done(); };
       shown = (async () => {
         try {
           await flush();
@@ -806,8 +816,10 @@ export function mountSongs(ctx, openEditor) {
           adopt(r, g0);   /* inzwischen geklickt (neues Lied, Teil …): der eigene Stand ist neuer */
           render();
           renderPreview();
+          ready();
           if (cur) { await runMaterialize(cur); renderPartsQuiet(); }
         } catch (err) { if (err.code !== 'closed') banner(t('Lieder: {error}', { error: err.message }), 'bad'); }
+        finally { ready(); }
       })();
       return shown;
     },
