@@ -24,12 +24,27 @@ let page = null;
 // LDC_ONLY=<Muster>: nur passende Schritte (plus Anmeldung und Import am Anfang) – zum Entwickeln; die CI lässt alle laufen
 const ONLY = process.env.LDC_ONLY ? new RegExp(process.env.LDC_ONLY) : null;
 let stepNo = 0;
+// Fehlerbild im Moment des Fehlers: läuft eine Wartezeit der Hauptseite ab, wird sofort (vor dem Aufräumen im finally des Schritts)
+// ein Bild samt Zustand festgehalten – sonst zeigt das Bild der CI nur den schon aufgeräumten Stand. Je Schritt das letzte.
+let failSnap = null;
+const snapNow = async (e) => {
+  if (!page || !/Waiting failed|exceeded|TimeoutError/i.test(String(e?.message || '') + (e?.name || ''))) return;
+  const f = `/tmp/ldc-fail-${results.length + 1}-moment.png`;
+  const dbg = await page.evaluate(() => JSON.stringify({ ...window.ldc?.dbg?.(), area: document.querySelector('#areas button.on')?.dataset.area,
+    sub: document.querySelector('#setupNav button.on')?.dataset.sub, dlg: [...document.querySelectorAll('dialog[open]')].map((d) => d.id),
+    banner: document.querySelector('#banner')?.hidden ? '' : document.querySelector('#banner')?.textContent })).catch(() => null);
+  const ok = await page.screenshot({ path: f }).then(() => true).catch(() => false);
+  failSnap = { f: ok ? f : null, dbg, msg: String(e.message).split('\n')[0].slice(0, 160) };
+};
 const step = async (name, fn) => {
   if (ONLY && stepNo++ >= 3 && !ONLY.test(name)) return;
-  try { await fn(); results.push(true); console.log('✔', name); } catch (e) {
+  failSnap = null;
+  const t0 = Date.now();
+  try { await fn(); results.push(true); console.log('✔', name, process.env.LDC_STEP_TIMES ? `(${((Date.now() - t0) / 1000).toFixed(1)} s)` : ''); } catch (e) {
     results.push(false); console.log('✘', name, '\n   ', e.message.split('\n').filter(Boolean).slice(0, 6).join(' | '));
-    const at = (e.stack || '').split('\n').find((l) => l.includes('web_live.test.mjs:'));
+    const at = (e.stack || '').split('\n').find((l) => l.includes('web_live.test.mjs:') && !l.includes('ldcWrappedWait'));
     if (at) console.log('    Stelle:', at.trim().replace(/^at\s+/, '').replace(/.*web_live\.test\.mjs:/, 'web_live.test.mjs:'));
+    if (failSnap) console.log('    Im Moment des Fehlers:', failSnap.msg, '|', failSnap.dbg, failSnap.f ? '| Bild: ' + failSnap.f : '');
     await page?.evaluate(() => JSON.stringify(window.ldc?.dbg?.())).then((d) => console.log('    Zustand:', d)).catch(() => {});
     const f = `/tmp/ldc-fail-${results.length}.png`;
     await page?.screenshot({ path: f }).then(() => console.log('    Bild:', f)).catch(() => {});
@@ -46,7 +61,32 @@ const browser = await puppeteer.launch({
   env: process.env.LDC_CHROME ? process.env : { ...process.env, LD_LIBRARY_PATH: `${R}/usr/lib/x86_64-linux-gnu:${R}/lib/x86_64-linux-gnu:${R}/usr/lib/x86_64-linux-gnu/pulseaudio:${R}/usr/lib/chromium`,
     FONTCONFIG_FILE: os.homedir() + '/chromeroot/fonts.conf' },
 });
+// LDC_CPU_THROTTLE=4: Chromium rechnet 4× langsamer (wie ein schwacher CI-Rechner oder ein altes Tablet) – zum Nachstellen von Wettläufen
+const THROTTLE = Number(process.env.LDC_CPU_THROTTLE) || 0;
+if (THROTTLE > 1) {
+  const newPage = browser.newPage.bind(browser);
+  browser.newPage = async () => { const p = await newPage(); const c = await p.createCDPSession(); await c.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE }); return p; };
+}
 page = await browser.newPage();
+// Wartezeiten der Hauptseite: bei Ablauf sofort Bild und Zustand festhalten (siehe snapNow)
+for (const m of ['waitForFunction', 'waitForSelector']) {
+  const orig = page[m].bind(page);
+  page[m] = async function ldcWrappedWait(...a) { try { return await orig(...a); } catch (e) { await snapNow(e); throw e; } };
+}
+// Klick/Auswahl auf ein Element, das die Oberfläche gerade neu zeichnet (Ereignis vom Server, langsamer Rechner): Puppeteer bricht dann
+// vor dem eigentlichen Klick ab („detached“, „not clickable“) – kurz warten, Element neu suchen und erneut versuchen
+for (const m of ['click', 'select']) {
+  const orig = page[m].bind(page);
+  page[m] = async function ldcWrappedWait(sel, ...a) {
+    for (let i = 1; ; i++) {
+      try { return await orig(sel, ...a); } catch (e) {
+        if (i >= 5 || !/detached|not clickable|Node is either not visible|not an HTMLElement/i.test(e.message)) throw e;
+        await page.waitForSelector(sel, { timeout: T(3000) }).catch(() => {});
+        await new Promise((r) => setTimeout(r, 150));
+      }
+    }
+  };
+}
 // Rückfragen (prompt/confirm) zentral beantworten: Standard = Vorgabe übernehmen bzw. bestätigen; je Schritt anpassbar
 let dialogAnswer = {};
 page.on('dialog', (d) => {
@@ -113,6 +153,14 @@ const clickRetry = async (sel, tries = 5) => {
 };
 // in einem Schritt suchen und setzen (zeichnet die Seite dazwischen neu, ginge die Eingabe sonst ins Leere)
 const setVal = async (sel, v) => { const ok = await page.evaluate((x, val) => { const e = document.querySelector(x); if (!e) return false; e.value = val; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); return true; }, sel, v); if (!ok) throw new Error('nicht gefunden: ' + sel); };
+/** Feld setzen, bis die Wirkung da ist (das Feld kann gerade neu gezeichnet werden – die Eingabe ginge dann auf dem alten Element verloren) */
+const setValRetry = async (sel, v, done, tries = 3) => {
+  for (let i = 1; ; i++) {
+    await page.waitForSelector(sel, { timeout: T(5000) });
+    await setVal(sel, v);
+    try { await page.waitForFunction(done, { timeout: T(3000), polling: 300 }); return; } catch (e) { if (i >= tries) throw e; }
+  }
+};
 const errors = [];
 page.on('pageerror', (e) => { errors.push(e.message); console.log('    JS-Fehler im Browser: ' + (e.stack || e.message).split('\n').slice(0, 4).join(' | ')); });
 page.on('console', (m) => { if (m.type() === 'error') errors.push(m.text()); });
@@ -543,10 +591,17 @@ await step('Einrichten › Geräte: Gerät über die Suche hinzufügen, Adresse 
   await page.click('#fxAdd');
   await page.waitForSelector('#dlgFxAdd[open]');
   await page.type('#faSearch', 'generic dimmer');
-  await page.waitForSelector('#faHits button[data-generic]', { timeout: T(3000) });
-  await page.click('#faHits button[data-generic]');
+  // die Trefferliste kommt evtl. zweimal (leere Suche beim Öffnen, dann die getippte) – klicken, bis das Gerät gewählt ist
+  for (let i = 1; ; i++) {
+    await page.waitForSelector('#faHits button[data-generic]', { timeout: T(3000) });
+    await clickNow('#faHits button[data-generic]');
+    const ok = await page.waitForFunction(() => /Generic Dimmer/.test(document.querySelector('#faChosen').textContent) && /Vorschlag/.test(document.querySelector('#faMsg').textContent), { timeout: T(2000) }).then(() => true, () => false);
+    if (ok) break;
+    if (i >= 4) assert.fail('Generic Dimmer nicht gewählt: ' + await page.$eval('#faMsg', (e) => e.textContent));
+  }
   await setVal('#faName', 'Saallicht');
   await setVal('#faQty', '2');
+  await page.waitForFunction(() => Number(document.querySelector('#faAddr').value) > 1, { timeout: T(3000) }).catch(() => {});
   const addr = Number(await page.$eval('#faAddr', (e) => e.value));
   assert.ok(addr > 1, 'freie Adresse vorgeschlagen: ' + addr);
   await page.click('#faOk');
@@ -1535,8 +1590,7 @@ await step('Einrichten › Lieder: Lied mit zwei Teilen, Reihenfolge, Teil-Szene
   // Teil 2 (Refrain): Gruppe G blau
   await page.evaluate(() => document.querySelectorAll('#setupSongs .sgtile')[1].click());
   await page.waitForFunction(() => document.querySelectorAll('#setupSongs .sgtile')[1].classList.contains('on'), { timeout: T(3000) });
-  await page.select('#setupSongs [data-cgroup]', String(env.g));
-  await page.waitForSelector('#setupSongs [data-ccol]', { timeout: T(3000) });
+  await selectRetry('#setupSongs [data-cgroup]', String(env.g), () => !!document.querySelector('#setupSongs [data-ccol]'));
   await setVal('#setupSongs [data-ccol]', '#0000ff');
   assert.match(await page.$eval('#setupSongs [data-psum]', (e) => e.textContent), /blau/, 'Zusammenfassung nennt die Farbe');
   // Reihenfolge: Standard Strophe, Refrain, Strophe, Refrain → Refrain anhängen, ersten Schritt nach hinten, letzten entfernen
@@ -2029,7 +2083,9 @@ await step('Ablauf › Liste mit Liedern: 🎵 Titel und Teile je Schritt, laufe
 
 await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor; Notiz der Szene; Ablauf zeigt sie (aktuell groß, nächster kurz, 📝, Lied-Leiste), Schalter je Gerät; Lied-Ansicht und Layout-Element; Schritt-Notiz Titel/Notiz übersteht Speichern, Neuladen und den Planer', async () => {
   const ids = await page.evaluate(async () => {
-    const sc = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 2).map((f) => f.qlcFid);
+    /* nur Szenen, die es im Server noch gibt – st.show kann nach dem Aufräumen des vorigen Schritts noch kurz gelöschte enthalten */
+    const live = new Set((await window.ldc.api.call('function.list')).filter((f) => f.type === 'Scene').map((f) => f.id));
+    const sc = window.ldc.st.show.functions.filter((f) => f.type === 'scene' && live.has(f.qlcFid)).slice(0, 2).map((f) => f.qlcFid);
     const before = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value;
     localStorage.removeItem('ldc.notes.cue'); localStorage.removeItem('ldc.cue.songnotes');
     return { sc, before: Array.isArray(before) ? before : null, svc: null, song: null };
@@ -2052,7 +2108,10 @@ await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor;
         songs: [...document.querySelectorAll('#setupSongs [data-song]')].map((x) => x.textContent.trim().slice(0, 30)), dlg: [...document.querySelectorAll('dialog[open]')].map((d) => d.id), banner: document.querySelector('#banner')?.textContent })))); });
     /* der Lied-Editor kann direkt nach dem Anlegen noch einmal neu gezeichnet werden: Basis wählen, bis sie wirklich gesetzt ist */
     await page.waitForFunction((v) => { const e = document.querySelector('#setupSongs [data-base]'); if (!e) return false;
-      if (e.value !== v) { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } return e.value === v; }, { timeout: T(8000), polling: 300 }, String(ids.sc[0]));
+      if (e.value !== v) { e.value = v; e.dispatchEvent(new Event('change', { bubbles: true })); } return e.value === v; }, { timeout: T(8000), polling: 300 }, String(ids.sc[0]))
+      .catch(async (e) => { throw new Error(e.message + ' – ' + JSON.stringify({ sc: ids.sc, ...await page.evaluate(async () => ({ opts: [...(document.querySelector('#setupSongs [data-base]')?.options || [])].map((o) => o.value).slice(0, 30),
+        songs: window.ldcSongsDbg?.(), server: ((await window.ldc.api.call('project.extra.get', { key: 'songs' })).value || []).map((x) => x.title),
+        fns: (await window.ldc.api.call('function.list')).filter((f) => f.id < 3).map((f) => [f.id, f.type, f.name, f.path]) })) })); });
     await setVal('#setupSongs [data-snotes]', 'Schluss a cappella');
     await page.waitForSelector('#setupSongs .sgtile.on', { timeout: T(3000) });
     await setVal('#setupSongs [data-pnotes]', 'Leise beginnen');
@@ -2788,8 +2847,7 @@ await step('Einrichten › Shows: Show anlegen, Eintrag hinzufügen, Zeit änder
   await clickRetry('#setupShow [data-additem]');
   await page.waitForSelector('#setupShow .tlitem', { timeout: T(3000) });
   await page.waitForSelector('#setupShow [data-idur]', { timeout: T(3000) });
-  await setVal('#setupShow [data-idur]', '2');
-  await page.waitForFunction((i) => window.ldc.api.call('show.get', { id: i }).then((s) => s.tracks[0].items[0]?.duration === 2000), { timeout: T(5000), polling: 300 }, sid);
+  await setValRetry('#setupShow [data-idur]', '2', `window.ldc.api.call('show.get', { id: ${sid} }).then((s) => s.tracks[0].items[0]?.duration === 2000)`);
   // Balken um ~1 s nach rechts ziehen (Zoom „mittel“ = 25 px je Sekunde)
   await page.$eval('#setupShow [data-tl]', (e) => e.scrollIntoView({ block: 'center' }));
   const bb = await (await page.$('#setupShow .tlitem')).boundingBox();
@@ -3815,8 +3873,15 @@ await step('Zwei Geräte ändern gleichzeitig Layouts: verschiedene Layouts blei
       page.evaluate(() => { window.ldc.st.layouts.find((l) => l.id === 'lyM1').name = 'Eins von A'; window.ldc.saveLayouts(); }),
       p2.evaluate(() => { window.ldc.st.layouts.find((l) => l.id === 'lyM2').name = 'Zwei von B'; window.ldc.saveLayouts(); }),
     ]);
+    // bei Zeitüberschreitung: Stand im Server und auf beiden Geräten melden (Fehlersuche auf der CI)
+    const lyState = async () => JSON.stringify(await Promise.all([page, p2].map((p) => p.evaluate(async () => ({
+      server: Object.fromEntries(((await window.ldc.api.call('project.extra.get', { key: 'layouts' })).value || []).filter((l) => /^lyM/.test(l.id)).map((l) => [l.id, l.name])),
+      local: Object.fromEntries(window.ldc.st.layouts.filter((l) => /^lyM/.test(l.id)).map((l) => [l.id, l.name])),
+      dbg: (({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, loading }) => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, loading }))(window.ldc.dbg()),
+      banner: document.querySelector('#banner').hidden ? '' : document.querySelector('#banner').textContent })).catch((e) => e.message))));
     await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => {
-      const n = Object.fromEntries((r.value || []).map((l) => [l.id, l.name])); return n.lyM1 === 'Eins von A' && n.lyM2 === 'Zwei von B'; }), { timeout: T(8000), polling: 300 });
+      const n = Object.fromEntries((r.value || []).map((l) => [l.id, l.name])); return n.lyM1 === 'Eins von A' && n.lyM2 === 'Zwei von B'; }), { timeout: T(8000), polling: 300 })
+      .catch(async (e) => { throw new Error(e.message + ' – ' + await lyState()); });
     // beide Geräte zeigen danach beide Änderungen
     for (const p of [page, p2]) await p.waitForFunction(() => { const n = Object.fromEntries(window.ldc.st.layouts.map((l) => [l.id, l.name])); return n.lyM1 === 'Eins von A' && n.lyM2 === 'Zwei von B'; }, { timeout: T(8000) });
     // dasselbe Layout auf beiden: Hinweis auf dem Gerät, das zuletzt speichert
@@ -5992,10 +6057,25 @@ await step('Verbindung hängt (Server antwortet nicht mehr): Befehl endet mit Ze
     });
     assert.strictEqual(r.code, 'timeout');
     assert.ok(r.ms >= 1400 && r.ms < 4000, 'Zeit: ' + r.ms);
-    // Prüfung bekommt keine Antwort → Verbindung aufgegeben und neu aufgebaut
-    await page.waitForFunction((b) => window.ldc.api.stats.drops > b && window.ldc.api.connected, { timeout: T(20000), polling: 250 }, before);
+    // Prüfung bekommt keine Antwort → Verbindung aufgegeben und neu aufgebaut (kommt gar nichts mehr: erst nach 12 s Stille, der Server
+    // könnte auch nur beschäftigt sein)
+    await page.waitForFunction((b) => window.ldc.api.stats.drops > b && window.ldc.api.connected, { timeout: T(30000), polling: 250 }, before);
     assert.ok(Array.isArray(await page.evaluate(() => window.ldc.api.call('function.list'))));
   } finally { dropNetErrors(e0); }
+});
+
+await step('Server kurz beschäftigt (9 s gar keine Nachricht, danach alles auf einmal – Pi speichert/rechnet): Verbindung bleibt, nichts wird neu geladen', async () => {
+  const r = await page.evaluate(async () => {
+    const api = window.ldc.api, ws = api.ws, orig = ws.onmessage, held = [];
+    const d0 = api.stats.drops, r0 = window.ldc.dbg().resyncs;
+    ws.onmessage = (m) => { held.push(m); };   // alles Ankommende zurückhalten, als stünde der Server still
+    api.heartbeat(true);                        // sofort prüfen (wie nach einem Befehl ohne Antwort)
+    await new Promise((ok) => setTimeout(ok, 9000));
+    if (api.ws === ws) { ws.onmessage = orig; for (const m of held) orig(m); }
+    await new Promise((ok) => setTimeout(ok, 1500));
+    return { drops: api.stats.drops - d0, same: api.ws === ws, connected: api.connected, resyncs: window.ldc.dbg().resyncs - r0, held: held.length, lastDrop: api.lastDrop };
+  });
+  assert.deepStrictEqual({ drops: r.drops, same: r.same, connected: r.connected, resyncs: r.resyncs }, { drops: 0, same: true, connected: true, resyncs: 0 }, JSON.stringify(r));
 });
 
 await step('Server neu gestartet (andere Startzeit in der Begrüßung): neu verbinden, Hinweis, alles neu geladen', async () => {
