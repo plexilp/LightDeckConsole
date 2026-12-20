@@ -18,6 +18,7 @@ import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
 import { mountService } from './service.js';
 import { mountSongs } from './songs.js';
+import { openDrawer, closeDrawer, drawerOpen } from './drawer.js';
 import { mountMedia } from './media.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
@@ -74,6 +75,21 @@ export function mountSetup(ctx) {
   const chasers = mountChasers(ctx, 'Chaser', $('#setupChaser'));
   const seqs = mountChasers(ctx, 'Sequence', $('#setupSeq'));
   const service = mountService(ctx);
+  /**
+   * Szenen-Editor als Schublade über der aktuellen Seite (Redesign R4: „Im Szenen-Editor öffnen“ im Lied). Derselbe Editor wie
+   * Einrichten › Szenen (das Element #setupScenes wandert in die Schublade und zurück); „Fertig“ → onDone.
+   * @param {number} id  Szene
+   * @param {{title?: string, hint?: string, onDone?: () => void}} [o]
+   */
+  ctx.openSceneDrawer = (id, o = {}) => {
+    const el = $('#setupScenes');
+    scenes.select(id);
+    el.hidden = false;
+    openDrawer({ el, title: o.title || t('Szenen-Editor'), hint: o.hint, ac: 'scene',
+      beforeClose: () => scenes.flush(),
+      onClose: (how) => { el.hidden = sub !== 'scenes'; window.dispatchEvent(new Event('ldc:where')); if (how === 'done' || how === 'away') o.onDone?.(how); } });
+    scenes.show();
+  };
   const songs = mountSongs(ctx, (type, id) => openEditor(type, id));
   const media = mountMedia(ctx);
   // eine Funktion im passenden Editor öffnen (aus „Alle Funktionen“ und aus dem Kontextmenü im Bereich „Bedienen“)
@@ -495,6 +511,7 @@ export function mountSetup(ctx) {
 
   // ---------------------------------------------------------------- Unterbereiche
   function showSub(name) {
+    if (drawerOpen()) closeDrawer('away');   /* Schublade (Szenen-Editor über dem Lied) beim Wechsel der Unterseite schließen */
     if (name !== sub) window.ldcNav?.({ area: 'setup', sub: name });   // Zurück-Taste: vorheriger Unterbereich
     sub = name; localStorage.setItem(SUB_PREF, name);
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
@@ -803,7 +820,7 @@ export function mountSetup(ctx) {
     /** Funktion (QLC+-Typ und -ID) im passenden Editor öffnen */
     openEditor,
     /** Bereich verlassen: Kanaltest und Paletten-Vorschau freigeben */
-    hide() { dmx.hide(); pal.hide(); },
+    hide() { dmx.hide(); pal.hide(); if (drawerOpen()) closeDrawer('away'); },
     refresh() { if (!$('#areaSetup').hidden) showSub(sub); },
     /** Orientierung (orient.js): Name eines Unterbereichs, gewählter Eintrag als Brotkrumen */
     navLabel,

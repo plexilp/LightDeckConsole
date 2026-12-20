@@ -355,3 +355,74 @@ dialog.cmdpal #palQ { width: 100%; box-sizing: border-box; min-height: 46px; fon
 .palhint { margin: 0; }
 @media (max-width: 640px) { dialog.cmdpal { margin-top: 4vh; } .pallist .pl-kind { width: 72px; } .palhint { display: none; } }
 #toolsMenu kbd { margin-left: auto; }
+
+/* ------------------------------------------------------------------ R4 Lieder (songs.js, songbase.js, drawer.js, morefold.js)
+   Anspielen oben, „Szene im Lied“ (Basis-Karte), Hinweis bei geteilter Basis, Kopie-Hinweis, „Mehr“-Abschnitte, Schublade */
+.sgplay { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 2px 0 10px; }
+.sgplay button { min-height: 40px; }
+.sgplay [data-playbase], .sgplay [data-playpart] { --ac: var(--c-song); }
+.sgplay [data-playbase] { --ac: var(--c-brand); }
+.sgplay [data-playpart] { max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.sgplay .sghint { flex: 1 1 160px; }
+.sghint { margin: 2px 0 6px; }
+.sgsec h4 .jchips.inl { margin-left: 6px; }
+.sgbaserow { flex-wrap: nowrap !important; align-items: center; }
+.sgbaserow select { flex: 1 1 auto; min-width: 0; }
+.sgbaserow .ovfbtn { min-width: 40px; min-height: 40px; }
+.sgbasebtns button { min-height: 40px; }
+.sgbasebtns:empty, [data-copynote]:empty, [data-baseinfo]:empty { display: none; }
+.sgcopynote { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; padding: 6px 10px; border-radius: 10px; font-size: 13px;
+  background: color-mix(in srgb, var(--c-room) 10%, #0b0d12); border: 1px solid color-mix(in srgb, var(--c-room) 40%, #0b0d12); }
+.sgcopynote button { min-height: 36px; }
+/* Basis-Karte: gleiche Bausteine wie der Szenen-Editor (.scgcard, .scrow, .lvl, .scfx), etwas kompakter */
+.sgbc { display: flex; flex-direction: column; gap: 6px; margin-top: 8px; }
+.sgbc[hidden] { display: none; }
+.sgbcbody { display: flex; flex-direction: column; gap: 6px; }
+.sgbcbody.locked { opacity: .45; filter: saturate(.6); }
+.sgbc .scgcard > .scrow, .sgbc .scfx .scrow { grid-template-columns: 40px minmax(0, 1.2fr) minmax(120px, 2fr); }
+.sgbc .scname small { font-size: 11px; }
+.sgbcex > summary { cursor: pointer; color: var(--muted); font-size: 12px; min-height: 36px; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+.sgbcex > summary .ownbadge { margin-left: 0; }
+.sgbcex[open] { display: flex; flex-direction: column; gap: 6px; padding-left: 10px; border-left: 2px solid #2c3447; }
+.sgbc .scfx details.more summary { min-height: 36px; display: flex; align-items: center; }
+.sgbcwarn { display: flex; flex-direction: column; gap: 6px; padding: 8px 10px; border-radius: 10px; font-size: 13px; color: #ffe28a;
+  background: color-mix(in srgb, var(--c-warn) 10%, #0b0d12); border: 1px solid color-mix(in srgb, var(--c-warn) 45%, #0b0d12); }
+.sgbcwarn:not(.lock) { color: var(--muted); padding: 6px 10px; }
+.sgbcwarn .row { gap: 6px; }
+.sgbcwarn button { min-height: 40px; }
+.sgbc { container-type: inline-size; }
+/* schmale Karte (Handy, zweispaltiger Lied-Editor): Farbe + Name oben, Helligkeit darunter über die ganze Breite */
+@container (max-width: 400px) { .sgbc .scgcard > .scrow, .sgbc .scfx .scrow { grid-template-columns: 38px minmax(0, 1fr); } .sgbc .scrow .lvl { grid-column: 1 / -1; grid-row: auto; } }
+/* „Mehr“-Abschnitte (Leitidee: Das Wichtigste / Mehr / ⋯), je Gerät gemerkt */
+details.morefold { margin: 8px 0 0; }
+details.morefold > summary { cursor: pointer; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; min-height: 40px; color: var(--muted); font-size: 14px; list-style: none; }
+details.morefold > summary::-webkit-details-marker { display: none; }
+details.morefold > summary::before { content: "▸"; color: var(--accent); width: 1em; }
+details.morefold[open] > summary::before { content: "▾"; }
+details.morefold > summary:hover { color: var(--text); }
+details.morefold .morebody { display: flex; flex-direction: column; gap: 8px; padding-top: 4px; }
+details.morefold.sgsec { margin-top: 12px; }
+details.morefold.sgsec > summary { color: var(--text); }
+.sgmoregrp { display: flex; flex-direction: column; gap: 4px; }
+/* Schublade (drawer.js): Tablet/PC rechts ~60 % breit, Handy von unten über die ganze Höhe */
+.drawer { position: fixed; inset: 0; z-index: 120; }
+.drawerbg { position: absolute; inset: 0; background: rgba(0,0,0,.55); opacity: 0; transition: opacity .18s; }
+.drawerpanel { position: absolute; top: 0; right: 0; bottom: 0; width: min(100vw, max(60vw, 620px)); display: flex; flex-direction: column; background: var(--bg, #07080b);
+  border-left: 2px solid var(--ac); box-shadow: -18px 0 40px rgba(0,0,0,.6); transform: translateX(30px); opacity: 0; transition: transform .18s, opacity .18s; }
+.drawer.shown .drawerbg { opacity: 1; }
+.drawer.shown .drawerpanel { transform: none; opacity: 1; }
+.drawerhead { display: flex; align-items: center; gap: 10px; padding: calc(10px + env(safe-area-inset-top)) 14px 10px; border-bottom: 1px solid var(--line);
+  background: color-mix(in srgb, var(--ac) 10%, #0b0d12); flex: none; }
+.drawertitle { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.drawertitle b { font-size: 16px; color: var(--text); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.drawertitle small { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; color: #ffe28a; }
+.drawerdone { min-height: 44px; padding: 6px 20px; border-radius: 12px; font-size: 15px; flex: none; }
+.drawerbody { flex: 1; min-height: 0; overflow-y: auto; overscroll-behavior: contain; padding: 12px 14px calc(16px + env(safe-area-inset-bottom)); }
+.drawerbody > .indrawer { display: block !important; }
+.indrawer > .row:first-child, .indrawer .sclist { display: none !important; }
+.indrawer .scgrid { grid-template-columns: 1fr; }
+@media (prefers-reduced-motion: reduce) { .drawerpanel, .drawerbg { transition: none; } }
+@media (max-width: 700px) {
+  .drawerpanel { top: 0; left: 0; width: 100vw; border-left: 0; border-top: 2px solid var(--ac); border-radius: 0; transform: translateY(40px); box-shadow: 0 -18px 40px rgba(0,0,0,.6); }
+}
+body.drawer-open { overflow: hidden; }

@@ -6455,6 +6455,196 @@ await step('Redesign R3: Suche/Befehlspalette – Strg+K und 🧰 › 🔍: Lied
   await page.click('#areas button[data-area="play"]');
 });
 
+// ---------------------------------------------------------------- Redesign R4: Lieder
+/** zwei Lampen mit Helligkeitskanal (Dimmer, sonst Rot) und ihre Adresse – für Szenen, deren Licht sich nicht überschneidet */
+const r4Env = () => page.evaluate(async () => {
+  const api = window.ldc.api, show = window.ldc.st.show, list = await api.call('fixture.list');
+  const out = [];
+  for (const f of show.fixtures) {
+    const ch = f.channels.findIndex((c) => c.role === 'dimmer') >= 0 ? f.channels.findIndex((c) => c.role === 'dimmer') : f.channels.findIndex((c) => c.role === 'red');
+    const fx = list.find((x) => x.id === f.qlcId);
+    if (ch >= 0 && fx && !out.some((o) => o.q === f.qlcId)) out.push({ q: f.qlcId, ch, uni: fx.universe, addr: fx.address - 1 + ch, n: fx.channels });
+    if (out.length === 2) break;
+  }
+  return out;
+});
+/** Ausgabe von QLC+ (universe.values) an der Adresse einer Lampe */
+const r4Out = (x) => page.evaluate((u, a) => window.ldc.api.call('universe.values', { universe: u }).then((r) => r.values[a]), x.uni, x.addr);
+const r4Wait = (fn, args, ms = 8000) => page.waitForFunction(fn, { timeout: T(ms), polling: 250 }, ...args);
+const r4Cleanup = (made) => page.evaluate(async (m) => {
+  const api = window.ldc.api;
+  await api.call('function.stopAll').catch(() => {});
+  const r = await api.call('project.extra.get', { key: 'songs' });
+  const mine = (r.value || []).filter((s) => m.songs.includes(s.id));
+  const own = mine.flatMap((s) => [s.chaser, s.base, ...s.parts.flatMap((p) => [p.scene, p.coll])]).filter(Number.isInteger);
+  await api.call('project.extra.set', { key: 'songs', value: (r.value || []).filter((s) => !m.songs.includes(s.id)) });
+  for (const id of [...new Set([...own, ...m.fns])]) await api.call('function.delete', { id }).catch(() => {});
+}, made);
+
+await step('Redesign R4: Anspielen oben (Basis / Teil, eine Vorschau), Vorschau folgt der Basis – andere Szene: altes Licht aus, neues an (kein Mischen), auch für einen Teil; Werte anderswo geändert', async () => {
+  const [fa, fb] = await r4Env();
+  assert.ok(fa && fb, 'zwei Lampen mit Helligkeit');
+  const made = { songs: ['r4a'], fns: [] };
+  try {
+    const ids = await page.evaluate(async (a, b) => {
+      const api = window.ldc.api;
+      const sa = await api.call('scene.create', { name: 'R4 Basis A', values: [{ fixture: a.q, channel: a.ch, value: 200 }], autoLayouts: false });
+      const sb = await api.call('scene.create', { name: 'R4 Basis B', values: [{ fixture: b.q, channel: b.ch, value: 150 }], autoLayouts: false });
+      const r = await api.call('project.extra.get', { key: 'songs' });
+      await api.call('project.extra.set', { key: 'songs', value: [...(r.value || []), { id: 'r4a', title: 'R4 Anspielen', folder: '', base: sa.id, chaser: null,
+        parts: [{ id: 'v', kind: 'verse', name: 'Strophe', color: '#3b7bd8', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null },
+          { id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: { energy: -3 }, fadeMs: 0, effects: [], scene: null, coll: null }], order: ['v', 'c'] }] });
+      return { sa: sa.id, sb: sb.id };
+    }, fa, fb);
+    made.fns.push(ids.sa, ids.sb);
+    const run = (id) => page.evaluate((i) => !!window.ldc.st.running[i], id);
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('songs');
+    await clickRetry('#setupSongs [data-song="r4a"]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupSongs .sgtile').length === 2 && document.querySelector('#setupSongs [data-playbase]'), { timeout: T(5000) });
+    await r4Wait(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => Number.isInteger(r.value.find((s) => s.id === 'r4a')?.parts[1].scene)), []);
+    const partScene = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => r.value.find((s) => s.id === 'r4a').parts[1].scene));
+    // Kopf: „▶ Basis anspielen“, „▶ Teil „Strophe“ anspielen“, ■ Stopp (ohne Vorschau aus)
+    assert.match(await page.$eval('#setupSongs [data-playpart]', (e) => e.textContent), /Teil „Strophe“ anspielen/);
+    assert.ok(await page.$eval('#setupSongs [data-pvoff]', (e) => e.disabled), '■ ohne Vorschau aus');
+    await clickNow('#setupSongs [data-playbase]');
+    await r4Wait((a, u, ad) => window.ldc.st.running[a] && /R4 Anspielen › Basis/.test(document.querySelector('#setupSongs [data-pvbar]').textContent), [ids.sa]);
+    await r4Wait((u, ad) => window.ldc.api.call('universe.values', { universe: u }).then((r) => r.values[ad] === 200), [fa.uni, fa.addr]);
+    assert.ok(await page.$eval('#setupSongs [data-playbase]', (e) => e.classList.contains('on') && e.getAttribute('aria-pressed') === 'true'), 'Basis-Knopf zeigt die Vorschau');
+    // andere Basis gewählt → A aus, B an, keine Mischung
+    await page.select('#setupSongs [data-base]', String(ids.sb));
+    await r4Wait((a, b) => !window.ldc.st.running[a] && window.ldc.st.running[b], [ids.sa, ids.sb]);
+    await r4Wait((ua, aa, ub, ab) => Promise.all([window.ldc.api.call('universe.values', { universe: ua }), window.ldc.api.call('universe.values', { universe: ub })])
+      .then(([x, y]) => x.values[aa] === 0 && y.values[ab] === 150), [fa.uni, fa.addr, fb.uni, fb.addr]);
+    assert.match(await page.$eval('#setupSongs [data-pvbar]', (e) => e.textContent), /R4 Anspielen › Basis/, 'Vorschau bleibt die Basis');
+    // Teil „Refrain“ oben anspielen → Basis-Vorschau aus, nur der Teil (aus B berechnet, −30 %)
+    await clickNow('#setupSongs .sgtile[data-tile="c"]');
+    await page.waitForFunction(() => /Teil „Refrain“ anspielen/.test(document.querySelector('#setupSongs [data-playpart]')?.textContent || ''), { timeout: T(3000) });
+    await clickNow('#setupSongs [data-playpart]');
+    await r4Wait((b, p) => !window.ldc.st.running[b] && window.ldc.st.running[p], [ids.sb, partScene]);
+    await r4Wait((ub, ab) => window.ldc.api.call('universe.values', { universe: ub }).then((r) => r.values[ab] === 105), [fb.uni, fb.addr]);
+    assert.ok(await page.$eval('#setupSongs .sgtile[data-tile="c"]', (e) => e.classList.contains('pv')), 'Kachel zeigt die Vorschau');
+    assert.match(await page.$eval('#setupSongs [data-ptry]', (e) => e.textContent), /Vorschau beenden/, 'unten im Teil derselbe Zustand');
+    // Basis zurück auf A, während der Teil läuft → Teil neu berechnet und neu gestartet: B aus, A −30 %
+    await page.select('#setupSongs [data-base]', String(ids.sa));
+    await r4Wait((ua, aa, ub, ab) => Promise.all([window.ldc.api.call('universe.values', { universe: ua }), window.ldc.api.call('universe.values', { universe: ub })])
+      .then(([x, y]) => x.values[aa] === 140 && y.values[ab] === 0), [fa.uni, fa.addr, fb.uni, fb.addr]);
+    assert.ok(await run(partScene), 'Teil läuft weiter');
+    assert.match(await page.$eval('#setupSongs [data-pvbar]', (e) => e.textContent), /R4 Anspielen › Refrain/);
+    // Basis anderswo geändert (anderes Gerät) → Teil folgt sofort
+    await page.evaluate((id, a) => window.ldc.api.call('scene.values.set', { id, values: [{ fixture: a.q, channel: a.ch, value: 100 }] }), ids.sa, fa);
+    await r4Wait((ua, aa) => window.ldc.api.call('universe.values', { universe: ua }).then((r) => r.values[aa] === 70), [fa.uni, fa.addr]);
+    // ■ Stopp oben
+    await clickNow('#setupSongs [data-pvoff]');
+    await r4Wait((p) => !window.ldc.st.running[p] && document.querySelector('#setupSongs [data-pvbar]').hidden, [partScene]);
+    await r4Wait((ua, aa) => window.ldc.api.call('universe.values', { universe: ua }).then((r) => r.values[aa] === 0), [fa.uni, fa.addr]);
+  } finally {
+    await r4Cleanup(made);
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
+await step('Redesign R4: Basis direkt im Lied (Karte je Gruppe), geteilte Basis warnt („auch: …“), ⧉ Kopie für dieses Lied (Original bleibt, ↶), Szenen-Editor als Schublade mit „Fertig“', async () => {
+  const env = await page.evaluate(async () => {
+    const show = window.ldc.st.show, groups = await window.ldc.api.call('group.list');
+    for (const f of show.fixtures) {
+      const lvl = f.channels.findIndex((c) => c.role === 'dimmer') >= 0 ? f.channels.findIndex((c) => c.role === 'dimmer') : f.channels.findIndex((c) => c.role === 'red');
+      if (lvl >= 0 && f.channels.some((c) => c.role === 'red') && groups.some((g) => g.fixtures.includes(f.qlcId))) return { q: f.qlcId, lvl, n: f.channels.length, red: f.channels.findIndex((c) => c.role === 'red') };
+    }
+    return null;
+  });
+  assert.ok(env, 'Farb-Lampe in einer Gruppe');
+  const made = { songs: ['r4c', 'r4d'], fns: [] };
+  const val = (id) => page.evaluate((i, q, ch) => window.ldc.api.call('scene.get', { id: i }).then((s) => s.values.find((v) => v.fixture === q && v.channel === ch)?.value ?? null), id, env.q, env.lvl);
+  const songOf = (id) => page.evaluate((x) => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => r.value.find((s) => s.id === x)), id);
+  try {
+    const base = await page.evaluate(async (e) => {
+      const api = window.ldc.api, values = [];
+      for (let ch = 0; ch < e.n; ch++) values.push({ fixture: e.q, channel: ch, value: ch === e.lvl || ch === e.red ? 200 : 0 });
+      const sc = await api.call('scene.create', { name: 'R4 Geteilt', values, autoLayouts: false });
+      const part = (id) => [{ id: 'v', kind: 'verse', name: 'Strophe', color: '#3b7bd8', changes: {}, fadeMs: 0, effects: [], scene: null, coll: null },
+        { id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: { energy: -3 }, fadeMs: 0, effects: [], scene: null, coll: null }];
+      const r = await api.call('project.extra.get', { key: 'songs' });
+      await api.call('project.extra.set', { key: 'songs', value: [...(r.value || []),
+        { id: 'r4c', title: 'R4 Eigenes', folder: '', base: sc.id, chaser: null, parts: part(), order: ['v', 'c'] },
+        { id: 'r4d', title: 'R4 Nachbar', folder: '', base: sc.id, chaser: null, parts: part(), order: ['v', 'c'] }] });
+      return sc.id;
+    }, env);
+    made.fns.push(base);
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('songs');
+    await clickRetry('#setupSongs [data-song="r4c"]');
+    const card = `#setupSongs [data-basecard] [data-bg]`;
+    await page.waitForFunction((q) => [...document.querySelectorAll('#setupSongs [data-basecard] [data-bg]')].some((c) => c.dataset.ids.split(',').map(Number).includes(q)), { timeout: T(8000) }, env.q);
+    const gsel = await page.evaluate((q) => { const c = [...document.querySelectorAll('#setupSongs [data-basecard] [data-bg]')].find((x) => x.dataset.ids.split(',').map(Number).includes(q)); return `#setupSongs [data-basecard] [data-bg="${c.dataset.bg}"]`; }, env.q);
+    assert.ok(card);
+    // geteilt: Hinweis mit dem anderen Lied, „von 2 Liedern benutzt“, Karte gesperrt
+    assert.match(await page.$eval('#setupSongs [data-bcwarn]', (e) => e.textContent), /R4 Nachbar/);
+    assert.match(await page.$eval('#setupSongs [data-baseusers]', (e) => e.textContent), /2/);
+    assert.ok(await page.$eval('#setupSongs [data-basecard] .sgbcbody', (e) => e.inert), 'gesperrt bis „Trotzdem hier ändern“');
+    await r4Wait(() => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => Number.isInteger(r.value.find((s) => s.id === 'r4c')?.parts[1].scene)), []);
+    const partC = (await songOf('r4c')).parts[1].scene;
+    // „Trotzdem hier ändern“ → Gruppe dunkler: Basis geändert, Teil neu berechnet (−30 %)
+    await clickNow('#setupSongs [data-bcunlock]');
+    await page.waitForFunction(() => !document.querySelector('#setupSongs [data-basecard] .sgbcbody').inert, { timeout: T(3000) });
+    await setVal(`${gsel} [data-bglvl]`, '128');
+    await r4Wait((id, q, ch) => window.ldc.api.call('scene.get', { id }).then((s) => s.values.find((v) => v.fixture === q && v.channel === ch)?.value === 128), [base, env.q, env.lvl]);
+    await r4Wait((id, q, ch) => window.ldc.api.call('scene.get', { id }).then((s) => s.values.find((v) => v.fixture === q && v.channel === ch)?.value === 90), [partC, env.q, env.lvl]);
+    // ⧉ Kopie für dieses Lied: zugeordnet, Ordner des Lieds, Teile aus der Kopie, Nachbar und Original unverändert
+    await clickNow('#setupSongs [data-basecopy]');
+    await r4Wait((b) => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => { const s = r.value.find((x) => x.id === 'r4c'); return s && s.base !== b && Number.isInteger(s.base); }), [base]);
+    const copy = (await songOf('r4c')).base;
+    made.fns.push(copy);
+    const fn = await page.evaluate((id) => window.ldc.api.call('function.get', { id }), copy);
+    assert.strictEqual(fn.name, 'R4 Eigenes – Basis');
+    assert.match(fn.path, /Lieder\/R4 Eigenes/);
+    assert.strictEqual((await songOf('r4d')).base, base, 'anderes Lied behält das Original');
+    await page.waitForFunction(() => !document.querySelector('#setupSongs [data-bcwarn]') && document.querySelector('#setupSongs [data-copynote]')?.textContent.includes('R4 Eigenes – Basis')
+      && !document.querySelector('#setupSongs [data-basecard] .sgbcbody').inert, { timeout: T(8000) });
+    await page.waitForFunction((g) => !!document.querySelector(`${g} [data-bglvl]`), { timeout: T(5000) }, gsel);
+    await setVal(`${gsel} [data-bglvl]`, '60');
+    await r4Wait((id, q, ch) => window.ldc.api.call('scene.get', { id }).then((s) => s.values.find((v) => v.fixture === q && v.channel === ch)?.value === 60), [copy, env.q, env.lvl]);
+    await r4Wait((id, q, ch) => window.ldc.api.call('scene.get', { id }).then((s) => s.values.find((v) => v.fixture === q && v.channel === ch)?.value === 42), [partC, env.q, env.lvl]);
+    assert.strictEqual(await val(base), 128, 'Original unverändert');
+    // ↶ Rückgängig: wieder das Original, Kopie gelöscht
+    await clickNow('#setupSongs [data-copyundo]');
+    await r4Wait((b) => window.ldc.api.call('project.extra.get', { key: 'songs' }).then((r) => r.value.find((x) => x.id === 'r4c')?.base === b), [base]);
+    await r4Wait((c) => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.id === c)), [copy]);
+    await r4Wait((id, q, ch) => window.ldc.api.call('scene.get', { id }).then((s) => s.values.find((v) => v.fixture === q && v.channel === ch)?.value === 90), [partC, env.q, env.lvl]);
+    // Szenen-Editor als Schublade: Teil „Refrain“ gewählt, öffnen, ändern, „Fertig“ → wieder im Lied, Teil weiter gewählt, neu berechnet
+    await clickNow('#setupSongs .sgtile[data-tile="c"]');
+    await page.waitForFunction(() => document.querySelector('#setupSongs .sgtile[data-tile="c"]')?.classList.contains('on'), { timeout: T(3000) });
+    await page.waitForSelector('#setupSongs [data-basedrawer]', { timeout: T(5000) });
+    await clickNow('#setupSongs [data-basedrawer]');
+    await page.waitForFunction((b) => document.querySelector('.drawer.shown #setupScenes.indrawer') && !document.querySelector('#setupScenes').hidden
+      && document.querySelector('#scName')?.value === 'R4 Geteilt' && document.querySelector('#setupScenes .scgrp .grplevel'), { timeout: T(8000) }, base);
+    assert.match(await page.$eval('.drawer .drawertitle', (e) => e.textContent), /Basis von „R4 Eigenes“[\s\S]*R4 Nachbar/, 'Titel mit „ändert auch“');
+    const box = await page.evaluate(() => { const r = document.querySelector('.drawer .drawerpanel').getBoundingClientRect(); return { w: r.width, vw: innerWidth }; });
+    assert.ok(box.w < box.vw && box.w >= box.vw * 0.5, 'PC: Seitenleiste rechts ' + JSON.stringify(box));
+    await page.evaluate((q) => {
+      const card = [...document.querySelectorAll('#setupScenes .scgrp[data-grp]')].find((c) => c.querySelector(`.scfx[data-fx="${q}"]`)) || document.querySelector('#setupScenes .scgrp[data-grp]');
+      const r = card.querySelector('.grplevel'); r.value = '220'; r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true }));
+    }, env.q);
+    await clickNow('.drawer [data-drawerdone]');
+    await page.waitForFunction(() => !document.querySelector('.drawer') && document.querySelector('#setupScenes').hidden && !document.querySelector('#setupSongs').hidden
+      && document.querySelector('#setupSongs [data-title]')?.value === 'R4 Eigenes' && document.querySelector('#setupSongs .sgtile[data-tile="c"]')?.classList.contains('on'), { timeout: T(5000) });
+    await r4Wait((id, q, ch) => window.ldc.api.call('scene.get', { id }).then((s) => s.values.find((v) => v.fixture === q && v.channel === ch)?.value === 220), [base, env.q, env.lvl]);
+    await r4Wait((id, q, ch) => window.ldc.api.call('scene.get', { id }).then((s) => s.values.find((v) => v.fixture === q && v.channel === ch)?.value === 154), [partC, env.q, env.lvl]);
+    await page.waitForFunction((g) => document.querySelector(`${g} [data-bglvl]`)?.value === '220', { timeout: T(5000) }, gsel);
+    // „Mehr“-Abschnitt im Teil: je Gerät gemerkt
+    const was = await page.evaluate(() => localStorage.getItem('ldc.more.song.partmore'));
+    await page.evaluate(() => { const d = document.querySelector('#setupSongs details[data-more="song.partmore"]'); d.open = !d.open; });
+    await page.waitForFunction((w) => localStorage.getItem('ldc.more.song.partmore') !== w, { timeout: T(3000) }, was);
+    await page.evaluate((w) => { const d = document.querySelector('#setupSongs details[data-more="song.partmore"]'); d.open = w === '1'; }, was);
+    // normale Seite Einrichten › Szenen geht weiter
+    await subnav('scenes');
+    await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden && document.querySelector('#scList button[data-id]') && !document.querySelector('#setupScenes').classList.contains('indrawer'), { timeout: T(5000) });
+  } finally {
+    await r4Cleanup(made);
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();
