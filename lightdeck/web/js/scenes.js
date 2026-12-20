@@ -16,6 +16,8 @@ import { fnOptions } from './fnselect.js';
 import { isAiFn, onAiIndex, acceptButton, acceptAi } from './aiindex.js';
 import { jumpChip } from './jumpchip.js';
 import { songList } from './songindex.js';
+import { pageHead, edHead, moreMenu, mi, infoTip, emptyCard } from './pagekit.js';
+import { foldHtml } from './morefold.js';
 
 
 /**
@@ -34,7 +36,11 @@ export function mountScenes(ctx) {
   const box = $('#setupScenes');
 
   box.innerHTML = `
-    <div class="row"><button id="scNew" class="primary">＋ ${t('Neue Szene')}</button><button id="scGen">✨ ${t('Generator …')}</button><button id="scCaps" title="${t('Je Programm, Farbe oder Gobo eines Kanals eine Szene anlegen')}">🪄 ${t('Aus Programmen …')}</button><button id="scFolder" title="${t('Ordner für Szenen anlegen – Szenen dann per Ziehen hineinlegen')}">📁 ＋ ${t('Ordner')}</button><span class="grow"></span><span id="scInfo" class="muted small"></span></div>
+    ${pageHead({ primary: `<button id="scNew" class="primary">＋ ${t('Neue Szene')}</button>`, extra: `<button id="scGen">✨ ${t('Generator …')}</button>`,
+      tip: t('Eine Szene ist ein fester Licht-Zustand: welche Lampen in welcher Farbe und Helligkeit leuchten. Szenen benutzt du in Abläufen, Liedern und auf Knöpfen im Bedienen.'), topic: 'Szenen',
+      info: '<span id="scInfo" class="muted small"></span>',
+      more: moreMenu([mi('id="scCaps"', '🪄', t('Aus Programmen …'), t('Je Programm, Farbe oder Gobo eines Kanals eine Szene anlegen')),
+        mi('id="scFolder"', '📁', t('Ordner anlegen'), t('Ordner für Szenen anlegen – Szenen dann per Ziehen hineinlegen'))], t('Weitere Aktionen für Szenen')) })}
     <div class="scgrid">
       <ul id="scList" class="sclist" aria-label="${t('Szenen')}"></ul>
       <div id="scEdit" class="scedit"><p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p></div>
@@ -589,21 +595,27 @@ export function mountScenes(ctx) {
   function renderEdit() { keepNoteFocus(renderEditInner); }   /* 📝 Notiz: Tippen nicht unterbrechen */
   function renderEditInner() {
     const el = $('#scEdit');
-    if (!current) { el.innerHTML = `<p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p>`; return; }
+    if (!current) { el.innerHTML = scenes.length ? `<p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p>` : emptyCard({ icon: '🎨', title: t('Noch keine Szenen'),
+      text: t('Eine Szene ist ein fester Licht-Zustand, z. B. „Gottesdienst warm“ oder „Predigt“. Lege die erste selbst an oder lass dir passende Szenen aus deinen Lampen vorschlagen.'),
+      actions: [{ attrs: 'data-proxy="#scNew"', label: '＋ ' + t('Erste Szene anlegen'), primary: true }, { attrs: 'data-proxy="#scGen"', label: '✨ ' + t('Vorschlagen …') }], topic: 'Szenen' }); return; }
     const running = isOn(current.id);
     const byFx = sceneByFx(current);
     el.innerHTML = `
-      <div class="row"><input id="scName" value="${esc(current.name)}" aria-label="${t('Name der Szene')}" maxlength="60">
-        <button id="scPlay" class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button>
-        <button id="scCapture" title="${t('Die Werte, die gerade an die Lampen dieser Szene gehen (z. B. nach dem Einstellen mit Fadern), übernehmen')}">⤓ ${t('Jetzigen Stand übernehmen')}</button>
-        <button id="scDup" title="${t('Kopie unter neuem Namen anlegen')}">⧉ ${t('Duplizieren')}</button><button id="scCmp" title="${t('Mit einer anderen Szene vergleichen und den Übergang testen')}">⇄ ${t('Vergleichen …')}</button><button id="scDel" class="danger">${t('Löschen')}</button>
-        <label class="blindsw" title="${t('Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“')}"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 ${t('Blind')}</label>
+      ${edHead({ name: `<input id="scName" value="${esc(current.name)}" aria-label="${t('Name der Szene')}" maxlength="60" translate="no">`,
+        primary: `<button id="scPlay" class="primary ${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button>`,
+        more: moreMenu([mi('id="scCapture"', '⤓', t('Jetzigen Stand übernehmen'), t('Die Werte, die gerade an die Lampen dieser Szene gehen (z. B. nach dem Einstellen mit Fadern), übernehmen')),
+          mi('id="scDup"', '⧉', t('Duplizieren'), t('Kopie unter neuem Namen anlegen')),
+          mi('id="scCmp"', '⇄', t('Vergleichen …'), t('Mit einer anderen Szene vergleichen und den Übergang testen')),
+          mi('id="scDel"', '🗑', t('Löschen'), t('Szene löschen'), 'danger')], t('Weitere Aktionen für diese Szene')) })}
+      <div class="edtoggles"><label class="blindsw" title="${t('Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis „Übernehmen“')}"><input type="checkbox" id="scBlind" ${blind ? 'checked' : ''}> 🙈 ${t('Blind')}</label>
+        ${infoTip(t('Blind: Änderungen nur vormerken – im Raum ändert sich nichts, bis du „Übernehmen“ tippst. Gut, um während des Gottesdienstes die nächste Szene vorzubereiten.'), 'blind')}
         <label class="blindsw" title="${t('Raumbild zeigt die Szene, wie sie aussehen wird – im Raum ändert sich dadurch nichts (im Blind-Modus immer an)')}"><input type="checkbox" id="scPrev" ${previewOn ? 'checked' : ''}> 👁 ${t('Vorschau im Raumbild')}</label></div>
       <div id="scBlindBar" class="blindbar" hidden></div>
       <div class="row aimarkrow" id="scAi" hidden></div>
-      <div class="row times"><label>${t('Einblenden')} <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
-        <label>${t('Ausblenden')} <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label></div>
-      ${fnNoteField(current.id)}
+      ${foldHtml('scene.more', t('Mehr: Ein-/Ausblenden, Notiz'), `<div class="row times"><label>${t('Einblenden')} <input id="scFadeIn" class="num" type="number" min="0" step="0.5" value="${current.fadeIn / 1000}"> s</label>
+        <label>${t('Ausblenden')} <input id="scFadeOut" class="num" type="number" min="0" step="0.5" value="${current.fadeOut / 1000}"> s</label>
+        ${infoTip(t('So lange braucht die Szene, um hell zu werden bzw. auszugehen, wenn sie startet oder stoppt. 0 = sofort.'))}</div>
+      ${fnNoteField(current.id)}`)}
       <div id="scUsedBy" class="jchips usedby" ${usedBy.id === current.id && usedBy.html ? '' : 'hidden'}>${usedBy.id === current.id ? usedBy.html : ''}</div>
       <div class="scpreview" id="scPreview" aria-label="${t('Vorschau der Szene')}"></div>
       <div class="row"><button type="button" id="scPick" class="primary">＋ ${t('Lampen / Gruppen …')}</button>
@@ -824,7 +836,7 @@ export function mountScenes(ctx) {
     }
   });
   box.addEventListener('click', async (e) => {
-    const tgt = e.target;
+    const tgt = e.target.closest?.('.ovfmenu button[id]') || e.target;   /* Eintrag im ⋯-Menü: Klick auf Symbol/Text zählt für den Knopf */
     const tg = tgt.closest('[data-gtoggle]');
     if (tg) {   // Gruppen-Karte auf-/zuklappen
       const id = Number(tg.dataset.gtoggle), body = tg.closest('.scgcard').querySelector('.scgbody'), open = body.hidden;

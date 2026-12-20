@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: palette.list/create/update/delete/values, engine.override.set/clear.
 import { listTools, sortedFor } from './listsort.js';
 import { t } from './i18n.js';
+import { pageHead, edHead, moreMenu, mi, emptyCard, infoTip } from './pagekit.js';
 import { openSuggest } from './suggest.js';
 /** Weiß/Amber/UV einer Farbpalette als kurzer Hinweis neben der Farbe */
 const wauvText = (w) => (w.some(Boolean) ? t('Weiß {w} · Amber {a} · UV {uv} (in der Farbauswahl unter „Regler“)', { w: w[0], a: w[1], uv: w[2] })
@@ -46,9 +47,9 @@ export const paletteValues = (api, id, fixtures) => api.call('palette.values', {
 export function mountPalettes(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupPal');
-  box.innerHTML = `<div class="row"><select data-newtype aria-label="${t('Art der neuen Palette')}">${Object.entries(PALETTE_TYPES).map(([k, pt]) => `<option value="${k}">${pt.icon} ${pt.label}</option>`).join('')}</select>
-      <button class="primary" data-new>＋ ${t('Neue Palette')}</button><button type="button" data-suggest title="${t('Paletten für Farben, Helligkeit und Positionen aus deinen Lampen vorschlagen – mit Haken auswählen')}">${t('✨ Gruppen & Paletten vorschlagen')}</button><span class="grow"></span>
-      <span class="muted small">${t('Gespeicherte Farben, Helligkeiten und Positionen – in Szenen und im Schnellzugriff mit einem Tipp anwenden.')}</span></div>
+  box.innerHTML = `${pageHead({ primary: `<select data-newtype aria-label="${t('Art der neuen Palette')}">${Object.entries(PALETTE_TYPES).map(([k, pt]) => `<option value="${k}">${pt.icon} ${pt.label}</option>`).join('')}</select>
+      <button class="primary" data-new>＋ ${t('Neue Palette')}</button>`, extra: `<button type="button" data-suggest title="${t('Paletten für Farben, Helligkeit und Positionen aus deinen Lampen vorschlagen – mit Haken auswählen')}">${t('✨ Gruppen & Paletten vorschlagen')}</button>`,
+      tip: t('Gespeicherte Farben, Helligkeiten und Positionen – in Szenen und im Schnellzugriff mit einem Tipp anwenden.'), topic: 'Paletten' })}
     <div class="scgrid"><ul class="sclist" data-list></ul><div class="scedit" data-edit></div></div>`;
   const ui = { list: box.querySelector('[data-list]'), edit: box.querySelector('[data-edit]') };
   let list = [], current = null, fixtures = [], groups = [];
@@ -96,18 +97,19 @@ export function mountPalettes(ctx) {
 
   function render() {
     shown = JSON.stringify(current);
-    if (!current) { ui.edit.innerHTML = `<p class="muted">${t('Links eine Palette wählen oder oben eine neue anlegen.')}</p>`; return; }
+    if (!current) { ui.edit.innerHTML = list.length ? `<p class="muted">${t('Links eine Palette wählen oder oben eine neue anlegen.')}</p>` : emptyCard({ icon: '🎨', title: t('Noch keine Paletten'),
+      text: t('Paletten sind gespeicherte Farben, Helligkeiten und Positionen, z. B. „Kirchenrot“ oder „Altar-Position“. Sie erscheinen in Szenen und im Schnellzugriff zum Antippen.'),
+      actions: [{ attrs: 'data-proxy="#setupPal [data-new]"', label: '＋ ' + t('Erste Palette anlegen'), primary: true }, { attrs: 'data-proxy="#setupPal [data-suggest]"', label: '✨ ' + t('Vorschlagen …') }], topic: 'Paletten' }); return; }
     const pt = PALETTE_TYPES[current.type];
     const opts = [...groups.map((g) => `<option value="g${g.id}" ${previewSel === 'g' + g.id ? 'selected' : ''}>${t('Gruppe: {name}', { name: esc(g.name) })}</option>`), ...fixtures.map((f) => `<option value="f${f.id}" ${previewSel === 'f' + f.id ? 'selected' : ''}>${esc(f.name)}</option>`)].join('');
     ui.edit.innerHTML = `
-      <div class="row"><input data-name class="nameinput" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}"><span class="muted small">${pt ? pt.label : esc(current.type)}</span>
-        <span class="grow"></span><button data-del class="danger">${t('Löschen')}</button></div>
+      ${edHead({ name: `<input data-name class="nameinput" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}" translate="no">`, extra: `<span class="muted small">${pt ? pt.label : esc(current.type)}</span>`,
+        more: moreMenu([mi('data-del', '🗑', t('Löschen'), t('Palette löschen'), 'danger')], t('Weitere Aktionen für diese Palette')) })}
       ${current.fanning ? `<p class="muted small">${t('Diese Palette hat in QLC+ einen Verlauf über mehrere Lampen; hier wird nur der Startwert geändert.')}</p>` : ''}
       ${current.editable ? valueControls(current) : `<p class="muted small">${t('Diese Palettenart lässt sich nur in QLC+ bearbeiten.')}</p>`}
       <div class="row"><label>${t('Ausprobieren an')} <select data-prev><option value="">${t('– Lampe oder Gruppe –')}</option>${opts}</select></label>
         <label class="pallvl" title="${t('Dimmer der Lampen beim Ausprobieren (die Palette selbst ändert sich nicht)')}">${t('Helligkeit')} <input type="range" data-plevel min="0" max="255" value="${previewLevel}"><b>${Math.round(previewLevel / 2.55)} %</b></label>
-        <button data-release ${preview ? '' : 'disabled'}>${t('Freigeben')}</button></div>
-      <p class="muted small">${t('Ausprobieren setzt die Lampen sofort (mit Vorrang vor laufenden Szenen), bis „Freigeben“.')}</p>`;
+        <button data-release ${preview ? '' : 'disabled'}>${t('Freigeben')}</button>${infoTip(t('Ausprobieren setzt die Lampen sofort (mit Vorrang vor laufenden Szenen), bis „Freigeben“.'))}</div>`;
   }
 
   async function showPreview() {
@@ -143,7 +145,7 @@ export function mountPalettes(ctx) {
   }
 
   box.addEventListener('click', async (e) => {
-    const el = e.target;
+    const el = e.target.closest?.('.ovfmenu button') || e.target;   /* ⋯-Eintrag: Klick auf Symbol/Text zählt für den Knopf */
     const li = el.closest('button[data-id]');
     if (el.closest('[data-suggest]')) { openSuggest(ctx, () => loadList().catch(() => {})); return; }
     if (li) { current = list.find((p) => p.id === Number(li.dataset.id)) || null; renderList(); render(); if (preview) showPreview(); return; }

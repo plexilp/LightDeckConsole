@@ -7,6 +7,8 @@ import { rememberColor } from './colorpop.js';
 import { listTools, sortedFor } from './listsort.js';
 import { openPainter } from './painter.js';
 import { t, locale } from './i18n.js';
+import { pageHead, edHead, moreMenu, mi, infoTip, emptyCard } from './pagekit.js';
+import { foldHtml } from './morefold.js';
 
 const MODES = [t('Farbe (RGB)'), t('Weiß'), 'Amber', 'UV', t('Helligkeit (Dimmer)'), 'Shutter'];
 const TYPES = { script: t('Muster'), text: t('Text'), plain: t('Einfarbig'), image: t('Bild'), audio: t('Musik') };
@@ -32,7 +34,8 @@ export function mountMatrix(ctx) {
   };
 
   box.innerHTML = `
-    <div class="row"><button id="mxNew" class="primary">＋ ${t('Neues RGB-Muster')}</button><span class="grow"></span><span class="muted small">${t('Muster laufen über eine Gruppe (z. B. alle LED-Bars) – erst unter „Gruppen“ anlegen.')}</span></div>
+    ${pageHead({ primary: `<button id="mxNew" class="primary">＋ ${t('Neues RGB-Muster')}</button>`,
+      tip: t('Ein RGB-Muster lässt Farben über eine Gruppe laufen, z. B. ein Lauflicht über alle LED-Bars. Muster laufen über eine Gruppe (z. B. alle LED-Bars) – erst unter „Gruppen“ anlegen.'), topic: 'RGB-Muster' })}
     <div class="scgrid"><ul id="mxList" class="sclist" aria-label="${t('RGB-Muster')}"></ul><div id="mxEdit" class="scedit"></div></div>`;
 
   let tools = null;
@@ -71,14 +74,21 @@ export function mountMatrix(ctx) {
   function render() { keepNoteFocus(renderInner); }   /* 📝 Notiz: Tippen nicht unterbrechen */
   function renderInner() {
     const el = $('#mxEdit');
-    if (!current) { el.innerHTML = `<p class="muted">${t('Links ein RGB-Muster wählen oder ein neues anlegen.')}</p>`; return; }
+    if (!current) {
+      el.innerHTML = list.length ? `<p class="muted">${t('Links ein RGB-Muster wählen oder ein neues anlegen.')}</p>` : emptyCard({ icon: '🌈', title: t('Noch keine RGB-Muster'),
+        text: groups.length ? t('Ein RGB-Muster lässt Farben über eine Gruppe laufen – Lauflicht, Regenbogen, Funkeln. Es läuft wie eine Szene im Ablauf, im Lied oder auf einem Knopf.')
+          : t('RGB-Muster laufen über eine Gruppe von Lampen. Lege zuerst eine Gruppe an (z. B. „alle LED-Bars“), dann das erste Muster.'),
+        actions: groups.length ? [{ attrs: 'data-proxy="#mxNew"', label: '＋ ' + t('Erstes RGB-Muster anlegen'), primary: true }]
+          : [{ attrs: 'data-proxy="#setupNav button[data-sub=groups]"', label: '＋ ' + t('Erst eine Gruppe anlegen'), primary: true }], topic: 'RGB-Muster' });
+      return;
+    }
     const running = list.find((f) => f.id === current.id)?.running;
     const step = current.duration >= 4294967294 ? '' : current.duration / 1000;
     const beats = current.tempoType === 'beats';
     el.innerHTML = `
-      <div class="row"><input id="mxName" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}">
-        <button id="mxPlay" class="${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button><button id="mxDup" title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button><button id="mxDel" class="danger">${t('Löschen')}</button></div>
-      ${fnNoteField(current.id)}
+      ${edHead({ name: `<input id="mxName" value="${esc(current.name)}" maxlength="60" aria-label="${t('Name')}" translate="no">`,
+        primary: `<button id="mxPlay" class="primary ${running ? 'on' : ''}">${running ? '■ ' + t('Aus') : '▶ ' + t('Anspielen')}</button>`,
+        more: moreMenu([mi('id="mxDup"', '⧉', t('Duplizieren'), t('Kopie anlegen')), mi('id="mxDel"', '🗑', t('Löschen'), t('RGB-Muster löschen'), 'danger')], t('Weitere Aktionen für dieses RGB-Muster')) })}
       <div class="grid2 mxform">
         <label>${t('1. Gruppe')} <select id="mxGroup"><option value="">${t('– wählen –')}</option>${groups.map((g) => `<option value="${g.id}" ${g.id === current.group ? 'selected' : ''}>${esc(g.name)} (${g.fixtures.length})</option>`).join('')}</select></label>
         <label>${t('2. Muster')} <select id="mxAlgo">${algoOptions()}</select>
@@ -98,13 +108,14 @@ export function mountMatrix(ctx) {
           <small class="muted">${t('bei {bpm} BPM = {s} s · Tempo im Layout mit dem Element „Tempo“ (Tippen)', { bpm: current.bpm || 120, s: ((current.duration / 1000) * 60 / (current.bpm || 120)).toLocaleString(locale(), { maximumFractionDigits: 2 }) })}</small></label>`
         : `<label>${t('Dauer je Schritt (s)')} <input id="mxStep" type="number" min="0.02" step="0.05" value="${step}"></label>`}
         <label class="span2 chk"><span><input type="checkbox" id="mxSmooth" ${current.fadeIn > 0 && current.fadeIn < 4294967294 ? 'checked' : ''}> ${t('Weich überblenden – fließender Übergang zwischen den Schritten (z. B. für Regenbogen)')}</span></label>
-        <label class="span2 chk"><span><input type="checkbox" id="mxDim" ${current.dimmerControl ? 'checked' : ''}> ${t('Dimmer der Lampen mitsteuern (sonst bleiben Lampen mit Dimmer-Kanal dunkel)')}</span></label>
+        ${current.text !== undefined ? `<label class="span2">${t('Text')} <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
+      </div>
+      ${foldHtml('matrix.more', t('Mehr: Mischen, Wirkt auf, Dimmer, Notiz'), `<div class="grid2 mxform">        <label class="span2 chk"><span><input type="checkbox" id="mxDim" ${current.dimmerControl ? 'checked' : ''}> ${t('Dimmer der Lampen mitsteuern (sonst bleiben Lampen mit Dimmer-Kanal dunkel)')}</span></label>
         <label title="${t('Mehrere RGB-Muster gleichzeitig auf denselben Lampen: wie sie zusammenwirken')}">${t('Mischen')} <select id="mxBlend">
           ${[['normal', t('normal (überdeckt)')], ['add', t('addieren (heller, Farben mischen)')], ['subtract', t('abziehen (nimmt Farbe weg)')], ['mask', t('Maske (nur wo dieses Muster leuchtet)')]]
             .map(([k, l]) => `<option value="${k}" ${k === (current.blend || 'normal') ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
-        <label>${t('Wirkt auf')} <select id="mxMode">${MODES.map((m, i) => `<option value="${i}" ${i === current.controlMode ? 'selected' : ''}>${m}</option>`).join('')}</select></label>
-        ${current.text !== undefined ? `<label class="span2">${t('Text')} <input id="mxText" value="${esc(current.text)}" maxlength="200"></label>` : ''}
-      </div>
+        ${infoTip(t('Laufen mehrere RGB-Muster gleichzeitig auf denselben Lampen, legt „Mischen“ fest, wie sie zusammenwirken: überdecken, addieren, abziehen oder als Maske.'))}
+        <label>${t('Wirkt auf')} <select id="mxMode">${MODES.map((m, i) => `<option value="${i}" ${i === current.controlMode ? 'selected' : ''}>${m}</option>`).join('')}</select></label></div>${fnNoteField(current.id)}`)}
       ${current.properties.length ? `<details class="more" open><summary>${t('Mehr Einstellungen des Musters')}</summary><div class="grid2 mxprops">${current.properties.map(propControl).join('')}</div>${current.properties.some((p) => p.name === 'dir') ? `<p class="small muted">${t('Die Richtung folgt der <b>Anordnung der Gruppe</b> (unten). Für „nach der Position im Raum“ dort <b>wie im Raum</b> wählen.')}</p>` : ''}</details>` : ''}`;
     el.appendChild(gridBox);   // Raster der Gruppe mit Live-Vorschau, bleibt beim Neuzeichnen erhalten
     showGrid();
@@ -114,7 +125,7 @@ export function mountMatrix(ctx) {
     try { current = await api.call('matrix.update', { id: current.id, ...params }); render(); } catch (e) { banner(e.message, 'bad'); await open(current.id); }
   }
   box.addEventListener('click', async (e) => {
-    const el = e.target;
+    const el = e.target.closest?.('.ovfmenu button[id]') || e.target;   /* ⋯-Eintrag: Klick auf Symbol/Text zählt für den Knopf */
     const q = el.closest('[data-quick]');
     if (q) rememberColor(q.dataset.quick);
     if (q && current) { const cols = current.colors.slice(); cols[Math.min(slot, current.acceptColors - 1)] = q.dataset.quick; update({ colors: cols }); return; }
