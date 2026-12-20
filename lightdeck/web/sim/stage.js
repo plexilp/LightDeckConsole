@@ -44,6 +44,11 @@ export class StageView {
   }
   /** LightDeck Console: höchste Pixeldichte – Handys/Tablets (Finger) zeichnen mit höchstens 1,5, sonst 2 (spart Speicher und Akku) */
   static maxDpr() {
+    // LightDeck Console R2: Raumbild-Qualität je Gerät (⚙ Einstellungen › Dieses Gerät): hoch = 2, sparsam = 1
+    let q = 'auto';
+    try { q = localStorage.getItem('ldc.stageQuality') || 'auto'; } catch { /* ohne localStorage */ }
+    if (q === 'high') return 2;
+    if (q === 'low') return 1;
     const coarse = typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches;
     return coarse ? 1.5 : 2;
   }

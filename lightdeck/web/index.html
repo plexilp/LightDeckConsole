@@ -19,7 +19,7 @@
 </head>
 <body>
   <header>
-    <div class="brand"><button type="button" id="connBtn" class="connbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="connPanel" title="Verbindung: antippen für Details (Antwortzeit, Aussetzer, neu verbinden)" aria-label="Verbindung"><span class="dot" id="conn"></span><span id="connPing" class="connping" hidden></span></button><b>LightDeck</b><span id="connText" class="muted"></span><button type="button" id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – antippen zum Speichern"><span aria-hidden="true">●</span> <span class="ulong">ungespeichert –</span> speichern</button></div>
+    <div class="brand"><button type="button" id="connBtn" class="connbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="connPanel" title="Verbindung: antippen für Details (Antwortzeit, Aussetzer, neu verbinden)" aria-label="Verbindung"><span class="dot" id="conn"></span><span id="connPing" class="connping" hidden></span></button><b>LightDeck</b><span id="connText" class="muted"></span><button type="button" id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – antippen zum Speichern"><span aria-hidden="true">●</span> <span class="ulong">ungespeichert –</span> <span id="unsavedAct">speichern</span></button><span id="saveState" class="savestate" role="status" hidden></span></div>
     <nav class="areas" id="areas" aria-label="Bereiche">
       <button data-area="play" data-ac="play" class="on">Bedienen</button>
       <button data-area="cue" data-ac="cue">Ablauf</button>
@@ -61,22 +61,14 @@
         <button data-m="undo" class="micon" title="Rückgängig" aria-label="Rückgängig">↶</button><button data-m="redo" class="micon" title="Wiederholen" aria-label="Wiederholen">↷</button></div>
       <button data-m="projects" data-role="technician">📁 Projekte …</button>
       <small class="mhead">Hilfe</small>
-      <button data-m="trouble">🩺 Fehlersuche …</button>
       <button data-m="help">❓ Hilfe / Anleitung …</button>
+      <button data-m="trouble">🩺 Fehlersuche …</button>
       <div class="mrow" data-role="technician"><button data-m="first">✓ Erste Schritte …</button><button data-m="assist">🪄 Assistenten …</button></div>
       <button data-m="news">📰 Neuigkeiten …</button>
       <small class="mhead">Andere Geräte</small>
       <button data-m="connect">📱 Auf Handy/Tablet öffnen (QR) …</button>
-      <button data-m="kiosk" data-role="technician" title="Kiosk-Link für dieses Layout und Anzeige am Bildschirm des Pi">🖥 Kiosk …</button>
-      <button data-m="print">🖨 Drucken / PDF …</button>
-      <small class="mhead">Dieses Gerät</small>
-      <label class="mlang" title="Sprache der Oberfläche auf diesem Gerät">🌐 <select id="langSel" aria-label="Sprache"></select></label>
-      <button data-m="alerts">🔔 Warnungen als Mitteilung</button>
-      <button data-m="reload">⟳ Seite neu laden</button>
-      <small class="mhead" data-role="operator">Verwaltung</small>
-      <div class="mrow" data-role="operator"><button data-m="access" data-role="admin">🔐 Zugang &amp; PINs …</button><button data-m="password">🔑 Passwort …</button></div>
-      <div class="mrow" data-role="technician"><button data-m="update">⬆ Update …</button><button data-m="log" data-role="admin">📜 Protokoll &amp; Neustart …</button></div>
-      <a href="/" data-role="operator">Klassische QLC+-Oberfläche ↗</a>
+      <div class="mrow"><button data-m="kiosk" data-role="technician" title="Kiosk-Link für dieses Layout und Anzeige am Bildschirm des Pi">🖥 Kiosk …</button><button data-m="print">🖨 Drucken …</button></div>
+      <button data-m="settings" class="msettings" title="Dieses Gerät, Projekt, Verbindung, Zugang, System">⚙ Einstellungen …</button>
       <span class="muted small" id="aboutLine"></span>
     </div>
     <input type="file" id="importFile" accept=".json,application/json" hidden>
@@ -259,12 +251,15 @@
           <div class="row gmrow"><b>Master</b> wirkt auf
             <select id="gmChannel" aria-label="Master wirkt auf"><option value="intensity">nur Helligkeit</option><option value="all">alle Kanäle</option></select>
             und <select id="gmValue" aria-label="Art des Masters"><option value="reduce">verringert anteilig</option><option value="limit">begrenzt auf den Höchstwert</option></select></div>
+          <div id="projOptsHome"><div id="projOpts" class="projopts">
           <div class="row gmrow"><b>Alles aus</b> blendet aus in
             <select id="allOffFade" aria-label="Ausblendzeit für Alles aus"><option value="0">sofort</option><option value="500">0,5 s</option><option value="1000">1 s</option><option value="1500">1,5 s</option><option value="2000">2 s</option><option value="3000">3 s</option><option value="5000">5 s</option></select>
             <span class="muted small">(auch für „Alles aus“ per Taste/MIDI)</span></div>
           <div class="row gmrow"><label class="colormixrow"><input type="checkbox" id="colorMixAuto"> <b>Weiß und Amber automatisch mitmischen</b></label>
             <span class="muted small">Lampen mit Weiß- oder Amber-Kanal nutzen diese LEDs, wenn du eine Farbe wählst (z. B. Warmweiß, Gold). UV nur von Hand. Gilt fürs ganze Projekt; vorhandene Szenen bleiben, bis du die Farbe neu setzt.</span></div>
           <div id="ioEmergency" class="ioemergency"></div>
+          </div><p class="muted small projoptsaway">Diese Projekt-Einstellungen sind gerade unter ⚙ Einstellungen › Projekt geöffnet.</p></div>
+          <p class="small"><button type="button" class="quiet linkbtn" data-settings="projekt">⚙ Alle Projekt-Einstellungen (Autospeichern, Start-Funktion …) in den Einstellungen ›</button></p>
           <div id="ioInputs"></div>
         </div>
         <div id="setupGroups" class="sub" hidden>
@@ -645,10 +640,8 @@
       <ul id="pjList" class="pjlist"></ul>
       <p class="muted small" id="pjHint">Gespeichert wird auf dem Gerät (<span id="pjDir"></span>). Beim Speichern bleibt die vorige Fassung als Version erhalten.
         Das <b>Start-Projekt</b> wird geladen, wenn LightDeck Console startet.</p>
-      <div class="row"><label>Automatisch speichern <select id="pjAutosave">
-        <option value="0">aus</option><option value="2">alle 2 Minuten</option><option value="5">alle 5 Minuten</option>
-        <option value="10">alle 10 Minuten</option><option value="30">alle 30 Minuten</option></select></label>
-        <small class="muted" id="pjAutosaveInfo"></small></div>
+      <div class="row wrap"><span>Automatisch speichern: <b id="pjAutosaveMode"></b></span> <small class="muted" id="pjAutosaveInfo"></small><span class="grow"></span>
+        <button type="button" data-settings="projekt" class="quiet">⚙ ändern …</button></div>
       <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button><button type="button" id="pjMerge" data-role="technician" title="Lampen, Gruppen, Funktionen und Paletten aus einer anderen .qxw dazunehmen – das laufende Projekt bleibt">⊕ Aus anderem Projekt übernehmen …</button>
         <input type="file" id="pjFile" accept=".qxw,application/xml,text/xml" hidden></div>
       <div class="row wrap" data-role="admin"><button type="button" data-m="demo">🎁 Beispielprojekt laden …</button><button type="button" data-m="import">Show aus dem DMX Simulator importieren …</button></div>
@@ -665,9 +658,62 @@
     </form>
   </dialog>
 
-  <dialog id="dlgAccess">
-    <form method="dialog">
-      <h2>Zugang &amp; PINs</h2>
+  <dialog id="dlgSettings" class="settings" aria-labelledby="stTitle">
+    <form method="dialog" class="stform">
+      <div class="sthead"><h2 id="stTitle">⚙ Einstellungen</h2><span class="grow"></span><button value="ok" class="primary" id="stDone">Fertig</button></div>
+      <nav class="sttabs" role="tablist" aria-label="Einstellungen">
+        <button type="button" role="tab" data-tab="geraet" aria-selected="true">📱 Dieses Gerät</button>
+        <button type="button" role="tab" data-tab="projekt" data-role="technician">📁 Projekt</button>
+        <button type="button" role="tab" data-tab="verbindung">📶 Verbindung &amp; Geräte</button>
+        <button type="button" role="tab" data-tab="zugang" data-role="operator">🔐 Zugang</button>
+        <button type="button" role="tab" data-tab="system" data-role="technician">🛠 System</button>
+      </nav>
+      <div class="stbody">
+        <section class="stpanel" role="tabpanel" data-panel="geraet">
+          <p class="muted small">Gilt nur für dieses Gerät (diesen Browser) – andere Tablets und Handys behalten ihre eigenen Einstellungen.</p>
+          <div class="strow"><span class="stlbl">🌐 Sprache</span><label class="stctl" translate="no"><select id="langSel" aria-label="Sprache"></select></label></div>
+          <div class="strow"><span class="stlbl">📝 Notizen anzeigen<small class="muted">Notizen zu Schritten und Liedern im Ablauf</small></span><label class="stctl tgl"><input type="checkbox" id="stNotes" role="switch" aria-label="Notizen anzeigen"></label></div>
+          <div class="strow"><span class="stlbl">🖼 Raumbild-Qualität<small class="muted">sparsam schont Akku und ältere Tablets</small></span><label class="stctl"><select id="stStageQ" aria-label="Raumbild-Qualität">
+            <option value="auto">automatisch</option><option value="high">hoch (scharf, flüssig)</option><option value="low">sparsam</option></select></label></div>
+          <div class="strow"><span class="stlbl">📶 Ping anzeigen<small class="muted">Antwortzeit neben dem Status-Punkt oben</small></span><label class="stctl tgl"><input type="checkbox" id="stPing" role="switch" aria-label="Ping anzeigen"></label></div>
+          <div class="strow"><span class="stlbl">☀ Bildschirm wach halten<small class="muted" id="stWakeInfo">solange LightDeck offen und vorn ist</small></span><label class="stctl tgl"><input type="checkbox" id="stWake" role="switch" aria-label="Bildschirm wach halten"></label></div>
+          <div class="strow"><span class="stlbl">🔠 Schriftgröße</span><label class="stctl"><select id="stFont" aria-label="Schriftgröße"><option value="normal">normal</option><option value="big">groß</option></select></label></div>
+          <div class="strow" id="stVibRow"><span class="stlbl">📳 Vibration beim Tippen<small class="muted">kurzes Rütteln bei Knöpfen (nur Android)</small></span><label class="stctl tgl"><input type="checkbox" id="stVib" role="switch" aria-label="Vibration beim Tippen"></label></div>
+          <div class="strow"><span class="stlbl">🔔 Warnungen als Mitteilung<small class="muted">z. B. Ausgang fehlt, Neustart</small></span><button type="button" data-m="alerts" class="stctl">Einschalten …</button></div>
+        </section>
+        <section class="stpanel" role="tabpanel" data-panel="projekt" hidden>
+          <p class="muted small">Gilt für das geöffnete Projekt bzw. dieses Pult – auf allen Geräten gleich.</p>
+          <h3 class="sth">💾 Automatisch speichern</h3>
+          <div class="strow"><span class="stlbl">Speichern<small class="muted" id="stAutoInfo"></small></span><span class="stctl"><select id="stAutoMode" aria-label="Automatisch speichern">
+            <option value="change">bei jeder Änderung</option><option value="minutes">alle N Minuten</option><option value="off">aus</option></select>
+            <select id="stAutoMin" aria-label="Minuten" hidden><option value="2">alle 2 Minuten</option><option value="5">alle 5 Minuten</option><option value="10">alle 10 Minuten</option><option value="30">alle 30 Minuten</option></select></span></div>
+          <p class="muted small">„Bei jeder Änderung“: wenige Sekunden nach der letzten Änderung (spätestens nach 30 s) wird gespeichert. Jeder Stand bleibt als Version „Autosave“;
+            Speichern von Hand legt einen eigenen Stand „von Hand“ an – so kommst du unter Projekte › Versionen immer zu deinem letzten eigenen Stand zurück. Nur für Projekte mit Namen.</p>
+          <div class="row"><button type="button" data-m="projects">📁 Projekte &amp; Versionen …</button></div>
+          <h3 class="sth">★ Start-Funktion</h3>
+          <div class="strow"><span class="stlbl">startet beim Laden des Projekts</span><label class="stctl"><select id="stStartup" aria-label="Start-Funktion"></select></label></div>
+          <div id="stProjOpts"></div>
+          <p class="muted small">Alles aus, Farbmischung und Notfall-Looks gibt es auch unter Einrichten › DMX &amp; Eingänge.</p>
+        </section>
+        <section class="stpanel" role="tabpanel" data-panel="verbindung" hidden>
+          <h3 class="sth">📱 Andere Geräte verbinden</h3>
+          <p class="muted small">Tablets und Handys im selben WLAN öffnen LightDeck per QR-Code oder Link.</p>
+          <div class="row wrap"><button type="button" data-m="connect" class="primary">📱 QR-Code &amp; Link …</button><button type="button" data-m="kiosk" data-role="technician">🖥 Kiosk für dieses Layout …</button></div>
+          <h3 class="sth">Verbundene Geräte <small class="muted" id="stClientsN"></small></h3>
+          <ul id="stClients" class="pjlist stclients"></ul>
+          <div class="row"><span class="grow"></span><button type="button" id="stClientsReload" aria-label="Liste neu laden">⟳</button></div>
+          <h3 class="sth">Dieses Gerät</h3>
+          <dl class="cpgrid" id="stConn"></dl>
+          <div class="row"><button type="button" id="stReconnect">⟳ Neu verbinden</button><button type="button" data-m="reload">⟳ Seite neu laden</button></div>
+          <details id="stConnPro"><summary>Profi: Zeiten der Verbindungsprüfung</summary><dl class="cpgrid" id="stTimings"></dl></details>
+        </section>
+        <section class="stpanel" role="tabpanel" data-panel="zugang" hidden>
+          <div class="row wrap stme"><span>Angemeldet als <b id="acMe"></b></span><span class="grow"></span>
+            <button type="button" data-m="password" id="acPwBtn">🔑 Eigenes Passwort …</button><button type="button" id="acLogout">Abmelden</button></div>
+          <h3 class="sth">Wer darf was?</h3>
+          <div class="acroleswrap"><table class="fxtable acroles"><thead><tr><th>Rolle</th><th>darf</th><th>Anmeldung</th></tr></thead><tbody id="acRoles"></tbody></table></div>
+          <div data-role="admin" class="acadmin">
+
       <div id="acProtect" class="protect" hidden>
         <b>Offen: jeder im Netz darf alles.</b>
         <p class="small muted">Zum Schützen ein Admin-Passwort festlegen (mindestens 8 Zeichen). Danach dürfen andere ohne Anmeldung nur zusehen –
@@ -676,23 +722,32 @@
           <input id="acProtectPw2" type="password" placeholder="wiederholen" autocomplete="new-password">
           <button type="button" id="acProtectGo" class="primary">Zugang schützen</button></div>
       </div>
-      <label class="check"><input type="checkbox" id="acGuest"> Ohne Anmeldung erreichbar</label>
+      <h3 class="sth">Ohne Anmeldung</h3>
+      <p class="muted small">Wer die Seite nur öffnet (ohne PIN oder Passwort), ist „Gast“. Hier legst du fest, ob das überhaupt geht und was Gäste dürfen.</p>
+      <label class="check tgl"><input type="checkbox" id="acGuest" role="switch"> <b>Ohne Anmeldung erlaubt</b> <small class="muted" id="acGuestState"></small></label>
       <label>Ohne Anmeldung darf man <select id="acGuestRole">
         <option value="guest">nur zusehen</option>
         <option value="operator">bedienen (Szenen, Fader, Ablauf)</option>
         <option value="technician">bedienen und einrichten</option>
         <option value="admin">alles – kein Passwort nötig</option></select></label>
       <p class="small" id="acGuestWarn" hidden></p>
-      <p class="muted small">Eine PIN je Rolle, z. B. für das Tablet am Altar (4–12 Zeichen). Leer lassen und „Löschen“ = keine PIN.</p>
+      <h3 class="sth">PINs</h3>
+      <p class="muted small">Eine kurze Zahl je Rolle, z. B. für das Tablet am Altar (4–12 Zeichen). Wer die PIN eingibt, darf, was die Rolle darf.
+        Neue PIN eingeben und „Setzen“ ändert sie; „Löschen“ = keine PIN (Anmelden dann nur mit Konto).</p>
       <div class="row"><label class="grow">Bediener-PIN <input id="acPinOp" inputmode="numeric" maxlength="12" placeholder="nicht gesetzt"></label><button type="button" data-pin="operator">Setzen</button><button type="button" data-pindel="operator">Löschen</button></div>
       <div class="row"><label class="grow">Techniker-PIN <input id="acPinTech" inputmode="numeric" maxlength="12" placeholder="nicht gesetzt"></label><button type="button" data-pin="technician">Setzen</button><button type="button" data-pindel="technician">Löschen</button></div>
-      <h3 class="small">Konten</h3>
+      <h3 class="sth">Konten mit Passwort</h3>
+      <p class="muted small">Ein eigenes Konto je Person (Name + Passwort, mindestens 8 Zeichen). Admin-Konten dürfen alles, auch Zugänge ändern.</p>
       <ul id="acUsers" class="pjlist"></ul>
       <div class="row"><input id="acNewUser" placeholder="Name" maxlength="40"><input id="acNewPw" type="password" placeholder="Passwort (mind. 8)" autocomplete="new-password">
         <select id="acNewRole"><option value="operator">Bediener</option><option value="technician" selected>Techniker</option><option value="admin">Admin</option></select>
         <button type="button" id="acAddUser">Anlegen</button></div>
+      <h3 class="sth">Angemeldete Geräte</h3>
+      <p class="muted small">Jede Anmeldung mit PIN oder Konto bleibt auf dem Gerät gespeichert (bis „Abmelden“ oder 30 Tage ohne Nutzung). Hier lässt sich jede beenden – das Gerät ist dann sofort abgemeldet.</p>
+      <ul id="acSessions" class="pjlist acsessions"></ul>
+      <div class="row"><span class="grow"></span><button type="button" id="acSessReload" aria-label="Liste neu laden">⟳</button></div>
       <section id="acMcp" class="acmcp">
-        <h3 class="small">🤖 KI-Assistent (MCP)</h3>
+        <h3 class="sth">🤖 KI-Assistent (MCP)</h3>
         <p class="muted small">Ein KI-Programm wie Claude Code kann dein Projekt lesen, beim Einrichten beraten und – wenn du es erlaubst – Szenen, Lieder, Effekte und Abläufe vorbereiten.
           Es meldet sich mit einem eigenen Schlüssel an. Nur im eigenen Netz verwenden, z. B. zu Hause beim Vorbereiten.</p>
         <label class="check"><input type="checkbox" id="acMcpOn"> KI-Zugang erlauben</label>
@@ -722,7 +777,18 @@
           <ul id="acMcpChanges" class="mcpchanges"></ul>
         </div>
       </section>
-      <div class="row end"><button value="cancel">Schließen</button></div>
+            <div class="row"><button type="button" data-m="log">📜 Admin-Protokoll …</button><span class="muted small">wer hat wann was geändert, Anmeldungen, Fehlversuche</span></div>
+          </div>
+        </section>
+        <section class="stpanel" role="tabpanel" data-panel="system" hidden>
+          <div class="strow"><span class="stlbl">⬆ Updates<small class="muted">Fassung prüfen und aktualisieren</small></span><button type="button" data-m="update" class="stctl" id="stUpdate">⬆ Update …</button></div>
+          <div class="strow" data-role="admin"><span class="stlbl">🗄 Sicherungen<small class="muted">alle Projekte und Einstellungen in einer Datei, automatische Sicherung</small></span><button type="button" id="stBackups" class="stctl">Sicherungen …</button></div>
+          <div class="strow" data-role="admin"><span class="stlbl">📜 Protokoll<small class="muted">Änderungen, Anmeldungen, Fehler</small></span><button type="button" data-m="log" class="stctl">Protokoll …</button></div>
+          <div class="strow" data-role="admin"><span class="stlbl">⟳ Neu starten<small class="muted">LightDeck auf dem Pult neu starten (Licht geht kurz aus)</small></span><button type="button" id="stRestart" class="stctl danger">Neu starten …</button></div>
+          <div class="strow" data-role="operator"><span class="stlbl">Klassische QLC+-Oberfläche</span><a href="/" class="stctl" target="_blank" rel="noopener">öffnen ↗</a></div>
+          <p class="muted small" id="stAbout"></p>
+        </section>
+      </div>
     </form>
   </dialog>
   <dialog id="dlgPassword">

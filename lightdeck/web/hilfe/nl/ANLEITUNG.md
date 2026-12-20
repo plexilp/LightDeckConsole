@@ -12,7 +12,7 @@ Tik op een onderdeel om het uit te klappen, of zoek bovenin op een trefwoord (bi
 - Meestal werkt ook de naam: `http://<naam-van-de-Pi>.local:9999/app/` (bijv. `raspberrypi.local`). Het pakket meldt LightDeck Console daarvoor via mDNS (Avahi) aan in het netwerk; sommige oudere Android-telefoons kennen `.local` niet – gebruik dan het IP of de QR-code.
 - De 🎙-microfoon heeft HTTPS nodig – zie [HTTPS.md](HTTPS.md) (Caddy ervoor, ca. 5 minuten). De dicteerfunctie van het toetsenbord van je telefoon werkt ook zonder.
 - Na de installatie is LightDeck **open**: Iedereen in het wifi mag alles, zonder wachtwoord.
-- Beveiligen: ☰ › “Toegang & PIN’s” › **“Toegang beveiligen”**, stel een beheerderswachtwoord in. Daarna mogen anderen zonder aanmelden alleen kijken
+- Beveiligen: ⚙ Instellingen › “Toegang” › **“Toegang beveiligen”**, stel een beheerderswachtwoord in. Daarna mogen anderen zonder aanmelden alleen kijken
   (instelbaar tot “bedienen”), admins melden zich rechtsboven aan. Daarnaast zijn er PIN’s voor operators en technici.
 
 **Openen op de telefoon:** ☰ › “📱 Openen op telefoon/tablet (QR-code)” toont een QR-code. Scan hem met de telefooncamera – de telefoon moet in hetzelfde wifi zitten. Voor tablets bij het bedieningspaneel is er onder ☰ › “Kiosk-link voor deze layout” een QR-code die alleen de gekozen layout toont.
@@ -452,23 +452,35 @@ van de browser – daar kun je ook “Opslaan als pdf” kiezen. Instellen › A
 
 **Automatische back-up (admin):** ☰ › Projecten › “Automatische back-up” maakt dagelijks (of elke 12/6/1 uur) een back-up in het apparaat – alleen als er iets is gewijzigd; de laatste 10 blijven. Daar ook “Nu back-uppen” en een oudere back-up terughalen.
 
-**Automatisch opslaan:** Een project met een naam wordt bij wijzigingen elke 5 minuten opgeslagen (instelbaar onder ☰ › Projecten, ook “uit”). Is het het startproject, dan start de Pi na een stroomuitval met deze stand.
+**Automatisch opslaan:** standaard **„bij elke wijziging”**: enkele seconden na de laatste wijziging (bij voortdurende wijzigingen uiterlijk na 30 s) wordt een project met naam opgeslagen. Bovenaan staat dan **„✓ opgeslagen”**, tijdens het opslaan **„⟳ opslaan …”** (de statusstip pulseert blauw), bij open wijzigingen **„● niet opgeslagen – opslaan”**. Elke automatische stand blijft onder ☰ › Projecten › Versies als versie met het kenmerk **„Autosave”**; handmatig opslaan (💾 Opslaan of „niet opgeslagen – opslaan”) maakt een eigen stand **„handmatig”**. Beide kun je openen – zo kom je altijd terug naar je laatste eigen stand. De laatste 20 autosave- en de laatste 20 handmatige standen blijven bewaard. Een project zonder naam wordt niet automatisch opgeslagen; dan verschijnt één keer de melding „Naam geven …”. Wijzigen (admin) onder ⚙ Instellingen › Project: „bij elke wijziging”, „elke N minuten” of „uit”. Is het het startproject, dan start de Pi na een stroomstoring met de laatst opgeslagen stand.
+
+## ⚙ Instellingen
+
+☰ › **⚙ Instellingen …** bundelt alles wat je zelden wijzigt in tabbladen (op de telefoon schermvullend). Direct openen kan ook via het adres, bijv. `…/app/#einstellungen/zugang`.
+
+- **📱 Dit apparaat** (alleen deze browser): taal, 📝 notities tonen, kwaliteit ruimtebeeld (automatisch, hoog, zuinig – zuinig spaart de accu en oudere tablets), ping naast de statusstip, scherm aan houden (als de browser dat kan, meestal alleen via https), lettergrootte (normaal/groot), trillen bij tikken (Android), 🔔 waarschuwingen als melding.
+- **📁 Project** (vanaf technicus): automatisch opslaan, startfunctie, uitfadetijd „Alles uit”, wit/amber meemengen en de noodlooks. De laatste drie staan ook onder Instellen › DMX & ingangen – het zijn dezelfde instellingen.
+- **📶 Verbinding & apparaten:** QR-code en link voor tablets, kiosklink, lijst van verbonden apparaten (vanaf technicus; rol, wie, sinds wanneer – het IP-adres ziet alleen de admin), toestand van deze verbinding en „Opnieuw verbinden”; onder „Pro” de tijden van de verbindingscontrole.
+- **🔐 Toegang:** wie aangemeld is (eigen wachtwoord wijzigen, afmelden) en het overzicht **„Wie mag wat?”** – zie hieronder.
+- **🛠 Systeem:** update, back-ups, logboek, opnieuw starten, klassieke QLC+-interface.
 
 ## Rollen, PIN’s en gasttoegang
+
+**Toegang in de instellingen (admin):** ⚙ Instellingen › Toegang toont bovenaan een tabel **„Wie mag wat?”**: gast (kijken), operator (bedienen), technicus (ook instellen), admin (alles) – per rol of er een pincode of een account met wachtwoord is. Daaronder: „**Zonder aanmelding toegestaan**” als schakelaar (en wat zonder aanmelding mag), pincodes instellen/wijzigen/verwijderen, accounts met wachtwoord, **aangemelde apparaten** (rol, sinds wanneer; „Afmelden” beëindigt de aanmelding van dat apparaat meteen), de AI-assistent en het admin-logboek.
 
 - **Gast** (zonder aanmelden): alleen kijken. Kan worden uitgeschakeld.
 - **Operator**: bedienen (tegels, cuelijst, master, blackout).
 - **Technicus**: daarnaast instellen, opslaan.
 - **Admin**: daarnaast DMX & ingangen, projecten openen/vervangen, gebruikers en PIN’s.
 
-Voor elke dag is er een **PIN per rol** (bijv. voor de tablet bij het altaar): als admin ☰ → **Toegang & PIN’s …**. Daar kun je ook
+Voor elke dag is er een **PIN per rol** (bijv. voor de tablet bij het altaar): als admin **⚙ Instellingen › Toegang**. Daar kun je ook
 de gasttoegang uitschakelen. Je eigen wachtwoord wijzig je onder ☰ → **Eigen wachtwoord wijzigen …** (doe dat meteen na de eerste aanmelding).
 
-**Logboek en herstart (admin):** ☰ › “Logboek & herstart” toont wie wanneer wat heeft gewijzigd, plus aanmeldingen en mislukte pogingen. Draait LightDeck Console als service of in een Docker-container, dan kun je het daar ook herstarten; de browsers verbinden daarna vanzelf weer.
+**Logboek en herstart (admin):** ⚙ Instellingen › Systeem › “Logboek” toont wie wanneer wat heeft gewijzigd, plus aanmeldingen en mislukte pogingen. Draait LightDeck Console als service of in een Docker-container, dan kun je het daar ook herstarten; de browsers verbinden daarna vanzelf weer.
 
-**Zonder wachtwoord:** ☰ › “Toegang & PIN’s” › “Zonder aanmelden mag je …”: alleen kijken (standaard), bedienen, bedienen en instellen, of alles. Bij “alles” heeft niemand een wachtwoord nodig – dan kan echter iedereen in het wifi alles wijzigen; gebruik dit alleen in een beveiligd netwerk.
+**Zonder wachtwoord:** ⚙ Instellingen › “Toegang” › “Zonder aanmelden mag je …”: alleen kijken (standaard), bedienen, bedienen en instellen, of alles. Bij “alles” heeft niemand een wachtwoord nodig – dan kan echter iedereen in het wifi alles wijzigen; gebruik dit alleen in een beveiligd netwerk.
 
-**Waarschuwingen:** Herstart LightDeck (bijv. na een update) of verliest een Universe met armaturen zijn uitgang (USB-DMX-adapter losgetrokken), dan verschijnt bovenaan een melding en trilt de telefoon. ☰ › “🔔 Waarschuwingen als melding” toont ze ook als systeemmelding zolang de app open is (alleen via https).
+**Waarschuwingen:** Herstart LightDeck (bijv. na een update) of verliest een Universe met armaturen zijn uitgang (USB-DMX-adapter losgetrokken), dan verschijnt bovenaan een melding en trilt de telefoon. ⚙ Instellingen › Dit apparaat › “🔔 Waarschuwingen als melding” toont ze ook als systeemmelding zolang de app open is (alleen via https).
 
 ## AI-assistent (MCP)
 
@@ -477,7 +489,7 @@ zijn, wat een scène toont (kleuren en helderheid per groep), hoe een lied is op
 LightDeck (groepen in plaats van losse lampen, bestaande dingen hergebruiken, liederen = basis + wijzigingen). Met de rol
 **“voorbereiden”** maakt hij op verzoek ook zelf dingen aan (zie hieronder).
 
-**Instellen (Admin):** ☰ › **Toegang & PIN’s …** › onderdeel **🤖 AI-assistent (MCP)**:
+**Instellen (Admin):** **⚙ Instellingen › Toegang** › onderdeel **🤖 AI-assistent (MCP)**:
 1. Zet **AI-toegang toestaan** aan (standaard uit – dan bestaat de interface helemaal niet).
 2. **🔑 Sleutel maken**. De sleutel wordt **maar één keer** getoond – meteen kopiëren. Later kun je alleen een nieuwe maken.
 3. Kopieer de kant-en-klare **opdracht voor Claude Code** en voer die uit in de terminal van de computer waarop Claude Code draait:
@@ -487,7 +499,7 @@ LightDeck (groepen in plaats van losse lampen, bestaande dingen hergebruiken, li
 
 **Veiligheid:** alleen in je eigen netwerk gebruiken (bijv. thuis). Behandel de sleutel als een wachtwoord, deel hem niet en plak
 hem niet in projecten of chats – hij wordt nooit met het project opgeslagen of geëxporteerd. **Sleutel intrekken** sluit alle
-verbonden programma’s meteen uit; uitzetten verbergt de interface. Elke toegang staat in ☰ › „Logboek & herstart”. Te veel
+verbonden programma’s meteen uit; uitzetten verbergt de interface. Elke toegang staat in ⚙ Instellingen › Systeem › „Logboek”. Te veel
 verkeerde sleutels blokkeren het adres een minuut. De rol „voorbereiden” laat de AI dingen aanmaken (zie hieronder) – nooit toegang, netwerk, updates, projecten openen of lampen patchen.
 
 **Laten voorbereiden (rol “voorbereiden”):** De AI maakt scènes (waarden per groep), liederen (basis + delen, precies zoals
@@ -496,7 +508,7 @@ meteen – zo beveiligd:
 - Vóór de **eerste wijziging** van een AI-sessie maakt LightDeck een back-up van het project (“🤖 vóór AI-wijziging”).
 - Alles wat is aangemaakt draagt een **🤖** (in lijsten en keuzevelden). **“✓ overnemen”** in de scène- of liededitor verwijdert het;
   het verdwijnt ook als een mens de scène wijzigt.
-- Bij elke AI-wijziging verschijnt bovenaan een melding. ☰ › Toegang & PIN’s › **Wijzigingen door de AI** toont elke wijziging
+- Bij elke AI-wijziging verschijnt bovenaan een melding. ⚙ Instellingen › Toegang › **Wijzigingen door de AI** toont elke wijziging
   (nieuwste eerst) met **↺ terugdraaien**; **⟲ Sessie terugdraaien** laadt het project uit de back-up (na bevestiging – ook latere
   wijzigingen van mensen gaan verloren). Terugdraaien verwijdert nooit wat een mens heeft overgenomen of gewijzigd.
 - **Bestaand werk blijft beschermd:** de AI wijzigt, hernoemt, verplaatst of verwijdert alleen wat een AI heeft aangemaakt (🤖).
@@ -595,7 +607,7 @@ Hij blijft bereikbaar via `http://<IP-van-de-Pi>:9999/` (☰ → Klassieke QLC+-
 Stap voor stap, met geheugenkaart, touchscreen en VNC: **[handleiding Raspberry Pi](RASPBERRY-PI.md)**.
 Voor demonstraties op een server met Docker/Portainer: **[handleiding Server](SERVER.md)**.
 
-**Bijwerken:** ☰ › Update toont of er een nieuwe versie is (rode stip bij het menu). Op de Raspberry Pi en de server
+**Bijwerken:** ⚙ Instellingen › Systeem › Update toont of er een nieuwe versie is (rode stip bij het menu). Op de Raspberry Pi en de server
 volstaat een tik op “Nu bijwerken”, onder Windows is daar het nieuwe installatieprogramma.
 
 Kort samengevat: installeer Raspberry Pi OS (64-bit), dan op de Pi:

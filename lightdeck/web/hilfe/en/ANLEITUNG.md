@@ -12,7 +12,7 @@ Tap a section to expand it, or search for a keyword at the top (e.g. “pause”
 - The name usually works too: `http://<name-des-Pi>.local:9999/app/` (e.g. `raspberrypi.local`). The package announces LightDeck Console on the network via mDNS (Avahi); some older Android phones don't know `.local` – use the IP or the QR code instead.
 - The 🎙 microphone needs HTTPS – see [HTTPS.md](HTTPS.md) (Caddy in front, about 5 minutes). The dictation feature of the phone keyboard works without it.
 - After installation LightDeck is **open**: everyone on the Wi-Fi may do everything, without any password.
-- To protect it: ☰ › “Access & PINs” › **“Protect access”** and set an admin password. After that, others can only watch without logging in
+- To protect it: ⚙ Settings › “Access” › **“Protect access”** and set an admin password. After that, others can only watch without logging in
   (adjustable up to “operate”); admins log in at the top right. PINs for operators and technicians are available as well.
 
 **Opening on a phone:** ☰ › “📱 Open on phone/tablet (QR code)” shows a QR code. Scan it with the phone camera – the phone must be on the same Wi-Fi. For tablets at the desk, ☰ › “Kiosk link for this layout” gives a QR code that shows only the selected layout.
@@ -457,23 +457,35 @@ where it can also be saved as a PDF. Setup › Fixtures › “🖨 Print / PDF�
 
 **Automatic backup (admin):** ☰ › Projects › “Automatic backup” creates a backup on the device daily (or every 12/6/1 hours) – only if something has changed; the last 10 are kept. There you can also “Back up now” and restore an older backup.
 
-**Autosave:** a project with a name is saved every 5 minutes when there are changes (adjustable under ☰ › Projects, also “off”). If it is the start project, the Pi starts with this state after a power cut.
+**Autosave:** the default is **“on every change”**: a few seconds after the last change (at the latest after 30 s during continuous changes) a project with a name is saved. The top bar then shows **“✓ saved”**, while saving **“⟳ saving …”** (the status dot pulses blue), with open changes **“● unsaved – save”**. Each automatic state stays under ☰ › Projects › Versions as a version marked **“Autosave”**; saving by hand (💾 Save or “unsaved – save”) creates its own **“manual”** state. Both can be opened – so you can always get back to your last own state. The last 20 autosave and the last 20 manual states are kept. A project without a name is not saved automatically; a hint “Give it a name …” appears once. Change it (admin) under ⚙ Settings › Project: “on every change”, “every N minutes” or “off”. If it is the start project, the Pi starts with the last saved state after a power cut.
+
+## ⚙ Settings
+
+☰ › **⚙ Settings …** bundles everything you rarely change in tabs (full screen on a phone). You can also open it directly via the address, e.g. `…/app/#einstellungen/zugang`.
+
+- **📱 This device** (only this browser): language, 📝 show notes, room view quality (automatic, high, economical – economical saves battery and older tablets), ping next to the status dot, keep screen on (if the browser supports it, usually only via https), font size (normal/large), vibrate on tap (Android), 🔔 warnings as notifications.
+- **📁 Project** (technician and above): autosave, startup function, “All off” fade time, mix in white/amber and the emergency looks. The last three are also under Setup › DMX & inputs – they are the same settings.
+- **📶 Connection & devices:** QR code and link for tablets, kiosk link, list of connected devices (technician and above; role, who, since when – only the admin sees the IP address), state of this connection and “Reconnect”; under “Pro” the connection check timings.
+- **🔐 Access:** who is signed in (change own password, sign out) and the overview **“Who may do what?”** – see below.
+- **🛠 System:** update, backups, log, restart, classic QLC+ interface.
 
 ## Roles, PINs and guest access
+
+**Access in the settings (admin):** ⚙ Settings › Access shows a table **“Who may do what?”** at the top: guest (watch), operator (operate), technician (also set up), admin (everything) – for each role whether a PIN or an account with password is set up. Below: “**Allowed without sign-in**” as a switch (and what is allowed without sign-in), set/change/delete PINs, accounts with password, **signed-in devices** (role, since when; “Sign out” ends the sign-in of that device immediately), the AI assistant and the admin log.
 
 - **Guest** (not logged in): view only. Can be switched off.
 - **Operator**: operate (tiles, cue list, master, blackout).
 - **Technician**: additionally set up, save.
 - **Admin**: additionally DMX & inputs, open/replace projects, users and PINs.
 
-For everyday use there is a **PIN per role** (e.g. for the tablet at the altar): as admin ☰ → **Access & PINs …**. Guest access can also be
+For everyday use there is a **PIN per role** (e.g. for the tablet at the altar): as admin **⚙ Settings › Access**. Guest access can also be
 switched off there. You change your own password under ☰ → **Change own password …** (please do so right after the first login).
 
-**Log and restart (admin):** ☰ › “Log & restart” shows who changed what and when, plus logins and failed attempts. If LightDeck Console runs as a service or in a Docker container, it can also be restarted there; the browsers reconnect automatically afterwards.
+**Log and restart (admin):** ⚙ Settings › System › “Log” shows who changed what and when, plus logins and failed attempts. If LightDeck Console runs as a service or in a Docker container, it can also be restarted there; the browsers reconnect automatically afterwards.
 
-**Without a password:** ☰ › “Access & PINs” › “Without logging in, people may …”: view only (default), operate, operate and set up, or everything. With “everything” nobody needs a password – but then anyone on the Wi-Fi can change everything; only use this on a protected network.
+**Without a password:** ⚙ Settings › “Access” › “Without logging in, people may …”: view only (default), operate, operate and set up, or everything. With “everything” nobody needs a password – but then anyone on the Wi-Fi can change everything; only use this on a protected network.
 
-**Warnings:** if LightDeck restarts (e.g. after an update) or a universe with fixtures loses its output (USB DMX adapter unplugged), a notice appears at the top and the phone vibrates. ☰ › “🔔 Warnings as notifications” also shows them as system notifications while the app is open (https only).
+**Warnings:** if LightDeck restarts (e.g. after an update) or a universe with fixtures loses its output (USB DMX adapter unplugged), a notice appears at the top and the phone vibrates. ⚙ Settings › This device › “🔔 Warnings as notifications” also shows them as system notifications while the app is open (https only).
 
 ## AI assistant (MCP)
 
@@ -481,7 +493,7 @@ An AI program such as **Claude Code** can read your project and advise you while
 what a scene shows (colours and intensity per group), how a song is built, what is lit right now. It follows the LightDeck rules
 (groups instead of single fixtures, reuse what exists, songs = base + changes). With the role **“prepare”** it can also create things on request (see below).
 
-**Setup (Admin):** ☰ › **Access & PINs …** › section **🤖 AI assistant (MCP)**:
+**Setup (Admin):** **⚙ Settings › Access** › section **🤖 AI assistant (MCP)**:
 1. Switch on **Allow AI access** (default: off – then the interface does not exist at all).
 2. **🔑 Create key**. The key is shown **only once** – copy it right away. Later you can only create a new one.
 3. Copy the ready-made **command for Claude Code** and run it in the terminal of the computer running Claude Code:
@@ -491,7 +503,7 @@ what a scene shows (colours and intensity per group), how a song is built, what 
 
 **Safety:** Only use it in your own network (e.g. at home). Treat the key like a password, do not share it and do not paste it
 into projects or chats – it is never saved or exported with the project. **Revoke key** locks out all connected programs at once;
-switching off hides the interface. Every access is listed in ☰ › “Log & restart”. Too many wrong keys block the address for one
+switching off hides the interface. Every access is listed in ⚙ Settings › System › “Log”. Too many wrong keys block the address for one
 minute. The role “prepare” lets the AI create things (see below) – never access, network, updates, opening projects or patching fixtures.
 
 **Let it prepare (role “prepare”):** The AI creates scenes (values per group), songs (base + parts, exactly like Setup › Songs),
@@ -499,7 +511,7 @@ RGB patterns and movements, cue lists, service plans (like the planner), groups 
 - Before the **first change** of an AI session LightDeck backs up the project (☰ › Projects › Backups, “🤖 before AI change”).
 - Everything created carries a **🤖** (in lists and selection fields). **“✓ accept”** in the scene or song editor removes it;
   it also disappears when a person changes the scene.
-- Every AI change shows a notice at the top. ☰ › Access & PINs › **Changes by the AI** lists every change (newest first) with
+- Every AI change shows a notice at the top. ⚙ Settings › Access › **Changes by the AI** lists every change (newest first) with
   **↺ undo**; **⟲ Undo session** loads the project from the backup (after asking – later changes by people are lost as well).
   Undo never deletes what a person accepted or changed.
 - **Existing work stays protected:** the AI only changes, renames, moves or deletes what an AI created (🤖). For your scenes and
@@ -598,7 +610,7 @@ It remains available at `http://<IP-des-Pi>:9999/` (☰ → Classic QLC+ interfa
 Step by step, with memory card, touch display and VNC: **[Raspberry Pi guide](RASPBERRY-PI.md)**.
 For demonstrations on a server with Docker/Portainer: **[Server guide](SERVER.md)**.
 
-**Updating:** ☰ › Update shows whether a new version is available (red dot on the menu). On the Raspberry Pi and the server
+**Updating:** ⚙ Settings › System › Update shows whether a new version is available (red dot on the menu). On the Raspberry Pi and the server
 a tap on “Update now” is enough; on Windows you get the new installer there.
 
 In short: install Raspberry Pi OS (64-bit), then on the Pi:

@@ -18,6 +18,8 @@ const RECENT_DROP_MS = 60000; // so lange nach einem Aussetzer bzw. Neuverbinden
 const LAG_MS = 250;          // die App selbst stockt (Zeitgeber so viel zu spät): gelb
 const LAG_SHOW_MS = 8000;    // … und zwar so lange nach dem letzten Stocken
 export const PING_PREF = 'ldc.showPing';
+/** Zeiten der Verbindungsprüfung (Einstellungen › Verbindung & Geräte › Profi, nur zum Ansehen) */
+export const TIMINGS = { GRACE_MS, OVERLAY_MS, STALE_WARN_MS, SLOW_RTT_MS, RECENT_DROP_MS, LAG_MS };
 const INTENTIONAL = new Set(['manual', 'relogin']);   // selbst neu verbunden (Anmelden, „Neu verbinden“): kein Aussetzer
 
 /** Hänger-Erkennung: misst, wie verspätet ein regelmäßiger Zeitgeber läuft (Verzögerung der Ereignisschleife). Im Hintergrund

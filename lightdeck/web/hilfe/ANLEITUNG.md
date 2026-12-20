@@ -12,7 +12,7 @@ Tippe auf einen Abschnitt, um ihn aufzuklappen, oder suche oben nach einem Stich
 - Meist geht auch der Name: `http://<name-des-Pi>.local:9999/app/` (z. B. `raspberrypi.local`). Das Paket meldet LightDeck Console dazu per mDNS (Avahi) im Netz an; manche ältere Android-Handys kennen `.local` nicht – dann die IP oder den QR-Code nehmen.
 - Das 🎙-Mikrofon braucht HTTPS – siehe [HTTPS.md](HTTPS.md) (Caddy davor, ca. 5 Minuten). Die Diktierfunktion der Handy-Tastatur geht auch ohne.
 - Nach der Installation ist LightDeck **offen**: Jeder im WLAN darf alles, ganz ohne Passwort.
-- Schützen: ☰ › „Zugang & PINs“ › **„Zugang schützen“**, ein Admin-Passwort festlegen. Danach dürfen andere ohne Anmeldung nur zusehen
+- Schützen: ⚙ Einstellungen › „Zugang“ › **„Zugang schützen“**, ein Admin-Passwort festlegen. Danach dürfen andere ohne Anmeldung nur zusehen
   (einstellbar bis „bedienen“), Admins melden sich oben rechts an. PINs für Bediener und Techniker gibt es zusätzlich.
 
 **Auf dem Handy öffnen:** ☰ › „📱 Auf Handy/Tablet öffnen (QR-Code)“ zeigt einen QR-Code. Mit der Handy-Kamera scannen – das Handy muss im selben WLAN sein. Für Tablets am Pult gibt es unter ☰ › „Kiosk-Link für dieses Layout“ einen QR-Code, der nur das gewählte Layout zeigt.
@@ -455,23 +455,35 @@ des Browsers – dort lässt es sich auch „Als PDF speichern“. Einrichten �
 
 **Automatische Sicherung (Admin):** ☰ › Projekte › „Automatische Sicherung“ legt täglich (oder alle 12/6/1 Stunden) eine Sicherung im Gerät an – nur, wenn sich etwas geändert hat; die letzten 10 bleiben. Dort auch „jetzt sichern“ und eine ältere Sicherung zurückholen.
 
-**Automatisch speichern:** Ein Projekt mit Namen wird bei Änderungen alle 5 Minuten gespeichert (einstellbar unter ☰ › Projekte, auch „aus“). Ist es das Start-Projekt, startet der Pi nach einem Stromausfall mit diesem Stand.
+**Automatisch speichern:** Standard ist **„bei jeder Änderung“**: wenige Sekunden nach der letzten Änderung (bei Dauer-Änderungen spätestens nach 30 s) wird ein Projekt mit Namen gespeichert. Oben steht dann **„✓ gespeichert“**, während des Speicherns **„⟳ speichert …“** (der Status-Punkt pulsiert blau), bei offenen Änderungen **„● ungespeichert – speichern“**. Jeder automatische Stand bleibt unter ☰ › Projekte › Versionen als Version mit dem Kennzeichen **„Autosave“**; Speichern von Hand (💾 Speichern oder „ungespeichert – speichern“) legt einen eigenen Stand **„von Hand“** an. Beide lassen sich öffnen – so kommt man immer zu seinem letzten eigenen Stand zurück. Es bleiben die letzten 20 Autosave- und die letzten 20 Stände von Hand. Ein Projekt ohne Namen wird nicht automatisch gespeichert; dann erscheint einmal der Hinweis „Namen geben …“. Umstellen (Admin) unter ⚙ Einstellungen › Projekt: „bei jeder Änderung“, „alle N Minuten“ oder „aus“. Ist es das Start-Projekt, startet der Pi nach einem Stromausfall mit dem zuletzt gespeicherten Stand.
+
+## ⚙ Einstellungen
+
+☰ › **⚙ Einstellungen …** bündelt alles, was man selten ändert, in Reitern (auf dem Handy als ganzer Bildschirm). Direkt aufrufen geht auch mit der Adresse, z. B. `…/app/#einstellungen/zugang`.
+
+- **📱 Dieses Gerät** (gilt nur für diesen Browser): Sprache, 📝 Notizen anzeigen, Raumbild-Qualität (automatisch, hoch, sparsam – sparsam schont Akku und ältere Tablets), Ping neben dem Status-Punkt, Bildschirm wach halten (wenn der Browser das kann, meist nur über https), Schriftgröße (normal/groß), Vibration beim Tippen (Android), 🔔 Warnungen als Mitteilung.
+- **📁 Projekt** (ab Techniker): Automatisch speichern, Start-Funktion, „Alles aus“-Ausblendzeit, Weiß/Amber mitmischen und die Notfall-Looks. Die letzten drei gibt es auch unter Einrichten › DMX & Eingänge – es sind dieselben Einstellungen.
+- **📶 Verbindung & Geräte:** QR-Code und Link für Tablets, Kiosk-Link, Liste der verbundenen Geräte (ab Techniker; Rolle, wer, seit wann – die IP-Adresse sieht nur der Admin), Zustand dieser Verbindung und „Neu verbinden“; unter „Profi“ die Zeiten der Verbindungsprüfung.
+- **🔐 Zugang:** wer gerade angemeldet ist (eigenes Passwort ändern, Abmelden) und die Übersicht **„Wer darf was?“** – siehe unten.
+- **🛠 System:** Update, Sicherungen, Protokoll, Neu starten, klassische QLC+-Oberfläche.
 
 ## Rollen, PINs und Gastzugang
+
+**Zugang in den Einstellungen (Admin):** ⚙ Einstellungen › Zugang zeigt oben eine Tabelle **„Wer darf was?“**: Gast (zusehen), Bediener (bedienen), Techniker (zusätzlich einrichten), Admin (alles) – je Rolle, ob eine PIN oder ein Konto mit Passwort eingerichtet ist. Darunter: „**Ohne Anmeldung erlaubt**“ als Schalter (und was man ohne Anmeldung darf), PINs setzen/ändern/löschen, Konten mit Passwort, **Angemeldete Geräte** (Rolle, seit wann, „Abmelden“ beendet die Anmeldung dieses Geräts sofort), der KI-Assistent und das Admin-Protokoll.
 
 - **Gast** (ohne Anmeldung): nur ansehen. Lässt sich abschalten.
 - **Bediener**: bedienen (Kacheln, Ablauf, Master, Blackout).
 - **Techniker**: zusätzlich einrichten, speichern.
 - **Admin**: zusätzlich DMX & Eingänge, Projekte öffnen/ersetzen, Benutzer und PINs.
 
-Für den Alltag gibt es eine **PIN je Rolle** (z. B. für das Tablet am Altar): als Admin ☰ → **Zugang & PINs …**. Dort lässt sich auch
+Für den Alltag gibt es eine **PIN je Rolle** (z. B. für das Tablet am Altar): als Admin **⚙ Einstellungen › Zugang**. Dort lässt sich auch
 der Gastzugang abschalten. Das eigene Passwort ändert man unter ☰ → **Eigenes Passwort ändern …** (bitte gleich nach der ersten Anmeldung).
 
-**Protokoll und Neustart (Admin):** ☰ › „Protokoll & Neustart“ zeigt, wer wann was geändert hat, dazu Anmeldungen und Fehlversuche. Läuft LightDeck Console als Dienst oder im Docker-Container, lässt es sich dort auch neu starten; die Browser verbinden sich danach von selbst wieder.
+**Protokoll und Neustart (Admin):** ⚙ Einstellungen › System › „Protokoll“ zeigt, wer wann was geändert hat, dazu Anmeldungen und Fehlversuche. Läuft LightDeck Console als Dienst oder im Docker-Container, lässt es sich dort auch neu starten; die Browser verbinden sich danach von selbst wieder.
 
-**Ohne Passwort:** ☰ › „Zugang & PINs“ › „Ohne Anmeldung darf man …“: nur zusehen (Standard), bedienen, bedienen und einrichten, oder alles. Bei „alles“ braucht niemand ein Passwort – dann kann aber jeder im WLAN alles ändern; nur in einem geschützten Netz verwenden.
+**Ohne Passwort:** ⚙ Einstellungen › „Zugang“ › „Ohne Anmeldung darf man …“: nur zusehen (Standard), bedienen, bedienen und einrichten, oder alles. Bei „alles“ braucht niemand ein Passwort – dann kann aber jeder im WLAN alles ändern; nur in einem geschützten Netz verwenden.
 
-**Warnungen:** Startet LightDeck neu (z. B. nach einem Update) oder verliert ein Universe mit Lampen seinen Ausgang (USB-DMX-Adapter abgezogen), erscheint oben ein Hinweis und das Handy vibriert. ☰ › „🔔 Warnungen als Mitteilung“ zeigt sie auch als Mitteilung des Systems, solange die App offen ist (nur über https).
+**Warnungen:** Startet LightDeck neu (z. B. nach einem Update) oder verliert ein Universe mit Lampen seinen Ausgang (USB-DMX-Adapter abgezogen), erscheint oben ein Hinweis und das Handy vibriert. ⚙ Einstellungen › Dieses Gerät › „🔔 Warnungen als Mitteilung“ zeigt sie auch als Mitteilung des Systems, solange die App offen ist (nur über https).
 
 ## KI-Assistent (MCP)
 
@@ -480,7 +492,7 @@ was eine Szene zeigt (Farben und Helligkeit je Gruppe), wie ein Lied aufgebaut i
 Regeln von LightDeck (Gruppen statt einzelner Lampen, Vorhandenes wiederverwenden, Lieder = Basis + Änderungen). Mit der Rolle
 **„vorbereiten“** legt sie auf Wunsch auch selbst an (siehe unten).
 
-**Einrichten (Admin):** ☰ › **Zugang & PINs …** › Abschnitt **🤖 KI-Assistent (MCP)**:
+**Einrichten (Admin):** **⚙ Einstellungen › Zugang** › Abschnitt **🤖 KI-Assistent (MCP)**:
 1. **KI-Zugang erlauben** einschalten (Standard: aus – dann gibt es die Schnittstelle gar nicht).
 2. **🔑 Schlüssel erzeugen**. Der Schlüssel wird **nur einmal** angezeigt – gleich kopieren. Später lässt sich nur ein neuer erzeugen.
 3. Den fertigen **Befehl für Claude Code** kopieren und auf dem Rechner, auf dem Claude Code läuft, im Terminal ausführen:
@@ -490,7 +502,7 @@ Regeln von LightDeck (Gruppen statt einzelner Lampen, Vorhandenes wiederverwende
 
 **Sicherheit:** Nur im eigenen Netz verwenden (z. B. zu Hause). Den Schlüssel wie ein Passwort behandeln, nicht weitergeben und
 nicht in Projekte oder Chats kopieren – er wird nie mit dem Projekt gespeichert oder exportiert. **Schlüssel widerrufen** sperrt
-sofort alle verbundenen Programme; Ausschalten macht die Schnittstelle unsichtbar. Jeder Zugriff steht in ☰ › „Protokoll & Neustart“.
+sofort alle verbundenen Programme; Ausschalten macht die Schnittstelle unsichtbar. Jeder Zugriff steht in ⚙ Einstellungen › System › „Protokoll“.
 Zu viele falsche Schlüssel sperren die Adresse für eine Minute. Die Rolle „vorbereiten“ erlaubt der KI das Anlegen (siehe unten), nie aber Zugänge, Netzwerk, Updates, Projekte öffnen oder Lampen patchen.
 
 **Vorbereiten lassen (Rolle „vorbereiten“):** Die KI legt Szenen (Werte je Gruppe), Lieder (Basis + Teile, genau wie in
@@ -499,7 +511,7 @@ sofort – abgesichert so:
 - Vor der **ersten Änderung** einer KI-Sitzung sichert LightDeck das Projekt (☰ › Projekte › Sicherungen, „🤖 vor KI-Änderung“).
 - Alles Angelegte trägt ein **🤖** (in Listen und Auswahlfeldern). Im Szenen- bzw. Lied-Editor **„✓ übernehmen“** entfernt es;
   ändert ein Mensch die Szene, verschwindet es ebenfalls.
-- Bei jeder KI-Änderung erscheint oben ein Hinweis. In ☰ › Zugang & PINs › **Änderungen durch die KI** steht jede Änderung
+- Bei jeder KI-Änderung erscheint oben ein Hinweis. In ⚙ Einstellungen › Zugang › **Änderungen durch die KI** steht jede Änderung
   (neueste zuerst) mit **↺ rückgängig**; **⟲ Sitzung zurücknehmen** lädt das Projekt aus der Sicherung (nach Rückfrage – auch
   spätere Änderungen von Menschen gehen dabei verloren). Rückgängig löscht nie, was ein Mensch übernommen oder geändert hat.
 - **Vorhandenes bleibt geschützt:** Die KI ändert, benennt um, verschiebt oder löscht nur, was eine KI angelegt hat (🤖). Bei deinen
@@ -600,7 +612,7 @@ Sie bleibt erreichbar unter `http://<IP-des-Pi>:9999/` (☰ → Klassische QLC+-
 Schritt für Schritt, mit Speicherkarte, Touch-Display und VNC: **[Anleitung Raspberry Pi](RASPBERRY-PI.md)**.
 Zum Vorführen auf einem Server mit Docker/Portainer: **[Anleitung Server](SERVER.md)**.
 
-**Aktualisieren:** ☰ › Update zeigt, ob es eine neue Fassung gibt (roter Punkt am Menü). Auf dem Raspberry Pi und dem Server
+**Aktualisieren:** ⚙ Einstellungen › System › Update zeigt, ob es eine neue Fassung gibt (roter Punkt am Menü). Auf dem Raspberry Pi und dem Server
 reicht ein Tipp auf „Jetzt aktualisieren“, unter Windows gibt es dort den neuen Installer.
 
 Kurzfassung: Raspberry Pi OS (64-bit) installieren, dann am Pi:

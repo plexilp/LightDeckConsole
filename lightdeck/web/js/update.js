@@ -18,9 +18,11 @@ export function mountUpdate(ctx) {
     // roter Punkt am Menü ☰ und an der Zeile „Update verfügbar“ (damit man sieht, wozu der Punkt gehört) –
     // nur für Rollen, die den Menüpunkt auch sehen
     const show = !!state?.available && api.can('technician');
+    // seit Redesign R2 liegt „Update“ unter ⚙ Einstellungen › System: Punkt am ☰, an „⚙ Einstellungen“, am Reiter und am Knopf
     $('#tMenu').classList.toggle('hasdot', show);
-    const item = document.querySelector('#menu button[data-m="update"]');
-    if (item) { item.textContent = state?.available ? t('⬆ Update verfügbar …') : t('⬆ Update …'); item.classList.toggle('hasdot', show); }
+    for (const el of document.querySelectorAll('#menu button[data-m="settings"], #dlgSettings [data-tab="system"], #stUpdate')) el.classList.toggle('hasdot', show);
+    const item = document.querySelector('#stUpdate');
+    if (item) item.textContent = state?.available ? t('⬆ Update verfügbar …') : t('⬆ Update …');
     if (!$('#dlgUpdate').open || !state) return;
     const cur = state.current || {}, lat = state.latest;
     const admin = api.can('admin');

@@ -717,13 +717,18 @@ export function mountSetup(ctx) {
       const eng = await api.call('engine.get');
       $('#gmChannel').value = eng.grandMasterChannelMode; $('#gmValue').value = eng.grandMasterValueMode;
       $('#gmChannel').disabled = $('#gmValue').disabled = !api.can('technician');
-      const af = await api.call('project.extra.get', { key: 'allOffFadeMs' }).catch(() => null);
-      $('#allOffFade').value = String(typeof af?.value === 'number' ? af.value : 1500);
-      $('#allOffFade').disabled = !api.can('technician');
-      const cm = await api.call('project.extra.get', { key: 'colorMix' }).catch(() => null);
-      $('#colorMixAuto').checked = cm?.value?.auto !== false;
-      $('#colorMixAuto').disabled = !api.can('technician');
+      await loadProjectOpts(false);
     } catch (e) { if (e.code !== 'closed') banner(t('DMX & Eingänge: {error}', { error: e.message }), 'bad'); }
+  }
+  /** Projekt-Einstellungen (Block #projOpts): „Alles aus“-Ausblendzeit, Weiß/Amber mischen, Notfall-Looks – hier und in ⚙ Einstellungen › Projekt */
+  async function loadProjectOpts(withEmergency = true) {
+    const af = await api.call('project.extra.get', { key: 'allOffFadeMs' }).catch(() => null);
+    $('#allOffFade').value = String(typeof af?.value === 'number' ? af.value : 1500);
+    $('#allOffFade').disabled = !api.can('technician');
+    const cm = await api.call('project.extra.get', { key: 'colorMix' }).catch(() => null);
+    $('#colorMixAuto').checked = cm?.value?.auto !== false;
+    $('#colorMixAuto').disabled = !api.can('technician');
+    if (withEmergency) emergency.show();
   }
   $('#ioRows').addEventListener('change', async (e) => {
     const tr = e.target.closest('tr[data-u]'); if (!tr) return;
@@ -761,6 +766,7 @@ export function mountSetup(ctx) {
     get sub() { return sub; },
     /** Unterbereich wählen (z. B. aus „Erste Schritte“) */
     showSub,
+    loadProjectOpts,
     /** Funktion (QLC+-Typ und -ID) im passenden Editor öffnen */
     openEditor,
     /** Bereich verlassen: Kanaltest und Paletten-Vorschau freigeben */

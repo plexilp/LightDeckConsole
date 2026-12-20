@@ -154,6 +154,13 @@ const addToScene = async ({ fixtures = [], group = null }) => {
     document.querySelector('#pkApply').click();
   }, fixtures, group);
 };
+/** ⚙ Einstellungen über ☰ öffnen und einen Reiter wählen (Redesign R2) */
+const openSettings = async (tab) => {
+  await page.click('#tMenu'); await clickNow('#menu button[data-m="settings"]');
+  await page.waitForSelector('#dlgSettings[open]', { timeout: T(5000) });
+  if (tab) { await clickNow(`#dlgSettings .sttabs [data-tab="${tab}"]`); await page.waitForSelector(`#dlgSettings [data-panel="${tab}"]:not([hidden])`, { timeout: T(3000) }); }
+};
+const closeSettings = async () => { await clickNow('#stDone'); await page.waitForFunction(() => !document.querySelector('#dlgSettings').open, { timeout: T(3000) }); };
 const clickRetry = async (sel, tries = 5) => {
   for (let i = 1; ; i++) {
     try { await page.waitForSelector(sel, { timeout: T(3000) }); await page.click(sel); return; } catch (e) {
@@ -3645,29 +3652,32 @@ await step('Menü: QR-Code zum Öffnen auf dem Handy', async () => {
 });
 
 await step('Menü: Update zeigt die Fassung und ob es eine neuere gibt', async () => {
-  await page.click('#tMenu');
-  await page.click('#menu button[data-m="update"]');
+  await openSettings('system');
+  await clickNow('#stUpdate');
   await page.waitForSelector('#dlgUpdate[open] #upBody table', { timeout: T(5000) });
   assert.match(await page.$eval('#upBody', (e) => e.textContent), /Diese Fassung/);
   await clickNow('#dlgUpdate button[value="ok"]');
   await page.waitForFunction(() => !document.querySelector('#dlgUpdate').open, { timeout: T(3000) });
+  await closeSettings();
   /* Update verfügbar: roter Punkt am ☰ und an der Menüzeile, damit man sieht, wozu er gehört */
   await page.evaluate(() => window.ldc.api.emit('system.update', { available: true, current: { commit: 'alt0000' }, latest: { commit: 'neu1111' }, mode: 'download' }));
-  await page.waitForFunction(() => document.querySelector('#tMenu').classList.contains('hasdot') && document.querySelector('#menu button[data-m="update"]').classList.contains('hasdot'), { timeout: T(3000) });
-  assert.match(await page.$eval('#menu button[data-m="update"]', (b) => b.textContent), /Update verfügbar/);
+  await page.waitForFunction(() => document.querySelector('#tMenu').classList.contains('hasdot') && document.querySelector('#menu button[data-m="settings"]').classList.contains('hasdot')
+    && document.querySelector('#dlgSettings [data-tab="system"]').classList.contains('hasdot'), { timeout: T(3000) });
+  assert.match(await page.$eval('#stUpdate', (b) => b.textContent), /Update verfügbar/);
   await page.evaluate(() => window.ldc.api.emit('system.update', { available: false, current: { commit: 'alt0000' } }));
-  await page.waitForFunction(() => !document.querySelector('#tMenu').classList.contains('hasdot') && !document.querySelector('#menu button[data-m="update"]').classList.contains('hasdot'), { timeout: T(3000) });
+  await page.waitForFunction(() => !document.querySelector('#tMenu').classList.contains('hasdot') && !document.querySelector('#menu button[data-m="settings"]').classList.contains('hasdot'), { timeout: T(3000) });
 });
 
 await step('Menü: Protokoll zeigt Änderungen mit Namen, Suche', async () => {
-  await page.click('#tMenu');
-  await page.click('#menu button[data-m="log"]');
+  await openSettings('system');
+  await clickNow('#dlgSettings [data-panel="system"] [data-m="log"]');
   await page.waitForFunction(() => document.querySelectorAll('#lgRows tr').length > 3, { timeout: T(5000) });
   assert.ok(await page.$eval('#lgRows', (e) => /Szene angelegt/.test(e.textContent)), 'Szene angelegt im Protokoll');
   await page.type('#lgFilter', 'Palette');
   assert.ok(await page.$eval('#lgRows', (e) => [...e.querySelectorAll('tr')].every((tr) => /Palette/i.test(tr.textContent))));
   await page.click('#dlgLog button[value="ok"]');
   await page.waitForFunction(() => !document.querySelector('#dlgLog').open, { timeout: T(3000) });
+  await closeSettings();
 });
 
 await step('Einrichten › Mischpult (Kanaltest): Seitengröße, Ausgabe von QLC+, als Szene speichern, Lampe blinken lassen', async () => {
@@ -4818,11 +4828,7 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   await page.waitForFunction(() => [...document.querySelectorAll('#pjList b')].some((b) => b.textContent === 'Unsere Kirche'), { timeout: T(5000) });
   assert.ok(await page.$eval('#unsaved', (e) => e.hidden), 'nach dem Speichern kein Hinweis „ungespeichert“');
   // Autospeichern einstellen (Standard 5 Minuten; in der CI hat der API-Test es vorher abgeschaltet)
-  const before = await page.$eval('#pjAutosave', (e) => e.value);
-  await page.select('#pjAutosave', '10');
-  await page.waitForFunction(() => window.ldc.api.call('project.info').then((i) => i.autosaveMinutes === 10), { timeout: T(5000), polling: 300 });
-  await page.select('#pjAutosave', before);
-  await page.waitForFunction((b) => window.ldc.api.call('project.info').then((i) => String(i.autosaveMinutes) === b), { timeout: T(5000), polling: 300 }, before);
+  assert.match(await page.$eval('#pjAutosaveMode', (e) => e.textContent), /Änderung|Minuten|aus/);
   await clickRetry('#pjList button[data-start="Unsere Kirche"]');
   await page.waitForFunction(() => document.querySelector('#pjList .ok')?.textContent === 'Start-Projekt', { timeout: T(5000) });
   dialogAnswer = {};
@@ -4831,6 +4837,73 @@ await step('Projekte: speichern unter Namen, als Start-Projekt, wieder öffnen',
   dialogAnswer = {};
   assert.strictEqual((await page.evaluate(() => window.ldc.api.call('project.info'))).name, 'Unsere Kirche');
   await page.waitForFunction((n) => window.ldc.st.show.fixtures.length === n, { timeout: T(8000) }, nFx);
+});
+
+await step('⚙ Einstellungen (R2): Reiter, Deep-Link, altes „Zugang“ öffnet den Reiter, Gerät-Einstellungen, Projekt-Block wandert mit', async () => {
+  await openSettings();
+  const tabs = await page.$$eval('#dlgSettings .sttabs [data-tab]', (l) => l.filter((b) => !b.hidden).map((b) => b.dataset.tab));
+  assert.deepStrictEqual(tabs, ['geraet', 'projekt', 'verbindung', 'zugang', 'system'], 'alle Reiter für Admin');
+  assert.strictEqual(await page.evaluate(() => location.hash), '#einstellungen/geraet', 'Adresse zeigt den Reiter');
+  // Dieses Gerät: Ping (auch im Status-Feld), Raumbild-Qualität, Schriftgröße
+  await clickNow('#stPing');
+  await page.waitForFunction(() => !document.querySelector('#connPing').hidden || !window.ldc.api.rtt, { timeout: T(4000) });
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.showPing')), '1');
+  await clickNow('#stPing');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.showPing')), '0');
+  await page.select('#stStageQ', 'low');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.stageQuality')), 'low');
+  await page.select('#stStageQ', 'auto');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.stageQuality')), null);
+  await page.select('#stFont', 'big');
+  assert.ok(await page.evaluate(() => document.documentElement.classList.contains('bigfont')));
+  await page.select('#stFont', 'normal');
+  assert.ok(!(await page.evaluate(() => document.documentElement.classList.contains('bigfont'))));
+  // Projekt: Block aus Einrichten › DMX & Eingänge wandert in den Dialog und beim Schließen zurück
+  await clickNow('#dlgSettings .sttabs [data-tab="projekt"]');
+  await page.waitForFunction(() => document.querySelector('#projOpts').parentElement.id === 'stProjOpts' && document.querySelector('#stAutoMode').value === 'change', { timeout: T(5000) });
+  assert.ok(await page.$('#stProjOpts #allOffFade') && await page.$('#stProjOpts #ioEmergency'));
+  // Verbindung & Geräte: dieses Gerät in der Liste
+  await clickNow('#dlgSettings .sttabs [data-tab="verbindung"]');
+  await page.waitForFunction(() => document.querySelectorAll('#stClients li .me').length === 1, { timeout: T(5000) });
+  await closeSettings();
+  assert.strictEqual(await page.evaluate(() => document.querySelector('#projOpts').parentElement.id), 'projOptsHome', 'zurück in Einrichten');
+  assert.strictEqual(await page.evaluate(() => location.hash), '', 'Adresse wieder ohne Reiter');
+  // Deep-Link
+  await page.evaluate(() => { location.hash = '#einstellungen/system'; });
+  await page.waitForSelector('#dlgSettings[open] [data-panel="system"]:not([hidden])', { timeout: T(5000) });
+  await closeSettings();
+  // alter Einstieg „Zugang & PINs“ (z. B. aus „Erste Schritte“) öffnet den Reiter Zugang mit Rollen-Übersicht und angemeldeten Geräten
+  await page.evaluate(() => window.ldc.settings.open('zugang'));
+  await page.waitForFunction(() => document.querySelectorAll('#acRoles tr').length === 4 && /Passwort gesetzt/.test(document.querySelector('#acRoles').textContent)
+    && document.querySelector('#acSessions li .me'), { timeout: T(5000) });
+  await closeSettings();
+});
+
+await step('Autospeichern bei jeder Änderung (R2): „● ungespeichert“ → „✓ gespeichert“, Versionen mit „Autosave“/„von Hand“, ohne Namen „Namen geben …“', async () => {
+  assert.strictEqual((await page.evaluate(() => window.ldc.api.call('project.info'))).autosaveMode, 'change', 'Standard: bei jeder Änderung');
+  await page.waitForFunction(() => document.querySelector('#saveState').classList.contains('saved'), { timeout: T(8000) });
+  await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'R2 Autosave Test' }));
+  await page.waitForSelector('#unsaved:not([hidden])', { timeout: T(5000) });
+  assert.ok(await page.$eval('#saveState', (e) => e.hidden), 'ungespeichert: kein „gespeichert“');
+  await page.waitForFunction(() => document.querySelector('#unsaved').hidden && document.querySelector('#saveState').classList.contains('saved'), { timeout: T(15000) });
+  assert.match(await page.$eval('#saveState', (e) => e.title), /Automatisch gespeichert/);
+  // noch eine Änderung: der vorige (automatisch gespeicherte) Stand wird Version „Autosave“
+  await sleep(1100);
+  await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'R2 Autosave Test 2' }));
+  await page.waitForSelector('#unsaved:not([hidden])', { timeout: T(5000) });
+  await page.waitForFunction(() => document.querySelector('#unsaved').hidden && document.querySelector('#saveState').classList.contains('saved'), { timeout: T(15000) });
+  // Versionen: Kennzeichen
+  await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open]');
+  await page.waitForFunction(() => /bei jeder Änderung/.test(document.querySelector('#pjAutosaveMode').textContent), { timeout: T(5000) });
+  await clickRetry('#pjList button[data-versions="Unsere Kirche"]');
+  await page.waitForFunction(() => document.querySelector('#pjList .pjversions .vbadge.auto') && document.querySelector('#pjList .pjversions .vbadge.manual'), { timeout: T(5000) });
+  assert.strictEqual(await page.$eval('#pjList .pjversions .vbadge.auto', (e) => e.textContent), 'Autosave');
+  await page.click('#dlgProjects button[value="cancel"]');
+  // ohne Namen (hier nachgestellt): „● ungespeichert – Namen geben …“
+  await page.evaluate(() => window.ldc.api.emit('project.state', { modified: true, named: false, autosaveMode: 'change' }));
+  await page.waitForFunction(() => !document.querySelector('#unsaved').hidden && document.querySelector('#unsavedAct').textContent === 'Namen geben …', { timeout: T(3000) });
+  await page.evaluate(() => window.ldc.api.call('project.info').then((i) => window.ldc.api.emit('project.state', i)));
 });
 
 await step('Projekte: Hinweis „wird überschrieben“ beim Namen eines anderen Projekts, „💾 Hierher speichern“ mit Rückfrage', async () => {
@@ -4929,10 +5002,9 @@ await step('Projekte: aus anderem Projekt übernehmen (Datei, Vorschau, Abhängi
 });
 
 await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang abschalten', async () => {
-  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
-  await page.waitForSelector('#dlgAccess[open]');
+  await openSettings('zugang');
   await setVal('#acPinOp', '2468');
-  await page.click('#dlgAccess button[data-pin="operator"]');
+  await page.click('#dlgSettings button[data-pin="operator"]');
   await page.waitForFunction(() => document.querySelector('#acPinOp').placeholder.startsWith('gesetzt'), { timeout: T(5000) });
   assert.strictEqual((await page.evaluate(() => window.ldc.api.call('auth.settings.get'))).pins.operator, true);
   // zweiter Browser-Tab: mit PIN anmelden → Bediener
@@ -4952,14 +5024,13 @@ await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang absch
   await page.waitForSelector('#acUsers button[data-rmuser="Küster"]', { timeout: T(5000) });
   await page.click('#acUsers button[data-rmuser="Küster"]');
   await page.waitForFunction(() => !document.querySelector('#acUsers button[data-rmuser="Küster"]'), { timeout: T(5000) });
-  await page.click('#dlgAccess button[data-pindel="operator"]');
+  await page.click('#dlgSettings button[data-pindel="operator"]');
   await page.waitForFunction(() => window.ldc.api.call('auth.settings.get').then((s) => s.pins.operator === false), { timeout: T(5000), polling: 300 });
-  await page.click('#dlgAccess button[value="cancel"]');
+  await closeSettings();
 });
 
 await step('Zugang › KI-Assistent (MCP): einschalten, Schlüssel nur einmal sichtbar, Befehl mit Adresse, widerrufen', async () => {
-  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
-  await page.waitForSelector('#dlgAccess[open]');
+  await openSettings('zugang');
   await page.waitForFunction(() => !document.querySelector('#acMcp').hidden && document.querySelector('#acMcpState').textContent, { timeout: T(5000) });
   assert.strictEqual(await page.$eval('#acMcpOn', (e) => e.checked), false, 'Standard aus');
   assert.strictEqual(await page.$eval('#acMcpNew', (e) => e.hidden), true);
@@ -4975,9 +5046,8 @@ await step('Zugang › KI-Assistent (MCP): einschalten, Schlüssel nur einmal si
   const r = await fetch(BASE + '/mcp', { method: 'POST', headers: { 'Content-Type': 'application/json', Authorization: 'Bearer ' + key }, body: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'ping' }) });
   assert.strictEqual(r.status, 200);
   // Fenster schließen und neu öffnen: Schlüssel nicht mehr sichtbar, Befehl mit Platzhalter
-  await page.click('#dlgAccess button[value="cancel"]');
-  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
-  await page.waitForSelector('#dlgAccess[open]');
+  await closeSettings();
+  await openSettings('zugang');
   await page.waitForFunction(() => /…/.test(document.querySelector('#acMcpState').textContent), { timeout: T(5000) });
   assert.strictEqual(await page.$eval('#acMcpNew', (e) => e.hidden), true);
   assert.ok(!(await page.$eval('#acMcpCmd', (e) => e.value)).includes(key), 'Schlüssel nach dem Schließen nicht mehr sichtbar');
@@ -4987,7 +5057,7 @@ await step('Zugang › KI-Assistent (MCP): einschalten, Schlüssel nur einmal si
   await page.click('#acMcpOn');
   await page.waitForFunction(() => window.ldc.api.call('mcp.settings.get').then((s) => !s.enabled), { timeout: T(5000), polling: 300 });
   assert.strictEqual((await fetch(BASE + '/mcp', { method: 'POST', body: '{}' })).status, 404);
-  await page.click('#dlgAccess button[value="cancel"]');
+  await closeSettings();
 });
 
 await step('Kollektion aus einem QLC+-Projekt erscheint als Kachel und startet ihre Funktionen', async () => {
@@ -5042,8 +5112,7 @@ await step('KI-Assistent (MCP Stufe 2): Hinweis bei KI-Änderung, 🤖 in Listen
     { timeout: T(5000), polling: 300 }, sid, song.created.cuelist.id);
   await page.waitForFunction((x) => !/🤖/.test(document.querySelector(`#setupSongs [data-song="${x}"]`)?.textContent || '🤖'), { timeout: T(5000) }, sid);
   // Protokoll in ☰ › Zugang & PINs: neueste zuerst, Szene zurücknehmen
-  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
-  await page.waitForSelector('#dlgAccess[open]');
+  await openSettings('zugang');
   await page.waitForFunction(() => document.querySelectorAll('#acMcpChanges .mcpentry').length >= 2, { timeout: T(5000) });
   const texts = await page.$$eval('#acMcpChanges .mcpentry .mcptext', (l) => l.map((e) => e.textContent));
   assert.match(texts[0], /KI Abendlied/, 'neueste zuerst: ' + texts.join(' | '));
@@ -5052,7 +5121,7 @@ await step('KI-Assistent (MCP Stufe 2): Hinweis bei KI-Änderung, 🤖 in Listen
   await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.id === id)), { timeout: T(5000), polling: 300 }, sc.created.id);
   await page.waitForFunction(() => document.querySelector('#acMcpChanges .mcpentry.undone'), { timeout: T(5000) });
   assert.ok(await page.$('#acMcpChanges [data-mcprevert]'), 'Knopf „Sitzung zurücknehmen“');
-  await page.click('#dlgAccess button[value="cancel"]');
+  await closeSettings();
   await page.evaluate(async (x) => {
     const songs = (await window.ldc.api.call('project.extra.get', { key: 'songs' })).value.filter((s) => s.id !== x.sid);
     await window.ldc.api.call('project.extra.set', { key: 'songs', value: songs });
@@ -5094,14 +5163,13 @@ await step('KI-Assistent (MCP Stufe 3): 3D-Bild über den offenen Browser, Licht
   await page.waitForFunction(() => document.querySelector('#aiPreview').hidden, { timeout: T(5000) });
   await page.waitForFunction(() => window.ldc.api.call('mcp.preview.get').then((p) => !p.active), { timeout: T(5000), polling: 300 });
   // Schalter in ☰ › Zugang & PINs
-  await page.click('#tMenu'); await page.click('#menu button[data-m="access"]');
-  await page.waitForSelector('#dlgAccess[open]');
+  await openSettings('zugang');
   await page.waitForFunction(() => document.querySelector('#acMcpPreview').checked && !document.querySelector('#acMcpHuman').checked, { timeout: T(5000) });
   await page.click('#acMcpHuman');
   await page.waitForFunction(() => window.ldc.api.call('mcp.settings.get').then((s) => s.allowEditHuman), { timeout: T(5000), polling: 300 });
   await page.click('#acMcpPreview');
   await page.waitForFunction(() => window.ldc.api.call('mcp.settings.get').then((s) => !s.allowPreview), { timeout: T(5000), polling: 300 });
-  await page.click('#dlgAccess button[value="cancel"]');
+  await closeSettings();
   await page.evaluate(async () => {
     await window.ldc.api.call('mcp.key.revoke');
     await window.ldc.api.call('mcp.settings.set', { enabled: false, role: 'read', allowEditHuman: false, allowPreview: false });
@@ -6210,7 +6278,8 @@ await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche),
   // bleibt beim Neuladen englisch (gemerkt), Sprachwahl im Menü
   await page.goto(BASE + '/app/'); await ready();
   assert.strictEqual(await page.$eval('#areas button[data-area="play"]', (b) => b.textContent.trim()), 'Operate');
-  await page.click('#tMenu');
+  await page.click('#tMenu'); await clickNow('#menu button[data-m="settings"]');
+  await page.waitForSelector('#dlgSettings[open]', { timeout: T(5000) });
   assert.strictEqual(await page.$eval('#langSel', (s) => s.value), 'en');
   await Promise.all([page.waitForNavigation({ timeout: T(15000) }), page.select('#langSel', 'de')]);
   await ready();

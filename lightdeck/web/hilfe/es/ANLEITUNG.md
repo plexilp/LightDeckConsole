@@ -14,7 +14,7 @@ Toca una sección para desplegarla o busca arriba una palabra clave (p. ej. «Pa
 - Normalmente también funciona el nombre: `http://<nombre-de-la-Pi>.local:9999/app/` (p. ej. `raspberrypi.local`). El paquete anuncia LightDeck Console en la red mediante mDNS (Avahi); algunos móviles Android antiguos no conocen `.local`: en ese caso usa la IP o el código QR.
 - El micrófono 🎙 necesita HTTPS: consulta [HTTPS.md](HTTPS.md) (Caddy delante, unos 5 minutos). El dictado del teclado del móvil funciona también sin él.
 - Tras la instalación, LightDeck está **abierto**: cualquiera en la wifi puede hacerlo todo, sin contraseña.
-- Proteger: ☰ › «Acceso y PIN» › **«Proteger el acceso»**, define una contraseña de admin. Después los demás solo pueden ver sin iniciar sesión
+- Proteger: ⚙ Ajustes › «Acceso» › **«Proteger el acceso»**, define una contraseña de admin. Después los demás solo pueden ver sin iniciar sesión
   (ajustable hasta «manejar»); los admins inician sesión arriba a la derecha. Además hay PIN para operador y técnico.
 
 **Abrir en el móvil:** ☰ › «📱 Abrir en móvil/tableta (código QR)» muestra un código QR. Escanéalo con la cámara del móvil; el móvil debe estar en la misma wifi. Para tabletas junto a la mesa, en ☰ › «Enlace de Kiosk para este layout» hay un código QR que muestra solo el layout elegido.
@@ -456,23 +456,35 @@ impresión del navegador, donde también se puede «Guardar como PDF». Configur
 
 **Copia de seguridad automática (admin):** ☰ › Proyectos › «Copia de seguridad automática» crea cada día (o cada 12/6/1 horas) una copia en el dispositivo, solo si algo ha cambiado; se conservan las últimas 10. Allí también están «Guardar ahora» y recuperar una copia anterior.
 
-**Guardar automáticamente:** un proyecto con nombre se guarda cada 5 minutos si hay cambios (ajustable en ☰ › Proyectos, también «off»). Si es el proyecto de inicio, tras un corte de luz la Pi arranca con ese estado.
+**Guardar automáticamente:** por defecto **«con cada cambio»**: unos segundos después del último cambio (con cambios continuos, como máximo tras 30 s) se guarda un proyecto con nombre. Arriba aparece entonces **«✓ guardado»**, mientras se guarda **«⟳ guardando …»** (el punto de estado pulsa en azul), con cambios pendientes **«● sin guardar – guardar»**. Cada estado automático queda en ☰ › Proyectos › Versiones como versión marcada **«Autoguardado»**; guardar a mano (💾 Guardar o «sin guardar – guardar») crea un estado propio **«a mano»**. Ambos se pueden abrir: así siempre vuelves a tu último estado propio. Se conservan los últimos 20 autoguardados y los últimos 20 estados a mano. Un proyecto sin nombre no se guarda automáticamente; aparece una vez el aviso «Poner nombre …». Se cambia (admin) en ⚙ Ajustes › Proyecto: «con cada cambio», «cada N minutos» o «desactivado». Si es el proyecto de inicio, tras un corte de luz la Pi arranca con el último estado guardado.
+
+## ⚙ Ajustes
+
+☰ › **⚙ Ajustes …** reúne en pestañas todo lo que se cambia poco (en el móvil a pantalla completa). También se abre directamente con la dirección, p. ej. `…/app/#einstellungen/zugang`.
+
+- **📱 Este dispositivo** (solo este navegador): idioma, 📝 mostrar notas, calidad de la vista de la sala (automática, alta, ahorro – ahorro cuida la batería y las tabletas antiguas), ping junto al punto de estado, mantener la pantalla encendida (si el navegador lo permite, normalmente solo con https), tamaño de letra (normal/grande), vibrar al tocar (Android), 🔔 avisos como notificación.
+- **📁 Proyecto** (desde técnico): guardar automáticamente, función de inicio, tiempo de fundido de «Apagar todo», mezclar blanco/ámbar y los looks de emergencia. Los tres últimos están también en Configurar › DMX y entradas: son los mismos ajustes.
+- **📶 Conexión y dispositivos:** código QR y enlace para tabletas, enlace de quiosco, lista de dispositivos conectados (desde técnico; rol, quién, desde cuándo – la IP solo la ve el admin), estado de esta conexión y «Reconectar»; en «Pro», los tiempos de la comprobación de conexión.
+- **🔐 Acceso:** quién ha iniciado sesión (cambiar la contraseña propia, cerrar sesión) y la vista **«¿Quién puede hacer qué?»** – ver abajo.
+- **🛠 Sistema:** actualización, copias de seguridad, registro, reiniciar, interfaz clásica de QLC+.
 
 ## Roles, PIN y acceso de invitado
+
+**Acceso en los ajustes (admin):** ⚙ Ajustes › Acceso muestra arriba una tabla **«¿Quién puede hacer qué?»**: invitado (mirar), operador (manejar), técnico (además configurar), admin (todo) – para cada rol, si hay un PIN o una cuenta con contraseña. Debajo: «**Permitido sin iniciar sesión**» como interruptor (y qué se permite sin sesión), establecer/cambiar/borrar PIN, cuentas con contraseña, **dispositivos con sesión** (rol, desde cuándo; «Cerrar sesión» termina al instante la sesión de ese dispositivo), el asistente de IA y el registro de admin.
 
 - **Invitado** (sin iniciar sesión): solo ver. Se puede desactivar.
 - **Operador**: manejar (botones, lista de cues, Master, Blackout).
 - **Técnico**: además configurar y guardar.
 - **Admin**: además DMX y entradas, abrir/sustituir proyectos, usuarios y PIN.
 
-Para el día a día hay un **PIN por rol** (p. ej. para la tableta del altar): como admin, ☰ → **Acceso y PIN …**. Allí también se puede
+Para el día a día hay un **PIN por rol** (p. ej. para la tableta del altar): como admin, **⚙ Ajustes › Acceso**. Allí también se puede
 desactivar el acceso de invitado. La contraseña propia se cambia en ☰ → **Cambiar mi contraseña …** (hazlo nada más iniciar sesión por primera vez).
 
-**Registro y reinicio (admin):** ☰ › «Registro y reinicio» muestra quién ha cambiado qué y cuándo, además de inicios de sesión e intentos fallidos. Si LightDeck Console se ejecuta como servicio o en un contenedor Docker, también se puede reiniciar desde allí; los navegadores se reconectan solos después.
+**Registro y reinicio (admin):** ⚙ Ajustes › Sistema › «Registro» muestra quién ha cambiado qué y cuándo, además de inicios de sesión e intentos fallidos. Si LightDeck Console se ejecuta como servicio o en un contenedor Docker, también se puede reiniciar desde allí; los navegadores se reconectan solos después.
 
-**Sin contraseña:** ☰ › «Acceso y PIN» › «Sin iniciar sesión se puede …»: solo ver (por defecto), manejar, manejar y configurar, o todo. Con «todo» nadie necesita contraseña, pero cualquiera en la wifi puede cambiarlo todo; úsalo solo en una red protegida.
+**Sin contraseña:** ⚙ Ajustes › «Acceso» › «Sin iniciar sesión se puede …»: solo ver (por defecto), manejar, manejar y configurar, o todo. Con «todo» nadie necesita contraseña, pero cualquiera en la wifi puede cambiarlo todo; úsalo solo en una red protegida.
 
-**Avisos:** si LightDeck se reinicia (p. ej. tras una actualización) o un Universe con focos pierde su salida (adaptador USB-DMX desconectado), aparece un aviso arriba y el móvil vibra. ☰ › «🔔 Avisos como notificación» los muestra además como notificación del sistema mientras la app esté abierta (solo con https).
+**Avisos:** si LightDeck se reinicia (p. ej. tras una actualización) o un Universe con focos pierde su salida (adaptador USB-DMX desconectado), aparece un aviso arriba y el móvil vibra. ⚙ Ajustes › Este dispositivo › «🔔 Avisos como notificación» los muestra además como notificación del sistema mientras la app esté abierta (solo con https).
 
 ## Asistente de IA (MCP)
 
@@ -480,7 +492,7 @@ Un programa de IA como **Claude Code** puede leer tu proyecto y aconsejarte al p
 una escena (colores e intensidad por grupo), cómo está montada una canción, qué está encendido ahora. Sigue las reglas de LightDeck
 (grupos en lugar de focos sueltos, reutilizar lo que existe, canciones = base + cambios). Con el rol **«preparar»** también crea cosas cuando se le pide (ver abajo).
 
-**Configurar (Admin):** ☰ › **Acceso y PIN …** › sección **🤖 Asistente de IA (MCP)**:
+**Configurar (Admin):** **⚙ Ajustes › Acceso** › sección **🤖 Asistente de IA (MCP)**:
 1. Activa **Permitir acceso de IA** (por defecto desactivado: entonces la interfaz no existe).
 2. **🔑 Crear clave**. La clave se muestra **solo una vez**: cópiala enseguida. Después solo se puede crear una nueva.
 3. Copia el **comando para Claude Code** y ejecútalo en la terminal del ordenador donde corre Claude Code:
@@ -490,7 +502,7 @@ una escena (colores e intensidad por grupo), cómo está montada una canción, q
 
 **Seguridad:** úsalo solo en tu propia red (p. ej. en casa). Trata la clave como una contraseña, no la compartas ni la pegues en
 proyectos o chats: nunca se guarda ni se exporta con el proyecto. **Revocar clave** bloquea al instante todos los programas
-conectados; al desactivarlo la interfaz desaparece. Cada acceso aparece en ☰ › «Registro y reinicio». Demasiadas claves erróneas
+conectados; al desactivarlo la interfaz desaparece. Cada acceso aparece en ⚙ Ajustes › Sistema › «Registro». Demasiadas claves erróneas
 bloquean la dirección durante un minuto. El rol «preparar» permite a la IA crear (ver abajo), nunca accesos, red, actualizaciones, abrir proyectos ni patchear focos.
 
 **Dejar que prepare (rol «preparar»):** La IA crea escenas (valores por grupo), canciones (base + partes, igual que
@@ -499,7 +511,7 @@ se aplican al momento, con estas garantías:
 - Antes del **primer cambio** de una sesión de IA, LightDeck hace una copia de seguridad del proyecto («🤖 antes de cambio de IA»).
 - Todo lo creado lleva un **🤖** (en listas y campos de selección). **«✓ aceptar»** en el editor de escena o canción lo quita;
   también desaparece cuando una persona modifica la escena.
-- Cada cambio de la IA muestra un aviso arriba. ☰ › Acceso y PIN › **Cambios de la IA** lista cada cambio (el más reciente primero)
+- Cada cambio de la IA muestra un aviso arriba. ⚙ Ajustes › Acceso › **Cambios de la IA** lista cada cambio (el más reciente primero)
   con **↺ deshacer**; **⟲ Deshacer sesión** carga el proyecto desde la copia (tras confirmar; también se pierden los cambios
   posteriores de personas). Deshacer nunca borra lo que una persona aceptó o modificó.
 - **Lo existente queda protegido:** la IA solo cambia, renombra, mueve o borra lo que creó una IA (🤖). Con tus escenas y
@@ -598,7 +610,7 @@ Sigue accesible en `http://<IP-de-la-Pi>:9999/` (☰ → Interfaz clásica de QL
 Paso a paso, con tarjeta de memoria, pantalla táctil y VNC: **[Manual de la Raspberry Pi](RASPBERRY-PI.md)**.
 Para demostraciones en un servidor con Docker/Portainer: **[Manual del servidor](SERVER.md)**.
 
-**Actualizar:** ☰ › Actualizar muestra si hay una versión nueva (punto rojo en el menú). En la Raspberry Pi y en el servidor
+**Actualizar:** ⚙ Ajustes › Sistema › Actualizar muestra si hay una versión nueva (punto rojo en el menú). En la Raspberry Pi y en el servidor
 basta con tocar «Actualizar ahora»; en Windows allí está el instalador nuevo.
 
 Resumen: instala Raspberry Pi OS (64-bit) y, en la Pi:

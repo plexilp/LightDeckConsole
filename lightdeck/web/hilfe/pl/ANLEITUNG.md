@@ -12,7 +12,7 @@ Dotknij sekcji, aby ją rozwinąć, lub wyszukaj u góry hasło (np. „Pauza”
 - Zwykle działa też nazwa: `http://<nazwa-Pi>.local:9999/app/` (np. `raspberrypi.local`). Pakiet rejestruje w tym celu LightDeck Console w sieci przez mDNS (Avahi); niektóre starsze telefony z Androidem nie znają `.local` – użyj wtedy IP lub kodu QR.
 - Mikrofon 🎙 wymaga HTTPS – zobacz [HTTPS.md](HTTPS.md) (Caddy przed spodem, ok. 5 minut). Dyktowanie na klawiaturze telefonu działa także bez tego.
 - Po instalacji LightDeck jest **otwarty**: każdy w sieci Wi-Fi może wszystko, bez hasła.
-- Zabezpieczenie: ☰ › „Dostęp i PIN-y” › **„Zabezpiecz dostęp”**, ustaw hasło administratora. Potem inni bez logowania mogą tylko oglądać
+- Zabezpieczenie: ⚙ Ustawienia › „Dostęp” › **„Zabezpiecz dostęp”**, ustaw hasło administratora. Potem inni bez logowania mogą tylko oglądać
   (do ustawienia aż po „obsługa”), administratorzy logują się u góry po prawej. Dodatkowo są PIN-y dla operatora i technika.
 
 **Otwarcie na telefonie:** ☰ › „📱 Otwórz na telefonie/tablecie (kod QR)” pokazuje kod QR. Zeskanuj go aparatem telefonu – telefon musi być w tej samej sieci Wi-Fi. Dla tabletów przy pulpicie jest w ☰ › „Link Kiosk dla tego layoutu …” kod QR, który pokazuje tylko wybrany layout.
@@ -455,23 +455,35 @@ otwiera dokument i okno drukowania przeglądarki – tam można też „Zapisać
 
 **Automatyczna kopia zapasowa (admin):** ☰ › Projekty › „Automatyczna kopia zapasowa” tworzy codziennie (lub co 12/6/1 godzinę) kopię w urządzeniu – tylko gdy coś się zmieniło; ostatnie 10 zostaje. Tam też „Zapisz teraz” i przywrócenie starszej kopii.
 
-**Zapisuj automatycznie:** Projekt z nazwą jest zapisywany przy zmianach co 5 minut (do ustawienia w ☰ › Projekty, także „wył.”). Jeśli to projekt startowy, Pi po awarii zasilania startuje z tym stanem.
+**Zapisuj automatycznie:** domyślnie **„przy każdej zmianie”**: kilka sekund po ostatniej zmianie (przy ciągłych zmianach najpóźniej po 30 s) projekt z nazwą jest zapisywany. U góry widać wtedy **„✓ zapisano”**, podczas zapisu **„⟳ zapisywanie …”** (kropka stanu pulsuje na niebiesko), przy niezapisanych zmianach **„● niezapisane – zapisz”**. Każdy automatyczny stan zostaje w ☰ › Projekty › Wersje jako wersja oznaczona **„Autozapis”**; zapis ręczny (💾 Zapisz lub „niezapisane – zapisz”) tworzy własny stan **„ręcznie”**. Oba można otworzyć – zawsze wrócisz do swojego ostatniego stanu. Zostaje 20 ostatnich autozapisów i 20 ostatnich stanów ręcznych. Projekt bez nazwy nie jest zapisywany automatycznie; raz pojawia się wskazówka „Nadaj nazwę …”. Zmiana (admin) w ⚙ Ustawienia › Projekt: „przy każdej zmianie”, „co N minut” lub „wył.”. Jeśli to projekt startowy, Pi po awarii zasilania startuje z ostatnio zapisanym stanem.
+
+## ⚙ Ustawienia
+
+☰ › **⚙ Ustawienia …** zbiera w zakładkach wszystko, co zmienia się rzadko (na telefonie na całym ekranie). Można je też otworzyć bezpośrednio adresem, np. `…/app/#einstellungen/zugang`.
+
+- **📱 To urządzenie** (tylko ta przeglądarka): język, 📝 pokaż notatki, jakość widoku sali (automatyczna, wysoka, oszczędna – oszczędna chroni baterię i starsze tablety), ping obok kropki stanu, nie wygaszaj ekranu (jeśli przeglądarka to potrafi, zwykle tylko przez https), rozmiar czcionki (normalny/duży), wibracja przy dotknięciu (Android), 🔔 ostrzeżenia jako powiadomienia.
+- **📁 Projekt** (od technika): zapis automatyczny, funkcja startowa, czas wygaszania „Wyłącz wszystko”, domieszka bieli/bursztynu i looki awaryjne. Trzy ostatnie są też w Konfiguracja › DMX i wejścia – to te same ustawienia.
+- **📶 Połączenie i urządzenia:** kod QR i link dla tabletów, link kiosku, lista połączonych urządzeń (od technika; rola, kto, od kiedy – adres IP widzi tylko admin), stan tego połączenia i „Połącz ponownie”; w „Pro” czasy sprawdzania połączenia.
+- **🔐 Dostęp:** kto jest zalogowany (zmiana własnego hasła, wylogowanie) i przegląd **„Kto może co?”** – zobacz niżej.
+- **🛠 System:** aktualizacja, kopie zapasowe, dziennik, ponowne uruchomienie, klasyczny interfejs QLC+.
 
 ## Role, PIN-y i dostęp dla gości
+
+**Dostęp w ustawieniach (admin):** ⚙ Ustawienia › Dostęp pokazuje u góry tabelę **„Kto może co?”**: gość (oglądanie), operator (obsługa), technik (dodatkowo konfiguracja), admin (wszystko) – dla każdej roli, czy jest PIN lub konto z hasłem. Poniżej: „**Dozwolone bez logowania**” jako przełącznik (i co wolno bez logowania), ustawianie/zmiana/usuwanie PIN-ów, konta z hasłem, **zalogowane urządzenia** (rola, od kiedy; „Wyloguj” natychmiast kończy logowanie tego urządzenia), asystent AI i dziennik admina.
 
 - **Gość** (bez logowania): tylko podgląd. Można wyłączyć.
 - **Operator**: obsługa (kafelki, lista cue, Master, Blackout).
 - **Technik**: dodatkowo konfiguracja, zapis.
 - **Admin**: dodatkowo DMX i wejścia, otwieranie/zastępowanie projektów, użytkownicy i PIN-y.
 
-Na co dzień jest **jeden PIN na rolę** (np. dla tabletu przy ołtarzu): jako admin ☰ → **Dostęp i PIN-y …**. Tam można też
+Na co dzień jest **jeden PIN na rolę** (np. dla tabletu przy ołtarzu): jako admin **⚙ Ustawienia › Dostęp**. Tam można też
 wyłączyć dostęp dla gości. Własne hasło zmienisz w ☰ → **Zmień własne hasło …** (zrób to od razu po pierwszym logowaniu).
 
-**Dziennik i restart (admin):** ☰ › „Dziennik i restart” pokazuje, kto kiedy co zmienił, a także logowania i nieudane próby. Jeśli LightDeck Console działa jako usługa lub w kontenerze Docker, można go tam też uruchomić ponownie; przeglądarki łączą się potem same.
+**Dziennik i restart (admin):** ⚙ Ustawienia › System › „Dziennik” pokazuje, kto kiedy co zmienił, a także logowania i nieudane próby. Jeśli LightDeck Console działa jako usługa lub w kontenerze Docker, można go tam też uruchomić ponownie; przeglądarki łączą się potem same.
 
-**Bez hasła:** ☰ › „Dostęp i PIN-y” › „Bez logowania można …”: tylko oglądać (domyślnie), obsługiwać, obsługiwać i konfigurować, lub wszystko. Przy „wszystko” nikt nie potrzebuje hasła – wtedy jednak każdy w sieci Wi-Fi może wszystko zmienić; używaj tylko w chronionej sieci.
+**Bez hasła:** ⚙ Ustawienia › „Dostęp” › „Bez logowania można …”: tylko oglądać (domyślnie), obsługiwać, obsługiwać i konfigurować, lub wszystko. Przy „wszystko” nikt nie potrzebuje hasła – wtedy jednak każdy w sieci Wi-Fi może wszystko zmienić; używaj tylko w chronionej sieci.
 
-**Ostrzeżenia:** Gdy LightDeck uruchamia się ponownie (np. po aktualizacji) lub Universe z oprawami traci wyjście (odłączono adapter USB-DMX), u góry pojawia się komunikat, a telefon wibruje. ☰ › „🔔 Ostrzeżenia jako powiadomienia” pokazuje je także jako powiadomienie systemowe, dopóki aplikacja jest otwarta (tylko przez https).
+**Ostrzeżenia:** Gdy LightDeck uruchamia się ponownie (np. po aktualizacji) lub Universe z oprawami traci wyjście (odłączono adapter USB-DMX), u góry pojawia się komunikat, a telefon wibruje. ⚙ Ustawienia › To urządzenie › „🔔 Ostrzeżenia jako powiadomienia” pokazuje je także jako powiadomienie systemowe, dopóki aplikacja jest otwarta (tylko przez https).
 
 ## Asystent AI (MCP)
 
@@ -479,7 +491,7 @@ Program AI, taki jak **Claude Code**, może czytać Twój projekt i doradzać pr
 pokazuje scena (kolory i jasność na grupę), jak zbudowana jest pieśń, co teraz świeci. Stosuje zasady LightDeck (grupy zamiast
 pojedynczych lamp, ponowne użycie tego, co istnieje, pieśni = baza + zmiany). Z rolą **„przygotowywać”** na życzenie także sama tworzy (zob. niżej).
 
-**Konfiguracja (Admin):** ☰ › **Dostęp i PIN-y …** › sekcja **🤖 Asystent AI (MCP)**:
+**Konfiguracja (Admin):** **⚙ Ustawienia › Dostęp** › sekcja **🤖 Asystent AI (MCP)**:
 1. Włącz **Zezwól na dostęp AI** (domyślnie wyłączone – wtedy interfejs w ogóle nie istnieje).
 2. **🔑 Utwórz klucz**. Klucz jest pokazywany **tylko raz** – od razu go skopiuj. Później można tylko utworzyć nowy.
 3. Skopiuj gotowe **polecenie dla Claude Code** i uruchom je w terminalu komputera, na którym działa Claude Code:
@@ -489,7 +501,7 @@ pojedynczych lamp, ponowne użycie tego, co istnieje, pieśni = baza + zmiany). 
 
 **Bezpieczeństwo:** używaj tylko we własnej sieci (np. w domu). Traktuj klucz jak hasło, nie udostępniaj go i nie wklejaj do
 projektów ani czatów – nigdy nie jest zapisywany ani eksportowany z projektem. **Unieważnij klucz** natychmiast blokuje wszystkie
-połączone programy; wyłączenie ukrywa interfejs. Każdy dostęp widać w ☰ › „Dziennik i restart”. Zbyt wiele błędnych kluczy blokuje
+połączone programy; wyłączenie ukrywa interfejs. Każdy dostęp widać w ⚙ Ustawienia › System › „Dziennik”. Zbyt wiele błędnych kluczy blokuje
 adres na minutę. Rola „przygotowywać” pozwala AI tworzyć (zob. niżej) – nigdy dostępów, sieci, aktualizacji, otwierania projektów ani patchowania lamp.
 
 **Przygotowanie przez AI (rola „przygotowywać”):** AI tworzy sceny (wartości dla grup), pieśni (baza + części, dokładnie jak
@@ -498,7 +510,7 @@ zabezpieczone tak:
 - Przed **pierwszą zmianą** sesji AI LightDeck zapisuje kopię zapasową projektu („🤖 przed zmianą AI”).
 - Wszystko, co utworzono, ma znak **🤖** (na listach i w polach wyboru). **„✓ przyjmij”** w edytorze sceny lub pieśni go usuwa;
   znika też, gdy człowiek zmieni scenę.
-- Przy każdej zmianie AI u góry pojawia się komunikat. ☰ › Dostęp i PIN-y › **Zmiany wprowadzone przez AI** pokazuje każdą zmianę
+- Przy każdej zmianie AI u góry pojawia się komunikat. ⚙ Ustawienia › Dostęp › **Zmiany wprowadzone przez AI** pokazuje każdą zmianę
   (najnowsze najpierw) z **↺ cofnij**; **⟲ Cofnij sesję** wczytuje projekt z kopii (po potwierdzeniu – późniejsze zmiany ludzi też
   przepadną). Cofanie nigdy nie usuwa tego, co człowiek przyjął lub zmienił.
 - **Istniejące rzeczy są chronione:** AI zmienia, przemianowuje, przenosi lub usuwa tylko to, co utworzyła AI (🤖). Przy twoich
@@ -597,7 +609,7 @@ Pozostaje dostępny pod `http://<IP-Pi>:9999/` (☰ → Klasyczny interfejs QLC+
 Krok po kroku, z kartą pamięci, ekranem dotykowym i VNC: **[Instrukcja Raspberry Pi](RASPBERRY-PI.md)**.
 Do pokazów na serwerze z Docker/Portainer: **[Instrukcja Server](SERVER.md)**.
 
-**Aktualizacja:** ☰ › Aktualizacja pokazuje, czy jest nowa wersja (czerwona kropka przy menu). Na Raspberry Pi i serwerze
+**Aktualizacja:** ⚙ Ustawienia › System › Aktualizacja pokazuje, czy jest nowa wersja (czerwona kropka przy menu). Na Raspberry Pi i serwerze
 wystarczy dotknąć „Aktualizuj teraz”, w Windows jest tam nowy instalator.
 
 W skrócie: zainstaluj Raspberry Pi OS (64-bit), potem na Pi:

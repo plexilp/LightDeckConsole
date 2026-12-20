@@ -48,6 +48,8 @@ import { fnOptions } from './fnselect.js';
 import { mountEmergency } from './emergency.js';
 import { mountConnState } from './connstate.js';
 import { mountOverflow, closeOverflow } from './overflow.js';
+import { mountSettings, stageQuality } from './settings.js';
+import { mountSaveState } from './savestate.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -1753,7 +1755,7 @@ let newsShown = false;
 const news = mountNews(ctx, { busy: () => busyReason() });
 const setupArea = mountSetup(ctx);
 // Notfall-Looks: Knopf 🆘 neben „Alles aus“ (emergency.js)
-var sos = mountEmergency(ctx, { openSetup: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('io'); setTimeout(() => $('#ioEmergency')?.scrollIntoView({ block: 'center' }), 300); } });
+var sos = mountEmergency(ctx, { openSetup: () => { settings.open('projekt'); setTimeout(() => $('#ioEmergency')?.scrollIntoView({ block: 'center' }), 400); } });   /* Notfall-Looks: ⚙ Einstellungen › Projekt */
 const projects = mountProjects(ctx);
 const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
@@ -1769,7 +1771,7 @@ const assistants = mountAssistants(ctx, {
 const firstSteps = mountFirstSteps(ctx, {
   showArea: (a) => showArea(a),
   showSub: (n) => setupArea.showSub(n),
-  menu: (m) => document.querySelector(`#menu button[data-m="${m}"]`)?.click(),
+  menu: (m) => runMenu(m),
 });
 const roomArea = mountRoom(ctx, () => stage);
 const access = mountAccess(ctx);
@@ -1785,6 +1787,7 @@ function navPush(state) {
 }
 window.ldcNav = navPush;
 addEventListener('popstate', (e) => {
+  if (/^#einstellungen/.test(location.hash)) return;   /* Deep-Link #einstellungen/<reiter> öffnet settings.js (hashchange) */
   const dlg = [...document.querySelectorAll('dialog[open]')].pop();
   if (dlg) { dlg.close('cancel'); history.pushState(navCur || { area: st.area }, ''); return; }   // erst den Dialog schließen, Stand bleibt
   const s = e.state || { area: 'play' };
@@ -1882,6 +1885,7 @@ $('#menu').addEventListener('click', (e) => {
 // selten Gebrauchtes aus dem Menü liegt im Fenster „Projekte“ (Beispielprojekt, Simulator-Import)
 $('#dlgProjects').addEventListener('click', (e) => {
   const m = e.target.closest('button[data-m]')?.dataset.m;
+  if (m === 'settings') return;
   if (!m) return;
   $('#dlgProjects').close();
   runMenu(m);
@@ -1905,7 +1909,8 @@ async function runMenu(m) {
   }
   if (m === 'save') projects.save();
   if (m === 'projects') projects.open();
-  if (m === 'access') access.openAccess();
+  if (m === 'access') settings.open('zugang');   /* früher ☰ › Zugang & PINs, jetzt ⚙ Einstellungen › Zugang */
+  if (m === 'settings') settings.open();
   if (m === 'kiosk') {   // ein Fenster: Kiosk-Link (Tablets) und Anzeige am Bildschirm des Pi
     const l = curLayout();
     if (!l) { banner(t('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.'), 'bad'); return; }
@@ -1964,7 +1969,11 @@ function banner(text, kind = '', ms) {   // ms: eigene Anzeigedauer (sonst Fehle
   if (t) bannerTimer = setTimeout(() => { b.hidden = true; updateMode(); }, t);
 }
 // Verbindungsanzeige (Punkt, „Verbindung weg – Stand vor … s“, Sperre der Bedienung, Hinweistafel) und Fehlerfänger
-const conn = mountConnState({ api, $, banner, isBusy: () => !!loading });
+const saveState = mountSaveState({ api, $, openProjects: () => projects.open() });   /* „✓ gespeichert“ / „⟳ speichert …“ oben */
+const conn = mountConnState({ api, $, banner, isBusy: () => !!loading || saveState.saving });
+// ⚙ Einstellungen (Reiter Gerät, Projekt, Verbindung, Zugang, System); #einstellungen/<reiter> öffnet direkt
+var settings = mountSettings({ ...ctx, conn, access, setupArea, runMenu: (m) => runMenu(m), stageChanged: () => { stage.resize?.(); stage.dirty = true; } });
+document.addEventListener('click', (e) => { const b = e.target.closest('[data-settings]'); if (b) { e.preventDefault(); settings.open(b.dataset.settings); } });
 function updateMode() {
   conn.update();
   $('.master').classList.toggle('noqlc', !canOperate());
@@ -2102,7 +2111,9 @@ stage.opts.labels = false; stage.opts.grid = false; stage.opts.haze = 0.6;
 // nur sichtbar (Tab vorn, Raumbild eingeschaltet und im Bild), flüssig nur während sich etwas tut (neue Werte, Ziehen/Drehen,
 // Strobe, Bereich „Raum“), sonst 4 Bilder je Sekunde; Handys/Tablets höchstens 30 Bilder je Sekunde.
 const COARSE = matchMedia('(pointer: coarse)').matches;
-const FRAME_MS = COARSE ? 1000 / 30 - 2 : 0, IDLE_FRAME_MS = 250;
+/* Raumbild-Qualität (⚙ Einstellungen › Dieses Gerät): hoch = immer flüssig, sparsam = höchstens 20 Bilder je Sekunde, ruhend 2 */
+const frameMs = () => { const q = stageQuality(); return q === 'high' ? 0 : q === 'low' ? 1000 / 20 - 2 : (COARSE ? 1000 / 30 - 2 : 0); };
+const idleFrameMs = () => (stageQuality() === 'low' ? 500 : 250);
 let stageFrames = 0, lastDraw = 0, lastStoreUpd = -1, lastShowRef = null, stageActiveUntil = 0;
 var stageInView = true;
 if ('IntersectionObserver' in window) new IntersectionObserver((es) => { stageInView = es[es.length - 1].isIntersecting; }).observe($('#stageBox'));
@@ -2139,14 +2150,14 @@ function loop(now) {
   const store = st.preview || st.store;
   if (store.lastUpdate !== lastStoreUpd || st.show !== lastShowRef || stage.dirty || st.preview) stageActiveUntil = Math.max(stageActiveUntil, now + 1000);
   const active = now < stageActiveUntil || stage.animating || st.area === 'room';
-  if (now - lastDraw < (active ? FRAME_MS : IDLE_FRAME_MS)) return;
+  if (now - lastDraw < (active ? frameMs() : idleFrameMs())) return;
   lastDraw = now; lastStoreUpd = store.lastUpdate; lastShowRef = st.show; stage.dirty = false;
   stage.draw(now / 1000); stageFrames++;
 }
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, settings, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

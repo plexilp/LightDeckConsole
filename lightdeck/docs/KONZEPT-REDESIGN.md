@@ -85,6 +85,10 @@ Hilfe, Projekte und Schnellzugriff bleiben im Menü.
 ## Stufen (Vorschlag)
 **Stand:** R1 umgesetzt (2026-12-20, Branch `feature/redesign`) – Farb-Tokens und Knopf-Stufen in `lightdeck/web/css/ui.css`,
 „⋯ Mehr“/🧰 in `js/overflow.js`, Status-Punkt in `js/connstate.js`; Vorher/Nachher-Bilder in `lightdeck/docs/redesign/r1/README.md`.
+R2 umgesetzt (2026-12-20): ⚙ Einstellungen (`js/settings.js`, Reiter Gerät · Projekt · Verbindung & Geräte · Zugang · System,
+Deep-Link `#einstellungen/<reiter>`), ☰ gekürzt; Zugang überarbeitet (Rollen-Übersicht, angemeldete Geräte, `js/access.js`);
+Autospeichern „bei jeder Änderung“ als Standard mit Versionen „Autosave“/„von Hand“ (`server/ldcapi_autosave.cpp`), Anzeige oben
+(`js/savestate.js`); verbundene Geräte und Sitzungen (`server/ldcapi_sessions.cpp`); Bilder in `lightdeck/docs/redesign/r2/README.md`.
 R1 Farb-System + Knopf-Stufen + Kopfzeile aufräumen + Status-Punkt (sichtbarste Wirkung, wenig Risiko)
 R2 Einstellungs-Dialog + Autosave „bei jeder Änderung“
 R3 Orientierung: Einrichten-Startseite, Brotkrumen, Absprünge + Rückweg

@@ -14,7 +14,7 @@ Touchez une section pour la déplier, ou cherchez un mot-clé en haut (p. ex. «
 - Le nom fonctionne généralement aussi : `http://<nom-du-Pi>.local:9999/app/` (p. ex. `raspberrypi.local`). Le paquet annonce LightDeck Console sur le réseau via mDNS (Avahi) ; certains anciens mobiles Android ne connaissent pas `.local` – utilisez alors l’IP ou le code QR.
 - Le microphone 🎙 nécessite HTTPS – voir [HTTPS.md](HTTPS.md) (Caddy devant, environ 5 minutes). La dictée du clavier du mobile fonctionne aussi sans.
 - Après l’installation, LightDeck est **ouvert** : toute personne sur le Wi-Fi peut tout faire, sans mot de passe.
-- Protéger : ☰ › « Accès & PIN » › **« Protéger l’accès »**, définir un mot de passe admin. Ensuite, les autres ne peuvent que regarder sans connexion
+- Protéger : ⚙ Réglages › « Accès » › **« Protéger l’accès »**, définir un mot de passe admin. Ensuite, les autres ne peuvent que regarder sans connexion
   (réglable jusqu’à « commander »), les admins se connectent en haut à droite. Des PIN pour opérateur et technicien sont possibles en plus.
 
 **Ouvrir sur le mobile :** ☰ › « 📱 Ouvrir sur mobile/tablette (code QR) » affiche un code QR. Scannez-le avec l’appareil photo du mobile – le mobile doit être sur le même Wi-Fi. Pour les tablettes à la console, ☰ › « Lien Kiosk pour ce Layout » donne un code QR qui n’affiche que le Layout choisi.
@@ -443,23 +443,35 @@ ouvre le document et la boîte de dialogue d’impression du navigateur – où 
 
 **Sauvegarde automatique (admin) :** ☰ › Projets › « Sauvegarde automatique » crée chaque jour (ou toutes les 12/6/1 heures) une sauvegarde dans l’appareil – seulement si quelque chose a changé ; les 10 dernières sont conservées. Là aussi : « sauvegarder maintenant » et restaurer une sauvegarde plus ancienne.
 
-**Enregistrement automatique :** un projet nommé est enregistré toutes les 5 minutes en cas de modification (réglable sous ☰ › Projets, aussi « off »). S’il s’agit du projet de démarrage, le Pi redémarre avec cet état après une coupure de courant.
+**Enregistrement automatique :** par défaut **« à chaque modification »** : quelques secondes après la dernière modification (au plus tard après 30 s en cas de modifications continues), un projet nommé est enregistré. En haut s’affiche alors **« ✓ enregistré »**, pendant l’enregistrement **« ⟳ enregistrement … »** (le point d’état pulse en bleu), avec des modifications en attente **« ● non enregistré – enregistrer »**. Chaque état automatique reste sous ☰ › Projets › Versions comme version marquée **« Autosave »** ; l’enregistrement manuel (💾 Enregistrer ou « non enregistré – enregistrer ») crée son propre état **« manuel »**. Les deux peuvent être ouverts – on revient ainsi toujours à son dernier état. Les 20 derniers états automatiques et les 20 derniers manuels sont conservés. Un projet sans nom n’est pas enregistré automatiquement ; un avis « Donner un nom … » s’affiche une fois. À modifier (admin) sous ⚙ Réglages › Projet : « à chaque modification », « toutes les N minutes » ou « désactivé ». S’il s’agit du projet de démarrage, le Pi redémarre après une coupure avec le dernier état enregistré.
+
+## ⚙ Réglages
+
+☰ › **⚙ Réglages …** regroupe tout ce que l’on modifie rarement dans des onglets (plein écran sur un téléphone). On peut aussi l’ouvrir directement par l’adresse, p. ex. `…/app/#einstellungen/zugang`.
+
+- **📱 Cet appareil** (uniquement ce navigateur) : langue, 📝 afficher les notes, qualité de la vue de la salle (automatique, élevée, économe – économe ménage la batterie et les tablettes anciennes), ping à côté du point d’état, garder l’écran allumé (si le navigateur le permet, généralement seulement en https), taille du texte (normale/grande), vibrer au toucher (Android), 🔔 avertissements en notification.
+- **📁 Projet** (à partir de technicien) : enregistrement automatique, fonction de démarrage, durée de fondu « Tout éteindre », mélange blanc/ambre et looks d’urgence. Les trois derniers se trouvent aussi sous Configuration › DMX & entrées – ce sont les mêmes réglages.
+- **📶 Connexion & appareils :** QR code et lien pour tablettes, lien kiosque, liste des appareils connectés (à partir de technicien ; rôle, qui, depuis quand – seul l’admin voit l’adresse IP), état de cette connexion et « Reconnecter » ; sous « Pro », les délais de vérification de la connexion.
+- **🔐 Accès :** qui est connecté (changer son mot de passe, se déconnecter) et l’aperçu **« Qui peut faire quoi ? »** – voir ci-dessous.
+- **🛠 Système :** mise à jour, sauvegardes, journal, redémarrage, interface QLC+ classique.
 
 ## Rôles, PIN et accès invité
+
+**Accès dans les réglages (admin) :** ⚙ Réglages › Accès affiche en haut un tableau **« Qui peut faire quoi ? »** : invité (regarder), opérateur (commander), technicien (configurer en plus), admin (tout) – pour chaque rôle, si un PIN ou un compte avec mot de passe est défini. En dessous : « **Autorisé sans connexion** » comme interrupteur (et ce qui est permis sans connexion), définir/modifier/supprimer les PIN, comptes avec mot de passe, **appareils connectés** (rôle, depuis quand ; « Se déconnecter » met fin immédiatement à la connexion de cet appareil), l’assistant IA et le journal admin.
 
 - **Invité** (sans connexion) : regarder uniquement. Peut être désactivé.
 - **Opérateur** : commander (tuiles, conduite, Master, Blackout).
 - **Technicien** : en plus configurer, enregistrer.
 - **Admin** : en plus DMX & entrées, ouvrir/remplacer des projets, utilisateurs et PIN.
 
-Pour l’usage courant, il existe un **PIN par rôle** (p. ex. pour la tablette à l’autel) : en admin, ☰ → **Accès & PIN …**. On peut aussi y désactiver
+Pour l’usage courant, il existe un **PIN par rôle** (p. ex. pour la tablette à l’autel) : en admin, **⚙ Réglages › Accès**. On peut aussi y désactiver
 l’accès invité. On change son propre mot de passe sous ☰ → **Changer mon mot de passe …** (dès la première connexion, s’il vous plaît).
 
-**Journal et redémarrage (admin) :** ☰ › « Journal & redémarrage » montre qui a modifié quoi et quand, ainsi que les connexions et les tentatives échouées. Si LightDeck Console tourne comme service ou dans un conteneur Docker, on peut aussi l’y redémarrer ; les navigateurs se reconnectent ensuite d’eux-mêmes.
+**Journal et redémarrage (admin) :** ⚙ Réglages › Système › « Journal » montre qui a modifié quoi et quand, ainsi que les connexions et les tentatives échouées. Si LightDeck Console tourne comme service ou dans un conteneur Docker, on peut aussi l’y redémarrer ; les navigateurs se reconnectent ensuite d’eux-mêmes.
 
-**Sans mot de passe :** ☰ › « Accès & PIN » › « Sans connexion, on peut … » : regarder uniquement (par défaut), commander, commander et configurer, ou tout. Avec « tout », personne n’a besoin de mot de passe – mais toute personne sur le Wi-Fi peut alors tout modifier ; à n’utiliser que sur un réseau protégé.
+**Sans mot de passe :** ⚙ Réglages › « Accès » › « Sans connexion, on peut … » : regarder uniquement (par défaut), commander, commander et configurer, ou tout. Avec « tout », personne n’a besoin de mot de passe – mais toute personne sur le Wi-Fi peut alors tout modifier ; à n’utiliser que sur un réseau protégé.
 
-**Avertissements :** si LightDeck redémarre (p. ex. après une mise à jour) ou si un Universe avec projecteurs perd sa sortie (adaptateur USB-DMX débranché), une remarque s’affiche en haut et le mobile vibre. ☰ › « 🔔 Avertissements en notification » les affiche aussi comme notification du système tant que l’appli est ouverte (uniquement en https).
+**Avertissements :** si LightDeck redémarre (p. ex. après une mise à jour) ou si un Universe avec projecteurs perd sa sortie (adaptateur USB-DMX débranché), une remarque s’affiche en haut et le mobile vibre. ⚙ Réglages › Cet appareil › « 🔔 Avertissements en notification » les affiche aussi comme notification du système tant que l’appli est ouverte (uniquement en https).
 
 ## Assistant IA (MCP)
 
@@ -468,7 +480,7 @@ palettes existent, ce que montre une scène (couleurs et intensité par groupe),
 en ce moment. Il suit les règles de LightDeck (groupes plutôt que projecteurs isolés, réutiliser l’existant, chants = base + changements).
 Avec le rôle **« préparer »**, elle crée aussi des éléments sur demande (voir ci-dessous).
 
-**Configuration (Admin) :** ☰ › **Accès & PIN …** › section **🤖 Assistant IA (MCP)** :
+**Configuration (Admin) :** **⚙ Réglages › Accès** › section **🤖 Assistant IA (MCP)** :
 1. Activer **Autoriser l’accès IA** (par défaut désactivé – l’interface n’existe alors pas).
 2. **🔑 Créer une clé**. La clé n’est affichée **qu’une seule fois** – copiez-la tout de suite. Ensuite, on ne peut qu’en créer une nouvelle.
 3. Copier la **commande pour Claude Code** et l’exécuter dans le terminal de l’ordinateur où tourne Claude Code :
@@ -479,7 +491,7 @@ Avec le rôle **« préparer »**, elle crée aussi des éléments sur demande (
 **Sécurité :** à utiliser uniquement sur votre propre réseau (p. ex. à la maison). Traitez la clé comme un mot de passe, ne la
 partagez pas et ne la collez pas dans des projets ou des discussions – elle n’est jamais enregistrée ni exportée avec le projet.
 **Révoquer la clé** bloque immédiatement tous les programmes connectés ; désactiver masque l’interface. Chaque accès figure dans
-☰ › « Journal & redémarrage ». Trop de clés erronées bloquent l’adresse pendant une minute. Le rôle « préparer » permet à
+⚙ Réglages › Système › « Journal ». Trop de clés erronées bloquent l’adresse pendant une minute. Le rôle « préparer » permet à
 l’IA de créer (voir ci-dessous) – jamais accès, réseau, mises à jour, ouverture de projets ni patch des projecteurs.
 
 **Le laisser préparer (rôle « préparer ») :** L’IA crée des scènes (valeurs par groupe), des chants (base + parties, exactement
@@ -488,7 +500,7 @@ palettes. Les modifications s’appliquent tout de suite – avec ces garanties 
 - Avant la **première modification** d’une session IA, LightDeck sauvegarde le projet (« 🤖 avant modification IA »).
 - Tout ce qui est créé porte un **🤖** (listes et champs de sélection). **« ✓ accepter »** dans l’éditeur de scène ou de chant le retire ;
   il disparaît aussi quand une personne modifie la scène.
-- Chaque modification de l’IA affiche un avis en haut. ☰ › Accès & PIN › **Modifications par l’IA** liste chaque modification
+- Chaque modification de l’IA affiche un avis en haut. ⚙ Réglages › Accès › **Modifications par l’IA** liste chaque modification
   (la plus récente d’abord) avec **↺ annuler** ; **⟲ Annuler la session** recharge le projet depuis la sauvegarde (après confirmation –
   les modifications faites ensuite par des personnes sont aussi perdues). Annuler ne supprime jamais ce qu’une personne a accepté ou modifié.
 - **L’existant reste protégé :** l’IA ne modifie, renomme, déplace ou supprime que ce qu’une IA a créé (🤖). Pour tes scènes et
@@ -587,7 +599,7 @@ Elle reste accessible sur `http://<IP-du-Pi>:9999/` (☰ → Interface QLC+ clas
 Pas à pas, avec carte mémoire, écran tactile et VNC : **[Guide Raspberry Pi](RASPBERRY-PI.md)**.
 Pour une démonstration sur un serveur avec Docker/Portainer : **[Guide serveur](SERVER.md)**.
 
-**Mise à jour :** ☰ › Mise à jour indique s’il existe une nouvelle version (point rouge sur le menu). Sur le Raspberry Pi et le serveur,
+**Mise à jour :** ⚙ Réglages › Système › Mise à jour indique s’il existe une nouvelle version (point rouge sur le menu). Sur le Raspberry Pi et le serveur,
 un toucher sur « Mettre à jour maintenant » suffit ; sous Windows, le nouvel installateur est proposé là.
 
 En bref : installer Raspberry Pi OS (64-bit), puis sur le Pi :
