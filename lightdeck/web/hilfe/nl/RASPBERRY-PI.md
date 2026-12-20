@@ -176,6 +176,7 @@ LightDeck toont dat linksboven („Verbinding weg … stand van …”) en verbi
 
 - **Energiebesparing van de wifi op de Pi uitzetten.** Raspberry Pi OS zet die standaard aan; de Pi antwoordt dan vertraagd en
   verbindingen vallen weg. Eenmalig op de Pi (via ssh):
+  **De LightDeck-installer doet dit automatisch** (bij een nieuwe installatie of als je de installer opnieuw uitvoert). Met de hand, indien nodig:
   ```
   printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
   sudo iw dev wlan0 set power_save off

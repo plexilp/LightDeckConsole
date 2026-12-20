@@ -176,6 +176,7 @@ LightDeck pokazuje to w lewym górnym rogu („Brak połączenia … stan sprzed
 
 - **Wyłącz oszczędzanie energii Wi-Fi na Pi.** Raspberry Pi OS włącza je domyślnie; Pi odpowiada wtedy z opóźnieniem,
   a połączenia się zrywają. Jednorazowo na Pi (przez ssh):
+  **Instalator LightDeck robi to automatycznie** (przy nowej instalacji lub ponownym uruchomieniu instalatora). Ręcznie, jeśli trzeba:
   ```
   printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
   sudo iw dev wlan0 set power_save off

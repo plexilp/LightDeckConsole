@@ -244,7 +244,7 @@ deinstallieren() {
   fi
   pkill -f 'lightdeck/kiosk-' 2>/dev/null || true
   sudo systemctl disable --now "$SVC" 2>/dev/null || true
-  sudo systemctl disable --now lightdeck-novnc.service lightdeck-update.timer 2>/dev/null || true
+  sudo systemctl disable --now lightdeck-novnc.service lightdeck-update.timer lightdeck-wifi-powersave.service 2>/dev/null || true
   sudo apt-get remove -y lightdeck-console lightdeck-console-data || true
   rm -f "$HOMEDIR/.config/autostart/lightdeck-kiosk.desktop" "$HOMEDIR/.local/share/applications/lightdeck-console.desktop"
   local desk; desk=$(xdg-user-dir DESKTOP 2>/dev/null || echo "$HOMEDIR/Desktop")
@@ -253,6 +253,7 @@ deinstallieren() {
     "$HOMEDIR/.local/share/applications"/lightdeck-befehle.desktop "$HOMEDIR/.local/share/applications"/lightdeck-update.desktop \
     "$HOMEDIR/.local/share/applications"/lightdeck-neustart.desktop
   rm -rf "$HOMEDIR/.config/lightdeck/app-browser"
+  sudo rm -f /etc/systemd/system/lightdeck-wifi-powersave.service /etc/NetworkManager/conf.d/50-lightdeck-wifi-powersave.conf
   sudo rm -f /etc/systemd/system/lightdeck-novnc.service /etc/systemd/system/lightdeck-update.service /etc/systemd/system/lightdeck-update.timer \
     /etc/polkit-1/rules.d/50-lightdeck-update.rules /etc/sudoers.d/lightdeck-update
   sudo rm -rf /opt/lightdeck /etc/lightdeck
@@ -306,6 +307,32 @@ else
   SUDO systemctl enable --now "$SVC"
   ok "Dienst eingeschaltet: startet ab jetzt mit dem Pi."
 fi
+
+# ---------------------------------------------------------------- WLAN-Stromsparmodus aus (Pi immer erreichbar)
+# Raspberry Pi OS schaltet den Stromsparmodus des WLAN ein – dann reißen Verbindungen ab oder antworten verzögert,
+# besonders in vollen Räumen. Für ein Lichtpult soll der Pi immer sofort erreichbar sein.
+if [ -d /etc/NetworkManager ]; then
+  printf '# LightDeck Console: WLAN-Stromsparmodus aus (2 = disable)\n[connection]\nwifi.powersave = 2\n' \
+    | SUDO tee /etc/NetworkManager/conf.d/50-lightdeck-wifi-powersave.conf >/dev/null
+  SUDO nmcli general reload conf >/dev/null 2>&1 || SUDO systemctl reload NetworkManager >/dev/null 2>&1 || true
+fi
+# auch ohne NetworkManager (ältere Systeme) und sofort, ohne Neustart: bei jedem Start für alle WLAN-Geräte abschalten
+SUDO tee /etc/systemd/system/lightdeck-wifi-powersave.service >/dev/null <<'WIFI'
+[Unit]
+Description=LightDeck Console: WLAN-Stromsparmodus aus
+After=network.target NetworkManager.service
+
+[Service]
+Type=oneshot
+ExecStart=/bin/sh -c 'command -v iw >/dev/null || exit 0; for d in /sys/class/net/*/wireless; do [ -e "$d" ] || continue; i=$(basename "$(dirname "$d")"); iw dev "$i" set power_save off || true; done'
+RemainAfterExit=yes
+
+[Install]
+WantedBy=multi-user.target
+WIFI
+SUDO systemctl daemon-reload
+SUDO systemctl enable --now lightdeck-wifi-powersave.service >/dev/null 2>&1 || true
+ok "WLAN-Stromsparmodus aus (Pi bleibt im WLAN immer erreichbar)."
 
 # Startbefehl für den Kiosk am Bildschirm des Pi – bei jeder Installation/jedem Update erneuert, wenn eingerichtet
 kiosk_starter() {

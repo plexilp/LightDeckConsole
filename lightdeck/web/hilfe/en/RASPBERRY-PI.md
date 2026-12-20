@@ -176,6 +176,7 @@ LightDeck shows this at the top left (“Connection lost … as of …”) and r
 
 - **Turn off Wi-Fi power saving on the Pi.** Raspberry Pi OS enables it by default; the Pi then answers late and
   connections drop. Once on the Pi (via ssh):
+  **The LightDeck installer does this automatically** (on a new install or when you run the installer again). By hand, if needed:
   ```
   printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
   sudo iw dev wlan0 set power_save off

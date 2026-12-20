@@ -173,7 +173,8 @@ Viele Menschen im Raum heißt viele Handys im 2,4-GHz-Funk – die Verbindung zu
 LightDeck zeigt das oben links an („Verbindung weg … Stand vor …“) und verbindet sich selbst neu. Besser ist, es gar nicht so weit kommen zu lassen:
 
 - **Stromsparen des WLAN am Pi ausschalten.** Raspberry Pi OS schaltet es ab Werk ein; der Pi antwortet dann verzögert und
-  Verbindungen reißen ab. Einmal am Pi (per ssh):
+  Verbindungen reißen ab.
+  **Das macht der LightDeck-Installer automatisch** (bei neuer Installation bzw. erneutem Ausführen des Installers). Von Hand, falls nötig:
   ```
   printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
   sudo iw dev wlan0 set power_save off

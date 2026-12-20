@@ -176,6 +176,7 @@ LightDeck l'indique en haut à gauche (« Connexion perdue … état d'il y a �
 
 - **Désactiver l'économie d'énergie du Wi-Fi sur le Pi.** Raspberry Pi OS l'active par défaut ; le Pi répond alors en retard et
   les connexions se coupent. Une fois sur le Pi (via ssh) :
+  **L’installateur LightDeck le fait automatiquement** (nouvelle installation ou en relançant l’installateur). À la main si nécessaire :
   ```
   printf '[connection]\nwifi.powersave = 2\n' | sudo tee /etc/NetworkManager/conf.d/lightdeck-wifi-powersave.conf
   sudo iw dev wlan0 set power_save off
