@@ -332,6 +332,9 @@ apparatenlijst opent het type van een armatuur.
 - **RGB-patroon › Mengen:** normaal, optellen, aftrekken of masker – om meerdere patronen over elkaar te leggen.
 - **Kanaalgroepen** (Instellen › Groepen, onderaan): benoemde kanalen, bijv. “alle Pan” – kies armaturen (alle of een groep) en kanaalsoort.
   Zet in de layout een **fader “Kanalen”** erop: bereik van/tot, omkeren, helemaal onderaan vrijgeven. Hij overschrijft de scènes (zoals groepskleuren).
+  **⚙ per kanaal:** „volgt de fader“ (0–100 %) of „vast“ met waarde 0–255 – de vaste waarde geldt zodra de fader boven 0 staat; helemaal
+  onderaan is alles vrijgegeven (lopende scènes gelden weer). Voorbeeld Eurolite LED Theatre COB 200 WW/CW: dimmer volgt, warmwit vast 255,
+  koudwit vast 0 – zo brandt de lamp al bij 1 %. **＋ Dimmer + wit vol** maakt zo’n kanaalgroep van de gekozen armaturen.
 - **Toetsen & regelaars:** daarnaast volgende/vorige pagina, volgende layout, tempo tikken en licht op muziek aan/uit via toets of MIDI.
 
 ### Groepen

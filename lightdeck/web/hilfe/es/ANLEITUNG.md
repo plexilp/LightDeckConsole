@@ -334,6 +334,9 @@ lista de dispositivos abre el tipo de un foco.
 - **Patrón RGB › Mezclar:** normal, sumar, restar o máscara, para superponer varios patrones.
 - **Grupos de canales** (Configurar › Grupos, abajo): canales con nombre, p. ej. «todos los Pan»; elige focos (todos o un grupo) y tipo de canal.
   En el layout, un **fader «Canales»** sobre ellos: rango desde/hasta, invertir, liberar abajo del todo. Fuerza las escenas (como los colores de grupo).
+  **⚙ por canal:** «sigue al fader» (0–100 %) o «fijo» con un valor 0–255 – el valor fijo se aplica en cuanto el fader está por encima de 0;
+  abajo del todo se libera todo (las escenas en marcha vuelven a valer). Ejemplo Eurolite LED Theatre COB 200 WW/CW: dimmer sigue, blanco cálido
+  fijo 255, blanco frío fijo 0 – así el foco ya luce al 1 %. **＋ Dimmer + blanco lleno** crea un grupo así con los focos elegidos.
 - **Teclas y reguladores:** además, página siguiente/anterior, layout siguiente, marcar tempo y luz según la música on/off con tecla o MIDI.
 
 ### Grupos

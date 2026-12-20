@@ -10,6 +10,7 @@ H="$HOME/ldctest-web-$(date +%s)"
 mkdir -p "$H/.qlcplus/fixtures"
 cp resources/fixtures/Eurolite/EuroLite-LED-Super-Strobe-ABL.qxf "$H/.qlcplus/fixtures/"
 cp resources/fixtures/Clay_Paky/Clay-Paky-Pin-Scan.qxf "$H/.qlcplus/fixtures/"   # Moving Head für EFX-Tests
+cp resources/fixtures/Eurolite/Eurolite-Led-Theatre-36x3W-CW-WW.qxf "$H/.qlcplus/fixtures/"   # Dimmer + Warm-/Kaltweiß (Kanalgruppe mit festen Werten)
 cp resources/fixtures/Generic/Generic-Generic-RGBW.qxf resources/fixtures/Stairville/Stairville-LED-PAR-36-COB-RGBW-12W.qxf "$H/.qlcplus/fixtures/"   # Gerät ersetzen
 mkdir -p "$H/.qlcplus/rgbscripts" && cp resources/rgbscripts/*.js "$H/.qlcplus/rgbscripts/"   # lokal fehlen die System-Skripte
 LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &

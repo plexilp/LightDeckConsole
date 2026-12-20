@@ -654,5 +654,16 @@
  "{n} weitere Projekte angepasst.": "{n} andere projecten aangepast.",
  "„{name}“ gibt es schon.": "“{name}” bestaat al.",
  "✎ Gerätetyp umbenennen": "✎ Armatuurtype hernoemen",
- "✓ Umbenennen": "✓ Hernoemen"
+ "✓ Umbenennen": "✓ Hernoemen",
+ "\"value\" 0–255 für feste Kanäle angeben": "Geef \"value\" 0–255 voor vaste kanalen",
+ "Diese Lampen haben keine Dimmer- oder Weiß-Kanäle.": "Deze lampen hebben geen dimmer- of witkanalen.",
+ "Dimmer + Weiß": "Dimmer + wit",
+ "Dimmer folgen dem Fader, Weiß/Warmweiß fest 255, Kaltweiß fest 0 – für Lampen, die nur mit Dimmer dunkel bleiben": "Dimmers volgen de fader, wit/warmwit vast 255, koudwit vast 0 – voor lampen die met alleen de dimmer donker blijven",
+ "Fester Wert (0–255)": "Vaste waarde (0–255)",
+ "Je Kanal: „folgt dem Fader“ (0–100 %) oder „fest“ – der feste Wert gilt, sobald der Fader über 0 steht. Ganz unten wird alles freigegeben. Beispiel Eurolite LED Theatre COB 200 WW/CW: Dimmer folgt, Warmweiß fest 255, Kaltweiß fest 0.": "Per kanaal: „volgt de fader“ (0–100 %) of „vast“ – de vaste waarde geldt zodra de fader boven 0 staat. Helemaal onderaan wordt alles vrijgegeven. Voorbeeld Eurolite LED Theatre COB 200 WW/CW: dimmer volgt, warmwit vast 255, koudwit vast 0.",
+ "Kanäle: folgen dem Fader oder fester Wert": "Kanalen: volgen de fader of vaste waarde",
+ "Verhalten des Kanals": "Gedrag van het kanaal",
+ "fest": "vast",
+ "folgt dem Fader": "volgt de fader",
+ "＋ Dimmer + Weiß voll": "＋ Dimmer + wit vol"
 }

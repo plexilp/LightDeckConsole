@@ -654,5 +654,16 @@
  "{n} weitere Projekte angepasst.": "{n} autres projets adaptés.",
  "„{name}“ gibt es schon.": "« {name} » existe déjà.",
  "✎ Gerätetyp umbenennen": "✎ Renommer le type d’appareil",
- "✓ Umbenennen": "✓ Renommer"
+ "✓ Umbenennen": "✓ Renommer",
+ "\"value\" 0–255 für feste Kanäle angeben": "Indiquer \"value\" 0–255 pour les canaux fixes",
+ "Diese Lampen haben keine Dimmer- oder Weiß-Kanäle.": "Ces projecteurs n’ont pas de canaux gradateur ou blanc.",
+ "Dimmer + Weiß": "Gradateur + blanc",
+ "Dimmer folgen dem Fader, Weiß/Warmweiß fest 255, Kaltweiß fest 0 – für Lampen, die nur mit Dimmer dunkel bleiben": "Les gradateurs suivent le fader, blanc/blanc chaud fixe 255, blanc froid fixe 0 – pour les projecteurs qui restent sombres avec le seul gradateur",
+ "Fester Wert (0–255)": "Valeur fixe (0–255)",
+ "Je Kanal: „folgt dem Fader“ (0–100 %) oder „fest“ – der feste Wert gilt, sobald der Fader über 0 steht. Ganz unten wird alles freigegeben. Beispiel Eurolite LED Theatre COB 200 WW/CW: Dimmer folgt, Warmweiß fest 255, Kaltweiß fest 0.": "Par canal : « suit le fader » (0–100 %) ou « fixe » – la valeur fixe s’applique dès que le fader est au-dessus de 0. Tout en bas, tout est relâché. Exemple Eurolite LED Theatre COB 200 WW/CW : gradateur suit, blanc chaud fixe 255, blanc froid fixe 0.",
+ "Kanäle: folgen dem Fader oder fester Wert": "Canaux : suivent le fader ou valeur fixe",
+ "Verhalten des Kanals": "Comportement du canal",
+ "fest": "fixe",
+ "folgt dem Fader": "suit le fader",
+ "＋ Dimmer + Weiß voll": "＋ Gradateur + blanc plein"
 }

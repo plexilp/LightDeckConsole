@@ -906,7 +906,7 @@ await step('Kanalgruppen: anlegen, ändern, prüfen, Ereignis, löschen (im Proj
   assert.deepStrictEqual([g.name, g.channels.length], ['Test-Kanäle', 2]);
   assert.ok(await a.until((e) => e.event === 'chgroup.list' && e.data.some((x) => x.id === g.id)), 'Ereignis chgroup.list');
   const u = (await a.call('chgroup.update', { id: g.id, name: 'Umbenannt', channels: [{ fixture: fx[0], channel: 0 }] })).result;
-  assert.deepStrictEqual([u.name, u.channels], ['Umbenannt', [{ fixture: fx[0], channel: 0 }]]);
+  assert.deepStrictEqual([u.name, u.channels], ['Umbenannt', [{ fixture: fx[0], channel: 0, mode: 'follow' }]]);
   assert.strictEqual((await a.call('chgroup.create', { name: 'x', channels: [{ fixture: fx[0], channel: 5 }] })).error.code, 'invalid', 'Kanal gibt es nicht');
   assert.strictEqual((await a.call('chgroup.create', { name: 'x', channels: [] })).error.code, 'invalid');
   assert.strictEqual((await a.call('chgroup.update', { id: 9999, name: 'y' })).error.code, 'notfound');
@@ -916,6 +916,33 @@ await step('Kanalgruppen: anlegen, ändern, prüfen, Ereignis, löschen (im Proj
   assert.ok((await a.call('chgroup.list')).result.some((x) => x.id === g.id));
   assert.deepStrictEqual((await a.call('chgroup.delete', { id: g.id })).result, { deleted: true });
   assert.ok(!(await a.call('chgroup.list')).result.some((x) => x.id === g.id));
+  for (const id of fx) await a.call('fixture.remove', { id });
+});
+
+await step('Kanalgruppen mit festen Begleitwerten: folgt dem Fader / fest (Warmweiß 255 zum Dimmer), mehrere Lampen, im Projekt, löschen', async () => {
+  const fx = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'CGM', universe: 1, address: 130, channels: 3, quantity: 2 })).result.fixtures.map((f) => f.id);
+  // je Lampe: Kanal 0 = „Dimmer“ folgt, Kanal 1 = „Warmweiß“ fest 255, Kanal 2 = „Kaltweiß“ fest 0
+  const chans = fx.flatMap((id) => [{ fixture: id, channel: 0, mode: 'follow' }, { fixture: id, channel: 1, mode: 'fixed', value: 255 }, { fixture: id, channel: 2, mode: 'fixed', value: 0 }]);
+  const g = (await a.call('chgroup.create', { name: 'Dimmer + Weiß', channels: chans })).result;
+  assert.deepStrictEqual(g.channels, chans, 'Modi und Werte zurück');
+  assert.deepStrictEqual((await a.call('chgroup.list')).result.find((x) => x.id === g.id).channels, chans);
+  // im Projekt: QLC+ ChannelsGroup + LightDeck-Abschnitt (nur die festen Kanäle)
+  const modes = (await a.call('project.extra.get', { key: 'chgroupModes' })).result.value;
+  assert.deepStrictEqual(modes[String(g.id)], { [`${fx[0]}:1`]: 255, [`${fx[0]}:2`]: 0, [`${fx[1]}:1`]: 255, [`${fx[1]}:2`]: 0 });
+  assert.match((await a.call('project.export')).result.xml, /chgroupModes/);
+  // Umbenennen ohne Kanäle lässt die Modi stehen; Kanäle ohne mode = folgt dem Fader
+  assert.strictEqual((await a.call('chgroup.update', { id: g.id, name: 'DW' })).result.channels[1].mode, 'fixed');
+  const u = (await a.call('chgroup.update', { id: g.id, channels: [{ fixture: fx[0], channel: 0 }, { fixture: fx[0], channel: 1, mode: 'fixed', value: 128 }] })).result;
+  assert.deepStrictEqual(u.channels, [{ fixture: fx[0], channel: 0, mode: 'follow' }, { fixture: fx[0], channel: 1, mode: 'fixed', value: 128 }]);
+  // ungültig
+  for (const bad of [{ mode: 'fixed' }, { mode: 'fixed', value: 256 }, { mode: 'fixed', value: -1 }, { mode: 'irgendwas' }])
+    assert.strictEqual((await a.call('chgroup.update', { id: g.id, channels: [{ fixture: fx[0], channel: 1, ...bad }] })).error.code, 'invalid', JSON.stringify(bad));
+  // alles „folgt“ → Eintrag weg; Löschen räumt auf
+  await a.call('chgroup.update', { id: g.id, channels: [{ fixture: fx[0], channel: 0 }] });
+  assert.ok(!((await a.call('project.extra.get', { key: 'chgroupModes' })).result.value || {})[String(g.id)]);
+  await a.call('chgroup.update', { id: g.id, channels: chans });
+  await a.call('chgroup.delete', { id: g.id });
+  assert.ok(!((await a.call('project.extra.get', { key: 'chgroupModes' })).result.value || {})[String(g.id)], 'Modi mit der Gruppe gelöscht');
   for (const id of fx) await a.call('fixture.remove', { id });
 });
 

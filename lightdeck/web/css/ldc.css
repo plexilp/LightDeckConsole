@@ -1654,6 +1654,22 @@ dialog.capscenes .two select, dialog.capscenes .two input { width: 100%; min-wid
 #fdCgWrap > span.muted { display: block; margin: -4px 0 10px; }
 /* Kanalgruppen am Handy: Beschreibung bricht um, ✎/✕ bleiben in der Zeile */
 .cglist li > small { flex: 1 1 0; min-width: 0; }
+/* Kanalgruppe: Kanäle „folgt dem Fader“ / „fest: Wert“ (chgroups.js) */
+.cglist li > small { flex: 1 1 140px; }
+.cglist .cgbtns { display: flex; gap: 6px; margin-left: auto; flex: 0 0 auto; }
+.cglist .cgbtns > button { min-width: 40px; min-height: 40px; }
+.cglist .cgbtns > button.on { border-color: var(--accent); }
+.cgedit { flex: 1 1 100%; min-width: 0; padding: 4px 0 2px 10px; border-left: 2px solid var(--line); }
+.cgedit > p { margin: 2px 0 6px; }
+.cgrow { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; padding: 4px 0; }
+.cgrow .cgch { flex: 1 1 180px; min-width: 0; overflow-wrap: anywhere; }
+.cgrow .cgctl { display: flex; align-items: center; gap: 8px; flex: 1 1 260px; min-width: 0; }
+.cgrow select, .cgrow input { min-height: 40px; }
+.cgrow select { flex: 0 0 auto; max-width: 100%; }
+.cgrow input[data-cgval] { width: 4.5em; flex: 0 0 auto; }
+.cgrow input[data-cgrange] { flex: 1 1 80px; min-width: 60px; }
+.cgrow [hidden] { display: none; }
+.cgnew > button { min-height: 40px; }
 /* Menü: zwei Einträge nebeneinander (z. B. Speichern ↶ ↷, Zugang | Passwort) */
 .menu .mrow { display: flex; gap: 4px; }
 .menu .mrow > button { flex: 1 1 0; min-width: 0; }

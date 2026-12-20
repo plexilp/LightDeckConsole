@@ -654,5 +654,16 @@
  "{n} weitere Projekte angepasst.": "{n} proyectos más adaptados.",
  "„{name}“ gibt es schon.": "«{name}» ya existe.",
  "✎ Gerätetyp umbenennen": "✎ Renombrar tipo de foco",
- "✓ Umbenennen": "✓ Renombrar"
+ "✓ Umbenennen": "✓ Renombrar",
+ "\"value\" 0–255 für feste Kanäle angeben": "Indica \"value\" 0–255 para canales fijos",
+ "Diese Lampen haben keine Dimmer- oder Weiß-Kanäle.": "Estos focos no tienen canales de dimmer ni de blanco.",
+ "Dimmer + Weiß": "Dimmer + blanco",
+ "Dimmer folgen dem Fader, Weiß/Warmweiß fest 255, Kaltweiß fest 0 – für Lampen, die nur mit Dimmer dunkel bleiben": "Los dimmers siguen al fader, blanco/blanco cálido fijo 255, blanco frío fijo 0 – para focos que se quedan oscuros solo con el dimmer",
+ "Fester Wert (0–255)": "Valor fijo (0–255)",
+ "Je Kanal: „folgt dem Fader“ (0–100 %) oder „fest“ – der feste Wert gilt, sobald der Fader über 0 steht. Ganz unten wird alles freigegeben. Beispiel Eurolite LED Theatre COB 200 WW/CW: Dimmer folgt, Warmweiß fest 255, Kaltweiß fest 0.": "Por canal: «sigue al fader» (0–100 %) o «fijo» – el valor fijo se aplica en cuanto el fader está por encima de 0. Abajo del todo se libera todo. Ejemplo Eurolite LED Theatre COB 200 WW/CW: dimmer sigue, blanco cálido fijo 255, blanco frío fijo 0.",
+ "Kanäle: folgen dem Fader oder fester Wert": "Canales: siguen al fader o valor fijo",
+ "Verhalten des Kanals": "Comportamiento del canal",
+ "fest": "fijo",
+ "folgt dem Fader": "sigue al fader",
+ "＋ Dimmer + Weiß voll": "＋ Dimmer + blanco lleno"
 }

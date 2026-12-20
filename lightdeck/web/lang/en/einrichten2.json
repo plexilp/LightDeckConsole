@@ -654,5 +654,16 @@
  "{n} weitere Projekte angepasst.": "{n} other projects updated.",
  "„{name}“ gibt es schon.": "“{name}” already exists.",
  "✎ Gerätetyp umbenennen": "✎ Rename fixture type",
- "✓ Umbenennen": "✓ Rename"
+ "✓ Umbenennen": "✓ Rename",
+ "\"value\" 0–255 für feste Kanäle angeben": "Give \"value\" 0–255 for fixed channels",
+ "Diese Lampen haben keine Dimmer- oder Weiß-Kanäle.": "These lamps have no dimmer or white channels.",
+ "Dimmer + Weiß": "Dimmer + white",
+ "Dimmer folgen dem Fader, Weiß/Warmweiß fest 255, Kaltweiß fest 0 – für Lampen, die nur mit Dimmer dunkel bleiben": "Dimmers follow the fader, white/warm white fixed 255, cold white fixed 0 – for lamps that stay dark with the dimmer alone",
+ "Fester Wert (0–255)": "Fixed value (0–255)",
+ "Je Kanal: „folgt dem Fader“ (0–100 %) oder „fest“ – der feste Wert gilt, sobald der Fader über 0 steht. Ganz unten wird alles freigegeben. Beispiel Eurolite LED Theatre COB 200 WW/CW: Dimmer folgt, Warmweiß fest 255, Kaltweiß fest 0.": "Per channel: “follows the fader” (0–100 %) or “fixed” – the fixed value applies as soon as the fader is above 0. At the bottom everything is released. Example Eurolite LED Theatre COB 200 WW/CW: dimmer follows, warm white fixed 255, cold white fixed 0.",
+ "Kanäle: folgen dem Fader oder fester Wert": "Channels: follow the fader or fixed value",
+ "Verhalten des Kanals": "Behaviour of the channel",
+ "fest": "fixed",
+ "folgt dem Fader": "follows the fader",
+ "＋ Dimmer + Weiß voll": "＋ Dimmer + white full"
 }

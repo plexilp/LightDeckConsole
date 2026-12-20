@@ -5580,6 +5580,90 @@ await step('Kanalgruppe anlegen (Einrichten › Gruppen) und Fader „Kanäle“
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Kanalgruppe mit festen Begleitwerten: Vorlage „Dimmer + Weiß voll“, Kanal auf „fest“ stellen, Fader „Kanäle“ (1 % → Weiß voll), ganz unten Szene zurück', async () => {
+  const ids = await page.evaluate(async () => {
+    const a = window.ldc.api;
+    const lib = (await a.call('library.search', { q: 'theatre 36x3w' })).items.find((i) => /36x3W CW\/WW/.test(i.model));
+    const fx = [];
+    for (const [n, adr] of [['COB-A', 500], ['COB-B', 505]]) fx.push((await a.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: 'Standard', name: n, universe: 1, address: adr, force: true })).fixtures[0].id);
+    const g = await a.call('group.create', { name: 'COB-Test', fixtures: fx });
+    // Szene: Dimmer 77, Warmweiß 33 – nach dem Freigeben wieder da
+    const sc = await a.call('scene.create', { name: 'COB-Grund', values: fx.flatMap((f) => [{ fixture: f, channel: 2, value: 77 }, { fixture: f, channel: 1, value: 33 }]) });
+    return { fx, grp: g.id, sc: sc.id };
+  });
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('groups');
+  await page.waitForFunction(() => window.ldc.st.show.fixtures.some((f) => f.name === 'COB-B'), { timeout: T(10000) });
+  const sgid = String(ids.grp);   // Lampengruppe aus QLC+ (eben angelegt – muss sofort wählbar sein)
+  await page.waitForFunction((v) => [...document.querySelectorAll('#chGroups [data-cgsrc] option')].some((o) => o.value === v), { timeout: T(5000) }, sgid);
+  await page.select('#chGroups [data-cgsrc]', sgid);
+  await page.$eval('#chGroups [data-cgname]', (i) => { i.value = 'COB Dimmer + Weiß'; });
+  await clickNow('#chGroups [data-cgpreset]');
+  await page.waitForFunction(() => window.ldc.api.call('chgroup.list').then((l) => l.some((g) => g.name === 'COB Dimmer + Weiß')), { timeout: T(5000), polling: 300 });
+  let cg = await page.evaluate(() => window.ldc.api.call('chgroup.list').then((l) => l.find((g) => g.name === 'COB Dimmer + Weiß')));
+  const mode = (g, f, ch) => { const c = g.channels.find((x) => x.fixture === f && x.channel === ch); return c ? (c.mode === 'fixed' ? c.value : 'follow') : undefined; };
+  for (const f of ids.fx) assert.deepStrictEqual([mode(cg, f, 2), mode(cg, f, 1), mode(cg, f, 0)], ['follow', 255, 0], 'Vorlage: Dimmer folgt, Warmweiß 255, Kaltweiß 0');
+  // Editor ist aufgeklappt: Kaltweiß der ersten Lampe auf „fest 40“
+  const row = `#chGroups [data-cgedit-of="${cg.id}"] .cgrow[data-k="${ids.fx[0]}:0"]`;
+  await page.waitForSelector(row + ' [data-cgval]', { timeout: T(5000) });
+  assert.strictEqual(await page.$eval(row + ' [data-cgmode]', (s) => s.value), 'fixed');
+  await page.$eval(row + ' [data-cgval]', (i) => { i.value = '40'; i.dispatchEvent(new Event('input', { bubbles: true })); i.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction((gid, f) => window.ldc.api.call('chgroup.list').then((l) => l.find((g) => g.id === gid)?.channels.find((c) => c.fixture === f && c.channel === 0)?.value === 40), { timeout: T(5000), polling: 300 }, cg.id, ids.fx[0]);
+  cg = await page.evaluate((gid) => window.ldc.api.call('chgroup.list').then((l) => l.find((g) => g.id === gid)), cg.id);
+  // Layout mit Fader „Kanäle“ auf die Gruppe, Szene läuft
+  await page.evaluate(async (gid, sc) => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    const l = { id: 'lyCw', name: 'COB-Fader', pages: [{ id: 'pgCw', name: 'S', items: [{ id: 'cwF', type: 'fader', kind: 'channels', chgroup: gid, min: 0, max: 255, invert: false, release0: true, fn: '', fixtures: [], groups: [], label: '', color: '', size: 't' }] }] };
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: [...(r.value || []), l] });
+    await window.ldc.api.call('function.start', { id: sc });
+  }, cg.id, ids.sc);
+  await page.click('#areas button[data-area="play"]');
+  await page.waitForFunction((gid) => window.ldc.st.layouts.some((l) => l.id === 'lyCw') && window.ldc.st.chgroups?.some((g) => g.id === gid && g.channels.some((c) => c.value === 40)), { timeout: T(10000) }, cg.id);
+  await page.select('#layoutSel', 'lyCw');
+  await page.waitForSelector('.pad.lfader[data-item="cwF"]:not(.missing)', { timeout: T(5000) });
+  const addr = await page.evaluate((l) => l.map((id) => window.ldc.st.show.fixtures.find((f) => f.qlcId === id).address), ids.fx);
+  // je Lampe [Kaltweiß, Warmweiß, Dimmer]
+  const vals = () => page.evaluate((as) => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => as.map((a) => [r.values[a - 1], r.values[a], r.values[a + 1]])), addr);
+  const waitVals = async (ok, what) => {
+    const t0 = Date.now();
+    for (;;) { const v = await vals(); if (ok(v)) return v; if (Date.now() - t0 > T(6000)) assert.fail(what + ': ' + JSON.stringify(v)); await sleep(300); }
+  };
+  await waitVals((v) => v.every((x) => x[1] === 33 && x[2] === 77), 'Szene läuft');
+  const drag = async (fromK, toK) => {
+    await page.$eval('.pad.lfader[data-item="cwF"]', (e) => e.scrollIntoView({ block: 'center' })); await sleep(300);
+    const tr = await (await page.$('.pad.lfader[data-item="cwF"] .track')).boundingBox();
+    const y = (k) => tr.y + tr.height * (1 - k);
+    await page.mouse.move(tr.x + tr.width / 2, y(fromK)); await page.mouse.down();
+    await page.mouse.move(tr.x + tr.width / 2, y(toK), { steps: 6 }); await page.mouse.up();
+  };
+  // knapp über 0 (≈ 2 %): Dimmer klein, Warmweiß 255, Kaltweiß 0 bzw. 40
+  let v;
+  for (let k = 0; ; k++) {
+    await drag(0.3, 0.02);
+    v = await waitVals((x) => x.every((c) => c[1] === 255), 'Weiß voll bei kleinem Fader').catch((e) => (k ? Promise.reject(e) : null));
+    if (v) break;
+  }
+  assert.deepStrictEqual(v.map((x) => [x[0], x[1]]), [[40, 255], [0, 255]], 'feste Werte');
+  assert.ok(v.every((x) => x[2] > 0 && x[2] < 30), 'Dimmer folgt dem Fader (klein): ' + JSON.stringify(v));
+  // ganz oben: Dimmer 255
+  await drag(0.1, 1.1);
+  await waitVals((x) => x.every((c) => c[2] === 255 && c[1] === 255), 'Fader oben');
+  // ganz unten: freigegeben, Szene wieder da
+  await drag(0.9, -0.2);
+  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('cf-cwF')), { timeout: T(5000), polling: 300 });
+  await waitVals((x) => x.every((c) => c[0] === 0 && c[1] === 33 && c[2] === 77), 'freigegeben → Szene');
+  await page.evaluate(async (gid, i) => {
+    const a = window.ldc.api;
+    const r = await a.call('project.extra.get', { key: 'layouts' });
+    await a.call('project.extra.set', { key: 'layouts', value: r.value.filter((l) => l.id !== 'lyCw') });
+    await a.call('function.stop', { id: i.sc }); await a.call('function.delete', { id: i.sc });
+    await a.call('chgroup.delete', { id: gid });
+    await a.call('group.delete', { id: i.grp });
+    for (const f of i.fx) await a.call('fixture.remove', { id: f });
+  }, cg.id, ids);
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Kanal-Programme (Fähigkeiten aus der Gerätedatei): Auswahl im Szenen-Editor setzt den Bereich, Regler führt die Auswahl mit, Live zeigt das Programm', async () => {
   const ids = await page.evaluate(async () => {
     const a = window.ldc.api;

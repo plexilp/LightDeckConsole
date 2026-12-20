@@ -617,7 +617,7 @@ export function mountSetup(ctx) {
     try {
       const [g, fx] = await Promise.all([api.call('group.list'), api.call('fixture.list')]);
       groups = g; fixtures = fx;
-      chgroups.load();
+      chgroups.load(groups);
       if (wantGroup !== null) { group = groups.find((x) => x.id === wantGroup) || group; wantGroup = null; }
       if (group) group = groups.find((x) => x.id === group.id) || null;
       $('#grList').innerHTML = groups.map((x) => `<li><button data-gid="${x.id}" class="${group?.id === x.id ? 'on' : ''}">${esc(x.name)} <small class="muted">${x.fixtures.length}</small></button></li>`).join('')

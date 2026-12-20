@@ -334,6 +334,9 @@ Geräteliste öffnet den Typ einer Lampe.
 - **RGB-Muster › Mischen:** normal, addieren, abziehen oder Maske – zum Übereinanderlegen mehrerer Muster.
 - **Kanalgruppen** (Einrichten › Gruppen, unten): benannte Kanäle, z. B. „alle Pan“ – Lampen (alle oder eine Gruppe) und Kanalart wählen.
   Im Layout ein **Fader „Kanäle“** darauf: Bereich von/bis, umkehren, ganz unten freigeben. Er übersteuert die Szenen (wie Gruppen-Farben).
+  **⚙ je Kanal:** „folgt dem Fader“ (0–100 %) oder „fest“ mit Wert 0–255 – der feste Wert gilt, sobald der Fader über 0 steht; ganz unten
+  ist alles freigegeben (laufende Szenen gelten wieder). Beispiel Eurolite LED Theatre COB 200 WW/CW: Dimmer folgt, Warmweiß fest 255,
+  Kaltweiß fest 0 – so leuchtet die Lampe schon bei 1 %. **＋ Dimmer + Weiß voll** legt so eine Kanalgruppe aus den gewählten Lampen an.
 - **Tasten & Regler:** außerdem nächste/vorige Seite, nächstes Layout, Tempo tippen und Licht nach Musik an/aus per Taste oder MIDI.
 
 ### Gruppen
