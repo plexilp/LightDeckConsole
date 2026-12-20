@@ -381,11 +381,13 @@ await step('Bereich „Ablauf“: Chaser wählen, Start und Weiter schalten in d
 });
 
 await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', async () => {
+  try {
   await page.click('#areas button[data-area="live"]');
   await page.waitForFunction(() => document.querySelectorAll('#lampList .lamp').length === 15, { timeout: T(5000) });
   assert.ok(await page.$eval('#diag', (e) => e.children.length > 0));
   await page.waitForFunction(() => document.querySelector('#runningList button[data-stop]'), { timeout: T(3000) });
-  assert.ok(await page.$eval('#lampList', (e) => [...e.querySelectorAll('small')].some((s) => / %$/.test(s.textContent))), 'leuchtende Lampe in der Liste');
+  // leuchtende Lampe in der Liste (der Farbwechsel blendet über – kurz kann alles dunkel sein)
+  await page.waitForFunction(() => [...document.querySelectorAll('#lampList small')].some((s) => / %$/.test(s.textContent)), { timeout: T(5000), polling: 200 });
   // den Chaser stoppen (seine gerade laufende Schritt-Szene steht ebenfalls in der Liste)
   const chId = await page.evaluate(() => window.ldc.st.fnList.find((f) => f.type === 'Chaser').id);
   await page.waitForSelector(`#runningList button[data-stop="${chId}"]`, { timeout: T(3000) });
@@ -407,6 +409,12 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
   await page.waitForFunction(() => document.querySelectorAll('#lampList .dmxfx').length === 15 && document.querySelectorAll('#lampList .ch').length > 15, { timeout: T(3000) });
   await page.click('#lampMode button[data-mode="color"]');
   await page.waitForFunction(() => document.querySelectorAll('#lampList .lamp').length === 15, { timeout: T(3000) });
+  } finally {
+    /* bei einem Fehler nicht den laufenden Farbwechsel, Blackout oder die Übersteuerung in die nächsten Schritte mitnehmen */
+    await page.evaluate(async () => { const api = window.ldc.api, ch = window.ldc.st.fnList.find((f) => f.type === 'Chaser');
+      if (ch) await api.call('function.stop', { id: ch.id }).catch(() => {});
+      await api.call('engine.blackout.set', { on: false }).catch(() => {}); await api.call('engine.override.clear', { key: 'dmxtest' }).catch(() => {}); }).catch(() => {});
+  }
   await page.click('#areas button[data-area="play"]');
 });
 
