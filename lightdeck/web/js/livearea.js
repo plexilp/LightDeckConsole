@@ -4,6 +4,7 @@ import { evaluate, ROLE_LABELS } from '../sim/fixtures.js';
 import { activeFaders, lampSources } from './lampsources.js';
 import { t, tn } from './i18n.js';
 import { capIndex } from './caps.js';
+import { infoTip } from './pagekit.js';
 
 /** Funktionsarten von QLC+ in Alltagssprache */
 export const TYPE_NAMES = { Scene: t('Szene'), Chaser: t('Lauflicht (Chaser)'), Sequence: t('Sequenz'), EFX: t('Bewegungseffekt (EFX)'), Collection: t('Kollektion'),
@@ -56,6 +57,13 @@ export function diagnose({ fixtures, running, blackout, gm, store, io = null, ov
 export function mountLive(ctx) {
   const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
   let timer = null, engTimer = null;
+  { /* ⓘ-Hinweise an den Überschriften (Redesign R5) */
+    const tip = (h, text, topic) => { if (h && !h.querySelector('.itip')) h.insertAdjacentHTML('beforeend', ' ' + infoTip(text, topic)); };
+    const hs = [...document.querySelectorAll('#areaLive .liveside > section > h3')];
+    tip(hs.find((h) => h.closest('section').querySelector('#diag')), t('Das Pult prüft laufend, warum etwas dunkel bleiben könnte: Blackout, Master auf 0, kein Ausgang, Adresskonflikte …'), 'Live');
+    tip(hs.find((h) => h.closest('section').querySelector('#runningList')), t('Alle Szenen, Abläufe und Effekte, die gerade laufen – einzeln stoppen mit „Stopp“.'), 'Live');
+    tip(document.querySelector('#areaLive .lamps > h3'), t('So viel bekommt jede Lampe gerade von QLC+ – Farbe und Helligkeit oder alle Kanäle. Lampe antippen zeigt, woher die Werte kommen.'), 'Live');
+  }
   // das Mischpult der QLC+-Oberfläche meldet sich nicht von selbst – solange Live offen ist, den Stand nachfragen
   async function pollEngine() {
     try { const e = await api.call('engine.get'); st.overrides = new Set(e.overrides || []); st.levels = e.levels || {}; } catch { /* Verbindung */ }
@@ -168,7 +176,7 @@ export function mountLive(ctx) {
     const src = lampSources(st, faders);
     const runHtml = running.length
       ? running.map((f) => `<li><span>${esc(f.name)} <small class="muted">${esc(TYPE_NAMES[f.type] || f.type)}</small></span><button data-stop="${f.id}">${t('Stopp')}</button></li>`).join('')
-      : `<li class="muted"><span>${t('nichts')}</span></li>`;
+      : `<li class="muted"><span>${t('nichts')} – ${t('eine Szene im Bedienen antippen oder im Ablauf „Weiter“.')}</span></li>`;
     // nur bei Änderung neu zeichnen, sonst werden die Stopp-Knöpfe ständig ersetzt und Antippen geht ins Leere
     if (runHtml !== lastRun) { $('#runningList').innerHTML = runHtml; lastRun = runHtml; }
     renderTrouble(running, faders);

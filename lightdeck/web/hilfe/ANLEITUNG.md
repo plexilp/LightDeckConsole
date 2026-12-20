@@ -180,6 +180,29 @@ Wer auch den Ton macht, braucht je Lied und je Schritt etwas zum Nachlesen – u
 - **Suchen und springen (Strg+K** oder 🧰 › 🔍 Suchen): Szenen, Lieder, Abläufe, Shows, Gruppen, Geräte, Einstellungs-Reiter und
   Hilfe-Themen finden; ↑ ↓ wählen, Enter springt hin, Esc schließt.
 
+### Aufbau jeder Seite: Das Wichtigste, Mehr, ⋯
+
+Alle Seiten in Einrichten (und Raum, Live, Ablauf) sind gleich aufgebaut – nichts ist weggefallen, Seltenes liegt nur nicht mehr im Weg:
+
+- **Das Wichtigste** steht oben: ein gefüllter **Hauptknopf** (z. B. „＋ Neue Szene“, „▶ Anspielen“), daneben höchstens ein, zwei
+  weitere Knöpfe (z. B. „✨ Generator …“, „🎙 Per Sprache / Text“).
+- **ⓘ** neben dem Hauptknopf und an Feldern, die nicht selbsterklärend sind: antippen zeigt eine kurze Erklärung, „? In der Hilfe lesen“
+  öffnet diese Anleitung beim passenden Abschnitt.
+- **⋯** steht immer **rechts oben** – im Kopf der Seite und im Kopf des Editors: Duplizieren, Umbenennen, Exportieren, Löschen und
+  andere seltene Aktionen. Beispiele: Szenen › ⋯ „Jetzigen Stand übernehmen“, „Vergleichen …“; Abläufe › ⋯ „Im Ablauf bedienen“,
+  „Im Planer öffnen“; Geräte › ⋯ „Patchliste (CSV)“, „Drucken / PDF“; Gerätetypen › ⋯ „Lampentyp hochladen“, „Eigene exportieren“;
+  Planer › ⋯ „Als Vorlage“, „Als Text“, „Plan vergessen“; Raum › ⋯ „Als Start-Blickwinkel“; Alle Funktionen: ⋯ je Zeile
+  („Wo benutzt?“, Duplizieren, Löschen).
+- **Mehr …** (aufklappbar, merkt sich je Gerät, ob offen) für Fortgeschrittenes: z. B. Ein-/Ausblenden und Notiz einer Szene,
+  Wiederholen/Richtung eines Ablaufs, Mischen/Wirkt auf/Dimmer eines RGB-Musters, Raster und Einrasten einer Show, „aus einem Ablauf
+  füllen“ und ChurchTools im Planer, Regeln der Präsentation, Tonausgang bei Audio & Video.
+- **Leere Seiten erklären sich:** solange es noch nichts gibt, steht dort eine Karte – was das ist, ein, zwei Knöpfe zum Anfangen
+  („＋ Erste Szene anlegen“, „✨ Vorschlagen …“, „📄 Beispiel laden“) und der Weg in die Hilfe.
+- **Vorschau heißt überall „▶ Anspielen“** (Szene, Muster, Bewegung, Ablauf, Lied-Teil).
+- **Schublade:** im Schritt eines Ablaufs öffnet **✎** neben der Auswahl die Szene, das RGB-Muster, die Bewegung oder Kollektion als
+  Schublade über dem Ablauf (Tablet/PC rechts, Handy von unten); „✓ Fertig“ führt zurück. Im Lied-Teil öffnen die Effekt-Chips
+  („Lauflicht ✎“) genauso. **↗** springt wie bisher auf die Seite des Editors.
+
 ### Geräte, DMX-Plan
 
 - **＋ Gerät hinzufügen:** aus der Bibliothek suchen, Modus, Anzahl und Adresse wählen. Nicht in der Bibliothek? „Eigenes Gerät anlegen“ mit der
@@ -415,8 +438,8 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   **Basis** = Grundstimmung des Lieds (Szene wählen, „📷 aktuelles Licht übernehmen“ oder „＋ neue Szene“). **Teile** (Intro, Strophe,
   Refrain, Bridge …) bauen auf der Basis auf: „wie Basis“ oder Änderungen – **Energie** dunkler/heller in Stufen von 10 %, **Farbe** für eine
   Gruppe oder für Lampen, die man im Raumbild antippt (🎯), **Effekte** (RGB-Muster, Bewegung, Lauflicht) und die Überblendzeit.
-  Die Kachel zeigt, was sich ändert („−50 % · Bühne blau“), ↺ setzt den Teil auf die Basis zurück, ▶ Probieren spielt ihn als **Vorschau** – es läuft immer nur eine: ein neuer Teil beendet die vorige. Die Leiste oben („Vorschau läuft: Lied › Teil – ■ Vorschau beenden“) bleibt beim Scrollen sichtbar, die Kachel ist markiert; wer Lieder oder Einrichten verlässt, beendet die Vorschau. Läuft ein Lied gerade im Gottesdienst, steht das getrennt darunter („Läuft live: …“).
-  **Anspielen oben:** im Kopf des Lieds „▶ Basis anspielen“ und „▶ Teil „Refrain“ anspielen“ (der gewählte Teil) und ■ Stopp – dieselbe eine Vorschau wie ▶ Probieren unten im Teil. Ändert man während der Vorschau die Basis (andere Szene, Kopie, Werte), wechselt das Licht sofort sauber: die alte Szene geht aus, die neue an; ein Teil wird mit der neuen Basis neu berechnet und gleich wieder gezeigt.
+  Die Kachel zeigt, was sich ändert („−50 % · Bühne blau“), ↺ setzt den Teil auf die Basis zurück, ▶ Anspielen spielt ihn als **Vorschau** – es läuft immer nur eine: ein neuer Teil beendet die vorige. Die Leiste oben („Vorschau läuft: Lied › Teil – ■ Vorschau beenden“) bleibt beim Scrollen sichtbar, die Kachel ist markiert; wer Lieder oder Einrichten verlässt, beendet die Vorschau. Läuft ein Lied gerade im Gottesdienst, steht das getrennt darunter („Läuft live: …“).
+  **Anspielen oben:** im Kopf des Lieds „▶ Basis anspielen“ und „▶ Teil „Refrain“ anspielen“ (der gewählte Teil) und ■ Stopp – dieselbe eine Vorschau wie ▶ Anspielen unten im Teil. Ändert man während der Vorschau die Basis (andere Szene, Kopie, Werte), wechselt das Licht sofort sauber: die alte Szene geht aus, die neue an; ein Teil wird mit der neuen Basis neu berechnet und gleich wieder gezeigt.
   **Szene im Lied:** unter der Basis steht ihre Karte – je Gruppe Farbe (mit Weiß/Amber/UV in der Farbauswahl) und Helligkeit, „Ausnahmen je Lampe“ aufklappbar (Farbe, Helligkeit, Kanäle). Änderungen gehen direkt in die Basis-Szene, die Teile ziehen mit. Benutzen mehrere Lieder dieselbe Basis („von 3 Liedern benutzt“), ist die Karte gesperrt und nennt die anderen Lieder: **„⧉ Kopie für dieses Lied“** legt mit einem Tipp eine Kopie „Lied – Basis“ im Ordner des Lieds an, nimmt sie als Basis und gibt die Karte frei (↶ Rückgängig nimmt wieder die alte Basis und löscht die Kopie); „Trotzdem hier ändern“ ändert die gemeinsame Szene.
   **„⤢ Im Szenen-Editor öffnen“** öffnet den großen Szenen-Editor als Schublade über dem Lied (Tablet/PC rechts, Handy von unten); „✓ Fertig“ schließt sie, man ist wieder im Lied beim selben Teil. Selten Gebrauchtes liegt unter „Mehr“ (Energie je Gruppe, Kanäle, Effekte, Notiz im Teil; Notizen & Besetzung des Lieds) – aufgeklappt bleibt es auf diesem Gerät offen. Duplizieren, Exportieren, Neu berechnen und Löschen stehen im „⋯“ neben dem Titel.
   **Energie für Gruppe …** bzw. **＋ Energie für Auswahl** macht nur diese Lampen heller/dunkler („Bühne −30 %“), **Kanäle**: Lampen im Raumbild

@@ -10,6 +10,7 @@
 import { defFilename } from './fixturedef.js';
 import { makeZip, readZip } from './zip.js';
 import { t, tn, tServer } from './i18n.js';
+import { moreMenu, mi as menuItem, infoTip } from './pagekit.js';
 
 /** Kanal-Funktionen für neue Kanäle: QLC+-Preset bzw. Gruppe */
 const NEW_ROLES = [
@@ -232,15 +233,15 @@ function addChannel(m, name, role) {
 export function mountDeviceTypes(ctx, opts = {}) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupTypes');
-  box.innerHTML = `<div class="row wrap">
+  box.innerHTML = `<div class="row wrap pghead">
       <input type="search" data-q placeholder="${t('Gerätetyp suchen, z. B. „Stairville Par“')}" aria-label="${t('Gerätetyp suchen')}" class="grow">
       <label class="chk inline"><input type="checkbox" data-own> ${t('nur eigene')}</label>
       <label class="chk inline"><input type="checkbox" data-used> ${t('nur in der Show')}</label>
-      <button type="button" data-newdef>${t('＋ Neues Gerät')}</button>
-      <span class="dtio"><button type="button" data-expall title="${t('Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)')}">${t('⬇ Eigene exportieren')}</button>
-      <button type="button" data-impdef title="${t('Eigenen Lampentyp aus QLC+ (.qxf), Avolites (.d4) oder ein ZIP hochladen – Datei hineinziehen oder auswählen')}">${t('⬆ Lampentyp hochladen')}</button></span>
+      <button type="button" data-newdef class="primary">${t('＋ Neues Gerät')}</button>
+      ${infoTip(t('Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.\n      Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.').replace(/<\/?b>/g, ''), 'Gerätetypen')}
+      ${moreMenu([menuItem('data-impdef', '⬆', t('Lampentyp hochladen'), t('Eigenen Lampentyp aus QLC+ (.qxf), Avolites (.d4) oder ein ZIP hochladen – Datei hineinziehen oder auswählen')),
+        menuItem('data-expall', '⬇', t('Eigene exportieren'), t('Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)'))], t('Weitere Aktionen für Gerätetypen'))}
       <input type="file" data-impfile accept=".qxf,.d4,.zip,application/zip,application/xml" multiple hidden></div>
-    <p class="muted small">${t('Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.\n      Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.')}</p>
     <div class="dtwrap"><ul class="dtlist" data-list aria-label="${t('Gerätetypen')}"></ul><section class="dtdetail" data-detail aria-live="polite"></section></div>`;
   let items = [], usage = new Map(), cur = null, model = null, dirty = false, lastUndo = new Set(), seq = 0;
   const openCaps = new Set();   // aufgeklappte Kanäle (Name) bei „Kanäle und Bereiche“
@@ -298,16 +299,18 @@ export function mountDeviceTypes(ctx, opts = {}) {
     det.innerHTML = `<header class="dthead"><div><small class="muted">${esc(model.manufacturer)}</small><h3>${esc(model.model)}</h3>
         <span class="muted small">${esc(model.type || '')}${model.user ? t(' · eigenes Gerät') : t(' · Standard-Gerät (nur ansehen)')}${n ? tn(n, ' · in der Show: 1 Lampe', ' · in der Show: {n} Lampen') : ''}</span></div>
         <div class="row wrap dtacts">
-          <button type="button" data-export title="${t('Als .qxf-Datei herunterladen (QLC+-Format)')}">${t('⬇ Exportieren')}</button>
-          ${admin() ? `<button type="button" data-copy>⧉ ${model.user ? t('Duplizieren (neues Gerät)') : t('Als eigenes Gerät kopieren')}</button>` : ''}
-          ${model.user && tech() ? `<button type="button" data-rename title="${t('Hersteller und Modell ändern – Lampen und gespeicherte Projekte ziehen mit')}">${t('✎ Umbenennen')}</button>` : ''}
-          ${ed && !n ? `<button type="button" data-deldef>${t('🗑 Löschen')}</button>` : ''}
-          ${ed && lastUndo.has(keyOf(cur)) ? `<button type="button" data-undo title="${t('Letzte gespeicherte Änderung zurücknehmen')}">${t('↶ Rückgängig')}</button>` : ''}
+          ${admin() && !model.user ? `<button type="button" data-copy class="primary">⧉ ${t('Als eigenes Gerät kopieren')}</button>` : ''}
+          ${infoTip(model.user ? t('Eigenes Gerät: Modi, Kanäle, Bereiche und Maße hier ändern und „✓ Speichern“. Lampen mit diesem Typ ziehen mit.') : t('Standard-Gerät aus der Bibliothek: nur ansehen. Zum Ändern „Als eigenes Gerät kopieren“.'), 'Gerätetypen')}
+          ${moreMenu([admin() && model.user ? menuItem('data-copy', '⧉', t('Duplizieren (neues Gerät)')) : '',
+            model.user && tech() ? menuItem('data-rename', '✎', t('Umbenennen'), t('Hersteller und Modell ändern – Lampen und gespeicherte Projekte ziehen mit')) : '',
+            menuItem('data-export', '⬇', t('Exportieren'), t('Als .qxf-Datei herunterladen (QLC+-Format)')),
+            ed && lastUndo.has(keyOf(cur)) ? menuItem('data-undo', '↶', t('Rückgängig'), t('Letzte gespeicherte Änderung zurücknehmen')) : '',
+            ed && !n ? menuItem('data-deldef', '🗑', t('Löschen'), '', 'danger') : ''], t('Weitere Aktionen für diesen Gerätetyp'))}
         </div></header>
       ${model.modes.map((mo, mi) => `<div class="dtmode card" data-mode="${mi}">
         <div class="row wrap"><b class="grow">${esc(mo.name)}</b><span class="muted small">${tn(mo.rows.length, '1 Kanal', '{n} Kanäle')}</span>
-          ${admin() ? `<button type="button" data-mdup="${mi}" title="${t('Modus duplizieren')}">${t('⧉ Duplizieren')}</button>` : ''}
-          ${ed ? `<button type="button" data-mren="${mi}">${t('✎ Umbenennen')}</button>${model.modes.length > 1 ? `<button type="button" data-mdel="${mi}" title="${t('Modus löschen')}">🗑</button>` : ''}` : ''}</div>
+          ${moreMenu([admin() ? menuItem(`data-mdup="${mi}"`, '⧉', t('Duplizieren'), t('Modus duplizieren')) : '', ed ? menuItem(`data-mren="${mi}"`, '✎', t('Umbenennen')) : '',
+            ed && model.modes.length > 1 ? menuItem(`data-mdel="${mi}"`, '🗑', t('Löschen'), t('Modus löschen'), 'danger') : ''], t('Weitere Aktionen für diesen Modus'))}</div>
         <table class="list dtch"><thead><tr>${ed ? '<th class="cg"></th>' : ''}<th class="cn">${t('Nr.')}</th><th>${t('Name')}</th><th>${t('Funktion')}</th><th class="ck">${t('Kopf')}</th>${ed ? '<th class="cx"></th>' : ''}</tr></thead><tbody>
         ${mo.rows.map((r, ri) => `<tr data-row="${ri}">${ed ? `<td class="dthandle" title="${t('Ziehen zum Verschieben')}" aria-label="${t('Verschieben')}">⠿</td>` : ''}<td class="num">${ri + 1}</td>
           <td>${ed ? `<input data-rname="${ri}" value="${esc(r.name)}" maxlength="60" aria-label="${t('Name Kanal {n}', { n: ri + 1 })}">` : esc(r.name)}</td>

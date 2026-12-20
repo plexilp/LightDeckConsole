@@ -180,6 +180,30 @@ Wie ook het geluid doet, heeft per lied en per stap iets nodig om na te lezen �
 - **Zoeken en springen (Ctrl+K** of 🧰 › 🔍 Zoeken): scènes, liederen, draaiboeken, shows, groepen, apparaten, instellingstabbladen en
   helponderwerpen vinden; ↑ ↓ kiezen, Enter springt erheen, Esc sluit.
 
+### Opbouw van elke pagina: het belangrijkste, Meer, ⋯
+
+Alle pagina’s in Instellen (en Ruimte, Live, Cuelijst) zijn hetzelfde opgebouwd – er is niets weggevallen, zelden gebruikte dingen
+staan alleen niet meer in de weg:
+
+- **Het belangrijkste** staat bovenaan: één gevulde **hoofdknop** (bijv. „＋ Nieuwe scène”, „▶ Afspelen”), daarnaast hooguit één of
+  twee andere knoppen (bijv. „✨ Generator …”, „🎙 Via spraak / tekst”).
+- **ⓘ** naast de hoofdknop en bij velden die niet vanzelf spreken: aantikken toont een korte uitleg, „? In de hulp lezen” opent deze
+  handleiding bij het juiste deel.
+- **⋯** staat altijd **rechtsboven** – in de kop van de pagina en in de kop van de editor: dupliceren, hernoemen, exporteren,
+  verwijderen en andere zeldzame acties. Voorbeelden: Scènes › ⋯ „Huidige stand overnemen”, „Vergelijken …”; Cuelijsten › ⋯
+  „Bedienen in de cuelijst”, „In de planner openen”; Apparaten › ⋯ „Patchlijst (CSV)”, „Afdrukken / PDF”; Apparaattypen › ⋯
+  „Lamptype uploaden”, „Eigen typen exporteren”; Planner › ⋯ „Als sjabloon”, „Als tekst”, „Plan vergeten”; Ruimte › ⋯
+  „Als startcamerahoek”; Alle functies: ⋯ per rij („Waar gebruikt?”, dupliceren, verwijderen).
+- **Meer …** (uitklapbaar, per apparaat onthouden) voor gevorderden: bijv. in-/uitfaden en notitie van een scène, herhalen/richting
+  van een cuelijst, mengen/werkt op/dimmer van een RGB-patroon, raster en vastklikken van een show, „uit een cuelijst vullen” en
+  ChurchTools in de planner, regels van de presentatie, geluidsuitgang bij Audio & video.
+- **Lege pagina’s leggen zichzelf uit:** zolang er nog niets is, staat er een kaart – wat het is, één of twee knoppen om te beginnen
+  („＋ Eerste scène aanmaken”, „✨ Voorstellen …”, „📄 Voorbeeld laden”) en de weg naar de hulp.
+- **Voorvertoning heet overal „▶ Afspelen”** (scène, patroon, beweging, cuelijst, liedonderdeel).
+- **Lade:** in een stap van een cuelijst opent **✎** naast de keuze de scène, het RGB-patroon, de beweging of collectie als lade boven
+  de cuelijst (tablet/pc rechts, telefoon van onderen); „✓ Klaar” brengt je terug. In een liedonderdeel openen de effectchips
+  („Looplicht ✎”) op dezelfde manier. **↗** springt zoals vroeger naar de pagina van de editor.
+
 ### Apparaten, DMX-plan
 
 - **＋ Apparaat toevoegen:** zoek in de bibliotheek, kies modus, aantal en adres. Niet in de bibliotheek? “Eigen apparaat aanmaken” met de
@@ -414,8 +438,8 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   **Basis** = de basisstemming van het lied (scène kiezen, „📷 huidig licht overnemen” of „＋ nieuwe scène”). **Delen** (intro, couplet,
   refrein, bridge …) bouwen op de basis voort: „zoals basis” of wijzigingen – **energie** donkerder/helderder in stappen van 10 %,
   **kleur** voor een groep of voor lampen die je in het ruimtebeeld aantikt (🎯), **effecten** (RGB-matrix, beweging, looplicht) en de overvloeitijd.
-  De tegel toont wat er verandert („−50 % · Podium blauw”), ↺ zet het deel terug op de basis, ▶ Proberen speelt het af als **voorbeeld** – er loopt er altijd maar één: een nieuw deel beëindigt het vorige. De balk bovenaan („Voorbeeld loopt: lied › deel – ■ Voorbeeld stoppen”) blijft zichtbaar bij het scrollen en de tegel is gemarkeerd; wie Liederen of Instellen verlaat, beëindigt het voorbeeld. Loopt er een lied in de dienst, dan staat dat apart eronder („Loopt live: …”).
-  **Afspelen bovenaan:** in de kop van het lied „▶ Basis afspelen” en „▶ Deel „Refrein” afspelen” (het gekozen deel) en ■ Stop – hetzelfde ene voorbeeld als ▶ Proberen in het deel. Verander je tijdens het voorbeeld de basis (andere scène, kopie, waarden), dan wisselt het licht meteen netjes: de oude scène gaat uit, de nieuwe aan; een deel wordt met de nieuwe basis opnieuw berekend en meteen weer getoond.
+  De tegel toont wat er verandert („−50 % · Podium blauw”), ↺ zet het deel terug op de basis, ▶ Afspelen speelt het af als **voorbeeld** – er loopt er altijd maar één: een nieuw deel beëindigt het vorige. De balk bovenaan („Voorbeeld loopt: lied › deel – ■ Voorbeeld stoppen”) blijft zichtbaar bij het scrollen en de tegel is gemarkeerd; wie Liederen of Instellen verlaat, beëindigt het voorbeeld. Loopt er een lied in de dienst, dan staat dat apart eronder („Loopt live: …”).
+  **Afspelen bovenaan:** in de kop van het lied „▶ Basis afspelen” en „▶ Deel „Refrein” afspelen” (het gekozen deel) en ■ Stop – hetzelfde ene voorbeeld als ▶ Afspelen in het deel. Verander je tijdens het voorbeeld de basis (andere scène, kopie, waarden), dan wisselt het licht meteen netjes: de oude scène gaat uit, de nieuwe aan; een deel wordt met de nieuwe basis opnieuw berekend en meteen weer getoond.
   **Scène in het lied:** onder de basis staat haar kaart – per groep kleur (met wit/amber/UV in de kleurkiezer) en helderheid, „Uitzonderingen per lamp” uitklapbaar (kleur, helderheid, kanalen). Wijzigingen gaan direct in de basisscène, de delen volgen. Gebruiken meerdere liederen dezelfde basis („gebruikt door 3 liederen”), dan is de kaart vergrendeld en noemt ze de andere liederen: **„⧉ Kopie voor dit lied”** maakt met één tik een kopie „Lied – Basis” in de map van het lied, neemt haar als basis en geeft de kaart vrij (↶ Ongedaan maken neemt weer de oude basis en verwijdert de kopie); „Toch hier wijzigen” verandert de gedeelde scène.
   **„⤢ In scène-editor openen”** opent de grote scène-editor als lade boven het lied (tablet/pc rechts, telefoon van onderen); „✓ Klaar” sluit haar en je bent terug in het lied bij hetzelfde deel. Minder gebruikte dingen staan onder „Meer” (energie per groep, kanalen, effecten, notitie van het deel; notities & bezetting van het lied) – opengeklapt blijft het op dit apparaat open. Dupliceren, Exporteren, Opnieuw berekenen en Verwijderen staan in de „⋯” naast de titel.
   **Energie voor groep …** of **＋ Energie voor selectie** maakt alleen deze lampen helderder/donkerder („Podium −30 %”). **Kanalen**: lampen in de

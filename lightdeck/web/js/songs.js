@@ -419,7 +419,11 @@ export function mountSongs(ctx, openEditor) {
   function partChips(p) {
     const fnOf = (id) => fns.find((f) => f.id === id);
     const list = [p.scene, ...(p.effects || [])].map(fnOf).filter(Boolean);
-    return list.length ? `<div class="jchips" data-partchips><span class="muted small">${t('Licht dieses Teils:')}</span>${list.map((f) => jumpChip({ fn: f.id, raw: true }, f.name, f.type)).join('')}</div>` : '';
+    /* Effekte (RGB-Muster, Bewegung, Kollektion) öffnen als Schublade über dem Lied (Redesign R5), die Teil-Szene springt wie bisher */
+    const chip = (f) => (['RGBMatrix', 'EFX', 'Collection'].includes(f.type) && ctx.openFnDrawer
+      ? `<button type="button" class="jchip" data-ac="fx" data-drawerfn="${f.id}" data-drawerhint="${esc(t('Effekt im Lied „{name}“', { name: cur?.title || '' }))}" title="${esc(t('{what} hier bearbeiten (Schublade)', { what: f.name }))}"><span translate="no">${esc(f.name)}</span> ✎</button>`
+      : jumpChip({ fn: f.id, raw: true }, f.name, f.type));
+    return list.length ? `<div class="jchips" data-partchips><span class="muted small">${t('Licht dieses Teils:')}</span>${list.map(chip).join('')}</div>` : '';
   }
   const partFn = (p) => p.coll ?? p.scene ?? (exists(cur?.base) ? cur.base : null);
   // ---------------------------------------------------------------- Basis: Chip, „von N Liedern benutzt“, Karte „Szene im Lied“, Kopie
@@ -488,7 +492,7 @@ export function mountSongs(ctx, openEditor) {
   let preview = null, switching = 0;
   const isPreview = (p) => !!(preview && cur && preview.kind === 'part' && preview.song === cur.id && preview.part === p.id);
   const isBasePreview = () => !!(preview && cur && preview.kind === 'base' && preview.song === cur.id);
-  const tryLabel = (p) => (isPreview(p) ? '■ ' + t('Vorschau beenden') : '▶ ' + t('Probieren'));
+  const tryLabel = (p) => (isPreview(p) ? '■ ' + t('Vorschau beenden') : '▶ ' + t('Anspielen'));
   const running = (id) => !!(st.running && st.running[id]);
   /** warten, bis eine gestoppte Funktion wirklich aus ist (QLC+ stoppt im nächsten Takt) – sonst startet ein sofortiger Neustart nicht */
   async function waitStopped(id) {

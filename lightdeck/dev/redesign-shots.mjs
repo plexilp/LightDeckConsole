@@ -16,6 +16,7 @@ const EXTRA = process.argv.includes('--extra');   // zusätzlich: Werkzeug-Menü
 const R2 = process.argv.includes('--r2');         // Stufe R2: Menü, Einstellungen (alle Reiter), Zugang, Projekte/Versionen, Speicher-Anzeige
 const R3 = process.argv.includes('--r3');         // Stufe R3: Einrichten-Start, Suche, Brotkrumen, Absprung Lied → Basis mit Rückweg, Befehlspalette
 const R4 = process.argv.includes('--r4');         // Stufe R4: Lied-Editor oben (Anspielen), Basis-Karte, geteilte Basis, Szenen-Editor als Schublade
+const R5 = process.argv.includes('--r5');         // Stufe R5: Durchgang alle Seiten (Geräte, Szenen, RGB-Muster, Abläufe, Shows, Planer, Live, Raum) + leere Zustände
 fs.mkdirSync(OUT, { recursive: true });
 const BASE = process.env.LDC || 'http://127.0.0.1:9999';
 const browser = await puppeteer.launch({ executablePath: process.env.LDC_CHROME || fileURLToPath(new URL('./chromium-reap.sh', import.meta.url)), headless: true,
@@ -89,6 +90,17 @@ try {
             await api.call('project.save', i === 1 ? { name: 'Unsere Kirche' } : { autosave: true });
           }
           await api.call('project.autosave.set', { mode: 'change' }).catch(() => api.call('project.autosave.set', { minutes: 5 }));
+        });
+      }
+      if (R5) {   // ein RGB-Muster über die erste Gruppe und eine Show mit zwei Szenen (die Beispielkirche hat keine)
+        await page.evaluate(async () => {
+          const api = window.ldc.api, fns = window.ldc.st.show.functions;
+          const groups = await api.call('group.list').catch(() => []);
+          const m = await api.call('matrix.create', { name: 'Lauflicht Wände' });
+          if (groups[0]) await api.call('matrix.update', { id: m.id, group: groups[0].id }).catch(() => {});
+          const sc = fns.filter((f) => f.type === 'scene').map((f) => f.qlcFid);
+          const sh = await api.call('show.create', { name: 'Krippenspiel' });
+          await api.call('show.set', { id: sh.id, tracks: [{ name: 'Licht', items: [{ function: sc[0], start: 0, duration: 8000 }, { function: sc[1], start: 8000, duration: 12000 }, { function: sc[2], start: 20000, duration: 6000 }] }] }).catch(() => {});
         });
       }
       await sleep(1500);
@@ -182,6 +194,25 @@ try {
       await shot('schublade');
       await page.evaluate(() => document.querySelector('.drawer [data-drawerdone]')?.click()); await sleep(800);
       await page.evaluate(() => window.ldc.api.call('function.stopAll').catch(() => {}));
+      await area('play');
+      await page.close();
+      continue;
+    }
+    if (R5) {
+      if (phase === 2) { await page.close(); continue; }
+      const top = () => page.evaluate(() => { for (const a of document.querySelectorAll('.area')) a.scrollTo(0, 0); });
+      const pickFirst = (sel) => page.evaluate((x) => document.querySelector(x)?.click(), sel);
+      const pickSel = (box, word) => page.evaluate((b, w) => { const s = document.querySelector(b + ' [data-sel]'); if (!s) return; const o = [...s.options].find((x) => x.textContent.includes(w)); if (o) { s.value = o.value; s.dispatchEvent(new Event('change', { bubbles: true })); } }, box, word);
+      await sub('patch'); await top(); await shot('geraete');
+      await sub('scenes'); await pickFirst('#setupScenes .sclist button[data-id], #setupScenes .sclist li button'); await sleep(1200); await top(); await shot('szenen');
+      await sub('matrix'); await pickFirst('#mxList button[data-id]'); await sleep(1200); await top(); await shot('rgb-muster');
+      await sub('chaser'); await pickSel('#setupChaser', 'Advent'); await sleep(1200); await top(); await shot('ablaeufe');
+      await sub('show'); await pickSel('#setupShow', 'Krippenspiel'); await sleep(1500); await top(); await shot('shows');
+      await sub('planner'); await top(); await shot('planer');
+      await sub('script'); await top(); await shot('leer-skripte');
+      await sub('sched'); await top(); await shot('leer-zeitplaene');
+      await area('live'); await sleep(800); await top(); await shot('live');
+      await area('room'); await sleep(2500); await shot('raum');
       await area('play');
       await page.close();
       continue;

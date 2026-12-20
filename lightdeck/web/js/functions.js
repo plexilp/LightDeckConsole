@@ -3,6 +3,7 @@
 // project.info/startup.set (★ Startfunktion: startet beim Laden des Projekts).
 import { t } from './i18n.js';
 import { songOfChaser, songPartOf, onSongIndex } from './songindex.js';
+import { pageHead, moreMenu, mi, emptyCard } from './pagekit.js';
 
 export const TYPE_NAMES = { Scene: t('Szene'), Chaser: t('Ablauf'), Sequence: t('Sequenz'), RGBMatrix: t('RGB-Muster'), EFX: t('Bewegung'),
   Collection: t('Kollektion'), Show: t('Show'), Audio: t('Audio'), Video: t('Video'), Script: t('Skript'), LineFader: t('Linienfader') };
@@ -16,10 +17,11 @@ export const EDITOR_OF = { Scene: 'scenes', RGBMatrix: 'matrix', EFX: 'efx', Col
 export function mountFunctions(ctx, openEditor) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupFn');
-  box.innerHTML = `<div class="row"><input data-q placeholder="${t('Suchen …')}" aria-label="${t('Funktionen durchsuchen')}">
+  box.innerHTML = `${pageHead({ primary: `<input data-q placeholder="${t('Suchen …')}" aria-label="${t('Funktionen durchsuchen')}">
       <select data-type aria-label="${t('Art')}"><option value="">${t('alle Arten')}</option>${Object.entries(TYPE_NAMES).map(([k, v]) => `<option value="${k}">${v}</option>`).join('')}</select>
-      <select data-folder aria-label="${t('Ordner')}"></select><datalist id="fnFolders"></datalist>
-      <span class="grow"></span><span class="muted small" data-info></span></div>
+      <select data-folder aria-label="${t('Ordner')}"></select><datalist id="fnFolders"></datalist>`,
+      tip: t('Alles, was im Projekt startbar ist – Szenen, Abläufe, Muster, Shows, Musik … – in einer Liste: umbenennen, in Ordner legen, anspielen, als Startfunktion setzen oder im passenden Editor öffnen.'), topic: 'Alle Funktionen',
+      info: '<span class="muted small" data-info></span>' })}
     <p class="small muted" data-startup></p>
     <table class="fxtable fnall"><thead><tr><th>${t('Art')}</th><th>${t('Name')}</th><th>${t('Ordner')}</th><th></th></tr></thead><tbody data-rows></tbody></table>`;
   const rows = box.querySelector('[data-rows]');
@@ -71,10 +73,11 @@ export function mountFunctions(ctx, openEditor) {
       <td><input class="path" value="${esc(f.path || '')}" list="fnFolders" maxlength="120" placeholder="–" aria-label="${t('Ordner')}" title="${t('Ordner, Unterordner mit /')}"></td>
       <td class="nowrap"><button data-act="play" title="${f.running ? t('stoppen') : t('anspielen')}">${f.running ? '■' : '▶'}</button>
         <button data-act="startup" class="${startup === f.id ? 'on' : ''}" title="${startup === f.id ? t('Startfunktion – nicht mehr beim Laden starten') : t('Als Startfunktion: startet beim Laden des Projekts')}" aria-pressed="${startup === f.id}">${startup === f.id ? '★' : '☆'}</button>
-        <button data-act="usage" title="${t('Wo wird diese Funktion benutzt?')}">🔍</button>
         ${EDITOR_OF[f.type] ? `<button data-act="edit" title="${t('im Editor öffnen')}">✎</button>` : ''}
-        <button data-act="dup" title="${t('duplizieren')}">⧉</button><button data-act="del" title="${t('löschen')}" class="danger">✕</button></td></tr>`).join('')
-      || `<tr><td colspan="4" class="muted">${t('Keine Funktionen gefunden.')}</td></tr>`;
+        ${moreMenu([mi('data-act="usage"', '🔍', t('Wo benutzt?'), t('Wo wird diese Funktion benutzt?')), mi('data-act="dup"', '⧉', t('Duplizieren')), mi('data-act="del"', '🗑', t('Löschen'), '', 'danger')], t('Weitere Aktionen'))}</td></tr>`).join('')
+      || (list.length ? `<tr><td colspan="4" class="muted">${t('Keine Funktionen gefunden.')}</td></tr>` : `<tr><td colspan="4">${emptyCard({ icon: '🗂', title: t('Noch keine Funktionen'),
+        text: t('Hier steht später alles, was sich starten lässt: Szenen, Abläufe, Muster, Bewegungen, Shows, Musik. Am besten fängst du mit einer Szene an.'),
+        actions: [{ attrs: 'data-proxy="#setupNav button[data-sub=scenes]"', label: '🎨 ' + t('Zu den Szenen'), primary: true }], topic: 'Alle Funktionen' })}</td></tr>`);
     const counts = Object.entries(list.reduce((m, f) => ({ ...m, [f.type]: (m[f.type] || 0) + 1 }), {}))
       .map(([ty, n]) => `${n} ${TYPE_NAMES[ty] || ty}`).join(' · ');
     box.querySelector('[data-info]').textContent = counts;

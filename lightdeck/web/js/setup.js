@@ -27,6 +27,7 @@ import { t, tn, tServer } from './i18n.js';
 import { mountChgroups } from './chgroups.js';
 import { setColorMix } from './colormix.js';
 import { jumpChip } from './jumpchip.js';
+import { infoTip, emptyCard, edHead, moreMenu, mi } from './pagekit.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -90,6 +91,31 @@ export function mountSetup(ctx) {
       onClose: (how) => { el.hidden = sub !== 'scenes'; window.dispatchEvent(new Event('ldc:where')); if (how === 'done' || how === 'away') o.onDone?.(how); } });
     scenes.show();
   };
+  /**
+   * Effekt-Editor als Schublade (Redesign R5): RGB-Muster, Bewegung oder Kollektion über der aktuellen Seite bearbeiten –
+   * aus dem Ablauf-Schritt (✎ neben der Auswahl) oder aus dem Lied-Teil (Effekt-Chip). Szenen: ctx.openSceneDrawer.
+   */
+  const DRAWER_OF = { RGBMatrix: ['#setupMatrix', () => matrix, 'fx'], EFX: ['#setupEfx', () => efx, 'fx'], Collection: ['#setupColl', () => coll, 'cue'] };
+  ctx.openFnDrawer = (type, id, o = {}) => {
+    if (type === 'Scene') { ctx.openSceneDrawer(id, o); return true; }
+    const d = DRAWER_OF[type]; if (!d) return false;
+    const el = $(d[0]), mod = d[1](), mySub = { '#setupMatrix': 'matrix', '#setupEfx': 'efx', '#setupColl': 'coll' }[d[0]];
+    mod.select(id);
+    el.hidden = false;
+    openDrawer({ el, title: o.title || (st.fnList || []).find((f) => f.id === id)?.name || t('Bearbeiten'), hint: o.hint, ac: d[2],
+      onClose: (how) => { el.hidden = sub !== mySub; window.dispatchEvent(new Event('ldc:where')); o.onDone?.(how); } });
+    mod.show();
+    return true;
+  };
+  document.addEventListener('click', async (e) => {
+    const b = e.target.closest?.('[data-drawerfn], [data-drawersel]'); if (!b || b.disabled) return;
+    const id = b.hasAttribute('data-drawersel') ? Number(b.closest('.stepfn, td, label, .row')?.querySelector('select')?.value) : Number(b.dataset.drawerfn);
+    if (!Number.isInteger(id) || id < 0) return;
+    e.preventDefault();
+    if (!(st.fnList || []).some((f) => f.id === id)) st.fnList = await api.call('function.list').catch(() => st.fnList || []);
+    const f = (st.fnList || []).find((x) => x.id === id);
+    if (!f || !ctx.openFnDrawer(f.type, f.id, { title: f.name, hint: b.dataset.drawerhint || '' })) openEditor(f?.type, id);
+  });
   const songs = mountSongs(ctx, (type, id) => openEditor(type, id));
   const media = mountMedia(ctx);
   // eine Funktion im passenden Editor öffnen (aus „Alle Funktionen“ und aus dem Kontextmenü im Bereich „Bedienen“)
@@ -141,14 +167,16 @@ export function mountSetup(ctx) {
         style="left:${((f.address - 1) / 512) * 100}%;width:${(Math.max(1, f.channels) / 512) * 100}%">${esc(f.name)}</span>`).join('')}</div></div>`).join('');
     for (const id of [...marked]) if (!fixtures.some((f) => f.id === id)) marked.delete(id);
     $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => `<tr data-id="${f.id}" class="${conflicts.has(f.id) ? 'conflict' : ''} ${marked.has(f.id) ? 'marked' : ''}">
-      <td class="fxmk"><input type="checkbox" class="mk" ${marked.has(f.id) ? 'checked' : ''} aria-label="${t('{name} markieren', { name: esc(f.name) })}"></td>
+      <td class="fxmk"><label class="mklbl"><input type="checkbox" class="mk" ${marked.has(f.id) ? 'checked' : ''} aria-label="${t('{name} markieren', { name: esc(f.name) })}"></label></td>
       <td><input class="name" value="${esc(f.name)}" aria-label="${t('Name')}"></td>
       <td class="dev">${esc(f.manufacturer)} ${esc(f.model)}${modeCell(f)}</td>
       <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="${t('Universe')}">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
       <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="${t('Adresse')}"></td>
       <td>${f.channels}</td>
       <td class="nowrap"><div class="fxacts"><button data-ident="${f.id}" title="${t('Lampe blinken lassen, um sie im Raum zu finden')}">💡</button><button data-chan="${f.id}" title="${t('Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie')}">⚙</button><button data-repl="${f.id}" data-role="technician" title="${t('Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet')}">⇄</button><button data-type="${f.id}" data-role="technician" title="${t('Gerätetyp ansehen/ändern (Modi und Kanäle)')}">✎</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="${t('Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)')}">↶</button>` : ''}<button data-del="${f.id}" title="${t('Gerät löschen')}"><span class="lbl">${t('Löschen')}</span><span class="ico">✕</span></button></div></td></tr>`).join('')
-      || `<tr><td colspan="7" class="muted">${t('Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.')}</td></tr>`;
+      || `<tr><td colspan="7">${emptyCard({ icon: '💡', title: t('Noch keine Geräte'),
+        text: t('Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.') + ' ' + t('Jede Lampe bekommt eine DMX-Adresse – so weiß das Pult, welche Lampe welche Kanäle hat. Schneller geht es per Sprache: „Drei LED-Pars ab Adresse 1“.'),
+        actions: [{ attrs: 'data-proxy="#fxAdd"', label: '＋ ' + t('Erstes Gerät hinzufügen'), primary: true }, { attrs: 'data-proxy="#fxVoice"', label: '🎙 ' + t('Per Sprache / Text') }], topic: 'Geräte' })}</td></tr>`;
     renderMarks();
     document.querySelector('#setupPatch .fxtable')?.classList.toggle('multiuni', fixtures.some((f) => f.universe > 1));   /* Spalte nur, wenn Lampen außerhalb von Universe 1 */
     pgrid.set(fixtures, universes);
@@ -566,7 +594,7 @@ export function mountSetup(ctx) {
     if (n === 'types') { const b = panel.querySelector('[data-pick].on'); return b ? [{ label: b.textContent.trim().split('\n')[0].trim().slice(0, 60), go: { sub: 'types' } }] : []; }
     if (!(n in FN_SUBS)) return [];
     const sel = panel.querySelector(':scope > .row [data-sel], [data-sel]');
-    const id = sel?.tagName === 'SELECT' ? Number(sel.value) : Number(panel.querySelector('button.on[data-id]')?.dataset.id);
+    const id = sel?.tagName === 'SELECT' ? (sel.value === '' ? NaN : Number(sel.value)) : Number(panel.querySelector('button.on[data-id]')?.dataset.id);   /* „(noch kein …)“ ist kein Eintrag */
     const f = Number.isInteger(id) && id >= 0 ? (st.fnList || []).find((x) => x.id === id) : null;
     return f ? [{ label: f.name, go: { fn: f.id, raw: true } }] : [];
   }
@@ -594,6 +622,7 @@ export function mountSetup(ctx) {
       if (group) group = groups.find((x) => x.id === group.id) || null;
       $('#grList').innerHTML = groups.map((x) => `<li><button data-gid="${x.id}" class="${group?.id === x.id ? 'on' : ''}">${esc(x.name)} <small class="muted">${x.fixtures.length}</small></button></li>`).join('')
         || `<li class="muted small">${t('Noch keine Gruppen.')}</li>`;
+      if (!groups.length) renderedGroup = '-';   /* leere Karte neu zeichnen, sobald es Gruppen gibt */
       $('#grInfo').textContent = tn(groups.length, '1 Gruppe', '{n} Gruppen');
       if (redraw) renderGroup();
       else if (group) grid.set(group, fixtures);   // Raster immer auf dem neuesten Stand (auch ohne Neuzeichnen der Auswahl)
@@ -618,8 +647,11 @@ export function mountSetup(ctx) {
     if (group) grid.set(group, fixtures);   // Raster aktualisiert sich selbst
     if (key && key === renderedGroup && el.querySelector('.grfx')) return;
     renderedGroup = key;
-    if (!group) { el.innerHTML = `<p class="muted">${t('Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.')}</p>`; return; }
-    el.innerHTML = `<div class="row"><input id="grName" value="${esc(group.name)}" aria-label="${t('Name der Gruppe')}" maxlength="60"><button id="grDel" class="danger">${t('Löschen')}</button></div>
+    if (!group) { el.innerHTML = groups.length ? `<p class="muted">${t('Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.')}</p>`
+      : emptyCard({ icon: '🧩', title: t('Noch keine Gruppen'), text: t('Links eine Gruppe wählen oder eine neue anlegen. Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“ – für Fader, Szenen und Effekte.') + ' ' + t('Am schnellsten: vorschlagen lassen (je Lampentyp, links/rechts, vorne/hinten).'),
+        actions: [{ attrs: 'data-proxy="#grSuggest"', label: '✨ ' + t('Vorschlagen …'), primary: true }, { attrs: 'data-proxy="#grNew"', label: '＋ ' + t('Erste Gruppe anlegen') }], topic: 'Gruppen' }); return; }
+    el.innerHTML = `${edHead({ name: `<input id="grName" value="${esc(group.name)}" aria-label="${t('Name der Gruppe')}" maxlength="60" translate="no">`,
+        more: moreMenu([mi('id="grDel"', '🗑', t('Löschen'), t('Gruppe löschen – die Lampen bleiben erhalten'), 'danger')], t('Weitere Aktionen für diese Gruppe')) })}
       <p class="muted small">${t('Lampen der Gruppe (antippen zum Hinzufügen/Entfernen):')}</p>
       <div class="grfx">${fixtures.map((f) => `<label><input type="checkbox" value="${f.id}" ${group.fixtures.includes(f.id) ? 'checked' : ''}> ${esc(f.name)} <small class="muted">U${f.universe}·${f.address}</small></label>`).join('')}</div>
       ${groupScenes(group)}`;
@@ -639,6 +671,10 @@ export function mountSetup(ctx) {
     const name = prompt(t('Name der neuen Gruppe:'), t('Neue Gruppe')); if (!name) return;
     try { group = await api.call('group.create', { name, fixtures: [fixtures[0].id] }); await loadGroups(); banner(t('Gruppe angelegt – jetzt die Lampen auswählen.')); setTimeout(() => banner(''), 3000); } catch (e) { banner(e.message, 'bad'); }
   };
+  $('#grSuggest').insertAdjacentHTML('afterend', infoTip(t('Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“. Mit einer Gruppe färbst du in Szenen viele Lampen auf einmal, legst Fader an oder lässt RGB-Muster laufen.'), 'Gruppen'));
+  $('#fxVoice').insertAdjacentHTML('afterend', infoTip(t('Hier stehen alle Lampen mit ihrer DMX-Adresse. Der DMX-Plan zeigt, welche Kanäle belegt sind; Lampen lassen sich dort auch verschieben. 💡 lässt eine Lampe blinken, damit du sie im Raum findest.'), 'Geräte'));
+  $('#gmValue').insertAdjacentHTML('afterend', infoTip(t('Der Master-Regler (rechts bzw. im Bedienen) dimmt alles gemeinsam. „nur Helligkeit“ lässt Farben und Positionen in Ruhe; „begrenzt“ kappt statt anteilig zu verringern.'), 'Master'));
+  $('#allOffFade').insertAdjacentHTML('afterend', infoTip(t('„Alles aus“ stoppt alle Szenen, Abläufe und Effekte und blendet in dieser Zeit aus – auch per Taste oder MIDI.'), 'Alles aus'));
   $('#grSuggest').onclick = () => openSuggest(ctx, () => loadGroups());   // ✨ Gruppen & Paletten vorschlagen (suggest.js)
   $('#grEdit').addEventListener('change', async (e) => {
     if (!group || e.target.closest('.grgrid')) return;   // Raster hat eigene Bedienung (groupgrid.js)
@@ -653,7 +689,7 @@ export function mountSetup(ctx) {
     loadGroups(false); // eigene Änderung: Auswahl nicht neu zeichnen (sonst gehen schnelle Klicks verloren)
   });
   $('#grEdit').addEventListener('click', async (e) => {
-    if (e.target.id !== 'grDel' || !group) return;
+    if (!e.target.closest?.('#grDel') || !group) return;
     if (!confirm(t('Gruppe „{name}“ löschen? Die Lampen bleiben erhalten.', { name: group.name }))) return;
     try { await api.call('group.delete', { id: group.id }); group = null; } catch (err) { banner(err.message, 'bad'); }
     loadGroups();

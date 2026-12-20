@@ -7,6 +7,8 @@ import { fnOptions } from './fnselect.js';
 import { t, tn, locale } from './i18n.js';
 import { songOfChaser, partsLine, onSongIndex } from './songindex.js';
 import { fnNoteField } from './notes.js';
+import { pageHead, moreMenu, mi, emptyCard, infoTip } from './pagekit.js';
+import { foldHtml } from './morefold.js';
 
 const ORDERS = [['single', t('einmal (bleibt am Ende stehen)')], ['loop', t('immer wieder (Schleife)')], ['pingpong', t('hin und zurück')], ['random', t('zufällig')]];
 
@@ -19,26 +21,20 @@ export function mountChasers(ctx, kind, box) {
   const { api, st, esc, banner } = ctx;
   const seq = kind === 'Sequence';
   const word = seq ? t('Sequenz') : t('Ablauf');
-  box.innerHTML = `<div class="row">
-      <label>${word} <select data-sel aria-label="${word}"></select></label>
-      <button type="button" data-new class="primary">＋ ${seq ? t('Neue Sequenz') : t('Neuer Ablauf')}</button>
-      <button type="button" data-ren title="${t('Umbenennen')}">✎ ${t('Umbenennen')}</button>
-      <button type="button" data-dup title="${t('Kopie anlegen')}">⧉ ${t('Duplizieren')}</button>
-      <button type="button" data-del class="danger" title="${t('Löschen')}">🗑 ${t('Löschen')}</button>
-      <span class="grow"></span>
-      <button type="button" data-play title="${t('Mit QLC+ abspielen')}">▶ ${t('Testen')}</button>
-      <button type="button" data-cue title="${t('Im Bereich „Ablauf“ Schritt für Schritt bedienen')}">⇢ ${t('Im Ablauf bedienen')}</button>
-      ${seq ? '' : `<button type="button" data-plan title="${t('Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren')}">📋 ${t('Im Planer')}</button>`}</div>
-    <p class="muted small" data-intro>${seq
-      ? t('Eine Sequenz speichert in jedem Schritt eigenes Licht: Licht einstellen (Bedienen, Gruppen, Mischpult …), dann „＋ Schritt“ oder beim Schritt „📷 übernehmen“.')
-      : t('Ein Ablauf (Chaser) spielt vorhandene Szenen und Funktionen nacheinander ab. Halten leer = wartet auf „Weiter“ (z. B. im Gottesdienst).')}</p>
-    <div class="row" data-optrow>
+  box.innerHTML = `${pageHead({ primary: `<label>${word} <select data-sel aria-label="${word}" translate="no"></select></label>
+      <button type="button" data-new class="primary">＋ ${seq ? t('Neue Sequenz') : t('Neuer Ablauf')}</button>`,
+      tip: seq ? t('Eine Sequenz speichert in jedem Schritt eigenes Licht: Licht einstellen (Bedienen, Gruppen, Mischpult …), dann „＋ Schritt“ oder beim Schritt „📷 übernehmen“.')
+        : t('Ein Ablauf (Chaser) spielt vorhandene Szenen und Funktionen nacheinander ab. Halten leer = wartet auf „Weiter“ (z. B. im Gottesdienst).'), topic: seq ? 'Sequenz' : 'Abläufe',
+      info: `<button type="button" data-play title="${t('Mit QLC+ abspielen')}">▶ ${t('Anspielen')}</button>`,
+      more: moreMenu([mi('data-cue', '⇢', t('Im Ablauf bedienen'), t('Im Bereich „Ablauf“ Schritt für Schritt bedienen')),
+        seq ? '' : mi('data-plan', '📋', t('Im Planer öffnen'), t('Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren')),
+        mi('data-ren', '✎', t('Umbenennen')), mi('data-dup', '⧉', t('Duplizieren'), t('Kopie anlegen')), mi('data-del', '🗑', t('Löschen'), '', 'danger')], seq ? t('Weitere Aktionen für diese Sequenz') : t('Weitere Aktionen für diesen Ablauf')) })}
+    ${foldHtml(seq ? 'seq.more' : 'chaser.more', `${t('Mehr: Wiederholen, Richtung, Notiz')} <small class="muted" data-info></small>`, `<div class="row" data-optrow>
       <label>${t('Wiederholen')} <select data-order>${ORDERS.map(([v, label]) => `<option value="${v}">${label}</option>`).join('')}</select></label>
-      <label>${t('Richtung')} <select data-dir><option value="forward">${t('vorwärts')}</option><option value="backward">${t('rückwärts')}</option></select></label>
-      <span class="muted small" data-info></span></div>
-    <div data-fnnotebox></div>
+      <label>${t('Richtung')} <select data-dir><option value="forward">${t('vorwärts')}</option><option value="backward">${t('rückwärts')}</option></select></label></div>
+    <div data-fnnotebox></div>`, 'chmore')}
     <div class="cueeditor setupsteps" data-editor></div>
-    <p class="muted" data-empty hidden></p>`;
+    <div data-empty hidden></div>`;
   const q = (k) => box.querySelector(`[data-${k}]`);
   let list = [], cue = null, wanted = null, running = false;
 
@@ -72,6 +68,9 @@ export function mountChasers(ctx, kind, box) {
       const f = list.find((x) => x.id === want) || list[0];
       const next = f ? await api.call('cue.get', { id: f.id }) : null;
       if (stale()) return;
+      /* derselbe Ablauf ist offen und hat inzwischen ungespeicherte Änderungen (das Laden war schon unterwegs, z. B. Auffrischen nach dem
+         Wiederverbinden oder Unterbereich erneut angetippt): Entwurf und Revision vom Öffnen behalten, sonst gingen die Änderungen verloren */
+      if (next && cue && next.id === cue.id && editor.dirty) { running = !!next.running; q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Anspielen'); return; }
       if (next && localOpts && localOpts.id === next.id) { next.runOrder = localOpts.runOrder; next.direction = localOpts.direction; }
       cue = next;
       wanted = cue?.id ?? null;
@@ -84,15 +83,20 @@ export function mountChasers(ctx, kind, box) {
     const has = !!cue;
     for (const k of ['ren', 'dup', 'del', 'play', 'cue']) q(k).disabled = !has;
     q('optrow').hidden = !has;
+    box.querySelector('.chmore').hidden = !has;
     q('empty').hidden = has;
-    q('empty').textContent = seq ? t('Noch keine Sequenz – „＋ Neue Sequenz“ speichert als ersten Schritt das Licht, wie es gerade ist.')
-      : t('Noch kein Ablauf – „＋ Neuer Ablauf“.');
+    if (!has && !q('empty').firstChild) q('empty').innerHTML = seq ? emptyCard({ icon: '🎞', title: t('Noch keine Sequenz'),
+      text: t('Noch keine Sequenz – „＋ Neue Sequenz“ speichert als ersten Schritt das Licht, wie es gerade ist.') + ' ' + t('Jeder Schritt hat sein eigenes Licht – gut für kleine Lichtfolgen, die keine eigenen Szenen brauchen.'),
+      actions: [{ attrs: `data-proxy="#${box.id} [data-new]"`, label: '＋ ' + t('Erste Sequenz anlegen'), primary: true }], topic: 'Sequenz' })
+      : emptyCard({ icon: '📋', title: t('Noch kein Ablauf'),
+        text: t('Ein Ablauf spielt Szenen nacheinander ab – z. B. ein Gottesdienst von „Einzug“ bis „Segen“. Mit „Weiter“ geht es Schritt für Schritt. Am schnellsten baust du ihn im Planer aus der Liedliste.'),
+        actions: [{ attrs: `data-proxy="#${box.id} [data-new]"`, label: '＋ ' + t('Ersten Ablauf anlegen'), primary: true }, { attrs: 'data-proxy="#setupNav button[data-sub=planner]"', label: '📋 ' + t('Im Planer bauen') }], topic: 'Abläufe' });
     if (!has) { editor.close(); q('fnnotebox').innerHTML = ''; delete q('fnnotebox').dataset.id; return; }
     q('order').value = cue.runOrder || 'single';
     q('dir').value = cue.direction || 'forward';
     const sg = !seq && songOfChaser(cue.id);
     q('info').textContent = tn(cue.count, '1 Schritt', '{n} Schritte') + (sg ? ' · 🎵 ' + t('Lied-Ablauf von „{name}“ – Teile und Reihenfolge unter Einrichten › Lieder', { name: sg.title }) : '');
-    q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Testen');
+    q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Anspielen');
     { const nb = q('fnnotebox'); if (nb.dataset.id !== String(cue.id)) { nb.dataset.id = String(cue.id); nb.innerHTML = fnNoteField(cue.id); } }   /* 📝 Notiz zum Ablauf (notes.js) */
     editor.open(cue);
   }
@@ -168,7 +172,7 @@ export function mountChasers(ctx, kind, box) {
     if (box.hidden || editor.dirty) return;
     clearTimeout(listTimer); listTimer = setTimeout(() => load(undefined, true), 200);
   });
-  api.on('function.state', (d) => { if (cue && d.id === cue.id) { running = d.running; q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Testen'); } });
+  api.on('function.state', (d) => { if (cue && d.id === cue.id) { running = d.running; q('play').textContent = running ? '■ ' + t('Stopp') : '▶ ' + t('Anspielen'); } });
 
   return {
     show() { if (!editor.dirty) load(); },

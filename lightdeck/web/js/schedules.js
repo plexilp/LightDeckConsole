@@ -3,6 +3,7 @@
 // API: project.extra.get/set, function.list, system.time; Ereignis schedule.fired.
 import { t } from './i18n.js';
 import { fnOptions as fnSelectOptions } from './fnselect.js';
+import { pageHead, emptyCard, infoTip } from './pagekit.js';
 
 const DAYS = [t('Mo'), t('Di'), t('Mi'), t('Do'), t('Fr'), t('Sa'), t('So')];
 const ACTIONS = { start: t('starten'), stop: t('stoppen'), cue: t('Ablauf: weiter'), stopAll: t('alles aus'), blackoutOn: t('Blackout an'), blackoutOff: t('Blackout aus') };
@@ -21,8 +22,10 @@ export function scheduleText(s, fnName = (id) => '#' + id) {
 export function mountSchedules(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupSched');
-  box.innerHTML = `<div class="row"><button class="primary" data-new>${t('＋ Neuer Zeitplan')}</button><span class="grow"></span><span class="muted small" data-clock></span></div>
-    <p class="muted small">${t('Das Gerät führt die Zeitpläne selbst aus – auch wenn kein Browser offen ist. Sie gehören zum Projekt (bitte speichern).')}</p>
+  box.innerHTML = `${pageHead({ primary: `<button class="primary" data-new>${t('＋ Neuer Zeitplan')}</button>`,
+      tip: t('Das Gerät führt die Zeitpläne selbst aus – auch wenn kein Browser offen ist. Sie gehören zum Projekt (bitte speichern).'), topic: 'Zeitpläne',
+      info: '<span class="muted small" data-clock></span>' })}
+    <div data-emptybox></div>
     <table class="fxtable sched"><thead><tr><th>${t('An')}</th><th>${t('Name')}</th><th>${t('Tage')}</th><th>${t('Uhrzeit')}</th><th>${t('Aktion')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>`;
   const rows = box.querySelector('[data-rows]');
   let list = [], fns = [];
@@ -56,7 +59,11 @@ export function mountSchedules(ctx) {
       <td><select data-k="action">${Object.entries(ACTIONS).map(([k, v]) => `<option value="${k}" ${k === s.action ? 'selected' : ''}>${v}</option>`).join('')}</select></td>
       <td>${needsFunction(s.action) ? `<select data-k="function" aria-label="${t('Funktion')}">${fnOptions(s)}</select>` : ''}</td>
       <td><button type="button" data-del title="${t('Zeitplan löschen')}">✕</button></td></tr>`).join('')
-      || `<tr><td colspan="7" class="muted">${t('Noch keine Zeitpläne. Beispiel: sonntags 09:30 „Einlass“ starten, 12:00 alles aus.')}</td></tr>`;
+      || '';
+    rows.closest('table').hidden = !list.length;
+    box.querySelector('[data-emptybox]').innerHTML = list.length ? '' : emptyCard({ icon: '⏰', title: t('Noch keine Zeitpläne'),
+      text: t('Noch keine Zeitpläne. Beispiel: sonntags 09:30 „Einlass“ starten, 12:00 alles aus.') + ' ' + t('Das Gerät führt die Zeitpläne selbst aus – auch wenn kein Browser offen ist. Sie gehören zum Projekt (bitte speichern).'),
+      actions: [{ attrs: 'data-proxy="#setupSched [data-new]"', label: '＋ ' + t('Ersten Zeitplan anlegen'), primary: true }, { attrs: 'data-example', label: '📄 ' + t('Beispiel laden') }], topic: 'Zeitpläne' });
   }
   // eigene Speicherungen: währenddessen und kurz danach keine Ereignisse übernehmen (sonst überschreibt ein älterer Stand neue Eingaben)
   let saving = 0, lastSave = 0;
@@ -67,6 +74,12 @@ export function mountSchedules(ctx) {
   }
 
   box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-example]')) {   /* Beispiel: sonntags 09:30 erste Szene an, 12:00 alles aus */
+      const first = fns.find((f) => f.type === 'Scene');
+      list.push({ id: newId(), name: t('Einlass'), enabled: true, days: [7], time: '09:30', action: 'start', function: first ? first.id : null },
+        { id: newId(), name: t('Ende'), enabled: true, days: [7], time: '12:00', action: 'stopAll', function: null });
+      render(); save(); return;
+    }
     if (e.target.closest('[data-new]')) {
       const first = fns.find((f) => f.type === 'Scene');
       list.push({ id: newId(), name: t('Neuer Zeitplan'), enabled: true, days: [7], time: '09:30', action: 'start', function: first ? first.id : null });

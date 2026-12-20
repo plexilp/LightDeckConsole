@@ -6,7 +6,7 @@ import { mountSeqGen } from './seqgen.js';
 import { sortedFor, byFolder } from './listsort.js';
 import { fnOptions as fnSelectOptions } from './fnselect.js';
 import { t, tn } from './i18n.js';
-import { songOfChaser, partsLine } from './songindex.js';
+import { songOfChaser, songPartOf, partsLine } from './songindex.js';
 import { splitNote, joinNote } from './core/notecore.js';
 const INF = 4294967294;
 const PREVIEW_KEY = 'seqedit';   // Übersteuerung für „gewählten Schritt live zeigen“
@@ -49,6 +49,8 @@ export function mountStepEditor(ctx, box, opts = {}) {
   /* gruppiert und alphabetisch (fnselect.js): „🎵 Lieder“, „Szenen › Ordner“, „Abläufe“ …, Lied-Teile unter „🎵 Lied-Teile“ */
   const fnOptions = (sel) => fnSelectOptions((st.fnList || []).filter((f) => f.id !== cue?.id), { selected: sel });
   /** Lied-Ablauf als Schritt: 🎵 mit den Teilen unter der Auswahl */
+  /** Funktion lässt sich als Schublade über dem Ablauf bearbeiten (Redesign R5): Szene, RGB-Muster, Bewegung, Kollektion – keine Lied-Teile */
+  const drawerOk = (fid) => !!ctx.openFnDrawer && ['Scene', 'RGBMatrix', 'EFX', 'Collection'].includes((st.fnList || []).find((f) => f.id === fid)?.type) && !songPartOf(fid);
   const songHint = (fid) => { const sg = songOfChaser(fid); return sg ? `<small class="stepsong">🎵 ${t('Lied')}: ${esc(partsLine(sg))}</small>` : ''; };   /* Ordner als nicht wählbare Überschrift */
   // Lampen, die sich gegenüber dem vorigen Schritt ändern
   const changedFixtures = (s, prev) => {
@@ -83,7 +85,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
     if (selIdx !== null && selIdx >= draft.length) selIdx = draft.length ? draft.length - 1 : null;
     q('rows').innerHTML = draft.map((s, i) => `<tr data-i="${i}" class="${isSeq() && i === selIdx ? 'stepsel' : ''}">
       <td><label class="stepmk" title="${t('Markieren (mehrere Schritte gemeinsam ändern)')}"><input type="checkbox" data-mark ${s.mark ? 'checked' : ''} aria-label="${t('Schritt {n} markieren', { n: i + 1 })}"> ${i + 1}</label></td>
-      <td data-cell="fn" data-l="${isSeq() ? t('Licht') : t('Stimmung')}">${isSeq() ? seqCell(s, i) : `<span class="stepfn"><select class="fn" aria-label="${t('Stimmung')}">${fnOptions(s.function)}</select><button type="button" class="jchip short" data-ac="sys" data-jumpsel title="${t('Gewählte Funktion öffnen (Szene, Lied, Show …)')}" aria-label="${t('Gewählte Funktion öffnen (Szene, Lied, Show …)')}">↗</button></span>${songHint(s.function)}`}</td>
+      <td data-cell="fn" data-l="${isSeq() ? t('Licht') : t('Stimmung')}">${isSeq() ? seqCell(s, i) : `<span class="stepfn"><select class="fn" aria-label="${t('Stimmung')}">${fnOptions(s.function)}</select><button type="button" class="jchip short" data-ac="sys" data-jumpsel title="${t('Gewählte Funktion öffnen (Szene, Lied, Show …)')}" aria-label="${t('Gewählte Funktion öffnen (Szene, Lied, Show …)')}">↗</button>${drawerOk(s.function) ? `<button type="button" class="jchip short" data-ac="scene" data-drawersel title="${t('Hier bearbeiten – der Editor öffnet sich als Schublade über dem Ablauf')}" aria-label="${t('Hier bearbeiten – der Editor öffnet sich als Schublade über dem Ablauf')}">✎</button>` : ''}</span>${songHint(s.function)}`}</td>
       <td data-l="${t('Titel / Notiz')}" class="stepnotecell"><input class="note" aria-label="${t('Titel Schritt {n}', { n: i + 1 })}" value="${esc(splitNote(s.note).title)}" placeholder="${t('z. B. Evangelium')}" maxlength="200">
         <textarea class="ntext" rows="${Math.min(4, Math.max(1, splitNote(s.note).text.split('\n').length))}" aria-label="${t('Notiz Schritt {n}', { n: i + 1 })}" placeholder="📝 ${t('Notiz (z. B. Ton: Mikro 3 an)')}" maxlength="400">${esc(splitNote(s.note).text)}</textarea></td>
       <td data-l="${t('Einblenden (s)')}"><input class="fi num" aria-label="${t('Einblenden in Sekunden, Schritt {n}', { n: i + 1 })}" type="number" min="0" step="0.5" value="${sec(s.fadeIn)}"></td>

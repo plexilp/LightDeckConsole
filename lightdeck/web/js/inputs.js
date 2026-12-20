@@ -5,6 +5,7 @@
 // Numpad: ein gewähltes Eingabegerät übernimmt der Server exklusiv (keypad.get/set, ldcapi_keypad.cpp) – seine Tasten kommen als
 // Universe 0, Kanal = Linux-Tastencode, und schreiben nirgends mehr hinein.
 import { t, tn, tServer } from './i18n.js';
+import { infoTip } from './pagekit.js';
 import { KINDS } from './songs.js';
 import { fnOptions } from './fnselect.js';
 
@@ -56,7 +57,7 @@ const DIGITS = [79, 80, 81, 75, 76, 77, 71, 72, 73];   // 1 … 9
 export function mountInputs(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#ioInputs');
-  box.innerHTML = `<h3>${t('Tasten &amp; Regler')} <small class="muted">${t('(MIDI-Controller, OSC, Taster)')}</small></h3>
+  box.innerHTML = `<h3>${t('Tasten &amp; Regler')} <small class="muted">${t('(MIDI-Controller, OSC, Taster)')}</small> ${infoTip(t('Eine Taste oder ein Regler am MIDI-Controller (oder eine OSC-Nachricht) startet eine Szene, schaltet den Ablauf weiter oder regelt einen Fader. „＋ Zuordnung“ und dann am Gerät drücken – das Pult lernt die Taste an.'), 'Tasten')}</h3>
     <p class="muted small">${t('Oben bei „Eingang“ das Gerät wählen. Dann „＋ Zuordnung“ und am Gerät eine Taste drücken oder einen Regler bewegen –\n      LightDeck erkennt sie. Die Zuordnungen werden mit dem Projekt gespeichert und wirken auch, wenn kein Browser offen ist.')}</p>
     <div class="kpcard" data-kp hidden></div>
     <table class="fxtable inmap"><thead><tr><th>${t('Eingang')}</th><th>${t('macht')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>

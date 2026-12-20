@@ -133,14 +133,36 @@ const tapNow = async (sel) => {
 };
 /** Knopf in einem „⋯ Mehr“- oder 🧰-Werkzeug-Menü (Redesign R1): Menü mit echtem Klick öffnen (falls zu), dann den Eintrag anklicken */
 const menuClick = async (sel, p = page) => {
-  const btn = await p.evaluate((x) => {
-    const e = document.querySelector(x); if (!e) return null;
-    const w = e.closest('.ovf'); if (!w || e.offsetParent !== null) return '';   /* sichtbar (Menü offen, Kiosk): direkt */
-    const b = w.querySelector('.ovfbtn'); if (!b.id) b.id = 'ovfb' + Math.random().toString(36).slice(2, 8); return '#' + b.id;
-  }, sel);
-  if (btn === null) throw new Error('nicht gefunden: ' + sel);
-  if (btn) { await p.click(btn); await p.waitForFunction((x) => document.querySelector(x)?.offsetParent !== null, { timeout: T(3000) }, sel); }
-  await p.click(sel);
+  /* Editoren zeichnen sich bei Ereignissen neu (gedrosselte CPU: gern genau zwischen Öffnen und Antippen) – dann noch einmal */
+  for (let i = 1; ; i++) {
+    try {
+      const btn = await p.evaluate((x) => {
+        const e = document.querySelector(x); if (!e) return null;
+        const w = e.closest('.ovf'); if (!w || e.offsetParent !== null) return '';   /* sichtbar (Menü offen, Kiosk): direkt */
+        const b = w.querySelector('.ovfbtn'); if (!b.id) b.id = 'ovfb' + Math.random().toString(36).slice(2, 8); return '#' + b.id;
+      }, sel);
+      if (btn === null) throw new Error('nicht gefunden: ' + sel);
+      if (btn) { await p.click(btn); await p.waitForFunction((x) => document.querySelector(x)?.offsetParent !== null, { timeout: T(3000) }, sel); }
+      await p.click(sel);
+      return;
+    } catch (e) {
+      if (i >= 4 || !/nicht gefunden|No element found|detached|not clickable|Node is|Waiting failed|exceeded/i.test(e.message)) throw e;
+      await p.evaluate(() => document.querySelectorAll('.ovf.open').forEach((w) => w.classList.remove('open'))).catch(() => {});
+      await sleep(400);
+    }
+  }
+};
+/** Einrichten › Gerätetypen: suchen und einen Typ öffnen – die Liste zeichnet nach dem Suchen (und nach dem Laden der Benutzung) neu,
+ *  ein Klick kann ins Leere gehen; wiederholen, bis die Kopfzeile genau diesen Typ zeigt (gedrosselte CPU) */
+const openDevType = async (q, re, model) => {
+  await setVal('#setupTypes [data-q]', q);
+  for (let k = 0; ; k++) {
+    await page.waitForFunction((r) => [...document.querySelectorAll('#setupTypes [data-pick]')].some((b) => new RegExp(r).test(b.textContent)), { timeout: T(5000) }, re);
+    await page.evaluate((r) => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => new RegExp(r).test(b.textContent))?.click(), re);
+    const ok = await page.waitForFunction((m) => new RegExp(m).test(document.querySelector('#setupTypes .dthead h3')?.textContent || '') && document.querySelector('#setupTypes .dtmode tbody tr'), { timeout: T(3000) }, model).then(() => true).catch(() => false);
+    if (ok) return;
+    if (k >= 4) assert.fail(`Gerätetyp ${q} öffnet nicht`);
+  }
 };
 const clickNow = async (sel) => { const ok = await page.evaluate((x) => { const e = document.querySelector(x); if (!e) return false; e.click(); return true; }, sel); if (!ok) throw new Error('nicht gefunden: ' + sel); };
 /** Szenen-Editor: über „＋ Lampen / Gruppen …“ Lampen bzw. eine Gruppe hinzufügen und übernehmen */
@@ -319,8 +341,12 @@ await step('Schnellzugriff Gruppen: alle Lampen blau, Helligkeit, freigeben', as
     await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('quick-' + window.ldc.st.show.groups.find((x) => x.name === 'Links').id)), { timeout: T(5000), polling: 300 });
     await page.evaluate(() => window.ldcCommand('Links freigeben'));
   }
-  await page.click('#qReleaseAll');
-  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.length === 0), { timeout: T(5000), polling: 300 });
+  for (let k = 0; ; k++) {   /* gedrosselte CPU: ein noch gebündelt wartendes Setzen kann nach dem Freigeben ankommen – dann noch einmal freigeben */
+    await page.click('#qReleaseAll');
+    const free = await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.length === 0), { timeout: T(5000), polling: 300 }).then(() => true, () => false);
+    if (free) break;
+    if (k >= 2) assert.fail('Schnellzugriff ließ sich nicht freigeben: ' + await page.evaluate(() => window.ldc.api.call('engine.get').then((e) => e.overrides.join(', '))));
+  }
   await page.click('#tQuick');
 });
 
@@ -866,7 +892,7 @@ await step('Wartung: Betriebsstunden unter Geräte, Hinweis in der Kopfzeile (ke
 });
 
 await step('Druckansicht: Patchliste je Universe, Abläufe mit Notizen (als PDF speicherbar)', async () => {
-  await page.click('#fxPrint');
+  await menuClick('#fxPrint');
   // Dialog mit Vorschau, startet mit der Projekt-Übersicht
   await page.waitForFunction(() => document.querySelector('#dlgPrint')?.open && document.querySelector('#dlgPrint [data-what="project"]').classList.contains('on')
     && /Patchliste/.test(document.querySelector('#dlgPrint iframe')?.contentDocument?.body?.textContent || ''), { timeout: T(10000) });
@@ -1464,6 +1490,9 @@ await step('Auswahl im Raumbild: „Kanäle …“ in der Szene, „＋ Gruppe�
     await page.waitForFunction(() => !document.querySelector('#lsBar').hidden && window.ldc.stage.selectMode && !document.querySelector('#stageBox').hidden, { timeout: T(3000) });
     await page.evaluate((a) => window.ldc.lampSelect.set([a]), ids[0]);
     await page.waitForFunction((q) => document.querySelector(`#setupSeq [data-sf="${q}"]`)?.classList.contains('on'), { timeout: T(3000) }, env[0].q);
+    /* CI: ein Neuladen der Sequenz (z. B. das verschobene Auffrischen nach dem Anmelden, hier: „Sequenzen“ erneut antippen) war noch unterwegs,
+       als die Farbe kam – es überschrieb den Entwurf (Blau weg). Die Farbe kommt hier absichtlich, während das Neuladen läuft. */
+    await page.evaluate(() => { document.querySelector('#setupNav button[data-sub="seq"]').click(); const e = document.querySelector('#lsColor'); e.value = '#0000ff'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); });
     await setVal('#lsColor', '#0000ff');
     await page.waitForFunction((q) => /rgb\(0, ?0, ?255\)/.test(document.querySelector(`#setupSeq [data-sf="${q}"] .sqsw`)?.style.getPropertyValue('--c') || ''), { timeout: T(3000) }, env[0].q);
     // Chip in der Liste antippen → auch im Raumbild gewählt
@@ -1855,8 +1884,8 @@ await step('Einrichten › Lieder: Lied exportieren (.ldcsong), löschen, wieder
     await (await page.$('#sgImpFile')).uploadFile(file);
     await page.waitForSelector(`#dlgSongImport select[data-fx="${env.a}"]`, { timeout: T(8000) });
     assert.strictEqual(await page.$eval(`#dlgSongImport select[data-fx="${env.a}"]`, (e) => e.value), String(env.a), 'Vorschlag: gleiche Lampe weiterbenutzen');
-    await page.select(`#dlgSongImport select[data-fx="${env.a}"]`, 'new');
-    await page.waitForFunction(() => /1/.test(document.querySelector('#dlgSongImport [data-sum]').textContent) && document.querySelector('#dlgSongImport [data-pv] .warn'), { timeout: T(3000) });
+    /* die Vorschau zeichnet nach dem Laden noch einmal neu (vorhandene Funktionen) – page.select auf die alte Auswahl ginge verloren (CI) */
+    await selectRetry(`#dlgSongImport select[data-fx="${env.a}"]`, 'new', () => /1 neue Lampe/.test(document.querySelector('#dlgSongImport [data-sum]').textContent) && document.querySelector('#dlgSongImport [data-pv] .warn'));
     await clickNow('#dlgSongImport [data-go]');
     await page.waitForFunction(() => !document.querySelector('#dlgSongImport [data-res]').hidden, { timeout: T(10000) });
     await clickNow('#dlgSongImport [data-close]');
@@ -2326,7 +2355,7 @@ await step('Einrichten › Lieder: nur eine Vorschau (neuer Teil beendet den vor
     assert.match(await page.$eval('#setupSongs [data-ptry]', (e) => e.textContent), /Vorschau beenden/);
     // Refrain probieren → Strophe (Basis) aus, nur noch eine Vorschau
     await clickNow('#setupSongs .sgtile[data-tile="c"]');
-    await page.waitForFunction(() => /Probieren/.test(document.querySelector('#setupSongs [data-ptry]')?.textContent || ''), { timeout: T(3000) });
+    await page.waitForFunction(() => /Anspielen/.test(document.querySelector('#setupSongs [data-ptry]')?.textContent || ''), { timeout: T(3000) });
     await clickNow('#setupSongs [data-ptry]');
     await page.waitForFunction((b, s) => !window.ldc.st.running[b] && window.ldc.st.running[s], { timeout: T(5000) }, env.base, sc);
     await page.waitForFunction(() => /Vorschau-Lied › Refrain/.test(document.querySelector('#setupSongs [data-pvbar]').textContent)
@@ -2702,7 +2731,7 @@ await step('Duplizieren: Szene im Editor und Ablauf im Bereich „Ablauf“', as
   const id = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Palettentest').id));
   await clickRetry(`#scList button[data-id="${id}"]`);
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest', { timeout: T(5000) });
-  await clickRetry('#scDup');
+  await menuClick('#scDup');
   await page.waitForFunction(() => document.querySelector('#scName')?.value === 'Palettentest (Kopie)', { timeout: T(5000) });
   await page.click('#areas button[data-area="cue"]');
   await page.waitForFunction(() => document.querySelector('#cueSel')?.value, { timeout: T(5000) });
@@ -2735,12 +2764,12 @@ await step('Einrichten › Alle Funktionen: suchen, umbenennen, duplizieren, lö
   await page.select('#setupFn [data-folder]', '');
   await page.$eval('#setupFn [data-q]', (e) => { e.value = 'Umbenannt'; e.dispatchEvent(new Event('input', { bubbles: true })); });
   await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 1, { timeout: T(3000) });
-  await page.click('#setupFn tr[data-id] button[data-act="dup"]');
+  await menuClick('#setupFn tr[data-id] button[data-act="dup"]');
   await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => l.some((f) => f.name === 'Umbenannt (Kopie)')), { timeout: T(5000), polling: 300 });
   await page.waitForFunction(() => document.querySelectorAll('#setupFn tr[data-id]').length === 2, { timeout: T(5000) });
   dialogAnswer = {};
   const copyId = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Umbenannt (Kopie)').id));
-  await page.click(`#setupFn tr[data-id="${copyId}"] button[data-act="del"]`);
+  await menuClick(`#setupFn tr[data-id="${copyId}"] button[data-act="del"]`);
   await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.name === 'Umbenannt (Kopie)')), { timeout: T(5000), polling: 300 });
   await page.waitForSelector(`#setupFn tr[data-id="${id}"] button[data-act="edit"]`, { timeout: T(5000) });
   await clickRetry(`#setupFn tr[data-id="${id}"] button[data-act="edit"]`);   // die Liste kann sich nach dem Löschen noch einmal neu zeichnen
@@ -3098,10 +3127,7 @@ await step('Einrichten › Skripte: anlegen, Befehle per Knopf einfügen, Fehler
 await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kopieren, Kanal ziehen, Modus duplizieren, speichern, löschen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('types');
-  await setVal('#setupTypes [data-q]', 'Generic RGBW');
-  await page.waitForFunction(() => [...document.querySelectorAll('#setupTypes [data-pick]')].some((b) => /Generic RGBW/.test(b.textContent)), { timeout: T(5000) });
-  await page.evaluate(() => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => /Generic RGBW/.test(b.textContent)).click());
-  await page.waitForSelector('#setupTypes .dtmode tbody tr', { timeout: T(5000) });
+  await openDevType('Generic RGBW', 'Generic RGBW', 'RGBW$');
   dialogAnswer = { prompt: 'RGBW Testkopie' };
   await clickNow('#setupTypes [data-copy]');
   await page.waitForFunction(() => document.querySelector('#setupTypes .dthead h3')?.textContent === 'RGBW Testkopie' && document.querySelector('#setupTypes .dthandle'), { timeout: T(8000) });
@@ -3110,11 +3136,16 @@ await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kop
   const before = await names();
   assert.ok(before.length >= 2, JSON.stringify(before));
   // zweiten Kanal am Griff nach oben ziehen
-  const h = await (await page.$('#setupTypes .dtmode[data-mode="0"] tr[data-row="1"] .dthandle')).boundingBox();
-  const r0 = await (await page.$('#setupTypes .dtmode[data-mode="0"] tr[data-row="0"]')).boundingBox();
-  await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
-  await page.mouse.move(h.x + h.width / 2, r0.y + 4, { steps: 6 }); await page.mouse.up();
-  await page.waitForFunction((b) => { const l = [...document.querySelectorAll('#setupTypes .dtmode[data-mode="0"] [data-rname]')].map((i) => i.value); return l[0] === b[1] && l[1] === b[0]; }, { timeout: T(3000) }, before);
+  for (let k = 0; ; k++) {   /* gedrosselte CPU: die Zeilen können nach dem Kopieren noch einmal neu gezeichnet werden – Ziehen dann wiederholen */
+    await page.$eval('#setupTypes .dtmode[data-mode="0"] tr[data-row="1"] .dthandle', (e) => e.scrollIntoView({ block: 'center' }));
+    const h = await (await page.$('#setupTypes .dtmode[data-mode="0"] tr[data-row="1"] .dthandle')).boundingBox();
+    const r0 = await (await page.$('#setupTypes .dtmode[data-mode="0"] tr[data-row="0"]')).boundingBox();
+    await page.mouse.move(h.x + h.width / 2, h.y + h.height / 2); await page.mouse.down();
+    await page.mouse.move(h.x + h.width / 2, r0.y + 4, { steps: 6 }); await page.mouse.up();
+    const ok = await page.waitForFunction((b) => { const l = [...document.querySelectorAll('#setupTypes .dtmode[data-mode="0"] [data-rname]')].map((i) => i.value); return l[0] === b[1] && l[1] === b[0]; }, { timeout: T(3000) }, before).then(() => true).catch(() => false);
+    if (ok) break;
+    if (k >= 2) assert.fail('Kanal ließ sich nicht verschieben');
+  }
   // Modus duplizieren, speichern
   await clickNow('#setupTypes [data-mdup="0"]');
   await page.waitForSelector('#setupTypes [data-save]:not([disabled])', { timeout: T(3000) });
@@ -3181,14 +3212,7 @@ await step('Einrichten › Gerätetypen: suchen, ansehen, als eigenes Gerät kop
 await step('Einrichten › Gerätetypen: Bereiche eines Kanals und technische Daten ändern, speichern, im 3D-Modell übernommen', async () => {
   await page.click('#areas button[data-area="setup"]');
   await subnav('types');
-  await setVal('#setupTypes [data-q]', 'Generic RGBW');
-  await page.waitForFunction(() => [...document.querySelectorAll('#setupTypes [data-pick]')].some((b) => /Generic RGBW/.test(b.textContent)), { timeout: T(5000) });
-  // die Liste wird nach dem Suchen neu gezeichnet – Klick wiederholen, bis der Gerätetyp offen ist
-  for (let k = 0; k < 4; k++) {
-    await page.evaluate(() => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => /Generic RGBW/.test(b.textContent))?.click());
-    if (await page.waitForSelector('#setupTypes .dtmode tbody tr', { timeout: T(3000) }).then(() => true).catch(() => false)) break;
-    if (k === 3) assert.fail('Gerätetyp Generic RGBW öffnet nicht');
-  }
+  await openDevType('Generic RGBW', 'Generic RGBW', 'RGBW$');   // die Liste wird nach dem Suchen neu gezeichnet – Klick wird wiederholt
   // Standard-Gerät: Bereiche und technische Daten nur ansehen
   assert.ok(await page.$('#setupTypes details.dtcap'), 'Kanäle und Bereiche sichtbar');
   // (im Testaufbau liegt Generic RGBW auch als eigenes Gerät vor – dann ist es änderbar)
@@ -3318,8 +3342,12 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   await page.waitForSelector('.pad[data-item="kFn"] kbd.padkey', { timeout: T(5000) });
   dialogAnswer = {};
   await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyK')?.keys?.kFn === 'k'), { timeout: T(5000), polling: 300 });
-  await page.keyboard.press('k');
-  await page.waitForFunction((q) => window.ldc.api.call('function.get', { id: q }).then((x) => x.running), { timeout: T(5000), polling: 200 }, q0);
+  for (let k = 0; ; k++) {   /* gedrosselte CPU: die Taste kann vor dem Neuzeichnen der Kacheln ankommen – nur nachdrücken, solange die Szene aus ist */
+    await page.keyboard.press('k');
+    const on = await page.waitForFunction((q) => window.ldc.api.call('function.get', { id: q }).then((x) => x.running), { timeout: T(5000), polling: 200 }, q0).then(() => true).catch(() => false);
+    if (on) break;
+    if (k >= 2) assert.fail('Taste „k“ schaltet die Szene nicht');
+  }
   // Kontextmenü › Bearbeiten öffnet den Dialog des Elements
   await rightClickRetry('.pad[data-item="kFn"]');
   await clickNow('#ctxMenu button[data-ctx="edit"]');
@@ -3351,11 +3379,16 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   // Anordnen per Ziehen im Bearbeiten-Modus: „Blackout“ vor die erste Szene ziehen
   await page.click('#tEdit');
   await page.waitForFunction(() => document.body.classList.contains('editing'), { timeout: T(3000) });
-  const from = await (await page.$('.pad[data-item="kBo"]')).boundingBox();
-  const to = await (await page.$('.pad[data-item="kFn"]')).boundingBox();
-  await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down();
-  await page.mouse.move(to.x + 10, to.y + to.height / 2, { steps: 8 }); await page.mouse.up();
-  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyK').pages[0].items[0].id === 'kBo'), { timeout: T(5000), polling: 300 });
+  for (let k = 0; ; k++) {   /* Ziehen mit frisch gemessenen Positionen; ging es ins Leere (Seite zeichnete neu), noch einmal */
+    const from = await (await page.$('.pad[data-item="kBo"]')).boundingBox();
+    const to = await (await page.$('.pad[data-item="kFn"]')).boundingBox();
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height / 2); await page.mouse.down();
+    await page.mouse.move(to.x + 10, to.y + to.height / 2, { steps: 8 }); await page.mouse.up();
+    const ok = await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.find((l) => l.id === 'lyK').pages[0].items[0].id === 'kBo'), { timeout: T(5000), polling: 300 }).then(() => true).catch(() => false);
+    if (ok) break;
+    if (k >= 2) assert.fail('Blackout-Knopf ließ sich nicht nach vorn ziehen');
+    if (await page.$('#dlgItem[open]')) await clickNow('#dlgItem button[value="cancel"]');
+  }
   // Seiten-Einstellungen: „nur eine an“ und Überblenden 0,5 s
   await page.$eval('#pgSolo', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.select('#pgFade', '500');
@@ -3377,11 +3410,16 @@ await step('Layout: Kontextmenü (Rechtsklick), Taste zuweisen und drücken, Bla
   }, autoSc.id);
   // Größe am Griff ziehen: Blackout-Knopf größer → gespeichert, Schrift wächst mit
   const fs0 = await page.$eval('.pad[data-item="kBo"] b', (b) => parseFloat(getComputedStyle(b).fontSize));
-  await page.$eval('.pad[data-item="kBo"]', (el) => el.scrollIntoView({ block: 'center' })); await sleep(200);
-  const rz = await (await page.$('.pad[data-item="kBo"] .rsz')).boundingBox();
-  await page.mouse.move(rz.x + rz.width / 2, rz.y + rz.height / 2); await page.mouse.down();
-  await page.mouse.move(rz.x + 200, rz.y + 180, { steps: 8 }); await page.mouse.up();
-  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => { const sp = r.value.find((l) => l.id === 'lyK').spans?.kBo; return sp && sp[0] >= 4 && sp[1] >= 6; }), { timeout: T(5000), polling: 300 });
+  for (let k = 0; ; k++) {
+    await page.$eval('.pad[data-item="kBo"]', (el) => el.scrollIntoView({ block: 'center' })); await sleep(200);
+    const rz = await (await page.$('.pad[data-item="kBo"] .rsz')).boundingBox();
+    await page.mouse.move(rz.x + rz.width / 2, rz.y + rz.height / 2); await page.mouse.down();
+    await page.mouse.move(rz.x + 200, rz.y + 180, { steps: 8 }); await page.mouse.up();
+    const ok = await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => { const sp = r.value.find((l) => l.id === 'lyK').spans?.kBo; return sp && sp[0] >= 4 && sp[1] >= 6; }), { timeout: T(5000), polling: 300 }).then(() => true).catch(() => false);
+    if (ok) break;
+    if (k >= 2) assert.fail('Größe ließ sich nicht ziehen');
+    if (await page.$('#dlgItem[open]')) await clickNow('#dlgItem button[value="cancel"]');
+  }
   await page.waitForSelector('.pad[data-item="kBo"] b', { timeout: T(3000) });
   const fs1 = await page.$eval('.pad[data-item="kBo"] b', (b) => parseFloat(getComputedStyle(b).fontSize));
   assert.ok(fs1 > fs0 + 4, `Schrift wächst mit (${fs0} → ${fs1} px)`);
@@ -3431,8 +3469,14 @@ await step('Touch: kurz tippen schaltet beim Loslassen, lange drücken öffnet n
   assert.strictEqual(await page.evaluate((i) => window.ldc.api.call('function.get', { id: i }).then((x) => x.running), q), false, 'lange drücken schaltet nicht');
   await page.keyboard.press('Escape');
   // kurz tippen: schaltet
-  await touch('pointerdown'); await sleep(120); await touch('pointerup');
-  await page.waitForFunction((i) => window.ldc.api.call('function.get', { id: i }).then((x) => x.running), { timeout: T(5000), polling: 200 }, q);
+  for (let k = 0; ; k++) {   /* gedrosselte CPU: kommt das Loslassen erst nach der Lange-drücken-Zeit an, gilt es als langes Drücken – noch einmal tippen */
+    await page.waitForFunction(() => document.querySelector('#ctxMenu').hidden, { timeout: T(3000) }).catch(() => {});
+    await touch('pointerdown'); await sleep(120); await touch('pointerup');
+    const on = await page.waitForFunction((i) => window.ldc.api.call('function.get', { id: i }).then((x) => x.running), { timeout: T(5000), polling: 200 }, q).then(() => true).catch(() => false);
+    if (on) break;
+    if (k >= 2) assert.fail('kurz tippen schaltet nicht');
+    if (await page.$('#ctxMenu:not([hidden])')) await page.keyboard.press('Escape');
+  }
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
 });
 
@@ -3516,13 +3560,23 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   // (Auswahl per Text: früher steckte im Wert ein NUL-Zeichen, das der HTML-Parser ersetzt – Ausgang ließ sich nicht wählen)
   const art = await page.$eval(`#ioRows tr[data-u="${n + 1}"] select.out`, (s) => [...s.options].find((o) => o.textContent.startsWith('ArtNet:'))?.value);
   if (art) {
-    await page.select(`#ioRows tr[data-u="${n + 1}"] select.out`, art);
-    await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].outputs[0]?.plugin === 'ArtNet'), { timeout: T(5000), polling: 300 }, n);
-    await page.waitForSelector(`#ioRows tr[data-u="${n + 1}"] .ioNet`, { timeout: T(5000) });
-    await page.click(`#ioRows tr[data-u="${n + 1}"] .ioNet`);
-    await page.waitForSelector(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`, { timeout: T(5000) });
-    await setVal(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`, '10.1.2.3');
-    await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].outputs[0]?.params?.outputIP === '10.1.2.3'), { timeout: T(5000), polling: 300 }, n);
+    /* wie oben: die Zeile wird nach jeder Wahl (zweimal) neu gezeichnet – wählen, aufklappen und eintragen jeweils wiederholen, bis es in QLC+ ankommt */
+    for (let i = 1; ; i++) {
+      await page.waitForSelector(`#ioRows tr[data-u="${n + 1}"] select.out`, { timeout: T(5000) });
+      await page.select(`#ioRows tr[data-u="${n + 1}"] select.out`, art);
+      if (await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].outputs[0]?.plugin === 'ArtNet'), { timeout: T(3000), polling: 300 }, n).then(() => true, () => false)) break;
+      if (i >= 3) assert.fail('Art-Net-Ausgang ließ sich nicht wählen');
+    }
+    for (let i = 1; ; i++) {
+      await page.waitForSelector(`#ioRows tr[data-u="${n + 1}"] .ioNet`, { timeout: T(5000) });
+      if (!(await page.$(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`))) await clickRetry(`#ioRows tr[data-u="${n + 1}"] .ioNet`);
+      const shown = await page.waitForSelector(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`, { timeout: T(3000) }).then(() => true, () => false);
+      if (shown) {
+        await setVal(`#ioRows tr.ioNetRow[data-u="${n + 1}"] input[data-k="outputIP"]`, '10.1.2.3').catch(() => {});
+        if (await page.waitForFunction((k) => window.ldc.api.call('io.get').then((r) => r.universes[k].outputs[0]?.params?.outputIP === '10.1.2.3'), { timeout: T(3000), polling: 300 }, n).then(() => true, () => false)) break;
+      }
+      if (i >= 4) assert.fail('Ziel-IP für Art-Net kam nicht in QLC+ an');
+    }
     // Knopf zeigt die neue IP, sobald die Zeile neu gezeichnet ist (kommt kurz nach der Änderung in QLC+)
     await page.waitForFunction((k) => /10\.1\.2\.3/.test(document.querySelector(`#ioRows tr[data-u="${k}"] .ioNet`)?.textContent || ''), { timeout: T(5000), polling: 200 }, n + 1);
   } else console.log('    (kein Art-Net-Plugin – Netzwerk-Einstellungen übersprungen)');
@@ -4699,27 +4753,29 @@ await step('Lampen per Sprache / Text anlegen: Karten füllen sich (Gerät, Modu
   await page.waitForSelector('#dlgVoiceFx[open]', { timeout: T(3000) });
   const say = async (t) => { await page.evaluate((x) => { document.querySelector('#vfText').value = x; document.querySelector('#vfForm').requestSubmit(); }, t); };
   await say('Neue Lampe Typ Stairville Par 36 COB, Name Sprach-Kanzel, Adresse 450, 8 Kanäle');
-  await page.waitForFunction(() => /bereit/.test(document.querySelector('.vfcard[data-i="0"]')?.textContent || '') && document.querySelector('.vfcard[data-i="0"] [data-k="mode"]')?.value === '8 Channel', { timeout: T(8000) });
+  await page.waitForFunction(() => /bereit/.test(document.querySelector('.vfcard[data-i="0"]')?.textContent || '') && document.querySelector('.vfcard[data-i="0"] [data-k="mode"]')?.value === '8 Channel', { timeout: T(12000) });
   await say('neue Lampe Typ generic rgbw Gruppe Sprachgruppe');
-  await page.waitForFunction(() => /bereit/.test(document.querySelector('.vfcard[data-i="1"]')?.textContent || '') && /frei: \d+/.test(document.querySelector('.vfcard[data-i="1"] [data-k="address"]')?.placeholder || ''), { timeout: T(8000) });
+  await page.waitForFunction(() => /bereit/.test(document.querySelector('.vfcard[data-i="1"]')?.textContent || '') && /frei: \d+/.test(document.querySelector('.vfcard[data-i="1"] [data-k="address"]')?.placeholder || ''), { timeout: T(12000) });
   await say('Lampe 2 Name Sprach-Altar');
   await page.waitForFunction(() => document.querySelector('.vfcard[data-i="1"] [data-k="name"]')?.value === 'Sprach-Altar', { timeout: T(5000) });
   // Gerät suchen ohne „Typ“: mehrere Treffer → Vorschläge, genauer sagen grenzt ein, „Nummer …“ wählt; ungenau („Eurolight“) findet trotzdem
   await say('neue Lampe Name Sprach-Suche');
   await page.waitForFunction(() => document.querySelectorAll('.vfcard').length === 3, { timeout: T(5000) });
   await say('led');
-  await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2 && /fehlt: Gerät/.test(document.querySelector('.vfcard[data-i="2"]').textContent), { timeout: T(8000) });
+  await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2 && /fehlt: Gerät/.test(document.querySelector('.vfcard[data-i="2"]').textContent), { timeout: T(12000) });
   await say('eurolight super strobe abl');   /* eindeutig auch mit der ganzen Bibliothek (Paket-Test) */
-  await page.waitForFunction(() => /Strobe/.test(document.querySelector('.vfcard[data-i="2"] [data-k="hit"]')?.selectedOptions[0]?.textContent || ''), { timeout: T(8000) });
+  await page.waitForFunction(() => /Strobe/.test(document.querySelector('.vfcard[data-i="2"] [data-k="hit"]')?.selectedOptions[0]?.textContent || ''), { timeout: T(12000) });
   await say('led');
-  await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2, { timeout: T(8000) });
+  await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2, { timeout: T(12000) });
+  await sleep(600);   /* gedrosselte CPU: die Vorschläge können nach der Suche noch einmal neu gezeichnet werden */
+  await page.waitForFunction(() => document.querySelectorAll('.vfcard[data-i="2"] [data-vfpick]').length >= 2, { timeout: T(12000) });
   const second = await page.$eval('.vfcard[data-i="2"] [data-vfpick="1"]', (b) => b.textContent.replace(/^\s*2\s*/, '').trim());
   await say('Nummer 2');
-  await page.waitForFunction((t) => (document.querySelector('.vfcard[data-i="2"] [data-k="hit"]')?.selectedOptions[0]?.textContent || '').startsWith(t.split(' ')[0]), { timeout: T(8000) }, second);
+  await page.waitForFunction((t) => (document.querySelector('.vfcard[data-i="2"] [data-k="hit"]')?.selectedOptions[0]?.textContent || '').startsWith(t.split(' ')[0]), { timeout: T(12000) }, second);
   await page.evaluate(() => document.querySelector('.vfcard[data-i="2"] [data-vfdel="2"]').click());
   await page.waitForFunction(() => document.querySelectorAll('.vfcard').length === 2, { timeout: T(5000) });
   await say('fertig');
-  await page.waitForFunction(() => !document.querySelector('#dlgVoiceFx').open, { timeout: T(10000) });
+  await page.waitForFunction(() => !document.querySelector('#dlgVoiceFx').open, { timeout: T(20000) });
   const made = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => /^Sprach-/.test(f.name)).map((f) => ({ id: f.id, name: f.name, address: f.address, channels: f.channels, model: f.model }))));
   const k = made.find((f) => f.name === 'Sprach-Kanzel'), al = made.find((f) => f.name === 'Sprach-Altar');
   assert.ok(k && k.address === 450 && k.channels === 8 && /PAR 36 COB/.test(k.model), JSON.stringify(made));
@@ -4727,7 +4783,7 @@ await step('Lampen per Sprache / Text anlegen: Karten füllen sich (Gerät, Modu
   const g = await page.evaluate(() => window.ldc.api.call('group.list').then((l) => l.find((x) => x.name === 'Sprachgruppe')));
   assert.ok(g && g.fixtures.includes(al.id), 'Gruppe angelegt: ' + JSON.stringify(g));
   await page.evaluate(async (a) => { await window.ldc.api.call('group.delete', { id: a.g }); for (const id of a.f) await window.ldc.api.call('fixture.remove', { id }); }, { g: g.id, f: made.map((f) => f.id) });
-  await page.waitForFunction(() => !window.ldc.st.show.fixtures.some((f) => /^Sprach-/.test(f.name)), { timeout: T(8000) });
+  await page.waitForFunction(() => !window.ldc.st.show.fixtures.some((f) => /^Sprach-/.test(f.name)), { timeout: T(12000) });
   await page.click('#areas button[data-area="play"]');
 });
 
@@ -6675,9 +6731,7 @@ await step('Einrichten › Gerätetypen: eigenen Typ umbenennen (Lampen ziehen m
     made.fx = await page.evaluate(() => window.ldc.api.call('fixture.add', { manufacturer: 'Webtest Thomann', model: 'Bi-Color PAR', mode: '2 Kanal', name: 'Umbenennen-Test', universe: 1, address: 505 }).then((r) => r.fixtures[0].id));
     await page.click('#areas button[data-area="setup"]');
     await subnav('types');
-    await setVal('#setupTypes [data-q]', 'Bi-Color PAR');
-    await page.waitForFunction(() => [...document.querySelectorAll('#setupTypes [data-pick]')].some((b) => /Bi-Color PAR/.test(b.textContent)), { timeout: T(5000) });
-    await page.evaluate(() => [...document.querySelectorAll('#setupTypes [data-pick]')].find((b) => /Bi-Color PAR/.test(b.textContent)).click());
+    await openDevType('Bi-Color PAR', 'Bi-Color PAR', '^Bi-Color PAR$');
     await page.waitForSelector('#setupTypes [data-rename]', { timeout: T(5000) });
     await clickNow('#setupTypes [data-rename]');
     await page.waitForSelector('#dlgRenDef[open] [data-rmodel]', { timeout: T(3000) });
@@ -6718,6 +6772,65 @@ await step('Einrichten › Gerätetypen: eigenen Typ umbenennen (Lampen ziehen m
     }, made.fx).catch(() => {});
     await page.click('#areas button[data-area="play"]').catch(() => {});
   }
+});
+
+await step('Redesign R5: Seitenkopf mit ⋯ rechts oben, ⓘ-Erklärung mit Hilfe-Link, leere Zustände mit Anleitung (Zeitpläne, Beispiel laden), Effekt/Szene aus dem Ablauf-Schritt als Schublade', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  /** ⋯ sitzt rechts in seiner Zeile (Seitenkopf bzw. Editor-Kopf) */
+  const moreRight = (box, head) => page.evaluate((b, h) => {
+    const row = document.querySelector(`${b} .${h}`); const m = row?.querySelector(':scope > .ovf.pgmore');
+    if (!row || !m || m.offsetParent === null) return 'fehlt';
+    const r = row.getBoundingClientRect(), mr = m.getBoundingClientRect();
+    return Math.abs(r.right - mr.right) <= 6 && mr.top - r.top < 50 ? 'ok' : `daneben (${Math.round(r.right - mr.right)} px, ${Math.round(mr.top - r.top)} px)`;
+  }, box, head);
+  for (const [sub, box] of [['scenes', '#setupScenes'], ['chaser', '#setupChaser'], ['show', '#setupShow'], ['script', '#setupScript'], ['patch', '#setupPatch']]) {
+    await subnav(sub);
+    await page.waitForFunction((b) => document.querySelector(`${b} .pghead .ovf.pgmore`)?.offsetParent, { timeout: T(5000) }, box);
+    assert.strictEqual(await moreRight(box, 'pghead'), 'ok', `⋯ im Seitenkopf ${sub}`);
+  }
+  // Szenen-Editor: Name · ▶ Anspielen (Hauptknopf) · ⋯ rechts oben; Seltenes (Duplizieren, Löschen …) liegt im ⋯
+  await subnav('scenes');
+  await clickRetry('#scList button[data-id]');
+  await page.waitForSelector('#scEdit .edhead #scName', { timeout: T(5000) });
+  assert.strictEqual(await moreRight('#scEdit', 'edhead'), 'ok', '⋯ im Szenen-Editor');
+  assert.ok(await page.$eval('#scPlay', (b) => b.classList.contains('primary') && b.closest('.edhead') !== null), '▶ Anspielen ist der Hauptknopf im Kopf');
+  for (const id of ['scDup', 'scDel', 'scCmp', 'scCapture']) assert.ok(await page.$eval('#' + id, (b) => !!b.closest('.ovfmenu')), id + ' im ⋯');
+  // ⓘ antippen: Erklärung am Knopf, „In der Hilfe lesen“ öffnet die Hilfe mit dem Thema
+  await page.$eval('#setupScenes .pghead .itip', (b) => b.scrollIntoView({ block: 'center' })); await sleep(300);
+  await page.click('#setupScenes .pghead .itip');
+  await page.waitForSelector('.itippop', { timeout: T(3000) });
+  assert.match(await page.$eval('.itippop', (e) => e.textContent), /Licht-Zustand/);
+  await page.click('.itippop [data-help-topic]');
+  await page.waitForFunction(() => document.querySelector('#dlgHelp').open && document.querySelector('#hlSearch').value === 'Szenen', { timeout: T(5000) });
+  assert.strictEqual(await page.$('.itippop'), null, 'Erklärung geht zu');
+  await page.click('#dlgHelp button[value="ok"]');
+  // leerer Zustand: Zeitpläne ohne Einträge → Karte mit Anleitung; „Beispiel laden“ legt zwei an
+  const saved = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'schedules' }).then((r) => r.value ?? null));
+  try {
+    await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'schedules', value: [] }));
+    await subnav('sched');
+    await page.waitForSelector('#setupSched [data-emptycard] button.primary', { timeout: T(5000) });
+    assert.ok(await page.$eval('#setupSched .sched', (t) => t.hidden), 'leere Tabelle versteckt');
+    assert.ok(await page.$('#setupSched [data-emptycard] [data-help-topic]'), 'Link in die Hilfe');
+    await page.click('#setupSched [data-emptycard] [data-example]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupSched tr[data-i]').length === 2 && !document.querySelector('#setupSched [data-emptycard]'), { timeout: T(5000) });
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'schedules' }).then((r) => (r.value || []).length === 2), { timeout: T(5000), polling: 300 });
+  } finally {
+    await page.evaluate((v) => window.ldc.api.call('project.extra.set', { key: 'schedules', value: v ?? [] }), saved);
+  }
+  // leerer Zustand mit Knopf, der den Knopf der Seite auslöst (gleicher Weg): Audio & Video ohne Dateien bzw. eine Liste mit Einträgen
+  await subnav('media');
+  await page.waitForFunction(() => document.querySelector('#setupMedia [data-rows] tr'), { timeout: T(5000) });
+  if (await page.$('#setupMedia [data-emptycard]')) assert.ok(await page.$('#setupMedia [data-emptycard] [data-proxy="#setupMedia [data-file]"]'), 'Hochladen aus der Karte');
+  // Ablauf-Schritt: ✎ öffnet die Szene als Schublade über dem Ablauf, „Fertig“ führt zurück
+  await subnav('chaser');
+  await page.waitForFunction(() => document.querySelector('#setupChaser [data-rows] tr[data-i] [data-drawersel]'), { timeout: T(8000) });
+  await clickNow('#setupChaser [data-rows] tr[data-i] [data-drawersel]');
+  await page.waitForFunction(() => document.querySelector('.drawer.shown .drawerbody > .indrawer'), { timeout: T(5000) });
+  assert.ok(await page.evaluate(() => ['setupScenes', 'setupMatrix', 'setupEfx', 'setupColl'].includes(document.querySelector('.drawer .indrawer').id)), 'Editor in der Schublade');
+  await clickNow('.drawer [data-drawerdone]');
+  await page.waitForFunction(() => !document.querySelector('.drawer') && !document.querySelector('#setupChaser').hidden && document.querySelector('#setupScenes').parentElement.id === 'areaSetup', { timeout: T(5000) });
+  await page.click('#areas button[data-area="play"]');
 });
 
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {

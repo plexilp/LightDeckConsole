@@ -105,6 +105,20 @@ Gruppe (Farbe mit W/A/UV, Helligkeit, „Ausnahmen je Lampe“ mit Kanälen) –
 für R5 wiederverwendbar; Tablet/PC rechts ~60 %, Handy von unten), „✓ Fertig“ zurück ins Lied beim selben Teil. Lied-Editor nach der
 Leitidee: Wichtiges sichtbar, „Mehr“ (Energie je Gruppe, Kanäle, Effekte, Teil-Notiz; Notizen & Besetzung) je Gerät gemerkt
 (`js/morefold.js`), Duplizieren/Exportieren/Neu berechnen/Löschen im „⋯“; Bilder in `lightdeck/docs/redesign/r4/README.md`.
+R5 umgesetzt (2026-12-20): Durchgang durch alle Seiten nach der Leitidee mit gemeinsamen Bausteinen (`js/pagekit.js`): Seitenkopf
+(ein Hauptknopf, höchstens ein, zwei Nebenknöpfe, ⓘ, Zähler, **⋯ immer rechts oben**) und Editor-Kopf (Name · Hauptaktion „▶ Anspielen“ ·
+⋯ rechts oben, Linie in der Bereichsfarbe) in Geräte, Gerätetypen (auch ⋯ je Modus), Gruppen, Mischpult, Szenen, RGB-Muster,
+Bewegungen, Kollektionen, Paletten, Abläufe, Sequenzen, Shows, Skripte, Audio & Video, Planer, Präsentation, Alle Funktionen (⋯ je Zeile),
+Zeitpläne, Raum; Seltenes (Duplizieren, Umbenennen, Exportieren, Löschen, CSV/Drucken, Start-Blickwinkel …) im ⋯ – IDs/Daten-Attribute
+blieben gleich. **Mehr** (`morefold.js`, je Gerät gemerkt): Ein-/Ausblenden + Notiz (Szene), Wiederholen/Richtung/Notiz (Ablauf, Sequenz),
+Mischen/Wirkt auf/Dimmer/Notiz (RGB-Muster), Frequenz/Phase/Notiz (Bewegung), Raster und Einrasten (Show), „aus einem Ablauf füllen“ +
+ChurchTools (Planer), Regeln (Präsentation), Tonausgang (Audio & Video). **Leere Zustände mit Anleitung** (Karte: was ist das, 1–2 Knöpfe,
+„? In der Hilfe lesen“; Knöpfe lösen über `data-proxy` den vorhandenen Knopf der Seite aus) in allen Listen, im Ablauf und im Bedienen;
+„📄 Beispiel laden“ für Skripte und Zeitpläne. **ⓘ-Hinweise** (antippen statt darüberfahren, Hilfe-Link mit Thema) an Seiten und
+nicht selbsterklärenden Feldern (Blind, Ein-/Ausblenden, Mischen, Mehrere Lampen, Standard-Stimmung, Master, Alles aus, Live-Abschnitte,
+Raum). **Schublade** allgemein (`ctx.openFnDrawer`): ✎ im Ablauf-Schritt öffnet Szene/RGB-Muster/Bewegung/Kollektion über dem Ablauf,
+Effekt-Chips im Lied-Teil ebenso. Einheitlich „▶ Anspielen“ für Vorschauen (statt „Testen“/„Probieren“). Kleine Bedienelemente im
+Szenen-Editor auf ≥ 36 px (Verlauf ✕/＋, Farbpunkte 40 px, Haken 22 px). Bilder in `lightdeck/docs/redesign/r5/README.md`.
 R1 Farb-System + Knopf-Stufen + Kopfzeile aufräumen + Status-Punkt (sichtbarste Wirkung, wenig Risiko)
 R2 Einstellungs-Dialog + Autosave „bei jeder Änderung“
 R3 Orientierung: Einrichten-Startseite, Brotkrumen, Absprünge + Rückweg

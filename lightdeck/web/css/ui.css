@@ -426,3 +426,80 @@ details.morefold.sgsec > summary { color: var(--text); }
   .drawerpanel { top: 0; left: 0; width: 100vw; border-left: 0; border-top: 2px solid var(--ac); border-radius: 0; transform: translateY(40px); box-shadow: 0 -18px 40px rgba(0,0,0,.6); }
 }
 body.drawer-open { overflow: hidden; }
+
+/* ------------------------------------------------------------------ R5 Durchgang alle Seiten (pagekit.js)
+   Seitenkopf (Hauptknopf · ⓘ · … · ⋯), Editor-Kopf (Name · Hauptaktion · ⓘ · ⋯ rechts oben), ⓘ-Erklärung, leere Zustände */
+.pghead, .edhead { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.pghead > button, .edhead > button, .pghead > label > select, .pghead > select { min-height: 40px; }
+.edhead > input:first-child, .edhead > label.grow { flex: 1 1 180px; min-width: 0; }
+.edhead > input:first-child { min-height: 40px; font-size: 16px; font-weight: 600; }
+.pghead .ovfbtn, .edhead .ovfbtn { min-width: 44px; min-height: 40px; font-size: 18px; line-height: 1; border-radius: 10px; }
+.edhead { padding-bottom: 8px; margin-bottom: 6px; border-bottom: 1px solid color-mix(in srgb, var(--ac, var(--c-sys)) 35%, #0b0d12); }
+.edhead .grow:last-of-type { flex: 0 1 0; }
+.pghead .ovf.pgmore, .edhead .ovf.pgmore { margin-left: auto; }
+/* zweite Zeile im Editor-Kopf: Umschalter (Blind, Vorschau …) leise darunter */
+.edtoggles { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; margin: -2px 0 4px; }
+/* ⓘ-Knopf: rund, Bereichsfarbe, Ziel ≥ 36 px */
+button.itip { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; min-width: 36px; min-height: 36px; padding: 0;
+  border-radius: 50%; border: 1px solid color-mix(in srgb, var(--ac, var(--c-sys)) 45%, #0b0d12); background: transparent; color: var(--ac, var(--c-sys));
+  font-size: 17px; font-weight: 700; line-height: 1; flex: none; cursor: help; }
+button.itip:hover, button.itip[aria-expanded="true"] { background: color-mix(in srgb, var(--ac, var(--c-sys)) 16%, #0b0d12); }
+.itippop { position: fixed; z-index: 970; max-width: min(340px, calc(100vw - 16px)); padding: 10px 12px; border-radius: 12px; background: var(--panel);
+  border: 1px solid var(--ac, var(--line2)); box-shadow: 0 12px 34px rgba(0,0,0,.6); font-size: 14px; line-height: 1.45; color: var(--text); }
+.itippop p { margin: 0; }
+.itippop .linkbtn { margin-top: 6px; min-height: 36px; padding: 0; color: var(--ac, var(--accent)) !important; }
+/* leerer Zustand: freundliche Karte mit Anleitung */
+.emptycard { display: flex; gap: 14px; align-items: flex-start; padding: 16px 18px; margin: 8px 0; border-radius: 14px; list-style: none;
+  border: 1px dashed color-mix(in srgb, var(--ac, var(--c-sys)) 55%, #0b0d12); background: color-mix(in srgb, var(--ac, var(--c-sys)) 7%, #0b0d12); }
+.emptyicon { font-size: 30px; line-height: 1; flex: none; }
+.emptytext { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.emptytext b { font-size: 16px; color: var(--text); }
+.emptytext p { margin: 0; color: var(--muted); font-size: 14px; line-height: 1.5; white-space: normal; }
+.emptybtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.emptybtns button { min-height: 40px; }
+.emptybtns .linkbtn { color: var(--ac, var(--accent)) !important; }
+.sclist > li.emptyli { grid-column: 1 / -1; }
+.sclist .emptycard { padding: 12px 14px; }
+.sclist .emptycard .emptyicon { font-size: 24px; }
+@media (max-width: 640px) { .emptycard { padding: 12px; gap: 10px; } .emptyicon { font-size: 24px; } }
+/* Szenen-Editor: kleine Bedienelemente auf ≥ 36 px (Farbverlauf ✕ und ＋, Farbpunkte, Haken) */
+.scgcard .scgrad .gstops { gap: 6px; }
+.scgcard .scgrad .gstop { gap: 2px; }
+.scgcard .scgrad .gstop input[type=color] { width: 40px; height: 40px; min-height: 40px; padding: 2px; border-radius: 10px; }
+.scgcard .scgrad .gstop [data-grm] { min-height: 36px; min-width: 36px; width: 36px; height: 36px; margin: 0; font-size: 13px; }
+.scgcard .scgrad [data-gadd] { min-width: 40px; min-height: 40px; }
+.scedit label.chk, .scpicker .pkl, .edtoggles .blindsw { min-height: 40px; }
+.scedit label.chk input[type=checkbox], .scpicker input[type=checkbox], .edtoggles input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+.edtoggles .blindsw { margin-left: 0; }
+.mxquick .qsw { width: 40px; height: 40px; }
+.mxquick .qsw.pal { min-width: 40px; border-radius: 20px; }
+.plsrc { grid-template-columns: minmax(0, 1fr) !important; }
+/* Handy: Kopfzeile – Hauptknopf(e) und ⋯ in der ersten Zeile, ⓘ und Zähler darunter; Editor-Kopf: Name + ⋯ oben, Hauptaktion darunter */
+@media (max-width: 640px) {
+  .pghead > .grow { display: none; }
+  .pghead > .ovf.pgmore { order: 50; margin-left: auto; }
+  .pghead > .itip, .pghead > span.muted { order: 98; }
+  .edhead > input:first-child, .edhead > label.grow, .scedit .edhead > #scName, .scedit .edhead > .nameinput { flex: 1 0 calc(100% - 62px); width: 0; box-sizing: border-box; }
+  .edhead > .grow { display: none; }
+  .edhead > .ovf.pgmore { order: 1; }
+  .edhead > :not(input:first-child):not(label.grow):not(.ovf):not(.grow) { order: 2; }
+}
+/* Ziele ≥ 36 px: Haken im Seitenkopf, „Kanäle“ in der Lampen-Zeile, „ChurchTools einrichten“ */
+.pghead > label, .pghead label.chk { display: inline-flex; align-items: center; gap: 6px; min-height: 40px; }
+.pghead input[type=checkbox] { width: 22px; height: 22px; flex: none; }
+.scfx details.more summary, [data-ctcfg] > summary { min-height: 36px; display: flex; align-items: center; }
+/* R5 Geräte-Prüfung: Bedienelemente überall ≥ 36 px (Reiter-Pillen, Auswahlfelder, Haken mit Beschriftung, Aufklapper, kleine ✕) */
+.area .seg button, .area .roombar select, .area .roombar .ovfbtn { min-height: 36px; }
+.area .roombar .ovfbtn { min-width: 40px; }
+.area label:has(> input[type=checkbox]), .area label:has(> span > input[type=checkbox]) { min-height: 36px; align-items: center; }
+.area label:has(> input[type=checkbox]):not(.chk.span2) { display: inline-flex; gap: 6px; }
+.area input[type=checkbox] { min-width: 20px; min-height: 20px; }
+.area details > summary { min-height: 36px; box-sizing: border-box; padding-top: 8px; padding-bottom: 8px; }
+.area details.morefold > summary { padding-top: 0; padding-bottom: 0; }
+.mxc button { min-height: 36px; min-width: 36px; }
+.mxquick #mxSlot { min-height: 36px; }
+#ioRows .unirm { min-width: 36px; }
+#patchPlan button, .patchplan button { min-height: 36px; }
+#fxRows .fxacts button { min-width: 36px; }
+.setupsteps td.mv button, .cueeditor td.mv button { min-width: 36px; }
+.fxmk label.mklbl { display: inline-flex; align-items: center; justify-content: center; min-width: 36px; min-height: 36px; cursor: pointer; }

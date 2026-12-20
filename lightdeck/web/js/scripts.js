@@ -3,19 +3,20 @@
 import { listTools } from './listsort.js';
 import { t } from './i18n.js';
 import { fnOptions } from './fnselect.js';
+import { pageHead, moreMenu, mi, emptyCard } from './pagekit.js';
 // Befehle per Knopf einfügen, damit man die Schreibweise nicht kennen muss. Engine.systemCommand ist gesperrt.
 
 /** @param {{api, $, esc, banner}} ctx */
 export function mountScripts(ctx) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupScript');
-  box.innerHTML = `<div class="row">
-      <label>${t('Skript')} <select data-sel aria-label="${t('Skript')}"></select></label>
-      <button type="button" data-new>${t('＋ Neues Skript')}</button>
-      <button type="button" data-rename title="${t('Skript umbenennen')}">${t('✎ Umbenennen')}</button><button type="button" data-dup title="${t('Kopie des Skripts anlegen')}">${t('⧉ Duplizieren')}</button><button type="button" data-del title="${t('Skript löschen')}">${t('🗑 Löschen')}</button>
-      <span class="grow"></span>
-      <button type="button" data-run class="primary">${t('▶ Ausführen')}</button><button type="button" data-stop>${t('■ Stopp')}</button></div>
-    <p class="muted small">${t('Ein Skript läuft Zeile für Zeile in QLC+ ab – z. B. Szene an, 10 Sekunden warten, nächste Szene.\n      Befehle über die Knöpfe einfügen; Kenner schreiben JavaScript mit <code>Engine.…</code>.')}</p>
+  box.innerHTML = `${pageHead({ primary: `<label>${t('Skript')} <select data-sel aria-label="${t('Skript')}" translate="no"></select></label>
+      <button type="button" data-new>${t('＋ Neues Skript')}</button>`,
+      tip: t('Ein Skript läuft Zeile für Zeile in QLC+ ab – z. B. Szene an, 10 Sekunden warten, nächste Szene.\n      Befehle über die Knöpfe einfügen; Kenner schreiben JavaScript mit <code>Engine.…</code>.').replace(/<\/?code>/g, ''), topic: 'Skript',
+      info: `<button type="button" data-run>${t('▶ Ausführen')}</button><button type="button" data-stop>${t('■ Stopp')}</button>`,
+      more: moreMenu([mi('data-rename', '✎', t('Umbenennen'), t('Skript umbenennen')), mi('data-dup', '⧉', t('Duplizieren'), t('Kopie des Skripts anlegen')), mi('data-del', '🗑', t('Löschen'), t('Skript löschen'), 'danger')], t('Weitere Aktionen für dieses Skript')) })}
+    <div data-emptybox hidden></div>
+    <div data-body>
     <div class="row scins">
       <select data-fn aria-label="${t('Funktion')}"></select>
       <button type="button" data-ins="start">${t('＋ starten')}</button><button type="button" data-ins="stop">${t('＋ stoppen')}</button>
@@ -25,7 +26,7 @@ export function mountScripts(ctx) {
       <button type="button" data-ins="loop">${t('＋ Schleife')}</button></div>
     <textarea data-text class="sctext" spellcheck="false" rows="14" aria-label="${t('Skript')}"></textarea>
     <div class="row"><span data-err class="small"></span><span class="grow"></span><span data-state class="muted small"></span>
-      <button type="button" data-save class="primary">${t('✓ Speichern')}</button></div>`;
+      <button type="button" data-save class="primary">${t('✓ Speichern')}</button></div></div>`;
   let fns = [], cur = null, dirty = false;
   const ta = box.querySelector('[data-text]');
 
@@ -42,6 +43,11 @@ export function mountScripts(ctx) {
       ta.value = cur?.text ?? ''; ta.disabled = !cur; dirty = false;
       for (const b of box.querySelectorAll('[data-rename], [data-dup], [data-del], [data-run], [data-stop], [data-save]')) b.disabled = !cur;
       showErr(); state();
+      box.querySelector('[data-body]').hidden = !scripts.length;
+      const eb = box.querySelector('[data-emptybox]'); eb.hidden = !!scripts.length;
+      if (!scripts.length && !eb.firstChild) eb.innerHTML = emptyCard({ icon: '📜', title: t('Noch keine Skripte'),
+        text: t('Ein Skript läuft Zeile für Zeile ab: Szene an, warten, nächste Szene – ohne Programmieren, die Befehle kommen per Knopf. Für Kenner: JavaScript mit Engine.…'),
+        actions: [{ attrs: 'data-proxy="#setupScript [data-new]"', label: '＋ ' + t('Erstes Skript anlegen'), primary: true }, { attrs: 'data-example', label: '📄 ' + t('Beispiel laden') }], topic: 'Skript' });
     } catch (e) { if (e.code !== 'closed') banner(t('Skripte: {error}', { error: e.message }), 'bad'); }
   }
   function showErr() {
@@ -64,8 +70,16 @@ export function mountScripts(ctx) {
     ta.focus(); dirty = true; state();
   }
   box.addEventListener('click', async (e) => {
-    const el = e.target;
+    const el = e.target.closest('button') || e.target;
     try {
+      if (el.matches('[data-example]')) {   /* Beispiel: zwei Szenen nacheinander mit Pause */
+        const sc = fns.filter((f) => f.type === 'Scene').slice(0, 2);
+        const lines = [`// ${t('Beispiel: Szenen nacheinander, dazwischen warten')}`];
+        for (const f of sc) lines.push(`Engine.startFunction(${f.id}); // ${f.name}`, 'Engine.waitTime(5000); // 5 s');
+        if (sc[0]) lines.push(`Engine.stopFunction(${sc[0].id}); // ${sc[0].name}`);
+        if (!sc.length) lines.push('Engine.setBlackout(true);', 'Engine.waitTime(2000); // 2 s', 'Engine.setBlackout(false);');
+        const s2 = await api.call('script.create', { name: t('Beispiel-Skript'), text: lines.join('\n') + '\n' }); await load(s2.id); return;
+      }
       if (el.matches('[data-new]')) {
         const name = prompt(t('Name des neuen Skripts:'), t('Skript {n}', { n: fns.filter((f) => f.type === 'Script').length + 1 })); if (!name) return;
         const s = await api.call('script.create', { name: name.trim(), text: '' }); await load(s.id); ta.focus(); return;
