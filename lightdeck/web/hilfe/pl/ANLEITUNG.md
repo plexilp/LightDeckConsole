@@ -29,6 +29,18 @@ Dotknij sekcji, aby ją rozwinąć, lub wyszukaj u góry hasło (np. „Pauza”
 
 Blackout, Wyłącz wszystko i Master widać we wszystkich sekcjach po prawej (na telefonie na dole).
 
+### Nagłówek, narzędzia i kolory
+
+Na górze zostają tylko: **kropka stanu** z „LightDeck”, obszary (Obsługa, Lista cue, Live, Konfiguracja, Sala), w Obsłudze duży
+**✎ Edytuj**, **🧰 Narzędzia** i **☰**. W 🧰 są 👤 zaloguj/wyloguj, 🎤 Mów (klawisz V), ▭ Scena (klawisz S), pełny ekran i ponowne
+załadowanie. Bez logowania **🔑 Zaloguj** jest od razu na górze. Wybór layoutu, **◐ Grupy** i **＋ Zapisz nastrój** są w Obsłudze nad
+kafelkami. Długie rzędy przycisków pokazują główne akcje, rzadziej używane są pod **⋯ Więcej** (dotknięcie otwiera, dotknięcie obok lub
+Escape zamyka). W trybie edycji cała powierzchnia ma **pomarańczową ramkę**, a u góry pasek „✎ Edytuj … ✓ Gotowe”.
+
+Każdy obszar ma kolor – taki sam w zakładkach, nawigacji, nagłówkach i odnośnikach: **pomarańczowy** sceny, kolory, Obsługa (i wszystkie
+główne przyciski) · **fioletowy** pieśni · **niebieski** listy cue, sekwencje, Planner · **turkusowy** efekty, ruchy, Live · **różowy** show,
+audio i wideo · **zielony** sala, oprawy, grupy · **szary** system · **czerwony** zagrożenie (usuwanie, blackout, awaria).
+
 ### Kafelki, Master, Blackout
 
 Każda scena i każdy chase to kafelek: dotknięcie włącza lub wyłącza. **Master** reguluje wszystko razem,
@@ -93,7 +105,7 @@ Włączenie na Pi: `lightdeck kiosk an` (zobacz [Instrukcja Raspberry Pi](RASPBE
 ### Obraz sali u góry: wysokość i wł./wył.
 
 Pod obrazem sali jest **uchwyt** (mały pasek): przeciągnięcie zmienia wysokość, zapamiętywaną osobno dla sekcji (Obsługa, Lista cue, Na żywo …) i urządzenia;
-**dwukrotne dotknięcie** resetuje. „▭ Scena” na pasku narzędzi całkowicie go ukrywa. Aby oszczędzić miejsce na tablecie: umieść obraz sali jako kafelek w layoucie.
+**dwukrotne dotknięcie** resetuje. 🧰 Narzędzia › „▭ Scena” (lub klawisz S) całkowicie go ukrywa. Aby oszczędzić miejsce na tablecie: umieść obraz sali jako kafelek w layoucie.
 
 ## Lista cue (od operatora)
 
@@ -103,7 +115,7 @@ Lista cue na nabożeństwo: „Teraz” i „Następny” duże, notatki do każ
   „Dalej” przechodzi od razu do następnego kroku.
 - Jeśli krok ma stały czas trzymania, **odliczanie** pokazuje, kiedy pójdzie dalej.
 - **＋ Sekwencja:** ustaw światło, „＋ Krok” zapisuje je jako następny krok (bez wcześniejszego tworzenia scen); „📷 przejmij” zastępuje światło kroku.
-- 📋 **W Plannerze** otwiera listę cue w Plannerze nabożeństwa.
+- **⋯ Więcej** › 📋 **W Plannerze** otwiera listę cue w Plannerze nabożeństwa. W **⋯ Więcej** są też ＋ Nowa lista cue, ＋ Sekwencja i ⧉ Duplikuj.
 - **Widok pokazu** (przełącznik u góry „Lista | Pieśń | **Show**”): wybierz pokaz, duży czas (upłynęło i zostało), **▶ Odtwórz / ⏸ Pauza**,
   **■ Stop**, pasek postępu z kreskami znaczników (dotknięcie skacze tam), duże **przyciski znaczników** w ich kolejności
   („Refren ▶” – bieżący świeci; dla zespołu na żywo: skakanie zamiast stałych czasów), **Teraz gra** (ścieżka · scena, ile jeszcze)
@@ -544,8 +556,12 @@ Na żywo › Nadpisane › zwolnij „Mikser interfejsu QLC+ (Simple Desk)” lu
 
 ## Połączenie
 
-Kropka w lewym górnym rogu pokazuje, czy urządzenie jest połączone z LightDeck: **zielona** = połączono, **migająca żółta** = trwa łączenie,
-**czerwona** = brak połączenia. Obok widać wtedy np. „Brak połączenia – łączę ponownie … · stan sprzed 40 s”.
+**Kropka stanu** w lewym górnym rogu: **zielona** = wszystko dobrze · **żółta** = wolno lub niestabilnie (długi czas odpowiedzi,
+przed chwilą przerwa albo samo urządzenie się zacina) · **czerwona** = brak połączenia · **pulsująca niebieska** = wczytywanie lub
+zapisywanie. **Dotknięcie** otwiera panel: czas odpowiedzi (ms), reakcja aplikacji, „połączono od”, ostatnia przerwa z przyczyną, liczniki
+i **⟳ Połącz ponownie**. Tam dla każdego urządzenia włącza się **„Pokaż ping obok kropki”** (np. obok pojawia się „42 ms”).
+
+Bez połączenia kropka miga na czerwono, dopóki LightDeck łączy się ponownie, a obok widać np. „Brak połączenia – łączę ponownie … · stan sprzed 40 s”.
 
 - Bez połączenia kafelki, suwaki i przyciski są **szare i zablokowane** – widać ostatni znany stan, światło mogło się już zmienić.
   Polecenia **nie** są przechowywane i wysyłane później (spóźnione polecenie światła byłoby groźniejsze niż żadne).

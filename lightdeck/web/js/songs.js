@@ -364,7 +364,7 @@ export function mountSongs(ctx, openEditor) {
         <select data-fxadd aria-label="${t('Effekt dazu')}">${fnOptions(effectFns, { empty: '＋ ' + t('Effekt dazu …') })}</select></div>
       <div class="row"><label>${t('Überblendzeit (s)')} <input type="number" data-pfade min="0" max="60" step="0.5" value="${(Number(p.fadeMs) || 0) / 1000}" class="tiny"></label>
         <span class="grow"></span>
-        <button type="button" data-ptry class="primary" title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button></div>`);
+        <button type="button" data-ptry title="${t('Diesen Teil als Vorschau in QLC+ abspielen – es läuft immer nur eine Vorschau')}">${tryLabel(p)}</button></div>`);
     syncPick();
   }
   const partFn = (p) => p.coll ?? p.scene ?? (exists(cur?.base) ? cur.base : null);

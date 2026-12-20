@@ -496,6 +496,7 @@ export function mountSetup(ctx) {
     if (name !== sub) window.ldcNav?.({ area: 'setup', sub: name });   // Zurück-Taste: vorheriger Unterbereich
     sub = name; localStorage.setItem(SUB_PREF, name);
     for (const b of document.querySelectorAll('#setupNav button')) b.classList.toggle('on', b.dataset.sub === name);
+    $('#areaSetup').dataset.ac = document.querySelector(`#setupNav button[data-sub="${CSS.escape(name)}"]`)?.dataset.ac || 'sys';   /* Bereichsfarbe der Unterseite */
     { /* gewählten Eintrag in der Navigation sichtbar halten (nur die Navigation scrollt, nicht die Seite) */
       const nav = $('#setupNav'), on = nav.querySelector('button.on');
       if (on && nav.scrollHeight > nav.clientHeight) {

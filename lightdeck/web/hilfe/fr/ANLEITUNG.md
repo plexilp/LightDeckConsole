@@ -31,6 +31,18 @@ Touchez une section pour la déplier, ou cherchez un mot-clé en haut (p. ex. «
 
 Blackout, Tout éteindre et le Master sont visibles dans toutes les sections à droite (en bas sur mobile).
 
+### En-tête, outils et couleurs
+
+En haut ne restent que : le **point d’état** avec « LightDeck », les zones (Commande, Conduite, Live, Configuration, Salle), en Commande le grand
+**✎ Modifier**, **🧰 Outils** et **☰**. Sous 🧰 : 👤 se connecter/déconnecter, 🎤 Parler (touche V), ▭ Scène (touche S), plein écran et
+recharger. Non connecté, **🔑 Se connecter** est directement en haut. Choix du Layout, **◐ Groupes** et **＋ Enregistrer l’ambiance** sont en
+Commande au-dessus des tuiles. Les longues rangées de boutons montrent les actions principales, le reste est sous **⋯ Plus** (toucher ouvre,
+toucher à côté ou Échap ferme). En mode modification, toute la surface a un **cadre orange** et en haut la barre « ✎ Modifier … ✓ Terminé ».
+
+Chaque zone a une couleur – la même dans les onglets, la navigation, les titres et les renvois : **orange** scènes, couleurs, Commande (et
+tous les boutons principaux) · **violet** chants · **bleu** conduites, séquences, Planificateur · **turquoise** effets, mouvements, Live ·
+**rose** shows, audio & vidéo · **vert** salle, appareils, groupes · **gris** système · **rouge** danger (supprimer, blackout, urgence).
+
 ### Tuiles, Master, Blackout
 
 Chaque scène et chaque chenillard est une tuile : un toucher l’allume ou l’éteint. Le **Master** règle l’ensemble,
@@ -95,7 +107,7 @@ Activation sur le Pi : `lightdeck kiosk an` (voir le [guide Raspberry Pi](RASPBE
 ### Vue de la salle en haut : hauteur et on/off
 
 Sous la vue de la salle se trouve une **poignée** (petite barre) : glisser change la hauteur, mémorisée par section (Commande, Conduite, Live …) et par appareil ;
-un **double toucher** la réinitialise. « ▭ Scène » dans la barre d’outils la masque complètement. Pour gagner de la place sur la tablette : placer la vue de la salle comme tuile dans le Layout.
+un **double toucher** la réinitialise. 🧰 Outils › « ▭ Scène » (ou touche S) la masque complètement. Pour gagner de la place sur la tablette : placer la vue de la salle comme tuile dans le Layout.
 
 ## Conduite (à partir d’opérateur)
 
@@ -105,7 +117,7 @@ Une liste de déroulement pour le culte : « Maintenant » et « Ensuite » en g
   « Suivant » passe tout de suite à l’étape suivante.
 - Si une étape a une durée de maintien fixe, un **compte à rebours** indique quand cela continue.
 - **＋ Séquence :** réglez la lumière, « ＋ Étape » l’enregistre comme étape suivante (sans créer de scènes avant) ; « 📷 reprendre » remplace la lumière d’une étape.
-- 📋 **Dans le Planificateur** ouvre la conduite dans le planificateur de culte.
+- **⋯ Plus** › 📋 **Dans le Planificateur** ouvre la conduite dans le planificateur de culte. **⋯ Plus** contient aussi ＋ Nouvelle conduite, ＋ Séquence et ⧉ Dupliquer.
 - **Vue show** (sélecteur en haut « Liste | Chant | **Show** ») : choisir un show, grand temps (écoulé et restant), **▶ Lire / ⏸ Pause**,
   **■ Stop**, barre de progression avec les traits des repères (toucher y saute), grands **boutons de repère** dans leur ordre
   (« Refrain ▶ » – l’actuel s’allume ; pour un groupe live : sauter au lieu de temps fixes), **En cours** (piste · scène, temps restant)
@@ -534,8 +546,12 @@ Live › Forcé › libérer « Table de mixage de l’interface QLC+ (Simple De
 
 ## Connexion
 
-Un point en haut à gauche indique si l'appareil est connecté à LightDeck : **vert** = connecté, **jaune clignotant** = connexion en cours,
-**rouge** = pas de connexion. À côté s'affiche alors p. ex. « Connexion perdue – reconnexion … · état d'il y a 40 s ».
+Le **point d’état** en haut à gauche : **vert** = tout va bien · **jaune** = lent ou instable (temps de réponse élevé, coupure à
+l’instant, ou l’appareil lui-même rame) · **rouge** = pas de connexion · **bleu pulsant** = chargement ou enregistrement. **Le toucher**
+ouvre un panneau : temps de réponse (ms), réactivité de l’app, « connecté depuis », dernière coupure et sa raison, compteurs et
+**⟳ Reconnecter**. On y active par appareil **« Afficher le ping à côté du point »** (p. ex. « 42 ms » à côté).
+
+Sans connexion, le point clignote en rouge pendant que LightDeck se reconnecte, et à côté s'affiche p. ex. « Connexion perdue – reconnexion … · état d'il y a 40 s ».
 
 - Sans connexion, les tuiles, faders et boutons sont **gris et verrouillés** – vous voyez le dernier état connu ; l'éclairage a pu changer depuis.
   Les commandes ne sont **pas** conservées pour être envoyées plus tard (une commande d'éclairage en retard serait plus dangereuse qu'aucune).

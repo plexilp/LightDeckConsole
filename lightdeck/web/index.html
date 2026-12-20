@@ -11,6 +11,7 @@
   <title>LightDeck Console</title>
   <link rel="stylesheet" href="css/live.css">
   <link rel="stylesheet" href="css/ldc.css">
+  <link rel="stylesheet" href="css/ui.css">
   <link rel="manifest" href="manifest.webmanifest">
   <link rel="apple-touch-icon" href="icon-180.png">
   <meta name="apple-mobile-web-app-title" content="LightDeck">
@@ -18,32 +19,41 @@
 </head>
 <body>
   <header>
-    <div class="brand"><span class="dot" id="conn"></span><b>LightDeck</b><span id="connText" class="muted"></span><button type="button" id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – antippen zum Speichern">● ungespeichert – speichern</button></div>
+    <div class="brand"><button type="button" id="connBtn" class="connbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="connPanel" title="Verbindung: antippen für Details (Antwortzeit, Aussetzer, neu verbinden)" aria-label="Verbindung"><span class="dot" id="conn"></span><span id="connPing" class="connping" hidden></span></button><b>LightDeck</b><span id="connText" class="muted"></span><button type="button" id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – antippen zum Speichern"><span aria-hidden="true">●</span> <span class="ulong">ungespeichert –</span> speichern</button></div>
     <nav class="areas" id="areas" aria-label="Bereiche">
-      <button data-area="play" class="on">Bedienen</button>
-      <button data-area="cue">Ablauf</button>
-      <button data-area="live">Live</button>
-      <button data-area="setup" data-role="technician">Einrichten</button>
-      <button data-area="room" data-role="technician">Raum</button>
-    </nav>
-    <select id="layoutSel" class="layoutsel" title="Layout wählen (wird in diesem Browser gemerkt)"></select>
-    <nav class="filters" id="filters">
-      <button data-f="all" class="on">Alle</button>
-      <button data-f="scene">Szenen</button>
-      <button data-f="chaser">Chaser</button>
-      <button data-f="efx">Effekte</button>
+      <button data-area="play" data-ac="play" class="on">Bedienen</button>
+      <button data-area="cue" data-ac="cue">Ablauf</button>
+      <button data-area="live" data-ac="live">Live</button>
+      <button data-area="setup" data-ac="sys" data-role="technician">Einrichten</button>
+      <button data-area="room" data-ac="room" data-role="technician">Raum</button>
     </nav>
     <div class="tools">
-      <button id="tVoice" title="Sprachbefehl, z. B. „Gottesdienst an“, „Master 50 Prozent“ (V) – oder tippen">🎤<span class="lbl"> Sprechen</span></button>
-      <button id="tQuick" data-role="operator" title="Gruppe antippen, Farbe und Helligkeit direkt setzen">◐<span class="lbl"> Gruppen</span></button>
-      <button id="tSnap" title="Aktuelle Lichtstimmung als neue Szene speichern">＋<span class="lbl"> Stimmung speichern</span></button>
-      <button id="tEdit" title="Layout bearbeiten: Buttons, Seiten, Überschriften">✎<span class="lbl"> Bearbeiten</span></button>
-      <button id="tStage" title="Bühne ein-/ausblenden (S)">▭<span class="lbl"> Bühne</span></button>
-      <button id="tFull" title="Vollbild" aria-label="Vollbild"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg></button>
-      <button id="tReload" title="Seite neu laden (falls etwas hängt)" aria-label="Neu laden"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.5v3h-3"/></svg></button>
-      <button id="tUser" class="user" title="Anmelden / Abmelden"><span id="roleName">…</span></button>
+      <button type="button" id="tLogin" class="loginbtn" hidden title="Anmelden: Bedienen, Einrichten">🔑<span class="lbl"> Anmelden</span></button>
+      <button type="button" id="tEdit" class="edittgl" aria-pressed="false" title="Layout bearbeiten: Buttons, Seiten, Überschriften">✎<span class="lbl"> Bearbeiten</span></button>
+      <span class="ovf toolsovf">
+        <button type="button" id="tTools" class="ovfbtn" aria-haspopup="menu" aria-expanded="false" aria-controls="toolsMenu" title="Werkzeuge: Sprechen, Bühne, Vollbild, Neu laden, Anmelden">🧰<span class="lbl"> Werkzeuge</span></button>
+        <div id="toolsMenu" class="ovfmenu" role="menu" aria-label="Werkzeuge">
+          <button type="button" id="tUser" class="user" role="menuitem" title="Anmelden / Abmelden">👤 <span id="roleName">…</span></button>
+          <button type="button" id="tVoice" role="menuitem" title="Sprachbefehl, z. B. „Gottesdienst an“, „Master 50 Prozent“ (V) – oder tippen">🎤<span class="lbl"> Sprechen</span><kbd>V</kbd></button>
+          <button type="button" id="tStage" role="menuitem" title="Bühne ein-/ausblenden (S)">▭<span class="lbl"> Bühne</span><kbd>S</kbd></button>
+          <button type="button" id="tFull" role="menuitem" title="Vollbild"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg><span class="lbl"> Vollbild</span></button>
+          <button type="button" id="tReload" role="menuitem" title="Seite neu laden (falls etwas hängt)"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.5v3h-3"/></svg><span class="lbl"> Neu laden</span></button>
+        </div>
+      </span>
       <select id="pultSel" class="pultsel" hidden title="Layout wählen" aria-label="Layout wählen"></select>
-      <button id="tMenu" title="Weitere Funktionen" aria-label="Menü">☰</button>
+      <button type="button" id="tMenu" title="Weitere Funktionen" aria-label="Menü">☰</button>
+    </div>
+    <div id="connPanel" class="connpanel" role="dialog" aria-label="Verbindung" hidden>
+      <b id="cpState"></b>
+      <dl class="cpgrid">
+        <dt>Antwortzeit</dt><dd id="cpRtt">–</dd>
+        <dt>App-Reaktion</dt><dd id="cpLag">–</dd>
+        <dt>Verbunden seit</dt><dd id="cpSince">–</dd>
+        <dt>Letzter Aussetzer</dt><dd id="cpDrop">–</dd>
+        <dt>Verbindungen</dt><dd id="cpCounts">–</dd>
+      </dl>
+      <label class="cpping"><input type="checkbox" id="cpShowPing"> Ping neben dem Punkt anzeigen (dieses Gerät)</label>
+      <div class="cpbtns"><button type="button" id="cpReconnect">⟳ Neu verbinden</button><button type="button" id="cpClose" class="quiet">Schließen</button></div>
     </div>
     <div id="menu" class="menu" hidden>
       <small class="mhead" data-role="technician">Projekt</small>
@@ -88,8 +98,8 @@
     </div>
   </div>
   <div id="aiPreview" class="banner aipreview" hidden role="status"><span class="aiprevtext"></span><button type="button">■ Stopp</button></div>
-  <div id="editBar" class="editbar" hidden>
-    <b>Bearbeiten</b>
+  <div id="editBar" class="editbar" hidden role="region" aria-label="Bearbeiten">
+    <b class="edtitle">✎ Bearbeiten</b>
     <button data-e="addFn">+ Buttons</button>
     <button data-e="addFader">+ Fader</button>
     <button data-e="addLabel">+ Überschrift</button>
@@ -126,7 +136,19 @@
   <main>
     <section class="left">
       <div id="stageHome" class="stagehome"><div id="stageBox" class="stagebox"><canvas id="stage"></canvas></div><div id="stageGrip" class="stagegrip" role="separator" aria-orientation="horizontal" aria-label="Höhe des Raumbilds" title="Ziehen: Höhe des Raumbilds · Doppeltipp: zurücksetzen"><i></i></div></div>
-      <div id="areaPlay" class="area play">
+      <div id="areaPlay" class="area play" data-ac="play">
+        <div id="playBar" class="playbar">
+          <select id="layoutSel" class="layoutsel" title="Layout wählen (wird in diesem Browser gemerkt)" aria-label="Layout"></select>
+          <nav class="filters" id="filters">
+            <button data-f="all" class="on">Alle</button>
+            <button data-f="scene">Szenen</button>
+            <button data-f="chaser">Chaser</button>
+            <button data-f="efx">Effekte</button>
+          </nav>
+          <span class="grow"></span>
+          <button type="button" id="tQuick" class="toggle" data-role="operator" aria-pressed="false" title="Gruppe antippen, Farbe und Helligkeit direkt setzen">◐<span class="lbl"> Gruppen</span></button>
+          <button type="button" id="tSnap" title="Aktuelle Lichtstimmung als neue Szene speichern">＋<span class="lbl"> Stimmung speichern</span></button>
+        </div>
         <div id="quick" class="quick" hidden>
           <div class="qgroups" id="qGroups"></div>
           <div class="qcolors" id="qColors"></div>
@@ -136,21 +158,26 @@
         <nav id="pageBar" class="pagebar" hidden></nav>
         <div id="pads" class="pads"></div>
       </div>
-      <div id="areaCue" class="area cue" hidden>
+      <div id="areaCue" class="area cue" data-ac="cue" hidden>
         <div class="cuehead">
           <span class="seg cuemode" id="cueMode" role="group" aria-label="Ansicht im Ablauf"><button type="button" data-mode="list" class="on">Liste</button><button type="button" data-mode="song" title="Lied mit Teilen: Strophe, Refrain … antippen, Weiter">Lied</button><button type="button" data-mode="show" title="Show abspielen: große Zeit, Marker zum Springen, was gerade läuft">Show</button></span>
           <select id="cueSel" aria-label="Ablauf wählen"></select>
           <span id="cueInfo" class="muted small"></span>
           <span class="grow"></span>
-          <button id="cueNotes" class="cuentgl on" aria-pressed="true" title="Notizen (Ton, Licht, Besetzung) auf diesem Gerät anzeigen oder ausblenden">📝<span class="lbl"> Notizen</span></button>
-          <button id="cueNew" data-role="technician" title="Neuer Ablauf aus Szenen">＋<span class="lbl"> Neuer Ablauf</span></button>
-          <button id="cueNewSeq" data-role="technician" title="Neue Sequenz: jeder Schritt speichert das Licht, wie es gerade ist">＋<span class="lbl"> Sequenz</span></button>
+          <button id="cueNotes" class="cuentgl toggle on" aria-pressed="true" title="Notizen (Ton, Licht, Besetzung) auf diesem Gerät anzeigen oder ausblenden">📝<span class="lbl"> Notizen</span></button>
           <button id="cueEdit" data-role="technician" title="Ablauf bearbeiten">✎<span class="lbl"> Bearbeiten</span></button>
-          <button id="cueDup" data-role="technician" title="Kopie dieses Ablaufs, z. B. für den nächsten Gottesdienst">⧉<span class="lbl"> Duplizieren</span></button>
-          <button id="cuePlan" data-role="technician" title="Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren">📋<span class="lbl"> Im Planer</span></button>
+          <span class="ovf" data-role="technician">
+            <button type="button" id="cueMore" class="ovfbtn quiet" aria-haspopup="menu" aria-expanded="false" title="Mehr: neuer Ablauf, Sequenz, Duplizieren, im Planer öffnen">⋯<span class="lbl"> Mehr</span></button>
+            <div class="ovfmenu" role="menu" aria-label="Mehr zum Ablauf">
+              <button id="cueNew" role="menuitem" data-role="technician" title="Neuer Ablauf aus Szenen">＋<span class="lbl"> Neuer Ablauf</span></button>
+              <button id="cueNewSeq" role="menuitem" data-role="technician" title="Neue Sequenz: jeder Schritt speichert das Licht, wie es gerade ist">＋<span class="lbl"> Sequenz</span></button>
+              <button id="cueDup" role="menuitem" data-role="technician" title="Kopie dieses Ablaufs, z. B. für den nächsten Gottesdienst">⧉<span class="lbl"> Duplizieren</span></button>
+              <button id="cuePlan" role="menuitem" data-role="technician" title="Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren">📋<span class="lbl"> Im Planer</span></button>
+            </div>
+          </span>
         </div>
-        <div id="songView" class="songview" data-songview="full" hidden></div>
-        <div id="showView" class="showview full" data-showview="full" hidden></div>
+        <div id="songView" class="songview" data-songview="full" data-ac="song" hidden></div>
+        <div id="showView" class="showview full" data-showview="full" data-ac="show" hidden></div>
         <div class="cuebig">
           <div class="cuecard cur"><span class="lbl">Jetzt</span><span class="cuepausedbadge" id="cuePaused" hidden><svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg> Angehalten – die Zeit steht. ▶ setzt fort, „Weiter ▶“ geht gleich zum nächsten Schritt.</span><b id="cueCur">–</b><span id="cueCurNote" class="note"></span><div id="cueCurNotes" class="notesblk cuenotes" aria-live="polite" hidden></div>
             <div class="cuetimer" id="cueTimer" hidden><span class="bar"><i id="cueTimerBar"></i></span><span id="cueTimerText"></span></div></div>
@@ -168,34 +195,34 @@
         <ol id="cueList" class="cuelist"></ol>
         <div id="cueEditor" class="cueeditor" hidden></div>
       </div>
-      <div id="areaSetup" class="area setup" hidden>
+      <div id="areaSetup" class="area setup" data-ac="sys" hidden>
         <div id="setupFirst" class="firstcard" hidden></div>
         <label class="subnavsel">Einrichten: <select id="setupNavSel" aria-label="Bereich in Einrichten"></select></label>
         <nav class="subnav grouped" id="setupNav" aria-label="Einrichten">
           <span class="navgrp"><small>Aufbau</small>
-            <button data-sub="patch" class="on">Geräte</button>
-            <button data-sub="types">Gerätetypen</button>
-            <button data-sub="groups">Gruppen</button>
-            <button data-sub="io">DMX &amp; Eingänge</button>
-            <button data-sub="dmx">Mischpult</button></span>
+            <button data-sub="patch" data-ac="room" class="on">Geräte</button>
+            <button data-sub="types" data-ac="room">Gerätetypen</button>
+            <button data-sub="groups" data-ac="room">Gruppen</button>
+            <button data-sub="io" data-ac="sys">DMX &amp; Eingänge</button>
+            <button data-sub="dmx" data-ac="room">Mischpult</button></span>
           <span class="navgrp"><small>Licht</small>
-            <button data-sub="scenes">Szenen</button>
-            <button data-sub="matrix">RGB-Muster</button>
-            <button data-sub="efx">Bewegungen</button>
-            <button data-sub="pal">Paletten</button>
-            <button data-sub="chaser">Abläufe</button>
-            <button data-sub="seq">Sequenzen</button>
-            <button data-sub="coll">Kollektionen</button>
-            <button data-sub="show">Shows</button>
-            <button data-sub="script">Skripte</button>
-            <button data-sub="media">Audio &amp; Video</button></span>
+            <button data-sub="scenes" data-ac="scene">Szenen</button>
+            <button data-sub="matrix" data-ac="fx">RGB-Muster</button>
+            <button data-sub="efx" data-ac="fx">Bewegungen</button>
+            <button data-sub="pal" data-ac="scene">Paletten</button>
+            <button data-sub="chaser" data-ac="cue">Abläufe</button>
+            <button data-sub="seq" data-ac="cue">Sequenzen</button>
+            <button data-sub="coll" data-ac="cue">Kollektionen</button>
+            <button data-sub="show" data-ac="show">Shows</button>
+            <button data-sub="script" data-ac="sys">Skripte</button>
+            <button data-sub="media" data-ac="show">Audio &amp; Video</button></span>
           <span class="navgrp"><small>Gottesdienst</small>
-            <button data-sub="planner">Planer</button>
-            <button data-sub="songs">Lieder</button>
-            <button data-sub="present">Präsentation</button></span>
+            <button data-sub="planner" data-ac="cue">Planer</button>
+            <button data-sub="songs" data-ac="song">Lieder</button>
+            <button data-sub="present" data-ac="song">Präsentation</button></span>
           <span class="navgrp"><small>Übersicht</small>
-            <button data-sub="fn">Alle Funktionen</button>
-            <button data-sub="sched">Zeitpläne</button></span>
+            <button data-sub="fn" data-ac="sys">Alle Funktionen</button>
+            <button data-sub="sched" data-ac="cue">Zeitpläne</button></span>
         </nav>
         <div id="setupPatch" class="sub">
           <div class="row"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxVoice" title="Lampen per Sprache oder Text anlegen (auch mit der Diktierfunktion der Handy-Tastatur)">🎙 Per Sprache / Text</button><button id="fxCsv" title="Patchliste für Tabellenkalkulation">⬇ Patchliste (CSV)</button><button id="fxPrint" title="Patchliste, Gruppen und Abläufe drucken oder als PDF speichern">🖨 Drucken / PDF</button><span class="grow"></span><span id="fxInfo" class="muted small"></span></div>
@@ -249,7 +276,7 @@
           <div id="chGroups" class="cgbox"></div>
         </div>
       </div>
-      <div id="areaRoom" class="area room" hidden>
+      <div id="areaRoom" class="area room" data-ac="room" hidden>
         <div class="row roombar"><span class="seg" id="viewMode"><button type="button" data-v="3d" class="on">3D</button><button type="button" data-v="plan">Grundriss</button></span>
           <select id="camPreset" title="Blickwinkel"><option value="">Blickwinkel …</option></select>
           <button type="button" id="camHome" data-role="technician" title="Diesen Blickwinkel speichern: mit ihm startet die 3D-Ansicht beim Öffnen oder Neuladen (für alle Geräte)">⌂ Als Start-Blickwinkel</button>
@@ -351,7 +378,7 @@
         <p class="muted small">Koordinaten in Metern: X = links/rechts (Mitte 0), Z = Abstand von der Stirnwand, Y = Höhe. Im Grundriss lassen sich Lampen verteilen; feste Lampen bekommen dort einen Zielpunkt.</p>
               </div>
       </div>
-      <div id="areaLive" class="area live" hidden>
+      <div id="areaLive" class="area live" data-ac="live" hidden>
         <div class="liveside">
           <section id="tsSection" class="tsbox"><h3>🩺 Fehlersuche</h3><p id="tsSum" class="small"></p><ul id="tsFaders" class="runlist"></ul>
             <button type="button" id="tsReset" class="danger tsreset" title="Alles aus, alle Freigaben, alle Fader zurück, Master 100 %, Blackout aus">🧯 Alles zurücksetzen</button></section>

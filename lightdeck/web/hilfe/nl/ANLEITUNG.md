@@ -29,6 +29,18 @@ Tik op een onderdeel om het uit te klappen, of zoek bovenin op een trefwoord (bi
 
 Blackout, Alles uit en de master zie je in alle gedeelten rechts (op de telefoon onderaan).
 
+### Kopregel, gereedschap en kleuren
+
+Bovenaan staan alleen: de **statusstip** met “LightDeck”, de onderdelen (Bedienen, Cuelijst, Live, Instellen, Ruimte), bij Bedienen de grote
+**✎ Bewerken**, **🧰 Gereedschap** en **☰**. Onder 🧰 staan 👤 aan-/afmelden, 🎤 Spreken (toets V), ▭ Podium (toets S), volledig scherm en
+opnieuw laden. Niet aangemeld staat **🔑 Aanmelden** direct bovenaan. Layoutkeuze, **◐ Groepen** en **＋ Sfeer opslaan** staan bij Bedienen
+boven de tegels. Lange knoppenrijen tonen de hoofdacties, zelden gebruikte staan onder **⋯ Meer** (tikken opent, ernaast tikken of Escape sluit).
+In de bewerkmodus krijgt het hele vlak een **oranje rand** en bovenaan de balk “✎ Bewerken … ✓ Klaar”.
+
+Elk onderdeel heeft een kleur – gelijk in tabs, navigatie, koppen en verwijzingen: **oranje** scènes, kleuren, Bedienen (en alle
+hoofdknoppen) · **violet** liederen · **blauw** cuelijsten, sequenties, planner · **turquoise** effecten, bewegingen, Live · **roze** shows,
+audio & video · **groen** ruimte, armaturen, groepen · **grijs** systeem · **rood** gevaar (verwijderen, blackout, noodgeval).
+
 ### Tegels, master, blackout
 
 Elke scène en elk looplicht is een tegel: aantikken schakelt in resp. uit. De **master** regelt alles samen,
@@ -92,7 +104,7 @@ Inschakelen op de Pi: `lightdeck kiosk an` (zie [handleiding Raspberry Pi](RASPB
 ### Ruimtebeeld bovenaan: hoogte en aan/uit
 
 Onder het ruimtebeeld zit een **greep** (kleine balk): slepen wijzigt de hoogte, per gedeelte (Bedienen, Cuelijst, Live …) en apparaat onthouden;
-**dubbeltik** zet hem terug. “▭ Podium” in de werkbalk verbergt het helemaal. Ruimte besparen op de tablet: zet het ruimtebeeld als tegel in de layout.
+**dubbeltik** zet hem terug. 🧰 Gereedschap › “▭ Podium” (of toets S) verbergt het helemaal. Ruimte besparen op de tablet: zet het ruimtebeeld als tegel in de layout.
 
 ## Cuelijst (vanaf operator)
 
@@ -102,7 +114,7 @@ Een cuelijst voor de dienst: “Nu” en “Hierna” groot, notities per stap, 
   “Verder” gaat meteen naar de volgende stap.
 - Heeft een stap een vaste aanhoudtijd, dan toont een **countdown** wanneer het verdergaat.
 - **＋ Sequentie:** stel het licht in, “＋ Stap” slaat het op als volgende stap (zonder eerst scènes aan te maken); “📷 overnemen” vervangt het licht van een stap.
-- 📋 **In de planner** opent de cuelijst in de dienstplanner.
+- **⋯ Meer** › 📋 **In de planner** opent de cuelijst in de dienstplanner. Onder **⋯ Meer** staan ook ＋ Nieuwe cuelijst, ＋ Sequentie en ⧉ Dupliceren.
 - **Show-weergave** (schakelaar bovenaan „Lijst | Lied | **Show**”): show kiezen, grote tijd (verstreken en resterend), **▶ Afspelen / ⏸ Pauze**,
   **■ Stop**, voortgangsbalk met markerstreepjes (aantikken springt daarheen), grote **markerknoppen** in hun volgorde
   („Refrein ▶” – de huidige licht op; voor de liveband: springen in plaats van vaste tijden), **Nu bezig** (spoor · scène, hoe lang nog)
@@ -542,8 +554,12 @@ Live › Overschreven › “Mengpaneel van de QLC+-interface (Simple Desk)” v
 
 ## Verbinding
 
-Linksboven toont een stip of het apparaat met LightDeck verbonden is: **groen** = verbonden, **knipperend geel** = bezig met verbinden,
-**rood** = geen verbinding. Ernaast staat dan bijv. „Verbinding weg – opnieuw verbinden … · stand van 40 s geleden”.
+De **statusstip** linksboven: **groen** = alles goed · **geel** = traag of haperend (hoge reactietijd, zojuist een onderbreking, of
+het apparaat zelf hapert) · **rood** = geen verbinding · **pulserend blauw** = laden of opslaan. **Tikken** opent een vak met reactietijd
+(ms), app-reactie, “verbonden sinds”, de laatste onderbreking met reden, tellers en **⟳ Opnieuw verbinden**. Daar zet je per apparaat
+**“Ping naast de stip tonen”** aan (dan staat er bv. “42 ms” naast).
+
+Zonder verbinding knippert de stip rood zolang LightDeck opnieuw verbindt, en ernaast staat bijv. „Verbinding weg – opnieuw verbinden … · stand van 40 s geleden”.
 
 - Zonder verbinding zijn tegels, faders en knoppen **grijs en vergrendeld** – je ziet de laatst bekende stand, het licht kan inmiddels anders zijn.
   Opdrachten worden **niet** bewaard en later verstuurd (een te late lichtopdracht zou gevaarlijker zijn dan geen).

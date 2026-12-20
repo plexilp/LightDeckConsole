@@ -138,7 +138,7 @@ export function mountQuick(ctx) {
   $('#quick').addEventListener('click', (e) => { if (e.target.closest('#qPick')) { pick = !pick; render(); } });
   $('#qRelease').onclick = async () => { try { await api.call('engine.override.clear', { key: pick ? SEL_KEY : keyOf(groupId) }); if (pick) selVals.clear(); } catch (e) { banner(e.message, 'bad'); } };
   $('#qReleaseAll').onclick = async () => { try { await api.call('engine.releaseAll'); } catch (e) { banner(e.message, 'bad'); } };   /* LightDeck: alles, auch Mischpult und Fader */
-  $('#tQuick').onclick = () => { $('#quick').hidden = !$('#quick').hidden; $('#tQuick').classList.toggle('on', !$('#quick').hidden); render(); if (!$('#quick').hidden) loadPalettes(); };
+  $('#tQuick').onclick = () => { $('#quick').hidden = !$('#quick').hidden; $('#tQuick').classList.toggle('on', !$('#quick').hidden); $('#tQuick').setAttribute('aria-pressed', String(!$('#quick').hidden)); render(); if (!$('#quick').hidden) loadPalettes(); };
   api.on('palette.list', () => { if (palColors) loadPalettes(); });
 
   api.on('engine.override', (d) => {

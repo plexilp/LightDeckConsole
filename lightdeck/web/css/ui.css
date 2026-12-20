@@ -1,0 +1,207 @@
+/* LightDeck Console – Redesign R1: Farb-System, Knopf-Stufen, Kopfzeile, Status-Punkt, Bearbeiten-Rahmen.
+   Neue Datei für LightDeck Console (Apache-2.0). Wird nach live.css und ldc.css geladen und überstimmt dort Einzelnes.
+   Konzept: lightdeck/docs/KONZEPT-REDESIGN.md (Abschnitte 1, 6, 7). */
+
+/* ------------------------------------------------------------------ 1. Farben mit Bedeutung
+   Je Bereich eine Akzentfarbe (Kontrast auf dem dunklen Grund #07080b jeweils ≥ 7:1, auf der Tönung ≥ 5,7:1).
+   Grundton bleibt Schwarz + Orange: Orange ist Marke und Hauptaktion (button.primary). */
+:root {
+  --c-brand: #ffb000;   /* Szenen, Farben, Paletten, Bedienen – Marke, Hauptaktion */
+  --c-song: #b794ff;    /* Lieder, Lied-Ansicht, 🎵 */
+  --c-cue: #5aaeff;     /* Abläufe, Sequenzen, Gottesdienst-Planer, Zeitpläne */
+  --c-fx: #2fd6c3;      /* Effekte: RGB-Muster, Bewegungen; Live-Ansicht */
+  --c-show: #ff6fc0;    /* Shows, Zeitleiste, Audio & Video */
+  --c-room: #4fd67f;    /* Raum, Geräte, Gruppen, Mischpult */
+  --c-sys: #a6aec0;     /* System, Einstellungen, Übersicht */
+  --c-danger: #ff6b6b;  /* Gefahr: Löschen, Blackout, Notfall */
+  --c-warn: #ffd23f;    /* Status „holprig“ */
+  --c-busy: #4ea4ff;    /* Status „lädt/speichert“ */
+  --c-edit: var(--c-brand);   /* Bearbeiten-Modus: Umschalter, Rahmen, Leiste */
+  --accent-bg: #2a2210;       /* Tönung „gewählt“ (wird je Bereich überschrieben) */
+  --accent-line: #5a4614;
+  --line2: #2a3040;           /* Rahmen der Neben-Knöpfe */
+}
+[data-ac="play"], [data-ac="scene"] { --ac: var(--c-brand); }
+[data-ac="song"] { --ac: var(--c-song); }
+[data-ac="cue"] { --ac: var(--c-cue); }
+[data-ac="fx"], [data-ac="live"] { --ac: var(--c-fx); }
+[data-ac="show"] { --ac: var(--c-show); }
+[data-ac="room"] { --ac: var(--c-room); }
+[data-ac="sys"] { --ac: var(--c-sys); }
+[data-ac="danger"] { --ac: var(--c-danger); }
+/* in einem Bereich ist „gewählt/aktiv“ (var(--accent) in ldc.css) die Bereichsfarbe – Tönungen passend dazu */
+[data-ac] { --accent: var(--ac); --accent-bg: color-mix(in srgb, var(--ac) 16%, #0b0d12); --accent-line: color-mix(in srgb, var(--ac) 50%, #0b0d12); }
+/* Hauptaktionen bleiben immer Orange (Marke), auch in farbigen Bereichen */
+:is(button.primary, .cuectl .go, .pad.widget .wbtn.go, .filebtn, .svfoot .svgo, .shvctl .shvplay, .shvline > .shvplay, .cuesongctl button.go, .cuesongbar button.go, #ovSection .ovall, .btnlink.primary) {
+  --accent: var(--c-brand); --accent-bg: #2a2210; }
+/* Gefahr bleibt rot */
+:is(button.danger, .blackout, .stop, .sos) { --accent: var(--c-danger); }
+
+/* Fokus: gut sichtbarer Ring in der Bereichsfarbe (nur bei Tastatur-Bedienung) */
+:is(button, select, input, a, summary, [tabindex]):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* ------------------------------------------------------------------ 2. Knopf-Stufen (überall gleich)
+   Haupt  = button.primary (gefüllt, Orange) – höchstens einer je Bereich/Abschnitt sichtbar
+   Neben  = Standard / button.secondary (Rahmen)
+   leise  = button.quiet (nur Text/Icon)
+   Gefahr = button.danger (rot), button.danger.primary (rot gefüllt, nur für Endgültiges)
+   Umschalter = button.toggle / .togglebtn (Pille; an: .on bzw. aria-pressed="true") */
+button.primary { background: var(--c-brand); color: #1a1300; border: 1px solid var(--c-brand); font-weight: 700; }
+button.primary:hover:not(:disabled) { filter: brightness(1.08); }
+button.secondary { background: var(--panel); color: var(--text); border: 1px solid var(--line2); }
+button.quiet { background: transparent !important; border-color: transparent !important; color: var(--muted); box-shadow: none; }
+button.quiet:hover:not(:disabled) { color: var(--text); background: rgba(255,255,255,.05) !important; }
+button.danger { color: #ff9a9a; border-color: color-mix(in srgb, var(--c-danger) 45%, #101218); }
+button.danger:hover:not(:disabled) { background: color-mix(in srgb, var(--c-danger) 12%, #101218); }
+button.danger.primary { background: var(--c-danger); color: #1c0606; border-color: var(--c-danger); }
+:is(button.toggle, button.togglebtn, button.cuentgl) { border-radius: 999px; }
+:is(button.toggle, button.togglebtn, button.cuentgl):is(.on, [aria-pressed="true"]) { background: var(--accent-bg); border-color: var(--accent); color: var(--text); opacity: 1; }
+button:disabled { cursor: default; }
+
+/* ------------------------------------------------------------------ 3. Kopfzeile: Logo + Status · Bereiche · ✎ Bearbeiten · 🧰 · ☰ */
+header { flex-wrap: nowrap; }
+.brand { flex-shrink: 0; gap: 6px; }
+.connbtn { display: inline-flex; align-items: center; gap: 6px; min-width: 36px; min-height: 36px; padding: 0 8px; margin-left: -8px; background: none; border: 0; border-radius: 999px; color: var(--muted); }
+.connbtn:hover, .connbtn[aria-expanded="true"] { background: rgba(255,255,255,.06); }
+.connping { font-size: 12px; font-variant-numeric: tabular-nums; color: var(--muted); }
+.connping.slow { color: var(--c-warn); }
+.dot { flex: none; }
+.dot.live { background: var(--ok); box-shadow: 0 0 8px var(--ok); }
+.dot.warn { background: var(--c-warn); box-shadow: 0 0 8px color-mix(in srgb, var(--c-warn) 70%, transparent); }
+.dot.bad { background: var(--bad); box-shadow: 0 0 8px var(--bad); }
+.dot.busy { background: var(--c-busy); animation: dotpulse 1.1s ease-in-out infinite; }
+@keyframes dotpulse { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-busy) 70%, transparent); } 50% { box-shadow: 0 0 0 6px transparent; opacity: .65; } }
+@media (prefers-reduced-motion: reduce) { .dot.busy, .dot.blink { animation: none; } }
+.unsaved .ulong { white-space: nowrap; }
+/* Bereiche: Reiter in der Bereichsfarbe */
+.areas button { position: relative; }
+.areas button.on { background: var(--accent-bg); color: var(--text); box-shadow: inset 0 -2px 0 var(--ac); }
+.areas button:not(.on):hover { color: var(--text); }
+.areas button::before { content: ""; display: inline-block; width: 6px; height: 6px; border-radius: 50%; background: var(--ac); margin-right: 7px; vertical-align: 2px; opacity: .55; }
+.areas button.on::before { opacity: 1; }
+.tools { margin-left: auto; flex-wrap: nowrap; }
+.tools > button, .tools > .ovf > button { min-height: 40px; min-width: 40px; }
+/* großer, farbiger Umschalter „✎ Bearbeiten“ – immer an derselben Stelle (rechts vor 🧰) */
+.tools > #tEdit.edittgl { border: 2px solid var(--c-edit); color: var(--c-edit); background: color-mix(in srgb, var(--c-edit) 10%, var(--panel)); font-weight: 700; padding: 6px 14px; border-radius: 12px; }
+.tools > #tEdit.edittgl.on { background: var(--c-edit); color: #1a1300; box-shadow: 0 0 14px -2px var(--c-edit); }
+.tools > #tLogin { color: var(--text); border-color: var(--c-brand); }
+body:not(.guest) #tLogin { display: none; }
+/* „⋯ Mehr“-Menüs und 🧰 Werkzeuge: Knopf + Menü (Lage per JS, js/overflow.js) */
+.ovf { position: relative; display: inline-flex; }
+.ovfmenu { display: none; position: fixed; z-index: 950; flex-direction: column; gap: 2px; min-width: 220px; max-width: min(340px, calc(100vw - 16px)); overflow: auto;
+  background: var(--panel); border: 1px solid var(--line2); border-radius: 12px; padding: 6px; box-shadow: 0 12px 34px rgba(0,0,0,.6); }
+.ovf.open > .ovfmenu { display: flex; }
+.ovf.open > .ovfbtn { color: var(--text); border-color: var(--accent); }
+.ovfmenu > button, .ovfmenu > a { display: flex !important; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px 12px; text-align: left; background: none !important;
+  border: 0 !important; border-radius: 8px; color: var(--text) !important; font: inherit; opacity: 1; }
+.ovfmenu > button:hover, .ovfmenu > button:focus-visible { background: #1a1e28 !important; }
+.ovfmenu > button[hidden] { display: none !important; }
+.ovfmenu .lbl { display: inline !important; flex: 1; }
+.ovfmenu kbd { font: 11px ui-monospace, monospace; color: var(--muted); border: 1px solid var(--line2); border-radius: 4px; padding: 1px 5px; }
+.ovfmenu > button.on { color: var(--accent) !important; }
+.ovfmenu > button.on::after { content: "✓"; margin-left: auto; color: var(--accent); }
+#toolsMenu #tUser { font-weight: 600; border-bottom: 1px solid var(--line) !important; border-radius: 8px 8px 0 0; margin-bottom: 2px; }
+#toolsMenu #tUser.guest { color: var(--c-brand) !important; }
+/* Werkzeug-Knopf: am Handy nur das Symbol */
+@media (max-width: 1000px) { #tTools .lbl, #tLogin .lbl { display: none; } }
+
+/* Status-Feld (Punkt antippen) */
+.connpanel { position: absolute; left: 10px; top: calc(100% - 4px); z-index: 960; width: min(340px, calc(100vw - 20px)); background: var(--panel); border: 1px solid var(--line2);
+  border-radius: 12px; padding: 12px 14px; box-shadow: 0 12px 34px rgba(0,0,0,.6); }
+.connpanel #cpState { display: flex; align-items: center; gap: 8px; font-size: 15px; }
+.connpanel #cpState .dot { display: inline-block; }
+.cpgrid { display: grid; grid-template-columns: auto 1fr; gap: 4px 12px; margin: 10px 0; font-size: 13px; }
+.cpgrid dt { color: var(--muted); }
+.cpgrid dd { margin: 0; font-variant-numeric: tabular-nums; }
+.cpping { display: flex; align-items: center; gap: 8px; min-height: 36px; font-size: 13px; }
+.cpping input { width: 20px; height: 20px; }
+.cpbtns { display: flex; gap: 8px; margin-top: 8px; }
+.cpbtns button { flex: 1; min-height: 40px; border-radius: 10px; border: 1px solid var(--line2); background: var(--panel); color: var(--text); }
+
+/* Bedienen: eigene Leiste (Layout, Filter, Gruppen, Stimmung speichern) – vorher in der Kopfzeile */
+.playbar { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex-shrink: 0; }
+.playbar .grow { flex: 1; }
+.playbar .layoutsel { min-height: 40px; max-width: 280px; }
+.playbar .filters { margin-left: 0; }
+
+.playbar > button { background: var(--panel); border: 1px solid var(--line2); border-radius: 10px; padding: 6px 12px; min-height: 40px; color: var(--text); }
+.playbar > button.toggle { border-radius: 999px; }
+body.pult .playbar { display: none; }   /* Kiosk am Tablet: nur ◐ Gruppen (Layout, Filter, Stimmung speichern sind dort aus) */
+
+/* Handy/Tablet hochkant: Kopfzeile in einer Zeile (Bereiche sind unten) */
+@media (max-aspect-ratio: 1/1), (max-width: 640px) {
+  header { flex-wrap: nowrap; gap: 6px; }
+  .brand { flex: 1 1 auto; min-width: 0; }
+  .tools { width: auto; flex: none; overflow: visible; }
+  .tools > button, .tools > .ovf > button { padding: 0 10px; }
+}
+@media (max-width: 640px) {
+  .tools { gap: 4px; }
+  .tools > button, .tools > .ovf > button { min-width: 40px; padding: 0 9px; }
+  .tools > #tEdit.edittgl { padding: 0 12px; font-size: 17px; }
+  .unsaved .ulong { display: none; }
+  .playbar .layoutsel { flex: 1; max-width: none; }
+  .playbar .filters { order: 3; width: 100%; }
+  .playbar .grow { display: none; }
+  .playbar > button .lbl { display: none; }
+  .playbar > button { min-width: 44px; }
+}
+@media (max-width: 420px) {
+  /* schmal: mit „● speichern“ kein Schriftzug, damit alles in eine Zeile passt */
+  .brand:has(#unsaved:not([hidden])) > b { display: none; }
+}
+
+/* Kiosk/Pult: kein Werkzeug-Knopf – Anmelden, Vollbild und Neu laden stehen direkt in der Kopfzeile */
+body.kiosk #tTools, body.kiosk #tLogin { display: none !important; }
+body.kiosk #toolsMenu { display: flex !important; position: static; flex-direction: row; gap: 6px; min-width: 0; max-width: none; padding: 0; background: none; border: 0; box-shadow: none; overflow: visible; }
+body.kiosk #toolsMenu > button { width: auto; min-height: 40px; padding: 0 12px; background: var(--panel) !important; border: 1px solid var(--line) !important; border-radius: 10px; color: var(--muted) !important; }
+body.kiosk #toolsMenu > button .lbl, body.kiosk #toolsMenu kbd { display: none !important; }
+body.kiosk #toolsMenu #tUser { border-radius: 10px; margin: 0; font-weight: 400; color: var(--text) !important; }
+body.kiosk #toolsMenu #tVoice, body.kiosk #toolsMenu #tStage { display: none !important; }
+
+/* ------------------------------------------------------------------ 4. Bearbeiten-Modus: farbiger Rahmen um die ganze Fläche + Leiste
+   „✎ Bearbeiten … ✓ Fertig“ (Layout im Bedienen und Ablauf bearbeiten) */
+.left { position: relative; }
+body.editing .left::after, body.cue-editing.area-cue .left::after { content: ""; position: absolute; inset: -6px; border: 3px solid var(--c-edit); border-radius: 18px;
+  pointer-events: none; z-index: 6; box-shadow: inset 0 0 22px -8px var(--c-edit), 0 0 18px -6px var(--c-edit); }
+.editbar { background: color-mix(in srgb, var(--c-edit) 12%, #0b0d12); border: 2px solid var(--c-edit); }
+.editbar .edtitle { color: var(--c-edit); font-size: 15px; margin-right: 4px; white-space: nowrap; }
+.editbar button[data-e="done"] { min-height: 40px; padding: 6px 16px; font-size: 15px; }
+body.cue-editing #cueEdit { background: var(--c-edit); color: #1a1300; border-color: var(--c-edit); font-weight: 700; }
+
+/* ------------------------------------------------------------------ 5. Bereichsfarben in Navigation, Überschriften, Listen
+   Einrichten: der Bereich bekommt die Farbe der gewählten Unterseite (setup.js setzt data-ac), die Knöpfe links je ihre eigene. */
+.subnav button[data-ac] { box-shadow: inset 3px 0 0 color-mix(in srgb, var(--ac) 55%, transparent); }
+.subnav button[data-ac].on { color: var(--text); border-color: var(--ac); background: var(--accent-bg); box-shadow: inset 3px 0 0 var(--ac); }
+.subnav button[data-ac]:not(.on):hover { color: var(--text); border-color: var(--accent-line); }
+.subnavsel select { border-color: var(--accent) !important; box-shadow: inset 4px 0 0 var(--accent); }
+.area :is(.sub, .liveside, .lamps, .roompanel) :is(h2, h3) { color: color-mix(in srgb, var(--accent) 60%, var(--text)); }
+.area.live h3, .roompanel h3 { color: color-mix(in srgb, var(--accent) 60%, var(--text)); }
+.cuecard.cur .lbl { color: var(--accent); }
+.cuehead .seg button.on, .cuemode button.on { background: var(--accent-bg); color: var(--text); box-shadow: inset 0 -2px 0 var(--accent); }
+.cuemode button[data-mode="song"] { --accent: var(--c-song); --accent-bg: color-mix(in srgb, var(--c-song) 16%, #0b0d12); }
+.cuemode button[data-mode="show"] { --accent: var(--c-show); --accent-bg: color-mix(in srgb, var(--c-show) 16%, #0b0d12); }
+
+/* Verweise/Chips auf Dinge in deren Farbe: 🎵 Lieder violett, Szenen orange, Abläufe blau, Effekte türkis, Shows pink */
+.chip { display: inline-flex; align-items: center; gap: 4px; padding: 2px 10px; min-height: 28px; border-radius: 999px; font-size: 12px; white-space: nowrap;
+  color: var(--ac, var(--accent)); background: color-mix(in srgb, var(--ac, var(--accent)) 14%, #0b0d12); border: 1px solid color-mix(in srgb, var(--ac, var(--accent)) 45%, #0b0d12); }
+.fnsong, .plsong, .csbt, .svtitle small { color: var(--c-song); }
+.plmk { color: var(--c-song) !important; border-color: color-mix(in srgb, var(--c-song) 45%, #101218) !important; }
+.sgchip { --ac: var(--c-fx); color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, #0b0d12) !important; border-color: color-mix(in srgb, var(--ac) 45%, #0b0d12) !important; }
+.cuelist li.song .n, .cuelist li[data-song] .n { color: var(--c-song); }
+#cueSongBar { --accent: var(--c-song); --accent-bg: color-mix(in srgb, var(--c-song) 16%, #0b0d12); }
+.cuesongbar .csbt b { color: var(--text); }
+#toolsMenu #tUser { margin-left: 0; max-width: none; }
+/* Handy: Bereiche unten ohne Farbpunkt (Platz), gewählter Bereich mit farbiger Linie oben */
+@media (max-aspect-ratio: 1/1), (max-width: 640px) {
+  .areas button::before { display: none; }
+  .areas button.on { box-shadow: inset 0 2px 0 var(--ac); }
+}
+/* Ablauf-Liste: Lied-Schritte violett, Show-Schritte pink (Rahmen „jetzt“, Nummer) */
+.cuelist li.song { --accent: var(--c-song); --accent-bg: color-mix(in srgb, var(--c-song) 16%, #0b0d12); }
+.cuelist li.showstep { --accent: var(--c-show); --accent-bg: color-mix(in srgb, var(--c-show) 16%, #0b0d12); }
+.cuelist li.showstep .n { color: var(--c-show); }
+/* Tippziele ≥ 36 px (Handy/Tablet): Filter, Symbol-Knöpfe in Bedienen-Leiste und Ablauf-Kopf */
+.playbar .filters button { min-height: 36px; }
+.playbar > button { min-width: 40px; }
+.cuehead > button, .cuehead .ovfbtn { min-width: 40px; min-height: 40px; }

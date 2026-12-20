@@ -131,6 +131,17 @@ const tapNow = async (sel) => {
   if (!r) throw new Error('nicht gefunden: ' + sel);
   await page.mouse.click(r.x, r.y);
 };
+/** Knopf in einem „⋯ Mehr“- oder 🧰-Werkzeug-Menü (Redesign R1): Menü mit echtem Klick öffnen (falls zu), dann den Eintrag anklicken */
+const menuClick = async (sel, p = page) => {
+  const btn = await p.evaluate((x) => {
+    const e = document.querySelector(x); if (!e) return null;
+    const w = e.closest('.ovf'); if (!w || e.offsetParent !== null) return '';   /* sichtbar (Menü offen, Kiosk): direkt */
+    const b = w.querySelector('.ovfbtn'); if (!b.id) b.id = 'ovfb' + Math.random().toString(36).slice(2, 8); return '#' + b.id;
+  }, sel);
+  if (btn === null) throw new Error('nicht gefunden: ' + sel);
+  if (btn) { await p.click(btn); await p.waitForFunction((x) => document.querySelector(x)?.offsetParent !== null, { timeout: T(3000) }, sel); }
+  await p.click(sel);
+};
 const clickNow = async (sel) => { const ok = await page.evaluate((x) => { const e = document.querySelector(x); if (!e) return false; e.click(); return true; }, sel); if (!ok) throw new Error('nicht gefunden: ' + sel); };
 /** Szenen-Editor: über „＋ Lampen / Gruppen …“ Lampen bzw. eine Gruppe hinzufügen und übernehmen */
 const addToScene = async ({ fixtures = [], group = null }) => {
@@ -174,7 +185,7 @@ await step('Gast: Seite lädt, verbunden, nur ansehen', async () => {
 });
 
 await step('Admin meldet sich an und importiert „Unsere Kirche“ aus dem DMX Simulator', async () => {
-  await page.click('#tUser');
+  await menuClick('#tUser');
   await page.waitForSelector('#dlgLogin[open]');
   await page.click('#lgAccount summary');
   await page.type('#lgUser', 'admin'); await page.type('#lgPass', ADMIN_PW);
@@ -395,7 +406,7 @@ await step('Bereich „Live“: Hinweise, was läuft (mit Stopp), Lampenliste', 
 await step('Ablauf im Browser anlegen und bearbeiten (Schritte, Notizen), dann abspielen', async () => {
   await page.click('#areas button[data-area="cue"]');
   dialogAnswer = { prompt: 'Test-Ablauf' };
-  await page.click('#cueNew');
+  await menuClick('#cueNew');
   await page.waitForFunction(() => !document.querySelector('#cueEditor').hidden && document.querySelectorAll('#ceRows tr[data-i]').length === 1, { timeout: T(5000) });
   dialogAnswer = {};
   await page.click('#ceAdd');
@@ -445,7 +456,7 @@ await step('Sequenz: anlegen, Licht je Schritt übernehmen (📷), abspielen –
   await light(111); await sleep(300);
   await page.click('#areas button[data-area="cue"]');
   dialogAnswer = { prompt: 'Test-Sequenz' };
-  await page.click('#cueNewSeq');
+  await menuClick('#cueNewSeq');
   await page.waitForFunction(() => !document.querySelector('#cueEditor').hidden && document.querySelectorAll('#ceRows tr[data-i] button.cap').length === 1, { timeout: T(5000) });
   dialogAnswer = {};
   // anderes Licht einstellen, dann „＋ Schritt“ übernimmt es sofort
@@ -780,7 +791,7 @@ await step('Planer: gespeicherter Plan als Vorlage, aus „Ablauf“ im Planer �
   // langsame Rechner: der Knopf reagiert manchmal erst beim zweiten Mal (Ablauf noch nicht fertig geladen)
   for (let k = 0; k < 3; k++) {
     await opened();
-    await page.click('#cuePlan');
+    await menuClick('#cuePlan');
     const ok = await page.waitForFunction(() => window.__po && /Geöffnet: „Planer-Vorlage“/.test(document.querySelector('#setupPlanner [data-pstate]').textContent), { timeout: T(5000) }).then(() => true).catch(() => false);
     if (ok) break;
     if (k === 2) assert.fail('„Im Planer“ öffnet den Plan nicht');
@@ -802,7 +813,7 @@ await step('Planer: gespeicherter Plan als Vorlage, aus „Ablauf“ im Planer �
   assert.deepStrictEqual(cue.steps.map((x) => [x.function, x.note]), [[scenes[1].id, 'Testlied Eins'], [scenes[1].id, 'Testlied Zwei'], [scenes[1].id, 'Testlied Zwei']]);
   // als Text
   await opened();
-  await page.click('#cuePlan');
+  await menuClick('#cuePlan');
   await page.waitForFunction(() => window.__po, { timeout: T(5000) });
   await page.waitForFunction(() => document.querySelectorAll('#setupPlanner [data-rows] tr[data-i]').length === 4, { timeout: T(5000) });
   await clickNow('#setupPlanner [data-totext]');
@@ -2663,7 +2674,7 @@ await step('Duplizieren: Szene im Editor und Ablauf im Bereich „Ablauf“', as
   await page.waitForFunction(() => document.querySelector('#cueSel')?.value, { timeout: T(5000) });
   const before = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Chaser').length));
   dialogAnswer = { prompt: 'Ablauf Kopie Test' };
-  await clickRetry('#cueDup');
+  await menuClick('#cueDup');
   await page.waitForFunction((n) => window.ldc.api.call('function.list').then((l) => l.filter((f) => f.type === 'Chaser').length === n + 1 && l.some((f) => f.name === 'Ablauf Kopie Test')), { timeout: T(5000), polling: 300 }, before);
   dialogAnswer = {};
   await page.click('#areas button[data-area="play"]');
@@ -3744,9 +3755,9 @@ await step('Handy: Einrichten mit Auswahlfeld statt Knopfleiste, Bühne dort aus
     // am Handy bleibt die Bühne aus, bis man sie einschaltet; Master, Blackout und „Alles aus“ verdecken nichts
     await sleep(300);
     assert.ok(await page.$eval('#stageBox', (e) => e.hidden), 'Bühne am Handy standardmäßig aus');
-    await page.click('#tStage');
+    await menuClick('#tStage');
     await page.waitForFunction(() => !document.querySelector('#stageBox').hidden, { timeout: T(3000) });
-    await page.click('#tStage');
+    await menuClick('#tStage');
     const overlap = await page.evaluate(() => {
       const m = document.querySelector('.master').getBoundingClientRect(), a = document.querySelector('#areaPlay').getBoundingClientRect();
       return a.bottom - m.top;
@@ -4399,7 +4410,7 @@ await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-E
   await page.waitForFunction((n) => window.ldc.st.fnList?.some((f) => f.name === n), { timeout: T(8000) }, 'BisWeiter-Test');
   await page.evaluate((i) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: i })), chW.id);
   await page.waitForFunction((i) => document.querySelector('#cueSel').value === String(i), { timeout: T(5000) }, chW.id);
-  assert.ok(await page.$eval('#cuePause', (b) => b.disabled), 'Pause aus, solange der Ablauf nicht läuft');
+  await page.waitForFunction(() => document.querySelector('#cuePause').disabled, { timeout: T(3000) }).catch(() => assert.fail('Pause aus, solange der Ablauf nicht läuft'));
   await clickNow('#cueGo');
   await page.waitForFunction(() => !document.querySelector('#cuePause').disabled && document.querySelector('#cuePause').getBoundingClientRect().height > 0, { timeout: T(5000) });
   assert.ok(await page.$eval('#cueTimer', (e) => e.hidden), 'kein Countdown bei „bis Weiter“');
@@ -4437,8 +4448,7 @@ await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-E
   };
   await tapUntil('.widget[data-item="wCd"] .wrow .wpause', () => { const w = document.querySelector('.widget[data-item="wCd"]'); return w.classList.contains('cuepaused') && !w.querySelector('.wcuepaused').hidden && w.querySelector('.wpause').textContent === '▶'; }, 'Element angehalten');
   await tapUntil('.widget[data-item="wCd"] .wrow .wpause', () => !document.querySelector('.widget[data-item="wCd"]').classList.contains('cuepaused'), 'Element fortgesetzt');
-  await tapNow('.widget[data-item="wCd"] [data-cueedit]');
-  await page.waitForSelector('.widget[data-item="wCd"] [data-cuemv="0:1"]', { timeout: T(3000) });
+  await tapUntil('.widget[data-item="wCd"] [data-cueedit]', () => !!document.querySelector('.widget[data-item="wCd"] [data-cuemv="0:1"]'), 'Element: Schritte bearbeiten');
   await tapNow('.widget[data-item="wCd"] [data-cuemv="0:1"]');
   await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.steps.map((x) => x.note).join() === 'S2,S1,S3'), { timeout: T(5000), polling: 300 }, ch.id);
   await page.waitForSelector('.widget[data-item="wCd"] [data-cuenote="2"]', { timeout: T(3000) });
@@ -6035,7 +6045,7 @@ await step('Verbindung weg: Anzeige „Verbindung weg – Stand vor …“, Bedi
     await page.setOfflineMode(false);
     await page.waitForFunction(() => window.ldc.api.connected, { timeout: T(15000), polling: 200 });
     await page.waitForFunction((r) => window.ldc.dbg().resyncs > r && window.ldc.st.fnList.some((f) => f.name === 'Offline-Neu'), { timeout: T(15000), polling: 200 }, r0);
-    await page.waitForFunction(() => !document.body.classList.contains('offline') && document.querySelector('#offlineBox').hidden && document.querySelector('#conn').classList.contains('live'), { timeout: T(5000) });
+    await page.waitForFunction(() => !document.body.classList.contains('offline') && document.querySelector('#offlineBox').hidden && /\b(live|warn)\b/.test(document.querySelector('#conn').className), { timeout: T(5000) });   /* gelb: „eben Aussetzer“ (Redesign R1) */
     assert.match(await page.$eval('#banner', (e) => e.textContent), /Wieder verbunden/);
   } finally {
     await page.setOfflineMode(false).catch(() => {});
@@ -6089,6 +6099,96 @@ await step('Server neu gestartet (andere Startzeit in der Begrüßung): neu verb
   await page.waitForFunction(() => window.ldc.st.info && !window.ldc.st.info.stale && window.ldc.st.info.api, { timeout: T(5000) });
   await page.waitForFunction(() => /neu gestartet/.test(document.querySelector('#banner').textContent), { timeout: T(5000) });
   await page.evaluate(() => { document.querySelector('#banner').hidden = true; });
+});
+
+await step('Redesign R1: Kopfzeile (✎ Bearbeiten, 🧰 Werkzeuge), „⋯ Mehr“ im Ablauf, Bearbeiten-Rahmen, Status-Punkt (gelb/blau/rot) und Ping', async () => {
+  await page.waitForFunction(() => window.ldc.api.connected && !window.ldc.dbg().loading, { timeout: T(15000) });
+  if (await page.evaluate(() => window.ldc.api.role !== 'admin')) {   /* Technik-Knöpfe (✎, ⋯ Mehr) gibt es nur angemeldet */
+    await page.evaluate(() => document.querySelector('#dlgLogin')?.close());
+    await page.evaluate((pw) => window.ldc.api.login({ user: 'admin', password: pw }), ADMIN_PW);
+    await page.waitForFunction(() => window.ldc.api.connected && window.ldc.api.role === 'admin' && !window.ldc.dbg().loading, { timeout: T(15000) });
+  }
+  await page.evaluate(() => { document.querySelector('#banner').hidden = true; document.querySelector('#areas button[data-area="play"]').click(); });
+  // Kopfzeile: nur Status, Bereiche, ✎ Bearbeiten, 🧰, ☰ (und ggf. ⚠) – der Rest steckt im Werkzeug-Menü
+  const vis = await page.evaluate(() => [...document.querySelectorAll('header .tools > button, header .tools > .ovf > button')].filter((b) => b.offsetParent).map((b) => b.id).filter((x) => x !== 'tHealth'));
+  assert.deepStrictEqual(vis, ['tEdit', 'tTools', 'tMenu'], 'Kopfzeile: ' + vis);
+  assert.ok(await page.evaluate(() => ['tVoice', 'tStage', 'tFull', 'tReload', 'tUser'].every((id) => document.getElementById(id).offsetParent === null)), 'Werkzeuge zu');
+  assert.ok(await page.evaluate(() => !!document.querySelector('#playBar #tQuick') && !!document.querySelector('#playBar #tSnap') && !!document.querySelector('#playBar #layoutSel')), 'Gruppen, Stimmung speichern und Layout im Bedienen');
+  // 🧰: öffnen, Einträge sichtbar, Escape schließt und gibt den Fokus zurück; Tipp daneben schließt
+  const open = (sel) => page.evaluate((x) => document.querySelector(x).closest('.ovf').classList.contains('open'), sel);
+  await page.click('#tTools');
+  assert.ok(await open('#tTools') && await page.$eval('#tTools', (b) => b.getAttribute('aria-expanded')) === 'true', 'Werkzeuge offen');
+  assert.ok(await page.evaluate(() => ['tVoice', 'tStage', 'tReload', 'tUser'].every((id) => document.getElementById(id).offsetParent !== null)), 'Einträge sichtbar');
+  const mr = await page.$eval('#toolsMenu', (m) => { const r = m.getBoundingClientRect(); return { l: r.left, r: r.right, t: r.top, h: [...m.children].filter((c) => c.offsetParent).every((c) => c.getBoundingClientRect().height >= 36) }; });
+  assert.ok(mr.l >= 0 && mr.r <= await page.evaluate(() => document.documentElement.clientWidth) && mr.h, 'Menü im Bild, Einträge ≥ 36 px: ' + JSON.stringify(mr));
+  await page.keyboard.press('ArrowDown');
+  assert.ok(await page.evaluate(() => !!document.activeElement.closest('#toolsMenu')), 'Pfeiltaste wandert ins Menü');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await open('#tTools')) && await page.evaluate(() => document.activeElement?.id) === 'tTools', 'Escape schließt, Fokus zurück');
+  await page.click('#tTools'); await page.click('.brand > b');
+  assert.ok(!(await open('#tTools')), 'Tipp daneben schließt');
+  // Bühne über das Menü (Menü schließt danach), Taste S geht weiter
+  const stageVis = () => page.evaluate(() => !document.querySelector('#stageBox').hidden);
+  const s0 = await stageVis();
+  await menuClick('#tStage');
+  await page.waitForFunction((v) => document.querySelector('#stageBox').hidden === v, { timeout: T(3000) }, s0);
+  assert.ok(!(await open('#tTools')), 'Menü nach der Wahl zu');
+  await page.keyboard.press('s');
+  await page.waitForFunction((v) => !document.querySelector('#stageBox').hidden === v, { timeout: T(3000) }, s0);
+  assert.strictEqual(await stageVis(), s0);
+  // ✎ Bearbeiten: großer Umschalter, farbiger Rahmen um die Fläche, Leiste „✎ Bearbeiten … ✓ Fertig“
+  await page.evaluate(() => { const sel = document.querySelector('#layoutSel'); const o = [...sel.options].find((x) => x.value && x.value !== '__new' && !x.disabled && x.index > 0); if (o) { sel.value = o.value; sel.dispatchEvent(new Event('change')); } });
+  await page.waitForFunction(() => window.ldc.st.layoutId && window.ldc.st.layouts.some((l) => l.id === window.ldc.st.layoutId), { timeout: T(3000) });
+  await page.click('#tEdit');
+  await page.waitForFunction(() => document.body.classList.contains('editing'), { timeout: T(3000) });
+  const ed = await page.evaluate(() => ({ pressed: document.querySelector('#tEdit').getAttribute('aria-pressed'), bar: !document.querySelector('#editBar').hidden,
+    frame: getComputedStyle(document.querySelector('.left'), '::after').borderTopWidth, title: document.querySelector('#editBar .edtitle').textContent.trim() }));
+  assert.deepStrictEqual(ed, { pressed: 'true', bar: true, frame: '3px', title: '✎ Bearbeiten' }, JSON.stringify(ed));
+  await clickNow('#editBar [data-e="done"]');
+  await page.waitForFunction(() => !document.body.classList.contains('editing') && document.querySelector('#tEdit').getAttribute('aria-pressed') === 'false', { timeout: T(3000) });
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('.left'), '::after').content), 'none', 'Rahmen weg');
+  // Ablauf: Hauptaktionen sichtbar, Seltenes unter „⋯ Mehr“
+  await page.click('#areas button[data-area="cue"]');
+  await page.waitForFunction(() => !document.querySelector('#areaCue').hidden, { timeout: T(3000) });
+  assert.ok(await page.evaluate(() => ['cueNotes', 'cueEdit', 'cueMore'].every((id) => document.getElementById(id).offsetParent) && ['cueNew', 'cueNewSeq', 'cueDup', 'cuePlan'].every((id) => !document.getElementById(id).offsetParent)), 'Ablauf-Kopf');
+  await page.click('#cueMore');
+  assert.ok(await page.evaluate(() => ['cueNew', 'cueNewSeq', 'cueDup', 'cuePlan'].every((id) => document.getElementById(id).offsetParent)), '⋯ Mehr zeigt die Einträge');
+  await page.keyboard.press('Escape');
+  assert.ok(!(await open('#cueMore')), '⋯ Mehr zu');
+  assert.strictEqual(await page.evaluate(() => getComputedStyle(document.querySelector('#areaCue')).getPropertyValue('--ac').trim()), '#5aaeff', 'Ablauf blau');
+  await page.click('#areas button[data-area="play"]');
+  // Status-Punkt: grün → gelb (Antwortzeit, App stockt, eben Aussetzer) → blau (lädt/speichert) → rot (getrennt)
+  const lv = () => page.evaluate(() => { window.ldc.conn.update(); return { ...window.ldc.conn.level, cls: document.querySelector('#conn').className }; });
+  await page.evaluate(() => { window.ldc.conn.lag.lastAt = 0; window.ldc.api.rtt = 10; });
+  assert.deepStrictEqual(await lv(), { level: 'ok', why: '', cls: 'dot live' });
+  await page.evaluate(() => { window.ldc.api.rtt = 900; });
+  assert.deepStrictEqual(await lv(), { level: 'slow', why: 'rtt', cls: 'dot warn' });
+  await page.evaluate(() => { window.ldc.api.rtt = 10; const t0 = performance.now(); while (performance.now() - t0 < 700) { /* App hängt */ } });
+  await page.waitForFunction(() => window.ldc.conn.lag.lastAt > 0, { timeout: T(3000) });
+  assert.deepStrictEqual(await lv(), { level: 'slow', why: 'lag', cls: 'dot warn' });
+  await page.evaluate(() => { window.ldc.conn.lag.lastAt = 0; window.ldc.api.pending.set(-77, { heavy: true, timer: 0, resolve() {}, reject() {}, sent: Date.now() }); });
+  assert.deepStrictEqual(await lv(), { level: 'busy', why: 'busy', cls: 'dot busy' });
+  await page.evaluate(() => window.ldc.api.pending.delete(-77));
+  // Feld zum Punkt: Ping einschalten (Zahl neben dem Punkt), „Neu verbinden“ (selbst neu verbunden: danach nicht gelb)
+  await page.click('#connBtn');
+  await page.waitForFunction(() => !document.querySelector('#connPanel').hidden && /\d+ ms/.test(document.querySelector('#cpRtt').textContent), { timeout: T(3000) });
+  await page.click('#cpShowPing');
+  await page.waitForFunction(() => !document.querySelector('#connPing').hidden && /^\d+ ms$/.test(document.querySelector('#connPing').textContent), { timeout: T(3000) });
+  const d0 = await page.evaluate(() => window.ldc.api.stats.connects);
+  await page.click('#cpReconnect');
+  await page.waitForFunction((n) => window.ldc.api.connected && window.ldc.api.stats.connects > n && !window.ldc.dbg().loading, { timeout: T(15000) }, d0);
+  await page.evaluate(() => { window.ldc.api.rtt = 10; window.ldc.conn.lag.lastAt = 0; });
+  assert.strictEqual((await lv()).level, 'ok', 'nach „Neu verbinden“ grün');
+  await page.keyboard.press('Escape');
+  assert.ok(await page.evaluate(() => document.querySelector('#connPanel').hidden), 'Feld schließt mit Escape');
+  // getrennt: rot; nach dem Wiederverbinden noch eine Weile gelb („eben Aussetzer“)
+  const off = await page.evaluate(() => { window.ldc.api.drop('probe-silent'); window.ldc.conn.update(); return document.querySelector('#conn').className; });
+  assert.match(off, /^dot bad/, 'getrennt rot: ' + off);
+  await page.waitForFunction(() => window.ldc.api.connected && !window.ldc.dbg().loading, { timeout: T(15000) });
+  await page.evaluate(() => { window.ldc.api.rtt = 10; window.ldc.conn.lag.lastAt = 0; });
+  assert.deepStrictEqual(await lv(), { level: 'slow', why: 'drop', cls: 'dot warn' });
+  await page.evaluate(() => { localStorage.removeItem('ldc.showPing'); window.ldc.api.lastDrop = null; window.ldc.conn.update(); });
+  assert.ok(await page.evaluate(() => document.querySelector('#connPing').hidden), 'Ping wieder aus');
 });
 
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {

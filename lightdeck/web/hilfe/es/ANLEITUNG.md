@@ -31,6 +31,18 @@ Toca una sección para desplegarla o busca arriba una palabra clave (p. ej. «Pa
 
 Blackout, Apagar todo y el Master se ven en todas las áreas, a la derecha (en el móvil, abajo).
 
+### Cabecera, herramientas y colores
+
+Arriba solo quedan: el **punto de estado** con «LightDeck», las áreas (Manejar, Lista de cues, Live, Configurar, Sala), en Manejar el gran
+**✎ Editar**, **🧰 Herramientas** y **☰**. En 🧰 están 👤 iniciar/cerrar sesión, 🎤 Hablar (tecla V), ▭ Escenario (tecla S), pantalla completa
+y recargar. Sin sesión, **🔑 Iniciar sesión** aparece directamente arriba. Elegir layout, **◐ Grupos** y **＋ Guardar ambiente** están en
+Manejar encima de los botones. Las filas largas de botones muestran las acciones principales; lo poco usado está en **⋯ Más** (tocar abre,
+tocar fuera o Escape cierra). En modo edición toda la superficie tiene un **marco naranja** y arriba la barra «✎ Editar … ✓ Listo».
+
+Cada área tiene un color, igual en pestañas, navegación, títulos y enlaces: **naranja** escenas, colores, Manejar (y todos los botones
+principales) · **violeta** canciones · **azul** listas de cues, secuencias, planificador · **turquesa** efectos, movimientos, Live ·
+**rosa** shows, audio y vídeo · **verde** sala, focos, grupos · **gris** sistema · **rojo** peligro (borrar, blackout, emergencia).
+
 ### Botones, Master, Blackout
 
 Cada escena y cada secuencia de luces es un botón: tocarlo lo activa o lo desactiva. El **Master** regula todo a la vez;
@@ -94,7 +106,7 @@ Se activa en la Pi con `lightdeck kiosk an` (consulta el [manual de la Raspberry
 ### Imagen de la sala arriba: altura y mostrar/ocultar
 
 Bajo la imagen de la sala hay un **tirador** (una barrita): arrastrarlo cambia la altura, que se recuerda por área (Manejar, Lista de cues, Live …) y dispositivo;
-un **doble toque** la restablece. «▭ Escenario» en la barra de herramientas la oculta por completo. Para ahorrar espacio en la tableta: pon la imagen de la sala como botón en el layout.
+un **doble toque** la restablece. 🧰 Herramientas › «▭ Escenario» (o tecla S) la oculta por completo. Para ahorrar espacio en la tableta: pon la imagen de la sala como botón en el layout.
 
 ## Lista de cues (desde operador)
 
@@ -104,7 +116,7 @@ Una lista para el culto: «Ahora» y «A continuación» en grande, notas por pa
   «Siguiente» pasa enseguida al paso siguiente.
 - Si un paso tiene un tiempo de espera fijo, una **cuenta atrás** indica cuándo continúa.
 - **＋ Secuencia:** ajusta la luz y «＋ Paso» la guarda como paso siguiente (sin crear antes escenas); «📷 importar» sustituye la luz de un paso.
-- 📋 **En el planificador** abre la lista de cues en el planificador del culto.
+- **⋯ Más** › 📋 **En el planificador** abre la lista de cues en el planificador del culto. En **⋯ Más** están también ＋ Lista de cues nueva, ＋ Secuencia y ⧉ Duplicar.
 - **Vista de show** (selector arriba «Lista | Canción | **Show**»): elige un show, tiempo grande (transcurrido y restante), **▶ Reproducir / ⏸ Pausa**,
   **■ Parar**, barra de progreso con las marcas de los marcadores (tocar salta allí), grandes **botones de marcador** en su orden
   («Estribillo ▶» – el actual se ilumina; para la banda en vivo: saltar en lugar de tiempos fijos), **Ahora suena** (pista · escena, cuánto queda)
@@ -545,8 +557,12 @@ Live › Forzado › libera «Mesa de mezclas de la interfaz de QLC+ (Simple Des
 
 ## Conexión
 
-Un punto arriba a la izquierda indica si el dispositivo está conectado a LightDeck: **verde** = conectado, **amarillo parpadeando** = conectando,
-**rojo** = sin conexión. Al lado aparece entonces, p. ej., «Conexión perdida: reconectando … · estado de hace 40 s».
+El **punto de estado** arriba a la izquierda: **verde** = todo bien · **amarillo** = lento o inestable (tiempo de respuesta alto,
+un corte hace un momento, o el propio dispositivo se atasca) · **rojo** = sin conexión · **azul pulsante** = cargando o guardando.
+**Tócalo** para ver un panel con tiempo de respuesta (ms), respuesta de la app, «conectado desde», último corte y su motivo, contadores y
+**⟳ Reconectar**. Ahí se activa por dispositivo **«Mostrar ping junto al punto»** (p. ej. aparece «42 ms» al lado).
+
+Sin conexión, el punto parpadea en rojo mientras LightDeck se reconecta y al lado aparece, p. ej., «Conexión perdida: reconectando … · estado de hace 40 s».
 
 - Sin conexión, los mosaicos, faders y botones están **grises y bloqueados**: se muestra el último estado conocido; la luz puede haber cambiado.
   Las órdenes **no** se guardan para enviarlas después (una orden de luz con retraso sería más peligrosa que ninguna).

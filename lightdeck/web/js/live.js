@@ -47,6 +47,7 @@ import { folderOf, byFolder, sortedFor } from './listsort.js';
 import { fnOptions } from './fnselect.js';
 import { mountEmergency } from './emergency.js';
 import { mountConnState } from './connstate.js';
+import { mountOverflow, closeOverflow } from './overflow.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -530,6 +531,7 @@ function renderLayoutBar() {
   $('#editBar').hidden = !st.editing;
   if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgAuto').checked = !!l && l.autoScenes === curPage()?.id; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = t('gebaut für {w} px · ↔ diese Breite', { w: l?.designW || '–' }); }
   $('#tEdit').classList.toggle('on', st.editing);
+  $('#tEdit').setAttribute('aria-pressed', String(!!st.editing));
   $('#tEdit').hidden = !canSetup();
   $('#tSnap').hidden = !canSetup();
 }
@@ -1659,7 +1661,7 @@ function toggleStage() {
   if (phone()) st.prefs.stagePhone = !stageOn(); else if (setupNarrow()) st.prefs.stageSetup = !stageOn(); else st.prefs.stage = !st.prefs.stage;
   localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage();
 }
-function applyStage() { $('#tStage').classList.toggle('on', stageOn()); placeStage(); syncLiveSubs(); }
+function applyStage() { $('#tStage').classList.toggle('on', stageOn()); $('#tStage').setAttribute('aria-pressed', String(stageOn())); placeStage(); syncLiveSubs(); }
 // Raumbild: oben (Höhe am Griff ziehbar, je Bereich gemerkt) oder als Element „Raumbild“ im Layout (Größe wie jede Kachel)
 function resizeStage() { try { stage.resize?.(); } catch { /* Raumbild noch nicht angelegt */ } }
 function parkStage() {
@@ -1855,6 +1857,7 @@ function applyRole() {
   const role = api.role;
   $('#roleName').textContent = online() ? (api.can('operator') ? ROLE_NAMES[role] : t('Anmelden')) : '…';
   $('#tUser').classList.toggle('guest', !api.can('operator'));
+  document.body.classList.toggle('guest', online() && !api.can('operator') && !KIOSK);   /* Kopfzeile: „🔑 Anmelden“ direkt sichtbar */
   document.body.classList.toggle('readonly', !canOperate());
   for (const el of document.querySelectorAll('[data-role]')) el.hidden = !online() || !api.can(el.dataset.role);
   sos?.update();   // Knopf 🆘: ohne Looks nur für Techniker
@@ -1866,7 +1869,9 @@ function applyRole() {
 }
 
 // ------------------------------------------------------------------ Menü: Import, Speichern
-$('#tMenu').onclick = (e) => { e.stopPropagation(); $('#menu').hidden = !$('#menu').hidden; };
+$('#tMenu').onclick = (e) => { e.stopPropagation(); closeOverflow(); $('#menu').hidden = !$('#menu').hidden; };
+$('#tLogin').onclick = () => askLogin();
+mountOverflow();   /* „⋯ Mehr“-Menüs und 🧰 Werkzeuge (js/overflow.js) */
 document.addEventListener('click', (e) => { if (!e.target.closest('#menu')) $('#menu').hidden = true; });
 $('#menu').addEventListener('click', (e) => {
   const m = e.target.closest('button[data-m]')?.dataset.m;
@@ -1959,7 +1964,7 @@ function banner(text, kind = '', ms) {   // ms: eigene Anzeigedauer (sonst Fehle
   if (t) bannerTimer = setTimeout(() => { b.hidden = true; updateMode(); }, t);
 }
 // Verbindungsanzeige (Punkt, „Verbindung weg – Stand vor … s“, Sperre der Bedienung, Hinweistafel) und Fehlerfänger
-const conn = mountConnState({ api, $, banner });
+const conn = mountConnState({ api, $, banner, isBusy: () => !!loading });
 function updateMode() {
   conn.update();
   $('.master').classList.toggle('noqlc', !canOperate());
@@ -2141,7 +2146,7 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

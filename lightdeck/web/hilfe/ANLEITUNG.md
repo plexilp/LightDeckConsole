@@ -29,6 +29,18 @@ Tippe auf einen Abschnitt, um ihn aufzuklappen, oder suche oben nach einem Stich
 
 Blackout, Alles aus und der Master sind in allen Bereichen rechts (am Handy unten) zu sehen.
 
+### Kopfzeile, Werkzeuge und Farben
+
+Oben stehen nur: der **Status-Punkt** mit „LightDeck“, die Bereiche (Bedienen, Ablauf, Live, Einrichten, Raum), im Bedienen der große
+**✎ Bearbeiten**, **🧰 Werkzeuge** und **☰**. Unter 🧰 liegen 👤 Anmelden/Abmelden, 🎤 Sprechen (Taste V), ▭ Bühne (Taste S), Vollbild und
+Neu laden. Nicht angemeldet steht **🔑 Anmelden** direkt oben. Layout-Auswahl, **◐ Gruppen** und **＋ Stimmung speichern** stehen im Bedienen
+über den Kacheln. Lange Knopfreihen zeigen die Hauptaktionen, Seltenes liegt unter **⋯ Mehr** (antippen öffnet, daneben tippen oder Escape schließt).
+Im Bearbeiten-Modus hat die ganze Fläche einen **orangen Rahmen** und oben die Leiste „✎ Bearbeiten … ✓ Fertig“.
+
+Jeder Bereich hat eine Farbe – in Reitern, Navigation, Überschriften und Verweisen gleich: **Orange** Szenen, Farben, Bedienen (und alle
+Hauptknöpfe) · **Violett** Lieder · **Blau** Abläufe, Sequenzen, Planer · **Türkis** Effekte, Bewegungen, Live · **Pink** Shows, Audio & Video ·
+**Grün** Raum, Geräte, Gruppen · **Grau** System · **Rot** Gefahr (Löschen, Blackout, Notfall).
+
 ### Kacheln, Master, Blackout
 
 Jede Szene und jedes Lauflicht ist eine Kachel: antippen schaltet ein bzw. aus. Der **Master** regelt alles zusammen,
@@ -92,7 +104,7 @@ Einschalten am Pi: `lightdeck kiosk an` (siehe [Anleitung Raspberry Pi](RASPBERR
 ### Raumbild oben: Höhe und ein/aus
 
 Unter dem Raumbild ist ein **Griff** (kleiner Balken): ziehen ändert die Höhe, je Bereich (Bedienen, Ablauf, Live …) und Gerät gemerkt;
-**Doppeltipp** setzt sie zurück. „▭ Bühne“ in der Werkzeugleiste blendet es ganz aus. Platz sparen am Tablet: Raumbild als Kachel ins Layout setzen.
+**Doppeltipp** setzt sie zurück. 🧰 Werkzeuge › „▭ Bühne“ (oder Taste S) blendet es ganz aus. Platz sparen am Tablet: Raumbild als Kachel ins Layout setzen.
 
 ## Ablauf (ab Bediener)
 
@@ -102,7 +114,7 @@ Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ gro�
   „Weiter“ geht gleich zum nächsten Schritt.
 - Hat ein Schritt eine feste Haltezeit, zeigt ein **Countdown**, wann es weitergeht.
 - **＋ Sequenz:** Licht einstellen, „＋ Schritt“ speichert es als nächsten Schritt (ohne vorher Szenen anzulegen); „📷 übernehmen“ ersetzt das Licht eines Schritts.
-- 📋 **Im Planer** öffnet den Ablauf im Gottesdienst-Planer.
+- **⋯ Mehr** › 📋 **Im Planer** öffnet den Ablauf im Gottesdienst-Planer. Unter **⋯ Mehr** stehen auch ＋ Neuer Ablauf, ＋ Sequenz und ⧉ Duplizieren.
 - **Show-Ansicht** (Umschalter oben „Liste | Lied | **Show**“): Show wählen, große Zeit (verstrichen und Rest), **▶ Abspielen / ⏸ Pause**,
   **■ Stopp**, Fortschrittsbalken mit Marker-Strichen (antippen springt dorthin), große **Marker-Knöpfe** in ihrer Reihenfolge
   („Refrain ▶“ – der aktuelle leuchtet; für die Live-Band: springen statt fester Zeiten), **Jetzt läuft** (Spur · Szene, wie lange noch)
@@ -547,8 +559,12 @@ Live › Übersteuert › „Mischpult der QLC+-Oberfläche (Simple Desk)“ fre
 
 ## Verbindung
 
-Oben links zeigt ein Punkt, ob das Gerät mit LightDeck verbunden ist: **grün** = verbunden, **gelb blinkend** = verbindet gerade,
-**rot** = keine Verbindung. Daneben steht dann z. B. „Verbindung weg – verbinde neu … · Stand vor 40 s“.
+Der **Status-Punkt** oben links: **grün** = alles gut · **gelb** = langsam oder holprig (Antwortzeit hoch, eben ein Aussetzer, oder
+das Gerät selbst stockt) · **rot** = keine Verbindung · **blau pulsierend** = lädt oder speichert. **Antippen** öffnet ein Feld mit
+Antwortzeit (ms), App-Reaktion, „verbunden seit“, letztem Aussetzer mit Grund, Zählern und **⟳ Neu verbinden**. Dort lässt sich je Gerät
+**„Ping neben dem Punkt anzeigen“** einschalten (dann steht z. B. „42 ms“ daneben).
+
+Ohne Verbindung blinkt der Punkt rot, solange LightDeck neu verbindet, und daneben steht z. B. „Verbindung weg – verbinde neu … · Stand vor 40 s“.
 
 - Ohne Verbindung sind Kacheln, Fader und Knöpfe **grau und gesperrt** – angezeigt wird der zuletzt bekannte Stand, das Licht kann inzwischen anders sein.
   Befehle werden **nicht** aufgehoben und später nachgeschickt (ein verspäteter Lichtbefehl wäre gefährlicher als keiner).

@@ -29,6 +29,18 @@ Tap a section to expand it, or search for a keyword at the top (e.g. “pause”
 
 Blackout, All off and the master are visible on the right in every section (at the bottom on a phone).
 
+### Header, tools and colours
+
+The header only holds: the **status dot** with “LightDeck”, the areas (Operate, Cue list, Live, Setup, Room), in Operate the large
+**✎ Edit**, **🧰 Tools** and **☰**. 🧰 holds 👤 log in/out, 🎤 Speak (key V), ▭ Stage (key S), full screen and reload. When not logged in,
+**🔑 Log in** is shown directly at the top. Layout selection, **◐ Groups** and **＋ Save snapshot** sit in Operate above the tiles.
+Long button rows show the main actions; rarely used ones are under **⋯ More** (tap opens, tap elsewhere or Escape closes).
+In edit mode the whole area gets an **orange frame** and the bar “✎ Edit … ✓ Done” at the top.
+
+Every area has a colour – the same in tabs, navigation, headings and links: **orange** scenes, colours, Operate (and all main
+buttons) · **violet** songs · **blue** cue lists, sequences, planner · **teal** effects, movements, Live · **pink** shows, audio & video ·
+**green** room, fixtures, groups · **grey** system · **red** danger (delete, blackout, emergency).
+
 ### Tiles, master, blackout
 
 Every scene and every chase is a tile: tap to switch it on or off. The **master** controls everything together,
@@ -92,7 +104,7 @@ To switch it on, on the Pi: `lightdeck kiosk an` (see [Raspberry Pi guide](RASPB
 ### Room view at the top: height and on/off
 
 Below the room view there is a **handle** (small bar): dragging changes the height, remembered per section (Operate, Cue list, Live …) and device;
-**double-tap** resets it. “▭ Stage” in the toolbar hides it completely. To save space on a tablet: put the room view into the layout as a tile.
+**double-tap** resets it. 🧰 Tools › “▭ Stage” (or key S) hides it completely. To save space on a tablet: put the room view into the layout as a tile.
 
 ## Cue list (operator and above)
 
@@ -102,7 +114,7 @@ A running order for the service: “Now” and “Next” in large type, notes p
   “Next” goes straight to the next step.
 - If a step has a fixed hold time, a **countdown** shows when it moves on.
 - **＋ Sequence:** set the light, “＋ Step” saves it as the next step (without creating scenes first); “📷 capture” replaces the light of a step.
-- 📋 **In the planner** opens the cue list in the service planner.
+- **⋯ More** › 📋 **In the planner** opens the cue list in the service planner. **⋯ More** also holds ＋ New cue list, ＋ Sequence and ⧉ Duplicate.
 - **Show view** (switch at the top “List | Song | **Show**”): choose a show, large time (elapsed and remaining), **▶ Play / ⏸ Pause**,
   **■ Stop**, progress bar with marker ticks (tap to jump there), large **marker buttons** in their order
   (“Chorus ▶” – the current one lights up; for a live band: jump instead of fixed times), **Now playing** (track · scene, time left)
@@ -545,8 +557,12 @@ Live › Overridden › release “Mixing desk of the QLC+ interface (Simple Des
 
 ## Connection
 
-A dot at the top left shows whether the device is connected to LightDeck: **green** = connected, **blinking yellow** = connecting,
-**red** = no connection. Next to it you then see e.g. “Connection lost – reconnecting … · as of 40 s ago”.
+The **status dot** at the top left: **green** = all good · **yellow** = slow or bumpy (high response time, a dropout just now, or
+the device itself is stalling) · **red** = not connected · **pulsing blue** = loading or saving. **Tap** it for a panel with response
+time (ms), app responsiveness, “connected since”, the last dropout and its reason, counters and **⟳ Reconnect**. There you can turn on
+**“Show ping next to the dot”** per device (e.g. “42 ms” appears next to it).
+
+Without a connection the dot blinks red while LightDeck reconnects, and next to it you see e.g. “Connection lost – reconnecting … · as of 40 s ago”.
 
 - Without a connection, tiles, faders and buttons are **grey and locked** – you see the last known state; the lights may have changed since.
   Commands are **not** kept and sent later (a late lighting command would be more dangerous than none).
