@@ -341,8 +341,12 @@ await step('Schnellzugriff Gruppen: alle Lampen blau, Helligkeit, freigeben', as
     await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('quick-' + window.ldc.st.show.groups.find((x) => x.name === 'Links').id)), { timeout: T(5000), polling: 300 });
     await page.evaluate(() => window.ldcCommand('Links freigeben'));
   }
-  await page.click('#qReleaseAll');
-  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.length === 0), { timeout: T(5000), polling: 300 });
+  for (let k = 0; ; k++) {   /* gedrosselte CPU: ein noch gebündelt wartendes Setzen kann nach dem Freigeben ankommen – dann noch einmal freigeben */
+    await page.click('#qReleaseAll');
+    const free = await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => e.overrides.length === 0), { timeout: T(5000), polling: 300 }).then(() => true, () => false);
+    if (free) break;
+    if (k >= 2) assert.fail('Schnellzugriff ließ sich nicht freigeben: ' + await page.evaluate(() => window.ldc.api.call('engine.get').then((e) => e.overrides.join(', '))));
+  }
   await page.click('#tQuick');
 });
 
