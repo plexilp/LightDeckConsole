@@ -4872,7 +4872,9 @@ await step('⚙ Einstellungen (R2): Reiter, Deep-Link, altes „Zugang“ öffne
   assert.ok(!(await page.evaluate(() => document.documentElement.classList.contains('bigfont'))));
   // Projekt: Block aus Einrichten › DMX & Eingänge wandert in den Dialog und beim Schließen zurück
   await clickNow('#dlgSettings .sttabs [data-tab="projekt"]');
-  await page.waitForFunction(() => document.querySelector('#projOpts').parentElement.id === 'stProjOpts' && document.querySelector('#stAutoMode').value === 'change', { timeout: T(5000) });
+  /* Auswahl zeigt den Modus des Pults (in der CI liefen davor die API-Tests gegen denselben Server – Standard prüft api_v2.test.mjs) */
+  const mode = (await page.evaluate(() => window.ldc.api.call('project.info'))).autosaveMode;
+  await page.waitForFunction((m) => document.querySelector('#projOpts').parentElement.id === 'stProjOpts' && document.querySelector('#stAutoMode').value === m, { timeout: T(5000) }, mode);
   assert.ok(await page.$('#stProjOpts #allOffFade') && await page.$('#stProjOpts #ioEmergency'));
   // Verbindung & Geräte: dieses Gerät in der Liste
   await clickNow('#dlgSettings .sttabs [data-tab="verbindung"]');
@@ -4892,7 +4894,10 @@ await step('⚙ Einstellungen (R2): Reiter, Deep-Link, altes „Zugang“ öffne
 });
 
 await step('Autospeichern bei jeder Änderung (R2): „● ungespeichert“ → „✓ gespeichert“, Versionen mit „Autosave“/„von Hand“, ohne Namen „Namen geben …“', async () => {
-  assert.strictEqual((await page.evaluate(() => window.ldc.api.call('project.info'))).autosaveMode, 'change', 'Standard: bei jeder Änderung');
+  /* Standard „bei jeder Änderung“ prüft api_v2.test.mjs am frischen Pult; hier unabhängig davon den Modus setzen, um den es geht */
+  const before = (await page.evaluate(() => window.ldc.api.call('project.info'))).autosaveMode;
+  if (before !== 'change') await page.evaluate(() => window.ldc.api.call('project.autosave.set', { mode: 'change' }));
+  try {
   await page.waitForFunction(() => document.querySelector('#saveState').classList.contains('saved'), { timeout: T(8000) });
   await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'R2 Autosave Test' }));
   await page.waitForSelector('#unsaved:not([hidden])', { timeout: T(5000) });
@@ -4916,6 +4921,9 @@ await step('Autospeichern bei jeder Änderung (R2): „● ungespeichert“ → 
   await page.evaluate(() => window.ldc.api.emit('project.state', { modified: true, named: false, autosaveMode: 'change' }));
   await page.waitForFunction(() => !document.querySelector('#unsaved').hidden && document.querySelector('#unsavedAct').textContent === 'Namen geben …', { timeout: T(3000) });
   await page.evaluate(() => window.ldc.api.call('project.info').then((i) => window.ldc.api.emit('project.state', i)));
+  } finally {
+    if (before !== 'change') await page.evaluate((m) => window.ldc.api.call('project.autosave.set', { mode: m }), before).catch(() => {});
+  }
 });
 
 await step('Projekte: Hinweis „wird überschrieben“ beim Namen eines anderen Projekts, „💾 Hierher speichern“ mit Rückfrage', async () => {

@@ -118,10 +118,15 @@ await step('Anmeldung als Admin (HTTP → Cookie), falsches Passwort, alte Oberf
 });
 
 const a = client({ Cookie: adminCookie }); await a.open;
+let autosaveBefore = 'change';
 await step('Admin-Verbindung per Cookie', async () => {
   assert.strictEqual((await a.until((e) => e.event === 'hello')).data.role, 'admin');
   assert.deepStrictEqual((await a.call('auth.whoami')).result, { role: 'admin', user: 'admin', login: true });
-  // Autospeichern während der Tests aus (eigener Schritt unten; Takt im Test per LDC_AUTOSAVE_TICK_MS verkürzt)
+  // frisches Pult: Autospeichern standardmäßig „bei jeder Änderung“ (Redesign R2)
+  autosaveBefore = (await a.call('project.info')).result.autosaveMode;
+  assert.strictEqual(autosaveBefore, 'change', 'Standard: bei jeder Änderung');
+  // Autospeichern während der Tests aus (eigener Schritt unten; Takt im Test per LDC_AUTOSAVE_TICK_MS verkürzt) – am Ende wieder wie vorher,
+  // denn die Einstellung bleibt im Pult gespeichert (die CI startet danach die Browser-Tests gegen denselben Server)
   assert.strictEqual((await a.call('project.autosave.set', { minutes: 0 })).result.autosaveMinutes, 0);
 });
 
@@ -2794,6 +2799,11 @@ await step('Passwort ändern (mind. 8 Zeichen) und zurück', async () => {
   const b = client({ Cookie: r.cookie }); await b.open;
   assert.strictEqual((await b.call('auth.password.set', { old: 'neues-passwort-1', new: ADMIN_PW })).result.changed, true);
   b.ws.close();
+});
+
+await step('Autospeichern wieder wie vor den Tests (bleibt im Pult gespeichert)', async () => {
+  assert.strictEqual((await a.call('project.autosave.set', { mode: autosaveBefore || 'change' })).result.autosaveMode, autosaveBefore || 'change');
+  assert.strictEqual((await a.call('project.info')).result.autosaveMode, autosaveBefore || 'change');
 });
 
 // zuletzt, weil es 127.0.0.1 kurz sperrt
