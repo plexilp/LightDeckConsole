@@ -5633,7 +5633,8 @@ await step('Kanalgruppe mit festen Begleitwerten: Vorlage „Dimmer + Weiß voll
   const drag = async (fromK, toK) => {
     await page.$eval('.pad.lfader[data-item="cwF"]', (e) => e.scrollIntoView({ block: 'center' })); await sleep(300);
     const tr = await (await page.$('.pad.lfader[data-item="cwF"] .track')).boundingBox();
-    const y = (k) => tr.y + tr.height * (1 - k);
+    // über die Enden hinaus: weit außerhalb ziehen – verschiebt sich die Seite beim Ziehen (CI: 45 px), bleibt es trotzdem ganz oben/unten
+    const y = (k) => (k > 1 ? tr.y - 150 : k < 0 ? tr.y + tr.height + 150 : tr.y + tr.height * (1 - k));
     await page.mouse.move(tr.x + tr.width / 2, y(fromK)); await page.mouse.down();
     await page.mouse.move(tr.x + tr.width / 2, y(toK), { steps: 6 }); await page.mouse.up();
   };
@@ -5647,20 +5648,8 @@ await step('Kanalgruppe mit festen Begleitwerten: Vorlage „Dimmer + Weiß voll
   assert.deepStrictEqual(v.map((x) => [x[0], x[1]]), [[40, 255], [0, 255]], 'feste Werte');
   assert.ok(v.every((x) => x[2] > 0 && x[2] < 30), 'Dimmer folgt dem Fader (klein): ' + JSON.stringify(v));
   // ganz oben: Dimmer 255
-  // Diagnose (CI): gesendete Werte, Ereignisse und Lage des Faders mitschreiben
-  await page.evaluate(() => {
-    const api = window.ldc.api; window.__fd = { sent: [], ev: [], moves: [] };
-    if (!api.__orig) { api.__orig = api.call.bind(api); api.call = (m, p) => { const w = window.__fd; if (w && /^engine\.override|^project\.live/.test(m)) w.sent.push([m, p?.key || p?.item, JSON.stringify(p?.values || p?.value)?.slice(0, 80)]); return api.__orig(m, p).catch((e) => { window.__fd?.sent.push(['ERR', m, e.message]); throw e; }); }; }
-    api.on('engine.override', (d) => window.__fd?.ev.push([d.key, d.active, d.seq, JSON.stringify(d.values)?.slice(0, 60)]));
-    document.addEventListener('pointermove', (e) => { const el = document.querySelector('.pad.lfader[data-item="cwF"]'), r = el?.querySelector('.track').getBoundingClientRect(); window.__fd?.moves.push([Math.round(e.clientY), r && Math.round(r.top), r && Math.round(r.height), el?.isConnected, el?.className]); }, true);
-  });
   await drag(0.1, 1.1);
-  await waitVals((x) => x.every((c) => c[2] === 255 && c[1] === 255), 'Fader oben').catch(async (e) => {
-    console.log('    Diagnose', await page.evaluate(() => JSON.stringify({ fd: window.__fd, ov: [...(window.ldc.st.ovInfo || [])].map(([k, o]) => [k, o.seq, JSON.stringify(o.values).slice(0, 60)]), val: document.querySelector('.pad.lfader[data-item="cwF"] .val')?.textContent, hint: document.querySelector('.pad.lfader[data-item="cwF"] .hint')?.textContent })));
-    console.log('    Server', await page.evaluate(() => window.ldc.api.call('engine.get').then((x) => JSON.stringify(x.overrideInfo).slice(0, 600))));
-    throw e;
-  });
-  await page.evaluate(() => { window.__fd = null; });
+  await waitVals((x) => x.every((c) => c[2] === 255 && c[1] === 255), 'Fader oben');
   // ganz unten: freigegeben, Szene wieder da
   await drag(0.9, -0.2);
   await page.waitForFunction((k) => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes(k)), { timeout: T(5000), polling: 300 }, `cf:${cg.id}:0-255`);
