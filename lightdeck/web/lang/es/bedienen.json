@@ -719,5 +719,12 @@
  "wenig (2 Zeilen)": "poco (2 líneas)",
  "z. B. Gottesdienst 24.12., 16 Uhr": "p. ej. Culto 24/12, 16 h",
  "Überblenden {s}": "Fundido {s}",
- "– keine –": "– ninguna –"
+ "– keine –": "– ninguna –",
+ "Kanaltest": "Prueba de canales",
+ "Schieben übernimmt die Kanäle wieder (zuletzt bewegt gilt).": "Al moverlo recupera los canales (gana el último movido).",
+ "andere Übersteuerung": "otra anulación",
+ "anderer Fader": "otro fader",
+ "gesteuert durch: {who}": "controlado por: {who}",
+ "{name} (Layout {layout})": "{name} (layout {layout})",
+ "‚{name}‘": "«{name}»"
 }

@@ -195,6 +195,7 @@ private:
     void sendUniverse(QHttpConnection *conn, Client &client, quint32 index, bool full);
 
     QJsonObject engineState() const;
+    static QJsonArray overrideValuesJson(const QList<SceneValue> &values);
     QJsonObject functionJson(const Function *f) const;
     void setFunctionIntensity(Function *f, qreal value);
     QList<SceneValue> sequenceStepValues(Scene *bound, const QJsonObject &step) const;

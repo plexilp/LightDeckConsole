@@ -719,5 +719,12 @@
  "wenig (2 Zeilen)": "peu (2 lignes)",
  "z. B. Gottesdienst 24.12., 16 Uhr": "p. ex. Culte du 24/12, 16 h",
  "Überblenden {s}": "Fondu {s}",
- "– keine –": "– aucune –"
+ "– keine –": "– aucune –",
+ "Kanaltest": "Test des canaux",
+ "Schieben übernimmt die Kanäle wieder (zuletzt bewegt gilt).": "Bouger reprend les canaux (le dernier bougé l’emporte).",
+ "andere Übersteuerung": "autre forçage",
+ "anderer Fader": "autre fader",
+ "gesteuert durch: {who}": "piloté par : {who}",
+ "{name} (Layout {layout})": "{name} (layout {layout})",
+ "‚{name}‘": "« {name} »"
 }

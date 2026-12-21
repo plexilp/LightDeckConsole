@@ -109,6 +109,15 @@ dialog button { background: var(--panel); border: 1px solid var(--line); border-
 .pad.lfader .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pad.lfader .hint { font-size: 10px; color: #ffb066; }
 .pad.lfader.on { filter: none; }
+/* gesteuert durch etwas anderes (anderer Fader, Schnellzugriff …): eigene Stellung blass, tatsächliche Ausgabe gestrichelt, Hinweis als Schild */
+.pad.lfader .ghost { display: none; position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--g, 0) * 100%); border-top: 2px dashed #ffb066; background: repeating-linear-gradient(135deg, rgba(255, 176, 102, .18) 0 6px, transparent 6px 12px); pointer-events: none; }
+.pad.lfader.horiz .ghost { top: 0; right: auto; height: auto; width: calc(var(--g, 0) * 100%); border-top: 0; border-right: 2px dashed #ffb066; }
+.pad.lfader.ghosted .ghost { display: block; }
+.pad.lfader.ctl .fill { opacity: .35; }
+/* waagerecht (wenig Höhe): Hinweis oben statt der Art, einzeilig – voller Text im Tooltip */
+.pad.lfader.horiz.ctl .top .kind { visibility: hidden; }
+.pad.lfader.horiz.ctl .hint { position: absolute; top: 7px; left: 10px; right: 64px; -webkit-line-clamp: 1; }
+.pad.lfader.ctl .hint { display: block; max-width: 100%; padding: 2px 6px; border-radius: 6px; background: rgba(255, 176, 102, .14); border: 1px solid rgba(255, 176, 102, .45); line-height: 1.3; overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; }
 #fdFxWrap { margin-bottom: 12px; }
 #fdFx { max-height: 30vh; margin-top: 4px; }
 

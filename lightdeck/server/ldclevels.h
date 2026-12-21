@@ -62,9 +62,12 @@ public:
     void clearFunctionIntensities();
 
     /** Werte, die laufende Szenen übersteuern (Schnellzugriff „Gruppe blau“), je Schlüssel; leere Liste = freigeben.
-     *  Wie ein VC-Fader im Übersteuern-Modus: eigener Fader mit Vorrang Override, Kanäle mit Flag Override. */
-    void setOverride(const QString &key, const QList<SceneValue> &values);
+     *  Wie ein VC-Fader im Übersteuern-Modus: eigener Fader mit Vorrang Override, Kanäle mit Flag Override.
+     *  LightDeck Console: bei Überschneidung gilt die zuletzt berührte Übersteuerung (LTP); touch = false behält die Reihenfolge. */
+    void setOverride(const QString &key, const QList<SceneValue> &values, bool touch = true);
     QStringList overrideKeys() const;
+    /** LightDeck Console: Reihenfolge der letzten Berührung (größer = später, 0 = gibt es nicht) */
+    quint64 overrideSeq(const QString &key) const;
     /** LightDeck Console: Werte einer Übersteuerung (leer, wenn es sie nicht gibt) */
     QList<SceneValue> overrideValues(const QString &key) const;
 
@@ -86,6 +89,8 @@ private:
     QHash<quint32, qreal> m_fnIntensity;                      ///< Funktion → gewünschte Intensität
     QHash<quint32, int> m_fnOverride;                         ///< Funktion → Override-ID (nur im MasterTimer-Thread)
     QHash<QString, QList<SceneValue>> m_overrides;            ///< Schlüssel → übersteuerte Kanäle
+    QHash<QString, quint64> m_ovSeq;                          ///< Schlüssel → letzte Berührung (LTP)
+    quint64 m_ovCounter = 0;
     QSet<QPair<quint32, quint32>> m_ovWritten;                ///< zuletzt übersteuerte Kanäle
     QHash<quint32, QSharedPointer<GenericFader>> m_ovFaders;  ///< je Universe, Vorrang Override
     bool m_ovDirty = false;

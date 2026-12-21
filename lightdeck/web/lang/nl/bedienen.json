@@ -719,5 +719,12 @@
  "wenig (2 Zeilen)": "weinig (2 regels)",
  "z. B. Gottesdienst 24.12., 16 Uhr": "bijv. Kerkdienst 24-12, 16 uur",
  "Überblenden {s}": "Overvloeien {s}",
- "– keine –": "– geen –"
+ "– keine –": "– geen –",
+ "Kanaltest": "Kanaaltest",
+ "Schieben übernimmt die Kanäle wieder (zuletzt bewegt gilt).": "Schuiven neemt de kanalen weer over (laatst bewogen telt).",
+ "andere Übersteuerung": "andere overschrijving",
+ "anderer Fader": "andere fader",
+ "gesteuert durch: {who}": "gestuurd door: {who}",
+ "{name} (Layout {layout})": "{name} (layout {layout})",
+ "‚{name}‘": "‘{name}’"
 }

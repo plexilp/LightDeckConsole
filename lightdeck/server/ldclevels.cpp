@@ -17,6 +17,7 @@
 */
 
 #include <QMutexLocker>
+#include <algorithm>
 
 #include "ldclevels.h"
 #include "doc.h"
@@ -87,14 +88,27 @@ void LdcLevels::clearFunctionIntensities()
     m_fnOverride.clear();
 }
 
-void LdcLevels::setOverride(const QString &key, const QList<SceneValue> &values)
+void LdcLevels::setOverride(const QString &key, const QList<SceneValue> &values, bool touch)
 {
     QMutexLocker locker(&m_mutex);
     if (values.isEmpty())
+    {
         m_overrides.remove(key);
+        m_ovSeq.remove(key);
+    }
     else
+    {
         m_overrides.insert(key, values);
+        if (touch || !m_ovSeq.contains(key))
+            m_ovSeq.insert(key, ++m_ovCounter);
+    }
     m_ovDirty = true;
+}
+
+quint64 LdcLevels::overrideSeq(const QString &key) const
+{
+    QMutexLocker locker(&m_mutex);
+    return m_ovSeq.value(key, 0);
 }
 
 QStringList LdcLevels::overrideKeys() const
@@ -139,6 +153,7 @@ void LdcLevels::clear()
     QMutexLocker locker(&m_mutex);
     m_entries.clear();
     m_overrides.clear();
+    m_ovSeq.clear();
     dropFadersLocked();
 }
 
@@ -182,14 +197,14 @@ void LdcLevels::writeOverridesLocked(const QList<Universe *> &universes)
     if (!m_ovDirty)
         return;
     m_ovDirty = false;
-    // Zielwerte: zuletzt gesetzter Schlüssel gewinnt nicht eindeutig – bei Überschneidung zählt der höhere Wert
+    // Zielwerte: bei Überschneidung gilt der zuletzt berührte Schlüssel (LTP, wie Fader im Übersteuern-Modus);
+    // wird er freigegeben, gelten für seine Kanäle wieder die anderen Schlüssel
+    QStringList keys = m_overrides.keys();
+    std::sort(keys.begin(), keys.end(), [this](const QString &a, const QString &b) { return m_ovSeq.value(a) < m_ovSeq.value(b); });
     QHash<QPair<quint32, quint32>, uchar> target;
-    for (const QList<SceneValue> &vals : std::as_const(m_overrides))
-        for (const SceneValue &scv : vals)
-        {
-            const QPair<quint32, quint32> k(scv.fxi, scv.channel);
-            target[k] = qMax(target.value(k), scv.value);
-        }
+    for (const QString &key : std::as_const(keys))
+        for (const SceneValue &scv : m_overrides.value(key))
+            target.insert(QPair<quint32, quint32>(scv.fxi, scv.channel), scv.value);
     QSet<QPair<quint32, quint32>> written;
     auto faderFor = [&](quint32 uni) {
         QSharedPointer<GenericFader> fader = m_ovFaders.value(uni);

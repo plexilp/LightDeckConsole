@@ -5565,12 +5565,13 @@ await step('Kanalgruppe anlegen (Einrichten › Gruppen) und Fader „Kanäle“
     if (ok) break;
     if (k === 1) assert.fail('Fader „Kanäle“ setzt nicht 150: ' + await out());
   }
-  assert.ok(await page.evaluate(() => window.ldc.api.call('engine.get').then((e) => e.overrides.includes('cf-cfF'))), 'Übersteuerung aktiv');
+  const cfk = `cf:${cg.id}:50-150`;   // gemeinsamer Schlüssel: Kanalgruppe + Einstellungen (Fader mit gleichem Ziel = ein Regler)
+  assert.ok(await page.evaluate((k) => window.ldc.api.call('engine.get').then((e) => e.overrides.includes(k)), cfk), 'Übersteuerung aktiv');
   // ganz nach unten → freigegeben
   tr = await (await page.$('.pad.lfader[data-item="cfF"] .track')).boundingBox();
   await page.mouse.move(tr.x + tr.width / 2, tr.y + 5); await page.mouse.down();
   await page.mouse.move(tr.x + tr.width / 2, tr.y + tr.height + 20, { steps: 6 }); await page.mouse.up();
-  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('cf-cfF')), { timeout: T(5000), polling: 300 });
+  await page.waitForFunction((k) => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes(k)), { timeout: T(5000), polling: 300 }, cfk);
   assert.notStrictEqual(await out(), 150);
   await page.evaluate(async (gid) => {
     const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
@@ -5632,7 +5633,8 @@ await step('Kanalgruppe mit festen Begleitwerten: Vorlage „Dimmer + Weiß voll
   const drag = async (fromK, toK) => {
     await page.$eval('.pad.lfader[data-item="cwF"]', (e) => e.scrollIntoView({ block: 'center' })); await sleep(300);
     const tr = await (await page.$('.pad.lfader[data-item="cwF"] .track')).boundingBox();
-    const y = (k) => tr.y + tr.height * (1 - k);
+    // über die Enden hinaus: weit außerhalb ziehen – verschiebt sich die Seite beim Ziehen (CI: 45 px), bleibt es trotzdem ganz oben/unten
+    const y = (k) => (k > 1 ? tr.y - 150 : k < 0 ? tr.y + tr.height + 150 : tr.y + tr.height * (1 - k));
     await page.mouse.move(tr.x + tr.width / 2, y(fromK)); await page.mouse.down();
     await page.mouse.move(tr.x + tr.width / 2, y(toK), { steps: 6 }); await page.mouse.up();
   };
@@ -5650,7 +5652,7 @@ await step('Kanalgruppe mit festen Begleitwerten: Vorlage „Dimmer + Weiß voll
   await waitVals((x) => x.every((c) => c[2] === 255 && c[1] === 255), 'Fader oben');
   // ganz unten: freigegeben, Szene wieder da
   await drag(0.9, -0.2);
-  await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes('cf-cwF')), { timeout: T(5000), polling: 300 });
+  await page.waitForFunction((k) => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes(k)), { timeout: T(5000), polling: 300 }, `cf:${cg.id}:0-255`);
   await waitVals((x) => x.every((c) => c[0] === 0 && c[1] === 33 && c[2] === 77), 'freigegeben → Szene');
   await page.evaluate(async (gid, i) => {
     const a = window.ldc.api;
@@ -7018,6 +7020,107 @@ await step('Redesign R5: Seitenkopf mit ⋯ rechts oben, ⓘ-Erklärung mit Hilf
   await clickNow('.drawer [data-drawerdone]');
   await page.waitForFunction(() => !document.querySelector('.drawer') && !document.querySelector('#setupChaser').hidden && document.querySelector('#setupScenes').parentElement.id === 'areaSetup', { timeout: T(5000) });
   await page.click('#areas button[data-area="play"]');
+});
+
+await step('Gemeinsame Fader: gleicher Kanäle-Fader auf zwei Layouts = ein Regler (zweites Gerät, Neuladen); andere Einstellungen → „gesteuert durch“, übernehmen, Freigeben lässt die anderen; Helligkeits-Fader doppelt', async () => {
+  const env = await page.evaluate(async () => {
+    const a = window.ldc.api, fx = window.ldc.st.show.fixtures.filter((f) => f.universe === 1 && f.channels.length).slice(0, 2);
+    const ga = await a.call('chgroup.create', { name: 'Teilen-A', channels: [{ fixture: fx[0].qlcId, channel: 0 }] });
+    const gb = await a.call('chgroup.create', { name: 'Teilen-B', channels: [{ fixture: fx[0].qlcId, channel: 0 }, { fixture: fx[1].qlcId, channel: 0 }] });
+    const cf = (id, g, extra = {}) => ({ id, type: 'fader', kind: 'channels', chgroup: g, min: 0, max: 255, invert: false, release0: true, fn: '', fixtures: [], groups: [], label: '', color: '', size: 't', ...extra });
+    const lv = (id) => ({ id, type: 'fader', kind: 'level', fn: '', fixtures: [fx[0].id], groups: [], label: 'Hell-' + id, color: '', size: 't' });
+    const r = await a.call('project.extra.get', { key: 'layouts' });
+    const ls = [{ id: 'lyShA', name: 'Abend', pages: [{ id: 'pShA', name: 'S', items: [cf('shA', ga.id), lv('shL1')] }] },
+      { id: 'lyShB', name: 'Morgen', pages: [{ id: 'pShB', name: 'S', items: [cf('shB', ga.id), cf('shC', gb.id, { max: 200, label: 'Wand' }), lv('shL2')] }] }];
+    await a.call('project.extra.set', { key: 'layouts', value: [...(r.value || []).filter((l) => !['lyShA', 'lyShB'].includes(l.id)), ...ls] });
+    return { ga: ga.id, gb: gb.id, addr: fx.map((f) => f.address), lvKey: 'lv:f.' + String(fx[0].id).replace(/[^A-Za-z0-9_-]/g, '') };
+  });
+  const keyA = `cf:${env.ga}:0-255`, keyC = `cf:${env.gb}:0-200`;
+  let p2 = null;
+  const outs = (p) => p.evaluate((as) => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => as.map((x) => r.values[x - 1])), env.addr);
+  const waitOut = async (ok, what) => { const t0 = Date.now(); for (;;) { const v = await outs(page); if (ok(v)) return v; if (Date.now() - t0 > T(6000)) assert.fail(what + ': ' + JSON.stringify(v)); await sleep(250); } };
+  const at = async (p, id, k) => {   // auf den Fader tippen: Stellung k (0–1)
+    await p.$eval(`.pad.lfader[data-item="${id}"]`, (e) => e.scrollIntoView({ block: 'center' })); await sleep(200);
+    const tr = await (await p.$(`.pad.lfader[data-item="${id}"] .track`)).boundingBox();
+    await p.mouse.click(tr.x + tr.width / 2, tr.y + tr.height * (1 - k));
+  };
+  const val = (p, id) => p.$eval(`.pad.lfader[data-item="${id}"] .val`, (e) => e.textContent);
+  const hint = (p, id) => p.$eval(`.pad.lfader[data-item="${id}"]`, (e) => ({ ctl: e.classList.contains('ctl'), ghost: e.classList.contains('ghosted'), text: e.querySelector('.hint').textContent }));
+  const show = async (p, ly) => {
+    await p.waitForFunction((l) => window.ldc?.st.layouts?.some((x) => x.id === l) && window.ldc.st.chgroups?.some((g) => g.name === 'Teilen-B'), { timeout: T(10000), polling: 250 }, ly)
+      .catch(async (e) => { console.log('    show', ly, await p.evaluate(() => JSON.stringify({ l: window.ldc?.st.layouts?.map((x) => x.id), c: window.ldc?.st.chgroups?.map((g) => g.name), r: window.ldc?.api.role }))); throw e; });
+    await p.select('#layoutSel', ly);
+    await p.waitForSelector(`.pad.lfader[data-item="${ly === 'lyShA' ? 'shA' : 'shB'}"]:not(.missing)`, { timeout: T(5000), polling: 250 });
+  };
+  try {
+    await page.click('#areas button[data-area="play"]');
+    await show(page, 'lyShA');
+    // 1. Fader A (Layout Abend) auf ~55 %: Licht folgt, Stellung gemeinsam gespeichert
+    await at(page, 'shA', 0.55);
+    await page.waitForFunction((k) => window.ldc.api.call('project.extra.get', { key: 'layoutLive' }).then((r) => r.value?.[k] > 100), { timeout: T(5000), polling: 300 }, keyA);
+    const v1 = await page.evaluate((k) => window.ldc.api.call('project.extra.get', { key: 'layoutLive' }).then((r) => r.value[k]), keyA);
+    await waitOut((o) => o[0] === v1, 'Licht folgt Fader A');
+    const pct = await val(page, 'shA');
+    assert.strictEqual(pct, Math.round(v1 / 2.55) + '%');
+    // 2. zweites Gerät, anderes Layout: der gleiche Fader steht gleich
+    p2 = await browser.newPage();
+    await p2.setViewport({ width: 1280, height: 800 });
+    await p2.goto(BASE + '/app/');
+    await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000), polling: 250 });
+    await p2.evaluate(() => document.querySelector('#areas button[data-area="play"]').click());
+    await show(p2, 'lyShB');
+    await p2.waitForFunction((v) => document.querySelector('.pad.lfader[data-item="shB"] .val')?.textContent === v, { timeout: T(5000), polling: 250 }, pct);
+    // live: Gerät 2 bewegt B → Gerät 1 zeigt A gleich (gemeinsamer Wert)
+    await at(p2, 'shB', 0.3);
+    const pct2 = await p2.waitForFunction((v) => { const x = document.querySelector('.pad.lfader[data-item="shB"] .val')?.textContent; return x !== v && x; }, { timeout: T(5000), polling: 250 }, pct).then((h) => h.jsonValue());
+    await sleep(1200);   // Festhalten beim Schieben vorbei: angezeigt wird der gemeinsame Wert
+    assert.strictEqual(await val(p2, 'shB'), pct2);
+    await page.waitForFunction((v) => document.querySelector('.pad.lfader[data-item="shA"] .val')?.textContent === v, { timeout: T(5000), polling: 250 }, pct2);
+    // 3. Neuladen behält die Stellung
+    await page.reload();   // (Gerät 2 liegt vorn – im Hintergrund-Tab läuft requestAnimationFrame nicht: daher polling)
+    await page.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000), polling: 250 });
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click());
+    await show(page, 'lyShA');
+    await page.waitForFunction((v) => document.querySelector('.pad.lfader[data-item="shA"] .val')?.textContent === v, { timeout: T(5000), polling: 250 }, pct2);
+    // 4. anderer Fader (andere Einstellungen, überlappende Kanäle) auf Gerät 2: zuletzt bewegt gilt, A zeigt den Hinweis mit Layout
+    await at(p2, 'shC', 0.8);
+    const vC = await p2.evaluate(() => Math.round(0.8 * 200));
+    const oC = await waitOut((o) => Math.abs(o[0] - vC) <= 4 && o[0] === o[1], 'Fader „Wand“ steuert beide Lampen');
+    await page.waitForFunction(() => document.querySelector('.pad.lfader[data-item="shA"]')?.classList.contains('ctl'), { timeout: T(5000), polling: 250 });
+    let h = await hint(page, 'shA');
+    assert.strictEqual(h.text, 'gesteuert durch: ‚Wand‘ (Layout Morgen)');
+    assert.ok(h.ghost, 'tatsächliche Ausgabe gestrichelt');
+    assert.strictEqual(await val(page, 'shA'), pct2, 'eigene Stellung bleibt');
+    // 5. übernehmen: A bewegen → A gilt wieder, „Wand“ zeigt den Hinweis
+    await at(page, 'shA', 0.45);
+    const v2 = await page.evaluate(() => new Promise((r) => setTimeout(r, 400))).then(() => page.evaluate((k) => window.ldc.st.layoutLive[k], keyA));
+    await waitOut((o) => o[0] === v2 && o[1] === oC[1], 'A übernimmt seine Kanäle, die andere Lampe bleibt bei „Wand“');
+    await page.waitForFunction(() => !document.querySelector('.pad.lfader[data-item="shA"]').classList.contains('ctl'), { timeout: T(5000), polling: 250 });
+    await p2.waitForFunction(() => /gesteuert durch: ‚Teilen-A‘/.test(document.querySelector('.pad.lfader[data-item="shC"] .hint')?.textContent || ''), { timeout: T(5000), polling: 250 });
+    await p2.waitForFunction(() => !document.querySelector('.pad.lfader[data-item="shB"]').classList.contains('ctl'), { timeout: T(5000), polling: 250 });
+    // 6. A ganz unten freigeben: nur die eigenen Kanäle – „Wand“ hält die Lampe weiter
+    await at(page, 'shA', -0.05);
+    await page.waitForFunction((k) => window.ldc.api.call('engine.get').then((e) => !e.overrides.includes(k)), { timeout: T(5000), polling: 300 }, keyA);
+    await waitOut((o) => o[0] === oC[0] && o[1] === oC[1], 'nach dem Freigeben gilt wieder „Wand“');
+    assert.ok(await page.evaluate((k) => window.ldc.api.call('engine.get').then((e) => e.overrides.includes(k)), keyC), '„Wand“ bleibt aktiv');
+    await p2.waitForFunction(() => !document.querySelector('.pad.lfader[data-item="shC"]').classList.contains('ctl'), { timeout: T(5000), polling: 250 });
+    // 7. Helligkeits-Fader mit gleichem Ziel auf beiden Layouts: gleicher Wert auf beiden Geräten
+    await at(page, 'shL1', 0.6);
+    const lp = await page.waitForFunction(() => { const t = document.querySelector('.pad.lfader[data-item="shL1"] .val')?.textContent; return t !== '0%' && t; }, { timeout: T(5000), polling: 250 }).then((x) => x.jsonValue());
+    await p2.waitForFunction((v) => document.querySelector('.pad.lfader[data-item="shL2"] .val')?.textContent === v, { timeout: T(5000), polling: 250 }, lp);
+  } finally {
+    await page.evaluate(async (e, ks) => {
+      const a = window.ldc.api;
+      for (const k of ks) await a.call('engine.override.clear', { key: k }).catch(() => {});
+      await a.call('engine.level.set', { key: e.lvKey, fixtures: [], value: 0 }).catch(() => {});
+      for (const k of ks) await a.call('project.live.set', { item: k, value: null }).catch(() => {});
+      const r = await a.call('project.extra.get', { key: 'layouts' });
+      await a.call('project.extra.set', { key: 'layouts', value: r.value.filter((l) => !['lyShA', 'lyShB'].includes(l.id)) });
+      await a.call('chgroup.delete', { id: e.ga }).catch(() => {}); await a.call('chgroup.delete', { id: e.gb }).catch(() => {});
+    }, env, [keyA, keyC]).catch(() => {});
+    if (p2) await p2.close().catch(() => {});
+    await page.select('#layoutSel', 'auto').catch(() => {});
+  }
 });
 
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
