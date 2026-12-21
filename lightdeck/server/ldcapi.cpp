@@ -3297,36 +3297,40 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
     }
     if (method == "sequence.fixtures.add")
     {
-        // weitere Lampen in eine Sequenz aufnehmen (z. B. beim Übernehmen einer Szene): alle Kanäle mit 0, in jedem Schritt
+        // weitere Lampen in eine Sequenz aufnehmen (z. B. beim Übernehmen einer Szene): alle Kanäle mit 0, in jedem Schritt.
+        // LightDeck Console: Lampen, die schon drin sind, aber nicht mit allen Kanälen (z. B. in QLC+ angelegt, nur Farbe ohne
+        // Dimmer), bekommen die fehlenden Kanäle dazu – sonst kann kein Schritt sie hell machen („Schritte erzeugen“)
         Sequence *sq = qobject_cast<Sequence *>(m_doc->function(quint32(params.value("id").toInteger(-1))));
         Scene *sc = sq ? qobject_cast<Scene *>(m_doc->function(sq->boundSceneID())) : nullptr;
         if (sc == nullptr)
             return fail("notfound", "Sequenz nicht gefunden");
         QList<const Fixture *> add;
+        QList<SceneValue> missing;
         for (const QJsonValue &v : params.value("fixtures").toArray())
         {
             const Fixture *fx = m_doc->fixture(quint32(v.toInteger(-1)));
             if (fx == nullptr)
                 return fail("invalid", "Lampe nicht gefunden");
-            if (!sc->fixtures().contains(fx->id()) && !add.contains(fx))
+            if (add.contains(fx))
+                continue;
+            if (!sc->fixtures().contains(fx->id()))
                 add.append(fx);
+            for (quint32 c = 0; c < fx->channels(); c++)
+                if (!sc->checkValue(SceneValue(fx->id(), c)) && !missing.contains(SceneValue(fx->id(), c)))
+                    missing.append(SceneValue(fx->id(), c, 0));
         }
-        if (!add.isEmpty())
+        if (!missing.isEmpty())
         {
             if (sq->isRunning())
                 sq->stop(FunctionParent::master());
             for (const Fixture *fx : add)
-            {
                 sc->addFixture(fx->id());
-                for (quint32 c = 0; c < fx->channels(); c++)
-                    sc->setValue(SceneValue(fx->id(), c, 0));
-            }
+            for (const SceneValue &v : std::as_const(missing))
+                sc->setValue(v);
             for (int i = 0; i < sq->stepsCount(); i++)
             {
                 ChaserStep st = *sq->stepAt(i);
-                for (const Fixture *fx : add)
-                    for (quint32 c = 0; c < fx->channels(); c++)
-                        st.values.append(SceneValue(fx->id(), c, 0));
+                st.values.append(missing);
                 std::sort(st.values.begin(), st.values.end());
                 sq->replaceStep(st, i);
             }
@@ -3335,6 +3339,7 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
         QJsonObject out = cueJson(sq, true);
         out.insert("rev", qint64(m_rev.value(sq->id())));
         out.insert("added", qint64(add.size()));
+        out.insert("channelsAdded", qint64(missing.size()));
         return out;
     }
     if (method == "sequence.create")

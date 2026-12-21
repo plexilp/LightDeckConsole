@@ -1496,6 +1496,20 @@ await step('Sequenz: anlegen (erster Schritt = aktuelle Ausgabe), Werte je Schri
   assert.strictEqual((await a.call('sequence.fixtures.add', { id: sq.id, fixtures: [dm.id] })).result.added, 0, 'schon drin');
   assert.strictEqual((await a.call('sequence.fixtures.add', { id: sq.id, fixtures: [999] })).error.code, 'invalid');
   assert.strictEqual((await a.call('sequence.fixtures.add', { id: 9999, fixtures: [dm.id] })).error.code, 'notfound');
+  // Lampe mit fehlenden Kanälen (z. B. in QLC+ angelegt: nur Farbe, kein Dimmer): fehlende Kanäle kommen dazu, Werte bleiben
+  const sr = (await a.call('scene.get', { id: sq.scene })).result;
+  const rm = (await a.call('scene.values.set', { id: sq.scene, rev: sr.rev, values: [{ fixture: 0, channel: 0, value: null }] }));
+  assert.ok(!rm.error, JSON.stringify(rm.error));
+  const cur = (await a.call('cue.get', { id: sq.id })).result;
+  await a.call('chaser.steps.set', { id: sq.id, rev: cur.rev, steps: [{ values: [[0, 1, 77]], hold: null }] });
+  assert.ok(!(await a.call('cue.get', { id: sq.id })).result.steps[0].values.some((v) => v[0] === 0 && v[1] === 0), 'Kanal 0 fehlt');
+  const fill = (await a.call('sequence.fixtures.add', { id: sq.id, fixtures: [0] })).result;
+  assert.deepStrictEqual([fill.added, fill.channelsAdded], [0, 1], JSON.stringify(fill));
+  assert.deepStrictEqual(fill.steps[0].values.filter((v) => v[0] === 0), [[0, 0, 0], [0, 1, 77], [0, 2, 0]], 'Kanal 0 ergänzt, Werte bleiben');
+  await a.call('chaser.steps.set', { id: sq.id, rev: fill.rev, steps: [{ values: [[0, 0, 255], [0, 1, 77]], hold: null }] });
+  await a.call('cue.go', { id: sq.id }); await sleep(400);
+  assert.strictEqual((await a.call('universe.values', { universe: 1 })).result.values[0], 255, 'ergänzter Kanal leuchtet');
+  await a.call('cue.stop', { id: sq.id });
   // löschen nimmt die versteckte Werte-Szene mit
   await a.call('function.delete', { id: sq.id }); await sleep(300);
   assert.strictEqual((await a.call('function.get', { id: sq.scene })).error?.code, 'notfound', 'Werte-Szene mit gelöscht');
