@@ -138,7 +138,7 @@ dialog button { background: var(--panel); border: 1px solid var(--line); border-
 .big { min-height: 64px; border-radius: var(--pad-r); border: 1px solid var(--line); background: var(--panel); font-weight: 700; letter-spacing: .5px; touch-action: manipulation; }
 .blackout.on { background: #000; color: var(--bad); border-color: var(--bad); box-shadow: 0 0 18px -4px var(--bad); animation: blink 1.2s infinite; }
 .stop { color: #ffb4b4; }
-.big:active { transform: scale(.97); }
+button.big:active { transform: scale(.97); }   /* nur Tasten (Blackout, Alles aus): .grtable.big/.cpgrid.big sonst beim Drücken mitgeschrumpft – Klicks auf 💡 gingen daneben */
 @keyframes blink { 50% { box-shadow: 0 0 4px -4px var(--bad); } }
 
 /* Hochformat / Handy: Master als Leiste unten */

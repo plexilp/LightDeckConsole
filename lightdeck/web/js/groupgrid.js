@@ -173,7 +173,7 @@ export function mountGroupGrid(ctx, box, opts = {}) {
   let armed = null;
   const disarm = () => { if (armed) { clearTimeout(armed.timer); armed.td.classList.remove('held'); armed = null; } };
   box.addEventListener('pointerdown', (e) => {
-    if (e.target.closest('button')) return;
+    if (e.target.closest('button, input, select, a, label, [data-nodrag]')) return;   /* Knöpfe (💡 …) nie als Ziehen beginnen */
     const td = e.target.closest('.grtable td[data-fid], .grpool .gpchip'); if (!td || !group || !api.can('technician')) return;
     if (e.pointerType === 'touch') {
       disarm();

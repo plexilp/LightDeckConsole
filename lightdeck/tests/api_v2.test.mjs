@@ -2076,6 +2076,60 @@ await step('Kanaltest (absolute Adresse, auch ohne Gerät) und Lampe blinken las
   assert.ok(!(await a.call('engine.get')).result.overrides.some((k) => k.startsWith('identify-')));
 });
 
+await step('Lampe blinken lassen trotz Szene mit Makro/Strobe und Kanalgruppen-Fader; danach wie vorher', async () => {
+  // eigene Definition wie beim Anwender (Lightmaxx Vega Silent PAR): Dimmer, Strobe (Kanal-Preset), Makros, Makro-Tempo, RGBW
+  const vega = '<?xml version="1.0" encoding="UTF-8"?>\n<!DOCTYPE FixtureDefinition>\n<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">\n <Creator><Name>LightDeck Test</Name></Creator>\n'
+    + ' <Manufacturer>LightDeck Test</Manufacturer>\n <Model>Vega-Test</Model>\n <Type>Color Changer</Type>\n'
+    + ' <Channel Name="Dimmer" Preset="IntensityMasterDimmer"/>\n <Channel Name="Strobe" Preset="ShutterStrobeSlowFast"/>\n'
+    + ' <Channel Name="Makros">\n  <Group Byte="0">Effect</Group>\n  <Capability Min="0" Max="9">Kein Makro</Capability>\n  <Capability Min="10" Max="255">Farbwechsel</Capability>\n </Channel>\n'
+    + ' <Channel Name="Makros Geschwindigkeit">\n  <Group Byte="0">Speed</Group>\n  <Capability Min="0" Max="255">Langsam bis schnell</Capability>\n </Channel>\n'
+    + ' <Channel Name="Rot" Preset="IntensityRed"/>\n <Channel Name="Grün" Preset="IntensityGreen"/>\n <Channel Name="Blau" Preset="IntensityBlue"/>\n <Channel Name="Weiß" Preset="IntensityWhite"/>\n'
+    + ' <Mode Name="8 Kanal">\n' + ['Dimmer', 'Strobe', 'Makros', 'Makros Geschwindigkeit', 'Rot', 'Grün', 'Blau', 'Weiß'].map((c, i) => `  <Channel Number="${i}">${c}</Channel>\n`).join('')
+    + ' </Mode>\n</FixtureDefinition>\n';
+  assert.strictEqual((await a.call('library.definition.store', { filename: 'ldc-test-vega.qxf', xml: vega })).result.stored, true);
+  const fx = (await a.call('fixture.add', { manufacturer: 'LightDeck Test', model: 'Vega-Test', mode: '8 Kanal', name: 'Vega', universe: 1, address: 401, quantity: 2 })).result.fixtures;
+  const [f0, f1] = fx;
+  const val = async (f) => (await a.call('universe.values', { universe: 1 })).result.values.slice(f.address - 1, f.address + 7);
+  // Szene: Lampe 1 mit Makro, Lampe 2 mit Strobe, beide blau; dazu ein Kanalgruppen-Fader auf beiden Dimmern
+  const sc = (await a.call('scene.create', { name: 'Vega blau', values: [[f0, 0, 180], [f0, 2, 200], [f0, 3, 100], [f0, 6, 255], [f1, 0, 180], [f1, 1, 150], [f1, 6, 255]]
+    .map(([f, channel, value]) => ({ fixture: f.id, channel, value })) })).result;
+  try {
+    await a.call('function.start', { id: sc.id });
+    await a.call('engine.override.set', { key: 'cf:vega', values: [f0, f1].map((f) => ({ fixture: f.id, channel: 0, value: 60 })) });
+    const before = [[60, 0, 200, 100, 0, 0, 255, 0], [60, 150, 0, 0, 0, 0, 255, 0]];
+    let v0 = [];
+    for (let i = 0; i < 20 && JSON.stringify(v0) !== JSON.stringify(before[0]); i++) { await sleep(100); v0 = await val(f0); }
+    assert.deepStrictEqual(v0, before[0], 'Ausgangslage Lampe 1');
+    assert.deepStrictEqual(await val(f1), before[1], 'Ausgangslage Lampe 2');
+    for (const [i, f] of [f0, f1].entries()) {
+      assert.strictEqual((await a.call('fixture.identify', { id: f.id, blinks: 2 })).result.blinks, 2);
+      const seen = new Set();
+      for (let k = 0; k < 14; k++) { seen.add((await val(f)).join('.')); await sleep(60); }
+      const sp = before[i][3];   // Makro-Tempo bleibt, wie es ist
+      assert.ok(seen.has(`255.0.0.${sp}.255.255.255.255`), `Lampe ${i + 1} leuchtet voll, Strobe offen, kein Makro: ${[...seen].join(' | ')}`);
+      assert.ok(seen.has(`0.0.0.${sp}.0.0.0.0`), `Lampe ${i + 1} dunkel dazwischen: ${[...seen].join(' | ')}`);
+      let back = [];
+      for (let k = 0; k < 40 && JSON.stringify(back) !== JSON.stringify(before[i]); k++) { await sleep(100); back = await val(f); }
+      assert.deepStrictEqual(back, before[i], `Lampe ${i + 1} danach wie vorher (Szene + Fader)`);
+    }
+    // zweimal schnell hintereinander: das zweite Blinken läuft ganz durch (das erste gibt nicht vorzeitig frei)
+    a.events.length = 0;
+    const ends = () => a.events.filter((e) => e.event === 'engine.override' && e.data.key === 'identify-' + f0.id && !e.data.active).length;
+    await a.call('fixture.identify', { id: f0.id, blinks: 3 }); await sleep(500);
+    await a.call('fixture.identify', { id: f0.id, blinks: 3 });
+    for (let k = 0; k < 40 && !ends(); k++) await sleep(100);
+    await sleep(800);
+    assert.strictEqual(ends(), 1, 'nur ein Ende (das erste Blinken wurde abgelöst)');
+    assert.deepStrictEqual(await val(f0), before[0], 'danach wie vorher');
+  } finally {
+    await a.call('engine.override.clear', { key: 'cf:vega' });
+    await a.call('function.stop', { id: sc.id });
+    await a.call('function.delete', { id: sc.id });
+    for (const f of fx) await a.call('fixture.remove', { id: f.id });
+    await a.call('library.definition.delete', { manufacturer: 'LightDeck Test', model: 'Vega-Test' });
+  }
+});
+
 await step('Sicherung: Projekte, Start-Projekt, eigene Gerätedefinitionen; Wiederherstellen ohne/mit Überschreiben', async () => {
   assert.strictEqual((await a.call('project.save', { name: 'Sicherungstest' })).result.saved, true);
   await a.call('project.autostart.set', { name: 'Sicherungstest' });

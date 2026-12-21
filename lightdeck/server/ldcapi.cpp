@@ -2792,13 +2792,26 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
     }
     if (method == "fixture.identify")
     {
-        // Lampe finden: Helligkeits-/Farbkanäle ein paar Mal blinken lassen (Shutter auf), Pan/Tilt u. a. bleiben, wie sie sind
+        // Lampe finden: Helligkeits-/Farbkanäle ein paar Mal blinken lassen, Pan/Tilt u. a. bleiben, wie sie sind.
+        // LightDeck Console: damit das Blinken auch zu sehen ist, wenn eine Szene Strobe oder ein Makro/Programm laufen lässt,
+        // für die Dauer Shutter offen und Makro-/Effektkanäle auf „keine Funktion“ (wird am Ende wieder freigegeben).
+        static const QRegularExpression noneRx(QStringLiteral("^\\s*(no\\s*function|nothing|none|off|kein|keine|aus|ohne|no\\s*(macro|effect|program|strobe))\\b"),
+                                               QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression openRx(QStringLiteral("\\bopen\\b|\\boffen\\b|\\b(no|kein|ohne|without)\\s*(strob|effect|flash)"), QRegularExpression::CaseInsensitiveOption);
+        static const QRegularExpression closeRx(QStringLiteral("clos|blackout|\\bzu\\b|no output"), QRegularExpression::CaseInsensitiveOption);
+        bool hasRgb = false;
+        for (quint32 ch = 0; ch < fx->channels(); ch++)
+            if (const QLCChannel *c = fx->channel(ch))
+                hasRgb = hasRgb || (c->group() == QLCChannel::Intensity && c->colour() != QLCChannel::NoColour);
+        auto capValue = [](const QLCCapability *cap) { return uchar((cap->min() + cap->max()) / 2); };
         QList<SceneValue> on, off;
+        auto both = [&](quint32 ch, uchar v) { on.append(SceneValue(id, ch, v)); off.append(SceneValue(id, ch, v)); };
         for (quint32 ch = 0; ch < fx->channels(); ch++)
         {
             const QLCChannel *c = fx->channel(ch);
             if (c == nullptr)
                 continue;
+            const QList<QLCCapability *> caps = c->capabilities();
             if (c->group() == QLCChannel::Intensity)
             {
                 on.append(SceneValue(id, ch, 255));
@@ -2806,22 +2819,52 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
             }
             else if (c->group() == QLCChannel::Shutter)
             {
-                for (const QLCCapability *cap : c->capabilities())
-                    if (cap->preset() == QLCCapability::ShutterOpen)
-                    {
-                        const uchar open = uchar((cap->min() + cap->max()) / 2);
-                        on.append(SceneValue(id, ch, open));
-                        off.append(SceneValue(id, ch, open));
-                        break;
-                    }
+                if (c->preset() == QLCChannel::ShutterIrisMinToMax || c->preset() == QLCChannel::ShutterIrisMaxToMin)
+                    continue;
+                // offen: Preset ShutterOpen, sonst ein Bereich „open“/„kein Strobe“, sonst 0 (wenn dort nicht „zu“ steht)
+                const QLCCapability *open = nullptr;
+                for (const QLCCapability *cap : caps)
+                    if (cap->preset() == QLCCapability::ShutterOpen) { open = cap; break; }
+                for (const QLCCapability *cap : caps)
+                    if (open == nullptr && cap->preset() != QLCCapability::ShutterClose && openRx.match(cap->name()).hasMatch()) open = cap;
+                if (open != nullptr)
+                    both(ch, capValue(open));
+                else
+                {
+                    const QLCCapability *zero = c->searchCapability(0);
+                    if (zero == nullptr || (zero->preset() != QLCCapability::ShutterClose && !closeRx.match(zero->name()).hasMatch()))
+                        both(ch, 0);
+                }
+            }
+            else if (c->group() == QLCChannel::Effect || c->group() == QLCChannel::Maintenance
+                     || (c->group() == QLCChannel::Colour && hasRgb))
+            {
+                // Makros/Programme/Farbmakros: „keine Funktion“ (bei Wartung nur, wenn es so einen Bereich gibt – nie Reset o. Ä.)
+                const QLCCapability *none = nullptr;
+                for (const QLCCapability *cap : caps)
+                    if (noneRx.match(cap->name()).hasMatch()) { none = cap; break; }
+                if (none != nullptr)
+                    both(ch, uchar(none->min()));
+                else if (c->group() != QLCChannel::Maintenance)
+                    both(ch, 0);
             }
         }
-        if (on.isEmpty())
+        bool lights = false;
+        for (const SceneValue &v : std::as_const(on))
+            lights = lights || v.value == 255;
+        if (!lights)
             return fail("invalid", "Diese Lampe hat keine Helligkeits- oder Farbkanäle");
         const QString key = QStringLiteral("identify-%1").arg(id);
         const int blinks = int(qBound(qint64(1), params.value("blinks").toInteger(4), qint64(20)));
         auto step = QSharedPointer<int>::create(0);
+        // LightDeck Console: erneut gedrückt – laufendes Blinken derselben Lampe beenden (sonst schaltet es dazwischen und gibt zu früh frei)
+        for (QTimer *old : findChildren<QTimer *>(key, Qt::FindDirectChildrenOnly))
+        {
+            old->stop();
+            old->deleteLater();
+        }
         auto timer = new QTimer(this);
+        timer->setObjectName(key);
         timer->setInterval(350);
         connect(timer, &QTimer::timeout, this, [this, timer, step, key, on, off, blinks]()
         {
