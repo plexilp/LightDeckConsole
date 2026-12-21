@@ -105,6 +105,7 @@ jobs:
           if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           node web_import.test.mjs
           node colorcore.test.mjs
+          node seqgen.test.mjs
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
           taskkill //im qlcplus5.exe //f || true
 

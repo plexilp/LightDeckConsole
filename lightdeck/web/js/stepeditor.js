@@ -236,6 +236,21 @@ export function mountStepEditor(ctx, box, opts = {}) {
     read();
     let base = draft[0]?.values;
     if (!base) { const r = await api.call('sequence.capture', { id: cue.id }).catch(() => null); base = r?.values || []; }
+    // Lampen, die nicht mit allen Kanälen in der Sequenz sind (z. B. in QLC+ angelegt: Farbe ohne Dimmer), blieben dunkel –
+    // fehlende Kanäle erst aufnehmen (mit 0, in allen Schritten), dann auch im Entwurf ergänzen
+    const have = new Map();
+    for (const v of base) have.set(v[0], (have.get(v[0]) || 0) + 1);
+    const short = [...have.keys()].filter((q) => { const f = st.show.fixtures.find((x) => x.qlcId === q); return f && f.channels.length > have.get(q); });
+    if (short.length) {
+      const res = await api.call('sequence.fixtures.add', { id: cue.id, fixtures: short }).catch(() => null);
+      const all = res?.steps?.[0]?.values;
+      if (res?.channelsAdded && all) {
+        if (res.rev !== undefined) cue.rev = res.rev;
+        const fill = (vals) => { const k = new Set(vals.map((v) => v[0] + ':' + v[1])); for (const v of all) if (!k.has(v[0] + ':' + v[1])) vals.push([v[0], v[1], 0]); vals.sort((a, b) => a[0] - b[0] || a[1] - b[1]); };
+        for (const s of draft) if (s.values) fill(s.values);
+        if (base !== draft[0]?.values) fill(base);
+      }
+    }
     const r = await gen.open({ fixtureIds: [...new Set(base.map((v) => v[0]))], base });
     if (!r || !r.steps.length) return;
     if (r.replace) { if (draft.length && !confirm(t('Die bisherigen {n} Schritte durch {m} neue ersetzen?', { n: draft.length, m: r.steps.length }))) return; draft.length = 0; }

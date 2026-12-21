@@ -587,6 +587,28 @@ await step('Sequenz-Editor: Schritt antippen = live, Licht direkt im Schritt (Gr
   assert.strictEqual(lit(g.steps[2]).length, 1, 'Lauflicht: eine Lampe an');
   assert.strictEqual(lit(g.steps[3]).length, 1);
   assert.notDeepStrictEqual(lit(g.steps[2]), lit(g.steps[3]), 'nächste Lampe');
+  // eigene Reihenfolge: erst Lampe B, dann A antippen; Zusatz-Einstellungen nur bei der passenden Art; bisherige ersetzen
+  await clickNow('#setupSeq [data-gen]');
+  await page.waitForSelector('dialog.seqgen[open] [data-gkind]', { timeout: T(3000) });
+  await page.select('dialog.seqgen [data-gkind]', 'trail');
+  assert.deepStrictEqual(await page.$$eval('dialog.seqgen [data-gpar]', (l) => l.filter((x) => !x.hidden).map((x) => x.dataset.gpar)), ['trail'], 'nur Schweif-Länge');
+  await page.select('dialog.seqgen [data-gkind]', 'chase');
+  assert.ok(await page.$eval('dialog.seqgen [data-gownwrap]', (x) => x.hidden), 'Antippen erst bei „eigene Reihenfolge“');
+  await page.select('dialog.seqgen [data-gorder]', 'own');
+  await page.waitForSelector(`dialog.seqgen [data-gown] [data-gownid="${B.q}"]`, { timeout: T(3000) });
+  await clickNow(`dialog.seqgen [data-gown] [data-gownid="${B.q}"]`);
+  await clickNow(`dialog.seqgen [data-gown] [data-gownid="${A.q}"]`);
+  assert.deepStrictEqual(await page.$$eval('dialog.seqgen [data-gown] button.on b', (l) => l.map((b) => b.textContent).sort()), ['1', '2'], 'nummeriert');
+  assert.strictEqual(await page.$eval(`dialog.seqgen [data-gown] [data-gownid="${B.q}"] b`, (b) => b.textContent), '1', 'B zuerst');
+  await page.$eval('dialog.seqgen [data-greplace]', (c) => { c.checked = true; });
+  dialogAnswer = { confirm: true };
+  await clickNow('dialog.seqgen button[value="ok"]');
+  await page.waitForFunction(() => document.querySelectorAll('#setupSeq [data-rows] tr[data-i]').length === 2, { timeout: T(5000) });
+  dialogAnswer = {};
+  await clickNow('#setupSeq [data-editor] [data-save]');
+  await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((x) => x.steps.length === 2), { timeout: T(5000), polling: 300 }, sq.id);
+  const o = await page.evaluate((id) => window.ldc.api.call('cue.get', { id }), sq.id);
+  assert.deepStrictEqual([lit(o.steps[0]), lit(o.steps[1])], [[B.q], [A.q]], 'eigene Reihenfolge: B, dann A');
   // Editor verlassen → Live-Vorschau endet
   await page.click('#areas button[data-area="play"]');
   await page.waitForFunction((i) => window.ldc.api.call('universe.values', { universe: 1 }).then((r) => r.values[i] === 0), { timeout: T(5000), polling: 300 }, addrA - 1 + A.blue);
@@ -2483,6 +2505,28 @@ await step('Einrichten › Gruppen: neue Gruppe, Lampen wählen, umbenennen', as
     assert.ok(attempt === 0, 'Lampen im Raster getauscht');
     await sleep(500);
   }
+  // 💡 in einem Feld: Drücken (mit leichtem Zittern) lässt genau diese Lampe blinken, nichts wird getauscht. Früher schrumpfte die
+  // ganze Tabelle beim Drücken (.big:active aus live.css) – Knöpfe am Rand rutschten unter dem Zeiger weg, der Klick ging verloren.
+  await page.evaluate(() => {
+    window.__ident = []; window.__identCall = window.ldc.api.call; const c = window.ldc.api.call.bind(window.ldc.api);
+    window.ldc.api.call = (m, p) => { if (m === 'fixture.identify') window.__ident.push(p.id); return c(m, p); };
+  });
+  try {
+    for (const [x, edge] of [[2, 'right'], [0, 'left']]) {
+      const sel = `#grEdit .grtable td[data-x="${x}"][data-y="0"] .gid`;
+      const fids = await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.map((td) => td.dataset.fid).join());
+      const fid = Number(await page.$eval(`#grEdit .grtable td[data-x="${x}"][data-y="0"]`, (td) => td.dataset.fid));
+      const b = await (await page.$(sel)).boundingBox();
+      const px = edge === 'right' ? b.x + b.width - 2 : b.x + 2, py = b.y + b.height / 2;
+      await page.mouse.move(px, py); await page.mouse.down();
+      const pressed = await page.$eval(sel, (e) => { const r = e.getBoundingClientRect(); return [r.x, r.width]; });
+      assert.ok(Math.abs(pressed[0] - b.x) < 0.5 && Math.abs(pressed[1] - b.width) < 0.5, `💡 bleibt beim Drücken an seinem Platz: ${JSON.stringify([b.x, b.width, pressed])}`);
+      await page.mouse.move(px + (edge === 'right' ? -1 : 1), py + 1); await page.mouse.up();
+      await page.waitForFunction((f) => window.__ident.includes(f), { timeout: T(3000) }, fid);
+      assert.strictEqual(await page.$$eval('#grEdit .grtable td[data-fid]', (l) => l.map((td) => td.dataset.fid).join()), fids, 'nichts getauscht');
+    }
+    await page.waitForFunction(() => window.ldc.api.call('engine.get').then((e) => !e.overrides.some((k) => k.startsWith('identify-'))), { timeout: T(8000), polling: 300 });
+  } finally { await page.evaluate(() => { window.ldc.api.call = window.__identCall; }); }
   // Spalten und Reihen einzeln hinzufügen/löschen, ohne neu anzuordnen
   const gl = () => page.evaluate(() => window.ldc.api.call('group.list').then((g) => g.find((x) => x.name === 'Altarraum')));
   const order = (g) => [...g.grid].sort((p, q) => p[1] - q[1] || p[0] - q[0]).map((c) => `${c[0]}:${c[1]}:${c[2]}`).join(' ');
