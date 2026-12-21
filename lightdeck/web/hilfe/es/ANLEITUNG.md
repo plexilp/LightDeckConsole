@@ -93,6 +93,11 @@ recalculan al editarlas. Las paletas de color guardan blanco/ámbar/UV como valo
   **Blackout/Apagar todo**, **Master/Submaster**, **Luz según la música**, **Tempo** (marca el ritmo o ajusta los BPM: las listas de cues vinculadas,
   los patrones RGB y los movimientos lo siguen).
 - **Fader «Intensidad (Dimmer) de focos/grupos»:** regula el Dimmer además del color de la escena, para que los colores se vean.
+- **Faders iguales = un solo control:** los faders con el mismo destino y los mismos ajustes (p. ej. «Canales» sobre el mismo grupo de
+  canales con el mismo desde/hasta) comparten un valor: el mando está en la misma posición en todos los layouts y dispositivos, también tras
+  recargar. Si faders con otros ajustes, el acceso rápido o una prueba de canales controlan los mismos canales, el fader muestra
+  **«controlado por: …»** y la salida real en discontinuo. Gana el **último movido** (LTP): moverlo recupera los canales. Liberar abajo del
+  todo solo libera sus propios canales; lo que otro fader aún mantiene se queda. Los faders de intensidad se mezclan (gana el más brillante).
 - **Show:** el show elegido con ▶/⏸, ■, tiempo, progreso (tocar salta), «a continuación» y pequeños botones de marcador; notas opcionales.
   Una tecla en el elemento alterna reproducir/pausa.
 - **Imagen de la sala:** el escenario (vista 3D) como botón; arrastra la esquina para cambiar ancho y alto como en cualquier botón. Si está en la página, la imagen grande de la sala de arriba desaparece. En sus ajustes (✎): **Vista: 3D o plano**.

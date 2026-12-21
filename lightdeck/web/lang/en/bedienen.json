@@ -719,5 +719,12 @@
  "wenig (2 Zeilen)": "little (2 lines)",
  "z. B. Gottesdienst 24.12., 16 Uhr": "e.g. Service 24 Dec, 4 pm",
  "Überblenden {s}": "Crossfade {s}",
- "– keine –": "– none –"
+ "– keine –": "– none –",
+ "Kanaltest": "Channel test",
+ "Schieben übernimmt die Kanäle wieder (zuletzt bewegt gilt).": "Moving takes the channels back (last moved wins).",
+ "andere Übersteuerung": "another override",
+ "anderer Fader": "another fader",
+ "gesteuert durch: {who}": "controlled by: {who}",
+ "{name} (Layout {layout})": "{name} (layout {layout})",
+ "‚{name}‘": "‘{name}’"
 }

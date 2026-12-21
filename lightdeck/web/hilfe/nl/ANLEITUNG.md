@@ -91,6 +91,11 @@ bewerken opnieuw berekend. Kleurpaletten slaan wit/amber/UV vast op – QLC+ pas
   **Blackout/Alles uit**, **Master/Submaster**, **Licht op muziek**, **Tempo** (in de maat tikken of BPM instellen – gekoppelde cuelijsten,
   RGB-patronen en bewegingen lopen mee).
 - **Fader “Helderheid (dimmer) van armaturen/groepen”:** regelt de dimmer naast de kleur van de scène – zodat kleuren oplichten.
+- **Gelijke faders = één regelaar:** faders met hetzelfde doel en dezelfde instellingen (bijv. “Kanalen” op dezelfde kanaalgroep met gelijke
+  van/tot) delen één waarde – op alle layouts en apparaten staat de knop gelijk, ook na herladen. Sturen faders met andere instellingen, de
+  snelle toegang of een kanaaltest dezelfde kanalen, dan toont de fader **“gestuurd door: …”** en gestreept de werkelijke uitvoer. De
+  **laatst bewogen** telt (LTP): schuiven neemt de kanalen weer over. Helemaal onder vrijgeven geeft alleen de eigen kanalen vrij – wat een
+  andere fader nog vasthoudt, blijft. Helderheidsfaders mengen (de helderste telt).
 - **Show:** gekozen show met ▶/⏸, ■, tijd, voortgang (aantikken springt), „hierna” en kleine markerknoppen; notities optioneel.
   Een toets op het element schakelt afspelen/pauze.
 - **Ruimtebeeld:** het podium (3D-weergave) als tegel – sleep breedte en hoogte aan de hoek zoals bij elke tegel. Staat het op de pagina, dan verdwijnt het grote ruimtebeeld bovenaan. In de instellingen (✎) **Weergave: 3D of plattegrond**.

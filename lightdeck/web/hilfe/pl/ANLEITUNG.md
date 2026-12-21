@@ -92,6 +92,11 @@ biel/bursztyn/UV na stałe – QLC+ stosuje je sam, bez automatyki. Karta **Kolo
   **Blackout/Wyłącz wszystko**, **Master/Submaster**, **Światło do muzyki**, **Tempo** (wystukaj rytm lub ustaw BPM – powiązane listy cue,
   wzory RGB i ruchy idą w tym tempie).
 - **Fader „Jasność (dimmer) opraw/grup”:** reguluje dimmer dodatkowo do koloru sceny – aby kolory świeciły.
+- **Takie same suwaki = jeden regulator:** suwaki z tym samym celem i tymi samymi ustawieniami (np. „Kanały” na tej samej grupie kanałów z tym
+  samym od/do) dzielą jedną wartość – na wszystkich układach i urządzeniach gałka stoi tak samo, także po przeładowaniu. Jeśli suwaki z innymi
+  ustawieniami, szybki dostęp lub test kanałów sterują tymi samymi kanałami, suwak pokazuje **„sterowane przez: …”** i przerywaną linią
+  rzeczywiste wyjście. Wygrywa **ostatnio poruszony** (LTP): przesunięcie przejmuje kanały z powrotem. Zwolnienie na samym dole zwalnia tylko
+  własne kanały – to, co trzyma inny suwak, zostaje. Suwaki jasności się mieszają (wygrywa najjaśniejszy).
 - **Pokaz:** wybrany pokaz z ▶/⏸, ■, czasem, postępem (dotknięcie skacze), „następnie” i małymi przyciskami znaczników; notatki opcjonalnie.
   Klawisz na elemencie przełącza odtwarzanie/pauzę.
 - **Obraz sali:** scena (widok 3D) jako kafelek – szerokość i wysokość jak każdy kafelek, przeciągnij za róg. Gdy stoi na stronie, duży obraz sali u góry znika. W jego ustawieniach (✎) **Widok: 3D lub rzut**.

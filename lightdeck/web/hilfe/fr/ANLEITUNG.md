@@ -94,6 +94,11 @@ Les palettes de couleur enregistrent blanc/ambre/UV en valeurs fixes – QLC+ le
   **Blackout/Tout éteindre**, **Master/Submaster**, **Lumière sur la musique**, **Tempo** (taper en rythme ou régler les BPM – les conduites,
   motifs RGB et mouvements liés suivent).
 - **Fader « Luminosité (Dimmer) des projecteurs/groupes » :** règle le Dimmer en plus de la couleur de la scène – pour que les couleurs brillent.
+- **Faders identiques = un seul réglage :** les faders ayant la même cible et les mêmes réglages (p. ex. « Canaux » sur le même groupe de
+  canaux avec les mêmes de/à) partagent une valeur – le curseur est à la même position sur tous les layouts et appareils, même après
+  rechargement. Si des faders avec d’autres réglages, l’accès rapide ou un test des canaux pilotent les mêmes canaux, le fader affiche
+  **« piloté par : … »** et la sortie réelle en pointillés. Le **dernier bougé** l’emporte (LTP) : bouger le fader reprend les canaux.
+  Libérer tout en bas ne libère que ses propres canaux – ce qu’un autre fader tient encore reste. Les faders de luminosité se mélangent (le plus lumineux l’emporte).
 - **Show :** le show choisi avec ▶/⏸, ■, temps, progression (toucher saute), « ensuite » et petits boutons de repère ; notes en option.
   Une touche sur l’élément bascule lecture/pause.
 - **Vue de la salle :** la scène (vue 3D) comme tuile – largeur et hauteur en glissant le coin comme pour toute tuile. Si elle est sur la page, la grande vue de la salle en haut disparaît. Dans ses réglages (✎), **Vue : 3D ou plan**.

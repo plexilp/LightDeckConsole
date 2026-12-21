@@ -91,6 +91,11 @@ white/amber/UV as fixed values – QLC+ applies them itself, without the automat
   **Blackout/All off**, **Master/submaster**, **Light to music**, **Tempo** (tap along to the beat or set the BPM – linked cue lists,
   RGB patterns and movements follow).
 - **Fader “Brightness (dimmer) of fixtures/groups”:** controls the dimmer in addition to the scene's colour – so that colours actually light up.
+- **Identical faders = one control:** faders with the same target and the same settings (e.g. “Channels” on the same channel group with the
+  same from/to) share one value – the knob shows the same position on all layouts and devices, also after reloading. If faders with other
+  settings, quick access or a channel test control the same channels, the fader shows **“controlled by: …”** and the actual output dashed.
+  The **last moved** wins (LTP): moving it takes the channels back. Releasing at the bottom only releases its own channels – whatever another
+  fader still holds stays. Brightness faders mix (the brightest wins).
 - **Show:** the chosen show with ▶/⏸, ■, time, progress (tap to jump), “up next” and small marker buttons; notes optional.
   A key on the element toggles play/pause.
 - **Room view:** the stage (3D view) as a tile – drag width and height at the corner like any tile. If it is on the page, the large room view at the top disappears. In its settings (✎): **View: 3D or floor plan**.

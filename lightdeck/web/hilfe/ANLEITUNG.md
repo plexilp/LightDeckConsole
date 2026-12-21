@@ -91,6 +91,11 @@ Paletten (Farbe) speichern Weiß/Amber/UV fest – sie wendet QLC+ selbst an, oh
   **Blackout/Alles aus**, **Master/Submaster**, **Licht nach Musik**, **Tempo** (im Takt tippen oder BPM einstellen – verknüpfte Abläufe,
   RGB-Muster und Bewegungen laufen mit).
 - **Fader „Helligkeit (Dimmer) von Lampen/Gruppen“:** regelt den Dimmer zusätzlich zur Farbe der Szene – damit Farben leuchten.
+- **Gleiche Fader = ein Regler:** Fader mit demselben Ziel und denselben Einstellungen (z. B. „Kanäle“ auf dieselbe Kanalgruppe mit gleichem
+  von/bis) teilen sich einen Wert – auf allen Layouts und Geräten steht der Knopf gleich, auch nach dem Neuladen. Steuern Fader mit anderen
+  Einstellungen, der Schnellzugriff oder ein Kanaltest dieselben Kanäle, zeigt der Fader **„gesteuert durch: …“** und gestrichelt die
+  tatsächliche Ausgabe. Es gilt der **zuletzt bewegte** (LTP): Schieben übernimmt die Kanäle wieder. Ganz unten freigeben gibt nur die
+  eigenen Kanäle frei – was ein anderer Fader noch hält, bleibt. Helligkeits-Fader mischen sich (der hellste gilt).
 - **Show:** gewählte Show mit ▶/⏸, ■, Zeit, Fortschritt (antippen springt), „als Nächstes“ und kleinen Marker-Knöpfen; Notizen optional.
   Eine Taste am Element schaltet Abspielen/Pause.
 - **Raumbild:** die Bühne (3D-Ansicht) als Kachel – Breite und Höhe wie bei jeder Kachel an der Ecke ziehen. Steht es auf der Seite, verschwindet das große Raumbild oben. In seinen Einstellungen (✎) **Ansicht: 3D oder Grundriss**.

@@ -194,6 +194,7 @@ async function refreshState() {
   st.blackout = !!eng.blackout; st.gm = eng.grandMaster ?? 255; st.levels = eng.levels || {};
   quick.setActive(eng.overrides);
   st.overrides = new Set(eng.overrides || []);
+  st.ovInfo = new Map(Object.entries(eng.overrideInfo || {}));   // je Übersteuerung: Reihenfolge (seq, LTP) und Kanäle
   api.call('project.info').then((i) => { $('#unsaved').hidden = !(i.modified && api.can('technician')); }).catch(() => {});
   if (!fader.dragging) setMaster(st.gm, false);
 }
@@ -208,7 +209,12 @@ function resync() {
   }, 150);
 }
 // Übersteuerungen (Schnellzugriff, Kanaltest, Paletten-Vorschau, Blinken) für den Bereich „Live“ mitführen
-api.on('engine.override', (d) => { st.overrides ||= new Set(); if (d.active) st.overrides.add(d.key); else st.overrides.delete(d.key); });
+api.on('engine.override', (d) => {
+  st.overrides ||= new Set(); st.ovInfo ||= new Map();
+  if (d.active) { st.overrides.add(d.key); if (d.values) st.ovInfo.set(d.key, { seq: d.seq, values: d.values }); }
+  else { st.overrides.delete(d.key); st.ovInfo.delete(d.key); }
+  updateFaders();
+});
 let reloadTimer = null;
 const scheduleReload = (ms = 250) => { clearTimeout(reloadTimer); reloadTimer = setTimeout(reloadShow, typeof ms === 'number' ? ms : 250); };
 
@@ -677,17 +683,95 @@ function faderHtml(it) {
   const horiz = it.size === 'w';
   return `<div class="pad lfader ${it.size || 't'} ${horiz ? 'horiz' : ''} ${info.ok ? '' : 'missing'}" data-item="${it.id}" style="--glow:${css(c, 0.35)};--edge:${css(c, 0.95)}">
     <span class="top"><span class="kind">${t('Fader · {kind}', { kind: esc(info.sub) })}</span><span class="val">0%</span></span>
-    <div class="track"><div class="fill"></div></div>
+    <div class="track"><div class="fill"></div><div class="ghost"></div></div>
     <b>${esc(info.title)}</b><span class="hint"></span>
   </div>`;
 }
+// ------------------------------------------------------------------ Gemeinsame Fader
+// Fader mit gleichem Ziel und gleichen Einstellungen sind EIN Regler – auf allen Layouts und Geräten: gemeinsamer Schlüssel für
+// Übersteuerung, Live-Stellung (layoutLive) und das kurze Festhalten beim Schieben. Kanäle: Kanalgruppe + von/bis/umkehren/freigeben,
+// Helligkeit: die Lampen/Gruppen (levelKey), Wiedergabe: die Funktion.
+const keyClean = (x) => String(x ?? '').replace(/[^A-Za-z0-9_-]/g, '');
+function cfKey(it) {
+  let key = `cf:${keyClean(it.chgroup)}:${Number(it.min ?? 0)}-${Number(it.max ?? 255)}${it.invert ? ':i' : ''}${it.release0 === false ? ':k' : ''}`;
+  if (key.length > 64) { let h = 0x811c9dc5; for (const c of key) { h ^= c.charCodeAt(0); h = Math.imul(h, 0x01000193) >>> 0; } key = 'cf:h' + h.toString(16); }
+  return key;
+}
+function shareKey(it) {
+  if (it.kind === 'channels') return cfKey(it);
+  if (it.kind === 'level') return levelKey(it);
+  return it.kind === 'playback' ? 'fn:' + it.fn : it.id;
+}
+/** alle Fader aller Layouts (für „gesteuert durch …“) */
+function allFaders() {
+  const out = [];
+  for (const l of st.layouts || []) for (const pg of l.pages || []) for (const it of pg.items || []) if (it.type === 'fader') out.push({ it, layout: l });
+  return out;
+}
+/** Name eines Faders für den Hinweis: ‚Wand‘ (Layout Abend) – das Layout nur, wenn es nicht das aktuelle ist */
+function faderWho(match) {
+  const all = allFaders().filter((x) => match(x.it));
+  if (!all.length) return t('anderer Fader');
+  const x = all.find((y) => y.layout.id === st.layoutId) || all[0];
+  const name = t('‚{name}‘', { name: faderInfo(x.it).title });
+  return x.layout.id === st.layoutId ? name : t('{name} (Layout {layout})', { name, layout: x.layout.name || '' });
+}
+/** wer eine Übersteuerung gesetzt hat (Schlüssel → lesbarer Name) */
+function overrideWho(key) {
+  if (key.startsWith('cf:')) return faderWho((it) => it.kind === 'channels' && cfKey(it) === key);
+  if (key.startsWith('cf-')) return faderWho((it) => it.id === key.slice(3));   // ältere Fader (Schlüssel je Element)
+  if (key.startsWith('quick-')) return t('Schnellzugriff');
+  if (key.startsWith('xy-')) return t('XY-Feld');
+  if (key === 'dmxtest') return t('Kanaltest');
+  if (key === 'palette-preview' || key === 'seqedit') return t('Vorschau');
+  return t('andere Übersteuerung');
+}
+/** Kanäle-Fader: werden seine Kanäle gerade von etwas anderem gesteuert (zuletzt berührt gewinnt, LTP)?
+ *  → { who, g } mit g = tatsächliche Stellung (0–1) aus dem Ausgabewert, sonst null */
+function faderControl(it) {
+  if (it.kind === 'level') return levelControl(it);
+  if (it.kind !== 'channels' || !st.ovInfo?.size) return null;
+  const grp = (st.chgroups || []).find((x) => x.id === it.chgroup); if (!grp) return null;
+  const own = cfKey(it), legacy = 'cf-' + it.id;
+  const count = new Map(); let ghost = null;
+  for (const c of grp.channels) {
+    let best = null;
+    for (const [key, o] of st.ovInfo) {
+      if (best && o.seq <= best.seq) continue;
+      const v = o.values?.find((x) => x[0] === c.fixture && x[1] === c.channel);
+      if (v) best = { key, seq: o.seq, value: v[2] };
+    }
+    if (!best || best.key === own || best.key === legacy) continue;
+    count.set(best.key, (count.get(best.key) || 0) + 1);
+    if (ghost === null && c.mode !== 'fixed') {
+      const lo = it.min ?? 0, hi = it.max ?? 255;
+      let k = hi === lo ? (best.value >= hi ? 1 : 0) : (best.value - lo) / (hi - lo);
+      k = Math.max(0, Math.min(1, k)); ghost = it.invert ? 1 - k : k;
+    }
+  }
+  if (!count.size) return null;
+  const key = [...count].sort((a, b) => b[1] - a[1])[0][0];
+  return { who: overrideWho(key), g: ghost };
+}
+/** Helligkeits-Fader: Werte mehrerer Fader mischen sich (der hellste gilt, HTP) – Hinweis, wenn ein anderer gerade heller ist */
+function levelControl(it) {
+  const own = levelKey(it), mine = st.levels[own] ?? 0;
+  const ids = new Set(faderInfo(it).fx.map((f) => f.id));
+  let top = null;
+  for (const [key, v] of Object.entries(st.levels || {})) {
+    if (key === own || v <= mine || (top && v <= top.v)) continue;
+    const other = allFaders().find((x) => x.it.kind === 'level' && levelKey(x.it) === key);
+    if (other && faderInfo(other.it).fx.some((f) => ids.has(f.id))) top = { key, v };
+  }
+  return top ? { who: faderWho((x) => x.kind === 'level' && levelKey(x) === top.key), g: top.v / 255 } : null;
+}
 // beim Schieben gilt kurz der eigene Wert – ältere Rückmeldungen würden den Fader sonst zurückspringen lassen
-const faderHold = new Map(); // id -> { v, until }
+const faderHold = new Map(); // gemeinsamer Schlüssel -> { v, until }
 function faderValue(it) {
-  const h = faderHold.get(it.id);
+  const h = faderHold.get(shareKey(it));
   if (h && (faderDrag || performance.now() < h.until)) return h.v;
   if (it.kind === 'level') return st.levels[levelKey(it)] ?? 0;   // Ziel als Schlüssel: Fader mit gleichem Ziel laufen gemeinsam
-  if (it.kind === 'channels') return st.layoutLive?.[it.id] ?? 0;   // Stellung als Live-Wert (alle Geräte sehen dieselbe)
+  if (it.kind === 'channels') return st.layoutLive?.[cfKey(it)] ?? st.layoutLive?.[it.id] ?? 0;   // gemeinsame Stellung (alle Geräte); ältere: je Element
   const f = fnById(it.fn);
   return f ? Math.round((st.intensity[f.qlcFid] ?? 1) * 255) : undefined;
 }
@@ -699,7 +783,12 @@ function updateFaders() {
     el.style.setProperty('--k', k);
     el.querySelector('.val').textContent = v === undefined ? '–' : Math.round(k * 100) + '%';
     el.classList.toggle('on', k > 0);
-    el.querySelector('.hint').textContent = '';
+    const ctl = faderControl(it);
+    el.classList.toggle('ctl', !!ctl);
+    el.classList.toggle('ghosted', ctl?.g != null);
+    if (ctl?.g != null) el.style.setProperty('--g', ctl.g);
+    const hint = el.querySelector('.hint'), txt = ctl ? t('gesteuert durch: {who}', { who: ctl.who }) : '';
+    if (hint.textContent !== txt) { hint.textContent = txt; hint.title = ctl ? txt + ' – ' + t('Schieben übernimmt die Kanäle wieder (zuletzt bewegt gilt).') : ''; }
   }
 }
 const faderSend = new Map();
@@ -712,22 +801,28 @@ function setFaderValue(it, v) {
   if (!canOperate()) return;
   if (it.kind === 'channels') {
     // beliebige Kanäle (Kanalgruppe): als Übersteuerung (hat Vorrang vor Szenen) – Bereich von/bis, umkehren, ganz unten freigeben
+    // gleiche Kanalgruppe + gleiche Einstellungen = ein gemeinsamer Regler (Schlüssel cfKey, auch für die Stellung in layoutLive)
     const g = (st.chgroups || []).find((x) => x.id === it.chgroup); if (!g) return;
-    faderHold.set(it.id, { v, until: performance.now() + 800 });
-    (st.layoutLive ||= {})[it.id] = v; updateFaders();
-    const s = faderSend.get(it.id) || { last: 0, timer: null };
-    s.value = v; clearTimeout(s.timer);
+    const key = cfKey(it);
+    faderHold.set(key, { v, until: performance.now() + 800 });
+    (st.layoutLive ||= {})[key] = v; updateFaders();
+    const s = faderSend.get(key) || { last: 0, timer: null };
+    s.value = v; s.it = it; clearTimeout(s.timer);
     const go = () => {
       s.last = performance.now();
       const k = (it.invert ? 255 - s.value : s.value) / 255, lo = it.min ?? 0, hi = it.max ?? 255;
-      const out = Math.round(lo + (hi - lo) * k), key = 'cf-' + it.id;
+      const out = Math.round(lo + (hi - lo) * k);
+      // Umstieg: Übersteuerung/Stellung aus der Zeit „je Element“ einmalig aufräumen
+      const legacy = 'cf-' + it.id;
+      if (st.overrides?.has(legacy)) { st.overrides.delete(legacy); st.ovInfo?.delete(legacy); api.call('engine.override.clear', { key: legacy }).catch(() => {}); }
+      if (st.layoutLive && it.id in st.layoutLive) { delete st.layoutLive[it.id]; api.call('project.live.set', { item: it.id, value: null }).catch(() => {}); }
       const call = s.value === 0 && it.release0 !== false ? api.call('engine.override.clear', { key })
         : api.call('engine.override.set', { key, values: chgroupValues(g, s.value, out) });
       call.catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); });
-      clearTimeout(s.live); s.live = setTimeout(() => api.call('project.live.set', { item: it.id, value: s.value }).catch(() => {}), 300);
+      clearTimeout(s.live); s.live = setTimeout(() => api.call('project.live.set', { item: key, value: s.value }).catch(() => {}), 300);
     };
     if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
-    faderSend.set(it.id, s);
+    faderSend.set(key, s);
     return;
   }
   if (it.kind === 'level') {
@@ -735,27 +830,27 @@ function setFaderValue(it, v) {
     const ids = faderInfo(it).fx.map((f) => f.qlcId).filter(Number.isInteger);
     if (!ids.length) return;
     const key = levelKey(it);
-    faderHold.set(it.id, { v, until: performance.now() + 800 });
+    faderHold.set(key, { v, until: performance.now() + 800 });
     st.levels[key] = v; updateFaders();
-    const s = faderSend.get(it.id) || { last: 0, timer: null };
+    const s = faderSend.get(key) || { last: 0, timer: null };
     s.value = v; clearTimeout(s.timer);
     const go = () => { s.last = performance.now(); api.call('engine.level.set', { key, fixtures: ids, value: s.value }).catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); }); };
     if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
-    faderSend.set(it.id, s);
+    faderSend.set(key, s);
     return;
   }
   const f = it.kind === 'playback' ? fnById(it.fn) : null;
   if (!f) return;
-  faderHold.set(it.id, { v, until: performance.now() + 800 });
+  faderHold.set(shareKey(it), { v, until: performance.now() + 800 });
   st.intensity[f.qlcFid] = v / 255;
   updateFaders();
   // höchstens ~20 Befehle pro Sekunde je Fader; gesendet wird immer der zuletzt eingestellte Wert
-  const s = faderSend.get(it.id) || { last: 0, timer: null };
+  const s = faderSend.get(shareKey(it)) || { last: 0, timer: null };
   s.value = v;
   clearTimeout(s.timer);
   const go = () => { s.last = performance.now(); api.call('function.intensity.set', { id: f.qlcFid, value: s.value / 255 }).catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); }); };
   if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
-  faderSend.set(it.id, s);
+  faderSend.set(shareKey(it), s);
 }
 let faderDrag = null, faderTouch = false;
 // während ein Fader mit dem Finger gezogen wird, nicht scrollen
@@ -863,7 +958,7 @@ const release = () => {
     if (!flashHold.on) { const f = flashHold.f; trigger(f, true); setTimeout(() => trigger(f, false), 250); }   // kurz getippt: kurzer Blitz
     flashHold = null;
   }
-  if (faderDrag) { const h = faderHold.get(faderDrag.dataset.item); if (h) h.until = performance.now() + 800; }
+  if (faderDrag) { const fi = itemById(faderDrag.dataset.item), h = fi && faderHold.get(shareKey(fi)); if (h) h.until = performance.now() + 800; }
   faderDrag = null; faderTouch = false;
   widgets?.release();
   document.querySelectorAll('.pad.press').forEach((p) => p.classList.remove('press'));

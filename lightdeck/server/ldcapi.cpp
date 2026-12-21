@@ -981,7 +981,14 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                 return invalid("\"values\" fehlt");
         }
         m_levels->setOverride(key, values);
-        broadcast("engine", "engine.override", QJsonObject{ { "key", key }, { "active", !values.isEmpty() } });
+        // LightDeck Console: Kanäle und Reihenfolge mitsenden – Fader zeigen damit, wer ihre Kanäle gerade steuert (LTP)
+        QJsonObject ev{ { "key", key }, { "active", !values.isEmpty() } };
+        if (!values.isEmpty())
+        {
+            ev.insert("seq", double(m_levels->overrideSeq(key)));
+            ev.insert("values", overrideValuesJson(values));
+        }
+        broadcast("engine", "engine.override", ev);
         return QJsonObject{ { "key", key }, { "active", !values.isEmpty() } };
     }
 
@@ -1005,7 +1012,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                         vals.removeAt(i);
                 if (vals.size() != before || vals.isEmpty())
                 {
-                    m_levels->setOverride(k, vals);
+                    m_levels->setOverride(k, vals, false);
                     if (vals.isEmpty())
                     {
                         broadcast("engine", "engine.override", QJsonObject{ { "key", k }, { "active", false } });
@@ -1486,13 +1493,25 @@ QJsonObject LdcApi::engineState() const
     for (auto it = l.constBegin(); it != l.constEnd(); ++it)
         levels.insert(it.key(), it.value());
     QStringList ov = m_levels ? m_levels->overrideKeys() : QStringList();
+    QJsonObject info;   // LightDeck Console: je Übersteuerung Reihenfolge (LTP) und Kanäle
+    for (const QString &k : std::as_const(ov))
+        info.insert(k, QJsonObject{ { "seq", double(m_levels->overrideSeq(k)) }, { "values", overrideValuesJson(m_levels->overrideValues(k)) } });
     // LightDeck Console: Werte aus dem Mischpult der QLC+-Weboberfläche (Simple Desk) als eigene Übersteuerung zeigen
     if (!simpleDeskUniverses().isEmpty())
         ov.append("qlc-simpledesk");
     return QJsonObject{ { "blackout", ioMap->blackout() }, { "grandMaster", int(ioMap->grandMasterValue()) },
                         { "grandMasterValueMode", ioMap->grandMasterValueMode() == GrandMaster::Limit ? "limit" : "reduce" },
                         { "grandMasterChannelMode", ioMap->grandMasterChannelMode() == GrandMaster::AllChannels ? "all" : "intensity" }, { "levels", levels },
-                        { "overrides", QJsonArray::fromStringList(ov) } };
+                        { "overrides", QJsonArray::fromStringList(ov) }, { "overrideInfo", info } };
+}
+
+QJsonArray LdcApi::overrideValuesJson(const QList<SceneValue> &values)
+{
+    // [Gerät, Kanal, Wert]; Kanaltest ohne Gerät: [-1, absolute Adresse ab 0, Wert]
+    QJsonArray out;
+    for (const SceneValue &scv : values)
+        out.append(QJsonArray{ scv.fxi == Fixture::invalidId() ? -1 : qint64(scv.fxi), qint64(scv.channel), int(scv.value) });
+    return out;
 }
 
 QJsonObject LdcApi::functionJson(const Function *f) const

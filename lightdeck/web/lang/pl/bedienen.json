@@ -719,5 +719,12 @@
  "wenig (2 Zeilen)": "mało (2 linie)",
  "z. B. Gottesdienst 24.12., 16 Uhr": "np. Nabożeństwo 24.12., godz. 16",
  "Überblenden {s}": "Przenikanie {s}",
- "– keine –": "– brak –"
+ "– keine –": "– brak –",
+ "Kanaltest": "Test kanałów",
+ "Schieben übernimmt die Kanäle wieder (zuletzt bewegt gilt).": "Przesunięcie przejmuje kanały z powrotem (wygrywa ostatnio poruszony).",
+ "andere Übersteuerung": "inne nadpisanie",
+ "anderer Fader": "inny suwak",
+ "gesteuert durch: {who}": "sterowane przez: {who}",
+ "{name} (Layout {layout})": "{name} (układ {layout})",
+ "‚{name}‘": "„{name}”"
 }

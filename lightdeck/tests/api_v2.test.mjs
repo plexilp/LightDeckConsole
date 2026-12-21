@@ -1636,6 +1636,28 @@ await step('Übersteuern (Schnellzugriff Farbe): hat Vorrang vor der laufenden S
   assert.strictEqual((await a.call('engine.override.set', { key: 'x', values: [] })).error.code, 'invalid');
 });
 
+await step('Übersteuern: zuletzt berührt gilt (LTP), Freigeben lässt die Kanäle der anderen, Kanäle/Reihenfolge in engine.get und Ereignis', async () => {
+  const uv = async () => (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);
+  a.events.length = 0;
+  await a.call('engine.override.set', { key: 'cf:1:0-255', values: [{ fixture: 0, channel: 1, value: 100 }] });
+  await a.call('engine.override.set', { key: 'cf:1:0-200', values: [{ fixture: 0, channel: 1, value: 200 }, { fixture: 0, channel: 2, value: 60 }] });
+  await sleep(300);
+  assert.deepStrictEqual(await uv(), [0, 200, 60], 'zuletzt gesetzt gilt');
+  await a.call('engine.override.set', { key: 'cf:1:0-255', values: [{ fixture: 0, channel: 1, value: 50 }] }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [0, 50, 60], 'erneut berührt übernimmt – auch nach unten (nicht HTP)');
+  const ev = await a.until((e) => e.event === 'engine.override' && e.data.key === 'cf:1:0-255' && e.data.values?.[0]?.[2] === 50);
+  assert.ok(ev && ev.data.seq > 0 && ev.data.active, 'Ereignis mit Kanälen und Reihenfolge');
+  assert.deepStrictEqual(ev.data.values, [[0, 1, 50]]);
+  const info = (await a.call('engine.get')).result.overrideInfo;
+  assert.ok(info['cf:1:0-255'].seq > info['cf:1:0-200'].seq, 'Reihenfolge in engine.get');
+  assert.deepStrictEqual(info['cf:1:0-200'].values, [[0, 1, 200], [0, 2, 60]]);
+  await a.call('engine.override.clear', { key: 'cf:1:0-255' }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [0, 200, 60], 'Freigeben gibt nur die eigenen Kanäle frei – der andere hält seine');
+  await a.call('engine.override.clear', { key: 'cf:1:0-200' }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [0, 0, 0]);
+  assert.deepStrictEqual((await a.call('engine.get')).result.overrideInfo, {});
+});
+
 await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern, läuft, Rückgängig', async () => {
   const algos = (await a.call('matrix.algorithms')).result;
   assert.ok(algos.some((x) => x.name === 'One By One' && x.type === 'script'), 'Skript-Muster: ' + algos.map((x) => x.name).slice(0, 8));
