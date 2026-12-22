@@ -2255,6 +2255,8 @@ await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor;
     await clickNow('#cueList li[data-step="0"]');
     await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Begrüßung' && /Mikro 1 an/.test(document.querySelector('#cueCurNotes').textContent)
       && /Nebel vorher an/.test(document.querySelector('#cueCurNotes').textContent), { timeout: T(6000) });
+    /* „Als Nächstes“ wird nach dem Sprung erst mit dem nächsten Ereignis neu gezeichnet – darauf warten statt sofort lesen */
+    await page.waitForFunction(() => /Schluss a cappella/.test(document.querySelector('#cueNextNotes')?.textContent || ''), { timeout: T(6000) }).catch(() => {});
     const nxt = await page.$eval('#cueNextNotes', (e) => e.textContent);
     assert.match(nxt, /Schluss a cappella/); assert.match(nxt, /Ben \(Gitarre\)/);
     await clickNow('#cueList li[data-step="1"]');
