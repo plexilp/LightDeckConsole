@@ -7186,6 +7186,12 @@ await step('Zustands-Rahmen: Übersteuerung an Lampe/Raumbild („gesteuert durc
     await page.waitForFunction(() => { const t = document.querySelector('.sftip'); return t && !t.hidden && /gesteuert durch/.test(t.textContent); }, { timeout: T(3000) });
     await page.mouse.move(5, 5);
     await api('engine.override.clear', { key: 'quick-all' });
+    // Ein Fader (Kanalgruppe) regelt ganz normal: Rahmen an der Lampe, aber kein Vorrang-Rand
+    await page.waitForFunction(() => !document.body.classList.contains('sf-vorrang'), { timeout: T(5000) });
+    await api('engine.override.set', { key: 'cf:test:0-255', values: [{ fixture: fx.qlcId, channel: 0, value: 200 }] });
+    await page.waitForFunction((id) => document.querySelector(`#lampList .lamp[data-fid="${id}"]`)?.classList.contains('sf-ovr'), { timeout: T(5000) }, fx.id);
+    assert.ok(!(await page.evaluate(() => document.body.classList.contains('sf-vorrang') || !!document.querySelector('[data-sfband="vorrang"]'))), 'Fader ist kein Vorrang');
+    await api('engine.override.clear', { key: 'cf:test:0-255' });
     await page.waitForFunction((id) => !document.querySelector(`#lampList .lamp[data-fid="${id}"]`)?.classList.contains('sf-ovr') && !document.body.classList.contains('sf-vorrang')
       && !window.ldc.frames.marks().some((m) => m.id === id && !m.dash && !m.glow), { timeout: T(5000) }, fx.id);
     // 💡 Blinken: Rahmen in Warnfarbe, solange es blinkt

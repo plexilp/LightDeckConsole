@@ -118,7 +118,10 @@ export function mountCue(ctx) {
   }
   let scrolledTo = null, fadeKey = null;
   /** kleine Vorschau des nächsten Schritts (Lampen von oben in ihren Farben) unter „Als Nächstes“ */
+  let lastNext = null;
+  window.addEventListener('ldc:minirot', () => renderNextPreview(lastNext));
   function renderNextPreview(next) {
+    lastNext = next;
     const card = $('#areaCue .cuecard.next'); if (!card) return;
     let box = card.querySelector('.cuenextpv');
     if (!box) { box = document.createElement('div'); box.className = 'cuenextpv'; card.append(box); }
