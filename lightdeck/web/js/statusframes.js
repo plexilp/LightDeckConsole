@@ -50,7 +50,9 @@ export function mountStatusFrames(ctx) {
   function renderBands() {
     let blind = null;
     for (const fn of blindSources.values()) { let r = false; try { r = fn(); } catch { r = false; } if (r) { blind = typeof r === 'string' ? r : ''; break; } }
-    const ov = [...(st.overrides || [])].filter((k) => !k.startsWith('identify-'));
+    /* Nur echtes Übersteuern zählt als Vorrang (Schnellzugriff, Mischpult). Fader regeln ganz normal mit (cf:/lv:/fn:),
+       Vorschauen und Blinken sind nur kurz darübergelegt – die zeigt der Rahmen an der Lampe. */
+    const ov = [...(st.overrides || [])].filter((k) => /^(quick-|dmxtest)/.test(k));
     const bo = !!st.blackout;
     document.body.classList.toggle('sf-blind', blind !== null);
     document.body.classList.toggle('sf-blackout', bo);

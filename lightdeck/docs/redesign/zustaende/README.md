@@ -10,7 +10,7 @@ gestrichelt („⚠ kein DMX-Ausgang“; im ⚠-Dialog „ausblenden“ nimmt es
 |---|---|---|---|
 | Bedienen: läuft = pulsierender Rahmen, nächster Ablauf-Schritt gestrichelt | ![](phone-bedienen.png) | ![](tabp-bedienen.png) ![](tabl-bedienen.png) | ![](pc-bedienen.png) |
 | Ablauf: Einblenden füllt den Rahmen, nächster Schritt gestrichelt, Mini-Raum unter „Als Nächstes“ | ![](phone-ablauf.png) | ![](tabp-ablauf.png) | ![](pc-ablauf.png) |
-| Übersteuerung: Lampe in der Farbe des Reglers, „gesteuert durch …“, Vorrang-Rand rot gestrichelt | ![](phone-live-uebersteuert.png) | ![](tabp-live-uebersteuert.png) ![](tabl-live-uebersteuert.png) | ![](pc-live-uebersteuert.png) |
+| Übersteuerung: Lampe in der Farbe des Reglers, „gesteuert durch …“, Vorrang-Rand rot gestrichelt nur bei echtem Übersteuern (Schnellzugriff, Mischpult) – Fader und Vorschauen nicht | ![](phone-live-uebersteuert.png) | ![](tabp-live-uebersteuert.png) ![](tabl-live-uebersteuert.png) | ![](pc-live-uebersteuert.png) |
 | Raumbild antippen (Touch): Hinweis „gesteuert durch …“ | | ![](tabp-tap.png) | |
 | Blackout: roter Rand + Leiste | ![](phone-blackout.png) | | ![](pc-blackout.png) |
 | Blind: violetter Rand + Leiste, gelber Punkt an der Szene, Vorher/Nachher | ![](phone-blind-nachher.png) | ![](tabl-blind-nachher.png) | ![](pc-blind-nachher.png) ![](pc-blind-vorher.png) |

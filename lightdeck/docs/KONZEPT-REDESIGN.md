@@ -124,7 +124,7 @@ nur darübergelegt/vorgemerkt/als Nächstes, durchgezogen = wirkt wirklich, puls
 Übersteuerung an Lampe (Raumbild, Live › Lampen) in der Farbe des Reglers mit „gesteuert durch …“ (Darüberfahren/Antippen), violetter
 Blind-Rand mit Leiste „Blind – Publikum sieht das nicht“ (Szenen-Editor blind oder geänderte Szene läuft nicht, Basis im Lied ohne
 Vorschau), laufende Kacheln/Schritte/Teile pulsieren, das Nächste gestrichelt, Ein-/Ausblenden füllt den Rahmen (Zeiten aus dem Projekt),
-roter Bildschirmrand bei Blackout (durchgezogen) bzw. Vorrang (gestrichelt, Leiste antippen → Live), Mini-Raum des nächsten Ablauf-Schritts,
+roter Bildschirmrand bei Blackout (durchgezogen) bzw. Vorrang (gestrichelt, nur Schnellzugriff/Mischpult – Fader regeln normal; Leiste antippen → Live), Mini-Raum des nächsten Ablauf-Schritts,
 Vorher/Nachher im Szenen-Editor (blind, Raumbild) und in der Basis im Lied (Vorschau, Übersteuerung „songab“), gelber Punkt an Szenen
 mit Entwürfen und am Schritt-Editor, kurz aufleuchtende geänderte Lampen im Raumbild, Probleme rot gestrichelt (kein Ausgang aus
 health.state, Kanäle doppelt/über 512, gelöschte Funktion). Kein neuer Server-Zustand. Bilder in `lightdeck/docs/redesign/zustaende/README.md`.
