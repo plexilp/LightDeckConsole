@@ -18,6 +18,7 @@ import { jumpChip } from './jumpchip.js';
 import { songList } from './songindex.js';
 import { pageHead, edHead, moreMenu, mi, infoTip, emptyCard } from './pagekit.js';
 import { foldHtml } from './morefold.js';
+import { setBlindSource, setDirtyScenes, glowLamps, isShown } from './statusframes.js';   /* Zustands-Rahmen */
 
 
 /**
@@ -61,6 +62,9 @@ export function mountScenes(ctx) {
   // ---- Vorschau im Raumbild: Ausgabe von QLC+, darüber die Werte der Szene im Editor (auch blind und wenn sie nicht läuft)
   let previewOn = localStorage.getItem('ldc.scenePreview') === '1';
   let overlay = new Map();        // Universe → Map(Index → Wert)
+  const saved = new Map();    // Szenen-ID -> gespeicherte Werte vor dem ersten Vormerken (für „Vorher/Nachher“, Zustands-Rahmen)
+  let editedId = null;        // zuletzt hier geänderte Szene (Blind-Leiste „Szene läuft nicht“ erst nach einer Änderung)
+  let showBefore = false;     // Raumbild zeigt den gespeicherten Stand (Vorher) statt der Änderung (Nachher)
   const previewStore = {
     bufs: new Map(),
     get lastUpdate() { return st.store.lastUpdate; },
@@ -77,8 +81,9 @@ export function mountScenes(ctx) {
     const on = visible && (previewOn || blind || !!lsel?.isActive(roomConsumer));   // beim Auswählen im Raumbild: sehen, was die Leiste tut
     overlay = new Map();
     if (on) {
-      const vals = new Map(current.values.map((v) => [v.fixture + ':' + v.channel, v]));
-      for (const [k, v] of pending) vals.set(k, v);
+      const before = showBefore && saved.get(current.id);   // Vorher/Nachher: gespeicherter Stand statt der vorgemerkten Änderungen
+      const vals = new Map((before || current.values).map((v) => [v.fixture + ':' + v.channel, v]));
+      if (!before) for (const [k, v] of pending) vals.set(k, v);
       for (const v of vals.values()) {
         if (v.value === null || v.value === undefined) continue;
         const fx = fixtures.find((f) => f.id === v.fixture); if (!fx) continue;
@@ -640,6 +645,12 @@ export function mountScenes(ctx) {
   // „Blind“: Änderungen nur vormerken (je Szene), im Raum ändert sich nichts – erst „Übernehmen“ schickt sie an QLC+
   let blind = localStorage.getItem('ldc.blind') === '1';
   const drafts = new Map();   // Szenen-ID -> Map("fixture:channel" -> { fixture, channel, value })
+  // Zustands-Rahmen: Bearbeiten, das das Publikum nicht sieht (blind oder Szene läuft nicht) → violetter Rand + Leiste
+  setBlindSource('scene', () => {
+    if (!current || !isShown(document.querySelector('#scEdit'))) return false;
+    if (blind || drafts.get(current.id)?.size) return drafts.get(current.id)?.size ? (showBefore ? t('zu sehen: Vorher (gespeichert)') : t('zu sehen: Nachher (deine Änderung)')) : true;
+    return isOn(current.id) || editedId !== current.id ? false : t('Szene läuft nicht');   // erst nach einer eigenen Änderung
+  });
   /** Werte lokal in eine scene.get-Antwort einrechnen (null = Kanal raus; ohne Kanäle ist die Lampe raus) */
   function patchLocal(sc, values) {
     const map = new Map(sc.values.map((v) => [v.fixture + ':' + v.channel, v]));
@@ -656,7 +667,7 @@ export function mountScenes(ctx) {
   /** alle Wertänderungen der Szene laufen hierüber */
   async function setVals(values, withRev = false) {
     if (blind) {
-      if (!drafts.has(current.id)) drafts.set(current.id, new Map());
+      if (!drafts.has(current.id)) { drafts.set(current.id, new Map()); saved.set(current.id, current.values.map((v) => ({ ...v }))); }
       const d = drafts.get(current.id);
       for (const v of values) d.set(v.fixture + ':' + v.channel, v);
       patchLocal(current, values);
@@ -677,7 +688,7 @@ export function mountScenes(ctx) {
     for (const id of ids) {
       const d = drafts.get(id); if (!d?.size) { drafts.delete(id); continue; }
       const r = await api.call('scene.values.set', { id, values: [...d.values()] });
-      drafts.delete(id); n++;
+      drafts.delete(id); saved.delete(id); n++;
       if (current?.id === id) current = r;
     }
     return n;
@@ -688,9 +699,13 @@ export function mountScenes(ctx) {
     const d = current && drafts.get(current.id), n = draftCount();
     bar.innerHTML = blind || n ? `<span class="bl">🙈 ${t('Blind')}</span><span class="muted small">${d?.size ? tn(d.size, '1 Änderung an dieser Szene vorgemerkt – im Raum unverändert.', '{n} Änderungen an dieser Szene vorgemerkt – im Raum unverändert.') : t('Änderungen werden nur vorgemerkt, im Raum bleibt alles, wie es ist.')}</span>
       <span class="grow"></span>
-      ${d?.size ? `<button id="scBlindApply" class="primary">✓ ${t('Übernehmen')}</button><button id="scBlindDrop">✕ ${t('Verwerfen')}</button>` : ''}
+      ${d?.size ? `<span class="sfcmp" role="group" aria-label="${t('Vorher/Nachher im Raumbild')}"><button type="button" id="scCmpBefore" class="toggle ${showBefore ? 'on' : ''}" aria-pressed="${showBefore}" title="${t('Raumbild zeigt den gespeicherten Stand')}">◐ ${t('Vorher')}</button><button type="button" id="scCmpAfter" class="toggle ${showBefore ? '' : 'on'}" aria-pressed="${!showBefore}" title="${t('Raumbild zeigt deine vorgemerkte Änderung')}">◑ ${t('Nachher')}</button></span>
+        <button id="scBlindApply" class="primary">✓ ${t('Übernehmen')}</button><button id="scBlindDrop">✕ ${t('Verwerfen')}</button>` : ''}
       ${n > 1 || (n === 1 && !d?.size) ? `<button id="scBlindAll" class="primary">✓ ${tn(n, 'Alle übernehmen (1 Szene)', 'Alle übernehmen ({n} Szenen)')}</button>` : ''}` : '';
     bar.hidden = !(blind || n);
+    if (!d?.size) showBefore = false;
+    bar.classList.toggle('before', showBefore && !!d?.size);
+    setDirtyScenes([...drafts].filter(([, x]) => x.size).map(([id]) => id));
     for (const b of document.querySelectorAll('#scList button[data-id]')) b.classList.toggle('draft', !!drafts.get(Number(b.dataset.id))?.size);
     $('#scEdit').classList.toggle('blind', blind);
   }
@@ -699,6 +714,8 @@ export function mountScenes(ctx) {
   const pending = new Map(); let sendTimer = null;
   function queueValue(fixture, channel, value) {
     pending.set(fixture + ':' + channel, { fixture, channel, value });
+    glowLamps([fixture]); editedId = current?.id ?? null;   // Raumbild: gerade geänderte Lampe leuchtet kurz auf
+    if (showBefore) { showBefore = false; updateBlindBar(); }   // wer ändert, will die Änderung sehen
     if (previewOn || blind || lsel?.isActive(roomConsumer)) updatePreview();
     if (sendTimer) return;
     sendTimer = setTimeout(flush, 100);
@@ -963,8 +980,9 @@ export function mountScenes(ctx) {
     }
     if (tgt.id === 'scBlindDrop') {
       if (!confirm(t('Vorgemerkte Änderungen an dieser Szene verwerfen?'))) return;
-      drafts.delete(current.id); await open(current.id); return;
+      drafts.delete(current.id); saved.delete(current.id); showBefore = false; editedId = null; await open(current.id); return;
     }
+    if (tgt.id === 'scCmpBefore' || tgt.id === 'scCmpAfter') { showBefore = tgt.id === 'scCmpBefore'; updateBlindBar(); updatePreview(); ctx.ensureStage?.(); return; }
     if (tgt.id === 'scPlay') {
       const running = isOn(current.id);
       try { await api.call(running ? 'function.stop' : 'function.start', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }

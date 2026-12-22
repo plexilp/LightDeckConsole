@@ -429,7 +429,8 @@ export function mountSongs(ctx, openEditor) {
   // ---------------------------------------------------------------- Basis: Chip, „von N Liedern benutzt“, Karte „Szene im Lied“, Kopie
   const usersOf = (id) => songs.filter((x) => x.base === id);
   let lastCopy = null;   // { song, from, to, name, fromName } – „⧉ Kopie für dieses Lied“ rückgängig machen
-  const baseCard = mountBaseCard(ctx, { fixtures: () => fixtures, groups: () => groups, onEdited: () => scheduleBaseRecalc(300) });
+  const baseCard = mountBaseCard(ctx, { fixtures: () => fixtures, groups: () => groups, onEdited: () => scheduleBaseRecalc(300),
+    previewing: () => !!(preview && cur && preview.song === cur.id) });   /* Vorher/Nachher nur während der Vorschau dieses Lieds */
   function renderBase() {
     const s = cur; if (!s || !q('basebtns')) return;
     const has = exists(s.base, 'Scene');

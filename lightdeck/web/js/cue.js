@@ -8,6 +8,7 @@ import { songOfChaser, onSongIndex, partsLine } from './songindex.js';
 import { KINDS } from './songs.js';
 import { fnOptions } from './fnselect.js';
 import { emptyCard } from './pagekit.js';
+import { frameFade } from './statusframes.js';
 import { stepTitle, stepText, fnNote, onFnNotes, songByChaser, songHasNotes, songNotesHtml, lineupSummary, notesShown, setNotesShown, onNotesToggle } from './notes.js';
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
@@ -115,13 +116,22 @@ export function mountCue(ctx) {
     else if (b.dataset.csong === 'show') $('#cueList li.cur')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
     else if (b.dataset.csong) sv.call('song.' + b.dataset.csong);
   }
-  let scrolledTo = null;
+  let scrolledTo = null, fadeKey = null;
+  /** kleine Vorschau des nächsten Schritts (Lampen von oben in ihren Farben) unter „Als Nächstes“ */
+  function renderNextPreview(next) {
+    const card = $('#areaCue .cuecard.next'); if (!card) return;
+    let box = card.querySelector('.cuenextpv');
+    if (!box) { box = document.createElement('div'); box.className = 'cuenextpv'; card.append(box); }
+    const h = next ? ctx.frames?.miniFor(next.function) || '' : '';
+    if (box._h !== h) { box._h = h; box.innerHTML = h; }
+    box.hidden = !h;
+  }
   function render() {
     trackCue(cue); renderTimer(); renderSongBar();
     const info = $('#cueInfo');
     if (!cue) {
       $('#cueCur').textContent = '–'; $('#cueCurNote').textContent = ''; $('#cueNext').textContent = '–'; $('#cueNextNote').textContent = '';
-      $('#cueCurNotes').innerHTML = ''; $('#cueNextNotes').textContent = '';
+      $('#cueCurNotes').innerHTML = ''; $('#cueNextNotes').textContent = ''; renderNextPreview(null);
       $('#cueList').innerHTML = `<li class="emptyli">${emptyCard({ icon: '📋', title: t('Noch kein Ablauf'),
         text: t('Für einen Ablauf ein Lauflicht (Chaser) mit Schritten anlegen. Notizen je Schritt erscheinen hier groß.') + ' ' + t('Am schnellsten baust du ihn im Planer aus der Liedliste des Gottesdienstes.'),
         actions: [{ attrs: 'data-proxy="#cueNew"', role: 'technician', label: '＋ ' + t('Neuer Ablauf'), primary: true }, { attrs: 'data-planner', role: 'technician', label: '📋 ' + t('Im Planer bauen') }], topic: 'Ablauf' })}</li>`;
@@ -137,6 +147,10 @@ export function mountCue(ctx) {
     $('#cueNext').textContent = next ? `${nextIndex + 1}. ${stepName(next)}` : (cue.running ? t('Ende des Ablaufs') : '–');
     $('#cueNextNote').textContent = next ? stepTitle(next.note) : '';
     { const tx = showNotes() ? notesShort(next) : ''; $('#cueNextNotes').textContent = tx ? '📝 ' + tx : ''; $('#cueNextNotes').hidden = !tx; }
+    renderNextPreview(next);
+    // Zustands-Rahmen: neuer Schritt mit Einblendzeit – Rahmen von „Jetzt“ und der Zeile füllt sich während des Einblendens
+    const fk = cue.id + ':' + (cue.running ? cue.step : -1);
+    if (fk !== fadeKey) { if (fadeKey !== null && cur?.fadeIn > 0) { frameFade(`#cueList li[data-step="${cue.step}"]`, cur.fadeIn); frameFade('#areaCue .cuecard.cur', cur.fadeIn); } fadeKey = fk; }
     renderNotesToggle();
     info.textContent = t('{n} Schritte', { n: cue.count }) + (cue.running ? ' · ' + t('läuft') : '');
     $('#cueGo').textContent = cue.running ? t('Weiter ▶') : t('Start ▶');

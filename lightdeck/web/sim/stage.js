@@ -195,7 +195,7 @@ export class StageView {
     if (upd === this._lastUpd) this.animating = Math.abs(sig - (this._lastSig ?? sig)) > 1e-6;
     this._lastUpd = upd; this._lastSig = sig;
     this.hits = [];
-    if (this.mode === 'plan') { this.drawPlan(fixtures, states); return states; }
+    if (this.mode === 'plan') { this.drawPlan(fixtures, states); this.drawMarks(); return states; }
     this.setupCamera();
     this.drawRoom();
     this.drawObjects();
@@ -214,7 +214,31 @@ export class StageView {
     }
     this.drawSelection();
     this.drawPicked();
+    this.drawMarks();
     return states;
+  }
+
+  /**
+   * LightDeck Console: Zustands-Rahmen an Lampen (js/statusframes.js) – app.marks() liefert je Lampe
+   * { id, color, dash (gestrichelt), glow (0…1, kurzes Leuchten nach einer Änderung) }.
+   */
+  drawMarks() {
+    const list = this.app.marks?.(); if (!list || !list.length) return;
+    const { ctx } = this, by = new Map(this.hits.map((h) => [h.id, h]));
+    for (const m of list) {
+      const h = by.get(m.id); if (!h) continue;
+      const r = (this.mode === 'plan' ? 14 : h.r + 5) + (m.ring || 0) * 5;
+      if (m.glow > 0) {
+        const g = ctx.createRadialGradient(h.x, h.y, r * 0.4, h.x, h.y, r * 2.2);
+        g.addColorStop(0, `rgba(255,236,170,${0.55 * m.glow})`); g.addColorStop(1, 'rgba(255,236,170,0)');
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(h.x, h.y, r * 2.2, 0, Math.PI * 2); ctx.fill();
+        continue;
+      }
+      ctx.beginPath(); ctx.arc(h.x, h.y, r, 0, Math.PI * 2);
+      ctx.setLineDash([]); ctx.lineWidth = 5; ctx.strokeStyle = 'rgba(0,0,0,.6)'; ctx.stroke();
+      ctx.setLineDash(m.dash ? [5, 4] : []); ctx.lineWidth = 2.5; ctx.strokeStyle = m.color; ctx.stroke();
+    }
+    ctx.setLineDash([]); ctx.lineWidth = 1;
   }
 
   shade(hex, k) {

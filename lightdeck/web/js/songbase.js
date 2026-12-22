@@ -10,6 +10,7 @@ import { syncExtra } from './colormix.js';
 import { sceneByFx, channelName, chanAttrs, differs, grpSub, groupLayout, groupInfo, quickValues } from './scenegroups.js';
 import { capSelect, capValue, syncCapSelect } from './caps.js';
 import { t, tn } from './i18n.js';
+import { setBlindSource, glowLamps, isShown } from './statusframes.js';   /* Zustands-Rahmen */
 
 /**
  * @param {{api, st, esc, banner}} ctx
@@ -29,6 +30,39 @@ export function mountBaseCard(ctx, o) {
   const simFx = (qid) => st.show?.fixtures?.find((f) => f.qlcId === qid);
   const fxOf = (qid) => o.fixtures().find((f) => f.id === qid);
   const locked = () => info.shared.length > 0 && !unlocked.has(info.key);
+  // ---- Vorher/Nachher (Zustands-Rahmen): Stand beim Öffnen der Szene merken; „◐ Vorher“ legt ihn während der Vorschau als Übersteuerung
+  //      (Schlüssel „songab“) über die geänderten Kanäle, „◑ Nachher“ gibt sie frei – so sieht man im Raum beide Stände im Wechsel
+  const AB_KEY = 'songab';
+  let orig = null, origId = null, before = false, edited = false;
+  const vkey = (v) => v.fixture + ':' + v.channel;
+  function changedVals() {
+    if (!scene || !orig || origId !== sceneId) return [];
+    const out = [];
+    for (const v of scene.values) { const o = orig.get(vkey(v)); if (o !== v.value) out.push({ fixture: v.fixture, channel: v.channel, value: o ?? 0 }); }
+    return out;
+  }
+  async function setBefore(on) {
+    const vals = on ? changedVals() : [];
+    before = on && vals.length > 0;
+    try { if (before) await api.call('engine.override.set', { key: AB_KEY, values: vals }); else await api.call('engine.override.clear', { key: AB_KEY }); }
+    catch (e) { before = false; banner(e.message, 'bad'); }
+    renderCmp();
+  }
+  function renderCmp() {
+    const box = el.querySelector('[data-bcmp]'); if (!box) return;
+    const n = changedVals().length, pv = !!o.previewing?.();
+    box.hidden = !n;
+    el.classList.toggle('cmpbefore', before);
+    const sig = JSON.stringify([n > 0, pv, before]);
+    if (box._sig === sig) return;
+    box._sig = sig;
+    box.innerHTML = `<span class="muted small">${before ? t('zu sehen: Vorher (beim Öffnen)') : t('zu sehen: Nachher (deine Änderung)')}</span>
+      <span class="sfcmp" role="group" aria-label="${t('Vorher/Nachher in der Vorschau')}"><button type="button" data-bcab="1" class="toggle ${before ? 'on' : ''}" aria-pressed="${before}" ${pv ? '' : `disabled title="${t('Erst „▶ Basis anspielen“ oder einen Teil anspielen')}"`}>◐ ${t('Vorher')}</button><button type="button" data-bcab="0" class="toggle ${before ? '' : 'on'}" aria-pressed="${!before}" ${pv ? '' : 'disabled'}>◑ ${t('Nachher')}</button></span>`;
+  }
+  // Vorschau beendet, Karte weg: „Vorher“ nicht stehen lassen
+  setInterval(() => { if (before && (!o.previewing?.() || !isShown(el))) setBefore(false); else if (isShown(el)) renderCmp(); }, 700);
+  // Blind-Leiste: geändert, aber das Publikum sieht es nicht (die Basis läuft nicht)
+  setBlindSource('songbase', () => edited && scene && isShown(el) && !o.previewing?.() && !(st.running && st.running[sceneId]) ? t('Basis läuft nicht') : false);
 
   // ---------------------------------------------------------------- Laden
   async function load() {
@@ -38,6 +72,7 @@ export function mountBaseCard(ctx, o) {
       const sc = await api.call('scene.get', { id });
       if (my !== loadSeq || id !== sceneId) return;
       scene = sc;
+      if (origId !== id) { orig = new Map(sc.values.map((v) => [vkey(v), v.value])); origId = id; edited = false; }
       if (pending.size) patchLocal([...pending.values()]);
     } catch (e) { if (my === loadSeq) { scene = null; if (e.code !== 'closed') banner(e.message, 'bad'); } }
     render();
@@ -50,7 +85,7 @@ export function mountBaseCard(ctx, o) {
   function show(id, inf) {
     const was = JSON.stringify(info);
     info = inf || { shared: [], key: '' };
-    if (id !== sceneId) { flush(); sceneId = Number.isInteger(id) ? id : null; scene = null; render(); load(); return; }
+    if (id !== sceneId) { if (before) setBefore(false); flush(); sceneId = Number.isInteger(id) ? id : null; scene = null; render(); load(); return; }
     /* gleiche Szene: nur neu zeichnen, wenn sich die Freigabe geändert hat oder die Karte nicht im Lied-Editor hing (sonst ginge ein
        gerade gezogener Regler verloren) */
     if (was !== JSON.stringify(info) || !el.firstChild) render();
@@ -94,8 +129,9 @@ export function mountBaseCard(ctx, o) {
     const singleOpen = !cards.length || openEx.has('single');
     const singleHtml = single.length ? `<details class="sgbcex" data-bex="single" ${singleOpen ? 'open' : ''}><summary>${cards.length ? t('Einzelne Lampen') : t('Lampen')} (${single.length})</summary>
         ${singleOpen ? single.map((id) => lampRow(id, byFx.get(id) || new Map(), null)).join('') : ''}</details>` : '';
-    el.innerHTML = `${warn}<div class="sgbcbody ${isLocked ? 'locked' : ''}" ${isLocked ? 'inert' : ''}>${grpHtml + singleHtml
+    el.innerHTML = `${warn}<div class="sgbccmp row wrap" data-bcmp hidden></div><div class="sgbcbody ${isLocked ? 'locked' : ''}" ${isLocked ? 'inert' : ''}>${grpHtml + singleHtml
       || `<p class="muted small">${t('Diese Szene hat noch keine Lampen – „Im Szenen-Editor öffnen“ und Lampen oder Gruppen hinzufügen.')}</p>`}</div>`;
+    renderCmp();
   }
   /** Ausnahmen werden erst beim Aufklappen gezeichnet (lange Lampenlisten bremsen sonst jedes Neuzeichnen) */
   el.addEventListener('toggle', (e) => {
@@ -120,6 +156,8 @@ export function mountBaseCard(ctx, o) {
     const v = { fixture, channel, value };
     pending.set(fixture + ':' + channel, v);
     patchLocal([v]);
+    edited = true; glowLamps([fixture]);
+    if (before) setBefore(false);   // wer ändert, will die Änderung sehen
     if (!timer) timer = setTimeout(send, 120);
   }
   async function send() {
@@ -196,6 +234,8 @@ export function mountBaseCard(ctx, o) {
     renderTimer = setTimeout(() => { if (!document.querySelector('.colorpop:not([hidden])') && !pending.size) render(); }, 600);
   });
   el.addEventListener('click', (e) => {
+    const ab = e.target.closest('[data-bcab]');
+    if (ab && !ab.disabled) { setBefore(ab.dataset.bcab === '1'); return; }
     if (!e.target.closest('[data-bcunlock]')) return;
     unlocked.add(info.key); render();
   });
