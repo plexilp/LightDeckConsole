@@ -85,7 +85,7 @@ jedem CI-Lauf gegen das **installierte Paket** läuft.
 | Debian 12 bookworm (Pi OS Legacy, amd64/arm64) | Qt 6.4, `libqt6network6` hängt von `libssl3` ab, OpenSSL-Backend `tls/libqopensslbackend.so` im selben Paket | ✔ (CI) |
 | Debian 13 trixie (aktuelles Pi OS) | Qt 6.8, OpenSSL 3.5 | ✔ (CI) |
 | Docker-Image | bookworm-slim + dieselben Pakete | wie bookworm ✔ |
-| Windows (Qt 6.10 llvm-mingw von qt.io) | Standard-Backend Schannel kann **kein DTLS**; OpenSSL-Backend lädt OpenSSL 3 zur Laufzeit | ✔ erst, seit der Installer `libssl-3-x64.dll`/`libcrypto-3-x64.dll` (MSYS2) und den Ordner `tls/` mitbringt (CI-Test unter Windows) |
+| Windows (Qt 6.10 llvm-mingw von qt.io) | Standard-Backend Schannel kann **kein DTLS**; OpenSSL-Backend lädt OpenSSL 3 zur Laufzeit | ✔ erst, seit der Installer `libssl-3-x64.dll`/`libcrypto-3-x64.dll` (OpenSSL 3, von Qt gebaut, Werkzeug „OpenSSL v3“ über aqtinstall; MSYS2 hat inzwischen OpenSSL 4, das Qt 6.10 nicht lädt) und den Ordner `tls/` mitbringt (CI-Test unter Windows) |
 
 Plan B (Brücken-Dienst im Server) war damit nicht nötig. Fehlt DTLS doch einmal (anderes Qt), meldet die Seite „Verschlüsselung fehlt“
 (`dtls: false` im Zustand) statt still nichts zu tun.

@@ -54,21 +54,24 @@ fi
 say "1/4 Werkzeuge aus MSYS2"
 pacman -S --needed --noconfirm \
   git curl unzip \
-  mingw-w64-clang-x86_64-{clang,llvm-tools,tools,cmake,ninja,libsndfile,lame,flac,libusb,nsis,openssl}
+  mingw-w64-clang-x86_64-{clang,llvm-tools,tools,cmake,ninja,libsndfile,lame,flac,libusb,nsis}
 
 say "2/4 Qt $QT_VERSION (LLVM-MinGW)"
+# aqtinstall als fertige Windows-Datei (kein Python nötig): https://github.com/miurahr/aqtinstall
+# (prüft die Qt-Archive selbst gegen die SHA256-Werte von download.qt.io)
+TOOLS="$HOME/.ldc-tools"; AQT="$TOOLS/aqt.exe"
+aqt_bereit() {
+  mkdir -p "$TOOLS"
+  # auch eine schon vorhandene aqt.exe prüfen (alte Fassung von „latest“ oder ausgetauscht)
+  if [ ! -f "$AQT" ] || ! echo "$AQT_SHA256  $AQT" | sha256sum -c --quiet - 2>/dev/null; then
+    laden "$AQT_URL" "$AQT" "$AQT_SHA256"
+    chmod +x "$AQT"
+  fi
+}
 if [ -z "${QTDIR:-}" ]; then
   QTDIR="$HOME/qt/$QT_VERSION/llvm-mingw_64"
   if [ ! -x "$QTDIR/bin/qmake.exe" ] && [ ! -x "$QTDIR/bin/qtpaths.exe" ]; then
-    # aqtinstall als fertige Windows-Datei (kein Python nötig): https://github.com/miurahr/aqtinstall
-    # (prüft die Qt-Archive selbst gegen die SHA256-Werte von download.qt.io)
-    TOOLS="$HOME/.ldc-tools"; AQT="$TOOLS/aqt.exe"
-    mkdir -p "$TOOLS"
-    # auch eine schon vorhandene aqt.exe prüfen (alte Fassung von „latest“ oder ausgetauscht)
-    if [ ! -f "$AQT" ] || ! echo "$AQT_SHA256  $AQT" | sha256sum -c --quiet - 2>/dev/null; then
-      laden "$AQT_URL" "$AQT" "$AQT_SHA256"
-      chmod +x "$AQT"
-    fi
+    aqt_bereit
     # im Werkzeugordner aufrufen: aqt schreibt aqtinstall.log ins aktuelle Verzeichnis, nicht ins Repo
     (cd "$TOOLS" && "$AQT" install-qt windows desktop "$QT_VERSION" win64_llvm_mingw \
       -m qt3d qtimageformats qtmultimedia qtserialport qtwebsockets -O "$HOME/qt")
@@ -80,6 +83,17 @@ fi
   || die "Kein Qt 6 unter $QTDIR (ein altes QTDIR ggf. leeren: QTDIR= bash $0)"
 export PATH="$QTDIR/bin:$PATH"
 echo "Qt: $QTDIR"
+# OpenSSL 3 für das OpenSSL-Backend von Qt (Ausgang „Smart Home“: DTLS für Philips Hue; Schannel kann kein DTLS).
+# Die von Qt gebaute Fassung (Werkzeug „OpenSSL v3“ auf download.qt.io) – Qt lädt genau libssl-3-x64.dll/libcrypto-3-x64.dll.
+OSSL="$HOME/qt/Tools/OpenSSLv3/Win_x64/bin"
+if [ ! -f "$OSSL/libssl-3-x64.dll" ]; then
+  aqt_bereit
+  (cd "$TOOLS" && "$AQT" install-tool windows desktop tools_opensslv3_x64 -O "$HOME/qt")
+  # Ablageort je nach Fassung des Pakets: suchen
+  F=$(find "$HOME/qt/Tools" -iname libssl-3-x64.dll 2>/dev/null | grep -iv x86 | head -1)
+  [ -n "$F" ] && OSSL=$(dirname "$F")
+fi
+[ -f "$OSSL/libssl-3-x64.dll" ] && [ -f "$OSSL/libcrypto-3-x64.dll" ] || die "OpenSSL 3 fehlt unter $OSSL"
 
 say "3/4 FTDI-D2XX-SDK"
 D2XX=/c/projects/D2XXSDK
@@ -106,10 +120,10 @@ cd /c/qlcplus
 windeployqt --no-compiler-runtime --qmldir "$SRC/qmlui/qml" qlcplus5.exe qlcplusengine.dll plugins/dmxusb.dll
 cp "$QTDIR/plugins/platforms/qoffscreen.dll" platforms/   # für den Start ohne Fenster
 # Ausgang „Smart Home“ (Philips Hue): DTLS mit PSK kann unter Windows nur das OpenSSL-Backend von Qt (Schannel nicht).
-# Qt lädt OpenSSL 3 zur Laufzeit (libssl-3-x64.dll, libcrypto-3-x64.dll) – aus MSYS2 dazulegen, Backend-Plugin sicherstellen.
+# Qt lädt OpenSSL 3 zur Laufzeit (libssl-3-x64.dll, libcrypto-3-x64.dll) – dazulegen, Backend-Plugin sicherstellen.
 mkdir -p tls
 cp "$QTDIR"/plugins/tls/*.dll tls/
-cp /clang64/bin/libssl-3-x64.dll /clang64/bin/libcrypto-3-x64.dll .
+cp "$OSSL/libssl-3-x64.dll" "$OSSL/libcrypto-3-x64.dll" .
 ls plugins/*smarthome*.dll >/dev/null 2>&1 || die "Plugin „Smart Home“ fehlt in C:\\qlcplus\\plugins"
 cp "$SRC"/lightdeck/packaging/windows/*.cmd .
 [ -f Web/lightdeck/index.html ] || die "Weboberfläche fehlt in C:\\qlcplus\\Web\\lightdeck"
