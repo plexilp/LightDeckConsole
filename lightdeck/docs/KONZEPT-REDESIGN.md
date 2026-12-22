@@ -119,6 +119,15 @@ nicht selbsterklärenden Feldern (Blind, Ein-/Ausblenden, Mischen, Mehrere Lampe
 Raum). **Schublade** allgemein (`ctx.openFnDrawer`): ✎ im Ablauf-Schritt öffnet Szene/RGB-Muster/Bewegung/Kollektion über dem Ablauf,
 Effekt-Chips im Lied-Teil ebenso. Einheitlich „▶ Anspielen“ für Vorschauen (statt „Testen“/„Probieren“). Kleine Bedienelemente im
 Szenen-Editor auf ≥ 36 px (Verlauf ✕/＋, Farbpunkte 40 px, Haken 22 px). Bilder in `lightdeck/docs/redesign/r5/README.md`.
+**Zustands-Rahmen** umgesetzt (2026-12-22, `js/statusframes.js`, CSS am Ende von `css/ui.css`): die Bildsprache von „Blind“ (gestrichelt =
+nur darübergelegt/vorgemerkt/als Nächstes, durchgezogen = wirkt wirklich, pulsierend = läuft, sich füllend = blendet ein/aus) überall:
+Übersteuerung an Lampe (Raumbild, Live › Lampen) in der Farbe des Reglers mit „gesteuert durch …“ (Darüberfahren/Antippen), violetter
+Blind-Rand mit Leiste „Blind – Publikum sieht das nicht“ (Szenen-Editor blind oder geänderte Szene läuft nicht, Basis im Lied ohne
+Vorschau), laufende Kacheln/Schritte/Teile pulsieren, das Nächste gestrichelt, Ein-/Ausblenden füllt den Rahmen (Zeiten aus dem Projekt),
+roter Bildschirmrand bei Blackout (durchgezogen) bzw. Vorrang (gestrichelt, Leiste antippen → Live), Mini-Raum des nächsten Ablauf-Schritts,
+Vorher/Nachher im Szenen-Editor (blind, Raumbild) und in der Basis im Lied (Vorschau, Übersteuerung „songab“), gelber Punkt an Szenen
+mit Entwürfen und am Schritt-Editor, kurz aufleuchtende geänderte Lampen im Raumbild, Probleme rot gestrichelt (kein Ausgang aus
+health.state, Kanäle doppelt/über 512, gelöschte Funktion). Kein neuer Server-Zustand. Bilder in `lightdeck/docs/redesign/zustaende/README.md`.
 R1 Farb-System + Knopf-Stufen + Kopfzeile aufräumen + Status-Punkt (sichtbarste Wirkung, wenig Risiko)
 R2 Einstellungs-Dialog + Autosave „bei jeder Änderung“
 R3 Orientierung: Einrichten-Startseite, Brotkrumen, Absprünge + Rückweg
