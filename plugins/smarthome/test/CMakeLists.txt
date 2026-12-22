@@ -1,0 +1,16 @@
+# LightDeck Console: Unit-Tests für den Ausgang „Smart Home“ (Farbumrechnung, HueStream, mDNS, Schlüsseldatei). Neue Datei (Apache-2.0).
+add_executable(smarthome_test WIN32 MACOSX_BUNDLE
+    ../src/smarthomecolor.cpp ../src/smarthomecolor.h
+    ../src/smarthomemdns.cpp ../src/smarthomemdns.h
+    ../src/smarthomestore.cpp ../src/smarthomestore.h
+    ../src/huebackend.cpp ../src/huebackend.h ../src/smarthomebackend.h
+    smarthome_test.cpp smarthome_test.h
+)
+target_include_directories(smarthome_test PRIVATE
+    ../src
+)
+target_link_libraries(smarthome_test PRIVATE
+    Qt${QT_MAJOR_VERSION}::Core
+    Qt${QT_MAJOR_VERSION}::Network
+    Qt${QT_MAJOR_VERSION}::Test
+)

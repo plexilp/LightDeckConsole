@@ -222,6 +222,20 @@ fi
 popd
 
 #############################################################################
+# Smart Home tests (LightDeck Console: Ausgang „Smart Home“, Hue)
+#############################################################################
+
+$SLEEPCMD
+pushd plugins/smarthome/test
+eval $TESTPREFIX ./test.sh
+RESULT=$?
+if [ $RESULT != 0 ]; then
+    echo "${RESULT} Smart Home unit tests failed. Please fix before commit."
+    exit $RESULT
+fi
+popd
+
+#############################################################################
 # Final judgment
 #############################################################################
 
