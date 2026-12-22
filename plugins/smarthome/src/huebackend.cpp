@@ -702,8 +702,9 @@ void HueBackend::startDtls()
 {
     setState(Handshake);
     m_udp = new QUdpSocket(this);
+    // nur binden, nicht verbinden: QDtls sendet mit writeDatagram(Adresse, Port), das scheitert auf einem „verbundenen“
+    // UDP-Socket (Windows); fremde Absender filtert slotUdpReadyRead
     m_udp->bind(m_streamHost.protocol() == QAbstractSocket::IPv6Protocol ? QHostAddress::AnyIPv6 : QHostAddress::AnyIPv4, 0);
-    m_udp->connectToHost(m_streamHost, m_streamPort);
     connect(m_udp, &QUdpSocket::readyRead, this, &HueBackend::slotUdpReadyRead);
 
     m_dtls = new QDtls(QSslSocket::SslClientMode, this);
@@ -739,9 +740,11 @@ void HueBackend::slotUdpReadyRead()
     while (m_udp && m_udp->hasPendingDatagrams())
     {
         QByteArray dg(int(qMax<qint64>(0, m_udp->pendingDatagramSize())), Qt::Uninitialized);
-        const qint64 n = m_udp->readDatagram(dg.data(), dg.size());
-        if (n < 0 || m_dtls == nullptr)
-            continue;
+        QHostAddress from;
+        quint16 fromPort = 0;
+        const qint64 n = m_udp->readDatagram(dg.data(), dg.size(), &from, &fromPort);
+        if (n < 0 || m_dtls == nullptr || fromPort != m_streamPort || !from.isEqual(m_streamHost, QHostAddress::TolerantConversion))
+            continue;   // nur Antworten der Bridge
         dg.resize(int(n));
         if (m_dtls->handshakeState() == QDtls::HandshakeInProgress)
         {
