@@ -281,4 +281,8 @@ try {
 
 const bad = results.filter((r) => r[0] === '✘');
 console.log(`\n${results.length - bad.length}/${results.length} Smart-Home-Tests bestanden`);
-if (bad.length) { console.log('DTLS-Empfänger:', mock.dtlsLog().slice(-500)); process.exit(1); }
+if (bad.length) {
+  console.log('DTLS-Empfänger:', mock.dtlsLog().slice(-500), '| Nachrichten:', mock.st.frames, '| Ereignisse der Bridge:', JSON.stringify(mock.st.events.map((e) => e.e)));
+  console.log('Zustände (smarthome.state):', JSON.stringify(a.events.filter((e) => e.event === 'smarthome.state').map((e) => { const h = hue(e.data); return [h.state, h.error, h.errorDetail]; }).slice(-12)));
+  process.exit(1);
+}

@@ -88,7 +88,7 @@ export async function startHueMock(o) {
   await new Promise((r) => server.listen(o.httpsPort, '127.0.0.1', r));
 
   // DTLS-Empfänger: openssl gibt die entschlüsselten Daten auf stdout aus (HueStream-Nachrichten hintereinander)
-  const dtls = spawn('openssl', ['s_server', '-dtls1_2', '-accept', String(o.dtlsPort), '-nocert', '-psk', st.clientkey.toLowerCase(),
+  const dtls = spawn('openssl', ['s_server', '-dtls1_2', '-4', '-accept', String(o.dtlsPort), /* -4: nur IPv4 (Windows: IPv6-Sockets nehmen kein IPv4 an) */ '-nocert', '-psk', st.clientkey.toLowerCase(),
     '-psk_identity', st.username, '-cipher', 'PSK-AES128-GCM-SHA256', '-quiet'], { stdio: ['pipe', 'pipe', 'pipe'] });
   let dtlsErr = '';
   dtls.stderr.on('data', (d) => { dtlsErr = (dtlsErr + d).slice(-2000); });
