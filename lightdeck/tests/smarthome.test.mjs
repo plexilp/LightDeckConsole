@@ -152,6 +152,12 @@ try {
     assert.strictEqual(mock.st.starts, 0, 'kein Stream, solange alles aus ist');
   });
 
+  await step('Smart Home: Attrappe – DTLS-Empfänger antwortet (Gegenprobe mit openssl s_client)', async () => {
+    const r = await mock.selfTest();
+    console.log('    Gegenprobe:', JSON.stringify(r));
+    assert.ok(r.ok, 'DTLS-Empfänger der Attrappe bekommt nichts');
+  });
+
   await step('Smart Home: Licht an → Stream startet (start + DTLS), Farbe kommt als xy + Helligkeit an', async () => {
     await on(fixtures[0], [[0, 255], [1, 255]]);   // Stehlampe: voll rot
     await waitFor(() => mock.st.starts === 1 && mock.st.frames > 3 && mock.st.last?.channels[0]?.bri > 0.99, 8000, 'Stream mit Rot');

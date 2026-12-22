@@ -131,6 +131,7 @@ private:
     QElapsedTimer m_lastSend, m_streamSince;
     quint8 m_seq = 0;
     quint64 m_frames = 0;
+    int m_rxPackets = 0;      ///< Pakete von der Bridge seit Beginn des Handshakes (Fehlersuche)
 };
 
 #endif // HUEBACKEND_H

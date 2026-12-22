@@ -131,6 +131,24 @@ export async function startHueMock(o) {
     /** anderes Zertifikat (z. B. fremdes Gerät unter derselben IP) bzw. wieder das alte */
     useCert: (which) => server.setSecureContext(certs[which]),
     dtlsLog: () => dtlsErr,
+    /** Prüft den DTLS-Empfänger selbst mit `openssl s_client` (Fehlersuche: liegt es an der Attrappe oder an LightDeck?) */
+    async selfTest() {
+      // eigener s_server auf Port+10 (derselbe Aufruf wie oben): der echte Empfänger bleibt frei für LightDeck
+      const port = o.dtlsPort + 10;
+      const srv = spawn('openssl', ['s_server', '-dtls1_2', '-4', '-accept', String(port), '-nocert', '-psk', st.clientkey.toLowerCase(),
+        '-psk_identity', st.username, '-cipher', 'PSK-AES128-GCM-SHA256', '-quiet'], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let got = Buffer.alloc(0), server = '';
+      srv.stdout.on('data', (d) => { got = Buffer.concat([got, d]); }); srv.stderr.on('data', (d) => { server += d; });
+      await new Promise((r) => setTimeout(r, 500));
+      const c = spawn('openssl', ['s_client', '-dtls1_2', '-4', '-connect', '127.0.0.1:' + port, '-psk', st.clientkey.toLowerCase(),
+        '-psk_identity', st.username, '-cipher', 'PSK-AES128-GCM-SHA256', '-quiet'], { stdio: ['pipe', 'pipe', 'pipe'] });
+      let client = '';
+      c.stdout.on('data', (d) => { client += d; }); c.stderr.on('data', (d) => { client += d; });
+      for (let i = 0; i < 12 && got.indexOf('HueStream') < 0; i++) { await new Promise((r) => setTimeout(r, 250)); c.stdin.write('HueStream-Probe\n'); }
+      c.kill(); srv.kill();
+      await new Promise((r) => setTimeout(r, 300));
+      return { ok: got.indexOf('HueStream') >= 0, bytes: got.length, client: client.replace(/\s+/g, ' ').slice(0, 300), server: server.replace(/\s+/g, ' ').slice(0, 300) };
+    },
     async stop() {
       dtls.kill(); mdns.close();
       await new Promise((r) => server.close(r));

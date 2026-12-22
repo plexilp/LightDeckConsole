@@ -79,8 +79,11 @@ HueBackend::HueBackend(SmartHomeStore *store, QObject *parent)
     {
         if (m_state != Handshake)
             return;
+        // Angaben für die Fehlersuche: kam überhaupt etwas von der Bridge zurück?
+        const QString detail = QStringLiteral("timeout, %1 packets received, %2").arg(m_rxPackets)
+                                   .arg(m_dtls ? m_dtls->dtlsErrorString() : QString());
         closeDtls(true);
-        setError(QStringLiteral("dtls"), QStringLiteral("timeout"));
+        setError(QStringLiteral("dtls"), detail);
         scheduleRetry();
     });
     loadConfig();
@@ -701,6 +704,7 @@ void HueBackend::startStream()
 void HueBackend::startDtls()
 {
     setState(Handshake);
+    m_rxPackets = 0;
     m_udp = new QUdpSocket(this);
     // nur binden, nicht verbinden: QDtls sendet mit writeDatagram(Adresse, Port), das scheitert auf einem „verbundenen“
     // UDP-Socket (Windows); fremde Absender filtert slotUdpReadyRead
@@ -726,7 +730,7 @@ void HueBackend::startDtls()
             m_dtls->handleTimeout(m_udp);
     });
     m_handshakeTimer.start(6000);
-    if (!m_dtls->doHandshake(m_udp))
+    if (!m_dtls->doHandshake(m_udp) || m_dtls->dtlsError() != QDtlsError::NoError)
     {
         const QString e = m_dtls->dtlsErrorString();
         closeDtls(true);
@@ -746,6 +750,7 @@ void HueBackend::slotUdpReadyRead()
         if (n < 0 || m_dtls == nullptr || fromPort != m_streamPort || !from.isEqual(m_streamHost, QHostAddress::TolerantConversion))
             continue;   // nur Antworten der Bridge
         dg.resize(int(n));
+        m_rxPackets++;
         if (m_dtls->handshakeState() == QDtls::HandshakeInProgress)
         {
             m_dtls->doHandshake(m_udp, dg);
