@@ -108,7 +108,7 @@ Plan B (Brücken-Dienst im Server) war damit nicht nötig. Fehlt DTLS doch einma
   Unit-Tests: RGB → xy über die Wide-Gamut-Matrix, Farbtemperatur 0–255 = 2000–6500 K → xy auf der Planck-Kurve, Helligkeit × Dimmer).
 - **Übernehmen/Freigeben** (Plugin, für alle Systeme gleich): etwas an → `acquire()` (Hue: `PUT …/entertainment_configuration/<id>
   {action:start}`, dann DTLS-Handshake). Alles aus → nach der Nachlaufzeit `release()` (DTLS schließen, `{action:stop}`).
-  Knopf ⏹ → sofort `release()` und Sperre: erst wenn danach alles aus war (oder „↻ Wieder übernehmen“), übernimmt LightDeck wieder –
+  Knopf ⏹ → sofort `release()` und Sperre: erst wenn danach mindestens 1 s alles aus war (oder „↻ Wieder übernehmen“), übernimmt LightDeck wieder –
   sonst würde eine noch laufende Szene den Stream sofort neu starten. „✨ Alle kurz blinken“ übernimmt kurz (1,8 s) und gibt danach
   mit derselben Nachlaufzeit frei.
 - **Stream** (HueStream v2, Farbraum xy + Helligkeit, 16 Bit je Wert, bis 20 Kanäle je Nachricht): Änderungen gehen im nächsten Takt
@@ -129,7 +129,8 @@ Plan B (Brücken-Dienst im Server) war damit nicht nötig. Fehlt DTLS doch einma
 - **Weboberfläche:** `lightdeck/web/js/smarthome.js` (Kopf-Knopf, Seite Einrichten › Smart Home), Texte in 6 Sprachen,
   Anleitung `web/hilfe/ANLEITUNG.md` (Abschnitte „Smart Home: Philips Hue“ und „WLED“).
 - **Tests:** Unit-Tests `plugins/smarthome/test` (Farbe, HueStream, mDNS, Datei-Rechte), API-Test `lightdeck/tests/smarthome.test.mjs`
-  mit Hue-Attrappe `huemock.mjs` (CI: alle Debian-Läufe und Windows), Browser-Prüfung `lightdeck/dev/smarthome-check.mjs`
+  mit Hue-Attrappe `huemock.mjs` (CI: alle Debian-Läufe und Windows; DTLS-Gegenseite unter Linux `openssl s_server`, unter Windows der
+  kleine Qt-Empfänger `plugins/smarthome/test/huedtlsrecv`, weil `openssl s_server` dort über Pipes nichts ausgibt), Browser-Prüfung `lightdeck/dev/smarthome-check.mjs`
   (Handy 390, Tablet hoch/quer, PC, Touch).
 
 ### 9.4 Quellen (Hue Entertainment API, geprüft 2026-12-22)
@@ -158,3 +159,7 @@ Beschreibungen und quelloffene Umsetzungen:
 - Rate echter Lampen (≈ 25 Bilder/s über die Bridge, Zigbee-seitig weniger) – im Betrieb beobachten.
 - Lampen, die in der Hue-App aus dem Bereich entfernt werden, bleiben als Geräte im Projekt (bekommen nur keine Daten mehr).
 - H2 (Zigbee2MQTT/Home Assistant) und H3 nur auf Ansage.
+- Beim Testen gefunden (nicht Teil von H1): Wird das letzte Universe entfernt und neu angelegt, während Übersteuerungen
+  (`engine.override.*`, `lightdeck/server/ldclevels.cpp`) benutzt wurden, kommen neue Übersteuerungen in diesem Universe nicht mehr an
+  (Fader hängen offenbar noch am alten Universe). Tritt nur bei wiederholten Testläufen gegen denselben Server auf; eigene Prüfung nötig.
+- Sicherheitsprüfung durch einen unabhängigen Prüf-Agenten vor dem Merge nach develop steht noch aus.
