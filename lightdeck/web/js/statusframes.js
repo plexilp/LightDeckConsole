@@ -255,10 +255,27 @@ export function mountStatusFrames(ctx) {
   }
 
   // ---------------------------------------------------------------- Mini-Raum (Lampen von oben, Farbe und Helligkeit)
+  /* Drehung der Vorschau (je Gerät gemerkt): auto = lange Seite der Lampen-Anordnung waagerecht, sonst fest 0/90/180/270° */
+  const ROT_KEY = 'ldc.miniRot', ROTS = ['auto', '0', '90', '180', '270'];
+  const rotMode = () => (ROTS.includes(localStorage.getItem(ROT_KEY)) ? localStorage.getItem(ROT_KEY) : 'auto');
+  const rotLabel = (m) => (m === 'auto' ? t('automatisch') : m === '0' ? t('von vorne') : `${m}°`);
+  document.addEventListener('click', (e) => {
+    const b = e.target.closest('[data-minirot]'); if (!b) return;
+    const m = ROTS[(ROTS.indexOf(rotMode()) + 1) % ROTS.length];
+    localStorage.setItem(ROT_KEY, m);
+    window.dispatchEvent(new CustomEvent('ldc:minirot'));
+  });
   /** values: Show-Lampen-ID → Kanalwerte (wie scene.values im Show-Modell) */
   function miniRoom(values, label = '') {
-    const v = st.show.venue || {}, W = v.width || 10, D = v.depth || 10;
-    const dots = st.show.fixtures.map((f) => {
+    const fx = st.show.fixtures;
+    /* auf die Lampen zoomen (nicht den ganzen Raum), jede Achse für sich – nutzt die flache Leiste besser aus */
+    const xs = fx.map((f) => f.x ?? 0), zs = fx.map((f) => f.z ?? 0);
+    const span = (a) => { const lo = Math.min(...a), hi = Math.max(...a); return { lo, d: hi - lo }; };
+    const sx = span(xs.length ? xs : [0]), sz = span(zs.length ? zs : [0]);
+    let mode = rotMode();
+    const rot = mode === 'auto' ? (sz.d > sx.d * 1.2 ? 90 : 0) : Number(mode);
+    const norm = (v, s) => (s.d > 1e-6 ? (v - s.lo) / s.d : 0.5);
+    const dots = fx.map((f) => {
       const vals = values?.[f.id];
       const buf = new Uint8Array(512);
       if (vals) f.channels.forEach((c, i) => { const a = f.address - 1 + i; if (a < 512) buf[a] = vals[i] ?? (c.role === 'dimmer' ? 255 : 0); });
@@ -270,10 +287,13 @@ export function mountStatusFrames(ctx) {
         const m = Math.max(1e-6, ...h.rgb);
         if (lvl > 0.02) col = `rgb(${h.rgb.map((x) => Math.round((x / m) * 255 * Math.min(1, 0.3 + lvl))).join(',')})`;
       }
-      const x = Math.max(3, Math.min(97, ((f.x ?? 0) / W + 0.5) * 100)), y = Math.max(6, Math.min(94, ((f.z ?? 0) / D) * 100));
+      const u = norm(f.x ?? 0, sx), v = norm(f.z ?? 0, sz);   /* u: links → rechts, v: hinten (oben) → vorne */
+      const [px, py] = rot === 90 ? [v, 1 - u] : rot === 180 ? [1 - u, 1 - v] : rot === 270 ? [1 - v, u] : [u, v];
+      const x = 5 + px * 90, y = 12 + py * 76;
       return `<i class="${lvl > 0.02 ? 'lit' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--c:${col}" title="${esc(f.name)}"></i>`;
     }).join('');
-    return `<div class="sfmini" role="img" aria-label="${esc(label || t('Vorschau im Raum'))}">${dots}</div>`;
+    return `<div class="sfminiw"><div class="sfmini" role="img" aria-label="${esc(label || t('Vorschau im Raum'))}">${dots}</div>`
+      + `<button type="button" class="sfminirot" data-minirot title="${esc(t('Vorschau drehen'))}" aria-label="${esc(t('Vorschau drehen') + ': ' + rotLabel(mode))}">↻ ${esc(rotLabel(mode))}</button></div>`;
   }
   /** Mini-Raum für eine Funktion (QLC+-ID): Szene direkt, Ablauf/Lied mit seinem ersten Schritt; sonst '' */
   function miniFor(qlcFid) {
