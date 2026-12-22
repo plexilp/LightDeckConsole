@@ -7167,6 +7167,91 @@ await step('Gemeinsame Fader: gleicher Kanäle-Fader auf zwei Layouts = ein Regl
   }
 });
 
+await step('Zustands-Rahmen: Übersteuerung an Lampe/Raumbild („gesteuert durch“), Blackout-/Vorrang-Rand, Blind-Leiste mit Vorher/Nachher, gelber Punkt, Probleme, Ablauf (nächster Schritt, Einblenden)', async () => {
+  const api = (m, p) => page.evaluate((mm, pp) => window.ldc.api.call(mm, pp), m, p);
+  try {
+    await api('function.stopAll'); await api('engine.releaseAll');
+    // 1. Übersteuerung: Rahmen an der Lampen-Kachel (Live) und im Raumbild, Hinweis beim Darüberfahren; nach dem Freigeben weg
+    await clickNow('#areas button[data-area="live"]');
+    await page.waitForFunction(() => document.querySelectorAll('#lampList .lamp').length > 0 && !document.querySelector('#lampList .lamp.sf-ovr'), { timeout: T(5000) });
+    const fx = await page.evaluate(() => window.ldc.st.show.fixtures[0]);
+    await api('engine.override.set', { key: 'quick-all', values: [{ fixture: fx.qlcId, channel: 0, value: 255 }] });
+    await page.waitForFunction((id) => { const l = document.querySelector(`#lampList .lamp[data-fid="${id}"]`); return l?.classList.contains('sf-ovr') && /gesteuert durch: Schnellzugriff/.test(l.textContent); }, { timeout: T(5000) }, fx.id);
+    assert.ok(await page.evaluate((id) => window.ldc.frames.marks().some((m) => m.id === id && m.color && !m.dash), fx.id), 'Rahmen im Raumbild');
+    // Vorrang: roter, gestrichelter Rand und Leiste (antippen → Live)
+    await page.waitForFunction(() => document.body.classList.contains('sf-vorrang') && document.querySelector('[data-sfband="vorrang"]'), { timeout: T(3000) });
+    // Hinweis im Raumbild (Maus über der Lampe)
+    const pt = await page.waitForFunction((id) => window.ldc.stage.screenOf(id), { timeout: T(5000) }, fx.id).then((h) => h.jsonValue());
+    await page.mouse.move(pt.x, pt.y);
+    await page.waitForFunction(() => { const t = document.querySelector('.sftip'); return t && !t.hidden && /gesteuert durch/.test(t.textContent); }, { timeout: T(3000) });
+    await page.mouse.move(5, 5);
+    await api('engine.override.clear', { key: 'quick-all' });
+    await page.waitForFunction((id) => !document.querySelector(`#lampList .lamp[data-fid="${id}"]`)?.classList.contains('sf-ovr') && !document.body.classList.contains('sf-vorrang')
+      && !window.ldc.frames.marks().some((m) => m.id === id && !m.dash && !m.glow), { timeout: T(5000) }, fx.id);
+    // 💡 Blinken: Rahmen in Warnfarbe, solange es blinkt
+    await api('fixture.identify', { id: fx.qlcId });
+    await page.waitForFunction((id) => /💡/.test(document.querySelector(`#lampList .lamp[data-fid="${id}"] .sfctl`)?.textContent || ''), { timeout: T(3000) }, fx.id);
+    // 10. Probleme: ohne Ausgang (Test-Pult) rot gestrichelt mit kurzem Hinweis; „ausblenden“ im ⚠-Dialog nimmt es weg
+    await page.waitForFunction(() => /kein DMX-Ausgang/.test(document.querySelector('#lampList .lamp.sf-bad')?.textContent || ''), { timeout: T(5000) });
+    await page.waitForFunction(() => { const e = document.querySelector('#lampList .lamp.sf-bad'); return e && getComputedStyle(e).outlineStyle === 'dashed'; }, { timeout: T(3000) });   /* Liste zeichnet alle 250 ms neu */
+    const keys = await page.evaluate(() => window.ldc.api.call('health.get').then((r) => r.warnings.filter((w) => w.kind === 'nooutput' || w.kind === 'missing').map((w) => `${w.kind}:${w.universe ?? ''}:${w.fixture ?? ''}`)));
+    await page.evaluate((k) => { localStorage.setItem('ldc.health.dismissed', JSON.stringify(k)); window.ldc.frames.update(); }, keys);
+    await page.waitForFunction(() => !document.querySelector('#lampList .lamp.sf-bad'), { timeout: T(3000) });
+    await page.evaluate(() => { localStorage.removeItem('ldc.health.dismissed'); window.ldc.frames.update(); });
+    await page.waitForSelector('#lampList .lamp.sf-bad', { timeout: T(3000) });
+    // 4. Blackout: roter Rand und Leiste, danach weg
+    await api('engine.blackout.set', { on: true });
+    await page.waitForFunction(() => document.body.classList.contains('sf-blackout') && document.querySelector('[data-sfband="blackout"]'), { timeout: T(3000) });
+    assert.strictEqual(await page.evaluate(() => getComputedStyle(document.body, '::before').borderTopStyle), 'solid');
+    await api('engine.blackout.set', { on: false });
+    await page.waitForFunction(() => !document.body.classList.contains('sf-blackout') && !document.querySelector('[data-sfband="blackout"]'), { timeout: T(3000) });
+    // 2./7./8. Blind im Szenen-Editor: violetter Rand + Leiste, Vorher/Nachher, gelber Punkt an Liste und Kachel; Verwerfen → alles weg
+    await clickNow('#areas button[data-area="setup"]');
+    await subnav('scenes');
+    const sid = await page.waitForFunction(() => { const b = document.querySelector('#scList button[data-id]'); return b && Number(b.dataset.id); }, { timeout: T(5000) }).then((h) => h.jsonValue());
+    await clickNow(`#scList button[data-id="${sid}"]`);
+    await page.waitForSelector('#scBlind', { timeout: T(5000) });
+    await page.evaluate(() => { const b = document.querySelector('#scBlind'); if (!b.checked) { b.checked = true; b.dispatchEvent(new Event('change', { bubbles: true })); } });
+    await page.waitForFunction(() => document.body.classList.contains('sf-blind') && /Blind – Publikum sieht das nicht/.test(document.querySelector('[data-sfband="blind"]')?.textContent || ''), { timeout: T(3000) });
+    await page.evaluate(() => { const r = [...document.querySelectorAll('#scEdit input[type=range]')].find((x) => !x.disabled); r.value = String((Number(r.value) + 77) % 256); r.dispatchEvent(new Event('input', { bubbles: true })); r.dispatchEvent(new Event('change', { bubbles: true })); });
+    // 9. die geänderten Lampen leuchten im Raumbild kurz auf
+    await page.waitForFunction(() => window.ldc.frames.marks().some((m) => m.glow > 0), { timeout: T(1500), polling: 50 });
+    await page.waitForSelector('#scCmpBefore', { timeout: T(5000) });
+    await page.waitForFunction((i) => document.querySelector(`#scList button[data-id="${i}"] .sfdot`) && /Nachher/.test(document.querySelector('[data-sfband="blind"]').textContent), { timeout: T(3000) }, sid);
+    await clickNow('#scCmpBefore');
+    await page.waitForFunction(() => /Vorher/.test(document.querySelector('[data-sfband="blind"]')?.textContent || '') && document.querySelector('#scBlindBar.before'), { timeout: T(3000) });
+    await clickNow('#scCmpAfter');
+    await page.waitForFunction(() => /Nachher/.test(document.querySelector('[data-sfband="blind"]')?.textContent || ''), { timeout: T(3000) });
+    // Kachel in Bedienen trägt den Punkt ebenfalls
+    assert.ok(await page.evaluate((i) => { const f = window.ldc.st.show.functions.find((x) => x.qlcFid === i); const p = f && document.querySelector(`#pads .pad[data-id="${f.id}"]`); return !p || !!p.querySelector('.sfdot'); }, sid), 'Punkt an der Kachel');
+    dialogAnswer = { confirm: true };
+    await clickNow('#scBlindDrop');
+    await page.evaluate(() => { const b = document.querySelector('#scBlind'); if (b?.checked) { b.checked = false; b.dispatchEvent(new Event('change', { bubbles: true })); } });
+    await page.waitForFunction((i) => !document.body.classList.contains('sf-blind') && !document.querySelector(`#scList button[data-id="${i}"] .sfdot`), { timeout: T(5000) }, sid);
+    // 3./5./6. Ablauf: nächster Schritt gestrichelt + Mini-Raum, laufende Zeile pulsiert, Einblenden füllt den Rahmen
+    const ch = await page.evaluate(() => window.ldc.st.show.functions.find((f) => f.type === 'chaser' && f.steps?.length > 1 && f.steps[1].fadeIn > 300 && f.steps.every((s) => s.scene)));
+    if (ch) {
+      await clickNow('#areas button[data-area="cue"]');
+      await selectRetry('#cueSel', String(ch.qlcFid), () => document.querySelectorAll('#cueList li[data-step]').length > 1);
+      await page.waitForFunction((n) => document.querySelectorAll('#areaCue .cuenextpv .sfmini i').length === n, { timeout: T(5000) }, await page.evaluate(() => window.ldc.st.show.fixtures.length));
+      await clickNow('#cueGo');
+      await page.waitForFunction(() => document.querySelector('#cueList li.cur') && document.querySelector('#cueList li.next'), { timeout: T(5000) });
+      await page.waitForFunction(() => { const e = document.querySelector('#cueList li.next'); return e && getComputedStyle(e).outlineStyle === 'dashed'; }, { timeout: T(3000) });   /* Liste zeichnet neu */
+      /* läuft: pulsiert (während des Einblendens füllt sich stattdessen der Rahmen) */
+      await page.waitForFunction(() => { const e = document.querySelector('#cueList li.cur'); return e && getComputedStyle(e).animationName !== 'none'; }, { timeout: T(5000) });
+      await clickNow('#cueGo');
+      await page.waitForFunction(() => document.querySelector('#cueList li.cur .sffade, #areaCue .cuecard.cur .sffade'), { timeout: T(3000), polling: 50 });
+      // Bedienen: Kachel des nächsten Schritts gestrichelt
+      await clickNow('#areas button[data-area="play"]');
+      await page.waitForFunction(() => document.querySelector('#pads .pad.sf-next') || !document.querySelector('#pads .pad[data-id]'), { timeout: T(5000) });
+    }
+  } finally {
+    await page.evaluate(async () => { const a = window.ldc.api; await a.call('function.stopAll').catch(() => {}); await a.call('engine.releaseAll').catch(() => {}); await a.call('engine.blackout.set', { on: false }).catch(() => {}); localStorage.removeItem('ldc.blind'); }).catch(() => {});
+    dialogAnswer = {};
+    await clickNow('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

@@ -54,6 +54,7 @@ import { mountSaveState } from './savestate.js';
 import { mountOrient } from './orient.js';
 import { setJumpChip } from './jumpchip.js';
 import { drawerSlots } from './drawer.js';
+import { mountStatusFrames } from './statusframes.js';   /* Zustands-Rahmen: Übersteuerung, Blind, Blackout/Vorrang, Überblenden */
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -213,7 +214,7 @@ api.on('engine.override', (d) => {
   st.overrides ||= new Set(); st.ovInfo ||= new Map();
   if (d.active) { st.overrides.add(d.key); if (d.values) st.ovInfo.set(d.key, { seq: d.seq, values: d.values }); }
   else { st.overrides.delete(d.key); st.ovInfo.delete(d.key); }
-  updateFaders();
+  updateFaders(); frames?.update();
 });
 let reloadTimer = null;
 const scheduleReload = (ms = 250) => { clearTimeout(reloadTimer); reloadTimer = setTimeout(reloadShow, typeof ms === 'number' ? ms : 250); };
@@ -720,11 +721,21 @@ function faderWho(match) {
 function overrideWho(key) {
   if (key.startsWith('cf:')) return faderWho((it) => it.kind === 'channels' && cfKey(it) === key);
   if (key.startsWith('cf-')) return faderWho((it) => it.id === key.slice(3));   // ältere Fader (Schlüssel je Element)
-  if (key.startsWith('quick-')) return t('Schnellzugriff');
+  if (key.startsWith('quick-')) { const gid = key.slice(6), g = (st.show.groups || []).find((x) => x.id === gid); return t('Schnellzugriff: {name}', { name: gid === 'all' ? t('Alle Lampen') : g?.name || gid }); }
+  if (key.startsWith('identify-')) return t('💡 blinkt');
+  if (key === 'songab') return t('Vorher/Nachher im Lied');
   if (key.startsWith('xy-')) return t('XY-Feld');
   if (key === 'dmxtest') return t('Kanaltest');
   if (key === 'palette-preview' || key === 'seqedit') return t('Vorschau');
   return t('andere Übersteuerung');
+}
+/** Regler hinter einer Übersteuerung bzw. einem Helligkeits-Fader (Zustands-Rahmen): Name und Farbe des Faders, falls einer */
+function controllerOf(key) {
+  const hit = (m) => allFaders().find((x) => m(x.it))?.it;
+  const it = key.startsWith('cf:') ? hit((x) => x.kind === 'channels' && cfKey(x) === key) : key.startsWith('cf-') ? hit((x) => x.id === key.slice(3))
+    : key.startsWith('lv:') ? hit((x) => x.kind === 'level' && levelKey(x) === key) : null;
+  const who = key.startsWith('lv:') ? faderWho((x) => x.kind === 'level' && levelKey(x) === key) : overrideWho(key);
+  return { who, color: it?.color || null };
 }
 /** Kanäle-Fader: werden seine Kanäle gerade von etwas anderem gesteuert (zuletzt berührt gewinnt, LTP)?
  *  → { who, g } mit g = tatsächliche Stellung (0–1) aus dem Ausgabewert, sonst null */
@@ -875,6 +886,7 @@ function updatePads() {
   widgets?.update();
   $('#bBlackout').classList.toggle('on', st.blackout);
   document.body.classList.toggle('is-blackout', st.blackout);
+  frames?.update();
 }
 
 // Einstellungen der aktuellen Seite (Bearbeiten-Leiste): nur eine Szene an, Überblendzeit
@@ -882,7 +894,7 @@ function pageOpts() { const l = curLayout(), p = curPage(); return (l && p && l.
 async function trigger(f, on, opts = pageOpts()) {
   if (!canOperate()) { askLogin(); return; }
   try {
-    st.running[f.qlcFid] = on; updatePads(); // sofort anzeigen, das Ereignis bestätigt
+    st.running[f.qlcFid] = on; frames?.noteFade(f, on, opts.fade); updatePads(); // sofort anzeigen, das Ereignis bestätigt
     const fade = Number.isFinite(opts.fade) ? { fadeIn: opts.fade, fadeOut: opts.fade } : {};
     await api.call(on ? 'function.start' : 'function.stop', { id: f.qlcFid, ...(on ? fade : Number.isFinite(opts.fade) ? { fadeOut: opts.fade } : {}) });
     // „nur eine an“: erst die neue starten, dann die anderen Szenen dieser Seite ausschalten (kein dunkler Moment)
@@ -1867,7 +1879,9 @@ var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: ()
   clearSpan: (id) => clearSpan(id),
   padColors: (f) => { const { c, bg } = padStyle(f); return { bg, glow: css(c, 0.9), edge: css(c, 1) }; },
   curPage: () => curPage(), pageOpts: () => pageOpts(), moveItem, wake: () => wake(), resync: () => resync() });
-const cueArea = mountCue(ctx);
+// Zustands-Rahmen (statusframes.js): vor Live und Ablauf, die sie benutzen
+var frames = ctx.frames = mountStatusFrames({ ...ctx, controllerOf: (k) => controllerOf(k), cue: () => (typeof cueArea === 'undefined' ? null : cueArea?.current) });
+var cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
 // Wartung und Warnungen (DMX-Ausgang fehlt, Wartung fällig) – vor Einrichten, das die Betriebsstunden zeigt
 const health = mountHealth(ctx, { openIo: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('io'); } });
@@ -2201,7 +2215,7 @@ api.on('engine.state', (d) => {
   if (!fader.dragging && performance.now() - fader.lastSent > 600) setMaster(st.gm, false);
   updatePads();
 });
-api.on('engine.level', (d) => { if (d.value > 0) st.levels[d.key] = d.value; else delete st.levels[d.key]; updateFaders(); });
+api.on('engine.level', (d) => { if (d.value > 0) st.levels[d.key] = d.value; else delete st.levels[d.key]; updateFaders(); frames?.update(); });
 api.on('universe.values', (d) => {
   if (d.b64) { const s = atob(d.b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); st.store.set(d.universe, b); }
   else if (d.values) st.store.set(d.universe, Uint8Array.from(d.values));
@@ -2217,6 +2231,7 @@ const stage = new StageView($('#stage'), {
   get show() { return st.show; },
   get store() { return st.preview || st.store; },   // Vorschau (Szenen-Editor): Szenenwerte über der Ausgabe
   get blackout() { return st.blackout; },
+  marks: () => frames?.marks(),   // Zustands-Rahmen an Lampen (Übersteuerung, Probleme, kurz geändert)
   get roomEdit() { return roomArea.editor; },
   fixture: (id) => st.show.fixtures.find((f) => f.id === id),
   select(id) { if (st.area === 'room') roomArea.select(id); },
@@ -2286,7 +2301,7 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, settings, room: roomArea, stage, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, settings, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

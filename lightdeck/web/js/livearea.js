@@ -194,7 +194,8 @@ export function mountLive(ctx) {
       const rgb = h.rgb.map((c) => Math.round((c / m) * 255 * Math.min(1, 0.25 + level)));
       const sw = level > 0.01 ? `background: rgb(${rgb.join(',')}); box-shadow: 0 0 ${Math.round(4 + level * 12)}px rgba(${rgb.join(',')},.7)` : 'background: #11141b';
       const from = (src.get(f.id) || []).map((x) => x.text);
-      return `<div class="lamp" role="button" tabindex="0" data-fid="${esc(f.id)}" title="${esc(f.name + (from.length ? ' – ' + from.join(', ') : ''))}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : t('aus')}</small>${from.length ? `<small class="src">${esc(from.join(' · '))}</small>` : ''}</div>`;
+      const fr = ctx.frames?.lampDeco(f) || { cls: '', style: '', title: '', html: '' };   /* Zustands-Rahmen: Regler, Probleme */
+      return `<div class="lamp${fr.cls}" role="button" tabindex="0" data-fid="${esc(f.id)}" style="${esc(fr.style)}" title="${esc(f.name + (fr.title ? ' – ' + fr.title : '') + (from.length ? ' – ' + from.join(', ') : ''))}"><span class="sw" style="${sw}"></span><b>${esc(f.name)}</b><small>U${f.universe}·${f.address} · ${level > 0.01 ? Math.round(level * 100) + ' %' : t('aus')}</small>${fr.html}${from.length ? `<small class="src">${esc(from.join(' · '))}</small>` : ''}</div>`;
     }).join('') || `<p class="muted">${t('Keine Lampen.')}</p>`;
   }
 
