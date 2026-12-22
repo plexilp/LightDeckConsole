@@ -368,6 +368,45 @@ to, co już istnieje (ta sama nazwa lub zawartość), jest wyszarzone.
   przyciski, numpad – z czasem, źródłem, kanałem, wartością i tym, co wyzwoliły (lub „nieprzypisany”). Przydatne, by sprawdzić, czy klawisz w ogóle dociera.
   **⏸ Wstrzymaj** zamraża listę, **🗑 Wyczyść** ją czyści. Serwer wysyła sygnały tylko wtedy, gdy dziennik jest otwarty.
 
+### Smart Home: Philips Hue
+
+Lampami Hue można sterować jak reflektorami – w scenach, pieśniach, sekwencjach, układach i w widoku sali. Przeznaczone do nastrojów i
+spokojnych przejść (salon, sala parafialna, foyer), nie do szybkich efektów ani stroboskopu: lampy Hue reagują z niewielkim opóźnieniem,
+a ich kolory wyglądają nieco inaczej niż w reflektorach DMX.
+
+**Jednorazowa konfiguracja** (Konfiguracja › **Smart Home**, parowanie tylko jako administrator):
+1. W **aplikacji Hue** w Ustawienia › **Obszary rozrywki** utwórz obszar z lampami, którymi ma sterować LightDeck.
+2. W LightDeck **🔍 Szukaj mostka w sieci** – albo wpisz adres IP (aplikacja Hue: Ustawienia › Mostki › ⓘ).
+3. Wciśnij **okrągły przycisk na górze mostka** i w ciągu 30 sekund dotknij **Paruj**. LightDeck zapamiętuje certyfikat mostka i potem
+   rozmawia tylko z tym konkretnym mostkiem.
+4. Wybierz **obszar rozrywki** (jeśli jest tylko jeden, wybiera się sam).
+5. **Dodaj jako lampy** (tryb „Kolor + biel”, „tylko biel” lub „tylko jasność”): dla każdej lampy Hue powstaje „Smart-Home-Lampe” z nazwą
+   z aplikacji Hue – we własnym uniwersum „Smart Home” z już ustawionym wyjściem.
+6. **✨ Mignij wszystkimi** pokazuje, czy wszystko dociera.
+
+**Kiedy lampy należą do LightDeck?** Tylko gdy w LightDeck świeci jedna z tych lamp. Wtedy działa strumień Hue i aplikacja Hue nie może
+sterować lampami. Gdy w LightDeck wszystko jest wyłączone, LightDeck zwalnia lampy po **10 sekundach** – aplikacja Hue, włączniki i
+automatyzacje znów działają.
+
+**⏹ Zwolnij Hue:** gdy strumień działa, u góry widać czerwony przycisk **⏹ Hue**. Dotknięcie od razu zwalnia lampy (od operatora).
+LightDeck przejmie je dopiero, gdy potem wszystko zostanie wyłączone i znów coś się włączy – albo przez **↻ Przejmij ponownie** na stronie
+Smart Home.
+
+**Zamknięcie strony:** strumień działa dalej na serwerze, nawet gdy przeglądarka jest zamknięta. Dlatego przeglądarka pyta przy zamykaniu
+(„Opuścić stronę?” – LightDeck nie może zmienić tego tekstu). Aby oddać lampy, najpierw dotknij **⏹ Hue**.
+
+**Bezpieczeństwo:** klucze mostka są zapisane tylko na urządzeniu LightDeck (plik `lightdeck-smarthome.json` w folderze `.qlcplus`, do
+odczytu tylko dla właściciela). Nie ma ich w projekcie, eksporcie ani kopii zapasowej i nigdy nie trafiają do przeglądarki. LightDeck
+rozmawia tylko z mostkami w sieci lokalnej.
+
+### WLED (taśmy LED) przez Art-Net lub sACN
+
+WLED (sterownik LED ESP32/ESP8266) rozumie DMX przez sieć bezpośrednio – wyjście Smart Home nie jest potrzebne:
+1. Konfiguracja › **DMX i wejścia**: wybierz dla uniwersum wyjście **Art-Net** lub **E1.31 (sACN)** (IP urządzenia WLED albo broadcast).
+2. W WLED w **Config › Sync Interfaces › Realtime** włącz „Receive UDP realtime”, typ **E1.31 (sACN)** lub **Art-Net**, wpisz **Universe**
+   i **DMX start address**, **DMX mode** np. „Multi RGB” (3 kanały na grupę LED) lub „Single RGB” (cała taśma jednym kolorem).
+3. W LightDeck dodaj pasujące urządzenia (np. „Generic RGB” na grupę LED) od tego adresu.
+
 ## Sala (od technika)
 
 Sala, meble i pozycje opraw dla obrazu sali.

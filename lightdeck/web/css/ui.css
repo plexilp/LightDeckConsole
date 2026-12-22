@@ -594,3 +594,32 @@ body.cue-editing #cueEdit { position: relative; }
 .sgbc .sgbccmp[hidden] { display: none; }
 .sgbc.cmpbefore { outline: 2px dashed var(--c-blind); outline-offset: 4px; border-radius: 8px; }
 @media (max-width: 640px) { .sfband b { display: none; } .sfband { font-size: 11px; padding: 1px 8px 2px; } }
+
+/* LightDeck Console – Smart Home (Philips Hue): Kopf-Knopf „⏹ Hue freigeben“ und Einrichten › Smart Home (smarthome.js) */
+.shchip { margin-left: 6px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; font-weight: 600;
+  color: #fff; background: color-mix(in srgb, var(--c-danger) 30%, #0b0d12); border: 1px solid var(--c-danger); border-radius: 999px; padding: 3px 10px;
+  min-height: 28px; cursor: pointer; }
+.shchip[hidden] { display: none; }
+.shchip:hover { background: color-mix(in srgb, var(--c-danger) 45%, #0b0d12); }
+.shchip.starting { border-color: #ffcf6a; background: color-mix(in srgb, #ffcf6a 22%, #0b0d12); }
+.shchip.attn { animation: shattn 0.9s ease-in-out 4; }
+@keyframes shattn { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-danger) 80%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
+@media (pointer: coarse) { .shchip { min-height: 36px; padding: 6px 12px; } }
+@media (max-width: 480px) { .shchip .shlong { display: none; } }
+.shpage { max-width: 860px; }
+.shpage .shtitle { margin: 0; }
+.shstate { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 8px 0; border-radius: 10px; border: 1px solid var(--line2);
+  background: rgba(255, 255, 255, .03); }
+.shstate .shdot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); }
+.shstate.on { border-color: var(--c-danger); } .shstate.on .shdot { background: var(--c-danger); animation: dotpulse 1.4s ease-in-out infinite; }
+.shstate.ok .shdot { background: var(--c-room); }
+.shstate.busy .shdot { background: var(--c-busy); animation: dotpulse 1.1s ease-in-out infinite; }
+.shstate.bad { border-color: #ff8a5a; } .shstate.bad .shdot { background: #ff8a5a; }
+.shbtns:empty { display: none; }
+.shpage .shstep { margin: 18px 0 6px; }
+.shfound { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.shfound li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.shaddr input { width: 15em; max-width: 100%; }
+.shpage .shhint.bad { color: #ffb08a; }
+.shpage select { max-width: 100%; }
+@media (max-width: 480px) { .shaddr label, .shpage .row label { display: flex; flex-direction: column; align-items: stretch; width: 100%; } }

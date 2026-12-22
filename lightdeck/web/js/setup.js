@@ -12,6 +12,7 @@ import { mountFunctions, EDITOR_OF } from './functions.js';
 import { mountDmxTest } from './dmxtest.js';
 import { mountInputs } from './inputs.js';
 import { mountEmergencySettings } from './emergency.js';
+import { mountSmartHome } from './smarthome.js';
 import { openSuggest } from './suggest.js';
 import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
@@ -71,6 +72,7 @@ export function mountSetup(ctx) {
   const dmx = mountDmxTest(ctx);
   const inputs = mountInputs(ctx);
   const emergency = mountEmergencySettings(ctx);   // Notfall-Looks (neben „Alles aus“)
+  const smart = mountSmartHome(ctx, ctx.smartChip);   // Smart Home (Philips Hue): smarthome.js
   const shows = mountShows(ctx);
   const scripts = mountScripts(ctx);
   const chasers = mountChasers(ctx, 'Chaser', $('#setupChaser'));
@@ -561,6 +563,8 @@ export function mountSetup(ctx) {
     if (name !== 'dmx') dmx.hide();
     if (name !== 'io') inputs.hide();
     if (name !== 'pal') pal.hide();
+    $('#setupSmart').hidden = name !== 'smart';
+    if (name !== 'smart') smart.hide();
     if (name === 'matrix') matrix.show();
     else if (name === 'pal') pal.show();
     else if (name === 'sched') sched.show();
@@ -577,6 +581,7 @@ export function mountSetup(ctx) {
     else if (name === 'present') service.showPresent();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
+    else if (name === 'smart') smart.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); emergency.show(); }
     else if (name !== 'home') load();   /* Startseite zeichnet orient.js (Ereignis ldc:place) */
     window.dispatchEvent(new Event('ldc:place'));

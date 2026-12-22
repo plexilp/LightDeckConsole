@@ -19,7 +19,7 @@
 </head>
 <body>
   <header>
-    <div class="brand"><button type="button" id="connBtn" class="connbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="connPanel" title="Verbindung: antippen für Details (Antwortzeit, Aussetzer, neu verbinden)" aria-label="Verbindung"><span class="dot" id="conn"></span><span id="connPing" class="connping" hidden></span></button><b>LightDeck</b><span id="connText" class="muted"></span><button type="button" id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – antippen zum Speichern"><span aria-hidden="true">●</span> <span class="ulong">ungespeichert –</span> <span id="unsavedAct">speichern</span></button><span id="saveState" class="savestate" role="status" hidden></span></div>
+    <div class="brand"><button type="button" id="connBtn" class="connbtn" aria-haspopup="dialog" aria-expanded="false" aria-controls="connPanel" title="Verbindung: antippen für Details (Antwortzeit, Aussetzer, neu verbinden)" aria-label="Verbindung"><span class="dot" id="conn"></span><span id="connPing" class="connping" hidden></span></button><b>LightDeck</b><span id="connText" class="muted"></span><button type="button" id="unsaved" class="unsaved" hidden title="Änderungen noch nicht gespeichert – antippen zum Speichern"><span aria-hidden="true">●</span> <span class="ulong">ungespeichert –</span> <span id="unsavedAct">speichern</span></button><span id="saveState" class="savestate" role="status" hidden></span><button type="button" id="shChip" class="shchip" hidden title="Hue-Lampen freigeben" aria-label="Hue freigeben"><span aria-hidden="true">⏹</span> Hue<span class="shlong"> freigeben</span></button></div>
     <nav class="areas" id="areas" aria-label="Bereiche">
       <button data-area="play" data-ac="play" class="on">Bedienen</button>
       <button data-area="cue" data-ac="cue">Ablauf</button>
@@ -199,6 +199,7 @@
             <button data-sub="types" data-ac="room">Gerätetypen</button>
             <button data-sub="groups" data-ac="room">Gruppen</button>
             <button data-sub="io" data-ac="sys">DMX &amp; Eingänge</button>
+            <button data-sub="smart" data-ac="sys">Smart Home</button>
             <button data-sub="dmx" data-ac="room">Mischpult</button></span>
           <span class="navgrp"><small>Licht</small>
             <button data-sub="scenes" data-ac="scene">Szenen</button>
@@ -247,6 +248,7 @@
         <div id="setupShow" class="sub" hidden></div>
         <div id="setupScript" class="sub" hidden></div>
         <div id="setupMedia" class="sub" hidden></div>
+        <div id="setupSmart" class="sub shpage" hidden></div>
         <div id="setupIo" class="sub" hidden>
           <div id="ioDmxUsb" class="dmxusb"></div>
           <h3 class="iostep">2. Ausgang je Universe</h3>

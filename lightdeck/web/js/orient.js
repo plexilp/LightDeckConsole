@@ -34,6 +34,7 @@ const DESC = () => ({
   types: t('Gerätetypen ansehen und eigene anlegen'),
   groups: t('Lampen zusammenfassen, z. B. „Altar“'),
   io: t('USB-DMX, Art-Net, Tasten und MIDI'),
+  smart: t('Philips-Hue-Lampen einbinden und freigeben'),
   dmx: t('Kanäle einzeln testen'),
   scenes: t('Stimmungen: Farben und Helligkeit'),
   matrix: t('Lauflichter und Farbwellen'),

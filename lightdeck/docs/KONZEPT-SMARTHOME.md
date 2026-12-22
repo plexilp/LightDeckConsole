@@ -1,6 +1,7 @@
 # Konzept: Smart-Home-Lampen als Ausgang (Philips Hue, später Zigbee/WLED)
 
-Stand 2026-12-22 – **nur Konzept, noch nichts freigegeben.** Gebaut wird erst, was der User ausdrücklich freigibt.
+Stand 2026-12-22 – **Stufe H1 (Philips Hue) freigegeben und gebaut** (Branch `feature/redesign`), Stand in Abschnitt 9.
+H2 (Zigbee) und H3 sind weiterhin nur Konzept.
 Testen kann der User mit **Philips Hue** (Bridge + Lampen); Zigbee2MQTT/Home Assistant und WLED hat er nicht.
 
 ## 1. Ziel
@@ -65,8 +66,95 @@ Szenen/Abläufe/Fader ──► QLC+ (Universe 3 „Smart Home“) ──► Aus
   Kann der User nicht selbst testen → nur mit Attrappe/Testserver.
 - **H3 – weitere WLAN-Lampen** (LIFX, Nanoleaf, Govee, Shelly) nur auf Nachfrage.
 
-## 8. Offene Fragen an den User
+## 8. Fragen an den User (beantwortet am 2026-12-22, siehe 9.2)
 1. H1 so bauen? (Hue Entertainment als Hauptweg, REST nur als Notlösung)
 2. Soll der Hue-Stream nur laufen, solange im Smart-Home-Universe etwas an ist (Lampen danach wieder für die Hue-App frei),
    oder immer, solange LightDeck läuft?
 3. H2 trotz fehlender Testmöglichkeit mit einplanen oder erst, wenn jemand danach fragt?
+
+## 9. Stand H1 (2026-12-22)
+
+### 9.1 Machbarkeit `QDtls` mit PSK
+Geprüft mit einem kleinen Qt-Programm (DTLS 1.2, `PSK-AES128-GCM-SHA256`) gegen `openssl s_server -dtls1_2 -nocert -psk …`;
+dauerhaft abgesichert durch `lightdeck/tests/smarthome.test.mjs` (Hue-Attrappe mit `openssl s_server` als DTLS-Empfänger), der in
+jedem CI-Lauf gegen das **installierte Paket** läuft.
+
+| Ziel | Qt / OpenSSL | Ergebnis |
+|---|---|---|
+| Lokal (~/ldcroot, Debian 12 bookworm) | Qt 6.4.2, OpenSSL 3.0 | Handshake + HueStream-Nachrichten kommen an ✔ |
+| Debian 12 bookworm (Pi OS Legacy, amd64/arm64) | Qt 6.4, `libqt6network6` hängt von `libssl3` ab, OpenSSL-Backend `tls/libqopensslbackend.so` im selben Paket | ✔ (CI) |
+| Debian 13 trixie (aktuelles Pi OS) | Qt 6.8, OpenSSL 3.5 | ✔ (CI) |
+| Docker-Image | bookworm-slim + dieselben Pakete | wie bookworm ✔ |
+| Windows (Qt 6.10 llvm-mingw von qt.io) | Standard-Backend Schannel kann **kein DTLS**; OpenSSL-Backend lädt OpenSSL 3 zur Laufzeit | ✔ erst, seit der Installer `libssl-3-x64.dll`/`libcrypto-3-x64.dll` (MSYS2) und den Ordner `tls/` mitbringt (CI-Test unter Windows) |
+
+Plan B (Brücken-Dienst im Server) war damit nicht nötig. Fehlt DTLS doch einmal (anderes Qt), meldet die Seite „Verschlüsselung fehlt“
+(`dtls: false` im Zustand) statt still nichts zu tun.
+
+### 9.2 Entscheidungen des Users (2026-12-22)
+- H1 jetzt bauen. H2 (Zigbee) kommt später nach demselben Muster → im Plugin gibt es die Schnittstelle `SmartHomeBackend`
+  (`plugins/smarthome/src/smarthomebackend.h`); H2 ist **nicht** gebaut.
+- Der Hue-Stream läuft **nur, solange LightDeck die Lampen wirklich benutzt** (im Smart-Home-Universe ist eine zugeordnete Lampe an).
+  Ist alles aus, endet der Stream nach einer **Nachlaufzeit von 10 s** – Hue-App und Automationen funktionieren dann wieder.
+- Immer sichtbarer Knopf **„⏹ Hue freigeben“**, solange der Stream läuft: im Kopf (alle Bereiche) und auf Einrichten › Smart Home.
+  Antippen beendet den Stream sofort und gibt die Lampen frei.
+- Seite schließen beendet den Stream **nicht** (der Server läuft weiter). Vor dem Schließen fragt der Browser nach (`beforeunload`).
+  Browser zeigen dabei nur ihren eigenen Text („Seite verlassen?“) und nur, wenn man die Seite vorher berührt hat; eigener Text ist
+  nicht möglich. Deshalb wird der Knopf zusätzlich hervorgehoben, wenn man zur Seite zurückkehrt (`visibilitychange`/`pageshow`),
+  ohne etwas zu blockieren. Im Kiosk und bei Neuladen durch LightDeck selbst (Update, Sprache, „Neu laden“) wird nicht gefragt.
+
+### 9.3 So funktioniert es
+- **Plugin** `plugins/smarthome/` (Ausgang „Smart Home“, Leitung „Philips Hue“): nimmt die Werte des Universe (MasterTimer-Thread),
+  rechnet im eigenen Takt (50 Hz, Hauptthread) je zugeordneter Lampe die Farbe aus (`smarthomecolor.cpp`, reine Funktionen mit
+  Unit-Tests: RGB → xy über die Wide-Gamut-Matrix, Farbtemperatur 0–255 = 2000–6500 K → xy auf der Planck-Kurve, Helligkeit × Dimmer).
+- **Übernehmen/Freigeben** (Plugin, für alle Systeme gleich): etwas an → `acquire()` (Hue: `PUT …/entertainment_configuration/<id>
+  {action:start}`, dann DTLS-Handshake). Alles aus → nach der Nachlaufzeit `release()` (DTLS schließen, `{action:stop}`).
+  Knopf ⏹ → sofort `release()` und Sperre: erst wenn danach alles aus war (oder „↻ Wieder übernehmen“), übernimmt LightDeck wieder –
+  sonst würde eine noch laufende Szene den Stream sofort neu starten. „✨ Alle kurz blinken“ übernimmt kurz (1,8 s) und gibt danach
+  mit derselben Nachlaufzeit frei.
+- **Stream** (HueStream v2, Farbraum xy + Helligkeit, 16 Bit je Wert, bis 20 Kanäle je Nachricht): Änderungen gehen im nächsten Takt
+  raus (höchstens 50/s), Unverändertes wird alle 200 ms wiederholt (UDP kann verloren gehen; die Bridge beendet den Stream nach ~10 s
+  ohne Daten). Bricht die Verbindung ab, versucht es LightDeck mit wachsender Pause erneut, solange Licht an ist.
+- **Zuordnung:** `project.extra "smarthome" = { lamps: [{ fixture, lamp, backend }] }` (ohne Schlüssel, darf ins Projekt). Der Server
+  rechnet daraus die Lage der Kanäle je Lampe (Dimmer/RGB/Farbtemperatur über Presets) und gibt sie dem Plugin
+  (`ldcCommand("patch")`, sofort und zusätzlich jede Sekunde, falls Geräte verschoben wurden).
+- **Schlüssel:** Benutzer-Schlüssel und Client-Key nur in `~/.qlcplus/lightdeck-smarthome.json` (Windows `%USERPROFILE%\QLC+\…`),
+  Rechte 600, gesetzt bevor etwas hineingeschrieben wird. Nicht im Projekt/Export/Sicherung, nicht in API- oder MCP-Antworten
+  (der Server filtert zusätzlich alle Felder mit Namen wie `user`, `clientkey`, `psk`).
+- **Zertifikat:** Die Bridge hat ein Zertifikat ihrer Hersteller-CA bzw. ein selbst signiertes, ausgestellt auf die Bridge-ID statt die
+  IP. Beim Koppeln wird es gemerkt (SHA-256), danach wird genau dieses verlangt – Fehler werden nur für diese eine Antwort übergangen,
+  nie global. Ein anderes Zertifikat unter derselben IP → Meldung „anderes Zertifikat“ (Test vorhanden).
+- **Nur lokal:** Adressen nur aus privaten Netzen (10/8, 172.16/12, 192.168/16, 169.254/16, Loopback, IPv6 fc00::/7, fe80::/10).
+- **API v2:** `smarthome.status` (Gast), `.release`/`.resume` (Bediener), `.blink`/`.discover`/`.areas` (Techniker),
+  `.pair`/`.forget`/`.area.set`/`.lamps.create` (Admin); Ereignis `smarthome.state` (Thema `engine`).
+- **Weboberfläche:** `lightdeck/web/js/smarthome.js` (Kopf-Knopf, Seite Einrichten › Smart Home), Texte in 6 Sprachen,
+  Anleitung `web/hilfe/ANLEITUNG.md` (Abschnitte „Smart Home: Philips Hue“ und „WLED“).
+- **Tests:** Unit-Tests `plugins/smarthome/test` (Farbe, HueStream, mDNS, Datei-Rechte), API-Test `lightdeck/tests/smarthome.test.mjs`
+  mit Hue-Attrappe `huemock.mjs` (CI: alle Debian-Läufe und Windows), Browser-Prüfung `lightdeck/dev/smarthome-check.mjs`
+  (Handy 390, Tablet hoch/quer, PC, Touch).
+
+### 9.4 Quellen (Hue Entertainment API, geprüft 2026-12-22)
+Die offizielle Dokumentation (developers.meethue.com, „Hue Entertainment API“) braucht ein Konto; geprüft wurde gegen öffentliche
+Beschreibungen und quelloffene Umsetzungen:
+- Philips Hue Developer – Hue Entertainment (Übersicht, Spiegel): https://unpkg.com/node-red-contrib-knx-ultimate@4.0.24/tutorial/HUEApiV2/developers.meethue.com/develop/hue-entertainment/index.html
+- hue-entertainment-pykit (Python): Kopf „HueStream“, Version 2.0, Farbraum `0x00` RGB / `0x01` xy+Helligkeit, 36 Byte Bereichs-ID,
+  je Kanal 1 Byte ID + 3 × 16 Bit Big Endian (Werte 0…1 × 65535), Keep-Alive < 10 s, Start/Stop über `action`:
+  https://github.com/hrdasdominik/hue-entertainment-pykit (`streaming_service.py`, `converter.py`)
+- Q42.HueApi (.NET, Entertainment v2): Aufbau der Nachricht, höchstens 20 Kanäle je Nachricht, `generateClientKey`:
+  https://github.com/michielpost/Q42.HueApi (`StreamingGroup.cs`, `EntertainmentApi.md`)
+- aiohue (Home Assistant): Felder von `entertainment_configuration` (`channels[].channel_id/members[].service.rid`, `status`,
+  `configuration_type`, Aktionen `start`/`stop`) und `entertainment` (`renderer_reference`):
+  https://github.com/home-assistant-libs/aiohue (`aiohue/v2/models/entertainment_configuration.py`, `entertainment.py`)
+- phea.js (Node): Benutzer-Schlüssel (Identität) + 32-stelliger Hex-PSK, DTLS-Port 2100, Bildrate (Lampen ≈ 12,5–25 Bilder/s):
+  https://github.com/EricRabil/phea.js
+- pion/dtls Issue #77: Hue Entertainment nutzt `TLS_PSK_WITH_AES_128_GCM_SHA256`: https://github.com/pion/dtls/issues/77
+- Hue-Sync (Node): Zertifikat der Bridge mit Bridge-ID als Common Name, Signify-CA: https://github.com/jdmg94/Hue-Sync
+- mDNS-Dienst `_hue._tcp.local`: SmartThings-Doku (https://developer.smartthings.com/docs/edge-device-drivers/mdns.html) und
+  deCONZ-Wiki „Bridge Discovery“.
+- Umrechnung RGB → xy: Gamma und Wide-Gamut-Matrix wie in „RGB to xy Color conversion“ der Hue-Dokumentation;
+  Planck-Kurve nach Kim et al. (2002).
+
+### 9.5 Offen
+- Test mit der echten Bridge des Users (Schritte in der Anleitung). Die Attrappe bildet nur die benutzten Endpunkte nach.
+- Rate echter Lampen (≈ 25 Bilder/s über die Bridge, Zigbee-seitig weniger) – im Betrieb beobachten.
+- Lampen, die in der Hue-App aus dem Bereich entfernt werden, bleiben als Geräte im Projekt (bekommen nur keine Daten mehr).
+- H2 (Zigbee2MQTT/Home Assistant) und H3 nur auf Ansage.

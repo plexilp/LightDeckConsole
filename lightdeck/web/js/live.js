@@ -46,6 +46,7 @@ import { mountWidgets, normLayouts, isWidget, KEYABLE, RESERVED_KEYS, FREE_COLS 
 import { folderOf, byFolder, sortedFor } from './listsort.js';
 import { fnOptions } from './fnselect.js';
 import { mountEmergency } from './emergency.js';
+import { mountSmartHomeChip } from './smarthome.js';
 import { mountConnState } from './connstate.js';
 import { mountOverflow, closeOverflow } from './overflow.js';
 import { emptyCard } from './pagekit.js';   /* ⓘ-Hinweise, leere Zustände (Redesign R5) */
@@ -1750,7 +1751,7 @@ ctxMenu.addEventListener('click', async (e) => {
   if (k === 'own') { $('#tEdit')?.click(); }
 });
 // Vollbild: wo der Browser es nicht kann (iPad/iPhone), erklären, wie LightDeck als App ohne Adressleiste läuft
-$('#tReload').onclick = () => location.reload();   // falls etwas hängt: Seite frisch laden (Kiosk bleibt im Vollbild-Fenster)
+$('#tReload').onclick = () => { window.ldcReloading = true; location.reload(); };   // falls etwas hängt: Seite frisch laden (Kiosk bleibt im Vollbild-Fenster)
 $('#tFull').onclick = async () => {
   const de = document.documentElement;
   if (document.fullscreenElement || document.webkitFullscreenElement) { (document.exitFullscreen || document.webkitExitFullscreen).call(document); return; }
@@ -1889,6 +1890,8 @@ ctx.health = health;
 let newsShown = false;
 // Versions-Feed und neue Fassung erkennen (lädt neu – außer gerade wird bearbeitet oder ein Fenster ist offen)
 const news = mountNews(ctx, { busy: () => busyReason() });
+// Smart Home (Philips Hue): Kopf-Knopf „⏹ Hue freigeben“ (vor Einrichten, das ihn auf der Seite Smart Home mitbenutzt)
+ctx.smartChip = mountSmartHomeChip(ctx);
 const setupArea = mountSetup(ctx);
 // Notfall-Looks: Knopf 🆘 neben „Alles aus“ (emergency.js)
 var sos = mountEmergency(ctx, { openSetup: () => { settings.open('projekt'); setTimeout(() => $('#ioEmergency')?.scrollIntoView({ block: 'center' }), 400); } });   /* Notfall-Looks: ⚙ Einstellungen › Projekt */
@@ -2057,7 +2060,7 @@ async function runMenu(m) {
     if (!l) { banner(t('Erst ein eigenes Layout wählen (oben in der Auswahl) – „Alle Funktionen“ hat keinen Kiosk-Link.'), 'bad'); return; }
     connect.open(l, { pi: (st.pultLayouts || []).includes(st.layoutId), setPi: setPiLayout });
   }
-  if (m === 'reload') { location.reload(); return; }
+  if (m === 'reload') { window.ldcReloading = true; location.reload(); return; }
   if (m === 'connect') connect.open();
   if (m === 'trouble') { showArea('live'); document.getElementById('tsSection')?.scrollIntoView({ block: 'start' }); }
   if (m === 'log') syslog.open();

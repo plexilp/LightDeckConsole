@@ -16,7 +16,7 @@
 /** Sprachen, die es gibt (Code → eigener Name der Sprache) */
 export const LANGS = { de: 'Deutsch', en: 'English', nl: 'Nederlands', fr: 'Français', es: 'Español', pl: 'Polski' };
 /** Sprachdateien je Sprache (web/lang/<code>/<datei>.json) – jede Datei ein Bereich, damit mehrere gleichzeitig wachsen können */
-export const FILES = ['core', 'bedienen', 'einrichten', 'einrichten2', 'server', 'sim', 'lieder', 'ki', 'shows', 'einstellungen', 'orientierung', 'lieder2', 'seiten', 'zustaende'];
+export const FILES = ['core', 'bedienen', 'einrichten', 'einrichten2', 'server', 'sim', 'lieder', 'ki', 'shows', 'einstellungen', 'orientierung', 'lieder2', 'seiten', 'zustaende', 'smarthome'];
 const LOCALES = { de: 'de-DE', en: 'en-GB', nl: 'nl-NL', fr: 'fr-FR', es: 'es-ES', pl: 'pl-PL' };
 
 function pickLang() {
@@ -57,6 +57,7 @@ export function setLang(code) {
   localStorage.setItem('ldc.lang', code);
   const u = new URL(location.href); u.searchParams.delete('lang'); u.hash = '';   /* ohne #einstellungen/…: sonst lädt die Seite nicht neu */
   history.replaceState(history.state, '', u.href);
+  window.ldcReloading = true;   /* LightDeck Console: keine Nachfrage „Seite verlassen?“ (smarthome.js) */
   location.reload();
 }
 

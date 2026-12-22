@@ -370,6 +370,45 @@ color». Solo se crea lo marcado; lo que ya existe (mismo nombre o contenido) ap
   pulsadores, teclado numérico) con hora, origen, canal, valor y lo que han activado (o «sin asignar»). Útil para comprobar si llega una tecla.
   **⏸ Pausar** congela la lista, **🗑 Vaciar** la vacía. El servidor solo envía las señales mientras el registro está abierto.
 
+### Smart Home: Philips Hue
+
+Las lámparas Hue se controlan como focos: en escenas, canciones, secuencias, layouts y en la vista de la sala. Pensado para ambientes
+y transiciones suaves (salón, sala parroquial, vestíbulo), no para persecuciones rápidas ni estroboscopio: las lámparas Hue reaccionan
+con un pequeño retraso y sus colores se ven algo distintos que en los focos DMX.
+
+**Configurar una vez** (Configurar › **Smart Home**, vincular solo como administrador):
+1. En la **app Hue**, crea en Ajustes › **Zonas de entretenimiento** una zona con las lámparas que debe controlar LightDeck.
+2. En LightDeck, **🔍 Buscar bridge en la red**, o escribe la dirección IP (app Hue: Ajustes › Bridges › ⓘ).
+3. Pulsa el **botón redondo de la parte superior del bridge** y toca **Vincular** en menos de 30 segundos. LightDeck guarda el certificado
+   del bridge y a partir de entonces solo habla con ese bridge.
+4. Elige la **zona de entretenimiento** (si solo hay una, se elige sola).
+5. **Crear como lámparas** (modo «Color + blanco», «solo blanco» o «solo brillo»): una «Smart-Home-Lampe» por lámpara Hue, con el nombre
+   de la app Hue, en su propio universo «Smart Home» con la salida ya configurada.
+6. **✨ Parpadear todas brevemente** muestra si todo llega.
+
+**¿Cuándo pertenecen las lámparas a LightDeck?** Solo mientras una de ellas esté **encendida** en LightDeck. Entonces el stream Hue está
+activo y la app Hue no puede controlarlas. Cuando todo está apagado, LightDeck las libera a los **10 segundos**: la app Hue, los
+interruptores y las automatizaciones vuelven a funcionar.
+
+**⏹ Liberar Hue:** mientras el stream está activo, arriba aparece un botón rojo **⏹ Hue**. Al tocarlo se liberan las lámparas al instante
+(desde operador). LightDeck solo las retoma cuando después todo estuvo apagado y se vuelve a encender algo, o con **↻ Volver a tomar**
+en la página Smart Home.
+
+**Cerrar la página:** el stream sigue en el servidor aunque se cierre el navegador. Por eso el navegador pregunta al cerrar
+(«¿Salir del sitio?»; LightDeck no puede cambiar ese texto). Para devolver las lámparas, toca antes **⏹ Hue**.
+
+**Seguridad:** las claves del bridge solo se guardan en el equipo LightDeck (archivo `lightdeck-smarthome.json` en la carpeta `.qlcplus`,
+legible solo por el propietario). No están en el proyecto, ni en la exportación, ni en la copia de seguridad, y nunca llegan al navegador.
+LightDeck solo habla con bridges de la red local.
+
+### WLED (tiras LED) por Art-Net o sACN
+
+WLED (controlador LED ESP32/ESP8266) entiende DMX por red directamente; no hace falta la salida Smart Home:
+1. Configurar › **DMX y entradas**: elige para un universo la salida **Art-Net** o **E1.31 (sACN)** (IP del equipo WLED o broadcast).
+2. En WLED, en **Config › Sync Interfaces › Realtime**, activa «Receive UDP realtime», tipo **E1.31 (sACN)** o **Art-Net**, indica
+   **Universe** y **DMX start address**, y **DMX mode**, p. ej. «Multi RGB» (3 canales por grupo de LED) o «Single RGB» (toda la tira de un color).
+3. En LightDeck añade equipos adecuados (p. ej. «Generic RGB» por grupo de LED) a partir de esa dirección.
+
 ## Sala (desde técnico)
 
 Sala, mobiliario y posiciones de los focos para la imagen de la sala.

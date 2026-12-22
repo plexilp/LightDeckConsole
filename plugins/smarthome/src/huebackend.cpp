@@ -409,6 +409,8 @@ void HueBackend::rest(const QByteArray &verb, const QString &path, const QJsonDo
         req.setRawHeader("hue-application-key", m_user.toUtf8());
     QNetworkReply *reply = m_net->sendCustomRequest(req, verb, body.isNull() ? QByteArray() : body.toJson(QJsonDocument::Compact));
     auto seen = std::make_shared<QByteArray>();   // Fingerabdruck des Zertifikats dieser Verbindung
+    // ein Gerät im Netz könnte endlos senden: Antworten über 4 MB abbrechen (Qt puffert sonst alles)
+    connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 got, qint64) { if (got > 4 * 1024 * 1024) reply->abort(); });
 
     // Zertifikat der Bridge: beim Koppeln merken (sie hat ein Zertifikat ihrer eigenen Hersteller-CA bzw. ein selbst signiertes,
     // ausgestellt auf die Bridge-ID statt der IP), danach genau dieses verlangen – Fehler werden nur für diese Antwort übergangen.

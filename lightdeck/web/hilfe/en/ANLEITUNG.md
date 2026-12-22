@@ -370,6 +370,48 @@ that already exists (same name or content) is greyed out.
   time, source, channel, value and what they triggered (or “not assigned”). Handy to check whether a key arrives at all.
   **⏸ Pause** freezes the list, **🗑 Clear** empties it. The server only sends the signals while the log is open.
 
+### Smart Home: Philips Hue
+
+Hue lamps can be controlled like stage lights – in scenes, songs, cue lists, layouts and the room view. Meant for moods and calm
+transitions (living room, parish hall, foyer), not for fast chases or strobe: Hue lamps react with a short delay and their colours
+look a little different from DMX fixtures.
+
+**Set up once** (Setup › **Smart Home**, pairing as admin only):
+1. In the **Hue app**, create an area under Settings › **Entertainment areas** with the lamps LightDeck should control.
+2. In LightDeck, **🔍 Search for bridge in the network** – or enter the IP address (Hue app: Settings › Bridges › ⓘ).
+3. Press the **round button on top of the bridge** and tap **Pair** within 30 seconds. LightDeck remembers the bridge certificate and
+   from then on only talks to exactly this bridge.
+4. Choose the **entertainment area** (happens automatically if there is only one).
+5. **Create as lamps** (mode “Colour + white”, “white only” or “brightness only”): one “Smart-Home-Lampe” per Hue lamp, named as in the
+   Hue app – in its own universe “Smart Home” whose output is already set correctly.
+6. **✨ Flash all briefly** shows whether everything arrives.
+
+**When do the lamps belong to LightDeck?** Only while one of these lamps is **on** in LightDeck. Then the Hue stream runs and the Hue
+app cannot control the lamps. When everything is off in LightDeck, it releases the lamps after **10 seconds** – the Hue app, switches
+and automations work again.
+
+**⏹ Release Hue:** while the stream runs, a red **⏹ Hue** button is shown in the header. Tapping it releases the lamps immediately
+(operator and above). LightDeck only takes them over again once everything was off and something is switched on again – or with
+**↻ Take over again** on the Smart Home page.
+
+**Closing the page:** the stream keeps running on the server even when the browser is closed. That is why the browser asks before
+closing (“Leave site?” – LightDeck cannot change that text). To give the lamps back, tap **⏹ Hue** first.
+
+**Security:** the bridge keys are stored only on the LightDeck device (file `lightdeck-smarthome.json` in the `.qlcplus` folder, readable
+by the owner only). They are not in the project, the export or the backup and never reach the browser. LightDeck only talks to bridges
+in the local network.
+
+**Messages:** “button not pressed” → press the button, pair again. “different certificate” → is it really your bridge? Otherwise unpair
+and pair again. “stream rejected” → is Hue Sync or another entertainment app running?
+
+### WLED (LED strips) via Art-Net or sACN
+
+WLED (ESP32/ESP8266 LED controller) understands DMX over the network directly – no smart home output needed:
+1. Setup › **DMX & inputs**: choose the output **Art-Net** or **E1.31 (sACN)** for a universe (IP of the WLED device or broadcast).
+2. In WLED under **Config › Sync Interfaces › Realtime** enable “Receive UDP realtime”, type **E1.31 (sACN)** or **Art-Net**, enter
+   **Universe** and **DMX start address**, **DMX mode** e.g. “Multi RGB” (3 channels per LED group) or “Single RGB” (whole strip one colour).
+3. In LightDeck add matching fixtures (e.g. “Generic RGB” per LED group) from that address.
+
 ## Room (technician and above)
 
 Room, furniture and fixture positions for the room view.
