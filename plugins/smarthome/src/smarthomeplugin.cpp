@@ -28,6 +28,7 @@ namespace
     const int kTickMs = 20;          // 50 Hz: Takt, in dem Farben gerechnet und an das System gegeben werden
     const int kBlinkMs = 1800;       // „alle kurz blinken“: dreimal an/aus
     const int kBlinkPhaseMs = 300;
+    const int kHoldClearMs = 1000;   // „alles aus“ erst nach 1 s ohne Licht (kurze Einbrüche beim Umschalten zählen nicht)
 }
 
 SmartHomePlugin::~SmartHomePlugin()
@@ -108,6 +109,10 @@ bool SmartHomePlugin::openOutput(quint32 output, quint32 universe)
     if (output >= quint32(m_lines.size()))
         return false;
     addToMap(universe, output, Output);
+    {
+        QMutexLocker locker(&m_dataMutex);
+        m_data.remove(universe);   // bis QLC+ schreibt: alles aus
+    }
     m_lines[int(output)].universes.insert(universe);
     updateTimer();
     emit ldcChanged();
@@ -121,6 +126,12 @@ void SmartHomePlugin::closeOutput(quint32 output, quint32 universe)
     removeFromMap(output, universe, Output);
     Line &l = m_lines[int(output)];
     l.universes.remove(universe);
+    {
+        QMutexLocker locker(&m_dataMutex);
+        m_data.remove(universe);
+    }
+    if (l.universes.isEmpty())
+        l.active = false;
     if (l.universes.isEmpty() && l.wanted)
     {
         l.wanted = false;
@@ -133,9 +144,10 @@ void SmartHomePlugin::closeOutput(quint32 output, quint32 universe)
 void SmartHomePlugin::writeUniverse(quint32 universe, quint32 output, const QByteArray &data, bool dataChanged)
 {
     Q_UNUSED(output)
+    Q_UNUSED(dataChanged)
+    // immer übernehmen (512 Byte): nach dem Neu-Öffnen eines Universe darf kein alter Stand stehen bleiben
     QMutexLocker locker(&m_dataMutex);
-    if (dataChanged || !m_data.contains(universe))
-        m_data.insert(universe, data);
+    m_data.insert(universe, data);
 }
 
 /*********************************************************************
@@ -192,7 +204,7 @@ void SmartHomePlugin::slotTick()
         }
         else
         {
-            if (l.hold)
+            if (l.hold && (l.lastActive < 0 || now - l.lastActive >= kHoldClearMs))
             {
                 l.hold = false;   // alles aus: beim nächsten Einschalten darf LightDeck die Lampen wieder übernehmen
                 changed = true;

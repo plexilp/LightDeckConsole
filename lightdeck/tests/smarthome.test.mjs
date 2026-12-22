@@ -71,8 +71,9 @@ const mock = await startHueMock(PORTS);
 const SECRETS = [mock.st.username, mock.st.clientkey, mock.st.clientkey.toLowerCase()];
 const noSecret = (text, where) => { for (const s of SECRETS) assert.ok(!String(text).includes(s), `Schlüssel in ${where}`); };
 let fixtures = [], uni = 0;
-const on = (fx, values) => api('engine.override.set', { key: 'shtest', values: values.map(([ch, v]) => ({ fixture: fx, channel: ch, value: v })) });
-const off = () => api('engine.override.clear', { key: 'shtest' });
+const OVR = 'shtest-' + Date.now();   /* eigener Schlüssel je Lauf */
+const on = (fx, values) => api('engine.override.set', { key: OVR, values: values.map(([ch, v]) => ({ fixture: fx, channel: ch, value: v })) });
+const off = () => api('engine.override.clear', { key: OVR });
 
 try {
   await step('Smart Home: Plugin da, DTLS mit PSK möglich (Qt mit OpenSSL), Ausgang in der Auswahl, Gast darf Zustand sehen', async () => {
@@ -160,7 +161,15 @@ try {
 
   await step('Smart Home: Licht an → Stream startet (start + DTLS), Farbe kommt als xy + Helligkeit an', async () => {
     await on(fixtures[0], [[0, 255], [1, 255]]);   // Stehlampe: voll rot
-    await waitFor(() => mock.st.starts === 1 && mock.st.frames > 3 && mock.st.last?.channels[0]?.bri > 0.99, 8000, 'Stream mit Rot');
+    try {
+      await waitFor(() => mock.st.starts === 1 && mock.st.frames > 3 && mock.st.last?.channels[0]?.bri > 0.99, 8000, 'Stream mit Rot');
+    } catch (e) {
+      const s = await api('smarthome.status'), h = hue(s);
+      console.log('    Zustand:', JSON.stringify({ state: h.state, error: h.error, open: h.open, universes: h.universes, patched: h.patched, active: h.active,
+        inUse: h.inUse, hold: h.hold, lamps: s.lamps, universe: s.universe, starts: mock.st.starts, frames: mock.st.frames, last: mock.st.last?.channels }));
+      console.log('    Werte:', JSON.stringify((await a.call('universe.values', { universe: s.universe })).result).slice(0, 300));
+      throw e;
+    }
     const l = mock.st.last;
     assert.strictEqual(l.version, 2);
     assert.strictEqual(l.colorSpace, 1, 'Farbraum xy + Helligkeit');
@@ -169,7 +178,7 @@ try {
       assert.ok(Math.abs(l.channels[0].x - 0.7006) < 0.002 && Math.abs(l.channels[0].y - 0.2993) < 0.002, JSON.stringify(l.channels[0]));
       assert.strictEqual(l.channels[1].bri, 0, 'andere Lampen aus');
     }
-    const st = await api('smarthome.status');
+    const st = await waitFor(async () => { const x = await api('smarthome.status'); return hue(x).state === 'streaming' && hue(x).active ? x : null; }, 3000, 'Zustand streaming');
     assert.deepStrictEqual([hue(st).state, hue(st).inUse, hue(st).active, st.inUse], ['streaming', true, true, true]);
     const ev = a.events.filter((e) => e.event === 'smarthome.state');
     assert.ok(ev.some((e) => hue(e.data).state === 'streaming'), 'Ereignis smarthome.state');
@@ -216,7 +225,7 @@ try {
     let st = await api('smarthome.status');
     assert.deepStrictEqual([hue(st).inUse, hue(st).hold, hue(st).state], [false, true, 'idle']);
     await off();
-    st = await waitFor(async () => { const s = await api('smarthome.status'); return hue(s).hold ? null : s; }, 2000, 'Sperre aufgehoben');
+    st = await waitFor(async () => { const s = await api('smarthome.status'); return hue(s).hold ? null : s; }, 4000, 'Sperre aufgehoben (nach 1 s alles aus)');
     await on(fixtures[2], [[0, 255], [3, 255]]);
     await waitFor(() => mock.st.starts === 3, 8000, 'wieder übernommen');
     // „wieder übernehmen“ ohne Ausschalten

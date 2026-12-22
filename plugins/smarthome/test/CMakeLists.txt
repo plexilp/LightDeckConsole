@@ -14,3 +14,10 @@ target_link_libraries(smarthome_test PRIVATE
     Qt${QT_MAJOR_VERSION}::Network
     Qt${QT_MAJOR_VERSION}::Test
 )
+
+# DTLS-Empfänger für die Hue-Attrappe (lightdeck/tests/huemock.mjs) unter Windows – dort gibt `openssl s_server` über Pipes nichts aus
+add_executable(huedtlsrecv huedtlsrecv.cpp)
+target_link_libraries(huedtlsrecv PRIVATE
+    Qt${QT_MAJOR_VERSION}::Core
+    Qt${QT_MAJOR_VERSION}::Network
+)
