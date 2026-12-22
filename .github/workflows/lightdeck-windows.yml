@@ -5,7 +5,8 @@ name: LightDeck – Windows
 
 on:
   push:
-    branches: [develop, master]
+    # feature/redesign: nur bauen und testen (veröffentlicht wird nur aus develop/master, siehe Job „release“)
+    branches: [develop, master, feature/redesign]
   workflow_dispatch:
 
 concurrency:
@@ -96,12 +97,17 @@ jobs:
           test -f "$APPDIR/Web/lightdeck/index.html"
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
           export LDC_ADMIN_PASSWORD=ci-test-admin-pw LDC_AUTOSAVE_TICK_MS=500 LDC_AUTOSAVE_QUIET_MS=1500 LDC_AUTOSAVE_MAX_MS=3500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300
+          # Ausgang „Smart Home“ (Hue-Attrappe in smarthome.test.mjs; DTLS-Empfänger = openssl aus Git für Windows)
+          export LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
+          export LDC_SMARTHOME_FILE="$(cygpath -m "$RUNNER_TEMP")/lightdeck-smarthome.json" LDC_EXPECT_SMARTHOME=1
+          openssl version
           "$APPDIR/qlcplus5.exe" --web --no3d > qlc.log 2>&1 &
           echo "gestartet, warte auf die Weboberfläche …"
           for i in $(seq 1 120); do curl -sf -m 5 http://127.0.0.1:9999/app/ > app.html && break; sleep 1; done
           grep -qi "<html" app.html || { echo "Weboberfläche /app/ antwortet nicht"; tail -80 qlc.log; exit 1; }
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9999/)" = 401
           cd lightdeck/tests && npm ci --no-audit --no-fund
+          if ! timeout 300 node smarthome.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           node web_import.test.mjs
           node colorcore.test.mjs

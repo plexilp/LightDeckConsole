@@ -54,7 +54,7 @@ fi
 say "1/4 Werkzeuge aus MSYS2"
 pacman -S --needed --noconfirm \
   git curl unzip \
-  mingw-w64-clang-x86_64-{clang,llvm-tools,tools,cmake,ninja,libsndfile,lame,flac,libusb,nsis}
+  mingw-w64-clang-x86_64-{clang,llvm-tools,tools,cmake,ninja,libsndfile,lame,flac,libusb,nsis,openssl}
 
 say "2/4 Qt $QT_VERSION (LLVM-MinGW)"
 if [ -z "${QTDIR:-}" ]; then
@@ -105,6 +105,12 @@ cp ./*.qm /c/qlcplus/
 cd /c/qlcplus
 windeployqt --no-compiler-runtime --qmldir "$SRC/qmlui/qml" qlcplus5.exe qlcplusengine.dll plugins/dmxusb.dll
 cp "$QTDIR/plugins/platforms/qoffscreen.dll" platforms/   # für den Start ohne Fenster
+# Ausgang „Smart Home“ (Philips Hue): DTLS mit PSK kann unter Windows nur das OpenSSL-Backend von Qt (Schannel nicht).
+# Qt lädt OpenSSL 3 zur Laufzeit (libssl-3-x64.dll, libcrypto-3-x64.dll) – aus MSYS2 dazulegen, Backend-Plugin sicherstellen.
+mkdir -p tls
+cp "$QTDIR"/plugins/tls/*.dll tls/
+cp /clang64/bin/libssl-3-x64.dll /clang64/bin/libcrypto-3-x64.dll .
+ls plugins/*smarthome*.dll >/dev/null 2>&1 || die "Plugin „Smart Home“ fehlt in C:\\qlcplus\\plugins"
 cp "$SRC"/lightdeck/packaging/windows/*.cmd .
 [ -f Web/lightdeck/index.html ] || die "Weboberfläche fehlt in C:\\qlcplus\\Web\\lightdeck"
 

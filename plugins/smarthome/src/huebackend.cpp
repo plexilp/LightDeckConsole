@@ -605,7 +605,8 @@ void HueBackend::refreshAreas()
                 }
                 m_areas = areas;
                 m_loadingAreas = false;
-                if (m_error == QLatin1String("areas") || m_error == QLatin1String("auth") || m_error == QLatin1String("unreachable"))
+                if (m_error == QLatin1String("areas") || m_error == QLatin1String("auth") || m_error == QLatin1String("unreachable")
+                    || m_error == QLatin1String("cert"))
                     m_error.clear();
                 // genau ein Bereich: gleich wählen
                 if (!stillThere && !m_areaId.isEmpty())

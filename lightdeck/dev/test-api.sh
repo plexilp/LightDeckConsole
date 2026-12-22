@@ -14,6 +14,11 @@ mkdir -p "$H/.qlcplus/modifierstemplates" && cp resources/modifierstemplates/*.q
 # Update-Test: build.json einer „alten“ Fassung, Ersatz-Server für GitHub/Portainer startet der Test auf Port 9988
 [ -f lightdeck/web/build.json ] || { printf '{"commit":"alt0000","date":"2026-01-01T00:00:00Z","channel":"entwicklungsstand"}\n' > lightdeck/web/build.json; RM_BUILD=1; }
 LDC_KEYPAD_DIR="$H-keypad"; . lightdeck/tests/fake-keypad.sh   # Ersatz-Numpad (FIFO)
+# Ausgang „Smart Home“ (sofern gebaut: build.sh smarthome) – nur dieses Plugin dazuladen; Hue-Attrappe startet smarthome.test.mjs
+SH_PLUGIN="${LDC_BUILD:-$HOME/ldcbuild}/plugins/smarthome/src/libsmarthome.so"
+if [ -f "$SH_PLUGIN" ]; then mkdir -p "$H-plugins" && ln -sf "$SH_PLUGIN" "$H-plugins/"; export LDC_PLUGIN_DIR="$H-plugins"; fi
+export LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
+export LDC_SMARTHOME_FILE="$H/.qlcplus/lightdeck-smarthome.json"
 LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook \
 LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin LDC_AUTOSAVE_TICK_MS=500 LDC_AUTOSAVE_QUIET_MS=1500 LDC_AUTOSAVE_MAX_MS=3500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300 sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
 for i in $(seq 1 60); do
@@ -21,7 +26,7 @@ for i in $(seq 1 60); do
   sleep 1
 done
 # MCP (KI-Assistent) zuerst: api_v2.test.mjs endet mit einer Sperre nach Fehlversuchen
-cd "$REPO/lightdeck/tests" && node colorcore.test.mjs && node seqgen.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_write.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_view.test.mjs && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
+cd "$REPO/lightdeck/tests" && node colorcore.test.mjs && node seqgen.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_write.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_view.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node smarthome.test.mjs && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
 rc=$?
 sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
 [ -n "$RM_BUILD" ] && rm -f "$REPO/lightdeck/web/build.json"

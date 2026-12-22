@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<!-- LightDeck Console (Apache-2.0): Gerätetyp für Smart-Home-Lampen (Philips Hue) im Ausgang „Smart Home“.
+     Der Ausgang rechnet Helligkeit, Rot/Grün/Blau und Farbtemperatur (0 = warm 2000 K, 255 = kalt 6500 K) in die Farbe der Lampe um.
+     „Als Lampen anlegen“ (Einrichten › Smart Home) legt ihn automatisch in der Benutzerbibliothek an. -->
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator>
+  <Name>LightDeck Console</Name>
+  <Version>1</Version>
+  <Author>LightDeck Console</Author>
+ </Creator>
+ <Manufacturer>LightDeck</Manufacturer>
+ <Model>Smart-Home-Lampe</Model>
+ <Type>Color Changer</Type>
+ <Channel Name="Helligkeit" Preset="IntensityMasterDimmer"/>
+ <Channel Name="Rot" Preset="IntensityRed"/>
+ <Channel Name="Grün" Preset="IntensityGreen"/>
+ <Channel Name="Blau" Preset="IntensityBlue"/>
+ <Channel Name="Farbtemperatur">
+  <Group Byte="0">Colour</Group>
+  <Capability Min="0" Max="255">Farbtemperatur warm (2000 K) bis kalt (6500 K)</Capability>
+ </Channel>
+ <Mode Name="Farbe + Weiß">
+  <Physical>
+   <Bulb Type="LED" Lumens="806" ColourTemperature="0"/>
+   <Dimensions Weight="0.1" Width="60" Height="110" Depth="60"/>
+   <Lens Name="Other" DegreesMin="180" DegreesMax="180"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Technical PowerConsumption="9" DmxConnector="Other"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot</Channel>
+  <Channel Number="2">Grün</Channel>
+  <Channel Number="3">Blau</Channel>
+  <Channel Number="4">Farbtemperatur</Channel>
+ </Mode>
+ <Mode Name="nur Weiß">
+  <Physical>
+   <Bulb Type="LED" Lumens="806" ColourTemperature="0"/>
+   <Dimensions Weight="0.1" Width="60" Height="110" Depth="60"/>
+   <Lens Name="Other" DegreesMin="180" DegreesMax="180"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Technical PowerConsumption="9" DmxConnector="Other"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Farbtemperatur</Channel>
+ </Mode>
+ <Mode Name="nur Helligkeit">
+  <Physical>
+   <Bulb Type="LED" Lumens="806" ColourTemperature="2700"/>
+   <Dimensions Weight="0.1" Width="60" Height="110" Depth="60"/>
+   <Lens Name="Other" DegreesMin="180" DegreesMax="180"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Technical PowerConsumption="9" DmxConnector="Other"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+ </Mode>
+</FixtureDefinition>

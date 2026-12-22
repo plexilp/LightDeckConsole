@@ -60,6 +60,7 @@ Section "LightDeck Console" SEC_MAIN
 	File /r imageformats
 	File /r multimedia
 	File /r platforms
+	File /r tls   ; Qt-TLS-Backends: OpenSSL (DTLS für Philips Hue), Schannel
 	File /r qml
 	File /r renderers
 	File /r sceneparsers
@@ -114,6 +115,7 @@ Section "Uninstall"
 	RMDir /r $INSTDIR\imageformats
 	RMDir /r $INSTDIR\multimedia
 	RMDir /r $INSTDIR\platforms
+	RMDir /r $INSTDIR\tls
 	RMDir /r $INSTDIR\qml
 	RMDir /r $INSTDIR\renderers
 	RMDir /r $INSTDIR\sceneparsers

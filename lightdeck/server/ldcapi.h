@@ -171,6 +171,7 @@ private slots:
     void slotDocFixtureRemoved(quint32 id);
     void slotDocGroupsChanged();
     void slotDocPalettesChanged();
+    void slotSmartHomeChanged();   ///< LightDeck Console: Plugin „Smart Home“ meldet einen neuen Zustand
 
 private:
     struct Client
@@ -456,6 +457,16 @@ private:
     bool startAsync(QHttpConnection *conn, const QJsonValue &id, const QString &method, const QJsonObject &params);
     QJsonValue dispatchPresent(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     void runSchedule(const QJsonObject &schedule);
+    // Smart Home (ldcapi_smarthome.cpp): Ausgang „Smart Home“ (Philips Hue) einrichten, Lampen anlegen und zuordnen
+    QJsonValue dispatchSmartHome(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QObject *smartHomePlugin();
+    void initSmartHome();
+    QVariantMap smartHomeCall(const QString &method, const QVariantMap &params);
+    QJsonObject smartHomeStatus(const QVariantMap &raw = QVariantMap());
+    void smartHomeSync(bool force);
+    QTimer m_smartHomeTimer;
+    QByteArray m_smartHomePatchSent, m_smartHomeStateSent;
+    bool m_smartHomeConnected = false, m_smartHomeQueued = false;
 };
 
 #endif // LDCAPI_H

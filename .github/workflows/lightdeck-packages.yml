@@ -33,7 +33,7 @@ jobs:
       - name: Werkzeuge
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs fakeroot curl cmake python3 python3-websocket nodejs npm gdb procps
+          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs fakeroot curl cmake python3 python3-websocket nodejs npm gdb procps openssl
 
       - uses: actions/checkout@v4
         with:
@@ -63,6 +63,9 @@ jobs:
           export LDC_AUTOSAVE_QUIET_MS=1500 LDC_AUTOSAVE_MAX_MS=3500   # „bei jeder Änderung“: Ruhezeit/Höchstabstand verkürzt (wie test-api.sh)
           export LDC_SCHEDULE_TICK_MS=500   # Zeitpläne alle 0,5 s prüfen
           export LDC_HEALTH_TICK_MS=300     # Betriebsstunden/Warnungen alle 0,3 s
+          # Ausgang „Smart Home“: Hue-Attrappe (smarthome.test.mjs) auf festen Ports, kurze Nachlaufzeit, Schlüsseldatei bekannt
+          export LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
+          export LDC_SMARTHOME_FILE=/tmp/qlc/.qlcplus/lightdeck-smarthome.json LDC_EXPECT_SMARTHOME=1
           # Update-Test: Ersatz für GitHub/Portainer startet der API-Test auf Port 9988
           export LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook LDC_UPDATE_TEST_PORT=9988
           LDC_KEYPAD_DIR=/tmp/keypad; . lightdeck/tests/fake-keypad.sh   # Ersatz-Numpad (FIFO) für den Numpad-Test
@@ -77,7 +80,7 @@ jobs:
           python3 lightdeck/tests/smoke_api_v1.py
           # Übersetzungen: jeder Text der Oberfläche (und jede Server-Meldung) braucht eine Übersetzung in jeder Sprache
           node lightdeck/tools/i18n-check.mjs --strict
-          if ! (cd lightdeck/tests && npm ci --no-audit --no-fund && timeout 300 node mcp.test.mjs && timeout 300 node mcp_write.test.mjs && timeout 300 node mcp_view.test.mjs && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs && node colorcore.test.mjs && node seqgen.test.mjs); then
+          if ! (cd lightdeck/tests && npm ci --no-audit --no-fund && timeout 300 node mcp.test.mjs && timeout 300 node mcp_write.test.mjs && timeout 300 node mcp_view.test.mjs && timeout 300 node smarthome.test.mjs && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs && node colorcore.test.mjs && node seqgen.test.mjs); then
             echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
             # hängt der Server? Stapel aller Threads ausgeben
             P=$(pgrep -f qlcplus5 | head -1)
