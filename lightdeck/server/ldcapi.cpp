@@ -141,6 +141,10 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(ioMap, SIGNAL(grandMasterValueChanged(uchar)), this, SLOT(slotGrandMasterChanged(uchar)));
     // kommt aus dem MasterTimer-Thread: in den Hauptthread übernehmen
     connect(ioMap, SIGNAL(universeWritten(quint32,QByteArray)), this, SLOT(slotUniverseWritten(quint32,QByteArray)), Qt::QueuedConnection);
+    // Universe entfernt/neu angelegt: zwischengespeicherte Werte verwerfen. Eingereiht wie universeWritten, damit noch
+    // ausstehende Werte des alten Universe vorher ankommen und danach nicht wieder als aktueller Stand gelten.
+    connect(ioMap, SIGNAL(universeAdded(quint32)), this, SLOT(slotUniverseListChanged(quint32)), Qt::QueuedConnection);
+    connect(ioMap, SIGNAL(universeRemoved(quint32)), this, SLOT(slotUniverseListChanged(quint32)), Qt::QueuedConnection);
 
     // beim Programmstart ist das Start-Projekt meist schon geladen, bevor die API entsteht
     QTimer::singleShot(0, this, &LdcApi::continueAutostartProject);
@@ -3644,6 +3648,22 @@ void LdcApi::slotUniverseWritten(quint32 index, const QByteArray &data)
 {
     // QLC+ meldet nur bei Änderung; gebündelt weitergeben
     m_universeLatest.insert(index, data);
+    m_universeDirty.insert(index);
+    if (!m_flushTimer.isActive())
+        m_flushTimer.start();
+}
+
+void LdcApi::slotUniverseListChanged(quint32 index)
+{
+    m_universeLatest.remove(index);
+    if (index >= m_doc->inputOutputMap()->universesCount())
+    {
+        m_universeDirty.remove(index);
+        for (auto it = m_clients.begin(); it != m_clients.end(); ++it)
+            it.value().sent.remove(index);
+        return;
+    }
+    // neues Universe: aktuellen Stand (meist alles 0) an die Clients, auch wenn QLC+ keine Änderung meldet
     m_universeDirty.insert(index);
     if (!m_flushTimer.isActive())
         m_flushTimer.start();

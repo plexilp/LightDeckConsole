@@ -27,6 +27,7 @@
 #include <QPointer>
 
 #include "dmxsource.h"
+#include "universe.h"
 #include "scenevalue.h"
 
 class Doc;
@@ -78,6 +79,12 @@ private:
     /** Fader zum Löschen vormerken (die Universes entfernen sie im eigenen Thread). Nötig, weil FadeChannel einen Zeiger
      *  auf die Kanaldefinition hält – bei Generic-Geräten gehört sie dem Gerät und wird mit ihm gelöscht. Mutex gehalten. */
     void dropFadersLocked();
+    /** Fader von Universes verwerfen, die es nicht mehr gibt (letztes Universe entfernt und neu angelegt);
+     *  bei geänderter Anzahl alle Werte neu schreiben. Mutex gehalten. */
+    void dropStaleFadersLocked(const QList<Universe *> &universes);
+    /** Fader dieser Art für ein Universe, bei Bedarf angefordert. Mutex gehalten. */
+    QSharedPointer<GenericFader> faderLocked(QHash<quint32, QSharedPointer<GenericFader>> &faders, Universe *universe,
+                                             Universe::FaderPriority priority);
     void writeOverridesLocked(const QList<Universe *> &universes);
     quint32 universeOf(quint32 fixture, quint32 channel) const;
     struct Entry { QList<SceneValue> channels; uchar value = 0; };
@@ -93,6 +100,8 @@ private:
     quint64 m_ovCounter = 0;
     QSet<QPair<quint32, quint32>> m_ovWritten;                ///< zuletzt übersteuerte Kanäle
     QHash<quint32, QSharedPointer<GenericFader>> m_ovFaders;  ///< je Universe, Vorrang Override
+    QHash<quint32, QPointer<Universe>> m_faderUniverses;      ///< Universe-Objekt, an dem die Fader hängen (wird beim Löschen null)
+    int m_universeCount = 0;                                  ///< Anzahl Universes beim letzten Durchlauf
     bool m_ovDirty = false;
     bool m_dirty = false;
 };

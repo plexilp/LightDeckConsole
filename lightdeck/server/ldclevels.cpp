@@ -144,6 +144,7 @@ void LdcLevels::dropFadersLocked()
             fader->requestDelete();
     m_ovFaders.clear();
     m_ovWritten.clear();
+    m_faderUniverses.clear();
     m_ovDirty = true;
     m_dirty = true;         // verbleibende Werte beim nächsten Durchlauf mit neuen Fadern schreiben
 }
@@ -192,6 +193,46 @@ quint32 LdcLevels::universeOf(quint32 fixture, quint32 channel) const
     return fx ? fx->universe() : Universe::invalid();
 }
 
+void LdcLevels::dropStaleFadersLocked(const QList<Universe *> &universes)
+{
+    // InputOutputMap löscht das Universe samt seiner Fader-Liste; unsere Fader würden ins Leere schreiben.
+    // Läuft im MasterTimer-Thread, solange die Universes gesperrt sind – gelöscht wird nur dazwischen.
+    for (auto it = m_faderUniverses.begin(); it != m_faderUniverses.end();)
+    {
+        const quint32 uni = it.key();
+        if (!it.value().isNull() && uni < quint32(universes.size()) && universes.at(int(uni)) == it.value().data())
+        {
+            ++it;
+            continue;
+        }
+        m_faders.remove(uni);
+        m_ovFaders.remove(uni);
+        m_dirty = true;     // Werte mit neuen Fadern auf das neue Universe schreiben
+        m_ovDirty = true;
+        it = m_faderUniverses.erase(it);
+    }
+    // Universe neu angelegt: Werte, die vorher kein Ziel hatten, jetzt schreiben
+    if (universes.size() != m_universeCount)
+    {
+        m_universeCount = universes.size();
+        m_dirty = true;
+        m_ovDirty = true;
+    }
+}
+
+QSharedPointer<GenericFader> LdcLevels::faderLocked(QHash<quint32, QSharedPointer<GenericFader>> &faders, Universe *universe,
+                                                    Universe::FaderPriority priority)
+{
+    QSharedPointer<GenericFader> fader = faders.value(universe->id());
+    if (fader.isNull())
+    {
+        fader = universe->requestFader(priority);
+        faders.insert(universe->id(), fader);
+        m_faderUniverses.insert(universe->id(), universe);
+    }
+    return fader;
+}
+
 void LdcLevels::writeOverridesLocked(const QList<Universe *> &universes)
 {
     if (!m_ovDirty)
@@ -206,15 +247,6 @@ void LdcLevels::writeOverridesLocked(const QList<Universe *> &universes)
         for (const SceneValue &scv : m_overrides.value(key))
             target.insert(QPair<quint32, quint32>(scv.fxi, scv.channel), scv.value);
     QSet<QPair<quint32, quint32>> written;
-    auto faderFor = [&](quint32 uni) {
-        QSharedPointer<GenericFader> fader = m_ovFaders.value(uni);
-        if (fader.isNull())
-        {
-            fader = universes[int(uni)]->requestFader(Universe::Override);
-            m_ovFaders.insert(uni, fader);
-        }
-        return fader;
-    };
     // nicht mehr übersteuerte Kanäle freigeben (dann gelten wieder Szenen und Fader)
     for (const auto &k : std::as_const(m_ovWritten))
     {
@@ -234,7 +266,7 @@ void LdcLevels::writeOverridesLocked(const QList<Universe *> &universes)
         const quint32 uni = universeOf(it.key().first, it.key().second);
         if (uni >= quint32(universes.size()))
             continue;
-        QSharedPointer<GenericFader> fader = faderFor(uni);
+        QSharedPointer<GenericFader> fader = faderLocked(m_ovFaders, universes[int(uni)], Universe::Override);
         FadeChannel *fc = fader->getChannelFader(m_doc, universes[int(uni)], it.key().first, it.key().second);
         if (fc->universe() == Universe::invalid())
         {
@@ -278,6 +310,7 @@ void LdcLevels::writeDMX(MasterTimer *timer, QList<Universe *> universes)
         ++it;
     }
 
+    dropStaleFadersLocked(universes);
     writeOverridesLocked(universes);
 
     if (!m_dirty)
@@ -303,12 +336,7 @@ void LdcLevels::writeDMX(MasterTimer *timer, QList<Universe *> universes)
         if (fx == nullptr || fx->universe() >= quint32(universes.size()))
             continue;
         const quint32 uni = fx->universe();
-        QSharedPointer<GenericFader> fader = m_faders.value(uni);
-        if (fader.isNull())
-        {
-            fader = universes[int(uni)]->requestFader(Universe::Auto);
-            m_faders.insert(uni, fader);
-        }
+        QSharedPointer<GenericFader> fader = faderLocked(m_faders, universes[int(uni)], Universe::Auto);
         FadeChannel *fc = fader->getChannelFader(m_doc, universes[int(uni)], it.key().first, it.key().second);
         if (fc->universe() == Universe::invalid())
         {
