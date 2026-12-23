@@ -6,7 +6,7 @@ import { readFileSync } from 'node:fs';
 import { analyzeExport, bakeShowFades, buildQlcExportFiles, fallbackFileName, parseDefs, showFadeItems, stripDefs } from '../web/js/qlcexport.js';
 import { makeZip, readZip } from '../web/js/zip.js';
 
-const thomann = readFileSync(new URL('../geraete/Thomann-BiColor-PAR-00131472.qxf', import.meta.url), 'utf8');   // Modell mit „/“
+const thomann = readFileSync(new URL('../geraete/Eurolite-LED-Theatre-COB-200-WW-CW.qxf', import.meta.url), 'utf8');   // Modell mit „/“
 const lamp = readFileSync(new URL('../geraete/LightDeck-Smart-Home-Lampe.qxf', import.meta.url), 'utf8');
 const def = (file, man, model, text) => ` <Definition File="${file}" Manufacturer="${man}" Model="${model}">${Buffer.from(text).toString('base64')}</Definition>\n`;
 const xml = `<?xml version="1.0" encoding="UTF-8"?>
