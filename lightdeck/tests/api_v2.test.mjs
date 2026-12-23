@@ -1773,6 +1773,13 @@ await step('Begleitdatei <Projekt>.lightdeck.json (K1): beim Speichern geschrieb
   assert.deepStrictEqual([c.format, c.version, typeof c.projectId, c.projectId.length > 10], ['lightdeck-companion', 1, 'string', true]);
   assert.deepStrictEqual(c.data.songs, [{ id: 's1', title: 'Großer Gott', parts: [] }]);
   assert.strictEqual(c.data.fnNotes['0'], 'Altar');
+  // project.extra.get gibt Felder mit Geheimnis-Namen nie heraus (auch nicht ohne Schlüssel, für Gäste)
+  const g0 = client(); await g0.open;
+  const allExtra = (await g0.call('project.extra.get')).result;
+  assert.ok(!/geheim-/.test(JSON.stringify(allExtra)) && allExtra.fnNotes['0'] === 'Altar' && !('projectMeta' in allExtra), JSON.stringify(allExtra));
+  assert.ok(!/geheim-/.test(JSON.stringify((await g0.call('project.extra.get', { key: 'fnNotes' })).result)));
+  assert.strictEqual((await g0.call('project.extra.get', { key: 'apiKey' })).error.code, 'invalid');
+  g0.ws.close();
   assert.ok(!('projectMeta' in c.data));
   assert.deepStrictEqual(c.showFades, [{ show: sh.id, function: 0, start: 0, fadeIn: 700, fadeOut: 300 }]);
   assert.match(fs.readFileSync(qxwPath, 'utf8'), new RegExp(c.projectId), 'Kennung auch im Projekt');
@@ -1787,6 +1794,8 @@ await step('Begleitdatei <Projekt>.lightdeck.json (K1): beim Speichern geschrieb
   fs.writeFileSync(qxwPath, original);
   let offer = await reopen();
   assert.ok(offer?.available, 'Angebot nach Speichern im Original: ' + JSON.stringify(offer));
+  assert.deepStrictEqual(Object.keys(offer).sort(), ['available', 'reason', 'saved'], 'project.state nur Kurzform');
+  offer = (await a.call('project.companion.get')).result;
   assert.strictEqual(offer.reason, 'missing');
   assert.deepStrictEqual(offer.summary.map((x) => x.key).sort(), ['fnNotes', 'songs']);
   assert.strictEqual(offer.showFades, 1);
@@ -1804,6 +1813,7 @@ await step('Begleitdatei <Projekt>.lightdeck.json (K1): beim Speichern geschrieb
   assert.ok(offer?.available);
   assert.strictEqual((await a.call('project.companion.dismiss')).result.available, false);
   assert.strictEqual((await a.call('project.info')).result.companion, null);
+  assert.strictEqual((await a.call('project.companion.restore', { saved: offer.saved })).error.code, 'notfound', 'nach „Nicht jetzt“ kein Wiederherstellen');
 
   // feindliche / fremde Begleitdateien: nie übernommen, nie Absturz
   const good = JSON.parse(text);
@@ -1830,13 +1840,51 @@ await step('Begleitdatei <Projekt>.lightdeck.json (K1): beim Speichern geschrieb
   fs.writeFileSync(qxwPath, original); fs.writeFileSync(cPath, JSON.stringify(evil));
   offer = await reopen();
   assert.ok(offer?.available, 'passende Datei wird angeboten');
+  offer = (await a.call('project.companion.get')).result;
   assert.ok(!offer.summary.some((x) => ['__proto__x', 'a/b', 'apiKey', 'password', 'groß'].includes(x.key)), JSON.stringify(offer.summary));
   const r2 = (await a.call('project.companion.restore', { saved: offer.saved })).result;
   assert.deepStrictEqual(r2.restored.sort(), ['layouts', 'songs'], 'nur sichere Schlüssel, zu große Werte nicht');
   assert.deepStrictEqual([r2.showFades, r2.smarthomeOutputs], [0, 0]);
   assert.deepStrictEqual((await a.call('project.extra.get', { key: 'layouts' })).result.value, { items: [{ name: 'bleibt' }] }, 'Geheimnis-Felder entfernt');
-  for (const k of ['apiKey', 'password', 'riesig']) assert.strictEqual((await a.call('project.extra.get', { key: k })).result.value, undefined, k);
+  assert.strictEqual((await a.call('project.extra.get', { key: 'riesig' })).result.value, undefined, 'riesig');
+  for (const k of ['apiKey', 'password']) assert.strictEqual((await a.call('project.extra.get', { key: k })).error.code, 'invalid', k);
+  assert.deepStrictEqual(Object.keys((await a.call('project.extra.get')).result).sort(), ['layouts', 'songs'], 'nichts Fremdes übernommen');
   assert.ok((await a.call('system.info')).result, 'Server läuft');
+  // 10 000 unbekannte Schlüssel: nur bekannte Bereiche, Zusammenfassung kurz, project.state klein
+  const many = { ...good, saved: new Date(Date.now() + 60000).toISOString(), data: { songs: [{ title: 'viel' }] } };
+  for (let i = 0; i < 10000; i++) many.data['k' + i] = i;
+  fs.writeFileSync(qxwPath, original); fs.writeFileSync(cPath, JSON.stringify(many));
+  offer = await reopen();
+  assert.ok(offer?.available && JSON.stringify(offer).length < 200, 'Kurzform: ' + JSON.stringify(offer));
+  const full = (await a.call('project.companion.get')).result;
+  assert.deepStrictEqual(full.summary.map((x) => x.key), ['songs'], 'nur bekannte Schlüssel');
+  // Techniker: Smart-Home-Ausgang wird nicht angehängt (Ausgänge nur Admin), Daten schon
+  const tech = { ...many, data: { songs: [{ title: 'tech' }] }, smarthomeOutputs: [2] };
+  fs.writeFileSync(qxwPath, original); fs.writeFileSync(cPath, JSON.stringify(tech));
+  offer = await reopen();
+  while ((await a.call('io.get')).result.universes.length < 2) await a.call('io.universe.add', {});
+  await a.call('auth.pin.set', { role: 'technician', pin: '6543' });
+  const tc = client(); await tc.open; await tc.call('auth.login', { pin: '6543' });
+  const tr = (await tc.call('project.companion.restore', { saved: offer.saved })).result;
+  assert.deepStrictEqual([tr.restored, tr.smarthomeOutputs, typeof tr.smarthomeOutputsSkipped], [['songs'], 0, 'string'], JSON.stringify(tr));
+  assert.ok(!(await a.call('io.get')).result.universes[1].outputs.some((o) => o.plugin === 'Smart Home'), 'kein Ausgang angehängt');
+  tc.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
+  // Symlink: wird weder gelesen noch beim Speichern überschrieben
+  const target = `${dir}/fremd-ziel.json`;
+  fs.writeFileSync(target, JSON.stringify({ ...good, saved: new Date(Date.now() + 60000).toISOString() }));
+  fs.writeFileSync(qxwPath, original); fs.rmSync(cPath, { force: true });
+  let linked = true;
+  try { fs.symlinkSync(target, cPath); } catch { linked = false; console.log('    (Symlink nicht möglich – übersprungen)'); }
+  if (linked) {
+    offer = await reopen();
+    assert.ok(!offer, 'Symlink nicht angeboten');
+    assert.match((await a.call('project.companion.get')).result.problem || '', /Symlink/);
+    const before = fs.readFileSync(target, 'utf8');
+    await a.call('project.save', { name: 'Begleit Test' });
+    assert.ok(fs.lstatSync(cPath).isSymbolicLink() && fs.readFileSync(target, 'utf8') === before, 'nicht über den Verweis geschrieben');
+    fs.rmSync(cPath, { force: true });
+  }
+  fs.rmSync(target, { force: true });
   // Projekt mit eigener Kennung: Begleitdatei eines anderen Projekts wird nicht angeboten
   await a.call('project.save', { name: 'Begleit Test' });
   const mine = JSON.parse(fs.readFileSync(cPath, 'utf8'));

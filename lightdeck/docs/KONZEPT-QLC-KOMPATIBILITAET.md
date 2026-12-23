@@ -339,3 +339,11 @@ schon heute als Karte je Universe gezeigt. In der Spalte „Ausgänge“ steht j
 Mit echter Hardware zu prüfen (im Container nicht möglich): USB-DMX-Adapter als zweiter Ausgang (Umstellen der Adapter-Art verbindet
 alle Ausgänge des Plugins wieder, sie landen dabei hinten in der Liste), Rückmeldung an ein echtes MIDI-Pult, Tonkarten
 (Abtastrate/Kanäle/Puffer, Pegel-Anzeige mit Mikrofon).
+
+**Nach der Sicherheitsprüfung (2026-12-23):** Die Begleitdatei übernimmt nur bekannte Bereiche (`LdcProjectData::knownKeys`, höchstens 64),
+die Zusammenfassung höchstens 50 Einträge, `project.state` trägt nur `{ available, saved, reason }` (Einzelheiten über
+`project.companion.get` ab Techniker); Wiederherstellen setzt alles mit einem einzigen Ereignis, geht nur, solange das Angebot gilt
+(nicht nach „Nicht jetzt“), und hängt den Ausgang „Smart Home“ nur für Admins an (sonst „übersprungen“). Eine gemeinsame Liste der
+Geheimnis-Namen (`LdcProjectData::isSecretKey`) gilt für Begleitdatei, Smart-Home-Zustand und `project.extra.get`; Begleitdateien als
+Symlink werden weder gelesen noch beschrieben; ohne Projekt-Kennung braucht die Zuordnung mindestens 3 gleiche Lampen/Funktionen.
+Der Export hängt an unter Windows reservierte Namen (CON, PRN, AUX, NUL, COM1–9, LPT1–9) ein „_“ an.

@@ -53,6 +53,7 @@
  * geschrieben oder übernommen.
  *
  *   project.companion.get      → { available, reason: "missing"|"older", saved, summary, hints } | { available: false, problem? }
+ *                                (project.state „companion“ trägt nur { available, saved, reason } – Einzelheiten ab Techniker hier)
  *   project.companion.restore  { saved } → übernimmt die Daten (saved muss zum Angebot passen)
  *   project.companion.dismiss  → Angebot für dieses Laden verwerfen
  */
@@ -60,36 +61,25 @@
 static const qint64 kMaxCompanionBytes = 4 * 1024 * 1024;
 static const char *kMetaKey = "projectMeta";
 
-/** Schlüssel, die nie in die Begleitdatei kommen und nie aus ihr übernommen werden */
-static bool secretKey(const QString &k)
+static const int kMaxCompanionKeys = 64;       // Datenbereiche, die angesehen werden (bekannte Schlüssel, siehe knownKeys)
+static const int kMaxCompanionEntries = 20000;  // Einträge in fixtures/functions/showFades
+
+/** nur bekannte Schlüssel ohne Geheimnis-Namen, höchstens kMaxCompanionKeys */
+static QJsonObject knownData(const QJsonObject &in)
 {
-    static const QRegularExpression rx("^(.*(password|passwd|secret|token|credential|cookie).*|.*(api|client|private|application|access|psk)[-_]?key|pins?)$",
-                                       QRegularExpression::CaseInsensitiveOption);
-    return rx.match(k).hasMatch();
+    QJsonObject out;
+    for (const QString &k : LdcProjectData::knownKeys())
+        if (out.size() < kMaxCompanionKeys && in.contains(k) && !LdcProjectData::isSecretKey(k))
+            out.insert(k, in.value(k));
+    return out;
 }
 
-/** Geheimnis-Schlüssel rekursiv entfernen */
-static QJsonValue scrub(const QJsonValue &v, int depth = 0)
+static QDateTime parseTime(const QString &s)
 {
-    if (depth > 64)
-        return QJsonValue();
-    if (v.isObject())
-    {
-        QJsonObject o;
-        const QJsonObject in = v.toObject();
-        for (auto it = in.constBegin(); it != in.constEnd(); ++it)
-            if (!secretKey(it.key()) && !it.key().startsWith("__"))
-                o.insert(it.key(), scrub(it.value(), depth + 1));
-        return o;
-    }
-    if (v.isArray())
-    {
-        QJsonArray a;
-        for (const QJsonValue &x : v.toArray())
-            a.append(scrub(x, depth + 1));
-        return a;
-    }
-    return v;
+    QDateTime t = QDateTime::fromString(s, Qt::ISODateWithMs);
+    if (!t.isValid())
+        t = QDateTime::fromString(s, Qt::ISODate);
+    return t;
 }
 
 QString LdcApi::companionPath(const QString &qxwPath)
@@ -147,8 +137,8 @@ QJsonObject LdcApi::companionData() const
             if (const OutputPatch *op = io->outputPatch(u, i))
                 if (op->pluginName() == QLatin1String("Smart Home"))
                     shOutputs.append(qint64(u) + 1);
-    QJsonObject data = scrub(pd->data()).toObject();
-    data.remove(kMetaKey);
+    // nur bekannte Bereiche, ohne Felder mit Geheimnis-Namen (LdcProjectData::isSecretKey)
+    const QJsonObject data = LdcProjectData::scrubSecrets(knownData(pd->data())).toObject();
     return QJsonObject{ { "format", "lightdeck-companion" }, { "version", 1 },
                         { "saved", meta.value("saved").toString(QDateTime::currentDateTimeUtc().toString(Qt::ISODateWithMs)) },
                         { "projectId", meta.value("id").toString() }, { "fixtures", fixtures }, { "functions", functions },
@@ -163,6 +153,8 @@ bool LdcApi::writeCompanion(const QString &qxwPath)
     // solange die Wiederherstellung noch angeboten wird, die Begleitdatei nicht überschreiben (sonst wären die Daten weg,
     // bevor der Mensch entschieden hat); nach „Nicht jetzt“ (dismiss) oder „Wiederherstellen“ wieder normal
     if (m_companionOffer.value("available").toBool())
+        return false;
+    if (QFileInfo(path).isSymLink())   // nie über einen Verweis woanders hin schreiben
         return false;
     QSaveFile f(path);
     if (!f.open(QIODevice::WriteOnly))
@@ -187,6 +179,8 @@ QJsonObject LdcApi::checkCompanion(const QString &qxwPath, QJsonObject *companio
     if (path.isEmpty())
         return none();
     const QFileInfo fi(path);
+    if (fi.isSymLink())
+        return none("Begleitdatei ist ein Verweis (Symlink) – wird nicht gelesen");
     if (!fi.exists() || !fi.isFile())
         return none();
     if (fi.size() > kMaxCompanionBytes)
@@ -202,8 +196,12 @@ QJsonObject LdcApi::checkCompanion(const QString &qxwPath, QJsonObject *companio
     if (!c.value("data").isObject())
         return none("Begleitdatei enthält keine LightDeck-Daten");
     const QString saved = c.value("saved").toString();
-    if (!QDateTime::fromString(saved, Qt::ISODateWithMs).isValid() && !QDateTime::fromString(saved, Qt::ISODate).isValid())
+    const QDateTime savedAt = parseTime(saved);
+    if (!savedAt.isValid())
         return none("Begleitdatei hat keinen gültigen Zeitpunkt");
+    if (c.value("functions").toArray().size() > kMaxCompanionEntries || c.value("fixtures").toArray().size() > kMaxCompanionEntries
+        || c.value("showFades").toArray().size() > kMaxCompanionEntries || c.value("smarthomeOutputs").toArray().size() > 64)
+        return none("Begleitdatei ist zu groß");
 
     // passt sie zum Projekt? Mit Kennung: gleich. Ohne (z. B. im originalen QLC+ gespeichert): Lampen und Funktionen vergleichen
     LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
@@ -230,8 +228,8 @@ QJsonObject LdcApi::checkCompanion(const QString &qxwPath, QJsonObject *companio
             if (fx && qint64(fx->universe()) == a.at(1).toInteger(-1) && qint64(fx->address()) == a.at(2).toInteger(-1))
                 fxMatch++;
         }
-        if (fnTotal + fxTotal == 0 || fnMatch * 10 < fnTotal * 8 || fxMatch * 10 < fxTotal * 8
-            || fnTotal + fxTotal > 100000)
+        // ohne Kennung nur bei deutlicher Übereinstimmung: 80 % und mindestens 3 gleiche Lampen/Funktionen
+        if (fnMatch + fxMatch < 3 || fnMatch * 10 < fnTotal * 8 || fxMatch * 10 < fxTotal * 8)
             return none("Begleitdatei passt nicht zu diesem Projekt");
     }
     QString reason;
@@ -239,7 +237,7 @@ QJsonObject LdcApi::checkCompanion(const QString &qxwPath, QJsonObject *companio
     current.remove(kMetaKey);
     if (current.isEmpty())
         reason = "missing";
-    else if (!meta.value("saved").toString().isEmpty() && meta.value("saved").toString() < saved)
+    else if (parseTime(meta.value("saved").toString()).isValid() && parseTime(meta.value("saved").toString()) < savedAt)
         reason = "older";
     // Show-Blenden, die im Projekt fehlen, und fehlender Smart-Home-Ausgang zählen auch
     int fades = 0, outputs = 0;
@@ -271,13 +269,11 @@ QJsonObject LdcApi::checkCompanion(const QString &qxwPath, QJsonObject *companio
         reason = "missing";
 
     // Zusammenfassung: Schlüssel mit Anzahl (Listen: Einträge, Objekte: Felder)
-    static const QRegularExpression keyRx("^[A-Za-z0-9_.-]{1,64}$");
+    // nur bekannte Bereiche (höchstens kMaxCompanionKeys), Liste auf 50 Einträge gekürzt
     QJsonArray summary;
-    const QJsonObject data = c.value("data").toObject();
-    for (auto it = data.constBegin(); it != data.constEnd(); ++it)
+    const QJsonObject data = knownData(c.value("data").toObject());
+    for (auto it = data.constBegin(); it != data.constEnd() && summary.size() < 50; ++it)
     {
-        if (!keyRx.match(it.key()).hasMatch() || it.key().startsWith("__") || secretKey(it.key()) || it.key() == kMetaKey)
-            continue;
         const QJsonValue &val = it.value();
         summary.append(QJsonObject{ { "key", it.key() },
                                     { "count", val.isArray() ? val.toArray().size() : val.isObject() ? val.toObject().size() : 1 },
@@ -309,7 +305,7 @@ void LdcApi::updateCompanionOffer()
         broadcast("project", "project.state", projectInfo());
 }
 
-QJsonValue LdcApi::dispatchCompanion(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+QJsonValue LdcApi::dispatchCompanion(const QString &method, const QJsonObject &params, bool admin, QString &errCode, QString &errMsg)
 {
     auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
     if (method == "project.companion.get")
@@ -323,7 +319,11 @@ QJsonValue LdcApi::dispatchCompanion(const QString &method, const QJsonObject &p
     if (method != "project.companion.restore")
         return fail("unknown", "Unbekannte Methode: " + method);
 
-    // nie ungefragt: nur das angebotene (gleicher Zeitpunkt) und erneut geprüft
+    // nie ungefragt: nur solange das Angebot gilt (nicht nach „Nicht jetzt“ oder „Version öffnen“), gleicher Zeitpunkt, erneut geprüft
+    if (!m_companionOffer.value("available").toBool())
+        return fail("notfound", "Keine Wiederherstellung angeboten (verworfen oder schon erledigt)");
+    if (params.value("saved").toString() != m_companionOffer.value("saved").toString())
+        return fail("conflict", "Die Begleitdatei hat sich inzwischen geändert – bitte neu laden");
     QJsonObject c;
     const QString path = currentProjectPath();
     const QJsonObject offer = path.isEmpty() ? QJsonObject() : checkCompanion(path, &c);
@@ -332,21 +332,21 @@ QJsonValue LdcApi::dispatchCompanion(const QString &method, const QJsonObject &p
     if (params.value("saved").toString() != offer.value("saved").toString())
         return fail("conflict", "Die Begleitdatei hat sich inzwischen geändert – bitte neu laden");
 
-    static const QRegularExpression keyRx("^[A-Za-z0-9_.-]{1,64}$");
+    // nur bekannte Bereiche, ohne Geheimnis-Felder, je Wert höchstens 2 MB – auf einmal gesetzt (ein Ereignis project.extra)
     LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
     QJsonArray restored;
-    const QJsonObject data = c.value("data").toObject();
+    QJsonObject apply;
+    const QJsonObject data = knownData(c.value("data").toObject());
     for (auto it = data.constBegin(); it != data.constEnd(); ++it)
     {
-        const QString k = it.key();
-        if (!keyRx.match(k).hasMatch() || k.startsWith("__") || secretKey(k) || k == kMetaKey)
-            continue;
-        const QJsonValue v = scrub(it.value());
+        const QJsonValue v = LdcProjectData::scrubSecrets(it.value());
         if (QJsonDocument(QJsonObject{ { "v", v } }).toJson(QJsonDocument::Compact).size() > 2 * 1024 * 1024)
             continue;
-        pd->setValue(k, v);
-        restored.append(k);
+        apply.insert(it.key(), v);
+        restored.append(it.key());
     }
+    if (!apply.isEmpty())
+        pd->setValues(apply);
     // Ein-/Ausblendzeiten der Show-Einträge (nur wo keine eigenen gesetzt sind, höchstens 1 Stunde)
     int fades = 0;
     for (const QJsonValue &v : c.value("showFades").toArray())
@@ -370,11 +370,16 @@ QJsonValue LdcApi::dispatchCompanion(const QString &method, const QJsonObject &p
                     fades++;
                 }
     }
-    // Ausgang „Smart Home“ wieder anhängen (falls das Plugin da ist und das Universe keinen hat)
+    // Ausgang „Smart Home“ wieder anhängen (falls das Plugin da ist und das Universe keinen hat) – Ausgänge ändern darf nur ein Admin
     InputOutputMap *io = m_doc->inputOutputMap();
-    int outputs = 0;
+    int outputs = 0, outputsSkipped = 0;
     for (const QJsonValue &v : c.value("smarthomeOutputs").toArray())
     {
+        if (!admin)
+        {
+            outputsSkipped++;
+            continue;
+        }
         const qint64 u = v.toInteger(0) - 1;
         if (u < 0 || u >= qint64(io->universesCount()) || !io->outputPluginNames().contains("Smart Home") || io->pluginOutputs("Smart Home").isEmpty())
             continue;
@@ -397,5 +402,8 @@ QJsonValue LdcApi::dispatchCompanion(const QString &method, const QJsonObject &p
     m_doc->setModified();
     m_companionOffer = QJsonObject{ { "available", false } };
     broadcast("project", "project.state", projectInfo());
-    return QJsonObject{ { "restored", restored }, { "showFades", fades }, { "smarthomeOutputs", outputs } };
+    QJsonObject out{ { "restored", restored }, { "showFades", fades }, { "smarthomeOutputs", outputs } };
+    if (outputsSkipped)
+        out.insert("smarthomeOutputsSkipped", QStringLiteral("übersprungen – Ausgänge ändern darf nur ein Admin (Einrichten › DMX & Eingänge)"));
+    return out;
 }

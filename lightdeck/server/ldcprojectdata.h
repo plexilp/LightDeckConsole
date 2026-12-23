@@ -22,6 +22,7 @@
 #include <QObject>
 #include <QJsonObject>
 #include <QJsonValue>
+#include <QStringList>
 
 class Doc;
 class QXmlStreamReader;
@@ -54,6 +55,15 @@ public:
     void setValue(const QString &key, const QJsonValue &value);
     /** Wert setzen, ohne das Projekt als geändert zu markieren (Kennung/Zeitpunkt direkt vor dem Speichern) */
     void setValueQuiet(const QString &key, const QJsonValue &value) { m_data.insert(key, value); }
+    /** mehrere Werte auf einmal setzen (Null löscht), ein einziges changed("") – z. B. Wiederherstellen aus der Begleitdatei */
+    void setValues(const QJsonObject &values);
+
+    /** Schlüssel, die LightDeck im Abschnitt kennt (Layouts, Lieder …) – nur diese übernimmt die Begleitdatei */
+    static const QStringList &knownKeys();
+    /** Name eines Feldes, das ein Geheimnis sein kann (Passwort, Schlüssel, Token, PIN …) – gemeinsame Liste für alle Antworten */
+    static bool isSecretKey(const QString &name);
+    /** Felder mit Geheimnis-Namen (und „__…“) rekursiv entfernen */
+    static QJsonValue scrubSecrets(const QJsonValue &v, int depth = 0);
 public slots:
     void clear();
 public:

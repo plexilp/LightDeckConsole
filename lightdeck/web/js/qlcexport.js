@@ -16,7 +16,9 @@ export function fallbackFileName(manufacturer, model) {
 }
 /** Vorschlag für einen Namen ohne verbotene Zeichen */
 export function safeName(s) {
-  return String(s).replace(/[\\/]/g, '-').replace(/[:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim();
+  const n = String(s).replace(/[\\/]/g, '-').replace(/[:*?"<>|\u0000-\u001f]/g, ' ').replace(/\s+/g, ' ').trim().replace(/[. ]+$/, '');
+  // unter Windows reservierte Namen (auch mit Endung, z. B. „CON.qxw“): „_“ anhängen
+  return /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\..*)?$/i.test(n) ? n.replace(/^([^.]*)/, '$1_') : n;
 }
 
 function b64ToText(b64) {

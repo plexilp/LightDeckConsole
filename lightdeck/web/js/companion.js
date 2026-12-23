@@ -24,20 +24,24 @@ export function companionMessage(c) {
 export function mountCompanion({ api, banner }) {
   let asked = '';   // Zeitpunkt der Begleitdatei, zu der schon gefragt wurde
   let busy = false;
-  async function offer(c) {
-    if (!c?.available || busy || asked === c.saved || !api.can('technician')) return;
-    busy = true; asked = c.saved;
+  async function offer(short) {
+    if (!short?.available || busy || asked === short.saved || !api.can('technician')) return;
+    busy = true; asked = short.saved;
     try {
+      // project.state trägt nur die Kurzform – Einzelheiten ab Techniker
+      const c = await api.call('project.companion.get');
+      if (!c?.available) { busy = false; return; }
       const ok = await uiConfirm(companionMessage(c), { title: t('LightDeck-Daten wiederherstellen?'), ok: t('Wiederherstellen'), cancel: t('Nicht jetzt') });
       if (ok) {
         const r = await api.call('project.companion.restore', { saved: c.saved });
-        banner(t('Wiederhergestellt: {n} Bereiche, {f} Show-Blenden, {o} Ausgänge.', { n: r.restored.length, f: r.showFades, o: r.smarthomeOutputs }));
-        setTimeout(() => banner(''), 5000);
+        banner(t('Wiederhergestellt: {n} Bereiche, {f} Show-Blenden, {o} Ausgänge.', { n: r.restored.length, f: r.showFades, o: r.smarthomeOutputs })
+          + (r.smarthomeOutputsSkipped ? ' ' + t('Ausgang „Smart Home“ übersprungen – Ausgänge ändern darf nur ein Admin.') : ''));
+        setTimeout(() => banner(''), 6000);
       } else await api.call('project.companion.dismiss');
     } catch (e) { banner(e.message, 'bad'); }
     busy = false;
   }
   api.on('project.state', (d) => { if (d?.companion) offer(d.companion); });
-  api.on('open', () => api.call('project.companion.get').then(offer).catch(() => {}));
+  api.on('open', () => api.call('project.info').then((i) => offer(i?.companion)).catch(() => {}));
   return { offer };
 }

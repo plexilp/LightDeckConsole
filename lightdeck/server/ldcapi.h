@@ -396,7 +396,7 @@ private:
     bool writeCompanion(const QString &qxwPath);
     QJsonObject checkCompanion(const QString &qxwPath, QJsonObject *companionOut);
     void updateCompanionOffer();
-    QJsonValue dispatchCompanion(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonValue dispatchCompanion(const QString &method, const QJsonObject &params, bool admin, QString &errCode, QString &errMsg);
     QJsonArray chgroupList() const;
     QJsonValue functionUsage(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< function.usage (ldcapi_usage.cpp)
     void addSceneToLayouts(quint32 id, const QJsonObject &addTo);   ///< neue Szene als Kachel in Layouts (ldcapi_layouts.cpp)
@@ -430,6 +430,7 @@ private:
     std::atomic<int> m_audioBands { 4 };   ///< wird im Aufnahme-Thread gelesen
     QVector<int> m_audioLevels;               ///< 0 = Lautstärke, dann Bänder (0–255)
     QElapsedTimer m_audioLevelsSent;
+    QTimer *m_audioPreviewTimer = nullptr;     ///< beendet die Pegel-Vorschau nach 60 s
     qint64 m_audioPreviewUntil = 0;            ///< Pegel-Vorschau beim Einrichten (audio.input.preview) bis zu dieser Zeit (ms seit Epoch)
     void applyAudioTriggers();
     void applyGrandMasterMode();

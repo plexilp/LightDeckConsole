@@ -89,6 +89,8 @@ const bake = buildQlcExportFiles({ name: 'Weihnachten 2026', xml, companion, bak
 assert.strictEqual(bake.copies, 2);
 assert.ok(!/<ShowFunction[^>]*FadeIn=/.test(bake.files[0].data));
 assert.deepStrictEqual(buildQlcExportFiles({ name: 'A/B:C', xml, bake: false }).files[0].name, 'A-B C.qxw', 'Projektname als Dateiname');
+assert.deepStrictEqual(['CON', 'nul', 'COM1', 'lpt9', 'Konsole', 'AUX.txt'].map((n) => buildQlcExportFiles({ name: n, xml, bake: false }).files[0].name),
+  ['CON_.qxw', 'nul_.qxw', 'COM1_.qxw', 'lpt9_.qxw', 'Konsole.qxw', 'AUX_.txt.qxw'], 'unter Windows reservierte Namen');
 
 // ZIP: lesbar, gleicher Inhalt (Umlaute)
 const blob = makeZip(warn.files);

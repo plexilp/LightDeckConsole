@@ -1145,7 +1145,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method.startsWith("matrix."))
         return dispatchMatrix(method, params, errCode, errMsg);
     if (method.startsWith("project.companion."))
-        return dispatchCompanion(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_companion.cpp
+        return dispatchCompanion(method, params, client.role >= Admin, errCode, errMsg);   // LightDeck Console: ldcapi_companion.cpp
     if (method == "io.output.add" || method == "io.output.remove" || method == "io.output.state.set" || method == "io.feedback.set")
         return dispatchOutputs(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_outputs.cpp
     if (method.startsWith("io.") || method == "input.simulate")
@@ -1444,11 +1444,17 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         static const QRegularExpression keyRx("^[A-Za-z0-9_.-]{1,64}$");
         if (method == "project.extra.get")
         {
+            // Felder mit Geheimnis-Namen nie herausgeben (gemeinsame Liste LdcProjectData::isSecretKey). Ohne Schlüssel bleibt es
+            // für alle Rollen lesbar: die Live-Ansicht (show.js) lädt damit Raum und Layouts, auch für Gäste
             if (key.isEmpty())
-                return pd->data();
-            if (!keyRx.match(key).hasMatch())
+            {
+                QJsonObject all = LdcProjectData::scrubSecrets(pd->data()).toObject();
+                all.remove(QStringLiteral("projectMeta"));
+                return all;
+            }
+            if (!keyRx.match(key).hasMatch() || LdcProjectData::isSecretKey(key))
                 return invalid("ungültiger \"key\"");
-            return QJsonObject{ { "key", key }, { "value", pd->value(key) }, { "rev", qint64(extraRev(key)) } };
+            return QJsonObject{ { "key", key }, { "value", LdcProjectData::scrubSecrets(pd->value(key)) }, { "rev", qint64(extraRev(key)) } };
         }
         if (!keyRx.match(key).hasMatch())
             return invalid("\"key\" fehlt oder ist ungültig (A–Z, 0–9, _ . -, max. 64)");
@@ -3587,7 +3593,10 @@ QJsonObject LdcApi::projectInfo() const
                         // Meldungen von QLC+ beim letzten Laden (z. B. „Fixture mode … not found“) – ohne HTML
                         { "loadErrors", QString(m_doc->errorLog()).remove(QRegularExpression("<[^>]+>")).trimmed() },
                         // Begleitdatei mit LightDeck-Daten, die im Projekt fehlen (ldcapi_companion.cpp) – sonst null
-                        { "companion", m_companionOffer.value("available").toBool() ? QJsonValue(m_companionOffer) : QJsonValue() } };
+                        // nur Kurzform (alle Rollen); Einzelheiten über project.companion.get ab Techniker
+                        { "companion", m_companionOffer.value("available").toBool()
+                              ? QJsonValue(QJsonObject{ { "available", true }, { "saved", m_companionOffer.value("saved") }, { "reason", m_companionOffer.value("reason") } })
+                              : QJsonValue() } };
 }
 
 QByteArray LdcApi::currentUniverse(quint32 index) const

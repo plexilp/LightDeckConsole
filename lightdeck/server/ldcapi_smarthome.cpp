@@ -57,13 +57,13 @@ namespace
     /** Felder, die nie in eine Antwort gehören (Schlüssel der Bridge) */
     QJsonValue scrub(const QJsonValue &v)
     {
-        static const QStringList secret = { "user", "username", "clientkey", "psk", "pin", "key", "token", "password" };
+        // gemeinsame Liste der Geheimnis-Namen (LdcProjectData::isSecretKey: user, username, *key, psk, pin*, token, password …)
         if (v.isObject())
         {
             QJsonObject o;
             const QJsonObject in = v.toObject();
             for (auto it = in.constBegin(); it != in.constEnd(); ++it)
-                if (!secret.contains(it.key().toLower()))
+                if (!LdcProjectData::isSecretKey(it.key()))
                     o.insert(it.key(), scrub(it.value()));
             return o;
         }

@@ -193,8 +193,17 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
         const bool on = params.value("on").toBool();
         m_audioPreviewUntil = on ? QDateTime::currentMSecsSinceEpoch() + 60000 : 0;
         applyAudioTriggers();
+        // ein einziger Zeitgeber (erneutes Einschalten startet ihn neu, statt je Aufruf einen weiteren anzulegen)
+        if (m_audioPreviewTimer == nullptr)
+        {
+            m_audioPreviewTimer = new QTimer(this);
+            m_audioPreviewTimer->setSingleShot(true);
+            connect(m_audioPreviewTimer, &QTimer::timeout, this, [this]() { m_audioPreviewUntil = 0; applyAudioTriggers(); });
+        }
         if (on)
-            QTimer::singleShot(60500, this, [this]() { if (m_audioPreviewUntil && m_audioPreviewUntil <= QDateTime::currentMSecsSinceEpoch()) { m_audioPreviewUntil = 0; applyAudioTriggers(); } });
+            m_audioPreviewTimer->start(60500);
+        else
+            m_audioPreviewTimer->stop();
         return QJsonObject{ { "preview", on }, { "capturing", !m_audioCapture.isNull() } };
     }
     if (method == "audio.devices" || method == "audio.device.set")
@@ -212,6 +221,19 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
             const int buf = params.value("outputBufferMs").toInt(-1);
             if (params.contains("outputBufferMs") && (buf < 10 || buf > 1000 || buf % 10))
                 return fail("invalid", "\"outputBufferMs\": 10–1000 in Schritten von 10");
+            // erst alles prüfen (auch die Geräte), dann speichern – sonst blieben Abtastrate/Kanäle bei einem Fehler halb gesetzt
+            for (const QString &k : { QStringLiteral("output"), QStringLiteral("input") })
+            {
+                if (!params.contains(k) || params.value(k).toString().isEmpty())
+                    continue;
+                const int cap = k == "output" ? AUDIO_CAP_OUTPUT : AUDIO_CAP_INPUT;
+                bool found = false;
+                for (const AudioDeviceInfo &d : devs)
+                    if (d.privateName == params.value(k).toString() && (d.capabilities & cap))
+                        found = true;
+                if (!found)
+                    return fail("notfound", "Gerät nicht gefunden");
+            }
             bool newCapture = false;
             auto store = [&](const char *key, int v, int def) {
                 if (v == settings.value(key, def).toInt())

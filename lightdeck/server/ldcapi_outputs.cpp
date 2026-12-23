@@ -139,7 +139,10 @@ QJsonValue LdcApi::dispatchOutputs(const QString &method, const QJsonObject &par
             return fail("failed", "Ausgang konnte nicht angelegt werden");
         // während eines Blackouts gilt er auch für den neuen Ausgang (sonst sendet nur dieser)
         if (OutputPatch *op = io->outputPatch(quint32(u), count))
+        {
+            QMutexLocker outLock(&uni->outputPatchMutex());
             op->setBlackout(io->blackout());
+        }
         io->saveDefaults();
         return done(QJsonObject{ { "index", count } });
     }
