@@ -121,9 +121,23 @@ Plan B (Brücken-Dienst im Server) war damit nicht nötig. Fehlt DTLS doch einma
   Rechte 600, gesetzt bevor etwas hineingeschrieben wird. Nicht im Projekt/Export/Sicherung, nicht in API- oder MCP-Antworten
   (der Server filtert zusätzlich alle Felder mit Namen wie `user`, `clientkey`, `psk`).
 - **Zertifikat:** Die Bridge hat ein Zertifikat ihrer Hersteller-CA bzw. ein selbst signiertes, ausgestellt auf die Bridge-ID statt die
-  IP. Beim Koppeln wird es gemerkt (SHA-256), danach wird genau dieses verlangt – Fehler werden nur für diese eine Antwort übergangen,
-  nie global. Ein anderes Zertifikat unter derselben IP → Meldung „anderes Zertifikat“ (Test vorhanden).
-- **Nur lokal:** Adressen nur aus privaten Netzen (10/8, 172.16/12, 192.168/16, 169.254/16, Loopback, IPv6 fc00::/7, fe80::/10).
+  IP. Beim Koppeln wird es gemerkt (SHA-256), danach wird genau dieses verlangt: Fehler werden nur für die eine Antwort übergangen,
+  deren Fingerabdruck stimmt, und **jede** Antwort wird in `finished()` noch einmal geprüft (auch über wiederverwendete Verbindungen,
+  bei denen Qt weder `sslErrors` noch `encrypted` meldet) – sonst werden die Daten verworfen. Ein anderes Zertifikat unter derselben IP
+  → Meldung „anderes Zertifikat“. Pinning über `QSslConfiguration::setCaCertificates({gemerktes Zertifikat})` geht hier nicht:
+  das Blatt-Zertifikat der Bridge ist von der Signify-CA ausgestellt, und Qt prüft keine Teilketten (`X509_V_FLAG_PARTIAL_CHAIN`).
+- **Koppeln** ändert nichts, bis es gelingt (Adresse, Bridge-ID, Schlüssel, Zertifikat, laufender Stream). Es läuft über einen
+  eigenen, kurzlebigen Netzzugang; bei neuer Bridge und beim Entkoppeln wird der Verbindungs-Cache geleert. Gesamt-Zeitgrenze 12 s je
+  Anfrage, Antworten höchstens 4 MB, höchstens 64 Bereiche mit je 20 Kanälen, Bereichs-ID nur als UUID.
+- **Entkoppeln** löscht nur die Kopie in LightDeck; auf der Bridge bleibt der Schlüssel gültig (Hinweis in Oberfläche und Anleitung:
+  Hue-App › Einstellungen › Apps).
+- **Nur Port 443, keine Loopback-Adresse;** Ausnahmen (Attrappe auf 127.0.0.1, andere Ports, Stream-Port, mDNS-Ziel) nur mit
+  `LDC_SMARTHOME_TEST=1` (Tests/CI).
+- **Gäste und Bediener** bekommen von `smarthome.status` und im Ereignis `smarthome.state` nur eine Kurzfassung (Zustand, in Benutzung,
+  Sperre) – ohne Adresse, ID, Suchergebnisse und Fehlertexte. Die Zuordnung aus dem Projekt wird geprüft (je Gerät einmal, höchstens 256).
+- **Windows:** `qmlui/main.cpp` setzt `OPENSSL_CONF`/`OPENSSL_MODULES` auf den Programmordner (leere `openssl.cnf` liegt bei), damit
+  OpenSSL keine Konfiguration oder Provider aus dem beim Bau festgelegten Ordner lädt.
+- **Nur lokal:** Adressen nur aus privaten Netzen (10/8, 172.16/12, 192.168/16, 169.254/16, IPv6 fc00::/7, fe80::/10).
 - **API v2:** `smarthome.status` (Gast), `.release`/`.resume` (Bediener), `.blink`/`.discover`/`.areas` (Techniker),
   `.pair`/`.forget`/`.area.set`/`.lamps.create` (Admin); Ereignis `smarthome.state` (Thema `engine`).
 - **Weboberfläche:** `lightdeck/web/js/smarthome.js` (Kopf-Knopf, Seite Einrichten › Smart Home), Texte in 6 Sprachen,
@@ -162,4 +176,4 @@ Beschreibungen und quelloffene Umsetzungen:
 - Beim Testen gefunden (nicht Teil von H1): Wird das letzte Universe entfernt und neu angelegt, während Übersteuerungen
   (`engine.override.*`, `lightdeck/server/ldclevels.cpp`) benutzt wurden, kommen neue Übersteuerungen in diesem Universe nicht mehr an
   (Fader hängen offenbar noch am alten Universe). Tritt nur bei wiederholten Testläufen gegen denselben Server auf; eigene Prüfung nötig.
-- Sicherheitsprüfung durch einen unabhängigen Prüf-Agenten vor dem Merge nach develop steht noch aus.
+- Sicherheitsprüfung (unabhängig) gemacht, Befunde behoben (2026-12-23).

@@ -191,7 +191,10 @@ void LdcApi::slotSmartHomeChanged()
     QTimer::singleShot(100, this, [this]()
     {
         m_smartHomeQueued = false;
-        const QJsonObject st = smartHomeStatus(QVariantMap(), false);   // geht an alle, auch Gäste
+        QJsonObject st = smartHomeStatus(QVariantMap(), false);   // geht an alle, auch Gäste
+        // Kurzfassung ändert sich nicht bei allem (Suchergebnisse, Bereiche …): Zähler, damit die Seite Smart Home nachlädt
+        static quint64 seq = 0;
+        st.insert("seq", qint64(++seq));
         const QByteArray js = QJsonDocument(st).toJson(QJsonDocument::Compact);
         if (js == m_smartHomeStateSent)
             return;
