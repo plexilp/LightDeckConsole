@@ -54,6 +54,7 @@ import { mountSettings, stageQuality } from './settings.js';
 import { mountSaveState } from './savestate.js';
 import { mountOrient } from './orient.js';
 import { uiSelect } from './uiselect.js';
+import { dialogs, uiAlert, uiConfirm, uiPrompt } from './uidialog.js';
 import { setJumpChip } from './jumpchip.js';
 import { drawerSlots } from './drawer.js';
 import { mountStatusFrames } from './statusframes.js';   /* Zustands-Rahmen: Übersteuerung, Blind, Blackout/Vorrang, Überblenden */
@@ -1011,22 +1012,22 @@ api.on('input.action', (d) => {
     el?.dispatchEvent(new PointerEvent('pointerdown', { bubbles: true, cancelable: true, button: 0 }));
   }
 });
-function newLayout(copyFrom = null) {
+async function newLayout(copyFrom = null) {
   if (!canSetup()) { askLogin(); renderLayoutBar(); return; }
-  const name = prompt(t('Name des neuen Layouts:'), copyFrom ? t('{name} (Kopie)', { name: copyFrom.name }) : t('Gottesdienst'));
+  const name = (await uiPrompt(t('Name des neuen Layouts:'), copyFrom ? t('{name} (Kopie)', { name: copyFrom.name }) : t('Gottesdienst')));
   if (!name) { renderLayoutBar(); return; }
   let l;
   if (copyFrom) { l = JSON.parse(JSON.stringify(copyFrom)); l.id = createLayout().id; l.name = name; }
-  else l = createLayout(name, confirm(t('Mit allen Szenen, Chasern und Effekten füllen?\n(Abbrechen = leer anfangen)')) ? st.show.functions : []);
+  else l = createLayout(name, (await uiConfirm(t('Das neue Layout gleich mit allen Szenen, Chasern und Effekten füllen?'), { ok: t('Füllen'), cancel: t('Leer anfangen') })) ? st.show.functions : []);
   if (!copyFrom) l.pages[0].name = t('Seite {n}', { n: 1 });   /* sim/layouts.js vergibt „Seite 1“ fest auf Deutsch */
   st.layouts.push(l); saveLayouts();
   chooseLayout(l.id);
   st.editing = true; buildPads();
 }
-$('#tEdit').onclick = () => {
+$('#tEdit').onclick = async () => {
   if (!canSetup()) { askLogin(); return; }
   if (!curLayout()) {
-    if (!confirm(t('„Alle Funktionen“ wird automatisch erzeugt und lässt sich nicht bearbeiten.\nEin eigenes Layout anlegen?'))) return;
+    if (!(await uiConfirm(t('„Alle Funktionen“ wird automatisch erzeugt und lässt sich nicht bearbeiten.\nEin eigenes Layout anlegen?'), { ok: t('Layout anlegen') }))) return;
     newLayout(); return;
   }
   st.editing = !st.editing;
@@ -1064,7 +1065,7 @@ for (const id of ['#pgSolo', '#pgFade', '#pgFree']) $(id).addEventListener('chan
   if (Object.keys(o).length) l.pageOpts[p.id] = o; else delete l.pageOpts[p.id];
   saveLayouts(); buildPads();
 });
-$('#editBar').addEventListener('click', (e) => {
+$('#editBar').addEventListener('click', async (e) => {
   const a = e.target.closest('button[data-e]')?.dataset.e;
   if (a === 'undo' || a === 'redo') { layoutHistory(a === 'undo' ? -1 : 1); return; }
   const l = curLayout(), pg = curPage();
@@ -1074,20 +1075,20 @@ $('#editBar').addEventListener('click', (e) => {
   if (a === 'addFn') { openAdd(); return; }
   if (a === 'addFader') { const it = faderItem({ fn: st.show.functions[0]?.id || '' }); pg.items.push(it); saveLayouts(); buildPads(); openItem(it); return; }
   if (a === 'addWidget') { widgets.add(); return; }
-  if (a === 'addLabel') { const txt = prompt(t('Text der Überschrift:'), t('Beginn')); if (txt) { pg.items.push(labelItem(txt)); saveLayouts(); buildPads(); } return; }
-  if (a === 'addPage') { const n = prompt(t('Name der neuen Seite:'), t('Seite {n}', { n: l.pages.length + 1 })); if (n) { const p = newPage(n); l.pages.push(p); st.pageId = p.id; saveLayouts(); buildPads(); } return; }
-  if (a === 'renamePage') { const n = prompt(t('Seite umbenennen:'), pg.name); if (n) { pg.name = n; saveLayouts(); buildPads(); } return; }
+  if (a === 'addLabel') { const txt = (await uiPrompt(t('Text der Überschrift:'), t('Beginn'))); if (txt) { pg.items.push(labelItem(txt)); saveLayouts(); buildPads(); } return; }
+  if (a === 'addPage') { const n = (await uiPrompt(t('Name der neuen Seite:'), t('Seite {n}', { n: l.pages.length + 1 }))); if (n) { const p = newPage(n); l.pages.push(p); st.pageId = p.id; saveLayouts(); buildPads(); } return; }
+  if (a === 'renamePage') { const n = (await uiPrompt(t('Seite umbenennen:'), pg.name)); if (n) { pg.name = n; saveLayouts(); buildPads(); } return; }
   if (a === 'delPage') {
-    if (l.pages.length < 2) { alert(t('Die letzte Seite kann nicht gelöscht werden.')); return; }
-    if (!confirm(tn(pg.items.length, 'Seite „{name}“ mit 1 Element löschen?', 'Seite „{name}“ mit {n} Elementen löschen?', { name: pg.name }))) return;
+    if (l.pages.length < 2) { (await uiAlert(t('Die letzte Seite kann nicht gelöscht werden.'))); return; }
+    if (!(await uiConfirm(tn(pg.items.length, 'Seite „{name}“ mit 1 Element löschen?', 'Seite „{name}“ mit {n} Elementen löschen?', { name: pg.name }), { danger: true, ok: t('Löschen') }))) return;
     l.pages = l.pages.filter((p) => p !== pg); st.pageId = l.pages[0].id; saveLayouts(); buildPads(); return;
   }
   if (a === 'newLayout') { newLayout(); return; }
   if (a === 'assist') { st.editing = false; buildPads(); assistants.open('layout'); return; }
   if (a === 'copyLayout') { newLayout(l); return; }
-  if (a === 'renameLayout') { const n = prompt(t('Layout umbenennen:'), l.name); if (n) { l.name = n; saveLayouts(); buildPads(); } return; }
+  if (a === 'renameLayout') { const n = (await uiPrompt(t('Layout umbenennen:'), l.name)); if (n) { l.name = n; saveLayouts(); buildPads(); } return; }
   if (a === 'delLayout') {
-    if (!confirm(t('Layout „{name}“ für alle Geräte löschen?', { name: l.name }))) return;
+    if (!(await uiConfirm(t('Layout „{name}“ für alle Geräte löschen?', { name: l.name }), { danger: true, ok: t('Löschen') }))) return;
     st.layouts = st.layouts.filter((x) => x !== l); saveLayouts(); st.editing = false; chooseLayout(AUTO_LAYOUT);
   }
 });
@@ -1189,12 +1190,12 @@ $('#dlgLabel').addEventListener('close', () => {
  *  oder nur eine Gruppe – und legt sie ins geöffnete Layout. */
 async function snapshotScene() {
   if (!canSetup()) { askLogin(); return; }
-  const name = prompt(t('Name der neuen Szene:'), t('Stimmung {time}', { time: new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }));
+  const name = (await uiPrompt(t('Name der neuen Szene:'), t('Stimmung {time}', { time: new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })));
   if (!name) return;
   let fixtures = [];
   const groups = (st.show.groups || []).filter((g) => g.fixtures.length);
-  if (groups.length && confirm(t('Nur die Lampen einer Gruppe übernehmen?\n(Abbrechen = alle leuchtenden Lampen)'))) {
-    const pick = prompt(t('Gruppe:') + '\n' + groups.map((g, i) => `${i + 1} = ${g.name}`).join('\n'), '1');
+  if (groups.length && (await uiConfirm(t('Nur die Lampen einer Gruppe übernehmen – oder alle leuchtenden Lampen?'), { ok: t('Nur eine Gruppe'), cancel: t('Alle Lampen') }))) {
+    const pick = (await uiPrompt(t('Gruppe:') + '\n' + groups.map((g, i) => `${i + 1} = ${g.name}`).join('\n'), '1'));
     const g = groups[+pick - 1];
     if (g) fixtures = st.show.fixtures.filter((f) => g.fixtures.includes(f.id)).map((f) => f.qlcId);
   }
@@ -1707,7 +1708,7 @@ ctxMenu.addEventListener('click', async (e) => {
   if (k === 'learn') { learnFor(it); return; }
   if (k === 'key') {
     const cur = l.keys?.[it.id] || '';
-    const v = prompt(t('Taste für dieses Element (ein Buchstabe oder Zeichen, leer = keine).\nBelegt von LightDeck: Leertaste, B, S, V, /, Ziffern.'), cur.toUpperCase());
+    const v = (await uiPrompt(t('Taste für dieses Element (ein Buchstabe oder Zeichen, leer = keine).\nBelegt von LightDeck: Leertaste, B, S, V, /, Ziffern.'), cur.toUpperCase()));
     if (v === null) return;
     const key = v.trim().toLowerCase();
     if (key && (key.length !== 1 || RESERVED_KEYS.includes(key))) { banner(t('Bitte ein einzelnes Zeichen, nicht Leertaste, B, S, V, / oder eine Ziffer.'), 'bad'); return; }
@@ -1747,7 +1748,7 @@ ctxMenu.addEventListener('click', async (e) => {
     pg.items.splice(pg.items.indexOf(it) + 1, 0, copy); saveLayouts(); buildPads(); return;
   }
   if (k === 'del') {
-    if (!confirm(t('Element aus dem Layout entfernen? (Die Szene selbst bleibt erhalten.)'))) return;
+    if (!(await uiConfirm(t('Element aus dem Layout entfernen? (Die Szene selbst bleibt erhalten.)'), { danger: true, ok: t('Entfernen') }))) return;
     pg.items = pg.items.filter((x) => x !== it); if (l.keys) delete l.keys[it.id]; saveLayouts(); buildPads(); return;
   }
   if (k === 'own') { $('#tEdit')?.click(); }
@@ -1999,7 +2000,7 @@ $('#dlgLogin').addEventListener('close', async () => {
   }
 });
 $('#tUser').onclick = async () => {
-  if (api.can('operator') && confirm(api.hello?.user ? t('Angemeldet als {role} ({user}).\nAbmelden?', { role: ROLE_NAMES[api.role], user: api.hello.user }) : t('Angemeldet als {role}.\nAbmelden?', { role: ROLE_NAMES[api.role] }))) { await api.logout(); return; }
+  if (api.can('operator') && (await uiConfirm(api.hello?.user ? t('Angemeldet als {role} ({user}).\nAbmelden?', { role: ROLE_NAMES[api.role], user: api.hello.user }) : t('Angemeldet als {role}.\nAbmelden?', { role: ROLE_NAMES[api.role] }), { ok: t('Abmelden') }))) { await api.logout(); return; }
   if (!api.can('operator')) askLogin();
 };
 function applyRole() {
@@ -2078,7 +2079,7 @@ async function runMenu(m) {
 // Beispielprojekte aus dem DMX Simulator (sim/demos.js) – laufen wie jede Show über die API in QLC+
 $('#dlgDemo').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-demo]'); if (!b) return;
-  if (!confirm(t('Das Beispiel ersetzt das laufende Projekt (Lampen, Szenen, Layouts). Nicht gespeicherte Änderungen gehen verloren. Fortfahren?'))) return;
+  if (!(await uiConfirm(t('Das Beispiel ersetzt das laufende Projekt (Lampen, Szenen, Layouts). Nicht gespeicherte Änderungen gehen verloren. Fortfahren?'), { danger: true, ok: t('Ersetzen') }))) return;
   $('#dlgDemo').close();
   try {
     const { ourChurchShow, demoChurch, demoStage } = await import('../sim/demos.js');
@@ -2097,7 +2098,7 @@ $('#importFile').addEventListener('change', async (e) => {
   if (!file) return;
   try {
     const json = JSON.parse(await file.text());
-    if (!confirm(t('Die Show ersetzt das laufende Projekt in LightDeck Console (Lampen, Szenen, Layouts).\nVorher speichern, falls es noch gebraucht wird. Fortfahren?'))) return;
+    if (!(await uiConfirm(t('Die Show ersetzt das laufende Projekt in LightDeck Console (Lampen, Szenen, Layouts).\nVorher speichern, falls es noch gebraucht wird. Fortfahren?'), { danger: true, ok: t('Ersetzen') }))) return;
     banner(t('Show wird importiert …'));
     const r = await importSimulatorShow(api, json);
     banner(t('Show importiert: {fixtures} Lampen, {functions} Funktionen, {layouts} Layouts.', { fixtures: r.fixtures, functions: r.functions, layouts: r.layouts }) + (r.warnings.length ? ' ' + t('Hinweise: {list}', { list: r.warnings.join(' · ') }) : ''));
@@ -2307,7 +2308,7 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, settings, orient, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, settings, orient, dialogs, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

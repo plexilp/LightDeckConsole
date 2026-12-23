@@ -4,6 +4,7 @@
 
 import { splitTitle } from './news.js';
 import { t, locale, tServer } from './i18n.js';
+import { uiConfirm } from './uidialog.js';
 
 const short = (c) => (c ? String(c).slice(0, 7) : '–');
 const when = (d) => { if (!d) return ''; const x = new Date(d); return isNaN(x) ? '' : x.toLocaleString(locale(), { dateStyle: 'medium', timeStyle: 'short' }); };
@@ -50,7 +51,7 @@ export function mountUpdate(ctx) {
   $('#dlgUpdate').addEventListener('click', async (e) => {
     if (e.target.id === 'upCheck') { check(true); return; }
     if (e.target.id !== 'upRun') return;
-    if (!confirm(t('Jetzt aktualisieren? LightDeck startet dabei neu, das Licht geht kurz aus.'))) return;
+    if (!(await uiConfirm(t('Jetzt aktualisieren? LightDeck startet dabei neu, das Licht geht kurz aus.'), { danger: true, ok: t('Aktualisieren') }))) return;
     try { state = await api.call('system.update.run'); render(); } catch (err) { banner(err.message, 'bad'); }
   });
   api.on('system.update', (d) => { state = d; render(); });

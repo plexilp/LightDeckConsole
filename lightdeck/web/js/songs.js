@@ -32,6 +32,7 @@ import { jumpChip } from './jumpchip.js';
 import { mountBaseCard } from './songbase.js';
 import { foldHtml } from './morefold.js';
 import { drawerOpen } from './drawer.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 /** Arten von Teilen (Schlüssel bleibt gleich, Anzeige übersetzt) mit Standardfarbe der Kachel */
 export const KINDS = {
@@ -682,8 +683,11 @@ export function mountSongs(ctx, openEditor) {
    */
   async function removePart(s, p) {
     const n = s.order.filter((pid) => pid === p.id).length;
-    if (!confirm(n ? tn(n, 'Teil „{name}“ entfernen? Er steht 1-mal in der Reihenfolge und wird dort auch entfernt.', 'Teil „{name}“ entfernen? Er steht {n}-mal in der Reihenfolge und wird dort auch entfernt.', { name: p.name })
-      : t('Teil „{name}“ entfernen?', { name: p.name }))) return;
+    if (!(await uiConfirm(n ? tn(n, 'Teil „{name}“ entfernen? Er steht 1-mal in der Reihenfolge und wird dort auch entfernt.', 'Teil „{name}“ entfernen? Er steht {n}-mal in der Reihenfolge und wird dort auch entfernt.', { name: p.name })
+      : t('Teil „{name}“ entfernen?', { name: p.name }), { danger: true, ok: t('Entfernen') }))) return;
+    /* während der Rückfrage kann die Liste neu geladen worden sein (anderes Gerät): mit dem aktuellen Stand weiter */
+    s = songs.find((x) => x.id === s.id); p = s?.parts.find((x) => x.id === p.id);
+    if (!s || !p) return;
     if (preview && preview.song === s.id && preview.part === p.id) await stopPreview();
     await flush();
     s.parts = s.parts.filter((x) => x !== p);
@@ -746,7 +750,7 @@ export function mountSongs(ctx, openEditor) {
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
     try {
-      if (b.matches('[data-new]')) { const title = prompt(t('Titel des Lieds:'), ''); if (title?.trim()) { await loaded; await newSong(title.trim()); } return; }
+      if (b.matches('[data-new]')) { const title = (await uiPrompt(t('Titel des Lieds:'), '')); if (title?.trim()) { await loaded; await newSong(title.trim()); } return; }
       /* Öffnen lädt noch (langsames WLAN): erst den frischen Stand abwarten – sonst änderte bzw. speicherte man den alten
          (z. B. inzwischen anderswo gelöschte Lieder kämen mit dem nächsten Speichern zurück) */
       if (showing) await loaded;
@@ -761,9 +765,9 @@ export function mountSongs(ctx, openEditor) {
       if (b.matches('[data-basecopy]')) { await copyBase(s); return; }
       if (b.matches('[data-copyundo]')) { await undoCopy(s); return; }
       if (b.matches('[data-basedrawer]')) { await openBaseDrawer(s); return; }
-      if (b.matches('[data-dup]')) { const title = prompt(t('Titel der Kopie:'), t('{name} (Kopie)', { name: s.title })); if (title?.trim()) await newSong(title.trim(), s); return; }
+      if (b.matches('[data-dup]')) { const title = (await uiPrompt(t('Titel der Kopie:'), t('{name} (Kopie)', { name: s.title }))); if (title?.trim()) await newSong(title.trim(), s); return; }
       if (b.matches('[data-export]')) { await flush(); await doExport([s]); return; }
-      if (b.matches('[data-del]')) { if (confirm(t('Lied „{name}“ mit seinen Teil-Szenen und dem Lied-Ablauf löschen? Die Basis-Szene bleibt.', { name: s.title }))) await deleteSong(s); return; }
+      if (b.matches('[data-del]')) { if ((await uiConfirm(t('Lied „{name}“ mit seinen Teil-Szenen und dem Lied-Ablauf löschen? Die Basis-Szene bleibt.', { name: s.title }), { danger: true, ok: t('Löschen') }))) { const now = songs.find((x) => x.id === s.id); if (now) await deleteSong(now); } return; }
       if (b.matches('[data-capture]')) {
         await loadFns();
         const sc = await api.call('scene.create', { name: uniqueName(t('{title} (Basis)', { title: s.title })), capture: {} });
@@ -838,7 +842,7 @@ export function mountSongs(ctx, openEditor) {
     try {
       if (el.matches('[data-like]')) {
         const like = songs.find((x) => x.id === el.value); el.value = ''; if (!like) return;
-        const title = prompt(t('Titel des neuen Lieds (Teile und Reihenfolge wie „{name}“):', { name: like.title }), '');
+        const title = (await uiPrompt(t('Titel des neuen Lieds (Teile und Reihenfolge wie „{name}“):', { name: like.title }), ''));
         if (title?.trim()) await newSong(title.trim(), like);
         return;
       }

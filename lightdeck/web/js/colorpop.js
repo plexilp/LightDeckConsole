@@ -6,6 +6,7 @@
 import { t } from './i18n.js';
 import { colorMix } from './colormix.js';
 import { splitColor, lightHex } from './core/colorcore.js';
+import { uiPrompt } from './uidialog.js';
 
 const RECENT_KEY = 'ldc.recentColors';
 const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
@@ -301,14 +302,16 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
     }
     if (b.dataset.tab) { tab = b.dataset.tab; localStorage.setItem(TAB_KEY, tab); render(); place(true); return; }
     if (b.hasAttribute('data-save') && target) {
-      const name = prompt(t('Name der Farbe (z. B. „Kirchenrot“):'), '');
+      const value = target.value;   /* vor der Rückfrage merken */
+      const name = (await uiPrompt(t('Name der Farbe (z. B. „Kirchenrot“):'), ''));
       if (!name) return;
-      try { await api.call('palette.create', { type: 'Color', name: name.trim().slice(0, 40), values: [target.value] }); await loadPals(); render(); banner(t('„{name}“ in die Palette aufgenommen.', { name })); setTimeout(() => banner(''), 2500); }
+      try { await api.call('palette.create', { type: 'Color', name: name.trim().slice(0, 40), values: [value] }); await loadPals(); render(); banner(t('„{name}“ in die Palette aufgenommen.', { name })); setTimeout(() => banner(''), 2500); }
       catch (err) { banner(err.message, 'bad'); }
     }
   });
-  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && e.target !== target) close(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden) { close(); e.stopPropagation(); } }, true);
+  /* eine eigene Rückfrage (uidialog.js) über der Farbauswahl zählt nicht als „daneben“ */
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && e.target !== target && !e.target.closest?.('dialog.uidlg')) close(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden && !document.querySelector('dialog.uidlg[open]')) { close(); e.stopPropagation(); } }, true);
   api.on?.('palette.list', () => { pals = null; });
   return { open, close, reload: () => { pals = null; } };
 }

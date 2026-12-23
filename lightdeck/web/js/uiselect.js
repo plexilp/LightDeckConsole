@@ -164,6 +164,10 @@ export function uiSelect(sel, opt = {}) {
   }
   function onKey(e) {
     const isOpen = !pop.hidden;
+    // Tasten, die das Feld bedient, gehen nicht weiter an die Kurztasten des Pults (Leertaste = alles aus, B = Blackout …) –
+    // wie beim <select>, das die Kurztasten ebenfalls auslässt
+    if ((e.key.length === 1 && !e.ctrlKey && !e.metaKey && !e.altKey) || ['ArrowDown', 'ArrowUp', 'Enter', 'Home', 'End', 'PageUp', 'PageDown', 'F4'].includes(e.key)
+      || (e.key === 'Escape' && isOpen)) e.stopPropagation();
     if (e.altKey && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) { e.preventDefault(); if (isOpen) close(); else open(); return; }
     if (!isOpen) {
       if (['ArrowDown', 'ArrowUp', 'Enter', ' ', 'F4'].includes(e.key)) { e.preventDefault(); open(); return; }

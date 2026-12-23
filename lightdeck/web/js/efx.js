@@ -6,6 +6,7 @@ import { t } from './i18n.js';
 import { fnOptions } from './fnselect.js';
 import { pageHead, edHead, moreMenu, mi, emptyCard, infoTip } from './pagekit.js';
 import { foldHtml } from './morefold.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 const FORMS = { Circle: t('Kreis'), Eight: t('Acht'), Line: t('Linie'), Line2: t('Linie (hin und her)'), Diamond: t('Raute'), Square: t('Quadrat'),
   SquareChoppy: t('Quadrat (Sprünge)'), SquareTrue: t('Quadrat (Ecken)'), Leaf: t('Blatt'), Lissajous: 'Lissajous' };
 const SPREAD = { parallel: t('alle gleich'), serial: t('nacheinander'), asymmetric: t('versetzt') };
@@ -74,7 +75,7 @@ export function mountEfx(ctx) {
     const el = e.target.closest?.('.ovfmenu button') || e.target;   /* ⋯-Eintrag: Klick auf Symbol/Text zählt für den Knopf */
     const li = el.closest('button[data-id]'); if (li) { open(Number(li.dataset.id)); return; }
     if (el.closest('[data-new]')) {
-      const name = prompt(t('Name der neuen Bewegung:'), t('Kreis')); if (!name) return;
+      const name = (await uiPrompt(t('Name der neuen Bewegung:'), t('Kreis'))); if (!name) return;
       const movers = fixtures.filter((f) => /moving|scan/i.test(f.type)).map((f) => f.id);
       try { current = await api.call('efx.create', { name, fixtures: movers, algorithm: 'Circle', width: 64, height: 64 }); await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
@@ -86,7 +87,7 @@ export function mountEfx(ctx) {
       return;
     }
     if (el.hasAttribute('data-del')) {
-      if (!confirm(t('Bewegung „{name}“ löschen? (Rückgängig über ☰)', { name: current.name }))) return;
+      if (!(await uiConfirm(t('Bewegung „{name}“ löschen? (Rückgängig über ☰)', { name: current.name }), { danger: true, ok: t('Löschen') }))) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }
     }
   });
@@ -142,7 +143,7 @@ export function mountCollections(ctx) {
     const el = e.target.closest?.('.ovfmenu button') || e.target;   /* ⋯-Eintrag: Klick auf Symbol/Text zählt für den Knopf */
     const li = el.closest('.sclist button[data-id]'); if (li) { open(Number(li.dataset.id)); return; }
     if (el.closest('[data-new]')) {
-      const name = prompt(t('Name der neuen Kollektion:'), t('Gottesdienst komplett')); if (!name) return;
+      const name = (await uiPrompt(t('Name der neuen Kollektion:'), t('Gottesdienst komplett'))); if (!name) return;
       try { current = await api.call('collection.create', { name, functions: [] }); await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
@@ -154,7 +155,7 @@ export function mountCollections(ctx) {
       return;
     }
     if (el.hasAttribute('data-del')) {
-      if (!confirm(t('Kollektion „{name}“ löschen?', { name: current.name }))) return;
+      if (!(await uiConfirm(t('Kollektion „{name}“ löschen?', { name: current.name }), { danger: true, ok: t('Löschen') }))) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }
     }
   });

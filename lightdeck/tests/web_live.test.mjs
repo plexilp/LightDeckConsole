@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert';
 import os from 'node:os';
 import fs from 'node:fs';
+import { bridgeDialogs } from './uidialog-bridge.mjs';
 const require = createRequire(import.meta.url);
 // puppeteer-core: aus lightdeck/tests/node_modules (npm ci), sonst aus ~/chromeroot
 let puppeteer;
@@ -66,6 +67,11 @@ const THROTTLE = Number(process.env.LDC_CPU_THROTTLE) || 0;
 if (THROTTLE > 1) {
   const newPage = browser.newPage.bind(browser);
   browser.newPage = async () => { const p = await newPage(); const c = await p.createCDPSession(); await c.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE }); return p; };
+}
+// eigene Rückfragen der Oberfläche (uidialog.js) kommen wie Browser-Dialoge als Ereignis 'dialog' an jeder Seite an (uidialog-bridge.mjs)
+{
+  const newPage0 = browser.newPage.bind(browser);
+  browser.newPage = async () => { const p = await newPage0(); await bridgeDialogs(p); return p; };
 }
 page = await browser.newPage();
 // Wartezeiten der Hauptseite: bei Ablauf sofort Bild und Zustand festhalten (siehe snapNow)
@@ -6780,6 +6786,75 @@ await step('Eigenes Auswahlfeld (uiselect.js): Layout-Auswahl mit Tastatur, Type
   }
 });
 
+await step('Eigene Rückfragen (uidialog.js): Esc = Abbrechen, Gefahr rot mit Verb und Fokus auf Abbrechen, Danebentippen nur bei Hinweisen, Eingabe mit Vorgabe, kein Doppel-Auslösen, Stapeln über Dialogen', async () => {
+  await page.evaluate(() => { window.ldc.dialogs.bridge = false; window.ldcDlgRes = []; });
+  const open = (code) => page.evaluate((c) => { const d = window.ldc.dialogs; const p = new Function('d', 'return ' + c)(d); p.then((r) => window.ldcDlgRes.push(r)); }, code);
+  const res = async (n) => { await page.waitForFunction((k) => window.ldcDlgRes.length >= k, { timeout: T(3000) }, n); return page.evaluate(() => window.ldcDlgRes.slice()); };
+  const top = () => page.evaluate(() => { const l = window.ldc.dialogs.open; const d = l[l.length - 1]; if (!d) return null;
+    return { kind: d.dataset.kind, focus: document.activeElement?.dataset?.uidlg || document.activeElement?.className, ok: d.querySelector('[data-uidlg="ok"]').textContent.trim(),
+      okDanger: d.querySelector('[data-uidlg="ok"]').classList.contains('danger'), role: d.getAttribute('role'), modal: d.matches(':modal'), val: d.querySelector('input')?.value,
+      sel: d.querySelector('input') ? [d.querySelector('input').selectionStart, d.querySelector('input').selectionEnd] : null }; });
+  try {
+    // gefährliche Rückfrage: roter Knopf mit Verb, Fokus auf Abbrechen, Esc = Abbrechen
+    await open(`d.confirm('Szene „X“ löschen?', { danger: true, ok: 'Löschen' })`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    let x = await top();
+    assert.deepStrictEqual([x.kind, x.focus, x.ok, x.okDanger, x.role, x.modal], ['confirm', 'cancel', 'Löschen', true, 'alertdialog', true], JSON.stringify(x));
+    await page.keyboard.press('Escape');
+    assert.deepStrictEqual(await res(1), [false], 'Esc = Abbrechen');
+    // Danebentippen schließt eine Rückfrage nicht
+    await open(`d.confirm('Wirklich?', { danger: true, ok: 'Überschreiben' })`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    await page.mouse.click(8, 790);
+    await sleep(300);
+    assert.ok(await top(), 'Rückfrage bleibt offen');
+    // Enter auf dem Fokus (Abbrechen) bestätigt nicht
+    await page.keyboard.press('Enter');
+    assert.deepStrictEqual(await res(2), [false, false], 'Enter auf Abbrechen');
+    // Doppelklick auf Bestätigen: nur einmal ausgelöst, Knöpfe gesperrt
+    await open(`d.confirm('Weiter?')`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    assert.strictEqual((await top()).focus, 'ok', 'harmlose Rückfrage: Fokus auf OK');
+    await page.evaluate(() => { const b = document.querySelector('dialog.uidlg[open] [data-uidlg="ok"]'); b.click(); b.click(); document.querySelector('[data-uidlg="cancel"]')?.click(); });
+    assert.deepStrictEqual(await res(3), [false, false, true]);
+    await sleep(200);
+    assert.deepStrictEqual((await res(3)).length, 3, 'nur ein Ergebnis');
+    // Hinweis: Danebentippen schließt
+    await open(`d.alert('Gespeichert.')`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    await page.mouse.click(8, 790);
+    assert.strictEqual((await res(4)).length, 4, "Hinweis durch Danebentippen geschlossen");
+    // Eingabe: Vorgabe steht markiert, Enter bestätigt, Esc bricht ab
+    await open(`d.prompt('Name:', 'Szene 7')`);
+    await page.waitForSelector('dialog.uidlg[open] input', { timeout: T(3000) });
+    x = await top();
+    assert.deepStrictEqual([x.val, x.sel], ['Szene 7', [0, 7]], JSON.stringify(x));
+    await page.keyboard.type('Abend');
+    await page.keyboard.press('Enter');
+    assert.strictEqual((await res(5))[4], 'Abend');
+    await open(`d.prompt('Name:', 'Szene 8')`);
+    await page.waitForSelector('dialog.uidlg[open] input', { timeout: T(3000) });
+    await page.keyboard.press('Escape');
+    assert.strictEqual((await res(6))[5], null);
+    // Stapeln: aus einem offenen Dialog (Suche) heraus liegt die Rückfrage oben und bekommt Esc; danach ist die Suche noch offen
+    await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.querySelector('#dlgPalette').open, { timeout: T(3000) });
+    await open(`d.confirm('Oben?', { danger: true, ok: 'Löschen' })`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    assert.ok(await page.evaluate(() => { const d = document.querySelector('dialog.uidlg[open]'); const r = d.getBoundingClientRect(); return d.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'Rückfrage liegt oben');
+    await page.keyboard.press('Escape');
+    assert.strictEqual((await res(7))[6], false);
+    assert.ok(await page.evaluate(() => document.querySelector('#dlgPalette').open), 'Suche noch offen');
+    await page.keyboard.press('Escape');
+    // Testzugang autoAnswer
+    await page.evaluate(() => { window.ldc.dialogs.autoAnswer = (i) => (i.type === 'prompt' ? 'auto ' + i.defaultValue : true); });
+    await open(`d.prompt('Name:', 'X')`);
+    assert.strictEqual((await res(8))[7], 'auto X');
+  } finally {
+    await page.evaluate(() => { window.ldc.dialogs.autoAnswer = null; window.ldc.dialogs.bridge = true; for (const d of window.ldc.dialogs.open) d.close(); });
+  }
+});
+
 // ---------------------------------------------------------------- Redesign R4: Lieder
 /** zwei Lampen mit Helligkeitskanal (Dimmer, sonst Rot) und ihre Adresse – für Szenen, deren Licht sich nicht überschneidet */
 const r4Env = () => page.evaluate(async () => {
@@ -7030,7 +7105,9 @@ await step('Schublade: „Im Raum auswählen“ im Szenen-Editor über dem Lied 
     if (shotName) await page.screenshot({ path: shotName });
     await clickNow('.drawer [data-drawerdone]');
     await page.waitForFunction(() => !document.querySelector('.drawer') && !document.querySelector('#setupSongs').hidden, { timeout: T(5000) });
-    assert.ok(await homeOk(), 'Raumbild und Leiste wieder an ihrem Platz, Auswahl aus');
+    if (!await homeOk()) await page.waitForFunction(() => true).then(() => sleep(1000));
+    assert.ok(await homeOk(), 'Raumbild und Leiste wieder an ihrem Platz, Auswahl aus: ' + await page.evaluate(() => JSON.stringify({ h: document.querySelector('#stageHome')?.parentElement?.className,
+      bar: document.querySelector('#lsBar')?.parentElement?.className, barHidden: document.querySelector('#lsBar')?.hidden, body: document.body.className, sel: window.ldc.stage.selectMode })));
     return p;
   };
   try {

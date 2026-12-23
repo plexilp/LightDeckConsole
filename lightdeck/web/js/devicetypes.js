@@ -11,6 +11,7 @@ import { defFilename } from './fixturedef.js';
 import { makeZip, readZip } from './zip.js';
 import { t, tn, tServer } from './i18n.js';
 import { moreMenu, mi as menuItem, infoTip } from './pagekit.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 /** Kanal-Funktionen für neue Kanäle: QLC+-Preset bzw. Gruppe */
 const NEW_ROLES = [
@@ -275,7 +276,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
   }
 
   async function open(x) {
-    if (dirty && !confirm(t('Ungespeicherte Änderungen am Gerätetyp verwerfen?'))) return;
+    if (dirty && !(await uiConfirm(t('Ungespeicherte Änderungen am Gerätetyp verwerfen?'), { danger: true, ok: t('Verwerfen') }))) return;
     cur = x; model = null; dirty = false;
     box.querySelectorAll('[data-pick]').forEach((b) => b.classList.toggle('on', items[Number(b.dataset.pick)] === x));
     const det = box.querySelector('[data-detail]');
@@ -418,7 +419,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
   // als eigenes Gerät kopieren / duplizieren: neues Modell in der Benutzerbibliothek
   async function copyAsOwn(modeIdx) {
     const base = model.model.replace(OWN_SUFFIX, '');
-    let name = prompt(t('Name des neuen Geräts (Modell):'), t('{name} (eigen)', { name: base })); if (!name?.trim()) return;
+    let name = (await uiPrompt(t('Name des neuen Geräts (Modell):'), t('{name} (eigen)', { name: base }))); if (!name?.trim()) return;
     name = name.trim();
     const hits = await api.call('library.search', { q: name, limit: 200 });
     if (hits.items.some((h) => h.manufacturer.toLowerCase() === model.manufacturer.toLowerCase() && h.model.toLowerCase() === name.toLowerCase()))
@@ -463,11 +464,11 @@ export function mountDeviceTypes(ctx, opts = {}) {
           { list: dry.missing.map((x) => t('{name} („{mode}“)', { name: x.name, mode: x.mode })).join(', ') }), 'bad');
       }
       const ch = dry.fixtures.filter((f) => f.channels !== f.toChannels);
-      if (dry.fixtures.length && !confirm(tn(dry.fixtures.length, '1 Lampe der Show benutzt diesen Gerätetyp und bekommt die neue Fassung.\n',
+      if (dry.fixtures.length && !(await uiConfirm(tn(dry.fixtures.length, '1 Lampe der Show benutzt diesen Gerätetyp und bekommt die neue Fassung.\n',
         '{n} Lampen der Show benutzen diesen Gerätetyp und bekommen die neue Fassung.\n')
         + t('Szenen und Abläufe werden nach Kanalname umgerechnet, laufende Szenen werden dafür angehalten.')
         + (ch.length ? '\n\n' + t('Achtung, andere Kanalzahl – die Lampen belegen dann andere DMX-Kanäle:') + `\n${ch.map((f) => `${f.name}: ${f.channels} → ${f.toChannels}`).join('\n')}` : '')
-        + '\n\n' + t('Speichern?'))) return;
+        + '\n\n' + t('Speichern?'), { ok: t('Speichern') }))) return;
       const r = await api.call('library.definition.update', p);
       if (r.errors?.length) say(t('Nicht umgestellt: {list}', { list: r.errors.map((e) => `${e.name}: ${tServer(e.error)}`).join('; ') }), 'bad');
       lastUndo.add(keyOf(cur));
@@ -652,7 +653,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
       if (btn.matches('[data-impdef]')) { imp.querySelector('[data-res]').hidden = true; imp.showModal(); return; }
       if (!model) return;
       if (btn.matches('[data-export]')) {
-        if (dirty && !confirm(t('Ungespeicherte Änderungen sind im Export nicht enthalten (es wird der gespeicherte Stand exportiert). Trotzdem exportieren?'))) return;
+        if (dirty && !(await uiConfirm(t('Ungespeicherte Änderungen sind im Export nicht enthalten (es wird der gespeicherte Stand exportiert). Trotzdem exportieren?'), { ok: t('Exportieren') }))) return;
         download(new Blob([model.savedXml], { type: 'application/xml' }), defFilename(model.manufacturer, model.model));
         return;
       }
@@ -661,20 +662,20 @@ export function mountDeviceTypes(ctx, opts = {}) {
       if (btn.matches('[data-save]')) return save();
       if (btn.matches('[data-revert]')) { dirty = false; return open(cur); }
       if (btn.matches('[data-undo]')) {
-        if (!confirm(t('Die letzte gespeicherte Änderung zurücknehmen? Lampen der Show ziehen wieder mit.'))) return;
+        if (!(await uiConfirm(t('Die letzte gespeicherte Änderung zurücknehmen? Lampen der Show ziehen wieder mit.'), { danger: true, ok: t('Zurücknehmen') }))) return;
         const modes = {};
         await api.call('library.definition.undo', { manufacturer: model.manufacturer, model: model.model, modes });
         lastUndo.delete(keyOf(cur)); dirty = false; banner(t('Zurückgenommen.')); setTimeout(() => banner(''), 2500);
         return open(cur);
       }
       if (btn.matches('[data-deldef]')) {
-        if (!confirm(t('Gerätetyp „{name}“ löschen?', { name: `${model.manufacturer} ${model.model}` }))) return;
+        if (!(await uiConfirm(t('Gerätetyp „{name}“ löschen?', { name: `${model.manufacturer} ${model.model}` }), { danger: true, ok: t('Löschen') }))) return;
         await api.call('library.definition.delete', { manufacturer: model.manufacturer, model: model.model });
         cur = null; model = null; dirty = false; render(); return search();
       }
       if (btn.dataset.capconv != null) {
         const el = chEls()[Number(btn.dataset.capconv)];
-        if (!confirm(t('Die feste Funktion von „{name}“ wird in eine Kanalgruppe mit eigenen Bereichen umgewandelt (wie im Fixture Editor von QLC+). Fortfahren?', { name: el.getAttribute('Name') }))) return;
+        if (!(await uiConfirm(t('Die feste Funktion von „{name}“ wird in eine Kanalgruppe mit eigenen Bereichen umgewandelt (wie im Fixture Editor von QLC+). Fortfahren?', { name: el.getAttribute('Name') }), { ok: t('Umwandeln') }))) return;
         convertPreset(model, el); openCaps.add(el.getAttribute('Name')); return changed();
       }
       if (btn.dataset.capadd != null) {
@@ -696,8 +697,8 @@ export function mountDeviceTypes(ctx, opts = {}) {
       if (btn.dataset.capsplit != null) {
         const ci = Number(btn.dataset.capsplit), el = chEls()[ci], caps = capsOf(model, el);
         const n = Math.max(1, Math.min(64, parseInt(box.querySelector(`[data-capn="${ci}"]`)?.value, 10) || 0));
-        if (caps.length > 1 && !confirm(tn(n, 'Die Bereiche von „{name}“ werden durch 1 Bereich ersetzt (Namen bleiben der Reihe nach erhalten). Fortfahren?',
-          'Die Bereiche von „{name}“ werden durch {n} gleich große ersetzt (Namen bleiben der Reihe nach erhalten). Fortfahren?', { name: el.getAttribute('Name') }))) return;
+        if (caps.length > 1 && !(await uiConfirm(tn(n, 'Die Bereiche von „{name}“ werden durch 1 Bereich ersetzt (Namen bleiben der Reihe nach erhalten). Fortfahren?',
+          'Die Bereiche von „{name}“ werden durch {n} gleich große ersetzt (Namen bleiben der Reihe nach erhalten). Fortfahren?', { name: el.getAttribute('Name') }), { danger: true, ok: t('Ersetzen') }))) return;
         const next = Array.from({ length: n }, (_, i) => {
           const old = caps[i] || {};
           return { el: old.el || null, min: Math.round(i * 256 / n), max: Math.round((i + 1) * 256 / n) - 1, name: old.name || t('Bereich {n}', { n: i + 1 }),
@@ -722,17 +723,17 @@ export function mountDeviceTypes(ctx, opts = {}) {
       }
       if (btn.dataset.mren != null) {
         const mo = model.modes[Number(btn.dataset.mren)];
-        const n = prompt(t('Neuer Name des Modus:'), mo.name); if (!n?.trim() || n.trim() === mo.name) return;
+        const n = (await uiPrompt(t('Neuer Name des Modus:'), mo.name)); if (!n?.trim() || n.trim() === mo.name) return;
         if (model.modes.some((m) => m !== mo && m.name.toLowerCase() === n.trim().toLowerCase())) return banner(t('Diesen Modus gibt es schon.'), 'bad');
         mo.name = n.trim(); return changed();
       }
       if (btn.dataset.mdel != null) {
         const mo = model.modes[Number(btn.dataset.mdel)];
-        if (!confirm(t('Modus „{name}“ löschen?', { name: mo.name }))) return;
+        if (!(await uiConfirm(t('Modus „{name}“ löschen?', { name: mo.name }), { danger: true, ok: t('Löschen') }))) return;
         model.modes.splice(Number(btn.dataset.mdel), 1); return changed();
       }
       if (btn.matches('[data-mnew]')) {
-        const n = prompt(t('Name des neuen Modus:'), uniqueModeName(t('{n} Kanal', { n: model.modes[0]?.rows.length || 1 }))); if (!n?.trim()) return;
+        const n = (await uiPrompt(t('Name des neuen Modus:'), uniqueModeName(t('{n} Kanal', { n: model.modes[0]?.rows.length || 1 })))); if (!n?.trim()) return;
         if (model.modes.some((m) => m.name.toLowerCase() === n.trim().toLowerCase())) return banner(t('Diesen Modus gibt es schon.'), 'bad');
         model.modes.push({ name: n.trim(), el: null, rows: [] }); return changed();
       }

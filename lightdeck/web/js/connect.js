@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: system.network. QR-Code: lib/qrcode.js (MIT).
 import qrcode from '../lib/qrcode.js';
 import { t } from './i18n.js';
+import { uiPrompt } from './uidialog.js';
 
 /** Adressen, unter denen andere Geräte im Netz die Oberfläche erreichen (beste zuerst) */
 export function candidateUrls(loc, net) {
@@ -41,7 +42,7 @@ export function mountConnect(ctx) {
   $('#cnAddr').addEventListener('change', draw);
   $('#cnCopy').onclick = async () => {
     try { await navigator.clipboard.writeText(current()); $('#cnCopy').textContent = t('✓ Kopiert'); }
-    catch (_) { prompt(t('Link zum Kopieren:'), current()); }
+    catch (_) { (await uiPrompt(t('Link zum Kopieren:'), current())); }
     setTimeout(() => { $('#cnCopy').textContent = t('Link kopieren'); }, 2000);
   };
 

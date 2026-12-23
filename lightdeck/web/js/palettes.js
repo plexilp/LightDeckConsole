@@ -4,6 +4,7 @@ import { listTools, sortedFor } from './listsort.js';
 import { t } from './i18n.js';
 import { pageHead, edHead, moreMenu, mi, emptyCard, infoTip } from './pagekit.js';
 import { openSuggest } from './suggest.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 /** Weiß/Amber/UV einer Farbpalette als kurzer Hinweis neben der Farbe */
 const wauvText = (w) => (w.some(Boolean) ? t('Weiß {w} · Amber {a} · UV {uv} (in der Farbauswahl unter „Regler“)', { w: w[0], a: w[1], uv: w[2] })
   : t('Weiß, Amber und UV stellst du in der Farbauswahl unter „Regler“ ein (für Lampen mit diesen Kanälen).'));
@@ -151,14 +152,14 @@ export function mountPalettes(ctx) {
     if (li) { current = list.find((p) => p.id === Number(li.dataset.id)) || null; renderList(); render(); if (preview) showPreview(); return; }
     if (el.closest('[data-new]')) {
       const type = box.querySelector('[data-newtype]').value;
-      const name = prompt(t('Name der neuen Palette:'), PALETTE_TYPES[type].label); if (!name) return;
+      const name = (await uiPrompt(t('Name der neuen Palette:'), PALETTE_TYPES[type].label)); if (!name) return;
       try { current = await api.call('palette.create', { type, name, values: PALETTE_TYPES[type].def }); await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
     if (!current) return;
     if (el.hasAttribute('data-release')) { release(); return; }
     if (el.hasAttribute('data-del')) {
-      if (!confirm(t('Palette „{name}“ löschen? Szenen, die sie in QLC+ verwenden, verlieren sie (Rückgängig über ☰).', { name: current.name }))) return;
+      if (!(await uiConfirm(t('Palette „{name}“ löschen? Szenen, die sie in QLC+ verwenden, verlieren sie (Rückgängig über ☰).', { name: current.name }), { danger: true, ok: t('Löschen') }))) return;
       try { await api.call('palette.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }
     }
   });

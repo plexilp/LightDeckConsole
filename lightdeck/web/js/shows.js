@@ -7,6 +7,7 @@ import { foldOpen } from './morefold.js';
 import { fnOptions } from './fnselect.js';
 import { normGrid, beatMs, barMs, gridLines, snapTime, magnetTime, fmtTime, barBeat, labelStep, tapBpm, SIGNATURES } from './showgrid.js';
 import { wave, waveNow, drawWave } from './showwave.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 // Neue Datei für LightDeck Console (Apache-2.0).
 // API: show.get/create/set (Spuren, Einträge mit Farbe, Sperre, Ein-/Ausblenden – alles in QLC+ gespeichert),
 //      show.play/pause/stop/seek/loop/state und Ereignis show.state (ldcapi_showplay.cpp), media.list/media.get/audio.create.
@@ -587,7 +588,7 @@ export function mountShows(ctx) {
     const el = e.target.closest('button') || e.target;
     try {
       if (el.matches('[data-new]')) {
-        const name = prompt(t('Name der neuen Show:'), t('Show {n}', { n: shows.length + 1 })); if (!name) return;
+        const name = (await uiPrompt(t('Name der neuen Show:'), t('Show {n}', { n: shows.length + 1 }))); if (!name) return;
         const s = await api.call('show.create', { name: name.trim() }); selTrack = 0; sel.clear(); await load(s.id); return;
       }
       if (!show) return;
@@ -595,12 +596,12 @@ export function mountShows(ctx) {
       const curId = Number(box.querySelector('[data-sel]').value) || show.id;
       const nm = fns.find((f) => f.id === curId)?.name || t('Show');
       if (el.matches('[data-sren]')) {
-        const n = prompt(t('Neuer Name der Show:'), nm); if (!n?.trim() || n.trim() === nm) return;
+        const n = (await uiPrompt(t('Neuer Name der Show:'), nm)); if (!n?.trim() || n.trim() === nm) return;
         await api.call('function.rename', { id: curId, name: n.trim() }); await load(curId); return;
       }
       if (el.matches('[data-sdup]')) { const c = await api.call('function.duplicate', { id: curId }); selTrack = 0; sel.clear(); await load(c.id); return; }
       if (el.matches('[data-sdel]')) {
-        if (!confirm(t('Show „{name}“ löschen? (Rückgängig über ☰)', { name: nm }))) return;
+        if (!(await uiConfirm(t('Show „{name}“ löschen? (Rückgängig über ☰)', { name: nm }), { danger: true, ok: t('Löschen') }))) return;
         const id = curId; show = null; selTrack = 0; sel.clear();
         await api.call('function.delete', { id }); await load(); return;
       }
@@ -648,8 +649,9 @@ export function mountShows(ctx) {
       }
       if (el.matches('[data-tcol]') && trk) { change(() => { trk.color = el.dataset.tcol; }); return; }
       if (el.matches('[data-tdel]') && trk) {
-        if (!confirm(tn(trk.items.length, 'Spur „{name}“ mit 1 Eintrag löschen?', 'Spur „{name}“ mit {n} Einträgen löschen?', { name: trk.name }))) return;
-        change(() => { show.tracks.splice(selTrack, 1); selTrack = Math.max(0, selTrack - 1); sel.clear(); }); return;
+        if (!(await uiConfirm(tn(trk.items.length, 'Spur „{name}“ mit 1 Eintrag löschen?', 'Spur „{name}“ mit {n} Einträgen löschen?', { name: trk.name }), { danger: true, ok: t('Löschen') }))) return;
+        const at = show.tracks.indexOf(trk); if (at < 0) return;   /* während der Rückfrage neu geladen */
+        change(() => { show.tracks.splice(at, 1); selTrack = Math.max(0, at - 1); sel.clear(); }); return;
       }
       if (el.matches('[data-tup], [data-tdown]') && trk) {
         const j = selTrack + (el.matches('[data-tup]') ? -1 : 1); if (j < 0 || j >= show.tracks.length) return;
@@ -840,11 +842,12 @@ export function mountShows(ctx) {
   tl.addEventListener('pointercancel', () => { disarm(); endDrag(true); });
   window.addEventListener('pointerup', () => { if (armed && !armed.tap && !armed.k) armed = null; });
   tl.addEventListener('touchmove', (e) => { if ((drag || pinch) && e.cancelable) e.preventDefault(); }, { passive: false });
-  tl.addEventListener('dblclick', (e) => {
+  tl.addEventListener('dblclick', async (e) => {
     const mkEl = e.target.closest('.tlmk'); if (!mkEl) return;
     const m = markers.find((x) => x.id === mkEl.dataset.mk); if (!m) return;
-    const n = prompt(t('Name des Markers:'), m.name); if (n === null) return;
-    change(() => { m.name = n.trim().slice(0, 40); }, ['markers']);
+    const id = m.id, n = (await uiPrompt(t('Name des Markers:'), m.name)); if (n === null) return;
+    const mk = markers.find((x) => x.id === id); if (!mk) return;   /* während der Eingabe neu geladen: den aktuellen Marker ändern */
+    change(() => { mk.name = n.trim().slice(0, 40); }, ['markers']);
   });
 
   // Zoom: Strg+Mausrad (auch Zwei-Finger-Zoom am Touchpad) und zwei Finger auf dem Bildschirm

@@ -9,6 +9,7 @@
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';
 import os from 'node:os';
+import { bridgeDialogs } from '../tests/uidialog-bridge.mjs';
 const require = createRequire(import.meta.url);
 const puppeteer = require((process.env.PUPPETEER_DIR || os.homedir() + '/chromeroot/tools/node_modules') + '/puppeteer-core');
 const R = os.homedir() + '/chromeroot/root';
@@ -24,6 +25,7 @@ const browser = await puppeteer.launch({
 });
 try {
   const page = await browser.newPage();
+  await bridgeDialogs(page);   // eigene Rückfragen (uidialog.js) wie Browser-Dialoge
   await page.setViewport(opt('phone') ? { width: 390, height: 844, isMobile: true, hasTouch: true, deviceScaleFactor: 1 }
     : opt('tablet') ? { width: 820, height: 1180, isMobile: true, hasTouch: true, deviceScaleFactor: 1 } : { width: 1280, height: 800, deviceScaleFactor: 1 });
   const errors = [];

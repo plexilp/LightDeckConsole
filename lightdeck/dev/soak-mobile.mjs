@@ -24,6 +24,7 @@ import { fileURLToPath } from 'node:url';
 import { spawn, execFileSync } from 'node:child_process';
 import os from 'node:os';
 import fs from 'node:fs';
+import { bridgeDialogs } from '../tests/uidialog-bridge.mjs';
 
 const require = createRequire(import.meta.url);
 const TESTS = fileURLToPath(new URL('../tests/', import.meta.url));
@@ -100,6 +101,7 @@ const rows = [], events = [];
 let drv = null;
 try {
   const page = await browser.newPage();
+  await bridgeDialogs(page);   // eigene Rückfragen (uidialog.js) wie Browser-Dialoge
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   await page.emulate({
@@ -137,6 +139,7 @@ try {
   const viewers = [];
   for (let i = 1; i < CLIENTS; i++) {
     const p = await browser.newPage();
+    await bridgeDialogs(p);   // eigene Rückfragen (uidialog.js) wie Browser-Dialoge
     p.on('pageerror', (e) => errors.push('Gerät ' + (i + 1) + ': ' + e.message));
     const tablet = i % 2 === 1;
     await p.emulate({ viewport: tablet ? { width: 1340, height: 800, deviceScaleFactor: 2, isMobile: false, hasTouch: true } : { width: 412, height: 915, deviceScaleFactor: 2.625, isMobile: true, hasTouch: true },

@@ -4,6 +4,7 @@
 import { ROLE_LABELS, PRESETS, PRESET_LABELS, parseLayout } from '../sim/fixtures.js';
 import { buildCustomQxf } from '../sim/qlcexport.js';
 import { t, tn } from './i18n.js';
+import { uiConfirm } from './uidialog.js';
 
 const MOVING = new Set(['pan', 'tilt', 'panFine', 'tiltFine']);
 
@@ -98,10 +99,10 @@ export function mountFixtureDef(ctx, onStored) {
     render();
     $('#fdRows').querySelector('tr:last-child select')?.focus();
   };
-  $('#fdTemplate').addEventListener('change', () => {
+  $('#fdTemplate').addEventListener('change', async () => {
     const p = PRESETS[$('#fdTemplate').value];
     if (!p) return;
-    if (rows.length && !confirm(t('Die bisherigen Kanäle durch die Vorlage ersetzen?'))) { $('#fdTemplate').value = ''; return; }
+    if (rows.length && !(await uiConfirm(t('Die bisherigen Kanäle durch die Vorlage ersetzen?'), { danger: true, ok: t('Ersetzen') }))) { $('#fdTemplate').value = ''; return; }
     rows = parseLayout(p.layout).map((c) => ({ ...c, name: '' }));
     if (p.beamAngle) $('#fdBeam').value = p.beamAngle;
     if (!$('#fdModel').value.trim()) $('#fdModel').value = (PRESET_LABELS[$('#fdTemplate').value] || p.label).replace(/\s*\(.*\)$/, '');

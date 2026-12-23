@@ -11,6 +11,7 @@ import { uiSelect } from './uiselect.js';
 import { emptyCard } from './pagekit.js';
 import { frameFade } from './statusframes.js';
 import { stepTitle, stepText, fnNote, onFnNotes, songByChaser, songHasNotes, songNotesHtml, lineupSummary, notesShown, setNotesShown, onNotesToggle } from './notes.js';
+import { uiPrompt } from './uidialog.js';
 const PREF = 'ldc.cue.id';
 const secs = (ms) => (ms >= 4294967294 ? '∞' : ms >= 60000 ? `${Math.round(ms / 60000)} min` : `${(ms / 1000).toFixed(ms % 1000 ? 1 : 0)} s`);
 
@@ -287,7 +288,7 @@ export function mountCue(ctx) {
   $('#cueEdit').onclick = () => (editor.isOpen ? endEdit() : startEdit());
   $('#cueDup').onclick = async () => {
     if (!cue) return;
-    const name = prompt(t('Name der Kopie:'), t('{name} (Kopie)', { name: cue.name }));
+    const name = (await uiPrompt(t('Name der Kopie:'), t('{name} (Kopie)', { name: cue.name })));
     if (!name) return;
     try {
       const c = await api.call('function.duplicate', { id: cue.id, name });
@@ -298,7 +299,7 @@ export function mountCue(ctx) {
     } catch (e) { banner(e.message, 'bad'); }
   };
   $('#cueNewSeq').onclick = async () => {
-    const name = prompt(t('Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:'), t('Sequenz {date}', { date: new Date().toLocaleDateString(locale()) }));
+    const name = (await uiPrompt(t('Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:'), t('Sequenz {date}', { date: new Date().toLocaleDateString(locale()) })));
     if (!name) return;
     try {
       const c = await api.call('sequence.create', { name });
@@ -310,7 +311,7 @@ export function mountCue(ctx) {
     } catch (e) { banner(e.message, 'bad'); }
   };
   $('#cueNew').onclick = async () => {
-    const name = prompt(t('Name des neuen Ablaufs:'), t('Gottesdienst {date}', { date: new Date().toLocaleDateString(locale()) }));
+    const name = (await uiPrompt(t('Name des neuen Ablaufs:'), t('Gottesdienst {date}', { date: new Date().toLocaleDateString(locale()) })));
     if (!name) return;
     try {
       const c = await api.call('chaser.create', { name, steps: [] });

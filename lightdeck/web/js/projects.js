@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). API: project.files.list/save/open/new/versions.list/autostart.set.
 import { t, tn, locale, tServer } from './i18n.js';
 import { mountProjectMerge } from './projectmerge.js';
+import { uiConfirm } from './uidialog.js';
 
 /**
  * @param {{api, $, esc, banner}} ctx
@@ -83,22 +84,22 @@ export function mountProjects(ctx) {
   function open() { openVersions = null; $('#pjName').value = ''; dlg.showModal(); render(); }
 
   /** unter einem vorhandenen Namen speichern: nachfragen, wenn es nicht das geöffnete Projekt ist */
-  const confirmOverwrite = (name) => {
+  const confirmOverwrite = async (name) => {
     const f = existing(name);
     return !f || norm(f.name) === norm(current)
-      || confirm(t('„{name}“ überschreiben?\nDas geöffnete Projekt wird unter diesem Namen gespeichert. Die bisherige Fassung von „{name}“ bleibt als Version erhalten.', { name: f.name }));
+      || (await uiConfirm(t('„{name}“ überschreiben?\nDas geöffnete Projekt wird unter diesem Namen gespeichert. Die bisherige Fassung von „{name}“ bleibt als Version erhalten.', { name: f.name }), { danger: true, ok: t('Überschreiben') }));
   };
   $('#pjSaveAs').onclick = async () => {
     const name = $('#pjName').value.trim();
     if (!name) { $('#pjName').focus(); return; }
-    if (!confirmOverwrite(name)) return;
+    if (!await confirmOverwrite(name)) return;
     if (await save(existing(name)?.name || name)) render();
   };
   $('#pjList').addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b) return;
     try {
       if (b.dataset.saveto) {
-        if (!confirmOverwrite(b.dataset.saveto)) return;
+        if (!await confirmOverwrite(b.dataset.saveto)) return;
         $('#pjName').value = b.dataset.saveto;
         if (await save(b.dataset.saveto)) render();
         return;
@@ -107,7 +108,7 @@ export function mountProjects(ctx) {
         const ask = b.dataset.version
           ? t('die Fassung vom {date} von „{name}“ öffnen?\nDas laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.', { date: b.closest('li').querySelector('.pjvtime')?.textContent.trim() || b.dataset.version, name: b.dataset.open })
           : t('„{name}“ öffnen?\nDas laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.', { name: b.dataset.open });
-        if (!confirm(ask)) return;
+        if (!(await uiConfirm(ask, { danger: true, ok: t('Öffnen') }))) return;
         await api.call('project.open', { name: b.dataset.open, ...(b.dataset.version ? { version: b.dataset.version } : {}) });
         dlg.close(); banner(t('„{name}“ geöffnet.', { name: b.dataset.open })); setTimeout(() => banner(''), 3000);
         return;
@@ -135,7 +136,7 @@ export function mountProjects(ctx) {
   $('#pjBackup').onclick = async () => {
     try {
       const b = await api.call('system.backup');
-      if (b.modified && !confirm(t('Das geöffnete Projekt hat ungespeicherte Änderungen – die sind nicht in der Sicherung. Trotzdem sichern?'))) return;
+      if (b.modified && !(await uiConfirm(t('Das geöffnete Projekt hat ungespeicherte Änderungen – die sind nicht in der Sicherung. Trotzdem sichern?'), { ok: t('Trotzdem sichern') }))) return;
       const a = document.createElement('a');
       a.href = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
       a.download = `lightdeck-sicherung-${b.device || 'geraet'}-${new Date().toISOString().slice(0, 10)}.json`;
@@ -167,13 +168,13 @@ export function mountProjects(ctx) {
     const name = e.target.closest('[data-autorestore]')?.dataset.autorestore; if (!name) return;
     try {
       const b = await api.call('system.backups.get', { name });
-      if (!confirm(t('Sicherung vom {date} zurückholen?\n{p} gespeicherte Projekte und {d} eigene Gerätedefinitionen werden überschrieben (der bisherige Stand bleibt jeweils als Version).',
-        { date: new Date(b.created).toLocaleString(locale()), p: b.projects.length, d: b.fixtureDefinitions.length }))) return;
+      if (!(await uiConfirm(t('Sicherung vom {date} zurückholen?\n{p} gespeicherte Projekte und {d} eigene Gerätedefinitionen werden überschrieben (der bisherige Stand bleibt jeweils als Version).',
+        { date: new Date(b.created).toLocaleString(locale()), p: b.projects.length, d: b.fixtureDefinitions.length }), { danger: true, ok: t('Zurückholen') }))) return;
       const r = await api.call('system.restore', { backup: b, overwrite: true });
       let msg = t('Zurückgeholt: {p} Projekte, {d} Gerätedefinitionen.', { p: r.projects.written.length, d: r.fixtureDefinitions.written.length });
-      if (b.current?.xml && confirm(b.current.name
+      if (b.current?.xml && (await uiConfirm(b.current.name
         ? t('Auch das damals geöffnete Projekt „{name}“ jetzt laden?\nNicht gespeicherte Änderungen am jetzigen Projekt gehen verloren.', { name: b.current.name })
-        : t('Auch das damals geöffnete Projekt jetzt laden?\nNicht gespeicherte Änderungen am jetzigen Projekt gehen verloren.'))) {
+        : t('Auch das damals geöffnete Projekt jetzt laden?\nNicht gespeicherte Änderungen am jetzigen Projekt gehen verloren.'), { danger: true, ok: t('Laden'), cancel: t('Nicht laden') }))) {
         await api.call('project.import', { xml: b.current.xml }); msg += ' ' + t('Geöffnetes Projekt wird geladen …'); dlg.close();
       }
       banner(msg); setTimeout(() => banner(''), 6000); render();
@@ -188,10 +189,10 @@ export function mountProjects(ctx) {
     try { b = JSON.parse(await file.text()); } catch (_) { banner(t('Die Datei ist keine Sicherung von LightDeck Console.'), 'bad'); return; }
     if (b?.format !== 'lightdeck-backup') { banner(t('Die Datei ist keine Sicherung von LightDeck Console.'), 'bad'); return; }
     const vars = { date: new Date(b.created).toLocaleString(locale()), device: b.device || '?', p: b.projects.length, d: b.fixtureDefinitions.length, start: b.autostart };
-    if (!confirm(b.autostart
+    if (!(await uiConfirm(b.autostart
       ? t('Sicherung vom {date} ({device}) einspielen?\n{p} Projekte, {d} eigene Gerätedefinitionen, Start-Projekt „{start}“.', vars)
-      : t('Sicherung vom {date} ({device}) einspielen?\n{p} Projekte, {d} eigene Gerätedefinitionen.', vars))) return;
-    const overwrite = confirm(t('Projekte und Definitionen mit gleichem Namen überschreiben?\nOK = überschreiben (der bisherige Stand bleibt als Version), Abbrechen = vorhandene behalten.'));
+      : t('Sicherung vom {date} ({device}) einspielen?\n{p} Projekte, {d} eigene Gerätedefinitionen.', vars), { ok: t('Einspielen') }))) return;
+    const overwrite = (await uiConfirm(t('Projekte und Definitionen mit gleichem Namen überschreiben?\nDer bisherige Stand bleibt jeweils als Version erhalten.'), { danger: true, ok: t('Überschreiben'), cancel: t('Vorhandene behalten') }));
     try {
       const r = await api.call('system.restore', { backup: b, overwrite });
       const res = { p: r.projects.written.length, d: r.fixtureDefinitions.written.length, kept: r.projects.skipped.join(', ') };
@@ -210,7 +211,7 @@ export function mountProjects(ctx) {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
     if (file.size > MAX_UPLOAD) { banner(t('„{name}“ ist zu groß (höchstens 3,5 MB).', { name: file.name }), 'bad'); return; }
-    if (!confirm(t('„{name}“ laden? Das laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.', { name: file.name }))) return;
+    if (!(await uiConfirm(t('„{name}“ laden? Das laufende Projekt wird ersetzt – nicht gespeicherte Änderungen gehen verloren.', { name: file.name }), { danger: true, ok: t('Laden') }))) return;
     try {
       const r = await api.call('project.import', { xml: await file.text() });
       const n = r.installedDefinitions?.length || 0, notes = r.modeNotes || [];
@@ -231,7 +232,7 @@ export function mountProjects(ctx) {
   });
 
   $('#pjNew').onclick = async () => {
-    if (!confirm(t('Neues leeres Projekt beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.'))) return;
+    if (!(await uiConfirm(t('Neues leeres Projekt beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.'), { danger: true, ok: t('Neu beginnen') }))) return;
     try { await api.call('project.new'); dlg.close(); } catch (e) { banner(e.message, 'bad'); }
   };
 

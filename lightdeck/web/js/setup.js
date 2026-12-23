@@ -30,6 +30,7 @@ import { mountChgroups } from './chgroups.js';
 import { setColorMix } from './colormix.js';
 import { jumpChip } from './jumpchip.js';
 import { infoTip, emptyCard, edHead, moreMenu, mi } from './pagekit.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -200,12 +201,12 @@ export function mountSetup(ctx) {
     }
     if (e.target.classList.contains('mode')) {
       params.mode = e.target.value;
-      if (!confirm(t('„{name}“ auf den Modus „{mode}“ umstellen? Werte für Kanäle, die es dann nicht mehr gibt, werden aus den Szenen entfernt. Das lässt sich nicht rückgängig machen.', { name: f.name, mode: params.mode }))) { load(); return; }
+      if (!(await uiConfirm(t('„{name}“ auf den Modus „{mode}“ umstellen? Werte für Kanäle, die es dann nicht mehr gibt, werden aus den Szenen entfernt. Das lässt sich nicht rückgängig machen.', { name: f.name, mode: params.mode }), { danger: true, ok: t('Umstellen') }))) { load(); return; }
     }
     try {
       await api.call('fixture.update', params);
     } catch (err) {
-      if (err.code === 'conflict' && confirm(t('{error}:\n{list}\nTrotzdem ändern?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }))) {
+      if (err.code === 'conflict' && (await uiConfirm(t('{error}:\n{list}\nTrotzdem ändern?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }), { ok: t('Trotzdem ändern') }))) {
         try { await api.call('fixture.update', { ...params, rev: undefined, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
       } else banner(err.message, 'bad');
     }
@@ -245,13 +246,13 @@ export function mountSetup(ctx) {
     const ru = e.target.closest('button[data-replundo]')?.dataset.replundo;
     if (ru !== undefined) {
       const f = fixtures.find((x) => x.id === Number(ru));
-      if (!confirm(t('„{name}“ wieder zum alten Gerätetyp machen? Die Szenenwerte von vor dem Ersetzen kommen zurück.', { name: f?.name }))) return;
+      if (!(await uiConfirm(t('„{name}“ wieder zum alten Gerätetyp machen? Die Szenenwerte von vor dem Ersetzen kommen zurück.', { name: f?.name }), { danger: true, ok: t('Rückgängig machen') }))) return;
       try { await api.call('fixture.replace.undo', { id: Number(ru) }); banner(t('„{name}“: Ersetzen rückgängig gemacht.', { name: f?.name })); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
       load(); return;
     }
     const id = e.target.closest('button[data-del]')?.dataset.del; if (id === undefined) return;
     const f = fixtures.find((x) => x.id === Number(id));
-    if (!confirm(t('Gerät „{name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).', { name: f?.name }))) return;
+    if (!(await uiConfirm(t('Gerät „{name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).', { name: f?.name }), { danger: true, ok: t('Löschen') }))) return;
     try { await api.call('fixture.remove', { id: Number(id) }); } catch (err) { banner(err.message, 'bad'); }
     load();
   });
@@ -500,7 +501,7 @@ export function mountSetup(ctx) {
       const r = await api.call('fixture.add', params);
       banner(tn(r.fixtures.length, '1 Gerät hinzugefügt.', '{n} Geräte hinzugefügt.')); setTimeout(() => banner(''), 3000);
     } catch (err) {
-      if (err.code === 'conflict' && confirm(t('{error}:\n{list}\nTrotzdem hinzufügen?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }))) {
+      if (err.code === 'conflict' && (await uiConfirm(t('{error}:\n{list}\nTrotzdem hinzufügen?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }), { ok: t('Trotzdem hinzufügen') }))) {
         try { await api.call('fixture.add', { ...params, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
       } else banner(t('Hinzufügen: {error}', { error: err.message }), 'bad');
     }
@@ -676,7 +677,7 @@ export function mountSetup(ctx) {
   $('#grNew').onclick = async () => {
     if (!fixtures.length) fixtures = await api.call('fixture.list').catch(() => []); // Liste evtl. noch nicht geladen
     if (!fixtures.length) { banner(t('Erst Geräte anlegen.'), 'bad'); return; }
-    const name = prompt(t('Name der neuen Gruppe:'), t('Neue Gruppe')); if (!name) return;
+    const name = (await uiPrompt(t('Name der neuen Gruppe:'), t('Neue Gruppe'))); if (!name) return;
     try { group = await api.call('group.create', { name, fixtures: [fixtures[0].id] }); await loadGroups(); banner(t('Gruppe angelegt – jetzt die Lampen auswählen.')); setTimeout(() => banner(''), 3000); } catch (e) { banner(e.message, 'bad'); }
   };
   $('#grSuggest').insertAdjacentHTML('afterend', infoTip(t('Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“. Mit einer Gruppe färbst du in Szenen viele Lampen auf einmal, legst Fader an oder lässt RGB-Muster laufen.'), 'Gruppen'));
@@ -698,7 +699,7 @@ export function mountSetup(ctx) {
   });
   $('#grEdit').addEventListener('click', async (e) => {
     if (!e.target.closest?.('#grDel') || !group) return;
-    if (!confirm(t('Gruppe „{name}“ löschen? Die Lampen bleiben erhalten.', { name: group.name }))) return;
+    if (!(await uiConfirm(t('Gruppe „{name}“ löschen? Die Lampen bleiben erhalten.', { name: group.name }), { danger: true, ok: t('Löschen') }))) return;
     try { await api.call('group.delete', { id: group.id }); group = null; } catch (err) { banner(err.message, 'bad'); }
     loadGroups();
   });
@@ -750,7 +751,7 @@ export function mountSetup(ctx) {
   $('#ioRows').addEventListener('click', async (e) => {
     if (e.target.classList.contains('unirm')) {
       const u = Number(e.target.closest('tr[data-u]').dataset.u);
-      if (!confirm(t('Universe {u} entfernen?', { u }))) return;
+      if (!(await uiConfirm(t('Universe {u} entfernen?', { u }), { danger: true, ok: t('Entfernen') }))) return;
       try { await api.call('io.universe.remove', { universe: u }); } catch (err) { banner(err.message, 'bad'); }
       loadIo(); return;
     }

@@ -7,6 +7,7 @@
 // API: smarthome.status/discover/pair/forget/areas/area.set/lamps.create/release/resume/blink, Ereignis smarthome.state.
 import { t, tServer } from './i18n.js';
 import { infoTip } from './pagekit.js';
+import { uiConfirm } from './uidialog.js';
 
 const MODES = () => [['Farbe + Weiß', t('Farbe + Weiß (Helligkeit, Rot, Grün, Blau, Farbtemperatur)')],
   ['nur Weiß', t('nur Weiß (Helligkeit, Farbtemperatur)')], ['nur Helligkeit', t('nur Helligkeit')]];
@@ -165,7 +166,7 @@ export function mountSmartHome(ctx, chip) {
     const a = b.dataset.sh;
     if (a === 'release') { await chip.release(); await load(); return; }
     if (a === 'pair') { pairHint = true; await call('smarthome.pair', { address: addr.trim() }); return; }
-    if (a === 'forget') { if (confirm(t('Kopplung mit der Bridge löschen? Die Lampen im Projekt bleiben, bis du neu koppelst.'))) await call('smarthome.forget'); return; }
+    if (a === 'forget') { if ((await uiConfirm(t('Kopplung mit der Bridge löschen? Die Lampen im Projekt bleiben, bis du neu koppelst.'), { danger: true, ok: t('Löschen') }))) await call('smarthome.forget'); return; }
     if (a === 'area') return;
     if (a === 'create') {
       const r = await call('smarthome.lamps.create', { mode });

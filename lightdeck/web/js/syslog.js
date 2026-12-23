@@ -1,6 +1,7 @@
 // LightDeck Console – Protokoll (wer hat wann was geändert) und Neustart, nur für Admins.
 // Neue Datei für LightDeck Console (Apache-2.0). API: system.log, system.restart.
 import { t, tServer } from './i18n.js';
+import { uiConfirm } from './uidialog.js';
 
 const WHAT = {
   'auth.login': t('angemeldet'), 'auth.login.failed': t('Anmeldung fehlgeschlagen'), 'auth.password.set': t('Passwort geändert'),
@@ -51,7 +52,7 @@ export function mountSysLog(ctx) {
   $('#lgFilter').addEventListener('input', render);
   $('#lgReload').onclick = load;
   $('#lgRestart').onclick = async () => {
-    if (!confirm(t('LightDeck Console neu starten? Das Licht bleibt kurz stehen bzw. geht aus, alle Geräte verbinden sich danach von selbst wieder. Nicht gespeicherte Änderungen gehen verloren.'))) return;
+    if (!(await uiConfirm(t('LightDeck Console neu starten? Das Licht bleibt kurz stehen bzw. geht aus, alle Geräte verbinden sich danach von selbst wieder. Nicht gespeicherte Änderungen gehen verloren.'), { danger: true, ok: t('Neu starten') }))) return;
     try { await api.call('system.restart'); banner(t('Startet neu … die Seite verbindet sich gleich wieder.')); $('#dlgLog').close(); } catch (e) { banner(e.message, 'bad'); }
   };
   return { open() { $('#lgFilter').value = ''; entries = []; render(); $('#dlgLog').showModal(); load(); } };

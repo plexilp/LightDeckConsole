@@ -8,6 +8,7 @@ import { t, tn, tServer } from './i18n.js';
 import { infoTip } from './pagekit.js';
 import { KINDS } from './songs.js';
 import { fnOptions } from './fnselect.js';
+import { uiConfirm } from './uidialog.js';
 
 export const INPUT_ACTIONS = {
   toggle: { label: t('Taste: an/aus umschalten'), fn: true },
@@ -97,7 +98,7 @@ export function mountInputs(ctx) {
   kpBox.addEventListener('change', async (e) => {
     if (!e.target.matches('[data-kpdev]')) return;
     const id = e.target.value, d = kp?.devices.find((x) => x.id === id);
-    if (d?.letters && !confirm(t('„{name}“ hat Buchstaben-Tasten – ist das wirklich das Numpad? Diese Tastatur tippt danach nirgends mehr, bis du hier „kein Numpad“ wählst.', { name: d.name }))) { renderKp(); return; }
+    if (d?.letters && !(await uiConfirm(t('„{name}“ hat Buchstaben-Tasten – ist das wirklich das Numpad? Diese Tastatur tippt danach nirgends mehr, bis du hier „kein Numpad“ wählst.', { name: d.name }), { danger: true, ok: t('Als Numpad nutzen') }))) { renderKp(); return; }
     try { kp = await api.call('keypad.set', { device: id }); renderKp(); } catch (err) { banner(err.message, 'bad'); renderKp(); }
   });
   kpBox.addEventListener('click', async (e) => {

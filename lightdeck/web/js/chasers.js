@@ -9,6 +9,7 @@ import { songOfChaser, partsLine, onSongIndex } from './songindex.js';
 import { fnNoteField } from './notes.js';
 import { pageHead, moreMenu, mi, emptyCard, infoTip } from './pagekit.js';
 import { foldHtml } from './morefold.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 const ORDERS = [['single', t('einmal (bleibt am Ende stehen)')], ['loop', t('immer wieder (Schleife)')], ['pingpong', t('hin und zurück')], ['random', t('zufällig')]];
 
@@ -121,13 +122,13 @@ export function mountChasers(ctx, kind, box) {
   q('order').onchange = saveOptions;
   q('dir').onchange = saveOptions;
 
-  const leaveDraft = () => !editor.dirty || confirm(t('Ungespeicherte Schritte verwerfen?'));
-  q('sel').onchange = (e) => { if (!leaveDraft()) { e.target.value = String(cue.id); return; } load(Number(e.target.value)); };
+  const leaveDraft = async () => !editor.dirty || (await uiConfirm(t('Ungespeicherte Schritte verwerfen?'), { danger: true, ok: t('Verwerfen') }));
+  q('sel').onchange = async (e) => { const want = Number(e.target.value); if (!(await leaveDraft())) { e.target.value = String(cue.id); return; } load(want); };
   q('new').onclick = async () => {
-    if (!leaveDraft()) return;
+    if (!(await leaveDraft())) return;
     const date = new Date().toLocaleDateString(locale());
-    const name = prompt(seq ? t('Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:') : t('Name des neuen Ablaufs:'),
-      seq ? t('Sequenz {date}', { date }) : t('Ablauf {date}', { date }));
+    const name = (await uiPrompt(seq ? t('Name der neuen Sequenz – der erste Schritt speichert das Licht, wie es gerade ist:') : t('Name des neuen Ablaufs:'),
+      seq ? t('Sequenz {date}', { date }) : t('Ablauf {date}', { date })));
     if (!name) return;
     try {
       const c = seq ? await api.call('sequence.create', { name }) : await api.call('chaser.create', { name, steps: [] });
@@ -136,18 +137,18 @@ export function mountChasers(ctx, kind, box) {
     } catch (e) { banner(e.message, 'bad'); }
   };
   q('ren').onclick = async () => {
-    const name = prompt(t('Neuer Name:'), cue.name);
+    const name = (await uiPrompt(t('Neuer Name:'), cue.name));
     if (!name || name === cue.name) return;
     try { await api.call('function.rename', { id: cue.id, name }); await load(cue.id); } catch (e) { banner(e.message, 'bad'); }
   };
   q('dup').onclick = async () => {
-    const name = prompt(t('Name der Kopie:'), t('{name} (Kopie)', { name: cue.name }));
+    const name = (await uiPrompt(t('Name der Kopie:'), t('{name} (Kopie)', { name: cue.name })));
     if (!name) return;
     try { const c = await api.call('function.duplicate', { id: cue.id, name }); await load(c.id); banner(t('Kopie „{name}“ angelegt.', { name: c.name })); setTimeout(() => banner(''), 2500); }
     catch (e) { banner(e.message, 'bad'); }
   };
   q('del').onclick = async () => {
-    if (!confirm(t('„{name}“ löschen?', { name: cue.name }))) return;
+    if (!(await uiConfirm(t('„{name}“ löschen?', { name: cue.name }), { danger: true, ok: t('Löschen') }))) return;
     try {
       await api.call('function.delete', { id: cue.id });   // eine Sequenz nimmt ihre versteckte Werte-Szene mit (Server)
       wanted = null; cue = null; await load();

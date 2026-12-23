@@ -19,6 +19,7 @@ import { songList } from './songindex.js';
 import { pageHead, edHead, moreMenu, mi, infoTip, emptyCard } from './pagekit.js';
 import { foldHtml } from './morefold.js';
 import { setBlindSource, setDirtyScenes, glowLamps, isShown } from './statusframes.js';   /* Zustands-Rahmen */
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 
 /**
@@ -537,7 +538,7 @@ export function mountScenes(ctx) {
   listEl.addEventListener('click', async (e) => {
     const r = e.target.closest('[data-fren]'); if (!r) return;
     e.stopPropagation();
-    const old = r.dataset.fren, n = prompt(t('Neuer Name des Ordners:'), old)?.trim(); if (!n || n === old) return;
+    const old = r.dataset.fren, n = (await uiPrompt(t('Neuer Name des Ordners:'), old))?.trim(); if (!n || n === old) return;
     for (const sc of scenes) if ((sc.path || '') === old || (sc.path || '').startsWith(old + '/')) await api.call('function.path.set', { id: sc.id, path: n + (sc.path || '').slice(old.length) }).catch((err) => banner(err.message, 'bad'));
     if (newFolders.delete(old)) newFolders.add(n);
     await loadList(false);
@@ -909,7 +910,7 @@ export function mountScenes(ctx) {
     }
     if (tgt.closest('[data-grm]')) { const wrap = tgt.closest('.gstops'); if (wrap.querySelectorAll('[data-gs]').length > 1) tgt.closest('.gstop').remove(); return; }
     if (tgt.closest('[data-gsave]')) {
-      const card = tgt.closest('.scgrad'); const name = prompt(t('Name der Verlauf-Vorlage (z. B. „Sonnenuntergang“):'), ''); if (!name) return;
+      const card = tgt.closest('.scgrad'); const name = (await uiPrompt(t('Name der Verlauf-Vorlage (z. B. „Sonnenuntergang“):'), '')); if (!name) return;
       const tpl = { name: name.trim().slice(0, 40), stops: [...card.querySelectorAll('[data-gs]')].map((i) => i.value), dir: card.querySelector('[data-gdir]').value,
         bright: card.querySelector('[data-gbr]').value, rainbow: card.querySelector('[data-grain]').checked };
       gradTemplates = [...gradTemplates.filter((x) => x.name !== tpl.name), tpl].slice(-50);
@@ -959,10 +960,10 @@ export function mountScenes(ctx) {
     }
     if (tgt.closest('#scList button[data-id]')) { if (suppressClick) return; await flush(); open(Number(tgt.closest('button').dataset.id)); return; }
     if (tgt.id === 'scCaps') { openCapScenes(ctx, () => loadList(false)); return; }
-    if (tgt.id === 'scFolder') { const n = prompt(t('Name des neuen Ordners (z. B. „Advent“):'))?.trim(); if (n) { newFolders.add(n); renderSceneList(); } return; }
+    if (tgt.id === 'scFolder') { const n = (await uiPrompt(t('Name des neuen Ordners (z. B. „Advent“):')))?.trim(); if (n) { newFolders.add(n); renderSceneList(); } return; }
     if (tgt.id === 'scGen') { gen.open(); return; }
     if (tgt.id === 'scNew') {
-      const name = prompt(t('Name der neuen Szene:'), t('Neue Szene'));
+      const name = (await uiPrompt(t('Name der neuen Szene:'), t('Neue Szene')));
       if (!name) return;
       try { const s = await api.call('scene.create', { name }); current = s; wantId = s.id; await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
@@ -979,7 +980,7 @@ export function mountScenes(ctx) {
       return;
     }
     if (tgt.id === 'scBlindDrop') {
-      if (!confirm(t('Vorgemerkte Änderungen an dieser Szene verwerfen?'))) return;
+      if (!(await uiConfirm(t('Vorgemerkte Änderungen an dieser Szene verwerfen?'), { danger: true, ok: t('Verwerfen') }))) return;
       drafts.delete(current.id); saved.delete(current.id); showBefore = false; editedId = null; await open(current.id); return;
     }
     if (tgt.id === 'scCmpBefore' || tgt.id === 'scCmpAfter') { showBefore = tgt.id === 'scCmpBefore'; updateBlindBar(); updatePreview(); ctx.ensureStage?.(); return; }
@@ -990,7 +991,7 @@ export function mountScenes(ctx) {
     }
     if (tgt.id === 'scCapture' && (blind || drafts.get(current.id)?.size)) { banner(t('Im Blind-Modus erst übernehmen oder verwerfen – „Jetzigen Stand“ schreibt direkt in die Szene.'), 'bad'); return; }
     if (tgt.id === 'scCapture') {
-      if (!confirm(tn(current.fixtures.length, 'Die aktuellen Werte der 1 Lampe in „{name}“ übernehmen? (Rückgängig über ☰)', 'Die aktuellen Werte der {n} Lampen in „{name}“ übernehmen? (Rückgängig über ☰)', { name: current.name }))) return;
+      if (!(await uiConfirm(tn(current.fixtures.length, 'Die aktuellen Werte der 1 Lampe in „{name}“ übernehmen? (Rückgängig über ☰)', 'Die aktuellen Werte der {n} Lampen in „{name}“ übernehmen? (Rückgängig über ☰)', { name: current.name }), { danger: true, ok: t('Übernehmen') }))) return;
       try { current = await api.call('scene.capture', { id: current.id }); renderEdit(); banner(t('Stand übernommen.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
@@ -999,7 +1000,7 @@ export function mountScenes(ctx) {
       return;
     }
     if (tgt.id === 'scDel') {
-      if (!confirm(t('Szene „{name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).', { name: current.name }))) return;
+      if (!(await uiConfirm(t('Szene „{name}“ löschen? Sie verschwindet auch aus Lauflichtern (Rückgängig über ☰).', { name: current.name }), { danger: true, ok: t('Löschen') }))) return;
       try { await api.call('function.delete', { id: current.id }); current = null; wantId = null; await loadList(false); renderEdit(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }

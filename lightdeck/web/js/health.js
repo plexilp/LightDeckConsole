@@ -2,6 +2,7 @@
 // Betriebsstunden je Lampe unter Einrichten › Geräte. Neue Datei für LightDeck Console (Apache-2.0).
 // API: health.get, health.hours.reset, health.service.set; Ereignis health.state (Thema "engine").
 import { t, locale, tServer } from './i18n.js';
+import { uiConfirm } from './uidialog.js';
 
 const DISMISS = 'ldc.health.dismissed';
 const keyOf = (w) => `${w.kind}:${w.universe ?? ''}:${w.fixture ?? ''}`;
@@ -83,7 +84,7 @@ export function mountHealth(ctx, opts) {
     box.addEventListener('click', async (e) => {
       const id = e.target.closest('[data-reset]')?.dataset.reset; if (!id) return;
       const name = e.target.closest('tr').firstElementChild.textContent;
-      if (!confirm(t('Betriebsstunden von „{name}“ auf 0 setzen?', { name }))) return;
+      if (!(await uiConfirm(t('Betriebsstunden von „{name}“ auf 0 setzen?', { name }), { danger: true, ok: t('Auf 0 setzen') }))) return;
       try { await api.call('health.hours.reset', { id: Number(id) }); load(); } catch (err) { banner(err.message, 'bad'); }
     });
     return { refresh() { if (det.open) load(); } };

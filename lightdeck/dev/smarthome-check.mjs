@@ -9,6 +9,7 @@ import os from 'node:os';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { startHueMock } from '../tests/huemock.mjs';
+import { bridgeDialogs } from '../tests/uidialog-bridge.mjs';
 const require = createRequire(import.meta.url);
 const puppeteer = require(os.homedir() + '/chromeroot/tools/node_modules/puppeteer-core');
 const R = os.homedir() + '/chromeroot/root';
@@ -31,6 +32,7 @@ try {
   const only = process.env.LDC_VIEWS ? process.env.LDC_VIEWS.split(',') : null;   // z. B. LDC_VIEWS=tablet,pc
   for (const [view, vp] of views.filter(([v]) => !only || only.includes(v))) {
     const page = await browser.newPage();
+    await bridgeDialogs(page);   // eigene Rückfragen (uidialog.js) wie Browser-Dialoge
     page.on('pageerror', (e) => errors.push(view + ': ' + e.message));
     await page.setViewport(vp);
     await page.goto(BASE + '/app/');
@@ -125,6 +127,7 @@ try {
 } finally {
   // aufräumen wie smarthome.test.mjs
   const page = await browser.newPage();
+  await bridgeDialogs(page);   // eigene Rückfragen (uidialog.js) wie Browser-Dialoge
   await page.goto(BASE + '/app/');
   await page.waitForFunction(() => window.ldc?.api.connected);
   await page.evaluate(async (pw) => {

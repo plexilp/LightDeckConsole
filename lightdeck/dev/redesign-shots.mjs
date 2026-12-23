@@ -7,6 +7,7 @@ import { createRequire } from 'node:module';
 import os from 'node:os';
 import fs from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { bridgeDialogs } from '../tests/uidialog-bridge.mjs';
 const require = createRequire(import.meta.url);
 const puppeteer = require(os.homedir() + '/chromeroot/tools/node_modules/puppeteer-core');
 const R = os.homedir() + '/chromeroot/root';
@@ -34,6 +35,7 @@ try {
   // erst alle Ansichten ohne Lieder-Editor (der kann die Lieder beim Öffnen umbauen), dann die Editoren
   for (const phase of [1, 2]) for (const [dev, vp] of DEVICES) {
     const page = await browser.newPage();
+    await bridgeDialogs(page);   // eigene Rückfragen (uidialog.js) wie Browser-Dialoge
     page.on('pageerror', (e) => errors.push(dev + ': ' + e.message));
     page.on('dialog', (d) => d.accept(d.type() === 'prompt' ? (d.defaultValue() || 'Test') : undefined).catch(() => {}));
     await page.setViewport({ ...vp, deviceScaleFactor: 1 });

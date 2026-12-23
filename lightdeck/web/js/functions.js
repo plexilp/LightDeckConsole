@@ -4,6 +4,7 @@
 import { t } from './i18n.js';
 import { songOfChaser, songPartOf, onSongIndex } from './songindex.js';
 import { pageHead, moreMenu, mi, emptyCard } from './pagekit.js';
+import { uiConfirm } from './uidialog.js';
 
 export const TYPE_NAMES = { Scene: t('Szene'), Chaser: t('Ablauf'), Sequence: t('Sequenz'), RGBMatrix: t('RGB-Muster'), EFX: t('Bewegung'),
   Collection: t('Kollektion'), Show: t('Show'), Audio: t('Audio'), Video: t('Video'), Script: t('Skript'), LineFader: t('Linienfader') };
@@ -109,7 +110,7 @@ export function mountFunctions(ctx, openEditor) {
       else if (b.dataset.act === 'startup') { await api.call('project.startup.set', { id: startup === f.id ? null : f.id }); }
       else if (b.dataset.act === 'dup') { const c = await api.call('function.duplicate', { id: f.id }); banner(t('Kopie „{name}“ angelegt.', { name: c.name })); setTimeout(() => banner(''), 2500); }
       else if (b.dataset.act === 'del') {
-        if (!confirm(t('{type} „{name}“ löschen? Sie verschwindet auch aus Abläufen, Kollektionen und Layouts (Rückgängig über ☰).', { type: TYPE_NAMES[f.type] || f.type, name: f.name }))) return;
+        if (!(await uiConfirm(t('{type} „{name}“ löschen? Sie verschwindet auch aus Abläufen, Kollektionen und Layouts (Rückgängig über ☰).', { type: TYPE_NAMES[f.type] || f.type, name: f.name }), { danger: true, ok: t('Löschen') }))) return;
         await api.call('function.delete', { id: f.id });
       }
     } catch (err) { banner(err.message, 'bad'); }

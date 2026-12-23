@@ -4,6 +4,7 @@
 // Hat Vorrang vor Szenen, bis „Freigeben“ – zum Anschließen neuer Lampen und zur Fehlersuche.
 import { t, tn, locale } from './i18n.js';
 import { moreMenu, mi, infoTip } from './pagekit.js';
+import { uiPrompt } from './uidialog.js';
 
 const KEY = 'dmxtest';
 const SIZES = [16, 32, 64, 128, 512];
@@ -154,8 +155,8 @@ export function mountDmxTest(ctx) {
       if (f) list.push({ fixture: f.id, channel: a - f.address, value });
     }
     if (!list.length) { banner(t('Erst Regler bei Adressen mit Lampen setzen – nur die können in eine Szene.'), 'bad'); return; }
-    const name = prompt(tn(list.length, 'Neue Szene mit 1 Kanal – Name:', 'Neue Szene mit {n} Kanälen – Name:'),
-      t('Mischpult {time}', { time: new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) }));
+    const name = (await uiPrompt(tn(list.length, 'Neue Szene mit 1 Kanal – Name:', 'Neue Szene mit {n} Kanälen – Name:'),
+      t('Mischpult {time}', { time: new Date().toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit' }) })));
     if (!name) return;
     try {
       const sc = await api.call('scene.create', { name: name.trim() });

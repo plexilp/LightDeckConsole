@@ -3,6 +3,7 @@
 // Zellen: Farbe als Zahl 0xRRGGBB, -1 = „Musterfarbe“ (später im RGB-Muster wählbar), 0 = aus.
 // Der Server macht daraus ein RGB-Skript für QLC+ – es erscheint danach wie jedes andere Muster in der Auswahl.
 import { t } from './i18n.js';
+import { uiConfirm } from './uidialog.js';
 
 const BRUSHES = ['#ff0000', '#ff8000', '#ffe600', '#00d000', '#00e5ff', '#0040ff', '#c000ff', '#ff00c8', '#ffffff'];
 const MAX_FRAMES = 200;
@@ -224,7 +225,7 @@ export function openPainter(ctx, opts = {}) {
     }
     if (btn.id === 'ptPlay') { play(); return; }
     if (btn.id === 'kBuild') {
-      if (dirty && frames.some((f) => f.some((v) => v !== 0)) && !confirm(t('Die bisherigen Bilder ersetzen?'))) return;
+      if (dirty && frames.some((f) => f.some((v) => v !== 0)) && !(await uiConfirm(t('Die bisherigen Bilder ersetzen?'), { danger: true, ok: t('Ersetzen') }))) return;
       stop();
       const val = (id) => Number($('#' + id).value);
       const move = $('#kMove').value;
@@ -234,9 +235,9 @@ export function openPainter(ctx, opts = {}) {
       if (!nm.readOnly && (!nm.value.trim() || nm.value === nm.dataset.auto)) nm.value = nm.dataset.auto = MOVES.find(([k]) => k === move)[1].replace(/[^\wÄÖÜäöüß →-]/g, '').trim();
       redraw(); return;
     }
-    if (btn.id === 'ptCancel') { if (!dirty || confirm(t('Änderungen verwerfen?'))) close(); return; }
+    if (btn.id === 'ptCancel') { if (!dirty || (await uiConfirm(t('Änderungen verwerfen?'), { danger: true, ok: t('Verwerfen') }))) close(); return; }
     if (btn.id === 'ptDel') {
-      if (!confirm(t('Gemaltes Muster „{name}“ löschen?', { name: d.name }))) return;
+      if (!(await uiConfirm(t('Gemaltes Muster „{name}“ löschen?', { name: d.name }), { danger: true, ok: t('Löschen') }))) return;
       try { await opts.beforeDelete?.(d.name); await api.call('matrix.custom.delete', { name: d.name }); close(); banner(t('„{name}“ gelöscht', { name: d.name }), 'ok'); opts.onDeleted?.(d.name); } catch (err) { banner(err.message, 'bad'); }
       return;
     }
@@ -254,7 +255,12 @@ export function openPainter(ctx, opts = {}) {
     if (e.target.id === 'ptColor') { brush = num(e.target.value) || 1; markBrush(); }
   };
   dlg.onchange = (e) => { if (e.target.id === 'ptFade') { fade = Number(e.target.value); dirty = true; if (timer) { stop(); play(); } } };
-  dlg.oncancel = (e) => { if (dirty && !confirm(t('Änderungen verwerfen?'))) e.preventDefault(); else stop(); };
+  // Esc: ohne Änderungen schließen; mit Änderungen erst nachfragen (eigene Rückfrage blockiert nicht – Dialog bleibt offen, bis bestätigt)
+  dlg.oncancel = (e) => {
+    if (!dirty || !e.cancelable) { stop(); return; }   /* nicht abbrechbar (wiederholtes Esc): Dialog schließt ohnehin */
+    e.preventDefault();
+    uiConfirm(t('Änderungen verwerfen?'), { danger: true, ok: t('Verwerfen') }).then((ok) => { if (ok && dlg.open) close(); });
+  };
 
   markBrush(); redraw();
   dlg.showModal();

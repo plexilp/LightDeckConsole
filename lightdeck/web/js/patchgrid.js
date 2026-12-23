@@ -3,6 +3,7 @@
 // Grün = frei, Rot = überschneidet sich mit einer anderen Lampe. Dazu DIP-Schalter-Hilfe und „Lückenlos verteilen“.
 // Neue Datei für LightDeck Console (Apache-2.0). API: fixture.update (universe/address, force), fixture.identify.
 import { t, tn } from './i18n.js';
+import { uiConfirm } from './uidialog.js';
 
 const hue = (id) => 30 + (id * 67) % 290;   // ohne Rot – Rot heißt Konflikt
 
@@ -77,7 +78,7 @@ export function mountPatchGrid(ctx, box, opts) {
     a = Math.max(1, Math.min(512 - Math.max(1, f.channels) + 1, a));
     if (f.universe === u && f.address === a) return;
     const hit = overlaps(f, u, a);
-    if (hit.length && !confirm(t('Kanal {from}–{to} überschneidet sich mit {names}. Trotzdem dorthin legen?', { from: a, to: a + f.channels - 1, names: hit.map((o) => t('„{name}“', { name: o.name })).join(', ') }))) return;
+    if (hit.length && !(await uiConfirm(t('Kanal {from}–{to} überschneidet sich mit {names}. Trotzdem dorthin legen?', { from: a, to: a + f.channels - 1, names: hit.map((o) => t('„{name}“', { name: o.name })).join(', ') }), { ok: t('Trotzdem dorthin legen') }))) return;
     try {
       await api.call('fixture.update', hit.length ? { id: f.id, universe: u, address: a, force: true } : { id: f.id, rev: f.rev, universe: u, address: a });
       f.universe = u; f.address = a;   // sofort zeigen, das Neuladen bestätigt
@@ -179,8 +180,8 @@ export function mountPatchGrid(ctx, box, opts) {
     if (!list.length) return;
     const total = list.reduce((n, f) => n + Math.max(1, f.channels), 0);
     if (total > 512) { banner(t('Die Lampen in Universe {universe} brauchen {total} Kanäle – mehr als 512.', { universe: uni, total }), 'bad'); return; }
-    if (!confirm(tn(list.length, '1 Lampe in Universe {universe} ab Kanal 1 lückenlos hintereinander legen (Reihenfolge bleibt)? Die Adressen an den Lampen müssen danach neu eingestellt werden.',
-      '{n} Lampen in Universe {universe} ab Kanal 1 lückenlos hintereinander legen (Reihenfolge bleibt)? Die Adressen an den Lampen müssen danach neu eingestellt werden.', { universe: uni }))) return;
+    if (!(await uiConfirm(tn(list.length, '1 Lampe in Universe {universe} ab Kanal 1 lückenlos hintereinander legen (Reihenfolge bleibt)? Die Adressen an den Lampen müssen danach neu eingestellt werden.',
+      '{n} Lampen in Universe {universe} ab Kanal 1 lückenlos hintereinander legen (Reihenfolge bleibt)? Die Adressen an den Lampen müssen danach neu eingestellt werden.', { universe: uni }), { danger: true, ok: t('Neu verteilen') }))) return;
     let a = 1;
     try {
       for (const f of list) {

@@ -4,6 +4,7 @@
 import { t } from './i18n.js';
 import { fnOptions as fnSelectOptions } from './fnselect.js';
 import { pageHead, emptyCard, infoTip } from './pagekit.js';
+import { uiConfirm } from './uidialog.js';
 
 const DAYS = [t('Mo'), t('Di'), t('Mi'), t('Do'), t('Fr'), t('Sa'), t('So')];
 const ACTIONS = { start: t('starten'), stop: t('stoppen'), cue: t('Ablauf: weiter'), stopAll: t('alles aus'), blackoutOn: t('Blackout an'), blackoutOff: t('Blackout aus') };
@@ -73,7 +74,7 @@ export function mountSchedules(ctx) {
     finally { saving--; lastSave = Date.now(); }
   }
 
-  box.addEventListener('click', (e) => {
+  box.addEventListener('click', async (e) => {
     if (e.target.closest('[data-example]')) {   /* Beispiel: sonntags 09:30 erste Szene an, 12:00 alles aus */
       const first = fns.find((f) => f.type === 'Scene');
       list.push({ id: newId(), name: t('Einlass'), enabled: true, days: [7], time: '09:30', action: 'start', function: first ? first.id : null },
@@ -94,8 +95,9 @@ export function mountSchedules(ctx) {
       render(); save(); return;
     }
     if (e.target.closest('button[data-del]')) {
-      if (!confirm(t('Zeitplan „{name}“ löschen?', { name: s.name }))) return;
-      list.splice(Number(tr.dataset.i), 1); render(); save();
+      if (!(await uiConfirm(t('Zeitplan „{name}“ löschen?', { name: s.name }), { danger: true, ok: t('Löschen') }))) return;
+      const at = list.indexOf(s); if (at < 0) return;   /* inzwischen neu geladen */
+      list.splice(at, 1); render(); save();
     }
   });
   box.addEventListener('change', (e) => {

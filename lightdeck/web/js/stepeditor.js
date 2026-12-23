@@ -8,6 +8,7 @@ import { fnOptions as fnSelectOptions } from './fnselect.js';
 import { t, tn } from './i18n.js';
 import { songOfChaser, songPartOf, partsLine } from './songindex.js';
 import { splitNote, joinNote } from './core/notecore.js';
+import { uiConfirm } from './uidialog.js';
 const INF = 4294967294;
 const PREVIEW_KEY = 'seqedit';   // Übersteuerung für „gewählten Schritt live zeigen“
 const sec = (ms) => (ms === null || ms === undefined || ms >= INF ? '' : String(Math.round(ms / 100) / 10));
@@ -207,7 +208,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
       const missing = [...new Set([...want.keys()].map((k) => Number(k.split(':')[0])))].filter((f) => !have.has(f));
       if (missing.length && draft.length) {
         const nm = missing.map((id) => st.show.fixtures.find((f) => f.qlcId === id)?.name || `#${id}`).join(', ');
-        if (confirm(t('Diese Lampen sind noch nicht in der Sequenz: {list}.\nMit aufnehmen? (In den anderen Schritten bleiben sie aus.)', { list: nm }))) {
+        if ((await uiConfirm(t('Diese Lampen sind noch nicht in der Sequenz: {list}.\nMit aufnehmen? (In den anderen Schritten bleiben sie aus.)', { list: nm }), { ok: t('Aufnehmen'), cancel: t('Nicht aufnehmen') }))) {
           const r = await api.call('sequence.fixtures.add', { id: cue.id, fixtures: missing });
           const zeros = (r.steps?.[0]?.values || []).filter((v) => missing.includes(v[0])).map(([f, c]) => [f, c, 0]);
           for (const s of draft) { s.values.push(...zeros.map((z) => [...z])); s.values.sort((a, b) => a[0] - b[0] || a[1] - b[1]); }
@@ -253,7 +254,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
     }
     const r = await gen.open({ fixtureIds: [...new Set(base.map((v) => v[0]))], base });
     if (!r || !r.steps.length) return;
-    if (r.replace) { if (draft.length && !confirm(t('Die bisherigen {n} Schritte durch {m} neue ersetzen?', { n: draft.length, m: r.steps.length }))) return; draft.length = 0; }
+    if (r.replace) { if (draft.length && !(await uiConfirm(t('Die bisherigen {n} Schritte durch {m} neue ersetzen?', { n: draft.length, m: r.steps.length }), { danger: true, ok: t('Ersetzen') }))) return; draft.length = 0; }
     const first = draft.length;
     draft.push(...r.steps.map((x) => ({ ...x, fresh: t('erzeugt') })));
     selIdx = first; markDirty(); render();
@@ -292,7 +293,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
   q('rows').addEventListener('change', (e) => {
     if (e.target.matches('select.fn')) { const td = e.target.closest('td'); td.querySelector('.stepsong')?.remove(); e.target.insertAdjacentHTML('afterend', songHint(Number(e.target.value))); }
     markDirty(); if (e.target.matches('.fi, .hold, .showauto, select.fn') && draft && !isSeq()) { read(); render(); } else if (e.target.matches('.fi, .hold') && draft) { read(); render(); } });
-  q('rows').addEventListener('click', (e) => {
+  q('rows').addEventListener('click', async (e) => {
     const tr = e.target.closest('tr[data-i]'); if (!tr || !draft) return;
     const i = Number(tr.dataset.i);
     if (e.target.matches('[data-mark]')) { read(); draft[i].mark = e.target.checked; render(); return; }
@@ -308,7 +309,7 @@ export function mountStepEditor(ctx, box, opts = {}) {
     else if (b.hasAttribute('data-dup')) { draft.splice(i + 1, 0, { ...draft[i], values: (draft[i].values || []).map((v) => [...v]), fresh: false, mark: false }); if (isSeq()) selIdx = i + 1; markDirty(); render(); }
     else if (b.classList.contains('cap')) {
       // nicht aus Versehen (Tipp neben den Text) ein eingestelltes Licht überschreiben
-      if ((draft[i].values || []).some((v) => v[2] > 0) && !confirm(t('Schritt {n}: das Licht von jetzt übernehmen? Das ersetzt das bisherige Licht dieses Schritts.', { n: i + 1 }))) return;
+      if ((draft[i].values || []).some((v) => v[2] > 0) && !(await uiConfirm(t('Schritt {n}: das Licht von jetzt übernehmen? Das ersetzt das bisherige Licht dieses Schritts.', { n: i + 1 }), { danger: true, ok: t('Ersetzen') }))) return;
       capture().then((r) => { draft[i].values = r.values.map((v) => [...v]); draft[i].fresh = true; selIdx = i; markDirty(); render(); })
         .catch((err) => banner(err.message, 'bad'));
     }
