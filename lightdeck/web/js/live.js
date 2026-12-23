@@ -53,6 +53,7 @@ import { emptyCard } from './pagekit.js';   /* ⓘ-Hinweise, leere Zustände (Re
 import { mountSettings, stageQuality } from './settings.js';
 import { mountSaveState } from './savestate.js';
 import { mountOrient } from './orient.js';
+import { uiSelect } from './uiselect.js';
 import { setJumpChip } from './jumpchip.js';
 import { drawerSlots } from './drawer.js';
 import { mountStatusFrames } from './statusframes.js';   /* Zustands-Rahmen: Übersteuerung, Blind, Blackout/Vorrang, Überblenden */
@@ -989,6 +990,7 @@ $('#filters').addEventListener('click', (e) => {
 });
 
 // ------------------------------------------------------------------ Layout-Auswahl und Bearbeiten (ab Techniker)
+uiSelect($('#layoutSel'), { acOf: (o) => (o.value === '__new' ? 'sys' : 'play'), title: t('Layout') });   /* eigenes Auswahlfeld (uiselect.js) */
 $('#layoutSel').addEventListener('change', (e) => {
   if (e.target.value === '__new') { newLayout(); return; }
   chooseLayout(e.target.value);

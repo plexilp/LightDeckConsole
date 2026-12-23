@@ -6726,6 +6726,60 @@ await step('Suche findet eigene Inhalte: Palette, Plan, Gerätetyp, Layout, Zeit
   }
 });
 
+await step('Eigenes Auswahlfeld (uiselect.js): Layout-Auswahl mit Tastatur, Type-ahead, Esc, Danebenklicken; <select> bleibt Quelle (value, change)', async () => {
+  await page.click('#areas button[data-area="play"]');
+  const before = await page.evaluate(() => window.ldc.st.layoutId);
+  const btn = '#playBar .uisel-btn';
+  try {
+    await page.waitForSelector(btn, { visible: true, timeout: T(5000) });
+    const info = await page.evaluate((b) => { const e = document.querySelector(b), s = document.querySelector('#layoutSel');
+      return { role: e.getAttribute('role'), exp: e.getAttribute('aria-expanded'), nativeShown: getComputedStyle(s).display !== 'none', text: e.textContent.trim(), cur: s.selectedOptions[0].textContent.trim(), n: s.options.length }; }, btn);
+    assert.deepStrictEqual([info.role, info.exp, info.nativeShown, info.text.startsWith(info.cur)], ['combobox', 'false', false, true], JSON.stringify(info));
+    assert.ok(info.n >= 3, 'mindestens zwei Layouts und „Neues Layout“');
+    const pop = () => page.evaluate(() => { const p = [...document.querySelectorAll('.uisel-pop')].find((x) => !x.hidden); if (!p) return null;
+      return { opts: [...p.querySelectorAll('[role="option"]')].map((o) => o.textContent.trim()), act: p.querySelector('.uisel-opt.act')?.textContent.trim(), ac: p.querySelector('[role="option"]').dataset.ac,
+        exp: document.querySelector('#playBar .uisel-btn').getAttribute('aria-expanded'), focus: document.activeElement === document.querySelector('#playBar .uisel-btn') }; });
+    // Klick öffnet: alle Zeilen, gewählte aktiv, Bereichsfarbe
+    await page.click(btn);
+    let p = await pop();
+    assert.ok(p && p.opts.length === info.n && p.act === info.cur && p.exp === 'true' && p.ac === 'play', JSON.stringify(p));
+    await page.keyboard.press('End'); assert.strictEqual((await pop()).act, p.opts[p.opts.length - 1]);
+    await page.keyboard.press('Home'); assert.strictEqual((await pop()).act, p.opts[0]);
+    await page.keyboard.press('ArrowDown');
+    const want = (await pop()).act;
+    // Enter wählt: <select> hat den Wert, change wirkt (Layout gewechselt), Liste zu, Fokus auf dem Knopf
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((w) => { const s = document.querySelector('#layoutSel'); return s.selectedOptions[0].textContent.trim() === w && window.ldc.st.layoutId === s.value; }, { timeout: T(3000) }, want);
+    p = await pop(); assert.strictEqual(p, null, 'Liste zu');
+    assert.ok(await page.evaluate(() => document.activeElement === document.querySelector('#playBar .uisel-btn') && document.querySelector('#playBar .uisel-btn').textContent.includes(document.querySelector('#layoutSel').selectedOptions[0].textContent.trim())));
+    // Esc schließt ohne Änderung
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await pop(), 'Pfeil öffnet');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    assert.strictEqual(await pop(), null);
+    assert.strictEqual(await page.$eval('#layoutSel', (s) => s.selectedOptions[0].textContent.trim()), want, 'Esc ändert nichts');
+    // Type-ahead: erste Buchstaben springen zur passenden Zeile
+    await page.click(btn);
+    const target = p => p.opts.find((o) => /^[A-Za-z]/.test(o) && o !== want);
+    p = await pop();
+    const tgt = target(p);
+    await page.keyboard.type(tgt.slice(0, 3).toLowerCase());
+    assert.strictEqual((await pop()).act, tgt, 'Type-ahead');
+    // Danebenklicken schließt
+    await page.mouse.click(640, 120);
+    await page.waitForFunction(() => ![...document.querySelectorAll('.uisel-pop')].some((x) => !x.hidden), { timeout: T(2000) });
+    // value von außen: Knopf zieht mit
+    await page.evaluate(() => { const s = document.querySelector('#layoutSel'); s.value = s.options[0].value; });
+    assert.ok(await page.evaluate(() => document.querySelector('#playBar .uisel-btn').textContent.includes(document.querySelector('#layoutSel').options[0].textContent.trim())), 'Knopf folgt value');
+    // Einrichten-Navigation (Handy): Auswahl mit Streifen je Bereich
+    assert.deepStrictEqual(await page.evaluate(() => [...document.querySelectorAll('#setupNavSel option')].slice(0, 3).map((o) => o.dataset.ac)), ['sys', 'room', 'room']);
+  } finally {
+    await page.keyboard.press('Escape');
+    await page.select('#layoutSel', before).catch(() => {});
+  }
+});
+
 // ---------------------------------------------------------------- Redesign R4: Lieder
 /** zwei Lampen mit Helligkeitskanal (Dimmer, sonst Rot) und ihre Adresse – für Szenen, deren Licht sich nicht überschneidet */
 const r4Env = () => page.evaluate(async () => {

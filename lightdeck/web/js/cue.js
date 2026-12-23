@@ -7,6 +7,7 @@ import { t, locale } from './i18n.js';
 import { songOfChaser, onSongIndex, partsLine } from './songindex.js';
 import { KINDS } from './songs.js';
 import { fnOptions } from './fnselect.js';
+import { uiSelect } from './uiselect.js';
 import { emptyCard } from './pagekit.js';
 import { frameFade } from './statusframes.js';
 import { stepTitle, stepText, fnNote, onFnNotes, songByChaser, songHasNotes, songNotesHtml, lineupSummary, notesShown, setNotesShown, onNotesToggle } from './notes.js';
@@ -213,6 +214,7 @@ export function mountCue(ctx) {
   setInterval(() => { if (!$('#areaCue').hidden) renderTimer(); }, 250);
   $('#cuePause').onclick = () => act('cue.pause', { on: !cue?.paused });   // ausdrücklich, kein Umschalten (doppelter Tipp)
 
+  uiSelect($('#cueSel'), { acOf: (o) => (o.textContent.includes('🎵') ? 'song' : 'cue'), title: t('Ablauf wählen') });   /* eigenes Auswahlfeld (uiselect.js) */
   $('#cueSel').addEventListener('change', (e) => { wanted = e.target.value; localStorage.setItem(PREF, wanted); load(wanted); });
   // aus „Einrichten › Alle Funktionen“: diesen Ablauf wählen
   window.addEventListener('ldc:cue-select', (e) => { wanted = String(e.detail); localStorage.setItem(PREF, wanted); renderSelect(); load(wanted); });

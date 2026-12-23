@@ -18,6 +18,7 @@ import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
 import { mountService } from './service.js';
+import { uiSelect } from './uiselect.js';
 import { mountSongs } from './songs.js';
 import { openDrawer, closeDrawer, drawerOpen } from './drawer.js';
 import { mountMedia } from './media.js';
@@ -611,8 +612,10 @@ export function mountSetup(ctx) {
   addEventListener('resize', fitNav);
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
   // Handy: dieselbe Navigation als Auswahlfeld (Gruppen als optgroup)
-  $('#setupNavSel').innerHTML = `<option value="home">${esc(document.querySelector('#setupNav button[data-sub="home"]').textContent)}</option>` + [...document.querySelectorAll('#setupNav .navgrp')].map((g) => `<optgroup label="${esc(g.querySelector('small').textContent)}">${
-    [...g.querySelectorAll('button[data-sub]')].map((b) => `<option value="${b.dataset.sub}">${esc(b.textContent)}</option>`).join('')}</optgroup>`).join('');
+  // (eigenes Auswahlfeld uiselect.js: Streifen in der Bereichsfarbe, Handy als Blatt von unten)
+  $('#setupNavSel').innerHTML = `<option value="home" data-ac="sys">${esc(document.querySelector('#setupNav button[data-sub="home"]').textContent)}</option>` + [...document.querySelectorAll('#setupNav .navgrp')].map((g) => `<optgroup label="${esc(g.querySelector('small').textContent)}">${
+    [...g.querySelectorAll('button[data-sub]')].map((b) => `<option value="${b.dataset.sub}" data-ac="${esc(b.dataset.ac || 'sys')}">${esc(b.textContent)}</option>`).join('')}</optgroup>`).join('');
+  uiSelect($('#setupNavSel'), { title: t('Einrichten') });
   $('#setupNavSel').addEventListener('change', (e) => showSub(e.target.value));
 
   // ---------------------------------------------------------------- Gruppen

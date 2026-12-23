@@ -629,3 +629,47 @@ body.cue-editing #cueEdit { position: relative; }
 .shpage .shhint.bad { color: #ffb08a; }
 .shpage select { max-width: 100%; }
 @media (max-width: 480px) { .shaddr label, .shpage .row label { display: flex; flex-direction: column; align-items: stretch; width: 100%; } }
+
+/* ------------------------------------------------------------------ Eigenes Auswahlfeld (js/uiselect.js) für Navigations-Auswahlen
+   Knopf wie ein Auswahlfeld mit Streifen in der Bereichsfarbe der gewählten Zeile; Liste unter dem Knopf (PC/Tablet) bzw. als Blatt
+   von unten (Handy). Das echte <select> bleibt unsichtbar im Dokument. */
+select.uisel-native { display: none !important; }
+button.uisel-btn:not([data-ac]) { --ac: var(--c-sys); }
+button.uisel-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; min-width: 0; max-width: 100%; padding: 6px 10px 6px 14px; text-align: left;
+  background: #07090d; color: var(--text); border: 1px solid var(--line2); border-radius: 10px; box-shadow: inset 4px 0 0 var(--ac); font: inherit; cursor: pointer; }
+button.uisel-btn:hover:not(:disabled), button.uisel-btn.open { border-color: var(--ac); }
+button.uisel-btn .uisel-cur { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.uisel-btn .uisel-arr { flex: none; color: var(--muted); font-size: 12px; transition: transform .15s; }
+button.uisel-btn.open .uisel-arr { transform: rotate(180deg); }
+button.uisel-btn[hidden] { display: none; }
+.subnavsel button.uisel-btn { flex: 1; min-height: 44px; font-size: 16px; }
+.playbar button.uisel-btn { min-height: 40px; max-width: 280px; background: var(--panel); }
+.cuehead button.uisel-btn { min-width: 220px; max-width: min(420px, 100%); background: var(--panel); }
+.uisel-pop { position: fixed; z-index: 990; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line2); border-radius: 12px;
+  box-shadow: 0 14px 38px rgba(0,0,0,.65); overflow: hidden; color: var(--text); }
+.uisel-pop[hidden] { display: none; }
+.uisel-sheethead { display: none; }
+.uisel-list { overflow-y: auto; overscroll-behavior: contain; padding: 6px; outline: none; }
+.uisel-gl { padding: 10px 10px 4px; font-size: 11.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.uisel-opt:not([data-ac]) { --ac: var(--c-sys); }
+.uisel-opt { display: flex; align-items: center; min-height: 38px; padding: 6px 12px 6px 16px; border-radius: 8px; cursor: pointer; position: relative;
+  white-space: nowrap; }
+.uisel-opt .uisel-ol { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.uisel-opt::before { content: ""; position: absolute; left: 4px; top: 7px; bottom: 7px; width: 4px; border-radius: 3px; background: var(--ac); }
+.uisel-opt.act { background: color-mix(in srgb, var(--ac) 16%, #0b0d12); }
+.uisel-opt[aria-selected="true"] { font-weight: 700; }
+.uisel-opt[aria-selected="true"]::after { content: "✓"; margin-left: auto; padding-left: 12px; color: var(--ac); }
+.uisel-opt.dis { opacity: .45; cursor: default; }
+.uisel-bg { position: fixed; inset: 0; z-index: 989; background: rgba(0,0,0,.55); }
+.uisel-bg[hidden] { display: none; }
+/* Handy: Blatt von unten mit großen Zeilen */
+.uisel-pop.sheet { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 78dvh; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom);
+  animation: uiselup .16s ease-out; }
+.uisel-pop.sheet .uisel-sheethead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px 6px 18px; border-bottom: 1px solid var(--line); }
+.uisel-pop.sheet .uisel-sheethead b { font-size: 16px; }
+.uisel-pop.sheet .uisel-sheethead button { min-width: 44px; min-height: 44px; font-size: 18px; }
+.uisel-pop.sheet .uisel-opt { min-height: 50px; font-size: 16px; padding-left: 20px; }
+.uisel-pop.sheet .uisel-opt::before { left: 6px; top: 9px; bottom: 9px; width: 5px; }
+@keyframes uiselup { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .uisel-pop.sheet { animation: none; } }
+@media (max-width: 640px) { .playbar button.uisel-btn { flex: 1; max-width: none; } .cuehead button.uisel-btn { flex: 1; min-width: 0; } }
