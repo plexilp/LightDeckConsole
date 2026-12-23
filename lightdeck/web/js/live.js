@@ -39,6 +39,7 @@ import { mountFirstSteps } from './firststeps.js';
 import { mountAssistants } from './assistants.js';
 import { mountColorPop } from './colorpop.js';
 import { mountAlerts } from './alerts.js';
+import { mountCompanion } from './companion.js';   /* Begleitdatei: LightDeck-Daten nach Speichern im originalen QLC+ zurückholen */
 import { levelKey } from './lampsources.js';
 import { mountHelp } from './help.js';
 import { mountUpdate } from './update.js';
@@ -1884,7 +1885,8 @@ var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: ()
   padColors: (f) => { const { c, bg } = padStyle(f); return { bg, glow: css(c, 0.9), edge: css(c, 1) }; },
   curPage: () => curPage(), pageOpts: () => pageOpts(), moveItem, wake: () => wake(), resync: () => resync() });
 // Zustands-Rahmen (statusframes.js): vor Live und Ablauf, die sie benutzen
-var frames = ctx.frames = mountStatusFrames({ ...ctx, controllerOf: (k) => controllerOf(k), cue: () => (typeof cueArea === 'undefined' ? null : cueArea?.current) });
+var frames = ctx.frames = mountStatusFrames({ ...ctx, controllerOf: (k) => controllerOf(k), cue: () => (typeof cueArea === 'undefined' ? null : cueArea?.current),
+  openIo: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('io'); } });
 var cueArea = mountCue(ctx);
 const liveArea = mountLive(ctx);
 // Wartung und Warnungen (DMX-Ausgang fehlt, Wartung fällig) – vor Einrichten, das die Betriebsstunden zeigt
@@ -1907,6 +1909,7 @@ const update = mountUpdate(ctx);
 // große Farbauswahl (zuletzt benutzt, eigene Farben, ＋ in die Palette) für alle Farbfelder mit data-pop – überall in der App
 mountColorPop({ api, esc, banner: (...a) => banner(...a), root: document.body, canSave: () => canSetup() });
 const alerts = mountAlerts({ api, st, banner: (...a) => banner(...a) });   // Warnungen: Neustart, Ausgang fehlt
+mountCompanion({ api, banner: (...a) => banner(...a) });
 const assistants = mountAssistants(ctx, {
   canSetup: () => canSetup(), askLogin: () => askLogin(),
   addLayout(l) { st.layouts.push(l); saveLayouts(); chooseLayout(l.id); showArea('play'); },

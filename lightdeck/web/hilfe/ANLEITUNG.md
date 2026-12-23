@@ -200,7 +200,7 @@ Alle Seiten in Einrichten (und Raum, Live, Ablauf) sind gleich aufgebaut – nic
   („Wo benutzt?“, Duplizieren, Löschen).
 - **Mehr …** (aufklappbar, merkt sich je Gerät, ob offen) für Fortgeschrittenes: z. B. Ein-/Ausblenden und Notiz einer Szene,
   Wiederholen/Richtung eines Ablaufs, Mischen/Wirkt auf/Dimmer eines RGB-Musters, Raster und Einrasten einer Show, „aus einem Ablauf
-  füllen“ und ChurchTools im Planer, Regeln der Präsentation, Tonausgang bei Audio & Video.
+  füllen“ und ChurchTools im Planer, Regeln der Präsentation.
 - **Leere Seiten erklären sich:** solange es noch nichts gibt, steht dort eine Karte – was das ist, ein, zwei Knöpfe zum Anfangen
   („＋ Erste Szene anlegen“, „✨ Vorschlagen …“, „📄 Beispiel laden“) und der Weg in die Hilfe.
 - **Vorschau heißt überall „▶ Anspielen“** (Szene, Muster, Bewegung, Ablauf, Lied-Teil).
@@ -359,6 +359,14 @@ angelegt; was es schon gibt (gleicher Name oder Inhalt), ist ausgegraut.
 ### DMX & Eingänge, Mischpult
 
 - **DMX & Eingänge:** wohin das Licht geht; **USB-DMX-Adapter** suchen und Art einstellen (z. B. Enttec Pro oder Open DMX); Art-Net/sACN über ⚙.
+- **Mehrere Ausgänge je Universe** (wie in QLC+): mit **＋ Ausgang** z. B. USB-DMX zu den Lampen **und** Art-Net zu einem Visualizer – alle
+  Ausgänge bekommen dieselben Werte. Je Ausgang ⚙ Einstellungen, ⏸ Pause (hält die letzten Werte), ⬛ Blackout nur für diesen Ausgang und ✕ Entfernen.
+  Pause und Blackout gelten bis zum Neustart (wie in QLC+ 5) und zeigen oben ein gelbes Band. Beim Eingang wählt LightDeck die **Rückmeldung**
+  (LEDs/Motorfader am Pult) passend dazu, änderbar unter „Rückmeldung an“.
+- **🔊 Ton** (unten in DMX & Eingänge): Tonausgang mit Puffer, Toneingang mit Abtastrate, Mono/Stereo und Pegel-Anzeige. Gilt für das Gerät, nicht fürs Projekt.
+- **Für originales QLC+:** Projekte › **⬇ Für originales QLC+ (ZIP)** packt Projekt, eigene Gerätetypen, Anleitung und die Begleitdatei
+  `<Projekt>.lightdeck.json` zusammen und warnt, was QLC+ nicht kennt (Show-Blenden „einrechnen“ oder „nur warnen“, Vorgabe unter ⚙ › Projekt).
+  Wurde ein Projekt im originalen QLC+ gespeichert, holt LightDeck Layouts, Lieder & Co. beim Öffnen nach Rückfrage aus der Begleitdatei zurück.
 - **Tasten & Regler:** MIDI-Controller oder Taster anlernen und auf Szenen, Ablauf „Weiter“, Master oder Blackout legen – wirkt auch ohne offenen Browser.
 - **⌨ Numpad nur für LightDeck** (Linux/Raspberry Pi, oben in „Tasten & Regler“): ein USB- oder Funk-Numpad auswählen – dann gehört es ganz
   LightDeck und tippt **nirgends mehr hinein** (auch nicht am Bildschirm des Pi). Die Tasten belegst du wie bei einem Controller

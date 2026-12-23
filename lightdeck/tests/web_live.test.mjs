@@ -3671,6 +3671,64 @@ await step('Einrichten › Ein-/Ausgänge: Universes anzeigen, umbenennen, neues
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › DMX & Eingänge: mehrere Ausgänge (＋/⏸/⬛/✕), Hinweis-Band, Rückmeldung, Karte „Ton“ (K2–K4)', async () => {
+  const api = (m, p) => page.evaluate((mm, pp) => window.ldc.api.call(mm, pp), m, p);
+  const io0 = await api('io.get');
+  const lb = io0.plugins.findIndex((p) => p.name === 'Loopback' && p.outputs.length >= 3);
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('io');
+  if (lb < 0) console.log('    (kein Loopback-Plugin – Ausgänge übersprungen)');
+  else {
+    const outs = () => api('io.get').then((r) => r.universes[0].outputs);
+    await api('io.output.set', { universe: 1, index: 0, plugin: 'Loopback', line: 0 });
+    await page.waitForSelector('#ioRows tr[data-u="1"] .ioOutAdd', { timeout: T(5000) });
+    await clickRetry('#ioRows tr[data-u="1"] .ioOutAdd');
+    await selectRetry('#ioRows tr[data-u="1"] select.outnew', `${lb}:1`,
+      () => window.ldc.api.call('io.get').then((r) => r.universes[0].outputs.length === 2));
+    await page.waitForFunction(() => document.querySelectorAll('#ioRows tr[data-u="1"] .ioout[data-i]').length === 2 && /dieselben|same/.test(document.querySelector('#ioRows tr[data-u="1"] .iohint')?.textContent || ''), { timeout: T(5000) });
+    // belegte Leitung ist im zweiten Feld gesperrt
+    assert.ok(await page.$eval('#ioRows tr[data-u="1"] select.outx[data-i="1"]', (s, v) => [...s.options].find((o) => o.value === v)?.disabled, `${lb}:0`), 'Leitung 0 gesperrt');
+    // Pause am zweiten Ausgang: Zeile gelb gestrichelt, Hinweis-Band oben; noch einmal = weiter
+    await clickRetry('#ioRows tr[data-u="1"] .ioPause[data-i="1"]');
+    await page.waitForFunction(() => window.ldc.api.call('io.get').then((r) => r.universes[0].outputs[1].paused), { timeout: T(5000), polling: 200 });
+    await page.waitForSelector('#ioRows tr[data-u="1"] .ioout.paused[data-i="1"]', { timeout: T(5000) });
+    await page.waitForSelector('#sfBands [data-sfband="output"]', { timeout: T(5000) });
+    await clickRetry('#ioRows tr[data-u="1"] .ioBo[data-i="0"]');
+    await page.waitForFunction(() => window.ldc.api.call('io.get').then((r) => r.universes[0].outputs[0].blackout), { timeout: T(5000), polling: 200 });
+    await page.waitForFunction(() => /2/.test(document.querySelector('#sfBands [data-sfband="output"]')?.textContent || ''), { timeout: T(5000) });
+    await clickRetry('#ioRows tr[data-u="1"] .ioBo[data-i="0"]');
+    await clickRetry('#ioRows tr[data-u="1"] .ioPause[data-i="1"]');
+    await page.waitForFunction(() => !document.querySelector('#sfBands [data-sfband="output"]'), { timeout: T(5000) });
+    // ✕ entfernt den zweiten Ausgang (Rückfrage)
+    dialogAnswer = { confirm: true };
+    await clickRetry('#ioRows tr[data-u="1"] .ioRm[data-i="1"]');
+    await page.waitForFunction(() => window.ldc.api.call('io.get').then((r) => r.universes[0].outputs.length === 1), { timeout: T(5000), polling: 200 });
+    dialogAnswer = {};
+    assert.deepStrictEqual((await outs()).map((o) => o.line), [0]);
+    // Eingang wählen → Rückmeldung passend dazu, Feld „Rückmeldung an“
+    const inIdx = io0.plugins.findIndex((p) => p.name === 'Loopback');
+    await selectRetry('#ioRows tr[data-u="1"] select.in', `${inIdx}:2`,
+      () => window.ldc.api.call('io.get').then((r) => r.universes[0].feedback?.line === 2));
+    await page.waitForSelector('#ioRows tr[data-u="1"] select.fb', { timeout: T(5000) });
+    await selectRetry('#ioRows tr[data-u="1"] select.fb', '', () => window.ldc.api.call('io.get').then((r) => !r.universes[0].feedback));
+    await api('io.input.set', { universe: 1, plugin: null });
+    await api('io.output.set', { universe: 1, index: 0, plugin: null });
+  }
+  // Karte „Ton“: Abtastrate wählen, kommt an; Medien verlinken hierher
+  await page.waitForSelector('#ioAudio select[data-a="sampleRate"]', { timeout: T(5000) });
+  await selectRetry('#ioAudio select[data-a="sampleRate"]', '48000', () => window.ldc.api.call('audio.devices').then((d) => d.sampleRate === 48000));
+  await api('audio.device.set', { sampleRate: 44100 });
+  await clickRetry('#ioAudio [data-preview]');
+  await page.waitForFunction(() => window.ldc.api.call('audio.devices').then((d) => d.preview), { timeout: T(5000), polling: 200 });
+  await clickRetry('#ioAudio [data-preview]');
+  await page.waitForFunction(() => window.ldc.api.call('audio.devices').then((d) => !d.preview), { timeout: T(5000), polling: 200 });
+  await subnav('media');
+  await page.waitForSelector('#setupMedia [data-open-audio]', { timeout: T(5000) });
+  await clickNow('#setupMedia [data-open-audio]');
+  await page.waitForFunction(() => !document.querySelector('#setupIo').hidden, { timeout: T(5000) });
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Notfall-Looks: in Einrichten › DMX & Eingänge einrichten, Knopf 🆘 öffnet die Auswahl, Look stoppt alles andere', async () => {
   const api = (m, p) => page.evaluate((mm, pp) => window.ldc.api.call(mm, pp), m, p);
   try {
@@ -7463,6 +7521,44 @@ await step('Zustands-Rahmen: Übersteuerung an Lampe/Raumbild („gesteuert durc
     dialogAnswer = {};
     await clickNow('#areas button[data-area="play"]').catch(() => {});
   }
+});
+
+await step('Für originales QLC+ (K1): Vorgabe in ⚙ › Projekt, Export-Dialog mit Show-Blenden und Wahl, ZIP; Begleitdatei nach Speichern im Original wiederherstellen', async () => {
+  const api = (m, p) => page.evaluate((mm, pp) => window.ldc.api.call(mm, pp), m, p);
+  const fs = await import('node:fs');
+  // Vorgabe „nur warnen“ in den Einstellungen
+  await page.click('#tMenu'); await clickNow('#menu button[data-m="settings"]');
+  await page.waitForSelector('#dlgSettings[open]', { timeout: T(5000) });
+  await clickNow('#dlgSettings [data-tab="projekt"]');
+  await selectRetry('#stQlcFades', 'warn', () => window.ldc.api.call('project.extra.get', { key: 'qlcExport' }).then((r) => r.value?.showFades === 'warn'));
+  await page.evaluate(() => document.querySelector('#dlgSettings').close());
+  const sc = (await api('function.list')).find((f) => f.type === 'Scene');
+  const sh = await api('show.create', { name: 'Export-Show' });
+  await api('show.set', { id: sh.id, tracks: [{ name: 'Licht', items: [{ function: sc.id, start: 0, duration: 2000, fadeIn: 1500 }] }] });
+  await clickNow('#tMenu'); await clickNow('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open]');
+  await clickNow('#pjQlcExport');
+  await page.waitForSelector('#dlgQlcExport[open] .qxfades li', { timeout: T(5000) });
+  assert.match(await page.$eval('#dlgQlcExport .qxfades li', (e) => e.textContent), /Export-Show/);
+  assert.ok(await page.$eval('#dlgQlcExport input[name="qxFade"][value="warn"]', (e) => e.checked), 'Vorgabe aus den Einstellungen');
+  await page.click('#dlgQlcExport input[name="qxFade"][value="bake"]');
+  await page.waitForFunction(() => /eingerechnet|baked/.test(document.querySelector('#dlgQlcExport .qxwarn')?.textContent || ''), { timeout: T(3000) });
+  await clickNow('#dlgQlcExport [data-zip]');
+  await page.waitForFunction(() => (window.ldcLastQlcExport || []).some((n) => n.endsWith('.qxw')) && window.ldcLastQlcExport.some((n) => n.endsWith('.lightdeck.json')), { timeout: T(5000) });
+  await page.evaluate(() => document.querySelector('#dlgProjects').close());
+  await api('function.delete', { id: sh.id });
+  await api('project.extra.set', { key: 'qlcExport', value: null });
+  // Begleitdatei: speichern, „im originalen QLC+ speichern“ (ohne <LightDeck>), öffnen → Rückfrage → Daten wieder da
+  await api('project.extra.set', { key: 'fnNotes', value: { [sc.id]: 'Web-Notiz' } });
+  await api('project.save', { name: 'Web Begleit' });
+  const dir = (await api('project.files.list')).dir;
+  const file = `${dir}/Web Begleit.qxw`;
+  fs.writeFileSync(file, fs.readFileSync(file, 'utf8').replace(/\s*<LightDeck Version="1">[\s\S]*?<\/LightDeck>/, ''));
+  dialogAnswer = { confirm: true };
+  await api('project.open', { name: 'Web Begleit' });
+  await page.waitForFunction((id) => window.ldc.api.call('project.extra.get', { key: 'fnNotes' }).then((r) => r.value?.[id] === 'Web-Notiz'), { timeout: T(10000), polling: 300 }, sc.id);
+  dialogAnswer = {};
+  await api('project.extra.set', { key: 'fnNotes', value: null });
 });
 
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {

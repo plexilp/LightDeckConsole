@@ -357,6 +357,10 @@ worden aangemaakt; wat al bestaat (zelfde naam of inhoud) is grijs.
 ### DMX & ingangen, mengpaneel
 
 - **DMX & ingangen:** waarheen het licht gaat; **USB-DMX-adapter** zoeken en type instellen (bijv. Enttec Pro of Open DMX); Art-Net/sACN via ⚙.
+- **Meerdere uitgangen per universe** (zoals in QLC+): **＋ Uitgang** voegt bijv. USB-DMX naar de lampen **en** Art-Net naar een visualizer toe –
+  alle uitgangen krijgen dezelfde waarden. Per uitgang ⚙ instellingen, ⏸ pauze, ⬛ blackout alleen voor deze uitgang en ✕ verwijderen (tot herstart, zoals in QLC+ 5).
+- **🔊 Geluid** (onderaan DMX & ingangen): geluidsuitgang met buffer, geluidsingang met samplefrequentie, mono/stereo en niveaumeter.
+- **Voor origineel QLC+:** Projecten › **⬇ Voor origineel QLC+ (ZIP)** met eigen apparaattypes, handleiding en begeleidend bestand `<project>.lightdeck.json`.
 - **Toetsen & regelaars:** MIDI-controller of drukknop aanleren en koppelen aan scènes, cuelijst “Verder”, master of blackout – werkt ook zonder geopende browser.
 - **⌨ Numpad alleen voor LightDeck** (Linux/Raspberry Pi, bovenaan in “Toetsen & regelaars”): kies een usb- of draadloos numpad – dan is het helemaal van
   LightDeck en typt **nergens meer in** (ook niet op het scherm van de Pi). De toetsen wijs je toe zoals bij een controller

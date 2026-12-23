@@ -457,6 +457,19 @@ b.bad { color: var(--bad, #e05050); }
 .ioNetForm input { width: 11rem; }
 .ioNetForm input[type=number] { width: 6rem; }
 .ioNetForm .hint { flex-basis: 100%; margin: 0; }
+/* mehrere Ausgänge je Universe (KONZEPT-QLC-KOMPATIBILITAET K2): je Ausgang eine Zeile, Zustand Pause/Blackout deutlich */
+.iooutcell .ioout { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 6px; padding: 3px 6px; margin: 0 0 4px; border: 1px solid transparent; border-radius: 10px; }
+.iooutcell .ioout.paused, .iooutcell .ioout.held { border: 2px dashed #e0b040; background: #241f10; }
+.iooutcell .ioout.missing { border: 2px dashed var(--bad, #e05050); }
+.iooutcell .ioouttools { display: inline-flex; gap: 4px; }
+.iooutcell .ioouttools button { min-width: 40px; min-height: 40px; }
+.iooutcell .ioouttools button[aria-pressed="true"] { background: #4a3a10; border-color: #e0b040; color: #fff; }
+.iooutcell .iostate { font-size: 12px; font-weight: 600; padding: 2px 8px; border-radius: 999px; background: #3a3010; color: #ffd870; }
+.iooutcell .iostate.bad { background: #3a1512; color: #ff9a8a; }
+.iooutcell .ioOutAdd { min-height: 40px; }
+.iooutcell .iohint { margin: 4px 0 0; }
+.iooutcell .iolbl { font-size: 12px; }
+.iotable .iofb { display: inline-flex; align-items: center; gap: 6px; margin: 4px 8px 4px 0; }
 
 /* Layout-Element Tempo */
 .widget.wtempo .wbpm { font-size: 30px; font-weight: 700; font-variant-numeric: tabular-nums; margin: 4px 0; }
@@ -2235,3 +2248,20 @@ dialog.prdlg { width: min(1180px, 97vw); max-height: 96vh; }
 .cuecard.next b { font-size: 18px; }
 .cuecard .cuenotes { margin-top: 2px; padding: 6px 10px; }
 .cuectl button { min-height: 54px; }
+
+/* Export für originales QLC+ (js/qlcexportdlg.js, KONZEPT-QLC-KOMPATIBILITAET K1) und Karte „Ton“ (js/audiosetup.js, K4) */
+#dlgQlcExport fieldset { margin: 10px 0; border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; }
+#dlgQlcExport ul { margin: 4px 0 8px; padding-left: 18px; }
+#dlgQlcExport .qxrename li { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 4px 0; }
+#dlgQlcExport .qxrename button, #dlgQlcExport .dlgbtns button { min-height: 40px; }
+#dlgQlcExport .qxwarn { list-style: none; padding-left: 0; }
+#dlgQlcExport .qxwarn li { margin: 4px 0; overflow-wrap: anywhere; }
+#dlgQlcExport .qxlist li { overflow-wrap: anywhere; }
+.ioaudio { margin-top: 16px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 12px; background: #10141c; }
+.ioaudio .audiogrid { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 10px 16px; }
+.ioaudio fieldset { border: 1px solid var(--line); border-radius: 10px; padding: 8px 12px; min-width: 0; }
+.ioaudio label { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 6px 0; }
+.ioaudio .audiolevel { align-items: center; gap: 10px; }
+.ioaudio .audiolevel button { min-height: 40px; }
+.ioaudio meter { flex: 1 1 120px; min-width: 100px; height: 18px; }
+.audiodevrow { align-items: center; gap: 8px; flex-wrap: wrap; }

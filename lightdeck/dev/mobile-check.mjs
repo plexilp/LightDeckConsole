@@ -184,6 +184,23 @@ for (const [view, vp] of [['handy', { width: 390, height: 844 }], ['tablet', { w
   await sub('io'); await scrollTo('#setupIo'); await shot('09a-dmx-eingaenge');
   ok(`${view}: DMX & Eingänge – Adapter-Abschnitt oben`, await page.$eval('#ioDmxUsb', (e) => e.getBoundingClientRect().height > 30 && e.compareDocumentPosition(document.querySelector('#ioRows')) & Node.DOCUMENT_POSITION_FOLLOWING));
   ok(`${view}: DMX & Eingänge ohne Überlauf`, !(await overflow()), await overflow());
+  // mehrere Ausgänge je Universe (KONZEPT-QLC-KOMPATIBILITAET K2/K3): ＋ antippen, zweiter Ausgang, ⏸ antippen → gelbe Zeile und Band
+  const lb = await page.evaluate(() => window.ldc.api.call('io.get').then((r) => r.plugins.findIndex((p) => p.name === 'Loopback' && p.outputs.length >= 3)));
+  if (lb >= 0) {
+    await page.evaluate(() => window.ldc.api.call('io.output.set', { universe: 1, index: 0, plugin: 'Loopback', line: 0 })); await sleep(800);
+    await page.tap('#ioRows tr[data-u="1"] .ioOutAdd'); await sleep(600);
+    await page.select('#ioRows tr[data-u="1"] select.outnew', `${lb}:1`); await sleep(900);
+    await page.tap('#ioRows tr[data-u="1"] .ioPause[data-i="1"]'); await sleep(1200);
+    await scrollTo('#ioRows'); await shot('09b-mehrere-ausgaenge');
+    const right = await page.evaluate(() => Math.max(...[...document.querySelectorAll('#ioRows tr[data-u="1"] *')].map((e) => e.getBoundingClientRect().right)) - document.documentElement.clientWidth);
+    ok(`${view}: Ausgänge-Zeilen passen in die Breite`, right <= 2, `${Math.round(right)} px zu breit`);
+    ok(`${view}: Band „Ausgang pausiert“`, !!(await page.$('#sfBands [data-sfband="output"]')));
+    const pauseBox = await page.$eval('#ioRows tr[data-u="1"] .ioPause[data-i="1"]', (b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; });
+    ok(`${view}: Knöpfe groß genug für Touch`, pauseBox[0] >= 40 && pauseBox[1] >= 40, pauseBox.join('×'));
+    await page.evaluate(() => window.ldc.api.call('io.output.remove', { universe: 1, index: 1 }).then(() => window.ldc.api.call('io.output.remove', { universe: 1, index: 0 }))); await sleep(600);
+  }
+  await scrollTo('#ioAudio'); await shot('09c-ton');
+  ok(`${view}: Karte „Ton“ ohne Überlauf`, await page.$eval('#ioAudio', (e) => e.getBoundingClientRect().right <= document.documentElement.clientWidth + 2));
   await sub('present'); await scrollTo('#setupPresent'); await shot('09-praesentation');
   ok(`${view}: Präsentation ohne Überlauf`, !(await overflow()), await overflow());
   // Hinweis-Dialog

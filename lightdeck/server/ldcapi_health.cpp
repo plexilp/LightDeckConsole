@@ -117,16 +117,22 @@ QJsonArray LdcApi::healthWarnings() const
     for (quint32 u : used)
     {
         const QString uname = u < quint32(names.size()) && !names.at(int(u)).isEmpty() ? names.at(int(u)) : QString("Universe %1").arg(u + 1);
-        const OutputPatch *op = io->outputPatch(u);
-        if (op == nullptr || !op->isPatched() || op->plugin() == nullptr)
+        // alle Ausgänge des Universe (QLC+ kann mehrere), nicht nur den ersten
+        const int n = io->outputPatchesCount(u);
+        bool any = false;
+        for (int i = 0; i < n; i++)
         {
+            const OutputPatch *op = io->outputPatch(u, i);
+            if (op == nullptr || !op->isPatched())
+                continue;
+            any = true;
+            if (op->plugin() == nullptr || op->output() >= quint32(op->plugin()->outputs().size()))
+                out.append(QJsonObject{ { "kind", "missing" }, { "universe", qint64(u) + 1 }, { "index", i },
+                                        { "text", QString("%1: Ausgang „%2“ nicht gefunden – DMX-Adapter abgesteckt oder Netzwerkknoten weg?").arg(uname, op->pluginName()) } });
+        }
+        if (!any)
             out.append(QJsonObject{ { "kind", "nooutput" }, { "universe", qint64(u) + 1 },
                                     { "text", QString("%1: kein Ausgang gewählt – das Licht geht nirgends hin.").arg(uname) } });
-            continue;
-        }
-        if (op->output() >= quint32(op->plugin()->outputs().size()))
-            out.append(QJsonObject{ { "kind", "missing" }, { "universe", qint64(u) + 1 },
-                                    { "text", QString("%1: Ausgang „%2“ nicht gefunden – DMX-Adapter abgesteckt oder Netzwerkknoten weg?").arg(uname, op->pluginName()) } });
     }
     const int service = QSettings().value(SERVICE_KEY, 0).toInt();
     if (service > 0)

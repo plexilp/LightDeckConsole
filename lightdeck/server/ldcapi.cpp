@@ -603,14 +603,14 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "cue.get", Guest }, { "cue.go", Operator }, { "cue.back", Operator }, { "cue.goto", Operator }, { "cue.stop", Operator }, { "cue.pause", Operator },
         { "engine.get", Guest }, { "engine.level.set", Operator }, { "engine.override.set", Operator }, { "engine.override.clear", Operator }, { "engine.releaseAll", Operator }, { "engine.releaseFixture", Operator }, { "engine.blackout.set", Operator }, { "engine.grandMaster.set", Operator }, { "engine.grandMaster.mode", Technician },
         { "universe.list", Guest }, { "universe.values", Guest },
-        { "project.info", Guest }, { "project.export", Guest }, { "project.export.subset", Guest }, { "project.save", Technician },
+        { "project.info", Guest }, { "project.export", Guest }, { "project.export.subset", Guest }, { "project.save", Technician }, { "project.companion.get", Technician }, { "project.companion.restore", Technician }, { "project.companion.dismiss", Technician },
         { "project.import", Admin }, { "project.merge.preview", Technician }, { "project.merge", Technician }, { "project.files.list", Technician }, { "project.versions.list", Technician },
         { "project.open", Admin }, { "project.new", Admin }, { "project.autostart.set", Admin }, { "project.startup.set", Technician },
         { "palette.list", Guest }, { "palette.values", Operator }, { "palette.create", Technician }, { "palette.update", Technician }, { "palette.delete", Technician },
         { "collection.get", Guest }, { "collection.create", Technician }, { "collection.update", Technician },
         { "efx.get", Guest }, { "efx.create", Technician }, { "efx.update", Technician },
-        { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "show.state", Guest }, { "show.play", Operator }, { "show.pause", Operator }, { "show.stop", Operator }, { "show.seek", Operator }, { "show.loop", Operator }, { "show.marker", Operator }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
-        { "io.get", Technician }, { "keypad.get", Technician }, { "keypad.set", Admin }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin },
+        { "media.list", Guest }, { "audio.trigger.state", Guest }, { "audio.trigger.simulate", Admin }, { "audio.devices", Technician }, { "audio.device.set", Admin }, { "audio.input.preview", Technician }, { "media.get", Guest }, { "media.delete", Technician }, { "audio.create", Technician }, { "video.create", Technician }, { "script.get", Guest }, { "script.create", Technician }, { "script.set", Technician }, { "show.get", Guest }, { "show.create", Technician }, { "show.set", Technician }, { "show.state", Guest }, { "show.play", Operator }, { "show.pause", Operator }, { "show.stop", Operator }, { "show.seek", Operator }, { "show.loop", Operator }, { "show.marker", Operator }, { "matrix.algorithms", Guest }, { "matrix.custom.list", Guest }, { "matrix.custom.store", Technician }, { "matrix.custom.delete", Technician }, { "matrix.get", Guest }, { "matrix.create", Technician }, { "matrix.update", Technician },
+        { "io.get", Technician }, { "keypad.get", Technician }, { "keypad.set", Admin }, { "io.status", Guest }, { "input.simulate", Admin }, { "io.input.profile.set", Admin }, { "io.universe.passthrough.set", Admin }, { "io.dmxusb.get", Technician }, { "io.dmxusb.set", Admin }, { "io.dmxusb.rescan", Admin }, { "io.universe.remove", Admin }, { "io.output.set", Admin }, { "io.output.params.set", Admin }, { "io.input.set", Admin }, { "io.output.add", Admin }, { "io.output.remove", Admin }, { "io.output.state.set", Admin }, { "io.feedback.set", Admin },
         { "io.universe.add", Admin }, { "io.universe.rename", Admin }, { "fixture.list", Guest }, { "library.definition.get", Guest },
         { "library.definition.store", Admin }, { "library.definition.merge", Admin }, { "library.definition.update", Admin }, { "library.definition.undo", Admin }, { "library.definition.delete", Admin }, { "library.definition.rename", Technician },
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician }, { "project.live.set", Operator },
@@ -638,11 +638,11 @@ QStringList LdcApi::methodNames() const
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture", "sequence.fixtures.add",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
                         "project.undo", "project.redo", "engine.get", "engine.level.set", "engine.override.set", "engine.override.clear", "engine.releaseAll", "engine.releaseFixture", "engine.blackout.set", "engine.grandMaster.set", "engine.grandMaster.mode",
-                        "universe.list", "universe.values", "project.info", "project.export", "project.export.subset", "project.save", "project.import", "project.merge.preview", "project.merge",
+                        "universe.list", "universe.values", "project.info", "project.export", "project.export.subset", "project.save", "project.companion.get", "project.companion.restore", "project.companion.dismiss", "project.import", "project.merge.preview", "project.merge",
                         "project.files.list", "project.versions.list", "project.open", "project.new", "project.autostart.set", "project.startup.set",
                         "palette.list", "palette.values", "palette.create", "palette.update", "palette.delete",
-                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "show.state", "show.play", "show.pause", "show.stop", "show.seek", "show.loop", "show.marker", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
-                        "io.get", "io.status", "keypad.get", "keypad.set", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename",
+                        "collection.get", "collection.create", "collection.update", "efx.get", "efx.create", "efx.update", "media.list", "audio.trigger.state", "audio.trigger.simulate", "audio.devices", "audio.device.set", "audio.input.preview", "media.get", "media.delete", "audio.create", "video.create", "script.get", "script.create", "script.set", "show.get", "show.create", "show.set", "show.state", "show.play", "show.pause", "show.stop", "show.seek", "show.loop", "show.marker", "matrix.algorithms", "matrix.custom.list", "matrix.custom.store", "matrix.custom.delete", "matrix.get", "matrix.create", "matrix.update",
+                        "io.get", "io.status", "keypad.get", "keypad.set", "input.simulate", "io.input.profile.set", "io.universe.passthrough.set", "io.universe.remove", "io.dmxusb.get", "io.dmxusb.set", "io.dmxusb.rescan", "io.output.set", "io.output.params.set", "io.input.set", "io.universe.add", "io.universe.rename", "io.output.add", "io.output.remove", "io.output.state.set", "io.feedback.set",
                         "fixture.list", "library.definition.get", "library.definition.store", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete", "library.definition.rename",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
@@ -1144,6 +1144,10 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchShow(method, params, errCode, errMsg);
     if (method.startsWith("matrix."))
         return dispatchMatrix(method, params, errCode, errMsg);
+    if (method.startsWith("project.companion."))
+        return dispatchCompanion(method, params, client.role >= Admin, errCode, errMsg);   // LightDeck Console: ldcapi_companion.cpp
+    if (method == "io.output.add" || method == "io.output.remove" || method == "io.output.state.set" || method == "io.feedback.set")
+        return dispatchOutputs(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_outputs.cpp
     if (method.startsWith("io.") || method == "input.simulate")
         return dispatchIo(method, params, errCode, errMsg);
     if (method.startsWith("keypad."))
@@ -1425,7 +1429,11 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         int defs = 0;
         if (params.value("definitions").toBool())
             insertFixtureDefs(xml, m_doc->fixtures(), defs);   // ldcapi_merge.cpp
-        return QJsonObject{ { "format", "qxw" }, { "xml", QString::fromUtf8(xml) }, { "definitions", defs } };
+        QJsonObject out{ { "format", "qxw" }, { "xml", QString::fromUtf8(xml) }, { "definitions", defs } };
+        // "companion": Inhalt der Begleitdatei mitliefern (Export für originales QLC+, ldcapi_companion.cpp)
+        if (params.value("companion").toBool())
+            out.insert("companion", companionData());
+        return out;
     }
 
     // --- Eigene Projektdaten im Abschnitt <LightDeck> (Layouts, Raum-Zusätze …)
@@ -1436,11 +1444,17 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         static const QRegularExpression keyRx("^[A-Za-z0-9_.-]{1,64}$");
         if (method == "project.extra.get")
         {
+            // Felder mit Geheimnis-Namen nie herausgeben (gemeinsame Liste LdcProjectData::isSecretKey). Ohne Schlüssel bleibt es
+            // für alle Rollen lesbar: die Live-Ansicht (show.js) lädt damit Raum und Layouts, auch für Gäste
             if (key.isEmpty())
-                return pd->data();
-            if (!keyRx.match(key).hasMatch())
+            {
+                QJsonObject all = LdcProjectData::scrubSecrets(pd->data()).toObject();
+                all.remove(QStringLiteral("projectMeta"));
+                return all;
+            }
+            if (!keyRx.match(key).hasMatch() || LdcProjectData::isSecretKey(key))
                 return invalid("ungültiger \"key\"");
-            return QJsonObject{ { "key", key }, { "value", pd->value(key) }, { "rev", qint64(extraRev(key)) } };
+            return QJsonObject{ { "key", key }, { "value", LdcProjectData::scrubSecrets(pd->value(key)) }, { "rev", qint64(extraRev(key)) } };
         }
         if (!keyRx.match(key).hasMatch())
             return invalid("\"key\" fehlt oder ist ungültig (A–Z, 0–9, _ . -, max. 64)");
@@ -1788,9 +1802,11 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
             if (!path.endsWith(".qxw"))
                 return fail("invalid", "\"path\" muss auf .qxw enden");
             bool ok = false;
+            stampProjectMeta();   // Kennung + Zeitpunkt für die Begleitdatei (ldcapi_companion.cpp)
             emit requestProjectSave(path, ok);
             if (!ok)
                 return fail("failed", "Speichern fehlgeschlagen");
+            writeCompanion(path);
             return QJsonObject{ { "saved", true }, { "name", QFileInfo(path).completeBaseName() }, { "path", path } };
         }
         if (name.isEmpty())
@@ -1814,9 +1830,11 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
         // Anzeige „⟳ speichert …“ auf allen Geräten (das Speichern selbst läuft im Hauptthread)
         broadcast("project", "project.saving", QJsonObject{ { "name", name }, { "kind", kind } });
         bool ok = false;
+        stampProjectMeta();   // Kennung + Zeitpunkt für die Begleitdatei (ldcapi_companion.cpp)
         emit requestProjectSave(path, ok);
         if (!ok)
             return fail("failed", "Speichern fehlgeschlagen");
+        writeCompanion(path);   // <Projekt>.lightdeck.json: LightDeck-Daten überstehen das Speichern im originalen QLC+
         m_lastSaved = QDateTime::currentDateTime();
         m_lastSaveKind = kind;
         // Start-Projekt mit aktualisieren, wenn es dieses Projekt ist
@@ -1853,6 +1871,7 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
         {
             QVariantMap r2;
             emit requestAppAction("project.setFileName", QVariantMap{ { "path", pathFor(name) } }, r2);
+            m_companionSkipNext = true;   // bewusst ältere Fassung: nicht „neuere Begleitdatei wiederherstellen?“ fragen
         }
         return QJsonObject{ { "opened", true }, { "name", name }, { "version", version.isEmpty() ? QJsonValue() : QJsonValue(version) } };
     }
@@ -1949,14 +1968,18 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         for (quint32 u = 0; u < io->universesCount(); u++)
         {
             Universe *uni = io->universe(u);
-            QJsonArray names;
+            QJsonArray names, held;
             for (int i = 0; uni && i < uni->outputPatchesCount(); i++)
             {
                 const OutputPatch *op = uni->outputPatch(i);
                 if (op != nullptr && op->isPatched())
                     names.append(op->outputName());
+                // pausiert / eigener Blackout (nicht der allgemeine) – für den Hinweis im Zustands-Rahmen
+                if (op != nullptr && (op->paused() || (op->blackout() && !io->blackout())))
+                    held.append(QJsonObject{ { "index", i }, { "plugin", op->pluginName() }, { "name", op->outputName() },
+                                             { "paused", op->paused() }, { "blackout", op->blackout() && !io->blackout() } });
             }
-            list.append(QJsonObject{ { "universe", qint64(u + 1) }, { "outputs", names.size() }, { "names", names } });
+            list.append(QJsonObject{ { "universe", qint64(u + 1) }, { "outputs", names.size() }, { "names", names }, { "held", held } });
         }
         return list;
     }
@@ -1968,19 +1991,10 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         {
             Universe *uni = io->universe(quint32(u));
             QJsonArray outs;
+            // alle Ausgänge mit ihrer Stelle in QLC+ („index“), auch wenn das Plugin fehlt (ldcapi_outputs.cpp)
             for (int i = 0; uni && i < uni->outputPatchesCount(); i++)
-            {
-                const OutputPatch *op = uni->outputPatch(i);
-                if (op != nullptr && op->isPatched())
-                {
-                    QJsonObject prm;
-                    const QMap<QString, QVariant> pp = const_cast<OutputPatch *>(op)->getPluginParameters();
-                    for (auto it = pp.constBegin(); it != pp.constEnd(); ++it)
-                        prm.insert(it.key(), QJsonValue::fromVariant(it.value()));
-                    outs.append(QJsonObject{ { "plugin", op->pluginName() }, { "line", qint64(op->output()) }, { "name", op->outputName() },
-                                             { "params", prm } });
-                }
-            }
+                if (const OutputPatch *op = uni->outputPatch(i))
+                    outs.append(outputJson(op, i));
             QJsonValue in;
             const InputPatch *ip = uni ? uni->inputPatch() : nullptr;
             if (ip != nullptr && ip->isPatched())
@@ -1998,7 +2012,8 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
                                   { "profile", prof == KInputNone ? QString() : prof }, { "channels", chNames } };
             }
             unis.append(QJsonObject{ { "universe", u + 1 }, { "name", names.value(u) }, { "outputs", outs }, { "input", in },
-                                     { "passthrough", uni ? uni->passthrough() : false } });
+                                     { "passthrough", uni ? uni->passthrough() : false }, { "feedback", feedbackJson(quint32(u)) },
+                                     { "feedbackCandidates", feedbackCandidates(quint32(u)) } });
         }
         QJsonArray plugins;
         QStringList all = io->outputPluginNames();
@@ -2039,11 +2054,24 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
                 return fail("notfound", "Plugin nicht gefunden");
             if (line < 0 || line >= lines.size())
                 return fail("invalid", "\"line\" gibt es bei diesem Plugin nicht");
+            if (output && outputTaken(quint32(u), plugin, quint32(line), index))
+                return fail("conflict", "Diesen Ausgang hat das Universe schon (für mehrere Ziele im Netz: Broadcast-Adresse verwenden)");
             ok = output ? io->setOutputPatch(quint32(u), plugin, "", "", quint32(line), false, index)
                         : io->setInputPatch(quint32(u), plugin, "", "", quint32(line));
         }
         if (!ok)
             return fail("failed", "Konnte nicht gesetzt werden");
+        if (!output)
+        {
+            // Rückmeldung: mit "feedback": "auto" passend zum neuen Eingang; ohne Eingang auch keine Rückmeldung mehr
+            const OutputPatch *fb = io->feedbackPatch(quint32(u));
+            const InputPatch *ip = io->inputPatch(quint32(u));
+            const bool noInput = ip == nullptr || !ip->isPatched();
+            if (fb != nullptr && fb->isPatched() && (noInput || params.value("feedback").toString() == "auto"))
+                io->setOutputPatch(quint32(u), KOutputNone, "", "", QLCIOPlugin::invalidLine(), true);
+            if (!noInput && params.value("feedback").toString() == "auto")
+                applyAutoFeedback(quint32(u));
+        }
         io->saveDefaults();
         m_doc->setModified();
         broadcast("engine", "io.changed", QJsonValue::Null);
@@ -2101,15 +2129,20 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         if (!rescan && (serial.isEmpty() || type < 0 || type >= typeNames.size() || freq < 1 || freq > 60))
             return fail("invalid", "\"serial\", \"type\" (0–8) und \"frequency\" (1–60 Hz) angeben");
         // Ausgänge dieses Plugins trennen (das Plugin legt seine Adapter beim Neu-Einlesen neu an), danach wieder verbinden
-        QList<QPair<int, quint32>> patched;
+        // alle Ausgänge dieses Plugins, auch zweite/dritte je Universe; von hinten trennen, damit die Stellen gültig bleiben
+        struct Patched { int universe; int index; quint32 line; };
+        QList<Patched> patched;
         for (int u = 0; u < int(io->universesCount()); u++)
         {
             Universe *uni = io->universe(quint32(u));
-            const OutputPatch *op = uni && uni->outputPatchesCount() ? uni->outputPatch(0) : nullptr;
-            if (op && op->isPatched() && op->pluginName() == plugin->name())
+            for (int i = uni ? uni->outputPatchesCount() - 1 : -1; i >= 0; i--)
             {
-                patched.append({ u, op->output() });
-                io->setOutputPatch(quint32(u), KOutputNone, "", "", QLCIOPlugin::invalidLine(), false, 0);
+                const OutputPatch *op = uni->outputPatch(i);
+                if (op && op->isPatched() && op->pluginName() == plugin->name())
+                {
+                    patched.prepend({ u, i, op->output() });
+                    io->setOutputPatch(quint32(u), KOutputNone, "", "", QLCIOPlugin::invalidLine(), false, i);
+                }
             }
         }
         bool ok = false;
@@ -2120,8 +2153,11 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
                                       Q_ARG(QString, serial), Q_ARG(int, type), Q_ARG(int, freq));
         int restored = 0;
         const QStringList lines = io->pluginOutputs(plugin->name());
-        for (const auto &p : patched)
-            if (int(p.second) < lines.size() && io->setOutputPatch(quint32(p.first), plugin->name(), "", "", p.second, false, 0))
+        // wieder anhängen (setOutputPatch mit einer belegten Stelle würde den dort nachgerückten Ausgang ersetzen);
+        // die Reihenfolge der Ausgänge spielt für die Ausgabe keine Rolle
+        for (const Patched &p : patched)
+            if (int(p.line) < lines.size() && io->setOutputPatch(quint32(p.universe), plugin->name(), "", "", p.line, false,
+                                                                  io->outputPatchesCount(quint32(p.universe))))
                 restored++;
         io->saveDefaults();
         m_doc->setModified();
@@ -3555,7 +3591,12 @@ QJsonObject LdcApi::projectInfo() const
                         { "startupFunction", m_doc->startupFunction() == Function::invalidId() ? QJsonValue() : QJsonValue(qint64(m_doc->startupFunction())) },
                         { "lastAutosave", m_lastAutosave.isValid() ? QJsonValue(m_lastAutosave.toUTC().toString(Qt::ISODate)) : QJsonValue() },
                         // Meldungen von QLC+ beim letzten Laden (z. B. „Fixture mode … not found“) – ohne HTML
-                        { "loadErrors", QString(m_doc->errorLog()).remove(QRegularExpression("<[^>]+>")).trimmed() } };
+                        { "loadErrors", QString(m_doc->errorLog()).remove(QRegularExpression("<[^>]+>")).trimmed() },
+                        // Begleitdatei mit LightDeck-Daten, die im Projekt fehlen (ldcapi_companion.cpp) – sonst null
+                        // nur Kurzform (alle Rollen); Einzelheiten über project.companion.get ab Techniker
+                        { "companion", m_companionOffer.value("available").toBool()
+                              ? QJsonValue(QJsonObject{ { "available", true }, { "saved", m_companionOffer.value("saved") }, { "reason", m_companionOffer.value("reason") } })
+                              : QJsonValue() } };
 }
 
 QByteArray LdcApi::currentUniverse(quint32 index) const
@@ -3640,6 +3681,9 @@ void LdcApi::slotDocLoaded()
     m_universeLatest.clear();
     for (auto it = m_clients.begin(); it != m_clients.end(); ++it)
         it.value().sent.clear();
+    // Begleitdatei prüfen, sobald der Dateiname gesetzt ist (ldcapi_companion.cpp)
+    m_companionOffer = QJsonObject{ { "available", false } };
+    QTimer::singleShot(0, this, &LdcApi::updateCompanionOffer);
     broadcast("project", "project.state", projectInfo());
     broadcast("functions", "function.list", QJsonValue::Null);
 }

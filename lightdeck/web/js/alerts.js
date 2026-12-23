@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Hinweis-Leiste und Vibration; auf Wunsch auch als Mitteilung des Systems
 // (Notification), solange die Seite offen ist – auch im Hintergrund-Tab, soweit der Browser sie dort laufen lässt.
 import { t } from './i18n.js';
+import { setHeldOutputs } from './statusframes.js';
 
 /** @param {{api, st, banner}} ctx */
 export function mountAlerts({ api, st, banner }) {
@@ -30,9 +31,11 @@ export function mountAlerts({ api, st, banner }) {
       const missing = new Set(list.filter((x) => used.has(x.universe) && !x.outputs).map((x) => x.universe));
       if (knownMissing) for (const u of missing) if (!knownMissing.has(u)) notify(t('Universe {u} hat keinen Ausgang mehr – die Lampen bekommen nichts (USB-DMX-Adapter abgezogen?).', { u }));
       knownMissing = missing;
+      // pausierte / einzeln abgedunkelte Ausgänge → Hinweis-Band (statusframes.js)
+      setHeldOutputs(list.flatMap((x) => (x.held || []).map((h) => ({ universe: x.universe, ...h }))));
     } catch { /* ohne Verbindung */ }
   }
-  api.on('io.changed', () => setTimeout(checkIo, 500));
+  api.on('io.changed', () => setTimeout(checkIo, 300));
   api.on('open', () => setTimeout(checkIo, 2500));
   setInterval(checkIo, 30000);
   return {

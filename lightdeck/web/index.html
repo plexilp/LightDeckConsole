@@ -251,11 +251,12 @@
         <div id="setupSmart" class="sub shpage" hidden></div>
         <div id="setupIo" class="sub" hidden>
           <div id="ioDmxUsb" class="dmxusb"></div>
-          <h3 class="iostep">2. Ausgang je Universe</h3>
-          <p class="muted small">Je Universe (512 Kanäle) ein Ausgang zu den Lampen: der USB-DMX-Adapter von oben, Art-Net oder sACN (E1.31) im Netzwerk.
-            Ändern dürfen nur Admins. Die Einstellung gilt sofort und wird mit dem Projekt gespeichert.</p>
-          <table class="fxtable iotable"><thead><tr><th>Universe</th><th>Name</th><th>Ausgang</th><th>Eingang</th></tr></thead><tbody id="ioRows"></tbody></table>
+          <h3 class="iostep">2. Ausgänge je Universe</h3>
+          <p class="muted small">Je Universe (512 Kanäle) ein oder mehrere Ausgänge: der USB-DMX-Adapter von oben, Art-Net oder sACN (E1.31) im Netzwerk –
+            z. B. USB-DMX zu den Lampen und Art-Net zu einem Visualizer. Ändern dürfen nur Admins. Die Einstellung gilt sofort und wird mit dem Projekt gespeichert.</p>
+          <table class="fxtable iotable"><thead><tr><th>Universe</th><th>Name</th><th>Ausgänge</th><th>Eingang</th></tr></thead><tbody id="ioRows"></tbody></table>
           <div class="row"><button id="ioAdd" data-role="admin">＋ Universe</button><span class="grow"></span><span id="ioInfo" class="muted small"></span></div>
+          <div id="ioAudio" class="ioaudio"></div>
           <div class="row gmrow"><b>Master</b> wirkt auf
             <select id="gmChannel" aria-label="Master wirkt auf"><option value="intensity">nur Helligkeit</option><option value="all">alle Kanäle</option></select>
             und <select id="gmValue" aria-label="Art des Masters"><option value="reduce">verringert anteilig</option><option value="limit">begrenzt auf den Höchstwert</option></select></div>
@@ -661,7 +662,7 @@
         Das <b>Start-Projekt</b> wird geladen, wenn LightDeck Console startet.</p>
       <div class="row wrap"><span>Automatisch speichern: <b id="pjAutosaveMode"></b></span> <small class="muted" id="pjAutosaveInfo"></small><span class="grow"></span>
         <button type="button" data-settings="projekt" class="quiet">⚙ ändern …</button></div>
-      <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button><button type="button" id="pjMerge" data-role="technician" title="Lampen, Gruppen, Funktionen und Paletten aus einer anderen .qxw dazunehmen – das laufende Projekt bleibt">⊕ Aus anderem Projekt übernehmen …</button>
+      <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjQlcExport" title="ZIP mit Projekt, eigenen Gerätetypen, Begleitdatei und Anleitung für QLC+ 4.12 und 5">⬇ Für originales QLC+ (ZIP) …</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button><button type="button" id="pjMerge" data-role="technician" title="Lampen, Gruppen, Funktionen und Paletten aus einer anderen .qxw dazunehmen – das laufende Projekt bleibt">⊕ Aus anderem Projekt übernehmen …</button>
         <input type="file" id="pjFile" accept=".qxw,application/xml,text/xml" hidden></div>
       <div class="row wrap" data-role="admin"><button type="button" data-m="demo">🎁 Beispielprojekt laden …</button><button type="button" data-m="import">Show aus dem DMX Simulator importieren …</button></div>
       <div class="row" data-role="admin"><button type="button" id="pjBackup" title="Alle Projekte, Start-Projekt, eigene Gerätedefinitionen und Einstellungen in einer Datei">⬇ Sicherung des Geräts</button>
@@ -711,6 +712,9 @@
           <div class="row"><button type="button" data-m="projects">📁 Projekte &amp; Versionen …</button></div>
           <h3 class="sth">★ Start-Funktion</h3>
           <div class="strow"><span class="stlbl">startet beim Laden des Projekts</span><label class="stctl"><select id="stStartup" aria-label="Start-Funktion"></select></label></div>
+          <h3 class="sth">⬇ Export für originales QLC+</h3>
+          <div class="strow"><span class="stlbl">Show-Blenden<small class="muted">eigene Ein-/Ausblendzeit je Show-Eintrag – kennt das originale QLC+ nicht</small></span><label class="stctl"><select id="stQlcFades" aria-label="Show-Blenden beim Export für originales QLC+">
+            <option value="bake">einrechnen (Kopien der Funktionen)</option><option value="warn">nur warnen</option></select></label></div>
           <div id="stProjOpts"></div>
           <p class="muted small">Alles aus, Farbmischung und Notfall-Looks gibt es auch unter Einrichten › DMX &amp; Eingänge.</p>
         </section>

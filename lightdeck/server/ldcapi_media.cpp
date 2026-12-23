@@ -16,6 +16,8 @@
   limitations under the License.
 */
 
+#include <QDateTime>
+#include <QTimer>
 #include <QDir>
 #include <QFileInfo>
 #include <QSaveFile>
@@ -43,7 +45,8 @@
  *   POST /api/v2/media?name=Einzug.mp3   (Inhalt = Datei, höchstens 50 MB, ab Techniker, gleiche Herkunft)
  *   GET  /api/v2/media/<Name>              (herunterladen, z. B. zum Sichern – ab Techniker)
  * WebSocket: media.list, media.delete {name}, audio.create {name, file}, video.create {name, file}, media.get {id},
- *            audio.devices, audio.device.set {output?, input?} (Tonausgang/-eingang des Geräts, wie in QLC+)
+ *            audio.devices, audio.device.set {output?, input?, sampleRate?, channels?, outputBufferMs?} (Ton des Geräts, wie in QLC+ 5;
+ *            in den Einstellungen des Geräts, nicht im Projekt), audio.input.preview {on} (Pegel als audio.levels, endet nach 60 s)
  */
 static const qint64 kMaxMedia = 50LL * 1024 * 1024;
 
@@ -182,12 +185,83 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
         handleAudioLevels(lv, false);
         return QJsonObject{ { "levels", params.value("levels") } };
     }
+    if (method == "audio.input.preview")
+    {
+        // Pegel-Vorschau beim Einrichten (wie enableAudioInputPreview in QLC+ 5): Pegel kommen als audio.levels; endet von selbst
+        if (!params.value("on").isBool())
+            return fail("invalid", "\"on\" (true/false) fehlt");
+        const bool on = params.value("on").toBool();
+        m_audioPreviewUntil = on ? QDateTime::currentMSecsSinceEpoch() + 60000 : 0;
+        applyAudioTriggers();
+        // ein einziger Zeitgeber (erneutes Einschalten startet ihn neu, statt je Aufruf einen weiteren anzulegen)
+        if (m_audioPreviewTimer == nullptr)
+        {
+            m_audioPreviewTimer = new QTimer(this);
+            m_audioPreviewTimer->setSingleShot(true);
+            connect(m_audioPreviewTimer, &QTimer::timeout, this, [this]() { m_audioPreviewUntil = 0; applyAudioTriggers(); });
+        }
+        if (on)
+            m_audioPreviewTimer->start(60500);
+        else
+            m_audioPreviewTimer->stop();
+        return QJsonObject{ { "preview", on }, { "capturing", !m_audioCapture.isNull() } };
+    }
     if (method == "audio.devices" || method == "audio.device.set")
     {
         QSettings settings;
         const QList<AudioDeviceInfo> devs = m_doc->audioPluginCache()->audioDevicesList();
         if (method == "audio.device.set")
         {
+            // Abtastrate/Kanäle des Eingangs und Puffer des Ausgangs (Werte wie im Ton-Dialog von QLC+ 5)
+            static const QList<int> rates{ 8000, 11025, 22050, 32000, 44100, 48000 };
+            if (params.contains("sampleRate") && !rates.contains(params.value("sampleRate").toInt(-1)))
+                return fail("invalid", "\"sampleRate\": 8000, 11025, 22050, 32000, 44100 oder 48000");
+            if (params.contains("channels") && params.value("channels").toInt(-1) != 1 && params.value("channels").toInt(-1) != 2)
+                return fail("invalid", "\"channels\": 1 (Mono) oder 2 (Stereo)");
+            const int buf = params.value("outputBufferMs").toInt(-1);
+            if (params.contains("outputBufferMs") && (buf < 10 || buf > 1000 || buf % 10))
+                return fail("invalid", "\"outputBufferMs\": 10–1000 in Schritten von 10");
+            // erst alles prüfen (auch die Geräte), dann speichern – sonst blieben Abtastrate/Kanäle bei einem Fehler halb gesetzt
+            for (const QString &k : { QStringLiteral("output"), QStringLiteral("input") })
+            {
+                if (!params.contains(k) || params.value(k).toString().isEmpty())
+                    continue;
+                const int cap = k == "output" ? AUDIO_CAP_OUTPUT : AUDIO_CAP_INPUT;
+                bool found = false;
+                for (const AudioDeviceInfo &d : devs)
+                    if (d.privateName == params.value(k).toString() && (d.capabilities & cap))
+                        found = true;
+                if (!found)
+                    return fail("notfound", "Gerät nicht gefunden");
+            }
+            bool newCapture = false;
+            auto store = [&](const char *key, int v, int def) {
+                if (v == settings.value(key, def).toInt())
+                    return false;
+                if (v == def)
+                    settings.remove(key);
+                else
+                    settings.setValue(key, v);
+                return true;
+            };
+            if (params.contains("sampleRate"))
+                newCapture |= store(SETTINGS_AUDIO_INPUT_SRATE, params.value("sampleRate").toInt(), AUDIO_DEFAULT_SAMPLE_RATE);
+            if (params.contains("channels"))
+                newCapture |= store(SETTINGS_AUDIO_INPUT_CHANNELS, params.value("channels").toInt(), AUDIO_DEFAULT_CHANNELS);
+            if (params.contains("outputBufferMs"))
+                store(SETTINGS_AUDIO_OUTPUT_BUFFER, buf, DEFAULT_AUDIO_OUTPUT_BUFFER_MS);
+            if (newCapture && !params.contains("input"))
+            {
+                // Aufnahme mit den neuen Werten neu anlegen (wie QLC+ 5), „Licht nach Musik“/Vorschau wieder verbinden
+                if (m_audioCapture)
+                {
+                    m_audioCapture->unregisterBandsNumber(m_audioBands);
+                    disconnect(m_audioCapture, SIGNAL(dataProcessed(double*,int,double,quint32)), this, SLOT(slotAudioData(double*,int,double,quint32)));
+                }
+                m_audioCapture = nullptr;
+                m_doc->destroyAudioCapture();
+                applyAudioTriggers();
+            }
             for (const QString &k : { QStringLiteral("output"), QStringLiteral("input") })
             {
                 if (!params.contains(k))
@@ -224,7 +298,11 @@ QJsonValue LdcApi::dispatchMedia(const QString &method, const QJsonObject &param
             list.append(QJsonObject{ { "name", d.deviceName }, { "id", d.privateName },
                                      { "output", bool(d.capabilities & AUDIO_CAP_OUTPUT) }, { "input", bool(d.capabilities & AUDIO_CAP_INPUT) } });
         return QJsonObject{ { "devices", list }, { "output", settings.value(SETTINGS_AUDIO_OUTPUT_DEVICE).toString() },
-                            { "input", settings.value(SETTINGS_AUDIO_INPUT_DEVICE).toString() } };
+                            { "input", settings.value(SETTINGS_AUDIO_INPUT_DEVICE).toString() },
+                            { "sampleRate", settings.value(SETTINGS_AUDIO_INPUT_SRATE, AUDIO_DEFAULT_SAMPLE_RATE).toInt() },
+                            { "channels", settings.value(SETTINGS_AUDIO_INPUT_CHANNELS, AUDIO_DEFAULT_CHANNELS).toInt() },
+                            { "outputBufferMs", settings.value(SETTINGS_AUDIO_OUTPUT_BUFFER, DEFAULT_AUDIO_OUTPUT_BUFFER_MS).toInt() },
+                            { "preview", m_audioPreviewUntil > QDateTime::currentMSecsSinceEpoch() } };
     }
     const QString file = cleanMediaName(params.value("file").toString().isEmpty() ? params.value("name").toString() : params.value("file").toString());
     if (method == "media.delete")

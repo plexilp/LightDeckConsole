@@ -20,6 +20,8 @@
 #include <QJsonObject>
 #include <QSharedPointer>
 
+#include <QDateTime>
+
 #include "ldcapi.h"
 #include "ldcprojectdata.h"
 #include "doc.h"
@@ -39,7 +41,9 @@ static int clampBands(int n) { return qBound(1, n, 16); }
 void LdcApi::applyAudioTriggers()
 {
     const QJsonObject cfg = LdcProjectData::forDoc(m_doc)->value("audioTriggers").toObject();
-    const bool want = cfg.value("enabled").toBool(false) && !cfg.value("bars").toArray().isEmpty();
+    // Aufnahme auch für die Pegel-Vorschau beim Einrichten (audio.input.preview, ldcapi_media.cpp)
+    const bool preview = m_audioPreviewUntil > QDateTime::currentMSecsSinceEpoch();
+    const bool want = (cfg.value("enabled").toBool(false) && !cfg.value("bars").toArray().isEmpty()) || preview;
     const int bands = clampBands(cfg.value("bands").toInt(4));
     // Aufnahme neu angelegt (anderes Eingangsgerät)? Dann neu verbinden
     if (m_audioCapture && m_audioCapture != m_doc->audioInputCapture().data())
@@ -90,7 +94,9 @@ void LdcApi::handleAudioLevels(const QVector<int> &raw, bool smooth)
     m_audioLevels = lv;
 
     const QJsonObject cfg = LdcProjectData::forDoc(m_doc)->value("audioTriggers").toObject();
-    for (const QJsonValue &bv : cfg.value("bars").toArray())
+    // Auslöser nur, wenn „Licht nach Musik“ an ist (die Aufnahme kann auch nur für die Pegel-Vorschau laufen)
+    const QJsonArray bars = cfg.value("enabled").toBool(false) ? cfg.value("bars").toArray() : QJsonArray();
+    for (const QJsonValue &bv : bars)
     {
         const QJsonObject b = bv.toObject();
         const int bar = b.value("bar").toInt(-1);

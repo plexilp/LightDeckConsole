@@ -80,7 +80,7 @@ jobs:
           python3 lightdeck/tests/smoke_api_v1.py
           # Übersetzungen: jeder Text der Oberfläche (und jede Server-Meldung) braucht eine Übersetzung in jeder Sprache
           node lightdeck/tools/i18n-check.mjs --strict
-          if ! (cd lightdeck/tests && npm ci --no-audit --no-fund && timeout 300 node mcp.test.mjs && timeout 300 node mcp_write.test.mjs && timeout 300 node mcp_view.test.mjs && timeout 300 node smarthome.test.mjs && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs && node colorcore.test.mjs && node seqgen.test.mjs); then
+          if ! (cd lightdeck/tests && npm ci --no-audit --no-fund && timeout 300 node mcp.test.mjs && timeout 300 node mcp_write.test.mjs && timeout 300 node mcp_view.test.mjs && timeout 300 node smarthome.test.mjs && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs && node qlcexport.test.mjs && node colorcore.test.mjs && node seqgen.test.mjs); then
             echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
             # hängt der Server? Stapel aller Threads ausgeben
             P=$(pgrep -f qlcplus5 | head -1)

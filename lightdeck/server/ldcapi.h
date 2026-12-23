@@ -42,6 +42,7 @@ class ChannelModifier;
 #include "audiocapture.h"
 
 class Doc;
+class OutputPatch;
 class Function;
 class Scene;
 class Show;
@@ -379,6 +380,23 @@ private:
     QPointer<QObject> m_keypadNotifier;
     void keypadTick();
     QJsonValue dispatchChgroups(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< Kanalgruppen
+    // Mehrere Ausgänge je Universe, Pause/Blackout je Ausgang, Rückmeldung (ldcapi_outputs.cpp)
+    QJsonValue dispatchOutputs(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonObject outputJson(const OutputPatch *op, int index) const;
+    QJsonValue feedbackJson(quint32 universe) const;
+    QJsonArray feedbackCandidates(quint32 universe) const;
+    bool outputTaken(quint32 universe, const QString &plugin, quint32 line, int exceptIndex) const;
+    bool applyAutoFeedback(quint32 universe);
+    // Begleitdatei <Projekt>.lightdeck.json (ldcapi_companion.cpp)
+    QJsonObject m_companionOffer;
+    bool m_companionSkipNext = false;   ///< nach „Version öffnen“ keine Begleitdatei anbieten
+    static QString companionPath(const QString &qxwPath);
+    void stampProjectMeta();
+    QJsonObject companionData() const;
+    bool writeCompanion(const QString &qxwPath);
+    QJsonObject checkCompanion(const QString &qxwPath, QJsonObject *companionOut);
+    void updateCompanionOffer();
+    QJsonValue dispatchCompanion(const QString &method, const QJsonObject &params, bool admin, QString &errCode, QString &errMsg);
     QJsonArray chgroupList() const;
     QJsonValue functionUsage(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< function.usage (ldcapi_usage.cpp)
     void addSceneToLayouts(quint32 id, const QJsonObject &addTo);   ///< neue Szene als Kachel in Layouts (ldcapi_layouts.cpp)
@@ -412,6 +430,8 @@ private:
     std::atomic<int> m_audioBands { 4 };   ///< wird im Aufnahme-Thread gelesen
     QVector<int> m_audioLevels;               ///< 0 = Lautstärke, dann Bänder (0–255)
     QElapsedTimer m_audioLevelsSent;
+    QTimer *m_audioPreviewTimer = nullptr;     ///< beendet die Pegel-Vorschau nach 60 s
+    qint64 m_audioPreviewUntil = 0;            ///< Pegel-Vorschau beim Einrichten (audio.input.preview) bis zu dieser Zeit (ms seit Epoch)
     void applyAudioTriggers();
     void applyGrandMasterMode();
     // Updates (ldcapi_update.cpp)

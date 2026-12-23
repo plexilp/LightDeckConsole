@@ -20,6 +20,8 @@
 #include <QXmlStreamWriter>
 #include <QJsonDocument>
 #include <QDebug>
+#include <QJsonArray>
+#include <QRegularExpression>
 
 #include "ldcprojectdata.h"
 #include "doc.h"
@@ -54,6 +56,60 @@ void LdcProjectData::setValue(const QString &key, const QJsonValue &value)
         m_data.insert(key, value);
     m_doc->setModified();
     emit changed(key);
+}
+
+void LdcProjectData::setValues(const QJsonObject &values)
+{
+    for (auto it = values.constBegin(); it != values.constEnd(); ++it)
+    {
+        if (it.value().isNull() || it.value().isUndefined())
+            m_data.remove(it.key());
+        else
+            m_data.insert(it.key(), it.value());
+    }
+    m_doc->setModified();
+    emit changed(QString());
+}
+
+const QStringList &LdcProjectData::knownKeys()
+{
+    // bei neuen Schlüsseln in der Weboberfläche/im Server hier ergänzen (sonst übernimmt die Begleitdatei sie nicht)
+    static const QStringList keys = { "aiCreated", "allOffFadeMs", "audioTriggers", "chgroupModes", "colorMix", "emergency", "fnNotes",
+                                      "gradients", "grandMaster", "inputs", "layoutLive", "layouts", "piLayout", "presentation",
+                                      "pultLayouts", "qlcExport", "schedules", "servicePlans", "showGrid", "showMarkers", "showStepAuto",
+                                      "simulator", "smarthome", "songMoods", "songs" };
+    return keys;
+}
+
+bool LdcProjectData::isSecretKey(const QString &name)
+{
+    static const QRegularExpression rx(
+        "^(user|username|key|.*key|psk|hash|salt|pin.*|auth.*|.*(password|passwd|secret|token|credential|cookie).*)$",
+        QRegularExpression::CaseInsensitiveOption);
+    return rx.match(name).hasMatch();
+}
+
+QJsonValue LdcProjectData::scrubSecrets(const QJsonValue &v, int depth)
+{
+    if (depth > 64)
+        return QJsonValue();
+    if (v.isObject())
+    {
+        QJsonObject o;
+        const QJsonObject in = v.toObject();
+        for (auto it = in.constBegin(); it != in.constEnd(); ++it)
+            if (!isSecretKey(it.key()) && !it.key().startsWith("__"))
+                o.insert(it.key(), scrubSecrets(it.value(), depth + 1));
+        return o;
+    }
+    if (v.isArray())
+    {
+        QJsonArray a;
+        for (const QJsonValue &x : v.toArray())
+            a.append(scrubSecrets(x, depth + 1));
+        return a;
+    }
+    return v;
 }
 
 void LdcProjectData::clear()
