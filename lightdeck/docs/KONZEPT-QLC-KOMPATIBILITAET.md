@@ -1,6 +1,6 @@
 # Konzept: Verträglichkeit mit dem originalen QLC+ und mehrere Ein-/Ausgänge je Universe
 
-Stand 2026-12-23. Nur Konzept – es ist noch kein Code geändert. Umsetzung erst nach Freigabe (Stufen K1–K4 in Abschnitt 4).
+Stand 2026-12-23. **Alle Stufen K1–K4 vom User freigegeben (2026-12-23)**, Entscheidungen in Abschnitt 6. Reihenfolge der Umsetzung: K2 → K3 → K4 → K1.
 
 **Kurz gesagt**
 
@@ -308,3 +308,21 @@ Keine Stufe braucht Änderungen an der Engine. **Upstream** (nur notiert, kein P
 6. **Pause/Blackout je Ausgang** anbieten? Wenn ja: im Projekt (`<LightDeck>`) merken oder wie im Original nur bis zum Neustart?
 7. **Ton-Einstellungen**: zentrale Karte unter Einrichten genügt, oder sollen Abtastrate/Puffer zusätzlich in Medien sichtbar sein?
 8. Reihenfolge: zuerst **K2** (der konkrete Fall Visualizer + USB-DMX) oder zuerst **K1**?
+
+## 6. Entscheidungen des Users (2026-12-23)
+
+Alle Stufen K1–K4 sind freigegeben. Reihenfolge **K2 → K3 → K4 → K1**. Jede Stufe wird nach dem Test einzeln committet, gepusht wird gesammelt.
+
+| Frage | Entscheidung |
+|---|---|
+| 1. Rückweg | **Begleitdatei immer** schreiben: `<Projekt>.lightdeck.json` neben jeder gespeicherten Projektdatei und im Export-ZIP. Beim Öffnen eines Projekts, dessen `<LightDeck>`-Daten fehlen oder älter sind als die Begleitdatei, bietet LightDeck **„Wiederherstellen“** an und fasst klar zusammen, was übernommen wird. Die Begleitdatei gilt als **fremde Eingabe**: prüfen, Größe begrenzen, nie ungefragt überschreiben, dem Projekt zuordnen (Projekt-Kennung, Prüfsumme, Lampen/Funktionen). **Keine Geheimnisse** (Smart-Home-Schlüssel o. Ä.) |
+| 2. Show-Blenden beim Export | **Beides anbieten.** Die Warnliste nennt die betroffenen Show-Einträge, jeder Export fragt „einrechnen“ (Kopien der Funktionen mit diesen Zeiten) oder „nur warnen“. Die Vorgabe kommt aus einer neuen Einstellung im Einstellungs-Fenster: „Beim Export für originales QLC+: Show-Blenden einrechnen / nur warnen“ |
+| 3. Gerätetypen mit `/` oder `:` | Im Export-Dialog **Umbenennen anbieten**, Installations-Anleitung immer beilegen |
+| 4. Begleitdatei | immer (siehe 1) |
+| 5. Mehrere Ausgänge in „Erste Schritte“ | nein, dort einfach bleiben (ein Ausgang) |
+| 6. Pause/Blackout je Ausgang | **unterstützen** („QLC+-Funktionen unterstützen statt ignorieren“). Verhalten wie QLC+ 5: **nicht** im Projekt gespeichert, Dateien bleiben verträglich. Zustand deutlich an der Ausgangszeile zeigen, dazu ein Hinweis-Band im Stil der Zustands-Rahmen (`statusframes.js`), solange ein Ausgang pausiert oder im Blackout ist |
+| 7. Ton-Einstellungen | **eine zentrale Stelle** unter Einrichten › DMX & Eingänge, verlinkt aus Medien und „Licht nach Musik“ |
+| 8. Reihenfolge | K2 → K3 → K4 → K1 |
+
+Abweichung vom Entwurf in 3.4: Die Universes bleiben eine Tabelle, damit vorhandene Tests und Gewohnheiten bleiben. Auf dem Handy wird sie
+schon heute als Karte je Universe gezeigt. In der Spalte „Ausgänge“ steht je Ausgang eine Zeile mit ⚙ / ⏸ / ⬛ / ✕, darunter „＋ Ausgang“.
