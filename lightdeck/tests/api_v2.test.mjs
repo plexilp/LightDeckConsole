@@ -1739,11 +1739,13 @@ await step('Projekt aus dem originalen QLC+ mit 3 Ausgängen, Eingang, Feedback 
   }
   await a.call('project.import', { xml: orig }); await sleep(2500);
   const u = (await a.call('io.get')).result.universes[0];
-  assert.deepStrictEqual(u.outputs.map((o) => [o.index, o.plugin, o.line]), [[0, 'ArtNet', 0], [1, 'E1.31', 0], [2, 'Loopback', 2]]);
+  // QLC+ sucht die Leitung über den Namen (127.0.0.1 kann je nach System eine andere Nummer haben, z. B. unter Windows)
+  assert.deepStrictEqual(u.outputs.map((o) => [o.index, o.plugin, o.name]), [[0, 'ArtNet', '127.0.0.1'], [1, 'E1.31', '127.0.0.1'], [2, 'Loopback', 'Loopback 3']]);
   assert.deepStrictEqual([u.input?.plugin, u.input?.line, u.passthrough, u.feedback?.plugin, u.feedback?.line], ['Loopback', 1, true, 'Loopback', 1]);
   // beim Speichern ergänzt QLC+ 5 selbst „UniverseChannels“ (Kanäle in Benutzung), lässt Profile="None" weg und schreibt leere
   // <PluginParameters/> – gleichwertig, sonst gleich
   const norm = (x) => x.match(/<Universe [\s\S]*?<\/Universe>/)[0].replace(/ UniverseChannels="\d+"/g, '').replace(/ Profile="None"/g, '')
+    .replace(/(Name="127\.0\.0\.1" UID="[^"]*") Line="\d+"/g, '$1')
     .replace(/>\s*<PluginParameters\s*\/>\s*<\/(Input|Output|Feedback)>/g, '/>')
     .replace(/<PluginParameters([^/]*)\/>/g, (m, at) => '<PluginParameters' + at.trim().split(/\s+(?=\w+=)/).sort().map((p) => ' ' + p).join('') + '/>').replace(/\s+/g, ' ');
   const xml = (await a.call('project.export')).result.xml;
