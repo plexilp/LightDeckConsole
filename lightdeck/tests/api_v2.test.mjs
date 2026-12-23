@@ -1650,6 +1650,30 @@ await step('Übersteuern (Schnellzugriff Farbe): hat Vorrang vor der laufenden S
   assert.strictEqual((await a.call('engine.override.set', { key: 'x', values: [] })).error.code, 'invalid');
 });
 
+await step('Übersteuern: letztes Universe entfernen und neu anlegen – neue Übersteuerungen kommen dort wieder an', async () => {
+  const n = (await a.call('io.get')).result.universes.length;
+  const u = (await a.call('io.universe.add', {})).result.universe;
+  const uv = async () => (await a.call('universe.values', { universe: u })).result.values.slice(0, 2);
+  await a.call('engine.override.set', { key: 'uni-neu', values: [{ universe: u, address: 1, value: 111 }, { universe: u, address: 2, value: 22 }] }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [111, 22], 'erstes Universe-Objekt');
+  // Übersteuerung bleibt bestehen, während das Universe verschwindet (wie bei wiederholten Testläufen)
+  assert.strictEqual((await a.call('io.universe.remove', { universe: u })).result.universes.length, n);
+  assert.strictEqual((await a.call('io.universe.add', {})).result.universe, u);
+  await sleep(300);
+  assert.deepStrictEqual(await uv(), [111, 22], 'bestehende Übersteuerung auf dem neuen Universe');
+  await a.call('engine.override.set', { key: 'uni-neu', values: [{ universe: u, address: 1, value: 33 }] }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [33, 0], 'neue Übersteuerung kommt an');
+  await a.call('engine.override.clear', { key: 'uni-neu' }); await sleep(300);
+  assert.deepStrictEqual(await uv(), [0, 0], 'freigegeben');
+  // ohne Übersteuerung: neu angelegtes Universe zeigt keine alten Werte
+  await a.call('engine.override.set', { key: 'uni-neu', values: [{ universe: u, address: 1, value: 77 }] }); await sleep(300);
+  await a.call('io.universe.remove', { universe: u });
+  await a.call('engine.override.clear', { key: 'uni-neu' });
+  await a.call('io.universe.add', {}); await sleep(300);
+  assert.deepStrictEqual(await uv(), [0, 0], 'keine Werte des alten Universe');
+  assert.strictEqual((await a.call('io.universe.remove', { universe: u })).result.universes.length, n);
+});
+
 await step('Übersteuern: zuletzt berührt gilt (LTP), Freigeben lässt die Kanäle der anderen, Kanäle/Reihenfolge in engine.get und Ereignis', async () => {
   const uv = async () => (await a.call('universe.values', { universe: 1 })).result.values.slice(0, 3);
   a.events.length = 0;

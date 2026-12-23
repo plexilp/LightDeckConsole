@@ -155,6 +155,7 @@ private slots:
     void slotBlackoutChanged(bool state);
     void slotGrandMasterChanged(uchar value);
     void slotUniverseWritten(quint32 index, const QByteArray &data);
+    void slotUniverseListChanged(quint32 index);
     void slotFlushUniverses();
     void slotDocModified(bool state);
     void slotDocLoaded();

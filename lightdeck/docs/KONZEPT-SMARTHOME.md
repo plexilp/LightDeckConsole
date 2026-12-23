@@ -173,7 +173,7 @@ Beschreibungen und quelloffene Umsetzungen:
 - Rate echter Lampen (≈ 25 Bilder/s über die Bridge, Zigbee-seitig weniger) – im Betrieb beobachten.
 - Lampen, die in der Hue-App aus dem Bereich entfernt werden, bleiben als Geräte im Projekt (bekommen nur keine Daten mehr).
 - H2 (Zigbee2MQTT/Home Assistant) und H3 nur auf Ansage.
-- Beim Testen gefunden (nicht Teil von H1): Wird das letzte Universe entfernt und neu angelegt, während Übersteuerungen
-  (`engine.override.*`, `lightdeck/server/ldclevels.cpp`) benutzt wurden, kommen neue Übersteuerungen in diesem Universe nicht mehr an
-  (Fader hängen offenbar noch am alten Universe). Tritt nur bei wiederholten Testläufen gegen denselben Server auf; eigene Prüfung nötig.
+- ~~Beim Testen gefunden: Übersteuerungen kamen nach Entfernen und Neuanlegen des letzten Universe dort nicht mehr an.~~
+  Behoben (2026-12-23): `LdcLevels` merkt sich das Universe-Objekt seiner Fader und verwirft sie, wenn es gelöscht wurde;
+  `universe.values` verwirft zwischengespeicherte Werte beim Entfernen/Anlegen. Regressionstest in `api_v2.test.mjs`.
 - Sicherheitsprüfung (unabhängig) gemacht, Befunde behoben (2026-12-23).
