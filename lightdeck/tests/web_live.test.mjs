@@ -112,11 +112,11 @@ const subnav = async (name) => {
 };
 /** Klick auf Elemente in Listen, die gerade neu gezeichnet werden können: bei „detached“ neu suchen und erneut klicken */
 // Auswahl in einer Liste, die gerade neu gezeichnet werden kann: wählen, auf die Wirkung warten, sonst erneut
-const selectRetry = async (sel, value, done, tries = 3) => {
+const selectRetry = async (sel, value, done, tries = 3, ...args) => {
   for (let i = 1; ; i++) {
     await page.waitForSelector(sel, { timeout: T(5000) });
     await page.select(sel, value);
-    try { await page.waitForFunction(done, { timeout: T(3000), polling: 200 }); return; } catch (e) { if (i >= tries) throw e; }
+    try { await page.waitForFunction(done, { timeout: T(3000), polling: 200 }, ...args); return; } catch (e) { if (i >= tries) throw e; }
   }
 };
 // Rechtsklick auf ein Element, das gerade neu gezeichnet werden kann: erneut versuchen, bis das Kontextmenü offen ist
@@ -6598,7 +6598,9 @@ await step('Redesign R3: Brotkrumen „Einrichten › Lieder › Lied › Teil�
   await page.waitForFunction(() => !document.querySelector('#setupHome').hidden, { timeout: T(5000) });
   // Ablauf-Schritt → Szene (↗ neben der Auswahl)
   await subnav('chaser');
-  await selectRetry('#setupChaser [data-sel]', String(r3.chaser), () => document.querySelector('#setupChaser [data-rows] tr[data-i="0"] [data-jumpsel]'));
+  /* erst klicken, wenn wirklich „R3 Ablauf“ geladen ist – vorher stehen noch die Zeilen des zuvor gewählten Ablaufs da */
+  await selectRetry('#setupChaser [data-sel]', String(r3.chaser), (sid) => document.querySelector('#setupChaser [data-rows] tr[data-i="0"] select.fn')?.value === sid
+    && document.querySelectorAll('#setupChaser [data-rows] tr[data-i]').length === 1, 3, String(r3.scene));
   await clickNow('#setupChaser [data-rows] tr[data-i="0"] [data-jumpsel]');
   await page.waitForFunction(() => !document.querySelector('#setupScenes').hidden && document.querySelector('#scName')?.value === 'R3 Basis' && /R3 Ablauf/.test(document.querySelector('#crumbReturn').textContent), { timeout: T(8000) });
   // Gruppe: Szenen mit ihren Lampen als Chips
