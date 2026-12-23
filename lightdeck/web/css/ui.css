@@ -694,7 +694,7 @@ button.uisel-btn[hidden] { display: none; }
 .uisel-pop.sheet .uisel-opt::before { left: 6px; top: 9px; bottom: 9px; width: 5px; }
 @keyframes uiselup { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .uisel-pop.sheet { animation: none; } }
-@media (max-width: 640px) { .playbar button.uisel-btn { flex: 1; max-width: none; } .cuehead button.uisel-btn { flex: 1; min-width: 0; } }
+@media (max-width: 640px) { .playbar button.uisel-btn { flex: 1; max-width: none; } .cuehead button.uisel-btn { flex: 1 1 220px; min-width: 0; } }
 dialog.uidlg:focus, dialog.uidlg:focus-visible { outline: none; }
 dialog.uidlg.nudge { animation: uidlgnudge .25s ease-in-out; }
 @keyframes uidlgnudge { 0%, 100% { transform: none; } 30% { transform: scale(1.02); } 60% { transform: scale(.99); } }
