@@ -20,6 +20,7 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QSet>
 
 #include "ldcapi.h"
 #include "ldcprojectdata.h"
@@ -77,6 +78,27 @@ namespace
     }
 }
 
+QJsonArray LdcApi::smartHomeLamps() const
+{
+    // project.extra "smarthome".lamps kommt aus dem Projekt (evtl. fremd): nur gültige Einträge, je Gerät einmal, höchstens 256
+    QJsonArray out;
+    QSet<quint32> seen;
+    const QJsonArray in = LdcProjectData::forDoc(m_doc)->value("smarthome").toObject().value("lamps").toArray();
+    for (int i = 0; i < in.size() && i < 4096 && out.size() < 256; i++)
+    {
+        const QJsonObject l = in.at(i).toObject();
+        const QJsonValue fv = l.value("fixture"), lv = l.value("lamp");
+        if (!fv.isDouble() || !lv.isDouble() || (l.contains("backend") && l.value("backend").toString() != QLatin1String("hue")))
+            continue;
+        const qint64 fid = fv.toInteger(-1), lamp = lv.toInteger(-1);
+        if (fid < 0 || fid > 0xFFFFFFF || lamp < 0 || lamp > 255 || seen.contains(quint32(fid)) || m_doc->fixture(quint32(fid)) == nullptr)
+            continue;
+        seen.insert(quint32(fid));
+        out.append(QJsonObject{ { "fixture", fid }, { "lamp", lamp }, { "backend", "hue" } });
+    }
+    return out;
+}
+
 QObject *LdcApi::smartHomePlugin()
 {
     QLCIOPlugin *p = m_doc->ioPluginCache()->plugin(QString::fromLatin1(kPluginName));
@@ -109,14 +131,30 @@ QVariantMap LdcApi::smartHomeCall(const QString &method, const QVariantMap &para
     return out;
 }
 
-QJsonObject LdcApi::smartHomeStatus(const QVariantMap &raw)
+QJsonObject LdcApi::smartHomeStatus(const QVariantMap &raw, bool full)
 {
     QJsonObject st = scrub(QJsonObject::fromVariantMap(raw.isEmpty() ? smartHomeCall("status", QVariantMap()).value("status").toMap()
                                                                       : raw)).toObject();
+    if (!full)
+    {
+        // Gäste (und das Ereignis an alle): nur, was der Knopf „⏹ Hue freigeben“ braucht – keine Adresse, ID, Suchergebnisse, Fehlertexte
+        QJsonArray bs;
+        for (const QJsonValue &b : st.value("backends").toArray())
+        {
+            const QJsonObject o = b.toObject();
+            QJsonObject t;
+            for (const char *k : { "id", "name", "state", "inUse", "hold", "active", "releaseInMs", "paired", "ready", "open", "dtls", "blinking" })
+                if (o.contains(QLatin1String(k)))
+                    t.insert(QLatin1String(k), o.value(QLatin1String(k)));
+            bs.append(t);
+        }
+        return QJsonObject{ { "available", smartHomePlugin() != nullptr }, { "backends", bs }, { "inUse", st.value("inUse") },
+                            { "graceMs", st.value("graceMs") }, { "summary", true } };
+    }
     st.insert("available", smartHomePlugin() != nullptr);
     // Lampen im Projekt und das Universe, dessen Ausgang „Smart Home“ ist
     QJsonArray lamps;
-    for (const QJsonValue &v : LdcProjectData::forDoc(m_doc)->value("smarthome").toObject().value("lamps").toArray())
+    for (const QJsonValue &v : smartHomeLamps())
     {
         const QJsonObject l = v.toObject();
         const Fixture *fx = m_doc->fixture(quint32(l.value("fixture").toInteger(-1)));
@@ -153,7 +191,7 @@ void LdcApi::slotSmartHomeChanged()
     QTimer::singleShot(100, this, [this]()
     {
         m_smartHomeQueued = false;
-        const QJsonObject st = smartHomeStatus();
+        const QJsonObject st = smartHomeStatus(QVariantMap(), false);   // geht an alle, auch Gäste
         const QByteArray js = QJsonDocument(st).toJson(QJsonDocument::Compact);
         if (js == m_smartHomeStateSent)
             return;
@@ -169,7 +207,7 @@ void LdcApi::smartHomeSync(bool force)
     if (!m_smartHomeTimer.isActive())
         m_smartHomeTimer.start();
     QVariantList slotList;
-    for (const QJsonValue &v : LdcProjectData::forDoc(m_doc)->value("smarthome").toObject().value("lamps").toArray())
+    for (const QJsonValue &v : smartHomeLamps())
     {
         const QJsonObject l = v.toObject();
         const Fixture *fx = m_doc->fixture(quint32(l.value("fixture").toInteger(-1)));
@@ -217,13 +255,14 @@ void LdcApi::smartHomeSync(bool force)
     smartHomeCall("patch", params);
 }
 
-QJsonValue LdcApi::dispatchSmartHome(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+QJsonValue LdcApi::dispatchSmartHome(Role role, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
 {
     auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    const bool full = role >= Technician;   // Gäste und Bediener: nur die Kurzfassung (ohne Adresse, ID, Suchergebnisse, Fehlertexte)
     if (smartHomePlugin() == nullptr)
     {
         if (method == "smarthome.status")
-            return smartHomeStatus();
+            return smartHomeStatus(QVariantMap(), full);
         return fail("notfound", "Der Ausgang „Smart Home“ ist auf diesem Gerät nicht installiert");
     }
     auto backendCmd = [&](const QString &cmd, const QVariantMap &extra = QVariantMap()) -> QJsonValue
@@ -247,7 +286,7 @@ QJsonValue LdcApi::dispatchSmartHome(const QString &method, const QJsonObject &p
     };
 
     if (method == "smarthome.status")
-        return smartHomeStatus();
+        return smartHomeStatus(QVariantMap(), full);
     if (method == "smarthome.discover")
         return backendCmd("discover");
     if (method == "smarthome.pair")
@@ -268,7 +307,7 @@ QJsonValue LdcApi::dispatchSmartHome(const QString &method, const QJsonObject &p
         const QVariantMap r = smartHomeCall(method.mid(10), p);
         if (r.value("result").toMap().value("error").toString() == QLatin1String("notready"))
             return fail("invalid", "Erst mit der Bridge koppeln und einen Entertainment-Bereich wählen");
-        return smartHomeStatus(r.value("status").toMap());
+        return smartHomeStatus(r.value("status").toMap(), full);
     }
     if (method == "smarthome.lamps.create")
     {
@@ -323,19 +362,18 @@ QJsonValue LdcApi::dispatchSmartHome(const QString &method, const QJsonObject &p
         QJsonObject extra = pd->value("smarthome").toObject();
         QJsonArray lamps;
         QSet<int> have;
-        for (const QJsonValue &v : extra.value("lamps").toArray())
-            if (m_doc->fixture(quint32(v.toObject().value("fixture").toInteger(-1))) != nullptr)
-            {
-                lamps.append(v);
-                have.insert(v.toObject().value("lamp").toInt());
-            }
+        for (const QJsonValue &v : smartHomeLamps())
+        {
+            lamps.append(v);
+            have.insert(v.toObject().value("lamp").toInt());
+        }
         int created = 0;
         QJsonArray skipped;
         for (const QVariant &cv : channels)
         {
             const QVariantMap ch = cv.toMap();
             const int lamp = ch.value("lamp").toInt();
-            if (have.contains(lamp))
+            if (have.contains(lamp) || lamps.size() >= 256 || created >= 20)   // ein Bereich hat höchstens 20 Kanäle
                 continue;
             // nächste freie Adresse im Smart-Home-Universe
             QVector<bool> used(512, false);
@@ -355,7 +393,8 @@ QJsonValue LdcApi::dispatchSmartHome(const QString &method, const QJsonObject &p
             }
             if (addr < 0)
             {
-                skipped.append(ch.value("name").toString());
+                if (skipped.size() < 20)
+                    skipped.append(ch.value("name").toString().left(60));
                 continue;
             }
             const QJsonObject r = callInternal(Technician, QStringLiteral("Smart Home"), "fixture.add",

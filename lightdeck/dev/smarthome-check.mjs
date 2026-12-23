@@ -1,6 +1,6 @@
 // LightDeck Console – Browser-Prüfung Smart Home (Philips Hue, Stufe H1) auf Handy (390), Tablet hoch/quer und PC, mit Touch.
 // Neue Datei (Apache-2.0). Startet die Hue-Attrappe (lightdeck/tests/huemock.mjs) selbst; LightDeck muss mit Plugin und
-// den Variablen aus lightdeck/dev/test-api.sh laufen (LDC_PLUGIN_DIR, LDC_SMARTHOME_MDNS, …_HUE_STREAM_PORT, …_GRACE_MS).
+// den Variablen aus lightdeck/dev/test-api.sh laufen (LDC_PLUGIN_DIR, LDC_SMARTHOME_TEST=1, LDC_SMARTHOME_MDNS, …_HUE_STREAM_PORT, …_GRACE_MS).
 //   node lightdeck/dev/smarthome-check.mjs [Zielordner]
 // Prüft: Seite Einrichten › Smart Home (Suchen, Koppeln, Bereich, Als Lampen anlegen), Kopf-Knopf „⏹ Hue“ erscheint bei
 // laufendem Stream, liegt im Bild, Antippen gibt frei; Nachfrage beim Schließen (beforeunload); kein Überlaufen zur Seite.

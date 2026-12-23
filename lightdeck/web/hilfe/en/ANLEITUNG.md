@@ -404,6 +404,9 @@ in the local network.
 **Messages:** “button not pressed” → press the button, pair again. “different certificate” → is it really your bridge? Otherwise unpair
 and pair again. “stream rejected” → is Hue Sync or another entertainment app running?
 
+**Unpair:** only deletes LightDeck’s copy of the key. On the bridge it stays valid – in the Hue app remove the entry
+“lightdeck_console” under Settings › **Apps** if LightDeck should no longer use the bridge.
+
 ### WLED (LED strips) via Art-Net or sACN
 
 WLED (ESP32/ESP8266 LED controller) understands DMX over the network directly – no smart home output needed:

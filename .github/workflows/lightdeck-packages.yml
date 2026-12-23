@@ -64,7 +64,7 @@ jobs:
           export LDC_SCHEDULE_TICK_MS=500   # Zeitpläne alle 0,5 s prüfen
           export LDC_HEALTH_TICK_MS=300     # Betriebsstunden/Warnungen alle 0,3 s
           # Ausgang „Smart Home“: Hue-Attrappe (smarthome.test.mjs) auf festen Ports, kurze Nachlaufzeit, Schlüsseldatei bekannt
-          export LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
+          export LDC_SMARTHOME_TEST=1 LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
           export LDC_SMARTHOME_FILE=/tmp/qlc/.qlcplus/lightdeck-smarthome.json LDC_EXPECT_SMARTHOME=1
           # Update-Test: Ersatz für GitHub/Portainer startet der API-Test auf Port 9988
           export LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook LDC_UPDATE_TEST_PORT=9988

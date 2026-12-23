@@ -45,7 +45,8 @@ export async function startHueMock(o) {
   };
   const log = (e) => st.events.push({ t: Date.now(), e });
 
-  const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', Connection: 'close' }); res.end(JSON.stringify(body)); };
+  // o.keepAlive: Verbindung offen lassen wie eine echte Bridge (LightDeck muss das Zertifikat auch bei Wiederverwendung prüfen)
+  const json = (res, code, body) => { res.writeHead(code, { 'Content-Type': 'application/json', ...(o.keepAlive ? {} : { Connection: 'close' }) }); res.end(JSON.stringify(body)); };
   const server = https.createServer({ ...certs.good }, (req, res) => {
     let body = '';
     req.on('data', (c) => { body += c; });
@@ -138,7 +139,7 @@ export async function startHueMock(o) {
     st,
     pressLink: (ms = 30000) => { st.linkUntil = Date.now() + ms; },
     /** anderes Zertifikat (z. B. fremdes Gerät unter derselben IP) bzw. wieder das alte */
-    useCert: (which) => server.setSecureContext(certs[which]),
+    useCert: (which) => { server.setSecureContext(certs[which]); server.closeAllConnections?.(); },   // neue Verbindungen = neues Zertifikat
     dtlsLog: () => dtlsErr,
     /** Prüft den DTLS-Empfänger selbst mit `openssl s_client` (Fehlersuche: liegt es an der Attrappe oder an LightDeck?) */
     async selfTest() {
@@ -166,4 +167,24 @@ export async function startHueMock(o) {
       rmSync(dir, { recursive: true, force: true });
     },
   };
+}
+
+/**
+ * Fremdes Gerät, das sich als Bridge ausgibt (anderes Zertifikat): antwortet auf die Kopplung immer „Knopf nicht gedrückt“ (101)
+ * und merkt sich jede Anfrage samt Kopfzeilen – darin darf nie der Schlüssel der echten Bridge stehen.
+ */
+export async function startFakeBridge(port) {
+  const dir = mkdtempSync(join(tmpdir(), 'huefake-'));
+  const requests = [];
+  const server = https.createServer({ ...makeCert(dir, 'ecb5fafffe999999', 'fake') }, (req, res) => {
+    let body = '';
+    req.on('data', (c) => { body += c; });
+    req.on('end', () => {
+      requests.push({ method: req.method, url: req.url, headers: req.headers, body });
+      res.writeHead(200, { 'Content-Type': 'application/json' });   // Verbindung bleibt offen (Wiederverwendung möglich)
+      res.end(JSON.stringify(req.url === '/api' ? [{ error: { type: 101, address: '', description: 'link button not pressed' } }] : { errors: [], data: [] }));
+    });
+  });
+  await new Promise((r) => server.listen(port, '127.0.0.1', r));
+  return { requests, async stop() { server.closeAllConnections?.(); await new Promise((r) => server.close(r)); rmSync(dir, { recursive: true, force: true }); } };
 }

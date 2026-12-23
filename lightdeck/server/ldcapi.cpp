@@ -1149,7 +1149,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method.startsWith("emergency."))
         return dispatchEmergency(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_emergency.cpp
     if (method.startsWith("smarthome."))
-        return dispatchSmartHome(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_smarthome.cpp
+        return dispatchSmartHome(client.role, method, params, errCode, errMsg);   // LightDeck Console: ldcapi_smarthome.cpp
     if (method.startsWith("input.log."))
         return dispatchInputLog(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_inputlog.cpp
     if (method.startsWith("health."))

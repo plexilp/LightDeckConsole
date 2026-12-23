@@ -48,6 +48,7 @@
  "Koppeln": "Koppelen",
  "Koppeln dürfen nur Admins.": "Alleen admins mogen koppelen.",
  "Kopple …": "Koppelen …",
+ "Kopplung gelöscht. Auf der Bridge bleibt der Schlüssel von LightDeck aber gültig: in der Hue-App unter Einstellungen › Apps („lightdeck_console“) entfernen.": "Koppeling verwijderd. Op de bridge blijft de sleutel van LightDeck wel geldig: verwijder hem in de Hue-app onder Instellingen › Apps („lightdeck_console”).",
  "Kopplung mit der Bridge löschen? Die Lampen im Projekt bleiben, bis du neu koppelst.": "Koppeling met de bridge verwijderen? De lampen in het project blijven tot je opnieuw koppelt.",
  "Lade …": "Laden …",
  "Lampen in diesem Bereich:": "Lampen in deze ruimte:",

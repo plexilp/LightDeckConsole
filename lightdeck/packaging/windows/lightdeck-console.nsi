@@ -52,6 +52,7 @@ Section "LightDeck Console" SEC_MAIN
 	File *.dll
 	File *.qm
 	File Sample.qxw
+	File openssl.cnf   ; leere OpenSSL-Konfiguration (Hue-Stream)
 	File lightdeck-console-hintergrund.cmd
 	File lightdeck-console-fenster.cmd
 	File lightdeck-console-beenden.cmd
@@ -109,6 +110,7 @@ Section "Uninstall"
 	Delete $INSTDIR\*.dll
 	Delete $INSTDIR\*.qm
 	Delete $INSTDIR\Sample.qxw
+	Delete $INSTDIR\openssl.cnf
 	Delete $INSTDIR\lightdeck-console-*.cmd
 	RMDir /r $INSTDIR\geometryloaders
 	RMDir /r $INSTDIR\iconengines

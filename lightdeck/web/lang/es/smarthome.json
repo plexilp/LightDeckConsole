@@ -48,6 +48,7 @@
  "Koppeln": "Vincular",
  "Koppeln dürfen nur Admins.": "Solo los administradores pueden vincular.",
  "Kopple …": "Vinculando …",
+ "Kopplung gelöscht. Auf der Bridge bleibt der Schlüssel von LightDeck aber gültig: in der Hue-App unter Einstellungen › Apps („lightdeck_console“) entfernen.": "Vinculación eliminada. Sin embargo, en el bridge la clave de LightDeck sigue siendo válida: elimínala en la app Hue en Ajustes › Apps («lightdeck_console»).",
  "Kopplung mit der Bridge löschen? Die Lampen im Projekt bleiben, bis du neu koppelst.": "¿Eliminar la vinculación con el bridge? Las lámparas del proyecto se mantienen hasta que vuelvas a vincular.",
  "Lade …": "Cargando …",
  "Lampen in diesem Bereich:": "Lámparas en esta zona:",

@@ -176,7 +176,14 @@ void SmartHome_Test::localAddress()
     QVERIFY(HueBackend::isLocalAddress(QHostAddress("192.168.1.20")));
     QVERIFY(HueBackend::isLocalAddress(QHostAddress("10.0.0.5")));
     QVERIFY(HueBackend::isLocalAddress(QHostAddress("172.20.1.1")));
+    qunsetenv("LDC_SMARTHOME_TEST");
+    QVERIFY(!HueBackend::isLocalAddress(QHostAddress("127.0.0.1")));   // Loopback nur in den Tests mit der Attrappe
+    qputenv("LDC_SMARTHOME_TEST", "1");
     QVERIFY(HueBackend::isLocalAddress(QHostAddress("127.0.0.1")));
+    qunsetenv("LDC_SMARTHOME_TEST");
+    QVERIFY(HueBackend::isAreaId("1a2b3c4d-0000-4000-8000-123456789abc"));
+    QVERIFY(!HueBackend::isAreaId("../../resource/light"));
+    QVERIFY(!HueBackend::isAreaId("1a2b3c4d-0000-4000-8000-123456789abc/x"));
     QVERIFY(HueBackend::isLocalAddress(QHostAddress("fe80::1")));
     QVERIFY(HueBackend::isLocalAddress(QHostAddress("fd00::12")));
     QVERIFY(!HueBackend::isLocalAddress(QHostAddress("8.8.8.8")));

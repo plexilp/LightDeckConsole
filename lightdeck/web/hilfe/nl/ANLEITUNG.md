@@ -399,6 +399,9 @@ bevestiging („Site verlaten?” – die tekst kan LightDeck niet wijzigen). Wi
 alleen leesbaar voor de eigenaar). Ze staan niet in het project, niet in de export, niet in de back-up en komen nooit in de browser.
 LightDeck praat alleen met bridges in het lokale netwerk.
 
+**Ontkoppelen:** verwijdert alleen de kopie van de sleutel in LightDeck. Op de bridge blijft hij geldig – verwijder in de Hue-app
+onder Instellingen › **Apps** de vermelding „lightdeck_console” als LightDeck de bridge niet meer mag gebruiken.
+
 ### WLED (ledstrips) via Art-Net of sACN
 
 WLED (ESP32/ESP8266-ledsturing) begrijpt DMX via het netwerk direct – daarvoor is geen Smart Home-uitgang nodig:

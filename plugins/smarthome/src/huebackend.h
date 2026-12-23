@@ -73,16 +73,23 @@ public:
     static QByteArray buildFrame(const QByteArray &configId, quint8 sequence, const QMap<int, SmartHomeXyb> &colors);
     /** nur private Adressen im lokalen Netz (IPv4 10/8, 172.16/12, 192.168/16, 169.254/16, Loopback; IPv6 fc00::/7, fe80::/10) */
     static bool isLocalAddress(const QHostAddress &a);
+    /** Entertainment-Bereich-ID im UUID-Format (geht in URL-Pfad und Stream-Nachricht) */
+    static bool isAreaId(const QString &id);
+    /** LDC_SMARTHOME_TEST=1 (nur Tests mit der Hue-Attrappe): Loopback, andere Ports als 443, Stream-Port, mDNS-Ziel */
+    static bool testMode();
 
 private:
     typedef std::function<void(int status, const QJsonDocument &doc, const QString &error)> RestDone;
-    /** HTTPS an die Bridge mit Zertifikats-Pinning (pairing: Zertifikat merken statt prüfen) */
-    void rest(const QByteArray &verb, const QString &path, const QJsonDocument &body, bool pairing, RestDone done);
+    /** HTTPS an die gekoppelte Bridge, nur mit ihrem gemerkten Zertifikat (jede Antwort wird geprüft) */
+    void rest(const QByteArray &verb, const QString &path, const QJsonDocument &body, RestDone done);
+    /** Anfrage abschicken (Zeitgrenzen, Größengrenze); withKey: hue-application-key mitsenden */
+    QNetworkReply *send(QNetworkAccessManager *net, const QHostAddress &host, quint16 port, const QByteArray &verb,
+                        const QString &path, const QJsonDocument &body, bool withKey);
     bool parseAddress(const QString &text, QHostAddress &host, quint16 &port) const;
     void loadConfig();
     void saveConfig();
     void setError(const QString &code, const QString &detail = QString());
-    void pair(const QString &address);
+    void pair(const QString &address, const QString &bridgeId, const QString &bridgeName);
     void refreshAreas();
     void startStream();
     void startDtls();

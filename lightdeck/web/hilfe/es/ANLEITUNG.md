@@ -401,6 +401,9 @@ en la página Smart Home.
 legible solo por el propietario). No están en el proyecto, ni en la exportación, ni en la copia de seguridad, y nunca llegan al navegador.
 LightDeck solo habla con bridges de la red local.
 
+**Desvincular:** solo borra la copia de la clave en LightDeck. En el bridge sigue siendo válida: en la app Hue, en Ajustes ›
+**Apps**, elimina la entrada «lightdeck_console» si LightDeck ya no debe usar el bridge.
+
 ### WLED (tiras LED) por Art-Net o sACN
 
 WLED (controlador LED ESP32/ESP8266) entiende DMX por red directamente; no hace falta la salida Smart Home:

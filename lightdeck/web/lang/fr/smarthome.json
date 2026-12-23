@@ -48,6 +48,7 @@
  "Koppeln": "Associer",
  "Koppeln dürfen nur Admins.": "Seuls les admins peuvent associer.",
  "Kopple …": "Association …",
+ "Kopplung gelöscht. Auf der Bridge bleibt der Schlüssel von LightDeck aber gültig: in der Hue-App unter Einstellungen › Apps („lightdeck_console“) entfernen.": "Association supprimée. Sur le bridge, la clé de LightDeck reste toutefois valable : supprimez-la dans l’app Hue sous Réglages › Apps (« lightdeck_console »).",
  "Kopplung mit der Bridge löschen? Die Lampen im Projekt bleiben, bis du neu koppelst.": "Supprimer l’association avec le bridge ? Les lampes du projet restent jusqu’à une nouvelle association.",
  "Lade …": "Chargement …",
  "Lampen in diesem Bereich:": "Lampes de cette zone :",

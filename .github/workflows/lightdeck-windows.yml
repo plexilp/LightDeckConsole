@@ -101,7 +101,7 @@ jobs:
           # (openssl s_server aus Git für Windows gibt über Pipes nichts aus); neben qlcplus5.exe, damit er Qt und OpenSSL findet
           cp build/plugins/smarthome/test/huedtlsrecv.exe "$APPDIR/"
           export LDC_HUE_DTLS_RECV="$APPDIR/huedtlsrecv.exe"
-          export LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
+          export LDC_SMARTHOME_TEST=1 LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
           export LDC_SMARTHOME_FILE="$(cygpath -m "$RUNNER_TEMP")/lightdeck-smarthome.json" LDC_EXPECT_SMARTHOME=1
           openssl version
           "$APPDIR/qlcplus5.exe" --web --no3d > qlc.log 2>&1 &

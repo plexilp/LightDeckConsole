@@ -25,6 +25,10 @@
 
 #include "smarthomestore.h"
 
+#ifdef Q_OS_UNIX
+#include <sys/stat.h>
+#endif
+
 SmartHomeStore::SmartHomeStore()
 {
     m_path = qEnvironmentVariable("LDC_SMARTHOME_FILE");
@@ -69,15 +73,30 @@ bool SmartHomeStore::setSection(const QString &key, const QJsonObject &value)
 
 bool SmartHomeStore::save()
 {
-    QDir().mkpath(QFileInfo(m_path).absolutePath());
-    QSaveFile f(m_path);
-    if (!f.open(QIODevice::WriteOnly))
+    const QString dir = QFileInfo(m_path).absolutePath();
+    if (!QDir(dir).exists())
     {
-        qWarning() << "[Smart Home] cannot write" << m_path;
-        return false;
+        // neu angelegter Ordner: nur für den Besitzer (ein vorhandener Benutzerordner bleibt, wie er ist)
+        QDir().mkpath(dir);
+        QFile::setPermissions(dir, QFileDevice::ReadOwner | QFileDevice::WriteOwner | QFileDevice::ExeOwner);
     }
-    // Rechte setzen, bevor etwas Geheimes in der Datei steht
-    f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
-    f.write(QJsonDocument(m_data).toJson(QJsonDocument::Indented));
-    return f.commit();
+#ifdef Q_OS_UNIX
+    // auch die Zwischendatei von QSaveFile von Anfang an nur für den Besitzer
+    const mode_t oldMask = ::umask(077);
+#endif
+    QSaveFile f(m_path);
+    bool ok = f.open(QIODevice::WriteOnly);
+    if (ok)
+    {
+        // Rechte setzen, bevor etwas Geheimes in der Datei steht
+        f.setPermissions(QFileDevice::ReadOwner | QFileDevice::WriteOwner);
+        f.write(QJsonDocument(m_data).toJson(QJsonDocument::Indented));
+        ok = f.commit();
+    }
+#ifdef Q_OS_UNIX
+    ::umask(oldMask);
+#endif
+    if (!ok)
+        qWarning() << "[Smart Home] cannot write" << m_path;
+    return ok;
 }

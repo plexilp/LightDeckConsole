@@ -399,6 +399,9 @@ Smart Home.
 odczytu tylko dla właściciela). Nie ma ich w projekcie, eksporcie ani kopii zapasowej i nigdy nie trafiają do przeglądarki. LightDeck
 rozmawia tylko z mostkami w sieci lokalnej.
 
+**Rozparuj:** usuwa tylko kopię klucza w LightDeck. Na mostku pozostaje on ważny – w aplikacji Hue w Ustawienia › **Aplikacje**
+usuń wpis „lightdeck_console”, jeśli LightDeck nie ma już używać mostka.
+
 ### WLED (taśmy LED) przez Art-Net lub sACN
 
 WLED (sterownik LED ESP32/ESP8266) rozumie DMX przez sieć bezpośrednio – wyjście Smart Home nie jest potrzebne:

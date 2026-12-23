@@ -18,6 +18,7 @@
 */
 
 #include <QSettings>
+#include <QDir>   // LightDeck Console
 #include <QApplication>
 #include <QSurfaceFormat>
 #include <QCommandLineParser>
@@ -59,6 +60,17 @@ void printVersion()
 int main(int argc, char *argv[])
 {
     QApplication app(argc, argv);
+
+#ifdef Q_OS_WIN
+    // LightDeck Console: OpenSSL (für den Hue-Stream des Ausgangs „Smart Home“) liest openssl.cnf und Provider sonst aus dem
+    // beim Bau festgelegten Ordner (OPENSSLDIR/MODULESDIR), den ein anderer Benutzer evtl. anlegen könnte. Fest auf den
+    // Programmordner setzen, bevor Qt OpenSSL lädt (openssl.cnf dort ist leer).
+    {
+        const QByteArray dir = QDir::toNativeSeparators(QCoreApplication::applicationDirPath()).toLocal8Bit();
+        qputenv("OPENSSL_CONF", dir + "\\openssl.cnf");
+        qputenv("OPENSSL_MODULES", dir);
+    }
+#endif
 
     // Since Qt6, the default rendering backend is Rhi.
     // QLC+ doesn't support it yet so OpenGL have to be forced.

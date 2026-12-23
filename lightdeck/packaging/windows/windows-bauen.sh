@@ -124,6 +124,9 @@ cp "$QTDIR/plugins/platforms/qoffscreen.dll" platforms/   # für den Start ohne 
 mkdir -p tls
 cp "$QTDIR"/plugins/tls/*.dll tls/
 cp "$OSSL/libssl-3-x64.dll" "$OSSL/libcrypto-3-x64.dll" .
+# eingebaute Pfade anzeigen (Prüfung): OPENSSL_CONF/OPENSSL_MODULES setzt qmlui/main.cpp auf den Programmordner
+grep -a -o -E '(OPENSSLDIR|MODULESDIR|ENGINESDIR): "[^"]*"' libcrypto-3-x64.dll | sort -u || true
+printf '# LightDeck Console: leere OpenSSL-Konfiguration (keine Einstellungen aus anderen Ordnern)\n' > openssl.cnf
 ls plugins/*smarthome*.dll >/dev/null 2>&1 || die "Plugin „Smart Home“ fehlt in C:\\qlcplus\\plugins"
 cp "$SRC"/lightdeck/packaging/windows/*.cmd .
 [ -f Web/lightdeck/index.html ] || die "Weboberfläche fehlt in C:\\qlcplus\\Web\\lightdeck"

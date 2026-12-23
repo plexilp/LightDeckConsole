@@ -1,7 +1,7 @@
 // LightDeck Console – Test Ausgang „Smart Home“ (Philips Hue, Stufe H1) gegen eine Hue-Attrappe (huemock.mjs). Apache-2.0.
 // Der Server muss mit diesen Variablen gestartet sein (lightdeck/dev/test-api.sh, CI):
 //   LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
-//   LDC_SMARTHOME_FILE=<Datei>   (für die Prüfung der Datei-Rechte; der Test liest denselben Wert)
+//   LDC_SMARTHOME_TEST=1 (Loopback/andere Ports erlaubt) LDC_SMARTHOME_FILE=<Datei>   (für die Prüfung der Datei-Rechte; der Test liest denselben Wert)
 // Prüft: Suchen (mDNS), Koppeln (Link-Knopf), Zertifikat gemerkt (fremdes wird abgelehnt), Bereich und „Als Lampen anlegen“,
 // Stream startet erst bei Licht, Farbe kommt an (xy + Helligkeit), Nachlaufzeit, Knopf „Freigeben“, Blinken,
 // Schlüssel nie in Antworten/Ereignissen/Export/MCP, Datei-Rechte 600.
@@ -9,7 +9,7 @@
 import WebSocket from 'ws';
 import assert from 'node:assert';
 import { statSync, existsSync, readFileSync } from 'node:fs';
-import { startHueMock, AREA_ID } from './huemock.mjs';
+import { startHueMock, startFakeBridge, AREA_ID } from './huemock.mjs';
 
 const BASE = process.env.LDC || 'ws://127.0.0.1:9999';
 const HTTP = BASE.replace(/^ws/, 'http');
@@ -67,7 +67,7 @@ if (!first.available) {
   process.exit(0);
 }
 
-const mock = await startHueMock(PORTS);
+const mock = await startHueMock({ ...PORTS, keepAlive: process.env.LDC_HUEMOCK_KEEPALIVE !== '0' }   /* wie eine echte Bridge: Verbindungen bleiben offen */);
 const SECRETS = [mock.st.username, mock.st.clientkey, mock.st.clientkey.toLowerCase()];
 const noSecret = (text, where) => { for (const s of SECRETS) assert.ok(!String(text).includes(s), `Schlüssel in ${where}`); };
 let fixtures = [], uni = 0;
@@ -133,6 +133,39 @@ try {
     assert.strictEqual(hue(st).error, '');
   });
 
+  await step('Smart Home: Neu-Koppeln mit fremdem Gerät scheitert → Adresse bleibt, Schlüssel geht nie an das fremde Gerät', async () => {
+    const fake = await startFakeBridge(9446);
+    try {
+      await api('smarthome.pair', { address: '127.0.0.1:9446', bridgeId: 'fremd', bridgeName: 'Fremd' });
+      let st = await waitFor(async () => { const s = await api('smarthome.status'); return hue(s).pairing ? null : s; }, 15000, 'Kopplung mit fremdem Gerät');
+      assert.strictEqual(hue(st).pairResult, 'link');
+      assert.deepStrictEqual([hue(st).address, hue(st).bridgeId, hue(st).paired], ['127.0.0.1:9443', 'ecb5fafffe1a2b3c', true], 'gespeicherte Bridge unverändert');
+      // danach alles, was den Schlüssel benutzt: Bereiche laden, Stream starten
+      await api('smarthome.areas');
+      await waitFor(async () => { const s = await api('smarthome.status'); return hue(s).loadingAreas ? null : s; }, 10000, 'Bereiche');
+      await api('smarthome.blink');
+      await waitFor(() => mock.st.starts >= 1, 8000, 'Stream an der echten Bridge');
+      await api('smarthome.release');
+      await waitFor(() => mock.st.stops >= 1, 4000, 'stop');
+      const leaked = fake.requests.filter((r) => r.headers['hue-application-key'] || SECRETS.some((x) => JSON.stringify(r).includes(x)));
+      assert.deepStrictEqual(leaked, [], 'Schlüssel an das fremde Gerät gesendet');
+      assert.deepStrictEqual(fake.requests.map((r) => r.url), ['/api'], 'nur die Kopplungs-Anfrage');
+      const txt = readFileSync(process.env.LDC_SMARTHOME_FILE || '/dev/null', 'utf8');
+      if (process.env.LDC_SMARTHOME_FILE) assert.ok(txt.includes('127.0.0.1:9443') && !txt.includes('9446'), 'Datei: Adresse der echten Bridge');
+      mock.st.starts = 0; mock.st.stops = 0; mock.st.frames = 0; mock.st.events.length = 0;   // folgende Schritte zählen ab hier
+      await sleep(GRACE + 500);
+    } finally { await fake.stop(); }
+  });
+
+  await step('Smart Home: Gäste sehen nur die Kurzfassung (keine Adresse, ID, Suchergebnisse, Fehlertexte)', async () => {
+    const g = client(); await g.open;
+    const st = (await g.call('smarthome.status')).result;
+    const h = hue(st);
+    for (const k of ['address', 'bridgeId', 'bridgeName', 'found', 'errorDetail', 'areas']) assert.ok(!(k in h), 'Gast sieht ' + k);
+    assert.ok('inUse' in h && 'state' in h && st.summary);
+    g.ws.close();
+  });
+
   await step('Smart Home: „Als Lampen anlegen“ – Gerätetyp, eigenes Universe mit Ausgang „Smart Home“, 3 Lampen; zweimal = keine doppelten', async () => {
     const r = await api('smarthome.lamps.create', { mode: 'Farbe + Weiß' });
     assert.strictEqual(r.created, 3);
@@ -151,6 +184,16 @@ try {
     assert.strictEqual(hue(st).inUse, false, 'alles aus → Lampen bleiben frei');
     await sleep(500);
     assert.strictEqual(mock.st.starts, 0, 'kein Stream, solange alles aus ist');
+  });
+
+  await step('Smart Home: Zuordnung aus dem Projekt wird geprüft (doppelte/falsche Einträge, höchstens 256)', async () => {
+    const good = (await api('project.extra.get', { key: 'smarthome' })).value;
+    const junk = Array.from({ length: 5000 }, (_, i) => (i % 3 === 0 ? { fixture: fixtures[0], lamp: i % 300 } : i % 3 === 1 ? { fixture: 'x', lamp: 1 } : 7));
+    await api('project.extra.set', { key: 'smarthome', value: { lamps: [...good.lamps, ...junk] } });
+    const st = await api('smarthome.status');
+    assert.strictEqual(st.lamps.length, 3, 'je Gerät einmal, Müll ignoriert');
+    assert.ok(JSON.stringify(st).length < 20000, 'Antwort bleibt klein');
+    await api('project.extra.set', { key: 'smarthome', value: good });
   });
 
   await step('Smart Home: Attrappe – DTLS-Empfänger antwortet (Gegenprobe mit openssl s_client)', async () => {

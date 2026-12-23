@@ -29,6 +29,7 @@
 #include <QSslCipher>
 #include <QUdpSocket>
 #include <QSysInfo>
+#include <QSet>
 #include <QDtls>
 #include <QDebug>
 #include <memory>
@@ -41,7 +42,8 @@ namespace
 {
     const char *kPskCipher = "PSK-AES128-GCM-SHA256";   // TLS_PSK_WITH_AES_128_GCM_SHA256
     const int kKeepAliveMs = 200;    // unveränderte Farben trotzdem wiederholen (UDP; Bridge beendet nach ~10 s ohne Daten)
-    const int kMaxChannels = 20;     // je HueStream-Nachricht
+    const int kMaxChannels = 20;     // je HueStream-Nachricht und je Entertainment-Bereich
+    const int kMaxAreas = 64;        // Entertainment-Bereiche, die LightDeck von einer Bridge übernimmt
 
     QString stateName(HueBackend::StreamState s)
     {
@@ -142,12 +144,24 @@ QByteArray HueBackend::buildFrame(const QByteArray &configId, quint8 sequence, c
     return f;
 }
 
+bool HueBackend::testMode()
+{
+    // nur für die Tests mit der Hue-Attrappe (lightdeck/tests/huemock.mjs): Loopback, andere Ports, Umleitungen
+    return qEnvironmentVariable("LDC_SMARTHOME_TEST") == QLatin1String("1");
+}
+
+bool HueBackend::isAreaId(const QString &id)
+{
+    static const QRegularExpression rx(QStringLiteral("^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$"));
+    return rx.match(id).hasMatch();
+}
+
 bool HueBackend::isLocalAddress(const QHostAddress &a)
 {
     if (a.isNull())
         return false;
     if (a.isLoopback())
-        return true;
+        return testMode();
     bool v4 = false;
     const quint32 ip = a.toIPv4Address(&v4);
     if (v4)
@@ -172,7 +186,7 @@ bool HueBackend::parseAddress(const QString &text, QHostAddress &host, quint16 &
     if (!m.captured(3).isEmpty())
     {
         const uint p = m.captured(3).toUInt();
-        if (p == 0 || p > 65535)
+        if (p == 0 || p > 65535 || (p != 443 && !testMode()))   // die Bridge spricht HTTPS nur auf 443
             return false;
         port = quint16(p);
     }
@@ -192,7 +206,7 @@ void HueBackend::loadConfig()
     m_user = o.value("user").toString();
     m_clientKey = o.value("clientKey").toString();
     m_pin = QByteArray::fromHex(o.value("pin").toString().toLatin1());
-    m_areaId = o.value("areaId").toString();
+    m_areaId = isAreaId(o.value("areaId").toString()) ? o.value("areaId").toString() : QString();
     m_areaName = o.value("areaName").toString();
     if (!m_user.isEmpty() && !m_areaId.isEmpty())
         QTimer::singleShot(0, this, &HueBackend::refreshAreas);
@@ -312,11 +326,8 @@ QVariantMap HueBackend::command(const QString &cmd, const QVariantMap &params)
             return QVariantMap{ { "error", "address" } };
         if (m_pairing)
             return QVariantMap{ { "error", "busy" } };
-        if (params.contains("bridgeId"))
-            m_bridgeId = params.value("bridgeId").toString().left(40);
-        if (params.contains("bridgeName"))
-            m_bridgeName = params.value("bridgeName").toString().left(60);
-        pair(address);
+        // Bridge-ID/-Name erst bei gelungener Kopplung übernehmen (pair())
+        pair(address, params.value("bridgeId").toString().left(40), params.value("bridgeName").toString().left(60));
         return QVariantMap();
     }
     if (cmd == QLatin1String("forget"))
@@ -331,6 +342,8 @@ QVariantMap HueBackend::command(const QString &cmd, const QVariantMap &params)
         m_pairResult.clear();
         m_error.clear();
         m_errorDetail.clear();
+        if (m_net)
+            m_net->clearConnectionCache();
         saveConfig();
         emit changed();
         return QVariantMap();
@@ -388,17 +401,57 @@ void HueBackend::slotDiscoverFinished()
     emit changed();
 }
 
-void HueBackend::rest(const QByteArray &verb, const QString &path, const QJsonDocument &body, bool pairing, RestDone done)
+void HueBackend::rest(const QByteArray &verb, const QString &path, const QJsonDocument &body, RestDone done)
 {
+    // nur an die gekoppelte Bridge und nur mit ihrem gemerkten Zertifikat
     QHostAddress host;
     quint16 port;
-    if (!parseAddress(m_address, host, port))
+    if (m_pin.isEmpty() || !parseAddress(m_address, host, port))
     {
-        QTimer::singleShot(0, this, [done]() { done(0, QJsonDocument(), QStringLiteral("address")); });
+        const QString err = m_pin.isEmpty() ? QStringLiteral("cert") : QStringLiteral("address");
+        QTimer::singleShot(0, this, [done, err]() { done(0, QJsonDocument(), err); });
         return;
     }
     if (m_net == nullptr)
         m_net = new QNetworkAccessManager(this);
+    QNetworkReply *reply = send(m_net, host, port, verb, path, body, true);
+    const QByteArray pin = m_pin;
+    // Zertifikat der Bridge: genau das beim Koppeln gemerkte verlangen. Fehler (Hersteller-CA, Name = Bridge-ID statt IP) werden
+    // nur für diese Antwort übergangen, wenn der Fingerabdruck stimmt. Zusätzlich prüft finished() jede Antwort – auch über eine
+    // wiederverwendete Verbindung (dort meldet Qt weder sslErrors noch encrypted).
+    connect(reply, &QNetworkReply::sslErrors, this, [reply, pin](const QList<QSslError> &errors)
+    {
+        if (reply->sslConfiguration().peerCertificate().digest(QCryptographicHash::Sha256) == pin)
+            reply->ignoreSslErrors(errors);
+    });
+    connect(reply, &QNetworkReply::finished, this, [reply, done, pin]()
+    {
+        reply->deleteLater();
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QSslCertificate peer = reply->sslConfiguration().peerCertificate();
+        if (reply->property("ldcTimeout").toBool())
+        {
+            done(0, QJsonDocument(), QStringLiteral("unreachable"));
+            return;
+        }
+        if ((status != 0 || reply->error() == QNetworkReply::SslHandshakeFailedError)
+            && (peer.isNull() || peer.digest(QCryptographicHash::Sha256) != pin))
+        {
+            done(status, QJsonDocument(), QStringLiteral("cert"));   // Daten verwerfen
+            return;
+        }
+        if (status == 0)
+        {
+            done(0, QJsonDocument(), QStringLiteral("unreachable"));
+            return;
+        }
+        done(status, QJsonDocument::fromJson(reply->read(2 * 1024 * 1024)), QString());
+    });
+}
+
+QNetworkReply *HueBackend::send(QNetworkAccessManager *net, const QHostAddress &host, quint16 port, const QByteArray &verb,
+                                const QString &path, const QJsonDocument &body, bool withKey)
+{
     QUrl url;
     url.setScheme(QStringLiteral("https"));
     url.setHost(host.toString());
@@ -408,104 +461,90 @@ void HueBackend::rest(const QByteArray &verb, const QString &path, const QJsonDo
     req.setTransferTimeout(8000);
     req.setAttribute(QNetworkRequest::RedirectPolicyAttribute, QNetworkRequest::ManualRedirectPolicy);
     req.setHeader(QNetworkRequest::ContentTypeHeader, QStringLiteral("application/json"));
-    if (!pairing && !m_user.isEmpty())
+    if (withKey && !m_user.isEmpty())
         req.setRawHeader("hue-application-key", m_user.toUtf8());
-    QNetworkReply *reply = m_net->sendCustomRequest(req, verb, body.isNull() ? QByteArray() : body.toJson(QJsonDocument::Compact));
-    auto seen = std::make_shared<QByteArray>();   // Fingerabdruck des Zertifikats dieser Verbindung
-    // ein Gerät im Netz könnte endlos senden: Antworten über 4 MB abbrechen (Qt puffert sonst alles)
+    QNetworkReply *reply = net->sendCustomRequest(req, verb, body.isNull() ? QByteArray() : body.toJson(QJsonDocument::Compact));
+    // ein Gerät im Netz könnte endlos oder tröpfchenweise senden: höchstens 4 MB und insgesamt höchstens 12 s
     connect(reply, &QNetworkReply::downloadProgress, reply, [reply](qint64 got, qint64) { if (got > 4 * 1024 * 1024) reply->abort(); });
-
-    // Zertifikat der Bridge: beim Koppeln merken (sie hat ein Zertifikat ihrer eigenen Hersteller-CA bzw. ein selbst signiertes,
-    // ausgestellt auf die Bridge-ID statt der IP), danach genau dieses verlangen – Fehler werden nur für diese Antwort übergangen.
-    connect(reply, &QNetworkReply::sslErrors, this, [this, reply, pairing, seen](const QList<QSslError> &errors)
+    QTimer::singleShot(12000, reply, [reply]()
     {
-        const QByteArray fp = reply->sslConfiguration().peerCertificate().digest(QCryptographicHash::Sha256);
-        if (pairing)
+        if (reply->isRunning())
         {
-            static const QList<QSslError::SslError> expected = {
-                QSslError::SelfSignedCertificate, QSslError::SelfSignedCertificateInChain, QSslError::UnableToGetLocalIssuerCertificate,
-                QSslError::UnableToGetIssuerCertificate, QSslError::UnableToVerifyFirstCertificate, QSslError::CertificateUntrusted,
-                QSslError::HostNameMismatch, QSslError::CertificateNotYetValid, QSslError::CertificateExpired };
-            for (const QSslError &e : errors)
-                if (!expected.contains(e.error()))
-                {
-                    reply->setProperty("ldcCert", true);
-                    return;
-                }
-            *seen = fp;
-            reply->ignoreSslErrors(errors);
-        }
-        else if (!m_pin.isEmpty() && fp == m_pin)
-            reply->ignoreSslErrors(errors);
-        else
-            reply->setProperty("ldcCert", true);
-    });
-    connect(reply, &QNetworkReply::encrypted, this, [this, reply, pairing, seen]()
-    {
-        const QByteArray fp = reply->sslConfiguration().peerCertificate().digest(QCryptographicHash::Sha256);
-        if (pairing)
-            *seen = fp;
-        else if (m_pin.isEmpty() || fp != m_pin)
-        {
-            reply->setProperty("ldcCert", true);
+            reply->setProperty("ldcTimeout", true);
             reply->abort();
         }
     });
-    connect(reply, &QNetworkReply::finished, this, [this, reply, done, pairing, seen]()
-    {
-        reply->deleteLater();
-        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
-        if (reply->property("ldcCert").toBool() || (status == 0 && reply->error() == QNetworkReply::SslHandshakeFailedError))
-        {
-            done(status, QJsonDocument(), QStringLiteral("cert"));
-            return;
-        }
-        if (status == 0)
-        {
-            done(0, QJsonDocument(), QStringLiteral("unreachable"));
-            return;
-        }
-        if (pairing)
-            m_pin = *seen;   // erst übernehmen, wenn die Kopplung gelingt (siehe pair())
-        done(status, QJsonDocument::fromJson(reply->read(2 * 1024 * 1024)), QString());
-    });
+    return reply;
 }
 
-void HueBackend::pair(const QString &address)
+void HueBackend::pair(const QString &address, const QString &bridgeId, const QString &bridgeName)
 {
-    // anderes Gerät oder neu koppeln: laufenden Stream beenden, alte Schlüssel gelten nicht mehr
-    const bool wanted = m_wanted;
-    release();
-    const QByteArray oldPin = m_pin;
-    m_address = address;
+    // Bis die Kopplung gelingt, ändert sich nichts am gespeicherten Zustand (Adresse, Schlüssel, Zertifikat, Stream).
+    // Eigener, kurzlebiger Netzzugang: die hier (ohne Zertifikatsprüfung) geöffnete Verbindung kann nie für Anfragen mit dem
+    // Schlüssel wiederverwendet werden.
+    QHostAddress host;
+    quint16 port;
+    if (!parseAddress(address, host, port))
+        return;
     m_pairing = true;
     m_pairResult.clear();
     emit changed();
+    auto *net = new QNetworkAccessManager(this);
     const QString device = QSysInfo::machineHostName().left(19).replace(QRegularExpression(QStringLiteral("[^A-Za-z0-9_-]")), QStringLiteral("_"));
     const QJsonObject body{ { "devicetype", QStringLiteral("lightdeck_console#") + (device.isEmpty() ? QStringLiteral("server") : device) },
                             { "generateclientkey", true } };
-    rest("POST", QStringLiteral("/api"), QJsonDocument(body), true, [this, oldPin, wanted](int, const QJsonDocument &doc, const QString &err)
+    QNetworkReply *reply = send(net, host, port, "POST", QStringLiteral("/api"), QJsonDocument(body), false);
+    auto seen = std::make_shared<QByteArray>();
+    auto bad = std::make_shared<bool>(false);
+    connect(reply, &QNetworkReply::sslErrors, this, [reply, seen, bad](const QList<QSslError> &errors)
     {
+        // erste Begegnung (wie SSH): Hersteller-CA bzw. selbst signiert, Name = Bridge-ID – andere Fehler nicht hinnehmen
+        static const QList<QSslError::SslError> expected = {
+            QSslError::SelfSignedCertificate, QSslError::SelfSignedCertificateInChain, QSslError::UnableToGetLocalIssuerCertificate,
+            QSslError::UnableToGetIssuerCertificate, QSslError::UnableToVerifyFirstCertificate, QSslError::CertificateUntrusted,
+            QSslError::HostNameMismatch, QSslError::CertificateNotYetValid, QSslError::CertificateExpired };
+        for (const QSslError &e : errors)
+            if (!expected.contains(e.error()))
+            {
+                *bad = true;
+                return;
+            }
+        *seen = reply->sslConfiguration().peerCertificate().digest(QCryptographicHash::Sha256);
+        reply->ignoreSslErrors(errors);
+    });
+    connect(reply, &QNetworkReply::finished, this, [this, reply, net, seen, bad, address, bridgeId, bridgeName]()
+    {
+        reply->deleteLater();
+        net->deleteLater();
         m_pairing = false;
+        const int status = reply->attribute(QNetworkRequest::HttpStatusCodeAttribute).toInt();
+        const QByteArray fp = reply->sslConfiguration().peerCertificate().digest(QCryptographicHash::Sha256);
+        const QJsonDocument doc = status ? QJsonDocument::fromJson(reply->read(256 * 1024)) : QJsonDocument();
         const QJsonObject o = doc.array().first().toObject();
         static const QRegularExpression userRx(QStringLiteral("^[A-Za-z0-9_-]{16,80}$")), keyRx(QStringLiteral("^[0-9A-Fa-f]{32}$"));
         const QString user = o.value("success").toObject().value("username").toString();
         const QString key = o.value("success").toObject().value("clientkey").toString();
-        if (!err.isEmpty())
-        {
-            m_pin = oldPin;
-            m_pairResult = err;
-        }
+        if (*bad || (status == 0 && reply->error() == QNetworkReply::SslHandshakeFailedError) || (status && fp.isEmpty()))
+            m_pairResult = QStringLiteral("cert");
+        else if (status == 0)
+            m_pairResult = QStringLiteral("unreachable");
         else if (o.contains("error"))
         {
-            m_pin = oldPin;
             m_pairResult = o.value("error").toObject().value("type").toInt() == 101 ? QStringLiteral("link") : QStringLiteral("error");
             m_errorDetail = firstError(doc);
         }
         else if (userRx.match(user).hasMatch() && keyRx.match(key).hasMatch())
         {
+            // erst jetzt: alter Stream aus, neue Bridge, Schlüssel und Zertifikat übernehmen
+            release();
+            m_address = address;
+            m_bridgeId = bridgeId;
+            m_bridgeName = bridgeName;
             m_user = user;
             m_clientKey = key.toLower();
+            m_pin = seen->isEmpty() ? fp : *seen;
+            if (m_net)
+                m_net->clearConnectionCache();   // keine alte Verbindung (anderes Gerät/Zertifikat) weiterverwenden
             m_pairResult = QStringLiteral("ok");
             m_error.clear();
             m_errorDetail.clear();
@@ -516,12 +555,7 @@ void HueBackend::pair(const QString &address)
             refreshAreas();
         }
         else
-        {
-            m_pin = oldPin;
             m_pairResult = QStringLiteral("error");   // z. B. alte Bridge ohne Entertainment (kein clientkey)
-        }
-        if (m_pairResult != QLatin1String("ok") && wanted)
-            acquire();
         emit changed();
     });
 }
@@ -542,17 +576,17 @@ void HueBackend::refreshAreas()
         m_errorDetail = firstError(doc);
         emit changed();
     };
-    rest("GET", QStringLiteral("/clip/v2/resource/entertainment_configuration"), QJsonDocument(), false,
+    rest("GET", QStringLiteral("/clip/v2/resource/entertainment_configuration"), QJsonDocument(),
          [this, fail](int st, const QJsonDocument &confDoc, const QString &err)
     {
         if (!err.isEmpty() || st >= 300)
             return fail(st, err, confDoc);
-        rest("GET", QStringLiteral("/clip/v2/resource/entertainment"), QJsonDocument(), false,
+        rest("GET", QStringLiteral("/clip/v2/resource/entertainment"), QJsonDocument(),
              [this, fail, confDoc](int st2, const QJsonDocument &entDoc, const QString &err2)
         {
             if (!err2.isEmpty() || st2 >= 300)
                 return fail(st2, err2, entDoc);
-            rest("GET", QStringLiteral("/clip/v2/resource/light"), QJsonDocument(), false,
+            rest("GET", QStringLiteral("/clip/v2/resource/light"), QJsonDocument(),
                  [this, fail, confDoc, entDoc](int st3, const QJsonDocument &lightDoc, const QString &err3)
             {
                 if (!err3.isEmpty() || st3 >= 300)
@@ -570,7 +604,7 @@ void HueBackend::refreshAreas()
                 {
                     const QJsonObject c = cv.toObject();
                     const QString id = c.value("id").toString();
-                    if (id.size() != 36)
+                    if (!isAreaId(id) || areas.size() >= kMaxAreas)   // geht in den URL-Pfad und in jede Stream-Nachricht
                         continue;
                     QString name = c.value("metadata").toObject().value("name").toString();
                     if (name.isEmpty())
@@ -585,23 +619,27 @@ void HueBackend::refreshAreas()
                         perLight[entLight.value(ent)]++;
                     }
                     QHash<QString, int> seen;
+                    QSet<int> ids;
                     for (const QJsonValue &chv : chs)
                     {
+                        if (channels.size() >= kMaxChannels)   // so viele Kanäle hat ein Entertainment-Bereich höchstens
+                            break;
                         const QJsonObject ch = chv.toObject();
                         const QString ent = ch.value("members").toArray().first().toObject().value("service").toObject().value("rid").toString();
                         const QString light = entLight.value(ent);
                         QString lname = lightName.value(light);
                         const int lampId = ch.value("channel_id").toInt(-1);
-                        if (lampId < 0 || lampId > 255)
+                        if (lampId < 0 || lampId > 255 || ids.contains(lampId))
                             continue;
+                        ids.insert(lampId);
                         if (lname.isEmpty())
                             lname = QStringLiteral("Hue %1").arg(lampId + 1);
                         if (perLight.value(light) > 1)
                             lname += QStringLiteral(" %1").arg(++seen[light]);
                         channels.append(QVariantMap{ { "lamp", lampId }, { "name", lname } });
                     }
-                    areas.append(QVariantMap{ { "id", id }, { "name", name.left(60) }, { "status", c.value("status").toString() },
-                                              { "type", c.value("configuration_type").toString() }, { "channels", channels } });
+                    areas.append(QVariantMap{ { "id", id }, { "name", name.left(60) }, { "status", c.value("status").toString().left(20) },
+                                              { "type", c.value("configuration_type").toString().left(20) }, { "channels", channels } });
                     if (id == m_areaId)
                     {
                         stillThere = true;
@@ -680,14 +718,14 @@ void HueBackend::startStream()
         return;
     }
     m_streamHost = host;
-    m_streamPort = qEnvironmentVariableIntValue("LDC_SMARTHOME_HUE_STREAM_PORT") > 0
+    m_streamPort = testMode() && qEnvironmentVariableIntValue("LDC_SMARTHOME_HUE_STREAM_PORT") > 0
                        ? quint16(qEnvironmentVariableIntValue("LDC_SMARTHOME_HUE_STREAM_PORT")) : 2100;
     m_error.clear();
     m_errorDetail.clear();
     setState(Starting);
     const quint64 gen = ++m_generation;
     rest("PUT", QStringLiteral("/clip/v2/resource/entertainment_configuration/") + m_areaId,
-         QJsonDocument(QJsonObject{ { "action", "start" } }), false, [this, gen](int st, const QJsonDocument &doc, const QString &err)
+         QJsonDocument(QJsonObject{ { "action", "start" } }), [this, gen](int st, const QJsonDocument &doc, const QString &err)
     {
         if (gen != m_generation || m_state != Starting)
             return;
@@ -808,7 +846,7 @@ void HueBackend::closeDtls(bool sendStop)
     m_sent.clear();
     if (sendStop && !m_areaId.isEmpty() && !m_user.isEmpty())
         rest("PUT", QStringLiteral("/clip/v2/resource/entertainment_configuration/") + m_areaId,
-             QJsonDocument(QJsonObject{ { "action", "stop" } }), false, [](int, const QJsonDocument &, const QString &) { });
+             QJsonDocument(QJsonObject{ { "action", "stop" } }), [](int, const QJsonDocument &, const QString &) { });
 }
 
 void HueBackend::setColors(const QMap<int, SmartHomeXyb> &colors)

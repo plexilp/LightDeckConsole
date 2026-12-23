@@ -404,6 +404,9 @@ LightDeck spricht nur mit Bridges im lokalen Netz.
 **Meldungen:** „Knopf nicht gedrückt“ → Knopf drücken, noch einmal Koppeln. „anderes Zertifikat“ → ist es wirklich deine Bridge?
 Sonst Entkoppeln und neu koppeln. „Stream abgelehnt“ → läuft gerade Hue Sync oder eine andere Entertainment-App?
 
+**Entkoppeln:** löscht nur die Kopie des Schlüssels in LightDeck. Auf der Bridge bleibt er gültig – in der Hue-App unter
+Einstellungen › **Apps** den Eintrag „lightdeck_console“ entfernen, wenn LightDeck die Bridge nicht mehr nutzen soll.
+
 ### WLED (LED-Streifen) über Art-Net oder sACN
 
 WLED (ESP32/ESP8266-LED-Steuerung) versteht DMX über das Netzwerk direkt – dafür braucht es keinen Smart-Home-Ausgang:

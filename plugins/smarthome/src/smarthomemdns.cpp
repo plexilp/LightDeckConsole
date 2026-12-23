@@ -216,7 +216,8 @@ void SmartHomeMdnsBrowser::slotSend()
         return;
     QHostAddress target(QStringLiteral("224.0.0.251"));
     quint16 port = 5353;
-    const QString over = qEnvironmentVariable("LDC_SMARTHOME_MDNS");
+    // Umleitung nur in den Tests mit der Hue-Attrappe
+    const QString over = qEnvironmentVariable("LDC_SMARTHOME_TEST") == QLatin1String("1") ? qEnvironmentVariable("LDC_SMARTHOME_MDNS") : QString();
     if (!over.isEmpty())
     {
         target = QHostAddress(over.section(':', 0, 0));

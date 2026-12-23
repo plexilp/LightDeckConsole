@@ -9,6 +9,9 @@ import { t, tServer } from './i18n.js';
 import { infoTip } from './pagekit.js';
 import { uiConfirm } from './uidialog.js';
 
+/** nach „Entkoppeln“: LightDeck löscht nur seine Kopie – auf der Bridge bleibt der Schlüssel gültig */
+const FORGET_HINT = () => t('Kopplung gelöscht. Auf der Bridge bleibt der Schlüssel von LightDeck aber gültig: in der Hue-App unter Einstellungen › Apps („lightdeck_console“) entfernen.');
+
 const MODES = () => [['Farbe + Weiß', t('Farbe + Weiß (Helligkeit, Rot, Grün, Blau, Farbtemperatur)')],
   ['nur Weiß', t('nur Weiß (Helligkeit, Farbtemperatur)')], ['nur Helligkeit', t('nur Helligkeit')]];
 
@@ -166,7 +169,11 @@ export function mountSmartHome(ctx, chip) {
     const a = b.dataset.sh;
     if (a === 'release') { await chip.release(); await load(); return; }
     if (a === 'pair') { pairHint = true; await call('smarthome.pair', { address: addr.trim() }); return; }
-    if (a === 'forget') { if ((await uiConfirm(t('Kopplung mit der Bridge löschen? Die Lampen im Projekt bleiben, bis du neu koppelst.'), { danger: true, ok: t('Löschen') }))) await call('smarthome.forget'); return; }
+    if (a === 'forget') {
+      if (!(await uiConfirm(t('Kopplung mit der Bridge löschen? Die Lampen im Projekt bleiben, bis du neu koppelst.'), { danger: true, ok: t('Löschen') }))) return;
+      if (await call('smarthome.forget')) { banner(FORGET_HINT()); setTimeout(() => banner(''), 12000); }
+      return;
+    }
     if (a === 'area') return;
     if (a === 'create') {
       const r = await call('smarthome.lamps.create', { mode });
@@ -175,8 +182,9 @@ export function mountSmartHome(ctx, chip) {
     }
     await call('smarthome.' + a);
   });
-  api.on('smarthome.state', (d) => { st = d; got = Date.now(); render(); });
-  chip.onChange((s) => { if (s && visible && !st) { st = s; got = Date.now(); render(); } });
+  // Ereignis an alle ist nur eine Kurzfassung (ohne Adresse, Bereiche …): die volle Fassung holen (ab Techniker)
+  let reloadT = 0;
+  api.on('smarthome.state', () => { if (visible) { clearTimeout(reloadT); reloadT = setTimeout(load, 150); } });
   return {
     show() {
       visible = true; render(); load();

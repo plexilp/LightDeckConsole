@@ -458,11 +458,12 @@ private:
     QJsonValue dispatchPresent(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     void runSchedule(const QJsonObject &schedule);
     // Smart Home (ldcapi_smarthome.cpp): Ausgang „Smart Home“ (Philips Hue) einrichten, Lampen anlegen und zuordnen
-    QJsonValue dispatchSmartHome(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonValue dispatchSmartHome(Role role, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QObject *smartHomePlugin();
     void initSmartHome();
     QVariantMap smartHomeCall(const QString &method, const QVariantMap &params);
-    QJsonObject smartHomeStatus(const QVariantMap &raw = QVariantMap());
+    QJsonObject smartHomeStatus(const QVariantMap &raw = QVariantMap(), bool full = true);
+    QJsonArray smartHomeLamps() const;   ///< project.extra smarthome.lamps geprüft: gültig, je Gerät einmal, höchstens 256
     void smartHomeSync(bool force);
     QTimer m_smartHomeTimer;
     QByteArray m_smartHomePatchSent, m_smartHomeStateSent;

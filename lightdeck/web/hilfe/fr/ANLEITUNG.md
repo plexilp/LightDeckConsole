@@ -403,6 +403,9 @@ Smart Home.
 `.qlcplus`, lisible par le seul propriétaire). Elles ne figurent ni dans le projet, ni dans l’export, ni dans la sauvegarde et n’arrivent
 jamais au navigateur. LightDeck ne parle qu’aux bridges du réseau local.
 
+**Dissocier :** supprime seulement la copie de la clé dans LightDeck. Sur le bridge, elle reste valable – dans l’app Hue, sous
+Réglages › **Apps**, supprimez l’entrée « lightdeck_console » si LightDeck ne doit plus utiliser le bridge.
+
 ### WLED (bandes LED) via Art-Net ou sACN
 
 WLED (contrôleur LED ESP32/ESP8266) comprend directement le DMX par le réseau – pas besoin de la sortie Smart Home :
