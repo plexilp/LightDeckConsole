@@ -8,6 +8,9 @@ import { isMoving, headCount } from '../sim/fixtures.js';
 import { simulatorExtra } from './show.js';
 import { t } from './i18n.js';
 import { infoTip } from './pagekit.js';
+import { openEnvDialog } from './envdialog.js';
+import { uiConfirm } from './uidialog.js';
+import { ROOMS, scaleFixtures, lampsOutside } from '../sim/rooms.js';
 
 const round = (v) => Math.round(v * 100) / 100;
 
@@ -130,6 +133,28 @@ export function mountRoom(ctx, getStage) {
     if (p) { Object.assign(st.show.venue.camera, p.cam); localStorage.setItem('ldc.camera', JSON.stringify(st.show.venue.camera)); save(); }
     e.target.value = '';
   });
+
+  // ---------------------------------------------------------------- Umgebung laden: nur den Raum ersetzen (Lampen, Szenen … bleiben)
+  async function loadEnvironment() {
+    const r = await openEnvDialog({ mode: 'replace', show: st.show });
+    if (!r?.venue) return;
+    const n = st.show.venue.objects.length;
+    if (!(await uiConfirm(t('Der Raum wird durch „{name}“ ersetzt: Maße, Wände, Farben und alle {n} Möbel und Objekte. Lampen, Szenen, Gruppen und Layouts bleiben. Fortfahren?',
+      { name: ROOMS[r.key]?.label || r.key, n }), { danger: true, ok: t('Raum ersetzen') }))) return;
+    editor.checkpoint();
+    if (r.keep === 'scale') {
+      const pos = new Map(scaleFixtures(st.show.fixtures, st.show.venue, r.venue).map((p) => [p.id, p]));
+      for (const f of st.show.fixtures) { const p = pos.get(f.id); if (p) { f.x = p.x; f.y = p.y; f.z = p.z; if (p.target) f.target = p.target; } }
+    }
+    st.show.venue = normalizeVenue(r.venue);
+    fillCamPresets(); editor.clear(); venueUi.render(); renderForm(); save();
+    getStage().planReset?.(); getStage().dirty = true;
+    const out = lampsOutside(st.show.fixtures, st.show.venue);
+    if (out.length) banner(t('Umgebung „{name}“ geladen. Diese Lampen stehen jetzt außerhalb des Raums – bitte im Grundriss verschieben: {list}',
+      { name: ROOMS[r.key]?.label || r.key, list: out.slice(0, 12).map((f) => f.name).join(', ') + (out.length > 12 ? ' …' : '') }), 'bad', 15000);
+    else banner(t('Umgebung „{name}“ geladen – Lampen, Szenen und Layouts sind geblieben.', { name: ROOMS[r.key]?.label || r.key }), '', 4000);
+  }
+  $('#venueEnv').addEventListener('click', () => loadEnvironment().catch((e) => banner(e.message, 'bad')));
 
   // ---------------------------------------------------------------- Lampe: Position, Montage, Ausrichtung
   const fixture = () => st.show.fixtures.find((f) => f.id === selected) || null;

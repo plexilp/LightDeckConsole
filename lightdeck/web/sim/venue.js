@@ -22,9 +22,19 @@ export const OBJECT_TYPES = {
   pillar: { label: t('Säule'), w: 0.7, d: 0.7, h: 8, color: '#8a867e' },
   box: { label: t('Kasten'), w: 1, d: 1, h: 1, color: '#555a66' },
   person: { label: t('Person'), w: 0.5, d: 0.3, h: 1.75, color: '#7a6a5a' },
+  // LightDeck Console: weitere Objekte für die Umgebungen (sim/rooms.js)
+  truss: { label: t('Traverse'), w: 6, d: 0.3, h: 0.3, color: '#8a909c' },
+  screen: { label: t('Leinwand'), w: 4, d: 0.1, h: 2.3, color: '#e4e7ee' },
+  speaker: { label: t('Lautsprecher'), w: 0.6, d: 0.5, h: 1.0, color: '#1c1c20' },
+  roundTable: { label: t('Runder Tisch'), w: 1.8, d: 1.8, h: 0.76, color: '#f1ece2' },
+  cylinder: { label: t('Rundes Objekt'), w: 1, d: 1, h: 1, color: '#8a867e' },
+  tree: { label: t('Baum'), w: 3, d: 3, h: 6, color: '#2f5a2a' },
 };
+/** LightDeck Console: rund gezeichnete Typen (Achteck statt Kasten) und Typen, durch die Licht hindurchgeht (Gitter der Traverse) */
+export const ROUND = new Set(['roundTable', 'cylinder', 'tree']);
+export const SEE_THROUGH = new Set(['truss']);
 /** Typen, die auf einem Podest/einer Stufe stehen können (fallen beim Verschieben auf die Fläche darunter) */
-export const STANDING = new Set(['podium', 'altar', 'lectern', 'pew', 'chair', 'table', 'piano', 'box', 'person', 'model']);
+export const STANDING = new Set(['podium', 'altar', 'lectern', 'pew', 'chair', 'table', 'piano', 'box', 'person', 'model', 'speaker', 'roundTable', 'cylinder', 'tree']);
 /** LightDeck Console: eigenes 3D-Modell (Typ 'model', zeigt mit „mesh“ auf venue.meshes; siehe mesh.js) – nicht in der Palette */
 export const MODEL_TYPE = { label: t('3D-Modell'), color: '#a89f91' };
 /** Typen, auf die man etwas stellen kann */
@@ -92,7 +102,8 @@ export function churchLayout(params = {}) {
   const islandZ = Math.max(1.5, A - 0.6) / 2 + 0.3;
   objects.push(createObject('altar', { name: 'Altar', x: 0, y: top, z: islandZ, w: 2.0, d: 1.0, h: 1, color: '#e6e3dc' }));
   objects.push(createObject('box', { name: 'Osterkerze', x: 1.6, y: top, z: islandZ - 0.2, w: 0.25, d: 0.25, h: 1.9, color: '#f2efe6' }));
-  objects.push(createObject('lectern', { name: 'Ambo', x: IW / 2 + 1.2, y: 0, z: A - 0.6, w: 0.6, d: 0.6, h: 1.2, color: '#7a9aa8' }));
+  objects.push(createObject('lectern', { name: 'Ambo', x: Math.min(IW / 2 + 1.2, hw - 0.5), y: 0,   /* LightDeck Console: in schmalen Kirchen nicht durch die Wand */
+     z: A - 0.6, w: 0.6, d: 0.6, h: 1.2, color: '#7a9aa8' }));
   // Altarnische: die Wandstücke links und rechts davon stehen als Objekte im Raum (halten Licht auf wie Wände)
   const NW = p.nicheDepth > 0 ? Math.min(Math.max(2, p.nicheWidth), W - 1) : W, ND = p.nicheDepth > 0 ? Math.min(p.nicheDepth, A) : 0;
   if (ND > 0) for (const sx of [-1, 1]) {
@@ -192,8 +203,25 @@ export function normalizeVenue(v) {
     camera: { ...base.camera, ...(v.camera || {}) },
     objects: (Array.isArray(v.objects) ? v.objects : base.objects).filter(Boolean).map((o) => ({ ...createObject(o.type), ...o, id: o.id || newObjId() })),
     meshes: (Array.isArray(v.meshes) ? v.meshes : []).filter(isMesh),   // LightDeck Console: eigene 3D-Modelle
+    // LightDeck Console: im Freien (Himmel, Boden rundherum) und Gelände um den Raum (z. B. Garten um ein Zelt)
+    outdoor: !!v.outdoor, site: normalizeSite(v.site),
+    groundColor: /^#[0-9a-f]{6}$/i.test(v.groundColor || '') ? v.groundColor : '',
   };
 }
+function normalizeSite(s) {
+  if (!s || typeof s !== 'object') return null;
+  const n = (x, a, b) => Math.max(a, Math.min(b, Number.isFinite(+x) ? +x : 0));
+  const out = { x0: n(s.x0, -300, 0), x1: n(s.x1, 0, 300), z0: n(s.z0, -300, 0), z1: n(s.z1, 0, 600) };
+  return out.x1 - out.x0 >= 1 && out.z1 - out.z0 >= 1 ? out : null;
+}
+/** LightDeck Console: Fläche, auf der Objekte und Lampen stehen dürfen – der Raum, im Freien samt Gelände ringsum (site) */
+export function siteBounds(v) {
+  const hw = v.width / 2, r = { x0: -hw, x1: hw, z0: 0, z1: v.depth };
+  if (!v.outdoor || !v.site) return r;
+  return { x0: Math.min(r.x0, v.site.x0), x1: Math.max(r.x1, v.site.x1), z0: Math.min(r.z0, v.site.z0), z1: Math.max(r.z1, v.site.z1) };
+}
+/** LightDeck Console: Kirchenraum? (Beschriftung „Altar“/„Eingang“ statt „Bühne“/„Publikum“) */
+export const isChurchVenue = (v) => v?.preset === 'church' || v?.preset === 'ourChurch' || v?.kind === 'church';
 
 /** LightDeck Console: Raum zum Speichern – Modelle, die kein Objekt mehr benutzt, fallen weg (im Speicher bleiben sie für Rückgängig) */
 export function venueForSave(v) {
@@ -208,8 +236,8 @@ export const meshOf = (v, o) => (o?.type === 'model' && v?.meshes?.find((m) => m
 export function cameraPresets(v) {
   const D = v.depth, H = v.height;
   return {
-    front: { label: v.preset === 'church' || v.preset === 'ourChurch' ? t('Vom Eingang') : t('Von vorn'), cam: { yaw: 0, pitch: 0.1, dist: Math.max(10, D * 0.75), tx: 0, ty: Math.min(3, H / 3), tz: D * 0.3 } },
-    back: { label: v.preset === 'church' || v.preset === 'ourChurch' ? t('Vom Altar') : t('Von hinten'), cam: { yaw: Math.PI, pitch: 0.12, dist: Math.max(10, D * 0.7), tx: 0, ty: Math.min(3, H / 3), tz: D * 0.6 } },
+    front: { label: isChurchVenue(v) ? t('Vom Eingang') : t('Von vorn'), cam: { yaw: 0, pitch: 0.1, dist: Math.max(10, D * 0.75), tx: 0, ty: Math.min(3, H / 3), tz: D * 0.3 } },
+    back: { label: isChurchVenue(v) ? t('Vom Altar') : t('Von hinten'), cam: { yaw: Math.PI, pitch: 0.12, dist: Math.max(10, D * 0.7), tx: 0, ty: Math.min(3, H / 3), tz: D * 0.6 } },
     side: { label: t('Von der Seite'), cam: { yaw: Math.PI / 2, pitch: 0.18, dist: Math.max(v.width, D) * 0.9, tx: 0, ty: H / 3, tz: D / 2 } },
     top: { label: t('Schräg oben'), cam: { yaw: 0.5, pitch: 0.75, dist: Math.max(v.width, D) * 1.15, tx: 0, ty: 0, tz: D / 2 } },
   };

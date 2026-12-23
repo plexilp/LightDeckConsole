@@ -4,6 +4,9 @@ import { t, tn, locale, tServer } from './i18n.js';
 import { mountProjectMerge } from './projectmerge.js';
 import { uiConfirm } from './uidialog.js';
 import { openQlcExport } from './qlcexportdlg.js';
+import { openEnvDialog } from './envdialog.js';
+import { normalizeVenue, venueForSave } from '../sim/venue.js';
+import { ROOMS } from '../sim/rooms.js';
 
 /**
  * @param {{api, $, esc, banner}} ctx
@@ -234,9 +237,17 @@ export function mountProjects(ctx) {
     } catch (err) { banner(t('Hochladen: {error}', { error: err.message }), 'bad'); }
   });
 
+  // Neues Projekt: zuerst die Umgebung wählen (Raum ohne Lampen, js/envdialog.js), dann leeres Projekt mit diesem Raum
   $('#pjNew').onclick = async () => {
+    const env = await openEnvDialog({ mode: 'new' });
+    if (!env) return;
     if (!(await uiConfirm(t('Neues leeres Projekt beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.'), { danger: true, ok: t('Neu beginnen') }))) return;
-    try { await api.call('project.new'); dlg.close(); } catch (e) { banner(e.message, 'bad'); }
+    try {
+      await api.call('project.new');
+      if (env.venue) await api.call('project.extra.set', { key: 'simulator', value: { venue: venueForSave(normalizeVenue(env.venue)), fixtures: {} } });
+      dlg.close();
+      if (env.venue) { banner(t('Neues Projekt mit der Umgebung „{name}“ – jetzt Lampen hinzufügen (Einrichten › Lampen).', { name: ROOMS[env.key]?.label || env.key }), '', 6000); }
+    } catch (e) { banner(e.message, 'bad'); }
   };
 
   return { open, save };

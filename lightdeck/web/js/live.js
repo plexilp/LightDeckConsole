@@ -155,7 +155,10 @@ async function reloadShow() {
       // Blickwinkel der 3D-Ansicht behalten (gedreht/gezoomt in diesem Browser) – sonst springt er bei jedem Neuladen zurück
       // beim Öffnen bzw. Neuladen der Seite: gespeicherter Start-Blickwinkel des Projekts (Bereich Raum › „⌂ Als Start-Blickwinkel“)
       // (vor dem ersten Laden hat st.show nur die Bühnen-Vorgabe – die darf den Blickwinkel des Projekts nicht überschreiben)
-      const cam = showLoadedOnce ? st.show?.venue?.camera : (show.venue?.homeCamera || savedCamera());
+      // LightDeck Console: anderer Raum (Beispiel, neue Umgebung) → dessen eigener Blickwinkel statt des alten
+      const ov = st.show?.venue, nv = show.venue;
+      const sameRoom = ov && nv && ov.preset === nv.preset && ov.width === nv.width && ov.depth === nv.depth && ov.height === nv.height;
+      const cam = showLoadedOnce ? (sameRoom ? ov.camera : null) : (show.venue?.homeCamera || savedCamera());
       showLoadedOnce = true;
       if (cam && show.venue?.camera) Object.assign(show.venue.camera, cam);
       st.show = show;
@@ -2053,7 +2056,7 @@ async function setPiLayout(on) {
 }
 async function runMenu(m) {
   if (m === 'import') $('#importFile').click();
-  if (m === 'demo') $('#dlgDemo').showModal();
+  if (m === 'demo') { await renderDemos(); $('#dlgDemo').showModal(); }
   if (m === 'undo' || m === 'redo') {
     try { await api.call(m === 'undo' ? 'project.undo' : 'project.redo'); banner(m === 'undo' ? t('Rückgängig gemacht.') : t('Wiederholt.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
   }
@@ -2079,19 +2082,29 @@ async function runMenu(m) {
   if (m === 'print') openPrint(api, banner, { st });
   if (m === 'password') access.openPassword();
 }
-// Beispielprojekte aus dem DMX Simulator (sim/demos.js) – laufen wie jede Show über die API in QLC+
+// Beispielprojekte (sim/examples.js, nach Art gruppiert) – laufen wie jede Show über die API in QLC+
+async function renderDemos() {
+  const box = $('#demoList'); if (box.dataset.done) return;
+  const [{ EXAMPLES }, { ROOM_CATS }] = await Promise.all([import('../sim/examples.js'), import('../sim/rooms.js')]);
+  box.innerHTML = Object.entries(ROOM_CATS).map(([cat, label]) => {
+    const list = Object.entries(EXAMPLES).filter(([, x]) => x.cat === cat);
+    return list.length ? `<h3 class="demohead">${esc(label)}</h3>` + list.map(([k, x]) => `<button type="button" data-demo="${k}"><b>${esc(x.label)}</b><small>${esc(x.desc)}</small></button>`).join('') : '';
+  }).join('');
+  box.dataset.done = '1';
+}
 $('#dlgDemo').addEventListener('click', async (e) => {
   const b = e.target.closest('button[data-demo]'); if (!b) return;
   if (!(await uiConfirm(t('Das Beispiel ersetzt das laufende Projekt (Lampen, Szenen, Layouts). Nicht gespeicherte Änderungen gehen verloren. Fortfahren?'), { danger: true, ok: t('Ersetzen') }))) return;
   $('#dlgDemo').close();
   try {
-    const { ourChurchShow, demoChurch, demoStage } = await import('../sim/demos.js');
+    const { EXAMPLES } = await import('../sim/examples.js');
     const { createLayout } = await import('../sim/layouts.js');
-    const pick = { church: [ourChurchShow, t('Gottesdienst')], church2: [demoChurch, t('Gottesdienst')], stage: [demoStage, t('Bühne')] }[b.dataset.demo];
-    const show = pick[0]();
+    const ex = EXAMPLES[b.dataset.demo];
+    const show = ex.build();
     banner(t('Beispiel wird geladen …'));
-    const layout = createLayout(pick[1], show.functions); layout.pages[0].name = t('Seite {n}', { n: 1 });
-    const r = await importSimulatorShow(api, { ...show, layouts: [layout] });
+    let layouts = show.layouts;
+    if (!layouts) { const layout = createLayout(ex.layout || ex.label, show.functions); layout.pages[0].name = t('Seite {n}', { n: 1 }); layouts = [layout]; }
+    const r = await importSimulatorShow(api, { ...show, layouts });
     banner(t('Beispiel geladen: {fixtures} Lampen, {functions} Funktionen. Zum Behalten unter ☰ › Projekte speichern.', { fixtures: r.fixtures, functions: r.functions }));
     setTimeout(() => banner(''), 6000);
   } catch (err) { banner(t('Beispiel: {error}', { error: err.message }), 'bad'); }

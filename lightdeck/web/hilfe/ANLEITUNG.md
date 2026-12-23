@@ -23,7 +23,9 @@ Tippe auf einen Abschnitt, um ihn aufzuklappen, oder suche oben nach einem Stich
 
 **Neu hier?** ☰ › „✓ Erste Schritte“ führt Schritt für Schritt durch das Einrichten (Ausgang, Lampen, Gruppen, Raum, Szenen, Speichern, PIN) und zeigt, was schon erledigt ist.
 
-**Zum Ausprobieren:** ☰ › **Projekte …** › „🎁 Beispielprojekt laden“ (als Admin) – „Unsere Kirche“, „Kirche mit Moving Heads“ oder „Bühne“ mit fertigen Lampen, Szenen und Lauflichtern. Ersetzt das laufende Projekt.
+**Zum Ausprobieren:** ☰ › **Projekte …** › „🎁 Beispielprojekt laden“ (als Admin) – „Unsere Kirche“, „Kirche mit Moving Heads“ oder „Bühne“ mit fertigen Lampen, Szenen und Lauflichtern. Ersetzt das laufende Projekt. Dazu je drei Beispiele für **Bühnen** (Kleinkunst, Theater, Band), **Säle** (Gemeindesaal, Aula, Festsaal), **Kirchen** (moderne Kirche, Kapelle, große Kirche mit Querschiff) und **Außen** (Open Air, Hof mit Fassade, Gartenfest).
+
+**Nur den Raum (Umgebung) wählen:** beim neuen Projekt (☰ › Projekte › „Neues Projekt …“) oder später unter Raum › Möbel & Raum › „🏛 Umgebung laden …“ – mit Reglern (Größe, Reihen, Rang, Traversen, Querschiff, Zeltgröße …) und Vorschau in 3D oder im Grundriss. Lampen, Szenen, Gruppen und Layouts bleiben; auf Wunsch wandern die Lampen im Verhältnis mit, Lampen außerhalb des neuen Raums werden genannt. Orte im Freien haben Himmel und Boden statt Wänden und Decke.
 
 ## Bedienen (ab Bediener)
 

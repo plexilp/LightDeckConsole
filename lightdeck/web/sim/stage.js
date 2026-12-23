@@ -4,7 +4,7 @@
 //   „Grundriss“: Blick von oben zum Verteilen der Lampen; feste Lampen bekommen einen Zielpunkt zum Ausrichten
 // Koordinaten: x links/rechts, y Höhe, z Tiefe (0 = Stirnwand/Bühnenrückwand).
 import { evaluate, beamDirection, headCount, isMoving } from './fixtures.js';
-import { normalizeVenue, meshOf } from './venue.js';
+import { normalizeVenue, meshOf, siteBounds, isChurchVenue, ROUND, SEE_THROUGH } from './venue.js';
 import { decodeMesh } from './mesh.js';
 import { DRAG_TYPE } from './roomedit.js';
 import { t } from '../js/i18n.js';
@@ -128,7 +128,9 @@ export class StageView {
   surfaces() {
     const v = this.venue, hw = v.width / 2;
     // Ebenen in der Form n·p + d = 0, n zeigt in den Raum
-    const planes = [{ n: [0, 1, 0], d: 0, bound: (p) => Math.abs(p[0]) <= hw + 0.01 && p[2] >= -0.01 && p[2] <= v.depth + 0.01 }];
+    // LightDeck Console: im Freien fällt Licht auch neben dem Raum auf den Boden
+    const planes = [{ n: [0, 1, 0], d: 0, bound: v.outdoor ? (p) => Math.abs(p[0]) <= 250 && p[2] >= -250 && p[2] <= v.depth + 250
+      : (p) => Math.abs(p[0]) <= hw + 0.01 && p[2] >= -0.01 && p[2] <= v.depth + 0.01 }];
     const gable = v.roof === 'gable', eaves = gable ? Math.min(v.eaves || v.height, v.height) : v.height;
     const roofY = (x) => (gable ? eaves + (v.height - eaves) * (1 - Math.min(1, Math.abs(x) / hw)) : v.height);
     const inZ = (p) => p[2] >= -0.01 && p[2] <= v.depth + 0.01;
@@ -159,6 +161,7 @@ export class StageView {
       if (pl.bound(p)) best = { t, p, n: pl.n };
     }
     for (const ob of this.venue.objects) {
+      if (SEE_THROUGH.has(ob.type)) continue;   // LightDeck Console: Traversen-Gitter hält kein Licht auf
       const mn = [ob.x - ob.w / 2, ob.y, ob.z - ob.d / 2], mx = [ob.x + ob.w / 2, ob.y + ob.h, ob.z + ob.d / 2];
       let t0 = -Infinity, t1 = Infinity, nIn = null;
       for (let k = 0; k < 3; k++) {
@@ -185,6 +188,7 @@ export class StageView {
     if (this.lost || (ctx.isContextLost && ctx.isContextLost())) return new Map();
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#050608'; ctx.fillRect(0, 0, W, H);
+    if (this.mode !== 'plan' && this.venue.outdoor) { this.setupCamera(); this.drawSky(); }   // LightDeck Console: Himmel im Freien
     const fixtures = this.app.show.fixtures;
     const states = new Map();
     for (const f of fixtures) states.set(f.id, evaluate(f, this.app.store.get(f.universe), t));
@@ -248,6 +252,17 @@ export class StageView {
     return `rgb(${Math.min(255, ((n >> 16) & 255) * m) | 0},${Math.min(255, ((n >> 8) & 255) * m) | 0},${Math.min(255, (n & 255) * m) | 0})`;
   }
 
+  /** LightDeck Console: Nachthimmel bis zum Horizont (im Freien) */
+  drawSky() {
+    const { ctx, W, H } = this, v = this.venue;
+    const d = norm([this.fwd[0], 0, this.fwd[2]]);
+    const c1 = dot(d, this.up), c2 = Math.max(1e-3, dot(d, this.fwd));
+    const hy = clamp(H / 2 - (c1 * this.f) / c2, -H, 2 * H);   // Horizont auf dem Bild
+    const g = ctx.createLinearGradient(0, Math.min(hy - H, 0), 0, hy);
+    g.addColorStop(0, v.sky || '#0c1430'); g.addColorStop(1, v.horizon || '#33365a');
+    ctx.fillStyle = g; ctx.fillRect(0, 0, W, Math.max(0, Math.min(H, hy + 2)));
+  }
+
   drawRoom() {
     const v = this.venue, hw = v.width / 2, D = v.depth, Hh = v.height, c = this.camPos;
     const gable = v.roof === 'gable', E = gable ? Math.min(v.eaves || Hh, Hh) : Hh; // Wandhöhe an den Seiten
@@ -255,6 +270,11 @@ export class StageView {
     // Stirn- und Rückwand: beim Satteldach fünfeckig bis unter den First
     const endWall = (z) => (gable ? [[-hw, 0, z], [hw, 0, z], [hw, E, z], [0, Hh, z], [-hw, E, z]] : [[-hw, 0, z], [hw, 0, z], [hw, Hh, z], [-hw, Hh, z]]);
     const quads = [];
+    if (v.outdoor && c[1] > 0) {   // LightDeck Console: Boden bis zum Horizont, Gelände (z. B. Garten) etwas heller
+      const gc = v.groundColor || '#1f2a16', b = siteBounds(v), R = 300;
+      quads.push({ pts: [[-R, 0, -R], [R, 0, -R], [R, 0, D + R], [-R, 0, D + R]], col: gc, k: 0.7 });
+      if (v.site) quads.push({ pts: [[b.x0, 0, b.z0], [b.x1, 0, b.z0], [b.x1, 0, b.z1], [b.x0, 0, b.z1]], col: gc, k: 1 });
+    }
     if (c[1] > 0) quads.push({ pts: [[-hw, 0, 0], [hw, 0, 0], [hw, 0, D], [-hw, 0, D]], col: v.floorColor, k: 1 });
     if (v.walls.front && c[2] > 0) quads.push({ pts: endWall(0), col: v.wallColor, k: 0.9 });
     if (v.walls.back && c[2] < D) quads.push({ pts: endWall(D), col: v.wallColor, k: 0.75 });
@@ -289,6 +309,8 @@ export class StageView {
     const c = this.camPos;
     for (const o of this.venue.objects) {
       if (o.type === 'model' && this.modelFaces(o, faces)) continue;   // LightDeck Console: eigenes 3D-Modell (sonst als Kasten)
+      if (SEE_THROUGH.has(o.type)) { faces.push({ truss: o, depth: this.toCam([o.x, o.y + o.h / 2, o.z])[2] }); continue; }   // Traverse als Gitter
+      if (ROUND.has(o.type)) { this.roundFaces(o, faces); continue; }   // rund (Achteck): runder Tisch, Baum …
       const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, y0 = o.y, y1 = o.y + o.h, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
       const cand = [
         { n: [0, 1, 0], pts: [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]], k: 1.15, ok: c[1] > y1 },
@@ -310,6 +332,7 @@ export class StageView {
     const flush = () => { if (open) { ctx.fill(); ctx.stroke(); open = null; } };
     for (const fc of faces) {
       if (fc.depth <= -50) continue;
+      if (fc.truss) { flush(); this.drawTrussObj(fc.truss); continue; }
       if (fc.tri) {
         const { sc } = fc.W, i = fc.tri;
         if (open !== fc.style) { flush(); ctx.fillStyle = ctx.strokeStyle = fc.style; ctx.lineWidth = 0.6; ctx.beginPath(); open = fc.style; }
@@ -321,6 +344,51 @@ export class StageView {
       this.fillPoly(fc.pts, fc.style || this.shade(fc.col, fc.k));
     }
     flush();
+  }
+
+  /** LightDeck Console: runde Objekte als Achteck-Prismen (Baum: Stamm und Krone, oben schmaler) */
+  roundFaces(o, faces) {
+    const c = this.camPos, h = o.h, y = o.y;
+    const parts = o.type === 'tree'
+      ? [{ y0: y, y1: y + h * 0.4, r0: 0.09, r1: 0.07, col: '#5a4030' }, { y0: y + h * 0.28, y1: y + h * 0.66, r0: 0.7, r1: 1, col: o.color },
+        { y0: y + h * 0.66, y1: y + h, r0: 1, r1: 0.35, col: o.color }]
+      : [{ y0: y, y1: y + h, r0: 1, r1: 1, col: o.color }];
+    const N = 8, rx = o.w / 2, rz = o.d / 2;
+    const ring = (yy, k) => Array.from({ length: N }, (_, i) => { const a = (i + 0.5) / N * Math.PI * 2; return [o.x + Math.cos(a) * rx * k, yy, o.z + Math.sin(a) * rz * k]; });
+    for (const p of parts) {
+      const lo = ring(p.y0, p.r0), hi = ring(p.y1, p.r1);
+      const add2 = (pts, k) => { const ctr = pts.reduce((a, q) => add(a, mul(q, 1 / pts.length)), [0, 0, 0]); faces.push({ pts, col: p.col, k, depth: this.toCam(ctr)[2] }); };
+      for (let i = 0; i < N; i++) {
+        const j = (i + 1) % N, a = ((i + 1) / N) * Math.PI * 2;
+        const n = [Math.cos(a), 0, Math.sin(a)], mid = [(lo[i][0] + hi[j][0]) / 2, (p.y0 + p.y1) / 2, (lo[i][2] + hi[j][2]) / 2];
+        if (dot(n, sub(c, mid)) <= 0) continue;
+        add2([lo[i], lo[j], hi[j], hi[i]], 0.62 + 0.3 * Math.max(0, dot(n, norm([LIGHT[0], 0, LIGHT[2]]))));
+      }
+      if (c[1] > p.y1) add2(hi, 1.15);
+      else if (c[1] < p.y0 && p.y0 > 0.05) add2(lo, 0.45);
+    }
+  }
+  /** LightDeck Console: Traverse als Gitter – vier Gurte entlang der langen Seite, Diagonalen auf allen vier Seiten */
+  drawTrussObj(o) {
+    const { ctx } = this;
+    const L = o.h >= o.w && o.h >= o.d ? 1 : o.w >= o.d ? 0 : 2;   // lange Achse
+    const mn = [o.x - o.w / 2, o.y, o.z - o.d / 2], mx = [o.x + o.w / 2, o.y + o.h, o.z + o.d / 2];
+    const [a, b] = [0, 1, 2].filter((k) => k !== L);
+    const sec = Math.max(0.1, Math.min(mx[a] - mn[a], mx[b] - mn[b]));
+    const P = (l, u, v) => { const p = [0, 0, 0]; p[L] = l; p[a] = u; p[b] = v; return p; };
+    const s = this.scaleAt([o.x, o.y + o.h / 2, o.z]);
+    ctx.strokeStyle = 'rgba(176,182,196,.9)'; ctx.lineWidth = clamp(s * 0.02, 0.6, 3); ctx.beginPath();
+    const cs = [[mn[a], mn[b]], [mx[a], mn[b]], [mx[a], mx[b]], [mn[a], mx[b]]];
+    for (const [u, v] of cs) this.line(P(mn[L], u, v), P(mx[L], u, v));
+    const n = Math.min(200, Math.max(1, Math.round((mx[L] - mn[L]) / sec)));
+    for (let side = 0; side < 4; side++) {
+      const [u0, v0] = cs[side], [u1, v1] = cs[(side + 1) % 4];
+      for (let i = 0; i < n; i++) {
+        const l0 = mn[L] + ((mx[L] - mn[L]) * i) / n, l1 = mn[L] + ((mx[L] - mn[L]) * (i + 1)) / n;
+        if (i % 2) this.line(P(l0, u0, v0), P(l1, u1, v1)); else this.line(P(l0, u1, v1), P(l1, u0, v0));
+      }
+    }
+    ctx.stroke();
   }
 
   // ------------------------------------------------------------ LightDeck Console: eigene 3D-Modelle
@@ -611,12 +679,12 @@ export class StageView {
   planSetup() {
     // unten bleibt Platz für die Leiste über der Bühne (opts.bottomInset)
     const v = this.venue, pad = 30, bottom = this.opts.bottomInset ?? 0;
-    const avail = this.H - 2 * pad - bottom;
-    this.ps = Math.min((this.W - 2 * pad) / v.width, avail / v.depth);
+    const avail = this.H - 2 * pad - bottom, b = siteBounds(v);   // LightDeck Console: im Freien samt Gelände
+    this.ps = Math.min((this.W - 2 * pad) / (b.x1 - b.x0), avail / (b.z1 - b.z0));
     // LightDeck Console: Grundriss zoomen und verschieben (planView), 1 = ganzer Raum
     const pv = this.planView || (this.planView = { zoom: 1, ox: 0, oy: 0 });
     this.ps *= pv.zoom;
-    this.pox = this.W / 2 + pv.ox; this.poy = pad + (avail - v.depth * this.ps) / 2 + pv.oy;
+    this.pox = this.W / 2 + pv.ox - ((b.x0 + b.x1) / 2) * this.ps; this.poy = pad + (avail - (b.z1 - b.z0) * this.ps) / 2 + pv.oy - b.z0 * this.ps;
   }
   /** Grundriss um den Bildpunkt (sx, sy) zoomen – der Punkt unter Maus/Fingern bleibt stehen */
   planZoom(factor, sx, sy) {
@@ -636,6 +704,10 @@ export class StageView {
     const v = this.venue, hw = v.width / 2;
     this.planSetup();
     const [x0, y0] = this.pp(-hw, 0), [x1, y1] = this.pp(hw, v.depth);
+    if (v.outdoor) {   // LightDeck Console: Gelände im Freien
+      const b = siteBounds(v), [gx0, gy0] = this.pp(b.x0, b.z0), [gx1, gy1] = this.pp(b.x1, b.z1);
+      ctx.fillStyle = this.shade(v.groundColor || '#1f2a16', 1.2); ctx.fillRect(gx0, gy0, gx1 - gx0, gy1 - gy0);
+    }
     ctx.fillStyle = this.shade(v.floorColor, 1.2); ctx.fillRect(x0, y0, x1 - x0, y1 - y0);
     if (this.opts.grid) {
       ctx.strokeStyle = 'rgba(255,255,255,0.06)'; ctx.lineWidth = 1; ctx.beginPath();
@@ -650,7 +722,7 @@ export class StageView {
     if (v.walls.right) { ctx.moveTo(x1, y0); ctx.lineTo(x1, y1); }
     ctx.stroke();
     ctx.fillStyle = '#7b8396'; ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'center';
-    const church = v.preset === 'church' || v.preset === 'ourChurch';
+    const church = isChurchVenue(v);
     ctx.fillText(church ? t('Altar / Stirnwand') : t('Bühnenrückwand'), (x0 + x1) / 2, y0 - 8);
     ctx.fillText(church ? t('Eingang@@Tür') : t('Publikum'), (x0 + x1) / 2, y1 + 16);
     for (const o of [...v.objects].sort((a, b) => a.y + a.h - (b.y + b.h))) {
@@ -663,6 +735,11 @@ export class StageView {
         ctx.setLineDash([3, 3]); ctx.strokeStyle = 'rgba(255,255,255,.18)'; ctx.strokeRect(a, b, o.w * this.ps, o.d * this.ps); ctx.setLineDash([]);
         continue;
       }
+      if (ROUND.has(o.type)) {   // LightDeck Console: rund (Tisch, Baum, Brunnen …)
+        ctx.beginPath(); ctx.ellipse(a + o.w * this.ps / 2, b + o.d * this.ps / 2, o.w * this.ps / 2, o.d * this.ps / 2, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        continue;
+      }
+      if (SEE_THROUGH.has(o.type)) { ctx.strokeStyle = 'rgba(176,182,196,.9)'; ctx.strokeRect(a, b, o.w * this.ps, o.d * this.ps); continue; }   // Traverse: nur Umriss
       ctx.fillRect(a, b, o.w * this.ps, o.d * this.ps); ctx.strokeRect(a, b, o.w * this.ps, o.d * this.ps);
     }
     // Lichtflecken auf dem Boden/Objekten (von oben gesehen)

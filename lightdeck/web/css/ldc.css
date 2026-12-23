@@ -406,6 +406,40 @@ b.bad { color: var(--bad, #e05050); }
   background: var(--panel); border: 1px solid var(--line); border-radius: 12px; color: var(--text); }
 .demos button:hover { border-color: var(--accent); }
 .demos small { color: var(--muted); }
+/* LightDeck Console: Beispiele und Umgebungen nach Art gruppiert (Bühnen / Säle / Kirchen / Außen) */
+.demos > * { flex-shrink: 0; }   /* in begrenzter Höhe scrollen statt Knöpfe zusammendrücken */
+.demos .demohead { margin: 8px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.demos .demohead:first-child { margin-top: 0; }
+.demos button.on { border-color: var(--accent); background: var(--accent-bg); }
+#dlgDemo .demos { max-height: min(62dvh, 640px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+/* Fenster „Umgebung wählen“: Liste links, Vorschau mit Reglern rechts; Handy: untereinander */
+dialog.envdlg { width: min(1040px, 96vw); }
+.envgrid { display: grid; grid-template-columns: minmax(240px, 330px) 1fr; gap: 14px; align-items: start; }
+.envlist { margin: 0; max-height: min(64dvh, 640px); overflow-y: auto; overscroll-behavior: contain; padding-right: 4px; }
+.envright { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.envprev { position: relative; height: clamp(220px, 34dvh, 340px); border: 1px solid var(--line); border-radius: 12px; overflow: hidden; background: #050608; touch-action: none; }
+.envprev canvas { display: block; }
+.envview { position: absolute; top: 8px; right: 8px; display: flex; gap: 4px; }
+.envview button { min-height: 36px; padding: 4px 12px; border-radius: 8px; border: 1px solid var(--line); background: rgba(16,18,24,.85); color: var(--text); }
+.envview button.on { border-color: var(--accent); background: var(--accent-bg); }
+.envname { margin: 0; }
+.envparams { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 4px 14px; }
+.envparams .envnum { display: grid; grid-template-columns: 1fr auto; grid-template-rows: auto 34px; align-items: center; gap: 0 8px; margin: 0; font-size: 13px; color: var(--text); }
+.envparams .envnum input { grid-column: 1; grid-row: 2; width: 100%; min-height: 34px; margin: 0; }
+.envparams .envnum output { grid-column: 2; grid-row: 2; min-width: 3em; text-align: right; font-variant-numeric: tabular-nums; }
+.envparams .envbool { display: flex; flex-direction: row; align-items: center; gap: 10px; min-height: 44px; margin: 0; font-size: 14px; color: var(--text); }
+.envparams .envbool input { width: 22px; height: 22px; }
+.envlamps { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
+.envlamps label.check { min-height: 40px; }
+.envout { color: #ffb86b; margin: 0; }
+/* Knöpfe unten bleiben beim Scrollen sichtbar (Handy: Liste, Vorschau und Regler untereinander) */
+.envdlg .row.end { position: sticky; bottom: -16px; z-index: 2; background: var(--panel); margin: 8px 0 -16px; padding: 10px 0 16px; border-top: 1px solid var(--line); }
+@media (max-width: 760px) {
+  .envgrid { grid-template-columns: 1fr; }
+  .envlist { max-height: 38dvh; }
+  .envprev { height: 30dvh; min-height: 200px; }
+  .envparams { grid-template-columns: 1fr; }
+}
 
 /* Zugang schützen (offener Zugang) */
 .protect { border: 1px solid var(--accent); border-radius: 12px; padding: 10px 12px; margin-bottom: 10px; background: var(--accent-bg); }

@@ -1,5 +1,5 @@
 // Tab „Raum“: Vorlage, Abmessungen, Wände/Decke, Farben und Objekte (Podest, Altar, Bänke, Säulen …)
-import { VENUE_PRESETS, OBJECT_TYPES, MODEL_TYPE, venuePreset, churchLayout, CHURCH_DEFAULTS, supportTop, STANDING } from './venue.js';
+import { OBJECT_TYPES, MODEL_TYPE, churchLayout, CHURCH_DEFAULTS, supportTop, STANDING } from './venue.js';
 import { DRAG_TYPE } from './roomedit.js';
 import { meshFromObj, tiltMesh, MAX_BYTES, MAX_TRIS } from './mesh.js';
 import { t } from '../js/i18n.js';
@@ -18,7 +18,6 @@ export function mountVenue(ctx) {
 
   function render() {
     const v = ctx.venue();
-    $('#venuePreset').innerHTML = Object.entries(VENUE_PRESETS).map(([k, l]) => `<option value="${k}" ${v.preset === k ? 'selected' : ''}>${l}</option>`).join('');
     for (const k of ['width', 'depth', 'height']) $('#venue_' + k).value = r2(v[k]);
     for (const k of ['front', 'back', 'left', 'right']) $('#venueWall_' + k).checked = !!v.walls[k];
     $('#venueCeiling').checked = !!v.ceiling;
@@ -32,7 +31,7 @@ export function mountVenue(ctx) {
     $('#objPalette').innerHTML = Object.entries(OBJECT_TYPES).map(([k, ty]) => `<button type="button" draggable="true" data-type="${k}"><span class="sw" style="background:${ty.color}"></span>${esc(ty.label)}</button>`).join('');
     renderObjects();
   }
-  const PLURAL = { model: t('3D-Modelle'), pew: t('Bänke'), pillar: t('Säulen'), podium: t('Podeste'), chair: t('Stühle'), table: t('Tische'), box: t('Kästen'), person: t('Personen'), altar: t('Altäre'), lectern: t('Ambos'), piano: t('Klaviere') };
+  const PLURAL = { truss: t('Traversen'), screen: t('Leinwände'), speaker: t('Lautsprecher@@Mehrzahl'), roundTable: t('Runde Tische'), cylinder: t('Runde Objekte'), tree: t('Bäume'), model: t('3D-Modelle'), pew: t('Bänke'), pillar: t('Säulen'), podium: t('Podeste'), chair: t('Stühle'), table: t('Tische'), box: t('Kästen'), person: t('Personen'), altar: t('Altäre'), lectern: t('Ambos'), piano: t('Klaviere') };
   function renderObjects() {
     const v = ctx.venue();
     // Room-Maße können sich durch Ziehen an den Wänden geändert haben
@@ -127,11 +126,7 @@ export function mountVenue(ctx) {
     }
   }
 
-  $('#venueLoad').onclick = () => {
-    const kind = $('#venuePreset').value;
-    if (!confirm(t('Raum „{name}“ laden? Abmessungen und Objekte werden ersetzt, die Lampen bleiben, wo sie sind.', { name: VENUE_PRESETS[kind] }))) return;
-    ed.checkpoint(); ctx.setVenue(venuePreset(kind)); ed.clear(); render(); ctx.save();
-  };
+  // LightDeck Console: „Umgebung laden …“ (Vorlagen mit Reglern, js/envdialog.js) steht in js/room.js
   for (const k of ['width', 'depth', 'height']) $('#venue_' + k).addEventListener('input', (e) => { if (e.target.value === '') return; ctx.venue()[k] = Math.max(2, parseFloat(e.target.value) || 2); ctx.save(); });
   for (const k of ['front', 'back', 'left', 'right']) $('#venueWall_' + k).addEventListener('input', (e) => { ctx.venue().walls[k] = e.target.checked; ctx.save(); });
   $('#venueCeiling').addEventListener('input', (e) => { ctx.venue().ceiling = e.target.checked; ctx.save(); });

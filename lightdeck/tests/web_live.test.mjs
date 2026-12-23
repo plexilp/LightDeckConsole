@@ -7561,6 +7561,152 @@ await step('Für originales QLC+ (K1): Vorgabe in ⚙ › Projekt, Export-Dialog
   await api('project.extra.set', { key: 'fnNotes', value: null });
 });
 
+// ---------------------------------------------------------------- Umgebungen und Beispielprojekte (sim/rooms.js, sim/examples.js)
+/** erwartete Zahlen eines Beispiels (gleicher Baukasten wie im Fenster) */
+const exampleCounts = (key) => page.evaluate(async (k) => {
+  const { EXAMPLES } = await import('/app/sim/examples.js');
+  const s = EXAMPLES[k].build();
+  return { fx: s.fixtures.length, fn: s.functions.length, gr: s.groups.length, layout: s.layouts?.[0]?.name || null };
+}, key);
+/** warten, bis das Projekt diese Zahlen hat (Server und Oberfläche) */
+const waitProject = async (c, label) => {
+  await page.waitForFunction(async (c) => {
+    const [fx, fn, gr] = await Promise.all([window.ldc.api.call('fixture.list'), window.ldc.api.call('function.list'), window.ldc.api.call('group.list')]);
+    return fx.length === c.fx && fn.length === c.fn && gr.length === c.gr && window.ldc.st.show?.fixtures.length === c.fx;
+  }, { timeout: T(30000), polling: 500 }, c).catch(async () => {
+    const got = await page.evaluate(async () => [(await window.ldc.api.call('fixture.list')).length, (await window.ldc.api.call('function.list')).length, (await window.ldc.api.call('group.list')).length]);
+    assert.fail(`${label}: erwartet ${JSON.stringify(c)}, ist ${got}`);
+  });
+};
+const openDemoDialog = async () => {
+  await page.click('#tMenu');
+  await clickNow('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open] button[data-m="demo"]', { timeout: T(5000) });
+  await clickNow('#dlgProjects button[data-m="demo"]');
+  await page.waitForSelector('#dlgDemo[open] #demoList button[data-demo]', { timeout: T(5000) });
+};
+
+await step('Beispielprojekte: Fenster nach Bühnen/Säle/Kirchen/Außen gruppiert, jedes neue Beispiel über das Fenster laden (Lampen, Funktionen, Gruppen, Layout)', async () => {
+  await openDemoDialog();
+  const heads = await page.$$eval('#demoList .demohead', (l) => l.map((h) => h.textContent.trim()));
+  assert.deepStrictEqual(heads, ['Bühnen', 'Säle', 'Kirchen', 'Außen']);
+  const keys = await page.$$eval('#demoList button[data-demo]', (l) => l.map((b) => b.dataset.demo));
+  for (const k of ['church', 'church2', 'stage']) assert.ok(keys.includes(k), 'bisheriges Beispiel ' + k);
+  const fresh = ['kleinkunst', 'theater', 'band', 'gemeindesaal', 'aula', 'festsaal', 'freikirche', 'kapelle', 'dom', 'openair', 'hof', 'garten'];
+  for (const k of fresh) assert.ok(keys.includes(k), 'neues Beispiel ' + k);
+  // Knöpfe groß genug für Finger
+  assert.ok(await page.$$eval('#demoList button', (l) => l.every((b) => b.getBoundingClientRect().height >= 44)), 'Knöpfe mindestens 44 px hoch');
+  await page.evaluate(() => document.querySelector('#dlgDemo').close());
+  await page.evaluate(() => document.querySelector('#dlgProjects').close());
+  dialogAnswer = {};
+  for (const k of fresh) {
+    const c = await exampleCounts(k);
+    await openDemoDialog();
+    await clickNow(`#dlgDemo button[data-demo="${k}"]`);
+    await waitProject(c, k);
+    await page.waitForFunction((k) => window.ldc.st.show.venue?.preset === k, { timeout: T(10000) }, k);
+    const extra = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }));
+    assert.ok(extra.value.some((l) => l.name === c.layout && l.pages[0].items.some((it) => it.type === 'fader')), `${k}: Layout „${c.layout}“ mit Fadern`);
+    const outdoor = await page.evaluate(() => !!window.ldc.st.show.venue.outdoor);
+    assert.strictEqual(outdoor, ['openair', 'hof', 'garten'].includes(k), `${k}: im Freien`);
+  }
+});
+
+await step('Neues Projekt mit Umgebung: Fenster mit Vorschau und Reglern, leeres Projekt mit dem gewählten Raum', async () => {
+  await page.click('#tMenu');
+  await clickNow('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open] #pjNew', { timeout: T(5000) });
+  await clickNow('#pjNew');
+  await page.waitForSelector('#dlgEnv[open] #envList button[data-env="empty"].on', { timeout: T(5000) });
+  assert.ok(await page.$('#dlgEnv #envLamps[hidden]'), 'beim neuen Projekt keine Lampen-Wahl');
+  await clickNow('#envList button[data-env="festsaal"]');
+  await page.waitForSelector('#envParams input[data-k="tableRows"]', { timeout: T(3000) });
+  // Regler: 6 Tischreihen, keine Tanzfläche – Vorschau zeigt es sofort
+  await page.$eval('#envParams input[data-k="tableRows"]', (e) => { e.value = '6'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await page.$eval('#envParams input[data-k="danceFloor"]', (e) => { e.click(); });
+  assert.strictEqual(await page.$eval('#envParams input[data-k="tableRows"] + output', (o) => o.textContent), '6');
+  await clickNow('#envOk');
+  await page.waitForFunction(() => window.ldc.st.show.venue?.preset === 'festsaal' && window.ldc.st.show.fixtures.length === 0, { timeout: T(20000), polling: 300 });
+  const v = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((r) => r.value.venue));
+  assert.strictEqual(v.room.params.tableRows, 6);
+  assert.strictEqual(v.room.params.danceFloor, false);
+  assert.ok(!v.objects.some((o) => o.name === 'Tanzfläche'), 'ohne Tanzfläche');
+  assert.ok(v.objects.filter((o) => o.type === 'roundTable').length >= 12, 'runde Tische');
+  assert.strictEqual((await page.evaluate(() => window.ldc.api.call('fixture.list'))).length, 0, 'ohne Lampen');
+});
+
+await step('Raum › Umgebung laden: ersetzt nur den Raum (Lampen, Szenen, Gruppen, Layouts bleiben), Nachfrage, Lampen außerhalb melden, mitwandern', async () => {
+  // Projekt mit Lampen: Beispiel „Band-Bühne“ über die API
+  const c = await exampleCounts('band');
+  await page.evaluate(async () => {
+    const { EXAMPLES } = await import('/app/sim/examples.js'); const { importSimulatorShow } = await import('/app/js/simimport.js');
+    await importSimulatorShow(window.ldc.api, EXAMPLES.band.build());
+  });
+  await waitProject(c, 'Band');
+  const before = await page.evaluate(() => window.ldc.st.show.fixtures.map((f) => [f.qlcId, f.name, f.x, f.y, f.z]));
+  const layoutsBefore = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => JSON.stringify(r.value)));
+  await page.click('#areas button[data-area="room"]');
+  await clickNow('#roomWhat button[data-w="room"]');
+  const open = async (key) => {
+    await clickNow('#venueEnv');
+    await page.waitForSelector('#dlgEnv[open]', { timeout: T(5000) });
+    assert.ok(!(await page.$('#dlgEnv #envLamps[hidden]')), 'Wahl „Lampen bleiben / wandern mit“');
+    await clickNow(`#envList button[data-env="${key}"]`);
+  };
+  // 1) abbrechen in der Nachfrage: nichts ändert sich
+  await open('aula');
+  dialogAnswer = { confirm: false };
+  await clickNow('#envOk');
+  await sleep(800);
+  dialogAnswer = {};
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.preset), 'band', 'Abbrechen lässt den Raum');
+  // 2) Aula, 30 m breit, Lampen bleiben, wo sie sind
+  await open('aula');
+  await page.$eval('#envParams input[data-k="width"]', (e) => { e.value = '30'; e.dispatchEvent(new Event('input', { bubbles: true })); });
+  await clickNow('#dlgEnv input[name="envKeep"][value="keep"]');
+  await clickNow('#envOk');
+  await page.waitForFunction(() => window.ldc.st.show.venue.preset === 'aula' && window.ldc.st.show.venue.width === 30, { timeout: T(5000) });
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((r) => r.value.venue?.preset === 'aula' && r.value.venue.width === 30),
+    { timeout: T(10000), polling: 400 });
+  await waitProject(c, 'nach Umgebung laden');
+  const after = await page.evaluate(() => window.ldc.st.show.fixtures.map((f) => [f.qlcId, f.name, f.x, f.y, f.z]));
+  assert.deepStrictEqual(after, before, 'Lampen an derselben Stelle');
+  assert.strictEqual(await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => JSON.stringify(r.value))), layoutsBefore, 'Layouts unverändert');
+  // nach dem Neuladen der Seite noch da (gespeichert im Projekt)
+  await page.reload(); await page.waitForFunction(() => window.ldc?.st.show?.fixtures.length > 0, { timeout: T(20000) });
+  assert.strictEqual(await page.evaluate(() => window.ldc.st.show.venue.preset), 'aula');
+  await page.click('#areas button[data-area="room"]');
+  await clickNow('#roomWhat button[data-w="room"]');
+  // 3) Theater, Lampen wandern mit: alle im Raum, Positionen im Verhältnis
+  const vBefore = await page.evaluate(() => ({ w: window.ldc.st.show.venue.width, d: window.ldc.st.show.venue.depth }));
+  const f0 = await page.evaluate(() => { const f = window.ldc.st.show.fixtures[0]; return { x: f.x, z: f.z }; });
+  await open('theater');
+  await clickNow('#dlgEnv input[name="envKeep"][value="scale"]');
+  await page.waitForFunction(() => document.querySelector('#envOutside').hidden, { timeout: T(3000) });
+  await clickNow('#envOk');
+  await page.waitForFunction(() => window.ldc.st.show.venue.preset === 'theater', { timeout: T(5000) });
+  const r = await page.evaluate(async () => {
+    const { lampsOutside } = await import('/app/sim/rooms.js');
+    const s = window.ldc.st.show; return { out: lampsOutside(s.fixtures, s.venue).length, w: s.venue.width, d: s.venue.depth, x: s.fixtures[0].x, z: s.fixtures[0].z };
+  });
+  assert.strictEqual(r.out, 0, 'nach dem Mitwandern alle im Raum');
+  assert.ok(Math.abs(r.x - Math.round(f0.x * r.w / vBefore.w * 100) / 100) < 0.02 && Math.abs(r.z - Math.round(f0.z * r.d / vBefore.d * 100) / 100) < 0.02, 'im Verhältnis: ' + JSON.stringify({ f0, r, vBefore }));
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((x) => x.value.venue?.preset === 'theater'), { timeout: T(10000), polling: 400 });
+  await waitProject(c, 'nach dem Mitwandern');
+  // 4) kleine Kapelle: Lampen bleiben → viele stehen außerhalb → Hinweis mit Namen (schon in der Vorschau)
+  await open('kapelle');
+  await page.waitForFunction(() => !document.querySelector('#envOutside').hidden && /: \S/.test(document.querySelector('#envOutside').textContent), { timeout: T(3000) });
+  const outNames = await page.evaluate(async () => {
+    const { lampsOutside, buildRoom } = await import('/app/sim/rooms.js');
+    return lampsOutside(window.ldc.st.show.fixtures, buildRoom('kapelle')).map((f) => f.name);
+  });
+  assert.ok(outNames.length > 0, 'Lampen außerhalb der Kapelle');
+  await clickNow('#envOk');
+  await page.waitForFunction(() => /außerhalb des Raums/.test(document.querySelector('#banner').textContent) && !document.querySelector('#banner').hidden, { timeout: T(5000) });
+  assert.ok((await page.$eval('#banner', (b) => b.textContent)).includes(outNames[0]), 'Hinweis nennt die Lampen: ' + outNames.join(', '));
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

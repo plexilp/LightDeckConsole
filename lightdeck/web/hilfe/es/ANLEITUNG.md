@@ -25,7 +25,9 @@ Toca una sección para desplegarla o busca arriba una palabra clave (p. ej. «Pa
 
 **¿Eres nuevo?** ☰ › «✓ Primeros pasos» te guía paso a paso por la configuración (salida, focos, grupos, sala, escenas, guardar, PIN) y muestra qué está ya hecho.
 
-**Para probar:** ☰ › **Proyectos …** › «🎁 Cargar proyecto de ejemplo» (como admin): «Nuestra iglesia», «Iglesia con Moving Heads» o «Escenario» con focos, escenas y secuencias de luces ya preparados. Sustituye al proyecto actual.
+**Para probar:** ☰ › **Proyectos …** › «🎁 Cargar proyecto de ejemplo» (como admin): «Nuestra iglesia», «Iglesia con Moving Heads» o «Escenario» con focos, escenas y secuencias de luces ya preparados. Sustituye al proyecto actual. Además, tres ejemplos por categoría: **escenarios** (cabaret, teatro, banda), **salas** (salón parroquial, salón de actos, salón de fiestas), **iglesias** (iglesia moderna, capilla, iglesia grande con crucero) y **exterior** (aire libre, patio con fachada, fiesta en el jardín).
+
+**Elegir solo el espacio (entorno):** al crear un proyecto nuevo (☰ › Proyectos › «Proyecto nuevo …») o después en Sala › Mobiliario y sala › «🏛 Cargar entorno …», con reguladores (tamaño, filas, anfiteatro, trusses, crucero, tamaño de la carpa …) y vista previa en 3D o en planta. Focos, escenas, grupos y diseños se mantienen; si se desea, los focos se desplazan en proporción, y se indican los que quedan fuera del nuevo espacio. Los lugares al aire libre tienen cielo y suelo en lugar de paredes y techo.
 
 ## Manejar (desde operador)
 
