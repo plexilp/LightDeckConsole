@@ -543,6 +543,7 @@ button.itip:hover, button.itip[aria-expanded="true"] { background: color-mix(in 
 .sfband.blind { background: #241a3a; color: #dcc9ff; border: 1px dashed var(--c-blind); border-top: 0; }
 .sfband.red { background: #3a0f0f; color: #ffd0d0; border: 1px solid var(--c-danger); border-top: 0; }
 .sfband.red.dash { border-style: dashed; border-top: 0; }
+.sfband.amber { background: #2e2408; color: #ffe08a; border: 1px dashed #e0b040; border-top: 0; }
 button.sfband { pointer-events: auto; cursor: pointer; min-height: 0; font: inherit; font-size: 12px; font-weight: 700; }
 body.sf-blind::after, body.sf-blackout::before, body.sf-vorrang::before { content: ""; position: fixed; pointer-events: none; z-index: 889; border-radius: 6px; }
 body.sf-blackout::before { inset: 0; border: 4px solid var(--c-danger); }

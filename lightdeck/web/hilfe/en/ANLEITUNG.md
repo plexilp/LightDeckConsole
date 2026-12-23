@@ -359,6 +359,13 @@ that already exists (same name or content) is greyed out.
 ### DMX & inputs, mixer
 
 - **DMX & inputs:** where the light goes; search for **USB DMX adapters** and set their type (e.g. Enttec Pro or Open DMX); Art-Net/sACN via ⚙.
+- **Several outputs per universe** (as in QLC+): **＋ Output** adds e.g. USB DMX to the fixtures **and** Art-Net to a visualizer – all outputs
+  get the same values. Per output: ⚙ settings, ⏸ pause (holds the last values), ⬛ blackout for this output only, ✕ remove. Pause and blackout last
+  until restart (as in QLC+ 5) and show a yellow band at the top. For the input, LightDeck picks the matching **feedback** (LEDs/motor faders), changeable under “Feedback to”.
+- **🔊 Audio** (at the bottom of DMX & inputs): audio output with buffer, audio input with sample rate, mono/stereo and level meter. Applies to the device, not the project.
+- **For the original QLC+:** Projects › **⬇ For the original QLC+ (ZIP)** bundles project, custom fixture types, instructions and the companion file
+  `<project>.lightdeck.json` and warns about what QLC+ does not know (show fades “bake in” or “warn only”, default under ⚙ › Project).
+  If a project was saved in the original QLC+, LightDeck restores layouts, songs etc. from the companion file when opening, after asking.
 - **Buttons & faders:** learn MIDI controllers or push buttons and assign them to scenes, cue list “Next”, master or blackout – works even without an open browser.
 - **⌨ Numpad for LightDeck only** (Linux/Raspberry Pi, at the top of “Buttons & faders”): choose a USB or wireless numpad – it then belongs entirely to
   LightDeck and **no longer types anywhere else** (not even on the Pi's screen). You assign the keys as with a controller

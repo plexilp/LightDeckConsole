@@ -361,6 +361,10 @@ couleurs (couleurs de base, blanc, blanc chaud et froid selon les canaux), d’i
 ### DMX & entrées, table de mixage
 
 - **DMX & entrées :** où va la lumière ; rechercher l’**adaptateur USB-DMX** et régler le type (p. ex. Enttec Pro ou Open DMX) ; Art-Net/sACN via ⚙.
+- **Plusieurs sorties par univers** (comme dans QLC+) : **＋ Sortie** ajoute p. ex. USB-DMX vers les projecteurs **et** Art-Net vers un visualiseur –
+  toutes les sorties reçoivent les mêmes valeurs. Par sortie : ⚙ réglages, ⏸ pause, ⬛ blackout pour cette sortie seulement, ✕ retirer (jusqu’au redémarrage, comme dans QLC+ 5).
+- **🔊 Son** (en bas de DMX & entrées) : sortie audio avec tampon, entrée audio avec fréquence d’échantillonnage, mono/stéréo et indicateur de niveau.
+- **Pour le QLC+ original :** Projets › **⬇ Pour le QLC+ original (ZIP)** avec types d’appareils, mode d’emploi et fichier compagnon `<projet>.lightdeck.json`.
 - **Touches & curseurs :** apprendre un contrôleur MIDI ou des boutons et les assigner à des scènes, « Suivant » de la conduite, Master ou Blackout – agit aussi sans navigateur ouvert.
 - **⌨ Pavé numérique réservé à LightDeck** (Linux/Raspberry Pi, en haut de « Touches & curseurs ») : choisir un pavé numérique USB ou radio – il appartient alors entièrement à
   LightDeck et **ne tape plus nulle part** (pas même sur l’écran du Pi). Vous assignez les touches comme pour un contrôleur

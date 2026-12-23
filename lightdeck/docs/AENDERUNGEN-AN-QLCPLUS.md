@@ -27,7 +27,8 @@ eigene RGB-Skripte. Jede geänderte Stelle ist mit „LightDeck Console“ marki
 Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDIDATEN.md` (PRs ans Original nur auf Ansage).
 
 ## 2. Anschlüsse für LightDeck (ohne geändertes Verhalten von QLC+)
-- **`webaccess/src/CMakeLists.txt`:** nimmt außerdem `ldcapi_smarthome.cpp` auf und legt den Gerätetyp
+- **`webaccess/src/CMakeLists.txt`:** nimmt außerdem `ldcapi_smarthome.cpp`, `ldcapi_outputs.cpp` (mehrere Ausgänge je Universe,
+  Pause/Blackout je Ausgang, Rückmeldung) und `ldcapi_companion.cpp` (Begleitdatei `<Projekt>.lightdeck.json`) auf und legt den Gerätetyp
   `lightdeck/geraete/LightDeck-Smart-Home-Lampe.qxf` als Text in den Server (`ldcsmarthomedef.h`, erzeugt beim Konfigurieren).
 - **`webaccess/src/webaccess-qml.cpp`, `webaccessbase.cpp`, `CMakeLists.txt`:** hängen die API v2 (`lightdeck/server`) und die
   Oberfläche unter `/app/` an den eingebauten Webserver; eigene Anmeldung mit Rollen/PINs (ohne `-wa`), Schutz gegen fremde

@@ -357,6 +357,10 @@ to, co już istnieje (ta sama nazwa lub zawartość), jest wyszarzone.
 ### DMX i wejścia, mikser
 
 - **DMX i wejścia:** dokąd idzie światło; szukanie **adapterów USB-DMX** i ustawienie rodzaju (np. Enttec Pro lub Open DMX); Art-Net/sACN przez ⚙.
+- **Kilka wyjść na universe** (jak w QLC+): **＋ Wyjście** dodaje np. USB-DMX do lamp **i** Art-Net do wizualizera – wszystkie wyjścia dostają te same
+  wartości. Dla wyjścia: ⚙ ustawienia, ⏸ pauza, ⬛ blackout tylko tego wyjścia i ✕ usuń (do ponownego uruchomienia, jak w QLC+ 5).
+- **🔊 Dźwięk** (na dole DMX i wejścia): wyjście audio z buforem, wejście z częstotliwością próbkowania, mono/stereo i wskaźnikiem poziomu.
+- **Dla oryginalnego QLC+:** Projekty › **⬇ Dla oryginalnego QLC+ (ZIP)** z typami urządzeń, instrukcją i plikiem towarzyszącym `<projekt>.lightdeck.json`.
 - **Klawisze i regulatory:** naucz kontroler MIDI lub przycisk i przypisz do scen, listy cue „Dalej”, Mastera lub Blackoutu – działa też bez otwartej przeglądarki.
 - **⌨ Numpad tylko dla LightDeck** (Linux/Raspberry Pi, u góry w „Klawisze i regulatory”): wybierz numpad USB lub bezprzewodowy – wtedy należy w całości do
   LightDeck i **nigdzie już nie wpisuje** (także na ekranie Pi). Klawisze przypisujesz jak w kontrolerze

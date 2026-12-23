@@ -3,9 +3,9 @@
 // media.list/delete, audio.create, video.create, function.start/stop. Abgespielt wird von QLC+ auf dem Gerät.
 
 import { mountAudioTrigger } from './audiotrigger.js';
+import { audioDeviceName, audioLinkHtml, wireAudioLinks } from './audiosetup.js';
 import { t, tn, tServer } from './i18n.js';
 import { pageHead, emptyCard } from './pagekit.js';
-import { foldHtml } from './morefold.js';
 import { uiConfirm } from './uidialog.js';
 
 const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
@@ -18,7 +18,7 @@ export function mountMedia(ctx) {
       <progress data-prog max="1" value="0" hidden></progress>`,
       tip: t('Musik oder Videos hochladen und als Funktion anlegen – dann lassen sie sich wie Szenen im Ablauf, in Shows,\n      auf Layout-Knöpfen oder per Zeitplan starten. Abgespielt wird auf dem Gerät mit LightDeck (Lautsprecher bzw. Bildschirm dort), nicht im Browser.\n      Audio: mp3, wav, ogg, flac, m4a · Video: mp4, webm, mkv, mov · höchstens 50 MB je Datei.'), topic: 'Audio',
       info: '<span data-info class="muted small"></span>' })}
-    ${foldHtml('media.more', t('Mehr: Tonausgang'), `<div class="row"><label>${t('Tonausgang')} <select data-dev aria-label="${t('Tonausgang des Geräts')}"></select></label></div>`)}
+    <div class="row audiodevrow"><span>${t('Tonausgang')}: <b data-dev>…</b></span> ${audioLinkHtml(t('Ton-Einstellungen …'))}</div>
     <table class="fxtable"><thead><tr><th>${t('Datei')}</th><th>${t('Größe')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
     <div id="audioTrig" class="audiotrig"></div>`;
   const rows = box.querySelector('[data-rows]');
@@ -29,11 +29,8 @@ export function mountMedia(ctx) {
     try {
       const [m, list] = await Promise.all([api.call('media.list'), api.call('function.list')]);
       files = m.files; fns = list.filter((f) => f.type === 'Audio' || f.type === 'Video');
-      api.call('audio.devices').then((d) => {
-        const outs = d.devices.filter((x) => x.output);
-        box.querySelector('[data-dev]').innerHTML = `<option value="">${t('Standard')}</option>` + outs.map((x) => `<option value="${esc(x.id)}" ${x.id === d.output ? 'selected' : ''}>${esc(x.name)}</option>`).join('');
-        box.querySelector('[data-dev]').disabled = !api.can('admin');
-      }).catch(() => {});
+      api.call('audio.devices').then((d) => { box.querySelector('[data-dev]').textContent = audioDeviceName(d, 'output'); })
+        .catch(() => { box.querySelector('[data-dev]').textContent = '–'; });
       // erst vollständig sammeln, dann übernehmen (zwei gleichzeitige Ladevorgänge sollen nichts doppelt eintragen)
       const u = new Map();
       await Promise.all(fns.map(async (f) => { const g = await api.call('media.get', { id: f.id }).catch(() => null); if (g) u.set(g.file, [...(u.get(g.file) || []), f]); }));
@@ -67,10 +64,7 @@ export function mountMedia(ctx) {
       x.send(file);
     });
   }
-  box.querySelector('[data-dev]').addEventListener('change', async (e) => {
-    try { await api.call('audio.device.set', { output: e.target.value }); banner(t('Tonausgang gespeichert – gilt für die nächste Wiedergabe.')); setTimeout(() => banner(''), 3000); }
-    catch (err) { banner(err.message, 'bad'); }
-  });
+  wireAudioLinks(box);   // „Ton-Einstellungen …“ → Einrichten › DMX & Eingänge › Ton
   box.querySelector('[data-file]').addEventListener('change', async (e) => {
     for (const f of [...e.target.files]) {
       if (f.size > 50 * 1048576) { banner(t('„{name}“ ist größer als 50 MB.', { name: f.name }), 'bad'); continue; }

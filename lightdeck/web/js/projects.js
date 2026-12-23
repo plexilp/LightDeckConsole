@@ -3,6 +3,7 @@
 import { t, tn, locale, tServer } from './i18n.js';
 import { mountProjectMerge } from './projectmerge.js';
 import { uiConfirm } from './uidialog.js';
+import { openQlcExport } from './qlcexportdlg.js';
 
 /**
  * @param {{api, $, esc, banner}} ctx
@@ -132,6 +133,8 @@ export function mountProjects(ctx) {
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
     } catch (e) { banner(e.message, 'bad'); }
   };
+  // Für originales QLC+: ZIP mit Gerätetypen, Begleitdatei und Anleitung (qlcexportdlg.js, Stufe K1)
+  $('#pjQlcExport').onclick = () => openQlcExport(ctx);
   // Sicherung des Geräts (system.backup/restore): eine JSON-Datei mit allen Projekten, Definitionen, Einstellungen
   $('#pjBackup').onclick = async () => {
     try {

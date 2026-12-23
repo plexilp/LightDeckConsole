@@ -17,9 +17,16 @@ const dirtyScenes = new Set();    // QLC+-Funktions-IDs mit ungespeicherten (bli
 const glows = new Map();          // Lampe (Show-ID) → bis wann (performance.now)
 const fades = new Map();          // CSS-Selektor → { start, ms, dir: 'in' | 'out' }
 let wake = () => {};
+let heldOutputs = [];             // pausierte / eigene Blackouts einzelner Ausgänge (io.status „held“), nur zur Laufzeit wie in QLC+ 5
 
 /** Blind-Quelle anmelden: fn() liefert true/Text, solange etwas bearbeitet wird, das das Publikum nicht sieht */
 export function setBlindSource(name, fn) { if (fn) blindSources.set(name, fn); else blindSources.delete(name); wake(); }
+/** Ausgänge, die gerade pausiert sind oder einen eigenen Blackout haben: [{ universe, index, plugin, name, paused, blackout }] */
+export function setHeldOutputs(list) {
+  const next = Array.isArray(list) ? list : [];
+  if (JSON.stringify(next) === JSON.stringify(heldOutputs)) return;
+  heldOutputs = next; wake();
+}
 /** Szenen mit ungespeicherten Entwürfen (gelber Punkt an den Kacheln) */
 export function setDirtyScenes(ids) { dirtyScenes.clear(); for (const id of ids) dirtyScenes.add(Number(id)); wake(); }
 /** Lampen kurz im Raumbild aufleuchten lassen (gerade geändert); ids = QLC+-Geräte-IDs */
@@ -60,12 +67,20 @@ export function mountStatusFrames(ctx) {
     const items = [];
     if (bo) items.push(`<span class="sfband red" data-sfband="blackout">⛔ ${t('Blackout aktiv – alle Ausgänge sind dunkel')}</span>`);
     else if (ov.length) items.push(`<button type="button" class="sfband red dash" data-sfband="vorrang" title="${t('Zu Live › Übersteuert (dort freigeben)')}">◩ ${tn(ov.length, 'Vorrang aktiv – 1 Übersteuerung', 'Vorrang aktiv – {n} Übersteuerungen')}</button>`);
+    if (heldOutputs.length) {
+      const h = heldOutputs[0];
+      const what = `${h.plugin} · ${t('Universe {u}', { u: h.universe })}`;
+      const text = heldOutputs.length > 1 ? tn(heldOutputs.length, '1 Ausgang angehalten', '{n} Ausgänge angehalten')
+        : h.paused ? t('Ausgang pausiert: {what}', { what }) : t('Ausgang im Blackout: {what}', { what });
+      items.push(`<button type="button" class="sfband amber dash" data-sfband="output" title="${t('Zu Einrichten › DMX & Eingänge (dort fortsetzen)')}">${h.paused ? '⏸' : '⬛'} ${esc(text)}</button>`);
+    }
     if (blind !== null) items.push(`<span class="sfband blind" data-sfband="blind">🙈 ${t('Blind – Publikum sieht das nicht')}${blind ? ` · <b>${esc(blind)}</b>` : ''}</span>`);
     const sig = items.join('');
     if (sig !== bandSig) { bandSig = sig; bands.innerHTML = sig; }
   }
   bands.addEventListener('click', (e) => {
     if (e.target.closest('[data-sfband="vorrang"]')) document.querySelector('#areas button[data-area="live"]')?.click();
+    if (e.target.closest('[data-sfband="output"]')) ctx.openIo?.();
   });
 
   // ---------------------------------------------------------------- Wer steuert welche Lampe? (LTP über seq, dazu Blinken und Helligkeits-Fader)

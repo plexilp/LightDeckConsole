@@ -22,6 +22,7 @@ import { uiSelect } from './uiselect.js';
 import { mountSongs } from './songs.js';
 import { openDrawer, closeDrawer, drawerOpen } from './drawer.js';
 import { mountMedia } from './media.js';
+import { mountAudioSetup } from './audiosetup.js';
 import { mountGroupGrid } from './groupgrid.js';
 import { mountPatchGrid } from './patchgrid.js';
 import { mountVoiceFx } from './voicefx.js';
@@ -705,18 +706,24 @@ export function mountSetup(ctx) {
   });
   // ---------------------------------------------------------------- Ein-/Ausgänge
   let io = null;
-  const lineOptions = (kind, cur) => {
-    const opts = [`<option value="">${t('– keiner –')}</option>`];
+  /** Auswahl Plugin:Leitung; none = Zeile „– keiner –“, taken = Set „Plugin:Leitung“, die das Universe schon an anderer Stelle hat */
+  const lineOptions = (kind, cur, { none = true, taken = null, placeholder = '' } = {}) => {
+    const opts = [];
+    if (placeholder) opts.push(`<option value="" selected disabled>${esc(placeholder)}</option>`);
+    else if (none) opts.push(`<option value="">${t('– keiner –')}</option>`);
     // Wert = Plugin-Nummer:Leitung (früher mit NUL getrennt – das ersetzt der HTML-Parser, der Server fand das Plugin dann nicht)
     io.plugins.forEach((p, pi) => p[kind].forEach((l) => {
       const v = `${pi}:${l.line}`;
       const on = cur && cur.plugin === p.name && cur.line === l.line;
-      opts.push(`<option value="${esc(v)}" ${on ? 'selected' : ''}>${esc(p.name)}: ${esc(l.name)}</option>`);
+      const dup = !on && taken?.has(`${p.name}:${l.line}`);
+      opts.push(`<option value="${esc(v)}" ${on ? 'selected' : ''} ${dup ? 'disabled' : ''}>${esc(p.name)}: ${esc(l.name)}${dup ? ` (${t('schon in diesem Universe')})` : ''}</option>`);
     }));
+    // Ausgang, dessen Plugin hier fehlt (z. B. „Smart Home“ in einem anderen Build): trotzdem anzeigen, damit nichts verschwindet
+    if (cur && !io.plugins.some((p) => p.name === cur.plugin)) opts.push(`<option value="" selected disabled>${esc(cur.plugin)}: ${esc(cur.name || String(cur.line))} (${t('nicht vorhanden')})</option>`);
     return opts.join('');
   };
   // Netzwerk-Ausgänge (Art-Net / sACN): Ziel-IP und Universe im Netz – wie der Ausgangs-Dialog von QLC+
-  let ioOpen = null;
+  let ioOpen = null;   // offene Netzwerk-Einstellungen: "<Universe>:<Index>"
   const netOut = (o) => o && (o.plugin === 'ArtNet' || o.plugin === 'E1.31');
   const netSummary = (o) => {
     const p = o.params || {};
@@ -755,9 +762,26 @@ export function mountSetup(ctx) {
       try { await api.call('io.universe.remove', { universe: u }); } catch (err) { banner(err.message, 'bad'); }
       loadIo(); return;
     }
-    const b = e.target.closest('.ioNet'); if (!b) return;
-    const u = Number(b.closest('tr[data-u]').dataset.u);
-    ioOpen = ioOpen === u ? null : u; loadIo();
+    const tr = e.target.closest('tr[data-u]'); if (!tr) return;
+    const universe = Number(tr.dataset.u);
+    const b = e.target.closest('button[data-i]'); if (!b) return;
+    const index = Number(b.dataset.i);
+    const out = io?.universes[universe - 1]?.outputs.find((o) => o.index === index);
+    try {
+      if (b.classList.contains('ioNet')) { ioOpen = ioOpen === `${universe}:${index}` ? null : `${universe}:${index}`; loadIo(); return; }
+      if (b.classList.contains('ioOutAdd')) { ioAdding = ioAdding === universe ? null : universe; loadIo(); return; }
+      if (b.classList.contains('ioPause')) await api.call('io.output.state.set', { universe, index, paused: !out?.paused });
+      else if (b.classList.contains('ioBo')) await api.call('io.output.state.set', { universe, index, blackout: !out?.blackout });
+      else if (b.classList.contains('ioRm')) {
+        const left = (io.universes[universe - 1]?.outputs.length || 1) - 1;
+        const msg = left ? t('Ausgang „{name}“ entfernen?', { name: out ? `${out.plugin}: ${out.name}` : '' })
+          : t('Ausgang „{name}“ entfernen? Dann geht das Licht dieses Universe nirgends hin.', { name: out ? `${out.plugin}: ${out.name}` : '' });
+        if (!(await uiConfirm(msg, { danger: true, ok: t('Entfernen') }))) return;
+        if (ioOpen === `${universe}:${index}`) ioOpen = null;
+        await api.call('io.output.remove', { universe, index });
+      } else return;
+    } catch (err) { banner(err.message, 'bad'); }
+    loadIo();
   });
   // USB-DMX-Adapter (Plugin „DMX USB“): Art und Senderate wie im Einstellungsdialog von QLC+
   const ADAPTER_HINT = t('Enttec DMX USB Pro und DMXKing ultraDMX: „Pro RX/TX“ · Enttec Pro Mk2: „Pro Mk2“ · DMXKing Ultra Pro: „Ultra Pro“ · Enttec Open DMX und günstige FTDI-Adapter: „Open TX“ · Eurolite USB-DMX512 PRO: „Eurolite“ · DMX4ALL: „DMX4ALL“. Andere Adapter (uDMX, Peperoni, Velleman …) erkennt QLC+ selbst.');
@@ -773,7 +797,7 @@ export function mountSetup(ctx) {
             <td><input class="dufreq tiny" type="number" min="1" max="60" value="${x.frequency}" ${admin ? '' : 'disabled'}> Hz</td></tr>`).join('')}</tbody></table>`
           : `<p class="muted small">${d.available ? t('Kein USB-DMX-Adapter erkannt – einstecken und „Neu suchen“. (Ein Server ohne USB, z. B. der Docker-Testserver, findet nie einen Adapter.)') : t('Das Plugin für USB-DMX-Adapter ist in diesem Build nicht vorhanden (im Docker-Testserver ohne USB normal – am Pi oder PC mit Adapter erscheint es hier).')}</p>`}
         <div class="row"><button type="button" id="duRescan" ${admin && d.available ? '' : 'disabled'}>↻ ${t('Neu suchen')}</button></div>
-        <p class="muted small">${t('Nach dem Einstecken „Neu suchen“, danach unten bei „2. Ausgang je Universe“ den Adapter als Ausgang wählen. Leuchtet nichts, die Art des Adapters ändern: {hint}', { hint: ADAPTER_HINT })}</p>`;
+        <p class="muted small">${t('Nach dem Einstecken „Neu suchen“, danach unten bei „2. Ausgänge je Universe“ den Adapter als Ausgang wählen. Leuchtet nichts, die Art des Adapters ändern: {hint}', { hint: ADAPTER_HINT })}</p>`;
     } catch (e) {
       box.innerHTML = `<h3 class="iostep">${t('1. USB-DMX-Adapter')}</h3><p class="muted small">${e.code === 'forbidden' ? t('Die Adapter-Einstellungen sieht man ab der Rolle Techniker – bitte anmelden.')
         : t('Adapter konnten nicht abgefragt werden: {error}', { error: esc(e.message) })}</p>`;
@@ -792,22 +816,60 @@ export function mountSetup(ctx) {
     try { const r = await api.call('io.dmxusb.rescan'); banner(tn(r.adapters.length, '1 USB-DMX-Adapter gefunden.', '{n} USB-DMX-Adapter gefunden.')); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
     loadIo();
   });
+  let ioAdding = null;   // Universe, bei dem gerade „＋ Ausgang“ offen ist
+  const MAX_OUTPUTS = 8;
+  /** Zeile je Universe: Name, alle Ausgänge (je Zeile ⚙ / ⏸ / ⬛ / ✕, darunter „＋ Ausgang“), Eingang mit Profil und Durchleitung */
+  function ioRow(u, admin) {
+    const dis = admin ? '' : 'disabled';
+    const outs = u.outputs;
+    const takenExcept = (i) => new Set(outs.filter((o) => o.index !== i).map((o) => `${o.plugin}:${o.line}`));
+    const outLine = (o, pos) => {
+      const state = o.missing ? `<span class="iostate bad">${t('nicht gefunden')}</span>`
+        : o.paused ? `<span class="iostate warn">⏸ ${t('pausiert')}</span>` : o.blackout ? `<span class="iostate warn">⬛ ${t('Blackout')}</span>` : '';
+      return `<div class="ioout${o.paused ? ' paused' : ''}${o.blackout ? ' held' : ''}${o.missing ? ' missing' : ''}" data-i="${o.index}">
+        <select class="${pos === 0 ? 'out' : 'outx'}" data-i="${o.index}" ${dis} aria-label="${pos === 0 ? t('Ausgang') : t('Ausgang {n}', { n: pos + 1 })}">${lineOptions('outputs', o, { none: outs.length === 1, taken: takenExcept(o.index) })}</select>
+        ${netOut(o) ? `<button type="button" class="ioNet small" data-i="${o.index}" title="${t('Netzwerk-Einstellungen (IP, Universe)')}" aria-expanded="${ioOpen === `${u.universe}:${o.index}`}">⚙ ${esc(netSummary(o))}</button>` : ''}
+        <span class="ioouttools">
+          <button type="button" class="ioPause small quiet" data-i="${o.index}" aria-pressed="${!!o.paused}" ${dis} title="${t('Pause: dieser Ausgang hält die letzten Werte fest (wie in QLC+, nur bis zum Neustart)')}">⏸ <span class="iolbl">${t('Pause')}</span></button>
+          <button type="button" class="ioBo small quiet" data-i="${o.index}" aria-pressed="${!!o.blackout}" ${dis} title="${t('Blackout nur für diesen Ausgang (wie in QLC+, nur bis zum Neustart)')}">⬛ <span class="iolbl">${t('Blackout')}</span></button>
+          ${outs.length > 1 || admin ? `<button type="button" class="ioRm small quiet" data-i="${o.index}" ${dis} title="${t('Ausgang entfernen')}" aria-label="${t('Ausgang entfernen')}">✕</button>` : ''}
+        </span>${state}</div>`;
+    };
+    const outCell = !outs.length
+      ? `<div class="ioout" data-i="0"><select class="out" data-i="0" ${dis} aria-label="${t('Ausgang')}">${lineOptions('outputs', null)}</select></div>`
+      : outs.map(outLine).join('')
+        + (ioAdding === u.universe ? `<div class="ioout ionew"><select class="outnew" ${dis} aria-label="${t('Weiterer Ausgang')}">${lineOptions('outputs', null, { taken: takenExcept(-1), placeholder: t('– weiteren Ausgang wählen –') })}</select></div>` : '')
+        + (admin && outs.length < MAX_OUTPUTS ? `<button type="button" class="ioOutAdd small" data-i="-1" aria-expanded="${ioAdding === u.universe}">＋ ${t('Ausgang')}</button>` : '')
+        + (outs.length > 1 ? `<p class="muted small iohint">${t('Alle Ausgänge bekommen dieselben Werte.')}</p>` : '');
+    const open = outs.find((o) => ioOpen === `${u.universe}:${o.index}` && netOut(o));
+    return `<tr data-u="${u.universe}">
+        <td class="nowrap">${u.universe}${admin && io.universes.length > 1 && u.universe === io.universes.length ? ` <button class="unirm small" title="${t('Universe entfernen')}">✕</button>` : ''}</td>
+        <td data-l="${t('Name')}"><input class="uname" value="${esc(u.name)}" ${dis} aria-label="${t('Name')}"></td>
+        <td data-l="${t('Ausgänge')}" class="iooutcell">${outCell}</td>
+        <td data-l="${t('Eingang')}"><select class="in" ${dis} aria-label="${t('Eingang')}">${lineOptions('inputs', u.input)}</select>
+          ${u.input && io.profiles?.length ? `<select class="prof" ${dis} aria-label="${t('Eingangsprofil')}" title="${t('Eingangsprofil: Namen der Tasten und Regler, Rückmeldung')}">
+            <option value="">${t('– ohne Profil –')}</option>${io.profiles.map((p) => `<option ${u.input.profile === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
+          ${u.input && u.feedbackCandidates?.length ? `<label class="small iofb">${t('Rückmeldung an')}
+            <select class="fb" ${dis} aria-label="${t('Rückmeldung an')}" title="${t('Rückmeldung: LEDs und Motorfader am Pult zeigen den Stand (wie Feedback in QLC+)')}">
+            <option value="">${t('– keine Rückmeldung –')}</option>${u.feedbackCandidates.map((c) => `<option value="${c.line}" ${u.feedback && u.feedback.plugin === c.plugin && u.feedback.line === c.line ? 'selected' : ''}>${esc(c.name)}${c.matches ? ` (${t('passend')})` : ''}</option>`).join('')}</select></label>` : ''}
+          <label class="small nowrap" title="${t('Durchleitung: was am Eingang ankommt, geht unverändert zum Ausgang (z. B. ein zweites Pult davor)')}">
+            <input type="checkbox" class="pass" ${u.passthrough ? 'checked' : ''} ${dis}> ${t('durchleiten')}</label></td></tr>
+        ${open ? `<tr class="ioNetRow" data-u="${u.universe}"><td></td><td colspan="3" data-i="${open.index}">${netForm(open, admin)}</td></tr>` : ''}`;
+  }
+  const audioSetup = mountAudioSetup(ctx, $('#ioAudio'));   // Karte „Ton“ (K4)
+  document.addEventListener('ldc:open-audio', async () => {
+    showSub('io');
+    await audioSetup.load();
+    $('#ioAudio').scrollIntoView({ block: 'center' });
+  });
   async function loadIo() {
     loadDmxUsb();
+    audioSetup.load();
     try {
       io = await api.call('io.get');
       const admin = api.can('admin');
-      $('#ioRows').innerHTML = io.universes.map((u) => `<tr data-u="${u.universe}">
-        <td class="nowrap">${u.universe}${admin && io.universes.length > 1 && u.universe === io.universes.length ? ` <button class="unirm small" title="${t('Universe entfernen')}">✕</button>` : ''}</td>
-        <td data-l="${t('Name')}"><input class="uname" value="${esc(u.name)}" ${admin ? '' : 'disabled'} aria-label="${t('Name')}"></td>
-        <td data-l="${t('Ausgang')}"><select class="out" ${admin ? '' : 'disabled'} aria-label="${t('Ausgang')}">${lineOptions('outputs', u.outputs[0])}</select>
-          ${netOut(u.outputs[0]) ? `<button class="ioNet small" title="${t('Netzwerk-Einstellungen (IP, Universe)')}" aria-expanded="${ioOpen === u.universe}">⚙ ${esc(netSummary(u.outputs[0]))}</button>` : ''}</td>
-        <td data-l="${t('Eingang')}"><select class="in" ${admin ? '' : 'disabled'} aria-label="${t('Eingang')}">${lineOptions('inputs', u.input)}</select>
-          ${u.input && io.profiles?.length ? `<select class="prof" ${admin ? '' : 'disabled'} aria-label="${t('Eingangsprofil')}" title="${t('Eingangsprofil: Namen der Tasten und Regler, Rückmeldung')}">
-            <option value="">${t('– ohne Profil –')}</option>${io.profiles.map((p) => `<option ${u.input.profile === p ? 'selected' : ''}>${esc(p)}</option>`).join('')}</select>` : ''}
-          <label class="small nowrap" title="${t('Durchleitung: was am Eingang ankommt, geht unverändert zum Ausgang (z. B. ein zweites Pult davor)')}">
-            <input type="checkbox" class="pass" ${u.passthrough ? 'checked' : ''} ${admin ? '' : 'disabled'}> ${t('durchleiten')}</label></td></tr>
-        ${ioOpen === u.universe && netOut(u.outputs[0]) ? `<tr class="ioNetRow" data-u="${u.universe}"><td></td><td colspan="3">${netForm(u.outputs[0], admin)}</td></tr>` : ''}`).join('');
+      $('#ioRows').innerHTML = io.universes.map((u) => ioRow(u, admin)).join('');
+      for (const sel of $('#ioRows').querySelectorAll('select')) uiSelect(sel, { title: sel.getAttribute('aria-label') });   /* eigenes Auswahlfeld (uiselect.js) */
       $('#ioInfo').textContent = io.plugins.length ? tn(io.plugins.length, '1 Plugin', '{n} Plugins') : t('Keine Ein-/Ausgabe-Plugins gefunden.');
       const eng = await api.call('engine.get');
       $('#gmChannel').value = eng.grandMasterChannelMode; $('#gmValue').value = eng.grandMasterValueMode;
@@ -833,17 +895,28 @@ export function mountSetup(ctx) {
       const v = e.target.value.trim();
       const val = k === 'multicast' ? v === '1' : ['outputUni', 'universe', 'priority', 'ucastPort'].includes(k) ? Number(v) : v;
       if (k === 'outputIP' && v === '') { banner(t('Für Broadcast bitte die Broadcast-Adresse eintragen (z. B. 192.168.1.255).'), 'bad'); return; }
-      try { await api.call('io.output.params.set', { universe, params: { [k]: val } }); } catch (err) { banner(err.message, 'bad'); }
+      const index = Number(e.target.closest('[data-i]')?.dataset.i || 0);
+      try { await api.call('io.output.params.set', { universe, index, params: { [k]: val } }); } catch (err) { banner(err.message, 'bad'); }
       loadIo(); return;
     }
     try {
       if (e.target.classList.contains('uname')) await api.call('io.universe.rename', { universe, name: e.target.value.trim() });
       else if (e.target.classList.contains('prof')) await api.call('io.input.profile.set', { universe, profile: e.target.value || null });
       else if (e.target.classList.contains('pass')) await api.call('io.universe.passthrough.set', { universe, on: e.target.checked });
+      else if (e.target.classList.contains('fb')) {
+        const u = io.universes[universe - 1];
+        await api.call('io.feedback.set', e.target.value === '' ? { universe, plugin: null } : { universe, plugin: u.input.plugin, line: Number(e.target.value) });
+      }
       else {
         const [pi, line] = e.target.value ? e.target.value.split(':').map(Number) : [null, null];
         const plugin = pi === null ? null : io.plugins[pi]?.name ?? null;
-        await api.call(e.target.classList.contains('out') ? 'io.output.set' : 'io.input.set', { universe, plugin, line: line === null ? undefined : Number(line) });
+        const cl = e.target.classList;
+        if (cl.contains('outnew')) { if (plugin) { ioAdding = null; await api.call('io.output.add', { universe, plugin, line }); } }
+        else if (cl.contains('out') || cl.contains('outx')) {
+          const index = Number(e.target.dataset.i || 0);
+          if (plugin) await api.call('io.output.set', { universe, index, plugin, line });
+          else if (io.universes[universe - 1]?.outputs.some((o) => o.index === index)) await api.call('io.output.remove', { universe, index });
+        } else await api.call('io.input.set', { universe, plugin, line: line === null ? undefined : Number(line), feedback: 'auto' });   /* Rückmeldung passend dazu (wie QLC+ 5) */
       }
     } catch (err) { banner(err.message, 'bad'); }
     loadIo();

@@ -52,6 +52,8 @@ public:
     QJsonValue value(const QString &key) const { return m_data.value(key); }
     /** Wert setzen (Null/undefined löscht den Schlüssel) und das Projekt als geändert markieren */
     void setValue(const QString &key, const QJsonValue &value);
+    /** Wert setzen, ohne das Projekt als geändert zu markieren (Kennung/Zeitpunkt direkt vor dem Speichern) */
+    void setValueQuiet(const QString &key, const QJsonValue &value) { m_data.insert(key, value); }
 public slots:
     void clear();
 public:

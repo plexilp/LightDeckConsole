@@ -1,0 +1,42 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Workspace>
+<Workspace xmlns="http://www.qlcplus.org/Workspace" CurrentWindow="FixtureManager">
+ <Creator>
+  <Name>Q Light Controller Plus</Name>
+  <Version>5.3.1</Version>
+  <Author>Original-QLC+-Test (KONZEPT-QLC-KOMPATIBILITAET)</Author>
+ </Creator>
+ <Engine>
+  <InputOutputMap>
+   <BeatGenerator BeatType="Disabled" BPM="0"/>
+   <Universe Name="Bühne" ID="0" Passthrough="True">
+    <Input Plugin="Loopback" Name="Loopback 2" UID="" Line="1"/>
+    <Output Plugin="ArtNet" Name="127.0.0.1" UID="" Line="0">
+     <PluginParameters outputIP="127.0.0.255" outputUni="5"/>
+    </Output>
+    <Output Plugin="E1.31" Name="127.0.0.1" UID="" Line="0">
+     <PluginParameters multicast="0" ucastIP="127.0.0.1" universe="9"/>
+    </Output>
+    <Output Plugin="Loopback" Name="Loopback 3" UID="" Line="2"/>
+    <Feedback Plugin="Loopback" Name="Loopback 2" UID="" Line="1"/>
+   </Universe>
+  </InputOutputMap>
+  <Fixture>
+   <Manufacturer>Generic</Manufacturer>
+   <Model>Generic</Model>
+   <Mode>3 Channel</Mode>
+   <ID>0</ID>
+   <Name>Lampe</Name>
+   <Universe>0</Universe>
+   <Address>0</Address>
+   <Channels>3</Channels>
+  </Fixture>
+  <Function ID="0" Type="Scene" Name="Rot">
+   <Speed FadeIn="0" FadeOut="0" Duration="0"/>
+   <FixtureVal ID="0">0,255,1,0,2,0</FixtureVal>
+  </Function>
+ </Engine>
+ <VirtualConsole>
+  <Frame Caption=""/>
+ </VirtualConsole>
+</Workspace>

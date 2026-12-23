@@ -1364,6 +1364,19 @@ await step('Audio/Video: hochladen (HTTP), Liste, Audio-Funktion anlegen, Prüfu
   assert.ok(Array.isArray(dev.devices));
   assert.strictEqual((await a.call('audio.device.set', { output: 'gibt-es-nicht' })).error.code, 'notfound');
   assert.strictEqual((await a.call('audio.device.set', { output: '' })).result.output, '', 'Standardgerät');
+  // Ton wie im Dialog von QLC+ 5 (K4): Abtastrate/Kanäle des Eingangs, Puffer des Ausgangs, Pegel-Vorschau
+  assert.deepStrictEqual([dev.sampleRate, dev.channels, dev.outputBufferMs], [44100, 1, 100], 'Vorgaben wie QLC+');
+  const ad = (await a.call('audio.device.set', { sampleRate: 48000, channels: 2, outputBufferMs: 250 })).result;
+  assert.deepStrictEqual([ad.sampleRate, ad.channels, ad.outputBufferMs], [48000, 2, 250]);
+  for (const bad of [{ sampleRate: 12345 }, { channels: 3 }, { outputBufferMs: 5 }, { outputBufferMs: 105 }, { outputBufferMs: 2000 }])
+    assert.strictEqual((await a.call('audio.device.set', bad)).error.code, 'invalid', JSON.stringify(bad));
+  const back = (await a.call('audio.device.set', { sampleRate: 44100, channels: 1, outputBufferMs: 100 })).result;
+  assert.deepStrictEqual([back.sampleRate, back.channels, back.outputBufferMs], [44100, 1, 100]);
+  assert.strictEqual((await a.call('audio.input.preview', { on: true })).result.preview, true);
+  assert.strictEqual((await a.call('audio.devices')).result.preview, true);
+  assert.strictEqual((await a.call('audio.input.preview', {})).error.code, 'invalid');
+  assert.strictEqual((await a.call('audio.input.preview', { on: false })).result.preview, false);
+  assert.strictEqual((await a.call('audio.devices')).result.preview, false);
   const list = (await a.call('media.list')).result;
   assert.deepStrictEqual(list.files.map((f) => [f.name, f.kind]), [['Einzug Orgel.wav', 'audio']]);
   const au = (await a.call('audio.create', { file: 'Einzug Orgel.wav' })).result;
@@ -1629,6 +1642,212 @@ await step('Ein-/Ausgänge: Universes, Plugins, Ausgang setzen und entfernen, Un
   assert.strictEqual((await t.call('io.output.set', { universe: 1, plugin: null })).error.code, 'forbidden');
   assert.strictEqual((await t.call('io.output.params.set', { universe: 1, params: {} })).error.code, 'forbidden');
   t.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
+await step('Mehrere Ausgänge je Universe (K2): anhängen, doppelt abgelehnt, Pause/Blackout je Ausgang, entfernen, im Projekt als mehrere <Output>', async () => {
+  const io = (await a.call('io.get')).result;
+  const lb = io.plugins.find((p) => p.name === 'Loopback' && p.outputs.length >= 3);
+  if (!lb) {
+    if (process.env.LDC_EXPECT_PLUGINS === '1') assert.fail('Plugin Loopback fehlt');
+    console.log('    (kein Loopback-Plugin – übersprungen)'); return;
+  }
+  const outs = async () => (await a.call('io.get')).result.universes[0].outputs;
+  await a.call('io.output.set', { universe: 1, plugin: 'Loopback', line: 0 });
+  const r = (await a.call('io.output.add', { universe: 1, plugin: 'Loopback', line: 1 })).result;
+  assert.strictEqual(r.index, 1);
+  assert.deepStrictEqual(r.universes[0].outputs.map((o) => [o.index, o.plugin, o.line, o.paused, o.blackout, o.missing]),
+    [[0, 'Loopback', 0, false, false, false], [1, 'Loopback', 1, false, false, false]]);
+  assert.strictEqual((await a.call('io.output.add', { universe: 1, plugin: 'Loopback', line: 1 })).error.code, 'conflict', 'gleiche Leitung zweimal');
+  assert.strictEqual((await a.call('io.output.set', { universe: 1, index: 0, plugin: 'Loopback', line: 1 })).error.code, 'conflict', 'umstellen auf belegte Leitung');
+  assert.strictEqual((await a.call('io.output.add', { universe: 1, plugin: 'Loopback', line: 99 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('io.output.add', { universe: 1, plugin: 'GibtsNicht', line: 0 })).error.code, 'notfound');
+  assert.strictEqual((await a.call('io.output.add', { universe: 99, plugin: 'Loopback', line: 0 })).error.code, 'invalid');
+  // Pause/Blackout je Ausgang (wie QLC+ 5): Zustand in io.get und io.status, nicht im Projekt
+  a.events.length = 0;
+  let st = (await a.call('io.output.state.set', { universe: 1, index: 1, paused: true })).result;
+  assert.deepStrictEqual(st.universes[0].outputs.map((o) => o.paused), [false, true]);
+  assert.ok(await a.until((e) => e.event === 'io.changed'), 'Ereignis io.changed');
+  st = (await a.call('io.output.state.set', { universe: 1, index: 0, blackout: true })).result;
+  assert.deepStrictEqual(st.universes[0].outputs.map((o) => o.blackout), [true, false]);
+  const held = (await a.call('io.status')).result[0].held;
+  assert.deepStrictEqual(held.map((h) => [h.index, h.paused, h.blackout]), [[0, false, true], [1, true, false]]);
+  assert.strictEqual((await a.call('io.output.state.set', { universe: 1, index: 5, paused: true })).error.code, 'notfound');
+  assert.strictEqual((await a.call('io.output.state.set', { universe: 1, index: 0 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('io.output.state.set', { universe: 1, index: 0, paused: 'ja' })).error.code, 'invalid');
+  // allgemeiner Blackout aus hebt (wie in QLC+) auch die Blackouts je Ausgang auf
+  await a.call('engine.blackout.set', { on: true }); await a.call('engine.blackout.set', { on: false });
+  assert.deepStrictEqual((await outs()).map((o) => o.blackout), [false, false]);
+  const xml = (await a.call('project.export')).result.xml;
+  const uni = xml.match(/<Universe [^>]*ID="0"[\s\S]*?<\/Universe>/)[0];
+  assert.strictEqual((uni.match(/<Output Plugin="Loopback"/g) || []).length, 2, uni);
+  assert.ok(!/paused|Paused|Blackout=/.test(uni), 'Pause/Blackout nicht im Projekt');
+  // Rechte: Techniker darf nicht
+  await a.call('auth.pin.set', { role: 'technician', pin: '8887' });
+  const t = client(); await t.open; await t.call('auth.login', { pin: '8887' });
+  for (const [m, p] of [['io.output.add', { universe: 1, plugin: 'Loopback', line: 2 }], ['io.output.remove', { universe: 1, index: 0 }], ['io.output.state.set', { universe: 1, index: 0, paused: false }]])
+    assert.strictEqual((await t.call(m, p)).error.code, 'forbidden', m);
+  t.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
+  // entfernen: der zweite rückt nach vorn; Index außerhalb → notfound
+  const rm = (await a.call('io.output.remove', { universe: 1, index: 0 })).result;
+  assert.deepStrictEqual(rm.universes[0].outputs.map((o) => [o.index, o.line, o.paused]), [[0, 1, true]]);
+  assert.strictEqual((await a.call('io.output.remove', { universe: 1, index: 3 })).error.code, 'notfound');
+  await a.call('io.output.remove', { universe: 1, index: 0 });
+  assert.deepStrictEqual(await outs(), []);
+  // Warnung „Ausgang fehlt“: Universe mit Lampe ohne jeden Ausgang
+  await sleep(1200);
+  assert.ok((await a.call('health.get')).result.warnings.some((w) => w.kind === 'nooutput' && w.universe === 1), 'Warnung ohne Ausgang');
+});
+
+await step('Eingang, Rückmeldung (Feedback) und Durchleitung (K3): automatisch passend, von Hand, nur gleiches Plugin, ohne Eingang keine Rückmeldung', async () => {
+  const io = (await a.call('io.get')).result;
+  if (!io.plugins.some((p) => p.name === 'Loopback' && p.inputs.length >= 3)) {
+    if (process.env.LDC_EXPECT_PLUGINS === '1') assert.fail('Plugin Loopback fehlt');
+    console.log('    (kein Loopback-Plugin – übersprungen)'); return;
+  }
+  assert.strictEqual((await a.call('io.feedback.set', { universe: 1, plugin: 'Loopback', line: 0 })).error.code, 'invalid', 'ohne Eingang');
+  let u = (await a.call('io.input.set', { universe: 1, plugin: 'Loopback', line: 1, feedback: 'auto' })).result.universes[0];
+  assert.deepStrictEqual([u.feedback?.plugin, u.feedback?.line], ['Loopback', 1], 'automatisch: gleiche Leitung wie der Eingang');
+  assert.ok(u.feedbackCandidates.length >= 3 && u.feedbackCandidates.find((c) => c.line === 1).matches);
+  u = (await a.call('io.feedback.set', { universe: 1, plugin: 'Loopback', line: 2 })).result.universes[0];
+  assert.strictEqual(u.feedback.line, 2);
+  assert.strictEqual((await a.call('io.feedback.set', { universe: 1, plugin: 'Loopback', line: 99 })).error.code, 'invalid');
+  const other = io.plugins.find((p) => p.name !== 'Loopback' && p.outputs.length);
+  if (other) assert.strictEqual((await a.call('io.feedback.set', { universe: 1, plugin: other.name, line: 0 })).error.code, 'invalid', 'anderes Plugin');
+  assert.match((await a.call('project.export')).result.xml, /<Feedback Plugin="Loopback"[^>]*Line="2"/);
+  u = (await a.call('io.feedback.set', { universe: 1, plugin: null })).result.universes[0];
+  assert.strictEqual(u.feedback, null);
+  u = (await a.call('io.feedback.set', { universe: 1, auto: true })).result.universes[0];
+  assert.strictEqual(u.feedback.line, 1);
+  // Durchleitung bleibt eigenständig
+  assert.strictEqual((await a.call('io.universe.passthrough.set', { universe: 1, on: true })).result.universes[0].passthrough, true);
+  await a.call('io.universe.passthrough.set', { universe: 1, on: false });
+  // Eingang weg → Rückmeldung weg
+  u = (await a.call('io.input.set', { universe: 1, plugin: null })).result.universes[0];
+  assert.deepStrictEqual([u.input, u.feedback, u.feedbackCandidates.length], [null, null, 0]);
+  assert.ok(!/<Feedback /.test((await a.call('project.export')).result.xml.match(/<Universe [^>]*ID="0"[\s\S]*?<\/Universe>|<Universe [^>]*ID="0"[^>]*\/>/)[0]));
+});
+
+await step('Projekt aus dem originalen QLC+ mit 3 Ausgängen, Eingang, Feedback und Durchleitung bleibt beim Speichern unverändert', async () => {
+  const { readFileSync } = await import('node:fs');
+  const orig = readFileSync(new URL('./fixtures/original-3-ausgaenge.qxw', import.meta.url), 'utf8');
+  const io0 = (await a.call('io.get')).result;
+  const need = ['ArtNet', 'E1.31', 'Loopback'];
+  if (!need.every((n) => io0.plugins.some((p) => p.name === n && p.outputs.length))) {
+    if (process.env.LDC_EXPECT_PLUGINS === '1') assert.fail('Plugins fehlen: ' + need.join(', '));
+    console.log('    (Art-Net/E1.31/Loopback fehlen – übersprungen)'); return;
+  }
+  await a.call('project.import', { xml: orig }); await sleep(2500);
+  const u = (await a.call('io.get')).result.universes[0];
+  assert.deepStrictEqual(u.outputs.map((o) => [o.index, o.plugin, o.line]), [[0, 'ArtNet', 0], [1, 'E1.31', 0], [2, 'Loopback', 2]]);
+  assert.deepStrictEqual([u.input?.plugin, u.input?.line, u.passthrough, u.feedback?.plugin, u.feedback?.line], ['Loopback', 1, true, 'Loopback', 1]);
+  // beim Speichern ergänzt QLC+ 5 selbst „UniverseChannels“ (Kanäle in Benutzung), lässt Profile="None" weg und schreibt leere
+  // <PluginParameters/> – gleichwertig, sonst gleich
+  const norm = (x) => x.match(/<Universe [\s\S]*?<\/Universe>/)[0].replace(/ UniverseChannels="\d+"/g, '').replace(/ Profile="None"/g, '')
+    .replace(/>\s*<PluginParameters\s*\/>\s*<\/(Input|Output|Feedback)>/g, '/>')
+    .replace(/<PluginParameters([^/]*)\/>/g, (m, at) => '<PluginParameters' + at.trim().split(/\s+(?=\w+=)/).sort().map((p) => ' ' + p).join('') + '/>').replace(/\s+/g, ' ');
+  const xml = (await a.call('project.export')).result.xml;
+  assert.strictEqual(norm(xml), norm(orig));
+  await a.call('project.save', { name: 'Original Drei Ausgaenge' });
+  const again = (await a.call('project.export')).result.xml;
+  assert.strictEqual(norm(again), norm(orig), 'nach dem Speichern');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+});
+
+await step('Begleitdatei <Projekt>.lightdeck.json (K1): beim Speichern geschrieben, ohne Geheimnisse; nach Speichern im originalen QLC+ wiederherstellen; fremde/feindliche Dateien', async () => {
+  const fs = await import('node:fs');
+  await a.call('project.import', { xml: qxw }); await sleep(2000);
+  const dir = (await a.call('project.files.list')).result.dir;
+  const qxwPath = `${dir}/Begleit Test.qxw`, cPath = `${dir}/Begleit Test.lightdeck.json`;
+  await a.call('project.extra.set', { key: 'songs', value: [{ id: 's1', title: 'Großer Gott', parts: [] }] });
+  await a.call('project.extra.set', { key: 'fnNotes', value: { 0: 'Altar', password: 'geheim-123', nested: { apiKey: 'geheim-456', token: 'geheim-789' } } });
+  const sh = (await a.call('show.create', { name: 'Show Begleit' })).result;
+  await a.call('show.set', { id: sh.id, tracks: [{ name: 'Licht', items: [{ function: 0, start: 0, duration: 2000, fadeIn: 700, fadeOut: 300 }, { function: 1, start: 3000, duration: 1000 }] }] });
+  await a.call('project.save', { name: 'Begleit Test' });
+  assert.ok(fs.existsSync(cPath), 'Begleitdatei neben dem Projekt');
+  const text = fs.readFileSync(cPath, 'utf8');
+  assert.ok(!/geheim-/.test(text), 'keine Geheimnisse in der Begleitdatei');
+  const c = JSON.parse(text);
+  assert.deepStrictEqual([c.format, c.version, typeof c.projectId, c.projectId.length > 10], ['lightdeck-companion', 1, 'string', true]);
+  assert.deepStrictEqual(c.data.songs, [{ id: 's1', title: 'Großer Gott', parts: [] }]);
+  assert.strictEqual(c.data.fnNotes['0'], 'Altar');
+  assert.ok(!('projectMeta' in c.data));
+  assert.deepStrictEqual(c.showFades, [{ show: sh.id, function: 0, start: 0, fadeIn: 700, fadeOut: 300 }]);
+  assert.match(fs.readFileSync(qxwPath, 'utf8'), new RegExp(c.projectId), 'Kennung auch im Projekt');
+  assert.strictEqual((await a.call('project.info')).result.companion, null, 'frisch gespeichert: nichts anzubieten');
+  // Export liefert sie mit
+  assert.strictEqual((await a.call('project.export', { companion: true })).result.companion.projectId, c.projectId);
+
+  // so speichert das originale QLC+: ohne <LightDeck>, ohne FadeIn/FadeOut am Show-Eintrag
+  const original = fs.readFileSync(qxwPath, 'utf8').replace(/\s*<LightDeck Version="1">[\s\S]*?<\/LightDeck>/, '')
+    .replace(/(<ShowFunction[^>]*?) FadeIn="\d+"/g, '$1').replace(/(<ShowFunction[^>]*?) FadeOut="\d+"/g, '$1');
+  const reopen = async () => { await a.call('project.open', { name: 'Begleit Test' }); await sleep(2500); return (await a.call('project.info')).result.companion; };
+  fs.writeFileSync(qxwPath, original);
+  let offer = await reopen();
+  assert.ok(offer?.available, 'Angebot nach Speichern im Original: ' + JSON.stringify(offer));
+  assert.strictEqual(offer.reason, 'missing');
+  assert.deepStrictEqual(offer.summary.map((x) => x.key).sort(), ['fnNotes', 'songs']);
+  assert.strictEqual(offer.showFades, 1);
+  assert.deepStrictEqual((await a.call('project.extra.get', { key: 'songs' })).result.value, undefined, 'nichts ungefragt übernommen');
+  assert.strictEqual((await a.call('project.companion.restore', { saved: '2000-01-01T00:00:00Z' })).error.code, 'conflict');
+  const r = (await a.call('project.companion.restore', { saved: offer.saved })).result;
+  assert.deepStrictEqual([r.restored.sort(), r.showFades], [['fnNotes', 'songs'], 1]);
+  assert.strictEqual((await a.call('project.extra.get', { key: 'songs' })).result.value[0].title, 'Großer Gott');
+  const it0 = (await a.call('show.get', { id: sh.id })).result.tracks[0].items[0];
+  assert.deepStrictEqual([it0.fadeIn, it0.fadeOut], [700, 300]);
+  assert.strictEqual((await a.call('project.info')).result.companion, null, 'nach dem Wiederherstellen kein Angebot mehr');
+  // „Nicht jetzt“: Angebot verwerfen
+  fs.writeFileSync(qxwPath, original);
+  offer = await reopen();
+  assert.ok(offer?.available);
+  assert.strictEqual((await a.call('project.companion.dismiss')).result.available, false);
+  assert.strictEqual((await a.call('project.info')).result.companion, null);
+
+  // feindliche / fremde Begleitdateien: nie übernommen, nie Absturz
+  const good = JSON.parse(text);
+  const cases = [
+    ['kaputtes JSON', '{"format": "lightdeck-companion", '],
+    ['falsches Format', JSON.stringify({ ...good, format: 'anderes' })],
+    ['zu groß', JSON.stringify({ ...good, pad: 'x'.repeat(4 * 1024 * 1024 + 10) })],
+    ['anderes Projekt (Lampen/Funktionen passen nicht)', JSON.stringify({ ...good, functions: [[0, 'Show'], [77, 'Scene'], [78, 'Scene']], fixtures: [[0, 3, 400, 'X', 'Y']] })],
+    ['kein Zeitpunkt', JSON.stringify({ ...good, saved: 'gestern' })],
+  ];
+  for (const [label, body] of cases) {
+    fs.writeFileSync(qxwPath, original); fs.writeFileSync(cPath, body);
+    offer = await reopen();
+    assert.ok(!offer, `${label}: kein Angebot (${JSON.stringify(offer)})`);
+    const g = (await a.call('project.companion.get')).result;
+    assert.strictEqual(g.available, false, label);
+    assert.strictEqual((await a.call('project.companion.restore', { saved: good.saved })).error.code, 'notfound', label);
+  }
+  // passt zum Projekt, aber mit bösen Inhalten: nur sichere Schlüssel/Werte werden übernommen
+  const evil = { ...good, saved: new Date(Date.now() + 60000).toISOString(),
+    data: { songs: [{ title: 'ok' }], '__proto__x': 1, 'a/b': 1, apiKey: 'x', password: 'x', groß: 1, layouts: { items: [{ token: 'weg', name: 'bleibt' }] }, riesig: 'y'.repeat(2 * 1024 * 1024 + 100) },
+    showFades: [{ show: 9999, function: 0, start: 0, fadeIn: 1 }, { show: sh.id, function: 0, start: 0, fadeIn: 99999999 }, { show: 'x' }, 5],
+    smarthomeOutputs: [999, -1, 'x', 0] };
+  fs.writeFileSync(qxwPath, original); fs.writeFileSync(cPath, JSON.stringify(evil));
+  offer = await reopen();
+  assert.ok(offer?.available, 'passende Datei wird angeboten');
+  assert.ok(!offer.summary.some((x) => ['__proto__x', 'a/b', 'apiKey', 'password', 'groß'].includes(x.key)), JSON.stringify(offer.summary));
+  const r2 = (await a.call('project.companion.restore', { saved: offer.saved })).result;
+  assert.deepStrictEqual(r2.restored.sort(), ['layouts', 'songs'], 'nur sichere Schlüssel, zu große Werte nicht');
+  assert.deepStrictEqual([r2.showFades, r2.smarthomeOutputs], [0, 0]);
+  assert.deepStrictEqual((await a.call('project.extra.get', { key: 'layouts' })).result.value, { items: [{ name: 'bleibt' }] }, 'Geheimnis-Felder entfernt');
+  for (const k of ['apiKey', 'password', 'riesig']) assert.strictEqual((await a.call('project.extra.get', { key: k })).result.value, undefined, k);
+  assert.ok((await a.call('system.info')).result, 'Server läuft');
+  // Projekt mit eigener Kennung: Begleitdatei eines anderen Projekts wird nicht angeboten
+  await a.call('project.save', { name: 'Begleit Test' });
+  const mine = JSON.parse(fs.readFileSync(cPath, 'utf8'));
+  fs.writeFileSync(cPath, JSON.stringify({ ...mine, projectId: 'anderes-projekt', saved: new Date(Date.now() + 60000).toISOString() }));
+  offer = await reopen();
+  assert.ok(!offer, 'fremde Kennung');
+  assert.match((await a.call('project.companion.get')).result.problem || '', /anderen Projekt/);
+  // Rechte
+  await a.call('auth.pin.set', { role: 'operator', pin: '4321' });
+  const o = client(); await o.open; await o.call('auth.login', { pin: '4321' });
+  assert.strictEqual((await o.call('project.companion.restore', { saved: 'x' })).error.code, 'forbidden');
+  o.ws.close(); await a.call('auth.pin.set', { role: 'operator', pin: null });
+  fs.rmSync(qxwPath, { force: true }); fs.rmSync(cPath, { force: true }); fs.rmSync(`${dir}/.versions/Begleit Test`, { recursive: true, force: true });
   await a.call('project.import', { xml: qxw }); await sleep(2000);
 });
 

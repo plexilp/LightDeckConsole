@@ -139,6 +139,10 @@ export function mountSettings(ctx) {
       sel.innerHTML = `<option value="">${t('– keine –')}</option>` + fns.slice().sort((a, b) => a.name.localeCompare(b.name, locale()))
         .map((f) => `<option value="${f.id}">${esc(f.name)}</option>`).join('');
       sel.value = String(cur); sel.disabled = !api.can('technician');
+      // Export für originales QLC+: Vorgabe für Show-Blenden (project.extra „qlcExport“, qlcexportdlg.js)
+      const qx = await api.call('project.extra.get', { key: 'qlcExport' }).catch(() => null);
+      $('#stQlcFades').value = qx?.value?.showFades === 'warn' ? 'warn' : 'bake';
+      $('#stQlcFades').disabled = !api.can('technician');
     } catch (e) { if (e.code !== 'closed') banner(e.message, 'bad'); }
   }
   function showAutosave(info) {
@@ -162,6 +166,9 @@ export function mountSettings(ctx) {
   $('#stAutoMin').addEventListener('change', setAutosave);
   $('#stStartup').addEventListener('change', async (e) => {
     try { await api.call('project.startup.set', { id: e.target.value === '' ? null : Number(e.target.value) }); } catch (err) { banner(err.message, 'bad'); }
+  });
+  $('#stQlcFades').addEventListener('change', async (e) => {
+    try { await api.call('project.extra.set', { key: 'qlcExport', value: { showFades: e.target.value } }); } catch (err) { banner(err.message, 'bad'); }
   });
   api.on('project.state', (d) => { if (dlg.open && tab === 'projekt' && d) showAutosave(d); });
 

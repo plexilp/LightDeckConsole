@@ -170,13 +170,16 @@ QJsonObject LdcApi::smartHomeStatus(const QVariantMap &raw, bool full)
     InputOutputMap *io = m_doc->inputOutputMap();
     for (quint32 u = 0; u < io->universesCount(); u++)
     {
+        // Ausgang „Smart Home“ an beliebiger Stelle (ein Universe kann mehrere Ausgänge haben)
         const Universe *un = io->universe(u);
-        const OutputPatch *op = un && un->outputPatchesCount() ? un->outputPatch(0) : nullptr;
-        if (op && op->isPatched() && op->pluginName() == QLatin1String(kPluginName))
+        for (int i = 0; un && i < un->outputPatchesCount() && uni.isNull(); i++)
         {
-            uni = int(u) + 1;
-            break;
+            const OutputPatch *op = un->outputPatch(i);
+            if (op && op->isPatched() && op->pluginName() == QLatin1String(kPluginName))
+                uni = int(u) + 1;
         }
+        if (!uni.isNull())
+            break;
     }
     st.insert("universe", uni);
     return st;
