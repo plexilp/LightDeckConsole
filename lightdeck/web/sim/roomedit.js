@@ -2,7 +2,7 @@
 // aus der Palette hineinziehen, Raumgröße an den Wänden ziehen, Rückgängig/Wiederholen.
 // Aktiv, solange der Tab „Raum“ offen ist (app.js setzt editor.active). Die Bühnenansicht (stage.js) reicht im Grundriss
 // Zeichnen und Maus/Touch hierher weiter; die Seitenleiste (venueui.js) zeigt dieselbe Auswahl.
-import { OBJECT_TYPES, createObject, supportTop, isStanding, snap, rotate90, meshOf } from './venue.js';
+import { OBJECT_TYPES, createObject, supportTop, isStanding, snap, rotate90, meshOf, siteBounds } from './venue.js';
 import { fitModel } from './mesh.js';
 import { t } from '../js/i18n.js';
 
@@ -334,11 +334,11 @@ export class RoomEditor {
 }
 
 /** Typen, die beim Hineinziehen auf ein Podest gestellt werden */
-const standsOn = (type) => !['pillar'].includes(type);
+const standsOn = (type) => !['pillar', 'truss', 'screen'].includes(type);
 function clampInRoom(v, o) {
-  const hw = v.width / 2;
-  o.x = Math.max(-hw, Math.min(hw, o.x));
-  o.z = Math.max(0, Math.min(v.depth, o.z));
+  const b = siteBounds(v);   /* LightDeck Console: im Freien auch auf dem Gelände um den Raum */
+  o.x = Math.max(b.x0, Math.min(b.x1, o.x));
+  o.z = Math.max(b.z0, Math.min(b.z1, o.z));
 }
 function bounds(list) {
   return {

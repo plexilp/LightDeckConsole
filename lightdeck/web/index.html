@@ -324,7 +324,7 @@
           </form>
         </div>
         <div id="roomRoom" class="roompanel" hidden>
-        <div class="row"><label class="inline">Vorlage <select id="venuePreset"></select></label><button type="button" id="venueLoad">Laden</button></div>
+        <div class="row"><button type="button" id="venueEnv" class="primary">🏛 Umgebung laden …</button><span class="muted small">ersetzt nur den Raum – Lampen, Szenen und Layouts bleiben</span></div>
         <h3>Möbel und Objekte <small class="muted">Licht fällt auf sie und wird von ihnen aufgehalten</small></h3>
         <p class="muted small roomhelp">Im <b>Grundriss</b> bearbeiten: Objekt ziehen = verschieben · blaue Ecken = Größe · Rahmen aufziehen = mehrere wählen ·
           Wände an den blauen Punkten ziehen = Raumgröße · <kbd>R</kbd> drehen · <kbd>Entf</kbd> löschen · <kbd>Strg</kbd>+<kbd>D</kbd> duplizieren ·
@@ -593,20 +593,37 @@
     </form>
   </dialog>
 
-  <dialog id="dlgDemo">
+  <dialog id="dlgDemo" class="wide">
     <form method="dialog">
       <h2>Beispielprojekt laden</h2>
       <p class="muted small">Zum Ausprobieren: fertige Lampen, Szenen, Lauflichter und ein Raum. Das Beispiel <b>ersetzt das laufende Projekt</b> –
         vorher speichern, falls es noch gebraucht wird. Danach unter ☰ › Projekte unter eigenem Namen speichern.</p>
-      <div class="demos">
-        <button type="button" data-demo="church"><b>Unsere Kirche</b><small>15 Lampen (LED-PARs, Orgel-Scheinwerfer), Szenen für Gottesdienst, Advent, Weihnachten, Pfingsten, ein Lobpreis-Lauflicht</small></button>
-        <button type="button" data-demo="church2"><b>Kirche mit Moving Heads</b><small>Wandfluter (LED-Leisten), zwei Spots mit Bewegung, Altar- und Ambo-Licht</small></button>
-        <button type="button" data-demo="stage"><b>Bühne</b><small>Kleine Bühne mit Frontlicht, Farbe und Effekten</small></button>
-      </div>
+      <div class="demos" id="demoList"></div>
       <div class="row end"><button value="cancel">Abbrechen</button></div>
     </form>
   </dialog>
 
+  <dialog id="dlgEnv" class="envdlg">
+    <form method="dialog">
+      <h2 id="envTitle">Umgebung laden</h2>
+      <p class="muted small" id="envIntro"></p>
+      <div class="envgrid">
+        <div class="envlist demos" id="envList"></div>
+        <div class="envright" id="envRight">
+          <div class="envprev"><canvas id="envCanvas"></canvas>
+            <div class="envview" id="envView"><button type="button" data-v="3d" class="on">3D</button><button type="button" data-v="plan">Grundriss</button></div></div>
+          <p class="envname"><b id="envName"></b><br><small class="muted" id="envDesc"></small></p>
+          <div class="envparams" id="envParams"></div>
+          <div id="envLamps" class="envlamps" hidden>
+            <label class="check"><input type="radio" name="envKeep" value="keep" checked> Lampen bleiben, wo sie sind</label>
+            <label class="check"><input type="radio" name="envKeep" value="scale"> Lampen wandern mit (im Verhältnis zur neuen Größe)</label>
+            <p class="small envout" id="envOutside" hidden></p>
+          </div>
+        </div>
+      </div>
+      <div class="row end"><button value="cancel">Abbrechen</button><button type="button" id="envOk" class="primary">Übernehmen</button></div>
+    </form>
+  </dialog>
   <dialog id="dlgFull">
     <form method="dialog">
       <h2>⛶ Vollbild</h2>
@@ -674,7 +691,7 @@
           <small class="muted">nur bei Änderungen, die letzten 10 bleiben – mit dem gerade geöffneten Projekt</small><span class="grow"></span>
           <button type="button" id="pjAutoNow">Jetzt sichern</button></div>
         <ul class="pjlist" id="pjAutoList"></ul></details>
-      <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues leeres Projekt</button><span class="grow"></span><button value="cancel">Schließen</button></div>
+      <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues Projekt …</button><span class="grow"></span><button value="cancel">Schließen</button></div>
     </form>
   </dialog>
 
