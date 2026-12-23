@@ -130,7 +130,10 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
             m_feedbackLast.clear();   // neue Zuordnungen: Rückmeldung einmal vollständig senden
             sendInputFeedback();
         }
+        if (key.isEmpty() || key == "smarthome")
+            smartHomeSync(false);     // Lampen des Ausgangs „Smart Home“ (ldcapi_smarthome.cpp)
     });
+    QTimer::singleShot(0, this, [this]() { initSmartHome(); });
 
     InputOutputMap *ioMap = m_doc->inputOutputMap();
     connect(ioMap, SIGNAL(blackoutChanged(bool)), this, SLOT(slotBlackoutChanged(bool)));
@@ -611,6 +614,9 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
         { "planner.churchtools.settings.get", Technician }, { "planner.churchtools.settings.set", Admin }, { "planner.churchtools.events", Technician }, { "planner.churchtools.agenda", Technician },
         { "emergency.list", Guest }, { "emergency.set", Technician }, { "emergency.go", Operator },
+        { "smarthome.status", Guest }, { "smarthome.release", Operator }, { "smarthome.resume", Operator }, { "smarthome.blink", Technician },
+        { "smarthome.discover", Technician }, { "smarthome.areas", Technician }, { "smarthome.pair", Admin }, { "smarthome.forget", Admin },
+        { "smarthome.area.set", Admin }, { "smarthome.lamps.create", Admin },
         { "input.log.get", Technician }, { "input.log.clear", Technician },
         { "song.state", Guest }, { "song.go", Operator }, { "song.next", Operator }, { "song.prev", Operator }, { "song.nextSong", Operator }, { "song.prevSong", Operator }, { "song.stop", Operator }, { "song.kind", Operator },
     };
@@ -638,7 +644,9 @@ QStringList LdcApi::methodNames() const
                         "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
                         "planner.churchtools.events", "planner.churchtools.agenda",
                         "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind",
-                        "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear" };
+                        "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear",
+                        "smarthome.status", "smarthome.release", "smarthome.resume", "smarthome.blink", "smarthome.discover", "smarthome.areas",
+                        "smarthome.pair", "smarthome.forget", "smarthome.area.set", "smarthome.lamps.create" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -657,7 +665,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.saving", "project.extra", "show.state", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change", "mcp.snapshot.request", "mcp.snapshot.done", "mcp.preview" } },
+                                                    "universe.values", "project.state", "project.saving", "project.extra", "show.state", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change", "mcp.snapshot.request", "mcp.snapshot.done", "mcp.preview", "smarthome.state" } },
                             { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
@@ -1140,6 +1148,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchSongs(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_songs.cpp
     if (method.startsWith("emergency."))
         return dispatchEmergency(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_emergency.cpp
+    if (method.startsWith("smarthome."))
+        return dispatchSmartHome(client.role, method, params, errCode, errMsg);   // LightDeck Console: ldcapi_smarthome.cpp
     if (method.startsWith("input.log."))
         return dispatchInputLog(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_inputlog.cpp
     if (method.startsWith("health."))

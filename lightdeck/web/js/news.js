@@ -62,7 +62,7 @@ export function mountNews(ctx, opts) {
       if (!b || b === loadedBuild || reloadAsked) return;
       const why = opts.busy();
       // neu laden mit ?v=<Fassung>: umgeht auch Zwischenspeicher unterwegs (Proxy) für die Startseite
-      const go = () => { const u = new URL(location.href); u.searchParams.set('v', b.slice(0, 7)); location.replace(u.toString()); };
+      const go = () => { const u = new URL(location.href); u.searchParams.set('v', b.slice(0, 7)); window.ldcReloading = true; location.replace(u.toString()); };
       if (!why) {
         banner(t('Neue Fassung von LightDeck – die Seite lädt neu …'));
         setTimeout(go, 1200);

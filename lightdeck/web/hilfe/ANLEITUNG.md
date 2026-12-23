@@ -370,6 +370,51 @@ angelegt; was es schon gibt (gleicher Name oder Inhalt), ist ausgegraut.
   Numpad – mit Uhrzeit, Quelle, Kanal, Wert und was sie ausgelöst haben (oder „nicht zugeordnet“). Gut zum Prüfen, ob eine Taste überhaupt ankommt.
   **⏸ Anhalten** friert die Liste ein, **🗑 Leeren** leert sie. Der Server schickt die Signale nur, solange das Protokoll offen ist.
 
+### Smart Home: Philips Hue
+
+Hue-Lampen lassen sich wie Scheinwerfer steuern – in Szenen, Liedern, Abläufen, Layouts und im Raumbild. Gedacht für Stimmungen und
+ruhige Übergänge (Wohnzimmer, Gemeindesaal, Foyer), nicht für schnelle Lauflichter oder Strobe: Hue-Lampen reagieren mit kurzer
+Verzögerung, und ihre Farben sehen etwas anders aus als bei DMX-Scheinwerfern.
+
+**Einmal einrichten** (Einrichten › **Smart Home**, Koppeln nur als Admin):
+1. In der **Hue-App** unter Einstellungen › **Entertainment-Bereiche** einen Bereich mit den Lampen anlegen, die LightDeck steuern soll.
+2. In LightDeck **🔍 Bridge im Netz suchen** – oder die IP-Adresse eingeben (steht in der Hue-App unter Einstellungen › Bridges › ⓘ).
+3. Den **runden Knopf oben auf der Bridge** drücken und innerhalb von 30 Sekunden **Koppeln** tippen. LightDeck merkt sich dabei das
+   Zertifikat der Bridge und spricht danach nur noch mit genau dieser Bridge.
+4. **Entertainment-Bereich** wählen (bei nur einem Bereich geschieht das von selbst).
+5. **Als Lampen anlegen** (Modus „Farbe + Weiß“, „nur Weiß“ oder „nur Helligkeit“): Je Hue-Lampe entsteht eine „Smart-Home-Lampe“ mit
+   dem Namen aus der Hue-App – in einem eigenen Universe „Smart Home“, dessen Ausgang schon richtig eingestellt ist.
+6. **✨ Alle kurz blinken** zeigt, ob alles ankommt.
+
+**Wann gehören die Lampen LightDeck?** Nur solange in LightDeck eine dieser Lampen **an** ist. Dann läuft der Hue-Stream und die
+Hue-App kann die Lampen nicht steuern. Ist in LightDeck alles aus, gibt LightDeck die Lampen nach **10 Sekunden** wieder frei –
+Hue-App, Schalter und Automationen funktionieren dann wieder.
+
+**⏹ Hue freigeben:** Solange der Stream läuft, steht oben im Kopf ein roter Knopf **⏹ Hue**. Antippen gibt die Lampen sofort frei
+(ab Bediener). LightDeck übernimmt sie erst wieder, wenn danach alles aus war und wieder etwas eingeschaltet wird – oder mit
+**↻ Wieder übernehmen** auf der Seite Smart Home.
+
+**Seite schließen:** Der Stream läuft auf dem Server weiter, auch wenn der Browser zu ist. Beim Schließen fragt der Browser deshalb nach
+(„Seite verlassen?“ – den Text kann LightDeck dort nicht ändern). Wer die Lampen zurückgeben will, tippt vorher auf **⏹ Hue**.
+
+**Sicherheit:** Die Schlüssel der Bridge liegen nur auf dem LightDeck-Gerät (Datei `lightdeck-smarthome.json` im Ordner `.qlcplus`,
+nur für den Besitzer lesbar). Sie stehen nicht im Projekt, nicht im Export, nicht in der Sicherung und kommen nie im Browser an.
+LightDeck spricht nur mit Bridges im lokalen Netz.
+
+**Meldungen:** „Knopf nicht gedrückt“ → Knopf drücken, noch einmal Koppeln. „anderes Zertifikat“ → ist es wirklich deine Bridge?
+Sonst Entkoppeln und neu koppeln. „Stream abgelehnt“ → läuft gerade Hue Sync oder eine andere Entertainment-App?
+
+**Entkoppeln:** löscht nur die Kopie des Schlüssels in LightDeck. Auf der Bridge bleibt er gültig – in der Hue-App unter
+Einstellungen › **Apps** den Eintrag „lightdeck_console“ entfernen, wenn LightDeck die Bridge nicht mehr nutzen soll.
+
+### WLED (LED-Streifen) über Art-Net oder sACN
+
+WLED (ESP32/ESP8266-LED-Steuerung) versteht DMX über das Netzwerk direkt – dafür braucht es keinen Smart-Home-Ausgang:
+1. Einrichten › **DMX & Eingänge**: für ein Universe den Ausgang **Art-Net** oder **E1.31 (sACN)** wählen (IP des WLED-Geräts bzw. Broadcast).
+2. In WLED unter **Config › Sync Interfaces › Realtime** „Receive UDP realtime“ einschalten, Typ **E1.31 (sACN)** oder **Art-Net**,
+   **Universe** und **DMX start address** eintragen, **DMX mode** z. B. „Multi RGB“ (je LED-Gruppe 3 Kanäle) oder „Single RGB“ (ganzer Streifen eine Farbe).
+3. In LightDeck passende Lampen anlegen (z. B. „Generic RGB“ je LED-Gruppe) ab dieser Adresse.
+
 ## Raum (ab Techniker)
 
 Raum, Möbel und Lampenpositionen für das Raumbild.

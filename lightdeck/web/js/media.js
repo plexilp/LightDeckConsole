@@ -6,6 +6,7 @@ import { mountAudioTrigger } from './audiotrigger.js';
 import { t, tn, tServer } from './i18n.js';
 import { pageHead, emptyCard } from './pagekit.js';
 import { foldHtml } from './morefold.js';
+import { uiConfirm } from './uidialog.js';
 
 const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
@@ -91,7 +92,7 @@ export function mountMedia(ctx) {
         const ask = !fl.length ? t('Datei „{name}“ löschen?', { name })
           : tn(fl.length, 'Datei „{name}“ löschen?\nDie Funktion {names} dazu wird mit gelöscht (auch aus Abläufen und Shows).',
             'Datei „{name}“ löschen?\nDie Funktionen {names} dazu wird mit gelöscht (auch aus Abläufen und Shows).', { name, names });
-        if (!confirm(ask)) return;
+        if (!(await uiConfirm(ask, { danger: true, ok: t('Löschen') }))) return;
         for (const id of new Set(fl.map((x) => x.id))) await api.call('function.delete', { id }).catch((err) => { if (err.code !== 'notfound') throw err; });
         await api.call('media.delete', { name }); load();
       }

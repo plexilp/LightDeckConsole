@@ -7,6 +7,7 @@ endif()
 
 add_subdirectory(artnet)
 add_subdirectory(E1.31)
+add_subdirectory(smarthome)   # LightDeck Console: Smart-Home-Lampen (Philips Hue)
 add_subdirectory(loopback)
 add_subdirectory(osc)
 add_subdirectory(os2l)

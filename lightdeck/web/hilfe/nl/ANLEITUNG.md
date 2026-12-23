@@ -368,6 +368,48 @@ worden aangemaakt; wat al bestaat (zelfde naam of inhoud) is grijs.
   numpad – met tijd, bron, kanaal, waarde en wat ze hebben geactiveerd (of ‘niet toegewezen’). Handig om te zien of een toets überhaupt aankomt.
   **⏸ Pauzeren** bevriest de lijst, **🗑 Leegmaken** maakt haar leeg. De server stuurt de signalen alleen zolang het logboek open is.
 
+### Smart Home: Philips Hue
+
+Hue-lampen laten zich als schijnwerpers aansturen – in scènes, liederen, cuelijsten, layouts en het ruimtebeeld. Bedoeld voor sferen en
+rustige overgangen (woonkamer, parochiezaal, foyer), niet voor snelle looplichten of strobe: Hue-lampen reageren met een kleine
+vertraging en hun kleuren zien er iets anders uit dan bij DMX-schijnwerpers.
+
+**Eenmalig instellen** (Instellen › **Smart Home**, koppelen alleen als admin):
+1. Maak in de **Hue-app** onder Instellingen › **Entertainmentruimtes** een ruimte aan met de lampen die LightDeck moet aansturen.
+2. In LightDeck **🔍 Bridge in het netwerk zoeken** – of het IP-adres invullen (Hue-app: Instellingen › Bridges › ⓘ).
+3. Druk op de **ronde knop boven op de bridge** en tik binnen 30 seconden op **Koppelen**. LightDeck onthoudt het certificaat van de
+   bridge en praat daarna alleen nog met precies deze bridge.
+4. Kies de **entertainmentruimte** (gaat vanzelf als er maar één is).
+5. **Als lampen aanmaken** (modus „Kleur + wit”, „alleen wit” of „alleen helderheid”): per Hue-lamp een „Smart-Home-Lampe” met de naam
+   uit de Hue-app – in een eigen universe „Smart Home” waarvan de uitgang al goed staat.
+6. **✨ Alle kort laten knipperen** laat zien of alles aankomt.
+
+**Wanneer horen de lampen bij LightDeck?** Alleen zolang een van deze lampen in LightDeck **aan** is. Dan loopt de Hue-stream en kan de
+Hue-app de lampen niet aansturen. Is in LightDeck alles uit, dan geeft LightDeck de lampen na **10 seconden** vrij – Hue-app, schakelaars
+en automatiseringen werken dan weer.
+
+**⏹ Hue vrijgeven:** zolang de stream loopt, staat bovenaan een rode knop **⏹ Hue**. Tikken geeft de lampen direct vrij (vanaf
+bediener). LightDeck neemt ze pas weer over als daarna alles uit was en er weer iets aangaat – of met **↻ Weer overnemen** op de pagina
+Smart Home.
+
+**Pagina sluiten:** de stream loopt op de server door, ook als de browser dicht is. Daarom vraagt de browser bij het sluiten om
+bevestiging („Site verlaten?” – die tekst kan LightDeck niet wijzigen). Wie de lampen wil teruggeven, tikt eerst op **⏹ Hue**.
+
+**Veiligheid:** de sleutels van de bridge staan alleen op het LightDeck-apparaat (bestand `lightdeck-smarthome.json` in de map `.qlcplus`,
+alleen leesbaar voor de eigenaar). Ze staan niet in het project, niet in de export, niet in de back-up en komen nooit in de browser.
+LightDeck praat alleen met bridges in het lokale netwerk.
+
+**Ontkoppelen:** verwijdert alleen de kopie van de sleutel in LightDeck. Op de bridge blijft hij geldig – verwijder in de Hue-app
+onder Instellingen › **Apps** de vermelding „lightdeck_console” als LightDeck de bridge niet meer mag gebruiken.
+
+### WLED (ledstrips) via Art-Net of sACN
+
+WLED (ESP32/ESP8266-ledsturing) begrijpt DMX via het netwerk direct – daarvoor is geen Smart Home-uitgang nodig:
+1. Instellen › **DMX & ingangen**: kies voor een universe de uitgang **Art-Net** of **E1.31 (sACN)** (IP van het WLED-apparaat of broadcast).
+2. Zet in WLED onder **Config › Sync Interfaces › Realtime** „Receive UDP realtime” aan, type **E1.31 (sACN)** of **Art-Net**, vul
+   **Universe** en **DMX start address** in, **DMX mode** bijv. „Multi RGB” (3 kanalen per ledgroep) of „Single RGB” (hele strip één kleur).
+3. Maak in LightDeck passende apparaten aan (bijv. „Generic RGB” per ledgroep) vanaf dat adres.
+
 ## Ruimte (vanaf technicus)
 
 Ruimte, meubels en armatuurposities voor het ruimtebeeld.

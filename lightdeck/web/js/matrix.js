@@ -9,6 +9,7 @@ import { openPainter } from './painter.js';
 import { t, locale } from './i18n.js';
 import { pageHead, edHead, moreMenu, mi, infoTip, emptyCard } from './pagekit.js';
 import { foldHtml } from './morefold.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 const MODES = [t('Farbe (RGB)'), t('Weiß'), 'Amber', 'UV', t('Helligkeit (Dimmer)'), 'Shutter'];
 const TYPES = { script: t('Muster'), text: t('Text'), plain: t('Einfarbig'), image: t('Bild'), audio: t('Musik') };
@@ -134,7 +135,7 @@ export function mountMatrix(ctx) {
       if (!groups.length) groups = await api.call('group.list').catch(() => []);
       if (!algos.length) algos = await api.call('matrix.algorithms').catch(() => []);
       if (!groups.length) { banner(t('Erst eine Gruppe anlegen (Einrichten › Gruppen).'), 'bad'); return; }
-      const name = prompt(t('Name des neuen RGB-Musters:'), t('Lauflicht')); if (!name) return;
+      const name = (await uiPrompt(t('Name des neuen RGB-Musters:'), t('Lauflicht'))); if (!name) return;
       const algo = algos.find((a) => a.name === 'One By One') || algos.find((a) => a.type === 'script') || algos[0];
       try { current = await api.call('matrix.create', { name, group: groups[0].id, algorithm: algo.name, colors: ['#ff0000'] }); await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
@@ -146,7 +147,7 @@ export function mountMatrix(ctx) {
       return;
     }
     if (el.id === 'mxDel') {
-      if (!confirm(t('RGB-Muster „{name}“ löschen? (Rückgängig über ☰)', { name: current.name }))) return;
+      if (!(await uiConfirm(t('RGB-Muster „{name}“ löschen? (Rückgängig über ☰)', { name: current.name }), { danger: true, ok: t('Löschen') }))) return;
       try { await api.call('function.delete', { id: current.id }); current = null; await loadList(); } catch (err) { banner(err.message, 'bad'); }
       return;
     }

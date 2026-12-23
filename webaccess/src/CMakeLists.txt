@@ -48,6 +48,7 @@ if(qmlui)
         ../../lightdeck/server/ldcapi_palettes.cpp ../../lightdeck/server/ldcapi_schedule.cpp ../../lightdeck/server/ldcapi_input.cpp ../../lightdeck/server/ldcapi_show.cpp ../../lightdeck/server/ldcapi_showplay.cpp ../../lightdeck/server/ldcapi_media.cpp ../../lightdeck/server/ldcapi_audiotrigger.cpp ../../lightdeck/server/ldcapi_update.cpp ../../lightdeck/server/ldcapi_backup.cpp ../../lightdeck/server/ldcapi_replace.cpp ../../lightdeck/server/ldcapi_library.cpp ../../lightdeck/server/ldcapi_defrename.cpp ../../lightdeck/server/ldcapi_patterns.cpp ../../lightdeck/server/ldcapi_keypad.cpp ../../lightdeck/server/ldcapi_layouts.cpp ../../lightdeck/server/ldcapi_usage.cpp ../../lightdeck/server/ldcapi_chgroups.cpp ../../lightdeck/server/ldcapi_merge.cpp
         ../../lightdeck/server/ldcapi_health.cpp ../../lightdeck/server/ldcapi_present.cpp ../../lightdeck/server/ldcapi_songs.cpp ../../lightdeck/server/ldcapi_emergency.cpp ../../lightdeck/server/ldcapi_inputlog.cpp
         ../../lightdeck/server/ldcapi_autosave.cpp ../../lightdeck/server/ldcapi_sessions.cpp
+        ../../lightdeck/server/ldcapi_smarthome.cpp
         ../../lightdeck/server/ldclog.cpp ../../lightdeck/server/ldclog.h
         ../../lightdeck/server/ldcprojectdata.cpp ../../lightdeck/server/ldcprojectdata.h
         ../../lightdeck/server/ldcauth.cpp ../../lightdeck/server/ldcauth.h
@@ -69,6 +70,17 @@ else()
 endif()
 
 add_library(${module_name} ${webaccess_lib_type} ${WEBACCESS_SOURCES})
+
+if(qmlui)
+    # LightDeck Console: Gerätetyp „Smart-Home-Lampe“ liegt dem Server bei (Einrichten › Smart Home › „Als Lampen anlegen“)
+    set(LDC_SMARTHOME_QXF ${CMAKE_CURRENT_SOURCE_DIR}/../../lightdeck/geraete/LightDeck-Smart-Home-Lampe.qxf)
+    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LDC_SMARTHOME_QXF})
+    file(READ ${LDC_SMARTHOME_QXF} LDC_SMARTHOME_QXF_TEXT)
+    file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ldcsmarthomedef.h
+         "// erzeugt aus lightdeck/geraete/LightDeck-Smart-Home-Lampe.qxf (webaccess/src/CMakeLists.txt)\n"
+         "static const char kLdcSmartHomeQxf[] = R\"LDCQXF(${LDC_SMARTHOME_QXF_TEXT})LDCQXF\";\n")
+    target_include_directories(${module_name} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
+endif()
 
 target_include_directories(${module_name} PUBLIC
     ${CMAKE_CURRENT_SOURCE_DIR}

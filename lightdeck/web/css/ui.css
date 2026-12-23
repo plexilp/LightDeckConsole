@@ -318,7 +318,7 @@ button.jchip[hidden] { display: none; }
 .stepfn { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .stepfn select { flex: 1 1 auto; min-width: 0; }
 .usedby { margin: 6px 0 10px; }
-#fxRows tr.jflash td { animation: jflash 2s ease-out; }
+#fxRows tr.jflash td, tr.jflash td, li.jflash { animation: jflash 2s ease-out; }
 @keyframes jflash { 0%, 40% { background: color-mix(in srgb, var(--c-room) 25%, transparent); } 100% { background: transparent; } }
 /* Einrichten-Startseite */
 @media (min-width: 1100px) { #setupNav > .navhome { text-align: left; border-radius: 10px; align-self: stretch; } }
@@ -348,12 +348,18 @@ dialog.cmdpal #palQ { width: 100%; box-sizing: border-box; min-height: 46px; fon
 .pallist button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; text-align: left; padding: 4px 10px; border-radius: 10px;
   background: transparent; border: 1px solid transparent; color: var(--text); box-shadow: inset 3px 0 0 var(--ac); }
 .pallist button:hover, .pallist button.sel { background: color-mix(in srgb, var(--ac) 14%, #0b0d12); border-color: color-mix(in srgb, var(--ac) 45%, #0b0d12); }
-.pallist .pl-kind { flex: none; width: 92px; font-size: 12px; color: var(--ac); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pallist .pl-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pallist .pl-arr { color: var(--muted); }
+/* Treffer: Name oben, darunter die Art als kleines Schild in der Bereichsfarbe (im DOM zuerst – Vorlesen „Lied: …“) */
+.pallist button { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label arr" "meta arr"; column-gap: 10px; row-gap: 2px; padding: 6px 10px; }
+.pallist .pl-label { grid-area: label; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pallist .pl-kind { grid-area: meta; justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 1.5; padding: 0 7px; border-radius: 999px;
+  color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, #0b0d12); border: 1px solid color-mix(in srgb, var(--ac) 40%, #0b0d12); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pallist .pl-sub { grid-area: meta; justify-self: start; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pallist button:has(.pl-sub) { grid-template-areas: "label label arr" "meta sub arr"; grid-template-columns: auto minmax(0, 1fr) auto; }
+.pallist button:has(.pl-sub) .pl-sub { grid-area: sub; align-self: center; }
+.pallist .pl-arr { grid-area: arr; align-self: center; color: var(--muted); }
 .palnone { padding: 8px; }
 .palhint { margin: 0; }
-@media (max-width: 640px) { dialog.cmdpal { margin-top: 4vh; } .pallist .pl-kind { width: 72px; } .palhint { display: none; } }
+@media (max-width: 640px) { dialog.cmdpal { margin-top: 4vh; } .pallist button { min-height: 48px; } .palhint { display: none; } }
 #toolsMenu kbd { margin-left: auto; }
 
 /* ------------------------------------------------------------------ R4 Lieder (songs.js, songbase.js, drawer.js, morefold.js)
@@ -594,3 +600,101 @@ body.cue-editing #cueEdit { position: relative; }
 .sgbc .sgbccmp[hidden] { display: none; }
 .sgbc.cmpbefore { outline: 2px dashed var(--c-blind); outline-offset: 4px; border-radius: 8px; }
 @media (max-width: 640px) { .sfband b { display: none; } .sfband { font-size: 11px; padding: 1px 8px 2px; } }
+
+/* LightDeck Console – Smart Home (Philips Hue): Kopf-Knopf „⏹ Hue freigeben“ und Einrichten › Smart Home (smarthome.js) */
+.shchip { margin-left: 6px; display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; font-weight: 600;
+  color: #fff; background: color-mix(in srgb, var(--c-danger) 30%, #0b0d12); border: 1px solid var(--c-danger); border-radius: 999px; padding: 3px 10px;
+  min-height: 28px; cursor: pointer; }
+.shchip[hidden] { display: none; }
+.shchip:hover { background: color-mix(in srgb, var(--c-danger) 45%, #0b0d12); }
+.shchip.starting { border-color: #ffcf6a; background: color-mix(in srgb, #ffcf6a 22%, #0b0d12); }
+.shchip.attn { animation: shattn 0.9s ease-in-out 4; }
+@keyframes shattn { 0%, 100% { box-shadow: 0 0 0 0 color-mix(in srgb, var(--c-danger) 80%, transparent); } 50% { box-shadow: 0 0 0 8px transparent; } }
+@media (pointer: coarse) { .shchip { min-height: 36px; padding: 6px 12px; } }
+@media (max-width: 480px) { .shchip .shlong { display: none; } }
+.shpage { max-width: 860px; }
+.shpage .shtitle { margin: 0; }
+.shstate { display: flex; align-items: center; gap: 10px; padding: 10px 12px; margin: 8px 0; border-radius: 10px; border: 1px solid var(--line2);
+  background: rgba(255, 255, 255, .03); }
+.shstate .shdot { flex: none; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); }
+.shstate.on { border-color: var(--c-danger); } .shstate.on .shdot { background: var(--c-danger); animation: dotpulse 1.4s ease-in-out infinite; }
+.shstate.ok .shdot { background: var(--c-room); }
+.shstate.busy .shdot { background: var(--c-busy); animation: dotpulse 1.1s ease-in-out infinite; }
+.shstate.bad { border-color: #ff8a5a; } .shstate.bad .shdot { background: #ff8a5a; }
+.shbtns:empty { display: none; }
+.shpage .shstep { margin: 18px 0 6px; }
+.shfound { list-style: none; padding: 0; margin: 6px 0; display: grid; gap: 6px; }
+.shfound li { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.shaddr input { width: 15em; max-width: 100%; }
+.shpage .shhint.bad { color: #ffb08a; }
+.shpage select { max-width: 100%; }
+@media (max-width: 480px) { .shaddr label, .shpage .row label { display: flex; flex-direction: column; align-items: stretch; width: 100%; } }
+
+/* ------------------------------------------------------------------ Eigene Rückfragen (js/uidialog.js) statt alert/confirm/prompt
+   Kasten im Stil der App, Gefahr mit rotem Rand und rotem Knopf; Handy: unten als Blatt mit großen Knöpfen */
+dialog.uidlg { width: min(460px, 94vw); padding: 18px 18px 14px; border: 1px solid var(--line2); border-top: 3px solid var(--c-brand); border-radius: 14px;
+  box-shadow: 0 18px 50px rgba(0,0,0,.7); }
+dialog.uidlg[data-kind="alert"] { border-top-color: var(--c-sys); }
+dialog.uidlg.danger { border-top-color: var(--c-danger); }
+dialog.uidlg .uidlg-title { margin: 0 0 8px; font-size: 17px; }
+dialog.uidlg .uidlg-msg { margin: 0 0 14px; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; color: var(--text); }
+dialog.uidlg .uidlg-in { display: block; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; margin: 0 0 14px; }
+dialog.uidlg .uidlg-in:focus { outline: 2px solid var(--c-brand); outline-offset: 1px; }
+dialog.uidlg .uidlg-btns { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
+dialog.uidlg .uidlg-btns button { min-height: 44px; min-width: 104px; padding: 8px 16px; border-radius: 10px; font-size: 15px; }
+dialog.uidlg .uidlg-btns button.secondary { background: var(--panel); border: 1px solid var(--line2); color: var(--text); }
+dialog.uidlg .uidlg-btns button.primary.danger { background: var(--c-danger); border-color: var(--c-danger); color: #1c0606; }
+dialog.uidlg .uidlg-btns button:disabled { opacity: .6; }
+@media (max-width: 640px) {
+  dialog.uidlg { width: 100vw; max-width: 100vw; margin: auto 0 0; border-radius: 16px 16px 0 0; border-bottom: 0; padding: 18px 16px calc(14px + env(safe-area-inset-bottom)); }
+  dialog.uidlg .uidlg-btns { flex-direction: column-reverse; }
+  dialog.uidlg .uidlg-btns button { width: 100%; min-height: 50px; font-size: 16px; }
+}
+
+/* ------------------------------------------------------------------ Eigenes Auswahlfeld (js/uiselect.js) für Navigations-Auswahlen
+   Knopf wie ein Auswahlfeld mit Streifen in der Bereichsfarbe der gewählten Zeile; Liste unter dem Knopf (PC/Tablet) bzw. als Blatt
+   von unten (Handy). Das echte <select> bleibt unsichtbar im Dokument. */
+select.uisel-native { display: none !important; }
+button.uisel-btn:not([data-ac]) { --ac: var(--c-sys); }
+button.uisel-btn { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; min-width: 0; max-width: 100%; padding: 6px 10px 6px 14px; text-align: left;
+  background: #07090d; color: var(--text); border: 1px solid var(--line2); border-radius: 10px; box-shadow: inset 4px 0 0 var(--ac); font: inherit; cursor: pointer; }
+button.uisel-btn:hover:not(:disabled), button.uisel-btn.open { border-color: var(--ac); }
+button.uisel-btn .uisel-cur { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+button.uisel-btn .uisel-arr { flex: none; color: var(--muted); font-size: 12px; transition: transform .15s; }
+button.uisel-btn.open .uisel-arr { transform: rotate(180deg); }
+button.uisel-btn[hidden] { display: none; }
+.subnavsel button.uisel-btn { flex: 1; min-height: 44px; font-size: 16px; }
+.playbar button.uisel-btn { min-height: 40px; max-width: 280px; background: var(--panel); }
+.cuehead button.uisel-btn { min-width: 220px; max-width: min(420px, 100%); background: var(--panel); }
+.uisel-pop { position: fixed; z-index: 990; display: flex; flex-direction: column; background: var(--panel); border: 1px solid var(--line2); border-radius: 12px;
+  box-shadow: 0 14px 38px rgba(0,0,0,.65); overflow: hidden; color: var(--text); }
+.uisel-pop[hidden] { display: none; }
+.uisel-sheethead { display: none; }
+.uisel-list { overflow-y: auto; overscroll-behavior: contain; padding: 6px; outline: none; }
+.uisel-gl { padding: 10px 10px 4px; font-size: 11.5px; letter-spacing: .6px; text-transform: uppercase; color: var(--muted); }
+.uisel-opt:not([data-ac]) { --ac: var(--c-sys); }
+.uisel-opt { display: flex; align-items: center; min-height: 38px; padding: 6px 12px 6px 16px; border-radius: 8px; cursor: pointer; position: relative;
+  white-space: nowrap; }
+.uisel-opt .uisel-ol { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+.uisel-opt::before { content: ""; position: absolute; left: 4px; top: 7px; bottom: 7px; width: 4px; border-radius: 3px; background: var(--ac); }
+.uisel-opt.act { background: color-mix(in srgb, var(--ac) 16%, #0b0d12); }
+.uisel-opt[aria-selected="true"] { font-weight: 700; }
+.uisel-opt[aria-selected="true"]::after { content: "✓"; margin-left: auto; padding-left: 12px; color: var(--ac); }
+.uisel-opt.dis { opacity: .45; cursor: default; }
+.uisel-bg { position: fixed; inset: 0; z-index: 989; background: rgba(0,0,0,.55); }
+.uisel-bg[hidden] { display: none; }
+/* Handy: Blatt von unten mit großen Zeilen */
+.uisel-pop.sheet { left: 0; right: 0; bottom: 0; top: auto; width: auto; max-height: 78dvh; border-radius: 16px 16px 0 0; border-bottom: 0; padding-bottom: env(safe-area-inset-bottom);
+  animation: uiselup .16s ease-out; }
+.uisel-pop.sheet .uisel-sheethead { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding: 10px 8px 6px 18px; border-bottom: 1px solid var(--line); }
+.uisel-pop.sheet .uisel-sheethead b { font-size: 16px; }
+.uisel-pop.sheet .uisel-sheethead button { min-width: 44px; min-height: 44px; font-size: 18px; }
+.uisel-pop.sheet .uisel-opt { min-height: 50px; font-size: 16px; padding-left: 20px; }
+.uisel-pop.sheet .uisel-opt::before { left: 6px; top: 9px; bottom: 9px; width: 5px; }
+@keyframes uiselup { from { transform: translateY(30px); opacity: .4; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .uisel-pop.sheet { animation: none; } }
+@media (max-width: 640px) { .playbar button.uisel-btn { flex: 1; max-width: none; } .cuehead button.uisel-btn { flex: 1; min-width: 0; } }
+dialog.uidlg:focus, dialog.uidlg:focus-visible { outline: none; }
+dialog.uidlg.nudge { animation: uidlgnudge .25s ease-in-out; }
+@keyframes uidlgnudge { 0%, 100% { transform: none; } 30% { transform: scale(1.02); } 60% { transform: scale(.99); } }
+@media (prefers-reduced-motion: reduce) { dialog.uidlg.nudge { animation: none; } }

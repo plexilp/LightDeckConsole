@@ -5,6 +5,7 @@
 // Dimmer folgt, Warmweiß fest 255 (Eurolite LED Theatre COB 200 WW/CW: ohne Weiß bleibt die Lampe sonst dunkel).
 import { t, tn } from './i18n.js';
 import { ROLE_LABELS } from '../sim/fixtures.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 /**
  * @param {{api, st, esc, banner}} ctx
@@ -136,11 +137,11 @@ export function mountChgroups(ctx, box) {
         await load(); return;
       }
       if (g && e.target.closest('[data-cgren]')) {
-        const n = prompt(t('Neuer Name der Kanalgruppe:'), g.name)?.trim(); if (!n || n === g.name) return;
+        const n = (await uiPrompt(t('Neuer Name der Kanalgruppe:'), g.name))?.trim(); if (!n || n === g.name) return;
         await api.call('chgroup.update', { id: g.id, name: n }); await load(); return;
       }
       if (g && e.target.closest('[data-cgdel]')) {
-        if (!confirm(t('Kanalgruppe „{name}“ löschen? Fader, die sie benutzen, wirken dann nicht mehr.', { name: g.name }))) return;
+        if (!(await uiConfirm(t('Kanalgruppe „{name}“ löschen? Fader, die sie benutzen, wirken dann nicht mehr.', { name: g.name }), { danger: true, ok: t('Löschen') }))) return;
         await api.call('chgroup.delete', { id: g.id }); await load();
       }
     } catch (err) { banner(err.message, 'bad'); }

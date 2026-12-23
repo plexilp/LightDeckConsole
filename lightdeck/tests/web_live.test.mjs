@@ -9,6 +9,7 @@ import { fileURLToPath } from 'node:url';
 import assert from 'node:assert';
 import os from 'node:os';
 import fs from 'node:fs';
+import { bridgeDialogs } from './uidialog-bridge.mjs';
 const require = createRequire(import.meta.url);
 // puppeteer-core: aus lightdeck/tests/node_modules (npm ci), sonst aus ~/chromeroot
 let puppeteer;
@@ -66,6 +67,11 @@ const THROTTLE = Number(process.env.LDC_CPU_THROTTLE) || 0;
 if (THROTTLE > 1) {
   const newPage = browser.newPage.bind(browser);
   browser.newPage = async () => { const p = await newPage(); const c = await p.createCDPSession(); await c.send('Emulation.setCPUThrottlingRate', { rate: THROTTLE }); return p; };
+}
+// eigene Rückfragen der Oberfläche (uidialog.js) kommen wie Browser-Dialoge als Ereignis 'dialog' an jeder Seite an (uidialog-bridge.mjs)
+{
+  const newPage0 = browser.newPage.bind(browser);
+  browser.newPage = async () => { const p = await newPage0(); await bridgeDialogs(p); return p; };
 }
 page = await browser.newPage();
 // Wartezeiten der Hauptseite: bei Ablauf sofort Bild und Zustand festhalten (siehe snapNow)
@@ -2255,6 +2261,8 @@ await step('📝 Notizen: Lied-Notizen, Teil-Notiz und Besetzung im Lied-Editor;
     await clickNow('#cueList li[data-step="0"]');
     await page.waitForFunction(() => document.querySelector('#cueCurNote').textContent === 'Begrüßung' && /Mikro 1 an/.test(document.querySelector('#cueCurNotes').textContent)
       && /Nebel vorher an/.test(document.querySelector('#cueCurNotes').textContent), { timeout: T(6000) });
+    /* „Als Nächstes“ wird nach dem Sprung erst mit dem nächsten Ereignis neu gezeichnet – darauf warten statt sofort lesen */
+    await page.waitForFunction(() => /Schluss a cappella/.test(document.querySelector('#cueNextNotes')?.textContent || ''), { timeout: T(6000) }).catch(() => {});
     const nxt = await page.$eval('#cueNextNotes', (e) => e.textContent);
     assert.match(nxt, /Schluss a cappella/); assert.match(nxt, /Ben \(Gitarre\)/);
     await clickNow('#cueList li[data-step="1"]');
@@ -6652,6 +6660,201 @@ await step('Redesign R3: Suche/Befehlspalette – Strg+K und 🧰 › 🔍: Lied
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Suche findet eigene Inhalte: Palette, Plan, Gerätetyp, Layout, Zeitplan – Art als Schild, Rangfolge, Öffnen; keine einzelnen Lampen', async () => {
+  const x = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const keep = {};
+    for (const key of ['servicePlans', 'schedules']) keep[key] = (await api.call('project.extra.get', { key }).catch(() => ({}))).value ?? null;
+    const pal = await api.call('palette.create', { type: 'Color', name: 'Zq Suchpalette', values: ['#336699'] });
+    await api.call('project.extra.set', { key: 'servicePlans', value: [...(Array.isArray(keep.servicePlans) ? keep.servicePlans : []), { id: 'plzq', name: 'Zq Suchplan', date: new Date().toISOString(), rows: [{ title: 'Zq Lied', type: 'song', mood: null }] }] });
+    await api.call('project.extra.set', { key: 'schedules', value: [...(Array.isArray(keep.schedules) ? keep.schedules : []), { name: 'Zq Suchzeit', days: [1], time: '08:00', action: 'blackout', enabled: false }] });
+    const fx = (await api.call('fixture.list'))[0];
+    return { keep, pal: pal.id, fx: { manufacturer: fx.manufacturer, model: fx.model, name: fx.name }, layout: window.ldc.st.layouts[0] };
+  });
+  try {
+    const pal = async (q) => {
+      if (!await page.evaluate(() => document.querySelector('#dlgPalette').open)) {
+        await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+        await page.waitForFunction(() => document.querySelector('#dlgPalette').open, { timeout: T(3000) });
+      }
+      await setVal('#palQ', q);
+    };
+    const hits = () => page.$$eval('#palList button[data-pi]', (l) => l.map((b) => [b.querySelector('.pl-kind').textContent, b.querySelector('.pl-label').textContent]));
+    // Rangfolge: „beginnt so“ vor „Wortanfang“ vor „enthält“; Groß-/Kleinschreibung und Akzente egal
+    await pal('ZQ SÜCH');
+    await page.waitForFunction(() => ['Palette', 'Plan', 'Zeitplan'].every((k) => [...document.querySelectorAll('#palList .pl-kind')].some((e) => e.textContent === k)), { timeout: T(8000) });
+    const h = await hits();
+    assert.deepStrictEqual(h.slice(0, 3).map((r) => r[1]).sort(), ['Zq Suchpalette', 'Zq Suchplan', 'Zq Suchzeit'], 'Treffer: ' + JSON.stringify(h));
+    // Schild in der Bereichsfarbe (Palette = Szenen/Orange)
+    assert.deepStrictEqual(await page.evaluate(() => { const b = [...document.querySelectorAll('#palList button[data-pi]')].find((x) => x.textContent.includes('Zq Suchpalette'));
+      return [b.dataset.ac, getComputedStyle(b.querySelector('.pl-kind')).color]; }), ['scene', 'rgb(255, 176, 0)']);
+    assert.deepStrictEqual(await page.evaluate(() => {
+      const r = [];
+      const m = window.ldc.orient.search;
+      for (const [q, label] of [['suchpal', 'Zq Suchpalette'], ['palette', 'Zq Suchpalette'], ['tte', 'Zq Suchpalette']]) r.push(m(q).findIndex((x) => x.label === label) >= 0);
+      return r;
+    }), [true, true, true]);
+    // keine einzelnen Lampen
+    assert.ok(!(await page.evaluate((n) => window.ldc.orient.search(n).some((x) => x.k === 'fixture'), x.fx.name)), 'keine Lampen in der Suche');
+    // Palette öffnen
+    await page.evaluate(() => [...document.querySelectorAll('#palList button[data-pi]')].find((b) => b.textContent.includes('Zq Suchpalette')).click());
+    await page.waitForFunction(() => !document.querySelector('#setupPal').hidden && document.querySelector('#setupPal [data-name]')?.value === 'Zq Suchpalette', { timeout: T(8000) });
+    // Plan öffnen
+    await pal('Zq Suchplan');
+    await page.waitForFunction(() => [...document.querySelectorAll('#palList .pl-label')].some((e) => e.textContent === 'Zq Suchplan'), { timeout: T(5000) });
+    await page.evaluate(() => [...document.querySelectorAll('#palList button[data-pi]')].find((b) => b.textContent.includes('Zq Suchplan')).click());
+    await page.waitForFunction(() => !document.querySelector('#setupPlanner').hidden && document.querySelector('#setupPlanner [data-name]')?.value === 'Zq Suchplan', { timeout: T(8000) });
+    // Zeitplan: Zeile gezeigt
+    await pal('Zq Suchzeit');
+    await page.waitForFunction(() => [...document.querySelectorAll('#palList .pl-label')].some((e) => e.textContent === 'Zq Suchzeit'), { timeout: T(5000) });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !document.querySelector('#setupSched').hidden && [...document.querySelectorAll('#setupSched tr[data-i] [data-k="name"]')].some((e) => e.value === 'Zq Suchzeit'), { timeout: T(8000) });
+    // Gerätetyp (benutzter) mit Hersteller darunter
+    await pal(x.fx.model);
+    await page.waitForFunction(() => [...document.querySelectorAll('#palList .pl-kind')].some((e) => e.textContent === 'Gerätetyp'), { timeout: T(8000) });
+    await page.evaluate(() => [...document.querySelectorAll('#palList button[data-pi]')].find((b) => b.querySelector('.pl-kind').textContent === 'Gerätetyp').click());
+    await page.waitForFunction((m) => !document.querySelector('#setupTypes').hidden && document.querySelector('#setupTypes [data-pick].on')?.textContent.includes(m), { timeout: T(8000) }, x.fx.model);
+    // Layout → Bedienen mit diesem Layout
+    if (x.layout) {
+      await pal(x.layout.name);
+      await page.waitForFunction(() => [...document.querySelectorAll('#palList .pl-kind')].some((e) => e.textContent === 'Layout'), { timeout: T(5000) });
+      await page.evaluate(() => [...document.querySelectorAll('#palList button[data-pi]')].find((b) => b.querySelector('.pl-kind').textContent === 'Layout').click());
+      await page.waitForFunction((id) => !document.querySelector('#areaPlay').hidden && window.ldc.st.layoutId === id && document.querySelector('#layoutSel').value === id, { timeout: T(5000) }, x.layout.id);
+    }
+  } finally {
+    await page.evaluate(async (y) => {
+      const api = window.ldc.api;
+      if (document.querySelector('#dlgPalette').open) document.querySelector('#dlgPalette').close();
+      await api.call('palette.delete', { id: y.pal }).catch(() => {});
+      for (const [key, value] of Object.entries(y.keep)) await api.call('project.extra.set', { key, value: value ?? [] }).catch(() => {});
+    }, x);
+    await page.click('#areas button[data-area="play"]');
+  }
+});
+
+await step('Eigenes Auswahlfeld (uiselect.js): Layout-Auswahl mit Tastatur, Type-ahead, Esc, Danebenklicken; <select> bleibt Quelle (value, change)', async () => {
+  await page.click('#areas button[data-area="play"]');
+  const before = await page.evaluate(() => window.ldc.st.layoutId);
+  const btn = '#playBar .uisel-btn';
+  try {
+    await page.waitForSelector(btn, { visible: true, timeout: T(5000) });
+    const info = await page.evaluate((b) => { const e = document.querySelector(b), s = document.querySelector('#layoutSel');
+      return { role: e.getAttribute('role'), exp: e.getAttribute('aria-expanded'), nativeShown: getComputedStyle(s).display !== 'none', text: e.textContent.trim(), cur: s.selectedOptions[0].textContent.trim(), n: s.options.length }; }, btn);
+    assert.deepStrictEqual([info.role, info.exp, info.nativeShown, info.text.startsWith(info.cur)], ['combobox', 'false', false, true], JSON.stringify(info));
+    assert.ok(info.n >= 3, 'mindestens zwei Layouts und „Neues Layout“');
+    const pop = () => page.evaluate(() => { const p = [...document.querySelectorAll('.uisel-pop')].find((x) => !x.hidden); if (!p) return null;
+      return { opts: [...p.querySelectorAll('[role="option"]')].map((o) => o.textContent.trim()), act: p.querySelector('.uisel-opt.act')?.textContent.trim(), ac: p.querySelector('[role="option"]').dataset.ac,
+        exp: document.querySelector('#playBar .uisel-btn').getAttribute('aria-expanded'), focus: document.activeElement === document.querySelector('#playBar .uisel-btn') }; });
+    // Klick öffnet: alle Zeilen, gewählte aktiv, Bereichsfarbe
+    await page.click(btn);
+    let p = await pop();
+    assert.ok(p && p.opts.length === info.n && p.act === info.cur && p.exp === 'true' && p.ac === 'play', JSON.stringify(p));
+    await page.keyboard.press('End'); assert.strictEqual((await pop()).act, p.opts[p.opts.length - 1]);
+    await page.keyboard.press('Home'); assert.strictEqual((await pop()).act, p.opts[0]);
+    await page.keyboard.press('ArrowDown');
+    const want = (await pop()).act;
+    // Enter wählt: <select> hat den Wert, change wirkt (Layout gewechselt), Liste zu, Fokus auf dem Knopf
+    await page.keyboard.press('Enter');
+    await page.waitForFunction((w) => { const s = document.querySelector('#layoutSel'); return s.selectedOptions[0].textContent.trim() === w && window.ldc.st.layoutId === s.value; }, { timeout: T(3000) }, want);
+    p = await pop(); assert.strictEqual(p, null, 'Liste zu');
+    assert.ok(await page.evaluate(() => document.activeElement === document.querySelector('#playBar .uisel-btn') && document.querySelector('#playBar .uisel-btn').textContent.includes(document.querySelector('#layoutSel').selectedOptions[0].textContent.trim())));
+    // Esc schließt ohne Änderung
+    await page.keyboard.press('ArrowDown');
+    assert.ok(await pop(), 'Pfeil öffnet');
+    await page.keyboard.press('ArrowDown');
+    await page.keyboard.press('Escape');
+    assert.strictEqual(await pop(), null);
+    assert.strictEqual(await page.$eval('#layoutSel', (s) => s.selectedOptions[0].textContent.trim()), want, 'Esc ändert nichts');
+    // Type-ahead: erste Buchstaben springen zur passenden Zeile
+    await page.click(btn);
+    const target = p => p.opts.find((o) => /^[A-Za-z]/.test(o) && o !== want);
+    p = await pop();
+    const tgt = target(p);
+    await page.keyboard.type(tgt.slice(0, 3).toLowerCase());
+    assert.strictEqual((await pop()).act, tgt, 'Type-ahead');
+    // Danebenklicken schließt
+    await page.mouse.click(640, 120);
+    await page.waitForFunction(() => ![...document.querySelectorAll('.uisel-pop')].some((x) => !x.hidden), { timeout: T(2000) });
+    // value von außen: Knopf zieht mit
+    await page.evaluate(() => { const s = document.querySelector('#layoutSel'); s.value = s.options[0].value; });
+    assert.ok(await page.evaluate(() => document.querySelector('#playBar .uisel-btn').textContent.includes(document.querySelector('#layoutSel').options[0].textContent.trim())), 'Knopf folgt value');
+    // Einrichten-Navigation (Handy): Auswahl mit Streifen je Bereich
+    assert.deepStrictEqual(await page.evaluate(() => [...document.querySelectorAll('#setupNavSel option')].slice(0, 3).map((o) => o.dataset.ac)), ['sys', 'room', 'room']);
+  } finally {
+    await page.keyboard.press('Escape');
+    await page.select('#layoutSel', before).catch(() => {});
+  }
+});
+
+await step('Eigene Rückfragen (uidialog.js): Esc = Abbrechen, Gefahr rot mit Verb und Fokus auf Abbrechen, Danebentippen nur bei Hinweisen, Eingabe mit Vorgabe, kein Doppel-Auslösen, Stapeln über Dialogen', async () => {
+  await page.evaluate(() => { window.ldc.dialogs.bridge = false; window.ldcDlgRes = []; });
+  const open = (code) => page.evaluate((c) => { const d = window.ldc.dialogs; const p = new Function('d', 'return ' + c)(d); p.then((r) => window.ldcDlgRes.push(r)); }, code);
+  const res = async (n) => { await page.waitForFunction((k) => window.ldcDlgRes.length >= k, { timeout: T(3000) }, n); return page.evaluate(() => window.ldcDlgRes.slice()); };
+  const top = () => page.evaluate(() => { const l = window.ldc.dialogs.open; const d = l[l.length - 1]; if (!d) return null;
+    return { kind: d.dataset.kind, focus: document.activeElement?.dataset?.uidlg || document.activeElement?.className, ok: d.querySelector('[data-uidlg="ok"]').textContent.trim(),
+      okDanger: d.querySelector('[data-uidlg="ok"]').classList.contains('danger'), role: d.getAttribute('role'), modal: d.matches(':modal'), val: d.querySelector('input')?.value,
+      sel: d.querySelector('input') ? [d.querySelector('input').selectionStart, d.querySelector('input').selectionEnd] : null }; });
+  try {
+    // gefährliche Rückfrage: roter Knopf mit Verb, Fokus auf Abbrechen, Esc = Abbrechen
+    await open(`d.confirm('Szene „X“ löschen?', { danger: true, ok: 'Löschen' })`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    let x = await top();
+    assert.deepStrictEqual([x.kind, x.focus, x.ok, x.okDanger, x.role, x.modal], ['confirm', 'cancel', 'Löschen', true, 'alertdialog', true], JSON.stringify(x));
+    await page.keyboard.press('Escape');
+    assert.deepStrictEqual(await res(1), [false], 'Esc = Abbrechen');
+    // Danebentippen schließt eine Rückfrage nicht
+    await open(`d.confirm('Wirklich?', { danger: true, ok: 'Überschreiben' })`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    await page.mouse.click(8, 790);
+    await sleep(300);
+    assert.ok(await top(), 'Rückfrage bleibt offen');
+    // Enter auf dem Fokus (Abbrechen) bestätigt nicht
+    await page.keyboard.press('Enter');
+    assert.deepStrictEqual(await res(2), [false, false], 'Enter auf Abbrechen');
+    // Doppelklick auf Bestätigen: nur einmal ausgelöst, Knöpfe gesperrt
+    await open(`d.confirm('Weiter?')`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    assert.strictEqual((await top()).focus, 'ok', 'harmlose Rückfrage: Fokus auf OK');
+    await page.evaluate(() => { const b = document.querySelector('dialog.uidlg[open] [data-uidlg="ok"]'); b.click(); b.click(); document.querySelector('[data-uidlg="cancel"]')?.click(); });
+    assert.deepStrictEqual(await res(3), [false, false, true]);
+    await sleep(200);
+    assert.deepStrictEqual((await res(3)).length, 3, 'nur ein Ergebnis');
+    // Hinweis: Danebentippen schließt
+    await open(`d.alert('Gespeichert.')`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    await page.mouse.click(8, 790);
+    assert.strictEqual((await res(4)).length, 4, "Hinweis durch Danebentippen geschlossen");
+    // Eingabe: Vorgabe steht markiert, Enter bestätigt, Esc bricht ab
+    await open(`d.prompt('Name:', 'Szene 7')`);
+    await page.waitForSelector('dialog.uidlg[open] input', { timeout: T(3000) });
+    x = await top();
+    assert.deepStrictEqual([x.val, x.sel], ['Szene 7', [0, 7]], JSON.stringify(x));
+    await page.keyboard.type('Abend');
+    await page.keyboard.press('Enter');
+    assert.strictEqual((await res(5))[4], 'Abend');
+    await open(`d.prompt('Name:', 'Szene 8')`);
+    await page.waitForSelector('dialog.uidlg[open] input', { timeout: T(3000) });
+    await page.keyboard.press('Escape');
+    assert.strictEqual((await res(6))[5], null);
+    // Stapeln: aus einem offenen Dialog (Suche) heraus liegt die Rückfrage oben und bekommt Esc; danach ist die Suche noch offen
+    await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+    await page.waitForFunction(() => document.querySelector('#dlgPalette').open, { timeout: T(3000) });
+    await open(`d.confirm('Oben?', { danger: true, ok: 'Löschen' })`);
+    await page.waitForSelector('dialog.uidlg[open]', { timeout: T(3000) });
+    assert.ok(await page.evaluate(() => { const d = document.querySelector('dialog.uidlg[open]'); const r = d.getBoundingClientRect(); return d.contains(document.elementFromPoint(r.x + r.width / 2, r.y + r.height / 2)); }), 'Rückfrage liegt oben');
+    await page.keyboard.press('Escape');
+    assert.strictEqual((await res(7))[6], false);
+    assert.ok(await page.evaluate(() => document.querySelector('#dlgPalette').open), 'Suche noch offen');
+    await page.keyboard.press('Escape');
+    // Testzugang autoAnswer
+    await page.evaluate(() => { window.ldc.dialogs.autoAnswer = (i) => (i.type === 'prompt' ? 'auto ' + i.defaultValue : true); });
+    await open(`d.prompt('Name:', 'X')`);
+    assert.strictEqual((await res(8))[7], 'auto X');
+  } finally {
+    await page.evaluate(() => { window.ldc.dialogs.autoAnswer = null; window.ldc.dialogs.bridge = true; for (const d of window.ldc.dialogs.open) d.close(); });
+  }
+});
+
 // ---------------------------------------------------------------- Redesign R4: Lieder
 /** zwei Lampen mit Helligkeitskanal (Dimmer, sonst Rot) und ihre Adresse – für Szenen, deren Licht sich nicht überschneidet */
 const r4Env = () => page.evaluate(async () => {
@@ -6902,7 +7105,9 @@ await step('Schublade: „Im Raum auswählen“ im Szenen-Editor über dem Lied 
     if (shotName) await page.screenshot({ path: shotName });
     await clickNow('.drawer [data-drawerdone]');
     await page.waitForFunction(() => !document.querySelector('.drawer') && !document.querySelector('#setupSongs').hidden, { timeout: T(5000) });
-    assert.ok(await homeOk(), 'Raumbild und Leiste wieder an ihrem Platz, Auswahl aus');
+    if (!await homeOk()) await page.waitForFunction(() => true).then(() => sleep(1000));
+    assert.ok(await homeOk(), 'Raumbild und Leiste wieder an ihrem Platz, Auswahl aus: ' + await page.evaluate(() => JSON.stringify({ h: document.querySelector('#stageHome')?.parentElement?.className,
+      bar: document.querySelector('#lsBar')?.parentElement?.className, barHidden: document.querySelector('#lsBar')?.hidden, body: document.body.className, sel: window.ldc.stage.selectMode })));
     return p;
   };
   try {

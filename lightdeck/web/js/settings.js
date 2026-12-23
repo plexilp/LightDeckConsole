@@ -9,6 +9,7 @@
 import { t, tn, locale } from './i18n.js';
 import { notesShown, setNotesShown } from './notes.js';
 import { PING_PREF, TIMINGS } from './connstate.js';
+import { uiConfirm } from './uidialog.js';
 
 export const TABS = ['geraet', 'projekt', 'verbindung', 'zugang', 'system'];
 const HASH = /^#einstellungen(?:\/([a-z]+))?$/;
@@ -228,7 +229,7 @@ export function mountSettings(ctx) {
   }
   $('#stBackups').onclick = () => { ctx.runMenu('projects'); setTimeout(() => { const d = $('#pjAuto'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }, 300); };
   $('#stRestart').onclick = async () => {
-    if (!confirm(t('LightDeck jetzt neu starten?\nDas Licht geht kurz aus, alle Geräte verbinden sich danach von selbst wieder.'))) return;
+    if (!(await uiConfirm(t('LightDeck jetzt neu starten?\nDas Licht geht kurz aus, alle Geräte verbinden sich danach von selbst wieder.'), { danger: true, ok: t('Neu starten') }))) return;
     try { await api.call('system.restart'); banner(t('Startet neu … die Seite verbindet sich gleich wieder.')); dlg.close(); } catch (e) { banner(e.message, 'bad'); }
   };
 

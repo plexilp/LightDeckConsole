@@ -27,9 +27,12 @@ eigene RGB-Skripte. Jede geänderte Stelle ist mit „LightDeck Console“ marki
 Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDIDATEN.md` (PRs ans Original nur auf Ansage).
 
 ## 2. Anschlüsse für LightDeck (ohne geändertes Verhalten von QLC+)
+- **`webaccess/src/CMakeLists.txt`:** nimmt außerdem `ldcapi_smarthome.cpp` auf und legt den Gerätetyp
+  `lightdeck/geraete/LightDeck-Smart-Home-Lampe.qxf` als Text in den Server (`ldcsmarthomedef.h`, erzeugt beim Konfigurieren).
 - **`webaccess/src/webaccess-qml.cpp`, `webaccessbase.cpp`, `CMakeLists.txt`:** hängen die API v2 (`lightdeck/server`) und die
   Oberfläche unter `/app/` an den eingebauten Webserver; eigene Anmeldung mit Rollen/PINs (ohne `-wa`), Schutz gegen fremde
   Webseiten (nur gleiche Herkunft für WebSocket/POST), Upload von Audio/Video, KI-Assistent `/mcp` (`lightdeck/server/ldcmcp*.cpp`, Standard aus; rechnet Lieder/Szenen/Planer mit den Modulen `lightdeck/web/js/core/` über QJSEngine, zeichnet Bilder vom Raum mit QPainter; `CMakeLists.txt` nimmt dafür `ldcmcp_view.cpp` auf). Die alte Weboberfläche und API v1 bleiben unverändert.
+- **`qmlui/main.cpp`** (nur Windows): `OPENSSL_CONF`/`OPENSSL_MODULES` auf den Programmordner, bevor Qt OpenSSL lädt (Hue-Stream).
 - **`qmlui/app.{h,cpp}`:** Aktionen der API v2 laufen über die Manager der QLC+-Oberfläche (Funktion/Lampe/Gruppe anlegen, löschen,
   umbenennen, verschieben, Ordner, Projekt öffnen/neu/speichern) – so bleiben Rückgängig, Verweise und Funktionsbaum stimmig.
   Eigener Abschnitt `<LightDeck>` in der Projektdatei (Layouts, Raum, Lieder …), Projekt als XML für Export/Sicherung.
@@ -46,9 +49,15 @@ Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDID
 
 ## 3. Zusätzliche Dateien (neu, ändern nichts Vorhandenes)
 - `resources/rgbscripts/ldcrainbow.js`, `ldcwave.js`, `ldccomet.js`, `ldcsparkle.js`: eigene RGB-Muster Regenbogen, Farbwelle, Komet, Funkeln.
+- `plugins/smarthome/` (neu, eingebunden in `plugins/CMakeLists.txt`): Ausgangs-Plugin **„Smart Home“** für Philips Hue über die
+  Entertainment-API (CLIP v2 per HTTPS mit gemerktem Bridge-Zertifikat, Stream per DTLS 1.2 mit PSK über `QDtls`). Schnittstelle
+  `SmartHomeBackend` für weitere Systeme. Unit-Tests `plugins/smarthome/test` (in `platforms/linux/unittest.sh` aufgenommen).
+  Gesteuert vom LightDeck-Server (`lightdeck/server/ldcapi_smarthome.cpp`) über `QMetaObject::invokeMethod("ldcCommand")`;
+  Schlüssel nur in `~/.qlcplus/lightdeck-smarthome.json` (Rechte 600). Konzept: `lightdeck/docs/KONZEPT-SMARTHOME.md`.
+  Windows-Installer bringt dafür OpenSSL 3 (`libssl-3-x64.dll`, `libcrypto-3-x64.dll`) und den Qt-Ordner `tls/` mit.
 - `.github/workflows/lightdeck-*.yml`: CI (Pakete, Tests, Windows, Docker); `README.md`, `CLAUDE.md`, `.gitignore`, `.dockerignore`.
 
 ## 4. Was nicht geändert ist
-Lichtberechnung (MasterTimer, Szenen, Abläufe, Effekte, Ausgabe), Plugins außer DMX-USB, Gerätebibliothek, Projektformat (nur der
+Lichtberechnung (MasterTimer, Szenen, Abläufe, Effekte, Ausgabe), Plugins außer DMX-USB (das neue Plugin „Smart Home“ ändert keine vorhandenen), Gerätebibliothek, Projektformat (nur der
 eigene Abschnitt kommt dazu – das originale QLC+ ignoriert ihn), die QML-Desktop-Oberfläche (bis auf die Absturz-Korrektur oben).
 Neue QLC+-Versionen werden aus `qlcplus-original` nach `develop` gemergt.

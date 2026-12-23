@@ -5,6 +5,7 @@ import { activeFaders, lampSources } from './lampsources.js';
 import { t, tn } from './i18n.js';
 import { capIndex } from './caps.js';
 import { infoTip } from './pagekit.js';
+import { uiConfirm } from './uidialog.js';
 
 /** Funktionsarten von QLC+ in Alltagssprache */
 export const TYPE_NAMES = { Scene: t('Szene'), Chaser: t('Lauflicht (Chaser)'), Sequence: t('Sequenz'), EFX: t('Bewegungseffekt (EFX)'), Collection: t('Kollektion'),
@@ -143,7 +144,7 @@ export function mountLive(ctx) {
   });
   $('#tsReset').addEventListener('click', async () => {
     if (!canOperate()) { askLogin(); return; }
-    if (!confirm(t('Alles zurücksetzen?\n\n• alle Szenen, Abläufe und Effekte aus\n• alle Übersteuerungen und das Mischpult freigeben\n• alle Fader zurück (Helligkeits-Fader 0, Wiedergabe-Fader 100 %)\n• Master 100 %, Blackout aus'))) return;
+    if (!(await uiConfirm(t('Alles zurücksetzen?\n\n• alle Szenen, Abläufe und Effekte aus\n• alle Übersteuerungen und das Mischpult freigeben\n• alle Fader zurück (Helligkeits-Fader 0, Wiedergabe-Fader 100 %)\n• Master 100 %, Blackout aus'), { danger: true, ok: t('Zurücksetzen') }))) return;
     try {
       const ch = changedFaders(activeFaders(st)).filter((c) => c.kind === 'intensity');
       await Promise.all([api.call('function.stopAll'), api.call('engine.releaseAll')]);

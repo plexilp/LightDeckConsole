@@ -4,6 +4,7 @@
 // KI-Assistent (MCP): mcp.settings.get/set, mcp.key.create/revoke – der Schlüssel wird nur einmal angezeigt.
 // Änderungen durch die KI (Stufe M2): mcp.changes.get/undo, mcp.session.revert, mcp.marks.accept; Hinweis bei Ereignis mcp.change.
 import { t, tServer, locale } from './i18n.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 const ROLE = { operator: t('Bediener'), technician: t('Techniker'), admin: t('Admin') };
 
@@ -74,7 +75,7 @@ export function mountAccess(ctx) {
   };
   $('#acUsers').addEventListener('click', async (e) => {
     const u = e.target.dataset.rmuser; if (!u) return;
-    if (!confirm(t('Konto „{name}“ löschen? Angemeldete Geräte mit diesem Konto werden abgemeldet.', { name: u }))) return;
+    if (!(await uiConfirm(t('Konto „{name}“ löschen? Angemeldete Geräte mit diesem Konto werden abgemeldet.', { name: u }), { danger: true, ok: t('Löschen') }))) return;
     try { await api.call('auth.users.remove', { user: u }); } catch (err) { banner(err.message, 'bad'); }
     render();
   });
@@ -100,7 +101,7 @@ export function mountAccess(ctx) {
   const mcpCmd = (host) => `claude mcp add --transport http lightdeck ${mcpUrl(host)} --header "Authorization: Bearer ${mcpKey || t('DEIN-SCHLÜSSEL')}"`;
   async function copyText(text, btn) {
     const old = btn.textContent;
-    try { await navigator.clipboard.writeText(text); btn.textContent = t('✓ Kopiert'); } catch (_) { prompt(t('Zum Kopieren:'), text); }
+    try { await navigator.clipboard.writeText(text); btn.textContent = t('✓ Kopiert'); } catch (_) { (await uiPrompt(t('Zum Kopieren:'), text)); }
     setTimeout(() => { btn.textContent = old; }, 2000);
   }
   async function renderMcp() {
@@ -145,7 +146,7 @@ export function mountAccess(ctx) {
     renderMcp();
   });
   $('#acMcpKey').onclick = async () => {
-    if (!$('#acMcpRevoke').disabled && !confirm(t('Neuen Schlüssel erzeugen? Der bisherige gilt dann nicht mehr – verbundene KI-Programme müssen neu eingerichtet werden.'))) return;
+    if (!$('#acMcpRevoke').disabled && !(await uiConfirm(t('Neuen Schlüssel erzeugen? Der bisherige gilt dann nicht mehr – verbundene KI-Programme müssen neu eingerichtet werden.'), { danger: true, ok: t('Neu erzeugen') }))) return;
     try {
       const r = await api.call('mcp.key.create');
       mcpKey = r.key || '';
@@ -155,7 +156,7 @@ export function mountAccess(ctx) {
     renderMcp();
   };
   $('#acMcpRevoke').onclick = async () => {
-    if (!confirm(t('Schlüssel widerrufen? Verbundene KI-Programme haben dann keinen Zugriff mehr.'))) return;
+    if (!(await uiConfirm(t('Schlüssel widerrufen? Verbundene KI-Programme haben dann keinen Zugriff mehr.'), { danger: true, ok: t('Widerrufen') }))) return;
     try { await api.call('mcp.key.revoke'); mcpKey = ''; banner(t('Schlüssel widerrufen.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
     renderMcp();
   };
@@ -199,7 +200,7 @@ export function mountAccess(ctx) {
         banner(t('Zurückgenommen: {text}', { text: tServer(r.summary) }) + (r.note ? ' – ' + noteText(r.note) : '')); setTimeout(() => banner(''), 4000);
       }
       if (rv) {
-        if (!confirm(t('Alle Änderungen dieser KI-Sitzung zurücknehmen?\nDas Projekt wird aus der Sicherung von vor der ersten Änderung geladen – auch Änderungen, die Menschen seitdem gemacht haben, gehen dabei verloren.'))) return;
+        if (!(await uiConfirm(t('Alle Änderungen dieser KI-Sitzung zurücknehmen?\nDas Projekt wird aus der Sicherung von vor der ersten Änderung geladen – auch Änderungen, die Menschen seitdem gemacht haben, gehen dabei verloren.'), { danger: true, ok: t('Zurücknehmen') }))) return;
         await api.call('mcp.session.revert', { session: rv.dataset.mcprevert });
         banner(t('Sitzung zurückgenommen – das Projekt wird aus der Sicherung geladen …')); setTimeout(() => banner(''), 5000);
       }
@@ -240,7 +241,7 @@ export function mountAccess(ctx) {
   $('#acSessReload').onclick = () => renderSessions();
   $('#acSessions').addEventListener('click', async (e) => {
     const b = e.target.closest('[data-revoke]'); if (!b) return;
-    if (!confirm(t('Dieses Gerät abmelden? Es kann danach nur noch, was ohne Anmeldung erlaubt ist.'))) return;
+    if (!(await uiConfirm(t('Dieses Gerät abmelden? Es kann danach nur noch, was ohne Anmeldung erlaubt ist.'), { ok: t('Abmelden') }))) return;
     try { await api.call('auth.sessions.revoke', { session: b.dataset.revoke }); banner(t('Abgemeldet.')); setTimeout(() => banner(''), 2500); } catch (err) { banner(err.message, 'bad'); }
     renderSessions();
   });

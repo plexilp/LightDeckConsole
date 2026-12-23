@@ -2,6 +2,7 @@
 // Neue Datei für LightDeck Console (Apache-2.0). Genutzt unter Einrichten › Gruppen und im Editor für RGB-Muster.
 // API: group.layout (Spalten/Schlangenlinie oder Zellen von Hand), group.colors (aktuelle Farbe je Kopf aus der Ausgabe von QLC+).
 import { t, tn } from './i18n.js';
+import { uiConfirm } from './uidialog.js';
 
 /**
  * @param {{api, st, esc, banner}} ctx
@@ -159,7 +160,7 @@ export function mountGroupGrid(ctx, box, opts = {}) {
       const n = (group.grid || []).filter((c) => c[axis] === i).length;
       const ask = axis ? tn(n, 'In dieser Reihe hängt 1 Lampe – sie kommt in freie Felder. Trotzdem löschen?', 'In dieser Reihe hängen {n} Lampen – sie kommen in freie Felder. Trotzdem löschen?')
         : tn(n, 'In dieser Spalte hängt 1 Lampe – sie kommt in freie Felder. Trotzdem löschen?', 'In dieser Spalte hängen {n} Lampen – sie kommen in freie Felder. Trotzdem löschen?');
-      if (n && !confirm(ask)) return;
+      if (n && !(await uiConfirm(ask, { danger: true, ok: t('Löschen') }))) return;
       await send(reshape(axis, i, true));
     }
   });

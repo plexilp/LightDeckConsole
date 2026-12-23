@@ -4,6 +4,7 @@ import { listTools } from './listsort.js';
 import { t } from './i18n.js';
 import { fnOptions } from './fnselect.js';
 import { pageHead, moreMenu, mi, emptyCard } from './pagekit.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 // Befehle per Knopf einfügen, damit man die Schreibweise nicht kennen muss. Engine.systemCommand ist gesperrt.
 
 /** @param {{api, $, esc, banner}} ctx */
@@ -81,19 +82,19 @@ export function mountScripts(ctx) {
         const s2 = await api.call('script.create', { name: t('Beispiel-Skript'), text: lines.join('\n') + '\n' }); await load(s2.id); return;
       }
       if (el.matches('[data-new]')) {
-        const name = prompt(t('Name des neuen Skripts:'), t('Skript {n}', { n: fns.filter((f) => f.type === 'Script').length + 1 })); if (!name) return;
+        const name = (await uiPrompt(t('Name des neuen Skripts:'), t('Skript {n}', { n: fns.filter((f) => f.type === 'Script').length + 1 }))); if (!name) return;
         const s = await api.call('script.create', { name: name.trim(), text: '' }); await load(s.id); ta.focus(); return;
       }
       if (!cur) return;
       if (el.matches('[data-save]')) { await save(); return; }
       const name = fns.find((f) => f.id === cur.id)?.name || t('Skript');
       if (el.matches('[data-rename]')) {
-        const n = prompt(t('Neuer Name des Skripts:'), name); if (!n?.trim() || n.trim() === name) return;
+        const n = (await uiPrompt(t('Neuer Name des Skripts:'), name)); if (!n?.trim() || n.trim() === name) return;
         await api.call('function.rename', { id: cur.id, name: n.trim() }); await load(cur.id); return;
       }
       if (el.matches('[data-dup]')) { if (dirty && !(await save())) return; const c = await api.call('function.duplicate', { id: cur.id }); await load(c.id); return; }
       if (el.matches('[data-del]')) {
-        if (!confirm(t('Skript „{name}“ löschen? (Rückgängig über ☰)', { name }))) return;
+        if (!(await uiConfirm(t('Skript „{name}“ löschen? (Rückgängig über ☰)', { name }), { danger: true, ok: t('Löschen') }))) return;
         const id = cur.id; cur = null; dirty = false;
         await api.call('function.delete', { id }); await load(); return;
       }
@@ -113,7 +114,7 @@ export function mountScripts(ctx) {
   });
   ta.addEventListener('input', () => { dirty = true; state(); });
   box.querySelector('[data-sel]').addEventListener('change', async (e) => {
-    if (dirty && !confirm(t('Änderungen am Skript verwerfen?'))) { e.target.value = String(cur.id); return; }
+    if (dirty && !(await uiConfirm(t('Änderungen am Skript verwerfen?'), { danger: true, ok: t('Verwerfen') }))) { e.target.value = String(cur.id); return; }
     load(Number(e.target.value));
   });
   api.on('function.state', (d) => { if (cur && d.id === cur.id) { cur.running = d.running; state(); } });

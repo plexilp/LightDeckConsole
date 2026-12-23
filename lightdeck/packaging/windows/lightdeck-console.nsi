@@ -52,6 +52,7 @@ Section "LightDeck Console" SEC_MAIN
 	File *.dll
 	File *.qm
 	File Sample.qxw
+	File openssl.cnf   ; leere OpenSSL-Konfiguration (Hue-Stream)
 	File lightdeck-console-hintergrund.cmd
 	File lightdeck-console-fenster.cmd
 	File lightdeck-console-beenden.cmd
@@ -60,6 +61,7 @@ Section "LightDeck Console" SEC_MAIN
 	File /r imageformats
 	File /r multimedia
 	File /r platforms
+	File /r tls   ; Qt-TLS-Backends: OpenSSL (DTLS für Philips Hue), Schannel
 	File /r qml
 	File /r renderers
 	File /r sceneparsers
@@ -108,12 +110,14 @@ Section "Uninstall"
 	Delete $INSTDIR\*.dll
 	Delete $INSTDIR\*.qm
 	Delete $INSTDIR\Sample.qxw
+	Delete $INSTDIR\openssl.cnf
 	Delete $INSTDIR\lightdeck-console-*.cmd
 	RMDir /r $INSTDIR\geometryloaders
 	RMDir /r $INSTDIR\iconengines
 	RMDir /r $INSTDIR\imageformats
 	RMDir /r $INSTDIR\multimedia
 	RMDir /r $INSTDIR\platforms
+	RMDir /r $INSTDIR\tls
 	RMDir /r $INSTDIR\qml
 	RMDir /r $INSTDIR\renderers
 	RMDir /r $INSTDIR\sceneparsers

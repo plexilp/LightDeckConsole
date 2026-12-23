@@ -12,11 +12,13 @@ import { mountFunctions, EDITOR_OF } from './functions.js';
 import { mountDmxTest } from './dmxtest.js';
 import { mountInputs } from './inputs.js';
 import { mountEmergencySettings } from './emergency.js';
+import { mountSmartHome } from './smarthome.js';
 import { openSuggest } from './suggest.js';
 import { mountShows } from './shows.js';
 import { mountScripts } from './scripts.js';
 import { mountChasers } from './chasers.js';
 import { mountService } from './service.js';
+import { uiSelect } from './uiselect.js';
 import { mountSongs } from './songs.js';
 import { openDrawer, closeDrawer, drawerOpen } from './drawer.js';
 import { mountMedia } from './media.js';
@@ -28,6 +30,7 @@ import { mountChgroups } from './chgroups.js';
 import { setColorMix } from './colormix.js';
 import { jumpChip } from './jumpchip.js';
 import { infoTip, emptyCard, edHead, moreMenu, mi } from './pagekit.js';
+import { uiConfirm, uiPrompt } from './uidialog.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -71,6 +74,7 @@ export function mountSetup(ctx) {
   const dmx = mountDmxTest(ctx);
   const inputs = mountInputs(ctx);
   const emergency = mountEmergencySettings(ctx);   // Notfall-Looks (neben „Alles aus“)
+  const smart = mountSmartHome(ctx, ctx.smartChip);   // Smart Home (Philips Hue): smarthome.js
   const shows = mountShows(ctx);
   const scripts = mountScripts(ctx);
   const chasers = mountChasers(ctx, 'Chaser', $('#setupChaser'));
@@ -197,12 +201,12 @@ export function mountSetup(ctx) {
     }
     if (e.target.classList.contains('mode')) {
       params.mode = e.target.value;
-      if (!confirm(t('„{name}“ auf den Modus „{mode}“ umstellen? Werte für Kanäle, die es dann nicht mehr gibt, werden aus den Szenen entfernt. Das lässt sich nicht rückgängig machen.', { name: f.name, mode: params.mode }))) { load(); return; }
+      if (!(await uiConfirm(t('„{name}“ auf den Modus „{mode}“ umstellen? Werte für Kanäle, die es dann nicht mehr gibt, werden aus den Szenen entfernt. Das lässt sich nicht rückgängig machen.', { name: f.name, mode: params.mode }), { danger: true, ok: t('Umstellen') }))) { load(); return; }
     }
     try {
       await api.call('fixture.update', params);
     } catch (err) {
-      if (err.code === 'conflict' && confirm(t('{error}:\n{list}\nTrotzdem ändern?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }))) {
+      if (err.code === 'conflict' && (await uiConfirm(t('{error}:\n{list}\nTrotzdem ändern?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }), { ok: t('Trotzdem ändern') }))) {
         try { await api.call('fixture.update', { ...params, rev: undefined, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
       } else banner(err.message, 'bad');
     }
@@ -242,13 +246,13 @@ export function mountSetup(ctx) {
     const ru = e.target.closest('button[data-replundo]')?.dataset.replundo;
     if (ru !== undefined) {
       const f = fixtures.find((x) => x.id === Number(ru));
-      if (!confirm(t('„{name}“ wieder zum alten Gerätetyp machen? Die Szenenwerte von vor dem Ersetzen kommen zurück.', { name: f?.name }))) return;
+      if (!(await uiConfirm(t('„{name}“ wieder zum alten Gerätetyp machen? Die Szenenwerte von vor dem Ersetzen kommen zurück.', { name: f?.name }), { danger: true, ok: t('Rückgängig machen') }))) return;
       try { await api.call('fixture.replace.undo', { id: Number(ru) }); banner(t('„{name}“: Ersetzen rückgängig gemacht.', { name: f?.name })); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
       load(); return;
     }
     const id = e.target.closest('button[data-del]')?.dataset.del; if (id === undefined) return;
     const f = fixtures.find((x) => x.id === Number(id));
-    if (!confirm(t('Gerät „{name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).', { name: f?.name }))) return;
+    if (!(await uiConfirm(t('Gerät „{name}“ löschen? Seine Werte in Szenen werden mit entfernt (Rückgängig über ☰).', { name: f?.name }), { danger: true, ok: t('Löschen') }))) return;
     try { await api.call('fixture.remove', { id: Number(id) }); } catch (err) { banner(err.message, 'bad'); }
     load();
   });
@@ -497,7 +501,7 @@ export function mountSetup(ctx) {
       const r = await api.call('fixture.add', params);
       banner(tn(r.fixtures.length, '1 Gerät hinzugefügt.', '{n} Geräte hinzugefügt.')); setTimeout(() => banner(''), 3000);
     } catch (err) {
-      if (err.code === 'conflict' && confirm(t('{error}:\n{list}\nTrotzdem hinzufügen?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }))) {
+      if (err.code === 'conflict' && (await uiConfirm(t('{error}:\n{list}\nTrotzdem hinzufügen?', { error: err.message, list: (err.data?.conflicts || []).map((c) => t('„{name}“ ({address})', { name: c.name, address: c.address })).join(', ') }), { ok: t('Trotzdem hinzufügen') }))) {
         try { await api.call('fixture.add', { ...params, force: true }); } catch (e2) { banner(e2.message, 'bad'); }
       } else banner(t('Hinzufügen: {error}', { error: err.message }), 'bad');
     }
@@ -561,6 +565,8 @@ export function mountSetup(ctx) {
     if (name !== 'dmx') dmx.hide();
     if (name !== 'io') inputs.hide();
     if (name !== 'pal') pal.hide();
+    $('#setupSmart').hidden = name !== 'smart';
+    if (name !== 'smart') smart.hide();
     if (name === 'matrix') matrix.show();
     else if (name === 'pal') pal.show();
     else if (name === 'sched') sched.show();
@@ -577,6 +583,7 @@ export function mountSetup(ctx) {
     else if (name === 'present') service.showPresent();
     else if (name === 'efx') efx.show();
     else if (name === 'coll') coll.show();
+    else if (name === 'smart') smart.show();
     else if (name === 'scenes') scenes.show(); else if (name === 'groups') loadGroups(); else if (name === 'io') { loadIo(); inputs.show(); emergency.show(); }
     else if (name !== 'home') load();   /* Startseite zeichnet orient.js (Ereignis ldc:place) */
     window.dispatchEvent(new Event('ldc:place'));
@@ -606,8 +613,10 @@ export function mountSetup(ctx) {
   addEventListener('resize', fitNav);
   $('#setupNav').addEventListener('click', (e) => { const b = e.target.closest('button[data-sub]'); if (b) showSub(b.dataset.sub); });
   // Handy: dieselbe Navigation als Auswahlfeld (Gruppen als optgroup)
-  $('#setupNavSel').innerHTML = `<option value="home">${esc(document.querySelector('#setupNav button[data-sub="home"]').textContent)}</option>` + [...document.querySelectorAll('#setupNav .navgrp')].map((g) => `<optgroup label="${esc(g.querySelector('small').textContent)}">${
-    [...g.querySelectorAll('button[data-sub]')].map((b) => `<option value="${b.dataset.sub}">${esc(b.textContent)}</option>`).join('')}</optgroup>`).join('');
+  // (eigenes Auswahlfeld uiselect.js: Streifen in der Bereichsfarbe, Handy als Blatt von unten)
+  $('#setupNavSel').innerHTML = `<option value="home" data-ac="sys">${esc(document.querySelector('#setupNav button[data-sub="home"]').textContent)}</option>` + [...document.querySelectorAll('#setupNav .navgrp')].map((g) => `<optgroup label="${esc(g.querySelector('small').textContent)}">${
+    [...g.querySelectorAll('button[data-sub]')].map((b) => `<option value="${b.dataset.sub}" data-ac="${esc(b.dataset.ac || 'sys')}">${esc(b.textContent)}</option>`).join('')}</optgroup>`).join('');
+  uiSelect($('#setupNavSel'), { title: t('Einrichten') });
   $('#setupNavSel').addEventListener('change', (e) => showSub(e.target.value));
 
   // ---------------------------------------------------------------- Gruppen
@@ -668,7 +677,7 @@ export function mountSetup(ctx) {
   $('#grNew').onclick = async () => {
     if (!fixtures.length) fixtures = await api.call('fixture.list').catch(() => []); // Liste evtl. noch nicht geladen
     if (!fixtures.length) { banner(t('Erst Geräte anlegen.'), 'bad'); return; }
-    const name = prompt(t('Name der neuen Gruppe:'), t('Neue Gruppe')); if (!name) return;
+    const name = (await uiPrompt(t('Name der neuen Gruppe:'), t('Neue Gruppe'))); if (!name) return;
     try { group = await api.call('group.create', { name, fixtures: [fixtures[0].id] }); await loadGroups(); banner(t('Gruppe angelegt – jetzt die Lampen auswählen.')); setTimeout(() => banner(''), 3000); } catch (e) { banner(e.message, 'bad'); }
   };
   $('#grSuggest').insertAdjacentHTML('afterend', infoTip(t('Gruppen fassen Lampen zusammen, z. B. „Altar“ oder „Wände“. Mit einer Gruppe färbst du in Szenen viele Lampen auf einmal, legst Fader an oder lässt RGB-Muster laufen.'), 'Gruppen'));
@@ -690,7 +699,7 @@ export function mountSetup(ctx) {
   });
   $('#grEdit').addEventListener('click', async (e) => {
     if (!e.target.closest?.('#grDel') || !group) return;
-    if (!confirm(t('Gruppe „{name}“ löschen? Die Lampen bleiben erhalten.', { name: group.name }))) return;
+    if (!(await uiConfirm(t('Gruppe „{name}“ löschen? Die Lampen bleiben erhalten.', { name: group.name }), { danger: true, ok: t('Löschen') }))) return;
     try { await api.call('group.delete', { id: group.id }); group = null; } catch (err) { banner(err.message, 'bad'); }
     loadGroups();
   });
@@ -742,7 +751,7 @@ export function mountSetup(ctx) {
   $('#ioRows').addEventListener('click', async (e) => {
     if (e.target.classList.contains('unirm')) {
       const u = Number(e.target.closest('tr[data-u]').dataset.u);
-      if (!confirm(t('Universe {u} entfernen?', { u }))) return;
+      if (!(await uiConfirm(t('Universe {u} entfernen?', { u }), { danger: true, ok: t('Entfernen') }))) return;
       try { await api.call('io.universe.remove', { universe: u }); } catch (err) { banner(err.message, 'bad'); }
       loadIo(); return;
     }
@@ -847,6 +856,14 @@ export function mountSetup(ctx) {
   api.on('fixture.list', () => { if (!$('#areaSetup').hidden) load(); });
   api.on('fixture.changed', () => { if (!$('#areaSetup').hidden && sub === 'patch') load(); });
 
+  /** Zeile suchen (wird evtl. noch gezeichnet), ins Bild holen und kurz hervorheben */
+  async function flashRow(find) {
+    for (let i = 0; i < 40; i++) {
+      const el = find();
+      if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('jflash'); setTimeout(() => el.classList.remove('jflash'), 2000); return; }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
   return {
     show() { showSub(sub); },
     get sub() { return sub; },
@@ -865,6 +882,15 @@ export function mountSetup(ctx) {
     openSong(id, part) { songs.openAt(id, part); showSub('songs'); },
     /** Gruppe öffnen */
     openGroup(id) { wantGroup = id; group = groups.find((x) => x.id === id) || group; showSub('groups'); },
+    /** Gerätetyp im Editor öffnen (Suche, orient.js) */
+    openType(manufacturer, model) { showSub('types'); return types.select(manufacturer, model); },
+    /** Palette öffnen */
+    openPalette(id) { showSub('pal'); return pal.select(id); },
+    /** gespeicherten Plan im Planer öffnen */
+    openPlan(id) { showSub('planner'); return service.openPlan(id); },
+    /** Kanalgruppe (unter Gruppen) bzw. Zeitplan zeigen – Zeile kurz hervorgehoben */
+    async openChgroup(id) { showSub('groups'); await flashRow(() => document.querySelector(`#chGroups li[data-cg="${CSS.escape(String(id))}"]`)); },
+    async openSchedule(i) { showSub('sched'); await flashRow(() => document.querySelector(`#setupSched tr[data-i="${Number(i)}"]`)); },
     /** Gerät in der Geräte-Tabelle zeigen (kurz hervorgehoben) */
     async openFixture(id) {
       showSub('patch');

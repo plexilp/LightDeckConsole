@@ -128,6 +128,10 @@ roter Bildschirmrand bei Blackout (durchgezogen) bzw. Vorrang (gestrichelt, nur 
 Vorher/Nachher im Szenen-Editor (blind, Raumbild) und in der Basis im Lied (Vorschau, Übersteuerung „songab“), gelber Punkt an Szenen
 mit Entwürfen und am Schritt-Editor, kurz aufleuchtende geänderte Lampen im Raumbild, Probleme rot gestrichelt (kein Ausgang aus
 health.state, Kanäle doppelt/über 512, gelöschte Funktion). Kein neuer Server-Zustand. Bilder in `lightdeck/docs/redesign/zustaende/README.md`.
+**Bedienelemente** umgesetzt (2026-12-23): Suche findet eigene Inhalte (Pläne, Gerätetypen, Layouts, Kanalgruppen, Paletten,
+Zeitpläne; Art als Schild in der Bereichsfarbe, keine einzelnen Lampen; `js/orient.js`), eigenes Auswahlfeld für Navigation
+(`js/uiselect.js`: Einrichten, Layout, Ablauf), eigene Rückfragen statt alert/confirm/prompt (`js/uidialog.js`, alle 118 Stellen);
+Bilder in `lightdeck/docs/redesign/bedienelemente/README.md`.
 R1 Farb-System + Knopf-Stufen + Kopfzeile aufräumen + Status-Punkt (sichtbarste Wirkung, wenig Risiko)
 R2 Einstellungs-Dialog + Autosave „bei jeder Änderung“
 R3 Orientierung: Einrichten-Startseite, Brotkrumen, Absprünge + Rückweg

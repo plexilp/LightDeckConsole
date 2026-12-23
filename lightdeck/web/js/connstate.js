@@ -149,7 +149,7 @@ export function mountConnState({ api, $, banner, isBusy = () => false }) {
     api.connectNow(); update();
   });
   $('#offRetry')?.addEventListener('click', () => { api.connectNow(); update(); });
-  $('#offReload')?.addEventListener('click', () => location.reload());
+  $('#offReload')?.addEventListener('click', () => { window.ldcReloading = true; location.reload(); });
   $('#offHide')?.addEventListener('click', () => { overlayDismissed = true; update(); });
 
   // ---- Fehlerfänger: nichts darf die Oberfläche stehen lassen

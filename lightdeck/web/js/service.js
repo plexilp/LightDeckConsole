@@ -9,6 +9,7 @@ import { fnOptions, byName } from './fnselect.js';
 import { MOOD_TYPES, normT, suggestMood, parseList, cleanTitle, planHistory, rowTarget, rowSong as coreRowSong,
   needsSong as coreNeedsSong, newSongsFor, suggestFor, planRecord, planSteps } from './core/plancore.js';
 import { splitNote } from './core/notecore.js';   // gemeinsamer Kern (auch im Server, MCP plan_service)
+import { uiConfirm } from './uidialog.js';
 
 async function extra(api, key, fallback) { try { const r = await api.call('project.extra.get', { key }); return r.value ?? fallback; } catch { return fallback; } }
 
@@ -274,7 +275,7 @@ Predigt</pre></details>
       if (b.matches('[data-popen]') && sel) { if (sel.chaser && fns.some((f) => f.id === sel.chaser)) await openChaser(sel.chaser); else openFrom(sel, false); }
       if (b.matches('[data-loadcue]') && pq('fromcue').value) await openChaser(Number(pq('fromcue').value));
       if (b.matches('[data-pcopy]') && sel) openFrom(sel, true);
-      if (b.matches('[data-pdel]') && sel && confirm(t('Plan „{name}“ vergessen? Der Ablauf selbst bleibt erhalten.', { name: sel.name }))) {
+      if (b.matches('[data-pdel]') && sel && (await uiConfirm(t('Plan „{name}“ vergessen? Der Ablauf selbst bleibt erhalten.', { name: sel.name }), { danger: true, ok: t('Vergessen') }))) {
         plans = plans.filter((p) => p !== sel); if (openPlan === sel.id) openPlan = null;
         await api.call('project.extra.set', { key: 'servicePlans', value: plans }); renderPlans(); renderSongs();
       }
@@ -443,6 +444,15 @@ Predigt</pre></details>
 
   return {
     showPlanner() { loadPlanner().catch((e) => banner(e.message, 'bad')); },
+    /** gespeicherten Plan direkt öffnen (Suche, orient.js) – wie „Öffnen“ */
+    async openPlan(id) {
+      try {
+        await loadPlanner();
+        const p = plans.find((x) => x.id === id); if (!p) return;
+        pq('plans').value = id;
+        if (p.chaser && fns.some((f) => f.id === p.chaser)) await openChaser(p.chaser); else openFrom(p, false);
+      } catch (e) { banner(e.message, 'bad'); }
+    },
     showPresent() { loadPresent().catch((e) => banner(e.message, 'bad')); },
   };
 }

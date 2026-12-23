@@ -28,6 +28,7 @@ import { t, tn } from './i18n.js';
 import { ROLE_LABELS } from '../sim/fixtures.js';
 import { capSelect, capValue, syncCapSelect } from './caps.js';
 import { drawerSlots } from './drawer.js';
+import { uiPrompt } from './uidialog.js';
 
 const phone = () => matchMedia('(max-width: 640px)').matches;
 /** Kanalarten im Feld „Kanäle …“ (Reihenfolge); feine Pan/Tilt-Kanäle und unbekannte Kanäle bleiben weg */
@@ -143,7 +144,7 @@ export function mountLampSelect(ctx) {
   $b('#lsGroup').addEventListener('click', async () => {
     const fx = lamps().filter((f) => ids.has(f.id) && Number.isInteger(f.qlcId)).map((f) => f.qlcId);
     if (!fx.length) return;
-    const name = prompt(t('Name der neuen Gruppe (z. B. „Altar vorne“):'), '')?.trim().slice(0, 60);
+    const name = (await uiPrompt(t('Name der neuen Gruppe (z. B. „Altar vorne“):'), ''))?.trim().slice(0, 60);
     if (!name) return;
     try {
       await ctx.api.call('group.create', { name, fixtures: fx });
@@ -195,7 +196,7 @@ export function mountLampSelect(ctx) {
     let g = exactGroup(), name = $f('fsname').value.trim().slice(0, 40);
     try {
       if (!g && $f('fsgrp').checked) {
-        const gname = name || prompt(t('Name der neuen Gruppe (z. B. „Altar vorne“):'), '')?.trim().slice(0, 60);
+        const gname = name || (await uiPrompt(t('Name der neuen Gruppe (z. B. „Altar vorne“):'), ''))?.trim().slice(0, 60);
         if (!gname) return;
         await ctx.api.call('group.create', { name: gname, fixtures: sel.map((f) => f.qlcId).filter(Number.isInteger) });
         for (let i = 0; i < 25 && !(g = (st.show?.groups || []).find((x) => x.name === gname)); i++) await new Promise((r) => setTimeout(r, 200));
