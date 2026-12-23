@@ -443,6 +443,15 @@ Predigt</pre></details>
 
   return {
     showPlanner() { loadPlanner().catch((e) => banner(e.message, 'bad')); },
+    /** gespeicherten Plan direkt öffnen (Suche, orient.js) – wie „Öffnen“ */
+    async openPlan(id) {
+      try {
+        await loadPlanner();
+        const p = plans.find((x) => x.id === id); if (!p) return;
+        pq('plans').value = id;
+        if (p.chaser && fns.some((f) => f.id === p.chaser)) await openChaser(p.chaser); else openFrom(p, false);
+      } catch (e) { banner(e.message, 'bad'); }
+    },
     showPresent() { loadPresent().catch((e) => banner(e.message, 'bad')); },
   };
 }

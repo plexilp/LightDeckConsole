@@ -318,7 +318,7 @@ button.jchip[hidden] { display: none; }
 .stepfn { display: flex; align-items: center; gap: 6px; min-width: 0; }
 .stepfn select { flex: 1 1 auto; min-width: 0; }
 .usedby { margin: 6px 0 10px; }
-#fxRows tr.jflash td { animation: jflash 2s ease-out; }
+#fxRows tr.jflash td, tr.jflash td, li.jflash { animation: jflash 2s ease-out; }
 @keyframes jflash { 0%, 40% { background: color-mix(in srgb, var(--c-room) 25%, transparent); } 100% { background: transparent; } }
 /* Einrichten-Startseite */
 @media (min-width: 1100px) { #setupNav > .navhome { text-align: left; border-radius: 10px; align-self: stretch; } }
@@ -348,12 +348,18 @@ dialog.cmdpal #palQ { width: 100%; box-sizing: border-box; min-height: 46px; fon
 .pallist button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 40px; text-align: left; padding: 4px 10px; border-radius: 10px;
   background: transparent; border: 1px solid transparent; color: var(--text); box-shadow: inset 3px 0 0 var(--ac); }
 .pallist button:hover, .pallist button.sel { background: color-mix(in srgb, var(--ac) 14%, #0b0d12); border-color: color-mix(in srgb, var(--ac) 45%, #0b0d12); }
-.pallist .pl-kind { flex: none; width: 92px; font-size: 12px; color: var(--ac); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pallist .pl-label { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.pallist .pl-arr { color: var(--muted); }
+/* Treffer: Name oben, darunter die Art als kleines Schild in der Bereichsfarbe (im DOM zuerst – Vorlesen „Lied: …“) */
+.pallist button { display: grid; grid-template-columns: minmax(0, 1fr) auto; grid-template-areas: "label arr" "meta arr"; column-gap: 10px; row-gap: 2px; padding: 6px 10px; }
+.pallist .pl-label { grid-area: label; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pallist .pl-kind { grid-area: meta; justify-self: start; display: inline-flex; align-items: center; gap: 6px; font-size: 11.5px; line-height: 1.5; padding: 0 7px; border-radius: 999px;
+  color: var(--ac); background: color-mix(in srgb, var(--ac) 14%, #0b0d12); border: 1px solid color-mix(in srgb, var(--ac) 40%, #0b0d12); max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pallist .pl-sub { grid-area: meta; justify-self: start; font-size: 12px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+.pallist button:has(.pl-sub) { grid-template-areas: "label label arr" "meta sub arr"; grid-template-columns: auto minmax(0, 1fr) auto; }
+.pallist button:has(.pl-sub) .pl-sub { grid-area: sub; align-self: center; }
+.pallist .pl-arr { grid-area: arr; align-self: center; color: var(--muted); }
 .palnone { padding: 8px; }
 .palhint { margin: 0; }
-@media (max-width: 640px) { dialog.cmdpal { margin-top: 4vh; } .pallist .pl-kind { width: 72px; } .palhint { display: none; } }
+@media (max-width: 640px) { dialog.cmdpal { margin-top: 4vh; } .pallist button { min-height: 48px; } .palhint { display: none; } }
 #toolsMenu kbd { margin-left: auto; }
 
 /* ------------------------------------------------------------------ R4 Lieder (songs.js, songbase.js, drawer.js, morefold.js)

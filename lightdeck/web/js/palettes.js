@@ -192,5 +192,12 @@ export function mountPalettes(ctx) {
   return {
     show() { loadList().catch((e) => banner(e.message, 'bad')); },
     hide() { if (preview) release(); },
+    /** Palette direkt öffnen (Suche, orient.js) */
+    async select(id) {
+      try { await loadList(); } catch (e) { banner(e.message, 'bad'); return; }
+      current = list.find((p) => p.id === id) || current;
+      renderList(); render();
+      ui.list.querySelector('button.on')?.scrollIntoView({ block: 'nearest' });
+    },
   };
 }

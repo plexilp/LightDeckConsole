@@ -6654,6 +6654,78 @@ await step('Redesign R3: Suche/Befehlspalette – Strg+K und 🧰 › 🔍: Lied
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Suche findet eigene Inhalte: Palette, Plan, Gerätetyp, Layout, Zeitplan – Art als Schild, Rangfolge, Öffnen; keine einzelnen Lampen', async () => {
+  const x = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const keep = {};
+    for (const key of ['servicePlans', 'schedules']) keep[key] = (await api.call('project.extra.get', { key }).catch(() => ({}))).value ?? null;
+    const pal = await api.call('palette.create', { type: 'Color', name: 'Zq Suchpalette', values: ['#336699'] });
+    await api.call('project.extra.set', { key: 'servicePlans', value: [...(Array.isArray(keep.servicePlans) ? keep.servicePlans : []), { id: 'plzq', name: 'Zq Suchplan', date: new Date().toISOString(), rows: [{ title: 'Zq Lied', type: 'song', mood: null }] }] });
+    await api.call('project.extra.set', { key: 'schedules', value: [...(Array.isArray(keep.schedules) ? keep.schedules : []), { name: 'Zq Suchzeit', days: [1], time: '08:00', action: 'blackout', enabled: false }] });
+    const fx = (await api.call('fixture.list'))[0];
+    return { keep, pal: pal.id, fx: { manufacturer: fx.manufacturer, model: fx.model, name: fx.name }, layout: window.ldc.st.layouts[0] };
+  });
+  try {
+    const pal = async (q) => {
+      if (!await page.evaluate(() => document.querySelector('#dlgPalette').open)) {
+        await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+        await page.waitForFunction(() => document.querySelector('#dlgPalette').open, { timeout: T(3000) });
+      }
+      await setVal('#palQ', q);
+    };
+    const hits = () => page.$$eval('#palList button[data-pi]', (l) => l.map((b) => [b.querySelector('.pl-kind').textContent, b.querySelector('.pl-label').textContent]));
+    // Rangfolge: „beginnt so“ vor „Wortanfang“ vor „enthält“; Groß-/Kleinschreibung und Akzente egal
+    await pal('ZQ SÜCH');
+    await page.waitForFunction(() => ['Palette', 'Plan', 'Zeitplan'].every((k) => [...document.querySelectorAll('#palList .pl-kind')].some((e) => e.textContent === k)), { timeout: T(8000) });
+    const h = await hits();
+    assert.deepStrictEqual(h.slice(0, 3).map((r) => r[1]).sort(), ['Zq Suchpalette', 'Zq Suchplan', 'Zq Suchzeit'], 'Treffer: ' + JSON.stringify(h));
+    // Schild in der Bereichsfarbe (Palette = Szenen/Orange)
+    assert.deepStrictEqual(await page.evaluate(() => { const b = [...document.querySelectorAll('#palList button[data-pi]')].find((x) => x.textContent.includes('Zq Suchpalette'));
+      return [b.dataset.ac, getComputedStyle(b.querySelector('.pl-kind')).color]; }), ['scene', 'rgb(255, 176, 0)']);
+    assert.deepStrictEqual(await page.evaluate(() => {
+      const r = [];
+      const m = window.ldc.orient.search;
+      for (const [q, label] of [['suchpal', 'Zq Suchpalette'], ['palette', 'Zq Suchpalette'], ['tte', 'Zq Suchpalette']]) r.push(m(q).findIndex((x) => x.label === label) >= 0);
+      return r;
+    }), [true, true, true]);
+    // keine einzelnen Lampen
+    assert.ok(!(await page.evaluate((n) => window.ldc.orient.search(n).some((x) => x.k === 'fixture'), x.fx.name)), 'keine Lampen in der Suche');
+    // Palette öffnen
+    await page.evaluate(() => [...document.querySelectorAll('#palList button[data-pi]')].find((b) => b.textContent.includes('Zq Suchpalette')).click());
+    await page.waitForFunction(() => !document.querySelector('#setupPal').hidden && document.querySelector('#setupPal [data-name]')?.value === 'Zq Suchpalette', { timeout: T(8000) });
+    // Plan öffnen
+    await pal('Zq Suchplan');
+    await page.waitForFunction(() => [...document.querySelectorAll('#palList .pl-label')].some((e) => e.textContent === 'Zq Suchplan'), { timeout: T(5000) });
+    await page.evaluate(() => [...document.querySelectorAll('#palList button[data-pi]')].find((b) => b.textContent.includes('Zq Suchplan')).click());
+    await page.waitForFunction(() => !document.querySelector('#setupPlanner').hidden && document.querySelector('#setupPlanner [data-name]')?.value === 'Zq Suchplan', { timeout: T(8000) });
+    // Zeitplan: Zeile gezeigt
+    await pal('Zq Suchzeit');
+    await page.waitForFunction(() => [...document.querySelectorAll('#palList .pl-label')].some((e) => e.textContent === 'Zq Suchzeit'), { timeout: T(5000) });
+    await page.keyboard.press('Enter');
+    await page.waitForFunction(() => !document.querySelector('#setupSched').hidden && [...document.querySelectorAll('#setupSched tr[data-i] [data-k="name"]')].some((e) => e.value === 'Zq Suchzeit'), { timeout: T(8000) });
+    // Gerätetyp (benutzter) mit Hersteller darunter
+    await pal(x.fx.model);
+    await page.waitForFunction(() => [...document.querySelectorAll('#palList .pl-kind')].some((e) => e.textContent === 'Gerätetyp'), { timeout: T(8000) });
+    await page.evaluate(() => [...document.querySelectorAll('#palList button[data-pi]')].find((b) => b.querySelector('.pl-kind').textContent === 'Gerätetyp').click());
+    await page.waitForFunction((m) => !document.querySelector('#setupTypes').hidden && document.querySelector('#setupTypes [data-pick].on')?.textContent.includes(m), { timeout: T(8000) }, x.fx.model);
+    // Layout → Bedienen mit diesem Layout
+    if (x.layout) {
+      await pal(x.layout.name);
+      await page.waitForFunction(() => [...document.querySelectorAll('#palList .pl-kind')].some((e) => e.textContent === 'Layout'), { timeout: T(5000) });
+      await page.evaluate(() => [...document.querySelectorAll('#palList button[data-pi]')].find((b) => b.querySelector('.pl-kind').textContent === 'Layout').click());
+      await page.waitForFunction((id) => !document.querySelector('#areaPlay').hidden && window.ldc.st.layoutId === id && document.querySelector('#layoutSel').value === id, { timeout: T(5000) }, x.layout.id);
+    }
+  } finally {
+    await page.evaluate(async (y) => {
+      const api = window.ldc.api;
+      if (document.querySelector('#dlgPalette').open) document.querySelector('#dlgPalette').close();
+      await api.call('palette.delete', { id: y.pal }).catch(() => {});
+      for (const [key, value] of Object.entries(y.keep)) await api.call('project.extra.set', { key, value: value ?? [] }).catch(() => {});
+    }, x);
+    await page.click('#areas button[data-area="play"]');
+  }
+});
+
 // ---------------------------------------------------------------- Redesign R4: Lieder
 /** zwei Lampen mit Helligkeitskanal (Dimmer, sonst Rot) und ihre Adresse – für Szenen, deren Licht sich nicht überschneidet */
 const r4Env = () => page.evaluate(async () => {

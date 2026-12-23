@@ -852,6 +852,14 @@ export function mountSetup(ctx) {
   api.on('fixture.list', () => { if (!$('#areaSetup').hidden) load(); });
   api.on('fixture.changed', () => { if (!$('#areaSetup').hidden && sub === 'patch') load(); });
 
+  /** Zeile suchen (wird evtl. noch gezeichnet), ins Bild holen und kurz hervorheben */
+  async function flashRow(find) {
+    for (let i = 0; i < 40; i++) {
+      const el = find();
+      if (el) { el.scrollIntoView({ block: 'center' }); el.classList.add('jflash'); setTimeout(() => el.classList.remove('jflash'), 2000); return; }
+      await new Promise((r) => setTimeout(r, 100));
+    }
+  }
   return {
     show() { showSub(sub); },
     get sub() { return sub; },
@@ -870,6 +878,15 @@ export function mountSetup(ctx) {
     openSong(id, part) { songs.openAt(id, part); showSub('songs'); },
     /** Gruppe öffnen */
     openGroup(id) { wantGroup = id; group = groups.find((x) => x.id === id) || group; showSub('groups'); },
+    /** Gerätetyp im Editor öffnen (Suche, orient.js) */
+    openType(manufacturer, model) { showSub('types'); return types.select(manufacturer, model); },
+    /** Palette öffnen */
+    openPalette(id) { showSub('pal'); return pal.select(id); },
+    /** gespeicherten Plan im Planer öffnen */
+    openPlan(id) { showSub('planner'); return service.openPlan(id); },
+    /** Kanalgruppe (unter Gruppen) bzw. Zeitplan zeigen – Zeile kurz hervorgehoben */
+    async openChgroup(id) { showSub('groups'); await flashRow(() => document.querySelector(`#chGroups li[data-cg="${CSS.escape(String(id))}"]`)); },
+    async openSchedule(i) { showSub('sched'); await flashRow(() => document.querySelector(`#setupSched tr[data-i="${Number(i)}"]`)); },
     /** Gerät in der Geräte-Tabelle zeigen (kurz hervorgehoben) */
     async openFixture(id) {
       showSub('patch');
