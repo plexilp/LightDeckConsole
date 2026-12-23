@@ -407,6 +407,7 @@ b.bad { color: var(--bad, #e05050); }
 .demos button:hover { border-color: var(--accent); }
 .demos small { color: var(--muted); }
 /* LightDeck Console: Beispiele und Umgebungen nach Art gruppiert (Bühnen / Säle / Kirchen / Außen) */
+.demos > * { flex-shrink: 0; }   /* in begrenzter Höhe scrollen statt Knöpfe zusammendrücken */
 .demos .demohead { margin: 8px 0 0; font-size: 13px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
 .demos .demohead:first-child { margin-top: 0; }
 .demos button.on { border-color: var(--accent); background: var(--accent-bg); }
@@ -431,6 +432,8 @@ dialog.envdlg { width: min(1040px, 96vw); }
 .envlamps { border-top: 1px solid var(--line); padding-top: 8px; display: flex; flex-direction: column; gap: 4px; }
 .envlamps label.check { min-height: 40px; }
 .envout { color: #ffb86b; margin: 0; }
+/* Knöpfe unten bleiben beim Scrollen sichtbar (Handy: Liste, Vorschau und Regler untereinander) */
+.envdlg .row.end { position: sticky; bottom: -16px; z-index: 2; background: var(--panel); margin: 8px 0 -16px; padding: 10px 0 16px; border-top: 1px solid var(--line); }
 @media (max-width: 760px) {
   .envgrid { grid-template-columns: 1fr; }
   .envlist { max-height: 38dvh; }

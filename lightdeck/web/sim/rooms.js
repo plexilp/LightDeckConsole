@@ -128,7 +128,7 @@ function theater(p) {
   o.push(truss('Oberlicht 1', 0, sh + ph + 1.2, sd * 0.66, pw + 1));
   o.push(truss('Oberlicht 2', 0, sh + ph + 1.2, sd * 0.33, pw + 1));
   return shell('theater', p, { width: Wd, depth: Dp, height: Ht, wallColor: '#5a2a2c', floorColor: '#3a2a24', ceilingColor: '#2a2024', objects: o,
-    camera: cam(Dp * 0.72, 3, sd * 0.6, 0.08) });
+    camera: cam(Math.max(8, Dp - bd - 1.5 - sd * 0.6), 3, sd * 0.6, 0.1) });   // vor dem Rang (die Brüstung verdeckt sonst die Bühne)
 }
 
 function band(p) {

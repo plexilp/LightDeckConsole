@@ -6,7 +6,7 @@
 // Im Modus „replace“ zeigt die Vorschau die Lampen des Projekts an ihrer künftigen Stelle und nennt Lampen außerhalb des neuen Raums.
 import { t, locale } from './i18n.js';
 import { ROOMS, ROOM_CATS, buildRoom, roomParams, roomsByCat, scaleFixtures, lampsOutside } from '../sim/rooms.js';
-import { normalizeVenue } from '../sim/venue.js';
+import { normalizeVenue, siteBounds } from '../sim/venue.js';
 import { StageView } from '../sim/stage.js';
 
 const $ = (s) => document.querySelector(s);
@@ -28,7 +28,10 @@ function previewLamps() {
 function rebuild(resetCam) {
   const old = state.venue;
   state.venue = state.key === 'empty' ? normalizeVenue(null) : normalizeVenue(buildRoom(state.key, state.params));
+  // Vorschau: schräg von oben hinten – Wände und Decke zur Kamera hin fallen weg (Schnittbild), der ganze Raum ist zu sehen
   if (!resetCam && old) state.venue.camera = old.camera;
+  else { const v = state.venue, b = siteBounds(v), span = Math.max(b.x1 - b.x0, b.z1 - b.z0, v.height * 1.2);
+    state.venue.camera = { yaw: 0.5, pitch: 0.7, dist: span * 1.5, tx: (b.x0 + b.x1) / 2, ty: 0, tz: (b.z0 + b.z1) / 2 }; }
   app.show = { fixtures: previewLamps(), venue: state.venue };
   view.planReset?.();
   view.dirty = true;
