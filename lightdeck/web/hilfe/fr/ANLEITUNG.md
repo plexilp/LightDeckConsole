@@ -25,7 +25,9 @@ Touchez une section pour la déplier, ou cherchez un mot-clé en haut (p. ex. «
 
 **Nouveau ici ?** ☰ › « ✓ Premiers pas » guide pas à pas dans la configuration (sortie, projecteurs, groupes, salle, scènes, enregistrement, PIN) et montre ce qui est déjà fait.
 
-**Pour essayer :** ☰ › **Projets …** › « 🎁 Charger le projet d’exemple » (en admin) – « Notre église », « Église avec Moving Heads » ou « Scène » avec projecteurs, scènes et chenillards prêts à l’emploi. Remplace le projet en cours.
+**Pour essayer :** ☰ › **Projets …** › « 🎁 Charger le projet d’exemple » (en admin) – « Notre église », « Église avec Moving Heads » ou « Scène » avec projecteurs, scènes et chenillards prêts à l’emploi. Remplace le projet en cours. Avec en plus trois exemples pour chaque catégorie : **scènes** (cabaret, théâtre, groupe), **salles** (salle paroissiale, grande salle, salle des fêtes), **églises** (église moderne, chapelle, grande église avec transept) et **extérieur** (plein air, cour avec façade, fête au jardin).
+
+**Choisir uniquement la salle (environnement) :** au moment d’un nouveau projet (☰ › Projets › « Nouveau projet … ») ou plus tard sous Salle › Mobilier & salle › « 🏛 Charger un environnement … » – avec des curseurs (taille, rangées, balcon, structures, transept, taille de la tente …) et un aperçu en 3D ou en plan. Projecteurs, scènes, groupes et dispositions restent ; sur demande, les projecteurs suivent proportionnellement, et ceux hors de la nouvelle salle sont listés. Les lieux en extérieur ont un ciel et un sol au lieu de murs et d’un plafond.
 
 ## Commande (à partir d’opérateur)
 

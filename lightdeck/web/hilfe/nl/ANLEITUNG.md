@@ -23,7 +23,9 @@ Tik op een onderdeel om het uit te klappen, of zoek bovenin op een trefwoord (bi
 
 **Nieuw hier?** ☰ › “✓ Eerste stappen” leidt je stap voor stap door het instellen (uitgang, armaturen, groepen, ruimte, scènes, opslaan, PIN) en toont wat al klaar is.
 
-**Om uit te proberen:** ☰ › “🎁 Voorbeeldproject laden” (als admin) – “Onze kerk”, “Kerk met moving heads” of “Podium” met kant-en-klare armaturen, scènes en looplichten. Vervangt het lopende project.
+**Om uit te proberen:** ☰ › “🎁 Voorbeeldproject laden” (als admin) – “Onze kerk”, “Kerk met moving heads” of “Podium” met kant-en-klare armaturen, scènes en looplichten. Vervangt het lopende project. Daarnaast telkens drie voorbeelden voor **podia** (kleinkunst, theater, band), **zalen** (parochiezaal, aula, feestzaal), **kerken** (moderne kerk, kapel, grote kerk met transept) en **buiten** (open air, binnenplaats met gevel, tuinfeest).
+
+**Alleen de ruimte (omgeving) kiezen:** bij een nieuw project (☰ › Projecten › „Nieuw project …”) of later onder Ruimte › Meubilair & ruimte › „🏛 Omgeving laden …” – met schuifregelaars (grootte, rijen, balkon, trussen, transept, tentgrootte …) en een voorbeeld in 3D of als plattegrond. Armaturen, scènes, groepen en lay-outs blijven; desgewenst schuiven de armaturen naar verhouding mee, armaturen buiten de nieuwe ruimte worden genoemd. Plekken buiten hebben lucht en grond in plaats van wanden en plafond.
 
 ## Bedienen (vanaf operator)
 

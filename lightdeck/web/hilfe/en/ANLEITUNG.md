@@ -23,7 +23,9 @@ Tap a section to expand it, or search for a keyword at the top (e.g. “pause”
 
 **New here?** ☰ › “✓ First steps” guides you step by step through the setup (output, fixtures, groups, room, scenes, saving, PIN) and shows what is already done.
 
-**To try it out:** ☰ › **Projects …** › “🎁 Load example project” (as admin) – “Our church”, “Church with moving heads” or “Stage” with ready-made fixtures, scenes and chases. Replaces the current project.
+**To try it out:** ☰ › **Projects …** › “🎁 Load example project” (as admin) – “Our church”, “Church with moving heads” or “Stage” with ready-made fixtures, scenes and chases. Replaces the current project. Plus three examples each for **stages** (cabaret, theatre, band), **halls** (parish hall, assembly hall, banquet hall), **churches** (modern church, chapel, large church with transept) and **outdoor** (open air, courtyard with facade, garden party).
+
+**Choose only the room (environment):** when starting a new project (☰ › Projects › “New project …”) or later under Room › Furniture & room › “🏛 Load environment …” – with sliders (size, rows, balcony, trusses, transept, tent size …) and a preview in 3D or as a floor plan. Fixtures, scenes, groups and layouts stay; if you like, the fixtures move along in proportion, and fixtures outside the new room are listed. Outdoor places have sky and ground instead of walls and ceiling.
 
 ## Operate (operator and above)
 

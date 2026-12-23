@@ -23,7 +23,9 @@ Dotknij sekcji, aby ją rozwinąć, lub wyszukaj u góry hasło (np. „Pauza”
 
 **Jesteś tu nowy?** ☰ › „✓ Pierwsze kroki” prowadzi krok po kroku przez konfigurację (wyjście, oprawy, grupy, sala, sceny, zapis, PIN) i pokazuje, co jest już zrobione.
 
-**Do wypróbowania:** ☰ › **Projekty …** › „🎁 Wczytaj projekt przykładowy” (jako admin) – „Nasz kościół”, „Kościół z Moving Heads” lub „Scena” z gotowymi oprawami, scenami i chase’ami. Zastępuje bieżący projekt.
+**Do wypróbowania:** ☰ › **Projekty …** › „🎁 Wczytaj projekt przykładowy” (jako admin) – „Nasz kościół”, „Kościół z Moving Heads” lub „Scena” z gotowymi oprawami, scenami i chase’ami. Zastępuje bieżący projekt. Do tego po trzy przykłady dla kategorii **sceny** (kabaret, teatr, zespół), **sale** (sala parafialna, aula, sala bankietowa), **kościoły** (nowoczesny kościół, kaplica, duży kościół z transeptem) i **na zewnątrz** (plener, dziedziniec z fasadą, festyn w ogrodzie).
+
+**Wybierz tylko pomieszczenie (otoczenie):** przy nowym projekcie (☰ › Projekty › „Nowy projekt …”) albo później w Sala › Meble i sala › „🏛 Wczytaj otoczenie …” – z suwakami (rozmiar, rzędy, balkon, kratownice, transept, rozmiar namiotu …) i podglądem w 3D lub na rzucie. Oprawy, sceny, grupy i układy pozostają; na życzenie oprawy przesuwają się proporcjonalnie, a te poza nowym pomieszczeniem są wymienione. Miejsca na zewnątrz mają niebo i ziemię zamiast ścian i sufitu.
 
 ## Obsługa (od operatora)
 
