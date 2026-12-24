@@ -2124,7 +2124,7 @@ body.cue-show .cuehead > :not(#cueMode) { display: none; }
 .sgpvtag { color: var(--accent); font-weight: 700; }
 /* Notfall-Looks (emergency.js): Knopf 🆘 unter „Alles aus“, großer Auswahl-Dialog */
 .master .big.sos { min-height: 44px; color: #ffd0d0; border-color: #7a2a2a; background: #1d1012; font-size: 15px; }
-.master .big.sos.empty { opacity: .6; }
+.master .big.sos.sosempty { opacity: .6; }
 .master .big.sos .lbl { font-size: 13px; }
 @media (max-width: 640px) {
   .master:has(#bSos:not([hidden])) { grid-template-columns: 1fr auto auto auto; }
