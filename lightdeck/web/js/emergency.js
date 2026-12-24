@@ -21,7 +21,7 @@ export function mountEmergency(ctx, nav = {}) {
   function update() {
     // ohne eingerichtete Looks nur für Techniker sichtbar (zum Einrichten) – Bediener sehen keinen leeren Knopf
     btn.hidden = !api.role || api.role === 'none' || (!looks.length && !api.can('technician'));
-    btn.classList.toggle('empty', !looks.length);
+    btn.classList.toggle('sosempty', !looks.length);   /* nicht „empty“: das ist eine allgemeine Klasse für leere Listen (ganze Breite) */
   }
   async function load() {
     try { looks = (await api.call('emergency.list')).looks || []; } catch { looks = []; }
