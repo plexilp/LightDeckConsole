@@ -219,6 +219,7 @@ ya no estorba:
   tabla DMX del manual del foco (solo admin).
 - **🎙 Por voz / texto:** di o escribe los focos; consulta «Voz y dictado».
 - En la tabla: 💡 hace parpadear un foco (para encontrarlo en la sala), ⚙ abre las propiedades del canal (fundido, prioridad HTP/LTP, curva).
+- **Móvil/tableta en vertical:** cada foco muestra el nombre, el tipo con el modo y «U1 · 33» (Universe · dirección). **▸** despliega una fila: dispositivo, modo, Universe, dirección, canales, grupos, sitio en la sala y problemas uno debajo de otro, todo editable. **Todos los detalles** despliega todas las filas (se recuerda en este dispositivo).
 - **Plan DMX:** los 512 canales de un Universe como cuadrícula, cada foco un bloque de color. **Arrastra** un bloque a un canal (o tócalo y toca después el
   canal) para fijar la dirección inicial: verde = libre, rojo = solapamiento. El foco elegido muestra cómo se ajusta la dirección en el foco
   (indicador d001 o **interruptores DIP**). «Distribuir sin huecos» coloca todos los focos seguidos, sin huecos.

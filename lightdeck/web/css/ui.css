@@ -699,3 +699,67 @@ dialog.uidlg:focus, dialog.uidlg:focus-visible { outline: none; }
 dialog.uidlg.nudge { animation: uidlgnudge .25s ease-in-out; }
 @keyframes uidlgnudge { 0%, 100% { transform: none; } 30% { transform: scale(1.02); } 60% { transform: scale(.99); } }
 @media (prefers-reduced-motion: reduce) { dialog.uidlg.nudge { animation: none; } }
+
+/* ------------------------------------------------------------------ Einrichten › Geräte: Details je Lampe (setup.js)
+   PC/Tablet quer: Tabelle wie bisher, unter dem Gerätetyp kleine Hinweise (Smart Home, Gruppen, nicht im Raum).
+   Handy/Tablet hochkant: jede Zeile eine Karte – Name, Kurzzeile „Hersteller Modell · Modus“ und „U1 · 33“;
+   ▸ klappt alle Spalten als „Bezeichnung: Wert“ untereinander auf (Felder bleiben bearbeitbar). Kein seitliches Schieben. */
+#fxRows .fxsum, #fxRows .fxexp, #fxRows .fxinfo, #fxRows .fxrange, .fxviewbar { display: none; }
+#fxRows .fxchips { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 3px; }
+.fxchip { display: inline-block; padding: 1px 7px; border-radius: 999px; border: 1px solid var(--line2); color: var(--muted); font-size: 11px; line-height: 1.5; white-space: nowrap; }
+.fxchip.smart { border-color: color-mix(in srgb, var(--c-room) 50%, #0b0d12); color: var(--c-room); }
+.fxchip.warn, #fxRows .fxwarn { color: var(--c-warn); }
+#fxRows .fxchip.warn { border-color: color-mix(in srgb, var(--c-warn) 45%, #0b0d12); }
+/* 10. Probleme wie bei den Zustands-Rahmen: rot gestrichelt */
+#fxRows tr.sf-bad { outline: 2px dashed var(--c-danger); outline-offset: -2px; }
+#fxRows .fxbad, #fxRows .fxbadline, #fxRows .fxchip.bad { color: #ff9a9a; }
+#fxRows .fxchip.bad { border-color: color-mix(in srgb, var(--c-danger) 50%, #0b0d12); }
+#fxRows td.fxname input.name { min-width: 8em; }
+#fxRows .fxbadline { display: block; }
+@media (max-width: 900px) {
+  .fxviewbar { display: flex; justify-content: flex-end; margin: 4px 0; }
+  .fxviewbar button { min-height: 40px; }
+  #setupPatch > .fxtable, #setupPatch > .fxtable > tbody { display: block; }
+  #setupPatch > .fxtable > thead tr { display: flex; align-items: center; }
+  #setupPatch > .fxtable > thead th { border: 0; }
+  #setupPatch > .fxtable > thead th:not(.fxmk):not(:nth-child(2)) { display: none; }
+  #fxRows tr[data-id] { display: grid; grid-template-columns: 40px minmax(0, 1fr) auto 44px; gap: 4px 8px; align-items: center; padding: 6px 8px 8px 4px;
+    border-bottom: 1px solid var(--line); }
+  #fxRows tr[data-id] > td { display: block; padding: 0; border: 0; min-width: 0; background: none; }
+  #fxRows tr.conflict { background: #2a1212; }
+  #fxRows tr.marked { background: var(--accent-bg); }
+  #fxRows td.fxmk { grid-column: 1; grid-row: 1; width: auto; }
+  #fxRows .fxmk label.mklbl { min-width: 40px; min-height: 40px; }
+  #fxRows td.fxname { grid-column: 2; grid-row: 1; }
+  #fxRows td.fxname input.name { min-width: 0; min-height: 40px; }
+  #fxRows tr.open td.fxuni select.uni { max-width: 8em; }
+  #fxRows td.fxact { grid-column: 3; grid-row: 1; }
+  #fxRows tr[data-id] > td.fxexp { display: block; grid-column: 4; grid-row: 1; }
+  #fxRows .fxexpbtn { width: 44px; min-height: 44px; padding: 0; font-size: 18px; color: var(--text); }
+  #fxRows tr[data-id] > td.fxsum { display: flex; flex-direction: column; gap: 1px; grid-column: 2 / -1; grid-row: 2; font-size: 12px; line-height: 1.35; }
+  #fxRows .fxsumtype { color: var(--muted); overflow-wrap: anywhere; }
+  #fxRows tr.open .fxsumtype { display: none; }   /* steht aufgeklappt unter „Gerät“ (mit Modus-Auswahl) */
+  #fxRows .fxsumaddr b { color: var(--text); font-weight: 600; }
+  /* zugeklappt: nur 💡 neben dem Namen; Gerät, Universe, Adresse, Kanäle und Infos erst aufgeklappt */
+  #fxRows tr[data-id]:not(.open) > :is(td.dev, td.fxuni, td.fxaddr, td.fxch, td.fxinfo) { display: none; }
+  #fxRows tr[data-id]:not(.open) .fxacts button:not([data-ident]) { display: none; }
+  #fxRows .fxacts { display: flex; flex-wrap: wrap; gap: 6px; }
+  #fxRows .fxacts button { min-width: 40px; min-height: 40px; padding: 0 8px; }
+  #fxRows tr.open > :is(td.dev, td.fxuni, td.fxaddr, td.fxch) { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); align-items: center; gap: 8px;
+    grid-column: 2 / -1; font-size: 13px; color: var(--text); }
+  #fxRows tr.open > td[data-l]::before { content: attr(data-l); color: var(--muted); font-size: 12px; }
+  #fxRows tr.open td.dev .fxtype { overflow-wrap: anywhere; }
+  #fxRows tr.open td.dev select.mode { display: block; margin-top: 4px; max-width: 100%; min-height: 40px; }
+  #fxRows tr.open td.dev .fxchips { display: none; }   /* stehen unten ausführlich */
+  #fxRows tr.open td.fxaddr { grid-template-columns: 6.5em auto 1fr; }
+  #fxRows tr.open td.fxaddr input.addr { width: 84px; min-height: 40px; }
+  #fxRows tr.open td.fxuni select.uni { min-height: 40px; width: auto; }
+  #fxRows .fxrange { display: inline; font-size: 12px; }
+  #fxRows tr.open td.fxinfo { display: block; grid-column: 2 / -1; order: 1; font-size: 13px; }
+  #fxRows .fxkv { display: grid; grid-template-columns: 6.5em minmax(0, 1fr); gap: 8px; padding: 3px 0; }
+  #fxRows .fxkv .k { color: var(--muted); font-size: 12px; }
+  #fxRows .fxkv .v { overflow-wrap: anywhere; }
+  #fxRows tr.open td.fxact { grid-column: 2 / -1; grid-row: auto; order: 2; margin-top: 4px; }
+  #fxRows tr.open .fxacts .lbl { display: inline; }
+  #fxRows tr.open .fxacts .ico { display: none; }
+}

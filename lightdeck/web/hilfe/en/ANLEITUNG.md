@@ -216,6 +216,7 @@ All pages in Setup (and Room, Live, Cue list) follow the same layout – nothing
   DMX table from the user manual (admin only).
 - **🎙 By voice / text:** announce or type fixtures – see “Voice and dictation”.
 - In the table: 💡 makes a fixture flash (to find it in the room), ⚙ opens the channel properties (fade, priority HTP/LTP, curve).
+- **Phone/tablet portrait:** each fixture shows its name, type with mode and “U1 · 33” (universe · address). **▸** expands a row: fixture type, mode, universe, address, channels, groups, place in the room and problems one below the other, all editable. **All details** expands every row (remembered on this device).
 - **DMX plan:** all 512 channels of a universe as a grid, each fixture a coloured block. **Dragging** a block onto a channel (or tapping it, then
   tapping the channel) sets the start address – green = free, red = overlap. The selected fixture shows how to set the address on the fixture
   itself (display d001 or **DIP switches**). “Distribute without gaps” places all fixtures one after the other without gaps.

@@ -690,5 +690,17 @@
  "im Raum Mitte → außen": "in the room centre → outside",
  "im Raum hinten → vorne": "in the room back → front",
  "im Raum vorne → hinten": "in the room front → back",
- "spaltenweise": "column by column"
+ "spaltenweise": "column by column",
+ "1 Problem": "1 problem",
+ "{n} Probleme": "{n} problems",
+ "Alle Details": "All details",
+ "Bei allen Geräten Typ, Modus, Adresse, Gruppen und Probleme untereinander zeigen (merkt sich dieses Gerät)": "Show type, mode, address, groups and problems for all fixtures, one below the other (remembered on this device)",
+ "Details zeigen": "Show details",
+ "Details zu „{name}“": "Details for “{name}”",
+ "Im Raum": "In the room",
+ "Probleme": "Problems",
+ "Smart-Home-Lampe (Philips Hue)": "Smart home lamp (Philips Hue)",
+ "nicht im Raum": "not in the room",
+ "noch nicht platziert": "not placed yet",
+ "platziert": "placed"
 }

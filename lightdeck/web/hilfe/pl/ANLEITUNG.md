@@ -218,6 +218,7 @@ już nie przeszkadzają:
   tabelą DMX z instrukcji oprawy (tylko admin).
 - **🎙 Głosem / tekstem:** powiedz lub wpisz oprawy – zobacz „Mowa i dyktowanie”.
 - W tabeli: 💡 zamiga oprawą (aby znaleźć ją w sali), ⚙ otwiera właściwości kanału (przenikanie, priorytet HTP/LTP, krzywa).
+- **Telefon/tablet pionowo:** każda oprawa pokazuje nazwę, typ z trybem i „U1 · 33” (Universe · adres). **▸** rozwija wiersz: urządzenie, tryb, Universe, adres, kanały, grupy, miejsce w sali i problemy jeden pod drugim, wszystko do edycji. **Wszystkie szczegóły** rozwija wszystkie wiersze (zapamiętywane na tym urządzeniu).
 - **Plan DMX:** wszystkie 512 kanałów Universe jako siatka, każda oprawa to kolorowy blok. **Przeciągnięcie** bloku na kanał (lub dotknięcie, potem
   dotknięcie kanału) ustawia adres początkowy – zielony = wolne, czerwony = nakładanie. Wybrana oprawa pokazuje, jak ustawić adres na oprawie
   (wyświetlacz d001 lub **przełączniki DIP**). „Rozłóż bez przerw” układa wszystkie oprawy jedna za drugą bez luk.

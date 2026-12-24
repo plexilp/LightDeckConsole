@@ -757,6 +757,67 @@ await step('Einrichten › Geräte: Modus in der Tabelle umstellen', async () =>
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
 });
 
+await step('Einrichten › Geräte am Handy: Zeile aufklappen zeigt Typ, Modus, Adresse (bearbeitbar), „Alle Details“ bleibt nach dem Neuladen', async () => {
+  const id = await page.evaluate(async () => {
+    const lib = (await window.ldc.api.call('library.search', { q: 'super strobe' })).items.find((i) => i.model === 'LED Super Strobe ABL');
+    return (await window.ldc.api.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '22 Channel', name: 'Handy-Strobo', universe: 1, address: 440, force: true })).fixtures[0].id;
+  });
+  const row = `#fxRows tr[data-id="${id}"]`;
+  const shown = (sel) => page.$eval(sel, (e) => getComputedStyle(e).display !== 'none' && e.getBoundingClientRect().height > 0);
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });   /* ohne isMobile/hasTouch: Puppeteer lädt sonst neu */
+  try {
+    await page.evaluate(() => localStorage.removeItem('ldc.fx.details'));
+    await page.waitForSelector(`${row} select.mode`, { timeout: T(5000) });
+    // zugeklappt: Name, Kurzzeile „Hersteller Modell · Modus“ und „U1 · 440“; Spalten Gerät/Adresse ausgeblendet, nichts seitlich zu schieben
+    const sum = await page.$eval(`${row} .fxsum`, (e) => e.textContent.replace(/\s+/g, ' '));
+    assert.match(sum, /LED Super Strobe ABL · 22 Channel/, 'Typ und Modus zugeklappt: ' + sum);
+    assert.match(sum, /U1 · 440/, 'Universe · Adresse zugeklappt: ' + sum);
+    assert.ok(await shown(`${row} input.name`), 'Name sichtbar');
+    assert.ok(!(await shown(`${row} td.dev`)) && !(await shown(`${row} input.addr`)), 'Details zugeklappt verborgen');
+    assert.strictEqual(await page.$eval(`${row} .fxexpbtn`, (b) => b.getAttribute('aria-expanded')), 'false');
+    const box = await page.$eval(`${row} .fxexpbtn`, (b) => { const r = b.getBoundingClientRect(); return [r.width, r.height]; });
+    assert.ok(box[0] >= 40 && box[1] >= 40, 'Knopf mind. 40 px: ' + box);
+    // aufklappen (Antippen): Gerät mit Modus-Auswahl, Universe, Adresse, Kanäle, Gruppen untereinander
+    await page.$eval(`${row} .fxexpbtn`, (b) => b.scrollIntoView({ block: 'center' }));
+    await page.click(`${row} .fxexpbtn`);
+    await page.waitForFunction((r) => document.querySelector(`${r} .fxexpbtn`).getAttribute('aria-expanded') === 'true', { timeout: T(3000) }, row);
+    assert.ok(await shown(`${row} select.mode`), 'Modus-Auswahl aufgeklappt sichtbar');
+    assert.match(await page.$eval(`${row} td.dev`, (e) => e.textContent), /LED Super Strobe ABL/);
+    assert.strictEqual(await page.$eval(`${row} input.addr`, (e) => e.value), '440');
+    assert.ok(await shown(`${row} input.addr`), 'Adresse aufgeklappt sichtbar');
+    assert.match(await page.$eval(`${row} .fxinfo`, (e) => e.textContent), /Gruppen/);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), 'kein seitliches Schieben');
+    // bearbeitbar wie am PC (derselbe Handler): Adresse ändern
+    await page.$eval(`${row} input.addr`, (e) => { e.value = '445'; e.dispatchEvent(new Event('change', { bubbles: true })); });
+    await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i)?.address === 445), { timeout: T(5000), polling: 300 }, id);
+    await page.waitForFunction((r) => /U1 · 445/.test(document.querySelector(`${r} .fxsum`)?.textContent || ''), { timeout: T(5000) }, row);
+    assert.ok(await page.$eval(row, (e) => e.classList.contains('open')), 'bleibt nach dem Neuzeichnen aufgeklappt');
+    // Tastatur: Pfeil links klappt zu
+    await page.focus(`${row} .fxexpbtn`); await page.keyboard.press('ArrowLeft');
+    await page.waitForFunction((r) => document.querySelector(`${r} .fxexpbtn`).getAttribute('aria-expanded') === 'false', { timeout: T(3000) }, row);
+    // „Alle Details“: alle Zeilen offen, gemerkt nach dem Neuladen
+    await clickNow('#fxDetails');
+    await page.waitForFunction(() => [...document.querySelectorAll('#fxRows tr[data-id]')].every((tr) => tr.classList.contains('open')), { timeout: T(3000) });
+    assert.strictEqual(await page.$eval('#fxDetails', (b) => b.getAttribute('aria-pressed')), 'true');
+    await page.evaluate(() => localStorage.setItem('ldc.setup.sub', 'patch'));
+    await page.reload();
+    await page.waitForFunction(() => window.ldc?.api?.connected && !window.ldc.dbg().loading && window.ldc.api.role === 'admin', { timeout: T(15000) });
+    await clickNow('#areas button[data-area="setup"]');
+    await page.waitForFunction((r) => document.querySelector(r)?.classList.contains('open') && document.querySelector('#fxDetails').getAttribute('aria-pressed') === 'true', { timeout: T(8000) }, row);
+    assert.ok(await shown(`${row} input.addr`), 'nach dem Neuladen aufgeklappt');
+    await clickNow('#fxDetails');
+    await page.waitForFunction(() => ![...document.querySelectorAll('#fxRows tr[data-id]')].some((tr) => tr.classList.contains('open')), { timeout: T(3000) });
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.fx.details')), '0');
+  } finally {
+    await page.evaluate(() => localStorage.removeItem('ldc.fx.details'));
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+    await page.evaluate((i) => window.ldc.api.call('fixture.remove', { id: i }), id).catch(() => {});
+  }
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
+  // PC: Tabelle wie bisher, ohne Aufklapp-Knöpfe
+  assert.ok(!(await page.$eval('#fxRows tr[data-id] .fxexpbtn', (b) => b.getBoundingClientRect().width > 0)), 'am PC kein ▸');
+});
+
 await step('Einrichten › Geräte › DMX-Plan: Lampe auf einen Kanal ziehen, antippen + Kanal antippen, DIP-Schalter, Konflikt fragt, lückenlos verteilen', async () => {
   const add = (name, universe, address) => page.evaluate(async (n, u, a) => {
     const lib = (await window.ldc.api.call('library.search', { q: 'super strobe' })).items.find((i) => i.model === 'LED Super Strobe ABL');

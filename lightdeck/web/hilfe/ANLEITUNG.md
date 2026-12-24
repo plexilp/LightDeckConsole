@@ -216,6 +216,7 @@ Alle Seiten in Einrichten (und Raum, Live, Ablauf) sind gleich aufgebaut – nic
   DMX-Tabelle aus der Bedienungsanleitung (nur Admin).
 - **🎙 Per Sprache / Text:** Lampen ansagen oder tippen – siehe „Sprache und Diktieren“.
 - In der Tabelle: 💡 lässt eine Lampe blinken (im Raum finden), ⚙ öffnet die Kanal-Eigenschaften (Überblenden, Vorrang HTP/LTP, Kennlinie).
+- **Handy/Tablet hochkant:** jede Lampe zeigt Name, Typ mit Modus und „U1 · 33“ (Universe · Adresse). **▸** klappt eine Zeile auf: Gerät, Modus, Universe, Adresse, Kanäle, Gruppen, Platz im Raum und Probleme untereinander, alles bearbeitbar. **Alle Details** klappt alle Zeilen auf (merkt sich das Gerät).
 - **DMX-Plan:** alle 512 Kanäle eines Universes als Raster, jede Lampe ein farbiger Block. Block auf einen Kanal **ziehen** (oder antippen, dann den
   Kanal antippen) legt die Startadresse fest – grün = frei, rot = Überschneidung. Die gewählte Lampe zeigt, wie man die Adresse an der Lampe
   einstellt (Anzeige d001 bzw. **DIP-Schalter**). „Lückenlos verteilen“ legt alle Lampen ohne Lücken hintereinander.

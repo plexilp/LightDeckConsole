@@ -59,6 +59,21 @@ export function conflictIds(fixtures) {
   return ids;
 }
 
+/** Lampe aus „Smart Home“ (Philips Hue, ldcapi_smarthome.cpp: eigener Gerätetyp) */
+export const isSmartLamp = (f) => f.manufacturer === 'LightDeck' && f.model === 'Smart-Home-Lampe';
+
+/** Kanal-Probleme je Gerät (Texte wie bei den Zustands-Rahmen): doppelt belegte Kanäle, über Adresse 512 hinaus. Map id → [Text] */
+export function fixtureProblems(fixtures) {
+  const out = new Map();
+  const add = (id, text) => (out.get(id) || out.set(id, []).get(id)).push(text);
+  for (const f of fixtures) if (f.address + Math.max(1, f.channels) - 1 > 512) add(f.id, t('Kanäle reichen über Adresse 512 hinaus – ein Teil kommt nie an.'));
+  for (const a of fixtures) for (const b of fixtures) {
+    if (a.id === b.id || a.universe !== b.universe) continue;
+    if (a.address < b.address + Math.max(1, b.channels) && b.address < a.address + Math.max(1, a.channels)) add(a.id, t('Kanäle doppelt belegt mit „{name}“.', { name: b.name }));
+  }
+  return out;
+}
+
 /**
  * @param {{api, st, $, esc, banner, askLogin, canSetup, reload}} ctx
  */
@@ -135,10 +150,41 @@ export function mountSetup(ctx) {
 
   const pgrid = mountPatchGrid(ctx, $('#patchGrid'), { reload: () => load() });
   const hours = ctx.health?.mountHours($('#fxHours'));
+  // Handy/Tablet hochkant: Zeilen aufklappen (Typ, Modus, Adresse, Gruppen, Probleme untereinander); „Alle Details“ merkt sich dieses Gerät
+  const DETAILS_PREF = 'ldc.fx.details';
+  let allDetails = localStorage.getItem(DETAILS_PREF) === '1';
+  const opened = new Set(), closed = new Set();   /* einzeln auf- bzw. zugeklappt (Abweichung von „Alle Details“) */
+  const isOpen = (id) => (allDetails ? !closed.has(id) : opened.has(id));
+  let fxGroups = new Map(), fxPlaced = null;   /* Gruppen je Lampe; Plätze im Raum (null = unbekannt) */
+  function renderDetailsBtn() { const b = $('#fxDetails'); b.setAttribute('aria-pressed', String(allDetails)); b.classList.toggle('on', allDetails); }
+  renderDetailsBtn();
+  $('#fxDetails').onclick = () => {
+    allDetails = !allDetails; opened.clear(); closed.clear();
+    localStorage.setItem(DETAILS_PREF, allDetails ? '1' : '0');
+    renderDetailsBtn(); render();
+  };
+  function setOpen(tr, open) {
+    const id = Number(tr.dataset.id);
+    if (open === allDetails) { opened.delete(id); closed.delete(id); } else (open ? opened : closed).add(id);
+    tr.classList.toggle('open', open);
+    const b = tr.querySelector('.fxexpbtn'); b.setAttribute('aria-expanded', String(open)); b.textContent = open ? '▾' : '▸';
+  }
+  $('#fxRows').addEventListener('click', (e) => {
+    const b = e.target.closest('.fxexpbtn'); if (!b) return;
+    const tr = b.closest('tr[data-id]'); setOpen(tr, !tr.classList.contains('open'));
+  });
+  $('#fxRows').addEventListener('keydown', (e) => {   /* Pfeil rechts/links auf ▸ klappt auf/zu (wie ein Baum) */
+    const b = e.target.closest('.fxexpbtn'); if (!b || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+    e.preventDefault(); setOpen(b.closest('tr[data-id]'), e.key === 'ArrowRight');
+  });
   async function load() {
     try {
-      const [list, info] = await Promise.all([api.call('fixture.list'), api.call('project.info')]);
+      const [list, info, grs, sim] = await Promise.all([api.call('fixture.list'), api.call('project.info'),
+        api.call('group.list').catch(() => null), api.call('project.extra.get', { key: 'simulator' }).catch(() => null)]);
       fixtures = list; universes = Math.max(1, info.universes || 1);
+      fxGroups = new Map();
+      for (const g of grs || []) for (const id of g.fixtures) fxGroups.set(id, [...(fxGroups.get(id) || []), g.name]);
+      fxPlaced = sim ? sim.value?.fixtures || {} : null;
       render();
       hours?.refresh();
       const before = modeCache.size;
@@ -171,19 +217,41 @@ export function mountSetup(ctx) {
       fixtures.filter((f) => f.universe === u).map((f) => `<span class="seg ${conflicts.has(f.id) ? 'conflict' : ''}" title="${esc(f.name)}: ${f.address}–${f.address + f.channels - 1}"
         style="left:${((f.address - 1) / 512) * 100}%;width:${(Math.max(1, f.channels) / 512) * 100}%">${esc(f.name)}</span>`).join('')}</div></div>`).join('');
     for (const id of [...marked]) if (!fixtures.some((f) => f.id === id)) marked.delete(id);
-    $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => `<tr data-id="${f.id}" class="${conflicts.has(f.id) ? 'conflict' : ''} ${marked.has(f.id) ? 'marked' : ''}">
+    const probs = fixtureProblems(fixtures);
+    /* „kein DMX-Ausgang“ wie die Zustands-Rahmen (statusframes.js: health.state, ausgeblendete Hinweise berücksichtigt) */
+    const showIds = new Map((st.show?.fixtures || []).map((sf) => [sf.qlcId, sf.id]));
+    const sfProbs = ctx.frames?.problems?.();
+    const noOut = new Map();   /* betrifft das ganze Universe (steht schon oben unter ⚠) – nur aufgeklappt, nicht rot umrandet */
+    for (const f of fixtures) for (const p of sfProbs?.get(showIds.get(f.id)) || []) if (p.kind === 'out') noOut.set(f.id, [...(noOut.get(f.id) || []), p.text]);
+    $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => {
+      const bad = probs.get(f.id) || [], open = isOpen(f.id), groups = fxGroups.get(f.id) || [];
+      const placed = fxPlaced ? Number.isFinite(fxPlaced[String(f.id)]?.x) : null;
+      const smart = isSmartLamp(f), type = `${esc(f.manufacturer)} ${esc(f.model)}${f.mode ? ' · ' + esc(f.mode) : ''}`;
+      const end = f.address + Math.max(1, f.channels) - 1;
+      const kv = (label, value, cls = '') => `<div class="fxkv ${cls}"><span class="k">${esc(label)}</span><span class="v">${value}</span></div>`;
+      return `<tr data-id="${f.id}" class="${conflicts.has(f.id) ? 'conflict' : ''} ${marked.has(f.id) ? 'marked' : ''} ${bad.length ? 'sf-bad' : ''} ${open ? 'open' : ''}">
       <td class="fxmk"><label class="mklbl"><input type="checkbox" class="mk" ${marked.has(f.id) ? 'checked' : ''} aria-label="${t('{name} markieren', { name: esc(f.name) })}"></label></td>
-      <td><input class="name" value="${esc(f.name)}" aria-label="${t('Name')}"></td>
-      <td class="dev">${esc(f.manufacturer)} ${esc(f.model)}${modeCell(f)}</td>
-      <td>${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="${t('Universe')}">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
-      <td><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="${t('Adresse')}"></td>
-      <td>${f.channels}</td>
-      <td class="nowrap"><div class="fxacts"><button data-ident="${f.id}" title="${t('Lampe blinken lassen, um sie im Raum zu finden')}">💡</button><button data-chan="${f.id}" title="${t('Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie')}">⚙</button><button data-repl="${f.id}" data-role="technician" title="${t('Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet')}">⇄</button><button data-type="${f.id}" data-role="technician" title="${t('Gerätetyp ansehen/ändern (Modi und Kanäle)')}">✎</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="${t('Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)')}">↶</button>` : ''}<button data-del="${f.id}" title="${t('Gerät löschen')}"><span class="lbl">${t('Löschen')}</span><span class="ico">✕</span></button></div></td></tr>`).join('')
+      <td class="fxname"><input class="name" value="${esc(f.name)}" aria-label="${t('Name')}"></td>
+      <td class="dev" data-l="${esc(t('Gerät'))}"><span class="fxtype">${esc(f.manufacturer)} ${esc(f.model)}${modeCell(f)}</span>${
+        groups.length || placed === false || smart || bad.length ? `<span class="fxchips">${bad.length ? `<span class="fxchip bad" title="${esc(bad.join(' '))}">⚠ ${esc(tn(bad.length, '1 Problem', '{n} Probleme'))}</span>` : ''}${
+          smart ? `<span class="fxchip smart">🏠 ${esc(t('Smart Home'))}</span>` : ''}${
+          groups.map((g) => `<span class="fxchip">${esc(g)}</span>`).join('')}${placed === false ? `<span class="fxchip warn">${esc(t('nicht im Raum'))}</span>` : ''}</span>` : ''}</td>
+      <td class="fxuni" data-l="${esc(t('Universe'))}">${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="${t('Universe')}">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
+      <td class="fxaddr" data-l="${esc(t('Adresse'))}"><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="${t('Adresse')}"><span class="fxrange muted">${f.address}–${end}</span></td>
+      <td class="fxch" data-l="${esc(t('Kanäle'))}">${f.channels}</td>
+      <td class="nowrap fxact"><div class="fxacts"><button data-ident="${f.id}" title="${t('Lampe blinken lassen, um sie im Raum zu finden')}">💡</button><button data-chan="${f.id}" title="${t('Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie')}">⚙</button><button data-repl="${f.id}" data-role="technician" title="${t('Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet')}">⇄</button><button data-type="${f.id}" data-role="technician" title="${t('Gerätetyp ansehen/ändern (Modi und Kanäle)')}">✎</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="${t('Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)')}">↶</button>` : ''}<button data-del="${f.id}" title="${t('Gerät löschen')}"><span class="lbl">${t('Löschen')}</span><span class="ico">✕</span></button></div></td>
+      <td class="fxsum"><span class="fxsumtype">${type}</span><span class="fxsumaddr"><b>U${f.universe} · ${f.address}</b> <span class="muted">${esc(tn(f.channels, '1 Kanal', '{n} Kanäle'))}</span>${
+        smart ? ` <span class="fxchip smart" title="${esc(t('Smart-Home-Lampe (Philips Hue)'))}">🏠</span>` : ''}${bad.length ? ` <span class="fxbad" title="${esc(bad.join(' '))}">⚠ ${esc(tn(bad.length, '1 Problem', '{n} Probleme'))}</span>` : ''}</span></td>
+      <td class="fxexp"><button type="button" class="quiet fxexpbtn" aria-expanded="${open}" aria-label="${esc(t('Details zu „{name}“', { name: f.name }))}" title="${esc(t('Details zeigen'))}">${open ? '▾' : '▸'}</button></td>
+      <td class="fxinfo">${kv(t('Gruppen'), groups.length ? groups.map(esc).join(', ') : `<span class="muted">${esc(t('keine'))}</span>`)}${
+        placed === null ? '' : kv(t('Im Raum'), placed ? esc(t('platziert')) : `<span class="fxwarn">${esc(t('noch nicht platziert'))}</span>`)}${
+        smart ? kv(t('Smart Home'), esc(t('Smart-Home-Lampe (Philips Hue)'))) : ''}${
+        bad.length || noOut.has(f.id) ? kv(t('Probleme'), [...bad, ...(noOut.get(f.id) || [])].map((b) => `<span class="fxbadline">⚠ ${esc(b)}</span>`).join(''), 'bad') : ''}</td></tr>`;
+    }).join('')
       || `<tr><td colspan="7">${emptyCard({ icon: '💡', title: t('Noch keine Geräte'),
         text: t('Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.') + ' ' + t('Jede Lampe bekommt eine DMX-Adresse – so weiß das Pult, welche Lampe welche Kanäle hat. Schneller geht es per Sprache: „Drei LED-Pars ab Adresse 1“.'),
         actions: [{ attrs: 'data-proxy="#fxAdd"', label: '＋ ' + t('Erstes Gerät hinzufügen'), primary: true }, { attrs: 'data-proxy="#fxVoice"', label: '🎙 ' + t('Per Sprache / Text') }], topic: 'Geräte' })}</td></tr>`;
     renderMarks();
-    document.querySelector('#setupPatch .fxtable')?.classList.toggle('multiuni', fixtures.some((f) => f.universe > 1));   /* Spalte nur, wenn Lampen außerhalb von Universe 1 */
     pgrid.set(fixtures, universes);
     $('#fxInfo').textContent = tn(fixtures.length, '1 Gerät', '{n} Geräte') + (conflicts.size ? ' · ' + t('{n} mit Adresskonflikt', { n: conflicts.size }) : '');
   }
