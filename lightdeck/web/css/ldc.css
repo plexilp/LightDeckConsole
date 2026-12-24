@@ -368,11 +368,6 @@ b.bad { color: var(--bad, #e05050); }
   #setupNav { display: none; }
   .firstcard > .muted { display: none; }
 }
-@media (max-width: 640px) {
-  #setupPatch .fxtable th:nth-child(3), #setupPatch .fxtable td.dev,
-  #setupPatch .fxtable th:nth-child(6), #setupPatch .fxtable td:nth-child(6) { display: none; }   /* Spalte 1 = Markieren */
-  #setupPatch .fxtable input.name { min-width: 8em; }
-}
 #fxRows .ico { display: none; }
 @media (max-width: 640px) { #fxRows .lbl { display: none; } #fxRows .ico { display: inline; } #setupPatch .fxtable input.addr { width: 64px; } }
 
@@ -1569,15 +1564,7 @@ body.pult #pads.free { grid-auto-rows: 10px; }
 .fxtable tr.marked td { background: var(--accent-bg); }
 .fxselbar { margin: 6px 0; padding: 6px 10px; border: 1px solid var(--accent); border-radius: 10px; background: #1d1808; flex-wrap: wrap; }
 .fxselbar[hidden] { display: none !important; }
-@media (max-width: 640px) {
-  #setupPatch .fxtable:not(.multiuni) th:nth-child(4), #setupPatch .fxtable:not(.multiuni) td:nth-child(4) { display: none; }   /* nur ein Universe: Spalte am Handy weg (Platz für Markieren) */
-  #setupPatch .fxtable .fxmk { width: 30px; padding-left: 2px; padding-right: 2px; }
-}
 .fxselbar { position: sticky; top: 0; z-index: 5; }
-@media (max-width: 640px) {
-  #setupPatch .fxtable.multiuni select.uni { width: 52px; min-width: 0; padding-left: 4px; padding-right: 2px; }
-  #setupPatch .fxtable.multiuni input.name { min-width: 6em; }
-}
 
 /* LightDeck Console – Muster malen (painter.js) */
 dialog.painter { width: min(760px, 98vw); }

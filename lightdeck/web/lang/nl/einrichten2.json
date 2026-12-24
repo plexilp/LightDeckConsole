@@ -690,5 +690,17 @@
  "im Raum Mitte → außen": "in de ruimte midden → buiten",
  "im Raum hinten → vorne": "in de ruimte achter → voor",
  "im Raum vorne → hinten": "in de ruimte voor → achter",
- "spaltenweise": "per kolom"
+ "spaltenweise": "per kolom",
+ "1 Problem": "1 probleem",
+ "{n} Probleme": "{n} problemen",
+ "Alle Details": "Alle details",
+ "Bei allen Geräten Typ, Modus, Adresse, Gruppen und Probleme untereinander zeigen (merkt sich dieses Gerät)": "Bij alle apparaten type, modus, adres, groepen en problemen onder elkaar tonen (onthoudt dit apparaat)",
+ "Details zeigen": "Details tonen",
+ "Details zu „{name}“": "Details van „{name}”",
+ "Im Raum": "In de ruimte",
+ "Probleme": "Problemen",
+ "Smart-Home-Lampe (Philips Hue)": "Smart-home-lamp (Philips Hue)",
+ "nicht im Raum": "niet in de ruimte",
+ "noch nicht platziert": "nog niet geplaatst",
+ "platziert": "geplaatst"
 }

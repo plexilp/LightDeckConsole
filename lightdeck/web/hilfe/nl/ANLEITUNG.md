@@ -217,6 +217,7 @@ staan alleen niet meer in de weg:
   DMX-tabel uit de handleiding van het armatuur (alleen admin).
 - **🎙 Via spraak / tekst:** armaturen aanzeggen of typen – zie “Spraak en dicteren”.
 - In de tabel: 💡 laat een armatuur knipperen (in de ruimte vinden), ⚙ opent de kanaaleigenschappen (crossfade, prioriteit HTP/LTP, curve).
+- **Telefoon/tablet staand:** elk armatuur toont naam, type met modus en „U1 · 33” (Universe · adres). **▸** klapt een rij open: apparaat, modus, Universe, adres, kanalen, groepen, plek in de ruimte en problemen onder elkaar, alles bewerkbaar. **Alle details** klapt alle rijen open (onthoudt dit apparaat).
 - **DMX-plan:** alle 512 kanalen van een Universe als raster, elk armatuur een gekleurd blok. **Sleep** een blok naar een kanaal (of tik het aan, dan het
   kanaal) om het startadres vast te leggen – groen = vrij, rood = overlap. Het gekozen armatuur toont hoe je het adres op het armatuur
   instelt (weergave d001 resp. **DIP-schakelaars**). “Zonder tussenruimte verdelen” zet alle armaturen zonder gaten achter elkaar.

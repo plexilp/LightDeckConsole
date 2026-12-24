@@ -690,5 +690,17 @@
  "im Raum Mitte → außen": "en la sala centro → exterior",
  "im Raum hinten → vorne": "en la sala atrás → delante",
  "im Raum vorne → hinten": "en la sala delante → atrás",
- "spaltenweise": "por columnas"
+ "spaltenweise": "por columnas",
+ "1 Problem": "1 problema",
+ "{n} Probleme": "{n} problemas",
+ "Alle Details": "Todos los detalles",
+ "Bei allen Geräten Typ, Modus, Adresse, Gruppen und Probleme untereinander zeigen (merkt sich dieses Gerät)": "Mostrar en todos los dispositivos tipo, modo, dirección, grupos y problemas uno debajo de otro (se recuerda en este dispositivo)",
+ "Details zeigen": "Mostrar detalles",
+ "Details zu „{name}“": "Detalles de «{name}»",
+ "Im Raum": "En la sala",
+ "Probleme": "Problemas",
+ "Smart-Home-Lampe (Philips Hue)": "Lámpara Smart Home (Philips Hue)",
+ "nicht im Raum": "no está en la sala",
+ "noch nicht platziert": "aún sin colocar",
+ "platziert": "colocado"
 }

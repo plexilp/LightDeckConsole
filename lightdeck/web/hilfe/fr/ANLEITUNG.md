@@ -221,6 +221,7 @@ n’encombre simplement plus :
   tableau DMX du mode d’emploi (admin uniquement).
 - **🎙 Par la voix / texte :** annoncer ou taper les projecteurs – voir « Voix et dictée ».
 - Dans le tableau : 💡 fait clignoter un projecteur (pour le trouver dans la salle), ⚙ ouvre les propriétés du canal (fondu enchaîné, priorité HTP/LTP, courbe).
+- **Téléphone/tablette en portrait :** chaque projecteur affiche son nom, le type avec le mode et « U1 · 33 » (Universe · adresse). **▸** déplie une ligne : appareil, mode, Universe, adresse, canaux, groupes, place dans la salle et problèmes les uns sous les autres, tout reste modifiable. **Tous les détails** déplie toutes les lignes (mémorisé sur cet appareil).
 - **Plan DMX :** les 512 canaux d’un Universe en grille, chaque projecteur est un bloc coloré. **Glisser** un bloc sur un canal (ou le toucher, puis toucher le
   canal) fixe l’adresse de départ – vert = libre, rouge = chevauchement. Le projecteur choisi montre comment régler l’adresse sur le projecteur
   (affichage d001 ou **commutateurs DIP**). « Répartir sans trou » place tous les projecteurs à la suite sans trou.
