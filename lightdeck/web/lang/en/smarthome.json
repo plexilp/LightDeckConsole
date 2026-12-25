@@ -71,5 +71,6 @@
  "freigeben": "release",
  "nur Weiß": "white only",
  "nur Weiß (Helligkeit, Farbtemperatur)": "white only (brightness, colour temperature)",
- "{n} Hue-Lampen angelegt (Universe {u}).": "{n} Hue lamps created (universe {u})."
+ "{n} Hue-Lampen angelegt (Universe {u}).": "{n} Hue lamps created (universe {u}).",
+ "Für Philips Hue fehlt unter Windows die Visual-C++-Laufzeit – Installer erneut ausführen und „Smart Home (Philips Hue)“ ankreuzen.": "Philips Hue needs the Visual C++ runtime on Windows, which is missing – run the installer again and tick “Smart Home (Philips Hue)”."
 }

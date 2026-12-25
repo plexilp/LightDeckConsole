@@ -35,6 +35,11 @@ function errorText(code, detail) {
   return detail && code !== 'link' ? `${s} (${detail})` : s;
 }
 
+/** Hinweis zum Gerät (volle Fassung von smarthome.status): Windows ohne Visual-C++-Laufzeit → kein OpenSSL, kein Hue-Stream */
+export function platformHint(st) {
+  return st?.hint === 'vcruntime' ? t('Für Philips Hue fehlt unter Windows die Visual-C++-Laufzeit – Installer erneut ausführen und „Smart Home (Philips Hue)“ ankreuzen.') : '';
+}
+
 /** Kopf-Knopf „⏹ Hue freigeben“ und Nachfrage beim Schließen. @param {{api, $, banner, askLogin, canOperate}} ctx */
 export function mountSmartHomeChip(ctx) {
   const { api, $, banner } = ctx;
@@ -120,6 +125,7 @@ export function mountSmartHome(ctx, chip) {
     box.innerHTML = `
       <div class="row pghead"><h3 class="shtitle">💡 ${t('Smart Home: Philips Hue')}</h3><span class="grow"></span>
         ${infoTip(t('Hue-Lampen werden wie Scheinwerfer gesteuert: Sie liegen in einem eigenen Universe, dessen Ausgang „Smart Home“ die Werte über die Hue-Bridge an die Lampen streamt (Entertainment). Gedacht für Stimmungen und ruhige Übergänge, nicht für schnelle Effekte.'), { topic: 'Smart Home' })}</div>
+      ${platformHint(st) ? `<p class="bad shvchint">⚠ ${esc(platformHint(st))}</p>` : ''}
       <div class="shstate ${cls}" role="status" aria-live="polite"><span class="shdot" aria-hidden="true"></span><span>${esc(line)}</span></div>
       <div class="row shbtns">
         ${h.inUse ? `<button type="button" class="danger" data-sh="release" ${op ? '' : 'disabled'}>⏹ ${t('Hue freigeben')}</button>` : ''}

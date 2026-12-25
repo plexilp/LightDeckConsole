@@ -71,5 +71,6 @@
  "freigeben": "zwolnij",
  "nur Weiß": "tylko biel",
  "nur Weiß (Helligkeit, Farbtemperatur)": "tylko biel (jasność, temperatura barwowa)",
- "{n} Hue-Lampen angelegt (Universe {u}).": "Dodano {n} lamp Hue (uniwersum {u})."
+ "{n} Hue-Lampen angelegt (Universe {u}).": "Dodano {n} lamp Hue (uniwersum {u}).",
+ "Für Philips Hue fehlt unter Windows die Visual-C++-Laufzeit – Installer erneut ausführen und „Smart Home (Philips Hue)“ ankreuzen.": "Dla Philips Hue brakuje w systemie Windows środowiska uruchomieniowego Visual C++ – uruchom instalator ponownie i zaznacz „Smart Home (Philips Hue)”."
 }

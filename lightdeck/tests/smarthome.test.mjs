@@ -87,6 +87,16 @@ try {
     g.ws.close();
   });
 
+  await step('Smart Home: Hinweis auf die Visual-C++-Laufzeit nur, wenn OpenSSL fehlt (erzwingbar mit LDC_SMARTHOME_VCHINT=1)', async () => {
+    assert.ok(first.tls && Array.isArray(first.tls.backends), 'TLS-Diagnose im Zustand');
+    const forced = process.env.LDC_SMARTHOME_VCHINT === '1';
+    assert.strictEqual(first.hint, forced || (process.platform === 'win32' && !first.tls.backends.includes('openssl')) ? 'vcruntime' : undefined, JSON.stringify(first.tls));
+    const g = client(); await g.open;
+    const gs = (await g.call('smarthome.status')).result;
+    assert.ok(!('tls' in gs) && !('hint' in gs), 'Gäste: Kurzfassung ohne Diagnose');
+    g.ws.close();
+  });
+
   await step('Smart Home: Bridge per mDNS finden (_hue._tcp), nur lokale Adressen', async () => {
     await api('smarthome.discover');
     const st = await waitFor(async () => { const s = await api('smarthome.status'); return !hue(s).discovering && hue(s).found.length ? s : null; }, 5000, 'Suche');
