@@ -444,6 +444,7 @@ private:
     QJsonObject buildInfo() const;
     QString updateMode() const;
     QJsonObject updateState() const;
+    static QJsonObject tlsInfo();
     void checkForUpdate();
     QJsonValue dispatchUpdate(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     void handleAudioLevels(const QVector<int> &levels, bool smooth);

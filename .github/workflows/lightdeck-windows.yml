@@ -77,16 +77,65 @@ jobs:
           path: dist/*.exe
           retention-days: 30
 
-      - name: Installer still installieren
+      # Update wie beim User: ältere Fassung (Release „Stabil“) installiert und im Hintergrund laufend, dann der neue Installer
+      # darüber. Die alte Fassung zeigt nebenbei den Fehler der Update-Prüfung (Fassungen bis 13.12.2026 ohne Ordner tls\).
+      - name: Alte Fassung (Release „Stabil“) installieren
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          Invoke-WebRequest -Uri https://github.com/plexilp/LightDeckConsole/releases/download/stabil/LightDeck-Console-Windows.exe -OutFile "$env:RUNNER_TEMP\alt.exe"
+          $p = Start-Process -FilePath "$env:RUNNER_TEMP\alt.exe" -ArgumentList '/S' -PassThru
+          if (-not $p.WaitForExit(300000)) { throw 'Installer (alt) hängt' }
+          Write-Host "alter Installer beendet mit Code $($p.ExitCode)"
+
+      - name: Alte Fassung im Hintergrund starten (Update-Prüfung über HTTPS)
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          APPDIR="$LOCALAPPDATA/Programs/LightDeck Console"
+          ls "$APPDIR/tls" 2>/dev/null || echo "alte Fassung: kein Ordner tls"
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LDC_ADMIN_PASSWORD=ci-test-admin-pw
+          "$APPDIR/qlcplus5.exe" --web --no3d > "$RUNNER_TEMP/qlc-alt.log" 2>&1 &
+          for i in $(seq 1 120); do curl -sf -m 5 http://127.0.0.1:9999/app/ -o /dev/null && break; sleep 1; done
+          cd lightdeck/tests && npm ci --no-audit --no-fund
+          LDC_UPDATE_DIAG_ONLY=1 node https_update.test.mjs || echo "(alte Fassung: Diagnose nicht möglich)"
+          tasklist //fi "imagename eq qlcplus5.exe"
+
+      - name: Neuen Installer über die laufende Fassung installieren
         shell: pwsh
         timeout-minutes: 10
         run: |
           $inst = (Get-ChildItem dist\LightDeck-Console-*.exe | Select-Object -First 1).FullName
-          Write-Host "Installiere $inst"
+          $old = @(Get-Process qlcplus5 -ErrorAction SilentlyContinue)
+          if (-not $old) { throw 'alte Fassung läuft nicht' }
+          Write-Host "Installiere $inst (alte Fassung läuft: PID $($old.Id))"
           $p = Start-Process -FilePath $inst -ArgumentList '/S' -PassThru
           if (-not $p.WaitForExit(300000)) { Get-Process | Sort-Object CPU -Descending | Select-Object -First 25 | Format-Table -AutoSize; throw 'Installer hängt' }
           Write-Host "Installer beendet mit Code $($p.ExitCode)"
-          Get-ChildItem "$env:LOCALAPPDATA\Programs\LightDeck Console" | Select-Object -First 40 | Format-Table Name, Length
+          if ($p.ExitCode -ne 0) { throw "Installer meldet Fehler $($p.ExitCode)" }
+          if (Get-Process -Id $old.Id -ErrorAction SilentlyContinue) { throw 'alte Fassung läuft noch' }
+          $dir = "$env:LOCALAPPDATA\Programs\LightDeck Console"
+          Get-ChildItem $dir | Select-Object -First 40 | Format-Table Name, Length
+          # Pflicht: TLS-Backends (sonst kein HTTPS) und die neuen Programmdateien
+          foreach ($f in 'tls\qschannelbackend.dll', 'tls\qopensslbackend.dll', 'libssl-3-x64.dll', 'libcrypto-3-x64.dll', 'openssl.cnf') { if (-not (Test-Path "$dir\$f")) { throw "$f fehlt in der Installation" } }
+          if ((Get-FileHash "$dir\qlcplus5.exe").Hash -ne (Get-FileHash C:\qlcplus\qlcplus5.exe).Hash) { throw 'qlcplus5.exe nicht ersetzt' }
+          if ((Get-FileHash "$dir\Web\lightdeck\build.json").Hash -ne (Get-FileHash C:\qlcplus\Web\lightdeck\build.json).Hash) { throw 'build.json nicht ersetzt' }
+
+      - name: Nach dem Update wieder gestartet, neue Fassung läuft
+        shell: bash
+        timeout-minutes: 5
+        run: |
+          for i in $(seq 1 60); do curl -sf -m 5 http://127.0.0.1:9999/app/ -o /dev/null && break; sleep 1; done
+          tasklist //fi "imagename eq qlcplus5.exe"
+          cd lightdeck/tests
+          BUILD=$(node -e "const W=require('ws');const w=new W('ws://127.0.0.1:9999/api/v2');w.on('open',()=>w.send(JSON.stringify({id:1,method:'system.info'})));w.on('message',m=>{const x=JSON.parse(m);if(x.id===1){console.log(x.result.build);process.exit(0)}});setTimeout(()=>process.exit(1),15000)")
+          echo "laufende Fassung: $BUILD (erwartet $GITHUB_SHA)"
+          test "$BUILD" = "$GITHUB_SHA"
+          taskkill //im qlcplus5.exe //f || true
+          sleep 2
+          # Daten der alten Fassung entfernen: die Tests danach starten wie bisher mit frischem Benutzerordner
+          rm -rf "$USERPROFILE/.qlcplus"
+          reg delete 'HKCU\Software\qlcplus' //f || true
 
       - name: Ohne Fenster starten und testen
         shell: bash
@@ -112,6 +161,9 @@ jobs:
           cd lightdeck/tests && npm ci --no-audit --no-fund
           if ! timeout 300 node smarthome.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
+          # Update-Prüfung über echtes HTTPS (github.com) mit OpenSSL, TLS-Diagnose
+          if ! LDC_EXPECT_OPENSSL=1 node https_update.test.mjs; then grep -a "TLS" ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
+          grep -a "\[LightDeck\] TLS" ../../qlc.log || true
           node web_import.test.mjs
           node qlcexport.test.mjs
           node colorcore.test.mjs
@@ -119,6 +171,50 @@ jobs:
           node rooms.test.mjs
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
           taskkill //im qlcplus5.exe //f || true
+
+      # Pfad mit Umlauten und Leerzeichen (Windows-Benutzername): OPENSSL_CONF/OPENSSL_MODULES aus qmlui/main.cpp
+      - name: Installieren nach „Prüfung Ä“ (Umlaute, Leerzeichen)
+        shell: pwsh
+        timeout-minutes: 10
+        run: |
+          $dir = "$env:LOCALAPPDATA\Pr$([char]0xFC)fung $([char]0xC4)\LightDeck Console"
+          $inst = (Get-ChildItem dist\LightDeck-Console-*.exe | Select-Object -First 1).FullName
+          $p = Start-Process -FilePath $inst -ArgumentList "/S /D=$dir" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw 'Installer hängt' }
+          if ($p.ExitCode -ne 0) { throw "Installer meldet Fehler $($p.ExitCode)" }
+          if (-not (Test-Path "$dir\qlcplus5.exe")) { throw "nicht installiert: $dir" }
+          "LDC_UMLAUT_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
+
+      - name: Aus „Prüfung Ä“ starten – HTTPS, Hue-DTLS, Gegenprobe ohne tls
+        shell: bash
+        timeout-minutes: 15
+        run: |
+          APPDIR="$LDC_UMLAUT_DIR"
+          rm -rf "$USERPROFILE/.qlcplus"; reg delete 'HKCU\Software\qlcplus' //f || true   # frisch wie beim ersten Lauf
+          echo "Programmordner: $APPDIR"
+          test -f "$APPDIR/qlcplus5.exe"
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LDC_ADMIN_PASSWORD=ci-test-admin-pw
+          cp build/plugins/smarthome/test/huedtlsrecv.exe "$APPDIR/"
+          export LDC_HUE_DTLS_RECV="$APPDIR/huedtlsrecv.exe"
+          export LDC_SMARTHOME_TEST=1 LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
+          export LDC_SMARTHOME_FILE="$(cygpath -m "$RUNNER_TEMP")/lightdeck-smarthome-umlaut.json" LDC_EXPECT_SMARTHOME=1
+          start() {
+            "$APPDIR/qlcplus5.exe" --web --no3d > "$1" 2>&1 &
+            for i in $(seq 1 120); do curl -sf -m 5 http://127.0.0.1:9999/app/ -o /dev/null && return 0; sleep 1; done
+            tail -80 "$1"; return 1
+          }
+          start qlc-umlaut.log
+          grep -a "\[LightDeck\] TLS" qlc-umlaut.log || true
+          cd lightdeck/tests
+          if ! LDC_EXPECT_OPENSSL=1 node https_update.test.mjs; then tail -60 ../../qlc-umlaut.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
+          if ! timeout 300 node smarthome.test.mjs; then tail -80 ../../qlc-umlaut.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
+          taskkill //im qlcplus5.exe //f || true; sleep 2
+          # Gegenprobe wie die Fassung vom 13.12.2026: ohne Ordner tls → verständlicher Fehler mit Link zum Installer
+          mv "$APPDIR/tls" "$APPDIR/tls-weg"
+          cd ../.. && start qlc-ohne-tls.log && cd lightdeck/tests
+          if ! LDC_EXPECT_TLS_MISSING=1 node https_update.test.mjs; then tail -60 ../../qlc-ohne-tls.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
+          taskkill //im qlcplus5.exe //f || true
+          mv "$APPDIR/tls-weg" "$APPDIR/tls"
 
   # nach grünem Test: Installer im Release „Entwicklungsstand“ bzw. „Stabil“ mit festem Namen veröffentlichen
   release:

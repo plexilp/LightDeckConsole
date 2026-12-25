@@ -124,6 +124,11 @@ cp "$QTDIR/plugins/platforms/qoffscreen.dll" platforms/   # für den Start ohne 
 mkdir -p tls
 cp "$QTDIR"/plugins/tls/*.dll tls/
 cp "$OSSL/libssl-3-x64.dll" "$OSSL/libcrypto-3-x64.dll" .
+# ohne TLS-Backend scheitert jede HTTPS-Verbindung („TLS initialization failed“, z. B. die Update-Prüfung): Pflicht
+for f in qschannelbackend.dll qopensslbackend.dll; do [ -f "tls/$f" ] || die "Qt-TLS-Plugin tls/$f fehlt"; done
+ls tls
+# abhängige DLLs von OpenSSL (Prüfung: VC++-Laufzeit nötig?)
+objdump -p libssl-3-x64.dll libcrypto-3-x64.dll 2>/dev/null | grep -i "DLL Name" | sort -u || true
 # eingebaute Pfade anzeigen (Prüfung): OPENSSL_CONF/OPENSSL_MODULES setzt qmlui/main.cpp auf den Programmordner
 grep -a -o -E '(OPENSSLDIR|MODULESDIR|ENGINESDIR): "[^"]*"' libcrypto-3-x64.dll | sort -u || true
 printf '# LightDeck Console: leere OpenSSL-Konfiguration (keine Einstellungen aus anderen Ordnern)\n' > openssl.cnf

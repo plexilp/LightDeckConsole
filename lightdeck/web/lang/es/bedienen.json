@@ -726,5 +726,8 @@
  "anderer Fader": "otro fader",
  "gesteuert durch: {who}": "controlado por: {who}",
  "{name} (Layout {layout})": "{name} (layout {layout})",
- "‚{name}‘": "«{name}»"
+ "‚{name}‘": "«{name}»",
+ "⤓ Installer von Hand herunterladen": "⤓ Descargar el instalador manualmente",
+ "Verschlüsselung (TLS):": "Cifrado (TLS):",
+ "nicht verfügbar": "no disponible"
 }

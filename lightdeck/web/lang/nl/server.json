@@ -273,5 +273,8 @@
  "Neuer Hersteller und neues Modell dürfen nicht leer sein": "Nieuwe fabrikant en nieuw model mogen niet leeg zijn",
  "Nicht alle Lampen ließen sich umstellen – der alte Gerätetyp bleibt erhalten": "Niet alle armaturen konden worden omgezet – het oude armatuurtype blijft behouden",
  "Standard-Geräte lassen sich nicht umbenennen – bitte als eigenes Gerät kopieren und die Kopie umbenennen": "Standaardapparaten kunnen niet worden hernoemd – kopieer ze als eigen apparaat en hernoem de kopie",
- "Ungültiger Dateiname": "Ongeldige bestandsnaam"
+ "Ungültiger Dateiname": "Ongeldige bestandsnaam",
+ "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "Geen beveiligde verbinding met de updateserver mogelijk, deze installatie mist TLS-ondersteuning ({1}). Download en installeer het nieuwe installatieprogramma handmatig.",
+ "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "Geen beveiligde verbinding met de updateserver mogelijk, deze installatie mist TLS-ondersteuning ({1}).",
+ "Keine Verbindung zum Update-Server möglich ({1})": "Geen verbinding met de updateserver mogelijk ({1})"
 }

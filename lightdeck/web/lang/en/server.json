@@ -273,5 +273,8 @@
  "Neuer Hersteller und neues Modell dürfen nicht leer sein": "New manufacturer and new model must not be empty",
  "Nicht alle Lampen ließen sich umstellen – der alte Gerätetyp bleibt erhalten": "Not all fixtures could be switched – the old fixture type is kept",
  "Standard-Geräte lassen sich nicht umbenennen – bitte als eigenes Gerät kopieren und die Kopie umbenennen": "Standard fixture types cannot be renamed – please copy as a custom fixture type and rename the copy",
- "Ungültiger Dateiname": "Invalid file name"
+ "Ungültiger Dateiname": "Invalid file name",
+ "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "No secure connection to the update server possible, this installation lacks TLS support ({1}). Please download and install the new installer manually.",
+ "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "No secure connection to the update server possible, this installation lacks TLS support ({1}).",
+ "Keine Verbindung zum Update-Server möglich ({1})": "Cannot connect to the update server ({1})"
 }

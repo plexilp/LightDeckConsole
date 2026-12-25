@@ -174,6 +174,8 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(&m_updateTimer, &QTimer::timeout, this, &LdcApi::checkForUpdate);
     m_updateTimer.start();
     QTimer::singleShot(60 * 1000, this, &LdcApi::checkForUpdate);
+    // TLS-Backends ins Protokoll (Fehlersuche: Update-Prüfung über HTTPS, Hue-Stream braucht OpenSSL)
+    QTimer::singleShot(0, this, []() { qInfo().noquote() << "[LightDeck] TLS:" << QJsonDocument(tlsInfo()).toJson(QJsonDocument::Compact); });
     // Numpad: gewähltes Gerät alle 2 s suchen bzw. nach dem Einstecken übernehmen (LDC_KEYPAD_TICK_MS für Tests)
     m_keypadTimer.setInterval(qEnvironmentVariableIsSet("LDC_KEYPAD_TICK_MS") ? qEnvironmentVariableIntValue("LDC_KEYPAD_TICK_MS") : 2000);
     connect(&m_keypadTimer, &QTimer::timeout, this, &LdcApi::keypadTick);

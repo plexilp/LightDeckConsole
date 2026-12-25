@@ -26,6 +26,7 @@
 #include <QNetworkAccessManager>
 #include <QNetworkReply>
 #include <QNetworkRequest>
+#include <QSslSocket>
 
 #include "ldcapi.h"
 
@@ -72,6 +73,23 @@ static QString releaseBase()
     return base.isEmpty() ? QStringLiteral("https://github.com/%1/releases/download").arg(kDefaultRepo) : base;
 }
 
+/*
+ * TLS-Backends für die Fehlersuche (Update-Dialog, Protokoll beim Start): Qt lädt sie als Plugins (Ordner tls\ unter Windows).
+ * Ohne passendes Backend scheitert jede HTTPS-Verbindung mit „TLS initialization failed“ (Windows-Fassungen bis 13.12.2026).
+ */
+QJsonObject LdcApi::tlsInfo()
+{
+    QJsonObject o{ { "backends", QJsonArray::fromStringList(QSslSocket::availableBackends()) },
+                   { "active", QSslSocket::activeBackend() }, { "ssl", QSslSocket::supportsSsl() },
+                   { "library", QSslSocket::sslLibraryVersionString() },
+                   { "buildLibrary", QSslSocket::sslLibraryBuildVersionString() } };
+#ifdef Q_OS_WIN
+    // OpenSSL-Konfiguration aus dem Programmordner (qmlui/main.cpp) – auch bei Umlauten/Leerzeichen im Pfad gefunden?
+    o.insert("opensslConf", QFile::exists(qEnvironmentVariable("OPENSSL_CONF")));
+#endif
+    return o;
+}
+
 QJsonObject LdcApi::updateState() const
 {
     QJsonObject cur = buildInfo();
@@ -93,7 +111,8 @@ QJsonObject LdcApi::updateState() const
                    { "available", !curCommit.isEmpty() && !newCommit.isEmpty() && curCommit != newCommit },
                    { "mode", updateMode() }, { "checking", m_updateChecking }, { "running", m_updateRunning },
                    { "error", m_updateError.isEmpty() ? QJsonValue() : QJsonValue(m_updateError) },
-                   { "checked", m_updateChecked.isValid() ? QJsonValue(m_updateChecked.toString(Qt::ISODate)) : QJsonValue() } };
+                   { "checked", m_updateChecked.isValid() ? QJsonValue(m_updateChecked.toString(Qt::ISODate)) : QJsonValue() },
+                   { "tls", tlsInfo() } };
     if (updateMode() == "download")
         o.insert("download", QStringLiteral("https://github.com/%1/releases/download/%2/LightDeck-Console-Windows.exe")
                                  .arg(kDefaultRepo, channel == "stabil" ? "stabil" : "entwicklungsstand"));
@@ -120,8 +139,15 @@ void LdcApi::checkForUpdate()
         m_updateChecked = QDateTime::currentDateTime();
         const QByteArray body = reply->readAll().left(256 * 1024);   // mit Versions-Feed (changes) einige KB
         const QJsonObject o = QJsonDocument::fromJson(body).object();
-        if (reply->error() != QNetworkReply::NoError || o.value("commit").toString().isEmpty())
-            m_updateError = QStringLiteral("Keine Verbindung zum Update-Server (%1)").arg(reply->errorString());
+        if (reply->error() != QNetworkReply::NoError && reply->url().scheme() == "https" && !QSslSocket::supportsSsl())
+            // kein TLS-Backend (z. B. Windows-Installer ohne Ordner tls\): hier hilft nur ein neuer Installer von Hand
+            m_updateError = updateMode() == "download"
+                ? QStringLiteral("Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung (%1). Bitte den neuen Installer von Hand herunterladen und installieren.")
+                      .arg(reply->errorString())
+                : QStringLiteral("Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung (%1).")
+                      .arg(reply->errorString());
+        else if (reply->error() != QNetworkReply::NoError || o.value("commit").toString().isEmpty())
+            m_updateError = QStringLiteral("Keine Verbindung zum Update-Server möglich (%1)").arg(reply->errorString());
         else
         {
             m_updateError.clear();

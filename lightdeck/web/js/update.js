@@ -38,10 +38,15 @@ export function mountUpdate(ctx) {
     else if (state.available) action = `<p class="muted small">${t('Auf diesem Gerät ist kein Update-Weg eingerichtet – siehe Hilfe (Raspberry Pi: <code>lightdeck update</code>; Server: Webhook in Portainer).')}</p>`;
     else if (cur.channel === 'dev') action = `<p class="muted small">${t('Diese Fassung ist selbst gebaut – Updates kommen über Git.')}</p>`;
     else if (lat) action = `<p>${t('✓ Das ist die neueste Fassung.')}</p>`;
+    // Prüfung gescheitert (z. B. ältere Windows-Fassung ohne TLS-Unterstützung): von Hand aktualisieren
+    if (state.error && state.mode === 'download' && !state.available && state.download) action += `<a class="btnlink" href="${esc(state.download)}">${t('⤓ Installer von Hand herunterladen')}</a>
+      <p class="muted small">${t('Installer starten, er ersetzt die alte Fassung. Projekte und Einstellungen bleiben erhalten.')}</p>`;
+    const tls = state.tls;
     $('#upBody').innerHTML = `<table class="kv">
         <tr><td>${t('Diese Fassung')}</td><td><b>${esc(CHANNEL[cur.channel] || cur.channel || '')}</b> · ${esc(short(cur.commit))} ${esc(when(cur.date))}</td></tr>
         <tr><td>${t('Neueste')}</td><td>${lat ? `${esc(short(lat.commit))} ${esc(when(lat.date))}` : (state.checking ? t('wird geprüft …') : '–')}</td></tr></table>
       ${state.error ? `<p class="bad small">${esc(tServer(state.error))}</p>` : ''}${action}
+      ${tls ? `<p class="muted small">${t('Verschlüsselung (TLS):')} ${esc(tls.ssl ? `${tls.active} · ${tls.library || '–'}` : t('nicht verfügbar'))}</p>` : ''}
       ${state.available && state.news?.length ? `<h4>${t('Was das Update bringt')}</h4><ol class="newslist">${state.news.slice(0, 20).map((c) => {
         const [h, rest] = splitTitle(c.title); return `<li><small class="muted">${esc(when(c.date))}</small><b>${esc(h)}</b>${rest ? `<span>${esc(rest)}</span>` : ''}</li>`; }).join('')}</ol>` : ''}`;
   }
