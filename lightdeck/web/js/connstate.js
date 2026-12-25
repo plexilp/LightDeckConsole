@@ -61,6 +61,7 @@ export function connLevel({ connected, connecting, stale, rtt, dropAgo, openAgo,
 export function mountConnState({ api, $, banner, isBusy = () => false }) {
   const errors = [];
   let overlayDismissed = false, shownText = '', lastErrBanner = 0;
+  let quit = false;   // LightDeck wurde beendet (system.quit): klare Tafel statt „verbinde neu …“; startet es wieder, verbindet die Seite von selbst
   const lag = lagMonitor();
   let current = { level: 'ok', why: '' };
   const fmtTime = (ms) => new Date(ms).toLocaleTimeString(locale(), { hour: '2-digit', minute: '2-digit', second: '2-digit' });
@@ -96,7 +97,10 @@ export function mountConnState({ api, $, banner, isBusy = () => false }) {
     const off = !api.connected, stale = api.staleMs;
     current = level();
     let cls = ({ ok: 'dot live', slow: 'dot warn', off: 'dot bad', busy: 'dot busy' })[current.level], text = '';
-    if (off) {
+    if (off && quit) {
+      cls = 'dot bad';
+      text = t('LightDeck ist beendet');
+    } else if (off) {
       cls = api.state === 'connecting' ? 'dot bad blink' : 'dot bad';
       if (!api.hello) text = t('verbinde …');
       else {
@@ -124,14 +128,19 @@ export function mountConnState({ api, $, banner, isBusy = () => false }) {
     document.body.classList.toggle('offline', locked);
     const box = $('#offlineBox');
     if (box) {
-      const show = off && !!api.hello && stale > OVERLAY_MS && !overlayDismissed;
+      const show = off && !!api.hello && (quit || stale > OVERLAY_MS) && !overlayDismissed;
       if (box.hidden === show) box.hidden = !show;
-      if (show) $('#offlineText').textContent = agoText(stale) + ' · ' + t('{n} Versuche', { n: api.stats.connects });
+      box.classList.toggle('quit', quit);
+      $('#offlineTitle').textContent = quit ? t('LightDeck ist beendet') : t('Keine Verbindung zum Pult');
+      if (show) $('#offlineText').textContent = quit ? t('Am PC über das Startmenü wieder starten („LightDeck Console“). Diese Seite verbindet sich dann von selbst.')
+        : agoText(stale) + ' · ' + t('{n} Versuche', { n: api.stats.connects });
     }
     if (!off) overlayDismissed = false;
   }
   setInterval(update, 500);
   api.on('state', update);
+  api.on('system.quit', () => { quit = true; overlayDismissed = false; update(); });
+  api.on('hello', () => { quit = false; });
   // Feld zum Status-Punkt
   const panel = $('#connPanel'), cbtn = $('#connBtn');
   const setPanel = (open) => {

@@ -276,5 +276,6 @@
  "Ungültiger Dateiname": "Ongeldige bestandsnaam",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "Geen beveiligde verbinding met de updateserver mogelijk, deze installatie mist TLS-ondersteuning ({1}). Download en installeer het nieuwe installatieprogramma handmatig.",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "Geen beveiligde verbinding met de updateserver mogelijk, deze installatie mist TLS-ondersteuning ({1}).",
- "Keine Verbindung zum Update-Server möglich ({1})": "Geen verbinding met de updateserver mogelijk ({1})"
+ "Keine Verbindung zum Update-Server möglich ({1})": "Geen verbinding met de updateserver mogelijk ({1})",
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Afsluiten kan hier niet – LightDeck draait als dienst en start vanzelf opnieuw (gebruik Herstarten)"
 }

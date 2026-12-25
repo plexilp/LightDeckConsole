@@ -276,5 +276,6 @@
  "Ungültiger Dateiname": "Nieprawidłowa nazwa pliku",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "Bezpieczne połączenie z serwerem aktualizacji jest niemożliwe, tej instalacji brakuje obsługi TLS ({1}). Pobierz i zainstaluj nowy instalator ręcznie.",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "Bezpieczne połączenie z serwerem aktualizacji jest niemożliwe, tej instalacji brakuje obsługi TLS ({1}).",
- "Keine Verbindung zum Update-Server möglich ({1})": "Nie można połączyć się z serwerem aktualizacji ({1})"
+ "Keine Verbindung zum Update-Server möglich ({1})": "Nie można połączyć się z serwerem aktualizacji ({1})",
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Tutaj nie można zamknąć – LightDeck działa jako usługa i uruchamia się ponownie sam (użyj Uruchom ponownie)"
 }

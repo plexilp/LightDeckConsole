@@ -135,5 +135,14 @@
  "🖨 Drucken …": "🖨 Afdrukken …",
  "🖼 Raumbild-Qualität": "🖼 Kwaliteit ruimtebeeld",
  "🗄 Sicherungen": "🗄 Back-ups",
- "🛠 System": "🛠 Systeem"
+ "🛠 System": "🛠 Systeem",
+ "LightDeck ist beendet": "LightDeck is afgesloten",
+ "Am PC über das Startmenü wieder starten („LightDeck Console“). Diese Seite verbindet sich dann von selbst.": "Start het opnieuw op de pc via het startmenu (‘LightDeck Console’). Deze pagina maakt dan vanzelf weer verbinding.",
+ "LightDeck jetzt beenden?\nDanach ist das Pult von keinem Gerät mehr erreichbar (auch nicht von Handy oder Tablet), bis es am PC wieder gestartet wird.": "LightDeck nu afsluiten?\nDaarna is de lichttafel vanaf geen enkel apparaat meer bereikbaar (ook niet vanaf telefoon of tablet), totdat hij op de pc opnieuw wordt gestart.",
+ "Beenden": "Afsluiten",
+ "Licht vorher aus": "Licht eerst uit",
+ "Licht so lassen": "Licht zo laten",
+ "⏻ LightDeck beenden": "⏻ LightDeck afsluiten",
+ "Programm auf diesem PC schließen – danach von keinem Gerät mehr erreichbar": "Programma op deze pc sluiten – daarna vanaf geen enkel apparaat meer bereikbaar",
+ "Beenden …": "Afsluiten …"
 }

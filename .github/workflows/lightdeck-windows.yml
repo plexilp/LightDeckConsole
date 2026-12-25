@@ -160,10 +160,10 @@ jobs:
           test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:9999/)" = 401
           cd lightdeck/tests && npm ci --no-audit --no-fund
           if ! timeout 300 node smarthome.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
-          if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
-          # Update-Prüfung über echtes HTTPS (github.com) mit OpenSSL, TLS-Diagnose
+          # Update-Prüfung über echtes HTTPS (github.com) mit OpenSSL, TLS-Diagnose (vor api_v2: dort Fehlversuche bei der Anmeldung)
           if ! LDC_EXPECT_OPENSSL=1 node https_update.test.mjs; then grep -a "TLS" ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           grep -a "\[LightDeck\] TLS" ../../qlc.log || true
+          if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           node web_import.test.mjs
           node qlcexport.test.mjs
           node colorcore.test.mjs
@@ -208,7 +208,11 @@ jobs:
           cd lightdeck/tests
           if ! LDC_EXPECT_OPENSSL=1 node https_update.test.mjs; then tail -60 ../../qlc-umlaut.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           if ! timeout 300 node smarthome.test.mjs; then tail -80 ../../qlc-umlaut.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
-          taskkill //im qlcplus5.exe //f || true; sleep 2
+          # Beenden über die API (Knopf „LightDeck beenden“): Programm muss sich selbst schließen
+          if ! node quit.test.mjs; then tail -40 ../../qlc-umlaut.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
+          for i in $(seq 1 20); do tasklist //fi "imagename eq qlcplus5.exe" | grep -qi qlcplus5 || break; sleep 1; done
+          if tasklist //fi "imagename eq qlcplus5.exe" | grep -qi qlcplus5; then echo "qlcplus5.exe läuft nach system.quit noch"; taskkill //im qlcplus5.exe //f; exit 1; fi
+          echo "✔ qlcplus5.exe nach system.quit beendet"
           # Gegenprobe wie die Fassung vom 13.12.2026: ohne Ordner tls → verständlicher Fehler mit Link zum Installer
           mv "$APPDIR/tls" "$APPDIR/tls-weg"
           cd ../.. && start qlc-ohne-tls.log && cd lightdeck/tests

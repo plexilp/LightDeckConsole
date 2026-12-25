@@ -135,5 +135,14 @@
  "🖨 Drucken …": "🖨 Imprimer …",
  "🖼 Raumbild-Qualität": "🖼 Qualité de la vue de la salle",
  "🗄 Sicherungen": "🗄 Sauvegardes",
- "🛠 System": "🛠 Système"
+ "🛠 System": "🛠 Système",
+ "LightDeck ist beendet": "LightDeck est fermé",
+ "Am PC über das Startmenü wieder starten („LightDeck Console“). Diese Seite verbindet sich dann von selbst.": "Relancez-le sur le PC depuis le menu Démarrer (« LightDeck Console »). Cette page se reconnectera alors d’elle-même.",
+ "LightDeck jetzt beenden?\nDanach ist das Pult von keinem Gerät mehr erreichbar (auch nicht von Handy oder Tablet), bis es am PC wieder gestartet wird.": "Fermer LightDeck maintenant ?\nEnsuite, la console n’est plus accessible depuis aucun appareil (ni téléphone ni tablette) jusqu’à ce qu’elle soit relancée sur le PC.",
+ "Beenden": "Fermer",
+ "Licht vorher aus": "Éteindre la lumière avant",
+ "Licht so lassen": "Laisser la lumière telle quelle",
+ "⏻ LightDeck beenden": "⏻ Fermer LightDeck",
+ "Programm auf diesem PC schließen – danach von keinem Gerät mehr erreichbar": "Fermer le programme sur ce PC – ensuite plus accessible depuis aucun appareil",
+ "Beenden …": "Fermer …"
 }

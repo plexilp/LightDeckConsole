@@ -28,6 +28,7 @@ export const dialogs = {
   alert: (m, o) => uiAlert(m, o),
   confirm: (m, o) => uiConfirm(m, o),
   prompt: (m, d, o) => uiPrompt(m, d, o),
+  confirmChoice: (m, o) => uiConfirmChoice(m, o),
   /** offene eigene Dialoge (oberster zuletzt) */
   get open() { return [...document.querySelectorAll('dialog.uidlg[open]')]; },
 };
@@ -52,6 +53,7 @@ function show(o) {
     const okLabel = o.ok || t('OK');
     dlg.innerHTML = `${o.title ? `<h2 id="${id}t" class="uidlg-title">${escHtml(o.title)}</h2>` : ''}
       <p id="${id}m" class="uidlg-msg">${escHtml(o.message)}</p>
+      ${o.choices ? `<div class="uidlg-choices" role="radiogroup">${o.choices.map((c) => `<label><input type="radio" name="${id}c" value="${escHtml(c.value)}"${c.value === o.choice ? ' checked' : ''}> ${escHtml(c.label)}</label>`).join('')}</div>` : ''}
       ${o.type === 'prompt' ? `<input class="uidlg-in" type="text" autocomplete="off" spellcheck="false" aria-labelledby="${id}m" ${o.placeholder ? `placeholder="${escHtml(o.placeholder)}"` : ''} ${o.maxLength ? `maxlength="${Number(o.maxLength)}"` : ''}>` : ''}
       <div class="uidlg-btns">
         ${o.type === 'alert' ? '' : `<button type="button" class="secondary" data-uidlg="cancel">${escHtml(o.cancel || t('Abbrechen'))}</button>`}
@@ -74,7 +76,8 @@ function show(o) {
       if (dlg.open) dlg.close(ok ? 'ok' : 'cancel');
       dlg.remove();
       if (prevFocus?.isConnected && !dialogs.open.length) prevFocus.focus?.({ preventScroll: true });
-      resolve(o.type === 'prompt' ? { ok, value } : { ok });
+      const choice = dlg.querySelector('.uidlg-choices input:checked')?.value;
+      resolve(o.type === 'prompt' ? { ok, value } : { ok, choice });
     };
     dlg.addEventListener('click', (e) => {
       const b = e.target.closest('button[data-uidlg]');
@@ -114,6 +117,7 @@ async function answerForTests(dlg, o, input, finish) {
   if (a === undefined || a === null || !dlg.isConnected) return;
   const r = typeof a === 'object' ? a : (typeof a === 'string' ? { ok: true, value: a } : { ok: !!a });
   if (input && r.ok && r.value !== undefined) input.value = r.value;
+  if (r.choice !== undefined) { const c = [...dlg.querySelectorAll('.uidlg-choices input')].find((x) => x.value === r.choice); if (c) c.checked = true; }
   const b = dlg.querySelector(`[data-uidlg="${r.ok ? 'ok' : 'cancel'}"]`) || dlg.querySelector('[data-uidlg="ok"]');
   if (b) b.click(); else finish(r.ok);
 }
@@ -128,6 +132,17 @@ export async function uiAlert(message, o = {}) { await show({ ...o, type: 'alert
  * @returns {Promise<boolean>}
  */
 export async function uiConfirm(message, o = {}) { return (await show({ ...o, type: 'confirm', message: String(message ?? '') })).ok; }
+
+/**
+ * Rückfrage mit Auswahl (Optionsfelder), z. B. „Licht so lassen“ / „Licht vorher aus“.
+ * @param {string} message
+ * @param {{choices: {value: string, label: string}[], choice?: string, title?: string, ok?: string, cancel?: string, danger?: boolean}} o
+ * @returns {Promise<string|null>} gewählter Wert oder null (abgebrochen)
+ */
+export async function uiConfirmChoice(message, o) {
+  const r = await show({ ...o, type: 'confirm', message: String(message ?? '') });
+  return r.ok ? (r.choice ?? o.choice ?? null) : null;
+}
 
 /**
  * Eingabe (wie prompt): Vorgabe markiert, Enter bestätigt, Esc bricht ab.

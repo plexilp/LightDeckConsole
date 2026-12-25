@@ -641,6 +641,10 @@ dialog.uidlg .uidlg-title { margin: 0 0 8px; font-size: 17px; }
 dialog.uidlg .uidlg-msg { margin: 0 0 14px; font-size: 15px; line-height: 1.45; white-space: pre-line; overflow-wrap: anywhere; color: var(--text); }
 dialog.uidlg .uidlg-in { display: block; width: 100%; box-sizing: border-box; min-height: 44px; font-size: 16px; margin: 0 0 14px; }
 dialog.uidlg .uidlg-in:focus { outline: 2px solid var(--c-brand); outline-offset: 1px; }
+dialog.uidlg .uidlg-choices { display: grid; gap: 6px; margin: 0 0 14px; }
+dialog.uidlg .uidlg-choices label { display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 0 10px; border: 1px solid var(--line2); border-radius: 10px; cursor: pointer; font-size: 15px; }
+dialog.uidlg .uidlg-choices label:has(input:checked) { border-color: var(--c-brand); }
+dialog.uidlg .uidlg-choices input { width: 20px; height: 20px; margin: 0; }
 dialog.uidlg .uidlg-btns { display: flex; justify-content: flex-end; gap: 8px; flex-wrap: wrap; }
 dialog.uidlg .uidlg-btns button { min-height: 44px; min-width: 104px; padding: 8px 16px; border-radius: 10px; font-size: 15px; }
 dialog.uidlg .uidlg-btns button.secondary { background: var(--panel); border: 1px solid var(--line2); color: var(--text); }

@@ -5131,6 +5131,9 @@ await step('⚙ Einstellungen (R2): Reiter, Deep-Link, altes „Zugang“ öffne
   // Deep-Link
   await page.evaluate(() => { location.hash = '#einstellungen/system'; });
   await page.waitForSelector('#dlgSettings[open] [data-panel="system"]:not([hidden])', { timeout: T(5000) });
+  // „LightDeck beenden“ nur, wo das Programm sich beenden lässt (Windows) – hier (Linux) versteckt, „Neu starten“ sichtbar
+  await sleep(500);
+  assert.deepStrictEqual(await page.evaluate(() => [document.querySelector('#stQuitRow').hidden, document.querySelector('#stRestart').closest('.strow').hidden]), [true, false]);
   await closeSettings();
   // alter Einstieg „Zugang & PINs“ (z. B. aus „Erste Schritte“) öffnet den Reiter Zugang mit Rollen-Übersicht und angemeldeten Geräten
   await page.evaluate(() => window.ldc.settings.open('zugang'));
@@ -6967,10 +6970,23 @@ await step('Eigene Rückfragen (uidialog.js): Esc = Abbrechen, Gefahr rot mit Ve
     assert.strictEqual((await res(7))[6], false);
     assert.ok(await page.evaluate(() => document.querySelector('#dlgPalette').open), 'Suche noch offen');
     await page.keyboard.press('Escape');
+    // Rückfrage mit Auswahl (wie „LightDeck beenden“: Licht vorher aus / so lassen): Vorgabe gewählt, Wechsel, Abbrechen = null
+    const choice = `d.confirmChoice('Beenden?', { danger: true, ok: 'Beenden', choice: 'off', choices: [{ value: 'off', label: 'Licht vorher aus' }, { value: 'keep', label: 'Licht so lassen' }] })`;
+    await open(choice);
+    await page.waitForSelector('dialog.uidlg[open] .uidlg-choices', { timeout: T(3000) });
+    assert.deepStrictEqual(await page.evaluate(() => [...document.querySelectorAll('dialog.uidlg[open] .uidlg-choices input')].map((i) => [i.value, i.checked])), [['off', true], ['keep', false]]);
+    assert.deepStrictEqual([(await top()).focus, (await top()).okDanger], ['cancel', true], 'Gefahr: Fokus auf Abbrechen');
+    await page.click('dialog.uidlg[open] .uidlg-choices input[value="keep"]');
+    await page.click('dialog.uidlg[open] [data-uidlg="ok"]');
+    assert.strictEqual((await res(8))[7], 'keep', 'gewählt: Licht so lassen');
+    await open(choice);
+    await page.waitForSelector('dialog.uidlg[open] .uidlg-choices', { timeout: T(3000) });
+    await page.keyboard.press('Escape');
+    assert.strictEqual((await res(9))[8], null, 'Abbrechen');
     // Testzugang autoAnswer
     await page.evaluate(() => { window.ldc.dialogs.autoAnswer = (i) => (i.type === 'prompt' ? 'auto ' + i.defaultValue : true); });
     await open(`d.prompt('Name:', 'X')`);
-    assert.strictEqual((await res(8))[7], 'auto X');
+    assert.strictEqual((await res(10))[9], 'auto X');
   } finally {
     await page.evaluate(() => { window.ldc.dialogs.autoAnswer = null; window.ldc.dialogs.bridge = true; for (const d of window.ldc.dialogs.open) d.close(); });
   }
