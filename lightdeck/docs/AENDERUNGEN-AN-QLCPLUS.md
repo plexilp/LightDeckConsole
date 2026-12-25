@@ -21,6 +21,7 @@ eigene RGB-Skripte. Jede geänderte Stelle ist mit „LightDeck Console“ marki
 | `engine/src/fixture.{h,cpp}`, `qlcfixturedefcache.{h,cpp}` | Gerätedefinition tauschen, ohne die alte sofort zu löschen | Beim Ersetzen/Neuladen eines Gerätetyps zeigten Lampen, Szenen und Oberfläche noch auf die gelöschte Definition → Absturz. |
 | `engine/src/scriptrunner.{h,cpp}` | Skripte sehen nur noch die Skript-Befehle (nicht den Thread selbst); Prüfung bricht Endlosschleifen nach 500 ms ab; `systemCommand` nur mit `LDC_SCRIPT_SYSTEM=1` | Ein Skript konnte QLC+ anhalten/abstürzen lassen; ein fremdes Projekt hätte über den Browser Programme auf dem Gerät starten können. |
 | `engine/src/rgbmatrix.cpp` | „Dimmer mitsteuern“ wirkt auch im RGB-Modus | Lampen mit eigenem Dimmerkanal blieben bei RGB-Mustern dunkel. |
+| `engine/src/rgbmatrix.{h,cpp}` | Ausblendzeit nur, wenn der ganze Kopf dunkel wird; geht bei einem Farbwechsel nur ein Farbkanal auf 0, gilt die Einblendzeit | Regenbogen & Co. sprangen an Blau, Rot und Grün hart statt überzublenden (Ausblendzeit meist 0). |
 | `qmlui/fixturemanager.cpp` | Baum der Oberfläche nur anfassen, wenn es ihn gibt | Absturz ohne Bildschirm (Pi) bzw. wenn Lampen über die Web-API geändert werden. |
 | `webaccess/src/qhttpserver/*` | Größenbegrenzung für Anfragen (8 MB, Upload 64 MB, `/mcp` 1 MB, gesamt 160 MB) und WebSocket-Nachrichten (4 MB); tote Verbindungen nach ~25 s ohne Antwort schließen | Ein Gerät im Netz konnte den Speicher füllen; gesperrte Handys hielten Verbindungen minutenlang offen, Ereignisse stauten sich. |
 

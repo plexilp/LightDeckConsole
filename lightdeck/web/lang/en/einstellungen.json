@@ -135,5 +135,14 @@
  "🖨 Drucken …": "🖨 Print …",
  "🖼 Raumbild-Qualität": "🖼 Room view quality",
  "🗄 Sicherungen": "🗄 Backups",
- "🛠 System": "🛠 System"
+ "🛠 System": "🛠 System",
+ "LightDeck ist beendet": "LightDeck has been shut down",
+ "Am PC über das Startmenü wieder starten („LightDeck Console“). Diese Seite verbindet sich dann von selbst.": "Start it again on the PC from the Start menu (“LightDeck Console”). This page will then reconnect by itself.",
+ "LightDeck jetzt beenden?\nDanach ist das Pult von keinem Gerät mehr erreichbar (auch nicht von Handy oder Tablet), bis es am PC wieder gestartet wird.": "Shut down LightDeck now?\nAfterwards the console can no longer be reached from any device (not from phones or tablets either) until it is started again on the PC.",
+ "Beenden": "Shut down",
+ "Licht vorher aus": "Lights off first",
+ "Licht so lassen": "Leave lights as they are",
+ "⏻ LightDeck beenden": "⏻ Shut down LightDeck",
+ "Programm auf diesem PC schließen – danach von keinem Gerät mehr erreichbar": "Close the program on this PC – afterwards it can no longer be reached from any device",
+ "Beenden …": "Shut down …"
 }

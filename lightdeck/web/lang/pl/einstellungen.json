@@ -135,5 +135,14 @@
  "🖨 Drucken …": "🖨 Drukuj …",
  "🖼 Raumbild-Qualität": "🖼 Jakość widoku sali",
  "🗄 Sicherungen": "🗄 Kopie zapasowe",
- "🛠 System": "🛠 System"
+ "🛠 System": "🛠 System",
+ "LightDeck ist beendet": "LightDeck został zamknięty",
+ "Am PC über das Startmenü wieder starten („LightDeck Console“). Diese Seite verbindet sich dann von selbst.": "Uruchom go ponownie na komputerze z menu Start („LightDeck Console”). Ta strona połączy się wtedy sama.",
+ "LightDeck jetzt beenden?\nDanach ist das Pult von keinem Gerät mehr erreichbar (auch nicht von Handy oder Tablet), bis es am PC wieder gestartet wird.": "Zamknąć teraz LightDeck?\nPotem konsola nie będzie dostępna z żadnego urządzenia (także z telefonu ani tabletu), dopóki nie zostanie ponownie uruchomiona na komputerze.",
+ "Beenden": "Zamknij",
+ "Licht vorher aus": "Najpierw wyłącz światło",
+ "Licht so lassen": "Zostaw światło bez zmian",
+ "⏻ LightDeck beenden": "⏻ Zamknij LightDeck",
+ "Programm auf diesem PC schließen – danach von keinem Gerät mehr erreichbar": "Zamknij program na tym komputerze – potem niedostępny z żadnego urządzenia",
+ "Beenden …": "Zamknij …"
 }

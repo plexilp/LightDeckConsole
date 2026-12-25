@@ -9,7 +9,7 @@
 import { t, tn, locale } from './i18n.js';
 import { notesShown, setNotesShown } from './notes.js';
 import { PING_PREF, TIMINGS } from './connstate.js';
-import { uiConfirm } from './uidialog.js';
+import { uiConfirm, uiConfirmChoice } from './uidialog.js';
 
 export const TABS = ['geraet', 'projekt', 'verbindung', 'zugang', 'system'];
 const HASH = /^#einstellungen(?:\/([a-z]+))?$/;
@@ -233,11 +233,25 @@ export function mountSettings(ctx) {
   function renderSystem() {
     const i = ctx.st?.info;
     $('#stAbout').textContent = i ? t('{name} · API {api} · Basis QLC+ {qlc}', { name: i.name, api: i.api, qlc: i.qlcVersion }) : '';
+    // „Beenden“ nur, wo es geht (Windows, kein Dienst) und nur für Admins
+    $('#stQuitRow').hidden = true;
+    if (api.can('admin')) api.call('system.capabilities').then((c) => { $('#stQuitRow').hidden = !(c.canQuit && api.can('admin')); }).catch(() => {});
   }
   $('#stBackups').onclick = () => { ctx.runMenu('projects'); setTimeout(() => { const d = $('#pjAuto'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }, 300); };
   $('#stRestart').onclick = async () => {
     if (!(await uiConfirm(t('LightDeck jetzt neu starten?\nDas Licht geht kurz aus, alle Geräte verbinden sich danach von selbst wieder.'), { danger: true, ok: t('Neu starten') }))) return;
     try { await api.call('system.restart'); banner(t('Startet neu … die Seite verbindet sich gleich wieder.')); dlg.close(); } catch (e) { banner(e.message, 'bad'); }
+  };
+
+  $('#stQuit').onclick = async () => {
+    const lights = await uiConfirmChoice(t('LightDeck jetzt beenden?\nDanach ist das Pult von keinem Gerät mehr erreichbar (auch nicht von Handy oder Tablet), bis es am PC wieder gestartet wird.'),
+      { danger: true, ok: t('Beenden'), choice: 'off', choices: [{ value: 'off', label: t('Licht vorher aus') }, { value: 'keep', label: t('Licht so lassen') }] });
+    if (!lights) return;
+    try {
+      const af = await api.call('project.extra.get', { key: 'allOffFadeMs' }).catch(() => null);
+      await api.call('system.quit', { lights, fade: typeof af?.value === 'number' ? af.value : 1000 });
+      dlg.close();
+    } catch (e) { banner(e.message, 'bad'); }
   };
 
   return { open, showTab, get tab() { return tab; }, get isOpen() { return dlg.open; } };

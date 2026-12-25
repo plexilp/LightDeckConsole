@@ -135,5 +135,14 @@
  "🖨 Drucken …": "🖨 Imprimir …",
  "🖼 Raumbild-Qualität": "🖼 Calidad de la vista de la sala",
  "🗄 Sicherungen": "🗄 Copias de seguridad",
- "🛠 System": "🛠 Sistema"
+ "🛠 System": "🛠 Sistema",
+ "LightDeck ist beendet": "LightDeck se ha cerrado",
+ "Am PC über das Startmenü wieder starten („LightDeck Console“). Diese Seite verbindet sich dann von selbst.": "Vuelve a iniciarlo en el PC desde el menú Inicio («LightDeck Console»). Esta página se reconectará sola.",
+ "LightDeck jetzt beenden?\nDanach ist das Pult von keinem Gerät mehr erreichbar (auch nicht von Handy oder Tablet), bis es am PC wieder gestartet wird.": "¿Cerrar LightDeck ahora?\nDespués la consola no será accesible desde ningún dispositivo (tampoco desde el móvil o la tableta) hasta que se vuelva a iniciar en el PC.",
+ "Beenden": "Cerrar",
+ "Licht vorher aus": "Apagar la luz antes",
+ "Licht so lassen": "Dejar la luz como está",
+ "⏻ LightDeck beenden": "⏻ Cerrar LightDeck",
+ "Programm auf diesem PC schließen – danach von keinem Gerät mehr erreichbar": "Cerrar el programa en este PC – después no será accesible desde ningún dispositivo",
+ "Beenden …": "Cerrar …"
 }

@@ -174,6 +174,8 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     connect(&m_updateTimer, &QTimer::timeout, this, &LdcApi::checkForUpdate);
     m_updateTimer.start();
     QTimer::singleShot(60 * 1000, this, &LdcApi::checkForUpdate);
+    // TLS-Backends ins Protokoll (Fehlersuche: Update-Prüfung über HTTPS, Hue-Stream braucht OpenSSL)
+    QTimer::singleShot(0, this, []() { qInfo().noquote() << "[LightDeck] TLS:" << QJsonDocument(tlsInfo()).toJson(QJsonDocument::Compact); });
     // Numpad: gewähltes Gerät alle 2 s suchen bzw. nach dem Einstecken übernehmen (LDC_KEYPAD_TICK_MS für Tests)
     m_keypadTimer.setInterval(qEnvironmentVariableIsSet("LDC_KEYPAD_TICK_MS") ? qEnvironmentVariableIntValue("LDC_KEYPAD_TICK_MS") : 2000);
     connect(&m_keypadTimer, &QTimer::timeout, this, &LdcApi::keypadTick);
@@ -585,7 +587,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 {
     static const QHash<QString, Role> roles = {
         { "system.info", Nobody }, { "system.capabilities", Nobody }, { "auth.whoami", Nobody },
-        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "system.backups.list", Admin }, { "system.backups.get", Admin }, { "system.backups.create", Admin }, { "system.backups.settings", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
+        { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.quit", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "system.backups.list", Admin }, { "system.backups.get", Admin }, { "system.backups.create", Admin }, { "system.backups.settings", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin }, { "auth.sessions.list", Admin }, { "auth.sessions.revoke", Admin }, { "system.clients", Technician },
         { "mcp.settings.get", Admin }, { "mcp.settings.set", Admin }, { "mcp.key.create", Admin }, { "mcp.key.revoke", Admin }, { "mcp.changes.get", Admin }, { "mcp.changes.undo", Admin }, { "mcp.session.revert", Admin }, { "mcp.marks.accept", Technician }, { "mcp.snapshot.reply", Guest }, { "mcp.preview.get", Guest }, { "mcp.preview.stop", Operator },
@@ -629,7 +631,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
 
 QStringList LdcApi::methodNames() const
 {
-    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.update.check", "system.update.run", "system.backup", "system.restore", "system.backups.list", "system.backups.get", "system.backups.create", "system.backups.settings", "auth.whoami", "auth.login", "auth.logout",
+    return QStringList{ "system.info", "system.capabilities", "system.network", "system.time", "system.log", "system.restart", "system.quit", "system.update.check", "system.update.run", "system.backup", "system.restore", "system.backups.list", "system.backups.get", "system.backups.create", "system.backups.settings", "auth.whoami", "auth.login", "auth.logout",
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "auth.sessions.list", "auth.sessions.revoke", "system.clients", "mcp.settings.get", "mcp.settings.set", "mcp.key.create", "mcp.key.revoke", "mcp.changes.get", "mcp.changes.undo", "mcp.session.revert", "mcp.marks.accept", "mcp.snapshot.reply", "mcp.preview.get", "mcp.preview.stop", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.usage", "chgroup.list", "chgroup.create", "chgroup.update", "chgroup.delete", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
@@ -669,8 +671,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return QJsonObject{ { "api", apiVersion() }, { "methods", QJsonArray::fromStringList(methodNames()) },
                             { "events", QJsonArray{ "engine.level", "engine.override", "io.changed", "function.state", "function.list", "function.intensity", "function.changed", "cue.state",
                                                     "fixture.list", "fixture.changed", "group.list", "palette.list", "engine.state",
-                                                    "universe.values", "project.state", "project.saving", "project.extra", "show.state", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change", "mcp.snapshot.request", "mcp.snapshot.done", "mcp.preview", "smarthome.state" } },
-                            { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } } };
+                                                    "universe.values", "project.state", "project.saving", "project.extra", "show.state", "schedule.fired", "input.value", "input.feedback", "input.action", "input.log", "emergency.fired", "keypad.state", "chgroup.list", "audio.levels", "system.update", "song.state", "mcp.change", "mcp.snapshot.request", "mcp.snapshot.done", "mcp.preview", "smarthome.state", "system.quit" } },
+                            { "topics", QJsonArray{ "functions", "fixtures", "engine", "universe.<n>", "project" } },
+                            { "canQuit", canQuit() } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
     if (method == "system.clients" || method.startsWith("auth.sessions."))
@@ -728,6 +731,35 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             emit requestAppAction("app.exit", QVariantMap{ { "code", 75 } }, res);
         });
         return QJsonObject{ { "restarting", true } };
+    }
+    if (method == "system.quit")
+    {
+        // LightDeck Console: Programm beenden (nur Windows, von Hand gestartet; ein Dienst würde es sofort neu starten).
+        // lights "off": wie „Alles aus“ (stoppen, alles freigeben) und die Ausblendzeit abwarten
+        if (!canQuit())
+        {
+            errCode = "unsupported";
+            errMsg = "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)";
+            return QJsonValue();
+        }
+        const QString lights = params.value("lights").toString("off");
+        if (lights != "off" && lights != "keep")
+            return invalid("\"lights\" muss \"off\" oder \"keep\" sein");
+        int wait = 300;
+        if (lights == "off")
+        {
+            const int fade = qBound(0, params.value("fade").toInt(1000), 10000);
+            QString c, m;
+            dispatch(client, "function.stopAll", QJsonObject{ { "fade", fade } }, c, m);
+            dispatch(client, "engine.releaseAll", QJsonObject(), c, m);
+            wait = qMax(1000, fade + 300);
+        }
+        broadcast("project", "system.quit", QJsonObject{ { "by", client.user }, { "lights", lights } });
+        QTimer::singleShot(wait, this, [this]() {
+            QVariantMap res;
+            emit requestAppAction("app.exit", QVariantMap{ { "code", 0 } }, res);
+        });
+        return QJsonObject{ { "quitting", true }, { "ms", wait } };
     }
     if (method == "system.time")
     {
@@ -3773,6 +3805,16 @@ void LdcApi::sendUniverse(QHttpConnection *conn, Client &client, quint32 index, 
 /*********************************************************************
  * Protokoll (LightDeck Console)
  *********************************************************************/
+
+bool LdcApi::canQuit() const
+{
+    // nur unter Windows, und nicht unter einem Dienst (der würde neu starten); LDC_RESTARTABLE wie bei system.restart
+#ifdef Q_OS_WIN
+    return !qEnvironmentVariableIsSet("LDC_RESTARTABLE");
+#else
+    return false;
+#endif
+}
 
 bool LdcApi::logged(const QString &method) const
 {

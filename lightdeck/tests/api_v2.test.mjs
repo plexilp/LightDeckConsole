@@ -2178,7 +2178,18 @@ await step('Protokoll für Admins: Änderungen mit Namen, fehlgeschlagene Anmeld
   const g = client(); await g.open; await g.until((x) => x.event === 'hello');
   assert.strictEqual((await g.call('system.log')).error.code, 'forbidden');
   assert.strictEqual((await g.call('system.restart')).error.code, 'forbidden');
+  assert.strictEqual((await g.call('system.quit', { lights: 'keep' })).error.code, 'forbidden', 'Beenden nur für Admins');
   g.ws.close();
+});
+
+await step('Beenden (system.quit): nur unter Windows ohne Dienst, sonst „unsupported“', async () => {
+  const cap = (await a.call('system.capabilities')).result;
+  assert.strictEqual(typeof cap.canQuit, 'boolean');
+  assert.ok(cap.methods.includes('system.quit') && cap.events.includes('system.quit'));
+  assert.strictEqual(cap.canQuit, process.platform === 'win32', 'canQuit nur unter Windows');
+  assert.strictEqual((await a.call('system.quit', { lights: 'falsch' })).error.code, cap.canQuit ? 'invalid' : 'unsupported');
+  if (!cap.canQuit) assert.strictEqual((await a.call('system.quit', { lights: 'keep' })).error.code, 'unsupported');
+  // das echte Beenden prüft die Windows-CI am Ende (quit.test.mjs)
 });
 
 await step('Autospeichern: benanntes Projekt wird nach der eingestellten Zeit gespeichert, Protokoll', async () => {

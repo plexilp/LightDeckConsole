@@ -302,7 +302,7 @@ private:
     void checkEngineCreation();
 
     QSharedPointer<GenericFader> getFader(Universe *universe);
-    void updateFaderValues(FadeChannel &fc, uchar value, uint fadeTime);
+    void updateFaderValues(FadeChannel &fc, uchar value, uint fadeTime, bool headDark = true);
 
     /** Update FadeChannels when $map has changed since last time */
     void updateMapChannels(const RGBMap& map, const FixtureGroup* grp, QList<Universe *> universes);

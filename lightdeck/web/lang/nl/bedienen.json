@@ -726,5 +726,8 @@
  "anderer Fader": "andere fader",
  "gesteuert durch: {who}": "gestuurd door: {who}",
  "{name} (Layout {layout})": "{name} (layout {layout})",
- "‚{name}‘": "‘{name}’"
+ "‚{name}‘": "‘{name}’",
+ "⤓ Installer von Hand herunterladen": "⤓ Installatieprogramma handmatig downloaden",
+ "Verschlüsselung (TLS):": "Versleuteling (TLS):",
+ "nicht verfügbar": "niet beschikbaar"
 }

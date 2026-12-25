@@ -5,6 +5,7 @@
 
 ;--------------------------------
   !include "MUI2.nsh"
+  !include "LogicLib.nsh"
 
 !ifndef LDC_SRC
   !define LDC_SRC "c:\projects\LightDeckConsole"
@@ -45,9 +46,25 @@ Unicode true
 !insertmacro MUI_LANGUAGE "English"
 
 ;--------------------------------
+Var LdcWasRunning
+
 Section "LightDeck Console" SEC_MAIN
 	SectionIn RO
 	SetOutPath $INSTDIR
+	; Läuft LightDeck (meist im Hintergrund) aus diesem Ordner, sind qlcplus5.exe und die DLLs gesperrt: vorher beenden
+	; (erst normal wie lightdeck-console-beenden.cmd, nach 10 s hart). Nur Prozesse aus $INSTDIR, kein anderes QLC+.
+	; Ordner über die Umgebung übergeben (Umlaute, Leerzeichen, Apostroph im Pfad). Rückgabe 10 = es lief und ist beendet.
+	System::Call 'kernel32::SetEnvironmentVariable(t "LDC_INSTDIR", t "$INSTDIR")i'
+	nsExec::ExecToLog 'powershell.exe -NoProfile -ExecutionPolicy Bypass -Command "$$p = @(Get-Process qlcplus5 -ErrorAction SilentlyContinue | Where-Object { $$_.Path -and ((Split-Path $$_.Path) -eq $$env:LDC_INSTDIR) }); if (-not $$p) { exit 0 }; foreach ($$x in $$p) { taskkill /pid $$x.Id | Out-Null }; foreach ($$x in $$p) { if (-not $$x.WaitForExit(10000)) { Stop-Process -Id $$x.Id -Force -ErrorAction SilentlyContinue; [void]$$x.WaitForExit(10000) } }; if (Get-Process -Id $$p.Id -ErrorAction SilentlyContinue) { exit 11 }; exit 10"'
+	Pop $LdcWasRunning
+	${If} $LdcWasRunning == 10
+		DetailPrint "LightDeck Console lief noch und wurde für das Update beendet (wird danach wieder gestartet)."
+	${ElseIf} $LdcWasRunning == 11
+		MessageBox MB_ICONSTOP "LightDeck Console läuft noch und ließ sich nicht beenden. Bitte über „LightDeck Console beenden“ schließen und den Installer erneut starten." /SD IDOK
+		SetErrorLevel 3
+		Quit
+	${EndIf}
+	ClearErrors
 	File qlcplus5.exe
 	File *.dll
 	File *.qm
@@ -76,6 +93,12 @@ Section "LightDeck Console" SEC_MAIN
 	File /r RGBScripts
 	File /r translations
 	File /r Web
+	; eine Datei ließ sich nicht ersetzen (gesperrt, „Ignorieren“ gewählt): nicht still die alte Fassung behalten
+	${If} ${Errors}
+		MessageBox MB_ICONSTOP "Einige Dateien von LightDeck Console ließen sich nicht ersetzen – die Installation ist unvollständig. Bitte LightDeck Console beenden (oder Windows neu starten) und den Installer erneut ausführen." /SD IDOK
+		SetErrorLevel 2
+		Abort
+	${EndIf}
 
 	; Startmenü: im Browser (ohne Fenster), mit QLC+-Fenster, beenden
 	CreateDirectory "$SMPROGRAMS\LightDeck Console"
@@ -96,6 +119,13 @@ SectionEnd
 
 Section /o "Beim Anmelden automatisch starten (im Hintergrund)" SEC_AUTOSTART
 	CreateShortCut "$SMSTARTUP\LightDeck Console.lnk" "$INSTDIR\lightdeck-console-hintergrund.cmd" "nobrowser" "$INSTDIR\qlcplus5.exe" 0 SW_SHOWMINIMIZED
+SectionEnd
+
+; lief LightDeck vor dem Update, wieder im Hintergrund starten (ohne Browser)
+Section "-Neustart"
+	${If} $LdcWasRunning == 10
+		ExecShell "" "$INSTDIR\lightdeck-console-hintergrund.cmd" "nobrowser" SW_SHOWMINIMIZED
+	${EndIf}
 SectionEnd
 
 ;--------------------------------

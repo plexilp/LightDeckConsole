@@ -273,5 +273,9 @@
  "Neuer Hersteller und neues Modell dürfen nicht leer sein": "Nowy producent i nowy model nie mogą być puste",
  "Nicht alle Lampen ließen sich umstellen – der alte Gerätetyp bleibt erhalten": "Nie wszystkie oprawy dało się przestawić – stary typ oprawy pozostaje",
  "Standard-Geräte lassen sich nicht umbenennen – bitte als eigenes Gerät kopieren und die Kopie umbenennen": "Urządzeń standardowych nie można przemianować – skopiuj je jako własne urządzenie i zmień nazwę kopii",
- "Ungültiger Dateiname": "Nieprawidłowa nazwa pliku"
+ "Ungültiger Dateiname": "Nieprawidłowa nazwa pliku",
+ "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "Bezpieczne połączenie z serwerem aktualizacji jest niemożliwe, tej instalacji brakuje obsługi TLS ({1}). Pobierz i zainstaluj nowy instalator ręcznie.",
+ "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "Bezpieczne połączenie z serwerem aktualizacji jest niemożliwe, tej instalacji brakuje obsługi TLS ({1}).",
+ "Keine Verbindung zum Update-Server möglich ({1})": "Nie można połączyć się z serwerem aktualizacji ({1})",
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Tutaj nie można zamknąć – LightDeck działa jako usługa i uruchamia się ponownie sam (użyj Uruchom ponownie)"
 }

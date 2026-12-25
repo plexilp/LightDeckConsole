@@ -726,5 +726,8 @@
  "anderer Fader": "inny suwak",
  "gesteuert durch: {who}": "sterowane przez: {who}",
  "{name} (Layout {layout})": "{name} (układ {layout})",
- "‚{name}‘": "„{name}”"
+ "‚{name}‘": "„{name}”",
+ "⤓ Installer von Hand herunterladen": "⤓ Pobierz instalator ręcznie",
+ "Verschlüsselung (TLS):": "Szyfrowanie (TLS):",
+ "nicht verfügbar": "niedostępne"
 }

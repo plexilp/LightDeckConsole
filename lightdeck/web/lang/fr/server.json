@@ -273,5 +273,9 @@
  "Neuer Hersteller und neues Modell dürfen nicht leer sein": "Le nouveau fabricant et le nouveau modèle ne doivent pas être vides",
  "Nicht alle Lampen ließen sich umstellen – der alte Gerätetyp bleibt erhalten": "Tous les projecteurs n’ont pas pu être convertis – l’ancien type d’appareil est conservé",
  "Standard-Geräte lassen sich nicht umbenennen – bitte als eigenes Gerät kopieren und die Kopie umbenennen": "Les appareils standard ne peuvent pas être renommés – copiez-les en appareil personnel et renommez la copie",
- "Ungültiger Dateiname": "Nom de fichier invalide"
+ "Ungültiger Dateiname": "Nom de fichier invalide",
+ "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "Aucune connexion sécurisée au serveur de mise à jour possible, cette installation ne prend pas en charge TLS ({1}). Veuillez télécharger et installer manuellement le nouveau programme d’installation.",
+ "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "Aucune connexion sécurisée au serveur de mise à jour possible, cette installation ne prend pas en charge TLS ({1}).",
+ "Keine Verbindung zum Update-Server möglich ({1})": "Impossible de se connecter au serveur de mise à jour ({1})",
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Impossible de fermer ici – LightDeck fonctionne comme service et redémarre tout seul (utilisez Redémarrer)"
 }
