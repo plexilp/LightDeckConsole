@@ -882,7 +882,7 @@ QSharedPointer<GenericFader> RGBMatrix::getFader(Universe *universe)
     return fader;
 }
 
-void RGBMatrix::updateFaderValues(FadeChannel &fc, uchar value, uint fadeTime)
+void RGBMatrix::updateFaderValues(FadeChannel &fc, uchar value, uint fadeTime, bool headDark)
 {
     // If the channel is already fading towards the requested value, let it
     // continue undisturbed. Restarting start/elapsed on every step (even when
@@ -897,7 +897,9 @@ void RGBMatrix::updateFaderValues(FadeChannel &fc, uchar value, uint fadeTime)
     fc.setElapsed(0);
     fc.setReady(false);
     // fade in/out depends on target value
-    if (value == 0)
+    // LightDeck Console: die Ausblendzeit nur, wenn der ganze Kopf dunkel wird. Geht bei einem Farbwechsel nur ein
+    // Farbkanal auf 0 (Regenbogen: Grün an Blau, Blau an Rot), sonst sprang die Farbe dort hart statt überzublenden.
+    if (value == 0 && headDark)
         fc.setFadeTime(fadeOutSpeed());
     else
         fc.setFadeTime(fadeTime);
@@ -924,6 +926,7 @@ void RGBMatrix::updateMapChannels(const RGBMap& map, const FixtureGroup *grp, QL
             continue;
 
         uint col = map[pt.y()][pt.x()];
+        const bool headDark = (col & 0x00FFFFFF) == 0;
         QVector<quint32> channelList;
         QVector<uchar> valueList;
 
@@ -1056,9 +1059,9 @@ void RGBMatrix::updateMapChannels(const RGBMap& map, const FixtureGroup *grp, QL
             const quint32 fixtureID = grpHead.fxi;
             const quint32 channel = channelList.at(i);
             const uchar value = valueList.at(i);
-            fader->updateChannel(doc(), universe, fixtureID, channel, [this, value, fadeTime](FadeChannel &fc)
+            fader->updateChannel(doc(), universe, fixtureID, channel, [this, value, fadeTime, headDark](FadeChannel &fc)
             {
-                updateFaderValues(fc, value, fadeTime);
+                updateFaderValues(fc, value, fadeTime, headDark);
             });
         }
     }
