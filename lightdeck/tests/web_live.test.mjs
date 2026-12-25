@@ -4714,8 +4714,15 @@ await step('Neu: Planer 📷 Licht als Szene; Ablauf Countdown + Pause; Ablauf-E
   await tapUntil('.widget[data-item="wCd"] .wrow .wpause', () => { const w = document.querySelector('.widget[data-item="wCd"]'); return w.classList.contains('cuepaused') && !w.querySelector('.wcuepaused').hidden && w.querySelector('.wpause').textContent === '▶'; }, 'Element angehalten');
   await tapUntil('.widget[data-item="wCd"] .wrow .wpause', () => !document.querySelector('.widget[data-item="wCd"]').classList.contains('cuepaused'), 'Element fortgesetzt');
   await tapUntil('.widget[data-item="wCd"] [data-cueedit]', () => !!document.querySelector('.widget[data-item="wCd"] [data-cuemv="0:1"]'), 'Element: Schritte bearbeiten');
-  await tapNow('.widget[data-item="wCd"] [data-cuemv="0:1"]');
-  await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.steps.map((x) => x.note).join() === 'S2,S1,S3'), { timeout: T(5000), polling: 300 }, ch.id);
+  // Schritt 1 nach unten: nur erneut tippen, solange die Reihenfolge noch unverändert ist (ein Tipp während des Neuzeichnens
+  // der Liste kann verpuffen; ein zweiter erfolgreicher Tipp würde zurücktauschen)
+  const order = () => page.evaluate((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.steps.map((x) => x.note).join()), ch.id);
+  for (let k = 0; k < 3 && (await order()) === 'S1,S2,S3'; k++) {
+    await page.waitForSelector('.widget[data-item="wCd"] [data-cuemv="0:1"]:not([disabled])', { timeout: T(3000) });
+    await tapNow('.widget[data-item="wCd"] [data-cuemv="0:1"]');
+    await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.steps.map((x) => x.note).join() !== 'S1,S2,S3'), { timeout: T(3000), polling: 300 }, ch.id).catch(() => {});
+  }
+  assert.strictEqual(await order(), 'S2,S1,S3', 'Schritt 1 nach unten verschoben');
   await page.waitForSelector('.widget[data-item="wCd"] [data-cuenote="2"]', { timeout: T(3000) });
   await setVal('.widget[data-item="wCd"] [data-cuenote="2"]', 'Segen');
   await page.waitForFunction((i) => window.ldc.api.call('cue.get', { id: i }).then((c) => c.steps[2].note === 'Segen'), { timeout: T(5000), polling: 300 }, ch.id);
@@ -6990,6 +6997,11 @@ await step('Eigene Rückfragen (uidialog.js): Esc = Abbrechen, Gefahr rot mit Ve
   } finally {
     await page.evaluate(() => { window.ldc.dialogs.autoAnswer = null; window.ldc.dialogs.bridge = true; for (const d of window.ldc.dialogs.open) d.close(); });
   }
+});
+
+await step('Smart Home: Hinweis auf die Visual-C++-Laufzeit (Windows ohne OpenSSL) nur bei hint „vcruntime“', async () => {
+  assert.deepStrictEqual(await page.evaluate(async () => { const m = await import('/app/js/smarthome.js'); return [m.platformHint({ hint: 'vcruntime' }), m.platformHint({ tls: {} }), m.platformHint(null)]; }),
+    ['Für Philips Hue fehlt unter Windows die Visual-C++-Laufzeit – Installer erneut ausführen und „Smart Home (Philips Hue)“ ankreuzen.', '', '']);
 });
 
 // ---------------------------------------------------------------- Redesign R4: Lieder

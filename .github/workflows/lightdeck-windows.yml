@@ -109,7 +109,7 @@ jobs:
           $old = @(Get-Process qlcplus5 -ErrorAction SilentlyContinue)
           if (-not $old) { throw 'alte Fassung läuft nicht' }
           Write-Host "Installiere $inst (alte Fassung läuft: PID $($old.Id))"
-          $p = Start-Process -FilePath $inst -ArgumentList '/S' -PassThru
+          $p = Start-Process -FilePath $inst -ArgumentList '/S /SMARTHOME=1' -PassThru
           if (-not $p.WaitForExit(300000)) { Get-Process | Sort-Object CPU -Descending | Select-Object -First 25 | Format-Table -AutoSize; throw 'Installer hängt' }
           Write-Host "Installer beendet mit Code $($p.ExitCode)"
           if ($p.ExitCode -ne 0) { throw "Installer meldet Fehler $($p.ExitCode)" }
@@ -119,6 +119,9 @@ jobs:
           # Pflicht: TLS-Backends (sonst kein HTTPS) und die neuen Programmdateien
           foreach ($f in 'tls\qschannelbackend.dll', 'tls\qopensslbackend.dll', 'libssl-3-x64.dll', 'libcrypto-3-x64.dll', 'openssl.cnf') { if (-not (Test-Path "$dir\$f")) { throw "$f fehlt in der Installation" } }
           if ((Get-FileHash "$dir\qlcplus5.exe").Hash -ne (Get-FileHash C:\qlcplus\qlcplus5.exe).Hash) { throw 'qlcplus5.exe nicht ersetzt' }
+          # Bestandteil „Smart Home (Philips Hue)“ gewählt: Visual-C++-Laufzeit app-lokal, Wahl gemerkt
+          if (-not (Test-Path "$dir\vcruntime140.dll")) { throw 'vcruntime140.dll fehlt trotz /SMARTHOME=1' }
+          if ((Get-ItemProperty HKCU:\Software\LightDeckConsole).SmartHome -ne 1) { throw 'Wahl Smart Home nicht gemerkt' }
           if ((Get-FileHash "$dir\Web\lightdeck\build.json").Hash -ne (Get-FileHash C:\qlcplus\Web\lightdeck\build.json).Hash) { throw 'build.json nicht ersetzt' }
 
       - name: Nach dem Update wieder gestartet, neue Fassung läuft
@@ -179,10 +182,20 @@ jobs:
         run: |
           $dir = "$env:LOCALAPPDATA\Pr$([char]0xFC)fung $([char]0xC4)\LightDeck Console"
           $inst = (Get-ChildItem dist\LightDeck-Console-*.exe | Select-Object -First 1).FullName
-          $p = Start-Process -FilePath $inst -ArgumentList "/S /D=$dir" -PassThru
+          # ohne „Smart Home (Philips Hue)“ (die gemerkte Wahl von eben wird überstimmt): keine VC++-Laufzeit, HTTPS geht trotzdem
+          $p = Start-Process -FilePath $inst -ArgumentList "/S /SMARTHOME=0 /D=$dir" -PassThru
           if (-not $p.WaitForExit(300000)) { throw 'Installer hängt' }
           if ($p.ExitCode -ne 0) { throw "Installer meldet Fehler $($p.ExitCode)" }
           if (-not (Test-Path "$dir\qlcplus5.exe")) { throw "nicht installiert: $dir" }
+          if (Test-Path "$dir\vcruntime140.dll") { throw 'vcruntime140.dll trotz /SMARTHOME=0' }
+          if (-not (Test-Path "$dir\tls\qopensslbackend.dll")) { throw 'tls\ muss immer dabei sein' }
+          # Update ohne Angabe im ersten Ordner: Smart Home war dort installiert → bleibt gewählt (Laufzeit bleibt)
+          $first = "$env:LOCALAPPDATA\Programs\LightDeck Console"
+          $p = Start-Process -FilePath $inst -ArgumentList "/S /D=$first" -PassThru
+          if (-not $p.WaitForExit(300000)) { throw 'Installer hängt' }
+          if ($p.ExitCode -ne 0) { throw "Installer meldet Fehler $($p.ExitCode)" }
+          if (-not (Test-Path "$first\vcruntime140.dll")) { throw 'Update hat Smart Home abgewählt' }
+          Get-Process qlcplus5 -ErrorAction SilentlyContinue | Stop-Process -Force
           "LDC_UMLAUT_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Aus „Prüfung Ä“ starten – HTTPS, Hue-DTLS, Gegenprobe ohne tls
@@ -198,6 +211,8 @@ jobs:
           export LDC_HUE_DTLS_RECV="$APPDIR/huedtlsrecv.exe"
           export LDC_SMARTHOME_TEST=1 LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
           export LDC_SMARTHOME_FILE="$(cygpath -m "$RUNNER_TEMP")/lightdeck-smarthome-umlaut.json" LDC_EXPECT_SMARTHOME=1
+          # Hinweis „Visual-C++-Laufzeit fehlt“ erzwingen (der Runner hat die Laufzeit systemweit, OpenSSL lädt also trotzdem)
+          export LDC_SMARTHOME_VCHINT=1
           start() {
             "$APPDIR/qlcplus5.exe" --web --no3d > "$1" 2>&1 &
             for i in $(seq 1 120); do curl -sf -m 5 http://127.0.0.1:9999/app/ -o /dev/null && return 0; sleep 1; done

@@ -6,6 +6,8 @@
 ;--------------------------------
   !include "MUI2.nsh"
   !include "LogicLib.nsh"
+  !include "FileFunc.nsh"
+  !include "Sections.nsh"
 
 !ifndef LDC_SRC
   !define LDC_SRC "c:\projects\LightDeckConsole"
@@ -20,7 +22,7 @@
 !define MUI_HEADERIMAGE_BITMAP "${NSISDIR}\Contrib\Graphics\Header\nsis3-vintage.bmp"
 !define MUI_HEADERIMAGE_LEFT
 !define MUI_PAGE_HEADER_TEXT "LightDeck Console"
-!define MUI_COMPONENTSPAGE_NODESC
+!define MUI_COMPONENTSPAGE_SMALLDESC
 
 ;--------------------------------
 Name "LightDeck Console"
@@ -121,6 +123,54 @@ Section /o "Beim Anmelden automatisch starten (im Hintergrund)" SEC_AUTOSTART
 	CreateShortCut "$SMSTARTUP\LightDeck Console.lnk" "$INSTDIR\lightdeck-console-hintergrund.cmd" "nobrowser" "$INSTDIR\qlcplus5.exe" 0 SW_SHOWMINIMIZED
 SectionEnd
 
+;  Smart Home (Philips Hue): OpenSSL (DTLS für den Hue-Stream) braucht die Visual-C++-Laufzeit (vcruntime140.dll).
+;  Nur auf Wunsch, im Programmordner (app-lokal). Ohne sie nimmt Qt Schannel: HTTPS geht weiter, nur der Hue-Stream nicht.
+Section /o "Smart Home (Philips Hue)" SEC_SMARTHOME
+	SetOutPath $INSTDIR
+	File vcredist\*.dll
+	WriteRegDWORD HKCU "Software\LightDeckConsole" "SmartHome" 1
+SectionEnd
+
+; Smart Home abgewählt (auch beim Update): Laufzeit wieder entfernen, Wahl merken
+Section "-Smart Home aus"
+	${IfNot} ${SectionIsSelected} ${SEC_SMARTHOME}
+		Delete $INSTDIR\vcruntime140.dll
+		Delete $INSTDIR\vcruntime140_1.dll
+		WriteRegDWORD HKCU "Software\LightDeckConsole" "SmartHome" 0
+	${EndIf}
+SectionEnd
+
+LangString DESC_MAIN ${LANG_GERMAN} "Das Programm mit Weboberfläche (Bedienung im Browser, auch von Handy und Tablet)."
+LangString DESC_MAIN ${LANG_ENGLISH} "The program with its web interface (operate it in the browser, also from phones and tablets)."
+LangString DESC_AUTOSTART ${LANG_GERMAN} "LightDeck Console beim Anmelden an Windows im Hintergrund starten."
+LangString DESC_AUTOSTART ${LANG_ENGLISH} "Start LightDeck Console in the background when you sign in to Windows."
+LangString DESC_SMARTHOME ${LANG_GERMAN} "Für Philips-Hue-Lampen (Ausgang „Smart Home“): installiert die Visual-C++-Laufzeit von Microsoft in den Programmordner."
+LangString DESC_SMARTHOME ${LANG_ENGLISH} "For Philips Hue lights (“Smart Home” output): installs Microsoft's Visual C++ runtime into the program folder."
+!insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
+	!insertmacro MUI_DESCRIPTION_TEXT ${SEC_MAIN} $(DESC_MAIN)
+	!insertmacro MUI_DESCRIPTION_TEXT ${SEC_AUTOSTART} $(DESC_AUTOSTART)
+	!insertmacro MUI_DESCRIPTION_TEXT ${SEC_SMARTHOME} $(DESC_SMARTHOME)
+!insertmacro MUI_FUNCTION_DESCRIPTION_END
+
+; Smart Home vorwählen, wenn es schon installiert war (Update behält die Wahl); Befehlszeile /SMARTHOME=1 bzw. =0 (still, CI)
+Function .onInit
+	ReadRegDWORD $0 HKCU "Software\LightDeckConsole" "SmartHome"
+	${If} $0 == 1
+	${OrIf} ${FileExists} "$INSTDIR\vcruntime140.dll"
+		!insertmacro SelectSection ${SEC_SMARTHOME}
+	${EndIf}
+	${GetParameters} $1
+	ClearErrors
+	${GetOptions} $1 "/SMARTHOME=" $2
+	${IfNot} ${Errors}
+		${If} $2 == 1
+			!insertmacro SelectSection ${SEC_SMARTHOME}
+		${Else}
+			!insertmacro UnselectSection ${SEC_SMARTHOME}
+		${EndIf}
+	${EndIf}
+FunctionEnd
+
 ; lief LightDeck vor dem Update, wieder im Hintergrund starten (ohne Browser)
 Section "-Neustart"
 	${If} $LdcWasRunning == 10
@@ -141,6 +191,8 @@ Section "Uninstall"
 	Delete $INSTDIR\*.qm
 	Delete $INSTDIR\Sample.qxw
 	Delete $INSTDIR\openssl.cnf
+	Delete $INSTDIR\vcruntime140.dll
+	Delete $INSTDIR\vcruntime140_1.dll
 	Delete $INSTDIR\lightdeck-console-*.cmd
 	RMDir /r $INSTDIR\geometryloaders
 	RMDir /r $INSTDIR\iconengines

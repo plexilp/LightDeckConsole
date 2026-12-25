@@ -127,8 +127,20 @@ cp "$OSSL/libssl-3-x64.dll" "$OSSL/libcrypto-3-x64.dll" .
 # ohne TLS-Backend scheitert jede HTTPS-Verbindung („TLS initialization failed“, z. B. die Update-Prüfung): Pflicht
 for f in qschannelbackend.dll qopensslbackend.dll; do [ -f "tls/$f" ] || die "Qt-TLS-Plugin tls/$f fehlt"; done
 ls tls
-# abhängige DLLs von OpenSSL (Prüfung: VC++-Laufzeit nötig?)
-objdump -p libssl-3-x64.dll libcrypto-3-x64.dll 2>/dev/null | grep -i "DLL Name" | sort -u || true
+# abhängige DLLs von OpenSSL: die Fassung von Qt braucht die Visual-C++-Laufzeit (VCRUNTIME140.dll). Die liefert der Installer
+# nur mit dem Bestandteil „Smart Home (Philips Hue)“ (app-lokal, Ordner vcredist → Programmordner); ohne sie nimmt Qt Schannel.
+objdump -p libssl-3-x64.dll libcrypto-3-x64.dll tls/qopensslbackend.dll 2>/dev/null | grep -i "DLL Name" | sort -u || true
+VCRT=$(objdump -p libssl-3-x64.dll libcrypto-3-x64.dll tls/qopensslbackend.dll 2>/dev/null | sed -n 's/.*DLL Name: *\([Vv][Cc][Rr][Uu][Nn][Tt][Ii][Mm][Ee][0-9_]*\.[Dd][Ll][Ll]\).*/\1/p' | tr 'A-Z' 'a-z' | sort -u)
+[ -n "$VCRT" ] || VCRT=vcruntime140.dll
+rm -rf vcredist && mkdir vcredist
+for d in $VCRT; do
+  # bevorzugt aus dem Redist-Ordner von Visual Studio (weitergebbare Fassung), sonst aus System32
+  F=$(ls -d /c/Program\ Files*/Microsoft\ Visual\ Studio/*/*/VC/Redist/MSVC/*/x64/Microsoft.VC*.CRT/"$d" 2>/dev/null | sort | tail -1)
+  [ -n "$F" ] || { [ -f "/c/Windows/System32/$d" ] && F="/c/Windows/System32/$d"; }
+  [ -n "$F" ] || die "Visual-C++-Laufzeit $d nicht gefunden (Visual Studio Redist oder System32)"
+  echo "VC++-Laufzeit: $F"
+  cp "$F" vcredist/"$d"
+done
 # eingebaute Pfade anzeigen (Prüfung): OPENSSL_CONF/OPENSSL_MODULES setzt qmlui/main.cpp auf den Programmordner
 grep -a -o -E '(OPENSSLDIR|MODULESDIR|ENGINESDIR): "[^"]*"' libcrypto-3-x64.dll | sort -u || true
 printf '# LightDeck Console: leere OpenSSL-Konfiguration (keine Einstellungen aus anderen Ordnern)\n' > openssl.cnf
@@ -142,7 +154,7 @@ if [ "$INSTALLER" = 1 ]; then
   [ -n "$V" ] || die "APPVERSION nicht in variables.cmake gefunden"
   VERSION="${V}-ldc.${LDC_RUN:-lokal}"
   cp "$SRC/lightdeck/packaging/windows/lightdeck-console.nsi" .   # NSIS sucht „File“ relativ zum Skript
-  makensis -X'SetCompressor /FINAL lzma' -DLDC_SRC="$(cygpath -w "$SRC")" -DLDC_VERSION="$VERSION" lightdeck-console.nsi
+  makensis -INPUTCHARSET UTF8 -X'SetCompressor /FINAL lzma' -DLDC_SRC="$(cygpath -w "$SRC")" -DLDC_VERSION="$VERSION" lightdeck-console.nsi
   mkdir -p "$SRC/dist" && mv LightDeck-Console-*.exe "$SRC/dist/"
   echo "Installer: $(cygpath -w "$SRC/dist")"
 fi

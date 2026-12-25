@@ -152,6 +152,16 @@ QJsonObject LdcApi::smartHomeStatus(const QVariantMap &raw, bool full)
                             { "graceMs", st.value("graceMs") }, { "summary", true } };
     }
     st.insert("available", smartHomePlugin() != nullptr);
+    // Windows: lässt sich OpenSSL nicht laden (Qt nimmt dann Schannel, kein DTLS), fehlt fast immer die Visual-C++-Laufzeit –
+    // die bringt der Installer nur mit „Smart Home (Philips Hue)“. LDC_SMARTHOME_VCHINT=1 erzwingt den Hinweis (Tests).
+    const QJsonObject tls = tlsInfo();
+    bool vcMissing = qEnvironmentVariable("LDC_SMARTHOME_TEST") == "1" && qEnvironmentVariable("LDC_SMARTHOME_VCHINT") == "1";
+#ifdef Q_OS_WIN
+    vcMissing = vcMissing || !tls.value("backends").toArray().contains(QJsonValue("openssl"));
+#endif
+    st.insert("tls", tls);
+    if (vcMissing)
+        st.insert("hint", "vcruntime");
     // Lampen im Projekt und das Universe, dessen Ausgang „Smart Home“ ist
     QJsonArray lamps;
     for (const QJsonValue &v : smartHomeLamps())

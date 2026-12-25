@@ -71,5 +71,6 @@
  "freigeben": "vrijgeven",
  "nur Weiß": "alleen wit",
  "nur Weiß (Helligkeit, Farbtemperatur)": "alleen wit (helderheid, kleurtemperatuur)",
- "{n} Hue-Lampen angelegt (Universe {u}).": "{n} Hue-lampen aangemaakt (universe {u})."
+ "{n} Hue-Lampen angelegt (Universe {u}).": "{n} Hue-lampen aangemaakt (universe {u}).",
+ "Für Philips Hue fehlt unter Windows die Visual-C++-Laufzeit – Installer erneut ausführen und „Smart Home (Philips Hue)“ ankreuzen.": "Voor Philips Hue ontbreekt onder Windows de Visual C++-runtime – voer het installatieprogramma opnieuw uit en vink ‘Smart Home (Philips Hue)’ aan."
 }

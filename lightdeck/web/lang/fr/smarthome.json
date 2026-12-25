@@ -71,5 +71,6 @@
  "freigeben": "libérer",
  "nur Weiß": "blanc seul",
  "nur Weiß (Helligkeit, Farbtemperatur)": "blanc seul (luminosité, température de couleur)",
- "{n} Hue-Lampen angelegt (Universe {u}).": "{n} lampes Hue créées (univers {u})."
+ "{n} Hue-Lampen angelegt (Universe {u}).": "{n} lampes Hue créées (univers {u}).",
+ "Für Philips Hue fehlt unter Windows die Visual-C++-Laufzeit – Installer erneut ausführen und „Smart Home (Philips Hue)“ ankreuzen.": "Pour Philips Hue, le runtime Visual C++ manque sous Windows – relancez le programme d’installation et cochez « Smart Home (Philips Hue) »."
 }
