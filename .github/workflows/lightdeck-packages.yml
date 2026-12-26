@@ -160,7 +160,7 @@ jobs:
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: browser-test-bilder-${{ matrix.distro }}-${{ matrix.arch }}
+          name: browser-test-bilder-${{ matrix.distro }}-${{ matrix.arch }}${{ matrix.tests == 'browser' && '-browser' || '' }}   # zwei Jobs bookworm amd64 im neuen Ablauf
           path: /tmp/ldc-fail-*.png
           if-no-files-found: ignore
           retention-days: 7
