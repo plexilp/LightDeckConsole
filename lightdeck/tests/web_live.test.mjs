@@ -1383,9 +1383,16 @@ await step('Szenen-Editor: große Gruppe bleibt eine Karte (Untergruppen nicht),
   assert.deepStrictEqual([await colOf(byAddr[byAddr.length - 1]), await colOf(byAddr[0])], ['#ff0000', '#0000ff'], 'DMX absteigend');
   // rechts → links ist genau umgekehrt zu links → rechts
   /* Verlauf anwenden und warten, bis die Liste die neuen Farben zeigt (wird nach dem Anwenden neu gezeichnet – auf CI langsamer) */
+  /* das Neuzeichnen nach dem vorigen Anwenden kann Auswahl/Klick verschlucken (CI, gedrosselt) – dann noch einmal anwenden */
   const run = async (dir, prev) => {
-    await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, dir); await clickNow(`#scEdit [data-gapply="${big.id}"]`);
-    if (prev) await page.waitForFunction((id, c) => document.querySelector(`.scfx[data-fx="${id}"] .fxcolor`)?.value !== c, { timeout: T(5000), polling: 100 }, byAddr[0], prev[0]).catch(() => {});
+    for (let i = 1; i <= 3; i++) {
+      await page.waitForSelector(`.scgcard[data-grp="${big.id}"] [data-gdir]`, { timeout: T(5000) });
+      await page.select(`.scgcard[data-grp="${big.id}"] [data-gdir]`, dir); await clickNow(`#scEdit [data-gapply="${big.id}"]`);
+      if (!prev) break;
+      const changed = await page.waitForFunction((ids, c) => ids.some((id, k) => document.querySelector(`.scfx[data-fx="${id}"] .fxcolor`)?.value !== c[k]),
+        { timeout: T(4000), polling: 100 }, byAddr, prev).then(() => true, () => false);
+      if (changed) { await sleep(T(400)); break; }
+    }
     return Promise.all(byAddr.map(colOf));
   };
   const lr = await run('lr'), rl = await run('rl', lr);
