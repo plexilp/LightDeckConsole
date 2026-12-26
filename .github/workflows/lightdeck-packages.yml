@@ -7,6 +7,12 @@ on:
     # feature/redesign: Vorschau-Stand für den Server (Image „redesign“, Branch server-redesign), ohne Release
     branches: [develop, master, feature/redesign]
   workflow_dispatch:
+    inputs:
+      modus:
+        description: Ablauf (standard = Repository-Variable LDC_CI, ohne Variable neu)
+        type: choice
+        default: standard
+        options: [standard, neu, alt]
 
 # ein laufender Durchlauf wird zu Ende geführt; von mehreren wartenden Pushes läuft danach nur der neueste
 concurrency:
@@ -14,26 +20,45 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
+  # Ablauf festlegen: neu/alt (Repository-Variable LDC_CI) und ob derselbe Stand schon getestet ist – siehe lightdeck/docs/CI.md
+  plan:
+    name: Ablauf festlegen
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      modus: ${{ steps.plan.outputs.modus }}
+      tests: ${{ steps.plan.outputs.tests }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: lightdeck/packaging
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODUS: ${{ inputs.modus != 'standard' && inputs.modus || vars.LDC_CI }}
+        run: sh lightdeck/packaging/ci-plan.sh lightdeck-packages.yml
+
   deb:
-    name: Debian-Paket ${{ matrix.distro }} ${{ matrix.arch }}
+    name: Debian-Paket ${{ matrix.distro }} ${{ matrix.arch }}${{ matrix.zusatz }}
+    needs: plan
     runs-on: ${{ matrix.runner }}
     container:
       image: debian:${{ matrix.distro }}
       options: --cap-add=SYS_PTRACE   # gdb darf bei einem hängenden Test die Threads ausgeben
     strategy:
       fail-fast: false
-      matrix:
-        # bookworm = Debian 12 / Raspberry Pi OS (Legacy), trixie = Debian 13 / aktuelles Raspberry Pi OS
-        include:
-          - { distro: bookworm, arch: arm64, runner: ubuntu-24.04-arm }
-          - { distro: bookworm, arch: amd64, runner: ubuntu-24.04 }
-          - { distro: trixie, arch: arm64, runner: ubuntu-24.04-arm }
-          - { distro: trixie, arch: amd64, runner: ubuntu-24.04 }
+      # bookworm = Debian 12 / Raspberry Pi OS (Legacy), trixie = Debian 13 / aktuelles Raspberry Pi OS, je arm64 und amd64;
+      # Browser-Test: eigener Job, der das Paket selbst baut (Zwischenspeicher) – so wartet er nicht auf die übrigen Jobs
+      matrix: ${{ fromJSON(needs.plan.outputs.matrix) }}
     steps:
       - name: Werkzeuge
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs fakeroot curl cmake python3 python3-websocket nodejs npm gdb procps openssl
+          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs fakeroot curl cmake python3 python3-websocket nodejs npm gdb procps openssl ccache
 
       - uses: actions/checkout@v4
         with:
@@ -48,13 +73,36 @@ jobs:
       - name: Build-Abhängigkeiten (aus debian/control)
         run: mk-build-deps -i -r -t "apt-get -y --no-install-recommends" debian/control
 
+      # Compiler-Zwischenspeicher: nur geänderte Dateien werden neu übersetzt (nicht im alten Ablauf)
+      - name: Zwischenspeicher holen
+        if: needs.plan.outputs.modus == 'neu'
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-deb-${{ matrix.distro }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-deb-${{ matrix.distro }}-${{ matrix.arch }}-
+
       - name: Bauen (QLC+ 5)
         run: |
-          dpkg-buildpackage -rfakeroot -I.git --jobs=auto -us -uc
+          if [ "${{ needs.plan.outputs.modus }}" = neu ]; then
+            export PATH="/usr/lib/ccache:$PATH" CCACHE_DIR="$GITHUB_WORKSPACE/.ccache" CCACHE_MAXSIZE=500M
+            ccache -z
+          fi
+          dpkg-buildpackage -rfakeroot -I.git -I.ccache --jobs=auto -us -uc
           mkdir -p dist && mv ../*.deb dist/ && ls -l dist
+          if [ "${{ needs.plan.outputs.modus }}" = neu ]; then ccache -s; fi
+
+      - name: Zwischenspeicher sichern
+        if: needs.plan.outputs.modus == 'neu' && matrix.tests != 'browser'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-deb-${{ matrix.distro }}-${{ matrix.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
 
       - name: Test ohne Bildschirm (wie auf dem Pi)
         timeout-minutes: 40
+        env:
+          TESTS: ${{ matrix.tests }}   # api, browser, „api browser“ (alter Ablauf) oder start (Stand schon getestet: nur Start prüfen)
         run: |
           apt-get install -y --no-install-recommends ./dist/lightdeck-console-data_*.deb ./dist/lightdeck-console_*.deb
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LIBGL_ALWAYS_SOFTWARE=1 HOME=/tmp/qlc XDG_RUNTIME_DIR=/tmp/qlc/run
@@ -80,17 +128,20 @@ jobs:
           python3 lightdeck/tests/smoke_api_v1.py
           # Übersetzungen: jeder Text der Oberfläche (und jede Server-Meldung) braucht eine Übersetzung in jeder Sprache
           node lightdeck/tools/i18n-check.mjs --strict
-          if ! (cd lightdeck/tests && npm ci --no-audit --no-fund && timeout 300 node mcp.test.mjs && timeout 300 node mcp_write.test.mjs && timeout 300 node mcp_view.test.mjs && timeout 300 node smarthome.test.mjs && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs && node qlcexport.test.mjs && node colorcore.test.mjs && node scenecolor.test.mjs && node seqgen.test.mjs && node rooms.test.mjs); then
+          (cd lightdeck/tests && npm ci --no-audit --no-fund)
+          case " $TESTS " in *" api "*) API=1 ;; *) API= ;; esac
+          case " $TESTS " in *" browser "*) BROWSER=1 ;; *) BROWSER= ;; esac
+          if [ -n "$API" ] && ! (cd lightdeck/tests && timeout 300 node mcp.test.mjs && timeout 300 node mcp_write.test.mjs && timeout 300 node mcp_view.test.mjs && timeout 300 node smarthome.test.mjs && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs && node qlcexport.test.mjs && node colorcore.test.mjs && node scenecolor.test.mjs && node seqgen.test.mjs && node rooms.test.mjs); then
             echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
             # hängt der Server? Stapel aller Threads ausgeben
             P=$(pgrep -f qlcplus5 | head -1)
             [ -n "$P" ] && gdb -batch -p "$P" -ex "thread apply all bt 25" 2>/dev/null | head -400
             exit 1
           fi
-          # Browser-Test der Weboberfläche gegen das Paket (nur amd64, Chromium aus Debian)
-          if [ "${{ matrix.arch }}" = amd64 ] && [ "${{ matrix.distro }}" = bookworm ]; then
+          # Browser-Test der Weboberfläche gegen das Paket (nur bookworm amd64, Chromium aus Debian)
+          if [ -n "$BROWSER" ]; then
             apt-get install -y --no-install-recommends chromium fonts-dejavu-core > /dev/null
-            sleep 35   # der API-Test endet mit „Fehlversuche“ und sperrt 127.0.0.1 für 30 s
+            [ -z "$API" ] || sleep 35   # der API-Test endet mit „Fehlversuche“ und sperrt 127.0.0.1 für 30 s
             if ! (cd lightdeck/tests && LDC_CHROME=/usr/bin/chromium LDC_SLOW=3 timeout 1500 node web_live.test.mjs); then
               echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
               exit 1
@@ -115,6 +166,7 @@ jobs:
           retention-days: 7
 
       - uses: actions/upload-artifact@v4
+        if: matrix.tests != 'browser'   # das Paket kommt aus dem Job mit den API-Tests
         with:
           name: lightdeck-console-deb-${{ matrix.distro }}-${{ matrix.arch }}
           path: dist/*.deb
@@ -122,13 +174,15 @@ jobs:
 
   unittests:
     name: Unit-Tests QLC+ 5 (amd64)
+    needs: plan
+    if: needs.plan.outputs.tests == 'ja'
     runs-on: ubuntu-24.04
     container: debian:bookworm
     steps:
       - name: Werkzeuge
         run: |
           apt-get update
-          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs cmake make
+          apt-get install -y --no-install-recommends git ca-certificates devscripts equivs cmake make ccache
 
       - uses: actions/checkout@v4
 
@@ -138,18 +192,42 @@ jobs:
           sh lightdeck/packaging/prepare-debian.sh "$GITHUB_RUN_NUMBER"
           mk-build-deps -i -r -t "apt-get -y --no-install-recommends" debian/control
 
+      # Compiler-Zwischenspeicher: nur geänderte Dateien werden neu übersetzt (nicht im alten Ablauf)
+      - name: Zwischenspeicher holen
+        if: needs.plan.outputs.modus == 'neu'
+        uses: actions/cache/restore@v4
+        with:
+          path: .ccache
+          key: ccache-unit-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: ccache-unit-
+
       - name: Bauen und testen
         run: |
+          if [ "${{ needs.plan.outputs.modus }}" = neu ]; then
+            export PATH="/usr/lib/ccache:$PATH" CCACHE_DIR="$GITHUB_WORKSPACE/.ccache" CCACHE_MAXSIZE=500M
+            ccache -z
+          fi
           export QT_QPA_PLATFORM=offscreen
           cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -Dqmlui=ON
           cmake --build build --parallel "$(nproc)"
+          if [ "${{ needs.plan.outputs.modus }}" = neu ]; then ccache -s; fi
           cmake --build build --target check
+
+      - name: Zwischenspeicher sichern
+        if: needs.plan.outputs.modus == 'neu'
+        uses: actions/cache/save@v4
+        with:
+          path: .ccache
+          key: ccache-unit-${{ github.run_id }}-${{ github.run_attempt }}
 
   # nach grünen Tests: fertiges Docker-Image aus den Bookworm-Paketen (amd64 + arm64) für Server mit Portainer
   image:
     name: Docker-Image veröffentlichen (ghcr.io)
     needs: [deb, unittests]
-    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/redesign'
+    # Unit-Tests dürfen übersprungen sein (Stand schon getestet), aber nicht gescheitert
+    if: >-
+      !cancelled() && needs.deb.result == 'success' && (needs.unittests.result == 'success' || needs.unittests.result == 'skipped') &&
+      (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master' || github.ref == 'refs/heads/feature/redesign')
     runs-on: ubuntu-24.04
     permissions:
       contents: write   # feature/redesign: Branch server-redesign nachziehen
@@ -196,7 +274,7 @@ jobs:
   release:
     name: Veröffentlichen (Release „Entwicklungsstand“ bzw. „Stabil“)
     needs: [deb, unittests, image]
-    if: github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master'
+    if: ${{ !cancelled() && needs.image.result == 'success' && (github.ref == 'refs/heads/develop' || github.ref == 'refs/heads/master') }}
     runs-on: ubuntu-24.04
     permissions:
       contents: write
