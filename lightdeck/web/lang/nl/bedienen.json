@@ -729,5 +729,12 @@
  "‚{name}‘": "‘{name}’",
  "⤓ Installer von Hand herunterladen": "⤓ Installatieprogramma handmatig downloaden",
  "Verschlüsselung (TLS):": "Versleuteling (TLS):",
- "nicht verfügbar": "niet beschikbaar"
+ "nicht verfügbar": "niet beschikbaar",
+ "Installer wird geladen … {pc} %": "Installatieprogramma wordt geladen … {pc} %",
+ "Prüfsumme wird geprüft …": "Controlegetal wordt gecontroleerd …",
+ "LightDeck wird aktualisiert und startet gleich neu": "LightDeck wordt bijgewerkt en start zo opnieuw",
+ "Die Seite verbindet sich danach von selbst wieder.": "De pagina maakt daarna vanzelf weer verbinding.",
+ "⬆ Update installieren": "⬆ Update installeren",
+ "LightDeck lädt den neuen Installer, prüft ihn und installiert ihn im selben Ordner; danach startet LightDeck neu (einige Minuten). Das Licht geht dabei kurz aus.": "LightDeck laadt het nieuwe installatieprogramma, controleert het en installeert het in dezelfde map; daarna start LightDeck opnieuw (enkele minuten). Het licht gaat daarbij even uit.",
+ "Der Installer ist nicht signiert: Windows SmartScreen oder ein Virenscanner fragt evtl. nach.": "Het installatieprogramma is niet ondertekend: Windows SmartScreen of een virusscanner kan om bevestiging vragen."
 }

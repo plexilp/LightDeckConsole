@@ -1,5 +1,5 @@
 // LightDeck Console – Menü › Update: zeigt, ob es eine neuere Fassung gibt, und stößt das Aktualisieren an
-// (Docker/Portainer über Webhook, Raspberry Pi über den Update-Dienst, Windows per Download).
+// (Docker/Portainer über Webhook, Raspberry Pi über den Update-Dienst, Windows: Installer laden, prüfen und still starten).
 // Neue Datei für LightDeck Console (Apache-2.0). API: system.update.check/run, Ereignis system.update.
 
 import { splitTitle } from './news.js';
@@ -28,18 +28,27 @@ export function mountUpdate(ctx) {
     const cur = state.current || {}, lat = state.latest;
     const admin = api.can('admin');
     let action = '';
-    if (state.running) action = `<p>${t('<b>Das Update läuft.</b> LightDeck startet gleich neu – die Seite verbindet sich danach von selbst wieder.')}</p>`;
+    const pr = state.progress;
+    if (state.running && pr) action = `<p><b>${esc(pr.phase === 'download' ? t('Installer wird geladen … {pc} %', { pc: Math.max(0, pr.percent) })
+      : pr.phase === 'verify' ? t('Prüfsumme wird geprüft …') : t('LightDeck wird aktualisiert und startet gleich neu'))}</b></p>
+      ${pr.phase === 'download' ? `<progress max="100" value="${Math.max(0, pr.percent)}"></progress>` : ''}
+      <p class="muted small">${t('Die Seite verbindet sich danach von selbst wieder.')}</p>`;
+    else if (state.running) action = `<p>${t('<b>Das Update läuft.</b> LightDeck startet gleich neu – die Seite verbindet sich danach von selbst wieder.')}</p>`;
     else if (state.available && state.mode === 'webhook') action = `<button type="button" id="upRun" class="primary" ${admin ? '' : 'disabled'}>${t('⬆ Jetzt aktualisieren')}</button>
       <p class="muted small">${t('Der Server holt die neue Fassung und startet LightDeck neu (etwa 1–2 Minuten). Das Licht geht dabei kurz aus.')}</p>`;
     else if (state.available && state.mode === 'service') action = `<button type="button" id="upRun" class="primary" ${admin ? '' : 'disabled'}>${t('⬆ Jetzt aktualisieren')}</button>
       <p class="muted small">${t('Das Gerät lädt die neue Fassung und startet LightDeck neu (einige Minuten). Das Licht geht dabei kurz aus.')}</p>`;
+    else if (state.available && state.mode === 'installer') action = `<button type="button" id="upRun" class="primary" ${admin ? '' : 'disabled'}>${t('⬆ Update installieren')}</button>
+      <p class="muted small">${t('LightDeck lädt den neuen Installer, prüft ihn und installiert ihn im selben Ordner; danach startet LightDeck neu (einige Minuten). Das Licht geht dabei kurz aus.')}</p>
+      <p class="muted small">${t('Der Installer ist nicht signiert: Windows SmartScreen oder ein Virenscanner fragt evtl. nach.')}</p>
+      <a class="btnlink" href="${esc(state.download)}">${t('⤓ Installer von Hand herunterladen')}</a>`;
     else if (state.available && state.mode === 'download') action = `<a class="btnlink primary" href="${esc(state.download)}">${t('⤓ Neuen Installer herunterladen')}</a>
       <p class="muted small">${t('Installer starten, er ersetzt die alte Fassung. Projekte und Einstellungen bleiben erhalten.')}</p>`;
     else if (state.available) action = `<p class="muted small">${t('Auf diesem Gerät ist kein Update-Weg eingerichtet – siehe Hilfe (Raspberry Pi: <code>lightdeck update</code>; Server: Webhook in Portainer).')}</p>`;
     else if (cur.channel === 'dev') action = `<p class="muted small">${t('Diese Fassung ist selbst gebaut – Updates kommen über Git.')}</p>`;
     else if (lat) action = `<p>${t('✓ Das ist die neueste Fassung.')}</p>`;
     // Prüfung gescheitert (z. B. ältere Windows-Fassung ohne TLS-Unterstützung): von Hand aktualisieren
-    if (state.error && state.mode === 'download' && !state.available && state.download) action += `<a class="btnlink" href="${esc(state.download)}">${t('⤓ Installer von Hand herunterladen')}</a>
+    if (state.error && (state.mode === 'download' || state.mode === 'installer') && !state.available && state.download) action += `<a class="btnlink" href="${esc(state.download)}">${t('⤓ Installer von Hand herunterladen')}</a>
       <p class="muted small">${t('Installer starten, er ersetzt die alte Fassung. Projekte und Einstellungen bleiben erhalten.')}</p>`;
     const tls = state.tls;
     $('#upBody').innerHTML = `<table class="kv">

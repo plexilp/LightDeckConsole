@@ -176,6 +176,40 @@ jobs:
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
           taskkill //im qlcplus5.exe //f || true
 
+      # Update direkt aus der App: Installer aus einem Test-Release (127.0.0.1) laden, Prüfsumme prüfen, still installieren,
+      # LightDeck startet neu. Vorher die installierte Fassung auf „alt“ stellen (build.json), damit das Update angeboten wird.
+      - name: Update aus der App (Test-Release, falsche und richtige Prüfsumme)
+        shell: bash
+        timeout-minutes: 20
+        run: |
+          APPDIR="$LOCALAPPDATA/Programs/LightDeck Console"
+          sed -i 's/"commit":"[0-9a-f]*"/"commit":"0000000000000000000000000000000000000000"/' "$APPDIR/Web/lightdeck/build.json"
+          head -c 120 "$APPDIR/Web/lightdeck/build.json"; echo
+          test -f "$APPDIR/vcruntime140.dll"   # Smart Home ist hier installiert (muss erhalten bleiben)
+          export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software LDC_ADMIN_PASSWORD=ci-test-admin-pw
+          export LDC_UPDATE_TEST=1 LDC_UPDATE_TEST_BASE=http://127.0.0.1:9988 LDC_UPDATE_BASE=http://127.0.0.1:9988
+          "$APPDIR/qlcplus5.exe" --web --no3d > qlc-update.log 2>&1 &
+          for i in $(seq 1 120); do curl -sf -m 5 http://127.0.0.1:9999/app/ -o /dev/null && break; sleep 1; done
+          PID_ALT=$(tasklist //fi "imagename eq qlcplus5.exe" //fo csv //nh | head -1 | cut -d, -f2 | tr -d '"')
+          echo "alte Fassung: PID $PID_ALT"
+          cd lightdeck/tests
+          INST=$(cygpath -m "$(ls ../../dist/LightDeck-Console-*.exe | head -1)")
+          if ! LDC_INSTALLER="$INST" LDC_EXPECT_BUILD="$GITHUB_SHA" timeout 600 node update_installer.test.mjs; then
+            tail -60 ../../qlc-update.log; tasklist //fi "imagename eq qlcplus5.exe"; taskkill //im qlcplus5.exe //f || true; exit 1
+          fi
+          grep -a "\[LightDeck\] Update" ../../qlc-update.log || true
+          PID_NEU=$(tasklist //fi "imagename eq qlcplus5.exe" //fo csv //nh | head -1 | cut -d, -f2 | tr -d '"')
+          echo "neue Fassung: PID $PID_NEU"
+          test -n "$PID_NEU" && test "$PID_NEU" != "$PID_ALT"
+          test "$(tasklist //fi "imagename eq qlcplus5.exe" //nh | grep -ci qlcplus5)" = 1   # genau eine Instanz
+          # Smart Home blieb gewählt, Fassung ersetzt
+          test -f "$APPDIR/vcruntime140.dll"
+          reg query 'HKCU\Software\LightDeckConsole' //v SmartHome | grep -q 0x1
+          grep -q "\"commit\":\"$GITHUB_SHA\"" "$APPDIR/Web/lightdeck/build.json"
+          echo "✔ Update aus der App: neu gestartet (PID $PID_ALT → $PID_NEU), Fassung $GITHUB_SHA, Smart Home erhalten"
+          taskkill //im qlcplus5.exe //f || true
+          sleep 2
+
       # Pfad mit Umlauten und Leerzeichen (Windows-Benutzername): OPENSSL_CONF/OPENSSL_MODULES aus qmlui/main.cpp
       - name: Installieren nach „Prüfung Ä“ (Umlaute, Leerzeichen)
         shell: pwsh
@@ -255,4 +289,9 @@ jobs:
       - name: Hochladen
         env:
           GH_TOKEN: ${{ github.token }}
-        run: bash lightdeck/packaging/publish-release.sh "$(ls dist/LightDeck-Console-*.exe)=LightDeck-Console-Windows.exe"
+        # Prüfsumme aus genau der Datei, die hochgeladen wird (Update aus der App prüft sie vor dem Start)
+        run: |
+          EXE=$(ls dist/LightDeck-Console-*.exe)
+          echo "$(sha256sum "$EXE" | cut -d' ' -f1)  LightDeck-Console-Windows.exe" > dist/LightDeck-Console-Windows.exe.sha256
+          cat dist/LightDeck-Console-Windows.exe.sha256
+          bash lightdeck/packaging/publish-release.sh "$EXE=LightDeck-Console-Windows.exe" "dist/LightDeck-Console-Windows.exe.sha256=LightDeck-Console-Windows.exe.sha256"

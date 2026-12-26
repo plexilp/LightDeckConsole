@@ -277,5 +277,11 @@
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "No secure connection to the update server possible, this installation lacks TLS support ({1}). Please download and install the new installer manually.",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "No secure connection to the update server possible, this installation lacks TLS support ({1}).",
  "Keine Verbindung zum Update-Server möglich ({1})": "Cannot connect to the update server ({1})",
- "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Shutting down is not possible here – LightDeck runs as a service and restarts by itself (use Restart)"
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Shutting down is not possible here – LightDeck runs as a service and restarts by itself (use Restart)",
+ "Diese Fassung ist selbst gebaut, Updates kommen über Git": "This version is self-built, updates come via Git",
+ "Prüfsumme des Installers nicht gefunden ({1})": "Installer checksum not found ({1})",
+ "Kein Platz für den Installer im Temp-Ordner ({1})": "No room for the installer in the temp folder ({1})",
+ "Installer konnte nicht geladen werden ({1})": "Could not download the installer ({1})",
+ "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "The installer checksum does not match; the file was discarded and nothing was installed. Please try again in a few minutes (the release may be being renewed right now).",
+ "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Could not start the installer, please download and run the installer manually"
 }
