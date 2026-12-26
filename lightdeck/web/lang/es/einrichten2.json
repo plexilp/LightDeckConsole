@@ -702,5 +702,11 @@
  "Smart-Home-Lampe (Philips Hue)": "Lámpara Smart Home (Philips Hue)",
  "nicht im Raum": "no está en la sala",
  "noch nicht platziert": "aún sin colocar",
- "platziert": "colocado"
+ "platziert": "colocado",
+ "weich": "suave",
+ "keine Gruppe": "sin grupo",
+ "Szene ohne Werte": "Escena sin valores",
+ "Nur Bewegung (Moving Heads ohne Licht)": "Solo movimiento (cabezas móviles sin luz)",
+ "Hauptfarbe: {color}": "Color principal: {color}",
+ "Helligkeit {n} %": "brillo {n} %"
 }

@@ -702,5 +702,11 @@
  "Smart-Home-Lampe (Philips Hue)": "Lampa Smart Home (Philips Hue)",
  "nicht im Raum": "poza pomieszczeniem",
  "noch nicht platziert": "jeszcze nie umieszczono",
- "platziert": "umieszczono"
+ "platziert": "umieszczono",
+ "weich": "płynnie",
+ "keine Gruppe": "brak grupy",
+ "Szene ohne Werte": "Scena bez wartości",
+ "Nur Bewegung (Moving Heads ohne Licht)": "Tylko ruch (głowy ruchome bez światła)",
+ "Hauptfarbe: {color}": "Główny kolor: {color}",
+ "Helligkeit {n} %": "jasność {n} %"
 }

@@ -46,18 +46,10 @@ export const KINDS = {
   ending: { label: t('Schluss'), color: KIND_DEFS.ending.color },
 };
 const EFFECT_TYPES = ['RGBMatrix', 'EFX', 'Chaser', 'Sequence'];
-const rgbOf = (hex) => { const n = parseInt(String(hex).slice(1), 16) || 0; return [(n >> 16) & 255, (n >> 8) & 255, n & 255]; };
 
-/** grober Name einer Farbe („blau“) für die Zusammenfassung */
-export function colorName(hex) {
-  const [r, g, b] = rgbOf(hex), mx = Math.max(r, g, b), mn = Math.min(r, g, b);
-  if (mx < 30) return t('dunkel');
-  if ((mx - mn) / mx < 0.2) return t('weiß');
-  let h = mx === r ? ((g - b) / (mx - mn)) % 6 : mx === g ? (b - r) / (mx - mn) + 2 : (r - g) / (mx - mn) + 4;
-  h = (h * 60 + 360) % 360;
-  return h < 15 || h >= 335 ? t('rot') : h < 40 ? t('orange') : h < 70 ? t('gelb') : h < 160 ? t('grün') : h < 200 ? t('türkis')
-    : h < 255 ? t('blau') : h < 290 ? t('lila') : t('pink');
-}
+/** grober Name einer Farbe („blau“) – liegt jetzt in scenecolor.js (auch für die Farbfelder der Szenen) */
+export { colorName } from './scenecolor.js';
+import { colorName } from './scenecolor.js';
 
 export { hasChanges, computePart };   // aus dem gemeinsamen Kern (js/core/songcore.js)
 

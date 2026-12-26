@@ -10,6 +10,7 @@ import { t, locale } from './i18n.js';
 import { pageHead, edHead, moreMenu, mi, infoTip, emptyCard } from './pagekit.js';
 import { foldHtml } from './morefold.js';
 import { uiConfirm, uiPrompt } from './uidialog.js';
+import { mxPreviews } from './mxpreview.js';   /* Vorschau-Streifen und Schildchen in der Liste */
 
 const MODES = [t('Farbe (RGB)'), t('Weiß'), 'Amber', 'UV', t('Helligkeit (Dimmer)'), 'Shutter'];
 const TYPES = { script: t('Muster'), text: t('Text'), plain: t('Einfarbig'), image: t('Bild'), audio: t('Musik') };
@@ -42,9 +43,13 @@ export function mountMatrix(ctx) {
   let tools = null;
   function renderList() {
     tools ??= listTools($('#mxList'), 'matrix', renderList);
-    $('#mxList').innerHTML = tools.apply(list).map((f) => `<li><button data-id="${f.id}" class="${current?.id === f.id ? 'on' : ''}">${esc(f.name)}${f.running ? ` <small>· ${t('an')}</small>` : ''}</button></li>`).join('')
+    $('#mxList').innerHTML = tools.apply(list).map((f) => `<li><button data-id="${f.id}" class="mxrow ${current?.id === f.id ? 'on' : ''}${f.running ? ' run' : ''}">`
+      + `<span class="mxname" translate="no" title="${esc(f.name)}">${esc(f.name)}</span>${f.running ? `<small class="mxon">${t('läuft')}</small>` : ''}`
+      + `<canvas class="mxpv pending" aria-hidden="true"></canvas><span class="mxchips"></span></button></li>`).join('')
       || `<li class="muted small">${list.length ? t('Nichts gefunden.') : t('Noch keine RGB-Muster.')}</li>`;
+    previews.scan();
   }
+  const previews = mxPreviews($('#mxList'), { api, esc });
   async function loadList() {
     const [fns, g] = await Promise.all([api.call('function.list'), api.call('group.list')]);
     list = fns.filter((f) => f.type === 'RGBMatrix'); groups = g;
@@ -58,6 +63,12 @@ export function mountMatrix(ctx) {
     if (current && slot >= current.acceptColors) slot = 0;
     document.querySelectorAll('#mxList button').forEach((b) => b.classList.toggle('on', Number(b.dataset.id) === id));
     render();
+  }
+
+  /** Vorschau einer Zeile neu laden (nach Änderungen am Muster) */
+  function refreshRow(id) {
+    previews.invalidate(id);
+    if (!box.hidden && $(`#mxList button[data-id="${id}"]`)) previews.scan();
   }
 
   const isPainted = (n) => painted.some((p) => p.name === n);
@@ -123,7 +134,7 @@ export function mountMatrix(ctx) {
   }
 
   async function update(params) {
-    try { current = await api.call('matrix.update', { id: current.id, ...params }); render(); } catch (e) { banner(e.message, 'bad'); await open(current.id); }
+    try { current = await api.call('matrix.update', { id: current.id, ...params }); render(); refreshRow(current.id); } catch (e) { banner(e.message, 'bad'); await open(current.id); }
   }
   box.addEventListener('click', async (e) => {
     const el = e.target.closest?.('.ovfmenu button[id]') || e.target;   /* ⋯-Eintrag: Klick auf Symbol/Text zählt für den Knopf */
@@ -198,7 +209,9 @@ export function mountMatrix(ctx) {
       try { await api.call('function.speed.set', { id: current.id, duration: ms, ...(current.fadeIn > 0 && current.fadeIn < 4294967294 ? { fadeIn: ms } : {}) }); current = await api.call('matrix.get', { id: current.id }); } catch (err) { banner(err.message, 'bad'); }
     }
   });
-  api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f) { f.running = d.running; if (current?.id === d.id && !box.hidden) render(); } });
+  api.on('function.state', (d) => { const f = list.find((x) => x.id === d.id); if (f) { f.running = d.running; if (!box.hidden) renderList(); if (current?.id === d.id && !box.hidden) render(); } });
+  // Vorschau nach Änderungen (auch von anderen Geräten, Tempo über function.speed.set) neu rechnen
+  api.on('function.changed', (d) => { if (previews.has(d.id)) refreshRow(d.id); });
   api.on('function.list', () => { if (!box.hidden) loadList(); });
   api.on('palette.list', async () => { pals = await colorPalettes(api); if (current && !box.hidden) render(); });
 

@@ -136,6 +136,8 @@ QJsonValue LdcApi::dispatchMatrix(const QString &method, const QJsonObject &para
             return fail("notfound", "RGB-Matrix nicht gefunden");
         if (method == "matrix.get")
             return matrixJson(m);
+        if (method == "matrix.preview")
+            return matrixPreview(m, params);
         if (method != "matrix.update")
             return fail("unknown", "Unbekannte Methode: " + method);
         if (!checkRev(params, id, errCode, errMsg))

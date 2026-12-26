@@ -208,6 +208,7 @@ private:
     bool checkRev(const QJsonObject &params, quint32 id, QString &errCode, QString &errMsg) const;
     QJsonValue dispatchMatrix(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject matrixJson(RGBMatrix *m) const;
+    QJsonValue matrixPreview(RGBMatrix *m, const QJsonObject &params);   ///< Vorschau-Bilder (ldcapi_matrixpreview.cpp)
     QJsonValue dispatchEfx(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonObject efxJson(EFX *e) const;
     QJsonValue dispatchCollection(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);

@@ -20,6 +20,7 @@ import { pageHead, edHead, moreMenu, mi, infoTip, emptyCard } from './pagekit.js
 import { foldHtml } from './morefold.js';
 import { setBlindSource, setDirtyScenes, glowLamps, isShown } from './statusframes.js';   /* Zustands-Rahmen */
 import { uiConfirm, uiPrompt } from './uidialog.js';
+import { swatchHtml, swatchFiller, cachedSummary, colorSummaryText } from './scenecolor.js';   /* Farbfeld je Szene */
 
 
 /**
@@ -472,13 +473,18 @@ export function mountScenes(ctx) {
     const groups = byFolder(shown, (x) => x.path || '');
     for (const f of newFolders) if (!groups.some(([k]) => k === f)) groups.push([f, []]);
     if (newFolders.size || groups.some(([k]) => k)) { if (!groups.some(([k]) => k === '')) groups.unshift(['', []]); }
-    const item = (sc) => `<li data-f="${esc(sc.path || '')}"><button data-id="${sc.id}" class="${current?.id === sc.id ? 'on' : ''}">${isAiFn(sc.id) ? '🤖 ' : ''}${esc(sc.name)}${isOn(sc.id) ? ` <small>· ${t('an')}</small>` : ''}</button></li>`;
+    const item = (sc) => { const sw = cachedSummary(st.show, sc.id);
+      return `<li data-f="${esc(sc.path || '')}"><button data-id="${sc.id}" class="scrow ${current?.id === sc.id ? 'on' : ''}${isOn(sc.id) ? ' run' : ''}" ${sw ? `title="${esc(colorSummaryText(sw))}"` : ''}>${swatchHtml(sw, sc.id)}${isAiFn(sc.id) ? '🤖 ' : ''}${esc(sc.name)}${isOn(sc.id) ? ` <small>· ${t('an')}</small>` : ''}</button></li>`; };
     const withHeads = groups.length > 1 || (groups[0] && groups[0][0]);
     $('#scList').innerHTML = groups.map(([k, list]) => (withHeads ? `<li class="scfolder" data-folder="${esc(k)}"><span>${k ? '📁 ' + esc(k) : t('Ohne Ordner')}</span>
         <small class="muted">${list.length}</small>${k ? `<button type="button" data-fren="${esc(k)}" title="${t('Ordner umbenennen')}" aria-label="${t('Ordner umbenennen')}">✎</button>` : ''}</li>` : '')
         + (list.length ? list.map(item).join('') : withHeads ? '<li class="scfolderempty muted small" data-f="' + esc(k) + '">' + t('Szene hierher ziehen') + '</li>' : '')).join('')
       || `<li class="muted small">${scenes.length ? t('Nichts gefunden.') : t('Noch keine Szenen.')}</li>`;
+    swFill.scan();
   }
+  // Farbfelder: nur sichtbare Zeilen, im Leerlauf gerechnet; nach dem Neuladen der Show (Szene geändert) neu
+  const swFill = swatchFiller($('#scList'), () => st.show);
+  window.addEventListener('ldc:show', () => swFill.scan());
   async function moveToFolder(id, folder) {
     const sc = scenes.find((x) => x.id === id); if (!sc || (sc.path || '') === folder) return;
     try { await api.call('function.path.set', { id, path: folder }); newFolders.delete(folder); sc.path = folder; renderSceneList(); }

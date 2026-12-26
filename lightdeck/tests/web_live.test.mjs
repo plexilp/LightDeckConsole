@@ -1070,6 +1070,37 @@ await step('Einrichten › Szenen: neue Szene, Lampe hinzufügen, Regler ändert
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Einrichten › Szenen: Farbfeld je Szene (Hauptfarben, Helligkeit, aus) folgt Änderungen an der Szene', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('scenes');
+  const sc = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.find((f) => f.name === 'Testszene 2')));
+  const fx = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l[0]));
+  const sw = `#scList button[data-id="${sc.id}"] .scsw`;
+  await page.waitForSelector(sw, { timeout: T(5000) });
+  // Farbfelder werden nur für sichtbare Zeilen gerechnet: Zeile in den sichtbaren Bereich holen
+  await page.$eval(`#scList button[data-id="${sc.id}"]`, (b) => b.scrollIntoView({ block: 'center' }));
+  // gefüllt (nicht mehr „pending“), dekorativ, Text steht im title der Zeile; der Name der Zeile bleibt nur der Szenenname
+  await page.waitForFunction((s) => { const e = document.querySelector(s); e?.scrollIntoView({ block: 'nearest' }); return e && !e.classList.contains('pending'); }, { timeout: T(8000) }, sw);
+  assert.strictEqual(await page.$eval(sw, (e) => e.getAttribute('aria-hidden')), 'true');
+  assert.ok(await page.$$eval('#scList .scsw.k-color, #scList .scsw.k-white', (l) => l.length) >= 3, 'Szenen des Projekts haben Farbfelder');
+  const setVals = (v) => page.evaluate((id, f, vals) => window.ldc.api.call('scene.values.set', { id, values: vals.map((value, channel) => ({ fixture: f, channel, value })) }), sc.id, fx.id, v);
+  const titleOf = () => page.$eval(`#scList button[data-id="${sc.id}"]`, (b) => b.title);
+  // Vega Arc: Dimmer, Rot, Grün, Blau → grün, dann blau, dann Dimmer 0 = „aus“
+  await setVals([255, 0, 255, 0]);
+  // (beim Warten die Zeile jeweils sichtbar halten – Neuzeichnen von Liste/Editor kann den Bereich verschieben)
+  const seen = (id, re) => { const b = document.querySelector(`#scList button[data-id="${id}"]`); b?.scrollIntoView({ block: 'nearest' }); return new RegExp(re).test(b?.title || ''); };
+  await page.waitForFunction(seen, { timeout: T(10000), polling: 200 }, sc.id, 'Hauptfarbe: grün')
+    .catch(async (e) => { throw new Error(e.message + ' title=' + await titleOf()); });
+  assert.match(await page.$eval(sw, (e) => e.getAttribute('style')), /#00ff00/i, 'Farbe im Feld');
+  await setVals([128, 0, 0, 255]);
+  await page.waitForFunction(seen, { timeout: T(10000), polling: 200 }, sc.id, 'Hauptfarbe: blau · Helligkeit 50 %')
+    .catch(async (e) => { throw new Error(e.message + ' title=' + await titleOf()); });
+  await setVals([0, 0, 0, 255]);
+  await page.waitForFunction((s) => { const e = document.querySelector(s); e?.scrollIntoView({ block: 'nearest' }); return e?.classList.contains('k-off'); }, { timeout: T(10000), polling: 200 }, sw);
+  assert.ok(await page.$eval(`#scList button[data-id="${sc.id}"]`, (b) => b.textContent.trim().startsWith('Testszene 2')), 'Name unverändert');
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Zurück-Taste: innerhalb der App zurück (Bereiche, Unterbereiche, Dialog schließen)', async () => {
   /* Einrichten merkt sich den Unterbereich (vorher Szenen): erst einen anderen merken, sonst gibt es den Zwischenschritt nicht */
   await page.click('#areas button[data-area="setup"]');
@@ -2677,6 +2708,12 @@ await step('Einrichten › RGB-Muster: anlegen, Muster und Farbe wählen, anspie
   // Farb-Schnellwahl: feste Farbe, dann eigene Farbpalette (erscheint nach dem Anlegen in der Schnellwahl)
   await clickNow('#mxEdit [data-quick="#7a2cff"]');
   await page.waitForFunction((i) => window.ldc.api.call('matrix.get', { id: i }).then((m) => m.colors[0] === '#7a2cff'), { timeout: T(5000), polling: 300 }, id);
+  // Liste: Vorschau-Streifen aus echten Bildern des Musters (matrix.preview), Schildchen mit Muster, Farben, Gruppe; läuft = Rahmen pulsiert
+  await page.waitForFunction((i) => { const b = document.querySelector(`#mxList button[data-id="${i}"]`);
+    return b && b.classList.contains('run') && b.querySelector('canvas.mxpv:not(.pending)') && /7a2cff/i.test(b.querySelector('.mxcols')?.innerHTML || ''); }, { timeout: T(8000) }, id);
+  assert.ok(await page.$eval(`#mxList button[data-id="${id}"] .mxchips`, (c, a) => c.textContent.includes(a) && /Lampe/.test(c.textContent), algo), 'Schildchen: Muster und Lampen');
+  const pv = await page.evaluate((i) => window.ldc.api.call('matrix.preview', { id: i, frames: 4 }), id);
+  assert.ok(pv.frames.length >= 1 && pv.frames.length <= 4 && pv.frames.every((f) => f.length === pv.width * pv.height * 6) && pv.mask.length === pv.width * pv.height, JSON.stringify(pv).slice(0, 300));
   const pal = await page.evaluate(() => window.ldc.api.call('palette.create', { type: 'Color', name: 'Kirchenrot', values: ['#c81e3c'] }));
   await page.waitForSelector('#mxEdit .qsw.pal[data-quick="#c81e3c"]', { timeout: T(5000) });
   await clickNow('#mxEdit .qsw.pal[data-quick="#c81e3c"]');

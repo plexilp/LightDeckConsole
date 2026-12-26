@@ -1974,6 +1974,18 @@ await step('RGB-Matrix: Muster auflisten, anlegen, Farben/Einstellungen ändern,
   const m = (await a.call('matrix.create', { name: 'Lauf', group: g.id, algorithm: 'One By One', colors: ['#ff0000', null], controlMode: 4 })).result;
   assert.deepStrictEqual([m.group, m.algorithm, m.colors[0], m.controlMode], [g.id, 'One By One', '#ff0000', 4]);
   assert.strictEqual(m.dimmerControl, true, 'neue Muster steuern den Dimmer mit');
+  // Vorschau für die Liste (matrix.preview): Bilder des Musters auf einer Kopie – Lauflicht = je Bild genau eine rote Zelle
+  const pv = (await a.call('matrix.preview', { id: m.id, frames: 4 })).result;
+  assert.deepStrictEqual([pv.groupName, pv.lamps, pv.algorithm], ['Bar', 2, 'One By One']);
+  assert.ok(pv.steps >= 2 && pv.frames.length === Math.min(4, pv.steps), JSON.stringify(pv).slice(0, 300));
+  assert.strictEqual(pv.mask.length, pv.width * pv.height);
+  for (const f of pv.frames) {
+    const cells = f.match(/.{6}/g);
+    assert.strictEqual(cells.length, pv.width * pv.height);
+    assert.deepStrictEqual(cells.filter((c) => c !== '000000'), ['ff0000'], f);
+  }
+  assert.notStrictEqual(pv.frames[0], pv.frames[1], 'Bilder unterscheiden sich');
+  assert.strictEqual((await a.call('matrix.preview', { id: 0 })).error.code, 'notfound');
   assert.ok(Array.isArray(m.properties));
   const withProps = algos.find((x) => x.name === 'Stripes') ? 'Stripes' : null;
   if (withProps) {
