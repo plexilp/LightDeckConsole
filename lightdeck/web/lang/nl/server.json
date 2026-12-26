@@ -277,5 +277,12 @@
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "Geen beveiligde verbinding met de updateserver mogelijk, deze installatie mist TLS-ondersteuning ({1}). Download en installeer het nieuwe installatieprogramma handmatig.",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "Geen beveiligde verbinding met de updateserver mogelijk, deze installatie mist TLS-ondersteuning ({1}).",
  "Keine Verbindung zum Update-Server möglich ({1})": "Geen verbinding met de updateserver mogelijk ({1})",
- "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Afsluiten kan hier niet – LightDeck draait als dienst en start vanzelf opnieuw (gebruik Herstarten)"
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Afsluiten kan hier niet – LightDeck draait als dienst en start vanzelf opnieuw (gebruik Herstarten)",
+ "Diese Fassung ist selbst gebaut, Updates kommen über Git": "Deze versie is zelf gebouwd, updates komen via Git",
+ "Prüfsumme des Installers nicht gefunden ({1})": "Controlegetal van het installatieprogramma niet gevonden ({1})",
+ "Kein Platz für den Installer im Temp-Ordner ({1})": "Geen ruimte voor het installatieprogramma in de tijdelijke map ({1})",
+ "Installer konnte nicht geladen werden ({1})": "Installatieprogramma kon niet worden geladen ({1})",
+ "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "Het controlegetal van het installatieprogramma klopt niet; het bestand is verwijderd en er is niets geïnstalleerd. Probeer het over enkele minuten opnieuw (de release wordt misschien net vernieuwd).",
+ "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Installatieprogramma kon niet worden gestart, download en start het installatieprogramma handmatig",
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "Het installatieprogramma heeft LightDeck niet bijgewerkt, download en start het installatieprogramma handmatig"
 }

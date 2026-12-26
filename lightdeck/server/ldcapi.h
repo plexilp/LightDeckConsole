@@ -59,6 +59,7 @@ class SimpleDesk;
 class QHttpConnection;
 class QHttpResponse;
 class QHttpRequest;
+class QUrl;
 class LdcMcp;
 
 /**
@@ -441,7 +442,13 @@ private:
     QString m_updateError;
     QDateTime m_updateChecked;
     bool m_updateChecking = false, m_updateRunning = false;
+    QString m_updatePhase;                     ///< Windows-Installer: download, verify, install (leer = nichts läuft)
+    int m_updatePercent = -1;
     QTimer m_updateTimer;
+    void updateFailed(const QString &msg);
+    void runInstallerUpdate();
+    void downloadInstaller(const QUrl &base, const QByteArray &sha256);
+    void startInstaller(const QString &file);
     QJsonObject buildInfo() const;
     QString updateMode() const;
     QJsonObject updateState() const;

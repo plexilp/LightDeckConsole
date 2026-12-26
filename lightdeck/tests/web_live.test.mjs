@@ -3948,6 +3948,20 @@ await step('Menü: Update zeigt die Fassung und ob es eine neuere gibt', async (
   await clickNow('#stUpdate');
   await page.waitForSelector('#dlgUpdate[open] #upBody table', { timeout: T(5000) });
   assert.match(await page.$eval('#upBody', (e) => e.textContent), /Diese Fassung/);
+  /* Windows: Update direkt installieren, mit Fortschritt (Zustände wie vom Server; erneut senden, falls die eigene Prüfung dazwischenkommt) */
+  const win = { available: true, running: false, current: { commit: 'alt0000', channel: 'entwicklungsstand' }, latest: { commit: 'neu1111' }, mode: 'installer',
+    download: 'https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe' };
+  await page.waitForFunction((s) => { window.ldc.api.emit('system.update', s); return !!document.querySelector('#upBody #upRun'); }, { timeout: T(3000) }, win);
+  const upHtml = await page.$eval('#upBody', (e) => e.innerHTML);
+  assert.match(upHtml, /Update installieren/);
+  assert.match(upHtml, /SmartScreen/, 'Hinweis: Installer nicht signiert');
+  assert.match(upHtml, /href="https:\/\/github\.com\/[^"]+LightDeck-Console-Windows\.exe"/, 'Download von Hand bleibt');
+  await page.waitForFunction((s) => { window.ldc.api.emit('system.update', { ...s, running: true, progress: { phase: 'download', percent: 42 } });
+    return /42 %/.test(document.querySelector('#upBody').textContent) && document.querySelector('#upBody progress')?.value === 42; }, { timeout: T(3000) }, win);
+  await page.waitForFunction((s) => { window.ldc.api.emit('system.update', { ...s, running: true, progress: { phase: 'verify', percent: -1 } });
+    return /Prüfsumme wird geprüft/.test(document.querySelector('#upBody').textContent); }, { timeout: T(3000) }, win);
+  await page.waitForFunction((s) => { window.ldc.api.emit('system.update', { ...s, running: true, progress: { phase: 'install', percent: -1 } });
+    return /startet gleich neu/.test(document.querySelector('#upBody').textContent) && !document.querySelector('#upBody #upRun'); }, { timeout: T(3000) }, win);
   await clickNow('#dlgUpdate button[value="ok"]');
   await page.waitForFunction(() => !document.querySelector('#dlgUpdate').open, { timeout: T(3000) });
   await closeSettings();

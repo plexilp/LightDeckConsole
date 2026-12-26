@@ -277,5 +277,12 @@
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "No es posible una conexión segura con el servidor de actualizaciones, a esta instalación le falta compatibilidad con TLS ({1}). Descarga e instala manualmente el nuevo instalador.",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "No es posible una conexión segura con el servidor de actualizaciones, a esta instalación le falta compatibilidad con TLS ({1}).",
  "Keine Verbindung zum Update-Server möglich ({1})": "No es posible conectar con el servidor de actualizaciones ({1})",
- "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Aquí no se puede cerrar – LightDeck funciona como servicio y se reinicia solo (usa Reiniciar)"
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Aquí no se puede cerrar – LightDeck funciona como servicio y se reinicia solo (usa Reiniciar)",
+ "Diese Fassung ist selbst gebaut, Updates kommen über Git": "Esta versión está compilada por uno mismo, las actualizaciones llegan por Git",
+ "Prüfsumme des Installers nicht gefunden ({1})": "No se encontró la suma de verificación del instalador ({1})",
+ "Kein Platz für den Installer im Temp-Ordner ({1})": "No hay espacio para el instalador en la carpeta temporal ({1})",
+ "Installer konnte nicht geladen werden ({1})": "No se pudo descargar el instalador ({1})",
+ "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "La suma de verificación del instalador no coincide; el archivo se descartó y no se instaló nada. Vuelve a intentarlo en unos minutos (puede que la versión se esté renovando).",
+ "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "No se pudo iniciar el instalador; descárgalo y ejecútalo manualmente",
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "El instalador no actualizó LightDeck; descárgalo y ejecútalo manualmente"
 }

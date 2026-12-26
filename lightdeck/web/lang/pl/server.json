@@ -277,5 +277,12 @@
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "Bezpieczne połączenie z serwerem aktualizacji jest niemożliwe, tej instalacji brakuje obsługi TLS ({1}). Pobierz i zainstaluj nowy instalator ręcznie.",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "Bezpieczne połączenie z serwerem aktualizacji jest niemożliwe, tej instalacji brakuje obsługi TLS ({1}).",
  "Keine Verbindung zum Update-Server möglich ({1})": "Nie można połączyć się z serwerem aktualizacji ({1})",
- "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Tutaj nie można zamknąć – LightDeck działa jako usługa i uruchamia się ponownie sam (użyj Uruchom ponownie)"
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Tutaj nie można zamknąć – LightDeck działa jako usługa i uruchamia się ponownie sam (użyj Uruchom ponownie)",
+ "Diese Fassung ist selbst gebaut, Updates kommen über Git": "Ta wersja jest zbudowana samodzielnie, aktualizacje przychodzą przez Git",
+ "Prüfsumme des Installers nicht gefunden ({1})": "Nie znaleziono sumy kontrolnej instalatora ({1})",
+ "Kein Platz für den Installer im Temp-Ordner ({1})": "Brak miejsca na instalator w folderze tymczasowym ({1})",
+ "Installer konnte nicht geladen werden ({1})": "Nie udało się pobrać instalatora ({1})",
+ "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "Suma kontrolna instalatora się nie zgadza; plik odrzucono i nic nie zainstalowano. Spróbuj ponownie za kilka minut (wydanie może być właśnie odnawiane).",
+ "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Nie udało się uruchomić instalatora, pobierz i uruchom instalator ręcznie",
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "Instalator nie zaktualizował LightDeck, pobierz i uruchom instalator ręcznie"
 }

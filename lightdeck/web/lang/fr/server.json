@@ -277,5 +277,12 @@
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}). Bitte den neuen Installer von Hand herunterladen und installieren.": "Aucune connexion sécurisée au serveur de mise à jour possible, cette installation ne prend pas en charge TLS ({1}). Veuillez télécharger et installer manuellement le nouveau programme d’installation.",
  "Keine sichere Verbindung zum Update-Server möglich, dieser Installation fehlt die TLS-Unterstützung ({1}).": "Aucune connexion sécurisée au serveur de mise à jour possible, cette installation ne prend pas en charge TLS ({1}).",
  "Keine Verbindung zum Update-Server möglich ({1})": "Impossible de se connecter au serveur de mise à jour ({1})",
- "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Impossible de fermer ici – LightDeck fonctionne comme service et redémarre tout seul (utilisez Redémarrer)"
+ "Beenden geht hier nicht – LightDeck läuft als Dienst und startet von selbst neu (Neustart verwenden)": "Impossible de fermer ici – LightDeck fonctionne comme service et redémarre tout seul (utilisez Redémarrer)",
+ "Diese Fassung ist selbst gebaut, Updates kommen über Git": "Cette version est compilée soi-même, les mises à jour passent par Git",
+ "Prüfsumme des Installers nicht gefunden ({1})": "Somme de contrôle de l’installateur introuvable ({1})",
+ "Kein Platz für den Installer im Temp-Ordner ({1})": "Pas de place pour l’installateur dans le dossier temporaire ({1})",
+ "Installer konnte nicht geladen werden ({1})": "Impossible de télécharger l’installateur ({1})",
+ "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "La somme de contrôle de l’installateur ne correspond pas ; le fichier a été rejeté et rien n’a été installé. Réessayez dans quelques minutes (la version est peut-être en cours de renouvellement).",
+ "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Impossible de lancer l’installateur, téléchargez-le et lancez-le manuellement",
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "L’installateur n’a pas mis à jour LightDeck, téléchargez-le et lancez-le manuellement"
 }

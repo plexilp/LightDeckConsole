@@ -1441,6 +1441,8 @@ await step('Update: neue Fassung erkennen (build.json im Release) und über den 
     a.events.length = 0;
     const s0 = (await a.call('system.update.check', { refresh: true })).result;
     assert.strictEqual(s0.mode, 'webhook');
+    // Installer laden und starten gibt es nur unter Windows (update_installer.test.mjs); Linux bleibt bei Dienst/Webhook
+    if (process.platform !== 'win32') assert.ok(!('download' in s0) && !('progress' in s0), 'kein Windows-Installer unter Linux');
     assert.ok(s0.current.commit, 'eigene Fassung bekannt: ' + JSON.stringify(s0.current));
     const ev = await a.until((e) => e.event === 'system.update' && e.data.latest, 8000);
     assert.ok(ev, 'Ergebnis als Ereignis');
