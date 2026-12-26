@@ -380,17 +380,21 @@ void LdcApi::downloadInstaller(const QUrl &base, const QByteArray &sha256)
         m_updatePhase = "verify";
         m_updatePercent = -1;
         broadcast("project", "system.update", updateState());
-        // Prüfsumme über die Datei auf der Platte (genau die wird gestartet)
-        QFile f(file);
-        QCryptographicHash hash(QCryptographicHash::Sha256);
-        if (!f.open(QIODevice::ReadOnly) || !hash.addData(&f) || hash.result().toHex() != sha256)
+        // kurz warten, damit die Ereignisse bei den Browsern ankommen; danach prüfen und sofort starten (kein Abstand
+        // zwischen Prüfung und Start). Prüfsumme über die Datei auf der Platte, genau die wird gestartet.
+        QTimer::singleShot(800, this, [this, file, dirPath, sha256]()
         {
+            QFile f(file);
+            QCryptographicHash hash(QCryptographicHash::Sha256);
+            const bool ok = f.open(QIODevice::ReadOnly) && hash.addData(&f) && hash.result().toHex() == sha256;
             f.close();
-            QDir(dirPath).removeRecursively();
-            return updateFailed(QStringLiteral("Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert)."));
-        }
-        f.close();
-        startInstaller(file);
+            if (!ok)
+            {
+                QDir(dirPath).removeRecursively();
+                return updateFailed(QStringLiteral("Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert)."));
+            }
+            startInstaller(file);
+        });
     });
 }
 
@@ -406,22 +410,27 @@ void LdcApi::startInstaller(const QString &file)
 #endif
     qInfo().noquote() << "[LightDeck] Update: Installer" << file << "/D=" + appDir << "/SMARTHOME=" + QString::number(smartHome);
     broadcast("project", "system.update", updateState());
-    // kurz warten, damit das Ereignis noch bei den Browsern ankommt; der Installer beendet LightDeck und startet es neu
-    QTimer::singleShot(800, this, [this, file, appDir, smartHome]()
-    {
+    // der Installer beendet LightDeck (dauert einige Sekunden, das Ereignis kommt vorher an) und startet es neu
 #if defined(Q_OS_WIN)
-        QProcess proc;
-        proc.setProgram(file);
-        // NSIS: /D= zuletzt und ohne Anführungszeichen (auch mit Leerzeichen im Pfad)
-        proc.setNativeArguments(QStringLiteral("/S /SMARTHOME=%1 /D=%2").arg(smartHome ? 1 : 0).arg(appDir));
-        proc.setWorkingDirectory(QFileInfo(file).absolutePath());
-        if (proc.startDetached())
-            return;
+    QProcess proc;
+    proc.setProgram(file);
+    // NSIS: /D= zuletzt und ohne Anführungszeichen (auch mit Leerzeichen im Pfad)
+    proc.setNativeArguments(QStringLiteral("/S /SMARTHOME=%1 /D=%2").arg(smartHome ? 1 : 0).arg(appDir));
+    proc.setWorkingDirectory(QFileInfo(file).absolutePath());
+    if (proc.startDetached())
+    {
+        // läuft LightDeck nach 10 Minuten noch, ist der Installer gescheitert: erneut versuchen erlauben
+        QTimer::singleShot(10 * 60 * 1000, this, [this]()
+        {
+            if (m_updatePhase == "install")
+                updateFailed(QStringLiteral("Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten"));
+        });
+        return;
+    }
 #else
-        Q_UNUSED(appDir)
-        Q_UNUSED(smartHome)
+    Q_UNUSED(appDir)
+    Q_UNUSED(smartHome)
 #endif
-        QDir(QFileInfo(file).absolutePath()).removeRecursively();
-        updateFailed(QStringLiteral("Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten"));
-    });
+    QDir(QFileInfo(file).absolutePath()).removeRecursively();
+    updateFailed(QStringLiteral("Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten"));
 }

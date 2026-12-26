@@ -283,5 +283,6 @@
  "Kein Platz für den Installer im Temp-Ordner ({1})": "No room for the installer in the temp folder ({1})",
  "Installer konnte nicht geladen werden ({1})": "Could not download the installer ({1})",
  "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "The installer checksum does not match; the file was discarded and nothing was installed. Please try again in a few minutes (the release may be being renewed right now).",
- "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Could not start the installer, please download and run the installer manually"
+ "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Could not start the installer, please download and run the installer manually",
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "The installer did not update LightDeck, please download and run the installer manually"
 }

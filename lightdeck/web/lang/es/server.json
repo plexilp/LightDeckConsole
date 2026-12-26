@@ -283,5 +283,6 @@
  "Kein Platz für den Installer im Temp-Ordner ({1})": "No hay espacio para el instalador en la carpeta temporal ({1})",
  "Installer konnte nicht geladen werden ({1})": "No se pudo descargar el instalador ({1})",
  "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "La suma de verificación del instalador no coincide; el archivo se descartó y no se instaló nada. Vuelve a intentarlo en unos minutos (puede que la versión se esté renovando).",
- "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "No se pudo iniciar el instalador; descárgalo y ejecútalo manualmente"
+ "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "No se pudo iniciar el instalador; descárgalo y ejecútalo manualmente",
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "El instalador no actualizó LightDeck; descárgalo y ejecútalo manualmente"
 }
