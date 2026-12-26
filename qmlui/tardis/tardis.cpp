@@ -897,6 +897,16 @@ int Tardis::processAction(TardisAction &action, bool undo)
             m_fixtureManager->renameFixture(action.m_objID, value->toString());
         }
         break;
+        case FixtureSetUniverse:   // LightDeck Console
+        {
+            Fixture *fixture = m_doc->fixture(action.m_objID);
+            if (fixture != nullptr)
+            {
+                fixture->setUniverse(value->toUInt());
+                m_fixtureManager->moveFixture(fixture->id(), fixture->address());   // Baum und Karte auffrischen
+            }
+        }
+        break;
         case FixtureSetDumpValue:
         {
             SceneValue scv = value->value<SceneValue>();

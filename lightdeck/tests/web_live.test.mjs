@@ -870,6 +870,107 @@ await step('Einrichten › Geräte › DMX-Plan: Lampe auf einen Kanal ziehen, a
   await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
 });
 
+await step('Einrichten › Geräte: Duplizieren (Dialog mit Vorschau, Konflikt sperrt OK) und Vorrat im DMX-Plan (hinein-/herausziehen, Maus und Finger, Markierung in der Liste)', async () => {
+  const list = () => page.evaluate(() => window.ldc.api.call('fixture.list'));
+  const one = async (i) => (await list()).find((f) => f.id === i);
+  const id = await page.evaluate(async () => {
+    const lib = (await window.ldc.api.call('library.search', { q: 'super strobe' })).items.find((i) => i.model === 'LED Super Strobe ABL');
+    return (await window.ldc.api.call('fixture.add', { manufacturer: lib.manufacturer, model: lib.model, mode: '7 Channel', name: 'Vorrat-Test', universe: 1, address: 300, force: true })).fixtures[0].id;
+  });
+  const created = [];
+  try {
+    // Duplizieren über ⧉ in der Zeile: Vorschau mit Namen und Adressen
+    await page.waitForSelector(`#fxRows tr[data-id="${id}"] button[data-dup]`, { timeout: T(5000) });
+    await clickNow(`#fxRows tr[data-id="${id}"] button[data-dup]`);
+    await page.waitForSelector('#dlgFxDup[open] .fxduplist li', { timeout: T(5000) });
+    assert.deepStrictEqual(await page.$$eval('#dlgFxDup .fxduplist li', (l) => l.map((li) => [li.querySelector('.nm').textContent, li.querySelector('.ad').textContent])), [['Vorrat-Test 2', 'U1 · 307–313']]);
+    assert.match(await page.$eval('#dlgFxDup .fxdupscenes', (e) => e.textContent), /Szenen werden nicht kopiert/);
+    await setVal('#dlgFxDup [data-k="count"]', '2');
+    await page.waitForFunction(() => document.querySelectorAll('#dlgFxDup .fxduplist li').length === 2 && !document.querySelector('#dlgFxDup [data-act="ok"]').disabled, { timeout: T(5000) });
+    // ab Adresse: auf eine belegte Adresse → rot, OK gesperrt
+    const taken = (await list()).find((f) => f.universe === 1 && f.id !== id);
+    await page.$eval('#dlgFxDup input[name="fxdupMode"][value="manual"]', (r) => r.click());
+    await setVal('#dlgFxDup [data-k="addr"]', String(taken.address));
+    await page.waitForFunction(() => document.querySelector('#dlgFxDup .fxduplist li.bad') && document.querySelector('#dlgFxDup [data-act="ok"]').disabled, { timeout: T(5000) });
+    assert.match(await page.$eval('#dlgFxDup .fxduplist li.bad', (e) => e.textContent), /belegt/);
+    // zurück auf automatisch → anlegen
+    await page.$eval('#dlgFxDup input[name="fxdupMode"][value="auto"]', (r) => r.click());
+    await page.waitForFunction(() => !document.querySelector('#dlgFxDup .fxduplist li.bad') && !document.querySelector('#dlgFxDup [data-act="ok"]').disabled, { timeout: T(5000) });
+    await clickNow('#dlgFxDup [data-act="ok"]');
+    await page.waitForFunction(() => !document.querySelector('#dlgFxDup'), { timeout: T(5000) });
+    const copies = (await list()).filter((f) => /^Vorrat-Test [23]$/.test(f.name)).sort((a, b) => a.address - b.address);
+    created.push(...copies.map((f) => f.id));
+    assert.deepStrictEqual(copies.map((f) => [f.name, f.address]), [['Vorrat-Test 2', 307], ['Vorrat-Test 3', 314]]);
+    // in den Vorrat ziehen (Maus): Block im Raster auf den Vorrat-Kasten
+    const c2 = copies[0].id;
+    const blk = `#patchGrid .pfx.first[data-fid="${c2}"]`;
+    await clickNow('#patchGrid [data-u="1"]');   /* der Schritt davor endet in Universe 2 */
+    await page.waitForSelector(blk, { timeout: T(5000) });
+    await sleep(300); await page.waitForFunction(() => !window.ldc.dbg().loading, { timeout: T(5000) }); await sleep(300);
+    await page.$eval('#patchGrid [data-poolbox]', (e) => e.scrollIntoView({ block: 'start' })); await sleep(300);
+    const drag = async (from, to) => {
+      const a = await page.evaluate((x) => { const e = document.querySelector(x); const b = e.getBoundingClientRect(); return { x: b.x + 4, y: b.y + b.height / 2 }; }, from);
+      const b = await page.evaluate((x) => { const e = document.querySelector(x); const r = e.getBoundingClientRect(); return { x: r.x + Math.min(20, r.width / 2), y: r.y + Math.min(14, r.height / 2) }; }, to);
+      await page.mouse.move(a.x, a.y); await page.mouse.down();
+      await page.mouse.move(b.x, b.y, { steps: 10 }); await sleep(100);
+      await page.mouse.up();
+    };
+    await drag(blk, '#patchGrid [data-poolbox] > summary');
+    await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i)?.pool), { timeout: T(5000), polling: 300 }, c2);
+    // Lampenliste: Chip „im Vorrat“, Vorrat-Kasten zählt
+    await page.waitForSelector(`#fxRows tr[data-id="${c2}"] .fxchip.pool`, { timeout: T(5000) });
+    await page.waitForFunction(() => document.querySelector('#patchGrid [data-poolcount]').textContent === '1', { timeout: T(5000) });
+    // Zustand: keine Warnung „kein Ausgang“ für den Vorrat
+    const info = await page.evaluate(() => window.ldc.api.call('project.info'));
+    assert.ok(info.pool > 1, 'Vorrat angelegt');
+    assert.ok(!(await page.evaluate(() => window.ldc.api.call('health.get'))).warnings.some((w) => w.universe === info.pool), 'keine Warnung für den Vorrat');
+    assert.ok(!(await page.$$eval('#patchGrid [data-unis] button', (l) => l.map((b) => b.dataset.u))).includes(String(info.pool)), 'kein Reiter für den Vorrat');
+    // zweite Kopie mit dem Finger (Zeigerereignisse „touch“, kurz halten, dann ziehen) in den Vorrat
+    const c3 = copies[1].id;
+    const blk3 = `#patchGrid .pfx.first[data-fid="${c3}"]`;
+    await page.waitForSelector(blk3, { timeout: T(5000) });
+    await page.evaluate(async (from) => {
+      const el = document.querySelector(from), r = el.getBoundingClientRect(), x = r.x + 4, y = r.y + r.height / 2;
+      const t = document.querySelector('#patchGrid [data-poolbox] > summary').getBoundingClientRect();
+      const ev = (type, target, cx, cy) => target.dispatchEvent(new PointerEvent(type, { bubbles: true, pointerId: 7, pointerType: 'touch', clientX: cx, clientY: cy, button: 0, isPrimary: true }));
+      ev('pointerdown', el, x, y);
+      await new Promise((ok) => setTimeout(ok, 450));   /* kurz halten = anheben */
+      for (let i = 1; i <= 8; i++) ev('pointermove', window, x + (t.x + 20 - x) * i / 8, y + (t.y + 12 - y) * i / 8);
+      ev('pointerup', window, t.x + 20, t.y + 12);
+    }, blk3);
+    await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i)?.pool), { timeout: T(5000), polling: 300 }, c3);
+    await page.waitForFunction(() => document.querySelector('#patchGrid [data-poolcount]').textContent === '2', { timeout: T(5000) });
+    // aus dem Vorrat auf eine belegte Adresse: Rückfrage bietet die nächste freie an, „Nein“ lässt sie im Vorrat
+    const chip = `#patchGrid .pchip[data-fid="${c2}"]`;
+    await page.waitForSelector(chip, { timeout: T(5000) });
+    const busyCh = (await list()).filter((f) => f.universe === 1 && !f.pool).sort((x, y) => x.address - y.address)[0].address;
+    dialogAnswer = { confirm: false };
+    await drag(chip, `#patchGrid .pgcells i[data-ch="${busyCh}"]`);
+    await sleep(800);
+    assert.ok((await one(c2)).pool, 'Konflikt: bleibt im Vorrat');
+    dialogAnswer = {};
+    // auf einen freien Kanal (480): liegt wieder in Universe 1
+    await page.$eval('#patchGrid .pgcells i[data-ch="480"]', (e) => e.scrollIntoView({ block: 'center' })); await sleep(300);
+    await page.waitForSelector(chip, { timeout: T(5000) });
+    await page.$eval('#patchGrid [data-poolbox]', (e) => e.scrollIntoView({ block: 'start' })); await sleep(200);
+    await page.evaluate(() => window.scrollBy(0, -10)); await sleep(100);
+    const tgt = await page.evaluate(() => { const e = document.querySelector('#patchGrid .pgcells i[data-ch="480"]'); const r = e.getBoundingClientRect(); return r.top > 0 && r.bottom < window.innerHeight; });
+    if (!tgt) await page.setViewport({ width: 1280, height: 1400, deviceScaleFactor: 1 });
+    await sleep(300);
+    await drag(chip, '#patchGrid .pgcells i[data-ch="480"]');
+    await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => { const f = l.find((x) => x.id === i); return f && !f.pool && f.universe === 1 && f.address === 480; }), { timeout: T(5000), polling: 300 }, c2);
+    await page.waitForFunction((i) => !document.querySelector(`#fxRows tr[data-id="${i}"] .fxchip.pool`), { timeout: T(5000) }, c2);
+  } finally {
+    dialogAnswer = {};
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+    for (const i of [id, ...created]) await page.evaluate((x) => window.ldc.api.call('fixture.remove', { id: x }), i).catch(() => {});
+    // leeren Vorrat wieder entfernen (spätere Schritte zählen Universes)
+    const pool = (await page.evaluate(() => window.ldc.api.call('project.info'))).pool;
+    if (pool) await page.evaluate((u) => window.ldc.api.call('io.universe.remove', { universe: u }), pool).catch(() => {});
+  }
+  await page.waitForFunction(() => document.querySelectorAll('#fxRows tr[data-id]').length === 16, { timeout: T(5000) });
+});
+
 await step('Gottesdienst › Planer: Liedliste einfügen, Stimmung je Lied, Ablauf erstellen (Zuordnung wird gemerkt); Präsentation: Seite, Ausprobieren', async () => {
   await page.click('#areas button[data-area="setup"]');
   await clickNow('#setupNav button[data-sub="planner"]');

@@ -32,6 +32,7 @@ import { setColorMix } from './colormix.js';
 import { jumpChip } from './jumpchip.js';
 import { infoTip, emptyCard, edHead, moreMenu, mi } from './pagekit.js';
 import { uiConfirm, uiPrompt } from './uidialog.js';
+import { openDuplicate } from './fxdup.js';
 
 /** nächste freie Startadresse in einem Universe, in die `channels` Kanäle passen (1-basiert), sonst null */
 export function nextFreeAddress(fixtures, universe, channels, quantity = 1, gap = 0) {
@@ -81,6 +82,9 @@ export function mountSetup(ctx) {
   const { api, st, $, esc, banner } = ctx;
   let fixtures = [];      // aus fixture.list (QLC+-IDs, 1-basierte Adressen, rev)
   let universes = 1;
+  let pool = null;        // Universe „Vorrat“ (1-basiert, ohne Ausgang; project.info.pool) – null = noch keins
+  /** Universes für Auswahllisten: alle außer dem Vorrat */
+  const normalUnis = () => Array.from({ length: universes }, (_, i) => i + 1).filter((u) => u !== pool);
   const SUB_PREF = 'ldc.setup.sub';   // zuletzt gewählter Unterbereich je Browser (nach dem Neuladen wieder dort)
   // ohne gemerkten Unterbereich: die Einrichten-Startseite (Kacheln, Suche – orient.js, Redesign R3)
   let sub = document.querySelector(`#setupNav button[data-sub="${CSS.escape(localStorage.getItem(SUB_PREF) || '')}"]`) ? localStorage.getItem(SUB_PREF) : 'home';
@@ -181,7 +185,7 @@ export function mountSetup(ctx) {
     try {
       const [list, info, grs, sim] = await Promise.all([api.call('fixture.list'), api.call('project.info'),
         api.call('group.list').catch(() => null), api.call('project.extra.get', { key: 'simulator' }).catch(() => null)]);
-      fixtures = list; universes = Math.max(1, info.universes || 1);
+      fixtures = list; universes = Math.max(1, info.universes || 1); pool = info.pool ?? null;
       fxGroups = new Map();
       for (const g of grs || []) for (const id of g.fixtures) fxGroups.set(id, [...(fxGroups.get(id) || []), g.name]);
       fxPlaced = sim ? sim.value?.fixtures || {} : null;
@@ -211,7 +215,7 @@ export function mountSetup(ctx) {
 
   function render() {
     const conflicts = conflictIds(fixtures);
-    const used = [...new Set(fixtures.map((f) => f.universe))].sort((a, b) => a - b);
+    const used = [...new Set(fixtures.filter((f) => !f.pool).map((f) => f.universe))].sort((a, b) => a - b);
     const shown = used.length ? used : [1];
     $('#patchPlan').innerHTML = shown.map((u) => `<div class="uni"><span>Universe ${u}<br>${fixtures.filter((f) => f.universe === u).reduce((n, f) => n + f.channels, 0)}/512</span><div class="bar">${
       fixtures.filter((f) => f.universe === u).map((f) => `<span class="seg ${conflicts.has(f.id) ? 'conflict' : ''}" title="${esc(f.name)}: ${f.address}–${f.address + f.channels - 1}"
@@ -226,6 +230,8 @@ export function mountSetup(ctx) {
     $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => {
       const bad = probs.get(f.id) || [], open = isOpen(f.id), groups = fxGroups.get(f.id) || [];
       const placed = fxPlaced ? Number.isFinite(fxPlaced[String(f.id)]?.x) : null;
+      const pooled = !!f.pool, uniOpts = normalUnis();
+      const poolChip = pooled ? `<span class="fxchip pool" title="${esc(t('Liegt im Vorrat: hängt gerade nicht, behält Szenenwerte, Gruppen und Platz im Raum'))}">📦 ${esc(t('im Vorrat'))}</span>` : '';
       const smart = isSmartLamp(f), type = `${esc(f.manufacturer)} ${esc(f.model)}${f.mode ? ' · ' + esc(f.mode) : ''}`;
       const end = f.address + Math.max(1, f.channels) - 1;
       const kv = (label, value, cls = '') => `<div class="fxkv ${cls}"><span class="k">${esc(label)}</span><span class="v">${value}</span></div>`;
@@ -233,18 +239,19 @@ export function mountSetup(ctx) {
       <td class="fxmk"><label class="mklbl"><input type="checkbox" class="mk" ${marked.has(f.id) ? 'checked' : ''} aria-label="${t('{name} markieren', { name: esc(f.name) })}"></label></td>
       <td class="fxname"><input class="name" value="${esc(f.name)}" aria-label="${t('Name')}"></td>
       <td class="dev" data-l="${esc(t('Gerät'))}"><span class="fxtype">${esc(f.manufacturer)} ${esc(f.model)}${modeCell(f)}</span>${
-        groups.length || placed === false || smart || bad.length ? `<span class="fxchips">${bad.length ? `<span class="fxchip bad" title="${esc(bad.join(' '))}">⚠ ${esc(tn(bad.length, '1 Problem', '{n} Probleme'))}</span>` : ''}${
+        groups.length || placed === false || smart || bad.length || pooled ? `<span class="fxchips">${poolChip}${bad.length ? `<span class="fxchip bad" title="${esc(bad.join(' '))}">⚠ ${esc(tn(bad.length, '1 Problem', '{n} Probleme'))}</span>` : ''}${
           smart ? `<span class="fxchip smart">🏠 ${esc(t('Smart Home'))}</span>` : ''}${
-          groups.map((g) => `<span class="fxchip">${esc(g)}</span>`).join('')}${placed === false ? `<span class="fxchip warn">${esc(t('nicht im Raum'))}</span>` : ''}</span>` : ''}</td>
-      <td class="fxuni" data-l="${esc(t('Universe'))}">${universes > 1 || f.universe > universes ? `<select class="uni" aria-label="${t('Universe')}">${Array.from({ length: Math.max(universes, f.universe) }, (_, i) => `<option value="${i + 1}" ${i + 1 === f.universe ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>` : f.universe}</td>
-      <td class="fxaddr" data-l="${esc(t('Adresse'))}"><input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="${t('Adresse')}"><span class="fxrange muted">${f.address}–${end}</span></td>
+          groups.map((g) => `<span class="fxchip">${esc(g)}</span>`).join('')}${placed === false && !pooled ? `<span class="fxchip warn">${esc(t('nicht im Raum'))}</span>` : ''}</span>` : ''}</td>
+      <td class="fxuni" data-l="${esc(t('Universe'))}">${uniOpts.length > 1 || pooled ? `<select class="uni" aria-label="${t('Universe')}">${uniOpts.map((u) => `<option value="${u}" ${u === f.universe ? 'selected' : ''}>${u}</option>`).join('')}<option value="pool" ${pooled ? 'selected' : ''}>📦 ${esc(t('Vorrat'))}</option></select>` : f.universe}</td>
+      <td class="fxaddr" data-l="${esc(t('Adresse'))}">${pooled ? `<span class="muted" title="${esc(t('Im Vorrat liegen die Adressen lückenlos hintereinander – sie vergibt das Pult.'))}">${esc(t('im Vorrat'))}</span>` : `<input class="addr" type="number" min="1" max="512" value="${f.address}" aria-label="${t('Adresse')}"><span class="fxrange muted">${f.address}–${end}</span>`}</td>
       <td class="fxch" data-l="${esc(t('Kanäle'))}">${f.channels}</td>
-      <td class="nowrap fxact"><div class="fxacts"><button data-ident="${f.id}" title="${t('Lampe blinken lassen, um sie im Raum zu finden')}">💡</button><button data-chan="${f.id}" title="${t('Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie')}">⚙</button><button data-repl="${f.id}" data-role="technician" title="${t('Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet')}">⇄</button><button data-type="${f.id}" data-role="technician" title="${t('Gerätetyp ansehen/ändern (Modi und Kanäle)')}">✎</button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="${t('Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)')}">↶</button>` : ''}<button data-del="${f.id}" title="${t('Gerät löschen')}"><span class="lbl">${t('Löschen')}</span><span class="ico">✕</span></button></div></td>
-      <td class="fxsum"><span class="fxsumtype">${type}</span><span class="fxsumaddr"><b>U${f.universe} · ${f.address}</b> <span class="muted">${esc(tn(f.channels, '1 Kanal', '{n} Kanäle'))}</span>${
+      <td class="nowrap fxact"><div class="fxacts"><button data-ident="${f.id}" title="${t('Lampe blinken lassen, um sie im Raum zu finden')}">💡</button><button data-chan="${f.id}" title="${t('Kanal-Eigenschaften: Überblenden, HTP/LTP, Kennlinie')}">⚙</button><button data-repl="${f.id}" data-role="technician" title="${t('Gerät ersetzen: anderer Gerätetyp, Szenen werden umgerechnet')}">⇄</button><button data-type="${f.id}" data-role="technician" title="${t('Gerätetyp ansehen/ändern (Modi und Kanäle)')}">✎</button><button data-dup="${f.id}" data-role="technician" title="${t('Duplizieren: Kopien dieser Lampe anlegen')}" aria-label="${esc(t('„{name}“ duplizieren', { name: f.name }))}">⧉<span class="dlbl"> ${t('Duplizieren')}</span></button>${f.replaced ? `<button data-replundo="${f.id}" data-role="technician" title="${t('Ersetzen rückgängig machen (alter Gerätetyp, alte Szenenwerte)')}">↶</button>` : ''}<button data-del="${f.id}" title="${t('Gerät löschen')}"><span class="lbl">${t('Löschen')}</span><span class="ico">✕</span></button></div></td>
+      <td class="fxsum"><span class="fxsumtype">${type}</span><span class="fxsumaddr">${pooled ? poolChip : `<b>U${f.universe} · ${f.address}</b>`} <span class="muted">${esc(tn(f.channels, '1 Kanal', '{n} Kanäle'))}</span>${
         smart ? ` <span class="fxchip smart" title="${esc(t('Smart-Home-Lampe (Philips Hue)'))}">🏠</span>` : ''}${bad.length ? ` <span class="fxbad" title="${esc(bad.join(' '))}">⚠ ${esc(tn(bad.length, '1 Problem', '{n} Probleme'))}</span>` : ''}</span></td>
       <td class="fxexp"><button type="button" class="quiet fxexpbtn" aria-expanded="${open}" aria-label="${esc(t('Details zu „{name}“', { name: f.name }))}" title="${esc(t('Details zeigen'))}">${open ? '▾' : '▸'}</button></td>
       <td class="fxinfo">${kv(t('Gruppen'), groups.length ? groups.map(esc).join(', ') : `<span class="muted">${esc(t('keine'))}</span>`)}${
-        placed === null ? '' : kv(t('Im Raum'), placed ? esc(t('platziert')) : `<span class="fxwarn">${esc(t('noch nicht platziert'))}</span>`)}${
+        placed === null || pooled ? '' : kv(t('Im Raum'), placed ? esc(t('platziert')) : `<span class="fxwarn">${esc(t('noch nicht platziert'))}</span>`)}${
+        pooled ? kv(t('Vorrat'), esc(t('Hängt gerade nicht. Szenenwerte, Gruppen und Platz im Raum bleiben erhalten.'))) : ''}${
         smart ? kv(t('Smart Home'), esc(t('Smart-Home-Lampe (Philips Hue)'))) : ''}${
         bad.length || noOut.has(f.id) ? kv(t('Probleme'), [...bad, ...(noOut.get(f.id) || [])].map((b) => `<span class="fxbadline">⚠ ${esc(b)}</span>`).join(''), 'bad') : ''}</td></tr>`;
     }).join('')
@@ -252,7 +259,7 @@ export function mountSetup(ctx) {
         text: t('Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.') + ' ' + t('Jede Lampe bekommt eine DMX-Adresse – so weiß das Pult, welche Lampe welche Kanäle hat. Schneller geht es per Sprache: „Drei LED-Pars ab Adresse 1“.'),
         actions: [{ attrs: 'data-proxy="#fxAdd"', label: '＋ ' + t('Erstes Gerät hinzufügen'), primary: true }, { attrs: 'data-proxy="#fxVoice"', label: '🎙 ' + t('Per Sprache / Text') }], topic: 'Geräte' })}</td></tr>`;
     renderMarks();
-    pgrid.set(fixtures, universes);
+    pgrid.set(fixtures, universes, pool);
     $('#fxInfo').textContent = tn(fixtures.length, '1 Gerät', '{n} Geräte') + (conflicts.size ? ' · ' + t('{n} mit Adresskonflikt', { n: conflicts.size }) : '');
   }
 
@@ -263,6 +270,10 @@ export function mountSetup(ctx) {
     const params = { id: f.id, rev: f.rev };
     if (e.target.classList.contains('name')) params.name = e.target.value.trim();
     if (e.target.classList.contains('addr')) params.address = Number(e.target.value);
+    if (e.target.classList.contains('uni') && e.target.value === 'pool') {   /* in den Vorrat (ldcapi_pool.cpp) */
+      try { await api.call('fixture.pool', { ids: [f.id] }); } catch (err) { banner(err.message, 'bad'); }
+      load(); return;
+    }
     if (e.target.classList.contains('uni')) {
       params.universe = Number(e.target.value);
       const a = nextFreeAddress(fixtures.filter((x) => x.id !== f.id), params.universe, f.channels);
@@ -308,6 +319,8 @@ export function mountSetup(ctx) {
     if (ident !== undefined) { api.call('fixture.identify', { id: Number(ident) }).catch((err) => banner(err.message, 'bad')); return; }
     const chan = e.target.closest('button[data-chan]')?.dataset.chan;
     if (chan !== undefined) { openChannels(Number(chan)); return; }
+    const dup = e.target.closest('button[data-dup]')?.dataset.dup;
+    if (dup !== undefined) { openDup([Number(dup)]); return; }
     const ty = e.target.closest('button[data-type]')?.dataset.type;
     if (ty !== undefined) { const f = fixtures.find((x) => x.id === Number(ty)); if (f) { showSub('types'); types.select(f.manufacturer, f.model); } return; }
     const repl = e.target.closest('button[data-repl]')?.dataset.repl;
@@ -347,6 +360,20 @@ export function mountSetup(ctx) {
     fixtures.forEach((f) => { if (kinds.has(`${f.manufacturer}|${f.model}|${f.mode}`)) marked.add(f.id); });
     render();
   };
+  $('#fxSelDup').onclick = () => openDup([...marked]);
+  $('#fxSelPool').onclick = async () => {
+    const ids = fixtures.filter((f) => marked.has(f.id) && !f.pool).map((f) => f.id);
+    if (!ids.length) { banner(t('Die markierten Lampen liegen schon im Vorrat.')); setTimeout(() => banner(''), 2500); return; }
+    try {
+      await api.call('fixture.pool', { ids });
+      banner(tn(ids.length, '1 Lampe liegt jetzt im Vorrat.', '{n} Lampen liegen jetzt im Vorrat.') + ' ' + t('Rückgängig über ☰.')); setTimeout(() => banner(''), 4000);
+    } catch (err) { banner(err.message, 'bad'); }
+    load();
+  };
+  /** Duplizieren-Dialog (fxdup.js) für eine oder mehrere Lampen */
+  function openDup(ids) {
+    openDuplicate({ api, banner, fixtures, ids, universes, pool, groupsOf: fxGroups, placed: fxPlaced, onDone: () => load() });
+  }
   $('#fxSelRepl').onclick = () => {
     const list = fixtures.filter((f) => marked.has(f.id)).sort((a, b) => a.universe - b.universe || a.address - b.address);
     if (list.length) openReplace(list[0], list.slice(1).map((f) => f.id));
@@ -512,7 +539,7 @@ export function mountSetup(ctx) {
     chosen = null;
     $('#faSearch').value = ''; $('#faHits').innerHTML = ''; $('#faChosen').textContent = t('Noch kein Gerät gewählt.');
     $('#faMode').innerHTML = ''; $('#faName').value = ''; $('#faQty').value = 1; $('#faGap').value = 0; $('#faMsg').textContent = '';
-    $('#faUni').innerHTML = Array.from({ length: universes }, (_, i) => `<option value="${i + 1}">Universe ${i + 1}</option>`).join('');
+    $('#faUni').innerHTML = normalUnis().map((u) => `<option value="${u}">Universe ${u}</option>`).join('');
     $('#faChWrap').hidden = true;
     $('#dlgFxAdd').showModal();
     $('#faSearch').focus();
@@ -936,7 +963,9 @@ export function mountSetup(ctx) {
     try {
       io = await api.call('io.get');
       const admin = api.can('admin');
-      $('#ioRows').innerHTML = io.universes.map((u) => ioRow(u, admin)).join('');
+      const poolU = io.universes.find((u) => u.pool);
+      $('#ioRows').innerHTML = io.universes.filter((u) => !u.pool).map((u) => ioRow(u, admin)).join('')
+        + (poolU ? `<tr class="iopool"><td class="nowrap">${poolU.universe}</td><td colspan="3" class="muted small">📦 ${esc(t('„{name}“: Vorrat für Lampen, die gerade nicht hängen – absichtlich ohne Ausgang (Einrichten › Geräte › DMX-Plan).', { name: poolU.name || t('Vorrat') }))}</td></tr>` : '');
       for (const sel of $('#ioRows').querySelectorAll('select')) uiSelect(sel, { title: sel.getAttribute('aria-label') });   /* eigenes Auswahlfeld (uiselect.js) */
       $('#ioInfo').textContent = io.plugins.length ? tn(io.plugins.length, '1 Plugin', '{n} Plugins') : t('Keine Ein-/Ausgabe-Plugins gefunden.');
       const eng = await api.call('engine.get');

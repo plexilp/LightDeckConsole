@@ -189,7 +189,7 @@ export class StageView {
     ctx.globalCompositeOperation = 'source-over';
     ctx.fillStyle = '#050608'; ctx.fillRect(0, 0, W, H);
     if (this.mode !== 'plan' && this.venue.outdoor) { this.setupCamera(); this.drawSky(); }   // LightDeck Console: Himmel im Freien
-    const fixtures = this.app.show.fixtures;
+    const fixtures = this.app.show.fixtures.filter((f) => !f.pooled);   // LightDeck Console: Lampen im Vorrat hängen nicht
     const states = new Map();
     for (const f of fixtures) states.set(f.id, evaluate(f, this.app.store.get(f.universe), t));
     // LightDeck Console: ändert sich das Bild ohne neue Werte (Strobe, Farbrad-Rotation), muss flüssig gezeichnet werden

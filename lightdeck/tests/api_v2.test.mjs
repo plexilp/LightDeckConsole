@@ -3260,6 +3260,131 @@ await step('Avolites-Gerätedatei (.d4) hochladen: umgewandelt und wie .qxf übe
   }
 });
 
+// Duplizieren und Vorrat (ldcapi_pool.cpp): eigenes kleines Projekt, am Ende wieder das Test-Projekt
+const qxwPool = `<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE Workspace>
+<Workspace xmlns="http://www.qlcplus.org/Workspace" CurrentWindow="VirtualConsole">
+ <Creator><Name>Q Light Controller Plus</Name><Version>5.4.0</Version><Author>Test</Author></Creator>
+ <Engine>
+  <InputOutputMap><Universe Name="Universe 1" ID="0"/><Universe Name="Universe 2" ID="1"/></InputOutputMap>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic</Model><Mode>3 Channel</Mode><ID>0</ID><Name>PAR 3</Name><Universe>0</Universe><Address>0</Address><Channels>3</Channels></Fixture>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic</Model><Mode>3 Channel</Mode><ID>1</ID><Name>PAR 4</Name><Universe>0</Universe><Address>3</Address><Channels>3</Channels></Fixture>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic</Model><Mode>3 Channel</Mode><ID>2</ID><Name>Spot</Name><Universe>0</Universe><Address>20</Address><Channels>3</Channels></Fixture>
+  <Fixture><Manufacturer>Generic</Manufacturer><Model>Generic</Model><Mode>3 Channel</Mode><ID>3</ID><Name>Voll</Name><Universe>0</Universe><Address>30</Address><Channels>3</Channels></Fixture>
+  <FixtureGroup ID="0"><Name>Front</Name><Size X="2" Y="1"/><Head X="0" Y="0" Fixture="0">0</Head><Head X="1" Y="0" Fixture="1">0</Head></FixtureGroup>
+  <Function ID="0" Type="Scene" Name="Rot"><Speed FadeIn="0" FadeOut="0" Duration="0"/><FixtureVal ID="0">0,255,1,0,2,0</FixtureVal><FixtureVal ID="2">0,10,1,20,2,30</FixtureVal></Function>
+ </Engine>
+ <VirtualConsole><Frame Caption=""/></VirtualConsole>
+</Workspace>
+`;
+await step('Duplizieren (fixture.duplicate): Namen weiterzählen, automatisch ohne Überschneidung, ab Adresse mit Abstand, Konflikt abgewiesen, Gruppen, Raum, Rückgängig', async () => {
+  await loadProject(qxwPool); await sleep(2500);
+  await a.call('project.extra.set', { key: 'simulator', value: { venue: { width: 8 }, fixtures: { 0: { x: 1, y: 3, z: 2 }, 1: { x: 3.7, y: 3, z: 2 } } } });
+  const list = async () => (await a.call('fixture.list')).result;
+  // Namen: „PAR 3“ → „PAR 5, PAR 6“ (PAR 4 gibt es schon), „Spot“ → „Spot 2“
+  const dry = (await a.call('fixture.duplicate', { ids: [0], count: 2, dryRun: true })).result;
+  assert.deepStrictEqual(dry.items.map((i) => i.name), ['PAR 5', 'PAR 6']);
+  // automatisch: hinter der Vorlage, frei, keine Überschneidung (3–5 belegt durch PAR 4 → 7 und 10)
+  assert.deepStrictEqual(dry.items.map((i) => [i.universe, i.address]), [[1, 7], [1, 10]]);
+  assert.strictEqual(dry.ok, true);
+  assert.strictEqual((await list()).length, 4, 'dryRun legt nichts an');
+  const r = (await a.call('fixture.duplicate', { ids: [0, 2], count: 2 })).result;
+  assert.deepStrictEqual(r.fixtures.map((f) => [f.name, f.universe, f.address, f.channels, f.model, f.mode]),
+    [['PAR 5', 1, 7, 3, 'Generic', '3 Channel'], ['PAR 6', 1, 10, 3, 'Generic', '3 Channel'], ['Spot 2', 1, 24, 3, 'Generic', '3 Channel'], ['Spot 3', 1, 27, 3, 'Generic', '3 Channel']]);
+  const all = await list();
+  for (const x of all) for (const y of all) if (x.id < y.id && x.universe === y.universe) assert.ok(x.address + x.channels <= y.address || y.address + y.channels <= x.address, `keine Überschneidung ${x.name}/${y.name}`);
+  const par5 = r.fixtures[0].id;
+  // Gruppen: Kopien von PAR 3 in „Front“, Spot war in keiner Gruppe
+  const front = (await a.call('group.list')).result.find((g) => g.name === 'Front');
+  assert.deepStrictEqual(front.fixtures.sort((x, y) => x - y), [0, 1, par5, r.fixtures[1].id]);
+  // Raum: 0,5 m daneben, im Raum (Breite 8 → |x| ≤ 3,8)
+  const sim = (await a.call('project.extra.get', { key: 'simulator' })).result.value.fixtures;
+  assert.deepStrictEqual([sim[par5].x, sim[r.fixtures[1].id].x, sim[par5].y], [1.5, 2, 3]);
+  assert.strictEqual(sim[r.fixtures[2].id], undefined, 'Spot hatte keinen Platz');
+  // Szenen: Kopien bekommen keine Werte
+  assert.ok(!(await a.call('scene.get', { id: 0 })).result.values.some((v) => r.fixtures.some((f) => f.id === v.fixture)), 'keine Szenenwerte');
+  // Rückgängig: ein Schritt nimmt alle vier Kopien (und die Gruppen-Änderung) zurück
+  await a.call('project.undo'); await sleep(600);
+  assert.deepStrictEqual((await list()).map((f) => f.name).sort(), ['PAR 3', 'PAR 4', 'Spot', 'Voll']);
+  assert.deepStrictEqual((await a.call('group.list')).result.find((g) => g.name === 'Front').fixtures.sort(), [0, 1]);
+  // ab Adresse mit Abstand: Vorschau mit Konflikt (Voll liegt auf 31–33) und über 512
+  const man = (await a.call('fixture.duplicate', { ids: [0], count: 3, addressing: 'manual', universe: 1, address: 25, step: 4, dryRun: true })).result;
+  assert.deepStrictEqual(man.items.map((i) => [i.address, i.conflicts, i.overflow]), [[25, [], false], [29, ['Voll'], false], [33, ['Voll'], false]]);
+  assert.strictEqual(man.ok, false);
+  const bad = await a.call('fixture.duplicate', { ids: [0], count: 3, addressing: 'manual', universe: 1, address: 25, step: 4 });
+  assert.strictEqual(bad.error.code, 'conflict', 'Konflikt wird abgewiesen');
+  assert.strictEqual((await list()).length, 4, 'nichts halb angelegt');
+  assert.strictEqual((await a.call('fixture.duplicate', { ids: [0], count: 2, addressing: 'manual', universe: 1, address: 511, step: 3, dryRun: true })).result.items[0].overflow, true, 'über 512');
+  // Abstand mit Lücken, anderes Universe
+  const m2 = (await a.call('fixture.duplicate', { ids: [0, 1], count: 2, addressing: 'manual', universe: 2, address: 1, step: 5 })).result;
+  assert.deepStrictEqual(m2.fixtures.map((f) => [f.name, f.universe, f.address]), [['PAR 5', 2, 1], ['PAR 6', 2, 6], ['PAR 7', 2, 11], ['PAR 8', 2, 16]]);
+  // Grenzen und ungültige Eingaben
+  assert.strictEqual((await a.call('fixture.duplicate', { ids: [0], count: 65 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('fixture.duplicate', { ids: [0], count: 0 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('fixture.duplicate', { ids: [999], count: 1 })).error.code, 'notfound');
+  assert.strictEqual((await a.call('fixture.duplicate', { ids: [0], count: 1, addressing: 'manual', universe: 7, address: 1 })).error.code, 'invalid');
+  assert.strictEqual((await a.call('fixture.duplicate', { ids: [0], count: 1, addressing: 'quer' })).error.code, 'invalid');
+  // automatisch, kein Platz mehr im Universe: weiter im nächsten (und so gemeldet)
+  const big = (await a.call('fixture.duplicate', { ids: [0, 1, 2], count: 64, dryRun: true })).result;
+  assert.ok(big.ok && !big.items[0].spill && big.items.some((i) => i.spill && i.universe === 2), 'nächstes Universe erst, wenn kein Platz');
+  assert.strictEqual(big.spill, true);
+});
+
+await step('Vorrat: in den Vorrat und zurück (Szenenwerte, Gruppen, Namen bleiben), Adressen lückenlos, keine Warnung „kein Ausgang“, Duplizieren in den Vorrat, Rückgängig', async () => {
+  await loadProject(qxwPool); await sleep(2500);
+  assert.strictEqual((await a.call('project.info')).result.pool, null, 'noch kein Vorrat');
+  const before = (await a.call('scene.get', { id: 0 })).result.values;
+  // PAR 3 und Spot in den Vorrat: Universe wird angelegt (ohne Ausgang), Adressen 1–3, 4–6
+  const r = (await a.call('fixture.pool', { ids: [2, 0] })).result;
+  assert.strictEqual(r.pool, 3);
+  const info = (await a.call('project.info')).result;
+  assert.deepStrictEqual([info.pool, info.universes], [3, 3]);
+  const io = (await a.call('io.get')).result.universes.find((u) => u.universe === 3);
+  assert.deepStrictEqual([io.name, io.pool, io.outputs.length], ['Vorrat', true, 0]);
+  const fx = async () => (await a.call('fixture.list')).result;
+  let l = await fx();
+  assert.deepStrictEqual(l.filter((f) => f.pool).map((f) => [f.name, f.universe, f.address]), [['PAR 3', 3, 1], ['Spot', 3, 4]]);
+  assert.deepStrictEqual((await a.call('scene.get', { id: 0 })).result.values, before, 'Szenenwerte bleiben');
+  assert.deepStrictEqual((await a.call('group.list')).result[0].fixtures.sort(), [0, 1], 'Gruppe bleibt');
+  // Zustand: keine Warnung „kein Ausgang“ für den Vorrat
+  const w = (await a.call('health.get')).result.warnings;
+  assert.ok(!w.some((x) => x.universe === 3), 'keine Warnung für den Vorrat: ' + JSON.stringify(w));
+  // aus dem Vorrat zurück auf eine Adresse; Vorrat rückt zusammen (Spot jetzt auf 1)
+  assert.strictEqual((await a.call('fixture.update', { id: 0, universe: 1, address: 3 })).error.code, 'conflict', 'belegt → abgewiesen');
+  const back = (await a.call('fixture.update', { id: 0, universe: 1, address: 100 })).result;
+  assert.deepStrictEqual([back.universe, back.address, back.pool, back.name], [1, 100, false, 'PAR 3']);
+  l = await fx();
+  assert.deepStrictEqual(l.filter((f) => f.pool).map((f) => [f.name, f.address]), [['Spot', 1]], 'lückenlos');
+  assert.deepStrictEqual((await a.call('scene.get', { id: 0 })).result.values, before, 'Szenenwerte nach dem Zurückholen');
+  // fixture.update auf das Vorrat-Universe = in den Vorrat (Adresse vergibt der Vorrat)
+  const up = (await a.call('fixture.update', { id: 1, universe: 3, address: 400 })).result;
+  assert.deepStrictEqual([up.universe, up.address, up.pool], [3, 4, true]);
+  // Rückgängig: PAR 4 wieder in Universe 1 auf 4
+  await a.call('project.undo'); await sleep(600);
+  const p4 = (await fx()).find((f) => f.id === 1);
+  assert.deepStrictEqual([p4.universe, p4.address, p4.pool], [1, 4, false], 'Rückgängig bringt Universe und Adresse zurück');
+  // Duplizieren in den Vorrat
+  const d = (await a.call('fixture.duplicate', { ids: [3], count: 2, addressing: 'pool' })).result;
+  assert.deepStrictEqual(d.fixtures.map((f) => [f.name, f.universe, f.address, f.pool]), [['Voll 2', 3, 4, true], ['Voll 3', 3, 7, true]]);
+  // Kopie einer Lampe im Vorrat: automatisch wieder in den Vorrat
+  const d2 = (await a.call('fixture.duplicate', { ids: [2], count: 1 })).result;
+  assert.deepStrictEqual(d2.fixtures.map((f) => [f.name, f.universe, f.pool]), [['Spot 2', 3, true]]);
+  // umbenanntes Vorrat-Universe bleibt der Vorrat (Kennung im Projekt)
+  await a.call('io.universe.rename', { universe: 3, name: 'Lager' });
+  assert.strictEqual((await a.call('project.info')).result.pool, 3);
+  // Projekt speichern und neu laden (Export): Vorrat bleibt erkannt
+  const xml = (await a.call('project.export')).result.xml;
+  assert.match(xml, /<Universe Name="Lager"/);
+  await loadProject(xml); await sleep(2500);
+  assert.strictEqual((await a.call('project.info')).result.pool, 3, 'nach dem Laden');
+  assert.ok((await fx()).find((f) => f.name === 'Spot').pool);
+  // voll: mehr als 512 Kanäle passen nicht hinein
+  assert.strictEqual((await a.call('fixture.duplicate', { ids: [0], count: 64, addressing: 'pool', dryRun: true })).result.ok, true);
+  const full = (await a.call('fixture.duplicate', { ids: [0, 1, 3], count: 64, addressing: 'pool', dryRun: true })).result;
+  assert.ok(!full.ok && full.items.at(-1).overflow, 'Vorrat voll');
+  await loadProject(qxw); await sleep(2500);
+});
+
 await step('Gastzugang abschaltbar', async () => {
   assert.strictEqual((await a.call('auth.guest.set', { enabled: false })).result.guest, false);
   const n = client(); await n.open;

@@ -240,7 +240,7 @@ export function mountOrient(ctx) {
     for (const s of songs) { if (Number.isInteger(s.chaser)) own.add(s.chaser); for (const p of s.parts || []) for (const id of [p.scene, p.coll]) if (Number.isInteger(id)) partFns.add(id); }
     const count = (types, skip = new Set()) => fns.filter((f) => types.includes(f.type) && !skip.has(f.id)).length;
     const placed = sim?.value?.fixtures || {};
-    const unplaced = fx.filter((f) => !Number.isFinite(placed[String(f.id)]?.x)).length;
+    const unplaced = fx.filter((f) => !f.pool && !Number.isFinite(placed[String(f.id)]?.x)).length;   /* Vorrat: hängt nicht */
     const conflicts = conflictIds(fx).size;
     const fnIds = new Set(fns.map((f) => f.id));
     const noLight = songs.filter((s) => !(Number.isInteger(s.base) && fnIds.has(s.base))).length;
@@ -250,7 +250,7 @@ export function mountOrient(ctx) {
       patch: { n: fx.length, warn: [...warn(conflicts, tn(conflicts, '1 mit Adresskonflikt', '{n} mit Adresskonflikt')), ...warn(unplaced, tn(unplaced, '1 ohne Platz im Raum', '{n} ohne Platz im Raum'))] },
       types: { n: new Set(fx.map((f) => f.manufacturer + '|' + f.model)).size },
       groups: { n: groups.length, warn: warn(empty, tn(empty, '1 ohne Lampen', '{n} ohne Lampen')) },
-      io: { n: Math.max(1, info.universes || 1), unit: (n) => tn(n, '1 Universe', '{n} Universes') },
+      io: { n: Math.max(1, (info.universes || 1) - (info.pool ? 1 : 0)), unit: (n) => tn(n, '1 Universe', '{n} Universes') },
       scenes: { n: count(['Scene'], partFns) },
       matrix: { n: count(['RGBMatrix']) },
       efx: { n: count(['EFX']) },

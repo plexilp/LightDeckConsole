@@ -217,6 +217,12 @@ private:
     QJsonValue dispatchBackup(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     /** Gerät ersetzen (anderer Gerätetyp, Szenen umgerechnet) und rückgängig machen – ldcapi_replace.cpp */
     QJsonValue dispatchReplace(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    /** Lampen duplizieren (fixture.duplicate) und in den „Vorrat“ legen (fixture.pool) – ldcapi_pool.cpp */
+    QJsonValue dispatchPool(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    int poolUniverse() const;          ///< Universe „Vorrat“ (0-basiert), -1 = keins
+    int ensurePoolUniverse();          ///< Vorrat suchen oder anlegen (ohne Ausgang), -1 = Fehler
+    quint32 poolUsed(int pool) const;  ///< belegte Kanäle im Vorrat
+    void packPool();                   ///< Adressen im Vorrat lückenlos ab 1
     QJsonValue dispatchLibrary(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue renameDefinition(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< library.definition.rename – ldcapi_defrename.cpp
     QJsonValue dispatchKeypad(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);   ///< Numpad exklusiv

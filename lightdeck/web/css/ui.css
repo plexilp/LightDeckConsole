@@ -797,3 +797,62 @@ dialog.uidlg.nudge { animation: uidlgnudge .25s ease-in-out; }
 .mxchip.mxcols i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); border: 1px solid #0008; }
 .sclist button.scrow { display: flex; align-items: center; }
 .sclist button.scrow > small { margin-left: 6px; }
+
+/* ------------------------------------------------------------------ Vorrat im DMX-Plan (patchgrid.js) und Duplizieren (fxdup.js)
+   Vorrat: aufklappbarer Kasten über dem Raster mit Zähler; Lampen als Kärtchen, umbrechend (kein seitliches Schieben).
+   Beim Ziehen bleibt er oben stehen (sticky), das Ziel leuchtet. Duplizieren: Dialog wie uidialog.js, Vorschau als Liste. */
+.pgpool { margin: 4px 0 8px; border: 1px dashed var(--line2); border-radius: 10px; background: #0e1016; }
+.pgpool > summary { display: flex; align-items: center; flex-wrap: wrap; gap: 4px 8px; min-height: 40px; padding: 4px 10px; cursor: pointer; }
+.pgpool .pgpooltitle { font-weight: 600; }
+.pgpool .pgbadge { min-width: 22px; padding: 0 7px; border-radius: 999px; background: var(--accent); color: #1a1300; font-size: 12px; font-weight: 700; text-align: center; line-height: 20px; }
+.pgpool .pgbadge.zero { background: var(--line2); color: var(--muted); }
+.pgpool > summary small { flex: 1 1 12em; }
+.pgpoollist { display: flex; flex-wrap: wrap; gap: 6px; padding: 2px 10px 10px; }
+.pgpoollist .pfx.pchip { display: inline-flex; align-items: baseline; gap: 6px; max-width: 100%; min-height: 36px; box-sizing: border-box; padding: 7px 10px; border-radius: 8px;
+  background: hsl(var(--h) 25% 22%); border: 1px dashed hsl(var(--h) 50% 50%); color: #e6eaf2; font-size: 13px; font-weight: 600; cursor: grab;
+  touch-action: pan-x pan-y; user-select: none; -webkit-user-select: none; }
+.pgpoollist .pfx.pchip span { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pgpoollist .pfx.pchip small { color: var(--muted); font-weight: 400; font-size: 11px; white-space: nowrap; }
+.pgpoollist .pfx.pchip.sel { box-shadow: 0 0 0 2px var(--accent); }
+.pgpoollist .pfx.pchip.held { box-shadow: 0 0 0 3px var(--accent), 0 6px 16px rgba(0,0,0,.6); }
+.pgpoollist .pfx.pchip.lift { opacity: .35; }
+.pgpoolempty { margin: 0; }
+.pgrid.dragging .pgpool, .dragging .pgpool { position: sticky; top: 4px; z-index: 6; box-shadow: 0 6px 18px rgba(0,0,0,.55); }
+.pgpool.drop { border-style: solid; border-color: var(--c-room); background: color-mix(in srgb, var(--c-room) 14%, #0e1016); }
+.pgghost { position: fixed; left: 0; top: 0; z-index: 1000; pointer-events: none; padding: 4px 10px; border-radius: 8px; font-size: 12px; font-weight: 700;
+  background: hsl(var(--h) 45% 32%); border: 1px solid hsl(var(--h) 60% 60%); color: #fff; box-shadow: 0 6px 16px rgba(0,0,0,.6); white-space: nowrap; }
+.fxchip.pool { border-color: color-mix(in srgb, var(--c-warn) 40%, #0b0d12); color: #e8d58a; }
+#fxRows .fxacts .dlbl { display: none; }
+@media (max-width: 900px) { #fxRows tr.open .fxacts .dlbl { display: inline; } }
+#ioRows tr.iopool td { padding-top: 8px; padding-bottom: 8px; }
+dialog.fxdupdlg { width: min(560px, 96vw); max-height: calc(100dvh - 24px); overflow: auto; }
+dialog.fxdupdlg .fxdupbody { display: grid; gap: 10px; margin-bottom: 12px; text-align: left; }
+dialog.fxdupdlg .fxdupbody > p { margin: 0; }
+dialog.fxdupdlg label.fxdupcount { display: flex; flex-direction: row; align-items: center; margin: 0; gap: 10px; font-size: 15px; color: var(--text); }
+dialog.fxdupdlg label.fxdupcount input { width: 90px; min-height: 44px; font-size: 16px; }
+dialog.fxdupdlg fieldset { margin: 0; padding: 8px 10px; border: 1px solid var(--line2); border-radius: 10px; display: grid; gap: 4px; min-width: 0; }
+dialog.fxdupdlg legend { padding: 0 4px; color: var(--muted); font-size: 13px; }
+dialog.fxdupdlg fieldset > label { display: flex; flex-direction: row; justify-content: flex-start; text-align: left; margin: 0; align-items: center; gap: 10px; min-height: 42px; color: var(--text); font-size: 14px; cursor: pointer; }
+dialog.fxdupdlg fieldset > label input { width: 20px; height: 20px; margin: 0; flex: none; }
+dialog.fxdupdlg fieldset > p { margin: 2px 0 0; }
+dialog.fxdupdlg .fxdupman { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; padding: 2px 0 6px 30px; }
+dialog.fxdupdlg .fxdupman[hidden] { display: none; }
+dialog.fxdupdlg .fxdupman label { display: flex; flex-direction: column; gap: 3px; margin: 0; text-align: left; font-size: 12px; color: var(--muted); }
+dialog.fxdupdlg .fxdupman :is(input, select) { min-height: 42px; width: 100%; box-sizing: border-box; font-size: 16px; }
+dialog.fxdupdlg .fxdupprev { min-height: 2em; }
+dialog.fxdupdlg .fxduplist { list-style: none; margin: 0; padding: 0; max-height: 11.5em; overflow: auto; border: 1px solid var(--line); border-radius: 8px; }
+dialog.fxdupdlg .fxdupprev.bad .fxduplist { border-color: var(--c-danger); }
+dialog.fxdupdlg .fxduplist li { display: flex; flex-wrap: wrap; gap: 2px 10px; padding: 5px 8px; border-bottom: 1px solid var(--line); font-size: 13px; }
+dialog.fxdupdlg .fxduplist li:last-child { border-bottom: 0; }
+dialog.fxdupdlg .fxduplist .nm { flex: 1 1 8em; font-weight: 600; overflow-wrap: anywhere; }
+dialog.fxdupdlg .fxduplist .ad { font-variant-numeric: tabular-nums; color: var(--muted); }
+dialog.fxdupdlg .fxduplist li.bad { background: #2a1212; }
+dialog.fxdupdlg .fxduplist li.bad .ad, dialog.fxdupdlg .fxduplist .why, dialog.fxdupdlg .bad { color: #ff9a9a; }
+dialog.fxdupdlg .fxduplist .why { flex-basis: 100%; font-size: 12px; }
+dialog.fxdupdlg .fxduplist .why.warn, dialog.fxdupdlg .warn { color: var(--c-warn); }
+dialog.fxdupdlg .fxdupscenes { color: var(--muted); }
+@media (max-width: 640px) {
+  dialog.fxdupdlg { max-height: 92dvh; }
+  dialog.fxdupdlg .fxdupman { grid-template-columns: 1fr 1fr; padding-left: 0; }
+  dialog.fxdupdlg .fxdupman label:first-child { grid-column: 1 / -1; }
+}

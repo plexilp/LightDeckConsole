@@ -1240,6 +1240,43 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
             result["error"] = QStringLiteral("Gerät konnte nicht angelegt werden");
         result["ids"] = ids;
     }
+    else if (op == "fixture.clone")
+    {
+        // LightDeck Console: Lampe kopieren (Gerätetyp, Modus, Kanal-Eigenschaften) mit neuem Namen und neuer Adresse,
+        // über das Projekt-XML der Lampe – wie Tardis beim Wiederherstellen. Szenenwerte werden nicht kopiert.
+        Fixture *src = m_doc->fixture(args.value("id").toUInt());
+        if (src == nullptr)
+        {
+            result["error"] = QStringLiteral("Gerät nicht gefunden");
+            return;
+        }
+        QByteArray xml;
+        {
+            QXmlStreamWriter writer(&xml);
+            src->saveXML(&writer);
+        }
+        QXmlStreamReader reader(xml);
+        reader.readNextStartElement();
+        Fixture *copy = new Fixture(m_doc);
+        if (copy->loadXML(reader, m_doc, m_doc->fixtureDefCache()) == false)
+        {
+            delete copy;
+            result["error"] = QStringLiteral("Gerät konnte nicht kopiert werden");
+            return;
+        }
+        copy->setName(args.value("name").toString());
+        copy->setUniverse(args.value("universe").toUInt());
+        copy->setAddress(args.value("address").toUInt());
+        if (m_doc->addFixture(copy) == false)
+        {
+            delete copy;
+            result["error"] = QStringLiteral("Gerät konnte nicht kopiert werden (Adresse belegt?)");
+            return;
+        }
+        Tardis::instance()->enqueueAction(Tardis::FixtureCreate, FixtureUtils::fixtureItemID(copy->id(), 0, 0), QVariant(),
+                                          Tardis::instance()->actionToByteArray(Tardis::FixtureCreate, copy->id()));
+        result["id"] = copy->id();
+    }
     else if (op == "fixture.delete")
     {
         // der FixtureManager erwartet Item-IDs (Gerät + Kopf + verknüpftes Gerät)
@@ -1267,6 +1304,8 @@ void App::slotLdcAppAction(const QString &op, const QVariantMap &args, QVariantM
             result["error"] = QStringLiteral("Gerät nicht gefunden");
         else
         {
+            // LightDeck Console: als Rückgängig-Schritt merken (QLC+ kennt keinen eigenen für den Universe-Wechsel)
+            Tardis::instance()->enqueueAction(Tardis::FixtureSetUniverse, fxi->id(), fxi->universe(), args.value("universe").toUInt());
             fxi->setUniverse(args.value("universe").toUInt());
             m_fixtureManager->moveFixture(fxi->id(), fxi->address()); // Baum und Karte der QLC+-Oberfläche auffrischen
         }
