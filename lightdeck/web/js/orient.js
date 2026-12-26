@@ -13,6 +13,7 @@ import { t, tn } from './i18n.js';
 import { songOfChaser, songList } from './songindex.js';
 import { AC_OF_TYPE, kindWord } from './jumpchip.js';
 import { conflictIds } from './setup.js';
+import { swatchHtml, sceneSummary, colorSummaryText } from './scenecolor.js';   /* Farbfeld bei Szenen */
 
 /** Text für den Vergleich: klein, ohne Umlaute/Akzente */
 export const fold = (s) => String(s ?? '').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g, '').replace(/ß/g, 'ss');
@@ -341,7 +342,7 @@ export function mountOrient(ctx) {
       for (const s of songList()) add({ k: 'song', label: s.title, kind: t('Lied'), ac: 'song', go: { song: s.id }, item: true });
       for (const f of st.fnList || []) {
         if (songOfChaser(f.id) || songPartFor(f.id)) continue;   /* Lied-Abläufe und Teil-Szenen: über das Lied */
-        add({ k: 'fn', label: f.name, kind: kindWord(f.type), ac: AC_OF_TYPE[f.type] || 'sys', go: { fn: f.id, raw: true }, item: true });
+        add({ k: 'fn', label: f.name, kind: kindWord(f.type), ac: AC_OF_TYPE[f.type] || 'sys', go: { fn: f.id, raw: true }, item: true, ...(f.type === 'Scene' ? { sc: f.id } : {}) });
       }
       for (const p of user.plans) if (p?.id && p.name) add({ k: 'plan', label: p.name, kind: t('Plan'), ac: 'cue', go: { plan: p.id }, item: true });
       for (const ty of user.types) {
@@ -378,8 +379,10 @@ export function mountOrient(ctx) {
     res.sort((a, b) => a[0] - b[0] || ORDER[a[1].k] - ORDER[b[1].k] || a[1].label.localeCompare(b[1].label));
     return res.map((r) => r[1]);
   }
-  const itemHtml = (x, i, sel = false) => `<li role="option" aria-selected="${sel}"><button type="button" data-pi="${i}" data-ac="${esc(x.ac)}" class="${sel ? 'sel' : ''}">
-      <span class="pl-kind">${esc(x.kind)}</span><span class="pl-label" ${x.item ? 'translate="no"' : ''}>${esc(x.label)}</span>${x.sub ? `<span class="pl-sub" translate="no">${esc(x.sub)}</span>` : ''}${x.go ? '<span class="pl-arr" aria-hidden="true">↗</span>' : ''}</button></li>`;
+  /** Farbfeld für Szenen (nur für die angezeigten Treffer gerechnet, zwischengespeichert) */
+  const swOf = (x) => { if (x.sc === undefined) return ['', '']; const s = sceneSummary(st.show, x.sc); return [swatchHtml(s, x.sc), s ? ` title="${esc(colorSummaryText(s))}"` : '']; };
+  const itemHtml = (x, i, sel = false) => { const [sw, tt] = swOf(x); return `<li role="option" aria-selected="${sel}"><button type="button" data-pi="${i}" data-ac="${esc(x.ac)}" class="${sel ? 'sel' : ''}"${tt}>${sw}
+      <span class="pl-kind">${esc(x.kind)}</span><span class="pl-label" ${x.item ? 'translate="no"' : ''}>${esc(x.label)}</span>${x.sub ? `<span class="pl-sub" translate="no">${esc(x.sub)}</span>` : ''}${x.go ? '<span class="pl-arr" aria-hidden="true">↗</span>' : ''}</button></li>`; };
   function runItem(x) {
     if (!x) return;
     if ($('#dlgPalette').open) $('#dlgPalette').close();

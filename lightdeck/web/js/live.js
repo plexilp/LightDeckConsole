@@ -187,6 +187,7 @@ async function reloadShow() {
       await cueArea.refresh();
       liveArea.refresh();
       roomArea.refresh();
+      window.dispatchEvent(new Event('ldc:show'));   /* neue Show: Farbfelder der Szenen (scenecolor.js) */
     } catch (e) {
       if (e.code !== 'closed') banner(t('Show konnte nicht geladen werden: {error}', { error: e.message }), 'bad');
     }

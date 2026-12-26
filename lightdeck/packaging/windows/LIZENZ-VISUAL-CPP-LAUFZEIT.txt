@@ -1,0 +1,30 @@
+LightDeck Console – Hinweis zur Visual-C++-Laufzeit / Notice on the Visual C++ runtime
+=====================================================================================
+
+Deutsch
+-------
+Die Dateien vcruntime140.dll (und ggf. vcruntime140_1.dll) in diesem Ordner gehören zur
+"Microsoft Visual C++ Redistributable". Copyright (c) Microsoft Corporation. Alle Rechte vorbehalten.
+
+Sie werden nur mit dem Bestandteil "Smart Home (Philips Hue)" installiert und unverändert als
+"Distributable Code" gemäß den Lizenzbedingungen von Microsoft Visual Studio weitergegeben
+(Liste der weitergebbaren Dateien: https://learn.microsoft.com/visualstudio/releases/2022/redistribution).
+Sie dienen ausschließlich dazu, LightDeck Console (OpenSSL für den Hue-Stream) auszuführen.
+Für diese Dateien gelten die Lizenzbedingungen von Microsoft, nicht die Apache-2.0-Lizenz von
+LightDeck Console. Microsoft leistet für diese Dateien über LightDeck Console keinen Support.
+
+Entfernen: Installer erneut ausführen und "Smart Home (Philips Hue)" abwählen, oder deinstallieren.
+
+English
+-------
+The files vcruntime140.dll (and vcruntime140_1.dll, if present) in this folder are part of the
+"Microsoft Visual C++ Redistributable". Copyright (c) Microsoft Corporation. All rights reserved.
+
+They are installed only with the "Smart Home (Philips Hue)" component and are redistributed unmodified
+as "Distributable Code" under the Microsoft Visual Studio license terms
+(list of redistributable files: https://learn.microsoft.com/visualstudio/releases/2022/redistribution).
+They are used solely to run LightDeck Console (OpenSSL for the Hue stream). These files are governed
+by Microsoft's license terms, not by the Apache-2.0 license of LightDeck Console. Microsoft provides
+no support for these files through LightDeck Console.
+
+To remove them: run the installer again and deselect "Smart Home (Philips Hue)", or uninstall.

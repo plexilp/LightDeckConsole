@@ -170,6 +170,7 @@ jobs:
           node web_import.test.mjs
           node qlcexport.test.mjs
           node colorcore.test.mjs
+          node scenecolor.test.mjs
           node seqgen.test.mjs
           node rooms.test.mjs
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"

@@ -552,7 +552,7 @@ body.sf-blind::after { inset: 0; border: 3px dashed var(--c-blind); }
 body.sf-blind.sf-blackout::after, body.sf-blind.sf-vorrang::after { inset: 5px; }
 /* 3. läuft: sanft pulsierender Rahmen · als Nächstes: gestrichelt */
 @keyframes sfpulse { 0%, 100% { outline-color: var(--sfc); } 50% { outline-color: color-mix(in srgb, var(--sfc) 30%, transparent); } }
-:is(#pads .pad.on:not(.lfader):not(.widget), #cueList li.cur, .svtile.cur, .cuesongparts button.cur, .pad.wcue li.cur, .svsongs button.cur, [data-tile].pv) {
+:is(#pads .pad.on:not(.lfader):not(.widget), #cueList li.cur, .svtile.cur, .cuesongparts button.cur, .pad.wcue li.cur, .svsongs button.cur, [data-tile].pv, .sclist button.run) {
   --sfc: var(--edge, var(--accent)); outline: 2px solid var(--sfc); outline-offset: -2px; animation: sfpulse 2.4s ease-in-out infinite; }
 .svtile.cur { --sfc: #fff; }
 :is(#pads .pad.sf-next, #cueList li.next, .svtile.next, .cuesongparts button.next, .pad.wcue li.next) {
@@ -767,3 +767,33 @@ dialog.uidlg.nudge { animation: uidlgnudge .25s ease-in-out; }
   #fxRows tr.open .fxacts .lbl { display: inline; }
   #fxRows tr.open .fxacts .ico { display: none; }
 }
+
+/* Farbfeld einer Szene (scenecolor.js): Hauptfarben als Abschnitte nach Anteil, Helligkeit unten als Balken; dekorativ (aria-hidden) */
+.scsw { position: relative; display: inline-block; flex: none; width: 30px; height: 20px; margin-right: 8px; vertical-align: -5px; border-radius: 6px;
+  background: var(--bg, #2a2e36); border: 1px solid #0007; box-shadow: inset 0 0 0 1px #ffffff14; overflow: hidden; font-style: normal;
+  filter: brightness(calc(55% + var(--lv, 100%) * .45)); }
+.scsw::before { content: ""; position: absolute; left: 0; bottom: 0; height: 3px; width: var(--lv, 0%); background: #ffffffd0; box-shadow: 0 0 0 1px #0006; }
+.scsw.pending { background: var(--line); opacity: .45; filter: none; }
+.scsw.pending::before { content: none; }
+.scsw:is(.k-off, .k-empty) { background: #101218; border: 1px dashed #ffffff30; filter: none; }
+.scsw:is(.k-off, .k-empty)::before { content: none; }
+.scsw[data-t]::after { content: attr(data-t); position: absolute; inset: 0; display: grid; place-items: center; font-size: 9px; font-weight: 700; color: var(--muted); letter-spacing: .02em; }
+.scsw.k-moving { background: repeating-linear-gradient(135deg, #454b57 0 3px, #2a2e36 3px 7px); filter: none; }
+.scsw.k-moving::before { content: none; }
+.scsw.mv { background: repeating-linear-gradient(135deg, #0000004d 0 2px, transparent 2px 6px), var(--bg, #2a2e36); }
+.pallist button:has(> .scsw) { grid-template-areas: "sw label arr" "sw meta arr"; grid-template-columns: auto minmax(0, 1fr) auto; }
+.pallist button > .scsw { grid-area: sw; align-self: center; margin: 0; }
+/* RGB-Muster-Liste (mxpreview.js): Name fett, Vorschau-Streifen aus echten Bildern des Musters, Schildchen gedämpft */
+.sclist button.mxrow { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 5px 8px; padding: 8px 10px; }
+.mxrow .mxname { font-weight: 700; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.mxrow .mxon { font-size: 11px; font-weight: 700; color: var(--c-fx); }
+.mxrow .mxpv { grid-column: 1 / -1; display: block; width: 100%; height: 24px; border-radius: 5px; background: #07090d; box-shadow: inset 0 0 0 1px #ffffff12; }
+.mxrow .mxpv.pending { opacity: .35; }
+.mxrow .mxchips { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px; min-width: 0; }
+.mxrow .mxchips:empty { display: none; }
+.mxchip { display: inline-flex; align-items: center; gap: 3px; max-width: 100%; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
+  font-size: 11px; line-height: 1.6; color: var(--muted); padding: 0 6px; border-radius: 999px; background: #ffffff0a; border: 1px solid var(--line); }
+.mxchip.warn { color: var(--c-warn); border-color: color-mix(in srgb, var(--c-warn) 40%, transparent); }
+.mxchip.mxcols i { display: inline-block; width: 10px; height: 10px; border-radius: 50%; background: var(--c); border: 1px solid #0008; }
+.sclist button.scrow { display: flex; align-items: center; }
+.sclist button.scrow > small { margin-left: 6px; }
