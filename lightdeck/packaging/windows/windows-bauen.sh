@@ -141,6 +141,7 @@ for d in $VCRT; do
   echo "VC++-Laufzeit: $F"
   cp "$F" vcredist/"$d"
 done
+cp "$SRC"/lightdeck/packaging/windows/LIZENZ-VISUAL-CPP-LAUFZEIT.txt vcredist/   # Lizenzhinweis Microsoft, nur mit „Smart Home“
 # eingebaute Pfade anzeigen (Prüfung): OPENSSL_CONF/OPENSSL_MODULES setzt qmlui/main.cpp auf den Programmordner
 grep -a -o -E '(OPENSSLDIR|MODULESDIR|ENGINESDIR): "[^"]*"' libcrypto-3-x64.dll | sort -u || true
 printf '# LightDeck Console: leere OpenSSL-Konfiguration (keine Einstellungen aus anderen Ordnern)\n' > openssl.cnf

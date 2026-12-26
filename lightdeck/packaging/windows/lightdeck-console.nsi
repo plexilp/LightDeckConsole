@@ -128,6 +128,7 @@ SectionEnd
 Section /o "Smart Home (Philips Hue)" SEC_SMARTHOME
 	SetOutPath $INSTDIR
 	File vcredist\*.dll
+	File vcredist\LIZENZ-VISUAL-CPP-LAUFZEIT.txt   ; Lizenzhinweis Microsoft (Distributable Code)
 	WriteRegDWORD HKCU "Software\LightDeckConsole" "SmartHome" 1
 SectionEnd
 
@@ -136,6 +137,7 @@ Section "-Smart Home aus"
 	${IfNot} ${SectionIsSelected} ${SEC_SMARTHOME}
 		Delete $INSTDIR\vcruntime140.dll
 		Delete $INSTDIR\vcruntime140_1.dll
+		Delete $INSTDIR\LIZENZ-VISUAL-CPP-LAUFZEIT.txt
 		WriteRegDWORD HKCU "Software\LightDeckConsole" "SmartHome" 0
 	${EndIf}
 SectionEnd
@@ -144,8 +146,8 @@ LangString DESC_MAIN ${LANG_GERMAN} "Das Programm mit Weboberfläche (Bedienung 
 LangString DESC_MAIN ${LANG_ENGLISH} "The program with its web interface (operate it in the browser, also from phones and tablets)."
 LangString DESC_AUTOSTART ${LANG_GERMAN} "LightDeck Console beim Anmelden an Windows im Hintergrund starten."
 LangString DESC_AUTOSTART ${LANG_ENGLISH} "Start LightDeck Console in the background when you sign in to Windows."
-LangString DESC_SMARTHOME ${LANG_GERMAN} "Für Philips-Hue-Lampen (Ausgang „Smart Home“): installiert die Visual-C++-Laufzeit von Microsoft in den Programmordner."
-LangString DESC_SMARTHOME ${LANG_ENGLISH} "For Philips Hue lights (“Smart Home” output): installs Microsoft's Visual C++ runtime into the program folder."
+LangString DESC_SMARTHOME ${LANG_GERMAN} "Für Philips-Hue-Lampen (Ausgang „Smart Home“): installiert die Visual-C++-Laufzeit von Microsoft in den Programmordner (Lizenz von Microsoft, siehe LIZENZ-VISUAL-CPP-LAUFZEIT.txt)."
+LangString DESC_SMARTHOME ${LANG_ENGLISH} "For Philips Hue lights (“Smart Home” output): installs Microsoft's Visual C++ runtime into the program folder (Microsoft license, see LIZENZ-VISUAL-CPP-LAUFZEIT.txt)."
 !insertmacro MUI_FUNCTION_DESCRIPTION_BEGIN
 	!insertmacro MUI_DESCRIPTION_TEXT ${SEC_MAIN} $(DESC_MAIN)
 	!insertmacro MUI_DESCRIPTION_TEXT ${SEC_AUTOSTART} $(DESC_AUTOSTART)
@@ -193,6 +195,7 @@ Section "Uninstall"
 	Delete $INSTDIR\openssl.cnf
 	Delete $INSTDIR\vcruntime140.dll
 	Delete $INSTDIR\vcruntime140_1.dll
+	Delete $INSTDIR\LIZENZ-VISUAL-CPP-LAUFZEIT.txt
 	Delete $INSTDIR\lightdeck-console-*.cmd
 	RMDir /r $INSTDIR\geometryloaders
 	RMDir /r $INSTDIR\iconengines
