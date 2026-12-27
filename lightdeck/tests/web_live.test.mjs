@@ -7828,7 +7828,8 @@ await step('Für originales QLC+ (K1): Vorgabe in ⚙ › Projekt, Export-Dialog
   await page.waitForSelector('#dlgProjects[open]');
   await clickNow('#pjQlcExport');
   await page.waitForSelector('#dlgQlcExport[open] .qxfades li', { timeout: T(5000) });
-  assert.match(await page.$eval('#dlgQlcExport .qxfades li', (e) => e.textContent), /Export-Show/);
+  // (das geladene Beispielprojekt bringt selbst eine Show mit Blenden mit – deshalb in der ganzen Liste suchen)
+  assert.ok(await page.$$eval('#dlgQlcExport .qxfades li', (l) => l.some((e) => /Export-Show/.test(e.textContent))), 'Export-Show mit Blende in der Liste');
   assert.ok(await page.$eval('#dlgQlcExport input[name="qxFade"][value="warn"]', (e) => e.checked), 'Vorgabe aus den Einstellungen');
   await page.click('#dlgQlcExport input[name="qxFade"][value="bake"]');
   await page.waitForFunction(() => /eingerechnet|baked/.test(document.querySelector('#dlgQlcExport .qxwarn')?.textContent || ''), { timeout: T(3000) });
@@ -7926,12 +7927,12 @@ await step('Beispielprojekt mit Effekten: Seite „Effekte“, RGB-Muster und Sh
   const tile = pg.items.find((it) => it.type === 'fn' && byKey.get(it.fn)?.type === 'RGBMatrix');
   const mx = byKey.get(tile.fn);
   await page.waitForSelector(`.pad[data-item="${tile.id}"]`, { timeout: T(5000) });
-  await clickNow(`.pad[data-item="${tile.id}"]`);
+  await page.click(`.pad[data-item="${tile.id}"]`);
   await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === id)?.running), { timeout: T(8000), polling: 300 }, mx.id);
   const m = await page.evaluate((id) => window.ldc.api.call('matrix.get', { id }), mx.id);
   assert.ok(m.group !== null && m.group !== undefined && ['Funkeln', 'Farbwelle', 'Regenbogen'].includes(m.algorithm), 'Muster mit Gruppe und Skript: ' + m.algorithm);
   await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((u) => u.values.some((v) => v > 0)), { timeout: T(8000), polling: 300 });
-  await clickNow(`.pad[data-item="${tile.id}"]`);
+  await page.click(`.pad[data-item="${tile.id}"]`);
   await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => !l.find((f) => f.id === id)?.running), { timeout: T(8000), polling: 300 }, mx.id);
   // Show im Element abspielen: läuft, Zeit läuft weiter, drei Marker, Spuren mit Ein-/Ausblenden
   const shw = pg.items.find((it) => it.type === 'show');
@@ -7939,7 +7940,7 @@ await step('Beispielprojekt mit Effekten: Seite „Effekte“, RGB-Muster und Sh
   const def = await page.evaluate((id) => window.ldc.api.call('show.get', { id }), sid);
   assert.ok(def.tracks.length >= 2 && def.tracks.some((tr) => tr.items.some((i) => i.fadeIn > 0)), 'Show mit Spuren und Einblenden');
   await page.waitForSelector(`.widget.wshow[data-item="${shw.id}"] [data-sh="play"]`, { timeout: T(5000) });
-  await clickNow(`.widget.wshow[data-item="${shw.id}"] [data-sh="play"]`);
+  await page.click(`.widget.wshow[data-item="${shw.id}"] [data-sh="play"]`);
   await page.waitForFunction((id) => window.ldc.api.call('show.get', { id }).then((s) => s.running && s.elapsed > 1000), { timeout: T(10000), polling: 300 }, sid);
   assert.strictEqual(await page.$$eval(`.widget.wshow[data-item="${shw.id}"] [data-shmk]`, (l) => l.length), 3, 'drei Marker zum Springen');
   await page.evaluate(() => window.ldc.api.call('function.stopAll'));
