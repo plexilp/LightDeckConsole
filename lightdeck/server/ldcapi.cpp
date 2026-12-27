@@ -2434,7 +2434,7 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
 
     if (method == "fixture.add")
     {
-        const QString manufacturer = params.value("manufacturer").toString(), model = params.value("model").toString();
+        QString manufacturer = params.value("manufacturer").toString(), model = params.value("model").toString();
         const QString modeName = params.value("mode").toString();
         const QString name = params.value("name").toString().simplified();
         const int quantity = qBound(1, int(params.value("quantity").toInt(1)), 64);
@@ -2451,6 +2451,10 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
             if (mode == nullptr)
                 return fail("notfound", "Gerätedefinition oder Modus nicht gefunden");
             channels = mode->channels().count();
+            // beim ersten Zugriff lädt QLC+ die Datei nach und übernimmt deren Herstellernamen (FixturesMap.xml „Eurolite“,
+            // Datei „EuroLite“) – danach findet der FixtureManager die Definition nur noch unter dem Namen aus der Datei
+            manufacturer = def->manufacturer();
+            model = def->model();
         }
         if (name.isEmpty())
             return fail("invalid", "\"name\" fehlt");
