@@ -31,7 +31,21 @@ Docker-Image und Releases (Debian-Pakete, Windows-Installer samt `.sha256`) werd
   Windows: `lightdeck-windows…` (hendrikmuhs/ccache-action). Der Browser-Test-Job liest nur und speichert nicht.
 - GitHub gibt einem Lauf nur Zwischenspeicher aus demselben Branch oder aus `master` (Standard-Branch). `develop` füllt also seinen
   eigenen; der erste Lauf eines Branches baut komplett.
-- Höchstens 10 GB je Repository, ältere Einträge löscht GitHub selbst. Übersicht: `gh cache list -R plexilp/LightDeckConsole`.
+- Höchstens 10 GB je Repository, ältere Einträge löscht GitHub selbst (zuletzt benutzte bleiben). Ein Lauf legt etwa 1 GB neu an
+  (4 × ~250 MB Debian, ~25 MB Unit-Tests), Windows 100–400 MB. Übersicht:
+  `gh api repos/plexilp/LightDeckConsole/actions/cache/usage` und `gh api repos/plexilp/LightDeckConsole/actions/caches`.
+
+## Gemessen (Dezember 2026, Branch `ci/beschleunigen`)
+
+| Lauf | Pakete und Tests | Windows |
+|---|---|---|
+| alt (bisher, `develop`/`feature/redesign`) | 27–37 Min. (bookworm amd64 ~23 Min.) | 14–21 Min. |
+| neu, leerer Zwischenspeicher | ~23 Min. (Treffer 0–10 %) | ~30 Min. (Treffer 11 %) |
+| neu, gefüllter Zwischenspeicher | ~10 Min. (Treffer 98–99 %) | ~12 Min. (Treffer 97 %) |
+| neu, Stand schon grün (`develop`) | ~4 Min. je Job | ~6 Min. |
+
+Der Browser-Test läuft im neuen Ablauf gegen ein frisches Pult. Dabei fiel ein echter Fehler auf (`fixture.add` mit dem Herstellernamen
+aus FixturesMap.xml, z. B. „Eurolite“ statt „EuroLite“ aus der Datei), den vorher der API-Test verdeckt hatte.
 
 ## Zurück zum alten Ablauf
 
