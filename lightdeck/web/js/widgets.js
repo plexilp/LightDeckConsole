@@ -15,6 +15,8 @@ import { rememberColor } from './colorpop.js';
 import { folderOf } from './listsort.js';
 import { fnOptions } from './fnselect.js';
 import { t, locale } from './i18n.js';
+import { colorValues } from '../sim/functions.js';   /* Gruppe: Farbe (wie der Schnellzugriff) */
+import { levelKey } from './lampsources.js';
 // Symbole als SVG: ⏸/⏭ fehlen in den Schriften vieler Geräte (z. B. Raspberry Pi) und blieben dort leer
 const ICON_PAUSE = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg>';
 const ICON_SKIP = '<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M1 2l6 6-6 6zM7 2l6 6-6 6zM13 2h2v12h-2z"/></svg>';
@@ -32,6 +34,7 @@ export const WIDGET_TYPES = {
   audio: { label: t('Licht nach Musik'), hint: t('an/aus und Pegelanzeige (Regeln unter Einrichten › Audio & Video)'), size: 'w' },
   song: { label: t('Lied'), hint: t('aktuelles Lied mit Teilen (Strophe, Refrain …) und Weiter – z. B. für Kiosk/Pi'), size: 'b' },
   show: { label: t('Show'), hint: t('Show abspielen: Play/Pause, Zeit, als Nächstes, Marker zum Springen – z. B. für Kiosk/Pi'), size: 'b' },
+  gcolor: { label: t('Gruppe: Farbe und an/aus'), hint: t('Farbe einer Gruppe wählen und sie an- oder ausschalten – die Helligkeit regelt ein Gruppen-Fader daneben'), size: 'w' },
   stage: { label: t('Raumbild'), hint: t('die Bühne (3D-Ansicht) als Element – Breite und Höhe wie bei jeder Kachel; oben verschwindet sie dann'), size: 'b' },
 };
 /** Elemente, die eine Taste bekommen können (Knöpfe) */
@@ -65,6 +68,7 @@ export function normalizeWidget(it) {
   if (it.type === 'song') return { ...base, ...(it.notes ? { notes: true } : {}) };   // notes: Notizen und Besetzung des Lieds im Element zeigen
   if (it.type === 'submaster') return { ...base, value: Math.max(0, Math.min(100, Number.isFinite(Number(it.value)) ? Number(it.value) : 100)) };
   if (it.type === 'matrix') return { ...base, fn: String(it.fn || '') };
+  if (it.type === 'gcolor') return { ...base, group: String(it.group || '') };   // LightDeck Console: Gruppe (Farbe wie der Schnellzugriff, Schlüssel quick-<Gruppe>)
   if (it.type === 'show') return { ...base, fn: String(it.fn || ''), ...(it.notes ? { notes: true } : {}) };   // notes: Notizen der Show und der laufenden Funktionen
   if (it.type === 'cue') return { ...base, fn: String(it.fn || ''), ...(it.steps ? { steps: true } : {}), ...(it.pick ? { pick: true } : {}) };   // pick: Ablauf per Auswahl wechselbar   // steps: Schrittliste im Element
   if (it.type === 'tempo') return { ...base, fns: ids(it.fns), bpm: Math.round(Math.max(1, Math.min(1200, Number(it.bpm) || 120)) * 10) / 10 };
@@ -142,6 +146,7 @@ export function normLayouts(list, simNormalize) {
     if (['scale', 'wrap', 'scroll'].includes(srcL?.small)) l.small = srcL.small;
     // neue Szenen automatisch auf diese Seite (Seiten-ID; der Server legt sie hinein)
     if (typeof srcL?.autoScenes === 'string' && pages.has(srcL.autoScenes)) l.autoScenes = srcL.autoScenes;
+    if (srcL?.autoCopy === true) l.autoCopy = true;   // Kopie des Layouts „Automatisch“ (beim nächsten Kopieren: überschreiben oder beide)
   }
   return out;
 }
@@ -188,7 +193,7 @@ export function mountWidgets(ctx) {
   let colorPals = [];
   const loadPals = async () => {
     colorPals = await colorPalettes(api);
-    if (curItems().some((x) => x.type === 'matrix')) ctx.buildPads?.();
+    if (curItems().some((x) => x.type === 'matrix' || x.type === 'gcolor')) ctx.buildPads?.();
   };
   const curItems = () => ctx.curPage?.()?.items || [];
   api.on('palette.list', loadPals);
@@ -269,6 +274,12 @@ export function mountWidgets(ctx) {
     }
     if (it.type === 'song') return `<div class="pad widget wsong ${it.size}" data-item="${it.id}">${ctx.songView ? ctx.songView.host(true, !!it.notes) : ''}</div>`;   /* Lied-Ansicht (songview.js) */
     if (it.type === 'show') { const f = fnOf(it); return `<div class="pad widget wshow ${it.size}" data-item="${it.id}">${ctx.showView && f ? ctx.showView.host('compact', f.qlcFid, !!it.notes) : `<span class="muted small">${t('Keine Show gewählt (✎ Bearbeiten).')}</span>`}</div>`; }   /* Show-Ansicht (showview.js) */
+    if (it.type === 'gcolor') {
+      const g = grpOf(it), cur = gColor.get(it.group) || '';
+      const sw = (c, extra = '', lbl = '') => `<button type="button" class="wsw ${extra} ${norm(c) === norm(cur) ? 'sel' : ''}" data-gcolor="${c}" style="--c:${c}" title="${esc(lbl || c)}" aria-label="${esc(lbl || c)}"></button>`;
+      return `<div class="pad widget wgcolor ${it.size}${g ? '' : ' missing'}" data-item="${it.id}"><span class="top"><b>${esc(it.label || g?.name || t('(fehlt)'))}</b><button type="button" class="wbtn wgon" data-gon aria-pressed="false">${t('an/aus')}</button></span>
+        <div class="wcolors">${COLORS.map((c) => sw(c)).join('')}${colorPals.map((p) => sw(p.color, 'pal', t('Palette „{name}“', { name: p.name }))).join('')}<label class="wsw custom" title="${t('Eigene Farbe wählen')}">+<input type="color" data-pop data-gcustom value="${cur || '#ff0000'}"></label></div></div>`;
+    }
     if (it.type === 'stage') return `<div class="pad widget wstage ${it.size}" data-item="${it.id}"><div class="wstagehost" data-stagehost></div></div>`;
     if (it.type === 'audio') {
       return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head(t('Licht nach Musik'), esc(it.label || ''))}
@@ -347,6 +358,7 @@ export function mountWidgets(ctx) {
       if (it.type === 'show') { const h = el.querySelector('[data-showview]'); if (h) ctx.showView?.render(h); }
       if (it.type === 'clock') tickClock(it, el);
       if (it.type === 'action') el.classList.toggle('on', it.mode === 'blackout' && !!st.blackout);
+      if (it.type === 'gcolor') { const on = gOn(it); el.classList.toggle('on', on); const b = el.querySelector('[data-gon]'); if (b) { b.textContent = on ? t('■ aus') : t('▶ an'); b.setAttribute('aria-pressed', String(on)); } }
       if (it.type === 'master') {
         const r = el.querySelector('[data-wslider]'); const v = Math.round((st.gm ?? 255) / 2.55);
         if (document.activeElement !== r) { r.value = v; el.querySelector('.wval').textContent = v + ' %'; }
@@ -360,6 +372,57 @@ export function mountWidgets(ctx) {
       }
     }
   }
+  // ---- Gruppe: Farbe und an/aus (Element „gcolor“). Farbe = Übersteuerung „quick-<Gruppe>“ wie im Schnellzugriff (dieselbe
+  // Steuerung, kein zweiter Regler); Helligkeit = Gruppen-Fader (engine.level.set mit levelKey). Lampen mit Dimmer bekommen nur die
+  // Farbkanäle (der Fader regelt den Dimmer), Lampen ohne Dimmer die Farbe in der Helligkeit des Faders (beim Schieben nachgeführt).
+  const gColor = new Map();   // Gruppen-ID → zuletzt gewählte Farbe (dieses Gerät)
+  const grpOf = (it) => (st.show.groups || []).find((g) => g.id === it.group) || null;
+  const gKey = (gid) => levelKey({ groups: [gid], fixtures: [] });
+  const gOn = (it) => !!(st.overrides?.has('quick-' + it.group) || st.levels?.[gKey(it.group)] > 0);
+  function gValues(gid, hex) {
+    const g = (st.show.groups || []).find((x) => x.id === gid); if (!g) return [];
+    const lvl = st.levels?.[gKey(gid)] ?? 0, out = [];
+    for (const f of st.show.fixtures.filter((x) => g.fixtures.includes(x.id) && Number.isInteger(x.qlcId))) {
+      const dim = f.channels.some((c) => c.role === 'dimmer');
+      colorValues(f, hex, dim ? 255 : lvl).forEach((v, ch) => { if (v !== null && v !== undefined && !(dim && f.channels[ch].role === 'dimmer')) out.push({ fixture: f.qlcId, channel: ch, value: v }); });
+    }
+    return out;
+  }
+  async function groupColor(it, hex) {
+    gColor.set(it.group, hex);
+    if (!(st.levels?.[gKey(it.group)] > 0)) ctx.setGroupLevel?.(it.group, 255);   // Farbe gewählt: Gruppe geht an
+    const values = gValues(it.group, hex);
+    if (!values.length) { banner(t('Diese Lampen haben keine Farb- oder Dimmerkanäle.'), 'bad'); return; }
+    await api.call('engine.override.set', { key: 'quick-' + it.group, values });
+    ctx.buildPads?.();
+  }
+  async function groupOnOff(it, on) {
+    if (on) { ctx.setGroupLevel?.(it.group, 255); await groupColor(it, gColor.get(it.group) || '#ffffff'); return; }
+    ctx.setGroupLevel?.(it.group, 0);
+    await api.call('engine.override.clear', { key: 'quick-' + it.group });
+    update();
+  }
+  // Gruppen-Fader geschoben: Lampen ohne Dimmer bekommen die Farbe in der neuen Helligkeit (höchstens ~10× je Sekunde)
+  const gSend = new Map();
+  function levelChanged(key) {
+    for (const [gid, hex] of gColor) {
+      if (gKey(gid) !== key || !st.overrides?.has('quick-' + gid)) continue;
+      const g = (st.show.groups || []).find((x) => x.id === gid);
+      if (!g || st.show.fixtures.filter((f) => g.fixtures.includes(f.id)).every((f) => f.channels.some((c) => c.role === 'dimmer'))) continue;
+      const s = gSend.get(gid) || { last: 0, timer: null };
+      clearTimeout(s.timer);
+      const go = () => { s.last = performance.now(); const values = gValues(gid, hex); if (values.length) api.call('engine.override.set', { key: 'quick-' + gid, values }).catch(() => {}); };
+      if (performance.now() - s.last > 100) go(); else s.timer = setTimeout(go, 100);
+      gSend.set(gid, s);
+    }
+  }
+  document.addEventListener('change', async (e) => {
+    if (!e.target.matches?.('.widget.wgcolor [data-gcustom]')) return;
+    const el = e.target.closest('.widget'), it = (ctx.curPage()?.items || []).find((x) => x.id === el.dataset.item);
+    if (!it || !need()) return;
+    try { rememberColor(e.target.value.toLowerCase()); await groupColor(it, e.target.value.toLowerCase()); } catch (err) { banner(err.message, 'bad'); }
+  });
+
   // RGB-Muster: welche Farbe (1, 2, …) die Knöpfe gerade setzen – je Element
   const mxSlot = new Map();
   const norm = (c) => String(c || '').toLowerCase();
@@ -579,6 +642,13 @@ export function mountWidgets(ctx) {
       if (it.type === 'song') { ctx.songView?.act(tg); return; }   // Rechte prüft die Lied-Ansicht
       if (it.type === 'show') { ctx.showView?.act(tg, e); return; }   // Rechte prüft die Show-Ansicht
       if (it.type === 'action') { if (!need()) return; await runAction(it); return; }
+      if (it.type === 'gcolor') {
+        if (tg.closest('[data-gcustom]')) return;   // eigene Farbe: change-Ereignis
+        const c = tg.closest('[data-gcolor]')?.dataset.gcolor;
+        if (tg.closest('[data-gon]')) { if (!need()) return; await groupOnOff(it, !gOn(it)); return; }
+        if (c) { if (!need()) return; rememberColor(c); await groupColor(it, c); }
+        return;
+      }
       if (it.type === 'audio') {
         if (!tg.closest('[data-audio]') || !need()) return;
         if (!audioCfg?.bars?.length) { banner(t('Noch keine Regeln – unter Einrichten › Audio & Video › Licht nach Musik anlegen.'), 'bad'); return; }
@@ -718,7 +788,7 @@ export function mountWidgets(ctx) {
     $('#dlgWidgetAdd').close();
     const pg = ctx.curPage(); if (!pg) return;
     const firstOf = (types) => st.show.functions.find((f) => types.includes(f.type))?.id || '';
-    const it = normalizeWidget({ type: k, id: uid(), fn: k === 'matrix' ? firstOf(['matrix']) : k === 'cue' ? firstOf(['chaser', 'sequence']) : k === 'show' ? firstOf(['show']) : '',
+    const it = normalizeWidget({ type: k, id: uid(), group: k === 'gcolor' ? (st.show.groups || [])[0]?.id || '' : '', fn: k === 'matrix' ? firstOf(['matrix']) : k === 'cue' ? firstOf(['chaser', 'sequence']) : k === 'show' ? firstOf(['show']) : '',
       fns: k === 'solo' ? st.show.functions.filter((f) => f.type === 'scene').slice(0, 4).map((f) => f.id)
         : k === 'tempo' ? st.show.functions.filter((f) => ['chaser', 'matrix'].includes(f.type)).slice(0, 2).map((f) => f.id) : [], mode: 'time', notes: k === 'song' });   /* neues Lied-Element: Notizen an */
     pg.items.push(it); ctx.saveLayouts(); ctx.buildPads(); open(it);
@@ -738,6 +808,8 @@ export function mountWidgets(ctx) {
     if (it.type === 'xy') body += `<p class="small muted">${t('Lampen mit Pan/Tilt:')}</p><div class="pick">${checks(st.show.fixtures.filter((f) => f.channels.some((c) => c.role === 'pan' || c.role === 'tilt')), it.fixtures, 'data-wfx')}</div>
       <p class="small muted">${t('oder Gruppen:')}</p><div class="pick">${checks(st.show.groups || [], it.groups, 'data-wgr')}</div>`;
     if (it.type === 'matrix') body += `<label>${t('RGB-Muster')} <select data-wf="fn">${opt(['matrix']) || `<option value="">${t('(keins im Projekt – erst unter Einrichten anlegen)')}</option>`}</select></label>`;
+    if (it.type === 'gcolor') body += `<label>${t('Gruppe')} <select data-wf="group">${(st.show.groups || []).map((g) => `<option value="${esc(g.id)}" ${g.id === it.group ? 'selected' : ''}>${esc(g.name)}</option>`).join('') || `<option value="">${t('(keine Gruppe im Projekt)')}</option>`}</select></label>
+      <p class="small muted">${t('Farbe gilt wie im Schnellzugriff „Gruppen“ (Vorrang vor Szenen), „aus“ gibt die Gruppe wieder frei. Für die Helligkeit einen Fader „Helligkeit bestimmter Lampen“ mit derselben Gruppe daneben setzen.')}</p>`;
     if (it.type === 'stage') body += `<label>${t('Ansicht')} <select data-wf="view"><option value="3d" ${it.view !== 'plan' ? 'selected' : ''}>3D</option><option value="plan" ${it.view === 'plan' ? 'selected' : ''}>${t('Grundriss (2D, von oben)')}</option></select></label>
       <p class="small muted">${t('Der Blickwinkel beim Öffnen lässt sich unter <b>Raum</b> mit „⌂ Als Start-Blickwinkel“ festlegen.')}</p>`;
     if (it.type === 'cue') body += `<label>${t('Ablauf')} <select data-wf="fn">${opt(['chaser', 'sequence']) || `<option value="">${t('(keiner im Projekt)')}</option>`}</select></label>
@@ -810,5 +882,5 @@ export function mountWidgets(ctx) {
   $('#wdRight').onclick = () => { if (edit && ctx.moveItem(ctx.curPage(), edit.id, 1)) { ctx.saveLayouts(); ctx.buildPads(); } $('#dlgWidget').close('moved'); };
   $('#wdDel').onclick = () => { const pg = ctx.curPage(); pg.items = pg.items.filter((x) => x !== edit); ctx.saveLayouts(); ctx.buildPads(); $('#dlgWidget').close('deleted'); };
 
-  return { html, update, pointerdown, pointermove, release, add, open, key, refreshLive };
+  return { html, update, pointerdown, pointermove, release, add, open, key, refreshLive, levelChanged };
 }

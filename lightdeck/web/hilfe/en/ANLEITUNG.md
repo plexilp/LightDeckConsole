@@ -65,6 +65,23 @@ that. To switch off (for the whole project): **Setup › DMX & inputs › Mix in
 before. Existing scenes keep their values until you set the colour again; song parts are recalculated when edited. Colour palettes store
 white/amber/UV as fixed values – QLC+ applies them itself, without the automatic mixing. The **Colours** tab offers strong stage colours around the colour wheel and four whites (candlelight to cold white); below, only if the fixtures have the channel, presets **with the extra LEDs**: W, WW, KW (pure white LED, warm, cold), A (amber LED) and UV or UV+B (UV full with a dark violet or blue).
 
+### The “Automatic” layout
+
+Without a layout of your own, Operate shows the **Automatic** layout. It is built from the project and keeps itself up to date – a new
+scene, group or rule appears right away, without reloading. Pages without content are hidden. The pages:
+
+- **All functions** – all tiles with the filter (scenes, chasers, effects), as before.
+- **Moods** – the scenes as tiles with a colour swatch, grouped by folders and songs.
+- **Effects** – RGB matrices (with a small preview), sequences, movements and collections: a tile to start/stop, next to it a fader for the
+  intensity, at the top a **Tempo** element for everything with a tempo.
+- **Groups** – per group a brightness fader (the same control as any group fader) and **Colour** with **on/off**. The colour works like the
+  group quick access (priority over scenes); “off” releases the group again.
+- **Cue lists & shows** – a cue list element per cue list, a show element per show.
+- **Music** – “Light to music” on/off and the scenes its rules start.
+
+“Automatic” cannot be edited. Instead of ✎ the top bar shows **Copy as layout**: this turns it into a normal layout you can change freely
+(new scenes no longer appear there by themselves). If a copy already exists, LightDeck asks: overwrite it or keep both.
+
 ### Editing your own layouts
 
 ✎ **Edit**: add buttons, faders and headings, create pages.

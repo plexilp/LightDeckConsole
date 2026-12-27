@@ -68,6 +68,23 @@ le projet) : **Configuration › DMX & entrées › Mélanger automatiquement le
 Les scènes existantes gardent leurs valeurs jusqu’à ce que vous redéfinissiez la couleur ; les parties de chant sont recalculées à l’édition.
 Les palettes de couleur enregistrent blanc/ambre/UV en valeurs fixes – QLC+ les applique lui-même, sans automatisme. L’onglet **Couleurs** propose des couleurs de scène franches autour du cercle chromatique et quatre blancs (bougie à blanc froid) ; en dessous, seulement si les projecteurs ont le canal, des modèles **avec les LED supplémentaires** : W, WW, KW (LED blanche pure, chaude, froide), A (LED ambre) et UV ou UV+B (UV à fond avec un violet ou un bleu sombre).
 
+### Layout « Automatique »
+
+Sans Layout personnel, Commande affiche le Layout **Automatique**. Il est créé à partir du projet et se met à jour tout seul – une nouvelle
+scène, un nouveau groupe ou une nouvelle règle apparaît aussitôt, sans recharger. Les pages vides sont masquées. Les pages :
+
+- **Toutes les fonctions** – toutes les tuiles avec le filtre (scènes, chasers, effets), comme avant.
+- **Ambiances** – les scènes en tuiles avec une pastille de couleur, regroupées par dossiers et par chansons.
+- **Effets** – matrices RGB (avec un petit aperçu), séquences, mouvements et collections : une tuile pour démarrer/arrêter, à côté un fader
+  pour l'intensité, en haut un élément **Tempo** pour tout ce qui a un tempo.
+- **Groupes** – pour chaque groupe un fader de luminosité (le même réglage que tout fader de groupe) et **Couleur** avec **marche/arrêt**.
+  La couleur agit comme l'accès rapide aux groupes (priorité sur les scènes), « éteindre » libère le groupe.
+- **Conduites & shows** – un élément de conduite par conduite, un élément show par show.
+- **Musique** – « Lumière sur la musique » marche/arrêt et les scènes que ses règles déclenchent.
+
+« Automatique » ne se modifie pas. À la place de ✎, la barre du haut affiche **Copier comme disposition** : il devient alors un Layout normal,
+modifiable librement (les nouvelles scènes n'y arrivent plus d'elles-mêmes). Si une copie existe déjà, LightDeck demande : l'écraser ou garder les deux.
+
 ### Modifier ses propres Layouts
 
 ✎ **Modifier** : ajouter des boutons, faders et titres, créer des pages.

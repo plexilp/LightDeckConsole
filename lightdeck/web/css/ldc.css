@@ -2403,3 +2403,33 @@ dialog.musicgen .mglamps .aschecks { max-height: 220px; overflow: auto; margin-t
   .mgsec label.aschk { grid-area: fxon; } .mgsec select[data-fx] { grid-area: fx; }
   .mgsec select { min-width: 0; width: 100%; }
 }
+/* LightDeck Console: Layout „Automatisch“ – Hinweis in der Seitenleiste, Farbfelder und Muster-Vorschau auf Kacheln, Element „Gruppe“ */
+.tools > #tAutoCopy { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; border: 2px dashed var(--c-edit, #e0b84a); color: var(--c-edit, #e0b84a); background: var(--panel); font-weight: 700; padding: 6px 14px; border-radius: 12px; }
+.tools > #tAutoCopy svg { flex: none; width: 15px; height: 15px; }
+@media (max-width: 640px) { .tools > #tAutoCopy { padding: 0 12px; font-size: 17px; } }
+.pagebar .autohint { align-self: center; flex: none; margin-left: auto; padding: 0 6px; color: var(--muted); font-size: 12px; white-space: nowrap; cursor: help; }
+.pad b .scsw { width: 22px; height: 14px; margin-right: 6px; vertical-align: -2px; }
+.pad canvas.padpv { display: block; width: 100%; height: 14px; border-radius: 4px; margin: 2px 0; background: #10141c; }
+.pad canvas.padpv.pending { opacity: .4; }
+.pad.widget.wgcolor .top { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.pad.widget.wgcolor .wgon { flex: none; min-height: 30px; padding: 2px 12px; font-weight: 700; }
+.pad.widget.wgcolor.on .wgon { background: var(--accent); color: #1a1300; border-color: var(--accent); }
+.pad.widget.wgcolor .wcolors { display: flex; flex-wrap: wrap; gap: 5px; margin-top: 4px; }
+.pad.widget.wgcolor .wsw { position: relative; width: 26px; height: 26px; border-radius: 50%; background: var(--c); border: 2px solid rgba(0,0,0,.4); padding: 0; }
+.pad.widget.wgcolor .wsw.sel { box-shadow: 0 0 0 2px #0b0d12, 0 0 0 4px #fff; }
+.pad.widget.wgcolor .wsw.custom { display: grid; place-items: center; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); color: #fff; font-weight: 900; text-shadow: 0 0 3px #000; overflow: hidden; cursor: pointer; }
+.pad.widget.wgcolor .wsw.custom input { position: absolute; inset: 0; opacity: 0; width: 100%; height: 100%; cursor: pointer; }
+.pad.widget.wgcolor.w { grid-row: span 4; }
+.pad.widget.wgcolor .top b { font-size: 15px; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+#pads[data-auto="groups"] .pad.wgcolor { grid-column: span 6; grid-row: span 3; }
+@media (max-width: 640px) {
+  #pads[data-auto="groups"] .pad { grid-column: 1 / -1; }
+  #pads[data-auto] .pad.lfader.w { grid-row: span 4; }
+  #pads[data-auto="groups"] .pad.wgcolor.w { grid-row: span 3; }
+  /* Effekte am Handy: Knopf und Fader nebeneinander in einer Zeile, Tempo über die ganze Breite */
+  #pads[data-auto="effects"] { grid-template-columns: repeat(5, minmax(0, 1fr)); }
+  #pads[data-auto="effects"] .pad.lfader.w { grid-column: span 3; }
+  #pads[data-auto="effects"] .pad.wtempo { grid-column: 1 / -1; }
+}
+/* Tablet quer / kleiner PC: Bereiche brauchen die Breite – nur das Symbol (Titel erklärt), daneben steht „ⓘ automatisch“ in der Seitenleiste */
+@media (min-width: 900px) and (max-width: 1300px) { .tools > #tAutoCopy .lbl { display: none; } }
