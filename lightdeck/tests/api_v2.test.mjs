@@ -3176,6 +3176,8 @@ await step('Teil-Import: Lieder → Szenen → Lampen, Pläne, Layout-Kacheln, K
 
 await step('Teil-Import: feindliche Datei (kaputter/zu großer LightDeck-Abschnitt, Unmengen, fremde IDs, unbekannte Auswahl)', async () => {
   await a.call('project.import', { xml: qxw }); await sleep(2000);
+  // Server muss feindliche Dateien schnell abweisen bzw. fertig lesen (nie lange blockieren)
+  const timed = async (what, p, ms = 5000) => { const t0 = Date.now(); const r = await p; const dt = Date.now() - t0; console.log(`    (${what}: ${dt} ms)`); assert.ok(dt < ms, `${what} dauerte ${dt} ms`); return r; };
   const withSection = (json) => qxw.replace('</Workspace>', ` <LightDeck Version="1">${json}</LightDeck>\n</Workspace>`);
   // kein JSON → Hinweis, Rest geht
   const p1 = (await a.call('project.merge.preview', { xml: withSection('{kaputt') })).result;
@@ -3184,33 +3186,32 @@ await step('Teil-Import: feindliche Datei (kaputter/zu großer LightDeck-Abschni
   const many = Array.from({ length: 1500 }, (_, i) => ({ id: 'z' + i, title: 'L' + i, chaser: 0, parts: [] }));
   many.push({ id: 'mit leer', title: 'x' }, { id: 'y'.repeat(100), title: 'y' }, { id: { a: 1 }, title: 'z' }, 'kein Objekt');
   const big = withSection(JSON.stringify({ songs: many.slice(0, 1000).concat(many.slice(1500)), layouts: [{ id: 'ly', name: 'L', pages: Array.from({ length: 300 }, () => ({ items: [{ type: 'fn', fn: { $ne: 1 } }] })) }] }).replace(/</g, '&lt;'));
-  const p2 = (await a.call('project.merge.preview', { xml: big })).result;
+  const p2 = (await timed('Vorschau 1000 Lieder, 300 Seiten', a.call('project.merge.preview', { xml: big }))).result;
   assert.strictEqual(p2.extra.songs.length, 1000);
   assert.strictEqual(p2.extra.layouts[0].pages, 100, 'Seiten begrenzt');
-  // zu große Datei: die Verbindung nimmt höchstens 4 MB je Nachricht an (eigene Verbindung, sie wird geschlossen)
-  const h = client({ Cookie: adminCookie }); await h.open;
-  const closed = new Promise((r) => h.ws.on('close', () => r(true)));
-  h.ws.send(JSON.stringify({ id: 1, method: 'project.merge.preview', params: { xml: withSection(JSON.stringify({ songs: [{ id: 'a', title: 'x'.repeat(5 * 1024 * 1024) }] })) } }));
-  assert.ok(await Promise.race([closed, sleep(10000).then(() => false)]), 'zu große Nachricht abgewiesen');
-  assert.ok((await a.call('project.info')).result, 'Server läuft weiter');
+  // großer Abschnitt knapp unter der Grenze je Nachricht (4 MB): schnell gelesen bzw. abgewiesen. Über 4 MB weist schon die
+  // Verbindung ab (Schritt „Fehler: unbekannte Methode …“; unter Windows blockiert Qt danach bekanntlich eine Weile, daher nicht hier)
+  const near = withSection(JSON.stringify({ songs: [{ id: 'a', title: 'x'.repeat(3600 * 1024) }] }));
+  const p3 = (await timed('Vorschau 3,6-MB-Abschnitt', a.call('project.merge.preview', { xml: near }))).result;
+  assert.ok(p3.extra.songs.length === 1 && p3.extra.songs[0].name.length === 200, 'Titel gekürzt');
   // unbekannte Auswahl → Hinweis, nichts angelegt; Lied mit Verweisen auf fremde IDs → Verweise null
-  const r = (await a.call('project.merge', { xml: big, extra: { songs: ['z1', '../../etc', 'mit leer'] }, functions: [424242], names: { songs: 'quatsch', functions: [1, 2] } })).result;
+  const r = (await timed('Übernehmen aus 1000 Liedern', a.call('project.merge', { xml: big, extra: { songs: ['z1', '../../etc', 'mit leer'] }, functions: [424242], names: { songs: 'quatsch', functions: [1, 2] } }))).result;
   assert.ok(r.notes.some((n) => /gibt es in der Datei nicht/.test(n)), JSON.stringify(r.notes));
   const z1 = (await a.call('project.extra.get', { key: 'songs' })).result.value.find((s) => s.title === 'L1');
   assert.ok(z1 && z1.chaser !== 0 && z1.chaser === r.functions.find((x) => x.from === 0)?.to, 'Lied-Ablauf 0 (= „Rot“) übernommen und umgeschrieben: ' + JSON.stringify(z1));
   assert.strictEqual((await a.call('project.merge', { xml: big, extra: { songs: ['gibtsnicht'] } })).error.code, 'invalid', 'nichts Gültiges gewählt');
   // ungültiges Universe, tiefe Kette (Stapel), Skript mit fremden IDs, Zuordnung auf Lampe mit anderer Kanalzahl
-  assert.strictEqual((await a.call('project.merge.preview', { xml: qxw.replace('<Universe>0</Universe>', '<Universe>5000000</Universe>') })).error.code, 'invalid', 'Universe');
+  assert.strictEqual((await timed('Universe abgewiesen', a.call('project.merge.preview', { xml: qxw.replace('<Universe>0</Universe>', '<Universe>5000000</Universe>') }), 1000)).error.code, 'invalid', 'Universe');
   const chain = Array.from({ length: 300 }, (_, i) => `<Function ID="${100 + i}" Type="Chaser" Name="K${i}"><Speed FadeIn="0" FadeOut="0" Duration="0"/><Direction>Forward</Direction><RunOrder>Loop</RunOrder>`
     + (i ? `<Step Number="0" FadeIn="0" Hold="0" FadeOut="0">${99 + i}</Step>` : '') + '</Function>').join('\n')
     + `<Function ID="50" Type="Script" Name="Skript-X"><Speed FadeIn="0" FadeOut="0" Duration="0"/><Command>startfunction%3A1</Command><Command>startfunction%3A77</Command><Command>setfixture%3A0%201%20255</Command><Command>setfixture%3A9%201%20255</Command></Function>`;
   const deep = qxw.replace('</Engine>', chain + '\n </Engine>');
-  const d = (await a.call('project.merge', { xml: deep, functions: [399, 50], fixtureMap: { 0: 0 } })).result;
+  const d = (await timed('Übernehmen Kette mit 300 Abläufen', a.call('project.merge', { xml: deep, functions: [399, 50], fixtureMap: { 0: 0 } }))).result;
   // ohne tiefe Rekursion (höchstens 200 Ebenen je Aufruf, von unten aufgebaut): ganze Kette da, Verweise stimmen
   const kTo = Object.fromEntries(d.functions.map((x) => [x.from, x.to]));
   assert.ok(kTo[100] !== undefined && kTo[399] !== undefined, 'ganze Kette übernommen');
   assert.deepStrictEqual((await a.call('cue.get', { id: kTo[399] })).result.steps.map((x) => x.function), [kTo[398]]);
-  assert.ok((await a.call('project.merge.preview', { xml: deep, reuseFunctions: true })).result.functions.length === 303, 'Vorschau mit reuseFunctions');
+  assert.ok((await timed('Vorschau Kette mit reuseFunctions', a.call('project.merge.preview', { xml: deep, reuseFunctions: true }))).result.functions.length === 303, 'Vorschau mit reuseFunctions');
   assert.ok((await a.call('project.info')).result.loaded, 'Server läuft weiter');
   const sk = (await a.call('script.get', { id: d.functions.find((x) => x.from === 50).to })).result.text;
   assert.ok(sk.includes('4294967295') && !/[(:]\s*(77|9)\b/.test(sk), 'fremde IDs ungültig: ' + sk);
