@@ -74,6 +74,19 @@ let fixtures = [], uni = 0;
 const OVR = 'shtest-' + Date.now();   /* eigener Schlüssel je Lauf */
 const on = (fx, values) => api('engine.override.set', { key: OVR, values: values.map(([ch, v]) => ({ fixture: fx, channel: ch, value: v })) });
 const off = () => api('engine.override.clear', { key: OVR });
+// Zähler der Attrappe je Schritt relativ zum Stand am Anfang des Schritts: scheitert ein Schritt, reißt er die folgenden nicht mit
+const counts = () => ({ starts: mock.st.starts, stops: mock.st.stops });
+const status = async () => hue(await api('smarthome.status'));
+/** Vorbedingung „frei“: kein Stream, nichts übernommen (z. B. nach dem Freigeben/der Nachlaufzeit des Schritts davor) */
+// noHold: auch keine Sperre vom „Freigeben“ mehr (die hebt das Plugin erst nach 1 s „alles aus“ auf – nur solange ein Universe offen ist)
+const idle = async (what, noHold = false) => {
+  await waitFor(async () => { const h = await status(); return !h.inUse && h.state === 'idle' && !h.blinking && !mock.st.active && !(noHold && h.hold); }, GRACE + 8000, what + ': frei');
+};
+/** Vorbedingung „Licht an, Stream läuft“: Werte setzen (gleiche Werte = keine Änderung) und warten, bis das Plugin sie sieht */
+const streaming = async (fx, values, what) => {
+  await on(fx, values);
+  await waitFor(async () => { const h = await status(); return h.active && h.inUse && h.state === 'streaming' && mock.st.active; }, 10000, what + ': Stream läuft');
+};
 
 try {
   await step('Smart Home: Plugin da, DTLS mit PSK möglich (Qt mit OpenSSL), Ausgang in der Auswahl, Gast darf Zustand sehen', async () => {
@@ -160,11 +173,18 @@ try {
       const leaked = fake.requests.filter((r) => r.headers['hue-application-key'] || SECRETS.some((x) => JSON.stringify(r).includes(x)));
       assert.deepStrictEqual(leaked, [], 'Schlüssel an das fremde Gerät gesendet');
       assert.deepStrictEqual(fake.requests.map((r) => r.url), ['/api'], 'nur die Kopplungs-Anfrage');
-      const txt = readFileSync(process.env.LDC_SMARTHOME_FILE || '/dev/null', 'utf8');
-      if (process.env.LDC_SMARTHOME_FILE) assert.ok(txt.includes('127.0.0.1:9443') && !txt.includes('9446'), 'Datei: Adresse der echten Bridge');
-      mock.st.starts = 0; mock.st.stops = 0; mock.st.frames = 0; mock.st.events.length = 0;   // folgende Schritte zählen ab hier
-      await sleep(GRACE + 500);
-    } finally { await fake.stop(); }
+      if (process.env.LDC_SMARTHOME_FILE) {
+        // Felder vergleichen statt im Text suchen: Schlüssel und Zertifikat-Prüfsumme sind zufälliges Hex und enthielten „9446“
+        // gelegentlich zufällig (so einmal auf trixie gescheitert, Lauf 51996436283)
+        const saved = JSON.parse(readFileSync(process.env.LDC_SMARTHOME_FILE, 'utf8')).hue || {};
+        assert.deepStrictEqual([saved.address, saved.bridgeId], ['127.0.0.1:9443', 'ecb5fafffe1a2b3c'], 'Datei: Adresse der echten Bridge');
+        const foreign = Object.entries(saved).filter(([, v]) => /:9446\b/.test(String(v)) || /^fremd$/i.test(String(v)));
+        assert.deepStrictEqual(foreign, [], 'Datei: nichts vom fremden Gerät');
+      }
+    } finally {
+      await fake.stop();
+      mock.st.frames = 0; mock.st.events.length = 0;
+    }
   });
 
   await step('Smart Home: Gäste sehen nur die Kurzfassung (keine Adresse, ID, Suchergebnisse, Fehlertexte)', async () => {
@@ -177,6 +197,8 @@ try {
   });
 
   await step('Smart Home: „Als Lampen anlegen“ – Gerätetyp, eigenes Universe mit Ausgang „Smart Home“, 3 Lampen; zweimal = keine doppelten', async () => {
+    await idle('vor dem Anlegen');
+    const c0 = counts();
     const r = await api('smarthome.lamps.create', { mode: 'Farbe + Weiß' });
     assert.strictEqual(r.created, 3);
     uni = r.universe;
@@ -193,7 +215,7 @@ try {
     const st = await waitFor(async () => { const s = await api('smarthome.status'); return hue(s).patched === 3 && hue(s).open ? s : null; }, 4000, 'Zuordnung im Plugin');
     assert.strictEqual(hue(st).inUse, false, 'alles aus → Lampen bleiben frei');
     await sleep(500);
-    assert.strictEqual(mock.st.starts, 0, 'kein Stream, solange alles aus ist');
+    assert.strictEqual(mock.st.starts, c0.starts, 'kein Stream, solange alles aus ist');
   });
 
   await step('Smart Home: Zuordnung aus dem Projekt wird geprüft (doppelte/falsche Einträge, höchstens 256)', async () => {
@@ -213,9 +235,11 @@ try {
   });
 
   await step('Smart Home: Licht an → Stream startet (start + DTLS), Farbe kommt als xy + Helligkeit an', async () => {
+    await idle('vor „Licht an“', true);
+    const c0 = counts();
     await on(fixtures[0], [[0, 255], [1, 255]]);   // Stehlampe: voll rot
     try {
-      await waitFor(() => mock.st.starts === 1 && mock.st.frames > 3 && mock.st.last?.channels[0]?.bri > 0.99, 8000, 'Stream mit Rot');
+      await waitFor(() => mock.st.starts === c0.starts + 1 && mock.st.frames > 3 && mock.st.last?.channels[0]?.bri > 0.99, 8000, 'Stream mit Rot');
     } catch (e) {
       const s = await api('smarthome.status'), h = hue(s);
       console.log('    Zustand:', JSON.stringify({ state: h.state, error: h.error, open: h.open, universes: h.universes, patched: h.patched, active: h.active,
@@ -241,6 +265,7 @@ try {
   });
 
   await step('Smart Home: gleichmäßiger Stream – unverändert weiter etwa 5 Nachrichten/s (Lebenszeichen), Änderungen sofort', async () => {
+    await streaming(fixtures[0], [[0, 128], [1, 0], [4, 255]], 'gleichmäßiger Stream');
     const f0 = mock.st.frames;
     await sleep(1000);
     const n = mock.st.frames - f0;
@@ -248,55 +273,65 @@ try {
   });
 
   await step(`Smart Home: alles aus → nach der Nachlaufzeit (${GRACE} ms) Stream beendet, Lampen frei`, async () => {
+    await streaming(fixtures[0], [[0, 128], [1, 0], [4, 255]], 'alles aus');
+    const c0 = counts();
     await off();
     await sleep(Math.max(200, GRACE / 3));
     let st = await api('smarthome.status');
-    assert.strictEqual(mock.st.stops, 0, 'noch in der Nachlaufzeit');
+    assert.strictEqual(mock.st.stops, c0.stops, 'noch in der Nachlaufzeit');
     assert.ok(hue(st).inUse && hue(st).releaseInMs > 0, 'zählt herunter: ' + hue(st).releaseInMs);
-    await waitFor(() => mock.st.stops === 1, GRACE + 3000, 'stop nach Nachlaufzeit');
+    await waitFor(() => mock.st.stops === c0.stops + 1, GRACE + 3000, 'stop nach Nachlaufzeit');
     st = await waitFor(async () => { const s = await api('smarthome.status'); return hue(s).inUse ? null : s; }, 2000, 'frei');
     assert.strictEqual(hue(st).state, 'idle');
     assert.strictEqual(mock.st.active, false);
   });
 
   await step('Smart Home: kurz an/aus innerhalb der Nachlaufzeit startet den Stream nicht neu', async () => {
+    await idle('vor „kurz an/aus“', true);
+    const c0 = counts();
     await on(fixtures[1], [[0, 255]]);
-    await waitFor(() => mock.st.starts === 2, 8000, 'zweiter Start');
+    await waitFor(() => mock.st.starts === c0.starts + 1, 8000, 'zweiter Start');
     await off(); await sleep(GRACE / 3);
     await on(fixtures[1], [[0, 200]]); await sleep(GRACE / 3);
-    assert.strictEqual(mock.st.starts, 2);
-    assert.strictEqual(mock.st.stops, 1);
+    assert.strictEqual(mock.st.starts, c0.starts + 1);
+    assert.strictEqual(mock.st.stops, c0.stops);
   });
 
   await step('Smart Home: Knopf „Freigeben“ → sofort stop; bleibt frei, solange noch Licht an ist; nach „alles aus“ wieder übernehmbar', async () => {
+    // Vorbedingung: Licht an und vom Plugin gesehen – „Freigeben“ merkt sich die Sperre nur, wenn gerade Licht an ist (hold = active).
+    // Bisher nur „kurz an/aus“ davor ohne Warten: auf langsamen Rechnern (arm64) war der Wert im Plugin noch nicht angekommen.
+    await streaming(fixtures[1], [[0, 200]], 'Freigeben');
+    const c0 = counts();
     const o = client({ Cookie: admin.cookie }); await o.open;
     const r = (await o.call('smarthome.release')).result;
     assert.ok(hue(r).hold, 'von Hand freigegeben');
-    await waitFor(() => mock.st.stops === 2, 3000, 'stop nach Freigeben');
+    await waitFor(() => mock.st.stops === c0.stops + 1, 3000, 'stop nach Freigeben');
     await sleep(1200);
-    assert.strictEqual(mock.st.starts, 2, 'kein Neustart, obwohl noch Licht an ist');
+    assert.strictEqual(mock.st.starts, c0.starts, 'kein Neustart, obwohl noch Licht an ist');
     let st = await api('smarthome.status');
     assert.deepStrictEqual([hue(st).inUse, hue(st).hold, hue(st).state], [false, true, 'idle']);
     await off();
     st = await waitFor(async () => { const s = await api('smarthome.status'); return hue(s).hold ? null : s; }, 4000, 'Sperre aufgehoben (nach 1 s alles aus)');
     await on(fixtures[2], [[0, 255], [3, 255]]);
-    await waitFor(() => mock.st.starts === 3, 8000, 'wieder übernommen');
+    await waitFor(() => mock.st.starts === c0.starts + 1, 8000, 'wieder übernommen');
     // „wieder übernehmen“ ohne Ausschalten
     await api('smarthome.release');
-    await waitFor(() => mock.st.stops === 3, 3000, 'stop');
+    await waitFor(() => mock.st.stops === c0.stops + 2, 3000, 'stop');
     await api('smarthome.resume');
-    await waitFor(() => mock.st.starts === 4, 8000, 'nach „wieder übernehmen“');
+    await waitFor(() => mock.st.starts === c0.starts + 2, 8000, 'nach „wieder übernehmen“');
     await off();
-    await waitFor(() => mock.st.stops === 4, GRACE + 3000, 'stop nach Nachlaufzeit');
+    await waitFor(() => mock.st.stops === c0.stops + 3, GRACE + 3000, 'stop nach Nachlaufzeit');
     o.ws.close();
   });
 
   await step('Smart Home: Test „alle kurz blinken“ übernimmt die Lampen kurz und gibt sie danach wieder frei', async () => {
-    const f0 = mock.st.frames;
+    await off();
+    await idle('vor dem Blinken');
+    const c0 = counts(), f0 = mock.st.frames;
     await api('smarthome.blink');
-    await waitFor(() => mock.st.starts === 5, 8000, 'Start zum Blinken');
+    await waitFor(() => mock.st.starts === c0.starts + 1, 8000, 'Start zum Blinken');
     await waitFor(() => mock.st.frames > f0 + 5, 3000, 'Blink-Nachrichten');
-    await waitFor(() => mock.st.stops === 5, 1800 + GRACE + 4000, 'danach frei');
+    await waitFor(() => mock.st.stops === c0.stops + 1, 1800 + GRACE + 4000, 'danach frei');
   });
 
   await step('Smart Home: Schlüssel nicht im Projekt-Export, nicht in der Sicherung, nicht in API-Antworten', async () => {

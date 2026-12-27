@@ -484,6 +484,8 @@ button.itip:hover, button.itip[aria-expanded="true"] { background: color-mix(in 
 .emptybtns button { min-height: 40px; }
 .emptybtns .linkbtn { color: var(--ac, var(--accent)) !important; }
 .sclist > li.emptyli { grid-column: 1 / -1; }
+/* Ablauf-Liste: Zeilen sind ein 3-Spalten-Raster (Nr. | Text | Zeit) – der Leer-Hinweis nimmt die ganze Breite statt der Nummernspalte */
+.cuelist li.emptyli { display: block; padding: 0; background: none; border: 0; box-shadow: none; cursor: default; min-height: 0; }
 .sclist .emptycard { padding: 12px 14px; }
 .sclist .emptycard .emptyicon { font-size: 24px; }
 @media (max-width: 640px) { .emptycard { padding: 12px; gap: 10px; } .emptyicon { font-size: 24px; } }

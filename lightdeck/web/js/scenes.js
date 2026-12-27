@@ -578,6 +578,11 @@ export function mountScenes(ctx) {
       // eine Antwort, die älter ist als der inzwischen angezeigte Stand (eigene Änderung dazwischen), nicht übernehmen
       if (!(current && current.id === sc.id && Number.isInteger(current.rev) && sc.rev < current.rev)) current = sc;
       const d = drafts.get(current.id); if (d?.size) patchLocal(current, [...d.values()]);
+      // eigene Werte, die der Server noch nicht bestätigt hat (vorgemerkt oder unterwegs), nicht durch einen älteren Stand überzeichnen:
+      // kam z. B. das Ereignis zur vorigen Änderung erst an, als schon die nächste lief, zeigte der Editor sonst dauerhaft den alten
+      // Verlauf (das Ereignis zur neuen Änderung trägt dieselbe Revision wie die Antwort und wird übergangen)
+      const mine = [...(unconfirmed.flyingId === current.id ? unconfirmed.flying : []), ...(unconfirmed.pendingId === current.id ? pending.values() : [])];
+      if (mine.length) patchLocal(current, mine);
     } catch (e) { banner(e.message, 'bad'); current = null; }
     for (const b of document.querySelectorAll('#scList button')) b.classList.toggle('on', Number(b.dataset.id) === id);
     renderEdit();
@@ -719,7 +724,10 @@ export function mountScenes(ctx) {
 
   // Werte senden: je Regler höchstens ~10 Befehle pro Sekunde, der letzte Wert kommt immer an
   const pending = new Map(); let sendTimer = null;
+  // Szene der vorgemerkten Werte und die gerade gesendeten (für open(): noch unbestätigt)
+  const unconfirmed = { pendingId: null, flyingId: null, flying: [] };
   function queueValue(fixture, channel, value) {
+    unconfirmed.pendingId = current?.id ?? null;
     pending.set(fixture + ':' + channel, { fixture, channel, value });
     glowLamps([fixture]); editedId = current?.id ?? null;   // Raumbild: gerade geänderte Lampe leuchtet kurz auf
     if (showBefore) { showBefore = false; updateBlindBar(); }   // wer ändert, will die Änderung sehen
@@ -736,6 +744,7 @@ export function mountScenes(ctx) {
     if (!current || !pending.size) return;
     const sceneId = current.id;
     const values = [...pending.values()]; pending.clear();
+    unconfirmed.flying = values; unconfirmed.flyingId = sceneId;
     inFlight = setVals(values, true);
     try {
       await inFlight;
@@ -752,7 +761,7 @@ export function mountScenes(ctx) {
         }
       }
       else banner(e.message, 'bad');
-    } finally { inFlight = null; }
+    } finally { inFlight = null; unconfirmed.flying = []; }
     if (pending.size && !sendTimer && current?.id === sceneId && api.connected) sendTimer = setTimeout(flush, 100);
   }
   // nach dem Wiederverbinden Vorgemerktes senden
