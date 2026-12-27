@@ -12,6 +12,11 @@ target_include_directories(smarthome_test PRIVATE
     ../src
     ../../interfaces
 )
+# Plugin-Klasse (SmartHomePlugin, Test „enabledPersists“) liegt direkt im Test: unter Windows nicht als DLL-Import übersetzen
+if(WIN32)
+    target_compile_definitions(smarthome_test PRIVATE QLC_EXPORT)
+endif()
+
 target_link_libraries(smarthome_test PRIVATE
     Qt${QT_MAJOR_VERSION}::Core
     Qt${QT_MAJOR_VERSION}::Network
