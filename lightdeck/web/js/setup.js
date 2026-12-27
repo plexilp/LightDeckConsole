@@ -227,6 +227,8 @@ export function mountSetup(ctx) {
     const sfProbs = ctx.frames?.problems?.();
     const noOut = new Map();   /* betrifft das ganze Universe (steht schon oben unter ⚠) – nur aufgeklappt, nicht rot umrandet */
     for (const f of fixtures) for (const p of sfProbs?.get(showIds.get(f.id)) || []) if (p.kind === 'out') noOut.set(f.id, [...(noOut.get(f.id) || []), p.text]);
+    // Tastaturfokus auf ▸ einer Zeile über das Neuzeichnen retten (sonst ginge z. B. Pfeil links nach einem Ereignis des Servers ins Leere)
+    const fa = document.activeElement, keepExp = fa?.classList?.contains('fxexpbtn') && $('#fxRows').contains(fa) ? fa.closest('tr[data-id]')?.dataset.id : null;
     $('#fxRows').innerHTML = fixtures.slice().sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => {
       const bad = probs.get(f.id) || [], open = isOpen(f.id), groups = fxGroups.get(f.id) || [];
       const placed = fxPlaced ? Number.isFinite(fxPlaced[String(f.id)]?.x) : null;
@@ -259,6 +261,7 @@ export function mountSetup(ctx) {
         text: t('Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.') + ' ' + t('Jede Lampe bekommt eine DMX-Adresse – so weiß das Pult, welche Lampe welche Kanäle hat. Schneller geht es per Sprache: „Drei LED-Pars ab Adresse 1“.'),
         actions: [{ attrs: 'data-proxy="#fxAdd"', label: '＋ ' + t('Erstes Gerät hinzufügen'), primary: true }, { attrs: 'data-proxy="#fxVoice"', label: '🎙 ' + t('Per Sprache / Text') }], topic: 'Geräte' })}</td></tr>`;
     renderMarks();
+    if (keepExp) $('#fxRows').querySelector(`tr[data-id="${keepExp}"] .fxexpbtn`)?.focus();
     pgrid.set(fixtures, universes, pool);
     $('#fxInfo').textContent = tn(fixtures.length, '1 Gerät', '{n} Geräte') + (conflicts.size ? ' · ' + t('{n} mit Adresskonflikt', { n: conflicts.size }) : '');
   }

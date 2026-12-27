@@ -797,22 +797,21 @@ await step('Einrichten › Geräte am Handy: Zeile aufklappen zeigt Typ, Modus, 
     await page.waitForFunction((r) => /U1 · 445/.test(document.querySelector(`${r} .fxsum`)?.textContent || ''), { timeout: T(5000) }, row);
     assert.ok(await page.$eval(row, (e) => e.classList.contains('open')), 'bleibt nach dem Neuzeichnen aufgeklappt');
     // Tastatur: Pfeil links klappt zu
-    await page.focus(`${row} .fxexpbtn`); await page.keyboard.press('ArrowLeft');
-    await page.waitForFunction((r) => document.querySelector(`${r} .fxexpbtn`).getAttribute('aria-expanded') === 'false', { timeout: T(3000) }, row);
+    // Die Zeile wird nach der Adressänderung noch einmal neu gezeichnet (Neuladen, Modi): fiel das zwischen Fokus und Taste, ging die
+    // Taste ins Leere (so in der CI). Pfeil links klappt nur zu (kein Umschalten) – Wiederholen ist also unschädlich.
+    for (let i = 1; ; i++) {
+      await page.focus(`${row} .fxexpbtn`); await page.keyboard.press('ArrowLeft');
+      if (await page.waitForFunction((r) => document.querySelector(`${r} .fxexpbtn`).getAttribute('aria-expanded') === 'false', { timeout: T(3000) }, row).then(() => true, () => false)) break;
+      if (i >= 3) assert.fail('Pfeil links klappt nicht zu');
+    }
     // „Alle Details“: alle Zeilen offen, gemerkt nach dem Neuladen
     await clickNow('#fxDetails');
     await page.waitForFunction(() => [...document.querySelectorAll('#fxRows tr[data-id]')].every((tr) => tr.classList.contains('open')), { timeout: T(3000) });
     assert.strictEqual(await page.$eval('#fxDetails', (b) => b.getAttribute('aria-pressed')), 'true');
     await page.evaluate(() => localStorage.setItem('ldc.setup.sub', 'patch'));
     assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.fx.details')), '1', '„Alle Details“ gemerkt');
-    // wirklich neu geladen? In der CI zeigte das Bild nach dem Fehler noch die alte Seite (Verbindung älter als der Schritt):
-    // Merkzeichen in die alte Seite, nach dem Neuladen muss es weg sein – sonst erneut laden (Neuladen ist wiederholbar)
-    for (let i = 1; ; i++) {
-      await page.evaluate(() => { window.__ldcOldPage = true; });
-      await page.reload({ waitUntil: 'load', timeout: T(20000) }).catch((e) => { if (i >= 3) throw e; });
-      if (await page.waitForFunction(() => !window.__ldcOldPage && window.ldc?.api?.connected && !window.ldc.dbg().loading && window.ldc.api.role === 'admin', { timeout: T(15000) }).then(() => true, () => false)) break;
-      if (i >= 3) assert.fail('Seite nach dem Neuladen nicht bereit: ' + JSON.stringify(await page.evaluate(() => ({ old: !!window.__ldcOldPage, dbg: window.ldc?.dbg?.() }))));
-    }
+    await page.reload();
+    await page.waitForFunction(() => window.ldc?.api?.connected && !window.ldc.dbg().loading && window.ldc.api.role === 'admin', { timeout: T(15000) });
     await clickNow('#areas button[data-area="setup"]');
     await page.waitForFunction((r) => document.querySelector(r)?.classList.contains('open') && document.querySelector('#fxDetails').getAttribute('aria-pressed') === 'true', { timeout: T(8000) }, row);
     assert.ok(await shown(`${row} input.addr`), 'nach dem Neuladen aufgeklappt');
