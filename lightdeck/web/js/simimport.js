@@ -1,5 +1,5 @@
 // LightDeck Console – Show aus dem DMX Simulator importieren (Datei „dmx-show.json“ aus dem Simulator).
-// Neue Datei für LightDeck Console (Apache-2.0).
+// Neue Datei für LightDeck Console (Apache-2.0). Weitere Funktionsarten (RGB-Muster, Sequenz, Kollektion, Show) über js/simextras.js.
 //
 // Ablauf: eigene Gerätedefinitionen in die Bibliothek legen (library.definition.store), aus der Show mit dem
 // Export des Simulators ein QLC+-Projekt bauen (sim/qlcexport.js), Raum/Positionen/Layouts als Abschnitt <LightDeck>
@@ -11,6 +11,7 @@ import { normalizeGroups, ensureGroupIds } from '../sim/groups.js';
 import { normalizeVenue } from '../sim/venue.js';
 import { normalizeLayouts } from '../sim/layouts.js';
 import { simulatorExtra, fixtureKey, functionKey, groupKey } from './show.js';
+import { normalizeExtFunctions, ensureExtIds, extFunctionsXml, extProjectExtra, normalizeAudioTriggers, keepWidgets } from './simextras.js';
 // i18n.js braucht den Browser (document); unter Node (tests/web_import.test.mjs) bleiben die Texte deutsch
 const fillDe = (s, v) => (v ? s.replace(/\{(\w+)\}/g, (m, k) => (k in v ? String(v[k]) : m)) : s);
 const { t, tn } = typeof document !== 'undefined' ? await import('./i18n.js')
@@ -30,13 +31,17 @@ export function readSimulatorFile(json) {
   ensureQlcIds(show.fixtures);
   ensureFunctionIds(show.functions, extraFunctionIds(show));
   ensureGroupIds(show.groups);
-  const layouts = normalizeLayouts(json.layouts || src.layouts || []);
+  // RGB-Muster, Sequenzen, Kollektionen, Shows (js/simextras.js): IDs hinter allen anderen Funktionen
+  show.extFunctions = normalizeExtFunctions(src.functions || [], show);
+  ensureExtIds(show.extFunctions, [...extraFunctionIds(show), ...show.functions.map((f) => f.qlcFid)]);
+  show.audioTriggers = normalizeAudioTriggers(src.audioTriggers, new Set([...show.functions, ...show.extFunctions].map((f) => f.id)));
+  const layouts = keepWidgets(json.layouts || src.layouts || [], normalizeLayouts);
   return { show, layouts };
 }
 
 /** Layouts auf die stabilen Schlüssel von LightDeck Console umstellen (Funktionen, Lampen, Gruppen) */
 export function remapLayouts(layouts, show) {
-  const fn = new Map(show.functions.map((f) => [f.id, functionKey(f.qlcFid)]));
+  const fn = new Map([...show.functions, ...(show.extFunctions || [])].map((f) => [f.id, functionKey(f.qlcFid)]));
   const fx = new Map(show.fixtures.map((f) => [f.id, fixtureKey(f.qlcId)]));
   const gr = new Map(show.groups.map((g) => [g.id, groupKey(g.qlcGid)]));
   return layouts.map((l) => ({
@@ -75,8 +80,10 @@ export async function resolveLibrary(api, show) {
 /** Projekt-XML mit <LightDeck>-Abschnitt und die eigenen Gerätedefinitionen bauen (ohne Server, testbar) */
 export function buildImport(json, prepared = null) {
   const { show, layouts } = prepared || readSimulatorFile(json);
-  const { xml, customDefs } = buildQxw(show, { author: 'LightDeck Console' });
-  const extra = { simulator: simulatorExtra(show), layouts: remapLayouts(layouts, show) };
+  const ext = show.extFunctions || [];
+  const qlcShow = ext.length ? { ...show, qlcExtra: { ...show.qlcExtra, functions: [...(show.qlcExtra?.functions || []), ...extFunctionsXml(ext, show)] } } : show;
+  const { xml, customDefs } = buildQxw(qlcShow, { author: 'LightDeck Console' });
+  const extra = { simulator: simulatorExtra(show), layouts: remapLayouts(layouts, show), ...extProjectExtra(show, ext, show.audioTriggers) };
   const section = ` <LightDeck Version="1">${xmlEscape(JSON.stringify(extra))}</LightDeck>\n`;
   const full = xml.replace(/<\/Workspace>\s*$/, section + '</Workspace>\n');
   return { show, layouts: extra.layouts, xml: full, customDefs };
@@ -112,7 +119,7 @@ export async function importSimulatorShow(api, json) {
       { names: missing.slice(0, 5).map((f) => f.name).join(', ') + (missing.length > 5 ? ' …' : '') }));
   }
   const fnHave = new Set(fn.map((f) => f.id));
-  const fnMissing = show.functions.filter((f) => !fnHave.has(f.qlcFid));
+  const fnMissing = [...show.functions, ...(show.extFunctions || [])].filter((f) => !fnHave.has(f.qlcFid));
   if (fnMissing.length) warnings.push(tn(fnMissing.length, '1 Funktion fehlt', '{n} Funktionen fehlen'));
   return { fixtures: fx.length, functions: fn.length, layouts: layouts.length, warnings };
 }

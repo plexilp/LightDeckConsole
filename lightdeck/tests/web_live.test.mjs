@@ -7901,6 +7901,52 @@ await step('Beispielprojekte: Fenster nach Bühnen/Säle/Kirchen/Außen gruppier
   }
 });
 
+await step('Beispielprojekt mit Effekten: Seite „Effekte“, RGB-Muster und Show starten, Licht nach Musik vorbereitet (aus)', async () => {
+  // Beispiel „Kleine Kapelle“ (Kirche: dezente Muster) über das Fenster laden
+  const c = await exampleCounts('kapelle');
+  await openDemoDialog();
+  dialogAnswer = {};
+  await clickNow('#dlgDemo button[data-demo="kapelle"]');
+  await waitProject(c, 'kapelle');
+  const types = await page.evaluate(() => window.ldc.api.call('function.list').then((l) => l.map((f) => f.type)));
+  for (const ty of ['RGBMatrix', 'Sequence', 'Collection', 'Show']) assert.ok(types.includes(ty), 'Funktionsart ' + ty);
+  const audio = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'audioTriggers' }).then((r) => r.value));
+  assert.ok(audio && audio.enabled === false && audio.bars.length >= 2, 'Licht nach Musik vorbereitet, aber aus: ' + JSON.stringify(audio));
+  // Layout des Beispiels wählen, Seite „Effekte“
+  const ly = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value[0]));
+  const pg = ly.pages.find((p) => p.name === 'Effekte');
+  assert.ok(pg && ly.pages.length >= 3, 'Seite Effekte neben den bisherigen Seiten');
+  await page.select('#layoutSel', ly.id);
+  await page.waitForSelector(`#pageBar button[data-page="${pg.id}"]`, { timeout: T(5000) });
+  await clickNow(`#pageBar button[data-page="${pg.id}"]`);
+  await page.waitForSelector('#pads .widget.waudio', { timeout: T(5000) });
+  // erstes RGB-Muster per Kachel starten: läuft in QLC+, die Gruppe bekommt Licht
+  const fns = await page.evaluate(() => window.ldc.api.call('function.list'));
+  const byKey = new Map(fns.map((f) => ['fn' + f.id, f]));
+  const tile = pg.items.find((it) => it.type === 'fn' && byKey.get(it.fn)?.type === 'RGBMatrix');
+  const mx = byKey.get(tile.fn);
+  await page.waitForSelector(`.pad[data-item="${tile.id}"]`, { timeout: T(5000) });
+  await clickNow(`.pad[data-item="${tile.id}"]`);
+  await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === id)?.running), { timeout: T(8000), polling: 300 }, mx.id);
+  const m = await page.evaluate((id) => window.ldc.api.call('matrix.get', { id }), mx.id);
+  assert.ok(m.group !== null && m.group !== undefined && ['Funkeln', 'Farbwelle', 'Regenbogen'].includes(m.algorithm), 'Muster mit Gruppe und Skript: ' + m.algorithm);
+  await page.waitForFunction(() => window.ldc.api.call('universe.values', { universe: 1 }).then((u) => u.values.some((v) => v > 0)), { timeout: T(8000), polling: 300 });
+  await clickNow(`.pad[data-item="${tile.id}"]`);
+  await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => !l.find((f) => f.id === id)?.running), { timeout: T(8000), polling: 300 }, mx.id);
+  // Show im Element abspielen: läuft, Zeit läuft weiter, drei Marker, Spuren mit Ein-/Ausblenden
+  const shw = pg.items.find((it) => it.type === 'show');
+  const sid = byKey.get(shw.fn).id;
+  const def = await page.evaluate((id) => window.ldc.api.call('show.get', { id }), sid);
+  assert.ok(def.tracks.length >= 2 && def.tracks.some((tr) => tr.items.some((i) => i.fadeIn > 0)), 'Show mit Spuren und Einblenden');
+  await page.waitForSelector(`.widget.wshow[data-item="${shw.id}"] [data-sh="play"]`, { timeout: T(5000) });
+  await clickNow(`.widget.wshow[data-item="${shw.id}"] [data-sh="play"]`);
+  await page.waitForFunction((id) => window.ldc.api.call('show.get', { id }).then((s) => s.running && s.elapsed > 1000), { timeout: T(10000), polling: 300 }, sid);
+  assert.strictEqual(await page.$$eval(`.widget.wshow[data-item="${shw.id}"] [data-shmk]`, (l) => l.length), 3, 'drei Marker zum Springen');
+  await page.evaluate(() => window.ldc.api.call('function.stopAll'));
+  await page.waitForFunction((id) => window.ldc.api.call('show.get', { id }).then((s) => !s.running), { timeout: T(8000), polling: 300 }, sid);
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Neues Projekt mit Umgebung: Fenster mit Vorschau und Reglern, leeres Projekt mit dem gewählten Raum', async () => {
   await page.click('#tMenu');
   await clickNow('#menu button[data-m="projects"]');

@@ -11,6 +11,7 @@ import { createLayout, fnItem, labelItem, faderItem, newPage } from './layouts.j
 import { createObject } from './venue.js';
 import { buildRoom } from './rooms.js';
 import { ourChurchShow, demoChurch, demoStage } from './demos.js';
+import { addEffects, gridByPos, arrange } from './exeffects.js';
 import { t } from '../js/i18n.js';
 
 // ---------------------------------------------------------------- Werkzeuge
@@ -433,24 +434,125 @@ export function exGarten() {
   return finish(v, fx, { moods, chasers, parts, groups }, t('Gartenfest'));
 }
 
+// ================================================================= Effekte je Beispiel (sim/exeffects.js)
+// RGB-Muster auf den vorhandenen Gruppen (Raster bzw. Reihenfolge nach Position), eine Sequenz, zwei Kollektionen, eine kurze Show,
+// „Licht nach Musik“ (aus) und die Bedienen-Seite „Effekte“. Gruppen und Funktionen über ihre (übersetzten) Namen.
+const G = (s, n) => s.groups.find((g) => g.name === t(n));
+const L = (s, ...n) => n.flatMap((x) => G(s, x).fixtures.map((id) => s.fixtures.find((f) => f.id === id)));
+const F = (s, n) => s.functions.find((f) => f.name === t(n));
+const CH = (s, n) => s.functions.find((f) => f.type === 'chaser' && (!n || f.name === t(n)));
+
+const FX = {
+  kleinkunst: (s) => ({ style: 'stage', showName: t('Kabarettabend'),
+    patterns: [{ kind: 'wave', group: G(s, 'Oberlicht'), colors: ['#ff6020', '#c02060'], dir: 'Mitte → außen' },
+      { kind: 'sparkle', group: G(s, 'Vorhang'), colors: ['#ffb060'] }, { kind: 'comet', group: G(s, 'Vorhang'), colors: ['#ff3010'] }],
+    seq: { lamps: L(s, 'Oberlicht'), kind: 'build', colors: ['#ffb060'], order: 'room', hold: 600, fade: 300, group: t('Oberlicht') },
+    bump: [L(s, 'Oberlicht'), '#ff9040'], chase: CH(s), intro: F(s, 'Einlass'), song: [F(s, 'Musik warm'), F(s, 'Musik blau')], finale: F(s, 'Applaus'),
+    collections: [[F(s, 'Einlass'), 1], [F(s, 'Musik warm'), 0]] }),
+  theater: (s) => { gridByPos(G(s, 'Oberlicht'), s.fixtures); return { style: 'stage', showName: t('Vorstellung'),
+    patterns: [{ kind: 'wave', group: G(s, 'Oberlicht'), colors: ['#1830a0', '#6020c0'], dir: 'oben → unten', speed: 160 },
+      { kind: 'sparkle', group: G(s, 'Horizont'), colors: ['#c0d8ff'], props: { dichte: '10', nachleuchten: '10' } },
+      { kind: 'fade', group: G(s, 'Horizont'), props: { saettigung: '70' } }, { kind: 'comet', group: G(s, 'Horizont'), colors: ['#ffb060'], props: { schweif: '5' } }],
+    seq: { lamps: L(s, 'Portal'), kind: 'trail', colors: ['#ff6020'], order: 'room', hold: 500, fade: 300, group: t('Portal') },
+    bump: [L(s, 'Oberlicht'), '#fff4e8', 200], chase: CH(s), intro: F(s, 'Einlass'), song: [F(s, 'Tag'), F(s, 'Sonnenuntergang'), F(s, 'Nacht')], finale: F(s, 'Applaus'),
+    collections: [[F(s, 'Nacht'), 1], [F(s, 'Grundlicht'), 2]] }; },
+  band: (s) => { gridByPos(G(s, 'Seitentürme'), s.fixtures, { row: (f) => -f.y }); return { style: 'party', showName: t('Konzert'),
+    patterns: [{ kind: 'rainbow', group: G(s, 'Floor') }, { kind: 'comet', group: G(s, 'PARs'), colors: ['#ff2000'] },
+      { kind: 'sparkle', group: G(s, 'Seitentürme') }, { kind: 'chase', group: G(s, 'Floor'), colors: ['#ff8000'] }],
+    seq: { lamps: L(s, 'PARs'), kind: 'centerout', colors: ['#ff1010', '#2040ff'], order: 'room', hold: 250, group: t('PARs') },
+    bump: [L(s, 'Washes'), '#ffffff'], chase: CH(s, 'Farbwechsel'), intro: F(s, 'Intro'), song: [F(s, 'Strophe'), F(s, 'Refrain'), F(s, 'Rock')], finale: F(s, 'Refrain'),
+    collections: [[F(s, 'Strophe'), 0], [F(s, 'Refrain'), 2]] }; },
+  stage: (s) => ({ style: 'stage', showName: t('Bühne'), layoutName: t('Bühne'),
+    patterns: [{ kind: 'rainbow', group: G(s, 'PARs') }, { kind: 'comet', group: G(s, 'PARs'), colors: ['#ff2000'] }, { kind: 'sparkle', group: G(s, 'PARs'), colors: ['#ffffff'] }],
+    seq: { lamps: L(s, 'PARs'), kind: 'chase', colors: ['#2040ff'], order: 'room', hold: 300, fade: 100, group: t('PARs') },
+    bump: [L(s, 'PARs'), '#ffffff'], chase: CH(s), intro: F(s, 'Warm'), song: [F(s, 'Rot'), F(s, 'Blau')], finale: F(s, 'Warm'),
+    collections: [[F(s, 'Warm'), 2], [F(s, 'Blau'), 1]] }),
+  gemeindesaal: (s) => { gridByPos(G(s, 'Saal'), s.fixtures); return { style: 'stage', showName: t('Gemeindefest'),
+    patterns: [{ kind: 'rainbow', group: G(s, 'Frontlicht') }, { kind: 'sparkle', group: G(s, 'Saal') }, { kind: 'comet', group: G(s, 'Bühne'), colors: ['#20c0ff'] }],
+    seq: { lamps: L(s, 'Saal'), kind: 'chase', colors: ['#ff20a0', '#20ff60'], order: 'room', hold: 400, group: t('Saal') },
+    bump: [L(s, 'Saal'), '#ffffff', 220], chase: CH(s), intro: F(s, 'Saal hell'), song: [F(s, 'Feier'), F(s, 'Kinderdisco')], finale: F(s, 'Kinderdisco'),
+    collections: [[F(s, 'Feier'), 1], [F(s, 'Theater'), 2]] }; },
+  aula: (s) => ({ style: 'party', showName: t('Abschlussball'),
+    patterns: [{ kind: 'rainbow', group: G(s, 'Frontlicht') }, { kind: 'comet', group: G(s, 'Washes'), colors: ['#ff20a0'] },
+      { kind: 'sparkle', group: G(s, 'Rückwand') }, { kind: 'alternate', group: G(s, 'Frontlicht'), colors: ['#ff20a0', '#2040ff'] }],
+    seq: { lamps: L(s, 'Frontlicht'), kind: 'centerout', colors: ['#ffc000'], order: 'room', hold: 300, fade: 100, group: t('Frontlicht') },
+    bump: [L(s, 'Washes'), '#ffffff'], chase: CH(s), intro: F(s, 'Schulfeier'), song: [F(s, 'Konzert'), F(s, 'Abschlussball')], finale: F(s, 'Siegerehrung'),
+    collections: [[F(s, 'Abschlussball'), 2], [F(s, 'Konzert'), 0]] }),
+  festsaal: (s) => { arrange(G(s, 'Uplights'), s.fixtures, 'ring'); return { style: 'party', showName: t('Hochzeitsfeier'),
+    patterns: [{ kind: 'wave', group: G(s, 'Uplights'), colors: ['#a020ff', '#ff2080'], speed: 120 }, { kind: 'comet', group: G(s, 'Uplights'), colors: ['#ffc040'], props: { schweif: '4', ablauf: 'durchlaufen' } },
+      { kind: 'sparkle', group: G(s, 'Uplights') }, { kind: 'rainbow', group: G(s, 'Uplights') }],
+    seq: { lamps: L(s, 'Uplights'), kind: 'trail', colors: ['#ffb040'], order: 'own', hold: 200, group: t('Uplights') },
+    bump: [L(s, 'Tanzfläche'), '#ffffff'], chase: CH(s), intro: F(s, 'Empfang'), song: [F(s, 'Eröffnungstanz'), F(s, 'Party')], finale: F(s, 'Party'),
+    collections: [[F(s, 'Dinner'), 0], [F(s, 'Party'), 2]] }; },
+  freikirche: (s) => ({ style: 'church', showName: t('Gottesdienst'),
+    patterns: [{ kind: 'wave', group: G(s, 'Wand'), colors: ['#3050ff', '#b020ff'], dir: 'Mitte → außen' }, { kind: 'sparkle', group: G(s, 'Wand'), colors: ['#ffe2b8'] },
+      { kind: 'fade', group: G(s, 'Wand') }],
+    seq: { lamps: L(s, 'Frontlicht'), kind: 'pulse', colors: ['#ffd9a0'], order: 'room', hold: 150, fade: 150, count: 16, group: t('Frontlicht') },
+    bump: [L(s, 'Washes'), '#7030ff', 180], chase: CH(s), intro: F(s, 'Ankommen'), song: [F(s, 'Lobpreis'), F(s, 'Lobpreis ruhig')], finale: F(s, 'Gebet'),
+    collections: [[F(s, 'Ankommen'), 1], [F(s, 'Lobpreis'), 0]] }),
+  kapelle: (s) => { arrange(G(s, 'Apsis'), s.fixtures, 'x'); return { style: 'church', showName: t('Hochzeit'),
+    patterns: [{ kind: 'sparkle', group: G(s, 'Apsis'), colors: ['#ffc080'] }, { kind: 'wave', group: G(s, 'Apsis'), colors: ['#ffb060', '#ff6080'], dir: 'Mitte → außen' },
+      { kind: 'fade', group: G(s, 'Apsis'), props: { saettigung: '35' } }],
+    seq: { lamps: L(s, 'Apsis'), kind: 'pulse', colors: ['#ffb060'], order: 'room', hold: 200, fade: 200, count: 16, group: t('Apsis') },
+    bump: [L(s, 'Apsis'), '#ffd0a0', 160], chase: CH(s), intro: F(s, 'Kerzenlicht'), song: [F(s, 'Hochzeit'), F(s, 'Gottesdienst')], finale: F(s, 'Hochzeit'),
+    collections: [[F(s, 'Andacht'), 0], [F(s, 'Kerzenlicht'), 1]] }; },
+  dom: (s) => { gridByPos(G(s, 'Pfeiler'), s.fixtures); return { style: 'church', showName: t('Festgottesdienst'),
+    patterns: [{ kind: 'wave', group: G(s, 'Pfeiler'), colors: ['#ffb040', '#8020ff'], dir: 'unten → oben' }, { kind: 'sparkle', group: G(s, 'Pfeiler'), colors: ['#fff0d0'] },
+      { kind: 'fade', group: G(s, 'Pfeiler') }],
+    seq: { lamps: L(s, 'Pfeiler'), kind: 'build', colors: ['#ffc060'], order: 'back', hold: 700, fade: 600, group: t('Pfeiler') },
+    bump: [L(s, 'Pfeiler'), '#ffd9a0', 180], chase: CH(s), intro: F(s, 'Gottesdienst'), song: [F(s, 'Hochamt (festlich)'), F(s, 'Orgelkonzert')], finale: F(s, 'Ostern'),
+    collections: [[F(s, 'Gottesdienst'), 1], [F(s, 'Advent'), 0]] }; },
+  church: (s) => { gridByPos(G(s, 'Pfeiler'), s.fixtures); return { style: 'church', showName: t('Gottesdienst'), layoutName: t('Gottesdienst'),
+    patterns: [{ kind: 'wave', group: G(s, 'Pfeiler'), colors: ['#ffb040', '#ff6020'], dir: 'unten → oben' }, { kind: 'sparkle', group: G(s, 'Alle Arc Pro II'), colors: ['#ffe2b8'] },
+      { kind: 'fade', group: G(s, 'Hinter dem Altar') }],
+    seq: { lamps: L(s, 'Pfeiler'), kind: 'build', colors: ['#ffd090'], order: 'back', hold: 700, fade: 600, group: t('Pfeiler') },
+    bump: [L(s, 'Hinter dem Altar'), '#ffd9a0', 200], chase: CH(s), intro: F(s, 'Grundlicht warm'), song: [F(s, 'Gottesdienst'), F(s, 'Advent (violett)')], finale: F(s, 'Weihnachten / Ostern (gold)'),
+    collections: [[F(s, 'Grundlicht warm'), 1], [F(s, 'Andacht'), 0]] }; },
+  church2: (s) => { gridByPos(G(s, 'Säulen'), s.fixtures); return { style: 'church', showName: t('Gottesdienst'), layoutName: t('Gottesdienst'),
+    patterns: [{ kind: 'wave', group: G(s, 'Wandfluter'), colors: ['#4060ff', '#b020ff'], dir: 'Mitte → außen' }, { kind: 'sparkle', group: G(s, 'Säulen'), colors: ['#ffcf8a'] },
+      { kind: 'fade', group: G(s, 'Wandfluter') }],
+    seq: { lamps: L(s, 'Langhaus'), kind: 'pulse', colors: ['#ffe2b8'], order: 'front', hold: 150, fade: 150, count: 16, group: t('Langhaus') },
+    bump: [L(s, 'Säulen'), '#ff30c0', 200], chase: CH(s), intro: F(s, 'Andacht'), song: [F(s, 'Gottesdienst'), F(s, 'Lobpreis')], finale: F(s, 'Advent'),
+    collections: [[F(s, 'Gottesdienst'), 1], [F(s, 'Andacht'), 0]] }; },
+  openair: (s) => ({ style: 'party', showName: t('Festival'),
+    patterns: [{ kind: 'rainbow', group: G(s, 'Floor') }, { kind: 'comet', group: G(s, 'Washes'), colors: ['#00e0ff'] },
+      { kind: 'sparkle', group: G(s, 'PARs') }, { kind: 'chase', group: G(s, 'Floor'), colors: ['#ff2000'] }],
+    seq: { lamps: L(s, 'Washes'), kind: 'centerout', colors: ['#ff00c8', '#00e5ff'], order: 'room', hold: 250, group: t('Washes') },
+    bump: [L(s, 'PARs'), '#ffffff'], chase: CH(s, 'Farbwechsel'), intro: F(s, 'Einlass'), song: [F(s, 'Opener'), F(s, 'Strophe'), F(s, 'Refrain')], finale: F(s, 'Finale'),
+    collections: [[F(s, 'Strophe'), 0], [F(s, 'Refrain'), 1]] }),
+  hof: (s) => { arrange(G(s, 'Fassade'), s.fixtures, 'x'); gridByPos(G(s, 'Bäume'), s.fixtures); return { style: 'stage', showName: t('Stadtfest'),
+    patterns: [{ kind: 'wave', group: G(s, 'Fassade'), colors: ['#ff1010', '#ffffff'], speed: 120 }, { kind: 'rainbow', group: G(s, 'Fassade') },
+      { kind: 'sparkle', group: G(s, 'Bäume'), colors: ['#80ff80'] }, { kind: 'comet', group: G(s, 'Fassade'), colors: ['#ffb030'] }],
+    seq: { lamps: L(s, 'Fassade'), kind: 'build', colors: ['#ffb030'], order: 'room', hold: 400, fade: 300, group: t('Fassade') },
+    bump: [L(s, 'Portal'), '#ffffff'], chase: CH(s), intro: F(s, 'Fassade warm'), song: [F(s, 'Stadtfarben rot-weiß'), F(s, 'Konzert')], finale: F(s, 'Gobo-Show'),
+    collections: [[F(s, 'Grundlicht'), 2], [F(s, 'Konzert'), 1]] }; },
+  garten: (s) => { arrange(G(s, 'Zelt'), s.fixtures, 'z'); gridByPos(G(s, 'Bäume'), s.fixtures); return { style: 'party', showName: t('Gartenfest'),
+    patterns: [{ kind: 'rainbow', group: G(s, 'Zelt') }, { kind: 'sparkle', group: G(s, 'Bäume') }, { kind: 'comet', group: G(s, 'Zelt'), colors: ['#ff20a0'] }],
+    seq: { lamps: L(s, 'Zelt'), kind: 'chase', colors: ['#ffc000', '#ff20a0'], order: 'back', hold: 350, group: t('Zelt') },
+    bump: [L(s, 'Zelt'), '#ffffff', 220], chase: CH(s), intro: F(s, 'Nachmittag'), song: [F(s, 'Abend'), F(s, 'Party')], finale: F(s, 'Party'),
+    collections: [[F(s, 'Abend'), 1], [F(s, 'Romantik'), 0]] }; },
+};
+/** Beispiel bauen und die Effekte dazunehmen */
+const withFx = (key, build) => () => { const s = build(); return addEffects(s, FX[key](s)); };
+
 /**
  * Alle Beispielprojekte nach Art (ROOM_CATS in rooms.js). church/church2/stage sind die bisherigen Beispiele (Schlüssel bleiben).
  * build() → { fixtures, functions, groups, venue, layouts? }; ohne layouts baut der Aufrufer eines mit allen Funktionen (layout = Name).
  */
 export const EXAMPLES = {
-  kleinkunst: { cat: 'stage', label: t('Kleinkunstbühne'), desc: t('11 Lampen: Frontlicht und Spot von der Stange vor der Bühne, LED-PARs von oben, Vorhang-Fluter; Szenen für Lesung, Kabarett und Musik.'), build: exKleinkunst },
-  theater: { cat: 'stage', label: t('Theater mit Portal und Rang'), desc: t('24 Lampen: Frontlicht von der Beleuchterbrücke, Rangbrüstung, Portaltürme, Oberlicht, Horizont, zwei Moving Heads; Tag, Nacht, Sonnenuntergang, Gewitter.'), build: exTheater },
-  band: { cat: 'stage', label: t('Band-Bühne mit Traversen'), desc: t('24 Lampen auf drei Traversen und Seitentürmen: Washes, Spots, PARs, Blinder, Strobes, Floor-Bars; Strophe, Refrain, Ballade, Farbwechsel.'), build: exBand },
-  stage: { cat: 'stage', label: t('Bühne'), desc: t('Kleine Bühne mit Frontlicht, Farbe und Effekten'), build: demoStage, layout: t('Bühne') },
-  gemeindesaal: { cat: 'hall', label: t('Gemeindesaal / Mehrzweckhalle'), desc: t('12 Lampen an der Lichtschiene und unter der Decke: Vortrag, Theater, Feier und Kinderdisco.'), build: exGemeindesaal },
-  aula: { cat: 'hall', label: t('Aula / Sporthalle'), desc: t('18 Lampen: Bühnentraversen mit PARs, Spots und Washes, Hallenlicht; Schulfeier, Konzert, Abschlussball, Siegerehrung.'), build: exAula },
-  festsaal: { cat: 'hall', label: t('Festsaal mit runden Tischen'), desc: t('30 Lampen: Uplights an den Wänden, Pinspot über jedem Tisch, Washes über der Tanzfläche; Empfang, Dinner, Eröffnungstanz, Party.'), build: exFestsaal },
-  freikirche: { cat: 'church', label: t('Moderne Kirche / Freikirche'), desc: t('18 Lampen: Traversen mit Frontlicht, Predigt-Spots und Washes, Wandfluter neben der Leinwand, Saallicht; Lobpreis, Predigt, Gebet.'), build: exFreikirche },
-  kapelle: { cat: 'church', label: t('Kleine Kapelle'), desc: t('8 Lampen: Altar- und Ambo-Licht von den Wänden, Apsis-Fluter, Kreuz, Pendelleuchten; Andacht, Hochzeit, Taufe, Kerzenflackern.'), build: exKapelle },
-  dom: { cat: 'church', label: t('Große Kirche mit Querschiff'), desc: t('32 Lampen: Spots an den Vierungspfeilern, Chorwand-Fluter, Pfeiler-Uplights, Langhaus, Orgel; Hochamt, Advent, Ostern, Orgelkonzert.'), build: exDom },
-  church: { cat: 'church', label: t('Unsere Kirche'), desc: t('15 Lampen (LED-PARs, Orgel-Scheinwerfer), Szenen für Gottesdienst, Advent, Weihnachten, Pfingsten, ein Lobpreis-Lauflicht'), build: () => ourChurchShow(), layout: t('Gottesdienst') },
-  church2: { cat: 'church', label: t('Kirche mit Moving Heads'), desc: t('Wandfluter (LED-Leisten), zwei Spots mit Bewegung, Altar- und Ambo-Licht'), build: demoChurch, layout: t('Gottesdienst') },
-  openair: { cat: 'outdoor', label: t('Open-Air-Bühne mit Traversen'), desc: t('32 Lampen unter dem Bühnendach: Spots, Washes, PARs, Front, Blinder, Floor-Bars, zwei Verfolger am FOH-Turm; vom Einlass bis zum Finale.'), build: exOpenair },
-  hof: { cat: 'outdoor', label: t('Hof / Platz mit Fassade'), desc: t('18 Lampen: Fassadenfluter, Portal, Gobo-Projektoren auf Stativen, Bühnenlicht, Bäume; Stadtfarben, Gobo-Show, Konzert.'), build: exHof },
-  garten: { cat: 'outdoor', label: t('Gartenfest / Zelt'), desc: t('11 Lampen: LED-PARs unter dem Zeltfirst, Bühnenlicht an den Zeltstangen, angestrahlte Bäume; Abend, Party, Rede, Romantik.'), build: exGarten },
+  kleinkunst: { cat: 'stage', label: t('Kleinkunstbühne'), desc: t('11 Lampen: Frontlicht und Spot von der Stange vor der Bühne, LED-PARs von oben, Vorhang-Fluter; Szenen für Lesung, Kabarett und Musik.'), build: withFx('kleinkunst', exKleinkunst) },
+  theater: { cat: 'stage', label: t('Theater mit Portal und Rang'), desc: t('24 Lampen: Frontlicht von der Beleuchterbrücke, Rangbrüstung, Portaltürme, Oberlicht, Horizont, zwei Moving Heads; Tag, Nacht, Sonnenuntergang, Gewitter.'), build: withFx('theater', exTheater) },
+  band: { cat: 'stage', label: t('Band-Bühne mit Traversen'), desc: t('24 Lampen auf drei Traversen und Seitentürmen: Washes, Spots, PARs, Blinder, Strobes, Floor-Bars; Strophe, Refrain, Ballade, Farbwechsel.'), build: withFx('band', exBand) },
+  stage: { cat: 'stage', label: t('Bühne'), desc: t('Kleine Bühne mit Frontlicht, Farbe und Effekten'), build: withFx('stage', demoStage), layout: t('Bühne') },
+  gemeindesaal: { cat: 'hall', label: t('Gemeindesaal / Mehrzweckhalle'), desc: t('12 Lampen an der Lichtschiene und unter der Decke: Vortrag, Theater, Feier und Kinderdisco.'), build: withFx('gemeindesaal', exGemeindesaal) },
+  aula: { cat: 'hall', label: t('Aula / Sporthalle'), desc: t('18 Lampen: Bühnentraversen mit PARs, Spots und Washes, Hallenlicht; Schulfeier, Konzert, Abschlussball, Siegerehrung.'), build: withFx('aula', exAula) },
+  festsaal: { cat: 'hall', label: t('Festsaal mit runden Tischen'), desc: t('30 Lampen: Uplights an den Wänden, Pinspot über jedem Tisch, Washes über der Tanzfläche; Empfang, Dinner, Eröffnungstanz, Party.'), build: withFx('festsaal', exFestsaal) },
+  freikirche: { cat: 'church', label: t('Moderne Kirche / Freikirche'), desc: t('18 Lampen: Traversen mit Frontlicht, Predigt-Spots und Washes, Wandfluter neben der Leinwand, Saallicht; Lobpreis, Predigt, Gebet.'), build: withFx('freikirche', exFreikirche) },
+  kapelle: { cat: 'church', label: t('Kleine Kapelle'), desc: t('8 Lampen: Altar- und Ambo-Licht von den Wänden, Apsis-Fluter, Kreuz, Pendelleuchten; Andacht, Hochzeit, Taufe, Kerzenflackern.'), build: withFx('kapelle', exKapelle) },
+  dom: { cat: 'church', label: t('Große Kirche mit Querschiff'), desc: t('32 Lampen: Spots an den Vierungspfeilern, Chorwand-Fluter, Pfeiler-Uplights, Langhaus, Orgel; Hochamt, Advent, Ostern, Orgelkonzert.'), build: withFx('dom', exDom) },
+  church: { cat: 'church', label: t('Unsere Kirche'), desc: t('15 Lampen (LED-PARs, Orgel-Scheinwerfer), Szenen für Gottesdienst, Advent, Weihnachten, Pfingsten, ein Lobpreis-Lauflicht'), build: withFx('church', () => ourChurchShow()), layout: t('Gottesdienst') },
+  church2: { cat: 'church', label: t('Kirche mit Moving Heads'), desc: t('Wandfluter (LED-Leisten), zwei Spots mit Bewegung, Altar- und Ambo-Licht'), build: withFx('church2', demoChurch), layout: t('Gottesdienst') },
+  openair: { cat: 'outdoor', label: t('Open-Air-Bühne mit Traversen'), desc: t('32 Lampen unter dem Bühnendach: Spots, Washes, PARs, Front, Blinder, Floor-Bars, zwei Verfolger am FOH-Turm; vom Einlass bis zum Finale.'), build: withFx('openair', exOpenair) },
+  hof: { cat: 'outdoor', label: t('Hof / Platz mit Fassade'), desc: t('18 Lampen: Fassadenfluter, Portal, Gobo-Projektoren auf Stativen, Bühnenlicht, Bäume; Stadtfarben, Gobo-Show, Konzert.'), build: withFx('hof', exHof) },
+  garten: { cat: 'outdoor', label: t('Gartenfest / Zelt'), desc: t('11 Lampen: LED-PARs unter dem Zeltfirst, Bühnenlicht an den Zeltstangen, angestrahlte Bäume; Abend, Party, Rede, Romantik.'), build: withFx('garten', exGarten) },
 };
