@@ -27,8 +27,12 @@
 //    Shows, Skripte); gleiche Namen bekommen „ (2)“ usw.,
 //  - auf Wunsch ("reuseFunctions") werden Funktionen, die es im Projekt schon gleich gibt (Art, Name, Inhalt nach der Zuordnung),
 //    weiterbenutzt statt als „ (2)“ kopiert – die Vorschau meldet das je Funktion als "reuse" (z. B. Lied erneut importieren),
-//  - alles ist ein einziger Rückgängig-Schritt (project.undo).
-// Nicht übernommen: Kanalgruppen in Szenen, LightDeck-Zusätze (Layouts, Raum) und die 3D-Positionen.
+//  - Lampen, Gruppen, Paletten und Funktionen sind ein einziger Rückgängig-Schritt (project.undo).
+// Teil-Import (Konzept lightdeck/docs/KONZEPT-TEILIMPORT.md): einzelne Einträge jeder Art wählen, dazu Kanalgruppen und die
+// LightDeck-Daten der Datei (Lieder, Layouts, Pläne, Raum-Objekte, Licht nach Musik – ldcmergeextra.cpp) mit umgeschriebenen
+// Verweisen; je Eintrag bei gleichem Namen umbenennen, vorhandenes benutzen oder ersetzen ("names"), Lampen mit belegter Adresse an
+// die nächste freie Adresse oder in den Vorrat ("addressing"). Nicht Teil von project.undo: Kanalgruppen, ersetzte Funktionen und
+// die LightDeck-Daten – dafür liefert project.merge "extraBefore" (alter Stand der geänderten Schlüssel, ldcapi_merge.cpp/projectmerge.js).
 
 #include <QXmlStreamReader>
 #include <QXmlStreamWriter>
@@ -45,9 +49,12 @@
 
 #include "ldcapi.h"
 #include "ldcsmarthometypes.h"
+#include "ldcmergeextra.h"
+#include "ldcprojectdata.h"
 #include "doc.h"
 #include "fixture.h"
 #include "fixturegroup.h"
+#include "channelsgroup.h"
 #include "fixtureutils.h"
 #include "grouphead.h"
 #include "qlcfile.h"
@@ -114,7 +121,7 @@ public:
 
 struct Deps
 {
-    QList<quint32> functions, fixtures, groups, palettes;
+    QList<quint32> functions, fixtures, groups, palettes, chgroups;
 };
 
 void addOnce(QList<quint32> &list, quint32 id)
@@ -154,6 +161,8 @@ Deps dependencies(Doc *src, const Function *f)
                 addOnce(d.groups, id);
             for (quint32 id : s->palettes())
                 addOnce(d.palettes, id);
+            for (quint32 id : const_cast<Scene *>(s)->channelGroups())
+                addOnce(d.chgroups, id);
         }
         break;
         case Function::ChaserType:
@@ -210,7 +219,27 @@ Deps dependencies(Doc *src, const Function *f)
     keep(d.fixtures, [&](quint32 id) { return src->fixture(id) != nullptr; });
     keep(d.groups, [&](quint32 id) { return src->fixtureGroup(id) != nullptr; });
     keep(d.palettes, [&](quint32 id) { return src->palette(id) != nullptr; });
+    keep(d.chgroups, [&](quint32 id) { return src->channelsGroup(id) != nullptr; });
     return d;
+}
+
+/** alle Funktionen, die die angegebenen (mittelbar) brauchen, samt der angegebenen */
+QList<quint32> functionClosure(Doc *src, QList<quint32> ids)
+{
+    for (int i = 0; i < ids.size(); i++)   // wächst beim Durchlaufen
+        if (const Function *f = src->function(ids.at(i)))
+            for (quint32 id : dependencies(src, f).functions)
+                addOnce(ids, id);
+    return ids;
+}
+
+/** Lampen einer Kanalgruppe */
+QList<quint32> chgroupFixtures(const ChannelsGroup *g)
+{
+    QList<quint32> out;
+    for (const SceneValue &v : g->getChannels())
+        addOnce(out, v.fxi);
+    return out;
 }
 
 QString uniqueName(const QString &name, const QSet<QString> &taken)
@@ -286,7 +315,7 @@ QJsonArray toJson(const QList<quint32> &ids)
 /** Zuordnungen Datei → Projekt (Lampen, Gruppen, Paletten, Funktionen) */
 struct MergeMaps
 {
-    QHash<quint32, quint32> fx, group, pal, fn;
+    QHash<quint32, quint32> fx, group, pal, fn, chg;
 };
 
 /**
@@ -335,11 +364,22 @@ Function *buildMergeCopy(Doc *doc, Function *from, const MergeMaps &maps, int &d
         case Function::SceneType:
         {
             Scene *scene = qobject_cast<Scene *>(copy);
-            const Scene *fromScene = qobject_cast<const Scene *>(from);
-            const QList<quint32> chGroups = scene->channelGroups();
-            droppedChGroups += chGroups.size();
-            for (quint32 id : chGroups)
+            Scene *fromScene = qobject_cast<Scene *>(from);
+            for (quint32 id : scene->channelGroups())
                 scene->removeChannelGroup(id);
+            // Kanalgruppen mit ihrem Wert: nur übernommene (Zuordnung maps.chg), die anderen fallen weg
+            const QList<quint32> chGroups = fromScene->channelGroups();
+            const QList<uchar> chLevels = fromScene->channelGroupsLevels();
+            for (int i = 0; i < chGroups.size(); i++)
+            {
+                if (!maps.chg.contains(chGroups.at(i)))
+                {
+                    droppedChGroups++;
+                    continue;
+                }
+                scene->addChannelGroup(maps.chg.value(chGroups.at(i)));
+                scene->setChannelGroupLevel(maps.chg.value(chGroups.at(i)), i < chLevels.size() ? chLevels.at(i) : 0);
+            }
             scene->clear();
             for (quint32 id : fromScene->fixtures())
                 if (fxMap.contains(id))
@@ -502,8 +542,9 @@ Function *sameFunction(Doc *doc, const Function *copy, const QString &name, cons
  * Eigene Gerätedefinitionen aus der Datei (Abschnitt <LightDeckFixtureDefs> von project.export)
  *********************************************************************/
 
-QHash<QString, QString> LdcApi::embeddedFixtureDefs(QByteArray &xml, QJsonArray *installed)
+QHash<QString, QString> LdcApi::embeddedFixtureDefs(QByteArray &xml, QJsonArray *installed, const QSet<QString> *only)
 {
+    // only: nur diese („Hersteller\nModell“) installieren
     // installed == nullptr: nur lesen (Vorschau), sonst fehlende Definitionen in die Bibliothek; der Abschnitt wird entfernt.
     // Vorhandene Definitionen gleichen Namens bleiben unverändert.
     QHash<QString, QString> embedded;   // „Hersteller\nModell“ → Definition aus der Datei
@@ -523,7 +564,7 @@ QHash<QString, QString> LdcApi::embeddedFixtureDefs(QByteArray &xml, QJsonArray 
         if (!nameRx.match(file).hasMatch() || file.contains("..") || !data.contains("<FixtureDefinition") || data.size() > 1024 * 1024)
             continue;
         embedded.insert(manu + "\n" + model, data);
-        if (installed == nullptr || cache->fixtureDef(manu, model) != nullptr)
+        if (installed == nullptr || cache->fixtureDef(manu, model) != nullptr || (only && !only->contains(manu + "\n" + model)))
             continue;
         if (cache->storeFixtureDef(file, data))
             installed->append(manu + " " + model);
@@ -582,7 +623,7 @@ QJsonValue LdcApi::exportSubset(const QJsonObject &params, QString &errCode, QSt
 {
     // "functions", "groups", "fixtures": was mit soll; Unterfunktionen, Lampen, Gruppen und Paletten kommen automatisch dazu.
     // Die Datei ist eine gewöhnliche .qxw (ohne Ein-/Ausgänge und Oberfläche), project.merge kann sie übernehmen.
-    QList<quint32> wantFn, wantFx, wantGroups, wantPal;
+    QList<quint32> wantFn, wantFx, wantGroups, wantPal, wantChg;
     for (quint32 id : idList(params.value("functions")))
         if (m_doc->function(id) != nullptr)
             addOnce(wantFn, id);
@@ -609,9 +650,14 @@ QJsonValue LdcApi::exportSubset(const QJsonObject &params, QString &errCode, QSt
             addOnce(wantGroups, id);
         for (quint32 id : d.palettes)
             addOnce(wantPal, id);
+        for (quint32 id : d.chgroups)
+            addOnce(wantChg, id);
     }
     for (quint32 gid : wantGroups)
         for (quint32 id : m_doc->fixtureGroup(gid)->fixtureList())
+            addOnce(wantFx, id);
+    for (quint32 cid : wantChg)
+        for (quint32 id : chgroupFixtures(m_doc->channelsGroup(cid)))
             addOnce(wantFx, id);
     std::sort(wantFn.begin(), wantFn.end());
     std::sort(wantFx.begin(), wantFx.end());
@@ -640,6 +686,8 @@ QJsonValue LdcApi::exportSubset(const QJsonObject &params, QString &errCode, QSt
             }
         for (quint32 id : wantGroups)
             m_doc->fixtureGroup(id)->saveXML(&w);
+        for (quint32 id : wantChg)
+            m_doc->channelsGroup(id)->saveXML(&w);
         for (quint32 id : wantPal)
             if (QLCPalette *p = m_doc->palette(id))
                 p->saveXML(&w);
@@ -660,6 +708,7 @@ QJsonValue LdcApi::exportSubset(const QJsonObject &params, QString &errCode, QSt
  * project.merge.preview / project.merge
  *********************************************************************/
 
+
 QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
 {
     auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
@@ -670,12 +719,24 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         return fail("invalid", "Die Projektdatei ist zu groß");
 
     const bool preview = method == "project.merge.preview";
-    QJsonArray installed, modeNotes;
-    // "installDefinitions": false – Gerätetypen aus der Datei nicht in die Bibliothek übernehmen (Lampen werden dann „Generic“)
-    const bool installDefs = params.value("installDefinitions").toBool(true);
-    const QHash<QString, QString> embedded = embeddedFixtureDefs(xml, preview || !installDefs ? nullptr : &installed);
+    QJsonArray installed, modeNotes, notes;
+    // "installDefinitions": true (Standard) – fehlende Gerätetypen aus der Datei in die Bibliothek („auf dem Gerät speichern“),
+    // false – keine (Lampen werden dann „Generic“), Liste „Hersteller\nModell“ – nur diese
+    const QJsonValue instParam = params.value("installDefinitions");
+    const bool installDefs = instParam.isArray() || instParam.toBool(true);
+    QSet<QString> instOnly;
+    for (const QJsonValue &v : instParam.toArray())
+        if (instOnly.size() < 1000)
+            instOnly.insert(v.toString().left(400));
+    const QHash<QString, QString> embedded = embeddedFixtureDefs(xml, preview || !installDefs ? nullptr : &installed,
+                                                                 instParam.isArray() ? &instOnly : nullptr);
     // Lampen so lesen, wie sie in der Datei stehen (vor der Modus-Zuordnung)
     const QHash<quint32, QJsonObject> raw = rawFixtures(xml);
+    // LightDeck-Daten der Datei (Lieder, Layouts …) – feindliche Eingabe, Grenzen in ldcmergeextra.cpp
+    QString sectionError;
+    const QJsonObject ldSrc = LdcMergeExtra::readSection(xml, &sectionError);
+    if (!sectionError.isEmpty())
+        notes.append(sectionError);
     if (!preview)
         modeNotes = fixImportModes(xml, installDefs ? embedded : QHash<QString, QString>());
 
@@ -683,7 +744,12 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     if (!source.load(xml))
         return fail("invalid", "Die Projektdatei konnte nicht gelesen werden");
     Doc *src = source.doc;
+    if (src->fixtures().size() > 10000 || src->functions().size() > 20000 || src->fixtureGroups().size() > 2000
+        || src->channelsGroups().size() > 2000 || src->palettes().size() > 5000)
+        return fail("invalid", "Die Projektdatei enthält zu viele Einträge");
     QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
+    LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
+    const LdcMergeExtra::Closure closure = [src](const QList<quint32> &ids) { return functionClosure(src, ids); };
     const bool matchExisting = params.value("matchExisting").toBool(false);
     // "reuseGroups": gleiche Gruppe (gleicher Name, gleiche Köpfe nach der Zuordnung) weiterbenutzen statt „ (2)“ anzulegen
     const bool reuseGroups = params.value("reuseGroups").toBool(false);
@@ -708,6 +774,52 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             fixtureMap.insert(from, quint32(it.value().toInteger()));
     }
 
+    // "names": je Art und ID der Datei bei gleichem Namen "rename" (Standard, „ (2)“), "existing" (vorhandenes benutzen) oder
+    // "replace" (nur Funktionen gleicher Art außer Shows: Inhalt der vorhandenen ersetzen, ID und Verweise bleiben)
+    const QJsonObject names = params.value("names").toObject();
+    auto nameMode = [&](const char *kind, quint32 id) {
+        const QString m = names.value(QLatin1String(kind)).toObject().value(QString::number(id)).toString();
+        return m == QLatin1String("existing") || m == QLatin1String("replace") ? m : QStringLiteral("rename");
+    };
+    auto fnClash = [&](const Function *f) -> Function * {
+        Function *any = nullptr;
+        for (Function *o : m_doc->functions())
+            if (o->name() == f->name())
+            {
+                if (o->type() == f->type())
+                    return o;
+                if (any == nullptr)
+                    any = o;
+            }
+        return any;
+    };
+    auto groupClash = [&](const FixtureGroup *g) -> FixtureGroup * {
+        for (FixtureGroup *o : m_doc->fixtureGroups())
+            if (o->name() == g->name())
+                return o;
+        return nullptr;
+    };
+    auto palClash = [&](const QLCPalette *p) -> QLCPalette * {
+        for (QLCPalette *o : m_doc->palettes())
+            if (o->name() == p->name() && o->type() == p->type())
+                return o;
+        return nullptr;
+    };
+    auto chgClash = [&](const ChannelsGroup *g) -> ChannelsGroup * {
+        for (ChannelsGroup *o : m_doc->channelsGroups())
+            if (o->name() == g->name())
+                return o;
+        return nullptr;
+    };
+    auto useExistingFn = [&](const Function *f) -> Function * {
+        Function *o = nameMode("functions", f->id()) == QLatin1String("existing") ? fnClash(f) : nullptr;
+        return o && o->type() == f->type() ? o : nullptr;
+    };
+    auto replaceTarget = [&](const Function *f) -> Function * {
+        Function *o = nameMode("functions", f->id()) == QLatin1String("replace") ? fnClash(f) : nullptr;
+        return o && o->type() == f->type() && f->type() != Function::ShowType ? o : nullptr;
+    };
+
     // gleiche Lampe im aktuellen Projekt: gleicher Name, Hersteller, Modell und Modus
     auto existingMatch = [&](const Fixture *fx) -> Fixture * {
         const QLCFixtureDef *d = fx->fixtureDef();
@@ -725,9 +837,10 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
 
     if (preview)
     {
-        QJsonArray fixtures, groups, functions, palettes;
+        QJsonArray fixtures, groups, functions, palettes, chgroups, definitions;
         QList<Fixture *> fxs = src->fixtures();
         std::sort(fxs.begin(), fxs.end(), [](const Fixture *a, const Fixture *b) { return a->id() < b->id(); });
+        const int pool = poolUniverse();
         for (const Fixture *fx : fxs)
         {
             QJsonObject o = raw.value(fx->id());
@@ -757,17 +870,36 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
                                                { "universe", qint64(t->universe()) + 1 }, { "address", qint64(t->address()) + 1 } });
             }
             o.insert("candidates", candidates);
-            // alte Adresse im aktuellen Projekt noch frei?
-            bool free = fx->address() + fx->channels() <= 512;
+            // alte Adresse im aktuellen Projekt noch frei (und nicht im Vorrat)?
+            bool free = fx->address() + fx->channels() <= 512 && int(fx->universe()) != pool;
             for (quint32 i = 0; free && i < fx->channels(); i++)
                 free = m_doc->fixtureForAddress((fx->universe() << 9) + fx->address() + i) == Fixture::invalidId();
             o.insert("free", free);
             fixtures.append(o);
         }
         for (const FixtureGroup *g : src->fixtureGroups())
-            groups.append(QJsonObject{ { "id", qint64(g->id()) }, { "name", g->name() }, { "fixtures", toJson(g->fixtureList()) } });
+        {
+            const FixtureGroup *c = groupClash(g);
+            groups.append(QJsonObject{ { "id", qint64(g->id()) }, { "name", g->name() }, { "fixtures", toJson(g->fixtureList()) },
+                                       { "clash", c ? QJsonValue(qint64(c->id())) : QJsonValue() } });
+        }
+        for (const ChannelsGroup *g : src->channelsGroups())
+        {
+            const ChannelsGroup *c = chgClash(g);
+            chgroups.append(QJsonObject{ { "id", qint64(g->id()) }, { "name", g->name() }, { "fixtures", toJson(chgroupFixtures(g)) },
+                                         { "channels", g->getChannels().size() }, { "clash", c ? QJsonValue(qint64(c->id())) : QJsonValue() } });
+        }
         for (const QLCPalette *p : src->palettes())
-            palettes.append(QJsonObject{ { "id", qint64(p->id()) }, { "name", p->name() }, { "type", QLCPalette::typeToString(p->type()) } });
+        {
+            const QLCPalette *c = palClash(p);
+            palettes.append(QJsonObject{ { "id", qint64(p->id()) }, { "name", p->name() }, { "type", QLCPalette::typeToString(p->type()) },
+                                         { "clash", c ? QJsonValue(qint64(c->id())) : QJsonValue() } });
+        }
+        for (auto it = embedded.constBegin(); it != embedded.constEnd(); ++it)
+        {
+            const QString manu = it.key().section('\n', 0, 0), model = it.key().section('\n', 1);
+            definitions.append(QJsonObject{ { "manufacturer", manu }, { "model", model }, { "inLibrary", cache->fixtureDef(manu, model) != nullptr } });
+        }
         QList<Function *> fns = src->functions();
         std::sort(fns.begin(), fns.end(), [](const Function *a, const Function *b) { return a->id() < b->id(); });
         // "reuseFunctions": durchspielen, welche Funktionen eine gleiche vorhandene weiterbenutzen würden – mit der Lampen-Zuordnung
@@ -796,6 +928,8 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             }
             for (const QLCPalette *pal : src->palettes())
                 sim.pal.insert(pal->id(), placeholder++);
+            for (const ChannelsGroup *g : src->channelsGroups())
+                sim.chg.insert(g->id(), placeholder++);
             int dropped = 0;
             QSet<quint32> visiting;
             std::function<void(Function *)> simulate = [&](Function *f) {
@@ -825,20 +959,29 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             for (quint32 gid : d.groups)
                 for (quint32 id : src->fixtureGroup(gid)->fixtureList())
                     addOnce(fx, id);
+            const Function *c = fnClash(f);
             functions.append(QJsonObject{ { "id", qint64(f->id()) }, { "name", f->name() }, { "type", f->typeString() },
                                           { "path", f->path(true) }, { "visible", f->isVisible() },
                                           { "uses", toJson(d.functions) }, { "fixtures", toJson(fx) },
-                                          { "groups", toJson(d.groups) }, { "palettes", toJson(d.palettes) },
-                                          { "reuse", reuseOf.contains(f->id()) ? QJsonValue(qint64(reuseOf.value(f->id()))) : QJsonValue() } });
+                                          { "groups", toJson(d.groups) }, { "palettes", toJson(d.palettes) }, { "chgroups", toJson(d.chgroups) },
+                                          { "reuse", reuseOf.contains(f->id()) ? QJsonValue(qint64(reuseOf.value(f->id()))) : QJsonValue() },
+                                          // gleichnamige Funktion im Projekt: sameType = „vorhandene benutzen“ möglich, replace = „ersetzen“ möglich
+                                          { "clash", c ? QJsonValue(QJsonObject{ { "id", qint64(c->id()) }, { "type", c->typeString() },
+                                                                                 { "sameType", c->type() == f->type() },
+                                                                                 { "replace", c->type() == f->type() && f->type() != Function::ShowType } })
+                                                       : QJsonValue() } });
         }
-        return QJsonObject{ { "fixtures", fixtures }, { "groups", groups }, { "functions", functions }, { "palettes", palettes } };
+        return QJsonObject{ { "fixtures", fixtures }, { "groups", groups }, { "functions", functions }, { "palettes", palettes },
+                            { "channelGroups", chgroups }, { "definitions", definitions },
+                            { "extra", LdcMergeExtra::preview(ldSrc, pd->data(), closure) },
+                            { "pool", pool >= 0 ? QJsonValue(pool + 1) : QJsonValue() }, { "notes", notes } };
     }
 
-    // --- Auswahl vervollständigen: alles, was gewählte Funktionen und Gruppen brauchen
-    QJsonArray notes;
-    QList<quint32> wantFx, wantGroups, wantPal, wantFn;
+    // --- Auswahl vervollständigen: alles, was gewählte Funktionen, Gruppen und LightDeck-Einträge brauchen
+    QList<quint32> wantFx, wantGroups, wantPal, wantFn, wantChg;
     const QList<quint32> reqFx = idList(params.value("fixtures")), reqGroups = idList(params.value("groups")),
-                         reqPal = idList(params.value("palettes")), reqFn = idList(params.value("functions"));
+                         reqPal = idList(params.value("palettes")), reqFn = idList(params.value("functions")),
+                         reqChg = idList(params.value("channelGroups"));
     int unknown = 0;
     for (quint32 id : reqFx)
         src->fixture(id) ? addOnce(wantFx, id) : void(++unknown);
@@ -848,11 +991,30 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         src->palette(id) ? addOnce(wantPal, id) : void(++unknown);
     for (quint32 id : reqFn)
         src->function(id) ? addOnce(wantFn, id) : void(++unknown);
+    for (quint32 id : reqChg)
+        src->channelsGroup(id) ? addOnce(wantChg, id) : void(++unknown);
+    LdcMergeExtra::Selection xsel = LdcMergeExtra::selection(ldSrc, params.value("extra").toObject(), unknown);
+    const LdcMergeExtra::Refs xr = LdcMergeExtra::refs(ldSrc, pd->data(), xsel, names, closure);
+    for (quint32 id : xr.functions)
+        if (src->function(id))
+            addOnce(wantFn, id);
+    for (quint32 id : xr.fixtures)
+        if (src->fixture(id))
+            addOnce(wantFx, id);
+    for (quint32 id : xr.groups)
+        if (src->fixtureGroup(id))
+            addOnce(wantGroups, id);
+    for (quint32 id : xr.chgroups)
+        if (src->channelsGroup(id))
+            addOnce(wantChg, id);
     if (unknown)
         notes.append(QString("%1 gewählte Einträge gibt es in der Datei nicht").arg(unknown));
     for (int i = 0; i < wantFn.size(); i++)   // wächst beim Durchlaufen
     {
-        const Deps d = dependencies(src, src->function(wantFn.at(i)));
+        const Function *f = src->function(wantFn.at(i));
+        if (useExistingFn(f))
+            continue;   // vorhandene benutzen: braucht nichts aus der Datei
+        const Deps d = dependencies(src, f);
         for (quint32 id : d.functions)
             addOnce(wantFn, id);
         for (quint32 id : d.fixtures)
@@ -861,11 +1023,19 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             addOnce(wantGroups, id);
         for (quint32 id : d.palettes)
             addOnce(wantPal, id);
+        for (quint32 id : d.chgroups)
+            addOnce(wantChg, id);
     }
     for (quint32 gid : wantGroups)
-        for (quint32 id : src->fixtureGroup(gid)->fixtureList())
-            addOnce(wantFx, id);
-    if (wantFx.isEmpty() && wantGroups.isEmpty() && wantPal.isEmpty() && wantFn.isEmpty())
+        if (!(nameMode("groups", gid) == QLatin1String("existing") && groupClash(src->fixtureGroup(gid))))
+            for (quint32 id : src->fixtureGroup(gid)->fixtureList())
+                addOnce(wantFx, id);
+    for (quint32 cid : wantChg)
+        if (!(nameMode("channelGroups", cid) == QLatin1String("existing") && chgClash(src->channelsGroup(cid))))
+            for (quint32 id : chgroupFixtures(src->channelsGroup(cid)))
+                if (src->fixture(id))
+                    addOnce(wantFx, id);
+    if (wantFx.isEmpty() && wantGroups.isEmpty() && wantPal.isEmpty() && wantFn.isEmpty() && wantChg.isEmpty() && xsel.isEmpty())
         return fail("invalid", "Nichts zum Übernehmen ausgewählt");
 
     auto extra = [](const QList<quint32> &all, const QList<quint32> &req) {
@@ -876,24 +1046,31 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         return out;
     };
     const QJsonObject autoAdded{ { "fixtures", toJson(extra(wantFx, reqFx)) }, { "groups", toJson(extra(wantGroups, reqGroups)) },
-                                 { "functions", toJson(extra(wantFn, reqFn)) }, { "palettes", toJson(extra(wantPal, reqPal)) } };
+                                 { "functions", toJson(extra(wantFn, reqFn)) }, { "palettes", toJson(extra(wantPal, reqPal)) },
+                                 { "channelGroups", toJson(extra(wantChg, reqChg)) }, { "songs", QJsonArray::fromStringList(xr.songs) } };
     const int autoCount = autoAdded.value("fixtures").toArray().size() + autoAdded.value("groups").toArray().size()
-                          + autoAdded.value("functions").toArray().size() + autoAdded.value("palettes").toArray().size();
+                          + autoAdded.value("functions").toArray().size() + autoAdded.value("palettes").toArray().size()
+                          + autoAdded.value("channelGroups").toArray().size() + xr.songs.size();
     if (autoCount)
         notes.append(QString("%1 benötigte Einträge wurden automatisch mit übernommen").arg(autoCount));
 
     Tardis *tardis = Tardis::instance();
     std::unique_ptr<TardisGroup> undoStep(tardis ? new TardisGroup : nullptr);   // alles ein Rückgängig-Schritt
+    int created = 0;   // Rückgängig-Aktionen (neu angelegte Lampen, Gruppen, Paletten, Funktionen)
 
     // --- Lampen
     MergeMaps maps;
-    QHash<quint32, quint32> &fxMap = maps.fx, &groupMap = maps.group, &palMap = maps.pal, &fnMap = maps.fn;
-    QJsonArray fxOut, groupOut, palOut, fnOut;
+    QHash<quint32, quint32> &fxMap = maps.fx, &groupMap = maps.group, &palMap = maps.pal, &fnMap = maps.fn, &chgMap = maps.chg;
+    QSet<quint32> newFx, newFn, newChg;
+    QJsonArray fxOut, groupOut, palOut, fnOut, chgOut;
     QSet<QString> fxNames;
     for (const Fixture *o : m_doc->fixtures())
         fxNames.insert(o->name());
     std::sort(wantFx.begin(), wantFx.end());
-    int generic = 0, moved = 0;
+    // "addressing": je Lampe der Datei "next" (Standard: alte Adresse, sonst die nächste freie) oder "pool" (in den Vorrat)
+    const QJsonObject addressing = params.value("addressing").toObject();
+    int poolIdx = poolUniverse();
+    int generic = 0, moved = 0, pooled = 0, poolFull = 0;
     for (quint32 fid : wantFx)
     {
         Fixture *from = src->fixture(fid);
@@ -937,7 +1114,6 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         if (rawModel != KXMLFixtureGeneric && rawModel != KXMLFixtureRGBPanel
             && (fx->fixtureDef() == nullptr || fx->fixtureDef()->model() == KXMLFixtureGeneric))
             generic++;
-        // freie Adresse: möglichst die alte, sonst die erste Lücke (erst im alten Universe, dann in den anderen, sonst ein neues)
         const quint32 ch = qMax(1u, fx->channels());
         auto freeAt = [&](quint32 uni, quint32 addr) {
             if (addr + ch > 512)
@@ -948,7 +1124,25 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             return true;
         };
         quint32 uni = from->universe(), addr = from->address();
-        if (!freeAt(uni, addr))
+        bool placed = false;
+        if (addressing.value(QString::number(fid)).toString() == QLatin1String("pool"))
+        {
+            // in den Vorrat (Universe ohne Ausgang, ldcapi_pool.cpp): hinten anhängen
+            if (poolIdx < 0)
+                poolIdx = ensurePoolUniverse();
+            if (poolIdx >= 0 && poolUsed(poolIdx) + ch <= 512)
+            {
+                uni = quint32(poolIdx);
+                addr = poolUsed(poolIdx);
+                placed = true;
+                pooled++;
+            }
+            else
+                poolFull++;
+        }
+        // sonst freie Adresse: möglichst die alte, sonst die erste Lücke (erst im alten Universe, dann in den anderen, sonst ein
+        // neues) – nie im Vorrat
+        if (!placed && (int(uni) == poolIdx || !freeAt(uni, addr)))
         {
             const quint32 count = qMax(m_doc->inputOutputMap()->universesCount(), uni + 1);
             QList<quint32> order{ uni };
@@ -958,6 +1152,8 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             bool found = false;
             for (quint32 u : order)
             {
+                if (int(u) == poolIdx)
+                    continue;
                 for (quint32 a = 0; a + ch <= 512 && !found; a++)
                     if (freeAt(u, a))
                     {
@@ -986,14 +1182,20 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         }
         fxNames.insert(fx->name());
         fxMap.insert(fid, fx->id());
+        newFx.insert(fid);
+        created++;
         if (tardis)
             tardis->enqueueAction(Tardis::FixtureCreate, FixtureUtils::fixtureItemID(fx->id(), 0, 0), QVariant(),
                                   tardis->actionToByteArray(Tardis::FixtureCreate, fx->id()));
         fxOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(fx->id()) }, { "name", fx->name() }, { "reused", false },
-                                  { "universe", qint64(uni) + 1 }, { "address", qint64(addr) + 1 } });
+                                  { "universe", qint64(uni) + 1 }, { "address", qint64(addr) + 1 }, { "pool", int(uni) == poolIdx } });
     }
     if (moved)
         notes.append(QString("%1 Lampen haben eine neue Adresse bekommen (die alte war belegt)").arg(moved));
+    if (pooled)
+        notes.append(QString("%1 Lampen liegen im Vorrat (ohne Ausgang)").arg(pooled));
+    if (poolFull)
+        notes.append(QString("%1 Lampen passten nicht mehr in den Vorrat und bekamen eine freie Adresse").arg(poolFull));
     if (generic)
         notes.append(QString("%1 Lampen haben einen unbekannten Gerätetyp und wurden als „Generic“ angelegt").arg(generic));
 
@@ -1004,22 +1206,22 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     for (quint32 gid : wantGroups)
     {
         FixtureGroup *from = src->fixtureGroup(gid);
-        if (reuseGroups)
+        const FixtureGroup *same = nameMode("groups", gid) == QLatin1String("existing") ? groupClash(from) : nullptr;
+        if (same == nullptr && reuseGroups)
         {
             QList<GroupHead> want;
             const QMap<QLCPoint, GroupHead> fromHeads = from->headsMap();
             for (auto it = fromHeads.constBegin(); it != fromHeads.constEnd(); ++it)
                 want.append(GroupHead(fxMap.value(it.value().fxi, Fixture::invalidId()), it.value().head));
-            const FixtureGroup *same = nullptr;
             for (const FixtureGroup *o : m_doc->fixtureGroups())
                 if (o->name() == from->name() && o->headList() == want)
                     same = o;
-            if (same != nullptr)
-            {
-                groupMap.insert(gid, same->id());
-                groupOut.append(QJsonObject{ { "from", qint64(gid) }, { "to", qint64(same->id()) }, { "name", same->name() }, { "reused", true } });
-                continue;
-            }
+        }
+        if (same != nullptr)
+        {
+            groupMap.insert(gid, same->id());
+            groupOut.append(QJsonObject{ { "from", qint64(gid) }, { "to", qint64(same->id()) }, { "name", same->name() }, { "reused", true } });
+            continue;
         }
         FixtureGroup *g = new FixtureGroup(m_doc);
         g->setName(uniqueName(from->name(), groupNames));
@@ -1035,10 +1237,45 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         }
         groupNames.insert(g->name());
         groupMap.insert(gid, g->id());
+        created++;
         if (tardis)
             tardis->enqueueAction(Tardis::FixtureGroupCreate, g->id(), QVariant(), tardis->actionToByteArray(Tardis::FixtureGroupCreate, g->id()));
         groupOut.append(QJsonObject{ { "from", qint64(gid) }, { "to", qint64(g->id()) }, { "name", g->name() } });
     }
+
+    // --- Kanalgruppen (nur Kanäle übernommener Lampen; QLC+ kennt dafür kein Rückgängig)
+    QSet<QString> chgNames;
+    for (const ChannelsGroup *g : m_doc->channelsGroups())
+        chgNames.insert(g->name());
+    for (quint32 cid : wantChg)
+    {
+        const ChannelsGroup *from = src->channelsGroup(cid);
+        if (const ChannelsGroup *same = nameMode("channelGroups", cid) == QLatin1String("existing") ? chgClash(from) : nullptr)
+        {
+            chgMap.insert(cid, same->id());
+            chgOut.append(QJsonObject{ { "from", qint64(cid) }, { "to", qint64(same->id()) }, { "name", same->name() }, { "reused", true } });
+            continue;
+        }
+        ChannelsGroup *g = new ChannelsGroup(m_doc);
+        g->setName(uniqueName(from->name(), chgNames));
+        for (const SceneValue &v : from->getChannels())
+        {
+            const Fixture *to = fxMap.contains(v.fxi) ? m_doc->fixture(fxMap.value(v.fxi)) : nullptr;
+            if (to != nullptr && v.channel < to->channels())
+                g->addChannel(to->id(), v.channel);
+        }
+        if (g->getChannels().isEmpty() || !m_doc->addChannelsGroup(g))
+        {
+            delete g;
+            continue;
+        }
+        chgNames.insert(g->name());
+        chgMap.insert(cid, g->id());
+        newChg.insert(cid);
+        chgOut.append(QJsonObject{ { "from", qint64(cid) }, { "to", qint64(g->id()) }, { "name", g->name() } });
+    }
+    if (!newChg.isEmpty())
+        notes.append(QString("%1 Kanalgruppen übernommen (nicht Teil von Rückgängig)").arg(newChg.size()));
 
     // --- Paletten
     QSet<QString> palNames;
@@ -1047,6 +1284,12 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     for (quint32 pid : wantPal)
     {
         QLCPalette *from = src->palette(pid);
+        if (const QLCPalette *same = nameMode("palettes", pid) == QLatin1String("existing") ? palClash(from) : nullptr)
+        {
+            palMap.insert(pid, same->id());
+            palOut.append(QJsonObject{ { "from", qint64(pid) }, { "to", qint64(same->id()) }, { "name", same->name() }, { "reused", true } });
+            continue;
+        }
         QLCPalette *p = new QLCPalette(from->type());
         p->setName(uniqueName(from->name(), palNames));
         p->setValues(from->values());
@@ -1061,6 +1304,7 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         }
         palNames.insert(p->name());
         palMap.insert(pid, p->id());
+        created++;
         if (tardis)
             tardis->enqueueAction(Tardis::PaletteCreate, p->id(), QVariant(), tardis->actionToByteArray(Tardis::PaletteCreate, p->id()));
         palOut.append(QJsonObject{ { "from", qint64(pid) }, { "to", qint64(p->id()) }, { "name", p->name() } });
@@ -1071,12 +1315,20 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     for (const Function *f : m_doc->functions())
         fnNames.insert(f->name());
     QSet<quint32> visiting;
-    int droppedChGroups = 0;
+    int droppedChGroups = 0, replaced = 0;
     std::function<void(quint32)> importFunction = [&](quint32 fid) {
         if (fnMap.contains(fid) || visiting.contains(fid) || !wantFn.contains(fid))
             return;
         visiting.insert(fid);
         Function *from = src->function(fid);
+        // "names" → "existing": die gleichnamige Funktion gleicher Art im Projekt benutzen
+        if (Function *same = useExistingFn(from))
+        {
+            fnMap.insert(fid, same->id());
+            fnOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(same->id()) }, { "name", same->name() },
+                                      { "type", same->typeString() }, { "reused", true }, { "mode", "existing" } });
+            return;
+        }
         for (quint32 dep : dependencies(src, from).functions)
             importFunction(dep);
 
@@ -1098,6 +1350,33 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
                 return;
             }
         }
+        // "names" → "replace": Inhalt der gleichnamigen Funktion gleicher Art ersetzen (ID, Name, Ordner und alle Verweise bleiben),
+        // nicht, wenn sie sich danach selbst enthielte
+        if (Function *target = replaceTarget(from))
+        {
+            if (functionClosure(m_doc, dependencies(m_doc, copy).functions).contains(target->id()))
+                notes.append(QString("„%1“ kann nicht ersetzt werden (würde sich selbst enthalten) – als Kopie übernommen").arg(from->name()));
+            else
+            {
+                if (target->isRunning())
+                    target->stop(FunctionParent::master());
+                const QString keepName = target->name(), keepPath = target->path(true);
+                const bool ok = target->copyFrom(copy);
+                target->setName(keepName);
+                target->setPath(keepPath);
+                delete copy;
+                if (ok)
+                {
+                    fnMap.insert(fid, target->id());
+                    replaced++;
+                    fnOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(target->id()) }, { "name", keepName },
+                                              { "type", target->typeString() }, { "reused", true }, { "mode", "replace" } });
+                }
+                else
+                    notes.append(QString("„%1“ konnte nicht ersetzt werden").arg(from->name()));
+                return;
+            }
+        }
 
         copy->setName(uniqueName(from->name(), fnNames));
         if (!m_doc->addFunction(copy))
@@ -1108,6 +1387,8 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         }
         fnNames.insert(copy->name());
         fnMap.insert(fid, copy->id());
+        newFn.insert(fid);
+        created++;
         if (tardis)
             tardis->enqueueAction(Tardis::FunctionCreate, copy->id(), QVariant(), tardis->actionToByteArray(Tardis::FunctionCreate, copy->id()));
         fnOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(copy->id()) }, { "name", copy->name() }, { "type", copy->typeString() } });
@@ -1117,9 +1398,33 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         importFunction(fid);
     if (droppedChGroups)
         notes.append(QString("%1 Kanalgruppen in Szenen wurden nicht übernommen").arg(droppedChGroups));
+    if (replaced)
+        notes.append(QString("%1 Funktionen ersetzt (nicht Teil von Rückgängig)").arg(replaced));
+    undoStep.reset();
+
+    // --- LightDeck-Daten: Lieder, Layouts, Pläne, Raum, Licht nach Musik (Verweise über die Zuordnungen von oben)
+    LdcMergeExtra::Maps xm;
+    xm.fn = fnMap;
+    xm.fx = fxMap;
+    xm.group = groupMap;
+    xm.chgroup = chgMap;
+    xm.newFn = newFn;
+    xm.newFx = newFx;
+    xm.newChgroup = newChg;
+    QJsonObject extraBefore;
+    const QJsonObject extraOut = LdcMergeExtra::apply(pd, ldSrc, xsel, names, xm, notes, extraBefore);
+    QJsonObject extraRevs;
+    for (auto it = extraBefore.constBegin(); it != extraBefore.constEnd(); ++it)
+        extraRevs.insert(it.key(), qint64(extraRev(it.key())));
+    if (!chgOut.isEmpty())
+        broadcast("fixtures", "chgroup.list", chgroupList());
 
     m_doc->setModified();
-    return QJsonObject{ { "fixtures", fxOut }, { "groups", groupOut }, { "palettes", palOut }, { "functions", fnOut },
-                        { "autoAdded", autoAdded }, { "notes", notes },
+    return QJsonObject{ { "fixtures", fxOut }, { "groups", groupOut }, { "palettes", palOut }, { "functions", fnOut }, { "channelGroups", chgOut },
+                        { "autoAdded", autoAdded }, { "notes", notes }, { "extra", extraOut },
+                        // alter Stand der geänderten LightDeck-Schlüssel (Zurücknehmen in projectmerge.js mit project.extra.set + ifRev)
+                        { "extraBefore", extraBefore }, { "extraRevs", extraRevs },
+                        // true: project.undo nimmt Lampen, Gruppen, Paletten und Funktionen dieses Imports zurück
+                        { "undoable", created > 0 },
                         { "installedDefinitions", installed }, { "modeNotes", modeNotes } };
 }

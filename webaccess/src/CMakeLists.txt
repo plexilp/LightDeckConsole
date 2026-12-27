@@ -51,6 +51,7 @@ if(qmlui)
         ../../lightdeck/server/ldcapi_smarthome.cpp ../../lightdeck/server/ldcsmarthometypes.cpp ../../lightdeck/server/ldcsmarthometypes.h ../../lightdeck/server/ldcapi_outputs.cpp ../../lightdeck/server/ldcapi_companion.cpp
         ../../lightdeck/server/ldclog.cpp ../../lightdeck/server/ldclog.h
         ../../lightdeck/server/ldcprojectdata.cpp ../../lightdeck/server/ldcprojectdata.h
+        ../../lightdeck/server/ldcmergeextra.cpp ../../lightdeck/server/ldcmergeextra.h ../../lightdeck/server/ldcapi_devlibrary.cpp
         ../../lightdeck/server/ldcauth.cpp ../../lightdeck/server/ldcauth.h
         ../../lightdeck/server/ldclevels.cpp ../../lightdeck/server/ldclevels.h
         ../../lightdeck/server/ldcmcp.cpp ../../lightdeck/server/ldcmcp_tools.cpp ../../lightdeck/server/ldcmcp.h

@@ -179,6 +179,7 @@ async function reloadShow() {
         layoutsVersion++; doSaveLayouts();   // nach Verbindungsabbruch: eigene Änderung jetzt senden (wird ggf. zusammengeführt)
       }
       await loadPiLayout();
+      takeDemoLayout();
       if (st.layoutId !== AUTO_LAYOUT && !curLayout()) st.layoutId = AUTO_LAYOUT;
       await refreshState();
       liveUnis = [...new Set(st.show.fixtures.map((f) => f.universe))];
@@ -528,6 +529,13 @@ async function refreshLayouts() {
     layoutsStale = true;
     setTimeout(() => { if (layoutsStale && api.connected && !savePending && !st.editing) refreshLayouts(); }, 3000);
   }
+}
+/** nach dem Laden eines Beispiels dessen Layout zeigen (sonst bliebe z. B. „Alle Funktionen (automatisch)“ und Seiten wie „Effekte“ unsichtbar) */
+let demoLayout = null;
+function takeDemoLayout() {
+  if (!demoLayout || KIOSK || !st.layouts.some((l) => l.id === demoLayout)) return false;
+  st.layoutId = demoLayout; localStorage.setItem(LAYOUT_PREF, demoLayout); st.pageId = null; demoLayout = null;
+  return true;
 }
 function chooseLayout(id) {
   if (KIOSK) return; // im Kiosk-Modus fest
@@ -2110,7 +2118,9 @@ $('#dlgDemo').addEventListener('click', async (e) => {
     banner(t('Beispiel wird geladen …'));
     let layouts = show.layouts;
     if (!layouts) { const layout = createLayout(ex.layout || ex.label, show.functions); layout.pages[0].name = t('Seite {n}', { n: 1 }); layouts = [layout]; }
+    demoLayout = layouts[0]?.id || null;
     const r = await importSimulatorShow(api, { ...show, layouts });
+    if (takeDemoLayout()) buildPads();   /* Layouts schon neu geladen: jetzt umschalten (sonst beim Neuladen in reloadShow) */
     banner(t('Beispiel geladen: {fixtures} Lampen, {functions} Funktionen. Zum Behalten unter ☰ › Projekte speichern.', { fixtures: r.fixtures, functions: r.functions }));
     setTimeout(() => banner(''), 6000);
   } catch (err) { banner(t('Beispiel: {error}', { error: err.message }), 'bad'); }

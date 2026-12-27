@@ -235,20 +235,25 @@ export function mountDeviceTypes(ctx, opts = {}) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupTypes');
   box.innerHTML = `<div class="row wrap dtkinds"><span class="seg" role="tablist" aria-label="${t('Art der Gerätetypen')}" data-kinds>
-        <button type="button" role="tab" data-kind="" class="on" aria-selected="true">${t('Alle')}</button><button type="button" role="tab" data-kind="dmx" aria-selected="false">${t('DMX')}</button><button type="button" role="tab" data-kind="smart" aria-selected="false">💡 ${t('Smart Home')}</button></span></div>
+        <button type="button" role="tab" data-kind="" class="on" aria-selected="true">${t('Alle')}</button><button type="button" role="tab" data-kind="dmx" aria-selected="false">${t('DMX')}</button><button type="button" role="tab" data-kind="smart" aria-selected="false">💡 ${t('Smart Home')}</button></span>
+      <span class="seg" role="tablist" aria-label="${t('Herkunft der Gerätetypen')}" data-srcs><button type="button" role="tab" data-src="" class="on" aria-selected="true">${t('Alle')}</button><button type="button" role="tab" data-src="builtin" aria-selected="false">${t('Mitgeliefert')}</button><button type="button" role="tab" data-src="device" aria-selected="false">💾 ${t('Auf diesem Gerät')}</button></span></div>
     <p class="muted small dtsmarthint" data-smarthint hidden>${t('Smart-Home-Lampen (Philips Hue) für den Ausgang „Smart Home“: mitgelieferte Hue-Modelle und eigene Typen. „Als Lampen anlegen“ unter Einrichten › Smart Home wählt den passenden Typ selbst. Abstrahlwinkel und Maße (Länge einer Leiste) unter „Technische Daten“ bestimmen das Licht im Raumbild. Eigene Smart-Home-Typen: einen mitgelieferten „Als eigenes Gerät kopieren“.')}</p>
     <div class="row wrap pghead">
       <input type="search" data-q placeholder="${t('Gerätetyp suchen, z. B. „Stairville Par“')}" aria-label="${t('Gerätetyp suchen')}" class="grow">
-      <label class="chk inline"><input type="checkbox" data-own> ${t('nur eigene')}</label>
       <label class="chk inline"><input type="checkbox" data-used> ${t('nur in der Show')}</label>
       <button type="button" data-newdef class="primary">${t('＋ Neues Gerät')}</button>
       ${infoTip(t('Hier pflegst du die Gerätetypen (Modelle mit ihren Modi und Kanälen). Lampen mit DMX-Adresse legst du unter <b>Geräte</b> an.\n      Standard-Geräte kannst du ansehen und als eigenes Gerät kopieren; eigene Geräte kannst du ändern.').replace(/<\/?b>/g, ''), 'Gerätetypen')}
       ${moreMenu([menuItem('data-impdef', '⬆', t('Lampentyp hochladen'), t('Eigenen Lampentyp aus QLC+ (.qxf), Avolites (.d4) oder ein ZIP hochladen – Datei hineinziehen oder auswählen')),
-        menuItem('data-expall', '⬇', t('Eigene exportieren'), t('Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)'))], t('Weitere Aktionen für Gerätetypen'))}
-      <input type="file" data-impfile accept=".qxf,.d4,.zip,application/zip,application/xml" multiple hidden></div>
+        menuItem('data-expall', '⬇', t('Eigene exportieren'), t('Alle eigenen Gerätetypen als ZIP mit .qxf-Dateien herunterladen (für QLC+ oder ein anderes LightDeck)')),
+        menuItem('data-projfile', '💾', t('Gerätetypen aus Projektdatei …'), t('Gerätetypen, die nur in einer Projektdatei (.qxw) stecken, auf diesem Gerät speichern'))], t('Weitere Aktionen für Gerätetypen'))}
+      <input type="file" data-impfile accept=".qxf,.d4,.zip,application/zip,application/xml" multiple hidden>
+      <input type="file" data-projinput accept=".qxw,application/xml,text/xml" hidden></div>
+    <div class="dtproj" data-projdefs hidden></div>
     <div class="dtwrap"><ul class="dtlist" data-list aria-label="${t('Gerätetypen')}"></ul><section class="dtdetail" data-detail aria-live="polite"></section></div>`;
   let items = [], usage = new Map(), cur = null, model = null, dirty = false, lastUndo = new Set(), seq = 0;
   let kind = '';   // '' alle, 'dmx', 'smart' (Smart-Home-Gerätetypen, library.search "smarthome")
+  let src = '';    // '' alle, 'builtin' mitgeliefert, 'device' auf diesem Gerät (eigene Bibliothek, ~/.qlcplus/fixtures)
+  let projDefs = { list: [], xml: '', name: '' };   // Gerätetypen, die nur in einer Projektdatei stecken (library.definition.project)
   const openCaps = new Set();   // aufgeklappte Kanäle (Name) bei „Kanäle und Bereiche“
   const keyOf = (x) => x.manufacturer + '\n' + x.model;
   const admin = () => api.can?.('admin') ?? true;
@@ -262,11 +267,11 @@ export function mountDeviceTypes(ctx, opts = {}) {
   async function search() {
     const my = ++seq;
     const q = box.querySelector('[data-q]').value.trim();
-    const own = box.querySelector('[data-own]').checked, used = box.querySelector('[data-used]').checked;
+    const own = src === 'device', used = box.querySelector('[data-used]').checked;
     try {
-      const r = await api.call('library.search', { q, limit: 500, ...(own ? { user: true } : {}), ...(kind ? { smarthome: kind === 'smart' } : {}) });
+      const r = await api.call('library.search', { q, limit: 500, ...(src ? { user: own } : {}), ...(kind ? { smarthome: kind === 'smart' } : {}) });
       if (my !== seq) return;
-      items = r.items.filter((x) => (!own || x.user) && (!used || usage.has(keyOf(x))));
+      items = r.items.filter((x) => (!src || x.user === own) && (!used || usage.has(keyOf(x))));
       // eigene und benutzte zuerst
       items.sort((a, b) => (b.user - a.user) || ((usage.has(keyOf(b)) ? 1 : 0) - (usage.has(keyOf(a)) ? 1 : 0)) || keyOf(a).localeCompare(keyOf(b)));
       items = items.slice(0, 200);
@@ -277,6 +282,24 @@ export function mountDeviceTypes(ctx, opts = {}) {
         || `<li class="muted small">${q ? t('Nichts gefunden.') : t('Keine Gerätetypen.')}</li>`;
       if (r.total > 500) ul.insertAdjacentHTML('beforeend', `<li class="muted small">${t('… weitere – bitte genauer suchen')}</li>`);
     } catch (e) { if (e.code !== 'closed') banner(t('Gerätetypen: {error}', { error: e.message }), 'bad'); }
+  }
+
+  /** Gerätetypen, die nur in der Projektdatei stecken (laufendes Projekt oder gewählte .qxw) – „Auf dem Gerät speichern“ */
+  async function loadProjDefs(xml = '', name = '') {
+    try {
+      const r = await api.call('library.definition.project', xml ? { xml } : {});
+      projDefs = { list: r.definitions.filter((d) => !d.inLibrary), xml, name };
+    } catch (e) { projDefs = { list: [], xml: '', name: '' }; if (xml) banner(tServer(e.message), 'bad'); }
+    renderProjDefs();
+    if (xml && !projDefs.list.length) { banner(t('In „{name}“ steckt kein Gerätetyp, der hier noch fehlt.', { name })); setTimeout(() => banner(''), 4000); }
+  }
+  function renderProjDefs() {
+    const el = box.querySelector('[data-projdefs]');
+    el.hidden = !projDefs.list.length;
+    if (!projDefs.list.length) { el.innerHTML = ''; return; }
+    el.innerHTML = `<b>${projDefs.name ? t('Nur in der Projektdatei „{name}“', { name: esc(projDefs.name) }) : t('Nur im Projekt')}</b>
+      <span class="muted small">${t('Diese Gerätetypen stecken nur in der Projektdatei. Auf dem Gerät gespeichert stehen sie allen Projekten zur Verfügung.')}</span>
+      <ul>${projDefs.list.map((d, i) => `<li><span translate="no"><small>${esc(d.manufacturer)}</small> ${esc(d.model)}</span>${admin() ? `<button type="button" data-projsave="${i}">💾 ${t('Auf dem Gerät speichern')}</button>` : ''}</li>`).join('')}</ul>`;
   }
 
   async function open(x) {
@@ -567,6 +590,11 @@ export function mountDeviceTypes(ctx, opts = {}) {
   // auch direkt auf die Liste der Gerätetypen ziehen
   box.addEventListener('dragover', (e) => { if ([...(e.dataTransfer?.types || [])].includes('Files')) e.preventDefault(); });
   box.addEventListener('drop', (e) => { if (e.dataTransfer?.files?.length) { e.preventDefault(); run([...e.dataTransfer.files]); } });
+  box.querySelector('[data-projinput]').addEventListener('change', async (e) => {
+    const f = e.target.files[0]; e.target.value = ''; if (!f) return;
+    if (f.size > 3.5 * 1024 * 1024) { banner(t('„{name}“ ist zu groß (höchstens 3,5 MB).', { name: f.name }), 'bad'); return; }
+    await loadProjDefs(await f.text(), f.name);
+  });
   box.querySelector('[data-impfile]').addEventListener('change', async (e) => {
     const files = [...e.target.files]; e.target.value = '';
     run(files);
@@ -658,6 +686,20 @@ export function mountDeviceTypes(ctx, opts = {}) {
         box.querySelector('[data-smarthint]').hidden = kind !== 'smart';
         return search();
       }
+      if (btn.dataset.src != null) {
+        src = btn.dataset.src;
+        box.querySelectorAll('[data-src]').forEach((b) => { b.classList.toggle('on', b === btn); b.setAttribute('aria-selected', String(b === btn)); });
+        return search();
+      }
+      if (btn.dataset.projsave != null) {
+        const d = projDefs.list[Number(btn.dataset.projsave)]; if (!d) return;
+        const r = await api.call('library.definition.install', { ...(projDefs.xml ? { xml: projDefs.xml } : {}), keys: [d.key] });
+        banner(r.installed.length ? t('„{name}“ ist jetzt auf diesem Gerät gespeichert.', { name: `${d.manufacturer} ${d.model}` }) : t('Nichts gespeichert (gibt es schon?).'), r.installed.length ? '' : 'bad');
+        setTimeout(() => banner(''), 3500);
+        projDefs.list = projDefs.list.filter((x) => x !== d); renderProjDefs();
+        return search();
+      }
+      if (btn.matches('[data-projfile]')) { box.querySelector('[data-projinput]').click(); return; }
       if (btn.matches('[data-newdef]')) return opts.onNew?.();
       if (btn.matches('[data-expall]')) return exportAll();
       if (btn.matches('[data-impdef]')) { imp.querySelector('[data-res]').hidden = true; imp.showModal(); return; }
@@ -679,7 +721,15 @@ export function mountDeviceTypes(ctx, opts = {}) {
         return open(cur);
       }
       if (btn.matches('[data-deldef]')) {
-        if (!(await uiConfirm(t('Gerätetyp „{name}“ löschen?', { name: `${model.manufacturer} ${model.model}` }), { danger: true, ok: t('Löschen') }))) return;
+        // Warnung, wenn gespeicherte Projekte den Typ benutzen (deren Lampen würden beim Öffnen „Generic“)
+        const u = await api.call('library.definition.usage', { manufacturer: model.manufacturer, model: model.model }).catch(() => null);
+        const name = `${model.manufacturer} ${model.model}`;
+        const msg = u?.projects?.length
+          ? tn(u.projects.length, 'Gerätetyp „{name}“ wird im gespeicherten Projekt {list} benutzt. Dort würden die Lampen beim nächsten Öffnen zu „Generic“. Trotzdem vom Gerät löschen?',
+            'Gerätetyp „{name}“ wird in {n} gespeicherten Projekten benutzt ({list}). Dort würden die Lampen beim nächsten Öffnen zu „Generic“. Trotzdem vom Gerät löschen?',
+            { name, list: u.projects.slice(0, 5).map((x) => `„${x}“`).join(', ') + (u.projects.length > 5 ? ' …' : '') })
+          : t('Gerätetyp „{name}“ löschen?', { name });
+        if (!(await uiConfirm(msg, { danger: true, ok: t('Löschen') }))) return;
         await api.call('library.definition.delete', { manufacturer: model.manufacturer, model: model.model });
         cur = null; model = null; dirty = false; render(); return search();
       }
@@ -756,7 +806,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
   box.addEventListener('change', (e) => {
     const el = e.target;
     if (el.matches('[data-q]')) return;
-    if (el.matches('[data-own], [data-used]')) return search();
+    if (el.matches('[data-used]')) return search();
     if (!model) return;
     // Bereiche eines Kanals
     const capHost = el.closest('details.dtcap');
@@ -849,7 +899,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
   window.addEventListener('pointercancel', endDrag);
 
   return {
-    async show() { await loadUsage(); await search(); if (!model) render(); },
+    async show() { await loadUsage(); await search(); if (!model) render(); if (!projDefs.xml) loadProjDefs(); },
     /** Gerätetyp direkt öffnen (z. B. aus der Geräteliste) */
     async select(manufacturer, model2) {
       await loadUsage();

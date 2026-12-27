@@ -70,11 +70,16 @@ function download(blob, name) {
   setTimeout(() => URL.revokeObjectURL(a.href), 5000);
 }
 
+/** Inhalt einer .ldcsong-Datei (auch für die Lieder-Bibliothek auf dem Gerät, songlibrary.js) */
+export async function buildSongFile(api, list) {
+  const r = await api.call('project.export.subset', songRefs(list));
+  return { format: 'ldcsong', version: 1, app: 'LightDeck Console', exported: new Date().toISOString(), songs: list, qxw: r.xml };
+}
+
 /** Lieder als .ldcsong herunterladen */
 export async function exportSongs(api, list) {
   if (!list.length) return null;
-  const r = await api.call('project.export.subset', songRefs(list));
-  const data = { format: 'ldcsong', version: 1, app: 'LightDeck Console', exported: new Date().toISOString(), songs: list, qxw: r.xml };
+  const data = await buildSongFile(api, list);
   const name = list.length === 1 ? `${safeName(list[0].title)}.ldcsong` : `${t('Lieder')}-${new Date().toISOString().slice(0, 10)}.ldcsong`;
   download(new Blob([JSON.stringify(data)], { type: 'application/json' }), name);
   return name;
@@ -180,16 +185,16 @@ export function mountSongImport(ctx, host) {
     $('[data-go]').hidden = false; $('[data-go]').disabled = false;
   }
 
-  async function load(f) {
-    if (!f) return;
-    if (f.size > MAX_UPLOAD) { banner(t('„{name}“ ist zu groß (höchstens 3,5 MB).', { name: f.name }), 'bad'); return; }
+  async function load(f, given = null) {
+    if (!f && !given) return;
+    if (f && f.size > MAX_UPLOAD) { banner(t('„{name}“ ist zu groß (höchstens 3,5 MB).', { name: f.name }), 'bad'); return; }
     zone.classList.add('busy'); $('[data-droptitle]').textContent = t('Wird gelesen …');
     try {
-      let data = null;
-      try { data = JSON.parse(await f.text()); } catch { /* unten gemeldet */ }
+      let data = given?.data ?? null;
+      if (f) try { data = JSON.parse(await f.text()); } catch { /* unten gemeldet */ }
       if (!data || data.format !== 'ldcsong' || !Array.isArray(data.songs) || !data.songs.length || typeof data.qxw !== 'string') throw new Error(t('Keine Lied-Datei (.ldcsong)'));
       if (data.version > 1) throw new Error(t('Die Datei stammt aus einer neueren Fassung – bitte LightDeck Console aktualisieren.'));
-      file = data; fileName = f.name;
+      file = data; fileName = f ? f.name : given.name;
       pv = await api.call('project.merge.preview', { xml: data.qxw });
       // Vorschlag: gleiche Lampe (Name, Typ, Modus) weiterbenutzen, sonst neu anlegen
       fxChoice = new Map(pv.fixtures.map((x) => [x.id, x.match !== null && x.match !== undefined && x.candidates.some((c) => c.id === x.match) ? x.match : 'new']));
@@ -254,12 +259,14 @@ export function mountSongImport(ctx, host) {
   for (const ev of ['dragleave', 'dragend']) dlg.addEventListener(ev, (e) => { if (!dlg.contains(e.relatedTarget)) zone.classList.remove('over'); });
   dlg.addEventListener('drop', (e) => { e.preventDefault(); zone.classList.remove('over'); load(e.dataTransfer?.files?.[0]); });
 
+  function reset() {
+    file = null; pv = null; zone.hidden = false;
+    $('[data-pv]').hidden = true; $('[data-res]').hidden = true; $('[data-go]').hidden = true; $('[data-sum]').textContent = '';
+    $('[data-close]').textContent = t('Abbrechen');
+  }
   return {
-    open() {
-      file = null; pv = null; zone.hidden = false;
-      $('[data-pv]').hidden = true; $('[data-res]').hidden = true; $('[data-go]').hidden = true; $('[data-sum]').textContent = '';
-      $('[data-close]').textContent = t('Abbrechen');
-      dlg.showModal();
-    },
+    open() { reset(); dlg.showModal(); },
+    /** Lied aus der Bibliothek auf dem Gerät (songlibrary.js): gleicher Dialog, ohne Datei */
+    async openData(data, name) { reset(); zone.hidden = true; dlg.showModal(); await load(null, { data, name: `📚 ${name}` }); if (!file) zone.hidden = false; },
   };
 }
