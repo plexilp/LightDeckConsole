@@ -2492,7 +2492,11 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
   assert.strictEqual((await a.call('function.start', { id: 999 })).error.code, 'notfound');
   assert.strictEqual((await a.call('engine.grandMaster.set', { value: 300 })).error.code, 'invalid');
   assert.strictEqual((await a.call('subscribe', { topics: ['universe.99'] })).error.code, 'invalid');
-  const bad = await new Promise((ok) => { a.ws.once('message', (m) => ok(JSON.parse(String(m)))); a.ws.send('kein json'); });
+  // Ereignisse (z. B. Autospeichern) können dazwischenkommen – auf die Antwort ohne "event" warten
+  const bad = await new Promise((ok) => {
+    const h = (m) => { const j = JSON.parse(String(m)); if (j.event) return; a.ws.off('message', h); ok(j); };
+    a.ws.on('message', h); a.ws.send('kein json');
+  });
   assert.strictEqual(bad.error.code, 'parse');
   // zu große Nachricht: Verbindung wird geschlossen, der Server läuft weiter
   const big = client(); await big.open;
