@@ -59,6 +59,8 @@ export async function loadShow(api) {
   for (const f of show.fixtures) f.pooled = !!info?.pool && f.universe === info.pool;
   // Funktionsarten, die der Simulator nicht kennt (Kollektion, RGB-Matrix, Show, Audio, Video, Skript, Sequenz):
   // als einfache Kacheln (Start/Stopp), damit sie in Bedienen und Layouts verfügbar sind
+  // versteckte Szenen (gebundene Werte einer Sequenz, „… (Werte)“) zeigt function.list nicht – hier auch nicht als Kachel
+  if (fnList.length) { const visible = new Set(fnList.map((f) => f.id)); show.functions = show.functions.filter((f) => f.type !== 'scene' || visible.has(f.qlcFid)); }
   const known = new Set(show.functions.map((f) => f.qlcFid));
   for (const f of fnList) {
     if (known.has(f.id)) continue;

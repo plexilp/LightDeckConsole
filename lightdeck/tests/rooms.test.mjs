@@ -1,7 +1,8 @@
 // Offline-Test (Node, ohne Server): Umgebungen (web/sim/rooms.js) und Beispielprojekte (web/sim/examples.js).
 // Maße der Regler werden eingehalten, alle Objekte liegen im Raum (im Freien: auf dem Gelände), Regler werden begrenzt,
 // Lampen der Beispiele hängen im Raum, Adressen überschneiden sich nicht, Szenen/Abläufe/Gruppen/Layouts zeigen auf Vorhandenes,
-// Moving Heads zielen wirklich auf ihren Punkt, Lampen wandern beim Wechsel der Umgebung mit.
+// Moving Heads zielen wirklich auf ihren Punkt, Lampen wandern beim Wechsel der Umgebung mit; Effekte (RGB-Muster, Sequenz, Kollektionen,
+// Show, Licht nach Musik, Seite „Effekte“) je Beispiel samt Import.
 //   node lightdeck/tests/rooms.test.mjs
 import assert from 'node:assert';
 import { ROOMS, ROOM_CATS, buildRoom, roomDefaults, roomParams, roomsByCat, scaleFixtures, lampsOutside } from '../web/sim/rooms.js';
@@ -123,7 +124,11 @@ for (const [key, ex] of Object.entries(EXAMPLES)) {
   // baut ein gültiges Projekt für QLC+ (wie der Import beim Laden)
   const { xml } = buildImport({ ...show, layouts: show.layouts || [] });
   ok((xml.match(/<Fixture>/g) || []).length === show.fixtures.length, `${key}: alle Lampen im Projekt`);
-  ok((xml.match(/<Function ID="\d+" Type=/g) || []).length === show.functions.length, `${key}: alle Funktionen im Projekt`);
+  // je Sequenz kommt eine versteckte gebundene Szene dazu (wie sequence.create in QLC+)
+  const nSeq = show.functions.filter((f) => f.type === 'sequence').length;
+  ok((xml.match(/<Function ID="\d+" Type=/g) || []).length === show.functions.length + nSeq, `${key}: alle Funktionen im Projekt (+${nSeq} gebundene Szene)`);
+  ok((xml.match(/<Function ID="\d+" Type="Scene"[^>]*Hidden="True"/g) || []).length === nSeq, `${key}: gebundene Szenen versteckt`);
+  checkEffects(key, show, xml);
   // Moving Heads: Pan/Tilt der Szenen zeigen in die Richtung des Ziels (hier: jede Szene mit Position, Strahl nach unten/vorn plausibel)
   for (const f of show.fixtures.filter(isMovingF)) {
     for (const s of show.functions.filter((x) => x.type === 'scene' && x.values[f.id])) {
@@ -134,6 +139,71 @@ for (const [key, ex] of Object.entries(EXAMPLES)) {
       ok(Math.abs(Math.hypot(...d) - 1) < 1e-6 && Math.abs(st.tilt) <= f.tiltRange / 2 + 0.5, `${key}/${s.name}: ${f.name} Tilt im Bereich`);
     }
   }
+}
+
+// ---------------------------------------------------------------- Effekte der Beispiele (sim/exeffects.js, Import js/simextras.js)
+/** RGB-Muster, Sequenz, Kollektionen, Show, Licht nach Musik und Seite „Effekte“: vorhanden, Verweise lösen sich auf, Import schreibt alles */
+function checkEffects(key, show, xml) {
+  const fn = new Map(show.functions.map((f) => [f.id, f])), fx = new Map(show.fixtures.map((f) => [f.id, f])), gr = new Map(show.groups.map((g) => [g.id, g]));
+  const of = (type) => show.functions.filter((f) => f.type === type);
+  const church = EXAMPLES[key].cat === 'church';
+  // RGB-Muster: auf einer vorhandenen Gruppe mit farbigen Lampen, Skript bekannt; Kirchen nur dezente Muster
+  const pats = of('matrix');
+  ok(pats.length >= 1, `${key}: mindestens ein RGB-Muster`);
+  for (const m of pats) {
+    const g = gr.get(m.group);
+    ok(g && g.fixtures.length && g.fixtures.every((id) => fx.get(id).channels.some((c) => c.role === 'red')), `${key}/${m.name}: Gruppe mit RGB-Lampen`);
+    ok(['Regenbogen', 'Komet', 'Funkeln', 'Farbwelle', 'One By One', 'Alternate'].includes(m.algorithm) && m.duration >= 40, `${key}/${m.name}: Skript ${m.algorithm}, Tempo`);
+    if (church) ok(['Funkeln', 'Farbwelle', 'Regenbogen'].includes(m.algorithm) && (m.algorithm !== 'Regenbogen' || m.properties.art === 'alle gleichzeitig') && m.duration >= 120, `${key}/${m.name}: in der Kirche dezent`);
+    if (g.grid) ok(new Set(Object.values(g.grid.pos).map(String)).size === g.fixtures.length, `${key}/${g.name}: Raster ohne doppelte Plätze`);
+  }
+  if (!church) ok(pats.some((m) => ['Regenbogen', 'Komet', 'One By One'].includes(m.algorithm) && m.properties.art !== 'alle gleichzeitig'), `${key}: kräftiges Muster (Regenbogen/Komet/Lauflicht)`);
+  // Sequenz: ≥2 Schritte, Werte nur für ihre Lampen, passende Kanalzahl
+  const seqs = of('sequence');
+  ok(seqs.length >= 1, `${key}: Sequenz`);
+  for (const q of seqs) {
+    ok(q.steps.length >= 2 && q.fixtures.every((id) => fx.has(id)), `${key}/${q.name}: Schritte und Lampen`);
+    ok(q.steps.every((st) => Object.entries(st.values).every(([id, v]) => q.fixtures.includes(id) && v.length === fx.get(id).channels.length)), `${key}/${q.name}: Werte je Lampe`);
+  }
+  // Kollektionen: ≥2 Funktionen, alle vorhanden
+  ok(of('collection').length >= 1, `${key}: Kollektion`);
+  for (const c of of('collection')) ok(c.functions.length >= 2 && c.functions.every((id) => fn.has(id)), `${key}/${c.name}: Funktionen vorhanden`);
+  // Show: ≥2 Spuren, ≥2 Einträge, Ein-/Ausblenden, Marker, Verweise
+  const shows = of('show');
+  ok(shows.length === 1, `${key}: eine Show`);
+  for (const sh of shows) {
+    const items = sh.tracks.flatMap((tr) => tr.items);
+    ok(sh.tracks.length >= 2 && items.length >= 2, `${key}/${sh.name}: Spuren und Einträge`);
+    ok(items.every((it) => fn.has(it.fn) && it.fn !== sh.id && it.duration > 0), `${key}/${sh.name}: Einträge zeigen auf Funktionen`);
+    ok(items.some((it) => it.fadeIn > 0) && items.some((it) => it.fadeOut > 0), `${key}/${sh.name}: Ein- und Ausblendzeiten`);
+    ok(sh.markers.length >= 2 && sh.markers.every((m) => m.name && m.t >= 0), `${key}/${sh.name}: Marker`);
+  }
+  // Licht nach Musik: vorbereitet, aber aus
+  const at = show.audioTriggers;
+  ok(at && at.enabled === false && at.bars.length >= 2 && at.bars.every((b) => fn.has(b.fn) && b.bar >= 0 && b.bar <= at.bands), `${key}: Licht nach Musik (aus) mit Regeln`);
+  // Seite „Effekte“: Muster, Sequenz, Kollektionen, Licht nach Musik, Show
+  const page = show.layouts[0].pages.find((p) => p.name === 'Effekte');
+  ok(page, `${key}: Seite Effekte`);
+  const tiles = new Set(page.items.filter((it) => it.type === 'fn').map((it) => it.fn));
+  ok([...pats, ...seqs, ...of('collection')].every((f) => tiles.has(f.id)), `${key}: Kacheln für Muster, Sequenz, Kollektionen`);
+  ok(page.items.some((it) => it.type === 'audio') && page.items.some((it) => it.type === 'show' && it.fn === shows[0].id), `${key}: Licht nach Musik und Show auf der Seite`);
+  ok(show.layouts[0].pages.length >= 2 && show.layouts[0].pages[0].name !== 'Effekte', `${key}: bisherige Seiten bleiben`);
+  // Import: XML und <LightDeck>-Abschnitt
+  const imp = buildImport({ ...show, layouts: show.layouts });
+  const ids = new Map([...imp.show.functions, ...imp.show.extFunctions].map((f) => [f.id, f.qlcFid]));
+  ok(imp.show.extFunctions.length === pats.length + seqs.length + of('collection').length + shows.length, `${key}: Import übernimmt alle weiteren Funktionen`);
+  ok(new Set(ids.values()).size === ids.size, `${key}: Funktions-IDs eindeutig`);
+  const groupIds = new Set([...xml.matchAll(/<FixtureGroup ID="(\d+)">/g)].map((m) => m[1]));
+  for (const m of xml.matchAll(/Type="RGBMatrix"[\s\S]*?<FixtureGroup>(\d+)<\/FixtureGroup>/g)) ok(groupIds.has(m[1]), `${key}: Muster zeigt auf Gruppe ${m[1]}`);
+  ok((xml.match(/Type="RGBMatrix"/g) || []).length === pats.length && (xml.match(/<Algorithm Type="Script">/g) || []).length === pats.length, `${key}: Muster im Projekt`);
+  for (const q of seqs) ok(new RegExp(`<Function ID="${ids.get(q.id)}" Type="Sequence"[^>]*BoundScene="\\d+"`).test(xml), `${key}: Sequenz mit gebundener Szene`);
+  ok(/<ShowFunction ID="\d+" StartTime="\d+" Duration="\d+"[^>]*FadeIn="\d+"/.test(xml) && (xml.match(/<Track ID=/g) || []).length >= 2, `${key}: Show mit Spuren und Ein-/Ausblenden`);
+  const raw = xml.match(/<LightDeck Version="1">([\s\S]*)<\/LightDeck>/)[1].replace(/&quot;/g, '"').replace(/&apos;/g, "'").replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&amp;/g, '&');
+  const extra = JSON.parse(raw), qids = new Set(ids.values());
+  ok(extra.audioTriggers?.enabled === false && extra.audioTriggers.bars.every((b) => qids.has(b.function)), `${key}: Licht nach Musik im Projekt (QLC+-IDs)`);
+  ok(extra.showMarkers?.[String(ids.get(shows[0].id))]?.length >= 2, `${key}: Show-Marker im Projekt`);
+  const ep = extra.layouts[0].pages.find((p) => p.name === 'Effekte');
+  ok(ep.items.some((it) => it.type === 'audio') && ep.items.some((it) => it.type === 'show' && it.fn === 'fn' + ids.get(shows[0].id)), `${key}: Elemente der Seite Effekte überstehen den Import`);
 }
 
 // ---------------------------------------------------------------- aimAt: Strahl trifft den Zielpunkt
