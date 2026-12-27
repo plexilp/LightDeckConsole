@@ -560,6 +560,159 @@ void HueBackend::pair(const QString &address, const QString &bridgeId, const QSt
     });
 }
 
+QVariantMap HueBackend::classifyLight(const QJsonObject &light, const QJsonObject &device, int segments)
+{
+    // Antworten der Bridge sind fremde Daten: nur kurze, geprüfte Kennungen übernehmen
+    static const QRegularExpression modelRx(QStringLiteral("^[A-Za-z0-9._-]{1,24}$")), archRx(QStringLiteral("^[a-z0-9_]{1,40}$"));
+    const QJsonObject pd = device.value("product_data").toObject();
+    QString model = pd.value("model_id").toString(), arch = pd.value("product_archetype").toString();
+    if (arch.isEmpty())
+        arch = light.value("metadata").toObject().value("archetype").toString();
+    if (!modelRx.match(model).hasMatch())
+        model.clear();
+    if (!archRx.match(arch).hasMatch())
+        arch.clear();
+    QString product = pd.value("product_name").toString().simplified().left(60);
+
+    // Art: mehrere Abschnitte (Gradient), Farbe, nur Weiß (Farbtemperatur), nur Helligkeit; ohne jede Angabe unbekannt
+    QString kind;
+    const bool known = !device.isEmpty() || light.contains("color") || light.contains("color_temperature") || light.contains("dimming");
+    if (known)
+    {
+        if (segments > 1)
+            kind = QStringLiteral("gradient");
+        else if (light.value("color").isObject())
+            kind = QStringLiteral("color");
+        else if (light.value("color_temperature").isObject())
+            kind = QStringLiteral("ct");
+        else
+            kind = QStringLiteral("dim");
+    }
+
+    // Bauform aus dem Archetyp (Liste in aiohue DeviceArchetypes)
+    static const QStringList strips = { "hue_lightstrip", "hue_lightstrip_tv", "hue_lightstrip_pc", "string_light", "hue_tube",
+                                        "flexible_tube", "rigid_tube", "hue_neon", "hue_play_wallwasher", "string_permanent" };
+    static const QStringList spots = { "spot_bulb", "single_spot", "double_spot", "recessed_ceiling", "ground_spot", "wall_spot",
+                                       "pendant_spot", "flood_bulb" };
+    static const QStringList tables = { "table_shade", "table_wash", "floor_shade", "floor_lantern", "hue_go", "hue_iris", "hue_bloom",
+                                        "flexible_lamp", "hue_go_xxl" };
+    QString shape;
+    if (kind == QLatin1String("gradient") || strips.contains(arch) || model.startsWith(QLatin1String("LCX")))
+        shape = QStringLiteral("strip");
+    else if (arch == QLatin1String("hue_play") || arch == QLatin1String("hue_centris"))
+        shape = QStringLiteral("bar");
+    else if (spots.contains(arch))
+        shape = QStringLiteral("spot");
+    else if (tables.contains(arch))
+        shape = QStringLiteral("table");
+    else if (!arch.isEmpty() || known)
+        shape = QStringLiteral("bulb");
+
+    // Familie = mitgelieferter Gerätetyp; E27-Birnen (classic/sultan bulb) mit Farbe (LCA…/LCT…) bzw. nur Weiß (LTA…/LTW…)
+    static const QStringList e27 = { "classic_bulb", "sultan_bulb", "vintage_bulb", "edison_bulb", "large_globe_bulb", "small_globe_bulb",
+                                     "ellipse_bulb" };
+    static const QRegularExpression colorRx(QStringLiteral("^LC[AT][0-9]{3}$")), ctRx(QStringLiteral("^LT[AW][0-9]{3}$"));
+    QString family;
+    if (kind == QLatin1String("gradient"))
+        family = QStringLiteral("hue-gradient");
+    else if (e27.contains(arch) && kind == QLatin1String("color") && colorRx.match(model).hasMatch())
+        family = QStringLiteral("hue-e27-color");
+    else if (e27.contains(arch) && kind == QLatin1String("ct") && ctRx.match(model).hasMatch())
+        family = QStringLiteral("hue-e27-ct");
+
+    QVariantMap out{ { "kind", kind }, { "shape", shape }, { "family", family } };
+    if (!model.isEmpty())
+        out.insert("model", model);
+    if (!product.isEmpty())
+        out.insert("product", product);
+    if (!arch.isEmpty())
+        out.insert("archetype", arch);
+    return out;
+}
+
+QVariantList HueBackend::buildAreas(const QJsonDocument &confDoc, const QJsonDocument &entDoc, const QJsonDocument &lightDoc,
+                                    const QJsonDocument &devDoc)
+{
+    QHash<QString, QJsonObject> lights, devices;
+    QHash<QString, QString> entLight, entOwner;
+    int seenLights = 0, seenDevices = 0, seenEnt = 0;
+    for (const QJsonValue &v : lightDoc.object().value("data").toArray())
+        if (seenLights++ < 1024)
+            lights.insert(v.toObject().value("id").toString().left(64), v.toObject());
+    for (const QJsonValue &v : devDoc.object().value("data").toArray())
+        if (seenDevices++ < 1024)
+            devices.insert(v.toObject().value("id").toString().left(64), v.toObject());
+    for (const QJsonValue &v : entDoc.object().value("data").toArray())
+    {
+        if (seenEnt++ >= 1024)
+            break;
+        const QJsonObject e = v.toObject();
+        const QString id = e.value("id").toString().left(64);
+        entLight.insert(id, e.value("renderer_reference").toObject().value("rid").toString().left(64));
+        entOwner.insert(id, e.value("owner").toObject().value("rid").toString().left(64));
+    }
+    QVariantList areas;
+    for (const QJsonValue &cv : confDoc.object().value("data").toArray())
+    {
+        const QJsonObject c = cv.toObject();
+        const QString id = c.value("id").toString();
+        if (!isAreaId(id) || areas.size() >= kMaxAreas)   // geht in den URL-Pfad und in jede Stream-Nachricht
+            continue;
+        QString name = c.value("metadata").toObject().value("name").toString();
+        if (name.isEmpty())
+            name = c.value("name").toString();
+        const QJsonArray chs = c.value("channels").toArray();
+        auto entOf = [](const QJsonObject &ch)
+        {
+            return ch.value("members").toArray().first().toObject().value("service").toObject().value("rid").toString().left(64);
+        };
+        QHash<QString, int> perEnt, devIndex;
+        for (int i = 0; i < chs.size() && i < kMaxChannels * 4; i++)
+            perEnt[entOf(chs.at(i).toObject())]++;
+        QHash<QString, int> seen;
+        QSet<int> ids;
+        QVariantList channels;
+        for (const QJsonValue &chv : chs)
+        {
+            if (channels.size() >= kMaxChannels)   // so viele Kanäle hat ein Entertainment-Bereich höchstens
+                break;
+            const QJsonObject ch = chv.toObject();
+            const QString ent = entOf(ch);
+            const QJsonObject light = lights.value(entLight.value(ent));
+            QString lname = light.value("metadata").toObject().value("name").toString().simplified().left(60);
+            const int lampId = ch.value("channel_id").toInt(-1);
+            if (lampId < 0 || lampId > 255 || ids.contains(lampId))
+                continue;
+            ids.insert(lampId);
+            if (lname.isEmpty())
+                lname = QStringLiteral("Hue %1").arg(lampId + 1);
+            const int segments = qBound(1, perEnt.value(ent), kMaxChannels);
+            QVariantMap out{ { "lamp", lampId }, { "name", segments > 1 ? lname + QStringLiteral(" %1").arg(++seen[ent]) : lname } };
+            // Typ-Erkennung: Gerät über den Entertainment-Dienst (owner), sonst über die Lampe
+            QString devId = entOwner.value(ent);
+            if (devId.isEmpty())
+                devId = light.value("owner").toObject().value("rid").toString().left(64);
+            const QJsonObject device = devices.value(devId);
+            const QVariantMap info = classifyLight(light, device, segments);
+            if (!info.value("kind").toString().isEmpty())
+            {
+                out.insert(info);
+                if (!devIndex.contains(ent))
+                    devIndex.insert(ent, devIndex.size());
+                // Abschnitte eines Geräts gehören zusammen (eine Lampe mit mehreren Köpfen)
+                out.insert("device", devIndex.value(ent));
+                out.insert("base", lname);
+                out.insert("segment", qBound(0, ch.value("members").toArray().first().toObject().value("index").toInt(0), 63));
+                out.insert("segments", segments);
+            }
+            channels.append(out);
+        }
+        areas.append(QVariantMap{ { "id", id }, { "name", name.left(60) }, { "status", c.value("status").toString().left(20) },
+                                  { "type", c.value("configuration_type").toString().left(20) }, { "channels", channels } });
+    }
+    return areas;
+}
+
 void HueBackend::refreshAreas()
 {
     if (m_user.isEmpty() || m_loadingAreas)
@@ -591,79 +744,39 @@ void HueBackend::refreshAreas()
             {
                 if (!err3.isEmpty() || st3 >= 300)
                     return fail(st3, err3, lightDoc);
-                QHash<QString, QString> lightName, entLight;
-                for (const QJsonValue &v : lightDoc.object().value("data").toArray())
-                    lightName.insert(v.toObject().value("id").toString(),
-                                     v.toObject().value("metadata").toObject().value("name").toString().left(60));
-                for (const QJsonValue &v : entDoc.object().value("data").toArray())
-                    entLight.insert(v.toObject().value("id").toString(),
-                                    v.toObject().value("renderer_reference").toObject().value("rid").toString());
-                QVariantList areas;
-                bool stillThere = false;
-                for (const QJsonValue &cv : confDoc.object().value("data").toArray())
+                // Geräte (Modell, Produktname, Bauform) für die Typ-Erkennung – ohne sie (Fehler, alte Bridge) bleibt es beim
+                // allgemeinen Gerätetyp
+                rest("GET", QStringLiteral("/clip/v2/resource/device"), QJsonDocument(),
+                     [this, confDoc, entDoc, lightDoc](int st4, const QJsonDocument &devDoc, const QString &err4)
                 {
-                    const QJsonObject c = cv.toObject();
-                    const QString id = c.value("id").toString();
-                    if (!isAreaId(id) || areas.size() >= kMaxAreas)   // geht in den URL-Pfad und in jede Stream-Nachricht
-                        continue;
-                    QString name = c.value("metadata").toObject().value("name").toString();
-                    if (name.isEmpty())
-                        name = c.value("name").toString();
-                    QVariantList channels;
-                    QHash<QString, int> perLight;
-                    const QJsonArray chs = c.value("channels").toArray();
-                    for (const QJsonValue &chv : chs)
+                    const QJsonDocument devices = err4.isEmpty() && st4 < 300 ? devDoc : QJsonDocument();
+                    m_areas = buildAreas(confDoc, entDoc, lightDoc, devices);
+                    bool stillThere = false;
+                    for (const QVariant &a : std::as_const(m_areas))
+                        if (a.toMap().value("id").toString() == m_areaId)
+                        {
+                            stillThere = true;
+                            m_areaName = a.toMap().value("name").toString();
+                        }
+                    const QVariantList &areas = m_areas;
+                    m_loadingAreas = false;
+                    if (m_error == QLatin1String("areas") || m_error == QLatin1String("auth") || m_error == QLatin1String("unreachable")
+                        || m_error == QLatin1String("cert"))
+                        m_error.clear();
+                    if (!stillThere && !m_areaId.isEmpty())
                     {
-                        const QString ent = chv.toObject().value("members").toArray().first().toObject()
-                                                .value("service").toObject().value("rid").toString();
-                        perLight[entLight.value(ent)]++;
+                        m_areaId.clear();
+                        m_areaName.clear();
                     }
-                    QHash<QString, int> seen;
-                    QSet<int> ids;
-                    for (const QJsonValue &chv : chs)
+                    // genau ein Bereich: gleich wählen
+                    if (m_areaId.isEmpty() && areas.size() == 1)
                     {
-                        if (channels.size() >= kMaxChannels)   // so viele Kanäle hat ein Entertainment-Bereich höchstens
-                            break;
-                        const QJsonObject ch = chv.toObject();
-                        const QString ent = ch.value("members").toArray().first().toObject().value("service").toObject().value("rid").toString();
-                        const QString light = entLight.value(ent);
-                        QString lname = lightName.value(light);
-                        const int lampId = ch.value("channel_id").toInt(-1);
-                        if (lampId < 0 || lampId > 255 || ids.contains(lampId))
-                            continue;
-                        ids.insert(lampId);
-                        if (lname.isEmpty())
-                            lname = QStringLiteral("Hue %1").arg(lampId + 1);
-                        if (perLight.value(light) > 1)
-                            lname += QStringLiteral(" %1").arg(++seen[light]);
-                        channels.append(QVariantMap{ { "lamp", lampId }, { "name", lname } });
+                        m_areaId = areas.first().toMap().value("id").toString();
+                        m_areaName = areas.first().toMap().value("name").toString();
                     }
-                    areas.append(QVariantMap{ { "id", id }, { "name", name.left(60) }, { "status", c.value("status").toString().left(20) },
-                                              { "type", c.value("configuration_type").toString().left(20) }, { "channels", channels } });
-                    if (id == m_areaId)
-                    {
-                        stillThere = true;
-                        m_areaName = name.left(60);
-                    }
-                }
-                m_areas = areas;
-                m_loadingAreas = false;
-                if (m_error == QLatin1String("areas") || m_error == QLatin1String("auth") || m_error == QLatin1String("unreachable")
-                    || m_error == QLatin1String("cert"))
-                    m_error.clear();
-                // genau ein Bereich: gleich wählen
-                if (!stillThere && !m_areaId.isEmpty())
-                {
-                    m_areaId.clear();
-                    m_areaName.clear();
-                }
-                if (m_areaId.isEmpty() && areas.size() == 1)
-                {
-                    m_areaId = areas.first().toMap().value("id").toString();
-                    m_areaName = areas.first().toMap().value("name").toString();
-                }
-                saveConfig();
-                emit changed();
+                    saveConfig();
+                    emit changed();
+                });
             });
         });
     });

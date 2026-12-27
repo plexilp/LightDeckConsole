@@ -1,0 +1,814 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<!-- LightDeck Console (Apache-2.0): Philips Hue Gradient Lightstrip (z. B. LCX004, Play Gradient LCX001–LCX006) für den Ausgang „Smart Home“.
+     Ein Gerät mit einem Kopf je Abschnitt (Hue Entertainment meldet je Abschnitt einen Kanal); „Als Lampen anlegen“ wählt den Modus
+     mit der passenden Zahl Abschnitte. Rot/Grün/Blau je Abschnitt, Helligkeit für die ganze Leiste. -->
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator>
+  <Name>LightDeck Console</Name>
+  <Version>1</Version>
+  <Author>LightDeck Console</Author>
+ </Creator>
+ <Manufacturer>Philips Hue</Manufacturer>
+ <Model>Gradient Lightstrip</Model>
+ <Type>LED Bar (Pixels)</Type>
+ <Channel Name="Helligkeit" Preset="IntensityMasterDimmer"/>
+ <Channel Name="Rot 1" Preset="IntensityRed"/>
+ <Channel Name="Grün 1" Preset="IntensityGreen"/>
+ <Channel Name="Blau 1" Preset="IntensityBlue"/>
+ <Channel Name="Rot 2" Preset="IntensityRed"/>
+ <Channel Name="Grün 2" Preset="IntensityGreen"/>
+ <Channel Name="Blau 2" Preset="IntensityBlue"/>
+ <Channel Name="Rot 3" Preset="IntensityRed"/>
+ <Channel Name="Grün 3" Preset="IntensityGreen"/>
+ <Channel Name="Blau 3" Preset="IntensityBlue"/>
+ <Channel Name="Rot 4" Preset="IntensityRed"/>
+ <Channel Name="Grün 4" Preset="IntensityGreen"/>
+ <Channel Name="Blau 4" Preset="IntensityBlue"/>
+ <Channel Name="Rot 5" Preset="IntensityRed"/>
+ <Channel Name="Grün 5" Preset="IntensityGreen"/>
+ <Channel Name="Blau 5" Preset="IntensityBlue"/>
+ <Channel Name="Rot 6" Preset="IntensityRed"/>
+ <Channel Name="Grün 6" Preset="IntensityGreen"/>
+ <Channel Name="Blau 6" Preset="IntensityBlue"/>
+ <Channel Name="Rot 7" Preset="IntensityRed"/>
+ <Channel Name="Grün 7" Preset="IntensityGreen"/>
+ <Channel Name="Blau 7" Preset="IntensityBlue"/>
+ <Channel Name="Rot 8" Preset="IntensityRed"/>
+ <Channel Name="Grün 8" Preset="IntensityGreen"/>
+ <Channel Name="Blau 8" Preset="IntensityBlue"/>
+ <Channel Name="Rot 9" Preset="IntensityRed"/>
+ <Channel Name="Grün 9" Preset="IntensityGreen"/>
+ <Channel Name="Blau 9" Preset="IntensityBlue"/>
+ <Channel Name="Rot 10" Preset="IntensityRed"/>
+ <Channel Name="Grün 10" Preset="IntensityGreen"/>
+ <Channel Name="Blau 10" Preset="IntensityBlue"/>
+ <Channel Name="Rot 11" Preset="IntensityRed"/>
+ <Channel Name="Grün 11" Preset="IntensityGreen"/>
+ <Channel Name="Blau 11" Preset="IntensityBlue"/>
+ <Channel Name="Rot 12" Preset="IntensityRed"/>
+ <Channel Name="Grün 12" Preset="IntensityGreen"/>
+ <Channel Name="Blau 12" Preset="IntensityBlue"/>
+ <Channel Name="Rot 13" Preset="IntensityRed"/>
+ <Channel Name="Grün 13" Preset="IntensityGreen"/>
+ <Channel Name="Blau 13" Preset="IntensityBlue"/>
+ <Channel Name="Rot 14" Preset="IntensityRed"/>
+ <Channel Name="Grün 14" Preset="IntensityGreen"/>
+ <Channel Name="Blau 14" Preset="IntensityBlue"/>
+ <Channel Name="Rot 15" Preset="IntensityRed"/>
+ <Channel Name="Grün 15" Preset="IntensityGreen"/>
+ <Channel Name="Blau 15" Preset="IntensityBlue"/>
+ <Channel Name="Rot 16" Preset="IntensityRed"/>
+ <Channel Name="Grün 16" Preset="IntensityGreen"/>
+ <Channel Name="Blau 16" Preset="IntensityBlue"/>
+ <Mode Name="3 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="3" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="4 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="4" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="5 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="5" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Channel Number="13">Rot 5</Channel>
+  <Channel Number="14">Grün 5</Channel>
+  <Channel Number="15">Blau 5</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+  <Head>
+   <Channel>13</Channel>
+   <Channel>14</Channel>
+   <Channel>15</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="6 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="6" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Channel Number="13">Rot 5</Channel>
+  <Channel Number="14">Grün 5</Channel>
+  <Channel Number="15">Blau 5</Channel>
+  <Channel Number="16">Rot 6</Channel>
+  <Channel Number="17">Grün 6</Channel>
+  <Channel Number="18">Blau 6</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+  <Head>
+   <Channel>13</Channel>
+   <Channel>14</Channel>
+   <Channel>15</Channel>
+  </Head>
+  <Head>
+   <Channel>16</Channel>
+   <Channel>17</Channel>
+   <Channel>18</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="7 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="7" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Channel Number="13">Rot 5</Channel>
+  <Channel Number="14">Grün 5</Channel>
+  <Channel Number="15">Blau 5</Channel>
+  <Channel Number="16">Rot 6</Channel>
+  <Channel Number="17">Grün 6</Channel>
+  <Channel Number="18">Blau 6</Channel>
+  <Channel Number="19">Rot 7</Channel>
+  <Channel Number="20">Grün 7</Channel>
+  <Channel Number="21">Blau 7</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+  <Head>
+   <Channel>13</Channel>
+   <Channel>14</Channel>
+   <Channel>15</Channel>
+  </Head>
+  <Head>
+   <Channel>16</Channel>
+   <Channel>17</Channel>
+   <Channel>18</Channel>
+  </Head>
+  <Head>
+   <Channel>19</Channel>
+   <Channel>20</Channel>
+   <Channel>21</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="8 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="8" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Channel Number="13">Rot 5</Channel>
+  <Channel Number="14">Grün 5</Channel>
+  <Channel Number="15">Blau 5</Channel>
+  <Channel Number="16">Rot 6</Channel>
+  <Channel Number="17">Grün 6</Channel>
+  <Channel Number="18">Blau 6</Channel>
+  <Channel Number="19">Rot 7</Channel>
+  <Channel Number="20">Grün 7</Channel>
+  <Channel Number="21">Blau 7</Channel>
+  <Channel Number="22">Rot 8</Channel>
+  <Channel Number="23">Grün 8</Channel>
+  <Channel Number="24">Blau 8</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+  <Head>
+   <Channel>13</Channel>
+   <Channel>14</Channel>
+   <Channel>15</Channel>
+  </Head>
+  <Head>
+   <Channel>16</Channel>
+   <Channel>17</Channel>
+   <Channel>18</Channel>
+  </Head>
+  <Head>
+   <Channel>19</Channel>
+   <Channel>20</Channel>
+   <Channel>21</Channel>
+  </Head>
+  <Head>
+   <Channel>22</Channel>
+   <Channel>23</Channel>
+   <Channel>24</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="9 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="9" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Channel Number="13">Rot 5</Channel>
+  <Channel Number="14">Grün 5</Channel>
+  <Channel Number="15">Blau 5</Channel>
+  <Channel Number="16">Rot 6</Channel>
+  <Channel Number="17">Grün 6</Channel>
+  <Channel Number="18">Blau 6</Channel>
+  <Channel Number="19">Rot 7</Channel>
+  <Channel Number="20">Grün 7</Channel>
+  <Channel Number="21">Blau 7</Channel>
+  <Channel Number="22">Rot 8</Channel>
+  <Channel Number="23">Grün 8</Channel>
+  <Channel Number="24">Blau 8</Channel>
+  <Channel Number="25">Rot 9</Channel>
+  <Channel Number="26">Grün 9</Channel>
+  <Channel Number="27">Blau 9</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+  <Head>
+   <Channel>13</Channel>
+   <Channel>14</Channel>
+   <Channel>15</Channel>
+  </Head>
+  <Head>
+   <Channel>16</Channel>
+   <Channel>17</Channel>
+   <Channel>18</Channel>
+  </Head>
+  <Head>
+   <Channel>19</Channel>
+   <Channel>20</Channel>
+   <Channel>21</Channel>
+  </Head>
+  <Head>
+   <Channel>22</Channel>
+   <Channel>23</Channel>
+   <Channel>24</Channel>
+  </Head>
+  <Head>
+   <Channel>25</Channel>
+   <Channel>26</Channel>
+   <Channel>27</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="10 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="10" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Channel Number="13">Rot 5</Channel>
+  <Channel Number="14">Grün 5</Channel>
+  <Channel Number="15">Blau 5</Channel>
+  <Channel Number="16">Rot 6</Channel>
+  <Channel Number="17">Grün 6</Channel>
+  <Channel Number="18">Blau 6</Channel>
+  <Channel Number="19">Rot 7</Channel>
+  <Channel Number="20">Grün 7</Channel>
+  <Channel Number="21">Blau 7</Channel>
+  <Channel Number="22">Rot 8</Channel>
+  <Channel Number="23">Grün 8</Channel>
+  <Channel Number="24">Blau 8</Channel>
+  <Channel Number="25">Rot 9</Channel>
+  <Channel Number="26">Grün 9</Channel>
+  <Channel Number="27">Blau 9</Channel>
+  <Channel Number="28">Rot 10</Channel>
+  <Channel Number="29">Grün 10</Channel>
+  <Channel Number="30">Blau 10</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+  <Head>
+   <Channel>13</Channel>
+   <Channel>14</Channel>
+   <Channel>15</Channel>
+  </Head>
+  <Head>
+   <Channel>16</Channel>
+   <Channel>17</Channel>
+   <Channel>18</Channel>
+  </Head>
+  <Head>
+   <Channel>19</Channel>
+   <Channel>20</Channel>
+   <Channel>21</Channel>
+  </Head>
+  <Head>
+   <Channel>22</Channel>
+   <Channel>23</Channel>
+   <Channel>24</Channel>
+  </Head>
+  <Head>
+   <Channel>25</Channel>
+   <Channel>26</Channel>
+   <Channel>27</Channel>
+  </Head>
+  <Head>
+   <Channel>28</Channel>
+   <Channel>29</Channel>
+   <Channel>30</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="12 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="12" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Channel Number="13">Rot 5</Channel>
+  <Channel Number="14">Grün 5</Channel>
+  <Channel Number="15">Blau 5</Channel>
+  <Channel Number="16">Rot 6</Channel>
+  <Channel Number="17">Grün 6</Channel>
+  <Channel Number="18">Blau 6</Channel>
+  <Channel Number="19">Rot 7</Channel>
+  <Channel Number="20">Grün 7</Channel>
+  <Channel Number="21">Blau 7</Channel>
+  <Channel Number="22">Rot 8</Channel>
+  <Channel Number="23">Grün 8</Channel>
+  <Channel Number="24">Blau 8</Channel>
+  <Channel Number="25">Rot 9</Channel>
+  <Channel Number="26">Grün 9</Channel>
+  <Channel Number="27">Blau 9</Channel>
+  <Channel Number="28">Rot 10</Channel>
+  <Channel Number="29">Grün 10</Channel>
+  <Channel Number="30">Blau 10</Channel>
+  <Channel Number="31">Rot 11</Channel>
+  <Channel Number="32">Grün 11</Channel>
+  <Channel Number="33">Blau 11</Channel>
+  <Channel Number="34">Rot 12</Channel>
+  <Channel Number="35">Grün 12</Channel>
+  <Channel Number="36">Blau 12</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+  <Head>
+   <Channel>13</Channel>
+   <Channel>14</Channel>
+   <Channel>15</Channel>
+  </Head>
+  <Head>
+   <Channel>16</Channel>
+   <Channel>17</Channel>
+   <Channel>18</Channel>
+  </Head>
+  <Head>
+   <Channel>19</Channel>
+   <Channel>20</Channel>
+   <Channel>21</Channel>
+  </Head>
+  <Head>
+   <Channel>22</Channel>
+   <Channel>23</Channel>
+   <Channel>24</Channel>
+  </Head>
+  <Head>
+   <Channel>25</Channel>
+   <Channel>26</Channel>
+   <Channel>27</Channel>
+  </Head>
+  <Head>
+   <Channel>28</Channel>
+   <Channel>29</Channel>
+   <Channel>30</Channel>
+  </Head>
+  <Head>
+   <Channel>31</Channel>
+   <Channel>32</Channel>
+   <Channel>33</Channel>
+  </Head>
+  <Head>
+   <Channel>34</Channel>
+   <Channel>35</Channel>
+   <Channel>36</Channel>
+  </Head>
+ </Mode>
+ <Mode Name="16 Abschnitte">
+  <Physical>
+   <Bulb Type="LED" Lumens="1600" ColourTemperature="0"/>
+   <Dimensions Weight="0.3" Width="2000" Height="10" Depth="16"/>
+   <Lens Name="Other" DegreesMin="120" DegreesMax="120"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Layout Width="16" Height="1"/>
+   <Technical PowerConsumption="20" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Rot 1</Channel>
+  <Channel Number="2">Grün 1</Channel>
+  <Channel Number="3">Blau 1</Channel>
+  <Channel Number="4">Rot 2</Channel>
+  <Channel Number="5">Grün 2</Channel>
+  <Channel Number="6">Blau 2</Channel>
+  <Channel Number="7">Rot 3</Channel>
+  <Channel Number="8">Grün 3</Channel>
+  <Channel Number="9">Blau 3</Channel>
+  <Channel Number="10">Rot 4</Channel>
+  <Channel Number="11">Grün 4</Channel>
+  <Channel Number="12">Blau 4</Channel>
+  <Channel Number="13">Rot 5</Channel>
+  <Channel Number="14">Grün 5</Channel>
+  <Channel Number="15">Blau 5</Channel>
+  <Channel Number="16">Rot 6</Channel>
+  <Channel Number="17">Grün 6</Channel>
+  <Channel Number="18">Blau 6</Channel>
+  <Channel Number="19">Rot 7</Channel>
+  <Channel Number="20">Grün 7</Channel>
+  <Channel Number="21">Blau 7</Channel>
+  <Channel Number="22">Rot 8</Channel>
+  <Channel Number="23">Grün 8</Channel>
+  <Channel Number="24">Blau 8</Channel>
+  <Channel Number="25">Rot 9</Channel>
+  <Channel Number="26">Grün 9</Channel>
+  <Channel Number="27">Blau 9</Channel>
+  <Channel Number="28">Rot 10</Channel>
+  <Channel Number="29">Grün 10</Channel>
+  <Channel Number="30">Blau 10</Channel>
+  <Channel Number="31">Rot 11</Channel>
+  <Channel Number="32">Grün 11</Channel>
+  <Channel Number="33">Blau 11</Channel>
+  <Channel Number="34">Rot 12</Channel>
+  <Channel Number="35">Grün 12</Channel>
+  <Channel Number="36">Blau 12</Channel>
+  <Channel Number="37">Rot 13</Channel>
+  <Channel Number="38">Grün 13</Channel>
+  <Channel Number="39">Blau 13</Channel>
+  <Channel Number="40">Rot 14</Channel>
+  <Channel Number="41">Grün 14</Channel>
+  <Channel Number="42">Blau 14</Channel>
+  <Channel Number="43">Rot 15</Channel>
+  <Channel Number="44">Grün 15</Channel>
+  <Channel Number="45">Blau 15</Channel>
+  <Channel Number="46">Rot 16</Channel>
+  <Channel Number="47">Grün 16</Channel>
+  <Channel Number="48">Blau 16</Channel>
+  <Head>
+   <Channel>1</Channel>
+   <Channel>2</Channel>
+   <Channel>3</Channel>
+  </Head>
+  <Head>
+   <Channel>4</Channel>
+   <Channel>5</Channel>
+   <Channel>6</Channel>
+  </Head>
+  <Head>
+   <Channel>7</Channel>
+   <Channel>8</Channel>
+   <Channel>9</Channel>
+  </Head>
+  <Head>
+   <Channel>10</Channel>
+   <Channel>11</Channel>
+   <Channel>12</Channel>
+  </Head>
+  <Head>
+   <Channel>13</Channel>
+   <Channel>14</Channel>
+   <Channel>15</Channel>
+  </Head>
+  <Head>
+   <Channel>16</Channel>
+   <Channel>17</Channel>
+   <Channel>18</Channel>
+  </Head>
+  <Head>
+   <Channel>19</Channel>
+   <Channel>20</Channel>
+   <Channel>21</Channel>
+  </Head>
+  <Head>
+   <Channel>22</Channel>
+   <Channel>23</Channel>
+   <Channel>24</Channel>
+  </Head>
+  <Head>
+   <Channel>25</Channel>
+   <Channel>26</Channel>
+   <Channel>27</Channel>
+  </Head>
+  <Head>
+   <Channel>28</Channel>
+   <Channel>29</Channel>
+   <Channel>30</Channel>
+  </Head>
+  <Head>
+   <Channel>31</Channel>
+   <Channel>32</Channel>
+   <Channel>33</Channel>
+  </Head>
+  <Head>
+   <Channel>34</Channel>
+   <Channel>35</Channel>
+   <Channel>36</Channel>
+  </Head>
+  <Head>
+   <Channel>37</Channel>
+   <Channel>38</Channel>
+   <Channel>39</Channel>
+  </Head>
+  <Head>
+   <Channel>40</Channel>
+   <Channel>41</Channel>
+   <Channel>42</Channel>
+  </Head>
+  <Head>
+   <Channel>43</Channel>
+   <Channel>44</Channel>
+   <Channel>45</Channel>
+  </Head>
+  <Head>
+   <Channel>46</Channel>
+   <Channel>47</Channel>
+   <Channel>48</Channel>
+  </Head>
+ </Mode>
+</FixtureDefinition>

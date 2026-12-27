@@ -44,6 +44,7 @@
 #include <functional>
 
 #include "ldcapi.h"
+#include "ldcsmarthometypes.h"
 #include "doc.h"
 #include "fixture.h"
 #include "fixturegroup.h"
@@ -541,15 +542,30 @@ void LdcApi::insertFixtureDefs(QByteArray &xml, const QList<Fixture *> &fixtures
     for (const Fixture *fx : fixtures)
     {
         const QLCFixtureDef *d = fx->fixtureDef();
-        if (d == nullptr || !d->isUser() || seen.contains(d) || d->definitionSourceFile().isEmpty())
+        if (d == nullptr || seen.contains(d))
+            continue;
+        // eingebaute Smart-Home-Gerätetypen ebenfalls mitliefern: QLC+ selbst kennt sie nicht
+        QString builtinFile;
+        const QString builtin = LdcSmartHomeTypes::isBuiltin(d) ? LdcSmartHomeTypes::builtinXml(d->manufacturer(), d->model(), &builtinFile)
+                                                                : QString();
+        if (builtin.isEmpty() && (!d->isUser() || d->definitionSourceFile().isEmpty()))
             continue;
         seen.insert(d);
-        QFile f(d->definitionSourceFile());
-        if (!f.open(QIODevice::ReadOnly))
-            continue;
+        QByteArray data;
+        QString fileName = builtinFile;
+        if (!builtin.isEmpty())
+            data = builtin.toUtf8();
+        else
+        {
+            QFile f(d->definitionSourceFile());
+            if (!f.open(QIODevice::ReadOnly))
+                continue;
+            data = f.readAll();
+            fileName = QFileInfo(f.fileName()).fileName();
+        }
         block += QString(" <Definition File=\"%1\" Manufacturer=\"%2\" Model=\"%3\">")
-                     .arg(QFileInfo(f.fileName()).fileName().toHtmlEscaped(), attr(d->manufacturer()), attr(d->model())).toUtf8()
-                 + f.readAll().toBase64() + "</Definition>\n";
+                     .arg(fileName.toHtmlEscaped(), attr(d->manufacturer()), attr(d->model())).toUtf8()
+                 + data.toBase64() + "</Definition>\n";
         count++;
     }
     block += "</LightDeckFixtureDefs>\n";

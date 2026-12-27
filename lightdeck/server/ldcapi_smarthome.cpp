@@ -20,12 +20,15 @@
 #include <QJsonDocument>
 #include <QJsonArray>
 #include <QJsonObject>
+#include <QRegularExpression>
 #include <QSet>
+#include <algorithm>
 
 #include "ldcapi.h"
 #include "ldcprojectdata.h"
 #include "qlcfixturedefcache.h"
 #include "qlcfixturemode.h"
+#include "qlcfixturehead.h"
 #include "qlcfixturedef.h"
 #include "inputoutputmap.h"
 #include "ioplugincache.h"
@@ -35,7 +38,7 @@
 #include "universe.h"
 #include "fixture.h"
 #include "doc.h"
-#include "ldcsmarthomedef.h"   // Gerätetyp als Text (erzeugt beim Konfigurieren)
+#include "ldcsmarthometypes.h"   // eingebaute Gerätetypen, Wahl aus der Typ-Erkennung
 
 /*
  * Aufbau:
@@ -43,7 +46,10 @@
  *   Der Server ruft es über QMetaObject::invokeMethod("ldcCommand") auf – Antworten enthalten nie Schlüssel; zur Sicherheit
  *   werden Felder mit verdächtigen Namen hier noch einmal entfernt, bevor etwas in den Browser geht.
  * - Welche Lampe (Gerät im Projekt) zu welchem Hue-Kanal gehört, steht im Projekt (project.extra "smarthome":
- *   { lamps: [{ fixture, lamp, backend }] }) – ohne Schlüssel, darf also mit exportiert werden.
+ *   { lamps: [{ fixture, lamp, backend, head?, shape? }] }) – ohne Schlüssel, darf also mit exportiert werden.
+ *   head: Kopf des Geräts (0 …) bei Lampen mit mehreren Abschnitten (Hue Gradient: je Abschnitt ein Entertainment-Kanal),
+ *   shape: erkannte Bauform (Raumbild: bulb, strip, gradient, spot, table, bar).
+ *   area: Entertainment-Bereich, zu dem die Kanal-Nummer gehört (Nummern gelten je Bereich); ohne = jeder Bereich (ältere Projekte).
  * - Daraus rechnet smartHomeSync() die Lage der Kanäle (Dimmer, RGB, Farbtemperatur) je Lampe und gibt sie dem Plugin –
  *   sofort nach Änderungen über die API und zusätzlich einmal je Sekunde (Gerät verschoben, Projekt geladen …).
  */
@@ -51,8 +57,7 @@
 namespace
 {
     const char *kPluginName = "Smart Home";
-    const char *kDefManufacturer = "LightDeck";
-    const char *kDefModel = "Smart-Home-Lampe";
+    const QStringList kShapes = { "bulb", "strip", "gradient", "spot", "table", "bar" };
 
     /** Felder, die nie in eine Antwort gehören (Schlüssel der Bridge) */
     QJsonValue scrub(const QJsonValue &v)
@@ -80,23 +85,50 @@ namespace
 
 QJsonArray LdcApi::smartHomeLamps() const
 {
-    // project.extra "smarthome".lamps kommt aus dem Projekt (evtl. fremd): nur gültige Einträge, je Gerät einmal, höchstens 256
+    // project.extra "smarthome".lamps kommt aus dem Projekt (evtl. fremd): nur gültige Einträge, je Gerät und Kopf einmal, höchstens 256
     QJsonArray out;
-    QSet<quint32> seen;
+    QSet<quint64> seen;
     const QJsonArray in = LdcProjectData::forDoc(m_doc)->value("smarthome").toObject().value("lamps").toArray();
     for (int i = 0; i < in.size() && i < 4096 && out.size() < 256; i++)
     {
         const QJsonObject l = in.at(i).toObject();
-        const QJsonValue fv = l.value("fixture"), lv = l.value("lamp");
-        if (!fv.isDouble() || !lv.isDouble() || (l.contains("backend") && l.value("backend").toString() != QLatin1String("hue")))
+        const QJsonValue fv = l.value("fixture"), lv = l.value("lamp"), hv = l.value("head");
+        if (!fv.isDouble() || !lv.isDouble() || (l.contains("backend") && l.value("backend").toString() != QLatin1String("hue"))
+            || (l.contains("head") && !hv.isDouble()))
             continue;
-        const qint64 fid = fv.toInteger(-1), lamp = lv.toInteger(-1);
-        if (fid < 0 || fid > 0xFFFFFFF || lamp < 0 || lamp > 255 || seen.contains(quint32(fid)) || m_doc->fixture(quint32(fid)) == nullptr)
+        const qint64 fid = fv.toInteger(-1), lamp = lv.toInteger(-1), head = l.contains("head") ? hv.toInteger(-1) : -1;
+        const quint64 key = (quint64(fid) << 8) | quint64(head + 1);
+        if (fid < 0 || fid > 0xFFFFFFF || lamp < 0 || lamp > 255 || head < -1 || head > 63 || seen.contains(key)
+            || m_doc->fixture(quint32(fid)) == nullptr)
             continue;
-        seen.insert(quint32(fid));
-        out.append(QJsonObject{ { "fixture", fid }, { "lamp", lamp }, { "backend", "hue" } });
+        seen.insert(key);
+        QJsonObject o{ { "fixture", fid }, { "lamp", lamp }, { "backend", "hue" } };
+        if (head >= 0)
+            o.insert("head", head);
+        if (kShapes.contains(l.value("shape").toString()))
+            o.insert("shape", l.value("shape").toString());
+        static const QRegularExpression areaRx(QStringLiteral("^[0-9a-fA-F-]{36}$"));
+        if (areaRx.match(l.value("area").toString()).hasMatch())
+            o.insert("area", l.value("area").toString());
+        out.append(o);
     }
     return out;
+}
+
+namespace
+{
+    /** Eintrag gehört zum gewählten Bereich (ohne Angabe: ja – Projekte vor der Typ-Erkennung) */
+    bool inArea(const QJsonObject &l, const QString &areaId)
+    {
+        return !l.contains("area") || l.value("area").toString() == areaId;
+    }
+    QString currentArea(const QVariantMap &status)
+    {
+        for (const QVariant &b : status.value("backends").toList())
+            if (b.toMap().value("id").toString() == QLatin1String("hue"))
+                return b.toMap().value("area").toMap().value("id").toString();
+        return QString();
+    }
 }
 
 QObject *LdcApi::smartHomePlugin()
@@ -170,10 +202,16 @@ QJsonObject LdcApi::smartHomeStatus(const QVariantMap &raw, bool full)
         const Fixture *fx = m_doc->fixture(quint32(l.value("fixture").toInteger(-1)));
         if (fx == nullptr)
             continue;
-        lamps.append(QJsonObject{ { "fixture", qint64(fx->id()) }, { "name", fx->name() }, { "lamp", l.value("lamp").toInt() },
-                                  { "backend", l.value("backend").toString("hue") }, { "universe", int(fx->universe()) + 1 },
-                                  { "address", int(fx->address()) + 1 },
-                                  { "mode", fx->fixtureMode() ? fx->fixtureMode()->name() : QString() } });
+        QJsonObject o{ { "fixture", qint64(fx->id()) }, { "name", fx->name() }, { "lamp", l.value("lamp").toInt() },
+                       { "backend", l.value("backend").toString("hue") }, { "universe", int(fx->universe()) + 1 },
+                       { "address", int(fx->address()) + 1 },
+                       { "mode", fx->fixtureMode() ? fx->fixtureMode()->name() : QString() },
+                       { "manufacturer", fx->fixtureDef() ? fx->fixtureDef()->manufacturer() : QString() },
+                       { "model", fx->fixtureDef() ? fx->fixtureDef()->model() : QString() } };
+        for (const char *k : { "head", "shape", "area" })
+            if (l.contains(QLatin1String(k)))
+                o.insert(QLatin1String(k), l.value(QLatin1String(k)));
+        lamps.append(o);
     }
     st.insert("lamps", lamps);
     QJsonValue uni;
@@ -223,18 +261,48 @@ void LdcApi::smartHomeSync(bool force)
     if (!m_smartHomeTimer.isActive())
         m_smartHomeTimer.start();
     QVariantList slotList;
+    const QString area = currentArea(smartHomeCall("status", QVariantMap()).value("status").toMap());
     for (const QJsonValue &v : smartHomeLamps())
     {
         const QJsonObject l = v.toObject();
+        if (!inArea(l, area))   // Kanal-Nummern eines anderen Bereichs
+            continue;
         const Fixture *fx = m_doc->fixture(quint32(l.value("fixture").toInteger(-1)));
         const QLCFixtureMode *mode = fx ? fx->fixtureMode() : nullptr;
         if (mode == nullptr)
             continue;
         QVariantMap s{ { "backend", l.value("backend").toString("hue") }, { "lamp", l.value("lamp").toInt(-1) },
                        { "universe", fx->universe() }, { "address", int(fx->address()) } };
+        // Kopf (Abschnitt einer Gradient-Leiste): erst seine eigenen Kanäle, dann die gemeinsamen (Helligkeit) –
+        // Kanäle anderer Köpfe nie
+        const int head = l.value("head").toInt(-1);
         const QList<QLCChannel *> chs = mode->channels();
-        for (int i = 0; i < chs.size() && i < 32; i++)
+        QList<int> order;
+        if (head < 0)
         {
+            for (int i = 0; i < chs.size() && i < 64; i++)
+                order.append(i);
+        }
+        else
+        {
+            const QVector<QLCFixtureHead> heads = mode->heads();
+            if (head >= heads.size())
+                continue;
+            QSet<quint32> inHeads;
+            for (const QLCFixtureHead &h : heads)
+                for (quint32 c : h.channels())
+                    inHeads.insert(c);
+            for (quint32 c : heads.at(head).channels())
+                if (c < 64)
+                    order.append(int(c));
+            for (int i = 0; i < chs.size() && i < 64; i++)
+                if (!inHeads.contains(quint32(i)))
+                    order.append(i);
+        }
+        for (int i : std::as_const(order))
+        {
+            if (i >= chs.size())
+                continue;
             const QLCChannel *ch = chs.at(i);
             const char *role = nullptr;
             switch (ch->preset())
@@ -327,11 +395,15 @@ QJsonValue LdcApi::dispatchSmartHome(Role role, const QString &method, const QJs
     }
     if (method == "smarthome.lamps.create")
     {
-        // „Als Lampen anlegen“: je Hue-Kanal des gewählten Bereichs eine Smart-Home-Lampe im Smart-Home-Universe
+        // „Als Lampen anlegen“: je Hue-Lampe des gewählten Bereichs ein Gerät im Smart-Home-Universe. "mode": "auto" (Standard) wählt
+        // den Gerätetyp aus der Typ-Erkennung des Plugins (Gradient-Leiste = ein Gerät mit einem Kopf je Abschnitt, E27-Birnen …);
+        // unbekannte Lampen und ein fest gewählter Modus: allgemeine „Smart-Home-Lampe“ in diesem Modus (wie bisher)
         static const QStringList modes = { "Farbe + Weiß", "nur Weiß", "nur Helligkeit" };
-        const QString modeName = params.value("mode").toString(modes.first());
-        if (!modes.contains(modeName))
-            return fail("invalid", "\"mode\": „Farbe + Weiß“, „nur Weiß“ oder „nur Helligkeit“");
+        const QString modeParam = params.value("mode").toString(QStringLiteral("auto"));
+        const bool autoType = modeParam == QLatin1String("auto");
+        if (!autoType && !modes.contains(modeParam))
+            return fail("invalid", "\"mode\": „auto“, „Farbe + Weiß“, „nur Weiß“ oder „nur Helligkeit“");
+        const QString fallbackMode = autoType ? modes.first() : modeParam;
         const QVariantMap raw = smartHomeCall("status", QVariantMap()).value("status").toMap();
         QVariantMap hue;
         for (const QVariant &b : raw.value("backends").toList())
@@ -345,23 +417,48 @@ QJsonValue LdcApi::dispatchSmartHome(Role role, const QString &method, const QJs
         if (!hue.value("paired").toBool() || areaId.isEmpty() || channels.isEmpty())
             return fail("invalid", "Erst mit der Bridge koppeln und einen Entertainment-Bereich mit Lampen wählen");
 
-        // Gerätetyp in die Benutzerbibliothek (liegt dem Programm bei)
-        QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
-        if (cache->fixtureDef(kDefManufacturer, kDefModel) == nullptr)
+        LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
+        QJsonObject extra = pd->value("smarthome").toObject();
+        QJsonArray lamps;
+        QSet<int> have;
+        for (const QJsonValue &v : smartHomeLamps())
         {
-            if (!cache->storeFixtureDef(QStringLiteral("LightDeck-Smart-Home-Lampe.qxf"), QString::fromUtf8(kLdcSmartHomeQxf))
-                || cache->fixtureDef(kDefManufacturer, kDefModel) == nullptr)
-                return fail("failed", "Gerätetyp „Smart-Home-Lampe“ konnte nicht angelegt werden");
+            lamps.append(v);
+            if (inArea(v.toObject(), areaId))
+                have.insert(v.toObject().value("lamp").toInt());
         }
-        const QLCFixtureMode *mode = cache->fixtureDef(kDefManufacturer, kDefModel)->mode(modeName);
-        if (mode == nullptr)
-            return fail("failed", "Gerätetyp „Smart-Home-Lampe“ konnte nicht angelegt werden");
-        const int width = mode->channels().size();
+
+        // Geräte, die angelegt werden: je Kanal eins, Abschnitte einer Gradient-Leiste zusammen (nach Abschnitt sortiert)
+        struct Unit { QString name; QVariantMap type; QList<QPair<int, int>> parts; };   // parts: (Abschnitt, Hue-Kanal)
+        QList<Unit> units;
+        QHash<int, int> unitOfDevice;
+        for (int i = 0; i < channels.size() && i < 20; i++)   // ein Bereich hat höchstens 20 Kanäle
+        {
+            const QVariantMap ch = channels.at(i).toMap();
+            const int lamp = ch.value("lamp", -1).toInt();
+            if (lamp < 0 || lamp > 255 || have.contains(lamp))
+                continue;
+            QVariantMap type = autoType ? LdcSmartHomeTypes::choose(ch, fallbackMode)
+                                        : QVariantMap{ { "manufacturer", "LightDeck" }, { "model", "Smart-Home-Lampe" }, { "mode", modeParam },
+                                                       { "heads", 0 } };
+            if (type.value("heads").toInt() > 0)
+            {
+                const int dev = ch.value("device").toInt();
+                if (!unitOfDevice.contains(dev))
+                {
+                    unitOfDevice.insert(dev, units.size());
+                    units.append(Unit{ ch.value("base").toString().left(60), type, {} });
+                }
+                units[unitOfDevice.value(dev)].parts.append({ qBound(0, ch.value("segment").toInt(), 63), lamp });
+                continue;
+            }
+            units.append(Unit{ ch.value("name").toString().left(60), type, { { 0, lamp } } });
+        }
 
         // Universe mit Ausgang „Smart Home“ suchen oder anlegen
         QString ec, em;
         int uni = smartHomeStatus(raw).value("universe").toInt(0);
-        if (uni <= 0)
+        if (uni <= 0 && !units.isEmpty())
         {
             const QJsonObject added = callInternal(Admin, QStringLiteral("Smart Home"), "io.universe.add",
                                                    QJsonObject{ { "name", "Smart Home" } }, ec, em).toObject();
@@ -374,23 +471,21 @@ QJsonValue LdcApi::dispatchSmartHome(Role role, const QString &method, const QJs
                 return fail(ec, em);
         }
 
-        LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
-        QJsonObject extra = pd->value("smarthome").toObject();
-        QJsonArray lamps;
-        QSet<int> have;
-        for (const QJsonValue &v : smartHomeLamps())
-        {
-            lamps.append(v);
-            have.insert(v.toObject().value("lamp").toInt());
-        }
+        QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
         int created = 0;
         QJsonArray skipped;
-        for (const QVariant &cv : channels)
+        for (Unit &u : units)
         {
-            const QVariantMap ch = cv.toMap();
-            const int lamp = ch.value("lamp").toInt();
-            if (have.contains(lamp) || lamps.size() >= 256 || created >= 20)   // ein Bereich hat höchstens 20 Kanäle
-                continue;
+            if (lamps.size() >= 256)
+                break;
+            std::sort(u.parts.begin(), u.parts.end());
+            const QString manu = u.type.value("manufacturer").toString(), model = u.type.value("model").toString();
+            const QString modeName = u.type.value("mode").toString();
+            QLCFixtureDef *def = cache->fixtureDef(manu, model);
+            const QLCFixtureMode *mode = def ? def->mode(modeName) : nullptr;
+            if (mode == nullptr)
+                return fail("failed", QStringLiteral("Gerätetyp „%1 %2“ (%3) fehlt").arg(manu, model, modeName));
+            const int width = mode->channels().size();
             // nächste freie Adresse im Smart-Home-Universe
             QVector<bool> used(512, false);
             for (const Fixture *fx : m_doc->fixtures())
@@ -410,18 +505,28 @@ QJsonValue LdcApi::dispatchSmartHome(Role role, const QString &method, const QJs
             if (addr < 0)
             {
                 if (skipped.size() < 20)
-                    skipped.append(ch.value("name").toString().left(60));
+                    skipped.append(u.name);
                 continue;
             }
             const QJsonObject r = callInternal(Technician, QStringLiteral("Smart Home"), "fixture.add",
-                                               QJsonObject{ { "manufacturer", kDefManufacturer }, { "model", kDefModel }, { "mode", modeName },
-                                                            { "name", ch.value("name").toString().left(60) }, { "universe", uni },
-                                                            { "address", addr + 1 } }, ec, em).toObject();
+                                               QJsonObject{ { "manufacturer", manu }, { "model", model }, { "mode", modeName },
+                                                            { "name", u.name }, { "universe", uni }, { "address", addr + 1 } }, ec, em).toObject();
             const QJsonArray fxs = r.value("fixtures").toArray();
             if (!ec.isEmpty() || fxs.isEmpty())
                 return fail(ec.isEmpty() ? QStringLiteral("failed") : ec, em);
-            lamps.append(QJsonObject{ { "fixture", fxs.first().toObject().value("id") }, { "lamp", lamp }, { "backend", "hue" } });
-            have.insert(lamp);
+            const QJsonValue fid = fxs.first().toObject().value("id");
+            const bool multi = u.type.value("heads").toInt() > 0;
+            const QString shape = u.type.value("shape").toString();
+            for (int k = 0; k < u.parts.size() && k < mode->heads().size() + (multi ? 0 : 1); k++)
+            {
+                QJsonObject e{ { "fixture", fid }, { "lamp", u.parts.at(k).second }, { "backend", "hue" }, { "area", areaId } };
+                if (multi)
+                    e.insert("head", k);
+                if (kShapes.contains(shape))
+                    e.insert("shape", shape);
+                lamps.append(e);
+                have.insert(u.parts.at(k).second);
+            }
             created++;
         }
         extra.insert("lamps", lamps);

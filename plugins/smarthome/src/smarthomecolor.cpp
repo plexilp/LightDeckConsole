@@ -103,6 +103,9 @@ SmartHomeXyb SmartHomeColor::slotColor(const SmartHomeSlot &slot, const QByteArr
         c.bri *= dimmer;
         return c;
     }
+    // Kopf einer Gradient-Leiste (RGB je Abschnitt, Helligkeit für alle, ohne Farbtemperatur): Schwarz = Abschnitt aus
+    if (hasRgb && slot.ct < 0)
+        return SmartHomeXyb();
     // Weiß: nur mit Dimmer-Kanal (eine Lampe nur aus RGB ist bei Schwarz aus)
     SmartHomeXyb w = kelvinToXy(ct >= 0 ? ctValueToKelvin(ct) : kDefaultKelvin);
     w.bri = dim < 0 ? 0.0 : dimmer;

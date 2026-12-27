@@ -298,7 +298,7 @@ QVariantMap SmartHomePlugin::ldcCommand(const QString &method, const QVariantMap
             SmartHomeSlot s;
             s.universe = m.value("universe").toUInt();
             s.address = qBound(0, m.value("address").toInt(), 511);
-            auto off = [&m](const char *k) { const int o = m.value(QLatin1String(k), -1).toInt(); return o >= 0 && o < 32 ? o : -1; };
+            auto off = [&m](const char *k) { const int o = m.value(QLatin1String(k), -1).toInt(); return o >= 0 && o < 64 ? o : -1; };   /* Gradient-Leiste: bis 16 Abschnitte × RGB + Helligkeit */
             s.dimmer = off("dimmer");
             s.red = off("red");
             s.green = off("green");

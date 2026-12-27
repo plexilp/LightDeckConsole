@@ -34,6 +34,7 @@
 #include <QDebug>
 
 #include "ldcapi.h"
+#include "ldcsmarthometypes.h"
 #include "ldcprojectdata.h"
 #include "ldclevels.h"
 #include "ldcmcp.h"
@@ -1403,6 +1404,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         QJsonValue xml = QJsonValue::Null;
         if (!def->definitionSourceFile().isEmpty() && file.open(QIODevice::ReadOnly))
             xml = QString::fromUtf8(file.readAll());
+        else if (LdcSmartHomeTypes::isBuiltin(def))   // eingebauter Smart-Home-Gerätetyp (ldcsmarthometypes.cpp)
+            xml = LdcSmartHomeTypes::builtinXml(def->manufacturer(), def->model());
         // Namen, unter denen QLC+ die Definition beim Laden eines Projekts findet
         return QJsonObject{ { "manufacturer", def->manufacturer() }, { "model", def->model() }, { "user", def->isUser() },
                             { "xml", xml } };
