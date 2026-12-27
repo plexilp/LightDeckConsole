@@ -237,6 +237,7 @@ export function sections(curveDb, o = {}) {
     const level = Math.max(0, Math.min(1, (db - lo) / span));
     return { ...s, db: Math.round(db * 10) / 10, level: Math.round(level * 100) / 100, kind: level < 0.35 ? 'quiet' : level < 0.7 ? 'mid' : 'loud' };
   });
+  if (secs.length === 1) { secs[0].kind = 'mid'; secs[0].level = 0.5; }   // ohne Wechsel: weder „ruhig“ noch „laut“ – mittel
   secs.forEach((s, k) => {
     const prev = secs[k - 1], next = secs[k + 1];
     const a = Math.floor(s.start / cm), b = Math.floor(s.end / cm), rise = slope(L, a, b, perSec) * ((b - a) / perSec);

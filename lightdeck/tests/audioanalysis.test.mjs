@@ -89,7 +89,8 @@ check('Abschnitte: Aufbau (lauter werdend) und danach Drop', () => {
   assert.strictEqual(k[k.length - 1], 'drop', 'Drop am Ende: ' + k);
 });
 check('Abschnitte: gleichmäßig laut → ein Abschnitt; kurze Datei bleibt heil', () => {
-  assert.strictEqual(analyse(blocks(120, 40, () => 0.5), RATE).sections.length, 1);
+  const one = analyse(blocks(120, 40, () => 0.5), RATE);
+  assert.strictEqual(one.sections.length, 1); assert.strictEqual(one.sections[0].kind, 'mid', 'gleichmäßig: mittel');
   const a = analyse(clicks(120, 5), RATE);
   assert.ok(a.sections.length >= 1 && a.sections[0].start === 0);
 });
