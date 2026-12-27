@@ -13,7 +13,8 @@ import { normalizeFixture } from '../sim/fixtures.js';
 
 /** Eigenschaften einer Lampe, die nur LightDeck kennt (alles außer Patch und Name) */
 export const VISUAL_KEYS = ['x', 'y', 'z', 'mount', 'panRange', 'tiltRange', 'invertPan', 'invertTilt', 'aimPan', 'aimTilt', 'lampColor',
-  'beamAngle', 'zoomMin', 'zoomMax', 'colorWheel', 'strobeFrom', 'strobeMap', 'cellWidth', 'type', 'channels', 'target', 'standsOn', 'rotation'];
+  'beamAngle', 'zoomMin', 'zoomMax', 'colorWheel', 'strobeFrom', 'strobeMap', 'cellWidth', 'type', 'channels', 'target', 'standsOn', 'rotation',
+  'shape', 'range', 'length'];   // Smart-Home-Lampen: Bauform, Reichweite (m), Länge einer Leiste (m) – sim/smartlamp.js
 
 /**
  * Werte, die aus der Gerätedefinition (<Physical>: Lens, Focus) kommen. Sie werden im Projekt nur gespeichert, wenn sie an der Lampe im Raum
@@ -44,7 +45,14 @@ export async function loadShow(api) {
     if (!defs.has(key)) defs.set(key, api.call('library.definition.get', { manufacturer, model }).then((r) => r.xml).catch(() => null));
     return defs.get(key);
   };
-  const imp = await importQxw(xml, { loadDef, venue });
+  // Smart-Home-Lampen: Zuordnung zur Hue-Bridge (erkannte Bauform) – vor dem Platzieren, damit sie als Smart-Home-Lampen gelten
+  const smart = new Map();
+  for (const l of Array.isArray(extra.smarthome?.lamps) ? extra.smarthome.lamps.slice(0, 1024) : []) {
+    if (!Number.isInteger(l?.fixture)) continue;
+    const prev = smart.get(l.fixture);
+    smart.set(l.fixture, prev || (typeof l.shape === 'string' ? l.shape.slice(0, 12) : ''));
+  }
+  const imp = await importQxw(xml, { loadDef, venue, smart });
   const show = stabilize(imp, sim);
   show.venue = venue;
   // LightDeck Console: Lampen im Vorrat (Universe ohne Ausgang, ldcapi_pool.cpp) hängen gerade nicht – das Raumbild zeichnet sie nicht
@@ -70,6 +78,7 @@ function stabilize(imp, sim) {
     // Werte der Gerätedefinition merken (Vergleich beim Speichern, siehe DEF_KEYS)
     if (f.qxf) out.defOptics = Object.fromEntries(DEF_KEYS.filter((k) => f[k] !== undefined).map((k) => [k, f[k]]));
     if (saved) {
+      if (saved.target === undefined) delete out.target;   // Zielpunkt der ersten Platzierung (Smart-Home-Leisten) nicht zurückholen
       for (const k of VISUAL_KEYS) {
         if (saved[k] === undefined) continue;
         // eigene Kanalbelegung nur, wenn sie zur Kanalzahl in QLC+ passt

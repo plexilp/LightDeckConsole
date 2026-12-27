@@ -7996,6 +7996,70 @@ await step('Raum › Umgebung laden: ersetzt nur den Raum (Lampen, Szenen, Grupp
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Smart Home: Gerätetypen › Smart Home, Gradient-Leiste im Raum (Farbe je Abschnitt), Leiste im Grundriss am Anfasser drehen', async () => {
+  const api = (m, p) => page.evaluate((mm, pp) => window.ldc.api.call(mm, pp), m, p);
+  let id = 0;
+  try {
+    // eingebauter Gerätetyp (ohne Bridge anlegbar): 7 Abschnitte = 22 Kanäle, freie Adresse in Universe 1
+    const busy = new Uint8Array(514);
+    for (const f of await api('fixture.list')) if (f.universe === 1) for (let i = 0; i < f.channels; i++) busy[f.address + i] = 1;
+    let addr = 1; while (addr + 21 <= 512 && busy.slice(addr, addr + 22).some(Boolean)) addr++;
+    id = (await api('fixture.add', { manufacturer: 'Philips Hue', model: 'Gradient Lightstrip', mode: '7 Abschnitte', name: 'Test-Gradient', universe: 1, address: addr })).fixtures[0].id;
+    await page.waitForFunction((q) => window.ldc.st.show.fixtures.some((f) => f.qlcId === q), { timeout: T(10000) }, id);
+    // Gerätetypen: Reiter Smart Home zeigt die mitgelieferten Hue-Typen, keine DMX-Typen
+    await clickNow('#areas button[data-area="setup"]');
+    await subnav('types');
+    await clickNow('#setupTypes [data-kind="smart"]');
+    await page.waitForFunction(() => { const t = [...document.querySelectorAll('#setupTypes [data-list] .dtname')].map((e) => e.textContent); return t.some((x) => /Gradient Lightstrip/.test(x)) && t.some((x) => /White Ambiance E27/.test(x)); }, { timeout: T(8000) });
+    const names = await page.$$eval('#setupTypes [data-list] .dtname', (l) => l.map((e) => e.textContent.replace(/\s+/g, ' ').trim()));
+    assert.ok(!names.some((x) => /Super Strobe|RGBW|Pin Scan/.test(x)), 'nur Smart Home: ' + names.join(' | '));
+    await clickNow('#setupTypes [data-kind="dmx"]');
+    await page.waitForFunction(() => { const t = [...document.querySelectorAll('#setupTypes [data-list] .dtname')].map((e) => e.textContent); return t.length && !t.some((x) => /Gradient Lightstrip/.test(x)); }, { timeout: T(8000) });
+    await clickNow('#setupTypes [data-kind=""]');
+    // Farben je Abschnitt: Abschnitt 1 rot, Abschnitt 7 blau
+    await api('engine.override.set', { key: 'smartlamp-test', values: [[0, 255], [1, 255], [21, 255]].map(([c, v]) => ({ fixture: id, channel: c, value: v })) });
+    await clickNow('#areas button[data-area="room"]');
+    await clickNow('#roomWhat button[data-w="lamps"]');
+    await clickNow('#viewMode button[data-v="3d"]');
+    const fid = 'fx' + id;
+    const pt = await page.waitForFunction((f) => window.ldc.stage.screenOf(f), { timeout: T(5000) }, fid).then((h) => h.jsonValue());
+    await page.mouse.click(pt.x, pt.y);
+    await page.waitForFunction(() => { const f = document.querySelector('#fxForm'); return !f.hidden && [...f.querySelectorAll('.smart')].some((e) => !e.hidden) && f.elements.range.placeholder === '1.5'; }, { timeout: T(5000) });
+    // Grundriss: Leiste als Linie, je Abschnitt in seiner Farbe; Anfasser ⟳ um 90° ziehen
+    await clickNow('#viewMode button[data-v="plan"]');
+    await page.evaluate(() => window.ldc.stage.planReset());
+    const geo = await page.waitForFunction((f) => {
+      const s = window.ldc.stage, h = s.hits.find((x) => x.id === f && x.seg), r = s.rotHit;
+      if (!h || !r) return null;
+      const c = s.canvas, k = c.width / s.W, ctx = c.getContext('2d');
+      const px = (t) => { const [ax, ay, bx, by] = h.seg; return [...ctx.getImageData(Math.round((ax + (bx - ax) * t) * k), Math.round((ay + (by - ay) * t) * k), 1, 1).data].slice(0, 3); };
+      return { first: px(1 / 14), last: px(13 / 14), mid: px(0.5), rot: r, seg: h.seg };
+    }, { timeout: T(5000), polling: 200 }, fid).then((h) => h.jsonValue());
+    assert.ok(geo.first[0] > 200 && geo.first[1] < 60 && geo.first[2] < 60, 'Abschnitt 1 rot: ' + geo.first);
+    assert.ok(geo.last[2] > 200 && geo.last[0] < 60, 'Abschnitt 7 blau: ' + geo.last);
+    assert.ok(Math.max(...geo.mid) < 80, 'Abschnitt 4 aus: ' + geo.mid);
+    const path = await page.evaluate((f) => {
+      const s = window.ldc.stage, r = s.rotHit, fx = window.ldc.st.show.fixtures.find((x) => x.id === f);
+      const [cx, cy] = s.pp(fx.x, fx.z), rad = Math.hypot(r.x - cx, r.y - cy), a0 = Math.atan2(r.y - cy, r.x - cx);
+      return Array.from({ length: 10 }, (_, i) => { const a = a0 + (i / 9) * Math.PI / 2; return s.clientOf(cx + Math.cos(a) * rad, cy + Math.sin(a) * rad); });
+    }, fid);
+    const rot0 = await page.evaluate((f) => window.ldc.st.show.fixtures.find((x) => x.id === f).rotation || 0, fid);
+    const under = await page.evaluate((p) => document.elementFromPoint(p.x, p.y)?.tagName, path[0]);
+    assert.strictEqual(under, 'CANVAS', 'Anfasser liegt frei');
+    await page.mouse.move(path[0].x, path[0].y); await page.mouse.down();
+    for (const p of path.slice(1)) await page.mouse.move(p.x, p.y);
+    await page.mouse.up();
+    await page.waitForFunction((f, r0) => (((window.ldc.st.show.fixtures.find((x) => x.id === f).rotation || 0) - r0 + 360) % 360) === 90, { timeout: T(3000) }, fid, rot0);
+    // gespeichert (Raum im Projekt, Schlüssel simulator)
+    await page.waitForFunction((q, r) => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((x) => x.value?.fixtures?.[String(q)]?.rotation === r),
+      { timeout: T(5000), polling: 300 }, id, (rot0 + 90) % 360);
+    await clickNow('#viewMode button[data-v="3d"]');
+  } finally {
+    await api('engine.override.clear', { key: 'smartlamp-test' }).catch(() => {});
+    if (id) await api('fixture.remove', { id }).catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

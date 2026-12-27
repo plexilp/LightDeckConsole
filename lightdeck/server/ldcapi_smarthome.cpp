@@ -484,7 +484,7 @@ QJsonValue LdcApi::dispatchSmartHome(Role role, const QString &method, const QJs
             QLCFixtureDef *def = cache->fixtureDef(manu, model);
             const QLCFixtureMode *mode = def ? def->mode(modeName) : nullptr;
             if (mode == nullptr)
-                return fail("failed", QStringLiteral("Gerätetyp „%1 %2“ (%3) fehlt").arg(manu, model, modeName));
+                return fail("failed", "Ein Smart-Home-Gerätetyp fehlt in der Bibliothek");
             const int width = mode->channels().size();
             // nächste freie Adresse im Smart-Home-Universe
             QVector<bool> used(512, false);

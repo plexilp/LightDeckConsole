@@ -3,6 +3,7 @@
 // Läuft im Browser (DOMParser); Gerätedefinitionen holt loadDef(manufacturer, model) – z. B. von der Server-Bibliothek.
 import { normalizeFixture, parseLayout, isMoving, newId } from './fixtures.js';
 import { parseQxf } from './qxf.js';
+import { isSmart, smartLook, isLong } from './smartlamp.js';
 import { normalizeFunctions, createScene, createChaser, createEfx, EFX_ALGORITHMS } from './functions.js';
 import { createGroup } from './groups.js';
 import { t } from '../js/i18n.js';
@@ -17,7 +18,7 @@ const num = (v, d = 0) => (v === null || v === undefined || v === '' || !Number.
  * @param {{loadDef: (manufacturer: string, model: string) => Promise<string|null>, venue?: {width, depth, height}}} opts  venue: Raum zum Verteilen der Lampen
  * @returns {Promise<{fixtures, functions, report: {fixtures, generic: string[], missing: string[], skipped: object, steps: number, creator: string}}>}
  */
-export async function importQxw(xmlText, { loadDef, venue = null }) {
+export async function importQxw(xmlText, { loadDef, venue = null, smart = null }) {
   const doc = new DOMParser().parseFromString(xmlText, 'application/xml');
   if (doc.querySelector?.('parsererror')) throw new Error(t('Die Datei ist kein gültiges XML.'));
   const root = doc.documentElement;
@@ -57,12 +58,14 @@ export async function importQxw(xmlText, { loadDef, venue = null }) {
         if (mi < 0) mi = def.modes.findIndex((m) => m.channels.length === count);
         if (mi < 0) mi = 0;
         f = { ...base, ...def.build(mi), ...base };
-        f.qxf = { manufacturer, model, mode: def.modes[mi].name };
+        f.qxf = { ...f.qxf, manufacturer, model, mode: def.modes[mi].name };   // LightDeck Console: Typ/Smart Home aus qxf.js behalten
       } else {
         f = { ...base, type: 'custom', channels: parseLayout(Array.from({ length: count }, () => 'other').join(',')), qxf: { manufacturer, model, mode } };
         report.missing.push(`${base.name} (${manufacturer} ${model})`);
       }
     }
+    // LightDeck Console: Smart-Home-Lampe mit Zuordnung zur Hue-Bridge (Bauform aus der Typ-Erkennung) – sim/smartlamp.js
+    if (smart?.has(qlcId)) { f.smartMapped = true; if (smart.get(qlcId)) f.smartShape = smart.get(qlcId); }
     f = normalizeFixture(f);
     fixtures.push(f); byQlcId.set(qlcId, f);
   }
@@ -163,7 +166,16 @@ export async function importQxw(xmlText, { loadDef, venue = null }) {
  */
 export function placeFixtures(fixtures, venue = null) {
   const W = venue?.width || 14, D = venue?.depth || 8, H = venue?.height || 7.5;
-  const rows = [fixtures.filter(isMoving), fixtures.filter((f) => !isMoving(f))];
+  // LightDeck Console: Smart-Home-Lampen in Wohnraum-Höhe – Birnen hängend (≈ 2,2 m), Leisten an der Stirnwand (strahlen zur Wand)
+  const smart = fixtures.filter((f) => isSmart(f));
+  smart.forEach((f, i) => {
+    const look = smartLook(f), n = smart.length, span = Math.min(W * 0.8, Math.max(2, n * 1.6));
+    f.x = Math.round((n > 1 ? -span / 2 + (span * i) / (n - 1) : 0) * 100) / 100;
+    if (isLong(look.shape)) { f.y = Math.min(1.2, H - 0.2); f.z = 0.25; f.mount = 'floor'; f.target = { x: f.x, y: f.y, z: 0 }; }
+    else { f.y = Math.min(2.2, H - 0.3); f.z = Math.round(Math.min(4, D * 0.5) * 100) / 100; f.mount = 'truss'; f.aimTilt = 0; }
+  });
+  const rest = fixtures.filter((f) => !isSmart(f));
+  const rows = [rest.filter(isMoving), rest.filter((f) => !isMoving(f))];
   const z = [Math.min(2, D * 0.15), Math.min(5, D * 0.3)];
   rows.forEach((list, r) => {
     const n = list.length, span = Math.min(W * 0.85, Math.max(2, n * 1.4));

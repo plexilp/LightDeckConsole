@@ -40,6 +40,12 @@ namespace LdcSmartHomeTypes
     /** Text der eingebauten Gerätedatei (leer = keine); file: Dateiname, z. B. „Philips-Hue-Gradient-Lightstrip.qxf“ */
     QString builtinXml(const QString &manufacturer, const QString &model, QString *file = nullptr);
 
+    /**
+     * Gerätetyp für Smart-Home-Lampen? Eingebaut, „LightDeck Smart-Home-…“ oder ein eigener mit
+     * <Technical DmxConnector="Smart Home"> (z. B. Kopie eines Hue-Typs). Standard-Geräte der QLC+-Bibliothek nie (nicht laden).
+     */
+    bool isSmartHome(const QLCFixtureDef *def);
+
     /** eingebauter Gerätetyp (keine Datei in einer Bibliothek)? */
     bool isBuiltin(const QLCFixtureDef *def);
 

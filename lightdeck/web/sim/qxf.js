@@ -82,7 +82,7 @@ export function parseQxf(xmlText) {
   if (doc.querySelector('parsererror')) throw new Error(t('Datei ist kein gültiges XML.'));
   const root = doc.documentElement;
   if (root.tagName !== 'FixtureDefinition') throw new Error(t('Keine QLC+-Gerätedefinition (FixtureDefinition fehlt).'));
-  const manufacturer = txt(root, 'Manufacturer'), model = txt(root, 'Model');
+  const manufacturer = txt(root, 'Manufacturer'), model = txt(root, 'Model'), defType = txt(root, 'Type');
   const channels = new Map(kids(root, 'Channel').map((c) => [c.getAttribute('Name'), c]));
   const globalPhys = kid(root, 'Physical');
   const modes = kids(root, 'Mode').map((m) => ({
@@ -114,7 +114,7 @@ export function parseQxf(xmlText) {
     const dMin = +(lens?.getAttribute('DegreesMin') || 0), dMax = +(lens?.getAttribute('DegreesMax') || 0);
     const fx = {
       name: model || 'Import', type: 'qxf', channels: chans, colorWheel, strobeMap,
-      qxf: { manufacturer, model, mode: mode.name },
+      qxf: { manufacturer, model, mode: mode.name, ...(defType ? { type: defType } : {}) },
       panRange: +(focus?.getAttribute('PanMax') || 540) || 540,
       tiltRange: +(focus?.getAttribute('TiltMax') || 270) || 270,
     };
@@ -123,6 +123,13 @@ export function parseQxf(xmlText) {
     const dim = phys && kid(phys, 'Dimensions');
     const edge = Math.max(0, ...['Width', 'Height', 'Depth'].map((k) => +(dim?.getAttribute(k) || 0) || 0));
     if (edge > 0) fx.bodySize = Math.min(1.2, Math.max(0.08, edge / 1000));
+    // LightDeck Console: Smart-Home-Gerätetyp (<Technical DmxConnector="Smart Home">) und Länge einer Leiste (Breite, mm → m) – sim/smartlamp.js
+    const tech = phys && kid(phys, 'Technical');
+    if (tech?.getAttribute('DmxConnector') === 'Smart Home') fx.qxf.connector = 'Smart Home';
+    // Smart-Home-Lampe: RGB aus + Farbtemperatur = weißes Licht (sim/fixtures.js evaluate, wie plugins/smarthome slotColor)
+    if (fx.qxf.connector || (manufacturer === 'LightDeck' && /^Smart-Home/.test(model))) fx.ctWhite = true;
+    const width = +(dim?.getAttribute('Width') || 0) || 0;
+    if (width >= 300) fx.defLength = Math.min(20, width / 1000);
     if (!chans.some((c) => ['red', 'green', 'blue', 'white', 'amber', 'cyan'].includes(c.role)) && !colorWheel) fx.lampColor = '#fff4e0';
     return fx;
   }

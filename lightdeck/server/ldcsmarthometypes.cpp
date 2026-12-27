@@ -23,6 +23,7 @@
 
 #include "qlcfixturedefcache.h"
 #include "qlcfixturedef.h"
+#include "qlcfixturemode.h"
 #include "ldcsmarthometypes.h"
 #include "ldcsmarthomedef.h"   // eingebettete Gerätedateien (erzeugt beim Konfigurieren)
 
@@ -65,7 +66,7 @@ void LdcSmartHomeTypes::loadBuiltins(QLCFixtureDefCache *cache)
         QLCFixtureDef *def = new QLCFixtureDef();
         if (def->loadXML(tmp.fileName()) != QFile::NoError || def->modes().isEmpty())
         {
-            qWarning() << "LightDeck: eingebauter Gerätetyp nicht lesbar:" << q.file;
+            qWarning() << "LightDeck: built-in fixture definition not readable:" << q.file;
             delete def;
             continue;
         }
@@ -96,6 +97,20 @@ bool LdcSmartHomeTypes::isBuiltin(const QLCFixtureDef *def)
 {
     return def != nullptr && !def->isUser() && def->definitionSourceFile().isEmpty()
            && !builtinXml(def->manufacturer(), def->model()).isEmpty();
+}
+
+bool LdcSmartHomeTypes::isSmartHome(const QLCFixtureDef *def)
+{
+    if (def == nullptr)
+        return false;
+    if (def->manufacturer() == QLatin1String("LightDeck") && def->model().startsWith(QLatin1String("Smart-Home")))
+        return true;
+    if (!def->isUser())
+        return isBuiltin(def);
+    for (const QLCFixtureMode *m : const_cast<QLCFixtureDef *>(def)->modes())   // modes() ist in QLC+ nicht const
+        if (m->physical().dmxConnector() == QLatin1String("Smart Home"))
+            return true;
+    return false;
 }
 
 QVariantMap LdcSmartHomeTypes::choose(const QVariantMap &channel, const QString &fallbackMode)

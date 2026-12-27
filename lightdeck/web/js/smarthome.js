@@ -12,8 +12,30 @@ import { uiConfirm } from './uidialog.js';
 /** nach „Entkoppeln“: LightDeck löscht nur seine Kopie – auf der Bridge bleibt der Schlüssel gültig */
 const FORGET_HINT = () => t('Kopplung gelöscht. Auf der Bridge bleibt der Schlüssel von LightDeck aber gültig: in der Hue-App unter Einstellungen › Apps („lightdeck_console“) entfernen.');
 
-const MODES = () => [['Farbe + Weiß', t('Farbe + Weiß (Helligkeit, Rot, Grün, Blau, Farbtemperatur)')],
+const MODES = () => [['auto', t('Automatisch: Typ erkennen (Gradient-Leiste, E27-Birne …)')], ['Farbe + Weiß', t('Farbe + Weiß (Helligkeit, Rot, Grün, Blau, Farbtemperatur)')],
   ['nur Weiß', t('nur Weiß (Helligkeit, Farbtemperatur)')], ['nur Helligkeit', t('nur Helligkeit')]];
+
+/** Modus eines Smart-Home-Geräts lesbar („7 Abschnitte“ der Gradient-Leiste in der Sprache der Oberfläche) */
+const modeText = (m) => { const k = /^(\d+) Abschnitte$/.exec(m || ''); return k ? t('{n} Abschnitte', { n: Number(k[1]) }) : t(m); };
+
+/** erkannter Typ eines Hue-Kanals (Typ-Erkennung des Plugins) als kurzer Text */
+const KIND_TEXT = () => ({ gradient: t('Gradient-Leiste'), color: t('Farbe'), ct: t('nur Weiß'), dim: t('nur Helligkeit') });
+const SHAPE_TEXT = () => ({ bulb: t('Birne'), strip: t('Leiste'), gradient: t('Gradient-Leiste'), spot: t('Spot'), table: t('Tischlampe'), bar: t('Play-Leiste') });
+/** Kanäle eines Bereichs: Abschnitte eines Geräts (Gradient) zusammengefasst – [{ name, text }] */
+export function areaLamps(channels) {
+  const out = [], byDev = new Map();
+  for (const c of channels || []) {
+    if (c.kind === 'gradient' && Number.isInteger(c.device)) {
+      if (!byDev.has(c.device)) { const e = { name: c.base || c.name, text: '', n: 0, model: c.model }; byDev.set(c.device, e); out.push(e); }
+      byDev.get(c.device).n++;
+      continue;
+    }
+    const kind = KIND_TEXT()[c.kind], shape = SHAPE_TEXT()[c.shape];
+    out.push({ name: c.name, text: [c.family === 'hue-e27-color' ? t('E27 Farbe') : c.family === 'hue-e27-ct' ? t('E27 Weiß') : shape, c.family ? '' : kind, c.model].filter(Boolean).join(' · ') });
+  }
+  for (const e of byDev.values()) e.text = [t('Gradient-Leiste, {n} Abschnitte', { n: e.n }), e.model].filter(Boolean).join(' · ');
+  return out;
+}
 
 /** Fehler-/Zustandscodes des Plugins → Text */
 function errorText(code, detail) {
@@ -93,7 +115,7 @@ export function mountSmartHomeChip(ctx) {
 export function mountSmartHome(ctx, chip) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupSmart');
-  let st = null, got = 0, visible = false, addr = '', mode = 'Farbe + Weiß', pairHint = false, timer = 0;
+  let st = null, got = 0, visible = false, addr = '', mode = 'auto', pairHint = false, timer = 0;
 
   const hue = () => st?.backends?.find((b) => b.id === 'hue') || null;
   async function call(method, params = {}) {
@@ -150,16 +172,17 @@ export function mountSmartHome(ctx, chip) {
         <div class="row"><label>${t('Bereich')} <select id="shArea" ${admin ? '' : 'disabled'}>${(h.areas || []).map((a) => `<option value="${esc(a.id)}" ${a.id === h.area?.id ? 'selected' : ''}>${esc(a.name)} (${a.channels.length})</option>`).join('')}
           ${h.area?.id ? '' : `<option value="" selected>${t('– wählen –')}</option>`}</select></label>
           <button type="button" class="quiet" data-sh="areas" ${tech && !h.loadingAreas ? '' : 'disabled'}>↻ ${t('Neu laden')}</button></div>
-        ${area ? `<p class="small">${t('Lampen in diesem Bereich:')} ${area.channels.map((c) => esc(c.name)).join(', ')}</p>` : ''}`
+        ${area ? `<p class="small">${t('Lampen in diesem Bereich:')}</p><ul class="shareal">${areaLamps(area.channels).map((l) => `<li><b>${esc(l.name)}</b>${l.text ? ` <span class="muted small">${esc(l.text)}</span>` : ''}</li>`).join('')}</ul>` : ''}`
         : `<p class="muted small">${h.loadingAreas ? t('Lade …') : t('Keine Entertainment-Bereiche gefunden. In der Hue-App unter Einstellungen › Entertainment-Bereiche einen Bereich mit den gewünschten Lampen anlegen, dann „Neu laden“.')}</p>
           <button type="button" class="quiet" data-sh="areas" ${tech && !h.loadingAreas ? '' : 'disabled'}>↻ ${t('Neu laden')}</button>`}
 
       <h4 class="shstep">3. ${t('Als Lampen anlegen')}</h4>
-      <p class="muted small">${t('Legt je Hue-Lampe des Bereichs eine „Smart-Home-Lampe“ an – in einem eigenen Universe mit dem Ausgang „Smart Home“. Danach erscheinen sie wie Scheinwerfer in Szenen, Liedern, Abläufen und im Raum.')}</p>
+      <p class="muted small">${t('Legt je Hue-Lampe des Bereichs ein Gerät an – in einem eigenen Universe mit dem Ausgang „Smart Home“. Danach erscheinen sie wie Scheinwerfer in Szenen, Liedern, Abläufen und im Raum.')}
+        ${t('„Automatisch“ erkennt den Typ: eine Gradient-Leiste wird ein Gerät mit einem Kopf je Abschnitt (jeder Abschnitt eigene Farbe), E27-Birnen der passende Hue-Typ; unbekannte Lampen werden „Smart-Home-Lampe“ (Farbe + Weiß).')}</p>
       <div class="row"><label>${t('Modus')} <select id="shMode">${MODES().map(([v, l]) => `<option value="${esc(v)}" ${v === mode ? 'selected' : ''}>${esc(l)}</option>`).join('')}</select></label>
         <button type="button" class="primary" data-sh="create" ${admin && h.ready && area?.channels.length ? '' : 'disabled'}>＋ ${t('Als Lampen anlegen')}</button></div>
-      ${(st?.lamps || []).length ? `<table class="fxtable shlamps"><thead><tr><th>${t('Name')}</th><th>${t('Universe')}</th><th>${t('Adresse')}</th><th>${t('Modus')}</th></tr></thead><tbody>
-        ${st.lamps.map((l) => `<tr><td>${esc(l.name)}</td><td>${l.universe}</td><td>${l.address}</td><td>${esc(t(l.mode))}</td></tr>`).join('')}</tbody></table>` : ''}
+      ${(st?.lamps || []).length ? `<table class="fxtable shlamps"><thead><tr><th>${t('Name')}</th><th>${t('Typ')}</th><th>${t('Universe')}</th><th>${t('Adresse')}</th><th>${t('Modus')}</th></tr></thead><tbody>
+        ${st.lamps.filter((l) => !(l.head > 0)).map((l) => `<tr><td>${esc(l.name)}</td><td class="small">${esc([l.manufacturer, l.model].filter(Boolean).join(' '))}</td><td>${l.universe}</td><td>${l.address}</td><td>${esc(modeText(l.mode))}</td></tr>`).join('')}</tbody></table>` : ''}
       <p class="small"><button type="button" class="quiet linkbtn" data-help-topic="Smart Home">? ${t('Anleitung: Hue einrichten, WLED über Art-Net/sACN')}</button></p>`;
   }
   async function load() { await call('smarthome.status'); }

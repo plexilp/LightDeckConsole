@@ -9,6 +9,7 @@
 // Nichts davon braucht neuen Zustand auf dem Server: engine.get (overrideInfo), engine.override, engine.level, function.state,
 // health.state und die Ablaufzeiten aus dem Projekt reichen.
 import { evaluate } from '../sim/fixtures.js';
+import { smartLook, isLong } from '../sim/smartlamp.js';
 import { activeFaders } from './lampsources.js';
 import { t, tn } from './i18n.js';
 
@@ -294,18 +295,20 @@ export function mountStatusFrames(ctx) {
       const vals = values?.[f.id];
       const buf = new Uint8Array(512);
       if (vals) f.channels.forEach((c, i) => { const a = f.address - 1 + i; if (a < 512) buf[a] = vals[i] ?? (c.role === 'dimmer' ? 255 : 0); });
-      let col = 'transparent', lvl = 0;
+      let col = 'transparent', lvl = 0, grad = '';
+      const lk = smartLook(f), bar = !!lk && isLong(lk.shape);   /* Smart-Home-Leiste als kleiner Balken, Gradient mit Farbverlauf */
       if (vals) {
         const s = evaluate(f, buf, 0.05);
         const h = s.heads.reduce((a, b) => (b.intensity > a.intensity ? b : a), s.heads[0] || { rgb: [0, 0, 0], intensity: 0 });
         lvl = h.intensity;
-        const m = Math.max(1e-6, ...h.rgb);
-        if (lvl > 0.02) col = `rgb(${h.rgb.map((x) => Math.round((x / m) * 255 * Math.min(1, 0.3 + lvl))).join(',')})`;
+        const css = (hd) => { const m = Math.max(1e-6, ...hd.rgb); return hd.intensity > 0.02 ? `rgb(${hd.rgb.map((x) => Math.round((x / m) * 255 * Math.min(1, 0.3 + hd.intensity))).join(',')})` : '#1a1e27'; };
+        if (lvl > 0.02) col = css(h);
+        if (bar && s.heads.length > 1 && lvl > 0.02) grad = `linear-gradient(90deg,${s.heads.map(css).join(',')})`;
       }
       const u = norm(f.x ?? 0, sx), v = norm(f.z ?? 0, sz);   /* u: links → rechts, v: hinten (oben) → vorne */
       const [px, py] = rot === 90 ? [v, 1 - u] : rot === 180 ? [1 - u, 1 - v] : rot === 270 ? [1 - v, u] : [u, v];
       const x = 5 + px * 90, y = 12 + py * 76;
-      return `<i class="${lvl > 0.02 ? 'lit' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--c:${col}" title="${esc(f.name)}"></i>`;
+      return `<i class="${lvl > 0.02 ? 'lit' : ''}${bar ? ' bar' : ''}" style="left:${x.toFixed(1)}%;top:${y.toFixed(1)}%;--c:${col}${grad ? `;--g:${grad}` : ''}" title="${esc(f.name)}"></i>`;
     }).join('');
     return `<div class="sfminiw"><div class="sfmini" role="img" aria-label="${esc(label || t('Vorschau im Raum'))}">${dots}</div>`
       + `<button type="button" class="sfminirot" data-minirot title="${esc(t('Vorschau drehen'))}" aria-label="${esc(t('Vorschau drehen') + ': ' + rotLabel(mode))}">↻ ${esc(rotLabel(mode))}</button></div>`;
