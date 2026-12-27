@@ -509,6 +509,7 @@ button.itip:hover, button.itip[aria-expanded="true"] { background: color-mix(in 
 /* Handy: Kopfzeile – Hauptknopf(e) und ⋯ in der ersten Zeile, ⓘ und Zähler darunter; Editor-Kopf: Name + ⋯ oben, Hauptaktion darunter */
 @media (max-width: 640px) {
   .pghead > .grow { display: none; }
+  .pghead > input.grow[type="search"] { display: block; flex: 1 1 100%; min-height: 40px; order: -1; }   /* Suchfeld (Gerätetypen) bleibt sichtbar */
   .pghead > .ovf.pgmore { order: 50; margin-left: auto; }
   .pghead > .itip, .pghead > span.muted { order: 98; }
   .edhead > input:first-child, .edhead > label.grow, .scedit .edhead > #scName, .scedit .edhead > .nameinput { flex: 1 0 calc(100% - 62px); width: 0; box-sizing: border-box; }

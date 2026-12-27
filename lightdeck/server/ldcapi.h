@@ -215,6 +215,11 @@ private:
     QJsonValue dispatchCollection(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchPalette(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchBackup(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    // LightDeck Console: Geräte-Bibliothek – Lieder auf dem Pult, Gerätetypen aus Projektdateien (ldcapi_devlibrary.cpp)
+    QJsonValue dispatchDevLibrary(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    static QString librarySongsDir();
+    QJsonArray librarySongsBackup();                                            ///< für system.backup
+    QJsonObject librarySongsRestore(const QJsonArray &list, bool overwrite);   ///< für system.restore
     /** Gerät ersetzen (anderer Gerätetyp, Szenen umgerechnet) und rückgängig machen – ldcapi_replace.cpp */
     QJsonValue dispatchReplace(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     /** Lampen duplizieren (fixture.duplicate) und in den „Vorrat“ legen (fixture.pool) – ldcapi_pool.cpp */
@@ -231,8 +236,8 @@ private:
     bool addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName, const QString &newName = QString());
     QString installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model, const QString &suffix = QStringLiteral("aus Projekt"));
     /** Projekt zusammenführen: Teile einer anderen .qxw übernehmen – ldcapi_merge.cpp */
-    QJsonValue dispatchMerge(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
-    QHash<QString, QString> embeddedFixtureDefs(QByteArray &xml, QJsonArray *installed);   ///< <LightDeckFixtureDefs> lesen/installieren
+    QJsonValue dispatchMerge(const QString &method, const QJsonObject &params, bool mayInstall, QString &errCode, QString &errMsg);
+    QHash<QString, QString> embeddedFixtureDefs(QByteArray &xml, QJsonArray *installed, const QSet<QString> *only = nullptr);   ///< <LightDeckFixtureDefs> lesen/installieren
     void insertFixtureDefs(QByteArray &xml, const QList<Fixture *> &fixtures, int &count) const;   ///< eigene Gerätetypen als <LightDeckFixtureDefs> anhängen
     QJsonValue exportSubset(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< project.export.subset (Lied-Export)
     QJsonValue mergeUploadedDef(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< hochgeladene .qxf: neu anlegen oder fehlende Modi ergänzen

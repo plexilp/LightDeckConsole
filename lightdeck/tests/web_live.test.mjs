@@ -5427,41 +5427,63 @@ await step('Sicherung des Geräts herunterladen und wieder einspielen', async ()
   await page.evaluate(() => document.querySelector('#dlgProjects').close());
 });
 
-await step('Projekte: aus anderem Projekt übernehmen (Datei, Vorschau, Abhängigkeiten anhaken, Übernehmen, Rückgängig)', async () => {
+await step('Projekte: Teil-Import aus anderem Projekt (Baum, Abhängigkeit automatisch und gesperrt, Suche, Weiter, gleiche Lampen benutzen, Übernehmen, Zurücknehmen)', async () => {
   // Quelle: das eigene Projekt als Datei – eine Szene daraus übernehmen, ihre Lampen kommen automatisch mit
   const xml = (await page.evaluate(() => window.ldc.api.call('project.export'))).xml;
   const file = `/tmp/ldc-merge-${process.pid}.qxw`;
   fs.writeFileSync(file, xml);
-  const before = await page.evaluate(async () => ({ fx: (await window.ldc.api.call('fixture.list')).length, fn: await window.ldc.api.call('function.list') }));
+  const before = await page.evaluate(async () => ({ fx: (await window.ldc.api.call('fixture.list')).map((f) => f.id), fn: await window.ldc.api.call('function.list') }));
   let scene = null;
   for (const f of before.fn.filter((x) => x.type === 'Scene')) {
     if ((await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), f.id)).values.length) { scene = f; break; }
   }
   assert.ok(scene, 'Szene im Projekt');
-  await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
-  await page.waitForSelector('#dlgProjects[open] #pjMerge');
-  await clickNow('#pjMerge');
-  await page.waitForSelector('#dlgMerge[open]');
-  await (await page.$('#pmFile')).uploadFile(file);
-  const box = `#dlgMerge input[data-kind="functions"][data-id="${scene.id}"]`;
-  await page.waitForSelector(box, { timeout: T(8000) });
-  await page.$eval(box, (b) => b.click());
-  // die gebrauchten Lampen sind jetzt angehakt und gesperrt
-  await page.waitForFunction(() => document.querySelectorAll('#dlgMerge input[data-kind="fixtures"]:checked:disabled').length > 0, { timeout: T(3000) });
-  const autoFx = await page.$$eval('#dlgMerge input[data-kind="fixtures"]:checked', (l) => l.length);
-  assert.match(await page.$eval('#dlgMerge [data-sum]', (e) => e.textContent), /automatisch|automatically/);
-  await clickNow('#dlgMerge [data-go]');
-  await page.waitForFunction(() => !document.querySelector('#dlgMerge [data-res]').hidden, { timeout: T(8000) });
-  const after = await page.evaluate(async () => ({ fx: (await window.ldc.api.call('fixture.list')).length, fn: await window.ldc.api.call('function.list') }));
-  assert.strictEqual(after.fx, before.fx + autoFx, 'Lampen der Szene neu angelegt');
-  assert.ok(after.fn.some((f) => f.name === scene.name + ' (2)'), 'Szene mit Zusatz „(2)“ übernommen');
-  fs.unlinkSync(file);
-  await clickNow('#dlgMerge [data-close]');
-  await page.evaluate(() => document.querySelector('#dlgProjects').close());
-  // alles in einem Schritt rückgängig
-  await page.evaluate(() => window.ldc.api.call('project.undo'));
-  await page.waitForFunction((n) => window.ldc.api.call('fixture.list').then((l) => l.length === n), { timeout: T(5000), polling: 300 }, before.fx);
-  assert.ok(!(await page.evaluate(() => window.ldc.api.call('function.list'))).some((f) => f.name === scene.name + ' (2)'), 'rückgängig');
+  try {
+    await page.click('#tMenu'); await page.click('#menu button[data-m="projects"]');
+    await page.waitForSelector('#dlgProjects[open] #pjMerge');
+    await clickNow('#pjMerge');
+    await page.waitForSelector('#dlgMerge[open]');
+    await (await page.$('#pmFile')).uploadFile(file);
+    const box = `#dlgMerge input[data-kind="functions"][data-id="${scene.id}"]`;
+    await page.waitForSelector(box, { timeout: T(8000) });
+    // Suche filtert den Baum
+    await page.$eval('#dlgMerge [data-q]', (e, v) => { e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); }, scene.name);
+    await page.waitForFunction((n) => [...document.querySelectorAll('#dlgMerge [data-pv] li b')].every((b) => b.textContent.toLowerCase().includes(n.toLowerCase())), { timeout: T(3000) }, scene.name);
+    await page.$eval(box, (b) => b.click());
+    await page.$eval('#dlgMerge [data-q]', (e) => { e.value = ''; e.dispatchEvent(new Event('input', { bubbles: true })); });
+    // die gebrauchten Lampen sind jetzt angehakt und gesperrt, mit „gebraucht von …“
+    await page.waitForFunction(() => document.querySelectorAll('#dlgMerge input[data-kind="fixtures"]:checked:disabled').length > 0, { timeout: T(3000) });
+    const autoFx = await page.$$eval('#dlgMerge input[data-kind="fixtures"]:checked:disabled', (l) => l.length);
+    assert.match(await page.$eval('#dlgMerge input[data-kind="fixtures"]:checked:disabled', (e) => e.closest('label').textContent), /gebraucht von|needed by/);
+    assert.match(await page.$eval('#dlgMerge [data-sum]', (e) => e.textContent), /automatisch|automatically/);
+    // Weiter: Konflikte – gleicher Name der Szene, gleiche Lampen (Vorschlag: vorhandene benutzen), Zusammenfassung
+    await clickNow('#dlgMerge [data-next]');
+    await page.waitForSelector('#dlgMerge [data-step2]:not([hidden]) .pmsum', { timeout: T(3000) });
+    assert.strictEqual(await page.$eval(`#dlgMerge select[data-name="functions"][data-id="${scene.id}"]`, (e) => e.value), 'rename');
+    const fxSel = await page.$$eval('#dlgMerge select[data-fx]', (l) => l.map((x) => x.value));
+    assert.strictEqual(fxSel.length, autoFx, 'je Lampe eine Wahl');
+    assert.ok(fxSel.every((v) => /^\d+$/.test(v)), 'gleiche Lampen: vorhandene benutzen ' + fxSel);
+    await clickNow('#dlgMerge [data-go]');
+    await page.waitForFunction(() => !document.querySelector('#dlgMerge [data-res]').hidden, { timeout: T(8000) });
+    const after = await page.evaluate(async () => ({ fx: (await window.ldc.api.call('fixture.list')).length, fn: await window.ldc.api.call('function.list') }));
+    assert.strictEqual(after.fx, before.fx.length, 'keine neuen Lampen');
+    const copy = after.fn.find((f) => f.name === scene.name + ' (2)');
+    assert.ok(copy, 'Szene mit Zusatz „(2)“ übernommen');
+    const vals = (await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), copy.id)).values;
+    assert.ok(vals.length && vals.every((v) => before.fx.includes(v.fixture)), 'Szene zeigt auf die vorhandenen Lampen');
+    // Übernahme zurücknehmen (Rückfrage)
+    dialogAnswer = { confirm: true };
+    await clickNow('#dlgMerge [data-revert]');
+    await page.waitForFunction((n) => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.name === n)), { timeout: T(5000), polling: 300 }, scene.name + ' (2)');
+    dialogAnswer = {};
+    assert.strictEqual(await page.$eval('#dlgMerge [data-revert]', (e) => e.disabled), true, 'nur einmal');
+    await clickNow('#dlgMerge [data-close]');
+    await page.evaluate(() => document.querySelector('#dlgProjects').close());
+  } finally {
+    dialogAnswer = {};
+    if (fs.existsSync(file)) fs.unlinkSync(file);
+    await page.evaluate(() => { for (const id of ['dlgMerge', 'dlgProjects']) document.getElementById(id)?.open && document.getElementById(id).close(); }).catch(() => {});
+  }
 });
 
 await step('Zugang & PINs: Bediener-PIN setzen, damit anmelden, Gastzugang abschalten', async () => {
@@ -7917,7 +7939,8 @@ await step('Beispielprojekt mit Effekten: Seite „Effekte“, RGB-Muster und Sh
   const ly = await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value[0]));
   const pg = ly.pages.find((p) => p.name === 'Effekte');
   assert.ok(pg && ly.pages.length >= 3, 'Seite Effekte neben den bisherigen Seiten');
-  await page.select('#layoutSel', ly.id);
+  // nach dem Laden ist Bedienen schon auf das Layout des Beispiels umgeschaltet (nicht „Alle Funktionen (automatisch)“)
+  await page.waitForFunction((id) => document.querySelector('#layoutSel').value === id, { timeout: T(8000), polling: 200 }, ly.id);
   await page.waitForSelector(`#pageBar button[data-page="${pg.id}"]`, { timeout: T(5000) });
   await clickNow(`#pageBar button[data-page="${pg.id}"]`);
   await page.waitForSelector('#pads .widget.waudio', { timeout: T(5000) });
@@ -7969,6 +7992,63 @@ await step('Neues Projekt mit Umgebung: Fenster mit Vorschau und Reglern, leeres
   assert.ok(!v.objects.some((o) => o.name === 'Tanzfläche'), 'ohne Tanzfläche');
   assert.ok(v.objects.filter((o) => o.type === 'roundTable').length >= 12, 'runde Tische');
   assert.strictEqual((await page.evaluate(() => window.ldc.api.call('fixture.list'))).length, 0, 'ohne Lampen');
+});
+
+await step('Lieder-Bibliothek: „⬆ In die Bibliothek“, neues Projekt, „⬇ Aus der Bibliothek einfügen“ (Vorschau der Teile, Lampen neu angelegt)', async () => {
+  let file = null;
+  try {
+    // Lied mit Basis und Teil-Szene auf zwei Lampen
+    const env = await page.evaluate(async () => {
+      const api = window.ldc.api;
+      const a = (await api.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Bib-A', universe: 1, address: 401, channels: 2 })).fixtures[0];
+      const b = (await api.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Bib-B', universe: 1, address: 403, channels: 2 })).fixtures[0];
+      const base = await api.call('scene.create', { name: 'Bib-Lied (Basis)', values: [{ fixture: a.id, channel: 0, value: 170 }, { fixture: b.id, channel: 0, value: 60 }], autoLayouts: false });
+      const part = await api.call('scene.create', { name: 'Bib-Lied › Refrain', values: [{ fixture: b.id, channel: 0, value: 240 }], autoLayouts: false });
+      const ch = await api.call('chaser.create', { name: 'Lied: Bib-Lied', steps: [{ function: base.id, hold: null }, { function: part.id, hold: null }] });
+      const songs = (await api.call('project.extra.get', { key: 'songs' })).value || [];
+      songs.push({ id: 'bibL', title: 'Bib-Lied', folder: '', base: base.id, chaser: ch.id, order: ['c'], parts: [{ id: 'c', kind: 'chorus', name: 'Refrain', color: '#e08a1e', changes: {}, fadeMs: 0, effects: [], scene: part.id, coll: null }] });
+      await api.call('project.extra.set', { key: 'songs', value: songs });
+      return { a: a.id, b: b.id };
+    });
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('songs');
+    await page.waitForSelector('#setupSongs [data-song="bibL"]', { timeout: T(5000) });
+    await clickNow('#setupSongs [data-song="bibL"]');
+    await page.waitForSelector('#setupSongs [data-libput]', { timeout: T(5000) });
+    await clickNow('#setupSongs [data-libput]');
+    await page.waitForFunction(() => window.ldc.api.call('library.songs.list').then((r) => r.songs.some((x) => x.name === 'Bib-Lied')), { timeout: T(8000), polling: 300 });
+    file = 'Bib-Lied.ldcsong';
+    // neues, leeres Projekt
+    await page.evaluate(() => window.ldc.api.call('project.new'));
+    await page.waitForFunction(() => window.ldc.api.call('fixture.list').then((l) => l.length === 0).catch(() => false), { timeout: T(15000), polling: 300 });
+    await page.waitForFunction(() => window.ldc.st.show.fixtures.length === 0, { timeout: T(15000), polling: 300 });
+    await subnav('songs');
+    await clickNow('#setupSongs [data-libins]');
+    await page.waitForSelector('#dlgSongLib[open] [data-file="Bib-Lied.ldcsong"]', { timeout: T(5000) });
+    await clickNow('#dlgSongLib [data-file="Bib-Lied.ldcsong"]');
+    await page.waitForFunction(() => /Refrain/.test(document.querySelector('#dlgSongLib [data-pv]').textContent) && !document.querySelector('#dlgSongLib [data-ins]').disabled, { timeout: T(5000) });
+    await clickNow('#dlgSongLib [data-ins]');
+    // Lampen-Zuordnung wie beim Lied-Import: hier gibt es keine Lampen → beide werden neu angelegt (die Basis braucht beide)
+    await page.waitForSelector('#dlgSongImport[open] [data-go]:not([hidden])', { timeout: T(8000) });
+    await page.waitForFunction(() => /2 neue Lampen|2 new fixtures/.test(document.querySelector('#dlgSongImport [data-sum]').textContent), { timeout: T(5000) })
+      .catch(async () => { throw new Error('Zusammenfassung: ' + await page.$eval('#dlgSongImport [data-sum]', (e) => e.textContent) + ' / Lampen: ' + JSON.stringify(await page.evaluate(() => window.ldc.api.call('fixture.list')))); });
+    await clickNow('#dlgSongImport [data-go]');
+    await page.waitForFunction(() => !document.querySelector('#dlgSongImport [data-res]').hidden, { timeout: T(10000) });
+    await clickNow('#dlgSongImport [data-close]');
+    const s = (await page.evaluate(() => window.ldc.api.call('project.extra.get', { key: 'songs' }))).value.find((x) => x.title === 'Bib-Lied');
+    assert.ok(s, 'Lied eingefügt');
+    const fx = await page.evaluate(() => window.ldc.api.call('fixture.list'));
+    assert.deepStrictEqual(fx.map((f) => f.name).sort(), ['Bib-A', 'Bib-B']);
+    const cue = await page.evaluate((id) => window.ldc.api.call('cue.get', { id }), s.chaser);
+    /* Teil ohne Änderungen spielt die Basis (songs.js rechnet Teil-Szenen beim Öffnen neu) */
+    assert.ok(cue.steps.length && cue.steps.every((x) => [s.base, s.parts[0].scene].includes(x.function)), 'Lied-Ablauf zeigt auf die eingefügten Szenen: ' + JSON.stringify(cue.steps));
+    const base = await page.evaluate((id) => window.ldc.api.call('scene.get', { id }), s.base);
+    assert.deepStrictEqual(base.values.filter((v) => v.value).map((v) => [fx.find((f) => f.id === v.fixture)?.name, v.value]).sort(), [['Bib-A', 170], ['Bib-B', 60]], 'Basis zeigt auf die neuen Lampen');
+  } finally {
+    await page.evaluate(() => { for (const id of ['dlgSongLib', 'dlgSongImport']) document.getElementById(id)?.open && document.getElementById(id).close(); }).catch(() => {});
+    if (file) await page.evaluate((f) => window.ldc.api.call('library.songs.delete', { file: f }), file).catch(() => {});
+    await page.evaluate(() => document.querySelector('#areas button[data-area="play"]').click()).catch(() => {});
+  }
 });
 
 await step('Raum › Umgebung laden: ersetzt nur den Raum (Lampen, Szenen, Gruppen, Layouts bleiben), Nachfrage, Lampen außerhalb melden, mitwandern', async () => {

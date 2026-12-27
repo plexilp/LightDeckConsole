@@ -1,6 +1,6 @@
 /*
   LightDeck Console – Fork von Q Light Controller Plus (QLC+)
-  ldcapi_backup.cpp – Sicherung des Geräts: Projekte, Start-Projekt, eigene Gerätedefinitionen, Einstellungen
+  ldcapi_backup.cpp – Sicherung des Geräts: Projekte, Start-Projekt, eigene Gerätedefinitionen, Lieder-Bibliothek, Einstellungen
 
   Neue Datei für LightDeck Console, kein Bestandteil des originalen QLC+.
   Licensed under the Apache License, Version 2.0 (the "License");
@@ -165,6 +165,8 @@ QJsonValue LdcApi::dispatchBackup(Client &client, const QString &method, const Q
                             { "created", QDateTime::currentDateTime().toString(Qt::ISODate) },
                             { "device", QHostInfo::localHostName() }, { "app", QStringLiteral(APPVERSION) },
                             { "projects", projects }, { "autostart", autostart }, { "fixtureDefinitions", defs },
+                            // LightDeck Console: Geräte-Bibliothek (Lieder auf dem Pult, ldcapi_devlibrary.cpp)
+                            { "library", QJsonObject{ { "songs", librarySongsBackup() } } },
                             { "settings", QJsonObject{ { "autosaveMinutes", m_autosaveMinutes } } },
                             { "modified", m_doc->isModified() } };
     }
@@ -266,6 +268,7 @@ QJsonValue LdcApi::dispatchBackup(Client &client, const QString &method, const Q
             else
                 defsSkipped.append(fn);
         }
+        const QJsonObject libSongs = librarySongsRestore(b.value("library").toObject().value("songs").toArray(), overwrite);
         if (b.value("settings").toObject().contains("autosaveMinutes"))
         {
             m_autosaveMinutes = qBound(0, b.value("settings").toObject().value("autosaveMinutes").toInt(), 120);
@@ -283,6 +286,7 @@ QJsonValue LdcApi::dispatchBackup(Client &client, const QString &method, const Q
         broadcast("project", "project.state", projectInfo());
         return QJsonObject{ { "projects", QJsonObject{ { "written", written }, { "skipped", skipped } } },
                             { "fixtureDefinitions", QJsonObject{ { "written", defsWritten }, { "skipped", defsSkipped } } },
+                            { "librarySongs", libSongs },
                             { "autostart", autostart } };
     }
     return fail("unknown", "Unbekannte Methode: " + method);

@@ -27,6 +27,7 @@ import { fnOptions, byName } from './fnselect.js';
 import { t, tn } from './i18n.js';
 import { cleanLineup, cleanText, SONG_NOTES_MAX, PART_NOTES_MAX, LINEUP_MAX } from './core/notecore.js';
 import { exportSongs, mountSongImport } from './songtransfer.js';
+import { mountSongLibrary } from './songlibrary.js';
 import { isAiSong, onAiIndex, acceptButton, acceptAi } from './aiindex.js';
 import { jumpChip } from './jumpchip.js';
 import { mountBaseCard } from './songbase.js';
@@ -64,7 +65,8 @@ export function mountSongs(ctx, openEditor) {
       <label>${t('Neues Lied wie …')} <select data-like aria-label="${t('Neues Lied wie …')}"></select></label>
       <span class="grow"></span><span class="muted small" data-info></span>
       <button type="button" data-expall title="${t('Alle angezeigten Lieder mit ihren Szenen, Effekten und Lampen als Datei herunterladen')}">⬇ ${t('Alle exportieren')}</button>
-      <button type="button" data-import title="${t('Lieder aus einer .ldcsong-Datei übernehmen')}">⬆ ${t('Lied importieren …')}</button></div>
+      <button type="button" data-import title="${t('Lieder aus einer .ldcsong-Datei übernehmen')}">⬆ ${t('Lied importieren …')}</button>
+      <button type="button" data-libins title="${t('Lied aus der Bibliothek auf diesem Gerät einfügen (mit Szenen, Effekten und Lampen)')}">⬇ ${t('Aus der Bibliothek einfügen …')}</button></div>
     <div class="sgpvbar" data-pvbar role="status" aria-live="polite" hidden></div>
     <div class="scgrid sggrid"><ul class="sclist" data-list aria-label="${t('Lieder')}"></ul><div class="sgedit" data-edit></div></div>`;
   const q = (k) => box.querySelector(`[data-${k}]`);
@@ -207,6 +209,7 @@ export function mountSongs(ctx, openEditor) {
           <div class="ovfmenu" role="menu">
             <button type="button" role="menuitem" data-dup title="${t('Kopie anlegen')}">⧉ <span class="lbl">${t('Duplizieren')}</span></button>
             <button type="button" role="menuitem" data-export title="${t('Lied mit Szenen, Effekten und Lampen als Datei herunterladen (auf einem anderen Gerät importierbar)')}">⬇ <span class="lbl">${t('Exportieren')}</span></button>
+            <button type="button" role="menuitem" data-libput title="${t('Lied mit Szenen, Effekten und Lampen auf diesem Gerät ablegen – für alle Projekte')}">⬆ <span class="lbl">${t('In die Bibliothek')}</span></button>
             <button type="button" role="menuitem" data-recalc title="${t('Teil-Szenen aus der aktuellen Basis neu berechnen')}">⟳ <span class="lbl">${t('neu berechnen')}</span></button>
             <button type="button" role="menuitem" data-del class="danger" title="${t('Lied mit seinen Teil-Szenen und dem Lied-Ablauf löschen')}">🗑 <span class="lbl">${t('Löschen')}</span></button></div></span></div>
       <div class="row sgplay" data-playrow role="group" aria-label="${t('Anspielen')}"></div>
@@ -738,6 +741,7 @@ export function mountSongs(ctx, openEditor) {
     render();
   }
   const songImport = mountSongImport(ctx, { songs: () => songs, add: addImported });
+  const songLib = mountSongLibrary(ctx, { songImport });
 
   box.addEventListener('click', async (e) => {
     const b = e.target.closest('button'); if (!b || b.disabled) return;
@@ -748,6 +752,7 @@ export function mountSongs(ctx, openEditor) {
       if (showing) await loaded;
       if (b.dataset.song) { await open(b.dataset.song); return; }
       if (b.matches('[data-import]')) { await flush(); songImport.open(); return; }
+      if (b.matches('[data-libins]')) { await flush(); await songLib.open(); return; }
       if (b.matches('[data-expall]')) { await flush(); await doExport(tools ? tools.apply(songs, (x) => x.title, () => 0) : songs); return; }
       const s = cur; if (!s) return;
       // Anspielen oben (Redesign R4): Basis bzw. gewählter Teil, immer nur eine Vorschau
@@ -759,6 +764,7 @@ export function mountSongs(ctx, openEditor) {
       if (b.matches('[data-basedrawer]')) { await openBaseDrawer(s); return; }
       if (b.matches('[data-dup]')) { const title = (await uiPrompt(t('Titel der Kopie:'), t('{name} (Kopie)', { name: s.title }))); if (title?.trim()) await newSong(title.trim(), s); return; }
       if (b.matches('[data-export]')) { await flush(); await doExport([s]); return; }
+      if (b.matches('[data-libput]')) { await flush(); await songLib.store(s); return; }
       if (b.matches('[data-del]')) { if ((await uiConfirm(t('Lied „{name}“ mit seinen Teil-Szenen und dem Lied-Ablauf löschen? Die Basis-Szene bleibt.', { name: s.title }), { danger: true, ok: t('Löschen') }))) { const now = songs.find((x) => x.id === s.id); if (now) await deleteSong(now); } return; }
       if (b.matches('[data-capture]')) {
         await loadFns();
