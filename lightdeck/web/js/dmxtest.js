@@ -96,7 +96,8 @@ export function mountDmxTest(ctx) {
       const [fx, info] = await Promise.all([api.call('fixture.list'), api.call('project.info')]);
       fixtures = fx; universes = Math.max(1, info.universes || 1);
       const sel = box.querySelector('[data-uni]'), cur = sel.value;
-      sel.innerHTML = Array.from({ length: universes }, (_, i) => `<option value="${i + 1}">${i + 1}</option>`).join('');
+      /* ohne den Vorrat (ldcapi_pool.cpp: Universe ohne Ausgang für Lampen, die gerade nicht hängen) */
+      sel.innerHTML = Array.from({ length: universes }, (_, i) => i + 1).filter((u) => u !== info.pool).map((u) => `<option value="${u}">${u}</option>`).join('');
       if (cur) sel.value = cur;
       await refreshOut().catch(() => {});
       render();

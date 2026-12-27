@@ -597,7 +597,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "function.stopAll", Operator }, { "function.intensity.set", Operator }, { "function.tempo.set", Operator },
         { "library.search", Guest }, { "library.modes", Guest }, { "group.list", Guest },
         { "group.create", Technician }, { "group.update", Technician }, { "group.layout", Technician }, { "group.colors", Guest }, { "group.delete", Technician },
-        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.channels.get", Guest }, { "fixture.channels.set", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator }, { "fixture.replace", Technician }, { "fixture.replace.undo", Technician },
+        { "fixture.add", Technician }, { "fixture.update", Technician }, { "fixture.channels.get", Guest }, { "fixture.channels.set", Technician }, { "fixture.remove", Technician }, { "fixture.identify", Operator }, { "fixture.replace", Technician }, { "fixture.duplicate", Technician }, { "fixture.pool", Technician }, { "fixture.replace.undo", Technician },
         { "scene.get", Guest }, { "scene.create", Technician }, { "scene.values.set", Technician }, { "scene.capture", Technician },
         { "function.rename", Technician }, { "sequence.create", Technician }, { "sequence.capture", Technician }, { "sequence.fixtures.add", Technician }, { "function.path.set", Technician }, { "function.duplicate", Technician }, { "function.delete", Technician }, { "function.speed.set", Technician },
         { "chaser.create", Technician }, { "chaser.steps.set", Technician },
@@ -635,7 +635,7 @@ QStringList LdcApi::methodNames() const
                         "auth.password.set", "auth.settings.get", "auth.guest.set", "auth.pin.set", "auth.users.add", "auth.users.remove", "auth.sessions.list", "auth.sessions.revoke", "system.clients", "mcp.settings.get", "mcp.settings.set", "mcp.key.create", "mcp.key.revoke", "mcp.changes.get", "mcp.changes.undo", "mcp.session.revert", "mcp.marks.accept", "mcp.snapshot.reply", "mcp.preview.get", "mcp.preview.stop", "subscribe", "unsubscribe",
                         "function.list", "function.get", "function.usage", "chgroup.list", "chgroup.create", "chgroup.update", "chgroup.delete", "function.start", "function.stop", "function.toggle",
                         "function.stopAll", "function.intensity.set", "function.tempo.set", "cue.get", "cue.go", "cue.back", "cue.goto", "cue.stop", "cue.pause",
-                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify", "fixture.replace", "fixture.replace.undo",
+                        "library.search", "library.modes", "fixture.add", "fixture.update", "fixture.channels.get", "fixture.channels.set", "fixture.remove", "fixture.identify", "fixture.replace", "fixture.replace.undo", "fixture.duplicate", "fixture.pool",
                         "group.list", "group.create", "group.update", "group.layout", "group.colors", "group.delete",
                         "scene.get", "scene.create", "scene.values.set", "scene.capture", "function.rename", "function.path.set", "function.duplicate", "function.delete", "sequence.create", "sequence.capture", "sequence.fixtures.add",
                         "function.speed.set", "chaser.create", "chaser.steps.set",
@@ -680,6 +680,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchSessions(client, method, params, errCode, errMsg);   // LightDeck Console: ldcapi_sessions.cpp
     if (method == "fixture.replace" || method == "fixture.replace.undo")
         return dispatchReplace(method, params, errCode, errMsg);
+    if (method == "fixture.duplicate" || method == "fixture.pool")
+        return dispatchPool(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_pool.cpp
     if (method == "library.definition.update" || method == "library.definition.undo" || method == "library.definition.delete")
         return dispatchLibrary(method, params, errCode, errMsg);
     if (method == "library.definition.rename")
@@ -1141,7 +1143,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         QJsonArray list;
         InputOutputMap *ioMap = m_doc->inputOutputMap();
         for (quint32 i = 0; i < ioMap->universesCount(); i++)
-            list.append(QJsonObject{ { "universe", qint64(i + 1) }, { "name", ioMap->getUniverseNameByIndex(int(i)) } });
+            list.append(QJsonObject{ { "universe", qint64(i + 1) }, { "name", ioMap->getUniverseNameByIndex(int(i)) },
+                                     { "pool", int(i) == poolUniverse() } });
         return list;
     }
     if (method == "universe.values")
@@ -2045,7 +2048,7 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
             }
             unis.append(QJsonObject{ { "universe", u + 1 }, { "name", names.value(u) }, { "outputs", outs }, { "input", in },
                                      { "passthrough", uni ? uni->passthrough() : false }, { "feedback", feedbackJson(quint32(u)) },
-                                     { "feedbackCandidates", feedbackCandidates(quint32(u)) } });
+                                     { "feedbackCandidates", feedbackCandidates(quint32(u)) }, { "pool", u == poolUniverse() } });
         }
         QJsonArray plugins;
         QStringList all = io->outputPluginNames();
@@ -2309,8 +2312,11 @@ QJsonValue LdcApi::dispatchIo(const QString &method, const QJsonObject &params, 
         for (const Fixture *fx : m_doc->fixtures())
             if (int(fx->universe()) == u)
                 return fail("invalid", QStringLiteral("Auf diesem Universe hängt noch „%1“").arg(fx->name()));
+        const bool wasPool = u == poolUniverse();
         if (!io->removeUniverse(u))
             return fail("failed", "Universe konnte nicht entfernt werden");
+        if (wasPool)
+            LdcProjectData::forDoc(m_doc)->setValue("pool", QJsonValue());   // LightDeck Console: Kennung des Vorrats mit entfernen
         m_doc->setModified();
         broadcast("engine", "io.changed", QJsonValue::Null);
         QString ec, em;
@@ -2345,7 +2351,8 @@ QJsonObject LdcApi::fixtureJson(const Fixture *fx) const
                         { "address", qint64(fx->address()) + 1 },
                         { "channels", qint64(fx->channels()) },
                         { "rev", qint64(m_fxRev.value(fx->id())) },
-                        { "replaced", m_replaceUndo.contains(fx->id()) } };   // LightDeck Console: „Ersetzen“ rückgängig möglich
+                        { "replaced", m_replaceUndo.contains(fx->id()) },   // LightDeck Console: „Ersetzen“ rückgängig möglich
+                        { "pool", int(fx->universe()) == poolUniverse() } };   // LightDeck Console: liegt im Vorrat (ldcapi_pool.cpp)
 }
 
 void LdcApi::slotFixtureChanged(quint32 id)
@@ -2784,6 +2791,19 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
     if (method == "fixture.update")
     {
         TardisGroup undoStep;
+        // LightDeck Console: Ziel „Vorrat“ – Adresse vergibt der Vorrat selbst (lückenlos, ldcapi_pool.cpp)
+        const int pool = poolUniverse();
+        const bool wasPool = pool >= 0 && int(fx->universe()) == pool;
+        if (pool >= 0 && !params.contains("mode") && params.contains("universe") && params.value("universe").toInteger(0) - 1 == pool)
+        {
+            if (!wasPool)
+            {
+                dispatchPool("fixture.pool", QJsonObject{ { "ids", QJsonArray{ qint64(id) } } }, errCode, errMsg);
+                if (!errCode.isEmpty())
+                    return QJsonValue();
+            }
+            return fixtureJson(fx);
+        }
         // Ziel prüfen: Universe (1-basiert), Adresse (1-basiert) und Modus zusammen, dann erst ändern
         int modeIndex = -1;
         quint32 channels = fx->channels();
@@ -2869,6 +2889,8 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
                     return fail("invalid", res.value("error").toString());
             }
         }
+        if (wasPool && int(fx->universe()) != pool)
+            packPool();   // LightDeck Console: Lücke im Vorrat schließen
         m_doc->setModified();
         return fixtureJson(fx);
     }
@@ -2968,10 +2990,14 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
     }
     if (method == "fixture.remove")
     {
+        TardisGroup undoStep;
+        const bool wasPool = int(fx->universe()) == poolUniverse();
         QVariantMap res;
         emit requestAppAction("fixture.delete", QVariantMap{ { "ids", QVariantList{ id } } }, res);
         if (m_doc->fixture(id) != nullptr)
             return fail("failed", "Gerät konnte nicht gelöscht werden");
+        if (wasPool)
+            packPool();   // LightDeck Console: Lücke im Vorrat schließen
         return QJsonObject{ { "id", qint64(id) }, { "deleted", true } };
     }
     return fail("unknown", "Unbekannte Methode: " + method);
@@ -3613,6 +3639,8 @@ QJsonObject LdcApi::projectInfo() const
                         { "workspacePath", m_doc->workspacePath() },
                         { "functions", m_doc->functions().count() }, { "fixtures", m_doc->fixtures().count() },
                         { "universes", qint64(m_doc->inputOutputMap()->universesCount()) },
+                        // LightDeck Console: Universe „Vorrat“ (1-basiert, ohne Ausgang, ldcapi_pool.cpp) – null = keins
+                        { "pool", poolUniverse() >= 0 ? QJsonValue(poolUniverse() + 1) : QJsonValue() },
                         { "autosaveMinutes", m_autosaveMode == "off" ? 0 : m_autosaveMinutes },
                         // LightDeck Console R2: Autospeichern bei jeder Änderung, letztes Speichern, Projekt mit Namen?
                         { "autosaveMode", m_autosaveMode },

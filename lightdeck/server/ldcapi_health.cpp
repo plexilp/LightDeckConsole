@@ -72,8 +72,11 @@ void LdcApi::healthTick()
     // Betriebsstunden
     if (dt > 0 && dt < 600)
     {
+        const int pool = poolUniverse();
         for (const Fixture *fx : m_doc->fixtures())
         {
+            if (int(fx->universe()) == pool)
+                continue;   // im Vorrat: hängt nicht, leuchtet nicht
             const QByteArray data = m_universeLatest.value(fx->universe());
             bool on = false, hasLight = false;
             for (quint32 ch = 0; ch < fx->channels() && !on; ch++)
@@ -113,6 +116,8 @@ QJsonArray LdcApi::healthWarnings() const
     QSet<quint32> used;
     for (const Fixture *fx : m_doc->fixtures())
         used.insert(fx->universe());
+    if (poolUniverse() >= 0)
+        used.remove(quint32(poolUniverse()));   // Vorrat (ldcapi_pool.cpp): absichtlich ohne Ausgang
     const QStringList names = io->universeNames();
     for (quint32 u : used)
     {

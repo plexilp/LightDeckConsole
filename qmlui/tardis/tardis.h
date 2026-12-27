@@ -93,6 +93,7 @@ public:
         FixtureMove,
         FixtureSetName,
         FixtureSetChannelModifier,
+        FixtureSetUniverse,         // LightDeck Console: Universe einer Lampe (Vorrat, Universe-Wechsel)
 
         /* Fixture group editing actions */
         FixtureGroupCreate = 0x0300,

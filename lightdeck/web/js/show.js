@@ -34,7 +34,8 @@ export const groupKey = (qlcGid) => 'gr' + qlcGid;
  * @returns {Promise<{show: {fixtures, functions, groups, venue}, extra: object, report: object}>}
  */
 export async function loadShow(api) {
-  const [{ xml }, extra, fnList] = await Promise.all([api.call('project.export'), api.call('project.extra.get'), api.call('function.list')]);
+  const [{ xml }, extra, fnList, info] = await Promise.all([api.call('project.export'), api.call('project.extra.get'), api.call('function.list'),
+    api.call('project.info').catch(() => ({}))]);
   const sim = extra.simulator || {};
   const venue = normalizeVenue(sim.venue || null);
   const defs = new Map();
@@ -46,6 +47,8 @@ export async function loadShow(api) {
   const imp = await importQxw(xml, { loadDef, venue });
   const show = stabilize(imp, sim);
   show.venue = venue;
+  // LightDeck Console: Lampen im Vorrat (Universe ohne Ausgang, ldcapi_pool.cpp) hängen gerade nicht – das Raumbild zeichnet sie nicht
+  for (const f of show.fixtures) f.pooled = !!info?.pool && f.universe === info.pool;
   // Funktionsarten, die der Simulator nicht kennt (Kollektion, RGB-Matrix, Show, Audio, Video, Skript, Sequenz):
   // als einfache Kacheln (Start/Stopp), damit sie in Bedienen und Layouts verfügbar sind
   const known = new Set(show.functions.map((f) => f.qlcFid));

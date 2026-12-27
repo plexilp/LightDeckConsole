@@ -39,6 +39,9 @@ Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDID
   umbenennen, verschieben, Ordner, Projekt öffnen/neu/speichern) – so bleiben Rückgängig, Verweise und Funktionsbaum stimmig.
   Eigener Abschnitt `<LightDeck>` in der Projektdatei (Layouts, Raum, Lieder …), Projekt als XML für Export/Sicherung.
 - **`qmlui/tardis/networkmanager.{h,cpp}`:** Export/Speichern aus der API v2 direkt über App.
+- **`qmlui/tardis/tardis.{h,cpp}`, `qmlui/app.cpp`:** neuer Rückgängig-Schritt `FixtureSetUniverse` (Universe einer Lampe; im Original
+  ging ein Universe-Wechsel nicht rückgängig zu machen) – angehängt am Ende des Geräte-Blocks, die übrigen Codes bleiben gleich.
+  Aktion `fixture.clone` (Lampe über ihr Projekt-XML kopieren, mit neuem Namen/Adresse; für „Duplizieren“, `lightdeck/server/ldcapi_pool.cpp`).
 - **`plugins/dmxusb/src/dmxusb.{h,cpp}`:** USB-DMX-Adapter auflisten, Art/Senderate setzen, neu suchen – für die Weboberfläche
   (vorher nur über den Qt-Dialog der Desktop-Oberfläche).
 - **`engine/src/rgbscriptscache.{h,cpp}`:** Skript aus dem Cache entfernen (für gelöschte gemalte Muster).
