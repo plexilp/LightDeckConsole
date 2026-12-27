@@ -46,6 +46,8 @@ SmartHomePlugin::~SmartHomePlugin()
 void SmartHomePlugin::init()
 {
     m_store = new SmartHomeStore();
+    // Hauptschalter „Smart Home aktiv“ – Einstellung des Geräts (nicht im Projekt), kein Geheimnis
+    m_enabled = m_store->section(QStringLiteral("general")).value("enabled").toBool(true);
     m_graceMs = qEnvironmentVariableIntValue("LDC_SMARTHOME_GRACE_MS") > 0 ? qEnvironmentVariableIntValue("LDC_SMARTHOME_GRACE_MS") : 10000;
     m_clock.start();
     m_tick.setInterval(kTickMs);
@@ -195,7 +197,7 @@ void SmartHomePlugin::slotTick()
         if (active)
         {
             l.lastActive = now;
-            if (!l.hold && !l.wanted && l.backend->isReady())
+            if (m_enabled && !l.hold && !l.wanted && l.backend->isReady())
             {
                 l.wanted = true;
                 l.backend->acquire();
@@ -215,6 +217,12 @@ void SmartHomePlugin::slotTick()
                 l.backend->release();
                 changed = true;
             }
+        }
+        if (!m_enabled && (l.wanted || l.backend->isAcquired()))
+        {
+            l.wanted = false;   // ausgeschaltet: nie streamen, laufenden Stream sofort beenden
+            l.backend->release();
+            changed = true;
         }
         if (l.wanted)
             l.backend->setColors(colors);
@@ -274,7 +282,7 @@ QVariantMap SmartHomePlugin::statusMap() const
         inUse = inUse || l.wanted || l.backend->isAcquired();
         list.append(st);
     }
-    return QVariantMap{ { "backends", list }, { "graceMs", m_graceMs }, { "inUse", inUse } };
+    return QVariantMap{ { "backends", list }, { "graceMs", m_graceMs }, { "inUse", inUse }, { "enabled", m_enabled } };
 }
 
 QVariantMap SmartHomePlugin::ldcCommand(const QString &method, const QVariantMap &params)
@@ -298,7 +306,7 @@ QVariantMap SmartHomePlugin::ldcCommand(const QString &method, const QVariantMap
             SmartHomeSlot s;
             s.universe = m.value("universe").toUInt();
             s.address = qBound(0, m.value("address").toInt(), 511);
-            auto off = [&m](const char *k) { const int o = m.value(QLatin1String(k), -1).toInt(); return o >= 0 && o < 32 ? o : -1; };
+            auto off = [&m](const char *k) { const int o = m.value(QLatin1String(k), -1).toInt(); return o >= 0 && o < 64 ? o : -1; };   /* Gradient-Leiste: bis 16 Abschnitte × RGB + Helligkeit */
             s.dimmer = off("dimmer");
             s.red = off("red");
             s.green = off("green");
@@ -310,6 +318,25 @@ QVariantMap SmartHomePlugin::ldcCommand(const QString &method, const QVariantMap
         }
         emit ldcChanged();
     }
+    else if (method == QLatin1String("enable"))
+    {
+        m_enabled = params.value("on").toBool();
+        QJsonObject g = m_store->section(QStringLiteral("general"));
+        g.insert("enabled", m_enabled);
+        m_store->setSection(QStringLiteral("general"), g);
+        if (!m_enabled)
+            for (Line &l : m_lines)
+            {
+                l.wanted = false;
+                l.hold = false;
+                l.blinkUntil = -1;
+                l.backend->release();
+            }
+        updateTimer();
+        emit ldcChanged();
+    }
+    else if (method == QLatin1String("blink") && !m_enabled)
+        result.insert("error", "disabled");
     else if (method == QLatin1String("release") || method == QLatin1String("resume") || method == QLatin1String("blink"))
     {
         for (int i = 0; i < m_lines.size(); i++)

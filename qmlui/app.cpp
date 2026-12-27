@@ -77,6 +77,7 @@
 #include "qlcconfig.h"
 #include "qlcfile.h"
 #include "ldcprojectdata.h" // LightDeck Console
+#include "ldcsmarthometypes.h" // LightDeck Console
 
 #define SETTINGS_GEOMETRY      QStringLiteral("workspace/windowrect")
 #define SETTINGS_WORKINGPATH   QStringLiteral("workspace/workingpath")
@@ -707,6 +708,8 @@ void App::initDoc()
     /* Load user fixtures first so that they override system fixtures */
     m_doc->fixtureDefCache()->load(QLCFixtureDefCache::userDefinitionDirectory());
     m_doc->fixtureDefCache()->loadMap(QLCFixtureDefCache::systemDefinitionDirectory());
+    // LightDeck Console: eingebaute Gerätetypen für Smart-Home-Lampen (Hue Gradient-Leiste, E27-Birnen …), vor dem ersten Projekt
+    LdcSmartHomeTypes::loadBuiltins(m_doc->fixtureDefCache());
 
     /* Load channel modifiers templates */
     m_doc->modifiersCache()->load(QLCModifiersCache::systemTemplateDirectory(), true);

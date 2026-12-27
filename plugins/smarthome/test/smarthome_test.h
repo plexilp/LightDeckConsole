@@ -29,12 +29,16 @@ private slots:
     void rgbToXy();
     void kelvinToXy();
     void slotColorModes();
+    void gradientHead();
+    void classifyLights();
+    void buildAreasGradient();
     void to16();
     void hueFrame();
     void localAddress();
     void mdnsQuery();
     void mdnsParse();
     void storePermissions();
+    void enabledPersists();
 };
 
 #endif

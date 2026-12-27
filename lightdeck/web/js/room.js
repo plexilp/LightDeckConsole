@@ -5,6 +5,7 @@ import { RoomEditor, arrangeItems } from '../sim/roomedit.js';
 import { mountVenue } from '../sim/venueui.js';
 import { normalizeVenue, cameraPresets } from '../sim/venue.js';
 import { isMoving, headCount } from '../sim/fixtures.js';
+import { smartLook, isLong, setRotation } from '../sim/smartlamp.js';
 import { simulatorExtra } from './show.js';
 import { t } from './i18n.js';
 import { infoTip } from './pagekit.js';
@@ -169,7 +170,16 @@ export function mountRoom(ctx, getStage) {
     const moving = isMoving(f);
     form.querySelectorAll('.mov').forEach((el) => { el.hidden = !moving; });
     form.querySelectorAll('.stat').forEach((el) => { el.hidden = moving; });
-    form.querySelectorAll('.multi').forEach((el) => { el.hidden = headCount(f) < 2; });
+    form.querySelectorAll('.multi').forEach((el) => { el.hidden = headCount(f) < 2 || !!smartLook(f); });
+    // Smart-Home-Lampe: Bauform, Reichweite, bei Leisten Länge und Drehung; leere Felder zeigen die Vorgabe der Bauform
+    const lk = smartLook(f);
+    form.querySelectorAll('.smart').forEach((el) => { el.hidden = !lk || (el.classList.contains('smartlong') && !isLong(lk.shape)); });
+    form.elements.beamAngle.max = lk ? '360' : '120';
+    if (lk) {
+      for (const k of ['range', 'length']) { const el = form.elements[k]; if (document.activeElement !== el && el.value === '') el.placeholder = String(round(lk[k])); }
+      if (document.activeElement !== form.elements.beamAngle && same((x) => smartLook(x)?.beamAngle).ok) form.elements.beamAngle.value = String(lk.beamAngle);   // wirksamer Winkel
+      if (document.activeElement !== form.elements.rotation && f.rotation === undefined) form.elements.rotation.value = '0';
+    }
     fillTarget(f);
   }
   // mehrere gewählt: gleicher Wert bei allen → anzeigen, sonst leer mit „verschieden“ (Eingabe setzt ihn dann bei allen)
@@ -206,11 +216,24 @@ export function mountRoom(ctx, getStage) {
       else if (el.type === 'number') {
         if (el.value === '') return;
         const v = parseFloat(el.value);
+        if (el.name === 'rotation') { for (const x of all) setRotation(x, v); save(); return; }   // Zielpunkt dreht mit
         for (const x of all) x[el.name] = v;   // gilt genau so für alle (z. B. X = 0: alle auf die Mittelachse)
       } else for (const x of all) x[el.name] = el.value;
+      if (el.name === 'shape') { for (const x of all) if (!el.value) delete x.shape; renderForm(); }
+      if ((el.name === 'range' || el.name === 'length') && el.value !== '') for (const x of all) x[el.name] = Math.max(0.1, Math.min(el.name === 'range' ? 30 : 20, x[el.name]));
     } else return;
     save();
   });
+  /** Leisten der Auswahl drehen (Knopf ⟳ 90°, Taste R) */
+  function rotateStrips(step) {
+    const f = fixture(); if (!f) return false;
+    const list = (chosen().length ? chosen() : [f]).filter((x) => { const lk = smartLook(x); return lk && isLong(lk.shape); });
+    if (!list.length) return false;
+    for (const x of list) setRotation(x, (Number(x.rotation) || 0) + step);
+    renderForm(); save(); getStage().dirty = true;
+    return true;
+  }
+  $('#btnRot90').onclick = () => rotateStrips(90);
   $('#btnNoTarget').onclick = () => { const f = fixture(); if (!f) return; for (const x of (chosen().length ? chosen() : [f])) delete x.target; save(); fillTarget(f); };
 
   // Raum-Editor: Tastenkürzel nur im Grundriss und nicht beim Tippen
@@ -219,6 +242,7 @@ export function mountRoom(ctx, getStage) {
     if (!editor.active) { // Lampen: Strg+A alle, Esc keine
       if ((e.ctrlKey || e.metaKey) && (e.key === 'a' || e.key === 'A')) { api_.selectMany(st.show.fixtures.map((f) => f.id)); e.preventDefault(); }
       else if (e.key === 'Escape' && sel.size) { clearLamps(); e.preventDefault(); }
+      else if ((e.key === 'r' || e.key === 'R') && !e.ctrlKey && !e.metaKey && !e.altKey && rotateStrips(e.shiftKey ? -15 : 15)) e.preventDefault();
       return;
     }
     if (editor.keydown(e)) e.preventDefault();   // Grundriss und 3D
@@ -247,7 +271,7 @@ export function mountRoom(ctx, getStage) {
     setPrimary(id) { if (sel.has(id) && selected !== id) { selected = id; renderForm(); } },
     moved(f) {
       if (f.id !== selected) return;
-      for (const k of ['x', 'y', 'z']) { const el = form.elements[k]; if (el) fillField(el, f); }
+      for (const k of ['x', 'y', 'z', 'rotation']) { const el = form.elements[k]; if (el) fillField(el, f); }
       fillTarget(f);
     },
     save,

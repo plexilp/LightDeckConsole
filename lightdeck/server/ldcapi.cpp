@@ -34,6 +34,7 @@
 #include <QDebug>
 
 #include "ldcapi.h"
+#include "ldcsmarthometypes.h"
 #include "ldcprojectdata.h"
 #include "ldclevels.h"
 #include "ldcmcp.h"
@@ -622,7 +623,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "emergency.list", Guest }, { "emergency.set", Technician }, { "emergency.go", Operator },
         { "smarthome.status", Guest }, { "smarthome.release", Operator }, { "smarthome.resume", Operator }, { "smarthome.blink", Technician },
         { "smarthome.discover", Technician }, { "smarthome.areas", Technician }, { "smarthome.pair", Admin }, { "smarthome.forget", Admin },
-        { "smarthome.area.set", Admin }, { "smarthome.lamps.create", Admin },
+        { "smarthome.area.set", Admin }, { "smarthome.lamps.create", Admin }, { "smarthome.enable", Admin },
         { "input.log.get", Technician }, { "input.log.clear", Technician },
         { "song.state", Guest }, { "song.go", Operator }, { "song.next", Operator }, { "song.prev", Operator }, { "song.nextSong", Operator }, { "song.prevSong", Operator }, { "song.stop", Operator }, { "song.kind", Operator },
     };
@@ -652,7 +653,7 @@ QStringList LdcApi::methodNames() const
                         "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind",
                         "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear",
                         "smarthome.status", "smarthome.release", "smarthome.resume", "smarthome.blink", "smarthome.discover", "smarthome.areas",
-                        "smarthome.pair", "smarthome.forget", "smarthome.area.set", "smarthome.lamps.create" };
+                        "smarthome.pair", "smarthome.forget", "smarthome.area.set", "smarthome.lamps.create", "smarthome.enable" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -1403,6 +1404,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         QJsonValue xml = QJsonValue::Null;
         if (!def->definitionSourceFile().isEmpty() && file.open(QIODevice::ReadOnly))
             xml = QString::fromUtf8(file.readAll());
+        else if (LdcSmartHomeTypes::isBuiltin(def))   // eingebauter Smart-Home-Gerätetyp (ldcsmarthometypes.cpp)
+            xml = LdcSmartHomeTypes::builtinXml(def->manufacturer(), def->model());
         // Namen, unter denen QLC+ die Definition beim Laden eines Projekts findet
         return QJsonObject{ { "manufacturer", def->manufacturer() }, { "model", def->model() }, { "user", def->isUser() },
                             { "xml", xml } };
@@ -2401,6 +2404,8 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
         const int limit = qBound(1, int(params.value("limit").toInt(100)), 500);
         const QMap<QString, QMap<QString, bool>> all = cache->fixtureCache();
         const bool userOnly = params.value("user").toBool(false);   // LightDeck Console: nur eigene Gerätetypen (Benutzerbibliothek)
+        // LightDeck Console: "smarthome": true = nur Smart-Home-Gerätetypen, false = keine (DMX); fehlt = alle (ldcsmarthometypes.cpp)
+        const QJsonValue smartFilter = params.value("smarthome");
         QJsonArray items;
         int total = 0;
         for (auto m = all.constBegin(); m != all.constEnd(); ++m)
@@ -2414,9 +2419,19 @@ QJsonValue LdcApi::dispatchPatch(Client &client, const QString &method, const QJ
                     hit = hit && text.contains(w);
                 if (!hit)
                     continue;
+                // nur eigene und eingebaute prüfen (Standard-Geräte der Bibliothek sind nie Smart Home und bleiben ungeladen)
+                const bool smart = (mo.value() || m.key() == QLatin1String("LightDeck") || m.key() == QLatin1String("Philips Hue"))
+                                   && LdcSmartHomeTypes::isSmartHome(cache->fixtureDef(m.key(), mo.key()));
+                if (smartFilter.isBool() && smartFilter.toBool() != smart)
+                    continue;
                 total++;
                 if (items.size() < limit)
-                    items.append(QJsonObject{ { "manufacturer", m.key() }, { "model", mo.key() }, { "user", mo.value() } });
+                {
+                    QJsonObject it{ { "manufacturer", m.key() }, { "model", mo.key() }, { "user", mo.value() } };
+                    if (smart)
+                        it.insert("smarthome", true);
+                    items.append(it);
+                }
             }
         return QJsonObject{ { "total", total }, { "items", items } };
     }

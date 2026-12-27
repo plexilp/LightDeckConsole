@@ -48,7 +48,7 @@ if(qmlui)
         ../../lightdeck/server/ldcapi_palettes.cpp ../../lightdeck/server/ldcapi_schedule.cpp ../../lightdeck/server/ldcapi_input.cpp ../../lightdeck/server/ldcapi_show.cpp ../../lightdeck/server/ldcapi_showplay.cpp ../../lightdeck/server/ldcapi_media.cpp ../../lightdeck/server/ldcapi_audiotrigger.cpp ../../lightdeck/server/ldcapi_update.cpp ../../lightdeck/server/ldcapi_backup.cpp ../../lightdeck/server/ldcapi_replace.cpp ../../lightdeck/server/ldcapi_pool.cpp ../../lightdeck/server/ldcapi_library.cpp ../../lightdeck/server/ldcapi_defrename.cpp ../../lightdeck/server/ldcapi_patterns.cpp ../../lightdeck/server/ldcapi_matrixpreview.cpp ../../lightdeck/server/ldcapi_keypad.cpp ../../lightdeck/server/ldcapi_layouts.cpp ../../lightdeck/server/ldcapi_usage.cpp ../../lightdeck/server/ldcapi_chgroups.cpp ../../lightdeck/server/ldcapi_merge.cpp
         ../../lightdeck/server/ldcapi_health.cpp ../../lightdeck/server/ldcapi_present.cpp ../../lightdeck/server/ldcapi_songs.cpp ../../lightdeck/server/ldcapi_emergency.cpp ../../lightdeck/server/ldcapi_inputlog.cpp
         ../../lightdeck/server/ldcapi_autosave.cpp ../../lightdeck/server/ldcapi_sessions.cpp
-        ../../lightdeck/server/ldcapi_smarthome.cpp ../../lightdeck/server/ldcapi_outputs.cpp ../../lightdeck/server/ldcapi_companion.cpp
+        ../../lightdeck/server/ldcapi_smarthome.cpp ../../lightdeck/server/ldcsmarthometypes.cpp ../../lightdeck/server/ldcsmarthometypes.h ../../lightdeck/server/ldcapi_outputs.cpp ../../lightdeck/server/ldcapi_companion.cpp
         ../../lightdeck/server/ldclog.cpp ../../lightdeck/server/ldclog.h
         ../../lightdeck/server/ldcprojectdata.cpp ../../lightdeck/server/ldcprojectdata.h
         ../../lightdeck/server/ldcauth.cpp ../../lightdeck/server/ldcauth.h
@@ -72,13 +72,24 @@ endif()
 add_library(${module_name} ${webaccess_lib_type} ${WEBACCESS_SOURCES})
 
 if(qmlui)
-    # LightDeck Console: Gerätetyp „Smart-Home-Lampe“ liegt dem Server bei (Einrichten › Smart Home › „Als Lampen anlegen“)
-    set(LDC_SMARTHOME_QXF ${CMAKE_CURRENT_SOURCE_DIR}/../../lightdeck/geraete/LightDeck-Smart-Home-Lampe.qxf)
-    set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LDC_SMARTHOME_QXF})
-    file(READ ${LDC_SMARTHOME_QXF} LDC_SMARTHOME_QXF_TEXT)
+    # LightDeck Console: Gerätetypen für Smart-Home-Lampen liegen dem Server bei (eingebaut, ldcsmarthometypes.cpp;
+    # Einrichten › Smart Home › „Als Lampen anlegen“, Einrichten › Gerätetypen › Smart Home)
+    set(LDC_SMARTHOME_QXFS LightDeck-Smart-Home-Lampe.qxf LightDeck-Smart-Home-Birne.qxf LightDeck-Smart-Home-Leiste.qxf
+        Philips-Hue-Gradient-Lightstrip.qxf Philips-Hue-White-and-Color-Ambiance-E27.qxf Philips-Hue-White-Ambiance-E27.qxf)
+    set(LDC_SMARTHOME_DEF_H "// erzeugt aus lightdeck/geraete/*.qxf (webaccess/src/CMakeLists.txt)\n")
+    set(LDC_SMARTHOME_DEF_LIST "")
+    set(LDC_SMARTHOME_N 0)
+    foreach(LDC_QXF ${LDC_SMARTHOME_QXFS})
+        set(LDC_QXF_PATH ${CMAKE_CURRENT_SOURCE_DIR}/../../lightdeck/geraete/${LDC_QXF})
+        set_property(DIRECTORY APPEND PROPERTY CMAKE_CONFIGURE_DEPENDS ${LDC_QXF_PATH})
+        file(READ ${LDC_QXF_PATH} LDC_QXF_TEXT)
+        string(APPEND LDC_SMARTHOME_DEF_H "static const char kLdcSmartHomeQxf${LDC_SMARTHOME_N}[] = R\"LDCQXF(${LDC_QXF_TEXT})LDCQXF\";\n")
+        string(APPEND LDC_SMARTHOME_DEF_LIST "    { \"${LDC_QXF}\", kLdcSmartHomeQxf${LDC_SMARTHOME_N} },\n")
+        math(EXPR LDC_SMARTHOME_N "${LDC_SMARTHOME_N} + 1")
+    endforeach()
     file(WRITE ${CMAKE_CURRENT_BINARY_DIR}/ldcsmarthomedef.h
-         "// erzeugt aus lightdeck/geraete/LightDeck-Smart-Home-Lampe.qxf (webaccess/src/CMakeLists.txt)\n"
-         "static const char kLdcSmartHomeQxf[] = R\"LDCQXF(${LDC_SMARTHOME_QXF_TEXT})LDCQXF\";\n")
+         "${LDC_SMARTHOME_DEF_H}struct LdcSmartHomeQxf { const char *file; const char *xml; };\n"
+         "static const LdcSmartHomeQxf kLdcSmartHomeQxfs[] = {\n${LDC_SMARTHOME_DEF_LIST}};\n")
     target_include_directories(${module_name} PRIVATE ${CMAKE_CURRENT_BINARY_DIR})
 endif()
 

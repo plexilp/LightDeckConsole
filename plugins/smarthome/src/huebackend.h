@@ -22,6 +22,7 @@
 #include <QElapsedTimer>
 #include <QHostAddress>
 #include <QJsonDocument>
+#include <QJsonObject>
 #include <QPointer>
 #include <QTimer>
 #include <functional>
@@ -77,6 +78,14 @@ public:
     static bool isAreaId(const QString &id);
     /** LDC_SMARTHOME_TEST=1 (nur Tests mit der Hue-Attrappe): Loopback, andere Ports als 443, Stream-Port, mDNS-Ziel */
     static bool testMode();
+    /**
+     * Typ-Erkennung einer Hue-Lampe (CLIP v2: light, device.product_data, Zahl der Entertainment-Kanäle desselben Geräts):
+     * { kind: gradient|color|ct|dim|"" (unbekannt), shape: bulb|strip|spot|table|bar|"", family: hue-gradient|hue-e27-color|hue-e27-ct|"",
+     *   model, product, archetype } – nur geprüfte, kurze Werte (Antworten der Bridge sind fremde Daten)
+     */
+    static QVariantMap classifyLight(const QJsonObject &light, const QJsonObject &device, int segments);
+    /** Entertainment-Bereiche mit ihren Kanälen (Name, Typ, Abschnitt) aus den Antworten der Bridge */
+    static QVariantList buildAreas(const QJsonDocument &conf, const QJsonDocument &ent, const QJsonDocument &light, const QJsonDocument &dev);
 
 private:
     typedef std::function<void(int status, const QJsonDocument &doc, const QString &error)> RestDone;

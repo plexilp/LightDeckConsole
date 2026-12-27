@@ -391,6 +391,16 @@ a ich kolory wyglądają nieco inaczej niż w reflektorach DMX.
    z aplikacji Hue – we własnym uniwersum „Smart Home” z już ustawionym wyjściem.
 6. **✨ Mignij wszystkimi** pokazuje, czy wszystko dociera.
 
+**Typy lamp (tryb „Automatycznie”):** przy tworzeniu LightDeck rozpoznaje typ na podstawie danych z bridge’a. **Taśma gradient** (Hue
+Gradient Lightstrip) staje się **jednym** urządzeniem z jedną głowicą na segment – każdy segment ma własny kolor, w scenach, wyborze koloru
+i wzorach jak listwa LED. **Żarówki E27** stają się „White and Color Ambiance E27” lub „White Ambiance E27”, nieznane lampy jak dotąd
+„Smart-Home-Lampe”. Typy są w Konfiguracja › Typy urządzeń › **Smart Home**.
+
+**W widoku pomieszczenia** lampy Smart Home oświetlają tylko otoczenie: żarówka prawie dookoła (300°) z zasięgiem ok. 4 m, taśma szeroko
+w jedną stronę (120°) z 1,5 m, spot wąsko (40°) z 6 m, lampka stołowa 160° z 2,5 m. W **Pomieszczeniu** dotknij lampy: **kształt**,
+**zasięg**, przy taśmach **długość** i **obrót** (⟳ 90°, klawisz R lub przeciągnij niebieski uchwyt ⟳ na rzucie). Kierunek (np. na ścianę
+za telewizorem) wyznacza, jak przy reflektorach, **punkt docelowy**.
+
 **Kiedy lampy należą do LightDeck?** Tylko gdy w LightDeck świeci jedna z tych lamp. Wtedy działa strumień Hue i aplikacja Hue nie może
 sterować lampami. Gdy w LightDeck wszystko jest wyłączone, LightDeck zwalnia lampy po **10 sekundach** – aplikacja Hue, włączniki i
 automatyzacje znów działają.

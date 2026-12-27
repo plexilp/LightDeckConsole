@@ -5,11 +5,13 @@
 // Prüft: Suchen (mDNS), Koppeln (Link-Knopf), Zertifikat gemerkt (fremdes wird abgelehnt), Bereich und „Als Lampen anlegen“,
 // Stream startet erst bei Licht, Farbe kommt an (xy + Helligkeit), Nachlaufzeit, Knopf „Freigeben“, Blinken,
 // Schlüssel nie in Antworten/Ereignissen/Export/MCP, Datei-Rechte 600.
+// Typ-Erkennung mit echten Geräten (Gradient Lightstrip mit 7 Abschnitten, zwei E27-Birnen): ein Gerät je Hue-Gerät, Abschnitte →
+// Köpfe → Entertainment-Kanäle, Stream-Werte je Abschnitt, eingebaute Gerätetypen (auch im Export für QLC+).
 // Ohne Plugin (lokal ohne LDC_PLUGIN_DIR) wird übersprungen – außer mit LDC_EXPECT_SMARTHOME=1 (CI).
 import WebSocket from 'ws';
 import assert from 'node:assert';
 import { statSync, existsSync, readFileSync } from 'node:fs';
-import { startHueMock, startFakeBridge, AREA_ID } from './huemock.mjs';
+import { startHueMock, startFakeBridge, AREA_ID, AREA2_ID, REAL } from './huemock.mjs';
 
 const BASE = process.env.LDC || 'ws://127.0.0.1:9999';
 const HTTP = BASE.replace(/^ws/, 'http');
@@ -334,6 +336,38 @@ try {
     await waitFor(() => mock.st.stops === c0.stops + 1, 1800 + GRACE + 4000, 'danach frei');
   });
 
+  await step('Smart Home: Hauptschalter aus – laufender Stream endet sofort, kein neuer trotz Licht, Einstellung in der Datei (ohne Schlüssel), wieder an', async () => {
+    await off();
+    await idle('vor dem Hauptschalter', true);
+    await streaming(fixtures[0], [[0, 255], [1, 255]], 'Hauptschalter');
+    const c0 = counts();
+    const r = await api('smarthome.enable', { on: false });
+    assert.strictEqual(r.enabled, false);
+    await waitFor(() => mock.st.stops === c0.stops + 1, 3000, 'stop beim Ausschalten');
+    await on(fixtures[0], [[0, 200], [1, 255]]);   // Licht bleibt an und ändert sich
+    await sleep(1500);
+    assert.strictEqual(mock.st.starts, c0.starts, 'ausgeschaltet: kein neuer Stream');
+    const st = await api('smarthome.status');
+    assert.deepStrictEqual([st.enabled, hue(st).inUse, hue(st).state], [false, false, 'idle']);
+    assert.strictEqual((await a.call('smarthome.blink')).error?.code, 'invalid', 'Blinken geht nicht, solange aus');
+    const g = client(); await g.open;
+    const gs = (await g.call('smarthome.status')).result;
+    assert.strictEqual(gs.enabled, false, 'Kurzfassung kennt den Schalter');
+    assert.strictEqual((await g.call('smarthome.enable', { on: true })).error.code, 'forbidden', 'Gast darf nicht schalten');
+    g.ws.close();
+    assert.strictEqual((await a.call('smarthome.enable', {})).error.code, 'invalid');
+    if (process.env.LDC_SMARTHOME_FILE) {
+      const saved = JSON.parse(readFileSync(process.env.LDC_SMARTHOME_FILE, 'utf8'));
+      assert.deepStrictEqual(saved.general, { enabled: false }, 'Gerät-Einstellung „general“ (übersteht den Neustart)');
+      noSecret(JSON.stringify(saved.general), 'Abschnitt general');
+    }
+    // wieder an: Licht ist noch an → LightDeck übernimmt wieder
+    await api('smarthome.enable', { on: true });
+    await waitFor(() => mock.st.starts === c0.starts + 1, 8000, 'Stream nach dem Einschalten');
+    await off();
+    await waitFor(() => mock.st.stops === c0.stops + 2, GRACE + 4000, 'stop nach Nachlaufzeit');
+  });
+
   await step('Smart Home: Schlüssel nicht im Projekt-Export, nicht in der Sicherung, nicht in API-Antworten', async () => {
     const xml = (await api('project.export')).xml;
     assert.match(xml, /Smart-Home-Lampe/);
@@ -368,6 +402,76 @@ try {
       await api('mcp.key.revoke');
       await api('mcp.settings.set', { enabled: !!before.enabled });
     }
+  });
+
+  await step('Smart Home: Typ-Erkennung – Gradient Lightstrip (7 Abschnitte) und zwei E27-Birnen aus Modell/Bauform/Abschnitten', async () => {
+    await off();
+    await idle('vor der Typ-Erkennung');
+    mock.addRealDevices();
+    await api('smarthome.areas');
+    const st = await waitFor(async () => { const s = await api('smarthome.status'); return !hue(s).loadingAreas && hue(s).areas.some((x) => x.id === AREA2_ID) ? s : null; }, 10000, 'zweiter Bereich');
+    const area = hue(st).areas.find((x) => x.id === AREA2_ID);
+    const byLamp = new Map(area.channels.map((c) => [c.lamp, c]));
+    for (let seg = 0; seg < REAL.gradient.segments; seg++) {
+      const c = byLamp.get(REAL.segmentChannel(seg));
+      assert.deepStrictEqual([c.kind, c.shape, c.family, c.model, c.segment, c.segments, c.base], ['gradient', 'strip', 'hue-gradient', 'LCX004', seg, 7, 'TV-Leiste'], JSON.stringify(c));
+    }
+    for (const b of REAL.bulbs) {
+      const c = byLamp.get(b.channel);
+      assert.deepStrictEqual([c.name, c.kind, c.shape, c.family, c.model], [b.name, 'color', 'bulb', 'hue-e27-color', b.model], JSON.stringify(c));
+    }
+    // der alte Bereich (Lampen ohne Geräte-Angaben) bleibt unbekannt → allgemeiner Typ
+    assert.deepStrictEqual(hue(st).areas.find((x) => x.id === AREA_ID).channels[0], { lamp: 0, name: 'Stehlampe' });
+    noSecret(JSON.stringify(st), 'smarthome.status');
+  });
+
+  let gradFx = 0;
+  await step('Smart Home: „Als Lampen anlegen“ (automatisch) – Gradient = ein Gerät mit 7 Köpfen, Birnen = Hue E27, Zuordnung je Abschnitt', async () => {
+    await api('smarthome.area.set', { id: AREA2_ID });
+    const r = await api('smarthome.lamps.create', {});
+    assert.strictEqual(r.created, 3, JSON.stringify(r));
+    const list = await api('fixture.list');
+    const grad = list.filter((f) => f.model === 'Gradient Lightstrip');
+    assert.strictEqual(grad.length, 1);
+    assert.deepStrictEqual([grad[0].manufacturer, grad[0].mode, grad[0].name, grad[0].channels], ['Philips Hue', '7 Abschnitte', 'TV-Leiste', 22]);
+    gradFx = grad[0].id;
+    const bulbs = list.filter((f) => f.model === 'White and Color Ambiance E27');
+    assert.deepStrictEqual(bulbs.map((f) => [f.name, f.mode]).sort(), [['Sofa links', 'Farbe + Weiß'], ['Sofa rechts', 'Farbe + Weiß']]);
+    fixtures.push(gradFx, ...bulbs.map((f) => f.id));
+    const mine = r.lamps.filter((l) => l.fixture === gradFx).sort((x, y) => x.head - y.head);
+    assert.deepStrictEqual(mine.map((l) => [l.head, l.lamp, l.shape]), Array.from({ length: 7 }, (_, k) => [k, REAL.segmentChannel(k), 'gradient']));
+    assert.ok(r.lamps.filter((l) => bulbs.some((b) => b.id === l.fixture)).every((l) => l.shape === 'bulb' && l.head === undefined));
+    // zweimal = nichts doppelt
+    assert.strictEqual((await api('smarthome.lamps.create', {})).created, 0);
+    // eingebaute Gerätetypen: in der Bibliothek, Datei lesbar, nicht „eigen“
+    const def = await api('library.definition.get', { manufacturer: 'Philips Hue', model: 'Gradient Lightstrip' });
+    assert.strictEqual(def.user, false);
+    assert.match(def.xml, /<Model>Gradient Lightstrip<\/Model>/);
+    assert.match(def.xml, /DmxConnector="Smart Home"/);
+    // Export für QLC+: Gerätetypen liegen bei (QLC+ kennt sie nicht)
+    const exp = await api('project.export', { definitions: true });
+    assert.ok(exp.definitions >= 2, 'Gradient-Leiste und E27-Birne beigelegt: ' + exp.definitions);
+    const xml = exp.xml;
+    assert.match(xml, /<LightDeckFixtureDefs>[\s\S]*Model="Gradient Lightstrip"[\s\S]*<\/LightDeckFixtureDefs>/);
+    await waitFor(async () => hue(await api('smarthome.status')).patched === 7 + 2, 4000, 'Zuordnung im Plugin: nur der gewählte Bereich (7 Abschnitte + 2 Birnen)');
+  });
+
+  await step('Smart Home: Gradient-Leiste – jeder Abschnitt bekommt seine eigene Farbe im Stream (Kopf → Entertainment-Kanal)', async () => {
+    assert.ok(gradFx, 'Gradient-Leiste angelegt');
+    // Helligkeit voll, Abschnitt 1 rot, Abschnitt 3 blau, alle anderen schwarz (= aus, nicht weiß)
+    await on(gradFx, [[0, 255], [1, 255], [3 * 2 + 3, 255]]);
+    const ch = (seg) => mock.st.last?.channels[REAL.segmentChannel(seg)];
+    await waitFor(() => ch(0)?.bri > 0.99 && ch(2)?.bri > 0.99 && mock.st.last?.area === AREA2_ID, 10000, 'Stream mit zwei Abschnitten');
+    if (process.platform !== 'win32') {
+      assert.ok(Math.abs(ch(0).x - 0.7006) < 0.002, 'Abschnitt 1 rot: ' + JSON.stringify(ch(0)));
+      assert.ok(Math.abs(ch(2).x - 0.1355) < 0.002, 'Abschnitt 3 blau: ' + JSON.stringify(ch(2)));
+      for (const seg of [1, 3, 4, 5, 6]) assert.strictEqual(ch(seg).bri, 0, `Abschnitt ${seg + 1} aus`);
+      for (const b of REAL.bulbs) assert.strictEqual(mock.st.last.channels[b.channel].bri, 0, 'Birnen aus');
+    }
+    // halbe Helligkeit wirkt auf alle Abschnitte
+    await on(gradFx, [[0, 128], [1, 255], [3 * 2 + 3, 255]]);
+    await waitFor(() => Math.abs((ch(0)?.bri ?? 0) - 128 / 255) < 0.01 && Math.abs((ch(2)?.bri ?? 0) - 128 / 255) < 0.01, 4000, 'halbe Helligkeit je Abschnitt');
+    await off();
   });
 } finally {
   // aufräumen: Lampen, Universe, Zuordnung, Kopplung (der API-Test danach erwartet ein leeres Pult)

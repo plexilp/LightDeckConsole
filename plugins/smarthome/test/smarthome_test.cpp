@@ -19,6 +19,7 @@
 #include <QTemporaryDir>
 #include <QHostAddress>
 #include <QJsonObject>
+#include <QJsonArray>
 #include <QFile>
 #include <QtTest>
 
@@ -27,6 +28,7 @@
 #include "smarthomemdns.h"
 #include "smarthomestore.h"
 #include "huebackend.h"
+#include "smarthomeplugin.h"
 
 #define FUZZ(a, b, eps) QVERIFY2(qAbs((a) - (b)) < (eps), qPrintable(QString("%1 != %2").arg(a).arg(b)))
 
@@ -128,6 +130,115 @@ void SmartHome_Test::slotColorModes()
     data[511] = char(255);
     c = SmartHomeColor::slotColor(edge, data);
     FUZZ(c.x, 0.7006, 0.001);
+}
+
+void SmartHome_Test::gradientHead()
+{
+    // Kopf einer Gradient-Leiste: Helligkeit (gemeinsam) + RGB des Abschnitts, ohne Farbtemperatur
+    QByteArray data(512, 0);
+    SmartHomeSlot head;
+    head.address = 100;
+    head.dimmer = 0; head.red = 4; head.green = 5; head.blue = 6;   // zweiter Kopf: Kanäle 4–6
+    data[100] = char(255);
+    QCOMPARE(SmartHomeColor::slotColor(head, data).bri, 0.0);       // Abschnitt schwarz = aus (nicht weiß)
+    data[106] = char(255);
+    const SmartHomeXyb c = SmartHomeColor::slotColor(head, data);
+    FUZZ(c.x, 0.1355, 0.001);
+    FUZZ(c.bri, 1.0, 1e-9);
+    data[100] = char(51);
+    FUZZ(SmartHomeColor::slotColor(head, data).bri, 0.2, 1e-9);     // Helligkeit wirkt auf jeden Abschnitt
+}
+
+void SmartHome_Test::classifyLights()
+{
+    auto dev = [](const char *model, const char *arch, const char *product)
+    {
+        return QJsonObject{ { "product_data", QJsonObject{ { "model_id", model }, { "product_archetype", arch }, { "product_name", product } } } };
+    };
+    const QJsonObject color{ { "color", QJsonObject{ { "gamut_type", "C" } } }, { "color_temperature", QJsonObject{ { "mirek", 366 } } },
+                             { "dimming", QJsonObject{ { "brightness", 100 } } } };
+    const QJsonObject ct{ { "color_temperature", QJsonObject{ { "mirek", 366 } } }, { "dimming", QJsonObject{ { "brightness", 100 } } } };
+    const QJsonObject grad{ { "color", QJsonObject{ { "gamut_type", "C" } } }, { "gradient", QJsonObject{ { "points_capable", 5 } } } };
+
+    QVariantMap r = HueBackend::classifyLight(grad, dev("LCX004", "hue_lightstrip", "Hue gradient lightstrip"), 7);
+    QCOMPARE(r.value("kind").toString(), QString("gradient"));
+    QCOMPARE(r.value("shape").toString(), QString("strip"));
+    QCOMPARE(r.value("family").toString(), QString("hue-gradient"));
+    QCOMPARE(r.value("model").toString(), QString("LCX004"));
+
+    r = HueBackend::classifyLight(color, dev("LCA001", "sultan_bulb", "Hue color lamp"), 1);
+    QCOMPARE(r.value("kind").toString(), QString("color"));
+    QCOMPARE(r.value("shape").toString(), QString("bulb"));
+    QCOMPARE(r.value("family").toString(), QString("hue-e27-color"));
+
+    r = HueBackend::classifyLight(ct, dev("LTA001", "classic_bulb", "Hue white ambiance lamp"), 1);
+    QCOMPARE(r.value("kind").toString(), QString("ct"));
+    QCOMPARE(r.value("family").toString(), QString("hue-e27-ct"));
+
+    // Kerze (E14) mit Farbe: Bauform Birne, aber kein E27-Typ; Spot und Leiste ohne Gradient
+    r = HueBackend::classifyLight(color, dev("LCT012", "candle_bulb", "Hue color candle"), 1);
+    QCOMPARE(r.value("family").toString(), QString());
+    QCOMPARE(r.value("shape").toString(), QString("bulb"));
+    QCOMPARE(HueBackend::classifyLight(color, dev("LCG002", "spot_bulb", "Hue color spot"), 1).value("shape").toString(), QString("spot"));
+    r = HueBackend::classifyLight(color, dev("LST002", "hue_lightstrip", "Hue lightstrip plus"), 1);
+    QCOMPARE(r.value("kind").toString(), QString("color"));
+    QCOMPARE(r.value("shape").toString(), QString("strip"));
+    QCOMPARE(HueBackend::classifyLight(QJsonObject{ { "dimming", QJsonObject() } }, QJsonObject(), 1).value("kind").toString(), QString("dim"));
+
+    // unbekannt (keine Angaben) → allgemeiner Typ
+    r = HueBackend::classifyLight(QJsonObject{ { "metadata", QJsonObject{ { "name", "x" } } } }, QJsonObject(), 1);
+    QCOMPARE(r.value("kind").toString(), QString());
+    QCOMPARE(r.value("shape").toString(), QString());
+
+    // fremde Werte: zu lang / falsche Zeichen werden verworfen, Produktname gekürzt
+    r = HueBackend::classifyLight(color, dev("<script>alert(1)</script>", "Sultan Bulb!", QString(500, 'x').toUtf8().constData()), 1);
+    QVERIFY(!r.contains("model"));
+    QVERIFY(!r.contains("archetype"));
+    QCOMPARE(r.value("product").toString().size(), 60);
+}
+
+void SmartHome_Test::buildAreasGradient()
+{
+    // Bereich mit einer Gradient-Leiste (3 Kanäle, ein Entertainment-Dienst) und einer Birne
+    QJsonArray chans;
+    for (int i = 0; i < 3; i++)
+        chans.append(QJsonObject{ { "channel_id", i }, { "members", QJsonArray{ QJsonObject{ { "service", QJsonObject{ { "rid", "ent-g" } } }, { "index", i } } } } });
+    chans.append(QJsonObject{ { "channel_id", 3 }, { "members", QJsonArray{ QJsonObject{ { "service", QJsonObject{ { "rid", "ent-b" } } }, { "index", 0 } } } } });
+    chans.append(QJsonObject{ { "channel_id", 999 }, { "members", QJsonArray() } });   // ungültige Kanal-ID
+    const QJsonDocument conf(QJsonObject{ { "data", QJsonArray{ QJsonObject{ { "id", "1a2b3c4d-0000-4000-8000-123456789abc" },
+                                                                               { "metadata", QJsonObject{ { "name", "TV" } } }, { "channels", chans } },
+                                                                  QJsonObject{ { "id", "../../etc" }, { "channels", QJsonArray() } } } } });
+    const QJsonDocument ent(QJsonObject{ { "data", QJsonArray{
+        QJsonObject{ { "id", "ent-g" }, { "owner", QJsonObject{ { "rid", "dev-g" } } }, { "renderer_reference", QJsonObject{ { "rid", "light-g" } } } },
+        QJsonObject{ { "id", "ent-b" }, { "owner", QJsonObject{ { "rid", "dev-b" } } }, { "renderer_reference", QJsonObject{ { "rid", "light-b" } } } } } } });
+    const QJsonDocument lights(QJsonObject{ { "data", QJsonArray{
+        QJsonObject{ { "id", "light-g" }, { "metadata", QJsonObject{ { "name", "TV-Leiste" } } }, { "color", QJsonObject() },
+                     { "gradient", QJsonObject{ { "points_capable", 5 } } } },
+        QJsonObject{ { "id", "light-b" }, { "metadata", QJsonObject{ { "name", "Sofa" } } }, { "color", QJsonObject() }, { "color_temperature", QJsonObject() } } } } });
+    const QJsonDocument devs(QJsonObject{ { "data", QJsonArray{
+        QJsonObject{ { "id", "dev-g" }, { "product_data", QJsonObject{ { "model_id", "LCX004" }, { "product_archetype", "hue_lightstrip" } } } },
+        QJsonObject{ { "id", "dev-b" }, { "product_data", QJsonObject{ { "model_id", "LCA001" }, { "product_archetype", "sultan_bulb" } } } } } } });
+    const QVariantList areas = HueBackend::buildAreas(conf, ent, lights, devs);
+    QCOMPARE(areas.size(), 1);   // Bereich mit ungültiger ID verworfen
+    const QVariantList ch = areas.first().toMap().value("channels").toList();
+    QCOMPARE(ch.size(), 4);
+    for (int i = 0; i < 3; i++)
+    {
+        const QVariantMap m = ch.at(i).toMap();
+        QCOMPARE(m.value("family").toString(), QString("hue-gradient"));
+        QCOMPARE(m.value("segment").toInt(), i);
+        QCOMPARE(m.value("segments").toInt(), 3);
+        QCOMPARE(m.value("device").toInt(), 0);
+        QCOMPARE(m.value("base").toString(), QString("TV-Leiste"));
+        QCOMPARE(m.value("name").toString(), QString("TV-Leiste %1").arg(i + 1));
+    }
+    QCOMPARE(ch.at(3).toMap().value("family").toString(), QString("hue-e27-color"));
+    QCOMPARE(ch.at(3).toMap().value("device").toInt(), 1);
+    QCOMPARE(ch.at(3).toMap().value("name").toString(), QString("Sofa"));
+
+    // ohne Geräte (alte Bridge, Fehler): Kanäle trotzdem da, Art aus der Lampe
+    const QVariantList bare = HueBackend::buildAreas(conf, ent, lights, QJsonDocument());
+    QCOMPARE(bare.first().toMap().value("channels").toList().at(3).toMap().value("kind").toString(), QString("color"));
 }
 
 void SmartHome_Test::to16()
@@ -287,6 +398,38 @@ void SmartHome_Test::storePermissions()
 #endif
     SmartHomeStore again;
     QCOMPARE(again.section("hue").value("user").toString(), QString("geheim"));
+    qunsetenv("LDC_SMARTHOME_FILE");
+}
+
+void SmartHome_Test::enabledPersists()
+{
+    // Hauptschalter „Smart Home aktiv“: Einstellung des Geräts (Abschnitt "general"), übersteht den Neustart des Plugins,
+    // berührt die Kopplung (Abschnitt "hue" mit den Schlüsseln) nicht
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.path() + "/lightdeck-smarthome.json";
+    qputenv("LDC_SMARTHOME_FILE", path.toUtf8());
+    {
+        SmartHomeStore s;
+        QVERIFY(s.setSection("hue", QJsonObject{ { "user", "geheim" } }));
+    }
+    {
+        SmartHomePlugin p;
+        p.init();
+        QCOMPARE(p.ldcCommand("status", QVariantMap()).value("status").toMap().value("enabled").toBool(), true);   // Standard: an
+        const QVariantMap r = p.ldcCommand("enable", QVariantMap{ { "on", false } });
+        QCOMPARE(r.value("status").toMap().value("enabled").toBool(), false);
+        QCOMPARE(p.ldcCommand("blink", QVariantMap()).value("result").toMap().value("error").toString(), QString("disabled"));
+    }
+    {
+        SmartHomePlugin again;   // „Neustart“
+        again.init();
+        QCOMPARE(again.ldcCommand("status", QVariantMap()).value("status").toMap().value("enabled").toBool(), false);
+        again.ldcCommand("enable", QVariantMap{ { "on", true } });
+    }
+    SmartHomeStore s;
+    QCOMPARE(s.section("general").value("enabled").toBool(false), true);
+    QCOMPARE(s.section("hue").value("user").toString(), QString("geheim"));
     qunsetenv("LDC_SMARTHOME_FILE");
 }
 

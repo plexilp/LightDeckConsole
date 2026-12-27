@@ -158,7 +158,10 @@ export function evaluate(f, dmx, t) {
     const hh = n > 1 ? h : 0;
     let rgb;
     const anyColor = colorRoles.some((c) => r.has(c, hh));
-    if (anyColor) {
+    // LightDeck Console: Smart-Home-Lampe „Farbe + Weiß“ ohne Farbe = Weiß in Farbtemperatur (wie der Ausgang „Smart Home“ sie sendet)
+    const ctWhite = f.ctWhite && anyColor && r.has('cct', hh) && !['red', 'green', 'blue'].some((c) => (r.raw(c, hh) || 0) > 0);
+    if (ctWhite) rgb = cctColor(r.val('cct', hh) ?? 0);
+    else if (anyColor) {
       const R = r.val('red', hh) || 0, G = r.val('green', hh) || 0, B = r.val('blue', hh) || 0;
       const W = r.val('white', hh) || 0, A = r.val('amber', hh) || 0, U = r.val('uv', hh) || 0, L = r.val('lime', hh) || 0;
       rgb = [R + W + A + U * 0.35 + L * 0.6, G + W + A * 0.72 + L, B + W + U * 0.9 + L * 0.1];

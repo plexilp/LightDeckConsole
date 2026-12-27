@@ -7,6 +7,7 @@ import { evaluate, beamDirection, headCount, isMoving } from './fixtures.js';
 import { normalizeVenue, meshOf, siteBounds, isChurchVenue, ROUND, SEE_THROUGH } from './venue.js';
 import { decodeMesh } from './mesh.js';
 import { DRAG_TYPE } from './roomedit.js';
+import { smartLook, isLong, emitters, stripEnds, inBeam, spotRadius, falloff, setRotation } from './smartlamp.js';   // LightDeck Console: Smart-Home-Lampen
 import { t } from '../js/i18n.js';
 
 const NEAR = 0.15;
@@ -199,6 +200,7 @@ export class StageView {
     if (upd === this._lastUpd) this.animating = Math.abs(sig - (this._lastSig ?? sig)) > 1e-6;
     this._lastUpd = upd; this._lastSig = sig;
     this.hits = [];
+    this._facesFrame = false;   // LightDeck Console: Flächen für Smart-Home-Licht einmal je Bild prüfen
     if (this.mode === 'plan') { this.drawPlan(fixtures, states); this.drawMarks(); return states; }
     this.setupCamera();
     this.drawRoom();
@@ -479,7 +481,7 @@ export class StageView {
     const v = this.venue, hw = v.width / 2;
     const seen = new Set();
     for (const f of fixtures) {
-      if (f.mount !== 'truss' || this.venue.preset !== 'stage') continue; // Traversen nur auf der Bühne
+      if (f.mount !== 'truss' || this.venue.preset !== 'stage' || smartLook(f)) continue; // Traversen nur auf der Bühne (nicht für Smart-Home-Lampen)
       const key = (Math.round(f.y * 4) / 4) + ':' + (Math.round(f.z * 4) / 4);
       if (seen.has(key)) continue;
       seen.add(key);
@@ -512,6 +514,8 @@ export class StageView {
   }
 
   drawBody(f, st) {
+    const lk = smartLook(f);
+    if (lk && lk.shape !== 'spot') { this.drawSmartBody(f, st, lk); return; }
     const { ctx } = this;
     const P = this.project([f.x, f.y, f.z]);
     if (!P) return;
@@ -547,6 +551,8 @@ export class StageView {
   }
 
   drawLight(f, st) {
+    const lk = smartLook(f);
+    if (lk) { this.drawSmartLight(f, st, lk); return; }
     const { ctx } = this;
     const { dir, heads } = this.geometry(f, st);
     const half = Math.max(1, st.beamAngle) / 2 * Math.PI / 180;
@@ -571,10 +577,12 @@ export class StageView {
     });
   }
 
-  beam(o, d, half, col, I, gobo) {
+  beam(o, d, half, col, I, gobo, range = 0) {
     const { ctx } = this;
-    const hit = this.raycast(o, d, 40);
-    const t = hit ? hit.t : 25;
+    // LightDeck Console: mit Reichweite (Smart-Home-Spot) endet der Strahl dort und wird zum Ende hin schwächer
+    let hit = this.raycast(o, d, range > 0 ? range : 40);
+    if (hit && range > 0) I *= Math.max(0.15, falloff(hit.t, range * 1.25));
+    const t = hit ? hit.t : (range > 0 ? range : 25);
     const radius = (tt) => tt * Math.tan(half);
     // sichtbares Stück des Strahls (vor der Kamera)
     const co = this.toCam(o), ce = this.toCam(add(o, mul(d, t)));
@@ -611,27 +619,239 @@ export class StageView {
     // Lichtfleck als Kreis auf der getroffenen Fläche
     const u = norm(cross(hit.n, Math.abs(hit.n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
     const v = cross(hit.n, u);
-    const lift = mul(hit.n, 0.01);
-    const spot = (center, rad, alpha) => {
-      const C = this.project(add(center, lift));
-      if (!C) return;
-      const pts = [];
-      for (let k = 0; k < 20; k++) { const w = (k / 20) * Math.PI * 2; pts.push(add(add(center, lift), add(mul(u, Math.cos(w) * rad), mul(v, Math.sin(w) * rad)))); }
-      const sp = this.polyScreen(pts);
-      if (sp.length < 3) return;
-      const R = Math.max(2, ...sp.map(([x, y]) => Math.hypot(x - C[0], y - C[1])));
-      const g = ctx.createRadialGradient(C[0], C[1], 0, C[0], C[1], R);
-      g.addColorStop(0, rgba(col, alpha)); g.addColorStop(0.7, rgba(col, alpha * 0.75)); g.addColorStop(1, rgba(col, 0));
-      ctx.fillStyle = g; ctx.beginPath();
-      sp.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
-      ctx.closePath(); ctx.fill();
-    };
+    const spot = (center, rad, alpha) => this.spotOn(center, hit.n, rad, col, alpha);
     if (gobo > 0) {
       const k = 3 + (gobo % 5);
       for (let i = 0; i < k; i++) { const w = i / k * Math.PI * 2 + gobo; spot(add(hit.p, add(mul(u, Math.cos(w) * r * 0.55), mul(v, Math.sin(w) * r * 0.55))), r * 0.3, a); }
     } else spot(hit.p, r, a);
   }
 
+  /** Lichtfleck (Kreis mit weichem Rand) auf einer Fläche mit der Normalen n */
+  spotOn(center, n, rad, col, alpha, soft = 0.7) {
+    const { ctx } = this;
+    const u = norm(cross(n, Math.abs(n[1]) > 0.9 ? [1, 0, 0] : [0, 1, 0]));
+    const v = cross(n, u);
+    const c = add(center, mul(n, 0.01));
+    const C = this.project(c);
+    if (!C) return;
+    const pts = [];
+    for (let k = 0; k < 20; k++) { const w = (k / 20) * Math.PI * 2; pts.push(add(c, add(mul(u, Math.cos(w) * rad), mul(v, Math.sin(w) * rad)))); }
+    const sp = this.polyScreen(pts);
+    if (sp.length < 3) return;
+    const R = Math.max(2, ...sp.map(([x, y]) => Math.hypot(x - C[0], y - C[1])));
+    const g = ctx.createRadialGradient(C[0], C[1], 0, C[0], C[1], R);
+    g.addColorStop(0, rgba(col, alpha)); g.addColorStop(soft, rgba(col, alpha * (soft > 0.5 ? 0.75 : 0.35))); g.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = g; ctx.beginPath();
+    sp.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)));
+    ctx.closePath(); ctx.fill();
+  }
+
+  // ------------------------------------------------------------ LightDeck Console: Smart-Home-Lampen (sim/smartlamp.js)
+  /** Farbe eines Kopfs zum Zeichnen (null = aus) */
+  smartColor(st, h) {
+    const hd = st.heads[h] || st.heads[0];
+    if (!hd || this.app.blackout || hd.intensity <= 0.01) return null;
+    return { col: hd.rgb.map((c) => Math.round(c * 255)), I: hd.intensity };
+  }
+  /** Körper: Birne (Kugel mit Fassung), Leiste (Band, je Abschnitt in seiner Farbe), Tischlampe (Schirm mit Fuß) */
+  drawSmartBody(f, st, lk) {
+    const { ctx } = this;
+    const pos = [f.x, f.y, f.z];
+    const P = this.project(pos);
+    if (!P) return;
+    const s = this.f / P[2], dir = fixtureDirection(f, st), n = headCount(f);
+    let r;
+    if (isLong(lk.shape)) {
+      const [e0, e1] = stripEnds(pos, lk, dir);
+      const A = this.project(e0), B = this.project(e1);
+      if (!A || !B) return;
+      const w = clamp(0.035 * s, 3, 16);
+      ctx.save(); ctx.lineCap = 'round';
+      ctx.strokeStyle = '#1b1e25'; ctx.lineWidth = w + 3; ctx.beginPath(); ctx.moveTo(A[0], A[1]); ctx.lineTo(B[0], B[1]); ctx.stroke();
+      ctx.lineCap = 'butt';
+      for (let k = 0; k < n; k++) {
+        const c = this.smartColor(st, k);
+        const a0 = k / n, a1 = (k + 1) / n;
+        ctx.strokeStyle = c ? rgba(mixWhite(c.col, 0.25), 0.35 + 0.65 * c.I) : '#4a4f5c';
+        ctx.lineWidth = w; ctx.beginPath();
+        ctx.moveTo(A[0] + (B[0] - A[0]) * a0, A[1] + (B[1] - A[1]) * a0); ctx.lineTo(A[0] + (B[0] - A[0]) * a1, A[1] + (B[1] - A[1]) * a1); ctx.stroke();
+      }
+      ctx.restore();
+      this.hits.push({ id: f.id, x: (A[0] + B[0]) / 2, y: (A[1] + B[1]) / 2, r: clamp(w * 1.2, 9, 24), seg: [A[0], A[1], B[0], B[1]] });
+      return;
+    } else if (lk.shape === 'table') {
+      const k = s * 0.1, foot = this.project([f.x, Math.max(0, f.y - 0.45), f.z]);
+      const c = this.smartColor(st, 0);
+      if (foot) { ctx.strokeStyle = '#4a4f5c'; ctx.lineWidth = Math.max(1.5, k * 0.15); ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(foot[0], foot[1]); ctx.stroke();
+        ctx.fillStyle = '#23262e'; ctx.fillRect(foot[0] - k * 0.9, foot[1] - k * 0.15, k * 1.8, k * 0.3); }
+      ctx.fillStyle = c ? rgba(mixWhite(c.col, 0.5), 0.4 + 0.5 * c.I) : '#3a3a40'; ctx.strokeStyle = '#4a4f5c'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.moveTo(P[0] - k * 0.9, P[1] - k * 1.1); ctx.lineTo(P[0] + k * 0.9, P[1] - k * 1.1); ctx.lineTo(P[0] + k * 1.5, P[1] + k * 0.6);
+      ctx.lineTo(P[0] - k * 1.5, P[1] + k * 0.6); ctx.closePath(); ctx.fill(); ctx.stroke();
+      r = clamp(k * 1.6, 9, 60);
+    } else {
+      // Birne: Fassung auf der Seite gegenüber der Abstrahlrichtung
+      const k = clamp(s * 0.06, 4, 40), c = this.smartColor(st, 0);
+      const back = this.project(add(pos, mul(dir, -0.09)));
+      if (back) { ctx.strokeStyle = '#5b6170'; ctx.lineWidth = Math.max(2, k * 0.7); ctx.beginPath(); ctx.moveTo(P[0], P[1]); ctx.lineTo(back[0], back[1]); ctx.stroke(); }
+      ctx.fillStyle = c ? rgba(mixWhite(c.col, 0.55), 0.55 + 0.45 * c.I) : '#5c5a52'; ctx.strokeStyle = '#2b2e36'; ctx.lineWidth = 1;
+      ctx.beginPath(); ctx.arc(P[0], P[1], k, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      r = k * 1.4;
+    }
+    this.hits.push({ id: f.id, x: P[0], y: P[1], r: clamp(r, 9, 60) });
+  }
+  /**
+   * Licht einer Smart-Home-Lampe: nur bis zur Reichweite, je Lichtpunkt ein Schein in der Luft und Lichtflecken auf den Flächen in
+   * Reichweite (Boden, Wände, Decke, Möbel – in Richtung der Flächen und der Abstrahlrichtung, nur innerhalb des Abstrahlwinkels).
+   */
+  drawSmartLight(f, st, lk) {
+    const { ctx } = this;
+    const dir = fixtureDirection(f, st), n = headCount(f), R = lk.range, long = isLong(lk.shape);
+    const ems = emitters([f.x, f.y, f.z], lk, n, dir);
+    if (lk.shape === 'spot') {
+      const half = Math.max(1, lk.beamAngle) / 2 * Math.PI / 180;
+      for (const em of ems) {
+        const c = this.smartColor(st, em.head); if (!c) continue;
+        this.beam(em.p, dir, half, c.col, c.I, 0, R);
+        this.glow(em.p, c.col, c.I, 0.12);
+      }
+      return;
+    }
+    const faces = this.smartFaces();
+    for (const em of ems) {
+      const c = this.smartColor(st, em.head); if (!c) continue;
+      const w = c.I * (long ? Math.min(1, em.share * 3) : 1);
+      // Schein in der Luft um die Lampe (Nebel macht ihn etwas größer)
+      this.glow(em.p, c.col, w * (0.45 + 0.3 * this.opts.haze), long ? Math.min(0.4, R * 0.15) : R * 0.08);
+      for (const fc of faces) {
+        const pool = this.smartPool(em.p, dir, lk, fc);
+        if (!pool) continue;
+        const sp = this.polyScreen(fc.pts);
+        if (sp.length < 3) continue;
+        // nur auf der Fläche selbst (Wand, Boden, Möbelseite) – nicht darüber hinaus
+        ctx.save(); ctx.beginPath(); sp.forEach(([x, y], i) => (i ? ctx.lineTo(x, y) : ctx.moveTo(x, y))); ctx.closePath(); ctx.clip();
+        this.spotOn(pool.foot, fc.n, pool.rad, c.col, Math.min(1, w * pool.k * (long ? 1.3 : 0.5)), long ? 0.55 : 0.35);
+        ctx.restore();
+      }
+    }
+  }
+  /**
+   * Flächen, auf die Smart-Home-Lampen Licht werfen: Boden, Wände, Decke (wie drawRoom) und die Seiten der Möbel –
+   * { n (zeigt zur beleuchteten Seite), d (n·p + d = 0), pts (Umriss) }
+   */
+  smartFaces() {
+    // je Bild nur einmal prüfen, ob sich der Raum geändert hat (draw setzt _facesFrame zurück)
+    if (this._smartFaces && this._facesFrame) return this._smartFaces.list;
+    this._facesFrame = true;
+    const v = this.venue, hw = v.width / 2, D = v.depth, Hh = v.height;
+    const key = JSON.stringify([hw, D, Hh, v.roof, v.eaves, v.walls, v.ceiling, v.outdoor, v.objects.map((o) => [o.type, o.x, o.y, o.z, o.w, o.h, o.d])]);
+    if (this._smartFaces?.key === key) return this._smartFaces.list;
+    const gable = v.roof === 'gable', E = gable ? Math.min(v.eaves || Hh, Hh) : Hh;
+    const endWall = (z) => (gable ? [[-hw, 0, z], [hw, 0, z], [hw, E, z], [0, Hh, z], [-hw, E, z]] : [[-hw, 0, z], [hw, 0, z], [hw, Hh, z], [-hw, Hh, z]]);
+    const G = v.outdoor ? 250 : 0;
+    const list = [{ n: [0, 1, 0], d: 0, pts: [[-hw - G, 0, -G], [hw + G, 0, -G], [hw + G, 0, D + G], [-hw - G, 0, D + G]] }];
+    if (v.walls.front) list.push({ n: [0, 0, 1], d: 0, pts: endWall(0) });
+    if (v.walls.back) list.push({ n: [0, 0, -1], d: D, pts: endWall(D) });
+    if (v.walls.left) list.push({ n: [1, 0, 0], d: hw, pts: [[-hw, 0, 0], [-hw, 0, D], [-hw, E, D], [-hw, E, 0]] });
+    if (v.walls.right) list.push({ n: [-1, 0, 0], d: hw, pts: [[hw, 0, 0], [hw, 0, D], [hw, E, D], [hw, E, 0]] });
+    if (v.ceiling && !gable) list.push({ n: [0, -1, 0], d: Hh, pts: [[-hw, Hh, 0], [hw, Hh, 0], [hw, Hh, D], [-hw, Hh, D]] });
+    if (v.ceiling && gable) {
+      const k = (Hh - E) / hw, len = Math.hypot(k, 1), d = (E + k * hw) / len;
+      list.push({ n: [k / len, -1 / len, 0], d, pts: [[-hw, E, 0], [0, Hh, 0], [0, Hh, D], [-hw, E, D]] });
+      list.push({ n: [-k / len, -1 / len, 0], d, pts: [[0, Hh, 0], [hw, E, 0], [hw, E, D], [0, Hh, D]] });
+    }
+    for (const o of v.objects) {
+      if (SEE_THROUGH.has(o.type)) continue;
+      const x0 = o.x - o.w / 2, x1 = o.x + o.w / 2, y0 = o.y, y1 = o.y + o.h, z0 = o.z - o.d / 2, z1 = o.z + o.d / 2;
+      const box = [[[0, 1, 0], [[x0, y1, z0], [x1, y1, z0], [x1, y1, z1], [x0, y1, z1]]], [[0, 0, 1], [[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]]],
+        [[0, 0, -1], [[x0, y0, z0], [x1, y0, z0], [x1, y1, z0], [x0, y1, z0]]], [[1, 0, 0], [[x1, y0, z0], [x1, y0, z1], [x1, y1, z1], [x1, y1, z0]]],
+        [[-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]]];
+      for (const [n, pts] of box) list.push({ n, d: -dot(n, pts[0]), pts, obj: true });
+    }
+    // Umriss als Kasten (schnelles Aussortieren: Fläche außer Reichweite → kein Strahl nötig)
+    for (const fc of list) {
+      fc.mn = [0, 1, 2].map((k) => Math.min(...fc.pts.map((p) => p[k])));
+      fc.mx = [0, 1, 2].map((k) => Math.max(...fc.pts.map((p) => p[k])));
+    }
+    this._smartFaces = { key, list };
+    return list;
+  }
+  /**
+   * Lichtfleck einer Smart-Home-Lampe (Lichtpunkt o, Richtung dir) auf einer Fläche: Fußpunkt, Radius √(range² − t²), Stärke
+   * (Abfall mit der Entfernung, bei Leisten mal cos zur Fläche) – oder null (außer Reichweite, außerhalb des Abstrahlwinkels,
+   * Rückseite, etwas dazwischen)
+   */
+  smartPool(o, dir, lk, fc) {
+    const R = lk.range, t = dot(fc.n, o) + fc.d;
+    if (t <= 0.01 || t >= R) return null;
+    if (Math.hypot(...[0, 1, 2].map((k) => Math.max(fc.mn[k] - o[k], 0, o[k] - fc.mx[k]))) >= R) return null;   // Fläche selbst zu weit weg
+    const d = mul(fc.n, -1);
+    if (!inBeam(d, dir, lk.beamAngle)) return null;
+    const k = (isLong(lk.shape) ? dot(d, dir) : 1) * falloff(t, R);
+    if (k < 0.02) return null;
+    // etwas dazwischen (Fernseher vor der Wand, Tisch über dem Boden): Fleck schwächer – Licht kommt am Rand trotzdem vorbei
+    const hit = this.raycast(o, d, t + 0.05);
+    const shade = hit && hit.t < t - 0.05 ? 0.6 : 1;
+    return { foot: add(o, mul(d, t)), rad: spotRadius(t, R, lk.beamAngle, isLong(lk.shape) ? 0.45 : 0.15), k: k * shade };
+  }
+  /** weicher Schein um einen Punkt (Radius in Metern) */
+  glow(p, col, I, radius) {
+    const L = this.project(p); if (!L || I <= 0.003) return;
+    const { ctx } = this, rr = Math.max(4, (this.f / L[2]) * radius);
+    const g = ctx.createRadialGradient(L[0], L[1], 0, L[0], L[1], rr);
+    g.addColorStop(0, rgba(mixWhite(col, 0.6), Math.min(1, I))); g.addColorStop(0.25, rgba(col, I * 0.55)); g.addColorStop(1, rgba(col, 0));
+    ctx.fillStyle = g; ctx.beginPath(); ctx.arc(L[0], L[1], rr, 0, Math.PI * 2); ctx.fill();
+  }
+
+  /** LightDeck Console: Leiste im Grundriss (Linie mit Länge und Drehung, je Abschnitt in seiner Farbe) */
+  planStrip(f, st, lk) {
+    const { ctx } = this, n = headCount(f);
+    const [e0, e1] = stripEnds([f.x, f.y, f.z], lk, fixtureDirection(f, st));
+    let [ax, ay] = this.pp(e0[0], e0[2]), [bx, by] = this.pp(e1[0], e1[2]);
+    if (Math.hypot(bx - ax, by - ay) < 6) { const [cx, cy] = this.pp(f.x, f.z); ax = cx - 3; bx = cx + 3; ay = by = cy; }
+    ctx.save(); ctx.lineCap = 'round'; ctx.strokeStyle = '#c9cfdb'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(bx, by); ctx.stroke();
+    ctx.lineCap = 'butt';
+    for (let k = 0; k < n; k++) {
+      const c = this.smartColor(st, k);
+      ctx.strokeStyle = c ? `rgb(${c.col})` : '#2a2e38'; ctx.lineWidth = 5; ctx.beginPath();
+      ctx.moveTo(ax + (bx - ax) * k / n, ay + (by - ay) * k / n); ctx.lineTo(ax + (bx - ax) * (k + 1) / n, ay + (by - ay) * (k + 1) / n); ctx.stroke();
+    }
+    ctx.restore();
+    return [ax, ay, bx, by];
+  }
+  /** LightDeck Console: Licht einer Smart-Home-Lampe von oben – Flecken auf Boden/Möbeln (Kreise) und Wänden (Streifen an der Wand) */
+  planSmartLight(f, st, lk) {
+    const { ctx } = this, dir = fixtureDirection(f, st), R = lk.range, long = isLong(lk.shape);
+    const faces = this.smartFaces().filter((fc) => fc.n[1] > 0.5 || (Math.abs(fc.n[1]) < 0.1 && !fc.obj));   // Boden, Möbel oben, Wände
+    const v = this.venue, [rx0, ry0] = this.pp(-v.width / 2, 0), [rx1, ry1] = this.pp(v.width / 2, v.depth);
+    for (const em of emitters([f.x, f.y, f.z], lk, headCount(f), dir)) {
+      const c = this.smartColor(st, em.head); if (!c) continue;
+      const w = c.I * (long ? Math.min(1, em.share * 2.4) : 1);
+      if (lk.shape === 'spot') {
+        const hit = this.raycast(em.p, dir, R); if (!hit) continue;
+        const [sx, sy] = this.pp(hit.p[0], hit.p[2]), rr = Math.max(3, hit.t * Math.tan(lk.beamAngle / 2 * Math.PI / 180) * this.ps);
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
+        g.addColorStop(0, rgba(c.col, Math.min(1, w * 0.8 * Math.max(0.15, falloff(hit.t, R * 1.25))))); g.addColorStop(1, rgba(c.col, 0));
+        ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, rr, 0, Math.PI * 2); ctx.fill();
+        continue;
+      }
+      for (const fc of faces) {
+        const pool = this.smartPool(em.p, dir, lk, fc); if (!pool) continue;
+        const [sx, sy] = this.pp(pool.foot[0], pool.foot[2]), rr = Math.max(3, pool.rad * this.ps), a = Math.min(1, w * 0.55 * pool.k);
+        const g = ctx.createRadialGradient(sx, sy, 0, sx, sy, rr);
+        g.addColorStop(0, rgba(c.col, a)); g.addColorStop(1, rgba(c.col, 0));
+        ctx.save();
+        if (fc.n[1] > 0.5) {   // Boden/Möbel: Fleck innerhalb ihres Umrisses
+          ctx.beginPath(); fc.pts.forEach((p, i) => { const [px, py] = this.pp(p[0], p[2]); if (i) ctx.lineTo(px, py); else ctx.moveTo(px, py); }); ctx.closePath(); ctx.clip();
+          ctx.fillStyle = g; ctx.beginPath(); ctx.arc(sx, sy, rr, 0, Math.PI * 2); ctx.fill();
+        } else {   // Wand: Lichtstreifen entlang der Wand, nur so lang wie die Wand
+          ctx.beginPath(); ctx.rect(rx0 - 3, ry0 - 3, rx1 - rx0 + 6, ry1 - ry0 + 6); ctx.clip();
+          const tx = -fc.n[2], tz = fc.n[0];
+          ctx.strokeStyle = g; ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(sx - tx * rr, sy - tz * rr); ctx.lineTo(sx + tx * rr, sy + tz * rr); ctx.stroke();
+        }
+        ctx.restore();
+      }
+    }
+  }
   drawLabel(f) {
     const { ctx } = this;
     const hit = this.hits.find((h) => h.id === f.id);
@@ -745,6 +965,8 @@ export class StageView {
     // Lichtflecken auf dem Boden/Objekten (von oben gesehen)
     ctx.globalCompositeOperation = 'lighter';
     if (!this.app.blackout) for (const f of fixtures) {
+      const lk = smartLook(f);
+      if (lk) { this.planSmartLight(f, states.get(f.id), lk); continue; }   // LightDeck Console: nur in Reichweite
       const st = states.get(f.id); const { dir, heads } = this.geometry(f, st);
       const half = Math.max(1, st.beamAngle) / 2 * Math.PI / 180;
       heads.forEach((o, i) => {
@@ -775,9 +997,14 @@ export class StageView {
       const on = st.heads.some((h) => h.intensity > 0.01);
       const lit = st.heads[0].rgb.map((c) => Math.round(c * 255));
       ctx.fillStyle = on ? `rgb(${lit})` : '#2a2e38'; ctx.strokeStyle = '#c9cfdb'; ctx.lineWidth = 1.5;
-      ctx.beginPath();
-      if (isMoving(f)) ctx.arc(sx, sy, 8, 0, Math.PI * 2); else ctx.rect(sx - 7, sy - 7, 14, 14);
-      ctx.fill(); ctx.stroke();
+      const lk = smartLook(f);
+      let seg = null;
+      if (lk && isLong(lk.shape)) seg = this.planStrip(f, st, lk);   // LightDeck Console: Leiste mit Länge und Drehung
+      else {
+        ctx.beginPath();
+        if (isMoving(f) || (lk && lk.shape !== 'spot')) ctx.arc(sx, sy, lk ? 6 : 8, 0, Math.PI * 2); else ctx.rect(sx - 7, sy - 7, 14, 14);
+        ctx.fill(); ctx.stroke();
+      }
       if (this.opts.labels || this.selectMode) {   // LightDeck Console: beim Auswählen immer mit Namen
         ctx.font = '11px system-ui, sans-serif'; ctx.textAlign = 'left';
         const text = `${f.name} · ${f.y.toFixed(1)} m`;
@@ -791,7 +1018,7 @@ export class StageView {
           ctx.fillText(text, box.x, sy + 4);
         }
       }
-      this.hits.push({ id: f.id, x: sx, y: sy, r: 11 });
+      this.hits.push({ id: f.id, x: sx, y: sy, r: 11, ...(seg ? { seg } : {}) });
     }
     // Zielpunkt der ausgewählten festen Lampe
     const sel = this.app.selected && fixtures.find((f) => f.id === this.app.selected);
@@ -803,6 +1030,15 @@ export class StageView {
       ctx.fillStyle = '#4aa8ff'; ctx.textAlign = 'left'; ctx.fillText(t('Ziel {m} m', { m: (tg.y ?? 1).toFixed(1) }), tx + 12, ty - 8);
       this.targetHit = { x: tx, y: ty, r: 13, id: sel.id };
     } else this.targetHit = null;
+    // LightDeck Console: Anfasser zum Drehen einer Leiste (am Ende der Leiste)
+    const slk = sel && !this.app.readOnly ? smartLook(sel) : null;
+    if (slk && isLong(slk.shape)) {
+      const [, e1] = stripEnds([sel.x, sel.y, sel.z], slk, fixtureDirection(sel, states.get(sel.id)));
+      const [hx, hy] = this.pp(e1[0], e1[2]);
+      ctx.fillStyle = '#4aa8ff'; ctx.beginPath(); ctx.arc(hx, hy, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = '#0b1220'; ctx.font = 'bold 11px system-ui, sans-serif'; ctx.textAlign = 'center'; ctx.fillText('⟳', hx, hy + 4);
+      this.rotHit = { x: hx, y: hy, r: 14, id: sel.id };
+    } else this.rotHit = null;
     this.drawHighlight();
     this.roomEdit()?.drawOverlay(this, ctx);
     ctx.strokeStyle = '#4aa8ff'; ctx.setLineDash([4, 3]); ctx.lineWidth = 1.5;
@@ -841,7 +1077,7 @@ export class StageView {
   screenOf(id) { const h = this.hits.find((x) => x.id === id); return h ? this.clientOf(h.x, h.y) : null; }
   /** Lampen im Umkreis des Punkts (großzügig: Lampe + pad Pixel), nächste zuerst */
   hitsAt(x, y, pad) {
-    return this.hits.map((h) => ({ id: h.id, d: Math.hypot(h.x - x, h.y - y), r: h.r })).filter((h) => h.d <= h.r + pad).sort((a, b) => a.d - b.d);
+    return this.hits.map((h) => ({ id: h.id, d: hitDist(h, x, y), r: h.r })).filter((h) => h.d <= h.r + pad).sort((a, b) => a.d - b.d);
   }
   /** Antippen im Auswahl-Modus: nächste Lampe umschalten; liegen mehrere fast gleich nah → Auswahlliste */
   pickAt(x, y, touch) {
@@ -974,10 +1210,13 @@ export class StageView {
         return;
       }
       const ro = this.app.readOnly;
+      if (!ro && this.mode === 'plan' && this.rotHit && Math.hypot(this.rotHit.x - x, this.rotHit.y - y) <= this.rotHit.r) {   // LightDeck Console: Leiste drehen
+        drag = { kind: 'rot', id: this.rotHit.id, x, y, moved: false }; c.setPointerCapture(ev.pointerId); return;
+      }
       if (!ro && this.mode === 'plan' && this.targetHit && Math.hypot(this.targetHit.x - x, this.targetHit.y - y) <= this.targetHit.r) {
         drag = { kind: 'target', id: this.targetHit.id, x, y }; c.setPointerCapture(ev.pointerId); return;
       }
-      const hit = ro ? null : [...this.hits].reverse().find((h) => Math.hypot(h.x - x, h.y - y) <= h.r + 6);
+      const hit = ro ? null : [...this.hits].reverse().find((h) => hitDist(h, x, y) <= h.r + 6);
       const re = this.roomEdit();
       // LightDeck Console: Grundriss verschieben – Finger auf freier Fläche (ohne „Mehrere“), rechte/mittlere Maustaste
       if (this.mode === 'plan' && !hit && (ev.button === 1 || ev.button === 2
@@ -1017,7 +1256,7 @@ export class StageView {
       const { x, y } = this.local(ev);
       if (!drag && this.selectMode) { c.style.cursor = this.hitsAt(x, y, 8).length ? 'pointer' : this.mode === '3d' ? 'move' : 'crosshair'; return; }
       if (!drag) {
-        const over = !this.app.readOnly && this.hits.some((h) => Math.hypot(h.x - x, h.y - y) <= h.r + 6);
+        const over = !this.app.readOnly && this.hits.some((h) => hitDist(h, x, y) <= h.r + 6);
         const re = this.roomEdit();
         c.style.cursor = over ? 'grab' : re ? re.cursorAt(this, x, y) : (this.mode === '3d' ? 'move' : 'default');
         return;
@@ -1068,6 +1307,15 @@ export class StageView {
           f.z = clamp(p.z + mv[2], -2, v.depth + 6);
           this.app.onFixtureMoved(f);
         }
+        c.style.cursor = 'grabbing';
+      } else if (drag.kind === 'rot') {
+        // Winkel von der Mitte der Leiste zum Zeiger; Raster 15° (Alt = frei)
+        const f = this.app.fixture(drag.id); if (!f) return;
+        const [px, pz] = this.unpp(x, y);
+        let a = Math.atan2(pz - f.z, px - f.x) * 180 / Math.PI;
+        a = ev.altKey ? Math.round(a) : Math.round(a / 15) * 15;
+        setRotation(f, a);
+        this.app.onFixtureMoved(f);
         c.style.cursor = 'grabbing';
       } else if (drag.kind === 'target') {
         const f = this.app.fixture(drag.id);
@@ -1175,6 +1423,13 @@ function rayMesh(W, o, d, maxT) {
   if (best === null) return null;
   const n = [nrm[best], nrm[best + 1], nrm[best + 2]];
   return { t: bt, n: dot(n, d) > 0 ? mul(n, -1) : n };
+}
+/** LightDeck Console: Abstand eines Bildpunkts zu einer Lampe – Leisten (seg) über ihre ganze Länge antippbar */
+function hitDist(h, x, y) {
+  if (!h.seg) return Math.hypot(h.x - x, h.y - y);
+  const [ax, ay, bx, by] = h.seg, dx = bx - ax, dy = by - ay, l2 = dx * dx + dy * dy || 1;
+  const k = Math.max(0, Math.min(1, ((x - ax) * dx + (y - ay) * dy) / l2));
+  return Math.hypot(ax + dx * k - x, ay + dy * k - y);
 }
 function rgba(c, a) { return `rgba(${c[0]},${c[1]},${c[2]},${Math.max(0, Math.min(1, a)).toFixed(3)})`; }
 function mixWhite(c, k) { return c.map((v) => Math.round(v + (255 - v) * k)); }

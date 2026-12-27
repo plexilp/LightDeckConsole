@@ -201,7 +201,8 @@ export function normalizeVenue(v) {
     width: num(v.width, base.width, 2, 200), depth: num(v.depth, base.depth, 2, 300), height: num(v.height, base.height, 2, 60),
     walls: { ...base.walls, ...(v.walls || {}) },
     camera: { ...base.camera, ...(v.camera || {}) },
-    objects: (Array.isArray(v.objects) ? v.objects : base.objects).filter(Boolean).map((o) => ({ ...createObject(o.type), ...o, id: o.id || newObjId() })),
+    objects: (Array.isArray(v.objects) ? v.objects : base.objects).filter(Boolean).slice(0, 1000)   /* LightDeck Console: fremde Projekte – höchstens 1000 Objekte */
+      .map((o) => ({ ...createObject(o.type), ...o, id: o.id || newObjId() })),
     meshes: (Array.isArray(v.meshes) ? v.meshes : []).filter(isMesh),   // LightDeck Console: eigene 3D-Modelle
     // LightDeck Console: im Freien (Himmel, Boden rundherum) und Gelände um den Raum (z. B. Garten um ein Zelt)
     outdoor: !!v.outdoor, site: normalizeSite(v.site),

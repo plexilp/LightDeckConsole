@@ -393,6 +393,16 @@ con un pequeño retraso y sus colores se ven algo distintos que en los focos DMX
    de la app Hue, en su propio universo «Smart Home» con la salida ya configurada.
 6. **✨ Parpadear todas brevemente** muestra si todo llega.
 
+**Tipos de lámpara (modo «Automático»):** al crear, LightDeck detecta el tipo con los datos del bridge. Una **tira gradient** (Hue Gradient
+Lightstrip) se convierte en **un** aparato con un cabezal por segmento – cada segmento recibe su propio color, en escenas, selector de color
+y patrones como una barra LED. Las **bombillas E27** pasan a «White and Color Ambiance E27» o «White Ambiance E27», las lámparas
+desconocidas a «Smart-Home-Lampe» como antes. Los tipos están en Configurar › Tipos de aparato › **Smart Home**.
+
+**En la vista de la sala** las lámparas Smart Home solo iluminan su entorno: bombilla casi en todas direcciones (300°) con unos 4 m de
+alcance, tira ancha hacia un lado (120°) con 1,5 m, foco estrecho (40°) con 6 m, lámpara de mesa 160° con 2,5 m. En **Sala** tocar la
+lámpara: **forma**, **alcance**, en tiras **longitud** y **giro** (⟳ 90°, tecla R o arrastrar el tirador azul ⟳ en la planta). La dirección
+(p. ej. hacia la pared detrás del televisor) la fija, como en los focos, el **punto objetivo**.
+
 **¿Cuándo pertenecen las lámparas a LightDeck?** Solo mientras una de ellas esté **encendida** en LightDeck. Entonces el stream Hue está
 activo y la app Hue no puede controlarlas. Cuando todo está apagado, LightDeck las libera a los **10 segundos**: la app Hue, los
 interruptores y las automatizaciones vuelven a funcionar.

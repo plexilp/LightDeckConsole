@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE FixtureDefinition>
+<!-- LightDeck Console (Apache-2.0): Philips Hue White Ambiance E27 (z. B. LTA001, LTW010) für den Ausgang „Smart Home“: nur Weiß mit Farbtemperatur.
+     Erkennung beim „Als Lampen anlegen“: Modell LTA…/LTW… mit Bauform Birne. -->
+<FixtureDefinition xmlns="http://www.qlcplus.org/FixtureDefinition">
+ <Creator>
+  <Name>LightDeck Console</Name>
+  <Version>1</Version>
+  <Author>LightDeck Console</Author>
+ </Creator>
+ <Manufacturer>Philips Hue</Manufacturer>
+ <Model>White Ambiance E27</Model>
+ <Type>Dimmer</Type>
+ <Channel Name="Helligkeit" Preset="IntensityMasterDimmer"/>
+ <Channel Name="Farbtemperatur">
+  <Group Byte="0">Colour</Group>
+  <Capability Min="0" Max="255">Farbtemperatur warm (2000 K) bis kalt (6500 K)</Capability>
+ </Channel>
+ <Mode Name="nur Weiß">
+  <Physical>
+   <Bulb Type="LED" Lumens="1100" ColourTemperature="0"/>
+   <Dimensions Weight="0.1" Width="60" Height="110" Depth="60"/>
+   <Lens Name="Other" DegreesMin="300" DegreesMax="300"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Technical PowerConsumption="9" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+  <Channel Number="1">Farbtemperatur</Channel>
+ </Mode>
+ <Mode Name="nur Helligkeit">
+  <Physical>
+   <Bulb Type="LED" Lumens="1100" ColourTemperature="0"/>
+   <Dimensions Weight="0.1" Width="60" Height="110" Depth="60"/>
+   <Lens Name="Other" DegreesMin="300" DegreesMax="300"/>
+   <Focus Type="Fixed" PanMax="0" TiltMax="0"/>
+   <Technical PowerConsumption="9" DmxConnector="Smart Home"/>
+  </Physical>
+  <Channel Number="0">Helligkeit</Channel>
+ </Mode>
+</FixtureDefinition>

@@ -14,6 +14,48 @@ import { randomBytes } from 'node:crypto';
 export const AREA_ID = '1a2b3c4d-0000-4000-8000-123456789abc';
 const LIGHTS = ['Stehlampe', 'Decke', 'Regal'];
 
+/**
+ * Echte Geräte wie beim User (addRealDevices): Gradient Lightstrip (7 Abschnitte = 7 Entertainment-Kanäle eines Entertainment-Dienstes)
+ * und zwei E27-Birnen „White and Color Ambiance“ – in einem zweiten Bereich. Aufbau wie CLIP v2 (aiohue: device.product_data,
+ * light.gradient.points_capable, entertainment.owner/renderer_reference/segments, entertainment_configuration.channels[].members[].index).
+ * Kanal-IDs absichtlich nicht in Abschnitt-Reihenfolge (Abschnitt 0 = Kanal 7 … Abschnitt 6 = Kanal 1).
+ */
+export const AREA2_ID = '2b3c4d5e-0000-4000-8000-123456789abc';
+export const REAL = {
+  gradient: { light: 'light-grad', ent: 'ent-grad', dev: 'dev-grad', name: 'TV-Leiste', model: 'LCX004', product: 'Hue gradient lightstrip', arch: 'hue_lightstrip', segments: 7 },
+  bulbs: [
+    { light: 'light-e27a', ent: 'ent-e27a', dev: 'dev-e27a', name: 'Sofa links', model: 'LCA001', product: 'Hue color lamp', arch: 'sultan_bulb', channel: 0 },
+    { light: 'light-e27b', ent: 'ent-e27b', dev: 'dev-e27b', name: 'Sofa rechts', model: 'LCA006', product: 'Hue color lamp', arch: 'sultan_bulb', channel: 8 },
+  ],
+  /** Hue-Kanal eines Abschnitts der Gradient-Leiste */
+  segmentChannel: (seg) => 7 - seg,
+};
+const colorFeatures = { color: { xy: { x: 0.45, y: 0.41 }, gamut_type: 'C', gamut: { red: { x: 0.6915, y: 0.3083 }, green: { x: 0.17, y: 0.7 }, blue: { x: 0.1532, y: 0.0475 } } },
+  dimming: { brightness: 100, min_dim_level: 0.2 }, on: { on: true } };
+function realResources() {
+  const g = REAL.gradient;
+  const channels = [
+    ...REAL.bulbs.map((b) => ({ channel_id: b.channel, position: { x: b.channel ? 0.8 : -0.8, y: 0.5, z: 0 }, members: [{ service: { rid: b.ent, rtype: 'entertainment' }, index: 0 }] })),
+    ...Array.from({ length: g.segments }, (_, seg) => ({ channel_id: REAL.segmentChannel(seg), position: { x: -0.6 + seg * 0.2, y: 0.8, z: -0.1 },
+      members: [{ service: { rid: g.ent, rtype: 'entertainment' }, index: seg }] })),
+  ].sort((a, b) => a.channel_id - b.channel_id);
+  const area = { id: AREA2_ID, type: 'entertainment_configuration', metadata: { name: 'TV-Ecke' }, configuration_type: 'screen', channels,
+    light_services: [g, ...REAL.bulbs].map((x) => ({ rid: x.light, rtype: 'light' })) };
+  const ent = [{ id: g.ent, type: 'entertainment', owner: { rid: g.dev, rtype: 'device' }, renderer: true, renderer_reference: { rid: g.light, rtype: 'light' },
+    segments: { configurable: false, max_segments: g.segments, segments: Array.from({ length: g.segments }, (_, i) => ({ start: i * 3, length: 3 })) } },
+  ...REAL.bulbs.map((b) => ({ id: b.ent, type: 'entertainment', owner: { rid: b.dev, rtype: 'device' }, renderer: true, renderer_reference: { rid: b.light, rtype: 'light' },
+    segments: { configurable: false, max_segments: 1, segments: [{ start: 0, length: 1 }] } }))];
+  const lights = [{ id: g.light, type: 'light', owner: { rid: g.dev, rtype: 'device' }, metadata: { name: g.name, archetype: g.arch }, ...colorFeatures,
+    color_temperature: { mirek: 366, mirek_valid: true, mirek_schema: { mirek_minimum: 153, mirek_maximum: 500 } },
+    gradient: { points: [], points_capable: 5, mode: 'interpolated_palette', mode_values: ['interpolated_palette', 'random_pixelated'], pixel_count: 21 } },
+  ...REAL.bulbs.map((b) => ({ id: b.light, type: 'light', owner: { rid: b.dev, rtype: 'device' }, metadata: { name: b.name, archetype: b.arch }, ...colorFeatures,
+    color_temperature: { mirek: 366, mirek_valid: true, mirek_schema: { mirek_minimum: 153, mirek_maximum: 500 } } }))];
+  const devices = [g, ...REAL.bulbs].map((x) => ({ id: x.dev, type: 'device', metadata: { name: x.name, archetype: x.arch },
+    product_data: { model_id: x.model, manufacturer_name: 'Signify Netherlands B.V.', product_name: x.product, product_archetype: x.arch, certified: true, software_version: '1.122.8' },
+    services: [{ rid: x.light, rtype: 'light' }, { rid: x.ent, rtype: 'entertainment' }] }));
+  return { area, ent, lights, devices };
+}
+
 function makeCert(dir, cn, name) {
   const key = join(dir, name + '.key'), crt = join(dir, name + '.crt');
   execFileSync('openssl', ['req', '-x509', '-newkey', 'ec', '-pkeyopt', 'ec_paramgen_curve:prime256v1', '-nodes', '-keyout', key, '-out', crt,
@@ -41,7 +83,7 @@ export async function startHueMock(o) {
     username: 'ldcTest' + randomBytes(20).toString('hex'),     // 47 Zeichen wie bei der Bridge (40 + Präfix)
     clientkey: randomBytes(16).toString('hex').toUpperCase(),
     linkUntil: 0, pairs: 0, starts: 0, stops: 0, active: false, events: [], unauthorized: 0,
-    frames: 0, last: null, buf: Buffer.alloc(0),
+    frames: 0, last: null, buf: Buffer.alloc(0), real: false,
   };
   const log = (e) => st.events.push({ t: Date.now(), e });
 
@@ -62,19 +104,22 @@ export async function startHueMock(o) {
       if (url.startsWith('/clip/v2/')) {
         if (req.headers['hue-application-key'] !== st.username) { st.unauthorized++; return json(res, 403, { errors: [{ description: 'unauthorized user' }], data: [] }); }
         if (req.method === 'GET' && url === '/clip/v2/resource/entertainment_configuration') {
+          const real = st.real ? [{ ...realResources().area, status: st.active ? 'active' : 'inactive' }] : [];
           return json(res, 200, { errors: [], data: [{ id: AREA_ID, type: 'entertainment_configuration', metadata: { name: 'Wohnzimmer' }, configuration_type: 'screen',
             status: st.active ? 'active' : 'inactive',
             channels: LIGHTS.map((_, i) => ({ channel_id: i, position: { x: i - 1, y: 0, z: 0 }, members: [{ service: { rid: 'ent-' + i, rtype: 'entertainment' }, index: 0 }] })),
-            light_services: LIGHTS.map((_, i) => ({ rid: 'light-' + i, rtype: 'light' })) }] });
+            light_services: LIGHTS.map((_, i) => ({ rid: 'light-' + i, rtype: 'light' })) }, ...real] });
         }
         if (req.method === 'GET' && url === '/clip/v2/resource/entertainment') {
           return json(res, 200, { errors: [], data: LIGHTS.map((_, i) => ({ id: 'ent-' + i, type: 'entertainment', owner: { rid: 'dev-' + i, rtype: 'device' },
-            renderer: true, renderer_reference: { rid: 'light-' + i, rtype: 'light' } })) });
+            renderer: true, renderer_reference: { rid: 'light-' + i, rtype: 'light' } })).concat(st.real ? realResources().ent : []) });
         }
         if (req.method === 'GET' && url === '/clip/v2/resource/light') {
-          return json(res, 200, { errors: [], data: LIGHTS.map((n, i) => ({ id: 'light-' + i, type: 'light', metadata: { name: n } })) });
+          return json(res, 200, { errors: [], data: LIGHTS.map((n, i) => ({ id: 'light-' + i, type: 'light', metadata: { name: n } })).concat(st.real ? realResources().lights : []) });
         }
-        if (req.method === 'PUT' && url === '/clip/v2/resource/entertainment_configuration/' + AREA_ID) {
+        // Geräte gibt es nur mit den echten Geräten (die drei alten Lampen bleiben ohne Angaben → allgemeiner Gerätetyp)
+        if (req.method === 'GET' && url === '/clip/v2/resource/device' && st.real) return json(res, 200, { errors: [], data: realResources().devices });
+        if (req.method === 'PUT' && (url === '/clip/v2/resource/entertainment_configuration/' + AREA_ID || (st.real && url === '/clip/v2/resource/entertainment_configuration/' + AREA2_ID))) {
           const b = JSON.parse(body || '{}');
           if (b.action === 'start') { st.starts++; st.active = true; log('start'); }
           else if (b.action === 'stop') { st.stops++; st.active = false; log('stop'); }
@@ -151,6 +196,8 @@ export async function startHueMock(o) {
   return {
     st,
     pressLink: (ms = 30000) => { st.linkUntil = Date.now() + ms; },
+    /** zweiter Bereich mit Gradient Lightstrip und zwei E27-Birnen (wie beim User) */
+    addRealDevices: () => { st.real = true; },
     /** anderes Zertifikat (z. B. fremdes Gerät unter derselben IP) bzw. wieder das alte */
     useCert: (which) => { server.setSecureContext(certs[which]); server.closeAllConnections?.(); },   // neue Verbindungen = neues Zertifikat
     dtlsLog: () => dtlsErr,

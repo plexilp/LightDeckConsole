@@ -234,7 +234,10 @@ function addChannel(m, name, role) {
 export function mountDeviceTypes(ctx, opts = {}) {
   const { api, $, esc, banner } = ctx;
   const box = $('#setupTypes');
-  box.innerHTML = `<div class="row wrap pghead">
+  box.innerHTML = `<div class="row wrap dtkinds"><span class="seg" role="tablist" aria-label="${t('Art der Gerätetypen')}" data-kinds>
+        <button type="button" role="tab" data-kind="" class="on" aria-selected="true">${t('Alle')}</button><button type="button" role="tab" data-kind="dmx" aria-selected="false">${t('DMX')}</button><button type="button" role="tab" data-kind="smart" aria-selected="false">💡 ${t('Smart Home')}</button></span></div>
+    <p class="muted small dtsmarthint" data-smarthint hidden>${t('Smart-Home-Lampen (Philips Hue) für den Ausgang „Smart Home“: mitgelieferte Hue-Modelle und eigene Typen. „Als Lampen anlegen“ unter Einrichten › Smart Home wählt den passenden Typ selbst. Abstrahlwinkel und Maße (Länge einer Leiste) unter „Technische Daten“ bestimmen das Licht im Raumbild. Eigene Smart-Home-Typen: einen mitgelieferten „Als eigenes Gerät kopieren“.')}</p>
+    <div class="row wrap pghead">
       <input type="search" data-q placeholder="${t('Gerätetyp suchen, z. B. „Stairville Par“')}" aria-label="${t('Gerätetyp suchen')}" class="grow">
       <label class="chk inline"><input type="checkbox" data-own> ${t('nur eigene')}</label>
       <label class="chk inline"><input type="checkbox" data-used> ${t('nur in der Show')}</label>
@@ -245,6 +248,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
       <input type="file" data-impfile accept=".qxf,.d4,.zip,application/zip,application/xml" multiple hidden></div>
     <div class="dtwrap"><ul class="dtlist" data-list aria-label="${t('Gerätetypen')}"></ul><section class="dtdetail" data-detail aria-live="polite"></section></div>`;
   let items = [], usage = new Map(), cur = null, model = null, dirty = false, lastUndo = new Set(), seq = 0;
+  let kind = '';   // '' alle, 'dmx', 'smart' (Smart-Home-Gerätetypen, library.search "smarthome")
   const openCaps = new Set();   // aufgeklappte Kanäle (Name) bei „Kanäle und Bereiche“
   const keyOf = (x) => x.manufacturer + '\n' + x.model;
   const admin = () => api.can?.('admin') ?? true;
@@ -260,7 +264,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
     const q = box.querySelector('[data-q]').value.trim();
     const own = box.querySelector('[data-own]').checked, used = box.querySelector('[data-used]').checked;
     try {
-      const r = await api.call('library.search', { q, limit: 500, ...(own ? { user: true } : {}) });
+      const r = await api.call('library.search', { q, limit: 500, ...(own ? { user: true } : {}), ...(kind ? { smarthome: kind === 'smart' } : {}) });
       if (my !== seq) return;
       items = r.items.filter((x) => (!own || x.user) && (!used || usage.has(keyOf(x))));
       // eigene und benutzte zuerst
@@ -269,7 +273,7 @@ export function mountDeviceTypes(ctx, opts = {}) {
       const ul = box.querySelector('[data-list]');
       ul.innerHTML = items.map((x, i) => `<li><button type="button" data-pick="${i}" class="${cur && keyOf(cur) === keyOf(x) ? 'on' : ''}">
           <span class="dtname"><small>${esc(x.manufacturer)}</small> ${esc(x.model)}</span>
-          <span class="dtbadges">${x.user ? `<span class="badge own">${t('eigen')}</span>` : ''}${usage.has(keyOf(x)) ? `<span class="badge used" title="${t('so viele Lampen der Show')}">${usage.get(keyOf(x))}×</span>` : ''}</span></button></li>`).join('')
+          <span class="dtbadges">${x.smarthome ? `<span class="badge smart" title="${t('Smart Home')}">💡</span>` : ''}${x.user ? `<span class="badge own">${t('eigen')}</span>` : ''}${usage.has(keyOf(x)) ? `<span class="badge used" title="${t('so viele Lampen der Show')}">${usage.get(keyOf(x))}×</span>` : ''}</span></button></li>`).join('')
         || `<li class="muted small">${q ? t('Nichts gefunden.') : t('Keine Gerätetypen.')}</li>`;
       if (r.total > 500) ul.insertAdjacentHTML('beforeend', `<li class="muted small">${t('… weitere – bitte genauer suchen')}</li>`);
     } catch (e) { if (e.code !== 'closed') banner(t('Gerätetypen: {error}', { error: e.message }), 'bad'); }
@@ -648,6 +652,12 @@ export function mountDeviceTypes(ctx, opts = {}) {
     const btn = e.target.closest('button'); if (!btn) return;
     try {
       if (btn.dataset.pick != null) return open(items[Number(btn.dataset.pick)]);
+      if (btn.dataset.kind != null) {
+        kind = btn.dataset.kind;
+        box.querySelectorAll('[data-kind]').forEach((b) => { b.classList.toggle('on', b === btn); b.setAttribute('aria-selected', String(b === btn)); });
+        box.querySelector('[data-smarthint]').hidden = kind !== 'smart';
+        return search();
+      }
       if (btn.matches('[data-newdef]')) return opts.onNew?.();
       if (btn.matches('[data-expall]')) return exportAll();
       if (btn.matches('[data-impdef]')) { imp.querySelector('[data-res]').hidden = true; imp.showModal(); return; }

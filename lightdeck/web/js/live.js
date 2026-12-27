@@ -1905,7 +1905,7 @@ let newsShown = false;
 // Versions-Feed und neue Fassung erkennen (lädt neu – außer gerade wird bearbeitet oder ein Fenster ist offen)
 const news = mountNews(ctx, { busy: () => busyReason() });
 // Smart Home (Philips Hue): Kopf-Knopf „⏹ Hue freigeben“ (vor Einrichten, das ihn auf der Seite Smart Home mitbenutzt)
-ctx.smartChip = mountSmartHomeChip(ctx);
+ctx.smartChip = mountSmartHomeChip(ctx, { openSetup: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('smart'); } });
 const setupArea = mountSetup(ctx);
 // Notfall-Looks: Knopf 🆘 neben „Alles aus“ (emergency.js)
 var sos = mountEmergency(ctx, { openSetup: () => { settings.open('projekt'); setTimeout(() => $('#ioEmergency')?.scrollIntoView({ block: 'center' }), 400); } });   /* Notfall-Looks: ⚙ Einstellungen › Projekt */

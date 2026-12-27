@@ -397,6 +397,16 @@ Verzögerung, und ihre Farben sehen etwas anders aus als bei DMX-Scheinwerfern.
    dem Namen aus der Hue-App – in einem eigenen Universe „Smart Home“, dessen Ausgang schon richtig eingestellt ist.
 6. **✨ Alle kurz blinken** zeigt, ob alles ankommt.
 
+**Lampentypen (Modus „Automatisch“):** LightDeck erkennt beim Anlegen den Typ aus den Angaben der Bridge. Eine **Gradient-Leiste**
+(Hue Gradient Lightstrip) wird **ein** Gerät mit einem Kopf je Abschnitt – jeder Abschnitt bekommt seine eigene Farbe, in Szenen,
+Farbwähler und Mustern wie eine LED-Bar. **E27-Birnen** werden „White and Color Ambiance E27“ bzw. „White Ambiance E27“, unbekannte
+Lampen wie bisher „Smart-Home-Lampe“. Die Typen stehen unter Einrichten › Gerätetypen › **Smart Home**.
+
+**Im Raumbild** leuchten Smart-Home-Lampen nur ihre Umgebung aus: Birne fast rundum (300°) mit etwa 4 m Reichweite, Leiste breit zu
+einer Seite (120°) mit 1,5 m, Spot eng (40°) mit 6 m, Tischlampe 160° mit 2,5 m. Im Bereich **Raum** die Lampe antippen: **Bauform**,
+**Reichweite**, bei Leisten **Länge** und **Drehung** (⟳ 90°, Taste R oder im Grundriss am blauen Anfasser ⟳ ziehen). Die Richtung
+(z. B. zur Wand hinter dem Fernseher) legt wie bei Scheinwerfern der **Zielpunkt** fest.
+
 **Wann gehören die Lampen LightDeck?** Nur solange in LightDeck eine dieser Lampen **an** ist. Dann läuft der Hue-Stream und die
 Hue-App kann die Lampen nicht steuern. Ist in LightDeck alles aus, gibt LightDeck die Lampen nach **10 Sekunden** wieder frei –
 Hue-App, Schalter und Automationen funktionieren dann wieder.
