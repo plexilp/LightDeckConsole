@@ -325,6 +325,19 @@ liście urządzeń otwiera typ oprawy.
     „następny/poprzedni znacznik” i „skocz do znacznika nr …” – bez wybranego pokazu działają na ostatnio uruchomiony pokaz. Podgląd: Obsługa › Przebieg › Show.
 - **Audio i wideo:** wysyłaj muzykę lub wideo (odtwarzane na urządzeniu). **Światło do muzyki:** przy mikrofonie w urządzeniu bas, środki lub
   głośność uruchamiają sceny lub regulują ich jasność.
+  - **🎛 Skonfiguruj światło do muzyki …** (Audio i wideo, Światło do muzyki, karta 🔊 Dźwięk): asystent w czterech krokach – wybór wejścia audio
+    i sprawdzenie poziomu, nastrój (spokojny, średni, impreza), grupy lub **pojedyncze lampy** i paleta kolorów, potem **propozycja**: bas →
+    jasność („puls basu”), głośność → zmiana koloru, środek → biegające światło, wysokie → iskrzenie, oraz strona Obsługa „Muzyka” z kafelkiem
+    „Światło do muzyki” (wł./wył., poziomy). Wszystko można odznaczyć; nazwy, cele i progi można zmienić; **＋ Scena …** tworzy własną scenę i
+    otwiera ją w edytorze scen. **Zastosuj** tworzy wszystko naraz, **↶ Cofnij** to wycofuje.
+  - **🎬 Utwórz pokaz z muzyki …** (Audio i wideo, 🎬 przy pliku, edytor pokazów „🎬 Z muzyki …”): plik jest analizowany w przeglądarce – tempo
+    (BPM) i siatka uderzeń, przebieg głośności, fragmenty (spokojny, średni, głośny, narastanie, drop, break) i szczyty. **Podgląd** pokazuje
+    przebieg fali i fragmenty: przeciąganie granic, **✂ Podziel**, **⤒** połącz, wybór rodzaju, nastroju (nowa lub istniejąca scena, **＋** dla
+    własnej sceny) i efektu dla fragmentu, **▶ Odsłuchaj** z głowicą. **Zastosuj** tworzy pokaz: ścieżka muzyki, światło (przenikanie między
+    fragmentami), efekty w rytm, akcenty na mocnych uderzeniach, znacznik dla każdego fragmentu i siatka (BPM). Potem edycja jak zwykle w edytorze
+    pokazów. **↶ Cofnij ostatnie uruchomienie generatora** (Audio i wideo) usuwa ostatnie uruchomienie ze wszystkim, co dla niego utworzono.
+  - **Kafelek „Światło do muzyki”** (Obsługa › ✎ › dodaj element): włącza/wyłącza reguły i pokazuje poziomy; zablokowany z podpowiedzią, gdy
+    urządzenie nie ma wejścia audio.
 - **Skrypty:** przebiegi jak „włącz scenę, czekaj 10 s, następna scena” (uruchamianie programów jest zablokowane ze względów bezpieczeństwa).
 - **Palety:** zapisane kolory, jasności, pozycje – w scenach i szybkim dostępie jednym dotknięciem. Przy **wypróbowaniu** na
   oprawie regulator „Jasność” ustawia do tego dimmer (inaczej kolor pozostałby ciemny).

@@ -38,6 +38,7 @@ export const WIDGET_TYPES = {
 export const KEYABLE = ['fn', 'action', 'tempo', 'cue', 'solo', 'song', 'show'];
 /** Tasten, die LightDeck selbst belegt (Leertaste = alles aus, B, S, V, /, Ziffern 0–9) */
 export const RESERVED_KEYS = [' ', 'b', 's', 'v', '/', '0', '1', '2', '3', '4', '5', '6', '7', '8', '9'];
+const audioIn = { none: false, capturing: null };   // Licht nach Musik: none = Gerät hat sicher keinen Toneingang (nur ab Techniker bekannt)
 const TEMPO_TYPES = ['chaser', 'sequence', 'matrix', 'efx'];
 const SIZE_OK = ['s', 'w', 't', 'b'];
 const COLORS = ['#ff0000', '#ff7a00', '#ffd400', '#00d000', '#00e5ff', '#0040ff', '#8a2be2', '#ff00c8', '#ffc985', '#ffffff'];
@@ -272,7 +273,7 @@ export function mountWidgets(ctx) {
     if (it.type === 'audio') {
       return `<div class="pad widget waudio ${it.size}" data-item="${it.id}">${head(t('Licht nach Musik'), esc(it.label || ''))}
         <div class="wmeters">${Array.from({ length: 5 }, (_, i) => `<i data-wm="${i}"></i>`).join('')}</div>
-        <button class="wbtn" data-audio>${t('an/aus')}</button></div>`;
+        <button class="wbtn" data-audio>${t('an/aus')}</button><small class="wahint" data-ahint hidden></small></div>`;
     }
     if (it.type === 'clock') {
       const name = { time: t('Uhr'), stopwatch: t('Stoppuhr'), countdown: t('Countdown') }[it.mode];
@@ -350,7 +351,13 @@ export function mountWidgets(ctx) {
         const r = el.querySelector('[data-wslider]'); const v = Math.round((st.gm ?? 255) / 2.55);
         if (document.activeElement !== r) { r.value = v; el.querySelector('.wval').textContent = v + ' %'; }
       }
-      if (it.type === 'audio') el.classList.toggle('on', !!audioCfg?.enabled);
+      if (it.type === 'audio') {
+        el.classList.toggle('on', !!audioCfg?.enabled);
+        // ohne Toneingang: Hinweis; ausgeschaltet und sicher kein Eingang da → Knopf gesperrt (einschalten brächte nichts)
+        const hint = !audioCfg?.bars?.length ? t('noch keine Regeln') : audioIn.none ? t('kein Toneingang am Gerät') : audioCfg.enabled && audioIn.capturing === false ? t('kein Toneingang gefunden') : '';
+        const h = el.querySelector('[data-ahint]'); if (h) { h.textContent = hint; h.hidden = !hint; }
+        const b = el.querySelector('[data-audio]'); if (b) { b.disabled = !audioCfg?.enabled && (audioIn.none || !audioCfg?.bars?.length); b.title = hint ? t('{hint} – Einrichten › DMX & Eingänge › 🔊 Ton bzw. Audio & Video', { hint }) : ''; }
+      }
     }
   }
   // RGB-Muster: welche Farbe (1, 2, …) die Knöpfe gerade setzen – je Element
@@ -408,7 +415,13 @@ export function mountWidgets(ctx) {
   setInterval(() => { for (const it of (ctx.curPage()?.items || []).filter((x) => x.type === 'clock')) { const el = document.querySelector(`.widget[data-item="${CSS.escape(it.id)}"]`); if (el) tickClock(it, el); } }, 500);
   // Licht nach Musik: Zustand und Pegel
   let audioCfg = null;
-  const loadAudio = () => api.call('project.extra.get', { key: 'audioTriggers' }).then((r) => { audioCfg = r.value || null; update(); }).catch(() => {});
+  const loadAudio = () => api.call('project.extra.get', { key: 'audioTriggers' }).then(async (r) => {
+    audioCfg = r.value || null;
+    const [stt, dev] = await Promise.all([api.call('audio.trigger.state').catch(() => null), api.can('technician') ? api.call('audio.devices').catch(() => null) : null]);
+    audioIn.capturing = stt ? !!stt.capturing : null;
+    audioIn.none = !!dev && Array.isArray(dev.devices) && !dev.devices.some((d) => d.input);
+    update();
+  }).catch(() => {});
   api.on('hello', () => { loadAudio(); api.subscribe(['audio']).catch(() => {}); });
   api.on('project.extra', (d) => { if (!d.key || d.key === 'audioTriggers') loadAudio(); });
   api.on('audio.levels', (d) => {

@@ -325,6 +325,19 @@ apparatenlijst opent het type van een armatuur.
     en „naar marker nr. … springen” – zonder gekozen show werken ze op de laatst gestarte show. Afspelen volgen: Bedienen › Verloop › Show.
 - **Audio & video:** upload muziek of video’s (afgespeeld op het apparaat). **Licht op muziek:** met een microfoon op het apparaat starten bas, middentonen of
   volume scènes of regelen hun helderheid.
+  - **🎛 Licht op muziek instellen …** (Audio & video, Licht op muziek, kaart 🔊 Geluid): assistent in vier stappen – geluidsingang kiezen en
+    niveau controleren, sfeer (rustig, gemiddeld, party), groepen of **afzonderlijke lampen** en kleurenpalet, dan het **voorstel**: bas →
+    helderheid („bas-puls“), volume → kleurwissel, middentonen → looplicht, hoge tonen → fonkelen, plus een Bedienen-pagina „Muziek“ met de tegel
+    „Licht op muziek“ (aan/uit, niveau). Alles uit te vinken; namen, doelen en drempels aan te passen; **＋ Scène …** maakt een eigen scène en opent
+    die in de scène-editor. **Overnemen** maakt alles in één keer aan, **↶ Ongedaan maken** draait het terug.
+  - **🎬 Show maken uit muziek …** (Audio & video, 🎬 per bestand, show-editor „🎬 Uit muziek …“): het bestand wordt in de browser
+    geanalyseerd – tempo (BPM) en beatraster, volumeverloop, delen (rustig, gemiddeld, luid, opbouw, drop, break) en pieken. Het **voorbeeld** toont
+    golfvorm en delen: grenzen slepen, **✂ Splitsen**, **⤒** samenvoegen, soort, sfeer (nieuw of bestaande scène, **＋** voor een eigen scène) en
+    effect per deel kiezen, **▶ Beluisteren** met afspeelkop. **Overnemen** maakt de show: spoor muziek, licht (overvloeien tussen de delen),
+    effecten op de maat, accenten op sterke tellen, een marker per deel en het raster (BPM). Daarna zoals gewoonlijk in de show-editor bewerken.
+    **↶ Laatste generatorrun terugdraaien** (Audio & video) verwijdert de laatste run met alles wat ervoor is aangemaakt.
+  - **Tegel „Licht op muziek“** (Bedienen › ✎ › element toevoegen): zet de regels aan/uit en toont de niveaus; zonder geluidsingang op het
+    apparaat vergrendeld met een hint.
 - **Scripts:** reeksen zoals “scène aan, 10 s wachten, volgende scène” (programma’s starten is om veiligheidsredenen geblokkeerd).
 - **Paletten:** opgeslagen kleuren, helderheden, posities – met één tik in scènes en snelle toegang. Bij **uitproberen** op
   een armatuur stelt de regelaar “Helderheid” daarvoor de dimmer in (anders bleef een kleur donker).

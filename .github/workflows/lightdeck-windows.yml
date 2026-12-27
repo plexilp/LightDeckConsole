@@ -203,6 +203,7 @@ jobs:
           node scenecolor.test.mjs
           node smartlamp.test.mjs
           node seqgen.test.mjs
+          node audioanalysis.test.mjs
           node rooms.test.mjs
           echo "LightDeck Console läuft unter Windows ohne Fenster, API v2 antwortet"
           taskkill //im qlcplus5.exe //f || true

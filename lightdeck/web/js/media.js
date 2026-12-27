@@ -7,6 +7,7 @@ import { audioDeviceName, audioLinkHtml, wireAudioLinks } from './audiosetup.js'
 import { t, tn, tServer } from './i18n.js';
 import { pageHead, emptyCard } from './pagekit.js';
 import { uiConfirm } from './uidialog.js';
+import { lastRun, undoRun } from './musicapply.js';
 
 const size = (b) => (b >= 1048576 ? (b / 1048576).toFixed(1) + ' MB' : Math.max(1, Math.round(b / 1024)) + ' KB');
 
@@ -18,6 +19,9 @@ export function mountMedia(ctx) {
       <progress data-prog max="1" value="0" hidden></progress>`,
       tip: t('Musik oder Videos hochladen und als Funktion anlegen – dann lassen sie sich wie Szenen im Ablauf, in Shows,\n      auf Layout-Knöpfen oder per Zeitplan starten. Abgespielt wird auf dem Gerät mit LightDeck (Lautsprecher bzw. Bildschirm dort), nicht im Browser.\n      Audio: mp3, wav, ogg, flac, m4a · Video: mp4, webm, mkv, mov · höchstens 50 MB je Datei.'), topic: 'Audio',
       info: '<span data-info class="muted small"></span>' })}
+    <div class="row mgentry"><button type="button" data-musicassist>${t('🎛 Licht nach Musik einrichten …')}</button>
+      <button type="button" data-musicshow>${t('🎬 Show aus Musik erzeugen …')}</button>
+      <button type="button" data-mgundo class="quiet" hidden>${t('↶ Letzten Generator-Lauf zurücknehmen')}</button></div>
     <div class="row audiodevrow"><span>${t('Tonausgang')}: <b data-dev>…</b></span> ${audioLinkHtml(t('Ton-Einstellungen …'))}</div>
     <table class="fxtable"><thead><tr><th>${t('Datei')}</th><th>${t('Größe')}</th><th>${t('Funktion')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
     <div id="audioTrig" class="audiotrig"></div>`;
@@ -36,6 +40,7 @@ export function mountMedia(ctx) {
       await Promise.all(fns.map(async (f) => { const g = await api.call('media.get', { id: f.id }).catch(() => null); if (g) u.set(g.file, [...(u.get(g.file) || []), f]); }));
       used = u;
       render();
+      lastRun(api).then((r) => { const b = box.querySelector('[data-mgundo]'); b.hidden = !r; b.dataset.when = r ? String(r.at) : ''; b.title = r ? t('„{name}“ vom {time}', { name: r.name || '', time: new Date(r.at).toLocaleString() }) : ''; });
     } catch (e) { if (e.code !== 'closed') banner(t('Audio & Video: {error}', { error: e.message }), 'bad'); }
   }
   function render() {
@@ -45,6 +50,7 @@ export function mountMedia(ctx) {
         <td>${fl.map((x) => `<button type="button" data-play="${x.id}" class="${x.running ? 'on' : ''}" title="${x.running ? t('stoppen') : t('abspielen')}">${x.running ? '■' : '▶'} ${esc(x.name)}</button>`).join(' ')
           || `<button type="button" data-make>${t('＋ als Funktion')}</button>`}</td>
         <td class="nowrap"><a class="btnlink" href="/api/v2/media/${encodeURIComponent(f.name)}" download title="${t('herunterladen (z. B. zum Sichern)')}">⤓</a>
+          <button type="button" data-mgshow title="${t('Show aus dieser Musik erzeugen …')}" aria-label="${t('Show aus dieser Musik erzeugen …')}">🎬</button>
           <button type="button" data-del class="danger" title="${t('Datei löschen')}">✕</button></td></tr>`;
     }).join('') || `<tr><td colspan="4">${emptyCard({ icon: '🎵', title: t('Noch keine Dateien.'),
       text: t('Lade Musik oder ein Video hoch und mach daraus eine Funktion – dann startet sie wie eine Szene im Ablauf, in einer Show oder per Knopf. Abgespielt wird am Gerät mit LightDeck.'),
@@ -73,10 +79,23 @@ export function mountMedia(ctx) {
     }
     e.target.value = ''; load();
   });
+  box.querySelector('.mgentry').addEventListener('click', async (e) => {
+    if (e.target.closest('[data-musicassist]')) document.dispatchEvent(new CustomEvent('ldc:music-assist'));
+    if (e.target.closest('[data-musicshow]')) document.dispatchEvent(new CustomEvent('ldc:music-show'));
+    if (e.target.closest('[data-mgundo]')) {
+      const r = await lastRun(api); if (!r) { load(); return; }
+      const what = r.kind === 'show' ? t('Show „{name}“ mit allen dafür angelegten Stimmungen und Effekten', { name: r.name || '' })
+        : t('alles vom Assistenten „Licht nach Musik“ Angelegte (Funktionen, Auslöser, Seite)');
+      if (!(await uiConfirm(t('Letzten Generator-Lauf zurücknehmen?\n{what} wird entfernt.', { what }), { danger: true, ok: t('Zurücknehmen') }))) return;
+      try { await undoRun(ctx, r); banner(t('Zurückgenommen.')); setTimeout(() => banner(''), 3000); } catch (err) { banner(err.message, 'bad'); }
+      load();
+    }
+  });
   rows.addEventListener('click', async (e) => {
     const tr = e.target.closest('tr[data-name]'); if (!tr) return;
     const name = tr.dataset.name, f = files.find((x) => x.name === name);
     try {
+      if (e.target.closest('[data-mgshow]')) { document.dispatchEvent(new CustomEvent('ldc:music-show', { detail: { file: name } })); return; }
       const p = e.target.closest('[data-play]');
       if (p) { const fn = fns.find((x) => x.id === Number(p.dataset.play)); await api.call(fn.running ? 'function.stop' : 'function.start', { id: fn.id }); fn.running = !fn.running; render(); return; }
       if (e.target.matches('[data-make]')) { await api.call(f.kind === 'video' ? 'video.create' : 'audio.create', { file: name }); load(); return; }
@@ -93,6 +112,7 @@ export function mountMedia(ctx) {
     } catch (err) { banner(err.message, 'bad'); }
   });
   api.on('media.list', () => { if (!box.hidden) load(); });
+  api.on('project.extra', (d) => { if (d?.key === 'musicGenUndo' && !box.hidden) load(); });
   api.on('function.state', (d) => { const f = fns.find((x) => x.id === d.id); if (f) { f.running = d.running; if (!box.hidden) render(); } });
   return { show() { load(); trig.show(); } };
 }

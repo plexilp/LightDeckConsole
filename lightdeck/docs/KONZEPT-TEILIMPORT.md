@@ -49,6 +49,10 @@ Oberfläche `web/js/projectmerge.js`, Server `server/ldcapi_merge.cpp` (QLC+-Tei
 - Verschachtelung (Ablauf → Ablauf → …) höchstens 200 tief (Rest mit Hinweis weggelassen), Hüllen der Pläne zusammen höchstens
   200 000 Funktionen; Skript-Verweise auf nicht Übernommenes werden ungültig (4294967295), nie eine fremde ID.
 - `fixtureMap` nur auf Lampen mit gleicher Kanalzahl.
+- Der API-Test misst die Zeiten (lokal: Vorschau 1000 Lieder ~20 ms, 3,6-MB-Abschnitt ~0,2 s, Kette mit 300 Abläufen ~0,15 s,
+  Abweisung ungültiges Universe ~1 ms; Grenze im Test 5 s bzw. 1 s). Nachrichten über 4 MB testet er hier nicht: Die weist schon
+  die Verbindung ab, und unter Windows blockiert Qt danach 50–80 s (UPSTREAM-KANDIDATEN Nr. 7) – das ließ den Windows-Lauf
+  rot werden (2026-12-27).
 - Gelesen werden höchstens 1 000 Lieder, 200 Layouts (100 Seiten, 1 000 Elemente je Seite), 500 Pläne, 2 000 Raum-Objekte,
   200 3D-Modelle, 256 Regeln für Licht nach Musik, 500 IDs je Liste. IDs nur als Zahl oder Ziffern-Text, Einträge-IDs ohne Leerraum
   (≤ 64 Zeichen). Felder mit Geheimnis-Namen werden entfernt (`LdcProjectData::scrubSecrets`). Jeder geänderte Schlüssel ≤ 2 MB.

@@ -7971,6 +7971,150 @@ await step('Beispielprojekt mit Effekten: Seite „Effekte“, RGB-Muster und Sh
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Generator „Licht nach Musik einrichten“: Assistent aus Audio & Video, Vorschlag bearbeiten (abwählen, umbenennen, einzelne Lampen, ＋ Szene), Übernehmen (Funktionen, Auslöser, Seite „Musik“), Pegel lösen aus, Rückgängig', async () => {
+  const api = (m, p) => page.evaluate((m, p) => window.ldc.api.call(m, p), m, p);
+  const before = { fns: (await api('function.list')).length, audio: (await api('project.extra.get', { key: 'audioTriggers' })).value,
+    layouts: JSON.stringify((await api('project.extra.get', { key: 'layouts' })).value) };
+  await page.click('#areas button[data-area="setup"]');
+  await clickNow('#setupNav button[data-sub="media"]');
+  await page.waitForSelector('#setupMedia [data-musicassist]', { visible: true, timeout: T(5000) });
+  await page.click('#setupMedia [data-musicassist]');
+  await page.waitForSelector('#dlgMusicAssist[open]', { timeout: T(5000) });
+  await page.waitForSelector('#dlgMusicAssist [data-preview]', { timeout: T(5000) });   // Schritt 1: Toneingang mit Pegel-Anzeige
+  await page.click('#dlgMusicAssist [data-next]');
+  await page.click('#dlgMusicAssist [data-mood="party"]');
+  assert.strictEqual(await page.$eval('#dlgMusicAssist [data-mood="party"]', (b) => b.getAttribute('aria-checked')), 'true');
+  await page.click('#dlgMusicAssist [data-next]');
+  // Schritt 3: einzelne Lampen – nur die ersten beiden
+  await page.waitForSelector('#dlgMusicAssist .mglamps', { timeout: T(5000) });
+  await page.evaluate(() => { document.querySelector('#dlgMusicAssist .mglamps').open = true; });
+  await page.click('#dlgMusicAssist [data-lamps="none"]');
+  const lampIds = await page.$$eval('#dlgMusicAssist [data-lamp]', (l) => l.slice(0, 2).map((i) => i.dataset.lamp));
+  for (const id of lampIds) await page.click(`#dlgMusicAssist [data-lamp="${id}"]`);
+  await page.click('#dlgMusicAssist [data-next]');
+  await page.waitForSelector('#dlgMusicAssist tr[data-f]', { timeout: T(5000) });
+  const nF = await page.$$eval('#dlgMusicAssist tr[data-f]', (l) => l.length), nT = await page.$$eval('#dlgMusicAssist tr[data-t]', (l) => l.length);
+  assert.ok(nF >= 3 && nT >= 3, `Vorschlag: ${nF} Funktionen, ${nT} Auslöser`);
+  // umbenennen und eine Funktion abwählen
+  await page.$eval('#dlgMusicAssist tr[data-f="0"] [data-fname]', (i) => { i.value = 'Test Bass-Puls'; i.dispatchEvent(new Event('change', { bubbles: true })); });
+  const dropName = await page.$eval(`#dlgMusicAssist tr[data-f="${nF - 1}"] [data-fname]`, (i) => i.value);
+  await page.click(`#dlgMusicAssist tr[data-f="${nF - 1}"] [data-fon]`);
+  // ＋ Szene: Name abfragen, Schublade mit dem Szenen-Editor, „Fertig“ → zurück im Assistenten, Szene als Auslöser dabei
+  dialogAnswer = { prompt: 'Test Musik-Szene' };
+  await page.click('#dlgMusicAssist [data-newscene]');
+  await page.waitForSelector('[data-drawerdone]', { visible: true, timeout: T(8000) });
+  dialogAnswer = {};
+  await sleep(400);
+  await page.click('[data-drawerdone]');
+  await page.waitForSelector('#dlgMusicAssist[open] tr[data-f]', { timeout: T(8000) });
+  const own = await api('function.list').then((l) => l.find((f) => f.name === 'Test Musik-Szene'));
+  assert.ok(own, 'Szene angelegt');
+  assert.ok(await page.$$eval('#dlgMusicAssist [data-tfn]', (l, id) => l.some((s) => s.value === String(id)), own.id), 'eigene Szene als Auslöser');
+  await page.click('#dlgMusicAssist [data-next]');   // Übernehmen
+  await page.waitForSelector('#dlgMusicAssist [data-undo]', { timeout: T(30000) });
+  const fns = await api('function.list');
+  const bass = fns.find((f) => f.name === 'Test Bass-Puls');
+  assert.ok(bass && bass.type === 'Scene', 'umbenannte Szene angelegt');
+  assert.ok(!fns.some((f) => f.name === dropName), 'abgewählte Funktion nicht angelegt: ' + dropName);
+  // nur die gewählten Lampen in der Szene
+  const sc = await api('scene.get', { id: bass.id });
+  const fxIn = [...new Set(sc.values.map((v) => 'fx' + v.fixture))].sort();
+  assert.deepStrictEqual(fxIn, [...lampIds].sort(), 'einzelne Lampen');
+  const audio = (await api('project.extra.get', { key: 'audioTriggers' })).value;
+  assert.ok(audio.enabled, 'Licht nach Musik eingeschaltet');
+  assert.ok(audio.bars.some((b) => b.function === bass.id && b.action === 'fader' && b.bar === 1), 'Bass → Helligkeit');
+  assert.ok(audio.bars.some((b) => b.function === own.id), 'eigene Szene als Regel');
+  const ly = (await api('project.extra.get', { key: 'layouts' })).value;
+  const pg = ly.flatMap((l) => l.pages).find((p) => p.name === 'Musik');
+  assert.ok(pg && pg.items.some((it) => it.type === 'audio') && pg.items.some((it) => it.fn === 'fn' + bass.id), 'Seite „Musik“ mit Kacheln');
+  // Pegel vorgeben: Lautstärke über der Schwelle → Farbwechsel läuft
+  const colors = fns.find((f) => f.type === 'Sequence' && /Farbwechsel/.test(f.name) && audio.bars.some((b) => b.function === f.id && b.bar === 0));
+  await api('audio.trigger.simulate', { levels: [230, 200, 200, 200, 200] });
+  await page.waitForFunction((id) => window.ldc.api.call('function.get', { id }).then((f) => f.running), { timeout: T(5000), polling: 200 }, colors.id);
+  await api('function.stopAll');
+  // zur Seite „Musik“: Kachel Licht nach Musik da
+  await page.click('#dlgMusicAssist [data-gopage]');
+  await page.waitForSelector('#pads .widget.waudio', { visible: true, timeout: T(8000) });
+  // Rückgängig über Audio & Video (letzter Lauf)
+  await page.click('#areas button[data-area="setup"]');
+  await clickNow('#setupNav button[data-sub="media"]');
+  await page.waitForSelector('#setupMedia [data-mgundo]:not([hidden])', { timeout: T(5000) });
+  await page.click('#setupMedia [data-mgundo]');
+  await page.waitForFunction((n) => window.ldc.api.call('function.list').then((l) => l.length === n), { timeout: T(15000), polling: 300 }, before.fns);
+  const after = (await api('project.extra.get', { key: 'audioTriggers' })).value;
+  assert.deepStrictEqual(after, before.audio, 'Licht nach Musik wie vorher');
+  await page.waitForFunction((s) => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => JSON.stringify(r.value) === s), { timeout: T(5000), polling: 300 }, before.layouts);
+  await page.waitForSelector('#setupMedia [data-mgundo][hidden]', { timeout: T(5000) });
+  await page.select('#layoutSel', 'auto').catch(() => {});
+});
+
+await step('Generator „Show aus Musik erzeugen“: erzeugte WAV hochladen, im Browser analysieren (Tempo 120, Abschnitte), Vorschau bearbeiten, Übernehmen (Spuren, Marker, Überblenden, Raster), Rückgängig', async () => {
+  const api = (m, p) => page.evaluate((m, p) => window.ldc.api.call(m, p), m, p);
+  const nFns = (await api('function.list')).length;
+  // 40 s bei 120 BPM: 16 s leise, 24 s laut (8000 Hz, Mono, 16 Bit – rund 640 KB, entsteht hier im Test)
+  await page.evaluate(async () => {
+    const { wavBytes } = await import('/app/js/core/musicgen.js');
+    const R = 8000, sec = 40, n = R * sec, x = new Float32Array(n);
+    let s = 5; const rnd = () => { s = (s * 1103515245 + 12345) & 0x7fffffff; return s / 0x7fffffff * 2 - 1; };
+    const amp = (t) => (t < 16 ? 0.06 : 0.6);
+    for (let i = 0; i < n; i++) { const t = i / R; x[i] = amp(t) * (0.4 * Math.sin(2 * Math.PI * 110 * t) + 0.3 * rnd()); }
+    for (let t = 0.05; t < sec; t += 0.5) { const i0 = Math.round(t * R); for (let j = 0; j < 240 && i0 + j < n; j++) x[i0 + j] += rnd() * amp(t) * 1.4 * Math.exp(-j / 48); }
+    const r = await fetch('/api/v2/media?name=Generator-Test.wav', { method: 'POST', body: wavBytes(x, R), credentials: 'same-origin' });
+    if (!r.ok) throw new Error('Hochladen ' + r.status);
+  });
+  await page.click('#areas button[data-area="setup"]');
+  await clickNow('#setupNav button[data-sub="media"]');
+  await page.waitForSelector('#setupMedia tr[data-name="Generator-Test.wav"] [data-mgshow]', { timeout: T(8000) });
+  await page.click('#setupMedia tr[data-name="Generator-Test.wav"] [data-mgshow]');
+  await page.waitForSelector('#dlgMusicShow[open] [data-file]', { timeout: T(5000) });
+  assert.strictEqual(await page.$eval('#dlgMusicShow [data-file]', (s) => s.value), 'Generator-Test.wav', 'Datei vorgewählt');
+  await page.click('#dlgMusicShow [data-mood="party"]');
+  await page.click('#dlgMusicShow [data-next]');
+  await page.waitForSelector('#dlgMusicShow [data-tl]', { timeout: T(30000) });
+  const bpm = Number(await page.$eval('#dlgMusicShow [data-bpm]', (i) => i.value));
+  assert.ok(Math.abs(bpm - 120) <= 2, 'Tempo ' + bpm);
+  const nSec = await page.$$eval('#dlgMusicShow .mgsec', (l) => l.length);
+  assert.strictEqual(nSec, 2, 'zwei Abschnitte (leise, laut)');
+  // Teilen am Abspielkopf (Tippen auf die Zeitleiste bei 75 %), danach wieder zusammenlegen
+  const box = await page.$eval('#dlgMusicShow [data-tl]', (c) => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  await page.mouse.click(box.x + box.w * 0.75, box.y + box.h * 0.3);
+  await page.click('#dlgMusicShow [data-split]');
+  await page.waitForFunction(() => document.querySelectorAll('#dlgMusicShow .mgsec').length === 3, { timeout: T(3000) });
+  await page.click('#dlgMusicShow .mgsec[data-s="2"] [data-merge]');
+  await page.waitForFunction(() => document.querySelectorAll('#dlgMusicShow .mgsec').length === 2, { timeout: T(3000) });
+  // Art des ersten Abschnitts bleibt „ruhig“, Effekt im zweiten an
+  assert.strictEqual(await page.$eval('#dlgMusicShow .mgsec[data-s="0"] [data-kind]', (s) => s.value), 'quiet');
+  assert.ok(await page.$eval('#dlgMusicShow .mgsec[data-s="1"] [data-fxon]', (i) => i.checked), 'Effekt im lauten Teil');
+  await page.click('#dlgMusicShow [data-next]');
+  await page.waitForSelector('#dlgMusicShow [data-openshow]', { timeout: T(30000) });
+  const show = await api('function.list').then((l) => l.filter((f) => f.type === 'Show').find((f) => f.name === 'Show: Generator-Test'));
+  assert.ok(show, 'Show angelegt');
+  const def = await api('show.get', { id: show.id });
+  assert.deepStrictEqual(def.tracks.map((t) => t.name).slice(0, 3), ['Musik', 'Licht', 'Effekte'], 'Spuren');
+  assert.strictEqual(def.tracks[0].items[0].type, 'Audio');
+  const light = def.tracks[1].items;
+  assert.strictEqual(light.length, 2, 'eine Stimmung je Abschnitt');
+  assert.strictEqual(light[0].fadeOut, light[1].fadeIn, 'Überblenden zwischen den Abschnitten');
+  assert.ok(Math.abs(light[1].start - 16000) <= 1500, 'Grenze bei 16 s: ' + light[1].start);
+  const fx = def.tracks[2].items[0];
+  assert.ok(Math.abs(((fx.start - 50) / 500) - Math.round((fx.start - 50) / 500)) < 0.2, 'Effekt beginnt auf einem Schlag: ' + fx.start);
+  const mk = (await api('project.extra.get', { key: 'showMarkers' })).value[String(show.id)];
+  assert.strictEqual(mk.length, 2, 'Marker je Abschnitt'); assert.strictEqual(mk[0].t, 0);
+  const grid = (await api('project.extra.get', { key: 'showGrid' })).value[String(show.id)];
+  assert.ok(Math.abs(grid.bpm - 120) <= 2, 'Raster ' + grid.bpm);
+  // im Show-Editor öffnen
+  await page.click('#dlgMusicShow [data-openshow]');
+  await page.waitForFunction((id) => document.querySelector('#setupShow [data-sel]')?.value === String(id), { timeout: T(8000), polling: 200 }, show.id);
+  // Rückgängig über den letzten Lauf
+  await clickNow('#setupNav button[data-sub="media"]');
+  await page.waitForSelector('#setupMedia [data-mgundo]:not([hidden])', { timeout: T(5000) });
+  await page.click('#setupMedia [data-mgundo]');
+  await page.waitForFunction((n) => window.ldc.api.call('function.list').then((l) => l.length === n), { timeout: T(15000), polling: 300 }, nFns);
+  const mk2 = (await api('project.extra.get', { key: 'showMarkers' })).value;
+  assert.ok(!mk2 || !(String(show.id) in mk2), 'Marker entfernt');
+  await api('media.delete', { name: 'Generator-Test.wav' });
+});
+
 await step('Neues Projekt mit Umgebung: Fenster mit Vorschau und Reglern, leeres Projekt mit dem gewählten Raum', async () => {
   await page.click('#tMenu');
   await clickNow('#menu button[data-m="projects"]');

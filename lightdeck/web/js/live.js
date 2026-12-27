@@ -37,6 +37,8 @@ import { mountSysLog } from './syslog.js';
 import { openPrint } from './print.js';
 import { mountFirstSteps } from './firststeps.js';
 import { mountAssistants } from './assistants.js';
+import { mountMusicAssist } from './musicassist.js';
+import { mountMusicShow } from './musicshow.js';
 import { mountColorPop } from './colorpop.js';
 import { mountAlerts } from './alerts.js';
 import { mountCompanion } from './companion.js';   /* Begleitdatei: LightDeck-Daten nach Speichern im originalen QLC+ zurückholen */
@@ -1931,6 +1933,18 @@ const assistants = mountAssistants(ctx, {
   canSetup: () => canSetup(), askLogin: () => askLogin(),
   addLayout(l) { st.layouts.push(l); saveLayouts(); chooseLayout(l.id); showArea('play'); },
 });
+// Generator für Musik: „🎛 Licht nach Musik einrichten …“ und „🎬 Show aus Musik erzeugen …“ (aus Audio & Video, Licht nach Musik,
+// Ton-Karte, Show-Editor über Ereignisse). Nach dem Anlegen: Seite „Musik“ in Bedienen bzw. die Show im Show-Editor öffnen
+const musicAssist = mountMusicAssist(ctx, {
+  async showPage(layoutId, pageId) {
+    await refreshLayouts();
+    if (!st.layouts.some((l) => l.id === layoutId)) return;
+    chooseLayout(layoutId); st.pageId = pageId; buildPads(); showArea('play');
+  },
+});
+const musicShow = mountMusicShow(ctx, { openShow: (id) => setupArea.openEditor?.('Show', id) });
+document.addEventListener('ldc:music-assist', () => musicAssist.open());
+document.addEventListener('ldc:music-show', (e) => musicShow.open(e.detail || {}));
 const firstSteps = mountFirstSteps(ctx, {
   showArea: (a) => showArea(a),
   showSub: (n) => setupArea.showSub(n),

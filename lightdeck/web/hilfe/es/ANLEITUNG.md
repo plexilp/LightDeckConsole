@@ -327,6 +327,19 @@ lista de dispositivos abre el tipo de un foco.
     «marcador siguiente/anterior» y «saltar al marcador n.º …» – sin show elegido actúan sobre el último show iniciado. Ver la reproducción: Manejar › Desarrollo › Show.
 - **Audio y vídeo:** sube música o vídeos (se reproducen en el dispositivo). **Luz según la música:** con un micrófono en el dispositivo, graves, medios o
   volumen inician escenas o regulan su intensidad.
+  - **🎛 Configurar luz con música …** (Audio y vídeo, Luz con música, tarjeta 🔊 Sonido): asistente en cuatro pasos – elegir la entrada de
+    audio y comprobar el nivel, ambiente (tranquilo, medio, fiesta), grupos o **focos sueltos** y paleta de colores, luego la **propuesta**:
+    graves → brillo («pulso de bajo»), volumen → cambio de color, medios → persecución, agudos → destellos, y una página de Manejo «Música» con el
+    mosaico «Luz con música» (encendido/apagado, niveles). Todo se puede desmarcar; nombres, destinos y umbrales se pueden cambiar; **＋ Escena …**
+    crea una escena propia y la abre en el editor de escenas. **Aplicar** lo crea todo de una vez, **↶ Deshacer** lo retira.
+  - **🎬 Crear show desde música …** (Audio y vídeo, 🎬 por archivo, editor de shows «🎬 Desde música …»): el archivo se analiza en el
+    navegador – tempo (BPM) y rejilla de golpes, curva de volumen, secciones (tranquilo, medio, fuerte, subida, drop, break) y picos. La **vista
+    previa** muestra forma de onda y secciones: arrastrar límites, **✂ Dividir**, **⤒** unir, elegir tipo, ambiente (nuevo o escena existente,
+    **＋** para una escena propia) y efecto por sección, **▶ Escuchar** con cabezal. **Aplicar** crea el show: pista de música, luz (fundidos entre
+    secciones), efectos al ritmo, acentos en golpes fuertes, un marcador por sección y la rejilla (BPM). Después se edita como siempre en el editor
+    de shows. **↶ Deshacer la última generación** (Audio y vídeo) elimina la última generación con todo lo creado para ella.
+  - **Mosaico «Luz con música»** (Manejo › ✎ › añadir elemento): activa/desactiva las reglas y muestra los niveles; bloqueado con una indicación
+    si el equipo no tiene entrada de audio.
 - **Scripts:** secuencias como «escena on, esperar 10 s, escena siguiente» (iniciar programas está bloqueado por seguridad).
 - **Paletas:** colores, intensidades y posiciones guardados; se aplican con un toque en escenas y en el acceso rápido. Al **probar** en
   un foco, el regulador «Intensidad» ajusta el Dimmer (si no, un color se quedaría a oscuras).

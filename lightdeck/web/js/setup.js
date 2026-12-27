@@ -104,7 +104,7 @@ export function mountSetup(ctx) {
    * Szenen-Editor als Schublade über der aktuellen Seite (Redesign R4: „Im Szenen-Editor öffnen“ im Lied). Derselbe Editor wie
    * Einrichten › Szenen (das Element #setupScenes wandert in die Schublade und zurück); „Fertig“ → onDone.
    * @param {number} id  Szene
-   * @param {{title?: string, hint?: string, onDone?: () => void}} [o]
+   * @param {{title?: string, hint?: string, onDone?: () => void, onClose?: (how) => void}} [o]
    */
   ctx.openSceneDrawer = (id, o = {}) => {
     const el = $('#setupScenes');
@@ -112,7 +112,7 @@ export function mountSetup(ctx) {
     el.hidden = false;
     openDrawer({ el, title: o.title || t('Szenen-Editor'), hint: o.hint, ac: 'scene',
       beforeClose: () => scenes.flush(),
-      onClose: (how) => { el.hidden = sub !== 'scenes'; window.dispatchEvent(new Event('ldc:where')); if (how === 'done' || how === 'away') o.onDone?.(how); } });
+      onClose: (how) => { el.hidden = sub !== 'scenes'; window.dispatchEvent(new Event('ldc:where')); if (how === 'done' || how === 'away') o.onDone?.(how); o.onClose?.(how); } });   /* onClose: immer (Musik-Assistenten öffnen danach wieder ihr Fenster) */
     scenes.show();
   };
   /**
