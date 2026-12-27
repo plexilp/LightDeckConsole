@@ -25,6 +25,9 @@ let page = null;
 // LDC_ONLY=<Muster>: nur passende Schritte (plus Anmeldung und Import am Anfang) – zum Entwickeln; die CI lässt alle laufen
 const ONLY = process.env.LDC_ONLY ? new RegExp(process.env.LDC_ONLY) : null;
 let stepNo = 0;
+// LDC_UNTIL=<Muster>: nach dem ersten passenden Schritt aufhören (zum Wiederholen eines Schritts samt allem davor, z. B. unter Last)
+const UNTIL = process.env.LDC_UNTIL ? new RegExp(process.env.LDC_UNTIL) : null;
+let untilHit = false;
 // Fehlerbild im Moment des Fehlers: läuft eine Wartezeit der Hauptseite ab, wird sofort (vor dem Aufräumen im finally des Schritts)
 // ein Bild samt Zustand festgehalten – sonst zeigt das Bild der CI nur den schon aufgeräumten Stand. Je Schritt das letzte.
 let failSnap = null;
@@ -38,7 +41,8 @@ const snapNow = async (e) => {
   failSnap = { f: ok ? f : null, dbg, msg: String(e.message).split('\n')[0].slice(0, 160) };
 };
 const step = async (name, fn) => {
-  if (ONLY && stepNo++ >= 3 && !ONLY.test(name)) return;
+  if (untilHit || (ONLY && stepNo++ >= 3 && !ONLY.test(name))) return;
+  if (UNTIL?.test(name)) untilHit = true;
   failSnap = null;
   const t0 = Date.now();
   try { await fn(); results.push(true); console.log('✔', name, process.env.LDC_STEP_TIMES ? `(${((Date.now() - t0) / 1000).toFixed(1)} s)` : ''); } catch (e) {
@@ -800,8 +804,15 @@ await step('Einrichten › Geräte am Handy: Zeile aufklappen zeigt Typ, Modus, 
     await page.waitForFunction(() => [...document.querySelectorAll('#fxRows tr[data-id]')].every((tr) => tr.classList.contains('open')), { timeout: T(3000) });
     assert.strictEqual(await page.$eval('#fxDetails', (b) => b.getAttribute('aria-pressed')), 'true');
     await page.evaluate(() => localStorage.setItem('ldc.setup.sub', 'patch'));
-    await page.reload();
-    await page.waitForFunction(() => window.ldc?.api?.connected && !window.ldc.dbg().loading && window.ldc.api.role === 'admin', { timeout: T(15000) });
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.fx.details')), '1', '„Alle Details“ gemerkt');
+    // wirklich neu geladen? In der CI zeigte das Bild nach dem Fehler noch die alte Seite (Verbindung älter als der Schritt):
+    // Merkzeichen in die alte Seite, nach dem Neuladen muss es weg sein – sonst erneut laden (Neuladen ist wiederholbar)
+    for (let i = 1; ; i++) {
+      await page.evaluate(() => { window.__ldcOldPage = true; });
+      await page.reload({ waitUntil: 'load', timeout: T(20000) }).catch((e) => { if (i >= 3) throw e; });
+      if (await page.waitForFunction(() => !window.__ldcOldPage && window.ldc?.api?.connected && !window.ldc.dbg().loading && window.ldc.api.role === 'admin', { timeout: T(15000) }).then(() => true, () => false)) break;
+      if (i >= 3) assert.fail('Seite nach dem Neuladen nicht bereit: ' + JSON.stringify(await page.evaluate(() => ({ old: !!window.__ldcOldPage, dbg: window.ldc?.dbg?.() }))));
+    }
     await clickNow('#areas button[data-area="setup"]');
     await page.waitForFunction((r) => document.querySelector(r)?.classList.contains('open') && document.querySelector('#fxDetails').getAttribute('aria-pressed') === 'true', { timeout: T(8000) }, row);
     assert.ok(await shown(`${row} input.addr`), 'nach dem Neuladen aufgeklappt');
@@ -908,11 +919,28 @@ await step('Einrichten › Geräte: Duplizieren (Dialog mit Vorschau, Konflikt s
     await page.waitForSelector(blk, { timeout: T(5000) });
     await sleep(300); await page.waitForFunction(() => !window.ldc.dbg().loading, { timeout: T(5000) }); await sleep(300);
     await page.$eval('#patchGrid [data-poolbox]', (e) => e.scrollIntoView({ block: 'start' })); await sleep(300);
+    // Ziehen mit der Maus. Die Hinweiszeile oben („… liegt jetzt im Vorrat“, 3 s) verschiebt beim Erscheinen/Verschwinden die ganze
+    // Seite um ihre Höhe: dann griff die Maus in der CI eine andere Lampe (L1 statt der Kopie) oder ließ neben dem Raster los.
+    // Deshalb: erst ohne Hinweiszeile messen, vor dem Drücken prüfen, dass unter der Maus wirklich `from` liegt, und erst loslassen,
+    // wenn die Vorschau das Ziel zeigt (Kanal grün/rot markiert bzw. Vorrat hervorgehoben) – sonst neu messen und nachfahren.
     const drag = async (from, to) => {
-      const a = await page.evaluate((x) => { const e = document.querySelector(x); const b = e.getBoundingClientRect(); return { x: b.x + 4, y: b.y + b.height / 2 }; }, from);
-      const b = await page.evaluate((x) => { const e = document.querySelector(x); const r = e.getBoundingClientRect(); return { x: r.x + Math.min(20, r.width / 2), y: r.y + Math.min(14, r.height / 2) }; }, to);
+      await page.waitForFunction(() => document.querySelector('#banner')?.hidden !== false, { timeout: T(8000), polling: 100 });
+      const at = (x, start) => page.evaluate((s, st) => {
+        const e = document.querySelector(s); if (!e) return null;
+        const r = e.getBoundingClientRect();
+        const p = st ? { x: r.x + 4, y: r.y + r.height / 2 } : { x: r.x + Math.min(20, r.width / 2), y: r.y + Math.min(14, r.height / 2) };
+        return !st || document.elementFromPoint(p.x, p.y)?.closest(s) === e ? p : null;
+      }, x, start);
+      let a = null;
+      for (let i = 0; i < 20 && !(a = await at(from, true)); i++) await sleep(150);
+      if (!a) throw new Error('Ziehen: nicht greifbar ' + from);
       await page.mouse.move(a.x, a.y); await page.mouse.down();
-      await page.mouse.move(b.x, b.y, { steps: 10 }); await sleep(100);
+      const hit = () => page.evaluate((s) => { const e = document.querySelector(s); return !!e && (e.matches('summary') ? e.closest('[data-poolbox]').classList.contains('drop') : e.classList.contains('ok') || e.classList.contains('no')); }, to);
+      for (let i = 0; i < 5; i++) {
+        const b = await at(to, false);
+        await page.mouse.move(b.x, b.y, { steps: i ? 3 : 10 }); await sleep(100);
+        if (await hit()) break;
+      }
       await page.mouse.up();
     };
     await drag(blk, '#patchGrid [data-poolbox] > summary');
@@ -929,6 +957,7 @@ await step('Einrichten › Geräte: Duplizieren (Dialog mit Vorschau, Konflikt s
     const c3 = copies[1].id;
     const blk3 = `#patchGrid .pfx.first[data-fid="${c3}"]`;
     await page.waitForSelector(blk3, { timeout: T(5000) });
+    await page.waitForFunction(() => document.querySelector('#banner')?.hidden !== false, { timeout: T(8000), polling: 100 });   /* siehe drag() */
     await page.evaluate(async (from) => {
       const el = document.querySelector(from), r = el.getBoundingClientRect(), x = r.x + 4, y = r.y + r.height / 2;
       const t = document.querySelector('#patchGrid [data-poolbox] > summary').getBoundingClientRect();
@@ -7649,8 +7678,21 @@ await step('Gemeinsame Fader: gleicher Kanäle-Fader auf zwei Layouts = ein Regl
     assert.ok(h.ghost, 'tatsächliche Ausgabe gestrichelt');
     assert.strictEqual(await val(page, 'shA'), pct2, 'eigene Stellung bleibt');
     // 5. übernehmen: A bewegen → A gilt wieder, „Wand“ zeigt den Hinweis
+    const liveA = () => page.evaluate((k) => window.ldc.api.call('project.extra.get', { key: 'layoutLive' }).then((r) => r.value?.[k] ?? null), keyA);
+    const prevA = await liveA();
     await at(page, 'shA', 0.45);
-    const v2 = await page.evaluate(() => new Promise((r) => setTimeout(r, 400))).then(() => page.evaluate((k) => window.ldc.st.layoutLive[k], keyA));
+    // Stellung erst lesen, wenn der Server sie hat und sie sich nicht mehr ändert (Fader sendet gedrosselt; unter Last kam der Wert
+    // 400 ms nach dem Tippen noch nicht an – dann wurde auf den alten Wert gewartet)
+    let v2 = null;
+    for (let t0 = Date.now(), last = null; ; await sleep(300)) {
+      const v = await liveA();
+      if (v !== null && v !== prevA && v === last) { v2 = v; break; }
+      last = v;
+      if (Date.now() - t0 > T(6000)) assert.fail('Fader A nach dem Übernehmen nicht beim Server: ' + v);
+    }
+    // und das Gerät selbst zeigt denselben Wert (früher las der Test nur diesen – er wurde aber gelegentlich vom Neuladen der Stellungen
+    // eines anderen Geräts mit dem älteren Server-Stand überschrieben, live.js liveOwn)
+    await page.waitForFunction((k, v) => window.ldc.st.layoutLive[k] === v, { timeout: T(5000), polling: 200 }, keyA, v2);
     await waitOut((o) => o[0] === v2 && o[1] === oC[1], 'A übernimmt seine Kanäle, die andere Lampe bleibt bei „Wand“');
     await page.waitForFunction(() => !document.querySelector('.pad.lfader[data-item="shA"]').classList.contains('ctl'), { timeout: T(5000), polling: 250 });
     await p2.waitForFunction(() => /gesteuert durch: ‚Teilen-A‘/.test(document.querySelector('.pad.lfader[data-item="shC"] .hint')?.textContent || ''), { timeout: T(5000), polling: 250 });

@@ -811,6 +811,10 @@ function updateFaders() {
   }
 }
 const faderSend = new Map();
+// eigene Fader-Stellungen, die der Server noch nicht hat (project.live.set wartet 300 ms bzw. ist unterwegs): ein Neuladen von
+// layoutLive (Ereignis eines anderen Geräts) darf sie nicht mit dem älteren Stand des Servers überschreiben – sonst zeigte der
+// Fader dauerhaft den alten Wert, obwohl das Licht dem neuen folgt
+const liveOwn = new Map();
 /** Werte einer Kanalgruppe: „folgt dem Fader“ = out, „fest“ = eigener Wert, sobald der Fader über 0 steht (sonst 0) */
 function chgroupValues(g, pos, out) {
   return g.channels.map((c) => ({ fixture: c.fixture, channel: c.channel, value: c.mode === 'fixed' ? (pos > 0 ? c.value : 0) : out }));
@@ -838,7 +842,8 @@ function setFaderValue(it, v) {
       const call = s.value === 0 && it.release0 !== false ? api.call('engine.override.clear', { key })
         : api.call('engine.override.set', { key, values: chgroupValues(g, s.value, out) });
       call.catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); });
-      clearTimeout(s.live); s.live = setTimeout(() => api.call('project.live.set', { item: key, value: s.value }).catch(() => {}), 300);
+      clearTimeout(s.live); liveOwn.set(key, s.value);
+      s.live = setTimeout(() => { const v0 = s.value; api.call('project.live.set', { item: key, value: v0 }).catch(() => {}).finally(() => { if (liveOwn.get(key) === v0) liveOwn.delete(key); }); }, 300);
     };
     if (performance.now() - s.last > 50) go(); else s.timer = setTimeout(go, 50);
     faderSend.set(key, s);
@@ -2226,7 +2231,7 @@ api.on('project.extra', (d) => {
   if (d.key === 'layouts' && (savePending || st.editing || layoutsUnsaved)) { layoutsStale = true; return; } // später nachholen (refreshLayouts)
   if (d.key === 'simulator' && performance.now() - (st.ownExtraSave || 0) < 3000) return; // eigene Raum-Änderung
   if (d.key === 'layoutLive') {   // Tempo/Submaster eines anderen Geräts
-    api.call('project.extra.get', { key: 'layoutLive' }).then((r) => { st.layoutLive = r.value || {}; widgets.refreshLive(); updateFaders(); }).catch(() => {});
+    api.call('project.extra.get', { key: 'layoutLive' }).then((r) => { st.layoutLive = { ...(r.value || {}), ...Object.fromEntries(liveOwn) }; widgets.refreshLive(); updateFaders(); }).catch(() => {});
     return;
   }
   if (d.key === 'layouts') { refreshLayouts(); return; }
