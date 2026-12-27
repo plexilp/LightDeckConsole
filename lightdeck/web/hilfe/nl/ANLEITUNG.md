@@ -391,6 +391,16 @@ vertraging en hun kleuren zien er iets anders uit dan bij DMX-schijnwerpers.
    uit de Hue-app – in een eigen universe „Smart Home” waarvan de uitgang al goed staat.
 6. **✨ Alle kort laten knipperen** laat zien of alles aankomt.
 
+**Lamptypen (modus „Automatisch”):** bij het aanmaken herkent LightDeck het type uit de gegevens van de bridge. Een **gradient-strip**
+(Hue Gradient Lightstrip) wordt **één** apparaat met een kop per segment – elk segment krijgt een eigen kleur, in scènes, kleurkiezer en
+patronen zoals een LED-bar. **E27-lampen** worden „White and Color Ambiance E27” of „White Ambiance E27”, onbekende lampen zoals voorheen
+„Smart-Home-Lampe”. De typen staan onder Instellen › Apparaattypen › **Smart Home**.
+
+**In de ruimteweergave** verlichten Smart Home-lampen alleen hun omgeving: lamp bijna rondom (300°) met ongeveer 4 m bereik, strip breed
+naar één kant (120°) met 1,5 m, spot smal (40°) met 6 m, tafellamp 160° met 2,5 m. In **Ruimte** op de lamp tikken: **vorm**, **bereik**,
+bij strips **lengte** en **draaiing** (⟳ 90°, toets R of in de plattegrond aan de blauwe greep ⟳ slepen). De richting (bijv. naar de muur
+achter de tv) bepaalt zoals bij schijnwerpers het **doelpunt**.
+
 **Wanneer horen de lampen bij LightDeck?** Alleen zolang een van deze lampen in LightDeck **aan** is. Dan loopt de Hue-stream en kan de
 Hue-app de lampen niet aansturen. Is in LightDeck alles uit, dan geeft LightDeck de lampen na **10 seconden** vrij – Hue-app, schakelaars
 en automatiseringen werken dan weer.

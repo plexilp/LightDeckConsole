@@ -395,6 +395,17 @@ réagissent avec un léger retard et leurs couleurs diffèrent un peu de celles 
    avec le nom de l’app Hue – dans un univers « Smart Home » dont la sortie est déjà réglée.
 6. **✨ Faire clignoter toutes brièvement** montre si tout arrive.
 
+**Types de lampes (mode « Automatique ») :** à la création, LightDeck reconnaît le type d’après les informations du bridge. Une **bande
+gradient** (Hue Gradient Lightstrip) devient **un seul** appareil avec une tête par segment – chaque segment reçoit sa propre couleur, dans
+les scènes, le sélecteur de couleur et les motifs, comme une barre LED. Les **ampoules E27** deviennent « White and Color Ambiance E27 » ou
+« White Ambiance E27 », les lampes inconnues « Smart-Home-Lampe » comme avant. Les types figurent sous Configurer › Types d’appareils ›
+**Smart Home**.
+
+**Dans la vue de la salle**, les lampes Smart Home n’éclairent que leur entourage : ampoule presque tout autour (300°) avec environ 4 m de
+portée, bande large d’un côté (120°) avec 1,5 m, spot étroit (40°) avec 6 m, lampe de table 160° avec 2,5 m. Dans **Salle**, toucher la
+lampe : **forme**, **portée**, pour les bandes **longueur** et **rotation** (⟳ 90°, touche R ou tirer la poignée bleue ⟳ sur le plan). La
+direction (p. ex. vers le mur derrière la télé) est donnée, comme pour les projecteurs, par le **point visé**.
+
 **Quand les lampes appartiennent-elles à LightDeck ?** Seulement tant qu’une de ces lampes est **allumée** dans LightDeck. Le flux Hue
 tourne alors et l’app Hue ne peut pas piloter les lampes. Quand tout est éteint, LightDeck les libère après **10 secondes** – l’app Hue,
 les interrupteurs et les automatisations refonctionnent.

@@ -62,7 +62,7 @@ namespace
     {
         if (doc.isArray())
             return doc.array().first().toObject().value("error").toObject().value("description").toString().left(200);
-        return doc.object().value("errors").toArray().first().toObject().value("description").toString().left(200);
+        return doc.object().value("errors").toArray().at(0).toObject().value("description").toString().left(200);
     }
 }
 
@@ -572,7 +572,11 @@ QVariantMap HueBackend::classifyLight(const QJsonObject &light, const QJsonObjec
         model.clear();
     if (!archRx.match(arch).hasMatch())
         arch.clear();
-    QString product = pd.value("product_name").toString().simplified().left(60);
+    QString product;
+    for (const QChar c : pd.value("product_name").toString().left(200))   // ohne Steuer- und Richtungszeichen
+        if (c.category() != QChar::Other_Control && c.category() != QChar::Other_Format)
+            product.append(c);
+    product = product.simplified().left(60);
 
     // Art: mehrere Abschnitte (Gradient), Farbe, nur Weiß (Farbtemperatur), nur Helligkeit; ohne jede Angabe unbekannt
     QString kind;
@@ -664,7 +668,7 @@ QVariantList HueBackend::buildAreas(const QJsonDocument &confDoc, const QJsonDoc
         const QJsonArray chs = c.value("channels").toArray();
         auto entOf = [](const QJsonObject &ch)
         {
-            return ch.value("members").toArray().first().toObject().value("service").toObject().value("rid").toString().left(64);
+            return ch.value("members").toArray().at(0).toObject().value("service").toObject().value("rid").toString().left(64);
         };
         QHash<QString, int> perEnt, devIndex;
         for (int i = 0; i < chs.size() && i < kMaxChannels * 4; i++)
@@ -702,7 +706,7 @@ QVariantList HueBackend::buildAreas(const QJsonDocument &confDoc, const QJsonDoc
                 // Abschnitte eines Geräts gehören zusammen (eine Lampe mit mehreren Köpfen)
                 out.insert("device", devIndex.value(ent));
                 out.insert("base", lname);
-                out.insert("segment", qBound(0, ch.value("members").toArray().first().toObject().value("index").toInt(0), 63));
+                out.insert("segment", qBound(0, ch.value("members").toArray().at(0).toObject().value("index").toInt(0), 63));
                 out.insert("segments", segments);
             }
             channels.append(out);

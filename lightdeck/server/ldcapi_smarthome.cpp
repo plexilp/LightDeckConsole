@@ -286,7 +286,7 @@ void LdcApi::smartHomeSync(bool force)
         else
         {
             const QVector<QLCFixtureHead> heads = mode->heads();
-            if (head >= heads.size())
+            if (head >= heads.size() || heads.size() > 64)   // Gradient-Leiste hat höchstens 16 Abschnitte
                 continue;
             QSet<quint32> inHeads;
             for (const QLCFixtureHead &h : heads)

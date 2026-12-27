@@ -396,6 +396,16 @@ look a little different from DMX fixtures.
    Hue app – in its own universe “Smart Home” whose output is already set correctly.
 6. **✨ Flash all briefly** shows whether everything arrives.
 
+**Lamp types (mode “Automatic”):** when creating, LightDeck detects the type from the bridge’s information. A **gradient strip**
+(Hue Gradient Lightstrip) becomes **one** fixture with one head per segment – each segment gets its own colour, in scenes, colour picker
+and patterns like an LED bar. **E27 bulbs** become “White and Color Ambiance E27” or “White Ambiance E27”, unknown lamps “Smart-Home-Lampe”
+as before. The types are listed under Setup › Fixture types › **Smart Home**.
+
+**In the room view** Smart Home lamps only light their surroundings: bulb almost all round (300°) with about 4 m range, strip wide to one
+side (120°) with 1.5 m, spot narrow (40°) with 6 m, table lamp 160° with 2.5 m. In **Room** tap the lamp: **shape**, **range**, for strips
+**length** and **rotation** (⟳ 90°, key R or drag the blue handle ⟳ in the floor plan). The direction (e.g. towards the wall behind the TV)
+is set by the **target point**, as with spotlights.
+
 **When do the lamps belong to LightDeck?** Only while one of these lamps is **on** in LightDeck. Then the Hue stream runs and the Hue
 app cannot control the lamps. When everything is off in LightDeck, it releases the lamps after **10 seconds** – the Hue app, switches
 and automations work again.

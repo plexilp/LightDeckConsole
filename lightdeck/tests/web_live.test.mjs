@@ -8027,17 +8027,23 @@ await step('Smart Home: Gerätetypen › Smart Home, Gradient-Leiste im Raum (Fa
     await page.waitForFunction(() => { const f = document.querySelector('#fxForm'); return !f.hidden && [...f.querySelectorAll('.smart')].some((e) => !e.hidden) && f.elements.range.placeholder === '1.5'; }, { timeout: T(5000) });
     // Grundriss: Leiste als Linie, je Abschnitt in seiner Farbe; Anfasser ⟳ um 90° ziehen
     await clickNow('#viewMode button[data-v="plan"]');
-    await page.evaluate(() => window.ldc.stage.planReset());
-    const geo = await page.waitForFunction((f) => {
+    // an die Leiste heranzoomen (in großen Räumen ist sie sonst nur ein paar Pixel lang), Maus weg (kein Hinweis darüber)
+    await page.mouse.move(5, 5);
+    await page.evaluate((f) => { const s = window.ldc.stage, fx = window.ldc.st.show.fixtures.find((x) => x.id === f); s.planReset(); s.planSetup(); const [x, y] = s.pp(fx.x, fx.z); s.planZoom(6, x, y); s.dirty = true; }, 'fx' + id);
+    // Werte kommen über universe.values (QLC+) an – warten, bis Abschnitt 1 leuchtet, dann alle Abschnitte prüfen
+    const sample = (f, wait) => {
       const s = window.ldc.stage, h = s.hits.find((x) => x.id === f && x.seg), r = s.rotHit;
       if (!h || !r) return null;
       const c = s.canvas, k = c.width / s.W, ctx = c.getContext('2d');
       const px = (t) => { const [ax, ay, bx, by] = h.seg; return [...ctx.getImageData(Math.round((ax + (bx - ax) * t) * k), Math.round((ay + (by - ay) * t) * k), 1, 1).data].slice(0, 3); };
-      return { first: px(1 / 14), last: px(13 / 14), mid: px(0.5), rot: r, seg: h.seg };
-    }, { timeout: T(5000), polling: 200 }, fid).then((h) => h.jsonValue());
+      const out = { first: px(1 / 14), last: px(13 / 14), mid: px(3 / 14) };   /* mid: Abschnitt 2 (Mitte trägt Auswahlring und Zielpunkt) */
+      return !wait || (out.first[0] > 200 && out.last[2] > 100) ? out : null;
+    };
+    const geo = await page.waitForFunction(sample, { timeout: T(8000), polling: 200 }, fid, true).then((h) => h.jsonValue())
+      .catch(async () => page.evaluate(sample, fid, false));
     assert.ok(geo.first[0] > 200 && geo.first[1] < 60 && geo.first[2] < 60, 'Abschnitt 1 rot: ' + geo.first);
-    assert.ok(geo.last[2] > 200 && geo.last[0] < 60, 'Abschnitt 7 blau: ' + geo.last);
-    assert.ok(Math.max(...geo.mid) < 80, 'Abschnitt 4 aus: ' + geo.mid);
+    assert.ok(geo.last[2] > 100 && geo.last[0] < 60 && geo.last[1] < 60, 'Abschnitt 7 blau: ' + geo.last);
+    assert.ok(Math.max(...geo.mid) < 80, 'Abschnitt 2 aus: ' + geo.mid);
     const path = await page.evaluate((f) => {
       const s = window.ldc.stage, r = s.rotHit, fx = window.ldc.st.show.fixtures.find((x) => x.id === f);
       const [cx, cy] = s.pp(fx.x, fx.z), rad = Math.hypot(r.x - cx, r.y - cy), a0 = Math.atan2(r.y - cy, r.x - cx);

@@ -200,6 +200,7 @@ export class StageView {
     if (upd === this._lastUpd) this.animating = Math.abs(sig - (this._lastSig ?? sig)) > 1e-6;
     this._lastUpd = upd; this._lastSig = sig;
     this.hits = [];
+    this._facesFrame = false;   // LightDeck Console: Flächen für Smart-Home-Licht einmal je Bild prüfen
     if (this.mode === 'plan') { this.drawPlan(fixtures, states); this.drawMarks(); return states; }
     this.setupCamera();
     this.drawRoom();
@@ -738,6 +739,9 @@ export class StageView {
    * { n (zeigt zur beleuchteten Seite), d (n·p + d = 0), pts (Umriss) }
    */
   smartFaces() {
+    // je Bild nur einmal prüfen, ob sich der Raum geändert hat (draw setzt _facesFrame zurück)
+    if (this._smartFaces && this._facesFrame) return this._smartFaces.list;
+    this._facesFrame = true;
     const v = this.venue, hw = v.width / 2, D = v.depth, Hh = v.height;
     const key = JSON.stringify([hw, D, Hh, v.roof, v.eaves, v.walls, v.ceiling, v.outdoor, v.objects.map((o) => [o.type, o.x, o.y, o.z, o.w, o.h, o.d])]);
     if (this._smartFaces?.key === key) return this._smartFaces.list;
@@ -763,6 +767,11 @@ export class StageView {
         [[-1, 0, 0], [[x0, y0, z0], [x0, y0, z1], [x0, y1, z1], [x0, y1, z0]]]];
       for (const [n, pts] of box) list.push({ n, d: -dot(n, pts[0]), pts, obj: true });
     }
+    // Umriss als Kasten (schnelles Aussortieren: Fläche außer Reichweite → kein Strahl nötig)
+    for (const fc of list) {
+      fc.mn = [0, 1, 2].map((k) => Math.min(...fc.pts.map((p) => p[k])));
+      fc.mx = [0, 1, 2].map((k) => Math.max(...fc.pts.map((p) => p[k])));
+    }
     this._smartFaces = { key, list };
     return list;
   }
@@ -774,6 +783,7 @@ export class StageView {
   smartPool(o, dir, lk, fc) {
     const R = lk.range, t = dot(fc.n, o) + fc.d;
     if (t <= 0.01 || t >= R) return null;
+    if (Math.hypot(...[0, 1, 2].map((k) => Math.max(fc.mn[k] - o[k], 0, o[k] - fc.mx[k]))) >= R) return null;   // Fläche selbst zu weit weg
     const d = mul(fc.n, -1);
     if (!inBeam(d, dir, lk.beamAngle)) return null;
     const k = (isLong(lk.shape) ? dot(d, dir) : 1) * falloff(t, R);

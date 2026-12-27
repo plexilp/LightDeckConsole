@@ -177,3 +177,31 @@ Beschreibungen und quelloffene Umsetzungen:
   Behoben (2026-12-23): `LdcLevels` merkt sich das Universe-Objekt seiner Fader und verwirft sie, wenn es gelöscht wurde;
   `universe.values` verwirft zwischengespeicherte Werte beim Entfernen/Anlegen. Regressionstest in `api_v2.test.mjs`.
 - Sicherheitsprüfung (unabhängig) gemacht, Befunde behoben (2026-12-23).
+
+## 10. Lampentypen, Gradient-Leiste, Darstellung im Raum (2026-12-27)
+
+Rückmeldung nach dem ersten echten Hue-Test: eine Smart-Home-Lampe färbte die ganze Raum-Vorschau (allgemeine Lampe mit Lens 180° →
+Lichtkegel mit unendlichem Radius). Umgesetzt (Branch `feature/redesign`):
+
+- **Typ-Erkennung im Plugin** (`HueBackend::classifyLight/buildAreas`, Unit-Tests): zusätzlich `GET /clip/v2/resource/device`
+  (`product_data.model_id/product_name/product_archetype`), aus `light` die Fähigkeiten (`color`, `color_temperature`, `gradient`),
+  Gerät über `entertainment.owner` (sonst `light.owner`). Kanäle desselben Entertainment-Dienstes = Abschnitte eines Geräts
+  (`members[].index` = Abschnitt) – so meldet Hue eine Gradient-Leiste im Entertainment-Bereich (aiohue `SegmentReference`, `segments`).
+  Je Kanal: `kind` (gradient/color/ct/dim/„“), `shape` (bulb/strip/spot/table/bar), `family` (hue-gradient, hue-e27-color/-ct bei
+  Archetyp classic/sultan… und Modell LCA/LCT bzw. LTA/LTW), `device`, `segment`, `segments`, `base`. Werte der Bridge sind fremd:
+  Modell nur `[A-Za-z0-9._-]{1,24}`, Archetyp `[a-z0-9_]{1,40}`, Produktname ≤ 60, höchstens 1024 Einträge je Liste, 20 Kanäle.
+- **Eingebaute Gerätetypen** (`lightdeck/geraete/*.qxf`, beim Bauen eingebettet, `ldcsmarthometypes.cpp`): Hue Gradient Lightstrip
+  (Modi 3–16 Abschnitte, Kopf je Abschnitt), Hue White and Color Ambiance E27, Hue White Ambiance E27, Smart-Home-Birne,
+  Smart-Home-Leiste; die bisherige „Smart-Home-Lampe“ bleibt (eigene Datei in der Benutzerbibliothek hat Vorrang). Beim Start im
+  Speicher als Standard-Gerätetypen (nicht änderbar, kopierbar); Export für QLC+ legt sie bei (`<LightDeckFixtureDefs>`).
+- **„Als Lampen anlegen“** mit `mode: "auto"` (Standard in der Oberfläche): Typ und Modus aus der Erkennung, Abschnitte eines Geräts =
+  ein Gerät; Zuordnung `{ fixture, lamp, head, area, shape }` (head = Kopf → Entertainment-Kanal, area = Bereich, zu dem die
+  Kanal-Nummer gehört). Fester Modus = wie bisher allgemeine Lampe. Der Server gibt dem Plugin je Kopf einen Eintrag (Kanäle des Kopfs,
+  dazu die gemeinsame Helligkeit); Kopf ohne Farbe = aus.
+- **Raumbild** (`web/sim/smartlamp.js`, Tests `smartlamp.test.mjs`): Bauform mit Vorgaben – Birne 300°/4 m, Leiste und
+  Gradient-Leiste 120°/1,5 m/2 m, Spot 40°/6 m, Tischlampe 160°/2,5 m, Play-Leiste 110°/2 m/0,25 m. Licht nur bis zur Reichweite:
+  Fleck auf jeder Fläche in Reichweite (Boden, Wände, Decke, Möbelseiten) mit Radius √(r² − t²), bei Winkeln < 180° höchstens
+  t·tan(Winkel/2), Abfall (1 − t/r)^1,5, auf die Fläche begrenzt; Leisten mit Lichtpunkten entlang der Länge (je Abschnitt eigene Farbe).
+  Je Lampe änderbar (Raum › Lampe): Bauform, Reichweite, Länge, Drehung (Zielpunkt dreht mit; Anfasser ⟳ im Grundriss, Taste R).
+  DMX-Scheinwerfer unverändert.
+- **Gerätetypen**: Reiter Alle / DMX / Smart Home (`library.search` `smarthome: true|false`, Feld `smarthome` je Eintrag).

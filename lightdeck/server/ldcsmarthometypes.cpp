@@ -80,15 +80,22 @@ void LdcSmartHomeTypes::loadBuiltins(QLCFixtureDefCache *cache)
 
 QString LdcSmartHomeTypes::builtinXml(const QString &manufacturer, const QString &model, QString *file)
 {
-    for (const LdcSmartHomeQxf &q : kLdcSmartHomeQxfs)
-    {
-        QString m, mo;
-        if (readNames(q.xml, m, mo) && m == manufacturer && mo == model)
+    // Hersteller/Modell der eingebauten Dateien einmal lesen (Suche in der Bibliothek fragt oft)
+    static QList<QPair<QString, QString>> names;
+    if (names.isEmpty())
+        for (const LdcSmartHomeQxf &q : kLdcSmartHomeQxfs)
         {
-            if (file)
-                *file = QString::fromLatin1(q.file);
-            return QString::fromUtf8(q.xml);
+            QString m, mo;
+            readNames(q.xml, m, mo);
+            names.append({ m, mo });
         }
+    for (int i = 0; i < names.size(); i++)
+    {
+        if (names.at(i).first != manufacturer || names.at(i).second != model)
+            continue;
+        if (file)
+            *file = QString::fromLatin1(kLdcSmartHomeQxfs[i].file);
+        return QString::fromUtf8(kLdcSmartHomeQxfs[i].xml);
     }
     return QString();
 }
