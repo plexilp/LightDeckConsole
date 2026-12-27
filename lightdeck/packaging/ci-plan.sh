@@ -19,7 +19,6 @@ if [ "$MODUS" = neu ] && [ "$GITHUB_EVENT_NAME" = push ] && [ "$GITHUB_REF" = re
     if [ -n "$RUN" ]; then TESTS=nein; echo "Derselbe Inhalt ist schon grün: $RUN"; fi
   fi
 fi
-[ "$GITHUB_REF" = refs/heads/ci/beschleunigen ] && [ "$MODUS" = neu ] && TESTS=nein   # VORÜBERGEHEND: Pfad „schon grün“ testen
 api=api; bw=api
 [ "$MODUS" = alt ] && bw="api browser"
 [ "$TESTS" = nein ] && { api=start; bw=start; }
