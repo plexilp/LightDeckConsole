@@ -3195,6 +3195,29 @@ await step('Teil-Import: feindliche Datei (kaputter/zu großer LightDeck-Abschni
   const z1 = (await a.call('project.extra.get', { key: 'songs' })).result.value.find((s) => s.title === 'L1');
   assert.ok(z1 && z1.chaser !== 0 && z1.chaser === r.functions.find((x) => x.from === 0)?.to, 'Lied-Ablauf 0 (= „Rot“) übernommen und umgeschrieben: ' + JSON.stringify(z1));
   assert.strictEqual((await a.call('project.merge', { xml: big, extra: { songs: ['gibtsnicht'] } })).error.code, 'invalid', 'nichts Gültiges gewählt');
+  // ungültiges Universe, tiefe Kette (Stapel), Skript mit fremden IDs, Zuordnung auf Lampe mit anderer Kanalzahl
+  assert.strictEqual((await a.call('project.merge.preview', { xml: qxw.replace('<Universe>0</Universe>', '<Universe>5000000</Universe>') })).error.code, 'invalid', 'Universe');
+  const chain = Array.from({ length: 300 }, (_, i) => `<Function ID="${100 + i}" Type="Chaser" Name="K${i}"><Speed FadeIn="0" FadeOut="0" Duration="0"/><Direction>Forward</Direction><RunOrder>Loop</RunOrder>`
+    + (i ? `<Step Number="0" FadeIn="0" Hold="0" FadeOut="0">${99 + i}</Step>` : '') + '</Function>').join('\n')
+    + `<Function ID="50" Type="Script" Name="Skript-X"><Speed FadeIn="0" FadeOut="0" Duration="0"/><Command>startfunction%3A1</Command><Command>startfunction%3A77</Command><Command>setfixture%3A0%201%20255</Command><Command>setfixture%3A9%201%20255</Command></Function>`;
+  const deep = qxw.replace('</Engine>', chain + '\n </Engine>');
+  const d = (await a.call('project.merge', { xml: deep, functions: [399, 50], fixtureMap: { 0: 0 } })).result;
+  // ohne tiefe Rekursion (höchstens 200 Ebenen je Aufruf, von unten aufgebaut): ganze Kette da, Verweise stimmen
+  const kTo = Object.fromEntries(d.functions.map((x) => [x.from, x.to]));
+  assert.ok(kTo[100] !== undefined && kTo[399] !== undefined, 'ganze Kette übernommen');
+  assert.deepStrictEqual((await a.call('cue.get', { id: kTo[399] })).result.steps.map((x) => x.function), [kTo[398]]);
+  assert.ok((await a.call('project.merge.preview', { xml: deep, reuseFunctions: true })).result.functions.length === 303, 'Vorschau mit reuseFunctions');
+  assert.ok((await a.call('project.info')).result.loaded, 'Server läuft weiter');
+  const sk = (await a.call('script.get', { id: d.functions.find((x) => x.from === 50).to })).result.text;
+  assert.ok(sk.includes('4294967295') && !/[(:]\s*(77|9)\b/.test(sk), 'fremde IDs ungültig: ' + sk);
+  await a.call('project.import', { xml: qxw }); await sleep(1500);
+  const other = (await a.call('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Zwei', universe: 1, address: 100, channels: 2 })).result.fixtures[0];
+  const fm = (await a.call('project.merge', { xml: qxw, functions: [0], fixtureMap: { 0: other.id } })).result;
+  assert.ok(fm.fixtures.every((x) => x.to !== other.id && !x.reused), 'Lampe mit anderer Kanalzahl nicht zugeordnet: ' + JSON.stringify(fm.fixtures));
+  // alter Stand für „Zurücknehmen“ ohne Geheimnis-Felder
+  await a.call('project.extra.set', { key: 'songs', value: [{ id: 'g', title: 'G', password: 'geheim', parts: [] }] });
+  const sc = (await a.call('project.merge', { xml: big, extra: { songs: ['z2'] } })).result;
+  assert.ok(sc.extraBefore.songs && !JSON.stringify(sc.extraBefore).includes('geheim'), JSON.stringify(sc.extraBefore));
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
 
@@ -3219,6 +3242,7 @@ await step('Geräte-Bibliothek: Lieder (library.songs.*), Pfade, Grenzen, Rechte
   const trav = (await a.call('library.songs.put', { name: '../../etc/passwd', data })).result;
   assert.ok(trav.file === 'etc-passwd.ldcsong', 'Name ohne Pfad: ' + trav.file);
   assert.strictEqual((await a.call('library.songs.put', { name: '../..', data })).error.code, 'invalid');
+  assert.strictEqual((await a.call('library.songs.put', { name: 'NUL', data })).error.code, 'invalid', 'unter Windows reservierter Name');
   assert.strictEqual((await a.call('library.songs.rename', { file: trav.file, name: '../böse' })).result.file, 'böse.ldcsong');
   assert.ok((await a.call('library.songs.delete', { file: 'böse.ldcsong' })).result.deleted);
   // Inhalt prüfen
@@ -3276,6 +3300,16 @@ await step('Geräte-Bibliothek: Lieder (library.songs.*), Pfade, Grenzen, Rechte
   const g2 = client(); await g2.open;
   assert.strictEqual((await g2.call('library.definition.install', { xml: ex, keys: [pd.key] })).error.code, 'forbidden');
   g2.ws.close();
+  // Techniker: Übernehmen installiert keine Gerätetypen (nur Admins), Hinweis
+  assert.ok((await a.call('library.definition.delete', { manufacturer: 'LdcTest', model: 'Bib Par' })).result.deleted);
+  await a.call('auth.pin.set', { role: 'technician', pin: '6162' });
+  const tm = client(); await tm.open; await tm.call('auth.login', { pin: '6162' });
+  const tr = (await tm.call('project.merge', { xml: ex, fixtures: (await tm.call('project.merge.preview', { xml: ex })).result.fixtures.filter((f) => f.model === 'Bib Par').map((f) => f.id) })).result;
+  assert.ok(tr.installedDefinitions.length === 0 && tr.notes.some((n) => /nur Admins/.test(n)), JSON.stringify(tr));
+  assert.strictEqual((await a.call('library.search', { q: 'Bib Par', user: true })).result.items.length, 0, 'nicht installiert');
+  tm.ws.close(); await a.call('auth.pin.set', { role: 'technician', pin: null });
+  await a.call('project.undo'); await sleep(300);
+  assert.ok((await a.call('library.definition.install', { xml: ex, keys: [pd.key] })).result.installed.length === 1);
   assert.ok((await a.call('library.definition.delete', { manufacturer: 'LdcTest', model: 'Bib Par' })).result.deleted);
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });

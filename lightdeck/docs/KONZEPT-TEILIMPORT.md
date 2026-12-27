@@ -22,7 +22,9 @@ Oberfläche `web/js/projectmerge.js`, Server `server/ldcapi_merge.cpp` (QLC+-Tei
      nichts von dem mit, was der Eintrag sonst bräuchte.
    - Lampen: neu an der alten Adresse bzw. nächste freie (nie im Vorrat), neu in den Vorrat (`fixture.pool`-Universe ohne Ausgang)
      oder eine vorhandene Lampe gleichen Typs und Modus benutzen (Vorschlag bei gleichem Namen).
-   - Gerätetypen aus der Datei: je Typ „💾 auf dem Gerät speichern“ (Standard an).
+   - Gerätetypen aus der Datei: je Typ „💾 auf dem Gerät speichern“ (Standard an; nur Admins – für Techniker ignoriert der Server
+     `installDefinitions`, die Lampen werden dann „Generic“). Höchstens 50 je Datei, Hersteller/Modell müssen zum Inhalt passen,
+     eine vorhandene Datei gleichen Namens wird nie überschrieben.
    - Zusammenfassung vor dem Übernehmen.
 4. **IDs umschreiben:** Funktionen, Lampen, Gruppen, Kanalgruppen über die Zuordnungen des Imports; Lieder-, Layout-, Plan- und
    Objekt-IDs werden neu vergeben, wenn es sie im Projekt schon gibt. Nicht Übernommenes fällt aus den Verweisen weg.
@@ -36,11 +38,17 @@ Oberfläche `web/js/projectmerge.js`, Server `server/ldcapi_merge.cpp` (QLC+-Tei
   ersetzt) und die LightDeck-Daten (project.extra). Dafür liefert `project.merge` `extraBefore` (alter Stand der geänderten
   Schlüssel) und `extraRevs`; der Knopf „↶ Übernahme zurücknehmen“ im Ergebnis ruft `project.undo` (nur wenn `undoable`) und setzt
   die Schlüssel mit `ifRev` zurück – wurde ein Schlüssel inzwischen anderswo geändert, bleibt er und es kommt ein Hinweis.
+  `project.undo` nimmt den jeweils letzten Schritt zurück; hat inzwischen jemand anderes etwas geändert, träfe es dessen Schritt
+  (die Rückfrage weist darauf hin). `extraBefore` kommt ohne Felder mit Geheimnis-Namen zurück.
 
 ### Feindliche Dateien
 
 - Datei höchstens 64 MB (WebSocket-Nachricht ohnehin höchstens 4 MB), LightDeck-Abschnitt höchstens 8 MB, muss ein JSON-Objekt sein.
-- Höchstens 10 000 Lampen, 20 000 Funktionen, 2 000 Gruppen/Kanalgruppen, 5 000 Paletten in der Datei.
+- Vor dem Laden grob gezählt: höchstens 10 000 Lampen, 20 000 Funktionen, 200 000 Schritte; Lampen nur in Universe 1–64.
+  Nach dem Laden zusätzlich 2 000 Gruppen/Kanalgruppen, 5 000 Paletten.
+- Verschachtelung (Ablauf → Ablauf → …) höchstens 200 tief (Rest mit Hinweis weggelassen), Hüllen der Pläne zusammen höchstens
+  200 000 Funktionen; Skript-Verweise auf nicht Übernommenes werden ungültig (4294967295), nie eine fremde ID.
+- `fixtureMap` nur auf Lampen mit gleicher Kanalzahl.
 - Gelesen werden höchstens 1 000 Lieder, 200 Layouts (100 Seiten, 1 000 Elemente je Seite), 500 Pläne, 2 000 Raum-Objekte,
   200 3D-Modelle, 256 Regeln für Licht nach Musik, 500 IDs je Liste. IDs nur als Zahl oder Ziffern-Text, Einträge-IDs ohne Leerraum
   (≤ 64 Zeichen). Felder mit Geheimnis-Namen werden entfernt (`LdcProjectData::scrubSecrets`). Jeder geänderte Schlüssel ≤ 2 MB.
@@ -56,14 +64,15 @@ Vorerst nur Lampentypen und Lieder (Entscheidung Niklas, 2026-12-27).
   (⋯ › „Gerätetypen aus Projektdatei …“), die hier fehlen → „💾 Auf dem Gerät speichern“ (`library.definition.project`, Techniker;
   `library.definition.install`, Admin). Im Teil-Import je Typ wählbar (`installDefinitions` als Liste).
 - Löschen (Admin, nur wenn keine Lampe des laufenden Projekts den Typ nutzt): vorher `library.definition.usage` – Warnung mit den
-  gespeicherten Projekten, die den Typ benutzen.
+  gespeicherten Projekten, die den Typ benutzen (höchstens 500 Dateien / 256 MB werden durchsucht).
 
 ### Lieder (Einrichten › Lieder)
 
 - Ablage `~/.qlcplus/lightdeck-library/songs/<Name>.ldcsong` im Format des Lied-Exports (`songtransfer.js`), Datum = Dateizeit.
 - `library.songs.list/get/put` ab Techniker, `put` mit `overwrite`, `rename` und `delete` nur Admin.
 - Name → Dateiname: nur Buchstaben, Ziffern und ` ._()',&!+-` (Rest wird „-“), ≤ 80 Zeichen, keine Pfade, keine Verknüpfungen.
-  Je Datei ≤ 3,5 MB, höchstens 50 Lieder je Datei, 200 Dateien, 100 MB gesamt.
+  Unter Windows reservierte Namen (CON, NUL, COM1 …) sind gesperrt. Je Datei ≤ 3,5 MB, höchstens 50 Lieder je Datei, 200 Dateien,
+  20 MB gesamt (die Bibliothek ist Teil jeder Sicherung des Geräts).
 - „⬆ In die Bibliothek“ (⋯ am Lied) und „⬇ Aus der Bibliothek einfügen …“ (Liste mit Suche, Vorschau der Teile, Umbenennen/Löschen
   für Admins); eingefügt wird über den Dialog „Lied importieren“ (Lampen zuordnen oder neu anlegen).
 - Die Bibliothek gehört dem Gerät: nicht in `project.export`/Projektdateien, aber in der Sicherung des Geräts (`system.backup` ›

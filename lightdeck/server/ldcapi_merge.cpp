@@ -154,15 +154,15 @@ Deps dependencies(Doc *src, const Function *f)
         {
             const Scene *s = qobject_cast<const Scene *>(f);
             for (quint32 id : s->fixtures())
-                addOnce(d.fixtures, id);
+                d.fixtures.append(id);
             for (const SceneValue &v : s->values())
-                addOnce(d.fixtures, v.fxi);
+                d.fixtures.append(v.fxi);
             for (quint32 id : s->fixtureGroups())
-                addOnce(d.groups, id);
+                d.groups.append(id);
             for (quint32 id : s->palettes())
-                addOnce(d.palettes, id);
+                d.palettes.append(id);
             for (quint32 id : const_cast<Scene *>(s)->channelGroups())
-                addOnce(d.chgroups, id);
+                d.chgroups.append(id);
         }
         break;
         case Function::ChaserType:
@@ -171,31 +171,31 @@ Deps dependencies(Doc *src, const Function *f)
             const Chaser *c = qobject_cast<const Chaser *>(f);
             for (const ChaserStep &st : c->steps())
             {
-                addOnce(d.functions, st.fid);
+                d.functions.append(st.fid);
                 for (const SceneValue &v : st.values)
-                    addOnce(d.fixtures, v.fxi);
+                    d.fixtures.append(v.fxi);
             }
             if (const Sequence *sq = qobject_cast<const Sequence *>(f))
-                addOnce(d.functions, sq->boundSceneID());
+                d.functions.append(sq->boundSceneID());
         }
         break;
         case Function::CollectionType:
         case Function::EFXType:
         {
             for (quint32 id : f->components())
-                addOnce(f->type() == Function::EFXType ? d.fixtures : d.functions, id);
+                (f->type() == Function::EFXType ? d.fixtures : d.functions).append(id);
         }
         break;
         case Function::RGBMatrixType:
-            addOnce(d.groups, qobject_cast<const RGBMatrix *>(f)->fixtureGroup());
+            d.groups.append(qobject_cast<const RGBMatrix *>(f)->fixtureGroup());
         break;
         case Function::ShowType:
         {
             for (const Track *t : qobject_cast<const Show *>(f)->tracks())
             {
-                addOnce(d.functions, t->getSceneID());
+                d.functions.append(t->getSceneID());
                 for (const ShowFunction *sf : t->showFunctions())
-                    addOnce(d.functions, sf->functionID());
+                    d.functions.append(sf->functionID());
             }
         }
         break;
@@ -203,17 +203,23 @@ Deps dependencies(Doc *src, const Function *f)
         {
             const QString text = qobject_cast<const Script *>(f)->data();
             for (auto it = scriptFunctionRx().globalMatch(text); it.hasNext();)
-                addOnce(d.functions, it.next().captured(3).toUInt());
+                d.functions.append(it.next().captured(3).toUInt());
             for (auto it = scriptFixtureRx().globalMatch(text); it.hasNext();)
-                addOnce(d.fixtures, it.next().captured(3).toUInt());
+                d.fixtures.append(it.next().captured(3).toUInt());
         }
         break;
         default:   // Audio, Video: keine Verweise
         break;
     }
-    // nur Verweise, die es in der Datei wirklich gibt (kaputte Verweise fallen weg)
+    // nur Verweise, die es in der Datei wirklich gibt (kaputte Verweise fallen weg), jede ID einmal
     auto keep = [](QList<quint32> &list, const std::function<bool(quint32)> &ok) {
-        list.erase(std::remove_if(list.begin(), list.end(), [&](quint32 id) { return !ok(id); }), list.end());
+        QSet<quint32> seen;
+        list.erase(std::remove_if(list.begin(), list.end(), [&](quint32 id) {
+            if (seen.contains(id) || !ok(id))
+                return true;
+            seen.insert(id);
+            return false;
+        }), list.end());
     };
     keep(d.functions, [&](quint32 id) { return id != f->id() && src->function(id) != nullptr; });
     keep(d.fixtures, [&](quint32 id) { return src->fixture(id) != nullptr; });
@@ -223,13 +229,25 @@ Deps dependencies(Doc *src, const Function *f)
     return d;
 }
 
-/** alle Funktionen, die die angegebenen (mittelbar) brauchen, samt der angegebenen */
-QList<quint32> functionClosure(Doc *src, QList<quint32> ids)
+/** alle Funktionen, die die angegebenen (mittelbar) brauchen, samt der angegebenen (höchstens limit) */
+QList<quint32> functionClosure(Doc *src, const QList<quint32> &start, int limit = 25000)
 {
-    for (int i = 0; i < ids.size(); i++)   // wächst beim Durchlaufen
+    QList<quint32> ids;
+    QSet<quint32> seen;
+    for (quint32 id : start)
+        if (!seen.contains(id))
+        {
+            seen.insert(id);
+            ids.append(id);
+        }
+    for (int i = 0; i < ids.size() && ids.size() < limit; i++)   // wächst beim Durchlaufen
         if (const Function *f = src->function(ids.at(i)))
             for (quint32 id : dependencies(src, f).functions)
-                addOnce(ids, id);
+                if (!seen.contains(id))
+                {
+                    seen.insert(id);
+                    ids.append(id);
+                }
     return ids;
 }
 
@@ -288,6 +306,8 @@ QHash<quint32, QJsonObject> rawFixtures(const QByteArray &xml)
                     o.insert("model", text);
                 else if (tag == KXMLQLCFixtureMode)
                     o.insert("mode", text);
+                else if (tag == KXMLFixtureUniverse)
+                    o.insert("fileUniverse", text.toLongLong());
             }
             if (id != Fixture::invalidId())
                 out.insert(id, o);
@@ -296,13 +316,41 @@ QHash<quint32, QJsonObject> rawFixtures(const QByteArray &xml)
     return out;
 }
 
+/** IDs in fester Reihenfolge mit schnellem „enthalten?“ (Auswahl aus feindlichen Dateien kann groß sein) */
+struct IdSet
+{
+    QList<quint32> list;
+    QSet<quint32> set;
+    void add(quint32 id)
+    {
+        if (!set.contains(id))
+        {
+            set.insert(id);
+            list.append(id);
+        }
+    }
+    bool contains(quint32 id) const { return set.contains(id); }
+    bool isEmpty() const { return list.isEmpty(); }
+    int size() const { return list.size(); }
+    quint32 at(int i) const { return list.at(i); }
+    QList<quint32>::iterator begin() { return list.begin(); }
+    QList<quint32>::iterator end() { return list.end(); }
+    QList<quint32>::const_iterator begin() const { return list.begin(); }
+    QList<quint32>::const_iterator end() const { return list.end(); }
+};
+
+void addOnce(IdSet &ids, quint32 id)
+{
+    ids.add(id);
+}
+
 QList<quint32> idList(const QJsonValue &v)
 {
-    QList<quint32> out;
+    IdSet out;
     for (const QJsonValue &x : v.toArray())
-        if (x.isDouble() && x.toInteger(-1) >= 0)
-            addOnce(out, quint32(x.toInteger()));
-    return out;
+        if (x.isDouble() && x.toInteger(-1) >= 0 && x.toInteger() < 0xFFFFFFFFll)
+            out.add(quint32(x.toInteger()));
+    return out.list;
 }
 
 QJsonArray toJson(const QList<quint32> &ids)
@@ -471,7 +519,8 @@ Function *buildMergeCopy(Doc *doc, Function *from, const MergeMaps &maps, int &d
                     const QRegularExpressionMatch m = it.next();
                     const quint32 id = m.captured(3).toUInt();
                     out += text.mid(last, m.capturedStart(3) - last);
-                    out += map.contains(id) ? QString::number(map.value(id)) : m.captured(3);
+                    // nicht übernommen: ungültige ID statt einer fremden Funktion/Lampe im Projekt
+                    out += QString::number(map.value(id, 4294967295u));
                     last = m.capturedEnd(3);
                 }
                 out += text.mid(last);
@@ -563,8 +612,23 @@ QHash<QString, QString> LdcApi::embeddedFixtureDefs(QByteArray &xml, QJsonArray 
         const QString data = QString::fromUtf8(QByteArray::fromBase64(r.readElementText().toLatin1()));
         if (!nameRx.match(file).hasMatch() || file.contains("..") || !data.contains("<FixtureDefinition") || data.size() > 1024 * 1024)
             continue;
+        if (embedded.size() >= 200)   // feindliche Datei: nicht beliebig viele
+            break;
+        // Hersteller/Modell der Attribute müssen zum Inhalt passen
+        auto tagText = [&data](const QString &tag) {
+            QXmlStreamReader x(data);
+            while (!x.atEnd())
+                if (x.readNext() == QXmlStreamReader::StartElement && x.name() == tag)
+                    return x.readElementText();
+            return QString();
+        };
+        if (tagText(KXMLQLCFixtureDefManufacturer) != manu || tagText(KXMLQLCFixtureDefModel) != model)
+            continue;
         embedded.insert(manu + "\n" + model, data);
         if (installed == nullptr || cache->fixtureDef(manu, model) != nullptr || (only && !only->contains(manu + "\n" + model)))
+            continue;
+        // höchstens 50 je Datei; eine vorhandene Datei gleichen Namens nie überschreiben
+        if (installed->size() >= 50 || QLCFixtureDefCache::userDefinitionDirectory().exists(file))
             continue;
         if (cache->storeFixtureDef(file, data))
             installed->append(manu + " " + model);
@@ -709,7 +773,7 @@ QJsonValue LdcApi::exportSubset(const QJsonObject &params, QString &errCode, QSt
  *********************************************************************/
 
 
-QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg)
+QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &params, bool mayInstall, QString &errCode, QString &errMsg)
 {
     auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
     QByteArray xml = params.value("xml").toString().toUtf8();
@@ -720,10 +784,19 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
 
     const bool preview = method == "project.merge.preview";
     QJsonArray installed, modeNotes, notes;
+    // feindliche Datei: grob zählen, bevor etwas geladen oder installiert wird
+    if (xml.count("<Fixture>") > 10000 || xml.count("<Function ") > 20000 || xml.count("<Step ") > 200000)
+        return fail("invalid", "Die Projektdatei enthält zu viele Einträge");
+    for (const QJsonObject &o : rawFixtures(xml))
+        if (o.value("fileUniverse").toDouble() < 0 || o.value("fileUniverse").toDouble() >= 64)
+            return fail("invalid", "Die Projektdatei enthält Lampen in ungültigen Universen");
     // "installDefinitions": true (Standard) – fehlende Gerätetypen aus der Datei in die Bibliothek („auf dem Gerät speichern“),
     // false – keine (Lampen werden dann „Generic“), Liste „Hersteller\nModell“ – nur diese
     const QJsonValue instParam = params.value("installDefinitions");
-    const bool installDefs = instParam.isArray() || instParam.toBool(true);
+    // Gerätetypen auf dem Gerät speichern dürfen nur Admins (wie library.definition.install); sonst nur lesen
+    const bool installDefs = (instParam.isArray() || instParam.toBool(true)) && mayInstall;
+    if (!preview && !mayInstall && (instParam.isArray() ? !instParam.toArray().isEmpty() : instParam.toBool(true)) && xml.contains("<LightDeckFixtureDefs"))
+        notes.append(QStringLiteral("Gerätetypen aus der Datei auf dem Gerät speichern dürfen nur Admins"));
     QSet<QString> instOnly;
     for (const QJsonValue &v : instParam.toArray())
         if (instOnly.size() < 1000)
@@ -749,7 +822,13 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         return fail("invalid", "Die Projektdatei enthält zu viele Einträge");
     QLCFixtureDefCache *cache = m_doc->fixtureDefCache();
     LdcProjectData *pd = LdcProjectData::forDoc(m_doc);
-    const LdcMergeExtra::Closure closure = [src](const QList<quint32> &ids) { return functionClosure(src, ids); };
+    // Hülle für Pläne: zusammen höchstens 200 000 Funktionen je Aufruf (viele Pläne × große Abläufe)
+    int closureBudget = 200000;
+    const LdcMergeExtra::Closure closure = [src, &closureBudget](const QList<quint32> &ids) {
+        const QList<quint32> out = functionClosure(src, ids, qMax(1, qMin(25000, closureBudget)));
+        closureBudget -= out.size();
+        return out;
+    };
     const bool matchExisting = params.value("matchExisting").toBool(false);
     // "reuseGroups": gleiche Gruppe (gleicher Name, gleiche Köpfe nach der Zuordnung) weiterbenutzen statt „ (2)“ anzulegen
     const bool reuseGroups = params.value("reuseGroups").toBool(false);
@@ -771,7 +850,12 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         bool ok = false;
         const quint32 from = it.key().toUInt(&ok);
         if (ok && it.value().isDouble() && it.value().toInteger(-1) >= 0)
-            fixtureMap.insert(from, quint32(it.value().toInteger()));
+        {
+            // nur auf eine Lampe mit gleich vielen Kanälen (sonst träfen Szenenwerte die Nachbarlampen)
+            const Fixture *a = src->fixture(from), *b = m_doc->fixture(quint32(it.value().toInteger()));
+            if (a && b && a->channels() == b->channels())
+                fixtureMap.insert(from, b->id());
+        }
     }
 
     // "names": je Art und ID der Datei bei gleichem Namen "rename" (Standard, „ (2)“), "existing" (vorhandenes benutzen) oder
@@ -932,10 +1016,13 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
                 sim.chg.insert(g->id(), placeholder++);
             int dropped = 0;
             QSet<quint32> visiting;
+            int depth = 0;
             std::function<void(Function *)> simulate = [&](Function *f) {
-                if (sim.fn.contains(f->id()) || visiting.contains(f->id()))
+                if (sim.fn.contains(f->id()) || visiting.contains(f->id()) || depth >= 200)
                     return;
                 visiting.insert(f->id());
+                depth++;
+                struct Leave { int &d; ~Leave() { d--; } } leave{ depth };
                 for (quint32 dep : dependencies(src, f).functions)
                     if (Function *d = src->function(dep))
                         simulate(d);
@@ -978,7 +1065,7 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     }
 
     // --- Auswahl vervollständigen: alles, was gewählte Funktionen, Gruppen und LightDeck-Einträge brauchen
-    QList<quint32> wantFx, wantGroups, wantPal, wantFn, wantChg;
+    IdSet wantFx, wantGroups, wantPal, wantFn, wantChg;
     const QList<quint32> reqFx = idList(params.value("fixtures")), reqGroups = idList(params.value("groups")),
                          reqPal = idList(params.value("palettes")), reqFn = idList(params.value("functions")),
                          reqChg = idList(params.value("channelGroups"));
@@ -1038,10 +1125,11 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     if (wantFx.isEmpty() && wantGroups.isEmpty() && wantPal.isEmpty() && wantFn.isEmpty() && wantChg.isEmpty() && xsel.isEmpty())
         return fail("invalid", "Nichts zum Übernehmen ausgewählt");
 
-    auto extra = [](const QList<quint32> &all, const QList<quint32> &req) {
+    auto extra = [](const IdSet &all, const QList<quint32> &req) {
+        const QSet<quint32> r(req.begin(), req.end());
         QList<quint32> out;
         for (quint32 id : all)
-            if (!req.contains(id))
+            if (!r.contains(id))
                 out.append(id);
         return out;
     };
@@ -1316,10 +1404,19 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         fnNames.insert(f->name());
     QSet<quint32> visiting;
     int droppedChGroups = 0, replaced = 0;
+    int depth = 0;
+    QSet<quint32> deepSkipped;
     std::function<void(quint32)> importFunction = [&](quint32 fid) {
         if (fnMap.contains(fid) || visiting.contains(fid) || !wantFn.contains(fid))
             return;
+        if (depth >= 200)   // feindliche Datei: Kette Ablauf → Ablauf → … nicht beliebig tief (Stapel)
+        {
+            deepSkipped.insert(fid);
+            return;
+        }
         visiting.insert(fid);
+        depth++;
+        struct Leave { int &d; ~Leave() { d--; } } leave{ depth };
         Function *from = src->function(fid);
         // "names" → "existing": die gleichnamige Funktion gleicher Art im Projekt benutzen
         if (Function *same = useExistingFn(from))
@@ -1359,7 +1456,7 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             else
             {
                 if (target->isRunning())
-                    target->stop(FunctionParent::master());
+                    target->stopAndWait();   // nicht während der MasterTimer-Thread sie abspielt
                 const QString keepName = target->name(), keepPath = target->path(true);
                 const bool ok = target->copyFrom(copy);
                 target->setName(keepName);
@@ -1398,6 +1495,11 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         importFunction(fid);
     if (droppedChGroups)
         notes.append(QString("%1 Kanalgruppen in Szenen wurden nicht übernommen").arg(droppedChGroups));
+    int tooDeep = 0;
+    for (quint32 fid : deepSkipped)
+        tooDeep += fnMap.contains(fid) ? 0 : 1;
+    if (tooDeep)
+        notes.append(QString("%1 Funktionen sind zu tief verschachtelt und wurden nicht übernommen").arg(tooDeep));
     if (replaced)
         notes.append(QString("%1 Funktionen ersetzt (nicht Teil von Rückgängig)").arg(replaced));
     undoStep.reset();

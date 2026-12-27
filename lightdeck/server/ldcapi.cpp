@@ -700,7 +700,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     if (method == "library.definition.merge")
         return mergeUploadedDef(params, errCode, errMsg);
     if (method == "project.merge.preview" || method == "project.merge")
-        return dispatchMerge(method, params, errCode, errMsg);   // LightDeck Console: ldcapi_merge.cpp
+        return dispatchMerge(method, params, client.role >= Admin, errCode, errMsg);   // LightDeck Console: ldcapi_merge.cpp
     if (method == "project.export.subset")
         return exportSubset(params, errCode, errMsg);   // LightDeck Console: ldcapi_merge.cpp
     if (method == "system.log")

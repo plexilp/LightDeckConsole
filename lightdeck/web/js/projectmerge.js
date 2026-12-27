@@ -80,7 +80,8 @@ export function mountProjectMerge(ctx) {
   let names = {}, fxChoice = new Map(), defs = new Set();
 
   const list = (kind) => (EXTRA.includes(kind) ? pv.extra?.[kind] : pv[kind]) || [];
-  const byId = (kind, id) => list(kind).find((x) => x.id === id);
+  let index = {};   // Art → Map(ID → Eintrag), beim Laden gebaut
+  const byId = (kind, id) => index[kind]?.get(id);
   const nameOf = (kind, id) => byId(kind, id)?.name ?? String(id);
   const modeOf = (kind, id) => names[kind]?.[id] || 'rename';
   const setMode = (kind, id, m) => { (names[kind] ||= {})[id] = m; };
@@ -96,16 +97,21 @@ export function mountProjectMerge(ctx) {
     const seen = new Set();
     const group = (gid, by) => { need('groups', gid, by); const g = byId('groups', gid); if (g && !usesExisting('groups', g)) for (const x of g.fixtures) need('fixtures', x, g.name); };
     const chgroup = (cid, by) => { need('channelGroups', cid, by); const g = byId('channelGroups', cid); if (g && !usesExisting('channelGroups', g)) for (const x of g.fixtures) need('fixtures', x, g.name); };
-    const fn = (id, by) => {
-      const f = byId('functions', id); if (!f) return;
-      if (by !== null) need('functions', id, by);
-      if (seen.has(id)) return; seen.add(id);
-      if (usesExisting('functions', f)) return;
-      for (const x of f.uses) fn(x, f.name);
-      for (const x of f.fixtures) need('fixtures', x, f.name);
-      for (const x of f.groups) group(x, f.name);
-      for (const x of f.palettes) need('palettes', x, f.name);
-      for (const x of f.chgroups || []) chgroup(x, f.name);
+    // mit eigenem Stapel statt Rekursion: tiefe Ketten (Ablauf → Ablauf → …) aus einer fremden Datei
+    const fn = (id0, by0) => {
+      const stack = [[id0, by0]];
+      while (stack.length) {
+        const [id, by] = stack.pop();
+        const f = byId('functions', id); if (!f) continue;
+        if (by !== null) need('functions', id, by);
+        if (seen.has(id)) continue; seen.add(id);
+        if (usesExisting('functions', f)) continue;
+        for (const x of f.uses) stack.push([x, f.name]);
+        for (const x of f.fixtures) need('fixtures', x, f.name);
+        for (const x of f.groups) group(x, f.name);
+        for (const x of f.palettes) need('palettes', x, f.name);
+        for (const x of f.chgroups || []) chgroup(x, f.name);
+      }
     };
     const refs = (x, kind) => {
       if (usesExisting(kind, x)) return;
@@ -204,8 +210,10 @@ export function mountProjectMerge(ctx) {
     const missing = (pv.definitions || []).filter((d) => !d.inLibrary);
     const usedTypes = new Set(fxs.map((f) => `${f.manufacturer}\n${f.model}`));
     const unknown = [...new Set(fxs.filter((f) => !f.known).map((f) => `${f.manufacturer || ''} ${f.model || ''}`.trim()))];
-    const defRows = missing.map((d) => { const k = `${d.manufacturer}\n${d.model}`; return `<li><label class="chk"><input type="checkbox" data-def="${esc(k)}"${defs.has(k) ? ' checked' : ''}>
-      <span>💾 <span translate="no">${esc(d.manufacturer)} ${esc(d.model)}</span></span>${usedTypes.has(k) && !defs.has(k) ? ` <small class="bad">${t('→ wird „Generic“')}</small>` : ''}</label></li>`; }).join('')
+    const admin = api.can?.('admin') ?? true;   /* Gerätetypen auf dem Gerät speichern: nur Admins (Server prüft) */
+    const defRows = (!admin && missing.length ? `<li class="muted small">${t('Gerätetypen aus der Datei auf dem Gerät speichern dürfen nur Admins')}</li>`
+      + missing.map((d) => `<li><span translate="no">${esc(d.manufacturer)} ${esc(d.model)}</span> <small class="bad">${t('→ wird „Generic“')}</small></li>`).join('') : missing.map((d) => { const k = `${d.manufacturer}\n${d.model}`; return `<li><label class="chk"><input type="checkbox" data-def="${esc(k)}"${defs.has(k) ? ' checked' : ''}>
+      <span>💾 <span translate="no">${esc(d.manufacturer)} ${esc(d.model)}</span></span>${usedTypes.has(k) && !defs.has(k) ? ` <small class="bad">${t('→ wird „Generic“')}</small>` : ''}</label></li>`; }).join(''))
       + unknown.map((n) => `<li><span translate="no">${esc(n)}</span> <small class="bad">${t('Gerätetyp fehlt → „Generic“')}</small></li>`).join('');
 
     // Zusammenfassung
@@ -253,6 +261,7 @@ export function mountProjectMerge(ctx) {
       xml = await file.text(); fileName = file.name;
       pv = await api.call('project.merge.preview', { xml });
       picked = Object.fromEntries(DATA.map((k) => [k, new Set()]));
+      index = Object.fromEntries(DATA.map((k) => [k, new Map(list(k).map((x) => [x.id, x]))]));
       names = {}; query = ''; $('[data-q]').value = ''; last = null;
       // Vorschlag: gleiche Lampe (Name, Typ, Modus) weiterbenutzen; fehlende Gerätetypen aus der Datei speichern
       fxChoice = new Map(pv.fixtures.filter((f) => f.match !== null && f.match !== undefined && f.candidates.some((c) => c.id === f.match)).map((f) => [f.id, f.match]));
@@ -267,7 +276,7 @@ export function mountProjectMerge(ctx) {
   async function merge() {
     computeNeeded();
     const ids = (k) => [...new Set([...picked[k], ...needed[k].keys()])];
-    const params = { xml, extra: {}, names, fixtureMap: {}, addressing: {}, installDefinitions: [...defs] };
+    const params = { xml, extra: {}, names, fixtureMap: {}, addressing: {}, installDefinitions: (api.can?.('admin') ?? true) ? [...defs] : false };
     for (const k of ['fixtures', 'groups', 'channelGroups', 'palettes', 'functions']) params[k] = ids(k);
     for (const k of EXTRA) params.extra[k] = ids(k);
     for (const [id, c] of fxChoice) { if (c === 'pool') params.addressing[id] = 'pool'; else if (typeof c === 'number') params.fixtureMap[id] = c; }

@@ -236,7 +236,7 @@ private:
     bool addModeFromImport(QLCFixtureDef *def, const QString &importXml, const QString &modeName, const QString &newName = QString());
     QString installImportCopy(const QString &importXml, const QString &manufacturer, const QString &model, const QString &suffix = QStringLiteral("aus Projekt"));
     /** Projekt zusammenführen: Teile einer anderen .qxw übernehmen – ldcapi_merge.cpp */
-    QJsonValue dispatchMerge(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    QJsonValue dispatchMerge(const QString &method, const QJsonObject &params, bool mayInstall, QString &errCode, QString &errMsg);
     QHash<QString, QString> embeddedFixtureDefs(QByteArray &xml, QJsonArray *installed, const QSet<QString> *only = nullptr);   ///< <LightDeckFixtureDefs> lesen/installieren
     void insertFixtureDefs(QByteArray &xml, const QList<Fixture *> &fixtures, int &count) const;   ///< eigene Gerätetypen als <LightDeckFixtureDefs> anhängen
     QJsonValue exportSubset(const QJsonObject &params, QString &errCode, QString &errMsg);   ///< project.export.subset (Lied-Export)

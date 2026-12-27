@@ -44,7 +44,7 @@ namespace
 {
 const qint64 kMaxSongFile = 3 * 1024 * 1024 + 512 * 1024;   ///< wie die Grenze je WebSocket-Nachricht der Oberfläche
 const int kMaxSongFiles = 200;
-const qint64 kMaxSongTotal = 100 * 1024 * 1024;
+const qint64 kMaxSongTotal = 20 * 1024 * 1024;   ///< auch Teil jeder Sicherung des Geräts
 const int kMaxSongsPerFile = 50;
 
 const QRegularExpression &songFileRx()
@@ -55,7 +55,9 @@ const QRegularExpression &songFileRx()
 
 bool validSongFile(const QString &file)
 {
-    return songFileRx().match(file).hasMatch() && !file.contains(QLatin1String(".."));
+    // unter Windows reservierte Namen (CON, NUL, COM1 …) nicht zulassen
+    static const QRegularExpression reserved(QStringLiteral("^(con|prn|aux|nul|com[0-9]|lpt[0-9])(\\..*)?$"), QRegularExpression::CaseInsensitiveOption);
+    return songFileRx().match(file).hasMatch() && !file.contains(QLatin1String("..")) && !reserved.match(file).hasMatch();
 }
 
 /** Dateiname aus einem frei gewählten Namen (nicht erlaubte Zeichen → „-“) */
@@ -149,8 +151,12 @@ QJsonObject LdcApi::librarySongsRestore(const QJsonArray &list, bool overwrite)
         QJsonObject clean;
         QString why;
         const bool exists = QFileInfo::exists(dir.absoluteFilePath(file));
+        qint64 total = 0;
+        for (const QFileInfo &fi : dir.entryInfoList(QStringList{ "*.ldcsong" }, QDir::Files))
+            total += fi.fileName() == file ? 0 : fi.size();
         if (!validSongFile(file) || !checkSongData(v.toObject().value("data").toObject(), clean, why) || (exists && !overwrite)
             || (!exists && dir.entryList(QStringList{ "*.ldcsong" }, QDir::Files).size() >= kMaxSongFiles)
+            || total + QJsonDocument(clean).toJson(QJsonDocument::Compact).size() > kMaxSongTotal
             || QFileInfo(dir.absoluteFilePath(file)).isSymLink())
         {
             skipped.append(file.left(100));
@@ -239,7 +245,7 @@ QJsonValue LdcApi::dispatchDevLibrary(Client &client, const QString &method, con
                 return fail("exists", "Ein Lied mit diesem Namen liegt schon in der Bibliothek");
             if (exists && client.role < Admin)
                 return fail("forbidden", "Überschreiben dürfen nur Admins");
-            if (exists && QFileInfo(path).isSymLink())
+            if (QFileInfo(path).isSymLink())   // auch eine ins Leere zeigende Verknüpfung
                 return fail("forbidden", "Datei ist eine Verknüpfung");
             const QByteArray bytes = QJsonDocument(clean).toJson(QJsonDocument::Compact);
             qint64 total = bytes.size();
@@ -335,24 +341,22 @@ QJsonValue LdcApi::dispatchDevLibrary(Client &client, const QString &method, con
         const QByteArray m1 = ("<Manufacturer>" + xmlText(manu) + "</Manufacturer>").toUtf8(), m2 = ("<Model>" + xmlText(model) + "</Model>").toUtf8();
         QJsonArray projects;
         int scanned = 0;
+        qint64 bytes = 0;
         for (const QFileInfo &fi : QDir(projectsDir()).entryInfoList(QStringList{ "*.qxw" }, QDir::Files, QDir::Name))
         {
-            if (++scanned > 500 || fi.size() > 64 * 1024 * 1024)
+            if (++scanned > 500 || fi.size() > 64 * 1024 * 1024 || (bytes += fi.size()) > 256 * 1024 * 1024)
                 continue;
             QFile f(fi.absoluteFilePath());
             if (!f.open(QIODevice::ReadOnly))
                 continue;
             const QByteArray data = f.readAll();
-            for (int i = data.indexOf(m1); i >= 0; i = data.indexOf(m1, i + 1))
-            {
-                const int end = data.indexOf("</Fixture>", i);
-                const int fxStart = data.lastIndexOf("<Fixture>", i);
-                if (fxStart >= 0 && end > i && data.mid(i, end - i).contains(m2))
+            // <Model> folgt in einer Lampe direkt auf <Manufacturer> (so schreibt es QLC+) – nur das kurze Stück danach ansehen
+            for (int i = data.indexOf(m1); i >= 0; i = data.indexOf(m1, i + m1.size()))
+                if (data.mid(i + m1.size(), m2.size() + 64).contains(m2))
                 {
                     projects.append(fi.completeBaseName());
                     break;
                 }
-            }
         }
         int current = 0;
         for (const Fixture *fx : m_doc->fixtures())

@@ -202,8 +202,9 @@ QList<quint32> planFunctions(const QJsonObject &p)
 }
 
 /** Lieder, deren Lied-Ablauf in den Funktionen eines Plans vorkommt */
-QStringList planSongs(const QJsonObject &src, const QList<quint32> &fnClosure)
+QStringList planSongs(const QJsonObject &src, const QList<quint32> &fnList)
 {
+    const QSet<quint32> fnClosure(fnList.begin(), fnList.end());
     QStringList out;
     for (const QJsonValue &sv : capped(src.value(kSongs), kMaxSongs))
     {
@@ -549,8 +550,9 @@ QJsonObject apply(LdcProjectData *pd, const QJsonObject &src, const Selection &s
         }
         if (!before.contains(key))
         {
+            // geht an den Aufrufer zurück: ohne Felder mit Geheimnis-Namen (wie project.extra.get)
             const QJsonValue old = pd->value(key);
-            before.insert(key, old.isUndefined() ? QJsonValue() : old);
+            before.insert(key, old.isUndefined() ? QJsonValue() : LdcProjectData::scrubSecrets(old));
         }
         pd->setValue(key, v);
         return true;
