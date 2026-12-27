@@ -94,8 +94,9 @@ export async function startHueMock(o) {
   const dtls = recv ? spawn(recv, [String(o.dtlsPort), st.username, st.clientkey.toLowerCase()], { stdio: ['pipe', 'pipe', 'pipe'] })
     : spawn('openssl', ['s_server', '-dtls1_2', '-4', '-accept', String(o.dtlsPort), /* -4: nur IPv4 (Windows: IPv6-Sockets nehmen kein IPv4 an) */ '-nocert', '-psk', st.clientkey.toLowerCase(),
       '-psk_identity', st.username, '-cipher', 'PSK-AES128-GCM-SHA256', '-quiet'], { stdio: ['pipe', 'pipe', 'pipe'] });
-  let dtlsErr = '';
+  let dtlsErr = '', dtlsExit = null;
   dtls.stderr.on('data', (d) => { dtlsErr = (dtlsErr + d).slice(-2000); });
+  dtls.on('exit', (code, sig) => { dtlsExit = sig || code; });
   const MAGIC = Buffer.from('HueStream');
   let lines = '';
   dtls.stdout.on('data', (d) => {
@@ -134,6 +135,18 @@ export async function startHueMock(o) {
     mdns.send(pkt, rinfo.port, rinfo.address);
   });
   await new Promise((r) => mdns.bind(o.mdnsPort, '127.0.0.1', r));
+
+  // DTLS-Empfänger wirklich bereit? Erst zurückkehren, wenn er seinen UDP-Port hält – sonst gehen die ersten Nachrichten
+  // (und der Handshake) eines frühen Streams ins Leere. Eigener Empfänger meldet „bereit“, bei openssl (-quiet: keine Ausgabe)
+  // unter Linux in /proc/net/udp nachsehen; beendet er sich (Port belegt …), sofort mit seiner Meldung abbrechen.
+  const portHex = ':' + o.dtlsPort.toString(16).toUpperCase().padStart(4, '0');
+  const udpBound = () => { try { return readFileSync('/proc/net/udp', 'utf8').split('\n').some((l) => l.trim().split(/\s+/)[1]?.endsWith(portHex)); } catch { return null; } };
+  for (let t0 = Date.now(); ; await new Promise((r) => setTimeout(r, 50))) {
+    if (dtlsExit !== null) throw new Error(`DTLS-Empfänger beendet (${dtlsExit}): ${dtlsErr.slice(-300)}`);
+    const bound = recv ? /bereit auf/.test(dtlsErr) : udpBound();
+    if (bound === true || (bound === null && Date.now() - t0 > 500)) break;   /* ohne /proc (macOS): kurze feste Wartezeit */
+    if (Date.now() - t0 > 10000) throw new Error('DTLS-Empfänger nach 10 s nicht bereit: ' + dtlsErr.slice(-300));
+  }
 
   return {
     st,
