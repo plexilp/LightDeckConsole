@@ -8,14 +8,43 @@ on:
     # feature/redesign: nur bauen und testen (veröffentlicht wird nur aus develop/master, siehe Job „release“)
     branches: [develop, master, feature/redesign]
   workflow_dispatch:
+    inputs:
+      modus:
+        description: Ablauf (standard = Repository-Variable LDC_CI, ohne Variable neu)
+        type: choice
+        default: standard
+        options: [standard, neu, alt]
 
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: false
 
 jobs:
+  # Ablauf festlegen: neu/alt (Repository-Variable LDC_CI) und ob derselbe Stand schon getestet ist – siehe lightdeck/docs/CI.md
+  plan:
+    name: Ablauf festlegen
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      actions: read
+    outputs:
+      modus: ${{ steps.plan.outputs.modus }}
+      tests: ${{ steps.plan.outputs.tests }}
+      matrix: ${{ steps.plan.outputs.matrix }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          sparse-checkout: lightdeck/packaging
+      - id: plan
+        env:
+          GH_TOKEN: ${{ github.token }}
+          MODUS: ${{ inputs.modus != 'standard' && inputs.modus || vars.LDC_CI }}
+        run: sh lightdeck/packaging/ci-plan.sh lightdeck-windows.yml
+
   windows:
     name: Windows-Installer (x64)
+    needs: plan
     runs-on: windows-latest
     timeout-minutes: 120
     # Bau und Test nur mit Leserecht; veröffentlicht wird im eigenen Job „release“ (Fremdwerkzeuge sehen nie ein Schreib-Token)
@@ -141,6 +170,7 @@ jobs:
           reg delete 'HKCU\Software\qlcplus' //f || true
 
       - name: Ohne Fenster starten und testen
+        if: needs.plan.outputs.tests == 'ja'   # Stand schon getestet: Installieren und Start (oben) genügen
         shell: bash
         timeout-minutes: 30
         run: |
@@ -179,6 +209,7 @@ jobs:
       # Update direkt aus der App: Installer aus einem Test-Release (127.0.0.1) laden, Prüfsumme prüfen, still installieren,
       # LightDeck startet neu. Vorher die installierte Fassung auf „alt“ stellen (build.json), damit das Update angeboten wird.
       - name: Update aus der App (Test-Release, falsche und richtige Prüfsumme)
+        if: needs.plan.outputs.tests == 'ja'   # Stand schon getestet: Installieren und Start (oben) genügen
         shell: bash
         timeout-minutes: 20
         run: |
@@ -212,6 +243,7 @@ jobs:
 
       # Pfad mit Umlauten und Leerzeichen (Windows-Benutzername): OPENSSL_CONF/OPENSSL_MODULES aus qmlui/main.cpp
       - name: Installieren nach „Prüfung Ä“ (Umlaute, Leerzeichen)
+        if: needs.plan.outputs.tests == 'ja'   # Stand schon getestet: Installieren und Start (oben) genügen
         shell: pwsh
         timeout-minutes: 10
         run: |
@@ -234,6 +266,7 @@ jobs:
           "LDC_UMLAUT_DIR=$dir" | Out-File -FilePath $env:GITHUB_ENV -Append -Encoding utf8
 
       - name: Aus „Prüfung Ä“ starten – HTTPS, Hue-DTLS, Gegenprobe ohne tls
+        if: needs.plan.outputs.tests == 'ja'   # Stand schon getestet: Installieren und Start (oben) genügen
         shell: bash
         timeout-minutes: 15
         run: |
