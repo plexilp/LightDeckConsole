@@ -623,7 +623,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "emergency.list", Guest }, { "emergency.set", Technician }, { "emergency.go", Operator },
         { "smarthome.status", Guest }, { "smarthome.release", Operator }, { "smarthome.resume", Operator }, { "smarthome.blink", Technician },
         { "smarthome.discover", Technician }, { "smarthome.areas", Technician }, { "smarthome.pair", Admin }, { "smarthome.forget", Admin },
-        { "smarthome.area.set", Admin }, { "smarthome.lamps.create", Admin },
+        { "smarthome.area.set", Admin }, { "smarthome.lamps.create", Admin }, { "smarthome.enable", Admin },
         { "input.log.get", Technician }, { "input.log.clear", Technician },
         { "song.state", Guest }, { "song.go", Operator }, { "song.next", Operator }, { "song.prev", Operator }, { "song.nextSong", Operator }, { "song.prevSong", Operator }, { "song.stop", Operator }, { "song.kind", Operator },
     };
@@ -653,7 +653,7 @@ QStringList LdcApi::methodNames() const
                         "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind",
                         "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear",
                         "smarthome.status", "smarthome.release", "smarthome.resume", "smarthome.blink", "smarthome.discover", "smarthome.areas",
-                        "smarthome.pair", "smarthome.forget", "smarthome.area.set", "smarthome.lamps.create" };
+                        "smarthome.pair", "smarthome.forget", "smarthome.area.set", "smarthome.lamps.create", "smarthome.enable" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,

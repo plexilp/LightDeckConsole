@@ -208,7 +208,12 @@ export function mountStatusFrames(ctx) {
     const titles = [c ? t('gesteuert durch: {who}', { who: c.who }) : '', ...(bad || []).map((x) => '⚠ ' + x.text)].filter(Boolean);
     /* auf der Kachel kurz (fehlt der Ausgang, gilt das für alle Lampen des Universe), ausführlich im Titel und im Raumbild */
     const short = bad ? (bad.find((x) => x.kind === 'ch') ? t('⚠ Kanal-Problem') : t('⚠ kein DMX-Ausgang')) : '';
-    const html = (c ? `<small class="sfctl">${esc(t('gesteuert durch: {who}', { who: c.who }))}</small>` : '') + (bad ? `<small class="sfbad">${esc(short)}</small>` : '');
+    // Hue-Lampe: steuert gerade LightDeck (Stream) oder die Hue-App? (Zustand wie der Kopf-Chip, smarthome.js)
+    const sh = f.smartMapped ? ctx.smartChip?.smart?.() : null;
+    const hue = sh && sh.key !== 'none' ? (sh.key === 'on' ? t('Hue: LightDeck steuert') : sh.key === 'off' ? t('Hue: Smart Home aus') : sh.key === 'error' ? t('Hue: Fehler') : t('Hue: Hue-App steuert')) : '';
+    if (hue) titles.push(hue);
+    const html = (c ? `<small class="sfctl">${esc(t('gesteuert durch: {who}', { who: c.who }))}</small>` : '') + (bad ? `<small class="sfbad">${esc(short)}</small>` : '')
+      + (hue ? `<small class="sfhue${sh.key === 'on' ? ' on' : ''}">${esc(hue)}</small>` : '');
     return { cls, style, title: titles.join(' · '), html };
   }
 

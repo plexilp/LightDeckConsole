@@ -501,6 +501,7 @@ private:
     QVariantMap smartHomeCall(const QString &method, const QVariantMap &params);
     QJsonObject smartHomeStatus(const QVariantMap &raw = QVariantMap(), bool full = true);
     QJsonArray smartHomeLamps() const;   ///< project.extra smarthome.lamps geprüft: gültig, je Gerät einmal, höchstens 256
+    int smartHomeLampCount() const;   ///< Zahl der Smart-Home-Geräte im Projekt
     void smartHomeSync(bool force);
     QTimer m_smartHomeTimer;
     QByteArray m_smartHomePatchSent, m_smartHomeStateSent;

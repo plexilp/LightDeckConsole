@@ -85,7 +85,7 @@ try {
     const lamps = (await status()).lamps;
     await call('smarthome.resume');
     await call('engine.override.set', { key: 'shcheck-' + view, values: [{ fixture: lamps[0].fixture, channel: 0, value: 255 }, { fixture: lamps[0].fixture, channel: 2, value: 200 }] });
-    await page.waitForFunction(() => !document.querySelector('#shChip').hidden, { timeout: 10000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelector('#shChip.sh-on'), { timeout: 10000 }).catch(() => {});
     await sleep(800);
     await shot('04-stream');
     const chip = await page.$eval('#shChip', (b) => { const r = b.getBoundingClientRect(); return { hidden: b.hidden, x: Math.round(r.x), right: Math.round(r.right), top: Math.round(r.top), bottom: Math.round(r.bottom), h: Math.round(r.height), w: innerWidth, text: b.textContent.trim() }; });
@@ -107,9 +107,10 @@ try {
     // Seite ist noch offen (abgelehnt) → Knopf antippen gibt frei
     const stopsBefore = mock.st.stops;
     if (process.env.LDC_DEBUG) console.log(view, 'vor dem Antippen', JSON.stringify((({ state, inUse, hold, active }) => ({ state, inUse, hold, active }))(hue(await status()))));
-    await tap('#shChip');
+    await tap('#shChip');   // Kopf-Chip öffnet das Feld mit ⏹ Freigeben
+    await tap('#shPanel [data-shp="release"]');
     if (process.env.LDC_DEBUG) for (let i = 0; i < 6; i++) { console.log(view, 'nach', i, JSON.stringify((({ state, inUse, hold, active }) => ({ state, inUse, hold, active }))(hue(await status()))), mock.st.events.slice(-3)); await sleep(300); }
-    await page.waitForFunction(() => document.querySelector('#shChip').hidden, { timeout: 5000 }).catch(() => {});
+    await page.waitForFunction(() => document.querySelector('#shChip.sh-hold'), { timeout: 5000 }).catch(() => {});
     await sleep(500);
     const s = hue(await status());
     ok(`${view}: Antippen gibt frei (Stream beendet, Sperre bis „alles aus“)`, s.hold && !s.inUse && mock.st.stops > stopsBefore, JSON.stringify({ hold: s.hold, inUse: s.inUse, stops: mock.st.stops }));

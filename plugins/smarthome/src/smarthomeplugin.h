@@ -108,6 +108,7 @@ private:
     QTimer m_tick;
     QElapsedTimer m_clock;
     int m_graceMs = 10000;
+    bool m_enabled = true;   ///< „Smart Home aktiv“ (Gerät, Abschnitt "general" der Einstellungsdatei): aus = nie streamen
 
     QMutex m_dataMutex;                ///< writeUniverse kommt aus dem MasterTimer-Thread
     QHash<quint32, QByteArray> m_data;

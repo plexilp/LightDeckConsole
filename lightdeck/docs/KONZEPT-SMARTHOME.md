@@ -205,3 +205,18 @@ Lichtkegel mit unendlichem Radius). Umgesetzt (Branch `feature/redesign`):
   Je Lampe änderbar (Raum › Lampe): Bauform, Reichweite, Länge, Drehung (Zielpunkt dreht mit; Anfasser ⟳ im Grundriss, Taste R).
   DMX-Scheinwerfer unverändert.
 - **Gerätetypen**: Reiter Alle / DMX / Smart Home (`library.search` `smarthome: true|false`, Feld `smarthome` je Eintrag).
+
+## 11. Zustand auf einen Blick und Hauptschalter (2026-12-27)
+
+- **Kopf-Chip „Smart Home“** (ersetzt den Knopf „⏹ Hue freigeben“, `smarthome.js` `smartState`/`mountSmartHomeChip`): sichtbar ab
+  Bediener, sobald eine Bridge gekoppelt ist (Gäste sehen nichts). Zustände: **Smart Home aus** (grau, Hauptschalter aus), **bereit**
+  (neutral, Hue-App steuert), **aktiv – LightDeck steuert** (grün, mit Countdown „frei in n s“ nach „alles aus“), **freigegeben**
+  (gelb, bis „Wieder übernehmen“), **Fehler** (rot, Stream gescheitert/Bridge nicht erreichbar); nicht eingerichtet = unsichtbar.
+  Antippen öffnet ein Feld: Zustand in Worten, Zahl der Hue-Lampen (`lampCount`), Bridge (ab Techniker), ⏹ Freigeben /
+  ↺ Wieder übernehmen / ⚙ Einstellungen (→ Einrichten › Smart Home). Handy: nur das Symbol. Derselbe Zustand steht auf
+  Einrichten › Smart Home und an den Hue-Lampen in der Lampen-Liste (Live: „Hue: LightDeck steuert“ / „Hue-App steuert“ / „aus“).
+- **Hauptschalter „Smart Home aktiv“** (Einrichten › Smart Home, Admin; API `smarthome.enable { on }`, `smarthome.status.enabled`,
+  auch in der Kurzfassung): aus = das Plugin startet nie einen Stream, ein laufender endet sofort, Blinken geht nicht; Lampen bleiben
+  gepatcht, Szenen behalten ihre Werte, der Ausgang sendet nur nichts. Gespeichert im Gerät (Abschnitt `general` der Datei
+  `lightdeck-smarthome.json`, kein Geheimnis, nicht im Projekt – ein fremdes Projekt kann ihn nicht einschalten), übersteht den
+  Neustart (Unit-Test `enabledPersists`). Solange aus, fragt der Browser beim Schließen nie nach.

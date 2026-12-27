@@ -28,6 +28,7 @@
 #include "smarthomemdns.h"
 #include "smarthomestore.h"
 #include "huebackend.h"
+#include "smarthomeplugin.h"
 
 #define FUZZ(a, b, eps) QVERIFY2(qAbs((a) - (b)) < (eps), qPrintable(QString("%1 != %2").arg(a).arg(b)))
 
@@ -397,6 +398,38 @@ void SmartHome_Test::storePermissions()
 #endif
     SmartHomeStore again;
     QCOMPARE(again.section("hue").value("user").toString(), QString("geheim"));
+    qunsetenv("LDC_SMARTHOME_FILE");
+}
+
+void SmartHome_Test::enabledPersists()
+{
+    // Hauptschalter „Smart Home aktiv“: Einstellung des Geräts (Abschnitt "general"), übersteht den Neustart des Plugins,
+    // berührt die Kopplung (Abschnitt "hue" mit den Schlüsseln) nicht
+    QTemporaryDir dir;
+    QVERIFY(dir.isValid());
+    const QString path = dir.path() + "/lightdeck-smarthome.json";
+    qputenv("LDC_SMARTHOME_FILE", path.toUtf8());
+    {
+        SmartHomeStore s;
+        QVERIFY(s.setSection("hue", QJsonObject{ { "user", "geheim" } }));
+    }
+    {
+        SmartHomePlugin p;
+        p.init();
+        QCOMPARE(p.ldcCommand("status", QVariantMap()).value("status").toMap().value("enabled").toBool(), true);   // Standard: an
+        const QVariantMap r = p.ldcCommand("enable", QVariantMap{ { "on", false } });
+        QCOMPARE(r.value("status").toMap().value("enabled").toBool(), false);
+        QCOMPARE(p.ldcCommand("blink", QVariantMap()).value("result").toMap().value("error").toString(), QString("disabled"));
+    }
+    {
+        SmartHomePlugin again;   // „Neustart“
+        again.init();
+        QCOMPARE(again.ldcCommand("status", QVariantMap()).value("status").toMap().value("enabled").toBool(), false);
+        again.ldcCommand("enable", QVariantMap{ { "on", true } });
+    }
+    SmartHomeStore s;
+    QCOMPARE(s.section("general").value("enabled").toBool(false), true);
+    QCOMPARE(s.section("hue").value("user").toString(), QString("geheim"));
     qunsetenv("LDC_SMARTHOME_FILE");
 }
 

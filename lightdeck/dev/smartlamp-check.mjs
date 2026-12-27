@@ -85,6 +85,16 @@ try {
     await page.waitForFunction(() => window.ldc.st.show?.fixtures?.length >= 5 && !window.ldc.dbg().loading, { timeout: 15000 });
     const shot = async (n) => { await sleep(600); await page.screenshot({ path: `${OUT}/${view}-${n}.png` }); };
     const tapAt = async (x, y) => { if (vp.hasTouch) await page.touchscreen.tap(x, y); else await page.mouse.click(x, y); await sleep(500); };
+    // Kopf-Chip „Smart Home“: Zustand „aktiv“ (Licht an), antippen → Feld mit Lampen, ⏹ Freigeben, ⚙ Einstellungen
+    await page.waitForFunction(() => document.querySelector('#shChip.sh-on'), { timeout: 10000 }).catch(() => {});
+    const chipBox = await page.$eval('#shChip', (b) => { const r = b.getBoundingClientRect(); return { hidden: b.hidden, cls: b.className, x: r.x, right: r.right, h: r.height, w: innerWidth, text: b.textContent.trim() }; });
+    ok(`${view}: Kopf-Chip „aktiv“ sichtbar und im Bild`, !chipBox.hidden && /sh-on/.test(chipBox.cls) && chipBox.x >= 0 && chipBox.right <= chipBox.w, JSON.stringify(chipBox));
+    const cb = await page.$eval('#shChip', (b) => { const r = b.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await tapAt(cb[0], cb[1]);
+    const pan = await page.$eval('#shPanel', (p) => { const r = p.getBoundingClientRect(); return { hidden: p.hidden, x: r.x, right: r.right, bottom: r.bottom, w: innerWidth, h: innerHeight, text: p.textContent.replace(/\s+/g, ' ').trim() }; });
+    ok(`${view}: Feld zum Chip (Zustand, Lampen, Freigeben) ganz im Bild`, !pan.hidden && pan.x >= 0 && pan.right <= pan.w + 1 && pan.bottom <= pan.h && /Freigeben/.test(pan.text) && /3/.test(pan.text), JSON.stringify(pan));
+    await shot('00-chip-feld');
+    await tapAt(5, vp.height - 5);
     await page.evaluate(() => document.querySelector('#areas button[data-area="room"]').click());
     await sleep(800);
     // Blickwinkel: von vorne-oben auf die Lampen
@@ -139,6 +149,18 @@ try {
     await sleep(1200);
     ok(`${view}: Smart Home zeigt erkannte Typen`, await page.$eval('#setupSmart', (e) => /Gradient/.test(e.textContent) && /E27/.test(e.textContent)));
     await shot('07-smarthome-typen');
+    // Hauptschalter „Smart Home aktiv“ aus → Chip „Smart Home aus“ (grau), wieder an
+    if (view === 'pc' || view === 'handy') {
+      await page.evaluate(() => { const c = document.querySelector('#shEnable'); c.scrollIntoView({ block: 'center' }); });
+      const eb = await page.$eval('#shEnable', (c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      await tapAt(eb[0], eb[1]);
+      await page.waitForFunction(() => document.querySelector('#shChip.sh-off'), { timeout: 5000 }).catch(() => {});
+      ok(`${view}: Hauptschalter aus → Chip „Smart Home aus“`, await page.$eval('#shChip', (b) => /sh-off/.test(b.className) && !b.hidden));
+      await shot('08-smarthome-aus');
+      const eb2 = await page.$eval('#shEnable', (c) => { const r = c.getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+      await tapAt(eb2[0], eb2[1]);
+      await page.waitForFunction(() => !document.querySelector('#shChip.sh-off'), { timeout: 5000 }).catch(() => {});
+    }
     await page.close();
   }
 } finally {

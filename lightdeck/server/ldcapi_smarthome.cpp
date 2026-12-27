@@ -131,6 +131,15 @@ namespace
     }
 }
 
+int LdcApi::smartHomeLampCount() const
+{
+    // Geräte (eine Gradient-Leiste mit 7 Abschnitten ist eine Lampe)
+    QSet<qint64> fx;
+    for (const QJsonValue &v : smartHomeLamps())
+        fx.insert(v.toObject().value("fixture").toInteger());
+    return fx.size();
+}
+
 QObject *LdcApi::smartHomePlugin()
 {
     QLCIOPlugin *p = m_doc->ioPluginCache()->plugin(QString::fromLatin1(kPluginName));
@@ -181,7 +190,8 @@ QJsonObject LdcApi::smartHomeStatus(const QVariantMap &raw, bool full)
             bs.append(t);
         }
         return QJsonObject{ { "available", smartHomePlugin() != nullptr }, { "backends", bs }, { "inUse", st.value("inUse") },
-                            { "graceMs", st.value("graceMs") }, { "summary", true } };
+                            { "graceMs", st.value("graceMs") }, { "enabled", st.value("enabled").toBool(true) }, { "lampCount", smartHomeLampCount() },
+                            { "summary", true } };
     }
     st.insert("available", smartHomePlugin() != nullptr);
     // Windows: lässt sich OpenSSL nicht laden (Qt nimmt dann Schannel, kein DTLS), fehlt fast immer die Visual-C++-Laufzeit –
@@ -214,6 +224,7 @@ QJsonObject LdcApi::smartHomeStatus(const QVariantMap &raw, bool full)
         lamps.append(o);
     }
     st.insert("lamps", lamps);
+    st.insert("lampCount", smartHomeLampCount());
     QJsonValue uni;
     InputOutputMap *io = m_doc->inputOutputMap();
     for (quint32 u = 0; u < io->universesCount(); u++)
@@ -383,12 +394,22 @@ QJsonValue LdcApi::dispatchSmartHome(Role role, const QString &method, const QJs
         return backendCmd("areas");
     if (method == "smarthome.area.set")
         return backendCmd("area", QVariantMap{ { "id", params.value("id").toString().left(40) } });
+    if (method == "smarthome.enable")
+    {
+        // Hauptschalter „Smart Home aktiv“: aus = nie streamen, laufender Stream endet sofort (Einstellung des Geräts)
+        if (!params.value("on").isBool())
+            return fail("invalid", "\"on\": true oder false");
+        const QVariantMap r = smartHomeCall("enable", QVariantMap{ { "on", params.value("on").toBool() } });
+        return smartHomeStatus(r.value("status").toMap(), full);
+    }
     if (method == "smarthome.release" || method == "smarthome.resume" || method == "smarthome.blink")
     {
         QVariantMap p;
         if (params.contains("backend"))
             p.insert("backend", params.value("backend").toString());
         const QVariantMap r = smartHomeCall(method.mid(10), p);
+        if (r.value("result").toMap().value("error").toString() == QLatin1String("disabled"))
+            return fail("invalid", "Smart Home ist ausgeschaltet");
         if (r.value("result").toMap().value("error").toString() == QLatin1String("notready"))
             return fail("invalid", "Erst mit der Bridge koppeln und einen Entertainment-Bereich wählen");
         return smartHomeStatus(r.value("status").toMap(), full);

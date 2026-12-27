@@ -336,6 +336,38 @@ try {
     await waitFor(() => mock.st.stops === c0.stops + 1, 1800 + GRACE + 4000, 'danach frei');
   });
 
+  await step('Smart Home: Hauptschalter aus – laufender Stream endet sofort, kein neuer trotz Licht, Einstellung in der Datei (ohne Schlüssel), wieder an', async () => {
+    await off();
+    await idle('vor dem Hauptschalter', true);
+    await streaming(fixtures[0], [[0, 255], [1, 255]], 'Hauptschalter');
+    const c0 = counts();
+    const r = await api('smarthome.enable', { on: false });
+    assert.strictEqual(r.enabled, false);
+    await waitFor(() => mock.st.stops === c0.stops + 1, 3000, 'stop beim Ausschalten');
+    await on(fixtures[0], [[0, 200], [1, 255]]);   // Licht bleibt an und ändert sich
+    await sleep(1500);
+    assert.strictEqual(mock.st.starts, c0.starts, 'ausgeschaltet: kein neuer Stream');
+    const st = await api('smarthome.status');
+    assert.deepStrictEqual([st.enabled, hue(st).inUse, hue(st).state], [false, false, 'idle']);
+    assert.strictEqual((await a.call('smarthome.blink')).error?.code, 'invalid', 'Blinken geht nicht, solange aus');
+    const g = client(); await g.open;
+    const gs = (await g.call('smarthome.status')).result;
+    assert.strictEqual(gs.enabled, false, 'Kurzfassung kennt den Schalter');
+    assert.strictEqual((await g.call('smarthome.enable', { on: true })).error.code, 'forbidden', 'Gast darf nicht schalten');
+    g.ws.close();
+    assert.strictEqual((await a.call('smarthome.enable', {})).error.code, 'invalid');
+    if (process.env.LDC_SMARTHOME_FILE) {
+      const saved = JSON.parse(readFileSync(process.env.LDC_SMARTHOME_FILE, 'utf8'));
+      assert.deepStrictEqual(saved.general, { enabled: false }, 'Gerät-Einstellung „general“ (übersteht den Neustart)');
+      noSecret(JSON.stringify(saved.general), 'Abschnitt general');
+    }
+    // wieder an: Licht ist noch an → LightDeck übernimmt wieder
+    await api('smarthome.enable', { on: true });
+    await waitFor(() => mock.st.starts === c0.starts + 1, 8000, 'Stream nach dem Einschalten');
+    await off();
+    await waitFor(() => mock.st.stops === c0.stops + 2, GRACE + 4000, 'stop nach Nachlaufzeit');
+  });
+
   await step('Smart Home: Schlüssel nicht im Projekt-Export, nicht in der Sicherung, nicht in API-Antworten', async () => {
     const xml = (await api('project.export')).xml;
     assert.match(xml, /Smart-Home-Lampe/);

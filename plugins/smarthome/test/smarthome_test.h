@@ -38,6 +38,7 @@ private slots:
     void mdnsQuery();
     void mdnsParse();
     void storePermissions();
+    void enabledPersists();
 };
 
 #endif

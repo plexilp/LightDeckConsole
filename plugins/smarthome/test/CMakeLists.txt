@@ -4,10 +4,13 @@ add_executable(smarthome_test WIN32 MACOSX_BUNDLE
     ../src/smarthomemdns.cpp ../src/smarthomemdns.h
     ../src/smarthomestore.cpp ../src/smarthomestore.h
     ../src/huebackend.cpp ../src/huebackend.h ../src/smarthomebackend.h
+    ../src/smarthomeplugin.cpp ../src/smarthomeplugin.h
+    ../../interfaces/qlcioplugin.cpp ../../interfaces/qlcioplugin.h
     smarthome_test.cpp smarthome_test.h
 )
 target_include_directories(smarthome_test PRIVATE
     ../src
+    ../../interfaces
 )
 target_link_libraries(smarthome_test PRIVATE
     Qt${QT_MAJOR_VERSION}::Core
