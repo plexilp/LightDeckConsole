@@ -327,6 +327,19 @@ Geräteliste öffnet den Typ einer Lampe.
     und „zu Marker Nr. … springen“ – ohne Show-Wahl wirken sie auf die zuletzt gestartete Show. Abspielen zeigen: Bedienen › Ablauf › Show.
 - **Audio & Video:** Musik oder Videos hochladen (abgespielt auf dem Gerät). **Licht nach Musik:** mit Mikrofon am Gerät starten Bass, Mitten oder
   Lautstärke Szenen oder regeln ihre Helligkeit.
+  - **🎛 Licht nach Musik einrichten …** (Audio & Video, Licht nach Musik, Karte 🔊 Ton): Assistent in vier Schritten – Toneingang wählen und
+    Pegel prüfen, Stimmung (ruhig, mittel, Party), Gruppen oder **einzelne Lampen** und Farbpalette, dann der **Vorschlag**: Bass → Helligkeit
+    („Bass-Puls“), Lautstärke → Farbwechsel, Mitten → Lauflicht, Höhen → Funkeln, dazu eine Bedienen-Seite „Musik“ mit der Kachel „Licht
+    nach Musik“ (an/aus, Pegel). Alles abwählbar, Namen, Ziele und Schwellen änderbar; **＋ Szene …** legt eine eigene Szene an und öffnet sie im
+    Szenen-Editor. **Übernehmen** legt alles auf einmal an, **↶ Rückgängig** nimmt es wieder zurück.
+  - **🎬 Show aus Musik erzeugen …** (Audio & Video, 🎬 je Datei, Show-Editor „🎬 Aus Musik …“): die Datei wird im Browser analysiert –
+    Tempo (BPM) und Schlag-Raster, Lautstärkeverlauf, Abschnitte (ruhig, mittel, laut, Aufbau, Drop, Break) und Spitzen. Die **Vorschau** zeigt
+    Wellenform und Abschnitte: Grenzen ziehen, **✂ Teilen**, **⤒** zusammenlegen, Art, Stimmung (neu oder vorhandene Szene, **＋** für eine eigene
+    Szene) und Effekt je Abschnitt wählen, **▶ Anhören** mit Abspielkopf. **Übernehmen** legt die Show an: Spur Musik, Licht (Überblenden zwischen
+    den Abschnitten), Effekte im Takt, Akzente auf starken Schlägen, Marker je Abschnitt und das Raster (BPM). Danach im Show-Editor wie gewohnt
+    bearbeiten. **↶ Letzten Generator-Lauf zurücknehmen** (Audio & Video) entfernt den letzten Lauf samt allem dafür Angelegten.
+  - **Kachel „Licht nach Musik“** (Bedienen › ✎ › Element hinzufügen): schaltet die Regeln an/aus und zeigt die Pegel; ohne Toneingang am Gerät
+    gesperrt mit Hinweis.
 - **Skripte:** Abfolgen wie „Szene an, 10 s warten, nächste Szene“ (Programme starten ist aus Sicherheitsgründen gesperrt).
 - **Paletten:** gespeicherte Farben, Helligkeiten, Positionen – in Szenen und im Schnellzugriff mit einem Tipp. Beim **Ausprobieren** an
   einer Lampe stellt der Regler „Helligkeit“ den Dimmer dafür ein (sonst bliebe eine Farbe dunkel).

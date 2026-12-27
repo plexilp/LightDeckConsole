@@ -327,6 +327,19 @@ fixture list opens the type of a fixture.
     and “jump to marker no. …” – without a chosen show they act on the show started last. Watching playback: Operate › Cue list › Show.
 - **Audio & video:** upload music or videos (played on the device). **Light to music:** with a microphone on the device, bass, mids or
   volume start scenes or control their brightness.
+  - **🎛 Set up light to music …** (Audio & video, Light to music, 🔊 Sound card): a four-step assistant – choose the audio input and check
+    the level, mood (calm, medium, party), groups or **individual fixtures** and a colour palette, then the **proposal**: bass → brightness
+    (“bass pulse”), volume → colour change, mids → chase, highs → sparkle, plus an Operate page “Music” with the “Light to music” tile (on/off,
+    levels). Everything can be unticked; names, targets and thresholds can be changed; **＋ Scene …** creates your own scene and opens it in the
+    scene editor. **Apply** creates everything at once, **↶ Undo** takes it back.
+  - **🎬 Create show from music …** (Audio & video, 🎬 per file, show editor “🎬 From music …”): the file is analysed in the browser – tempo
+    (BPM) and beat grid, loudness curve, sections (calm, medium, loud, build-up, drop, break) and peaks. The **preview** shows waveform and
+    sections: drag borders, **✂ Split**, **⤒** merge, choose kind, mood (new or existing scene, **＋** for your own scene) and effect per section,
+    **▶ Listen** with a playhead. **Apply** creates the show: music track, light (crossfades between sections), effects on the beat, accents on
+    strong beats, a marker per section and the grid (BPM). Then edit it in the show editor as usual. **↶ Undo last generator run** (Audio & video)
+    removes the last run with everything created for it.
+  - **“Light to music” tile** (Operate › ✎ › add element): switches the rules on/off and shows the levels; disabled with a hint when the device
+    has no audio input.
 - **Scripts:** sequences such as “scene on, wait 10 s, next scene” (starting programs is blocked for security reasons).
 - **Palettes:** saved colours, brightness levels, positions – one tap in scenes and in quick access. When **trying them out** on
   a fixture, the “Brightness” slider sets the dimmer for it (otherwise a colour would stay dark).

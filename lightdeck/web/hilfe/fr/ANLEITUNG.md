@@ -329,6 +329,20 @@ liste des appareils ouvre le type d’un projecteur.
     et « sauter au repère n° … » – sans show choisi, elles agissent sur le dernier show lancé. Suivre la lecture : Utiliser › Conduite › Show.
 - **Audio & vidéo :** téléverser de la musique ou des vidéos (lues sur l’appareil). **Lumière sur la musique :** avec un microphone sur l’appareil, basses, médiums ou
   volume lancent des scènes ou règlent leur luminosité.
+  - **🎛 Configurer la lumière en musique …** (Audio et vidéo, Lumière en musique, carte 🔊 Son) : assistant en quatre étapes – choisir l’entrée
+    audio et vérifier le niveau, ambiance (calme, moyen, fête), groupes ou **projecteurs un par un** et palette de couleurs, puis la
+    **proposition** : basses → luminosité (« pulsation basse »), volume → changement de couleur, médiums → chenillard, aigus → scintillement, et une
+    page Commande « Musique » avec la tuile « Lumière en musique » (marche/arrêt, niveaux). Tout peut être décoché ; noms, cibles et seuils se
+    modifient ; **＋ Scène …** crée une scène perso et l’ouvre dans l’éditeur de scènes. **Appliquer** crée tout d’un coup, **↶ Annuler** le retire.
+  - **🎬 Créer un show à partir de musique …** (Audio et vidéo, 🎬 par fichier, éditeur de show « 🎬 À partir de musique … ») : le fichier est
+    analysé dans le navigateur – tempo (BPM) et grille de temps, courbe de volume, sections (calme, moyen, fort, montée, drop, break) et pics.
+    L’**aperçu** montre forme d’onde et sections : glisser les limites, **✂ Couper**, **⤒** fusionner, choisir type, ambiance (nouvelle ou scène
+    existante, **＋** pour une scène perso) et effet par section, **▶ Écouter** avec tête de lecture. **Appliquer** crée le show : piste musique,
+    lumière (fondus entre sections), effets en rythme, accents sur les temps forts, un marqueur par section et la grille (BPM). Ensuite, modifier
+    comme d’habitude dans l’éditeur de show. **↶ Annuler la dernière génération** (Audio et vidéo) supprime la dernière génération et tout ce qui
+    a été créé pour elle.
+  - **Tuile « Lumière en musique »** (Commande › ✎ › ajouter un élément) : active/désactive les règles et montre les niveaux ; bloquée avec une
+    indication si l’appareil n’a pas d’entrée audio.
 - **Scripts :** enchaînements du type « scène allumée, attendre 10 s, scène suivante » (le lancement de programmes est bloqué pour des raisons de sécurité).
 - **Palettes :** couleurs, luminosités, positions enregistrées – à appliquer d’un geste dans les scènes et l’accès rapide. Lors de l’**essai** sur
   un projecteur, le curseur « Luminosité » règle le Dimmer correspondant (sinon une couleur resterait sombre).

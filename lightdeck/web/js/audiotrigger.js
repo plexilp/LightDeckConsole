@@ -21,7 +21,8 @@ export function mountAudioTrigger(ctx) {
       <span>${t('Toneingang')}: <b data-in>…</b></span> ${audioLinkHtml(t('Ton-Einstellungen …'))}<span class="grow"></span><span data-cap class="muted small"></span></div>
     <div class="meters" data-meters></div>
     <table class="fxtable"><thead><tr><th>${t('Pegel')}</th><th>${t('Funktion')}</th><th>${t('Art')}</th><th>${t('Schwellen')}</th><th></th></tr></thead><tbody data-rows></tbody></table>
-    <div class="row"><button type="button" data-add>${t('＋ Regel')}</button></div>`;
+    <div class="row"><button type="button" data-add>${t('＋ Regel')}</button>
+      <button type="button" data-musicassist title="${t('Assistent: Toneingang, Stimmung, Lampen – fertige Regeln, Effekte und eine Bedienen-Seite')}">${t('🎛 Licht nach Musik einrichten …')}</button></div>`;
   let cfg = { enabled: false, bands: 4, bars: [] }, fns = [];
   const rows = box.querySelector('[data-rows]');
 
@@ -67,6 +68,7 @@ export function mountAudioTrigger(ctx) {
     render(); save();
   });
   box.addEventListener('click', (e) => {
+    if (e.target.closest('[data-musicassist]')) { document.dispatchEvent(new CustomEvent('ldc:music-assist')); return; }
     if (e.target.matches('[data-add]')) {
       if (!fns.length) { banner(t('Erst eine Szene oder andere Funktion anlegen.'), 'bad'); return; }
       cfg.bars.push({ bar: Math.min(1, cfg.bands), function: fns[0].id, action: 'trigger', min: 120, max: 180 });
@@ -76,6 +78,7 @@ export function mountAudioTrigger(ctx) {
     const tr = e.target.closest('tr[data-i]');
     if (tr && e.target.matches('[data-del]')) { cfg.bars.splice(Number(tr.dataset.i), 1); render(); save(); }
   });
+  api.on('project.extra', (d) => { if (d?.key === 'audioTriggers' && !box.closest('.sub')?.hidden) load(); });   /* z. B. nach dem Assistenten */
   api.on('audio.levels', (d) => {
     if (box.closest('.sub')?.hidden) return;
     d.levels.forEach((v, i) => { const m = box.querySelector(`[data-m="${i}"]`); if (m) m.style.height = (v / 255 * 100) + '%'; });

@@ -50,7 +50,7 @@ export function mountShows(ctx) {
       <button type="button" data-addmarker title="${t('Marker am Abspielkopf setzen')}">${t('＋ Marker')}</button>
       <button type="button" data-undo title="${t('Rückgängig (Strg+Z)')}" aria-label="${t('Rückgängig')}">↶</button><button type="button" data-redo title="${t('Wiederholen (Strg+Y)')}" aria-label="${t('Wiederholen')}">↷</button></div>
     <div class="shbar">
-      <button type="button" data-addtrack>${t('＋ Spur')}</button><button type="button" data-additem title="${t('Eintrag auf der gewählten Spur ans Ende setzen')}">${t('＋ Eintrag')}</button><button type="button" data-addaudio title="${t('Musik aus „Audio & Video“ auf eine Spur legen')}">${t('♪ Musik')}</button>
+      <button type="button" data-addtrack>${t('＋ Spur')}</button><button type="button" data-additem title="${t('Eintrag auf der gewählten Spur ans Ende setzen')}">${t('＋ Eintrag')}</button><button type="button" data-addaudio title="${t('Musik aus „Audio & Video“ auf eine Spur legen')}">${t('♪ Musik')}</button><button type="button" data-musicshow title="${t('Neue Show aus einer Musik- oder Videodatei vorschlagen lassen (Tempo, Abschnitte, Stimmungen, Effekte)')}">${t('🎬 Aus Musik …')}</button>
       <span class="shgap"></span>
       <span class="shzoom"><button type="button" data-zout aria-label="${t('Verkleinern')}">−</button><input type="range" data-zoom min="0" max="1000" aria-label="${t('Zoom')}"><button type="button" data-zin aria-label="${t('Vergrößern')}">＋</button></span>
       <button type="button" data-follow title="${t('Zeitleiste folgt beim Abspielen')}">${t('⇥ Folgen')}</button></div>
@@ -590,6 +590,11 @@ export function mountShows(ctx) {
       if (el.matches('[data-new]')) {
         const name = (await uiPrompt(t('Name der neuen Show:'), t('Show {n}', { n: shows.length + 1 }))); if (!name) return;
         const s = await api.call('show.create', { name: name.trim() }); selTrack = 0; sel.clear(); await load(s.id); return;
+      }
+      if (el.matches('[data-musicshow]')) {   /* Generator (musicshow.js): Musik dieser Show vorwählen */
+        const a = allItems().find((x) => ['Audio', 'Video'].includes(x.it.type));
+        const g = a ? await api.call('media.get', { id: a.it.function }).catch(() => null) : null;
+        document.dispatchEvent(new CustomEvent('ldc:music-show', { detail: { file: g?.file } })); return;
       }
       if (!show) return;
       // immer die Show, die in der Auswahl steht (nach Duplizieren zeigt sie die Kopie schon, bevor deren Daten geladen sind)

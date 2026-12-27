@@ -46,7 +46,8 @@ export function mountAudioSetup(ctx, box) {
           <label>${t('Kanäle')} <select data-a="channels" ${dis} aria-label="${t('Kanäle')}"><option value="1" ${dev.channels === 1 ? 'selected' : ''}>${t('Mono')}</option><option value="2" ${dev.channels === 2 ? 'selected' : ''}>${t('Stereo')}</option></select></label>
           <div class="row audiolevel"><button type="button" data-preview aria-pressed="${previewOn}" ${api.can('technician') ? '' : 'disabled'}>🎙 ${previewOn ? t('Pegel-Anzeige aus') : t('Pegel prüfen')}</button>
             <meter data-level min="0" max="255" low="160" high="230" optimum="100" value="${level}" aria-label="${t('Pegel am Toneingang')}"></meter></div>
-          <p class="muted small">${t('Den Toneingang (z. B. ein USB-Mikrofon) nutzt „Licht nach Musik“ (Einrichten › Medien).')}</p></fieldset>
+          <p class="muted small">${t('Den Toneingang (z. B. ein USB-Mikrofon) nutzt „Licht nach Musik“ (Einrichten › Medien).')}</p>
+          ${box.closest('dialog') ? '' : `<button type="button" data-musicassist>${t('🎛 Licht nach Musik einrichten …')}</button>`}</fieldset>
       </div>` : `<p class="muted small">${t('Ton-Einstellungen sieht man ab der Rolle Techniker – bitte anmelden.')}</p>`}`;
     for (const sel of box.querySelectorAll('select')) uiSelect(sel, { title: sel.getAttribute('aria-label') });   /* eigenes Auswahlfeld */
   }
@@ -64,6 +65,7 @@ export function mountAudioSetup(ctx, box) {
     render();
   });
   box.addEventListener('click', async (e) => {
+    if (e.target.closest('[data-musicassist]')) { document.dispatchEvent(new CustomEvent('ldc:music-assist')); return; }
     if (!e.target.closest('[data-preview]')) return;
     previewOn = !previewOn; level = 0;
     try {
