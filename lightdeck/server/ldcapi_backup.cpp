@@ -52,13 +52,13 @@
  * Alles nur für Admins, POST nur von derselben Herkunft.
  */
 
-static const QRegularExpression backupNameRx("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._()-]{0,59}$");
-static const QRegularExpression backupDefRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\.qxf$");
+static const QRegularExpression backupNameRx("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._()-]{0,59}\\z");
+static const QRegularExpression backupDefRx("^[A-Za-z0-9][A-Za-z0-9._ -]{0,80}\\.qxf\\z");
 
 // ---- automatische Sicherung: Dateien „auto-<Zeit>.json“ bzw. „manuell-<Zeit>.json“ im Ordner lightdeck-sicherungen,
 // LightDeck Console (MCP): „ki-<Zeit>.json“ = Sicherung vor der ersten Änderung einer KI-Sitzung (ldcmcp_changes.cpp)
 // (KI: mit Millisekunden und bei Gleichstand einer Nummer, damit zwei Sitzungen nie dieselbe Datei bekommen)
-static const QRegularExpression backupFileRx("^(auto|manuell|ki)-\\d{8}-\\d{6}(-\\d{3})?(-\\d{1,3})?\\.json$");
+static const QRegularExpression backupFileRx("^(auto|manuell|ki)-\\d{8}-\\d{6}(-\\d{3})?(-\\d{1,3})?\\.json\\z");
 
 bool LdcApi::backupExists(const QString &name) const
 {
@@ -251,6 +251,10 @@ QJsonValue LdcApi::restoreBackup(Client &client, const QJsonObject &b, bool over
     const QDir defDir = QLCFixtureDefCache::userDefinitionDirectory();
     if (b.value("format").toString() != "lightdeck-backup" || b.value("version").toInt() != 1)
         return fail("invalid", "Keine Sicherung von LightDeck Console (oder eine neuere Fassung)");
+    // Unmengen von Einträgen (bis 64 MB über HTTP) gar nicht erst abarbeiten
+    if (b.value("projects").toArray().size() > 1000 || b.value("fixtureDefinitions").toArray().size() > 5000
+        || b.value("library").toObject().value("songs").toArray().size() > 1000)
+        return fail("invalid", "Sicherung mit zu vielen Einträgen");
     QDir().mkpath(dir.absolutePath());
     QJsonArray written, skipped, defsWritten, defsSkipped;
     for (const QJsonValue &v : b.value("projects").toArray())
@@ -344,6 +348,12 @@ bool LdcApi::handleBackupHttp(QHttpRequest *req, QHttpResponse *resp, const LdcA
     };
     if (who.role < Admin)
         return err(403, "forbidden", "Sicherung nur für Admins");
+    // Schutz vor DNS-Rebinding: im offenen Auslieferungszustand ist jeder Gast Admin, eine fremde Webseite mit eigenem Namen auf
+    // der Adresse des Geräts könnte die Sicherung sonst lesen (GET schickt keinen Origin). Nur lokale Namen, Herkunft wie bei POST.
+    const QString hostHdr = req->header("Host").trimmed();
+    const QString host = hostHdr.startsWith('[') ? hostHdr.section(']', 0, 0) + "]" : hostHdr.section(':', 0, 0);
+    if (!LdcAuth::hostLooksLocal(host) || !LdcAuth::originAllowed(req))
+        return err(403, "forbidden", "fremde Herkunft");
     Client client;
     client.role = who.role;
     client.user = who.user;
@@ -361,11 +371,9 @@ bool LdcApi::handleBackupHttp(QHttpRequest *req, QHttpResponse *resp, const LdcA
         return true;
     }
 
-    // einspielen: gleiche Herkunft (auch ohne LightDeck-Anmeldung, dort prüft webaccess-qml.cpp das nicht für alle POST)
+    // einspielen (Herkunft oben geprüft, auch ohne LightDeck-Anmeldung, wo webaccess-qml.cpp das nicht für alle POST tut)
     if (req->methodString() != "HTTP_POST")
         return err(405, "invalid", "nur POST");
-    if (!LdcAuth::originAllowed(req))
-        return err(403, "forbidden", "fremde Herkunft");
     QJsonParseError pe;
     const QJsonDocument doc = QJsonDocument::fromJson(req->body(), &pe);
     if (pe.error != QJsonParseError::NoError || !doc.isObject())

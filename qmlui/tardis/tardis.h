@@ -448,6 +448,10 @@ private:
     quint32 m_activeGroup = 0;
     int m_groupDepth = 0;
     quint32 m_lastGroup = 0;
+
+    /** LightDeck Console: actions taken from the queue and not yet recorded
+     *  in the history. Raised under m_queueMutex, lowered under m_historyMutex */
+    int m_recording = 0;
 };
 
 /** Records all the actions enqueued during the lifetime of this object

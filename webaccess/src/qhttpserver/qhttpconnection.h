@@ -115,6 +115,8 @@ private Q_SLOTS:
 private:
     /** LightDeck Console: Rest des Puffers nach dem Lesen durch Qt merken (siehe slotWebSocketCheckFrames) */
     void webSocketBufferConsumed();
+    /** LightDeck Console: Frame-Köpfe in buf ab m_wsScanned bis avail prüfen; false = Verbindung trennen */
+    bool webSocketScanFrames(const QByteArray &buf, qint64 avail);
 
     QWebSocketServer *m_websocketServer;
     QWebSocket *m_webSocket;

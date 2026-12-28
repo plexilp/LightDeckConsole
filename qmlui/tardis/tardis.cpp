@@ -241,6 +241,10 @@ bool Tardis::undoGroup(quint32 group)
             if (queued.m_action < FunctionStart)
                 return false;
 
+        /* an action between the queue and the history */
+        if (m_recording > 0)
+            return false;
+
         if (m_historyIndex < 0 || m_historyIndex >= m_history.count() ||
             m_history.at(m_historyIndex).m_group != group)
             return false;
@@ -373,6 +377,11 @@ void Tardis::run()
                 continue;
 
             action = m_actionsQueue.dequeue();
+
+            /* LightDeck Console: taken from the queue but not yet in the
+             * history (see undoGroup) */
+            if (action.m_action < FunctionStart)
+                m_recording++;
         }
 
         /* Function start/stop and VC Live actions don't make history */
@@ -448,6 +457,7 @@ void Tardis::run()
             }
 
             m_historyIndex = m_history.count() - 1;
+            m_recording--;
         }
 
         //qDebug("Got action: 0x%02X, history length: %d (%d)", action.m_action, m_historyCount, int(m_history.count()));

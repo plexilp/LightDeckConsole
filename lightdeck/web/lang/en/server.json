@@ -288,5 +288,6 @@
  "Sicherung nur für Admins": "Backup for admins only",
  "Keine Sicherung von LightDeck Console (kein JSON)": "Not a LightDeck Console backup (no JSON)",
  "\"group\" ungültig": "\"group\" invalid",
- "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen": "Something else has been changed since – this step is no longer the last one and is not undone"
+ "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen": "Something else has been changed since – this step is no longer the last one and is not undone",
+ "Sicherung mit zu vielen Einträgen": "Backup with too many entries"
 }

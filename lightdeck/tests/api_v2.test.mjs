@@ -2528,6 +2528,29 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
     assert.ok((await quick(`${what}: neue Verbindung antwortet`, fresh.call('subscribe', { topics: ['engine'] }))).result, 'neue Verbindung');
     fresh.ws.close();
   }
+  // rohe Verbindung: Handshake und Kopf eines zu großen Frames in einem Paket bzw. ungültiger Kopf (RSV-Bit, Steuer-Frame über
+  // 125 Bytes) → sofort getrennt, und die Verbindung bleibt nicht als Gerät hängen (system.clients wie vorher)
+  const { connect } = await import('node:net');
+  const port = Number(new URL(HTTP).port || 80);
+  const clientsNow = async () => (await a.call('system.clients')).result.count;
+  const count0 = await clientsNow();
+  const mask = Buffer.from([1, 2, 3, 4]);
+  const heads = {
+    'Kopf 5 MB im Handshake-Paket': Buffer.concat([Buffer.from([0x81, 0xFF]), Buffer.from([0, 0, 0, 0, 0, 0x50, 0, 0]), mask]),
+    'RSV-Bit gesetzt': Buffer.concat([Buffer.from([0xC1, 0x81]), mask, Buffer.from('x')]),
+    'Ping über 125 Bytes': Buffer.concat([Buffer.from([0x89, 0xFE, 0x01, 0x00]), mask]),
+  };
+  for (const [what, frame] of Object.entries(heads)) {
+    const sock = connect(port, '127.0.0.1');
+    await new Promise((ok) => sock.on('connect', ok));
+    const closedRaw = new Promise((ok) => { sock.on('close', () => ok(true)); sock.on('error', () => {}); });
+    sock.write(Buffer.concat([Buffer.from('GET /api/v2 HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+      + 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n'), frame]));
+    assert.ok(await quick(`${what}: getrennt`, closedRaw), what);
+    assert.ok((await quick(`${what}: andere Verbindung antwortet`, a.call('system.info'))).result, what);
+  }
+  await sleep(300);
+  assert.strictEqual(await clientsNow(), count0, 'keine hängenden Verbindungen');
   // knapp unter der Grenze geht weiter durch
   assert.ok((await quick('knapp unter 4 MB', a.call('system.info', { pad: 'z'.repeat(4 * 1024 * 1024 - 200) }), 5000)).result, 'knapp unter der Grenze erlaubt');
 });
@@ -3330,6 +3353,15 @@ await step('Geräte-Bibliothek: Lieder (library.songs.*), Pfade, Grenzen, Rechte
   assert.strictEqual((await post('', bigText, { Origin: 'http://boese.example' })).status, 403, 'fremde Herkunft');
   assert.strictEqual((await fetch(HTTP + '/api/v2/backup', { method: 'POST', headers: { Origin: HTTP, Cookie: adminCookie }, body: '{}' })).status, 405);
   assert.strictEqual((await post('', '{kaputt')).status, 400, 'kein JSON');
+  // DNS-Rebinding: fremder Name im Host (im offenen Zustand wäre jeder Gast Admin) → abgewiesen, auch beim Herunterladen
+  const { request } = await import('node:http');
+  const viaHost = (method, host) => new Promise((ok, fail) => {
+    const r = request(HTTP + '/api/v2/backup', { method, headers: { Host: host, Cookie: adminCookie } }, (res) => { res.resume(); ok(res.statusCode); });
+    r.on('error', fail); r.end();
+  });
+  assert.strictEqual(await viaHost('GET', 'boese.example:9999'), 403, 'fremder Host');
+  assert.strictEqual(await viaHost('GET', 'localhost:9999'), 200, 'lokaler Name');
+  assert.strictEqual((await (await post('', JSON.stringify({ format: 'lightdeck-backup', version: 1, projects: Array.from({ length: 1001 }, () => ({})) }))).json()).error.code, 'invalid', 'zu viele Einträge');
   assert.strictEqual((await (await post('', JSON.stringify({ format: 'x' }))).json()).error.code, 'invalid', 'keine Sicherung');
   const t0 = Date.now();
   const up = await post('?overwrite=0', bigText);

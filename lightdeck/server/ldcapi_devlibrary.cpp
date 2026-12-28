@@ -148,6 +148,11 @@ QJsonObject LdcApi::librarySongsRestore(const QJsonArray &list, bool overwrite)
     for (const QJsonValue &v : list)
     {
         const QString file = v.toObject().value("file").toString();
+        if (!validSongFile(file))   // zuerst die billige Prüfung (vor den Verzeichnislisten unten)
+        {
+            skipped.append(file.left(100));
+            continue;
+        }
         QJsonObject clean;
         QString why;
         const bool exists = QFileInfo::exists(dir.absoluteFilePath(file));

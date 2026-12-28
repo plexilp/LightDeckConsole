@@ -288,5 +288,6 @@
  "Sicherung nur für Admins": "Copia de seguridad solo para administradores",
  "Keine Sicherung von LightDeck Console (kein JSON)": "No es una copia de seguridad de LightDeck Console (no es JSON)",
  "\"group\" ungültig": "\"group\" no válido",
- "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen": "Desde entonces se ha cambiado otra cosa: este paso ya no es el último y no se deshace"
+ "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen": "Desde entonces se ha cambiado otra cosa: este paso ya no es el último y no se deshace",
+ "Sicherung mit zu vielen Einträgen": "Copia de seguridad con demasiadas entradas"
 }
