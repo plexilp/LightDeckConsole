@@ -722,6 +722,13 @@
           <div class="strow"><span class="stlbl">📶 Ping anzeigen<small class="muted">Antwortzeit neben dem Status-Punkt oben</small></span><label class="stctl tgl"><input type="checkbox" id="stPing" role="switch" aria-label="Ping anzeigen"></label></div>
           <div class="strow"><span class="stlbl">☀ Bildschirm wach halten<small class="muted" id="stWakeInfo">solange LightDeck offen und vorn ist</small></span><label class="stctl tgl"><input type="checkbox" id="stWake" role="switch" aria-label="Bildschirm wach halten"></label></div>
           <div class="strow"><span class="stlbl">🔠 Schriftgröße</span><label class="stctl"><select id="stFont" aria-label="Schriftgröße"><option value="normal">normal</option><option value="big">groß</option></select></label></div>
+          <h3 class="sth">🪟 Aussehen</h3>
+          <div class="strow"><span class="stlbl">🎚 Master-Leiste<small class="muted">Master, Blackout, Alles aus, Notfall</small></span><label class="stctl"><select id="stLayMaster" aria-label="Master-Leiste">
+            <option value="right">rechts</option><option value="left">links</option></select></label></div>
+          <div class="strow"><span class="stlbl">🖼 Bühne<small class="muted">3D-Vorschau; links/rechts: Breite am Griff ziehen</small></span><label class="stctl"><select id="stLayStage" aria-label="Bühne">
+            <option value="top">oben</option><option value="left">links</option><option value="right">rechts</option><option value="off">aus</option></select></label></div>
+          <p class="muted small stlaynote"><span>Links und rechts gelten ab Tablet quer bzw. PC – auf dem Handy und hochkant bleibt die Bühne oben und die Master-Leiste unten.</span> <b id="stLayFrom"></b></p>
+          <div class="row wrap"><button type="button" id="stLayReset">↺ Auf Vorgabe zurücksetzen</button><button type="button" id="stLaySave" data-role="admin">Als Vorgabe für alle Geräte speichern</button></div>
           <div class="strow" id="stVibRow"><span class="stlbl">📳 Vibration beim Tippen<small class="muted">kurzes Rütteln bei Knöpfen (nur Android)</small></span><label class="stctl tgl"><input type="checkbox" id="stVib" role="switch" aria-label="Vibration beim Tippen"></label></div>
           <div class="strow"><span class="stlbl">🔔 Warnungen als Mitteilung<small class="muted">z. B. Ausgang fehlt, Neustart</small></span><button type="button" data-m="alerts" class="stctl">Einschalten …</button></div>
         </section>

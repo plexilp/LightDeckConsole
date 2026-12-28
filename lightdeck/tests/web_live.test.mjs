@@ -5503,6 +5503,150 @@ await step('Raumbild: Höhe am Griff ziehen (je Bereich gemerkt, Doppeltipp zur�
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Aussehen: Master-Leiste links, Bühne rechts/links/aus, Breite am Griff (nach Neuladen gemerkt), Vorgabe für alle Geräte, Handy hochkant bleibt oben', async () => {
+  const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading && window.ldc.api.role === 'admin', { timeout: T(15000) });
+  /** Lage von Bühne, Griff, Master-Leiste und sichtbarem Bereich */
+  const geo = (p = page) => p.evaluate(() => {
+    const r = (s) => { const b = document.querySelector(s)?.getBoundingClientRect(); return b ? { x: Math.round(b.x), y: Math.round(b.y), w: Math.round(b.width), h: Math.round(b.height), r: Math.round(b.right), b: Math.round(b.bottom) } : null; };
+    const area = document.querySelector('main > .left > .area:not([hidden])');
+    return { st: r('#stageBox'), grip: r('#stageGrip'), m: r('main > .master'), a: area ? r('#' + area.id) : null, hidden: document.querySelector('#stageBox').hidden,
+      gripHidden: document.querySelector('#stageGrip').hidden, orient: document.querySelector('#stageGrip').getAttribute('aria-orientation'), vw: innerWidth };
+  });
+  try {
+    for (const p of [{ width: 1280, height: 800 }, { width: 1180, height: 820, isMobile: true, hasTouch: true }]) {
+      const tag = p.width + '×' + p.height;
+      await page.setViewport({ ...p, deviceScaleFactor: 1 });
+      if (p.hasTouch) { await page.reload(); await ready(); }
+      await page.click('#areas button[data-area="play"]');
+      await page.evaluate(() => { if (!window.ldc.st.prefs.stage) document.querySelector('#tStage').click(); });
+      let g = await geo();
+      const g0 = g;
+      assert.ok(!g.hidden && g.m.x >= g.a.r - 1 && g.st.b <= g.a.y + 1, tag + ' vorher: Master rechts, Bühne oben ' + JSON.stringify(g));
+      await openSettings('geraet');
+      assert.strictEqual(await page.$eval('#stLayMaster', (s) => s.value), 'right');
+      assert.strictEqual(await page.$eval('#stLayStage', (s) => s.value), 'top');
+      await page.select('#stLayMaster', 'left');
+      g = await geo();
+      assert.ok(g.m.r <= g.a.x + 1 && g.m.x < 40, tag + ' Master-Leiste links: ' + JSON.stringify(g));
+      await page.select('#stLayStage', 'right');
+      g = await geo();
+      assert.ok(g.st.x >= g.a.r && g.grip.x >= g.a.r - 1 && g.grip.r <= g.st.x + 1 && g.orient === 'vertical', tag + ' Bühne rechts, Griff dazwischen: ' + JSON.stringify(g));
+      assert.ok(g.st.h > g.a.h * 0.8 && Math.abs(g.st.y - g.a.y) <= 2, tag + ' Bühne rechts in voller Höhe: ' + JSON.stringify(g));
+      await page.select('#stLayStage', 'left');
+      g = await geo();
+      assert.ok(g.st.r <= g.a.x && g.st.x >= g.m.r && g.orient === 'vertical', tag + ' Bühne links (zwischen Master und Inhalt): ' + JSON.stringify(g));
+      await page.select('#stLayStage', 'off');
+      g = await geo();
+      assert.ok(g.hidden && g.gripHidden && g.a.h > g0.a.h + 100, tag + ' Bühne aus: ' + JSON.stringify(g));
+      // „Bühne“ im Werkzeug-Menü holt sie oben zurück
+      await page.evaluate(() => document.querySelector('#tStage').click());
+      assert.strictEqual(await page.$eval('#stLayStage', (s) => s.value), 'top', 'Knopf Bühne: wieder oben');
+      await page.select('#stLayStage', 'left');
+      await closeSettings();
+      // Bereiche: Ablauf, Live, Einrichten, Raum – Bühne links neben dem Inhalt
+      for (const ar of ['cue', 'live', 'setup', 'room']) {
+        await page.click(`#areas button[data-area="${ar}"]`);
+        await sleep(150);
+        const h = await geo();
+        if (h.hidden) { assert.ok(ar === 'setup', ar + ': Bühne fehlt'); continue; }   // Einrichten auf schmaleren Bildschirmen: eigene Einstellung
+        assert.ok(h.st.r <= h.a.x && h.st.h > h.a.h * 0.8 && h.m.r <= h.st.x + 1, `${tag} ${ar}: Bühne links ` + JSON.stringify(h));
+      }
+      await page.click('#areas button[data-area="play"]');
+      await sleep(150);
+      // Breite am Griff ziehen (Maus bzw. Touch), gemerkt, nach dem Neuladen gleich, Doppeltipp zurück
+      g = await geo();
+      const w0 = g.st.w, cx = g.grip.x + g.grip.w / 2, cy = g.grip.y + g.grip.h / 2;
+      if (p.hasTouch) {
+        const c = await page.createCDPSession();
+        const tp = (type, x) => c.send('Input.dispatchTouchEvent', { type, touchPoints: type === 'touchEnd' ? [] : [{ x, y: cy }] });
+        await tp('touchStart', cx); for (let i = 1; i <= 5; i++) await tp('touchMove', cx + i * 24); await tp('touchEnd');
+      } else {
+        await page.mouse.move(cx, cy); await page.mouse.down(); await page.mouse.move(cx + 120, cy, { steps: 6 }); await page.mouse.up();
+      }
+      g = await geo();
+      const want = w0 + (p.hasTouch ? 120 : 120);
+      assert.ok(Math.abs(g.st.w - want) <= 4, `${tag} breiter gezogen: ${w0} → ${g.st.w}`);
+      const saved = await page.evaluate(() => window.ldc.st.prefs.stageW?.play);
+      assert.ok(Math.abs(saved - g.st.w) <= 2, 'Breite gemerkt: ' + saved);
+      await page.reload(); await ready();
+      await page.waitForFunction(() => document.body.classList.contains('lay-stage-left') && !document.querySelector('#stageBox').hidden, { timeout: T(5000) });
+      const g2 = await geo();
+      assert.ok(Math.abs(g2.st.w - g.st.w) <= 2 && g2.m.x < 40, `${tag} nach Neuladen: Breite ${g2.st.w} (vorher ${g.st.w}), Master links`);
+      await page.evaluate(() => document.querySelector('#stageGrip').dispatchEvent(new MouseEvent('dblclick', { bubbles: true })));
+      assert.ok(Math.abs((await geo()).st.w - w0) <= 2, tag + ' Doppeltipp: Breite zurückgesetzt');
+      // zurück auf die eingebaute Vorgabe
+      await openSettings('geraet');
+      await clickNow('#stLayReset');
+      g = await geo();
+      assert.ok(g.m.x >= g.a.r - 1 && g.st.b <= g.a.y + 1, tag + ' zurückgesetzt: Master rechts, Bühne oben ' + JSON.stringify(g));
+      await closeSettings();
+    }
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+    // Vorgabe für alle Geräte: Admin speichert Master links + Bühne rechts; ein frisches Gerät übernimmt sie, ein offenes sofort.
+    // Anderes Gerät = andere Adresse (localhost statt 127.0.0.1): eigener Speicher, nicht angemeldet (eigene Browser-Kontexte gehen
+    // mit --single-process nicht)
+    const OTHER = BASE.replace('127.0.0.1', 'localhost');
+    const p2 = await browser.newPage();
+    p2.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await p2.setViewport({ width: 1280, height: 800 });
+    await p2.goto(OTHER + '/app/');
+    await p2.evaluate(() => localStorage.clear()); await p2.reload();
+    await p2.waitForFunction(() => window.ldc?.api?.connected && !!document.querySelector('main > .left > .area:not([hidden])'), { timeout: T(15000) });
+    assert.ok(!(await p2.evaluate(() => document.body.classList.contains('lay-master-left'))), 'neues Gerät: noch keine Vorgabe');
+    await page.bringToFront();   // Warten im Hintergrund-Tab steht sonst (requestAnimationFrame)
+    await openSettings('geraet');
+    await page.select('#stLayMaster', 'left'); await page.select('#stLayStage', 'right');
+    dialogAnswer = {};
+    await clickNow('#stLaySave');
+    await page.waitForFunction(() => /Master-Leiste links, Bühne rechts/.test(document.querySelector('#stLayFrom').textContent) && /folgt der Vorgabe/.test(document.querySelector('#stLayFrom').textContent), { timeout: T(5000) });
+    assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.layout')), null, 'dieses Gerät folgt selbst der Vorgabe');
+    await closeSettings();
+    await p2.bringToFront();
+    await p2.waitForFunction(() => document.body.classList.contains('lay-master-left') && document.body.classList.contains('lay-stage-right'), { timeout: T(5000) });
+    let q = await geo(p2);
+    assert.ok(q.m.x < 40 && q.st.x >= q.a.r, 'offenes Gerät übernimmt die Vorgabe sofort ' + JSON.stringify(q));
+    // ganz frisches Gerät (eigener Speicher)
+    await p2.close();
+    const p3 = await browser.newPage();
+    p3.on('dialog', (d) => d.dismiss().catch(() => {}));
+    await p3.setViewport({ width: 1180, height: 820 });
+    await p3.goto(OTHER + '/app/');
+    await p3.evaluate(() => localStorage.clear()); await p3.reload();
+    await p3.waitForFunction(() => window.ldc?.api?.connected && document.body.classList.contains('lay-stage-right'), { timeout: T(15000) });
+    q = await geo(p3);
+    assert.ok(q.m.x < 40 && q.st.x >= q.a.r, 'frisches Gerät: Vorgabe gilt ' + JSON.stringify(q));
+    // eigene Wahl auf p3 (Bühne oben) schlägt die Vorgabe, „Auf Vorgabe zurücksetzen“ holt sie zurück
+    await p3.evaluate(() => { const s = document.querySelector('#stLayStage'); s.value = 'top'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+    q = await geo(p3);
+    assert.ok(q.st.b <= q.a.y + 1 && q.m.x < 40, 'eigene Wahl: Bühne oben, Master weiter links (Vorgabe) ' + JSON.stringify(q));
+    await p3.evaluate(() => document.querySelector('#stLayReset').click());
+    q = await geo(p3);
+    assert.ok(q.st.x >= q.a.r && JSON.parse(await p3.evaluate(() => localStorage.getItem('ldc.layout') || 'null')) === null, 'zurückgesetzt: wieder Vorgabe ' + JSON.stringify(q));
+    // Handy hochkant: Bühne oben, Master-Leiste unten – trotz Vorgabe links/rechts
+    await p3.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await p3.reload();
+    await p3.waitForFunction(() => window.ldc?.api?.connected, { timeout: T(15000) });
+    await p3.evaluate(() => { if (document.querySelector('#stageBox').hidden) document.querySelector('#tStage').click(); });
+    q = await geo(p3);
+    assert.ok(!q.hidden && q.st.b <= q.a.y + 1 && q.st.w > 300 && q.m.y >= q.a.b - 1 && q.orient === 'horizontal', 'Handy: Bühne oben, Master unten ' + JSON.stringify(q));
+    // Tablet hochkant ebenso
+    await p3.setViewport({ width: 820, height: 1180, isMobile: true, hasTouch: true });
+    await sleep(300);
+    q = await geo(p3);
+    assert.ok(q.hidden || (q.st.b <= q.a.y + 1 && q.st.w > 600), 'Tablet hochkant: Bühne oben ' + JSON.stringify(q));
+    assert.ok(q.m.y >= q.a.b - 1, 'Tablet hochkant: Master unten ' + JSON.stringify(q));
+    await p3.close();
+    await page.bringToFront();
+  } finally {
+    await page.bringToFront().catch(() => {});
+    await page.evaluate(() => window.ldc.api.call('ui.defaults.set', { defaults: null })).catch(() => {});
+    await page.evaluate(() => { localStorage.removeItem('ldc.layout'); }).catch(() => {});
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 }).catch(() => {});
+    await page.reload().catch(() => {});
+    await page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) }).catch(() => {});
+  }
+});
+
 await step('Pult am Pi-Bildschirm (?kiosk=pi): nur Kacheln, keine Bühne, kein Bearbeiten; mehrere Layouts per ☰ freigeben, oben umschalten', async () => {
   await page.evaluate(() => window.ldc.api.call('project.extra.set', { key: 'pultLayouts', value: [] }));
   // zwei Layouts, eins davon mit Raumbild-Element

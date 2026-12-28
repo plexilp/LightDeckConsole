@@ -152,6 +152,19 @@ Activation sur le Pi : `lightdeck kiosk an` (voir le [guide Raspberry Pi](RASPBE
 Sous la vue de la salle se trouve une **poignée** (petite barre) : glisser change la hauteur, mémorisée par section (Commande, Conduite, Live …) et par appareil ;
 un **double toucher** la réinitialise. 🧰 Outils › « ▭ Scène » (ou touche S) la masque complètement. Pour gagner de la place sur la tablette : placer la vue de la salle comme tuile dans le Layout.
 
+### Apparence : barre master à gauche, scène à gauche ou à droite
+
+⚙ Réglages › 📱 Cet appareil › **🪟 Apparence** :
+
+- **Barre master** (Master, Blackout, Tout éteindre, Urgence) : à droite (comme avant) ou à gauche.
+- **Scène** (vue 3D de la salle) : en haut (comme avant), à gauche, à droite ou désactivée. À gauche/droite, elle se place à côté du contenu –
+  comme « Choisir dans la salle » dans l’éditeur de scènes. La **poignée** verticale à côté règle la largeur (mémorisée par zone), un
+  **double appui** la réinitialise.
+- S’applique immédiatement et seulement sur cet appareil. Gauche/droite à partir de la tablette en paysage ou du PC ; sur téléphone et en portrait,
+  la scène reste en haut et la barre master en bas.
+- **Enregistrer par défaut pour tous les appareils** (admin) : les appareils sans choix propre le reprennent aussitôt, les nouveaux aussi. Il est
+  stocké sur la console, pas dans le projet. **↺ Revenir au réglage par défaut** oublie le choix propre de cet appareil.
+
 ## Conduite (à partir d’opérateur)
 
 Une liste de déroulement pour le culte : « Maintenant » et « Ensuite » en grand, notes par étape, **Suivant**.

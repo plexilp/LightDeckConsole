@@ -149,6 +149,18 @@ To switch it on, on the Pi: `lightdeck kiosk an` (see [Raspberry Pi guide](RASPB
 Below the room view there is a **handle** (small bar): dragging changes the height, remembered per section (Operate, Cue list, Live …) and device;
 **double-tap** resets it. 🧰 Tools › “▭ Stage” (or key S) hides it completely. To save space on a tablet: put the room view into the layout as a tile.
 
+### Appearance: master bar on the left, stage left or right
+
+⚙ Settings › 📱 This device › **🪟 Appearance**:
+
+- **Master bar** (Master, Blackout, All off, Emergency): right (as before) or left.
+- **Stage** (3D room view): top (as before), left, right or off. Left/right places it next to the content – like “Select in the room”
+  in the scene editor. The vertical **handle** next to it sets the width (remembered per area), a **double-tap** resets it.
+- Takes effect immediately and only on this device. Left/right apply from tablet landscape or PC; on phones and in portrait the stage stays on
+  top and the master bar at the bottom.
+- **Save as default for all devices** (admin): devices without their own choice take it over immediately, new ones too. It is stored on the
+  console, not in the project. **↺ Reset to default** forgets this device's own choice.
+
 ## Cue list (operator and above)
 
 A running order for the service: “Now” and “Next” in large type, notes per step, **Next**.

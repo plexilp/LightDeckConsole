@@ -10,6 +10,7 @@ import { t, tn, locale } from './i18n.js';
 import { notesShown, setNotesShown } from './notes.js';
 import { PING_PREF, TIMINGS } from './connstate.js';
 import { uiConfirm, uiConfirmChoice } from './uidialog.js';
+import { layout, layoutDevice, layoutServer, setDeviceLayout, resetDeviceLayout, setServerLayout, onLayout } from './layout.js';
 
 export const TABS = ['geraet', 'projekt', 'verbindung', 'zugang', 'system'];
 const HASH = /^#einstellungen(?:\/([a-z]+))?$/;
@@ -112,6 +113,7 @@ export function mountSettings(ctx) {
     $('#stFont').value = localStorage.getItem(FONT) === 'big' ? 'big' : 'normal';
     $('#stVibRow').hidden = typeof navigator.vibrate !== 'function';
     $('#stVib').checked = localStorage.getItem(VIB) === '1';
+    renderLayout();
   }
   $('#stNotes').addEventListener('change', (e) => setNotesShown('cue', e.target.checked));
   $('#stStageQ').addEventListener('change', (e) => {
@@ -125,6 +127,32 @@ export function mountSettings(ctx) {
     applyFont(); setTimeout(() => ctx.stageChanged?.(), 50);
   });
   $('#stVib').addEventListener('change', (e) => { localStorage.setItem(VIB, e.target.checked ? '1' : '0'); if (e.target.checked) try { navigator.vibrate?.(20); } catch { /* egal */ } });
+
+  // ---------------------------------------------------------------- Aussehen (layout.js): je Gerät, Vorgabe für alle Geräte vom Pult
+  const LAY_NAMES = { master: { left: () => t('links'), right: () => t('rechts') }, stage: { top: () => t('oben'), left: () => t('links'), right: () => t('rechts'), off: () => t('aus') } };
+  function renderLayout() {
+    const l = layout(), own = layoutDevice(), srv = layoutServer();
+    $('#stLayMaster').value = l.master; $('#stLayStage').value = l.stage;
+    const hasOwn = Object.keys(own).length > 0;
+    $('#stLayReset').disabled = !hasOwn;
+    const srvTxt = Object.keys(srv).length ? t('Vorgabe des Pults: Master-Leiste {m}, Bühne {s}.', { m: LAY_NAMES.master[srv.master || 'right'](), s: LAY_NAMES.stage[srv.stage || 'top']() }) : t('Keine Vorgabe des Pults gespeichert.');
+    $('#stLayFrom').textContent = (hasOwn ? t('Eigene Wahl dieses Geräts.') : t('Dieses Gerät folgt der Vorgabe.')) + ' ' + srvTxt;
+    $('#stLaySave').disabled = !api.can('admin');
+  }
+  onLayout(() => { if (dlg.open) renderLayout(); });
+  $('#stLayMaster').addEventListener('change', (e) => setDeviceLayout({ master: e.target.value }));
+  $('#stLayStage').addEventListener('change', (e) => setDeviceLayout({ stage: e.target.value }));
+  $('#stLayReset').addEventListener('click', () => resetDeviceLayout());
+  $('#stLaySave').addEventListener('click', async () => {
+    const l = layout();
+    if (!(await uiConfirm(t('Master-Leiste {m} und Bühne {s} als Vorgabe für alle Geräte speichern?\nGeräte mit eigener Wahl behalten sie.', { m: LAY_NAMES.master[l.master](), s: LAY_NAMES.stage[l.stage]() }), { ok: t('Speichern') }))) return;
+    try {
+      const r = await api.call('ui.defaults.set', { defaults: l });
+      setServerLayout(r?.defaults);
+      resetDeviceLayout();   // dieses Gerät folgt jetzt selbst der Vorgabe
+      banner(t('Vorgabe für alle Geräte gespeichert.')); setTimeout(() => banner(''), 3000);
+    } catch (e) { banner(t('Speichern ging nicht: {msg}', { msg: e.message }), 'bad'); }
+  });
 
   // ---------------------------------------------------------------- Projekt
   const projOpts = $('#projOpts'), projHome = $('#projOptsHome');
