@@ -65,6 +65,25 @@ nimmt das zurück. Ausschalten (für das ganze Projekt): **Einrichten › DMX & 
 nur Rot/Grün/Blau wie früher. Vorhandene Szenen behalten ihre Werte, bis du die Farbe neu setzt; Liedteile werden beim Bearbeiten neu berechnet.
 Paletten (Farbe) speichern Weiß/Amber/UV fest – sie wendet QLC+ selbst an, ohne Automatik. Im Reiter **Farben** stehen kräftige Bühnenfarben im Farbkreis und vier Weißtöne (Kerzenlicht bis Kaltweiß); darunter, nur wenn die Lampen den Kanal haben, Vorlagen **mit den Zusatz-LEDs**: W, WW, KW (Weiß-LED pur, warm, kalt), A (Amber-LED) und UV bzw. UV+B (UV voll mit einem dunklen Violett bzw. Blau).
 
+### Farbe holen: Pipette, Kamera, Bild
+
+Unten in der Farbauswahl (überall, wo ein Farbpunkt ist) holst du eine Farbe aus der Wirklichkeit:
+
+- **📷 Kamera:** Rückkamera mit Fadenkreuz in der Mitte. Auf etwas Farbiges richten (Pullover, Stoff, Blumen) – die gewählten Lampen
+  zeigen die Farbe **sofort** (höchstens 10-mal je Sekunde). **„✓ Übernehmen“** friert die Farbe ein, **„Abbrechen“** stellt die vorige
+  Farbe wieder her. Die Kamera geht im Browser nur über **HTTPS** oder direkt am Gerät (`localhost`); sonst erscheint ein Hinweis mit Link
+  zur [Anleitung HTTPS](HTTPS.md) und die Möglichkeit, ein Bild zu nehmen.
+- **🖼 Bild / 📸 Foto:** ein Bild wählen oder ein Foto aufnehmen (geht auch ohne HTTPS), dann ins Bild tippen oder das Fadenkreuz ziehen.
+  Die Lupe zeigt die Stelle vergrößert, der Rahmen darin den Messbereich. Das Bild bleibt auf dem Gerät, es wird nicht hochgeladen;
+  große Fotos werden verkleinert.
+- **💧 Pipette** (nur Chrome/Edge am PC): eine Farbe irgendwo vom Bildschirm nehmen, z. B. aus einem Bild oder einer Webseite.
+
+Gemessen wird der **Mittelwert eines kleinen Bereichs** (15 × 15 Bildpunkte), bei der Kamera zusätzlich über die Zeit geglättet. Danach
+wird die Farbe für Licht **verstärkt**: volle Helligkeit (wie hell, regelt der Helligkeitsregler) und kräftigere Sättigung – ein roter
+Pullover im Zimmerlicht wird klar rot statt grau-rot. Fast Graues wird Weiß (ein leichter Farbstich bleibt, z. B. Warmweiß), sehr Dunkles
+wird Schwarz (Lampen aus). **„Originalfarbe (nicht verstärkt)“** nimmt die Farbe genau so, wie gemessen. Weiß, Amber und UV der Lampen
+mischt LightDeck wie bei jeder anderen Farbe dazu.
+
 ### Layout „Automatisch“
 
 Ohne eigenes Layout zeigt Bedienen das Layout **Automatisch**. Es entsteht aus dem Projekt und bleibt von selbst aktuell – eine neue Szene,

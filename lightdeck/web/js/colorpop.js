@@ -3,10 +3,12 @@
 // statt der Auswahl des Browsers/Geräts. Drei Reiter: Farben (Vorlagen, zuletzt benutzt, Paletten), Farbfeld (Farbton/Sättigung
 // ziehen + Helligkeit) und Regler (Rot/Grün/Blau, Hex). Farbfeld und Regler wirken live: beim Ziehen kommen input-Ereignisse
 // (gedrosselt), beim Loslassen change – wie bei einer Eingabe, so funktioniert der übrige Code unverändert.
+// Unten: Farbe holen (Pipette, Kamera, Bild/Foto) – colorpick.js; deren Live-Vorschau geht über denselben Weg (live()).
 import { t } from './i18n.js';
 import { colorMix } from './colormix.js';
 import { splitColor, lightHex } from './core/colorcore.js';
 import { uiPrompt } from './uidialog.js';
+import { pickRowHtml, mountColorPick } from './colorpick.js';
 
 const RECENT_KEY = 'ldc.recentColors';
 const hex2 = (v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
@@ -122,7 +124,8 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
       ${specialList().length ? `<small class="muted">${t('Mit den Zusatz-LEDs der Lampen')}</small><div class="cpgrid big cpspecial">${specialList().map((sp) => {
         const c = specialHex(sp);
         return `<button type="button" class="cpsw sp" data-special="${sp.k}" style="--c:${c}" title="${esc(sp.name)}" aria-label="${esc(sp.name)}"><span>${sp.label}</span></button>`;
-      }).join('')}</div>` : ''}`}`;
+      }).join('')}</div>` : ''}`}
+      ${pickRowHtml()}`;
     pop.querySelectorAll('.cpsw').forEach((b) => b.classList.toggle('on', b.dataset.special ? b.dataset.special === target?.dataset.special : !target?.dataset.special && b.dataset.c.toLowerCase() === cur));
     syncFine();
   }
@@ -231,7 +234,7 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
       if (/^#[0-9a-f]{6}$/i.test(v)) { hsv = rgb2hsv(toRgb(v)); live(v.toLowerCase(), false, 'hex'); }
     }
   });
-  pop.addEventListener('change', (e) => { if (e.target.closest('.colorpop')) live(target?.value || '#ffffff', true, e.target.classList.contains('cphex') ? 'hex' : 'rgb'); });
+  pop.addEventListener('change', (e) => { if (e.target.closest('.colorpop') && !e.target.matches('[data-pickfile]')) live(target?.value || '#ffffff', true, e.target.classList.contains('cphex') ? 'hex' : 'rgb'); });
   let above = false;
   /** keep: beim Reiterwechsel auf derselben Seite der Farbe bleiben, solange es passt (sonst springt die Auswahl) */
   function place(keep) {
@@ -310,8 +313,26 @@ export function mountColorPop({ api, esc, banner, root, canSave = () => true }) 
     }
   });
   /* eine eigene Rückfrage (uidialog.js) über der Farbauswahl zählt nicht als „daneben“ */
-  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pop.contains(e.target) && e.target !== target && !e.target.closest?.('dialog.uidlg')) close(); });
-  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden && !document.querySelector('dialog.uidlg[open]')) { close(); e.stopPropagation(); } }, true);
+  document.addEventListener('pointerdown', (e) => { if (!pop.hidden && !pick.isOpen() && !pop.contains(e.target) && e.target !== target && !e.target.closest?.('dialog.uidlg')) close(); });
+  window.addEventListener('keydown', (e) => { if (e.key === 'Escape' && !pop.hidden && !pick.isOpen() && !document.querySelector('dialog.uidlg[open]')) { close(); e.stopPropagation(); } }, true);
+  // Farbe holen (Pipette, Kamera, Bild): Vorschau wie Ziehen im Farbfeld, „✓ Übernehmen“ wie Loslassen, „Abbrechen“ stellt alles wieder her
+  const EXTRA_DS = ['extra', 'extraMan', 'extraRgb', 'special'];
+  const pick = mountColorPick({ pop, hooks: {
+    host: () => pop.parentElement,
+    snapshot: () => { target = locate(); return target && { value: target.value, ds: Object.fromEntries(EXTRA_DS.map((k) => [k, target.dataset[k]])), dirty: dirtyLive, hsv: hsv.slice() }; },
+    preview: (hex) => { if (!target) return; hsv = rgb2hsv(toRgb(hex)); live(hex, false, 'pick'); },
+    apply: (hex) => { if (!target) return; hsv = rgb2hsv(toRgb(hex)); live(hex, true, 'pick'); if (!pop.hidden) { render(); place(true); } },
+    restore: (s) => {
+      target = locate(); if (!target || !s) return;
+      if (pendingInput) { clearTimeout(pendingInput); pendingInput = null; }
+      target.value = s.value;
+      for (const k of EXTRA_DS) { if (s.ds[k] === undefined) delete target.dataset[k]; else target.dataset[k] = s.ds[k]; }
+      hsv = s.hsv;
+      target.dispatchEvent(new Event('input', { bubbles: true }));   /* Lampen/Szene wieder auf die vorige Farbe */
+      dirtyLive = s.dirty;
+      if (!pop.hidden) render();
+    },
+  } });
   api.on?.('palette.list', () => { pals = null; });
   return { open, close, reload: () => { pals = null; } };
 }

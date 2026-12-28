@@ -1736,6 +1736,152 @@ await step('Farbe: Weiß und Amber automatisch – Warmweiß auf RGBW-Lampen set
   await page.click('#areas button[data-area="play"]');
 });
 
+await step('Farbauswahl › Farbe holen: Bild (Fadenkreuz ziehen, Live-Vorschau auf der Ausgabe, Abbrechen/Übernehmen), Kamera (Ersatz-Stream), Hinweis ohne HTTPS', async () => {
+  // Gruppe aus Lampen mit Rot und Blau, Szene mit der Gruppe (alles 0), läuft – so zeigt die Ausgabe (universe.values) die Live-Vorschau
+  const g = await page.evaluate(async () => {
+    const ok = new Set(window.ldc.st.show.fixtures.filter((f) => ['red', 'blue'].every((r) => f.channels.some((c) => c.role === r))).map((f) => f.qlcId));
+    return (await window.ldc.api.call('group.list')).filter((x) => x.fixtures.length && x.fixtures.every((id) => ok.has(id))).sort((a, b) => a.fixtures.length - b.fixtures.length)[0];
+  });
+  assert.ok(g, 'Gruppe mit Farb-Lampen');
+  const sc = await page.evaluate(async (gr) => {
+    const s = await window.ldc.api.call('scene.create', { name: 'Farbe-holen-Test' });
+    const fl = await window.ldc.api.call('fixture.list');
+    const values = fl.filter((f) => gr.fixtures.includes(f.id)).flatMap((f) => Array.from({ length: f.channels }, (_, ch) => ({ fixture: f.id, channel: ch, value: 0 })));
+    await window.ldc.api.call('scene.values.set', { id: s.id, values, groups: [gr.id] });
+    await window.ldc.api.call('function.start', { id: s.id });
+    return s;
+  }, g);
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('scenes');
+    const gsel = `#scEdit .scgcard[data-grp="${g.id}"] .grpcolor`;
+    for (let k = 0; ; k++) {
+      await page.waitForFunction((i) => document.querySelector(`#scList button[data-id="${i}"]`), { timeout: T(8000) }, sc.id);
+      await page.evaluate((i) => document.querySelector(`#scList button[data-id="${i}"]`).click(), sc.id);
+      const ok = await page.waitForFunction((sel) => document.querySelector('#scName')?.value === 'Farbe-holen-Test' && document.querySelector(sel), { timeout: T(3000) }, gsel).then(() => true, () => false);
+      if (ok) { await sleep(T(300)); if (await page.evaluate((sel) => document.querySelector('#scName')?.value === 'Farbe-holen-Test' && !!document.querySelector(sel), gsel)) break; }
+      if (k >= 5) assert.fail('Szene Farbe-holen-Test mit Gruppe im Editor');
+    }
+    const orig = await page.$eval(gsel, (e) => e.value);
+    /** Ausgabe (universe.values) der ersten Lampe: Rot und Blau */
+    const outRB = () => page.evaluate(async (q) => {
+      const f = window.ldc.st.show.fixtures.find((x) => x.qlcId === q), fl = (await window.ldc.api.call('fixture.list')).find((x) => x.id === q);
+      const v = (await window.ldc.api.call('universe.values', { universe: fl.universe })).values;
+      const at = (r) => v[fl.address - 1 + f.channels.findIndex((c) => c.role === r)];
+      return { r: at('red'), b: at('blue') };
+    }, g.fixtures[0]);
+    const waitOut = async (want, msg) => {
+      for (let i = 0; i < 50; i++) { const o = await outRB(); if (want(o)) return o; await sleep(T(150)); }
+      assert.fail(`${msg}: ${JSON.stringify(await outRB())}`);
+    };
+    const sceneRB = () => page.evaluate(async (i, q) => {
+      const f = window.ldc.st.show.fixtures.find((x) => x.qlcId === q), vals = (await window.ldc.api.call('scene.get', { id: i })).values;
+      const at = (r) => vals.find((v) => v.fixture === q && v.channel === f.channels.findIndex((c) => c.role === r))?.value;
+      return { r: at('red'), b: at('blue') };
+    }, sc.id, g.fixtures[0]);
+    const openPop = async () => {
+      await clickNow(gsel);
+      await page.waitForSelector('.colorpop:not([hidden]) [data-pick="cam"]', { timeout: T(3000) });
+    };
+    /** im Browser ein PNG erzeugen (links gedecktes Rot, rechts gedecktes Blau) und in die Dateiwahl der Farbauswahl legen */
+    const choosePng = () => page.evaluate(async () => {
+      const c = document.createElement('canvas'); c.width = 400; c.height = 300;
+      const x = c.getContext('2d');
+      x.fillStyle = 'rgb(150,50,55)'; x.fillRect(0, 0, 200, 300);
+      x.fillStyle = 'rgb(70,90,140)'; x.fillRect(200, 0, 200, 300);
+      const b = await new Promise((r) => c.toBlob(r, 'image/png'));
+      const inp = document.querySelector('.colorpop [data-pickfile]:not([capture])');
+      const dt = new DataTransfer(); dt.items.add(new File([b], 'farben.png', { type: 'image/png' }));
+      inp.files = dt.files; inp.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    const drag = async (fx, fy) => {   // Fadenkreuz von der Mitte an eine Stelle ziehen (Bruchteil der Bühne)
+      const st = await (await page.waitForSelector('.cpick:not([hidden]) .cpkstage.img', { timeout: T(3000) })).boundingBox();
+      await page.mouse.move(st.x + st.width / 2, st.y + st.height / 2); await page.mouse.down();
+      await page.mouse.move(st.x + st.width * fx, st.y + st.height * fy, { steps: 6 }); await page.mouse.up();
+    };
+    await openPop();
+    assert.strictEqual(await page.$$eval('.colorpop [data-pickfile]', (l) => l.map((e) => e.getAttribute('capture')).join('|')), '|environment', 'Bild wählen + Foto aufnehmen');
+    assert.ok(await page.$eval('.colorpop [data-pick="cam"]', (b) => !!b.getAttribute('aria-label')), 'Knopf mit Beschriftung');
+    // ---- Bild: Fadenkreuz nach links (Rot) → Ausgabe rot, nach rechts (Blau) → Ausgabe blau; Abbrechen stellt alles wieder her
+    await choosePng();
+    await page.waitForFunction(() => /^#[0-9a-f]{6}$/.test(document.querySelector('.cpick:not([hidden]) .cpkhex')?.textContent || ''), { timeout: T(5000) });
+    await drag(0.3, 0.5);
+    await page.waitForFunction(() => document.querySelector('.cpick .cpkhex').textContent === '#ff000d', { timeout: T(3000) });
+    assert.strictEqual(await page.$eval('.cpick .cpkmeas', (e) => e.textContent), '#963237', 'gemessen: Mittelwert des Bereichs');
+    await waitOut((o) => o.r === 255 && o.b < 30, 'Live-Vorschau rot');
+    assert.strictEqual(await page.$eval(gsel, (e) => e.value), '#ff000d', 'Farbpunkt zeigt die Vorschau');
+    await drag(0.8, 0.4);
+    await page.waitForFunction(() => document.querySelector('.cpick .cpkhex').textContent === '#1457ff', { timeout: T(3000) });
+    await waitOut((o) => o.b === 255 && o.r < 40, 'Live-Vorschau blau');
+    // Originalfarbe: unverändert, wieder aus
+    await clickNow('.cpick [data-raw]');
+    await page.waitForFunction(() => document.querySelector('.cpick .cpkhex').textContent === '#465a8c', { timeout: T(3000) });
+    await clickNow('.cpick [data-raw]');
+    await page.waitForFunction(() => document.querySelector('.cpick .cpkhex').textContent === '#1457ff', { timeout: T(3000) });
+    // Lupe und Fadenkreuz folgen
+    assert.ok(await page.$eval('.cpick .cpkloupe', (l) => l.offsetWidth > 50), 'Lupe sichtbar');
+    await clickNow('.cpick .cpkbtns [data-k="cancel"]');
+    await page.waitForFunction(() => document.querySelector('.cpick').hidden, { timeout: T(3000) });
+    await waitOut((o) => o.r === 0 && o.b === 0, 'Abbrechen: Ausgabe wie vorher');
+    assert.strictEqual(await page.$eval(gsel, (e) => e.value), orig, 'Abbrechen: Farbpunkt wie vorher');
+    assert.ok(await page.$('.colorpop:not([hidden])'), 'Farbauswahl bleibt offen');
+    await sleep(T(500));
+    assert.deepStrictEqual(await sceneRB(), { r: 0, b: 0 }, 'Abbrechen: Szene unverändert');
+    // ---- Bild: Rot wählen, Übernehmen → Szene hat Rot
+    await choosePng();
+    await page.waitForFunction(() => /^#/.test(document.querySelector('.cpick:not([hidden]) .cpkhex')?.textContent || ''), { timeout: T(5000) });
+    await drag(0.2, 0.7);
+    await page.waitForFunction(() => document.querySelector('.cpick .cpkhex').textContent === '#ff000d', { timeout: T(3000) });
+    await clickNow('.cpick [data-k="ok"]');
+    await page.waitForFunction((sel) => document.querySelector(sel)?.value === '#ff000d', { timeout: T(3000) }, gsel);
+    for (let i = 0; i < 40 && (await sceneRB()).r !== 255; i++) await sleep(T(150));
+    const sv = await sceneRB();
+    assert.ok(sv.r === 255 && sv.b < 30, 'Übernehmen: Szene rot ' + JSON.stringify(sv));
+    assert.strictEqual(await page.evaluate(() => JSON.parse(localStorage.getItem('ldc.recentColors'))[0]), '#ff000d', 'zuletzt benutzt');
+    // ---- Kamera: Ersatz-Stream (Canvas in gedecktem Blau) statt echter Kamera; Abbrechen stoppt die Kamera und stellt Rot wieder her
+    await page.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 160; c.height = 120;
+      const x = c.getContext('2d');
+      const paint = () => { x.fillStyle = 'rgb(70,90,140)'; x.fillRect(0, 0, 160, 120); };
+      paint(); window.__camPaint = setInterval(paint, 50);
+      window.__camOrig = navigator.mediaDevices?.getUserMedia;
+      navigator.mediaDevices.getUserMedia = async (o) => { window.__camAsk = o; const s = c.captureStream(20); window.__camTracks = s.getTracks(); return s; };
+    });
+    await clickNow('.colorpop [data-pick="cam"]');
+    await page.waitForFunction(() => document.querySelector('.cpick .cpkhex')?.textContent === '#1457ff', { timeout: T(8000) });
+    assert.strictEqual(await page.evaluate(() => window.__camAsk.video.facingMode.ideal), 'environment', 'Rückkamera bevorzugt');
+    assert.ok(await page.$('.cpick .cpkstage.cam .cpkcross'), 'Fadenkreuz');
+    await waitOut((o) => o.b === 255 && o.r < 40, 'Kamera: Live-Vorschau blau');
+    await clickNow('.cpick .cpkbtns [data-k="cancel"]');
+    await waitOut((o) => o.r === 255 && o.b < 30, 'Kamera abgebrochen: wieder rot');
+    assert.ok(await page.evaluate(() => window.__camTracks.every((tr) => tr.readyState === 'ended')), 'Kamera gestoppt');
+    await page.evaluate(() => { clearInterval(window.__camPaint); if (window.__camOrig) navigator.mediaDevices.getUserMedia = window.__camOrig; });
+    // ---- ohne HTTPS: Hinweis mit Link zur Anleitung und Bild/Foto statt Kamera
+    await page.evaluate(() => { window.__sc = Object.getOwnPropertyDescriptor(window, 'isSecureContext'); Object.defineProperty(window, 'isSecureContext', { value: false, configurable: true }); });
+    try {
+      await clickNow('.colorpop [data-pick="cam"]');
+      await page.waitForSelector('.cpick:not([hidden]) .cpkhint', { timeout: T(3000) });
+      assert.match(await page.$eval('.cpick .cpkhint', (e) => e.textContent), /HTTPS/);
+      assert.strictEqual(await page.$$eval('.cpick .cpkhint [data-pickfile]', (l) => l.length), 2, 'Bild/Foto angeboten');
+      await clickNow('.cpick [data-help="HTTPS.md"]');
+      await page.waitForFunction(() => document.querySelector('#dlgHelp')?.open && /Caddy/.test(document.querySelector('#hlBody')?.textContent || ''), { timeout: T(5000) });
+      await page.keyboard.press('Escape');
+      await page.waitForFunction(() => !document.querySelector('#dlgHelp').open, { timeout: T(3000) });
+      assert.ok(await page.$('.cpick:not([hidden]) .cpkhint'), 'Hinweis bleibt nach der Hilfe');
+      await clickNow('.cpick .cpkhint [data-k="cancel"]');
+      await page.waitForFunction(() => document.querySelector('.cpick').hidden, { timeout: T(3000) });
+    } finally {
+      await page.evaluate(() => { if (window.__sc) Object.defineProperty(window, 'isSecureContext', window.__sc); else delete window.isSecureContext; });
+    }
+    assert.strictEqual(await page.$eval(gsel, (e) => e.value), '#ff000d', 'Hinweis ändert nichts');
+    await page.keyboard.press('Escape');
+    await page.waitForFunction(() => document.querySelector('.colorpop').hidden, { timeout: T(3000) });
+  } finally {
+    await page.evaluate((i) => window.ldc.api.call('function.stop', { id: i }).catch(() => {}).then(() => window.ldc.api.call('function.delete', { id: i })), sc.id).catch(() => {});
+  }
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Szenen-Editor: Lampen im Raumbild auswählen (Grundriss antippen, Rahmen), Leiste färbt sie in der Szene, nichts verschoben', async () => {
   await page.click('#areas button[data-area="setup"]');
   const sc = await page.evaluate(() => window.ldc.api.call('scene.create', { name: 'Raumwahl-Test' }));
