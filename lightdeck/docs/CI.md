@@ -17,7 +17,7 @@ Unit-Tests, Docker-Image, Release) und **Windows** (Installer bauen, installiere
 
 | Job | Tests (Stand nicht schon grün) | Stand schon grün (nur `develop`, neuer Ablauf) |
 |---|---|---|
-| Debian-Paket je Distribution/Architektur | Start, `/app/`, API v1 (`smoke_api_v1.py`), Übersetzungen (`i18n-check`), MCP, Smart Home, API v2 (mit Update-Test), `web_import`, `qlcexport`, `colorcore`, `colorsample`, `scenecolor`, `autolayout`, `seqgen`, `audioanalysis`, `rooms`, offener Zugang (`auth_open`) | Start, `/app/`, API v1, Übersetzungen, offener Zugang |
+| Debian-Paket je Distribution/Architektur | Start, `/app/`, API v1 (`smoke_api_v1.py`), Übersetzungen (`i18n-check`), MCP, Smart Home, API v2 (mit Update-Test), `web_import`, `qlcexport`, `colorcore`, `colorsample`, `scenecolor`, `autolayout`, `healthcheck`, `seqgen`, `audioanalysis`, `rooms`, offener Zugang (`auth_open`) | Start, `/app/`, API v1, Übersetzungen, offener Zugang |
 | Debian-Paket bookworm amd64 (Browser-Test) | Start, API v1, Übersetzungen, Browser-Test `web_live` (frischer Server, wie lokal `lightdeck/dev/test-web.sh`), offener Zugang | entfällt |
 | Unit-Tests QLC+ 5 | `cmake --build build --target check` | übersprungen |
 | Windows | alte Fassung installieren und laufend überinstallieren (Smart Home `/SMARTHOME=1`, Neustart, Fassung prüfen); danach ohne Fenster: Smart Home, HTTPS-Update-Prüfung, API v2, `web_import` … `rooms`; Update aus der App; Installation nach „Prüfung Ä“ (`/SMARTHOME=0`, Umlaute); HTTPS, Hue-DTLS, Beenden (`quit`), Gegenprobe ohne `tls\` | nur Bauen, alte Fassung überinstallieren, Neustart und Fassung prüfen |
