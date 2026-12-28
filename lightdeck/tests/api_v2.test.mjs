@@ -3293,6 +3293,44 @@ await step('Geräte-Bibliothek: Lieder (library.songs.*), Pfade, Grenzen, Rechte
   assert.deepStrictEqual([rr.librarySongs.written, rr.librarySongs.skipped.sort()], [['Gut.ldcsong'], ['../böse.ldcsong', 'Kaputt.ldcsong']]);
   for (const file of ['Gut.ldcsong', 'Bib-Lied.ldcsong']) await a.call('library.songs.delete', { file });
 
+  // große Sicherung (über 4 MB, mehr als eine WebSocket-Nachricht): herunterladen und einspielen über HTTP, nur Admin
+  const pad = (n) => ({ ...data, qxw: sub.xml + ' '.repeat(n) });
+  for (const name of ['Groß 1', 'Groß 2']) assert.ok((await a.call('library.songs.put', { name, data: pad(2400 * 1024) })).result, name);
+  const dl = await fetch(HTTP + '/api/v2/backup', { headers: { Cookie: adminCookie } });
+  assert.strictEqual(dl.status, 200);
+  assert.match(dl.headers.get('content-disposition') || '', /^attachment; filename\*=UTF-8''lightdeck-sicherung-/);
+  const bigText = await dl.text();
+  assert.ok(bigText.length > 4.5 * 1024 * 1024, 'Sicherung größer als 4 MB: ' + bigText.length);
+  const bigB = JSON.parse(bigText);
+  assert.ok(['Groß 1.ldcsong', 'Groß 2.ldcsong'].every((f) => bigB.library.songs.some((x) => x.file === f)), 'beide Lieder in der Sicherung');
+  assert.ok(!bigText.includes(ADMIN_PW), 'keine Zugänge');
+  assert.strictEqual((await fetch(HTTP + '/api/v2/backup')).status, 403, 'Gast darf nicht herunterladen');
+  for (const f of ['Groß 1.ldcsong', 'Groß 2.ldcsong']) await a.call('library.songs.delete', { file: f });
+  const post = (q, body, headers = {}) => fetch(HTTP + '/api/v2/backup/restore' + q, { method: 'POST', headers: { Origin: HTTP, Cookie: adminCookie, 'Content-Type': 'application/json', ...headers }, body });
+  assert.strictEqual((await fetch(HTTP + '/api/v2/backup/restore', { method: 'POST', headers: { Origin: HTTP }, body: bigText })).status, 403, 'Gast darf nicht einspielen');
+  assert.strictEqual((await post('', bigText, { Origin: 'http://boese.example' })).status, 403, 'fremde Herkunft');
+  assert.strictEqual((await fetch(HTTP + '/api/v2/backup', { method: 'POST', headers: { Origin: HTTP, Cookie: adminCookie }, body: '{}' })).status, 405);
+  assert.strictEqual((await post('', '{kaputt')).status, 400, 'kein JSON');
+  assert.strictEqual((await (await post('', JSON.stringify({ format: 'x' }))).json()).error.code, 'invalid', 'keine Sicherung');
+  const t0 = Date.now();
+  const up = await post('?overwrite=0', bigText);
+  const upJ = await up.json();
+  assert.strictEqual(up.status, 200, JSON.stringify(upJ));
+  console.log(`    (Sicherung ${Math.round(bigText.length / 1024)} KB eingespielt: ${Date.now() - t0} ms)`);
+  assert.deepStrictEqual(upJ.result.librarySongs.written.filter((f) => f.startsWith('Groß')).sort(), ['Groß 1.ldcsong', 'Groß 2.ldcsong'], JSON.stringify(upJ.result.librarySongs));
+  assert.ok(upJ.result.projects.written.length === 0, 'ohne Überschreiben bleiben vorhandene Projekte');
+  // Einspielen prüft weiter Namen und Inhalt (auch über HTTP)
+  const evilBig = JSON.stringify({ ...bigB, projects: [{ name: '../böse', xml: '<Workspace/>' }], fixtureDefinitions: [], library: { songs: [{ file: '../böse.ldcsong', data }] } });
+  const ev = (await (await post('?overwrite=1', evilBig)).json()).result;
+  assert.deepStrictEqual([ev.projects.skipped, ev.librarySongs.skipped], [['../böse'], ['../böse.ldcsong']]);
+  for (const f of ['Groß 1.ldcsong', 'Groß 2.ldcsong']) assert.ok((await a.call('library.songs.delete', { file: f })).result.deleted, f);
+  // automatische Sicherung direkt auf dem Gerät einspielen (system.restore {name}), ohne sie erst herunterzuladen
+  const mine = (await a.call('system.backups.create')).result.name;
+  const byName = (await a.call('system.restore', { name: mine })).result;
+  assert.ok(byName.projects.written.length === 0 && byName.projects.skipped.length > 0, JSON.stringify(byName.projects));
+  assert.strictEqual((await a.call('system.restore', { name: '../lightdeck-auth.json' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('system.restore', { name: 'auto-20000101-000000.json' })).error.code, 'notfound');
+
   // Gerätetypen: nur in der Projektdatei → auf dem Gerät speichern; Verwendung in gespeicherten Projekten; löschen
   const def = `<?xml version="1.0" encoding="UTF-8"?>
 <!DOCTYPE FixtureDefinition>

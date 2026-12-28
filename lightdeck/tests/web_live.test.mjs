@@ -5541,6 +5541,8 @@ await step('Sicherung des Geräts herunterladen und wieder einspielen', async ()
   assert.ok(b.projects.some((p) => p.name === 'Unsere Kirche'), 'Projekt in der Sicherung');
   // als anderes Projekt wieder einspielen (Datei hochladen, Rückfragen bestätigen)
   b.projects = [{ name: 'Kirche aus Sicherung', xml: b.projects.find((p) => p.name === 'Unsere Kirche').xml }]; b.autostart = null;
+  // größer als eine WebSocket-Nachricht (4 MB, z. B. mit der Lieder-Bibliothek): geht über HTTP (POST /api/v2/backup/restore)
+  b.padding = 'x'.repeat(5 * 1024 * 1024);
   const file = `/tmp/ldc-sicherung-${process.pid}.json`;
   fs.writeFileSync(file, JSON.stringify(b));
   dialogAnswer = {};

@@ -125,7 +125,7 @@
  "Die Datei ist keine Sicherung von LightDeck Console.": "Le fichier n’est pas une sauvegarde de LightDeck Console.",
  "Die PIN braucht 4–12 Zeichen.": "Le PIN doit comporter 4–12 caractères.",
  "Die Punkte unten als Text ausgeben (zum Kopieren)": "Afficher les points ci-dessous sous forme de texte (à copier)",
- "Die Sicherung ist zu groß zum Einspielen über den Browser (höchstens 3,5 MB).": "La sauvegarde est trop volumineuse pour être restaurée via le navigateur (3,5 Mo maximum).",
+ "Die Sicherung ist zu groß zum Einspielen (höchstens 64 MB).": "La sauvegarde est trop volumineuse pour être restaurée (64 Mo maximum).",
  "Die beiden Passwörter sind verschieden.": "Les deux mots de passe sont différents.",
  "Diese Fassung": "Cette version",
  "Diese Fassung ist selbst gebaut – Updates kommen über Git.": "Cette version est compilée par vos soins – les mises à jour passent par Git.",

@@ -125,7 +125,7 @@
  "Die Datei ist keine Sicherung von LightDeck Console.": "Plik nie jest kopią zapasową LightDeck Console.",
  "Die PIN braucht 4–12 Zeichen.": "PIN musi mieć 4–12 znaków.",
  "Die Punkte unten als Text ausgeben (zum Kopieren)": "Wypisz poniższe punkty jako tekst (do skopiowania)",
- "Die Sicherung ist zu groß zum Einspielen über den Browser (höchstens 3,5 MB).": "Kopia jest za duża, aby wczytać ją przez przeglądarkę (maks. 3,5 MB).",
+ "Die Sicherung ist zu groß zum Einspielen (höchstens 64 MB).": "Kopia jest za duża, aby ją wczytać (maks. 64 MB).",
  "Die beiden Passwörter sind verschieden.": "Oba hasła są różne.",
  "Diese Fassung": "Ta wersja",
  "Diese Fassung ist selbst gebaut – Updates kommen über Git.": "Ta wersja jest zbudowana samodzielnie – aktualizacje idą przez Git.",

@@ -13,6 +13,7 @@ import { ROOMS } from '../sim/rooms.js';
  */
 /** Obergrenze für Uploads über die WebSocket-Verbindung (der Server nimmt höchstens 4 MB je Nachricht an) */
 const MAX_UPLOAD = 3.5 * 1024 * 1024;
+const MAX_BACKUP = 64 * 1024 * 1024;   // Sicherung einspielen über HTTP (Grenze im Server)
 
 export function mountProjects(ctx) {
   const { api, $, esc, banner } = ctx;
@@ -138,13 +139,21 @@ export function mountProjects(ctx) {
   };
   // Für originales QLC+: ZIP mit Gerätetypen, Begleitdatei und Anleitung (qlcexportdlg.js, Stufe K1)
   $('#pjQlcExport').onclick = () => openQlcExport(ctx);
-  // Sicherung des Geräts (system.backup/restore): eine JSON-Datei mit allen Projekten, Definitionen, Einstellungen
+  // Sicherung des Geräts: eine JSON-Datei mit allen Projekten, Definitionen, Liedern, Einstellungen. Über HTTP
+  // (GET /api/v2/backup, POST /api/v2/backup/restore), weil sie mit der Lieder-Bibliothek größer als eine WebSocket-Nachricht (4 MB) wird
+  const backupHttp = async (url, opts = {}) => {
+    const r = await fetch(url, { credentials: 'same-origin', ...opts });
+    const text = await r.text();
+    let j = null; try { j = JSON.parse(text); } catch (_) { /* unten */ }
+    if (!r.ok || !j) throw new Error(j?.error?.message || ('HTTP ' + r.status));
+    return { json: j, text };
+  };
   $('#pjBackup').onclick = async () => {
     try {
-      const b = await api.call('system.backup');
+      const { json: b, text } = await backupHttp('/api/v2/backup');
       if (b.modified && !(await uiConfirm(t('Das geöffnete Projekt hat ungespeicherte Änderungen – die sind nicht in der Sicherung. Trotzdem sichern?'), { ok: t('Trotzdem sichern') }))) return;
       const a = document.createElement('a');
-      a.href = URL.createObjectURL(new Blob([JSON.stringify(b)], { type: 'application/json' }));
+      a.href = URL.createObjectURL(new Blob([text], { type: 'application/json' }));
       a.download = `lightdeck-sicherung-${b.device || 'geraet'}-${new Date().toISOString().slice(0, 10)}.json`;
       document.body.append(a); a.click(); a.remove();
       setTimeout(() => URL.revokeObjectURL(a.href), 2000);
@@ -176,7 +185,7 @@ export function mountProjects(ctx) {
       const b = await api.call('system.backups.get', { name });
       if (!(await uiConfirm(t('Sicherung vom {date} zurückholen?\n{p} gespeicherte Projekte und {d} eigene Gerätedefinitionen werden überschrieben (der bisherige Stand bleibt jeweils als Version).',
         { date: new Date(b.created).toLocaleString(locale()), p: b.projects.length, d: b.fixtureDefinitions.length }), { danger: true, ok: t('Zurückholen') }))) return;
-      const r = await api.call('system.restore', { backup: b, overwrite: true });
+      const r = await api.call('system.restore', { name, overwrite: true });   // liegt auf dem Gerät, nicht erst hochladen
       let msg = t('Zurückgeholt: {p} Projekte, {d} Gerätedefinitionen.', { p: r.projects.written.length, d: r.fixtureDefinitions.written.length });
       if (b.current?.xml && (await uiConfirm(b.current.name
         ? t('Auch das damals geöffnete Projekt „{name}“ jetzt laden?\nNicht gespeicherte Änderungen am jetzigen Projekt gehen verloren.', { name: b.current.name })
@@ -190,7 +199,7 @@ export function mountProjects(ctx) {
   $('#pjRestoreFile').addEventListener('change', async (e) => {
     const file = e.target.files[0]; e.target.value = '';
     if (!file) return;
-    if (file.size > MAX_UPLOAD) { banner(t('Die Sicherung ist zu groß zum Einspielen über den Browser (höchstens 3,5 MB).'), 'bad'); return; }
+    if (file.size > MAX_BACKUP) { banner(t('Die Sicherung ist zu groß zum Einspielen (höchstens 64 MB).'), 'bad'); return; }
     let b;
     try { b = JSON.parse(await file.text()); } catch (_) { banner(t('Die Datei ist keine Sicherung von LightDeck Console.'), 'bad'); return; }
     if (b?.format !== 'lightdeck-backup') { banner(t('Die Datei ist keine Sicherung von LightDeck Console.'), 'bad'); return; }
@@ -200,7 +209,7 @@ export function mountProjects(ctx) {
       : t('Sicherung vom {date} ({device}) einspielen?\n{p} Projekte, {d} eigene Gerätedefinitionen.', vars), { ok: t('Einspielen') }))) return;
     const overwrite = (await uiConfirm(t('Projekte und Definitionen mit gleichem Namen überschreiben?\nDer bisherige Stand bleibt jeweils als Version erhalten.'), { danger: true, ok: t('Überschreiben'), cancel: t('Vorhandene behalten') }));
     try {
-      const r = await api.call('system.restore', { backup: b, overwrite });
+      const r = (await backupHttp('/api/v2/backup/restore?overwrite=' + (overwrite ? 1 : 0), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: file })).json.result;
       const res = { p: r.projects.written.length, d: r.fixtureDefinitions.written.length, kept: r.projects.skipped.join(', ') };
       banner(r.projects.skipped.length ? t('Eingespielt: {p} Projekte, {d} Gerätedefinitionen · behalten: {kept}.', res) : t('Eingespielt: {p} Projekte, {d} Gerätedefinitionen.', res));
       setTimeout(() => banner(''), 6000);

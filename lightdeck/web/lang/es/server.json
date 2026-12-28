@@ -284,5 +284,7 @@
  "Installer konnte nicht geladen werden ({1})": "No se pudo descargar el instalador ({1})",
  "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "La suma de verificación del instalador no coincide; el archivo se descartó y no se instaló nada. Vuelve a intentarlo en unos minutos (puede que la versión se esté renovando).",
  "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "No se pudo iniciar el instalador; descárgalo y ejecútalo manualmente",
- "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "El instalador no actualizó LightDeck; descárgalo y ejecútalo manualmente"
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "El instalador no actualizó LightDeck; descárgalo y ejecútalo manualmente",
+ "Sicherung nur für Admins": "Copia de seguridad solo para administradores",
+ "Keine Sicherung von LightDeck Console (kein JSON)": "No es una copia de seguridad de LightDeck Console (no es JSON)"
 }

@@ -29,8 +29,12 @@
 #include <QCryptographicHash>
 #include <QJsonDocument>
 
+#include <QUrlQuery>
+
 #include "ldcapi.h"
 #include "ldcmcp.h"
+#include "qhttprequest.h"
+#include "qhttpresponse.h"
 #include "doc.h"
 #include "qlcconfig.h"
 #include "qlcfixturedefcache.h"
@@ -41,6 +45,11 @@
  *     "projects": [{ "name", "xml" }], "autostart": "<name>"|null,
  *     "fixtureDefinitions": [{ "filename", "xml" }], "settings": { "autosaveMinutes": 5 } }
  * Zugänge (Passwörter, PINs, Sitzungen) sind bewusst nicht enthalten.
+ * Mit der Lieder-Bibliothek (bis 20 MB) wird eine Sicherung größer als eine WebSocket-Nachricht (4 MB). Deshalb auch über HTTP:
+ *   GET  /api/v2/backup                        Sicherung herunterladen (wie system.backup)
+ *   POST /api/v2/backup/restore?overwrite=1    Sicherung einspielen (Inhalt = JSON-Datei, höchstens 64 MB; wie system.restore)
+ * und system.restore {name} spielt eine automatische Sicherung direkt auf dem Gerät ein (ohne Hin und Her über den Browser).
+ * Alles nur für Admins, POST nur von derselben Herkunft.
  */
 
 static const QRegularExpression backupNameRx("^[\\p{L}\\p{N}][\\p{L}\\p{N} ._()-]{0,59}$");
@@ -216,78 +225,158 @@ QJsonValue LdcApi::dispatchBackup(Client &client, const QString &method, const Q
 
     if (method == "system.restore")
     {
-        const QJsonObject b = params.value("backup").toObject();
-        if (b.value("format").toString() != "lightdeck-backup" || b.value("version").toInt() != 1)
-            return fail("invalid", "Keine Sicherung von LightDeck Console (oder eine neuere Fassung)");
-        const bool overwrite = params.value("overwrite").toBool();
-        QDir().mkpath(dir.absolutePath());
-        QJsonArray written, skipped, defsWritten, defsSkipped;
-        for (const QJsonValue &v : b.value("projects").toArray())
+        // automatische Sicherung auf dem Gerät (Name aus system.backups.list) oder mitgeschickte Sicherung
+        QJsonObject b;
+        if (params.contains("name"))
         {
-            const QString name = v.toObject().value("name").toString();
-            const QString xml = v.toObject().value("xml").toString();
-            if (!backupNameRx.match(name).hasMatch() || name.contains("..") || !xml.contains("<Workspace"))
+            const QString name = params.value("name").toString();
+            if (!backupFileRx.match(name).hasMatch())
+                return fail("invalid", "\"name\" ungültig");
+            QFile f(QDir(backupsDir()).absoluteFilePath(name));
+            if (!f.open(QIODevice::ReadOnly))
+                return fail("notfound", "Sicherung nicht gefunden");
+            b = QJsonDocument::fromJson(f.readAll()).object();
+        }
+        else
+            b = params.value("backup").toObject();
+        return restoreBackup(client, b, params.value("overwrite").toBool(), errCode, errMsg);
+    }
+    return fail("unknown", "Unbekannte Methode: " + method);
+}
+
+QJsonValue LdcApi::restoreBackup(Client &client, const QJsonObject &b, bool overwrite, QString &errCode, QString &errMsg)
+{
+    auto fail = [&](const QString &code, const QString &msg) { errCode = code; errMsg = msg; return QJsonValue(); };
+    const QDir dir(projectsDir());
+    const QDir defDir = QLCFixtureDefCache::userDefinitionDirectory();
+    if (b.value("format").toString() != "lightdeck-backup" || b.value("version").toInt() != 1)
+        return fail("invalid", "Keine Sicherung von LightDeck Console (oder eine neuere Fassung)");
+    QDir().mkpath(dir.absolutePath());
+    QJsonArray written, skipped, defsWritten, defsSkipped;
+    for (const QJsonValue &v : b.value("projects").toArray())
+    {
+        const QString name = v.toObject().value("name").toString();
+        const QString xml = v.toObject().value("xml").toString();
+        if (!backupNameRx.match(name).hasMatch() || name.contains("..") || !xml.contains("<Workspace"))
+        {
+            skipped.append(name);
+            continue;
+        }
+        const QString path = dir.absoluteFilePath(name + ".qxw");
+        if (QFile::exists(path))
+        {
+            if (!overwrite)
             {
                 skipped.append(name);
                 continue;
             }
-            const QString path = dir.absoluteFilePath(name + ".qxw");
-            if (QFile::exists(path))
-            {
-                if (!overwrite)
-                {
-                    skipped.append(name);
-                    continue;
-                }
-                // bisherigen Stand als Version aufheben
-                keepProjectVersion(dir.absolutePath(), name, path, QStringLiteral("manual"));   // ldcapi_autosave.cpp
-                QFile::remove(path);
-            }
-            QFile f(path);
-            if (!f.open(QIODevice::WriteOnly))
-                return fail("failed", "Projekt konnte nicht geschrieben werden: " + name);
-            f.write(xml.toUtf8());
-            written.append(name);
+            // bisherigen Stand als Version aufheben
+            keepProjectVersion(dir.absolutePath(), name, path, QStringLiteral("manual"));   // ldcapi_autosave.cpp
+            QFile::remove(path);
         }
-        for (const QJsonValue &v : b.value("fixtureDefinitions").toArray())
-        {
-            const QString fn = v.toObject().value("filename").toString();
-            const QString xml = v.toObject().value("xml").toString();
-            if (!backupDefRx.match(fn).hasMatch() || fn.contains("..") || !xml.contains("<FixtureDefinition"))
-            {
-                defsSkipped.append(fn);
-                continue;
-            }
-            if (defDir.exists(fn) && !overwrite)
-            {
-                defsSkipped.append(fn);
-                continue;
-            }
-            if (m_doc->fixtureDefCache()->storeFixtureDef(fn, xml))
-                defsWritten.append(fn);
-            else
-                defsSkipped.append(fn);
-        }
-        const QJsonObject libSongs = librarySongsRestore(b.value("library").toObject().value("songs").toArray(), overwrite);
-        if (b.value("settings").toObject().contains("autosaveMinutes"))
-        {
-            m_autosaveMinutes = qBound(0, b.value("settings").toObject().value("autosaveMinutes").toInt(), 120);
-            QSettings().setValue("LightDeckConsole/autosaveMinutes", m_autosaveMinutes);
-        }
-        QJsonValue autostart;
-        const QString as = b.value("autostart").toString();
-        if (!as.isEmpty() && QFile::exists(dir.absoluteFilePath(as + ".qxw")))
-        {
-            QString e1, e2;
-            dispatchProject(client, "project.autostart.set", QJsonObject{ { "name", as } }, e1, e2);
-            if (e1.isEmpty())
-                autostart = as;
-        }
-        broadcast("project", "project.state", projectInfo());
-        return QJsonObject{ { "projects", QJsonObject{ { "written", written }, { "skipped", skipped } } },
-                            { "fixtureDefinitions", QJsonObject{ { "written", defsWritten }, { "skipped", defsSkipped } } },
-                            { "librarySongs", libSongs },
-                            { "autostart", autostart } };
+        QFile f(path);
+        if (!f.open(QIODevice::WriteOnly))
+            return fail("failed", "Projekt konnte nicht geschrieben werden: " + name);
+        f.write(xml.toUtf8());
+        written.append(name);
     }
-    return fail("unknown", "Unbekannte Methode: " + method);
+    for (const QJsonValue &v : b.value("fixtureDefinitions").toArray())
+    {
+        const QString fn = v.toObject().value("filename").toString();
+        const QString xml = v.toObject().value("xml").toString();
+        if (!backupDefRx.match(fn).hasMatch() || fn.contains("..") || !xml.contains("<FixtureDefinition"))
+        {
+            defsSkipped.append(fn);
+            continue;
+        }
+        if (defDir.exists(fn) && !overwrite)
+        {
+            defsSkipped.append(fn);
+            continue;
+        }
+        if (m_doc->fixtureDefCache()->storeFixtureDef(fn, xml))
+            defsWritten.append(fn);
+        else
+            defsSkipped.append(fn);
+    }
+    const QJsonObject libSongs = librarySongsRestore(b.value("library").toObject().value("songs").toArray(), overwrite);
+    if (b.value("settings").toObject().contains("autosaveMinutes"))
+    {
+        m_autosaveMinutes = qBound(0, b.value("settings").toObject().value("autosaveMinutes").toInt(), 120);
+        QSettings().setValue("LightDeckConsole/autosaveMinutes", m_autosaveMinutes);
+    }
+    QJsonValue autostart;
+    const QString as = b.value("autostart").toString();
+    if (!as.isEmpty() && QFile::exists(dir.absoluteFilePath(as + ".qxw")))
+    {
+        QString e1, e2;
+        dispatchProject(client, "project.autostart.set", QJsonObject{ { "name", as } }, e1, e2);
+        if (e1.isEmpty())
+            autostart = as;
+    }
+    broadcast("project", "project.state", projectInfo());
+    return QJsonObject{ { "projects", QJsonObject{ { "written", written }, { "skipped", skipped } } },
+                        { "fixtureDefinitions", QJsonObject{ { "written", defsWritten }, { "skipped", defsSkipped } } },
+                        { "librarySongs", libSongs },
+                        { "autostart", autostart } };
+}
+
+static void sendBackupJson(QHttpResponse *resp, int status, const QJsonObject &o, const QString &fileName = QString())
+{
+    const QByteArray body = QJsonDocument(o).toJson(QJsonDocument::Compact);
+    resp->setHeader("Content-Type", "application/json; charset=utf-8");
+    resp->setHeader("Cache-Control", "no-store");
+    if (!fileName.isEmpty())
+        resp->setHeader("Content-Disposition", "attachment; filename*=UTF-8''" + QString::fromLatin1(QUrl::toPercentEncoding(fileName)));
+    resp->setHeader("Content-Length", QString::number(body.size()));
+    resp->writeHead(status);
+    resp->end(body);
+}
+
+bool LdcApi::handleBackupHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who)
+{
+    const QString path = req->url().path();
+    if (path != "/api/v2/backup" && path != "/api/v2/backup/restore")
+        return false;
+    auto err = [&](int status, const QString &code, const QString &msg) {
+        sendBackupJson(resp, status, QJsonObject{ { "error", QJsonObject{ { "code", code }, { "message", msg } } } });
+        return true;
+    };
+    if (who.role < Admin)
+        return err(403, "forbidden", "Sicherung nur für Admins");
+    Client client;
+    client.role = who.role;
+    client.user = who.user;
+    client.remoteAddr = req->remoteAddress();
+    QString errCode, errMsg;
+
+    if (path == "/api/v2/backup")
+    {
+        if (req->methodString() != "HTTP_GET")
+            return err(405, "invalid", "nur GET");
+        const QJsonObject b = dispatchBackup(client, "system.backup", QJsonObject(), errCode, errMsg).toObject();
+        const QString file = QString("lightdeck-sicherung-%1-%2.json").arg(b.value("device").toString().isEmpty() ? QStringLiteral("geraet") : b.value("device").toString(),
+                                                                          QDate::currentDate().toString(Qt::ISODate));
+        sendBackupJson(resp, 200, b, file);
+        return true;
+    }
+
+    // einspielen: gleiche Herkunft (auch ohne LightDeck-Anmeldung, dort prüft webaccess-qml.cpp das nicht für alle POST)
+    if (req->methodString() != "HTTP_POST")
+        return err(405, "invalid", "nur POST");
+    if (!LdcAuth::originAllowed(req))
+        return err(403, "forbidden", "fremde Herkunft");
+    QJsonParseError pe;
+    const QJsonDocument doc = QJsonDocument::fromJson(req->body(), &pe);
+    if (pe.error != QJsonParseError::NoError || !doc.isObject())
+        return err(400, "invalid", "Keine Sicherung von LightDeck Console (kein JSON)");
+    const QString ov = QUrlQuery(req->url()).queryItemValue("overwrite");
+    const bool overwrite = ov == "1" || ov == "true";
+    const QJsonValue r = restoreBackup(client, doc.object(), overwrite, errCode, errMsg);
+    m_log.add(who.user, roleName(who.role), req->remoteAddress(), QStringLiteral("system.restore"),
+              QStringLiteral("HTTP, %1 KB").arg(req->body().size() / 1024), errMsg);
+    if (!errCode.isEmpty())
+        return err(errCode == "invalid" ? 400 : 500, errCode, errMsg);
+    sendBackupJson(resp, 200, QJsonObject{ { "result", r } });
+    return true;
 }

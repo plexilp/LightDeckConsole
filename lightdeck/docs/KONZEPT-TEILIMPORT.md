@@ -81,4 +81,6 @@ Vorerst nur Lampentypen und Lieder (Entscheidung Niklas, 2026-12-27).
 - „⬆ In die Bibliothek“ (⋯ am Lied) und „⬇ Aus der Bibliothek einfügen …“ (Liste mit Suche, Vorschau der Teile, Umbenennen/Löschen
   für Admins); eingefügt wird über den Dialog „Lied importieren“ (Lampen zuordnen oder neu anlegen).
 - Die Bibliothek gehört dem Gerät: nicht in `project.export`/Projektdateien, aber in der Sicherung des Geräts (`system.backup` ›
-  `library.songs`, `system.restore` prüft Namen und Inhalt wie `put`).
+  `library.songs`, `system.restore` prüft Namen und Inhalt wie `put`). Weil die Sicherung damit größer als eine WebSocket-Nachricht
+  (4 MB) werden kann, laden Herunterladen und Einspielen über HTTP (`GET /api/v2/backup`, `POST /api/v2/backup/restore`, bis 64 MB,
+  nur Admin); automatische Sicherungen spielt `system.restore {name}` direkt auf dem Gerät ein.
