@@ -150,6 +150,18 @@ Włączenie na Pi: `lightdeck kiosk an` (zobacz [Instrukcja Raspberry Pi](RASPBE
 Pod obrazem sali jest **uchwyt** (mały pasek): przeciągnięcie zmienia wysokość, zapamiętywaną osobno dla sekcji (Obsługa, Lista cue, Na żywo …) i urządzenia;
 **dwukrotne dotknięcie** resetuje. 🧰 Narzędzia › „▭ Scena” (lub klawisz S) całkowicie go ukrywa. Aby oszczędzić miejsce na tablecie: umieść obraz sali jako kafelek w layoucie.
 
+### Wygląd: pasek master po lewej, scena po lewej lub prawej
+
+⚙ Ustawienia › 📱 To urządzenie › **🪟 Wygląd**:
+
+- **Pasek master** (Master, Blackout, Wszystko wył., Awaria): po prawej (jak dotąd) lub po lewej.
+- **Scena** (widok 3D sali): u góry (jak dotąd), po lewej, po prawej lub wyłączona. Po lewej/prawej stoi obok treści – jak przy „Wybierz
+  w sali” w edytorze scen. Pionowy **uchwyt** obok zmienia szerokość (zapamiętywana dla każdego obszaru), **podwójne stuknięcie** ją resetuje.
+- Działa od razu i tylko na tym urządzeniu. Lewo/prawo od tabletu poziomo lub PC; na telefonie i w pionie scena zostaje u góry, a pasek master
+  na dole.
+- **Zapisz jako domyślne dla wszystkich urządzeń** (admin): urządzenia bez własnego wyboru przejmują je od razu, także nowe. Zapisane na
+  konsoli, nie w projekcie. **↺ Przywróć domyślne** zapomina własny wybór tego urządzenia.
+
 ## Lista cue (od operatora)
 
 Lista cue na nabożeństwo: „Teraz” i „Następny” duże, notatki do każdego kroku, **Dalej**.

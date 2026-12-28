@@ -1030,6 +1030,25 @@ await step('Neue Szenen automatisch ins Layout (autoScenes je Layout), auch Kopi
   await a.call('project.extra.set', { key: 'layouts', value: before ?? null });
 });
 
+await step('Aussehen: Vorgabe für alle Geräte (ui.defaults) – nur Admin, nur bekannte Werte, Ereignis an alle, nicht im Projekt', async () => {
+  const g = client(); await g.open; await g.until((e) => e.event === 'hello');
+  assert.deepStrictEqual((await g.call('ui.defaults.get')).result, { defaults: {} });
+  assert.strictEqual((await g.call('ui.defaults.set', { defaults: { master: 'left' } })).error.code, 'forbidden');
+  for (const bad of [{}, { defaults: 'left' }, { defaults: [] }, { defaults: { master: 'oben' } }, { defaults: { stage: 'unten' } }, { defaults: { stage: 1 } }, { defaults: { theme: 'dark' } }])
+    assert.strictEqual((await a.call('ui.defaults.set', bad)).error?.code, 'invalid', JSON.stringify(bad));
+  await g.call('subscribe', { topics: ['project'] });
+  const r = (await a.call('ui.defaults.set', { defaults: { master: 'left', stage: 'right' } })).result;
+  assert.deepStrictEqual(r, { defaults: { master: 'left', stage: 'right' } });
+  const ev = await g.until((e) => e.event === 'ui.defaults');
+  assert.deepStrictEqual(ev?.data, r, 'Ereignis ui.defaults an andere Geräte');
+  assert.deepStrictEqual((await g.call('ui.defaults.get')).result, r);
+  assert.ok(!/uiDefaults|lay-stage/.test((await a.call('project.export')).result?.xml || ''), 'nicht im Projekt');
+  assert.deepStrictEqual((await a.call('ui.defaults.set', { defaults: { stage: 'off' } })).result, { defaults: { stage: 'off' } });
+  assert.deepStrictEqual((await a.call('ui.defaults.set', { defaults: null })).result, { defaults: {} });
+  assert.deepStrictEqual((await g.call('ui.defaults.get')).result, { defaults: {} });
+  g.ws.close();
+});
+
 await step('Numpad exklusiv: Geräte auflisten, wählen, Tasten wirken als Eingang (Universe 0), abwählen', async () => {
   const g = (await a.call('keypad.get')).result;
   assert.strictEqual(typeof g.supported, 'boolean');

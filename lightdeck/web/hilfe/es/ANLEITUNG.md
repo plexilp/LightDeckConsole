@@ -151,6 +151,19 @@ Se activa en la Pi con `lightdeck kiosk an` (consulta el [manual de la Raspberry
 Bajo la imagen de la sala hay un **tirador** (una barrita): arrastrarlo cambia la altura, que se recuerda por área (Manejar, Lista de cues, Live …) y dispositivo;
 un **doble toque** la restablece. 🧰 Herramientas › «▭ Escenario» (o tecla S) la oculta por completo. Para ahorrar espacio en la tableta: pon la imagen de la sala como botón en el layout.
 
+### Apariencia: barra master a la izquierda, escenario a la izquierda o derecha
+
+⚙ Ajustes › 📱 Este dispositivo › **🪟 Apariencia**:
+
+- **Barra master** (Master, Blackout, Apagar todo, Emergencia): derecha (como hasta ahora) o izquierda.
+- **Escenario** (vista 3D de la sala): arriba (como hasta ahora), izquierda, derecha u oculto. A la izquierda/derecha queda junto al contenido,
+  como en «Elegir en la sala» del editor de escenas. El **asa** vertical de al lado cambia el ancho (se recuerda por área); un **doble toque**
+  lo restablece.
+- Se aplica al momento y solo en este dispositivo. Izquierda/derecha desde tableta en horizontal o PC; en el móvil y en vertical el escenario
+  queda arriba y la barra master abajo.
+- **Guardar como predeterminado para todos los dispositivos** (admin): los dispositivos sin elección propia lo adoptan al momento, también los
+  nuevos. Se guarda en la consola, no en el proyecto. **↺ Volver al predeterminado** olvida la elección propia de este dispositivo.
+
 ## Lista de cues (desde operador)
 
 Una lista para el culto: «Ahora» y «A continuación» en grande, notas por paso, **Siguiente**.

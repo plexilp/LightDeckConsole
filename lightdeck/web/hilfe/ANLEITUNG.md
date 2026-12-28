@@ -149,6 +149,18 @@ Einschalten am Pi: `lightdeck kiosk an` (siehe [Anleitung Raspberry Pi](RASPBERR
 Unter dem Raumbild ist ein **Griff** (kleiner Balken): ziehen ändert die Höhe, je Bereich (Bedienen, Ablauf, Live …) und Gerät gemerkt;
 **Doppeltipp** setzt sie zurück. 🧰 Werkzeuge › „▭ Bühne“ (oder Taste S) blendet es ganz aus. Platz sparen am Tablet: Raumbild als Kachel ins Layout setzen.
 
+### Aussehen: Master-Leiste links, Bühne links oder rechts
+
+⚙ Einstellungen › 📱 Dieses Gerät › **🪟 Aussehen**:
+
+- **Master-Leiste** (Master, Blackout, Alles aus, Notfall): rechts (wie bisher) oder links.
+- **Bühne** (3D-Raumbild): oben (wie bisher), links, rechts oder aus. Links/rechts steht sie neben dem Inhalt – wie beim „Im Raum auswählen“
+  im Szenen-Editor. Der senkrechte **Griff** daneben ändert die Breite (je Bereich gemerkt), **Doppeltipp** setzt sie zurück.
+- Gilt sofort und nur für dieses Gerät. Links/rechts gilt ab Tablet quer bzw. PC; auf dem Handy und hochkant bleibt die Bühne oben und die
+  Master-Leiste unten.
+- **Als Vorgabe für alle Geräte speichern** (Admin): Geräte ohne eigene Wahl übernehmen sie sofort, auch neue. Sie liegt auf dem Pult, nicht im
+  Projekt. **↺ Auf Vorgabe zurücksetzen** vergisst die eigene Wahl dieses Geräts.
+
 ## Ablauf (ab Bediener)
 
 Eine Ablaufliste für den Gottesdienst: „Jetzt“ und „Als Nächstes“ groß, Notizen je Schritt, **Weiter**.

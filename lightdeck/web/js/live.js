@@ -54,6 +54,7 @@ import { mountConnState } from './connstate.js';
 import { mountOverflow, closeOverflow } from './overflow.js';
 import { emptyCard } from './pagekit.js';   /* ⓘ-Hinweise, leere Zustände (Redesign R5) */
 import { mountSettings, stageQuality } from './settings.js';
+import { layout, stageSide, setDeviceLayout, onLayout, mountLayout } from './layout.js';   /* Aussehen: Master-Leiste, Bühne links/rechts */
 import { mountSaveState } from './savestate.js';
 import { mountOrient } from './orient.js';
 import { uiSelect } from './uiselect.js';
@@ -1870,10 +1871,13 @@ const phone = () => matchMedia('(max-width: 640px)').matches;
 // Einrichten auf schmaleren Bildschirmen (Tablet hochkant): Bühne standardmäßig aus – sonst bleibt für Editoren kaum Platz
 const setupNarrow = () => st.area === 'setup' && !phone() && matchMedia('(max-width: 1099px)').matches;
 // Auswahl im Raumbild (lampselect.js: Szenen-Editor, Sequenz-Schritt, Schnellzugriff …): Raumbild immer zeigen, ohne die gemerkte Einstellung zu ändern
-const stageOn = () => (st.area === 'room' || document.body.classList.contains('lampselecting') ? true : phone() ? st.prefs.stagePhone === true : setupNarrow() ? st.prefs.stageSetup === true : st.prefs.stage);
+// Einstellungen › Aussehen „Bühne: aus“ (layout.js) blendet sie wie der Knopf „Bühne“ aus; im Bereich Raum und beim Auswählen bleibt sie
+const stageOn = () => (st.area === 'room' || document.body.classList.contains('lampselecting') ? true : phone() ? st.prefs.stagePhone === true : setupNarrow() ? st.prefs.stageSetup === true : st.prefs.stage && layout().stage !== 'off');
 function toggleStage() {
   if (st.area === 'room') return;
-  if (phone()) st.prefs.stagePhone = !stageOn(); else if (setupNarrow()) st.prefs.stageSetup = !stageOn(); else st.prefs.stage = !st.prefs.stage;
+  if (phone()) st.prefs.stagePhone = !stageOn(); else if (setupNarrow()) st.prefs.stageSetup = !stageOn();
+  else if (layout().stage === 'off') { st.prefs.stage = true; setDeviceLayout({ stage: 'top' }); }   // „aus“ gewählt: Knopf holt sie oben zurück
+  else st.prefs.stage = !st.prefs.stage;
   localStorage.setItem(PREFS, JSON.stringify(st.prefs)); applyStage();
 }
 function applyStage() { $('#tStage').classList.toggle('on', stageOn()); $('#tStage').setAttribute('aria-pressed', String(stageOn())); placeStage(); syncLiveSubs(); }
@@ -1887,6 +1891,17 @@ function parkStage() {
 const drawerStageSlot = () => (document.body.classList.contains('lampselect-drawer') ? drawerSlots()?.stage || null : null);
 /** Schlüssel der gemerkten Höhe: je Bereich, in der Schublade eigener */
 const stageHKey = () => (drawerStageSlot() ? 'drawer' : st.area);
+/** Bühne links/rechts neben dem Inhalt (Einstellungen › Aussehen, nur Tablet quer/PC; nicht in der Schublade, nicht beim Auswählen –
+    dort gilt die eigene Aufteilung aus „Im Raum auswählen“) */
+const sideStage = () => (drawerStageSlot() || document.body.classList.contains('lampselecting') ? null : stageSide());
+const STAGE_W_MIN = 220;
+/** größte Breite der seitlichen Bühne: daneben bleiben mindestens 320 px für den Inhalt */
+const stageWMax = () => Math.max(STAGE_W_MIN, Math.round(($('main > .left')?.getBoundingClientRect().width || innerWidth) - 320));
+function placeSideWidth() {
+  const left = $('main > .left'); if (!left) return;
+  const w = st.prefs.stageW?.[st.area];
+  if (w) left.style.setProperty('--stage-w', Math.max(STAGE_W_MIN, Math.min(stageWMax(), w)) + 'px'); else left.style.removeProperty('--stage-w');
+}
 function placeStage() {
   const box = $('#stageBox'); if (!box) return;
   const home = $('#stageHome'), dslot = drawerStageSlot();
@@ -1906,34 +1921,68 @@ function placeStage() {
     parkStage();
     box.classList.remove('inwidget');
     box.hidden = !stageOn();
-    const h = st.prefs.stageH?.[stageHKey()];
+    const side = sideStage();
+    const h = side ? 0 : st.prefs.stageH?.[stageHKey()];
     box.style.height = h ? Math.max(80, Math.min(Math.round(innerHeight * (dslot ? 0.6 : 0.8)), h)) + 'px' : '';
     $('#stageGrip').hidden = box.hidden;
+    gripSide(side);
+    if (side) placeSideWidth();
   }
   resizeStage();
 }
-// Griff unter dem Raumbild: ziehen ändert die Höhe, Doppeltipp setzt sie zurück
+/** Griff waagerecht (unter der Bühne) oder senkrecht (neben der seitlichen Bühne) beschriften */
+function gripSide(side) {
+  const grip = $('#stageGrip');
+  if ((grip.dataset.side || '') === (side || '')) return;
+  if (side) grip.dataset.side = side; else delete grip.dataset.side;
+  grip.setAttribute('aria-orientation', side ? 'vertical' : 'horizontal');
+  grip.setAttribute('aria-label', side ? t('Breite des Raumbilds') : t('Höhe des Raumbilds'));
+  grip.title = side ? t('Ziehen: Breite des Raumbilds · Doppeltipp: zurücksetzen') : t('Ziehen: Höhe des Raumbilds · Doppeltipp: zurücksetzen');
+}
+// Griff am Raumbild: ziehen ändert die Höhe (oben) bzw. Breite (links/rechts, je Bereich gemerkt), Doppeltipp setzt sie zurück
 {
   const grip = $('#stageGrip');
-  let drag = null;
+  let drag = null, lastTap = 0;
+  const save = () => localStorage.setItem(PREFS, JSON.stringify(st.prefs));
+  const reset = () => {
+    const side = sideStage();
+    const key = side ? 'stageW' : 'stageH', k = side ? st.area : stageHKey();
+    if (st.prefs[key]) { delete st.prefs[key][k]; save(); }
+    placeStage();
+  };
   grip.addEventListener('pointerdown', (e) => {
     e.preventDefault(); grip.setPointerCapture?.(e.pointerId);
-    drag = { y: e.clientY, h: $('#stageBox').getBoundingClientRect().height };
+    const r = $('#stageBox').getBoundingClientRect();
+    drag = { x: e.clientX, y: e.clientY, h: r.height, w: r.width, side: sideStage(), moved: false };
     grip.classList.add('on');
   });
   grip.addEventListener('pointermove', (e) => {
     if (!drag) return;
+    if (Math.abs(e.clientX - drag.x) + Math.abs(e.clientY - drag.y) > 4) drag.moved = true;
+    if (drag.side) {
+      const dx = e.clientX - drag.x;
+      const w = Math.max(STAGE_W_MIN, Math.min(stageWMax(), Math.round(drag.w + (drag.side === 'left' ? dx : -dx))));
+      $('main > .left').style.setProperty('--stage-w', w + 'px'); drag.cur = w; resizeStage();
+      return;
+    }
     const h = Math.max(80, Math.min(Math.round(innerHeight * (drawerStageSlot() ? 0.6 : 0.8)), Math.round(drag.h + e.clientY - drag.y)));
     $('#stageBox').style.height = h + 'px'; drag.cur = h; resizeStage();
   });
-  const end = () => {
+  const end = (e) => {
     if (!drag) return;
-    if (drag.cur) { st.prefs.stageH = { ...(st.prefs.stageH || {}), [stageHKey()]: drag.cur }; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); }
+    if (drag.cur && drag.side) { st.prefs.stageW = { ...(st.prefs.stageW || {}), [st.area]: drag.cur }; save(); }
+    else if (drag.cur) { st.prefs.stageH = { ...(st.prefs.stageH || {}), [stageHKey()]: drag.cur }; save(); }
+    // Doppeltipp am Touchscreen (dblclick kommt dort nicht überall an)
+    if (e?.type === 'pointerup' && !drag.moved && e.pointerType !== 'mouse') {
+      if (e.timeStamp - lastTap < 400) { lastTap = 0; reset(); } else lastTap = e.timeStamp;
+    }
     drag = null; grip.classList.remove('on');
   };
   grip.addEventListener('pointerup', end); grip.addEventListener('pointercancel', end);
-  grip.addEventListener('dblclick', () => { if (st.prefs.stageH) { delete st.prefs.stageH[stageHKey()]; localStorage.setItem(PREFS, JSON.stringify(st.prefs)); } placeStage(); });
+  grip.addEventListener('dblclick', reset);
 }
+// Einstellungen › Aussehen geändert (auch die Vorgabe vom Pult) oder Bildschirm gedreht: Bühne neu einsetzen
+onLayout(() => { applyStage(); requestAnimationFrame(resizeStage); });
 $('#tStage').onclick = toggleStage;
 
 // ------------------------------------------------------------------ Bereiche: Bedienen, Ablauf, Live
@@ -2231,6 +2280,7 @@ function banner(text, kind = '', ms) {   // ms: eigene Anzeigedauer (sonst Fehle
 const saveState = mountSaveState({ api, $, openProjects: () => projects.open() });   /* „✓ gespeichert“ / „⟳ speichert …“ oben */
 const conn = mountConnState({ api, $, banner, isBusy: () => !!loading || saveState.saving });
 // ⚙ Einstellungen (Reiter Gerät, Projekt, Verbindung, Zugang, System); #einstellungen/<reiter> öffnet direkt
+mountLayout(api);
 var settings = mountSettings({ ...ctx, conn, access, setupArea, runMenu: (m) => runMenu(m), stageChanged: () => { stage.resize?.(); stage.dirty = true; } });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-settings]'); if (b) { e.preventDefault(); settings.open(b.dataset.settings); } });
 // Orientierung (Redesign R3): Einrichten-Startseite, Brotkrumen, Absprung- und Rückweg-Chips, Suche (Strg+K / 🔍)

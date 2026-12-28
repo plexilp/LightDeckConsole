@@ -149,6 +149,18 @@ Inschakelen op de Pi: `lightdeck kiosk an` (zie [handleiding Raspberry Pi](RASPB
 Onder het ruimtebeeld zit een **greep** (kleine balk): slepen wijzigt de hoogte, per gedeelte (Bedienen, Cuelijst, Live …) en apparaat onthouden;
 **dubbeltik** zet hem terug. 🧰 Gereedschap › “▭ Podium” (of toets S) verbergt het helemaal. Ruimte besparen op de tablet: zet het ruimtebeeld als tegel in de layout.
 
+### Weergave: masterbalk links, podium links of rechts
+
+⚙ Instellingen › 📱 Dit apparaat › **🪟 Weergave**:
+
+- **Masterbalk** (Master, Blackout, Alles uit, Noodgeval): rechts (zoals tot nu toe) of links.
+- **Podium** (3D-ruimtebeeld): boven (zoals tot nu toe), links, rechts of uit. Links/rechts staat het naast de inhoud – zoals bij „In de ruimte
+  kiezen” in de scène-editor. De verticale **greep** ernaast verandert de breedte (per gedeelte onthouden), **dubbeltikken** herstelt hem.
+- Werkt meteen en alleen op dit apparaat. Links/rechts geldt vanaf tablet liggend of pc; op de telefoon en staand blijft het podium boven en de
+  masterbalk onder.
+- **Als standaard voor alle apparaten opslaan** (admin): apparaten zonder eigen keuze nemen die meteen over, ook nieuwe. Hij staat op de
+  console, niet in het project. **↺ Terug naar standaard** vergeet de eigen keuze van dit apparaat.
+
 ## Cuelijst (vanaf operator)
 
 Een cuelijst voor de dienst: “Nu” en “Hierna” groot, notities per stap, **Verder**.

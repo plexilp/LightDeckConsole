@@ -2498,3 +2498,46 @@ dialog.musicgen .mglamps .aschecks { max-height: 220px; overflow: auto; margin-t
 }
 /* Tablet quer / kleiner PC: Bereiche brauchen die Breite – nur das Symbol (Titel erklärt), daneben steht „ⓘ automatisch“ in der Seitenleiste */
 @media (min-width: 900px) and (max-width: 1300px) { .tools > #tAutoCopy .lbl { display: none; } }
+
+/* Einstellungen › Aussehen (layout.js): Master-Leiste links, Bühne links/rechts neben dem Inhalt – nur Tablet quer und PC
+   (gleiche Grenze wie WIDE in layout.js). Handy und hochkant: Bühne oben, Master-Leiste unten wie bisher.
+   Aufteilung wie „Im Raum auswählen“ (Raster in main > .left, .stagehome ist display: contents), dazwischen der Griff für die Breite. */
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) {
+  body.lay-master-left main > .master { order: -1; }
+  main > .left { --stage-w-def: clamp(260px, 38%, 720px); }
+  body.area-room main > .left { --stage-w-def: clamp(320px, 58%, 1400px); }
+  body.area-setup main > .left { --stage-w-def: clamp(240px, 30%, 560px); }   /* Editoren brauchen die Breite */
+  body.lay-stage-left:not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) {
+    display: grid; grid-template-columns: var(--stage-w, var(--stage-w-def)) auto minmax(0, 1fr); grid-template-rows: minmax(0, 1fr); gap: 12px 0; }
+  body.lay-stage-right:not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto var(--stage-w, var(--stage-w-def)); grid-template-rows: minmax(0, 1fr); gap: 12px 0; }
+  body:is(.lay-stage-left, .lay-stage-right):not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagebox {
+    grid-row: 1; height: auto !important; min-height: 0; }
+  body:is(.lay-stage-left, .lay-stage-right):not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagegrip {
+    grid-column: 2; grid-row: 1; width: 16px; height: auto; margin: 0 2px; cursor: ew-resize; }
+  body:is(.lay-stage-left, .lay-stage-right):not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagegrip i { width: 5px; height: 56px; }
+  body:is(.lay-stage-left, .lay-stage-right):not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagegrip:is(:hover, .on) i { width: 5px; height: 90px; }
+  body:is(.lay-stage-left, .lay-stage-right):not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > :not(.stagehome) { grid-row: 1; min-width: 0; min-height: 0; }
+  body.lay-stage-left:not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagebox { grid-column: 1; }
+  body.lay-stage-left:not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > :not(.stagehome) { grid-column: 3; }
+  body.lay-stage-right:not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagebox { grid-column: 3; }
+  body.lay-stage-right:not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) > :not(.stagehome) { grid-column: 1; }
+}
+@media (min-width: 700px) and (min-aspect-ratio: 1/1) and (pointer: coarse) {
+  body:is(.lay-stage-left, .lay-stage-right) main > .left > .stagehome > .stagegrip[aria-orientation="vertical"] { width: 26px !important; }
+  body:is(.lay-stage-left, .lay-stage-right) main > .left > .stagehome > .stagegrip[aria-orientation="vertical"] i { width: 6px !important; height: 70px; }
+}
+/* Bearbeiten-Modus auf Tablets blendet die Bühne aus (siehe oben) – dann kein leeres Bühnen-Feld daneben */
+@media (max-width: 640px), (max-aspect-ratio: 1/1) and (max-width: 900px), (pointer: coarse) and (max-height: 900px) {
+  body.editing:is(.lay-stage-left, .lay-stage-right):not(.lampselecting):not(.kiosk) main > .left:has(> .stagehome > .stagebox:not([hidden])) { display: flex; }
+}
+/* „Im Raum auswählen“ mit Bühne rechts: dieselbe Aufteilung gespiegelt */
+@media (min-width: 1000px) and (min-aspect-ratio: 1/1) {
+  body.lampselecting.lay-stage-right main > .left:has(> .stagehome > .stagebox:not([hidden])) { grid-template-columns: minmax(0, 6fr) minmax(0, 5fr); }
+  body.lampselecting.lay-stage-right main > .left:has(> .stagehome > .stagebox:not([hidden])) > .stagehome > .stagebox,
+  body.lampselecting.lay-stage-right main > .left:has(> .stagehome > .stagebox:not([hidden])) > .lspanel { grid-column: 2; }
+  body.lampselecting.lay-stage-right main > .left:has(> .stagehome > .stagebox:not([hidden])) > .area,
+  body.lampselecting.lay-stage-right main > .left:has(> .stagehome > .stagebox:not([hidden])) > .lsbar { grid-column: 1; }
+}
+/* Einstellungen › Aussehen */
+.stlaynote { margin: 2px 0 6px; }
