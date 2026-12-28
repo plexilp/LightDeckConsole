@@ -4077,6 +4077,25 @@ await step('Einrichten › DMX & Eingänge: mehrere Ausgänge (＋/⏸/⬛/✕),
     await selectRetry('#ioRows tr[data-u="1"] select.fb', '', () => window.ldc.api.call('io.get').then((r) => !r.universes[0].feedback));
     await api('io.input.set', { universe: 1, plugin: null });
     await api('io.output.set', { universe: 1, index: 0, plugin: null });
+    // Ausgang weg, Universe 1 hat Lampen → Warnung (alerts.js). Danach ausblenden: sonst verdeckt sie bis zu 6 s den nächsten Hinweis
+    await page.waitForFunction(() => !document.querySelector('#banner').hidden && /Universe 1 hat keinen Ausgang mehr/.test(document.querySelector('#banner').textContent), { timeout: T(5000) });
+    await page.evaluate(() => { document.querySelector('#banner').hidden = true; });
+    // keine weitere Warnung, solange der Ausgang fehlt – auch nicht, wenn das Universe ohne Ausgang neue Lampen bekommt
+    const extra = (await api('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Ohne Ausgang', universe: 1, address: 500, channels: 1 })).fixtures[0];
+    await page.waitForFunction((id) => window.ldc.st.show?.fixtures?.some((f) => f.qlcId === id), { timeout: T(5000) }, extra.id);
+    await page.evaluate(() => window.ldc.alerts.check());
+    assert.ok(await page.$eval('#banner', (b) => b.hidden || !/keinen Ausgang mehr/.test(b.textContent)), 'keine zweite Warnung');
+    await api('fixture.remove', { id: extra.id });
+    // ein Universe, das nie einen Ausgang hatte, bekommt Lampen (Projekt geladen, Lampe angelegt): keine Warnung „… mehr“
+    // (früher kam sie hier und verdeckte z. B. den Hinweis im Schritt „KI-Assistent (MCP Stufe 2)“)
+    const nu = (await api('project.info')).universes + 1;
+    await api('io.universe.add', {});
+    const fresh = (await api('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Neues Universe', universe: nu, address: 1, channels: 1 })).fixtures[0];
+    await page.waitForFunction((id) => window.ldc.st.show?.fixtures?.some((f) => f.qlcId === id), { timeout: T(5000) }, fresh.id);
+    await page.evaluate(() => window.ldc.alerts.check());
+    assert.ok(await page.$eval('#banner', (b) => b.hidden || !/keinen Ausgang mehr/.test(b.textContent)), 'keine Warnung für ein Universe, das nie einen Ausgang hatte');
+    await api('fixture.remove', { id: fresh.id });
+    await api('io.universe.remove', { universe: nu });
   }
   // Karte „Ton“: Abtastrate wählen, kommt an; Medien verlinken hierher
   await page.waitForSelector('#ioAudio select[data-a="sampleRate"]', { timeout: T(5000) });
