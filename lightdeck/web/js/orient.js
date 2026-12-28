@@ -363,10 +363,11 @@ export function mountOrient(ctx) {
       if (b.hidden) continue;
       add({ k: 'settings', label: b.textContent.trim(), kind: t('Einstellungen'), ac: 'sys', run: () => settings.open(b.dataset.tab) });
     }
+    for (const x of ctx.extraItems?.() || []) add(x);   /* Begriffe aus dem Erklär-Modus (glossary.js) */
     for (const h of helpTopics) add({ k: 'help', label: h, kind: t('Hilfe'), ac: 'sys', run: () => help.open(h) });
     return out;
   }
-  const ORDER = { sub: 0, area: 1, song: 2, fn: 3, plan: 4, layout: 5, group: 6, chgroup: 7, palette: 8, type: 9, sched: 10, settings: 11, help: 12 };
+  const ORDER = { sub: 0, area: 1, song: 2, fn: 3, plan: 4, layout: 5, group: 6, chgroup: 7, palette: 8, type: 9, sched: 10, settings: 11, help: 12, term: 13 };
   /** Treffer sortiert: Güte (beginnt so › Wortanfang › enthält), dann Art, dann Name */
   function search(q, o = {}) {
     const words = queryWords(q);

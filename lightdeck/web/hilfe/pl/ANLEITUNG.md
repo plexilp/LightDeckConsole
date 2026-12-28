@@ -703,6 +703,48 @@ telefonem i tabletem). Z przełącznikiem **„AI może włączać światło do 
 **prawdziwych lampach**: u góry na wszystkich urządzeniach pojawia się „🤖 AI pokazuje teraz: …” z **■ Stop**; wyłącza się samo
 najpóźniej po 5 minutach i nigdy podczas przebiegu nabożeństwa ani pieśni.
 
+## Przed wydarzeniem: kontrola gotowości, szukanie lampy, pojęcia
+
+### ✓ Gotowe na wydarzenie? (kontrola stanu)
+
+Jeden przycisk sprawdza wszystko, co może pójść źle przed nabożeństwem lub koncertem: **🧰 Narzędzia › ✓ Gotowe na wydarzenie?**,
+**☰ › Pomoc** albo na samej górze **Konfiguracja › ⌂ Przegląd** (tam widać też, kiedy ostatnio sprawdzano).
+
+- **Sprawdzane jest:** połączenie z konsolą (czas odpowiedzi, zerwania), czy każde używane uniwersum ma wyjście i czy nie jest ono
+  wstrzymane ani wygaszone, czy jest prawdziwy adapter DMX lub wyjście sieciowe, blackout i master, adresy (nakładanie się, kanały
+  powyżej 512), lampy bez typu urządzenia, czy projekt ma nazwę i jest zapisany, automatyczne zapisywanie, wiek ostatniej kopii
+  zapasowej (admin), Smart Home i certyfikat HTTPS (jeśli skonfigurowane), wejście audio (gdy „światło do muzyki” jest włączone),
+  bateria i „Nie wygaszaj ekranu” tego urządzenia oraz czy zegary konsoli i urządzenia się zgadzają.
+- **Wynik:** „Wszystko gotowe ✓” albo lista według **błędów**, **ostrzeżeń** i **informacji** z krótkim wyjaśnieniem. **Napraw ↗**
+  przenosi prosto we właściwe miejsce (np. Konfiguracja › DMX i wejścia lub lampa na liście urządzeń) – mogą to technicy i
+  administratorzy; pozostali widzą wynik i dają znać. W „✓ … sprawdzenia w porządku” widać, co jest dobrze.
+- **💡 Test świateł:** wszystkie lampy krótko migają po kolei, nazwa jest duża na dole – widać, czy wszystkie świecą.
+- Wolne miejsce na dysku konsoli nie jest (jeszcze) sprawdzane.
+
+### 🔎 Znajdź lampę
+
+**Konfiguracja › Urządzenia › 🔎 Znajdź lampę** lub **Sala › 🔎 Znajdź lampę …** – dwa sposoby:
+
+- **Która to lampa?** Wszystkie lampy migają po kolei, nazwa jest duża na dole. Gdy szukana lampa miga pod sufitem, stuknij **✓ Ta!** –
+  zostanie zaznaczona na liście urządzeń (lub wybrana w sali). ◀ ▶ przełączają, ⏸ wstrzymuje.
+- **Gdzie wisi?** Jedna lampa miga; stuknij na **rzucie** miejsce, gdzie wisi. Pozycja zostaje zapisana i miga następna. **Pomiń**,
+  **◀** wstecz i **↶ Cofnij** działają zawsze; dwoma palcami przesuwasz i powiększasz rzut. Tak pomieszczenie powstaje przy okazji.
+  Z opcją „tylko lampy bez miejsca w pomieszczeniu” pojawiają się tylko jeszcze nieumieszczone.
+- Lampy w zapasie nie migają. Wysokość pozostaje bez zmian – można ją potem ustawić w sali.
+
+### 📖 Pojęcia i wyjaśnienia
+
+Pojęcia techniczne, takie jak **uniwersum**, **adres DMX**, **tryb**, **kanał**, **typ urządzenia**, **scena**, **lista cue
+(chaser)**, **sekwencja**, **kolekcja**, **wzór RGB**, **ruch (EFX)**, **show**, **nadpisanie**, **blackout**, **priorytet
+(HTP/LTP)**, **przenikanie**, **paleta**, **grupa**, **grupa kanałów**, **layout**, **Art-Net**, **sACN** i **sprzężenie zwrotne**, są
+wyjaśnione prostymi słowami:
+
+- **Pomoc › 📖 Pojęcia** pokazuje całą listę (z wyszukiwaniem); wyszukiwanie **Ctrl+K** też znajduje pojęcia.
+- Małe **ⓘ** stoją przy pojęciach w nagłówkach kolumn i tytułach (np. Konfiguracja › Urządzenia: uniwersum, adres, kanały) oraz w
+  wierszu u góry obok strony konfiguracji (Sceny → „scena” …). Stuknięcie pokazuje wyjaśnienie, „📖 Wszystkie pojęcia” otwiera listę.
+- **⚙ Ustawienia › To urządzenie › Pokazuj wyjaśnienia** włącza i wyłącza ⓘ. Domyślnie jest **włączone** – LightDeck jest dla osób bez
+  wiedzy o oświetleniu; kto zna te słowa, wyłącza je raz. W trybie kiosku nie ma ⓘ.
+
 ## Częste pytania
 
 ### Oprawa nie świeci, choć scena jest włączona

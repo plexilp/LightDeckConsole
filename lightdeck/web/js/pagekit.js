@@ -1,5 +1,5 @@
 // LightDeck Console – Bausteine für den Seiten-Durchgang (Redesign R5): Seitenkopf, ⓘ-Hinweise, leere Zustände mit Anleitung, ⋯-Menüs.
-// Neue Datei für LightDeck Console (Apache-2.0). Konzept: lightdeck/docs/KONZEPT-REDESIGN.md, „Leitidee“ und Stufe R5.
+// Neue Datei für LightDeck Console (Apache-2.0). Erklär-Modus (glossary.js): data-tiptitle, data-gterm. Konzept: lightdeck/docs/KONZEPT-REDESIGN.md, „Leitidee“ und Stufe R5.
 //
 // Leitidee je Seite: **Das Wichtigste** sichtbar (ein Hauptknopf, Kernfelder), **Mehr** aufklappbar (js/morefold.js),
 // **⋯** für Seltenes (Duplizieren, Exportieren, Umbenennen, Löschen …) – immer rechts oben im Kopf.
@@ -65,7 +65,9 @@ function openTip(btn) {
   pop = document.createElement('div');
   pop.className = 'itippop'; pop.setAttribute('role', 'tooltip');
   const ac = btn.closest('[data-ac]')?.dataset.ac; if (ac) pop.dataset.ac = ac;
-  pop.innerHTML = `<p>${esc(btn.dataset.tip)}</p>${btn.dataset.help ? `<button type="button" class="quiet linkbtn" data-help-topic="${esc(btn.dataset.help)}">? ${t('In der Hilfe lesen')} ›</button>` : ''}`;
+  /* Begriff aus dem Erklär-Modus (js/glossary.js): Titel und Link „Alle Begriffe“ */
+  pop.innerHTML = `${btn.dataset.tiptitle ? `<b class="itiptitle">${esc(btn.dataset.tiptitle)}</b>` : ''}<p>${esc(btn.dataset.tip)}</p>${btn.dataset.help ? `<button type="button" class="quiet linkbtn" data-help-topic="${esc(btn.dataset.help)}">? ${t('In der Hilfe lesen')} ›</button>` : ''}${
+    btn.dataset.gterm ? `<button type="button" class="quiet linkbtn" data-gloss-open="${esc(btn.dataset.gterm)}">📖 ${t('Alle Begriffe')} ›</button>` : ''}`;
   document.body.append(pop);
   const r = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth, vh = window.innerHeight;
   const w = pop.offsetWidth, h = pop.offsetHeight;
@@ -76,6 +78,8 @@ function openTip(btn) {
 document.addEventListener('click', (e) => {
   const px = e.target.closest?.('[data-proxy]');   /* Knopf in einer leeren Karte löst den eigentlichen Knopf der Seite aus (gleiche Wege, gleiche Tests) */
   if (px) { e.preventDefault(); document.querySelector(px.dataset.proxy)?.click(); return; }
+  const gl = e.target.closest?.('[data-gloss-open]');
+  if (gl) { e.preventDefault(); const id = gl.dataset.glossOpen; closeTip(); window.ldcGlossary?.(id); return; }
   const h = e.target.closest?.('[data-help-topic]');
   if (h) { e.preventDefault(); const topic = h.dataset.helpTopic; closeTip(); window.ldcHelp?.(topic); return; }
   const b = e.target.closest?.('.itip');

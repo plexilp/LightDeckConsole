@@ -713,6 +713,47 @@ einschalten“** (Standard aus) darf sie eine Szene kurz auf den **echten Lampen
 „🤖 KI zeigt gerade: …“ mit **■ Stopp**; nach höchstens 5 Minuten geht es von selbst aus, und nie, während ein Gottesdienst-Ablauf
 oder ein Lied läuft.
 
+## Vor der Veranstaltung: Bereit-Check, Lampe finden, Begriffe
+
+### ✓ Bereit für die Veranstaltung? (Gesundheits-Check)
+
+Ein Knopf prüft alles, was vor einem Gottesdienst oder Konzert schiefgehen kann: **🧰 Werkzeuge › ✓ Bereit für die Veranstaltung?**,
+**☰ › Hilfe** oder ganz oben auf **Einrichten › ⌂ Übersicht** (dort steht auch, wann zuletzt geprüft wurde).
+
+- **Geprüft wird:** Verbindung zum Pult (Antwortzeit, Abbrüche), ob jedes benutzte Universe einen Ausgang hat und der Ausgang nicht
+  pausiert oder abgedunkelt ist, ob es einen echten DMX-Adapter oder Netzwerk-Ausgang gibt, Blackout und Master, Adressen
+  (Überschneidungen, Kanäle über 512), Lampen ohne Gerätetyp, ob das Projekt einen Namen hat und gespeichert ist, automatisches
+  Speichern, Alter der letzten Sicherung (Admin), Smart Home und HTTPS-Zertifikat (wenn eingerichtet), Toneingang (wenn „Licht nach
+  Musik“ an ist), Akku und „Bildschirm wach halten“ dieses Geräts und ob die Uhr von Pult und Gerät übereinstimmt.
+- **Ergebnis:** „Alles bereit ✓“ oder eine Liste nach **Fehler**, **Warnung** und **Hinweis** mit kurzer Erklärung. **Beheben ↗**
+  springt direkt an die Stelle (z. B. Einrichten › DMX & Eingänge oder die Lampe in der Geräte-Liste) – das dürfen Techniker und
+  Admins; alle anderen sehen das Ergebnis und geben Bescheid. Unter „✓ … Prüfungen in Ordnung“ steht, was passt.
+- **💡 Licht-Test:** alle Lampen blinken nacheinander kurz, der Name steht groß unten – so siehst du, ob alle leuchten.
+- Freien Speicher auf dem Pult zeigt der Check (noch) nicht.
+
+### 🔎 Lampe finden
+
+**Einrichten › Geräte › 🔎 Lampe finden** oder **Raum › 🔎 Lampe finden …** – zwei Wege:
+
+- **Welche Lampe ist das?** Alle Lampen blinken nacheinander, der Name steht groß unten. Wenn die gesuchte Lampe an der Decke blinkt,
+  **✓ Diese!** tippen – sie wird in der Geräte-Liste markiert (bzw. im Raum gewählt). ◀ ▶ blättern, ⏸ hält an.
+- **Wo hängt sie?** Eine Lampe blinkt; im **Grundriss** die Stelle antippen, an der sie hängt. Der Platz wird gespeichert, die nächste
+  blinkt. **Überspringen**, **◀** zurück und **↶ Rückgängig** gehen jederzeit, zwei Finger verschieben und zoomen den Grundriss.
+  So entsteht der Raum nebenbei. Mit „nur Lampen ohne Platz im Raum“ kommen nur die, die noch nicht platziert sind.
+- Lampen im Vorrat blinken nicht mit. Die Höhe bleibt, wie sie ist – im Raum lässt sie sich danach einstellen.
+
+### 📖 Begriffe und Erklär-Modus
+
+Fachwörter wie **Universe**, **DMX-Adresse**, **Modus**, **Kanal**, **Gerätetyp**, **Szene**, **Ablauf (Chaser)**, **Sequenz**,
+**Kollektion**, **RGB-Muster**, **Bewegung (EFX)**, **Show**, **Übersteuerung**, **Blackout**, **Vorrang (HTP/LTP)**, **Überblenden**,
+**Palette**, **Gruppe**, **Kanalgruppe**, **Layout**, **Art-Net**, **sACN** und **Rückmeldung** sind in einfachen Worten erklärt:
+
+- **Hilfe › 📖 Begriffe** zeigt die ganze Liste (mit Suche); die Suche **Strg+K** findet Begriffe ebenfalls.
+- Kleine **ⓘ** stehen neben den Begriffen in Spaltenköpfen und Überschriften (z. B. Einrichten › Geräte: Universe, Adresse, Kanäle) und
+  in der Zeile oben neben der Einrichten-Seite (Szenen → „Szene“ …). Antippen zeigt die Erklärung, „📖 Alle Begriffe“ öffnet die Liste.
+- **⚙ Einstellungen › Dieses Gerät › Erklärungen zeigen** schaltet die ⓘ aus und ein. Vorgabe ist **an** – LightDeck ist für Leute
+  ohne Licht-Vorwissen gemacht; wer die Wörter kennt, schaltet sie einmal aus. Im Kiosk gibt es keine ⓘ.
+
 ## Häufige Fragen
 
 ### Die Lampe leuchtet nicht, obwohl die Szene an ist

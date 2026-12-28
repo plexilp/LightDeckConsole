@@ -65,6 +65,9 @@ import { drawPreview } from './mxpreview.js';
 import { setJumpChip } from './jumpchip.js';
 import { drawerSlots } from './drawer.js';
 import { mountStatusFrames } from './statusframes.js';   /* Zustands-Rahmen: Übersteuerung, Blind, Blackout/Vorrang, Überblenden */
+import { mountLampFind } from './lampfind.js';   /* 🔎 Lampe finden, 💡 Licht-Test */
+import { mountHealthCheck } from './healthcheck.js';   /* ✓ Bereit für die Veranstaltung? */
+import { mountGlossary } from './glossary.js';   /* Erklär-Modus: ⓘ an Fachbegriffen, Hilfe › Begriffe */
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2213,6 +2216,7 @@ async function runMenu(m) {
   }
   if (m === 'reload') { window.ldcReloading = true; location.reload(); return; }
   if (m === 'connect') connect.open();
+  if (m === 'ready') ready.open();
   if (m === 'trouble') { showArea('live'); document.getElementById('tsSection')?.scrollIntoView({ block: 'start' }); }
   if (m === 'log') syslog.open();
   if (m === 'first') firstSteps.open();
@@ -2284,8 +2288,15 @@ mountLayout(api);
 var settings = mountSettings({ ...ctx, conn, access, setupArea, runMenu: (m) => runMenu(m), stageChanged: () => { stage.resize?.(); stage.dirty = true; } });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-settings]'); if (b) { e.preventDefault(); settings.open(b.dataset.settings); } });
 // Orientierung (Redesign R3): Einrichten-Startseite, Brotkrumen, Absprung- und Rückweg-Chips, Suche (Strg+K / 🔍)
-var orient = mountOrient({ ...ctx, kiosk: !!KIOSK, setupArea, roomArea, help, settings, showArea: (a) => showArea(a),
+var orient = mountOrient({ ...ctx, kiosk: !!KIOSK, setupArea, roomArea, help, settings, showArea: (a) => showArea(a), extraItems: () => glossary?.items() || [],
   openLayout: (id) => { if (!layoutExists(id)) return; chooseLayout(id); $('#layoutSel').value = st.layoutId; } });
+// Paket 1 (Ideen-Sammlung 3): Lampe finden, Gesundheits-Check, Erklär-Modus
+var lampFind = mountLampFind(ctx, { showArea: (a) => showArea(a), setupArea, roomArea });
+var ready = mountHealthCheck(ctx, { jump: (go) => orient.jump(go), settings, runMenu: (m) => runMenu(m), lampFind });
+var glossary = mountGlossary(ctx, { help, kiosk: !!KIOSK });
+$('#tReady').addEventListener('click', () => ready.open());
+$('#fxFind').addEventListener('click', () => lampFind.choose('setup'));
+$('#roomFind').addEventListener('click', () => lampFind.choose('room'));
 function updateMode() {
   conn.update();
   $('.master').classList.toggle('noqlc', !canOperate());
@@ -2470,7 +2481,7 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, settings, orient, dialogs, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, settings, orient, lampFind, ready, glossary, dialogs, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

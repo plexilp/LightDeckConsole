@@ -38,6 +38,7 @@
           <button type="button" id="tVoice" role="menuitem" title="Sprachbefehl, z. B. „Gottesdienst an“, „Master 50 Prozent“ (V) – oder tippen">🎤<span class="lbl"> Sprechen</span><kbd>V</kbd></button>
           <button type="button" id="tStage" role="menuitem" title="Bühne ein-/ausblenden (S)">▭<span class="lbl"> Bühne</span><kbd>S</kbd></button>
           <button type="button" id="tFull" role="menuitem" title="Vollbild"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M1 5V1h4M11 1h4v4M15 11v4h-4M5 15H1v-4"/></svg><span class="lbl"> Vollbild</span></button>
+          <button type="button" id="tReady" role="menuitem" title="Gesundheits-Check: Verbindung, Ausgänge, Adressen, Speichern, Akku – ist alles bereit?">✓<span class="lbl"> Bereit für die Veranstaltung?</span></button>
           <button type="button" id="tSearch" role="menuitem" title="Suchen und springen: Szenen, Lieder, Abläufe, Gruppen, Geräte, Einstellungen, Hilfe (Strg+K)">🔍<span class="lbl"> Suchen</span><kbd>Strg+K</kbd></button>
           <button type="button" id="tReload" role="menuitem" title="Seite neu laden (falls etwas hängt)"><svg viewBox="0 0 16 16" width="14" height="14" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M13.5 8A5.5 5.5 0 1 1 11.9 4.1"/><path d="M12.5 1.5v3h-3"/></svg><span class="lbl"> Neu laden</span></button>
         </div>
@@ -64,6 +65,7 @@
       <button data-m="projects" data-role="technician">📁 Projekte …</button>
       <small class="mhead">Hilfe</small>
       <button data-m="help">❓ Hilfe / Anleitung …</button>
+      <button data-m="ready">✓ Bereit für die Veranstaltung? …</button>
       <button data-m="trouble">🩺 Fehlersuche …</button>
       <div class="mrow" data-role="technician"><button data-m="first">✓ Erste Schritte …</button><button data-m="assist">🪄 Assistenten …</button></div>
       <button data-m="news">📰 Neuigkeiten …</button>
@@ -222,7 +224,7 @@
             <button data-sub="sched" data-ac="cue">Zeitpläne</button></span>
         </nav>
         <div id="setupPatch" class="sub">
-          <div class="row pghead"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxVoice" title="Lampen per Sprache oder Text anlegen (auch mit der Diktierfunktion der Handy-Tastatur)">🎙 Per Sprache / Text</button><span class="grow"></span><span id="fxInfo" class="muted small"></span>
+          <div class="row pghead"><button id="fxAdd" class="primary">＋ Gerät hinzufügen</button><button id="fxVoice" title="Lampen per Sprache oder Text anlegen (auch mit der Diktierfunktion der Handy-Tastatur)">🎙 Per Sprache / Text</button><button type="button" id="fxFind" title="Lampe finden: welche Lampe ist das, wo hängt sie? Lampen blinken nacheinander">🔎 Lampe finden</button><span class="grow"></span><span id="fxInfo" class="muted small"></span>
             <span class="ovf pgmore"><button type="button" class="ovfbtn" aria-haspopup="menu" aria-expanded="false" title="Weitere Aktionen für Geräte" aria-label="Weitere Aktionen für Geräte">⋯</button>
               <div class="ovfmenu" role="menu" aria-label="Weitere Aktionen für Geräte"><button type="button" role="menuitem" id="fxCsv" title="Patchliste für Tabellenkalkulation">⬇ <span class="lbl">Patchliste (CSV)</span></button><button type="button" role="menuitem" id="fxPrint" title="Patchliste, Gruppen und Abläufe drucken oder als PDF speichern">🖨 <span class="lbl">Drucken / PDF</span></button></div></span></div>
           <div id="patchPlan" class="patchplan" aria-label="Belegung der Universes"></div>
@@ -300,6 +302,7 @@
           <button type="button" data-arr="center" title="Gruppe auf die Mittelachse des Raums schieben (links/rechts gleich)">⊕ Mittig</button>
           <button type="button" data-arr="undo" title="Letztes Anordnen zurücknehmen">↶ Rückgängig</button></div>
         <div id="roomLamps" class="roompanel">
+          <div class="row lfrow"><button type="button" id="roomFind" title="Lampen blinken nacheinander: welche ist das, wo hängt sie? Platz im Grundriss antippen">🔎 Lampe finden …</button></div>
           <div id="fxEmpty" class="muted">Keine Lampe ausgewählt – im Raumbild antippen (im Grundriss lassen sich Lampen ziehen).</div>
           <form id="fxForm" hidden autocomplete="off">
             <h3 id="fxTitle"></h3>
@@ -587,7 +590,7 @@
 
   <dialog id="dlgHelp" class="wide">
     <form method="dialog">
-      <div class="row hltools"><button type="button" id="hlBack" hidden>◀ Zur Anleitung</button><input id="hlSearch" type="search" placeholder="🔍 In der Hilfe suchen …" aria-label="In der Hilfe suchen" autocomplete="off"><button type="button" id="hlAll" title="Alle Abschnitte auf- bzw. zuklappen">Alle aufklappen</button><button value="ok" class="primary">Schließen</button></div>
+      <div class="row hltools"><button type="button" id="hlBack" hidden>◀ Zur Anleitung</button><input id="hlSearch" type="search" placeholder="🔍 In der Hilfe suchen …" aria-label="In der Hilfe suchen" autocomplete="off"><button type="button" id="hlTerms" title="Fachbegriffe in einfachen Worten: Universe, Szene, Ablauf …">📖 Begriffe</button><button type="button" id="hlAll" title="Alle Abschnitte auf- bzw. zuklappen">Alle aufklappen</button><button value="ok" class="primary">Schließen</button></div>
       <div id="hlBody" class="helpdoc"></div>
     </form>
   </dialog>
@@ -717,6 +720,7 @@
           <p class="muted small">Gilt nur für dieses Gerät (diesen Browser) – andere Tablets und Handys behalten ihre eigenen Einstellungen.</p>
           <div class="strow"><span class="stlbl">🌐 Sprache</span><label class="stctl" translate="no"><select id="langSel" aria-label="Sprache"></select></label></div>
           <div class="strow"><span class="stlbl">📝 Notizen anzeigen<small class="muted">Notizen zu Schritten und Liedern im Ablauf</small></span><label class="stctl tgl"><input type="checkbox" id="stNotes" role="switch" aria-label="Notizen anzeigen"></label></div>
+          <div class="strow"><span class="stlbl">ⓘ Erklärungen zeigen<small class="muted">kleine ⓘ an Fachbegriffen wie Universe, Szene, Ablauf</small></span><label class="stctl tgl"><input type="checkbox" id="stExplain" role="switch" aria-label="Erklärungen zeigen"></label></div>
           <div class="strow"><span class="stlbl">🖼 Raumbild-Qualität<small class="muted">sparsam schont Akku und ältere Tablets</small></span><label class="stctl"><select id="stStageQ" aria-label="Raumbild-Qualität">
             <option value="auto">automatisch</option><option value="high">hoch (scharf, flüssig)</option><option value="low">sparsam</option></select></label></div>
           <div class="strow"><span class="stlbl">📶 Ping anzeigen<small class="muted">Antwortzeit neben dem Status-Punkt oben</small></span><label class="stctl tgl"><input type="checkbox" id="stPing" role="switch" aria-label="Ping anzeigen"></label></div>

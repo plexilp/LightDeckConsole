@@ -8875,6 +8875,186 @@ await step('Einstellungen › System › 🔒 HTTPS: einschalten, Zertifikat-Sei
   }
 });
 
+// ---------------------------------------------------------------- Paket 1 (Ideen-Sammlung 3): Bereit-Check, Erklär-Modus, Lampe finden
+/** sauberes Projekt für Paket 1: neu, zwei Dimmer, Ausgang (nicht Loopback, wenn es einen gibt), mit Namen gespeichert */
+let p1 = null;
+await step('Bereit-Check: sauberes Projekt „Alles bereit ✓“, kaputtes (Überschneidung, Universe ohne Ausgang) mit Liste, Sprung „Beheben“ zu DMX & Eingänge, Licht-Test', async () => {
+  const api = (m, p) => page.evaluate((a, b) => window.ldc.api.call(a, b), m, p);
+  await page.evaluate(() => window.ldc.api.call('project.new'));
+  await page.waitForFunction(() => window.ldc.api.call('fixture.list').then((l) => l.length === 0).catch(() => false), { timeout: T(15000), polling: 300 });
+  const a = (await api('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'P1 Links', universe: 1, address: 1, channels: 2 })).fixtures[0];
+  const b = (await api('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'P1 Rechts', universe: 1, address: 3, channels: 2 })).fixtures[0];
+  const io = await api('io.get');
+  const plug = io.plugins.find((p) => p.name === 'ArtNet' && p.outputs.length) || io.plugins.find((p) => p.name === 'E1.31' && p.outputs.length)
+    || io.plugins.find((p) => p.name !== 'Loopback' && p.name !== 'Smart Home' && p.outputs.length) || io.plugins.find((p) => p.outputs.length);
+  assert.ok(plug, 'ein Ausgang zum Testen');
+  await api('io.output.set', { universe: 1, index: 0, plugin: plug.name, line: 0 });
+  await api('project.save', { name: 'Bereit Test' });
+  await page.waitForFunction(() => window.ldc.api.call('project.info').then((i) => i.named && !i.modified), { timeout: T(10000), polling: 300 });
+  await page.evaluate(() => localStorage.removeItem('ldc.ready.last'));
+  p1 = { a: a.id, b: b.id };
+  // Startseite: Knopf „Bereit für die Veranstaltung?“, noch nicht geprüft
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('home');
+  await page.waitForFunction(() => /Noch nicht geprüft/.test(document.querySelector('#homeReadyLast')?.textContent || ''), { timeout: T(5000) });
+  await clickNow('#homeReady');
+  await page.waitForSelector('#dlgReady[open] [data-rdready]', { timeout: T(10000) });
+  if (plug.name !== 'Loopback') {
+    // ein Rest kann sich noch ändern (Speichern läuft nach): bis zu dreimal „Nochmal prüfen“
+    for (let i = 0; i < 3 && await page.$eval('#dlgReady [data-rdready]', (e) => e.dataset.rdready) !== '1'; i++) {
+      await sleep(T(800)); await clickNow('#dlgReady [data-rdagain]');
+      await page.waitForSelector('#dlgReady [data-rdready]', { timeout: T(10000) });
+    }
+    assert.strictEqual(await page.$eval('#dlgReady [data-rdready]', (e) => e.dataset.rdready), '1',
+      'sauber: ' + JSON.stringify(await page.evaluate(() => window.ldc.ready.result.issues)));
+    assert.match(await page.$eval('#dlgReady .rdall', (e) => e.textContent), /Alles bereit ✓/);
+  } else console.log('    (nur Loopback – „Alles bereit“ nicht prüfbar, Hinweis „kein DMX-Adapter“ erwartet)');
+  const passed = await page.evaluate(() => window.ldc.ready.result.passed.map((p) => p.id));
+  for (const id of ['conn.ok', 'fx.addr', 'fx.types', 'proj.saved']) assert.ok(passed.includes(id), `bestanden: ${id} (${passed})`);
+  assert.ok(!(await page.$('#dlgReady .rditem.error')), 'keine Fehler');
+  await clickNow('#dlgReady button[value="ok"]');
+  await page.waitForFunction(() => /Zuletzt geprüft/.test(document.querySelector('#homeReadyLast')?.textContent || ''), { timeout: T(3000) });
+  assert.ok(await page.evaluate(() => !!JSON.parse(localStorage.getItem('ldc.ready.last'))?.at), 'letzte Prüfung gemerkt');
+  // kaputt: Überschneidung (Adresse 4 in „P1 Rechts“) und Universe 2 ohne Ausgang
+  const dup = (await api('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'P1 Doppelt', universe: 1, address: 10, channels: 1 })).fixtures[0];
+  await api('fixture.update', { id: dup.id, address: 4, force: true });
+  if ((await api('project.info')).universes < 2) await api('io.universe.add', {});
+  const nu = 2;
+  await api('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'P1 Ohne Ausgang', universe: nu, address: 1, channels: 1 });
+  await api('io.output.set', { universe: nu, index: 0, plugin: null }).catch(() => {});
+  await page.waitForFunction((u) => window.ldc.api.call('health.get').then((h) => h.warnings.some((w) => w.kind === 'nooutput' && w.universe === u)), { timeout: T(8000), polling: 300 }, nu);
+  // aus dem Werkzeug-Menü öffnen
+  await clickNow('#tReady');
+  await page.waitForFunction(() => document.querySelector('#dlgReady[open] [data-rdready="0"]'), { timeout: T(10000) });
+  const issues = await page.evaluate(() => window.ldc.ready.result.issues);
+  const ov = issues.find((x) => x.id === 'fx.overlap');
+  assert.ok(ov && ov.sev === 'error' && ov.vars.a === 'P1 Rechts' && ov.vars.b === 'P1 Doppelt', 'Überschneidung: ' + JSON.stringify(issues));
+  const none = issues.find((x) => x.id === 'out.none');
+  assert.ok(none && none.vars.u === nu && none.sev === 'error', 'Universe ohne Ausgang: ' + JSON.stringify(issues));
+  // Liste nach Schwere: Fehler zuerst, mit Text und Knopf „Beheben“
+  assert.strictEqual(await page.$eval('#dlgReady .rdh', (e) => e.classList.contains('error')), true);
+  assert.match(await page.$eval('#dlgReady [data-rdid="fx.overlap"]', (e) => e.textContent), /„P1 Rechts“ und „P1 Doppelt“/);
+  assert.match(await page.$eval('#dlgReady [data-rdid="out.none"]', (e) => e.textContent), new RegExp(`Universe ${nu} hat keinen Ausgang`));
+  // Sprung: „Beheben“ bei „kein Ausgang“ → Einrichten › DMX & Eingänge, Rückweg-Chip
+  await clickNow('#dlgReady [data-rdid="out.none"] [data-rdgo]');
+  await page.waitForFunction(() => !document.querySelector('#dlgReady').open && document.querySelector('#setupNav button.on')?.dataset.sub === 'io' && !document.querySelector('#setupIo').hidden, { timeout: T(5000) });
+  await page.waitForFunction(() => !document.querySelector('#crumbReturn').hidden, { timeout: T(3000) });
+  // „Beheben“ bei der Überschneidung → Lampe in Einrichten › Geräte
+  await clickNow('#tReady');
+  await page.waitForSelector('#dlgReady[open] [data-rdid="fx.overlap"] [data-rdgo]', { timeout: T(10000) });
+  await clickNow('#dlgReady [data-rdid="fx.overlap"] [data-rdgo]');
+  await page.waitForFunction((id) => { const tr = document.querySelector(`#fxRows tr[data-id="${id}"]`), r = tr?.getBoundingClientRect();
+    return document.querySelector('#setupNav button.on')?.dataset.sub === 'patch' && r && r.top >= 0 && r.bottom <= innerHeight; }, { timeout: T(5000) }, dup.id);
+  // Licht-Test aus dem Fenster: Lampen blinken nacheinander, Leiste mit Namen
+  await clickNow('#tReady');
+  await page.waitForSelector('#dlgReady[open] [data-rdtest]', { timeout: T(10000) });
+  await clickNow('#dlgReady [data-rdtest]');
+  await page.waitForFunction(() => window.ldc.lampFind.active?.mode === 'test' && !document.querySelector('#lfBar').hidden && /P1 /.test(document.querySelector('#lfBar [data-lfname]').textContent), { timeout: T(5000) });
+  await clickNow('#lfBar [data-lf="close"]');
+  await page.waitForFunction(() => !window.ldc.lampFind.active && document.querySelector('#lfBar').hidden, { timeout: T(3000) });
+});
+
+await step('Erklär-Modus: ⓘ an „Universe“ (Geräte) öffnet die Erklärung, „Alle Begriffe“ in der Hilfe, Suche Strg+K findet Begriffe, Schalter „Erklärungen zeigen“ blendet aus und ein', async () => {
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('patch');
+  assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.explain')), null, 'Vorgabe: an (nichts gespeichert)');
+  await page.waitForSelector('#setupPatch thead .gtip[data-gterm="universe"]', { timeout: T(3000) });
+  await page.waitForSelector('#crumbTerm .gtip[data-gterm="address"]', { timeout: T(3000) });
+  await page.evaluate(() => document.querySelector('#setupPatch thead .gtip[data-gterm="universe"]').scrollIntoView({ block: 'center' }));
+  await page.click('#setupPatch thead .gtip[data-gterm="universe"]');
+  await page.waitForFunction(() => /DMX-Strang mit 512 Kanälen/.test(document.querySelector('.itippop')?.textContent || ''), { timeout: T(3000) });
+  assert.strictEqual(await page.$eval('.itippop .itiptitle', (e) => e.textContent), 'Universe');
+  await page.click('.itippop [data-gloss-open]');
+  await page.waitForSelector('#dlgHelp[open] #hlBody details.gloss[data-gterm="universe"][open]', { timeout: T(3000) });
+  assert.ok((await page.$$eval('#hlBody details.gloss', (l) => l.length)) >= 25, 'Begriffsliste');
+  // Suche in der Hilfe filtert die Begriffe
+  await setVal('#hlSearch', 'Kollektion');
+  await page.waitForFunction(() => { const v = [...document.querySelectorAll('#hlBody details.gloss')].filter((d) => !d.hidden).map((d) => d.dataset.gterm); return v.includes('collection') && !v.includes('universe'); }, { timeout: T(3000) });
+  await clickNow('#dlgHelp button[value="ok"]');
+  await page.waitForFunction(() => !document.querySelector('#dlgHelp').open, { timeout: T(3000) });
+  // Hilfe › 📖 Begriffe
+  await page.click('#tMenu'); await clickNow('#menu button[data-m="help"]');
+  await page.waitForSelector('#dlgHelp[open] #hlTerms', { timeout: T(3000) });
+  await clickNow('#hlTerms');
+  await page.waitForSelector('#hlBody details.gloss[data-gterm="chaser"]', { timeout: T(3000) });
+  await clickNow('#dlgHelp button[value="ok"]');
+  // Strg+K findet Begriffe
+  await page.keyboard.down('Control'); await page.keyboard.press('k'); await page.keyboard.up('Control');
+  await page.waitForSelector('#dlgPalette[open]', { timeout: T(3000) });
+  await page.keyboard.type('Chaser');
+  await page.waitForFunction(() => [...document.querySelectorAll('#palList button')].some((b) => /Begriff/.test(b.querySelector('.pl-kind')?.textContent) && /Ablauf/.test(b.textContent)), { timeout: T(3000) });
+  await page.keyboard.press('Escape');
+  // Schalter je Gerät: aus → keine ⓘ, an → wieder da
+  await openSettings('geraet');
+  assert.strictEqual(await page.$eval('#stExplain', (e) => e.checked), true);
+  await page.click('#stExplain');
+  await page.waitForFunction(() => !document.querySelector('.gtip.gmark') && localStorage.getItem('ldc.explain') === '0', { timeout: T(3000) });
+  await closeSettings();
+  await sleep(T(400));
+  assert.ok(!(await page.$('#setupPatch thead .gtip')), 'aus: keine ⓘ an den Spalten');
+  await openSettings('geraet');
+  await page.click('#stExplain');
+  await closeSettings();
+  await page.waitForSelector('#setupPatch thead .gtip[data-gterm="address"]', { timeout: T(3000) });
+});
+
+await step('Lampe finden: „Wo hängt sie?“ platziert zwei Lampen per Antippen im Grundriss (gespeichert, Rückgängig), „Welche Lampe ist das?“ markiert die gewählte in Geräte', async () => {
+  assert.ok(p1, 'Projekt aus dem Bereit-Check');
+  await page.click('#areas button[data-area="room"]');
+  await page.waitForSelector('#roomFind', { visible: true, timeout: T(5000) });
+  await clickNow('#roomFind');
+  await page.waitForSelector('#dlgLampFind[open] [data-lfgo="where"]', { timeout: T(5000) });
+  await clickNow('#dlgLampFind [data-lfgo="where"]');
+  await page.waitForFunction(() => window.ldc.lampFind.active?.mode === 'where' && window.ldc.stage.mode === 'plan' && !!window.ldc.stage.placeMode, { timeout: T(5000) });
+  const first = await page.evaluate(() => window.ldc.lampFind.active);
+  assert.strictEqual(first.i, 0);
+  // zwei Stellen im Grundriss antippen (Maus; Touch geht denselben Weg über Pointer-Ereignisse)
+  const box = await page.$eval('#stage', (c) => { const r = c.getBoundingClientRect(); return { x: r.x, y: r.y, w: r.width, h: r.height }; });
+  const taps = [[box.x + box.w * 0.4, box.y + box.h * 0.35], [box.x + box.w * 0.6, box.y + box.h * 0.55]];
+  const want = [];
+  for (const [x, y] of taps) {
+    want.push(await page.evaluate((cx, cy) => { const s = window.ldc.stage, r = s.canvas.getBoundingClientRect(); const [wx, wz] = s.unpp(cx - r.left, cy - r.top); return [wx, wz]; }, x, y));
+    const before = await page.evaluate(() => window.ldc.lampFind.active.placed);
+    await page.mouse.click(x, y);
+    await page.waitForFunction((n) => (window.ldc.lampFind.active?.placed ?? 99) > n || !window.ldc.lampFind.active, { timeout: T(3000) }, before);
+  }
+  const ids = await page.evaluate(() => window.ldc.api.call('fixture.list').then((l) => l.filter((f) => !f.pool).sort((a, b) => a.universe - b.universe || a.address - b.address).map((f) => f.id)));
+  // gespeichert im Projekt (Raum, Schlüssel „simulator“)
+  await page.waitForFunction((id0, id1, w) => window.ldc.api.call('project.extra.get', { key: 'simulator' }).then((r) => {
+    const f = r.value?.fixtures || {}, near = (p, q) => p && Math.abs(p.x - q[0]) < 0.06 && Math.abs(p.z - q[1]) < 0.06;
+    return near(f[String(id0)], w[0]) && near(f[String(id1)], w[1]);
+  }), { timeout: T(5000), polling: 300 }, ids[0], ids[1], want);
+  // Rückgängig: zweite Lampe wieder an den alten Platz, wieder an der Reihe
+  const posBefore = await page.evaluate((id) => { const f = window.ldc.st.show.fixtures.find((x) => x.id === 'fx' + id); return [f.x, f.z]; }, ids[1]);
+  assert.ok(Math.abs(posBefore[0] - want[1][0]) < 0.06, 'zweite Lampe im Raumbild am getippten Platz');
+  await clickNow('#lfBar [data-lf="undo"]');
+  await page.waitForFunction((id) => window.ldc.lampFind.active?.i === 1 && window.ldc.lampFind.active.id === id && window.ldc.lampFind.active.placed === 1, { timeout: T(3000) }, ids[1]);
+  await page.mouse.click(taps[1][0], taps[1][1]);
+  await page.waitForFunction(() => window.ldc.lampFind.active?.placed === 2, { timeout: T(3000) });
+  await clickNow('#lfBar [data-lf="close"]');
+  await page.waitForFunction(() => !window.ldc.lampFind.active && !window.ldc.stage.placeMode, { timeout: T(3000) });
+  // Welche Lampe ist das? – aus Einrichten › Geräte, schneller Takt; bei der zweiten anhalten und „Diese!“
+  await page.evaluate(() => { window.ldc.lampFind.dwell = 700; });
+  try {
+    await page.click('#areas button[data-area="setup"]');
+    await subnav('patch');
+    await clickNow('#fxFind');
+    await page.waitForSelector('#dlgLampFind[open] [data-lfgo="which"]', { timeout: T(5000) });
+    await clickNow('#dlgLampFind [data-lfgo="which"]');
+    await page.waitForFunction(() => window.ldc.lampFind.active?.mode === 'which' && window.ldc.lampFind.active.i >= 1, { timeout: T(8000) });
+    await clickNow('#lfBar [data-lf="pause"]');
+    const cur = await page.evaluate(() => window.ldc.lampFind.active);
+    assert.match(await page.$eval('#lfBar [data-lfname]', (e) => e.textContent), new RegExp(cur.name));
+    await clickNow('#lfBar [data-lf="this"]');
+    await page.waitForFunction((id) => !window.ldc.lampFind.active && document.querySelector(`#fxRows tr[data-id="${id}"]`)?.classList.contains('marked')
+      && document.querySelector(`#fxRows tr[data-id="${id}"] input.mk`).checked && document.querySelectorAll('#fxRows tr.marked').length === 1, { timeout: T(5000) }, cur.id);
+    await clickNow('#fxSelNone');
+  } finally {
+    await page.evaluate(() => { window.ldc.lampFind.stop(); window.ldc.lampFind.dwell = 3200; }).catch(() => {});
+  }
+  await page.click('#areas button[data-area="play"]');
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();
