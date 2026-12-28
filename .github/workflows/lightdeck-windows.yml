@@ -200,6 +200,7 @@ jobs:
           node web_import.test.mjs
           node qlcexport.test.mjs
           node colorcore.test.mjs
+          node colorsample.test.mjs
           node scenecolor.test.mjs
           node autolayout.test.mjs
           node smartlamp.test.mjs

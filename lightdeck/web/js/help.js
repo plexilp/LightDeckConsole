@@ -157,6 +157,11 @@ export function mountHelp(ctx) {
       await show();
       if (topic) { $('#hlSearch').value = topic; $('#hlSearch').dispatchEvent(new Event('input')); }
     },
+    /** andere Anleitung öffnen (z. B. HTTPS.md aus dem Kamera-Hinweis der Farbauswahl) */
+    async openDoc(doc) {
+      if (!$('#dlgHelp').open) $('#dlgHelp').showModal();
+      await show(doc);
+    },
     topics,
   };
 }

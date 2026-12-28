@@ -67,6 +67,25 @@ mano. En la pestaña **Reguladores**, blanco y ámbar aparecen entonces en gris 
 solo mezclan rojo/verde/azul como antes. Las escenas existentes conservan sus valores hasta que vuelvas a fijar el color; las partes de canción se
 recalculan al editarlas. Las paletas de color guardan blanco/ámbar/UV como valores fijos: las aplica QLC+ por sí mismo, sin automatismo. La pestaña **Colores** ofrece colores de escenario intensos en el orden del círculo cromático y cuatro blancos (luz de vela a blanco frío); debajo, solo si los focos tienen el canal, plantillas **con los LED adicionales**: W, WW, KW (LED blanco puro, cálido, frío), A (LED ámbar) y UV o UV+B (UV al máximo con un violeta o azul oscuro).
 
+### Tomar un color: cuentagotas, cámara, imagen
+
+Abajo en el selector de color (en todos los sitios con un punto de color) puedes tomar un color de la realidad:
+
+- **📷 Cámara:** cámara trasera con una cruz en el centro. Apunta a algo de color (jersey, tela, flores): los focos elegidos muestran el
+  color **al momento** (como mucho 10 veces por segundo). **«✓ Aplicar»** fija el color, **«Cancelar»** restaura el color anterior. En el
+  navegador la cámara solo funciona por **HTTPS** o directamente en el equipo (`localhost`); si no, aparece un aviso con un enlace a la
+  [guía HTTPS](HTTPS.md) y la opción de usar una imagen.
+- **🖼 Imagen / 📸 Foto:** elige una imagen o haz una foto (funciona también sin HTTPS), luego toca la imagen o arrastra la cruz. La lupa
+  muestra el punto ampliado, el marco dentro la zona medida. La imagen se queda en el equipo, no se sube nada; las fotos grandes se
+  reducen.
+- **💧 Cuentagotas** (solo Chrome/Edge en el PC): tomar un color de cualquier parte de la pantalla, p. ej. de una imagen o una web.
+
+Se mide la **media de una zona pequeña** (15 × 15 píxeles); con la cámara además se suaviza en el tiempo. Después el color se **refuerza**
+para la luz: brillo máximo (cuánta luz, lo regula el control de brillo) y más saturación: un jersey rojo con la luz de la sala se vuelve un
+rojo claro en vez de rojo grisáceo. Lo casi gris se vuelve blanco (queda un ligero tono, p. ej. blanco cálido), lo muy oscuro se vuelve
+negro (focos apagados). **«Color original (sin reforzar)»** toma el color tal cual se midió. El blanco, ámbar y UV de los focos se mezclan
+como con cualquier otro color.
+
 ### Layout «Automático»
 
 Sin un layout propio, Manejar muestra el layout **Automático**. Se crea a partir del proyecto y se actualiza solo: una escena, un grupo o una

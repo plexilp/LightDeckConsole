@@ -68,6 +68,25 @@ le projet) : **Configuration › DMX & entrées › Mélanger automatiquement le
 Les scènes existantes gardent leurs valeurs jusqu’à ce que vous redéfinissiez la couleur ; les parties de chant sont recalculées à l’édition.
 Les palettes de couleur enregistrent blanc/ambre/UV en valeurs fixes – QLC+ les applique lui-même, sans automatisme. L’onglet **Couleurs** propose des couleurs de scène franches autour du cercle chromatique et quatre blancs (bougie à blanc froid) ; en dessous, seulement si les projecteurs ont le canal, des modèles **avec les LED supplémentaires** : W, WW, KW (LED blanche pure, chaude, froide), A (LED ambre) et UV ou UV+B (UV à fond avec un violet ou un bleu sombre).
 
+### Prendre une couleur : pipette, caméra, image
+
+En bas du sélecteur de couleur (partout où il y a une pastille de couleur), vous prenez une couleur dans la réalité :
+
+- **📷 Caméra :** caméra arrière avec un réticule au centre. Visez quelque chose de coloré (pull, tissu, fleurs) – les projecteurs
+  choisis affichent la couleur **aussitôt** (10 fois par seconde au plus). **« ✓ Appliquer »** fige la couleur, **« Annuler »** rétablit
+  la couleur précédente. Dans le navigateur, la caméra ne fonctionne qu’en **HTTPS** ou directement sur l’appareil (`localhost`) ; sinon
+  un message apparaît avec un lien vers le [guide HTTPS](HTTPS.md) et la possibilité d’utiliser une image.
+- **🖼 Image / 📸 Photo :** choisissez une image ou prenez une photo (fonctionne aussi sans HTTPS), puis touchez l’image ou faites
+  glisser le réticule. La loupe montre l’endroit agrandi, le cadre la zone mesurée. L’image reste sur l’appareil, rien n’est envoyé ;
+  les grandes photos sont réduites.
+- **💧 Pipette** (Chrome/Edge sur PC uniquement) : prendre une couleur n’importe où à l’écran, p. ex. dans une image ou une page web.
+
+LightDeck mesure la **moyenne d’une petite zone** (15 × 15 pixels) ; avec la caméra, elle est en plus lissée dans le temps. La couleur est
+ensuite **renforcée** pour la lumière : luminosité maximale (le curseur de luminosité règle l’intensité) et saturation plus forte – un
+pull rouge sous la lumière de la pièce devient un rouge net au lieu d’un rouge grisâtre. Le presque gris devient blanc (une légère teinte
+reste, p. ex. blanc chaud), le très sombre devient noir (projecteurs éteints). **« Couleur d’origine (non renforcée) »** prend la couleur
+exactement telle que mesurée. Le blanc, l’ambre et l’UV des projecteurs sont mélangés comme pour toute autre couleur.
+
 ### Layout « Automatique »
 
 Sans Layout personnel, Commande affiche le Layout **Automatique**. Il est créé à partir du projet et se met à jour tout seul – une nouvelle

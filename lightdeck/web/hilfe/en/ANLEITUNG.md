@@ -65,6 +65,25 @@ that. To switch off (for the whole project): **Setup › DMX & inputs › Mix in
 before. Existing scenes keep their values until you set the colour again; song parts are recalculated when edited. Colour palettes store
 white/amber/UV as fixed values – QLC+ applies them itself, without the automatic mixing. The **Colours** tab offers strong stage colours around the colour wheel and four whites (candlelight to cold white); below, only if the fixtures have the channel, presets **with the extra LEDs**: W, WW, KW (pure white LED, warm, cold), A (amber LED) and UV or UV+B (UV full with a dark violet or blue).
 
+### Taking a colour: eyedropper, camera, image
+
+At the bottom of the colour picker (everywhere there is a colour dot) you can take a colour from the real world:
+
+- **📷 Camera:** rear camera with a crosshair in the centre. Point it at something colourful (a jumper, fabric, flowers) – the selected
+  fixtures show the colour **right away** (at most 10 times per second). **“✓ Apply”** freezes the colour, **“Cancel”** restores the
+  previous colour. In the browser the camera only works over **HTTPS** or directly on the device (`localhost`); otherwise a notice appears
+  with a link to the [HTTPS guide](HTTPS.md) and the option to use an image instead.
+- **🖼 Image / 📸 Photo:** choose an image or take a photo (works without HTTPS too), then tap into the image or drag the crosshair.
+  The loupe shows the spot enlarged, the frame in it the measuring area. The image stays on the device, nothing is uploaded; large photos
+  are scaled down.
+- **💧 Eyedropper** (Chrome/Edge on a PC only): pick a colour anywhere on the screen, e.g. from a picture or a web page.
+
+LightDeck measures the **average of a small area** (15 × 15 pixels); with the camera it is also smoothed over time. Then the colour is
+**boosted** for light: full brightness (the brightness slider sets how bright) and stronger saturation – a red jumper under room light
+becomes a clear red instead of greyish red. Almost grey becomes white (a slight tint stays, e.g. warm white), very dark becomes black
+(fixtures off). **“Original colour (not boosted)”** takes the colour exactly as measured. White, amber and UV of the fixtures are mixed in
+as with any other colour.
+
 ### The “Automatic” layout
 
 Without a layout of your own, Operate shows the **Automatic** layout. It is built from the project and keeps itself up to date – a new

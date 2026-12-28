@@ -1,10 +1,11 @@
 # LightDeck Console en HTTPS
 
 LightDeck Console lui-même ne parle que HTTP (port 9999). Dans votre propre Wi-Fi, cela suffit en général.
-HTTPS vaut la peine dans deux cas :
+HTTPS vaut la peine dans ces cas :
 
 - **Commandes vocales par microphone** (🎤) et **« Copier le lien »**. Les navigateurs n’autorisent les deux qu’en HTTPS
   (ou directement sur l’appareil via `localhost`). Sans HTTPS, les commandes fonctionnent quand même sous forme de texte.
+- **Couleur avec la caméra** (sélecteur de couleur › 📷 Caméra). Sans HTTPS, « 🖼 Image » ou « 📸 Photo » y fonctionne.
 - Le Wi-Fi **n’est pas fiable**, p. ex. un Wi-Fi invité ouvert. Sinon, mots de passe et PIN circulent non chiffrés sur le réseau.
 
 Le plus simple est de placer **Caddy** devant comme intermédiaire (reverse proxy). Caddy génère lui-même les certificats.

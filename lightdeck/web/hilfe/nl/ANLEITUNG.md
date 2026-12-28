@@ -65,6 +65,25 @@ hand. In het tabblad **Regelaars** staan wit en amber dan grijs met „automatis
 mengen alleen rood/groen/blauw zoals vroeger. Bestaande scènes houden hun waarden tot je de kleur opnieuw instelt; songdelen worden bij het
 bewerken opnieuw berekend. Kleurpaletten slaan wit/amber/UV vast op – QLC+ past ze zelf toe, zonder automatiek. Het tabblad **Kleuren** biedt krachtige podiumkleuren rond de kleurencirkel en vier wittinten (kaarslicht tot koudwit); daaronder, alleen als de lampen het kanaal hebben, sjablonen **met de extra leds**: W, WW, KW (pure witte led, warm, koud), A (amber-led) en UV of UV+B (UV vol met een donker violet of blauw).
 
+### Kleur overnemen: pipet, camera, afbeelding
+
+Onderaan de kleurkiezer (overal waar een kleurpunt is) haal je een kleur uit de werkelijkheid:
+
+- **📷 Camera:** achtercamera met een dradenkruis in het midden. Richt hem op iets kleurigs (trui, stof, bloemen) – de gekozen lampen
+  tonen de kleur **meteen** (hoogstens 10 keer per seconde). **„✓ Overnemen”** zet de kleur vast, **„Annuleren”** zet de vorige kleur
+  terug. De camera werkt in de browser alleen via **HTTPS** of direct op het apparaat (`localhost`); anders verschijnt een melding met een
+  link naar de [HTTPS-handleiding](HTTPS.md) en de mogelijkheid een afbeelding te gebruiken.
+- **🖼 Afbeelding / 📸 Foto:** kies een afbeelding of maak een foto (werkt ook zonder HTTPS), tik dan in de afbeelding of sleep het
+  dradenkruis. Het vergrootglas toont de plek vergroot, het kader daarin het meetgebied. De afbeelding blijft op het apparaat, er wordt
+  niets geüpload; grote foto's worden verkleind.
+- **💧 Pipet** (alleen Chrome/Edge op de pc): een kleur ergens op het scherm nemen, bijv. uit een afbeelding of een webpagina.
+
+Gemeten wordt het **gemiddelde van een klein gebied** (15 × 15 pixels), bij de camera ook over de tijd afgevlakt. Daarna wordt de kleur
+voor licht **versterkt**: volle helderheid (hoe fel, regelt de helderheidsregelaar) en krachtigere verzadiging – een rode trui in
+kamerlicht wordt helder rood in plaats van grijsrood. Bijna grijs wordt wit (een lichte zweem blijft, bijv. warmwit), heel donker wordt
+zwart (lampen uit). **„Originele kleur (niet versterkt)”** neemt de kleur precies zoals gemeten. Wit, amber en UV van de lampen mengt
+LightDeck mee zoals bij elke andere kleur.
+
 ### Lay-out „Automatisch”
 
 Zonder eigen lay-out toont Bedienen de lay-out **Automatisch**. Die ontstaat uit het project en blijft vanzelf actueel – een nieuwe scène,

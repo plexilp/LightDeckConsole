@@ -1224,6 +1224,68 @@ body.scpreviewing .stagebox::after { content: '👁 Vorschau der Szene – im Ra
 .colorpop .cpgrid.big { grid-template-columns: repeat(7, minmax(0, 1fr)); }
 .colorpop .cphead .grow { flex: 1; }
 .colorpop .cpgrid > .muted { grid-column: span 3; }
+/* Farbauswahl: Farbe holen (Pipette, Kamera, Bild/Foto) – js/colorpick.js */
+.colorpop .cppick { display: grid; grid-template-columns: repeat(auto-fit, minmax(66px, 1fr)); gap: 5px; border-top: 1px solid var(--line); padding-top: 6px; }
+.colorpop .cppick button, .cppfile { min-height: 36px; border-radius: 8px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 12px;
+  display: inline-flex; align-items: center; justify-content: center; gap: 3px; padding: 0 4px; cursor: pointer; white-space: nowrap; position: relative; }
+.cppfile input[type=file] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; font-size: 0; }
+.cppfile:focus-within { outline: 2px solid var(--accent); outline-offset: 1px; }
+.cpick { position: fixed; inset: 0; z-index: 300; background: rgba(0,0,0,.72); display: flex; align-items: center; justify-content: center; padding: 10px; }
+.cpick[hidden] { display: none; }
+.cpick .cpkpanel { background: #12161f; border: 1px solid #2c3447; border-radius: 14px; padding: 10px; width: min(760px, 100%); max-height: 100%;
+  display: flex; flex-direction: column; gap: 8px; box-shadow: 0 16px 40px rgba(0,0,0,.6); }
+.cpick .cpkhead { display: flex; align-items: center; gap: 8px; }
+.cpick .cpkhead .grow { flex: 1; }
+.cpick .cpx { background: none; border: 1px solid var(--line); border-radius: 10px; min-width: 40px; min-height: 40px; color: var(--muted); }
+.cpick .cpkbody { display: flex; flex-direction: column; gap: 8px; min-height: 0; flex: 1; }
+.cpick .cpkstage { position: relative; background: #000; border-radius: 10px; overflow: hidden; height: min(58vh, 520px); min-height: 180px; touch-action: none;
+  user-select: none; -webkit-user-select: none; }
+.cpick .cpkstage:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+.cpick .cpkstage video { width: 100%; height: 100%; object-fit: cover; display: block; }
+.cpick .cpkstage .cpkimg { width: 100%; height: 100%; object-fit: contain; display: block; }
+.cpick .cpkstage.img { cursor: crosshair; }
+/* Fadenkreuz: in der Mitte (Kamera) bzw. an der gewählten Stelle (Bild); Ring zeigt die gemessene Farbe */
+.cpick .cpkcross { position: absolute; left: 50%; top: 50%; width: 44px; height: 44px; transform: translate(-50%, -50%); pointer-events: none;
+  border-radius: 50%; border: 3px solid var(--c, #fff); box-shadow: 0 0 0 2px #000, inset 0 0 0 2px #000; }
+.cpick .cpkcross::before, .cpick .cpkcross::after { content: ''; position: absolute; background: #fff; box-shadow: 0 0 0 1px #000; }
+.cpick .cpkcross::before { left: 50%; top: -16px; bottom: -16px; width: 2px; transform: translateX(-50%); }
+.cpick .cpkcross::after { top: 50%; left: -16px; right: -16px; height: 2px; transform: translateY(-50%); }
+.cpick .cpkloupe { position: absolute; width: 115px; height: 115px; border-radius: 50%; border: 3px solid #fff; box-shadow: 0 0 0 2px #000, 0 6px 18px rgba(0,0,0,.6);
+  pointer-events: none; background: #000; }
+.cpick .cpkwait { position: absolute; left: 0; right: 0; bottom: 10px; text-align: center; }
+.cpick .cpkside { display: flex; flex-direction: column; gap: 8px; }
+.cpick .cpkres { display: flex; align-items: center; gap: 10px; }
+.cpick .cpkres > div { display: flex; flex-direction: column; }
+.cpick .cpksw { width: 48px; height: 48px; border-radius: 10px; background: var(--c, #000); border: 1px solid #0006; flex: none; }
+.cpick .cpkhex { font: 700 18px ui-monospace, monospace; }
+.cpick .cpkraw { display: flex; align-items: center; gap: 8px; min-height: 36px; }
+.cpick .cpkraw input { width: 22px; height: 22px; accent-color: var(--accent); }
+.cpick .cpkside p { margin: 0; }
+.cpick .cpkbtns { display: flex; gap: 8px; }
+.cpick .cpkbtns button { flex: 1; min-height: 46px; border-radius: 10px; border: 1px solid var(--line); background: var(--panel); color: var(--text); font-size: 16px; }
+.cpick .cpkbtns button.primary { background: var(--accent); color: #1a1300; border-color: var(--accent); font-weight: 700; }
+.cpick .cpkbtns button:disabled { opacity: .45; }
+.cpick .cpkhint { display: flex; flex-direction: column; gap: 8px; }
+.cpick .cpkhint p { margin: 0; }
+.cpick .cpkhint a { color: var(--accent); }
+.cpick .cpkfiles { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.cpick .cppfile.big { min-height: 46px; font-size: 15px; }
+/* breit genug (Tablet quer, PC) oder Handy quer: Bild links, Ergebnis und Knöpfe rechts */
+@media (min-width: 700px), (orientation: landscape) and (max-height: 520px) {
+  .cpick .cpkbody { flex-direction: row; align-items: stretch; }
+  .cpick .cpkstage { flex: 1; height: auto; min-height: 260px; }
+  .cpick .cpkside { width: 230px; flex: none; justify-content: flex-end; }
+  .cpick .cpkbtns { flex-direction: column-reverse; }
+}
+@media (orientation: landscape) and (max-height: 520px) {
+  .cpick { padding: 4px; }
+  .cpick .cpkpanel { height: 100%; padding: 8px; gap: 6px; }
+  .cpick .cpkstage { min-height: 0; }
+  .cpick .cpkside { width: 210px; gap: 6px; }
+  .cpick .cpkside p { display: none; }
+  .cpick .cpkbtns button { min-height: 42px; }
+}
+@media (min-width: 700px) { .cpick .cpkpanel { height: min(620px, 100%); } }
 /* Projekte: automatische Sicherung */
 details.autobk { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; }
 details.autobk summary { cursor: pointer; min-height: 32px; display: flex; align-items: center; gap: 6px; }

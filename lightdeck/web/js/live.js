@@ -1988,6 +1988,7 @@ const connect = mountConnect(ctx);
 const syslog = mountSysLog(ctx);
 const help = mountHelp(ctx);
 window.ldcHelp = (topic) => help.open(topic);   /* ⓘ-Hinweise und leere Zustände: „In der Hilfe lesen“ (js/pagekit.js) */
+window.ldcHelpDoc = (doc) => help.openDoc(doc);   /* Farbauswahl › Kamera ohne HTTPS: Anleitung HTTPS.md (js/colorpick.js) */
 const update = mountUpdate(ctx);
 // große Farbauswahl (zuletzt benutzt, eigene Farben, ＋ in die Palette) für alle Farbfelder mit data-pop – überall in der App
 mountColorPop({ api, esc, banner: (...a) => banner(...a), root: document.body, canSave: () => canSetup() });

@@ -66,6 +66,25 @@ z napisem „automatycznie”; przesuń jeden, a obowiązuje twoja wartość (�
 Istniejące sceny zachowują swoje wartości, dopóki ponownie nie ustawisz koloru; części pieśni są przeliczane przy edycji. Palety kolorów zapisują
 biel/bursztyn/UV na stałe – QLC+ stosuje je sam, bez automatyki. Karta **Kolory** zawiera wyraziste kolory sceniczne w kolejności koła barw i cztery odcienie bieli (od światła świecy do zimnej bieli); pod nimi, tylko gdy lampy mają dany kanał, szablony **z dodatkowymi diodami**: W, WW, KW (czysta biała dioda, ciepła, zimna), A (dioda bursztynowa) oraz UV lub UV+B (pełne UV z ciemnym fioletem lub niebieskim).
 
+### Pobieranie koloru: pipeta, kamera, obraz
+
+Na dole wyboru koloru (wszędzie, gdzie jest punkt koloru) pobierzesz kolor z rzeczywistości:
+
+- **📷 Kamera:** tylna kamera z celownikiem pośrodku. Skieruj ją na coś kolorowego (sweter, materiał, kwiaty) – wybrane lampy pokazują
+  kolor **od razu** (najwyżej 10 razy na sekundę). **„✓ Zastosuj”** zatrzymuje kolor, **„Anuluj”** przywraca poprzedni kolor. Kamera
+  działa w przeglądarce tylko przez **HTTPS** lub bezpośrednio na urządzeniu (`localhost`); w przeciwnym razie pojawia się wskazówka z
+  linkiem do [instrukcji HTTPS](HTTPS.md) i możliwość użycia obrazu.
+- **🖼 Obraz / 📸 Zdjęcie:** wybierz obraz lub zrób zdjęcie (działa też bez HTTPS), potem dotknij obrazu lub przeciągnij celownik. Lupa
+  pokazuje miejsce w powiększeniu, ramka w niej obszar pomiaru. Obraz zostaje na urządzeniu, nic nie jest wysyłane; duże zdjęcia są
+  zmniejszane.
+- **💧 Pipeta** (tylko Chrome/Edge na PC): pobierz kolor z dowolnego miejsca ekranu, np. z obrazu lub strony internetowej.
+
+Mierzona jest **średnia małego obszaru** (15 × 15 pikseli), przy kamerze dodatkowo wygładzana w czasie. Potem kolor jest **wzmacniany**
+dla światła: pełna jasność (jak jasno – ustawia suwak jasności) i mocniejsze nasycenie – czerwony sweter w świetle pokoju staje się
+wyraźnie czerwony zamiast szaroczerwonego. Prawie szary staje się biały (lekki odcień zostaje, np. ciepła biel), bardzo ciemny staje się
+czarny (lampy wyłączone). **„Kolor oryginalny (bez wzmocnienia)”** bierze kolor dokładnie tak, jak zmierzono. Biel, amber i UV lamp
+LightDeck domiesza jak przy każdym innym kolorze.
+
 ### Layout „Automatyczny”
 
 Bez własnego layoutu Obsługa pokazuje layout **Automatyczny**. Powstaje on z projektu i sam pozostaje aktualny – nowa scena, grupa lub
