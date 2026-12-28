@@ -263,8 +263,61 @@ export function mountSettings(ctx) {
     $('#stAbout').textContent = i ? t('{name} · API {api} · Basis QLC+ {qlc}', { name: i.name, api: i.api, qlc: i.qlcVersion }) : '';
     // „Beenden“ nur, wo es geht (Windows, kein Dienst) und nur für Admins
     $('#stQuitRow').hidden = true;
+    loadHttps();
     if (api.can('admin')) api.call('system.capabilities').then((c) => { $('#stQuitRow').hidden = !(c.canQuit && api.can('admin')); }).catch(() => {});
   }
+  // ---------------------------------------------------------------- System › HTTPS (nur Admin; lightdeck/server/ldchttps.cpp)
+  let https = null;
+  function showHttps(st, err) {
+    if (st) https = st;
+    const s = https;
+    const box = $('#stHttpsBox'), on = $('#stHttpsOn');
+    $('#stHttpsErr').hidden = !err && !s?.error;
+    $('#stHttpsErr').textContent = err || s?.error || '';
+    if (!s) return;
+    on.checked = !!s.enabled;
+    on.disabled = !s.available;
+    box.hidden = !s.available;
+    if (document.activeElement !== $('#stHttpsPort')) $('#stHttpsPort').value = s.port;
+    $('#stHttpsRedirect').checked = !!s.redirect;
+    const live = s.enabled && s.listening;
+    $('#stHttpsState').textContent = !s.available ? t('nicht verfügbar: {reason}', { reason: s.unavailableReason || '?' })
+      : live ? t('an – Port {port}', { port: s.port }) : t('aus – verschlüsselte Verbindung, nötig für Kamera und Mikrofon im Browser');
+    const host = /^(localhost|127\.|\[?::1)/.test(location.hostname) ? (s.cert?.ips || []).find((ip) => !ip.includes(':') && !ip.startsWith('127.')) || location.hostname : location.hostname;
+    const url = `https://${host}:${s.port}/app/`;
+    $('#stHttpsOpen').href = url;
+    for (const a of [$('#stHttpsOpen'), $('#stHttpsCert')]) a.setAttribute('aria-disabled', String(!live));
+    $('#stHttpsRenew').disabled = !live;
+    $('#stHttpsInfo').innerHTML = live && s.ca ? [
+      esc(t('Adresse: {url}', { url })),
+      esc(t('Gilt für: {names}', { names: [...(s.cert?.dns || []), ...(s.cert?.ips || [])].join(', ') })),
+      esc(t('Zertifikat gültig bis {date} (erneuert sich selbst)', { date: new Date(s.cert?.notAfter).toLocaleDateString(locale()) })),
+      `${esc(t('Fingerabdruck der CA (SHA-256):'))} <code translate="no">${esc(s.ca.fingerprint)}</code>`,
+    ].join('<br>') : esc(t('Beim Einschalten erzeugt LightDeck eine eigene Zertifizierungsstelle. Sie bleibt nur auf diesem Gerät und kommt nie in Projekte oder Sicherungen.'));
+  }
+  async function loadHttps() {
+    if (!api.can('admin')) return;
+    try { showHttps(await api.call('https.status')); } catch (e) { showHttps(null, e.message); }
+  }
+  async function setHttps(params, busyText) {
+    $('#stHttpsState').textContent = busyText || t('Speichere …');
+    try { showHttps(await api.call('https.enable', params)); } catch (e) { showHttps(null, e.message); }
+  }
+  $('#stHttpsOn').onchange = () => {
+    const port = Number($('#stHttpsPort').value) || https?.port || 9443;
+    setHttps({ on: $('#stHttpsOn').checked, port }, $('#stHttpsOn').checked ? t('Erzeuge Zertifikat …') : undefined);
+  };
+  $('#stHttpsPort').onchange = () => {
+    const port = Number($('#stHttpsPort').value);
+    if (!Number.isInteger(port)) { showHttps(null, t('Port ungültig: erlaubt sind 443 und 1024–65535')); return; }
+    setHttps({ on: !!https?.enabled, port });
+  };
+  $('#stHttpsRedirect').onchange = () => setHttps({ on: !!https?.enabled, redirect: $('#stHttpsRedirect').checked });
+  $('#stHttpsRenew').onclick = async () => {
+    if (!(await uiConfirm(t('Server-Zertifikat neu ausstellen (z. B. nach neuer IP-Adresse)?\nDie Zertifizierungsstelle bleibt gleich – installierte Geräte vertrauen weiter.'), { ok: t('Erneuern') }))) return;
+    try { showHttps(await api.call('https.renew')); banner(t('Zertifikat erneuert.')); } catch (e) { showHttps(null, e.message); }
+  };
+
   $('#stBackups').onclick = () => { ctx.runMenu('projects'); setTimeout(() => { const d = $('#pjAuto'); if (d) { d.open = true; d.scrollIntoView({ block: 'center' }); } }, 300); };
   $('#stRestart').onclick = async () => {
     if (!(await uiConfirm(t('LightDeck jetzt neu starten?\nDas Licht geht kurz aus, alle Geräte verbinden sich danach von selbst wieder.'), { danger: true, ok: t('Neu starten') }))) return;

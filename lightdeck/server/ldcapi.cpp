@@ -34,6 +34,7 @@
 #include <QDebug>
 
 #include "ldcapi.h"
+#include "ldchttps.h"
 #include "ldcsmarthometypes.h"
 #include "ldcprojectdata.h"
 #include "ldclevels.h"
@@ -536,6 +537,10 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
             return;
         const QSet<QString> topicsBefore = method == "subscribe" ? it.value().topics : QSet<QString>();
         result = dispatch(it.value(), method, params, errCode, errMsg);
+        // LightDeck Console: der Aufruf kann die eigene Verbindung getrennt haben (z. B. HTTPS aus über HTTPS) – Eintrag neu suchen
+        it = m_clients.find(conn);
+        if (it == m_clients.end())
+            return;
         // LightDeck Console: ein Mensch ändert eine Funktion – deren Markierung „von KI“ entfällt (ldcmcp_changes.cpp)
         if (errCode.isEmpty() && m_mcp)
             m_mcp->humanEdited(method, params);
@@ -591,6 +596,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "system.network", Guest }, { "system.time", Guest }, { "system.log", Admin }, { "system.restart", Admin }, { "system.quit", Admin }, { "system.update.check", Technician }, { "system.update.run", Admin }, { "system.backup", Admin }, { "system.restore", Admin }, { "system.backups.list", Admin }, { "system.backups.get", Admin }, { "system.backups.create", Admin }, { "system.backups.settings", Admin }, { "auth.login", Nobody }, { "auth.logout", Nobody }, { "auth.password.set", Operator },
         { "auth.settings.get", Admin }, { "auth.guest.set", Admin }, { "auth.pin.set", Admin },
         { "auth.users.add", Admin }, { "auth.users.remove", Admin }, { "auth.sessions.list", Admin }, { "auth.sessions.revoke", Admin }, { "system.clients", Technician },
+        { "https.status", Admin }, { "https.enable", Admin }, { "https.renew", Admin }, { "https.ca", Guest },
         { "mcp.settings.get", Admin }, { "mcp.settings.set", Admin }, { "mcp.key.create", Admin }, { "mcp.key.revoke", Admin }, { "mcp.changes.get", Admin }, { "mcp.changes.undo", Admin }, { "mcp.session.revert", Admin }, { "mcp.marks.accept", Technician }, { "mcp.snapshot.reply", Guest }, { "mcp.preview.get", Guest }, { "mcp.preview.stop", Operator },
         { "subscribe", Guest }, { "unsubscribe", Guest },
         { "function.list", Guest }, { "function.get", Guest }, { "function.usage", Guest }, { "chgroup.list", Guest }, { "chgroup.create", Technician }, { "chgroup.update", Technician }, { "chgroup.delete", Technician },
@@ -798,6 +804,8 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
     }
     if (method.startsWith("auth."))
         return dispatchAuth(client, method, params, errCode, errMsg);
+    if (method.startsWith("https.") && m_https)
+        return m_https->dispatchApi(method, params, errCode, errMsg);   // LightDeck Console: eingebautes HTTPS (ldchttps.cpp)
     if (method.startsWith("mcp.") && m_mcp)
         return m_mcp->dispatchApi(method, params, errCode, errMsg);   // LightDeck Console: KI-Assistent (ldcmcp.cpp)
 

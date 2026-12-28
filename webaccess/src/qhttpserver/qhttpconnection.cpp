@@ -268,6 +268,8 @@ int QHttpConnection::HeadersComplete(http_parser *parser)
     /** set client information **/
     theConnection->m_request->m_remoteAddress = theConnection->m_socket->peerAddress().toString();
     theConnection->m_request->m_remotePort = theConnection->m_socket->peerPort();
+    // LightDeck Console: über den HTTPS-Port (QSslSocket, lightdeck/server/ldchttps.cpp)
+    theConnection->m_request->m_secure = theConnection->m_socket->inherits("QSslSocket");
 
     if (theConnection->m_request->method() == QHttpRequest::HTTP_POST)
     {
