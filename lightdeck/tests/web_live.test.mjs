@@ -1042,9 +1042,9 @@ await step('Einrichten › Geräte: Duplizieren (Dialog mit Vorschau, Konflikt s
     await page.waitForSelector(blk, { timeout: T(5000) });
     await sleep(300); await page.waitForFunction(() => !window.ldc.dbg().loading, { timeout: T(5000) }); await sleep(300);
     await page.$eval('#patchGrid [data-poolbox]', (e) => e.scrollIntoView({ block: 'start' })); await sleep(300);
-    // Ziehen mit der Maus. Die Hinweiszeile oben („… liegt jetzt im Vorrat“, 3 s) verschiebt beim Erscheinen/Verschwinden die ganze
-    // Seite um ihre Höhe: dann griff die Maus in der CI eine andere Lampe (L1 statt der Kopie) oder ließ neben dem Raster los.
-    // Deshalb: erst ohne Hinweiszeile messen, vor dem Drücken prüfen, dass unter der Maus wirklich `from` liegt, und erst loslassen,
+    // Ziehen mit der Maus. Die Hinweiszeile oben („… liegt jetzt im Vorrat“, 3 s) verschob früher beim Erscheinen/Verschwinden die
+    // ganze Seite (heute überlagert sie, geprüft unten); damals griff die Maus in der CI eine andere Lampe oder ließ neben dem Raster los.
+    // Deshalb weiter: erst ohne Hinweiszeile messen, vor dem Drücken prüfen, dass unter der Maus wirklich `from` liegt, und erst loslassen,
     // wenn die Vorschau das Ziel zeigt (Kanal grün/rot markiert bzw. Vorrat hervorgehoben) – sonst neu messen und nachfahren.
     const drag = async (from, to) => {
       await page.waitForFunction(() => document.querySelector('#banner')?.hidden !== false, { timeout: T(8000), polling: 100 });
@@ -1068,6 +1068,12 @@ await step('Einrichten › Geräte: Duplizieren (Dialog mit Vorschau, Konflikt s
     };
     await drag(blk, '#patchGrid [data-poolbox] > summary');
     await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i)?.pool), { timeout: T(5000), polling: 300 }, c2);
+    // der Hinweis „… liegt jetzt im Vorrat“ überlagert die Seite: Raster bleibt stehen, wenn er erscheint und wieder verschwindet
+    await page.waitForFunction(() => !document.querySelector('#banner').hidden && /Vorrat/.test(document.querySelector('#banner').textContent), { timeout: T(5000) });
+    const gridTop = () => page.$eval('#patchGrid [data-cells]', (e) => Math.round(e.getBoundingClientRect().top));
+    const topWith = await gridTop();
+    await page.waitForFunction(() => document.querySelector('#banner').hidden, { timeout: T(8000), polling: 100 });
+    assert.strictEqual(await gridTop(), topWith, 'Raster verschiebt sich nicht mit dem Hinweis');
     // Lampenliste: Chip „im Vorrat“, Vorrat-Kasten zählt
     await page.waitForSelector(`#fxRows tr[data-id="${c2}"] .fxchip.pool`, { timeout: T(5000) });
     await page.waitForFunction(() => document.querySelector('#patchGrid [data-poolcount]').textContent === '1', { timeout: T(5000) });

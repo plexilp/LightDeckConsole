@@ -2221,6 +2221,7 @@ function banner(text, kind = '', ms) {   // ms: eigene Anzeigedauer (sonst Fehle
   const b = $('#banner');
   if (!text) { b.hidden = true; return; }
   b.textContent = text; b.className = 'banner ' + kind; b.hidden = false;
+  b.style.top = Math.max(4, Math.round(document.querySelector('header')?.getBoundingClientRect().bottom ?? 50)) + 4 + 'px';   /* überlagert, unter der Kopfzeile */
   clearTimeout(bannerTimer);
   const t = ms ?? (kind === 'bad' ? 6000 : null);
   if (t) bannerTimer = setTimeout(() => { b.hidden = true; updateMode(); }, t);
