@@ -2498,23 +2498,38 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
     a.ws.on('message', h); a.ws.send('kein json');
   });
   assert.strictEqual(bad.error.code, 'parse');
-  // zu große Nachricht: Verbindung wird geschlossen, der Server läuft weiter
-  const big = client(); await big.open;
-  const closed = new Promise((ok) => big.ws.on('close', (code) => ok(code)));
-  big.ws.send('x'.repeat(5 * 1024 * 1024));
-  assert.ok([1006, 1009].includes(await closed), 'Verbindung wegen zu großer Nachricht geschlossen');
-  // Server antwortet weiter; Dauer messen (unter Windows blockiert Qt beim Verwerfen der großen Nachricht eine Weile)
-  const t0 = Date.now();
-  let info = null;
-  // unter Windows länger warten (Qt blockiert dort beim Abweisen bis zu ein paar Minuten, siehe unten)
-  for (let i = 0; i < (process.platform === 'win32' ? 18 : 6) && !info; i++) info = await a.call('system.info').catch(() => null);
-  console.log(`    (Antwort nach zu großer Nachricht: ${Date.now() - t0} ms)`);
-  assert.strictEqual(info?.result?.name, 'LightDeck Console', 'Server antwortet weiter');
-  if (process.platform === 'win32') {
-    // bekannte Einschränkung unter Windows (lightdeck/docs/UPSTREAM-KANDIDATEN.md Nr. 7): Qt blockiert dort beim Abweisen
-    // einer zu großen Nachricht eine Weile (meist unter einer Minute, selten über zwei); der Server läuft danach normal weiter
-    if (Date.now() - t0 >= 10000) console.log('    WARNUNG (Windows, bekannt): Server war nach zu großer Nachricht blockiert');
-  } else assert.ok(Date.now() - t0 < 10000, 'Server darf durch eine zu große Nachricht nicht blockieren');
+  // zu große Nachricht (über 4 MB): die Verbindung wird sofort getrennt (Prüfung am Frame-Kopf), alle anderen Verbindungen
+  // antworten weiter innerhalb von 2 s – auch unter Windows (früher 50–80 s Pause, UPSTREAM-KANDIDATEN Nr. 7).
+  // Fälle: Gast mit 5 MB Text, Admin mit 5 MB JSON (wie beim Teil-Import), Nachricht aus 5 Teilen à 1 MB
+  const quick = async (what, p, ms = 2000) => {
+    const t0 = Date.now();
+    const r = await Promise.race([p, sleep(ms).then(() => null)]);
+    console.log(`    (${what}: ${Date.now() - t0} ms)`);
+    assert.ok(r, `${what}: keine Antwort nach ${ms} ms`);
+    return r;
+  };
+  const cases = [
+    ['Gast, 5 MB', {}, (ws) => ws.send('x'.repeat(5 * 1024 * 1024))],
+    ['Admin, 5 MB JSON', { Cookie: adminCookie }, (ws) => ws.send(JSON.stringify({ id: 1, method: 'project.merge.preview', params: { xml: 'x'.repeat(5 * 1024 * 1024) } }))],
+    ['5 Teile à 1 MB', { Cookie: adminCookie }, (ws) => { for (let i = 0; i < 5; i++) ws.send('x'.repeat(1024 * 1024), { fin: i === 4 }); }],
+  ];
+  const near = JSON.stringify({ pad: 'y'.repeat(1024 * 1024) });
+  for (const [what, headers, send] of cases) {
+    const big = client(headers); await big.open;
+    const closed = new Promise((ok) => big.ws.on('close', (code) => ok(code)));
+    send(big.ws);
+    assert.ok([1006, 1009].includes(await quick(`${what}: Verbindung getrennt`, closed)), 'Verbindung wegen zu großer Nachricht geschlossen');
+    const info = await quick(`${what}: andere Verbindung antwortet`, a.call('system.info'));
+    assert.strictEqual(info.result?.name, 'LightDeck Console', 'Server antwortet weiter');
+    // große, erlaubte Nachricht (1 MB) auf der anderen Verbindung und eine neue Verbindung
+    assert.ok((await quick(`${what}: 1 MB auf anderer Verbindung`, a.call('system.info', { pad: near }))).result, 'große erlaubte Nachricht');
+    const fresh = client({ Cookie: adminCookie });
+    await quick(`${what}: neue Verbindung`, fresh.open.then(() => true));
+    assert.ok((await quick(`${what}: neue Verbindung antwortet`, fresh.call('subscribe', { topics: ['engine'] }))).result, 'neue Verbindung');
+    fresh.ws.close();
+  }
+  // knapp unter der Grenze geht weiter durch
+  assert.ok((await quick('knapp unter 4 MB', a.call('system.info', { pad: 'z'.repeat(4 * 1024 * 1024 - 200) }), 5000)).result, 'knapp unter der Grenze erlaubt');
 });
 
 await step('Alte API v1 antwortet weiter (und bekommt keine v2-Nachrichten)', async () => {
@@ -3190,7 +3205,7 @@ await step('Teil-Import: feindliche Datei (kaputter/zu großer LightDeck-Abschni
   assert.strictEqual(p2.extra.songs.length, 1000);
   assert.strictEqual(p2.extra.layouts[0].pages, 100, 'Seiten begrenzt');
   // großer Abschnitt knapp unter der Grenze je Nachricht (4 MB): schnell gelesen bzw. abgewiesen. Über 4 MB weist schon die
-  // Verbindung ab (Schritt „Fehler: unbekannte Methode …“; unter Windows blockiert Qt danach bekanntlich eine Weile, daher nicht hier)
+  // Verbindung ab (geprüft im Schritt „Fehler: unbekannte Methode …“)
   const near = withSection(JSON.stringify({ songs: [{ id: 'a', title: 'x'.repeat(3600 * 1024) }] }));
   const p3 = (await timed('Vorschau 3,6-MB-Abschnitt', a.call('project.merge.preview', { xml: near }))).result;
   assert.ok(p3.extra.songs.length === 1 && p3.extra.songs[0].name.length === 200, 'Titel gekürzt');
