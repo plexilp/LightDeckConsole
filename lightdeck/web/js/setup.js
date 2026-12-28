@@ -1064,6 +1064,12 @@ export function mountSetup(ctx) {
     /** Kanalgruppe (unter Gruppen) bzw. Zeitplan zeigen – Zeile kurz hervorgehoben */
     async openChgroup(id) { showSub('groups'); await flashRow(() => document.querySelector(`#chGroups li[data-cg="${CSS.escape(String(id))}"]`)); },
     async openSchedule(i) { showSub('sched'); await flashRow(() => document.querySelector(`#setupSched tr[data-i="${Number(i)}"]`)); },
+    /** Gerät in der Geräte-Tabelle markieren und zeigen („Lampe finden“, lampfind.js) */
+    async selectFixture(id) {
+      marked.clear(); marked.add(id);
+      await this.openFixture(id);
+      renderMarks();
+    },
     /** Gerät in der Geräte-Tabelle zeigen (kurz hervorgehoben) */
     async openFixture(id) {
       showSub('patch');

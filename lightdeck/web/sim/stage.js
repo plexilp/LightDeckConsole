@@ -31,6 +31,7 @@ export class StageView {
     this.hits = [];
     this.mode = '3d';
     this.selectMode = null;   // LightDeck Console: Lampen auswählen (setSelectMode), nichts verschieben
+    this.placeMode = null;    // LightDeck Console: „Lampe finden – Wo hängt sie?“ (js/lampfind.js): Antippen = Platz { onTap(x, z) }
     this.opts = { haze: 0.55, ambient: 0.12, labels: true, grid: true };
     this.animating = false;   // LightDeck Console: Bild ändert sich auch ohne neue Werte (Strobe, Farbrad) – öfter zeichnen
     this.dirty = true;        // neu zeichnen nötig (Größe, Kontext wieder da)
@@ -1203,6 +1204,12 @@ export class StageView {
         }
         if (touches.size > 2 || drag?.kind === 'pinch') return;
       }
+      if (this.placeMode) {   // LightDeck Console: Platz antippen – kurzes Tippen setzt, Ziehen verschiebt den Grundriss
+        const kind = ev.button === 1 || ev.button === 2 ? 'planpan' : 'pick';
+        drag = { kind, x, y, x0: x, y0: y, moved: false, touch: ev.pointerType === 'touch', place: true };
+        try { c.setPointerCapture(ev.pointerId); } catch { /* ohne Zeiger */ }
+        return;
+      }
       if (this.selectMode) {   // LightDeck Console: Auswahl-Modus – antippen wählt, ziehen dreht (3D) bzw. Rahmen (Grundriss), nie verschieben
         const kind = ev.button === 1 || ev.button === 2 ? (this.mode === 'plan' ? 'planpan' : 'pan') : 'pick';
         drag = { kind, x, y, x0: x, y0: y, moved: false, touch: ev.pointerType === 'touch' };
@@ -1254,6 +1261,7 @@ export class StageView {
     c.addEventListener('contextmenu', (e) => e.preventDefault());
     c.addEventListener('pointermove', (ev) => {
       const { x, y } = this.local(ev);
+      if (!drag && this.placeMode) { c.style.cursor = 'crosshair'; return; }
       if (!drag && this.selectMode) { c.style.cursor = this.hitsAt(x, y, 8).length ? 'pointer' : this.mode === '3d' ? 'move' : 'crosshair'; return; }
       if (!drag) {
         const over = !this.app.readOnly && this.hits.some((h) => hitDist(h, x, y) <= h.r + 6);
@@ -1277,7 +1285,8 @@ export class StageView {
       if (ev.pointerType === 'touch' && touches.size > 1) return;
       if (drag.kind === 'pick') {   // erst nach ein paar Pixeln ist es Ziehen statt Antippen
         if (Math.hypot(x - drag.x0, y - drag.y0) < (drag.touch ? 10 : 5)) return;
-        if (this.mode === 'plan') { drag.kind = 'band'; this.lampBand = { x0: drag.x0, y0: drag.y0, x1: x, y1: y, add: true }; } else drag.kind = 'orbit';
+        if (drag.place) drag.kind = this.mode === 'plan' ? 'planpan' : 'orbit';
+        else if (this.mode === 'plan') { drag.kind = 'band'; this.lampBand = { x0: drag.x0, y0: drag.y0, x1: x, y1: y, add: true }; } else drag.kind = 'orbit';
       }
       const dx = x - drag.x, dy = y - drag.y;
       drag.x = x; drag.y = y; drag.moved = true;
@@ -1340,6 +1349,9 @@ export class StageView {
           const ids = this.hits.filter((h) => h.x >= ax && h.x <= bx && h.y >= ay && h.y <= by).map((h) => h.id);
           if (this.selectMode) this.selectMode.onSelect(ids, 'add'); else this.app.selectMany?.(ids, b.add);
         }
+      } else if (drag?.kind === 'pick' && drag.place) {
+        const p = this.mode === 'plan' ? this.unpp(drag.x0, drag.y0) : (() => { const g = this.groundAt(drag.x0, drag.y0, 0); return g ? [g[0], g[2]] : null; })();
+        if (p && this.placeMode) this.placeMode.onTap(p[0], p[1]);
       } else if (drag?.kind === 'pick') this.pickAt(drag.x0, drag.y0, drag.touch);
       else if (drag?.moved && drag.kind !== 'planpan') this.app.save();
       drag = null;
