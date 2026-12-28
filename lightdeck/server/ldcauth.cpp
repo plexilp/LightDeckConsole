@@ -609,8 +609,10 @@ bool LdcAuth::handleHttp(const QHttpRequest *req, QHttpResponse *resp)
     {
         case LoginResult::Ok:
             sendJson(resp, 200, QJsonObject{ { "role", roleName(id.role) }, { "user", id.user }, { "token", id.token } },
-                     { { "Set-Cookie", QString("%1=%2; Path=/; Max-Age=%3; HttpOnly; SameSite=Strict")
-                                           .arg(LDC_COOKIE, id.token).arg(LDC_SESSION_IDLE_DAYS * 86400) } });
+                     { { "Set-Cookie", QString("%1=%2; Path=/; Max-Age=%3; HttpOnly; SameSite=Strict%4")
+                                           .arg(LDC_COOKIE, id.token).arg(LDC_SESSION_IDLE_DAYS * 86400)
+                                           // über HTTPS angemeldet: Cookie nie im Klartext an den HTTP-Port schicken (ldchttps.cpp)
+                                           .arg(req->isSecure() ? QStringLiteral("; Secure") : QString()) } });
             break;
         case LoginResult::Locked:
             sendJson(resp, 429, errorObj("locked", QString("zu viele Fehlversuche, erneut in %1 s").arg(retry)),

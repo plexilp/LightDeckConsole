@@ -836,6 +836,19 @@
         </section>
         <section class="stpanel" role="tabpanel" data-panel="system" hidden>
           <div class="strow"><span class="stlbl">⬆ Updates<small class="muted">Fassung prüfen und aktualisieren</small></span><button type="button" data-m="update" class="stctl" id="stUpdate">⬆ Update …</button></div>
+          <div data-role="admin" class="sthttps" id="stHttps">
+            <div class="strow"><span class="stlbl">🔒 HTTPS<small class="muted" id="stHttpsState">verschlüsselte Verbindung, nötig für Kamera und Mikrofon im Browser</small></span>
+              <label class="check tgl"><input type="checkbox" id="stHttpsOn" role="switch" aria-label="HTTPS einschalten"></label></div>
+            <div id="stHttpsBox" class="sthttpsbox" hidden>
+              <div class="row wrap"><label class="sthport">Port <input id="stHttpsPort" type="number" min="1024" max="65535" step="1" inputmode="numeric"></label>
+                <label class="check"><input type="checkbox" id="stHttpsRedirect"> HTTP auf HTTPS umleiten</label></div>
+              <p class="small muted" id="stHttpsInfo"></p>
+              <div class="row wrap"><a id="stHttpsCert" class="stbtn" href="/app/zertifikat.html" target="_blank" rel="noopener">📲 Zertifikat installieren ↗</a>
+                <button type="button" id="stHttpsRenew">⟳ Zertifikat erneuern</button>
+                <a id="stHttpsOpen" class="stbtn" target="_blank" rel="noopener">Über HTTPS öffnen ↗</a></div>
+            </div>
+            <p class="bad small" id="stHttpsErr" hidden></p>
+          </div>
           <div class="strow" data-role="admin"><span class="stlbl">🗄 Sicherungen<small class="muted">alle Projekte und Einstellungen in einer Datei, automatische Sicherung</small></span><button type="button" id="stBackups" class="stctl">Sicherungen …</button></div>
           <div class="strow" data-role="admin"><span class="stlbl">📜 Protokoll<small class="muted">Änderungen, Anmeldungen, Fehler</small></span><button type="button" data-m="log" class="stctl">Protokoll …</button></div>
           <div class="strow" data-role="admin"><span class="stlbl">⟳ Neu starten<small class="muted">LightDeck auf dem Pult neu starten (Licht geht kurz aus)</small></span><button type="button" id="stRestart" class="stctl danger">Neu starten …</button></div>

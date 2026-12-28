@@ -1,12 +1,35 @@
 # LightDeck Console en HTTPS
 
-LightDeck Console lui-même ne parle que HTTP (port 9999). Dans votre propre Wi-Fi, cela suffit en général.
+LightDeck Console parle HTTP sur le port 9999 et – une fois activé – aussi **HTTPS** (port par défaut 9443). Dans votre propre Wi-Fi, HTTP suffit en général.
 HTTPS vaut la peine dans ces cas :
 
 - **Commandes vocales par microphone** (🎤) et **« Copier le lien »**. Les navigateurs n’autorisent les deux qu’en HTTPS
   (ou directement sur l’appareil via `localhost`). Sans HTTPS, les commandes fonctionnent quand même sous forme de texte.
 - **Couleur avec la caméra** (sélecteur de couleur › 📷 Caméra). Sans HTTPS, « 🖼 Image » ou « 📸 Photo » y fonctionne.
 - Le Wi-Fi **n’est pas fiable**, p. ex. un Wi-Fi invité ouvert. Sinon, mots de passe et PIN circulent non chiffrés sur le réseau.
+
+## Intégré : HTTPS directement dans LightDeck (recommandé)
+
+Sans internet ni programme supplémentaire. LightDeck crée pour cela sa propre **autorité de certification (AC)** sur l’appareil.
+
+1. Dans l’application, en tant qu’admin : activez **⚙ Réglages › Système › 🔒 HTTPS**. Port : 9443 (modifiable, 1024–65535).
+2. **Installer le certificat une fois par appareil :** « 📲 Installer le certificat » ouvre la page avec un code QR. Scannez-le avec le téléphone
+   (ou ouvrez `http://<pi>.local:9999/zertifikat`), touchez « Télécharger le certificat » et suivez le guide pour Android, iPhone/iPad ou Windows.
+   « Tester » vérifie si l’appareil fait confiance au certificat (✓).
+3. Ouvrez ensuite l’application via `https://<pi>.local:9443/app/` ou `https://<IP>:9443/app/`. La caméra et le micro fonctionnent alors.
+
+Bon à savoir :
+
+- Les clés restent uniquement sur l’appareil (`~/.qlcplus/lightdeck-tls`, lisibles seulement par l’utilisateur). Elles n’entrent jamais dans les projets, exports ou sauvegardes.
+- Le certificat serveur est valable 397 jours et se renouvelle seul, y compris après un changement d’adresse IP ou de nom. « Renouveler le certificat » le fait à la main.
+  L’AC reste la même : les appareils qui l’ont installée continuent de lui faire confiance.
+- **Comparer l’empreinte :** la page du certificat et les réglages affichent l’empreinte SHA-256 de l’AC. Elles doivent correspondre.
+- **Rediriger HTTP vers HTTPS** (interrupteur, désactivé par défaut) : les pages ouvertes dans le navigateur passent en HTTPS. La page du certificat, le téléchargement
+  et l’API (p. ex. pour Companion) restent accessibles en HTTP.
+- **Port 443** (adresse sans `:9443`) : sur le Pi, lancez une fois `lightdeck-update --https-443` (ou `lightdeck https-443 an`), puis choisissez le port 443 dans l’application.
+- Si vous cédez l’appareil, retirez à nouveau l’AC « LightDeck Console lokale CA (…) » des téléphones.
+
+## Alternative : Caddy comme intermédiaire
 
 Le plus simple est de placer **Caddy** devant comme intermédiaire (reverse proxy). Caddy génère lui-même les certificats.
 

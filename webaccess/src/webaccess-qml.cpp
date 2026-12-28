@@ -29,6 +29,7 @@
 
 #include "webaccess-qml.h"
 #include "ldcapi.h" // LightDeck Console
+#include "ldchttps.h" // LightDeck Console: eingebautes HTTPS
 #include "ldcmcp.h" // LightDeck Console
 #include "webaccessauth.h"
 #include "webaccesssimpledesk.h"
@@ -440,6 +441,15 @@ WebAccessQml::WebAccessQml(Doc *doc, VirtualConsole *vcInstance, SimpleDesk *sdI
     }
     m_ldcMcp = new LdcMcp(m_doc, m_ldcApi, this);   // LightDeck Console: /mcp (Standard aus)
     m_ldcApi->setMcp(m_ldcMcp);
+    // LightDeck Console: eingebautes HTTPS (zusätzlicher TLS-Port, Zertifikat-Seite /zertifikat), Standard aus
+    m_ldcHttps = new LdcHttps(portNumber ? portNumber : 9999, this);
+    connect(m_ldcHttps, SIGNAL(newRequest(QHttpRequest*,QHttpResponse*)),
+            this, SLOT(slotHandleHTTPRequest(QHttpRequest*,QHttpResponse*)));
+    connect(m_ldcHttps, SIGNAL(webSocketDataReady(QHttpConnection*,QString)),
+            this, SLOT(slotHandleWebSocketRequest(QHttpConnection*,QString)));
+    connect(m_ldcHttps, SIGNAL(webSocketConnectionClose(QHttpConnection*)),
+            this, SLOT(slotHandleWebSocketClose(QHttpConnection*)));
+    m_ldcApi->setHttps(m_ldcHttps);
     connect(m_ldcApi, &LdcApi::requestProjectLoad, this, [this](const QByteArray &xml)
     {
         m_pendingProjectLoaded = false;
@@ -458,6 +468,10 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     QString content;
 
     qDebug() << Q_FUNC_INFO << req->methodString() << req->url();
+
+    // LightDeck Console: Zertifikat-Seite und CA-Download (immer ohne Anmeldung, auch über HTTP), Umleitung auf HTTPS
+    if (m_ldcHttps && m_ldcHttps->handleHttp(req, resp))
+        return;
 
     // LightDeck Console: KI-Assistent (MCP) mit eigenem Schlüssel, eigener Herkunftsprüfung und Begrenzung; aus = 404
     if (m_ldcMcp && m_ldcMcp->handleHttp(req, resp))

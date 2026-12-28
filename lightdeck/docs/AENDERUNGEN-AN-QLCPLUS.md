@@ -34,6 +34,11 @@ Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDID
 - **`webaccess/src/webaccess-qml.cpp`, `webaccessbase.cpp`, `CMakeLists.txt`:** hängen die API v2 (`lightdeck/server`) und die
   Oberfläche unter `/app/` an den eingebauten Webserver; eigene Anmeldung mit Rollen/PINs (ohne `-wa`), Schutz gegen fremde
   Webseiten (nur gleiche Herkunft für WebSocket/POST), Upload von Audio/Video, KI-Assistent `/mcp` (`lightdeck/server/ldcmcp*.cpp`, Standard aus; rechnet Lieder/Szenen/Planer mit den Modulen `lightdeck/web/js/core/` über QJSEngine, zeichnet Bilder vom Raum mit QPainter; `CMakeLists.txt` nimmt dafür `ldcmcp_view.cpp` auf). Die alte Weboberfläche und API v1 bleiben unverändert.
+- **Eingebautes HTTPS** (`lightdeck/server/ldchttps.cpp`, `ldctlscert.cpp`, Konzept `KONZEPT-HTTPS.md`):
+  `webaccess/src/webaccess-qml.{h,cpp}` legt den zusätzlichen TLS-Port an (Standard aus) und beantwortet `/zertifikat…` vor der Anmeldung;
+  `webaccess/src/qhttpserver/qhttprequest.h` und `qhttpconnection.cpp` merken nur, ob eine Anfrage über TLS kam (`QHttpRequest::isSecure()`,
+  für die Umleitung HTTP → HTTPS). Die TLS-Verbindungen laufen nach dem Handshake durch dieselbe `QHttpConnection` wie HTTP (gleiche
+  Größengrenzen und WebSocket-Frame-Prüfung). `CMakeLists.txt` nimmt die beiden Dateien auf.
 - **`qmlui/main.cpp`** (nur Windows): `OPENSSL_CONF`/`OPENSSL_MODULES` auf den Programmordner, bevor Qt OpenSSL lädt (Hue-Stream).
 - **`qmlui/app.{h,cpp}`:** Aktionen der API v2 laufen über die Manager der QLC+-Oberfläche (Funktion/Lampe/Gruppe anlegen, löschen,
   umbenennen, verschieben, Ordner, Projekt öffnen/neu/speichern) – so bleiben Rückgängig, Verweise und Funktionsbaum stimmig.

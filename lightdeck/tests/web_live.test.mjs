@@ -8830,6 +8830,46 @@ await step('Smart Home: Gerätetypen › Smart Home, Gradient-Leiste im Raum (Fa
   }
 });
 
+await step('Einstellungen › System › 🔒 HTTPS: einschalten, Zertifikat-Seite mit QR-Code, Download-Link und Fingerabdruck', async () => {
+  const api = (m, p) => page.evaluate((a, b) => window.ldc.api.call(a, b), m, p);
+  let p2 = null;
+  try {
+    await openSettings('system');
+    await page.waitForSelector('#stHttps:not([hidden]) #stHttpsOn:not([disabled])', { timeout: T(8000) });
+    assert.strictEqual(await page.$eval('#stHttpsOn', (c) => c.checked), false, 'HTTPS ist anfangs aus');
+    await clickNow('#stHttpsOn');
+    await page.waitForFunction(() => /an – Port \d+/.test(document.querySelector('#stHttpsState')?.textContent || ''), { timeout: T(20000) });
+    const st = await api('https.status');
+    assert.ok(st.enabled && st.listening, 'HTTPS an: ' + JSON.stringify(st));
+    const ui = await page.evaluate(() => ({ box: !document.querySelector('#stHttpsBox').hidden, port: document.querySelector('#stHttpsPort').value,
+      info: document.querySelector('#stHttpsInfo').textContent, cert: document.querySelector('#stHttpsCert').getAttribute('aria-disabled') }));
+    assert.ok(ui.box && Number(ui.port) === st.port && ui.cert === 'false', 'Bereich mit Port und Knöpfen: ' + JSON.stringify(ui));
+    assert.ok(ui.info.includes(st.ca.fingerprint), 'Fingerabdruck in den Einstellungen');
+    await closeSettings();
+    // Zertifikat-Seite in einem eigenen Tab (der Test-Knopf meldet ohne installierte CA einen Netzwerkfehler in der Konsole)
+    p2 = await browser.newPage();
+    await p2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await p2.goto(BASE + '/zertifikat');
+    await p2.waitForSelector('#ztQr svg', { timeout: T(8000) });
+    const zt = await p2.evaluate(() => ({ url: location.pathname, fp: document.querySelector('#ztFp').textContent.trim(),
+      dl: document.querySelector('#ztDownload').getAttribute('href'), qrUrl: document.querySelector('#ztUrl').textContent,
+      steps: document.querySelectorAll('#ztSteps li').length, tabs: document.querySelectorAll('.zttabs button').length }));
+    assert.strictEqual(zt.url, '/app/zertifikat.html');
+    assert.strictEqual(zt.fp, st.ca.fingerprint, 'Fingerabdruck auf der Seite');
+    assert.match(zt.dl, /^\/zertifikat\/ca\.(crt|mobileconfig)$/, 'Download-Link');
+    assert.match(zt.qrUrl, new RegExp(`^http://[^/]+:${st.httpPort}/zertifikat$`), 'QR-Code führt per HTTP zu dieser Seite: ' + zt.qrUrl);
+    assert.ok(zt.steps >= 3 && zt.tabs === 3, 'Anleitung für Android, iPhone/iPad, Windows');
+    const dl = await p2.evaluate(async (h) => { const r = await fetch(h); return { s: r.status, t: r.headers.get('content-type'), n: (await r.arrayBuffer()).byteLength }; }, '/zertifikat/ca.crt');
+    assert.ok(dl.s === 200 && dl.t === 'application/x-x509-ca-cert' && dl.n > 200, 'Download: ' + JSON.stringify(dl));
+    await p2.click('#ztTest');
+    await p2.waitForFunction(() => /✓|Noch kein Vertrauen/.test(document.querySelector('#ztRes')?.textContent || ''), { timeout: T(10000) });
+    if (shot) await p2.screenshot({ path: shot.replace(/\.png$/, '') + '-zertifikat.png', fullPage: true }).catch(() => {});
+  } finally {
+    await p2?.close().catch(() => {});
+    await api('https.enable', { on: false }).catch(() => {});
+  }
+});
+
 await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche), zurück auf Deutsch über ☰ › 🌐', async () => {
   const ready = () => page.waitForFunction(() => window.ldc?.api?.connected && window.ldc.st.show?.fixtures?.length > 0 && !window.ldc.dbg().loading, { timeout: T(15000) });
   await page.goto(BASE + '/app/?lang=en'); await ready();

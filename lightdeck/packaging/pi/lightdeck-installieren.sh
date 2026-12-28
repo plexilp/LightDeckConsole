@@ -14,6 +14,8 @@
 #   --vnc-browser | --kein-vnc-browser   Bildschirm des Pi im Browser (noVNC über https://<pi>:6080, auch ohne angeschlossenen Monitor)
 #   --bildschirm-aus | --bildschirm-an   Bildschirm bei Nichtbenutzung abschalten (aufwecken durch Antippen) oder immer an
 #   --auto-update | --kein-auto-update   jede Nacht um 3:30 automatisch aktualisieren
+#   --https-443 | --kein-https-443       LightDeck darf Port 443 öffnen (eingebautes HTTPS ohne „:9443“ in der Adresse;
+#                                        Dienst bekommt CAP_NET_BIND_SERVICE). Standard: nein. Port stellt man in der App um.
 #   --ja                         alle Fragen mit der Empfehlung beantworten (ohne Rückfragen)
 #   --probelauf                  nur anzeigen, was passieren würde (nichts wird geladen, installiert oder geändert)
 set -euo pipefail
@@ -31,7 +33,7 @@ die()  { printf '\n\033[1;31mFEHLER: %s\033[0m\n' "$*" >&2; exit 1; }
 [ "$(id -u)" -ne 0 ] || die "Bitte als normaler Benutzer starten (nicht mit sudo) – das Skript fragt selbst nach dem Passwort."
 
 # ---------------------------------------------------------------- Einstellungen: gespeicherte, dann Optionen
-KANAL="" KIOSK="" VNC="" VNCWEB="" BLANK="" AUTO="" DESKSYM="" JA=0 CHANGE=0 PROBE=0
+KANAL="" KIOSK="" VNC="" VNCWEB="" BLANK="" AUTO="" H443="" DESKSYM="" JA=0 CHANGE=0 PROBE=0
 [ -f "$CONF" ] && . "$CONF"
 ERST=1; [ -f "$CONF" ] && ERST=0
 for a in "$@"; do
@@ -42,6 +44,7 @@ for a in "$@"; do
     --vnc-browser) VNCWEB=ja; VNC=ja; CHANGE=1 ;; --kein-vnc-browser) VNCWEB=nein; CHANGE=1 ;;
     --bildschirm-aus) BLANK=ja; CHANGE=1 ;; --bildschirm-an) BLANK=nein; CHANGE=1 ;;
     --auto-update) AUTO=ja; CHANGE=1 ;; --kein-auto-update) AUTO=nein; CHANGE=1 ;;
+    --https-443) H443=ja ;; --kein-https-443) H443=nein ;;
     --desktop-symbole) DESKSYM=neu ;;
     --ja) JA=1 ;;
     --probelauf) PROBE=1 ;;
@@ -110,8 +113,9 @@ if [ "$ERST" = 1 ]; then
   fi
   [ "$PI" = 1 ] && frage VNC "VNC einschalten, um den Bildschirm des Pi vom PC aus zu sehen und zu bedienen?" ja
   frage AUTO "Jede Nacht um 3:30 automatisch auf die neueste Fassung aktualisieren?" nein
+  frage H443 "Darf LightDeck für HTTPS Port 443 nutzen (Adresse ohne „:9443“; HTTPS selbst schaltet man in der App ein)?" nein
 fi
-KIOSK=${KIOSK:-nein} BLANK=${BLANK:-} VNC=${VNC:-nein} VNCWEB=${VNCWEB:-nein} AUTO=${AUTO:-nein}
+KIOSK=${KIOSK:-nein} BLANK=${BLANK:-} VNC=${VNC:-nein} VNCWEB=${VNCWEB:-nein} AUTO=${AUTO:-nein} H443=${H443:-nein}
 
 # ---------------------------------------------------------------- Pakete laden und installieren
 say "Pakete laden ($KANAL, $CODENAME, $ARCH)"
@@ -172,6 +176,7 @@ LightDeck Console – Befehle am Pi            (Aufruf ohne sudo)
   lightdeck vnc an|aus          VNC (Bildschirm des Pi vom PC aus, z. B. RealVNC Viewer)
   lightdeck vnc-browser an|aus  Bildschirm des Pi im Browser (https://<pi>.local:6080)
   lightdeck auto-update an|aus  jede Nacht um 3:30 automatisch aktualisieren
+  lightdeck https-443 an|aus    LightDeck darf Port 443 für HTTPS öffnen (HTTPS: App › Einstellungen › System)
   lightdeck einstellungen       gespeicherte Einstellungen anzeigen
   lightdeck desktop-symbole     Symbole auf dem Desktop des Pi (neu) anlegen
 
@@ -196,6 +201,12 @@ adressen() {
   local ip; ip=$(hostname -I 2>/dev/null | awk '{print $1}')
   echo "  http://$(hostname).local:9999/app/"
   [ -n "$ip" ] && echo "  http://$ip:9999/app/"
+  # eingebautes HTTPS (App › Einstellungen › System › HTTPS): Adresse und Zertifikat-Seite
+  local hj="$HOMEDIR/.qlcplus/lightdeck-tls/https.json" hp
+  if [ -r "$hj" ] && grep -q '"enabled": *true' "$hj"; then
+    hp=$(sed -n 's/.*"port": *\([0-9]*\).*/\1/p' "$hj" | head -1)
+    echo "  https://$(hostname).local:${hp:-9443}/app/   (Zertifikat einmal je Gerät: http://$(hostname).local:9999/zertifikat)"
+  fi
   if systemctl is-active --quiet lightdeck-novnc.service 2>/dev/null; then echo "  Bildschirm des Pi: https://$(hostname).local:6080"; fi
 }
 pult_neu() {
@@ -224,6 +235,7 @@ status() {
     echo "  VNC:                    ${VNC:-?}"
     echo "  VNC im Browser:         ${VNCWEB:-?}"
     echo "  Auto-Update:            ${AUTO:-?}"
+    echo "  HTTPS auf Port 443:     ${H443:-nein}"
   fi
 }
 deinstallieren() {
@@ -254,6 +266,7 @@ deinstallieren() {
     "$HOMEDIR/.local/share/applications"/lightdeck-neustart.desktop
   rm -rf "$HOMEDIR/.config/lightdeck/app-browser"
   sudo rm -f /etc/systemd/system/lightdeck-wifi-powersave.service /etc/NetworkManager/conf.d/50-lightdeck-wifi-powersave.conf
+  sudo rm -rf /etc/systemd/system/lightdeck-console@.service.d
   sudo rm -f /etc/systemd/system/lightdeck-novnc.service /etc/systemd/system/lightdeck-update.service /etc/systemd/system/lightdeck-update.timer \
     /etc/polkit-1/rules.d/50-lightdeck-update.rules /etc/sudoers.d/lightdeck-update
   sudo rm -rf /opt/lightdeck /etc/lightdeck
@@ -287,6 +300,7 @@ case "$cmd" in
   vnc) schalter "${1:-}" --vnc --kein-vnc vnc ;;
   vnc-browser) schalter "${1:-}" --vnc-browser --kein-vnc-browser vnc-browser ;;
   auto-update) schalter "${1:-}" --auto-update --kein-auto-update auto-update ;;
+  https-443) schalter "${1:-}" --https-443 --kein-https-443 https-443 ;;
   einstellungen) [ -f "$CONF" ] && grep -v '^#' "$CONF" || echo "Keine Einstellungen gefunden ($CONF)." ;;
   desktop-symbole) "$UPD" --desktop-symbole ;;
   deinstallieren|uninstall) deinstallieren "$@" ;;
@@ -306,6 +320,25 @@ else
   fi
   SUDO systemctl enable --now "$SVC"
   ok "Dienst eingeschaltet: startet ab jetzt mit dem Pi."
+fi
+
+# ---------------------------------------------------------------- Port 443 für das eingebaute HTTPS (nur auf Wunsch)
+# Ports unter 1024 darf ein normaler Benutzer nicht öffnen. Mit --https-443 bekommt nur der Dienst genau dieses eine Recht
+# (CAP_NET_BIND_SERVICE), sonst keins. HTTPS selbst und den Port stellt man in der App ein (Einstellungen › System › HTTPS).
+DROPIN_DIR=/etc/systemd/system/lightdeck-console@.service.d
+DROPIN="$DROPIN_DIR/50-https-443.conf"
+if [ "$H443" = ja ] && [ ! -f "$DROPIN" ]; then
+  SUDO mkdir -p "$DROPIN_DIR"
+  printf '# LightDeck Console: Port 443 für das eingebaute HTTPS erlauben (lightdeck-update --https-443)\n[Service]\nAmbientCapabilities=CAP_NET_BIND_SERVICE\n' \
+    | SUDO tee "$DROPIN" >/dev/null
+  SUDO systemctl daemon-reload
+  SUDO systemctl restart "$SVC"
+  ok "LightDeck darf Port 443 öffnen. In der App: Einstellungen › System › HTTPS › Port 443."
+elif [ "$H443" = nein ] && [ -f "$DROPIN" ]; then
+  SUDO rm -f "$DROPIN"
+  SUDO systemctl daemon-reload
+  SUDO systemctl restart "$SVC"
+  ok "Port 443 nicht mehr erlaubt (HTTPS dann auf einem Port ab 1024, z. B. 9443)."
 fi
 
 # ---------------------------------------------------------------- WLAN-Stromsparmodus aus (Pi immer erreichbar)
@@ -555,6 +588,7 @@ VNC=$VNC
 VNCWEB=$VNCWEB
 BLANK=$BLANK
 AUTO=$AUTO
+H443=$H443
 DESKSYM=$DESKSYM
 EOF
 
@@ -571,6 +605,7 @@ if [ -f "$HOME/.qlcplus/lightdeck-first-login.txt" ] && [ "$ERST" = 1 ]; then
 fi
 echo
 [ "$VNCWEB" = ja ] && echo "Pi-Bildschirm:   https://$(hostname).local:6080   (Warnung einmal bestätigen, dann Benutzer/Passwort des Pi)"
+echo "HTTPS (Kamera, Mikrofon): in der App ⚙ Einstellungen › System › HTTPS einschalten, dann je Gerät http://$(hostname).local:9999/zertifikat"
 echo "Aktualisieren:   lightdeck update        (Fassung: $KANAL)"
 echo "Alle Befehle:    lightdeck hilfe         (starten, stoppen, Kiosk, VNC, deinstallieren …)"
 [ "$ERST" = 1 ] && { [ "$KIOSK" = ja ] || [ "$VNC" = ja ]; } && echo "Bitte einmal neu starten:  sudo reboot"

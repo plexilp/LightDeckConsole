@@ -61,6 +61,7 @@ class QHttpResponse;
 class QHttpRequest;
 class QUrl;
 class LdcMcp;
+class LdcHttps;
 
 /**
  * API v2 von LightDeck Console (siehe lightdeck/KONZEPT.md, Abschnitt 4.2).
@@ -116,6 +117,7 @@ public:
 
     /** LightDeck Console: MCP-Schnittstelle (ldcmcp.cpp) – Methoden mcp.* der API v2 gehen dorthin */
     void setMcp(LdcMcp *mcp) { m_mcp = mcp; }
+    void setHttps(LdcHttps *https) { m_https = https; }   ///< LightDeck Console: eingebautes HTTPS (ldchttps.cpp)
     /** interner Aufruf einer Methode mit gegebener Rolle (für MCP): gleiche Logik und Rechteprüfung wie über den WebSocket */
     QJsonValue callInternal(Role role, const QString &user, const QString &method, const QJsonObject &params,
                             QString &errCode, QString &errMsg);
@@ -323,6 +325,7 @@ private:
     QList<int> simpleDeskUniverses() const;
     LdcAuth *m_auth = nullptr;
     LdcMcp *m_mcp = nullptr;               ///< LightDeck Console: MCP (ldcmcp.cpp)
+    LdcHttps *m_https = nullptr;           ///< LightDeck Console: eingebautes HTTPS (ldchttps.cpp)
     LdcLevels *m_levels = nullptr;
     LdcLog m_log;                          ///< Protokoll für Admins (system.log)
     bool logged(const QString &method) const;

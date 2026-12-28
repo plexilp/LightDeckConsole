@@ -136,6 +136,9 @@ public:
     /// Outbound connection port for the client.
     quint16 remotePort() const;
 
+    /** LightDeck Console: Anfrage kam über TLS (HTTPS-Port, lightdeck/server/ldchttps.cpp) */
+    bool isSecure() const { return m_secure; }
+
     /// Request body data, empty for non POST/PUT requests.
     /** @sa storeBody() */
     const QByteArray &body() const
@@ -195,6 +198,7 @@ private:
     QString m_version;
     QString m_remoteAddress;
     quint16 m_remotePort;
+    bool m_secure = false;   // LightDeck Console
     QByteArray m_body;
 public:
     /** LightDeck Console: Summe aller gerade gesammelten Inhalte (Schutz vor Speicher-Erschöpfung) */
