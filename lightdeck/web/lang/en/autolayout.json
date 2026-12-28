@@ -1,0 +1,21 @@
+{
+ "(keine Gruppe im Projekt)": "(no group in the project)",
+ "Abläufe & Shows": "Cue lists & shows",
+ "Als Layout kopieren": "Copy as layout",
+ "Als eigenes Layout kopieren": "Copy as own layout",
+ "Automatisch": "Automatic",
+ "Beide behalten (neue Kopie)": "Keep both (new copy)",
+ "Diese Seiten entstehen automatisch aus dem Projekt und bleiben aktuell. Zum Bearbeiten „⧉ Als Layout kopieren“.": "These pages are created automatically from the project and stay up to date. To edit them, use “⧉ Copy as layout”.",
+ "Es gibt schon eine Kopie: „{name}“.": "A copy already exists: “{name}”.",
+ "Farbe einer Gruppe wählen und sie an- oder ausschalten – die Helligkeit regelt ein Gruppen-Fader daneben": "Choose a colour for a group and switch it on or off – a group fader next to it sets the brightness",
+ "Farbe gilt wie im Schnellzugriff „Gruppen“ (Vorrang vor Szenen), „aus“ gibt die Gruppe wieder frei. Für die Helligkeit einen Fader „Helligkeit bestimmter Lampen“ mit derselben Gruppe daneben setzen.": "The colour works like the “Groups” quick access (priority over scenes); “off” releases the group again. For brightness, put a fader “Brightness of specific fixtures” with the same group next to it.",
+ "Gruppe: Farbe und an/aus": "Group: colour and on/off",
+ "Kopie überschreiben (Änderungen daran gehen verloren)": "Overwrite the copy (changes to it are lost)",
+ "Kopieren": "Copy",
+ "Kopiert – „{name}“ lässt sich jetzt frei bearbeiten. Neue Szenen erscheinen dort nicht mehr von selbst.": "Copied – “{name}” can now be edited freely. New scenes no longer appear there by themselves.",
+ "Was die Musik startet": "What the music starts",
+ "„Automatisch“ entsteht aus dem Projekt und lässt sich nicht bearbeiten – als eigenes Layout kopieren und dann frei bearbeiten": "“Automatic” is created from the project and cannot be edited – copy it as your own layout and edit it freely",
+ "■ aus": "■ off",
+ "▶ an": "▶ on",
+ "⧉ Als eigenes Layout kopieren, um Elemente zu bearbeiten …": "⧉ Copy as own layout to edit elements …"
+}

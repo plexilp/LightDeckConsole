@@ -201,6 +201,7 @@ jobs:
           node qlcexport.test.mjs
           node colorcore.test.mjs
           node scenecolor.test.mjs
+          node autolayout.test.mjs
           node smartlamp.test.mjs
           node seqgen.test.mjs
           node audioanalysis.test.mjs

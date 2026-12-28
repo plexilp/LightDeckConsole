@@ -66,6 +66,23 @@ z napisem „automatycznie”; przesuń jeden, a obowiązuje twoja wartość (�
 Istniejące sceny zachowują swoje wartości, dopóki ponownie nie ustawisz koloru; części pieśni są przeliczane przy edycji. Palety kolorów zapisują
 biel/bursztyn/UV na stałe – QLC+ stosuje je sam, bez automatyki. Karta **Kolory** zawiera wyraziste kolory sceniczne w kolejności koła barw i cztery odcienie bieli (od światła świecy do zimnej bieli); pod nimi, tylko gdy lampy mają dany kanał, szablony **z dodatkowymi diodami**: W, WW, KW (czysta biała dioda, ciepła, zimna), A (dioda bursztynowa) oraz UV lub UV+B (pełne UV z ciemnym fioletem lub niebieskim).
 
+### Layout „Automatyczny”
+
+Bez własnego layoutu Obsługa pokazuje layout **Automatyczny**. Powstaje on z projektu i sam pozostaje aktualny – nowa scena, grupa lub
+reguła pojawia się od razu, bez przeładowania. Puste strony są ukryte. Strony:
+
+- **Wszystkie funkcje** – wszystkie kafelki z filtrem (sceny, chasery, efekty), jak dotąd.
+- **Nastroje** – sceny jako kafelki z polem koloru, pogrupowane według folderów i piosenek.
+- **Efekty** – wzory RGB (z małym podglądem), sekwencje, ruchy i kolekcje: kafelek do startu/stopu, obok suwak intensywności, u góry
+  element **Tempo** dla wszystkiego, co ma tempo.
+- **Grupy** – dla każdej grupy suwak jasności (ten sam regulator co każdy suwak grupy) oraz **Kolor** z **wł./wył.** Kolor działa jak szybki
+  dostęp do grup (pierwszeństwo przed scenami), „wył.” zwalnia grupę.
+- **Listy cue i pokazy** – element listy cue dla każdej listy, element pokazu dla każdego pokazu.
+- **Muzyka** – „Światło do muzyki” wł./wył. oraz sceny uruchamiane przez reguły.
+
+„Automatycznego” nie można edytować. Zamiast ✎ u góry jest **Kopiuj jako układ**: powstaje zwykły layout, który zmieniasz dowolnie (nowe
+sceny nie pojawiają się tam już same). Jeśli kopia już istnieje, LightDeck pyta: nadpisać ją czy zachować obie.
+
 ### Edycja własnych layoutów
 
 ✎ **Edytuj**: dodawaj przyciski, fadery i nagłówki, twórz strony.

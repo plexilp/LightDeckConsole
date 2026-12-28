@@ -400,6 +400,130 @@ await step('Fader „Lampen“ im Layout regelt die Helligkeit in der Engine', a
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Layout „Automatisch“: nur Seiten mit Inhalt, neue Szene ohne Neuladen auf „Stimmungen“, Effekt- und Gruppen-Fader wirken, als eigenes Layout kopieren', async () => {
+  const api = (m, p) => page.evaluate((a, b) => window.ldc.api.call(a, b), m, p);
+  const pageIds = () => page.$$eval('#pageBar button[data-page]', (l) => l.map((b) => b.dataset.page));
+  const openPage = async (id) => { await clickNow(`#pageBar button[data-page="${id}"]`); await page.waitForFunction((i) => document.querySelector(`#pageBar button[data-page="${i}"]`)?.classList.contains('on'), { timeout: T(3000) }, id); };
+  await page.select('#layoutSel', 'auto');
+  await page.waitForFunction(() => window.ldc.st.layoutId === 'auto' && !document.querySelector('#pageBar').hidden, { timeout: T(5000) });
+  // Kopfzeile: statt ✎ Bearbeiten „Als Layout kopieren“ (das Layout entsteht automatisch), Hinweis in der Seitenleiste
+  assert.deepStrictEqual(await page.evaluate(() => [document.querySelector('#tEdit').offsetParent === null, document.querySelector('#tAutoCopy').offsetParent !== null, !!document.querySelector('#pageBar .autohint')]), [true, true, true], 'Kopieren statt Bearbeiten');
+  // Seiten: genau die mit Inhalt (aus dem Projekt gerechnet), „Alle Funktionen“ zuerst und mit Filter
+  const expected = await page.evaluate(() => {
+    const f = window.ldc.st.show.functions, has = (types) => f.some((x) => types.includes(x.type));
+    return ['au-all', has(['scene']) && 'au-moods', has(['matrix', 'sequence', 'efx', 'collection']) && 'au-effects', (window.ldc.st.show.groups || []).some((g) => g.fixtures.length) && 'au-groups', has(['chaser', 'show']) && 'au-cues'].filter(Boolean);
+  });
+  assert.deepStrictEqual(await pageIds(), expected);
+  assert.ok(!(await page.$eval('#filters', (e) => e.hidden)), 'Filter auf „Alle Funktionen“');
+  assert.strictEqual(await page.$$eval('#pads .pad[data-id]', (l) => l.length), await page.evaluate(() => window.ldc.st.show.functions.length), 'alle Funktionen');
+  // Musik: Seite erscheint mit der ersten Regel (ohne Neuladen) und verschwindet wieder
+  const audioBefore = (await api('project.extra.get', { key: 'audioTriggers' })).value ?? null;
+  const target = await page.evaluate(() => window.ldc.st.show.functions.find((f) => f.type === 'scene'));
+  await page.evaluate(() => { window.__autoNoReload = 1; });
+  await api('project.extra.set', { key: 'audioTriggers', value: { enabled: false, bands: 4, bars: [{ bar: 1, function: target.qlcFid, action: 'trigger', min: 120, max: 180 }] } });
+  await page.waitForSelector('#pageBar button[data-page="au-music"]', { timeout: T(8000) });
+  await openPage('au-music');
+  await page.waitForSelector(`#pads .widget.waudio[data-item="aua-audio"]`, { timeout: T(3000) });
+  await page.waitForSelector(`#pads .pad[data-item="aux-${target.id}"]`, { timeout: T(3000) });
+  assert.ok(await page.$eval('#filters', (e) => e.hidden), 'Filter nur auf „Alle Funktionen“');
+  await api('project.extra.set', { key: 'audioTriggers', value: audioBefore || { enabled: false, bands: 4, bars: [] } });
+  await page.waitForFunction(() => !document.querySelector('#pageBar button[data-page="au-music"]') && document.querySelector('#pageBar button.on')?.dataset.page === 'au-all', { timeout: T(8000) });
+
+  // Gruppen: Fader der ersten Gruppe auf etwa die Hälfte – Engine (gemeinsamer Schlüssel der Gruppe) und Dimmer im Universe
+  await openPage('au-groups');
+  const grp = await page.evaluate(() => {
+    const st = window.ldc.st, g = st.show.groups.find((x) => x.fixtures.some((id) => st.show.fixtures.find((f) => f.id === id)?.channels.some((c) => c.role === 'dimmer')));
+    const f = st.show.fixtures.find((x) => g.fixtures.includes(x.id) && x.channels.some((c) => c.role === 'dimmer'));
+    return { id: g.id, uni: f.universe, ch: f.address - 1 + f.channels.findIndex((c) => c.role === 'dimmer') };
+  });
+  const GK = 'lv:g.' + grp.id.replace(/[^A-Za-z0-9_-]/g, '');
+  const gsel = `#pads .pad.lfader[data-item="aug-${grp.id}"]`;
+  await page.waitForSelector(gsel, { timeout: T(3000) });
+  const gb = await (await page.$(gsel + ' .track')).boundingBox();
+  await page.mouse.click(gb.x + gb.width * 0.5, gb.y + gb.height / 2);
+  await page.waitForFunction((k) => window.ldc.api.call('engine.get').then((e) => e.levels[k] > 100 && e.levels[k] < 160), { timeout: T(5000), polling: 200 }, GK);
+  const lv = (await api('engine.get')).levels[GK];
+  await page.waitForFunction((u, c, v) => window.ldc.api.call('universe.values', { universe: u }).then((r) => r.values[c] === v), { timeout: T(5000), polling: 200 }, grp.uni, grp.ch, lv);
+  // Gruppe: Farbe gilt wie der Schnellzugriff (Übersteuerung quick-<Gruppe>), „aus“ gibt Fader und Farbe frei
+  const csel = `#pads .widget.wgcolor[data-item="auc-${grp.id}"]`;
+  await page.waitForFunction((s) => document.querySelector(s)?.classList.contains('on'), { timeout: T(3000) }, csel);
+  await page.click(csel + ' [data-gcolor="#0040ff"]');
+  await page.waitForFunction((k) => window.ldc.api.call('engine.get').then((e) => (e.overrides || []).includes(k)), { timeout: T(5000), polling: 200 }, 'quick-' + grp.id);
+  assert.strictEqual((await api('engine.get')).levels[GK], lv, 'Farbe ändert die Helligkeit nicht');
+
+  // neue Szene: erscheint ohne Neuladen auf „Stimmungen“ (mit Farbfeld), die Fader-Stellung der Gruppe bleibt beim Neu-Erzeugen
+  const builds = await page.evaluate(() => window.ldc.st.autoBuilds);
+  const sc = await api('scene.create', { name: 'Auto-Test Stimmung', values: [], autoLayouts: false });
+  await openPage('au-moods');
+  await page.waitForFunction((q) => { const f = window.ldc.st.show.functions.find((x) => x.qlcFid === q); return f && document.querySelector(`#pads .pad[data-item="aum-${f.id}"] .scsw`); }, { timeout: T(8000) }, sc.id);
+  assert.ok(await page.evaluate((b) => window.ldc.st.autoBuilds > b && window.__autoNoReload === 1, builds), 'neu erzeugt, Seite nicht neu geladen');
+  await openPage('au-groups');
+  await page.waitForFunction((s, p) => document.querySelector(s + ' .val')?.textContent === p, { timeout: T(3000) }, gsel, Math.round(lv / 2.55) + '%');
+  await page.click(csel + ' [data-gon]');
+  await page.waitForFunction((k) => window.ldc.api.call('engine.get').then((e) => !e.levels[k] && !(e.overrides || []).includes('quick-' + k.slice(5))), { timeout: T(5000), polling: 200 }, GK);
+  await api('function.delete', { id: sc.id });
+
+  // Effekte: RGB-Muster „Fill“ rot auf einer Gruppe – Knopf startet, Fader auf ~25 % senkt die Ausgabe (Intensität in QLC+)
+  await api('function.stopAll', {}).catch(() => {});
+  const qg = (await api('group.list'))[0];
+  const mx = await api('matrix.create', { name: 'Auto-Test Fill', group: qg.id, algorithm: 'Fill', colors: ['#ff0000', null] });
+  await page.waitForSelector('#pageBar button[data-page="au-effects"]', { timeout: T(8000) });
+  await openPage('au-effects');
+  const mxId = await page.waitForFunction((q) => window.ldc.st.show.functions.find((x) => x.qlcFid === q)?.id, { timeout: T(5000) }, mx.id).then((h) => h.jsonValue());
+  await page.waitForSelector(`#pads .pad[data-item="aue-${mxId}"]`, { timeout: T(5000) });
+  assert.ok(await page.$(`#pads .pad[data-item="aue-${mxId}"] canvas.mxpv`), 'Vorschau des Musters');
+  await page.click(`#pads .pad[data-item="aue-${mxId}"]`);
+  await page.waitForFunction((q) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === q)?.running), { timeout: T(5000), polling: 200 }, mx.id);
+  // rote Kanäle der Lampen in der Gruppe des Musters
+  const reds = await page.evaluate((name) => {
+    const st = window.ldc.st, g = st.show.groups.find((x) => x.name === name);
+    return st.show.fixtures.filter((f) => g.fixtures.includes(f.id)).flatMap((f) => f.channels.map((c, i) => (c.role === 'red' ? [f.universe, f.address - 1 + i] : null)).filter(Boolean));
+  }, qg.name);
+  assert.ok(reds.length > 0, 'Gruppe hat Lampen mit Rot');
+  const redMax = () => page.evaluate(async (list) => {
+    const unis = {}; for (const [u] of list) unis[u] ||= (await window.ldc.api.call('universe.values', { universe: u })).values;
+    return Math.max(...list.map(([u, c]) => unis[u][c]));
+  }, reds);
+  await page.waitForFunction(async (list) => { for (const [u, c] of list) if ((await window.ldc.api.call('universe.values', { universe: u })).values[c] > 200) return true; return false; }, { timeout: T(5000), polling: 250 }, reds);
+  const fsel = `#pads .pad.lfader[data-item="auf-${mxId}"]`;
+  const fb = await (await page.$(fsel + ' .track')).boundingBox();
+  await page.mouse.click(fb.x + fb.width * 0.25, fb.y + fb.height / 2);
+  await page.waitForFunction((q) => window.ldc.api.call('function.list').then((l) => { const i = l.find((f) => f.id === q)?.intensity; return i > 0.15 && i < 0.35; }), { timeout: T(5000), polling: 200 }, mx.id);
+  for (let i = 0; i < 25 && (await redMax()) > 100; i++) await sleep(200);
+  const r25 = await redMax();
+  assert.ok(r25 > 25 && r25 < 100, 'Rot folgt dem Fader (~25 %): ' + r25);
+  await api('function.stop', { id: mx.id });
+  await api('function.delete', { id: mx.id });
+
+  // „Als Layout kopieren“: normales, bearbeitbares Layout; beim zweiten Mal Nachfrage (beide behalten = zweite Kopie)
+  const before = await page.evaluate(() => window.ldc.st.layouts.length);
+  dialogAnswer = { prompt: 'Auto-Kopie' };
+  await clickNow('#tAutoCopy');
+  await page.waitForFunction((n) => window.ldc.st.layouts.length === n + 1 && window.ldc.st.layoutId !== 'auto', { timeout: T(5000) }, before);
+  const copy = await page.evaluate(() => window.ldc.st.layouts.find((l) => l.id === window.ldc.st.layoutId));
+  assert.strictEqual(copy.name, 'Auto-Kopie');
+  assert.ok(copy.autoCopy && copy.pages.length >= 2 && copy.pages[0].items.every((x) => x.type === 'fn'), 'Seiten kopiert: ' + copy.pages.map((p) => p.name));
+  assert.ok(copy.pages.every((p) => p.items.every((x) => !/^au[a-z]-/.test(x.id))), 'eigene IDs');
+  await page.waitForFunction((id) => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.some((l) => l.id === id && l.autoCopy)), { timeout: T(5000), polling: 300 }, copy.id);
+  assert.deepStrictEqual(await page.evaluate(() => [document.querySelector('#tEdit').offsetParent !== null, document.querySelector('#tAutoCopy').offsetParent === null]), [true, true], '✎ Bearbeiten wieder da');
+  await page.click('#tEdit');
+  await page.waitForFunction(() => document.body.classList.contains('editing'), { timeout: T(3000) });
+  await clickNow('#editBar [data-e="done"]');
+  await page.waitForFunction(() => !document.body.classList.contains('editing'), { timeout: T(3000) });
+  await page.select('#layoutSel', 'auto');
+  dialogAnswer = { prompt: 'Auto-Kopie 2' };
+  await clickNow('#tAutoCopy');
+  await page.waitForFunction((n) => window.ldc.st.layouts.filter((l) => l.autoCopy).length === 2 && window.ldc.st.layouts.length === n + 2, { timeout: T(5000) }, before);
+  dialogAnswer = {};
+  await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'layouts' }).then((r) => r.value.filter((l) => l.autoCopy).length === 2 && !window.ldc.dbg().savePending), { timeout: T(5000), polling: 300 });
+  await page.evaluate(async () => {
+    const r = await window.ldc.api.call('project.extra.get', { key: 'layouts' });
+    await window.ldc.api.call('project.extra.set', { key: 'layouts', value: r.value.filter((l) => !l.autoCopy) });
+  });
+  await page.waitForFunction(() => !window.ldc.st.layouts.some((l) => l.autoCopy), { timeout: T(5000) });
+  await page.select('#layoutSel', 'auto');
+});
+
 await step('Bereich „Ablauf“: Chaser wählen, Start und Weiter schalten in der Engine', async () => {
   await page.click('#areas button[data-area="cue"]');
   await page.waitForFunction(() => !document.querySelector('#areaCue').hidden && document.querySelectorAll('#cueList li[data-step]').length > 0, { timeout: T(5000) });
@@ -6748,9 +6872,20 @@ await step('Redesign R1: Kopfzeile (✎ Bearbeiten, 🧰 Werkzeuge), „⋯ Mehr
     await page.waitForFunction(() => window.ldc.api.connected && window.ldc.api.role === 'admin' && !window.ldc.dbg().loading, { timeout: T(15000) });
   }
   await page.evaluate(() => { document.querySelector('#banner').hidden = true; document.querySelector('#areas button[data-area="play"]').click(); });
-  // Kopfzeile: nur Status, Bereiche, ✎ Bearbeiten, 🧰, ☰ (und ggf. ⚠) – der Rest steckt im Werkzeug-Menü
-  const vis = await page.evaluate(() => [...document.querySelectorAll('header .tools > button, header .tools > .ovf > button')].filter((b) => b.offsetParent).map((b) => b.id).filter((x) => x !== 'tHealth'));
+  // Kopfzeile: nur Status, Bereiche, ✎ Bearbeiten, 🧰, ☰ (und ggf. ⚠) – der Rest steckt im Werkzeug-Menü.
+  // Layout „Automatisch“ lässt sich nicht bearbeiten: dort steht „Als Layout kopieren“ an der Stelle von ✎; bei einem eigenen Layout ✎.
+  const headVis = () => page.evaluate(() => [...document.querySelectorAll('header .tools > button, header .tools > .ovf > button')].filter((b) => b.offsetParent).map((b) => b.id).filter((x) => x !== 'tHealth'));
+  if (await page.evaluate(() => window.ldc.st.layoutId !== 'auto')) await page.select('#layoutSel', 'auto');
+  await page.waitForFunction(() => window.ldc.st.layoutId === 'auto' && document.querySelector('#tAutoCopy').offsetParent, { timeout: T(3000) });
+  let vis = await headVis();
+  assert.deepStrictEqual(vis, ['tAutoCopy', 'tTools', 'tMenu'], 'Kopfzeile (Automatisch): ' + vis);
+  const own = await page.evaluate(() => window.ldc.st.layouts[0]?.id);
+  assert.ok(own, 'eigenes Layout vorhanden');
+  await page.select('#layoutSel', own);
+  await page.waitForFunction(() => document.querySelector('#tEdit').offsetParent && !document.querySelector('#tAutoCopy').offsetParent, { timeout: T(3000) });
+  vis = await headVis();
   assert.deepStrictEqual(vis, ['tEdit', 'tTools', 'tMenu'], 'Kopfzeile: ' + vis);
+  await page.select('#layoutSel', 'auto');
   assert.ok(await page.evaluate(() => ['tVoice', 'tStage', 'tFull', 'tReload', 'tUser'].every((id) => document.getElementById(id).offsetParent === null)), 'Werkzeuge zu');
   assert.ok(await page.evaluate(() => !!document.querySelector('#playBar #tQuick') && !!document.querySelector('#playBar #tSnap') && !!document.querySelector('#playBar #layoutSel')), 'Gruppen, Stimmung speichern und Layout im Bedienen');
   // 🧰: öffnen, Einträge sichtbar, Escape schließt und gibt den Fokus zurück; Tipp daneben schließt

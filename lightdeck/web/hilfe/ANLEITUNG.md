@@ -65,6 +65,23 @@ nimmt das zurück. Ausschalten (für das ganze Projekt): **Einrichten › DMX & 
 nur Rot/Grün/Blau wie früher. Vorhandene Szenen behalten ihre Werte, bis du die Farbe neu setzt; Liedteile werden beim Bearbeiten neu berechnet.
 Paletten (Farbe) speichern Weiß/Amber/UV fest – sie wendet QLC+ selbst an, ohne Automatik. Im Reiter **Farben** stehen kräftige Bühnenfarben im Farbkreis und vier Weißtöne (Kerzenlicht bis Kaltweiß); darunter, nur wenn die Lampen den Kanal haben, Vorlagen **mit den Zusatz-LEDs**: W, WW, KW (Weiß-LED pur, warm, kalt), A (Amber-LED) und UV bzw. UV+B (UV voll mit einem dunklen Violett bzw. Blau).
 
+### Layout „Automatisch“
+
+Ohne eigenes Layout zeigt Bedienen das Layout **Automatisch**. Es entsteht aus dem Projekt und bleibt von selbst aktuell – eine neue Szene,
+Gruppe oder Regel erscheint sofort, ohne Neuladen. Seiten ohne Inhalt fehlen. Die Seiten:
+
+- **Alle Funktionen** – alle Kacheln mit Filter (Szenen, Chaser, Effekte), wie bisher.
+- **Stimmungen** – die Szenen als Kacheln mit Farbfeld, gruppiert nach Ordnern und Liedern.
+- **Effekte** – RGB-Muster (mit kleiner Vorschau), Sequenzen, Bewegungen und Kollektionen: Kachel zum Starten/Stoppen, daneben ein Fader für
+  die Intensität, oben ein **Tempo**-Element für alles mit Tempo.
+- **Gruppen** – je Gruppe ein Helligkeits-Fader (derselbe Regler wie jeder Gruppen-Fader) und **Farbe** mit **an/aus**. Die Farbe wirkt wie
+  im Gruppen-Schnellzugriff (Vorrang vor Szenen), „aus“ gibt die Gruppe wieder frei.
+- **Abläufe & Shows** – je Ablauf ein Ablauf-Element, je Show ein Show-Element.
+- **Musik** – „Licht nach Musik“ an/aus und die Szenen, die die Regeln starten.
+
+Bearbeiten lässt sich „Automatisch“ nicht. Statt ✎ steht oben **Als Layout kopieren**: Das macht daraus ein normales Layout, das du frei
+änderst (neue Szenen kommen dort nicht mehr von selbst dazu). Gibt es schon eine Kopie, fragt LightDeck: überschreiben oder beide behalten.
+
 ### Eigene Layouts bearbeiten
 
 ✎ **Bearbeiten**: Buttons, Fader und Überschriften hinzufügen, Seiten anlegen.

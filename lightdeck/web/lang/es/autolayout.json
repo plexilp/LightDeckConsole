@@ -1,0 +1,21 @@
+{
+ "(keine Gruppe im Projekt)": "(no hay grupos en el proyecto)",
+ "Abläufe & Shows": "Listas de cues y shows",
+ "Als Layout kopieren": "Copiar como diseño",
+ "Als eigenes Layout kopieren": "Copiar como diseño propio",
+ "Automatisch": "Automático",
+ "Beide behalten (neue Kopie)": "Conservar ambos (nueva copia)",
+ "Diese Seiten entstehen automatisch aus dem Projekt und bleiben aktuell. Zum Bearbeiten „⧉ Als Layout kopieren“.": "Estas páginas se crean automáticamente a partir del proyecto y se mantienen al día. Para editarlas: «⧉ Copiar como diseño».",
+ "Es gibt schon eine Kopie: „{name}“.": "Ya existe una copia: «{name}».",
+ "Farbe einer Gruppe wählen und sie an- oder ausschalten – die Helligkeit regelt ein Gruppen-Fader daneben": "Elegir el color de un grupo y encenderlo o apagarlo: un fader de grupo al lado regula el brillo",
+ "Farbe gilt wie im Schnellzugriff „Gruppen“ (Vorrang vor Szenen), „aus“ gibt die Gruppe wieder frei. Für die Helligkeit einen Fader „Helligkeit bestimmter Lampen“ mit derselben Gruppe daneben setzen.": "El color funciona como el acceso rápido «Grupos» (prioridad sobre las escenas); «apagar» libera el grupo. Para el brillo, coloca al lado un fader «Brillo de focos concretos» con el mismo grupo.",
+ "Gruppe: Farbe und an/aus": "Grupo: color y encendido/apagado",
+ "Kopie überschreiben (Änderungen daran gehen verloren)": "Sobrescribir la copia (se pierden sus cambios)",
+ "Kopieren": "Copiar",
+ "Kopiert – „{name}“ lässt sich jetzt frei bearbeiten. Neue Szenen erscheinen dort nicht mehr von selbst.": "Copiado: «{name}» ya se puede editar libremente. Las escenas nuevas ya no aparecerán allí solas.",
+ "Was die Musik startet": "Lo que inicia la música",
+ "„Automatisch“ entsteht aus dem Projekt und lässt sich nicht bearbeiten – als eigenes Layout kopieren und dann frei bearbeiten": "«Automático» se crea a partir del proyecto y no se puede editar: cópialo como diseño propio y edítalo libremente",
+ "■ aus": "■ apagar",
+ "▶ an": "▶ encender",
+ "⧉ Als eigenes Layout kopieren, um Elemente zu bearbeiten …": "⧉ Copiar como diseño propio para editar elementos …"
+}

@@ -11,7 +11,7 @@ import { mountLampSelect } from './lampselect.js';
 import { normalizeVenue } from '../sim/venue.js';
 import { resolveFixtures } from '../sim/groups.js';
 import { parseCommands, describe } from '../sim/voice.js';
-import { AUTO_LAYOUT, SIZES, ACTIONS, FADER_KINDS, createLayout, fnItem, faderItem, labelItem, newPage, normalizeLayouts, itemAction, moveItem } from '../sim/layouts.js';
+import { AUTO_LAYOUT, SIZES, ACTIONS, FADER_KINDS, createLayout, fnItem, faderItem, labelItem, newPage, normalizeLayouts, itemAction, moveItem, uid } from '../sim/layouts.js';
 import { LdcClient, ROLE_NAMES } from './ldc.js';
 import { loadShow, simulatorExtra, applySimulatorExtra } from './show.js';
 import { importSimulatorShow } from './simimport.js';
@@ -57,7 +57,10 @@ import { mountSettings, stageQuality } from './settings.js';
 import { mountSaveState } from './savestate.js';
 import { mountOrient } from './orient.js';
 import { uiSelect } from './uiselect.js';
-import { dialogs, uiAlert, uiConfirm, uiPrompt } from './uidialog.js';
+import { dialogs, uiAlert, uiConfirm, uiConfirmChoice, uiPrompt } from './uidialog.js';
+import { buildAutoPages, autoSignature, copyAutoPages } from './core/autolayout.js';   /* Layout „Automatisch“ (erzeugte Seiten) */
+import { swatchHtml, swatchFiller } from './scenecolor.js';
+import { drawPreview } from './mxpreview.js';
 import { setJumpChip } from './jumpchip.js';
 import { drawerSlots } from './drawer.js';
 import { mountStatusFrames } from './statusframes.js';   /* Zustands-Rahmen: Übersteuerung, Blind, Blackout/Vorrang, Überblenden */
@@ -167,6 +170,7 @@ async function reloadShow() {
       // nicht übernehmen, wenn inzwischen eine eigene Änderung dazukam oder noch auf das Speichern wartet (sonst überschreibt der alte
       // Stand vom Server die Änderung, und das verzögerte Speichern schickt dann den alten Stand)
       st.layoutLive = extra.layoutLive || {};
+      st.autoSrc = { songs: extra.songs || [], audio: extra.audioTriggers || null };   // Layout „Automatisch“: Lieder und Licht nach Musik
       st.chgroups = await api.call('chgroup.list').catch(() => []);   // Kanalgruppen für Fader „Kanäle“
       if (v === layoutsVersion && !savePending && !layoutsUnsaved) {
         // Stand mit Revision holen (Grundlage für das Speichern mit Konfliktschutz)
@@ -225,7 +229,7 @@ api.on('engine.override', (d) => {
   st.overrides ||= new Set(); st.ovInfo ||= new Map();
   if (d.active) { st.overrides.add(d.key); if (d.values) st.ovInfo.set(d.key, { seq: d.seq, values: d.values }); }
   else { st.overrides.delete(d.key); st.ovInfo.delete(d.key); }
-  updateFaders(); frames?.update();
+  updateFaders(); frames?.update(); widgets?.update?.();
 });
 let reloadTimer = null;
 const scheduleReload = (ms = 250) => { clearTimeout(reloadTimer); reloadTimer = setTimeout(reloadShow, typeof ms === 'number' ? ms : 250); };
@@ -274,12 +278,32 @@ function efxIcon(f) {
 
 // ------------------------------------------------------------------ Layouts
 const curLayout = () => st.layouts.find((l) => l.id === st.layoutId) || null;
-const curPage = () => { const l = curLayout(); if (!l) return null; return l.pages.find((p) => p.id === st.pageId) || l.pages[0]; };
+// ---- Layout „Automatisch“ (AUTO_LAYOUT): Seiten aus dem Projekt erzeugt (core/autolayout.js), nicht bearbeitbar. Neu erzeugt nur, wenn
+// sich Funktionen, Ordner, Gruppen, Lieder oder Regeln für Licht nach Musik ändern (Signatur) – sonst bleiben dieselben Objekte.
+// Neu geladen wird die Show gebündelt (scheduleReload nach function.list, group.list, project.extra …), danach zeichnet buildPads.
+let autoCache = { sig: null, pages: [] };
+const AUTO_NAMES = () => ({ all: t('Alle Funktionen'), moods: t('Stimmungen'), effects: t('Effekte'), groups: t('Gruppen'), cues: t('Abläufe & Shows'), music: t('Musik') });
+function autoPages() {
+  const src = { functions: st.show.functions, groups: st.show.groups || [], songs: st.autoSrc?.songs, audio: st.autoSrc?.audio, folderOf: (f) => folderOf(f, st.fnList) };
+  const sig = autoSignature(src) + String(lang);
+  if (sig !== autoCache.sig) {
+    const names = AUTO_NAMES();
+    const pages = buildAutoPages(src, { scenes: t('Szenen'), song: '🎵 {title}', matrix: t('RGB-Muster'), sequence: t('Sequenzen'), efx: t('Bewegungen'),
+      collection: t('Kollektionen'), chasers: t('Abläufe'), shows: t('Shows'), targets: t('Was die Musik startet'), brightness: t('Helligkeit'), color: t('Farbe'), audio: t('Licht nach Musik') });
+    autoCache = { sig, pages: pages.map((p) => ({ ...p, name: names[p.kind] })) };
+    st.autoBuilds = (st.autoBuilds || 0) + 1;   // für Tests: wie oft neu erzeugt
+  }
+  return autoCache.pages;
+}
+const isAuto = () => st.layoutId === AUTO_LAYOUT && !curLayout();
+/** Seiten des gewählten Layouts (eigenes oder automatisch) */
+const curPages = () => curLayout()?.pages || (isAuto() ? autoPages() : []);
+const curPage = () => { const l = curLayout(); if (!l) { if (!isAuto()) return null; const ps = autoPages(); return ps.find((p) => p.id === st.pageId) || ps[0]; } return l.pages.find((p) => p.id === st.pageId) || l.pages[0]; };
 const fnById = (id) => st.show.functions.find((f) => f.id === id);
-/** sichtbare Elemente: eigenes Layout (aktuelle Seite) oder automatisch alle Funktionen (mit Filter) */
+/** sichtbare Elemente: eigenes Layout (aktuelle Seite), Seite des Layouts „Automatisch“ oder alle Funktionen (mit Filter) */
 function visibleItems() {
   const page = curPage();
-  if (page) return page.items;
+  if (page && page.kind !== 'all') return page.items;
   return st.show.functions.filter((f) => st.filter === 'all' || f.type === st.filter).map((f) => ({ id: 'auto-' + f.id, type: 'fn', fn: f.id, auto: true }));
 }
 const itemById = (id) => visibleItems().find((it) => it.id === id);
@@ -548,23 +572,27 @@ function chooseLayout(id) {
 
 function renderLayoutBar() {
   const sel = $('#layoutSel');
-  sel.innerHTML = `<option value="${AUTO_LAYOUT}">${t('Alle Funktionen (automatisch)')}</option>` +
+  sel.innerHTML = `<option value="${AUTO_LAYOUT}">${t('Automatisch')}</option>` +
     st.layouts.map((l) => `<option value="${l.id}">${esc(l.name)}</option>`).join('') + (canSetup() ? `<option value="__new">${t('+ Neues Layout …')}</option>` : '');
   sel.value = st.layoutId;
-  const l = curLayout();
-  $('#filters').hidden = !!l;
+  if (isAuto() && st.editing) st.editing = false;   // „Automatisch“ lässt sich nicht bearbeiten
+  const l = curLayout(), auto = isAuto(), pages = curPages();
+  $('#filters').hidden = !!l || curPage()?.kind !== 'all';
   const pb = $('#pageBar');
-  pb.hidden = !l || (l.pages.length < 2 && !st.editing);
-  if (l) {
+  pb.hidden = !(l || auto) || (pages.length < 2 && !st.editing);
+  if (l || auto) {
     const pg = curPage();
-    pb.innerHTML = l.pages.map((p) => `<button data-page="${p.id}" class="${p.id === pg.id ? 'on' : ''}">${esc(p.name)}</button>`).join('');
+    pb.innerHTML = pages.map((p) => `<button data-page="${p.id}" class="${p.id === pg.id ? 'on' : ''}">${esc(p.name)}</button>`).join('')
+      + (auto ? `<span class="autohint" title="${t('Diese Seiten entstehen automatisch aus dem Projekt und bleiben aktuell. Zum Bearbeiten „⧉ Als Layout kopieren“.')}">ⓘ ${t('automatisch')}</span>` : '');
   }
+  pb.classList.toggle('auto', auto);
   document.body.classList.toggle('editing', st.editing);
   $('#editBar').hidden = !st.editing;
   if (st.editing) { const o = pageOpts(); $('#pgSolo').checked = !!o.solo; $('#pgFree').checked = !!o.free; $('#pgFade').value = Number.isFinite(o.fade) ? String(o.fade) : ''; $('#pgSmallWrap').hidden = !o.free; $('#pgAuto').checked = !!l && l.autoScenes === curPage()?.id; $('#pgSmall').value = l?.small || 'scale'; $('#pgDesignW').textContent = t('gebaut für {w} px · ↔ diese Breite', { w: l?.designW || '–' }); }
   $('#tEdit').classList.toggle('on', st.editing);
   $('#tEdit').setAttribute('aria-pressed', String(!!st.editing));
-  $('#tEdit').hidden = !canSetup();
+  $('#tEdit').hidden = !canSetup() || isAuto();
+  $('#tAutoCopy').hidden = !canSetup() || !isAuto() || !!KIOSK;   // „Automatisch“ lässt sich nicht bearbeiten – kopieren statt ✎
   $('#tSnap').hidden = !canSetup();
 }
 
@@ -600,7 +628,7 @@ function renderPultBar() {
   const list = pultList();
   sel.hidden = !PULT || list.length < 2;
   if (sel.hidden) return;
-  const name = (id) => (id === AUTO_LAYOUT ? t('Alle Funktionen') : st.layouts.find((l) => l.id === id)?.name || id);
+  const name = (id) => (id === AUTO_LAYOUT ? t('Automatisch') : st.layouts.find((l) => l.id === id)?.name || id);
   sel.innerHTML = list.map((id) => `<option value="${esc(id)}" ${id === st.layoutId ? 'selected' : ''}>▦ ${esc(name(id))}</option>`).join('');
 }
 function buildPads() {
@@ -639,8 +667,8 @@ function buildPadsInner() {
     const flash = itemAction(it, f) === 'Flash';
     return `<button class="pad ${f.type} ${it.size || 's'}" data-item="${it.id}" data-id="${f.id}" style="--padbg:${bg};--glow:${css(c, 0.9)};--edge:${css(c, 1)}">
       <span class="top"><span class="kind">${KIND[f.type]}</span>${k !== null ? `<kbd>${k}</kbd>` : ''}</span>
-      ${f.type === 'efx' ? efxIcon(f) : ''}
-      <b>${esc(it.label || f.name)}</b>
+      ${f.type === 'efx' ? efxIcon(f) : ''}${it.pv && Number.isInteger(f.qlcFid) ? `<canvas class="mxpv padpv pending" data-mxpv="${f.qlcFid}" aria-hidden="true"></canvas>` : ''}
+      <b>${it.sw && Number.isInteger(f.qlcFid) ? swatchHtml(null, f.qlcFid) : ''}${esc(it.label || f.name)}</b>
       <span class="sub">${flash ? t('⚡ halten') : f.type === 'chaser' ? tn(f.steps.length, '1 Schritt', '{n} Schritte') : f.type === 'efx' ? `${(f.duration / 1000).toFixed(1)} s` : ''}</span>
       <span class="state"></span>
     </button>`;
@@ -652,6 +680,7 @@ function buildPadsInner() {
   padsSig = sig;
   box.innerHTML = html;
   box.classList.toggle('free', free);
+  if (isAuto()) box.dataset.auto = curPage()?.kind || ''; else delete box.dataset.auto;   // Layout „Automatisch“: Art der Seite (ldc.css)
   applyFreeScale(box, free);
   // Seiten mit Überschriften: nicht dicht auffüllen – sonst rutschen Kacheln in Lücken über ihre Überschrift
   box.classList.toggle('sections', items.some((it) => it.type === 'label'));
@@ -677,7 +706,20 @@ function buildPadsInner() {
     const el = box.querySelector(`[data-item="${CSS.escape(id)}"]`);
     if (el) el.insertAdjacentHTML('beforeend', `<kbd class="padkey" title="${t('Taste {key}', { key: esc(k.toUpperCase()) })}">${esc(k.toUpperCase())}</kbd>`);
   }
+  padSwatches.scan(); padPreviews();
   updatePads();
+}
+// Farbfelder der Szenen (scenecolor.js) und Vorschau der RGB-Muster (matrix.preview, je Muster einmal) auf Kacheln von „Automatisch“
+const padSwatches = swatchFiller(document.querySelector('#pads'), () => st.show);
+window.addEventListener('ldc:show', () => padSwatches.scan(true));
+const mxPv = new Map();   // QLC+-ID → Promise<Vorschau>
+api.on('function.changed', (d) => mxPv.delete(d.id));
+function padPreviews() {
+  for (const cv of document.querySelectorAll('#pads canvas[data-mxpv]')) {
+    const id = Number(cv.dataset.mxpv);
+    if (!mxPv.has(id)) mxPv.set(id, api.call('matrix.preview', { id, frames: 6 }).catch(() => null));
+    mxPv.get(id).then((d) => { if (d && cv.isConnected) { cv.classList.remove('pending'); drawPreview(cv, d); } });
+  }
 }
 
 // ------------------------------------------------------------------ Fader
@@ -865,7 +907,7 @@ function setFaderValue(it, v) {
     if (!ids.length) return;
     const key = levelKey(it);
     faderHold.set(key, { v, until: performance.now() + 800 });
-    st.levels[key] = v; updateFaders();
+    st.levels[key] = v; updateFaders(); widgets?.levelChanged?.(key); widgets?.update?.();
     const s = faderSend.get(key) || { last: 0, timer: null };
     s.value = v; clearTimeout(s.timer);
     const go = () => { s.last = performance.now(); api.call('engine.level.set', { key, fixtures: ids, value: s.value }).catch((e) => { banner(t('Fader: {error}', { error: e.message }), 'bad'); resync(); }); };
@@ -1020,10 +1062,10 @@ $('#pageBar').addEventListener('click', (e) => { const b = e.target.closest('but
 // Tasten/MIDI aus Einrichten › Tasten & Regler, die in der Oberfläche wirken (Server: Ereignis input.action)
 api.on('input.action', (d) => {
   if ($('#areaPlay')?.hidden || st.editing) return;   // nur in Bedienen, nicht beim Bearbeiten
-  const l = curLayout();
-  if ((d.action === 'page.next' || d.action === 'page.prev') && l && l.pages.length > 1) {
-    const i = Math.max(0, l.pages.indexOf(curPage())), n = l.pages.length;
-    st.pageId = l.pages[(i + (d.action === 'page.next' ? 1 : n - 1)) % n].id; buildPads();
+  const pages = curPages();
+  if ((d.action === 'page.next' || d.action === 'page.prev') && pages.length > 1) {
+    const i = Math.max(0, pages.indexOf(curPage())), n = pages.length;
+    st.pageId = pages[(i + (d.action === 'page.next' ? 1 : n - 1)) % n].id; buildPads();
   } else if (d.action === 'layout.next') {
     const opts = [...$('#layoutSel').options].filter((o) => o.value && o.value !== '__new' && !o.disabled);
     if (opts.length > 1) { const i = opts.findIndex((o) => o.value === $('#layoutSel').value); const v = opts[(i + 1) % opts.length].value; $('#layoutSel').value = v; $('#layoutSel').dispatchEvent(new Event('change')); }
@@ -1044,12 +1086,33 @@ async function newLayout(copyFrom = null) {
   chooseLayout(l.id);
   st.editing = true; buildPads();
 }
+/** „Automatisch“ als eigenes, bearbeitbares Layout kopieren; gibt es schon eine Kopie: überschreiben oder beide behalten */
+async function copyAuto() {
+  if (!canSetup()) { askLogin(); return; }
+  const old = st.layouts.find((l) => l.autoCopy);
+  let mode = 'new';
+  if (old) {
+    mode = await uiConfirmChoice(t('Es gibt schon eine Kopie: „{name}“.', { name: old.name }), { title: t('Als eigenes Layout kopieren'), ok: t('Kopieren'),
+      choices: [{ value: 'over', label: t('Kopie überschreiben (Änderungen daran gehen verloren)') }, { value: 'new', label: t('Beide behalten (neue Kopie)') }], choice: 'new' });
+    if (!mode) return;
+  }
+  const pages = copyAutoPages(autoPages(), st.show.functions, uid);
+  let l;
+  if (mode === 'over') { l = old; l.pages = pages; for (const k of ['keys', 'pageOpts', 'spans', 'place', 'autoScenes', 'designW']) delete l[k]; }
+  else {
+    const name = await uiPrompt(t('Name des neuen Layouts:'), t('{name} (Kopie)', { name: t('Automatisch') }));
+    if (!name) return;
+    l = { id: createLayout().id, name: name.slice(0, 60), pages, autoCopy: true };
+    st.layouts.push(l);
+  }
+  saveLayouts();
+  chooseLayout(l.id);
+  banner(t('Kopiert – „{name}“ lässt sich jetzt frei bearbeiten. Neue Szenen erscheinen dort nicht mehr von selbst.', { name: l.name })); setTimeout(() => banner(''), 5000);
+}
+$('#tAutoCopy').onclick = () => copyAuto();
 $('#tEdit').onclick = async () => {
   if (!canSetup()) { askLogin(); return; }
-  if (!curLayout()) {
-    if (!(await uiConfirm(t('„Alle Funktionen“ wird automatisch erzeugt und lässt sich nicht bearbeiten.\nEin eigenes Layout anlegen?'), { ok: t('Layout anlegen') }))) return;
-    newLayout(); return;
-  }
+  if (!curLayout()) { copyAuto(); return; }
   st.editing = !st.editing;
   if (st.editing) { const l = curLayout(); if (l) placeSigs.set(l.id, JSON.stringify(l.place || {})); }   // Bezug für „Positionen geändert“
   buildPads();
@@ -1702,7 +1765,7 @@ function openCtx(it, x, y) {
   if (editable && learnAction(it)) entries.push(['learn', t('🎛 Taste oder MIDI anlernen …')]);
   if (editable && l?.spans?.[it.id]) entries.push(['unspan', t('⤡ Größe zurücksetzen')]);
   if (editable) entries.push(['moveto', t('⤵ Verschieben nach …')], ['left', t('◀ nach vorn')], ['right', t('nach hinten ▶')], ['dup', t('⧉ Element duplizieren')], ['del', t('✕ Entfernen')]);
-  if (!editable && !l && canSetup()) entries.push(['own', t('Eigenes Layout anlegen, um Elemente zu bearbeiten …')]);
+  if (!editable && !l && canSetup()) entries.push(['own', t('⧉ Als eigenes Layout kopieren, um Elemente zu bearbeiten …')]);
   if (KIOSK) entries.splice(0, entries.length, ...entries.filter(([k]) => k === 'play'));   // Kiosk/Pult: nur schalten, nicht bearbeiten
   if (!entries.length) { closeCtx(); return; }
   ctxMenu.innerHTML = entries.map(([k, label]) => `<button type="button" data-ctx="${k}" class="${k === 'del' ? 'danger' : ''}">${esc(label)}</button>`).join('');
@@ -1771,7 +1834,7 @@ ctxMenu.addEventListener('click', async (e) => {
     if (!(await uiConfirm(t('Element aus dem Layout entfernen? (Die Szene selbst bleibt erhalten.)'), { danger: true, ok: t('Entfernen') }))) return;
     pg.items = pg.items.filter((x) => x !== it); if (l.keys) delete l.keys[it.id]; saveLayouts(); buildPads(); return;
   }
-  if (k === 'own') { $('#tEdit')?.click(); }
+  if (k === 'own') { copyAuto(); }
 });
 // Vollbild: wo der Browser es nicht kann (iPad/iPhone), erklären, wie LightDeck als App ohne Adressleiste läuft
 $('#tReload').onclick = () => { window.ldcReloading = true; location.reload(); };   // falls etwas hängt: Seite frisch laden (Kiosk bleibt im Vollbild-Fenster)
@@ -1902,7 +1965,8 @@ ctx.showView = mountShowView(ctx);   // Show abspielen: Bereich „Ablauf“ (Sh
 var widgets = mountWidgets({ ...ctx, fnById: (id) => fnById(id), saveLayouts: () => saveLayouts(), buildPads: () => buildPads(),
   clearSpan: (id) => clearSpan(id),
   padColors: (f) => { const { c, bg } = padStyle(f); return { bg, glow: css(c, 0.9), edge: css(c, 1) }; },
-  curPage: () => curPage(), pageOpts: () => pageOpts(), moveItem, wake: () => wake(), resync: () => resync() });
+  curPage: () => curPage(), pageOpts: () => pageOpts(), moveItem, wake: () => wake(), resync: () => resync(),
+  setGroupLevel: (gid, v) => setFaderValue({ id: 'grp-' + gid, kind: 'level', groups: [gid], fixtures: [] }, v) });   /* Gruppe an/aus = Gruppen-Fader */
 // Zustands-Rahmen (statusframes.js): vor Live und Ablauf, die sie benutzen
 var frames = ctx.frames = mountStatusFrames({ ...ctx, controllerOf: (k) => controllerOf(k), cue: () => (typeof cueArea === 'undefined' ? null : cueArea?.current),
   openIo: () => { document.querySelector('#areas button[data-area="setup"]')?.click(); setupArea.showSub('io'); } });
@@ -2073,7 +2137,7 @@ $('#dlgProjects').addEventListener('click', (e) => {
 });
 /** Kiosk-Anzeige am Pi für das aktuelle Layout an/aus (Liste „pultLayouts“ im Projekt) */
 async function setPiLayout(on) {
-  const id = st.layoutId, name = curLayout()?.name || t('Alle Funktionen');
+  const id = st.layoutId, name = curLayout()?.name || t('Automatisch');
   const list = st.pultLayouts || [];
   const next = on ? [...list.filter(layoutExists).filter((x) => x !== id), id] : list.filter((x) => x !== id);
   try {
@@ -2268,7 +2332,7 @@ api.on('engine.state', (d) => {
   if (!fader.dragging && performance.now() - fader.lastSent > 600) setMaster(st.gm, false);
   updatePads();
 });
-api.on('engine.level', (d) => { if (d.value > 0) st.levels[d.key] = d.value; else delete st.levels[d.key]; updateFaders(); frames?.update(); });
+api.on('engine.level', (d) => { if (d.value > 0) st.levels[d.key] = d.value; else delete st.levels[d.key]; updateFaders(); frames?.update(); widgets?.update?.(); });
 api.on('universe.values', (d) => {
   if (d.b64) { const s = atob(d.b64), b = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) b[i] = s.charCodeAt(i); st.store.set(d.universe, b); }
   else if (d.values) st.store.set(d.universe, Uint8Array.from(d.values));

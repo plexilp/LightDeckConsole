@@ -65,6 +65,23 @@ hand. In het tabblad **Regelaars** staan wit en amber dan grijs met „automatis
 mengen alleen rood/groen/blauw zoals vroeger. Bestaande scènes houden hun waarden tot je de kleur opnieuw instelt; songdelen worden bij het
 bewerken opnieuw berekend. Kleurpaletten slaan wit/amber/UV vast op – QLC+ past ze zelf toe, zonder automatiek. Het tabblad **Kleuren** biedt krachtige podiumkleuren rond de kleurencirkel en vier wittinten (kaarslicht tot koudwit); daaronder, alleen als de lampen het kanaal hebben, sjablonen **met de extra leds**: W, WW, KW (pure witte led, warm, koud), A (amber-led) en UV of UV+B (UV vol met een donker violet of blauw).
 
+### Lay-out „Automatisch”
+
+Zonder eigen lay-out toont Bedienen de lay-out **Automatisch**. Die ontstaat uit het project en blijft vanzelf actueel – een nieuwe scène,
+groep of regel verschijnt meteen, zonder herladen. Pagina's zonder inhoud ontbreken. De pagina's:
+
+- **Alle functies** – alle tegels met filter (scènes, chasers, effecten), zoals voorheen.
+- **Sferen** – de scènes als tegels met kleurvlak, gegroepeerd per map en per lied.
+- **Effecten** – RGB-patronen (met kleine voorvertoning), sequenties, bewegingen en collecties: tegel om te starten/stoppen, ernaast een
+  fader voor de intensiteit, bovenaan een **Tempo**-element voor alles met tempo.
+- **Groepen** – per groep een helderheidsfader (dezelfde regelaar als elke groepsfader) en **Kleur** met **aan/uit**. De kleur werkt zoals
+  de snelle toegang tot groepen (voorrang boven scènes), „uit” geeft de groep weer vrij.
+- **Cuelijsten & shows** – per cuelijst een cuelijst-element, per show een show-element.
+- **Muziek** – „Licht op muziek” aan/uit en de scènes die de regels starten.
+
+„Automatisch” kan niet worden bewerkt. In plaats van ✎ staat bovenaan **Als lay-out kopiëren**: zo wordt het een gewone lay-out die je vrij
+aanpast (nieuwe scènes komen daar niet meer vanzelf bij). Bestaat er al een kopie, dan vraagt LightDeck: overschrijven of beide behouden.
+
 ### Eigen layouts bewerken
 
 ✎ **Bewerken**: knoppen, faders en koppen toevoegen, pagina’s aanmaken.

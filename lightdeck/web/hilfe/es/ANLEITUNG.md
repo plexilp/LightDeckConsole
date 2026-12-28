@@ -67,6 +67,23 @@ mano. En la pestaña **Reguladores**, blanco y ámbar aparecen entonces en gris 
 solo mezclan rojo/verde/azul como antes. Las escenas existentes conservan sus valores hasta que vuelvas a fijar el color; las partes de canción se
 recalculan al editarlas. Las paletas de color guardan blanco/ámbar/UV como valores fijos: las aplica QLC+ por sí mismo, sin automatismo. La pestaña **Colores** ofrece colores de escenario intensos en el orden del círculo cromático y cuatro blancos (luz de vela a blanco frío); debajo, solo si los focos tienen el canal, plantillas **con los LED adicionales**: W, WW, KW (LED blanco puro, cálido, frío), A (LED ámbar) y UV o UV+B (UV al máximo con un violeta o azul oscuro).
 
+### Layout «Automático»
+
+Sin un layout propio, Manejar muestra el layout **Automático**. Se crea a partir del proyecto y se actualiza solo: una escena, un grupo o una
+regla nuevos aparecen enseguida, sin recargar. Las páginas sin contenido se ocultan. Las páginas:
+
+- **Todas las funciones**: todas las fichas con filtro (escenas, chasers, efectos), como antes.
+- **Ambientes**: las escenas como fichas con una muestra de color, agrupadas por carpetas y canciones.
+- **Efectos**: matrices RGB (con una pequeña vista previa), secuencias, movimientos y colecciones: ficha para iniciar/detener, al lado un
+  fader para la intensidad y arriba un elemento **Tempo** para todo lo que tiene tempo.
+- **Grupos**: por grupo un fader de brillo (el mismo control que cualquier fader de grupo) y **Color** con **encender/apagar**. El color
+  funciona como el acceso rápido a grupos (prioridad sobre las escenas); «apagar» libera el grupo.
+- **Listas de cues y shows**: un elemento de lista de cues por lista, un elemento show por show.
+- **Música**: «Luz según la música» encendida/apagada y las escenas que inician sus reglas.
+
+«Automático» no se puede editar. En lugar de ✎ arriba aparece **Copiar como diseño**: lo convierte en un layout normal que puedes cambiar
+libremente (las escenas nuevas ya no aparecen allí solas). Si ya existe una copia, LightDeck pregunta: sobrescribirla o conservar ambas.
+
 ### Editar layouts propios
 
 ✎ **Editar**: añade botones, faders y títulos, crea páginas.
