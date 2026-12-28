@@ -2526,13 +2526,14 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
     const fresh = client({ Cookie: adminCookie });
     await quick(`${what}: neue Verbindung`, fresh.open.then(() => true));
     assert.ok((await quick(`${what}: neue Verbindung antwortet`, fresh.call('subscribe', { topics: ['engine'] }))).result, 'neue Verbindung');
-    fresh.ws.close();
+    const freshClosed = new Promise((ok) => fresh.ws.on('close', ok)); fresh.ws.close(); await freshClosed;
   }
   // rohe Verbindung: Handshake und Kopf eines zu großen Frames in einem Paket bzw. ungültiger Kopf (RSV-Bit, Steuer-Frame über
   // 125 Bytes) → sofort getrennt, und die Verbindung bleibt nicht als Gerät hängen (system.clients wie vorher)
   const { connect } = await import('node:net');
   const port = Number(new URL(HTTP).port || 80);
   const clientsNow = async () => (await a.call('system.clients')).result.count;
+  await sleep(300);   // gerade geschlossene Verbindungen sind sonst evtl. noch gezählt
   const count0 = await clientsNow();
   const mask = Buffer.from([1, 2, 3, 4]);
   const heads = {
@@ -2549,8 +2550,9 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
     assert.ok(await quick(`${what}: getrennt`, closedRaw), what);
     assert.ok((await quick(`${what}: andere Verbindung antwortet`, a.call('system.info'))).result, what);
   }
-  await sleep(300);
-  assert.strictEqual(await clientsNow(), count0, 'keine hängenden Verbindungen');
+  let countN = await clientsNow();
+  for (let i = 0; i < 20 && countN > count0; i++) { await sleep(100); countN = await clientsNow(); }
+  assert.ok(countN <= count0, `keine hängenden Verbindungen (${count0} → ${countN})`);
   // knapp unter der Grenze geht weiter durch
   assert.ok((await quick('knapp unter 4 MB', a.call('system.info', { pad: 'z'.repeat(4 * 1024 * 1024 - 200) }), 5000)).result, 'knapp unter der Grenze erlaubt');
 });
