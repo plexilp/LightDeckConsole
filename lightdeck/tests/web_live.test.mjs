@@ -408,6 +408,11 @@ await step('Layout „Automatisch“: nur Seiten mit Inhalt, neue Szene ohne Neu
   await page.waitForFunction(() => window.ldc.st.layoutId === 'auto' && !document.querySelector('#pageBar').hidden, { timeout: T(5000) });
   // Kopfzeile: statt ✎ Bearbeiten „Als Layout kopieren“ (das Layout entsteht automatisch), Hinweis in der Seitenleiste
   assert.deepStrictEqual(await page.evaluate(() => [document.querySelector('#tEdit').offsetParent === null, document.querySelector('#tAutoCopy').offsetParent !== null, !!document.querySelector('#pageBar .autohint')]), [true, true, true], 'Kopieren statt Bearbeiten');
+  /* „Als Layout kopieren“ gehört nur zu Bedienen: in anderen Bereichen ausgeblendet */
+  await clickNow('#areas button[data-area="cue"]');
+  await page.waitForFunction(() => document.body.classList.contains('area-cue') && document.querySelector('#tAutoCopy').offsetParent === null, { timeout: T(5000) });
+  await clickNow('#areas button[data-area="play"]');
+  await page.waitForFunction(() => document.body.classList.contains('area-play') && document.querySelector('#tAutoCopy').offsetParent !== null, { timeout: T(5000) });
   // Seiten: genau die mit Inhalt (aus dem Projekt gerechnet), „Alle Funktionen“ zuerst und mit Filter
   const expected = await page.evaluate(() => {
     const f = window.ldc.st.show.functions, has = (types) => f.some((x) => types.includes(x.type));
