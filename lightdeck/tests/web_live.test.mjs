@@ -8133,6 +8133,38 @@ await step('Beispielprojekt mit Effekten: Seite „Effekte“, RGB-Muster und Sh
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Handy: Show-Marker brechen um (kein seitliches Rollen), waagerechter Fader zeigt seinen Namen ganz', async () => {
+  const api = (m, p) => page.evaluate((m, p) => window.ldc.api.call(m, p), m, p);
+  const fns = await api('function.list');
+  const show = fns.find((f) => f.type === 'Show'), scene = fns.find((f) => f.type === 'Scene');
+  assert.ok(show && scene, 'Show und Szene im Beispiel');
+  const marks = ['Intro', 'Strophe 1', 'Refrain', 'Strophe 2', 'Bridge', 'Refrain 2', 'Schluss'].map((name, i) => ({ id: 'tm' + i, name, t: i * 1000, color: '#4fa3ff' }));
+  const markersBefore = (await api('project.extra.get', { key: 'showMarkers' })).value;
+  await api('project.extra.set', { key: 'showMarkers', value: { ...(markersBefore || {}), [String(show.id)]: marks } });
+  const layoutsBefore = (await api('project.extra.get', { key: 'layouts' })).value || [];
+  const items = [{ id: 'tsh', type: 'show', fn: 'fn' + show.id, size: 'b' },
+    { id: 'tfa', type: 'fader', kind: 'playback', fn: 'fn' + scene.id, fixtures: [], groups: [], label: 'Altarraum warmweiß Gottesdienst', color: '', size: 'w' }];
+  await api('project.extra.set', { key: 'layouts', value: [...layoutsBefore, { id: 'lyphone', name: 'Handy-Prüfung', pages: [{ id: 'pgphone', name: 'P', items }] }] });
+  try {
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });   /* ohne isMobile/hasTouch: Puppeteer lädt sonst neu */
+    await page.click('#areas button[data-area="play"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyphone'), { timeout: T(5000) });
+    await page.select('#layoutSel', 'lyphone');
+    await page.waitForFunction(() => document.querySelectorAll('.widget.wshow [data-shmk]').length === 7 && document.querySelector('.pad.lfader.horiz b'), { timeout: T(8000) });
+    await sleep(300);
+    const m = await page.$eval('.widget.wshow .shvmarks', (e) => ({ sw: e.scrollWidth, cw: e.clientWidth, rows: new Set([...e.querySelectorAll('[data-shmk]')].map((b) => b.offsetTop)).size }));
+    assert.ok(m.sw <= m.cw + 1 && m.rows >= 2, 'Marker umgebrochen statt seitlich: ' + JSON.stringify(m));
+    const f = await page.$eval('.pad.lfader.horiz', (p) => { const b = p.querySelector('b'), r = b.getBoundingClientRect(), pr = p.getBoundingClientRect();
+      return { inside: r.bottom <= pr.bottom - 2 && r.right <= pr.right + 1 && r.top >= pr.top, full: b.scrollHeight <= b.clientHeight + 1, title: b.title }; });
+    assert.ok(f.inside && f.full && f.title === 'Altarraum warmweiß Gottesdienst', 'Fader-Name ganz sichtbar: ' + JSON.stringify(f));
+  } finally {
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+    await api('project.extra.set', { key: 'layouts', value: layoutsBefore });
+    await api('project.extra.set', { key: 'showMarkers', value: markersBefore ?? null });
+    await page.select('#layoutSel', 'auto').catch(() => {});
+  }
+});
+
 await step('Generator „Licht nach Musik einrichten“: Assistent aus Audio & Video, Vorschlag bearbeiten (abwählen, umbenennen, einzelne Lampen, ＋ Szene), Übernehmen (Funktionen, Auslöser, Seite „Musik“), Pegel lösen aus, Rückgängig', async () => {
   const api = (m, p) => page.evaluate((m, p) => window.ldc.api.call(m, p), m, p);
   const before = { fns: (await api('function.list')).length, audio: (await api('project.extra.get', { key: 'audioTriggers' })).value,
