@@ -4,13 +4,14 @@
 // Erreichbar aus Einrichten › Audio & Video, „Licht nach Musik“ und der Karte 🔊 Ton (Ereignis „ldc:music-assist“).
 import { t, tn } from './i18n.js';
 import { mountAudioSetup } from './audiosetup.js';
-import { liveProposal, resolveLive, PALETTES } from './core/musicgen.js';
+import { liveProposal, resolveLive, bandIndex, PALETTES } from './core/musicgen.js';
 import { applyLive, undoRun, colorGroups, createScene, lampsFor } from './musicapply.js';
 import { uiPrompt } from './uidialog.js';
 import { moodPicker, palettePicker, groupPicker, lampPicker, stepBar, handlePickers } from './musicui.js';
 import { fnOptions } from './fnselect.js';
 
 const BAND_HINT = () => ({ 1: [t('alles')], 2: [t('Bass'), t('Höhen')], 3: [t('Bass'), t('Mitten'), t('Höhen')], 4: [t('Bass'), t('tiefe Mitten'), t('hohe Mitten'), t('Höhen')] });
+const BANDS = [1, 2, 3, 4, 6, 8, 16];   // wie Einrichten › Licht nach Musik (audiotrigger.js) und musicgen.js
 const barName = (i, bands) => (i === 0 ? t('Lautstärke') : BAND_HINT()[bands]?.[i - 1] ? t('Band {n} ({hint})', { n: i, hint: BAND_HINT()[bands][i - 1] }) : t('Band {n}', { n: i }));
 
 /** @param {{api, st, esc, banner}} ctx  @param {{ showPage?: (layoutId, pageId) => void }} hooks */
@@ -35,7 +36,7 @@ export function mountMusicAssist(ctx, hooks = {}) {
   function build() {
     const groups = colorGroups(st).filter((g) => state.groups.includes(g.key));
     prop = liveProposal({ mood: state.mood, groups, palette: state.palette, names: names(), taken: new Set((st.fnList || []).map((f) => f.name)),
-      bands: audioCfg?.bars?.length ? audioCfg.bands : 4 });
+      bands: state.bands });
     prop.built = key();
   }
 
@@ -68,6 +69,8 @@ export function mountMusicAssist(ctx, hooks = {}) {
     const kindIcon = { scene: '💡', sequence: '🔁', matrix: '🌈' };
     const kindName = { scene: t('Szene (Helligkeit folgt dem Bass)'), sequence: t('Sequenz'), matrix: t('RGB-Muster') };
     body.innerHTML = `<p class="muted small">${t('Das wird angelegt. Häkchen weg = weglassen; Namen, Ziele und Schwellen lassen sich hier ändern. Pegel 0–255: die Funktion geht ab der oberen Schwelle an und unter der unteren wieder aus.')}</p>
+      <div class="row"><label>${t('Bänder')} <select data-bands>${BANDS.map((n) => `<option value="${n}" ${n === bands ? 'selected' : ''}>${n}</option>`).join('')}</select></label>
+        <span class="muted small">${t('so fein teilt der Toneingang die Musik auf (Bass … Höhen); ändern ordnet die Auslöser neu zu und gilt für alle Regeln')}</span></div>
       <h3>${t('Funktionen')}</h3><div class="row"><button type="button" data-newscene>${t('＋ Szene …')}</button>
         <span class="muted small">${t('eigene Szene anlegen und im Szenen-Editor einstellen – sie kommt als Auslöser (Lautstärke) und als Kachel dazu')}</span></div><table class="astable mgtable" data-kind="fn"><tbody>${prop.functions.map((f, i) => `<tr data-f="${i}">
         <td><input type="checkbox" data-fon ${f.on ? 'checked' : ''} aria-label="${t('anlegen')}"></td>
@@ -84,6 +87,16 @@ export function mountMusicAssist(ctx, hooks = {}) {
         <input data-pname value="${esc(prop.page.name)}" maxlength="40" aria-label="${t('Name der Seite')}">
         <span class="muted small">${t('mit der Kachel „Licht nach Musik“ (an/aus, Pegel) und je einer Kachel pro Funktion')}</span></div>`;
     summary();
+  }
+  /** Anzahl der Bänder ändern: Auslöser mit ihrer Rolle (Bass, Mitten, Höhen) neu zuordnen; von Hand gewählte Bänder bleiben, höchstens
+   *  auf das letzte Band begrenzt (Lautstärke = 0 bleibt) */
+  function setBands(n) {
+    if (!BANDS.includes(n) || n === prop.bands) return;
+    for (const tr of prop.triggers) {
+      if (tr.role && tr.band === bandIndex(tr.role, prop.bands)) tr.band = bandIndex(tr.role, n);
+      else tr.band = Math.min(tr.band, n);
+    }
+    prop.bands = state.bands = n;
   }
   function summary() {
     const r = resolveLive(prop);
@@ -170,7 +183,8 @@ export function mountMusicAssist(ctx, hooks = {}) {
       if (el.matches('[data-tmin]')) x.min = Math.max(0, Math.min(255, Number(el.value) || 0));
       if (el.matches('[data-tmax]')) x.max = Math.max(1, Math.min(255, Number(el.value) || 1));
       if (x.min > x.max) x.min = x.max;
-    } else if (el.matches('[data-pon]')) prop.page.on = el.checked;
+    } else if (el.matches('[data-bands]')) { setBands(Number(el.value)); renderProposal(q('[data-body]')); return; }
+    else if (el.matches('[data-pon]')) prop.page.on = el.checked;
     else if (el.matches('[data-pname]')) prop.page.name = el.value.trim().slice(0, 40) || prop.page.name;
     if (el.matches('[data-fname], [data-tact], [data-fon]')) renderProposal(q('[data-body]')); else summary();
   });
@@ -184,6 +198,7 @@ export function mountMusicAssist(ctx, hooks = {}) {
       step = 0; prop = null; result = null; adopt = [];
       [fns, audioCfg] = await Promise.all([api.call('function.list').then((l) => l.filter((f) => !['Audio', 'Video', 'Show'].includes(f.type))).catch(() => []),
         api.call('project.extra.get', { key: 'audioTriggers' }).then((r) => r.value).catch(() => null)]);
+      state.bands = BANDS.includes(audioCfg?.bands) ? audioCfg.bands : 4;   // wie eingestellt, sonst 4
       render();
       dlg.showModal();
     },

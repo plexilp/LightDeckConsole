@@ -347,7 +347,7 @@ lista de dispositivos abre el tipo de un foco.
   - **🎛 Configurar luz con música …** (Audio y vídeo, Luz con música, tarjeta 🔊 Sonido): asistente en cuatro pasos – elegir la entrada de
     audio y comprobar el nivel, ambiente (tranquilo, medio, fiesta), grupos o **focos sueltos** y paleta de colores, luego la **propuesta**:
     graves → brillo («pulso de bajo»), volumen → cambio de color, medios → persecución, agudos → destellos, y una página de Manejo «Música» con el
-    mosaico «Luz con música» (encendido/apagado, niveles). Todo se puede desmarcar; nombres, destinos y umbrales se pueden cambiar; **＋ Escena …**
+    mosaico «Luz con música» (encendido/apagado, niveles). Arriba en la propuesta, el número de **bandas** (1–16, como esté configurado o 4): cambiarlo reasigna los disparadores y Aplicar lo fija para Luz con música. Todo se puede desmarcar; nombres, destinos y umbrales se pueden cambiar; **＋ Escena …**
     crea una escena propia y la abre en el editor de escenas. **Aplicar** lo crea todo de una vez, **↶ Deshacer** lo retira.
   - **🎬 Crear show desde música …** (Audio y vídeo, 🎬 por archivo, editor de shows «🎬 Desde música …»): el archivo se analiza en el
     navegador – tempo (BPM) y rejilla de golpes, curva de volumen, secciones (tranquilo, medio, fuerte, subida, drop, break) y picos. La **vista

@@ -349,7 +349,7 @@ liste des appareils ouvre le type d’un projecteur.
   - **🎛 Configurer la lumière en musique …** (Audio et vidéo, Lumière en musique, carte 🔊 Son) : assistant en quatre étapes – choisir l’entrée
     audio et vérifier le niveau, ambiance (calme, moyen, fête), groupes ou **projecteurs un par un** et palette de couleurs, puis la
     **proposition** : basses → luminosité (« pulsation basse »), volume → changement de couleur, médiums → chenillard, aigus → scintillement, et une
-    page Commande « Musique » avec la tuile « Lumière en musique » (marche/arrêt, niveaux). Tout peut être décoché ; noms, cibles et seuils se
+    page Commande « Musique » avec la tuile « Lumière en musique » (marche/arrêt, niveaux). En haut de la proposition, le nombre de **bandes** (1–16, comme réglé ou 4) : le modifier réattribue les déclencheurs, Appliquer le règle pour Lumière en musique. Tout peut être décoché ; noms, cibles et seuils se
     modifient ; **＋ Scène …** crée une scène perso et l’ouvre dans l’éditeur de scènes. **Appliquer** crée tout d’un coup, **↶ Annuler** le retire.
   - **🎬 Créer un show à partir de musique …** (Audio et vidéo, 🎬 par fichier, éditeur de show « 🎬 À partir de musique … ») : le fichier est
     analysé dans le navigateur – tempo (BPM) et grille de temps, courbe de volume, sections (calme, moyen, fort, montée, drop, break) et pics.

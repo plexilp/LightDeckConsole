@@ -8189,6 +8189,13 @@ await step('Generator „Licht nach Musik einrichten“: Assistent aus Audio & V
   await page.waitForSelector('#dlgMusicAssist tr[data-f]', { timeout: T(5000) });
   const nF = await page.$$eval('#dlgMusicAssist tr[data-f]', (l) => l.length), nT = await page.$$eval('#dlgMusicAssist tr[data-t]', (l) => l.length);
   assert.ok(nF >= 3 && nT >= 3, `Vorschlag: ${nF} Funktionen, ${nT} Auslöser`);
+  // Anzahl der Bänder wählen (Standard: wie eingestellt, sonst 4): 8 → Auslöser neu zugeordnet (Bass 1, Mitten 3, Höhen 8, Lautstärke 0)
+  const bands0 = Number(await page.$eval('#dlgMusicAssist [data-bands]', (s) => s.value));
+  assert.strictEqual(bands0, [1, 2, 3, 4, 6, 8, 16].includes(before.audio?.bands) ? before.audio.bands : 4, 'Bänder wie eingestellt bzw. 4');
+  await page.select('#dlgMusicAssist [data-bands]', '8');
+  await page.waitForFunction(() => [...document.querySelectorAll('#dlgMusicAssist [data-tband]')].every((s) => s.options.length === 9), { timeout: T(3000) });
+  const tb = await page.$$eval('#dlgMusicAssist [data-tband]', (l) => l.map((s) => Number(s.value)));
+  assert.ok(tb.includes(1) && tb.includes(8) && tb.includes(0) && tb.every((b) => b >= 0 && b <= 8), 'Bänder neu zugeordnet: ' + tb.join(','));
   // umbenennen und eine Funktion abwählen
   await page.$eval('#dlgMusicAssist tr[data-f="0"] [data-fname]', (i) => { i.value = 'Test Bass-Puls'; i.dispatchEvent(new Event('change', { bubbles: true })); });
   const dropName = await page.$eval(`#dlgMusicAssist tr[data-f="${nF - 1}"] [data-fname]`, (i) => i.value);
@@ -8216,6 +8223,8 @@ await step('Generator „Licht nach Musik einrichten“: Assistent aus Audio & V
   assert.deepStrictEqual(fxIn, [...lampIds].sort(), 'einzelne Lampen');
   const audio = (await api('project.extra.get', { key: 'audioTriggers' })).value;
   assert.ok(audio.enabled, 'Licht nach Musik eingeschaltet');
+  assert.strictEqual(audio.bands, 8, '8 Bänder übernommen');
+  assert.ok(audio.bars.every((b) => Number.isInteger(b.bar) && b.bar >= 0 && b.bar <= 8), 'Regeln mit gültigen Bändern: ' + audio.bars.map((b) => b.bar).join(','));
   assert.ok(audio.bars.some((b) => b.function === bass.id && b.action === 'fader' && b.bar === 1), 'Bass → Helligkeit');
   assert.ok(audio.bars.some((b) => b.function === own.id), 'eigene Szene als Regel');
   const ly = (await api('project.extra.get', { key: 'layouts' })).value;

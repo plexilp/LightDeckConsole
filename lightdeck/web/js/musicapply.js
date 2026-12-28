@@ -123,7 +123,9 @@ export async function applyLive(ctx, r, { groupKeys, lampIds, adopt = [], onStep
         const cfg = cur && typeof cur === 'object' ? cur : { enabled: false, bands: r.bands, bars: [] };
         if (!Array.isArray(cfg.bars)) cfg.bars = [];
         rec.audioBefore = { had: !!cur, enabled: !!cfg.enabled, bands: cfg.bands };
-        if (!cfg.bars.length) cfg.bands = r.bands;
+        // Anzahl der Bänder wie im Assistenten gewählt; vorhandene Regeln höchstens bis zum letzten Band (wie Einrichten › Licht nach Musik)
+        if ([1, 2, 3, 4, 6, 8, 16].includes(r.bands)) cfg.bands = r.bands;
+        cfg.bars.forEach((b) => { if (b && Number.isInteger(b.bar)) b.bar = Math.min(b.bar, cfg.bands); });
         const own = bars.map((b) => ({ ...b, bar: Math.min(b.bar, cfg.bands) }));
         cfg.bars.push(...own); cfg.enabled = true;
         rec.bars = own;
@@ -235,7 +237,9 @@ export async function undoRun(ctx, rec) {
         if (i >= 0) left.splice(i, 1);
       }
       if (!rec.audioBefore?.had && !left.length) return null;
-      return { ...cur, bars: left, enabled: rec.audioBefore ? rec.audioBefore.enabled : cur.enabled, bands: left.length ? cur.bands : (rec.audioBefore?.bands ?? cur.bands) };
+      // Bänder wie vorher (die Zahl hat der Assistent gesetzt); übrige Regeln höchstens bis zum letzten Band
+      const bands = rec.audioBefore?.bands ?? cur.bands;
+      return { ...cur, bars: left.map((b) => (b && Number.isInteger(b.bar) ? { ...b, bar: Math.min(b.bar, bands) } : b)), enabled: rec.audioBefore ? rec.audioBefore.enabled : cur.enabled, bands };
     });
   }
   if (rec.page) {
