@@ -38,8 +38,10 @@ Oberfläche `web/js/projectmerge.js`, Server `server/ldcapi_merge.cpp` (QLC+-Tei
   ersetzt) und die LightDeck-Daten (project.extra). Dafür liefert `project.merge` `extraBefore` (alter Stand der geänderten
   Schlüssel) und `extraRevs`; der Knopf „↶ Übernahme zurücknehmen“ im Ergebnis ruft `project.undo` (nur wenn `undoable`) und setzt
   die Schlüssel mit `ifRev` zurück – wurde ein Schlüssel inzwischen anderswo geändert, bleibt er und es kommt ein Hinweis.
-  `project.undo` nimmt den jeweils letzten Schritt zurück; hat inzwischen jemand anderes etwas geändert, träfe es dessen Schritt
-  (die Rückfrage weist darauf hin). `extraBefore` kommt ohne Felder mit Geheimnis-Namen zurück.
+  `project.merge` liefert dazu `undoGroup` (Kennung des TardisGroup-Schritts); der Knopf ruft `project.undo {group}`. Das nimmt nur
+  genau diesen Schritt zurück: ist er nicht mehr der letzte (jemand anderes hat inzwischen etwas geändert, auch auf einem anderen
+  Gerät) oder wartet noch eine Änderung, lehnt der Server mit `conflict` ab und es wird nichts zurückgenommen (seit 2026-12-28;
+  vorher traf `project.undo` den jeweils letzten Schritt, auch einen fremden). `extraBefore` kommt ohne Felder mit Geheimnis-Namen zurück.
 
 ### Feindliche Dateien
 

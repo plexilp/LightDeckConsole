@@ -224,6 +224,44 @@ void Tardis::undoAction()
     m_busy = false;
 }
 
+bool Tardis::undoGroup(quint32 group)
+{
+    if (group == 0)
+        return false;
+
+    QList<TardisAction> batch;
+
+    {
+        QMutexLocker queueLocker(&m_queueMutex);
+        QMutexLocker locker(&m_historyMutex);
+
+        /* actions still waiting would be recorded after this group
+         * (function start/stop and VC live actions make no history) */
+        for (const TardisAction &queued : m_actionsQueue)
+            if (queued.m_action < FunctionStart)
+                return false;
+
+        if (m_historyIndex < 0 || m_historyIndex >= m_history.count() ||
+            m_history.at(m_historyIndex).m_group != group)
+            return false;
+
+        /* checked and taken under the same lock: nothing recorded in between */
+        while (m_historyIndex >= 0 && m_history.at(m_historyIndex).m_group == group)
+            batch.append(m_history.at(m_historyIndex--));
+    }
+
+    m_busy = true;
+
+    for (TardisAction &action : batch)
+    {
+        int code = processAction(action, true);
+        forwardActionToNetwork(code, action, true);
+    }
+
+    m_busy = false;
+    return true;
+}
+
 void Tardis::redoAction()
 {
     QList<TardisAction> batch;

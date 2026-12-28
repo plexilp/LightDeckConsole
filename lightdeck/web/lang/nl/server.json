@@ -286,5 +286,7 @@
  "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Installatieprogramma kon niet worden gestart, download en start het installatieprogramma handmatig",
  "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "Het installatieprogramma heeft LightDeck niet bijgewerkt, download en start het installatieprogramma handmatig",
  "Sicherung nur für Admins": "Back-up alleen voor beheerders",
- "Keine Sicherung von LightDeck Console (kein JSON)": "Geen back-up van LightDeck Console (geen JSON)"
+ "Keine Sicherung von LightDeck Console (kein JSON)": "Geen back-up van LightDeck Console (geen JSON)",
+ "\"group\" ungültig": "\"group\" ongeldig",
+ "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen": "Sindsdien is er iets anders gewijzigd – deze stap is niet meer de laatste en wordt niet teruggedraaid"
 }

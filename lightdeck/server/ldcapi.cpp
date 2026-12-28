@@ -3634,7 +3634,17 @@ QJsonValue LdcApi::dispatchEdit(Client &client, const QString &method, const QJs
     {
         if (tardis == nullptr)
             return fail("unavailable", "Rückgängig ist nicht verfügbar");
-        if (method == "project.undo")
+        if (method == "project.undo" && params.contains("group"))
+        {
+            // LightDeck Console: genau einen bestimmten Schritt zurücknehmen (z. B. eine Übernahme aus project.merge);
+            // hat seitdem jemand anderes etwas geändert, wäre es nicht mehr der letzte Schritt → ablehnen
+            const qint64 group = params.value("group").toInteger(-1);
+            if (group <= 0 || group > 0xFFFFFFFFLL)
+                return fail("invalid", "\"group\" ungültig");
+            if (!tardis->undoGroup(quint32(group)))
+                return fail("conflict", "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen");
+        }
+        else if (method == "project.undo")
             tardis->undoAction();
         else
             tardis->redoAction();

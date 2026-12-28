@@ -42,6 +42,9 @@ Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDID
 - **`qmlui/tardis/tardis.{h,cpp}`, `qmlui/app.cpp`:** neuer Rückgängig-Schritt `FixtureSetUniverse` (Universe einer Lampe; im Original
   ging ein Universe-Wechsel nicht rückgängig zu machen) – angehängt am Ende des Geräte-Blocks, die übrigen Codes bleiben gleich.
   Aktion `fixture.clone` (Lampe über ihr Projekt-XML kopieren, mit neuem Namen/Adresse; für „Duplizieren“, `lightdeck/server/ldcapi_pool.cpp`).
+  `Tardis::activeGroup()` und `Tardis::undoGroup(group)`: genau einen bestimmten Rückgängig-Schritt (TardisGroup) zurücknehmen, nur wenn
+  er der letzte ist und nichts mehr wartet – für „↶ Übernahme zurücknehmen“ beim Teil-Import (`project.undo {group}`); vorher konnte
+  der Knopf den Schritt eines anderen Geräts treffen.
 - **`plugins/dmxusb/src/dmxusb.{h,cpp}`:** USB-DMX-Adapter auflisten, Art/Senderate setzen, neu suchen – für die Weboberfläche
   (vorher nur über den Qt-Dialog der Desktop-Oberfläche).
 - **`engine/src/rgbscriptscache.{h,cpp}`:** Skript aus dem Cache entfernen (für gelöschte gemalte Muster).

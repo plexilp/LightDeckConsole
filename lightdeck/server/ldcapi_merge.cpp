@@ -1144,6 +1144,7 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
 
     Tardis *tardis = Tardis::instance();
     std::unique_ptr<TardisGroup> undoStep(tardis ? new TardisGroup : nullptr);   // alles ein Rückgängig-Schritt
+    const quint32 undoGroup = tardis ? tardis->activeGroup() : 0;   // Kennung des Schritts (gezielt zurücknehmen)
     int created = 0;   // Rückgängig-Aktionen (neu angelegte Lampen, Gruppen, Paletten, Funktionen)
 
     // --- Lampen
@@ -1528,5 +1529,7 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
                         { "extraBefore", extraBefore }, { "extraRevs", extraRevs },
                         // true: project.undo nimmt Lampen, Gruppen, Paletten und Funktionen dieses Imports zurück
                         { "undoable", created > 0 },
+                        // für project.undo {group}: nimmt genau diesen Schritt zurück, sonst Konflikt
+                        { "undoGroup", created > 0 && undoGroup ? QJsonValue(qint64(undoGroup)) : QJsonValue() },
                         { "installedDefinitions", installed }, { "modeNotes", modeNotes } };
 }

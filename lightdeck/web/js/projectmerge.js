@@ -308,11 +308,20 @@ export function mountProjectMerge(ctx) {
   /** Übernahme zurücknehmen: Rückgängig-Schritt von QLC+ und alter Stand der LightDeck-Daten */
   async function revert() {
     if (!last) return;
-    if (!(await uiConfirm(t('Die gerade übernommenen Teile wieder entfernen? Änderungen, die seitdem gemacht wurden, können dabei verloren gehen.'), { danger: true, ok: t('Zurücknehmen') }))) return;
+    if (!(await uiConfirm(t('Die gerade übernommenen Teile wieder entfernen?'), { danger: true, ok: t('Zurücknehmen') }))) return;
     $('[data-revert]').disabled = true;
     const problems = [];
     try {
-      if (last.undoable) await api.call('project.undo');
+      // genau den Schritt dieser Übernahme (undoGroup); hat seitdem jemand etwas geändert, lehnt der Server ab (nichts geändert)
+      if (last.undoable) {
+        try { await api.call('project.undo', last.undoGroup ? { group: last.undoGroup } : {}); }
+        catch (e) {
+          if (e.code !== 'conflict') throw e;
+          banner(t('Übernahme nicht zurückgenommen: seitdem wurde etwas anderes geändert (auch auf einem anderen Gerät). Bitte von Hand entfernen oder über ☰ › Rückgängig.'), 'bad', 10000);
+          $('[data-revert]').disabled = false;
+          return;
+        }
+      }
       for (const [key, value] of Object.entries(last.extraBefore || {})) {
         try { await api.call('project.extra.set', { key, value, ifRev: last.extraRevs?.[key] }); }
         catch (e) { problems.push(e.code === 'conflict' ? t('„{key}“ wurde inzwischen geändert – nicht zurückgesetzt', { key }) : e.message); }

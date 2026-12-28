@@ -286,5 +286,7 @@
  "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Nie udało się uruchomić instalatora, pobierz i uruchom instalator ręcznie",
  "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "Instalator nie zaktualizował LightDeck, pobierz i uruchom instalator ręcznie",
  "Sicherung nur für Admins": "Kopia zapasowa tylko dla administratorów",
- "Keine Sicherung von LightDeck Console (kein JSON)": "To nie jest kopia zapasowa LightDeck Console (brak JSON)"
+ "Keine Sicherung von LightDeck Console (kein JSON)": "To nie jest kopia zapasowa LightDeck Console (brak JSON)",
+ "\"group\" ungültig": "\"group\" nieprawidłowe",
+ "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen": "Od tego czasu zmieniono coś innego – ten krok nie jest już ostatni i nie zostanie cofnięty"
 }

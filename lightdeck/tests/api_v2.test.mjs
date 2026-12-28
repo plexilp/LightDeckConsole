@@ -3023,8 +3023,27 @@ await step('Lied weitergeben: project.export.subset (nur Gebrauchtes) → projec
   assert.ok(m2.groups[0].reused && m2.groups[0].to === gTo.to, JSON.stringify(m2.groups));
   assert.ok(m2.fixtures.every((x) => x.reused));
   assert.ok(m2.functions.find((x) => x.from === ch.id).name === 'Lied: Lied-X (2)');
-  await a.call('project.undo'); await sleep(400);
-  await a.call('project.undo'); await sleep(400);
+  // „Übernahme zurücknehmen“ trifft genau diesen Schritt (undoGroup): ändert ein anderes Gerät inzwischen etwas, wird abgelehnt
+  assert.ok(m2.undoable && Number.isInteger(m2.undoGroup) && m2.undoGroup > 0 && m2.undoGroup !== m.undoGroup, JSON.stringify([m.undoGroup, m2.undoGroup]));
+  const other = client({ Cookie: adminCookie }); await other.open;
+  const ch2 = m2.functions.find((x) => x.from === ch.id).to;
+  await sleep(300);
+  await other.call('function.rename', { id: 0, name: 'Rot (anderes Gerät)' }); await sleep(400);
+  const refused = await a.call('project.undo', { group: m2.undoGroup });
+  assert.strictEqual(refused.error?.code, 'conflict', 'fremder Schritt dazwischen: ' + JSON.stringify(refused));
+  await sleep(300);
+  const fl = (await a.call('function.list')).result;
+  assert.ok(fl.some((f) => f.id === ch2) && fl.find((f) => f.id === 0).name === 'Rot (anderes Gerät)', 'nichts zurückgenommen');
+  assert.strictEqual((await a.call('project.undo', { group: 'x' })).error.code, 'invalid');
+  // das andere Gerät nimmt seins zurück → jetzt ist die Übernahme wieder der letzte Schritt
+  await other.call('project.undo'); await sleep(400);
+  other.ws.close();
+  assert.strictEqual((await a.call('function.list')).result.find((f) => f.id === 0).name, 'Rot');
+  assert.ok((await a.call('project.undo', { group: m2.undoGroup })).result.ok); await sleep(400);
+  assert.ok(!(await a.call('function.list')).result.some((f) => f.id === ch2), 'Übernahme zurückgenommen');
+  // danach ist die frühere Übernahme (m) der letzte Schritt; ein zweites Mal geht nicht (schon zurückgenommen)
+  assert.ok((await a.call('project.undo', { group: m.undoGroup })).result.ok, 'm ist jetzt der letzte Schritt'); await sleep(400);
+  assert.strictEqual((await a.call('project.undo', { group: m.undoGroup })).error.code, 'conflict', 'schon zurückgenommen');
   assert.strictEqual((await a.call('function.list')).result.length, 2, 'alles rückgängig');
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
