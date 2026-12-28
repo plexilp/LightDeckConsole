@@ -345,7 +345,7 @@ apparatenlijst opent het type van een armatuur.
   - **🎛 Licht op muziek instellen …** (Audio & video, Licht op muziek, kaart 🔊 Geluid): assistent in vier stappen – geluidsingang kiezen en
     niveau controleren, sfeer (rustig, gemiddeld, party), groepen of **afzonderlijke lampen** en kleurenpalet, dan het **voorstel**: bas →
     helderheid („bas-puls“), volume → kleurwissel, middentonen → looplicht, hoge tonen → fonkelen, plus een Bedienen-pagina „Muziek“ met de tegel
-    „Licht op muziek“ (aan/uit, niveau). Alles uit te vinken; namen, doelen en drempels aan te passen; **＋ Scène …** maakt een eigen scène en opent
+    „Licht op muziek“ (aan/uit, niveau). Bovenaan het voorstel het aantal **banden** (1–16, zoals ingesteld of 4): wijzigen wijst de triggers opnieuw toe, Overnemen stelt het in voor Licht op muziek. Alles uit te vinken; namen, doelen en drempels aan te passen; **＋ Scène …** maakt een eigen scène en opent
     die in de scène-editor. **Overnemen** maakt alles in één keer aan, **↶ Ongedaan maken** draait het terug.
   - **🎬 Show maken uit muziek …** (Audio & video, 🎬 per bestand, show-editor „🎬 Uit muziek …“): het bestand wordt in de browser
     geanalyseerd – tempo (BPM) en beatraster, volumeverloop, delen (rustig, gemiddeld, luid, opbouw, drop, break) en pieken. Het **voorbeeld** toont

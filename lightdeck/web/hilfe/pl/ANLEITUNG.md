@@ -345,7 +345,7 @@ liście urządzeń otwiera typ oprawy.
   - **🎛 Skonfiguruj światło do muzyki …** (Audio i wideo, Światło do muzyki, karta 🔊 Dźwięk): asystent w czterech krokach – wybór wejścia audio
     i sprawdzenie poziomu, nastrój (spokojny, średni, impreza), grupy lub **pojedyncze lampy** i paleta kolorów, potem **propozycja**: bas →
     jasność („puls basu”), głośność → zmiana koloru, środek → biegające światło, wysokie → iskrzenie, oraz strona Obsługa „Muzyka” z kafelkiem
-    „Światło do muzyki” (wł./wył., poziomy). Wszystko można odznaczyć; nazwy, cele i progi można zmienić; **＋ Scena …** tworzy własną scenę i
+    „Światło do muzyki” (wł./wył., poziomy). Na górze propozycji liczba **pasm** (1–16, jak ustawiono lub 4): zmiana przypisuje wyzwalacze na nowo, Zastosuj ustawia ją dla Światła do muzyki. Wszystko można odznaczyć; nazwy, cele i progi można zmienić; **＋ Scena …** tworzy własną scenę i
     otwiera ją w edytorze scen. **Zastosuj** tworzy wszystko naraz, **↶ Cofnij** to wycofuje.
   - **🎬 Utwórz pokaz z muzyki …** (Audio i wideo, 🎬 przy pliku, edytor pokazów „🎬 Z muzyki …”): plik jest analizowany w przeglądarce – tempo
     (BPM) i siatka uderzeń, przebieg głośności, fragmenty (spokojny, średni, głośny, narastanie, drop, break) i szczyty. **Podgląd** pokazuje

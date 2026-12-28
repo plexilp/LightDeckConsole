@@ -1042,9 +1042,9 @@ await step('Einrichten › Geräte: Duplizieren (Dialog mit Vorschau, Konflikt s
     await page.waitForSelector(blk, { timeout: T(5000) });
     await sleep(300); await page.waitForFunction(() => !window.ldc.dbg().loading, { timeout: T(5000) }); await sleep(300);
     await page.$eval('#patchGrid [data-poolbox]', (e) => e.scrollIntoView({ block: 'start' })); await sleep(300);
-    // Ziehen mit der Maus. Die Hinweiszeile oben („… liegt jetzt im Vorrat“, 3 s) verschiebt beim Erscheinen/Verschwinden die ganze
-    // Seite um ihre Höhe: dann griff die Maus in der CI eine andere Lampe (L1 statt der Kopie) oder ließ neben dem Raster los.
-    // Deshalb: erst ohne Hinweiszeile messen, vor dem Drücken prüfen, dass unter der Maus wirklich `from` liegt, und erst loslassen,
+    // Ziehen mit der Maus. Die Hinweiszeile oben („… liegt jetzt im Vorrat“, 3 s) verschob früher beim Erscheinen/Verschwinden die
+    // ganze Seite (heute überlagert sie, geprüft unten); damals griff die Maus in der CI eine andere Lampe oder ließ neben dem Raster los.
+    // Deshalb weiter: erst ohne Hinweiszeile messen, vor dem Drücken prüfen, dass unter der Maus wirklich `from` liegt, und erst loslassen,
     // wenn die Vorschau das Ziel zeigt (Kanal grün/rot markiert bzw. Vorrat hervorgehoben) – sonst neu messen und nachfahren.
     const drag = async (from, to) => {
       await page.waitForFunction(() => document.querySelector('#banner')?.hidden !== false, { timeout: T(8000), polling: 100 });
@@ -1068,6 +1068,12 @@ await step('Einrichten › Geräte: Duplizieren (Dialog mit Vorschau, Konflikt s
     };
     await drag(blk, '#patchGrid [data-poolbox] > summary');
     await page.waitForFunction((i) => window.ldc.api.call('fixture.list').then((l) => l.find((f) => f.id === i)?.pool), { timeout: T(5000), polling: 300 }, c2);
+    // der Hinweis „… liegt jetzt im Vorrat“ überlagert die Seite: Raster bleibt stehen, wenn er erscheint und wieder verschwindet
+    await page.waitForFunction(() => !document.querySelector('#banner').hidden && /Vorrat/.test(document.querySelector('#banner').textContent), { timeout: T(5000) });
+    const gridTop = () => page.$eval('#patchGrid [data-cells]', (e) => Math.round(e.getBoundingClientRect().top));
+    const topWith = await gridTop();
+    await page.waitForFunction(() => document.querySelector('#banner').hidden, { timeout: T(8000), polling: 100 });
+    assert.strictEqual(await gridTop(), topWith, 'Raster verschiebt sich nicht mit dem Hinweis');
     // Lampenliste: Chip „im Vorrat“, Vorrat-Kasten zählt
     await page.waitForSelector(`#fxRows tr[data-id="${c2}"] .fxchip.pool`, { timeout: T(5000) });
     await page.waitForFunction(() => document.querySelector('#patchGrid [data-poolcount]').textContent === '1', { timeout: T(5000) });
@@ -4071,6 +4077,25 @@ await step('Einrichten › DMX & Eingänge: mehrere Ausgänge (＋/⏸/⬛/✕),
     await selectRetry('#ioRows tr[data-u="1"] select.fb', '', () => window.ldc.api.call('io.get').then((r) => !r.universes[0].feedback));
     await api('io.input.set', { universe: 1, plugin: null });
     await api('io.output.set', { universe: 1, index: 0, plugin: null });
+    // Ausgang weg, Universe 1 hat Lampen → Warnung (alerts.js). Danach ausblenden: sonst verdeckt sie bis zu 6 s den nächsten Hinweis
+    await page.waitForFunction(() => !document.querySelector('#banner').hidden && /Universe 1 hat keinen Ausgang mehr/.test(document.querySelector('#banner').textContent), { timeout: T(5000) });
+    await page.evaluate(() => { document.querySelector('#banner').hidden = true; });
+    // keine weitere Warnung, solange der Ausgang fehlt – auch nicht, wenn das Universe ohne Ausgang neue Lampen bekommt
+    const extra = (await api('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Ohne Ausgang', universe: 1, address: 500, channels: 1 })).fixtures[0];
+    await page.waitForFunction((id) => window.ldc.st.show?.fixtures?.some((f) => f.qlcId === id), { timeout: T(5000) }, extra.id);
+    await page.evaluate(() => window.ldc.alerts.check());
+    assert.ok(await page.$eval('#banner', (b) => b.hidden || !/keinen Ausgang mehr/.test(b.textContent)), 'keine zweite Warnung');
+    await api('fixture.remove', { id: extra.id });
+    // ein Universe, das nie einen Ausgang hatte, bekommt Lampen (Projekt geladen, Lampe angelegt): keine Warnung „… mehr“
+    // (früher kam sie hier und verdeckte z. B. den Hinweis im Schritt „KI-Assistent (MCP Stufe 2)“)
+    const nu = (await api('project.info')).universes + 1;
+    await api('io.universe.add', {});
+    const fresh = (await api('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', name: 'Neues Universe', universe: nu, address: 1, channels: 1 })).fixtures[0];
+    await page.waitForFunction((id) => window.ldc.st.show?.fixtures?.some((f) => f.qlcId === id), { timeout: T(5000) }, fresh.id);
+    await page.evaluate(() => window.ldc.alerts.check());
+    assert.ok(await page.$eval('#banner', (b) => b.hidden || !/keinen Ausgang mehr/.test(b.textContent)), 'keine Warnung für ein Universe, das nie einen Ausgang hatte');
+    await api('fixture.remove', { id: fresh.id });
+    await api('io.universe.remove', { universe: nu });
   }
   // Karte „Ton“: Abtastrate wählen, kommt an; Medien verlinken hierher
   await page.waitForSelector('#ioAudio select[data-a="sampleRate"]', { timeout: T(5000) });
@@ -5541,6 +5566,8 @@ await step('Sicherung des Geräts herunterladen und wieder einspielen', async ()
   assert.ok(b.projects.some((p) => p.name === 'Unsere Kirche'), 'Projekt in der Sicherung');
   // als anderes Projekt wieder einspielen (Datei hochladen, Rückfragen bestätigen)
   b.projects = [{ name: 'Kirche aus Sicherung', xml: b.projects.find((p) => p.name === 'Unsere Kirche').xml }]; b.autostart = null;
+  // größer als eine WebSocket-Nachricht (4 MB, z. B. mit der Lieder-Bibliothek): geht über HTTP (POST /api/v2/backup/restore)
+  b.padding = 'x'.repeat(5 * 1024 * 1024);
   const file = `/tmp/ldc-sicherung-${process.pid}.json`;
   fs.writeFileSync(file, JSON.stringify(b));
   dialogAnswer = {};
@@ -8106,6 +8133,38 @@ await step('Beispielprojekt mit Effekten: Seite „Effekte“, RGB-Muster und Sh
   await page.select('#layoutSel', 'auto');
 });
 
+await step('Handy: Show-Marker brechen um (kein seitliches Rollen), waagerechter Fader zeigt seinen Namen ganz', async () => {
+  const api = (m, p) => page.evaluate((m, p) => window.ldc.api.call(m, p), m, p);
+  const fns = await api('function.list');
+  const show = fns.find((f) => f.type === 'Show'), scene = fns.find((f) => f.type === 'Scene');
+  assert.ok(show && scene, 'Show und Szene im Beispiel');
+  const marks = ['Intro', 'Strophe 1', 'Refrain', 'Strophe 2', 'Bridge', 'Refrain 2', 'Schluss'].map((name, i) => ({ id: 'tm' + i, name, t: i * 1000, color: '#4fa3ff' }));
+  const markersBefore = (await api('project.extra.get', { key: 'showMarkers' })).value;
+  await api('project.extra.set', { key: 'showMarkers', value: { ...(markersBefore || {}), [String(show.id)]: marks } });
+  const layoutsBefore = (await api('project.extra.get', { key: 'layouts' })).value || [];
+  const items = [{ id: 'tsh', type: 'show', fn: 'fn' + show.id, size: 'b' },
+    { id: 'tfa', type: 'fader', kind: 'playback', fn: 'fn' + scene.id, fixtures: [], groups: [], label: 'Altarraum warmweiß Gottesdienst', color: '', size: 'w' }];
+  await api('project.extra.set', { key: 'layouts', value: [...layoutsBefore, { id: 'lyphone', name: 'Handy-Prüfung', pages: [{ id: 'pgphone', name: 'P', items }] }] });
+  try {
+    await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 });   /* ohne isMobile/hasTouch: Puppeteer lädt sonst neu */
+    await page.click('#areas button[data-area="play"]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#layoutSel option')].some((o) => o.value === 'lyphone'), { timeout: T(5000) });
+    await page.select('#layoutSel', 'lyphone');
+    await page.waitForFunction(() => document.querySelectorAll('.widget.wshow [data-shmk]').length === 7 && document.querySelector('.pad.lfader.horiz b'), { timeout: T(8000) });
+    await sleep(300);
+    const m = await page.$eval('.widget.wshow .shvmarks', (e) => ({ sw: e.scrollWidth, cw: e.clientWidth, rows: new Set([...e.querySelectorAll('[data-shmk]')].map((b) => b.offsetTop)).size }));
+    assert.ok(m.sw <= m.cw + 1 && m.rows >= 2, 'Marker umgebrochen statt seitlich: ' + JSON.stringify(m));
+    const f = await page.$eval('.pad.lfader.horiz', (p) => { const b = p.querySelector('b'), r = b.getBoundingClientRect(), pr = p.getBoundingClientRect();
+      return { inside: r.bottom <= pr.bottom - 2 && r.right <= pr.right + 1 && r.top >= pr.top, full: b.scrollHeight <= b.clientHeight + 1, title: b.title }; });
+    assert.ok(f.inside && f.full && f.title === 'Altarraum warmweiß Gottesdienst', 'Fader-Name ganz sichtbar: ' + JSON.stringify(f));
+  } finally {
+    await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 });
+    await api('project.extra.set', { key: 'layouts', value: layoutsBefore });
+    await api('project.extra.set', { key: 'showMarkers', value: markersBefore ?? null });
+    await page.select('#layoutSel', 'auto').catch(() => {});
+  }
+});
+
 await step('Generator „Licht nach Musik einrichten“: Assistent aus Audio & Video, Vorschlag bearbeiten (abwählen, umbenennen, einzelne Lampen, ＋ Szene), Übernehmen (Funktionen, Auslöser, Seite „Musik“), Pegel lösen aus, Rückgängig', async () => {
   const api = (m, p) => page.evaluate((m, p) => window.ldc.api.call(m, p), m, p);
   const before = { fns: (await api('function.list')).length, audio: (await api('project.extra.get', { key: 'audioTriggers' })).value,
@@ -8130,6 +8189,13 @@ await step('Generator „Licht nach Musik einrichten“: Assistent aus Audio & V
   await page.waitForSelector('#dlgMusicAssist tr[data-f]', { timeout: T(5000) });
   const nF = await page.$$eval('#dlgMusicAssist tr[data-f]', (l) => l.length), nT = await page.$$eval('#dlgMusicAssist tr[data-t]', (l) => l.length);
   assert.ok(nF >= 3 && nT >= 3, `Vorschlag: ${nF} Funktionen, ${nT} Auslöser`);
+  // Anzahl der Bänder wählen (Standard: wie eingestellt, sonst 4): 8 → Auslöser neu zugeordnet (Bass 1, Mitten 3, Höhen 8, Lautstärke 0)
+  const bands0 = Number(await page.$eval('#dlgMusicAssist [data-bands]', (s) => s.value));
+  assert.strictEqual(bands0, [1, 2, 3, 4, 6, 8, 16].includes(before.audio?.bands) ? before.audio.bands : 4, 'Bänder wie eingestellt bzw. 4');
+  await page.select('#dlgMusicAssist [data-bands]', '8');
+  await page.waitForFunction(() => [...document.querySelectorAll('#dlgMusicAssist [data-tband]')].every((s) => s.options.length === 9), { timeout: T(3000) });
+  const tb = await page.$$eval('#dlgMusicAssist [data-tband]', (l) => l.map((s) => Number(s.value)));
+  assert.ok(tb.includes(1) && tb.includes(8) && tb.includes(0) && tb.every((b) => b >= 0 && b <= 8), 'Bänder neu zugeordnet: ' + tb.join(','));
   // umbenennen und eine Funktion abwählen
   await page.$eval('#dlgMusicAssist tr[data-f="0"] [data-fname]', (i) => { i.value = 'Test Bass-Puls'; i.dispatchEvent(new Event('change', { bubbles: true })); });
   const dropName = await page.$eval(`#dlgMusicAssist tr[data-f="${nF - 1}"] [data-fname]`, (i) => i.value);
@@ -8157,6 +8223,8 @@ await step('Generator „Licht nach Musik einrichten“: Assistent aus Audio & V
   assert.deepStrictEqual(fxIn, [...lampIds].sort(), 'einzelne Lampen');
   const audio = (await api('project.extra.get', { key: 'audioTriggers' })).value;
   assert.ok(audio.enabled, 'Licht nach Musik eingeschaltet');
+  assert.strictEqual(audio.bands, 8, '8 Bänder übernommen');
+  assert.ok(audio.bars.every((b) => Number.isInteger(b.bar) && b.bar >= 0 && b.bar <= 8), 'Regeln mit gültigen Bändern: ' + audio.bars.map((b) => b.bar).join(','));
   assert.ok(audio.bars.some((b) => b.function === bass.id && b.action === 'fader' && b.bar === 1), 'Bass → Helligkeit');
   assert.ok(audio.bars.some((b) => b.function === own.id), 'eigene Szene als Regel');
   const ly = (await api('project.extra.get', { key: 'layouts' })).value;

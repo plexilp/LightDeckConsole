@@ -7,7 +7,10 @@ import { setHeldOutputs } from './statusframes.js';
 /** @param {{api, st, banner}} ctx */
 export function mountAlerts({ api, st, banner }) {
   let lastStarted = Number(localStorage.getItem('ldc.serverStarted')) || 0;
-  let knownMissing = null;   // Universes mit Lampen, aber ohne Ausgang (beim letzten Blick)
+  // Universes mit mindestens einem Ausgang beim letzten Blick (null = noch kein Blick). Gewarnt wird nur, wenn ein Ausgang
+  // wegfällt – nicht, wenn ein Universe ohne Ausgang erst jetzt Lampen bekommt (Projekt geladen, Lampe angelegt): das zeigt
+  // der Hinweis „kein Ausgang“ im Live-Bereich, und als „hat keinen Ausgang mehr“ verdeckte es andere Hinweise
+  let hadOutput = null;
   const log = [];
   function notify(text) {
     log.unshift({ at: new Date(), text }); log.length = Math.min(log.length, 20);
@@ -28,9 +31,8 @@ export function mountAlerts({ api, st, banner }) {
     try {
       const list = await api.call('io.status');
       const used = new Set((st.show?.fixtures || []).map((f) => f.universe));
-      const missing = new Set(list.filter((x) => used.has(x.universe) && !x.outputs).map((x) => x.universe));
-      if (knownMissing) for (const u of missing) if (!knownMissing.has(u)) notify(t('Universe {u} hat keinen Ausgang mehr – die Lampen bekommen nichts (USB-DMX-Adapter abgezogen?).', { u }));
-      knownMissing = missing;
+      if (hadOutput) for (const x of list) if (!x.outputs && hadOutput.has(x.universe) && used.has(x.universe)) notify(t('Universe {u} hat keinen Ausgang mehr – die Lampen bekommen nichts (USB-DMX-Adapter abgezogen?).', { u: x.universe }));
+      hadOutput = new Set(list.filter((x) => x.outputs).map((x) => x.universe));
       // pausierte / einzeln abgedunkelte Ausgänge → Hinweis-Band (statusframes.js)
       setHeldOutputs(list.flatMap((x) => (x.held || []).map((h) => ({ universe: x.universe, ...h }))));
     } catch { /* ohne Verbindung */ }

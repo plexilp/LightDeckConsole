@@ -284,5 +284,10 @@
  "Installer konnte nicht geladen werden ({1})": "Nie udało się pobrać instalatora ({1})",
  "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "Suma kontrolna instalatora się nie zgadza; plik odrzucono i nic nie zainstalowano. Spróbuj ponownie za kilka minut (wydanie może być właśnie odnawiane).",
  "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Nie udało się uruchomić instalatora, pobierz i uruchom instalator ręcznie",
- "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "Instalator nie zaktualizował LightDeck, pobierz i uruchom instalator ręcznie"
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "Instalator nie zaktualizował LightDeck, pobierz i uruchom instalator ręcznie",
+ "Sicherung nur für Admins": "Kopia zapasowa tylko dla administratorów",
+ "Keine Sicherung von LightDeck Console (kein JSON)": "To nie jest kopia zapasowa LightDeck Console (brak JSON)",
+ "\"group\" ungültig": "\"group\" nieprawidłowe",
+ "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen": "Od tego czasu zmieniono coś innego – ten krok nie jest już ostatni i nie zostanie cofnięty",
+ "Sicherung mit zu vielen Einträgen": "Kopia zapasowa ze zbyt wieloma wpisami"
 }

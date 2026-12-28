@@ -23,7 +23,7 @@ eigene RGB-Skripte. Jede geänderte Stelle ist mit „LightDeck Console“ marki
 | `engine/src/rgbmatrix.cpp` | „Dimmer mitsteuern“ wirkt auch im RGB-Modus | Lampen mit eigenem Dimmerkanal blieben bei RGB-Mustern dunkel. |
 | `engine/src/rgbmatrix.{h,cpp}` | Ausblendzeit nur, wenn der ganze Kopf dunkel wird; geht bei einem Farbwechsel nur ein Farbkanal auf 0, gilt die Einblendzeit | Regenbogen & Co. sprangen an Blau, Rot und Grün hart statt überzublenden (Ausblendzeit meist 0). |
 | `qmlui/fixturemanager.cpp` | Baum der Oberfläche nur anfassen, wenn es ihn gibt | Absturz ohne Bildschirm (Pi) bzw. wenn Lampen über die Web-API geändert werden. |
-| `webaccess/src/qhttpserver/*` | Größenbegrenzung für Anfragen (8 MB, Upload 64 MB, `/mcp` 1 MB, gesamt 160 MB) und WebSocket-Nachrichten (4 MB); tote Verbindungen nach ~25 s ohne Antwort schließen | Ein Gerät im Netz konnte den Speicher füllen; gesperrte Handys hielten Verbindungen minutenlang offen, Ereignisse stauten sich. |
+| `webaccess/src/qhttpserver/*` | Größenbegrenzung für Anfragen (8 MB, Upload und Sicherung einspielen 64 MB, `/mcp` 1 MB, gesamt 160 MB) und WebSocket-Nachrichten (4 MB, schon am Frame-Kopf geprüft, Verbindung sofort getrennt); tote Verbindungen nach ~25 s ohne Antwort schließen | Ein Gerät im Netz konnte den Speicher füllen; gesperrte Handys hielten Verbindungen minutenlang offen, Ereignisse stauten sich; nach einer zu großen Nachricht antwortete der Server unter Windows 50–80 s nicht (Qt). |
 
 Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDIDATEN.md` (PRs ans Original nur auf Ansage).
 
@@ -42,6 +42,9 @@ Kandidaten für Beiträge ans Original stehen in `lightdeck/docs/UPSTREAM-KANDID
 - **`qmlui/tardis/tardis.{h,cpp}`, `qmlui/app.cpp`:** neuer Rückgängig-Schritt `FixtureSetUniverse` (Universe einer Lampe; im Original
   ging ein Universe-Wechsel nicht rückgängig zu machen) – angehängt am Ende des Geräte-Blocks, die übrigen Codes bleiben gleich.
   Aktion `fixture.clone` (Lampe über ihr Projekt-XML kopieren, mit neuem Namen/Adresse; für „Duplizieren“, `lightdeck/server/ldcapi_pool.cpp`).
+  `Tardis::activeGroup()` und `Tardis::undoGroup(group)`: genau einen bestimmten Rückgängig-Schritt (TardisGroup) zurücknehmen, nur wenn
+  er der letzte ist und nichts mehr wartet – für „↶ Übernahme zurücknehmen“ beim Teil-Import (`project.undo {group}`); vorher konnte
+  der Knopf den Schritt eines anderen Geräts treffen.
 - **`plugins/dmxusb/src/dmxusb.{h,cpp}`:** USB-DMX-Adapter auflisten, Art/Senderate setzen, neu suchen – für die Weboberfläche
   (vorher nur über den Qt-Dialog der Desktop-Oberfläche).
 - **`engine/src/rgbscriptscache.{h,cpp}`:** Skript aus dem Cache entfernen (für gelöschte gemalte Muster).

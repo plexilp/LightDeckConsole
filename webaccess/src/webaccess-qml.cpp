@@ -504,6 +504,8 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
         return;
     if (m_ldcApi && m_ldcApi->handleMediaHttp(req, resp, ldcIdentity))
         return;
+    if (m_ldcApi && m_ldcApi->handleBackupHttp(req, resp, ldcIdentity)) // LightDeck Console: Sicherung über HTTP (größer als 4 MB)
+        return;
 
     // LightDeck Console: API v2 (WebSocket) und Weboberfläche /app/
     if (reqUrl == "/api/v2")

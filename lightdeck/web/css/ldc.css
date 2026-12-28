@@ -2069,8 +2069,11 @@ body.cue-show .cuehead > :not(#cueMode) { display: none; }
 .shvt { white-space: nowrap; font-variant-numeric: tabular-nums; }
 .shvt small { color: var(--muted); }
 .showview.inline { margin-top: 6px; gap: 6px; }
-.shvmarks.small, .shvmarks.compact { display: flex; gap: 6px; overflow-x: auto; overscroll-behavior: contain; padding-bottom: 2px; }
-.shvmarks.small .shvmk, .shvmarks.compact .shvmk { min-height: 40px; font-size: 15px; padding: 4px 10px; flex: none; max-width: 14em; }
+/* Marker-Knöpfe brechen um statt seitlich zu rollen (Handy); wird es zu viel, rollt die Liste senkrecht */
+.shvmarks.small, .shvmarks.compact { display: flex; flex-wrap: wrap; gap: 6px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; padding-bottom: 2px; }
+.shvmarks.small { max-height: 94px; }
+.shvmarks.compact { flex: 0 1 auto; min-height: 56px; }   /* eine Reihe und ein Streifen der nächsten: zeigt, dass es weitergeht */
+.shvmarks.small .shvmk, .shvmarks.compact .shvmk { min-height: 40px; font-size: 15px; padding: 4px 10px; flex: 0 1 auto; max-width: min(14em, 100%); }
 .pad.widget.wshow { padding: 8px; }
 .pad.widget.wshow .showview { width: 100%; height: 100%; gap: 6px; }
 .pad.widget.wshow.s, .pad.widget.wshow.w { grid-row: span 6; }

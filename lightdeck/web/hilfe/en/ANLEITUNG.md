@@ -347,7 +347,7 @@ fixture list opens the type of a fixture.
   - **🎛 Set up light to music …** (Audio & video, Light to music, 🔊 Sound card): a four-step assistant – choose the audio input and check
     the level, mood (calm, medium, party), groups or **individual fixtures** and a colour palette, then the **proposal**: bass → brightness
     (“bass pulse”), volume → colour change, mids → chase, highs → sparkle, plus an Operate page “Music” with the “Light to music” tile (on/off,
-    levels). Everything can be unticked; names, targets and thresholds can be changed; **＋ Scene …** creates your own scene and opens it in the
+    levels). At the top of the proposal, the number of **bands** (1–16, as set or 4): changing it re-assigns the triggers, Apply sets it for Light to music. Everything can be unticked; names, targets and thresholds can be changed; **＋ Scene …** creates your own scene and opens it in the
     scene editor. **Apply** creates everything at once, **↶ Undo** takes it back.
   - **🎬 Create show from music …** (Audio & video, 🎬 per file, show editor “🎬 From music …”): the file is analysed in the browser – tempo
     (BPM) and beat grid, loudness curve, sections (calm, medium, loud, build-up, drop, break) and peaks. The **preview** shows waveform and

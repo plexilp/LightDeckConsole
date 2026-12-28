@@ -343,6 +343,14 @@ public:
     void beginGroup();
     void endGroup();
 
+    /** LightDeck Console: the group currently recording (0 = none) */
+    quint32 activeGroup() const { return m_activeGroup; }
+
+    /** LightDeck Console: undo only if the last recorded step is the
+     *  given group and nothing else is waiting to be recorded.
+     *  Returns false (and does nothing) otherwise */
+    bool undoGroup(quint32 group);
+
     /** Undo an action or a batch of actions taken from history */
     Q_INVOKABLE void undoAction();
 
@@ -440,6 +448,10 @@ private:
     quint32 m_activeGroup = 0;
     int m_groupDepth = 0;
     quint32 m_lastGroup = 0;
+
+    /** LightDeck Console: actions taken from the queue and not yet recorded
+     *  in the history. Raised under m_queueMutex, lowered under m_historyMutex */
+    int m_recording = 0;
 };
 
 /** Records all the actions enqueued during the lifetime of this object

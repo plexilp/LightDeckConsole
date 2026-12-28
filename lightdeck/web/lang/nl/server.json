@@ -284,5 +284,10 @@
  "Installer konnte nicht geladen werden ({1})": "Installatieprogramma kon niet worden geladen ({1})",
  "Prüfsumme des Installers stimmt nicht, die Datei wurde verworfen und nichts installiert. Bitte in einigen Minuten erneut versuchen (das Release wird evtl. gerade erneuert).": "Het controlegetal van het installatieprogramma klopt niet; het bestand is verwijderd en er is niets geïnstalleerd. Probeer het over enkele minuten opnieuw (de release wordt misschien net vernieuwd).",
  "Installer konnte nicht gestartet werden, bitte den Installer von Hand herunterladen und starten": "Installatieprogramma kon niet worden gestart, download en start het installatieprogramma handmatig",
- "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "Het installatieprogramma heeft LightDeck niet bijgewerkt, download en start het installatieprogramma handmatig"
+ "Der Installer hat LightDeck nicht aktualisiert, bitte den Installer von Hand herunterladen und starten": "Het installatieprogramma heeft LightDeck niet bijgewerkt, download en start het installatieprogramma handmatig",
+ "Sicherung nur für Admins": "Back-up alleen voor beheerders",
+ "Keine Sicherung von LightDeck Console (kein JSON)": "Geen back-up van LightDeck Console (geen JSON)",
+ "\"group\" ungültig": "\"group\" ongeldig",
+ "Seitdem wurde etwas anderes geändert – dieser Schritt ist nicht mehr der letzte und wird nicht zurückgenommen": "Sindsdien is er iets anders gewijzigd – deze stap is niet meer de laatste en wordt niet teruggedraaid",
+ "Sicherung mit zu vielen Einträgen": "Back-up met te veel items"
 }

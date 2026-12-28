@@ -2498,23 +2498,63 @@ await step('Fehler: unbekannte Methode, fehlende Parameter, kein JSON', async ()
     a.ws.on('message', h); a.ws.send('kein json');
   });
   assert.strictEqual(bad.error.code, 'parse');
-  // zu große Nachricht: Verbindung wird geschlossen, der Server läuft weiter
-  const big = client(); await big.open;
-  const closed = new Promise((ok) => big.ws.on('close', (code) => ok(code)));
-  big.ws.send('x'.repeat(5 * 1024 * 1024));
-  assert.ok([1006, 1009].includes(await closed), 'Verbindung wegen zu großer Nachricht geschlossen');
-  // Server antwortet weiter; Dauer messen (unter Windows blockiert Qt beim Verwerfen der großen Nachricht eine Weile)
-  const t0 = Date.now();
-  let info = null;
-  // unter Windows länger warten (Qt blockiert dort beim Abweisen bis zu ein paar Minuten, siehe unten)
-  for (let i = 0; i < (process.platform === 'win32' ? 18 : 6) && !info; i++) info = await a.call('system.info').catch(() => null);
-  console.log(`    (Antwort nach zu großer Nachricht: ${Date.now() - t0} ms)`);
-  assert.strictEqual(info?.result?.name, 'LightDeck Console', 'Server antwortet weiter');
-  if (process.platform === 'win32') {
-    // bekannte Einschränkung unter Windows (lightdeck/docs/UPSTREAM-KANDIDATEN.md Nr. 7): Qt blockiert dort beim Abweisen
-    // einer zu großen Nachricht eine Weile (meist unter einer Minute, selten über zwei); der Server läuft danach normal weiter
-    if (Date.now() - t0 >= 10000) console.log('    WARNUNG (Windows, bekannt): Server war nach zu großer Nachricht blockiert');
-  } else assert.ok(Date.now() - t0 < 10000, 'Server darf durch eine zu große Nachricht nicht blockieren');
+  // zu große Nachricht (über 4 MB): die Verbindung wird sofort getrennt (Prüfung am Frame-Kopf), alle anderen Verbindungen
+  // antworten weiter innerhalb von 2 s – auch unter Windows (früher 50–80 s Pause, UPSTREAM-KANDIDATEN Nr. 7).
+  // Fälle: Gast mit 5 MB Text, Admin mit 5 MB JSON (wie beim Teil-Import), Nachricht aus 5 Teilen à 1 MB
+  const quick = async (what, p, ms = 2000) => {
+    const t0 = Date.now();
+    const r = await Promise.race([p, sleep(ms).then(() => null)]);
+    console.log(`    (${what}: ${Date.now() - t0} ms)`);
+    assert.ok(r, `${what}: keine Antwort nach ${ms} ms`);
+    return r;
+  };
+  const cases = [
+    ['Gast, 5 MB', {}, (ws) => ws.send('x'.repeat(5 * 1024 * 1024))],
+    ['Admin, 5 MB JSON', { Cookie: adminCookie }, (ws) => ws.send(JSON.stringify({ id: 1, method: 'project.merge.preview', params: { xml: 'x'.repeat(5 * 1024 * 1024) } }))],
+    ['5 Teile à 1 MB', { Cookie: adminCookie }, (ws) => { for (let i = 0; i < 5; i++) ws.send('x'.repeat(1024 * 1024), { fin: i === 4 }); }],
+  ];
+  const near = JSON.stringify({ pad: 'y'.repeat(1024 * 1024) });
+  for (const [what, headers, send] of cases) {
+    const big = client(headers); await big.open;
+    const closed = new Promise((ok) => big.ws.on('close', (code) => ok(code)));
+    send(big.ws);
+    assert.ok([1006, 1009].includes(await quick(`${what}: Verbindung getrennt`, closed)), 'Verbindung wegen zu großer Nachricht geschlossen');
+    const info = await quick(`${what}: andere Verbindung antwortet`, a.call('system.info'));
+    assert.strictEqual(info.result?.name, 'LightDeck Console', 'Server antwortet weiter');
+    // große, erlaubte Nachricht (1 MB) auf der anderen Verbindung und eine neue Verbindung
+    assert.ok((await quick(`${what}: 1 MB auf anderer Verbindung`, a.call('system.info', { pad: near }))).result, 'große erlaubte Nachricht');
+    const fresh = client({ Cookie: adminCookie });
+    await quick(`${what}: neue Verbindung`, fresh.open.then(() => true));
+    assert.ok((await quick(`${what}: neue Verbindung antwortet`, fresh.call('subscribe', { topics: ['engine'] }))).result, 'neue Verbindung');
+    const freshClosed = new Promise((ok) => fresh.ws.on('close', ok)); fresh.ws.close(); await freshClosed;
+  }
+  // rohe Verbindung: Handshake und Kopf eines zu großen Frames in einem Paket bzw. ungültiger Kopf (RSV-Bit, Steuer-Frame über
+  // 125 Bytes) → sofort getrennt, und die Verbindung bleibt nicht als Gerät hängen (system.clients wie vorher)
+  const { connect } = await import('node:net');
+  const port = Number(new URL(HTTP).port || 80);
+  const clientsNow = async () => (await a.call('system.clients')).result.count;
+  await sleep(300);   // gerade geschlossene Verbindungen sind sonst evtl. noch gezählt
+  const count0 = await clientsNow();
+  const mask = Buffer.from([1, 2, 3, 4]);
+  const heads = {
+    'Kopf 5 MB im Handshake-Paket': Buffer.concat([Buffer.from([0x81, 0xFF]), Buffer.from([0, 0, 0, 0, 0, 0x50, 0, 0]), mask]),
+    'RSV-Bit gesetzt': Buffer.concat([Buffer.from([0xC1, 0x81]), mask, Buffer.from('x')]),
+    'Ping über 125 Bytes': Buffer.concat([Buffer.from([0x89, 0xFE, 0x01, 0x00]), mask]),
+  };
+  for (const [what, frame] of Object.entries(heads)) {
+    const sock = connect(port, '127.0.0.1');
+    await new Promise((ok) => sock.on('connect', ok));
+    const closedRaw = new Promise((ok) => { sock.on('close', () => ok(true)); sock.on('error', () => {}); });
+    sock.write(Buffer.concat([Buffer.from('GET /api/v2 HTTP/1.1\r\nHost: 127.0.0.1\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n'
+      + 'Sec-WebSocket-Key: dGhlIHNhbXBsZSBub25jZQ==\r\nSec-WebSocket-Version: 13\r\n\r\n'), frame]));
+    assert.ok(await quick(`${what}: getrennt`, closedRaw), what);
+    assert.ok((await quick(`${what}: andere Verbindung antwortet`, a.call('system.info'))).result, what);
+  }
+  let countN = await clientsNow();
+  for (let i = 0; i < 20 && countN > count0; i++) { await sleep(100); countN = await clientsNow(); }
+  assert.ok(countN <= count0, `keine hängenden Verbindungen (${count0} → ${countN})`);
+  // knapp unter der Grenze geht weiter durch
+  assert.ok((await quick('knapp unter 4 MB', a.call('system.info', { pad: 'z'.repeat(4 * 1024 * 1024 - 200) }), 5000)).result, 'knapp unter der Grenze erlaubt');
 });
 
 await step('Alte API v1 antwortet weiter (und bekommt keine v2-Nachrichten)', async () => {
@@ -3008,8 +3048,27 @@ await step('Lied weitergeben: project.export.subset (nur Gebrauchtes) → projec
   assert.ok(m2.groups[0].reused && m2.groups[0].to === gTo.to, JSON.stringify(m2.groups));
   assert.ok(m2.fixtures.every((x) => x.reused));
   assert.ok(m2.functions.find((x) => x.from === ch.id).name === 'Lied: Lied-X (2)');
-  await a.call('project.undo'); await sleep(400);
-  await a.call('project.undo'); await sleep(400);
+  // „Übernahme zurücknehmen“ trifft genau diesen Schritt (undoGroup): ändert ein anderes Gerät inzwischen etwas, wird abgelehnt
+  assert.ok(m2.undoable && Number.isInteger(m2.undoGroup) && m2.undoGroup > 0 && m2.undoGroup !== m.undoGroup, JSON.stringify([m.undoGroup, m2.undoGroup]));
+  const other = client({ Cookie: adminCookie }); await other.open;
+  const ch2 = m2.functions.find((x) => x.from === ch.id).to;
+  await sleep(300);
+  await other.call('function.rename', { id: 0, name: 'Rot (anderes Gerät)' }); await sleep(400);
+  const refused = await a.call('project.undo', { group: m2.undoGroup });
+  assert.strictEqual(refused.error?.code, 'conflict', 'fremder Schritt dazwischen: ' + JSON.stringify(refused));
+  await sleep(300);
+  const fl = (await a.call('function.list')).result;
+  assert.ok(fl.some((f) => f.id === ch2) && fl.find((f) => f.id === 0).name === 'Rot (anderes Gerät)', 'nichts zurückgenommen');
+  assert.strictEqual((await a.call('project.undo', { group: 'x' })).error.code, 'invalid');
+  // das andere Gerät nimmt seins zurück → jetzt ist die Übernahme wieder der letzte Schritt
+  await other.call('project.undo'); await sleep(400);
+  other.ws.close();
+  assert.strictEqual((await a.call('function.list')).result.find((f) => f.id === 0).name, 'Rot');
+  assert.ok((await a.call('project.undo', { group: m2.undoGroup })).result.ok); await sleep(400);
+  assert.ok(!(await a.call('function.list')).result.some((f) => f.id === ch2), 'Übernahme zurückgenommen');
+  // danach ist die frühere Übernahme (m) der letzte Schritt; ein zweites Mal geht nicht (schon zurückgenommen)
+  assert.ok((await a.call('project.undo', { group: m.undoGroup })).result.ok, 'm ist jetzt der letzte Schritt'); await sleep(400);
+  assert.strictEqual((await a.call('project.undo', { group: m.undoGroup })).error.code, 'conflict', 'schon zurückgenommen');
   assert.strictEqual((await a.call('function.list')).result.length, 2, 'alles rückgängig');
   await a.call('project.import', { xml: qxw }); await sleep(1500);
 });
@@ -3190,7 +3249,7 @@ await step('Teil-Import: feindliche Datei (kaputter/zu großer LightDeck-Abschni
   assert.strictEqual(p2.extra.songs.length, 1000);
   assert.strictEqual(p2.extra.layouts[0].pages, 100, 'Seiten begrenzt');
   // großer Abschnitt knapp unter der Grenze je Nachricht (4 MB): schnell gelesen bzw. abgewiesen. Über 4 MB weist schon die
-  // Verbindung ab (Schritt „Fehler: unbekannte Methode …“; unter Windows blockiert Qt danach bekanntlich eine Weile, daher nicht hier)
+  // Verbindung ab (geprüft im Schritt „Fehler: unbekannte Methode …“)
   const near = withSection(JSON.stringify({ songs: [{ id: 'a', title: 'x'.repeat(3600 * 1024) }] }));
   const p3 = (await timed('Vorschau 3,6-MB-Abschnitt', a.call('project.merge.preview', { xml: near }))).result;
   assert.ok(p3.extra.songs.length === 1 && p3.extra.songs[0].name.length === 200, 'Titel gekürzt');
@@ -3277,6 +3336,53 @@ await step('Geräte-Bibliothek: Lieder (library.songs.*), Pfade, Grenzen, Rechte
   const rr = (await a.call('system.restore', { backup: evil })).result;
   assert.deepStrictEqual([rr.librarySongs.written, rr.librarySongs.skipped.sort()], [['Gut.ldcsong'], ['../böse.ldcsong', 'Kaputt.ldcsong']]);
   for (const file of ['Gut.ldcsong', 'Bib-Lied.ldcsong']) await a.call('library.songs.delete', { file });
+
+  // große Sicherung (über 4 MB, mehr als eine WebSocket-Nachricht): herunterladen und einspielen über HTTP, nur Admin
+  const pad = (n) => ({ ...data, qxw: sub.xml + ' '.repeat(n) });
+  for (const name of ['Groß 1', 'Groß 2']) assert.ok((await a.call('library.songs.put', { name, data: pad(2400 * 1024) })).result, name);
+  const dl = await fetch(HTTP + '/api/v2/backup', { headers: { Cookie: adminCookie } });
+  assert.strictEqual(dl.status, 200);
+  assert.match(dl.headers.get('content-disposition') || '', /^attachment; filename\*=UTF-8''lightdeck-sicherung-/);
+  const bigText = await dl.text();
+  assert.ok(bigText.length > 4.5 * 1024 * 1024, 'Sicherung größer als 4 MB: ' + bigText.length);
+  const bigB = JSON.parse(bigText);
+  assert.ok(['Groß 1.ldcsong', 'Groß 2.ldcsong'].every((f) => bigB.library.songs.some((x) => x.file === f)), 'beide Lieder in der Sicherung');
+  assert.ok(!bigText.includes(ADMIN_PW), 'keine Zugänge');
+  assert.strictEqual((await fetch(HTTP + '/api/v2/backup')).status, 403, 'Gast darf nicht herunterladen');
+  for (const f of ['Groß 1.ldcsong', 'Groß 2.ldcsong']) await a.call('library.songs.delete', { file: f });
+  const post = (q, body, headers = {}) => fetch(HTTP + '/api/v2/backup/restore' + q, { method: 'POST', headers: { Origin: HTTP, Cookie: adminCookie, 'Content-Type': 'application/json', ...headers }, body });
+  assert.strictEqual((await fetch(HTTP + '/api/v2/backup/restore', { method: 'POST', headers: { Origin: HTTP }, body: bigText })).status, 403, 'Gast darf nicht einspielen');
+  assert.strictEqual((await post('', bigText, { Origin: 'http://boese.example' })).status, 403, 'fremde Herkunft');
+  assert.strictEqual((await fetch(HTTP + '/api/v2/backup', { method: 'POST', headers: { Origin: HTTP, Cookie: adminCookie }, body: '{}' })).status, 405);
+  assert.strictEqual((await post('', '{kaputt')).status, 400, 'kein JSON');
+  // DNS-Rebinding: fremder Name im Host (im offenen Zustand wäre jeder Gast Admin) → abgewiesen, auch beim Herunterladen
+  const { request } = await import('node:http');
+  const viaHost = (method, host) => new Promise((ok, fail) => {
+    const r = request(HTTP + '/api/v2/backup', { method, headers: { Host: host, Cookie: adminCookie } }, (res) => { res.resume(); ok(res.statusCode); });
+    r.on('error', fail); r.end();
+  });
+  assert.strictEqual(await viaHost('GET', 'boese.example:9999'), 403, 'fremder Host');
+  assert.strictEqual(await viaHost('GET', 'localhost:9999'), 200, 'lokaler Name');
+  assert.strictEqual((await (await post('', JSON.stringify({ format: 'lightdeck-backup', version: 1, projects: Array.from({ length: 1001 }, () => ({})) }))).json()).error.code, 'invalid', 'zu viele Einträge');
+  assert.strictEqual((await (await post('', JSON.stringify({ format: 'x' }))).json()).error.code, 'invalid', 'keine Sicherung');
+  const t0 = Date.now();
+  const up = await post('?overwrite=0', bigText);
+  const upJ = await up.json();
+  assert.strictEqual(up.status, 200, JSON.stringify(upJ));
+  console.log(`    (Sicherung ${Math.round(bigText.length / 1024)} KB eingespielt: ${Date.now() - t0} ms)`);
+  assert.deepStrictEqual(upJ.result.librarySongs.written.filter((f) => f.startsWith('Groß')).sort(), ['Groß 1.ldcsong', 'Groß 2.ldcsong'], JSON.stringify(upJ.result.librarySongs));
+  assert.ok(upJ.result.projects.written.length === 0, 'ohne Überschreiben bleiben vorhandene Projekte');
+  // Einspielen prüft weiter Namen und Inhalt (auch über HTTP)
+  const evilBig = JSON.stringify({ ...bigB, projects: [{ name: '../böse', xml: '<Workspace/>' }], fixtureDefinitions: [], library: { songs: [{ file: '../böse.ldcsong', data }] } });
+  const ev = (await (await post('?overwrite=1', evilBig)).json()).result;
+  assert.deepStrictEqual([ev.projects.skipped, ev.librarySongs.skipped], [['../böse'], ['../böse.ldcsong']]);
+  for (const f of ['Groß 1.ldcsong', 'Groß 2.ldcsong']) assert.ok((await a.call('library.songs.delete', { file: f })).result.deleted, f);
+  // automatische Sicherung direkt auf dem Gerät einspielen (system.restore {name}), ohne sie erst herunterzuladen
+  const mine = (await a.call('system.backups.create')).result.name;
+  const byName = (await a.call('system.restore', { name: mine })).result;
+  assert.ok(byName.projects.written.length === 0 && byName.projects.skipped.length > 0, JSON.stringify(byName.projects));
+  assert.strictEqual((await a.call('system.restore', { name: '../lightdeck-auth.json' })).error.code, 'invalid');
+  assert.strictEqual((await a.call('system.restore', { name: 'auto-20000101-000000.json' })).error.code, 'notfound');
 
   // Gerätetypen: nur in der Projektdatei → auf dem Gerät speichern; Verwendung in gespeicherten Projekten; löschen
   const def = `<?xml version="1.0" encoding="UTF-8"?>

@@ -745,7 +745,7 @@ function faderHtml(it) {
   return `<div class="pad lfader ${it.size || 't'} ${horiz ? 'horiz' : ''} ${info.ok ? '' : 'missing'}" data-item="${it.id}" style="--glow:${css(c, 0.35)};--edge:${css(c, 0.95)}">
     <span class="top"><span class="kind">${t('Fader · {kind}', { kind: esc(info.sub) })}</span><span class="val">0%</span></span>
     <div class="track"><div class="fill"></div><div class="ghost"></div></div>
-    <b>${esc(info.title)}</b><span class="hint"></span>
+    <b title="${esc(info.title)}">${esc(info.title)}</b><span class="hint"></span>
   </div>`;
 }
 // ------------------------------------------------------------------ Gemeinsame Fader
@@ -2221,6 +2221,7 @@ function banner(text, kind = '', ms) {   // ms: eigene Anzeigedauer (sonst Fehle
   const b = $('#banner');
   if (!text) { b.hidden = true; return; }
   b.textContent = text; b.className = 'banner ' + kind; b.hidden = false;
+  b.style.top = Math.max(4, Math.round(document.querySelector('header')?.getBoundingClientRect().bottom ?? 50)) + 4 + 'px';   /* überlagert, unter der Kopfzeile */
   clearTimeout(bannerTimer);
   const t = ms ?? (kind === 'bad' ? 6000 : null);
   if (t) bannerTimer = setTimeout(() => { b.hidden = true; updateMode(); }, t);

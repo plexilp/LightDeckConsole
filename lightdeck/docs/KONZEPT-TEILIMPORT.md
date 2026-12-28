@@ -38,8 +38,10 @@ Oberfläche `web/js/projectmerge.js`, Server `server/ldcapi_merge.cpp` (QLC+-Tei
   ersetzt) und die LightDeck-Daten (project.extra). Dafür liefert `project.merge` `extraBefore` (alter Stand der geänderten
   Schlüssel) und `extraRevs`; der Knopf „↶ Übernahme zurücknehmen“ im Ergebnis ruft `project.undo` (nur wenn `undoable`) und setzt
   die Schlüssel mit `ifRev` zurück – wurde ein Schlüssel inzwischen anderswo geändert, bleibt er und es kommt ein Hinweis.
-  `project.undo` nimmt den jeweils letzten Schritt zurück; hat inzwischen jemand anderes etwas geändert, träfe es dessen Schritt
-  (die Rückfrage weist darauf hin). `extraBefore` kommt ohne Felder mit Geheimnis-Namen zurück.
+  `project.merge` liefert dazu `undoGroup` (Kennung des TardisGroup-Schritts); der Knopf ruft `project.undo {group}`. Das nimmt nur
+  genau diesen Schritt zurück: ist er nicht mehr der letzte (jemand anderes hat inzwischen etwas geändert, auch auf einem anderen
+  Gerät) oder wartet noch eine Änderung, lehnt der Server mit `conflict` ab und es wird nichts zurückgenommen (seit 2026-12-28;
+  vorher traf `project.undo` den jeweils letzten Schritt, auch einen fremden). `extraBefore` kommt ohne Felder mit Geheimnis-Namen zurück.
 
 ### Feindliche Dateien
 
@@ -51,8 +53,9 @@ Oberfläche `web/js/projectmerge.js`, Server `server/ldcapi_merge.cpp` (QLC+-Tei
 - `fixtureMap` nur auf Lampen mit gleicher Kanalzahl.
 - Der API-Test misst die Zeiten (lokal: Vorschau 1000 Lieder ~20 ms, 3,6-MB-Abschnitt ~0,2 s, Kette mit 300 Abläufen ~0,15 s,
   Abweisung ungültiges Universe ~1 ms; Grenze im Test 5 s bzw. 1 s). Nachrichten über 4 MB testet er hier nicht: Die weist schon
-  die Verbindung ab, und unter Windows blockiert Qt danach 50–80 s (UPSTREAM-KANDIDATEN Nr. 7) – das ließ den Windows-Lauf
-  rot werden (2026-12-27).
+  die Verbindung ab, und unter Windows blockierte Qt danach 50–80 s (UPSTREAM-KANDIDATEN Nr. 7) – das ließ den Windows-Lauf
+  rot werden (2026-12-27). Seit 2026-12-28 trennt die Prüfung am Frame-Kopf sofort; geprüft im Schritt „Fehler: unbekannte Methode …“
+  (u. a. Admin mit 5 MB JSON wie hier, andere Verbindungen antworten innerhalb von 2 s).
 - Gelesen werden höchstens 1 000 Lieder, 200 Layouts (100 Seiten, 1 000 Elemente je Seite), 500 Pläne, 2 000 Raum-Objekte,
   200 3D-Modelle, 256 Regeln für Licht nach Musik, 500 IDs je Liste. IDs nur als Zahl oder Ziffern-Text, Einträge-IDs ohne Leerraum
   (≤ 64 Zeichen). Felder mit Geheimnis-Namen werden entfernt (`LdcProjectData::scrubSecrets`). Jeder geänderte Schlüssel ≤ 2 MB.
@@ -80,4 +83,6 @@ Vorerst nur Lampentypen und Lieder (Entscheidung Niklas, 2026-12-27).
 - „⬆ In die Bibliothek“ (⋯ am Lied) und „⬇ Aus der Bibliothek einfügen …“ (Liste mit Suche, Vorschau der Teile, Umbenennen/Löschen
   für Admins); eingefügt wird über den Dialog „Lied importieren“ (Lampen zuordnen oder neu anlegen).
 - Die Bibliothek gehört dem Gerät: nicht in `project.export`/Projektdateien, aber in der Sicherung des Geräts (`system.backup` ›
-  `library.songs`, `system.restore` prüft Namen und Inhalt wie `put`).
+  `library.songs`, `system.restore` prüft Namen und Inhalt wie `put`). Weil die Sicherung damit größer als eine WebSocket-Nachricht
+  (4 MB) werden kann, laden Herunterladen und Einspielen über HTTP (`GET /api/v2/backup`, `POST /api/v2/backup/restore`, bis 64 MB,
+  nur Admin); automatische Sicherungen spielt `system.restore {name}` direkt auf dem Gerät ein.

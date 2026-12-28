@@ -108,6 +108,8 @@ public:
     bool serveAppFile(QHttpResponse *resp, const QString &reqUrl, const QHttpRequest *req = nullptr) const;
     /** POST /api/v2/media (Audio/Video hochladen); false = nicht zuständig (ldcapi_media.cpp) */
     bool handleMediaHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who);
+    /** GET /api/v2/backup (herunterladen) und POST /api/v2/backup/restore (einspielen), nur Admin; ldcapi_backup.cpp */
+    bool handleBackupHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who);
     /** GET /api/v2/present?key=…&song=…&slide=… (Präsentationsprogramme melden Lied/Folie; ldcapi_present.cpp) */
     bool handlePresentHttp(QHttpRequest *req, QHttpResponse *resp);
     static QString appDirectory();
@@ -215,6 +217,8 @@ private:
     QJsonValue dispatchCollection(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchPalette(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     QJsonValue dispatchBackup(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    /** Sicherung einspielen (system.restore, POST /api/v2/backup/restore) */
+    QJsonValue restoreBackup(Client &client, const QJsonObject &b, bool overwrite, QString &errCode, QString &errMsg);
     // LightDeck Console: Geräte-Bibliothek – Lieder auf dem Pult, Gerätetypen aus Projektdateien (ldcapi_devlibrary.cpp)
     QJsonValue dispatchDevLibrary(Client &client, const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
     static QString librarySongsDir();

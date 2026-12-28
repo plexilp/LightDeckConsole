@@ -29,6 +29,8 @@
 #include "qhttpresponse.h"
 
 #include <QObject>
+#include <QPointer>
+#include <QTcpSocket>
 
 /// @cond nodoc
 
@@ -108,13 +110,26 @@ private Q_SLOTS:
     void slotWebSocketDisconnected();
     void slotWebSocketTextMessage(const QString &message);
     void slotWebSocketPollTimeout();
+    void slotWebSocketCheckFrames(); // LightDeck Console
 
 private:
+    /** LightDeck Console: Rest des Puffers nach dem Lesen durch Qt merken (siehe slotWebSocketCheckFrames) */
+    void webSocketBufferConsumed();
+    /** LightDeck Console: Frame-Köpfe in buf ab m_wsScanned bis avail prüfen; false = Verbindung trennen */
+    bool webSocketScanFrames(const QByteArray &buf, qint64 avail);
+
     QWebSocketServer *m_websocketServer;
     QWebSocket *m_webSocket;
     bool m_isWebSocket;
     QTimer *m_pollTimer;
     int m_missedPings = 0;   ///< LightDeck Console: Pings ohne Antwort (Pong oder Nachricht) hintereinander
+    /** LightDeck Console: Längen der Frames schon im Kopf prüfen, bevor Qt sie liest (slotWebSocketCheckFrames) */
+    QPointer<QTcpSocket> m_wsTcp;
+    bool m_wsCheck = false;     ///< Handshake fertig, Frames werden geprüft
+    qint64 m_wsScanned = 0;     ///< so viele Bytes vorn im Lesepuffer sind schon geprüft
+    qint64 m_wsLastAvail = 0;   ///< Lesepuffer nach der letzten Prüfung bzw. nach dem Lesen durch Qt
+    quint64 m_wsFrameRest = 0;  ///< noch zu überspringende Nutzdaten des aktuellen Frames
+    quint64 m_wsMessage = 0;    ///< Größe der aktuellen (evtl. geteilten) Nachricht
 
 public:
     void *userData;

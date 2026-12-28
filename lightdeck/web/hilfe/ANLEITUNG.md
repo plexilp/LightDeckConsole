@@ -347,7 +347,7 @@ Geräteliste öffnet den Typ einer Lampe.
   - **🎛 Licht nach Musik einrichten …** (Audio & Video, Licht nach Musik, Karte 🔊 Ton): Assistent in vier Schritten – Toneingang wählen und
     Pegel prüfen, Stimmung (ruhig, mittel, Party), Gruppen oder **einzelne Lampen** und Farbpalette, dann der **Vorschlag**: Bass → Helligkeit
     („Bass-Puls“), Lautstärke → Farbwechsel, Mitten → Lauflicht, Höhen → Funkeln, dazu eine Bedienen-Seite „Musik“ mit der Kachel „Licht
-    nach Musik“ (an/aus, Pegel). Alles abwählbar, Namen, Ziele und Schwellen änderbar; **＋ Szene …** legt eine eigene Szene an und öffnet sie im
+    nach Musik“ (an/aus, Pegel). Oben im Vorschlag die Zahl der **Bänder** (1–16, wie eingestellt bzw. 4): ändern ordnet die Auslöser neu zu, Übernehmen stellt sie für Licht nach Musik ein. Alles abwählbar, Namen, Ziele und Schwellen änderbar; **＋ Szene …** legt eine eigene Szene an und öffnet sie im
     Szenen-Editor. **Übernehmen** legt alles auf einmal an, **↶ Rückgängig** nimmt es wieder zurück.
   - **🎬 Show aus Musik erzeugen …** (Audio & Video, 🎬 je Datei, Show-Editor „🎬 Aus Musik …“): die Datei wird im Browser analysiert –
     Tempo (BPM) und Schlag-Raster, Lautstärkeverlauf, Abschnitte (ruhig, mittel, laut, Aufbau, Drop, Break) und Spitzen. Die **Vorschau** zeigt

@@ -364,9 +364,9 @@ int QHttpConnection::Body(http_parser *parser, const char *at, size_t length)
 
     // LightDeck Console: Grenzen für den Inhalt von Anfragen. Der Inhalt wird im Speicher gesammelt, auch vor der
     // Anmeldung – ohne Grenze könnte ein Client im Netz den Speicher füllen. Je Anfrage 8 MB (Projekte), nur das
-    // Hochladen von Audio/Video bis 64 MB, KI-Assistent (/mcp) bis 1 MB; alle Verbindungen zusammen höchstens 160 MB.
+    // Hochladen von Audio/Video und Sicherungen bis 64 MB, KI-Assistent (/mcp) bis 1 MB; alle Verbindungen zusammen höchstens 160 MB.
     const QString path = theConnection->m_request->url().path();
-    const bool media = path == QLatin1String("/api/v2/media");
+    const bool media = path == QLatin1String("/api/v2/media") || path == QLatin1String("/api/v2/backup/restore");
     const qint64 limit = path == QLatin1String("/mcp") ? 1024LL * 1024 : (media ? 64LL : 8LL) * 1024 * 1024;
     if (theConnection->m_request->m_body.size() + qint64(length) > limit
         || QHttpRequest::s_bufferedTotal.load() + qint64(length) > 160LL * 1024 * 1024)
@@ -391,6 +391,26 @@ QHttpConnection *QHttpConnection::enableWebSocket()
     if (m_socket == nullptr)
         return nullptr;
 
+    // LightDeck Console: Frames, die schon mit dem Handshake angekommen sind, liest Qt noch mit seinen Standard-Grenzen (2 GB),
+    // bevor slotWebSocketNewConnection die eigenen setzt – hier schon prüfen (Kopf ab dem Ende der HTTP-Anfrage)
+    {
+        m_socket->rollbackTransaction();
+        m_socket->startTransaction();
+        const QByteArray buf = m_socket->peek(m_socket->bytesAvailable());
+        const int end = buf.indexOf("\r\n\r\n");
+        m_wsScanned = end < 0 ? buf.size() : end + 4;
+        m_wsFrameRest = 0;
+        m_wsMessage = 0;
+        if (!webSocketScanFrames(buf, buf.size()))
+        {
+            qWarning() << "[WS] message too large or invalid frame, closing connection";
+            m_socket->readAll();   // in der Transaktion gelesen: parseRequest liest es nicht noch einmal
+            QTcpSocket *sock = m_socket;
+            QMetaObject::invokeMethod(sock, [sock]() { sock->abort(); }, Qt::QueuedConnection);
+            return nullptr;
+        }
+    }
+
     m_isWebSocket = true;
 
     disconnect(m_socket, SIGNAL(readyRead()), this, SLOT(parseRequest()));
@@ -399,6 +419,9 @@ QHttpConnection *QHttpConnection::enableWebSocket()
     m_socket->disconnect();
     //m_socket->setParent(m_websocketServer);
     m_socket->rollbackTransaction();
+    // LightDeck Console: vor Qt verbinden, damit die Prüfung jeden Frame-Kopf sieht, bevor Qt ihn liest
+    m_wsTcp = m_socket;
+    connect(m_socket, SIGNAL(readyRead()), this, SLOT(slotWebSocketCheckFrames()));
     m_websocketServer->handleConnection(m_socket);
     m_socket = nullptr;
     //emit m_socket->readyRead();
@@ -416,14 +439,13 @@ void QHttpConnection::slotWebSocketNewConnection()
     {
         m_webSocket = m_websocketServer->nextPendingConnection();
         // LightDeck Console: Größe eingehender Nachrichten begrenzen (Qt erlaubt sonst bis 2 GB je Nachricht).
-        // 4 MB reichen für Projekte und Sicherungen; Qt liest eine zu große Nachricht unter Windows erst langsam ein,
-        // bevor es sie ablehnt (bei 17 MB blockierte der Server über eine Minute)
+        // 4 MB reichen für Projekte. Qt ist hier nur die zweite Grenze: zu große Nachrichten trennt schon
+        // slotWebSocketCheckFrames() am Frame-Kopf (unter Windows blockierte der Server nach Qts Ablehnung 50–80 s)
         if (m_webSocket != nullptr)
         {
             m_webSocket->setMaxAllowedIncomingMessageSize(4 * 1024 * 1024);
             m_webSocket->setMaxAllowedIncomingFrameSize(4 * 1024 * 1024);
         }
-
         connect(m_webSocket, SIGNAL(textMessageReceived(const QString&)),
                 this, SLOT(slotWebSocketTextMessage(const QString&)));
         connect(m_webSocket, SIGNAL(disconnected()),
@@ -443,6 +465,21 @@ void QHttpConnection::slotWebSocketNewConnection()
         m_pollTimer->start();
 
         Q_EMIT webSocketConnected(this); // LightDeck Console
+
+        // LightDeck Console: eigene Prüfung schon am Frame-Kopf (slotWebSocketCheckFrames). Nach Qt verbunden, also nach dem
+        // Lesen durch Qt aufgerufen, direkt und als Warteschlange (je nachdem, wie Qt selbst liest). Erst nach allen anderen
+        // Verbindungen: trennt schon die erste Prüfung (Handshake und zu großer Frame in einem Paket), räumt slotWebSocketDisconnected auf
+        if (m_wsTcp)
+        {
+            connect(m_wsTcp, &QTcpSocket::readyRead, this, &QHttpConnection::webSocketBufferConsumed);
+            connect(m_wsTcp, &QTcpSocket::readyRead, this, &QHttpConnection::webSocketBufferConsumed, Qt::QueuedConnection);
+            // was jetzt noch im Puffer liegt, hat enableWebSocket schon geprüft (Rest der Frames nach dem Handshake);
+            // m_wsFrameRest/m_wsMessage gelten von dort weiter
+            m_wsLastAvail = m_wsTcp->bytesAvailable();
+            m_wsScanned = m_wsLastAvail;
+            m_wsCheck = true;
+            slotWebSocketCheckFrames();
+        }
     }
 }
 
@@ -485,6 +522,101 @@ void QHttpConnection::slotWebSocketPollTimeout()
         return;
     }
     m_webSocket->ping();
+}
+
+/*
+ * LightDeck Console: zu große Nachrichten schon am Frame-Kopf erkennen und die Verbindung sofort hart trennen (abort).
+ * Qt prüft die Grenzen erst beim Lesen und schließt dann geordnet; unter Windows antwortete der Server danach
+ * 50–80 s lang keiner Verbindung mehr (lightdeck/docs/UPSTREAM-KANDIDATEN.md Nr. 7).
+ * Die Prüfung läuft vor Qt (gleiches readyRead, früher verbunden) und liest nur mit peek(); was Qt danach aus dem
+ * Puffer nimmt, zieht webSocketBufferConsumed() von der geprüften Stelle ab.
+ */
+bool QHttpConnection::webSocketScanFrames(const QByteArray &buf, qint64 avail)
+{
+    const quint64 limit = 4 * 1024 * 1024;
+    int frames = 0;
+    while (m_wsScanned < avail)
+    {
+        if (m_wsFrameRest > 0)
+        {
+            const quint64 skip = qMin(m_wsFrameRest, quint64(avail - m_wsScanned));
+            m_wsScanned += qint64(skip);
+            m_wsFrameRest -= skip;
+            continue;
+        }
+        // Kopf: 2 Bytes, dann 0/2/8 Bytes Länge und 4 Bytes Maske
+        const qint64 have = qMin<qint64>(avail, buf.size()) - m_wsScanned;
+        if (have < 2)
+            break;
+        const uchar *h = reinterpret_cast<const uchar *>(buf.constData()) + m_wsScanned;
+        const int opcode = h[0] & 0x0F;
+        const bool fin = (h[0] & 0x80) != 0;
+        const int len7 = h[1] & 0x7F;
+        const int lenBytes = len7 == 126 ? 2 : (len7 == 127 ? 8 : 0);
+        const qint64 headSize = 2 + lenBytes + ((h[1] & 0x80) ? 4 : 0);
+        if (have < headSize)
+            break;
+        quint64 len = quint64(len7);
+        if (lenBytes)
+        {
+            len = 0;
+            for (int i = 0; i < lenBytes; i++)
+                len = (len << 8) | h[2 + i];
+        }
+        // ungültige Köpfe gleich trennen (Qt schlösse sonst geordnet, mit derselben Pause unter Windows): gesetzte RSV-Bits,
+        // reservierte Opcodes, Steuer-Frames geteilt oder über 125 Bytes; ebenso unzählige Frames in einem Paket
+        const bool control = (opcode & 0x08) != 0;
+        if ((h[0] & 0x70) || (opcode > 2 && opcode < 8) || opcode > 10 || (control && (!fin || len > 125)) || ++frames > 10000)
+            return false;
+        if (!control) // Daten (Text, Binär, Fortsetzung)
+        {
+            m_wsMessage = (opcode == 0 ? m_wsMessage : 0) + qMin(len, limit + 1);
+            if (len > limit || m_wsMessage > limit)
+                return false;
+            if (fin)
+                m_wsMessage = 0;
+        }
+        m_wsScanned += headSize;
+        m_wsFrameRest = len;
+    }
+    return true;
+}
+
+void QHttpConnection::slotWebSocketCheckFrames()
+{
+    if (!m_wsCheck || !m_wsTcp)
+        return;
+
+    const qint64 avail = m_wsTcp->bytesAvailable();
+    // Qt hat seit der letzten Prüfung gelesen, ohne dass webSocketBufferConsumed() lief
+    if (avail < m_wsLastAvail)
+        webSocketBufferConsumed();
+
+    // Rückfallebene: mehr als zwei volle Nachrichten ungelesen im Puffer kann es nur geben, wenn die Prüfung aus dem Tritt ist.
+    // Den Puffer nur kopieren, wenn ein Kopf im neuen Teil liegt, und dann nur einmal je Aufruf
+    bool ok = avail <= qint64(2 * 4 * 1024 * 1024 + 64 * 1024);
+    if (ok && m_wsScanned + qint64(m_wsFrameRest) < avail)
+        ok = webSocketScanFrames(m_wsTcp->peek(avail), avail);
+    else if (ok)
+        ok = webSocketScanFrames(QByteArray(), avail);   // nur Nutzdaten überspringen
+    if (!ok)
+    {
+        qWarning() << "[WS] message too large or invalid frame, closing connection";
+        m_wsCheck = false;
+        m_wsTcp->abort();
+        return;
+    }
+    m_wsLastAvail = avail;
+}
+
+void QHttpConnection::webSocketBufferConsumed()
+{
+    if (!m_wsCheck || !m_wsTcp)
+        return;
+    const qint64 avail = m_wsTcp->bytesAvailable();
+    if (avail < m_wsLastAvail)
+        m_wsScanned = qMax<qint64>(0, m_wsScanned - (m_wsLastAvail - avail));
+    m_wsLastAvail = avail;
 }
 
 void QHttpConnection::webSocketWrite(const QString &message, bool logMessage)
