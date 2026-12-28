@@ -110,6 +110,16 @@ dialog button { background: var(--panel); border: 1px solid var(--line); border-
 .pad.lfader.w { cursor: ew-resize; }
 .pad.lfader .track { position: relative; flex: 1; width: 100%; min-height: 40px; border-radius: 10px; background: #06080c; border: 1px solid #262c38; overflow: hidden; }
 .pad.lfader .fill { position: absolute; left: 0; right: 0; bottom: 0; height: calc(var(--k, 0) * 100%); background: linear-gradient(to top, var(--glow), var(--edge)); opacity: .75; }
+/* waagerechter Fader: Name liegt in der Spur (bis zwei Zeilen) statt darunter – auf dem Handy war unter der Spur kein Platz und der
+   Name wurde abgeschnitten; voller Name als Tooltip (title) */
+.pad.lfader.horiz { display: grid; grid-template-rows: auto minmax(34px, 1fr); grid-template-columns: minmax(0, 1fr); row-gap: 6px; align-content: stretch; align-items: stretch; }
+.pad.lfader.horiz > .top, .pad.lfader.horiz > .hint { grid-column: 1; }
+.pad.lfader.horiz > .track, .pad.lfader.horiz > b { grid-row: 2; grid-column: 1; }
+.pad.lfader.horiz > .track { min-height: 34px; }
+.pad.lfader.horiz > b { align-self: center; margin: 0; padding: 0 12px; position: relative; z-index: 1; pointer-events: none; max-width: 100%; box-sizing: border-box;
+  overflow: hidden; overflow-wrap: anywhere; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; line-height: 1.15;
+  text-shadow: 0 1px 3px rgba(0,0,0,.9), 0 0 8px rgba(0,0,0,.6); }
+.pad.lfader.horiz > .hint:empty { display: none; }
 .pad.lfader.horiz .fill { top: 0; right: auto; height: auto; width: calc(var(--k, 0) * 100%); background: linear-gradient(to right, var(--glow), var(--edge)); }
 .pad.lfader .val { font-size: 18px; font-weight: 700; font-variant-numeric: tabular-nums; }
 .pad.lfader .hint { font-size: 10px; color: #ffb066; }

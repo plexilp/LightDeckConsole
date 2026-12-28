@@ -745,7 +745,7 @@ function faderHtml(it) {
   return `<div class="pad lfader ${it.size || 't'} ${horiz ? 'horiz' : ''} ${info.ok ? '' : 'missing'}" data-item="${it.id}" style="--glow:${css(c, 0.35)};--edge:${css(c, 0.95)}">
     <span class="top"><span class="kind">${t('Fader · {kind}', { kind: esc(info.sub) })}</span><span class="val">0%</span></span>
     <div class="track"><div class="fill"></div><div class="ghost"></div></div>
-    <b>${esc(info.title)}</b><span class="hint"></span>
+    <b title="${esc(info.title)}">${esc(info.title)}</b><span class="hint"></span>
   </div>`;
 }
 // ------------------------------------------------------------------ Gemeinsame Fader
