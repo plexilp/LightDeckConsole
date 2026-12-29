@@ -4387,8 +4387,9 @@ await step('Menü: Update zeigt die Fassung und ob es eine neuere gibt', async (
   /* Windows: Update direkt installieren, mit Fortschritt (Zustände wie vom Server; erneut senden, falls die eigene Prüfung dazwischenkommt) */
   const win = { available: true, running: false, current: { commit: 'alt0000', channel: 'entwicklungsstand' }, latest: { commit: 'neu1111' }, mode: 'installer',
     download: 'https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe' };
-  await page.waitForFunction((s) => { window.ldc.api.emit('system.update', s); return !!document.querySelector('#upBody #upRun'); }, { timeout: T(3000) }, win);
-  const upHtml = await page.$eval('#upBody', (e) => e.innerHTML);
+  /* die echte Prüfung des Servers (ohne Netz: „Keine Verbindung …“) kann zwischen Senden und Lesen ankommen – im selben Durchlauf lesen */
+  const upHtml = await page.waitForFunction((s) => { window.ldc.api.emit('system.update', s); const h = document.querySelector('#upBody')?.innerHTML || '';
+    return document.querySelector('#upBody #upRun') && /Update installieren/.test(h) ? h : null; }, { timeout: T(5000), polling: 300 }, win).then((h) => h.jsonValue());
   assert.match(upHtml, /Update installieren/);
   assert.match(upHtml, /SmartScreen/, 'Hinweis: Installer nicht signiert');
   assert.match(upHtml, /href="https:\/\/github\.com\/[^"]+LightDeck-Console-Windows\.exe"/, 'Download von Hand bleibt');
