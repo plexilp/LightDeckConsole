@@ -25,6 +25,7 @@
 #include <QProcess>
 #include <QFileInfo>
 #include <QFile>
+#include <QSaveFile>
 #include <QDir>
 #include <QJsonArray>
 #include <QNetworkInterface>
@@ -445,9 +446,11 @@ bool LdcApi::serveAppFile(QHttpResponse *resp, const QString &reqUrl, const QHtt
  * Verbindungen
  *********************************************************************/
 
-void LdcApi::addConnection(QHttpConnection *conn, const LdcAuth::Identity &identity, const QString &remoteAddr)
+void LdcApi::addConnection(QHttpConnection *conn, const LdcAuth::Identity &identity, const QString &remoteAddr,
+                           const QString &userAgent)
 {
     Client client;
+    client.device = deviceFromUserAgent(userAgent);   // LightDeck Console: für den Verlauf (ldcapi_history.cpp)
     client.role = identity.role;
     client.user = identity.user;
     client.token = identity.token;
@@ -539,7 +542,11 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
         if (startAsync(conn, id, method, params))
             return;
         const QSet<QString> topicsBefore = method == "subscribe" ? it.value().topics : QSet<QString>();
+        const HistoryBefore histBefore = historyBefore(method, params);   // LightDeck Console: Verlauf (ldcapi_history.cpp)
+        const Client histClient = it.value();
         result = dispatch(it.value(), method, params, errCode, errMsg);
+        if (errCode.isEmpty())
+            historyRecord(histClient, method, params, result, histBefore);
         // LightDeck Console: der Aufruf kann die eigene Verbindung getrennt haben (z. B. HTTPS aus über HTTPS) – Eintrag neu suchen
         it = m_clients.find(conn);
         if (it == m_clients.end())
@@ -584,7 +591,13 @@ QJsonValue LdcApi::callInternal(Role role, const QString &user, const QString &m
     Client internal;
     internal.role = role;
     internal.user = user;
-    return dispatch(internal, method, params, errCode, errMsg);
+    internal.device = QStringLiteral("KI");
+    // LightDeck Console: Änderungen der KI (MCP) erscheinen im Verlauf als Gerät „KI“ (ldcapi_history.cpp)
+    const HistoryBefore histBefore = historyBefore(method, params);
+    const QJsonValue result = dispatch(internal, method, params, errCode, errMsg);
+    if (errCode.isEmpty())
+        historyRecord(internal, method, params, result, histBefore);
+    return result;
 }
 
 void LdcApi::addLog(const QString &user, const QString &role, const QString &ip, const QString &action,
@@ -637,6 +650,8 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "smarthome.discover", Technician }, { "smarthome.areas", Technician }, { "smarthome.pair", Admin }, { "smarthome.forget", Admin },
         { "smarthome.area.set", Admin }, { "smarthome.lamps.create", Admin }, { "smarthome.enable", Admin },
         { "input.log.get", Technician }, { "input.log.clear", Technician },
+        { "project.template.export", Technician }, { "project.template.read", Technician }, { "project.template.unshare", Technician },
+        { "history.list", Technician }, { "project.version.diff", Technician }, { "project.version.restore", Admin },
         { "remote.list", Technician }, { "remote.create", Technician }, { "remote.regenerate", Technician }, { "remote.delete", Technician },
         { "song.state", Guest }, { "song.go", Operator }, { "song.next", Operator }, { "song.prev", Operator }, { "song.nextSong", Operator }, { "song.prevSong", Operator }, { "song.stop", Operator }, { "song.kind", Operator },
     };
@@ -668,7 +683,9 @@ QStringList LdcApi::methodNames() const
                         "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear",
                         "smarthome.status", "smarthome.release", "smarthome.resume", "smarthome.blink", "smarthome.discover", "smarthome.areas",
                         "smarthome.pair", "smarthome.forget", "smarthome.area.set", "smarthome.lamps.create", "smarthome.enable",
-                        "remote.list", "remote.create", "remote.regenerate", "remote.delete" };
+                        "remote.list", "remote.create", "remote.regenerate", "remote.delete",
+                        "project.template.export", "project.template.read", "project.template.unshare", "history.list",
+                        "project.version.diff", "project.version.restore" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -724,6 +741,10 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchMerge(method, params, client.role >= Admin, errCode, errMsg);   // LightDeck Console: ldcapi_merge.cpp
     if (method == "project.export.subset")
         return exportSubset(params, errCode, errMsg);   // LightDeck Console: ldcapi_merge.cpp
+    if (method.startsWith("project.template."))
+        return dispatchTemplate(method, params, errCode, errMsg);   // LightDeck Console: Vorlagen (ldcapi_template.cpp)
+    if (method == "history.list" || method == "project.version.diff")
+        return dispatchHistory(method, params, errCode, errMsg);   // LightDeck Console: Verlauf (ldcapi_history.cpp)
     if (method == "system.log")
     {
         // Neustart möglich, wenn ein Dienst (systemd/Docker) das Programm danach wieder startet
@@ -1231,7 +1252,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         return dispatchHealth(method, params, errCode, errMsg);
     if (method.startsWith("presentation.") || method.startsWith("planner."))
         return dispatchPresent(method, params, errCode, errMsg);
-    static const QSet<QString> projectMethods = { "project.files.list", "project.save", "project.versions.list", "project.open",
+    static const QSet<QString> projectMethods = { "project.files.list", "project.save", "project.versions.list", "project.open", "project.version.restore",
                                                   "project.new", "project.autostart.set", "project.autosave.set", "project.startup.set" };
     if (projectMethods.contains(method))
         return dispatchProject(client, method, params, errCode, errMsg);
@@ -1920,6 +1941,49 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
         if (!nameOk(name))
             return fail("invalid", "Ungültiger Name");
         return projectVersions(dir.absolutePath(), name);
+    }
+    // LightDeck Console (Verlauf, ldcapi_history.cpp): „Auf Stand von … zurück“ – nur Admin, nur mit "confirm", nur für das
+    // geöffnete Projekt. Zuerst wird der jetzige Stand gespeichert und zusätzlich als Version aufgehoben, dann die alte Fassung
+    // zur aktuellen Projektdatei und geladen.
+    if (method == "project.version.restore")
+    {
+        const QString name = params.value("name").toString();
+        const QString version = params.value("version").toString();
+        static const QRegularExpression verRx("^\\d{8}-\\d{6}(-auto)?$");
+        if (!nameOk(name) || !verRx.match(version).hasMatch())
+            return fail("invalid", "Ungültiger Name oder Version");
+        if (params.value("confirm").toBool() != true)
+            return fail("invalid", "Bitte bestätigen (\"confirm\": true)");
+        const QString path = pathFor(name);
+        if (QFileInfo(currentProjectPath()).absoluteFilePath() != QFileInfo(path).absoluteFilePath())
+            return fail("invalid", "Zurücksetzen geht nur für das geöffnete Projekt");
+        QFile vf(dir.absoluteFilePath(".versions/" + name + "/" + version + ".qxw"));
+        if (!vf.open(QIODevice::ReadOnly))
+            return fail("notfound", "Version nicht gefunden");
+        const QByteArray old = vf.readAll();   // vorher lesen: Speichern räumt alte Versionen auf
+        vf.close();
+        QString ec, em;
+        dispatchProject(client, "project.save", QJsonObject{ { "name", name } }, ec, em);
+        if (!ec.isEmpty())
+            return fail("failed", "Der jetzige Stand konnte nicht gespeichert werden – nichts zurückgesetzt");
+        const QString savedAs = keepProjectVersion(dir.absolutePath(), name, path, QStringLiteral("manual"));
+        if (savedAs.isEmpty())
+            return fail("failed", "Der jetzige Stand konnte nicht als Version aufgehoben werden – nichts zurückgesetzt");
+        QSaveFile out(path);
+        if (!out.open(QIODevice::WriteOnly) || out.write(old) != old.size() || !out.commit())
+            return fail("failed", "Die Version konnte nicht zurückgeschrieben werden");
+        m_companionSkipNext = true;   // bewusst ältere Fassung: nicht „neuere Begleitdatei wiederherstellen?“ fragen
+        QVariantMap res;
+        emit requestAppAction("project.open", QVariantMap{ { "path", path } }, res);
+        if (res.contains("error"))
+            return fail("failed", res.value("error").toString());
+        writeCompanion(path);
+        if (name == autostartName)
+        {
+            QFile::remove(autostartPath());
+            QFile::copy(path, autostartPath());
+        }
+        return QJsonObject{ { "restored", true }, { "name", name }, { "version", version }, { "savedAs", savedAs } };
     }
     if (method == "project.open")
     {

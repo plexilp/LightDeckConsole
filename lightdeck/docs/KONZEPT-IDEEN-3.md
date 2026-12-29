@@ -4,7 +4,9 @@ Stand 2026-12-25 – gesammelt. **Freigabe 2026-12-28:** 1–9, 11 und 13, aufge
 **Paket 1** (2 Lampe finden, 7 Erklär-Modus, 8 Gesundheits-Check) ist auf `feature/redesign` umgesetzt (js/lampfind.js, js/glossary.js,
 js/healthcheck.js + js/core/healthcheck.js).
 **Paket 2** (1 Einrichtungs-Assistent, 3 Stimmungs-Pakete) ist auf `feature/redesign` umgesetzt (js/rigwizard.js + js/core/rigplan.js,
-js/moodpack.js + js/core/moodpacks.js). Vor dem Bau der übrigen Pakete je ein kurzes Konzept im Ticket.
+js/moodpack.js + js/core/moodpacks.js).
+**Paket 4** (10 Vorlagen teilen, 12 Verlauf) ist auf `feature/redesign` umgesetzt (server/ldcapi_template.cpp, ldcfxconvert.cpp,
+ldchistory.cpp + ldcapi_history.cpp; js/templates.js, js/history.js; Abschnitt „Vorlagen“ in KONZEPT-TEILIMPORT.md). Vor dem Bau der übrigen Pakete je ein kurzes Konzept im Ticket.
 Zielgruppe: Ehrenamtliche, Gemeinden, Vereine, Schulen, kleine Bühnen.
 
 ## A. Einstieg ohne Vorwissen

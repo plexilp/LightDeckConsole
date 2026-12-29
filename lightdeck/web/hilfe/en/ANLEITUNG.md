@@ -827,6 +827,49 @@ A separate link with PIN for speaker, pastor or host: only **Next** and **Back**
 - **⟳ Regenerate** creates a new link and PIN – the old link and connected phones stop working immediately. **Delete** ends the remote.
   After the validity period the link no longer works.
 
+## Share and trace: templates, history, earlier state
+
+### 📤 Share the project as a template
+
+**📁 Projects › 📤 Export as template** (technician and up): enter a title, a description and – if you like – the congregation or
+author. The room view is added as a preview (can be switched off).
+
+- **⬇ Download template** saves a **.ldctemplate** file. It contains scenes, cue lists, effects, palettes, groups, songs, layouts,
+  plans, the room and the fixture types used (your own fixture types including their definition).
+- **Not** included is everything that belongs only to this console: outputs and connections, Smart Home, speaker remotes, operator
+  releases, accounts, PINs and keys, backups, versions, HTTPS – and no scripts and no audio/video.
+- **🔗 Share as link (QR code):** another device on the same network scans the code and downloads the template. The link is valid for
+  30 minutes, **End link** switches it off immediately.
+
+### 📥 Use a template
+
+**📁 Projects › 📥 Use template**: pick or drop the file. You then see title, description, preview and the fixture types of the
+template and choose **Add to the current project** or **Start as a new project** (admin only).
+
+- **Assign fixtures:** for each fixture of the template choose **one of your own**, **＋ create new** (type from the template, next
+  free address) or **✕ leave out**. LightDeck suggests the same type (✓) first, otherwise a similar fixture (≈) – below it says what
+  happens, e.g. “colour is converted · missing: Pan, Tilt”.
+- For a **different type**, scenes are converted by the meaning of the channels (red → red, dimmer → dimmer, pan → pan); if a colour
+  system is missing, the colour is converted (RGB, CMY, white, colour wheel). Left-out fixtures are dropped from scenes and groups.
+- A **summary** comes before importing. Afterwards **↶ Undo import** takes everything back in one step.
+
+### 🕘 History: who changed what and when
+
+**☰ › 🕘 History** or **📁 Projects › 🕘 History** (technician and up) shows the changes to the open project – from all devices:
+e.g. “Scene “Advent” changed”, “3 fixtures duplicated”, “Song “Silent Night” created”, with time, account, role and device (iPad,
+Android phone, Windows PC …; changes by the AI as “KI”).
+
+- Filter by **area**, **device** and **period**, plus search. Several equal changes in quick succession (dragging a fader) appear as
+  one entry with “×3”.
+- Operating (start, faders, next cue) is not in the history. Only area, action and name are stored – never PINs, passwords or keys.
+  The console keeps at most 3,000 entries and 180 days.
+
+### ↶ Back to the state of …
+
+At the bottom of the history are the saved states of the project (manual and autosave). **Differences** shows what comes back, is
+dropped or is different when resetting (functions, fixtures, songs). **↶ Back to this state** (admin only, with confirmation) first
+saves the current state as a version – so the reset itself can be undone too.
+
 ## Frequently asked questions
 
 ### The fixture doesn't light up although the scene is on

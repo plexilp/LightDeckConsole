@@ -62,7 +62,7 @@
       <small class="mhead" data-role="technician">Projekt</small>
       <div class="mrow" data-role="technician"><button data-m="save">💾 Speichern</button>
         <button data-m="undo" class="micon" title="Rückgängig" aria-label="Rückgängig">↶</button><button data-m="redo" class="micon" title="Wiederholen" aria-label="Wiederholen">↷</button></div>
-      <button data-m="projects" data-role="technician">📁 Projekte …</button>
+      <div class="mrow" data-role="technician"><button data-m="projects">📁 Projekte …</button><button data-m="history" title="Wer hat wann was geändert">🕘 Verlauf …</button></div>
       <small class="mhead">Hilfe</small>
       <button data-m="help">❓ Hilfe / Anleitung …</button>
       <button data-m="ready">✓ Bereit für die Veranstaltung? …</button>
@@ -695,6 +695,7 @@
         <button type="button" data-settings="projekt" class="quiet">⚙ ändern …</button></div>
       <div class="row"><button type="button" id="pjDownload">⬇ Als .qxw herunterladen</button><button type="button" id="pjQlcExport" title="ZIP mit Projekt, eigenen Gerätetypen, Begleitdatei und Anleitung für QLC+ 4.12 und 5">⬇ Für originales QLC+ (ZIP) …</button><button type="button" id="pjUpload" data-role="admin">⬆ .qxw hochladen …</button><button type="button" id="pjMerge" data-role="technician" title="Einzelne Teile (Lampen, Szenen, Lieder, Layouts …) aus einer anderen .qxw dazunehmen – das laufende Projekt bleibt">⊕ Aus anderem Projekt übernehmen …</button>
         <input type="file" id="pjFile" accept=".qxw,application/xml,text/xml" hidden></div>
+      <div class="row wrap" data-role="technician"><button type="button" data-template="export" title="Szenen, Abläufe, Lieder, Layouts und Raum als Datei oder Link weitergeben – ohne Ausgänge, Zugänge und Schlüssel">📤 Als Vorlage exportieren …</button><button type="button" data-template="import" title="Vorlage einer anderen Gemeinde laden und ihre Lampen den eigenen zuordnen">📥 Vorlage verwenden …</button><button type="button" data-history title="Wer hat wann was geändert – und zurück auf einen früheren Stand">🕘 Verlauf …</button></div>
       <div class="row wrap" data-role="admin"><button type="button" data-m="demo">🎁 Beispielprojekt laden …</button><button type="button" data-m="import">Show aus dem DMX Simulator importieren …</button></div>
       <div class="row" data-role="admin"><button type="button" id="pjBackup" title="Alle Projekte, Start-Projekt, eigene Gerätedefinitionen und Einstellungen in einer Datei">⬇ Sicherung des Geräts</button>
         <button type="button" id="pjRestore">⬆ Sicherung einspielen …</button><input type="file" id="pjRestoreFile" accept=".json,application/json" hidden>

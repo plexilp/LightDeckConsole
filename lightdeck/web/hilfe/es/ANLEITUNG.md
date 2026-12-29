@@ -826,6 +826,49 @@ de técnico): **Secuencia › ⋯ › 📣 Mando del orador** o **⚙ › Conexi
 - **⟳ Regenerar** crea un enlace y un PIN nuevos: el enlace anterior y los móviles conectados dejan de funcionar al instante.
   **Eliminar** termina el mando. Pasado el plazo de validez, el enlace deja de funcionar.
 
+## Compartir y seguir los cambios: plantillas, historial, estado anterior
+
+### 📤 Compartir el proyecto como plantilla
+
+**📁 Proyectos › 📤 Exportar como plantilla** (desde técnico): introduce un título, una descripción y, si quieres, la comunidad o el
+autor. La vista de la sala se añade como vista previa (se puede desactivar).
+
+- **⬇ Descargar plantilla** guarda un archivo **.ldctemplate**. Contiene escenas, secuencias, efectos, paletas, grupos, canciones,
+  diseños, planes, la sala y los tipos de aparato usados (los propios con su definición).
+- **No** incluye nada que pertenezca solo a esta consola: salidas y conexiones, Smart Home, mandos del orador, permisos de operador,
+  accesos, PIN y claves, copias de seguridad, versiones, HTTPS; tampoco scripts ni audio/vídeo.
+- **🔗 Compartir como enlace (código QR):** otro dispositivo de la misma red escanea el código y descarga la plantilla. El enlace es
+  válido 30 minutos; **Finalizar enlace** lo desactiva al instante.
+
+### 📥 Usar una plantilla
+
+**📁 Proyectos › 📥 Usar plantilla**: elige o arrastra el archivo. Verás título, descripción, vista previa y tipos de aparato, y eliges
+**Añadir al proyecto actual** o **Empezar como proyecto nuevo** (solo admin).
+
+- **Asignar focos:** para cada foco de la plantilla elige **uno propio**, **＋ crear nuevo** (tipo de la plantilla, siguiente dirección
+  libre) u **✕ omitir**. LightDeck propone primero el mismo tipo (✓) y si no, un foco parecido (≈); debajo se indica qué pasa, p. ej.
+  «el color se convierte · falta: Pan, Tilt».
+- Con **otro tipo**, las escenas se convierten según la función de los canales (rojo → rojo, dimmer → dimmer, pan → pan); si falta un
+  sistema de color, el color se convierte (RGB, CMY, blanco, rueda de color). Los focos omitidos desaparecen de escenas y grupos.
+- Antes de importar aparece un **resumen**. Después, **↶ Deshacer importación** lo revierte todo en un paso.
+
+### 🕘 Historial: quién cambió qué y cuándo
+
+**☰ › 🕘 Historial** o **📁 Proyectos › 🕘 Historial** (desde técnico) muestra los cambios del proyecto abierto desde todos los
+dispositivos: p. ej. «Escena «Advent» cambiado», «3 focos duplicado», «Canción «Noche de paz» creado», con hora, cuenta, rol y
+dispositivo (iPad, móvil Android, PC Windows…; los cambios de la IA como «KI»).
+
+- Filtra por **área**, **dispositivo** y **periodo**, y busca. Varios cambios iguales seguidos (mover un fader) aparecen como una
+  entrada con «×3».
+- El manejo (iniciar, faders, siguiente paso) no aparece en el historial. Solo se guardan área, acción y nombre, nunca PIN,
+  contraseñas ni claves. La consola guarda como máximo 3000 entradas y 180 días.
+
+### ↶ Volver al estado de …
+
+Abajo en el historial están los estados guardados del proyecto (a mano y autoguardado). **Diferencias** muestra qué vuelve, qué
+desaparece o qué cambia al restablecer (funciones, focos, canciones). **↶ Volver a este estado** (solo admin, con confirmación) guarda
+antes el estado actual como versión, así que también se puede deshacer el restablecimiento.
+
 ## Preguntas frecuentes
 
 ### El foco no se enciende aunque la escena esté activa

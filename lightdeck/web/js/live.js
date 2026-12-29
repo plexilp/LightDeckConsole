@@ -72,6 +72,8 @@ import { mountMoodPack } from './moodpack.js';   /* ✨ Stimmungs-Paket (Paket 2
 import { mountRigWizard } from './rigwizard.js';   /* 🪄 In 5 Minuten zum Licht (Paket 2) */
 import { mountOpMode } from './opmode.js';   /* 🙋 Bediener-Modus (Paket 3) */
 import { mountRemoteAdmin } from './remote.js';   /* 📣 Redner-Fernbedienung einrichten (Paket 3) */
+import { mountTemplates } from './templates.js';   /* 📤📥 Projekt-Vorlagen (Paket 4) */
+import { mountHistory } from './history.js';   /* 🕘 Änderungs-Verlauf (Paket 4) */
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2213,6 +2215,7 @@ async function runMenu(m) {
   }
   if (m === 'save') projects.save();
   if (m === 'projects') projects.open();
+  if (m === 'history') ctx.history.open();
   if (m === 'access') settings.open('zugang');   /* früher ☰ › Zugang & PINs, jetzt ⚙ Einstellungen › Zugang */
   if (m === 'settings') settings.open();
   if (m === 'kiosk') {   // ein Fenster: Kiosk-Link (Tablets) und Anzeige am Bildschirm des Pi
@@ -2303,6 +2306,8 @@ var glossary = mountGlossary(ctx, { help, kiosk: !!KIOSK });
 // Paket 3 (Ideen-Sammlung 3): Bediener-Modus „Nur das Nötigste“ und Redner-Fernbedienung
 var opMode = mountOpMode(ctx, { ready, toggleBlackout, stopAll, holdToConfirm, openSos: () => $('#bSos').click(), sosVisible: () => !$('#bSos').hidden });
 var remoteAdmin = ctx.remoteAdmin = mountRemoteAdmin(ctx);
+ctx.templates = mountTemplates(ctx);
+ctx.history = mountHistory(ctx);
 $('#tReady').addEventListener('click', () => ready.open());
 $('#fxFind').addEventListener('click', () => lampFind.choose('setup'));
 $('#roomFind').addEventListener('click', () => lampFind.choose('room'));

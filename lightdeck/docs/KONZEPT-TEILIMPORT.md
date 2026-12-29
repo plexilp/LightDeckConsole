@@ -86,3 +86,19 @@ Vorerst nur Lampentypen und Lieder (Entscheidung Niklas, 2026-12-27).
   `library.songs`, `system.restore` prüft Namen und Inhalt wie `put`). Weil die Sicherung damit größer als eine WebSocket-Nachricht
   (4 MB) werden kann, laden Herunterladen und Einspielen über HTTP (`GET /api/v2/backup`, `POST /api/v2/backup/restore`, bis 64 MB,
   nur Admin); automatische Sicherungen spielt `system.restore {name}` direkt auf dem Gerät ein.
+
+## Projekt-Vorlagen (Paket 4, 2026-12-29)
+
+- Datei `.ldctemplate` = ZIP ohne Kompression: `template.json` (Format `lightdeck-template`, Version 1, Titel, Beschreibung, Autor,
+  Datum, Gerätetypen), `project.qxw`, optional `preview.jpg`/`.png`. Gebaut und geprüft im Server (`server/ldcapi_template.cpp`):
+  `project.template.export` (Techniker; `share: true` legt die Datei 30 Minuten unter `/api/v2/template/<Zufall>` ab, höchstens 5,
+  nur der SHA-256 des Zufalls im Speicher; `project.template.unshare`), `project.template.read` (Techniker).
+- Inhalt nur: Lampen, Gruppen, Kanalgruppen, Paletten, Funktionen (ohne Skripte und Audio/Video), Universes nur mit Name/Nummer
+  (keine Ein-/Ausgänge, Rückmeldungen), LightDeck-Schlüssel `songs`, `layouts`, `servicePlans`, `simulator`, `audioTriggers`,
+  `colorMix` (ohne Geheimnis-Felder), `<LightDeckFixtureDefs>`. `read` bereinigt fremde Vorlagen genauso.
+- Feindliche Vorlage: Datei ≤ 2,8 MB, ≤ 8 Einträge, nur die vier Namen (keine Pfade, `..`, `\`, `:`), jeder einmal, nur „stored“,
+  unverschlüsselt, CRC, `template.json` ≤ 64 KB mit geprüften Typen, Bild nur JPEG/PNG ≤ 400 KB, Projekt wie beim Teil-Import grob
+  gezählt; danach gelten die Grenzen von `project.merge`.
+- Übernehmen über `project.merge` mit `compatible: true` in der Vorschau (je Lampe `caps` und `compatible`: passende Lampen, gleicher
+  Typ zuerst) und den Zuordnungen `fixtureMap` (gleicher Typ), `fixtureConvert` (anderer Typ: Werte nach Bedeutung umgerechnet,
+  `server/ldcfxconvert.cpp`) und `omitFixtures` (Lampe weglassen). Rückgängig wie oben (`undoGroup`, `extraBefore`).

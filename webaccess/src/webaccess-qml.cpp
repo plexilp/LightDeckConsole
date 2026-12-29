@@ -484,6 +484,10 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     if (m_ldcRemote && m_ldcRemote->handleHttp(req, resp))
         return;
 
+    // LightDeck Console: geteilte Projekt-Vorlage (Zufalls-Link, 30 Minuten gültig) – der Link selbst ist die Berechtigung
+    if (m_ldcApi && m_ldcApi->handleTemplateHttp(req, resp))
+        return;
+
     // LightDeck Console: Anmeldung. Mit -wa wie bisher, sonst über LdcAuth (Rollen, Gast, Sitzungen)
     LdcAuth::Identity ldcIdentity;
     const bool ldcPath = reqUrl == "/api/v2" || reqUrl.startsWith("/api/v2/") || reqUrl == "/app" || reqUrl.startsWith("/app/");
@@ -543,7 +547,7 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
         if (conn != nullptr)
         {
             conn->userData = new WebAccessUser(user);
-            m_ldcApi->addConnection(conn, ldcIdentity, req->remoteAddress());
+            m_ldcApi->addConnection(conn, ldcIdentity, req->remoteAddress(), req->header("user-agent"));
         }
         return;
     }

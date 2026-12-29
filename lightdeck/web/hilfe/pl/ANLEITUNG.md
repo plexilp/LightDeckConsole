@@ -821,6 +821,49 @@ technika): **Przebieg › ⋯ › 📣 Pilot mówcy** lub **⚙ › Połączenie
 - **⟳ Wygeneruj ponownie** tworzy nowy link i PIN – stary link i połączone telefony od razu przestają działać. **Usuń** kończy pilota.
   Po upływie ważności link przestaje działać.
 
+## Przekazywanie i śledzenie: szablony, historia, wcześniejszy stan
+
+### 📤 Przekaż projekt jako szablon
+
+**📁 Projekty › 📤 Eksportuj jako szablon** (od technika): wpisz tytuł, opis i – jeśli chcesz – parafię lub autora. Widok sali zostanie
+dołączony jako podgląd (można wyłączyć).
+
+- **⬇ Pobierz szablon** zapisuje plik **.ldctemplate**. Zawiera sceny, przebiegi, efekty, palety, grupy, pieśni, układy, plany, salę
+  i używane typy urządzeń (własne typy razem z definicją).
+- **Nie** zawiera niczego, co należy tylko do tej konsoli: wyjść i połączeń, Smart Home, pilotów mówcy, uprawnień operatora, dostępów,
+  PIN-ów i kluczy, kopii zapasowych, wersji, HTTPS – ani skryptów, ani audio/wideo.
+- **🔗 Udostępnij jako link (kod QR):** inne urządzenie w tej samej sieci skanuje kod i pobiera szablon. Link jest ważny 30 minut,
+  **Zakończ link** wyłącza go natychmiast.
+
+### 📥 Użyj szablonu
+
+**📁 Projekty › 📥 Użyj szablonu**: wybierz lub przeciągnij plik. Zobaczysz tytuł, opis, podgląd i typy urządzeń, a potem wybierzesz
+**Przejmij do bieżącego projektu** albo **Zacznij jako nowy projekt** (tylko admin).
+
+- **Przypisz lampy:** dla każdej lampy szablonu wybierz **własną lampę**, **＋ utwórz nową** (typ z szablonu, następny wolny adres) albo
+  **✕ pomiń**. LightDeck proponuje najpierw ten sam typ (✓), inaczej podobną lampę (≈) – pod spodem widać, co się stanie, np. „kolor
+  zostanie przeliczony · brak: Pan, Tilt”.
+- Przy **innym typie** sceny są przeliczane według znaczenia kanałów (czerwony → czerwony, ściemniacz → ściemniacz, pan → pan); gdy
+  brakuje systemu kolorów, kolor jest przeliczany (RGB, CMY, biały, koło kolorów). Pominięte lampy znikają ze scen i grup.
+- Przed przejęciem pojawia się **podsumowanie**. Potem **↶ Cofnij przejęcie** cofa wszystko jednym krokiem.
+
+### 🕘 Historia: kto, co i kiedy zmienił
+
+**☰ › 🕘 Historia** albo **📁 Projekty › 🕘 Historia** (od technika) pokazuje zmiany w otwartym projekcie – ze wszystkich urządzeń: np.
+„Scena „Advent” zmieniono”, „3 lamp zduplikowano”, „Pieśń „Cicha noc” utworzono”, z czasem, kontem, rolą i urządzeniem (iPad, telefon
+z Androidem, PC z Windows …; zmiany SI jako „KI”).
+
+- Filtruj według **obszaru**, **urządzenia** i **okresu**, do tego wyszukiwanie. Kilka takich samych zmian tuż po sobie (przesuwanie
+  suwaka) to jeden wpis „×3”.
+- Obsługa (start, suwaki, następny krok) nie trafia do historii. Zapisywane są tylko obszar, akcja i nazwa – nigdy PIN-y, hasła ani
+  klucze. Konsola przechowuje najwyżej 3000 wpisów i 180 dni.
+
+### ↶ Powrót do stanu z …
+
+Na dole historii są zapisane stany projektu (ręczne i autozapis). **Różnice** pokazują, co wróci, co zniknie, a co będzie inne po
+przywróceniu (funkcje, lampy, pieśni). **↶ Wróć do tego stanu** (tylko admin, z potwierdzeniem) najpierw zapisuje bieżący stan jako
+wersję – więc i przywrócenie można cofnąć.
+
 ## Częste pytania
 
 ### Oprawa nie świeci, choć scena jest włączona
