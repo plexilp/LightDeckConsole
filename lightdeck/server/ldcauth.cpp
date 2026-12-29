@@ -28,6 +28,7 @@
 #include <QUrl>
 #include <QRegularExpression>
 #include <QDebug>
+#include <QSet>
 
 #include "ldcauth.h"
 
@@ -529,18 +530,30 @@ bool LdcAuth::requestHostLocal(const QHttpRequest *req)
         return false;
     const QString hostHdr = req->header("Host").trimmed();
     if (hostHdr.isEmpty())
-        return true; // HTTP/1.0-Werkzeug, Browser senden immer einen Host
+        return true; // nur sehr alte HTTP/1.0-Programme senden keinen Host; Browser können ihn weder weglassen noch leeren
     static const QRegularExpression hostPortRx(QStringLiteral("^(\\[[0-9a-fA-F:.]+\\]|[A-Za-z0-9._-]+)(:\\d{1,5})?$"));
     const QRegularExpressionMatch m = hostPortRx.match(hostHdr);
     if (!m.hasMatch())
         return false;
     const QString h = m.captured(1);
-    return hostLooksLocal(h.startsWith('[') ? h.mid(1, h.size() - 2) : h);
+    if (hostLooksLocal(h.startsWith('[') ? h.mid(1, h.size() - 2) : h))
+        return true;
+    // einmal je Name ins Protokoll, sonst sieht man bei Companion & Co. nur ein stilles 403
+    static QSet<QString> warned;
+    if (warned.size() < 50 && !warned.contains(h.toLower()))
+    {
+        warned.insert(h.toLower());
+        qWarning() << "LightDeck: Host abgewiesen (DNS-Rebinding-Schutz, freigeben per LDC_ALLOWED_HOSTS):"
+                   << h.left(100);
+    }
+    return false;
 }
 
 bool LdcAuth::hostLooksLocal(const QString &hostIn)
 {
-    const QString h = hostIn.toLower().trimmed();
+    QString h = hostIn.toLower().trimmed();
+    if (h.endsWith('.'))
+        h.chop(1);                                       // "pult.local." = "pult.local" (Name mit Punkt am Ende)
     if (h.isEmpty())
         return false;
     if (!QHostAddress(h).isNull() || h.startsWith('['))
@@ -553,9 +566,13 @@ bool LdcAuth::hostLooksLocal(const QString &hostIn)
         if (h.endsWith(sfx))
             return true;
     // eigene Namen (z. B. hinter einem Reverse Proxy): LDC_ALLOWED_HOSTS="licht.example.org,pult.example.org"
-    for (const QString &allowed : qEnvironmentVariable("LDC_ALLOWED_HOSTS").split(',', Qt::SkipEmptyParts))
-        if (h == allowed.trimmed().toLower())
+    // Eintrag mit Punkt vorne gilt für alle Namen darunter: ".firma.de" erlaubt "pc.firma.de" (Windows-Domäne, Tailscale …)
+    for (const QString &entry : qEnvironmentVariable("LDC_ALLOWED_HOSTS").split(',', Qt::SkipEmptyParts))
+    {
+        const QString allowed = entry.trimmed().toLower();
+        if (allowed.startsWith('.') ? (allowed.size() > 2 && allowed.indexOf('.', 1) > 0 && h.endsWith(allowed)) : h == allowed)
             return true;
+    }
     return false;
 }
 

@@ -46,7 +46,8 @@ Lampen). Konzept und Entscheidungen: `KONZEPT-MCP.md`. Umgesetzt sind **Stufe M1
 
 ## Schutz
 - **Herkunft:** Browser-Anfragen (mit `Origin`) nur von derselben, lokalen Adresse (wie die Oberfläche, Schutz vor DNS-Rebinding);
-  Programme ohne `Origin` sind erlaubt.
+  Programme ohne `Origin` sind erlaubt, wenn der Name lokal ist (IP, `localhost`, `.local` …) oder in `LDC_ALLOWED_HOSTS` steht –
+  das gilt seit dem allgemeinen DNS-Rebinding-Schutz für alle Anfragen.
 - **Größe:** Anfragen bis 1 MB (die HTTP-Schicht bricht größere ab). Zusätzlich prüft der Server die Grenzen aus dem Schema selbst
   (`maxItems` auch in verschachtelten Listen: Farben, Kanäle, `groupEnergy`, Effekte, Ziele …; freie Objekte höchstens 32 Einträge,
   Texte höchstens 20 000 Zeichen) – die Fehlermeldung nennt Feld und Grenze („Too many entries in "parts[0].colors" (at most 16)“).

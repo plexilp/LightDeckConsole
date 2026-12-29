@@ -87,6 +87,10 @@ zurückgesetzt. Unter Windows schützt das Benutzerprofil (ACL). Schlüssel komm
   Download, Anleitung **und** Test (der Test muss auf dem Gerät selbst laufen). Der Download-Link steht daneben.
 - Test: `fetch('https://<host>:<port>/zertifikat/ping', {mode:'no-cors'})` – klappt nur, wenn der Browser dem Zertifikat vertraut.
 - `/zertifikat/*` antwortet nur unter lokalen Namen im Host-Kopf (`hostLooksLocal`) – eine fremde Webseite kann per DNS-Rebinding nichts auslesen.
+- Seit dem allgemeinen Schutz prüft `WebAccessQml::slotHandleHTTPRequest` den Host-Kopf **jeder** Anfrage (`LdcAuth::requestHostLocal`,
+  auch HTTPS-Port und WebSocket-Upgrade); die Einzelprüfungen hier und bei der Sicherung bleiben als zweite Schicht. `LDC_ALLOWED_HOSTS`
+  kennt Endungen (`.firma.de`). Restrisiko: `.lan` und `.intranet` sind bei der ICANN nicht reserviert – würden sie je vergeben,
+  wären Namen darunter keine lokalen mehr. In der Praxis nötig, deshalb erlaubt.
 - Umleitung HTTP → HTTPS (Schalter, Standard aus): nur Seitenaufrufe (GET ohne WebSocket, `/`, `/app/`, `*.html` außer der Zertifikat-Seite),
   nur zu lokalen Namen aus dem Host-Kopf (`LdcAuth::hostLooksLocal`, kein offener Umleiter), nie über `localhost`/Loopback (Kiosk am Pi:
   dessen Browser kennt die CA nicht). API v2, `/mcp`, Downloads, Skripte und

@@ -61,6 +61,11 @@ await step('DNS-Rebinding: auch normale Abrufe (Seiten, Medien, alte Oberfläche
   }
   assert.strictEqual((await get('/app/', 'evil.example.com')).status, 403, 'ohne Port');
   assert.strictEqual((await get('/app/', `bad host:${u.port}`)).status, 403, 'kaputte Host-Kopfzeile');
+  for (const h of [`EVIL.EXAMPLE.COM:${u.port}`, 'evil.com.', 'evil.firma.example.org', 'firma.example', 'x.local.evil.com'])
+    assert.strictEqual((await get('/app/', h)).status, 403, h);
+  // Punkt am Ende und Freigabe per Endung (LDC_ALLOWED_HOSTS=".firma.example,licht.example.org", siehe test-api.sh/CI)
+  const allowed = process.env.LDC_ALLOWED_HOSTS ? [`pult.local.:${u.port}`, `PC.Firma.Example:${u.port}`, 'a.b.firma.example', 'licht.example.org'] : [`pult.local.:${u.port}`];
+  for (const h of allowed) assert.strictEqual((await get('/app/', h)).status, 200, h);
   for (const h of [`127.0.0.1:${u.port}`, `localhost:${u.port}`, 'raspberrypi', `pult.local:${u.port}`, `[::1]:${u.port}`])
     assert.strictEqual((await get('/app/', h)).status, 200, h);
   assert.strictEqual((await get('/app/', null)).status, 200, 'ohne Host-Kopfzeile (Werkzeug)');

@@ -38,12 +38,12 @@ sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
 [ $rc -ne 0 ] && echo "Protokoll: $H.log"
 # zweiter Lauf: Neuinstallation ohne LDC_ADMIN_PASSWORD (offener Zugang)
 H2="$H-offen"; mkdir -p "$H2"
-cd "$REPO" && LDC_HOME="$H2" sh lightdeck/dev/run.sh -w > "$H2.log" 2>&1 &
+cd "$REPO" && LDC_HOME="$H2" LDC_ALLOWED_HOSTS=.firma.example,licht.example.org sh lightdeck/dev/run.sh -w > "$H2.log" 2>&1 &
 for i in $(seq 1 60); do
   node -e "fetch('http://127.0.0.1:9999/app/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break
   sleep 1
 done
-cd "$REPO/lightdeck/tests" && node auth_open.test.mjs
+cd "$REPO/lightdeck/tests" && LDC_ALLOWED_HOSTS=.firma.example,licht.example.org node auth_open.test.mjs
 rc2=$?
 sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
 [ $rc2 -ne 0 ] && echo "Protokoll: $H2.log"
