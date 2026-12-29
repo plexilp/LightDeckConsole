@@ -9,7 +9,9 @@ import { KINDS } from './songs.js';
 import { fnOptions } from './fnselect.js';
 import { uiSelect } from './uiselect.js';
 import { emptyCard } from './pagekit.js';
-import { frameFade } from './statusframes.js';
+import { frameFade, setBlindSource } from './statusframes.js';
+import { stepLook, lookStore } from './core/probe.js';   /* 🎭 Probe: Schritt als Vorschau im Raumbild (Paket 3) */
+import { openPrint } from './print.js';
 import { stepTitle, stepText, fnNote, onFnNotes, songByChaser, songHasNotes, songNotesHtml, lineupSummary, notesShown, setNotesShown, onNotesToggle } from './notes.js';
 import { uiPrompt } from './uidialog.js';
 const PREF = 'ldc.cue.id';
@@ -22,6 +24,9 @@ export function mountCue(ctx) {
   const { api, st, $, esc, banner, askLogin, canOperate } = ctx;
   let cue = null;          // { id, name, running, step, count, steps: [{ index, name, note, fadeIn, hold }] }
   let wanted = localStorage.getItem(PREF);
+  // ---- 🎭 Probe: Schritte nur hier im Browser durchgehen – keine Befehle ans Licht, das Raumbild zeigt den Schritt (st.preview)
+  let probe = null;          // { step: -1 … count-1 } solange die Probe läuft
+  const view = () => (probe ? { running: probe.step >= 0, step: probe.step, paused: false } : cue || { running: false, step: -1 });
 
   const chasers = () => (st.fnList || []).filter((f) => f.type === 'Chaser' || f.type === 'Sequence');
 
@@ -135,6 +140,7 @@ export function mountCue(ctx) {
     trackCue(cue); renderTimer(); renderSongBar();
     const info = $('#cueInfo');
     if (!cue) {
+      if (st.preview?.probe) st.preview = null;
       $('#cueCur').textContent = '–'; $('#cueCurNote').textContent = ''; $('#cueNext').textContent = '–'; $('#cueNextNote').textContent = '';
       $('#cueCurNotes').innerHTML = ''; $('#cueNextNotes').textContent = ''; renderNextPreview(null);
       $('#cueList').innerHTML = `<li class="emptyli">${emptyCard({ icon: '📋', title: t('Noch kein Ablauf'),
@@ -143,27 +149,30 @@ export function mountCue(ctx) {
       info.textContent = '';
       return;
     }
-    const cur = cue.running ? stepAt(cue.step) : null;
-    const nextIndex = cue.running ? cue.step + 1 : 0;
+    const v = view();
+    const cur = v.running ? stepAt(v.step) : null;
+    const nextIndex = v.running ? v.step + 1 : 0;
     const next = stepAt(nextIndex);
-    $('#cueCur').textContent = cur ? `${cue.step + 1}. ${stepName(cur)}${cur && songLive(cur) && song.name ? ' › ' + partName(song) : ''}` : (cue.running ? '…' : t('noch nicht gestartet'));
+    $('#cueCur').textContent = cur ? `${v.step + 1}. ${stepName(cur)}${cur && !probe && songLive(cur) && song.name ? ' › ' + partName(song) : ''}` : (v.running ? '…' : probe ? t('Probe – noch vor dem ersten Schritt') : t('noch nicht gestartet'));
     $('#cueCurNote').textContent = cur ? stepTitle(cur.note) : '';
-    { const h = showNotes() && cur ? notesFor(cur, true) : ''; const el = $('#cueCurNotes'); if (el._h !== h) { el._h = h; el.innerHTML = h; } el.hidden = !h; }
-    $('#cueNext').textContent = next ? `${nextIndex + 1}. ${stepName(next)}` : (cue.running ? t('Ende des Ablaufs') : '–');
+    /* in der Probe Notizen immer groß zeigen */
+    { const h = (showNotes() || probe) && cur ? notesFor(cur, !probe) : ''; const el = $('#cueCurNotes'); if (el._h !== h) { el._h = h; el.innerHTML = h; } el.hidden = !h; }
+    $('#cueNext').textContent = next ? `${nextIndex + 1}. ${stepName(next)}` : (v.running ? t('Ende des Ablaufs') : '–');
     $('#cueNextNote').textContent = next ? stepTitle(next.note) : '';
-    { const tx = showNotes() ? notesShort(next) : ''; $('#cueNextNotes').textContent = tx ? '📝 ' + tx : ''; $('#cueNextNotes').hidden = !tx; }
+    { const tx = showNotes() || probe ? notesShort(next) : ''; $('#cueNextNotes').textContent = tx ? '📝 ' + tx : ''; $('#cueNextNotes').hidden = !tx; }
     renderNextPreview(next);
+    renderProbe(cur);
     // Zustands-Rahmen: neuer Schritt mit Einblendzeit – Rahmen von „Jetzt“ und der Zeile füllt sich während des Einblendens
-    const fk = cue.id + ':' + (cue.running ? cue.step : -1);
-    if (fk !== fadeKey) { if (fadeKey !== null && cur?.fadeIn > 0) { frameFade(`#cueList li[data-step="${cue.step}"]`, cur.fadeIn); frameFade('#areaCue .cuecard.cur', cur.fadeIn); } fadeKey = fk; }
+    const fk = (probe ? 'p' : '') + cue.id + ':' + (v.running ? v.step : -1);
+    if (fk !== fadeKey && !probe) { if (fadeKey !== null && cur?.fadeIn > 0) { frameFade(`#cueList li[data-step="${cue.step}"]`, cur.fadeIn); frameFade('#areaCue .cuecard.cur', cur.fadeIn); } fadeKey = fk; }
     renderNotesToggle();
-    info.textContent = t('{n} Schritte', { n: cue.count }) + (cue.running ? ' · ' + t('läuft') : '');
-    $('#cueGo').textContent = cue.running ? t('Weiter ▶') : t('Start ▶');
-    $('#cueList').innerHTML = cue.steps.map((s) => { const isCur = cue.running && s.index === cue.step; return `<li data-step="${s.index}" class="${isCur ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''} ${songOfChaser(s.function) ? 'song' : ''} ${isShow(s) ? 'showstep' : ''}">
-      <span class="n">${s.index + 1}</span><span><b>${esc(stepName(s))}</b>${hasNotes(s) ? ` <span class="ntmark" title="${t('hat Notizen')}" aria-label="${t('hat Notizen')}">📝</span>` : ''}${stepTitle(s.note) ? `<br><span class="note">${esc(stepTitle(s.note))}</span>` : ''}${showNotes() && stepText(s.note) ? `<span class="ntline">${esc(stepText(s.note))}</span>` : ''}${songParts(s, isCur)}${showPart(s, isCur)}</span>
+    info.textContent = t('{n} Schritte', { n: cue.count }) + (probe ? ' · ' + t('Probe – das Licht ändert sich nicht') : cue.running ? ' · ' + t('läuft') : '');
+    $('#cueGo').textContent = v.running ? t('Weiter ▶') : t('Start ▶');
+    $('#cueList').innerHTML = cue.steps.map((s) => { const isCur = v.running && s.index === v.step; return `<li data-step="${s.index}" class="${isCur ? 'cur' : ''} ${s.index === nextIndex && next ? 'next' : ''} ${songOfChaser(s.function) ? 'song' : ''} ${isShow(s) ? 'showstep' : ''}">
+      <span class="n">${s.index + 1}</span><span><b>${esc(stepName(s))}</b>${hasNotes(s) ? ` <span class="ntmark" title="${t('hat Notizen')}" aria-label="${t('hat Notizen')}">📝</span>` : ''}${stepTitle(s.note) ? `<br><span class="note">${esc(stepTitle(s.note))}</span>` : ''}${showNotes() && stepText(s.note) ? `<span class="ntline">${esc(stepText(s.note))}</span>` : ''}${songParts(s, isCur && !probe)}${probe ? '' : showPart(s, isCur)}</span>
       <span class="t">${s.fadeIn ? t('Einblenden {time}', { time: secs(s.fadeIn) }) + ' · ' : ''}${holdText(s)}</span></li>`; }).join('');
     // nur bei einem neuen Schritt zur aktuellen Zeile scrollen – ein neuer Lied-Teil soll das Scrollen nicht stören
-    const key = cue.id + ':' + (cue.running ? cue.step : -1);
+    const key = fk;
     if (key !== scrolledTo) {
       const first = scrolledTo === null; scrolledTo = key;
       /* neuer Schritt: nach oben zu „Jetzt / Als Nächstes“ (mit Notizen) scrollen, damit man sieht, was jetzt dran ist –
@@ -185,26 +194,65 @@ export function mountCue(ctx) {
     const shown = Number($('#cueSel')?.value);
     if (!cue && shown && shown !== selId) { wanted = String(shown); await load(shown); }   // gewünschter Ablauf gelöscht: der angezeigte
     if (!cue) return;
+    if (probe) { probeAct(method, extra); return; }   /* Probe: nur hier im Browser, nichts ans Licht */
     if (!canOperate()) { askLogin(); return; }
     try {
       const r = await api.call(method, { id: cue.id, ...extra });
       stateSeq++; cue.running = r.running; cue.step = r.step; if ('paused' in r) cue.paused = r.paused; render();
     } catch (e) { banner(t('Ablauf: {error}', { error: e.message }), 'bad'); }
   }
+  // ---- 🎭 Probe
+  function probeAct(method, extra) {
+    const n = cue.steps.length;
+    if (method === 'cue.go') probe.step = Math.min(n - 1, probe.step + 1);
+    else if (method === 'cue.back') probe.step = Math.max(0, probe.step - 1);
+    else if (method === 'cue.goto') probe.step = Math.max(0, Math.min(n - 1, Number(extra.step) || 0));
+    else if (method === 'cue.stop') probe.step = -1;
+    render();
+  }
+  /** Vorschau des Probe-Schritts im Raumbild und klein unter „Jetzt“ */
+  function renderProbe(cur) {
+    const card = $('#areaCue .cuecard.cur'); if (!card) return;
+    let box = card.querySelector('.cueprobepv');
+    if (!box) { box = document.createElement('div'); box.className = 'cueprobepv'; card.append(box); }
+    if (!probe) { box.hidden = true; box._h = ''; probeKey = ''; if (st.preview?.probe) st.preview = null; return; }
+    const look = cur ? stepLook(st.show, cur, cue) : null;
+    const h = look ? ctx.frames?.miniRoom(look, t('Vorschau Schritt {n}', { n: probe.step + 1 })) || '' : `<p class="muted small">${cur ? t('Für diesen Schritt gibt es keine Vorschau (z. B. Effekt oder Show).') : t('„Start ▶“ zeigt den ersten Schritt – nur hier, nicht im Raum.')}</p>`;
+    if (box._h !== h) { box._h = h; box.innerHTML = h; }
+    box.hidden = false;
+    const key = `${cue.id}:${probe.step}`;
+    if (key !== probeKey || st.show !== probeShow || (look && !st.preview?.probe)) { probeKey = key; probeShow = st.show; st.preview = lookStore(st.show, look, st.store); }
+  }
+  let probeKey = '', probeShow = null;
+  function setProbe(on) {
+    if (on && !cue) return;
+    probe = on ? { step: -1 } : null;
+    document.body.classList.toggle('cue-probe', !!probe);
+    const b = $('#cueProbe'); b.classList.toggle('on', !!probe); b.setAttribute('aria-pressed', String(!!probe));
+    if (probe) ctx.ensureStage?.();
+    render();
+  }
+  $('#cueProbe').onclick = () => setProbe(!probe);
+  setBlindSource('probe', () => (probe && !$('#areaCue').hidden ? t('Probe: Schritt {n} von {m}', { n: Math.max(0, probe.step + 1), m: cue?.steps.length || 0 }) : false));
+  // Bereich verlassen (anderer Bereich, Bediener-Modus): Probe beenden, sonst zeigte das Raumbild weiter den Probe-Schritt
+  setInterval(() => { if (probe && ($('#areaCue').hidden || document.body.classList.contains('opmode'))) setProbe(false); }, 500);
+  $('#cueCheat').onclick = () => openPrint(api, banner, { what: 'cheat', st });
+  $('#cueRemote').onclick = () => ctx.remoteAdmin?.open({ chaser: cue?.id });
+
   // Countdown für Schritte mit fester Haltezeit (und Pause)
   function renderTimer() {
     const box = $('#cueTimer'); if (!box) return;
-    const paused = !!(cue?.running && cue.paused);
+    const paused = !probe && !!(cue?.running && cue.paused);
     $('#cuePaused').hidden = !paused;
     $('#areaCue .cuecard.cur')?.classList.toggle('paused', paused);
     // Pause immer neben Weiter/Stopp (auch bei Schritten „bis Weiter“), solange der Ablauf läuft
     const pb = $('#cuePause');
-    pb.disabled = !cue?.running;
+    pb.disabled = !cue?.running || !!probe;
     pb.innerHTML = paused ? `▶<span class="lbl"> ${t('Fortsetzen')}</span>` : `<svg class="ic" viewBox="0 0 16 16" width="1em" height="1em" aria-hidden="true"><path fill="currentColor" d="M3 2h3.5v12H3zM9.5 2H13v12H9.5z"/></svg><span class="lbl"> ${t('Pause')}</span>`;
     pb.setAttribute('aria-label', paused ? t('Fortsetzen') : t('Pause'));
     pb.classList.toggle('paused', paused);
-    const step = cue && cue.running ? stepAt(cue.step) : null;
-    const left = cueRemaining(cue, step);
+    const step = cue && cue.running && !probe ? stepAt(cue.step) : null;
+    const left = step ? cueRemaining(cue, step) : null;
     box.hidden = left === null;
     if (left === null) return;
     const total = (Number(step.fadeIn) || 0) + Number(step.hold);
@@ -216,7 +264,7 @@ export function mountCue(ctx) {
   $('#cuePause').onclick = () => act('cue.pause', { on: !cue?.paused });   // ausdrücklich, kein Umschalten (doppelter Tipp)
 
   uiSelect($('#cueSel'), { acOf: (o) => (o.textContent.includes('🎵') ? 'song' : 'cue'), title: t('Ablauf wählen') });   /* eigenes Auswahlfeld (uiselect.js) */
-  $('#cueSel').addEventListener('change', (e) => { wanted = e.target.value; localStorage.setItem(PREF, wanted); load(wanted); });
+  $('#cueSel').addEventListener('change', (e) => { wanted = e.target.value; localStorage.setItem(PREF, wanted); if (probe) probe.step = -1; load(wanted); });
   // aus „Einrichten › Alle Funktionen“: diesen Ablauf wählen
   window.addEventListener('ldc:cue-select', (e) => { wanted = String(e.detail); localStorage.setItem(PREF, wanted); renderSelect(); load(wanted); });
   // im Planer öffnen (Einrichten › Planer): gespeicherter Plan oder aus den Schritten gebaut
@@ -341,5 +389,8 @@ export function mountCue(ctx) {
       return false;
     },
     get current() { return cue; },
+    /** 🎭 Probe an/aus (Tests, Bediener-Modus) */
+    probe(on) { setProbe(on); },
+    get probing() { return probe ? probe.step : null; },
   };
 }

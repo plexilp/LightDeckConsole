@@ -787,6 +787,45 @@ explican con palabras sencillas:
 - **⚙ Ajustes › Este dispositivo › Mostrar explicaciones** activa y desactiva los ⓘ. Por defecto está **activado**: LightDeck está
   hecho para personas sin conocimientos de iluminación; quien conoce las palabras lo desactiva una vez. En modo quiosco no hay ⓘ.
 
+## Cuando importa: modo operador, ensayo, chuleta, mando del orador
+
+### 🙋 Modo operador «solo lo necesario»
+
+Para voluntarios que solo deben manejar: **⚙ Ajustes › Proyecto › 🙋 Modo operador** (a partir de técnico). Activa **Modo operador
+activado** y marca debajo lo que debe aparecer: ambientes (escenas), secuencias y efectos.
+
+- Quien inicie sesión con el **PIN de operador** o una cuenta de operador (o pueda «manejar» sin iniciar sesión) solo ve **mosaicos
+  grandes** de lo autorizado, para cada secuencia autorizada **Ahora / A continuación** con **◀ Atrás** y **Siguiente ▶**, abajo
+  **Blackout**, **■ Apagar todo** (mantener pulsado) y **🆘 Emergencia**, arriba la conexión y el resultado de **✓ ¿Listo?**. Allí no se
+  puede configurar nada.
+- La propia consola también permite a los operadores solo lo autorizado (más Blackout, Apagar todo y ambientes de emergencia), nada más,
+  ni siquiera desde otros programas. La interfaz clásica de QLC+ queda bloqueada para los operadores.
+- Un dispositivo puede fijarse en esta vista: **⚙ › Este dispositivo › 🙋 Modo operador en este dispositivo** (p. ej. la tableta junto
+  al altar). **✕ Salir del modo operador** requiere permisos de técnico o administrador.
+
+### 🎭 Ensayo y 🗒 chuleta
+
+- **Secuencia › 🎭 Ensayo:** recorrer la secuencia a ciegas de antemano. **Iniciar ▶ / Siguiente ▶ / ◀ / ■** solo actúan en este
+  dispositivo; la luz de la sala **no** cambia. La vista de la sala y la pequeña vista previa bajo «Ahora» muestran el paso, las notas se
+  ven grandes y arriba aparece «A ciegas – Ensayo: paso …». Pulsar de nuevo **🎭 Ensayo** (u otra sección) termina el ensayo.
+- **Secuencia › 🗒 Chuleta** (o **☰ › 🖨 Imprimir › 🗒 Chuleta**): «qué pulsar y cuándo» para imprimir, con número de paso, indicación
+  (nota, canción con partes), qué pulsar (**Iniciar ▶**, **Siguiente ▶** o «avanza solo») y los tiempos. Vertical u horizontal,
+  **letra grande** para la poca luz junto a la consola.
+
+### 📣 Mando del orador
+
+Un enlace propio con PIN para orador, pastor o presentador: solo **Siguiente** y **Atrás** en **una** secuencia. Configuración (a partir
+de técnico): **Secuencia › ⋯ › 📣 Mando del orador** o **⚙ › Conexión y dispositivos**. Elige nombre, secuencia, PIN (vacío = aleatorio,
+4 dígitos; propio de 4–6 dígitos) y **Válido** (p. ej. 12 horas), luego **＋ Crear**.
+
+- Después aparecen **código QR, enlace y PIN**, **solo ahora**. Escanea con el móvil (misma wifi que la consola) e introduce el PIN. La
+  página muestra en grande **Ahora** y **A continuación** con notas, **◀ Atrás** y **Siguiente ▶** y si hay conexión. La pantalla se
+  mantiene encendida (desactivable) y los punteros de presentación (Re Pág/Av Pág) también funcionan. Funciona por HTTP y HTTPS.
+- El enlace **no puede hacer nada más**: ni otras secuencias, ni escenas, ni configuración. Los PIN incorrectos se frenan (bloqueo tras
+  5 intentos en un minuto; tras 100 PIN incorrectos, total – entonces **⟳ Regenerar**) y todo queda en el registro de administración.
+- **⟳ Regenerar** crea un enlace y un PIN nuevos: el enlace anterior y los móviles conectados dejan de funcionar al instante.
+  **Eliminar** termina el mando. Pasado el plazo de validez, el enlace deja de funcionar.
+
 ## Preguntas frecuentes
 
 ### El foco no se enciende aunque la escena esté activa

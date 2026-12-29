@@ -4387,8 +4387,9 @@ await step('Menü: Update zeigt die Fassung und ob es eine neuere gibt', async (
   /* Windows: Update direkt installieren, mit Fortschritt (Zustände wie vom Server; erneut senden, falls die eigene Prüfung dazwischenkommt) */
   const win = { available: true, running: false, current: { commit: 'alt0000', channel: 'entwicklungsstand' }, latest: { commit: 'neu1111' }, mode: 'installer',
     download: 'https://github.com/plexilp/LightDeckConsole/releases/download/entwicklungsstand/LightDeck-Console-Windows.exe' };
-  await page.waitForFunction((s) => { window.ldc.api.emit('system.update', s); return !!document.querySelector('#upBody #upRun'); }, { timeout: T(3000) }, win);
-  const upHtml = await page.$eval('#upBody', (e) => e.innerHTML);
+  /* die echte Prüfung des Servers (ohne Netz: „Keine Verbindung …“) kann zwischen Senden und Lesen ankommen – im selben Durchlauf lesen */
+  const upHtml = await page.waitForFunction((s) => { window.ldc.api.emit('system.update', s); const h = document.querySelector('#upBody')?.innerHTML || '';
+    return document.querySelector('#upBody #upRun') && /Update installieren/.test(h) ? h : null; }, { timeout: T(5000), polling: 300 }, win).then((h) => h.jsonValue());
   assert.match(upHtml, /Update installieren/);
   assert.match(upHtml, /SmartScreen/, 'Hinweis: Installer nicht signiert');
   assert.match(upHtml, /href="https:\/\/github\.com\/[^"]+LightDeck-Console-Windows\.exe"/, 'Download von Hand bleibt');
@@ -9249,6 +9250,217 @@ await step('Stimmungs-Paket „Gottesdienst“ auf „Unsere Kirche“: Vorschau
   assert.strictEqual((await api('project.extra.get', { key: 'moodPackUndo' })).value ?? null, null);
   await page.waitForSelector('#dlgMood [data-mpapply]', { timeout: T(5000) });
   await page.evaluate(() => document.querySelector('#dlgMood').close());
+});
+
+// ---------------------------------------------------------------- Paket 3: Bediener-Modus, Probe, Spickzettel, Redner-Fernbedienung
+/** Paket 3: Projekt „Unsere Kirche“ mit eigenem Ablauf (Schritte bis „Weiter“, Notizen) */
+const p3Setup = async () => {
+  const api = (m, p) => page.evaluate((a, b) => window.ldc.api.call(a, b), m, p);
+  if (!(await api('function.list')).some((f) => f.name === 'P3 Gottesdienst')) {
+    const c = await exampleCounts('church');
+    await page.evaluate(async () => {
+      const { EXAMPLES } = await import('/app/sim/examples.js'); const { importSimulatorShow } = await import('/app/js/simimport.js');
+      await importSimulatorShow(window.ldc.api, EXAMPLES.church.build());
+    });
+    await waitProject(c, 'Unsere Kirche');
+    const fns = await api('function.list');
+    const scenes = fns.filter((f) => f.type === 'Scene');
+    // Szenen mit Licht (Werte > 0), damit Probe und Raumbild etwas zeigen
+    const lit = [];
+    for (const s of scenes) { const sc = await api('scene.get', { id: s.id }); if (sc.values.some((v) => v.value > 0)) lit.push(s); if (lit.length >= 3) break; }
+    await api('chaser.create', { name: 'P3 Gottesdienst', steps: [
+      { function: lit[0].id, note: 'Einzug\nOrgel spielt, Licht langsam hoch' }, { function: lit[1].id, note: 'Begrüßung\nPastor am Pult' }, { function: lit[2].id, note: 'Predigt' }] });
+    await page.waitForFunction(() => window.ldc.st.fnList?.some((f) => f.name === 'P3 Gottesdienst'), { timeout: T(10000) });
+  }
+  const fns = await api('function.list');
+  const cue = fns.find((f) => f.name === 'P3 Gottesdienst');
+  const steps = (await api('cue.get', { id: cue.id })).steps;
+  const scenes = fns.filter((f) => f.type === 'Scene');
+  return { api, cue, steps, free: scenes.find((s) => s.id === steps[0].function), locked: scenes.find((s) => !steps.some((x) => x.function === s.id)) };
+};
+
+await step('Bediener-Modus: Freigaben in ⚙ › Projekt, Bediener (PIN) sieht nur große Kacheln der Freigaben + Ablauf, Server sperrt den Rest; Handy, Tablet, PC', async () => {
+  const { api, cue, free, locked } = await p3Setup();
+  await api('auth.pin.set', { role: 'operator', pin: '5151' });
+  await api('function.stopAll', { fade: 0 });
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.running)), { timeout: T(10000), polling: 300 });
+  // Freigaben über die Einstellung (Admin): Bediener-Modus an, eine Szene und den Ablauf freigeben
+  await openSettings('projekt');
+  await page.waitForSelector('#stOpMode #opmOn', { timeout: T(5000) });
+  await page.evaluate((ids) => {
+    const tick = (el) => { el.checked = true; el.dispatchEvent(new Event('change', { bubbles: true })); };
+    tick(document.querySelector('#opmOn'));
+    for (const id of ids) tick(document.querySelector(`#stOpMode [data-opmfn="${id}"]`));
+  }, [free.id, cue.id]);
+  await page.waitForFunction((ids) => window.ldc.api.call('project.extra.get', { key: 'operatorMode' }).then((r) => r.value?.enabled && ids.every((i) => r.value.functions.includes(i))), { timeout: T(5000), polling: 300 }, [free.id, cue.id]);
+  await page.screenshot({ path: '/tmp/p3-freigaben-pc.png' });
+  await closeSettings();
+  assert.ok(!(await page.evaluate(() => document.body.classList.contains('opmode'))), 'Admin sieht die normale Oberfläche');
+  // Bediener auf einem zweiten Tab. Chromium läuft hier mit --single-process (kein eigener Browser-Kontext möglich): das Cookie des
+  // Bedieners ersetzt das des Admins – die offene Verbindung der Hauptseite bleibt Admin, am Ende meldet sie sich wieder als Admin an
+  const p2 = await browser.newPage();
+  const errs2 = []; p2.on('pageerror', (e) => errs2.push(e.message));
+  try {
+    await p2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await p2.goto(BASE + '/app/');
+    await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000) });
+    // ohne Gastzugang (früherer Schritt) fragt die Seite gleich nach der Anmeldung – wie ein Ehrenamtlicher mit der Bediener-PIN
+    const asked = await p2.waitForSelector('#dlgLogin[open]', { timeout: T(5000) }).then(() => true).catch(() => false);
+    if (asked) { await p2.type('#lgPin', '5151'); await p2.click('#lgOk'); } else await p2.evaluate((pin) => window.ldc.api.login({ pin }), '5151');
+    await p2.waitForFunction(() => window.ldc.api.role === 'operator' && document.body.classList.contains('opmode') && document.querySelector('#opView [data-opcue]') && !document.querySelector('dialog[open]'), { timeout: T(15000) })
+      .catch(async (e) => { console.log('    Bediener-Seite:', asked, await p2.evaluate(() => JSON.stringify({ role: window.ldc.api.role, op: document.body.className, dlg: [...document.querySelectorAll('dialog[open]')].map((d) => d.id + ':' + d.textContent.slice(0, 80)) }))); throw e; });
+    const shown = await p2.evaluate(() => ({ tiles: [...document.querySelectorAll('#opView [data-opfn]')].map((b) => Number(b.dataset.opfn)),
+      cues: [...document.querySelectorAll('#opView [data-opcue]')].map((b) => Number(b.dataset.opcue)), header: getComputedStyle(document.querySelector('body > header')).display,
+      bars: [...document.querySelectorAll('#opView .opbar button:not([hidden])')].map((b) => b.textContent.trim()) }));
+    assert.deepStrictEqual(shown.tiles, [free.id], 'nur die freigegebene Szene');
+    assert.deepStrictEqual(shown.cues, [cue.id], 'nur der freigegebene Ablauf');
+    assert.strictEqual(shown.header, 'none', 'kein Einrichten, keine normale Kopfzeile');
+    assert.ok(shown.bars.some((x) => /Blackout/.test(x)) && shown.bars.some((x) => /Alles aus/.test(x)), shown.bars.join());
+    await p2.waitForFunction(() => /bereit|Fehler|Warnung/i.test(document.querySelector('#opView [data-opready]').textContent), { timeout: T(15000) });
+    // Kachel antippen startet die Szene, Weiter startet den Ablauf
+    await p2.waitForSelector(`#opView [data-opfn="${free.id}"]:not(.on)`, { timeout: T(5000) });
+    await p2.tap(`#opView [data-opfn="${free.id}"]`);
+    await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === id)?.running), { timeout: T(5000), polling: 200 }, free.id);
+    await p2.tap(`#opView [data-opcue="${cue.id}"] [data-opcueact="go"]`);
+    await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((c) => c.running && c.step === 0), { timeout: T(5000), polling: 200 }, cue.id);
+    await p2.waitForFunction(() => /Einzug/.test(document.querySelector('#opView .opnow b').textContent) && /Orgel/.test(document.querySelector('#opView .opnote')?.textContent || ''), { timeout: T(5000) });
+    // Server: nicht Freigegebenes geht auch per API nicht
+    const denied = await p2.evaluate((id) => window.ldc.api.call('function.start', { id }).then(() => 'ok', (e) => e.code), locked.id);
+    assert.strictEqual(denied, 'forbidden');
+    for (const [name, vp] of [['handy', { width: 390, height: 844, isMobile: true, hasTouch: true }], ['tablet-hoch', { width: 820, height: 1180, isMobile: true, hasTouch: true }],
+      ['tablet-quer', { width: 1180, height: 820, isMobile: true, hasTouch: true }], ['pc', { width: 1280, height: 800, hasTouch: true }]]) {
+      await p2.setViewport(vp); await sleep(400);
+      // nichts ragt aus dem Bild, Knöpfe groß genug zum Tippen
+      const lay = await p2.evaluate(() => ({ over: document.documentElement.scrollWidth - innerWidth,
+        small: [...document.querySelectorAll('#opView button:not([hidden])')].filter((b) => b.offsetParent && b.getBoundingClientRect().height < 40).map((b) => b.textContent.trim()) }));
+      assert.ok(lay.over <= 1, `${name}: seitlich zu breit (${lay.over})`);
+      assert.deepStrictEqual(lay.small, [], `${name}: zu kleine Knöpfe`);
+      await p2.screenshot({ path: `/tmp/p3-bediener-${name}.png` });
+    }
+    // Abmelden zeigt wieder die Gast-Ansicht (ohne Bediener-Modus)
+    await api('function.stop', { id: free.id }); await api('cue.stop', { id: cue.id });
+    assert.deepStrictEqual(errs2, []);
+  } finally {
+    await p2.close();
+    await page.evaluate((pw) => window.ldc.api.login({ user: 'admin', password: pw }), ADMIN_PW);
+    await page.waitForFunction(() => window.ldc.api.connected && window.ldc.api.role === 'admin', { timeout: T(10000) });
+  }
+});
+
+await step('Bediener-Modus auf diesem Gerät: ⚙ › Dieses Gerät schaltet die einfache Ansicht, Verlassen ✕ (Admin)', async () => {
+  await openSettings('geraet');
+  await page.evaluate(() => { const c = document.querySelector('#stOpDevice'); c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await closeSettings();
+  await page.waitForFunction(() => document.body.classList.contains('opmode') && !document.querySelector('#opView').hidden && !document.querySelector('#opView [data-opexit]').hidden, { timeout: T(5000) });
+  await clickNow('#opView [data-opexit]');
+  await page.waitForFunction(() => !document.body.classList.contains('opmode') && localStorage.getItem('ldc.opmode') === '0', { timeout: T(5000) });
+});
+
+await step('🎭 Probe im Ablauf: Weiter/Zurück nur im Browser – Ausgabe (Universe) unverändert, Raumbild zeigt den Schritt, Notizen groß, Blind-Leiste', async () => {
+  const { api, cue, steps } = await p3Setup();
+  await api('function.stopAll', { fade: 0 });
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.running)), { timeout: T(10000), polling: 300 });
+  await page.click('#areas button[data-area="cue"]');
+  await page.evaluate((id) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })), cue.id);
+  await page.waitForFunction((id) => window.ldc.st && document.querySelector('#cueSel').value === String(id) && document.querySelectorAll('#cueList li[data-step]').length === 3, { timeout: T(5000) }, cue.id);
+  const before = await api('universe.values', { universe: 1 });
+  await clickNow('#cueProbe');
+  await page.waitForFunction(() => document.body.classList.contains('cue-probe'), { timeout: T(3000) });
+  await clickNow('#cueGo');
+  await page.waitForFunction(() => /^1\./.test(document.querySelector('#cueCur').textContent) && /Einzug/.test(document.querySelector('#cueCurNote').textContent) && window.ldc.st.preview?.probe, { timeout: T(3000) });
+  assert.match(await page.$eval('#cueCurNotes', (e) => e.textContent), /Orgel spielt/);
+  await page.waitForFunction(() => /Probe/.test(document.querySelector('#sfBands').textContent), { timeout: T(3000) });
+  // Raumbild zeigt den Schritt: die Vorschau hat Werte, die Ausgabe von QLC+ nicht
+  assert.ok(await page.evaluate(() => { const s = window.ldc.st; return s.show.fixtures.some((f) => s.preview.get(f.universe).some((v) => v > 0)); }), 'Vorschau mit Licht');
+  assert.ok(await page.$('#areaCue .cuecard.cur .cueprobepv .sfmini'), 'Mini-Vorschau unter „Jetzt“');
+  await page.screenshot({ path: '/tmp/p3-probe-pc.png' });
+  await clickNow('#cueGo'); await clickNow('#cueGo');
+  await page.waitForFunction(() => /^3\./.test(document.querySelector('#cueCur').textContent), { timeout: T(3000) });
+  await clickNow('#cueBack');
+  await page.waitForFunction(() => /^2\./.test(document.querySelector('#cueCur').textContent), { timeout: T(3000) });
+  await sleep(T(500));
+  const after = await api('universe.values', { universe: 1 });
+  assert.deepStrictEqual(after.values, before.values, 'Ausgabe unverändert');
+  assert.strictEqual((await api('cue.get', { id: cue.id })).running, false, 'Ablauf läuft nicht');
+  // Handy
+  await page.setViewport({ width: 390, height: 844, deviceScaleFactor: 1 }); await sleep(500);
+  await page.screenshot({ path: '/tmp/p3-probe-handy.png' });
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 }); await sleep(300);
+  await clickNow('#cueProbe');
+  await page.waitForFunction(() => !document.body.classList.contains('cue-probe') && !window.ldc.st.preview, { timeout: T(3000) });
+  assert.strictEqual(steps.length, 3);
+});
+
+await step('🗒 Spickzettel: Druckvorschau enthält alle Schritte mit Hinweis, „Start ▶“/„Weiter ▶“ und Notizen; große Schrift', async () => {
+  const { cue } = await p3Setup();
+  await clickNow('#cueCheat');
+  await page.waitForSelector('#dlgPrint[open] [data-what="cheat"].on', { timeout: T(5000) });
+  const txt = async () => page.evaluate(() => document.querySelector('#dlgPrint iframe').contentDocument?.body?.innerText || '');
+  await page.waitForFunction(() => /Spickzettel/.test(document.querySelector('#dlgPrint iframe').contentDocument?.body?.innerText || ''), { timeout: T(10000) });
+  await page.evaluate((id) => { const s = document.querySelector('#dlgPrint [data-sel="cue"]'); s.value = String(id); s.dispatchEvent(new Event('change', { bubbles: true })); }, cue.id);
+  await page.waitForFunction(() => /P3 Gottesdienst/.test(document.querySelector('#dlgPrint iframe').contentDocument?.body?.innerText || ''), { timeout: T(5000) });
+  const t1 = await txt();
+  for (const w of ['Einzug', 'Begrüßung', 'Predigt', 'Start ▶', 'Weiter ▶', 'Orgel spielt']) assert.ok(t1.includes(w), `${w} fehlt: ${t1.slice(0, 300)}`);
+  assert.strictEqual(await page.evaluate(() => document.querySelector('#dlgPrint iframe').contentDocument.querySelectorAll('table.cheat tbody tr').length), 3);
+  await page.evaluate(() => { const s = document.querySelector('#dlgPrint [data-o="size"]'); s.value = 'large'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => /13pt/.test(document.querySelector('#dlgPrint iframe').srcdoc), { timeout: T(3000) });
+  await page.screenshot({ path: '/tmp/p3-spickzettel.png' });
+  await page.evaluate(() => { const s = document.querySelector('#dlgPrint [data-o="size"]'); s.value = 'normal'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.evaluate(() => document.querySelector('#dlgPrint').close());
+});
+
+await step('📣 Redner-Fernbedienung: anlegen (QR, PIN), Seite am Handy mit PIN, Weiter/Zurück schalten den Ablauf, Neu erzeugen sperrt den alten Link', async () => {
+  const { api, cue } = await p3Setup();
+  await api('cue.stop', { id: cue.id }); await sleep(T(300));
+  for (const r of (await api('remote.list')).remotes) await api('remote.delete', { id: r.id });
+  await clickNow('#cueRemote');
+  await page.waitForSelector('#dlgRemote[open] [data-rmcreate]', { timeout: T(5000) });
+  await page.evaluate((id) => { const s = document.querySelector('#dlgRemote [data-rmcue]'); s.value = String(id); }, cue.id);
+  await clickNow('#dlgRemote [data-rmcreate]');
+  await page.waitForSelector('#dlgRemote [data-rmfresh] [data-rmqr] svg', { timeout: T(5000) });
+  const pin = await page.$eval('#dlgRemote [data-rmpin]', (e) => e.textContent.trim());
+  const url = await page.$eval('#dlgRemote [data-rmurl]', (e) => e.href);
+  assert.match(pin, /^\d{4}$/); assert.match(url, /\/app\/redner\.html#[A-Za-z0-9_-]{40,}$/);
+  await page.screenshot({ path: '/tmp/p3-fernbedienung-einrichten.png' });
+  const p2 = await browser.newPage();   /* die Redner-Seite schickt keine Cookies (credentials: 'omit') */
+  const errs2 = []; p2.on('pageerror', (e) => errs2.push(e.message)); p2.on('console', (m) => { if (m.type() === 'error' && !/401|404|410|429/.test(m.text())) errs2.push(m.text()); });
+  try {
+    await p2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
+    await p2.goto(url.replace(/^https?:\/\/[^/]+/, BASE));
+    await p2.waitForSelector('[data-pin]', { timeout: T(10000) }).catch(async (e) => { console.log('    Redner-Seite:', await p2.evaluate(() => document.body.innerText).catch(() => '?'), errs2); throw e; });
+    await p2.type('[data-pin]', '0000'); await p2.click('.rdok');
+    await p2.waitForFunction(() => /falsch/i.test(document.querySelector('[data-err]').textContent), { timeout: T(5000) });
+    await p2.$eval('[data-pin]', (e) => { e.value = ''; });
+    await p2.type('[data-pin]', pin); await p2.click('.rdok');
+    await p2.waitForSelector('[data-act="go"]', { timeout: T(5000) });
+    await p2.waitForFunction(() => document.querySelector('.rdconn').classList.contains('ok'), { timeout: T(5000) });
+    await p2.tap('[data-act="go"]');
+    await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((c) => c.running && c.step === 0), { timeout: T(5000), polling: 200 }, cue.id);
+    await p2.waitForFunction(() => /Einzug/.test(document.querySelector('[data-cur]').textContent) && /Orgel/.test(document.querySelector('[data-curnote]').textContent), { timeout: T(5000) });
+    await sleep(T(500));
+    await p2.tap('[data-act="go"]');
+    await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((c) => c.step === 1), { timeout: T(5000), polling: 200 }, cue.id);
+    await p2.waitForFunction(() => /Begrüßung/.test(document.querySelector('[data-cur]').textContent) && /Predigt/.test(document.querySelector('[data-next]').textContent), { timeout: T(5000) });
+    await sleep(T(500)); await p2.screenshot({ path: '/tmp/p3-redner-handy.png' });
+    await sleep(T(500));
+    await p2.tap('[data-act="back"]');
+    await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((c) => c.step === 0), { timeout: T(5000), polling: 200 }, cue.id);
+    await p2.setViewport({ width: 844, height: 390, isMobile: true, hasTouch: true }); await sleep(400);
+    await p2.screenshot({ path: '/tmp/p3-redner-quer.png' });
+    await p2.setViewport({ width: 820, height: 1180, isMobile: true, hasTouch: true }); await sleep(400);
+    await p2.screenshot({ path: '/tmp/p3-redner-tablet.png' });
+    // Neu erzeugen: die Seite fällt auf „PIN neu eingeben“ bzw. ungültigen Link zurück
+    const id = (await api('remote.list')).remotes[0].id;
+    await api('remote.regenerate', { id });
+    await p2.waitForSelector('[data-pin]', { timeout: T(8000) });
+    assert.deepStrictEqual(errs2, []);
+  } finally { await p2.close(); }
+  for (const r of (await api('remote.list')).remotes) await api('remote.delete', { id: r.id });
+  await api('cue.stop', { id: cue.id });
+  await page.evaluate(() => document.querySelector('#dlgRemote').close());
+  // aufräumen: Bediener-Modus aus, PIN weg
+  await api('project.extra.set', { key: 'operatorMode', value: null });
+  await api('auth.pin.set', { role: 'operator', pin: null });
 });
 
 await step('keine Fehler im Browser', async () => { assert.deepStrictEqual(errors, []); });

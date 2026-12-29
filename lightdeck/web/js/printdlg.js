@@ -28,16 +28,19 @@ function build() {
     <div class="prgrid">
       <div class="propts">
         <div class="prseg" role="group" aria-label="${t('Was drucken?')}">
-          <button type="button" data-what="cue">📋 ${t('Ablauf')}</button><button type="button" data-what="song">🎵 ${t('Lied(er)')}</button><button type="button" data-what="project">📄 ${t('Projekt-Übersicht')}</button></div>
-        <div data-for="cue"><label class="prfield">${t('Ablauf')} <select data-sel="cue" aria-label="${t('Ablauf')}"></select></label></div>
+          <button type="button" data-what="cue">📋 ${t('Ablauf')}</button><button type="button" data-what="song">🎵 ${t('Lied(er)')}</button><button type="button" data-what="project">📄 ${t('Projekt-Übersicht')}</button><button type="button" data-what="cheat">🗒 ${t('Spickzettel')}</button></div>
+        <div data-for="cue cheat"><label class="prfield">${t('Ablauf')} <select data-sel="cue" aria-label="${t('Ablauf')}"></select></label></div>
         <div data-for="song"><label class="prfield">${t('Lied')} <select data-sel="song" aria-label="${t('Lied')}"></select></label></div>
         <fieldset data-for="project"><legend>${t('Abschnitte')}</legend>
           ${part('patch', t('Patchliste'))}${part('groups', t('Gruppen'))}${part('cues', t('Abläufe'))}${part('scenes', t('Szenen'))}${part('palettes', t('Paletten'))}</fieldset>
         <fieldset data-for="cue song"><legend>${t('Inhalt')}</legend>
           ${chk('notes', t('Notizen'), t('(Schritt, Lied, Teil, Funktion)'))}${chk('lineup', t('Besetzung'))}${chk('base', t('Basis-Szene'), t('(mit Farben je Gruppe)'))}
           ${chk('songParts', t('Lied-Teile in Reihenfolge'))}${chk('times', t('Zeiten'), t('(Einblenden, Halten)'))}</fieldset>
-        <fieldset><legend>${t('Farben')}</legend>${chk('swatches', t('Farbfelder'))}${chk('bw', t('Schwarz-Weiß-freundlich'), t('(Farbnamen statt Farbfelder)'))}</fieldset>
-        <fieldset><legend>${t('Platz für eigene Notizen')}</legend>
+        <fieldset data-for="cheat"><legend>${t('Inhalt')}</legend>
+          <p class="muted small">${t('Wann was drücken: je Schritt Nummer, Hinweis (Notiz, Lied-Teil), was zu drücken ist und die Zeiten.')}</p>
+          ${chk('notes', t('Notizen'), t('(Schritt, Lied, Teil, Funktion)'))}${chk('times', t('Zeiten'), t('(Einblenden, Halten)'))}</fieldset>
+        <fieldset data-for="cue song project"><legend>${t('Farben')}</legend>${chk('swatches', t('Farbfelder'))}${chk('bw', t('Schwarz-Weiß-freundlich'), t('(Farbnamen statt Farbfelder)'))}</fieldset>
+        <fieldset data-for="cue song project"><legend>${t('Platz für eigene Notizen')}</legend>
           <div class="prrow" data-for="cue song"><select data-o="space" aria-label="${t('Platz je Schritt')}"><option value="none">${t('kein Platz')}</option><option value="s">${t('wenig (2 Zeilen)')}</option><option value="m">${t('mittel (4 Zeilen)')}</option><option value="l">${t('viel (7 Zeilen)')}</option></select>
             <select data-o="spaceStyle" aria-label="${t('Art')}"><option value="lines">${t('Linien')}</option><option value="box">${t('leerer Kasten')}</option></select></div>
           ${chk('notePage', t('ganze Seite Notizen am Ende'))}</fieldset>

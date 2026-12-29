@@ -93,7 +93,7 @@ export function mountScenes(ctx) {
         overlay.get(fx.universe).set(fx.address - 1 + v.channel, v.value);
       }
     }
-    st.preview = on ? previewStore : null;
+    st.preview = on ? previewStore : (st.preview?.probe ? st.preview : null);   /* 🎭 Probe im Ablauf (cue.js) nicht abschalten */
     document.body.classList.toggle('scpreviewing', on);
   }
   // Richtung des Farbverlaufs: nach der Anordnung der Gruppe (Raster für RGB-Muster) oder nach DMX-Adresse

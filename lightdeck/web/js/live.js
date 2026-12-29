@@ -70,6 +70,8 @@ import { mountHealthCheck } from './healthcheck.js';   /* ✓ Bereit für die Ve
 import { mountGlossary } from './glossary.js';   /* Erklär-Modus: ⓘ an Fachbegriffen, Hilfe › Begriffe */
 import { mountMoodPack } from './moodpack.js';   /* ✨ Stimmungs-Paket (Paket 2) */
 import { mountRigWizard } from './rigwizard.js';   /* 🪄 In 5 Minuten zum Licht (Paket 2) */
+import { mountOpMode } from './opmode.js';   /* 🙋 Bediener-Modus (Paket 3) */
+import { mountRemoteAdmin } from './remote.js';   /* 📣 Redner-Fernbedienung einrichten (Paket 3) */
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -2289,7 +2291,7 @@ const saveState = mountSaveState({ api, $, openProjects: () => projects.open() }
 const conn = mountConnState({ api, $, banner, isBusy: () => !!loading || saveState.saving });
 // ⚙ Einstellungen (Reiter Gerät, Projekt, Verbindung, Zugang, System); #einstellungen/<reiter> öffnet direkt
 mountLayout(api);
-var settings = mountSettings({ ...ctx, conn, access, setupArea, runMenu: (m) => runMenu(m), stageChanged: () => { stage.resize?.(); stage.dirty = true; } });
+var settings = mountSettings({ ...ctx, conn, access, setupArea, runMenu: (m) => runMenu(m), stageChanged: () => { stage.resize?.(); stage.dirty = true; }, onProjectTab: () => opMode?.renderSettings() });
 document.addEventListener('click', (e) => { const b = e.target.closest('[data-settings]'); if (b) { e.preventDefault(); settings.open(b.dataset.settings); } });
 // Orientierung (Redesign R3): Einrichten-Startseite, Brotkrumen, Absprung- und Rückweg-Chips, Suche (Strg+K / 🔍)
 var orient = mountOrient({ ...ctx, kiosk: !!KIOSK, setupArea, roomArea, help, settings, showArea: (a) => showArea(a), extraItems: () => glossary?.items() || [],
@@ -2298,6 +2300,9 @@ var orient = mountOrient({ ...ctx, kiosk: !!KIOSK, setupArea, roomArea, help, se
 var lampFind = mountLampFind(ctx, { showArea: (a) => showArea(a), setupArea, roomArea });
 var ready = mountHealthCheck(ctx, { jump: (go) => orient.jump(go), settings, runMenu: (m) => runMenu(m), lampFind });
 var glossary = mountGlossary(ctx, { help, kiosk: !!KIOSK });
+// Paket 3 (Ideen-Sammlung 3): Bediener-Modus „Nur das Nötigste“ und Redner-Fernbedienung
+var opMode = mountOpMode(ctx, { ready, toggleBlackout, stopAll, holdToConfirm, openSos: () => $('#bSos').click(), sosVisible: () => !$('#bSos').hidden });
+var remoteAdmin = ctx.remoteAdmin = mountRemoteAdmin(ctx);
 $('#tReady').addEventListener('click', () => ready.open());
 $('#fxFind').addEventListener('click', () => lampFind.choose('setup'));
 $('#roomFind').addEventListener('click', () => lampFind.choose('room'));
@@ -2426,7 +2431,7 @@ const stage = new StageView($('#stage'), {
   conflicts: new Set(),
   get show() { return st.show; },
   get store() { return st.preview || st.store; },   // Vorschau (Szenen-Editor): Szenenwerte über der Ausgabe
-  get blackout() { return st.blackout; },
+  get blackout() { return st.preview?.probe ? false : st.blackout; },   // 🎭 Probe zeigt den Schritt, auch bei Blackout
   marks: () => frames?.marks(),   // Zustands-Rahmen an Lampen (Übersteuerung, Probleme, kurz geändert)
   get roomEdit() { return roomArea.editor; },
   fixture: (id) => st.show.fixtures.find((f) => f.id === id),
@@ -2497,7 +2502,7 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, settings, orient, lampFind, ready, glossary, moodPack, rigWizard, dialogs, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, settings, orient, lampFind, ready, glossary, moodPack, rigWizard, opMode, remoteAdmin, dialogs, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

@@ -31,6 +31,7 @@
 #include "ldcapi.h" // LightDeck Console
 #include "ldchttps.h" // LightDeck Console: eingebautes HTTPS
 #include "ldcmcp.h" // LightDeck Console
+#include "ldcremote.h" // LightDeck Console: Redner-Fernbedienung
 #include "webaccessauth.h"
 #include "webaccesssimpledesk.h"
 #include "webaccessnetwork.h"
@@ -438,6 +439,8 @@ WebAccessQml::WebAccessQml(Doc *doc, VirtualConsole *vcInstance, SimpleDesk *sdI
         m_ldcAuth = new LdcAuth(this);
         m_ldcAuthActive = true;
         m_ldcApi->setAuth(m_ldcAuth);
+        m_ldcRemote = new LdcRemote(m_doc, m_ldcApi, this);   // LightDeck Console: Redner-Fernbedienung (eigener Link + PIN)
+        m_ldcApi->setRemote(m_ldcRemote);
     }
     m_ldcMcp = new LdcMcp(m_doc, m_ldcApi, this);   // LightDeck Console: /mcp (Standard aus)
     m_ldcApi->setMcp(m_ldcMcp);
@@ -477,6 +480,10 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     if (m_ldcMcp && m_ldcMcp->handleHttp(req, resp))
         return;
 
+    // LightDeck Console: Redner-Fernbedienung – eigene Sitzung aus Link + PIN, darf nur Weiter/Zurück in einem Ablauf
+    if (m_ldcRemote && m_ldcRemote->handleHttp(req, resp))
+        return;
+
     // LightDeck Console: Anmeldung. Mit -wa wie bisher, sonst über LdcAuth (Rollen, Gast, Sitzungen)
     LdcAuth::Identity ldcIdentity;
     const bool ldcPath = reqUrl == "/api/v2" || reqUrl.startsWith("/api/v2/") || reqUrl == "/app" || reqUrl.startsWith("/app/");
@@ -485,7 +492,9 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
         if (m_ldcAuth->handleHttp(req, resp)) // /api/v2/login, /api/v2/logout
             return;
         ldcIdentity = m_ldcAuth->identify(req);
-        user = WebAccessUser(WebAccessUserLevel(LdcAuth::levelForRole(ldcIdentity.role)));
+        // Bediener-Modus (Freigaben im Projekt): Bediener nur über /app/ – die alte Oberfläche könnte alles starten
+        const bool opLimited = ldcIdentity.role == LdcAuth::Operator && m_ldcApi->operatorRestricted();
+        user = WebAccessUser(WebAccessUserLevel(opLimited ? int(GUEST_LEVEL) : LdcAuth::levelForRole(ldcIdentity.role)));
         user.username = ldcIdentity.user;
         // alte Oberfläche und API v1 nur angemeldet (mindestens Bediener), /app/ und /api/v2 auch für Gäste
         if (!ldcPath && user.level < LOGGED_IN_LEVEL)
@@ -500,6 +509,12 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
             return;
         ldcIdentity.role = LdcApi::roleForLevel(user.level);
         ldcIdentity.user = user.username;
+        // Bediener-Modus auch mit -wa: Bediener nur über /app/ und API v2 (dort Erlaubnisliste)
+        if (!ldcPath && ldcIdentity.role == LdcApi::Operator && m_ldcApi->operatorRestricted())
+        {
+            sendUnauthorized(resp);
+            return;
+        }
     }
 
     // WebSockets und (bei LightDeck-Anmeldung) alle POST-Anfragen nur von derselben Herkunft: Schutz vor
@@ -607,6 +622,10 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
     }
 
     WebAccessUser *user = static_cast<WebAccessUser*>(conn->userData);
+
+    // LightDeck Console: Bediener-Modus kann eingeschaltet werden, während die alte Oberfläche offen ist – je Nachricht prüfen
+    if (user != nullptr && m_ldcApi->operatorRestricted() && LdcApi::roleForLevel(user->level) == LdcApi::Operator)
+        return;
 
     QStringList cmdList = data.split("|");
     if (cmdList.isEmpty())

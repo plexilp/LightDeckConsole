@@ -792,6 +792,45 @@ Fachwörter wie **Universe**, **DMX-Adresse**, **Modus**, **Kanal**, **Gerätety
 - **⚙ Einstellungen › Dieses Gerät › Erklärungen zeigen** schaltet die ⓘ aus und ein. Vorgabe ist **an** – LightDeck ist für Leute
   ohne Licht-Vorwissen gemacht; wer die Wörter kennt, schaltet sie einmal aus. Im Kiosk gibt es keine ⓘ.
 
+## Im Ernstfall: Bediener-Modus, Probe, Spickzettel, Redner-Fernbedienung
+
+### 🙋 Bediener-Modus „Nur das Nötigste“
+
+Für Ehrenamtliche, die nur bedienen sollen: **⚙ Einstellungen › Projekt › 🙋 Bediener-Modus** (ab Techniker). **Bediener-Modus an**
+und darunter abhaken, was erscheinen soll – Stimmungen (Szenen), Abläufe und Effekte.
+
+- Wer mit der **Bediener-PIN** oder einem Bediener-Konto angemeldet ist (oder ohne Anmeldung „bedienen“ darf), sieht dann nur noch
+  **große Kacheln** der Freigaben, je freigegebenem Ablauf **Jetzt / Als Nächstes** mit **◀ Zurück** und **Weiter ▶**, unten
+  **Blackout**, **■ Alles aus** (gedrückt halten) und **🆘 Notfall**, oben die Verbindung und das Ergebnis von **✓ Bereit?**.
+  Einrichten gibt es dort nicht.
+- Auch das Pult selbst lässt Bedienern dann nur die Freigaben zu (dazu Blackout, Alles aus, Notfall-Looks) – nichts anderes, auch nicht
+  über andere Programme. Die klassische QLC+-Oberfläche ist für Bediener dann gesperrt.
+- Ein Gerät lässt sich fest auf diese Ansicht stellen: **⚙ › Dieses Gerät › 🙋 Bediener-Modus auf diesem Gerät** (z. B. das Tablet am
+  Altar). **✕ Bediener-Modus verlassen** geht nur mit Techniker- oder Admin-Rechten.
+
+### 🎭 Probe und 🗒 Spickzettel
+
+- **Ablauf › 🎭 Probe:** den Ablauf vorher blind durchgehen. **Start ▶ / Weiter ▶ / ◀ / ■** schalten nur auf diesem Gerät, das Licht im
+  Raum ändert sich **nicht**. Das Raumbild und die kleine Vorschau unter „Jetzt“ zeigen, wie der Schritt aussieht, die Notizen stehen
+  groß, oben steht „Blind – Probe: Schritt …“. Noch einmal **🎭 Probe** (oder ein anderer Bereich) beendet die Probe.
+- **Ablauf › 🗒 Spickzettel** (oder **☰ › 🖨 Drucken › 🗒 Spickzettel**): „wann was drücken“ zum Ausdrucken – je Schritt Nummer,
+  Hinweis (Notiz, Lied mit Teilen), was zu drücken ist (**Start ▶**, **Weiter ▶** oder „läuft von selbst“) und die Zeiten. Hoch- oder
+  Querformat, **Schrift groß** für schlechtes Licht am Pult.
+
+### 📣 Redner-Fernbedienung
+
+Ein eigener Link mit PIN für Redner, Pastor oder Moderation: nur **Weiter** und **Zurück** in **einem** Ablauf. Einrichten (ab
+Techniker): **Ablauf › ⋯ › 📣 Redner-Fernbedienung** oder **⚙ › Verbindung & Geräte**. Name, Ablauf, PIN (leer = zufällig, 4 Ziffern;
+eigene 4–6 Ziffern) und **Gültig** (z. B. 12 Stunden) wählen, **＋ Anlegen**.
+
+- Danach stehen **QR-Code, Link und PIN** da – **nur jetzt**. Mit dem Handy scannen (gleiches WLAN wie das Pult), PIN eingeben.
+  Die Seite zeigt groß **Jetzt** und **Als Nächstes** mit Notizen, **◀ Zurück** und **Weiter ▶** und ob die Verbindung steht.
+  Der Bildschirm bleibt an (abschaltbar), Präsentations-Klicker (Bild ↑/↓) gehen auch. Funktioniert über HTTP und HTTPS.
+- Der Link kann **nichts anderes** – keine anderen Abläufe, keine Szenen, kein Einrichten. Falsche PINs werden gebremst (nach 5
+  Versuchen in einer Minute gesperrt, nach 100 falschen PINs ganz – dann **⟳ Neu erzeugen**), alles steht im Admin-Protokoll.
+- **⟳ Neu erzeugen** gibt einen neuen Link und eine neue PIN – der alte Link und verbundene Handys gelten sofort nicht mehr.
+  **Löschen** beendet die Fernbedienung. Nach Ablauf der Gültigkeit geht der Link nicht mehr.
+
 ## Häufige Fragen
 
 ### Die Lampe leuchtet nicht, obwohl die Szene an ist

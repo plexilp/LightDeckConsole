@@ -783,6 +783,44 @@ wyjaśnione prostymi słowami:
 - **⚙ Ustawienia › To urządzenie › Pokazuj wyjaśnienia** włącza i wyłącza ⓘ. Domyślnie jest **włączone** – LightDeck jest dla osób bez
   wiedzy o oświetleniu; kto zna te słowa, wyłącza je raz. W trybie kiosku nie ma ⓘ.
 
+## Gdy liczy się chwila: tryb operatora, próba, ściągawka, pilot mówcy
+
+### 🙋 Tryb operatora „tylko to, co potrzebne”
+
+Dla wolontariuszy, którzy mają tylko obsługiwać: **⚙ Ustawienia › Projekt › 🙋 Tryb operatora** (od roli technika). Włącz **Tryb
+operatora włączony** i zaznacz poniżej, co ma się pojawić – nastroje (sceny), przebiegi i efekty.
+
+- Kto jest zalogowany **PIN-em operatora** lub kontem operatora (albo może „obsługiwać” bez logowania), widzi wtedy tylko **duże
+  kafelki** udostępnionych elementów, dla każdego udostępnionego przebiegu **Teraz / Następnie** z **◀ Wstecz** i **Dalej ▶**, na dole
+  **Blackout**, **■ Wszystko wył.** (przytrzymaj) i **🆘 Awaria**, u góry połączenie i wynik **✓ Gotowe?**. Konfiguracji tam nie ma.
+- Sama konsola także pozwala wtedy operatorom tylko na udostępnione elementy (oraz Blackout, Wszystko wył., nastroje awaryjne) – nic
+  więcej, także przez inne programy. Klasyczny interfejs QLC+ jest wtedy dla operatorów zablokowany.
+- Urządzenie można na stałe ustawić w tym widoku: **⚙ › To urządzenie › 🙋 Tryb operatora na tym urządzeniu** (np. tablet przy
+  ołtarzu). **✕ Opuść tryb operatora** wymaga uprawnień technika lub administratora.
+
+### 🎭 Próba i 🗒 ściągawka
+
+- **Przebieg › 🎭 Próba:** przejdź przebieg wcześniej na ślepo. **Start ▶ / Dalej ▶ / ◀ / ■** działają tylko na tym urządzeniu,
+  światło na sali **nie** zmienia się. Widok sali i mały podgląd pod „Teraz” pokazują krok, notatki są duże, u góry widnieje „Na ślepo –
+  Próba: krok …”. Ponowne **🎭 Próba** (lub inna sekcja) kończy próbę.
+- **Przebieg › 🗒 Ściągawka** (lub **☰ › 🖨 Drukuj › 🗒 Ściągawka**): „co i kiedy nacisnąć” do wydruku – dla każdego kroku numer,
+  wskazówka (notatka, pieśń z częściami), co nacisnąć (**Start ▶**, **Dalej ▶** lub „przechodzi sam”) i czasy. Pionowo lub poziomo,
+  **duża czcionka** na słabe światło przy konsoli.
+
+### 📣 Pilot mówcy
+
+Osobny link z PIN-em dla mówcy, pastora lub prowadzącego: tylko **Dalej** i **Wstecz** w **jednym** przebiegu. Konfiguracja (od roli
+technika): **Przebieg › ⋯ › 📣 Pilot mówcy** lub **⚙ › Połączenie i urządzenia**. Wybierz nazwę, przebieg, PIN (puste = losowy,
+4 cyfry; własny 4–6 cyfr) i **Ważny** (np. 12 godzin), potem **＋ Utwórz**.
+
+- Następnie widać **kod QR, link i PIN** – **tylko teraz**. Zeskanuj telefonem (ta sama sieć Wi‑Fi co konsola), wpisz PIN. Strona
+  pokazuje dużo **Teraz** i **Następnie** z notatkami, **◀ Wstecz** i **Dalej ▶** oraz stan połączenia. Ekran pozostaje włączony
+  (można wyłączyć), działają też piloty prezentacyjne (Page ↑/↓). Działa przez HTTP i HTTPS.
+- Link **nie może nic innego** – żadnych innych przebiegów, scen ani konfiguracji. Błędne PIN-y są spowalniane (blokada po 5 próbach
+  w ciągu minuty, po 100 błędnych PIN-ach całkowita – wtedy **⟳ Wygeneruj ponownie**), wszystko trafia do dziennika administratora.
+- **⟳ Wygeneruj ponownie** tworzy nowy link i PIN – stary link i połączone telefony od razu przestają działać. **Usuń** kończy pilota.
+  Po upływie ważności link przestaje działać.
+
 ## Częste pytania
 
 ### Oprawa nie świeci, choć scena jest włączona

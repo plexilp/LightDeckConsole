@@ -62,6 +62,7 @@ class QHttpRequest;
 class QUrl;
 class LdcMcp;
 class LdcHttps;
+class LdcRemote;
 
 /**
  * API v2 von LightDeck Console (siehe lightdeck/KONZEPT.md, Abschnitt 4.2).
@@ -118,6 +119,7 @@ public:
     /** LightDeck Console: MCP-Schnittstelle (ldcmcp.cpp) – Methoden mcp.* der API v2 gehen dorthin */
     void setMcp(LdcMcp *mcp) { m_mcp = mcp; }
     void setHttps(LdcHttps *https) { m_https = https; }   ///< LightDeck Console: eingebautes HTTPS (ldchttps.cpp)
+    void setRemote(LdcRemote *remote) { m_remote = remote; }   ///< LightDeck Console: Redner-Fernbedienung (ldcremote.cpp)
     /** interner Aufruf einer Methode mit gegebener Rolle (für MCP): gleiche Logik und Rechteprüfung wie über den WebSocket */
     QJsonValue callInternal(Role role, const QString &user, const QString &method, const QJsonObject &params,
                             QString &errCode, QString &errMsg);
@@ -196,6 +198,13 @@ private:
     QJsonValue dispatch(Client &client, const QString &method, const QJsonObject &params,
                         QString &errCode, QString &errMsg);
     Role requiredRole(const QString &method) const;
+    /** Bediener-Modus (Projekt "operatorMode", ldcapi_operator.cpp): darf die Rolle Bediener diese Methode mit diesen Parametern?
+     *  false = nur freigegebene Funktionen und Abläufe, Blackout, Alles aus, Notfall (errMsg sagt warum) */
+    bool operatorAllowed(Role role, const QString &method, const QJsonObject &params, QString &errMsg) const;
+public:
+    /** Bediener-Modus aktiv (Freigaben eingeschaltet) – dann keine alte Oberfläche/API v1 für Bediener (webaccess-qml.cpp) */
+    bool operatorRestricted() const;
+private:
     QStringList methodNames() const;
 
     void send(QHttpConnection *conn, const QJsonObject &obj) const;
@@ -326,6 +335,7 @@ private:
     LdcAuth *m_auth = nullptr;
     LdcMcp *m_mcp = nullptr;               ///< LightDeck Console: MCP (ldcmcp.cpp)
     LdcHttps *m_https = nullptr;           ///< LightDeck Console: eingebautes HTTPS (ldchttps.cpp)
+    LdcRemote *m_remote = nullptr;         ///< LightDeck Console: Redner-Fernbedienung (ldcremote.cpp)
     LdcLevels *m_levels = nullptr;
     LdcLog m_log;                          ///< Protokoll für Admins (system.log)
     bool logged(const QString &method) const;

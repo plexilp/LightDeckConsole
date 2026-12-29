@@ -781,6 +781,44 @@ Vaktermen zoals **universe**, **DMX-adres**, **modus**, **kanaal**, **apparaatty
 - **⚙ Instellingen › Dit apparaat › Uitleg tonen** zet de ⓘ uit en aan. Standaard staat het **aan** – LightDeck is gemaakt voor mensen
   zonder lichtkennis; wie de woorden kent, zet het één keer uit. In kioskmodus zijn er geen ⓘ.
 
+## Als het erop aankomt: bedienermodus, repetitie, spiekbriefje, sprekersafstandsbediening
+
+### 🙋 Bedienermodus „alleen het nodige”
+
+Voor vrijwilligers die alleen moeten bedienen: **⚙ Instellingen › Project › 🙋 Bedienermodus** (vanaf technicus). Zet **Bedienermodus
+aan** en vink hieronder aan wat moet verschijnen – sferen (scènes), cuelijsten en effecten.
+
+- Wie met de **bediener-pincode** of een bedieneraccount is aangemeld (of zonder aanmelding mag „bedienen”), ziet dan alleen nog **grote
+  tegels** van de vrijgaven, per vrijgegeven cuelijst **Nu / Hierna** met **◀ Terug** en **Verder ▶**, onderaan **Blackout**,
+  **■ Alles uit** (ingedrukt houden) en **🆘 Noodgeval**, bovenaan de verbinding en het resultaat van **✓ Klaar?**. Instellen kan daar niet.
+- Ook de console zelf staat bedieners dan alleen de vrijgaven toe (plus Blackout, Alles uit, noodsferen) – verder niets, ook niet via
+  andere programma’s. De klassieke QLC+-interface is dan voor bedieners geblokkeerd.
+- Een apparaat kan vast op deze weergave worden gezet: **⚙ › Dit apparaat › 🙋 Bedienermodus op dit apparaat** (bijv. de tablet bij
+  het altaar). **✕ Bedienermodus verlaten** kan alleen met technicus- of beheerdersrechten.
+
+### 🎭 Repetitie en 🗒 spiekbriefje
+
+- **Cuelijst › 🎭 Repetitie:** de cuelijst vooraf blind doorlopen. **Start ▶ / Verder ▶ / ◀ / ■** schakelen alleen op dit apparaat, het
+  licht in de zaal verandert **niet**. De zaalweergave en het kleine voorbeeld onder „Nu” tonen hoe de stap eruitziet, notities staan
+  groot, bovenaan staat „Blind – Repetitie: stap …”. Nogmaals **🎭 Repetitie** (of een ander onderdeel) beëindigt de repetitie.
+- **Cuelijst › 🗒 Spiekbriefje** (of **☰ › 🖨 Afdrukken › 🗒 Spiekbriefje**): „wanneer wat indrukken” om af te drukken – per stap
+  nummer, aanwijzing (notitie, lied met onderdelen), wat in te drukken (**Start ▶**, **Verder ▶** of „loopt vanzelf”) en de tijden.
+  Staand of liggend, **grote letters** voor weinig licht bij de console.
+
+### 📣 Sprekersafstandsbediening
+
+Een eigen link met pincode voor spreker, voorganger of presentator: alleen **Verder** en **Terug** in **één** cuelijst. Instellen (vanaf
+technicus): **Cuelijst › ⋯ › 📣 Sprekersafstandsbediening** of **⚙ › Verbinding & apparaten**. Kies naam, cuelijst, pincode (leeg =
+willekeurig, 4 cijfers; eigen 4–6 cijfers) en **Geldig** (bijv. 12 uur), dan **＋ Aanmaken**.
+
+- Daarna staan **QR-code, link en pincode** er – **alleen nu**. Scan met de telefoon (zelfde wifi als de console), voer de pincode in.
+  De pagina toont groot **Nu** en **Hierna** met notities, **◀ Terug** en **Verder ▶** en of de verbinding er is. Het scherm blijft aan
+  (uitschakelbaar), presentatieklikkers (Page ↑/↓) werken ook. Werkt via HTTP en HTTPS.
+- De link kan **niets anders** – geen andere cuelijsten, geen scènes, niets instellen. Foute pincodes worden afgeremd (na 5 pogingen
+  binnen een minuut geblokkeerd, na 100 foute pincodes helemaal – dan **⟳ Opnieuw maken**), alles staat in het beheerderslogboek.
+- **⟳ Opnieuw maken** geeft een nieuwe link en pincode – de oude link en verbonden telefoons werken meteen niet meer.
+  **Verwijderen** beëindigt de afstandsbediening. Na de geldigheidsduur werkt de link niet meer.
+
 ## Veelgestelde vragen
 
 ### Het armatuur brandt niet, hoewel de scène aan is
