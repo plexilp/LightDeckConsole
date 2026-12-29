@@ -62,7 +62,7 @@
  "Link beenden": "Finalizar enlace",
  "Mit dem Handy oder Tablet scannen (gleiches Netz wie das Pult) – die Vorlage wird heruntergeladen. Der Link gilt 30 Minuten.": "Escanea con el móvil o la tableta (misma red que la consola): se descarga la plantilla. El enlace es válido 30 minutos.",
  "Neues Projekt aus der Vorlage beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.": "¿Empezar un proyecto nuevo con la plantilla?\nSe cierra el proyecto actual: los cambios no guardados se pierden.",
- "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte sowie Audio und Video.": "No incluido: salidas y conexiones, Smart Home, mandos, permisos de operador, accesos, PIN y claves, copias de seguridad, versiones, HTTPS, scripts y audio y vídeo.",
+ "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte, Audio und Video sowie die Besetzung der Lieder.": "No incluido: salidas y conexiones, Smart Home, mandos, permisos de operador, accesos, PIN y claves, copias de seguridad, versiones, HTTPS, scripts, audio y vídeo ni el reparto de las canciones.",
  "Passend": "Compatibles",
  "Projekt „{name}“ auf den Stand vom {time} zurücksetzen?\nDer jetzige Stand wird vorher als Version aufgehoben.": "¿Restablecer el proyecto «{name}» al estado del {time}?\nEl estado actual se guarda antes como versión.",
  "RGB": "RGB",

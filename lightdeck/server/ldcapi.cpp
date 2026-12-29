@@ -1495,6 +1495,7 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         QByteArray xml = params.value("xml").toString().toUtf8();
         if (!xml.contains("<Workspace"))
             return invalid("\"xml\" ist kein QLC+-Projekt (Workspace fehlt)");
+        neutralizeFilePaths(xml, false);   // LightDeck Console: keine Netzwerkpfade/Gerätedateien aus fremden Dateien (ldcapi_template.cpp)
         // eigene Gerätedefinitionen aus dem Abschnitt <LightDeckFixtureDefs> (von project.export) zuerst in die Bibliothek –
         // sonst würden die Lampen beim Laden zu „Generic“ (ldcapi_merge.cpp)
         QJsonArray installed;
@@ -1976,7 +1977,10 @@ QJsonValue LdcApi::dispatchProject(Client &client, const QString &method, const 
         QVariantMap res;
         emit requestAppAction("project.open", QVariantMap{ { "path", path } }, res);
         if (res.contains("error"))
+        {
+            m_companionSkipNext = false;
             return fail("failed", res.value("error").toString());
+        }
         writeCompanion(path);
         if (name == autostartName)
         {

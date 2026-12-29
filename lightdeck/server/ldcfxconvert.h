@@ -22,6 +22,7 @@
 #include <QList>
 #include <QStringList>
 #include <QJsonObject>
+#include <memory>
 
 #include "scenevalue.h"
 
@@ -41,8 +42,22 @@ QStringList caps(const Fixture *fx);
 /** Werte von from (fxi = from->id(), andere werden ignoriert) für to; Ergebnis mit fxi = to->id() */
 QList<SceneValue> convert(const QList<SceneValue> &values, const Fixture *from, const Fixture *to);
 
+/** dieselbe Umrechnung, einmal je Lampenpaar vorbereitet (viele Szenen und Schritte) */
+class Plan
+{
+public:
+    Plan() = default;
+    Plan(const Fixture *from, const Fixture *to);
+    QList<SceneValue> convert(const QList<SceneValue> &values) const;
+private:
+    struct Data;
+    std::shared_ptr<const Data> m;
+};
+
 /** Für die Vorschau: { score, same, compatible, missing: [Fähigkeiten, die to fehlen], colour: "direct"|"converted"|"" } */
 QJsonObject compare(const Fixture *from, const Fixture *to);
+/** wie oben mit schon ermittelten Fähigkeiten (Vorschau: je Lampe nur einmal) */
+QJsonObject compare(const Fixture *from, const Fixture *to, const QStringList &capsFrom, const QStringList &capsTo);
 }
 
 #endif

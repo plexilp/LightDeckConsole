@@ -62,7 +62,7 @@
  "Link beenden": "Zakończ link",
  "Mit dem Handy oder Tablet scannen (gleiches Netz wie das Pult) – die Vorlage wird heruntergeladen. Der Link gilt 30 Minuten.": "Zeskanuj telefonem lub tabletem (ta sama sieć co konsola) – szablon zostanie pobrany. Link jest ważny 30 minut.",
  "Neues Projekt aus der Vorlage beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.": "Rozpocząć nowy projekt z szablonu?\nBieżący projekt zostanie zamknięty – niezapisane zmiany zostaną utracone.",
- "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte sowie Audio und Video.": "Nie zawiera: wyjść i połączeń, Smart Home, pilotów, uprawnień operatora, dostępów, PIN-ów i kluczy, kopii zapasowych, wersji, HTTPS, skryptów oraz audio i wideo.",
+ "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte, Audio und Video sowie die Besetzung der Lieder.": "Nie zawiera: wyjść i połączeń, Smart Home, pilotów, uprawnień operatora, dostępów, PIN-ów i kluczy, kopii zapasowych, wersji, HTTPS, skryptów, audio i wideo ani obsady pieśni.",
  "Passend": "Pasujące",
  "Projekt „{name}“ auf den Stand vom {time} zurücksetzen?\nDer jetzige Stand wird vorher als Version aufgehoben.": "Przywrócić projekt „{name}” do stanu z {time}?\nBieżący stan zostanie najpierw zachowany jako wersja.",
  "RGB": "RGB",

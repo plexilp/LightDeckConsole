@@ -62,7 +62,7 @@
  "Link beenden": "Désactiver le lien",
  "Mit dem Handy oder Tablet scannen (gleiches Netz wie das Pult) – die Vorlage wird heruntergeladen. Der Link gilt 30 Minuten.": "Scanner avec un téléphone ou une tablette (même réseau que la console) – le modèle est téléchargé. Le lien est valable 30 minutes.",
  "Neues Projekt aus der Vorlage beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.": "Commencer un nouveau projet à partir du modèle ?\nLe projet en cours est fermé – les modifications non enregistrées sont perdues.",
- "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte sowie Audio und Video.": "Non inclus : sorties et connexions, Smart Home, télécommandes, autorisations opérateur, accès, codes PIN et clés, sauvegardes, versions, HTTPS, scripts ainsi qu’audio et vidéo.",
+ "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte, Audio und Video sowie die Besetzung der Lieder.": "Non inclus : sorties et connexions, Smart Home, télécommandes, autorisations opérateur, accès, codes PIN et clés, sauvegardes, versions, HTTPS, scripts, audio et vidéo ainsi que la distribution des chants.",
  "Passend": "Compatibles",
  "Projekt „{name}“ auf den Stand vom {time} zurücksetzen?\nDer jetzige Stand wird vorher als Version aufgehoben.": "Restaurer le projet « {name} » à l’état du {time} ?\nL’état actuel est d’abord conservé comme version.",
  "RGB": "RVB",

@@ -4,6 +4,8 @@
 //   LDC_ADMIN_PASSWORD=… node lightdeck/tests/templates_history.test.mjs   (LDC=http://127.0.0.1:9999; Server mit LDC_HISTORY_MAX=60)
 // Stellt am Ende das vorher geladene Projekt wieder her, damit api_v2.test.mjs danach unverändert läuft.
 import assert from 'node:assert';
+import fs from 'node:fs';
+import path from 'node:path';
 import { createRequire } from 'node:module';
 const require = createRequire(import.meta.url);
 const WebSocket = require('ws');
@@ -84,6 +86,8 @@ const B = await addFx('Generic RGBW', 'Dimmer RGBW', 'TB', 10);
 const C = await admin.ok('fixture.add', { manufacturer: 'Generic', model: 'Generic Dimmer', mode: '', channels: 1, name: 'TC', universe: 1, address: 20 }).then(fxId);
 const advent = await admin.ok('scene.create', { name: 'Advent', values: [
   { fixture: A, channel: 0, value: 255 }, { fixture: B, channel: 0, value: 255 }, { fixture: B, channel: 1, value: 200 }, { fixture: C, channel: 0, value: 128 }] });
+const seq = await admin.ok('sequence.create', { name: 'Lauflicht', fixtures: [B] });
+await admin.ok('chaser.steps.set', { id: seq.id, steps: Array.from({ length: 600 }, (_, i) => ({ values: [[B, 0, i % 2 ? 128 : 255], [B, 1, i % 256]], hold: 100 })) });
 await admin.ok('script.create', { name: 'P4 Skript', text: 'systemcommand:/bin/true' }).catch(() => null);
 await admin.ok('project.extra.set', { key: 'songs', value: [{ id: 's1', title: 'Stille Nacht', parts: [] }] });
 await admin.ok('project.extra.set', { key: 'operatorMode', value: { enabled: true, functions: [advent.id] } });
@@ -148,8 +152,10 @@ await step('Übernehmen mit Zuordnung: gleicher Typ weiterbenutzt, anderer RGB-T
   assert.ok(pa.compatible.some((c) => c.id === X && c.same), 'gleicher Typ vorgeschlagen');
   assert.ok(pb.compatible.some((c) => c.id === Y && !c.same && c.compatible), 'ähnlicher Typ vorgeschlagen');
   assert.ok(pb.caps.includes('rgb') && pb.caps.includes('dimmer'), 'Fähigkeiten');
+  const tMerge = Date.now();
   merged = await admin.ok('project.merge', { xml: readRes.xml, templateTitle: 'Advent-Vorlage', fixtures: pv.fixtures.map((f) => f.id), functions: pv.functions.map((f) => f.id),
     extra: { songs: pv.extra.songs.map((s) => s.id) }, fixtureMap: { [pa.id]: X }, fixtureConvert: { [pb.id]: Y }, omitFixtures: [pc.id] });
+  assert.ok(Date.now() - tMerge < 5000, 'Übernehmen schnell: ' + (Date.now() - tMerge) + ' ms');
   const fl = await admin.ok('fixture.list');
   assert.strictEqual(fl.length, 2, 'keine neuen Lampen');
   const sc = (await admin.ok('function.list')).find((f) => f.name === 'Advent');
@@ -160,6 +166,15 @@ await step('Übernehmen mit Zuordnung: gleicher Typ weiterbenutzt, anderer RGB-T
   assert.strictEqual(v(Y, 1), 200, 'WRGB: Rot auf Kanal 2 (Dimmer eingerechnet)');
   assert.ok(vals.every((x) => x.fixture === X || x.fixture === Y), 'weggelassene Lampe fällt weg');
   assert.ok(merged.fixtures.some((x) => x.converted && x.to === Y));
+  // Sequenz auf der umgerechneten Lampe: alle Schritte mit denselben Kanälen, Rot mit Dimmer verrechnet
+  const sq = (await admin.ok('function.list')).find((f) => f.name === 'Lauflicht');
+  const steps = (await admin.ok('cue.get', { id: sq.id })).steps;
+  assert.strictEqual(steps.length, 600);
+  const chans = (st) => st.values.map((v) => `${v[0]}:${v[1]}`).join(',');
+  assert.ok(steps.every((st) => chans(st) === chans(steps[0])), 'gleiche Kanäle in jedem Schritt');
+  const red = (st) => st.values.find((v) => v[0] === Y && v[1] === 1)?.[2];
+  assert.strictEqual(red(steps[3]), Math.round(3 * 128 / 255), 'Rot × Dimmer');
+  assert.strictEqual(red(steps[4]), 4);
   const songs = (await admin.ok('project.extra.get', { key: 'songs' })).value;
   assert.ok(songs.some((s) => s.title === 'Stille Nacht'), 'Lied übernommen');
   assert.ok(merged.undoable && merged.undoGroup, 'ein Rückgängig-Schritt');
@@ -214,6 +229,18 @@ await step('Feindliche Vorlagen: zu groß, zu viele Einträge, Pfade, falsche JS
   assert.ok(Date.now() - t0 < 5000, 'schnell abgewiesen');
   const r = await admin.call('project.template.export', { title: 'x', preview: 'data:image/svg+xml;base64,PHN2Zz4=' });
   assert.strictEqual(r.error?.code, 'invalid', 'Export: nur JPEG/PNG als Vorschau');
+});
+await step('Fremde Vorlage wird bereinigt: Anmeldename (Creator), Monitor-Pfade, Netzwerkpfade in Bild-Mustern, Skripte, Steuerzeichen', async () => {
+  const qxw = `<?xml version="1.0"?><!DOCTYPE Workspace><Workspace><Creator><Name>Q Light Controller Plus</Name><Version>5</Version><Author>Max Mustermann</Author></Creator>
+    <Engine><InputOutputMap><Universe Name="U1" ID="0" Passthrough="1"><Output Plugin="ArtNet" Line="0"><PluginParameters outputIP="10.9.8.7"/></Output></Universe></InputOutputMap>
+    <Function ID="1" Type="RGBMatrix" Name="Bild"><Speed FadeIn="0" FadeOut="0" Duration="500"/><Direction>Forward</Direction><RunOrder>Loop</RunOrder>
+      <Algorithm Type="Image"><Filename>\\\\angreifer\\freigabe\\bild.png</Filename><Animation>Static</Animation></Algorithm><FixtureGroup>0</FixtureGroup></Function>
+    <Function ID="2" Type="Script" Name="Böse"><Command>systemcommand:rm</Command></Function>
+    <Monitor DisplayMode="0"><Background>/home/max/geheim.png</Background></Monitor></Engine></Workspace>`;
+  const r = await admin.ok('project.template.read', { data: makeZip([{ name: 'template.json', data: JSON.stringify({ format: 'lightdeck-template', version: 1, title: 'A\u202Egnp.exe\u200B' }) }, { name: 'project.qxw', data: qxw }]).toString('base64') });
+  for (const bad of ['Mustermann', 'angreifer', 'freigabe', 'Monitor', 'geheim', 'systemcommand', '10.9.8.7', '<Output']) assert.ok(!r.xml.includes(bad), 'nicht enthalten: ' + bad);
+  assert.ok(r.xml.includes('<Filename>bild.png</Filename>'), 'nur der Dateiname');
+  assert.strictEqual(r.meta.title, 'Agnp.exe', 'keine Richtungs-/unsichtbaren Zeichen');
 });
 await step('Feindliche Zuordnung: fixtureConvert/omitFixtures mit falschen Typen werden ignoriert', async () => {
   const pv = await admin.ok('project.merge.preview', { xml: readRes.xml });
@@ -310,9 +337,13 @@ await step('Auf Stand zurück: Unterschiede, nur Admin mit Bestätigung, jetzige
   assert.ok(h.entries.some((e) => e.act === 'restored'), 'im Verlauf');
 });
 
-// ---------------------------------------------------------------- Aufräumen: vorheriges Projekt wieder laden
+// ---------------------------------------------------------------- Aufräumen: vorheriges Projekt wieder laden, eigene Projekte löschen
 await admin.ok('project.import', { xml: before.xml });
 await sleep(1500);
+// api_v2.test.mjs erwartet einen leeren Projektordner (Server und Test laufen auf demselben Rechner)
+const dir = (await admin.ok('project.files.list')).dir;
+for (const n of [SRC, DST, VER]) for (const f of [`${n}.qxw`, `${n}.lightdeck.json`, `.versions/${n}`]) fs.rmSync(path.join(dir, f), { recursive: true, force: true });
+assert.ok(!(await admin.ok('project.files.list')).files.some((f) => f.name.startsWith('P4 ')), 'Projekte des Tests gelöscht');
 const after = await admin.ok('project.info');
 const pinsAfter = (await admin.ok('auth.settings.get')).pins;
 assert.deepStrictEqual(pinsAfter, pinsBefore, 'PINs wie vorher');

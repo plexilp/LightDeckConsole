@@ -62,7 +62,7 @@
  "Link beenden": "End link",
  "Mit dem Handy oder Tablet scannen (gleiches Netz wie das Pult) – die Vorlage wird heruntergeladen. Der Link gilt 30 Minuten.": "Scan with a phone or tablet (same network as the console) – the template is downloaded. The link is valid for 30 minutes.",
  "Neues Projekt aus der Vorlage beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.": "Start a new project from the template?\nThe current project is closed – unsaved changes are lost.",
- "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte sowie Audio und Video.": "Not included: outputs and connections, Smart Home, remotes, operator releases, accounts, PINs and keys, backups, versions, HTTPS, scripts as well as audio and video.",
+ "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte, Audio und Video sowie die Besetzung der Lieder.": "Not included: outputs and connections, Smart Home, remotes, operator releases, accounts, PINs and keys, backups, versions, HTTPS, scripts, audio and video as well as the song line-ups.",
  "Passend": "Matching",
  "Projekt „{name}“ auf den Stand vom {time} zurücksetzen?\nDer jetzige Stand wird vorher als Version aufgehoben.": "Reset project “{name}” to the state of {time}?\nThe current state is kept as a version first.",
  "RGB": "RGB",

@@ -62,7 +62,7 @@
  "Link beenden": "Link beëindigen",
  "Mit dem Handy oder Tablet scannen (gleiches Netz wie das Pult) – die Vorlage wird heruntergeladen. Der Link gilt 30 Minuten.": "Scan met telefoon of tablet (zelfde netwerk als de lichttafel) – het sjabloon wordt gedownload. De link is 30 minuten geldig.",
  "Neues Projekt aus der Vorlage beginnen?\nDas laufende Projekt wird geschlossen – nicht gespeicherte Änderungen gehen verloren.": "Nieuw project uit het sjabloon beginnen?\nHet huidige project wordt gesloten – niet-opgeslagen wijzigingen gaan verloren.",
- "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte sowie Audio und Video.": "Niet inbegrepen: uitgangen en aansluitingen, Smart Home, afstandsbedieningen, vrijgaven voor bedieners, toegang, pincodes en sleutels, back-ups, versies, HTTPS, scripts en audio en video.",
+ "Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte, Audio und Video sowie die Besetzung der Lieder.": "Niet inbegrepen: uitgangen en aansluitingen, Smart Home, afstandsbedieningen, vrijgaven voor bedieners, toegang, pincodes en sleutels, back-ups, versies, HTTPS, scripts, audio en video en de bezetting van de liederen.",
  "Passend": "Passend",
  "Projekt „{name}“ auf den Stand vom {time} zurücksetzen?\nDer jetzige Stand wird vorher als Version aufgehoben.": "Project „{name}” terugzetten naar de stand van {time}?\nDe huidige stand wordt eerst als versie bewaard.",
  "RGB": "RGB",

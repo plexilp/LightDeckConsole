@@ -222,6 +222,8 @@ private:
     };
     QHash<QByteArray, TemplateShare> m_templateShares;   ///< SHA-256 des Link-Zufalls → Datei
     QByteArray templateSanitize(const QByteArray &xml, QJsonObject &removed) const;
+    /** Dateipfade (<Filename>, <Source>) aus fremden Projekten entschärfen (Netzwerkpfade, Gerätedateien, ..) – ldcapi_template.cpp */
+    static void neutralizeFilePaths(QByteArray &xml, bool baseNameOnly);
     QJsonValue dispatchTemplate(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
 
     QJsonValue dispatch(Client &client, const QString &method, const QJsonObject &params,

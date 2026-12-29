@@ -54,7 +54,7 @@ export function mountTemplates(ctx) {
         <label class="check"><input type="checkbox" data-tp checked> ${esc(t('Raumbild als Vorschau mitgeben'))}</label>
         <div class="tplprev" data-tpimg></div>
       </div>
-      <p class="small muted">${esc(t('Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte sowie Audio und Video.'))}</p>
+      <p class="small muted">${esc(t('Nicht enthalten: Ausgänge und Anschlüsse, Smart Home, Fernbedienungen, Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS, Skripte, Audio und Video sowie die Besetzung der Lieder.'))}</p>
       <div data-share></div>
       <div class="row wrap end"><button type="button" class="primary" data-tdl>⬇ ${esc(t('Vorlage herunterladen'))}</button>
         <button type="button" data-tsh>🔗 ${esc(t('Als Link teilen (QR-Code)'))}</button><span class="grow"></span><button value="ok">${esc(t('Schließen'))}</button></div></form>`;
@@ -252,14 +252,14 @@ export function mountTemplates(ctx) {
       try { await api.call('project.new'); } catch (e) { banner(tServer(e.message), 'bad'); return; }
     }
     try {
-      [pv, own] = await Promise.all([api.call('project.merge.preview', { xml: tpl.xml, compatible: true }), api.call('fixture.list')]);
+      [pv, own] = await Promise.all([api.call('project.merge.preview', { xml: tpl.xml, compatible: true, template: true }), api.call('fixture.list')]);
       own = (own || []).slice().sort((a, b) => a.universe - b.universe || a.address - b.address);
       for (const n of pv.notes || []) banner(tServer(n), 'bad');
       suggest(); step = 3; render();
     } catch (e) { banner(t('Vorlage lesen: {error}', { error: tServer(e.message) }), 'bad'); }
   }
   async function go() {
-    const params = { xml: tpl.xml, templateTitle: tpl.meta.title, extra: {}, names: {}, fixtureMap: {}, fixtureConvert: {}, omitFixtures: [],
+    const params = { xml: tpl.xml, template: true, templateTitle: tpl.meta.title, extra: {}, names: {}, fixtureMap: {}, fixtureConvert: {}, omitFixtures: [],
       installDefinitions: admin() ? (pv.definitions || []).filter((d) => !d.inLibrary).map((d) => `${d.manufacturer}\n${d.model}`) : false };
     params.fixtures = pv.fixtures.map((f) => f.id);
     for (const k of ['groups', 'channelGroups', 'palettes', 'functions']) params[k] = (pv[k] || []).map((x) => x.id);

@@ -530,7 +530,7 @@ QJsonValue LdcApi::dispatchHistory(const QString &method, const QJsonObject &par
         QFile f(QDir(projectsDir()).absoluteFilePath(".versions/" + name + "/" + version + ".qxw"));
         if (!f.open(QIODevice::ReadOnly))
             return fail("notfound", "Version nicht gefunden");
-        if (f.size() > 64 * 1024 * 1024)
+        if (f.size() > 16 * 1024 * 1024)
             return fail("invalid", "Die Version ist zu groß für einen Vergleich");
         const ProjectIndex then = indexProject(f.readAll());
         QByteArray xml;

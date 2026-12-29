@@ -192,7 +192,8 @@ bool textField(const QJsonObject &o, const QString &key, int max, bool required,
         return false;
     }
     value = v.toString();
-    value.remove(QRegularExpression("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F]"));
+    // Steuerzeichen sowie unsichtbare und Richtungszeichen (Titel einer fremden Vorlage sollen nichts vortäuschen)
+    value.remove(QRegularExpression("[\\x00-\\x08\\x0B\\x0C\\x0E-\\x1F\\x7F\\x{200B}-\\x{200F}\\x{202A}-\\x{202E}\\x{2066}-\\x{2069}\\x{FEFF}]"));
     return true;
 }
 
@@ -237,6 +238,39 @@ void copyElement(QXmlStreamReader &r, QXmlStreamWriter &w)
 }
 
 /**
+ * Dateipfade in Funktionen (<Filename> der Bild-Muster, <Source> von Audio/Video) einer fremden Datei entschärfen, bevor QLC+ sie
+ * lädt: Netzwerkpfade (\\server\…, //server/…, \\?\…) – unter Windows würde schon das Öffnen die Anmeldung an den fremden
+ * Rechner schicken –, Gerätedateien (/dev, /proc) und „..“ werden zum bloßen Dateinamen. baseNameOnly: immer nur der Dateiname.
+ */
+void LdcApi::neutralizeFilePaths(QByteArray &xml, bool baseNameOnly)
+{
+    if (!xml.contains("<Filename") && !xml.contains("<Source"))
+        return;
+    static const QRegularExpression rx("<(Filename|Source)>([^<]{0,4096})</\\1>");
+    QString text = QString::fromUtf8(xml), out;
+    out.reserve(text.size());
+    int last = 0;
+    for (auto it = rx.globalMatch(text); it.hasNext();)
+    {
+        const QRegularExpressionMatch m = it.next();
+        QString path = m.captured(2);
+        const QString plain = QString(path).replace("&amp;", "&");
+        const bool risky = baseNameOnly || plain.startsWith("\\\\") || plain.startsWith("//") || plain.contains("..")
+                           || plain.startsWith("/dev/") || plain.startsWith("/proc/") || plain.startsWith("/sys/")
+                           || plain.contains("\\\\?\\");
+        const bool web = plain.startsWith("http://", Qt::CaseInsensitive) || plain.startsWith("https://", Qt::CaseInsensitive);
+        if (web && baseNameOnly)
+            path.clear();   // Adresse (Video-URL) gehört nicht in eine Vorlage
+        else if (!web && (risky || plain.contains("://")))   // auch file:////server/… u. Ä.
+            path = plain.section(QRegularExpression("[/\\\\]"), -1).replace("&", "&amp;");
+        out += text.mid(last, m.capturedStart(2) - last) + path;
+        last = m.capturedEnd(2);
+    }
+    out += text.mid(last);
+    xml = out.toUtf8();
+}
+
+/**
  * Projekt-XML für eine Vorlage: nur Creator, Engine (ohne Ausgänge, Skripte, Audio/Video), der LightDeck-Abschnitt mit den
  * Schlüsseln aus kExtraKeys (ohne Geheimnis-Felder) und <LightDeckFixtureDefs>. Leer = kein Projekt. removed zählt Weggelassenes.
  */
@@ -256,8 +290,21 @@ QByteArray LdcApi::templateSanitize(const QByteArray &xml, QJsonObject &removed)
     while (r.readNextStartElement())
     {
         const QString tag = r.name().toString();
-        if (tag == "Creator" || tag == "LightDeckFixtureDefs")
+        if (tag == "LightDeckFixtureDefs")
             copyElement(r, w);
+        else if (tag == "Creator")
+        {
+            // Programm und Fassung behalten, nicht den Anmeldenamen des Rechners (Author)
+            w.writeStartElement(tag);
+            while (r.readNextStartElement())
+            {
+                const QString sub = r.name().toString();
+                const QString text = r.readElementText(QXmlStreamReader::SkipChildElements);
+                if (sub == "Name" || sub == "Version")
+                    w.writeTextElement(sub, text.left(100));
+            }
+            w.writeEndElement();
+        }
         else if (tag == "Engine")
         {
             w.writeStartElement(tag);
@@ -316,8 +363,7 @@ QByteArray LdcApi::templateSanitize(const QByteArray &xml, QJsonObject &removed)
                     else
                         copyElement(r, w);
                 }
-                else if (sub == "Fixture" || sub == "FixtureGroup" || sub == "ChannelsGroup" || sub == "Palette"
-                         || sub == "Monitor")
+                else if (sub == "Fixture" || sub == "FixtureGroup" || sub == "ChannelsGroup" || sub == "Palette")
                     copyElement(r, w);
                 else
                 {
@@ -335,6 +381,16 @@ QByteArray LdcApi::templateSanitize(const QByteArray &xml, QJsonObject &removed)
             for (const QString &k : kExtraKeys)
                 if (all.contains(k))
                     keep.insert(k, LdcProjectData::scrubSecrets(all.value(k)));
+            // Besetzung der Lieder (Namen von Mitwirkenden) bleibt in der Gemeinde
+            QJsonArray songs = keep.value("songs").toArray();
+            for (int i = 0; i < songs.size(); i++)
+            {
+                QJsonObject so = songs.at(i).toObject();
+                so.remove("lineup");
+                songs[i] = so;
+            }
+            if (keep.contains("songs"))
+                keep.insert("songs", songs);
             other += all.size() - keep.size();
             if (!keep.isEmpty())
             {
@@ -354,6 +410,7 @@ QByteArray LdcApi::templateSanitize(const QByteArray &xml, QJsonObject &removed)
         return QByteArray();
     w.writeEndElement();
     w.writeEndDocument();
+    neutralizeFilePaths(out, true);   // Bilder der RGB-Muster: nur der Dateiname, kein Pfad des Geräts
     removed = QJsonObject{ { "scripts", scripts }, { "media", media }, { "outputs", outputs }, { "other", other } };
     return out;
 }
