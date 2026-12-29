@@ -602,13 +602,37 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
   LightDeck jumps to the song inside it; otherwise the song runs on its own. All devices show the same state. Under Buttons & faders
   (also numpad) there are “Song: next/back/next song/previous song/stop” and “Song: jump to part type”.
 - **Songs in the cue list** (Cue list › List): steps that are a song show 🎵, title and parts (“Verse › Chorus …”). In the running song the parts can be tapped (current one bright, next one dashed) with ◀ and Next ▶, and a slim bar at the top (“🎵 Title · Chorus · next: Verse”, ◀, Next ▶) stays visible while scrolling – Next there goes to the next part, the big Next button to the next item of the service. The step editor, Setup › Cue lists and All functions also mark songs and song parts with 🎵.
-- **Presentation** (Setup › Service › Presentation): switch on “Light follows the presentation”.
-  - **OpenLP**: enable remote control in OpenLP, enter the IP and port 4316.
-  - **ProPresenter 7.9+**: under Settings › Network, “Enable Network”, enter the IP and port.
-  - **Other programs** (SongBeamer, Companion, scripts): call the displayed address on every change
-    (`/api/v2/present?key=…&song=…&slide=…`). OSC and MIDI work via DMX & inputs › Buttons & faders (learn).
-  - A song change starts the mood from “Song → mood” (with a transition), optionally “Every new slide: cue list next”,
-    plus rules such as “slide contains ‘Blessing’ → start scene”. Runs on the device, even without an open browser.
+- **Presentation – light follows the slide** (Setup › Service › Presentation): switch on “Light follows the presentation”, choose the program.
+  When the song or part (verse, chorus …) changes in the lyrics program, LightDeck switches to the matching part of the song from
+  Setup › Songs (like tapping in the song view, with the service cue list and fade time). “Test connection” checks address and port.
+  - **OpenLP 3.x**: Settings › Remote, enable network access. Port 4316 (HTTP) and 4317 (WebSocket, reports at once;
+    without it LightDeck asks every 0.7 s). Part = verse tag (V1, C1, B1 …). Readings (Bible) and custom slides count as non-song.
+  - **ProPresenter 7.9 or later**: Settings › Network › “Enable Network”, enter the port shown there (there is no fixed default
+    port). Part = group name of the slide (“Verse 1”, “Chorus”). With a stream (instant), otherwise polling.
+  - **SongBeamer 6.04 or later**: Extras › “Midi / OSC Setup”, switch on OSC, port 10023. Part = verse marker (“Vers 1”, “Refrain”),
+    song = `.sng` file; other files = non-song. LightDeck renews the subscription (`/xremote`) every 8 s and only accepts answers from the configured computer.
+  - **PowerPoint (Windows)**: PowerPoint has no network access – a small helper (`lightdeck-powerpoint.ps1`, PowerShell, plain text,
+    no installation) runs on the presentation PC. Download it in LightDeck (program “PowerPoint”) and compare the **SHA-256** checksum shown:
+    `Get-FileHash lightdeck-powerpoint.ps1`. Start it in the file’s folder:
+    `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <key>` (Windows PowerShell 5.1;
+    “Bypass” only applies to this call, the PC’s policy stays). Structure: one **section** per song (Home › Section), otherwise the file name
+    counts; part = marker in the **notes** in square brackets, e.g. `[Chorus]`, `[Verse 2]`; `[Reading]`/`[Announcement]` = non-song.
+    Autostart: put a shortcut with this command into `shell:startup`. Stop: Ctrl+C or close the window.
+  - **Other programs and scripts**: `POST /api/v2/present` with header `X-LightDeck-Key: <key>` and JSON
+    `{"song": "…", "part": "Chorus", "index": 3, "type": "song|reading|other|blank"}`. **Deprecated:** `GET /api/v2/present?key=…&song=…&slide=…`
+    (the key ends up in histories and logs) – still works, please switch to POST. OSC and MIDI work via DMX & inputs › Buttons & faders.
+  - **Following**: “the song parts” (default) or “the cue list: every new slide = cue list next” (previous behaviour).
+    **Unknown song**: the light stays, hint “Unknown song – assign?” (Operate › Cue list and Setup); one tap stores the assignment
+    in the project (also: choosing a song by hand while an unknown one is shown). Titles are compared ignoring umlauts, punctuation and small typos.
+    **Non-song** (reading, announcement, sermon): its own mood, optionally a second one for readings; empty/black slide: the light stays.
+    “Assignments” lists learned songs and your own part markers (e.g. “Tag” = ending) to change and delete.
+  - **Manual has priority**: whoever taps a part or song by hand pauses following **until the next song** (default; otherwise the next
+    slide would overwrite the decision right away) – or, configurable, it keeps following at once. **Operate › Cue list** shows a bar
+    “🔗 following OpenLP – song · part” with **⏸ Follow off** (quick off, operator and up) or **▶ follow again**.
+  - Song → mood (for songs not in Setup › Songs) and rules like “slide contains ‘Blessing’ → start scene” still apply.
+    Runs on the device, even without an open browser. **Security**: LightDeck only connects to the configured computer in the local network, follows no
+    redirects, limits time and size; presentation data can only select existing songs and parts. OpenLP, ProPresenter and SongBeamer
+    have no login of their own – only run them in your own protected network.
 - **Blind** (Setup › Scenes, switch “🙈 Blind”): changes are only noted, everything in the room stays as it is –
   e.g. during the sermon. “Apply” (or “Apply all” for several scenes) sends them to QLC+, “Discard” throws them away.
 - **Maintenance**: Setup › Fixtures › “Maintenance – operating hours per fixture” counts how long each fixture has been lit (reset after replacement,

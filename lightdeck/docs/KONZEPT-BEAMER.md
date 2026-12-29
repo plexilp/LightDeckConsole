@@ -1,6 +1,6 @@
 # Konzept: Liedtext-/Beamer-Anbindung – das Licht folgt der Folie (Paket 5)
 
-Stand 2026-12-29 – **nur Konzept und Machbarkeit, noch kein Bau.** Freigabe der Stufen durch den User steht aus.
+Stand 2026-12-29 – Konzept; **B1, B2 und B3 gebaut** (Freigabe des Users vom 2026-12-29, B4 nicht). Umsetzung siehe Abschnitt 8.
 Herkunft: Ideen-Sammlung 3, Punkt E.15 „Beamer/Liedtext-Anbindung“ (`KONZEPT-IDEEN-3.md`, freigegeben als Paket 5), Notion-Ticket „Paket 5“.
 Vorgänger: `KONZEPT-LIEDER-AUSWAHL.md` A.7 („Folien-Kopplung: Folienname ‚Refrain 1‘ → Teil ‚Refrain‘“).
 
@@ -253,3 +253,36 @@ Reihenfolge-Vorschlag: B1 → B2 → B3 → B4 (nach Bedarf). Jede Stufe einzeln
 7. **Nicht-Lieder** (Lesung, Ansagen): eigene Stimmung oder Licht bleibt?
 8. **„Presenter“:** Ist „Presenter“ von WorshipTools gemeint? Und wird **EasyWorship** genutzt (dann MIDI-Ausgang prüfen)?
 9. Soll die alte Adresse mit Schlüssel in der URL (`GET …?key=`) bleiben oder nach einer Übergangszeit nur noch `POST` gelten?
+
+## 8. Umsetzung (2026-12-29, Branch `feature/redesign`)
+
+Entscheidungen des Users: B1 + B2 + B3 bauen, B4 nicht. Unbekanntes Lied → **Licht bleibt** mit Hinweis „zuordnen?“. Eingriff von
+Hand → **einstellbar** (`manual`: `pause` = bis zum nächsten Lied pausieren – Vorgabe, weil sonst die nächste Folie die Entscheidung gleich
+überschreibt; `follow` = sofort weiter folgen). Nicht-Lieder → **eigene Stimmung** (`otherMood`, für Lesungen optional `readingMood`).
+
+| Teil | Datei |
+|---|---|
+| Zuordnung (rein, Unit-Test) | `web/js/core/presentmatch.js` – Titel normalisieren (Umlaute, Satzzeichen, Nummern, Endungen, Tippfehler), Teil-Marken DE/EN/NL/FR/ES/PL/PT, `occ` (das wievielte Vorkommen der Marke in der Folge → zweiter „Chorus“ = zweiter Refrain), Lernen (`presentMap`), `decide()` |
+| Server: Ablauf, Folgen, Hand, Zähler, POST | `server/ldcapi_present.cpp` (ruft presentmatch über QJSEngine), `song.go` über `dispatchSongs`, Hand-Vorrang in `ldcapi.cpp` (song.*, cue.* bei „Ablauf“) |
+| Quellen | `server/ldcpresentsrc.cpp/.h`: OpenLP (WebSocket 4317 → `live-items`, sonst Abfrage), ProPresenter (`slide_index?chunked=true`, sonst Abfrage; Präsentation über `/v1/presentation/{uuid}` → `/active` → `/current`, der erste Weg, der antwortet, wird gemerkt; ohne `slide_index` alter Weg), SongBeamer (OSC/UDP, `/xremote` alle 8 s) |
+| PowerPoint-Helfer | `web/tools/lightdeck-powerpoint.ps1` (Download aus Einrichten, SHA-256 über `presentation.helper`) |
+| Oberfläche | `web/js/service.js` (Einrichten › Gottesdienst › Präsentation), `web/js/presentchip.js` (Folgen-Leiste in Bedienen › Ablauf) |
+| Tests | `tests/presentmatch.test.mjs` (Unit), `tests/present_follow.test.mjs` + `tests/mocks/presentmocks.mjs` (Attrappen gegen headless), Browser-Schritt „Präsentation folgen (Paket 5)“ in `tests/web_live.test.mjs`, Fotos `dev/present-shots.mjs` |
+
+Neue API: `presentation.follow {on}` (Bediener, auch im Bediener-Modus), `presentation.map.set {song, title?, ref?, source?}` (Bediener),
+`presentation.helper`, `presentation.test {source, host, port, wsPort}` (Techniker). `presentation.event` nimmt zusätzlich `part`, `type`, `ref`.
+`POST /api/v2/present` (Kopfzeile `X-LightDeck-Key`, JSON); `GET …?key=` bleibt, Antwort mit `Deprecation: true`, in Oberfläche und Hilfe „veraltet“.
+
+**ProPresenter-Pfad:** Die API-Spezifikation konnte aus dieser Umgebung nicht erneut abgerufen werden (Netzzugriff gesperrt). Deshalb werden
+beide Pfade unterstützt (`/v1/presentation/active` und `/v1/presentation/current`, davor `/v1/presentation/{uuid}`) und der funktionierende gemerkt.
+**Port:** Die Vorgabe 1025 ist entfernt (nicht belegt) – ohne Port meldet LightDeck „Port fehlt – in ProPresenter unter Einstellungen › Netzwerk ablesen“.
+
+**Nicht geprüft** (nur mit echter Software beim User): echte Antworten von ProPresenter 7.9/21/22 und SongBeamer-OSC (6.04+), deutsche
+Vers-Kürzel von OpenLP (berücksichtigt: V/S = Strophe, C/R = Refrain), OpenLP „schwarz“ ohne WebSocket (nur über den WebSocket erkannt),
+der PowerShell-Helfer auf Windows/Office (COM: `SlideShowWindows`, `SectionProperties.Name`, Notizen-Platzhalter 2).
+
+Sicherheit (Abschnitt 6): nur die eingestellte Adresse, nur LAN (Namen werden aufgelöst und geprüft, verbunden wird mit der IP), keine
+Weiterleitungen, Zeitlimits, Größenlimits (OpenLP 4 MB, ProPresenter 8 MB, sonst 256 KB, OSC 8 KB, POST 64 KB), feste Pfade (UUID nur
+`[0-9A-Fa-f-]`), fremde Texte gekürzt und ohne Steuerzeichen, Anzeige nur als Text, wählen nur vorhandene Lieder/Teile; UDP nur von Adresse
+und Port der Einstellung; höchstens 5 Schaltvorgänge/s, 20 Meldungen/s, nach 10 falschen Schlüsseln/Minute eine Minute Sperre;
+Zugangsdaten bleiben im Gerät (Schlüssel in QSettings, `presentMap` ohne Felder namens `key`).
