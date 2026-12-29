@@ -651,6 +651,8 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "health.get", Guest }, { "health.hours.reset", Technician }, { "health.service.set", Technician },
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
         { "presentation.follow", Operator }, { "presentation.map.set", Operator }, { "presentation.helper", Technician }, { "presentation.test", Admin }, { "presentation.key.renew", Admin },
+        { "presentation.slides.list", Technician }, { "presentation.slides.get", Technician }, { "presentation.slides.suggest", Technician },
+        { "presentation.slides.set", Technician }, { "presentation.slides.delete", Technician },
         { "planner.churchtools.settings.get", Technician }, { "planner.churchtools.settings.set", Admin }, { "planner.churchtools.events", Technician }, { "planner.churchtools.agenda", Technician },
         { "emergency.list", Guest }, { "emergency.set", Technician }, { "emergency.go", Operator },
         { "smarthome.status", Guest }, { "smarthome.release", Operator }, { "smarthome.resume", Operator }, { "smarthome.blink", Technician },
@@ -684,7 +686,7 @@ QStringList LdcApi::methodNames() const
                         "fixture.list", "library.definition.get", "library.definition.store", "library.definition.project", "library.definition.install", "library.definition.usage",
                         "library.songs.list", "library.songs.get", "library.songs.put", "library.songs.rename", "library.songs.delete", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete", "library.definition.rename",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
-                        "presentation.state", "presentation.event", "presentation.key.get", "presentation.follow", "presentation.map.set", "presentation.helper", "presentation.test", "presentation.key.renew", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
+                        "presentation.state", "presentation.event", "presentation.key.get", "presentation.follow", "presentation.map.set", "presentation.helper", "presentation.test", "presentation.key.renew", "presentation.slides.list", "presentation.slides.get", "presentation.slides.suggest", "presentation.slides.set", "presentation.slides.delete", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
                         "planner.churchtools.events", "planner.churchtools.agenda",
                         "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind",
                         "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear",
@@ -1548,10 +1550,16 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             {
                 QJsonObject all = LdcProjectData::scrubSecrets(pd->data()).toObject();
                 all.remove(QStringLiteral("projectMeta"));
+                all.remove(QStringLiteral("presentSlides"));   // Folientexte (auch Ansagen): nur über presentation.slides.* (Techniker)
                 return all;
             }
             if (!keyRx.match(key).hasMatch() || LdcProjectData::isSecretKey(key))
                 return invalid("ungültiger \"key\"");
+            if (key == "presentSlides" && client.role < Technician)
+            {
+                errCode = "forbidden"; errMsg = "Folientexte sieht nur ein Techniker";
+                return QJsonValue();
+            }
             return QJsonObject{ { "key", key }, { "value", LdcProjectData::scrubSecrets(pd->value(key)) }, { "rev", qint64(extraRev(key)) } };
         }
         if (!keyRx.match(key).hasMatch())
@@ -1568,6 +1576,9 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
             errCode = "conflict"; errMsg = "Inzwischen auf einem anderen Gerät geändert";
             return QJsonObject{ { "key", key }, { "value", pd->value(key) }, { "rev", qint64(extraRev(key)) } };
         }
+        // LightDeck Console: Folien-Zuordnung nur über presentation.slides.* (prüft und begrenzt); hier nur löschen
+        if (key == "presentSlides" && !value.isNull())
+            return invalid("Folien-Zuordnung über presentation.slides.set ändern (hier nur null zum Löschen)");
         // LightDeck Console: wohin sich das Gerät verbindet (Präsentation: Programm, Rechner, Ports) ändert nur ein Admin (KONZEPT-BEAMER 6.1)
         if (key == "presentation" && client.role < Admin)
         {

@@ -169,6 +169,16 @@ jobs:
           rm -rf "$USERPROFILE/.qlcplus"
           reg delete 'HKCU\Software\qlcplus' //f || true
 
+      # PowerPoint-Helfer: Syntax mit Windows PowerShell 5.1 (wie beim User) prüfen – PowerPoint selbst gibt es hier nicht
+      - name: PowerPoint-Helfer prüfen (Syntax, PowerShell 5.1)
+        if: needs.plan.outputs.tests == 'ja'
+        shell: powershell
+        run: |
+          $errors = $null
+          [System.Management.Automation.Language.Parser]::ParseFile("$env:GITHUB_WORKSPACE\lightdeck\web\tools\lightdeck-powerpoint.ps1", [ref]$null, [ref]$errors) | Out-Null
+          if ($errors.Count -gt 0) { $errors | ForEach-Object { Write-Host $_.ToString() }; exit 1 }
+          Write-Host "lightdeck-powerpoint.ps1: Syntax ok ($($PSVersionTable.PSVersion))"
+
       - name: Ohne Fenster starten und testen
         if: needs.plan.outputs.tests == 'ja'   # Stand schon getestet: Installieren und Start (oben) genügen
         shell: bash
@@ -209,6 +219,7 @@ jobs:
           node qlcexport.test.mjs
           node colorcore.test.mjs
           node presentmatch.test.mjs
+          node slidemap.test.mjs
           node colorsample.test.mjs
           node scenecolor.test.mjs
           node autolayout.test.mjs

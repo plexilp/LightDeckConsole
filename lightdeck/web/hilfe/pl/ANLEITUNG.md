@@ -610,6 +610,20 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
     „Bypass” dotyczy tylko tego wywołania, zasady komputera zostają). Budowa: jedna **sekcja** na pieśń (Narzędzia główne › Sekcja), inaczej liczy się
     nazwa pliku; część = znacznik w **notatkach** w nawiasach kwadratowych, np. `[Refren]`, `[Zwrotka 2]`; `[Czytanie]`/`[Ogłoszenie]` = nie-pieśń.
     Autostart: umieść skrót z tym poleceniem w `shell:startup`. Zakończ: Ctrl+C lub zamknij okno. Zamiast `-Key` działa też zmienna środowiskowa `LIGHTDECK_KEY` (wtedy klucza nie widać na liście procesów). „Utwórz nowy klucz” (tylko administrator) unieważnia stary. Program, komputer i port zmienia tylko administrator.
+  - **PowerPoint: jeden plik ze wszystkimi pieśniami** (także bez tytułów, sekcji i notatek – Konfiguracja › Nabożeństwo › Prezentacja ›
+    **Przypisz slajdy**): raz dla każdego pliku pomocnik wysyła liczbę slajdów, nazwę pliku, sumę kontrolną tekstów i krótki widoczny tekst
+    każdego slajdu (maksymalnie 300 znaków), potem już tylko numer slajdu. LightDeck proponuje, które slajdy należą do której pieśni: **slajd
+    tytułowy** pasujący do pieśni z Konfiguracja › Pieśni rozpoczyna tę pieśń; **pusty/czarny slajd** oddziela pieśni; bez nich obowiązuje
+    **kolejność pieśni w przebiegu nabożeństwa** (do wyboru u góry; domyślnie bieżący lub najnowszy przebieg z pieśniami), a granice wypadają tam,
+    gdzie tekst przestaje pasować do pieśni (powtarzający się refren trzyma pieśń razem). Części: powtarzany blok = **refren**, pozostałe po kolei
+    **zwrotka 1, 2, 3**; krótki pierwszy/ostatni blok = intro/zakończenie. Niepewne miejsca są oznaczone ⚠ **niepewne** – sprawdź je. Lista pokazuje
+    każdy slajd z początkiem tekstu, w kolorze pieśni. **Dotknij** slajdu: „Nowa pieśń od tego miejsca”, wybór pieśni, „Część od tego miejsca”,
+    rodzaj (pieśń, bez pieśni, czytanie, ogłoszenie). **Przeciągnij ⇕** lub użyj ▲/▼, aby przesunąć granicę pieśni. „Zaproponuj ponownie” liczy
+    od nowa (np. po wyborze innego przebiegu), „Przyjmij propozycję” zapisuje. Zapisywane **dla każdego pliku**; gdy ten sam plik wróci, przypisanie
+    od razu obowiązuje. Inny plik z tymi samymi pieśniami (w innej kolejności) LightDeck rozpoznaje po tekstach już przypisanych plików. Podczas
+    podążania slajd przełącza wtedy pieśń i część jak wyżej (ręka ma pierwszeństwo; nie-pieśń, nieznane → światło bez zmian). **Tryb prosty**
+    (Podążanie: „prosto: nowa pieśń … = następny krok przebiegu”): pusty slajd lub slajd tytułowy przesuwa wybrany przebieg o jeden krok (raz na
+    granicę, tylko do przodu), w przeciwnym razie światło bez zmian.
   - **Inne programy i skrypty**: `POST /api/v2/present` z nagłówkiem `X-LightDeck-Key: <klucz>` i JSON
     `{"song": "…", "part": "Refren", "index": 3, "type": "song|reading|other|blank"}`. **Przestarzałe:** `GET /api/v2/present?key=…&song=…&slide=…`
     (klucz trafia do historii i dzienników) – nadal działa, prosimy przejść na POST. OSC i MIDI idą przez DMX i wejścia › Klawisze i regulatory.

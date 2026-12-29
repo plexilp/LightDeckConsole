@@ -10,6 +10,7 @@ import { MOOD_TYPES, normT, suggestMood, parseList, cleanTitle, planHistory, row
   needsSong as coreNeedsSong, newSongsFor, suggestFor, planRecord, planSteps } from './core/plancore.js';
 import { splitNote } from './core/notecore.js';   // gemeinsamer Kern (auch im Server, MCP plan_service)
 import { uiConfirm } from './uidialog.js';
+import { mountSlideMap } from './slidemapui.js';
 
 async function extra(api, key, fallback) { try { const r = await api.call('project.extra.get', { key }); return r.value ?? fallback; } catch { return fallback; } }
 
@@ -367,8 +368,9 @@ Predigt</pre></details>
     <div class="pstate" data-state>…</div>
     <div class="punknown" data-unknown hidden></div>
     <div data-helper hidden></div>
+    <div data-slmap class="slmapbox" hidden></div>
     <h4>${t('Folgen')}</h4>
-    <div class="row"><label>${t('Das Licht folgt')} <select data-c="follow"><option value="parts">${t('den Lied-Teilen (Lieder mit Teilen)')}</option><option value="cues">${t('dem Ablauf: jede neue Folie = Ablauf weiter')}</option></select></label>
+    <div class="row"><label>${t('Das Licht folgt')} <select data-c="follow"><option value="parts">${t('den Lied-Teilen (Lieder mit Teilen)')}</option><option value="cues">${t('dem Ablauf: jede neue Folie = Ablauf weiter')}</option><option value="songs">${t('einfach: neues Lied (leere Folie oder Titelfolie) = nächster Ablauf-Schritt')}</option></select></label>
       <label data-cuerow>${t('Ablauf')} <select data-c="slideCue"></select></label></div>
     <div class="row"><label>${t('Eingriff von Hand')} <select data-c="manual"><option value="pause">${t('Folgen pausieren bis zum nächsten Lied')}</option><option value="follow">${t('sofort weiter folgen')}</option></select></label>
       ${infoTip(t('Tippt jemand während des Folgens selbst einen Teil oder ein Lied an, hat die Hand Vorrang. Vorgabe „pausieren bis zum nächsten Lied“: sonst würde die nächste Folie die Entscheidung gleich wieder überschreiben. Beim nächsten Lied folgt das Licht wieder von selbst; „▶ weiter folgen“ in Bedienen › Ablauf geht sofort.'), 'Präsentation')}</div>
@@ -387,18 +389,23 @@ Predigt</pre></details>
     <h4>${t('Ausprobieren')}</h4>
     <div class="row"><input data-tsong placeholder="${t('Liedtitel')}" class="mid"><input data-tpart placeholder="${t('Teil, z. B. Refrain')}" class="mid"><input data-tslide placeholder="${t('Folientext')}" class="mid"><button type="button" data-try>${t('▶ so tun, als käme das von der Präsentation')}</button></div>`;
   const xq = (k) => xbox.querySelector(`[data-${k}]`);
+  const slmap = mountSlideMap({ api, esc, banner, box: xq('slmap') });
   let cfg = {}, saveT = null, pmap = { songs: [], parts: [] };
   const defaults = { enabled: false, source: 'openlp', host: '', port: 4316, wsPort: 4317, songMoods: true, fade: 2, slideCue: null, rules: [],
     manual: 'pause', learn: true, otherMood: null, readingMood: null };
-  const followOf = (c) => (c.follow === 'parts' || c.follow === 'cues' ? c.follow : (c.slideCue !== null && c.slideCue !== undefined && c.slideCue !== '' ? 'cues' : 'parts'));
+  const followOf = (c) => (c.follow === 'parts' || c.follow === 'cues' || c.follow === 'songs' ? c.follow : (c.slideCue !== null && c.slideCue !== undefined && c.slideCue !== '' ? 'cues' : 'parts'));
   const srcName = (s) => (SOURCES.find((x) => x[0] === s)?.[1] || s || '').replace(/ \(.*$/, '');
   function hint() {
     const s = cfg.source;
     xbox.querySelectorAll('[data-hostrow]').forEach((el) => { el.style.display = DIRECT.includes(s) ? '' : 'none'; });
     xbox.querySelectorAll('[data-wsrow]').forEach((el) => { el.style.display = s === 'openlp' ? '' : 'none'; });
-    xbox.querySelectorAll('[data-cuerow]').forEach((el) => { el.style.display = followOf(cfg) === 'cues' ? '' : 'none'; });
+    xbox.querySelectorAll('[data-cuerow]').forEach((el) => { el.style.display = followOf(cfg) !== 'parts' ? '' : 'none'; });
     const helper = xq('helper');
     helper.hidden = !['powerpoint', 'http'].includes(s);
+    /* Folien zuordnen: nur für den PowerPoint-Helfer (eine Datei mit allen Liedern) */
+    const slbox = xq('slmap');
+    if (s === 'powerpoint') { if (!slbox.dataset.loaded) { slbox.dataset.loaded = '1'; slmap.load(); } }
+    else slbox.hidden = true;
     if (s === 'openlp') xq('srchint').textContent = t('In OpenLP (ab 3.0) unter Einstellungen › Fernsteuerung den Netzwerkzugriff einschalten. Port 4316 (HTTP) und 4317 (WebSocket – meldet jeden Wechsel sofort; ohne ihn fragt LightDeck alle 0,7 s). Lied = Titel des Liveelements, Teil = Vers-Marke (V1, C1, B1 …).');
     else if (s === 'propresenter') xq('srchint').textContent = t('In ProPresenter (ab 7.9) unter Einstellungen › Netzwerk „Netzwerk aktivieren“ und den dort angezeigten Port eintragen (es gibt keinen festen Standard-Port). Lied = Präsentation, Teil = Gruppen-Name der Folie („Verse 1“, „Chorus“).');
     else if (s === 'songbeamer') xq('srchint').textContent = t('In SongBeamer (ab 6.04) unter Extras › „Midi / OSC Setup“ OSC einschalten, Port 10023. Lied = .sng-Datei, Teil = Versmarker der Seite („Vers 1“, „Refrain“). Andere Dateien gelten als Nicht-Lied.');
@@ -411,7 +418,8 @@ Predigt</pre></details>
       const post = `POST ${origin}${k.path}\n${k.header || 'X-LightDeck-Key'}: ${k.key}\nContent-Type: application/json\n\n{"song":"…","part":"Refrain","index":3}`;
       helper.innerHTML = (s === 'powerpoint' ? `<div class="helperbox">
           <p>${t('PowerPoint hat keinen Netzwerk-Zugang. Ein kleiner Helfer (PowerShell-Skript, Klartext, keine Installation) läuft auf dem Präsentations-PC, liest die laufende Bildschirmpräsentation und meldet Lied und Teil an LightDeck.')}</p>
-          <p>${t('Lied = Abschnitt der Folie (PowerPoint: Start › Abschnitt), sonst der Dateiname. Teil = Marke in eckigen Klammern in den Notizen, z. B. [Refrain], [Strophe 2]; [Lesung] oder [Ansage] = Nicht-Lied.')}</p>
+          <p>${t('Eine Datei mit allen Liedern (auch ohne Titel): der Helfer schickt die Folientexte, LightDeck schlägt unten unter „Folien zuordnen“ Lieder und Teile vor.')}</p>
+          <p class="small muted">${t('Lied = Abschnitt der Folie (PowerPoint: Start › Abschnitt), sonst der Dateiname. Teil = Marke in eckigen Klammern in den Notizen, z. B. [Refrain], [Strophe 2]; [Lesung] oder [Ansage] = Nicht-Lied.')} ${t('Eine gespeicherte Folien-Zuordnung geht vor.')}</p>
           ${h ? `<p><a href="${esc(h.path)}" download="${esc(h.file)}" class="btnlink">⬇ ${esc(h.file)}</a> <small class="muted">${t('SHA-256')}: <code class="sel">${esc(h.sha256)}</code></small></p>` : `<p class="bad">${t('PowerPoint-Helfer fehlt in dieser Installation')}</p>`}
           <p>${t('Starten (Windows-PowerShell, im Ordner der Datei):')}<br><code class="sel">powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url ${esc(origin)} -Key ${esc(k.key)}</code></p>
           <p class="small muted">${t('Ausführungsrichtlinie: „-ExecutionPolicy Bypass“ gilt nur für diesen Aufruf. Vorher die Prüfsumme vergleichen: Get-FileHash lightdeck-powerpoint.ps1. Autostart: eine Verknüpfung mit diesem Befehl in shell:startup legen. Mehr in der Hilfe.')}</p></div>` : '')
@@ -462,7 +470,7 @@ Predigt</pre></details>
     const parts = [];
     if (it.type === 'blank') parts.push(t('leere/schwarze Folie'));
     else if (it.title || s.song) parts.push(t('„{name}“', { name: esc(it.title || s.song) }));
-    if (it.label) parts.push(esc(it.label));
+    if (it.label) { const m = /^([a-z]+)(?: (\d+))?$/.exec(it.label); parts.push(esc(m && PART_KINDS.includes(m[1]) ? kindName(m[1]) + (m[2] ? ' ' + m[2] : '') : it.label)); }
     if (s.match?.title && s.match.title !== it.title) parts.push(t('= Lied „{name}“', { name: esc(s.match.title) }));
     if (s.part?.name) parts.push(t('Teil „{name}“', { name: esc(s.part.name) }));
     if (s.other) parts.push(s.other.type === 'reading' ? t('Lesung') : t('Nicht-Lied') + (s.other.mood ? ' → ' + esc(s.other.mood) : ''));
@@ -567,6 +575,7 @@ Predigt</pre></details>
   });
   api.on('presentation.state', showState);
   async function loadPresent() {
+    xq('slmap').dataset.loaded = '';
     fns = (await api.call('function.list')).filter((f) => MOOD_TYPES.includes(f.type));
     moods = await extra(api, 'songMoods', []);
     library = await extra(api, 'songs', []);

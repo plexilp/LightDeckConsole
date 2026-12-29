@@ -610,6 +610,20 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
     “Bypass” geldt alleen voor deze aanroep, het beleid van de pc blijft). Opbouw: één **sectie** per lied (Start › Sectie), anders telt de
     bestandsnaam; deel = markering in de **notities** tussen vierkante haken, bijv. `[Refrein]`, `[Couplet 2]`; `[Lezing]`/`[Mededeling]` = niet-lied.
     Automatisch starten: snelkoppeling met deze opdracht in `shell:startup` zetten. Stoppen: Ctrl+C of het venster sluiten. In plaats van `-Key` werkt ook de omgevingsvariabele `LIGHTDECK_KEY` (dan staat de sleutel niet in de proceslijst). ‘Nieuwe sleutel maken’ (alleen beheerder) maakt de oude ongeldig. Programma, computer en poort wijzigt alleen een beheerder.
+  - **PowerPoint: één bestand met alle liederen** (ook zonder titels, secties en notities – Instellen › Dienst › Presentatie ›
+    **Dia’s toewijzen**): per bestand stuurt de helper één keer het aantal dia’s, de bestandsnaam, een controlesom van de teksten en de korte
+    zichtbare tekst van elke dia (maximaal 300 tekens), daarna alleen nog het dianummer. LightDeck stelt voor welke dia’s bij welk lied horen:
+    een **titeldia** die past bij een lied uit Instellen › Liederen begint dat lied; een **lege/zwarte dia** scheidt liederen; zonder beide geldt
+    de **volgorde van de liederen in het dienstverloop** (bovenaan te kiezen; standaard de lopende of nieuwste volgorde met liederen), en de grenzen
+    vallen waar de tekst niet meer bij het lied past (een terugkerend refrein houdt een lied bij elkaar). Delen: het herhaalde blok = **refrein**,
+    de andere op volgorde **couplet 1, 2, 3**; een kort eerste/laatste blok = intro/slot. Twijfelgevallen zijn gemarkeerd met ⚠ **onzeker** –
+    controleer ze. De lijst toont elke dia met het begin van de tekst, gekleurd per lied. **Tik** op een dia: „Nieuw lied vanaf hier”, lied kiezen,
+    „Deel vanaf hier”, soort (lied, geen lied, lezing, mededeling). **Sleep ⇕** of gebruik ▲/▼ om een liedgrens te verschuiven. „Opnieuw voorstellen”
+    rekent opnieuw (bijv. na het kiezen van een andere volgorde), „Voorstel overnemen” slaat op. Opgeslagen **per bestand**; komt hetzelfde bestand
+    terug, dan geldt de toewijzing meteen. Een ander bestand met dezelfde liederen (andere volgorde) herkent LightDeck aan de liedteksten van al
+    toegewezen bestanden. Bij het volgen schakelt de dia dan lied en deel zoals hierboven (hand gaat voor; geen lied, onbekend → licht blijft).
+    **Eenvoudige modus** (Volgen: „eenvoudig: nieuw lied … = volgende stap van de volgorde”): een lege dia of titeldia zet de gekozen volgorde
+    één stap verder (één keer per grens, alleen vooruit), anders blijft het licht.
   - **Andere programma’s en scripts**: `POST /api/v2/present` met header `X-LightDeck-Key: <sleutel>` en JSON
     `{"song": "…", "part": "Refrein", "index": 3, "type": "song|reading|other|blank"}`. **Verouderd:** `GET /api/v2/present?key=…&song=…&slide=…`
     (de sleutel komt in geschiedenis en logboeken) – werkt nog, stap a.u.b. over op POST. OSC en MIDI gaan via DMX & ingangen › Toetsen & regelaars.

@@ -24,7 +24,13 @@ export function mountPresentChip(ctx) {
     const title = s.match?.title || it.title || s.song;
     if (title) bits.push(title);
     if (s.part?.name) bits.push(s.part.name);
-    else if (it.label) bits.push(it.label);
+    else if (it.label) {
+      /* Teil-Marke aus der Folien-Zuordnung („verse 2“) übersetzt zeigen */
+      const m = /^(intro|verse|prechorus|chorus|bridge|instrumental|outro|ending)(?: (\d+))?$/.exec(it.label);
+      const kind = m && ({ intro: t('Intro'), verse: t('Strophe'), prechorus: t('Pre-Chorus'), chorus: t('Refrain'), bridge: t('Bridge'),
+        instrumental: t('Instrumental'), outro: t('Outro'), ending: t('Schluss') })[m[1]];
+      bits.push(kind ? kind + (m[2] ? ' ' + m[2] : '') : it.label);
+    }
     if (s.other) bits.push(s.other.type === 'reading' ? t('Lesung') : t('Nicht-Lied'));
     return bits.join(' · ');
   }

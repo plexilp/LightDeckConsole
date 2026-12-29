@@ -557,6 +557,19 @@ private:
     };
     QHash<QString, PresentPeer> m_presentPeers;   ///< Zähler je Absender (POST/GET /api/v2/present)
     QString m_presentRawSig;
+    // Folien-Zuordnung (eine PowerPoint-Datei mit allen Liedern, js/core/slidemap.js): einfacher Modus „Neues Lied = nächster Schritt“
+    bool m_presentBoundary = false;
+    int m_presentSlideNo = -1;
+    QString m_presentSlideFp;
+    QList<qint64> m_presentNewFiles, m_presentSuggests;   ///< Zähler: neue Dateien vom Helfer, „Neu vorschlagen“
+    bool presentSlideCache(const QString &fp);
+    QJsonValue presentJs(const char *fn, const QJsonArray &args, const char *module = "presentmatch");
+    QJsonObject presentSlideStore();
+    void presentSlideSave(const QJsonObject &store);
+    QJsonArray presentPlans();
+    qint64 presentPlanFor(const QJsonObject &file, qint64 wanted);
+    QJsonObject presentSlidesIncoming(const QJsonObject &body, QJsonObject &ev);
+    QJsonObject presentResolveSlide(const QJsonObject &ev);
     QString presentKey() const;
     void presentTick();
     void presentIncoming(const QJsonObject &ev, bool now);

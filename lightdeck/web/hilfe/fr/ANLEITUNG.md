@@ -602,6 +602,21 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
     « Bypass » ne vaut que pour cet appel, la stratégie du PC reste). Structure : une **section** par chant (Accueil › Section), sinon le nom de
     fichier compte ; partie = marqueur dans les **notes** entre crochets, p. ex. `[Refrain]`, `[Couplet 2]` ; `[Lecture]`/`[Annonce]` = non-chant.
     Démarrage automatique : placer un raccourci avec cette commande dans `shell:startup`. Arrêter : Ctrl+C ou fermer la fenêtre. Au lieu de `-Key`, la variable d’environnement `LIGHTDECK_KEY` fonctionne aussi (la clé n’apparaît alors pas dans la liste des processus). « Créer une nouvelle clé » (admin uniquement) invalide l’ancienne. Seul un admin modifie logiciel, ordinateur et port.
+  - **PowerPoint : un seul fichier avec tous les chants** (même sans titres, sections ni notes – Configuration › Culte › Présentation ›
+    **Affecter les diapositives**) : une fois par fichier, l’assistant envoie le nombre de diapositives, le nom du fichier, une somme de contrôle
+    des textes et le court texte visible de chaque diapositive (300 caractères au plus), ensuite seulement le numéro de diapositive. LightDeck
+    propose quelles diapositives appartiennent à quel chant : une **diapositive de titre** correspondant à un chant de Configuration › Chants commence
+    ce chant ; une **diapositive vide/noire** sépare les chants ; sinon l’**ordre des chants dans le conduite du culte** s’applique (au choix
+    ci-dessus ; par défaut le déroulé en cours ou le plus récent avec des chants), et les limites tombent là où le texte ne correspond plus au chant
+    (un refrain qui revient garde le chant ensemble). Parties : le bloc répété = **refrain**, les autres dans l’ordre **couplet 1, 2, 3** ; un bloc
+    court au début/à la fin = intro/fin. Les cas serrés sont marqués ⚠ **incertain** – à vérifier. La liste montre chaque diapositive avec le début
+    de son texte, en couleur par chant. **Toucher** une diapositive : « Nouveau chant à partir d’ici », choisir le chant, « Partie à partir d’ici »,
+    type (chant, pas de chant, lecture, annonce). **Faire glisser ⇕** ou ▲/▼ déplace la limite d’un chant. « Proposer à nouveau » recalcule
+    (p. ex. après le choix d’un autre déroulé), « Accepter la proposition » enregistre. Enregistré **par fichier** ; si le même fichier revient,
+    l’affectation s’applique tout de suite. Un autre fichier avec les mêmes chants (autre ordre) est reconnu grâce aux textes des fichiers déjà
+    affectés. En suivant, la diapositive change alors chant et partie comme ci-dessus (la main a la priorité ; hors chant, inconnu → la lumière reste).
+    **Mode simple** (Suivre : « simple : nouveau chant … = pas suivant du déroulé ») : une diapositive vide ou de titre fait avancer le déroulé
+    choisi d’un pas (une fois par limite, seulement vers l’avant), sinon la lumière reste.
   - **Autres logiciels et scripts** : `POST /api/v2/present` avec l’en-tête `X-LightDeck-Key: <clé>` et le JSON
     `{"song": "…", "part": "Refrain", "index": 3, "type": "song|reading|other|blank"}`. **Obsolète :** `GET /api/v2/present?key=…&song=…&slide=…`
     (la clé finit dans les historiques et journaux) – fonctionne encore, passer à POST svp. OSC et MIDI passent par DMX & entrées › Touches & curseurs.

@@ -298,8 +298,8 @@ await step('PowerPoint-Helfer (POST, Schlüssel in der Kopfzeile): Abschnitt = L
   assert.strictEqual((await post({ song: 'x' }, {})).status, 403);
   assert.strictEqual((await fetch(`${HTTP}/api/v2/present?key=${k.key}`, { method: 'POST', body: '{}' })).status, 403, 'POST nur mit Kopfzeile');
   assert.strictEqual((await post(null, undefined, '{kaputt')).status, 400);
-  // übergroß: die Verbindung wird getrennt (Grenze 64 KB) bzw. 413
-  const big = await post({ song: 'x'.repeat(100 * 1024) }).then((r) => r.status).catch(() => 'getrennt');
+  // übergroß: die Verbindung wird getrennt (Grenze 1 MB, wegen der Folienliste) bzw. 413
+  const big = await post({ song: 'x'.repeat(1100 * 1024) }).then((r) => r.status).catch(() => 'getrennt');
   assert.ok(big === 413 || big === 'getrennt', 'übergroß: ' + big);
   // Zähler: höchstens 20 Meldungen je Sekunde
   await sleep(1100);
@@ -323,6 +323,134 @@ await step('PowerPoint-Helfer (POST, Schlüssel in der Kopfzeile): Abschnitt = L
   assert.strictEqual((await helper('Gottesdienst', 'Lesung', 1)).status, 429, 'gesperrt, auch mit richtigem Schlüssel');
   await sleep(Number(process.env.LDC_PRESENT_BLOCK_MS || 2000) + 300);
   assert.strictEqual((await helper('Gottesdienst', 'Lesung', 1)).status, 200, 'Sperre vorbei');
+});
+
+await step('PowerPoint: eine Datei mit allen Liedern ohne Titel – Folienliste, automatische Zuordnung nach Ablauf, Folgen schaltet Lied und Teil', async () => {
+  await setCfg({ source: 'powerpoint', follow: 'parts', otherMood: moodOther, readingMood: moodRead });
+  await a.ok('presentation.follow', { on: true });
+  const k = (await a.ok('presentation.key.get')).key;
+  const post = (body) => fetch(HTTP + '/api/v2/present', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LightDeck-Key': k }, body: JSON.stringify(body) });
+  // Gottesdienst-Ablauf: Großer Gott, dann Herr deine Güte (Reihenfolge für den Vorschlag)
+  const plan = (await a.ok('chaser.create', { name: 'P5 Plan Folien', steps: [chA, chB].map((f) => ({ function: f, hold: null })) })).id;
+  fnIds.push(plan);
+  const T = {
+    gv1: 'Großer Gott, wir loben dich\nHerr, wir preisen deine Stärke\nVor dir neigt die Erde sich\nund bewundert deine Werke',
+    gc: 'Heilig, heilig, heilig\nHerr der Heerscharen\nHimmel und Erde\nsind voll deiner Ehre',
+    gv2: 'Alles, was dich preisen kann\nCherubim und Seraphinen\nstimmen dir ein Loblied an\nalle Engel, die dir dienen',
+    gb: 'Sieh dein Volk in Gnaden an\nhilf uns, segne, Herr, dein Erbe',
+    hv1: 'Herr, deine Güte reicht so weit\nder Himmel ist und deine Treue\nso weit die Wolken gehen\nin alle Ewigkeit',
+    hc: 'Bei dir ist die Quelle des Lebens\nin deinem Lichte sehen wir das Licht\nwir trinken aus dem Strom\nder niemals bricht',
+    hv2: 'Deine Gerechtigkeit steht wie die Berge\ndein Recht wie die große Flut\nMensch und Tier hilfst du\nund alles wird gut',
+  };
+  const slides = [T.gv1, T.gc, T.gv2, T.gc, T.gb, T.gc, T.hv1, T.hc, T.hv2, T.hc].map((t) => ({ t, b: false }));
+  const fp = 'ab12cd34ef56ab12cd34ef56ab12cd34';
+  const file = { name: 'Gottesdienst.pptx', fp, count: slides.length };
+  const ev = (slide, extra = {}) => post({ source: 'powerpoint', song: 'Gottesdienst', part: '', index: slide, slide, type: '', ref: 'Gottesdienst#Gottesdienst', file, ...extra });
+  // Datei unbekannt, Liste fehlt → LightDeck fragt nach der Liste
+  let r = await ev(1);
+  assert.deepStrictEqual(await r.json(), { ok: true, want: 'slides' });
+  r = await ev(1, { slides });
+  assert.deepStrictEqual(await r.json(), { ok: true, slides: 'new' });
+  const list = await a.ok('presentation.slides.list');
+  const f = list.files.find((x) => x.fp === fp);
+  assert.deepStrictEqual([f.name, f.count, f.auto, f.songs, f.plan], ['Gottesdienst.pptx', 10, true, 2, plan]);
+  assert.ok(list.plans.some((p) => p.id === plan && p.songs.join() === 'p5gg,p5hg'));
+  await songIs('p5gg', 0, 'Folie 1: Großer Gott, Strophe');
+  assert.deepStrictEqual((await (await ev(1)).json()), { ok: true, slides: 'known' }, 'bekannte Datei: nur die Nummer');
+  for (const [slide, song, idx, what] of [[2, 'p5gg', 1, 'Refrain'], [3, 'p5gg', 2, 'Strophe 2'], [4, 'p5gg', 3, 'zweiter Refrain'], [5, 'p5gg', 4, 'Bridge (einmaliger Block nach den Strophen des Lieds)'], [7, 'p5hg', 1, 'zweites Lied: Strophe 1'], [9, 'p5hg', 2, 'Strophe 2']]) {
+    await ev(slide); await songIs(song, idx, what);
+  }
+  const g = (await a.ok('presentation.slides.get', { fp })).file;
+  assert.deepStrictEqual(g.slides.map((s) => [s.song, s.part, s.n]), [['p5gg', 'verse 1', 1], ['p5gg', 'chorus', 0], ['p5gg', 'verse 2', 0], ['p5gg', 'chorus', 0], ['p5gg', 'bridge', 0], ['p5gg', 'chorus', 0],
+    ['p5hg', 'verse 1', 1], ['p5hg', 'chorus', 0], ['p5hg', 'verse 2', 0], ['p5hg', 'chorus', 0]]);
+  // Zuordnung ändern (Technik): Folie 5 = Lesung, unbekannte Lieder werden verworfen; danach gilt die gespeicherte Zuordnung
+  const map = g.slides.map((s) => ({ song: s.song, type: s.type, part: s.part, n: s.n }));
+  map[4] = { type: 'reading' };
+  map[5] = { ...map[5], n: 1 };
+  map[0].song = 'gibtsnicht';
+  const saved = (await a.ok('presentation.slides.set', { fp, slides: map })).file;
+  assert.deepStrictEqual([saved.auto, saved.slides[4].type, saved.slides[0].song, saved.slides[0].t], [false, 'reading', '', T.gv1], 'Texte bleiben vom Helfer');
+  await ev(5); await until(() => running(moodRead), 5000, 'Folie 5 = Lesung');
+  await ev(6); await songIs('p5gg', 1, 'nach der Lesung wieder Lied (Refrain)');
+  await ev(7); await songIs('p5hg', 1, 'nächstes Lied');
+  // gleiche Datei noch einmal (z. B. nächster Sonntag): gespeicherte Zuordnung, kein neuer Vorschlag
+  await ev(6, { slides });
+  assert.strictEqual((await a.ok('presentation.slides.get', { fp })).file.auto, false);
+  // Rechte: Gast liest/ändert nichts
+  const gst = client(); await gst.open;
+  assert.strictEqual((await gst.call('presentation.slides.list')).error?.code, 'forbidden');
+  assert.strictEqual((await gst.call('presentation.slides.set', { fp, slides: [] })).error?.code, 'forbidden');
+  gst.ws.close();
+  assert.strictEqual((await a.call('presentation.slides.get', { fp: '../../etc' })).error?.code, 'notfound');
+  // Neu vorschlagen: wieder wie automatisch, ohne zu speichern
+  const sug = await a.ok('presentation.slides.suggest', { fp, plan });
+  assert.deepStrictEqual([sug.slides[4].type, sug.slides[0].song], ['song', 'p5gg']);
+  assert.strictEqual((await a.ok('presentation.slides.get', { fp })).file.slides[4].type, 'reading', 'nicht gespeichert');
+});
+
+await step('PowerPoint: feindliche Folienliste (riesig, Steuerzeichen, falsche Kennung) wird gekürzt bzw. verworfen', async () => {
+  const k = (await a.ok('presentation.key.get')).key;
+  const post = (body) => fetch(HTTP + '/api/v2/present', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LightDeck-Key': k }, body: typeof body === 'string' ? body : JSON.stringify(body) });
+  const fp = 'deadbeef00112233';
+  const evil = Array.from({ length: 1200 }, (_, i) => ({ t: '\u0000\u001b[31m<img src=x onerror=alert(1)>' + 'x'.repeat(700) + '‮' + i, b: 'ja' }));
+  const r = await post({ source: 'powerpoint', song: 'y'.repeat(5000), slide: 3, file: { name: 'n'.repeat(5000) + '\u0007', fp: fp.toUpperCase(), count: 1e12 }, slides: evil });
+  assert.strictEqual(r.status, 200);
+  const f = (await a.ok('presentation.slides.get', { fp })).file;
+  assert.ok(f.slides.length <= 1000, 'höchstens 1000 Folien: ' + f.slides.length);
+  assert.ok(f.slides.every((s) => s.t.length <= 300 && !/[\u0000-\u0009\u000b-\u001f‮]/.test(s.t)), 'gekürzt, ohne Steuerzeichen');
+  assert.ok(f.slides.reduce((n, s) => n + s.t.length, 0) <= 200000, 'zusammen höchstens 200 000 Zeichen');
+  assert.ok(f.name.length <= 120 && !f.name.includes('\u0007'));
+  assert.ok(f.count <= 100000);
+  // falsche Kennung: wird ignoriert (keine Datei), Meldung selbst geht durch
+  const r2 = await post({ source: 'powerpoint', song: 'x', slide: 1, file: { name: 'a', fp: '../../etc/passwd' }, slides: [{ t: 'a' }] });
+  assert.deepStrictEqual(await r2.json(), { ok: true });
+  // über 1 MB: abgelehnt
+  const big = await post({ source: 'powerpoint', file: { fp: 'cafe0000cafe0000' }, slides: [{ t: 'z'.repeat(1100 * 1024) }] }).then((x) => x.status).catch(() => 'getrennt');
+  assert.ok(big === 413 || big === 'getrennt', 'übergroß: ' + big);
+  // höchstens eine neue Datei je Sekunde (sonst „Liste bitte noch einmal“)
+  await sleep(1100);
+  const n1 = await (await post({ source: 'powerpoint', slide: 1, file: { name: 'R1', fp: 'beef0000beef0001' }, slides: [{ t: 'a' }] })).json();
+  const n2 = await (await post({ source: 'powerpoint', slide: 1, file: { name: 'R2', fp: 'beef0000beef0002' }, slides: [{ t: 'b' }] })).json();
+  assert.deepStrictEqual([n1.slides, n2.want], ['new', 'slides']);
+  // gespeicherter Bestand begrenzt (höchstens 12 Dateien); von Hand zugeordnete Dateien bleiben, automatische fallen zuerst weg
+  for (let i = 0; i < 13; i++) {
+    await sleep(1050);
+    await post({ source: 'powerpoint', slide: 1, file: { name: 'D' + i, fp: 'f00d' + String(i).padStart(8, '0') }, slides: [{ t: 'Folie ' + i }] });
+  }
+  const files = (await a.ok('presentation.slides.list')).files;
+  assert.ok(files.length <= 12);
+  assert.ok(files.some((f) => f.fp === 'ab12cd34ef56ab12cd34ef56ab12cd34' && !f.auto), 'von Hand zugeordnete Datei bleibt');
+  // Folientexte nicht für Gäste (auch nicht über project.extra.get); schreiben nur über presentation.slides.set
+  const gst = client(); await gst.open;
+  assert.strictEqual((await gst.call('project.extra.get', { key: 'presentSlides' })).error?.code, 'forbidden');
+  assert.strictEqual((await gst.call('project.extra.get', {})).result?.presentSlides, undefined);
+  gst.ws.close();
+  assert.strictEqual((await a.call('project.extra.set', { key: 'presentSlides', value: { files: [] } })).error?.code, 'invalid');
+  await sleep(1100);   // Zähler
+});
+
+await step('Einfacher Modus: leere Folie oder Titelfolie = nächster Ablauf-Schritt, sonst bleibt das Licht', async () => {
+  const k = (await a.ok('presentation.key.get')).key;
+  const post = (body) => fetch(HTTP + '/api/v2/present', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LightDeck-Key': k }, body: JSON.stringify(body) });
+  const cue = (await a.ok('chaser.create', { name: 'P5 Einfach', steps: [sV, sC, sB, sE].map((f) => ({ function: f, hold: null })) })).id;
+  fnIds.push(cue);
+  await a.ok('function.stopAll'); await sleep(300);
+  await setCfg({ source: 'powerpoint', follow: 'songs', slideCue: cue });
+  await a.ok('cue.go', { id: cue });   // Hand: Start des Gottesdienstes
+  await a.ok('presentation.follow', { on: true });
+  await sleep(300);
+  const step0 = (await a.ok('cue.get', { id: cue })).step;
+  const file = { name: 'Einfach.pptx', fp: '5151515151515151', count: 7 };
+  const slides = [{ t: 'Strophe eins\nzwei' }, { t: 'Refrain hier' }, { t: '', b: true }, { t: 'Herr, deine Güte' }, { t: 'Strophe eins\nvom zweiten Lied' }, { t: 'Herr, deine Güte' }, { t: 'Ende' }];
+  const at = async (slide, extra = {}) => { await post({ source: 'powerpoint', song: 'Einfach', slide, index: slide, file, ...extra }); await sleep(450); return (await a.ok('cue.get', { id: cue })).step; };
+  assert.strictEqual(await at(1, { slides }), step0, 'Liedtext: Licht bleibt');
+  assert.strictEqual(await at(2), step0);
+  assert.strictEqual(await at(3), step0 + 1, 'leere Folie: nächster Schritt');
+  assert.strictEqual(await at(4), step0 + 1, 'Titel direkt nach leerer Folie: kein zweiter Schritt');
+  assert.strictEqual(await at(5), step0 + 1);
+  assert.strictEqual(await at(3), step0 + 1, 'zurückblättern: nichts');
+  assert.strictEqual(await at(6), step0 + 2, 'Titelfolie (vorwärts): nächster Schritt');
+  assert.strictEqual((await sstate()).running, false, 'kein Lied-Teil geschaltet');
 });
 
 await step('Ablauf-Schritte folgen (follow: cues): jede neue Folie = Ablauf weiter, Hand pausiert', async () => {
@@ -371,6 +499,7 @@ await a.ok('function.stopAll'); await sleep(300);
 await a.ok('project.extra.set', { key: 'songs', value: songsBefore });
 await a.ok('project.extra.set', { key: 'songMoods', value: moodsBefore });
 await a.ok('project.extra.set', { key: 'presentMap', value: null });
+await a.ok('project.extra.set', { key: 'presentSlides', value: null });
 for (const id of fnIds.reverse()) await a.call('function.delete', { id });
 await a.call('fixture.remove', { id: fx });
 a.ws.close();

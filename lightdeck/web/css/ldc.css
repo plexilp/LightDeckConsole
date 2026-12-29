@@ -2574,3 +2574,28 @@ dialog.musicgen .mglamps .aschecks { max-height: 220px; overflow: auto; margin-t
 #setupPresent [data-testres].ok { color: #a9f0bd; } #setupPresent [data-testres].bad { color: #ffcf6b; }
 #setupPresent [data-mapsongs] select, #setupPresent [data-mapparts] select, .punknown select { max-width: min(100%, 42vw); }
 #setupPresent [data-mapsongs] td:first-child { overflow-wrap: anywhere; }
+/* Folien zuordnen (eine PowerPoint-Datei mit allen Liedern, js/slidemapui.js) */
+.slmapbox[hidden] { display: none; }
+.slmapbox { border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px 10px; margin: 8px 0; }
+.slmaprow select { max-width: min(100%, 60vw); }
+.slmap { list-style: none; margin: 6px 0 0; padding: 0; max-height: 70vh; overflow: auto; overscroll-behavior: contain; }
+.slmap li { border-left: 6px solid var(--sc, transparent); }
+.slmap .slsong { display: flex; align-items: center; gap: 8px; margin-top: 8px; padding: 6px 8px; border-radius: 8px 8px 0 0;
+  background: color-mix(in srgb, var(--sc) 22%, transparent); }
+.slmap .slsong.u { outline: 1px dashed #c9a227; }
+.slmap .slsong button { min-width: 40px; min-height: 36px; }
+.slmap .slgrip { cursor: grab; touch-action: none; font-size: 1.3em; padding: 4px 10px; border-radius: 6px; background: rgba(255, 255, 255, 0.08); user-select: none; }
+.slmap .slwarn { color: #ffcf6b; }
+.slmap .slrow { display: flex; align-items: baseline; gap: 8px; padding: 8px; min-height: 40px; cursor: pointer; border-bottom: 1px solid var(--line); }
+.slmap .slrow:hover, .slmap .slrow:focus-visible { background: rgba(255, 255, 255, 0.05); }
+.slmap .slrow.nosong { opacity: 0.75; }
+.slmap .slrow.cur { background: rgba(80, 160, 255, 0.15); }
+.slmap .slrow.target { outline: 2px solid var(--sc, #4e9af1); outline-offset: -2px; }
+.slmap .slno { min-width: 2.2em; text-align: right; color: var(--muted); font-variant-numeric: tabular-nums; }
+.slmap .slpart { flex: 0 0 auto; font-size: 0.85em; padding: 1px 8px; border-radius: 999px; background: color-mix(in srgb, var(--sc) 35%, transparent); }
+.slmap .slpart.other { background: rgba(255, 255, 255, 0.1); }
+.slmap .sltext { flex: 1 1 auto; min-width: 0; overflow-wrap: anywhere; }
+.slmap .slnow { color: #9cc8ff; font-size: 0.85em; white-space: nowrap; }
+.slmap .slact { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; padding: 8px 8px 10px 14px; background: rgba(255, 255, 255, 0.04); }
+.slmap .slact select { max-width: min(100%, 70vw); }
+.slmapbox.sldrag, .slmapbox.sldrag * { cursor: grabbing; user-select: none; }
