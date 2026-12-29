@@ -9083,6 +9083,174 @@ await step('Sprache: Englisch per ?lang=en (Bereiche, Menü, Live, Fehlersuche),
   assert.strictEqual(await page.evaluate(() => localStorage.getItem('ldc.lang')), 'de');
 });
 
+// ---------------------------------------------------------------- Paket 2 (Ideen-Sammlung 3): Einrichtungs-Assistent und Stimmungs-Pakete
+await step('Assistent „In 5 Minuten zum Licht“: leeres Projekt → 2 Lampentypen, Ausgang, Adressen ohne Überschneidung, Gruppen, Grundstimmungen, Layout „Automatisch“, Test, Speichern, Bereit-Check ✓', async () => {
+  const api = (m, p) => page.evaluate((a, b) => window.ldc.api.call(a, b), m, p);
+  await api('project.new');
+  await page.waitForFunction(() => window.ldc.api.call('fixture.list').then((l) => l.length === 0).catch(() => false), { timeout: T(15000), polling: 300 });
+  await page.click('#areas button[data-area="play"]');
+  // leeres Projekt: Bedienen bietet den Assistenten an
+  await page.waitForSelector('#pads [data-emptycard] [data-rigwizard]', { timeout: T(10000) });
+  await clickNow('#pads [data-emptycard] [data-rigwizard]');
+  await page.waitForSelector('#dlgRig[open] [data-rwstep="0"]', { timeout: T(5000) });
+  // 1. Raum: schnell gewählt
+  await clickNow('#dlgRig [data-rwroompick="kleinkunst"]');
+  await page.waitForFunction(() => window.ldc.rigWizard.state.env.key === 'kleinkunst' && !!window.ldc.rigWizard.state.env.venue, { timeout: T(3000) });
+  await clickNow('#dlgRig [data-rwnext]');
+  // 2. Lampen: Suche in der Bibliothek + „weiß ich nicht“ (RGBW-PAR); Weiter erst mit Lampen
+  await page.waitForSelector('#dlgRig [data-rwq]', { timeout: T(5000) });
+  assert.ok(await page.$eval('#dlgRig [data-rwnext]', (b) => b.disabled), 'ohne Lampen kein Weiter');
+  await page.type('#dlgRig [data-rwq]', 'super strobe');
+  await page.waitForSelector('#dlgRig [data-rwhit="0"]', { timeout: T(10000) });
+  await clickNow('#dlgRig [data-rwhit="0"]');
+  await page.waitForSelector('#dlgRig [data-rwtype="0"]', { timeout: T(5000) });
+  await clickNow('#dlgRig [data-rwgeneric]');
+  await clickNow('#dlgRig [data-rwgen="rgbw"]');
+  await page.waitForSelector('#dlgRig [data-rwtype="1"]', { timeout: T(5000) });
+  await clickNow('#dlgRig [data-rwtype="1"] [data-rwcnt="1"]');   // 3 RGBW-PARs
+  const types = await page.evaluate(() => window.ldc.rigWizard.state.types.map((x) => [x.model, x.count, x.zone, x.channels]));
+  assert.strictEqual(types.length, 2, JSON.stringify(types));
+  assert.deepStrictEqual(types[1], ['Generic RGBW', 3, 'front', 4]);
+  // Foto vom Typenschild: bleibt im Browser (Objekt-URL)
+  const input = await page.$('#dlgRig [data-rwphoto]');
+  const png = '/tmp/ldc-p2-plate.png';
+  (await import('node:fs')).writeFileSync(png, Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==', 'base64'));
+  await input.uploadFile(png);
+  await page.waitForFunction(() => /^blob:/.test(document.querySelector('#dlgRig [data-rwimg]')?.src || ''), { timeout: T(3000) });
+  await clickNow('#dlgRig [data-rwnext]');
+  // 3. Anschluss: Art-Net (sonst sACN, sonst später + Loopback über die API)
+  await page.waitForSelector('#dlgRig [name="rwconn"]', { timeout: T(5000) });
+  const conn = await page.evaluate(() => { const ok = (v) => { const r = document.querySelector(`#dlgRig [name="rwconn"][value="${v}"]`); return r && !r.disabled; };
+    const v = ok('artnet') ? 'artnet' : ok('sacn') ? 'sacn' : 'none'; const r = document.querySelector(`#dlgRig [name="rwconn"][value="${v}"]`); r.checked = true; r.dispatchEvent(new Event('change', { bubbles: true })); return v; });
+  await clickNow('#dlgRig [data-rwnext]');
+  // 4. Adressen: fortlaufend, ohne Überschneidung, Liste mit Adresse an der Lampe
+  await page.waitForSelector('#dlgRig [data-rwnooverlap]', { timeout: T(10000) });
+  const plan = await page.evaluate(() => window.ldc.rigWizard.state.plan.lamps.map((l) => [l.universe, l.address, l.channels]));
+  assert.strictEqual(plan.length, 5, JSON.stringify(plan));
+  for (let i = 1; i < plan.length; i++) assert.strictEqual(plan[i][1], plan[i - 1][1] + plan[i - 1][2], 'fortlaufend: ' + JSON.stringify(plan));
+  assert.strictEqual(await page.$$eval('#dlgRig .rwaddr tbody tr', (l) => l.length), 5);
+  await clickNow('#dlgRig [data-rwnext]');
+  // 5. Gruppen & Grundstimmungen: Vorschau mit Farbfeldern, Paket wählen, eine Szene abwählen
+  await page.waitForSelector('#dlgRig [data-rwpack="service"]', { timeout: T(10000) });
+  await clickNow('#dlgRig [data-rwpack="concert"]');
+  await page.waitForSelector('#dlgRig [data-rwpack="concert"][aria-checked="true"]', { timeout: T(3000) });
+  const groupsPlanned = await page.$$eval('#dlgRig [data-rwgroup]', (l) => l.map((x) => x.closest('label').querySelector('.mpname').textContent));
+  assert.ok(groupsPlanned.length >= 2, 'Gruppen nach Typ: ' + groupsPlanned);
+  assert.ok(await page.$$eval('#dlgRig [data-rwitem^="scene:"]', (l) => l.length) >= 5, 'Szenen in der Vorschau');
+  assert.ok(await page.$$eval('#dlgRig .mpitem .scsw.k-color', (l) => l.length) >= 3, 'Farbfelder');
+  await page.evaluate(() => { const c = document.querySelector('#dlgRig [data-rwitem="scene:ballad"]'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await clickNow('#dlgRig [data-rwapply]');
+  // 6. Test: alles angelegt
+  await page.waitForSelector('#dlgRig [data-rwapplied]', { timeout: T(60000) });
+  const fx = await api('fixture.list');
+  assert.strictEqual(fx.length, 5);
+  const byU = new Map();
+  for (const f of fx) for (let c = 0; c < f.channels; c++) { const k = f.universe + ':' + (f.address + c); assert.ok(!byU.has(k), 'Überschneidung bei ' + k); byU.set(k, f.id); }
+  const groups = await api('group.list');
+  assert.deepStrictEqual(groups.map((g) => g.name).sort(), groupsPlanned.slice().sort(), 'Gruppen wie geplant');
+  const fns = await api('function.list');
+  const names = fns.map((f) => f.name);
+  for (const n of ['Einlass', 'Strophe', 'Refrain', 'Finale', 'Ablauf Konzert']) assert.ok(names.includes(n), `${n}: ${names}`);
+  assert.ok(!names.includes('Ballade'), 'abgewählte Szene fehlt');
+  assert.ok(fns.some((f) => f.type === 'Sequence' || f.type === 'RGBMatrix'), 'Effekt angelegt: ' + fns.map((f) => f.type));
+  const cue = await api('cue.get', { id: fns.find((f) => f.name === 'Ablauf Konzert').id });
+  assert.ok(cue.steps.length >= 5 && cue.steps.every((s) => fns.some((f) => f.id === s.function)), 'Ablauf mit Szenen');
+  const sim = (await api('project.extra.get', { key: 'simulator' })).value;
+  assert.ok(sim.venue && sim.venue.width > 0, 'Raum gespeichert');
+  assert.ok(fx.every((f) => Number.isFinite(sim.fixtures[String(f.id)]?.x)), 'alle Lampen platziert');
+  await page.waitForFunction(() => window.ldc.st.layoutId === 'auto' && window.ldc.st.show.fixtures.length === 5, { timeout: T(10000) });
+  if (conn === 'none') await api('io.output.set', { universe: 1, index: 0, plugin: 'Loopback', line: 0 }).catch(() => {});
+  else {
+    const io = await api('io.get');
+    assert.ok(io.universes[0].outputs.some((o) => o.plugin === (conn === 'artnet' ? 'ArtNet' : 'E1.31')), 'Ausgang gesetzt: ' + JSON.stringify(io.universes[0].outputs));
+  }
+  // Leuchtet die richtige? 💡 blinkt, ✓ markiert
+  const first = fx.find((f) => f.name.startsWith('LED Super Strobe') || f.address === 1) || fx[0];
+  await clickNow(`#dlgRig [data-rwblink="${first.id}"]`);
+  await clickNow(`#dlgRig [data-rwok="${first.id}"]`);
+  await page.waitForSelector(`#dlgRig li.ok[data-rwfx="${first.id}"]`, { timeout: T(3000) });
+  const second = fx.find((f) => f.id !== first.id);
+  await clickNow(`#dlgRig [data-rwbad="${second.id}"]`);
+  await page.waitForFunction((id) => /Adresse \d{3} und Modus/.test(document.querySelector(`#dlgRig li[data-rwfx="${id}"] .rwhint`)?.textContent || ''), { timeout: T(3000) }, second.id);
+  // ungespeichert → mit Namen speichern
+  assert.strictEqual((await api('project.info')).modified !== false || !(await api('project.info')).named, true, 'noch nicht gespeichert');
+  await page.evaluate(() => { document.querySelector('#dlgRig [data-rwname]').value = 'Assistent Test'; });
+  await clickNow('#dlgRig [data-rwsave]');
+  await page.waitForSelector('#dlgRig [data-rwsaved]', { timeout: T(10000) });
+  await page.waitForFunction(() => window.ldc.api.call('project.info').then((i) => i.named && !i.modified), { timeout: T(10000), polling: 300 });
+  // Bereit-Check aus dem Assistenten; danach „Zurück zum Assistenten“
+  await clickNow('#dlgRig [data-rwready]');
+  await page.waitForSelector('#dlgReady[open] [data-rdready]', { timeout: T(10000) });
+  if (conn !== 'none') {
+    for (let i = 0; i < 3 && await page.$eval('#dlgReady [data-rdready]', (e) => e.dataset.rdready) !== '1'; i++) {
+      await sleep(T(800)); await clickNow('#dlgReady [data-rdagain]');
+      await page.waitForSelector('#dlgReady [data-rdready]', { timeout: T(10000) });
+    }
+    assert.strictEqual(await page.$eval('#dlgReady [data-rdready]', (e) => e.dataset.rdready), '1', 'Bereit ✓: ' + JSON.stringify(await page.evaluate(() => window.ldc.ready.result.issues)));
+  } else console.log('    (kein Netzwerk-Ausgang – „Alles bereit“ nicht prüfbar)');
+  const passed = await page.evaluate(() => window.ldc.ready.result.passed.map((p) => p.id));
+  for (const id of ['fx.addr', 'proj.saved']) assert.ok(passed.includes(id), `bestanden: ${id} (${passed})`);
+  await clickNow('#dlgReady button[value="ok"]');
+  await page.waitForSelector('#rwBack:not([hidden])', { timeout: T(3000) });
+  await clickNow('#rwBack');
+  await page.waitForSelector('#dlgRig[open] [data-rwapplied]', { timeout: T(3000) });
+  await clickNow('#dlgRig [data-rwdone]');
+  await page.waitForFunction(() => !document.querySelector('#dlgRig').open, { timeout: T(3000) });
+  // Einstiege: ☰ › Projekte (Admin), Erste Schritte, leere Geräte-Liste
+  await page.click('#tMenu'); await clickNow('#menu button[data-m="projects"]');
+  await page.waitForSelector('#dlgProjects[open] #pjWizard:not([hidden])', { timeout: T(5000) });
+  await clickNow('#dlgProjects #pjWizard');
+  await page.waitForFunction(() => document.querySelector('#dlgRig').open && !document.querySelector('#dlgProjects').open && window.ldc.rigWizard.state.step === 0 && !window.ldc.rigWizard.state.types.length, { timeout: T(5000) });
+  await page.evaluate(() => document.querySelector('#dlgRig').close());
+  assert.ok(await page.$('#dlgFirst #fsWizard[data-rigwizard]'), 'Erste Schritte: Assistent');
+});
+
+await step('Stimmungs-Paket „Gottesdienst“ auf „Unsere Kirche“: Vorschau mit Farbfeldern, Szenen, Ablauf und Effekte anlegen, Rückgängig entfernt sie wieder', async () => {
+  const api = (m, p) => page.evaluate((a, b) => window.ldc.api.call(a, b), m, p);
+  const c = await exampleCounts('church');
+  await page.evaluate(async () => {
+    const { EXAMPLES } = await import('/app/sim/examples.js'); const { importSimulatorShow } = await import('/app/js/simimport.js');
+    await importSimulatorShow(window.ldc.api, EXAMPLES.church.build());
+  });
+  await waitProject(c, 'Unsere Kirche');
+  const before = (await api('function.list')).map((f) => f.id).sort((a, b) => a - b);
+  // Einstieg: Einrichten › Szenen „✨ Stimmungs-Paket …“
+  await page.click('#areas button[data-area="setup"]');
+  await subnav('scenes');
+  await page.waitForSelector('#scMood', { visible: true, timeout: T(5000) });
+  await clickNow('#scMood');
+  await page.waitForSelector('#dlgMood[open] [data-mppack="service"]', { timeout: T(5000) });
+  await clickNow('#dlgMood [data-mppack="service"]');
+  await clickNow('#dlgMood [data-mppal="violet"]');
+  await page.waitForSelector('#dlgMood [data-mppal="violet"][aria-checked="true"]', { timeout: T(3000) });
+  assert.match(await page.$eval('#dlgMood .mpsum', (e) => e.textContent), /15 Lampen/);
+  const items = await page.$$eval('#dlgMood [data-mpitem]', (l) => l.map((x) => x.dataset.mpitem));
+  assert.ok(items.includes('scene:sermon') && items.includes('cue'), items.join());
+  assert.ok(await page.$$eval('#dlgMood .mpitem .scsw.k-color, #dlgMood .mpitem .scsw.k-white', (l) => l.length) >= 5, 'Farbfelder der Szenen');
+  // „Predigt“ abwählen
+  await page.evaluate(() => { const c = document.querySelector('#dlgMood [data-mpitem="scene:sermon"]'); c.checked = false; c.dispatchEvent(new Event('change', { bubbles: true })); });
+  await clickNow('#dlgMood [data-mpapply]');
+  await page.waitForSelector('#dlgMood [data-mpdone]', { timeout: T(60000) });
+  const after = await api('function.list');
+  const made = after.filter((f) => !before.includes(f.id));
+  const madeNames = made.map((f) => f.name);
+  for (const n of ['Grundlicht', 'Gebet', 'Lobpreis', 'Segen', 'Ablauf Gottesdienst']) assert.ok(madeNames.some((x) => x === n || x.startsWith(n + ' (')), `${n}: ${madeNames}`);
+  assert.ok(!madeNames.some((x) => /^Predigt( \(\d+\))?$/.test(x)), 'Predigt abgewählt');
+  const last = (await api('project.extra.get', { key: 'moodPackUndo' })).value;
+  assert.deepStrictEqual(last.functions.slice().sort((a, b) => a - b), made.map((f) => f.id).sort((a, b) => a - b), 'Rückgängig kennt genau die neuen Funktionen');
+  // eine Szene mit echten Werten: Lampen leuchten (Werte > 0)
+  const grund = made.find((f) => f.name === 'Grundlicht' || f.name.startsWith('Grundlicht ('));
+  const sc = await api('scene.get', { id: grund.id });
+  assert.ok(sc.values.some((v) => v.value > 0), 'Grundlicht hat Werte');
+  // Rückgängig
+  await clickNow('#dlgMood [data-mpundo="done"]');
+  await page.waitForFunction((b) => window.ldc.api.call('function.list').then((l) => l.length === b), { timeout: T(20000), polling: 300 }, before.length);
+  assert.deepStrictEqual((await api('function.list')).map((f) => f.id).sort((a, b) => a - b), before, 'alles wieder wie vorher');
+  assert.strictEqual((await api('project.extra.get', { key: 'moodPackUndo' })).value ?? null, null);
+  await page.waitForSelector('#dlgMood [data-mpapply]', { timeout: T(5000) });
+  await page.evaluate(() => document.querySelector('#dlgMood').close());
+});
+
 await step('keine Fehler im Browser', async () => { assert.deepStrictEqual(errors, []); });
 await browser.close();
 const failed = results.filter((x) => !x).length;

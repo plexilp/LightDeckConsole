@@ -702,6 +702,44 @@ verandert niet; een pc antwoordt vóór telefoon en tablet). Met de schakelaar *
 mag hij een scène kort op de **echte lampen** tonen: bovenaan verschijnt op alle apparaten “🤖 AI toont nu: …” met **■ Stop**; na hooguit
 5 minuten gaat het vanzelf uit, en nooit terwijl een dienstverloop of lied loopt.
 
+## In 5 minuten licht: assistent en sfeerpakketten
+
+### 🪄 Inrichtingsassistent „In 5 minuten licht”
+
+Voor nieuwe projecten: **☰ › Projecten › 🪄 Nieuw project met assistent …**, **☰ › Eerste stappen** of de knop bij een leeg project
+(Bedienen, Inrichten › Apparaten). Zes stappen, bovenaan zie je waar je bent; **◀ Terug** kan altijd.
+
+1. **Ruimte:** kies een ruimte die op de jouwe lijkt (snelkeuze of **Ruimte kiezen …** met schuifregelaars voor de maten) – of zonder ruimte.
+2. **Lampen:** zoek op fabrikant of model (tabblad **DMX** of **🏠 Smart Home**), aantal, modus en **Waar hangen ze?** (voor, achter/boven
+   het podium, aan de wanden, op de vloer). **📷 Foto van het typeplaatje** toont de foto naast de zoekfunctie om fabrikant en model over te
+   nemen – de foto blijft op het apparaat. **🤷 Weet ik niet** biedt RGB-PAR, RGBW-PAR, dimmer en moving head met een tip welke modus je op
+   de lamp instelt.
+3. **Aansluiting:** USB-DMX-adapter (een ingestoken adapter is al gekozen), Art-Net, sACN, Smart Home (**Hue koppelen …** springt naar de
+   Smart Home-pagina, **🪄 Terug naar de assistent** rechtsonder brengt je terug) of „Later instellen”.
+4. **Adressen:** doorlopend en zonder overlap, als lijst met het adres dat je op elke lamp instelt (**🖨 afdrukken**).
+5. **Groepen & sferen:** groepen naar lamptype en plaats, plus een sfeerpakket (zie hieronder) met voorbeeld. Voor de bediening is er de
+   lay-out „Automatisch”. **✓ Overnemen** maakt alles aan – daarvoor verandert er niets. Is het project niet leeg, dan wordt het na
+   bevestiging vervangen (alleen beheerders).
+6. **Test:** **💡** laat een lamp knipperen – brandt de juiste, **✓**, anders **✗** (controleer dan adres en modus op de lamp).
+   **🔎 Alle na elkaar laten knipperen** en **✓ Klaar voor het evenement?** controleren de rest. Daarna is het project **nog niet
+   opgeslagen**: met een naam **💾 Opslaan** – of **↶ Weggooien**, dan is het project weer leeg.
+
+### ✨ Sfeerpakketten per gelegenheid
+
+**Inrichten › Scènes › ✨ Sfeerpakket …** (ook op lege pagina’s en in de assistent). Kies de gelegenheid – **kerkdienst, concert, theater,
+lezing, feest, bruiloft** – en een kleurenpalet. Eén tik maakt voor de **bestaande** lampen en groepen:
+
+- **Scènes** (bijv. basislicht, preek, gebed, lofprijzing, zegen) passend bij de plaats van de lamp: **frontlicht** (voor het podium,
+  warmwit voor gezichten), **tegenlicht** (boven/op het podium, in kleur), **wand** (wallwashers aan de zijwanden). Lampen zonder
+  kleurmenging (dimmer, halogeen, kleurtemperatuur) krijgen wit of blijven bij kleur donker, UV alleen bij „Blacklight”, moving heads
+  richten op het midden van het podium.
+- een **afloop** met notities (bijv. van „Voorspel / intocht” tot „Naspel / uittocht”, wacht op „Verder”), bij concert en feest een
+  **kleurwissel** in een lus, bij theater een **onweer**.
+- **Effecten:** sequenties (looplicht, golf, regenboog), een RGB-patroon op een groep met kleurlampen en bewegingen voor moving heads.
+
+Vooraf zie je alles met naam en kleurvlak en kun je onderdelen uitvinken. **↶ Ongedaan maken** (direct of later via „Laatst aangemaakt …
+↶ Terugdraaien”) verwijdert precies de aangemaakte onderdelen.
+
 ## Vóór het evenement: gereedheidscheck, lamp zoeken, begrippen
 
 ### ✓ Klaar voor het evenement? (gezondheidscheck)

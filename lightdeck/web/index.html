@@ -583,6 +583,7 @@
     <form method="dialog">
       <h2>Erste Schritte</h2>
       <p class="muted small">Schritt für Schritt zur eigenen Lichtshow. Erledigte Schritte erkennt LightDeck Console selbst.</p>
+      <button type="button" class="readytile fswizard" data-rigwizard data-ac="room" id="fsWizard"><span class="rdbig" aria-hidden="true">🪄</span><span class="rttext"><b>In 5 Minuten zum Licht</b><small class="muted">Assistent: Raum, Lampen, Anschluss, Adressen, Gruppen und Grundstimmungen in einem Rutsch</small></span><span aria-hidden="true">›</span></button>
       <div id="fsList"></div>
       <div class="row end"><button value="ok" class="primary">Schließen</button></div>
     </form>
@@ -701,7 +702,7 @@
           <small class="muted">nur bei Änderungen, die letzten 10 bleiben – mit dem gerade geöffneten Projekt</small><span class="grow"></span>
           <button type="button" id="pjAutoNow">Jetzt sichern</button></div>
         <ul class="pjlist" id="pjAutoList"></ul></details>
-      <div class="row end"><button type="button" id="pjNew" data-role="admin" class="danger">Neues Projekt …</button><span class="grow"></span><button value="cancel">Schließen</button></div>
+      <div class="row end wrap"><button type="button" id="pjWizard" data-role="admin" data-rigwizard="new" class="primary" title="Neues Projekt Schritt für Schritt: Raum, Lampen, Anschluss, Adressen, Gruppen und Stimmungen">🪄 Neues Projekt mit Assistent …</button><button type="button" id="pjNew" data-role="admin" class="danger">Neues Projekt …</button><span class="grow"></span><button value="cancel">Schließen</button></div>
     </form>
   </dialog>
 

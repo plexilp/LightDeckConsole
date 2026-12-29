@@ -706,6 +706,44 @@ responde antes que móvil y tableta). Con el interruptor **«La IA puede encende
 brevemente una escena en las **luces reales**: arriba aparece en todos los dispositivos «🤖 La IA está mostrando: …» con **■ Stop**; se
 apaga sola tras 5 minutos como máximo, y nunca mientras se ejecuta un orden de culto o una canción.
 
+## Luz en 5 minutos: asistente y paquetes de ambientes
+
+### 🪄 Asistente de configuración «Luz en 5 minutos»
+
+Para proyectos nuevos: **☰ › Proyectos › 🪄 Proyecto nuevo con asistente …**, **☰ › Primeros pasos** o el botón de un proyecto vacío
+(Manejar, Configurar › Aparatos). Seis pasos; arriba ves dónde estás y **◀ Atrás** funciona siempre.
+
+1. **Sala:** elige una sala parecida a la tuya (elección rápida o **Elegir sala …** con deslizadores para las medidas) o sin sala.
+2. **Focos:** busca por fabricante o modelo (pestaña **DMX** o **🏠 Hogar inteligente**), cantidad, modo y **¿Dónde cuelgan?** (delante,
+   detrás/sobre el escenario, en las paredes, en el suelo). **📷 Foto de la placa de características** muestra la foto junto a la búsqueda
+   para copiar fabricante y modelo; la foto se queda en el dispositivo. **🤷 No lo sé** ofrece PAR RGB, PAR RGBW, dimmer y cabeza móvil con
+   el modo que hay que ajustar en el foco.
+3. **Conexión:** adaptador USB-DMX (si hay uno conectado, ya está elegido), Art-Net, sACN, hogar inteligente (**Vincular Hue …** salta a la
+   página Hogar inteligente y **🪄 Volver al asistente**, abajo a la derecha, regresa) o «Configurar más tarde».
+4. **Direcciones:** consecutivas y sin solaparse, en una lista con la dirección que se ajusta en cada foco (**🖨 imprimir**).
+5. **Grupos y ambientes:** grupos por tipo de foco y posición, más un paquete de ambientes (ver abajo) con vista previa. Para manejar está
+   el diseño «Automático». **✓ Aplicar** lo crea todo; antes no cambia nada. Si el proyecto no está vacío, se reemplaza tras confirmar
+   (solo administradores).
+6. **Prueba:** **💡** hace parpadear un foco: si es el correcto, **✓**; si no, **✗** (revisa entonces dirección y modo).
+   **🔎 Hacer parpadear todos uno tras otro** y **✓ ¿Listo para el evento?** comprueban el resto. Después el proyecto **aún no está
+   guardado**: **💾 Guardar** con un nombre o **↶ Descartar**, y el proyecto vuelve a estar vacío.
+
+### ✨ Paquetes de ambientes por ocasión
+
+**Configurar › Escenas › ✨ Paquete de ambientes …** (también en páginas vacías y en el asistente). Elige la ocasión – **misa, concierto,
+teatro, conferencia, fiesta, boda** – y una paleta. Un toque crea para los focos y grupos **existentes**:
+
+- **escenas** (p. ej. luz base, sermón, oración, alabanza, bendición) según la posición del foco: **frontal** (delante del escenario, blanco
+  cálido para las caras), **contraluz** (sobre/en el escenario, en color), **pared** (bañadores en las paredes laterales). Los focos sin
+  mezcla de color (dimmer, halógeno, temperatura de color) reciben blanco o se quedan apagados con colores; UV solo en «Luz negra»; las
+  cabezas móviles apuntan al centro del escenario.
+- una **secuencia de cues** con notas (p. ej. de «Preludio / entrada» a «Postludio / salida», espera a «Siguiente»); en concierto y fiesta un
+  **cambio de color** en bucle; en teatro una **tormenta**.
+- **efectos:** secuencias (persecución, ola, arcoíris), un patrón RGB en un grupo de focos de color y movimientos para cabezas móviles.
+
+Antes lo ves todo con nombres y muestras de color y puedes desmarcar elementos. **↶ Deshacer** (enseguida o más tarde con «Último creado …
+↶ Deshacer») borra exactamente lo creado.
+
 ## Antes del evento: comprobación, buscar foco, términos
 
 ### ✓ ¿Listo para el evento? (comprobación general)

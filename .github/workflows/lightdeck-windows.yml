@@ -206,6 +206,7 @@ jobs:
           node scenecolor.test.mjs
           node autolayout.test.mjs
           node healthcheck.test.mjs
+          node moodpacks.test.mjs
           node smartlamp.test.mjs
           node seqgen.test.mjs
           node audioanalysis.test.mjs

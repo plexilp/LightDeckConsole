@@ -710,6 +710,44 @@ answers before phones and tablets). With the switch **“AI may switch on lights
 the **real lights**: all devices show “🤖 AI is showing: …” with **■ Stop** at the top; it switches off by itself after 5 minutes at most,
 and never while a service cue list or a song is running.
 
+## Light in 5 minutes: assistant and mood packs
+
+### 🪄 Setup assistant “Light in 5 minutes”
+
+For new projects: **☰ › Projects › 🪄 New project with assistant …**, **☰ › First steps** or the button on an empty project
+(Operate, Setup › Fixtures). Six steps, the bar at the top shows where you are; **◀ Back** works at any time.
+
+1. **Room:** choose a room similar to yours (quick pick or **Choose room …** with sliders for the size) – or no room.
+2. **Lamps:** search by manufacturer or model (tab **DMX** or **🏠 Smart home**), quantity, mode and **Where do they hang?** (front, back/above
+   the stage, on the walls, on the floor). **📷 Photo of the type plate** shows the photo next to the search so you can copy manufacturer and
+   model – the photo stays on the device. **🤷 I don’t know** offers RGB PAR, RGBW PAR, dimmer and moving head with a hint which mode to set
+   on the lamp.
+3. **Connection:** USB DMX adapter (a plugged-in adapter is already selected), Art-Net, sACN, smart home (**Pair Hue …** jumps to the
+   smart home page, **🪄 Back to the assistant** at the bottom right returns) or “Set up later”.
+4. **Addresses:** consecutive and without overlaps, as a list with the address to set on each lamp (**🖨 print**).
+5. **Groups & moods:** groups by lamp type and position, plus a mood pack (see below) with preview. For operating there is the layout
+   “Automatic”. **✓ Apply** creates everything – nothing changes before that. If the project is not empty, it is replaced after a
+   confirmation (admins only).
+6. **Test:** **💡** flashes a lamp – if the right one lights up, **✓**, otherwise **✗** (then check address and mode on the lamp).
+   **🔎 Flash all one after another** and **✓ Ready for the event?** check the rest. Afterwards the project is **not saved yet**: **💾 Save**
+   it with a name – or **↶ Discard**, then the project is empty again.
+
+### ✨ Mood packs by occasion
+
+**Setup › Scenes › ✨ Mood pack …** (also on empty pages and in the assistant). Choose the occasion – **church service, concert, theatre,
+talk, party, wedding** – and a colour palette. One tap creates for the **existing** lamps and groups:
+
+- **Scenes** (e.g. base light, sermon, prayer, worship, blessing) matching each lamp’s position: **front light** (in front of the stage,
+  warm white for faces), **back light** (above/on the stage, in colour), **wall** (washers on the side walls). Lamps without colour mixing
+  (dimmer, halogen, colour temperature) get white or stay dark for colours, UV only in “Black light”, moving heads point at the centre of
+  the stage.
+- a **cue list** with notes (e.g. from “Prelude / entrance” to “Postlude / exit”, waits for “Next”), for concert and party a looping
+  **colour change**, for theatre a **thunderstorm**.
+- **Effects:** sequences (chase, wave, rainbow), an RGB pattern on a group of colour lamps and movements for moving heads.
+
+You see everything with names and colour swatches first and can untick single items. **↶ Undo** (right away or later via “Last created …
+↶ Undo”) deletes exactly the created items again.
+
 ## Before the event: readiness check, find lamp, terms
 
 ### ✓ Ready for the event? (health check)

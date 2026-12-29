@@ -91,7 +91,7 @@ export function mountChasers(ctx, kind, box) {
       actions: [{ attrs: `data-proxy="#${box.id} [data-new]"`, label: '＋ ' + t('Erste Sequenz anlegen'), primary: true }], topic: 'Sequenz' })
       : emptyCard({ icon: '📋', title: t('Noch kein Ablauf'),
         text: t('Ein Ablauf spielt Szenen nacheinander ab – z. B. ein Gottesdienst von „Einzug“ bis „Segen“. Mit „Weiter“ geht es Schritt für Schritt. Am schnellsten baust du ihn im Planer aus der Liedliste.'),
-        actions: [{ attrs: `data-proxy="#${box.id} [data-new]"`, label: '＋ ' + t('Ersten Ablauf anlegen'), primary: true }, { attrs: 'data-proxy="#setupNav button[data-sub=planner]"', label: '📋 ' + t('Im Planer bauen') }], topic: 'Abläufe' });
+        actions: [{ attrs: `data-proxy="#${box.id} [data-new]"`, label: '＋ ' + t('Ersten Ablauf anlegen'), primary: true }, { attrs: 'data-proxy="#setupNav button[data-sub=planner]"', label: '📋 ' + t('Im Planer bauen') }, { attrs: 'data-moodpack', label: '✨ ' + t('Stimmungs-Paket …') }], topic: 'Abläufe' });
     if (!has) { editor.close(); q('fnnotebox').innerHTML = ''; delete q('fnnotebox').dataset.id; return; }
     q('order').value = cue.runOrder || 'single';
     q('dir').value = cue.direction || 'forward';
