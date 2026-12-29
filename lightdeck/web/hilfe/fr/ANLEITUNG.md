@@ -698,6 +698,46 @@ l’affichage ne change pas ; un PC répond avant téléphone et tablette). Avec
 visualiser »** (désactivé par défaut), elle peut montrer brièvement une scène sur les **vrais projecteurs** : tous les appareils affichent
 en haut « 🤖 L’IA montre : … » avec **■ Stop** ; cela s’arrête seul après 5 minutes au plus, et jamais pendant le déroulement d’un culte ou un chant.
 
+## De la lumière en 5 minutes : assistant et packs d’ambiances
+
+### 🪄 Assistant de configuration « De la lumière en 5 minutes »
+
+Pour les nouveaux projets : **☰ › Projets › 🪄 Nouveau projet avec l’assistant …**, **☰ › Premiers pas** ou le bouton d’un projet vide
+(Jouer, Configurer › Appareils). Six étapes, la barre du haut indique où vous en êtes ; **◀ Retour** est toujours possible.
+
+1. **Salle :** choisissez une salle proche de la vôtre (choix rapide ou **Choisir la salle …** avec des curseurs pour les dimensions) – ou
+   sans salle.
+2. **Projecteurs :** recherche par fabricant ou modèle (onglet **DMX** ou **🏠 Maison connectée**), nombre, mode et **Où sont-ils
+   accrochés ?** (à l’avant, au fond/au-dessus de la scène, aux murs, au sol). **📷 Photo de la plaque signalétique** affiche la photo à
+   côté de la recherche pour recopier fabricant et modèle – la photo reste sur l’appareil. **🤷 Je ne sais pas** propose PAR RGB, PAR RGBW,
+   gradateur et lyre, avec le mode à régler sur le projecteur.
+3. **Connexion :** adaptateur USB-DMX (un adaptateur branché est déjà choisi), Art-Net, sACN, maison connectée (**Appairer Hue …** ouvre la
+   page Maison connectée, **🪄 Retour à l’assistant** en bas à droite y ramène) ou « Configurer plus tard ».
+4. **Adresses :** à la suite et sans chevauchement, en liste avec l’adresse à régler sur chaque projecteur (**🖨 imprimer**).
+5. **Groupes & ambiances :** groupes par type et place, plus un pack d’ambiances (voir ci-dessous) avec aperçu. Pour jouer, il y a la
+   disposition « Automatique ». **✓ Appliquer** crée tout – rien ne change avant. Si le projet n’est pas vide, il est remplacé après
+   confirmation (administrateurs seulement).
+6. **Test :** **💡** fait clignoter un projecteur – si c’est le bon, **✓**, sinon **✗** (vérifiez alors adresse et mode).
+   **🔎 Faire clignoter tous l’un après l’autre** et **✓ Prêt pour l’événement ?** vérifient le reste. Ensuite le projet n’est **pas encore
+   enregistré** : **💾 Enregistrer** avec un nom – ou **↶ Abandonner**, le projet est alors de nouveau vide.
+
+### ✨ Packs d’ambiances par occasion
+
+**Configurer › Scènes › ✨ Pack d’ambiances …** (aussi sur les pages vides et dans l’assistant). Choisissez l’occasion – **office religieux,
+concert, théâtre, conférence, fête, mariage** – et une palette. Un geste crée pour les projecteurs et groupes **existants** :
+
+- des **scènes** (p. ex. lumière de base, prédication, prière, louange, bénédiction) selon la place du projecteur : **face** (devant la
+  scène, blanc chaud pour les visages), **contre-jour** (au-dessus/sur la scène, en couleur), **mur** (projecteurs muraux). Les projecteurs
+  sans mélange de couleurs (gradateur, halogène, température de couleur) reçoivent du blanc ou restent éteints pour les couleurs, l’UV
+  seulement dans « Lumière noire », les lyres visent le centre de la scène.
+- une **conduite** avec notes (p. ex. de « Prélude / entrée » à « Postlude / sortie », attend « Suivant »), pour concert et fête un
+  **changement de couleur** en boucle, pour le théâtre un **orage**.
+- des **effets** : séquences (chenillard, vague, arc-en-ciel), un motif RGB sur un groupe de projecteurs couleur et des mouvements pour les
+  lyres.
+
+Vous voyez tout d’abord avec noms et pastilles de couleur et pouvez décocher des éléments. **↶ Annuler** (tout de suite ou plus tard via
+« Dernier créé … ↶ Annuler ») supprime exactement les éléments créés.
+
 ## Avant l’événement : vérification, trouver un projecteur, termes
 
 ### ✓ Prêt pour l’événement ? (bilan de santé)

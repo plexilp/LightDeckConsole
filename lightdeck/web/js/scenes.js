@@ -39,7 +39,7 @@ export function mountScenes(ctx) {
   const box = $('#setupScenes');
 
   box.innerHTML = `
-    ${pageHead({ primary: `<button id="scNew" class="primary">＋ ${t('Neue Szene')}</button>`, extra: `<button id="scGen">✨ ${t('Generator …')}</button>`,
+    ${pageHead({ primary: `<button id="scNew" class="primary">＋ ${t('Neue Szene')}</button>`, extra: `<button id="scGen">✨ ${t('Generator …')}</button><button type="button" id="scMood" data-moodpack title="${t('Passende Szenen, Abläufe und Effekte für einen Anlass: Gottesdienst, Konzert, Theater, Vortrag, Party, Hochzeit')}">✨ ${t('Stimmungs-Paket …')}</button>`,
       tip: t('Eine Szene ist ein fester Licht-Zustand: welche Lampen in welcher Farbe und Helligkeit leuchten. Szenen benutzt du in Abläufen, Liedern und auf Knöpfen im Bedienen.'), topic: 'Szenen',
       info: '<span id="scInfo" class="muted small"></span>',
       more: moreMenu([mi('id="scCaps"', '🪄', t('Aus Programmen …'), t('Je Programm, Farbe oder Gobo eines Kanals eine Szene anlegen')),
@@ -614,7 +614,7 @@ export function mountScenes(ctx) {
     const el = $('#scEdit');
     if (!current) { el.innerHTML = scenes.length ? `<p class="muted">${t('Links eine Szene wählen oder eine neue anlegen.')}</p>` : emptyCard({ icon: '🎨', title: t('Noch keine Szenen'),
       text: t('Eine Szene ist ein fester Licht-Zustand, z. B. „Gottesdienst warm“ oder „Predigt“. Lege die erste selbst an oder lass dir passende Szenen aus deinen Lampen vorschlagen.'),
-      actions: [{ attrs: 'data-proxy="#scNew"', label: '＋ ' + t('Erste Szene anlegen'), primary: true }, { attrs: 'data-proxy="#scGen"', label: '✨ ' + t('Vorschlagen …') }], topic: 'Szenen' }); return; }
+      actions: [{ attrs: 'data-moodpack', label: '✨ ' + t('Stimmungs-Paket …'), primary: true }, { attrs: 'data-proxy="#scNew"', label: '＋ ' + t('Erste Szene anlegen') }, { attrs: 'data-proxy="#scGen"', label: '✨ ' + t('Vorschlagen …') }], topic: 'Szenen' }); return; }
     const running = isOn(current.id);
     const byFx = sceneByFx(current);
     el.innerHTML = `

@@ -68,6 +68,8 @@ import { mountStatusFrames } from './statusframes.js';   /* Zustands-Rahmen: Üb
 import { mountLampFind } from './lampfind.js';   /* 🔎 Lampe finden, 💡 Licht-Test */
 import { mountHealthCheck } from './healthcheck.js';   /* ✓ Bereit für die Veranstaltung? */
 import { mountGlossary } from './glossary.js';   /* Erklär-Modus: ⓘ an Fachbegriffen, Hilfe › Begriffe */
+import { mountMoodPack } from './moodpack.js';   /* ✨ Stimmungs-Paket (Paket 2) */
+import { mountRigWizard } from './rigwizard.js';   /* 🪄 In 5 Minuten zum Licht (Paket 2) */
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
@@ -651,7 +653,9 @@ function buildPadsInner() {
     padsSig = '';
     box.innerHTML = `<div class="empty">${emptyCard({ icon: '🎛', title: t('Noch nichts zum Bedienen'),
       text: t('Noch keine Szenen, Chaser oder Effekte im Projekt.') + ' ' + t('„Erste Schritte“ führt durch Lampen, Gruppen und die ersten Szenen – oder lade ein Beispielprojekt zum Ausprobieren.'),
-      actions: [{ attrs: 'data-proxy="#menu button[data-m=first]"', role: 'technician', label: '✓ ' + t('Erste Schritte'), primary: true },
+      actions: [st.show.fixtures.length ? { attrs: 'data-moodpack', role: 'technician', label: '✨ ' + t('Stimmungs-Paket …'), primary: true }
+          : { attrs: 'data-rigwizard', role: 'technician', label: '🪄 ' + t('In 5 Minuten zum Licht …'), primary: true },
+        { attrs: 'data-proxy="#menu button[data-m=first]"', role: 'technician', label: '✓ ' + t('Erste Schritte') },
         { attrs: 'data-proxy="#dlgProjects button[data-m=demo]"', role: 'admin', label: '🎁 ' + t('Beispiel laden') }], topic: 'Erste Schritte' })}</div>`;
     return;
   }
@@ -2297,6 +2301,18 @@ var glossary = mountGlossary(ctx, { help, kiosk: !!KIOSK });
 $('#tReady').addEventListener('click', () => ready.open());
 $('#fxFind').addEventListener('click', () => lampFind.choose('setup'));
 $('#roomFind').addEventListener('click', () => lampFind.choose('room'));
+// Paket 2 (Ideen-Sammlung 3): Stimmungs-Pakete und Einrichtungs-Assistent – Knöpfe mit data-moodpack / data-rigwizard überall
+var moodPack = mountMoodPack({ ...ctx, onChanged: () => reloadShow() });
+var rigWizard = mountRigWizard(ctx, { lampFind, ready, moodPack, showArea: (a) => showArea(a), setupArea, chooseAutoLayout: () => chooseLayout(AUTO_LAYOUT) });
+document.addEventListener('click', (e) => {
+  const w = e.target.closest('[data-rigwizard]'), m = e.target.closest('[data-moodpack]');
+  if (!w && !m) return;
+  if (!canSetup()) { askLogin(); return; }
+  e.preventDefault();
+  for (const d of document.querySelectorAll('dialog[open]')) if (d.id !== (w ? 'dlgRig' : 'dlgMood')) d.close();   /* Erste Schritte, Projekte … schließen */
+  if (w) rigWizard.open({ fresh: w.dataset.rigwizard === 'new' });
+  else moodPack.open({ pack: m.dataset.moodpack || undefined });
+});
 function updateMode() {
   conn.update();
   $('.master').classList.toggle('noqlc', !canOperate());
@@ -2481,7 +2497,7 @@ function loop(now) {
 
 applyStage(); renderFader(); updateMode(); buildPads(); showArea(KIOSK ? 'play' : (localStorage.getItem(AREA_PREF) || st.area));   /* gemerkter Bereich (updateMode hat vor der Anmeldung evtl. schon auf Bedienen gestellt) */
 requestAnimationFrame(loop);
-window.ldc = { api, st, settings, orient, lampFind, ready, glossary, dialogs, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
+window.ldc = { api, st, settings, orient, lampFind, ready, glossary, moodPack, rigWizard, dialogs, room: roomArea, stage, frames, lampSelect: ctx.lampSelect, alerts, errors: conn.errors, conn, saveLayouts: () => saveLayouts(), dbg: () => ({ savePending, layoutsVersion, layoutsRev, layoutsUnsaved, editing: st.editing, loading: !!loading, pointers: [...pointersDown.keys()], deferred: afterPointer.size, resyncs, lastOpen, openAgo: api.lastOpen ? Math.round((Date.now() - api.lastOpen) / 1000) : null, lastDrop: api.lastDrop ? { why: api.lastDrop.why, ago: Math.round((Date.now() - api.lastDrop.at) / 1000) } : null, conn: api.state, stale: api.staleMs, stats: api.stats, frames: stageFrames }) }; // für Experimente in der Konsole und Tests
 
 // Sprache der Oberfläche (je Gerät) – ☰ › 🌐
 {

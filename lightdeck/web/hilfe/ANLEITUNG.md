@@ -713,6 +713,44 @@ einschalten“** (Standard aus) darf sie eine Szene kurz auf den **echten Lampen
 „🤖 KI zeigt gerade: …“ mit **■ Stopp**; nach höchstens 5 Minuten geht es von selbst aus, und nie, während ein Gottesdienst-Ablauf
 oder ein Lied läuft.
 
+## In 5 Minuten zum Licht: Assistent und Stimmungs-Pakete
+
+### 🪄 Einrichtungs-Assistent „In 5 Minuten zum Licht“
+
+Für neue Projekte: **☰ › Projekte › 🪄 Neues Projekt mit Assistent …**, **☰ › Erste Schritte** oder der Knopf auf einem leeren Projekt
+(Bedienen, Einrichten › Geräte). Sechs Schritte, oben siehst du, wo du bist; **◀ Zurück** geht jederzeit.
+
+1. **Raum:** einen Raum wählen, der deinem ähnelt (Schnellwahl oder **Raum wählen …** mit Reglern für die Maße) – oder ohne Raum.
+2. **Lampen:** nach Hersteller oder Modell suchen (Reiter **DMX** oder **🏠 Smart Home**), Anzahl, Modus und **Wo hängen sie?**
+   (vorne, hinten/über der Bühne, an den Wänden, am Boden). **📷 Foto vom Typenschild** zeigt das Foto neben der Suche, damit du Hersteller
+   und Modell abschreiben kannst – das Foto bleibt auf dem Gerät. **🤷 Weiß ich nicht** bietet RGB-PAR, RGBW-PAR, Dimmer und Moving Head
+   mit Hinweis, welchen Modus du an der Lampe einstellst.
+3. **Anschluss:** USB-DMX-Adapter (ein eingesteckter Adapter ist schon gewählt), Art-Net, sACN, Smart Home (**Hue koppeln …** springt
+   zur Smart-Home-Seite, **🪄 Zurück zum Assistenten** unten rechts führt zurück) oder „Später einrichten“.
+4. **Adressen:** fortlaufend und ohne Überschneidung, als Liste mit der Adresse, die du an jeder Lampe einstellst (**🖨 drucken**).
+5. **Gruppen & Stimmungen:** Gruppen nach Lampentyp und Platz, dazu ein Stimmungs-Paket (siehe unten) mit Vorschau. Zum Bedienen gibt
+   es das Layout „Automatisch“. **✓ Übernehmen** legt alles an – vorher ändert sich nichts. Ist das Projekt nicht leer, wird es nach
+   Rückfrage ersetzt (nur Admins).
+6. **Test:** **💡** lässt eine Lampe blinken – leuchtet die richtige, **✓**, sonst **✗** (dann Adresse und Modus an der Lampe prüfen).
+   **🔎 Alle nacheinander blinken** und **✓ Bereit für die Veranstaltung?** prüfen den Rest. Das Projekt ist danach **noch nicht
+   gespeichert**: mit Namen **💾 Speichern** – oder **↶ Verwerfen**, dann ist das Projekt wieder leer.
+
+### ✨ Stimmungs-Pakete nach Anlass
+
+**Einrichten › Szenen › ✨ Stimmungs-Paket …** (auch auf leeren Seiten und im Assistenten). Anlass wählen – **Gottesdienst, Konzert,
+Theater, Vortrag, Party, Hochzeit** – und eine Farbpalette. Ein Tipp legt für die **vorhandenen** Lampen und Gruppen an:
+
+- **Szenen** (z. B. Grundlicht, Predigt, Gebet, Lobpreis, Segen), passend zum Platz der Lampe: **Frontlicht** (vor der Bühne, für
+  Gesichter warmweiß), **Gegenlicht** (über/auf der Bühne, in Farbe), **Wand** (Fluter an den Seitenwänden). Lampen ohne Farbmischung
+  (Dimmer, Halogen, Farbtemperatur) bekommen Weiß bzw. bleiben bei Farbe dunkel, UV nur in „Schwarzlicht“, Moving Heads zielen auf die
+  Bühnenmitte.
+- einen **Ablauf** mit Notizen (z. B. von „Vorspiel / Einzug“ bis „Nachspiel / Auszug“, wartet auf „Weiter“), bei Konzert und Party
+  einen **Farbwechsel** in Schleife, beim Theater ein **Gewitter**.
+- **Effekte:** Sequenzen (Lauflicht, Welle, Regenbogen), ein RGB-Muster auf einer Gruppe mit Farb-Lampen und Bewegungen für Moving Heads.
+
+Vorher siehst du alles mit Namen und Farbfeld und kannst einzelne Teile abhaken. **↶ Rückgängig** (gleich danach oder später über
+„Zuletzt angelegt … ↶ Zurücknehmen“) löscht genau die angelegten Teile wieder.
+
 ## Vor der Veranstaltung: Bereit-Check, Lampe finden, Begriffe
 
 ### ✓ Bereit für die Veranstaltung? (Gesundheits-Check)

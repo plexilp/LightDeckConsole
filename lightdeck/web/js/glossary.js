@@ -119,6 +119,7 @@ export function mountGlossary(ctx, o) {
   // ---------------------------------------------------------------- Hilfe › Begriffe
   function render(focus) {
     const body = $('#hlBody');
+    body.dataset.loading = 'gloss';   /* eine noch ladende Anleitung (help.js) überschreibt die Begriffe dann nicht */
     body.innerHTML = `<h2>📖 ${escHtml(t('Begriffe'))}</h2><p class="muted">${escHtml(t('Fachwörter aus LightDeck in einfachen Worten. Oben suchen oder einen Begriff aufklappen. Die ⓘ an Überschriften lassen sich unter ⚙ Einstellungen › Dieses Gerät ausschalten („Erklärungen zeigen“).'))}</p>`
       + all().map((g) => `<details class="hsec gloss" data-gterm="${g.id}"${g.id === focus ? ' open' : ''}><summary><b>${escHtml(g.name)}</b>${g.alias && g.alias !== g.name ? ` <span class="muted small" translate="no">${escHtml(g.alias)}</span>` : ''}</summary><p>${escHtml(g.text)}</p></details>`).join('');
     $('#hlSearch').value = ''; body.classList.remove('searching'); body.dataset.empty = '';

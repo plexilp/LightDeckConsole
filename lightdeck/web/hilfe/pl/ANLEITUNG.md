@@ -703,6 +703,44 @@ telefonem i tabletem). Z przełącznikiem **„AI może włączać światło do 
 **prawdziwych lampach**: u góry na wszystkich urządzeniach pojawia się „🤖 AI pokazuje teraz: …” z **■ Stop**; wyłącza się samo
 najpóźniej po 5 minutach i nigdy podczas przebiegu nabożeństwa ani pieśni.
 
+## Światło w 5 minut: asystent i pakiety nastrojów
+
+### 🪄 Asystent konfiguracji „Światło w 5 minut”
+
+Dla nowych projektów: **☰ › Projekty › 🪄 Nowy projekt z asystentem …**, **☰ › Pierwsze kroki** albo przycisk przy pustym projekcie
+(Obsługa, Konfiguracja › Urządzenia). Sześć kroków, na górze widać, gdzie jesteś; **◀ Wstecz** działa zawsze.
+
+1. **Sala:** wybierz salę podobną do twojej (szybki wybór lub **Wybierz salę …** z suwakami wymiarów) – albo bez sali.
+2. **Lampy:** szukaj po producencie lub modelu (karta **DMX** lub **🏠 Smart Home**), liczba, tryb i **Gdzie wiszą?** (z przodu, z tyłu/nad
+   sceną, na ścianach, na podłodze). **📷 Zdjęcie tabliczki znamionowej** pokazuje zdjęcie obok wyszukiwania, by przepisać producenta i
+   model – zdjęcie zostaje na urządzeniu. **🤷 Nie wiem** proponuje PAR RGB, PAR RGBW, ściemniacz i głowę ruchomą ze wskazówką, jaki tryb
+   ustawić na lampie.
+3. **Podłączenie:** adapter USB-DMX (podłączony adapter jest już wybrany), Art-Net, sACN, Smart Home (**Sparuj Hue …** przechodzi do strony
+   Smart Home, **🪄 Wróć do asystenta** w prawym dolnym rogu wraca) lub „Skonfiguruj później”.
+4. **Adresy:** kolejne i bez nakładania, jako lista z adresem do ustawienia na każdej lampie (**🖨 drukuj**).
+5. **Grupy i nastroje:** grupy według typu lampy i miejsca, do tego pakiet nastrojów (patrz niżej) z podglądem. Do obsługi służy układ
+   „Automatyczny”. **✓ Zastosuj** tworzy wszystko – wcześniej nic się nie zmienia. Jeśli projekt nie jest pusty, po potwierdzeniu zostaje
+   zastąpiony (tylko administratorzy).
+6. **Test:** **💡** mruga lampą – jeśli świeci właściwa, **✓**, jeśli nie, **✗** (sprawdź wtedy adres i tryb na lampie).
+   **🔎 Mrugaj wszystkimi po kolei** i **✓ Gotowe na wydarzenie?** sprawdzają resztę. Potem projekt **nie jest jeszcze zapisany**:
+   **💾 Zapisz** pod nazwą – albo **↶ Odrzuć**, wtedy projekt jest znów pusty.
+
+### ✨ Pakiety nastrojów na okazję
+
+**Konfiguracja › Sceny › ✨ Pakiet nastrojów …** (także na pustych stronach i w asystencie). Wybierz okazję – **nabożeństwo, koncert,
+teatr, wykład, impreza, wesele** – i paletę. Jedno dotknięcie tworzy dla **istniejących** lamp i grup:
+
+- **sceny** (np. światło bazowe, kazanie, modlitwa, uwielbienie, błogosławieństwo) zależnie od miejsca lampy: **przód** (przed sceną,
+  ciepła biel dla twarzy), **kontra** (nad/na scenie, w kolorze), **ściana** (naświetlacze na ścianach bocznych). Lampy bez mieszania
+  kolorów (ściemniacz, halogen, temperatura barwowa) dostają biel albo przy kolorach zostają ciemne, UV tylko w „Światło UV”, głowy
+  ruchome celują w środek sceny.
+- **przebieg** z notatkami (np. od „Preludium / wejście” do „Postludium / wyjście”, czeka na „Dalej”), przy koncercie i imprezie
+  **zmianę kolorów** w pętli, w teatrze **burzę**.
+- **efekty:** sekwencje (biegnące światło, fala, tęcza), wzór RGB na grupie lamp kolorowych i ruchy dla głów ruchomych.
+
+Najpierw widzisz wszystko z nazwami i próbkami kolorów i możesz odznaczyć elementy. **↶ Cofnij** (od razu albo później przez „Ostatnio
+utworzone … ↶ Cofnij”) usuwa dokładnie utworzone elementy.
+
 ## Przed wydarzeniem: kontrola gotowości, szukanie lampy, pojęcia
 
 ### ✓ Gotowe na wydarzenie? (kontrola stanu)

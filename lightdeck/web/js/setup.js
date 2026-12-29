@@ -259,7 +259,7 @@ export function mountSetup(ctx) {
     }).join('')
       || `<tr><td colspan="7">${emptyCard({ icon: '💡', title: t('Noch keine Geräte'),
         text: t('Noch keine Geräte. Mit „＋ Gerät hinzufügen“ aus der Bibliothek wählen.') + ' ' + t('Jede Lampe bekommt eine DMX-Adresse – so weiß das Pult, welche Lampe welche Kanäle hat. Schneller geht es per Sprache: „Drei LED-Pars ab Adresse 1“.'),
-        actions: [{ attrs: 'data-proxy="#fxAdd"', label: '＋ ' + t('Erstes Gerät hinzufügen'), primary: true }, { attrs: 'data-proxy="#fxVoice"', label: '🎙 ' + t('Per Sprache / Text') }], topic: 'Geräte' })}</td></tr>`;
+        actions: [{ attrs: 'data-rigwizard', label: '🪄 ' + t('In 5 Minuten zum Licht …'), primary: true }, { attrs: 'data-proxy="#fxAdd"', label: '＋ ' + t('Erstes Gerät hinzufügen') }, { attrs: 'data-proxy="#fxVoice"', label: '🎙 ' + t('Per Sprache / Text') }], topic: 'Geräte' })}</td></tr>`;
     renderMarks();
     if (keepExp) $('#fxRows').querySelector(`tr[data-id="${keepExp}"] .fxexpbtn`)?.focus();
     pgrid.set(fixtures, universes, pool);
