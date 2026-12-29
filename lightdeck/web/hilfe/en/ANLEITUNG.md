@@ -823,7 +823,7 @@ A separate link with PIN for speaker, pastor or host: only **Next** and **Back**
   shows **Now** and **Next** with notes in large type, **◀ Back** and **Next ▶** and whether the connection is up. The screen stays on
   (can be switched off), presentation clickers (Page ↑/↓) work too. Works over HTTP and HTTPS.
 - The link can do **nothing else** – no other cue lists, no scenes, no setup. Wrong PINs are slowed down (locked after 5 attempts within
-  a minute), everything is in the admin log.
+  a minute, after 100 wrong PINs completely – then **⟳ Regenerate**), everything is in the admin log.
 - **⟳ Regenerate** creates a new link and PIN – the old link and connected phones stop working immediately. **Delete** ends the remote.
   After the validity period the link no longer works.
 

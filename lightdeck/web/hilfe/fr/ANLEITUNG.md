@@ -820,7 +820,7 @@ nom, la conduite, le PIN (vide = aléatoire, 4 chiffres ; ou 4 à 6 chiffres) et
   connexion. L’écran reste allumé (désactivable), les télécommandes de présentation (Page ↑/↓) fonctionnent aussi. Fonctionne en HTTP et
   HTTPS.
 - Le lien ne peut **rien d’autre** – aucune autre conduite, aucune scène, aucune configuration. Les PIN erronés sont freinés (blocage
-  après 5 essais en une minute), tout figure dans le journal admin.
+  après 5 essais en une minute, après 100 PIN erronés définitivement – alors **⟳ Régénérer**), tout figure dans le journal admin.
 - **⟳ Régénérer** crée un nouveau lien et un nouveau PIN – l’ancien lien et les téléphones connectés cessent aussitôt de fonctionner.
   **Supprimer** met fin à la télécommande. Après la durée de validité, le lien ne fonctionne plus.
 

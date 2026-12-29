@@ -9281,7 +9281,8 @@ const p3Setup = async () => {
 await step('Bediener-Modus: Freigaben in ⚙ › Projekt, Bediener (PIN) sieht nur große Kacheln der Freigaben + Ablauf, Server sperrt den Rest; Handy, Tablet, PC', async () => {
   const { api, cue, free, locked } = await p3Setup();
   await api('auth.pin.set', { role: 'operator', pin: '5151' });
-  await api('function.stopAll', {}); await sleep(T(600));
+  await api('function.stopAll', { fade: 0 });
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.running)), { timeout: T(10000), polling: 300 });
   // Freigaben über die Einstellung (Admin): Bediener-Modus an, eine Szene und den Ablauf freigeben
   await openSettings('projekt');
   await page.waitForSelector('#stOpMode #opmOn', { timeout: T(5000) });
@@ -9302,8 +9303,11 @@ await step('Bediener-Modus: Freigaben in ⚙ › Projekt, Bediener (PIN) sieht n
     await p2.setViewport({ width: 390, height: 844, isMobile: true, hasTouch: true });
     await p2.goto(BASE + '/app/');
     await p2.waitForFunction(() => window.ldc?.api.connected, { timeout: T(15000) });
-    await p2.evaluate((pin) => window.ldc.api.login({ pin }), '5151');
-    await p2.waitForFunction(() => window.ldc.api.role === 'operator' && document.body.classList.contains('opmode') && document.querySelector('#opView [data-opcue]'), { timeout: T(15000) });
+    // ohne Gastzugang (früherer Schritt) fragt die Seite gleich nach der Anmeldung – wie ein Ehrenamtlicher mit der Bediener-PIN
+    const asked = await p2.waitForSelector('#dlgLogin[open]', { timeout: T(5000) }).then(() => true).catch(() => false);
+    if (asked) { await p2.type('#lgPin', '5151'); await p2.click('#lgOk'); } else await p2.evaluate((pin) => window.ldc.api.login({ pin }), '5151');
+    await p2.waitForFunction(() => window.ldc.api.role === 'operator' && document.body.classList.contains('opmode') && document.querySelector('#opView [data-opcue]') && !document.querySelector('dialog[open]'), { timeout: T(15000) })
+      .catch(async (e) => { console.log('    Bediener-Seite:', asked, await p2.evaluate(() => JSON.stringify({ role: window.ldc.api.role, op: document.body.className, dlg: [...document.querySelectorAll('dialog[open]')].map((d) => d.id + ':' + d.textContent.slice(0, 80)) }))); throw e; });
     const shown = await p2.evaluate(() => ({ tiles: [...document.querySelectorAll('#opView [data-opfn]')].map((b) => Number(b.dataset.opfn)),
       cues: [...document.querySelectorAll('#opView [data-opcue]')].map((b) => Number(b.dataset.opcue)), header: getComputedStyle(document.querySelector('body > header')).display,
       bars: [...document.querySelectorAll('#opView .opbar button:not([hidden])')].map((b) => b.textContent.trim()) }));
@@ -9313,6 +9317,7 @@ await step('Bediener-Modus: Freigaben in ⚙ › Projekt, Bediener (PIN) sieht n
     assert.ok(shown.bars.some((x) => /Blackout/.test(x)) && shown.bars.some((x) => /Alles aus/.test(x)), shown.bars.join());
     await p2.waitForFunction(() => /bereit|Fehler|Warnung/i.test(document.querySelector('#opView [data-opready]').textContent), { timeout: T(15000) });
     // Kachel antippen startet die Szene, Weiter startet den Ablauf
+    await p2.waitForSelector(`#opView [data-opfn="${free.id}"]:not(.on)`, { timeout: T(5000) });
     await p2.tap(`#opView [data-opfn="${free.id}"]`);
     await page.waitForFunction((id) => window.ldc.api.call('function.list').then((l) => l.find((f) => f.id === id)?.running), { timeout: T(5000), polling: 200 }, free.id);
     await p2.tap(`#opView [data-opcue="${cue.id}"] [data-opcueact="go"]`);
@@ -9352,7 +9357,8 @@ await step('Bediener-Modus auf diesem Gerät: ⚙ › Dieses Gerät schaltet die
 
 await step('🎭 Probe im Ablauf: Weiter/Zurück nur im Browser – Ausgabe (Universe) unverändert, Raumbild zeigt den Schritt, Notizen groß, Blind-Leiste', async () => {
   const { api, cue, steps } = await p3Setup();
-  await api('function.stopAll', {}); await sleep(T(600));
+  await api('function.stopAll', { fade: 0 });
+  await page.waitForFunction(() => window.ldc.api.call('function.list').then((l) => !l.some((f) => f.running)), { timeout: T(10000), polling: 300 });
   await page.click('#areas button[data-area="cue"]');
   await page.evaluate((id) => window.dispatchEvent(new CustomEvent('ldc:cue-select', { detail: id })), cue.id);
   await page.waitForFunction((id) => window.ldc.st && document.querySelector('#cueSel').value === String(id) && document.querySelectorAll('#cueList li[data-step]').length === 3, { timeout: T(5000) }, cue.id);
@@ -9362,7 +9368,7 @@ await step('🎭 Probe im Ablauf: Weiter/Zurück nur im Browser – Ausgabe (Uni
   await clickNow('#cueGo');
   await page.waitForFunction(() => /^1\./.test(document.querySelector('#cueCur').textContent) && /Einzug/.test(document.querySelector('#cueCurNote').textContent) && window.ldc.st.preview?.probe, { timeout: T(3000) });
   assert.match(await page.$eval('#cueCurNotes', (e) => e.textContent), /Orgel spielt/);
-  assert.match(await page.$eval('#sfBands', (e) => e.textContent), /Probe/);
+  await page.waitForFunction(() => /Probe/.test(document.querySelector('#sfBands').textContent), { timeout: T(3000) });
   // Raumbild zeigt den Schritt: die Vorschau hat Werte, die Ausgabe von QLC+ nicht
   assert.ok(await page.evaluate(() => { const s = window.ldc.st; return s.show.fixtures.some((f) => s.preview.get(f.universe).some((v) => v > 0)); }), 'Vorschau mit Licht');
   assert.ok(await page.$('#areaCue .cuecard.cur .cueprobepv .sfmini'), 'Mini-Vorschau unter „Jetzt“');
@@ -9434,7 +9440,7 @@ await step('📣 Redner-Fernbedienung: anlegen (QR, PIN), Seite am Handy mit PIN
     await p2.tap('[data-act="go"]');
     await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((c) => c.step === 1), { timeout: T(5000), polling: 200 }, cue.id);
     await p2.waitForFunction(() => /Begrüßung/.test(document.querySelector('[data-cur]').textContent) && /Predigt/.test(document.querySelector('[data-next]').textContent), { timeout: T(5000) });
-    await p2.screenshot({ path: '/tmp/p3-redner-handy.png' });
+    await sleep(T(500)); await p2.screenshot({ path: '/tmp/p3-redner-handy.png' });
     await sleep(T(500));
     await p2.tap('[data-act="back"]');
     await page.waitForFunction((id) => window.ldc.api.call('cue.get', { id }).then((c) => c.step === 0), { timeout: T(5000), polling: 200 }, cue.id);

@@ -827,7 +827,7 @@ eigene 4–6 Ziffern) und **Gültig** (z. B. 12 Stunden) wählen, **＋ Anlegen*
   Die Seite zeigt groß **Jetzt** und **Als Nächstes** mit Notizen, **◀ Zurück** und **Weiter ▶** und ob die Verbindung steht.
   Der Bildschirm bleibt an (abschaltbar), Präsentations-Klicker (Bild ↑/↓) gehen auch. Funktioniert über HTTP und HTTPS.
 - Der Link kann **nichts anderes** – keine anderen Abläufe, keine Szenen, kein Einrichten. Falsche PINs werden gebremst (nach 5
-  Versuchen in einer Minute gesperrt), alles steht im Admin-Protokoll.
+  Versuchen in einer Minute gesperrt, nach 100 falschen PINs ganz – dann **⟳ Neu erzeugen**), alles steht im Admin-Protokoll.
 - **⟳ Neu erzeugen** gibt einen neuen Link und eine neue PIN – der alte Link und verbundene Handys gelten sofort nicht mehr.
   **Löschen** beendet die Fernbedienung. Nach Ablauf der Gültigkeit geht der Link nicht mehr.
 

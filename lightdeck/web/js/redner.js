@@ -8,7 +8,7 @@ import { t, tServer, locale } from './i18n.js';
 
 const $ = (s) => document.querySelector(s);
 const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-const token = decodeURIComponent(location.hash.replace(/^#/, '')).trim();
+const token = (() => { try { return decodeURIComponent(location.hash.replace(/^#/, '')).trim(); } catch { return ''; } })();
 const SKEY = 'ldc.redner.' + token.slice(0, 10);
 const WAKE = 'ldc.wakeLock';
 let session = sessionStorage.getItem(SKEY) || '';
@@ -70,6 +70,7 @@ function showPin(error = '') {
 }
 function handleError(r, atPin = false) {
   const m = tServer(r.data?.error?.message || '');
+  if (r.status === 423) { forget(); msg(t('Link gesperrt'), t('Zu viele falsche PINs. Bitte bei der Technik einen neuen Link geben lassen.')); return; }
   if (r.status === 410) { forget(); msg(t('Link abgelaufen'), t('Bitte bei der Technik einen neuen Link geben lassen.')); return; }
   if (r.status === 404 && atPin) { forget(); msg(t('Link gilt nicht (mehr)'), t('Vielleicht wurde er erneuert. Bitte bei der Technik einen neuen Link geben lassen.')); return; }
   if (r.status === 401 && !atPin) { forget(); showPin(t('Bitte PIN neu eingeben.')); return; }

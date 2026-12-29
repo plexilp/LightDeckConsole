@@ -822,7 +822,7 @@ de técnico): **Secuencia › ⋯ › 📣 Mando del orador** o **⚙ › Conexi
   página muestra en grande **Ahora** y **A continuación** con notas, **◀ Atrás** y **Siguiente ▶** y si hay conexión. La pantalla se
   mantiene encendida (desactivable) y los punteros de presentación (Re Pág/Av Pág) también funcionan. Funciona por HTTP y HTTPS.
 - El enlace **no puede hacer nada más**: ni otras secuencias, ni escenas, ni configuración. Los PIN incorrectos se frenan (bloqueo tras
-  5 intentos en un minuto) y todo queda en el registro de administración.
+  5 intentos en un minuto; tras 100 PIN incorrectos, total – entonces **⟳ Regenerar**) y todo queda en el registro de administración.
 - **⟳ Regenerar** crea un enlace y un PIN nuevos: el enlace anterior y los móviles conectados dejan de funcionar al instante.
   **Eliminar** termina el mando. Pasado el plazo de validez, el enlace deja de funcionar.
 

@@ -67,6 +67,7 @@ private:
         QString name;
         quint32 chaser = 0;
         QString project;          ///< Kennung des Projekts beim Anlegen (projectMeta.id), leer = ungespeichert
+        QString chaserName;       ///< Name des Ablaufs beim Anlegen – anderer Name = anderes Projekt, nicht steuern
         QString tokenHash;
         QString pinHash;
         QDateTime created;
@@ -74,8 +75,10 @@ private:
         QDateTime lastUsed;
         int failures = 0;         ///< Fehlversuche seit der letzten richtigen PIN (alle Adressen)
         QDateTime lockedUntil;    ///< Sperre der ganzen Fernbedienung
+        int failTotal = 0;        ///< Fehlversuche seit der letzten richtigen PIN, gespeichert (übersteht Neustarts)
+        bool blocked = false;     ///< zu viele Fehlversuche insgesamt: gesperrt bis „Neu erzeugen“
     };
-    struct Session { QString remote; QDateTime lastSeen; };
+    struct Session { QString remote; QDateTime lastSeen; QDateTime created; };
     struct Failures { QList<qint64> times; int locks = 0; QDateTime lockedUntil; };
 
     void load();

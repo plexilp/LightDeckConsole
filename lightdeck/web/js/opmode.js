@@ -129,8 +129,12 @@ export function mountOpMode(ctx, o) {
       document.body.classList.toggle('opmode', active);
       view.hidden = !active;
       bodySig = '';
-      if (active) { loadCues().then(render); o.ready?.check?.(); }
+      if (active) {
+        loadCues().then(render); o.ready?.check?.();
+      }
     }
+    // eben angemeldet: eine noch offene Anmelde-Abfrage (von vor der Anmeldung) verdeckte sonst die Kacheln
+    const lg = $('#dlgLogin'); if (active && lg?.open && api.can('operator') && !lg.querySelector('#lgPin')?.value) lg.close('cancel');
     render();
   }
 

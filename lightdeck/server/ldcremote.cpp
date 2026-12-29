@@ -45,6 +45,9 @@
 #define LDC_REMOTE_FAIL_TOTAL 30        ///< so viele Fehlversuche (alle Adressen) sperren die Fernbedienung …
 #define LDC_REMOTE_FAIL_TOTAL_LOCK 900  ///< … für 15 Minuten
 #define LDC_REMOTE_MAX_BODY 4096
+#define LDC_REMOTE_BLOCK_TOTAL 100      ///< so viele Fehlversuche ohne richtige PIN sperren bis „Neu erzeugen“
+#define LDC_REMOTE_SESSION_MAX_H 24     ///< Sitzung endet spätestens 24 Stunden nach der Anmeldung
+#define LDC_REMOTE_MAX_FAILURES 2000    ///< höchstens so viele Einträge im Fehlerspeicher
 
 LdcRemote::LdcRemote(Doc *doc, LdcApi *api, QObject *parent)
     : QObject(parent)
@@ -81,6 +84,9 @@ void LdcRemote::load()
         r.name = o.value("name").toString().left(60);
         r.chaser = quint32(o.value("chaser").toInteger(-1));
         r.project = o.value("project").toString();
+        r.chaserName = o.value("chaserName").toString();
+        r.failTotal = o.value("failTotal").toInt(0);
+        r.blocked = o.value("blocked").toBool();
         r.tokenHash = o.value("tokenHash").toString();
         r.pinHash = o.value("pinHash").toString();
         r.created = QDateTime::fromString(o.value("created").toString(), Qt::ISODate);
@@ -96,6 +102,7 @@ bool LdcRemote::save() const
     QJsonArray list;
     for (const Remote &r : m_remotes)
         list.append(QJsonObject{ { "id", r.id }, { "name", r.name }, { "chaser", qint64(r.chaser) }, { "project", r.project },
+                                 { "chaserName", r.chaserName }, { "failTotal", r.failTotal }, { "blocked", r.blocked },
                                  { "tokenHash", r.tokenHash }, { "pinHash", r.pinHash },
                                  { "created", r.created.toString(Qt::ISODate) },
                                  { "expires", r.expires.isValid() ? r.expires.toString(Qt::ISODate) : QString() },
@@ -152,7 +159,9 @@ Chaser *LdcRemote::chaserOf(const Remote &r) const
     // anderes Projekt geöffnet (gleiche Nummer, anderer Ablauf): nicht steuern
     if (!r.project.isEmpty() && r.project != currentProjectId())
         return nullptr;
-    return qobject_cast<Chaser *>(m_doc->function(r.chaser));
+    // ungespeichertes Projekt (ohne Kennung) oder anderes Projekt mit gleicher Nummer: der Name muss passen
+    Chaser *ch = qobject_cast<Chaser *>(m_doc->function(r.chaser));
+    return ch != nullptr && ch->name() == r.chaserName ? ch : nullptr;
 }
 
 QJsonObject LdcRemote::remoteJson(const Remote &r) const
@@ -168,7 +177,8 @@ QJsonObject LdcRemote::remoteJson(const Remote &r) const
                         { "expired", expired(r) },
                         { "lastUsed", r.lastUsed.isValid() ? r.lastUsed.toString(Qt::ISODate) : QString() },
                         { "sessions", sessions },
-                        { "locked", r.lockedUntil.isValid() && r.lockedUntil > QDateTime::currentDateTimeUtc() } };
+                        { "locked", r.blocked || (r.lockedUntil.isValid() && r.lockedUntil > QDateTime::currentDateTimeUtc()) },
+                        { "blocked", r.blocked } };
 }
 
 QJsonObject LdcRemote::stateJson(const Remote &r, int stepNow) const
@@ -225,6 +235,15 @@ void LdcRemote::ipFailed(const QString &addr)
         const QDateTime now = QDateTime::currentDateTimeUtc();
         for (auto it = m_failures.begin(); it != m_failures.end();)
             it = (!it.value().lockedUntil.isValid() || it.value().lockedUntil < now) ? m_failures.erase(it) : std::next(it);
+        // feste Obergrenze: sind alle noch gesperrt, die zuerst ablaufenden verdrängen
+        while (m_failures.size() >= LDC_REMOTE_MAX_FAILURES)
+        {
+            auto first = m_failures.begin();
+            for (auto it = m_failures.begin(); it != m_failures.end(); ++it)
+                if (it.value().lockedUntil < first.value().lockedUntil)
+                    first = it;
+            m_failures.erase(first);
+        }
     }
     const qint64 now = QDateTime::currentMSecsSinceEpoch();
     Failures &f = m_failures[addr];
@@ -291,6 +310,7 @@ QJsonValue LdcRemote::dispatch(const QString &method, const QJsonObject &params,
         while (find(r.id) != nullptr);
         r.name = name;
         r.chaser = ch->id();
+        r.chaserName = ch->name();
         r.project = currentProjectId();
         r.created = now;
         if (expiresSec > 0)
@@ -318,7 +338,11 @@ QJsonValue LdcRemote::dispatch(const QString &method, const QJsonObject &params,
         r->tokenHash = hashToken(token);
         r->pinHash = LdcAuth::hashSecret(pin);
         r->failures = 0;
+        r->failTotal = 0;
+        r->blocked = false;
         r->lockedUntil = QDateTime();
+        if (Chaser *ch = qobject_cast<Chaser *>(m_doc->function(r->chaser)))
+            r->chaserName = ch->name();   // Ablauf inzwischen umbenannt: neu binden
         if (params.contains("expiresSec"))
             r->expires = expiresSec > 0 ? now.addSecs(expiresSec) : QDateTime();
         const QString id = r->id;
@@ -434,6 +458,11 @@ bool LdcRemote::handleHttp(QHttpRequest *req, QHttpResponse *resp)
             remoteReply(resp, 410, remoteError("expired", QStringLiteral("Dieser Link ist abgelaufen.")));
             return true;
         }
+        if (r->blocked)
+        {
+            remoteReply(resp, 423, remoteError("blocked", QStringLiteral("Zu viele falsche PINs – die Technik muss den Link neu erzeugen.")));
+            return true;
+        }
         if (r->lockedUntil.isValid() && r->lockedUntil > now)
         {
             retry = int(now.secsTo(r->lockedUntil)) + 1;
@@ -442,6 +471,12 @@ bool LdcRemote::handleHttp(QHttpRequest *req, QHttpResponse *resp)
         if (pin.isEmpty() || !LdcAuth::verifySecret(pin, r->pinHash))
         {
             ipFailed(bucket);
+            if (++r->failTotal >= LDC_REMOTE_BLOCK_TOTAL)
+            {
+                r->blocked = true;
+                audit(who, addr, "remote.login", QString(), QStringLiteral("Fernbedienung gesperrt bis Neu erzeugen (zu viele Fehlversuche)"));
+            }
+            save();
             if (++r->failures >= LDC_REMOTE_FAIL_TOTAL)
             {
                 r->failures = 0;
@@ -455,6 +490,7 @@ bool LdcRemote::handleHttp(QHttpRequest *req, QHttpResponse *resp)
             return true;
         }
         m_failures.remove(bucket);
+        r->failTotal = 0;
         r->failures = 0;
         r->lastUsed = now;
         save();
@@ -468,7 +504,7 @@ bool LdcRemote::handleHttp(QHttpRequest *req, QHttpResponse *resp)
             m_sessions.erase(oldest);
         }
         const QString session = newToken();
-        m_sessions.insert(hashToken(session), Session{ r->id, now });
+        m_sessions.insert(hashToken(session), Session{ r->id, now, now });
         audit(who, addr, "remote.login", r->name);
         QJsonObject out = stateJson(*r);
         out.insert("session", session);
@@ -486,7 +522,9 @@ bool LdcRemote::handleHttp(QHttpRequest *req, QHttpResponse *resp)
         for (Remote &x : m_remotes)
             if (x.id == sit.value().remote)
                 r = &x;
-        if (r == nullptr || sit.value().lastSeen.secsTo(now) > LDC_REMOTE_SESSION_IDLE_H * 3600)
+        // Uhr kann springen (Pi ohne Echtzeituhr): Abstände in beide Richtungen zählen, dazu eine feste Höchstdauer
+        if (r == nullptr || qAbs(sit.value().lastSeen.secsTo(now)) > LDC_REMOTE_SESSION_IDLE_H * 3600
+            || qAbs(sit.value().created.secsTo(now)) > LDC_REMOTE_SESSION_MAX_H * 3600)
         {
             m_sessions.erase(sit);
             r = nullptr;

@@ -509,6 +509,12 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
             return;
         ldcIdentity.role = LdcApi::roleForLevel(user.level);
         ldcIdentity.user = user.username;
+        // Bediener-Modus auch mit -wa: Bediener nur über /app/ und API v2 (dort Erlaubnisliste)
+        if (!ldcPath && ldcIdentity.role == LdcApi::Operator && m_ldcApi->operatorRestricted())
+        {
+            sendUnauthorized(resp);
+            return;
+        }
     }
 
     // WebSockets und (bei LightDeck-Anmeldung) alle POST-Anfragen nur von derselben Herkunft: Schutz vor
@@ -616,6 +622,10 @@ void WebAccessQml::slotHandleWebSocketRequest(QHttpConnection *conn, QString dat
     }
 
     WebAccessUser *user = static_cast<WebAccessUser*>(conn->userData);
+
+    // LightDeck Console: Bediener-Modus kann eingeschaltet werden, während die alte Oberfläche offen ist – je Nachricht prüfen
+    if (user != nullptr && m_ldcApi->operatorRestricted() && LdcApi::roleForLevel(user->level) == LdcApi::Operator)
+        return;
 
     QStringList cmdList = data.split("|");
     if (cmdList.isEmpty())

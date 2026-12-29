@@ -815,7 +815,7 @@ willekeurig, 4 cijfers; eigen 4–6 cijfers) en **Geldig** (bijv. 12 uur), dan *
   De pagina toont groot **Nu** en **Hierna** met notities, **◀ Terug** en **Verder ▶** en of de verbinding er is. Het scherm blijft aan
   (uitschakelbaar), presentatieklikkers (Page ↑/↓) werken ook. Werkt via HTTP en HTTPS.
 - De link kan **niets anders** – geen andere cuelijsten, geen scènes, niets instellen. Foute pincodes worden afgeremd (na 5 pogingen
-  binnen een minuut geblokkeerd), alles staat in het beheerderslogboek.
+  binnen een minuut geblokkeerd, na 100 foute pincodes helemaal – dan **⟳ Opnieuw maken**), alles staat in het beheerderslogboek.
 - **⟳ Opnieuw maken** geeft een nieuwe link en pincode – de oude link en verbonden telefoons werken meteen niet meer.
   **Verwijderen** beëindigt de afstandsbediening. Na de geldigheidsduur werkt de link niet meer.
 

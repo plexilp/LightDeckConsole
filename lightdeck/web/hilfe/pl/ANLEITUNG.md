@@ -817,7 +817,7 @@ technika): **Przebieg › ⋯ › 📣 Pilot mówcy** lub **⚙ › Połączenie
   pokazuje dużo **Teraz** i **Następnie** z notatkami, **◀ Wstecz** i **Dalej ▶** oraz stan połączenia. Ekran pozostaje włączony
   (można wyłączyć), działają też piloty prezentacyjne (Page ↑/↓). Działa przez HTTP i HTTPS.
 - Link **nie może nic innego** – żadnych innych przebiegów, scen ani konfiguracji. Błędne PIN-y są spowalniane (blokada po 5 próbach
-  w ciągu minuty), wszystko trafia do dziennika administratora.
+  w ciągu minuty, po 100 błędnych PIN-ach całkowita – wtedy **⟳ Wygeneruj ponownie**), wszystko trafia do dziennika administratora.
 - **⟳ Wygeneruj ponownie** tworzy nowy link i PIN – stary link i połączone telefony od razu przestają działać. **Usuń** kończy pilota.
   Po upływie ważności link przestaje działać.
 
