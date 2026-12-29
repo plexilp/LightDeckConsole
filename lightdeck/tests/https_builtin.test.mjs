@@ -272,7 +272,7 @@ const evil = await new Promise((resolve) => {   // Host-Kopf mit fremdem Namen: 
   const s = net.connect(HTTP_PORT, '127.0.0.1', () => s.write('GET /app/ HTTP/1.1\r\nHost: evil.example\r\nConnection: close\r\n\r\n'));
   let d = ''; s.on('data', (c) => { d += c; if (d.includes('\r\n\r\n')) { s.destroy(); resolve(d); } }); s.on('end', () => resolve(d)); s.on('error', () => resolve(d)); setTimeout(() => { s.destroy(); resolve(d); }, 5000);
 });
-assert.match(evil, /^HTTP\/1\.1 200/, 'fremder Host: keine Umleitung');
+assert.match(evil, /^HTTP\/1\.1 403/, 'fremder Host: abgewiesen (DNS-Rebinding), keine Umleitung');
 assert.ok(!/Location: https:\/\/evil/i.test(evil), 'keine Umleitung auf fremde Namen');
 const wsHttp = await client(HTTP.replace(/^http/, 'ws') + '/api/v2', { headers: { Cookie: cookie } });
 assert.ok(!(await wsHttp.call('project.info')).error, 'API über HTTP bleibt (Werkzeuge, Companion)');

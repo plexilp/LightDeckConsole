@@ -44,6 +44,33 @@ await step('DNS-Rebinding: fremder Domainname wird abgewiesen, lokale Namen gehe
   for (const h of ['127.0.0.1', 'localhost', 'raspberrypi', 'pult.local', 'licht.fritz.box']) assert.strictEqual(await tryWs(h), 'offen', h);
 });
 
+await step('DNS-Rebinding: auch normale Abrufe (Seiten, Medien, alte Oberfläche) nur unter lokalen Namen', async () => {
+  const http = require('node:http');
+  const u = new URL(HTTP);
+  const get = (path, host) => new Promise((ok, fail) => {
+    const headers = host === null ? {} : { Host: host };
+    const rq = http.request({ hostname: u.hostname, port: u.port, path, method: 'GET', headers, setHost: host !== null }, (r) => {
+      let b = ''; r.on('data', (d) => { b += d; }); r.on('end', () => ok({ status: r.statusCode, body: b }));
+    });
+    rq.on('error', fail); rq.end();
+  });
+  for (const path of ['/app/', '/app/index.html', '/', '/vc.json', '/api/v2/media/x.mp3', '/zertifikat/', '/api/v2/backup']) {
+    const r = await get(path, `evil.example.com:${u.port}`);
+    assert.strictEqual(r.status, 403, `${path} unter fremdem Namen`);
+    assert.ok(r.body.includes('LDC_ALLOWED_HOSTS'), `${path}: Hinweis im Text`);
+  }
+  assert.strictEqual((await get('/app/', 'evil.example.com')).status, 403, 'ohne Port');
+  assert.strictEqual((await get('/app/', `bad host:${u.port}`)).status, 403, 'kaputte Host-Kopfzeile');
+  for (const h of [`EVIL.EXAMPLE.COM:${u.port}`, 'evil.com.', 'evil.firma.example.org', 'firma.example', 'x.local.evil.com'])
+    assert.strictEqual((await get('/app/', h)).status, 403, h);
+  // Punkt am Ende und Freigabe per Endung (LDC_ALLOWED_HOSTS=".firma.example,licht.example.org", siehe test-api.sh/CI)
+  const allowed = process.env.LDC_ALLOWED_HOSTS ? [`pult.local.:${u.port}`, `PC.Firma.Example:${u.port}`, 'a.b.firma.example', 'licht.example.org'] : [`pult.local.:${u.port}`];
+  for (const h of allowed) assert.strictEqual((await get('/app/', h)).status, 200, h);
+  for (const h of [`127.0.0.1:${u.port}`, `localhost:${u.port}`, 'raspberrypi', `pult.local:${u.port}`, `[::1]:${u.port}`])
+    assert.strictEqual((await get('/app/', h)).status, 200, h);
+  assert.strictEqual((await get('/app/', null)).status, 200, 'ohne Host-Kopfzeile (Werkzeug)');
+});
+
 await step('Zugang schützen: Admin-Passwort, anmelden, danach dürfen Gäste nur zusehen', async () => {
   const g = client(); await g.open; await g.until((e) => e.event === 'hello');
   assert.strictEqual((await g.call('auth.users.add', { user: 'admin', password: 'geheim-123', role: 'admin' })).result !== undefined, true);

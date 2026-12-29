@@ -59,9 +59,11 @@ Notes on the configuration:
 - Caddy passes on the `Host` header and WebSockets correctly by itself. LightDeck Console's origin check (Origin) is then satisfied.
 - **WebSocket behind Caddy:** Caddy passes the connection through without a time limit, and LightDeck sends a keep-alive (ping) every 5 s – this also suits proxies with a 60 s idle limit. A Caddy `reload`, however, closes all open connections (devices reconnect after 1–2 s). To avoid that, add the line `stream_close_delay 5m` inside the `reverse_proxy … { }` block (Caddy 2.7 or later).
 - Reachable under **your own domain name** (e.g. `licht.meinekirche.de`)? Then allow this name, otherwise
-  LightDeck Console rejects browser connections (protection against DNS rebinding): in `/etc/default/lightdeck-console`
+  LightDeck Console rejects all requests (browser, Companion, scripts) (protection against DNS rebinding): in `/etc/default/lightdeck-console`
   add `LDC_ALLOWED_HOSTS=licht.meinekirche.de` (several separated by commas). IP addresses, `localhost`, names without a dot
   and local endings such as `.local`, `.lan` or `.fritz.box` always work.
+  An entry starting with a dot covers all names below it: `.firma.de` allows `pc.firma.de` (Windows domain, Tailscale `.ts.net`, MyFRITZ).
+  Rejected names are written to the log once.
 
 ## 3. Confirming the certificate once on phones and tablets
 

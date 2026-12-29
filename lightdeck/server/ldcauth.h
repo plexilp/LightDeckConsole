@@ -77,6 +77,8 @@ public:
     static bool originAllowed(const QHttpRequest *req);
     /** Name, der nicht aus dem Internet kommt (IP, localhost, *.local, …, LDC_ALLOWED_HOSTS) – gegen DNS-Rebinding */
     static bool hostLooksLocal(const QString &host);
+    /** Host-Kopfzeile der Anfrage ist ein lokaler Name (ohne Host-Kopfzeile: kein Browser, erlaubt) – gegen DNS-Rebinding */
+    static bool requestHostLocal(const QHttpRequest *req);
 
     /** POST /api/v2/login und /api/v2/logout bearbeiten (JSON). true = bearbeitet */
     bool handleHttp(const QHttpRequest *req, QHttpResponse *resp);
