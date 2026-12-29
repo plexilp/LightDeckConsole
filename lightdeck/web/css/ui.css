@@ -898,3 +898,73 @@ dialog.fxdupdlg .fxdupscenes { color: var(--muted); }
 .sthttpsbox .stbtn[aria-disabled="true"] { opacity: .45; pointer-events: none; }
 #stHttpsInfo { word-break: break-word; }
 #stHttpsInfo code { font-size: 11px; word-break: break-all; }
+
+/* ---------------------------------------------------------------- Paket 1 (Ideen-Sammlung 3): Bereit-Check, Erklär-Modus, Lampe finden */
+/* ✓ Bereit für die Veranstaltung? (js/healthcheck.js) */
+dialog.readydlg { width: min(680px, 96vw); }
+.readydlg h2 { margin: 0 0 2px; }
+.rdlast { margin: 0 0 10px; }
+.rdall { display: flex; gap: 14px; align-items: center; padding: 14px 16px; border-radius: 14px; margin: 4px 0 12px; }
+.rdall b { font-size: 18px; }
+.rdall p { margin: 2px 0 0; }
+.rdall.ok { background: color-mix(in srgb, var(--c-room) 14%, #0b0d12); border: 1px solid color-mix(in srgb, var(--c-room) 55%, #0b0d12); }
+.rdall.bad { background: color-mix(in srgb, var(--c-warn) 10%, #0b0d12); border: 1px solid color-mix(in srgb, var(--c-warn) 50%, #0b0d12); }
+.rdbig { font-size: 32px; line-height: 1; font-weight: 700; flex: none; }
+.rdall.ok .rdbig { color: var(--c-room); }
+.rdall.bad .rdbig { color: var(--c-warn); }
+.rdh { margin: 12px 0 6px; font-size: 15px; }
+.rdh.error { color: var(--c-danger); } .rdh.warn { color: var(--c-warn); } .rdh.info { color: var(--c-cue); }
+.rdlist { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.rditem { display: flex; gap: 10px; align-items: flex-start; padding: 8px 10px; border-radius: 10px; background: color-mix(in srgb, var(--c-sys) 6%, #0b0d12); }
+.rditem.error { box-shadow: inset 3px 0 0 var(--c-danger); } .rditem.warn { box-shadow: inset 3px 0 0 var(--c-warn); } .rditem.info { box-shadow: inset 3px 0 0 var(--c-cue); }
+.rditem .rdicon { flex: none; width: 1.4em; text-align: center; font-weight: 700; }
+.rditem.error .rdicon { color: var(--c-danger); } .rditem.warn .rdicon { color: var(--c-warn); } .rditem.info .rdicon { color: var(--c-cue); } .rditem.ok .rdicon { color: var(--c-room); }
+.rdtext { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.rdtext p { margin: 2px 0 0; }
+.rditem .jchip { flex: none; align-self: center; }
+.rdpassed { margin-top: 12px; }
+.rdpassed summary { cursor: pointer; min-height: 36px; display: flex; align-items: center; color: var(--c-room); }
+.rdpassed .rditem { padding: 4px 10px; background: transparent; }
+.rdbtns { margin-top: 14px; }
+.rdbusy { padding: 20px 0; }
+@media (max-width: 640px) { .rditem { flex-wrap: wrap; } .rditem .jchip { margin-left: calc(1.4em + 10px); } }
+/* Einrichten-Startseite: Knopf ganz oben */
+button.readytile { display: flex; align-items: center; gap: 12px; width: 100%; box-sizing: border-box; margin: 0 0 10px; padding: 10px 14px; min-height: 52px; text-align: left;
+  border-radius: 12px; color: var(--text); background: color-mix(in srgb, var(--c-room) 9%, #0b0d12); border: 1px solid color-mix(in srgb, var(--c-room) 40%, #0b0d12); box-shadow: inset 3px 0 0 var(--c-room); }
+button.readytile:hover { background: color-mix(in srgb, var(--c-room) 15%, #0b0d12); }
+.readytile .rdbig { font-size: 24px; color: var(--c-room); }
+.readytile .rttext { display: flex; flex-direction: column; flex: 1; min-width: 0; }
+
+/* Erklär-Modus (js/glossary.js): kleine ⓘ an Begriffen – im Text, kleiner als die Seiten-ⓘ (Tippfläche bleibt groß über ::before) */
+button.itip.gmark { width: 22px; height: 22px; min-width: 22px; min-height: 22px; font-size: 13px; vertical-align: middle; position: relative; margin-left: 2px; font-weight: 600; }
+button.itip.gmark::before { content: ""; position: absolute; inset: -8px; }
+th button.itip.gmark { margin-left: 4px; }
+.crumbterm { display: inline-flex; align-items: center; flex: 1 0 auto; justify-content: flex-start; }
+.crumbbar:has(.crumbterm:not(:empty)) .crumbs { flex: 0 1 auto; }
+.crumbterm:empty { display: none; }
+.itippop .itiptitle { display: block; margin-bottom: 3px; color: var(--ac, var(--c-sys)); }
+#hlBody details.gloss summary .muted { font-weight: 400; }
+
+/* 🔎 Lampe finden / 💡 Licht-Test (js/lampfind.js): Leiste unten, Name groß */
+.lfbar { position: fixed; z-index: 960; left: 50%; transform: translateX(-50%); bottom: max(12px, env(safe-area-inset-bottom)); width: min(560px, calc(100vw - 16px)); box-sizing: border-box;
+  padding: 10px 14px 12px; border-radius: 16px; background: var(--panel); border: 1px solid var(--ac); box-shadow: 0 14px 40px rgba(0,0,0,.65); }
+.lfbar[hidden] { display: none; }
+.lfhead { display: flex; align-items: center; gap: 10px; }
+.lfhead b { color: var(--ac); }
+.lfname { font-size: clamp(22px, 6vw, 34px); font-weight: 700; line-height: 1.15; margin: 6px 0 0; overflow-wrap: anywhere; }
+.lfsub { margin-top: 2px; }
+.lfhint { margin: 6px 0 8px; }
+.lferr { color: var(--c-warn); }
+.lfbtns { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.lfbtns button { min-height: 44px; min-width: 44px; }
+.lfbtns .lfthis { font-size: 18px; padding: 0 22px; min-height: 52px; }
+body.lampfind.area-room .lsbar { display: none; }
+@media (max-width: 640px) { .lfbar { padding: 8px 10px 10px; } .lfhint { display: none; } .lfname { margin-top: 2px; } }
+dialog.lfchoose { width: min(560px, 96vw); }
+.lfopts { display: grid; gap: 10px; margin: 10px 0; }
+button.lfopt { display: flex; flex-direction: column; align-items: flex-start; gap: 4px; text-align: left; padding: 12px 14px; min-height: 64px; border-radius: 12px; color: var(--text);
+  background: color-mix(in srgb, var(--c-room) 9%, #0b0d12); border: 1px solid color-mix(in srgb, var(--c-room) 40%, #0b0d12); box-shadow: inset 3px 0 0 var(--c-room); }
+button.lfopt:hover:not(:disabled) { background: color-mix(in srgb, var(--c-room) 16%, #0b0d12); border-color: var(--c-room); }
+button.lfopt b { font-size: 16px; }
+.lfrow { margin-bottom: 8px; }
+th:has(> .gmark) { white-space: nowrap; }

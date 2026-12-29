@@ -702,6 +702,47 @@ verandert niet; een pc antwoordt vóór telefoon en tablet). Met de schakelaar *
 mag hij een scène kort op de **echte lampen** tonen: bovenaan verschijnt op alle apparaten “🤖 AI toont nu: …” met **■ Stop**; na hooguit
 5 minuten gaat het vanzelf uit, en nooit terwijl een dienstverloop of lied loopt.
 
+## Vóór het evenement: gereedheidscheck, lamp zoeken, begrippen
+
+### ✓ Klaar voor het evenement? (gezondheidscheck)
+
+Eén knop controleert alles wat vóór een dienst of concert mis kan gaan: **🧰 Gereedschap › ✓ Klaar voor het evenement?**,
+**☰ › Help** of helemaal bovenaan **Instellen › ⌂ Overzicht** (daar staat ook wanneer het laatst is gecontroleerd).
+
+- **Gecontroleerd:** verbinding met de console (reactietijd, onderbrekingen), of elke gebruikte universe een uitgang heeft en die niet
+  gepauzeerd of verduisterd is, of er een echte DMX-adapter of netwerkuitgang is, blackout en master, adressen (overlappingen, kanalen
+  boven 512), lampen zonder apparaattype, of het project een naam heeft en opgeslagen is, automatisch opslaan, leeftijd van de laatste
+  back-up (beheerder), Smart Home en HTTPS-certificaat (indien ingericht), audio-ingang (als „licht op muziek” aan staat), accu en
+  „Scherm aan houden” van dit apparaat, en of de klokken van console en apparaat overeenkomen.
+- **Resultaat:** „Alles klaar ✓” of een lijst per **fout**, **waarschuwing** en **melding** met korte uitleg. **Oplossen ↗** springt
+  direct naar de juiste plek (bijv. Instellen › DMX & ingangen of de lamp in de apparatenlijst) – dat mogen technici en beheerders;
+  anderen zien het resultaat en geven het door. Onder „✓ … controles in orde” staat wat klopt.
+- **💡 Lichttest:** alle lampen knipperen kort na elkaar, de naam staat groot onderaan – zo zie je of ze allemaal branden.
+- Vrije schijfruimte op de console zit (nog) niet in de check.
+
+### 🔎 Lamp zoeken
+
+**Instellen › Apparaten › 🔎 Lamp zoeken** of **Ruimte › 🔎 Lamp zoeken …** – twee manieren:
+
+- **Welke lamp is het?** Alle lampen knipperen na elkaar, de naam staat groot onderaan. Knippert de gezochte lamp aan het plafond, tik
+  dan op **✓ Deze!** – ze wordt gemarkeerd in de apparatenlijst (of gekozen in de ruimte). ◀ ▶ bladeren, ⏸ pauzeert.
+- **Waar hangt ze?** Eén lamp knippert; tik op de **plattegrond** de plek aan waar ze hangt. De plek wordt opgeslagen en de volgende
+  knippert. **Overslaan**, **◀** terug en **↶ Ongedaan maken** kan altijd; met twee vingers verschuif en zoom je de plattegrond. Zo
+  ontstaat de ruimte vanzelf. Met „alleen lampen zonder plek in de ruimte” komen alleen de nog niet geplaatste aan bod.
+- Lampen in de voorraad knipperen niet mee. De hoogte blijft zoals ze is – die stel je daarna in de ruimte in.
+
+### 📖 Begrippen en uitleg
+
+Vaktermen zoals **universe**, **DMX-adres**, **modus**, **kanaal**, **apparaattype**, **scène**, **cuelijst (chaser)**, **sequentie**,
+**collectie**, **RGB-patroon**, **beweging (EFX)**, **show**, **overschrijving**, **blackout**, **prioriteit (HTP/LTP)**, **crossfade**,
+**palet**, **groep**, **kanaalgroep**, **layout**, **Art-Net**, **sACN** en **terugkoppeling** worden in eenvoudige woorden uitgelegd:
+
+- **Help › 📖 Begrippen** toont de hele lijst (met zoeken); ook de zoekfunctie **Ctrl+K** vindt begrippen.
+- Kleine **ⓘ** staan naast de begrippen in kolomkoppen en titels (bijv. Instellen › Apparaten: universe, adres, kanalen) en in de regel
+  bovenaan naast de instelpagina (Scènes → „scène” …). Tikken toont de uitleg, „📖 Alle begrippen” opent de lijst.
+- **⚙ Instellingen › Dit apparaat › Uitleg tonen** zet de ⓘ uit en aan. Standaard staat het **aan** – LightDeck is gemaakt voor mensen
+  zonder lichtkennis; wie de woorden kent, zet het één keer uit. In kioskmodus zijn er geen ⓘ.
+
 ## Veelgestelde vragen
 
 ### Het armatuur brandt niet, hoewel de scène aan is

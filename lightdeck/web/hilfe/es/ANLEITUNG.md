@@ -706,6 +706,49 @@ responde antes que móvil y tableta). Con el interruptor **«La IA puede encende
 brevemente una escena en las **luces reales**: arriba aparece en todos los dispositivos «🤖 La IA está mostrando: …» con **■ Stop**; se
 apaga sola tras 5 minutos como máximo, y nunca mientras se ejecuta un orden de culto o una canción.
 
+## Antes del evento: comprobación, buscar foco, términos
+
+### ✓ ¿Listo para el evento? (comprobación general)
+
+Un botón comprueba todo lo que puede fallar antes de una celebración o un concierto: **🧰 Herramientas › ✓ ¿Listo para el evento?**,
+**☰ › Ayuda** o arriba del todo en **Configurar › ⌂ Resumen** (donde también se ve cuándo se comprobó por última vez).
+
+- **Se comprueba:** conexión con la consola (tiempo de respuesta, cortes), si cada universo en uso tiene salida y no está en pausa ni a
+  oscuras, si hay un adaptador DMX real o una salida de red, blackout y master, direcciones (solapamientos, canales por encima de 512),
+  focos sin tipo de aparato, si el proyecto tiene nombre y está guardado, guardado automático, antigüedad de la última copia de
+  seguridad (admin), Smart Home y certificado HTTPS (si están configurados), entrada de audio (si «luz con música» está activa),
+  batería y «Mantener la pantalla encendida» de este dispositivo, y si coinciden los relojes de la consola y del dispositivo.
+- **Resultado:** «Todo listo ✓» o una lista por **error**, **advertencia** y **aviso** con una breve explicación. **Corregir ↗** salta
+  directamente al sitio (p. ej. Configurar › DMX y entradas o el foco en la lista) – pueden hacerlo técnicos y administradores; los
+  demás ven el resultado y avisan. En «✓ … comprobaciones correctas» aparece lo que está bien.
+- **💡 Prueba de luces:** todos los focos parpadean brevemente uno tras otro con el nombre en grande, para ver si se encienden todos.
+- El espacio libre en la consola (aún) no se comprueba.
+
+### 🔎 Buscar foco
+
+**Configurar › Dispositivos › 🔎 Buscar foco** o **Sala › 🔎 Buscar foco …** – dos maneras:
+
+- **¿Qué foco es?** Todos los focos parpadean uno tras otro con el nombre en grande. Cuando parpadee en el techo el que buscas, toca
+  **✓ ¡Este!**: queda marcado en la lista de dispositivos (o seleccionado en la sala). ◀ ▶ para pasar, ⏸ para pausar.
+- **¿Dónde cuelga?** Un foco parpadea; toca en el **plano** el sitio donde cuelga. La posición se guarda y parpadea el siguiente.
+  **Saltar**, **◀** atrás y **↶ Deshacer** funcionan siempre; con dos dedos desplazas y amplías el plano. Así la sala se crea sobre la
+  marcha. Con «solo focos sin sitio en la sala» aparecen solo los que aún no están colocados.
+- Los focos en reserva no parpadean. La altura se mantiene; puedes ajustarla después en la sala.
+
+### 📖 Términos y explicaciones
+
+Términos técnicos como **universo**, **dirección DMX**, **modo**, **canal**, **tipo de aparato**, **escena**, **lista de cues
+(chaser)**, **secuencia**, **colección**, **patrón RGB**, **movimiento (EFX)**, **show**, **forzado**, **blackout**, **prioridad
+(HTP/LTP)**, **fundido**, **paleta**, **grupo**, **grupo de canales**, **layout**, **Art-Net**, **sACN** y **retroalimentación** se
+explican con palabras sencillas:
+
+- **Ayuda › 📖 Términos** muestra la lista completa (con búsqueda); la búsqueda **Ctrl+K** también encuentra términos.
+- Pequeños **ⓘ** aparecen junto a los términos en cabeceras de columna y títulos (p. ej. Configurar › Dispositivos: universo,
+  dirección, canales) y en la línea superior junto a la página (Escenas → «escena» …). Al tocarlos se ve la explicación; «📖 Todos los
+  términos» abre la lista.
+- **⚙ Ajustes › Este dispositivo › Mostrar explicaciones** activa y desactiva los ⓘ. Por defecto está **activado**: LightDeck está
+  hecho para personas sin conocimientos de iluminación; quien conoce las palabras lo desactiva una vez. En modo quiosco no hay ⓘ.
+
 ## Preguntas frecuentes
 
 ### El foco no se enciende aunque la escena esté activa

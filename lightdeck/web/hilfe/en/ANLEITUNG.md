@@ -710,6 +710,47 @@ answers before phones and tablets). With the switch **“AI may switch on lights
 the **real lights**: all devices show “🤖 AI is showing: …” with **■ Stop** at the top; it switches off by itself after 5 minutes at most,
 and never while a service cue list or a song is running.
 
+## Before the event: readiness check, find lamp, terms
+
+### ✓ Ready for the event? (health check)
+
+One button checks everything that can go wrong before a service or concert: **🧰 Tools › ✓ Ready for the event?**, **☰ › Help**, or
+at the very top of **Setup › ⌂ Overview** (which also shows when it was last checked).
+
+- **Checked:** connection to the console (response time, drops), whether every universe in use has an output and the output is not
+  paused or blacked out, whether there is a real DMX adapter or network output, blackout and master, addresses (overlaps, channels
+  beyond 512), lamps without a fixture type, whether the project has a name and is saved, autosave, age of the last backup (admin),
+  Smart Home and HTTPS certificate (if set up), audio input (if “light to music” is on), battery and “Keep screen on” of this device,
+  and whether the console and device clocks match.
+- **Result:** “All set ✓” or a list by **error**, **warning** and **notice** with a short explanation. **Fix ↗** jumps straight to the
+  right place (e.g. Setup › DMX & inputs or the lamp in the fixture list) – technicians and admins may do this; everyone else sees the
+  result and lets them know. “✓ … checks passed” lists what is fine.
+- **💡 Light test:** all lamps flash briefly one after another with the name shown large – so you can see whether they all light up.
+- Free disk space on the console is not part of the check (yet).
+
+### 🔎 Find lamp
+
+**Setup › Fixtures › 🔎 Find lamp** or **Room › 🔎 Find lamp …** – two ways:
+
+- **Which lamp is it?** All lamps flash one after another with the name shown large. When the lamp you are looking for flashes on the
+  ceiling, tap **✓ This one!** – it is marked in the fixture list (or selected in the room). ◀ ▶ step through, ⏸ pauses.
+- **Where does it hang?** One lamp flashes; tap its spot on the **floor plan**. The position is saved and the next one flashes.
+  **Skip**, **◀** back and **↶ Undo** work at any time; two fingers pan and zoom the floor plan. The room builds itself along the way.
+  With “only lamps without a place in the room” you only get those not placed yet.
+- Lamps in the pool are left out. The height stays as it is – you can adjust it in the room afterwards.
+
+### 📖 Terms and explanations
+
+Technical terms such as **universe**, **DMX address**, **mode**, **channel**, **fixture type**, **scene**, **cue list (chaser)**,
+**sequence**, **collection**, **RGB pattern**, **movement (EFX)**, **show**, **override**, **blackout**, **priority (HTP/LTP)**,
+**fade**, **palette**, **group**, **channel group**, **layout**, **Art-Net**, **sACN** and **feedback** are explained in plain words:
+
+- **Help › 📖 Terms** shows the whole list (searchable); the **Ctrl+K** search finds terms too.
+- Small **ⓘ** appear next to the terms in column headers and headings (e.g. Setup › Fixtures: universe, address, channels) and in the
+  line at the top next to the setup page (Scenes → “scene” …). Tap for the explanation; “📖 All terms” opens the list.
+- **⚙ Settings › This device › Show explanations** switches the ⓘ off and on. It is **on** by default – LightDeck is made for people
+  without lighting knowledge; if you know the words, switch it off once. Kiosk mode never shows ⓘ.
+
 ## Frequently asked questions
 
 ### The fixture doesn't light up although the scene is on

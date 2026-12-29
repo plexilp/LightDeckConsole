@@ -698,6 +698,51 @@ l’affichage ne change pas ; un PC répond avant téléphone et tablette). Avec
 visualiser »** (désactivé par défaut), elle peut montrer brièvement une scène sur les **vrais projecteurs** : tous les appareils affichent
 en haut « 🤖 L’IA montre : … » avec **■ Stop** ; cela s’arrête seul après 5 minutes au plus, et jamais pendant le déroulement d’un culte ou un chant.
 
+## Avant l’événement : vérification, trouver un projecteur, termes
+
+### ✓ Prêt pour l’événement ? (bilan de santé)
+
+Un bouton vérifie tout ce qui peut mal tourner avant un office ou un concert : **🧰 Outils › ✓ Prêt pour l’événement ?**,
+**☰ › Aide** ou tout en haut de **Configuration › ⌂ Vue d’ensemble** (qui indique aussi la dernière vérification).
+
+- **Vérifié :** connexion à la console (temps de réponse, coupures), chaque univers utilisé a-t-il une sortie, non en pause ni en noir,
+  y a-t-il un vrai adaptateur DMX ou une sortie réseau, blackout et master, adresses (chevauchements, canaux au-delà de 512), projecteurs
+  sans type d’appareil, le projet a-t-il un nom et est-il enregistré, enregistrement automatique, âge de la dernière sauvegarde
+  (admin), Smart Home et certificat HTTPS (si configurés), entrée audio (si « lumière sur musique » est actif), batterie et « Garder
+  l’écran allumé » de cet appareil, et concordance des horloges de la console et de l’appareil.
+- **Résultat :** « Tout est prêt ✓ » ou une liste par **erreur**, **avertissement** et **information** avec une courte explication.
+  **Corriger ↗** mène directement au bon endroit (p. ex. Configuration › DMX & entrées ou le projecteur dans la liste) – réservé aux
+  techniciens et admins ; les autres voient le résultat et préviennent. « ✓ … vérifications OK » liste ce qui va bien.
+- **💡 Test des lumières :** tous les projecteurs clignotent brièvement l’un après l’autre, le nom en grand – pour voir s’ils
+  s’allument tous.
+- L’espace libre sur la console n’est pas (encore) vérifié.
+
+### 🔎 Trouver un projecteur
+
+**Configuration › Appareils › 🔎 Trouver un projecteur** ou **Salle › 🔎 Trouver un projecteur …** – deux façons :
+
+- **Quel projecteur est-ce ?** Tous clignotent l’un après l’autre, le nom s’affiche en grand. Quand celui que vous cherchez clignote au
+  plafond, touchez **✓ Celui-ci !** – il est marqué dans la liste des appareils (ou sélectionné dans la salle). ◀ ▶ pour parcourir,
+  ⏸ pour mettre en pause.
+- **Où est-il accroché ?** Un projecteur clignote ; touchez son emplacement sur le **plan**. La position est enregistrée et le suivant
+  clignote. **Passer**, **◀** retour et **↶ Annuler** à tout moment ; deux doigts déplacent et zooment le plan. La salle se construit
+  au passage. Avec « seulement les projecteurs sans place dans la salle », seuls ceux pas encore placés apparaissent.
+- Les projecteurs en réserve ne clignotent pas. La hauteur reste inchangée – à régler ensuite dans la salle.
+
+### 📖 Termes et explications
+
+Les termes techniques comme **univers**, **adresse DMX**, **mode**, **canal**, **type d’appareil**, **scène**, **conduite (chaser)**,
+**séquence**, **collection**, **motif RGB**, **mouvement (EFX)**, **show**, **forçage**, **blackout**, **priorité (HTP/LTP)**,
+**fondu enchaîné**, **palette**, **groupe**, **groupe de canaux**, **layout**, **Art-Net**, **sACN** et **retour** sont expliqués
+simplement :
+
+- **Aide › 📖 Termes** affiche toute la liste (avec recherche) ; la recherche **Ctrl+K** trouve aussi les termes.
+- De petits **ⓘ** figurent à côté des termes dans les en-têtes de colonnes et les titres (p. ex. Configuration › Appareils : univers,
+  adresse, canaux) et dans la ligne du haut à côté de la page (Scènes → « scène » …). Touchez pour l’explication ; « 📖 Tous les
+  termes » ouvre la liste.
+- **⚙ Réglages › Cet appareil › Afficher les explications** active ou désactive les ⓘ. Par défaut c’est **activé** – LightDeck
+  s’adresse à des personnes sans connaissances en éclairage ; qui connaît les mots le désactive une fois. Pas de ⓘ en mode kiosque.
+
 ## Questions fréquentes
 
 ### Le projecteur ne s’allume pas alors que la scène est active
