@@ -370,6 +370,23 @@ Eine einmalige Folie zwischen dem letzten Refrain des einen und dem ersten Refra
 nimmt sie zum nächsten Lied (Strophe 1) und markiert knappe Fälle. Ohne Ablauf und ohne Titel/Trenner ist alles nur geraten (unsicher).
 Schnelles Durchklicken (< 300 ms je Folie) über eine leere Folie hinweg verpasst im einfachen Modus die Grenze.
 
+**Unabhängige Sicherheitsprüfung (Sub-Agent, 2026-12-29) – Befunde und Behebung:** kein XSS (alle Folientexte, Dateinamen und Titel über
+`esc`), `songId`/`fp` nicht von außen setzbar (Ereignis aus fester Feldliste, `fp` nur Hex), ohne Schlüssel keine Wirkung.
+1. Titel-Suche konnte bei großer Lied-Bibliothek und vielen kurzen Folien den Hauptfaden lange blockieren: häufige Wörter weg, Wort-Index statt
+   Durchlauf aller Titel, Wörter in > 100 Titeln übersprungen, höchstens 20 Kandidaten je Folie und 400 geprüfte Folien je Vorschlag
+   (Unit-Test: 2000 Lieder × 1000 kurze Folien ≈ 0,15 s in Node).
+2. Neue Dateien konnten von Hand korrigierte Zuordnungen verdrängen und jedes Mal einen Vorschlag rechnen: von Hand zugeordnete Dateien
+   bleiben (automatische fallen zuerst weg), höchstens eine neue Datei je Sekunde (Helfer schickt die Liste auf `want` noch einmal),
+   „Neu vorschlagen“ höchstens 3/s.
+3. Gäste konnten Folientexte (auch Ansagen) über `project.extra.get` lesen: Schlüssel `presentSlides` nur ab Techniker, nicht in der
+   Gesamtausgabe ohne Schlüssel.
+4. `project.extra.set presentSlides` ging ungeprüft und der Rohwert wurde je Meldung umgewandelt: Schreiben nur noch über
+   `presentation.slides.set` (dort nur `null` = löschen); bereinigte Datei im Zwischenspeicher der QJSEngine je Stand (`extraRev`).
+5. 1-MB-Grenze zählte Zeichen statt Bytes: jetzt UTF-8-Bytes.
+6. Je Meldung unnötige Arbeit: einfacher Modus ohne Zuordnung, Grenzen je Folie zwischengespeichert.
+7. Helfer schickte Text ausgeblendeter Folien/Formen: ausgeblendete Folien ohne Text, unsichtbare Formen übersprungen.
+8. Protokoll: Dateiname bereinigt und gekürzt (unverändert).
+
 ### 9.3 Testen
 - Unit `tests/slidemap.test.mjs`: vier Lieder ohne Titel/Trenner mit wiederholten Refrains → 100 % der Folien im richtigen Lied, Teile
   (Strophe 1/2, Refrain, Bridge, Intro, Schluss) richtig; mit Titelfolien; mit leeren Trennern (auch weniger Trenner als Lieder); Lesung
