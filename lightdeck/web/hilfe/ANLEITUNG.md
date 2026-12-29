@@ -616,7 +616,7 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
     `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <Schlüssel>` (Windows-PowerShell 5.1;
     „Bypass“ gilt nur für diesen Aufruf, die Richtlinie des PCs bleibt). Aufbau: ein **Abschnitt** je Lied (Start › Abschnitt), sonst zählt der
     Dateiname; Teil = Marke in den **Notizen** in eckigen Klammern, z. B. `[Refrain]`, `[Strophe 2]`; `[Lesung]`/`[Ansage]` = Nicht-Lied.
-    Autostart: Verknüpfung mit diesem Befehl in `shell:startup` legen. Beenden: Strg+C oder Fenster schließen.
+    Autostart: Verknüpfung mit diesem Befehl in `shell:startup` legen. Beenden: Strg+C oder Fenster schließen. Statt `-Key` geht auch die Umgebungsvariable `LIGHTDECK_KEY` (dann steht der Schlüssel nicht in der Prozessliste). „Neuen Schlüssel erzeugen“ (nur Admin) macht den alten ungültig. Programm, Rechner und Port ändert nur ein Admin.
   - **Andere Programme und Skripte**: `POST /api/v2/present` mit Kopfzeile `X-LightDeck-Key: <Schlüssel>` und JSON
     `{"song": "…", "part": "Refrain", "index": 3, "type": "song|reading|other|blank"}`. **Veraltet:** `GET /api/v2/present?key=…&song=…&slide=…`
     (der Schlüssel landet in Verläufen und Protokollen) – geht noch, bitte auf POST umstellen. OSC und MIDI gehen über DMX & Eingänge › Tasten & Regler.

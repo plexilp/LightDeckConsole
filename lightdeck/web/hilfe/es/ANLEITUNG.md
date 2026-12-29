@@ -612,7 +612,7 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
     `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <clave>` (Windows PowerShell 5.1;
     «Bypass» solo vale para esta llamada, la directiva del PC no cambia). Estructura: una **sección** por canción (Inicio › Sección); si no, cuenta el
     nombre del archivo; parte = marca en las **notas** entre corchetes, p. ej. `[Coro]`, `[Estrofa 2]`; `[Lectura]`/`[Anuncio]` = no-canción.
-    Inicio automático: pon un acceso directo con este comando en `shell:startup`. Detener: Ctrl+C o cerrar la ventana.
+    Inicio automático: pon un acceso directo con este comando en `shell:startup`. Detener: Ctrl+C o cerrar la ventana. En lugar de `-Key` también sirve la variable de entorno `LIGHTDECK_KEY` (así la clave no aparece en la lista de procesos). «Crear clave nueva» (solo administrador) invalida la antigua. Programa, equipo y puerto solo los cambia un administrador.
   - **Otros programas y scripts**: `POST /api/v2/present` con la cabecera `X-LightDeck-Key: <clave>` y el JSON
     `{"song": "…", "part": "Coro", "index": 3, "type": "song|reading|other|blank"}`. **Obsoleto:** `GET /api/v2/present?key=…&song=…&slide=…`
     (la clave acaba en historiales y registros): aún funciona, cambia a POST. OSC y MIDI se configuran en DMX y entradas › Teclas y reguladores.

@@ -271,6 +271,11 @@ await step('SongBeamer (OSC über UDP): /xremote, Versmarker schaltet Teile, fre
     await sleep(1000);
     assert.strictEqual((await sstate()).index, 2, 'fremde/übergroße Pakete ändern nichts');
     evil.close();
+    // Bündel mit riesiger Längenangabe (Überlauf) darf nichts kaputt machen
+    const bad = Buffer.concat([Buffer.from('#bundle\0'), Buffer.alloc(8), Buffer.from([0x7f, 0xff, 0xff, 0xf0]), Buffer.alloc(16)]);
+    sb.raw(bad); sb.raw(Buffer.concat([Buffer.from('#bundle\0'), Buffer.alloc(4)]));
+    await sleep(500);
+    assert.strictEqual((await sstate()).index, 2, 'nach kaputten Bündeln läuft alles weiter');
     sb.show('Predigt.ppt', '', 1);
     await until(() => running(moodOther), 5000, 'andere Datei = Nicht-Lied');
     assert.ok(await until(() => sb.xremotes >= 2, 10000, '/xremote erneuert'), 'Abo erneuert');
@@ -335,6 +340,28 @@ await step('Ablauf-Schritte folgen (follow: cues): jede neue Folie = Ablauf weit
   await a.ok('presentation.event', { song: 'Lied A', slide: 'Folie 2' });
   await until(async () => (await a.ok('cue.get', { id: cue })).step === step0 + 2, 3000, 'noch einmal weiter');
   assert.strictEqual((await sstate()).running, false, 'kein Lied-Teil geschaltet');
+});
+
+await step('Rechte: Programm/Rechner/Port und „Verbindung testen“ nur Admin; neuer Schlüssel nur Admin', async () => {
+  await setCfg({ source: 'openlp', host: '127.0.0.1', port: P.olHttp, wsPort: P.olWs });
+  const TPIN = '7531';
+  await a.ok('auth.pin.set', { role: 'technician', pin: TPIN });
+  try {
+    const tc = client({ Cookie: await login({ pin: TPIN }) }); await tc.open;
+    const cur = (await tc.ok('project.extra.get', { key: 'presentation' })).value;
+    assert.strictEqual((await tc.call('project.extra.set', { key: 'presentation', value: { ...cur, host: '192.168.1.99' } })).error?.code, 'forbidden', 'Rechner nur Admin');
+    assert.strictEqual((await tc.call('project.extra.set', { key: 'presentation', value: { ...cur, port: 4400 } })).error?.code, 'forbidden', 'Port nur Admin');
+    assert.ok(!(await tc.call('project.extra.set', { key: 'presentation', value: { ...cur, manual: 'follow' } })).error, 'Verhalten darf der Techniker');
+    assert.strictEqual((await tc.call('presentation.test', { source: 'openlp', host: '127.0.0.1', port: 22 })).error?.code, 'forbidden');
+    assert.strictEqual((await tc.call('presentation.key.renew')).error?.code, 'forbidden');
+    tc.ws.close();
+  } finally { await a.ok('auth.pin.set', { role: 'technician', pin: null }); }
+  const k1 = (await a.ok('presentation.key.get')).key;
+  const k2 = (await a.ok('presentation.key.renew')).key;
+  assert.ok(k1 !== k2 && /^[a-z0-9]{16}$/.test(k2));
+  await setCfg({ source: 'powerpoint' });
+  const r = await fetch(HTTP + '/api/v2/present', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LightDeck-Key': k1 }, body: '{"song":"x"}' });
+  assert.strictEqual(r.status, 403, 'alter Schlüssel gilt nicht mehr');
 });
 
 // ---- aufräumen

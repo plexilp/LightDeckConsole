@@ -550,8 +550,13 @@ private:
     bool m_presentFollow = true, m_presentPaused = false, m_presentDriving = false;
     quint32 m_presentOther = 0xFFFFFFFF;       ///< von „Nicht-Lied“ gestartete Stimmung
     QList<qint64> m_presentActs, m_presentHits;  ///< Zeitpunkte: Schaltvorgänge, eingehende Meldungen (Zähler)
-    QList<qint64> m_presentBadKeys;
-    qint64 m_presentBlockUntil = 0;
+    struct PresentPeer
+    {
+        QList<qint64> hits, badKeys;
+        qint64 blockUntil = 0;
+    };
+    QHash<QString, PresentPeer> m_presentPeers;   ///< Zähler je Absender (POST/GET /api/v2/present)
+    QString m_presentRawSig;
     QString presentKey() const;
     void presentTick();
     void presentIncoming(const QJsonObject &ev, bool now);

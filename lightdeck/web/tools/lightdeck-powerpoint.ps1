@@ -11,11 +11,13 @@
 #
 # Start (Windows PowerShell 5.1, the "powershell.exe" that comes with Windows):
 #   powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://192.168.1.10:9999 -Key abcd2345efgh6789
+# The key can also come from the environment variable LIGHTDECK_KEY (then it is not visible in the process list):
+#   set LIGHTDECK_KEY=abcd2345efgh6789  and start without -Key
 # Stop: Ctrl+C or close the window. Help in LightDeck: Setup > Service > Presentation > PowerPoint.
 
 param(
     [Parameter(Mandatory = $true)][string]$Url,
-    [Parameter(Mandatory = $true)][string]$Key,
+    [string]$Key = $env:LIGHTDECK_KEY,
     [double]$Interval = 0.3,
     [switch]$Once
 )
@@ -35,6 +37,8 @@ if ($Key -notmatch '^[A-Za-z0-9]{8,64}$') {
     exit 2
 }
 $endpoint = $base.GetLeftPart([UriPartial]::Authority) + '/api/v2/present'
+# directly to LightDeck, never through a proxy configured on this PC (the key would pass through it)
+[Net.WebRequest]::DefaultWebProxy = New-Object Net.WebProxy
 if ($Interval -lt 0.1) { $Interval = 0.1 }
 
 function Get-Marker([string]$notes) {

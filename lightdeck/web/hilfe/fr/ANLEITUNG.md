@@ -601,7 +601,7 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
     `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <clé>` (Windows PowerShell 5.1 ;
     « Bypass » ne vaut que pour cet appel, la stratégie du PC reste). Structure : une **section** par chant (Accueil › Section), sinon le nom de
     fichier compte ; partie = marqueur dans les **notes** entre crochets, p. ex. `[Refrain]`, `[Couplet 2]` ; `[Lecture]`/`[Annonce]` = non-chant.
-    Démarrage automatique : placer un raccourci avec cette commande dans `shell:startup`. Arrêter : Ctrl+C ou fermer la fenêtre.
+    Démarrage automatique : placer un raccourci avec cette commande dans `shell:startup`. Arrêter : Ctrl+C ou fermer la fenêtre. Au lieu de `-Key`, la variable d’environnement `LIGHTDECK_KEY` fonctionne aussi (la clé n’apparaît alors pas dans la liste des processus). « Créer une nouvelle clé » (admin uniquement) invalide l’ancienne. Seul un admin modifie logiciel, ordinateur et port.
   - **Autres logiciels et scripts** : `POST /api/v2/present` avec l’en-tête `X-LightDeck-Key: <clé>` et le JSON
     `{"song": "…", "part": "Refrain", "index": 3, "type": "song|reading|other|blank"}`. **Obsolète :** `GET /api/v2/present?key=…&song=…&slide=…`
     (la clé finit dans les historiques et journaux) – fonctionne encore, passer à POST svp. OSC et MIDI passent par DMX & entrées › Touches & curseurs.

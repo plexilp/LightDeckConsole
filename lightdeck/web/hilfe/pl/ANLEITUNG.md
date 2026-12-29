@@ -609,7 +609,7 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
     `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <klucz>` (Windows PowerShell 5.1;
     „Bypass” dotyczy tylko tego wywołania, zasady komputera zostają). Budowa: jedna **sekcja** na pieśń (Narzędzia główne › Sekcja), inaczej liczy się
     nazwa pliku; część = znacznik w **notatkach** w nawiasach kwadratowych, np. `[Refren]`, `[Zwrotka 2]`; `[Czytanie]`/`[Ogłoszenie]` = nie-pieśń.
-    Autostart: umieść skrót z tym poleceniem w `shell:startup`. Zakończ: Ctrl+C lub zamknij okno.
+    Autostart: umieść skrót z tym poleceniem w `shell:startup`. Zakończ: Ctrl+C lub zamknij okno. Zamiast `-Key` działa też zmienna środowiskowa `LIGHTDECK_KEY` (wtedy klucza nie widać na liście procesów). „Utwórz nowy klucz” (tylko administrator) unieważnia stary. Program, komputer i port zmienia tylko administrator.
   - **Inne programy i skrypty**: `POST /api/v2/present` z nagłówkiem `X-LightDeck-Key: <klucz>` i JSON
     `{"song": "…", "part": "Refren", "index": 3, "type": "song|reading|other|blank"}`. **Przestarzałe:** `GET /api/v2/present?key=…&song=…&slide=…`
     (klucz trafia do historii i dzienników) – nadal działa, prosimy przejść na POST. OSC i MIDI idą przez DMX i wejścia › Klawisze i regulatory.

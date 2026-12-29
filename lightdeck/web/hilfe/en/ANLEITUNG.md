@@ -617,7 +617,7 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
     `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <key>` (Windows PowerShell 5.1;
     “Bypass” only applies to this call, the PC’s policy stays). Structure: one **section** per song (Home › Section), otherwise the file name
     counts; part = marker in the **notes** in square brackets, e.g. `[Chorus]`, `[Verse 2]`; `[Reading]`/`[Announcement]` = non-song.
-    Autostart: put a shortcut with this command into `shell:startup`. Stop: Ctrl+C or close the window.
+    Autostart: put a shortcut with this command into `shell:startup`. Stop: Ctrl+C or close the window. Instead of `-Key` the environment variable `LIGHTDECK_KEY` works too (then the key is not in the process list). “Create new key” (admin only) makes the old one invalid. Only an admin changes program, computer and port.
   - **Other programs and scripts**: `POST /api/v2/present` with header `X-LightDeck-Key: <key>` and JSON
     `{"song": "…", "part": "Chorus", "index": 3, "type": "song|reading|other|blank"}`. **Deprecated:** `GET /api/v2/present?key=…&song=…&slide=…`
     (the key ends up in histories and logs) – still works, please switch to POST. OSC and MIDI work via DMX & inputs › Buttons & faders.

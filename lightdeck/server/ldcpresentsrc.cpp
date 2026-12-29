@@ -142,8 +142,19 @@ QString LdcPresentSource::transport() const
     return QString();
 }
 
-void LdcPresentSource::setStatus(bool ok, const QString &error)
+void LdcPresentSource::emitEvent(const QJsonObject &ev)
 {
+    // Abfragen liefern meist dasselbe: nur Änderungen weitergeben (spart die Zuordnung im Server)
+    const QByteArray sig = QJsonDocument(ev).toJson(QJsonDocument::Compact);
+    if (sig == m_lastEvent)
+        return;
+    m_lastEvent = sig;
+    emit event(ev);
+}
+
+void LdcPresentSource::setStatus(bool ok, const QString &errorIn)
+{
+    const QString error = errorIn.left(200);
     if (ok == m_connected && error == m_error)
         return;
     m_connected = ok;
@@ -205,6 +216,7 @@ void LdcPresentSource::configure(const QString &source, const QString &host, int
     m_sbPage = -1;
     m_connected = false;
     m_error.clear();
+    m_lastEvent.clear();
 }
 
 void LdcPresentSource::resolve()
@@ -456,7 +468,7 @@ void LdcPresentSource::openlpPoll()
             const QString title = o.value("title").toString(o.value("item").toVariant().toString());
             if (m_olBlank || (title.isEmpty() && slides.isEmpty()))
                 type = "blank";
-            emit event(makeEvent("openlp", title, o.value("id").toVariant().toString(), type, tag, index, text, occurrence(tags, index)));
+            emitEvent(makeEvent("openlp", title, o.value("id").toVariant().toString(), type, tag, index, text, occurrence(tags, index)));
         });
 }
 
@@ -474,6 +486,7 @@ void LdcPresentSource::proTick()
     if (!m_noStream && m_stream == nullptr && now() >= m_streamRetryAt)
     {
         m_streamBuf.clear();
+        m_scan = StreamScan();
         m_stream = get("/v1/presentation/slide_index?chunked=true", 0, 0, nullptr);
         QNetworkReply *s = m_stream;
         connect(s, &QNetworkReply::readyRead, this, &LdcPresentSource::proStreamData);
@@ -522,27 +535,27 @@ void LdcPresentSource::proStreamData()
         s->abort();   // eine einzelne Antwort größer als erlaubt
         return;
     }
-    // vollständige JSON-Objekte heraustrennen (Trennzeichen zwischen den Antworten egal)
-    int depth = 0, start = -1;
-    bool inStr = false, esc = false;
+    // vollständige JSON-Objekte heraustrennen (Trennzeichen zwischen den Antworten egal); die Suche merkt sich, wie weit sie
+    // war – sonst würde jedes kleine Stück den ganzen Puffer neu lesen
     int consumed = 0;
-    for (int i = 0; i < m_streamBuf.size(); i++)
+    for (int i = m_scan.pos; i < m_streamBuf.size(); i++)
     {
         const char c = m_streamBuf.at(i);
-        if (inStr)
+        m_scan.pos = i + 1;
+        if (m_scan.inStr)
         {
-            if (esc) esc = false;
-            else if (c == '\\') esc = true;
-            else if (c == '"') inStr = false;
+            if (m_scan.esc) m_scan.esc = false;
+            else if (c == '\\') m_scan.esc = true;
+            else if (c == '"') m_scan.inStr = false;
             continue;
         }
-        if (c == '"') inStr = true;
-        else if (c == '{') { if (depth++ == 0) start = i; }
-        else if (c == '}' && depth > 0 && --depth == 0 && start >= 0)
+        if (c == '"') m_scan.inStr = true;
+        else if (c == '{') { if (m_scan.depth++ == 0) m_scan.start = i; }
+        else if (c == '}' && m_scan.depth > 0 && --m_scan.depth == 0 && m_scan.start >= 0)
         {
-            const QJsonObject o = QJsonDocument::fromJson(m_streamBuf.mid(start, i - start + 1)).object();
+            const QJsonObject o = QJsonDocument::fromJson(m_streamBuf.mid(m_scan.start, i - m_scan.start + 1)).object();
             consumed = i + 1;
-            start = -1;
+            m_scan.start = -1;
             if (o.isEmpty())
                 continue;
             if (!m_streamUp)
@@ -554,9 +567,12 @@ void LdcPresentSource::proStreamData()
             proSlideIndex(o.contains("data") && o.value("data").isObject() ? o.value("data").toObject() : o);
         }
     }
-    if (depth == 0)
+    if (m_scan.depth == 0)
         consumed = m_streamBuf.size();
     m_streamBuf.remove(0, consumed);
+    m_scan.pos -= consumed;
+    if (m_scan.start >= 0)
+        m_scan.start -= consumed;
 }
 
 void LdcPresentSource::proSlideIndex(const QJsonObject &o)
@@ -567,7 +583,7 @@ void LdcPresentSource::proSlideIndex(const QJsonObject &o)
     {
         m_proUuid.clear();
         m_proIndex = -1;
-        emit event(makeEvent("propresenter", QString(), QString(), "blank", QString(), -1, QString()));
+        emitEvent(makeEvent("propresenter", QString(), QString(), "blank", QString(), -1, QString()));
         return;
     }
     const QJsonObject pid = pi.value("presentation_id").toObject();
@@ -588,7 +604,7 @@ void LdcPresentSource::proSlideIndex(const QJsonObject &o)
 
 void LdcPresentSource::proFetch(const QString &uuid, const QString &name, int index, int mode)
 {
-    static const QRegularExpression uuidRx("^[0-9A-Fa-f-]{1,64}$");
+    static const QRegularExpression uuidRx(QRegularExpression::anchoredPattern("[0-9A-Fa-f-]{1,64}"));
     if (mode == 0 && !uuidRx.match(uuid).hasMatch())
         mode = 1;
     if (mode > 2)
@@ -644,7 +660,7 @@ void LdcPresentSource::proEmit(int index)
 {
     const QString label = index >= 0 && index < m_proLabels.size() ? m_proLabels.at(index) : QString();
     // ProPresenter unterscheidet Lieder nicht von anderen Präsentationen: Art leer (Lied, außer Marke/Titel sagt anderes)
-    emit event(makeEvent("propresenter", m_proTitle, m_proUuid.isEmpty() ? m_proTitle : m_proUuid, QString(), label, index, QString(),
+    emitEvent(makeEvent("propresenter", m_proTitle, m_proUuid.isEmpty() ? m_proTitle : m_proUuid, QString(), label, index, QString(),
                          occurrence(m_proLabels, index)));
 }
 
@@ -669,7 +685,7 @@ void LdcPresentSource::proLegacyPoll()
             }
             setStatus(true, QString());
             const QString text = QJsonDocument::fromJson(body2).object().value("current").toObject().value("text").toString();
-            emit event(makeEvent("propresenter", song, uuid, song.isEmpty() ? QStringLiteral("blank") : QString(), QString(), -1, text));
+            emitEvent(makeEvent("propresenter", song, uuid, song.isEmpty() ? QStringLiteral("blank") : QString(), QString(), -1, text));
         });
     });
 }
@@ -715,7 +731,8 @@ void LdcPresentSource::sbRead()
 {
     bool changed = false;
     const QString before = m_sbFile + '\n' + m_sbCaption + '\n' + QString::number(m_sbPage) + '\n' + m_sbState;
-    for (int n = 0; m_udp && m_udp->hasPendingDatagrams() && n < 200; n++)
+    int n = 0;
+    for (; m_udp && m_udp->hasPendingDatagrams() && n < 200; n++)
     {
         if (m_udp->pendingDatagramSize() > kOscMax)
         {
@@ -733,6 +750,8 @@ void LdcPresentSource::sbRead()
         m_sbRx = now();
         sbMessage(d.data(), 0);
     }
+    if (n >= 200 && m_udp && m_udp->hasPendingDatagrams())
+        QTimer::singleShot(0, this, &LdcPresentSource::sbRead);   // Flut: den Rest gleich danach, nicht erst beim nächsten Paket
     if (m_sbRx > 0)
         setStatus(true, QString());
     changed = before != m_sbFile + '\n' + m_sbCaption + '\n' + QString::number(m_sbPage) + '\n' + m_sbState;
@@ -746,12 +765,14 @@ void LdcPresentSource::sbMessage(const QByteArray &p, int depth)
         return;
     if (p.startsWith("#bundle"))
     {
+        if (p.size() < 16)
+            return;
         int pos = 16;   // "#bundle\0" + Zeitstempel
-        while (pos + 4 <= p.size())
+        while (p.size() - pos >= 4)
         {
             const qint32 len = qFromBigEndian<qint32>(p.constData() + pos);
             pos += 4;
-            if (len <= 0 || pos + len > p.size())
+            if (len <= 0 || len > p.size() - pos)   // ohne Überlauf: Länge aus dem Paket ist fremd
                 return;
             sbMessage(p.mid(pos, len), depth + 1);
             pos += len;
@@ -811,5 +832,5 @@ void LdcPresentSource::sbEmit()
     if (m_sbState.contains("black") || m_sbState.contains("schwarz") || m_sbState.contains("logo") || m_sbState.contains("background")
         || m_sbState.contains("hintergrund"))
         type = QStringLiteral("blank");
-    emit event(makeEvent("songbeamer", title, file, type, m_sbCaption, m_sbPage, QString()));
+    emitEvent(makeEvent("songbeamer", title, file, type, m_sbCaption, m_sbPage, QString()));
 }

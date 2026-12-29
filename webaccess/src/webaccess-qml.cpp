@@ -471,8 +471,10 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     QString content;
 
     // LightDeck Console: Link einer geteilten Vorlage nicht ins Protokoll (der Zufallsteil ist die Berechtigung)
+    // LightDeck Console: Präsentations-Meldung ohne Abfrage (veraltetes GET trägt den Schlüssel in der Adresse)
     qDebug() << Q_FUNC_INFO << req->methodString()
-             << (reqUrl.startsWith("/api/v2/template/") ? QStringLiteral("/api/v2/template/…") : req->url().toString());
+             << (reqUrl.startsWith("/api/v2/template/") ? QStringLiteral("/api/v2/template/…")
+                 : reqUrl == "/api/v2/present" ? reqUrl : req->url().toString());
 
     // LightDeck Console: Zertifikat-Seite und CA-Download (immer ohne Anmeldung, auch über HTTP), Umleitung auf HTTPS
     if (m_ldcHttps && m_ldcHttps->handleHttp(req, resp))

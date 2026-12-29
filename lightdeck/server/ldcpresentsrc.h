@@ -64,6 +64,7 @@ signals:
 
 private:
     void setStatus(bool ok, const QString &error);
+    void emitEvent(const QJsonObject &ev);
     void resolve();
     QNetworkReply *get(const QString &path, qint64 limit, int timeoutMs,
                        std::function<void(int status, const QByteArray &body, const QString &error)> done);
@@ -103,7 +104,12 @@ private:
     int m_wsFails = 0;
     // ProPresenter
     QPointer<QNetworkReply> m_stream;
-    QByteArray m_streamBuf;
+    QByteArray m_streamBuf, m_lastEvent;
+    struct StreamScan
+    {
+        int pos = 0, depth = 0, start = -1;
+        bool inStr = false, esc = false;
+    } m_scan;                        ///< Stand der Suche nach ganzen JSON-Objekten im Stream
     bool m_streamUp = false, m_noStream = false, m_proLegacy = false, m_proFetching = false;
     qint64 m_streamRetryAt = 0;
     int m_proMode = 0;               ///< Weg zur Präsentation: 0 /v1/presentation/{uuid}, 1 /active, 2 /current

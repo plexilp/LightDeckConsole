@@ -609,7 +609,7 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
     `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <sleutel>` (Windows PowerShell 5.1;
     “Bypass” geldt alleen voor deze aanroep, het beleid van de pc blijft). Opbouw: één **sectie** per lied (Start › Sectie), anders telt de
     bestandsnaam; deel = markering in de **notities** tussen vierkante haken, bijv. `[Refrein]`, `[Couplet 2]`; `[Lezing]`/`[Mededeling]` = niet-lied.
-    Automatisch starten: snelkoppeling met deze opdracht in `shell:startup` zetten. Stoppen: Ctrl+C of het venster sluiten.
+    Automatisch starten: snelkoppeling met deze opdracht in `shell:startup` zetten. Stoppen: Ctrl+C of het venster sluiten. In plaats van `-Key` werkt ook de omgevingsvariabele `LIGHTDECK_KEY` (dan staat de sleutel niet in de proceslijst). ‘Nieuwe sleutel maken’ (alleen beheerder) maakt de oude ongeldig. Programma, computer en poort wijzigt alleen een beheerder.
   - **Andere programma’s en scripts**: `POST /api/v2/present` met header `X-LightDeck-Key: <sleutel>` en JSON
     `{"song": "…", "part": "Refrein", "index": 3, "type": "song|reading|other|blank"}`. **Verouderd:** `GET /api/v2/present?key=…&song=…&slide=…`
     (de sleutel komt in geschiedenis en logboeken) – werkt nog, stap a.u.b. over op POST. OSC en MIDI gaan via DMX & ingangen › Toetsen & regelaars.

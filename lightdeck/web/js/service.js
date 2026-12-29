@@ -419,6 +419,7 @@ Predigt</pre></details>
           <p>${t('Bei jedem Wechsel per POST melden, Schlüssel in der Kopfzeile (nicht in der Adresse):')}</p><pre class="sel small">${esc(post)}</pre>
           <p class="small">${t('Felder: song (Titel), part (Teil-Marke), index (Folie), type (song, reading, other, blank), ref (feste Kennung), text.')}</p>
           <p class="small muted">${t('Veraltet, nur noch für vorhandene Einrichtungen: GET mit Schlüssel in der Adresse (landet in Verläufen und Protokollen):')}<br><code class="sel">${esc(legacy)}</code></p>
+          <p class="small"><button type="button" data-renew>${t('Neuen Schlüssel erzeugen')}</button> <span class="muted">${t('(nur Admin; Helfer und Skripte brauchen danach den neuen Schlüssel)')}</span></p>
           <p class="small muted">${t('Alternativ über OSC oder MIDI: unter DMX &amp; Eingänge › Tasten &amp; Regler eine Nachricht anlernen und auf eine Szene oder „Ablauf weiter“ legen.')}</p></div></details>`;
     }).catch(() => { helper.textContent = t('Die Adresse mit Schlüssel sieht nur ein Techniker.'); });
   }
@@ -546,6 +547,10 @@ Predigt</pre></details>
       const song = xq('assignsel')?.value; if (!song) return;
       try { showState(await api.call('presentation.map.set', { song })); pmap = await extra(api, 'presentMap', { songs: [], parts: [] }); renderMap(); }
       catch (err) { banner(err.message, 'bad'); }
+    }
+    if (b.matches('[data-renew]')) {
+      if (!(await uiConfirm(t('Neuen Schlüssel erzeugen? Der alte gilt danach nicht mehr.')))) return;
+      try { await api.call('presentation.key.renew'); hint(); } catch (err) { banner(err.message, 'bad'); }
     }
     if (b.matches('[data-test]')) {
       const res = xq('testres');

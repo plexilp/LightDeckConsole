@@ -121,7 +121,7 @@ void LdcApi::runPresentAction(const QString &action, qint64 fid, const QString &
     else if (action == "cue") method = "cue.go";
     else return;
     Client internal;
-    internal.role = Admin;
+    internal.role = Operator;   // nur bedienen (start/stop/Ablauf weiter), nie einrichten
     internal.user = QStringLiteral("Präsentation");
     QString errCode, errMsg;
     const QString detail = why + " " + logDetail(method, params);
@@ -226,7 +226,16 @@ QJsonValue LdcApi::presentDecide(const QJsonObject &ev, const QJsonObject &cur)
     const QJSValue mod = m_presentJs->globalObject().property("presentmatch");
     if (!mod.isObject())
         return QJsonValue();
-    const QJsonArray args{ ev, presentSongList(), LdcProjectData::forDoc(m_doc)->value("presentMap"), cur };
+    // gelernte Einträge begrenzen (project.extra.set prüft die Länge nicht)
+    QJsonObject map = LdcProjectData::forDoc(m_doc)->value("presentMap").toObject();
+    for (const char *k : { "songs", "parts" })
+    {
+        QJsonArray a = map.value(k).toArray();
+        while (a.size() > 500)
+            a.removeLast();
+        map.insert(k, a);
+    }
+    const QJsonArray args{ ev, presentSongList(), map, cur };
     const QJSValue json = m_presentJs->globalObject().property("JSON");
     const QJSValue jsArgs = json.property("parse").call({ QString::fromUtf8(QJsonDocument(args).toJson(QJsonDocument::Compact)) });
     QJSValueList list;
@@ -257,6 +266,11 @@ void LdcApi::presentIncoming(const QJsonObject &ev, bool now)
 void LdcApi::applyPresentEvent(const QJsonObject &evIn)
 {
     const QJsonObject cfg = presentCfg(m_doc);
+    // gleiche Rohmeldung (Abfrage ohne Änderung): gar nicht erst zuordnen
+    const QString raw = QString::fromUtf8(QJsonDocument(evIn).toJson(QJsonDocument::Compact));
+    if (raw == m_presentRawSig && !m_presentSig.isEmpty())
+        return;
+    m_presentRawSig = raw;
     const SongCursor cur = songCursor();
     const QJsonObject d = presentDecide(evIn, QJsonObject{ { "song", cur.song }, { "index", cur.running ? cur.index : -1 } }).toObject();
     const QJsonObject ev = d.isEmpty() ? evIn : d.value("event").toObject();
@@ -305,7 +319,7 @@ void LdcApi::applyPresentEvent(const QJsonObject &evIn)
                 dispatchSongs("song.go", QJsonObject{ { "song", song }, { "index", index } }, errCode, errMsg);
                 m_presentDriving = false;
                 m_log.add(QStringLiteral("Präsentation"), QString(), QString(), "song.go",
-                          QString("„%1“ %2 → Teil %3").arg(title.left(60), ev.value("label").toString()).arg(index + 1), errMsg);
+                          QString("„%1“ %2 → Teil %3").arg(title.left(60), ev.value("label").toString(), QString::number(index + 1)), errMsg);
             }
         }
         else if (action == "other")
@@ -351,7 +365,8 @@ void LdcApi::presentManual(const QString &method, const QJsonObject &params)
         return;
     // Lernen: unbekanntes Lied in der Präsentation, Lied von Hand gewählt → merken
     const QJsonObject unk = m_presentState.value("unknown").toObject();
-    if (method == "song.go" && params.value("song").isString() && !unk.isEmpty() && cfg.value("learn").toBool(true))
+    if (method == "song.go" && params.value("song").isString() && !params.contains("index") && !params.contains("part")
+        && !unk.isEmpty() && cfg.value("learn").toBool(true))
     {
         QString errCode, errMsg;
         dispatchPresent("presentation.map.set", QJsonObject{ { "song", params.value("song") }, { "apply", false } }, errCode, errMsg);
@@ -449,8 +464,14 @@ bool LdcApi::handlePresentHttp(QHttpRequest *req, QHttpResponse *resp)
     const bool post = req->methodString() == "HTTP_POST";
     if (!post && req->methodString() != "HTTP_GET")
         return error(405, "invalid", "nur GET oder POST");
-    // Zähler: höchstens 20 Meldungen je Sekunde; nach 10 falschen Schlüsseln in einer Minute eine Minute Pause
-    if (nowMs() < m_presentBlockUntil || !presentRate(m_presentHits, 20, 1000))
+    // Zähler je Absender: höchstens 20 Meldungen je Sekunde; nach 10 falschen Schlüsseln in einer Minute eine Minute Pause –
+    // nur für diesen Absender (ein anderes Gerät im Netz kann den PowerPoint-Helfer so nicht aussperren). Dazu eine Obergrenze
+    // für alle zusammen gegen Fluten.
+    const QString from = req->remoteAddress();
+    if (m_presentPeers.size() > 256)
+        m_presentPeers.clear();
+    PresentPeer &peer = m_presentPeers[from];
+    if (nowMs() < peer.blockUntil || !presentRate(peer.hits, 20, 1000) || !presentRate(m_presentHits, 100, 1000))
         return error(429, "busy", "Zu viele Meldungen – kurz warten");
     // „+“ als Leerzeichen (Formular-Kodierung, z. B. aus Skripten); ein echtes Plus kommt als %2B
     const QUrlQuery q(req->url().query(QUrl::FullyEncoded).replace('+', "%20"));
@@ -460,13 +481,19 @@ bool LdcApi::handlePresentHttp(QHttpRequest *req, QHttpResponse *resp)
         key = auth.mid(7).trimmed();
     if (key.isEmpty() && !post)
         key = q.queryItemValue("key");   // veraltet: Schlüssel in der Adresse
-    if (key.isEmpty() || key != presentKey())
+    // Vergleich in fester Zeit (Prüfsummen), Länge begrenzt
+    const QByteArray want = QCryptographicHash::hash(presentKey().toUtf8(), QCryptographicHash::Sha256);
+    const QByteArray got = QCryptographicHash::hash(key.left(128).toUtf8(), QCryptographicHash::Sha256);
+    int diff = 0;
+    for (int i = 0; i < want.size(); i++)
+        diff |= want.at(i) ^ got.at(i);
+    if (key.isEmpty() || diff != 0)
     {
-        if (!presentRate(m_presentBadKeys, 10, 60000))
+        if (!presentRate(peer.badKeys, 10, 60000))
         {
             const int blockMs = qEnvironmentVariableIntValue("LDC_PRESENT_BLOCK_MS");   // Tests: kürzer
-            m_presentBlockUntil = nowMs() + (blockMs > 0 ? blockMs : 60000);
-            m_presentBadKeys.clear();
+            peer.blockUntil = nowMs() + (blockMs > 0 ? blockMs : 60000);
+            peer.badKeys.clear();
         }
         return error(403, "forbidden", "Schlüssel fehlt oder falsch");
     }
@@ -596,6 +623,13 @@ QJsonValue LdcApi::dispatchPresent(const QString &method, const QJsonObject &par
     QSettings st;
     if (method == "presentation.state")
         return m_presentState;
+    if (method == "presentation.key.renew")
+    {
+        // neuer Schlüssel (z. B. nach dem alten GET mit Schlüssel in der Adresse); Helfer und Skripte brauchen ihn danach neu
+        st.remove(PRESENT_KEY);
+        m_log.add(QStringLiteral("Präsentation"), QString(), QString(), method, QStringLiteral("neuer Schlüssel"), QString());
+        return QJsonObject{ { "key", presentKey() }, { "path", "/api/v2/present" }, { "header", "X-LightDeck-Key" } };
+    }
     if (method == "presentation.key.get")
         return QJsonObject{ { "key", presentKey() }, { "path", "/api/v2/present" }, { "header", "X-LightDeck-Key" } };
     if (method == "presentation.event")

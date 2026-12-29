@@ -286,3 +286,22 @@ Weiterleitungen, Zeitlimits, Größenlimits (OpenLP 4 MB, ProPresenter 8 MB, son
 `[0-9A-Fa-f-]`), fremde Texte gekürzt und ohne Steuerzeichen, Anzeige nur als Text, wählen nur vorhandene Lieder/Teile; UDP nur von Adresse
 und Port der Einstellung; höchstens 5 Schaltvorgänge/s, 20 Meldungen/s, nach 10 falschen Schlüsseln/Minute eine Minute Sperre;
 Zugangsdaten bleiben im Gerät (Schlüssel in QSettings, `presentMap` ohne Felder namens `key`).
+
+**Unabhängige Sicherheitsprüfung (Sub-Agent, 2026-12-29) – Befunde und Behebung:**
+1. OSC-Bündel mit riesiger Längenangabe → Ganzzahl-Überlauf, Absturz: Längen ohne Überlauf geprüft (Test mit kaputtem Bündel).
+2. Zähler und Sperre waren global (ein Gerät im Netz hätte den PowerPoint-Helfer aussperren können): jetzt je Absender (20/s, Sperre
+   nach 10 falschen Schlüsseln nur für diesen Absender), dazu 100/s für alle zusammen; Schlüsselvergleich in fester Zeit.
+3. „Nur Admin ändert die Adresse“ war nicht erzwungen: `project.extra.set presentation` lehnt Änderungen an source/host/port/wsPort
+   unter Admin ab, `presentation.test` nur Admin.
+4. Schlüssel aus dem veralteten GET stand im Protokoll (qDebug der URL): `/api/v2/present` ohne Abfrage protokolliert; neu
+   `presentation.key.renew` (Admin, „Neuen Schlüssel erzeugen“).
+5. Unveränderte Abfragen liefen jedes Mal durch die Zuordnung: Quellen melden nur Änderungen, Server vergleicht die Rohmeldung vor der
+   Zuordnung; `presentMap` für die Zuordnung auf 500 Einträge je Liste begrenzt. (Kein Watchdog für QJSEngine – Eingaben sind begrenzt.)
+6. Stream wurde bei jedem Stück ganz neu durchsucht: Suchstand bleibt erhalten.
+7. Regeln liefen mit Admin-Rolle: jetzt Bediener. (Gefälschte SongBeamer-Pakete können wie jede Meldung auch Nicht-Lied-Stimmung,
+   Lied → Stimmung und Regeln auslösen – nicht nur Teile.)
+8. „Hand hat Vorrang“ griff auch bei fehlgeschlagenen und automatischen Aufrufen: jetzt nur nach erfolgreichen Befehlen von
+   Geräten (WebSocket), nicht von Redner-Fernbedienung, Tasten/MIDI, Zeitplänen oder KI; gelernt wird nur, wenn ein Lied gewählt wird
+   (nicht beim Antippen eines Teils).
+9. Kleinigkeiten: Protokollzeile mit „%1“ im Titel, UUID-Prüfung `anchoredPattern`, UDP-Flut wird im nächsten Durchlauf weiter gelesen,
+   Fehlertexte auf 200 Zeichen gekürzt. Helfer: Schlüssel auch über `LIGHTDECK_KEY`, kein Proxy.
