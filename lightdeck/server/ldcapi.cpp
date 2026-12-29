@@ -169,6 +169,9 @@ LdcApi::LdcApi(Doc *doc, VirtualConsole *vc, SimpleDesk *sd, QObject *parent)
     m_presentTimer.setInterval(700);
     connect(&m_presentTimer, &QTimer::timeout, this, &LdcApi::presentTick);
     m_presentTimer.start();
+    m_presentQuiet.setSingleShot(true);
+    m_presentQuiet.setInterval(300);
+    connect(&m_presentQuiet, &QTimer::timeout, this, [this]() { applyPresentEvent(m_presentPending); });
     // Zeitpläne: alle 15 s prüfen (LDC_SCHEDULE_TICK_MS für Tests)
     m_scheduleTimer.setInterval(qEnvironmentVariableIsSet("LDC_SCHEDULE_TICK_MS") ? qEnvironmentVariableIntValue("LDC_SCHEDULE_TICK_MS") : 15000);
     connect(&m_scheduleTimer, &QTimer::timeout, this, &LdcApi::scheduleTick);
@@ -547,6 +550,9 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
         result = dispatch(it.value(), method, params, errCode, errMsg);
         if (errCode.isEmpty())
             historyRecord(histClient, method, params, result, histBefore);
+        // LightDeck Console: Hand hat Vorrang vor der Präsentation (ldcapi_present.cpp, Paket 5) – nur erfolgreiche Befehle von Menschen
+        if (errCode.isEmpty() && ((method.startsWith("song.") && method != "song.state") || (method.startsWith("cue.") && method != "cue.get")))
+            presentManual(method, params);
         // LightDeck Console: der Aufruf kann die eigene Verbindung getrennt haben (z. B. HTTPS aus über HTTPS) – Eintrag neu suchen
         it = m_clients.find(conn);
         if (it == m_clients.end())
@@ -644,6 +650,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "project.autosave.set", Admin }, { "project.extra.get", Guest }, { "project.extra.set", Technician }, { "project.live.set", Operator },
         { "health.get", Guest }, { "health.hours.reset", Technician }, { "health.service.set", Technician },
         { "presentation.state", Guest }, { "presentation.event", Operator }, { "presentation.key.get", Technician },
+        { "presentation.follow", Operator }, { "presentation.map.set", Operator }, { "presentation.helper", Technician }, { "presentation.test", Admin }, { "presentation.key.renew", Admin },
         { "planner.churchtools.settings.get", Technician }, { "planner.churchtools.settings.set", Admin }, { "planner.churchtools.events", Technician }, { "planner.churchtools.agenda", Technician },
         { "emergency.list", Guest }, { "emergency.set", Technician }, { "emergency.go", Operator },
         { "smarthome.status", Guest }, { "smarthome.release", Operator }, { "smarthome.resume", Operator }, { "smarthome.blink", Technician },
@@ -677,7 +684,7 @@ QStringList LdcApi::methodNames() const
                         "fixture.list", "library.definition.get", "library.definition.store", "library.definition.project", "library.definition.install", "library.definition.usage",
                         "library.songs.list", "library.songs.get", "library.songs.put", "library.songs.rename", "library.songs.delete", "library.definition.merge", "library.definition.update", "library.definition.undo", "library.definition.delete", "library.definition.rename",
                         "project.extra.get", "project.extra.set", "project.live.set", "project.autosave.set", "health.get", "health.hours.reset", "health.service.set",
-                        "presentation.state", "presentation.event", "presentation.key.get", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
+                        "presentation.state", "presentation.event", "presentation.key.get", "presentation.follow", "presentation.map.set", "presentation.helper", "presentation.test", "presentation.key.renew", "planner.churchtools.settings.get", "planner.churchtools.settings.set",
                         "planner.churchtools.events", "planner.churchtools.agenda",
                         "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind",
                         "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear",
@@ -1560,6 +1567,17 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
         {
             errCode = "conflict"; errMsg = "Inzwischen auf einem anderen Gerät geändert";
             return QJsonObject{ { "key", key }, { "value", pd->value(key) }, { "rev", qint64(extraRev(key)) } };
+        }
+        // LightDeck Console: wohin sich das Gerät verbindet (Präsentation: Programm, Rechner, Ports) ändert nur ein Admin (KONZEPT-BEAMER 6.1)
+        if (key == "presentation" && client.role < Admin)
+        {
+            const QJsonObject before = pd->value(key).toObject(), after = value.toObject();
+            for (const char *f : { "source", "host", "port", "wsPort" })
+                if (before.value(f) != after.value(f) && !(before.value(f).isUndefined() && after.value(f).isNull()))
+                {
+                    errCode = "forbidden"; errMsg = "Programm, Rechner und Port der Präsentation ändert nur ein Admin";
+                    return QJsonValue();
+                }
         }
         pd->setValue(key, value);
         return QJsonObject{ { "key", key }, { "saved", false }, { "rev", qint64(extraRev(key)) } };

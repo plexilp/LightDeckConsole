@@ -594,13 +594,37 @@ powiedz „**Nummer 2**” / „den zweiten” (drugie). Niedokładnie usłyszon
   nabożeństwa z Plannera, LightDeck przechodzi w niej do pieśni; inaczej pieśń działa osobno. Wszystkie urządzenia pokazują ten sam stan.
   W Klawisze i regulatory (także numpad) są „Pieśń: dalej/wstecz/następna/poprzednia pieśń/stop” i „Pieśń: przejdź do rodzaju części”.
 - **Pieśni na liście cue** (Lista cue › Lista): kroki, które są pieśnią, pokazują 🎵, tytuł i części („Zwrotka › Refren …”). W bieżącej pieśni części można stuknąć (bieżąca jasna, następna przerywana) z ◀ i Dalej ▶, a wąski pasek u góry („🎵 Tytuł · Refren · następnie: Zwrotka”, ◀, Dalej ▶) pozostaje widoczny przy przewijaniu – Dalej tam przechodzi do następnej części, duży przycisk Dalej do następnego punktu nabożeństwa. Edytor kroków, Konfiguracja › Listy cue i Wszystkie funkcje też oznaczają pieśni i ich części 🎵.
-- **Prezentacja** (Konfiguracja › Nabożeństwo › Prezentacja): włącz „Światło podąża za prezentacją”.
-  - **OpenLP**: włącz zdalne sterowanie w OpenLP, wpisz IP i port 4316.
-  - **ProPresenter 7.9+**: w Ustawienia › Sieć włącz „Włącz sieć”, wpisz IP i port.
-  - **Inne programy** (SongBeamer, Companion, skrypty): przy każdej zmianie wywołaj pokazany adres
-    (`/api/v2/present?key=…&song=…&slide=…`). OSC i MIDI idą przez DMX i wejścia › Klawisze i regulatory (nauka).
-  - Zmiana pieśni uruchamia nastrój z „Pieśń → nastrój” (z przejściem), opcjonalnie „każdy nowy slajd: lista cue dalej”,
-    do tego reguły jak „slajd zawiera ‚Segen’ → uruchom scenę”. Działa w urządzeniu, także bez otwartej przeglądarki.
+- **Prezentacja – światło podąża za slajdem** (Konfiguracja › Nabożeństwo › Prezentacja): włącz „Światło podąża za prezentacją”, wybierz program.
+  Gdy w programie z tekstami zmienia się pieśń lub część (zwrotka, refren …), LightDeck przełącza odpowiednią część pieśni z
+  Konfiguracja › Pieśni (jak dotknięcie w widoku pieśni, z przebiegiem nabożeństwa i czasem przejścia). „Testuj połączenie” sprawdza adres i port.
+  - **OpenLP 3.x**: Ustawienia › Zdalne sterowanie, włącz dostęp sieciowy. Port 4316 (HTTP) i 4317 (WebSocket, zgłasza od razu;
+    bez niego LightDeck pyta co 0,7 s). Część = znacznik zwrotki (V1, C1, B1 …). Czytania (Biblia) i własne slajdy liczą się jako nie-pieśń.
+  - **ProPresenter 7.9 lub nowszy**: Ustawienia › Sieć › „Włącz sieć”, wpisz pokazany tam port (nie ma stałego portu
+    domyślnego). Część = nazwa grupy slajdu („Verse 1”, „Chorus”). Ze strumieniem (od razu), inaczej odpytywanie.
+  - **SongBeamer 6.04 lub nowszy**: Extras › „Midi / OSC Setup”, włącz OSC, port 10023. Część = znacznik zwrotki („Vers 1”, „Refrain”),
+    pieśń = plik `.sng`; inne pliki = nie-pieśń. LightDeck odnawia subskrypcję (`/xremote`) co 8 s i przyjmuje odpowiedzi tylko od ustawionego komputera.
+  - **PowerPoint (Windows)**: PowerPoint nie ma dostępu do sieci – mały pomocnik (`lightdeck-powerpoint.ps1`, PowerShell, czysty tekst,
+    bez instalacji) działa na komputerze prezentacji. Pobierz go w LightDeck (program „PowerPoint”) i porównaj pokazaną sumę **SHA-256**:
+    `Get-FileHash lightdeck-powerpoint.ps1`. Uruchom w folderze pliku:
+    `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <klucz>` (Windows PowerShell 5.1;
+    „Bypass” dotyczy tylko tego wywołania, zasady komputera zostają). Budowa: jedna **sekcja** na pieśń (Narzędzia główne › Sekcja), inaczej liczy się
+    nazwa pliku; część = znacznik w **notatkach** w nawiasach kwadratowych, np. `[Refren]`, `[Zwrotka 2]`; `[Czytanie]`/`[Ogłoszenie]` = nie-pieśń.
+    Autostart: umieść skrót z tym poleceniem w `shell:startup`. Zakończ: Ctrl+C lub zamknij okno. Zamiast `-Key` działa też zmienna środowiskowa `LIGHTDECK_KEY` (wtedy klucza nie widać na liście procesów). „Utwórz nowy klucz” (tylko administrator) unieważnia stary. Program, komputer i port zmienia tylko administrator.
+  - **Inne programy i skrypty**: `POST /api/v2/present` z nagłówkiem `X-LightDeck-Key: <klucz>` i JSON
+    `{"song": "…", "part": "Refren", "index": 3, "type": "song|reading|other|blank"}`. **Przestarzałe:** `GET /api/v2/present?key=…&song=…&slide=…`
+    (klucz trafia do historii i dzienników) – nadal działa, prosimy przejść na POST. OSC i MIDI idą przez DMX i wejścia › Klawisze i regulatory.
+  - **Podążanie**: „częściom pieśni” (domyślnie) lub „przebiegowi: każdy nowy slajd = przebieg dalej” (dotychczasowe zachowanie).
+    **Nieznana pieśń**: światło zostaje, wskazówka „Nieznana pieśń – przypisać?” (Obsługa › Przebieg i Konfiguracja); jedno dotknięcie zapisuje
+    przypisanie w projekcie (także: ręczny wybór pieśni, gdy pokazywana jest nieznana). Tytuły są porównywane bez różnic w znakach diakrytycznych,
+    interpunkcji i drobnych literówkach. **Nie-pieśń** (czytanie, ogłoszenie, kazanie): własny nastrój, dla czytań opcjonalnie drugi; pusty/czarny slajd:
+    światło zostaje. „Przypisania” zawierają nauczone pieśni i własne znaczniki części (np. „Tag” = zakończenie) do zmiany i usunięcia.
+  - **Ręka ma pierwszeństwo**: kto ręcznie dotknie części lub pieśni, wstrzymuje podążanie **do następnej pieśni** (domyślnie; inaczej następny
+    slajd od razu nadpisałby decyzję) – albo, do ustawienia, podąża dalej od razu. W **Obsługa › Przebieg** pasek
+    „🔗 podąża za OpenLP – pieśń · część” ma **⏸ Podążaj wyłącz** (szybkie wyłączenie, od operatora) lub **▶ podążaj dalej**.
+  - Pieśń → nastrój (dla pieśni spoza Konfiguracja › Pieśni) i reguły jak „slajd zawiera ‚Segen’ → uruchom scenę” nadal działają.
+    Działa w urządzeniu, także bez otwartej przeglądarki. **Bezpieczeństwo**: LightDeck łączy się tylko z ustawionym komputerem w sieci lokalnej, nie wykonuje
+    przekierowań, ogranicza czas i rozmiar; dane prezentacji wybierają tylko istniejące pieśni i części. OpenLP, ProPresenter i SongBeamer
+    nie mają własnego logowania – używaj ich tylko we własnej, chronionej sieci.
 - **Blind** (Konfiguracja › Sceny, przełącznik „🙈 Blind”): zmiany są tylko zapamiętywane, w sali wszystko zostaje, jak jest –
   np. podczas kazania. „Zastosuj” (lub „Przejmij wszystkie” dla kilku scen) wysyła je do QLC+, „Odrzuć” je wyrzuca.
 - **Konserwacja**: Konfiguracja › Urządzenia › „Konserwacja – godziny pracy” liczy dla każdej oprawy, jak długo świeciła (reset po wymianie,

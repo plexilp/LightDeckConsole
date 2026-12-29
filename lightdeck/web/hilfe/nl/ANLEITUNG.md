@@ -594,13 +594,37 @@ genummerde **suggesties**. Preciezer zeggen (“Lightmaxx Vega”) beperkt ze; p
   Loopt de dienst-cuelijst uit de planner, dan springt LightDeck daarin naar het lied; anders loopt het lied los. Alle apparaten tonen dezelfde stand.
   Onder Toetsen & regelaars (ook numpad) zijn er „Lied: verder/terug/volgend lied/vorig lied/stop” en „Lied: naar soort deel springen”.
 - **Liederen in de cuelijst** (Cuelijst › Lijst): stappen die een lied zijn tonen 🎵, titel en delen („Couplet › Refrein …”). In het lopende lied zijn de delen aan te tikken (huidig helder, volgend gestreept) met ◀ en Verder ▶, en een smalle balk bovenaan („🎵 Titel · Refrein · volgende: Couplet”, ◀, Verder ▶) blijft zichtbaar bij het scrollen – Verder daar gaat naar het volgende deel, de grote Verder-knop naar het volgende punt van de dienst. Ook de stappeneditor, Instellen › Cuelijsten en Alle functies markeren liederen en liedfragmenten met 🎵.
-- **Presentatie** (Instellen › Dienst › Presentatie): schakel “Licht volgt de presentatie” in.
-  - **OpenLP**: schakel afstandsbediening in OpenLP in, vul IP en poort 4316 in.
-  - **ProPresenter 7.9+**: onder Instellingen › Netwerk “Netwerk activeren”, vul IP en poort in.
-  - **Andere programma’s** (SongBeamer, Companion, scripts): roep bij elke wissel het getoonde adres aan
-    (`/api/v2/present?key=…&song=…&slide=…`). OSC en MIDI gaan via DMX & ingangen › Toetsen & regelaars (aanleren).
-  - Een liedwissel start de sfeer uit “Lied → sfeer” (met overgang), optioneel “elke nieuwe dia: cuelijst verder”,
-    plus regels zoals “dia bevat ‘Segen’ → scène starten”. Draait in het apparaat, ook zonder geopende browser.
+- **Presentatie – licht volgt de dia** (Instellen › Dienst › Presentatie): schakel “Licht volgt de presentatie” in en kies het programma.
+  Wisselt in het liedtekstprogramma het lied of het deel (couplet, refrein …), dan schakelt LightDeck het passende deel van het lied uit
+  Instellen › Liederen (zoals tikken in de liedweergave, met dienstverloop en overgangstijd). “Verbinding testen” controleert adres en poort.
+  - **OpenLP 3.x**: Instellingen › Afstandsbediening, netwerktoegang inschakelen. Poort 4316 (HTTP) en 4317 (WebSocket, meldt meteen;
+    zonder vraagt LightDeck elke 0,7 s). Deel = verslabel (V1, C1, B1 …). Lezingen (bijbel) en eigen dia’s gelden als niet-lied.
+  - **ProPresenter 7.9 of nieuwer**: Instellingen › Netwerk › “Netwerk inschakelen”, de daar getoonde poort invullen (er is geen vaste
+    standaardpoort). Deel = groepsnaam van de dia (“Verse 1”, “Chorus”). Met stream (meteen), anders opvragen.
+  - **SongBeamer 6.04 of nieuwer**: Extra’s › “Midi / OSC Setup”, OSC inschakelen, poort 10023. Deel = versmarkering (“Vers 1”, “Refrain”),
+    lied = `.sng`-bestand; andere bestanden = niet-lied. LightDeck vernieuwt het abonnement (`/xremote`) elke 8 s en accepteert alleen antwoorden van de ingestelde computer.
+  - **PowerPoint (Windows)**: PowerPoint heeft geen netwerktoegang – een klein hulpje (`lightdeck-powerpoint.ps1`, PowerShell, platte tekst,
+    geen installatie) draait op de presentatie-pc. Download het in LightDeck (programma “PowerPoint”) en vergelijk de getoonde **SHA-256**-controlesom:
+    `Get-FileHash lightdeck-powerpoint.ps1`. Starten in de map van het bestand:
+    `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <sleutel>` (Windows PowerShell 5.1;
+    “Bypass” geldt alleen voor deze aanroep, het beleid van de pc blijft). Opbouw: één **sectie** per lied (Start › Sectie), anders telt de
+    bestandsnaam; deel = markering in de **notities** tussen vierkante haken, bijv. `[Refrein]`, `[Couplet 2]`; `[Lezing]`/`[Mededeling]` = niet-lied.
+    Automatisch starten: snelkoppeling met deze opdracht in `shell:startup` zetten. Stoppen: Ctrl+C of het venster sluiten. In plaats van `-Key` werkt ook de omgevingsvariabele `LIGHTDECK_KEY` (dan staat de sleutel niet in de proceslijst). ‘Nieuwe sleutel maken’ (alleen beheerder) maakt de oude ongeldig. Programma, computer en poort wijzigt alleen een beheerder.
+  - **Andere programma’s en scripts**: `POST /api/v2/present` met header `X-LightDeck-Key: <sleutel>` en JSON
+    `{"song": "…", "part": "Refrein", "index": 3, "type": "song|reading|other|blank"}`. **Verouderd:** `GET /api/v2/present?key=…&song=…&slide=…`
+    (de sleutel komt in geschiedenis en logboeken) – werkt nog, stap a.u.b. over op POST. OSC en MIDI gaan via DMX & ingangen › Toetsen & regelaars.
+  - **Volgen**: “de liedonderdelen” (standaard) of “het verloop: elke nieuwe dia = verloop verder” (eerder gedrag).
+    **Onbekend lied**: het licht blijft, melding “Onbekend lied – toewijzen?” (Bedienen › Verloop en Instellen); één tik bewaart de toewijzing
+    in het project (ook: met de hand een lied kiezen terwijl een onbekend lied wordt getoond). Titels worden vergeleken zonder verschil in umlauts, leestekens en kleine tikfouten.
+    **Niet-lied** (lezing, mededeling, preek): een eigen sfeer, voor lezingen desgewenst een tweede; lege/zwarte dia: licht blijft.
+    Onder “Toewijzingen” staan geleerde liederen en eigen deelmarkeringen (bijv. “Tag” = slot) om te wijzigen en te verwijderen.
+  - **Hand heeft voorrang**: wie zelf een deel of lied aantikt, pauzeert het volgen **tot het volgende lied** (standaard; anders zou de volgende
+    dia de beslissing meteen overschrijven) – of, instelbaar, het volgt meteen verder. In **Bedienen › Verloop** toont een balk
+    “🔗 volgt OpenLP – lied · deel” met **⏸ Volgen uit** (snel uit, vanaf bediener) of **▶ verder volgen**.
+  - Lied → sfeer (voor liederen die niet in Instellen › Liederen staan) en regels zoals “dia bevat ‘Segen’ → scène starten” blijven gelden.
+    Draait in het apparaat, ook zonder geopende browser. **Veiligheid**: LightDeck verbindt alleen met de ingestelde computer in het lokale netwerk, volgt geen
+    doorverwijzingen, beperkt tijd en grootte; gegevens van de presentatie kiezen alleen bestaande liederen en delen. OpenLP, ProPresenter en SongBeamer
+    hebben zelf geen aanmelding – alleen in het eigen, beveiligde netwerk gebruiken.
 - **Blind** (Instellen › Scènes, schakelaar “🙈 Blind”): wijzigingen worden alleen voorgemerkt, in de ruimte blijft alles zoals het is –
   bijv. tijdens de preek. “Toepassen” (of “Alles overnemen” voor meerdere scènes) stuurt ze naar QLC+, “Verwerpen” gooit ze weg.
 - **Onderhoud**: Instellen › Apparaten › “Onderhoud – branduren” telt per armatuur hoe lang het heeft gebrand (resetten na vervanging,

@@ -1161,7 +1161,7 @@ await step('Gottesdienst › Planer: Liedliste einfügen, Stimmung je Lied, Abla
   await page.waitForSelector('#setupPresent [data-moods] tr[data-mo]', { timeout: T(5000) });
   await page.$eval('#setupPresent [data-c="enabled"]', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
   await page.select('#setupPresent [data-c="source"]', 'http');
-  await page.waitForFunction(() => /\/api\/v2\/present\?key=/.test(document.querySelector('#setupPresent [data-srchint]').textContent), { timeout: T(3000) });
+  await page.waitForFunction(() => /\/api\/v2\/present\?key=/.test(document.querySelector('#setupPresent [data-helper]').textContent) && /X-LightDeck-Key/.test(document.querySelector('#setupPresent [data-helper]').textContent), { timeout: T(3000) });
   await page.evaluate(() => window.ldc.api.call('function.stopAll')); await sleep(300);
   await setVal('#setupPresent [data-tsong]', 'Testlied Zwei');
   await clickNow('#setupPresent [data-try]');
@@ -2625,6 +2625,103 @@ await step('Lied-Ansicht (Ablauf › Lied): Teil antippen, Weiter, am Ende stehe
   await page.click('#areas button[data-area="cue"]').catch(() => {});
   await clickNow('#cueMode button[data-mode="list"]').catch(() => {});
   await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
+await step('Präsentation folgen (Paket 5): Einstellungen je Programm (Port, Test, Helfer mit Prüfsumme, Hand/Nicht-Lied), Folgen-Leiste in Ablauf (Teil, Folgen aus/an, unbekanntes Lied zuordnen), Zuordnungs-Tabelle', async () => {
+  const ids = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const sc = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 3).map((f) => f.qlcFid);
+    const step = (f) => ({ function: f, hold: null });
+    const a = (await api.call('chaser.create', { name: 'Lied: P5 Web A', steps: [sc[0], sc[1], sc[0], sc[2]].map(step) })).id;
+    const b = (await api.call('chaser.create', { name: 'Lied: P5 Web B', steps: [sc[1], sc[2]].map(step) })).id;
+    await api.call('project.extra.set', { key: 'songs', value: [
+      { id: 'pA', title: 'Großer Gott, wir loben dich', base: sc[0], chaser: a, parts: [{ id: 'v', kind: 'verse', name: 'Strophe', scene: sc[0] }, { id: 'c', kind: 'chorus', name: 'Refrain', scene: sc[1] }, { id: 'b', kind: 'bridge', name: 'Bridge', scene: sc[2] }], order: ['v', 'c', 'v', 'b'] },
+      { id: 'pB', title: 'Laudato si', base: sc[1], chaser: b, parts: [{ id: 'c', kind: 'chorus', name: 'Refrain', scene: sc[1] }, { id: 'v', kind: 'verse', name: 'Strophe', scene: sc[2] }], order: ['c', 'v'] }] });
+    await api.call('project.extra.set', { key: 'presentMap', value: null });
+    return { a, b, sc };
+  });
+  try {
+    // Einrichten › Gottesdienst › Präsentation
+    await page.click('#areas button[data-area="setup"]');
+    await clickNow('#setupNav button[data-sub="present"]');
+    await page.waitForSelector('#setupPresent [data-c="manual"]', { timeout: T(5000) });
+    await page.$eval('#setupPresent [data-c="enabled"]', (c) => { c.checked = true; c.dispatchEvent(new Event('change', { bubbles: true })); });
+    const vis = (sel) => page.$eval(sel, (e) => !!(e.offsetWidth || e.offsetHeight));
+    await page.select('#setupPresent [data-c="source"]', 'openlp');
+    assert.strictEqual(await page.$eval('#setupPresent [data-c="port"]', (e) => e.value), '4316');
+    assert.ok(await vis('#setupPresent [data-c="wsPort"]'), 'OpenLP: WebSocket-Port sichtbar');
+    await page.select('#setupPresent [data-c="source"]', 'propresenter');
+    assert.strictEqual(await page.$eval('#setupPresent [data-c="port"]', (e) => e.value), '', 'ProPresenter: kein Standard-Port');
+    assert.ok(!(await vis('#setupPresent [data-c="wsPort"]')));
+    await setVal('#setupPresent [data-c="host"]', '8.8.8.8'); await setVal('#setupPresent [data-c="port"]', '50001');
+    await clickNow('#setupPresent [data-test]');
+    await page.waitForFunction(() => /✕/.test(document.querySelector('#setupPresent [data-testres]').textContent), { timeout: T(6000) });
+    await page.select('#setupPresent [data-c="source"]', 'songbeamer');
+    assert.strictEqual(await page.$eval('#setupPresent [data-c="port"]', (e) => e.value), '10023');
+    await page.select('#setupPresent [data-c="source"]', 'powerpoint');
+    await page.waitForFunction(() => /[0-9a-f]{64}/.test(document.querySelector('#setupPresent [data-helper]').textContent), { timeout: T(5000) });
+    const dl = await page.$eval('#setupPresent [data-helper] a[download]', (e) => e.getAttribute('href'));
+    assert.strictEqual(dl, '/app/tools/lightdeck-powerpoint.ps1');
+    assert.match(await page.$eval('#setupPresent [data-helper]', (e) => e.textContent), /X-LightDeck-Key/);
+    assert.ok(!(await vis('#setupPresent [data-c="host"]')), 'PowerPoint: keine Adresse nötig');
+    assert.deepStrictEqual(await page.$eval('#setupPresent [data-c="manual"]', (e) => [e.value, e.options.length]), ['pause', 2], 'Vorgabe: pausieren');
+    await page.select('#setupPresent [data-c="otherMood"]', String(ids.sc[2]));
+    await page.waitForFunction((m) => window.ldc.api.call('project.extra.get', { key: 'presentation' }).then((r) => r.value?.otherMood === m && r.value?.source === 'powerpoint'), { timeout: T(4000), polling: 200 }, ids.sc[2]);
+    // unbekanntes Lied → Hinweis mit „Zuordnen“ in Einrichten
+    await page.evaluate(() => window.ldc.api.call('presentation.event', { song: 'Holy, holy, holy', part: 'Verse 1', source: 'powerpoint' }));
+    await page.waitForFunction(() => !document.querySelector('#setupPresent [data-unknown]').hidden, { timeout: T(4000) });
+    await page.select('#setupPresent [data-assignsel]', 'pB');
+    await clickNow('#setupPresent [data-assign]');
+    await page.waitForFunction(() => [...document.querySelectorAll('#setupPresent [data-mapsongs] tr[data-ms]')].some((tr) => /Holy, holy, holy/.test(tr.textContent)), { timeout: T(4000) });
+    await page.waitForFunction(() => window.ldc.api.call('song.state').then((s) => s.song === 'pB' && s.running && s.index === 1), { timeout: T(5000), polling: 200 });
+    // eigene Teil-Marke
+    await setVal('#setupPresent [data-newlabel]', 'Tag');
+    await page.select('#setupPresent [data-newkind]', 'ending');
+    await clickNow('#setupPresent [data-addpart]');
+    await page.waitForFunction(() => window.ldc.api.call('project.extra.get', { key: 'presentMap' }).then((r) => r.value?.parts?.some((p) => p.label === 'Tag' && p.kind === 'ending')), { timeout: T(4000), polling: 200 });
+
+    // Bedienen › Ablauf: Folgen-Leiste
+    await page.click('#areas button[data-area="cue"]');
+    await page.evaluate(() => window.ldc.api.call('presentation.event', { song: 'GROSSER GOTT wir loben Dich', part: 'Refrain', source: 'powerpoint' }));
+    await page.waitForFunction(() => { const b = document.querySelector('#presentChip'); return b && !b.hidden && b.classList.contains('ok') && /Refrain/.test(b.textContent) && /Großer Gott/.test(b.textContent); }, { timeout: T(5000) });
+    await page.waitForFunction(() => window.ldc.api.call('song.state').then((s) => s.song === 'pA' && s.index === 1), { timeout: T(5000), polling: 200 });
+    await clickNow('#presentChip [data-pf="off"]');
+    await page.waitForFunction(() => document.querySelector('#presentChip').classList.contains('off') && !!document.querySelector('#presentChip [data-pf="on"]'), { timeout: T(4000) });
+    await page.evaluate(() => window.ldc.api.call('presentation.event', { song: 'Großer Gott, wir loben dich', part: 'Bridge', source: 'powerpoint' }));
+    await sleep(500);
+    assert.strictEqual(await page.evaluate(() => window.ldc.api.call('song.state').then((s) => s.index)), 1, 'Folgen aus: nichts geschaltet');
+    await clickNow('#presentChip [data-pf="on"]');
+    await page.waitForFunction(() => window.ldc.api.call('song.state').then((s) => s.song === 'pA' && s.index === 3), { timeout: T(5000), polling: 200 });
+    // Hand: pausiert, Leiste zeigt „weiter folgen“
+    await page.evaluate(() => window.ldc.api.call('song.go', { song: 'pA', index: 0 }));
+    await page.waitForFunction(() => document.querySelector('#presentChip').classList.contains('paused') && !!document.querySelector('#presentChip [data-pf="on"]'), { timeout: T(4000) });
+    await clickNow('#presentChip [data-pf="on"]');
+    await page.waitForFunction(() => document.querySelector('#presentChip').classList.contains('ok'), { timeout: T(4000) });
+    // unbekanntes Lied: Licht bleibt, Zuordnen direkt in der Leiste
+    await page.evaluate(() => window.ldc.api.call('presentation.event', { song: 'Ganz neues Lied', part: 'Strophe', source: 'powerpoint' }));
+    await page.waitForSelector('#presentChip [data-pfsel]', { timeout: T(4000) });
+    await page.select('#presentChip [data-pfsel]', 'pB');
+    await clickNow('#presentChip [data-pf="map"]');
+    await page.waitForFunction(() => window.ldc.api.call('song.state').then((s) => s.song === 'pB' && s.index === 1), { timeout: T(5000), polling: 200 });
+    await page.waitForFunction(() => !document.querySelector('#presentChip [data-pfsel]'), { timeout: T(4000) });
+    // Text der Präsentation nur als Text (kein HTML)
+    await page.evaluate(() => window.ldc.api.call('presentation.event', { song: '<img src=x onerror=window.__p5xss=1>', source: 'powerpoint' }));
+    await page.waitForFunction(() => /<img/.test(document.querySelector('#presentChip').textContent), { timeout: T(4000) });
+    assert.strictEqual(await page.evaluate(() => window.__p5xss || 0), 0);
+    assert.strictEqual(await page.$('#presentChip img'), null);
+  } finally {
+    await page.evaluate(async (ids) => {
+      const api = window.ldc.api;
+      await api.call('project.extra.set', { key: 'presentation', value: { enabled: false } });
+      await api.call('presentation.follow', { on: true });
+      await api.call('song.stop');
+      await api.call('project.extra.set', { key: 'songs', value: null });
+      await api.call('project.extra.set', { key: 'presentMap', value: null });
+      for (const id of [ids.a, ids.b]) await api.call('function.delete', { id });
+    }, ids);
+    await page.waitForFunction(() => document.querySelector('#presentChip').hidden, { timeout: T(4000) }).catch(() => {});
+    await page.click('#areas button[data-area="play"]').catch(() => {});
   }
 });
 

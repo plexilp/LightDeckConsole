@@ -601,13 +601,37 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
   aus dem Planer, springt LightDeck darin zum Lied; sonst läuft das Lied allein. Alle Geräte zeigen denselben Stand. Unter Tasten & Regler
   (auch Numpad) gibt es dafür „Lied: Weiter/Zurück/nächstes/voriges Lied/Stopp“ und „Lied: zu Teil-Art springen“.
 - **Lieder im Ablauf** (Ablauf › Liste): Schritte, die ein Lied sind, zeigen 🎵, Titel und Teile („Strophe › Refrain …“). Im laufenden Lied stehen die Teile zum Antippen (aktueller hell, nächster gestrichelt) mit ◀ und Weiter ▶, und eine schmale Leiste oben („🎵 Titel · Refrain · als Nächstes: Strophe“, ◀, Weiter ▶) bleibt beim Scrollen sichtbar – Weiter dort geht zum nächsten Teil, der große Weiter-Knopf zum nächsten Punkt des Gottesdienstes. Auch im Schritt-Editor, in Einrichten › Abläufe und unter Alle Funktionen sind Lieder und Lied-Teile mit 🎵 markiert.
-- **Präsentation** (Einrichten › Gottesdienst › Präsentation): „Licht folgt der Präsentation“ einschalten.
-  - **OpenLP**: Fernsteuerung in OpenLP einschalten, IP und Port 4316 eintragen.
-  - **ProPresenter 7.9+**: unter Einstellungen › Netzwerk „Netzwerk aktivieren“, IP und Port eintragen.
-  - **Andere Programme** (SongBeamer, Companion, Skripte): bei jedem Wechsel die angezeigte Adresse aufrufen
-    (`/api/v2/present?key=…&song=…&slide=…`). OSC und MIDI gehen über DMX & Eingänge › Tasten & Regler (anlernen).
-  - Liedwechsel startet die Stimmung aus „Lied → Stimmung“ (mit Übergang), optional „jede neue Folie: Ablauf weiter“,
-    dazu Regeln wie „Folie enthält ‚Segen‘ → Szene starten“. Läuft im Gerät, auch ohne offenen Browser.
+- **Präsentation – Licht folgt der Folie** (Einrichten › Gottesdienst › Präsentation): „Licht folgt der Präsentation“ einschalten, Programm wählen.
+  Wechselt im Liedtext-Programm das Lied oder der Teil (Strophe, Refrain …), schaltet LightDeck den passenden Teil des Lieds aus
+  Einrichten › Lieder (wie Antippen in der Lied-Ansicht, mit Gottesdienst-Ablauf und Überblendzeit). „Verbindung testen“ prüft Adresse und Port.
+  - **OpenLP 3.x**: Einstellungen › Fernsteuerung, Netzwerkzugriff einschalten. Port 4316 (HTTP) und 4317 (WebSocket, meldet sofort;
+    ohne ihn fragt LightDeck alle 0,7 s). Teil = Vers-Marke (V1, C1, B1 …). Lesungen (Bibel) und eigene Folien gelten als Nicht-Lied.
+  - **ProPresenter 7.9 oder neuer**: Einstellungen › Netzwerk › „Netzwerk aktivieren“, den dort angezeigten Port eintragen (es gibt keinen
+    festen Standard-Port). Teil = Gruppen-Name der Folie („Verse 1“, „Chorus“, „Strophe 2“). Mit Stream (sofort), sonst Abfrage.
+  - **SongBeamer 6.04 oder neuer**: Extras › „Midi / OSC Setup“, OSC einschalten, Port 10023. Teil = Versmarker („Vers 1“, „Refrain“),
+    Lied = `.sng`-Datei; andere Dateien = Nicht-Lied. LightDeck erneuert das Abo (`/xremote`) alle 8 s und nimmt nur Antworten vom eingestellten Rechner an.
+  - **PowerPoint (Windows)**: PowerPoint hat keinen Netzwerk-Zugang – ein kleiner Helfer (`lightdeck-powerpoint.ps1`, PowerShell, Klartext,
+    keine Installation) läuft auf dem Präsentations-PC. In LightDeck herunterladen (Programm „PowerPoint“) und die angezeigte **SHA-256**-Prüfsumme
+    vergleichen: `Get-FileHash lightdeck-powerpoint.ps1`. Starten im Ordner der Datei:
+    `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <Schlüssel>` (Windows-PowerShell 5.1;
+    „Bypass“ gilt nur für diesen Aufruf, die Richtlinie des PCs bleibt). Aufbau: ein **Abschnitt** je Lied (Start › Abschnitt), sonst zählt der
+    Dateiname; Teil = Marke in den **Notizen** in eckigen Klammern, z. B. `[Refrain]`, `[Strophe 2]`; `[Lesung]`/`[Ansage]` = Nicht-Lied.
+    Autostart: Verknüpfung mit diesem Befehl in `shell:startup` legen. Beenden: Strg+C oder Fenster schließen. Statt `-Key` geht auch die Umgebungsvariable `LIGHTDECK_KEY` (dann steht der Schlüssel nicht in der Prozessliste). „Neuen Schlüssel erzeugen“ (nur Admin) macht den alten ungültig. Programm, Rechner und Port ändert nur ein Admin.
+  - **Andere Programme und Skripte**: `POST /api/v2/present` mit Kopfzeile `X-LightDeck-Key: <Schlüssel>` und JSON
+    `{"song": "…", "part": "Refrain", "index": 3, "type": "song|reading|other|blank"}`. **Veraltet:** `GET /api/v2/present?key=…&song=…&slide=…`
+    (der Schlüssel landet in Verläufen und Protokollen) – geht noch, bitte auf POST umstellen. OSC und MIDI gehen über DMX & Eingänge › Tasten & Regler.
+  - **Folgen**: „den Lied-Teilen“ (Vorgabe) oder „dem Ablauf: jede neue Folie = Ablauf weiter“ (bisheriges Verhalten).
+    **Unbekanntes Lied**: das Licht bleibt, Hinweis „Unbekanntes Lied – zuordnen?“ (Bedienen › Ablauf und Einrichten); ein Tipp merkt die Zuordnung
+    im Projekt (auch: Lied von Hand wählen, während ein unbekanntes gezeigt wird). Titel werden ohne Umlaut-, Satzzeichen- und kleine Tippfehler-Unterschiede
+    verglichen. **Nicht-Lied** (Lesung, Ansage, Predigt): eigene Stimmung, für Lesungen auf Wunsch eine zweite; leere/schwarze Folie: Licht bleibt.
+    Unter „Zuordnungen“ stehen gelernte Lieder und eigene Teil-Marken (z. B. „Tag“ = Schluss) zum Ändern und Löschen.
+  - **Hand hat Vorrang**: Wer selbst einen Teil oder ein Lied antippt, pausiert das Folgen **bis zum nächsten Lied** (Vorgabe; sonst würde die nächste
+    Folie die Entscheidung gleich überschreiben) – oder, einstellbar, es folgt sofort weiter. In **Bedienen › Ablauf** zeigt eine Leiste
+    „🔗 folgt OpenLP – Lied · Teil“ mit **⏸ Folgen aus** (Schnell-Aus, ab Bediener) bzw. **▶ weiter folgen**.
+  - Lied → Stimmung (für Lieder, die nicht in Einrichten › Lieder stehen) und Regeln wie „Folie enthält ‚Segen‘ → Szene starten“ gelten weiter.
+    Läuft im Gerät, auch ohne offenen Browser. **Sicherheit**: LightDeck verbindet sich nur mit dem eingestellten Rechner im lokalen Netz, folgt keinen
+    Weiterleitungen, begrenzt Zeit und Größe; Daten der Präsentation wählen nur vorhandene Lieder und Teile aus. OpenLP, ProPresenter und SongBeamer
+    haben selbst keine Anmeldung – nur im eigenen, geschützten Netz betreiben.
 - **Blind** (Einrichten › Szenen, Schalter „🙈 Blind“): Änderungen werden nur vorgemerkt, im Raum bleibt alles, wie es ist –
   z. B. während der Predigt. „Übernehmen“ (oder „Alle übernehmen“ für mehrere Szenen) schickt sie an QLC+, „Verwerfen“ wirft sie weg.
 - **Wartung**: Einrichten › Geräte › „Wartung – Betriebsstunden“ zählt je Lampe, wie lange sie geleuchtet hat (Zurücksetzen nach Tausch,

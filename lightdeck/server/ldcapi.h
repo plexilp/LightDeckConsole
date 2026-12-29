@@ -541,9 +541,33 @@ private:
     QString m_presentSong, m_presentSlide;
     quint32 m_presentMood = 0xFFFFFFFF;
     QJsonObject m_presentState;
+    // Paket 5: Lied-Teile folgen (KONZEPT-BEAMER.md) – Quellen in ldcpresentsrc.cpp, Zuordnung in js/core/presentmatch.js
+    class LdcPresentSource *m_presentSrc = nullptr;
+    class QJSEngine *m_presentJs = nullptr;
+    QTimer m_presentQuiet;                     ///< Ruhe: Meldungen erst nach 300 ms ohne neue übernehmen
+    QJsonObject m_presentPending, m_presentEvent;
+    QString m_presentSig, m_presentItem, m_presentPauseItem;
+    bool m_presentFollow = true, m_presentPaused = false, m_presentDriving = false;
+    quint32 m_presentOther = 0xFFFFFFFF;       ///< von „Nicht-Lied“ gestartete Stimmung
+    QList<qint64> m_presentActs, m_presentHits;  ///< Zeitpunkte: Schaltvorgänge, eingehende Meldungen (Zähler)
+    struct PresentPeer
+    {
+        QList<qint64> hits, badKeys;
+        qint64 blockUntil = 0;
+    };
+    QHash<QString, PresentPeer> m_presentPeers;   ///< Zähler je Absender (POST/GET /api/v2/present)
+    QString m_presentRawSig;
     QString presentKey() const;
     void presentTick();
-    void applyPresentation(const QString &song, const QString &slide);
+    void presentIncoming(const QJsonObject &ev, bool now);
+    void applyPresentEvent(const QJsonObject &ev);
+    void presentManual(const QString &method, const QJsonObject &params);
+    QJsonValue presentDecide(const QJsonObject &ev, const QJsonObject &cur);
+    QJsonArray presentSongList();
+    bool presentRate(QList<qint64> &list, int max, qint64 windowMs);
+    void presentStartMood(quint32 fid, const QString &why);
+    void startPresentTest(QHttpConnection *conn, const QJsonValue &id, const QJsonObject &params);
+    void applyPresentation(const QString &song, const QString &slide, bool songMoods);
     void runPresentAction(const QString &action, qint64 fid, const QString &why);
     bool startAsync(QHttpConnection *conn, const QJsonValue &id, const QString &method, const QJsonObject &params);
     QJsonValue dispatchPresent(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);

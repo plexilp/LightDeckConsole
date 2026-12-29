@@ -597,13 +597,37 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
   va sola. Todos los dispositivos muestran el mismo estado. En Teclas y reguladores (también teclado numérico) hay «Canción: siguiente/atrás/
   canción siguiente/canción anterior/parar» y «Canción: saltar a un tipo de parte».
 - **Canciones en la lista de cues** (Lista de cues › Lista): los pasos que son una canción muestran 🎵, título y partes («Estrofa › Estribillo …»). En la canción en curso las partes se pueden tocar (la actual clara, la siguiente discontinua) con ◀ y Siguiente ▶, y una barra fina arriba («🎵 Título · Estribillo · siguiente: Estrofa», ◀, Siguiente ▶) queda visible al desplazarse – Siguiente allí va a la parte siguiente, el botón grande Siguiente al siguiente punto del culto. El editor de pasos, Configurar › Listas de cues y Todas las funciones también marcan canciones y partes con 🎵.
-- **Presentación** (Configurar › Culto › Presentación): activa «La luz sigue a la presentación».
-  - **OpenLP**: activa el control remoto en OpenLP e introduce la IP y el puerto 4316.
-  - **ProPresenter 7.9+**: en Ajustes › Red, «Activar red»; introduce IP y puerto.
-  - **Otros programas** (SongBeamer, Companion, scripts): en cada cambio, llama a la dirección mostrada
-    (`/api/v2/present?key=…&song=…&slide=…`). OSC y MIDI se configuran en DMX y entradas › Teclas y reguladores (aprender).
-  - Un cambio de canción inicia el ambiente de «Canción → Ambiente» (con transición); opcionalmente «cada diapositiva nueva: lista de cues siguiente»,
-    además de reglas como «la diapositiva contiene ‹Segen› → iniciar escena». Se ejecuta en el dispositivo, también sin navegador abierto.
+- **Presentación – la luz sigue a la diapositiva** (Configurar › Culto › Presentación): activa «La luz sigue a la presentación» y elige el programa.
+  Cuando cambia la canción o la parte (estrofa, estribillo …) en el programa de letras, LightDeck cambia a la parte correspondiente de la canción de
+  Configurar › Canciones (como al tocar en la vista de canción, con la secuencia del culto y el tiempo de fundido). «Probar conexión» comprueba dirección y puerto.
+  - **OpenLP 3.x**: Ajustes › Control remoto, activa el acceso de red. Puerto 4316 (HTTP) y 4317 (WebSocket, avisa al instante;
+    sin él LightDeck consulta cada 0,7 s). Parte = marca de verso (V1, C1, B1 …). Lecturas (Biblia) y diapositivas propias cuentan como no-canción.
+  - **ProPresenter 7.9 o posterior**: Ajustes › Red › «Activar red», introduce el puerto que se muestra (no hay un puerto predeterminado
+    fijo). Parte = nombre del grupo de la diapositiva («Verse 1», «Chorus»). Con flujo (al instante), si no, consulta.
+  - **SongBeamer 6.04 o posterior**: Extras › «Midi / OSC Setup», activa OSC, puerto 10023. Parte = marca de verso («Vers 1», «Refrain»),
+    canción = archivo `.sng`; otros archivos = no-canción. LightDeck renueva la suscripción (`/xremote`) cada 8 s y solo acepta respuestas del equipo configurado.
+  - **PowerPoint (Windows)**: PowerPoint no tiene acceso de red; un pequeño ayudante (`lightdeck-powerpoint.ps1`, PowerShell, texto plano,
+    sin instalación) se ejecuta en el PC de presentación. Descárgalo en LightDeck (programa «PowerPoint») y compara la suma **SHA-256** mostrada:
+    `Get-FileHash lightdeck-powerpoint.ps1`. Inícialo en la carpeta del archivo:
+    `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <clave>` (Windows PowerShell 5.1;
+    «Bypass» solo vale para esta llamada, la directiva del PC no cambia). Estructura: una **sección** por canción (Inicio › Sección); si no, cuenta el
+    nombre del archivo; parte = marca en las **notas** entre corchetes, p. ej. `[Coro]`, `[Estrofa 2]`; `[Lectura]`/`[Anuncio]` = no-canción.
+    Inicio automático: pon un acceso directo con este comando en `shell:startup`. Detener: Ctrl+C o cerrar la ventana. En lugar de `-Key` también sirve la variable de entorno `LIGHTDECK_KEY` (así la clave no aparece en la lista de procesos). «Crear clave nueva» (solo administrador) invalida la antigua. Programa, equipo y puerto solo los cambia un administrador.
+  - **Otros programas y scripts**: `POST /api/v2/present` con la cabecera `X-LightDeck-Key: <clave>` y el JSON
+    `{"song": "…", "part": "Coro", "index": 3, "type": "song|reading|other|blank"}`. **Obsoleto:** `GET /api/v2/present?key=…&song=…&slide=…`
+    (la clave acaba en historiales y registros): aún funciona, cambia a POST. OSC y MIDI se configuran en DMX y entradas › Teclas y reguladores.
+  - **Seguimiento**: «las partes de la canción» (por defecto) o «la secuencia: cada diapositiva nueva = secuencia siguiente» (comportamiento anterior).
+    **Canción desconocida**: la luz se queda, aviso «Canción desconocida: ¿asignar?» (Operar › Secuencia y Configurar); un toque guarda la asignación
+    en el proyecto (también: elegir una canción a mano mientras se muestra una desconocida). Los títulos se comparan sin tener en cuenta acentos,
+    puntuación ni pequeñas erratas. **No-canción** (lectura, anuncio, sermón): su propio ambiente, si se quiere otro para lecturas; diapositiva vacía/negra:
+    la luz se queda. En «Asignaciones» están las canciones aprendidas y tus marcas de parte (p. ej. «Tag» = final) para cambiarlas o borrarlas.
+  - **La mano tiene prioridad**: quien toca a mano una parte o canción pausa el seguimiento **hasta la siguiente canción** (por defecto; si no, la
+    siguiente diapositiva sobrescribiría la decisión enseguida) o, configurable, sigue al instante. En **Operar › Secuencia** una barra
+    «🔗 sigue a OpenLP – canción · parte» ofrece **⏸ Seguir desactivado** (apagado rápido, desde operador) o **▶ seguir de nuevo**.
+  - Canción → Ambiente (para canciones que no están en Configurar › Canciones) y reglas como «la diapositiva contiene ‹Segen› → iniciar escena» siguen valiendo.
+    Se ejecuta en el dispositivo, también sin navegador abierto. **Seguridad**: LightDeck solo se conecta al equipo configurado de la red local, no sigue
+    redirecciones, limita tiempo y tamaño; los datos de la presentación solo eligen canciones y partes existentes. OpenLP, ProPresenter y SongBeamer
+    no tienen inicio de sesión propio: úsalos solo en tu propia red protegida.
 - **A ciegas** (Configurar › Escenas, interruptor «🙈 A ciegas»): los cambios solo quedan en espera y en la sala todo sigue como está,
   p. ej. durante la predicación. «Aplicar» (o «Importar todas» para varias escenas) los envía a QLC+; «Descartar» los tira.
 - **Mantenimiento**: Configurar › Dispositivos › «Mantenimiento: horas de uso por foco» cuenta cuánto ha estado encendido cada foco (restablecer tras cambiar la lámpara,

@@ -44,7 +44,8 @@ bool LdcApi::operatorAllowed(Role role, const QString &method, const QJsonObject
     if (requiredRole(method) <= Guest)
         return true;   // lesen, abonnieren
     static const QSet<QString> always = { "auth.login", "auth.logout", "auth.password.set", "engine.blackout.set",
-                                          "function.stopAll", "engine.releaseAll", "emergency.go" };
+                                          "function.stopAll", "engine.releaseAll", "emergency.go",
+                                          "presentation.follow" };   // Folgen aus/an: Schnell-Aus muss immer gehen
     if (always.contains(method))
         return true;
 

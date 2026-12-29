@@ -586,13 +586,37 @@ Chaque annonce remplit des cartes (« Lampe 1 », « Lampe 2 » …) ; ce qui ma
   Si la conduite du culte du planificateur tourne, LightDeck y saute au chant ; sinon le chant tourne seul. Tous les appareils affichent le même état.
   Dans Touches & curseurs (aussi pavé numérique) : « Chant : suivant/retour/chant suivant/chant précédent/arrêt » et « Chant : aller à un type de partie ».
 - **Chants dans la conduite** (Conduite › Liste) : les pas qui sont un chant affichent 🎵, le titre et les parties (« Couplet › Refrain … »). Dans le chant en cours, les parties se touchent (actuelle claire, suivante en pointillés) avec ◀ et Suivant ▶, et une fine barre en haut (« 🎵 Titre · Refrain · ensuite : Couplet », ◀, Suivant ▶) reste visible en défilant – Suivant y passe à la partie suivante, le grand bouton Suivant au point suivant du culte. L’éditeur de pas, Configuration › Conduites et Toutes les fonctions marquent aussi chants et parties de chant avec 🎵.
-- **Présentation** (Configuration › Culte › Présentation) : activer « La lumière suit la présentation ».
-  - **OpenLP** : activer la télécommande dans OpenLP, saisir l’IP et le port 4316.
-  - **ProPresenter 7.9+** : sous Paramètres › Réseau, « Activer le réseau », saisir l’IP et le port.
-  - **Autres programmes** (SongBeamer, Companion, scripts) : appeler l’adresse affichée à chaque changement
-    (`/api/v2/present?key=…&song=…&slide=…`). OSC et MIDI passent par DMX & entrées › Touches & curseurs (apprentissage).
-  - Un changement de chant lance l’ambiance de « Chant → ambiance » (avec transition), en option « chaque nouvelle diapo : conduite suivante »,
-    plus des règles comme « la diapo contient “Segen” → lancer la scène ». Tourne sur l’appareil, même sans navigateur ouvert.
+- **Présentation – la lumière suit la diapo** (Configuration › Culte › Présentation) : activer « La lumière suit la présentation », choisir le logiciel.
+  Quand le chant ou la partie (couplet, refrain …) change dans le logiciel de paroles, LightDeck passe à la partie correspondante du chant de
+  Configuration › Chants (comme un toucher dans la vue chant, avec la conduite du culte et le temps de fondu). « Tester la connexion » vérifie adresse et port.
+  - **OpenLP 3.x** : Paramètres › Contrôle à distance, activer l’accès réseau. Port 4316 (HTTP) et 4317 (WebSocket, signale aussitôt ;
+    sans lui LightDeck interroge toutes les 0,7 s). Partie = marqueur de couplet (V1, C1, B1 …). Lectures (Bible) et diapos personnalisées = non-chant.
+  - **ProPresenter 7.9 ou plus** : Préférences › Réseau › « Activer le réseau », saisir le port affiché (il n’y a pas de port par défaut
+    fixe). Partie = nom du groupe de la diapo (« Verse 1 », « Chorus »). Avec flux (immédiat), sinon interrogation.
+  - **SongBeamer 6.04 ou plus** : Extras › « Midi / OSC Setup », activer OSC, port 10023. Partie = marqueur de couplet (« Vers 1 », « Refrain »),
+    chant = fichier `.sng` ; autres fichiers = non-chant. LightDeck renouvelle l’abonnement (`/xremote`) toutes les 8 s et n’accepte que les réponses de l’ordinateur configuré.
+  - **PowerPoint (Windows)** : PowerPoint n’a pas d’accès réseau – un petit assistant (`lightdeck-powerpoint.ps1`, PowerShell, texte brut,
+    sans installation) tourne sur le PC de présentation. Le télécharger dans LightDeck (logiciel « PowerPoint ») et comparer la somme **SHA-256** affichée :
+    `Get-FileHash lightdeck-powerpoint.ps1`. Lancer dans le dossier du fichier :
+    `powershell -ExecutionPolicy Bypass -File lightdeck-powerpoint.ps1 -Url http://<LightDeck>:9999 -Key <clé>` (Windows PowerShell 5.1 ;
+    « Bypass » ne vaut que pour cet appel, la stratégie du PC reste). Structure : une **section** par chant (Accueil › Section), sinon le nom de
+    fichier compte ; partie = marqueur dans les **notes** entre crochets, p. ex. `[Refrain]`, `[Couplet 2]` ; `[Lecture]`/`[Annonce]` = non-chant.
+    Démarrage automatique : placer un raccourci avec cette commande dans `shell:startup`. Arrêter : Ctrl+C ou fermer la fenêtre. Au lieu de `-Key`, la variable d’environnement `LIGHTDECK_KEY` fonctionne aussi (la clé n’apparaît alors pas dans la liste des processus). « Créer une nouvelle clé » (admin uniquement) invalide l’ancienne. Seul un admin modifie logiciel, ordinateur et port.
+  - **Autres logiciels et scripts** : `POST /api/v2/present` avec l’en-tête `X-LightDeck-Key: <clé>` et le JSON
+    `{"song": "…", "part": "Refrain", "index": 3, "type": "song|reading|other|blank"}`. **Obsolète :** `GET /api/v2/present?key=…&song=…&slide=…`
+    (la clé finit dans les historiques et journaux) – fonctionne encore, passer à POST svp. OSC et MIDI passent par DMX & entrées › Touches & curseurs.
+  - **Suivi** : « les parties de chant » (par défaut) ou « la séquence : chaque nouvelle diapositive = séquence suivante » (comportement précédent).
+    **Chant inconnu** : la lumière reste, indication « Chant inconnu – attribuer ? » (Commander › Séquence et Configuration) ; un toucher enregistre
+    l’attribution dans le projet (aussi : choisir un chant à la main pendant qu’un inconnu est affiché). Les titres sont comparés sans tenir compte des
+    accents, de la ponctuation et des petites fautes. **Non-chant** (lecture, annonce, prédication) : sa propre ambiance, au besoin une seconde pour les
+    lectures ; diapo vide/noire : la lumière reste. « Attributions » liste les chants appris et vos marqueurs (p. ex. « Tag » = fin) à modifier ou supprimer.
+  - **La main a la priorité** : qui touche à la main une partie ou un chant met le suivi en pause **jusqu’au prochain chant** (par défaut ; sinon la
+    diapo suivante écraserait aussitôt la décision) – ou, au choix, le suivi continue aussitôt. Dans **Commander › Séquence**, une barre
+    « 🔗 suit OpenLP – chant · partie » propose **⏸ Suivre désactivé** (arrêt rapide, dès opérateur) ou **▶ reprendre le suivi**.
+  - Chant → ambiance (pour les chants absents de Configuration › Chants) et les règles comme « la diapo contient “Segen” → lancer la scène » restent valables.
+    Tourne sur l’appareil, même sans navigateur ouvert. **Sécurité** : LightDeck ne se connecte qu’à l’ordinateur configuré du réseau local, ne suit aucune
+    redirection, limite durée et taille ; les données de la présentation ne font que choisir des chants et parties existants. OpenLP, ProPresenter et
+    SongBeamer n’ont pas de connexion propre – à n’utiliser que dans votre propre réseau protégé.
 - **Aveugle** (Configuration › Scènes, interrupteur « 🙈 Aveugle ») : les modifications sont seulement mises en attente, tout reste inchangé dans la salle –
   p. ex. pendant la prédication. « Appliquer » (ou « Tout reprendre » pour plusieurs scènes) les envoie à QLC+, « Rejeter » les supprime.
 - **Maintenance** : Configuration › Appareils › « Maintenance – heures de fonctionnement » compte pour chaque projecteur depuis combien de temps il a été allumé (réinitialisation après remplacement,
