@@ -617,6 +617,20 @@ nummerierte **Vorschläge**. Genauer sagen („Lightmaxx Vega“) grenzt sie ein
     „Bypass“ gilt nur für diesen Aufruf, die Richtlinie des PCs bleibt). Aufbau: ein **Abschnitt** je Lied (Start › Abschnitt), sonst zählt der
     Dateiname; Teil = Marke in den **Notizen** in eckigen Klammern, z. B. `[Refrain]`, `[Strophe 2]`; `[Lesung]`/`[Ansage]` = Nicht-Lied.
     Autostart: Verknüpfung mit diesem Befehl in `shell:startup` legen. Beenden: Strg+C oder Fenster schließen. Statt `-Key` geht auch die Umgebungsvariable `LIGHTDECK_KEY` (dann steht der Schlüssel nicht in der Prozessliste). „Neuen Schlüssel erzeugen“ (nur Admin) macht den alten ungültig. Programm, Rechner und Port ändert nur ein Admin.
+  - **PowerPoint: eine Datei mit allen Liedern** (auch ohne Titel, ohne Abschnitte und Notizen – Einrichten › Gottesdienst › Präsentation ›
+    **Folien zuordnen**): Der Helfer schickt je Datei einmal Folienzahl, Dateiname, eine Prüfsumme der Texte und den kurzen sichtbaren Text jeder Folie
+    (höchstens 300 Zeichen je Folie), danach nur noch die Folien-Nummer. LightDeck schlägt vor, welche Folien zu welchem Lied gehören:
+    eine **Titelfolie**, die zu einem Lied aus Einrichten › Lieder passt, beginnt dieses Lied; eine **leere/schwarze Folie** trennt Lieder;
+    ohne beides gilt die **Reihenfolge der Lieder im Gottesdienst-Ablauf** (oben wählbar, Vorgabe: der laufende bzw. neueste Ablauf mit Liedern),
+    und die Grenzen landen dort, wo der Text nicht mehr zum Lied passt (wiederkehrender Refrain hält ein Lied zusammen). Teile: der wiederholte
+    Block = **Refrain**, die übrigen der Reihe nach **Strophe 1, 2, 3**; ein kurzer erster/letzter Block = Intro/Schluss. Knappe Stellen sind
+    mit ⚠ **unsicher** markiert – bitte ansehen. Die Liste zeigt jede Folie mit Textanfang, farbig je Lied. **Antippen** einer Folie:
+    „Neues Lied ab hier“, Lied wählen, „Teil ab hier“, Art (Lied, kein Lied, Lesung, Ansage). Die Grenze eines Lieds verschiebt **⇕ ziehen**
+    oder ▲/▼. „Neu vorschlagen“ rechnet neu (z. B. nach Wahl eines anderen Ablaufs), „Vorschlag übernehmen“ speichert. Gespeichert wird **je Datei**;
+    kommt dieselbe Datei wieder, gilt die Zuordnung sofort. Eine andere Datei mit denselben Liedern (andere Reihenfolge) erkennt LightDeck an den
+    Liedtexten schon zugeordneter Dateien. Beim Folgen schaltet die Folie dann Lied und Teil wie oben (Hand hat Vorrang, Nicht-Lied, unbekannt → Licht bleibt).
+    **Einfacher Modus** (Folgen: „einfach: neues Lied … = nächster Ablauf-Schritt“): eine leere Folie oder eine Titelfolie schaltet den gewählten
+    Ablauf einen Schritt weiter (einmal je Grenze, nur vorwärts), sonst bleibt das Licht.
   - **Andere Programme und Skripte**: `POST /api/v2/present` mit Kopfzeile `X-LightDeck-Key: <Schlüssel>` und JSON
     `{"song": "…", "part": "Refrain", "index": 3, "type": "song|reading|other|blank"}`. **Veraltet:** `GET /api/v2/present?key=…&song=…&slide=…`
     (der Schlüssel landet in Verläufen und Protokollen) – geht noch, bitte auf POST umstellen. OSC und MIDI gehen über DMX & Eingänge › Tasten & Regler.

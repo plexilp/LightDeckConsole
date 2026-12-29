@@ -618,6 +618,19 @@ say “**Nummer 2**” / “den zweiten” (the second one). Inaccurately heard 
     “Bypass” only applies to this call, the PC’s policy stays). Structure: one **section** per song (Home › Section), otherwise the file name
     counts; part = marker in the **notes** in square brackets, e.g. `[Chorus]`, `[Verse 2]`; `[Reading]`/`[Announcement]` = non-song.
     Autostart: put a shortcut with this command into `shell:startup`. Stop: Ctrl+C or close the window. Instead of `-Key` the environment variable `LIGHTDECK_KEY` works too (then the key is not in the process list). “Create new key” (admin only) makes the old one invalid. Only an admin changes program, computer and port.
+  - **PowerPoint: one file with all songs** (even without titles, sections or notes – Setup › Service › Presentation › **Match slides**):
+    once per file the helper sends the slide count, file name, a checksum of the texts and the short visible text of every slide (at most
+    300 characters per slide), after that only the slide number. LightDeck suggests which slides belong to which song: a **title slide** that
+    matches a song from Setup › Songs starts that song; an **empty/black slide** separates songs; without either, the **order of the songs in the
+    service cue list** applies (selectable above, default: the running or newest cue list with songs), and the borders go where the text no
+    longer fits the song (a repeating chorus keeps a song together). Parts: the repeated block = **chorus**, the others in order **verse 1, 2, 3**;
+    a short first/last block = intro/ending. Close calls are marked ⚠ **uncertain** – please check them. The list shows every slide with the start
+    of its text, coloured per song. **Tap** a slide: “New song from here”, choose the song, “Part from here”, kind (song, no song, reading,
+    announcement). **Drag ⇕** or use ▲/▼ to move a song border. “Suggest again” recalculates (e.g. after choosing another cue list), “Accept
+    suggestion” saves. Saved **per file**; when the same file comes again, the mapping applies right away. Another file with the same songs (different
+    order) is recognised by the song texts of files already mapped. While following, the slide then switches song and part as above (manual
+    takes precedence, non-song, unknown → light stays). **Simple mode** (Follow: “simple: new song … = next cue list step”): an empty slide or a
+    title slide moves the chosen cue list one step on (once per border, forward only), otherwise the light stays.
   - **Other programs and scripts**: `POST /api/v2/present` with header `X-LightDeck-Key: <key>` and JSON
     `{"song": "…", "part": "Chorus", "index": 3, "type": "song|reading|other|blank"}`. **Deprecated:** `GET /api/v2/present?key=…&song=…&slide=…`
     (the key ends up in histories and logs) – still works, please switch to POST. OSC and MIDI work via DMX & inputs › Buttons & faders.

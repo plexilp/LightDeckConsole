@@ -75,7 +75,7 @@ const QStringList &LdcProjectData::knownKeys()
 {
     // bei neuen Schlüsseln in der Weboberfläche/im Server hier ergänzen (sonst übernimmt die Begleitdatei sie nicht)
     static const QStringList keys = { "aiCreated", "allOffFadeMs", "audioTriggers", "chgroupModes", "colorMix", "emergency", "fnNotes",
-                                      "gradients", "grandMaster", "inputs", "layoutLive", "layouts", "operatorMode", "piLayout", "presentation", "presentMap",
+                                      "gradients", "grandMaster", "inputs", "layoutLive", "layouts", "operatorMode", "piLayout", "presentation", "presentMap", "presentSlides",
                                       "pool", "pultLayouts", "qlcExport", "schedules", "servicePlans", "showGrid", "showMarkers", "showStepAuto",
                                       "simulator", "smarthome", "songMoods", "songs" };
     return keys;

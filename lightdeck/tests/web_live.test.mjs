@@ -2725,6 +2725,90 @@ await step('Präsentation folgen (Paket 5): Einstellungen je Programm (Port, Tes
   }
 });
 
+await step('Folien zuordnen (eine PowerPoint-Datei mit allen Liedern): Vorschlag aus dem Ablauf, Grenze verschieben (▲ und Ziehen), Teil ändern, gespeichert; dieselbe Datei nutzt die Zuordnung', async () => {
+  const ids = await page.evaluate(async () => {
+    const api = window.ldc.api;
+    const sc = window.ldc.st.show.functions.filter((f) => f.type === 'scene').slice(0, 3).map((f) => f.qlcFid);
+    const step = (f) => ({ function: f, hold: null });
+    const a = (await api.call('chaser.create', { name: 'Lied: SM Web A', steps: [sc[0], sc[1], sc[0], sc[1]].map(step) })).id;
+    const b = (await api.call('chaser.create', { name: 'Lied: SM Web B', steps: [sc[2], sc[1], sc[2], sc[0]].map(step) })).id;
+    await api.call('project.extra.set', { key: 'songs', value: [
+      { id: 'smA', title: 'Licht der Welt', base: sc[0], chaser: a, parts: [{ id: 'v', kind: 'verse', name: 'Strophe', scene: sc[0] }, { id: 'c', kind: 'chorus', name: 'Refrain', scene: sc[1] }], order: ['v', 'c', 'v', 'c'] },
+      { id: 'smB', title: 'Meer der Gnade', base: sc[2], chaser: b, parts: [{ id: 'v', kind: 'verse', name: 'Strophe', scene: sc[2] }, { id: 'c', kind: 'chorus', name: 'Refrain', scene: sc[1] }, { id: 'b', kind: 'bridge', name: 'Bridge', scene: sc[0] }], order: ['v', 'c', 'v', 'b'] }] });
+    const plan = (await api.call('chaser.create', { name: 'SM Gottesdienst', steps: [a, b].map(step) })).id;
+    await api.call('project.extra.set', { key: 'presentation', value: { enabled: true, source: 'powerpoint', follow: 'parts', manual: 'follow', fade: 0 } });
+    await api.call('project.extra.set', { key: 'presentSlides', value: null });
+    return { a, b, plan, sc };
+  });
+  const fp = '0badc0de0badc0de';
+  const helper = (slide, withSlides) => page.evaluate(async (slide, withSlides, fp) => {
+    const k = await window.ldc.api.call('presentation.key.get');
+    const T = ['Am Morgen bricht der Tag heran\nDie Dunkelheit muss weichen\nDein Strahl erhellt den Lebensplan\nwir sehen deine Zeichen',
+      'Du bist das Licht der Welt\ndas Licht, das niemals fällt\nDu leuchtest hell in uns hinein\nDu wirst mein Leuchten sein',
+      'Wenn Schatten auf die Seele fällt\nund Nacht das Herz umgibt\ndann strahlt dein Glanz durch diese Welt\nweil uns dein Leuchten liebt',
+      'Ich stand am Ufer, still und leer\nund sah die Wellen kommen\nDie Brandung rief mich übers Meer\nich hab sie angenommen',
+      'Gnade wie ein weites Meer\nWellen tragen mich zu dir\nTiefe Gnade, Gnade so schwer\nflutet über mir',
+      'Die Stürme toben um das Boot\ndie Gischt will mich verschlingen\ndoch du bist Anker in der Not\nich will von Rettung singen'];
+    const slides = [T[0], T[1], T[2], T[1], T[3], T[4], T[5], T[4]].map((t) => ({ t, b: false }));
+    const body = { source: 'powerpoint', song: 'Gottesdienst', slide, index: slide, file: { name: 'Gottesdienst.pptx', fp, count: 8 } };
+    if (withSlides) body.slides = slides;
+    const r = await fetch('/api/v2/present', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-LightDeck-Key': k.key }, body: JSON.stringify(body) });
+    return r.json();
+  }, slide, withSlides, fp);
+  const saved = () => page.evaluate((fp) => window.ldc.api.call('presentation.slides.get', { fp }).then((r) => r.file), fp);
+  try {
+    assert.deepStrictEqual(await helper(1, true), { ok: true, slides: 'new' });
+    await page.click('#areas button[data-area="setup"]');
+    await clickNow('#setupNav button[data-sub="present"]');
+    await page.waitForFunction(() => document.querySelectorAll('#setupPresent [data-slmap] .slrow').length === 8, { timeout: T(6000) });
+    // Vorschlag: zwei Lieder in der Reihenfolge des Ablaufs, farbig, mit Teilen
+    const heads = await page.$$eval('#setupPresent .slsong', (els) => els.map((e) => [e.dataset.head, e.querySelector('b').textContent]));
+    assert.deepStrictEqual(heads, [['0', 'Licht der Welt'], ['4', 'Meer der Gnade']]);
+    assert.match(await page.$eval('#setupPresent [data-slstate]', (e) => e.textContent), /8/);
+    assert.ok(await page.$eval('#setupPresent [data-sltake]', (e) => !e.hidden), 'automatischer Vorschlag: „Vorschlag übernehmen“ sichtbar');
+    // ▲ am zweiten Lied: Grenze eine Folie nach oben → gespeichert
+    await clickNow('#setupPresent .slsong[data-head="4"] [data-mv="-1"]');
+    await page.waitForFunction((fp) => window.ldc.api.call('presentation.slides.get', { fp }).then((r) => !r.file.auto && r.file.slides[3].n === 1 && r.file.slides[3].song === 'smB'), { timeout: T(5000), polling: 200 }, fp);
+    await page.waitForFunction(() => /✓/.test(document.querySelector('#setupPresent [data-slstate]').textContent), { timeout: T(4000) });
+    // Ziehen (⇕) wieder eine Folie nach unten: Grenze zurück auf Folie 5
+    const grip = await page.$('#setupPresent .slsong[data-head="3"] .slgrip');
+    await grip.evaluate((e) => e.scrollIntoView({ block: 'center' }));
+    await sleep(200);
+    const gb = await grip.boundingBox();
+    const target = await page.$('#setupPresent .slrow[data-i="4"]');
+    const tb = await target.boundingBox();
+    await page.mouse.move(gb.x + gb.width / 2, gb.y + gb.height / 2);
+    await page.mouse.down();
+    await page.mouse.move(tb.x + 40, tb.y + tb.height / 2, { steps: 6 });
+    await page.mouse.up();
+    await page.waitForFunction((fp) => window.ldc.api.call('presentation.slides.get', { fp }).then((r) => r.file.slides[4].n === 1 && r.file.slides[3].song === 'smA' && !r.file.slides[3].n), { timeout: T(5000), polling: 200 }, fp);
+    // Folie antippen → Teil ab hier: Bridge
+    await clickNow('#setupPresent .slrow[data-i="6"]');
+    await page.waitForSelector('#setupPresent .slact [data-apart]', { timeout: T(3000) });
+    await page.select('#setupPresent .slact [data-apart]', 'bridge');
+    await page.waitForFunction((fp) => window.ldc.api.call('presentation.slides.get', { fp }).then((r) => r.file.slides[6].part === 'bridge'), { timeout: T(5000), polling: 200 }, fp);
+    const f = await saved();
+    assert.deepStrictEqual(f.slides.map((s) => [s.song, s.part, s.n]), [['smA', 'verse 1', 1], ['smA', 'chorus', 0], ['smA', 'verse 2', 0], ['smA', '', 0],
+      ['smB', 'verse 1', 1], ['smB', 'chorus', 0], ['smB', 'bridge', 0], ['smB', 'chorus', 0]]);
+    // dieselbe Datei wieder (nur Folien-Nummer): gespeicherte Zuordnung gilt, Folie 7 = Bridge von „Meer der Gnade“, aktuelle Folie markiert
+    assert.deepStrictEqual(await helper(7, false), { ok: true, slides: 'known' });
+    await page.waitForFunction(() => window.ldc.api.call('song.state').then((s) => s.song === 'smB' && s.running && s.index === 3), { timeout: T(5000), polling: 200 });
+    await page.waitForFunction(() => document.querySelector('#setupPresent .slrow.cur')?.dataset.i === '6', { timeout: T(4000) });
+    // Folientexte nur als Text
+    assert.strictEqual(await page.$('#setupPresent .slmap img'), null);
+  } finally {
+    await page.evaluate(async (ids) => {
+      const api = window.ldc.api;
+      await api.call('project.extra.set', { key: 'presentation', value: { enabled: false } });
+      await api.call('song.stop');
+      await api.call('project.extra.set', { key: 'songs', value: null });
+      await api.call('project.extra.set', { key: 'presentSlides', value: null });
+      for (const id of [ids.plan, ids.a, ids.b]) await api.call('function.delete', { id });
+    }, ids);
+    await page.click('#areas button[data-area="play"]').catch(() => {});
+  }
+});
+
 await step('Ablauf › Liste mit Liedern: 🎵 Titel und Teile je Schritt, laufendes Lied mit Teilen zum Antippen, Lied-Leiste klebt beim Scrollen; 🎵 in Einrichten (Schritt-Editor, Abläufe, Alle Funktionen)', async () => {
   const ids = await page.evaluate(async () => {
     const api = window.ldc.api;

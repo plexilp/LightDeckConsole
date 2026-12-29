@@ -613,6 +613,21 @@ di „**Nummer 2**“ / „den zweiten“. Aunque se oiga mal („Eurolight“),
     «Bypass» solo vale para esta llamada, la directiva del PC no cambia). Estructura: una **sección** por canción (Inicio › Sección); si no, cuenta el
     nombre del archivo; parte = marca en las **notas** entre corchetes, p. ej. `[Coro]`, `[Estrofa 2]`; `[Lectura]`/`[Anuncio]` = no-canción.
     Inicio automático: pon un acceso directo con este comando en `shell:startup`. Detener: Ctrl+C o cerrar la ventana. En lugar de `-Key` también sirve la variable de entorno `LIGHTDECK_KEY` (así la clave no aparece en la lista de procesos). «Crear clave nueva» (solo administrador) invalida la antigua. Programa, equipo y puerto solo los cambia un administrador.
+  - **PowerPoint: un archivo con todas las canciones** (incluso sin títulos, secciones ni notas – Configurar › Culto › Presentación ›
+    **Asignar diapositivas**): una vez por archivo, el asistente envía el número de diapositivas, el nombre del archivo, una suma de comprobación
+    de los textos y el texto visible corto de cada diapositiva (como máximo 300 caracteres), después solo el número de diapositiva. LightDeck propone
+    qué diapositivas pertenecen a qué canción: una **diapositiva de título** que coincide con una canción de Configurar › Canciones inicia esa canción;
+    una **diapositiva vacía/negra** separa canciones; sin ninguna de las dos vale el **orden de las canciones en el programa del culto** (elegible
+    arriba; por defecto, el programa en marcha o el más reciente con canciones), y los límites caen donde el texto ya no encaja con la canción
+    (un estribillo que se repite mantiene unida la canción). Partes: el bloque repetido = **estribillo**, los demás en orden **estrofa 1, 2, 3**;
+    un bloque corto al principio/final = intro/final. Los casos dudosos se marcan con ⚠ **dudoso** – revísalos. La lista muestra cada diapositiva
+    con el inicio de su texto, en color por canción. **Toca** una diapositiva: «Nueva canción desde aquí», elegir canción, «Parte desde aquí», tipo
+    (canción, sin canción, lectura, anuncio). **Arrastra ⇕** o usa ▲/▼ para mover el límite de una canción. «Proponer de nuevo» recalcula (p. ej.
+    tras elegir otro programa), «Aceptar propuesta» guarda. Se guarda **por archivo**; si vuelve el mismo archivo, la asignación se aplica enseguida.
+    Otro archivo con las mismas canciones (en otro orden) se reconoce por los textos de archivos ya asignados. Al seguir, la diapositiva cambia
+    canción y parte como arriba (la mano tiene prioridad; no canción y desconocida → la luz se mantiene). **Modo simple** (Seguir: «simple: nueva
+    canción … = siguiente paso del programa»): una diapositiva vacía o de título avanza un paso el programa elegido (una vez por límite, solo hacia
+    delante); si no, la luz se mantiene.
   - **Otros programas y scripts**: `POST /api/v2/present` con la cabecera `X-LightDeck-Key: <clave>` y el JSON
     `{"song": "…", "part": "Coro", "index": 3, "type": "song|reading|other|blank"}`. **Obsoleto:** `GET /api/v2/present?key=…&song=…&slide=…`
     (la clave acaba en historiales y registros): aún funciona, cambia a POST. OSC y MIDI se configuran en DMX y entradas › Teclas y reguladores.

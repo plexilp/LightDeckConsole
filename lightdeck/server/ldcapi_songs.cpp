@@ -506,3 +506,24 @@ QJsonArray LdcApi::presentSongList()
     }
     return out;
 }
+
+/// Gottesdienst-Abläufe mit Liedern (Folien-Zuordnung, js/core/slidemap.js): [{ id, name, running, songs: [Lied-IDs in Schritt-Reihenfolge] }]
+QJsonArray LdcApi::presentPlans()
+{
+    QJsonArray out;
+    const QList<SongInfo> songs = allSongs(m_doc);
+    Chaser *service = runningService(m_doc, songs);
+    for (Function *f : m_doc->functions())
+    {
+        Chaser *c = qobject_cast<Chaser *>(f);
+        if (c == nullptr || c->type() != Function::ChaserType || songByChaser(songs, c->id()) != nullptr || out.size() >= 200)
+            continue;
+        QJsonArray ids;
+        for (const ChaserStep &cs : c->steps())
+            if (const SongInfo *s = songByChaser(songs, cs.fid))
+                ids.append(s->id());
+        if (!ids.isEmpty())
+            out.append(QJsonObject{ { "id", qint64(c->id()) }, { "name", c->name().left(120) }, { "running", c == service }, { "songs", ids } });
+    }
+    return out;
+}

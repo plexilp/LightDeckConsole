@@ -61,8 +61,14 @@
  * Hand hat Vorrang: song.* (bzw. cue.* bei "cues") von Hand → manual "pause": Folgen pausiert bis zum nächsten Lied; "follow": weiter.
  * Schnell-Aus: presentation.follow { on } (Bediener). Höchstens 5 Schaltvorgänge je Sekunde.
  *
+ * Eine PowerPoint-Datei mit allen Liedern (oft ohne Titel): der Helfer schickt je Datei einmal die Folienliste (Text je Folie, leer),
+ * dann nur die Folien-Nummer. js/core/slidemap.js schlägt Lieder und Teile vor (Titelfolie, leere Folie, sonst Reihenfolge des
+ * Gottesdienst-Ablaufs + Text-Ähnlichkeit); die Zuordnung (Projekt "presentSlides", presentation.slides.*) übersetzt Folie → Lied + Teil.
+ *   follow "songs": einfacher Modus – leere Folie oder Titelfolie = nächster Ablauf-Schritt (slideCue), sonst bleibt das Licht.
+ *
  * Andere Programme melden sich per HTTP:
- *   POST /api/v2/present, Kopfzeile X-LightDeck-Key: <Schlüssel>, JSON { song, part, index, type, ref, text } (PowerPoint-Helfer)
+ *   POST /api/v2/present, Kopfzeile X-LightDeck-Key: <Schlüssel>, JSON { song, part, index, type, ref, text,
+ *        file: { name, fp, count }, slide (Nummer ab 1), slides: [{ t, b }] (einmal je Datei) } (PowerPoint-Helfer), höchstens 1 MB
  *   GET  /api/v2/present?key=<Schlüssel>&song=<Titel>&slide=<Text> – veraltet (Schlüssel in der Adresse landet in Verläufen/Logs)
  * Höchstens 20 Meldungen je Sekunde; nach 10 falschen Schlüsseln in einer Minute eine Minute Sperre.
  *
@@ -82,7 +88,7 @@ static QJsonObject presentCfg(Doc *doc) { return LdcProjectData::forDoc(doc)->va
 static QString followMode(const QJsonObject &cfg)
 {
     const QString f = cfg.value("follow").toString();
-    if (f == "parts" || f == "cues")
+    if (f == "parts" || f == "cues" || f == "songs")
         return f;
     return cfg.value("slideCue").toInteger(-1) >= 0 ? QStringLiteral("cues") : QStringLiteral("parts");   // ältere Projekte
 }
@@ -208,24 +214,53 @@ void LdcApi::applyPresentation(const QString &songIn, const QString &slideIn, bo
     }
 }
 
-QJsonValue LdcApi::presentDecide(const QJsonObject &ev, const QJsonObject &cur)
+/** Funktion aus js/core/presentmatch.js bzw. slidemap.js aufrufen (QJSEngine, dieselben Dateien wie in der Oberfläche) */
+QJsonValue LdcApi::presentJs(const char *fn, const QJsonArray &args, const char *module)
 {
     if (m_presentJs == nullptr)
     {
         m_presentJs = new QJSEngine(this);
-        const QString path = QFileInfo(appDirectory() + "/js/core/presentmatch.js").absoluteFilePath();
-        const QJSValue mod = QFileInfo::exists(path) ? m_presentJs->importModule(path) : QJSValue();
-        if (mod.isUndefined() || mod.isError() || m_presentJs->hasError())
+        for (const char *name : { "presentmatch", "slidemap" })
         {
-            const QJSValue e = m_presentJs->hasError() ? m_presentJs->catchError() : mod;
-            qWarning().noquote() << "LightDeck: presentmatch.js could not be loaded:" << path << e.toString();
+            const QString path = QFileInfo(appDirectory() + QString("/js/core/%1.js").arg(name)).absoluteFilePath();
+            const QJSValue mod = QFileInfo::exists(path) ? m_presentJs->importModule(path) : QJSValue();
+            if (mod.isUndefined() || mod.isError() || m_presentJs->hasError())
+            {
+                const QJSValue e = m_presentJs->hasError() ? m_presentJs->catchError() : mod;
+                qWarning().noquote() << "LightDeck:" << name << "could not be loaded:" << path << e.toString();
+            }
+            else
+                m_presentJs->globalObject().setProperty(name, mod);
         }
-        else
-            m_presentJs->globalObject().setProperty("presentmatch", mod);
     }
-    const QJSValue mod = m_presentJs->globalObject().property("presentmatch");
+    const QJSValue mod = m_presentJs->globalObject().property(module);
     if (!mod.isObject())
         return QJsonValue();
+    const QJSValue json = m_presentJs->globalObject().property("JSON");
+    const QJSValue jsArgs = json.property("parse").call({ QString::fromUtf8(QJsonDocument(args).toJson(QJsonDocument::Compact)) });
+    QJSValueList list;
+    for (int i = 0; i < args.size(); i++)
+        list << jsArgs.property(quint32(i));
+    const QJSValue res = mod.property(fn).call(list);
+    if (res.isError())
+    {
+        qWarning().noquote() << "LightDeck:" << module << fn << res.toString();
+        return QJsonValue();
+    }
+    if (res.isUndefined() || res.isNull())
+        return QJsonValue();
+    if (res.isBool())
+        return res.toBool();
+    if (res.isString())
+        return res.toString();
+    if (res.isNumber())
+        return res.toNumber();
+    const QJsonDocument d = QJsonDocument::fromJson(json.property("stringify").call({ res }).toString().toUtf8());
+    return d.isArray() ? QJsonValue(d.array()) : QJsonValue(d.object());
+}
+
+QJsonValue LdcApi::presentDecide(const QJsonObject &ev, const QJsonObject &cur)
+{
     // gelernte Einträge begrenzen (project.extra.set prüft die Länge nicht)
     QJsonObject map = LdcProjectData::forDoc(m_doc)->value("presentMap").toObject();
     for (const char *k : { "songs", "parts" })
@@ -235,19 +270,149 @@ QJsonValue LdcApi::presentDecide(const QJsonObject &ev, const QJsonObject &cur)
             a.removeLast();
         map.insert(k, a);
     }
-    const QJsonArray args{ ev, presentSongList(), map, cur };
-    const QJSValue json = m_presentJs->globalObject().property("JSON");
-    const QJSValue jsArgs = json.property("parse").call({ QString::fromUtf8(QJsonDocument(args).toJson(QJsonDocument::Compact)) });
-    QJSValueList list;
-    for (int i = 0; i < args.size(); i++)
-        list << jsArgs.property(quint32(i));
-    const QJSValue res = mod.property("decide").call(list);
-    if (res.isError())
+    return presentJs("decide", QJsonArray{ ev, presentSongList(), map, cur }).toObject();
+}
+
+// ---------------------------------------------------------------- Folien-Zuordnung (eine PowerPoint-Datei mit allen Liedern)
+// Projekt, Schlüssel "presentSlides": { files: [{ fp, name, count, at, auto, plan, slides: [{ t, b, song, type, part, n, u }] }] }
+// (js/core/slidemap.js; höchstens 12 Dateien und 1 MB, neueste zuerst). Folientexte kommen nur vom Helfer (POST mit Schlüssel),
+// die Oberfläche ändert nur die Zuordnung (presentation.slides.set) – alles wird beim Lesen und Schreiben bereinigt.
+
+static QJsonArray songIds(const QJsonArray &songs)
+{
+    QJsonArray ids;
+    for (const QJsonValue &v : songs)
+        ids.append(v.toObject().value("id"));
+    return ids;
+}
+
+/** gespeicherte Dateien, bereinigt (nur vorhandene Lieder, Grenzen) */
+QJsonObject LdcApi::presentSlideStore()
+{
+    return presentJs("cleanStore", QJsonArray{ LdcProjectData::forDoc(m_doc)->value("presentSlides"), songIds(presentSongList()) }, "slidemap").toObject();
+}
+
+void LdcApi::presentSlideSave(const QJsonObject &store)
+{
+    LdcProjectData::forDoc(m_doc)->setValue("presentSlides", store);
+}
+
+/** Ablauf für die Reihenfolge der Lieder: gewünscht → in der Datei gemerkt → laufender Gottesdienst → „Ablauf“ der Einstellung → neuester */
+qint64 LdcApi::presentPlanFor(const QJsonObject &file, qint64 wanted)
+{
+    const QJsonArray plans = presentPlans();
+    auto has = [&](qint64 id) {
+        for (const QJsonValue &v : plans)
+            if (id >= 0 && v.toObject().value("id").toInteger(-1) == id)
+                return true;
+        return false;
+    };
+    if (has(wanted))
+        return wanted;
+    if (has(file.value("plan").toInteger(-1)))
+        return file.value("plan").toInteger(-1);
+    qint64 newest = -1;
+    for (const QJsonValue &v : plans)
     {
-        qWarning().noquote() << "LightDeck: presentmatch.decide:" << res.toString();
-        return QJsonValue();
+        if (v.toObject().value("running").toBool())
+            return v.toObject().value("id").toInteger(-1);
+        newest = qMax(newest, v.toObject().value("id").toInteger(-1));
     }
-    return QJsonDocument::fromJson(json.property("stringify").call({ res }).toString().toUtf8()).object();
+    const qint64 cue = presentCfg(m_doc).value("slideCue").toInteger(-1);
+    return has(cue) ? cue : newest;
+}
+
+static QJsonArray planSongs(const QJsonArray &plans, qint64 id)
+{
+    for (const QJsonValue &v : plans)
+        if (v.toObject().value("id").toInteger(-1) == id)
+            return v.toObject().value("songs").toArray();
+    return QJsonArray();
+}
+
+/**
+ * Meldung des Helfers mit Datei-Angaben: Kennung (fp) und Folien-Nummer ins Ereignis; neue Datei mit Folienliste → Vorschlag speichern.
+ * Antwort-Zusatz: want = "slides", wenn die Datei unbekannt ist und die Liste fehlt (der Helfer schickt sie dann).
+ */
+QJsonObject LdcApi::presentSlidesIncoming(const QJsonObject &o, QJsonObject &ev)
+{
+    const QJsonObject file = o.value("file").toObject();
+    const QString fp = presentJs("cleanFp", QJsonArray{ file.value("fp") }, "slidemap").toString();
+    if (fp.isEmpty())
+        return QJsonObject();
+    ev.insert("fp", fp);
+    const int slide = o.value("slide").isDouble() ? o.value("slide").toInt(-1) : -1;
+    if (slide >= 1 && slide <= 100000)
+        ev.insert("slide", slide - 1);
+    const QJsonArray files = LdcProjectData::forDoc(m_doc)->value("presentSlides").toObject().value("files").toArray();
+    bool known = false;
+    for (const QJsonValue &v : files)
+        known = known || v.toObject().value("fp").toString() == fp;
+    if (known)
+        return QJsonObject{ { "slides", "known" } };
+    // höchstens eine neue Datei je Sekunde (Vorschlag kostet Rechenzeit; der Helfer schickt die Liste dann gleich noch einmal)
+    if (!o.value("slides").isArray() || !presentRate(m_presentNewFiles, 1, 1000))
+        return QJsonObject{ { "want", "slides" } };
+    const QJsonArray songs = presentSongList();
+    const qint64 plan = presentPlanFor(QJsonObject(), -1);
+    const QJsonObject store = presentSlideStore();
+    const QJsonObject entry = presentJs("newFile", QJsonArray{ fp, file.value("name"), file.value("count"), o.value("slides"), songs,
+                                                               planSongs(presentPlans(), plan), plan, store.value("files"),
+                                                               QDateTime::currentDateTime().toString(Qt::ISODate) }, "slidemap").toObject();
+    if (entry.isEmpty())
+        return QJsonObject();
+    QJsonArray list = store.value("files").toArray();
+    list.prepend(entry);
+    presentSlideSave(presentJs("cleanStore", QJsonArray{ QJsonObject{ { "files", list } }, songIds(songs) }, "slidemap").toObject());
+    m_log.add(QStringLiteral("Präsentation"), QString(), QString(), "presentation.slides",
+              QString("neue Datei „%1“, %2 Folien – Zuordnung vorgeschlagen").arg(entry.value("name").toString().left(60)).arg(entry.value("slides").toArray().size()), QString());
+    broadcast("project", "presentation.slides", QJsonObject{ { "fp", fp }, { "new", true } });
+    return QJsonObject{ { "slides", "new" } };
+}
+
+/** bereinigte Datei im Zwischenspeicher der QJSEngine (slidemap.js) – je Meldung wird nur bei Änderung umgewandelt */
+bool LdcApi::presentSlideCache(const QString &fp)
+{
+    const QString rev = QString("%1:%2").arg(extraRev("presentSlides")).arg(extraRev("songs"));
+    if (presentJs("cached", QJsonArray{ fp, rev }, "slidemap").toBool())
+        return true;
+    for (const QJsonValue &v : LdcProjectData::forDoc(m_doc)->value("presentSlides").toObject().value("files").toArray())
+        if (v.toObject().value("fp").toString() == fp)
+            return presentJs("cacheFile", QJsonArray{ fp, rev, v, presentSongList() }, "slidemap").toBool();
+    return false;
+}
+
+/** Folie der Datei → Lied + Teil aus der gespeicherten Zuordnung (sonst unverändert) */
+QJsonObject LdcApi::presentResolveSlide(const QJsonObject &ev)
+{
+    const QString fp = ev.value("fp").toString();
+    const int slide = ev.value("slide").toInt(-1);
+    if (fp.isEmpty() || slide < 0 || ev.value("type").toString() == "blank" || !presentSlideCache(fp))
+        return ev;
+    const QJsonObject r = presentJs("cachedResolve", QJsonArray{ fp, slide }, "slidemap").toObject();
+    if (r.isEmpty())
+        return ev;
+    QJsonObject out = ev;
+    const QString type = r.value("type").toString();
+    out.insert("label", QString());
+    if (type != "song")
+    {
+        out.insert("type", type);
+        out.insert("title", type == "blank" ? QString() : out.value("title").toString());
+        out.insert("ref", fp + "#" + QString::number(slide));
+        return out;
+    }
+    QString title;
+    for (const QJsonValue &v : presentSongList())
+        if (v.toObject().value("id").toString() == r.value("songId").toString())
+            title = v.toObject().value("title").toString();
+    out.insert("type", "song");
+    out.insert("songId", r.value("songId"));
+    out.insert("title", title);
+    out.insert("label", r.value("label"));
+    out.insert("occ", r.value("occ"));
+    out.insert("ref", fp + "#" + QString::number(r.value("start").toInt()));
+    return out;
 }
 
 void LdcApi::presentIncoming(const QJsonObject &ev, bool now)
@@ -263,14 +428,64 @@ void LdcApi::presentIncoming(const QJsonObject &ev, bool now)
     m_presentQuiet.start();   // Ruhe: schnelles Durchklicken schaltet nur einmal
 }
 
-void LdcApi::applyPresentEvent(const QJsonObject &evIn)
+void LdcApi::applyPresentEvent(const QJsonObject &evRaw)
 {
     const QJsonObject cfg = presentCfg(m_doc);
     // gleiche Rohmeldung (Abfrage ohne Änderung): gar nicht erst zuordnen
-    const QString raw = QString::fromUtf8(QJsonDocument(evIn).toJson(QJsonDocument::Compact));
+    const QString raw = QString::fromUtf8(QJsonDocument(evRaw).toJson(QJsonDocument::Compact));
     if (raw == m_presentRawSig && !m_presentSig.isEmpty())
         return;
     m_presentRawSig = raw;
+    // eine Datei mit allen Liedern: Folie → Lied + Teil aus der Folien-Zuordnung (nicht im einfachen Modus)
+    const QJsonObject evIn = followMode(cfg) == "songs" ? evRaw : presentResolveSlide(evRaw);
+    m_presentState.insert("file", evRaw.contains("fp") ? QJsonValue(QJsonObject{ { "fp", evRaw.value("fp") }, { "slide", evRaw.value("slide") } }) : QJsonValue());
+    if (followMode(cfg) == "songs")
+    {
+        // einfacher Modus: leere Folie oder Titelfolie = nächster Ablauf-Schritt (einmal je Grenze, nur vorwärts), sonst bleibt das Licht
+        const int no = evRaw.contains("slide") ? evRaw.value("slide").toInt(-1) : evRaw.value("index").toInt(-1);
+        if (no >= 0)
+        {
+            // Folie aus der gespeicherten Liste (Zwischenspeicher), sonst aus der Meldung selbst
+            QJsonValue b;
+            if (evRaw.contains("fp") && evRaw.contains("slide") && presentSlideCache(evRaw.value("fp").toString()))
+                b = presentJs("cachedBoundary", QJsonArray{ evRaw.value("fp"), evRaw.value("slide") }, "slidemap");
+            if (!b.isBool())
+                b = presentJs("isBoundary", QJsonArray{ QJsonObject{ { "t", evRaw.value("text").toString().left(1000) }, { "b", evRaw.value("type").toString() == "blank" } },
+                                                        presentSongList() }, "slidemap");
+            const bool boundary = b.toBool();
+            const bool follow = cfg.value("enabled").toBool() && m_presentFollow && !m_presentPaused;
+            const qint64 slideCue = cfg.value("slideCue").toInteger(-1);
+            if (evRaw.value("fp").toString() != m_presentSlideFp)
+            {
+                m_presentSlideFp = evRaw.value("fp").toString();   // andere Datei: von vorn
+                m_presentSlideNo = -1;
+                m_presentBoundary = false;
+            }
+            // nur Neuland zählt: zurückblättern und wieder vor schaltet nicht noch einmal
+            const bool forward = no > m_presentSlideNo;
+            const bool next = boundary && !m_presentBoundary && forward;
+            if (next && m_presentPaused && cfg.value("enabled").toBool() && m_presentFollow)
+                m_presentPaused = false;   // Hand hatte Vorrang: ab dem nächsten Lied wieder folgen (dieser Schritt kam schon von Hand)
+            else if (follow && next && slideCue >= 0 && presentRate(m_presentActs, 5, 1000))
+                runPresentAction("cue", slideCue, QString("Folie %1: neues Lied").arg(no + 1));
+            if (forward)
+            {
+                m_presentBoundary = boundary;
+                m_presentSlideNo = no;
+            }
+        }
+        m_presentSig = raw;
+        m_presentState.insert("item", QJsonObject{ { "title", evRaw.value("title") }, { "type", evRaw.value("type") }, { "index", evRaw.value("index") },
+                                                   { "source", evRaw.value("source") } });
+        m_presentState.insert("action", "step");
+        for (const char *k : { "match", "part", "unknown", "other" })
+            m_presentState.insert(k, QJsonValue());
+        m_presentState.insert("at", QDateTime::currentDateTime().toString(Qt::ISODate));
+        m_presentState.insert("follow", m_presentFollow);
+        m_presentState.insert("paused", m_presentPaused);
+        broadcast("project", "presentation.state", m_presentState);
+        return;
+    }
     const SongCursor cur = songCursor();
     const QJsonObject d = presentDecide(evIn, QJsonObject{ { "song", cur.song }, { "index", cur.running ? cur.index : -1 } }).toObject();
     const QJsonObject ev = d.isEmpty() ? evIn : d.value("event").toObject();
@@ -361,7 +576,7 @@ void LdcApi::presentManual(const QString &method, const QJsonObject &params)
     if (m_presentDriving || !cfg.value("enabled").toBool() || !m_presentFollow)
         return;
     const QString mode = followMode(cfg);
-    if (method.startsWith("cue.") && mode != "cues")
+    if (method.startsWith("cue.") && mode == "parts")
         return;
     // Lernen: unbekanntes Lied in der Präsentation, Lied von Hand gewählt → merken
     const QJsonObject unk = m_presentState.value("unknown").toObject();
@@ -507,8 +722,8 @@ bool LdcApi::handlePresentHttp(QHttpRequest *req, QHttpResponse *resp)
     if (post)
     {
         const QByteArray body = req->body();
-        if (body.size() > 64 * 1024)
-            return error(413, "invalid", "Meldung zu groß (höchstens 64 KB)");
+        if (body.size() > 1024 * 1024)
+            return error(413, "invalid", "Meldung zu groß (höchstens 1 MB)");
         QJsonParseError perr;
         const QJsonDocument doc = QJsonDocument::fromJson(body, &perr);
         if (perr.error != QJsonParseError::NoError || !doc.isObject())
@@ -520,13 +735,21 @@ bool LdcApi::handlePresentHttp(QHttpRequest *req, QHttpResponse *resp)
             const QJsonValue v = o.contains(a) ? o.value(a) : o.value(b);
             return v.isString() ? v.toString().left(1000) : v.isDouble() ? QString::number(v.toDouble()) : QString();
         };
-        const QJsonObject ev{ { "source", sources.contains(src) ? src : QStringLiteral("http") }, { "title", text("song", "title") },
-                              { "ref", text("ref", "ref") }, { "type", text("type", "type") }, { "label", text("part", "label") },
-                              { "index", o.value("index").isDouble() ? o.value("index").toInt(-1) : -1 }, { "text", text("text", "slide") } };
+        QJsonObject ev{ { "source", sources.contains(src) ? src : QStringLiteral("http") }, { "title", text("song", "title") },
+                        { "ref", text("ref", "ref") }, { "type", text("type", "type") }, { "label", text("part", "label") },
+                        { "index", o.value("index").isDouble() ? o.value("index").toInt(-1) : -1 }, { "text", text("text", "text") } };
+        // eine Datei mit allen Liedern: Kennung, Folien-Nummer, einmal je Datei die Folienliste (Folien-Zuordnung)
+        QJsonObject out{ { "ok", true } };
+        if (o.value("file").isObject())
+        {
+            const QJsonObject extra = presentSlidesIncoming(o, ev);
+            for (auto it = extra.begin(); it != extra.end(); ++it)
+                out.insert(it.key(), it.value());
+        }
         if (!wasConnected)
             broadcast("project", "presentation.state", m_presentState);
         presentIncoming(ev, false);
-        return reply(200, QJsonObject{ { "ok", true } });
+        return reply(200, out);
     }
     // veraltet, bleibt für vorhandene Einrichtungen: sofort übernehmen, Antwort mit Stimmung
     resp->setHeader("Deprecation", "true");
@@ -723,6 +946,95 @@ QJsonValue LdcApi::dispatchPresent(const QString &method, const QJsonObject &par
             applyPresentEvent(m_presentEvent);
         }
         return m_presentState;
+    }
+    if (method.startsWith("presentation.slides."))
+    {
+        // Folien-Zuordnung (Einrichten › Gottesdienst › Präsentation › „Folien zuordnen“)
+        const QJsonArray songs = presentSongList();
+        const QJsonArray plans = presentPlans();
+        QJsonObject store = presentSlideStore();
+        QJsonArray files = store.value("files").toArray();
+        const QString fp = presentJs("cleanFp", QJsonArray{ params.value("fp") }, "slidemap").toString();
+        int at = -1;
+        for (int i = 0; i < files.size(); i++)
+            if (!fp.isEmpty() && files.at(i).toObject().value("fp").toString() == fp)
+                at = i;
+        if (method == "presentation.slides.list")
+        {
+            QJsonArray out;
+            for (const QJsonValue &v : files)
+            {
+                const QJsonObject f = v.toObject();
+                int unsure = 0, n = 0;
+                const QJsonArray sl = f.value("slides").toArray();
+                for (int i = 0; i < sl.size(); i++)
+                {
+                    const QJsonObject x = sl.at(i).toObject();
+                    unsure += x.value("u").toInt() && x.value("n").toInt() ? 1 : 0;
+                    n += x.value("n").toInt() && x.value("type").toString() == "song" ? 1 : 0;
+                }
+                out.append(QJsonObject{ { "fp", f.value("fp") }, { "name", f.value("name") }, { "count", f.value("count") }, { "at", f.value("at") },
+                                        { "auto", f.value("auto") }, { "plan", f.value("plan") }, { "songs", n }, { "unsure", unsure } });
+            }
+            return QJsonObject{ { "files", out }, { "plans", plans }, { "current", m_presentState.value("file") } };
+        }
+        if (at < 0)
+        {
+            errCode = "notfound"; errMsg = "Datei unbekannt – einmal die Bildschirmpräsentation mit dem Helfer starten";
+            return QJsonValue();
+        }
+        QJsonObject file = files.at(at).toObject();
+        if (method == "presentation.slides.get")
+            return QJsonObject{ { "file", file }, { "songs", songs }, { "plans", plans }, { "plan", presentPlanFor(file, -1) }, { "current", m_presentState.value("file") } };
+        if (method == "presentation.slides.suggest")
+        {
+            if (!presentRate(m_presentSuggests, 3, 1000))
+            {
+                errCode = "busy"; errMsg = "Zu viele Anfragen – kurz warten";
+                return QJsonValue();
+            }
+            // nur vorschlagen (nicht speichern): Reihenfolge aus dem gewählten Ablauf, Liedtexte anderer Dateien
+            const qint64 plan = presentPlanFor(file, params.value("plan").toInteger(-1));
+            const QJsonValue sl = presentJs("resuggest", QJsonArray{ file, songs, planSongs(plans, plan), files }, "slidemap");
+            return QJsonObject{ { "slides", sl }, { "plan", plan } };
+        }
+        if (method == "presentation.slides.set")
+        {
+            if (!params.value("slides").isArray() || params.value("slides").toArray().size() > 1000)
+            {
+                errCode = "invalid"; errMsg = "\"slides\" (Zuordnung je Folie) fehlt";
+                return QJsonValue();
+            }
+            const qint64 plan = params.contains("plan") ? params.value("plan").toInteger(-1) : file.value("plan").toInteger(-1);
+            file = presentJs("applyMapping", QJsonArray{ file, params.value("slides"), songIds(songs), plan,
+                                                         QDateTime::currentDateTime().toString(Qt::ISODate) }, "slidemap").toObject();
+            if (file.isEmpty())
+            {
+                errCode = "invalid"; errMsg = "Zuordnung ungültig";
+                return QJsonValue();
+            }
+            files.removeAt(at);
+            files.prepend(file);
+        }
+        else if (method == "presentation.slides.delete")
+            files.removeAt(at);
+        else
+        {
+            errCode = "unknown"; errMsg = "Unbekannte Methode: " + method;
+            return QJsonValue();
+        }
+        store.insert("files", files);
+        presentSlideSave(store);
+        m_log.add(QStringLiteral("Präsentation"), QString(), QString(), method, QString("„%1“").arg(file.value("name").toString().left(60)), QString());
+        broadcast("project", "presentation.slides", QJsonObject{ { "fp", fp } });
+        // gleich wirken lassen: die aktuelle Folie neu zuordnen
+        if (!m_presentEvent.isEmpty() && m_presentEvent.value("fp").toString() == fp)
+        {
+            m_presentSig.clear();
+            m_presentRawSig.clear();
+            applyPresentEvent(m_presentEvent);
+        }
+        return method == "presentation.slides.set" ? QJsonValue(QJsonObject{ { "file", file } }) : QJsonValue(QJsonObject{ { "deleted", fp } });
     }
     if (method == "presentation.helper")
     {

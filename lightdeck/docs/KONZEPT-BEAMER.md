@@ -1,6 +1,7 @@
 # Konzept: Liedtext-/Beamer-Anbindung – das Licht folgt der Folie (Paket 5)
 
 Stand 2026-12-29 – Konzept; **B1, B2 und B3 gebaut** (Freigabe des Users vom 2026-12-29, B4 nicht). Umsetzung siehe Abschnitt 8.
+Nachtrag: **Folien-Zuordnung für eine PowerPoint-Datei mit allen Liedern** gebaut (Abschnitt 9).
 Herkunft: Ideen-Sammlung 3, Punkt E.15 „Beamer/Liedtext-Anbindung“ (`KONZEPT-IDEEN-3.md`, freigegeben als Paket 5), Notion-Ticket „Paket 5“.
 Vorgänger: `KONZEPT-LIEDER-AUSWAHL.md` A.7 („Folien-Kopplung: Folienname ‚Refrain 1‘ → Teil ‚Refrain‘“).
 
@@ -305,3 +306,85 @@ Zugangsdaten bleiben im Gerät (Schlüssel in QSettings, `presentMap` ohne Felde
    (nicht beim Antippen eines Teils).
 9. Kleinigkeiten: Protokollzeile mit „%1“ im Titel, UUID-Prüfung `anchoredPattern`, UDP-Flut wird im nächsten Durchlauf weiter gelesen,
    Fehlertexte auf 200 Zeichen gekürzt. Helfer: Schlüssel auch über `LIGHTDECK_KEY`, kein Proxy.
+
+## 9. PowerPoint: Folien-Zuordnung für eine Datei mit allen Liedern (2026-12-29)
+
+Notion-Ticket „PowerPoint: Folien-Zuordnung für eine Datei mit allen Liedern“ (Projekt LightDeck Console, gehört zu Paket 5).
+
+### 9.1 Ausgangslage und freigegebenes Konzept
+Rückmeldung des Users: meist **eine** PowerPoint-Datei mit allen Liedern in Reihenfolge, oft **ohne Liedtitel**; manchmal eine Titelfolie,
+Trenner gemischt oder gar keine. Abschnitte und Notizen-Marken (B3) gibt es daher meist nicht. Freigegeben:
+1. **Helfer** sendet zusätzlich (Start der Präsentation und bei Änderung) Folienzahl, Datei-Kennung (Dateiname + Prüfsumme aller Folientexte)
+   und je Folie den kurzen sichtbaren Text (300 Zeichen je Folie, 200 000 zusammen) und „leer“. Die Liste nur einmal je Datei/Prüfsumme,
+   danach nur die Nummer. POST mit Schlüssel in der Kopfzeile bleibt; SHA-256 in Oberfläche und Hilfe aktuell.
+2. **Server** speichert Folienliste und Zuordnung je Datei im Projekt (begrenzt), prüft und kürzt alles (fremde Daten).
+3. **Vorschlag** (reines Modul `js/core/slidemap.js`, Unit-Tests): Titelfolie = kurzer Text, der einem LightDeck-Lied ähnelt; leere Folie =
+   Trenner; sonst Reihenfolge der Lieder im Gottesdienst-Ablauf und Zerlegung nach Text-Ähnlichkeit (Refrain-Wiederholung, Zahl der Lieder
+   aus dem Ablauf als Vorgabe, dynamische Programmierung). Teile: wiederholter Block = Refrain, übrige der Reihe nach Strophe 1, 2, 3, kurze
+   Ränder Intro/Schluss; knappe Stellen „unsicher“.
+4. **Oberfläche** Einrichten › Gottesdienst › Präsentation › „Folien zuordnen“: Folien mit Textausschnitt, gruppiert und farbig je Lied mit
+   Teil-Marken; Grenzen und Teil-Anfänge per Tippen oder Ziehen, Lied wählen, Teil ändern, Folie als kein Lied/Lesung/Ansage; „Vorschlag
+   übernehmen“/„Neu vorschlagen“; je Datei gespeichert, gilt beim nächsten Mal sofort; andere Datei mit denselben Liedern → über die Liedtexte.
+   Handy, Tablet und PC mit Touch.
+5. **Einfacher Modus** „Neues Lied = nächster Ablauf-Schritt“: leere Folie oder Titelfolie schaltet den Ablauf weiter, sonst bleibt das Licht.
+6. **Folgen** über die Zuordnung (Folie → Lied + Teil) auf dem vorhandenen Weg `song.go`, mit denselben Regeln (Hand hat Vorrang,
+   Nicht-Lied-Stimmung, unbekannt → Licht bleibt).
+
+### 9.2 Umsetzung
+| Teil | Datei |
+|---|---|
+| Vorschlag, Prüfen, Folgen, Bearbeiten (rein) | `web/js/core/slidemap.js` – `cleanSlides/cleanFile/cleanStore` (Grenzen), `suggest`, `resolve`, `setBorder/moveBorder/removeBorder/setSong/setPart/setType`, `isBoundary` (einfacher Modus); `presentmatch.js`: `songId` (nur vom Server gesetzt), `textType` |
+| Server | `server/ldcapi_present.cpp`: `presentJs` (eine QJSEngine für presentmatch.js + slidemap.js), `presentSlidesIncoming` (POST mit `file`/`slide`/`slides`, Antwort `want: "slides"` bei unbekannter Datei), `presentResolveSlide` (Folie → Lied/Teil vor `decide`, Kennung `fp#Liedanfang` für „nächstes Lied“), einfacher Modus `follow: "songs"`, API `presentation.slides.list/get/suggest/set/delete` (Techniker); `ldcapi_songs.cpp`: `presentPlans()` (Abläufe mit Liedern); Grenze für POST 1 MB (`qhttpconnection.cpp`) |
+| Helfer | `web/tools/lightdeck-powerpoint.ps1`: Texte aller Formen je Folie (`Shapes…TextFrame.TextRange.Text`), Prüfsumme SHA-256 (32 Hex-Zeichen), Liste neu bei anderer Datei/Folienzahl bzw. alle 60 s, nur einmal gesendet (bzw. auf `want`) |
+| Oberfläche | `web/js/slidemapui.js` (Liste, Tippen, ⇕ ziehen per Maus/Finger/Stift, ▲/▼, Auswahl Lied/Teil/Art, aktuelle Folie „◀ jetzt“), Einbindung in `service.js` (nur bei Programm „PowerPoint“; Folgen-Auswahl „einfach: …“), `css/ldc.css` |
+| Hilfe/Übersetzung | `hilfe/*/ANLEITUNG.md` (Abschnitt „PowerPoint: eine Datei mit allen Liedern“), `lang/*/praesentation.json` |
+
+**Speicher:** Projekt-Schlüssel `presentSlides` = `{ files: [{ fp, name, count, at, auto, plan, slides: [{ t, b, song, type, part, n, u }] }] }`,
+neueste zuerst, höchstens 12 Dateien und 1 MB (ältere fallen weg). Texte kommen nur vom Helfer; die Oberfläche ändert nur die Zuordnung
+(`presentation.slides.set` übernimmt die Texte aus dem gespeicherten Eintrag). Beim Lesen wird alles erneut bereinigt (nur vorhandene Lieder,
+bekannte Arten und Teil-Marken `verse 2`, `chorus` …).
+
+**Wie der Vorschlag zerlegt (ohne Titel und Trenner):**
+1. Ähnlichkeit je Folienpaar: tf-idf-Kosinus über Wörter (ohne häufige Wörter in 6 Sprachen, einfacher Wortstamm), gleicher Text = 1;
+   vorab berechnet für Folien bis 60 auseinander (QJSEngine: 400 Folien ≈ 0,1 s, 1000 Folien ≈ 0,35 s).
+2. Gruppen gleicher Texte (Ähnlichkeit ≥ 0,8) = wiederkehrende Blöcke (Refrain).
+3. Feste Grenzen: Titelfolie (kurz, passt zu einem Lied-Titel, kommt nicht wörtlich wieder), leere Folie, Lesung/Ansage zwischen leeren
+   Folien („Lesung: …“, „Abkündigungen“ …), bekannte Liedtexte anderer, schon zugeordneter Dateien.
+4. Zahl der Lieder k = Lieder des Ablaufs (beginnt die Datei mit einem erkannten Lied, zählen die davor nicht). Dynamische Programmierung
+   über alle Zerlegungen in k Stücke: Kosten je Grenze = Ähnlichkeit, die über die Grenze reicht (Fenster 30 Folien, gleicher Text zählt 1,5),
+   Bonus direkt nach dem letzten Refrain, kurzer Abschluss („Amen“) gehört zum Lied davor; sanfte Vorgabe ähnlicher Längen.
+5. „Unsicher“: Grenze ein, zwei Folien daneben wäre kaum teurer (Abstand < 0,25), kurze Folie an der Grenze (Schluss oder Intro?), Lied ohne
+   Wiederholung (Choral), ohne Ablauf nur geraten.
+6. Lieder: Titel und bekannte Texte zuerst, die übrigen Stücke in der Reihenfolge des Ablaufs. Teile: häufigster wiederholter Block =
+   Refrain, anderer wiederholter Block = Bridge, einmalige Blöcke Strophe 1, 2 … (zwei „volle“ Folien = zwei Strophen, halbe Strophen bleiben
+   zusammen), kurzer Ruf vorne = Intro, kurzer letzter Block = Schluss; mehr Strophen als das Lied hat → Bridge bzw. Schluss des Lieds.
+
+**Folgen:** Folie i → `resolve` → Lied-ID, Teil-Marke und Vorkommen (zweiter Refrain = zweiter Refrain des Lieds) → `presentmatch.decide` →
+`song.go`. Leere Folie/kein Lied → Licht bleibt, Lesung/Ansage → eigene Stimmung. Eine gespeicherte Zuordnung geht vor Abschnitt/Notiz.
+**Einfacher Modus** (`follow: "songs"`, Ablauf = „Ablauf“ der Einstellung): Grenze (leere Folie oder Titelfolie) → `cue.go`, einmal je
+Grenze und nur vorwärts (zurückblättern schaltet nicht); nach einem Eingriff von Hand folgt er ab der nächsten Grenze wieder, ohne diesen
+Schritt noch einmal zu machen.
+
+**Grenzen (bewusst):** Lesungen/Ansagen ohne leere Folie davor und danach erkennt der Vorschlag nicht von selbst (antippen → Art).
+Eine einmalige Folie zwischen dem letzten Refrain des einen und dem ersten Refrain des nächsten Lieds ist mehrdeutig; der Vorschlag
+nimmt sie zum nächsten Lied (Strophe 1) und markiert knappe Fälle. Ohne Ablauf und ohne Titel/Trenner ist alles nur geraten (unsicher).
+Schnelles Durchklicken (< 300 ms je Folie) über eine leere Folie hinweg verpasst im einfachen Modus die Grenze.
+
+### 9.3 Testen
+- Unit `tests/slidemap.test.mjs`: vier Lieder ohne Titel/Trenner mit wiederholten Refrains → 100 % der Folien im richtigen Lied, Teile
+  (Strophe 1/2, Refrain, Bridge, Intro, Schluss) richtig; mit Titelfolien; mit leeren Trennern (auch weniger Trenner als Lieder); Lesung
+  zwischen Trennern; kurzer Abschluss „Amen“; andere Datei mit denselben Liedern in anderer Reihenfolge (über die Texte); „unsicher“
+  (Choral ohne Refrain, ohne Ablauf); Bearbeiten (Grenze setzen/verschieben/entfernen, Lied, Teil, Art); feindliche Daten (1500 Folien à
+  5000 Zeichen mit Steuerzeichen → 1000 Folien, je ≤ 300, zusammen ≤ 200 000; Kennung nur Hex; unbekannte Lieder/Arten/Teile verworfen;
+  höchstens 12 Dateien/1 MB).
+- API `tests/present_follow.test.mjs`: unbekannte Datei → `want: "slides"`; Liste → automatische Zuordnung nach Ablauf; Folgen schaltet
+  Lied und Teil (Strophe, Refrain, zweiter Refrain, Bridge, zweites Lied); Zuordnung ändern (Lesung, unbekanntes Lied verworfen, Texte
+  bleiben vom Helfer); dieselbe Datei nutzt die gespeicherte Zuordnung; Rechte (Gast nicht); „Neu vorschlagen“ speichert nicht; feindliche
+  Liste (1200 Folien, Steuerzeichen, HTML, riesiger Name, falsche Kennung, > 1 MB, > 12 Dateien); einfacher Modus (leere Folie/Titel →
+  nächster Schritt, nur einmal, nicht beim Zurückblättern).
+- Browser `tests/web_live.test.mjs` „Folien zuordnen …“: Vorschlag mit zwei Liedern, Grenze per ▲ und per Ziehen verschieben, Teil ändern,
+  gespeichert; dieselbe Datei → gespeicherte Zuordnung schaltet, aktuelle Folie markiert; Texte nur als Text.
+- Fotos `dev/slidemap-shots.mjs` (Handy, Tablet hoch/quer, PC; Ziehen per Finger geprüft).
+- Windows-CI prüft die Syntax des Helfers mit Windows PowerShell 5.1. **Nicht geprüft:** der Helfer mit echtem PowerPoint (COM:
+  `Shapes`, `HasTextFrame`, `SlideIndex`) – nur beim User.
+

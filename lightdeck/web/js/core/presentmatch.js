@@ -7,6 +7,7 @@
 //   { source, title, ref, type: 'song'|'reading'|'other'|'blank'|'', label, occ, index, text }
 //   occ = das wievielte Vorkommen der Marke in diesem Element (OpenLP/ProPresenter, sonst 0)
 //   ref = stabile Kennung im Programm (OpenLP-Element-ID, ProPresenter-UUID, SongBeamer-Datei, PowerPoint Datei#Abschnitt)
+//   songId = Lied aus der Folien-Zuordnung (slidemap.js) – setzt nur der Server, nie eine Quelle
 // Lieder (vom Server): [{ id, title, parts: [{ kind, name }] }] – parts = Schritte des Lied-Ablaufs in der Reihenfolge
 // Gelerntes (Projekt, Schlüssel "presentMap"): { songs: [{ source, ref, title, song }], parts: [{ label, kind }] }
 //   („ref“ statt „key“: Felder namens key gelten im Export als geheim und würden entfernt)
@@ -95,6 +96,9 @@ export function matchSong(ev, songs, map) {
   const nt = normTitle(ev && ev.title);
   const learned = (map && Array.isArray(map.songs)) ? map.songs : [];
   const ref = cleanText(ev && ev.ref, LIMITS.ref), src = cleanText(ev && ev.source, LIMITS.source);
+  // Folien-Zuordnung (slidemap.js, vom Server aus der gespeicherten Zuordnung gesetzt): Lied steht fest
+  const sid = ev && typeof ev.songId === 'string' ? ev.songId : '';
+  if (sid && byId(sid)) { const s = byId(sid); out.song = s.id; out.title = s.title || ''; out.how = 'map'; out.score = 1; return out; }
   let hit = null;
   if (ref) for (const m of learned) if (m && m.ref && m.ref === ref && (!m.source || !src || m.source === src) && byId(m.song)) { hit = m; break; }
   if (!hit && nt) for (const m of learned) if (m && normTitle(m.title) === nt && byId(m.song)) { hit = m; break; }
@@ -139,6 +143,14 @@ const TYPE_WORDS = {
   other: ['ansage', 'ansagen', 'abkuendigung', 'abkuendigungen', 'announcement', 'announcements', 'predigt', 'sermon', 'info', 'aankondiging', 'preek',
     'annonce', 'annonces', 'anuncio', 'anuncios', 'ogloszenie', 'ogloszenia', 'kazanie', 'homilia', 'gebet', 'prayer', 'begruessung', 'welcome', 'segen', 'blessing'],
 };
+
+/** Art des Inhalts aus dem Anfang eines Folientexts („Lesung: Jesaja 40“, „Abkündigungen“, „Predigt“): 'reading' | 'other' | '' */
+export function textType(text) {
+  const first = String(text || '').split('\n')[0];
+  const words = fold(cleanText(first, 80)).split(/[^a-z]+/).filter((w) => w).slice(0, 3);
+  for (const type in TYPE_WORDS) for (const w of words) if (TYPE_WORDS[type].indexOf(w) >= 0) return type;
+  return '';
+}
 
 /** Marke vereinfachen: gefaltet, Klammern weg, Satzzeichen zu Leerzeichen */
 export function normLabel(s) {
@@ -224,6 +236,7 @@ export function cleanEvent(raw) {
     occ: isFinite(Number(r.occ)) && Number(r.occ) >= 1 && Number(r.occ) < 1000 ? Math.floor(Number(r.occ)) : 0,
     index: isFinite(idx) && idx >= 0 && idx < 100000 ? Math.floor(idx) : -1,
     text: cleanText(r.text, LIMITS.text),
+    songId: cleanText(r.songId, 100),
   };
 }
 
