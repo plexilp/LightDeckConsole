@@ -476,6 +476,23 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
              << (reqUrl.startsWith("/api/v2/template/") ? QStringLiteral("/api/v2/template/…")
                  : reqUrl == "/api/v2/present" ? reqUrl : req->url().toString());
 
+    // LightDeck Console: Schutz vor DNS-Rebinding für alle Adressen – eine fremde Webseite kann ihren Namen auf die Adresse
+    // des Geräts zeigen lassen und dann z. B. Mediendateien oder die alte Oberfläche auslesen (GET sendet keinen Origin).
+    // Erlaubt sind nur lokale Namen (IP, localhost, Name ohne Punkt, .local, .fritz.box …) und LDC_ALLOWED_HOSTS.
+    if (!LdcAuth::requestHostLocal(req))
+    {
+        const QByteArray body = QByteArrayLiteral(
+            "403 - LightDeck Console: Dieser Name ist nicht freigegeben. Bitte die IP-Adresse oder einen lokalen Namen verwenden "
+            "oder den Namen in LDC_ALLOWED_HOSTS eintragen.\n"
+            "403 - LightDeck Console: This host name is not allowed. Use the IP address or a local name, "
+            "or add the name to LDC_ALLOWED_HOSTS.\n");
+        resp->setHeader("Content-Type", "text/plain; charset=utf-8");
+        resp->setHeader("Content-Length", QString::number(body.size()));
+        resp->writeHead(403);
+        resp->end(body);
+        return;
+    }
+
     // LightDeck Console: Zertifikat-Seite und CA-Download (immer ohne Anmeldung, auch über HTTP), Umleitung auf HTTPS
     if (m_ldcHttps && m_ldcHttps->handleHttp(req, resp))
         return;

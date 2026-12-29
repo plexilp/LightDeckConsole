@@ -523,6 +523,21 @@ bool LdcAuth::originAllowed(const QHttpRequest *req)
     return hostLooksLocal(o.host());
 }
 
+bool LdcAuth::requestHostLocal(const QHttpRequest *req)
+{
+    if (req == nullptr)
+        return false;
+    const QString hostHdr = req->header("Host").trimmed();
+    if (hostHdr.isEmpty())
+        return true; // HTTP/1.0-Werkzeug, Browser senden immer einen Host
+    static const QRegularExpression hostPortRx(QStringLiteral("^(\\[[0-9a-fA-F:.]+\\]|[A-Za-z0-9._-]+)(:\\d{1,5})?$"));
+    const QRegularExpressionMatch m = hostPortRx.match(hostHdr);
+    if (!m.hasMatch())
+        return false;
+    const QString h = m.captured(1);
+    return hostLooksLocal(h.startsWith('[') ? h.mid(1, h.size() - 2) : h);
+}
+
 bool LdcAuth::hostLooksLocal(const QString &hostIn)
 {
     const QString h = hostIn.toLower().trimmed();
