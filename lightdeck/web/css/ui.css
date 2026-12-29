@@ -1161,7 +1161,8 @@ body.cue-probe #cueList li.cur { outline: 2px dashed #8f6bd6; outline-offset: -2
 /* LightDeck Console – Paket 4: Projekt-Vorlagen (js/templates.js) und Verlauf (js/history.js) */
 dialog.tpldlg { width: min(720px, 96vw); }
 .tpldlg .tplform { display: flex; flex-direction: column; gap: 8px; }
-.tpldlg .tplform label:not(.chk) { display: flex; flex-direction: column; gap: 4px; }
+.tpldlg .tplform label:not(.check) { display: flex; flex-direction: column; gap: 4px; }
+.tpldlg label.check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 40px; text-align: left; }
 .tpldlg .tplform textarea { resize: vertical; min-height: 64px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
 .tpldlg label.check input { width: 22px; height: 22px; flex: none; }
 .tpldlg .tplprev img, .tpldlg .tplcard img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
