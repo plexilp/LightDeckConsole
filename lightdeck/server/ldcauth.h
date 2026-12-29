@@ -102,6 +102,10 @@ public:
     bool revokeSession(const QString &id);
     /** Kennung einer Sitzung zum Token (Anfang des Token-Hashes, lässt keinen Rückschluss auf das Token zu) */
     static QString sessionId(const QString &token);
+    /** PBKDF2-SHA256 eines Geheimnisses (Passwort, PIN) samt Salz; auch für die Redner-Fernbedienung (ldcremote.cpp) */
+    static QString hashSecret(const QString &secret, const QByteArray &salt = QByteArray(), int iterations = 0);
+    /** Geheimnis gegen gespeicherten Hash prüfen (Vergleich ohne frühen Abbruch) */
+    static bool verifySecret(const QString &secret, const QString &stored);
 
 signals:
     void settingsChanged();
@@ -126,8 +130,6 @@ private:
     void noteFailure(const QString &addr);
     void noteSuccess(const QString &addr);
 
-    static QString hashSecret(const QString &secret, const QByteArray &salt = QByteArray(), int iterations = 0);
-    static bool verifySecret(const QString &secret, const QString &stored);
     static QString tokenHash(const QString &token);
 
 private:

@@ -161,6 +161,8 @@
           <span id="cueInfo" class="muted small"></span>
           <span class="grow"></span>
           <button id="cueNotes" class="cuentgl toggle on" aria-pressed="true" title="Notizen (Ton, Licht, Besetzung) auf diesem Gerät anzeigen oder ausblenden">📝<span class="lbl"> Notizen</span></button>
+          <button id="cueProbe" class="toggle cueprobe" aria-pressed="false" title="Probe: den Ablauf blind durchgehen – das Licht ändert sich nicht, das Raumbild zeigt den Schritt">🎭<span class="lbl"> Probe</span></button>
+          <button id="cueCheat" title="Spickzettel drucken: wann was drücken">🗒<span class="lbl"> Spickzettel</span></button>
           <button id="cueEdit" data-role="technician" title="Ablauf bearbeiten">✎<span class="lbl"> Bearbeiten</span></button>
           <span class="ovf" data-role="technician">
             <button type="button" id="cueMore" class="ovfbtn quiet" aria-haspopup="menu" aria-expanded="false" title="Mehr: neuer Ablauf, Sequenz, Duplizieren, im Planer öffnen">⋯<span class="lbl"> Mehr</span></button>
@@ -168,6 +170,7 @@
               <button id="cueNew" role="menuitem" data-role="technician" title="Neuer Ablauf aus Szenen">＋<span class="lbl"> Neuer Ablauf</span></button>
               <button id="cueNewSeq" role="menuitem" data-role="technician" title="Neue Sequenz: jeder Schritt speichert das Licht, wie es gerade ist">＋<span class="lbl"> Sequenz</span></button>
               <button id="cueDup" role="menuitem" data-role="technician" title="Kopie dieses Ablaufs, z. B. für den nächsten Gottesdienst">⧉<span class="lbl"> Duplizieren</span></button>
+              <button id="cueRemote" role="menuitem" data-role="technician" title="Link mit PIN für Redner: nur Weiter und Zurück in diesem Ablauf">📣<span class="lbl"> Redner-Fernbedienung</span></button>
               <button id="cuePlan" role="menuitem" data-role="technician" title="Im Planer öffnen: Lieder und Stimmungen ändern, als Text ausgeben, als Vorlage kopieren">📋<span class="lbl"> Im Planer</span></button>
             </div>
           </span>
@@ -726,6 +729,7 @@
             <option value="auto">automatisch</option><option value="high">hoch (scharf, flüssig)</option><option value="low">sparsam</option></select></label></div>
           <div class="strow"><span class="stlbl">📶 Ping anzeigen<small class="muted">Antwortzeit neben dem Status-Punkt oben</small></span><label class="stctl tgl"><input type="checkbox" id="stPing" role="switch" aria-label="Ping anzeigen"></label></div>
           <div class="strow"><span class="stlbl">☀ Bildschirm wach halten<small class="muted" id="stWakeInfo">solange LightDeck offen und vorn ist</small></span><label class="stctl tgl"><input type="checkbox" id="stWake" role="switch" aria-label="Bildschirm wach halten"></label></div>
+          <div class="strow"><span class="stlbl">🙋 Bediener-Modus auf diesem Gerät<small class="muted">nur große Knöpfe für die Freigaben – verlassen ab Techniker</small></span><label class="stctl tgl"><input type="checkbox" id="stOpDevice" role="switch" aria-label="Bediener-Modus auf diesem Gerät"></label></div>
           <div class="strow"><span class="stlbl">🔠 Schriftgröße</span><label class="stctl"><select id="stFont" aria-label="Schriftgröße"><option value="normal">normal</option><option value="big">groß</option></select></label></div>
           <h3 class="sth">🪟 Aussehen</h3>
           <div class="strow"><span class="stlbl">🎚 Master-Leiste<small class="muted">Master, Blackout, Alles aus, Notfall</small></span><label class="stctl"><select id="stLayMaster" aria-label="Master-Leiste">
@@ -751,13 +755,15 @@
           <h3 class="sth">⬇ Export für originales QLC+</h3>
           <div class="strow"><span class="stlbl">Show-Blenden<small class="muted">eigene Ein-/Ausblendzeit je Show-Eintrag – kennt das originale QLC+ nicht</small></span><label class="stctl"><select id="stQlcFades" aria-label="Show-Blenden beim Export für originales QLC+">
             <option value="bake">einrechnen (Kopien der Funktionen)</option><option value="warn">nur warnen</option></select></label></div>
+          <h3 class="sth">🙋 Bediener-Modus</h3>
+          <div id="stOpMode" class="stopmode"></div>
           <div id="stProjOpts"></div>
           <p class="muted small">Alles aus, Farbmischung und Notfall-Looks gibt es auch unter Einrichten › DMX &amp; Eingänge.</p>
         </section>
         <section class="stpanel" role="tabpanel" data-panel="verbindung" hidden>
           <h3 class="sth">📱 Andere Geräte verbinden</h3>
           <p class="muted small">Tablets und Handys im selben WLAN öffnen LightDeck per QR-Code oder Link.</p>
-          <div class="row wrap"><button type="button" data-m="connect" class="primary">📱 QR-Code &amp; Link …</button><button type="button" data-m="kiosk" data-role="technician">🖥 Kiosk für dieses Layout …</button></div>
+          <div class="row wrap"><button type="button" data-m="connect" class="primary">📱 QR-Code &amp; Link …</button><button type="button" data-m="kiosk" data-role="technician">🖥 Kiosk für dieses Layout …</button><button type="button" data-remote="" data-role="technician">📣 Redner-Fernbedienung …</button></div>
           <h3 class="sth">Verbundene Geräte <small class="muted" id="stClientsN"></small></h3>
           <ul id="stClients" class="pjlist stclients"></ul>
           <div class="row"><span class="grow"></span><button type="button" id="stClientsReload" aria-label="Liste neu laden">⟳</button></div>

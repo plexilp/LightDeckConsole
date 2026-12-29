@@ -34,6 +34,7 @@
 #include <QDebug>
 
 #include "ldcapi.h"
+#include "ldcremote.h"
 #include "ldchttps.h"
 #include "ldcsmarthometypes.h"
 #include "ldcprojectdata.h"
@@ -522,10 +523,12 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
         errCode = "invalid";
         errMsg = "Feld \"method\" fehlt";
     }
-    else if (it.value().role < requiredRole(method))
+    else if (it.value().role < requiredRole(method) || !operatorAllowed(it.value().role, method, params, errMsg))
     {
         errCode = "forbidden";
-        errMsg = QString("Keine Berechtigung für %1 (Rolle %2)").arg(method, roleName(it.value().role));
+        // LightDeck Console: Bediener-Modus (ldcapi_operator.cpp) liefert eine eigene Begründung
+        if (errMsg.isEmpty())
+            errMsg = QString("Keine Berechtigung für %1 (Rolle %2)").arg(method, roleName(it.value().role));
         if (logged(method))
             m_log.add(it.value().user, roleName(it.value().role), it.value().remoteAddr, method, logDetail(method, params), errMsg);
     }
@@ -571,10 +574,11 @@ void LdcApi::handleMessage(QHttpConnection *conn, const QString &data)
 QJsonValue LdcApi::callInternal(Role role, const QString &user, const QString &method, const QJsonObject &params,
                                  QString &errCode, QString &errMsg)
 {
-    if (role < requiredRole(method))
+    if (role < requiredRole(method) || !operatorAllowed(role, method, params, errMsg))
     {
         errCode = "forbidden";
-        errMsg = QString("Keine Berechtigung für %1 (Rolle %2)").arg(method, roleName(role));
+        if (errMsg.isEmpty())
+            errMsg = QString("Keine Berechtigung für %1 (Rolle %2)").arg(method, roleName(role));
         return QJsonValue();
     }
     Client internal;
@@ -633,6 +637,7 @@ LdcApi::Role LdcApi::requiredRole(const QString &method) const
         { "smarthome.discover", Technician }, { "smarthome.areas", Technician }, { "smarthome.pair", Admin }, { "smarthome.forget", Admin },
         { "smarthome.area.set", Admin }, { "smarthome.lamps.create", Admin }, { "smarthome.enable", Admin },
         { "input.log.get", Technician }, { "input.log.clear", Technician },
+        { "remote.list", Technician }, { "remote.create", Technician }, { "remote.regenerate", Technician }, { "remote.delete", Technician },
         { "song.state", Guest }, { "song.go", Operator }, { "song.next", Operator }, { "song.prev", Operator }, { "song.nextSong", Operator }, { "song.prevSong", Operator }, { "song.stop", Operator }, { "song.kind", Operator },
     };
     return roles.value(method, Admin); // Unbekanntes nur für Admin (dispatch meldet dann "unknown")
@@ -662,7 +667,8 @@ QStringList LdcApi::methodNames() const
                         "song.state", "song.go", "song.next", "song.prev", "song.nextSong", "song.prevSong", "song.stop", "song.kind",
                         "emergency.list", "emergency.set", "emergency.go", "input.log.get", "input.log.clear",
                         "smarthome.status", "smarthome.release", "smarthome.resume", "smarthome.blink", "smarthome.discover", "smarthome.areas",
-                        "smarthome.pair", "smarthome.forget", "smarthome.area.set", "smarthome.lamps.create", "smarthome.enable" };
+                        "smarthome.pair", "smarthome.forget", "smarthome.area.set", "smarthome.lamps.create", "smarthome.enable",
+                        "remote.list", "remote.create", "remote.regenerate", "remote.delete" };
 }
 
 QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonObject &params,
@@ -686,6 +692,15 @@ QJsonValue LdcApi::dispatch(Client &client, const QString &method, const QJsonOb
                             { "canQuit", canQuit() } };
     if (method == "system.backup" || method == "system.restore" || method.startsWith("system.backups."))
         return dispatchBackup(client, method, params, errCode, errMsg);
+    if (method.startsWith("remote."))   // LightDeck Console: Redner-Fernbedienung (ldcremote.cpp)
+    {
+        if (m_remote == nullptr)
+        {
+            errCode = "unavailable"; errMsg = "Fernbedienung nur mit der Anmeldung von LightDeck Console";
+            return QJsonValue();
+        }
+        return m_remote->dispatch(method, params, errCode, errMsg);
+    }
     if (method == "system.clients" || method.startsWith("auth.sessions."))
         return dispatchSessions(client, method, params, errCode, errMsg);   // LightDeck Console: ldcapi_sessions.cpp
     if (method == "fixture.replace" || method == "fixture.replace.undo")

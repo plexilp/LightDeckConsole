@@ -789,6 +789,44 @@ Technical terms such as **universe**, **DMX address**, **mode**, **channel**, **
 - **⚙ Settings › This device › Show explanations** switches the ⓘ off and on. It is **on** by default – LightDeck is made for people
   without lighting knowledge; if you know the words, switch it off once. Kiosk mode never shows ⓘ.
 
+## When it counts: operator mode, rehearsal, cheat sheet, speaker remote
+
+### 🙋 Operator mode “only the essentials”
+
+For volunteers who should only operate: **⚙ Settings › Project › 🙋 Operator mode** (technician or higher). Turn on **Operator mode on**
+and tick below what should appear – moods (scenes), cue lists and effects.
+
+- Anyone logged in with the **operator PIN** or an operator account (or allowed to “operate” without login) then only sees **big tiles**
+  of the released items, for each released cue list **Now / Next** with **◀ Back** and **Next ▶**, at the bottom **Blackout**,
+  **■ All off** (hold) and **🆘 Emergency**, at the top the connection and the result of **✓ Ready?**. There is no setup there.
+- The console itself then also allows operators only the released items (plus Blackout, All off, emergency looks) – nothing else, not
+  even through other programs. The classic QLC+ interface is then locked for operators.
+- A device can be fixed to this view: **⚙ › This device › 🙋 Operator mode on this device** (e.g. the tablet at the altar).
+  **✕ Leave operator mode** requires technician or admin rights.
+
+### 🎭 Rehearsal and 🗒 cheat sheet
+
+- **Cue list › 🎭 Rehearsal:** step through the cue list blind beforehand. **Start ▶ / Next ▶ / ◀ / ■** only switch on this device, the
+  light in the room does **not** change. The room view and the small preview under “Now” show what the step looks like, notes are
+  large, at the top it says “Blind – Rehearsal: step …”. **🎭 Rehearsal** again (or another area) ends the rehearsal.
+- **Cue list › 🗒 Cheat sheet** (or **☰ › 🖨 Print › 🗒 Cheat sheet**): “what to press when” for printing – per step the number, the cue
+  (note, song with parts), what to press (**Start ▶**, **Next ▶** or “runs automatically”) and the times. Portrait or landscape,
+  **large font** for poor light at the desk.
+
+### 📣 Speaker remote
+
+A separate link with PIN for speaker, pastor or host: only **Next** and **Back** in **one** cue list. Setup (technician or higher):
+**Cue list › ⋯ › 📣 Speaker remote** or **⚙ › Connection & devices**. Choose name, cue list, PIN (empty = random, 4 digits; your own
+4–6 digits) and **Valid** (e.g. 12 hours), then **＋ Create**.
+
+- Then **QR code, link and PIN** are shown – **only now**. Scan with the phone (same Wi‑Fi as the console), enter the PIN. The page
+  shows **Now** and **Next** with notes in large type, **◀ Back** and **Next ▶** and whether the connection is up. The screen stays on
+  (can be switched off), presentation clickers (Page ↑/↓) work too. Works over HTTP and HTTPS.
+- The link can do **nothing else** – no other cue lists, no scenes, no setup. Wrong PINs are slowed down (locked after 5 attempts within
+  a minute), everything is in the admin log.
+- **⟳ Regenerate** creates a new link and PIN – the old link and connected phones stop working immediately. **Delete** ends the remote.
+  After the validity period the link no longer works.
+
 ## Frequently asked questions
 
 ### The fixture doesn't light up although the scene is on

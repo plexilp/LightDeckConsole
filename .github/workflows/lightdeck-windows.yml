@@ -198,6 +198,8 @@ jobs:
           grep -a "\[LightDeck\] TLS" ../../qlc.log || true
           # eingebautes HTTPS: Schlüssel mit libcrypto-3-x64.dll aus dem Programmordner erzeugen, TLS-Verbindung + API über wss
           if ! LDC_TLS_DIR_CHECK="$USERPROFILE/.qlcplus/lightdeck-tls" timeout 300 node https_builtin.test.mjs; then grep -a "HTTPS" ../../qlc.log; tail -40 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
+          # Bediener-Modus und Redner-Fernbedienung (vor api_v2: dort Fehlversuche bei der Anmeldung)
+          if ! timeout 300 node operator_remote.test.mjs; then tail -60 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           node web_import.test.mjs
           node qlcexport.test.mjs

@@ -783,6 +783,47 @@ simplement :
 - **⚙ Réglages › Cet appareil › Afficher les explications** active ou désactive les ⓘ. Par défaut c’est **activé** – LightDeck
   s’adresse à des personnes sans connaissances en éclairage ; qui connaît les mots le désactive une fois. Pas de ⓘ en mode kiosque.
 
+## Le jour J : mode opérateur, répétition, antisèche, télécommande orateur
+
+### 🙋 Mode opérateur « l’essentiel »
+
+Pour les bénévoles qui doivent seulement piloter : **⚙ Réglages › Projet › 🙋 Mode opérateur** (à partir de technicien). Activez **Mode
+opérateur activé** et cochez ce qui doit apparaître – ambiances (scènes), conduites et effets.
+
+- Toute personne connectée avec le **PIN opérateur** ou un compte opérateur (ou autorisée à « piloter » sans connexion) ne voit alors
+  que de **grandes tuiles** des éléments autorisés, pour chaque conduite autorisée **Maintenant / Ensuite** avec **◀ Retour** et
+  **Suivant ▶**, en bas **Blackout**, **■ Tout éteindre** (maintenir) et **🆘 Urgence**, en haut la connexion et le résultat de
+  **✓ Prêt ?**. Aucune configuration n’y est possible.
+- La console elle-même n’autorise alors aux opérateurs que les éléments autorisés (plus Blackout, Tout éteindre, looks d’urgence) –
+  rien d’autre, même via d’autres programmes. L’interface QLC+ classique est alors bloquée pour les opérateurs.
+- Un appareil peut être fixé sur cette vue : **⚙ › Cet appareil › 🙋 Mode opérateur sur cet appareil** (p. ex. la tablette près de
+  l’autel). **✕ Quitter le mode opérateur** nécessite les droits technicien ou admin.
+
+### 🎭 Répétition et 🗒 antisèche
+
+- **Conduite › 🎭 Répétition :** parcourir la conduite à l’avance en aveugle. **Démarrer ▶ / Suivant ▶ / ◀ / ■** n’agissent que sur cet
+  appareil, la lumière dans la salle **ne change pas**. La vue de la salle et le petit aperçu sous « Maintenant » montrent l’étape, les
+  notes sont en grand, en haut s’affiche « Aveugle – Répétition : étape … ». Un nouvel appui sur **🎭 Répétition** (ou une autre zone)
+  termine la répétition.
+- **Conduite › 🗒 Antisèche** (ou **☰ › 🖨 Imprimer › 🗒 Antisèche**) : « quoi appuyer et quand » à imprimer – par étape le numéro, le
+  repère (note, chant avec ses parties), ce qu’il faut appuyer (**Démarrer ▶**, **Suivant ▶** ou « se lance seul ») et les temps.
+  Portrait ou paysage, **grande police** pour la pénombre à la régie.
+
+### 📣 Télécommande orateur
+
+Un lien dédié avec PIN pour l’orateur, le pasteur ou l’animation : uniquement **Suivant** et **Retour** dans **une** conduite.
+Configuration (à partir de technicien) : **Conduite › ⋯ › 📣 Télécommande orateur** ou **⚙ › Connexion et appareils**. Choisissez le
+nom, la conduite, le PIN (vide = aléatoire, 4 chiffres ; ou 4 à 6 chiffres) et la **Validité** (p. ex. 12 heures), puis **＋ Créer**.
+
+- Ensuite **QR code, lien et PIN** s’affichent – **seulement maintenant**. Scannez avec le téléphone (même Wi‑Fi que la console),
+  saisissez le PIN. La page affiche en grand **Maintenant** et **Ensuite** avec les notes, **◀ Retour** et **Suivant ▶** et l’état de la
+  connexion. L’écran reste allumé (désactivable), les télécommandes de présentation (Page ↑/↓) fonctionnent aussi. Fonctionne en HTTP et
+  HTTPS.
+- Le lien ne peut **rien d’autre** – aucune autre conduite, aucune scène, aucune configuration. Les PIN erronés sont freinés (blocage
+  après 5 essais en une minute), tout figure dans le journal admin.
+- **⟳ Régénérer** crée un nouveau lien et un nouveau PIN – l’ancien lien et les téléphones connectés cessent aussitôt de fonctionner.
+  **Supprimer** met fin à la télécommande. Après la durée de validité, le lien ne fonctionne plus.
+
 ## Questions fréquentes
 
 ### Le projecteur ne s’allume pas alors que la scène est active

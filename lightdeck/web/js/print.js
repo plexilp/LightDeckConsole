@@ -199,6 +199,30 @@ function songSheet(d, s, o) {
   return `<div class="songsheet"><h2>♪ ${esc(s.title)}</h2>${head ? `<div class="songhead">${head}</div>` : ''}${parts || (o.songParts ? '' : spaceHtml(o))}</div>`;
 }
 
+/**
+ * Spickzettel „wann was drücken“ (Paket 3): eine Zeile je Schritt – Nummer, Hinweis (Notiz bzw. Lied mit Teilen), was zu drücken ist
+ * (Start ▶ / Weiter ▶ / läuft von selbst) und die Zeiten. Gedacht zum Ausdrucken für Ehrenamtliche am Pult.
+ */
+export function cheatSheet(d, c, o) {
+  const songOf = (id) => d.songs.find((s) => s.chaser === id);
+  const steps = c.steps || [];
+  if (!steps.length) return `<p>${t('Dieser Ablauf hat noch keine Schritte.')}</p>`;
+  const rows = steps.map((s, i) => {
+    const sn = splitNote(s.note), song = songOf(s.function), prev = steps[i - 1];
+    const auto = prev && prev.hold < 4294967294;
+    const press = i === 0 ? `<b class="key">${t('Start ▶')}</b>` : auto ? `<span class="auto">${t('läuft von selbst nach {s}', { s: secs(prev.hold) })}</span>` : `<b class="key">${t('Weiter ▶')}</b>`;
+    const when = [sn.title ? `<b>${esc(sn.title)}</b>` : '', song ? `♪ <b>${esc(song.title || s.name)}</b>` : (!sn.title ? `<b>${esc(s.name || '–')}</b>` : '')].filter(Boolean).join(' · ');
+    const order = song ? (song.order || []).map((id) => (song.parts || []).find((p) => p.id === id)).filter(Boolean) : [];
+    const parts = order.length ? `<div class="parts">${t('im Lied: {parts} – je Teil „Weiter ▶“', { parts: order.map((p) => esc(partName(p))).join(' → ') })}</div>` : '';
+    const note = o.notes && sn.text ? `<div class="pre">${esc(sn.text)}</div>` : '';
+    const look = sn.title && s.name && !song ? `<div class="look">→ ${esc(s.name)}</div>` : '';
+    const time = o.times ? `${t('Ein {s}', { s: secs(s.fadeIn) })}<br>${s.hold >= 4294967294 ? t('bis „Weiter“') : t('Halten {s}', { s: secs(s.hold) })}` : '';
+    return `<tr><td class="no">${i + 1}</td><td>${when}${look}${parts}${note}</td><td class="press">${press}</td>${o.times ? `<td class="tm">${time}</td>` : ''}</tr>`;
+  }).join('');
+  return `<p class="cheatkeys">${t('◀ Zurück = einen Schritt zurück · ■ Stopp = Ablauf aus · 🆘 Notfall = Rettungs-Stimmung')}</p>
+    <table class="cheat"><thead><tr><th>#</th><th>${t('Wann / Hinweis')}</th><th>${t('Drücken')}</th>${o.times ? `<th>${t('Zeit')}</th>` : ''}</tr></thead><tbody>${rows}</tbody></table>`;
+}
+
 /** Projekt-Übersicht (wie bisher): Patchliste, Gruppen, Abläufe mit Notizen, Szenen/Funktionen, Paletten */
 function overview(d, parts, o) {
   const fxName = new Map(d.fixtures.map((f) => [f.id, f.name]));
@@ -250,6 +274,9 @@ export function printDoc(d, opts = {}) {
   if (o.what === 'cue') {
     const c = d.chasers.find((x) => String(x.id) === String(o.cue)) || d.chasers[0];
     if (c) { heading = c.name; sub = project; body = cueSheet(d, c, o) || `<p>${t('Dieser Ablauf hat noch keine Schritte.')}</p>`; } else body = `<p>${t('(kein Ablauf im Projekt)')}</p>`;
+  } else if (o.what === 'cheat') {
+    const c = d.chasers.find((x) => String(x.id) === String(o.cue)) || d.chasers[0];
+    if (c) { heading = t('Spickzettel: {name}', { name: c.name }); sub = project; body = cheatSheet(d, c, o); } else body = `<p>${t('(kein Ablauf im Projekt)')}</p>`;
   } else if (o.what === 'song') {
     const list = o.song === 'all' ? [...d.songs].sort((a, b) => String(a.title).localeCompare(String(b.title), locale(), { numeric: true })) : d.songs.filter((s) => s.id === o.song);
     heading = o.song === 'all' ? t('Lieder') : (list[0]?.title || t('Lieder')); sub = project;
@@ -292,6 +319,10 @@ export function printDoc(d, opts = {}) {
     .notepage { break-before: page; page-break-before: always; } .notepage .space { margin-left: 0; }
     ${o.orient === 'landscape' ? `.step.hasspace { display: grid; grid-template-columns: 1fr 38%; gap: 12px; } .step.hasspace > .space { margin: 0; align-self: start; }
       .step.hasspace > .space.box { height: auto !important; min-height: 100%; }` : ''}
+    table.cheat { font-size: ${big ? '1.15em' : '1em'}; } table.cheat td { padding: 5px 8px; } table.cheat td.no { font-weight: 800; font-size: 1.4em; width: 1%; text-align: center; }
+    table.cheat td.press { width: 22%; white-space: nowrap; } table.cheat .key { display: inline-block; border: 2px solid #000; border-radius: 6px; padding: 2px 10px; font-size: 1.1em; }
+    table.cheat .auto { font-style: italic; color: #333; } table.cheat td.tm { width: 1%; white-space: nowrap; font-size: .9em; }
+    table.cheat .look, table.cheat .parts { color: #222; font-size: .92em; } .cheatkeys { font-weight: 600; margin: 0 0 6px; }
     .noprint { margin: 0 0 12px; } .noprint button { font-size: 16px; padding: 8px 14px; min-height: 40px; }
     @media print { .noprint { display: none; } body { margin: 0; } }
   </style></head><body>

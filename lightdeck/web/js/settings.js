@@ -160,6 +160,7 @@ export function mountSettings(ctx) {
   async function renderProject() {
     if (projOpts && projOpts.parentElement !== $('#stProjOpts')) $('#stProjOpts').append(projOpts);
     ctx.setupArea?.loadProjectOpts?.();
+    ctx.onProjectTab?.();   /* Bediener-Freigaben (opmode.js) */
     try {
       const [info, fns] = await Promise.all([api.call('project.info'), api.call('function.list')]);
       showAutosave(info);
