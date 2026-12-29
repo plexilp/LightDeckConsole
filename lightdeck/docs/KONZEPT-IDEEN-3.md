@@ -1,7 +1,7 @@
 # Ideen-Sammlung 3: alltagstauglich für die breite Masse
 
 Stand 2026-12-25 – gesammelt. **Freigabe 2026-12-28:** 1–9, 11 und 13, aufgeteilt in Pakete 1–5 (je ein Ticket in Notion); 10 und 12 nicht.
-**Paket 1** (2 Lampe finden, 8 Erklär-Modus, 9 Gesundheits-Check) ist auf `feature/redesign` umgesetzt (js/lampfind.js, js/glossary.js,
+**Paket 1** (2 Lampe finden, 7 Erklär-Modus, 8 Gesundheits-Check) ist auf `feature/redesign` umgesetzt (js/lampfind.js, js/glossary.js,
 js/healthcheck.js + js/core/healthcheck.js). Vor dem Bau der übrigen Pakete je ein kurzes Konzept im Ticket.
 Zielgruppe: Ehrenamtliche, Gemeinden, Vereine, Schulen, kleine Bühnen.
 
