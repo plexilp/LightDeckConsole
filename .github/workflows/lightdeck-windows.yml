@@ -178,7 +178,7 @@ jobs:
           ls "$APPDIR" | head -30
           test -f "$APPDIR/Web/lightdeck/index.html"
           export QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software
-          export LDC_ADMIN_PASSWORD=ci-test-admin-pw LDC_AUTOSAVE_TICK_MS=500 LDC_AUTOSAVE_QUIET_MS=1500 LDC_AUTOSAVE_MAX_MS=3500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300 LDC_HISTORY_MAX=60
+          export LDC_ADMIN_PASSWORD=ci-test-admin-pw LDC_AUTOSAVE_TICK_MS=500 LDC_AUTOSAVE_QUIET_MS=1500 LDC_AUTOSAVE_MAX_MS=3500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300 LDC_HISTORY_MAX=60 LDC_PRESENT_BLOCK_MS=2000
           # Ausgang „Smart Home“ (Hue-Attrappe in smarthome.test.mjs). DTLS-Empfänger: eigener Qt-Empfänger aus dem Build
           # (openssl s_server aus Git für Windows gibt über Pipes nichts aus); neben qlcplus5.exe, damit er Qt und OpenSSL findet
           cp build/plugins/smarthome/test/huedtlsrecv.exe "$APPDIR/"
@@ -202,10 +202,13 @@ jobs:
           if ! timeout 300 node operator_remote.test.mjs; then tail -60 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           # Projekt-Vorlagen und Verlauf (Paket 4)
           if ! timeout 300 node templates_history.test.mjs; then tail -60 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
+          # Licht folgt der Präsentation (Paket 5): OpenLP, ProPresenter, SongBeamer und PowerPoint-Helfer als Attrappen
+          if ! timeout 300 node present_follow.test.mjs; then tail -60 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           if ! LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs; then tail -80 ../../qlc.log; taskkill //im qlcplus5.exe //f || true; exit 1; fi
           node web_import.test.mjs
           node qlcexport.test.mjs
           node colorcore.test.mjs
+          node presentmatch.test.mjs
           node colorsample.test.mjs
           node scenecolor.test.mjs
           node autolayout.test.mjs

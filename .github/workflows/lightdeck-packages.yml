@@ -112,6 +112,7 @@ jobs:
           export LDC_SCHEDULE_TICK_MS=500   # Zeitpläne alle 0,5 s prüfen
           export LDC_HEALTH_TICK_MS=300     # Betriebsstunden/Warnungen alle 0,3 s
           export LDC_HISTORY_MAX=60         # Verlauf: kleine Obergrenze (templates_history.test.mjs prüft sie)
+          export LDC_PRESENT_BLOCK_MS=2000  # Präsentation: Sperre nach falschen Schlüsseln kurz (present_follow.test.mjs)
           # Ausgang „Smart Home“: Hue-Attrappe (smarthome.test.mjs) auf festen Ports, kurze Nachlaufzeit, Schlüsseldatei bekannt
           export LDC_SMARTHOME_TEST=1 LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
           export LDC_SMARTHOME_FILE=/tmp/qlc/.qlcplus/lightdeck-smarthome.json LDC_EXPECT_SMARTHOME=1
@@ -132,7 +133,7 @@ jobs:
           (cd lightdeck/tests && npm ci --no-audit --no-fund)
           case " $TESTS " in *" api "*) API=1 ;; *) API= ;; esac
           case " $TESTS " in *" browser "*) BROWSER=1 ;; *) BROWSER= ;; esac
-          if [ -n "$API" ] && ! (cd lightdeck/tests && timeout 300 node mcp.test.mjs && timeout 300 node mcp_write.test.mjs && timeout 300 node mcp_view.test.mjs && timeout 300 node smarthome.test.mjs && LDC_TLS_DIR_CHECK=/tmp/qlc/.qlcplus/lightdeck-tls timeout 300 node https_builtin.test.mjs && timeout 300 node operator_remote.test.mjs && timeout 300 node templates_history.test.mjs && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs && node qlcexport.test.mjs && node colorcore.test.mjs && node colorsample.test.mjs && node scenecolor.test.mjs && node autolayout.test.mjs && node healthcheck.test.mjs && node moodpacks.test.mjs && node smartlamp.test.mjs && node seqgen.test.mjs && node audioanalysis.test.mjs && node rooms.test.mjs); then
+          if [ -n "$API" ] && ! (cd lightdeck/tests && timeout 300 node mcp.test.mjs && timeout 300 node mcp_write.test.mjs && timeout 300 node mcp_view.test.mjs && timeout 300 node smarthome.test.mjs && LDC_TLS_DIR_CHECK=/tmp/qlc/.qlcplus/lightdeck-tls timeout 300 node https_builtin.test.mjs && timeout 300 node operator_remote.test.mjs && timeout 300 node templates_history.test.mjs && timeout 300 node present_follow.test.mjs && LDC_EXPECT_LIBRARY=1 LDC_EXPECT_PLUGINS=1 timeout 900 node api_v2.test.mjs && node web_import.test.mjs && node qlcexport.test.mjs && node colorcore.test.mjs && node colorsample.test.mjs && node scenecolor.test.mjs && node autolayout.test.mjs && node healthcheck.test.mjs && node moodpacks.test.mjs && node smartlamp.test.mjs && node seqgen.test.mjs && node audioanalysis.test.mjs && node rooms.test.mjs && node presentmatch.test.mjs); then
             echo "::group::Protokoll LightDeck Console (Ende)"; tail -80 /tmp/qlc.log; echo "::endgroup::"
             # hängt der Server? Stapel aller Threads ausgeben
             P=$(pgrep -f qlcplus5 | head -1)

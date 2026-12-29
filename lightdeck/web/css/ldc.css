@@ -2541,3 +2541,36 @@ dialog.musicgen .mglamps .aschecks { max-height: 220px; overflow: auto; margin-t
 }
 /* Einstellungen › Aussehen */
 .stlaynote { margin: 2px 0 6px; }
+
+/* LightDeck Console – Paket 5: „Folgen“-Anzeige der Präsentation (Bedienen › Ablauf, presentchip.js) und Einrichten › Gottesdienst */
+.pchipbar { margin: 6px 0; display: flex; flex-direction: column; gap: 4px; }
+.pchipbar[hidden] { display: none; }
+.pchip { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 4px 6px 4px 12px; border-radius: 22px; border: 1px solid var(--line);
+  background: var(--panel); }
+.pchipbar.ok .pchip { border-color: #3f9d5a; background: color-mix(in srgb, #3f9d5a 12%, var(--panel)); }
+.pchipbar.bad .pchip { border-color: #c0603a; background: color-mix(in srgb, #c0603a 12%, var(--panel)); }
+.pchipbar.paused .pchip { border-color: #c9a227; border-style: dashed; background: color-mix(in srgb, #c9a227 10%, var(--panel)); }
+.pchipbar.off .pchip { color: var(--muted); border-style: dashed; }
+.pchipi { flex: none; }
+.pchipt { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pchipb { flex: none; display: flex; gap: 6px; }
+.pchipb button, .pchipunk button, .pchipunk select { min-height: 40px; padding: 4px 12px; border-radius: 18px; background: var(--panel); border: 1px solid var(--line);
+  color: var(--text); font: inherit; cursor: pointer; }
+.pchipb button.go { background: var(--accent); border-color: var(--accent); color: #1a1300; font-weight: 700; }
+.pchipunk { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 6px 12px; border-radius: 14px; border: 1px dashed #c9a227;
+  background: color-mix(in srgb, #c9a227 8%, var(--panel)); }
+.pchipunk select { max-width: 100%; min-width: 0; }
+@media (max-width: 560px) {
+  .pchip { flex-wrap: wrap; border-radius: 16px; }
+  .pchipt { white-space: normal; flex-basis: calc(100% - 40px); }
+  .pchipb { width: 100%; justify-content: flex-end; }
+}
+.pstate.paused { border-color: #c9a227; color: #ffe08a; }
+.punknown { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 6px 0; padding: 8px 12px; border-radius: 10px; border: 1px dashed #c9a227; }
+.punknown[hidden] { display: none; }
+#setupPresent .helperbox { border: 1px solid var(--line); border-radius: 10px; padding: 4px 12px; margin: 6px 0; }
+#setupPresent pre { white-space: pre-wrap; word-break: break-all; }
+#setupPresent code { word-break: break-all; }
+#setupPresent [data-testres].ok { color: #a9f0bd; } #setupPresent [data-testres].bad { color: #ffcf6b; }
+#setupPresent [data-mapsongs] select, #setupPresent [data-mapparts] select, .punknown select { max-width: min(100%, 42vw); }
+#setupPresent [data-mapsongs] td:first-child { overflow-wrap: anywhere; }

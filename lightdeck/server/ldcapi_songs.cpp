@@ -334,6 +334,8 @@ QJsonValue LdcApi::dispatchSongs(const QString &method, const QJsonObject &param
                 m_songPending.insert(ch->id(), index);
             else if (ch->currentStepIndex() != index)
                 m_songJump.insert(ch->id(), qMakePair(index, ch->currentStepIndex()));
+            else
+                m_songJump.remove(ch->id());   // zurück auf den Schritt, auf dem QLC+ noch steht: älteren Sprung vergessen
         }
         else if (service != nullptr && serviceStep >= 0)
         {
@@ -487,4 +489,20 @@ QJsonValue LdcApi::dispatchSongs(const QString &method, const QJsonObject &param
     errCode = "unknown";
     errMsg = "Unbekannte Methode: " + method;
     return QJsonValue();
+}
+
+/// Lieder mit Ablauf für die Präsentation (js/core/presentmatch.js): [{ id, title, parts: [{ kind, name }] }], Teile = Schritte
+QJsonArray LdcApi::presentSongList()
+{
+    QJsonArray out;
+    for (const SongInfo &s : allSongs(m_doc))
+    {
+        if (s.chaser == nullptr || out.size() >= 2000)
+            continue;
+        QJsonArray parts;
+        for (const SongPart &p : s.steps)
+            parts.append(QJsonObject{ { "kind", p.kind }, { "name", p.name.left(80) } });
+        out.append(QJsonObject{ { "id", s.id() }, { "title", s.song.value("title").toString().left(200) }, { "parts", parts } });
+    }
+    return out;
 }

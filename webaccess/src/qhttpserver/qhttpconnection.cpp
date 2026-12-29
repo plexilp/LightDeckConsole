@@ -369,7 +369,9 @@ int QHttpConnection::Body(http_parser *parser, const char *at, size_t length)
     // Hochladen von Audio/Video und Sicherungen bis 64 MB, KI-Assistent (/mcp) bis 1 MB; alle Verbindungen zusammen höchstens 160 MB.
     const QString path = theConnection->m_request->url().path();
     const bool media = path == QLatin1String("/api/v2/media") || path == QLatin1String("/api/v2/backup/restore");
-    const qint64 limit = path == QLatin1String("/mcp") ? 1024LL * 1024 : (media ? 64LL : 8LL) * 1024 * 1024;
+    const qint64 limit = path == QLatin1String("/mcp") ? 1024LL * 1024
+                         : path == QLatin1String("/api/v2/present") ? 64LL * 1024   // Präsentations-Meldungen (Paket 5)
+                         : (media ? 64LL : 8LL) * 1024 * 1024;
     if (theConnection->m_request->m_body.size() + qint64(length) > limit
         || QHttpRequest::s_bufferedTotal.load() + qint64(length) > 160LL * 1024 * 1024)
     {
