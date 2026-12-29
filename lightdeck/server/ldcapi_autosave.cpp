@@ -93,7 +93,7 @@ bool LdcApi::autosaveNow()
     return true;
 }
 
-void LdcApi::keepProjectVersion(const QString &projectsPath, const QString &name, const QString &path, const QString &newKind)
+QString LdcApi::keepProjectVersion(const QString &projectsPath, const QString &name, const QString &path, const QString &newKind)
 {
     QDir vdir(QDir(projectsPath).absoluteFilePath(".versions/" + name));
     vdir.mkpath(".");
@@ -101,8 +101,18 @@ void LdcApi::keepProjectVersion(const QString &projectsPath, const QString &name
     QFile kf(vdir.absoluteFilePath(".kind"));
     const bool prevAuto = kf.open(QIODevice::ReadOnly) && kf.readAll().trimmed() == "auto";
     kf.close();
-    const QString stamp = QFileInfo(path).lastModified().toUTC().toString("yyyyMMdd-HHmmss");
-    QFile::copy(path, vdir.absoluteFilePath(stamp + (prevAuto ? "-auto" : "") + ".qxw"));
+    // LightDeck Console: gibt es die Zeit schon (zweimal in derselben Sekunde gespeichert), eine Sekunde später – sonst ginge der
+    // Stand verloren (QFile::copy überschreibt nicht)
+    QDateTime when = QFileInfo(path).lastModified().toUTC();
+    QString version;
+    for (int i = 0; i < 120; i++, when = when.addSecs(1))
+    {
+        version = when.toString("yyyyMMdd-HHmmss") + (prevAuto ? "-auto" : "");
+        if (!QFile::exists(vdir.absoluteFilePath(version + ".qxw")) && !QFile::exists(vdir.absoluteFilePath(when.toString("yyyyMMdd-HHmmss") + (prevAuto ? "" : "-auto") + ".qxw")))
+            break;
+    }
+    if (!QFile::copy(path, vdir.absoluteFilePath(version + ".qxw")))
+        version.clear();
     if (kf.open(QIODevice::WriteOnly | QIODevice::Truncate))
         kf.write(newKind.toUtf8());
     // Grenzen je Art (neueste behalten)
@@ -113,6 +123,7 @@ void LdcApi::keepProjectVersion(const QString &projectsPath, const QString &name
         if ((isAuto ? ++autos > maxAutoVersions : ++manuals > maxManualVersions))
             QFile::remove(fi.absoluteFilePath());
     }
+    return version;
 }
 
 QJsonArray LdcApi::projectVersions(const QString &projectsPath, const QString &name)

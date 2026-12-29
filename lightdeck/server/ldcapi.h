@@ -35,6 +35,7 @@
 
 #include "ldcauth.h"
 #include "ldclog.h"
+#include "ldchistory.h"
 #include "scenevalue.h"
 #include "qlcpoint.h"
 #include "grouphead.h"
@@ -100,7 +101,8 @@ public:
     /** Anmeldung von LightDeck Console (nullptr, wenn die alte QLC+-Anmeldung mit -wa aktiv ist) */
     void setAuth(LdcAuth *auth);
 
-    void addConnection(QHttpConnection *conn, const LdcAuth::Identity &identity, const QString &remoteAddr);
+    void addConnection(QHttpConnection *conn, const LdcAuth::Identity &identity, const QString &remoteAddr,
+                       const QString &userAgent = QString());
     bool hasConnection(QHttpConnection *conn) const;
     void removeConnection(QHttpConnection *conn);
     void handleMessage(QHttpConnection *conn, const QString &data);
@@ -114,6 +116,8 @@ public:
     bool handleBackupHttp(QHttpRequest *req, QHttpResponse *resp, const LdcAuth::Identity &who);
     /** GET /api/v2/present?key=…&song=…&slide=… (Präsentationsprogramme melden Lied/Folie; ldcapi_present.cpp) */
     bool handlePresentHttp(QHttpRequest *req, QHttpResponse *resp);
+    /** GET /api/v2/template/<Zufall> – geteilte Vorlage herunterladen (30 Minuten, ohne Anmeldung; ldcapi_template.cpp) */
+    bool handleTemplateHttp(QHttpRequest *req, QHttpResponse *resp);
     static QString appDirectory();
 
     /** LightDeck Console: MCP-Schnittstelle (ldcmcp.cpp) – Methoden mcp.* der API v2 gehen dorthin */
@@ -193,7 +197,34 @@ private:
         QHash<quint32, QByteArray> sent;       ///< zuletzt gesendete Universe-Werte (für Unterschiede)
         bool base64 = false;                   ///< ganze Universes als Base64 statt Zahlenliste (subscribe "encoding")
         QDateTime since = QDateTime::currentDateTimeUtc();   ///< verbunden seit (system.clients)
+        QString device;                        ///< grob aus dem Browser-Kennzeichen, z. B. „iPad“ (Verlauf)
     };
+    // LightDeck Console: Änderungs-Verlauf (ldcapi_history.cpp, ldchistory.cpp)
+    struct HistoryBefore
+    {
+        bool tracked = false;
+        QString name, area, project;
+        QJsonValue extraOld;
+    };
+    LdcHistory m_history;
+    static bool historyTracked(const QString &method);
+    static QString deviceFromUserAgent(const QString &ua);
+    HistoryBefore historyBefore(const QString &method, const QJsonObject &params);
+    void historyRecord(const Client &c, const QString &method, const QJsonObject &params, const QJsonValue &result,
+                       const HistoryBefore &b);
+    QJsonValue dispatchHistory(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
+    // LightDeck Console: Projekt-Vorlagen (ldcapi_template.cpp)
+    struct TemplateShare
+    {
+        QByteArray zip;
+        QString name;
+        QDateTime expires;
+    };
+    QHash<QByteArray, TemplateShare> m_templateShares;   ///< SHA-256 des Link-Zufalls → Datei
+    QByteArray templateSanitize(const QByteArray &xml, QJsonObject &removed) const;
+    /** Dateipfade (<Filename>, <Source>) aus fremden Projekten entschärfen (Netzwerkpfade, Gerätedateien, ..) – ldcapi_template.cpp */
+    static void neutralizeFilePaths(QByteArray &xml, bool baseNameOnly);
+    QJsonValue dispatchTemplate(const QString &method, const QJsonObject &params, QString &errCode, QString &errMsg);
 
     QJsonValue dispatch(Client &client, const QString &method, const QJsonObject &params,
                         QString &errCode, QString &errMsg);
@@ -366,7 +397,7 @@ private:
     void autosaveChanged();                ///< Dokument geändert: Zeitgeber für „bei jeder Änderung“ stellen
     bool autosaveNow();                    ///< benanntes Projekt jetzt als Autosave-Version speichern
     /** vorigen Stand der Projektdatei als Version aufheben (gekennzeichnet nach der Art, wie er gespeichert wurde), Grenzen einhalten */
-    static void keepProjectVersion(const QString &projectsPath, const QString &name, const QString &path, const QString &newKind);
+    static QString keepProjectVersion(const QString &projectsPath, const QString &name, const QString &path, const QString &newKind);
     static QJsonArray projectVersions(const QString &projectsPath, const QString &name);
     /** LightDeck Console: automatische Sicherung (je Minute geprüft, schreibt nach Intervall und nur bei Änderungen) */
     void autoBackupTick();

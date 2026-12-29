@@ -831,6 +831,49 @@ eigene 4–6 Ziffern) und **Gültig** (z. B. 12 Stunden) wählen, **＋ Anlegen*
 - **⟳ Neu erzeugen** gibt einen neuen Link und eine neue PIN – der alte Link und verbundene Handys gelten sofort nicht mehr.
   **Löschen** beendet die Fernbedienung. Nach Ablauf der Gültigkeit geht der Link nicht mehr.
 
+## Weitergeben und nachvollziehen: Vorlagen, Verlauf, alter Stand
+
+### 📤 Projekt als Vorlage weitergeben
+
+**📁 Projekte › 📤 Als Vorlage exportieren** (ab Techniker): Titel, Beschreibung und – wenn gewünscht – Gemeinde oder Autor eintragen.
+Das Raumbild kommt als Vorschau mit (abschaltbar).
+
+- **⬇ Vorlage herunterladen** speichert eine Datei **.ldctemplate**. Sie enthält Szenen, Abläufe, Effekte, Paletten, Gruppen, Lieder,
+  Layouts, Pläne, den Raum und die benutzten Gerätetypen (eigene Gerätetypen samt Definition).
+- **Nicht** enthalten ist alles, was nur zu diesem Pult gehört: Ausgänge und Anschlüsse, Smart Home, Redner-Fernbedienungen,
+  Bediener-Freigaben, Zugänge, PINs und Schlüssel, Sicherungen, Versionen, HTTPS – dazu keine Skripte und kein Audio/Video.
+- **🔗 Als Link teilen (QR-Code):** Ein anderes Gerät im selben Netz scannt den Code und lädt die Vorlage herunter. Der Link gilt
+  30 Minuten, **Link beenden** schaltet ihn sofort ab.
+
+### 📥 Vorlage verwenden
+
+**📁 Projekte › 📥 Vorlage verwenden**: Datei wählen oder hineinziehen. Danach siehst du Titel, Beschreibung, Vorschau und die
+Gerätetypen der Vorlage und wählst **Ins laufende Projekt übernehmen** oder **Als neues Projekt beginnen** (nur Admin).
+
+- **Lampen zuordnen:** Für jede Lampe der Vorlage wählst du eine **eigene Lampe**, **＋ neu anlegen** (Typ der Vorlage, nächste
+  freie Adresse) oder **✕ weglassen**. LightDeck schlägt vor: gleicher Typ (✓) zuerst, sonst eine ähnliche Lampe (≈) – darunter steht,
+  was passiert, z. B. „Farbe wird umgerechnet · fehlt: Pan, Tilt“.
+- Bei **anderem Typ** werden Szenen nach der Bedeutung der Kanäle umgerechnet (Rot → Rot, Dimmer → Dimmer, Pan → Pan); fehlt eine
+  Farbart, wird die Farbe umgerechnet (RGB, CMY, Weiß, Farbrad). Weggelassene Lampen fallen aus Szenen und Gruppen.
+- Vor dem Übernehmen kommt eine **Zusammenfassung**. Danach nimmt **↶ Übernahme zurücknehmen** alles in einem Schritt zurück.
+
+### 🕘 Verlauf: wer hat wann was geändert
+
+**☰ › 🕘 Verlauf** oder **📁 Projekte › 🕘 Verlauf** (ab Techniker) zeigt die Änderungen am geöffneten Projekt – von allen Geräten:
+z. B. „Szene „Advent“ geändert“, „3 Lampen dupliziert“, „Lied „Stille Nacht“ angelegt“, mit Zeit, Konto, Rolle und Gerät (iPad,
+Android-Handy, Windows-PC …; Änderungen der KI als „KI“).
+
+- Filter nach **Bereich**, **Gerät** und **Zeitraum**, dazu die Suche. Mehrere gleiche Änderungen kurz hintereinander (Regler ziehen)
+  stehen als ein Eintrag mit „×3“.
+- Bedienen (Starten, Regler, Ablauf weiter) steht nicht im Verlauf. Gespeichert werden nur Bereich, Aktion und Name – nie PINs,
+  Passwörter oder Schlüssel. Das Pult hebt höchstens 3 000 Einträge und 180 Tage auf.
+
+### ↶ Auf Stand von … zurück
+
+Unten im Verlauf stehen die gespeicherten Stände des Projekts (von Hand und Autospeichern). **Unterschiede** zeigt, was beim
+Zurücksetzen zurückkommt, wegfällt oder anders ist (Funktionen, Lampen, Lieder). **↶ Zurück auf diesen Stand** (nur Admin, mit
+Rückfrage) speichert zuerst den jetzigen Stand als Version – so lässt sich auch das Zurücksetzen wieder rückgängig machen.
+
 ## Häufige Fragen
 
 ### Die Lampe leuchtet nicht, obwohl die Szene an ist

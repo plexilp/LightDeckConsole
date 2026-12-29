@@ -9463,6 +9463,111 @@ await step('📣 Redner-Fernbedienung: anlegen (QR, PIN), Seite am Handy mit PIN
   await api('auth.pin.set', { role: 'operator', pin: null });
 });
 
+// ---------------------------------------------------------------- Paket 4: Projekt-Vorlagen und Verlauf
+const p4Shots = async (name) => {
+  for (const [w, h, tag] of [[390, 844, 'handy'], [820, 1180, 'tablet'], [1180, 820, 'quer'], [1280, 800, 'pc']]) {
+    await page.setViewport({ width: w, height: h, deviceScaleFactor: 1 }); await sleep(T(350));
+    await page.screenshot({ path: `/tmp/p4-${name}-${tag}.png` });
+  }
+  await page.setViewport({ width: 1280, height: 800, deviceScaleFactor: 1 }); await sleep(T(200));
+};
+await step('📤 Vorlage exportieren: Titel, Raumbild, Herunterladen und Link mit QR-Code; 📥 in leeres Projekt mit Zuordnung übernehmen, zurücknehmen', async () => {
+  const { api } = await p3Setup();
+  await clickNow('#dlgProjects [data-template="export"]');
+  await page.waitForSelector('#dlgTplExport[open] [data-tt]', { timeout: T(5000) });
+  await page.$eval('#dlgTplExport [data-tt]', (e) => { e.value = ''; });
+  await page.type('#dlgTplExport [data-tt]', 'Kirche Grundlicht');
+  await page.type('#dlgTplExport [data-td]', 'Grundstimmungen für Gottesdienste');
+  await page.waitForSelector('#dlgTplExport [data-tpimg] img', { timeout: T(15000) });
+  await clickNow('#dlgTplExport [data-tdl]');
+  await page.waitForFunction(() => /Kirche Grundlicht\.ldctemplate/.test(document.querySelector('#banner').textContent), { timeout: T(8000) });
+  await clickNow('#dlgTplExport [data-tsh]');
+  await page.waitForSelector('#dlgTplExport [data-share] .rmqr svg', { timeout: T(8000) });
+  const link = await page.$eval('#dlgTplExport [data-turl]', (e) => e.href);
+  assert.match(link, /\/api\/v2\/template\/[A-Za-z0-9_-]{16,}$/);
+  const dl = await page.evaluate(async (u) => { const r = await fetch(u); return { s: r.status, n: (await r.arrayBuffer()).byteLength }; }, link.replace(/^https?:\/\/[^/]+/, ''));
+  assert.strictEqual(dl.s, 200); assert.ok(dl.n > 1000);
+  await p4Shots('export');
+  await clickNow('#dlgTplExport [data-tunshare]');
+  await page.evaluate(() => document.querySelector('#dlgTplExport').close());
+  // Vorlage als Datei (wie heruntergeladen) und eigenes Projekt mit einer Lampe gleichen Typs
+  const tpl = await api('project.template.export', { title: 'Kirche Grundlicht', description: 'Grundstimmungen für Gottesdienste', author: 'Unsere Kirche', preview: await page.$eval('#dlgTplExport [data-tpimg] img', (e) => e.src).catch(() => undefined) });
+  fs.writeFileSync('/tmp/p4-kirche.ldctemplate', Buffer.from(tpl.data, 'base64'));
+  const srcFx = (await api('fixture.list'))[0];
+  await api('project.new'); await sleep(T(800));
+  const own = (await api('fixture.add', { manufacturer: srcFx.manufacturer, model: srcFx.model, mode: srcFx.mode, name: 'Meine Lampe', universe: 1, address: 300 })).fixtures[0];
+  await page.waitForFunction(() => window.ldc.st.show?.fixtures.length === 1, { timeout: T(10000) });
+  await clickNow('#dlgProjects [data-template="import"]');
+  await page.waitForSelector('#dlgTplImport[open] [data-tfile]', { timeout: T(5000) });
+  await (await page.$('#dlgTplImport [data-tfile]')).uploadFile('/tmp/p4-kirche.ldctemplate');
+  await page.waitForSelector('#dlgTplImport .tplcard', { timeout: T(10000) });
+  assert.match(await page.$eval('#dlgTplImport h2', (e) => e.textContent), /Kirche Grundlicht/);
+  assert.ok(await page.$('#dlgTplImport .tplcard img'), 'Vorschaubild');
+  await p4Shots('verwenden-karte');
+  await clickNow('#dlgTplImport [data-tnext]');
+  await page.waitForSelector('#dlgTplImport [data-tlist] select[data-tmap]', { timeout: T(10000) });
+  const rows = await page.$$eval('#dlgTplImport [data-tfx]', (ls) => ls.map((l) => ({ id: Number(l.dataset.tfx), v: l.querySelector('select').value })));
+  assert.ok(rows.some((r) => r.v === String(own.id)), 'eigene Lampe gleichen Typs vorgeschlagen');
+  assert.ok(rows.filter((r) => r.v === 'new').length === rows.length - 1, 'die übrigen werden neu angelegt');
+  // die letzte Lampe weglassen – über das eigene Auswahlfeld (uiselect) wie ein Mensch
+  const last = rows[rows.length - 1].id;
+  await page.evaluate((id) => { const s = document.querySelector(`#dlgTplImport [data-tfx="${id}"] select`); s.value = 'omit'; s.dispatchEvent(new Event('change', { bubbles: true })); }, last);
+  assert.match(await page.$eval(`#dlgTplImport [data-tfx="${last}"] [data-thint]`, (e) => e.textContent), /fallen weg/);
+  await p4Shots('zuordnen');
+  await clickNow('#dlgTplImport [data-tnext]');
+  await page.waitForSelector('#dlgTplImport [data-tgo]', { timeout: T(5000) });
+  assert.match(await page.$eval('#dlgTplImport .impres', (e) => e.textContent), /weggelassen/);
+  await clickNow('#dlgTplImport [data-tgo]');
+  await page.waitForSelector('#dlgTplImport [data-tres] li', { timeout: T(20000) });
+  const fx = await api('fixture.list');
+  assert.strictEqual(fx.length, rows.length - 1, 'eigene + neue Lampen, eine weggelassen');
+  assert.ok(fx.some((f) => f.id === own.id && f.name === 'Meine Lampe'));
+  assert.ok((await api('function.list')).some((f) => f.name === 'P3 Gottesdienst'), 'Abläufe übernommen');
+  await p4Shots('ergebnis');
+  await clickNow('#dlgTplImport [data-trevert]');
+  await page.waitForFunction(async () => (await window.ldc.api.call('fixture.list')).length === 1 && !(await window.ldc.api.call('function.list')).length, { timeout: T(10000), polling: 300 });
+  await page.evaluate(() => document.querySelector('#dlgTplImport').close());
+});
+await step('🕘 Verlauf: letzte Änderungen mit Name und Gerät, Filter Bereich und Suche', async () => {
+  const api = (m, p) => page.evaluate((a, b) => window.ldc.api.call(a, b), m, p);
+  await api('project.save', { name: 'P4 Verlauf Web' });
+  await api('scene.create', { name: 'Advent hell' });
+  await api('scene.create', { name: 'Advent dunkel' });
+  await api('project.save', {});
+  await page.evaluate(() => document.querySelector('#tMenu').click());
+  await clickNow('#menu button[data-m="history"]');
+  await page.waitForSelector('#dlgHistory[open] [data-hlist] li[data-ac]', { timeout: T(8000) });
+  const txt = await page.$eval('#dlgHistory [data-hlist]', (e) => e.textContent);
+  assert.match(txt, /Szene „Advent dunkel“ angelegt/); assert.match(txt, /Lampe „Meine Lampe“ hinzugefügt|Projekt/);
+  await page.evaluate(() => { const s = document.querySelector('#dlgHistory select[data-hf="area"]'); s.value = 'scene'; s.dispatchEvent(new Event('change', { bubbles: true })); });
+  await page.waitForFunction(() => { const li = [...document.querySelectorAll('#dlgHistory [data-hlist] li[data-ac]')]; return li.length >= 2 && li.every((l) => /Szene/.test(l.textContent)); }, { timeout: T(5000) });
+  await page.type('#dlgHistory [data-hq]', 'hell');
+  await page.waitForFunction(() => { const li = [...document.querySelectorAll('#dlgHistory [data-hlist] li[data-ac]')]; return li.length === 1 && /Advent hell/.test(li[0].textContent); }, { timeout: T(5000) });
+  await p4Shots('verlauf');
+  await page.evaluate(() => document.querySelector('#dlgHistory').close());
+});
+await step('↶ Auf Stand zurück: Unterschiede einer älteren Version, Zurücksetzen (Admin) hebt den jetzigen Stand als Version auf', async () => {
+  const api = (m, p) => page.evaluate((a, b) => window.ldc.api.call(a, b), m, p);
+  await sleep(1100);
+  await api('scene.create', { name: 'Später dazu' });
+  await api('project.save', {});
+  const before = (await api('project.versions.list', { name: 'P4 Verlauf Web' })).length;
+  await page.evaluate(() => document.querySelector('#tMenu').click());
+  await clickNow('#menu button[data-m="history"]');
+  await page.waitForSelector('#dlgHistory[open] [data-hver]:not([hidden])', { timeout: T(8000) });
+  await page.evaluate(() => { document.querySelector('#dlgHistory [data-hver]').open = true; });
+  // älteste Version: nur „Meine Lampe“, ohne Szenen
+  await page.evaluate(() => { const li = [...document.querySelectorAll('#dlgHistory [data-hv]')].pop(); li.querySelector('[data-hdiff]').click(); });
+  await page.waitForSelector('#dlgHistory .histdiff', { timeout: T(8000) });
+  assert.match(await page.$eval('#dlgHistory .histdiff', (e) => e.textContent), /fallen weg/);
+  await p4Shots('zurueck');
+  await page.evaluate(() => { const li = [...document.querySelectorAll('#dlgHistory [data-hv]')].pop(); li.querySelector('[data-hrestore]').click(); });
+  await page.waitForFunction(() => /Zurückgesetzt/.test(document.querySelector('#banner').textContent), { timeout: T(10000) });
+  await page.waitForFunction(async () => !(await window.ldc.api.call('function.list')).some((f) => /Advent|Später/.test(f.name)), { timeout: T(10000), polling: 300 });
+  assert.ok((await api('project.versions.list', { name: 'P4 Verlauf Web' })).length > before, 'jetziger Stand als Version');
+  await page.evaluate(() => document.querySelector('#dlgHistory').close());
+});
+
 await step('keine Fehler im Browser', async () => { assert.deepStrictEqual(errors, []); });
 await browser.close();
 const failed = results.filter((x) => !x).length;

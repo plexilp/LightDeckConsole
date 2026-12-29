@@ -49,6 +49,8 @@ if(qmlui)
         ../../lightdeck/server/ldcapi_health.cpp ../../lightdeck/server/ldcapi_present.cpp ../../lightdeck/server/ldcapi_songs.cpp ../../lightdeck/server/ldcapi_emergency.cpp ../../lightdeck/server/ldcapi_inputlog.cpp
         ../../lightdeck/server/ldcapi_autosave.cpp ../../lightdeck/server/ldcapi_sessions.cpp ../../lightdeck/server/ldcapi_operator.cpp
         ../../lightdeck/server/ldcremote.cpp ../../lightdeck/server/ldcremote.h
+        ../../lightdeck/server/ldcapi_template.cpp ../../lightdeck/server/ldcapi_history.cpp ../../lightdeck/server/ldchistory.cpp ../../lightdeck/server/ldchistory.h
+        ../../lightdeck/server/ldcfxconvert.cpp ../../lightdeck/server/ldcfxconvert.h
         ../../lightdeck/server/ldcapi_smarthome.cpp ../../lightdeck/server/ldcsmarthometypes.cpp ../../lightdeck/server/ldcsmarthometypes.h ../../lightdeck/server/ldcapi_outputs.cpp ../../lightdeck/server/ldcapi_companion.cpp
         ../../lightdeck/server/ldclog.cpp ../../lightdeck/server/ldclog.h
         ../../lightdeck/server/ldcprojectdata.cpp ../../lightdeck/server/ldcprojectdata.h

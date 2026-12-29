@@ -50,6 +50,7 @@
 #include "ldcapi.h"
 #include "ldcsmarthometypes.h"
 #include "ldcmergeextra.h"
+#include "ldcfxconvert.h"
 #include "ldcprojectdata.h"
 #include "doc.h"
 #include "fixture.h"
@@ -364,7 +365,35 @@ QJsonArray toJson(const QList<quint32> &ids)
 struct MergeMaps
 {
     QHash<quint32, quint32> fx, group, pal, fn, chg;
+    /** LightDeck Console (Vorlagen): Lampe der Datei → Lampe anderen Typs im Projekt, Werte nach Bedeutung umrechnen (ldcfxconvert.cpp) */
+    struct Conv
+    {
+        const Fixture *first = nullptr, *second = nullptr;
+        LdcFxConvert::Plan plan;   ///< einmal je Paar vorbereitet
+    };
+    QHash<quint32, Conv> conv;
+    QSet<quint32> created;   ///< neu angelegte Funktionen (IDs im Projekt)
 };
+
+/** Werte mit umgeschriebenen Lampen-IDs; Lampen in maps.conv werden umgerechnet, nicht Übernommenes fällt weg */
+QList<SceneValue> mapValues(const QList<SceneValue> &in, const MergeMaps &maps)
+{
+    QList<SceneValue> out;
+    QHash<quint32, QList<SceneValue>> byConv;
+    for (SceneValue v : in)
+    {
+        if (maps.conv.contains(v.fxi))
+            byConv[v.fxi].append(v);
+        else if (maps.fx.contains(v.fxi))
+        {
+            v.fxi = maps.fx.value(v.fxi);
+            out.append(v);
+        }
+    }
+    for (auto it = byConv.constBegin(); it != byConv.constEnd(); ++it)
+        out += maps.conv.value(it.key()).plan.convert(it.value());
+    return out;
+}
 
 /**
  * Kopie einer Funktion der Datei mit umgeschriebenen Verweisen (noch ohne Namen und nicht im Doc).
@@ -438,12 +467,8 @@ Function *buildMergeCopy(Doc *doc, Function *from, const MergeMaps &maps, int &d
             for (quint32 id : fromScene->palettes())
                 if (palMap.contains(id))
                     scene->addPalette(palMap.value(id));
-            for (SceneValue v : fromScene->values())
-                if (fxMap.contains(v.fxi))
-                {
-                    v.fxi = fxMap.value(v.fxi);
-                    scene->setValue(v);
-                }
+            for (const SceneValue &v : mapValues(fromScene->values(), maps))
+                scene->setValue(v);
         }
         break;
         case Function::ChaserType:
@@ -459,17 +484,45 @@ Function *buildMergeCopy(Doc *doc, Function *from, const MergeMaps &maps, int &d
                     continue;
                 }
                 st->fid = fnMap.value(st->fid);
-                QList<SceneValue> values;
-                for (SceneValue v : st->values)
-                    if (fxMap.contains(v.fxi))
-                    {
-                        v.fxi = fxMap.value(v.fxi);
-                        values.append(v);
-                    }
+                QList<SceneValue> values = mapValues(st->values, maps);
+                std::sort(values.begin(), values.end());
                 st->values = values;
             }
             if (Sequence *sq = qobject_cast<Sequence *>(copy))
+            {
                 sq->setBoundSceneID(fnMap.value(sq->boundSceneID(), Function::invalidId()));
+                // umgerechnete Lampen: alle Schritte brauchen dieselben Kanäle wie die gebundene Szene (QLC+ spielt sie sonst falsch)
+                Scene *bound = qobject_cast<Scene *>(doc->function(sq->boundSceneID()));
+                if (!maps.conv.isEmpty() && bound)
+                {
+                    auto key = [](const SceneValue &v) { return (quint64(v.fxi) << 32) | v.channel; };
+                    QList<SceneValue> all = bound->values();
+                    QSet<quint64> have;
+                    for (const SceneValue &v : all)
+                        have.insert(key(v));
+                    for (int i = 0; i < chaser->stepsCount() && maps.created.contains(bound->id()); i++)
+                        for (const SceneValue &v : chaser->stepAt(i)->values)
+                            if (!have.contains(key(v)) && all.size() < 200000)
+                            {
+                                have.insert(key(v));
+                                all.append(SceneValue(v.fxi, v.channel, 0));
+                                bound->setValue(SceneValue(v.fxi, v.channel, 0));
+                            }
+                    std::sort(all.begin(), all.end());
+                    for (int i = 0; i < chaser->stepsCount(); i++)
+                    {
+                        ChaserStep *st = chaser->stepAt(i);
+                        QHash<quint64, uchar> byKey;
+                        for (const SceneValue &v : st->values)
+                            byKey.insert(key(v), v.value);
+                        QList<SceneValue> aligned;
+                        aligned.reserve(all.size());
+                        for (const SceneValue &a : all)
+                            aligned.append(SceneValue(a.fxi, a.channel, byKey.value(key(a), 0)));
+                        st->values = aligned;
+                    }
+                }
+            }
         }
         break;
         case Function::CollectionType:
@@ -488,7 +541,8 @@ Function *buildMergeCopy(Doc *doc, Function *from, const MergeMaps &maps, int &d
             EFX *efx = qobject_cast<EFX *>(copy);
             for (EFXFixture *ef : efx->fixtures())
             {
-                if (!fxMap.contains(ef->head().fxi))
+                if (!fxMap.contains(ef->head().fxi)
+                    || (maps.conv.contains(ef->head().fxi) && ef->head().head >= maps.conv.value(ef->head().fxi).second->heads()))
                 {
                     efx->removeFixture(ef);
                     delete ef;
@@ -781,6 +835,16 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         return fail("invalid", "\"xml\" ist kein QLC+-Projekt (Workspace fehlt)");
     if (xml.size() > 64 * 1024 * 1024)
         return fail("invalid", "Die Projektdatei ist zu groß");
+    // LightDeck Console: Vorlage (Paket 4) – im Server nochmals bereinigen (keine Skripte, Audio/Video, Ausgänge); fremde Dateipfade
+    // entschärfen, bevor QLC+ Bilder oder Audio lädt (ldcapi_template.cpp)
+    if (params.value("template").toBool())
+    {
+        QJsonObject removed;
+        xml = templateSanitize(xml, removed);
+        if (xml.isEmpty())
+            return fail("invalid", "Die Projektdatei konnte nicht gelesen werden");
+    }
+    neutralizeFilePaths(xml, false);
 
     const bool preview = method == "project.merge.preview";
     QJsonArray installed, modeNotes, notes;
@@ -858,6 +922,26 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         }
     }
 
+    // LightDeck Console (Vorlagen): "fixtureConvert" – Lampe der Datei → vorhandene Lampe beliebigen Typs, Szenenwerte werden nach
+    // der Bedeutung der Kanäle umgerechnet (ldcfxconvert.cpp); "omitFixtures" – Lampen der Datei weglassen (ihre Werte fallen weg)
+    QHash<quint32, quint32> convertMap;
+    const QJsonObject cmap = params.value("fixtureConvert").toObject();
+    if (cmap.size() > 10000)
+        return fail("invalid", "\"fixtureConvert\" hat zu viele Einträge");
+    for (auto it = cmap.constBegin(); it != cmap.constEnd(); ++it)
+    {
+        bool ok = false;
+        const quint32 from = it.key().toUInt(&ok);
+        if (!ok || !it.value().isDouble() || it.value().toInteger(-1) < 0 || fixtureMap.contains(from))
+            continue;
+        if (src->fixture(from) && m_doc->fixture(quint32(it.value().toInteger())))
+            convertMap.insert(from, quint32(it.value().toInteger()));
+    }
+    QSet<quint32> omitFx;
+    for (quint32 id : idList(params.value("omitFixtures")))
+        if (!fixtureMap.contains(id) && !convertMap.contains(id))
+            omitFx.insert(id);
+
     // "names": je Art und ID der Datei bei gleichem Namen "rename" (Standard, „ (2)“), "existing" (vorhandenes benutzen) oder
     // "replace" (nur Funktionen gleicher Art außer Shows: Inhalt der vorhandenen ersetzen, ID und Verweise bleiben)
     const QJsonObject names = params.value("names").toObject();
@@ -925,6 +1009,8 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         QList<Fixture *> fxs = src->fixtures();
         std::sort(fxs.begin(), fxs.end(), [](const Fixture *a, const Fixture *b) { return a->id() < b->id(); });
         const int pool = poolUniverse();
+        QHash<const Fixture *, QStringList> ownCaps;   // Fähigkeiten der Lampen im Projekt ("compatible"), einmal ermittelt
+        int comparePairs = 0;
         for (const Fixture *fx : fxs)
         {
             QJsonObject o = raw.value(fx->id());
@@ -954,6 +1040,36 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
                                                { "universe", qint64(t->universe()) + 1 }, { "address", qint64(t->address()) + 1 } });
             }
             o.insert("candidates", candidates);
+            // LightDeck Console (Vorlagen, "compatible"): Fähigkeiten und passende Lampen auch anderen Typs (bestes zuerst)
+            if (params.value("compatible").toBool() && fixtures.size() < 1000)
+            {
+                const QStringList fromCaps = LdcFxConvert::caps(fx);
+                o.insert("caps", QJsonArray::fromStringList(fromCaps));
+                if (ownCaps.isEmpty())
+                    for (const Fixture *t : m_doc->fixtures())
+                        if (ownCaps.size() < 2000)
+                            ownCaps.insert(t, LdcFxConvert::caps(t));
+                QList<QPair<int, QJsonObject>> fits;
+                for (const Fixture *t : m_doc->fixtures())
+                {
+                    if (!ownCaps.contains(t) || ++comparePairs > 200000)   // höchstens 200 000 Vergleiche je Vorschau
+                        break;
+                    QJsonObject c = LdcFxConvert::compare(fx, t, fromCaps, ownCaps.value(t));
+                    if (!c.value("compatible").toBool())
+                        continue;
+                    c.insert("id", qint64(t->id()));
+                    c.insert("name", t->name());
+                    c.insert("universe", qint64(t->universe()) + 1);
+                    c.insert("address", qint64(t->address()) + 1);
+                    c.insert("type", t->fixtureDef() ? t->fixtureDef()->manufacturer() + " " + t->fixtureDef()->model() : QString());
+                    fits.append(qMakePair(c.value("score").toInt(), c));
+                }
+                std::stable_sort(fits.begin(), fits.end(), [](const auto &x, const auto &y) { return x.first > y.first; });
+                QJsonArray compatible;
+                for (int i = 0; i < fits.size() && i < 12; i++)
+                    compatible.append(fits.at(i).second);
+                o.insert("compatible", compatible);
+            }
             // alte Adresse im aktuellen Projekt noch frei (und nicht im Vorrat)?
             bool free = fx->address() + fx->channels() <= 512 && int(fx->universe()) != pool;
             for (quint32 i = 0; free && i < fx->channels(); i++)
@@ -1122,6 +1238,16 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
             for (quint32 id : chgroupFixtures(src->channelsGroup(cid)))
                 if (src->fixture(id))
                     addOnce(wantFx, id);
+    if (!omitFx.isEmpty())
+    {
+        IdSet keep;
+        for (quint32 id : wantFx)
+            if (!omitFx.contains(id))
+                keep.add(id);
+        if (keep.size() != wantFx.size())
+            notes.append(QString("%1 Lampen weggelassen").arg(wantFx.size() - keep.size()));
+        wantFx = keep;
+    }
     if (wantFx.isEmpty() && wantGroups.isEmpty() && wantPal.isEmpty() && wantFn.isEmpty() && wantChg.isEmpty() && xsel.isEmpty())
         return fail("invalid", "Nichts zum Übernehmen ausgewählt");
 
@@ -1163,6 +1289,16 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
     for (quint32 fid : wantFx)
     {
         Fixture *from = src->fixture(fid);
+        // anderer Typ ("fixtureConvert"): vorhandene Lampe benutzen, Werte werden beim Kopieren der Funktionen umgerechnet
+        if (Fixture *conv = convertMap.contains(fid) ? m_doc->fixture(convertMap.value(fid)) : nullptr)
+        {
+            fxMap.insert(fid, conv->id());
+            maps.conv.insert(fid, MergeMaps::Conv{ from, conv, LdcFxConvert::Plan(from, conv) });
+            fxOut.append(QJsonObject{ { "from", qint64(fid) }, { "to", qint64(conv->id()) }, { "name", conv->name() },
+                                      { "reused", true }, { "converted", true }, { "universe", qint64(conv->universe()) + 1 },
+                                      { "address", qint64(conv->address()) + 1 } });
+            continue;
+        }
         // ausdrücklich zugeordnet ("fixtureMap": Lampe der Datei → vorhandene Lampe): diese weiterbenutzen
         if (Fixture *mapped = fixtureMap.contains(fid) ? m_doc->fixture(fixtureMap.value(fid)) : nullptr)
         {
@@ -1317,7 +1453,8 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         g->setSize(from->size());
         const QMap<QLCPoint, GroupHead> heads = from->headsMap();
         for (auto it = heads.constBegin(); it != heads.constEnd(); ++it)
-            if (fxMap.contains(it.value().fxi))
+            if (fxMap.contains(it.value().fxi) && (!maps.conv.contains(it.value().fxi)
+                                                   || it.value().head < maps.conv.value(it.value().fxi).second->heads()))
                 g->assignHead(it.key(), GroupHead(fxMap.value(it.value().fxi), it.value().head));
         if (!m_doc->addFixtureGroup(g))
         {
@@ -1485,6 +1622,7 @@ QJsonValue LdcApi::dispatchMerge(const QString &method, const QJsonObject &param
         }
         fnNames.insert(copy->name());
         fnMap.insert(fid, copy->id());
+        maps.created.insert(copy->id());
         newFn.insert(fid);
         created++;
         if (tardis)

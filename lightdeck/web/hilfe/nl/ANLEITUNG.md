@@ -819,6 +819,49 @@ willekeurig, 4 cijfers; eigen 4–6 cijfers) en **Geldig** (bijv. 12 uur), dan *
 - **⟳ Opnieuw maken** geeft een nieuwe link en pincode – de oude link en verbonden telefoons werken meteen niet meer.
   **Verwijderen** beëindigt de afstandsbediening. Na de geldigheidsduur werkt de link niet meer.
 
+## Doorgeven en terugzien: sjablonen, geschiedenis, eerdere stand
+
+### 📤 Project als sjabloon doorgeven
+
+**📁 Projecten › 📤 Exporteren als sjabloon** (vanaf technicus): titel, beschrijving en – als je wilt – gemeente of auteur invullen.
+Het ruimtebeeld gaat mee als voorbeeld (uit te zetten).
+
+- **⬇ Sjabloon downloaden** slaat een bestand **.ldctemplate** op. Het bevat scènes, cuelijsten, effecten, paletten, groepen,
+  liederen, lay-outs, plannen, de ruimte en de gebruikte apparaattypes (eigen types inclusief definitie).
+- **Niet** inbegrepen is alles wat alleen bij deze lichttafel hoort: uitgangen en aansluitingen, Smart Home, sprekersafstandsbedieningen,
+  vrijgaven voor bedieners, toegang, pincodes en sleutels, back-ups, versies, HTTPS – en geen scripts en geen audio/video.
+- **🔗 Delen als link (QR-code):** een ander apparaat in hetzelfde netwerk scant de code en downloadt het sjabloon. De link is
+  30 minuten geldig, **Link beëindigen** zet hem meteen uit.
+
+### 📥 Sjabloon gebruiken
+
+**📁 Projecten › 📥 Sjabloon gebruiken**: bestand kiezen of erin slepen. Je ziet titel, beschrijving, voorbeeld en de apparaattypes en
+kiest **Overnemen in het huidige project** of **Als nieuw project beginnen** (alleen beheerder).
+
+- **Lampen toewijzen:** kies per lamp van het sjabloon een **eigen lamp**, **＋ nieuw aanmaken** (type uit het sjabloon, volgend vrij
+  adres) of **✕ weglaten**. LightDeck stelt eerst hetzelfde type voor (✓), anders een vergelijkbare lamp (≈) – eronder staat wat er
+  gebeurt, bijv. „kleur wordt omgerekend · ontbreekt: Pan, Tilt”.
+- Bij een **ander type** worden scènes naar de betekenis van de kanalen omgerekend (rood → rood, dimmer → dimmer, pan → pan); ontbreekt
+  een kleursysteem, dan wordt de kleur omgerekend (RGB, CMY, wit, kleurenwiel). Weggelaten lampen vallen uit scènes en groepen.
+- Vóór het overnemen komt een **samenvatting**. Daarna draait **↶ Overname terugdraaien** alles in één stap terug.
+
+### 🕘 Geschiedenis: wie heeft wat wanneer gewijzigd
+
+**☰ › 🕘 Geschiedenis** of **📁 Projecten › 🕘 Geschiedenis** (vanaf technicus) toont de wijzigingen aan het geopende project – van alle
+apparaten: bijv. „Scène „Advent” gewijzigd”, „3 lampen gedupliceerd”, „Lied „Stille nacht” aangemaakt”, met tijd, account, rol en
+apparaat (iPad, Android-telefoon, Windows-pc …; wijzigingen van de AI als „KI”).
+
+- Filteren op **onderdeel**, **apparaat** en **periode**, plus zoeken. Meerdere gelijke wijzigingen kort na elkaar (fader slepen) staan
+  als één item met „×3”.
+- Bedienen (starten, faders, cue verder) staat niet in de geschiedenis. Alleen onderdeel, actie en naam worden bewaard – nooit
+  pincodes, wachtwoorden of sleutels. De lichttafel bewaart maximaal 3.000 items en 180 dagen.
+
+### ↶ Terug naar de stand van …
+
+Onderaan staan de opgeslagen standen van het project (handmatig en automatisch). **Verschillen** toont wat bij het terugzetten
+terugkomt, vervalt of anders is (functies, lampen, liederen). **↶ Terug naar deze stand** (alleen beheerder, met vraag) slaat eerst de
+huidige stand als versie op – zo kan ook het terugzetten weer ongedaan worden gemaakt.
+
 ## Veelgestelde vragen
 
 ### Het armatuur brandt niet, hoewel de scène aan is

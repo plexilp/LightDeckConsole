@@ -1157,3 +1157,45 @@ body.cue-probe #cueList li.cur { outline: 2px dashed #8f6bd6; outline-offset: -2
 .rmdlg .rmform label { display: flex; flex-direction: column; gap: 4px; }
 .rmdlg .rmlist li { display: flex; flex-direction: column; gap: 2px; }
 @media (max-width: 560px) { .rmdlg .rmfreshgrid { grid-template-columns: 1fr; } .rmdlg .rmqr { margin: 0 auto; } }
+
+/* LightDeck Console – Paket 4: Projekt-Vorlagen (js/templates.js) und Verlauf (js/history.js) */
+dialog.tpldlg { width: min(720px, 96vw); }
+.tpldlg .tplform { display: flex; flex-direction: column; gap: 8px; }
+.tpldlg .tplform label:not(.check) { display: flex; flex-direction: column; gap: 4px; }
+.tpldlg label.check { display: flex; flex-direction: row; align-items: center; justify-content: flex-start; gap: 10px; min-height: 40px; text-align: left; }
+.tpldlg .tplform textarea { resize: vertical; min-height: 64px; background: #07090d; color: var(--text); border: 1px solid var(--line); border-radius: 8px; padding: 8px; font: inherit; }
+.tpldlg label.check input { width: 22px; height: 22px; flex: none; }
+.tpldlg .tplprev img, .tpldlg .tplcard img { max-width: 100%; border-radius: 10px; border: 1px solid var(--line); display: block; }
+.tpldlg .tplprev img { max-height: 180px; }
+.tpldlg .tplcard { display: grid; grid-template-columns: minmax(0, 240px) 1fr; gap: 12px; align-items: start; margin: 6px 0 10px; }
+.tpldlg .tplcard p { margin: 0 0 6px; white-space: pre-line; }
+.tpldlg .tpltypes { margin: 4px 0 0; padding-left: 18px; max-height: 120px; overflow: auto; }
+.tpldlg .tpltarget { border: 1px solid var(--line); border-radius: 10px; display: flex; flex-direction: column; gap: 6px; }
+.tpldlg .tplmap { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 6px; max-height: 52vh; overflow: auto; }
+.tpldlg .tplmap > li { border: 1px solid var(--line); border-left: 4px solid var(--c-room); border-radius: 10px; padding: 6px 10px; }
+.tpldlg .tplrow { display: flex; flex-wrap: wrap; gap: 6px 10px; align-items: center; }
+.tpldlg .tplrow > div { display: flex; flex-direction: column; min-width: 0; flex: 1 1 200px; }
+.tpldlg .tplrow .uisel-btn { flex: 1 1 260px; min-height: 44px; }
+.tpldlg .tplhint { display: block; margin-top: 2px; }
+.tpldlg .rmfresh { border: 1px solid var(--accent); border-radius: 14px; padding: 10px 14px; margin: 8px 0 12px; }
+.tpldlg .rmfreshgrid { display: grid; grid-template-columns: 180px 1fr; gap: 14px; align-items: start; }
+.tpldlg .rmqr { background: #fff; border-radius: 10px; padding: 6px; width: 180px; height: 180px; }
+.tpldlg .rmqr svg { width: 100%; height: 100%; display: block; }
+.tpldlg .rmfreshtext { display: flex; flex-direction: column; gap: 8px; min-width: 0; }
+.tpldlg .rmurl { word-break: break-all; font-family: ui-monospace, Menlo, Consolas, monospace; font-size: 12px; }
+@media (max-width: 560px) {
+  .tpldlg .tplcard, .tpldlg .rmfreshgrid { grid-template-columns: 1fr; }
+  .tpldlg .rmqr { margin: 0 auto; }
+}
+dialog.histdlg { width: min(820px, 96vw); }
+.histdlg .histfilter { gap: 6px; }
+.histdlg .histfilter .uisel-btn, .histdlg .histfilter input { flex: 1 1 150px; min-height: 44px; }
+.histdlg .histlist { list-style: none; margin: 8px 0; padding: 0; display: flex; flex-direction: column; gap: 4px; max-height: 46vh; overflow: auto; }
+.histdlg .histlist > li { display: grid; grid-template-columns: 130px 1fr; gap: 8px; align-items: baseline; padding: 6px 10px; border-radius: 8px;
+  border-left: 4px solid var(--ac, var(--c-sys)); background: #0b0d12; }
+.histdlg .histtime { font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+.histdlg .histtext { display: flex; flex-direction: column; min-width: 0; overflow-wrap: anywhere; }
+.histdlg .histver { border: 1px solid var(--line); border-radius: 10px; padding: 6px 10px; margin: 8px 0; }
+.histdlg .histver summary { min-height: 40px; display: flex; align-items: center; gap: 8px; cursor: pointer; }
+.histdlg .histdiff { margin: 6px 0 0; padding-left: 18px; }
+@media (max-width: 560px) { .histdlg .histlist > li { grid-template-columns: 1fr; gap: 2px; } }

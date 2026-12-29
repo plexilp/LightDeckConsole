@@ -824,6 +824,50 @@ nom, la conduite, le PIN (vide = aléatoire, 4 chiffres ; ou 4 à 6 chiffres) et
 - **⟳ Régénérer** crée un nouveau lien et un nouveau PIN – l’ancien lien et les téléphones connectés cessent aussitôt de fonctionner.
   **Supprimer** met fin à la télécommande. Après la durée de validité, le lien ne fonctionne plus.
 
+## Partager et retracer : modèles, historique, état antérieur
+
+### 📤 Transmettre le projet comme modèle
+
+**📁 Projets › 📤 Exporter comme modèle** (à partir de technicien) : saisir un titre, une description et – si souhaité – la paroisse ou
+l’auteur. La vue de la salle est jointe comme aperçu (désactivable).
+
+- **⬇ Télécharger le modèle** enregistre un fichier **.ldctemplate**. Il contient scènes, séquences, effets, palettes, groupes, chants,
+  dispositions, plans, la salle et les types d’appareils utilisés (tes propres types avec leur définition).
+- **Non** inclus : tout ce qui n’appartient qu’à cette console – sorties et connexions, Smart Home, télécommandes orateur,
+  autorisations opérateur, accès, codes PIN et clés, sauvegardes, versions, HTTPS – ni scripts ni audio/vidéo.
+- **🔗 Partager par lien (code QR) :** un autre appareil du même réseau scanne le code et télécharge le modèle. Le lien est valable
+  30 minutes, **Désactiver le lien** le coupe immédiatement.
+
+### 📥 Utiliser un modèle
+
+**📁 Projets › 📥 Utiliser un modèle** : choisir ou glisser le fichier. Tu vois le titre, la description, l’aperçu et les types
+d’appareils, puis tu choisis **Reprendre dans le projet en cours** ou **Commencer un nouveau projet** (admin uniquement).
+
+- **Attribuer les projecteurs :** pour chaque projecteur du modèle, choisis **un des tiens**, **＋ créer** (type du modèle, prochaine
+  adresse libre) ou **✕ omettre**. LightDeck propose d’abord le même type (✓), sinon un projecteur semblable (≈) – en dessous figure ce
+  qui se passe, p. ex. « la couleur est convertie · manque : Pan, Tilt ».
+- Pour un **autre type**, les scènes sont converties selon la fonction des canaux (rouge → rouge, gradateur → gradateur, pan → pan) ;
+  s’il manque un système de couleur, la couleur est convertie (RVB, CMJ, blanc, roue de couleurs). Les projecteurs omis disparaissent
+  des scènes et des groupes.
+- Un **résumé** précède la reprise. Ensuite, **↶ Annuler la reprise** annule tout en une étape.
+
+### 🕘 Historique : qui a modifié quoi et quand
+
+**☰ › 🕘 Historique** ou **📁 Projets › 🕘 Historique** (à partir de technicien) affiche les modifications du projet ouvert – depuis tous
+les appareils : p. ex. « Scène « Advent » modifiée », « 3 projecteurs dupliqués », « Chant « Douce nuit » créé », avec l’heure, le compte,
+le rôle et l’appareil (iPad, téléphone Android, PC Windows … ; modifications de l’IA sous « KI »).
+
+- Filtrer par **domaine**, **appareil** et **période**, plus la recherche. Plusieurs modifications identiques rapprochées (déplacer un
+  fader) forment une seule entrée « ×3 ».
+- L’utilisation (démarrer, faders, pas suivant) n’y figure pas. Seuls domaine, action et nom sont enregistrés – jamais de codes PIN, mots
+  de passe ou clés. La console conserve au plus 3 000 entrées et 180 jours.
+
+### ↶ Revenir à l’état du …
+
+En bas de l’historique figurent les états enregistrés du projet (manuels et automatiques). **Différences** montre ce qui revient,
+disparaît ou change lors de la restauration (fonctions, projecteurs, chants). **↶ Revenir à cet état** (admin uniquement, avec
+confirmation) enregistre d’abord l’état actuel comme version – la restauration elle-même peut donc être annulée.
+
 ## Questions fréquentes
 
 ### Le projecteur ne s’allume pas alors que la scène est active

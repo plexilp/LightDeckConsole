@@ -25,13 +25,13 @@ done
 export LDC_SMARTHOME_TEST=1 LDC_SMARTHOME_MDNS=127.0.0.1:9445 LDC_SMARTHOME_MDNS_MS=800 LDC_SMARTHOME_HUE_STREAM_PORT=9444 LDC_SMARTHOME_GRACE_MS=1500
 export LDC_SMARTHOME_FILE="$H/.qlcplus/lightdeck-smarthome.json"
 LDC_UPDATE_BASE=http://127.0.0.1:9988 LDC_UPDATE_WEBHOOK=http://127.0.0.1:9988/hook \
-LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin LDC_AUTOSAVE_TICK_MS=500 LDC_AUTOSAVE_QUIET_MS=1500 LDC_AUTOSAVE_MAX_MS=3500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300 sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
+LDC_HISTORY_MAX=60 LDC_HOME="$H" LDC_ADMIN_PASSWORD=ldc-test-admin LDC_AUTOSAVE_TICK_MS=500 LDC_AUTOSAVE_QUIET_MS=1500 LDC_AUTOSAVE_MAX_MS=3500 LDC_SCHEDULE_TICK_MS=500 LDC_HEALTH_TICK_MS=300 sh lightdeck/dev/run.sh -w > "$H.log" 2>&1 &
 for i in $(seq 1 60); do
   node -e "fetch('http://127.0.0.1:9999/app/').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))" && break
   sleep 1
 done
 # MCP (KI-Assistent) zuerst: api_v2.test.mjs endet mit einer Sperre nach Fehlversuchen
-cd "$REPO/lightdeck/tests" && node colorcore.test.mjs && node colorsample.test.mjs && node scenecolor.test.mjs && node autolayout.test.mjs && node healthcheck.test.mjs && node moodpacks.test.mjs && node smartlamp.test.mjs && node seqgen.test.mjs && node audioanalysis.test.mjs && node qlcexport.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_write.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_view.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node smarthome.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin LDC_TLS_DIR_CHECK="$H/.qlcplus/lightdeck-tls" node https_builtin.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node operator_remote.test.mjs && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
+cd "$REPO/lightdeck/tests" && node colorcore.test.mjs && node colorsample.test.mjs && node scenecolor.test.mjs && node autolayout.test.mjs && node healthcheck.test.mjs && node moodpacks.test.mjs && node smartlamp.test.mjs && node seqgen.test.mjs && node audioanalysis.test.mjs && node qlcexport.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_write.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node mcp_view.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node smarthome.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin LDC_TLS_DIR_CHECK="$H/.qlcplus/lightdeck-tls" node https_builtin.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node operator_remote.test.mjs && LDC_ADMIN_PASSWORD=ldc-test-admin node templates_history.test.mjs && LDC_UPDATE_TEST_PORT=9988 LDC_ADMIN_PASSWORD=ldc-test-admin LDC_EXPECT_LIBRARY=1 node api_v2.test.mjs
 rc=$?
 sh "$REPO/lightdeck/dev/stop.sh" >/dev/null
 [ -n "$RM_BUILD" ] && rm -f "$REPO/lightdeck/web/build.json"

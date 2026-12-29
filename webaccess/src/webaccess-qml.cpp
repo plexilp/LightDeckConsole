@@ -470,7 +470,9 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
     QString reqUrl = req->url().path();
     QString content;
 
-    qDebug() << Q_FUNC_INFO << req->methodString() << req->url();
+    // LightDeck Console: Link einer geteilten Vorlage nicht ins Protokoll (der Zufallsteil ist die Berechtigung)
+    qDebug() << Q_FUNC_INFO << req->methodString()
+             << (reqUrl.startsWith("/api/v2/template/") ? QStringLiteral("/api/v2/template/…") : req->url().toString());
 
     // LightDeck Console: Zertifikat-Seite und CA-Download (immer ohne Anmeldung, auch über HTTP), Umleitung auf HTTPS
     if (m_ldcHttps && m_ldcHttps->handleHttp(req, resp))
@@ -482,6 +484,10 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
 
     // LightDeck Console: Redner-Fernbedienung – eigene Sitzung aus Link + PIN, darf nur Weiter/Zurück in einem Ablauf
     if (m_ldcRemote && m_ldcRemote->handleHttp(req, resp))
+        return;
+
+    // LightDeck Console: geteilte Projekt-Vorlage (Zufalls-Link, 30 Minuten gültig) – der Link selbst ist die Berechtigung
+    if (m_ldcApi && m_ldcApi->handleTemplateHttp(req, resp))
         return;
 
     // LightDeck Console: Anmeldung. Mit -wa wie bisher, sonst über LdcAuth (Rollen, Gast, Sitzungen)
@@ -543,7 +549,7 @@ void WebAccessQml::slotHandleHTTPRequest(QHttpRequest *req, QHttpResponse *resp)
         if (conn != nullptr)
         {
             conn->userData = new WebAccessUser(user);
-            m_ldcApi->addConnection(conn, ldcIdentity, req->remoteAddress());
+            m_ldcApi->addConnection(conn, ldcIdentity, req->remoteAddress(), req->header("user-agent"));
         }
         return;
     }
