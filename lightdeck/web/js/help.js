@@ -102,12 +102,16 @@ const norm = (s) => s.toLowerCase().replace(/ä/g, 'ae').replace(/ö/g, 'oe').re
 export function mountHelp(ctx) {
   const { $, banner } = ctx;
   async function show(doc = 'ANLEITUNG.md') {
+    /* Ladekennung: wechselt man während des Ladens zu etwas anderem (z. B. „📖 Begriffe“), überschreibt die Antwort es nicht */
+    const tok = String(Math.random()); $('#hlBody').dataset.loading = tok;
     try {
       // andere Sprache: erst hilfe/<lang>/, fehlt die Übersetzung, die deutsche Fassung
       let r = lang !== 'de' ? await fetch(`hilfe/${lang}/${doc}`, { cache: 'no-cache' }).catch(() => null) : null;
       if (!r?.ok) r = await fetch(`hilfe/${doc}`, { cache: 'no-cache' });
       if (!r.ok) throw new Error(t('Hilfe nicht gefunden ({status})', { status: r.status }));
-      $('#hlBody').innerHTML = renderMarkdown(await r.text());
+      const text = await r.text();
+      if ($('#hlBody').dataset.loading !== tok) return;
+      $('#hlBody').innerHTML = renderMarkdown(text);
       foldSections($('#hlBody'));
       $('#hlSearch').value = ''; $('#hlAll').textContent = t('Alle aufklappen');
       $('#hlBack').hidden = doc === 'ANLEITUNG.md';
