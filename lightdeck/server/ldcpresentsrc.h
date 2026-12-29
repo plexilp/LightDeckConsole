@@ -59,7 +59,7 @@ public:
     static bool isLanAddress(const QHostAddress &addr);
 
 signals:
-    void event(const QJsonObject &ev);
+    void presentEvent(const QJsonObject &ev);
     void status(bool connected, const QString &error);
 
 private:

@@ -149,7 +149,7 @@ void LdcPresentSource::emitEvent(const QJsonObject &ev)
     if (sig == m_lastEvent)
         return;
     m_lastEvent = sig;
-    emit event(ev);
+    emit presentEvent(ev);
 }
 
 void LdcPresentSource::setStatus(bool ok, const QString &errorIn)

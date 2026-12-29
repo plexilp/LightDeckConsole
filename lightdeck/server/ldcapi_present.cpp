@@ -389,7 +389,7 @@ void LdcApi::presentTick()
     if (m_presentSrc == nullptr)
     {
         m_presentSrc = new LdcPresentSource(this);
-        connect(m_presentSrc, &LdcPresentSource::event, this, [this](const QJsonObject &ev) {
+        connect(m_presentSrc, &LdcPresentSource::presentEvent, this, [this](const QJsonObject &ev) {
             if (m_presentState.value("connected").toBool() != true)
             {
                 m_presentState.insert("connected", true);
@@ -784,7 +784,7 @@ void LdcApi::startPresentTest(QHttpConnection *conn, const QJsonValue &id, const
         answer(r);
         src->deleteLater();
     };
-    connect(src, &LdcPresentSource::event, src, [src, finish](const QJsonObject &ev) {
+    connect(src, &LdcPresentSource::presentEvent, src, [src, finish](const QJsonObject &ev) {
         finish(QJsonObject{ { "ok", true }, { "transport", src->transport() }, { "title", ev.value("title").toString().left(200) },
                             { "label", ev.value("label").toString().left(40) } });
     });
