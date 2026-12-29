@@ -20,6 +20,7 @@
 #include <QFile>
 #include <QFileInfo>
 #include <QDateTime>
+#include <QTimeZone>
 #include <QJsonDocument>
 #include <QSaveFile>
 #include <QSet>
@@ -35,7 +36,7 @@ QString cut(const QString &s, int n) { return s.left(n); }
 
 QJsonObject LdcHistory::Entry::json() const
 {
-    QJsonObject o{ { "id", qint64(id) }, { "time", QDateTime::fromMSecsSinceEpoch(ms, Qt::UTC).toString(Qt::ISODateWithMs) },
+    QJsonObject o{ { "id", qint64(id) }, { "time", QDateTime::fromMSecsSinceEpoch(ms, QTimeZone::utc()).toString(Qt::ISODateWithMs) },
                    { "project", project }, { "user", user }, { "role", role }, { "device", device },
                    { "area", area }, { "act", act }, { "name", name } };
     if (!to.isEmpty())
@@ -45,7 +46,7 @@ QJsonObject LdcHistory::Entry::json() const
     if (count > 1)
     {
         o.insert("count", count);
-        o.insert("first", QDateTime::fromMSecsSinceEpoch(firstMs, Qt::UTC).toString(Qt::ISODateWithMs));
+        o.insert("first", QDateTime::fromMSecsSinceEpoch(firstMs, QTimeZone::utc()).toString(Qt::ISODateWithMs));
     }
     return o;
 }
